@@ -67,6 +67,7 @@ struct sGridCol {
 // PORT: PS2-only VU0 inline asm (d = a - b)
 static inline void gridVecSub(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -78,11 +79,18 @@ static inline void gridVecSub(t4Vector& d, const t4Vector& a, const t4Vector& b)
         : "=m"(d)
         : "m"(a), "m"(b)
         : "memory");
+#else
+    d.x = a.x - b.x;
+    d.y = a.y - b.y;
+    d.z = a.z - b.z;
+    d.w = a.w - b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (d = a + b)
 static inline void gridVecAdd(t4Vector& d, const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -94,6 +102,12 @@ static inline void gridVecAdd(t4Vector& d, const t4Vector& a, const t4Vector& b)
         : "=m"(d)
         : "m"(a), "m"(b)
         : "memory");
+#else
+    d.x = a.x + b.x;
+    d.y = a.y + b.y;
+    d.z = a.z + b.z;
+    d.w = a.w + b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -177,6 +191,7 @@ INCLUDE_ASM("object/flexbridgenode", cFlexBridgeNode_initSpringNodes);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
 static inline t4Vector flexVecSub(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -190,11 +205,20 @@ static inline t4Vector flexVecSub(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 static inline t4Vector flexVecAdd(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -208,6 +232,14 @@ static inline t4Vector flexVecAdd(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -297,6 +329,7 @@ extern t4Vector t4vect_XAxis_70D0 __asm__("t4vect_XAxis");
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
 static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2         $vf8, %1\n"
@@ -312,6 +345,14 @@ static inline t4Vector vu0MtxMul_70D0(const t4Vector* m, const t4Vector& v)
         : "=m"(r)
         : "m"(v), "r"(m));
     return r;
+#else
+    t4Vector r;
+    r.x = m->x * v.x + m[1].x * v.y + m[2].x * v.z + m[3].x * v.w;
+    r.y = m->y * v.x + m[1].y * v.y + m[2].y * v.z + m[3].y * v.w;
+    r.z = m->z * v.x + m[1].z * v.y + m[2].z * v.z + m[3].z * v.w;
+    r.w = m->w * v.x + m[1].w * v.y + m[2].w * v.z + m[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sFlVE_70D0 {
@@ -391,6 +432,7 @@ extern "C" int cWorldIntersectType_IsMeshInt(cWorldIntersectType* t, tPolyModelM
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorCtor Scale_7268(float s, const t4VectorCtor& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -403,11 +445,20 @@ static inline t4VectorCtor Scale_7268(float s, const t4VectorCtor& v)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (m * v).
 static inline t4VectorCtor MulVec_7268(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -424,6 +475,14 @@ static inline t4VectorCtor MulVec_7268(const t4Matrix* m, const t4Vector& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Pos_7268(const t4Matrix* m)
@@ -933,6 +992,7 @@ INCLUDE_ASM("object/flexbridgenode", cFlexRailNode_splineIntersect);
 // PORT: PS2-only VU0 inline asm (out = m * v).
 static inline t4VectorCtor fbApply_8290(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor out;
     __asm__(
         "lqc2         $vf8, %2\n"
@@ -949,11 +1009,20 @@ static inline t4VectorCtor fbApply_8290(const t4Matrix* m, const t4Vector& v)
         : "r"(m), "m"(v)
         : "memory");
     return out;
+#else
+    t4VectorCtor out;
+    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4VectorCtor fbSub_8290(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -964,11 +1033,20 @@ static inline t4VectorCtor fbSub_8290(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4VectorCtor fbAdd_8290(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -979,11 +1057,20 @@ static inline t4VectorCtor fbAdd_8290(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorCtor fbScale_8290(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -996,11 +1083,20 @@ static inline t4VectorCtor fbScale_8290(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline t4VectorCtor fbNormalize_8290(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1017,6 +1113,15 @@ static inline t4VectorCtor fbNormalize_8290(const t4Vector& v)
         : "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // splineEval / splineSlope (On Tour names): the cubic segment and its derivative at t.

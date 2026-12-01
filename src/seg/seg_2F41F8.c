@@ -8586,6 +8586,7 @@ extern int f9C48w(void *, int, int) __asm__("mcReq_startSeek");
 int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int recordIndex, int recordBuf, int recordSize) {
     sDigestBlock *digestBlock[4];
     int writeOffset;
+    int status;
     struct sMcEnt *k;
     digestBlock[0] = 0;
     saveRec_session->operation = 6;
@@ -8595,7 +8596,8 @@ int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int re
     saveRec_session->recordBuf = recordBuf;
     saveRec_session->recordKey = recordKey;
     k = saveRec_findTableEntry(recordKey, recordIndex);
-    if (fBB50w(saveRec_session->recordBuf, saveRec_session->recordSize, digestBlock) == 0) {
+    status = fBB50w(saveRec_session->recordBuf, saveRec_session->recordSize, digestBlock);
+    if (status == 0) {
         saveRec_session->recordCrc = *(struct sMcKey *)digestBlock[0]->digest;
         if (k == 0) {
             writeOffset = saveRec_session->nextOffset;
@@ -8607,6 +8609,7 @@ int saveRec_startWriteRecord(sMcParamsAligned *saveParams, int recordKey, int re
         fBBE0w(&saveParams->crc);
         return saveRec_offsetCardError(f9C48w(saveParams, writeOffset, 0));
     }
+    return status;
 }
 #endif
 

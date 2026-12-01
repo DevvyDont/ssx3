@@ -810,6 +810,7 @@ struct sMat_C8E8 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline t4Vector MulMat_C8E8(const sMat_C8E8* m, const t4Vector* v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -826,6 +827,14 @@ static inline t4Vector MulMat_C8E8(const sMat_C8E8* m, const t4Vector* v)
         : "r"(m), "o"(*v)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->m[0][0] * v->x + m->m[1][0] * v->y + m->m[2][0] * v->z + m->m[3][0] * v->w;
+    r.y = m->m[0][1] * v->x + m->m[1][1] * v->y + m->m[2][1] * v->z + m->m[3][1] * v->w;
+    r.z = m->m[0][2] * v->x + m->m[1][2] * v->y + m->m[2][2] * v->z + m->m[3][2] * v->w;
+    r.w = m->m[0][3] * v->x + m->m[1][3] * v->y + m->m[2][3] * v->z + m->m[3][3] * v->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 extern void* cFenceNode_vtbl[];
@@ -1174,6 +1183,7 @@ struct sFsVec3_CF98 : t3Vector {
 // PORT: VU0 macro-mode vector scale in place (v *= s).
 static inline void fsScaleIn_CF98(sFsVec4_CF98& v, float s)
 {
+#if EE_INLINE_ASM
     __asm__(
         "mfc1       $2, %2\n"
         "lqc2       $vf4, 0x0(%1)\n"
@@ -1183,11 +1193,18 @@ static inline void fsScaleIn_CF98(sFsVec4_CF98& v, float s)
         : "=m"(v)
         : "r"(&v), "f"(s)
         : "$2");
+#else
+    v.x *= s;
+    v.y *= s;
+    v.z *= s;
+    v.w *= s;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: VU0 macro-mode vector scale (a * s).
 static inline sFsVec4_CF98 fsScale_CF98(const sFsVec4_CF98& a, float s)
 {
+#if EE_INLINE_ASM
     sFsVec4_CF98 r;
     __asm__(
         "mfc1       $2, %2\n"
@@ -1199,6 +1216,14 @@ static inline sFsVec4_CF98 fsScale_CF98(const sFsVec4_CF98& a, float s)
         : "r"(&a), "f"(s)
         : "$2");
     return r;
+#else
+    sFsVec4_CF98 r;
+    r.x = a.x * s;
+    r.y = a.y * s;
+    r.z = a.z * s;
+    r.w = a.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sFsVec3_CF98 fsAdd_CF98(const t3Vector& a, const sFsVec4_CF98& b)
@@ -1575,6 +1600,7 @@ struct sFsMat44_DD18 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMatFS(sFsMat44_DD18* d, const sFsMat44_DD18* a, const sFsMat44_DD18* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -1607,11 +1633,26 @@ static inline void vu0MulMatFS(sFsMat44_DD18* d, const sFsMat44_DD18* a, const s
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    sFsMat44_DD18 result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
+            + a->m[3][0] * b->m[i][3];
+        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
+            + a->m[3][1] * b->m[i][3];
+        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
+            + a->m[3][2] * b->m[i][3];
+        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
+            + a->m[3][3] * b->m[i][3];
+    }
+    *d = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0CopyMatFS(sFsMat44_DD18* d, const sFsMat44_DD18* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -1624,6 +1665,9 @@ static inline void vu0CopyMatFS(sFsMat44_DD18* d, const sFsMat44_DD18* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    *d = *s;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sFsV4_DD18 {

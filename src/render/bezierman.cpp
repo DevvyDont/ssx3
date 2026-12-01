@@ -321,6 +321,7 @@ struct sM4_B370 {
 
 static inline sM4_B370 operator*(const sM4_B370& a, const sM4_B370& b)
 {
+#if EE_INLINE_ASM
     sM4_B370 r;
     __asm__ __volatile__(
         ".set noreorder\n"
@@ -357,11 +358,24 @@ static inline sM4_B370 operator*(const sM4_B370& a, const sM4_B370& b)
         : "r"(&r), "r"(&a), "r"(&b)
         : "memory");
     return r;
+#else
+    sM4_B370 r;
+    sM4_B370 result;
+    for (int i = 0; i < 4; i++) {
+        result.r[i].x = a.r[0].x * b.r[i].x + a.r[1].x * b.r[i].y + a.r[2].x * b.r[i].z + a.r[3].x * b.r[i].w;
+        result.r[i].y = a.r[0].y * b.r[i].x + a.r[1].y * b.r[i].y + a.r[2].y * b.r[i].z + a.r[3].y * b.r[i].w;
+        result.r[i].z = a.r[0].z * b.r[i].x + a.r[1].z * b.r[i].y + a.r[2].z * b.r[i].z + a.r[3].z * b.r[i].w;
+        result.r[i].w = a.r[0].w * b.r[i].x + a.r[1].w * b.r[i].y + a.r[2].w * b.r[i].z + a.r[3].w * b.r[i].w;
+    }
+    r = result;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (matrix times vector).
 static inline t4Vector Xform_B370(const sM4_B370& m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2         $vf8, %2\n"
@@ -378,6 +392,14 @@ static inline t4Vector Xform_B370(const sM4_B370& m, const t4Vector& v)
         : "r"(&m), "m"(v)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m.r[0].x * v.x + m.r[1].x * v.y + m.r[2].x * v.z + m.r[3].x * v.w;
+    r.y = m.r[0].y * v.x + m.r[1].y * v.y + m.r[2].y * v.z + m.r[3].y * v.w;
+    r.z = m.r[0].z * v.x + m.r[1].z * v.y + m.r[2].z * v.z + m.r[3].z * v.w;
+    r.w = m.r[0].w * v.x + m.r[1].w * v.y + m.r[2].w * v.z + m.r[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4Vector Row3_B370(const sM4_B370& m)
@@ -1293,6 +1315,7 @@ struct sRing_D168 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void CopyMat_D168(void* d, const void* src)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -1305,6 +1328,9 @@ static inline void CopyMat_D168(void* d, const void* src)
         :
         : "r"(d), "r"(src)
         : "memory");
+#else
+    *(t4Matrix*)d = *(t4Matrix*)src;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sProg_D168 { int addr; int size; };

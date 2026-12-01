@@ -331,6 +331,9 @@ int cAppMan_timerFunction(void* appMan)
         self->timerCallback();
     }
     self->sub->sync();
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds sync()'s leftover)
+#endif /* HOST */
 }
 #endif
 
@@ -407,6 +410,9 @@ int cExecutionMan::checkHalt(int flag)
             signalHalt();
         }
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds the callback's leftover)
+#endif /* HOST */
 }
 #endif
 

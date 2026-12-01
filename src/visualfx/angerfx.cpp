@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "minmax.h"
 #include "animation/animmodel.h"
 #include "bx/math3d.h"
@@ -287,6 +288,7 @@ static inline sViews_2D5048* views_2D5048()
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline sV4_2D5048 MatVec_2D5048(const t4Matrix* m, const sV4_2D5048& v)
 {
+#if EE_INLINE_ASM
     sV4_2D5048 r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -303,11 +305,20 @@ static inline sV4_2D5048 MatVec_2D5048(const t4Matrix* m, const sV4_2D5048& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    sV4_2D5048 r;
+    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector * scalar).
 static inline sV4_2D5048 Scale_2D5048(const sV4_2D5048& v, float s)
 {
+#if EE_INLINE_ASM
     sV4_2D5048 r;
     int t;
     __asm__(
@@ -320,11 +331,20 @@ static inline sV4_2D5048 Scale_2D5048(const sV4_2D5048& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV4_2D5048 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sV4_2D5048 Add_2D5048(const sV4_2D5048& a, const sV4_2D5048& b)
 {
+#if EE_INLINE_ASM
     sV4_2D5048 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -335,11 +355,20 @@ static inline sV4_2D5048 Add_2D5048(const sV4_2D5048& a, const sV4_2D5048& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_2D5048 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_2D5048 Sub_2D5048(const sV4_2D5048& a, const sV4_2D5048& b)
 {
+#if EE_INLINE_ASM
     sV4_2D5048 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -350,6 +379,14 @@ static inline sV4_2D5048 Sub_2D5048(const sV4_2D5048& a, const sV4_2D5048& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_2D5048 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline int rsTexFAC_2D5048(sGfx_2D5048* g)

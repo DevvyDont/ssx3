@@ -377,6 +377,7 @@ extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 static inline t4VectorCtor mtxMulVec_169570(char* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         ".set push\n"
@@ -396,10 +397,23 @@ static inline t4VectorCtor mtxMulVec_169570(char* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
+        + ((t4Matrix*)m)->row[3].x * v.w;
+    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
+        + ((t4Matrix*)m)->row[3].y * v.w;
+    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
+        + ((t4Matrix*)m)->row[3].z * v.w;
+    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
+        + ((t4Matrix*)m)->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Sub_169570(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -410,6 +424,14 @@ static inline t4VectorCtor Sub_169570(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Atan2_169570(float y, float x)
@@ -493,6 +515,7 @@ extern "C" float cCameraJitterer_getRollJitter(void* self);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_9828(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -527,6 +550,20 @@ static inline void vu0MulMtx_9828(t4Matrix* dst, const t4Matrix* a, const t4Matr
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    t4Matrix result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
+            + a->row[3].x * b->row[i].w;
+        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
+            + a->row[3].y * b->row[i].w;
+        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
+            + a->row[3].z * b->row[i].w;
+        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
+            + a->row[3].w * b->row[i].w;
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void SinCos_9828(float* s, float* c, float angle)
@@ -655,6 +692,7 @@ extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 static inline t4VectorCtor mtxMulVec_169DB0(char* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         ".set push\n"
@@ -674,10 +712,23 @@ static inline t4VectorCtor mtxMulVec_169DB0(char* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
+        + ((t4Matrix*)m)->row[3].x * v.w;
+    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
+        + ((t4Matrix*)m)->row[3].y * v.w;
+    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
+        + ((t4Matrix*)m)->row[3].z * v.w;
+    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
+        + ((t4Matrix*)m)->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Scale_169DB0(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -690,10 +741,19 @@ static inline t4VectorCtor Scale_169DB0(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Sub_169DB0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -704,6 +764,14 @@ static inline t4VectorCtor Sub_169DB0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 
@@ -770,6 +838,7 @@ extern "C" float cCameraJitterer_getRollJitter(void* self);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_9F88(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -804,6 +873,20 @@ static inline void vu0MulMtx_9F88(t4Matrix* dst, const t4Matrix* a, const t4Matr
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    t4Matrix result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
+            + a->row[3].x * b->row[i].w;
+        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
+            + a->row[3].y * b->row[i].w;
+        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
+            + a->row[3].z * b->row[i].w;
+        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
+            + a->row[3].w * b->row[i].w;
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void SinCos_9F88(float* s, float* c, float angle)
@@ -939,6 +1022,7 @@ struct sVec4_16A510 {
 
 static inline sVec4_16A510 mtxMulVec_16A510(char* m, const sVec4_16A510& v)
 {
+#if EE_INLINE_ASM
     sVec4_16A510 r;
     __asm__(
         ".set push\n"
@@ -958,10 +1042,23 @@ static inline sVec4_16A510 mtxMulVec_16A510(char* m, const sVec4_16A510& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    sVec4_16A510 r;
+    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
+        + ((t4Matrix*)m)->row[3].x * v.w;
+    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
+        + ((t4Matrix*)m)->row[3].y * v.w;
+    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
+        + ((t4Matrix*)m)->row[3].z * v.w;
+    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
+        + ((t4Matrix*)m)->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sVec4_16A510 Scale_16A510(const sVec4_16A510& v, float s)
 {
+#if EE_INLINE_ASM
     sVec4_16A510 r;
     int t;
     __asm__(
@@ -974,10 +1071,19 @@ static inline sVec4_16A510 Scale_16A510(const sVec4_16A510& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sVec4_16A510 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sVec4_16A510 Add_16A510(const sVec4_16A510& a, const sVec4_16A510& b)
 {
+#if EE_INLINE_ASM
     sVec4_16A510 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -988,10 +1094,19 @@ static inline sVec4_16A510 Add_16A510(const sVec4_16A510& a, const sVec4_16A510&
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sVec4_16A510 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sVec4_16A510 Sub_16A510(const sVec4_16A510& a, const sVec4_16A510& b)
 {
+#if EE_INLINE_ASM
     sVec4_16A510 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1002,6 +1117,14 @@ static inline sVec4_16A510 Sub_16A510(const sVec4_16A510& a, const sVec4_16A510&
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sVec4_16A510 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Atan2_16A510(float y, float x)
@@ -1109,6 +1232,7 @@ extern "C" float cCameraJitterer_getRollJitter(void* self);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_A868(t4Matrix* dst, const t4Matrix* a, const t4Matrix* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -1143,6 +1267,20 @@ static inline void vu0MulMtx_A868(t4Matrix* dst, const t4Matrix* a, const t4Matr
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    t4Matrix result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
+            + a->row[3].x * b->row[i].w;
+        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
+            + a->row[3].y * b->row[i].w;
+        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
+            + a->row[3].z * b->row[i].w;
+        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
+            + a->row[3].w * b->row[i].w;
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void SinCos_A868(float* s, float* c, float angle)
@@ -1244,6 +1382,7 @@ extern "C" void cCameraJitterer_updateRollJitter(void* self, float v);
 
 static inline t4VectorCtor mtxMulVec_16AD98(char* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         ".set push\n"
@@ -1263,10 +1402,23 @@ static inline t4VectorCtor mtxMulVec_16AD98(char* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
+        + ((t4Matrix*)m)->row[3].x * v.w;
+    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
+        + ((t4Matrix*)m)->row[3].y * v.w;
+    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
+        + ((t4Matrix*)m)->row[3].z * v.w;
+    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
+        + ((t4Matrix*)m)->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Scale_16AD98(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -1279,10 +1431,19 @@ static inline t4VectorCtor Scale_16AD98(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Add_16AD98(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1293,10 +1454,19 @@ static inline t4VectorCtor Add_16AD98(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Sub_16AD98(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1307,6 +1477,14 @@ static inline t4VectorCtor Sub_16AD98(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Atan2_16AD98(float y, float x)
@@ -1431,6 +1609,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_update);
 #ifdef SKIP_ASM
 static inline t4VectorCtor mtxMulVec_B180(char* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         ".set push\n"
@@ -1450,10 +1629,23 @@ static inline t4VectorCtor mtxMulVec_B180(char* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = ((t4Matrix*)m)->row[0].x * v.x + ((t4Matrix*)m)->row[1].x * v.y + ((t4Matrix*)m)->row[2].x * v.z
+        + ((t4Matrix*)m)->row[3].x * v.w;
+    r.y = ((t4Matrix*)m)->row[0].y * v.x + ((t4Matrix*)m)->row[1].y * v.y + ((t4Matrix*)m)->row[2].y * v.z
+        + ((t4Matrix*)m)->row[3].y * v.w;
+    r.z = ((t4Matrix*)m)->row[0].z * v.x + ((t4Matrix*)m)->row[1].z * v.y + ((t4Matrix*)m)->row[2].z * v.z
+        + ((t4Matrix*)m)->row[3].z * v.w;
+    r.w = ((t4Matrix*)m)->row[0].w * v.x + ((t4Matrix*)m)->row[1].w * v.y + ((t4Matrix*)m)->row[2].w * v.z
+        + ((t4Matrix*)m)->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Scale_B180(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -1466,10 +1658,19 @@ static inline t4VectorCtor Scale_B180(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Add_B180(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1480,10 +1681,19 @@ static inline t4VectorCtor Add_B180(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor Sub_B180(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1494,6 +1704,14 @@ static inline t4VectorCtor Sub_B180(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Atan2_B180(float y, float x)
@@ -1528,6 +1746,7 @@ static inline float Length_B180(const t2Vector& v)
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline t4VectorCtor Normalize_B180(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1544,6 +1763,15 @@ static inline t4VectorCtor Normalize_B180(const t4Vector& v)
         : "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -1660,6 +1888,7 @@ extern "C" float cCameraJitterer_getRollJitter(void* self);
 // PORT: PS2-only VU0 inline asm (64-byte matrix copy).
 static inline void vu0CopyMtx_B7B8(sM_B7B8* dst, const sM_B7B8* src)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -1674,11 +1903,15 @@ static inline void vu0CopyMtx_B7B8(sM_B7B8* dst, const sM_B7B8* src)
         :
         : "r"(dst), "r"(src)
         : "memory");
+#else
+    *dst = *src;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void vu0MulMtx_B7B8(sM_B7B8* dst, const sM_B7B8* a, const sM_B7B8* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -1713,11 +1946,26 @@ static inline void vu0MulMtx_B7B8(sM_B7B8* dst, const sM_B7B8* a, const sM_B7B8*
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    sM_B7B8 result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
+            + a->m[3][0] * b->m[i][3];
+        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
+            + a->m[3][1] * b->m[i][3];
+        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
+            + a->m[3][2] * b->m[i][3];
+        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
+            + a->m[3][3] * b->m[i][3];
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
 static inline void vu0TransMtx_B7B8(sM_B7B8* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -1734,6 +1982,12 @@ static inline void vu0TransMtx_B7B8(sM_B7B8* m, const t4Vector& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void SinCos_B7B8(float* s, float* c, float angle)

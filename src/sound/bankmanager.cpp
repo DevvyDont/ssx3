@@ -54,6 +54,9 @@ void* cBankInstance::AllocMem(int size, int extra, int tag)
         mMainMemDataSize = size;
         mpMainMemData = (char*)MEM_alloc(str_StaticSoundMem, size, tag);
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds MEM_alloc's result on one path, a leftover on the others)
+#endif /* HOST */
 }
 #endif
 

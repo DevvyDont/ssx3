@@ -1789,6 +1789,7 @@ static inline sModel_229910* HandleToModel_229910(tResourceID_229910 RID)
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline sV4_229910 MulMV_229910(const sV4_229910* m, const sV4_229910& v)
 {
+#if EE_INLINE_ASM
     sV4_229910 r;
     __asm__(
         "lqc2      $vf8, %1\n"
@@ -1805,11 +1806,20 @@ static inline sV4_229910 MulMV_229910(const sV4_229910* m, const sV4_229910& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    sV4_229910 r;
+    r.x = m->x * v.x + m[1].x * v.y + m[2].x * v.z + m[3].x * v.w;
+    r.y = m->y * v.x + m[1].y * v.y + m[2].y * v.z + m[3].y * v.w;
+    r.z = m->z * v.x + m[1].z * v.y + m[2].z * v.z + m[3].z * v.w;
+    r.w = m->w * v.x + m[1].w * v.y + m[2].w * v.z + m[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_229910 Sub_229910(const sV4_229910& a, const sV4_229910& b)
 {
+#if EE_INLINE_ASM
     sV4_229910 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1820,11 +1830,20 @@ static inline sV4_229910 Sub_229910(const sV4_229910& a, const sV4_229910& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_229910 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sV4_229910 Add_229910(const sV4_229910& a, const sV4_229910& b)
 {
+#if EE_INLINE_ASM
     sV4_229910 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1835,11 +1854,20 @@ static inline sV4_229910 Add_229910(const sV4_229910& a, const sV4_229910& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_229910 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void AddTo_229910(sV4_229910& a, const sV4_229910& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -1848,11 +1876,18 @@ static inline void AddTo_229910(sV4_229910& a, const sV4_229910& b)
         : "=m"(a)
         : "m"(a), "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (v * s).
 static inline sV4_229910 Scale_229910(const sV4_229910& v, float s)
 {
+#if EE_INLINE_ASM
     sV4_229910 r;
     int t;
     __asm__(
@@ -1865,6 +1900,14 @@ static inline sV4_229910 Scale_229910(const sV4_229910& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV4_229910 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sCrowdSlot_229910 {
@@ -3218,6 +3261,7 @@ struct sWorld_22B008 {
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -3228,11 +3272,20 @@ static inline t4Vector operator+(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4Vector operator-(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -3243,11 +3296,20 @@ static inline t4Vector operator-(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector operator*(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -3260,6 +3322,14 @@ static inline t4Vector operator*(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // Grows the box to contain c.

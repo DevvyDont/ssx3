@@ -259,6 +259,7 @@ extern t4Vector t4vect_Zero;
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void CopyMat_1150(t4Matrix* dst, const t4Matrix* src)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -271,6 +272,9 @@ static inline void CopyMat_1150(t4Matrix* dst, const t4Matrix* src)
         :
         : "r"(dst), "r"(src)
         : "memory");
+#else
+    *dst = *src;
+#endif /* EE_INLINE_ASM */
 }
 
 // The same copy on cAttachedEmitterFX_update's matrix view.
@@ -280,6 +284,7 @@ static inline void CopyMat_1150(sMat_1150* dst, sMat_1150* src) { CopyMat_1150((
 static inline void MulMat_1150(t4Vector* out, const t4Matrix* m, const t4Vector& v)
 {
     t4Vector r;
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf8, %2\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -294,6 +299,12 @@ static inline void MulMat_1150(t4Vector* out, const t4Matrix* m, const t4Vector&
         : "=m"(r)
         : "r"(m), "m"(v)
         : "memory");
+#else
+    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+#endif /* EE_INLINE_ASM */
     *out = r;
 }
 
@@ -716,6 +727,7 @@ struct sFxMgr_1A08 {
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 static inline float len_1A08(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -732,11 +744,17 @@ static inline float len_1A08(const t4Vector& v)
         : "=f"(r), "=&r"(t)
         : "m"(v));
     return r;
+#else
+    float r;
+    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector * scalar).
 static inline t4Vector scale_1A08(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -749,11 +767,20 @@ static inline t4Vector scale_1A08(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4Vector add_1A08(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -764,11 +791,20 @@ static inline t4Vector add_1A08(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void addEq_1A08(t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -777,11 +813,18 @@ static inline void addEq_1A08(t4Vector& a, const t4Vector& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline t4Vector mul_1A08(const sMat_1150& m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -798,6 +841,14 @@ static inline t4Vector mul_1A08(const sMat_1150& m, const t4Vector& v)
         : "r"(&m), "m"(v)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m.r[0].x * v.x + m.r[1].x * v.y + m.r[2].x * v.z + m.r[3].x * v.w;
+    r.y = m.r[0].y * v.x + m.r[1].y * v.y + m.r[2].y * v.z + m.r[3].y * v.w;
+    r.z = m.r[0].z * v.x + m.r[1].z * v.y + m.r[2].z * v.z + m.r[3].z * v.w;
+    r.w = m.r[0].w * v.x + m.r[1].w * v.y + m.r[2].w * v.z + m.r[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4Vector groundNormal_1A08(char* rider)
@@ -2797,6 +2848,7 @@ public:
 // PORT: PS2-only VU0 inline asm (in-place vector * scalar).
 static inline void ScaleEq_4DB8(sV4_4DB8& v, float s)
 {
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -2807,11 +2859,18 @@ static inline void ScaleEq_4DB8(sV4_4DB8& v, float s)
         : "=m"(v), "=&r"(t)
         : "m"(v), "f"(s)
         : "memory");
+#else
+    v.x *= s;
+    v.y *= s;
+    v.z *= s;
+    v.w *= s;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (in-place vector add).
 static inline void AddEq_4DB8(sV4_4DB8& a, const sV4_4DB8& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -2820,6 +2879,12 @@ static inline void AddEq_4DB8(sV4_4DB8& a, const sV4_4DB8& b)
         : "=m"(a)
         : "m"(a), "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float clamp_4DB8(float v, float lo, float hi)
@@ -2870,6 +2935,7 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
         sV4_4DB8 viewPos = cam->m[3];
         sV4_4DB8 negViewPos;
         int scaleBits;
+#if EE_INLINE_ASM
         __asm__(
             "mfc1      %1, %3\n"
             "lqc2      $vf4, %2\n"
@@ -2879,6 +2945,12 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
             : "=m"(negViewPos), "=&r"(scaleBits)
             : "m"(viewPos), "f"(-1.0f)
             : "memory");
+#else
+        negViewPos.x = viewPos.x * -1.0f;
+        negViewPos.y = viewPos.y * -1.0f;
+        negViewPos.z = viewPos.z * -1.0f;
+        negViewPos.w = viewPos.w * -1.0f;
+#endif /* EE_INLINE_ASM */
         dir = negViewPos;
     }
     cam->MulVec(&sun, dir);

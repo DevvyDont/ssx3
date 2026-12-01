@@ -257,6 +257,7 @@ struct t4MatrixVU : t4Matrix {
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline t4MatrixVU mulMat3130(const t4MatrixVU& a, const t4MatrixVU& b)
 {
+#if EE_INLINE_ASM
     t4MatrixVU r;
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
@@ -291,12 +292,32 @@ static inline t4MatrixVU mulMat3130(const t4MatrixVU& a, const t4MatrixVU& b)
         : "r"(&r), "r"(&a), "r"(&b)
         : "memory");
     return r;
+#else
+    t4MatrixVU r;
+    t4MatrixVU result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a.row[0].x * b.row[i].x + a.row[1].x * b.row[i].y + a.row[2].x * b.row[i].z
+            + a.row[3].x * b.row[i].w;
+        result.row[i].y = a.row[0].y * b.row[i].x + a.row[1].y * b.row[i].y + a.row[2].y * b.row[i].z
+            + a.row[3].y * b.row[i].w;
+        result.row[i].z = a.row[0].z * b.row[i].x + a.row[1].z * b.row[i].y + a.row[2].z * b.row[i].z
+            + a.row[3].z * b.row[i].w;
+        result.row[i].w = a.row[0].w * b.row[i].x + a.row[1].w * b.row[i].y + a.row[2].w * b.row[i].z
+            + a.row[3].w * b.row[i].w;
+    }
+    r = result;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (load a vector into vf8).
 static inline void loadVf8_3130(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__("lqc2      $vf8, 0x0(%0)\n" : : "r"(&v));
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vf8).
@@ -1478,6 +1499,7 @@ struct sDbAnim_4AA0 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMat_4AA0(sDbMat_4AA0* d, const sDbMat_4AA0* a, const sDbMat_4AA0* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -1510,11 +1532,22 @@ static inline void vu0MulMat_4AA0(sDbMat_4AA0* d, const sDbMat_4AA0* a, const sD
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    sDbMat_4AA0 result;
+    for (int i = 0; i < 4; i++) {
+        result.r[i].x = a->r[0].x * b->r[i].x + a->r[1].x * b->r[i].y + a->r[2].x * b->r[i].z + a->r[3].x * b->r[i].w;
+        result.r[i].y = a->r[0].y * b->r[i].x + a->r[1].y * b->r[i].y + a->r[2].y * b->r[i].z + a->r[3].y * b->r[i].w;
+        result.r[i].z = a->r[0].z * b->r[i].x + a->r[1].z * b->r[i].y + a->r[2].z * b->r[i].z + a->r[3].z * b->r[i].w;
+        result.r[i].w = a->r[0].w * b->r[i].x + a->r[1].w * b->r[i].y + a->r[2].w * b->r[i].z + a->r[3].w * b->r[i].w;
+    }
+    *d = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0CopyMat_4AA0(sDbMat_4AA0* d, const sDbMat_4AA0* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -1527,6 +1560,9 @@ static inline void vu0CopyMat_4AA0(sDbMat_4AA0* d, const sDbMat_4AA0* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    *d = *s;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4Vector row_4AA0(const sDbMat_4AA0* m, int i)
@@ -1727,6 +1763,7 @@ INCLUDE_ASM("object/debouncenode", cSplineSegment_getPos);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
 static inline t4Vector debMtxApply(const tf4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector out;
     __asm__(
         ".set push\n"
@@ -1746,6 +1783,14 @@ static inline t4Vector debMtxApply(const tf4Matrix* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return out;
+#else
+    t4Vector out;
+    out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    out.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

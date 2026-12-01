@@ -76,6 +76,7 @@ struct sV_8BA0 : sQ_8BA0 {
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline sQ_8BA0 Sub_8BA0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sQ_8BA0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -86,11 +87,20 @@ static inline sQ_8BA0 Sub_8BA0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sQ_8BA0 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline sQ_8BA0 Normalize_8BA0(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     sQ_8BA0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -107,11 +117,21 @@ static inline sQ_8BA0 Normalize_8BA0(const t4Vector& v)
         : "m"(v)
         : "memory");
     return r;
+#else
+    sQ_8BA0 r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (cross product, w = 0).
 static inline sQ_8BA0 Cross_8BA0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sQ_8BA0 r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -124,11 +144,20 @@ static inline sQ_8BA0 Cross_8BA0(const t4Vector& a, const t4Vector& b)
         : "o"(a), "o"(b)
         : "memory");
     return r;
+#else
+    sQ_8BA0 r;
+    r.x = a.y * b.z - b.y * a.z;
+    r.y = a.z * b.x - b.z * a.x;
+    r.z = a.x * b.y - b.x * a.y;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector divided by scalar).
 static inline sQ_8BA0 Div_8BA0(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     sQ_8BA0 r;
     int t;
     __asm__(
@@ -143,11 +172,21 @@ static inline sQ_8BA0 Div_8BA0(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sQ_8BA0 r;
+    float inv = 1.0f / s;
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sQ_8BA0 QuatMul_8BA0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sQ_8BA0 r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -166,6 +205,14 @@ static inline sQ_8BA0 QuatMul_8BA0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sQ_8BA0 r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sQ_8BA0 AxisAngle_8BA0(const t4Vector& axis, float angle)
@@ -316,6 +363,7 @@ struct t4VectorWXYZ : t4Vector {
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4VectorWXYZ vu0Sub_91A8(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorWXYZ r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -326,11 +374,20 @@ static inline t4VectorWXYZ vu0Sub_91A8(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorWXYZ r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4VectorWXYZ vu0Add_91A8(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorWXYZ r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -341,11 +398,20 @@ static inline t4VectorWXYZ vu0Add_91A8(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorWXYZ r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorWXYZ vu0ScaleP_91A8(const t4Vector* v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorWXYZ r;
     int t;
     __asm__(
@@ -358,11 +424,20 @@ static inline t4VectorWXYZ vu0ScaleP_91A8(const t4Vector* v, float s)
         : "o"(*v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorWXYZ r;
+    r.x = v->x * s;
+    r.y = v->y * s;
+    r.z = v->z * s;
+    r.w = v->w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorWXYZ vu0Scale_91A8(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorWXYZ r;
     int t;
     __asm__(
@@ -375,11 +450,20 @@ static inline t4VectorWXYZ vu0Scale_91A8(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorWXYZ r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorWXYZ QuatMul_91A8(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorWXYZ r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -398,6 +482,14 @@ static inline t4VectorWXYZ QuatMul_91A8(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorWXYZ r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorWXYZ AxisAngle_91A8(const t4Vector& axis, float angle)
@@ -515,6 +607,7 @@ static inline int neq_9548(cHandplantMotion* a, const t4Vector& b)
 static inline void vu0NormTo_9548(t4Vector& dst, const t4Vector& v)
 {
     t4Vector r;
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "vaddw.x   $vf6, $vf0, $vf0w\n"
@@ -529,6 +622,13 @@ static inline void vu0NormTo_9548(t4Vector& dst, const t4Vector& v)
         : "=m"(r)
         : "m"(v)
         : "memory");
+#else
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+#endif /* EE_INLINE_ASM */
     dst = r;
 }
 

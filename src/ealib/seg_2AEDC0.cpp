@@ -1987,6 +1987,9 @@ extern "C" void* __sti__rcmpbase_cpp(int init, int prio)
             RCMP_rcmp_sys.mVtbl = (void**)RCMP_RCMP_SYSTEM_vtbl;
         }
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds a constant or the ctor's leftover)
+#endif /* HOST */
 }
 #endif
 

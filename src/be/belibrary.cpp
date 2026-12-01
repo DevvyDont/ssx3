@@ -1708,6 +1708,9 @@ void* cBEBoltDB::load()
             }
         }
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds a loop compare)
+#endif /* HOST */
 }
 #endif
 

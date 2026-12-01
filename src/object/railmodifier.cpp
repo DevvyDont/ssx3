@@ -88,6 +88,7 @@ struct sVecK_C0E8 : public t4Vector {
 // PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
 static inline t4Vector vu0MtxMul_C0E8(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2         $vf8, %1\n"
@@ -104,6 +105,14 @@ static inline t4Vector vu0MtxMul_C0E8(const t4Matrix* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 
@@ -402,6 +411,7 @@ extern const sRmF5_C698 D_0048E7F0;
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMat_C698(sRmMat44* d, const sRmMat44* a, const sRmMat44* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -434,11 +444,26 @@ static inline void vu0MulMat_C698(sRmMat44* d, const sRmMat44* a, const sRmMat44
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    sRmMat44 result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
+            + a->m[3][0] * b->m[i][3];
+        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
+            + a->m[3][1] * b->m[i][3];
+        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
+            + a->m[3][2] * b->m[i][3];
+        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
+            + a->m[3][3] * b->m[i][3];
+    }
+    *d = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0CopyMat_C698(sRmMat44* d, const sRmMat44* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -451,11 +476,15 @@ static inline void vu0CopyMat_C698(sRmMat44* d, const sRmMat44* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    *d = *s;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
 static inline t4Vector vu0MtxMul_C698(const sRmMat44* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2         $vf8, %1\n"
@@ -472,6 +501,14 @@ static inline t4Vector vu0MtxMul_C698(const sRmMat44* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    r.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    r.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    r.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // Point on a cubic segment at parameter param.
@@ -768,6 +805,7 @@ INCLUDE_ASM("object/railmodifier", cRigidBody_stepMotion);
 static inline void QuatDerivD340(t4Vector& out, const t4Vector& q, const t4Vector& w)
 {
     t4Vector r;
+#if EE_INLINE_ASM
     __asm__(
         "qmtc2.ni   %3, $vf1\n"
         "lqc2       $vf4, %1\n"
@@ -787,6 +825,12 @@ static inline void QuatDerivD340(t4Vector& out, const t4Vector& q, const t4Vecto
         : "=m"(r)
         : "m"(q), "m"(w), "r"(0x3F000000)
         : "memory");
+#else
+    r.x = w.x * q.w * 0.5f + (w.y * q.z - q.y * w.z) * 0.5f;
+    r.y = w.y * q.w * 0.5f + (w.z * q.x - q.z * w.x) * 0.5f;
+    r.z = w.z * q.w * 0.5f + (w.x * q.y - q.x * w.y) * 0.5f;
+    r.w = -0.5f * (q.x * w.x) + -0.5f * (q.y * w.y) + -0.5f * (q.z * w.z);
+#endif /* EE_INLINE_ASM */
     out = r;
 }
 
@@ -1304,6 +1348,7 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_getBodyPose);
 // PORT: PS2-only VU0 inline asm (dst = v rotated by quaternion q).
 static inline void vu0QuatRotToRM(t4Vector& dst, const t4Vector& q, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf4, %1\n"
         "lqc2      $vf5, %2\n"
@@ -1320,6 +1365,25 @@ static inline void vu0QuatRotToRM(t4Vector& dst, const t4Vector& q, const t4Vect
         "sqc2      $vf8, %0\n"
         : "=m"(dst)
         : "m"(q), "m"(v));
+#else
+    float diff = q.y * v.z - v.y * q.z;
+    float prod = diff * q.w;
+    float diff1 = q.x * v.y - v.x * q.y;
+    float diff2 = q.z * v.x - v.z * q.x;
+    float diff3 = q.y * diff1 - diff2 * q.z;
+    float prod1 = diff2 * q.w;
+    float diff4 = q.z * diff - diff1 * q.x;
+    float prod2 = diff1 * q.w;
+    float diff5 = q.x * diff2 - diff * q.y;
+    float dst_x = v.x + prod + prod + diff3 + diff3;
+    float dst_y = v.y + prod1 + prod1 + diff4 + diff4;
+    float dst_z = v.z + prod2 + prod2 + diff5 + diff5;
+    float dst_w = 0.0f;
+    dst.x = dst_x;
+    dst.y = dst_y;
+    dst.z = dst_z;
+    dst.w = dst_w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

@@ -2025,6 +2025,7 @@ static inline cBeing *shape_D758(int k) {
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
 static inline V4_D758 mtxApply_D758(t4Matrix *m, const V4_D758 &v) {
     V4_D758 out;
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -2042,10 +2043,17 @@ static inline V4_D758 mtxApply_D758(t4Matrix *m, const V4_D758 &v) {
         : "=m"(out)
         : "m"(v), "r"(m)
         : "memory");
+#else
+    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+#endif /* EE_INLINE_ASM */
     return out;
 }
 // PORT: PS2-only VU0 inline asm (vector add in place).
 static inline void vAddTo_D758(V4_D758 &a, const V4_D758 &b) {
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -2057,6 +2065,12 @@ static inline void vAddTo_D758(V4_D758 &a, const V4_D758 &b) {
         : "=m"(a)
         : "m"(a), "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 extern t3Vector luno_gLunoNil_D758 __asm__("luno_gLunoNil");
 // World-script data that adds a rider-position modifier (On Tour tAddRiderPositionData; same offsets): the block below

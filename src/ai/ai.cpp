@@ -603,6 +603,9 @@ void* cAI::commonInit(int flag)
     {
         MissionRiders[i]->initAlways();
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds the loop's last compare)
+#endif /* HOST */
 }
 #endif
 
@@ -2409,6 +2412,7 @@ void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionStat
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector vu0Scale_12C130(const t4Vector& in, float s)
 {
+#if EE_INLINE_ASM
     t4Vector v = in;
     t4Vector r;
     int t;
@@ -2421,6 +2425,15 @@ static inline t4Vector vu0Scale_12C130(const t4Vector& in, float s)
         : "=m"(r), "=&r"(t)
         : "m"(v), "f"(s));
     return r;
+#else
+    t4Vector v = in;
+    t4Vector r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -2965,6 +2978,7 @@ extern "C" void cSSXAudio_WipeoutTumbleStart(void* mgr, void* self);
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4VectorInit Sub_12CD20(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -2975,11 +2989,20 @@ static inline t4VectorInit Sub_12CD20(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorInit Scale_12CD20(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     int t;
     __asm__(
@@ -2992,11 +3015,20 @@ static inline t4VectorInit Scale_12CD20(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorInit QuatMul_12CD20(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -3015,6 +3047,14 @@ static inline t4VectorInit QuatMul_12CD20(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorInit Conj_12CD20(const tPose& p)
@@ -3809,6 +3849,7 @@ extern "C" void cRider_updateOrientationImplicit(void*);
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorInit QuatMul_12E010(const t4VectorInit& a, const t4VectorInit& b)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -3827,11 +3868,20 @@ static inline t4VectorInit QuatMul_12E010(const t4VectorInit& a, const t4VectorI
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4VectorInit Sub_12E010(const t4VectorInit& a, const t4VectorInit& b)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -3842,11 +3892,20 @@ static inline t4VectorInit Sub_12E010(const t4VectorInit& a, const t4VectorInit&
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4VectorInit Add_12E010(const t4VectorInit& a, const t4VectorInit& b)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -3857,11 +3916,20 @@ static inline t4VectorInit Add_12E010(const t4VectorInit& a, const t4VectorInit&
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
 static inline t4VectorInit Rot_12E010(const t4VectorInit& q, const t4VectorInit& v)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -3881,11 +3949,29 @@ static inline t4VectorInit Rot_12E010(const t4VectorInit& q, const t4VectorInit&
         : "m"(q), "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    float diff = q.y * v.z - v.y * q.z;
+    float prod = diff * q.w;
+    float diff1 = q.x * v.y - v.x * q.y;
+    float diff2 = q.z * v.x - v.z * q.x;
+    float diff3 = q.y * diff1 - diff2 * q.z;
+    float prod1 = diff2 * q.w;
+    float diff4 = q.z * diff - diff1 * q.x;
+    float prod2 = diff1 * q.w;
+    float diff5 = q.x * diff2 - diff * q.y;
+    r.x = v.x + prod + prod + diff3 + diff3;
+    r.y = v.y + prod1 + prod1 + diff4 + diff4;
+    r.z = v.z + prod2 + prod2 + diff5 + diff5;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorInit Scale_12E010(const t4VectorInit& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     int t;
     __asm__(
@@ -3898,6 +3984,14 @@ static inline t4VectorInit Scale_12E010(const t4VectorInit& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorInit Conj_12E010(const tPose& p)
@@ -5687,6 +5781,7 @@ extern sCurve_130DD0* kBPHardBalanceRate;
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorInit Scale_130DD0(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     int t;
     __asm__(
@@ -5699,11 +5794,20 @@ static inline t4VectorInit Scale_130DD0(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector divided by scalar).
 static inline t4VectorInit Div_130DD0(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     int t;
     __asm__(
@@ -5718,6 +5822,15 @@ static inline t4VectorInit Div_130DD0(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    float inv = 1.0f / s;
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Lerp_130DD0(float x0, float y0, float x1, float y1, float x)
@@ -6973,6 +7086,7 @@ struct t4VectorFrom3 : t4Vector
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorInit QuatMul_132FB8(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorInit r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -6991,6 +7105,14 @@ static inline t4VectorInit QuatMul_132FB8(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorInit r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -7873,6 +7995,7 @@ extern t4Vector t4vect_ZAxis_4DD0 __asm__("t4vect_ZAxis");
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sVec4 QuatMul_12E010_4DD0(const sVec4& a, const sVec4& b)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -7891,10 +8014,19 @@ static inline sVec4 QuatMul_12E010_4DD0(const sVec4& a, const sVec4& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sVec4 Sub_12E010_4DD0(const sVec4& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -7905,10 +8037,19 @@ static inline sVec4 Sub_12E010_4DD0(const sVec4& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 // PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
 static inline sVec4 Rot_12E010_4DD0(const sVec4& q, const sVec4& v)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -7928,10 +8069,28 @@ static inline sVec4 Rot_12E010_4DD0(const sVec4& q, const sVec4& v)
         : "m"(q), "m"(v)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    float diff = q.y * v.z - v.y * q.z;
+    float prod = diff * q.w;
+    float diff1 = q.x * v.y - v.x * q.y;
+    float diff2 = q.z * v.x - v.z * q.x;
+    float diff3 = q.y * diff1 - diff2 * q.z;
+    float prod1 = diff2 * q.w;
+    float diff4 = q.z * diff - diff1 * q.x;
+    float prod2 = diff1 * q.w;
+    float diff5 = q.x * diff2 - diff * q.y;
+    r.x = v.x + prod + prod + diff3 + diff3;
+    r.y = v.y + prod1 + prod1 + diff4 + diff4;
+    r.z = v.z + prod2 + prod2 + diff5 + diff5;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     int t;
     __asm__(
@@ -7944,6 +8103,14 @@ static inline sVec4 Scale_12E010_4DD0(const sVec4& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 extern "C" float cSpinControl_calcFlipAxisWeight(cSpinControl* self);
 extern "C" void fSinCos(float* s, float* c, float angle);
@@ -7951,6 +8118,7 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (vector times scalar, constant vector through a register).
 static inline sVec4 ScaleO_134DD0(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     int t;
     __asm__(
@@ -7963,11 +8131,20 @@ static inline sVec4 ScaleO_134DD0(const t4Vector& v, float s)
         : "o"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b, constant b through a register).
 static inline sVec4 SubO_134DD0(const sVec4& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -7978,12 +8155,21 @@ static inline sVec4 SubO_134DD0(const sVec4& a, const t4Vector& b)
         : "m"(a), "o"(b)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (dst = normalize via rsqrt).
 static inline void NormTo_134DD0(sVec4& dst, const sVec4& v)
 {
     sVec4 r;
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "vaddw.x   $vf6, $vf0, $vf0w\n"
@@ -7998,12 +8184,20 @@ static inline void NormTo_134DD0(sVec4& dst, const sVec4& v)
         : "=m"(r)
         : "m"(v)
         : "memory");
+#else
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+#endif /* EE_INLINE_ASM */
     dst = r;
 }
 
 // PORT: PS2-only VU0 inline asm (dst += b, label before a call).
 static inline void AddToL_134DD0(sVec4& dst, const sVec4& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         ".set noreorder\n"
         "lqc2      $vf3, %1\n"
@@ -8014,11 +8208,18 @@ static inline void AddToL_134DD0(sVec4& dst, const sVec4& b)
         : "=m"(dst)
         : "m"(dst), "m"(b)
         : "memory");
+#else
+    dst.x += b.x;
+    dst.y += b.y;
+    dst.z += b.z;
+    dst.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline sVec4 Norm_134DD0(const sVec4& v)
 {
+#if EE_INLINE_ASM
     sVec4 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -8035,6 +8236,15 @@ static inline sVec4 Norm_134DD0(const sVec4& v)
         : "m"(v)
         : "memory");
     return r;
+#else
+    sVec4 r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // The quaternion turning by angle about axis. The PS2 build's form is g++'s named return value (r is the caller's
@@ -8081,6 +8291,9 @@ static inline sVec4 AxisAngle2_134DD0(const t4Vector& axis, float angle)
 static inline sVec4 operator*=(sVec4& a, const sVec4& b)
 {
     a = QuatMul_12E010_4DD0(a, b);
+#ifdef HOST
+    return a; // retail returns no value here ($v0 holds the caller's return slot, never read)
+#endif /* HOST */
 }
 
 extern "C" void cSpinControl_applyFlipSpinAngle_x(void* self, sXf* xf) __asm__("cSpinControl_applyFlipSpinAngle");

@@ -903,21 +903,23 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_isRewardOwned);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cBERewardInterface_isRewardOwned1(void* iface, int a, int b, int c, int d);
+extern "C" bool cBERewardInterface_isRewardOwned1(void* iface, int a, int b, int c, int d);
 
 /**
  * Tests whether the player owns a reward of the gallery.
  *
- * Vtable slot 38 of the gallery vtables. Calls cBERewardInterface_isRewardOwned1() on the reward interface (kind 13) with mUserNum, the
- * character (+0x50), the reward type (+0x4C) and @p rewardIndex. The C definition is void, but the callee's result
- * stays in the return register, and the slot's callers (cFEStateRewardGalleryBase_onInputBegin, cFEStateRewardGalleryBase_updateRewardInfo, cFEStateRewardGalleryBase_updateHighlither) test it.
+ * Vtable slot 38 of the gallery vtables. Returns cBERewardInterface_isRewardOwned1() on the reward interface (kind 13)
+ * for mUserNum, the character (+0x50), the reward type (+0x4C) and @p rewardIndex; the slot's callers
+ * (cFEStateRewardGalleryBase_onInputBegin, cFEStateRewardGalleryBase_updateRewardInfo,
+ * cFEStateRewardGalleryBase_updateHighlither) test it.
  *
  * @param rewardIndex  index of the reward in the gallery's list
+ * @return true if the reward is owned
  */
 bool cFEStateRewardGalleryBase::isRewardOwned(int rewardIndex)
 {
-    cBERewardInterface_isRewardOwned1(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
-                  mCharID, mRewardType, rewardIndex);
+    return cBERewardInterface_isRewardOwned1(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
+                                             mCharID, mRewardType, rewardIndex);
 }
 #endif
 

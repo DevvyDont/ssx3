@@ -519,6 +519,7 @@ static inline sImV4 operator*(const sImV4& a, const sImV4& b)
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sImV4 vu0ScaleIM(const sImV4& v, float s)
 {
+#if EE_INLINE_ASM
     sImV4 r;
     int t;
     __asm__(
@@ -531,11 +532,20 @@ static inline sImV4 vu0ScaleIM(const sImV4& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sImV4 r;
+    r.v[0] = v.v[0] * s;
+    r.v[1] = v.v[1] * s;
+    r.v[2] = v.v[2] * s;
+    r.v[3] = v.v[3] * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void vu0AddIM(sImV4& d, const sImV4& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -544,6 +554,12 @@ static inline void vu0AddIM(sImV4& d, const sImV4& b)
         : "=m"(d)
         : "m"(d), "m"(b)
         : "memory");
+#else
+    d.v[0] += b.v[0];
+    d.v[1] += b.v[1];
+    d.v[2] += b.v[2];
+    d.v[3] += b.v[3];
+#endif /* EE_INLINE_ASM */
 }
 
 struct sImMtx {
@@ -855,6 +871,7 @@ static inline float randScale_352230(float s)
 // PORT: PS2-only VU0 inline asm (normalize via rsqrt).
 static inline t4VectorCtor Normalize_352230(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -871,11 +888,21 @@ static inline t4VectorCtor Normalize_352230(const t4Vector& v)
         : "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4VectorCtor Scale_352230(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -888,6 +915,14 @@ static inline t4VectorCtor Scale_352230(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -943,6 +978,7 @@ struct t4VectorWXYZ : public t4Vector {
 // PORT: PS2-only VU0 inline asm (quaternion multiply).
 static inline t4VectorCtor QMul_352500(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -961,6 +997,14 @@ static inline t4VectorCtor QMul_352500(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

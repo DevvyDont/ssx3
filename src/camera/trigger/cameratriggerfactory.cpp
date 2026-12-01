@@ -716,6 +716,7 @@ extern "C" void fSinCos(float* sout, float* cout, float x);
 // PORT: PS2-only VU0 inline asm (scale the rows of m by s.x, s.y, s.z, s.w).
 static inline t4MatrixVU0 vu0ScaleMtx_172278(const t4Matrix& m, const t4Vector& s)
 {
+#if EE_INLINE_ASM
     t4MatrixVU0 r;
     __asm__ __volatile__(
         ".set noreorder\n"
@@ -737,6 +738,28 @@ static inline t4MatrixVU0 vu0ScaleMtx_172278(const t4Matrix& m, const t4Vector& 
         : "r"(&r), "r"(&m), "m"(s)
         : "memory");
     return r;
+#else
+    t4MatrixVU0 r;
+    t4MatrixVU0 result;
+    result.row[0].x = m.row[0].x * s.x;
+    result.row[0].y = m.row[0].y * s.x;
+    result.row[0].z = m.row[0].z * s.x;
+    result.row[0].w = m.row[0].w * s.x;
+    result.row[1].x = m.row[1].x * s.y;
+    result.row[1].y = m.row[1].y * s.y;
+    result.row[1].z = m.row[1].z * s.y;
+    result.row[1].w = m.row[1].w * s.y;
+    result.row[2].x = m.row[2].x * s.z;
+    result.row[2].y = m.row[2].y * s.z;
+    result.row[2].z = m.row[2].z * s.z;
+    result.row[2].w = m.row[2].w * s.z;
+    result.row[3].x = m.row[3].x * s.w;
+    result.row[3].y = m.row[3].y * s.w;
+    result.row[3].z = m.row[3].z * s.w;
+    result.row[3].w = m.row[3].w * s.w;
+    r = result;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void SinCos_172278(float* s, float* c, float angle)
@@ -932,6 +955,7 @@ static inline void vu0MulMatEq_28F8(sMtx_28F8* d, const sMtx_28F8* b)
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0Copy_28F8(sMtx_28F8* d, const sMtx_28F8* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -944,6 +968,9 @@ static inline void vu0Copy_28F8(sMtx_28F8* d, const sMtx_28F8* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    __builtin_memcpy(d, s, sizeof(t4Matrix)); // the asm copies four quadwords
+#endif /* EE_INLINE_ASM */
 }
 
 struct sMtx_28F8 {
@@ -965,6 +992,7 @@ struct sMtx_28F8 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector into the last matrix row).
 static inline void vu0MulVecRow3_28F8(sMtx_28F8* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%0)\n"
         "lqc2      $vf5, 0x10(%0)\n"
@@ -979,11 +1007,18 @@ static inline void vu0MulVecRow3_28F8(sMtx_28F8* m, const t4Vector& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector, vector loaded first).
 static inline t4Vector vu0MulVec2_28F8(const sMtx_28F8* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -1000,6 +1035,14 @@ static inline t4Vector vu0MulVec2_28F8(const sMtx_28F8* m, const t4Vector& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    r.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    r.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    r.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sXform_28F8 {
@@ -3903,6 +3946,7 @@ int cRider_getMotionState_7FC0(void*) __asm__("cRider_getMotionState__FPv");
 // PORT: PS2-only VU0 inline asm (vector *= 1/len).
 static inline void ctDivEq_7FC0(t4Vector& v, float len)
 {
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -3914,6 +3958,13 @@ static inline void ctDivEq_7FC0(t4Vector& v, float len)
         "sqc2      $vf5, %0\n"
         : "=m"(v), "=&r"(t)
         : "m"(v), "f"(len));
+#else
+    float inv = 1.0f / len;
+    v.x *= inv;
+    v.y *= inv;
+    v.z *= inv;
+    v.w *= inv;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

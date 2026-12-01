@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "minmax.h"
 #include "be/beinterface.h"
 #include "be/beintplayer.h"
@@ -627,6 +628,7 @@ extern "C" void cFERider_setBoardPose(void* rider, tPose* xf);
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sQuat_181EF0 QuatMul_181EF0(const sQuat_181EF0& a, const sQuat_181EF0& b)
 {
+#if EE_INLINE_ASM
     sQuat_181EF0 r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -645,6 +647,14 @@ static inline sQuat_181EF0 QuatMul_181EF0(const sQuat_181EF0& a, const sQuat_181
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sQuat_181EF0 r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sQuat_181EF0 AxisAngle_181EF0(const sQuat_181EF0& axis, float angle)

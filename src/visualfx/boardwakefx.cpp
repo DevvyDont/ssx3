@@ -1801,6 +1801,7 @@ struct sWakeVtFE88 {
 // PORT: PS2-only VU0 inline asm (vector * scalar).
 static inline t4Vector wakeScaleFE88(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -1813,11 +1814,20 @@ static inline t4Vector wakeScaleFE88(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4Vector wakeAddFE88(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1828,11 +1838,20 @@ static inline t4Vector wakeAddFE88(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (cross product, w = 0).
 static inline t4Vector wakeCrossFE88(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -1845,11 +1864,20 @@ static inline t4Vector wakeCrossFE88(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a.y * b.z - b.y * a.z;
+    r.y = a.z * b.x - b.z * a.x;
+    r.z = a.x * b.y - b.x * a.y;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
 static inline float wakeDotFE88(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -1865,6 +1893,11 @@ static inline float wakeDotFE88(const t4Vector& a, const t4Vector& b)
         : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: g++ minimum operator (<?).
@@ -2041,6 +2074,7 @@ struct sWakeVtV1120 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline sVec1120 wakeMulMat1120(const sMat1120* m, const sVec1120& v)
 {
+#if EE_INLINE_ASM
     sVec1120 r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -2057,11 +2091,20 @@ static inline sVec1120 wakeMulMat1120(const sMat1120* m, const sVec1120& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    sVec1120 r;
+    r.x = m->v[0].x * v.x + m->v[1].x * v.y + m->v[2].x * v.z + m->v[3].x * v.w;
+    r.y = m->v[0].y * v.x + m->v[1].y * v.y + m->v[2].y * v.z + m->v[3].y * v.w;
+    r.z = m->v[0].z * v.x + m->v[1].z * v.y + m->v[2].z * v.z + m->v[3].z * v.w;
+    r.w = m->v[0].w * v.x + m->v[1].w * v.y + m->v[2].w * v.z + m->v[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector * scalar).
 static inline sVec1120 wakeScale1120(const sVec1120& v, float s)
 {
+#if EE_INLINE_ASM
     sVec1120 r;
     int t;
     __asm__(
@@ -2074,11 +2117,20 @@ static inline sVec1120 wakeScale1120(const sVec1120& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sVec1120 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sVec1120 wakeAdd1120(const sVec1120& a, const sVec1120& b)
 {
+#if EE_INLINE_ASM
     sVec1120 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -2089,11 +2141,20 @@ static inline sVec1120 wakeAdd1120(const sVec1120& a, const sVec1120& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sVec1120 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void wakeAddEq1120(sVec1120& a, const sVec1120& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -2105,6 +2166,12 @@ static inline void wakeAddEq1120(sVec1120& a, const sVec1120& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float wakeClamp1120(float v, float lo, float hi)
@@ -4434,6 +4501,7 @@ int BXrand();
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void wakeCopyMatD88(sMatD88* dst, const sMatD88* src)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2       $vf1, 0x0(%1)\n"
         "lqc2       $vf2, 0x10(%1)\n"
@@ -4446,11 +4514,15 @@ static inline void wakeCopyMatD88(sMatD88* dst, const sMatD88* src)
         :
         : "r"(dst), "r"(src)
         : "memory");
+#else
+    *dst = *src;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale matrix rows by the components of s).
 static inline void wakeScaleMatD88(sMatD88* dst, const sMatD88* src, const t4Vector& s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2       $vf1, %2\n"
         "lqc2       $vf4, 0x0(%1)\n"
@@ -4468,6 +4540,26 @@ static inline void wakeScaleMatD88(sMatD88* dst, const sMatD88* src, const t4Vec
         :
         : "r"(dst), "r"(src), "m"(s)
         : "memory");
+#else
+    sMatD88 result;
+    result.r[0].x = src->r[0].x * s.x;
+    result.r[0].y = src->r[0].y * s.x;
+    result.r[0].z = src->r[0].z * s.x;
+    result.r[0].w = src->r[0].w * s.x;
+    result.r[1].x = src->r[1].x * s.y;
+    result.r[1].y = src->r[1].y * s.y;
+    result.r[1].z = src->r[1].z * s.y;
+    result.r[1].w = src->r[1].w * s.y;
+    result.r[2].x = src->r[2].x * s.z;
+    result.r[2].y = src->r[2].y * s.z;
+    result.r[2].z = src->r[2].z * s.z;
+    result.r[2].w = src->r[2].w * s.z;
+    result.r[3].x = src->r[3].x * s.w;
+    result.r[3].y = src->r[3].y * s.w;
+    result.r[3].z = src->r[3].z * s.w;
+    result.r[3].w = src->r[3].w * s.w;
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 extern "C" void* __8cSnowBoxiiffff(cSnowBox* self, int viewNum, int snowBoxType, float boxScale, float flakeSize,
@@ -4767,6 +4859,7 @@ extern cQuad128 t4vect_ZAxis;
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline t4MatrixVu0 wakeMulMat55D8(const t4Matrix& a, const t4Matrix& b)
 {
+#if EE_INLINE_ASM
     t4MatrixVu0 r;
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
@@ -4801,6 +4894,22 @@ static inline t4MatrixVu0 wakeMulMat55D8(const t4Matrix& a, const t4Matrix& b)
         : "r"(&r), "r"(&a), "r"(&b)
         : "memory");
     return r;
+#else
+    t4MatrixVu0 r;
+    t4MatrixVu0 result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a.row[0].x * b.row[i].x + a.row[1].x * b.row[i].y + a.row[2].x * b.row[i].z
+            + a.row[3].x * b.row[i].w;
+        result.row[i].y = a.row[0].y * b.row[i].x + a.row[1].y * b.row[i].y + a.row[2].y * b.row[i].z
+            + a.row[3].y * b.row[i].w;
+        result.row[i].z = a.row[0].z * b.row[i].x + a.row[1].z * b.row[i].y + a.row[2].z * b.row[i].z
+            + a.row[3].z * b.row[i].w;
+        result.row[i].w = a.row[0].w * b.row[i].x + a.row[1].w * b.row[i].y + a.row[2].w * b.row[i].z
+            + a.row[3].w * b.row[i].w;
+    }
+    r = result;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a += b).
@@ -5589,6 +5698,7 @@ static inline void setXYZ(t4Vector& v, const t3Vector& p)
 // PORT: PS2-only VU0 inline asm (vector * scalar).
 static inline t4VectorCtor scale_7A10(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -5601,11 +5711,20 @@ static inline t4VectorCtor scale_7A10(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4VectorCtor add_7A10(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -5616,11 +5735,20 @@ static inline t4VectorCtor add_7A10(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4VectorCtor sub_7A10(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -5631,6 +5759,14 @@ static inline t4VectorCtor sub_7A10(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // The rider's hip bone position (row 3 of its bone matrix).

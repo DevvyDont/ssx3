@@ -2422,6 +2422,9 @@ void* cPS2MemCard::enterState(int state)
             startGetInfo();
         break;
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds whatever the case left)
+#endif /* HOST */
 }
 #endif
 

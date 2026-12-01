@@ -559,6 +559,7 @@ struct t4VectorInit : t4Vector {
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline t4VectorInit vu0MtxApply_5930(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorInit out;
     __asm__(
         ".set push\n"
@@ -578,6 +579,14 @@ static inline t4VectorInit vu0MtxApply_5930(const t4Matrix* m, const t4Vector& v
         : "m"(v), "r"(m)
         : "memory");
     return out;
+#else
+    t4VectorInit out;
+    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Atan2_5930(float y, float x)
@@ -2567,6 +2576,7 @@ void* cSSXAudio_GetCameraPos(void* self, int a1);
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4Vector audVu0Sub_8940(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -2576,11 +2586,20 @@ static inline t4Vector audVu0Sub_8940(const t4Vector& a, const t4Vector& b)
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    t4Vector r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
 static inline float audVu0Dot_8940(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__ __volatile__(
@@ -2596,6 +2615,11 @@ static inline float audVu0Dot_8940(const t4Vector& a, const t4Vector& b)
         : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

@@ -296,6 +296,7 @@ struct sInInst_FED8 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0CopyMat_FED8(sInMat_FED8* d, const sInMat_FED8* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -308,6 +309,9 @@ static inline void vu0CopyMat_FED8(sInMat_FED8* d, const sInMat_FED8* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    *d = *s;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4Vector row_FED8(const sInMat_FED8* m, int i)
@@ -327,6 +331,7 @@ static inline void mulv_FED8(t4Vector& r, const t4Vector& a, const t4Vector& b)
 static inline void mul_FED8(sInMat_FED8* d, const sInMat_FED8* a, const sInMat_FED8* b)
 {
     sInMat_FED8 t;
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -359,6 +364,16 @@ static inline void mul_FED8(sInMat_FED8* d, const sInMat_FED8* a, const sInMat_F
         :
         : "r"(&t), "r"(a), "r"(b)
         : "memory");
+#else
+    sInMat_FED8 result_;
+    for (int i = 0; i < 4; i++) {
+        result_.r[i].x = a->r[0].x * b->r[i].x + a->r[1].x * b->r[i].y + a->r[2].x * b->r[i].z + a->r[3].x * b->r[i].w;
+        result_.r[i].y = a->r[0].y * b->r[i].x + a->r[1].y * b->r[i].y + a->r[2].y * b->r[i].z + a->r[3].y * b->r[i].w;
+        result_.r[i].z = a->r[0].z * b->r[i].x + a->r[1].z * b->r[i].y + a->r[2].z * b->r[i].z + a->r[3].z * b->r[i].w;
+        result_.r[i].w = a->r[0].w * b->r[i].x + a->r[1].w * b->r[i].y + a->r[2].w * b->r[i].z + a->r[3].w * b->r[i].w;
+    }
+    t = result_;
+#endif /* EE_INLINE_ASM */
     vu0CopyMat_FED8(d, &t);
 }
 

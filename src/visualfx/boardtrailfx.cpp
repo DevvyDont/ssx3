@@ -1113,6 +1113,7 @@ struct sNode_2EADD0
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sV4_2EADD0 Add_2EADD0(const sV4_2EADD0& a, const sV4_2EADD0& b)
 {
+#if EE_INLINE_ASM
     sV4_2EADD0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1123,11 +1124,20 @@ static inline sV4_2EADD0 Add_2EADD0(const sV4_2EADD0& a, const sV4_2EADD0& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_2EADD0 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_2EADD0 Sub_2EADD0(const sV4_2EADD0& a, const sV4_2EADD0& b)
 {
+#if EE_INLINE_ASM
     sV4_2EADD0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1138,11 +1148,20 @@ static inline sV4_2EADD0 Sub_2EADD0(const sV4_2EADD0& a, const sV4_2EADD0& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_2EADD0 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sV4_2EADD0 Scale_2EADD0(const sV4_2EADD0& v, float s)
 {
+#if EE_INLINE_ASM
     sV4_2EADD0 r;
     int t;
     __asm__(
@@ -1155,6 +1174,14 @@ static inline sV4_2EADD0 Scale_2EADD0(const sV4_2EADD0& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV4_2EADD0 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

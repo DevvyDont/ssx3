@@ -248,6 +248,7 @@ struct sFrBoxRail {
 // PORT: PS2-only VU0 inline asm (vector sub-assign).
 static inline void vu0SubFRBox(t4Vector& dst, t4Vector& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -255,11 +256,18 @@ static inline void vu0SubFRBox(t4Vector& dst, t4Vector& b)
         "sqc2      $vf5, %0\n"
         : "=m"(dst)
         : "m"(dst), "m"(b));
+#else
+    dst.x -= b.x;
+    dst.y -= b.y;
+    dst.z -= b.z;
+    dst.w -= b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void vu0AddFRBox(t4Vector& dst, t4Vector& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -267,6 +275,12 @@ static inline void vu0AddFRBox(t4Vector& dst, t4Vector& b)
         "sqc2      $vf5, %0\n"
         : "=m"(dst)
         : "m"(dst), "m"(b));
+#else
+    dst.x += b.x;
+    dst.y += b.y;
+    dst.z += b.z;
+    dst.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
 #include "world/worldrecords.h"
@@ -229,6 +230,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyOffset);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 static inline void sphereVecAdd(t4Vector* dst, t4Vector* v)
 {
+#if EE_INLINE_ASM
     __asm__(
         ".set push\n"
         ".set noreorder\n"
@@ -239,6 +241,12 @@ static inline void sphereVecAdd(t4Vector* dst, t4Vector* v)
         ".set pop\n"
         : "=m"(*dst)
         : "m"(*dst), "m"(*v));
+#else
+    dst->x += v->x;
+    dst->y += v->y;
+    dst->z += v->z;
+    dst->w += v->w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -266,6 +274,7 @@ INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_ApplyTransform);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
 static inline t4Vector mtxMulVec_9B90(const t4Vector* m, const t4Vector* v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -285,6 +294,14 @@ static inline t4Vector mtxMulVec_9B90(const t4Vector* m, const t4Vector* v)
         : "m"(*v), "r"(m)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->x * v->x + m[1].x * v->y + m[2].x * v->z + m[3].x * v->w;
+    r.y = m->y * v->x + m[1].y * v->y + m[2].y * v->z + m[3].y * v->w;
+    r.z = m->z * v->x + m[1].z * v->y + m[2].z * v->z + m[3].z * v->w;
+    r.w = m->w * v->x + m[1].w * v->y + m[2].w * v->z + m[3].w * v->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // (s, s, s, 1): the uniform scale as a vector.
@@ -392,6 +409,7 @@ struct sSphereBox_9DC8 {
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sSphereV4_9DC8 Sub_9DC8(const sSphereV4_9DC8& a, const sSphereV4_9DC8& b)
 {
+#if EE_INLINE_ASM
     sSphereV4_9DC8 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -402,11 +420,20 @@ static inline sSphereV4_9DC8 Sub_9DC8(const sSphereV4_9DC8& a, const sSphereV4_9
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sSphereV4_9DC8 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sSphereV4_9DC8 Add_9DC8(const sSphereV4_9DC8& a, const sSphereV4_9DC8& b)
 {
+#if EE_INLINE_ASM
     sSphereV4_9DC8 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -417,6 +444,14 @@ static inline sSphereV4_9DC8 Add_9DC8(const sSphereV4_9DC8& a, const sSphereV4_9
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sSphereV4_9DC8 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sVec4_2F650;
@@ -543,6 +578,7 @@ extern "C" bool gIsPointInsideTri_eps(t4Vector* a, t4Vector* b, t4Vector* c, t4V
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV_A1C0 Sub_A1C0(const sV_A1C0& a, const sV_A1C0& b)
 {
+#if EE_INLINE_ASM
     sV_A1C0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -553,11 +589,20 @@ static inline sV_A1C0 Sub_A1C0(const sV_A1C0& a, const sV_A1C0& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV_A1C0 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (v * s).
 static inline sV_A1C0 Scale_A1C0(const sV_A1C0& v, float s)
 {
+#if EE_INLINE_ASM
     sV_A1C0 r;
     int t;
     __asm__(
@@ -570,11 +615,20 @@ static inline sV_A1C0 Scale_A1C0(const sV_A1C0& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV_A1C0 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
 static inline float Dot_A1C0(const sV_A1C0& a, const sV_A1C0& b)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -590,11 +644,17 @@ static inline float Dot_A1C0(const sV_A1C0& a, const sV_A1C0& b)
         : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 static inline float Length_A1C0(const sV_A1C0& v)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -611,6 +671,11 @@ static inline float Length_A1C0(const sV_A1C0& v)
         : "=f"(r), "=&r"(t)
         : "m"(v));
     return r;
+#else
+    float r;
+    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // Does the segment from the point v is measured from along e come within sqrt(rr)?
@@ -737,6 +802,7 @@ extern "C" bool gIsPointInsideTri_eps(t4Vector* a, t4Vector* b, t4Vector* c, t4V
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV_AA28 Sub_AA28(const sV_AA28& a, const sV_AA28& b)
 {
+#if EE_INLINE_ASM
     sV_AA28 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -747,11 +813,20 @@ static inline sV_AA28 Sub_AA28(const sV_AA28& a, const sV_AA28& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV_AA28 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (v * s).
 static inline sV_AA28 Scale_AA28(const sV_AA28& v, float s)
 {
+#if EE_INLINE_ASM
     sV_AA28 r;
     int t;
     __asm__(
@@ -764,11 +839,20 @@ static inline sV_AA28 Scale_AA28(const sV_AA28& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV_AA28 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
 static inline float Dot_AA28(const sV_AA28& a, const sV_AA28& b)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -784,11 +868,17 @@ static inline float Dot_AA28(const sV_AA28& a, const sV_AA28& b)
         : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 static inline float Length_AA28(const sV_AA28& v)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -805,6 +895,11 @@ static inline float Length_AA28(const sV_AA28& v)
         : "=f"(r), "=&r"(t)
         : "m"(v));
     return r;
+#else
+    float r;
+    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // Does the segment from the point v is measured from along e come within sqrt(rr)?
@@ -1167,6 +1262,7 @@ struct sPatch_B6E0 {
 static inline void Bounds_B6E0(sCell_B6E0* c, const t4Vector& a, const t4Vector& b,
                                const t4Vector& d, const t4Vector& e)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf2, %2\n"
         "lqc2      $vf3, %3\n"
@@ -1182,12 +1278,31 @@ static inline void Bounds_B6E0(sCell_B6E0* c, const t4Vector& a, const t4Vector&
         "sqc2      $vf7, %1\n"
         : "=m"(c->hi), "=m"(c->lo)
         : "m"(a), "m"(b), "m"(d), "m"(e));
+#else
+    float c_hi_x = MaxOf(MaxOf(a.x, b.x), MaxOf(d.x, e.x));
+    float c_hi_y = MaxOf(MaxOf(a.y, b.y), MaxOf(d.y, e.y));
+    float c_hi_z = MaxOf(MaxOf(a.z, b.z), MaxOf(d.z, e.z));
+    float c_hi_w = MaxOf(MaxOf(a.w, b.w), MaxOf(d.w, e.w));
+    float c_lo_x = MinOf(MinOf(a.x, b.x), MinOf(d.x, e.x));
+    float c_lo_y = MinOf(MinOf(a.y, b.y), MinOf(d.y, e.y));
+    float c_lo_z = MinOf(MinOf(a.z, b.z), MinOf(d.z, e.z));
+    float c_lo_w = MinOf(MinOf(a.w, b.w), MinOf(d.w, e.w));
+    c->hi.x = c_hi_x;
+    c->hi.y = c_hi_y;
+    c->hi.z = c_hi_z;
+    c->hi.w = c_hi_w;
+    c->lo.x = c_lo_x;
+    c->lo.y = c_lo_y;
+    c->lo.z = c_lo_z;
+    c->lo.w = c_lo_w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (unit normal of triangle a b c; returns 1/|n|).
 static inline float TriNormal_B6E0(t4Vector& n, const t4Vector& a, const t4Vector& b,
                                   const t4Vector& c)
 {
+#if EE_INLINE_ASM
     union { int i; float f; } inv;
     __asm__(
         "lqc2      $vf2, %2\n"
@@ -1213,6 +1328,19 @@ static inline float TriNormal_B6E0(t4Vector& n, const t4Vector& a, const t4Vecto
         : "=m"(n), "=r"(inv.i)
         : "m"(a), "m"(b), "m"(c));
     return inv.f;
+#else
+    float abx = a.x - b.x, aby = a.y - b.y, abz = a.z - b.z;
+    float bcx = b.x - c.x, bcy = b.y - c.y, bcz = b.z - c.z;
+    float nx = aby * bcz - bcy * abz;
+    float ny = abz * bcx - bcz * abx;
+    float nz = abx * bcy - bcx * aby;
+    float inv = 1.0f / __builtin_sqrtf(nx * nx + ny * ny + nz * nz);
+    n.x = nx * inv;
+    n.y = ny * inv;
+    n.z = nz * inv;
+    n.w = 0.0f;
+    return inv;
+#endif /* EE_INLINE_ASM */
 }
 
 // does the cell's bounding box overlap the query box?
@@ -1612,6 +1740,7 @@ struct sSphereVec4_C5E0 {
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sSphereVec4_C5E0 Add_C5E0(const sSphereVec4_C5E0& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sSphereVec4_C5E0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1622,6 +1751,14 @@ static inline sSphereVec4_C5E0 Add_C5E0(const sSphereVec4_C5E0& a, const t4Vecto
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sSphereVec4_C5E0 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -1652,6 +1789,7 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_MoveOffset);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 void SphereTree::MoveOffset(t4Vector* offset)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf3, 0x80(%0)\n"
@@ -1662,6 +1800,12 @@ void SphereTree::MoveOffset(t4Vector* offset)
         :
         : "r"(((void*)this)), "r"(((void*)offset))
         : "memory");
+#else
+    ((t4Matrix*)(((void*)this)))[2].row[0].x += ((t4Vector*)(((void*)offset)))->x;
+    ((t4Matrix*)(((void*)this)))[2].row[0].y += ((t4Vector*)(((void*)offset)))->y;
+    ((t4Matrix*)(((void*)this)))[2].row[0].z += ((t4Vector*)(((void*)offset)))->z;
+    ((t4Matrix*)(((void*)this)))[2].row[0].w += ((t4Vector*)(((void*)offset)))->w;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -1672,6 +1816,7 @@ INCLUDE_ASM("intersect/riderspheretree", SphereTree_TransformAbs);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
 static inline t4Vector mtxMulVec_C648(t4Vector* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -1691,6 +1836,14 @@ static inline t4Vector mtxMulVec_C648(t4Vector* m, const t4Vector& v)
         : "m"(v), "r"(m)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->x * v.x + m[1].x * v.y + m[2].x * v.z + m[3].x * v.w;
+    r.y = m->y * v.x + m[1].y * v.y + m[2].y * v.z + m[3].y * v.w;
+    r.z = m->z * v.x + m[1].z * v.y + m[2].z * v.z + m[3].z * v.w;
+    r.w = m->w * v.x + m[1].w * v.y + m[2].w * v.z + m[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // t3Vector with On Tour's (x, y, z) constructor.
@@ -2617,6 +2770,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldLine_cWorldLine);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
 static inline t4Vector sphereCapsuleSub(const t4Vector* a, const t4Vector* b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -2630,11 +2784,20 @@ static inline t4Vector sphereCapsuleSub(const t4Vector* a, const t4Vector* b)
         : "m"(*a), "m"(*b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a->x - b->x;
+    r.y = a->y - b->y;
+    r.z = a->z - b->z;
+    r.w = a->w - b->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 static inline t4Vector sphereCapsuleAdd(const t4Vector* a, const t4Vector* b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -2648,6 +2811,14 @@ static inline t4Vector sphereCapsuleAdd(const t4Vector* a, const t4Vector* b)
         : "m"(*a), "m"(*b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a->x + b->x;
+    r.y = a->y + b->y;
+    r.z = a->z + b->z;
+    r.w = a->w + b->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sSphereV4_E100 : t4Vector {
@@ -3190,6 +3361,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldRider_cWorldRider);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 static inline t4Vector vecAdd_2F650(t4Vector* a, t4Vector* b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -3203,6 +3375,14 @@ static inline t4Vector vecAdd_2F650(t4Vector* a, t4Vector* b)
         : "m"(*a), "m"(*b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a->x + b->x;
+    r.y = a->y + b->y;
+    r.z = a->z + b->z;
+    r.w = a->w + b->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 
@@ -3252,6 +3432,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldRider_IsInBoxTransformed);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float subs).
 static inline t4Vector sphereVecSub(t4Vector* a, t4Vector* b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -3265,11 +3446,20 @@ static inline t4Vector sphereVecSub(t4Vector* a, t4Vector* b)
         : "m"(*a), "m"(*b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a->x - b->x;
+    r.y = a->y - b->y;
+    r.z = a->z - b->z;
+    r.w = a->w - b->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4 float adds).
 static inline t4Vector sphereVecAddR(t4Vector* a, t4Vector* b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -3283,6 +3473,14 @@ static inline t4Vector sphereVecAddR(t4Vector* a, t4Vector* b)
         : "m"(*a), "m"(*b)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = a->x + b->x;
+    r.y = a->y + b->y;
+    r.z = a->z + b->z;
+    r.w = a->w + b->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -3580,6 +3778,7 @@ INCLUDE_ASM("intersect/riderspheretree", cWorldSphere_Transform);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (4x4 matrix * vector).
 static inline t4Vector sphereMtxMulVec(const t4Matrix& m, t4Vector* v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         ".set push\n"
@@ -3599,6 +3798,14 @@ static inline t4Vector sphereMtxMulVec(const t4Matrix& m, t4Vector* v)
         : "m"(*v), "r"(&m)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m.row[0].x * v->x + m.row[1].x * v->y + m.row[2].x * v->z + m.row[3].x * v->w;
+    r.y = m.row[0].y * v->x + m.row[1].y * v->y + m.row[2].y * v->z + m.row[3].y * v->w;
+    r.z = m.row[0].z * v->x + m.row[1].z * v->y + m.row[2].z * v->z + m.row[3].z * v->w;
+    r.w = m.row[0].w * v->x + m.row[1].w * v->y + m.row[2].w * v->z + m.row[3].w * v->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -3788,6 +3995,7 @@ INCLUDE_ASM("intersect/riderspheretree", planeDistance);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (-(ax*bx + ay*by + az*bz + aw*bw)).
 extern "C" float planeDistance(t4Vector* lhs, t4Vector* rhs)
 {
+#if EE_INLINE_ASM
     float dot;
     __asm__ __volatile__(
         ".set push\n"
@@ -3804,6 +4012,11 @@ extern "C" float planeDistance(t4Vector* lhs, t4Vector* rhs)
         : "=r"(dot)
         : "r"(lhs), "r"(rhs));
     return -dot;
+#else
+    float dot;
+    dot = lhs->x * rhs->x + lhs->y * rhs->y + lhs->z * rhs->z + lhs->w * rhs->w;
+    return -dot;
+#endif /* EE_INLINE_ASM */
 }
 #endif
 

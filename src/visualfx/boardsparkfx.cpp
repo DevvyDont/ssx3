@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "bx/math3d.h"
 #include "util/surfprop.h"
 #include "render/particle.h"
@@ -275,6 +276,7 @@ extern "C" void tParticleEmitter_setPlane(void* self, sV4_ABC8* a, sV4_ABC8* b, 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sV4_ABC8 Scale_ABC8(const sV4_ABC8& v, float s)
 {
+#if EE_INLINE_ASM
     sV4_ABC8 r;
     int t;
     __asm__(
@@ -287,11 +289,20 @@ static inline sV4_ABC8 Scale_ABC8(const sV4_ABC8& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV4_ABC8 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar, into r).
 static inline void ScaleTo_ABC8(sV4_ABC8& r, const sV4_ABC8& v, float s)
 {
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %3\n"
@@ -302,11 +313,18 @@ static inline void ScaleTo_ABC8(sV4_ABC8& r, const sV4_ABC8& v, float s)
         : "=m"(r), "=&r"(t)
         : "m"(v), "f"(s)
         : "memory");
+#else
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sV4_ABC8 Add_ABC8(const sV4_ABC8& a, const sV4_ABC8& b)
 {
+#if EE_INLINE_ASM
     sV4_ABC8 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -317,11 +335,20 @@ static inline sV4_ABC8 Add_ABC8(const sV4_ABC8& a, const sV4_ABC8& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_ABC8 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_ABC8 Sub_ABC8(const sV4_ABC8& a, const sV4_ABC8& b)
 {
+#if EE_INLINE_ASM
     sV4_ABC8 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -332,11 +359,20 @@ static inline sV4_ABC8 Sub_ABC8(const sV4_ABC8& a, const sV4_ABC8& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_ABC8 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 static inline float Len_ABC8(const sV4_ABC8& v)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -353,6 +389,11 @@ static inline float Len_ABC8(const sV4_ABC8& v)
         : "=f"(r), "=&r"(t)
         : "m"(v));
     return r;
+#else
+    float r;
+    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: the seed is reinterpreted as a float in [1,2) through memory (type pun).

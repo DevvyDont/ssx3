@@ -239,6 +239,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_changeOrientationOffset);
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline tRabVector4 QuatMul_00311BF0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     tRabVector4 r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -257,11 +258,20 @@ static inline tRabVector4 QuatMul_00311BF0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    tRabVector4 r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline tRabVector4 Sub_00311BF0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     tRabVector4 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -272,11 +282,20 @@ static inline tRabVector4 Sub_00311BF0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    tRabVector4 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline tRabVector4 Add_00311BF0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     tRabVector4 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -287,11 +306,20 @@ static inline tRabVector4 Add_00311BF0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    tRabVector4 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
 static inline tRabVector4 Rot_00311BF0(const t4Vector& q, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     tRabVector4 r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -311,6 +339,23 @@ static inline tRabVector4 Rot_00311BF0(const t4Vector& q, const t4Vector& v)
         : "m"(q), "m"(v)
         : "memory");
     return r;
+#else
+    tRabVector4 r;
+    float diff = q.y * v.z - v.y * q.z;
+    float prod = diff * q.w;
+    float diff1 = q.x * v.y - v.x * q.y;
+    float diff2 = q.z * v.x - v.z * q.x;
+    float diff3 = q.y * diff1 - diff2 * q.z;
+    float prod1 = diff2 * q.w;
+    float diff4 = q.z * diff - diff1 * q.x;
+    float prod2 = diff1 * q.w;
+    float diff5 = q.x * diff2 - diff * q.y;
+    r.x = v.x + prod + prod + diff3 + diff3;
+    r.y = v.y + prod1 + prod1 + diff4 + diff4;
+    r.z = v.z + prod2 + prod2 + diff5 + diff5;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline tPose Combine_00311BF0(const tPose& a, const tPose& b)

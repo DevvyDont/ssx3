@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "eevarargs.h"
 #include "vtable.h"
 #include "be/beinterface.h"
@@ -2382,6 +2383,7 @@ void cOVStateHUD1P_calcElemPos_00C0(void*, t2Vector*, void*, t2Vector*, const t2
 // PORT: PS2-only VU0 inline asm (4-component vector length).
 static inline float vu0Length_00C0(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -2398,6 +2400,11 @@ static inline float vu0Length_00C0(const t4Vector& v)
         : "=f"(r), "=&r"(t)
         : "m"(v));
     return r;
+#else
+    float r;
+    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void ScaleV2_00C0(t2Vector& v, float s)

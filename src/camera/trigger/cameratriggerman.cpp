@@ -1042,6 +1042,7 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx_E560(t4MatrixVU* dst, const t4Matrix* a, const t4Matrix* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -1076,11 +1077,26 @@ static inline void ctmMulMtx_E560(t4MatrixVU* dst, const t4Matrix* a, const t4Ma
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    t4MatrixVU result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
+            + a->row[3].x * b->row[i].w;
+        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
+            + a->row[3].y * b->row[i].w;
+        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
+            + a->row[3].z * b->row[i].w;
+        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
+            + a->row[3].w * b->row[i].w;
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
 static inline void ctmTransMtx_E560(t4MatrixVU* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -1097,11 +1113,18 @@ static inline void ctmTransMtx_E560(t4MatrixVU* m, const t4Vector& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->row[3].x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    m->row[3].y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    m->row[3].z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    m->row[3].w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
 static inline t4MatrixVU ctmScaleMtx_E560(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4MatrixVU d;
     t4MatrixVU* dst = &d;
     __asm__ __volatile__(
@@ -1124,11 +1147,35 @@ static inline t4MatrixVU ctmScaleMtx_E560(const t4Matrix* m, const t4Vector& v)
         : "r"(dst), "r"(m), "m"(v)
         : "memory");
     return d;
+#else
+    t4MatrixVU d;
+    t4MatrixVU* dst = &d;
+    t4MatrixVU result;
+    result.row[0].x = m->row[0].x * v.x;
+    result.row[0].y = m->row[0].y * v.x;
+    result.row[0].z = m->row[0].z * v.x;
+    result.row[0].w = m->row[0].w * v.x;
+    result.row[1].x = m->row[1].x * v.y;
+    result.row[1].y = m->row[1].y * v.y;
+    result.row[1].z = m->row[1].z * v.y;
+    result.row[1].w = m->row[1].w * v.y;
+    result.row[2].x = m->row[2].x * v.z;
+    result.row[2].y = m->row[2].y * v.z;
+    result.row[2].z = m->row[2].z * v.z;
+    result.row[2].w = m->row[2].w * v.z;
+    result.row[3].x = m->row[3].x * v.w;
+    result.row[3].y = m->row[3].y * v.w;
+    result.row[3].z = m->row[3].z * v.w;
+    result.row[3].w = m->row[3].w * v.w;
+    *dst = result;
+    return d;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (out = m * v).
 static inline t4VectorCtor ctmApplyMtx_E560(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor out;
     __asm__(
         ".set noreorder\n"
@@ -1147,6 +1194,14 @@ static inline t4VectorCtor ctmApplyMtx_E560(const t4Matrix* m, const t4Vector& v
         : "r"(m), "m"(v)
         : "memory");
     return out;
+#else
+    t4VectorCtor out;
+    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void ctmRotAxis_E560(t4MatrixVU* m, const t4Vector& axis, float angle)
@@ -1189,6 +1244,7 @@ static inline void ctmRotAxis_E560(t4MatrixVU* m, const t4Vector& axis, float an
 // PORT: PS2-only VU0 inline asm (normalize xyzw with vrsqrt).
 static inline t4VectorCtor ctmNormalize_E560(const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1205,6 +1261,15 @@ static inline t4VectorCtor ctmNormalize_E560(const t4Vector& v)
         : "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -1316,6 +1381,7 @@ static inline void vu0MulMatEq_F068(sMtx_F068* d, const sMtx_F068* b)
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void vu0Copy_F068(sMtx_F068* d, const sMtx_F068* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -1328,6 +1394,9 @@ static inline void vu0Copy_F068(sMtx_F068* d, const sMtx_F068* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    __builtin_memcpy(d, s, sizeof(t4Matrix)); // the asm copies four quadwords
+#endif /* EE_INLINE_ASM */
 }
 
 struct sMtx_F068 {
@@ -1349,6 +1418,7 @@ struct sMtx_F068 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector into the last matrix row).
 static inline void vu0MulVecRow3_F068(sMtx_F068* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%0)\n"
         "lqc2      $vf5, 0x10(%0)\n"
@@ -1363,11 +1433,18 @@ static inline void vu0MulVecRow3_F068(sMtx_F068* m, const t4Vector& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector, vector loaded first).
 static inline t4Vector vu0MulVec2_F068(const sMtx_F068* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -1384,6 +1461,14 @@ static inline t4Vector vu0MulVec2_F068(const sMtx_F068* m, const t4Vector& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    r.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    r.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    r.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sXform_F068 {
@@ -1547,6 +1632,7 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx_FBB8(sCtmM_FBB8* dst, const sCtmM_FBB8* a, const sCtmM_FBB8* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -1581,11 +1667,26 @@ static inline void ctmMulMtx_FBB8(sCtmM_FBB8* dst, const sCtmM_FBB8* a, const sC
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    sCtmM_FBB8 result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
+            + a->m[3][0] * b->m[i][3];
+        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
+            + a->m[3][1] * b->m[i][3];
+        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
+            + a->m[3][2] * b->m[i][3];
+        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
+            + a->m[3][3] * b->m[i][3];
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
 static inline void ctmTransMtx_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -1602,11 +1703,18 @@ static inline void ctmTransMtx_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
 static inline sCtmM_FBB8 ctmScaleMtx_FBB8(const sCtmM_FBB8* m, const sCtmV_FBB8& v)
 {
+#if EE_INLINE_ASM
     sCtmM_FBB8 d;
     sCtmM_FBB8* dst = &d;
     __asm__ __volatile__(
@@ -1629,11 +1737,35 @@ static inline sCtmM_FBB8 ctmScaleMtx_FBB8(const sCtmM_FBB8* m, const sCtmV_FBB8&
         : "r"(dst), "r"(m), "m"(v)
         : "memory");
     return d;
+#else
+    sCtmM_FBB8 d;
+    sCtmM_FBB8* dst = &d;
+    sCtmM_FBB8 result;
+    result.m[0][0] = m->m[0][0] * v.x;
+    result.m[0][1] = m->m[0][1] * v.x;
+    result.m[0][2] = m->m[0][2] * v.x;
+    result.m[0][3] = m->m[0][3] * v.x;
+    result.m[1][0] = m->m[1][0] * v.y;
+    result.m[1][1] = m->m[1][1] * v.y;
+    result.m[1][2] = m->m[1][2] * v.y;
+    result.m[1][3] = m->m[1][3] * v.y;
+    result.m[2][0] = m->m[2][0] * v.z;
+    result.m[2][1] = m->m[2][1] * v.z;
+    result.m[2][2] = m->m[2][2] * v.z;
+    result.m[2][3] = m->m[2][3] * v.z;
+    result.m[3][0] = m->m[3][0] * v.w;
+    result.m[3][1] = m->m[3][1] * v.w;
+    result.m[3][2] = m->m[3][2] * v.w;
+    result.m[3][3] = m->m[3][3] * v.w;
+    *dst = result;
+    return d;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (out = m * v).
 static inline sCtmV_FBB8 ctmApplyMtx_FBB8(const sCtmM_FBB8* m, const sCtmV_FBB8& v)
 {
+#if EE_INLINE_ASM
     sCtmV_FBB8 out;
     __asm__(
         ".set noreorder\n"
@@ -1652,6 +1784,14 @@ static inline sCtmV_FBB8 ctmApplyMtx_FBB8(const sCtmM_FBB8* m, const sCtmV_FBB8&
         : "r"(m), "m"(v)
         : "memory");
     return out;
+#else
+    sCtmV_FBB8 out;
+    out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    out.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void ctmRotAxis_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& axis, float angle)
@@ -1694,6 +1834,7 @@ static inline void ctmRotAxis_FBB8(sCtmM_FBB8* m, const sCtmV_FBB8& axis, float 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sCtmV_FBB8 ctmSub_FBB8(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     sCtmV_FBB8 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1704,11 +1845,20 @@ static inline sCtmV_FBB8 ctmSub_FBB8(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sCtmV_FBB8 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sCtmV_FBB8 ctmAdd_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
 {
+#if EE_INLINE_ASM
     sCtmV_FBB8 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1719,11 +1869,20 @@ static inline sCtmV_FBB8 ctmAdd_FBB8(const sCtmV_FBB8& a, const sCtmV_FBB8& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sCtmV_FBB8 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sCtmV_FBB8 ctmScale_FBB8(const sCtmV_FBB8& v, float s)
 {
+#if EE_INLINE_ASM
     sCtmV_FBB8 r;
     int t;
     __asm__(
@@ -1736,6 +1895,14 @@ static inline sCtmV_FBB8 ctmScale_FBB8(const sCtmV_FBB8& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sCtmV_FBB8 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -1801,6 +1968,7 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx(sCtmM* dst, const sCtmM* a, const sCtmM* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -1835,11 +2003,26 @@ static inline void ctmMulMtx(sCtmM* dst, const sCtmM* a, const sCtmM* b)
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    sCtmM result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = a->m[0][0] * b->m[i][0] + a->m[1][0] * b->m[i][1] + a->m[2][0] * b->m[i][2]
+            + a->m[3][0] * b->m[i][3];
+        result.m[i][1] = a->m[0][1] * b->m[i][0] + a->m[1][1] * b->m[i][1] + a->m[2][1] * b->m[i][2]
+            + a->m[3][1] * b->m[i][3];
+        result.m[i][2] = a->m[0][2] * b->m[i][0] + a->m[1][2] * b->m[i][1] + a->m[2][2] * b->m[i][2]
+            + a->m[3][2] * b->m[i][3];
+        result.m[i][3] = a->m[0][3] * b->m[i][0] + a->m[1][3] * b->m[i][1] + a->m[2][3] * b->m[i][2]
+            + a->m[3][3] * b->m[i][3];
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
 static inline void ctmTransMtx(sCtmM* m, const sCtmV& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -1856,11 +2039,18 @@ static inline void ctmTransMtx(sCtmM* m, const sCtmV& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->m[3][0] = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    m->m[3][1] = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    m->m[3][2] = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    m->m[3][3] = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
 static inline sCtmM ctmScaleMtx(const sCtmM* m, const sCtmV& v)
 {
+#if EE_INLINE_ASM
     sCtmM d;
     sCtmM* dst = &d;
     __asm__ __volatile__(
@@ -1883,11 +2073,35 @@ static inline sCtmM ctmScaleMtx(const sCtmM* m, const sCtmV& v)
         : "r"(dst), "r"(m), "m"(v)
         : "memory");
     return d;
+#else
+    sCtmM d;
+    sCtmM* dst = &d;
+    sCtmM result;
+    result.m[0][0] = m->m[0][0] * v.x;
+    result.m[0][1] = m->m[0][1] * v.x;
+    result.m[0][2] = m->m[0][2] * v.x;
+    result.m[0][3] = m->m[0][3] * v.x;
+    result.m[1][0] = m->m[1][0] * v.y;
+    result.m[1][1] = m->m[1][1] * v.y;
+    result.m[1][2] = m->m[1][2] * v.y;
+    result.m[1][3] = m->m[1][3] * v.y;
+    result.m[2][0] = m->m[2][0] * v.z;
+    result.m[2][1] = m->m[2][1] * v.z;
+    result.m[2][2] = m->m[2][2] * v.z;
+    result.m[2][3] = m->m[2][3] * v.z;
+    result.m[3][0] = m->m[3][0] * v.w;
+    result.m[3][1] = m->m[3][1] * v.w;
+    result.m[3][2] = m->m[3][2] * v.w;
+    result.m[3][3] = m->m[3][3] * v.w;
+    *dst = result;
+    return d;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (out = m * v).
 static inline sCtmV ctmApplyMtx(const sCtmM* m, const sCtmV& v)
 {
+#if EE_INLINE_ASM
     sCtmV out;
     __asm__(
         ".set noreorder\n"
@@ -1906,6 +2120,14 @@ static inline sCtmV ctmApplyMtx(const sCtmM* m, const sCtmV& v)
         : "r"(m), "m"(v)
         : "memory");
     return out;
+#else
+    sCtmV out;
+    out.x = m->m[0][0] * v.x + m->m[1][0] * v.y + m->m[2][0] * v.z + m->m[3][0] * v.w;
+    out.y = m->m[0][1] * v.x + m->m[1][1] * v.y + m->m[2][1] * v.z + m->m[3][1] * v.w;
+    out.z = m->m[0][2] * v.x + m->m[1][2] * v.y + m->m[2][2] * v.z + m->m[3][2] * v.w;
+    out.w = m->m[0][3] * v.x + m->m[1][3] * v.y + m->m[2][3] * v.z + m->m[3][3] * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void ctmRotAxis(sCtmM* m, const sCtmV& axis, float angle)
@@ -2016,6 +2238,7 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, dst = a * b).
 static inline void ctmMulMtx_0D20(t4MatrixVU* dst, const t4Matrix* a, const t4Matrix* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -2050,11 +2273,26 @@ static inline void ctmMulMtx_0D20(t4MatrixVU* dst, const t4Matrix* a, const t4Ma
         :
         : "r"(dst), "r"(a), "r"(b)
         : "memory");
+#else
+    t4MatrixVU result;
+    for (int i = 0; i < 4; i++) {
+        result.row[i].x = a->row[0].x * b->row[i].x + a->row[1].x * b->row[i].y + a->row[2].x * b->row[i].z
+            + a->row[3].x * b->row[i].w;
+        result.row[i].y = a->row[0].y * b->row[i].x + a->row[1].y * b->row[i].y + a->row[2].y * b->row[i].z
+            + a->row[3].y * b->row[i].w;
+        result.row[i].z = a->row[0].z * b->row[i].x + a->row[1].z * b->row[i].y + a->row[2].z * b->row[i].z
+            + a->row[3].z * b->row[i].w;
+        result.row[i].w = a->row[0].w * b->row[i].x + a->row[1].w * b->row[i].y + a->row[2].w * b->row[i].z
+            + a->row[3].w * b->row[i].w;
+    }
+    *dst = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (row 3 of m = m * v).
 static inline void ctmTransMtx_0D20(t4MatrixVU* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -2071,11 +2309,18 @@ static inline void ctmTransMtx_0D20(t4MatrixVU* m, const t4Vector& v)
         :
         : "r"(m), "m"(v)
         : "memory");
+#else
+    m->row[3].x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    m->row[3].y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    m->row[3].z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    m->row[3].w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale the rows of m by v: dst.row[i] = m.row[i] * v[i]).
 static inline t4MatrixVU ctmScaleMtx_0D20(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4MatrixVU d;
     t4MatrixVU* dst = &d;
     __asm__ __volatile__(
@@ -2098,11 +2343,35 @@ static inline t4MatrixVU ctmScaleMtx_0D20(const t4Matrix* m, const t4Vector& v)
         : "r"(dst), "r"(m), "m"(v)
         : "memory");
     return d;
+#else
+    t4MatrixVU d;
+    t4MatrixVU* dst = &d;
+    t4MatrixVU result;
+    result.row[0].x = m->row[0].x * v.x;
+    result.row[0].y = m->row[0].y * v.x;
+    result.row[0].z = m->row[0].z * v.x;
+    result.row[0].w = m->row[0].w * v.x;
+    result.row[1].x = m->row[1].x * v.y;
+    result.row[1].y = m->row[1].y * v.y;
+    result.row[1].z = m->row[1].z * v.y;
+    result.row[1].w = m->row[1].w * v.y;
+    result.row[2].x = m->row[2].x * v.z;
+    result.row[2].y = m->row[2].y * v.z;
+    result.row[2].z = m->row[2].z * v.z;
+    result.row[2].w = m->row[2].w * v.z;
+    result.row[3].x = m->row[3].x * v.w;
+    result.row[3].y = m->row[3].y * v.w;
+    result.row[3].z = m->row[3].z * v.w;
+    result.row[3].w = m->row[3].w * v.w;
+    *dst = result;
+    return d;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (out = m * v).
 static inline t4VectorCtor ctmApplyMtx_0D20(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorCtor out;
     __asm__(
         ".set noreorder\n"
@@ -2121,6 +2390,14 @@ static inline t4VectorCtor ctmApplyMtx_0D20(const t4Matrix* m, const t4Vector& v
         : "r"(m), "m"(v)
         : "memory");
     return out;
+#else
+    t4VectorCtor out;
+    out.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    out.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    out.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    out.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline void ctmRotAxis_0D20(t4MatrixVU* m, const t4Vector& axis, float angle)

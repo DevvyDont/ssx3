@@ -493,6 +493,9 @@ void* cMCOverlayManager::SetAction(int mode)
         mDisplayWaitTicks = 0x3C;
         break;
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds whatever the case left)
+#endif /* HOST */
 }
 #endif
 

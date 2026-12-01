@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "minmax.h"
 #include "bx/memman.h"
 #include "be/beinterface.h"
@@ -2330,6 +2331,7 @@ extern "C" void cSimpleCamera_setupCamWithPosAndTarget(void* cam, sQuat_BFE8* a,
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sQuat_BFE8 QuatMul_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
 {
+#if EE_INLINE_ASM
     sQuat_BFE8 r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -2348,6 +2350,14 @@ static inline sQuat_BFE8 QuatMul_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sQuat_BFE8 r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sQuat_BFE8 AxisAngle_BFE8(const sQuat_BFE8& axis, float angle)
@@ -2360,6 +2370,7 @@ static inline sQuat_BFE8 AxisAngle_BFE8(const sQuat_BFE8& axis, float angle)
 // PORT: PS2-only VU0 macro-mode asm (vector difference a - b).
 static inline sQuat_BFE8 VecSub_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
 {
+#if EE_INLINE_ASM
     sQuat_BFE8 r;
     __asm__ (
         "lqc2      $vf3, %1\n"
@@ -2369,11 +2380,20 @@ static inline sQuat_BFE8 VecSub_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    sQuat_BFE8 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (vector times scalar).
 static inline sQuat_BFE8 VecScale_BFE8(const sQuat_BFE8& v, float s)
 {
+#if EE_INLINE_ASM
     sQuat_BFE8 r;
     int t;
     __asm__ (
@@ -2386,11 +2406,20 @@ static inline sQuat_BFE8 VecScale_BFE8(const sQuat_BFE8& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sQuat_BFE8 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (dst = a + b).
 static inline void VecAdd_BFE8(sQuat_BFE8& dst, const sQuat_BFE8& a, const sQuat_BFE8& b)
 {
+#if EE_INLINE_ASM
     __asm__ (
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -2398,11 +2427,18 @@ static inline void VecAdd_BFE8(sQuat_BFE8& dst, const sQuat_BFE8& a, const sQuat
         "sqc2      $vf5, %0\n"
         : "=m"(dst)
         : "m"(a), "m"(b));
+#else
+    dst.x = a.x + b.x;
+    dst.y = a.y + b.y;
+    dst.z = a.z + b.z;
+    dst.w = a.w + b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (4-component dot product).
 static inline float VecDot_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
 {
+#if EE_INLINE_ASM
     float r;
     __asm__ (
         "lqc2      $vf3, %1\n"
@@ -2416,6 +2452,11 @@ static inline float VecDot_BFE8(const sQuat_BFE8& a, const sQuat_BFE8& b)
         : "=r"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

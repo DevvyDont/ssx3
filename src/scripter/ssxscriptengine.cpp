@@ -2982,6 +2982,7 @@ struct sMat_27BB08 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector); the PC port needs a C fallback.
 static inline sVec_27BB08 MulMat_27BB08(const sMat_27BB08* m, const sVec_27BB08& v)
 {
+#if EE_INLINE_ASM
     sVec_27BB08 r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -2998,11 +2999,20 @@ static inline sVec_27BB08 MulMat_27BB08(const sMat_27BB08* m, const sVec_27BB08&
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    sVec_27BB08 r;
+    r.x = m->m[0] * v.x + m->m[4] * v.y + m->m[8] * v.z + m->m[12] * v.w;
+    r.y = m->m[1] * v.x + m->m[5] * v.y + m->m[9] * v.z + m->m[13] * v.w;
+    r.z = m->m[2] * v.x + m->m[6] * v.y + m->m[10] * v.z + m->m[14] * v.w;
+    r.w = m->m[3] * v.x + m->m[7] * v.y + m->m[11] * v.z + m->m[15] * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (in-place a += b).
 static inline void AddEq_27BB08(sVec_27BB08& a, const sVec_27BB08& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -3011,6 +3021,12 @@ static inline void AddEq_27BB08(sVec_27BB08& a, const sVec_27BB08& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float Atan2_27BB08(float y, float x)
@@ -4684,6 +4700,7 @@ static inline void VSet_SE(sVec4_SE* v, float x, float y, float z, float w)
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void CopyMat_SE(sRotMat_SE* dst, const void* src)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -4698,11 +4715,15 @@ static inline void CopyMat_SE(sRotMat_SE* dst, const void* src)
         :
         : "r"(dst), "r"(src)
         : "memory");
+#else
+    __builtin_memcpy(&*dst, &*(t4Matrix*)src, sizeof(sRotMat_SE));
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply: top = top * r).
 static inline void MulTop_SE(sRotMat_SE* top, sRotMat_SE* r)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%0)\n"
@@ -4743,11 +4764,26 @@ static inline void MulTop_SE(sRotMat_SE* top, sRotMat_SE* r)
         :
         : "r"(top)
         : "memory");
+#else
+    sRotMat_SE result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = top->m[0][0] * r->m[i][0] + top->m[1][0] * r->m[i][1] + top->m[2][0] * r->m[i][2]
+            + top->m[3][0] * r->m[i][3];
+        result.m[i][1] = top->m[0][1] * r->m[i][0] + top->m[1][1] * r->m[i][1] + top->m[2][1] * r->m[i][2]
+            + top->m[3][1] * r->m[i][3];
+        result.m[i][2] = top->m[0][2] * r->m[i][0] + top->m[1][2] * r->m[i][1] + top->m[2][2] * r->m[i][2]
+            + top->m[3][2] * r->m[i][3];
+        result.m[i][3] = top->m[0][3] * r->m[i][0] + top->m[1][3] * r->m[i][1] + top->m[2][3] * r->m[i][2]
+            + top->m[3][3] * r->m[i][3];
+    }
+    *top = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply in one block: top = top * r).
 static inline void MulMat_SE(sRotMat_SE* top, sRotMat_SE* r)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%0)\n"
@@ -4782,6 +4818,20 @@ static inline void MulMat_SE(sRotMat_SE* top, sRotMat_SE* r)
         :
         : "r"(top), "r"(r)
         : "memory");
+#else
+    sRotMat_SE result;
+    for (int i = 0; i < 4; i++) {
+        result.m[i][0] = top->m[0][0] * r->m[i][0] + top->m[1][0] * r->m[i][1] + top->m[2][0] * r->m[i][2]
+            + top->m[3][0] * r->m[i][3];
+        result.m[i][1] = top->m[0][1] * r->m[i][0] + top->m[1][1] * r->m[i][1] + top->m[2][1] * r->m[i][2]
+            + top->m[3][1] * r->m[i][3];
+        result.m[i][2] = top->m[0][2] * r->m[i][0] + top->m[1][2] * r->m[i][1] + top->m[2][2] * r->m[i][2]
+            + top->m[3][2] * r->m[i][3];
+        result.m[i][3] = top->m[0][3] * r->m[i][0] + top->m[1][3] * r->m[i][1] + top->m[2][3] * r->m[i][2]
+            + top->m[3][3] * r->m[i][3];
+    }
+    *top = result;
+#endif /* EE_INLINE_ASM */
 }
 
 // Multiply the matrix at TOP by a rotation of ANGLE about AXIS (an inlined Rotate():
@@ -4825,6 +4875,7 @@ static inline void MulMat_SE(sRotMat_SE* top, sRotMat_SE* r)
 // PORT: PS2-only VU0 inline asm (matrix * vector into row 3).
 static inline void Translate_SE(sRotMat_SE* top, sVec4_SE* v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -4841,6 +4892,12 @@ static inline void Translate_SE(sRotMat_SE* top, sVec4_SE* v)
         :
         : "r"(top), "m"(*v)
         : "memory");
+#else
+    top->m[3][0] = top->m[0][0] * v->x + top->m[1][0] * v->y + top->m[2][0] * v->z + top->m[3][0] * v->w;
+    top->m[3][1] = top->m[0][1] * v->x + top->m[1][1] * v->y + top->m[2][1] * v->z + top->m[3][1] * v->w;
+    top->m[3][2] = top->m[0][2] * v->x + top->m[1][2] * v->y + top->m[2][2] * v->z + top->m[3][2] * v->w;
+    top->m[3][3] = top->m[0][3] * v->x + top->m[1][3] * v->y + top->m[2][3] * v->z + top->m[3][3] * v->w;
+#endif /* EE_INLINE_ASM */
 }
 
 // The camera script object (cScriptObjCamera_CalculateBaseTransform and cScriptObjRider_OnStartObjectUse set up its
@@ -5007,6 +5064,7 @@ struct sVec_F9F8 {
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy of t4mat_Identity, the identity).
 static inline void LoadIdentity_F9F8(void* dst)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf1, 0x0(%1)\n"
@@ -5021,6 +5079,9 @@ static inline void LoadIdentity_F9F8(void* dst)
         :
         : "r"(dst), "r"(&t4mat_Identity)
         : "memory");
+#else
+    *(t4Matrix*)dst = t4mat_Identity;
+#endif /* EE_INLINE_ASM */
 }
 
 // Fill r with the rotation about the unit vector `axis` whose sine and cosine are s and c.
@@ -5079,6 +5140,7 @@ static inline void MakeRot_F9F8(sMat_F9F8* r, float* axis, float s, float c)
 // PORT: PS2-only VU0 inline asm (matrix-vector product into row 3).
 static inline void Translate_F9F8(void* mat, const sVec_F9F8& v)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2         $vf4, 0x0(%0)\n"
@@ -5095,6 +5157,16 @@ static inline void Translate_F9F8(void* mat, const sVec_F9F8& v)
         :
         : "r"(mat), "m"(v)
         : "memory");
+#else
+    ((t4Matrix*)mat)->row[3].x = ((t4Matrix*)mat)->row[0].x * v.x + ((t4Matrix*)mat)->row[1].x * v.y
+        + ((t4Matrix*)mat)->row[2].x * v.z + ((t4Matrix*)mat)->row[3].x * v.w;
+    ((t4Matrix*)mat)->row[3].y = ((t4Matrix*)mat)->row[0].y * v.x + ((t4Matrix*)mat)->row[1].y * v.y
+        + ((t4Matrix*)mat)->row[2].y * v.z + ((t4Matrix*)mat)->row[3].y * v.w;
+    ((t4Matrix*)mat)->row[3].z = ((t4Matrix*)mat)->row[0].z * v.x + ((t4Matrix*)mat)->row[1].z * v.y
+        + ((t4Matrix*)mat)->row[2].z * v.z + ((t4Matrix*)mat)->row[3].z * v.w;
+    ((t4Matrix*)mat)->row[3].w = ((t4Matrix*)mat)->row[0].w * v.x + ((t4Matrix*)mat)->row[1].w * v.y
+        + ((t4Matrix*)mat)->row[2].w * v.z + ((t4Matrix*)mat)->row[3].w * v.w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

@@ -1835,6 +1835,7 @@ extern "C" void wtq_75D0(nash_privy_QueryHelper* h, void* partial, void* inside,
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline tWtVector4 Sub_75D0(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     tWtVector4 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1845,6 +1846,14 @@ static inline tWtVector4 Sub_75D0(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    tWtVector4 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).
@@ -1853,6 +1862,7 @@ static inline tWtVector4 Sub_75D0(const t4Vector& a, const t4Vector& b)
 static inline float Length_75D0(const t4Vector& v)
 {
     float r;
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1867,6 +1877,9 @@ static inline float Length_75D0(const t4Vector& v)
         : "=r"(t)
         : "m"(v));
     __asm__("mtc1      %1, %0" : "=f"(r) : "r"(t));
+#else
+    r = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
+#endif /* EE_INLINE_ASM */
     return r;
 }
 

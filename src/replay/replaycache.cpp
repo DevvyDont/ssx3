@@ -1091,6 +1091,9 @@ void* cReplay::purgeSaveSpace()
     }
     WriteBlock = 0;
     WriteTmp = 0;
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds a leftover)
+#endif /* HOST */
 }
 #endif
 

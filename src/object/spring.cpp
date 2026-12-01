@@ -68,6 +68,7 @@ extern sSpVec_53FC0 t4vect_Zero_sp __asm__("t4vect_Zero");
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline sSpVec_53FC0 spSub_53FC0(const sSpVec_53FC0& a, const sSpVec_53FC0& b)
 {
+#if EE_INLINE_ASM
     sSpVec_53FC0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -78,11 +79,20 @@ static inline sSpVec_53FC0 spSub_53FC0(const sSpVec_53FC0& a, const sSpVec_53FC0
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sSpVec_53FC0 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline sSpVec_53FC0 spAdd_53FC0(const sSpVec_53FC0& a, const sSpVec_53FC0& b)
 {
+#if EE_INLINE_ASM
     sSpVec_53FC0 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -93,11 +103,20 @@ static inline sSpVec_53FC0 spAdd_53FC0(const sSpVec_53FC0& a, const sSpVec_53FC0
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sSpVec_53FC0 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (in-place vector add).
 static inline void spAddEq_53FC0(sSpVec_53FC0& a, const sSpVec_53FC0& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -106,11 +125,18 @@ static inline void spAddEq_53FC0(sSpVec_53FC0& a, const sSpVec_53FC0& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sSpVec_53FC0 spScale_53FC0(const sSpVec_53FC0& v, float s)
 {
+#if EE_INLINE_ASM
     sSpVec_53FC0 r;
     int t;
     __asm__(
@@ -123,11 +149,20 @@ static inline sSpVec_53FC0 spScale_53FC0(const sSpVec_53FC0& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sSpVec_53FC0 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scalar times vector).
 static inline sSpVec_53FC0 spScaleF_53FC0(float s, const sSpVec_53FC0& v)
 {
+#if EE_INLINE_ASM
     sSpVec_53FC0 r;
     int t;
     __asm__(
@@ -140,11 +175,20 @@ static inline sSpVec_53FC0 spScaleF_53FC0(float s, const sSpVec_53FC0& v)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sSpVec_53FC0 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (in-place vector times scalar).
 static inline void spScaleEq_53FC0(sSpVec_53FC0& v, float s)
 {
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %1, %2\n"
@@ -155,11 +199,18 @@ static inline void spScaleEq_53FC0(sSpVec_53FC0& v, float s)
         : "+m"(v), "=&r"(t)
         : "f"(s)
         : "memory");
+#else
+    v.x *= s;
+    v.y *= s;
+    v.z *= s;
+    v.w *= s;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector divided by scalar).
 static inline sSpVec_53FC0 spDiv_53FC0(const sSpVec_53FC0& v, float s)
 {
+#if EE_INLINE_ASM
     sSpVec_53FC0 r;
     int t;
     __asm__(
@@ -174,6 +225,15 @@ static inline sSpVec_53FC0 spDiv_53FC0(const sSpVec_53FC0& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sSpVec_53FC0 r;
+    float inv = 1.0f / s;
+    r.x = v.x * inv;
+    r.y = v.y * inv;
+    r.z = v.z * inv;
+    r.w = v.w * inv;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component vector length).

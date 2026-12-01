@@ -1899,6 +1899,7 @@ struct sBXVec4_A428 {
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline sBXVec4_A428 bxVu0Sub_A428(const sBXVec4_A428& a, const sBXVec4_A428& b)
 {
+#if EE_INLINE_ASM
     sBXVec4_A428 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1908,11 +1909,20 @@ static inline sBXVec4_A428 bxVu0Sub_A428(const sBXVec4_A428& a, const sBXVec4_A4
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    sBXVec4_A428 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
 static inline float bxVu0Dot_A428(const sBXVec4_A428& a, const sBXVec4_A428& b)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -1928,11 +1938,17 @@ static inline float bxVu0Dot_A428(const sBXVec4_A428& a, const sBXVec4_A428& b)
         : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sBXVec4_A428 bxVu0Scale_A428(const sBXVec4_A428& v, float s)
 {
+#if EE_INLINE_ASM
     sBXVec4_A428 r;
     int t;
     __asm__(
@@ -1945,11 +1961,20 @@ static inline sBXVec4_A428 bxVu0Scale_A428(const sBXVec4_A428& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sBXVec4_A428 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline sBXVec4_A428 bxVu0Add_A428(const sBXVec4_A428& a, const sBXVec4_A428& b)
 {
+#if EE_INLINE_ASM
     sBXVec4_A428 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -1959,11 +1984,20 @@ static inline sBXVec4_A428 bxVu0Add_A428(const sBXVec4_A428& a, const sBXVec4_A4
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    sBXVec4_A428 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void bxVu0AddEq_A428(sBXVec4_A428& dst, sBXVec4_A428 b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -1972,6 +2006,12 @@ static inline void bxVu0AddEq_A428(sBXVec4_A428& dst, sBXVec4_A428 b)
         : "=m"(dst)
         : "m"(dst), "m"(b)
         : "memory");
+#else
+    dst.x += b.x;
+    dst.y += b.y;
+    dst.z += b.z;
+    dst.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float bxClamp_A428(float v, float lo, float hi)
@@ -2055,6 +2095,7 @@ struct sBXVec4_A638 {
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline sBXVec4_A638 bxVu0Sub_A638(const sBXVec4_A638& a, const sBXVec4_A638& b)
 {
+#if EE_INLINE_ASM
     sBXVec4_A638 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -2064,11 +2105,20 @@ static inline sBXVec4_A638 bxVu0Sub_A638(const sBXVec4_A638& a, const sBXVec4_A6
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    sBXVec4_A638 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4-component dot product).
 static inline float bxVu0Dot_A638(const sBXVec4_A638& a, const sBXVec4_A638& b)
 {
+#if EE_INLINE_ASM
     float r;
     int t;
     __asm__(
@@ -2084,11 +2134,17 @@ static inline float bxVu0Dot_A638(const sBXVec4_A638& a, const sBXVec4_A638& b)
         : "=f"(r), "=&r"(t)
         : "m"(a), "m"(b));
     return r;
+#else
+    float r;
+    r = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline sBXVec4_A638 bxVu0Scale_A638(const sBXVec4_A638& v, float s)
 {
+#if EE_INLINE_ASM
     sBXVec4_A638 r;
     int t;
     __asm__(
@@ -2101,11 +2157,20 @@ static inline sBXVec4_A638 bxVu0Scale_A638(const sBXVec4_A638& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sBXVec4_A638 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline sBXVec4_A638 bxVu0Add_A638(const sBXVec4_A638& a, const sBXVec4_A638& b)
 {
+#if EE_INLINE_ASM
     sBXVec4_A638 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -2115,11 +2180,20 @@ static inline sBXVec4_A638 bxVu0Add_A638(const sBXVec4_A638& a, const sBXVec4_A6
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    sBXVec4_A638 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void bxVu0AddEq_A638(sBXVec4_A638& dst, sBXVec4_A638 b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -2128,6 +2202,12 @@ static inline void bxVu0AddEq_A638(sBXVec4_A638& dst, sBXVec4_A638 b)
         : "=m"(dst)
         : "m"(dst), "m"(b)
         : "memory");
+#else
+    dst.x += b.x;
+    dst.y += b.y;
+    dst.z += b.z;
+    dst.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float bxClamp_A638(float v, float lo, float hi)
@@ -2409,6 +2489,7 @@ static inline t4Vector bxVu0ScaleDir(const sBXPathSeg& seg, float s)
     v.w = 0.0f;
     t4Vector r;
     int t;
+#if EE_INLINE_ASM
     __asm__(
         "mfc1      %1, %3\n"
         "lqc2      $vf4, %2\n"
@@ -2418,12 +2499,19 @@ static inline t4Vector bxVu0ScaleDir(const sBXPathSeg& seg, float s)
         : "=m"(r), "=&r"(t)
         : "m"(v), "f"(s)
         : "memory");
+#else
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+#endif /* EE_INLINE_ASM */
     return r;
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4Vector bxVu0Add(const t4Vector& a, t4Vector b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -2433,6 +2521,14 @@ static inline t4Vector bxVu0Add(const t4Vector& a, t4Vector b)
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    t4Vector r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eeasm.h"
 #include "be/beinterface.h"
 #include "be/beintbagt.h"
 #include "ui/uimenu.h"
@@ -327,6 +328,7 @@ extern "C" void cFERider_setPose(void* rider, tPose* xf);
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorXYZW QuatMul_184C60(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -345,6 +347,14 @@ static inline t4VectorXYZW QuatMul_184C60(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorXYZW AxisAngle_184C60(const t4Vector& axis, float angle)

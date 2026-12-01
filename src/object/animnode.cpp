@@ -161,6 +161,7 @@ extern "C" void cAnimFrame_getDeriv(void* node, t4Vector* pos, t4Vector* rot, fl
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline t4VectorXYZW vu0MulMat_E798(const t4Matrix* m, const t4Vector& v)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -177,11 +178,20 @@ static inline t4VectorXYZW vu0MulMat_E798(const t4Matrix* m, const t4Vector& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    r.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    r.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    r.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline t4VectorXYZW vu0Sub_E798(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -192,11 +202,20 @@ static inline t4VectorXYZW vu0Sub_E798(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline t4VectorXYZW vu0Add_E798(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -207,11 +226,20 @@ static inline t4VectorXYZW vu0Add_E798(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (cross product, w = 0).
 static inline t4VectorXYZW vu0Cross_E798(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -224,6 +252,14 @@ static inline t4VectorXYZW vu0Cross_E798(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = a.y * b.z - b.y * a.z;
+    r.y = a.z * b.x - b.z * a.x;
+    r.z = a.x * b.y - b.x * a.y;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // The translation row of mesh @p i's animation matrix. Same-layout cast: t4VectorXYZW only adds constructors to

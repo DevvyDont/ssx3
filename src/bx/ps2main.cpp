@@ -457,6 +457,7 @@ struct sQuat_B9B0
 // PORT: PS2-only VU0 inline asm (v /= s, in place, via vdiv).
 static inline void DivScalar_B9B0(t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     int t;
     __asm__(
         "mfc1      %0, %2\n"
@@ -469,11 +470,19 @@ static inline void DivScalar_B9B0(t4Vector& v, float s)
         : "=&r"(t), "+m"(v)
         : "f"(s)
         : "memory");
+#else
+    float inv = 1.0f / s;
+    v.x *= inv;
+    v.y *= inv;
+    v.z *= inv;
+    v.w *= inv;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4Vector QuatMul_B9B0(const t4Vector& a, const sQuat_B9B0& b)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -491,6 +500,14 @@ static inline t4Vector QuatMul_B9B0(const t4Vector& a, const sQuat_B9B0& b)
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    t4Vector r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sQuat_B9B0 AxisAngle_B9B0(const t4Vector& axis, float angle)
@@ -551,6 +568,7 @@ struct t4VectorWXYZ : t4Vector {
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline t4VectorWXYZ QuatMul_31BB30(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorWXYZ r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -569,6 +587,14 @@ static inline t4VectorWXYZ QuatMul_31BB30(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorWXYZ r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorWXYZ AxisAngle_31BB30(const t4Vector& axis, float angle)

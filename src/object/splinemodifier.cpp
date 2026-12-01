@@ -1136,6 +1136,7 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: PS2-only VU0 inline asm (4x4 matrix * matrix).
 static inline sSmMat_AC20 mulMat_AC20(const sSmMat_AC20& a, const sSmMat_AC20& b)
 {
+#if EE_INLINE_ASM
     sSmMat_AC20 r;
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
@@ -1170,6 +1171,18 @@ static inline sSmMat_AC20 mulMat_AC20(const sSmMat_AC20& a, const sSmMat_AC20& b
         : "r"(&r), "r"(&a), "r"(&b)
         : "memory");
     return r;
+#else
+    sSmMat_AC20 r;
+    sSmMat_AC20 result;
+    for (int i = 0; i < 4; i++) {
+        result.r[i].x = a.r[0].x * b.r[i].x + a.r[1].x * b.r[i].y + a.r[2].x * b.r[i].z + a.r[3].x * b.r[i].w;
+        result.r[i].y = a.r[0].y * b.r[i].x + a.r[1].y * b.r[i].y + a.r[2].y * b.r[i].z + a.r[3].y * b.r[i].w;
+        result.r[i].z = a.r[0].z * b.r[i].x + a.r[1].z * b.r[i].y + a.r[2].z * b.r[i].z + a.r[3].z * b.r[i].w;
+        result.r[i].w = a.r[0].w * b.r[i].x + a.r[1].w * b.r[i].y + a.r[2].w * b.r[i].z + a.r[3].w * b.r[i].w;
+    }
+    r = result;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline float atan2_AC20(float y, float x)
@@ -1324,6 +1337,9 @@ void* cMultiSplineModifier::updateNodes()
         }
     }
     self->RootTransformDirty = 0;
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds a loop leftover)
+#endif /* HOST */
 }
 #endif
 

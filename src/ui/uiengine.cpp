@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "eeasm.h"
 #include "ealib/shape.h"
 #include "render/font.h"
 #include "render/2drender.h"
@@ -917,6 +918,7 @@ extern sM33_8A78 t3mat_Identity_8a78 __asm__("t3mat_Identity");
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void vu0AddEq_8A78(sV4_8A78& a, const sV4_8A78& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -925,6 +927,12 @@ static inline void vu0AddEq_8A78(sV4_8A78& a, const sV4_8A78& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 // Texture of the current draw state (sTextureState::kNoTexture = untextured).

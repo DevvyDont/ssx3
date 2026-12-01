@@ -181,6 +181,7 @@ extern void* cParticleModifier_vtbl[];
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy); returns dst.
 static inline void* vu0CopyMatrix003458C0(void* dst, void* src)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -194,6 +195,10 @@ static inline void* vu0CopyMatrix003458C0(void* dst, void* src)
         : "r"(dst), "r"(src)
         : "memory");
     return dst;
+#else
+    *(t4Matrix*)dst = *(t4Matrix*)src;
+    return dst;
+#endif /* EE_INLINE_ASM */
 }
 
 
@@ -496,6 +501,7 @@ extern "C" void cInstanceNode_buildMeshMat(void* a, int b, t4Matrix* out);
 // PORT: PS2-only VU0 inline asm; the PC port needs a C fallback (matrix * vector).
 static inline t4Vector effMtxApply5EF8(sEffMtx_5EF8* m, t4Vector* v)
 {
+#if EE_INLINE_ASM
     t4Vector out;
     __asm__(
         ".set push\n"
@@ -515,6 +521,14 @@ static inline t4Vector effMtxApply5EF8(sEffMtx_5EF8* m, t4Vector* v)
         : "m"(*v), "r"(m)
         : "memory");
     return out;
+#else
+    t4Vector out;
+    out.x = m->r[0].x * v->x + m->r[1].x * v->y + m->r[2].x * v->z + m->r[3].x * v->w;
+    out.y = m->r[0].y * v->x + m->r[1].y * v->y + m->r[2].y * v->z + m->r[3].y * v->w;
+    out.z = m->r[0].z * v->x + m->r[1].z * v->y + m->r[2].z * v->z + m->r[3].z * v->w;
+    out.w = m->r[0].w * v->x + m->r[1].w * v->y + m->r[2].w * v->z + m->r[3].w * v->w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sEffectLink5EF8 {

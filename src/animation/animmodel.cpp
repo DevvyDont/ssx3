@@ -422,6 +422,7 @@ extern t4Vector t4vect_Origin;
 // PORT: PS2-only VU0 macro-mode asm (quaternion product a * b).
 static inline sAmQuat_0200 amQuatMul_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
 {
+#if EE_INLINE_ASM
     sAmQuat_0200 r;
     __asm__(
         "lqc2       $vf4, %1\n"
@@ -440,11 +441,20 @@ static inline sAmQuat_0200 amQuatMul_0200(const sAmQuat_0200& a, const sAmQuat_0
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sAmQuat_0200 r;
+    r.x = a.x * b.w + b.x * a.w + (a.y * b.z - b.y * a.z);
+    r.y = a.y * b.w + b.y * a.w + (a.z * b.x - b.z * a.x);
+    r.z = a.z * b.w + b.z * a.w + (a.x * b.y - b.x * a.y);
+    r.w = a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sAmQuat_0200 amSub_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
 {
+#if EE_INLINE_ASM
     sAmQuat_0200 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -455,11 +465,20 @@ static inline sAmQuat_0200 amSub_0200(const sAmQuat_0200& a, const sAmQuat_0200&
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sAmQuat_0200 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sAmQuat_0200 amAdd_0200(const sAmQuat_0200& a, const sAmQuat_0200& b)
 {
+#if EE_INLINE_ASM
     sAmQuat_0200 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -470,11 +489,20 @@ static inline sAmQuat_0200 amAdd_0200(const sAmQuat_0200& a, const sAmQuat_0200&
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sAmQuat_0200 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (v rotated by quaternion q).
 static inline sAmQuat_0200 amRot_0200(const sAmQuat_0200& q, const sAmQuat_0200& v)
 {
+#if EE_INLINE_ASM
     sAmQuat_0200 r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -494,6 +522,23 @@ static inline sAmQuat_0200 amRot_0200(const sAmQuat_0200& q, const sAmQuat_0200&
         : "m"(q), "m"(v)
         : "memory");
     return r;
+#else
+    sAmQuat_0200 r;
+    float diff = q.y * v.z - v.y * q.z;
+    float prod = diff * q.w;
+    float diff1 = q.x * v.y - v.x * q.y;
+    float diff2 = q.z * v.x - v.z * q.x;
+    float diff3 = q.y * diff1 - diff2 * q.z;
+    float prod1 = diff2 * q.w;
+    float diff4 = q.z * diff - diff1 * q.x;
+    float prod2 = diff1 * q.w;
+    float diff5 = q.x * diff2 - diff * q.y;
+    r.x = v.x + prod + prod + diff3 + diff3;
+    r.y = v.y + prod1 + prod1 + diff4 + diff4;
+    r.z = v.z + prod2 + prod2 + diff5 + diff5;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // Child transform = parent transform a composed with local transform b.
@@ -611,6 +656,7 @@ INCLUDE_ASM("animation/animmodel", cAnimModel_applyOffset);
 // PORT: PS2-only VU0 inline asm (vector add-assign).
 static inline void amVecAddEq(t4Vector* dst, t4Vector* v)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %1\n"
         "lqc2      $vf4, %2\n"
@@ -618,11 +664,18 @@ static inline void amVecAddEq(t4Vector* dst, t4Vector* v)
         "sqc2      $vf5, %0\n"
         : "=m"(*dst)
         : "m"(*dst), "m"(*v));
+#else
+    dst->x += v->x;
+    dst->y += v->y;
+    dst->z += v->z;
+    dst->w += v->w;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4Vector amVecAdd(const t4Vector& src, t4Vector* b)
 {
+#if EE_INLINE_ASM
     t4Vector a = src;
     t4Vector r;
     __asm__(
@@ -634,6 +687,15 @@ static inline t4Vector amVecAdd(const t4Vector& src, t4Vector* b)
         : "m"(a), "m"(*b)
         : "memory");
     return r;
+#else
+    t4Vector a = src;
+    t4Vector r;
+    r.x = a.x + b->x;
+    r.y = a.y + b->y;
+    r.z = a.z + b->z;
+    r.w = a.w + b->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -685,6 +747,7 @@ struct sAmMat_0640 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMat_0640(sAmMat_0640* d, const sAmMat_0640* a, const sAmMat_0640* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -717,6 +780,26 @@ static inline void vu0MulMat_0640(sAmMat_0640* d, const sAmMat_0640* a, const sA
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    sAmMat_0640 result;
+    result.m[0] = a->m[0] * b->m[0] + a->m[4] * b->m[1] + a->m[8] * b->m[2] + a->m[12] * b->m[3];
+    result.m[1] = a->m[1] * b->m[0] + a->m[5] * b->m[1] + a->m[9] * b->m[2] + a->m[13] * b->m[3];
+    result.m[2] = a->m[2] * b->m[0] + a->m[6] * b->m[1] + a->m[10] * b->m[2] + a->m[14] * b->m[3];
+    result.m[3] = a->m[3] * b->m[0] + a->m[7] * b->m[1] + a->m[11] * b->m[2] + a->m[15] * b->m[3];
+    result.m[4] = a->m[0] * b->m[4] + a->m[4] * b->m[5] + a->m[8] * b->m[6] + a->m[12] * b->m[7];
+    result.m[5] = a->m[1] * b->m[4] + a->m[5] * b->m[5] + a->m[9] * b->m[6] + a->m[13] * b->m[7];
+    result.m[6] = a->m[2] * b->m[4] + a->m[6] * b->m[5] + a->m[10] * b->m[6] + a->m[14] * b->m[7];
+    result.m[7] = a->m[3] * b->m[4] + a->m[7] * b->m[5] + a->m[11] * b->m[6] + a->m[15] * b->m[7];
+    result.m[8] = a->m[0] * b->m[8] + a->m[4] * b->m[9] + a->m[8] * b->m[10] + a->m[12] * b->m[11];
+    result.m[9] = a->m[1] * b->m[8] + a->m[5] * b->m[9] + a->m[9] * b->m[10] + a->m[13] * b->m[11];
+    result.m[10] = a->m[2] * b->m[8] + a->m[6] * b->m[9] + a->m[10] * b->m[10] + a->m[14] * b->m[11];
+    result.m[11] = a->m[3] * b->m[8] + a->m[7] * b->m[9] + a->m[11] * b->m[10] + a->m[15] * b->m[11];
+    result.m[12] = a->m[0] * b->m[12] + a->m[4] * b->m[13] + a->m[8] * b->m[14] + a->m[12] * b->m[15];
+    result.m[13] = a->m[1] * b->m[12] + a->m[5] * b->m[13] + a->m[9] * b->m[14] + a->m[13] * b->m[15];
+    result.m[14] = a->m[2] * b->m[12] + a->m[6] * b->m[13] + a->m[10] * b->m[14] + a->m[14] * b->m[15];
+    result.m[15] = a->m[3] * b->m[12] + a->m[7] * b->m[13] + a->m[11] * b->m[14] + a->m[15] * b->m[15];
+    *d = result;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sAmMat_0640 mulMat_0640(const sAmMat_0640& a, const sAmMat_0640& b)
@@ -822,6 +905,7 @@ struct sAmMat_0948 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMat_0948(sAmMat_0948* d, const sAmMat_0948* a, const sAmMat_0948* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf4, 0x0(%1)\n"
         "lqc2      $vf5, 0x10(%1)\n"
@@ -854,6 +938,26 @@ static inline void vu0MulMat_0948(sAmMat_0948* d, const sAmMat_0948* a, const sA
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    sAmMat_0948 result;
+    result.m[0] = a->m[0] * b->m[0] + a->m[4] * b->m[1] + a->m[8] * b->m[2] + a->m[12] * b->m[3];
+    result.m[1] = a->m[1] * b->m[0] + a->m[5] * b->m[1] + a->m[9] * b->m[2] + a->m[13] * b->m[3];
+    result.m[2] = a->m[2] * b->m[0] + a->m[6] * b->m[1] + a->m[10] * b->m[2] + a->m[14] * b->m[3];
+    result.m[3] = a->m[3] * b->m[0] + a->m[7] * b->m[1] + a->m[11] * b->m[2] + a->m[15] * b->m[3];
+    result.m[4] = a->m[0] * b->m[4] + a->m[4] * b->m[5] + a->m[8] * b->m[6] + a->m[12] * b->m[7];
+    result.m[5] = a->m[1] * b->m[4] + a->m[5] * b->m[5] + a->m[9] * b->m[6] + a->m[13] * b->m[7];
+    result.m[6] = a->m[2] * b->m[4] + a->m[6] * b->m[5] + a->m[10] * b->m[6] + a->m[14] * b->m[7];
+    result.m[7] = a->m[3] * b->m[4] + a->m[7] * b->m[5] + a->m[11] * b->m[6] + a->m[15] * b->m[7];
+    result.m[8] = a->m[0] * b->m[8] + a->m[4] * b->m[9] + a->m[8] * b->m[10] + a->m[12] * b->m[11];
+    result.m[9] = a->m[1] * b->m[8] + a->m[5] * b->m[9] + a->m[9] * b->m[10] + a->m[13] * b->m[11];
+    result.m[10] = a->m[2] * b->m[8] + a->m[6] * b->m[9] + a->m[10] * b->m[10] + a->m[14] * b->m[11];
+    result.m[11] = a->m[3] * b->m[8] + a->m[7] * b->m[9] + a->m[11] * b->m[10] + a->m[15] * b->m[11];
+    result.m[12] = a->m[0] * b->m[12] + a->m[4] * b->m[13] + a->m[8] * b->m[14] + a->m[12] * b->m[15];
+    result.m[13] = a->m[1] * b->m[12] + a->m[5] * b->m[13] + a->m[9] * b->m[14] + a->m[13] * b->m[15];
+    result.m[14] = a->m[2] * b->m[12] + a->m[6] * b->m[13] + a->m[10] * b->m[14] + a->m[14] * b->m[15];
+    result.m[15] = a->m[3] * b->m[12] + a->m[7] * b->m[13] + a->m[11] * b->m[14] + a->m[15] * b->m[15];
+    *d = result;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sAmMat_0948 mulMat_0948(const sAmMat_0948& a, const sAmMat_0948& b)

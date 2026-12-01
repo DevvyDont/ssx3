@@ -448,6 +448,9 @@ void* cPlaybackMan::restoreFrame()
     if (SaveFrame) {
         cReplay_restoreFrame1_2(Game->Replay, (char*)&SaveFramePtr);
     }
+#ifdef HOST
+    return 0; // retail returns no value here ($v0 holds SaveFrame or restoreFrame1's leftover)
+#endif /* HOST */
 }
 #endif
 

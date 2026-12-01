@@ -127,6 +127,7 @@ extern "C" cIrradiance* cIrradianceDataBase_Get(void* self, int i);
 // PORT: PS2-only VU0 inline asm (vector subtract).
 static inline t4VectorXYZW Sub_5400(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -136,11 +137,20 @@ static inline t4VectorXYZW Sub_5400(const t4Vector& a, const t4Vector& b)
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline t4VectorXYZW Add_5400(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorXYZW r;
     __asm__ __volatile__(
         "lqc2      $vf3, %1\n"
@@ -150,6 +160,14 @@ static inline t4VectorXYZW Add_5400(const t4Vector& a, const t4Vector& b)
         : "=m"(r)
         : "m"(a), "m"(b));
     return r;
+#else
+    t4VectorXYZW r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // The translation row of a matrix. Same-layout cast: t4VectorXYZW only adds constructors to t4Vector.

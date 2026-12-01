@@ -278,6 +278,7 @@ static inline t4Vector pos_F600(t4Vector* m)
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
 static inline t4Vector vu0MtxMul_F600(const t4Vector* m, const t4Vector* v)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     __asm__(
         "lqc2         $vf8, %1\n"
@@ -294,6 +295,14 @@ static inline t4Vector vu0MtxMul_F600(const t4Vector* m, const t4Vector* v)
         : "o"(*v), "r"(m)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = m->x * v->x + m[1].x * v->y + m[2].x * v->z + m[3].x * v->w;
+    r.y = m->y * v->x + m[1].y * v->y + m[2].y * v->z + m[3].y * v->w;
+    r.z = m->z * v->x + m[1].z * v->y + m[2].z * v->z + m[3].z * v->w;
+    r.w = m->w * v->x + m[1].w * v->y + m[2].w * v->z + m[3].w * v->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 struct sFlVE_F600 {
@@ -352,6 +361,7 @@ extern "C" void cMoveNode_updateIntersectInfo(void* self, void* a);
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_F790 vu0Sub_F790(const sV4_F790& a, const sV4_F790& b)
 {
+#if EE_INLINE_ASM
     sV4_F790 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -362,11 +372,20 @@ static inline sV4_F790 vu0Sub_F790(const sV4_F790& a, const sV4_F790& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_F790 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sV4_F790 vu0Add_F790(const sV4_F790& a, const sV4_F790& b)
 {
+#if EE_INLINE_ASM
     sV4_F790 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -377,11 +396,20 @@ static inline sV4_F790 vu0Add_F790(const sV4_F790& a, const sV4_F790& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_F790 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a += b).
 static inline void vu0AddEq_F790(sV4_F790& a, const sV4_F790& b)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf3, %0\n"
         "lqc2      $vf4, %1\n"
@@ -390,6 +418,12 @@ static inline void vu0AddEq_F790(sV4_F790& a, const sV4_F790& b)
         : "+m"(a)
         : "m"(b)
         : "memory");
+#else
+    a.x += b.x;
+    a.y += b.y;
+    a.z += b.z;
+    a.w += b.w;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline sV4_F790 pos_F790(sV4_F790* m)
@@ -400,6 +434,7 @@ static inline sV4_F790 pos_F790(sV4_F790* m)
 // PORT: PS2-only VU0 inline asm (v * s).
 static inline sV4_F790 vu0Scale_F790(const sV4_F790& v, float s)
 {
+#if EE_INLINE_ASM
     sV4_F790 r;
     int t;
     __asm__(
@@ -412,11 +447,20 @@ static inline sV4_F790 vu0Scale_F790(const sV4_F790& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    sV4_F790 r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
 static inline sV4_F790 vu0MtxMul_F790(const sV4_F790* m, const sV4_F790* v)
 {
+#if EE_INLINE_ASM
     sV4_F790 r;
     __asm__(
         "lqc2         $vf8, %1\n"
@@ -433,11 +477,20 @@ static inline sV4_F790 vu0MtxMul_F790(const sV4_F790* m, const sV4_F790* v)
         : "o"(*v), "r"(m)
         : "memory");
     return r;
+#else
+    sV4_F790 r;
+    r.x = m->x * v->x + m[1].x * v->y + m[2].x * v->z + m[3].x * v->w;
+    r.y = m->y * v->x + m[1].y * v->y + m[2].y * v->z + m[3].y * v->w;
+    r.z = m->z * v->x + m[1].z * v->y + m[2].z * v->z + m[3].z * v->w;
+    r.w = m->w * v->x + m[1].w * v->y + m[2].w * v->z + m[3].w * v->w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (cross product, w = 0).
 static inline sV4_F790 vu0Cross_F790(const sV4_F790& a, const sV4_F790& b)
 {
+#if EE_INLINE_ASM
     sV4_F790 r;
     __asm__(
         "lqc2      $vf4, %1\n"
@@ -450,6 +503,14 @@ static inline sV4_F790 vu0Cross_F790(const sV4_F790& a, const sV4_F790& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_F790 r;
+    r.x = a.y * b.z - b.y * a.z;
+    r.y = a.z * b.x - b.z * a.x;
+    r.z = a.x * b.y - b.x * a.y;
+    r.w = 0.0f;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 

@@ -4435,6 +4435,7 @@ struct sMat_5750 {
 // PORT: PS2-only VU0 inline asm (lqc2/sqc2 matrix copy).
 static inline void LoadIdentity_5750(void* vvself)
 {
+#if EE_INLINE_ASM
     cPS2GraphicsMan* vself = (cPS2GraphicsMan*)vvself;
     cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
     __asm__ __volatile__(
@@ -4451,6 +4452,10 @@ static inline void LoadIdentity_5750(void* vvself)
         :
         : "r"((char*)self->mCurrentView), "r"(&t4mat_Identity)
         : "memory");
+#else
+    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vvself;
+    *self->mCurrentView = t4mat_Identity;
+#endif /* EE_INLINE_ASM */
 }
 
 // Multiply the top of the matrix stack by a rotation of `angle` about `axis`.
@@ -4529,6 +4534,7 @@ static inline void Rotate_5750(void* vvself, float* axis, float angle)
 // PORT: PS2-only VU0 inline asm (matrix-vector product into row 3).
 static inline void Translate_5750(void* vvself, void* v)
 {
+#if EE_INLINE_ASM
     cPS2GraphicsMan* vself = (cPS2GraphicsMan*)vvself;
     cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
     __asm__ __volatile__(
@@ -4547,6 +4553,18 @@ static inline void Translate_5750(void* vvself, void* v)
         :
         : "r"((char*)self->mCurrentView), "r"(v)
         : "memory");
+#else
+    t4Matrix* view = ((cPS2GraphicsMan*)vvself)->mCurrentView;
+    const t4Vector& offset = *(const t4Vector*)v;
+    view->row[3].x = view->row[0].x * offset.x + view->row[1].x * offset.y + view->row[2].x * offset.z
+        + view->row[3].x * offset.w;
+    view->row[3].y = view->row[0].y * offset.x + view->row[1].y * offset.y + view->row[2].y * offset.z
+        + view->row[3].y * offset.w;
+    view->row[3].z = view->row[0].z * offset.x + view->row[1].z * offset.y + view->row[2].z * offset.z
+        + view->row[3].z * offset.w;
+    view->row[3].w = view->row[0].w * offset.x + view->row[1].w * offset.y + view->row[2].w * offset.z
+        + view->row[3].w * offset.w;
+#endif /* EE_INLINE_ASM */
 }
 
 /**

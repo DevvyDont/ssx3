@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "bx/math3d.h"
 #include "vtable.h"
 #include "visualfx/fog.h"
@@ -389,6 +390,7 @@ static inline void mulMat_C190(sMat_C190* d, const sMat_C190* a, const sMat_C190
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
 static inline void copyMat_C190(sMat_C190* d, const sMat_C190* s)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -401,6 +403,9 @@ static inline void copyMat_C190(sMat_C190* d, const sMat_C190* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    __builtin_memcpy(d, s, sizeof(t4Matrix)); // the asm copies four quadwords
+#endif /* EE_INLINE_ASM */
 }
 
 
@@ -484,6 +489,7 @@ static inline sV3_C190 operator*(const sV3_C190& a, float s)
 // PORT: PS2-only VU0 inline asm (4x4 matrix * vector).
 static inline sV4_C190 mulMatVec_C190(const sMat_C190* m, const sV4_C190& v)
 {
+#if EE_INLINE_ASM
     sV4_C190 r;
     __asm__(
         "lqc2      $vf8, %2\n"
@@ -500,11 +506,20 @@ static inline sV4_C190 mulMatVec_C190(const sMat_C190* m, const sV4_C190& v)
         : "r"(m), "m"(v)
         : "memory");
     return r;
+#else
+    sV4_C190 r;
+    r.x = m->r[0].x * v.x + m->r[1].x * v.y + m->r[2].x * v.z + m->r[3].x * v.w;
+    r.y = m->r[0].y * v.x + m->r[1].y * v.y + m->r[2].y * v.z + m->r[3].y * v.w;
+    r.z = m->r[0].z * v.x + m->r[1].z * v.y + m->r[2].z * v.z + m->r[3].z * v.w;
+    r.w = m->r[0].w * v.x + m->r[1].w * v.y + m->r[2].w * v.z + m->r[3].w * v.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV4_C190 sub_C190(const sV4_C190& a, const sV4_C190& b)
 {
+#if EE_INLINE_ASM
     sV4_C190 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -515,11 +530,20 @@ static inline sV4_C190 sub_C190(const sV4_C190& a, const sV4_C190& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_C190 r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (a + b).
 static inline sV4_C190 add4_C190(const sV4_C190& a, const sV4_C190& b)
 {
+#if EE_INLINE_ASM
     sV4_C190 r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -530,6 +554,14 @@ static inline sV4_C190 add4_C190(const sV4_C190& a, const sV4_C190& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    sV4_C190 r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline int outcode_C190(const sCtx_C190* g, const sV4_C190& v)

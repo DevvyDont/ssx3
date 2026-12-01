@@ -1,4 +1,5 @@
 #include "common.h"
+#include "eeasm.h"
 #include "ealib/sballoc.h"
 #include "ealib/eaxadecf.h"
 #include "ealib/shape.h"
@@ -8563,6 +8564,7 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F3E0;
 
 // PORT: PS2-only VU0 inline asm (load eight consecutive vec4 rows into vf1..vf8).
 static inline void vu0Load8_F3E0(const V4_F3E0 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -8573,6 +8575,9 @@ static inline void vu0Load8_F3E0(const V4_F3E0 *p) {
         "lqc2       $vf7, 0x60(%0)\n"
         "lqc2       $vf8, 0x70(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1..vf6 to rows 0..5).
@@ -9052,6 +9057,7 @@ static inline void vu0LoadButterfly_F800(const V4_F800 *lo, const V4_F800 *hi) {
 
 // PORT: PS2-only VU0 inline asm (butterfly: sums and differences of the mirrored rows).
 static inline void vu0Butterfly_F800(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf16, $vf9, $vf16\n"
         "vadd.xyzw  $vf15, $vf10, $vf15\n"
@@ -9073,6 +9079,9 @@ static inline void vu0Butterfly_F800(void) {
         "vsub.xyzw  $vf7, $vf7, $vf15\n"
         "vsub.xyzw  $vf6, $vf6, $vf14\n"
         "vsub.xyzw  $vf5, $vf5, $vf13\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf1..vf4 to the front rows, vf5 and vf6 to the back rows).
@@ -9141,11 +9150,16 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F8D0;
 
 // PORT: PS2-only VU0 inline asm (clear running-sum register vf1).
 static inline void vu0ClearSum(void) {
+#if EE_INLINE_ASM
     __asm__ volatile("vsub.xyzw  $vf1, $vf0, $vf0\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf2..vf9).
 static inline void vu0LoadRows2to9(const V4_F8D0 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf2, 0x0(%0)\n"
         "lqc2       $vf3, 0x10(%0)\n"
@@ -9156,10 +9170,14 @@ static inline void vu0LoadRows2to9(const V4_F8D0 *p) {
         "lqc2       $vf8, 0x60(%0)\n"
         "lqc2       $vf9, 0x70(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf8 += vf2..vf9).
 static inline void vu0AddNext1to8(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf1, $vf1, $vf2\n"
         "vadd.xyzw  $vf2, $vf2, $vf3\n"
@@ -9169,6 +9187,9 @@ static inline void vu0AddNext1to8(void) {
         "vadd.xyzw  $vf6, $vf6, $vf7\n"
         "vadd.xyzw  $vf7, $vf7, $vf8\n"
         "vadd.xyzw  $vf8, $vf8, $vf9\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store first six sums).
@@ -9226,6 +9247,7 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_F960;
 
 // PORT: PS2-only VU0 inline asm (load sixteen consecutive vec4 rows into vf1..vf16).
 static inline void vu0LoadRows16(const V4_F960 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -9244,6 +9266,9 @@ static inline void vu0LoadRows16(const V4_F960 *p) {
         "lqc2       $vf15, 0xE0(%0)\n"
         "lqc2       $vf16, 0xF0(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store the first row unchanged to the middle of the output).
@@ -9253,6 +9278,7 @@ static inline void vu0StoreFirstRow(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf15 += vf2..vf16).
 static inline void vu0AddNext1to15(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf1, $vf1, $vf2\n"
         "vadd.xyzw  $vf2, $vf2, $vf3\n"
@@ -9269,6 +9295,9 @@ static inline void vu0AddNext1to15(void) {
         "vadd.xyzw  $vf13, $vf13, $vf14\n"
         "vadd.xyzw  $vf14, $vf14, $vf15\n"
         "vadd.xyzw  $vf15, $vf15, $vf16\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store the odd-numbered sums to the low half of the output).
@@ -9300,6 +9329,7 @@ static inline void vu0StoreEvenSums(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (load every other row of the second block, vf1..vf8).
 static inline void vu0LoadEvenRows(const V4_F960 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x100(%0)\n"
         "lqc2       $vf2, 0x120(%0)\n"
@@ -9310,6 +9340,9 @@ static inline void vu0LoadEvenRows(const V4_F960 *p) {
         "lqc2       $vf7, 0x1C0(%0)\n"
         "lqc2       $vf8, 0x1E0(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (copy vf1..vf8 to eight consecutive output rows).
@@ -9328,6 +9361,7 @@ static inline void vu0StoreCopy8(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (load the other interleaved rows of the second block, vf1..vf8).
 static inline void vu0LoadOddRows(const V4_F960 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x110(%0)\n"
         "lqc2       $vf2, 0x130(%0)\n"
@@ -9338,6 +9372,9 @@ static inline void vu0LoadOddRows(const V4_F960 *p) {
         "lqc2       $vf7, 0x1D0(%0)\n"
         "lqc2       $vf8, 0x1F0(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store the first row unchanged).
@@ -9347,6 +9384,7 @@ static inline void vu0StoreFirstRow2(V4_F960 *d) {
 
 // PORT: PS2-only VU0 inline asm (add each row to its successor: vf1..vf7 += vf2..vf8).
 static inline void vu0AddNext1to7(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf1, $vf1, $vf2\n"
         "vadd.xyzw  $vf2, $vf2, $vf3\n"
@@ -9355,6 +9393,9 @@ static inline void vu0AddNext1to7(void) {
         "vadd.xyzw  $vf5, $vf5, $vf6\n"
         "vadd.xyzw  $vf6, $vf6, $vf7\n"
         "vadd.xyzw  $vf7, $vf7, $vf8\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store sums vf1..vf7; trailing label keeps gas from filling a delay slot).
@@ -9406,6 +9447,7 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FAC0;
 
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf1..vf8).
 static inline void vu0LoadRows1to8(const void *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf1, 0x0(%0)\n"
         "lqc2       $vf2, 0x10(%0)\n"
@@ -9416,6 +9458,9 @@ static inline void vu0LoadRows1to8(const void *p) {
         "lqc2       $vf7, 0x60(%0)\n"
         "lqc2       $vf8, 0x70(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store row vf1 unchanged).
@@ -9456,10 +9501,14 @@ static inline void vu0StoreOddRows(V4_FAC0 *d) {
 
 // PORT: PS2-only VU0 inline asm (pairwise sums of even rows: vf3 = vf2+vf4, vf4 = vf4+vf6, vf5 = vf6+vf8).
 static inline void vu0AddEvenPairs(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf3, $vf2, $vf4\n"
         "vadd.xyzw  $vf4, $vf4, $vf6\n"
         "vadd.xyzw  $vf5, $vf6, $vf8\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf2 and vf3 to rows 4 and 5).
@@ -9518,11 +9567,15 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FB90;
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf1..vf8).
 // PORT: PS2-only VU0 inline asm (first-block sums: vf9 = vf1+vf2, vf10 = vf3+vf4, vf11 = vf2+vf3, vf12 = vf6+vf8).
 static inline void vu0AddHeadSums(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf2\n"
         "vadd.xyzw  $vf10, $vf3, $vf4\n"
         "vadd.xyzw  $vf11, $vf2, $vf3\n"
         "vadd.xyzw  $vf12, $vf6, $vf8\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store first-block results to rows 0..5).
@@ -9549,9 +9602,13 @@ static inline void vu0StoreV12At70(V4_FB90 *d) {
 
 // PORT: PS2-only VU0 inline asm (loop sums: vf9 = vf2+vf4, vf10 = vf6+vf8).
 static inline void vu0AddLoopSums(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf2, $vf4\n"
         "vadd.xyzw  $vf10, $vf6, $vf8\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store loop results to rows 0..5).
@@ -9612,21 +9669,30 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FC50;
 // PORT: PS2-only VU0 inline asm (load eight vec4 rows into vf1..vf8).
 // PORT: PS2-only VU0 inline asm (load the twiddle vector into vf16).
 static inline void vu0LoadTwiddle(const V4_FC50 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile("lqc2       $vf16, 0x0(%0)\n" : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (head: vf9 = (vf1+vf2)*w.x, vf10/vf11/vf12 = vf4/vf6/vf8 * w.x).
 static inline void vu0ScaleHead(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf2\n"
         "vmulx.xyzw $vf10, $vf4, $vf16x\n"
         "vmulx.xyzw $vf11, $vf6, $vf16x\n"
         "vmulx.xyzw $vf12, $vf8, $vf16x\n"
         "vmulx.xyzw $vf9, $vf9, $vf16x\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (head butterfly: sub/add of rows against the scaled terms).
 static inline void vu0ButterflyHead(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf4, $vf3, $vf10\n"
         "vadd.xyzw  $vf3, $vf3, $vf10\n"
@@ -9636,13 +9702,20 @@ static inline void vu0ButterflyHead(void) {
         "vadd.xyzw  $vf1, $vf1, $vf9\n"
         "vsub.xyzw  $vf8, $vf7, $vf12\n"
         "vadd.xyzw  $vf7, $vf7, $vf12\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf2 by w.y and vf1 by w.z).
 static inline void vu0ScaleY2Z1(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmuly.xyzw $vf2, $vf2, $vf16y\n"
         "vmulz.xyzw $vf1, $vf1, $vf16z\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store head results in place, vf3..vf8 then vf1).
@@ -9665,15 +9738,20 @@ static inline void vu0StoreV2At10(void *p) {
 
 // PORT: PS2-only VU0 inline asm (scale even rows vf2/vf4/vf6/vf8 by w.x).
 static inline void vu0ScaleEvenRows(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf2, $vf16x\n"
         "vmulx.xyzw $vf10, $vf4, $vf16x\n"
         "vmulx.xyzw $vf11, $vf6, $vf16x\n"
         "vmulx.xyzw $vf12, $vf8, $vf16x\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (butterfly of row pairs against the scaled terms).
 static inline void vu0ButterflyPairs(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf2, $vf1, $vf9\n"
         "vadd.xyzw  $vf1, $vf1, $vf9\n"
@@ -9683,6 +9761,9 @@ static inline void vu0ButterflyPairs(void) {
         "vadd.xyzw  $vf5, $vf5, $vf11\n"
         "vsub.xyzw  $vf8, $vf7, $vf12\n"
         "vadd.xyzw  $vf7, $vf7, $vf12\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store butterfly rows vf1..vf7 in place).
@@ -9746,23 +9827,32 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FD60_FD60;
 
 // PORT: PS2-only VU0 inline asm (load two twiddle vectors into vf15 and vf16).
 static inline void vu0LoadTwiddles15and16_FD60(const V4_FD60_FD60 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf15, 0x0(%0)\n"
         "lqc2       $vf16, 0x10(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (head sums and differences of rows 1..4).
 static inline void vu0AddSubRows1to4Head(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf3\n"
         "vadd.xyzw  $vf10, $vf2, $vf4\n"
         "vsub.xyzw  $vf11, $vf4, $vf2\n"
         "vsub.xyzw  $vf12, $vf3, $vf1\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf9..vf12 per lane by vf15 and vf7/vf8 by vf16.x/y).
 static inline void vu0ScaleHeadLanes(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf9, $vf15x\n"
         "vmuly.xyzw $vf10, $vf10, $vf15y\n"
@@ -9770,6 +9860,9 @@ static inline void vu0ScaleHeadLanes(void) {
         "vmulw.xyzw $vf12, $vf12, $vf15w\n"
         "vmulx.xyzw $vf7, $vf7, $vf16x\n"
         "vmuly.xyzw $vf8, $vf8, $vf16y\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf9..vf12 to rows 0..3).
@@ -9784,11 +9877,15 @@ static inline void vu0StoreResults4_FD60(void *p) {
 
 // PORT: PS2-only VU0 inline asm (sums and differences of rows 5..8).
 static inline void vu0AddSubRows5to8(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf5, $vf7\n"
         "vadd.xyzw  $vf10, $vf6, $vf8\n"
         "vsub.xyzw  $vf11, $vf6, $vf8\n"
         "vsub.xyzw  $vf12, $vf5, $vf7\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf9 and vf10 to rows 4 and 5).
@@ -9811,20 +9908,28 @@ static inline void vu0StoreV12At70Of_FD60(void *p) {
 
 // PORT: PS2-only VU0 inline asm (loop: scale rows 3, 4, 7, 8 by vf16.x/y).
 static inline void vu0ScaleLoopRows(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf3, $vf3, $vf16x\n"
         "vmuly.xyzw $vf4, $vf4, $vf16y\n"
         "vmulx.xyzw $vf7, $vf7, $vf16x\n"
         "vmuly.xyzw $vf8, $vf8, $vf16y\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (loop sums and differences of rows 1..4).
 static inline void vu0AddSubRows1to4Loop(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf3\n"
         "vadd.xyzw  $vf10, $vf2, $vf4\n"
         "vsub.xyzw  $vf11, $vf2, $vf4\n"
         "vsub.xyzw  $vf12, $vf1, $vf3\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 /**
@@ -9877,10 +9982,14 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FD60;
 
 // PORT: PS2-only VU0 inline asm (load two twiddle vectors into vf15 and vf16).
 static inline void vu0LoadTwiddles15and16(const V4_FD60 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "lqc2       $vf15, 0x0(%0)\n"
         "lqc2       $vf16, 0x10(%0)\n"
         : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (store vf9..vf12 to rows 0..3).
@@ -9916,61 +10025,89 @@ typedef struct { int w[4]; } __attribute__((aligned(16))) V4_FE80;
 
 // PORT: PS2-only VU0 inline asm (add the upper four rows to the lower four: vf9..vf12 = vf1..vf4 + vf5..vf8).
 static inline void vu0AddRowHalves(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vadd.xyzw  $vf9, $vf1, $vf5\n"
         "vadd.xyzw  $vf10, $vf2, $vf6\n"
         "vadd.xyzw  $vf11, $vf3, $vf7\n"
         "vadd.xyzw  $vf12, $vf4, $vf8\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf9..vf12 per lane by vf15).
 static inline void vu0ScaleResultsBy15(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf9, $vf15x\n"
         "vmuly.xyzw $vf10, $vf10, $vf15y\n"
         "vmulz.xyzw $vf11, $vf11, $vf15z\n"
         "vmulw.xyzw $vf12, $vf12, $vf15w\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (subtract lower four rows from the upper four, reversed order).
 static inline void vu0SubRowHalvesRev(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf9, $vf8, $vf4\n"
         "vsub.xyzw  $vf10, $vf7, $vf3\n"
         "vsub.xyzw  $vf11, $vf6, $vf2\n"
         "vsub.xyzw  $vf12, $vf5, $vf1\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (scale vf9..vf12 per lane by vf16).
 static inline void vu0ScaleResultsBy16(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf9, $vf9, $vf16x\n"
         "vmuly.xyzw $vf10, $vf10, $vf16y\n"
         "vmulz.xyzw $vf11, $vf11, $vf16z\n"
         "vmulw.xyzw $vf12, $vf12, $vf16w\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (load the third twiddle vector into vf16).
 static inline void vu0LoadTwiddle16At20(const V4_FE80 *p) {
+#if EE_INLINE_ASM
     __asm__ volatile("lqc2       $vf16, 0x20(%0)\n" : : "r"(p) : "memory");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (loop: scale rows 5..8 per lane by vf16).
 static inline void vu0ScaleRows5to8By16(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vmulx.xyzw $vf5, $vf5, $vf16x\n"
         "vmuly.xyzw $vf6, $vf6, $vf16y\n"
         "vmulz.xyzw $vf7, $vf7, $vf16z\n"
         "vmulw.xyzw $vf8, $vf8, $vf16w\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (loop: subtract scaled upper rows from lower rows).
 static inline void vu0SubRowHalves(void) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         "vsub.xyzw  $vf9, $vf4, $vf8\n"
         "vsub.xyzw  $vf10, $vf3, $vf7\n"
         "vsub.xyzw  $vf11, $vf2, $vf6\n"
         "vsub.xyzw  $vf12, $vf1, $vf5\n");
+#else
+
+#endif /* EE_INLINE_ASM */
 }
 
 /**

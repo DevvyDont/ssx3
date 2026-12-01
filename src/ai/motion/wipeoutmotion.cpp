@@ -216,6 +216,7 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_stepThrownBoard);
 static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4Vector& w)
 {
     t4Vector r;
+#if EE_INLINE_ASM
     __asm__(
         "qmtc2.ni  %3, $vf1\n"
         "lqc2      $vf4, %1\n"
@@ -235,6 +236,12 @@ static inline void vu0QuatDeriv_6F30(t4Vector& out, const t4Vector& q, const t4V
         : "=m"(r)
         : "m"(q), "m"(w), "r"(0x3F000000)
         : "memory");
+#else
+    r.x = w.x * q.w * 0.5f + (w.y * q.z - q.y * w.z) * 0.5f;
+    r.y = w.y * q.w * 0.5f + (w.z * q.x - q.z * w.x) * 0.5f;
+    r.z = w.z * q.w * 0.5f + (w.x * q.y - q.x * w.y) * 0.5f;
+    r.w = -0.5f * (q.x * w.x) + -0.5f * (q.y * w.y) + -0.5f * (q.z * w.z);
+#endif /* EE_INLINE_ASM */
     out = r;
 }
 
@@ -292,6 +299,7 @@ extern t4Vector t4vect_Zero_137138 __asm__("t4vect_Zero");
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
 {
+#if EE_INLINE_ASM
     t4Vector r;
     int t;
     __asm__(
@@ -304,6 +312,14 @@ static inline t4Vector vu0Scale_137138(const t4Vector& v, const float& s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4Vector r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // t4Vector built from its four components.
@@ -406,6 +422,7 @@ extern "C" void cRiderSphereTree_Update(void* tree, int n, t4Vector* pos, float*
 // PORT: PS2-only VU0 inline asm (non-volatile) (vector times scalar).
 static inline t4VectorCtor vu0Scale_7550(const t4Vector& v, float s)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     int t;
     __asm__(
@@ -418,11 +435,20 @@ static inline t4VectorCtor vu0Scale_7550(const t4Vector& v, float s)
         : "m"(v), "f"(s)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = v.x * s;
+    r.y = v.y * s;
+    r.z = v.z * s;
+    r.w = v.w * s;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (non-volatile) (vector add).
 static inline t4VectorCtor vu0Add_7550(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -433,11 +459,20 @@ static inline t4VectorCtor vu0Add_7550(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x + b.x;
+    r.y = a.y + b.y;
+    r.z = a.z + b.z;
+    r.w = a.w + b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 // PORT: PS2-only VU0 inline asm (non-volatile) (vector subtract).
 static inline t4VectorCtor vu0Sub_7550(const t4Vector& a, const t4Vector& b)
 {
+#if EE_INLINE_ASM
     t4VectorCtor r;
     __asm__(
         "lqc2      $vf3, %1\n"
@@ -448,6 +483,14 @@ static inline t4VectorCtor vu0Sub_7550(const t4Vector& a, const t4Vector& b)
         : "m"(a), "m"(b)
         : "memory");
     return r;
+#else
+    t4VectorCtor r;
+    r.x = a.x - b.x;
+    r.y = a.y - b.y;
+    r.z = a.z - b.z;
+    r.w = a.w - b.w;
+    return r;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4VectorCtor xAxis_7550(const sAnimModelBone* b)

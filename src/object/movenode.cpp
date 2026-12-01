@@ -1873,6 +1873,7 @@ extern "C" void cInstanceNode_buildMeshMat(void* model, int bone, t4Matrix* out)
 // PORT: PS2-only VU0 inline asm (matrix * vector).
 static inline t4Vector vu0MtxApply_357108(t4Matrix* m, t4Vector* v)
 {
+#if EE_INLINE_ASM
     t4Vector out;
     __asm__(
         ".set push\n"
@@ -1892,6 +1893,14 @@ static inline t4Vector vu0MtxApply_357108(t4Matrix* m, t4Vector* v)
         : "m"(*v), "r"(m)
         : "memory");
     return out;
+#else
+    t4Vector out;
+    out.x = m->row[0].x * v->x + m->row[1].x * v->y + m->row[2].x * v->z + m->row[3].x * v->w;
+    out.y = m->row[0].y * v->x + m->row[1].y * v->y + m->row[2].y * v->z + m->row[3].y * v->w;
+    out.z = m->row[0].z * v->x + m->row[1].z * v->y + m->row[2].z * v->z + m->row[3].z * v->w;
+    out.w = m->row[0].w * v->x + m->row[1].w * v->y + m->row[2].w * v->z + m->row[3].w * v->w;
+    return out;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4Vector vel_357108(char* vself)

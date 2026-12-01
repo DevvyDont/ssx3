@@ -53,6 +53,7 @@ struct sDfModel_0750 {
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
 static inline void vu0MulMat_0750(sDfMat_0750* d, const void* a, const sDfMat_0750* b)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set noreorder\n"
         "lqc2      $vf4, 0x0(%1)\n"
@@ -87,6 +88,20 @@ static inline void vu0MulMat_0750(sDfMat_0750* d, const void* a, const sDfMat_07
         :
         : "r"(d), "r"(a), "r"(b)
         : "memory");
+#else
+    sDfMat_0750 result;
+    for (int i = 0; i < 4; i++) {
+        result.r[i].x = ((t4Matrix*)a)->row[0].x * b->r[i].x + ((t4Matrix*)a)->row[1].x * b->r[i].y
+            + ((t4Matrix*)a)->row[2].x * b->r[i].z + ((t4Matrix*)a)->row[3].x * b->r[i].w;
+        result.r[i].y = ((t4Matrix*)a)->row[0].y * b->r[i].x + ((t4Matrix*)a)->row[1].y * b->r[i].y
+            + ((t4Matrix*)a)->row[2].y * b->r[i].z + ((t4Matrix*)a)->row[3].y * b->r[i].w;
+        result.r[i].z = ((t4Matrix*)a)->row[0].z * b->r[i].x + ((t4Matrix*)a)->row[1].z * b->r[i].y
+            + ((t4Matrix*)a)->row[2].z * b->r[i].z + ((t4Matrix*)a)->row[3].z * b->r[i].w;
+        result.r[i].w = ((t4Matrix*)a)->row[0].w * b->r[i].x + ((t4Matrix*)a)->row[1].w * b->r[i].y
+            + ((t4Matrix*)a)->row[2].w * b->r[i].z + ((t4Matrix*)a)->row[3].w * b->r[i].w;
+    }
+    *d = result;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline t4Vector row_0750(const sDfMat_0750* m, int i)
@@ -320,6 +335,7 @@ extern sDfMat_350CB8 t4mat_Identity_350CB8 __asm__("t4mat_Identity");
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
 static inline void MatCopy_350CB8(sDfMat_350CB8* d, const sDfMat_350CB8* s)
 {
+#if EE_INLINE_ASM
     __asm__(
         "lqc2      $vf1, 0x0(%1)\n"
         "lqc2      $vf2, 0x10(%1)\n"
@@ -332,6 +348,9 @@ static inline void MatCopy_350CB8(sDfMat_350CB8* d, const sDfMat_350CB8* s)
         :
         : "r"(d), "r"(s)
         : "memory");
+#else
+    *d = *s;
+#endif /* EE_INLINE_ASM */
 }
 
 static inline bool IsT6_350CB8(sDfCam_350CB8* c, int i)
