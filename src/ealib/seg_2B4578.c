@@ -417,6 +417,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SHAPE_count);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: hand-written shape-table accessor returning the entry count at +8 (starts 4 mod 8 where every gcc function in seg_2B4578 is .align 3, unfilled jr delay slot, and it sits in the hand-written run with SHAPE_pointer and SHAPE_name, which landed as PORT asm); a port replaces it with `int SHAPE_count(void *s) { return *(int *)((char *)s + 8); }`.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 2\n.globl SHAPE_count\n.type SHAPE_count, @function\nSHAPE_count:\n"
@@ -425,6 +426,17 @@ __asm__(
     "nop\n"
     ".size SHAPE_count, . - SHAPE_count\n"
     ".set pop\n");
+#else
+/**
+ * Returns the number of entries in a shape file's directory.
+ *
+ * @param file  the shape file
+ * @return the entry count (SHAPEFILE::num)
+ */
+int SHAPE_count(const SHAPEFILE *file) {
+    return file->num;
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%
@@ -432,6 +444,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SHAPE_pointer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: hand-written bounds-checked shape lookup returning base + table[i].off (the assembler bgeu macro sltu $1 + beqz $1, $9/$11 temporaries, li as addiu $2,$0,0 where gcc emits move; same body as the landed PORT SHAPE_name with offset 0x14 for 0x10); a port replaces it with `char *f(char *s, unsigned i) { return i < *(unsigned *)(s + 8) ? s + *(int *)(s + 0x14 + i * 8) : 0; }`.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 3\n.globl SHAPE_pointer\n.type SHAPE_pointer, @function\nSHAPE_pointer:\n"
@@ -448,6 +461,23 @@ __asm__(
     "addiu $2, $0, 0x0\n"
     ".size SHAPE_pointer, . - SHAPE_pointer\n"
     ".set pop\n");
+#else
+/**
+ * Returns the shape (image) a shape file's directory entry points to.
+ *
+ * @p index is compared unsigned with the entry count, so a negative index is out of range too.
+ *
+ * @param file  the shape file
+ * @param index  the directory entry
+ * @return the shape at the entry's offset from the start of the file, or 0 when @p index is out of range
+ */
+SHAPE *SHAPE_pointer(SHAPEFILE *file, unsigned int index) {
+    if (index < (unsigned int)file->num) {
+        return (SHAPE *)((char *)file + file->tbl[index].offset);
+    }
+    return 0;
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%
@@ -467,6 +497,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SHAPE_name);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only hand-written bounds-checked unaligned store: the assembler bgeu macro (sltu $1 + beqz $1), an explicit load-delay nop, swr/swl; the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 3\n.globl SHAPE_name\n.type SHAPE_name, @function\nSHAPE_name:\n"
@@ -489,6 +520,23 @@ __asm__(
     "daddu $2, $6, $0\n"
     ".size SHAPE_name, . - SHAPE_name\n"
     ".set pop\n");
+#else
+/**
+ * Copies the four-character name of a shape directory entry into a buffer (the host's version).
+ *
+ * @param file  the shape file
+ * @param index  the directory entry; compared unsigned with the entry count
+ * @param out  receives the 4-byte name, or 4 zero bytes when @p index is out of range; need not be aligned
+ * @return @p out
+ */
+char *SHAPE_name(const SHAPEFILE *file, unsigned int index, char *out) {
+    int k;
+    for (k = 0; k < (int)sizeof(file->tbl[0].id); k++) {
+        out[k] = index < (unsigned int)file->num ? file->tbl[index].id[k] : '\0';
+    }
+    return out;
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%
@@ -14676,6 +14724,7 @@ INCLUDE_ASM("ealib/seg_2B4578", Util_MemCpy);
 
 // PORT: PS2-only hand-written memcpy (16-byte lq/sq blocks of 0x80, ld/sd and byte tails, unfilled delay slots; it branches into func_003C52C8, which loops back into it); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 3\n.globl Util_MemCpy\n.type Util_MemCpy, @function\nUtil_MemCpy:\n"
@@ -14745,6 +14794,24 @@ __asm__(
     "nop\n"
     ".size Util_MemCpy, . - Util_MemCpy\n"
     ".set pop\n");
+#else
+/**
+ * Copies @p n bytes from @p src to @p dst, byte by byte (the host's version; the PS2 routine moves quadword blocks).
+ *
+ * Nothing is copied when @p n is 0 or less. Overlapping ranges are not handled.
+ *
+ * @param dst  destination
+ * @param src  source
+ * @param n  number of bytes to copy
+ */
+void Util_MemCpy(void *dst, void *src, int n) {
+    unsigned char *dstBytes = (unsigned char *)dst;
+    const unsigned char *srcBytes = (const unsigned char *)src;
+    while (n-- > 0) {
+        *dstBytes++ = *srcBytes++;
+    }
+}
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100%
@@ -14762,6 +14829,7 @@ INCLUDE_ASM("ealib/seg_2B4578", func_003C52C8);
 
 // PORT: PS2-only hand-written byte-align head of the memcpy above (jumps back into Util_MemCpy once the destination is 16-byte aligned); the whole
 // body is one asm block so the PS2 build stays byte-exact. A port replaces this function.
+#if EE_INLINE_ASM
 __asm__(
     ".set push\n.set noreorder\n.set noat\n"
     ".text\n.align 3\n.globl func_003C52C8\n.type func_003C52C8, @function\nfunc_003C52C8:\n"
@@ -14780,6 +14848,9 @@ __asm__(
     "nop\n"
     ".size func_003C52C8, . - func_003C52C8\n"
     ".set pop\n");
+#else
+// Host: no C counterpart. Only Util_MemCpy's PS2 asm branches here; its host C copies every byte itself.
+#endif /* EE_INLINE_ASM */
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -19133,6 +19204,7 @@ void MIXI_convert16ToFloatUnaligned(int n, short *src, float *dst) {
     }
     if (n >= 4) {
         // PORT: PS2-only hand-written inner loop (4 int16 -> float per iteration), one inline asm block.
+#if EE_INLINE_ASM
         __asm__ volatile(
             ".set noreorder\n\t"
             "move $4, %0\n\t"
@@ -19161,6 +19233,11 @@ void MIXI_convert16ToFloatUnaligned(int n, short *src, float *dst) {
             ".set reorder\n"
             : : "r"(in), "r"(out), "r"(end)
             : "$4", "$5", "$6", "$8", "$9", "$10", "$11", "$f0", "$f1", "$f2", "$f3", "memory");
+#else
+        do {
+            *out++ = (float)*in++;
+        } while (out != end);
+#endif /* EE_INLINE_ASM */
     }
 }
 #endif
@@ -19199,6 +19276,7 @@ void MIXI_convert16ToFloat(int n, short *src, float *dst) {
         if (n <= 0) return;
     }
     /* PORT: the hand-written conversion loop (see above); n > 0 and a multiple of 16 here. */
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set noreorder\n\t"
         "move $4, %0\n\t"
@@ -19236,6 +19314,11 @@ void MIXI_convert16ToFloat(int n, short *src, float *dst) {
         ".set reorder\n"
         : : "r"(n), "r"(src), "r"(dst)
         : "$4", "$5", "$6", "$8", "$9", "$10", "$11", "memory");
+#else
+    do {
+        *dst++ = (float)*src++;
+    } while (--n > 0);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -19671,6 +19754,7 @@ int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) {
         if (framesIn <= 0) return framesIn;
     }
     // PORT: PS2-only VU0 hand-written loop (clamp floats to the 16-bit range and pack); one inline asm block.
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n\t"
         ".set noreorder\n\t"
@@ -19716,6 +19800,25 @@ int SFILTER_ft16_C(struct FT16STATE *self, int n, float *src, short *dst) {
         ".set pop\n"
         : : "r"(n), "r"(src), "r"(dst)
         : "$4", "$5", "$6", "$7", "$8", "$9", "$10", "memory");
+#else
+    {
+        int remaining = n; /* 16 samples per pass, one pass at least */
+        do {
+            int k;
+            for (k = 0; k < 16; k++) {
+                float sample = src[k];
+                if (sample < -32768.0f)
+                    sample = -32768.0f;
+                if (sample > 32767.0f)
+                    sample = 32767.0f;
+                dst[k] = (short)(int)sample;
+            }
+            src += 16;
+            dst += 16;
+            remaining -= 16;
+        } while (remaining > 0);
+    }
+#endif /* EE_INLINE_ASM */
     return n;
 }
 #endif
@@ -19828,7 +19931,7 @@ void SFILTER_modifyLPFRC(LPFRCSTATE* node, int *params) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_hpfFIR8);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void SNDI_fir8_A900(void *, int, int, int) __asm__("SNDI_fir8");
+extern void SNDI_fir8_A900(void *, int, float *, float *) __asm__("SNDI_fir8");
 
 /**
  * Runs the high-pass FIR filter over frames (a filter node's process function).
@@ -19842,12 +19945,12 @@ extern void SNDI_fir8_A900(void *, int, int, int) __asm__("SNDI_fir8");
  * @param dst  the output samples
  * @return the frames filtered, or the feeding node's result when it is 0 or less
  */
-int SFILTER_hpfFIR8(HPFSTATE* node, int count, int src, int dst) {
-    int (**obj)(void *, int, int, int, int);
+int SFILTER_hpfFIR8(HPFSTATE* node, int count, float *src, float *dst) {
+    SFILTERNODE *input;
     int n;
-    obj = (int (**)(void*, int, int, int, int))node->sfn.pfnnext;
-    if (obj != 0) {
-        n = (*obj)(obj, count, dst, src, node->sfn.requester);
+    input = node->sfn.pfnnext;
+    if (input != 0) {
+        n = input->filterfn(input, count, dst, src, node->sfn.requester);
         if (n <= 0) {
             return n;
         }
@@ -20458,6 +20561,7 @@ INCLUDE_ASM("ealib/seg_2B4578", MIXI_mixScaled);
 // `daddu $4,$3` are gcc moving n out of the clobbered $4 for the asm's own `move $4, %0`). A port replaces it with
 // the C loop.
 void MIXI_mixScaled(int n, float *src, float *dst, float scale) {
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set noreorder\n"
         "mfc1 $8, %3\n"
@@ -20494,6 +20598,17 @@ void MIXI_mixScaled(int n, float *src, float *dst, float scale) {
         ".set reorder\n"
         : : "r"(n), "r"(src), "r"(dst), "f"(scale)
         : "$4", "$6", "$7", "$8", "memory");
+#else
+    const float *end = src + n;
+
+    do {
+        int k;
+        for (k = 0; k < 16; k++)
+            dst[k] = dst[k] + src[k] * scale;
+        src += 16;
+        dst += 16;
+    } while (src != end);
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -20927,6 +21042,7 @@ void SNDMIXI_sendFxToIop(int n) {
     int *dst = sndmix.wetbusactive;
     if (dst != 0) {
         // PORT: PS2-only VU0 hand-written loop (scale by 127, convert, clear source); one inline asm block.
+#if EE_INLINE_ASM
         __asm__ volatile(
             ".set push\n\t"
             ".set noreorder\n\t"
@@ -20966,6 +21082,21 @@ void SNDMIXI_sendFxToIop(int n) {
             ".set pop\n"
             : : "r"(n), "r"(MIX_fxSendBuffer.f0000), "r"(dst)
             : "$4", "$5", "$6", "$8", "memory");
+#else
+        {
+            float *send = MIX_fxSendBuffer.f0000;
+            const float *end = send + n;
+            do {
+                int k;
+                for (k = 0; k < 16; k++) {
+                    dst[k] = (int)(send[k] * 127.0f);
+                    send[k] = 0.0f;
+                }
+                send += 16;
+                dst += 16;
+            } while (send != end);
+        }
+#endif /* EE_INLINE_ASM */
     }
 }
 #endif
@@ -22801,7 +22932,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDI_fir8);
  * @param dst  the output floats (16-byte aligned)
  */
 // PORT: PS2-only VU0 inline asm (FIR filter over 4-float blocks: 12x4 banded matrix times sliding window).
-void SNDI_fir8(SNDFIRSTATE* filter, int n, int src, int dst) {
+void SNDI_fir8(SNDFIRSTATE* filter, int n, float *src, float *dst) {
     if (filter->coefdirty != 0) {
         float *matrix = filter->matrix;
         float coef0 = filter->coef[0];
@@ -22847,6 +22978,7 @@ void SNDI_fir8(SNDFIRSTATE* filter, int n, int src, int dst) {
         matrix[47] = coef0;
         filter->coefdirty = 0;
     }
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n"
         ".set noreorder\n"
@@ -22939,13 +23071,41 @@ void SNDI_fir8(SNDFIRSTATE* filter, int n, int src, int dst) {
         :
         : "r"(filter->matrix), "r"(n), "r"(filter->history), "r"(src), "r"(dst)
         : "$4", "$5", "$6", "$7", "$8", "memory");
+#else
+    {
+        const float *end = src + n;
+        float window[24]; /* the 8 history samples, then the pass's 16 new ones */
+        int k;
+        for (k = 0; k < 8; k++)
+            window[k] = filter->history[k];
+        do {
+            int row, lane;
+            for (k = 0; k < 16; k++)
+                window[8 + k] = src[k];
+            for (row = 0; row < 4; row++) {
+                for (lane = 0; lane < 4; lane++) {
+                    float total = filter->matrix[lane] * window[4 * row];
+                    for (k = 1; k < 12; k++)
+                        total += filter->matrix[4 * k + lane] * window[4 * row + k];
+                    dst[4 * row + lane] = total;
+                }
+            }
+            for (k = 0; k < 8; k++)
+                window[k] = window[16 + k];
+            src += 16;
+            dst += 16;
+        } while (src != end);
+        for (k = 0; k < 8; k++)
+            filter->history[k] = window[k];
+    }
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_lpfFIR8);
 #ifdef SKIP_ASM
-extern void SNDI_fir8(SNDFIRSTATE*, int, int, int);
+extern void SNDI_fir8(SNDFIRSTATE*, int, float *, float *);
 /**
  * Filter-graph callback of the low-pass FIR node: pulls @p count frames from its input node and low-passes them.
  *
@@ -22960,10 +23120,10 @@ extern void SNDI_fir8(SNDFIRSTATE*, int, int, int);
  * @param dst  the output buffer
  * @return @p count, or the input's result when it is 0 or less
  */
-int SFILTER_lpfFIR8(LPFSTATE* node, int count, int src, int dst) {
-    int **obj = (int**)node->sfn.pfnnext;
+int SFILTER_lpfFIR8(LPFSTATE* node, int count, float *src, float *dst) {
+    SFILTERNODE *input = node->sfn.pfnnext;
     int result;
-    if (obj == 0 || (result = ((int (*)(int **, int, int, int, unsigned char))(*obj))(obj, count, dst, src, node->sfn.requester), result > 0)) {
+    if (input == 0 || (result = input->filterfn(input, count, dst, src, node->sfn.requester), result > 0)) {
         SNDI_fir8((SNDFIRSTATE*)(&node->fir), count, src, dst);
         result = count;
     }
@@ -23026,7 +23186,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_bpfFIR8);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // Identical copy of SFILTER_hpfFIR8.
-extern void SNDI_fir8_EF20(void *, int, int, int) __asm__("SNDI_fir8");
+extern void SNDI_fir8_EF20(void *, int, float *, float *) __asm__("SNDI_fir8");
 
 /**
  * Filter-graph callback of the band-pass FIR node: pulls up to @p count frames from its input node and filters them.
@@ -23041,12 +23201,12 @@ extern void SNDI_fir8_EF20(void *, int, int, int) __asm__("SNDI_fir8");
  * @param dst  the output buffer
  * @return the frames produced, or the input's result when it is 0 or less
  */
-int SFILTER_bpfFIR8(BPFSTATE* node, int count, int src, int dst) {
-    int (**obj)(void *, int, int, int, int);
+int SFILTER_bpfFIR8(BPFSTATE* node, int count, float *src, float *dst) {
+    SFILTERNODE *input;
     int n;
-    obj = (int (**)(void*, int, int, int, int))node->sfn.pfnnext;
-    if (obj != 0) {
-        n = (*obj)(obj, count, dst, src, node->sfn.requester);
+    input = node->sfn.pfnnext;
+    if (input != 0) {
+        n = input->filterfn(input, count, dst, src, node->sfn.requester);
         if (n <= 0) {
             return n;
         }
@@ -23135,6 +23295,7 @@ int SFILTER_amplf_C(struct AMPLFSTATE *self, int n, float *src, float *dst) {
         if (inputResult <= 0) return inputResult;
     }
     // PORT: PS2-only VU0 hand-written loop (scale 4x4 blocks by a factor); one inline asm block.
+#if EE_INLINE_ASM
     __asm__ volatile(
         ".set push\n\t"
         ".set noreorder\n\t"
@@ -23165,6 +23326,18 @@ int SFILTER_amplf_C(struct AMPLFSTATE *self, int n, float *src, float *dst) {
         ".set pop\n"
         : : "r"(n), "r"(src), "r"(dst), "f"(self->gain)
         : "$2", "$4", "$6", "$7", "memory");
+#else
+    {
+        const float *end = src + n;
+        do {
+            int k;
+            for (k = 0; k < 16; k++)
+                dst[k] = src[k] * self->gain;
+            src += 16;
+            dst += 16;
+        } while (src != end);
+    }
+#endif /* EE_INLINE_ASM */
     return n;
 }
 #endif
@@ -23244,6 +23417,7 @@ int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf)
     if (inputResult <= 0) return inputResult;
     {
             // PORT: PS2-only VU0 hand-written loop (add a scratch buffer into the destination, 4x4 floats per step).
+#if EE_INLINE_ASM
             __asm__ volatile(
                 ".set push\n\t"
                 ".set noreorder\n\t"
@@ -23276,6 +23450,19 @@ int SFILTER_mixer_C(struct MIXERSTATE *self, int n, void *srcBuf, float *dstBuf)
                 ".set pop\n"
                 : : "r"(n), "r"(((void*)self->ptempbuf)), "r"(dstBuf)
                 : "$4", "$5", "$6", "memory");
+#else
+            const float *scratch = self->ptempbuf;
+            const float *end = scratch + n;
+            float *out = dstBuf;
+
+            do {
+                int k;
+                for (k = 0; k < 16; k++)
+                    out[k] = out[k] + scratch[k];
+                scratch += 16;
+                out += 16;
+            } while (scratch != end);
+#endif /* EE_INLINE_ASM */
     }
     return n;
 }
@@ -23704,6 +23891,7 @@ int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) 
             chunk = self->bufsamples - pos;
             if (rem < chunk) chunk = rem;
             // PORT: PS2-only VU0 hand-written loop (blend two 4x4 float blocks with a 2-term factor); one inline asm block.
+#if EE_INLINE_ASM
             __asm__ volatile(
                 ".set push\n\t"
                 ".set noreorder\n\t"
@@ -23756,6 +23944,24 @@ int SFILTER_echo_C(struct ECHOSTATE *self, int n, float *srcBuf, float *dstBuf) 
                 ".set pop\n"
                 : : "r"(chunk), "r"(((float*)&self->fblevels)), "r"(self->pdelaybuf + pos), "r"(src), "r"(dst)
                 : "$4", "$5", "$6", "$7", "$8", "memory");
+#else
+            {
+                float *delay = self->pdelaybuf + pos;
+                const float *in = src, *end = src + chunk;
+                float *out = dst;
+                do {
+                    int k;
+                    for (k = 0; k < 16; k++) {
+                        float echo = delay[k] * self->fblevels + in[k];
+                        out[k] = echo * self->fbneglevels + delay[k];
+                        delay[k] = echo;
+                    }
+                    delay += 16;
+                    in += 16;
+                    out += 16;
+                } while (in != end);
+            }
+#endif /* EE_INLINE_ASM */
             self->sampleindex = pos + chunk;
             rem -= chunk;
             src += chunk;
