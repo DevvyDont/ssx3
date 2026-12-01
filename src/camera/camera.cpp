@@ -3952,7 +3952,12 @@ extern "C" void cLookAtChaseAlgorithm_updateFollowDistance_impl(char* self, char
 #endif /* EE_INLINE_ASM */
     if (*(float*)(self + 0x1EC) < *(float*)(trig + 0x4C))
         *(float*)(self + 0x1E8) = boostDist * Sqrt_163010(*(float*)(trig + 0x4C));
+#if EE_INLINE_ASM
     float extra = (*(float*)(self + 0x1E8) - boostBleed) >? 0.0f;
+#else
+    float bledBoostDist = *(float*)(self + 0x1E8) - boostBleed;
+    float extra = MaxOf(bledBoostDist, 0.0f);
+#endif /* EE_INLINE_ASM */
     *(float*)(self + 0x1EC) = *(float*)(trig + 0x4C);
     *(float*)(self + 0x1E8) = extra;
     idealDist += extra;

@@ -1,5 +1,6 @@
 #include "common.h"
 #include "eeasm.h"
+#include "plat/eesystem.h"
 #include "ealib/sballoc.h"
 #include "ealib/eaxadecf.h"
 #include "ealib/shape.h"
@@ -10877,6 +10878,7 @@ void SNDDRV_setVu0MacFlags_impl(int flags)
         rhs[i] = laneValue;
         flags <<= 1;
     }
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         "qmfc2.ni   $8, $vf1\n"
         "qmfc2.ni   $9, $vf2\n"
@@ -10889,6 +10891,9 @@ void SNDDRV_setVu0MacFlags_impl(int flags)
         :
         : "m"(lhs[0]), "m"(rhs[0])
         : "$8", "$9");
+#else
+    // The host has no VU0 MAC flags: the values above only feed the PS2's flag-setting multiply.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10910,6 +10915,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_saveVu0);
  */
 void SNDDRV_saveVu0(void* buf)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push\n"
         ".set noreorder\n"
@@ -10955,6 +10961,9 @@ void SNDDRV_saveVu0(void* buf)
         :
         : "r"(buf)
         : "$8", "$9", "memory");
+#else
+    // The host has no VU0 register state to save (the sound thread shares no VU0 with the game).
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -10977,6 +10986,7 @@ void SNDDRV_setVu0MacFlags(int status);
  */
 void SNDDRV_restoreVu0(void* buf)
 {
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push
 "
@@ -11005,7 +11015,11 @@ void SNDDRV_restoreVu0(void* buf)
         :
         : "r"(buf)
         : "$8", "$9", "memory");
+#else
+    // The host has no VU0 register state to restore.
+#endif /* EE_INLINE_ASM */
     SNDDRV_setVu0MacFlags(*(int*)((char*)buf + 0x200));
+#if EE_INLINE_ASM
     __asm__ __volatile__(
         ".set push
 "
@@ -11072,6 +11086,9 @@ void SNDDRV_restoreVu0(void* buf)
         :
         : "r"(buf)
         : "$8", "$9", "memory");
+#else
+    // The host has no VU0 registers to restore.
+#endif /* EE_INLINE_ASM */
 }
 #endif
 
@@ -11789,7 +11806,12 @@ struct S_1980 { char pad[0x1C0]; int cnt; };
 int SNDDRV_vblankHandler(void) {
     sndgs.updatetick = sndgs.updatetick + 1;
     // PORT: MIPS sync + EE ei (no C equivalent)
+#if EE_INLINE_ASM
     __asm__ volatile("sync\n\tei");
+#else
+    PlatSyncMemory();
+    PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
     return 0;
 }
 #endif
@@ -11799,6 +11821,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_thread);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only COP0 (disable / enable interrupts, pipeline sync, read the Status register).
+#if EE_INLINE_ASM
 #define DI_2B45_19A8() __asm__ volatile("di")
 
 #define EI_2B45_19A8() __asm__ volatile("ei")
@@ -11806,6 +11829,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_thread);
 #define SYNCP_2B45_19A8() __asm__ volatile("sync.p")
 
 #define MFC0_STATUS_2B45_19A8(v) __asm__ volatile("mfc0 %0, $12" : "=r"(v))
+#else
+#define EI_2B45_19A8() PlatEnableInterrupts()
+#endif /* EE_INLINE_ASM */
 
 
 /* SNDDRV_state: the IOP sound side's state (RPC buffers, the shared voice block SNDDRV_buildIopCommandBuffer lays out, the transfer
@@ -11993,11 +12019,15 @@ void SNDDRV_thread(void) {
         *SNDDRV_state_19A8.fCB4 = sndgs.servertick;
         *(int *)SNDDRV_state_19A8.fCB8 = sndgs.servertick;
         FlushCache(0);
+#if EE_INLINE_ASM
         do {
             DI_2B45_19A8();
             SYNCP_2B45_19A8();
             MFC0_STATUS_2B45_19A8(s);
         } while (s & 0x10000);
+#else
+        PlatDisableInterrupts();
+#endif /* EE_INLINE_ASM */
         sceSifSetDma(D_0050C800, 1);
         EI_2B45_19A8();
         if ((void (*)(void))sndgs.profileleave != 0) ((void (*)(void))sndgs.profileleave)();
@@ -12296,12 +12326,20 @@ int SNDPLATFORM_init(void) {
         SNDSYS_leavecritical_1B80();
     }
     if (D_0044DD40_1B80 == 0) {
+#if EE_INLINE_ASM
         do {
             __asm__ volatile("di\n\tsync.p\n\tmfc0 %0, $12" : "=r"(stat));
         } while (stat & 0x10000);
+#else
+        PlatDisableInterrupts();
+#endif /* EE_INLINE_ASM */
         sceSifSetCmdBuffer_1B80(D_0050C880_1B80, 0x10);
         sceSifAddCmdHandler_1B80(1, SNDDRV_handleSifCommand_1B80, D_0050C900_1B80);
+#if EE_INLINE_ASM
         __asm__ volatile("ei");
+#else
+        PlatEnableInterrupts();
+#endif /* EE_INLINE_ASM */
         do {
             if (sceSifBindRpc_1B80(SNDDRV_state_1B80.fC80, 0x534E44, 0) < 0) {
                 return -1;
@@ -13695,6 +13733,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_kickTransfers);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only COP0 (disable / enable interrupts, pipeline sync, read the Status register).
+#if EE_INLINE_ASM
 #define DI_2B45() __asm__ volatile("di")
 
 #define EI_2B45() __asm__ volatile("ei")
@@ -13702,6 +13741,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_kickTransfers);
 #define SYNCP_2B45() __asm__ volatile("sync.p")
 
 #define MFC0_STATUS_2B45(v) __asm__ volatile("mfc0 %0, $12" : "=r"(v))
+#else
+#define EI_2B45() PlatEnableInterrupts()
+#endif /* EE_INLINE_ASM */
 
 /* SNDDRV_state: the IOP sound side's state (RPC buffers, the shared voice block SNDDRV_buildIopCommandBuffer lays out, the transfer
    queue, speaker gains, sound-RAM segments, the recursive lock). Layout from every use in this unit; field names are
@@ -13723,11 +13765,15 @@ extern void SNDDRV_startNextTransfer(int);
 void SNDDRV_kickTransfers(int inInterrupt) {
     int s;
     if (inInterrupt == 0) {
+#if EE_INLINE_ASM
         do {
             DI_2B45();
             SYNCP_2B45();
             MFC0_STATUS_2B45(s);
         } while (s & 0x10000);
+#else
+        PlatDisableInterrupts();
+#endif /* EE_INLINE_ASM */
     }
     if (SNDDRV_state.fCC2 == 0 && (signed char)SNDDRV_state.fCC0 > 0) {
         SNDDRV_startNextTransfer(inInterrupt);
@@ -13743,6 +13789,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_queueTransfer);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: PS2-only COP0 (disable / enable interrupts, pipeline sync, read the Status register).
+#if EE_INLINE_ASM
 #define DI_2B45() __asm__ volatile("di")
 
 #define EI_2B45() __asm__ volatile("ei")
@@ -13750,6 +13797,9 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDDRV_queueTransfer);
 #define SYNCP_2B45() __asm__ volatile("sync.p")
 
 #define MFC0_STATUS_2B45(v) __asm__ volatile("mfc0 %0, $12" : "=r"(v))
+#else
+#define EI_2B45() PlatEnableInterrupts()
+#endif /* EE_INLINE_ASM */
 
 /* SNDDRV_state: the IOP sound side's state (RPC buffers, the shared voice block SNDDRV_buildIopCommandBuffer lays out, the transfer
    queue, speaker gains, sound-RAM segments, the recursive lock). Layout from every use in this unit; field names are
@@ -13781,11 +13831,15 @@ int SNDDRV_queueTransfer(int op, int srcAddr, int dstAddr, int size, int priorit
         size += 0x40;
         size &= 0xFFFFFFC0;
     }
+#if EE_INLINE_ASM
     do {
         DI_2B45();
         SYNCP_2B45();
         MFC0_STATUS_2B45(s);
     } while (s & 0x10000);
+#else
+    PlatDisableInterrupts();
+#endif /* EE_INLINE_ASM */
     SNDDRV_state.fCBC++;
     if (SNDDRV_state.fCBC == 0) {
         SNDDRV_state.fCBC = 1;
