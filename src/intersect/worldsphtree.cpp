@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "object/being.h"
 #include "object/debouncenode.h"
 #include "object/movenode.h"
@@ -1970,10 +1971,9 @@ static inline float Abs_335128(float x)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator, removed in GCC 4.3.
 static inline float Clamp_335128(float x, float hi)
 {
-    return x >= 0.0f ? (x <? hi) : 0.0f;
+    return x >= 0.0f ? MinOf(x, hi) : 0.0f;
 }
 
 // On Tour: splineEval(const t4Matrix& emat, float w): the point at w, (w^3, w^2, w, 1) through the coefficient rows.
@@ -2452,10 +2452,9 @@ static inline float absf_003369D8(float x)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float clamp_003369D8(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 

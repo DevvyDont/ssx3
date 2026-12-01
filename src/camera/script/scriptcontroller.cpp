@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "vtable.h"
 #include "scripter/scriptentitycam.h"
 #include "bx/math3d.h"
@@ -2033,11 +2034,10 @@ extern "C" sPair_B7B8 cScriptRelativeAlgorithm_getPose(cScriptRelativeAlgorithm*
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketFOV);
 #ifdef SKIP_ASM
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_0016BC88(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2055,11 +2055,10 @@ extern "C" void BracketFOV(float* fov)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketLeadDist);
 #ifdef SKIP_ASM
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_0016BCB8(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2114,11 +2113,10 @@ static inline float ffloor_BD30(float x)
     return t;
 }
 
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_BD30(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2179,11 +2177,10 @@ extern "C" void BracketPitch(float* angle)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketRoll);
 #ifdef SKIP_ASM
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_0016BE30(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2201,11 +2198,10 @@ extern "C" void BracketRoll(float* angle)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketJitterFocus);
 #ifdef SKIP_ASM
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_0016BE60(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2223,11 +2219,10 @@ extern "C" void BracketJitterFocus(float* jitter)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketJitterRoll);
 #ifdef SKIP_ASM
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_0016BE90(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2245,11 +2240,10 @@ extern "C" void BracketJitterRoll(float* jitter)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", BracketTargetDistance);
 #ifdef SKIP_ASM
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp_0016BEC0(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }

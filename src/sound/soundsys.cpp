@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
 #include "be/bedbprofile.h"
@@ -6508,7 +6509,6 @@ void cSSXAudio::ResetWipeoutRecoverHit(cRider* rider)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_PlayWipeoutRecoverHit);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(cBankSys* self);
@@ -6579,7 +6579,7 @@ void cSSXAudio::PlayWipeoutRecoverHit(cRider* obj, float x)
     if (ok) {
         int idx = obj->mViewIndex;
         float prev = mLastWipeoutRecoverPercent[idx];
-        unsigned short pitch = (int)((x <? prev) * 5.0f) * 80 + 0x1000;
+        unsigned short pitch = (int)(MinOf(x, prev) * 5.0f) * 80 + 0x1000;
         sndE590AddVoice(this, 0, 95, 9, pitch);
         mLastWipeoutRecoverPercent[idx] = x;
     }

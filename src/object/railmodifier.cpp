@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "bx/floatbits.h"
 #include "object/effectmodifier.h"
 #include "render/particle.h"
@@ -712,7 +713,7 @@ static inline t4Vector evalTan_C698(const sRmMat44* c, float param)
 
 static inline float clamp_C698(float x, float lo, float hi)
 {
-    return x >= lo ? x <? hi : lo;
+    return x >= lo ? MinOf(x, hi) : lo;
 }
 
 static inline void resetHit_C698(tIntersectInfo* h)

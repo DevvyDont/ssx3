@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "ai/riderhandler.h"
 #include "ai/airpredictor.h"
 #include "main/gameviewman.h"
@@ -810,7 +811,7 @@ static inline void Translate_E668(t4Matrix* m, const t4Vector& v)
 
 static inline float bracket_E668(float lo, float v, float hi)
 {
-    return (lo <= v) ? (v <? hi) : lo; // PORT: g++ <? operator
+    return (lo <= v) ? MinOf(v, hi) : lo;
 }
 
 /**
@@ -911,12 +912,11 @@ INCLUDE_ASM("camera/camera", cCamera_updateStreamFocus);
 extern "C" void cWorldView_setFocus(void* self, unsigned int i, t4Vector* v, float f);
 extern "C" int cWorldView_getFocus(void* self, int i, t4Vector* outPos, float* outT);
 
-// PORT: g++ min operator (<?), removed in GCC 4.3.
 static inline float clamp_15EC98(float v, float lo, float hi)
 {
     float r;
     if (v >= lo)
-        r = v <? hi;
+        r = MinOf(v, hi);
     else
         r = lo;
     return r;
@@ -1140,7 +1140,7 @@ static inline float Abs_EE00(float x)
 // Third-person follow camera: probes beside the look-at line to raise/lower the camera height
 // (self+0x460), keeps the eye-target distance, then probes eye->target and moves the eye (ResultAlgorithm's Position,
 // +0x100) relative to the target (+0xE0) when it would end up inside geometry.
-// cCamera::avoidGround(void) (SSX On Tour symbols). PORT: g++ `>?` (max) operator.
+// cCamera::avoidGround(void) (SSX On Tour symbols).
 extern "C" void cCamera_avoidGround_impl(char* self) __asm__("cCamera_avoidGround");
 /**
  * Keeps the chase camera's eye (ResultAlgorithm's Position, +0x100) out of the ground and walls.
@@ -1172,7 +1172,7 @@ void cCamera::avoidGround()
     float sinSlopeRaw = levelLookLen / Sqrt_EE00(levelLookLen * levelLookLen + lookLen * lookLen);
     float originalLookLen = Length_EE00(Sub_EE00(ResultAlgorithm.CamTargetPos, ResultAlgorithm.Position));
     t4Vector testRoot = Add_EE00(ResultAlgorithm.Position, Scale_EE00(t4vect_ZAxis, LastGroundMove));
-    float slopeScalar = 1.0f / (sinSlopeRaw >? 0.05000000074505806f);
+    float slopeScalar = 1.0f / MaxOf(sinSlopeRaw, 0.05000000074505806f);
     float testLen = slopeScalar * 300.0f;
     t4Vector whisker = Scale_EE00(t4vect_ZAxis, testLen);
     float avoidDist = slopeScalar * 50.0f;
@@ -1728,7 +1728,7 @@ float cRiderCameraTarget::getLandingAngle() const
         float cosAngle = Dot_15F780(landNormal, n) / lengthProduct;
         float clampedCos;
         if (cosAngle >= -1.0f)
-            clampedCos = cosAngle <? 1.0f;
+            clampedCos = MinOf(cosAngle, 1.0f);
         else
             clampedCos = -1.0f;
         return 1.5707963705062866f - func_0031C128(clampedCos);
@@ -2036,7 +2036,7 @@ static inline t4VectorSum fcAdd_0015FD50(const t4VectorSum& a, const t4VectorSum
 static inline float fcClamp_0015FD50(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -2062,7 +2062,6 @@ static inline float ffloor_0015FD50(float x)
  * then moves along the look vector built from them (cos/sin: fCos/fSin) by speed * forward * 25 and
  * along the side vector by speed * strafe * -25.
  */
-// PORT: g++ `>?` / `<?` (max/min) operators.
 void cManualCameraAlgorithm::update()
 {
     cInput* input = SSXApp->Game->ViewMan->PlayerCamera[0]->ManualController->Input;
@@ -2071,7 +2070,7 @@ void cManualCameraAlgorithm::update()
     float rx = input->getValue(0x30);
     float mf = input->getValue(50);
     float ms = input->getValue(51);
-    float rs = speed >? 2.0f;
+    float rs = MaxOf(speed, 2.0f);
     float pitch = fcClamp_0015FD50(Pitch + rs * (ry * 0.6283185482025146f) * 0.01666666753590107f,
                                    -1.5707963705062866f, 1.5707963705062866f);
     float yaw = Heading + rs * (rx * 0.6283185482025146f) * 0.01666666753590107f;
@@ -2507,11 +2506,10 @@ static inline float Abs_1604B8(float x)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float Clamp_1604B8(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -3090,7 +3088,7 @@ cSplineCamAlgorithm::cSplineCamAlgorithm(float* point1, float* point2, float* po
     t4VectorPoint prev(cCubicSplineInterpolant_evaluate(sx, total), cCubicSplineInterpolant_evaluate(sy, total),
                        cCubicSplineInterpolant_evaluate(sz, total), 1.0f);
     for (int i = 1; i < 101; i++) {
-        float testTime = (dur * (float)i * 0.009999999776482582f) <? dur;
+        float testTime = MinOf(dur * (float)i * 0.009999999776482582f, dur);
         t4VectorPoint cur(cCubicSplineInterpolant_evaluate(&XOfT, testTime),
                           cCubicSplineInterpolant_evaluate(&YOfT, testTime),
                           cCubicSplineInterpolant_evaluate(&ZOfT, testTime), 1.0f);
@@ -3263,7 +3261,7 @@ void cSplineCamAlgorithm::update()
     cCubicSplineInterpolant* sx = &XOfT;
     cCubicSplineInterpolant* sy = &YOfT;
     cCubicSplineInterpolant* sz = &ZOfT;
-    float nextTime = (LastEvaluatedTime + 0.01666666753590107f) <? TotalTime;
+    float nextTime = MinOf(LastEvaluatedTime + 0.01666666753590107f, TotalTime);
     float speed = Speed * 0.01666666753590107f;
     {
         sVec4R prev = Position;
@@ -3272,7 +3270,7 @@ void cSplineCamAlgorithm::update()
         float len = Length_13F0(step);
         if (0.0f < len) {
             float lastTime = LastEvaluatedTime;
-            float nt = (lastTime + (nextTime - lastTime) / (len / speed)) <? TotalTime;
+            float nt = MinOf(lastTime + (nextTime - lastTime) / (len / speed), TotalTime);
             LastEvaluatedTime = nt;
             Position = sVec4R(cCubicSplineInterpolant_evaluate(sx, nt), cCubicSplineInterpolant_evaluate(sy,
                     nt), cCubicSplineInterpolant_evaluate(sz, nt), 1.0f);
@@ -3463,7 +3461,7 @@ void cIdleChaseAlgorithm::update()
     t4Vector eyeToTarget = cmSub_00160BF8_1728(*camTargetPos, *eyePos);
     float len = cmLength_001607E0_1728(eyeToTarget);
     if (0.0f < len) {
-        *(float*)this = (531.6604614257812f / len <? 1.0f) * 0.7853981852531433f;
+        *(float*)this = MinOf(531.6604614257812f / len, 1.0f) * 0.7853981852531433f;
     }
 }
 #endif
@@ -4569,7 +4567,7 @@ static inline void AddTo_162B90(t4Vector& dst, const t4Vector& b)
 
 static inline float Min_162B90(float a, float b)
 {
-    return a <? b;
+    return MinOf(a, b);
 }
 
 static inline float ClampLo_162B90(float v, float lo)
@@ -4728,11 +4726,10 @@ static inline float Sqrt_162C78(float x)
     return r;
 }
 
-// PORT: g++ `<?` / `>?` operators.
 static inline float Clamp_162C78(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -4779,7 +4776,7 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup* info)
             ang = 1.5707963705062866f -
                   func_0031C128(Clamp_162C78(Dot_162C78(LastCamDir, LastDirectionVel) / len, -1.0f, 1.0f));
         }
-        ang = (ang - 0.19082477688789368f) >? 0.0f;
+        ang = MaxOf(ang - 0.19082477688789368f, 0.0f);
         float prev = TurningPIDFilter.ResultHistory[(TurningPIDFilter.NextFreeIndex + 4) % 5];
         float error = ang - TurningPIDFilter.ResultHistory[(TurningPIDFilter.NextFreeIndex + 4) % 5];
         cPIDFilter* pidFilter = &TurningPIDFilter;
@@ -4793,7 +4790,7 @@ void cLookAtChaseAlgorithm::setupCamDirection(cChaseSetup* info)
         pidFilter->InputHistory[pidFilter->NextFreeIndex] = ang;
         pidFilter->ResultHistory[pidFilter->NextFreeIndex] = val;
         pidFilter->Difference[pidFilter->NextFreeIndex] = ang - val;
-        float smoothing = (1.0f - ((val * 2.5214130878448486f) <? 1.0f >? 0.0f)) * 0.03946405649185181f +
+        float smoothing = (1.0f - MaxOf(MinOf(val * 2.5214130878448486f, 1.0f), 0.0f)) * 0.03946405649185181f +
                   0.95552659034729f;
         pidFilter->NextFreeIndex = (pidFilter->NextFreeIndex + 1) % 5;
         if ((unsigned)(Target->Rider->mGroundMaterial - 11) < 3) {
@@ -5136,7 +5133,7 @@ extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed_i(float dropPerSpeed, 
     self->LastCrouchFactor = x;
     float smoothedDrop = smoothness * self->LastDrop
             + (1.0f - smoothness) * (dropPerSpeed * (dist * 9.999999747378752e-05f) * Sqrt_163270(dist) - defaultRise
-                    + (x >? (boostDrop * Sqrt_163270(src->Boost))));
+                    + MaxOf(x, boostDrop * Sqrt_163270(src->Boost)));
     self->LastDrop = smoothedDrop;
     SubTo_163270(self->Position, Scale_162B90(t4vect_ZAxis, smoothedDrop));
     cLookAtChaseAlgorithm_verify_v(self);
@@ -5479,7 +5476,7 @@ static inline void Approach_1635F8(float& x, float limit)
     if (limit - 0.01666666753590107f <= x) {
         x = limit;
     } else {
-        x = (x + 0.01666666753590107f) <? limit;
+        x = MinOf(x + 0.01666666753590107f, limit);
     }
 }
 
@@ -5645,7 +5642,7 @@ void cLookAtChaseAlgorithm::updateAirCam(cChaseSetup* info, float fullScalar, fl
         if (4.0f - 0.01666666753590107f <= FullAirCamTimeInAir) {
             FullAirCamTimeInAir = 4.0f;
         } else {
-            FullAirCamTimeInAir = (FullAirCamTimeInAir + 0.01666666753590107f) <? 4.0f;
+            FullAirCamTimeInAir = MinOf(FullAirCamTimeInAir + 0.01666666753590107f, 4.0f);
         }
         float yb = AirSplineScalar * cCubicSplineInterpolant_evaluate(&FullAirPositionSpline,
                 AirTimeScalar * FullAirCamTimeInAir);
@@ -5693,7 +5690,7 @@ void cLookAtChaseAlgorithm::updateAirCam(cChaseSetup* info, float fullScalar, fl
     }
     float w;
     if (ApplyingAirFunc != 0) {
-        w = (AirCamTimeInAir / blendTime) <? 1.0f;
+        w = MinOf(AirCamTimeInAir / blendTime, 1.0f);
     } else {
         w = 0.0f;
     }
@@ -5705,7 +5702,7 @@ void cLookAtChaseAlgorithm::updateAirCam(cChaseSetup* info, float fullScalar, fl
     AddEq_1635F8(*(&Position), Scale_1635F8(t4vect_ZAxis, ul));
     cLookAtChaseAlgorithm_verify(this);
     t4Vector off = Sub_1635F8(*(&CamTargetPos), *(&Position));
-    ScaleEq_1635F8(off, (dist >? 50.0f) / Length_1635F8(off));
+    ScaleEq_1635F8(off, MaxOf(dist, 50.0f) / Length_1635F8(off));
     *(&Position) = Sub_1635F8(*(&CamTargetPos), off);
 }
 #undef I_1635F8
@@ -6041,11 +6038,11 @@ void cLookAtChaseAlgorithm::updateSlowSpeedCam(cChaseSetup* info, float slowSpee
         SlowCamState = CABS_BlendingIn;
     }
     if (SlowCamState == CABS_BlendingIn) {
-        SlowCamBlend = (SlowCamBlend + 0.01666666753590107f / blendInTime) <? 1.0f;
+        SlowCamBlend = MinOf(SlowCamBlend + 0.01666666753590107f / blendInTime, 1.0f);
         if (SlowCamBlend == 1.0f)
             SlowCamState = CABS_FullyIn;
     } else if (SlowCamState == CABS_BlendingOut) {
-        SlowCamBlend = (SlowCamBlend - 0.01666666753590107f / blendOutTime) >? 0.0f;
+        SlowCamBlend = MaxOf(SlowCamBlend - 0.01666666753590107f / blendOutTime, 0.0f);
         if (SlowCamBlend == 0.0f)
             SlowCamState = CABS_FullyOut;
     }
@@ -6558,11 +6555,10 @@ static inline sVec_164878 RotQ_164878(const sQuat_164878& q, const sVec_164878& 
     return r;
 }
 
-// PORT: g++ `<?` / `>?` operators.
 static inline float Clamp_164878(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -6665,7 +6661,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                 } else {
                     float cosAngle = Dot_164878(V_164878(272), V_164878(288)) / len;
                     if (-1.0f <= cosAngle) {
-                        cosAngle = cosAngle <? 1.0f;
+                        cosAngle = MinOf(cosAngle, 1.0f);
                     } else {
                         cosAngle = -1.0f;
                     }
@@ -6699,13 +6695,13 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                 V_164878(320) = RotQ_164878(rotation, V_164878(272));
                 V_164878(352) = Scale_164878(V_164878(336), fraction);
             }
-            float k = (F_164878(564) / (F_164878(560) * 0.30000001192092896f)) <? 1.0f >? 0.0f;
+            float k = MaxOf(MinOf(F_164878(564) / (F_164878(560) * 0.30000001192092896f), 1.0f), 0.0f);
             k = Smooth_164878(k);
             V_164878(0x20) = Add_164878(Scale_164878(V_164878(0x20), 1.0f - k), Scale_164878(*(sVec_164878*)&info->TPos, k));
             V_164878(0x40) = Add_164878(Sub_164878(V_164878(0x20), V_164878(320)), V_164878(352));
         }
     } else if (0.0f < F_164878(572)) {
-        float bt = (F_164878(572) - 0.01666666753590107f) >? 0.0f;
+        float bt = MaxOf(F_164878(572) - 0.01666666753590107f, 0.0f);
         float fraction = bt / blendOut;
         F_164878(572) = bt;
         fraction = Smooth_164878(fraction);
@@ -6718,7 +6714,7 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
         F_164878(580) = F_164878(576) = F_164878(572);
     }
     if (DoingHalfPipeCam != 0 && 0.0f < F_164878(576) && 0.0f < F_164878(580)) {
-        float bt = (F_164878(576) - 0.01666666753590107f) >? 0.0f;
+        float bt = MaxOf(F_164878(576) - 0.01666666753590107f, 0.0f);
         float fraction = bt / F_164878(580);
         F_164878(576) = bt;
         fraction = Smooth_164878(fraction);
@@ -7087,8 +7083,7 @@ void cLookAtChaseAlgorithm::updateCameraShake(int flag, int sel, float base, flo
     }
     ShakingLastFrame = flag;
     if (ShakeBlendOutTime > 0.0f) {
-        // PORT: g++ `>?` (max) operator.
-        ShakeBlendOutTime = (ShakeBlendOutTime - 0.01666666753590107f) >? 0.0f;
+        ShakeBlendOutTime = MaxOf(ShakeBlendOutTime - 0.01666666753590107f, 0.0f);
     }
     float scale;
     if (ShakeBlendOutTime > 0.0f) {
@@ -7279,7 +7274,7 @@ static inline float Sqrt_1662A0(float x)
 static inline float Clamp_1662A0(float v, float lo, float hi)
 {
     if (v >= lo)
-        return v <? hi;
+        return MinOf(v, hi);
     return lo;
 }
 
@@ -7569,7 +7564,7 @@ static inline float Angle_166640(const t4Vector& a, const t4Vector& b)
     if (l < 0.0010000000474974513f)
         return 0.0f;
     float c = Dot_166640(a, b) / l;
-    c = (c >= -1.0f) ? (c <? 1.0f) : -1.0f;
+    c = (c >= -1.0f) ? MinOf(c, 1.0f) : -1.0f;
     return 1.5707963705062866f - func_0031C128(c);
 }
 

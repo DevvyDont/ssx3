@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "render/graphicsman.h"
 #include "animation/animsequencer.h"
 #include "ai/rider.h"
@@ -517,12 +518,11 @@ static inline float btAbs(float x)
     return r;
 }
 
-// PORT: g++ minimum operator (<?).
 static inline float btClamp(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -651,9 +651,9 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
             }
         }
         if (0.0f < sideSign) {
-            btAddEq(left, btScale(fwd, sideSign * 175.0f <? 140.0f));
+            btAddEq(left, btScale(fwd, MinOf(sideSign * 175.0f, 140.0f)));
         } else if (sideSign < 0.0f) {
-            btAddEq(right, btScale(fwd, sideSign * 175.0f >? -140.0f));
+            btAddEq(right, btScale(fwd, MaxOf(sideSign * 175.0f, -140.0f)));
         }
         pts[0] = btAdd(right, halfWidthVec);
         pts[2] = btAdd(left, halfWidthVec);
@@ -760,9 +760,9 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     t4Vector n = btNormalize(btSub(botEdge, topEdge));
     t4Vector innerWidth = btScale(n, cBoardTrail_m_InnerWidthScale);
     t4Vector outerWidth = btScale(btScale(n, cBoardTrail_m_OuterWidthScale),
-                                  btAbs(self->rider->SnowOffset <? 0.0f) + 10.0f);
+                                  btAbs(MinOf(self->rider->SnowOffset, 0.0f)) + 10.0f);
     t4Vector w = btScale(self->rider->mGroundNormal, self->lift);
-    t4Vector h = btScale(self->rider->mGroundNormal, self->rider->SnowOffset <? 0.0f);
+    t4Vector h = btScale(self->rider->mGroundNormal, MinOf(self->rider->SnowOffset, 0.0f));
     self->strip[2][prev].pos = btAdd(btAdd(btSub(topEdge, outerWidth), h), h);
     self->strip[0][prev].pos = btAdd(btSub(topEdge, btScale(innerWidth, self->w1)), w);
     self->strip[3][prev].pos = btAdd(topEdge, h);
@@ -1769,7 +1769,6 @@ extern "C" void InitVertex(sBTVtx_BF48* vertex, float* colour, float x, float y)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardtrailfx", cCircle_TObj_Draw);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
@@ -1794,7 +1793,7 @@ static inline float clampBT(float v, float lo, float hi)
 {
     float r;
     if (lo <= v)
-        r = v <? hi;
+        r = MinOf(v, hi);
     else
         r = lo;
     return r;

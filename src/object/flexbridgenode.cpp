@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "intersect/worldinttypes.h"
 #include "world/worldrecords.h"
 #include "world/worldcache.h"
@@ -1434,7 +1435,7 @@ static inline float bracket_8290(float lo, float x, float hi)
 {
     float r;
     if (x >= lo) {
-        r = x <? hi; // PORT: g++ min operator
+        r = MinOf(x, hi);
     } else {
         r = lo;
     }

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "sound/bankmonitor.h"
 #include "vtable.h"
@@ -962,7 +963,6 @@ void cSSXAudio::SetJumpCountdown(int val)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_UpdateAirTimeVolume);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 extern "C" cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
@@ -1081,12 +1081,12 @@ have:
             }
             float vmax = 127.0f;
             float inv = 0.007874015718698502f;
-            float vol = ((1.0f - airTime * 0.8425197005271912f * 0.5f) * vmax <? vmax) >? 20.0f;
+            float vol = MaxOf(MinOf((1.0f - airTime * 0.8425197005271912f * 0.5f) * vmax, vmax), 20.0f);
             if (lo < hi) {
                 float ratio = lo / hi;
                 int full = 127;
                 float rawVolume = vmax - ratio * 107.0f;
-                char clampedVolume = (int)((rawVolume <? vmax) >? 20.0f);
+                char clampedVolume = (int)(MaxOf(MinOf(rawVolume, vmax), 20.0f));
                 if (play) {
                     float k = *(float*)cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0);
                     int volumeAboveMin = clampedVolume - 20;
@@ -1095,7 +1095,7 @@ have:
                     cMusicSys_SetOverlayLevel(static_cast<cMusicSys*>(this), (int)(musicLevel * 100.0f));
                 }
                 rawVolume = vmax - (vmax - vol) * ratio;
-                clampedVolume = (int)((rawVolume <? vmax) >? vol);
+                clampedVolume = (int)(MaxOf(MinOf(rawVolume, vmax), vol));
                 mWindVolume = (float)(full - clampedVolume) * inv;
                 if (play)
                     cMusicSys_SetBaseVolume(static_cast<cMusicSys*>(this), clampedVolume);
@@ -2258,7 +2258,6 @@ void cSSXAudio::RestartLocationMusic()
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_UpdateMusicRamp);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 extern "C" int cSSXAudio_GetFocusRider(void* self, int which);
 extern "C" int cSSXAudio_GetCharacterLevel(void* self, int rider);
 
@@ -2296,8 +2295,8 @@ void cSSXAudio::UpdateMusicRamp()
     } else {
         mMusicRampCounter = max;
     }
-    ratio = ratio <? 1.0f;
-    ratio = ratio >? 0.0f;
+    ratio = MinOf(ratio, 1.0f);
+    ratio = MaxOf(ratio, 0.0f);
     cMusicSys_SetVolume(static_cast<cMusicSys*>(this), (int)(ratio * 127.0f));
 }
 #endif

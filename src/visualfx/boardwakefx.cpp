@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "render/2drender.h"
 #include "camera/camera.h"
@@ -336,12 +337,11 @@ static inline float wakeDotD0B8(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: g++ minimum operator (<?).
 static inline float wakeClampD0B8(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -377,7 +377,6 @@ static inline float wakeMinStrengthD0B8()
  * running wake adds a segment every 50 units (createSeg, cBoardWakeFX_createSeg) and refreshes the current one
  * (fillCurrentSeg, cBoardWakeFX_fillCurrentSeg). It ends when the grip or strength falls too low or the lean changes side.
  */
-// PORT: g++ minimum/maximum operators (<?, >?).
 void cBoardWakeFX::update()
 {
     tSurfData* surf = &SSXApp->Game->SurfPropCache->SurfData[mSurfaceType];
@@ -391,8 +390,8 @@ void cBoardWakeFX::update()
             goto done;
         }
         float grow =
-            ((1.0f - ((elem->mAge * 20.0f) <? 1.0f)) * elem->mExtraInitalVelocityFactor + 1.0f) * 0.01666666753590107f;
-        float fade = (1.0f - elem->mAge * 3.3333332538604736f) >? 0.0f;
+            ((1.0f - MinOf(elem->mAge * 20.0f, 1.0f)) * elem->mExtraInitalVelocityFactor + 1.0f) * 0.01666666753590107f;
+        float fade = MaxOf(1.0f - elem->mAge * 3.3333332538604736f, 0.0f);
         t4Vector drift = wakeScaleD0B8(wakeScaleD0B8(elem->mAngleCorrection, fade), 0.01666666753590107f);
         wakeAddEqD0B8(mWakeVerts[0][idx].p, drift);
         for (int j = 1; j < mWakeLineSegs; j++) {
@@ -427,7 +426,7 @@ done:
         wakeScaleD0B8(wakeScaleD0B8(wakeScaleD0B8(wakeRowD0B8(this, 2), 15.0f), lean < 0.0f ? -1.0f : 1.0f),
             sign));
     t4Vector dirn = wakeNormD0B8(mVelocity);
-    float bal = (wakeAbsD0B8(wakeDotD0B8(mGroundSide, dirn)) * 0.8f + amt * 0.5f) <? 1.0f;
+    float bal = MinOf(wakeAbsD0B8(wakeDotD0B8(mGroundSide, dirn)) * 0.8f + amt * 0.5f, 1.0f);
     float baseStrength = wakeClampD0B8(bal + bal, 0.0f, 0.25f);
     float speedBonus = 0.0f;
     if (555.5555419921875f < speed) {
@@ -802,12 +801,11 @@ INCLUDE_ASM("visualfx/boardwakefx", cBoardWakeFX_createSeg);
 // cRenderStateMan::m_state: the per-view render states (visualfx/renderstateman.h, 8 rows of 0xF0 bytes).
 extern tRenderState cRenderStateMan_m_state[];
 
-// PORT: g++ minimum operator (<?).
 static inline float wakeClampE058(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -2463,12 +2461,11 @@ static inline void wakeAddEq1120(sVec1120& a, const sVec1120& b)
         : "memory");
 }
 
-// PORT: g++ minimum operator (<?).
 static inline float wakeClamp1120(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -2601,12 +2598,11 @@ static inline t4Vector wakeSub1598(const t4Vector& a, const t4Vector& b)
 }
 
 
-// PORT: g++ minimum operator (<?).
 static inline float wakeClamp1598(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -2636,7 +2632,6 @@ static inline t4Vector* wakeVel1598(cDynamicSprayFX* spray)
  * 0.75 of its mGroundNormal part, times 0.4 (0.3 with +0x114 set). Below 83.3 the strength drops to 0, otherwise it is
  * multiplied by the surface's +0x68 (times 0.4 for a non-player).
  */
-// PORT: g++ minimum operator (<?).
 void cDynamicSprayFX::updateBurst()
 {
     tSurfData* cfg = mpSurfData;
@@ -2669,11 +2664,11 @@ void cDynamicSprayFX::updateBurst()
                 }
             } else if (mbBurstIsSlowdown == 0) {
                 if (level < 1.5f) {
-                    mShedAmount = (level + strengthFrac * (k * 1.5f)) <? 2.0f;
+                    mShedAmount = MinOf(level + strengthFrac * (k * 1.5f), 2.0f);
                 }
             } else {
                 if (level < 1.0f) {
-                    mShedAmount = (level + strengthFrac * k) <? 2.0f;
+                    mShedAmount = MinOf(level + strengthFrac * k, 2.0f);
                 }
             }
         }
@@ -2921,12 +2916,11 @@ void cDynamicSprayFX::updateSkidSpray()
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updatePowderTrail);
 #ifdef SKIP_ASM
 
-// PORT: g++ minimum operator (<?).
 static inline float wakeClamp1F70(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -2953,16 +2947,15 @@ static inline t4Vector* wakeVel1F70(cDynamicSprayFX* spray)
  * board (+0xA0, scattered by cDynamicSprayFX_scatterEmitPosition) with alpha level * 1.25 (faded as the rider falls), velocity from the rider
  * velocity and +0x30 with settings set 8 (+0x2C, +0x818..+0x820).
  */
-// PORT: g++ minimum/maximum operators (<?, >?).
 void cDynamicSprayFX::updatePowderTrail()
 {
     int done = 0;
     cDynamicColourEmitter* em = &mEmitters[8];
     if (mbSprayOn == 0 || mpSurfData->SnowBuildupAmount < 0.009999999776482582f) {
-        mPowderLevel = (mPowderLevel - 0.01666666753590107f) >? 0.0f;
+        mPowderLevel = MaxOf(mPowderLevel - 0.01666666753590107f, 0.0f);
     } else {
         done = 1;
-        mPowderLevel = (mPowderLevel + 0.010000000707805157f) <? mpSurfData->SnowBuildupAmount;
+        mPowderLevel = MinOf(mPowderLevel + 0.010000000707805157f, mpSurfData->SnowBuildupAmount);
     }
     if ((mbSprayOn == 0 && wakeVel1F70(this)->z < -3333.33349609375f) || mAbsSpeed < wakeLimit1F70()) {
         mPowderLevel = 0.0f;
@@ -2994,11 +2987,10 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_updateBodyShed);
 
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 
-// PORT: g++ minimum operator (<?).
 static inline float wakeClamp2260(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -3016,7 +3008,6 @@ static inline float wakeLimit2260()
  * +0x900 (+0x2C), and lowers the level by 1/60 unless in motion state 2 (+0xD4). Otherwise the emitter is updated at
  * the hips bone (mBoneHips) with nothing to emit.
  */
-// PORT: g++ maximum operator (>?).
 void cDynamicSprayFX::updateBodyShed()
 {
     float zero = 0.0f;
@@ -3047,7 +3038,7 @@ void cDynamicSprayFX::updateBodyShed()
             mShedBone = 0;
         }
         if (mMotionState != MS_Wipeout) {
-            mShedAmount = (mShedAmount - dt) >? zero;
+            mShedAmount = MaxOf(mShedAmount - dt, zero);
         }
     } else {
         cRider* obj = this;
@@ -6127,16 +6118,15 @@ extern int cPowerUpFXToggles_m_TestOrangeRibbon;
 extern "C" void cSpeedBoostFX_UpdateSpeedBoostTrail_66B8(cSpeedBoostFX* self)
     __asm__("cSpeedBoostFX_UpdateSpeedBoostTrail");
 
-// PORT: <? and >? (g++ min/max operators)
 static inline float Clamp_66B8(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
 static inline float Max_66B8(float a, float b)
 {
-    return a >? b;
+    return MaxOf(a, b);
 }
 
 static inline int Approach_66B8(int x, int target, int step)
@@ -6700,8 +6690,7 @@ void cSpeedBoostFX::render()
     if (mSpeedBoostTrailNumSegs >= 2) {
         cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
         tBxVertex* verts = (tBxVertex*)cPS2GraphicsMan_beginTriStripPacket(gfx, mSpeedBoostTrailNumSegs * 2);
-        // PORT: g++ minimum operator (<?).
-        float len = mTrailLength <? mSpeedBoostTrailCurrentLength;
+        float len = MinOf(mTrailLength, mSpeedBoostTrailCurrentLength);
         float acc = 0.0f;
         int j;
         int vertIdx = 0;

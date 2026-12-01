@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "ui/uistate.h"
 #include "be/beinterface.h"
 #include "online/commchannel.h"
@@ -2577,7 +2578,6 @@ void cGameComm::asyncWriteUpdate()
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_calcLatency);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 
 /**
  * Sets the game link's latency (mLatency) to the larger of the two measured latencies, at least one frame period
@@ -2591,7 +2591,7 @@ void cGameComm::calcLatency()
     cSSXApp* app = SSXApp;
     float latency1 = mNetLatency[1];
     float latency0 = mNetLatency[0];
-    float maxLatency = latency1 >? latency0;
+    float maxLatency = MaxOf(latency1, latency0);
     mLatency = maxLatency;
     float frameTime = app->TimerPeriod;
     if (maxLatency < frameTime) {

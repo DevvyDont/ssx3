@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
 #include "ai/riderhandler.h"
@@ -249,11 +250,10 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addToComboChain);
 #ifdef SKIP_ASM
 extern "C" void cHUDFX_setAsync(void* self, int type, int value, int arg, float f);
 
-// PORT: g++ <? (min) operator, removed in GCC 4.3.
 static inline float rmClamp_117638(float v, float lo, float hi)
 {
     if (v >= lo)
-        return v <? hi;
+        return MinOf(v, hi);
     return lo;
 }
 
@@ -272,7 +272,6 @@ static inline bool rmIsState_117638(cHUDFX* fx, int st)
  *
  * @param points  the points earned
  */
-// PORT: g++ <? (min) operator, removed in GCC 4.3.
 void cRiderMetrix::addToComboChain(int points)
 {
     if (points > 0)
@@ -316,14 +315,13 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_delayComboChainReset);
 /**
  * Gives the combo chain at least @p seconds before it resets.
  *
- * Combo reset delay (+0xA4) = max(itself, @p seconds), using g++'s >? operator.
+ * Combo reset delay (+0xA4) = max(itself, @p seconds).
  *
  * @param seconds  the minimum time left before the combo resets (On Tour delaySec)
  */
-// PORT: g++ >? (max) operator, removed in GCC 4.3.
 void cRiderMetrix::delayComboChainReset(float seconds)
 {
-    ComboResetDelay = ComboResetDelay >? seconds;
+    ComboResetDelay = MaxOf(ComboResetDelay, seconds);
 }
 #endif
 
@@ -872,7 +870,7 @@ void cRiderMetrix::updateStaticHUD()
         cSSXAudio_PointsEvent(cAudioInterface_bxAudio(), self->Rider, pts);
     }
     if (cRider_getControlState(self->Rider) == CS_Wipeout && !subStateIs_117FE0(((self->Rider)->mRiderHandler), 3))
-        cHUDFX_setAsync_f(&self->HUDfx[11], 11, 0, ((self->Rider)->mRiderHandler)->RecoverPercent <? 1.0f, 0);
+        cHUDFX_setAsync_f(&self->HUDfx[11], 11, 0, MinOf(((self->Rider)->mRiderHandler)->RecoverPercent, 1.0f), 0);
     else
         self->removeHUDfx(11);
     self->removeHUDfx(0x10);
@@ -1056,7 +1054,8 @@ void cRiderMetrix::updateStaticHUD()
             target = actualLevel + self->CurTrickPower;
         else
             target = actualLevel;
-        potentialPct = approach_117FE0(target <? 1.0f, self->HUDfx[5].CurDecay / self->HUDfx[5].MaxDecay, 0.01666666753590107f);
+        potentialPct = approach_117FE0(MinOf(target, 1.0f), self->HUDfx[5].CurDecay / self->HUDfx[5].MaxDecay,
+                                       0.01666666753590107f);
     }
     float actualPct;
     if (slotFree_117FE0(&self->HUDfx[6]))
@@ -1075,7 +1074,7 @@ void cRiderMetrix::updateStaticHUD()
             n = 10;
         int lvl = n - 1;
         float cur = self->HUDfx[8].CurDecay / self->HUDfx[8].MaxDecay;
-        float curPct = approach_117FE0((float)lvl * 0.1111111119389534f <? 1.0f, cur, 0.0066666672937572f);
+        float curPct = approach_117FE0(MinOf((float)lvl * 0.1111111119389534f, 1.0f), cur, 0.0066666672937572f);
         cHUDFX_setAsync(&self->HUDfx[8], 8, 0, lvl, curPct);
     }
     int uberCount = self->Rider->mUberLevel;
@@ -1093,7 +1092,7 @@ void cRiderMetrix::updateStaticHUD()
             cSSXAudio_StartUberSpin(cAudioInterface_bxAudio(), self->Rider);
         }
         float cur = self->HUDfx[10].CurDecay / self->HUDfx[10].MaxDecay;
-        float curPct = approach_117FE0((float)k * 0.1111111119389534f <? 1.0f, cur, 0.01666666753590107f);
+        float curPct = approach_117FE0(MinOf((float)k * 0.1111111119389534f, 1.0f), cur, 0.01666666753590107f);
         cHUDFX_setAsync_f(&self->HUDfx[10], 10, 0, curPct, k);
     } else {
         if (!slotFree_117FE0(&self->HUDfx[10]))
@@ -1635,7 +1634,6 @@ extern "C" void cRiderMetrix_addGrab(cRiderMetrix* self_, int value);
  * @param grabID  the grab released (On Tour eTrickNameGrab grabID)
  * @return 0.0 (no boost change)
  */
-// PORT: g++ >? (max) operator.
 float cRiderMetrix::evReleaseGrab(int grabID)
 {
     addGrab(grabID);
@@ -1654,7 +1652,7 @@ float cRiderMetrix::evReleaseGrab(int grabID)
         (CurTrickNumGrabs)++;
     }
     float holdTime = CurGrabHoldSec;
-    CurTrickMaxGrabHoldSec = holdTime >? CurTrickMaxGrabHoldSec;
+    CurTrickMaxGrabHoldSec = MaxOf(holdTime, CurTrickMaxGrabHoldSec);
     CurTrickIsUber = 0;
     CurGrabHoldSec = -1.0f;
     CurTrickTotalGrabHoldSec += holdTime;
@@ -1673,7 +1671,7 @@ static inline float metrixAbs_00119898(float x)
     return r;
 }
 
-// PORT: g++ `>?` (max) operator. Prototype mismatch: the unit declares
+// PORT: Prototype mismatch: the unit declares
 // `void* cRiderMetrix_evSpin(void*)` for an existing caller, but the body takes a float in $f12.
 float cRiderMetrix_evSpin_impl(void* self, float x) __asm__("cRiderMetrix_evSpin");
 
@@ -1692,7 +1690,7 @@ float cRiderMetrix::evSpin(float x)
     CurTrickPower -= metrixAbs_00119898(CurTrickSpinAng) * 0.015915492549538612f;
     CurTrickSpinAng = x;
     CurTrickPower += metrixAbs_00119898(x) * 0.015915492549538612f;
-    CurTrickPower = CurTrickPower >? 0.0f;
+    CurTrickPower = MaxOf(CurTrickPower, 0.0f);
     return 0.0f;
 }
 #endif
@@ -1717,13 +1715,12 @@ static inline float metrixAbs_001198D8(float x)
  * @param x  the trick's total flip so far, in radians (On Tour rad)
  * @return 0.0 (no boost change)
  */
-// PORT: g++ `>?` (max) operator.
 float cRiderMetrix::evFlip(float x)
 {
     CurTrickPower -= metrixAbs_001198D8(CurTrickFlipAng) * 0.028647884726524353f;
     CurTrickFlipAng = x;
     CurTrickPower += metrixAbs_001198D8(x) * 0.028647884726524353f;
-    CurTrickPower = CurTrickPower >? 0.0f;
+    CurTrickPower = MaxOf(CurTrickPower, 0.0f);
     return 0.0f;
 }
 #endif
@@ -1816,12 +1813,11 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evPressStart);
  * @param pressMode  the press (On Tour pressMode)
  * @return 0.0 (no boost change)
  */
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 float cRiderMetrix::evPressStart(int pressMode)
 {
     InitTrickPressMode = pressMode;
     CurTrickPressMode = pressMode;
-    CurTrickPressSec = CurTrickPressSec >? 0.0f;
+    CurTrickPressSec = MaxOf(CurTrickPressSec, 0.0f);
     cancelComboChainReset();
     return 0.0f;
 }
@@ -2341,9 +2337,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int abs(int);
 
-// g++ max operator: the target uses max.s, which only `>?` produces
-#define MAX(a, b) ((a) >? (b))
-
 // Rounds whole degrees to the nearest multiple of 180.
 static inline int func_roundDegrees(int deg)
 {
@@ -2461,10 +2454,10 @@ float cRiderMetrix::earnNameAndPoints(int stance, int alternate, int style, int 
         Totals.NumUberTricks += CurTrickNumUbers;
         Totals.NumSuperUberTricks += CurTrickNumSuperUbers;
         Totals.NumUberGrindTricks += CurTrickNumUberGrinds;
-        Totals.BiggestAirTime = MAX(CurTrickAirSec, *(float*)((char*)this + 332));
-        Totals.BiggestGrabTime = MAX(CurTrickMaxGrabHoldSec, *(float*)((char*)this + 336));
-        Totals.BiggestRailDist = MAX(CurTrickRailslideDist, *(float*)((char*)this + 340));
-        Totals.BiggestHandplantTime = MAX(CurTrickHandplantHoldSec, *(float*)((char*)this + 344));
+        Totals.BiggestAirTime = MaxOf(CurTrickAirSec, *(float*)((char*)this + 332));
+        Totals.BiggestGrabTime = MaxOf(CurTrickMaxGrabHoldSec, *(float*)((char*)this + 336));
+        Totals.BiggestRailDist = MaxOf(CurTrickRailslideDist, *(float*)((char*)this + 340));
+        Totals.BiggestHandplantTime = MaxOf(CurTrickHandplantHoldSec, *(float*)((char*)this + 344));
         Totals.TotalPoints += CurTrickBonusPoints;
         total = points + CurTrickBonusPoints + inverted;
 
@@ -2900,7 +2893,7 @@ void cRider::updateTerminalVelocity()
     }
     TerminalVelocity = newTerminalVelocity;
     if (mUberLevel >= 11 && 0.0f < mBoostStrength) {
-        TerminalVelocity = MAX(mBoostMaxSpeed, newTerminalVelocity);
+        TerminalVelocity = MaxOf(mBoostMaxSpeed, newTerminalVelocity);
     }
 }
 #endif

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "render/font.h"
 #include "render/2drender.h"
@@ -322,8 +323,7 @@ extern "C" void splitTextPictLine(tTextPictLine* textLine)
     self->numElems = n;
     float textHeight = (float)font->MaxCharHeight * font->BaseScale.y * self->fontScaleBase.y;
     self->width = total;
-    // PORT: `>?` is the g++ maximum operator (EE max.s).
-    float lineHeight = textHeight >? maxh;
+    float lineHeight = MaxOf(textHeight, maxh);
     self->height = lineHeight;
     self->fontOffsetY = (lineHeight - textHeight) * 0.5f;
 }

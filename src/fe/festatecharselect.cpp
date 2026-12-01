@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "be/beintplayer.h"
 #include "ui/uimenu.h"
@@ -215,10 +216,9 @@ static inline float wrapLo_1450(float a)
     return a;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float clamp_1450(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
@@ -581,8 +581,7 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
         char* statBar = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(bar));
         if (statText != 0 && statBar != 0) {
             int statValue = stats[i];
-            // PORT: g++ minimum/maximum operator
-            int barValue = statValue >? 0;
+            int barValue = MaxOf(statValue, 0);
             total += statValue;
             sprintf(buf, &str_pct_1f, fptodp((float)statValue * k));
             statText->setVisible(1);

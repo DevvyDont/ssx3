@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "bx/floatbits.h"
 #include "world/instancerecord.h"
 #include "animation/animsequencer.h"
@@ -1262,7 +1263,8 @@ extern "C" void tDrop_init_2598(sPart_2598* drop, const t2Vector& pos, t2Vector*
     float maxX = range->x;
     float x = randRange_2598(cSplashToggles_m_DropMinSize_2598.v, maxX);
     float rawHeight = x + randRange_2598(-cSplashToggles_m_DropMaxWidthHeightDifference_2598.v, cSplashToggles_m_DropMaxWidthHeightDifference_2598.v);
-    float y = (rawHeight >= cSplashToggles_m_DropMinSize_2598.v) ? (rawHeight <? maxY) : cSplashToggles_m_DropMinSize_2598.v; // PORT: g++ <? operator
+    float y = (rawHeight >= cSplashToggles_m_DropMinSize_2598.v) ? MinOf(rawHeight, maxY)
+                                                              : cSplashToggles_m_DropMinSize_2598.v;
     drop->age = 0;
     drop->life = randRange_2598(cSplashToggles_m_DropMinLifeSpan_2598.v, cSplashToggles_m_DropMaxLifeSpan_2598.v);
     drop->active = 1;
@@ -1341,7 +1343,7 @@ static inline sV2_2810 randScale_2810(const float& x, const float& y, float lo, 
 
 static inline float clamp_2810(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo; // PORT: g++ <? operator
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline sV2_2810 operator*(const sV2_2810& a, float s)
@@ -1648,7 +1650,7 @@ static inline float randSym_2D70(const float s)
 
 static inline float clamp_2D70(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo; // PORT: g++ <? operator
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline sV4_2D70 operator*(const sV4_2D70& a, float s)
@@ -1767,7 +1769,7 @@ static inline float randRange_3030(float lo, float hi)
 
 static inline float clamp_3030(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo; // PORT: g++ <? operator
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline sV2_3030 operator*(const sV2_3030& a, float s)
@@ -2509,7 +2511,7 @@ void cSplashManager::ReportImpactLocal(t4Vector* impactPos, float speed)
     if (k > 0.0f && mLastSnowfallIntensity > cSplashToggles_m_MinimumSnowfallForImpacts) {
         float lo = cSplashToggles_m_LowestImpactItensity;
         float impactRamp = (speed * 0.036f - lo) / (120.0f - lo);
-        float impactWeight = (impactRamp >= 0.0f) ? (impactRamp <? 1.0f) : 0.0f;
+        float impactWeight = (impactRamp >= 0.0f) ? MinOf(impactRamp, 1.0f) : 0.0f;
         mNumSplashesToAdd += k * impactWeight * cSplashToggles_m_ImpactMultiplier;
     }
 }
@@ -2923,7 +2925,7 @@ static inline void AddEq_4DB8(sV4_4DB8& a, const sV4_4DB8& b)
 
 static inline float clamp_4DB8(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo; // PORT: g++ <? operator
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 /**

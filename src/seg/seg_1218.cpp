@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "ai/riderhandler.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
@@ -2565,10 +2566,9 @@ static inline float vAbs_43F8(float x)
     __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
     return r;
 }
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float clamp_43F8(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 /**
@@ -2697,7 +2697,6 @@ int cRiderAnim::onUpdateASYNC_HANDPLANT(void *sequencer, int *sequence, float de
 //100%
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_BP_BAL);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 extern "C" int cRiderAnim_update3Cycle(cRiderAnim* self, void* x, cAnimSequence* anim, int a, int b, float dt, float w,
                                        int c);
 /**
@@ -2717,7 +2716,7 @@ int cRiderAnim::onUpdateASYNC_BP_BAL(void* x, int* anim, float dt)
     centeredSlew = centeredSlew + centeredSlew - 1.0f;
     float w;
     if (centeredSlew >= -1.0f) {
-        w = centeredSlew <? 1.0f;
+        w = MinOf(centeredSlew, 1.0f);
     } else {
         w = -1.0f;
     }
@@ -2735,10 +2734,9 @@ int cRiderAnim::onUpdateASYNC_BP_BAL(void* x, int* anim, float dt)
 //100%
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_BP_INTO);
 #ifdef SKIP_ASM
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float clamp_4728(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 /**
  * Update rule 14 of cRiderAnim_updateRule: sets the board-press animation's frame from the rider's press amount.
@@ -2780,10 +2778,9 @@ static inline float vAbs_47F0(float x)
     __asm__("abs.s %0,%1" : "=f"(r) : "f"(x));
     return r;
 }
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float clamp_47F0(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 /**
  * Update rule 13 of cRiderAnim_updateRule: sets the board-press pivot animation's frame from the rider's pivot amount.
@@ -3924,11 +3921,10 @@ static inline float DotV_57B8(t4Vector a, const t4Vector& b)
     return Dot_57B8(a, b);
 }
 
-// PORT: g++ minimum operator.
 static inline float Clamp_57B8(float x, float lo, float hi)
 {
     if (lo <= x)
-        return x <? hi;
+        return MinOf(x, hi);
     return lo;
 }
 
@@ -3994,7 +3990,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         float inv = 1.0f / (100.0f / bounce + 1.0f);
         float linearTerm = vn * inv;
         float constTerm = (1.0f - grip) * inv;
-        bounce = Sqrt_57B8((linearTerm * linearTerm - constTerm) >? 0.0f) - linearTerm; // PORT: g++ maximum operator
+        bounce = Sqrt_57B8(MaxOf(linearTerm * linearTerm - constTerm, 0.0f)) - linearTerm;
     }
     float facing = DotV_57B8(RiderRoot.row[2], hit->Inorm);
     if (cRider_getMotionState(this) == MS_Air
@@ -4134,10 +4130,9 @@ static inline float Abs_5D98(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_5D98(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline t4Vector Get_5D98(char* p) { return *(t4Vector*)p; }
@@ -4167,7 +4162,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
 {
     if (cRider_getControlState_5D98(this) == CS_Reset)
         return;
-    mImpactAccum += 1.0f - (Dot_5D98(info->Reflect, mImpulse) >? 0.0f); // PORT: g++ maximum operator
+    mImpactAccum += 1.0f - MaxOf(Dot_5D98(info->Reflect, mImpulse), 0.0f);
     mImpulse = info->Reflect;
     if (id != eST_Undefined) {
         if (SSXApp_5D98->matList->getMat(id)->fatal != 0) {
@@ -4456,8 +4451,7 @@ static inline float Atan2_65B0(float y, float x)
 
 static inline float Clamp_65B0(float v, float lo, float hi)
 {
-    // PORT: `<?` is the g++ minimum operator (EE min.s).
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline t4VectorInitW AxisAngle_65B0(const t4VectorInitW& axis, float angle)
@@ -5031,11 +5025,10 @@ static inline void SubEq_6F78(t4Vector& a, const t4Vector& b)
         : "memory");
 }
 
-// PORT: g++ minimum operator.
 static inline float Clamp_6F78(float x, float lo, float hi)
 {
     if (lo <= x)
-        return x <? hi;
+        return MinOf(x, hi);
     return lo;
 }
 
@@ -5125,7 +5118,7 @@ bool cRider::checkRailBodyCollisions()
         cRider_moveFromCollision(this, Scale_6F78(off, 50.0f - clearance));
     }
     t4Vector oldVel = mVelocity;
-    float push = (Dot_6F78(off, Sub_6F78(hit.Ivel, mVelocity)) >? 0.0f) + 55.55555725097656f; // PORT: g++ maximum operator
+    float push = MaxOf(Dot_6F78(off, Sub_6F78(hit.Ivel, mVelocity)), 0.0f) + 55.55555725097656f;
     AddEq_6F78(mVelocity, Scale_6F78(off, push));
     t4Vector imp = Scale_6F78(Sub_6F78(oldVel, mVelocity), (float)SSXApp->TimerHz);
     if (hit.Inst != 0) {
@@ -5220,10 +5213,9 @@ static inline float Len(const t4Vector& v)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 // PORT: PS2-only VU0 inline asm (vector divided by scalar; sVec4 operands).
@@ -5304,10 +5296,9 @@ static inline sVec4 AddV_7578(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: `>?` is the g++ maximum operator (EE max.s).
 static inline float Max_7578(float a, float b)
 {
-    return a >? b;
+    return MaxOf(a, b);
 }
 
 static inline sVec4 Up_7578(cRider* self) { return *(sVec4*)&self->RiderRoot.row[2]; }
@@ -5774,10 +5765,9 @@ static inline float Abs_7E70(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_7E70(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline t4Vector Get_7E70(char* p) { return *(t4Vector*)p; }
@@ -6115,10 +6105,9 @@ static inline float Dot_86B8(const t4Vector& a, const t4Vector& b)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_86B8(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline float Lerp_86B8(float a, float b, float t)
@@ -6746,10 +6735,9 @@ static inline float vAbs_AD78(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float clamp_AD78(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 /**
@@ -6825,10 +6813,9 @@ static inline float vAbs_AED8(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float clamp_AED8(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 /**

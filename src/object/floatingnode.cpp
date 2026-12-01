@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "world/worldrecords.h"
 #include "vtable.h"
 #include "world/instancerecord.h"
@@ -652,7 +653,6 @@ struct sFloatingNode_34F930 {
  *
  * @return always 1 (the node stays alive)
  */
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 // Steps the float spring (bob height plus two tilt axes) by one frame.
 bool cFloatingNode::updateNode()
 {
@@ -669,8 +669,8 @@ bool cFloatingNode::updateNode()
     cFloatingNodeState* tilt = (cFloatingNodeState*)&ZSpring;
     float lo = -1.3962635f;    // +-80 degrees
     float hi = 1.3962635f;
-    OX = tilt->OX >= lo ? tilt->OX <? hi : lo;
-    OY = tilt->OY >= lo ? tilt->OY <? hi : lo;
+    OX = tilt->OX >= lo ? MinOf(tilt->OX, hi) : lo;
+    OY = tilt->OY >= lo ? MinOf(tilt->OY, hi) : lo;
     Force = 0.0f;
     TX = 0.0f;
     TY = 0.0f;

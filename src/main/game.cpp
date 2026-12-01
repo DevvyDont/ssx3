@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
 #include "object/skybox.h"
@@ -212,10 +213,9 @@ static inline float distSq_C410(const sRenderCam_C410* ctx, const sPatch_C410* p
     return dx * dx + dy * dy + dz * dz;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float clamp_C410(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 // PORT: the unit declares patchLodContext_submitPatch(void*, int, int) for its callers; this definition takes the

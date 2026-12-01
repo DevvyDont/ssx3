@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
 #include "fe/fepopupoptionreset.h"
@@ -2312,7 +2313,6 @@ extern cPadCache* PadCache;
  * @param x  first strength input (feeds both motors' second terms)
  * @param y  second strength input (feeds both motors' first terms)
  */
-// PORT: uses g++'s >? (max) operator.
 void cFEStateOptionsController::vibratePad(int idx, float x, float y)
 {
     signed char i = idx;
@@ -2327,8 +2327,10 @@ void cFEStateOptionsController::vibratePad(int idx, float x, float y)
         rumbleDevice = PadCache->PadDevices[i];
     }
     if (rumbleDevice->numActuators() == cPadDevice::kDualShockActuators) {
-        rumbleDevice->setActuator(0, ((y - 0.5f) * 0.009999999776482582f >? (clampedX - 2.0f) / 972.2222290039062f) >? 0.0f);
-        rumbleDevice->setActuator(1, ((y - 70.0f) * 0.0062500000931322575f >? (clampedX - 100.0f) / 5000.0f) >? 0.0f);
+        rumbleDevice->setActuator(
+            0, MaxOf(MaxOf((y - 0.5f) * 0.009999999776482582f, (clampedX - 2.0f) / 972.2222290039062f), 0.0f));
+        rumbleDevice->setActuator(
+            1, MaxOf(MaxOf((y - 70.0f) * 0.0062500000931322575f, (clampedX - 100.0f) / 5000.0f), 0.0f));
     }
 }
 #endif

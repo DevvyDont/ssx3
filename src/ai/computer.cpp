@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
 #include "path/basepath.h"
@@ -1262,10 +1263,9 @@ extern "C" void cBEStatInterface_getTrickAttrib(void* iface, int rider, int b);
 extern "C" void cSSXAudio_BoostBar(void* mgr, void* rider, float cur, float amt);
 extern "C" void cRider_flagEventReaction(cRider* self, int mode, float t);
 
-// PORT: g++ `<?` (min) operator.
 static inline float clamp_10E098(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
@@ -1305,8 +1305,7 @@ void cRider::flagEventBoostPowerUp(int mask, float amt)
             mUberLevel += 1;
         if (mUberLevel >= 1 && mUberLevel <= 9)
         {
-            // PORT: g++ `>?` (max) operator.
-            mUberTimer = mUberTimer >? 20.0f;
+            mUberTimer = MaxOf(mUberTimer, 20.0f);
         }
     }
     else if (amt < 0.0f && mUberLevel < eUS_SuperUberMax)

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "ai/controlcmd.h"
 #include "world/instancerecord.h"
 #include "world/patchrecord.h"
@@ -1096,8 +1097,7 @@ void cRider::putAt(const t4Vector* pos, const float* dir, float drop, int anim)
     if (len > 0.0010000000474974513f)
     {
         DivEq_D660(axis, len);
-        // PORT: g++ minimum operator.
-        sQuatW tiltRot = AxisAngleL_D660(axis, func_0031C128(len <? 1.0f));
+        sQuatW tiltRot = AxisAngleL_D660(axis, func_0031C128(MinOf(len, 1.0f)));
         mRotation = QuatMul_D660(tiltRot, mRotation);
     }
     updateOrientationImplicit();
@@ -1929,7 +1929,7 @@ static inline sVec4W AxisAngle_EB98(const sVec4W& axis, float angle)
 
 static inline float Min_EB98(float a, float b)
 {
-    return a <? b;
+    return MinOf(a, b);
 }
 
 // Child transform = parent transform a composed with local transform b.
@@ -2066,10 +2066,9 @@ static inline sVec4W Normalize_F3D8(const sVec4W& v)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float Clamp_F3D8(float v, float lo, float hi)
 {
-    return lo <= v ? (v <? hi) : lo;
+    return lo <= v ? MinOf(v, hi) : lo;
 }
 
 // Point v of transform x's local space, in x's parent space.
@@ -2786,11 +2785,10 @@ static inline sV_120378 Up_120378(const sV_120378& q)
     return sV_120378((q.x * q.z + q.w * q.y) * 2.0f, (q.z * q.y - q.w * q.x) * 2.0f, 1.0f - (q.x * q.x + q.y * q.y) * 2.0f, 0.0f);
 }
 
-// PORT: g++ `<?` operator.
 static inline float Clamp_120378(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -3638,13 +3636,13 @@ void cRider::alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate,
     float angle;
     t4Vector axis;
     if (0.0f < deltaRot.w) {
-        angle = 2.0f * Acos_1AA0(deltaRot.w <? 1.0f);
+        angle = 2.0f * Acos_1AA0(MinOf(deltaRot.w, 1.0f));
         if (9.999999747378752e-06f <= angle) {
             axis = Div_1AA0(sVec4(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f), fSin(angle * 0.5f));
             goto have_axis;
         }
     } else {
-        angle = 2.0f * Acos_1AA0(-(deltaRot.w >? -1.0f));
+        angle = 2.0f * Acos_1AA0(-MaxOf(deltaRot.w, -1.0f));
         if (9.999999747378752e-06f <= angle) {
             axis = Div_1AA0(sVec4(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f), fSin(angle * -0.5f));
             goto have_axis;
@@ -3652,7 +3650,7 @@ void cRider::alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate,
     }
     axis = t4vect_XAxis;
 have_axis:
-    angle = (maxRate <? angle * rate) * 0.01666666753590107f;
+    angle = MinOf(maxRate, angle * rate) * 0.01666666753590107f;
     deltaRot = AxisAngle_1AA0(axis, angle);
     ROT_1AA0 = QuatMul_1AA0(deltaRot, ROT_1AA0);
     updateOrientationImplicit();
@@ -6559,7 +6557,6 @@ INCLUDE_ASM("ai/rider", updatePadVibration);
  * @param controller  the pad
  * @param on  0 to stop
  */
-// PORT: uses g++'s >? (max) operator.
 extern "C" void updatePadVibration(float* vibLevels, cPadDevice* controller, int on)
 {
     if (on == 0)
@@ -6576,10 +6573,10 @@ extern "C" void updatePadVibration(float* vibLevels, cPadDevice* controller, int
     vibLevels[1] *= 0.9916666746139526f;
     if (controller->numActuators() == cPadDevice::kDualShockActuators)
     {
-        controller->setActuator(0, ((vibLevels[1] - 0.5f) * 0.009999999776482582f
-                                    >? (vibLevels[0] - 2.0f) / 972.2222290039062f) >? 0.0f);
-        controller->setActuator(1, ((vibLevels[1] - 70.0f) * 0.0062500000931322575f
-                                    >? (vibLevels[0] - 100.0f) / 5000.0f) >? 0.0f);
+        controller->setActuator(0, MaxOf(MaxOf((vibLevels[1] - 0.5f) * 0.009999999776482582f,
+                                               (vibLevels[0] - 2.0f) / 972.2222290039062f), 0.0f));
+        controller->setActuator(1, MaxOf(MaxOf((vibLevels[1] - 70.0f) * 0.0062500000931322575f,
+                                               (vibLevels[0] - 100.0f) / 5000.0f), 0.0f));
     }
 }
 #endif
@@ -6725,7 +6722,7 @@ INCLUDE_ASM("ai/rider", cPlayer_vibrationBump);
  */
 void cPlayer::vibrationBump(float val)
 {
-    mVibrationBump = val >? mVibrationBump;
+    mVibrationBump = MaxOf(val, mVibrationBump);
 }
 #endif
 

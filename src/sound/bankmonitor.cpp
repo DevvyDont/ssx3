@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "ealib/snd.h"
 #include "ealib/hlafile.h"
 #include "vtable.h"
@@ -4631,7 +4632,6 @@ extern float gMusicScaling;
  * @param mon  the cSongInstance
  * @param force  nonzero to open the streams without waiting for the async MPF load
  */
-// PORT: g++ `<?` / `>?` (min/max) operators.
 void cSongInstance::Update(int force)
 {
     if (mStreamsOpen == 0)
@@ -4672,7 +4672,7 @@ void cSongInstance::Update(int force)
     int streamHandle = GetStreamHandle();
     if (streamHandle >= 0)
     {
-        signed char vol = (int)((volume <? 127.0f) >? 0.0f);
+        signed char vol = (int)(MaxOf(MinOf(volume, 127.0f), 0.0f));
         SNDSTRM_setVolume(streamHandle, vol);
     }
     SNDSYS_leavecritical();
@@ -5435,14 +5435,13 @@ extern "C" void cMusicSys_StopSong(cMusicSys* self);
 extern "C" void cMusicSys_LoadRandomLoopBank(cMusicSys* self);
 extern "C" void* cSongInstance_Create(int a0, int a1, int a2, int a3, char a4, int a5, int a6, int a7);
 
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 static inline float bmMin3838(float a, float b)
 {
-    return a <? b;
+    return MinOf(a, b);
 }
 static inline float bmMax3838(float a, float b)
 {
-    return a >? b;
+    return MaxOf(a, b);
 }
 
 /**

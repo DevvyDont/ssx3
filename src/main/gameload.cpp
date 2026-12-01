@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "main/loadindicator.h"
 #include "bx/bxstring.h"
 #include "be/beinterface.h"
@@ -2385,11 +2386,10 @@ extern t4Matrix t4mat_Identity;
 extern sDrawState sDrawState_s_defaultDrawState;
 
 
-// PORT: `<?` (GNU min operator) gives the target's min.s
 static inline float Clamp231D60(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }

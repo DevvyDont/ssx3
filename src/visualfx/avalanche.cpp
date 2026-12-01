@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "bx/math3d.h"
 #include "ai/rider.h"
@@ -2406,7 +2407,6 @@ static inline void vDivEq_A1C0(t4Vector& v, float s)
  * @param position  the position to measure from
  * @return the 0x20-byte summary: average position, average scale, nearest distance, node count, type-2 flag
  */
-// PORT: g++ `<?` (min) operator.
 extern "C" sAvInfo_A1C0 cAvalanche_getAvalancheDataByPosition(t3Vector position)
 {
     sAvInfo_A1C0 posData;
@@ -2427,7 +2427,7 @@ extern "C" sAvInfo_A1C0 cAvalanche_getAvalancheDataByPosition(t3Vector position)
             if (dist < 225000000.0f) {
                 vAddEq_A1C0(posData.center, n->m_position);
                 posData.total += n->m_objectScale;
-                posData.minDist = posData.minDist <? dist;
+                posData.minDist = MinOf(posData.minDist, dist);
                 posData.any |= n->m_node->m_baseType == tAvalancheNode::kBase_Permanent;
                 posData.count++;
             }

@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "fe/festateonlineagreement.h"
 #include "ui/uithing.h"
 #include "ui/uimenu.h"
@@ -6409,7 +6410,6 @@ extern cPadCache* PadCache;
  * @param x    the first level input
  * @param y    the second level input
  */
-// PORT: uses g++'s >? (max) operator.
 extern "C" void vibratePad(int idx, float x, float y)
 {
     signed char i = idx;
@@ -6424,8 +6424,10 @@ extern "C" void vibratePad(int idx, float x, float y)
         gamepad = PadCache->PadDevices[i];
     }
     if (gamepad->numActuators() == cPadDevice::kDualShockActuators) {
-        gamepad->setActuator(0, ((y - 0.5f) * 0.009999999776482582f >? (clamped - 2.0f) / 972.2222290039062f) >? 0.0f);
-        gamepad->setActuator(1, ((y - 70.0f) * 0.0062500000931322575f >? (clamped - 100.0f) / 5000.0f) >? 0.0f);
+        gamepad->setActuator(
+            0, MaxOf(MaxOf((y - 0.5f) * 0.009999999776482582f, (clamped - 2.0f) / 972.2222290039062f), 0.0f));
+        gamepad->setActuator(
+            1, MaxOf(MaxOf((y - 70.0f) * 0.0062500000931322575f, (clamped - 100.0f) / 5000.0f), 0.0f));
     }
 }
 #endif

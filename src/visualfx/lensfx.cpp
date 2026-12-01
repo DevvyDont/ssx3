@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "be/bedbprofile.h"
 #include "ui/uiengine.h"
 #include "world/worldcache.h"
@@ -597,10 +598,9 @@ static inline int IsLoaded_DB20(tPatchRecord* patch)
     return ok ? wc->m_HullPages[patch->m_SMap.m_iHullID].m_State == 3 : 0;
 }
 
-// PORT: g++ `<?` (min) operator, removed in GCC 4.3.
 static inline float Clamp_DB20(float f, float lo, float hi)
 {
-    return f >= lo ? f <? hi : lo;
+    return f >= lo ? MinOf(f, hi) : lo;
 }
 
 static inline float Lerp_DB20(float a, float b, float t)
@@ -676,11 +676,10 @@ static inline float absf_DF00(float x)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator, removed in GCC 4.3.
 static inline float clamp_DF00(float f, float lo, float hi)
 {
     if (f >= lo) {
-        return f <? hi;
+        return MinOf(f, hi);
     }
     return lo;
 }

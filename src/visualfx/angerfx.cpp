@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "animation/animmodel.h"
 #include "bx/math3d.h"
 #include "camera/camera.h"
@@ -498,7 +499,6 @@ extern float cAvalanche_m_Brightness;
  * @param green  green
  * @param blue  blue
  */
-// PORT: <? (g++ min operator)
 void tAvalanchePackedFrameData::setColour(float red, float green, float blue)
 {
     float zero = 0.0f;
@@ -507,9 +507,9 @@ void tAvalanchePackedFrameData::setColour(float red, float green, float blue)
     green *= cAvalanche_m_Brightness;
     blue *= cAvalanche_m_Brightness;
     float cr, cg, cb;
-    if (red >= zero) cr = red <? one; else cr = zero;
-    if (green >= zero) cg = green <? one; else cg = zero;
-    if (blue >= zero) cb = blue <? one; else cb = zero;
+    if (red >= zero) cr = MinOf(red, one); else cr = zero;
+    if (green >= zero) cg = MinOf(green, one); else cg = zero;
+    if (blue >= zero) cb = MinOf(blue, one); else cb = zero;
     m_r = (int)(cr * 255.0f);
     m_g = (int)(cg * 255.0f);
     m_b = (int)(cb * 255.0f);

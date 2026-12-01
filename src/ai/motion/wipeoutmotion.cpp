@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "world/instancerecord.h"
 #include "intersect/worldrider.h"
 #include "bx/math3d.h"
@@ -1192,10 +1193,9 @@ static inline float curve_137D18(const tSurfData* c, float x)
     return lerp_137D18(((sCurvePt_137D18*)&c->SlipFriction[0][0])[0], ((sCurvePt_137D18*)&c->SlipFriction[0][0])[1], x);
 }
 
-// PORT: <? (g++ min operator).
 static inline float clamp_137D18(float v, float lo, float hi)
 {
-    return lo <= v ? v <? hi : lo;
+    return lo <= v ? MinOf(v, hi) : lo;
 }
 
 static inline tSurfData* materials_137D18()
@@ -1440,10 +1440,9 @@ static inline void vu0AddEq_138640(t4Vector& a, const t4Vector& b)
         : "m"(b));
 }
 
-// PORT: <? (g++ min operator).
 static inline float clamp_138640(float v, float lo, float hi)
 {
-    return lo <= v ? v <? hi : lo;
+    return lo <= v ? MinOf(v, hi) : lo;
 }
 
 

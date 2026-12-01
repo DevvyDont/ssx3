@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "bx/math3d.h"
 #include "ai/rider.h"
 #include "online/privatemessage.h"
@@ -1586,7 +1587,6 @@ extern "C" t4Vector cPath_getPathPos(cPath* self, int* inRange, float pathParam)
  * @param pathParam  in: the rider's path position; out: the reset position (On Tour param)
  * @return the reset point on the path
  */
-// PORT: >? and <? (g++ min/max operators).
 extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam)
 {
     cPath* list = path;
@@ -1600,11 +1600,11 @@ extern "C" t4Vector cAIPath_getResetPos(cPath* path, float* pathParam)
         if (pathEvent->ParamEnd < *pathParam)
             continue;
         if (pathEvent->Type == PE_Jump)
-            hi = pathEvent->ParamEnd >? hi;
+            hi = MaxOf(pathEvent->ParamEnd, hi);
         else if (pathEvent->Type == PE_ResetZoneStart)
-            lo = pathEvent->ParamStart <? lo;
+            lo = MinOf(pathEvent->ParamStart, lo);
         else if (pathEvent->Type == PE_ResetZoneEnd)
-            lo = pathEvent->ParamEnd >? lo;
+            lo = MaxOf(pathEvent->ParamEnd, lo);
     }
     if (lo != *pathParam)
         *pathParam = lo;
@@ -1980,10 +1980,9 @@ static inline float bxSqrt_A428(float x)
     return r;
 }
 
-// PORT: <? (g++ min operator).
 static inline float bxClamp_A428(float v, float lo, float hi)
 {
-    return lo <= v ? v <? hi : lo;
+    return lo <= v ? MinOf(v, hi) : lo;
 }
 
 /**
@@ -2145,10 +2144,9 @@ static inline float bxSqrt_A638(float x)
     return r;
 }
 
-// PORT: <? (g++ min operator).
 static inline float bxClamp_A638(float v, float lo, float hi)
 {
-    return lo <= v ? v <? hi : lo;
+    return lo <= v ? MinOf(v, hi) : lo;
 }
 
 

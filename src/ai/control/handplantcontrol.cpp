@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "object/being.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
@@ -305,7 +306,6 @@ static inline t4Vector up_8BA0(cRider* r) { return r->mMatrix.row[2]; }
  */
 // Starts a handplant on a hit: stores the start/target, and works out the spin axis and angle that turn the rider
 // from its current orientation to one facing the wall.
-// PORT: `<?` / `>?` are the g++ minimum / maximum operators (EE min.s / max.s).
 void cHandplantMotion::init(float dur, tIntersectInfo* hit)
 {
     cRider* rider = this;
@@ -329,7 +329,7 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     float len = Len_8BA0(axis);
     if (0.001f < len) {
         DivEq_8BA0(axis, len);
-        deltaRot = AxisAngle_8BA0(axis, func_0031C128(len <? 1.0f));
+        deltaRot = AxisAngle_8BA0(axis, func_0031C128(MinOf(len, 1.0f)));
         idealOrientation = QuatMul_8BA0(deltaRot, idealOrientation);
     }
     sQ_8BA0 fwd;
@@ -349,13 +349,13 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
     len = Len_8BA0(axis);
     if (0.001f < len) {
         DivEq_8BA0(axis, len);
-        deltaRot = AxisAngle_8BA0(axis, func_0031C128(len <? 1.0f));
+        deltaRot = AxisAngle_8BA0(axis, func_0031C128(MinOf(len, 1.0f)));
         idealOrientation = QuatMul_8BA0(deltaRot, idealOrientation);
     }
     deltaRot = QuatMul_8BA0(idealOrientation, Conj_8BA0(mRotation));
     float ang;
     if (0.0f < deltaRot.w) {
-        ang = (1.5707963705062866f - func_0031C128(deltaRot.w <? 1.0f)) * 2.0f;
+        ang = (1.5707963705062866f - func_0031C128(MinOf(deltaRot.w, 1.0f))) * 2.0f;
         SnapRotationRate = ang;
         if (ang >= 9.999999747378752e-06f)
             SnapRotationAxis = Div_8BA0(sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f),
@@ -363,7 +363,7 @@ void cHandplantMotion::init(float dur, tIntersectInfo* hit)
         else
             SnapRotationAxis = t4vect_XAxis;
     } else {
-        ang = (1.5707963705062866f - func_0031C128(-(deltaRot.w >? -1.0f))) * 2.0f;
+        ang = (1.5707963705062866f - func_0031C128(-MaxOf(deltaRot.w, -1.0f))) * 2.0f;
         SnapRotationRate = ang;
         if (ang >= 9.999999747378752e-06f)
             SnapRotationAxis = Div_8BA0(sV_8BA0(deltaRot.x, deltaRot.y, deltaRot.z, 0.0f),
@@ -1206,12 +1206,11 @@ static inline float absf_139C88(float x)
     return r;
 }
 
-// PORT: g++ minimum operator (<?).
 static inline float clamp_139C88(float v, float lo, float hi)
 {
     float r;
     if (v >= lo) {
-        r = v <? hi;
+        r = MinOf(v, hi);
     } else {
         r = lo;
     }
@@ -1842,7 +1841,7 @@ static inline float Atan2_13ADC0(float y, float x)
 
 static inline float Clamp_13ADC0(float x, float lo, float hi)
 {
-    return (lo <= x) ? (x <? hi) : lo;
+    return (lo <= x) ? MinOf(x, hi) : lo;
 }
 
 /**
@@ -2068,21 +2067,19 @@ static inline float Abs_AF28(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_AF28(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
-// PORT: `<?` / `>?` are the g++ minimum / maximum operators (EE min.s / max.s).
 static inline float Min_AF28(float a, float b)
 {
-    return a <? b;
+    return MinOf(a, b);
 }
 
 static inline float Max_AF28(float a, float b)
 {
-    return a >? b;
+    return MaxOf(a, b);
 }
 
 static inline float ClampAbs_AF28(float v, const float& lim)
@@ -2873,7 +2870,7 @@ void cGroundMotion::gainFocus()
         penaltyFraction = (ticksOutOfGround - 40) * 0.010000000707805157f + 0.699999988079071f;
     else
         penaltyFraction = 0.699999988079071f;
-    vu0ScaleEq_13C7A8(mVelocity, penaltyFraction <? 1.0f);
+    vu0ScaleEq_13C7A8(mVelocity, MinOf(penaltyFraction, 1.0f));
 }
 #endif
 
@@ -2894,7 +2891,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_getSnowForce);
  * @param normalVel  the velocity along the ground normal, relative to the ground
  * @return the normal force (positive pushes the board out of the snow)
  */
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 float cGroundMotion::getSnowForce(float* snow, float height, float normalVel)
 {
@@ -2912,11 +2908,11 @@ float cGroundMotion::getSnowForce(float* snow, float height, float normalVel)
     }
     else
     {
-        height = -PowderDepth3G >? height;
+        height = MaxOf(-PowderDepth3G, height);
         force = snow[0] * (1.0f - (height + PowderDepth1G + (height + PowderDepth1G)) / (PowderDepth3G - PowderDepth1G));
         force -= snow[7] * normalVel;
     }
-    mAudioPressure = -height / PowderDepth3G >? 0.0f;
+    mAudioPressure = MaxOf(-height / PowderDepth3G, 0.0f);
     return force;
 }
 #endif
@@ -3049,7 +3045,7 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
         backwardsInSpokePenalty = 0.0f;
     float boostWarp = mBoostStrength * 0.16997130215168f;
     if (0.0f < mPowerUpBoostTimer)
-        boostWarp = pathFactor * 5.5f >? boostWarp;
+        boostWarp = MaxOf(pathFactor * 5.5f, boostWarp);
     if (0.0f < boostWarp)
     {
         float delta = 0.07999998331069946f - hpAbs_13C948(mSlewed[0].cur);
@@ -3068,7 +3064,7 @@ float cGroundMotion::getBoostForce(tSurfData* snow)
         int st = mGroundMaterial;
         if (st == kLOCATION_BHP1 || st == kLOCATION_CHP2 || st == kLOCATION_EHP3)
             boostDelta *= hpAbs_13C948(mGroundNormal.z);
-        totalBoost += (pathFactor >? getGoingFactor * 1.0004451274871826f) * boostDelta;
+        totalBoost += MaxOf(pathFactor, getGoingFactor * 1.0004451274871826f) * boostDelta;
     }
     return backwardsInSpokePenalty *
            (snow->AutoBoostFactor * totalBoost * slowTerritoryBoostScalar + mSlewed[4].cur * 56.41297912597656f);
@@ -3123,7 +3119,7 @@ static inline float hpCurve_13CCF0(const tSurfData* c, float x)
 static inline float hpClamp_13CCF0(float v, float lo, float hi)
 {
     if (v >= lo)
-        return v <? hi;
+        return MinOf(v, hi);
     return lo;
 }
 
@@ -3815,10 +3811,9 @@ static inline float wrap_13D818(float x)
     return x - ffloor_13D818(x * 0.15915493667125702f + 0.5f) * 6.2831854820251465f;
 }
 
-// PORT: g++ minimum operator (<?).
 static inline float clamp_13D818(float v, float lo, float hi)
 {
-    return (lo <= v) ? (v <? hi) : lo;
+    return (lo <= v) ? MinOf(v, hi) : lo;
 }
 
 // The rider's front and up rows, by value.
@@ -3957,7 +3952,7 @@ void cGroundMotion::step()
     float curveRange = hi - lo;
     float sinBank, c;
     fSinCos(&sinBank, &c, snow->MaxLeanAngle * (lo + (k * curveRange + curveRange)) * 0.01745329424738884f * lean);
-    float lift = (push <? (snow->Gravity + snow->Gravity)) / c;
+    float lift = MinOf(push, snow->Gravity + snow->Gravity) / c;
     t4Vector up = vu0Add_13D818(vu0Scale_13D818(mGroundNormal, c), vu0Scale_13D818(mGroundSide, sinBank));
     push -= lift;
     sVec4XYZW grav(0.0f, 0.0f, -snow->Gravity, 0.0f);
@@ -3968,7 +3963,7 @@ void cGroundMotion::step()
     if (mAllowNaturalAir == 0)
         vu0AddEq_13D818(force, vu0Scale_13D818(mGroundNormal, -1000.0f));
 
-    float pen = (PowderDepth3G + SnowOffset) >? -10.000000953674316f;
+    float pen = MaxOf(PowderDepth3G + SnowOffset, -10.000000953674316f);
     if (pen < 0.0f) {
         vu0SubEq_13D818(mPosition, vu0Scale_13D818(mGroundNormal, pen));
         SnowOffset -= pen;
@@ -4034,7 +4029,7 @@ void cGroundMotion::step()
         yaw += turn;
         if (vu0Dot_13D818(rel, mGroundForward) < 0.0f)
             yaw = -yaw;
-        float rate = (snow->TurnHeadAdjustRate * (relSpeed * 9.999999974752427e-07f) * relSpeed * dt) <? 1.0f;
+        float rate = MinOf(snow->TurnHeadAdjustRate * (relSpeed * 9.999999974752427e-07f) * relSpeed * dt, 1.0f);
         float lowSpd = 555.5555419921875f; // kph2cps(20)
         t4Vector dir;
         t4Vector side = vu0Cross_13D818(mGroundNormal, t4vect_ZAxis_13D818);
@@ -4046,9 +4041,10 @@ void cGroundMotion::step()
             dir = front_13D818(static_cast<cRider*>(this));
         }
         float fallLineAlign = absf_13D818(vu0Dot_13D818(rel, dir)) / relSpeed;
-        float speedRatio = (relSpeed / lowSpd) <? 1.0f;
-        float c = (speedRatio * (0.5f - fallLineAlign) * (snow->SlopeFactorHeadMult + snow->SlopeFactorHeadMult)) >? 0.0f;
-        float grip = (snow->BackTurnHeadMult + c) <? 1.0f;
+        float speedRatio = MinOf(relSpeed / lowSpd, 1.0f);
+        float c =
+            MaxOf(speedRatio * (0.5f - fallLineAlign) * (snow->SlopeFactorHeadMult + snow->SlopeFactorHeadMult), 0.0f);
+        float grip = MinOf(snow->BackTurnHeadMult + c, 1.0f);
         if (grip <= (yaw <= 0.0f ? -lean : lean) * 0.8999999761581421f)
             rate = (yaw <= 0.0f) ? rate * 0.8999999761581421f * -lean : rate * 0.8999999761581421f * lean;
         else
@@ -4091,16 +4087,16 @@ void cGroundMotion::step()
         } else {
             float spinYaw = -dt * clamp_13D818(ang * (spinDecay / spinDecelAng), -spinDecay, spinDecay);
             if (spinYaw < 0.0f && yawRate < 0.0f)
-                yawRate = yawRate <? spinYaw;
+                yawRate = MinOf(yawRate, spinYaw);
             else if (0.0f < spinYaw && 0.0f < yawRate)
-                yawRate = yawRate >? spinYaw;
+                yawRate = MaxOf(yawRate, spinYaw);
             else
                 yawRate += spinYaw;
         }
     }
 
     float fwd = (0.0f < relSpeed) ? vu0Dot_13D818(rel, front_13D818(static_cast<cRider*>(this))) / relSpeed : 0.0f;
-    fwd = (fwd - 0.10000000149011612f) >? 0.0f;
+    fwd = MaxOf(fwd - 0.10000000149011612f, 0.0f);
     float kf = curve_13D818(kLowSpeedRotation, relSpeed * 0.035999998450279236f);
     yawRate -= fwd * mSlewed[0].cur * kf;
     if (yawRate != 0.0f)
@@ -4145,7 +4141,7 @@ void cGroundMotion::step()
             float al = vu0Len_13D818(axis);
             if (0.0010000000474974513f < al) {
                 vu0DivEq_13D818(axis, al);
-                float tilt = -func_0031C128(al <? 1.0f) * 0.01666666753590107f * snow->TurnAdjustRate;
+                float tilt = -func_0031C128(MinOf(al, 1.0f)) * 0.01666666753590107f * snow->TurnAdjustRate;
                 cRider_rotateOrientation(this, axis, tilt);
             }
         }

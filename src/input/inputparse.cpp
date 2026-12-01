@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "input/inputpad.h"
 #include "input/ps2pad.h"
 #include "input/padcache.h"
@@ -1358,7 +1359,6 @@ static inline float atan2_4138(float y, float x)
  * @param op  the node type to build (On Tour eNodeType type)
  * @return the call's tree, or 0 after an error
  */
-// PORT: uses g++ min/max operators (<? >?).
 void* cInputMapParser::parseBinaryFunc(int op)
 {
     if (CurrentToken != kTokenOpenBracket) {
@@ -1390,10 +1390,10 @@ void* cInputMapParser::parseBinaryFunc(int op)
     if (firstArg->Type == kNodeConstant && secondArg->Type == kNodeConstant) {
         switch (op) {
         case kNodeMin:
-            firstArg->Value = secondArg->Value <? firstArg->Value;
+            firstArg->Value = MinOf(secondArg->Value, firstArg->Value);
             break;
         case kNodeMax:
-            firstArg->Value = secondArg->Value >? firstArg->Value;
+            firstArg->Value = MaxOf(secondArg->Value, firstArg->Value);
             break;
         case kNodePow:
             firstArg->Value = pow_4138(firstArg->Value, secondArg->Value);

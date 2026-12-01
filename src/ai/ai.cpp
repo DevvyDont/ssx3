@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
 #include "ai/ubergrindanim.h"
@@ -2930,7 +2931,7 @@ void cFinishLineControl::update(tFinishLineCmd* cmd)
         mRiderAnim->FrameRateFactor = 1.0f;
         if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_None)
         {
-            mFinishTime = mFinishTime >? 10.0f;
+            mFinishTime = MaxOf(mFinishTime, 10.0f);
             FinishState = kFINISH_Done;
         }
         break;
@@ -4229,10 +4230,9 @@ static inline bool aiOk_12E528(void* vself)
     return self->mFinishTime >= 0.0f;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float aiClamp_12E528(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
@@ -4261,8 +4261,7 @@ float cWipeoutControl::chooseTumbleAnimRate()
     }
     else if (RecoverPercent >= 1.0f || aiOk_12E528(this))
     {
-        // PORT: g++ `>?` (max) operator.
-        cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->TimeScale = res >? 2.0f;
+        cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->TimeScale = MaxOf(res, 2.0f);
     }
     else
     {
@@ -4501,10 +4500,9 @@ extern int kAnimIntoAirTable[9][5];
 extern int kAnimPrewindTable[9][5];
 
 
-// PORT: g++ `<?` (min) operator.
 static inline float aiClamp_12E9B8(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
@@ -5133,7 +5131,7 @@ void cNaturalAirControl::update(tNaturalAirCmd* in)
     if (y <= ax)
         lim = ax;
     float ang = aiAtan2_12F730(y, x);
-    if (LimitMag < 0.0f || lim <= (LimitMag - 0.5f >? 0.0f) ||
+    if (LimitMag < 0.0f || lim <= MaxOf(LimitMag - 0.5f, 0.0f) ||
         __builtin_fabsf(aiWrap_12F730(ang - LimitAng)) > 1.5707964897155762f)
     {
         LimitMag = -1.0f;
@@ -5292,7 +5290,7 @@ static inline float aiAbs_12FC80(float x)
 static inline float aiClamp_12FC80(float v, float lo, float hi)
 {
     if (v >= lo)
-        return v <? hi;
+        return MinOf(v, hi);
     return lo;
 }
 
@@ -6133,12 +6131,12 @@ bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
         OffBalanceSec = 0.0f;
     float desPress = in->BoardPress * 0.032258063554763794f;
     if (PressMode == kPM_Tail)
-        desPress = -desPress >? 0.0f;
+        desPress = MaxOf(-desPress, 0.0f);
     else
-        desPress = desPress >? 0.0f;
+        desPress = MaxOf(desPress, 0.0f);
     if (BalanceSec <= 1.0f)
     {
-        desPress = desPress <? BalanceSec * 0.5f + 0.5f;
+        desPress = MinOf(desPress, BalanceSec * 0.5f + 0.5f);
     }
     else
     {
@@ -6157,7 +6155,7 @@ bool cBoardPressControl::checkForWipeout(tBoardPressCmd* in)
     {
         float easyRate = Curve_130DD0(kBPEasyBalanceRate, mSlewed[11].cur);
         float hardRate = Curve_130DD0(kBPHardBalanceRate, mSlewed[11].cur);
-        float mix = BalanceSec * 0.20000895857810974f <? 1.0f;
+        float mix = MinOf(BalanceSec * 0.20000895857810974f, 1.0f);
         desRate = easyRate * (1.0f - mix) + hardRate * mix;
         if (mSlewed[11].cur > 0.800000011920929f)
             cSSXAudio_SpeakOffBalance(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
@@ -6466,12 +6464,11 @@ static inline float aiAbs_1620(float x)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float aiClamp_1620(float v, float lo, float hi)
 {
     float r = lo;
     if (v >= lo)
-        r = v <? hi;
+        r = MinOf(v, hi);
     return r;
 }
 
@@ -6726,7 +6723,6 @@ void cRailslideControl::gainFocus()
 //100%
 INCLUDE_ASM("ai/ai", cRailslideControl_update);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" bool tEventFlags_isSet1(void* self, int bit);
 extern "C" int cRider_checkForReset_i(void* rider, int a, int b) __asm__("cRider_checkForReset");
@@ -6738,7 +6734,7 @@ extern "C" int cRailslideControl_checkAirMotion(cRailslideControl* self, tRailsl
 static inline float clamp_131D30(float v, float lo, float hi)
 {
     if (v >= lo)
-        return v <? hi;
+        return MinOf(v, hi);
     return lo;
 }
 
@@ -7234,7 +7230,7 @@ static inline float fabs_2A30(float x)
 static inline float clamp_2A30(float x, float lo, float hi)
 {
     if (x >= lo) {
-        return x <? hi; // PORT: g++ min operator
+        return MinOf(x, hi);
     }
     return lo;
 }
@@ -7311,7 +7307,7 @@ void cHandplantControl::update(tHandplantCmd* in)
                 if (mSlewed[8].cur < 0.0f) desTilt = -1.0f;
             }
             rider = this;
-            float weight = EnterSec * 0.19999131560325623f <? 1.0f; // PORT: g++ min operator
+            float weight = MinOf(EnterSec * 0.19999131560325623f, 1.0f);
             float invWeight = 1.0f - weight;
             float absTilt = fabs_2A30(rider->mSlewed[8].cur);
             rider->mSlewed[8].target = desTilt;
@@ -7561,14 +7557,14 @@ void cSpinControl::gainFocus()
             power = absFlip;
         if (x != 0.0f)
         {
-            float angVel = power * 7.00038480758667f >? lo;
+            float angVel = MaxOf(power * 7.00038480758667f, lo);
             MaxSpinAngVel = angVel;
             rider->mSpinRate = angVel;
         }
         rider = this;
         if (rider->mSlewed[16].cur != 0.0f)
         {
-            float angVel = (power * 7.00038480758667f >? lo) * 0.6666666865348816f;
+            float angVel = MaxOf(power * 7.00038480758667f, lo) * 0.6666666865348816f;
             MaxFlipAngVel = angVel;
             rider->mFlipRate = angVel;
         }
@@ -7578,7 +7574,8 @@ void cSpinControl::gainFocus()
         float spinAttrib = cBEStatInterface_getSpinAttrib(cBE_getInterface_Fv(cBE_getBE(), 3), mAIIndex,
                 mStatsIndex);
         cRider* rider3 = this;
-        float animRate = (spinAttrib * 0.5002591609954834f + 1.0f) * (rider3->mFlipRate >? rider3->mSpinRate) * 0.14284929633140564f;
+        float animRate = (spinAttrib * 0.5002591609954834f + 1.0f) * MaxOf(rider3->mFlipRate, rider3->mSpinRate) *
+                         0.14284929633140564f;
         cRiderAnimBase_getCurrentAnimSequence(rider3->mRiderAnim, 2)->TimeScale = animRate;
         *(int*)this = 1;
     }
@@ -7666,10 +7663,9 @@ static inline float aiTarget_133308(float in, const float& max, const float& cur
     return max;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float aiClamp_133308(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
@@ -7692,12 +7688,11 @@ static inline bool aiIsGrinding_133308(cRider* rider)
     return st == 1 || st == 3;
 }
 
-// PORT: g++ `>?` (max) operator.
 static inline float aiSpeed_133308(float dist, float base)
 {
     float t = dist * 0.15915492177009583f;
     float s = t * 4.999992370605469f + (1.0f - t) * 7.500268936157227f;
-    return s >? base;
+    return MaxOf(s, base);
 }
 
 static inline float aiSign_133308(float a, float b)
@@ -7934,7 +7929,7 @@ void cSpinControl::update(tSpinCmd* input)
                             n = (des < 0.0f) ? des - 3.1415929794311523f : des + 3.1415929794311523f;
                         des = n;
                         if (aiAbs_133308(DesSpin) > kSpinNoDecayThresh)
-                            MaxSpinAngVel = (MaxSpinAngVel * 0.7999517321586609f) >? 2.9995594024658203f;
+                            MaxSpinAngVel = MaxOf(MaxSpinAngVel * 0.7999517321586609f, 2.9995594024658203f);
                     }
                 }
             }
@@ -7955,7 +7950,7 @@ void cSpinControl::update(tSpinCmd* input)
                             n = (des < 0.0f) ? des - 6.283185958862305f : des + 6.283185958862305f;
                         des = n;
                         if (aiAbs_133308(DesFlip) > kFlipNoDecayThresh)
-                            MaxFlipAngVel = (MaxFlipAngVel * 0.6399227976799011f) >? 2.9995594024658203f;
+                            MaxFlipAngVel = MaxOf(MaxFlipAngVel * 0.6399227976799011f, 2.9995594024658203f);
                     }
                 }
             }
@@ -8004,7 +7999,7 @@ void cSpinControl::update(tSpinCmd* input)
     }
     else if (spin * DesSpin < 0.0f)
     {
-        mSpinRate = MaxSpinAngVel <? invSpinAttribScale * 2.000131845474243f;
+        mSpinRate = MinOf(MaxSpinAngVel, invSpinAttribScale * 2.000131845474243f);
     }
     else
     {
@@ -8032,7 +8027,7 @@ void cSpinControl::update(tSpinCmd* input)
     }
     else if (flip * DesFlip < 0.0f)
     {
-        mFlipRate = MaxFlipAngVel <? invSpinAttribScale * 2.000131845474243f;
+        mFlipRate = MinOf(MaxFlipAngVel, invSpinAttribScale * 2.000131845474243f);
     }
     else
     {
@@ -8070,9 +8065,9 @@ void cSpinControl::update(tSpinCmd* input)
         float cs = CurSpin;
         float ds = DesSpin;
         if (cs < ds)
-            CurSpin = ds <? cs + AirAdjSpin - vel;
+            CurSpin = MinOf(ds, cs + AirAdjSpin - vel);
         else if (ds < cs)
-            CurSpin = ds >? cs + AirAdjSpin - vel;
+            CurSpin = MaxOf(ds, cs + AirAdjSpin - vel);
         float old = CurSpin;
         float n = aiApproach_133308(old, DesSpin, mSpinRate * 0.01666666753590107f);
         CurSpin = n;
@@ -8081,16 +8076,16 @@ void cSpinControl::update(tSpinCmd* input)
     {
         float tgt = aiTarget_133308(flipAdj, maxFlip, AirAdjFlip);
         if (tgt > 0.0f)
-            tgt = kAirAdjFwdMaxAng <? tgt;
+            tgt = MinOf(kAirAdjFwdMaxAng, tgt);
         float vel = AirAdjFlip;
         AirAdjFlip = aiApproach_133308(vel, tgt, (aiAbs_133308(flipAdj) * 0.5f + 0.5f) *
                                                     (aiTurnScale_133308(aiAbs_133308(tgt - vel), kMaxAdjFlipAng) * 0.05000609531998634f));
         float cf = CurFlip;
         float df = DesFlip;
         if (cf < df)
-            CurFlip = df <? cf + AirAdjFlip - vel;
+            CurFlip = MinOf(df, cf + AirAdjFlip - vel);
         else if (df < cf)
-            CurFlip = df >? cf + AirAdjFlip - vel;
+            CurFlip = MaxOf(df, cf + AirAdjFlip - vel);
         float old = CurFlip;
         float n = aiApproach_133308(old, DesFlip, mFlipRate * 0.01666666753590107f);
         CurFlip = n;
@@ -8137,7 +8132,7 @@ void cSpinControl::update(tSpinCmd* input)
                     mAIIndex,
                                     mStatsIndex);
             cRider* rd = this;
-            float t = (spinAttrib * 0.5002591609954834f + 1.0f) * (rd->mFlipRate >? rd->mSpinRate) *
+            float t = (spinAttrib * 0.5002591609954834f + 1.0f) * MaxOf(rd->mFlipRate, rd->mSpinRate) *
                       0.14284929633140564f;
             rd->mRiderAnim->FrameRateFactor = t;
         }
@@ -8226,7 +8221,7 @@ void cSpinControl::update(tSpinCmd* input)
             float rate = 2.0f;
             if (t > 0.0010000000474974513f)
                 rate = len / t;
-            mRiderAnim->FrameRateFactor = rate <? 2.0f;
+            mRiderAnim->FrameRateFactor = MinOf(rate, 2.0f);
         }
         else
         {
@@ -8240,7 +8235,7 @@ void cSpinControl::update(tSpinCmd* input)
                     if (dur > 0.0010000000474974513f)
                         ratio = len / dur;
                     anim = kAID_OutOfAir;
-                    mRiderAnim->FrameRateFactor = ratio <? 2.0f;
+                    mRiderAnim->FrameRateFactor = MinOf(ratio, 2.0f);
                 }
                 else if (anim == kAID_OutOfAir && len < dur)
                 {
@@ -8652,10 +8647,9 @@ static inline float aiSqrt_135180(float v)
     return r;
 }
 
-// PORT: g++ `<?` (min) operator.
 static inline float aiClamp_135180(float v, float lo, float hi)
 {
-    if (v >= lo) return v <? hi;
+    if (v >= lo) return MinOf(v, hi);
     return lo;
 }
 
@@ -9161,11 +9155,11 @@ INCLUDE_ASM("ai/ai", cSpinControl_getInvertScale);
  *
  * @return the invert scale, 0 to 1
  */
-// PORT: g++ `>?` (max) operator. aiWrap_135BE0 uses the FPU-only cvt.w.s/cvt.s.w asm helper.
+// PORT: aiWrap_135BE0 uses the FPU-only cvt.w.s/cvt.s.w asm helper.
 float cSpinControl::getInvertScale()
 {
     float scale = __builtin_fabsf(aiWrap_135BE0(CurFlip)) * 0.31830987334251404f - 0.5f;
-    scale = scale >? 0.0f;
+    scale = MaxOf(scale, 0.0f);
     return scale * 2.0f;
 }
 #endif
@@ -9181,14 +9175,14 @@ INCLUDE_ASM("ai/ai", cSpinControl_getOffAxisScale);
  *
  * @return the off-axis scale, 0 to 1
  */
-// PORT: g++ `>?` (max) operator. aiWrap_135BE0 uses the FPU-only cvt.w.s/cvt.s.w asm helper.
+// PORT: aiWrap_135BE0 uses the FPU-only cvt.w.s/cvt.s.w asm helper.
 float cSpinControl::getOffAxisScale()
 {
     float scale = __builtin_fabsf(aiWrap_135BE0(CurSpin)) * 0.6366197466850281f;
     if (scale > 1.0f)
         scale = 2.0f - scale;
     scale = scale - 0.25f;
-    scale = scale >? 0.0f;
+    scale = MaxOf(scale, 0.0f);
     return scale * 1.3333333730697632f;
 }
 #endif

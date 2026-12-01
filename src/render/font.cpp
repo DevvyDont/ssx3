@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "render/bezierman.h"
 #include "visualfx/visualeffectsman.h"
 #include "render/garbageman.h"
@@ -361,7 +362,6 @@ static inline tGlyph* sFontRes1FB0_find(cFont* font, int c)
  * @param sy  vertical scale
  * @return the box's right edge
  */
-// PORT: g++ `<?`/`>?` (min/max) operators, removed in GCC 4.3.
 float cFont::textExtent(const char* str, void* r_, int mono, float sx, float sy)
 {
     cFont* font = this;
@@ -378,15 +378,15 @@ float cFont::textExtent(const char* str, void* r_, int mono, float sx, float sy)
         tGlyph* glyph = sFontRes1FB0_find(font, *(unsigned char*)str);
         if (glyph) {
             float adv = glyph->advance * sx;
-            rc->X = (x + glyph->xoffset * sx) <? rc->X;
-            rc->Y = (y + glyph->yoffset * sy) <? rc->Y;
-            rc->H = (y + (glyph->yoffset + glyph->height) * sy) >? rc->H;
+            rc->X = MinOf(x + glyph->xoffset * sx, rc->X);
+            rc->Y = MinOf(y + glyph->yoffset * sy, rc->Y);
+            rc->H = MaxOf(y + (glyph->yoffset + glyph->height) * sy, rc->H);
             float nx;
             if (!mono) {
-                rc->W = (x + (glyph->xoffset + glyph->width) * sx) >? rc->W;
+                rc->W = MaxOf(x + (glyph->xoffset + glyph->width) * sx, rc->W);
                 nx = x + adv;
             } else {
-                rc->W = (x + adv) >? rc->W;
+                rc->W = MaxOf(x + adv, rc->W);
                 nx = x + adv;
             }
             x = nx;
@@ -454,7 +454,6 @@ static inline tGlyph* sFontRes21F0_find(cFont* font, int c)
  * @param sy  the vertical scale
  * @return the rectangle's x1 (the text width including the shadow)
  */
-// PORT: g++ `<?`/`>?` (min/max) operators, removed in GCC 4.3.
 float cFont::textExtent1(const unsigned short* unicodeText, void* r_, int mono, float sx, float sy)
 {
     cFont* font = this;
@@ -471,15 +470,15 @@ float cFont::textExtent1(const unsigned short* unicodeText, void* r_, int mono, 
         tGlyph* glyph = sFontRes21F0_find(font, *unicodeText);
         if (glyph) {
             float adv = glyph->advance * sx;
-            rc->X = (x + glyph->xoffset * sx) <? rc->X;
-            rc->Y = (y + glyph->yoffset * sy) <? rc->Y;
-            rc->H = (y + (glyph->yoffset + glyph->height) * sy) >? rc->H;
+            rc->X = MinOf(x + glyph->xoffset * sx, rc->X);
+            rc->Y = MinOf(y + glyph->yoffset * sy, rc->Y);
+            rc->H = MaxOf(y + (glyph->yoffset + glyph->height) * sy, rc->H);
             float nx;
             if (!mono) {
-                rc->W = (x + (glyph->xoffset + glyph->width) * sx) >? rc->W;
+                rc->W = MaxOf(x + (glyph->xoffset + glyph->width) * sx, rc->W);
                 nx = x + adv;
             } else {
-                rc->W = (x + adv) >? rc->W;
+                rc->W = MaxOf(x + adv, rc->W);
                 nx = x + adv;
             }
             x = nx;
@@ -1112,8 +1111,7 @@ extern "C" void vifPacket_closeUnpack(sFontPkt_2E98* self, int count)
             n /= 2;
             break;
         }
-        // PORT: g++ `<?` / `>?` (min/max) operators, removed in GCC 4.3.
-        n = n / (self->w <? self->h) * (self->w >? self->h);
+        n = n / MinOf(self->w, self->h) * MaxOf(self->w, self->h);
     } else {
         n = requested;
     }
@@ -4267,10 +4265,9 @@ void cPS2GraphicsMan::DisableFilter()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_SetScreenBrightness);
 #ifdef SKIP_ASM
-// PORT: g++ `<?` (min) operator.
 static inline float clamp_5580(float x, float hi)
 {
-    return x >= 0.0f ? (x <? hi) : 0.0f;
+    return x >= 0.0f ? MinOf(x, hi) : 0.0f;
 }
 
 /**

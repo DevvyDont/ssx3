@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "render/bxps2tex.h"
 #include "visualfx/transitionman.h"
 #include "world/instancerecord.h"
@@ -2228,7 +2229,6 @@ void tParticleEmitter::stepContinous(float dt)
 //100%
 INCLUDE_ASM("render/graphicsman", tParticleEmitter_calcBoundBox);
 #ifdef SKIP_ASM
-// PORT: g++ >?/<? (min/max) operator, removed in GCC 4.3.
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 static inline void boxAdd_D500(tBoundBox& b, const t4Vector& p)
@@ -2314,7 +2314,7 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
     t4Vector deltaMax = vu0SubGM(Force, vel.MaxPoint);
     t4Vector deltaMin = vu0SubGM(Force, vel.MinPoint);
 
-    ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, life, life <? DRAG_TMAX_D500);
+    ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, life, MinOf(life, DRAG_TMAX_D500));
 
     float tx0 = TURN_TIME_D500(Force.x, vel.MinPoint.x);
     float tx1 = TURN_TIME_D500(Force.x, vel.MaxPoint.x);
@@ -2324,27 +2324,27 @@ void tParticleEmitter::calcBoundBox(tBoundBox* bb)
     float tz1 = TURN_TIME_D500(Force.z, vel.MaxPoint.z);
 
     if (tx0 > 0.0f) {
-        tx0 = tx0 <? DRAG_TMAX_D500;
+        tx0 = MinOf(tx0, DRAG_TMAX_D500);
         ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, tx0, tx0);
     }
     if (tx1 > 0.0f) {
-        tx1 = tx1 <? DRAG_TMAX_D500;
+        tx1 = MinOf(tx1, DRAG_TMAX_D500);
         ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, tx1, tx1);
     }
     if (ty0 > 0.0f) {
-        ty0 = ty0 <? DRAG_TMAX_D500;
+        ty0 = MinOf(ty0, DRAG_TMAX_D500);
         ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, ty0, ty0);
     }
     if (ty1 > 0.0f) {
-        ty1 = ty1 <? DRAG_TMAX_D500;
+        ty1 = MinOf(ty1, DRAG_TMAX_D500);
         ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, ty1, ty1);
     }
     if (tz0 > 0.0f) {
-        tz0 = tz0 <? DRAG_TMAX_D500;
+        tz0 = MinOf(tz0, DRAG_TMAX_D500);
         ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, tz0, tz0);
     }
     if (tz1 > 0.0f) {
-        tz1 = tz1 <? DRAG_TMAX_D500;
+        tz1 = MinOf(tz1, DRAG_TMAX_D500);
         ADD_TRAJECTORY_D500(*bb, start, Force, deltaMax, deltaMin, tz1, tz1);
     }
 }

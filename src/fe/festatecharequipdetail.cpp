@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "bx/memman.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
@@ -646,7 +647,7 @@ static inline int isMode1_9A38(cFEStateCharEquip* self)
 static inline float clamp_9A38(float v, float lo, float hi)
 {
     if (v >= lo)
-        return v <? hi;
+        return MinOf(v, hi);
     return lo;
 }
 
@@ -675,7 +676,6 @@ bool cFEStateCharEquip::onInputBegin(cUIInput* in)
         handled = 1;
     }
     if (in->isCamZoom()) {
-        // PORT: <? (GNU min operator)
         mZoom = clamp_9A38(mZoom + in->getCamZoom() * -0.10000000149011612f, 0.0f, 1.0f);
         handled = 1;
     }

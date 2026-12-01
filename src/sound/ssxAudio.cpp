@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "main/gamemode.h"
 #include "world/world.h"
@@ -1650,11 +1651,10 @@ void cSSXAudio::StartEventWithNoStartGate()
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Volume2Float);
 #ifdef SKIP_ASM
 // PORT: real arity is (self, n); the unit declares cSSXAudio_Volume2Float(void*) for its callers.
-// PORT: g++ `<?` (min) operator, removed in GCC 4.3.
 static inline float clamp_73D8(float f, float lo, float hi)
 {
     if (f >= lo) {
-        return f <? hi;
+        return MinOf(f, hi);
     }
     return lo;
 }
@@ -1883,11 +1883,10 @@ extern "C" void SNDmastervol(signed char vol);
  * @param volume      the new level, 0..1 (On Tour v)
  * @param ch     the volume control (On Tour eVolumeControl volumeControl)
  */
-// PORT: `<?`/`>?` are the g++ min/max operators (EE min.s/max.s).
 void cSSXAudio::SetCurrVolume(float volume, int ch)
 {
     cSSXAudio* self = this;
-    volume = (volume <? 1.0f) >? 0.0f;
+    volume = MaxOf(MinOf(volume, 1.0f), 0.0f);
     tSoundVolume* currVolume = &((&self->mSoundVolume[0]))[ch];
     switch (ch) {
     case keVolumeControl_Master:

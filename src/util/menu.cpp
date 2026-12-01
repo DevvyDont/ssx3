@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "be/beinterface.h"
 #include "main/gameviewman.h"
 #include "render/font.h"
@@ -400,7 +401,7 @@ tRect cMenuItem::textPreRender(const char* left, const char* center, const char*
         }
     }
     rect.H += 12.0f;
-    rect.W = (rect.W >? 100.0f) + 32.0f;
+    rect.W = MaxOf(rect.W, 100.0f) + 32.0f;
     return rect;
 }
 #endif
@@ -3166,7 +3167,6 @@ void* cMenuItem_getRightShift_DD78(void* self) __asm__("cMenuItem_getRightShift_
  * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
-// PORT: uses g++'s >? (max) operator.
 int cFloatMenuItem::input()
 {
     int result = cMenuItem::input();
@@ -3205,7 +3205,7 @@ int cFloatMenuItem::input()
         float k = (float)(n * n) * 50.0f;
         k /= div;
         k *= 6.944444612599909e-05f;
-        k = k >? 1.0f;
+        k = MaxOf(k, 1.0f);
         float step = 4.999999873689376e-05f;
         step = k * step;
         step /= div;
@@ -3381,7 +3381,6 @@ extern "C" int cMenuItem_isLocked(cMenuItem* self);
  * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
-// PORT: uses g++'s >? (max) operator.
 int cAngleMenuItem::input()
 {
     int result = cMenuItem::input();
@@ -3410,7 +3409,7 @@ int cAngleMenuItem::input()
     if (dir != 0) {
         int n = AccelCount;
         float k = (float)(n * n) * 0.0034722222480922937f;
-        k = k >? 1.0f;
+        k = MaxOf(k, 1.0f);
         float step = 4.999999873689376e-05f;
         step = k * step;
         float* valuePtr = Value;
@@ -3780,7 +3779,6 @@ extern "C" int cMenuItem_isLocked(cMenuItem* self);
  * @return the base navigation result from cMenuItem_input (tMIR: 0 none, 1 close this menu, 2 close all menus,
  *         3 next item, 4 previous item)
  */
-// PORT: uses g++'s >? (max) operator.
 int cColorMenuItem::input()
 {
     int result = cMenuItem::input();
@@ -3808,7 +3806,7 @@ int cColorMenuItem::input()
     }
     if (dir != 0) {
         int n = AccelCount;
-        int accel = (n * n / 288) >? 1;
+        int accel = MaxOf(n * n / 288, 1);
         // channel Adjust of the colour (A, R, G, B in order)
         float* chanPtr = &(&Color->A)[Adjust];
         float step = 0.0003906250058207661f;
@@ -4487,13 +4485,13 @@ struct cRGBTitleMenuItem_preRender_sRect {
  * @param item  the colour title item (this)
  * @return @p out
  */
-// PORT: `>?` (g++ max operator); returns the rect through the hidden result pointer.
+// PORT: returns the rect through the hidden result pointer.
 extern "C" cRGBTitleMenuItem_preRender_sRect* cRGBTitleMenuItem_preRender(cRGBTitleMenuItem_preRender_sRect* out, cRGBTitleMenuItem* item)
 {
     cRGBTitleMenuItem_preRender_sRect rect;
     cMenuItem_textPreRender(&rect, item, item->Caption, 0, 0);
     rect.w += 36.0f;
-    rect.h = rect.h >? 29.0f;
+    rect.h = MaxOf(rect.h, 29.0f);
     *out = rect;
     return out;
 }

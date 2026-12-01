@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "bx/floatbits.h"
 #include "render/bezierman.h"
 #include "world/patchrecord.h"
@@ -577,11 +578,10 @@ INCLUDE_ASM("render/particle", cDynamicColourEmitter_update);
 
 extern "C" void cBaseClass_DynamicEmitter_updateBASE(void* self, int a1, int a2, int a3);
 
-// PORT: g++ minimum operator (<?).
 static inline float clamp17C0(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -5994,10 +5994,9 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_setBrightnessColour);
 #ifdef SKIP_ASM
 extern "C" int fptoui(float f);
 
-// PORT: g++ `<?` (min) operator; needs a macro / std::min on a modern compiler.
 static inline float clamp_C570(float x, float hi)
 {
-    return x >= 0.0f ? (x <? hi) : 0.0f;
+    return x >= 0.0f ? MinOf(x, hi) : 0.0f;
 }
 
 
@@ -6046,10 +6045,9 @@ extern "C" sRGB_C638 cPS2GraphicsMan_getBrightnessColour(cPS2GraphicsMan* self)
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setScreenFade);
 #ifdef SKIP_ASM
-// PORT: g++ `<?` (min) operator; needs a macro / std::min on a modern compiler.
 static inline float clamp_C720(float x, float hi)
 {
-    return x >= 0.0f ? (x <? hi) : 0.0f;
+    return x >= 0.0f ? MinOf(x, hi) : 0.0f;
 }
 
 /**
@@ -10385,11 +10383,10 @@ void cPS2GridMesh::storePosition(short* out, int i, t3Vector* src)
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_storeColour);
 #ifdef SKIP_ASM
-// PORT: g++ `<?` (min) operator.
 static inline float partClampf(float x, float lo, float hi)
 {
     if (x >= lo) {
-        return x <? hi;
+        return MinOf(x, hi);
     }
     return lo;
 }
@@ -12733,7 +12730,7 @@ static inline sMat3_9CB8 ToMat3_9CB8(const sMat_9CB8& m)
 static inline float Clamp_9CB8(float v, float lo, float hi)
 {
     if (v >= lo) {
-        return v <? hi;
+        return MinOf(v, hi);
     }
     return lo;
 }
@@ -12782,8 +12779,8 @@ static inline void RotateAxis_9CB8(sMat_9CB8* R, const t4Vector* axis, float ang
  * @param scale  factor for the sun term
  */
 // PORT: hand-written MMI 4x4 transpose (MMI_TRANSPOSE4: lq/pextlw/pextuw/pcpyld/pcpyud/sq, no gcc 2.95 pattern;
-// retail's registers differ per call site, so an operand asm) plus VU0 macro asm and the
-// g++ `<?` operator (retail's min.s); a port replaces them with a plain C transpose, C vector math and a ternary min.
+// retail's registers differ per call site, so an operand asm) plus VU0 macro asm; a port replaces them with a plain
+// C transpose and C vector math.
 extern "C" void cIrradiance_addSunTerm(t4Vector* out, void* sunp, float scale)
 {
     t4Vector* sun = (t4Vector*)sunp;
@@ -13004,10 +13001,9 @@ static inline float curve_38A6A8(tLightRecord* s, float t)
     return 1.0f;
 }
 
-// PORT: g++ `<?` (min) operator; needs a macro / std::min on a modern compiler.
 static inline float clamp_38A6A8(float x, float hi)
 {
-    return x >= 0.0f ? (x <? hi) : 0.0f;
+    return x >= 0.0f ? MinOf(x, hi) : 0.0f;
 }
 
 /**

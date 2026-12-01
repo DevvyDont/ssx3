@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "ai/rideranim.h"
 #include "ai/riderhandler.h"
 #include "animation/animsequencer.h"
@@ -439,10 +440,9 @@ static inline float Abs_3E80(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_3E80(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 /**
@@ -481,10 +481,9 @@ static inline float Abs_3F38(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_3F38(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 /**
@@ -517,10 +516,9 @@ static inline float Abs_3F88(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_3F88(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 
@@ -868,10 +866,9 @@ static inline float Abs_4298(float x)
     return r;
 }
 
-// PORT: `<?` is the g++ minimum operator (EE min.s).
 static inline float Clamp_4298(float v, float lo, float hi)
 {
-    return (v >= lo) ? (v <? hi) : lo;
+    return (v >= lo) ? MinOf(v, hi) : lo;
 }
 
 static inline sV4_4298 Up_4298(cRider* r) { return *(sV4_4298*)&r->mMatrix.row[2]; }
@@ -990,7 +987,7 @@ void cRider::applyJumpPop(float speedFactor)
         if (tParam <= 0.5388872623443604f) {
             k = 0.6939882636070251f;
         } else {
-            float rampUp = (tParam - 0.5388872623443604f) * 1.2326725721359253f <? 1.0f; // PORT: g++ minimum operator
+            float rampUp = MinOf((tParam - 0.5388872623443604f) * 1.2326725721359253f, 1.0f);
             k = rampUp + (1.0f - rampUp) * 0.6939882636070251f;
         }
         ScaleEq_4298(VEL_4298, k);
@@ -1610,10 +1607,9 @@ static inline float Abs_58B8(float x)
     return r;
 }
 
-// PORT: g++ minimum operator
 static inline float Clamp_58B8(float v, float lo, float hi)
 {
-    return v >= lo ? v <? hi : lo;
+    return v >= lo ? MinOf(v, hi) : lo;
 }
 
 /**

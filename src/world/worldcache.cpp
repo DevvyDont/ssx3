@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "bx/math3d.h"
 #include "vtable.h"
 #include "world/chunkresolve.h"
@@ -1613,7 +1614,7 @@ struct tBoundBoxInit : tBoundBox {
 void cWorldView::setFocus(int id, const t4Vector& pos, float fRadius)
 {
     m_StreamFocus[id].m_v4LoadPos = pos;
-    m_StreamFocus[id].m_fLoadRadius = fRadius >? 0.0f;
+    m_StreamFocus[id].m_fLoadRadius = MaxOf(fRadius, 0.0f);
     m_StreamFocus[id].m_FocusBox = tBoundBoxInit(pos, pos);
     {
         t4Vector ext;

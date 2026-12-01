@@ -1,4 +1,5 @@
 #include "common.h"
+#include "minmax.h"
 #include "bx/math3d.h"
 #include "animation/animdatabase.h"
 #include "vtable.h"
@@ -318,7 +319,6 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequence_getNetWeight);
  * @param i  the sub-animation slot
  * @return the net weight
  */
-// PORT: g++ <? (min) operator, removed in GCC 4.3.
 float cAnimSequence::getNetWeight(int i)
 {
     float time = SubAnims[i].Time;
@@ -326,12 +326,12 @@ float cAnimSequence::getNetWeight(int i)
     float end = SubAnims[i].TotalTime;
     if (time < StartFadeTime)
     {
-        w = (time / StartFadeTime) <? w;
+        w = MinOf(time / StartFadeTime, w);
     }
     float rem = end - time;
     if (rem < EndFadeTime)
     {
-        w = (rem / EndFadeTime) <? w;
+        w = MinOf(rem / EndFadeTime, w);
     }
     return w;
 }

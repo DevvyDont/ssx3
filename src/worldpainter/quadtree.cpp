@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "minmax.h"
 #include "util/surfprop.h"
 #include "util/localefile.h"
 #include "util/bxmemcard.h"
@@ -2747,8 +2748,7 @@ void cPS2MemCard::GetStatus(int idx, unsigned short* dst)
         strcpy3(dst, str_sp_d);
         break;
     case 0: {
-        // PORT: g++ `>?` (max) operator, removed in GCC 4.3.
-        int freeClusters = GetFreeSpace1(idx) >? 0;
+        int freeClusters = MaxOf(GetFreeSpace1(idx), 0);
         cFELocale* obj = SSXApp->FELocale;
         cPS2MemCard_GetStatus_sVEntry* vt = (cPS2MemCard_GetStatus_sVEntry*)VPTR_OF(cUILocaleInterface, obj);
         void* thisp = vthis(obj, vt[4]);
