@@ -371,16 +371,15 @@ struct sFpSerObj {
  *
  * The id goes through the stream's write slot (virtual slot 1); cReplayFramePtr_readReplayInstance reads it back.
  *
- * @param out  the frame pointer to write to
  * @param obj  the instance record, or null
  */
-extern "C" void cReplayFramePtr_writeReplayInstance(cBxReplayFrame* out, tInstanceRecord* obj)
+void cReplayFramePtr::writeReplayInstance(const tInstanceRecord* obj)
 {
     unsigned int id = 0xFFFFFFFF;
     if (((void*)obj) != 0) {
         id = obj->m_RID;
     }
-    out->write((const char*)&id, 4);
+    write((const char*)&id, 4);
 }
 #endif
 
@@ -394,10 +393,9 @@ INCLUDE_ASM("replay/frameptr", cReplayFramePtr_writeReplayInstance1);
  * 0xFFFFFFFF and type 0. It goes through the stream's write slot (virtual slot 1); cReplayFramePtr_readReplayInstance1 reads it back. @p obj
  * itself must not be null.
  *
- * @param out  the frame pointer to write to
  * @param obj  the node whose instance is written
  */
-extern "C" void cReplayFramePtr_writeReplayInstance1(cBxReplayFrame* out, cInstanceNode* obj)
+void cReplayFramePtr::writeReplayInstance(cInstanceNode* obj)
 {
     struct {
         unsigned int id;
@@ -411,7 +409,7 @@ extern "C" void cReplayFramePtr_writeReplayInstance1(cBxReplayFrame* out, cInsta
     } else {
         rec.type = 0;
     }
-    out->write((const char*)&rec, 8);
+    write((const char*)&rec, 8);
 }
 #endif
 

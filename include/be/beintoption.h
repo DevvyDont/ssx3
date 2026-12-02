@@ -70,6 +70,9 @@ struct cBEOptionInterface : public cBEInterface {
     void resetAllQuickKeys() __asm__("cBEOptionInterface_resetAllQuickKeys");
     int getDefaultQuickKeyMessageHashValue(int value)
         __asm__("cBEOptionInterface_getDefaultQuickKeyMessageHashValue__FPvi");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void discard() __asm__("cBEOptionInterface_discard");
+    virtual void submit() __asm__("cBEOptionInterface_submit");
 };
 
 extern cBEOptionInterface* cBEOptionInterface_instance;

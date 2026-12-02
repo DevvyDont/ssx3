@@ -56,6 +56,8 @@ struct cFECustom : public cUICustomInterface {
     virtual bool onScreenEvent(cUIScreen* screen, unsigned int hash) __asm__("cFECustom_onScreenEvent");
     virtual cUIState* getNextState(cUIState* pCurrentState, int pData) __asm__("cFECustom_getNextState");
     virtual cUIState* getPrevState(cUIState* desc, int stateData) __asm__("cFECustom_getPrevState");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onUpdate() __asm__("cFECustom_onUpdate");
 };
 
 CHECK_OFFSET(cFECustom, mCtrlMask, 0x008);

@@ -67,6 +67,8 @@ struct cFEStateEventSelect : public cFEState {
     virtual void onInputAlways(cUIInput* pInput) __asm__("cFEStateEventSelect_onInputAlways");
     virtual bool onInputBegin(cUIInput* input) __asm__("cFEStateEventSelect_onInputBegin");
     virtual bool onGainTransition(int) __asm__("cFEStateEventSelect_onGainTransition__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cFEStateEventSelect_onMenuGainFocus");
 };
 
 CHECK_OFFSET(cFEStateEventSelect, mMap, 0x048);

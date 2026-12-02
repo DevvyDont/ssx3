@@ -709,7 +709,7 @@ static inline int pressed13E0(char* input, int key)
  * @param input  the input (On Tour const cUIInput* pInput)
  * @return true when a key was used, else false (On Tour returns bool)
  */
-bool cUITextScroll::onInput(cUIInput* input)
+bool cUITextScroll::onInput(const cUIInput* input)
 {
     cFont* font = this->getFont();
     if (font == 0) {
@@ -1785,18 +1785,18 @@ INCLUDE_ASM("ui/uitext", cUIVector_setColour);
  *
  * @param colour  the new colour (components 0 to 1)
  */
-void cUIVector::setColour(tARGB* colour)
+void cUIVector::setColour(const tARGB& colour)
 {
-    tARGB scaled = *colour;
+    tARGB scaled = colour;
     unsigned int i;
-    *(&mColour) = *colour;
+    *(&mColour) = colour;
     if (mpVertexColour == 0) {
         return;
     }
-    scaled.A = (int)(colour->A * 255.0f);
-    scaled.R = (int)(colour->R * 255.0f);
-    scaled.G = (int)(colour->G * 255.0f);
-    scaled.B = (int)(colour->B * 255.0f);
+    scaled.A = (int)(colour.A * 255.0f);
+    scaled.R = (int)(colour.R * 255.0f);
+    scaled.G = (int)(colour.G * 255.0f);
+    scaled.B = (int)(colour.B * 255.0f);
     for (i = 0; i < mAttrVector.mNumVertices; i++) {
         mpVertexColour[i] = scaled;
     }

@@ -932,6 +932,8 @@ struct cSSXAudio : cController {
     void ReadPlayListNames() __asm__("cSSXAudio_ReadPlayListNames");
     void SelectPlayList(const char* name) __asm__("cSSXAudio_SelectPlayList");
     virtual void BANKMONITOR_DestroyAll1(tSndCallback key) __asm__("cSSXAudio_BANKMONITOR_DestroyAll1");
+    // cMusicSys's pure slot 1 (cSSXAudio_cMusicSys_vtbl)
+    virtual int PlayLoopBeat(cMonitorInstance* cue) __asm__("cSSXAudio_PlayLoopBeat");
 };
 
 CHECK_OFFSET(cSSXAudio, mLanguageBigFile, 0x5728);

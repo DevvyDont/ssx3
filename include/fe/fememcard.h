@@ -239,6 +239,10 @@ struct cFEMemCard : public cOVState {
     virtual void onGainFocus(cUIState*) __asm__("cFEMemCard_onGainFocus");
     virtual void onLoseFocus(cUIState*) __asm__("cFEMemCard_onLoseFocus__FPv");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cFEMemCard_onWidgetMenu");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cFEMemCard_onMenuGainFocus");
+    virtual void onCreateScreen() __asm__("cFEMemCard_onCreateScreen");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEMemCard_onWidgetEvent");
 };
 
 CHECK_OFFSET(cFEMemCard, mLastLoadFileName, 0x9C);

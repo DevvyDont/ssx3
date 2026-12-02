@@ -173,6 +173,8 @@ struct cFEStateNetMessenger : public cFEStateNet {
     void removeStaleNames() __asm__("cFEStateNetMessenger_removeStaleNames");
     void fillRow(unsigned int index, const char* name, int rosterIndex) __asm__("cFEStateNetMessenger_fillRow");
     virtual bool onGainTransition(int) __asm__("cFEStateNetMessenger_onGainTransition");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void publishPresence() __asm__("cFEStateNetMessenger_publishPresence");
 };
 
 CHECK_OFFSET(cFEStateNetMessenger, mszFoundName, 0x6D0);

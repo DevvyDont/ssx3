@@ -446,6 +446,12 @@ extern char str_kT_CMNContinue_c[];
 struct cUIStateDisplayModePopup : public cUIState {
     signed char mInterlaced;        // 0x48 (name ours) [U] 0: the popup says the mode was switched to progressive
     int mConfirmTimer;              // 0x4C (name ours) [U] cUIStateDisplayModePopup_onCreateScreen starts it at 300; cUIStateDisplayModePopup_onUpdate counts it down
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onCreateScreen() __asm__("cUIStateDisplayModePopup_onCreateScreen");
+    virtual void onUpdate() __asm__("cUIStateDisplayModePopup_onUpdate");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cUIStateDisplayModePopup_onWidgetEvent");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cUIStateDisplayModePopup_onWidgetMenu");
 };
 
 /**

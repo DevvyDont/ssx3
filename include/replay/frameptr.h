@@ -82,6 +82,11 @@ struct cReplayFramePtr : public cBxReplayFrame {
     virtual void read(char* dst, int n) __asm__("cReplayFramePtr_read");
     void setBlockPointer(char* block) __asm__("cReplayFramePtr_setBlockPointer");
     virtual void write(const char* src, int n) __asm__("cReplayFramePtr_write");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual tInstanceRecord* readReplayInstance() __asm__("cReplayFramePtr_readReplayInstance");
+    virtual tInstanceRecord* readReplayInstance(cInstanceNode* node) __asm__("cReplayFramePtr_readReplayInstance1");
+    virtual void writeReplayInstance(const tInstanceRecord* pInst) __asm__("cReplayFramePtr_writeReplayInstance");
+    virtual void writeReplayInstance(cInstanceNode* node) __asm__("cReplayFramePtr_writeReplayInstance1");
 };
 
 

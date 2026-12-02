@@ -74,6 +74,10 @@ struct cFEStateRiderDetail : public cFEState {
     virtual void onPopupEvent(cUIState* item, unsigned int msg) __asm__("cFEStateRiderDetail_onPopupEvent");
     virtual void onRender2D() __asm__("cFEStateRiderDetail_onRender2D__FPv");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateRiderDetail_onGainFocus");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onDestroyScreen() __asm__("cFEStateCharSetup_onDestroyScreen");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cFEStateCharSetup_onWidgetMenu");
 };
 
 CHECK_OFFSET(cFEStateRiderDetail, mbIsFirst, 0x048);

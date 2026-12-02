@@ -815,7 +815,7 @@ extern float cPlants_m_BranchDirection;
  * multiplies f rather than the time, so the outer branch sine moves only through its inner sine. Slot 2 of vtable
  * cPlants_vtbl (the object allocated as "Plants").
  */
-extern "C" void cPlants_update(void)
+void cPlants::update()
 {
     t4Matrix branchMat;
     t4Matrix rotMat;
@@ -1767,7 +1767,7 @@ extern int cRenderToggles_m_ResetStats;
  *
  * Slot 2 of vtable cRenderToggles_vtbl (the object allocated as "RenderToggles").
  */
-extern "C" void cRenderToggles_update()
+void cRenderToggles::update()
 {
     cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
     mgr->SetAIUpdatesPerRender(cRenderToggles_m_AIUpdatesPerRender);
@@ -1841,7 +1841,7 @@ static inline float RandRange_0C60(float lo, float hi)
  *
  * Slot 2 of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
  */
-extern "C" void cScreenTint_update()
+void cScreenTint::update()
 {
     if (cScreenTint_m_LightningEnable == 0) {
         return;
@@ -2028,7 +2028,7 @@ public:
  * drawn with slot 71 (cPS2GraphicsMan_RenderTriStrip); then PopView, PopViewport and the draw state is popped. Slot 3
  * of vtable cScreenTint_vtbl (the object allocated as "ScreenTint").
  */
-extern "C" void cScreenTint_render()
+void cScreenTint::render()
 {
     int flag = 0;
     if (cScreenTint_m_LightningEnable_i != 0) {

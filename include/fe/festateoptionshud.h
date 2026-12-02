@@ -34,6 +34,8 @@ struct cFEStateOptionsHUD : public cFEState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cFEStateOptionsHUD_onWidgetMenu");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateOptionsHUD_onGainFocus__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsHUD_onLoseFocus");
 };
 
 CHECK_SIZE(cFEStateOptionsHUD, 0x48);

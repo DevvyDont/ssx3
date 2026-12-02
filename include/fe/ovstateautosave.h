@@ -81,6 +81,10 @@ struct cOVState_AUTOSAVE : public cFEMemCard {
     virtual void onCreateScreen() __asm__("cOVState_AUTOSAVE_onCreateScreen");
     virtual void onUpdate() __asm__("cOVState_AUTOSAVE_onUpdate");
     virtual void onDestroyScreen() __asm__("cOVState_AUTOSAVE_onDestroyScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void hideActionButtons(bool bHide) __asm__("cOVState_AUTOSAVE_hideActionButtons");
+    virtual bool onInputBegin(cUIInput* input) __asm__("cOVState_AUTOSAVE_onInputBegin__FPv");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_AUTOSAVE_onWidgetEvent");
 };
 
 CHECK_OFFSET(cOVState_AUTOSAVE, mParentScreen, 0x22C);

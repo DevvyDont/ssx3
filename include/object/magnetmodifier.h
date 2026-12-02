@@ -61,6 +61,9 @@ struct cMagnetModifier : public cTransformModifier {
     virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cMagnetModifier_setBoundBox");
     virtual const t4Matrix* getRootTransform() __asm__("cMagnetModifier_getRootTransform");
     virtual bool runCollide(int id) __asm__("cMagnetModifier_runCollide");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual int intersect(cWorldIntersectType& w, tIntersectInfo* intInfo, int num, int flags)
+        __asm__("cMagnetModifier_intersect");
 };
 
 CHECK_OFFSET(cMagnetModifier, unk_04, 0x04);

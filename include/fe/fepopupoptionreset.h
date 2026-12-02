@@ -48,6 +48,8 @@ struct cFEPopupOptionReset : public cUIState {
     virtual void onCreateScreen() __asm__("cFEPopupOptionReset_onCreateScreen");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cFEPopupOptionReset_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event) __asm__("cFEPopupOptionReset_onWidgetEvent");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void* getData(int msg) __asm__("cFEPopupOptionReset_getData");
 };
 
 CHECK_OFFSET(cFEPopupOptionReset, mAccept, 0x048);

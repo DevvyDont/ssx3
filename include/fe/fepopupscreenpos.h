@@ -30,6 +30,8 @@ struct cFEPopupScreenPos : public cUIState {
     virtual void onCreateScreen() __asm__("cFEPopupScreenPos_onCreateScreen");
     virtual void onUpdate() __asm__("cFEPopupScreenPos_onUpdate");
     virtual bool onLoseTransition() __asm__("cFEPopupScreenPos_onLoseTransition__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void* getData(int msg) __asm__("cFEPopupScreenPos_getData");
 };
 
 CHECK_OFFSET(cFEPopupScreenPos, mX, 0x048);

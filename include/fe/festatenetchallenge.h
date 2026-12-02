@@ -143,6 +143,8 @@ struct cFEStateChallengePopup : public cFEStateNet {
     void fillRaceTexts(cBENewRaceInterface* iface, cUIScreen* screen) __asm__("cFEStateChallengePopup_fillRaceTexts");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateChallengePopup_onGainFocus");
     void setChallengeSent() __asm__("cFEStateChallengePopup_setChallengeSent");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void publishPresence() __asm__("cFEStateChallengePopup_publishPresence");
 };
 
 CHECK_OFFSET(cFEStateChallengePopup, mbChallengeSent, 0x6D0);

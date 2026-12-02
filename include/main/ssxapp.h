@@ -116,6 +116,9 @@ struct cSSXApp : cAppMan {
     int InFE() __asm__("cSSXApp_InFE");
     cFEAsyncManager* GetFEAsyncManager() __asm__("cSSXApp_GetFEAsyncManager");
     void loadexecpurge() __asm__("cSSXApp_loadexecpurge__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual int flush() __asm__("cSSXApp_flush__Fv");
+    virtual void timerCallback() __asm__("cSSXApp_timerCallback__Fv");
 };
 
 CHECK_OFFSET(cSSXApp, LoadingModule, 0x04);

@@ -799,13 +799,13 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv
 /**
  * Ends the online-error pause overlay's gain transition at once.
  *
- * The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this returns nonzero.
+ * The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this returns true.
  *
- * @return always 1 (transition finished)
+ * @return always true (transition finished)
  */
-int cOVState::PAUSE_ONLINE_ERROR_onGainTransition()
+bool cOVState_PAUSE_ONLINE_ERROR::onGainTransition(int)
 {
-    return 0x1;
+    return true;
 }
 #endif
 
@@ -1357,7 +1357,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_HEAT_PREEVENT_onLoseFocus);
  *
  * Sets cGameComm_mGameComm's mOverlayTimeout to -1 when there is a link.
  */
-extern "C" void cOVState_HEAT_PREEVENT_onLoseFocus(void)
+void cOVState_HEAT_PREEVENT::onLoseFocus(cUIState*)
 {
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0) {
@@ -1523,7 +1523,7 @@ static inline void* getObj_1FBD20(cUIState* self, char* name)
  * heat-1 score in career heat 2 ("- - -" otherwise); "p1rider" gets the second player online, else it and "p1dashes"
  * are hidden. "topScore" shows the event's record (cBEScoreInterface_getCurrentHighScore on BE interface 8) with "%d".
  */
-void cOVState::FREESTYLE_PREEVENT_onCreateScreen()
+void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
 {
     unsigned short title[0x38];
     unsigned short line[104];
@@ -1727,7 +1727,7 @@ extern char str_p1dashes[];
  * sound 0xE (cSSXAudio_MenuSound) and calls cSSXAudio_SpeakPAEventStart on the sound system (cAudioInterface_bxAudio()). BE interface
  * 0 is fetched and unused.
  */
-void cOVState::FREESTYLE_PREEVENT_onGainFocus()
+void cOVState_FREESTYLE_PREEVENT::onGainFocus(cUIState*)
 {
     cUIState_onGainFocus(this);
     cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -1850,7 +1850,7 @@ static inline void* getObj_1FC878(cUIState* self, char* name)
  * 0 "topScoreLabel" reads kT_OVRCMNRecordTime and "topScore" the record as a time (formatMinutesSeconds); otherwise
  * kT_OVRCMNRecordScore and the record with "%d". The record is cBEScoreInterface_getCurrentHighScore on BE interface 8.
  */
-void cOVState::MULTI_PREEVENT_onCreateScreen()
+void cOVState_MULTI_PREEVENT::onCreateScreen()
 {
     unsigned short title[0x38];
     unsigned short line[104];
@@ -1993,9 +1993,9 @@ struct sVec3_1FCEC0
  * object's mPosition). BE interface 0 is fetched and unused.
  *
  * @param msg  nonzero on the transition the layout is applied for (the first-time flag)
- * @return always 0
+ * @return always false
  */
-int cOVState::MULTI_PREEVENT_onGainTransition(void* msg)
+bool cOVState_MULTI_PREEVENT::onGainTransition(int msg)
 {
     if (msg != 0)
     {
@@ -2020,7 +2020,7 @@ int cOVState::MULTI_PREEVENT_onGainTransition(void* msg)
         *(sVec3_1FCEC0*)&group->mPosition = sVec3_1FCEC0(position.x, position.y - 48.0f, position.z);
     }
     }
-    return 0;
+    return false;
 }
 #endif
 
@@ -2037,7 +2037,7 @@ extern "C" void cUIState_onGainFocus(void* self);
  * Runs cUIState_onGainFocus, sets cGameComm_mGameComm's mOverlayTimeout to 1200 frames when there is a link
  * (cOVState_MULTI_PREEVENT_onUpdate closes the overlay when it runs out) and plays menu sound 0xE (cSSXAudio_MenuSound).
  */
-void cOVState::MULTI_PREEVENT_onGainFocus()
+void cOVState_MULTI_PREEVENT::onGainFocus(cUIState*)
 {
     cUIState_onGainFocus(this);
     cGameComm* gameComm = cGameComm_mGameComm;
@@ -2060,7 +2060,7 @@ extern "C" void cSSXAudio_StartEventWithNoStartGate(void* self);
  * Sets cGameComm_mGameComm's mOverlayTimeout to -1 when there is a link, then calls cSSXAudio_StartEventWithNoStartGate on the sound system
  * (cAudioInterface_bxAudio()).
  */
-extern "C" void cOVState_MULTI_PREEVENT_onLoseFocus(void)
+void cOVState_MULTI_PREEVENT::onLoseFocus(cUIState*)
 {
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0) {
@@ -2082,7 +2082,7 @@ extern "C" void* cOVState_onUpdate(void* self);
  * Runs cOVState_onUpdate; when cGameComm_mGameComm exists and its mOverlayTimeout has counted down to 0, sets it to -1
  * and cOVStateManager_mStatus to 1 (go to the next overlay).
  */
-void cOVState::MULTI_PREEVENT_onUpdate()
+void cOVState_MULTI_PREEVENT::onUpdate()
 {
     cOVState_onUpdate(this);
     cGameComm* gameComm = cGameComm_mGameComm;
@@ -2155,7 +2155,7 @@ extern char str_OV_darkblue[];
  * Adds the "68rival_pre" screen (kept in mpScreen) and the "OV_darkblue" backdrop, plays frame 0 of each, runs
  * cOVState_onCreateScreen and plays menu sound 0xE (cSSXAudio_MenuSound). The texts are filled in by cOVState_CHALLENGE_PREEVENT_onGainTransition.
  */
-void cOVState::CHALLENGE_PREEVENT_onCreateScreen()
+void cOVState_CHALLENGE_PREEVENT::onCreateScreen()
 {
     void* engine = mpEngine;
     void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_68rival_pre), 0);
@@ -2391,7 +2391,7 @@ INCLUDE_ASM("fe/ovstatepause", cOVState_CHALLENGE_PREEVENT_onWidgetMenu);
  * @param event  the menu event (tUIMenuEvent)
  * @return 0x101 for kONNEXT, 0 otherwise
  */
-int cOVState::CHALLENGE_PREEVENT_onWidgetMenu(int menu, int event)
+int cOVState_CHALLENGE_PREEVENT::onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
 {
     return event == cUIMenu::kONNEXT ? 257 : 0;
 }

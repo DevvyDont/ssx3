@@ -1502,14 +1502,14 @@ static inline void setOutDirEDC8(cRollerModifier* rollerModifier, const t4Vector
 }
 
 /**
- * Resolves a roller's contact with the world for this frame.
+ * Resolves a roller's contact with the world for this frame (cRollerModifier_update calls it directly).
  *
  * Queries the Nash grid with the roller's sphere tree. If it penetrates, it is pushed out along the normal
  * (depth + 2) and its linear and angular motion is damped to 97.5 %. If the contact point is moving into the
  * surface, a contact impulse is applied (inelastic below the stop speed), HitFrequency grows by 1/60 and a
  * Life above 5 is set to 10.
  */
-void cRollerModifier::collide(const tCollideInfo*, const tIntersectInfo*)
+void cRollerModifier::collideWorld()
 {
     sHitEDC8 hit;
     cWorldSphTree tree(&SphTree, true);
@@ -6123,16 +6123,13 @@ extern "C" void* cRollerModifier_Collision(void*);
 INCLUDE_ASM("object/railmodifier", cRollerModifier_collide1__FPv);
 #ifdef SKIP_ASM
 /**
- * Handles a new collision on a roller: resets its Life (+0x20) to 0 and runs cRollerModifier_Collision().
- *
- * The collision info (On Tour collide(tc, ti)) arrives in the argument registers and passes through untouched.
- *
- * @return no meaningful value (cRollerModifier_Collision returns nothing)
+ * Handles a new collision on a roller (cTransformModifier's collide, vtable slot 10): resets its Life (+0x20) to 0
+ * and runs cRollerModifier_Collision(). The collision info is not used.
  */
-void* cRollerModifier::collide1()
+void cRollerModifier::collide(const tCollideInfo*, const tIntersectInfo*)
 {
     Life = 0.0f;
-    return cRollerModifier_Collision(this);
+    cRollerModifier_Collision(this);
 }
 #endif
 

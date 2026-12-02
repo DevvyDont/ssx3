@@ -311,7 +311,9 @@ public:
             int numtopindices, unsigned short* troughindices, int numtroughindices, unsigned short* sliceindices,
             // slot 88: [O] reference parameters as On Tour; [R] cGraphicsMan_RenderBoardTrail__FPv; parameters [O]
             int numsliceindices) __asm__("cGraphicsMan_RenderBoardTrail__FPv");
-    virtual void RenderMultipleBoardTrails(BoardTrailInfoT* pTrails, int nTrails);                       // slot 89: [R] cPS2GraphicsMan_RenderMultipleBoardTrails
+    // slot 89: [R] cGraphicsMan_RenderBoardTrail1__FPv (empty); cPS2GraphicsMan_RenderMultipleBoardTrails overrides it
+    virtual void RenderMultipleBoardTrails(BoardTrailInfoT* pTrails, int nTrails)
+        __asm__("cGraphicsMan_RenderBoardTrail1__FPv");
     virtual void RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex, int numIndices,
             int stripLength, float alphaMultiplier, float alphaDelta)
         __asm__("cGraphicsMan_RenderBoardWake__FPv"); // slot 90: [R] cPS2GraphicsMan_RenderBoardWake
@@ -448,7 +450,6 @@ public:
     int GetTextureID(const char* name) __asm__("cGraphicsMan_GetTextureID");
     void InitTextureFiles(int numFiles, int fileNames) __asm__("cGraphicsMan_InitTextureFiles__FPvii");
     void ResetBlendedMatrixHistory() __asm__("cGraphicsMan_ResetBlendedMatrixHistory");
-    void RenderBoardTrail1() __asm__("cGraphicsMan_RenderBoardTrail1__FPv");
 };
 
 CHECK_OFFSET(cGraphicsMan, m_SpecularTextureId, 0x00C);

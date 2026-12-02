@@ -49,6 +49,11 @@ struct cOVState_HEAT_PREEVENT : public cOVState {
     virtual void onUpdate() __asm__("cOVState_HEAT_PREEVENT_onUpdate");
     virtual void onGainFocus(cUIState*) __asm__("cOVState_HEAT_PREEVENT_onGainFocus");
     virtual void onCreateScreen() __asm__("cOVState_HEAT_PREEVENT_onCreateScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVTemplate_Simple_onWidgetEvent");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cOVTemplate_Simple_onWidgetMenu");
+    virtual void onLoseFocus(cUIState* pNextState) __asm__("cOVState_HEAT_PREEVENT_onLoseFocus");
 };
 
 CHECK_SIZE(cOVState_HEAT_PREEVENT, 0x9C);

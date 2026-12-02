@@ -766,7 +766,7 @@ extern "C" void cUIText_setUnicodeStringWrap(void* self, unsigned short* str);
  * 800 chars), word-wraps it into the object (cUIText_setUnicodeStringWrap) and shows it (slot 9 with 1); otherwise it
  * hides the object (slot 9 with 0). The object is used without a null check.
  */
-extern "C" void cFEStateMemCard_displayStatus(void)
+void cFEStateMemCard::displayStatus()
 {
     cFEStateMemCard* st = cFEStateMemCard_mInstance_86F90;
     cUIThing* obj = cUIScreen_getObjectByHashName(st->mpScreen, GetHashValue32(str_mc_messages));

@@ -21,6 +21,9 @@ struct cFEBlankPopup : public cFEStateNet {
     cFEBlankPopup() __asm__("cFEBlankPopup_cFEBlankPopup1");
     virtual ~cFEBlankPopup();   // g++'s own symbol _$_13cFEBlankPopup (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEBlankPopup_onCreateScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual int isOnlineState() __asm__("func_001DE908");
+    virtual void publishPresence() __asm__("func_001DE910");
 };
 
 CHECK_SIZE(cFEBlankPopup, 0x6D0);

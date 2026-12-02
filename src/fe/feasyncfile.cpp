@@ -465,7 +465,7 @@ extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4,
  * BuddyMan_setPresence(.., 1, 10, 0, 0, 0): show state 1, LOCID 10, which other players' messengers print as
  * "kT_279PresenceMessenger" (cFEStateNet_showBuddyPresence). Declared without parameters although the vtable passes the state.
  */
-extern "C" void cFEStateNetMessenger_publishPresence()
+void cFEStateNetMessenger::publishPresence()
 {
     if (BuddyMan_mBuddyMan == 0) {
         BuddyMan_createInstance();
@@ -2849,7 +2849,7 @@ extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4,
  * reconnected with BuddyMan_reconnect when BuddyMan_isLoggedIn says it is not connected) and calls BuddyMan_setPresence(.., 1, 10, 0, 0,
  * 0).
  */
-extern "C" void cFEStateReadMessagePopup_publishPresence()
+void cFEStateReadMessagePopup::publishPresence()
 {
     if (BuddyMan_mBuddyMan == 0) {
         BuddyMan_createInstance();
@@ -8009,7 +8009,7 @@ extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4,
  * cFEStateChallengePopup's vtable entry 32 (cFEStateNet's presence refresh). Gets BuddyMan (created or reconnected on
  * demand) and calls BuddyMan_setPresence(BuddyMan, 1, 7, mOpponent, 0, 0).
  */
-extern "C" void cFEStateChallengePopup_publishPresence()
+void cFEStateChallengePopup::publishPresence()
 {
     if (BuddyMan_mBuddyMan == 0) {
         BuddyMan_createInstance();
@@ -10390,7 +10390,7 @@ static inline void* GetSession_001B22A0()
  * cFEStateChatRoom's vtable entry 32 (cFEStateNet's presence refresh): BuddyMan_setPresence(BuddyMan, 1, 3, the room name from
  * LobbyMan_getRoomName, 0, 0), with BuddyMan created or reconnected on demand.
  */
-extern "C" void cFEStateChatRoom_publishPresence()
+void cFEStateChatRoom::publishPresence()
 {
     BuddyMan_setPresence(GetSession_001B22A0(), 1, 3, LobbyMan_getRoomName(LobbyMan_mLobbyMan), 0, 0);
 }
@@ -18471,7 +18471,7 @@ extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4,
  * (presence status 1, LOCID 2, no extra strings). cFEStateLobbyMenu's virtual slot 32, called on the first
  * onGainTransition.
  */
-extern "C" void cFEStateLobbyMenu_publishPresence()
+void cFEStateLobbyMenu::publishPresence()
 {
     if (BuddyMan_mBuddyMan == 0) {
         BuddyMan_createInstance();
@@ -22907,7 +22907,7 @@ extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4,
  * Same as cFEStateLobbyMenu_publishPresence but with LOCID 5: BuddyMan_setPresence(BuddyMan, 1, 5, 0, 0, 0). cFEStateStats's virtual slot 32,
  * called from cFEStateStats_onGainTransition.
  */
-extern "C" void cFEStateStats_publishPresence()
+void cFEStateStats::publishPresence()
 {
     if (BuddyMan_mBuddyMan == 0) {
         BuddyMan_createInstance();
@@ -24092,7 +24092,7 @@ extern "C" void BuddyMan_setPresence(void* self, int a1, int a2, int a3, int a4,
  *
  * Same as cFEStateLobbyMenu_publishPresence but with LOCID 4: BuddyMan_setPresence(BuddyMan, 1, 4, 0, 0, 0). Referenced only from a vtable.
  */
-extern "C" void cFEStateNetNews_publishPresence()
+void cFEStateNetNews::publishPresence()
 {
     if (BuddyMan_mBuddyMan == 0) {
         BuddyMan_createInstance();

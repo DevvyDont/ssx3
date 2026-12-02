@@ -235,14 +235,13 @@ static inline int countSel_7500(cFEStateRequestLine* self)
  * hands the playlist to the sound manager and pops (in game) or opens cFEStateAudioOptions. kONGAINFOCUS updates
  * the song info, help and button texts.
  *
- * @param requestLine  the cFEStateRequestLine (raw pointer)
  * @param item  the widget; its misc data (+0x18) is the row
  * @param msg  UI event code (1, 5 or 6)
  */
 // Request-line widget events: 1 hilights a song, 5 toggles it (done/selected masks), 6 saves the masks and leaves.
-extern "C" void cFEStateRequestLine_onWidgetEvent(void* requestLine, cUIThing* item, unsigned int msg)
+void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
 {
-    cFEStateRequestLine* self = (cFEStateRequestLine*)requestLine;
+    cFEStateRequestLine* self = (cFEStateRequestLine*)this;
     if (((void*)item) == 0) {
         return;
     }
@@ -329,15 +328,14 @@ extern "C" void cMusicSys_PreviewSong(void* list, int idx);
  * +0x508, cSSXAudio_StartLocationMusic) or previews it in the front end (cMusicSys_PreviewSong); kSCROLLUPDATE scrolls the list to the row;
  * kONMISC gives 0.
  *
- * @param requestLine  the cFEStateRequestLine (raw pointer)
  * @param item  the menu (unused)
  * @param msg  menu key/event code (4, 6, 8 or 9)
  * @param k  row index in the menu
  * @return 0x10 to refuse, 0 for kONMISC, else 0x101
  */
-extern "C" int cFEStateRequestLine_onWidgetMenu(void* requestLine, cUIMenu* item, unsigned int msg, int k)
+int cFEStateRequestLine::onWidgetMenu(cUIMenu* item, unsigned int msg, unsigned int k)
 {
-    cFEStateRequestLine* self = (cFEStateRequestLine*)requestLine;
+    cFEStateRequestLine* self = (cFEStateRequestLine*)this;
     switch (msg) {
     case cUIMenu::kONNEXT: {
         int idx = self->mSongOrder[self->mFirstVisibleSong + k];

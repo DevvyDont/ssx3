@@ -11,19 +11,16 @@
 //         ... the real C++ ...
 //     #endif /* RETAIL_VTABLES */
 // Both sides keep the same statement order, so a later fix lands in both.
-#if defined(__GNUC__) && __GNUC__ < 3 && !defined(__clang__)
-#define RETAIL_VTABLES 1
-#else
-#define RETAIL_VTABLES 0
-#endif
-
+//
 // RETAIL_VTABLE_ALIAS("_vt$<len><class>", "<retail label>"): binds g++ 2.95's name for a class's vtable (or for a
 // secondary one, `_vt$<class>$<base>`) to the retail vtable's label with an assembler equate, so the vptr stores
 // and virtual calls g++ emits relocate against the retail data. No code. Under any other compiler it expands to
 // nothing: the host compiler emits and names its own vtables.
-#if RETAIL_VTABLES
+#if defined(__GNUC__) && __GNUC__ < 3 && !defined(__clang__)
+#define RETAIL_VTABLES 1
 #define RETAIL_VTABLE_ALIAS(vt, label) __asm__(vt " = " label);
 #else
+#define RETAIL_VTABLES 0
 #define RETAIL_VTABLE_ALIAS(vt, label)
 #endif
 

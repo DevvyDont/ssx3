@@ -86,6 +86,9 @@ struct cBEStatInterface : public cBEInterface {
     float getSpinAttrib(int rider, int value) __asm__("cBEStatInterface_getSpinAttrib");
     float getTrickAttrib(int rider, int value) __asm__("cBEStatInterface_getTrickAttrib");
     bool shouldCelebrateTrick(int rider, int value) __asm__("cBEStatInterface_shouldCelebrateTrick");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void discard() __asm__("cBEStatInterface_discard");
+    virtual void submit() __asm__("cBEStatInterface_submit");
 };
 
 extern cBEStatInterface* cBEStatInterface_instance;

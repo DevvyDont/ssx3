@@ -98,6 +98,8 @@ struct cFloatingNode : public cMoveNode {
     virtual void makeAnimMats(const t4Matrix* mat, t4Matrix* out) __asm__("cFloatingNode_makeAnimMats");
     virtual bool hasBoundBox() __asm__("cFloatingNode_hasBoundBox__FPv");
     virtual void applyForce(const tIntersectInfo& intInfo, const t4Vector& force) __asm__("cFloatingNode_applyForce");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void updateIntersectInfo(tIntersectInfo&) __asm__("cFloatingNode_updateIntersectInfo");
 };
 
 CHECK_OFFSET(cFloatingNode, ZSpring, 0x2C);

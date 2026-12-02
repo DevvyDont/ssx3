@@ -132,6 +132,10 @@ struct cFEStateRequestLine : public cFEState {
     virtual void onPopupEvent(cUIState* item, unsigned int msg) __asm__("cFEStateRequestLine_onPopupEvent");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateRequestLine_onGainFocus");
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRequestLine_onWidgetCreate");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEStateRequestLine_onWidgetEvent");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cFEStateRequestLine_onWidgetMenu");
 };
 
 CHECK_OFFSET(cFEStateRequestLine, mCharID, 0x048);

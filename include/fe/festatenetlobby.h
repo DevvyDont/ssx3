@@ -130,6 +130,9 @@ struct cFEStateLobbyMenu : public cFEStateNet {
     void fillPlayerRows(int page) __asm__("cFEStateLobbyMenu_fillPlayerRows");
     void updatePlayerScrollArrows() __asm__("cFEStateLobbyMenu_updatePlayerScrollArrows");
     void selectChannelRoom(cUIThing* id) __asm__("cFEStateLobbyMenu_selectChannelRoom");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual int onWidgetPair(cUIPair* pPair, unsigned int Event) __asm__("cFEStateLobbyMenu_onWidgetPair");
+    virtual void publishPresence() __asm__("cFEStateLobbyMenu_publishPresence");
 };
 
 CHECK_OFFSET(cFEStateLobbyMenu, mpMenuPlayers, 0x6D0);

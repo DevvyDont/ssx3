@@ -147,6 +147,8 @@ struct cMultiSplineModifier : public cTransformModifier {
     // Slots 18 and 19 ([R] the vtable): retail's labels are swapped against the base's names.
     virtual const t4Matrix* getRootTransform() __asm__("cMultiSplineModifier_getRootTransform1");
     virtual const t4Matrix* getRootTransform1(tInstanceRecord* item) __asm__("cMultiSplineModifier_getRootTransform");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("cMultiSplineModifier_updateIntersectInfo");
 };
 
 CHECK_OFFSET(cMultiSplineModifier, NumModels, 0x04);

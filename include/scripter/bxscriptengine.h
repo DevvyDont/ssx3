@@ -185,6 +185,10 @@ struct cBXScriptEngine : cScriptDatabaseObject, cInSeqComm {
         __asm__("cBXScriptEngine_GetRequestPlayerByPlayerID__FPv");
     void OnInSeqPlay(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqPlay");
     void OnInSeqStop(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqStop");
+    void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float currFrame, float frameDelta)
+        __asm__("cBXScriptEngine_OnInSeqUpdate");
+    void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqPlayStopping");
+    bool OnInSeqLoop(cScriptPlayerMain* pPlayer) __asm__("cBXScriptEngine_OnInSeqLoop");
     cInSeqCommEntity* OnInSeqRequestEntityCommInterface(cScriptPlayerEntity* pEntity, int type)
         __asm__("cBXScriptEngine_OnInSeqRequestEntityCommInterface");
     void OnInSeqRemoteScriptPlayerReady(cScriptPlayerMain* pPlayer)

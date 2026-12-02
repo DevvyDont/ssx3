@@ -125,6 +125,8 @@ struct cFEStateChatRoom : public cFEStateNet {
     void highlightRow(int idx, int on) __asm__("cFEStateChatRoom_highlightRow");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateChatRoom_onGainFocus");
     virtual void onCreateScreen() __asm__("cFEStateChatRoom_onCreateScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void publishPresence() __asm__("cFEStateChatRoom_publishPresence");
 };
 
 CHECK_OFFSET(cFEStateChatRoom, mpQualityIcon, 0x6D0);

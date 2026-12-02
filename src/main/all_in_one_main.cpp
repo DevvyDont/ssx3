@@ -1746,7 +1746,7 @@ cFECustom::~cFECustom()
 /**
  * Does nothing: cFECustom's per-frame update (slot 0x14 of cFECustom_vtbl).
  */
-extern "C" void cFECustom_onUpdate(void) {
+void cFECustom::onUpdate() {
 }
 
 //100%
@@ -2757,7 +2757,7 @@ cFEStateUberTrick::~cFEStateUberTrick()
 /**
  * Does nothing: the uber-trick state's onMenuGainFocus (slot 0x6C of its vtable cFEStateUberTrick_vtbl).
  */
-extern "C" void cFEStateUberTrick_onMenuGainFocus(void) {
+void cFEStateUberTrick::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
@@ -3902,7 +3902,7 @@ extern "C" bool cFEMemCard_isInstance(void) {
 /**
  * Does nothing: the memory-card screen base's onCreateScreen (slot +0x24 of its vtable cFEMemCard_vtbl).
  */
-extern "C" void cFEMemCard_onCreateScreen(void) {
+void cFEMemCard::onCreateScreen() {
 }
 
 /**
@@ -3912,13 +3912,13 @@ extern "C" void cFEMemCard_onCreateScreen(void) {
  * cFEStateProfileLoad, cFEStateOptionsDeviceSelect, cOVState_AUTOSAVE, cOVState_PROFILE and two more vtables
  * (cOVState_SAVEOPTIONS_vtbl, cOVState_SAVEREPLAY_vtbl).
  */
-extern "C" void cFEMemCard_onMenuGainFocus(void) {
+void cFEMemCard::onMenuGainFocus(cUIGroup*) {
 }
 
 /**
  * Does nothing: the memory-card screen base's onWidgetEvent (slot +0x9C of cFEMemCard_vtbl).
  */
-extern "C" void cFEMemCard_onWidgetEvent(void) {
+void cFEMemCard::onWidgetEvent(cUIThing*, unsigned int) {
 }
 
 /**
@@ -4074,7 +4074,7 @@ cFEStateOptionsGame::~cFEStateOptionsGame()
 /**
  * Does nothing: the game options state's onLoseFocus (slot +0x5C of cFEStateOptionsGame_vtbl).
  */
-extern "C" void cFEStateOptionsGame_onLoseFocus(void) {
+void cFEStateOptionsGame::onLoseFocus(cUIState*) {
 }
 
 //100%
@@ -4104,7 +4104,7 @@ cFEStateOptionsSound::~cFEStateOptionsSound()
 /**
  * Does nothing: the sound options state's onLoseFocus (slot +0x5C of cFEStateOptionsSound_vtbl).
  */
-extern "C" void cFEStateOptionsSound_onLoseFocus(void) {
+void cFEStateOptionsSound::onLoseFocus(cUIState*) {
 }
 
 //100%
@@ -4136,7 +4136,7 @@ cFEStateOptionsHUD::~cFEStateOptionsHUD()
 /**
  * Does nothing: the HUD options state's onLoseFocus (slot +0x5C of cFEStateOptionsHUD_vtbl).
  */
-extern "C" void cFEStateOptionsHUD_onLoseFocus(void) {
+void cFEStateOptionsHUD::onLoseFocus(cUIState*) {
 }
 
 //100%
@@ -4169,7 +4169,7 @@ cFEStateOptionsController::~cFEStateOptionsController()
 /**
  * Does nothing: the controller options state's onLoseFocus (slot +0x5C of cFEStateOptionsController_vtbl).
  */
-extern "C" void cFEStateOptionsController_onLoseFocus(void) {
+void cFEStateOptionsController::onLoseFocus(cUIState*) {
 }
 
 //100%
@@ -4313,10 +4313,10 @@ INCLUDE_ASM("main/all_in_one_main", cKeyboardPopup_onLoseTransition);
 /**
  * Handles the keyboard popup's lose transition by reporting it finished immediately.
  *
- * @return always 1
+ * @return always true
  */
-extern "C" int cKeyboardPopup_onLoseTransition(void) {
-    return 1;
+bool cKeyboardPopup::onLoseTransition() {
+    return true;
 }
 #endif
 
@@ -4750,7 +4750,7 @@ cFEStateEventSelect::~cFEStateEventSelect()
 /**
  * Does nothing: the event select state's onMenuGainFocus (slot +0x6C of cFEStateEventSelect_vtbl).
  */
-extern "C" void cFEStateEventSelect_onMenuGainFocus(void) {
+void cFEStateEventSelect::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
@@ -5104,14 +5104,14 @@ cFEBlankPopup::~cFEBlankPopup()
 /**
  * Does nothing: the memory-card state's onWidgetEvent (slot +0x9C of cFEStateMemCard_vtbl).
  */
-extern "C" void cFEStateMemCard_onWidgetEvent(void) {
+void cFEStateMemCard::onWidgetEvent(cUIThing*, unsigned int) {
 }
 
 /**
  * Does nothing: slot +0x12C of cFEStateMemCard_vtbl, the slot cFEMemCard_hideActionButtons fills in the memory-card base vtable
  * cFEMemCard_vtbl.
  */
-extern "C" void cFEStateMemCard_hideActionButtons(void) {
+void cFEStateMemCard::hideActionButtons(bool) {
 }
 
 //100%
@@ -5157,12 +5157,12 @@ INCLUDE_ASM("main/all_in_one_main", cFEStateLegal_onGainTransition);
  * Ends the legal screen's gain transition at once.
  *
  * Declared without parameters. The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this
- * returns nonzero.
+ * returns true.
  *
- * @return always 1 (transition finished)
+ * @return always true (transition finished)
  */
-extern "C" int cFEStateLegal_onGainTransition(void) {
-    return 1;
+bool cFEStateLegal::onGainTransition(int) {
+    return true;
 }
 #endif
 
@@ -5305,12 +5305,12 @@ INCLUDE_ASM("main/all_in_one_main", cFEPopupVideoCalibration_onGainTransition);
  * Ends the video-calibration popup's gain transition at once.
  *
  * Declared without parameters. The state stack update cUIStateStack_updateLoop() ends a state's gain transition once this
- * returns nonzero.
+ * returns true.
  *
- * @return always 1 (transition finished)
+ * @return always true (transition finished)
  */
-extern "C" int cFEPopupVideoCalibration_onGainTransition(void) {
-    return 1;
+bool cFEPopupVideoCalibration::onGainTransition(int) {
+    return true;
 }
 #endif
 
@@ -5321,11 +5321,11 @@ INCLUDE_ASM("main/all_in_one_main", cFEPopupVideoCalibration_onLoseTransition);
  * Ends the video-calibration popup's lose transition at once.
  *
  * Declared without parameters. The state stack update cUIStateStack_updateLoop() ends a state's lose transition once this
- * returns nonzero.
+ * returns true.
  *
- * @return always 1 (transition finished)
+ * @return always true (transition finished)
  */
-extern "C" int cFEPopupVideoCalibration_onLoseTransition(void) {
-    return 1;
+bool cFEPopupVideoCalibration::onLoseTransition() {
+    return true;
 }
 #endif

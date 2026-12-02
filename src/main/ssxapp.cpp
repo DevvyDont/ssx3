@@ -720,7 +720,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_flush__Fv);
  *
  * @return the result of cPadCache_flush(), or 0 when there is no PadCache
  */
-int cSSXApp_flush()
+int cSSXApp::flush()
 {
     if (PadCache != 0) {
         return cPadCache_flush(PadCache);
@@ -780,7 +780,7 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_timerCallback__Fv);
 /**
  * Timer callback that caches the current pad input, if a pad cache exists.
  */
-void cSSXApp_timerCallback()
+void cSSXApp::timerCallback()
 {
     if (PadCache != 0) {
         cPadCache_cacheInput(PadCache);

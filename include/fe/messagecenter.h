@@ -261,6 +261,9 @@ struct cOVState_ViewPopup : public cUIState {
     void setBody(int idx) __asm__("cOVState_ViewPopup_setBody");
     void showNextMessage() __asm__("cOVState_ViewPopup_showNextMessage");
     unsigned char getSubjectVariant(int idx) __asm__("cOVState_ViewPopup_getSubjectVariant");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual bool onLoseTransition() __asm__("cOVState_ViewPopup_onLoseTransition");
+    virtual void onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
 };
 
 CHECK_OFFSET(cOVState_ViewPopup, mpNumberLabel, 0x48);

@@ -262,6 +262,9 @@ struct cOVState_PAUSE_ONLINE_ERROR : public cOVState {
     virtual void onUpdate() __asm__("cOVState_PAUSE_ONLINE_ERROR_onUpdate");
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cOVState_PAUSE_ONLINE_ERROR_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cOVState_PAUSE_ONLINE_ERROR_onCreateScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual bool onGainTransition(int bFirstTime) __asm__("cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv");
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cOVState_PAUSE_ONLINE_ERROR_onMenuGainFocus");
 };
 
 CHECK_OFFSET(cOVState_PAUSE_ONLINE_ERROR, miStartPingTick, 0x9C);

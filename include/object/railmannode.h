@@ -70,6 +70,8 @@ struct cRailManNode : public cSortObjNode {
     void enableRail(int idx) __asm__("cRailManNode_enableRail");
     virtual ~cRailManNode();   // g++'s own symbol _$_12cRailManNode (the retail label renamed)
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cRailManNode_writeToReplayFrame");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual unsigned int getSectionId() __asm__("cRailManNode_getSectionId");
 };
 
 CHECK_OFFSET(cRailManNode, RailInfo, 0x018);

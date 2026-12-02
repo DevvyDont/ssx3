@@ -59,6 +59,9 @@ struct cBEBAGTInterface : public cBEInterface {
     int getUberVariants(int rider, int idx, int* count) __asm__("cBEBAGTInterface_getUberVariants");
     int isUberForSale(int rider, int idx, int bit) __asm__("cBEBAGTInterface_isUberForSale");
     int isUberOffered(int rider, int idx, int bit) __asm__("cBEBAGTInterface_isUberOffered");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void discard() __asm__("cBEBAGTInterface_discard");
+    virtual void submit() __asm__("cBEBAGTInterface_submit");
 };
 
 extern cBEBAGTInterface* cBEBAGTInterface_instance;

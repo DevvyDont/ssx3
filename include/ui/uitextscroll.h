@@ -80,7 +80,7 @@ struct cUITextScroll : public cUIThing {
 
     // Methods bound to their retail symbols by asm labels.
     void updateLocale() __asm__("cUITextScroll_updateLocale");
-    bool onInput(cUIInput* input) __asm__("cUITextScroll_onInput");
+    virtual bool onInput(const cUIInput* input) __asm__("cUITextScroll_onInput");
     void render2D(float x, float y) __asm__("cUITextScroll_render2D");
     void clearBuffer() __asm__("cUITextScroll_clearBuffer");
     int allocLine() __asm__("cUITextScroll_allocLine");

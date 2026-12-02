@@ -83,6 +83,8 @@ struct cFEStateStats : public cFEStateNet {
     void formatTime(char* buf, int frames) __asm__("cFEStateStats_formatTime");
     virtual void onInputAlways(cUIInput* pInput) __asm__("cFEStateStats_onInputAlways");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int msg) __asm__("cFEStateStats_onWidgetEvent");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void publishPresence() __asm__("cFEStateStats_publishPresence");
 };
 
 CHECK_OFFSET(cFEStateStats, mpMenus, 0x6D0);

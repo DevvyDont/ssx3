@@ -1838,7 +1838,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  *
  * Copies the 7 stat bytes of each of 10 characters in 3 profiles into +0xBDF of the character records.
  */
-extern "C" void cBEStatInterface_submit(void)
+void cBEStatInterface::submit()
 {
     for (int i = 0; i < 10; i++)
     {
@@ -1859,7 +1859,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
 /**
  * Reloads the working character stats cBEStatInterface_currentStat from the profiles (the reverse of submit).
  */
-extern "C" void cBEStatInterface_discard(void)
+void cBEStatInterface::discard()
 {
     for (int i = 0; i < 10; i++)
     {

@@ -111,6 +111,8 @@ struct cFEStateReadMessagePopup : public cFEStateNet {
     void addOwnReply(const char* name) __asm__("cFEStateReadMessagePopup_addOwnReply");
     void collectSenderMessages() __asm__("cFEStateReadMessagePopup_collectSenderMessages");
     void redrawConversation() __asm__("cFEStateReadMessagePopup_redrawConversation");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void publishPresence() __asm__("cFEStateReadMessagePopup_publishPresence");
 };
 
 CHECK_OFFSET(cFEStateReadMessagePopup, mszSender, 0x6D0);

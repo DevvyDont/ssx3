@@ -692,13 +692,13 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onInputBegin__FPv);
 /**
  * Leaves controller input to the autosave overlay's screens.
  *
- * The base UI update cUIState_onUpdate() hands the input on to the state's screens when this returns 0.
+ * The base UI update cUIState_onUpdate() hands the input on to the state's screens when this returns false.
  *
- * @return always 0 (input not consumed)
+ * @return always false (input not consumed)
  */
-int cOVState::AUTOSAVE_onInputBegin()
+bool cOVState_AUTOSAVE::onInputBegin(cUIInput*)
 {
-    return 0;
+    return false;
 }
 #endif
 

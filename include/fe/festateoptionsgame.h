@@ -39,6 +39,8 @@ struct cFEStateOptionsGame : public cFEState {
         __asm__("cFEStateOptionsGame_onWidgetMenu");
     virtual int onWidgetPair(cUIPair* pair, unsigned int event) __asm__("cFEStateOptionsGame_onWidgetPair");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateOptionsGame_onGainFocus__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsGame_onLoseFocus");
 };
 
 CHECK_OFFSET(cFEStateOptionsGame, mLanguageSlot, 0x048);

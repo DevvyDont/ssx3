@@ -50,6 +50,8 @@ struct cFEStateUberTrick : public cFEState {
     virtual void onWidgetEvent(cUIThing* item, unsigned int msg) __asm__("cFEStateUberTrick_onWidgetEvent");
     virtual void onGainFocus(cUIState* prevState) __asm__("cFEStateUberTrick_onGainFocus");
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int) __asm__("cFEStateUberTrick_onWidgetMenu");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cFEStateUberTrick_onMenuGainFocus");
 };
 
 CHECK_OFFSET(cFEStateUberTrick, mbModelVisible, 0x048);

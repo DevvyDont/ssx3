@@ -328,6 +328,7 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     // cLookAtChaseAlgorithm's own slots ([R] cLookAtChaseAlgorithm_vtbl; types [O] On Tour's class cLookAtChaseAlgorithm):
     virtual tPose getPose() __asm__("cLookAtChaseAlgorithm_getPose");       // 2 ([R] cLookAtChaseAlgorithm_vtbl)
     virtual float getRestDrop() = 0;                                                // 13 ([R] pure here; cManualChaseAlgorithm_getRestDrop)
+    virtual void update() = 0;                                                      // 5 ([R] pure here)
     t4Vector Position;              // 0x040 [O]; [R] = t4vect_Origin; [U] lq/sq/lqc2, .z/.w by lwc1/swc1
     float Heading;                  // 0x050 [O]; [R] 0; [U] lwc1/swc1 (cLookAtChaseAlgorithm_calcPitchHeading, cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading)
     float Pitch;                    // 0x054 [O]; [R] 0; [U] lwc1/swc1 (cLookAtChaseAlgorithm_updatePitchBlending, cLookAtChaseAlgorithm_calcPitchHeading)
@@ -493,6 +494,8 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     virtual void doRaceCamFinalPhase(int) __asm__("cLookAtChaseAlgorithm_doRaceCamFinalPhase");
     virtual void snapCurrent() __asm__("cLookAtChaseAlgorithm_snapCurrent");
     virtual bool shouldSnapOnUpdate() __asm__("cLookAtChaseAlgorithm_shouldSnapOnUpdate__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void snap(int subjectID) __asm__("cLookAtChaseAlgorithm_snap");
 };
 
 CHECK_OFFSET(cLookAtChaseAlgorithm, Position, 0x040);

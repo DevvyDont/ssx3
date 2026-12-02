@@ -4509,98 +4509,98 @@ void tWPInGameData_Danger::blend(const tWPData* data, float blendFactor)
  * Does nothing: slot 67 of tWPInGameData_MusicTrigger's vtable tWPInGameData_MusicTrigger_vtbl, the slot the class's blend
  * (tWPInGameData_MusicTrigger_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_MusicTrigger_debugBlend(void) {
+void tWPInGameData_MusicTrigger::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Ambience's vtable tWPInGameData_Ambience_vtbl, the slot the class's blend
  * (tWPInGameData_Ambience_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Ambience_debugBlend(void) {
+void tWPInGameData_Ambience::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Camera's vtable tWPInGameData_Camera_vtbl, the slot the class's blend
  * (tWPInGameData_Camera_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Camera_debugBlend(void) {
+void tWPInGameData_Camera::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Danger's vtable tWPInGameData_Danger_vtbl, the slot the class's blend
  * (tWPInGameData_Danger_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Danger_debugBlend(void) {
+void tWPInGameData_Danger::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Fog's vtable tWPInGameData_Fog_vtbl, the slot the class's blend (tWPInGameData_Fog_blend)
  * calls before and after blending.
  */
-extern "C" void tWPInGameData_Fog_debugBlend(void) {
+void tWPInGameData_Fog::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_LightGlow's vtable tWPInGameData_LightGlow_vtbl, the slot the class's blend
  * (tWPInGameData_LightGlow_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_LightGlow_debugBlend(void) {
+void tWPInGameData_LightGlow::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Lighting's vtable tWPInGameData_Lighting_vtbl, the slot the class's blend
  * (tWPInGameData_Lighting_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Lighting_debugBlend(void) {
+void tWPInGameData_Lighting::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Mix's vtable tWPInGameData_Mix_vtbl, the slot the class's blend (tWPInGameData_Mix_blend)
  * calls before and after blending.
  */
-extern "C" void tWPInGameData_Mix_debugBlend(void) {
+void tWPInGameData_Mix::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_ScreenTint's vtable tWPInGameData_ScreenTint_vtbl, the slot the class's blend
  * (tWPInGameData_ScreenTint_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_ScreenTint_debugBlend(void) {
+void tWPInGameData_ScreenTint::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_SkyBox's vtable tWPInGameData_SkyBox_vtbl, the slot the class's blend
  * (tWPInGameData_SkyBox_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_SkyBox_debugBlend(void) {
+void tWPInGameData_SkyBox::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Speech's vtable tWPInGameData_Speech_vtbl, the slot the class's blend
  * (tWPInGameData_Speech_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Speech_debugBlend(void) {
+void tWPInGameData_Speech::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Sun's vtable tWPInGameData_Sun_vtbl, the slot the class's blend (tWPInGameData_Sun_blend)
  * calls before and after blending.
  */
-extern "C" void tWPInGameData_Sun_debugBlend(void) {
+void tWPInGameData_Sun::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Surface's vtable tWPInGameData_Surface_vtbl, the slot the class's blend
  * (tWPInGameData_Surface_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Surface_debugBlend(void) {
+void tWPInGameData_Surface::debugBlend() {
 }
 
 /**
  * Does nothing: slot 67 of tWPInGameData_Weather's vtable tWPInGameData_Weather_vtbl, the slot the class's blend
  * (tWPInGameData_Weather_blend) calls before and after blending.
  */
-extern "C" void tWPInGameData_Weather_debugBlend(void) {
+void tWPInGameData_Weather::debugBlend() {
 }
 
 //100%

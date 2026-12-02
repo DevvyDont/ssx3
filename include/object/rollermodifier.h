@@ -151,7 +151,7 @@ struct cRollerModifier : public cTransformModifier {
     cRollerModifier* cRollerModifier1(cBxReplayFrame* stream) __asm__("cRollerModifier_cRollerModifier1");
     void updateMOI() __asm__("cRollerModifier_updateMOI");
     void translateMe(const t4Vector* off) __asm__("cRollerModifier_translateMe");
-    void* collide1() __asm__("cRollerModifier_collide1__FPv");
+    void collideWorld() __asm__("cRollerModifier_collide");
     virtual ~cRollerModifier();   // g++'s own symbol _$_15cRollerModifier (the retail label renamed)
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRollerModifier_writeToReplayFrame");
     virtual void updateRootTransform() __asm__("cRollerModifier_updateRootTransform__FPv");
@@ -162,11 +162,13 @@ struct cRollerModifier : public cTransformModifier {
     virtual void setRadius(float val) __asm__("cRollerModifier_setRadius__FPvf");
     virtual const t4Matrix* getRootTransform() __asm__("cRollerModifier_getRootTransform__FPv");
     virtual int getTransformType() const __asm__("cRollerModifier_getTransformType__FPv");
-    virtual void collide(const tCollideInfo*, const tIntersectInfo*) __asm__("cRollerModifier_collide");
+    virtual void collide(const tCollideInfo* tc, const tIntersectInfo* ti) __asm__("cRollerModifier_collide1__FPv");
     virtual bool runCollide(int) __asm__("cRollerModifier_runCollide__FPv");
     virtual const t4Matrix* getRootTransform1(tInstanceRecord*) __asm__("cRollerModifier_getRootTransform1__FPv");
     virtual void setBoundBox(const tBoundBox& bb) __asm__("cRollerModifier_setBoundBox");
     tPose getBodyPose() __asm__("cRollerModifier_getBodyPose");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void update() __asm__("cRollerModifier_update");
 };
 
 CHECK_OFFSET(cRollerModifier, mKineticEnergy, 0x004);

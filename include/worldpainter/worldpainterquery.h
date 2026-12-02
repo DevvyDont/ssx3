@@ -203,69 +203,6 @@ struct tWPInGameData {
     // Methods bound to their retail symbols by asm labels.
     void blend(int* dst, int* src, float blend) __asm__("tWPInGameData_blend");
     void blend1(float* dst, float* src, float blend) __asm__("tWPInGameData_blend1");
-    void* MusicTrigger_Type() __asm__("tWPInGameData_MusicTrigger_Type__FPv");
-    void* MusicTrigger_Value() __asm__("tWPInGameData_MusicTrigger_Value__FPv");
-    void* Mix_MixPreset() __asm__("tWPInGameData_Mix_MixPreset__FPv");
-    void* Ambience_BankID() __asm__("tWPInGameData_Ambience_BankID__FPv");
-    void* Speech_SpeechID() __asm__("tWPInGameData_Speech_SpeechID__FPv");
-    void* Camera_DrawDistance() __asm__("tWPInGameData_Camera_DrawDistance__FPv");
-    void* Fog_FogDensity() __asm__("tWPInGameData_Fog_FogDensity__FPv");
-    void* Fog_FogNear() __asm__("tWPInGameData_Fog_FogNear__FPv");
-    void* Fog_FogFar() __asm__("tWPInGameData_Fog_FogFar__FPv");
-    void* Fog_FogColourR() __asm__("tWPInGameData_Fog_FogColourR__FPv");
-    void* Fog_FogColourG() __asm__("tWPInGameData_Fog_FogColourG__FPv");
-    void* Fog_FogColourB() __asm__("tWPInGameData_Fog_FogColourB__FPv");
-    void* LightGlow_LightGlowCutoff() __asm__("tWPInGameData_LightGlow_LightGlowCutoff__FPv");
-    void* LightGlow_LightGlowCutoffScale() __asm__("tWPInGameData_LightGlow_LightGlowCutoffScale__FPv");
-    void* LightGlow_LightGlowCopyIntensity() __asm__("tWPInGameData_LightGlow_LightGlowCopyIntensity__FPv");
-    void* LightGlow_LightGlowSourceIntensity() __asm__("tWPInGameData_LightGlow_LightGlowSourceIntensity__FPv");
-    void* LightGlow_LightGlowFrameIntensity() __asm__("tWPInGameData_LightGlow_LightGlowFrameIntensity__FPv");
-    void* LightGlow_LightGlowBlend2() __asm__("tWPInGameData_LightGlow_LightGlowBlend2__FPv");
-    void* LightGlow_LightGlowBlend3() __asm__("tWPInGameData_LightGlow_LightGlowBlend3__FPv");
-    void* ScreenTint_ScreenTintScaleR() __asm__("tWPInGameData_ScreenTint_ScreenTintScaleR__FPv");
-    void* ScreenTint_ScreenTintScaleG() __asm__("tWPInGameData_ScreenTint_ScreenTintScaleG__FPv");
-    void* ScreenTint_ScreenTintScaleB() __asm__("tWPInGameData_ScreenTint_ScreenTintScaleB__FPv");
-    void* ScreenTint_ScreenTintOffsetR() __asm__("tWPInGameData_ScreenTint_ScreenTintOffsetR__FPv");
-    void* ScreenTint_ScreenTintOffsetG() __asm__("tWPInGameData_ScreenTint_ScreenTintOffsetG__FPv");
-    void* ScreenTint_ScreenTintOffsetB() __asm__("tWPInGameData_ScreenTint_ScreenTintOffsetB__FPv");
-    void* SkyBox_SkyBoxRotation() __asm__("tWPInGameData_SkyBox_SkyBoxRotation__FPv");
-    void* Sun_SunPitchOffset() __asm__("tWPInGameData_Sun_SunPitchOffset__FPv");
-    void* Sun_SunYawOffset() __asm__("tWPInGameData_Sun_SunYawOffset__FPv");
-    void* Sun_SunColorR() __asm__("tWPInGameData_Sun_SunColorR__FPv");
-    void* Sun_SunColorG() __asm__("tWPInGameData_Sun_SunColorG__FPv");
-    void* Sun_SunColorB() __asm__("tWPInGameData_Sun_SunColorB__FPv");
-    void* Sun_SunIntensity() __asm__("tWPInGameData_Sun_SunIntensity__FPv");
-    void* Sun_SunType() __asm__("tWPInGameData_Sun_SunType__FPv");
-    void* Sun_LensIntensity() __asm__("tWPInGameData_Sun_LensIntensity__FPv");
-    void* Sun_SunRadius() __asm__("tWPInGameData_Sun_SunRadius__FPv");
-    void* Surface_SnowSparkleDensity() __asm__("tWPInGameData_Surface_SnowSparkleDensity__FPv");
-    void* Lighting_LightIrradianceName() __asm__("tWPInGameData_Lighting_LightIrradianceName__FPv");
-    void* Lighting_ShadowIrradianceName() __asm__("tWPInGameData_Lighting_ShadowIrradianceName__FPv");
-    void* Lighting_TunnelIrradianceName() __asm__("tWPInGameData_Lighting_TunnelIrradianceName__FPv");
-    void* Lighting_ObjectIrradianceName() __asm__("tWPInGameData_Lighting_ObjectIrradianceName__FPv");
-    void* Lighting_AmbientLightIntensityOffset() __asm__("tWPInGameData_Lighting_AmbientLightIntensityOffset__FPv");
-    void* Lighting_RimLightIntensityOffset() __asm__("tWPInGameData_Lighting_RimLightIntensityOffset__FPv");
-    void* Weather_SnowIntensity() __asm__("tWPInGameData_Weather_SnowIntensity__FPv");
-    void* Weather_FlakeSize() __asm__("tWPInGameData_Weather_FlakeSize__FPv");
-    void* Weather_WindIntensity() __asm__("tWPInGameData_Weather_WindIntensity__FPv");
-    void* Weather_WindRotation() __asm__("tWPInGameData_Weather_WindRotation__FPv");
-    void* Weather_PlayerWindIntensity() __asm__("tWPInGameData_Weather_PlayerWindIntensity__FPv");
-    void* Weather_Temperature() __asm__("tWPInGameData_Weather_Temperature__FPv");
-    void* Weather_SnowFlurries() __asm__("tWPInGameData_Weather_SnowFlurries__FPv");
-    void* Weather_SnowGravityMultiplier() __asm__("tWPInGameData_Weather_SnowGravityMultiplier__FPv");
-    void* Weather_SnowFluffItensity() __asm__("tWPInGameData_Weather_SnowFluffItensity__FPv");
-    void* Weather_SnowFluffWindIntensity() __asm__("tWPInGameData_Weather_SnowFluffWindIntensity__FPv");
-    void* Weather_LightningChance() __asm__("tWPInGameData_Weather_LightningChance__FPv");
-    void* Weather_SnowFlakeColourA() __asm__("tWPInGameData_Weather_SnowFlakeColourA__FPv");
-    void* Weather_SnowFlakeColourR() __asm__("tWPInGameData_Weather_SnowFlakeColourR__FPv");
-    void* Weather_SnowFlakeColourG() __asm__("tWPInGameData_Weather_SnowFlakeColourG__FPv");
-    void* Weather_SnowFlakeColourB() __asm__("tWPInGameData_Weather_SnowFlakeColourB__FPv");
-    void* Weather_SnowFluffColourA() __asm__("tWPInGameData_Weather_SnowFluffColourA__FPv");
-    void* Weather_SnowFluffColourR() __asm__("tWPInGameData_Weather_SnowFluffColourR__FPv");
-    void* Weather_SnowFluffColourG() __asm__("tWPInGameData_Weather_SnowFluffColourG__FPv");
-    void* Weather_SnowFluffColourB() __asm__("tWPInGameData_Weather_SnowFluffColourB__FPv");
-    void* Danger_Level() __asm__("tWPInGameData_Danger_Level__FPv");
-    void* Danger_PointRate() __asm__("tWPInGameData_Danger_PointRate__FPv");
 };
 
 CHECK_OFFSET(tWPInGameData, m_wpTravelDistance, 0x0);
@@ -519,6 +456,10 @@ struct tWPInGameData_MusicTrigger : public tWPInGameData {
         __asm__("tWPInGameData_MusicTrigger_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_MusicTrigger_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_MusicTrigger_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const int& Type() const __asm__("tWPInGameData_MusicTrigger_Type__FPv");
+    virtual const int& Value() const __asm__("tWPInGameData_MusicTrigger_Value__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_MusicTrigger_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_MusicTrigger, m_Type, 0x08);
@@ -542,6 +483,9 @@ struct tWPInGameData_Mix : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Mix_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Mix_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Mix_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const int& MixPreset() const __asm__("tWPInGameData_Mix_MixPreset__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Mix_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Mix, m_MixPreset, 0x08);
@@ -563,6 +507,9 @@ struct tWPInGameData_Ambience : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Ambience_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Ambience_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Ambience_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const int& BankID() const __asm__("tWPInGameData_Ambience_BankID__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Ambience_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Ambience, m_BankID, 0x08);
@@ -584,6 +531,9 @@ struct tWPInGameData_Speech : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Speech_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Speech_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Speech_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const int& SpeechID() const __asm__("tWPInGameData_Speech_SpeechID__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Speech_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Speech, m_SpeechID, 0x08);
@@ -605,6 +555,9 @@ struct tWPInGameData_Camera : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Camera_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Camera_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Camera_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& DrawDistance() const __asm__("tWPInGameData_Camera_DrawDistance__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Camera_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Camera, m_DrawDistance, 0x08);
@@ -636,6 +589,14 @@ struct tWPInGameData_Fog : public tWPInGameData {
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Fog_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Fog_isEqual");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Fog_writeToReplayFrame");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& FogDensity() const __asm__("tWPInGameData_Fog_FogDensity__FPv");
+    virtual const float& FogNear() const __asm__("tWPInGameData_Fog_FogNear__FPv");
+    virtual const float& FogFar() const __asm__("tWPInGameData_Fog_FogFar__FPv");
+    virtual const float& FogColourR() const __asm__("tWPInGameData_Fog_FogColourR__FPv");
+    virtual const float& FogColourG() const __asm__("tWPInGameData_Fog_FogColourG__FPv");
+    virtual const float& FogColourB() const __asm__("tWPInGameData_Fog_FogColourB__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Fog_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Fog, m_FogDensity, 0x08);
@@ -679,6 +640,17 @@ struct tWPInGameData_LightGlow : public tWPInGameData {
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_LightGlow_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_LightGlow_isEqual");
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_LightGlow_writeToReplayFrame");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& LightGlowCutoff() const __asm__("tWPInGameData_LightGlow_LightGlowCutoff__FPv");
+    virtual const float& LightGlowCutoffScale() const __asm__("tWPInGameData_LightGlow_LightGlowCutoffScale__FPv");
+    virtual const float& LightGlowCopyIntensity() const __asm__("tWPInGameData_LightGlow_LightGlowCopyIntensity__FPv");
+    virtual const float& LightGlowSourceIntensity() const
+        __asm__("tWPInGameData_LightGlow_LightGlowSourceIntensity__FPv");
+    virtual const float& LightGlowFrameIntensity() const
+        __asm__("tWPInGameData_LightGlow_LightGlowFrameIntensity__FPv");
+    virtual const float& LightGlowBlend2() const __asm__("tWPInGameData_LightGlow_LightGlowBlend2__FPv");
+    virtual const float& LightGlowBlend3() const __asm__("tWPInGameData_LightGlow_LightGlowBlend3__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_LightGlow_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_LightGlow, m_LightGlowCutoff, 0x08);
@@ -723,6 +695,14 @@ struct tWPInGameData_ScreenTint : public tWPInGameData {
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_ScreenTint_isEqual");
     virtual void writeToReplayFrame(cReplayFramePtr* baseFrame) const
         __asm__("tWPInGameData_ScreenTint_writeToReplayFrame");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& ScreenTintScaleR() const __asm__("tWPInGameData_ScreenTint_ScreenTintScaleR__FPv");
+    virtual const float& ScreenTintScaleG() const __asm__("tWPInGameData_ScreenTint_ScreenTintScaleG__FPv");
+    virtual const float& ScreenTintScaleB() const __asm__("tWPInGameData_ScreenTint_ScreenTintScaleB__FPv");
+    virtual const float& ScreenTintOffsetR() const __asm__("tWPInGameData_ScreenTint_ScreenTintOffsetR__FPv");
+    virtual const float& ScreenTintOffsetG() const __asm__("tWPInGameData_ScreenTint_ScreenTintOffsetG__FPv");
+    virtual const float& ScreenTintOffsetB() const __asm__("tWPInGameData_ScreenTint_ScreenTintOffsetB__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_ScreenTint_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_ScreenTint, m_ScreenTintScaleR, 0x08);
@@ -754,6 +734,9 @@ struct tWPInGameData_SkyBox : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_SkyBox_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_SkyBox_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_SkyBox_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& SkyBoxRotation() const __asm__("tWPInGameData_SkyBox_SkyBoxRotation__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_SkyBox_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_SkyBox, m_SkyBoxRotation, 0x08);
@@ -791,6 +774,17 @@ struct tWPInGameData_Sun : public tWPInGameData {
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Sun_isEqual");
     virtual void readFromReplayFrame(cReplayFramePtr* baseFrame) __asm__("tWPInGameData_Sun_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* baseFrame) const __asm__("tWPInGameData_Sun_writeToReplayFrame");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& SunPitchOffset() const __asm__("tWPInGameData_Sun_SunPitchOffset__FPv");
+    virtual const float& SunYawOffset() const __asm__("tWPInGameData_Sun_SunYawOffset__FPv");
+    virtual const float& SunColorR() const __asm__("tWPInGameData_Sun_SunColorR__FPv");
+    virtual const float& SunColorG() const __asm__("tWPInGameData_Sun_SunColorG__FPv");
+    virtual const float& SunColorB() const __asm__("tWPInGameData_Sun_SunColorB__FPv");
+    virtual const float& SunIntensity() const __asm__("tWPInGameData_Sun_SunIntensity__FPv");
+    virtual const int& SunType() const __asm__("tWPInGameData_Sun_SunType__FPv");
+    virtual const float& LensIntensity() const __asm__("tWPInGameData_Sun_LensIntensity__FPv");
+    virtual const float& SunRadius() const __asm__("tWPInGameData_Sun_SunRadius__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Sun_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Sun, m_SunPitchOffset, 0x08);
@@ -828,6 +822,9 @@ struct tWPInGameData_Surface : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Surface_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Surface_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Surface_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& SnowSparkleDensity() const __asm__("tWPInGameData_Surface_SnowSparkleDensity__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Surface_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Surface, m_SnowSparkleDensity, 0x08);
@@ -860,6 +857,18 @@ struct tWPInGameData_Lighting : public tWPInGameData {
     virtual void readFromReplayFrame(cReplayFramePtr* baseFrame) __asm__("tWPInGameData_Lighting_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* baseFrame) const
         __asm__("tWPInGameData_Lighting_writeToReplayFrame");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const tWPNameField& LightIrradianceName() const __asm__("tWPInGameData_Lighting_LightIrradianceName__FPv");
+    virtual const tWPNameField& ShadowIrradianceName() const
+        __asm__("tWPInGameData_Lighting_ShadowIrradianceName__FPv");
+    virtual const tWPNameField& TunnelIrradianceName() const
+        __asm__("tWPInGameData_Lighting_TunnelIrradianceName__FPv");
+    virtual const tWPNameField& ObjectIrradianceName() const
+        __asm__("tWPInGameData_Lighting_ObjectIrradianceName__FPv");
+    virtual const float& AmbientLightIntensityOffset() const
+        __asm__("tWPInGameData_Lighting_AmbientLightIntensityOffset__FPv");
+    virtual const float& RimLightIntensityOffset() const __asm__("tWPInGameData_Lighting_RimLightIntensityOffset__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Lighting_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Lighting, m_LightIrradianceName, 0x08);
@@ -928,6 +937,27 @@ struct tWPInGameData_Weather : public tWPInGameData {
     virtual void readFromReplayFrame(cReplayFramePtr* baseFrame) __asm__("tWPInGameData_Weather_readFromReplayFrame");
     virtual void writeToReplayFrame(cReplayFramePtr* baseFrame) const
         __asm__("tWPInGameData_Weather_writeToReplayFrame");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const float& SnowIntensity() const __asm__("tWPInGameData_Weather_SnowIntensity__FPv");
+    virtual const float& FlakeSize() const __asm__("tWPInGameData_Weather_FlakeSize__FPv");
+    virtual const float& WindIntensity() const __asm__("tWPInGameData_Weather_WindIntensity__FPv");
+    virtual const float& WindRotation() const __asm__("tWPInGameData_Weather_WindRotation__FPv");
+    virtual const float& PlayerWindIntensity() const __asm__("tWPInGameData_Weather_PlayerWindIntensity__FPv");
+    virtual const float& Temperature() const __asm__("tWPInGameData_Weather_Temperature__FPv");
+    virtual const float& SnowFlurries() const __asm__("tWPInGameData_Weather_SnowFlurries__FPv");
+    virtual const float& SnowGravityMultiplier() const __asm__("tWPInGameData_Weather_SnowGravityMultiplier__FPv");
+    virtual const float& SnowFluffItensity() const __asm__("tWPInGameData_Weather_SnowFluffItensity__FPv");
+    virtual const float& SnowFluffWindIntensity() const __asm__("tWPInGameData_Weather_SnowFluffWindIntensity__FPv");
+    virtual const float& LightningChance() const __asm__("tWPInGameData_Weather_LightningChance__FPv");
+    virtual const float& SnowFlakeColourA() const __asm__("tWPInGameData_Weather_SnowFlakeColourA__FPv");
+    virtual const float& SnowFlakeColourR() const __asm__("tWPInGameData_Weather_SnowFlakeColourR__FPv");
+    virtual const float& SnowFlakeColourG() const __asm__("tWPInGameData_Weather_SnowFlakeColourG__FPv");
+    virtual const float& SnowFlakeColourB() const __asm__("tWPInGameData_Weather_SnowFlakeColourB__FPv");
+    virtual const float& SnowFluffColourA() const __asm__("tWPInGameData_Weather_SnowFluffColourA__FPv");
+    virtual const float& SnowFluffColourR() const __asm__("tWPInGameData_Weather_SnowFluffColourR__FPv");
+    virtual const float& SnowFluffColourG() const __asm__("tWPInGameData_Weather_SnowFluffColourG__FPv");
+    virtual const float& SnowFluffColourB() const __asm__("tWPInGameData_Weather_SnowFluffColourB__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Weather_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Weather, m_SnowIntensity, 0x08);
@@ -987,6 +1017,10 @@ struct tWPInGameData_Danger : public tWPInGameData {
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const __asm__("tWPInGameData_Danger_writeToReplayFrame");
     virtual void blend(const tWPData* data, float blendFactor) __asm__("tWPInGameData_Danger_blend");
     virtual bool isEqual(const tWPData* data) __asm__("tWPInGameData_Danger_isEqual");
+    // Overrides of tWPInGameData's getters: each returns its own member.
+    virtual const int& Level() const __asm__("tWPInGameData_Danger_Level__FPv");
+    virtual const float& PointRate() const __asm__("tWPInGameData_Danger_PointRate__FPv");
+    virtual void debugBlend() __asm__("tWPInGameData_Danger_debugBlend");
 };
 
 CHECK_OFFSET(tWPInGameData_Danger, m_Level, 0x08);

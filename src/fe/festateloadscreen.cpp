@@ -406,7 +406,7 @@ extern "C" void cGame_setState(void* self, int a, int b, int refresh);
  *
  * It is the gainFocus slot of vtable cGFEndState_vtbl, the game-flow state cGFEndState_cGFEndState constructs (mNextState 8).
  */
-extern "C" void cGFEndState_gainFocus(void)
+void cGFEndState::gainFocus(int)
 {
     cGame_setState(cGameState_mpGame, 10, 0, 0);
 }

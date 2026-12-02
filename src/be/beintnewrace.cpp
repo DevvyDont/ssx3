@@ -45,7 +45,7 @@ extern cBERaceDB cBELibrary_raceDB;
 /**
  * Commits the race being set up: copies cBENewRaceInterface_newRace (0x4C bytes) into cBELibrary_raceDB.
  */
-extern "C" void cBENewRaceInterface_submit(void)
+void cBENewRaceInterface::submit()
 {
     cBELibrary_raceDB = cBENewRaceInterface_newRace;
 }
@@ -59,7 +59,7 @@ extern cBERaceDB cBELibrary_raceDB;
 /**
  * Drops changes to the race being set up: copies cBELibrary_raceDB back into cBENewRaceInterface_newRace (0x4C bytes).
  */
-extern "C" void cBENewRaceInterface_discard(void)
+void cBENewRaceInterface::discard()
 {
     cBENewRaceInterface_newRace = cBELibrary_raceDB;
 }

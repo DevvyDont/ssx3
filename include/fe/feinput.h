@@ -76,6 +76,8 @@ struct cFEInput : public cUIInput {
     virtual float getCamPan() const __asm__("cFEInput_getCamPan__FPv");
     virtual float getCamRotate() const __asm__("cFEInput_getCamRotate__FPv");
     virtual void setPadNum(unsigned char idx) __asm__("cFEInput_setPadNum");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual bool getKeyReady() const __asm__("cFEInput_getKeyReady");
 };
 
 CHECK_OFFSET(cFEInput, mbKeyReady, 0x0C);

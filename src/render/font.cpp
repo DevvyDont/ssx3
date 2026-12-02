@@ -2277,7 +2277,7 @@ INCLUDE_ASM("render/font", cGraphicsMan_RenderBoardTrail1__FPv);
  *
  * cPS2GraphicsMan overrides the slot with cPS2GraphicsMan_RenderMultipleBoardTrails.
  */
-void cGraphicsMan::RenderBoardTrail1()
+void cGraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT*, int)
 {
 }
 #endif
@@ -3778,8 +3778,11 @@ int cPS2GraphicsMan::GetNumDisplayModes()
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_GetDTV__FPv);
 #ifdef SKIP_ASM
+int cPS2GraphicsMan_GetDTV(void* vself) __asm__("cPS2GraphicsMan_GetDTV__FPv");
+
 /**
- * Returns the DTV setting held in mDTV.
+ * Returns the DTV setting held in mDTV: cPS2GraphicsMan's GetDTV override (vtable slot 9, bool there; the int return
+ * keeps retail's code, which returns the word as it is).
  *
  * @return the word at mDTV
  */

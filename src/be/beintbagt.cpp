@@ -59,7 +59,7 @@ extern sBagtRec cBEBAGTInterface_stagedTricks[3][10];
  * A record is 85 six-byte entries, one per grab: two chosen-variant bytes and two 16-bit variant masks (see
  * cBEBAGTInterface_chooseUberVar, cBEBAGTInterface_isUberForSale, cBEBAGTInterface_isUberOffered).
  */
-extern "C" void cBEBAGTInterface_submit(void)
+void cBEBAGTInterface::submit()
 {
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 10; j++) {
@@ -79,7 +79,7 @@ extern sBagtRec cBEBAGTInterface_stagedTricks[3][10];
  * Drops staged trick changes: copies each character profile's 0x1FE-byte trick record (D_004A788E, +0xBE6 of each
  * 0xF88-byte profile entry) back into cBEBAGTInterface_stagedTricks (3 profiles x 10 characters).
  */
-extern "C" void cBEBAGTInterface_discard(void)
+void cBEBAGTInterface::discard()
 {
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 10; j++) {

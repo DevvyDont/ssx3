@@ -83,6 +83,8 @@ struct cOVTemplate_Dialog : public cOVState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int) __asm__("cOVTemplate_Dialog_onWidgetMenu");
     virtual void onWidgetEvent(cUIThing* w, unsigned int ev) __asm__("cOVTemplate_Dialog_onWidgetEvent");
     virtual void onCreateScreen() __asm__("cOVTemplate_Dialog_onCreateScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onUpdate() __asm__("cOVTemplate_Dialog_onUpdate");
 };
 
 CHECK_OFFSET(cOVTemplate_Dialog, mDialogType, 0x9C);

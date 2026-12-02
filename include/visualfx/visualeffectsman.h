@@ -53,7 +53,10 @@ RETAIL_VTABLE_ALIAS("_vt$13cVisualEffect", "cVisualEffect_vtbl")
 
 // The effects ([O] On Tour's classes of these names, 0x4 each: their tweak values are statics; [R] their own vtables
 // cRenderToggles_vtbl .. cTube_vtbl, cDetailSystem_cDetailSystem / cPathArrow_cPathArrow; dtors in render/font.cpp).
-struct cRenderToggles : cVisualEffect { virtual ~cRenderToggles(); };
+struct cRenderToggles : cVisualEffect {
+    virtual ~cRenderToggles();
+    virtual void update() __asm__("cRenderToggles_update");   // 2
+};
 RETAIL_VTABLE_ALIAS("_vt$14cRenderToggles", "cRenderToggles_vtbl")
 struct cVisualEffectsTest : cVisualEffect {
     virtual ~cVisualEffectsTest();
@@ -63,7 +66,10 @@ struct cVisualEffectsTest : cVisualEffect {
 RETAIL_VTABLE_ALIAS("_vt$18cVisualEffectsTest", "cVisualEffectsTest_vtbl")
 struct cLightGlow : cVisualEffect { virtual ~cLightGlow(); };
 RETAIL_VTABLE_ALIAS("_vt$10cLightGlow", "cLightGlow_vtbl")
-struct cPlants : cVisualEffect { virtual ~cPlants(); };
+struct cPlants : cVisualEffect {
+    virtual ~cPlants();
+    virtual void update() __asm__("cPlants_update");   // 2
+};
 RETAIL_VTABLE_ALIAS("_vt$7cPlants", "cPlants_vtbl")
 struct cDepthFog : cVisualEffect { virtual ~cDepthFog(); };
 RETAIL_VTABLE_ALIAS("_vt$9cDepthFog", "cDepthFog_vtbl")
@@ -72,11 +78,15 @@ RETAIL_VTABLE_ALIAS("_vt$10cHeightFog", "cHeightFog_vtbl")
 struct cDetailSystem : cVisualEffect {
     cDetailSystem() __asm__("cDetailSystem_cDetailSystem__FPv");
     virtual ~cDetailSystem();
-    void addPatch() __asm__("cDetailSystem_addPatch__FPv");
+    virtual void addPatch() __asm__("cDetailSystem_addPatch__FPv");   // 5
     virtual void update() __asm__("cDetailSystem_update__FPv");
 };
 RETAIL_VTABLE_ALIAS("_vt$13cDetailSystem", "cDetailSystem_vtbl")
-struct cScreenTint : cVisualEffect { virtual ~cScreenTint(); };
+struct cScreenTint : cVisualEffect {
+    virtual ~cScreenTint();
+    virtual void update() __asm__("cScreenTint_update");   // 2
+    virtual void render() __asm__("cScreenTint_render");   // 3
+};
 RETAIL_VTABLE_ALIAS("_vt$11cScreenTint", "cScreenTint_vtbl")
 struct cShadow : cVisualEffect { virtual ~cShadow(); };
 RETAIL_VTABLE_ALIAS("_vt$7cShadow", "cShadow_vtbl")

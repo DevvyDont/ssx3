@@ -69,6 +69,8 @@ struct cOVState_TRANSPORT : public cOVState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cOVState_TRANSPORT_onWidgetMenu");
     virtual bool onGainTransition(int) __asm__("cOVState_TRANSPORT_onGainTransition__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cOVState_TRANSPORT_onMenuGainFocus");
 };
 
 CHECK_OFFSET(cOVState_TRANSPORT, mMap, 0x9C);

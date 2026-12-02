@@ -28,6 +28,8 @@ struct cFEStateNetNews : public cFEStateNet {
     virtual int onNetEvent(int msg, void* data) __asm__("cFEStateNetNews_onNetEvent");
     virtual void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetNews_fillHelpPopup");
     virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int) __asm__("cFEStateNetNews_onWidgetMenu");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void publishPresence() __asm__("cFEStateNetNews_publishPresence");
 };
 
 CHECK_SIZE(cFEStateNetNews, 0x6D0);

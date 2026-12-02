@@ -234,6 +234,9 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     virtual int handleEvent(int msg, void* pParam) __asm__("cFEStateNetAccountMem_handleEvent");
     virtual void onCreateScreen() __asm__("cFEStateNetAccountMem_onCreateScreen__FPv");
     virtual bool onGainTransition(int) __asm__("cFEStateNetAccountMem_onGainTransition__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual int isOnlineState() __asm__("func_001DE908");
+    virtual void publishPresence() __asm__("func_001DE910");
 };
 
 CHECK_OFFSET(cFEStateNetAccountMem, miResult, 0x6D0);

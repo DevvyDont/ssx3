@@ -98,6 +98,11 @@ struct cFEStateMemCard : public cFEMemCard {
     virtual void updateDone() __asm__("cFEStateMemCard_updateDone");
     virtual int onWidgetMenu(cUIMenu*, unsigned int, unsigned int) __asm__("cFEStateMemCard_onWidgetMenu__FPv");
     virtual bool onInputBegin(cUIInput*) __asm__("cFEStateMemCard_onInputBegin__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void displayStatus() __asm__("cFEStateMemCard_displayStatus");
+    virtual void hideActionButtons(bool bHide) __asm__("cFEStateMemCard_hideActionButtons");
+    virtual void onPopupEvent(cUIState* popup, unsigned int button) __asm__("cFEStateMemCard_onPopupEvent");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cFEStateMemCard_onWidgetEvent");
 };
 
 CHECK_OFFSET(cFEStateMemCard, mMissingSavedFileTypeFlags, 0x22C);

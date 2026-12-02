@@ -582,6 +582,38 @@ public:
         __asm__("cPS2GraphicsMan_ClipBoundBox");
     t4Vector projectToScreen(t4Vector* point) __asm__("cPS2GraphicsMan_projectToScreen");
     t4Vector transformByNetMatrix(t4Vector* point) __asm__("cPS2GraphicsMan_transformByNetMatrix");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void DrawFrame() __asm__("cPS2GraphicsMan_DrawFrame");
+    virtual void DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
+                                   const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass)
+        __asm__("cPS2GraphicsMan_DrawRotatedSprite");
+    virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1,
+                            const tARGB& colour)
+        __asm__("cPS2GraphicsMan_DrawSprite");
+    virtual bool GetDTV() __asm__("cPS2GraphicsMan_GetDTV__FPv");
+    virtual t4Matrix GetNetMatrix() __asm__("cPS2GraphicsMan_GetNetMatrix");
+    virtual t4Vector GetScreenCoord(const t4Vector& point) __asm__("cPS2GraphicsMan_GetScreenCoord");
+    virtual tARGB GetTexel(unsigned int textureId, float u, float v, int filter) __asm__("cPS2GraphicsMan_GetTexel");
+    virtual tRect GetViewportWindow() __asm__("cPS2GraphicsMan_GetViewportWindow");
+    virtual void Init() __asm__("cPS2GraphicsMan_Init");
+    virtual void RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter)
+        __asm__("cPS2GraphicsMan_RenderDynamicParticleEmitter1");
+    virtual void RenderIndexedTriList(int NumTris, int NumVerts, const unsigned char* Indices, const t3Vector* P,
+                                      const t2Vector* UV, const tARGB* Color, const t3Vector& Offset)
+        __asm__("cPS2GraphicsMan_RenderIndexedTriList");
+    virtual void RenderLineStrip(int numverts, const tBxVertex* verts, int isstatic)
+        __asm__("cPS2GraphicsMan_RenderLineStrip");
+    virtual void RenderModel(const tInstanceRecord* pInstance, const tMaterialBlockRecord* material,
+                             const t4Matrix& BMat, float opacity, const t4Matrix* animmats, const t4Matrix* TexMat,
+                             int flags)
+        __asm__("cPS2GraphicsMan_RenderModel");
+    // cGraphicsMan's other RenderModel, unchanged: declared again because the override above hides it (g++ 2.95 has
+    // no member using-declarations).
+    virtual void RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                             int renderFlags) __asm__("cGraphicsMan_RenderModel");
+    virtual void RenderParticleEmitter(const tParticleEmitter& emitter)
+        __asm__("cPS2GraphicsMan_RenderParticleEmitter");
+    virtual void TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle) __asm__("cPS2GraphicsMan_TakeScreenGrab");
 };
 
 // --- layout checks

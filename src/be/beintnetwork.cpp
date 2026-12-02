@@ -43,7 +43,7 @@ extern tBENetworkDB cBELibrary_networkDB;
 /**
  * Commits the network options: copies cBENetworkInterface_networkOpt into the saved copy cBELibrary_networkDB.
  */
-extern "C" void cBENetworkInterface_submit(void)
+void cBENetworkInterface::submit()
 {
     cBELibrary_networkDB = cBENetworkInterface_networkOpt;
 }
@@ -57,7 +57,7 @@ extern tBENetworkDB cBELibrary_networkDB;
 /**
  * Drops changes to the network options: copies the saved copy cBELibrary_networkDB back into cBENetworkInterface_networkOpt.
  */
-extern "C" void cBENetworkInterface_discard(void)
+void cBENetworkInterface::discard()
 {
     cBENetworkInterface_networkOpt = cBELibrary_networkDB;
 }

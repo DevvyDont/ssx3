@@ -297,6 +297,9 @@ struct cOVStateHUD1P : public cUIState {
     void renderCollectibles(char* obj, cRider* rider, int x, float animFrame)
         __asm__("cOVStateHUD1P_renderCollectibles");
     virtual int handleEvent(int msg, void* pParam) __asm__("cOVStateHUD1P_handleEvent");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onRender2D() __asm__("cOVStateHUD1P_onRender2D");
+    virtual void onUpdate() __asm__("cOVStateHUD1P_onUpdate");
 };
 
 CHECK_OFFSET(cTextureElement, mSourceShape, 0x00);

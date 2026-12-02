@@ -112,6 +112,15 @@ struct cRiderCameraTarget : public cCameraTarget {
     virtual const t4Vector& getHalfPipeNormal() const __asm__("cRiderCameraTarget_getHalfPipeNormal__FPv");
     virtual const t4Vector& getLandingNormal() const __asm__("cRiderCameraTarget_getLandingNormal__FPv");
     virtual const t4Vector& getLandingVelocity() const __asm__("cRiderCameraTarget_getLandingVelocity__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual t4Vector getFront() const __asm__("cRiderCameraTarget_getFront");
+    virtual t4Vector getLastGroundNormal() const __asm__("cRiderCameraTarget_getLastGroundNormal");
+    virtual t4Vector getNormal() const __asm__("cRiderCameraTarget_getNormal");
+    virtual t4Vector getPosition() const __asm__("cRiderCameraTarget_getPosition");
+    virtual tQuaternion getRotation() const __asm__("cRiderCameraTarget_getRotation");
+    virtual t4Vector getSide() const __asm__("cRiderCameraTarget_getSide");
+    virtual t4Vector getUp() const __asm__("cRiderCameraTarget_getUp");
+    virtual t4Vector getVelocity() const __asm__("cRiderCameraTarget_getVelocity");
 };
 
 CHECK_OFFSET(cRiderCameraTarget, Rider, 0x4);

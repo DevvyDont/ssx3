@@ -126,6 +126,8 @@ struct cSplashManager : public cObjNode {
     void ReportImpactLocal(t4Vector* impactPos, float speed) __asm__("cSplashManager_ReportImpactLocal");
     void ReportSnowfall(float intensity) __asm__("cSplashManager_ReportSnowfall");
     virtual void render() __asm__("cSplashManager_render");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void update() __asm__("cSplashManager_update");
 };
 
 CHECK_OFFSET(cSplashManager, mViewIndex, 0x010);

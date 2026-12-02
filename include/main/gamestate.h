@@ -309,6 +309,8 @@ struct cGFRidingState : public cGameState {
     cGFRidingState() __asm__("cGFRidingState_cGFRidingState");
     void* writeToReplayFrame() __asm__("cGFRidingState_writeToReplayFrame__FPv");
     void* readFromReplayFrame() __asm__("cGFRidingState_readFromReplayFrame__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void gainFocus(int startupFlag) __asm__("cGFRidingState_gainFocus");
 };
 
 CHECK_SIZE(cGFRidingState, 0x10);
@@ -370,6 +372,8 @@ struct cGFEndState : public cGameState {
     virtual void loseFocus() __asm__("cGFEndState_loseFocus__FPv");
     void* writeToReplayFrame() __asm__("cGFEndState_writeToReplayFrame__FPv");
     void* readFromReplayFrame() __asm__("cGFEndState_readFromReplayFrame__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void gainFocus(int startupFlag) __asm__("cGFEndState_gainFocus");
 };
 
 CHECK_SIZE(cGFEndState, 0x10);
@@ -397,6 +401,8 @@ struct cGFPostEventState : public cGameState {
     virtual void update() __asm__("cGFPostEventState_update");
     void* writeToReplayFrame() __asm__("cGFPostEventState_writeToReplayFrame__FPv");
     void* readFromReplayFrame() __asm__("cGFPostEventState_readFromReplayFrame__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void loseFocus() __asm__("cGFPostEventState_loseFocus");
 };
 
 CHECK_SIZE(cGFPostEventState, 0x10);
@@ -443,6 +449,8 @@ struct cGFTransportWaitState : public cGameState {
     cGFTransportWaitState() __asm__("cGFTransportWaitState_cGFTransportWaitState");
     void* writeToReplayFrame() __asm__("cGFTransportWaitState_writeToReplayFrame__FPv");
     void* readFromReplayFrame() __asm__("cGFTransportWaitState_readFromReplayFrame__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void loseFocus() __asm__("cGFTransportWaitState_loseFocus");
 };
 
 CHECK_SIZE(cGFTransportWaitState, 0x10);
@@ -504,6 +512,9 @@ struct cGFPodiumState : public cGameState {
     virtual void update() __asm__("cGFPodiumState_update");
     void* writeToReplayFrame() __asm__("cGFPodiumState_writeToReplayFrame__FPv");
     void* readFromReplayFrame() __asm__("cGFPodiumState_readFromReplayFrame__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void gainFocus(int startupFlag) __asm__("cGFPodiumState_gainFocus");
+    virtual void loseFocus() __asm__("cGFPodiumState_loseFocus");
 };
 
 CHECK_SIZE(cGFPodiumState, 0x10);
@@ -544,6 +555,8 @@ struct cGFNextHeatState : public cGameState {
     virtual void update() __asm__("cGFNextHeatState_update");
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFNextHeatState_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFNextHeatState_readFromReplayFrame");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void loseFocus() __asm__("cGFNextHeatState_loseFocus");
 };
 
 CHECK_OFFSET(cGFNextHeatState, CurrentNextHeatState, 0x10);
@@ -632,6 +645,8 @@ struct cGFSessionTeleportState : public cGameState {
     virtual void gainFocus(int startupFlag) __asm__("cGFSessionTeleportState_gainFocus");
     void* writeToReplayFrame() __asm__("cGFSessionTeleportState_writeToReplayFrame__FPv");
     void* readFromReplayFrame() __asm__("cGFSessionTeleportState_readFromReplayFrame__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void update() __asm__("cGFSessionTeleportState_update");
 };
 
 CHECK_SIZE(cGFSessionTeleportState, 0x10);
@@ -655,6 +670,9 @@ struct cGFReplayStartState : public cGameState {
     virtual ~cGFReplayStartState();   // g++'s own symbol _$_19cGFReplayStartState (the retail label renamed)
     cGFReplayStartState() __asm__("cGFReplayStartState_cGFReplayStartState");
     virtual void update() __asm__("cGFReplayStartState_update__FPv");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void gainFocus(int startupFlag) __asm__("cGFReplayStartState_gainFocus");
+    virtual void loseFocus() __asm__("cGFReplayStartState_loseFocus");
 };
 
 CHECK_SIZE(cGFReplayStartState, 0x10);

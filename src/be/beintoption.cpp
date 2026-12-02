@@ -49,7 +49,7 @@ extern sOptions_0014F2A8 cBELibrary_optionDB;
 /**
  * Commits the options: copies cBEOptionInterface_mOption (0x288 bytes) into the saved copy cBELibrary_optionDB.
  */
-extern "C" void cBEOptionInterface_submit(void)
+void cBEOptionInterface::submit()
 {
     cBELibrary_optionDB = cBEOptionInterface_mOption;
 }
@@ -64,7 +64,7 @@ extern sOptions_0014F2A8 cBELibrary_optionDB;
 /**
  * Drops option changes: copies the saved copy cBELibrary_optionDB back into cBEOptionInterface_mOption (0x288 bytes).
  */
-extern "C" void cBEOptionInterface_discard(void)
+void cBEOptionInterface::discard()
 {
     cBEOptionInterface_mOption = cBELibrary_optionDB;
 }

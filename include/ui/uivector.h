@@ -95,7 +95,7 @@ struct cUIVector : public cUIThing {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cUIVector();   // g++'s own symbol _$_9cUIVector (the retail label renamed)
-    void setColour(tARGB* colour) __asm__("cUIVector_setColour");
+    virtual void setColour(const tARGB& colour) __asm__("cUIVector_setColour");
     void* cUIVector1() __asm__("cUIVector_cUIVector1");
     virtual void setChannelData(unsigned short key, float data) __asm__("cUIVector_setChannelData");
     virtual void setChannelDataKCP(unsigned int n, short* keys) __asm__("cUIVector_setChannelDataKCP");

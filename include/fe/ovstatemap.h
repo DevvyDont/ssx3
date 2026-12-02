@@ -109,6 +109,9 @@ struct cOVState_MAP : public cOVState {
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int) __asm__("cOVState_MAP_onWidgetMenu");
     virtual void onInputAlways(cUIInput* pInput) __asm__("cOVState_MAP_onInputAlways");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_MAP_onGainFocus");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onMenuGainFocus(cUIGroup* pRootGroup) __asm__("cOVState_MAP_onMenuGainFocus");
+    virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cOVState_MAP_onWidgetCreate__FPv");
 };
 
 CHECK_OFFSET(cOVState_MAP, mbSessionUnlocked, 0x9C);

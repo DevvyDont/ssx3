@@ -211,6 +211,8 @@ struct cFEStateNet : public cUIState {
     void setLeavingOnline() __asm__("cFEStateNet_setLeavingOnline");
     void setUserPopupOpen(int value) __asm__("cFEStateNet_setUserPopupOpen");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cFEStateNet_onGainFocus");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual bool onInputBegin(cUIInput* pInput) __asm__("cFEStateNet_onInputBegin");
 };
 
 CHECK_OFFSET(cFEStateNet, mHasFocus, 0x048);

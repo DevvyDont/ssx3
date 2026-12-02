@@ -218,6 +218,8 @@ struct cKeyboardPopup : public cUIState {
     virtual int handleEvent(int msg, void* pParam) __asm__("cKeyboardPopup_handleEvent");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cKeyboardPopup_onWidgetEvent");
     virtual void onGainFocus(cUIState* pPrevState) __asm__("cKeyboardPopup_onGainFocus");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual bool onLoseTransition() __asm__("cKeyboardPopup_onLoseTransition");
 };
 
 CHECK_OFFSET(cKeyboardPopup, mpBackCompact, 0x48);

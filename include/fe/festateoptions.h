@@ -72,6 +72,8 @@ struct cFEStateOptionsController : public cFEState {
         __asm__("cFEStateOptionsController_onWidgetMenu");
     virtual int onWidgetPair(cUIPair* pair, unsigned int event) __asm__("cFEStateOptionsController_onWidgetPair");
     virtual void onDestroyScreen() __asm__("cFEStateOptionsController_onDestroyScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onLoseFocus(cUIState*) __asm__("cFEStateOptionsController_onLoseFocus");
 };
 
 CHECK_OFFSET(cFEStateOptionsController, mTimer, 0x048);

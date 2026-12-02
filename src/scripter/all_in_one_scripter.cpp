@@ -208,7 +208,7 @@ bool cScriptObject::IsInUse()
  *
  * cSSXScriptEngine replaces it with cSSXScriptEngine_OnInSeqUpdate (cSSXScriptEngine_cInSeqComm_vtbl).
  */
-extern "C" void cBXScriptEngine_OnInSeqUpdate(void) {
+void cBXScriptEngine::OnInSeqUpdate(cScriptPlayerMain*, float, float) {
 }
 
 /**
@@ -217,7 +217,7 @@ extern "C" void cBXScriptEngine_OnInSeqUpdate(void) {
  *
  * cSSXScriptEngine replaces it with cSSXScriptEngine_OnInSeqPlayStopping (cSSXScriptEngine_cInSeqComm_vtbl).
  */
-extern "C" void cBXScriptEngine_OnInSeqPlayStopping(void) {
+void cBXScriptEngine::OnInSeqPlayStopping(cScriptPlayerMain*) {
 }
 
 //100%
@@ -228,8 +228,8 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cBXScriptEngine_OnInSeqLoop);
  *
  * @return always 1
  */
-extern "C" int cBXScriptEngine_OnInSeqLoop(void) {
-    return 1;
+bool cBXScriptEngine::OnInSeqLoop(cScriptPlayerMain*) {
+    return true;
 }
 #endif
 

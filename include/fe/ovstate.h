@@ -100,24 +100,8 @@ struct cOVState : public cUIState {
     virtual void onDestroyScreen() __asm__("cOVState_onDestroyScreen");
     virtual void onUpdate() __asm__("cOVState_onUpdate");
     void MAP_onWidgetCreate() __asm__("cOVState_MAP_onWidgetCreate__FPv");
-    int PAUSE_ONLINE_ERROR_onGainTransition() __asm__("cOVState_PAUSE_ONLINE_ERROR_onGainTransition__FPv");
     void* SAVEOPTIONS_onDestroyScreen() __asm__("cOVState_SAVEOPTIONS_onDestroyScreen__FPv");
-    int AUTOSAVE_onInputBegin() __asm__("cOVState_AUTOSAVE_onInputBegin__FPv");
     void* ViewPopup_onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
-    void PEAKCHAL_RESULTS_onCreateScreen() __asm__("cOVState_PEAKCHAL_RESULTS_onCreateScreen");
-    void* PEAKCHAL_RESULTS_onUpdate() __asm__("cOVState_PEAKCHAL_RESULTS_onUpdate__FPv");
-    int PEAKCHAL_RESULTS_onInputBegin() __asm__("cOVState_PEAKCHAL_RESULTS_onInputBegin__FPv");
-    int PEAKCHAL_RESULTS_onWidgetMenu(int widget, int event) __asm__("cOVState_PEAKCHAL_RESULTS_onWidgetMenu");
-    void PEAKCHAL_RESULTS_onWidgetEvent(cUIThing* popup, int event) __asm__("cOVState_PEAKCHAL_RESULTS_onWidgetEvent");
-    void PEAKCHAL_RESULTS_onGainFocus() __asm__("cOVState_PEAKCHAL_RESULTS_onGainFocus");
-    void FREESTYLE_PREEVENT_onCreateScreen() __asm__("cOVState_FREESTYLE_PREEVENT_onCreateScreen");
-    void FREESTYLE_PREEVENT_onGainFocus() __asm__("cOVState_FREESTYLE_PREEVENT_onGainFocus");
-    void MULTI_PREEVENT_onCreateScreen() __asm__("cOVState_MULTI_PREEVENT_onCreateScreen");
-    int MULTI_PREEVENT_onGainTransition(void* msg) __asm__("cOVState_MULTI_PREEVENT_onGainTransition");
-    void MULTI_PREEVENT_onGainFocus() __asm__("cOVState_MULTI_PREEVENT_onGainFocus");
-    void MULTI_PREEVENT_onUpdate() __asm__("cOVState_MULTI_PREEVENT_onUpdate");
-    void CHALLENGE_PREEVENT_onCreateScreen() __asm__("cOVState_CHALLENGE_PREEVENT_onCreateScreen");
-    int CHALLENGE_PREEVENT_onWidgetMenu(int menu, int event) __asm__("cOVState_CHALLENGE_PREEVENT_onWidgetMenu");
     virtual void onRender2D() __asm__("cOVState_onRender2D__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_onWidgetEvent");
 };
@@ -156,6 +140,12 @@ struct cOVState_FREESTYLE_PREEVENT : public cOVState {
         __asm__("cOVState_FREESTYLE_PREEVENT_cOVState_FREESTYLE_PREEVENT");
     // g++'s own symbol _$_27cOVState_FREESTYLE_PREEVENT (the retail label renamed)
     virtual ~cOVState_FREESTYLE_PREEVENT();
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVTemplate_Simple_onWidgetEvent");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cOVTemplate_Simple_onWidgetMenu");
+    virtual void onCreateScreen() __asm__("cOVState_FREESTYLE_PREEVENT_onCreateScreen");
+    virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_FREESTYLE_PREEVENT_onGainFocus");
 };
 
 CHECK_SIZE(cOVState_FREESTYLE_PREEVENT, 0x9C);
@@ -171,6 +161,10 @@ struct cOVState_CHALLENGE_PREEVENT : public cOVState {
     virtual bool onGainTransition(int firstTime) __asm__("cOVState_CHALLENGE_PREEVENT_onGainTransition");
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
         __asm__("cOVState_CHALLENGE_PREEVENT_onWidgetEvent");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onCreateScreen() __asm__("cOVState_CHALLENGE_PREEVENT_onCreateScreen");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cOVState_CHALLENGE_PREEVENT_onWidgetMenu");
 };
 
 CHECK_SIZE(cOVState_CHALLENGE_PREEVENT, 0x9C);
@@ -182,6 +176,15 @@ struct cOVState_MULTI_PREEVENT : public cOVState {
     cOVState_MULTI_PREEVENT(cUIEngine* engine, tOVStateEnum overlayId)
         __asm__("cOVState_MULTI_PREEVENT_cOVState_MULTI_PREEVENT");
     virtual ~cOVState_MULTI_PREEVENT();   // g++'s own symbol _$_23cOVState_MULTI_PREEVENT (the retail label renamed)
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVTemplate_Simple_onWidgetEvent");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cOVTemplate_Simple_onWidgetMenu");
+    virtual void onCreateScreen() __asm__("cOVState_MULTI_PREEVENT_onCreateScreen");
+    virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_MULTI_PREEVENT_onGainFocus");
+    virtual bool onGainTransition(int bFirstTime) __asm__("cOVState_MULTI_PREEVENT_onGainTransition");
+    virtual void onLoseFocus(cUIState* pNextState) __asm__("cOVState_MULTI_PREEVENT_onLoseFocus");
+    virtual void onUpdate() __asm__("cOVState_MULTI_PREEVENT_onUpdate");
 };
 
 CHECK_SIZE(cOVState_MULTI_PREEVENT, 0x9C);
@@ -194,6 +197,15 @@ struct cOVState_PEAKCHAL_RESULTS : public cOVState {
         __asm__("cOVState_PEAKCHAL_RESULTS_cOVState_PEAKCHAL_RESULTS");
     // g++'s own symbol _$_25cOVState_PEAKCHAL_RESULTS (the retail label renamed)
     virtual ~cOVState_PEAKCHAL_RESULTS();
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onCreateScreen() __asm__("cOVState_PEAKCHAL_RESULTS_onCreateScreen");
+    virtual void onGainFocus(cUIState* pPrevState) __asm__("cOVState_PEAKCHAL_RESULTS_onGainFocus");
+    virtual bool onInputBegin(cUIInput* pInput) __asm__("cOVState_PEAKCHAL_RESULTS_onInputBegin__FPv");
+    virtual void onUpdate() __asm__("cOVState_PEAKCHAL_RESULTS_onUpdate__FPv");
+    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event)
+        __asm__("cOVState_PEAKCHAL_RESULTS_onWidgetEvent");
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cOVState_PEAKCHAL_RESULTS_onWidgetMenu");
 };
 
 CHECK_SIZE(cOVState_PEAKCHAL_RESULTS, 0x9C);

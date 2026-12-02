@@ -65,6 +65,9 @@ struct cOVState_REPLAY : public cOVState {
     virtual void onWidgetCreate(cUIThing* w) __asm__("cOVState_REPLAY_onWidgetCreate");
     virtual void onCreateScreen() __asm__("cOVState_REPLAY_onCreateScreen");
     virtual bool onInputBegin(cUIInput* basePInput) __asm__("cOVState_REPLAY_onInputBegin");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
+        __asm__("cOVState_REPLAY_onWidgetMenu");
 };
 
 CHECK_OFFSET(cOVState_REPLAY, mShowPopupMenu, 0x9C);

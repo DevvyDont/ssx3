@@ -2357,8 +2357,10 @@ int cFEPopupSelectMultiplayerMode::onWidgetMenu(cUIMenu* menu, unsigned int key,
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_getData__FPv);
 #ifdef SKIP_ASM
+signed char cFEPopupSelectMultiplayerMode_getData(void* vself) __asm__("cFEPopupSelectMultiplayerMode_getData__FPv");
+
 /**
- * Returns whether a multiplayer mode was chosen in the popup.
+ * Returns whether a multiplayer mode was chosen in the popup: its getData override (vtable slot 23, void* there).
  *
  * @return 1 after an entry was chosen (widget event 5), 0 after widget event 6 (probably cancel)
  */
@@ -9492,7 +9494,7 @@ extern char str_overlayOptpct_d[];
  * kT_HELPCongratWonChal for places 0-3, else kT_HELPSorryBeatTime or kT_HELPSorryBeatScore, hidden when the player gave
  * up; the first three overlayOpt buttons take option ids from D_0046E9B0 and the rest are hidden.
  */
-void cOVState::PEAKCHAL_RESULTS_onCreateScreen()
+void cOVState_PEAKCHAL_RESULTS::onCreateScreen()
 {
     void* engine = mpEngine;
     void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_70peakchal_results), 0);
@@ -9592,12 +9594,10 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onUpdate__FPv);
 #ifdef SKIP_ASM
 /**
  * Updates the peak challenge results overlay: runs cOVState_onUpdate (vtable entry 12).
- *
- * @return cOVState_onUpdate's result
  */
-void* cOVState::PEAKCHAL_RESULTS_onUpdate()
+void cOVState_PEAKCHAL_RESULTS::onUpdate()
 {
-    return cOVState_onUpdate(this);
+    cOVState_onUpdate(this);
 }
 #endif
 
@@ -9607,11 +9607,11 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onInputBegin__FPv);
 /**
  * Ignores input on the peak challenge results overlay (vtable entry 8, onInputBegin).
  *
- * @return 0
+ * @return false
  */
-int cOVState::PEAKCHAL_RESULTS_onInputBegin()
+bool cOVState_PEAKCHAL_RESULTS::onInputBegin(cUIInput*)
 {
-    return 0;
+    return false;
 }
 #endif
 
@@ -9625,7 +9625,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onWidgetMenu);
  * @param event   the menu event
  * @return 257 or 0
  */
-int cOVState::PEAKCHAL_RESULTS_onWidgetMenu(int widget, int event)
+int cOVState_PEAKCHAL_RESULTS::onWidgetMenu(cUIMenu* widget, unsigned int event, unsigned int)
 {
     return event == cUIMenu::kONNEXT ? 257 : 0;
 }
@@ -9645,7 +9645,7 @@ extern int cOVStateManager_mMiscData;
  * @param popup  the widget
  * @param event  the widget event
  */
-void cOVState::PEAKCHAL_RESULTS_onWidgetEvent(cUIThing* popup, int event)
+void cOVState_PEAKCHAL_RESULTS::onWidgetEvent(cUIThing* popup, unsigned int event)
 {
     if (popup != 0 && event == cUIState::kONNEXT) {
         int popupId = popup->mMiscData;
@@ -9666,7 +9666,7 @@ extern "C" void cSSXAudio_MenuSound(void*, int);
  * Plays menu sound 0xE when the peak challenge results overlay gains focus, after cUIState_onGainFocus (vtable entry
  * 6).
  */
-void cOVState::PEAKCHAL_RESULTS_onGainFocus()
+void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 {
     cUIState_onGainFocus(this);
     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);

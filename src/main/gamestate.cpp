@@ -232,7 +232,7 @@ extern cGame* cGameState_mpGame;
  * and, when no replay is playing (Replay state outside 1-9), purges the UI's normal states
  * (cUIStateStack_purgeNormalStates). Slot +0x2C (gainFocus) of cGFRidingState_vtbl.
  */
-extern "C" void cGFRidingState_gainFocus(void)
+void cGFRidingState::gainFocus(int)
 {
     cAI_setAIState(cGameState_mpGame->AI, 5);
     cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -1045,7 +1045,7 @@ extern "C" void cBXLoadIndicator_Hide(void* hud, int a);
  *
  * Calls cBXLoadIndicator_Hide(SSXApp->Game->LoadIndicator, 3).
  */
-extern "C" void cGFNextHeatState_loseFocus(void)
+void cGFNextHeatState::loseFocus()
 {
     cBXLoadIndicator_Hide(SSXApp->Game->LoadIndicator, 3);
 }
@@ -1152,7 +1152,7 @@ extern "C" void cGame_setState(void* self, int a, int b, int refresh);
  * Calls cGame_setState(SSXApp->Game, 1, 0, 0), which stores 1 and 0 in two game fields (offsets 0x210 and
  * 0x21C) and skips its refresh step.
  */
-extern "C" void cGFSessionTeleportState_update(void)
+void cGFSessionTeleportState::update()
 {
     cGame_setState(SSXApp->Game, 1, 0, 0);
 }
@@ -1670,7 +1670,7 @@ extern cGame* cGameState_mpGame;
  *
  * Slot +0x3C (loseFocus) of cGFTransportWaitState_vtbl.
  */
-extern "C" void cGFTransportWaitState_loseFocus(void)
+void cGFTransportWaitState::loseFocus()
 {
     cGameState_mpGame->AI->restart(AIS_PreRace);
 }
@@ -1944,7 +1944,7 @@ extern cGame* cGameState_mpGame;
  *
  * Slot +0x3C (loseFocus) of cGFPostEventState_vtbl.
  */
-extern "C" void cGFPostEventState_loseFocus(void)
+void cGFPostEventState::loseFocus()
 {
     cUIStateStack_purgeNormalStates(&cGameState_mpGame->UI->mStateStack);
 }
@@ -1996,7 +1996,7 @@ extern "C" void cSSXAudio_PlayCharTune(void* mgr);
  * cAudioInterface_bxAudio() returns gSSXAudio; the AI's ComputerActorsActive (+0x8C) is set to 1. On Tour's version takes
  * this and a startup flag, which the body does not use.
  */
-extern "C" void cGFPodiumState_gainFocus(void)
+void cGFPodiumState::gainFocus(int)
 {
     cSSXAudio_PlayCharTune(cAudioInterface_bxAudio());
     SSXApp->Game->AI->ComputerActorsActive = 1;
@@ -2032,7 +2032,7 @@ INCLUDE_ASM("main/gamestate", cGFPodiumState_loseFocus);
 /**
  * Leaves the podium state by turning the AI's computer actors off (ComputerActorsActive = 0).
  */
-extern "C" void cGFPodiumState_loseFocus(void)
+void cGFPodiumState::loseFocus()
 {
     SSXApp->Game->AI->ComputerActorsActive = 0;
 }
@@ -2085,7 +2085,7 @@ extern void* cWScriptMan_TheWScriptMan;
  * Starts a replay: initialises the missions and global scripts, hides the load indicator and opens the replay
  * overlay (0x11).
  */
-extern "C" void cGFReplayStartState_gainFocus(void)
+void cGFReplayStartState::gainFocus(int)
 {
     cWScriptMan_initMissions(cWScriptMan_TheWScriptMan);
     cWScriptMan_runGlobalScripts(cWScriptMan_TheWScriptMan);
@@ -2117,7 +2117,7 @@ extern void* cWScriptMan_TheWScriptMan;
  *
  * Calls cWScriptMan_purgeMissions (On Tour cWScriptMan::purgeMissions) and cWScriptMan_setupMissions() on TheWScriptMan.
  */
-extern "C" void cGFReplayStartState_loseFocus(void)
+void cGFReplayStartState::loseFocus()
 {
     cWScriptMan_purgeMissions(cWScriptMan_TheWScriptMan);
     cWScriptMan_setupMissions(cWScriptMan_TheWScriptMan);

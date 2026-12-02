@@ -80,6 +80,8 @@ struct cOVState_SAVEOPTIONS : public cFEMemCard {
     virtual void hideDeleteButton(bool on) __asm__("cOVState_SAVEOPTIONS_hideDeleteButton");
     virtual void hideMainButton(bool loadBlocked, bool on) __asm__("cOVState_SAVEOPTIONS_hideMainButton");
     virtual void onCreateScreen() __asm__("cOVState_SAVEOPTIONS_onCreateScreen");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void onDestroyScreen() __asm__("cOVState_SAVEOPTIONS_onDestroyScreen__FPv");
 };
 
 CHECK_OFFSET(cOVState_SAVEOPTIONS, mIsHidden, 0x22C);

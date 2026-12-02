@@ -123,6 +123,9 @@ struct cBENetworkInterface : public cBEInterface {
     void setOpponentAttributes(const unsigned char* attributes) __asm__("cBENetworkInterface_setOpponentAttributes");
     void setOpponentName(const char* src) __asm__("cBENetworkInterface_setOpponentName");
     void setMyName(const char* src) __asm__("cBENetworkInterface_setMyName");
+    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
+    virtual void discard() __asm__("cBENetworkInterface_discard");
+    virtual void submit() __asm__("cBENetworkInterface_submit");
 };
 
 CHECK_OFFSET(tBENetworkDB, bIsNetworkGame, 0x000);

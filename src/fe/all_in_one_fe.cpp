@@ -251,7 +251,7 @@ extern "C" void cOVState_onUpdate();
  * It fills the onUpdate slot (+0x64) of the dialog-template vtable cOVTemplate_Dialog_vtbl and of the seven dialog overlays built on
  * it (cOVState_RESTART_vtbl, cOVState_QUIT_vtbl, cOVState_RESTARTCHALLENGE_vtbl, cOVState_QUITCHALLENGE_vtbl, cOVState_QUITCOMPETITION_vtbl, cOVState_GIVEUP_vtbl, cOVState_SAVEPROMPT_vtbl).
  */
-extern "C" void cOVTemplate_Dialog_onUpdate(void) {
+void cOVTemplate_Dialog::onUpdate() {
     cOVState_onUpdate();
 }
 #endif
@@ -482,10 +482,10 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVState_ViewPopup_onLoseTransition);
 /**
  * Ends the message view popup's lose-focus transition at once.
  *
- * @return always 1 (the transition is done)
+ * @return always true (the transition is done)
  */
-extern "C" int cOVState_ViewPopup_onLoseTransition(void) {
-    return 1;
+bool cOVState_ViewPopup::onLoseTransition() {
+    return true;
 }
 #endif
 
@@ -2895,7 +2895,7 @@ cOVState_TRANSPORT::~cOVState_TRANSPORT()
 /**
  * Does nothing: the empty onMenuGainFocus (slot +0x6C) of the overlay vtable cOVState_TRANSPORT_vtbl (overlay id 33).
  */
-extern "C" void cOVState_TRANSPORT_onMenuGainFocus(void) {
+void cOVState_TRANSPORT::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
@@ -2991,7 +2991,7 @@ cOVState_MAP::~cOVState_MAP()
  * Does nothing: cOVState_MAP's empty onMenuGainFocus (slot +0x6C of cOVState_MAP_vtbl, cUIState_onMenuGainFocus in the
  * base).
  */
-extern "C" void cOVState_MAP_onMenuGainFocus(void) {
+void cOVState_MAP::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
@@ -3494,7 +3494,7 @@ cOVState_PAUSE_ONLINE_ERROR::~cOVState_PAUSE_ONLINE_ERROR()
 /**
  * Does nothing: cOVState_PAUSE_ONLINE_ERROR's empty onMenuGainFocus (slot +0x6C of cOVState_PAUSE_ONLINE_ERROR_vtbl).
  */
-extern "C" void cOVState_PAUSE_ONLINE_ERROR_onMenuGainFocus(void) {
+void cOVState_PAUSE_ONLINE_ERROR::onMenuGainFocus(cUIGroup*) {
 }
 
 //100%
@@ -3800,14 +3800,14 @@ cOVState_AUTOSAVE::~cOVState_AUTOSAVE()
  * Does nothing: cOVState_AUTOSAVE's empty onWidgetEvent (slot +0x9C of cOVState_AUTOSAVE_vtbl), replacing
  * cFEMemCard_onWidgetEvent.
  */
-extern "C" void cOVState_AUTOSAVE_onWidgetEvent(void) {
+void cOVState_AUTOSAVE::onWidgetEvent(cUIThing*, unsigned int) {
 }
 
 /**
  * Does nothing: cOVState_AUTOSAVE's empty override of cFEMemCard_hideActionButtons (slot +0x12C of
  * cOVState_AUTOSAVE_vtbl), so the autosave screen never hides or shows the action buttons.
  */
-extern "C" void cOVState_AUTOSAVE_hideActionButtons(void) {
+void cOVState_AUTOSAVE::hideActionButtons(bool) {
 }
 
 //100%
