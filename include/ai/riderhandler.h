@@ -1563,7 +1563,8 @@ public:
     float mShedAmount;                  // 0x004 (name ours) [U] cDynamicSprayFX_reset clears it; cDynamicSprayFX_updateBurst raises it on an
                                         //       impact (at most 2); cDynamicSprayFX_updateBodyShed sheds snow from the body bones while
                                         //       it is positive (alpha = it * 1.5) and lowers it
-    char unk_008[0x8];                  // 0x008
+    float unk_008;                      // 0x008 [R] the ctor stores 50.0 (no reader known)
+    int unk_00C;                        // 0x00C [R] the ctor stores 1 (no reader known)
     float mPowderLevel;                 // 0x010 (name ours) [U] cDynamicSprayFX_reset clears it; cDynamicSprayFX_updatePowderTrail moves it towards
                                         //       the surface's SnowBuildupAmount and fades the powder trail with it
     float mHeadPuffAccum;               // 0x014 (name ours) [U] cDynamicSprayFX_updateHeadPuff: grows by 18 to 24 a second while the
@@ -1670,11 +1671,18 @@ public:
     void recordBurst(t4Vector* pos, t4Vector* dir, int surfaceType, int isSlowdown, float speed)
         __asm__("cDynamicSprayFX_recordBurst");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cDynamicSprayFX() __asm__("cDynamicSprayFX_cDynamicSprayFX");
+#else
+    cDynamicSprayFX();
+#endif /* RETAIL_VTABLES */
     ~cDynamicSprayFX();
 };
 
 CHECK_OFFSET(cDynamicSprayFX, mShedAmount, 0x004);
+CHECK_OFFSET(cDynamicSprayFX, unk_008, 0x008);
+CHECK_OFFSET(cDynamicSprayFX, unk_00C, 0x00C);
 CHECK_OFFSET(cDynamicSprayFX, mPowderLevel, 0x010);
 CHECK_OFFSET(cDynamicSprayFX, mHeadPuffAccum, 0x014);
 CHECK_OFFSET(cDynamicSprayFX, mHeadPuffBlink, 0x018);
