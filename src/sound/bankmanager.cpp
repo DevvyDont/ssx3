@@ -18,6 +18,7 @@
 #include "ai/airpredictor.h"
 #include "main/game.h"
 #include "ui/uiengine.h"
+#include "ui/uistate.h"
 //100%
 INCLUDE_ASM("sound/bankmanager", cBankInstance_AllocMem);
 #ifdef SKIP_ASM
@@ -1141,8 +1142,12 @@ typedef int (*tBmSetCD48)(void*, int);
 void cSSXAudio::PlayPkTransSong()
 {
     cMusicSys* mon = this;
+#if RETAIL_VTABLES
     sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), str_pktrans, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 1);
+#else
+    mon->PlaySong(str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+#endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(mon, kSONGTAG_PkTrans);
     SetMusicState(1);
     cMusicSys_SetVolume(mon, 0x7F);
@@ -1208,8 +1213,12 @@ void cSSXAudio::PlayCharTune()
     }
     cMusicSys* mon = this;
     mSavedSongNum = mCurrentSongNum;
+#if RETAIL_VTABLES
     sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), str_chartune, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 0);
+#else
+    mon->PlaySong(str_chartune, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
+#endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(mon, kSONGTAG_CharTune);
     SetMusicState(track);
     cMusicSys_SetHoldEvents(mon, 1);
@@ -1243,8 +1252,12 @@ extern char str_Peak3_b[];
 static inline void bmLoad_CF98(cSSXAudio* self, char* name, int bank, int id)
 {
     cMusicSys& mon = *self;
+#if RETAIL_VTABLES
     sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(&mon, vt[2]), name, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(self, bank, 0), 0);
+#else
+    mon.PlaySong(name, 0xC, self->GetCurrAppliedVolumePtr(bank, 0), 0);
+#endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(&mon, id);
 }
 
@@ -1314,8 +1327,12 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
         cMusicSys_SetVolume(mon, 0x7F);
         return;
     }
+#if RETAIL_VTABLES
     sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), 0, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 0);
+#else
+    mon->PlaySong(0, 0xC, GetCurrAppliedVolumePtr(1, 0), 0);
+#endif /* RETAIL_VTABLES */
     mLastPlaylistSong = mCurrentSongNum;
     mSongAnnounceNum = mon->GetCurrentSongSedValue();
     cMusicSys_SetVolumeEnabled(mon, 1);
@@ -1780,8 +1797,12 @@ typedef int (*tBmSetE100)(void*, int);
 static inline void bmLoad_E100(cSSXAudio* self, char* bank, int n)
 {
     cMusicSys& mon = *self;
+#if RETAIL_VTABLES
     sBmVtE100* vt = (sBmVtE100*)VPTR_AT(self, SSXAUDIO_MUSICSYS_VPTR);
     ((tBmLoadE100)vt[2].fn)(vthis(&mon, vt[2]), bank, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(self, 1, 0), 0);
+#else
+    mon.PlaySong(bank, 0xC, self->GetCurrAppliedVolumePtr(1, 0), 0);
+#endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(&mon, n);
 }
 
@@ -2176,9 +2197,13 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                     if (cSSXAudio_IsScriptedDJLinePlaying(((char*)this)) == 0) {
                         cSpeechSys_PurgeInstance(static_cast<cSpeechSys*>(this), 0);
                     }
+#if RETAIL_VTABLES
                     sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                     ((tBmLoadE8C0)vt[2].fn)(vthis(mon2, vt[2]), str_pktrans, 0xC,
                                             cSSXAudio_GetCurrAppliedVolumePtr(((char*)this), 1, 0), 1);
+#else
+                    mon2->PlaySong(str_pktrans, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+#endif /* RETAIL_VTABLES */
                     cMusicSys_SetSongTag(mon2, kSONGTAG_PkTrans);
                     if (cSSXAudio_GetLocationPeakBit(((char*)this), mTransportTrack) == kPEAKBIT_Peak2) {
                         SetMusicState(2);
@@ -2192,8 +2217,12 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                 RefreshPeakAmbience(mTransportTrack);
                 // SetMusicState(0x1E) by hand: as the real call (through mon or this) g++ allocates this branch's
                 // registers differently from retail; the other SetMusicState calls here are real.
+#if RETAIL_VTABLES
                 sBmVtE8C0* vt = (sBmVtE8C0*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
                 ((tBmSetE8C0)vt[4].fn)(vthis(mon, vt[4]), 0x1E);
+#else
+                mon->SetMusicState(30);
+#endif /* RETAIL_VTABLES */
             }
             mRaceMusicOn = 1;
         }
@@ -2464,40 +2493,10 @@ int cSSXAudio::SetMusicState(int code)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlaySong);
 #ifdef SKIP_ASM
-class cUiObj_F478 {
-public:
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual int handleEvent(int a, int b);
-};
-
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_hud_f[];
 extern "C" float cSSXAudio_GetCurrAppliedVolume(void* self, int a, int b);
-extern "C" cUiObj_F478* cUIStateStack_findState(void* list, int hash);
+extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 
 /**
  * cSSXAudio's override of cMusicSys virtual slot 2: plays the song (cMusicSys_PlaySong), then refreshes the HUD.
@@ -2507,10 +2506,10 @@ extern "C" cUiObj_F478* cUIStateStack_findState(void* list, int hash);
  *
  * @param songName       the song (section) name, or 0 for the current song (as cMusicSys::PlaySong)
  * @param bankIndex      the cBankManager bank for its loop overlay
- * @param volumeControl  the volume control (float*)
+ * @param volumeControl  the volume control
  * @param syncLoad       nonzero to load and open the streams at once
  */
-void cSSXAudio::PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad)
+void cSSXAudio::PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
 {
     cMusicSys::PlaySong(songName, bankIndex, volumeControl, syncLoad);
     if (cSSXAudio_GetCurrAppliedVolume(this, 1, 0) > 0.0f) {
@@ -2520,9 +2519,9 @@ void cSSXAudio::PlaySong(int songName, int bankIndex, int volumeControl, int syn
             if (ui != 0) {
                 cUIStateStack* list = &ui->mStateStack;
                 if (list != 0) {
-                    cUiObj_F478* obj = cUIStateStack_findState(list, GetHashValue32(str_hud_f));
-                    if (obj != 0) {
-                        obj->handleEvent(5, 0);
+                    cUIState* hud = cUIStateStack_findState(list, GetHashValue32(str_hud_f));
+                    if (hud != 0) {
+                        hud->handleEvent(5, 0);
                     }
                 }
             }
@@ -2859,8 +2858,12 @@ typedef int (*tBmSetFC58)(void*, int);
 void cSSXAudio::PlayCharSelSong()
 {
     cMusicSys* mon = this;
+#if RETAIL_VTABLES
     sBmVtFC58* vt = (sBmVtFC58*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadFC58)vt[2].fn)(vthis(mon, vt[2]), str_charsel, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 1);
+#else
+    mon->PlaySong(str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+#endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(mon, kSONGTAG_CharSel);
     SetMusicState(mFrontEndMusicMode);
 }

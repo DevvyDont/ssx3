@@ -161,7 +161,9 @@ struct cCrowdSys : cMidiSys {
     ~cCrowdSys();     // overrides the virtual-base dtors (cCrowdSys_cSoundSys_vtbl, cCrowdSys_cBankManager_vtbl slot 1)
 
     // The virtual cCrowdSys adds in its slot 2 (cCrowdSys_vtbl: pure; cSSXAudio_vtbl: cSSXAudio_GetTrickPowerLevel).
-    virtual int GetTrickPowerLevel(int which) = 0;   // 2
+    // [U] cCrowdInstance_Update passes its view and its cheer pitch / volume scales (4.12 fixed point, 0x1000 = 1.0)
+    // for the override to adjust; cSSXAudio's leaves them as they are.
+    virtual int GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale) = 0;   // 2
 
     // Methods bound to their retail symbols by asm labels.
     tCrowdData* CROWD_GetData(int i) __asm__("cCrowdSys_CROWD_GetData");

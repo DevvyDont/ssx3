@@ -24,6 +24,7 @@
 #include "vtable.h"
 #include "sound/streamsys.h"   // the virtual base
 struct cSpeechInstance;  // sound/speechinstance.h
+struct cRider;           // ai/rider.h
 
 // One pending speech request (0x20; our name). [U] cSpeechSys_AddRequest adds one (timer 180 frames; refreshes a match),
 // cSpeechSys_AgeRequests counts timers down, cSpeechSys_ApplyRequest applies a matching request to its speech instance
@@ -33,7 +34,8 @@ struct tSpeechRequest { // member names are ours, from use
     int timer;      // 0x04 [U] cSpeechSys_AddRequest 180; cSpeechSys_AgeRequests decrements, frees at 0
     int instance;   // 0x08 [U] speech instance index (0..1) the request is for (cSpeechSys_AddRequest/cSpeechSys_ApplyRequest match on it)
     int id;         // 0x0C [U] request key (matched with instance)
-    void* object;   // 0x10 [U] cSpeechSys_ApplyRequest calls its virtual slots (object + 0x6C0) and reads object + 0x870
+    cRider* object; // 0x10 [U] the rider the speech is for (every AddRequest caller passes one); ApplyRequest reads
+                    //      its getPosition(), isHuman() and mViewIndex
     int userInfo;   // 0x14 (name ours) [U] cSpeechSys_AddRequest stores its identity argument; cSpeechSys_ApplyRequest
                     //      -> instance mUserInfo
     float radius;   // 0x18 (name ours) [U] cSpeechSys_AddRequest stores its request value; cSpeechSys_ApplyRequest
@@ -100,7 +102,7 @@ struct cSpeechSys : virtual cStreamSys {
     void ReleaseHoldCallback() __asm__("cSpeechSys_ReleaseHoldCallback");
     int ApplyVolumeCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ApplyVolumeCallback");
     int PollStreamCallback(cMonitorInstance* msg) __asm__("cSpeechSys_PollStreamCallback");
-    bool AddRequest(int instIndex, int requestId, void* object, int identity, void (*callback)(int), int refresh,
+    bool AddRequest(int instIndex, int requestId, cRider* object, int identity, void (*callback)(int), int refresh,
                     float requestValue) __asm__("cSpeechSys_AddRequest");
     bool ApplyRequest(int id, int key) __asm__("cSpeechSys_ApplyRequest");
     void ClearRequests() __asm__("cSpeechSys_ClearRequests");

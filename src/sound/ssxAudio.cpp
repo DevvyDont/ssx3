@@ -1083,9 +1083,13 @@ void cSSXAudio::FrontEndLoad()
     }
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
     cMusicSys* mon = this;
+#if RETAIL_VTABLES
     sSaVt5FB0* vt = (sSaVt5FB0*)VPTR_AT(this, SSXAUDIO_MUSICSYS_VPTR);
     void* thisp = vthis(mon, vt[2]);
     vt[2].fn(thisp, str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+#else
+    mon->PlaySong(str_charsel, 0xC, GetCurrAppliedVolumePtr(1, 0), 1);
+#endif /* RETAIL_VTABLES */
     cMusicSys_SetSongTag(mon, 301);
     mFrontEndMusicMode = 10;
     mFrontEndRadioModeID = mRadioModeID;
@@ -1288,17 +1292,6 @@ static inline int sa_state_867E8()
     return cBENewRaceInterface_newRace.cGamePath;
 }
 
-class cSSXAudio_InGameInit_cObj {
-public:
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void v3();
-    virtual void v4();
-    virtual void v5();
-    virtual int getAIIndex();
-};
-
 /**
  * Sets up the in-game audio when a race gains focus: music playlist, radio mode, world-painter queries and levels.
  *
@@ -1357,7 +1350,7 @@ void cSSXAudio::InGameInit()
         do {
             void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
             cRider* playerRider = ((cAI*)cAudioInterface_getAI())->Riders[0];
-            *firstTimeFlag = cBENewPlayerInterface_isFirstTimeOnTrack(iface, ((cSSXAudio_InGameInit_cObj*)(&VPTR_AT(playerRider, sizeof(cRiderState))))->getAIIndex(), i);
+            *firstTimeFlag = cBENewPlayerInterface_isFirstTimeOnTrack(iface, playerRider->getAIIndex(), i);
             i++;
             firstTimeFlag++;
         } while (i < kMAX_LOCATIONS);

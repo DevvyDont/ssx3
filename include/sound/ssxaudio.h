@@ -819,7 +819,8 @@ struct cSSXAudio : cController {
     void EndReplayMusic() __asm__("cSSXAudio_EndReplayMusic");
     void SendMusicEvent(int code) __asm__("cSSXAudio_SendMusicEvent");
     int SetMusicState(int code) __asm__("cSSXAudio_SetMusicState");
-    void PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad) __asm__("cSSXAudio_PlaySong");
+    void PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
+        __asm__("cSSXAudio_PlaySong");
     void StopRadioSong() __asm__("cSSXAudio_StopRadioSong");
     void SetTransportTrack(int id) __asm__("cSSXAudio_SetTransportTrack");
     void EnterMapScreen() __asm__("cSSXAudio_EnterMapScreen");
@@ -831,7 +832,7 @@ struct cSSXAudio : cController {
     void RestartMusicAfterMap() __asm__("cSSXAudio_RestartMusicAfterMap");
     void* StopSong() __asm__("cSSXAudio_StopSong__FPv");
     void PlayCharSelSong() __asm__("cSSXAudio_PlayCharSelSong");
-    int GetTrickPowerLevel(int which) __asm__("cSSXAudio_GetTrickPowerLevel");
+    int GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale) __asm__("cSSXAudio_GetTrickPowerLevel");
     void StopRiderLoops() __asm__("cSSXAudio_StopRiderLoops");
     void OpenSpeechLanguage(int restart) __asm__("cSSXAudio_OpenSpeechLanguage");
     int GetLastSpeechVolumeID(int instanceIndex) __asm__("cSSXAudio_GetLastSpeechVolumeID");

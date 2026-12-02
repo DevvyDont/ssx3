@@ -484,9 +484,11 @@ cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetF
  * below 0.25, 1 below 0.5 and 2 otherwise; every other case returns 3. Virtual slot 2 of cSSXAudio_vtbl.
  *
  * @param which  the view index (also indexes mCurTrickPower)
+ * @param pitchScale  the caller's cheer pitch scale (cCrowdInstance_Update); not changed here
+ * @param volumeScale  the caller's cheer volume scale; not changed here
  * @return 0, 1 or 2 by trick power, or 3
  */
-int cSSXAudio::GetTrickPowerLevel(int which)
+int cSSXAudio::GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale)
 {
     int result = 3;
     cRider* rider = cSSXAudio_GetFocusRider_p(this, which);
@@ -5452,20 +5454,6 @@ extern "C" bool cSSXAudio_IsRaceEvent(void* self);
 extern "C" int cSSXAudio_IsSlopestyleEvent(cSSXAudio* self);
 extern "C" void cSSXAudio_PlayHistoryUpdateTime(cSSXAudio* self, int a, int b, int c);
 
-struct sSs7B0PreC { char pad[0xC]; };
-class sSs7B0Self : public sSs7B0PreC {
-public:
-    virtual void SFX_Play2D(int bank, int patch); // slot 1: cSSXAudio_SFX_Play2D
-};
-struct sSs7B0Pre118 { char pad[0x5440]; };
-class sSs7B0Obj : public sSs7B0Pre118 {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void SetMusicState(int state); // slot 4: cSSXAudio's override cSSXAudio_SetMusicState sets the music state
-};
-
 static inline int snd7B0Add(void* vself, int a, int b)
 {
     cSSXAudio* self = (cSSXAudio*)vself;
@@ -5508,7 +5496,7 @@ static inline int snd7B0Add(void* vself, int a, int b)
  * Plays the start-gate drop and starts the race's music and opening DJ line.
  *
  * Calls cMusicSys_ResumeSong on the music system and cSSXAudio_ResetLastMusicState (mLastMusicState = -1), stores the cAI's AITick in
- * mGruntCycle and plays bank 0, patch 98 through this object's vtable slot 1; when not replaying also bank 0, patch 94
+ * mGruntCycle and plays bank 0, patch 98 (SFX_Play2D, virtual slot 1); when not replaying also bank 0, patch 94
  * at volume 127 with the volume control cSSXAudio_GetCurrAppliedVolumePtr(vself, 9, 0). With mRaceMusicOn set the music
  * system's vtable slot 4 gets 0. Unless play-history event 0 is live: in the game paths kGAMEPATH_SINGLEEVENT and
  * kGAMEPATH_MULTIPLAYER (newRace.cGamePath) cSSXAudio_StartDJIntro; otherwise on the last heat (cGameModeMan bIsLastHeat)
@@ -5526,7 +5514,7 @@ void cSSXAudio::CountdownGateDrop()
     cMusicSys_ResumeSong_C7B0(static_cast<cMusicSys*>(this));
     cSSXAudio_ResetLastMusicState_C7B0(this);
     base->mGruntCycle = cAudioInterface_getGame()->AI->AITick;
-    ((sSs7B0Self*)this)->SFX_Play2D(0, 98);
+    SFX_Play2D(0, 98);
     if (cSSXAudio_ReplayMode(this) == 0) {
         snd7B0Add(this, 0, 94);
     }
@@ -11014,7 +11002,6 @@ struct sCrowdVoice {
     char pad0[0x64];
     int vol;                 // 0x64
 };
-struct sCrowdVt4E88 { short delta; short index; int (*fn)(void*, int, int*, int*); };
 extern "C" int tCrowdEventData_GetRandomSample(sSndRandList* list);
 
 // cCrowdInstance_Update is declared with a void* parameter further down (the crowd update loop).
@@ -11028,7 +11015,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self) __asm__("cCrowdInstance_Update");
  * loudness; otherwise each used loop follows its own. A loop whose voice is gone is restarted (bank mCrowdBank, its
  * sampleID, the vol control mpVolControl, viewport mViewPort, callback cCrowdSys_LoopPitchCallback); a live one just
  * gets the volume.
- * When a cheer is wanted (mCheerState), the crowd system's vtable slot 2 (in cSSXAudio cSSXAudio_GetTrickPowerLevel) gives the
+ * When a cheer is wanted (mCheerState), the crowd system's GetTrickPowerLevel (virtual slot 2, cSSXAudio's) gives the
  * anticipation intensity 0..2 or 3 (none); 1 and 2 are kept in mCurrentCheer, and state 1 with an intensity starts a
  * random ANTICIPATE sample of it (cMidiSys_OpenMidiOpts / cMidiSys_PlayMidi) at the averaged position, moving to state 2. A cheer
  * voice that has ended is stopped (cCrowdInstance_StopCheer) and mCurrentCheer cleared; a live one gets the loudness. The loudness
@@ -11206,8 +11193,7 @@ void cCrowdInstance_Update_c(sCrowd4E88* self)
     int outB = 0x1000;
     if (self->state != 0) {
         cCrowdSys* sys = gpCrowdSys;
-        sCrowdVt4E88* vt = (sCrowdVt4E88*)VPTR_AT(sys, BANKSYS_VPTR);
-        int anticipateLevel = vt[2].fn(vthis(sys, vt[2]), self->mViewPort, &outA, &outB);
+        int anticipateLevel = sys->GetTrickPowerLevel(self->mViewPort, &outA, &outB);
         if (anticipateLevel == 1 || anticipateLevel == 2) {
             self->mCurrentCheer = anticipateLevel;
         }

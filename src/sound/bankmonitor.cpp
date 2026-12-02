@@ -9,6 +9,7 @@
 #include "sound/soundsys.h"
 #if !RETAIL_VTABLES
 #include "sound/fileparser.h"   // host build: cMusicSys's constructor reads music.inf with a FileParser
+#include "ai/rider.h"           // host build: cSpeechSys::ApplyRequest reads the request's rider
 #endif /* !RETAIL_VTABLES */
 #include "sound/ps2soundman.h"
 #include "sound/bankmonitor.h"
@@ -2870,21 +2871,12 @@ extern "C" int cSpeechInstance_CanTakeSpeech(cSpeechInstance* p);
 extern "C" int SPCH_startNextRequest(int channel);
 extern "C" void* SPCH_updateChannel(int channel);
 
-class cSpeechInstance_Update_cObj {
-public:
-    char data[0x1BC];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void OnReadyForSpeech();  // slot 4 (name ours): cSSXAudio fills it with cSSXAudio_PlayPendingDJLine, which plays
-                                      // the most urgent pending DJ line
-};
-
 /**
  * Per-frame update of one speech instance: lets the speech driver start or advance speech on channel i.
  *
- * When the stream can take speech (cSpeechInstance_CanTakeSpeech): with mReadyForSpeech set it calls cSpeechSys's virtual slot 4 (on
- * cSpeechSys_instance) and then the driver's SPCH_startNextRequest(i), clearing mReadyForSpeech when that returns nonzero; with
+ * When the stream can take speech (cSpeechInstance_CanTakeSpeech): with mReadyForSpeech set it calls
+ * cSpeechSys_instance->PlayPendingDJLine() (virtual slot 4; cSSXAudio's plays the most urgent pending DJ line) and then
+ * the driver's SPCH_startNextRequest(i), clearing mReadyForSpeech when that returns nonzero; with
  * mReadyForSpeech clear it calls SPCH_updateChannel(i) and sets mReadyForSpeech. When the stream is busy it sets
  * mReadyForSpeech. Called by cSpeechSys_Update for both instances.
  *
@@ -2894,7 +2886,7 @@ void cSpeechInstance::Update(int i)
 {
     if (CanTakeSpeech() != 0) {
         if (mReadyForSpeech != 0) {
-            ((cSpeechInstance_Update_cObj*)cSpeechSys_instance)->OnReadyForSpeech();
+            cSpeechSys_instance->PlayPendingDJLine();
             if (SPCH_startNextRequest(i) != 0) {
                 mReadyForSpeech = 0;
             }
@@ -4025,7 +4017,7 @@ enum { kNoFreeRequest = -1 };
  * @param requestValue  a float stored in the request
  * @return true when added or refreshed, false otherwise
  */
-bool cSpeechSys::AddRequest(int instIndex, int requestId, void* object, int identity, void (*callback)(int),
+bool cSpeechSys::AddRequest(int instIndex, int requestId, cRider* object, int identity, void (*callback)(int),
                             int refresh, float requestValue)
 {
     int freeIdx = kNoFreeRequest;
@@ -4105,9 +4097,16 @@ bool cSpeechSys::ApplyRequest(int id, int key)
             int slotEightValue = 0;
             int z = -1;
             if (mRequest[j].object != 0) {
+#if RETAIL_VTABLES
                 slotFiveValue = ((cBMVoice_1520*)((sBMObj_1520*)mRequest[j].object)->voice)->getPosition();
                 slotEightValue = ((cBMVoice_1520*)((sBMObj_1520*)mRequest[j].object)->voice)->isHuman();
                 z = ((sBMObj_1520*)mRequest[j].object)->z;
+#else
+                cRider* rider = mRequest[j].object;
+                slotFiveValue = (int)rider->getPosition();
+                slotEightValue = rider->isHuman();
+                z = rider->mViewIndex;
+#endif /* RETAIL_VTABLES */
             }
             mSpeechInstance[id]->mPosition = slotFiveValue;
             mSpeechInstance[id]->mIsHuman = slotEightValue;
@@ -5605,10 +5604,10 @@ extern "C" void cMusicSys_StartSong(cMusicSys* self, int a1, int a2, int a3);
  *
  * @param songName  the song (section) name, or 0 for mCurrentSongNum
  * @param bankIndex  the cBankManager bank for its loop overlay
- * @param volumeControl  the volume control (float*)
+ * @param volumeControl  the volume control
  * @param syncLoad  nonzero to load and open the streams at once
  */
-void cMusicSys::PlaySong(int songName, int bankIndex, int volumeControl, int syncLoad)
+void cMusicSys::PlaySong(const char* songName, int bankIndex, float* volumeControl, int syncLoad)
 {
     cBankManager& bankManager = *static_cast<cStreamSys*>(this);
     cBankMonitor& playOpts = bankManager;
@@ -5633,7 +5632,7 @@ void cMusicSys::PlaySong(int songName, int bankIndex, int volumeControl, int syn
     playOpts.mMapToMaxVol[bankManager.mInst] = 0x7F;
     playOpts.mCloseOnEnd[bankManager.mInst] = 1;
     cBankManager& volManager = *static_cast<cStreamSys*>(this);
-    volManager.mVolControl[volManager.mInst] = (float*)volumeControl;
+    volManager.mVolControl[volManager.mInst] = volumeControl;
     StartSong(songName, bankIndex, syncLoad);
     cBankManager& popManager = *static_cast<cStreamSys*>(this);
     popManager.mInst--;
@@ -5689,7 +5688,7 @@ static inline float bmMax3838(float a, float b)
  * @param bankIndex  the cBankManager bank for its loop overlay
  * @param syncLoad  nonzero to load synchronously
  */
-void cMusicSys::StartSong(int songName, int bankIndex, int syncLoad)
+void cMusicSys::StartSong(const char* songName, int bankIndex, int syncLoad)
 {
     cBankManager* bankManager;
     cBankMonitor* sub;
@@ -5727,7 +5726,7 @@ void cMusicSys::StartSong(int songName, int bankIndex, int syncLoad)
             idx--;
         }
         mCurrentSongNum = idx;
-        name = songName;
+        name = (int)songName;
         base = (int)static_cast<cBankMonitor*>(this);
         mSongInstance = (cSongInstance*)cSongInstance_Create((int)mBasePath, name, (int)mSongConfig[idx],
                                                             base, baseVol, (int)pf, bankIndex, syncLoad);
@@ -6435,25 +6434,16 @@ void cMusicSys::CancelOverlay()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_OverlayBeatCallback);
 #ifdef SKIP_ASM
-class cMusicSys_OverlayBeatCallback_cObj {
-public:
-    int unk0;
-    void* entries[(0x5440 - 4) / 4];
-    // vptr at 0x5440; slot N at vtable offset N*8
-    virtual int PlayNextPhrase(int monitorInst);  // slot 1 (name ours): cSSXAudio's is cSSXAudio_PlayLoopBeat, which
-                                                  // plays the next loop-bank phrase
-};
-
 /**
- * Monitor callback: calls cMusicSys's virtual slot 1 with the monitor instance.
+ * Monitor callback: hands the beat cue to PlayLoopBeat (cMusicSys's virtual slot 1).
  *
- * On gSSXAudio the slot is cSSXAudio_PlayLoopBeat, which plays the next loop-bank phrase.
+ * On gSSXAudio that is cSSXAudio_PlayLoopBeat, which plays the next loop-bank phrase.
  *
- * @param monitorInst  the cMonitorInstance
+ * @param cue  the monitor instance that fired
  */
-void cMusicSys::OverlayBeatCallback(int monitorInst)
+void cMusicSys::OverlayBeatCallback(cMonitorInstance* cue)
 {
-    ((cMusicSys_OverlayBeatCallback_cObj*)this)->PlayNextPhrase(monitorInst);
+    PlayLoopBeat(cue);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name

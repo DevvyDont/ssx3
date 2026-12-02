@@ -102,7 +102,7 @@ struct cMusicSys : virtual cStreamSys {
     // The virtuals in cMusicSys_vtbl's slot order (slot 1 is pure here; cSSXAudio_cMusicSys_vtbl:
     // cSSXAudio_PlayLoopBeat).
     virtual int PlayLoopBeat(cMonitorInstance* cue) = 0;                                                       // 1
-    virtual void PlaySong(int songName, int bankIndex, int volumeControl,
+    virtual void PlaySong(const char* songName, int bankIndex, float* volumeControl,
             int syncLoad) __asm__("cMusicSys_PlaySong"); // 2
     virtual void SendMusicEvent(int musicEvent) __asm__("cMusicSys_SendMusicEvent");                           // 3
     virtual int SetMusicState(int musicState) __asm__("cMusicSys_SetMusicState");                              // 4
@@ -126,7 +126,7 @@ struct cMusicSys : virtual cStreamSys {
     char* GetMPFFile() __asm__("cMusicSys_GetMPFFile__FPv");
     void clearSongPlaying() __asm__("cMusicSys_clearSongPlaying");
     int getMusicState() __asm__("cMusicSys_getMusicState");
-    void StartSong(int songName, int bankIndex, int syncLoad) __asm__("cMusicSys_StartSong");
+    void StartSong(const char* songName, int bankIndex, int syncLoad) __asm__("cMusicSys_StartSong");
     void PreviewSong(int songNum) __asm__("cMusicSys_PreviewSong");
     char* GetSongTitle(int songNum) __asm__("cMusicSys_GetSongTitle");
     char* GetSongArtist(int songNum) __asm__("cMusicSys_GetSongArtist");
@@ -151,7 +151,7 @@ struct cMusicSys : virtual cStreamSys {
     void LoadRandomLoopBank() __asm__("cMusicSys_LoadRandomLoopBank");
     void ArmOverlay() __asm__("cMusicSys_ArmOverlay");
     void CancelOverlay() __asm__("cMusicSys_CancelOverlay");
-    void OverlayBeatCallback(int monitorInst) __asm__("cMusicSys_OverlayBeatCallback");
+    void OverlayBeatCallback(cMonitorInstance* cue) __asm__("cMusicSys_OverlayBeatCallback");
     void ArmBeatCallback(cSongInstance* ent) __asm__("cMusicSys_ArmBeatCallback");
     int StartOverlay() __asm__("cMusicSys_StartOverlay");
     void RequestOverlay() __asm__("cMusicSys_RequestOverlay");
