@@ -130,7 +130,7 @@ struct cUITemplate_MAP {
     void setupMapPic() __asm__("cUITemplate_MAP_setupMapPic");
     void setupPopup() __asm__("cUITemplate_MAP_setupPopup");
     void setupPeakInfo() __asm__("cUITemplate_MAP_setupPeakInfo");
-    int getMedalStr(int peak) __asm__("cUITemplate_MAP_getMedalStr");
+    unsigned short* getMedalStr(int peak) __asm__("cUITemplate_MAP_getMedalStr");
     void setupPeakGoals() __asm__("cUITemplate_MAP_setupPeakGoals");
     void showEventPath(char* name) __asm__("cUITemplate_MAP_showEventPath");
     void setWidgetHiliteColor(cUIText* obj, int on) __asm__("cUITemplate_MAP_setWidgetHiliteColor");

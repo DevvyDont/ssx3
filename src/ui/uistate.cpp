@@ -276,56 +276,18 @@ extern "C" void cUIStateStack_setVisibleToChain(void* self, void* st, int a2, in
 extern "C" void cListNode_removeFromList(void* self);
 extern "C" void* cUIStateStack_getCurrentState(void* self);
 
-struct cUIStateStack_updateLoop_sFlags {
-    unsigned int b0 : 1;
-    unsigned int cnt : 2;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int id : 6;
-};
-
-struct cUIStateStack_updateLoop_sVEntry {
-    short delta;
-    short index;
-    int (*fn)(void*, ...);
-};
-
-struct cUIStateStack_updateLoop_node {
-    cUIStateStack_updateLoop_sVEntry* pad0;
-    cUIStateStack_updateLoop_node* next; // 0x4
-    cUIStateStack_updateLoop_sVEntry* vt; // 0x8
-    char padC[0x1C - 0xC];
-    union {
-        int flags; // 0x1C
-        cUIStateStack_updateLoop_sFlags bits;
-    };
-    cUIStateStack_updateLoop_node* owner; // 0x20
-};
-
-struct cUIStateStack_updateLoop_sVEntryV {
-    short delta;
-    short index;
-    void (*fn)(void*, ...);
-};
-
-// g++ 2.95 virtual call through a {delta, index, fn} vtable entry; the V form discards the result.
-#define VCALL_ECB0(n, i, args...) (n)->vt[i].fn((char*)(n) + (n)->vt[i].delta , ## args)
-#define VCALLV_ECB0(n, i, args...) ((cUIStateStack_updateLoop_sVEntryV*)(n)->vt)[i].fn((char*)(n) + (n)->vt[i].delta , ## args)
-
 /**
  * Runs one pass of the UI state life cycle over the enabled states of a state stack's main list.
  *
- * By mode (cUIState::tUIStateMode, attribute bits 8..13): kPENDINGCREATE calls virtual slot 4 and becomes
+ * By mode (cUIState::tUIStateMode, attribute bits 8..13): kPENDINGCREATE calls onCreateScreen and becomes
  * kGAINTRANSITION (a popup also shows its parent chain with cUIStateStack_setVisibleToChain and sends the parent
- * kONPOPUPCREATE through slot 17); kGAINTRANSITION waits for slot 7 (passed the first-time bit) to return nonzero, then
- * kGAINFOCUS; kGAINFOCUS calls slot 6 and becomes kUPDATE; kUPDATE calls slot 12 each pass; kLOSETRANSITION waits for
- * slot 10, then kLOSEFOCUS; kLOSEFOCUS calls slots 11 and 5, becomes kNOFOCUS and is disabled. A closing popup is
+ * kONPOPUPCREATE through onPopupEvent); kGAINTRANSITION waits for onGainTransition (passed the first-time bit) to
+ * return true, then kGAINFOCUS; kGAINFOCUS calls onGainFocus and becomes kUPDATE; kUPDATE calls onUpdate each pass;
+ * kLOSETRANSITION waits for onLoseTransition, then kLOSEFOCUS; kLOSEFOCUS calls onLoseFocus and onDestroyScreen,
+ * becomes kNOFOCUS and is disabled. A closing popup is
  * marked pending delete, lowers its parent's popup count (re-enabling the parent at 0) and sends it kONPOPUPDESTROY;
  * but when a kPENDINGNEXT state exists (checked unless the push-check bit 14 is set) it only hides its parent chain. A
- * pending-delete state is unlinked and deleted (slot 1 with 3), others are hidden. When nothing is current afterwards,
+ * pending-delete state is unlinked and deleted, others are hidden. When nothing is current afterwards,
  * a kPENDINGNEXT state (or else a kNOFOCUS one) is enabled with cUIStateStack_enableState. Changed states run
  * cUIState_updateScreens.
  *
@@ -335,90 +297,90 @@ int cUIStateStack::updateLoop()
 {
     int popped = 0;
     int any = 0;
-    cUIStateStack_updateLoop_node* n = (cUIStateStack_updateLoop_node*)cList_first((cList*)this);
+    cUIState* n = (cUIState*)cList_first((cList*)this);
     if (n != 0) {
         while (!cListNode_isSentinel((cListNode*)n)) {
-            cUIStateStack_updateLoop_node* next = n->next;
-            if ((n->flags >> 5) & 1) {
-                switch ((signed char)n->bits.id) {
+            cUIState* next = (cUIState*)n->mpNext;
+            if ((n->mAttrState >> 5) & 1) {
+                switch ((signed char)n->mAttrBits.mMode) {
                 case cUIState::kPENDINGCREATE:
                     any = 1;
-                    VCALLV_ECB0(n, 4);
-                    n->bits.id = cUIState::kGAINTRANSITION;
+                    n->onCreateScreen();
+                    n->mAttrBits.mMode = cUIState::kGAINTRANSITION;
                     cUIState_updateScreens(n);
-                    if (n->flags & 1) {
-                        cUIStateStack_updateLoop_node* o = n->owner;
-                        if (o != 0) {
-                            cUIStateStack_setVisibleToChain(this, o, 1, 1);
-                            VCALLV_ECB0(o, 17, n, cUIState::kONPOPUPCREATE);
+                    if (n->mAttrState & 1) {
+                        cUIState* parent = n->mpParentState;
+                        if (parent != 0) {
+                            cUIStateStack_setVisibleToChain(this, parent, 1, 1);
+                            parent->onPopupEvent(n, cUIState::kONPOPUPCREATE);
                         }
                     }
                 case cUIState::kGAINTRANSITION:
-                    if (VCALL_ECB0(n, 7, (n->flags >> 4) & 1)) {
-                        n->bits.id = cUIState::kGAINFOCUS;
+                    if (n->onGainTransition((n->mAttrState >> 4) & 1)) {
+                        n->mAttrBits.mMode = cUIState::kGAINFOCUS;
                     }
-                    n->bits.b4 = 0;
+                    n->mAttrBits.mFirstTime = 0;
                     cUIState_updateScreens(n);
                     break;
                 case cUIState::kGAINFOCUS:
-                    if ((n->flags >> 4) & 1) {
-                        VCALL_ECB0(n, 7, 1);
-                        n->bits.b4 = 0;
+                    if ((n->mAttrState >> 4) & 1) {
+                        n->onGainTransition(1);
+                        n->mAttrBits.mFirstTime = 0;
                     }
-                    VCALLV_ECB0(n, 6, 0);
-                    n->bits.id = cUIState::kUPDATE;
+                    n->onGainFocus(0);
+                    n->mAttrBits.mMode = cUIState::kUPDATE;
                     cUIState_updateScreens(n);
                     break;
                 case cUIState::kUPDATE:
-                    VCALLV_ECB0(n, 12);
+                    n->onUpdate();
                     cUIState_updateScreens(n);
                     break;
                 case cUIState::kLOSETRANSITION:
-                    if (VCALL_ECB0(n, 10)) {
-                        n->bits.id = cUIState::kLOSEFOCUS;
+                    if (n->onLoseTransition()) {
+                        n->mAttrBits.mMode = cUIState::kLOSEFOCUS;
                     }
-                    n->bits.b4 = 1;
+                    n->mAttrBits.mFirstTime = 1;
                     cUIState_updateScreens(n);
                     break;
                 case cUIState::kLOSEFOCUS: {
                     int top;
                     int found = 0;
                     popped = 1;
-                    VCALLV_ECB0(n, 11, 0);
-                    VCALLV_ECB0(n, 5);
-                    n->bits.id = cUIState::kNOFOCUS;
-                    n->bits.b5 = 0;
-                    if ((n->flags >> 7) & 1) {
+                    n->onLoseFocus(0);
+                    n->onDestroyScreen();
+                    n->mAttrBits.mMode = cUIState::kNOFOCUS;
+                    n->mAttrBits.mEnabled = 0;
+                    if ((n->mAttrState >> 7) & 1) {
                         cListNode_removeFromList(n);
                     }
-                    top = n->flags & 1;
+                    top = n->mAttrState & 1;
                     if (top) {
-                        cUIStateStack_updateLoop_node* o = n->owner;
+                        cUIState* parent = n->mpParentState;
                         popped = 0;
-                        if (((n->flags >> 14) & 1) == 0) {
+                        if (((n->mAttrState >> 14) & 1) == 0) {
                             found = checkForState(cUIState::kPENDINGNEXT);
                         } else {
                             found = 0;
                         }
                         if (found == 0) {
-                            n->bits.b7 = 1;
-                            if (o != 0) {
-                                if (o->bits.cnt != 0) {
-                                    o->bits.cnt = o->bits.cnt - 1;
+                            n->mAttrBits.mPendingDelete = 1;
+                            if (parent != 0) {
+                                if (parent->mAttrBits.mHasPopup != 0) {
+                                    parent->mAttrBits.mHasPopup = parent->mAttrBits.mHasPopup - 1;
                                 }
-                                o->bits.b5 = o->bits.cnt == 0;
-                                VCALLV_ECB0(o, 17, n, cUIState::kONPOPUPDESTROY);
+                                parent->mAttrBits.mEnabled = parent->mAttrBits.mHasPopup == 0;
+                                parent->onPopupEvent(n, cUIState::kONPOPUPDESTROY);
                             }
-                        } else if (o != 0) {
-                            cUIStateStack_setVisibleToChain(this, o, 0, 1);
+                        } else if (parent != 0) {
+                            cUIStateStack_setVisibleToChain(this, parent, 0, 1);
                         }
                     }
                     if (n != 0) {
-                        if ((n->flags >> 7) & 1) {
+                        if ((n->mAttrState >> 7) & 1) {
                             cListNode_removeFromList(n);
-                            VCALLV_ECB0(n, 1, 3);
+                            delete n;
                         } else {
-                            n->bits.b3 = 0;
+                            n->mAttrBits.mVisible = 0;
                         }
                     }
                     if (top == 0 || found != 0) {

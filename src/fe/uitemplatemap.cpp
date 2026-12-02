@@ -1341,7 +1341,11 @@ struct cTextDB_5098 {
 #define TextDB_5098 (*(cTextDB_5098**)((char*)SSXApp + 0x8C))
 
 // A macro, not an inline helper: an inline's key parameter is a pseudo that loop.c hoists out of case 0's loop.
+#if RETAIL_VTABLES
 #define Loc_5098(key) (TextDB_5098->vt[4].fn((char*)TextDB_5098 + TextDB_5098->vt[4].delta, GetHashValue32(key)))
+#else
+#define Loc_5098(key) (SSXApp->FELocale->getStringByHash(GetHashValue32(key)))
+#endif /* RETAIL_VTABLES */
 
 extern char str_PEAKno[];
 
@@ -1696,14 +1700,18 @@ extern char str_kT_CMNBronze[];
 struct sVEntry00204FF0 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int setPic00204FF0(char* name)
+static inline unsigned short* setPic00204FF0(char* name)
 {
+#if RETAIL_VTABLES
     cFELocale* obj = SSXApp->FELocale;
     sVEntry00204FF0* vt = (sVEntry00204FF0*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return SSXApp->FELocale->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -1715,7 +1723,7 @@ static inline int setPic00204FF0(char* name)
  * @param peak  the medal (eBEMedalID: kMEDAL_PLATINUM .. kMEDAL_BRONZE; On Tour names it medal); others give platinum
  * @return the localised string (On Tour: unsigned short*)
  */
-int cUITemplate_MAP::getMedalStr(int peak)
+unsigned short* cUITemplate_MAP::getMedalStr(int peak)
 {
     switch (peak) {
     case kMEDAL_PLATINUM:
@@ -1777,7 +1785,11 @@ extern tMapLocation kPeakFreestyleLocations_oals[3][5] __asm__("kPeakFreestyleLo
 #define TextDB_5098 (*(cTextDB_5098**)((char*)SSXApp + 0x8C))
 
 // A macro, not an inline helper: an inline's key parameter is a pseudo that loop.c hoists out of case 0's loop.
+#if RETAIL_VTABLES
 #define Loc_5098(key) (TextDB_5098->vt[4].fn((char*)TextDB_5098 + TextDB_5098->vt[4].delta, GetHashValue32(key)))
+#else
+#define Loc_5098(key) (SSXApp->FELocale->getStringByHash(GetHashValue32(key)))
+#endif /* RETAIL_VTABLES */
 
 extern char str_PEAKno[];
 
@@ -2688,9 +2700,13 @@ void cUITemplate_MAP::setupLocationInfo()
                 strcpy3(fmt, str_pct_S_b);
                 sprintf1_v(part, fmt, cBENewRaceInterface_getLocationName(race, desc.w[0]));
                 cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
                 sLocVEntry_207430* vt = (sLocVEntry_207430*)VPTR_OF(cUILocaleInterface, loc);
                 void* thisp = vthis(loc, vt[4]);
                 strcpy1(pre, vt[4].fn(thisp, GetHashValue32(str_kT_HELPLockCompEvent)));
+#else
+                strcpy1(pre, loc->getStringByHash(GetHashValue32(str_kT_HELPLockCompEvent)));
+#endif /* RETAIL_VTABLES */
                 sprintf1_v(line, pre, part);
                 cUIText_setUnicodeStringWrap(mapObj, line);
             }
@@ -2705,9 +2721,13 @@ void cUITemplate_MAP::setupLocationInfo()
                 strcpy3(fmt, str_pct_S_Jam_b);
                 sprintf1_v(part, fmt, cBENewRaceInterface_getLocationName(race, desc.w[0]));
                 cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
                 sLocVEntry_207430* vt = (sLocVEntry_207430*)VPTR_OF(cUILocaleInterface, loc);
                 void* thisp = vthis(loc, vt[4]);
                 strcpy1(pre, vt[4].fn(thisp, GetHashValue32(str_kT_HELPLockCompEvent)));
+#else
+                strcpy1(pre, loc->getStringByHash(GetHashValue32(str_kT_HELPLockCompEvent)));
+#endif /* RETAIL_VTABLES */
                 sprintf1_v(line, pre, part);
                 cUIText_setUnicodeStringWrap(mapObj, line);
             }

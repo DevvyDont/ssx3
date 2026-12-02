@@ -60,6 +60,22 @@ struct tAttrState {
     tAttrState() __asm__("__10tAttrState");
 };
 
+// tAttrState's fields (names [O], same bits) in a 4-byte bit-field unit: the bit view of cUIState::mAttrState.
+// [U] cUIStateStack_updateLoop reads and writes the bits through word loads / stores at 0x1C, which tAttrState's
+// 2-byte unit would turn into halfword accesses.
+struct tAttrStateWord {
+    unsigned int mIsPopup : 1;
+    unsigned int mHasPopup : 2;
+    unsigned int mVisible : 1;
+    unsigned int mFirstTime : 1;
+    unsigned int mEnabled : 1;
+    unsigned int mExplicit : 1;
+    unsigned int mPendingDelete : 1;
+    unsigned int mMode : 6;
+    unsigned int mPushCheck : 1;
+    unsigned int mPopFloor : 1;
+};
+
 struct cListNode;
 
 struct cUIState : public cListNode {
@@ -76,8 +92,13 @@ struct cUIState : public cListNode {
     char unk_016[0x2];               // 0x016 padding
     int miMiscData;                  // 0x018 [P] getMiscData/setMiscData (lw/sw 0x18; retail cUIState_getMiscData/cUIState_setMiscData,
                                      //       between getCtrlBitMask and getMode in On Tour's order); not set by the constructors
+    // Two views of one word: the whole-word accessors use lw / sw 0x1C on mAttrState; mAttrBits names EA's tAttrState
+    // fields for code that reads or writes single bits (instead of casts like ((tAttrState*)&mAttrState)->mMode).
+    union {
     int mAttrState;                  // 0x01C [P] tAttrState: getMode (lbu 0x1D), isFirstTime ... setVisible (lw/sw 0x1C; retail
                                      //       cUIState_getMode..cUIState_setVisible); [R] sh 0x218 in the constructors
+    tAttrStateWord mAttrBits;        // 0x01C the same word by bit (cUIStateStack_updateLoop)
+    };
     cUIState* mpParentState;         // 0x020 [P] getParentState (retail cUIState_getParentState; setter cUIState_setParentState); [R] = pParentState
                                      //       (cUIState_cUIState1), 0 (cUIState_cUIState)
     cList mScreens;                  // 0x024 [O] cList mScreens, the state's cUIScreens (util/list.h: mStart 0x24, mEnd 0x30, vptr 0x3C);
@@ -240,6 +261,7 @@ struct cUIState : public cListNode {
 };
 
 CHECK_SIZE(tAttrState, 0x2);
+CHECK_SIZE(tAttrStateWord, 0x4);
 
 CHECK_OFFSET(cUIState, mHashName, 0x00C);
 CHECK_OFFSET(cUIState, mpEngine, 0x010);
