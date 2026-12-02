@@ -20299,8 +20299,8 @@ int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_timestretchsetratio);
 #ifdef SKIP_ASM
-extern int64_t fptodp_B110(float) __asm__("fptodp");
-extern int dpcmp_B110(int64_t, int64_t) __asm__("dpcmp");
+extern double fptodp_B110(float) __asm__("fptodp");
+extern int dpcmp_B110(double, double) __asm__("dpcmp");
 /**
  * Sets the time-stretch ratio: timeMult / 4096, clamped to 0.5 .. 2.0 (+0x24). Called by MIX_settimemult.
  *
@@ -20309,9 +20309,9 @@ extern int dpcmp_B110(int64_t, int64_t) __asm__("dpcmp");
  */
 void SFILTER_timestretchsetratio(struct TIMESTRETCHSTATE *stretcher, int timeMult) {
     stretcher->stretchratio = timeMult * (1.0f / 4096.0f);
-    if (dpcmp_B110(fptodp_B110(stretcher->stretchratio), 0x3FE0000000000000L) < 0) {
+    if (dpcmp_B110(fptodp_B110(stretcher->stretchratio), 0.5) < 0) {
         stretcher->stretchratio = 0.5f;
-    } else if (dpcmp_B110(fptodp_B110(stretcher->stretchratio), 0x4000000000000000L) > 0) {
+    } else if (dpcmp_B110(fptodp_B110(stretcher->stretchratio), 2.0) > 0) {
         stretcher->stretchratio = 2.0f;
     }
 }

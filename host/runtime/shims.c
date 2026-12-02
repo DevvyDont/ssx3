@@ -11,28 +11,76 @@
 // stack). notes/port/HOST_LINK_STEP1.md lists those callers; they need their declarations fixed, not a shim.
 #include <errno.h>
 #include <limits.h>
+#include <stdint.h>
 #include <string.h>
 
 // ---- fp-bit soft-float, GOFAST names (libgcc: src/seg/seg_312310.c, seg_313F58.c) ----------------------------------
 // The host's SSE2 arithmetic is IEEE double with round to nearest even, as fp-bit's is. The conversions to integers
 // spell out fp-bit's saturation, which a C cast leaves undefined.
 
+// NaNs: fp-bit keeps a NaN operand's raw fraction and sets its quiet bit (as SSE does), but it negates dpsub's second
+// operand first, gives a NaN product the xor of the signs, and an invalid operation (inf - inf, 0 * inf) returns its
+// nan(): the positive quiet NaN, where SSE returns the negative one.
+
+static uint64_t DoubleBits(double d)
+{
+    uint64_t bits;
+    memcpy(&bits, &d, sizeof bits);
+    return bits;
+}
+
+static double DoubleFromBits(uint64_t bits)
+{
+    double d;
+    memcpy(&d, &bits, sizeof d);
+    return d;
+}
+
+static const uint64_t kDoubleSign = 0x8000000000000000ull;
+static const uint64_t kDoubleQuietNaN = 0x7FF8000000000000ull;   // fp-bit's nan(), packed
+
+/** fp-bit's NaN result for operand @p nan: quiet, with sign @p negative. */
+static double NaNWithSign(double nan, int negative)
+{
+    uint64_t bits = (DoubleBits(nan) | kDoubleQuietNaN) & ~kDoubleSign;
+    return DoubleFromBits(negative ? bits | kDoubleSign : bits);
+}
+
+/** @p result, or fp-bit's nan() when the operation made a NaN from two non-NaN operands. */
+static double InvalidToFpBitNaN(double result)
+{
+    return result != result ? DoubleFromBits(kDoubleQuietNaN) : result;
+}
+
 /** dpadd: a + b. */
 double dpadd(double a, double b)
 {
-    return a + b;
+    if (a != a)
+        return NaNWithSign(a, DoubleBits(a) >> 63);
+    if (b != b)
+        return NaNWithSign(b, DoubleBits(b) >> 63);
+    return InvalidToFpBitNaN(a + b);
 }
 
-/** dpsub: a - b. */
+/** dpsub: a - b, as fp-bit's a + (-b). */
 double dpsub(double a, double b)
 {
-    return a - b;
+    if (a != a)
+        return NaNWithSign(a, DoubleBits(a) >> 63);
+    if (b != b)
+        return NaNWithSign(b, !(DoubleBits(b) >> 63));
+    return InvalidToFpBitNaN(a - b);
 }
 
 /** dpmul: a * b. */
 double dpmul(double a, double b)
 {
-    return a * b;
+    int negative = (int)((DoubleBits(a) ^ DoubleBits(b)) >> 63);
+    if (a != a)
+        return NaNWithSign(a, negative);
+    if (b != b)
+        return NaNWithSign(b, negative);
+    return InvalidToFpBitNaN(a * b);
 }
 
 /** dpcmp (fp-bit's compare / __fpcmp_parts): -1, 0 or 1; 1 when either operand is a NaN; +0 equals -0. */
@@ -45,9 +93,21 @@ int dpcmp(double a, double b)
     return a > b;
 }
 
-/** dptofp (df_to_sf): double to float, rounding to nearest even. */
+/**
+ * dptofp (df_to_sf): double to float, rounding to nearest even. A NaN keeps its sign and its fraction shifted right 30
+ * (F_D_BITOFF), with fp-bit's float QUIET_NAN (0x100000, not IEEE's 0x400000) set: the quiet NaN gives 0x7FB00000.
+ * On i386 a float returns in x87 st(0), whose load sets IEEE's quiet bit: the caller then reads 0x7FF00000.
+ */
 float dptofp(double d)
 {
+    if (d != d) {
+        uint64_t bits = DoubleBits(d);
+        uint32_t fbits = (uint32_t)(bits >> 32) & 0x80000000u;
+        float f;
+        fbits |= 0x7F800000u | ((((uint32_t)(bits >> 30) & 0x3FFFFFu) | 0x100000u) & 0x7FFFFFu);
+        memcpy(&f, &fbits, sizeof f);
+        return f;
+    }
     return (float)d;
 }
 
@@ -79,9 +139,18 @@ double litodp(int x)
     return (double)x;
 }
 
-/** fptodp (sf_to_df): float to double, exactly. */
+/**
+ * fptodp (sf_to_df): float to double, exactly. A NaN keeps its sign and its fraction shifted left 30 (F_D_BITOFF, one
+ * more than IEEE's 29; the top bit falls off), with the quiet bit set.
+ */
 double fptodp(float f)
 {
+    if (f != f) {
+        uint32_t fbits;
+        memcpy(&fbits, &f, sizeof fbits);
+        return DoubleFromBits(((uint64_t)(fbits & 0x80000000u) << 32) | 0x7FF0000000000000ull |
+                              ((((uint64_t)(fbits & 0x7FFFFFu) << 30) | 0x8000000000000ull) & 0xFFFFFFFFFFFFFull));
+    }
     return (double)f;
 }
 

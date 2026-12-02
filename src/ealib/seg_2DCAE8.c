@@ -578,9 +578,9 @@ INCLUDE_ASM("ealib/seg_2DCAE8", USTR_vsprintf);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void USTR_copycstr(short *arg0, signed char *arg1);
-extern int output_number_C450(unsigned short **, int64_t, int, int, int, int, unsigned short *)
+extern int output_number_C450(unsigned short **, double, int, int, int, int, unsigned short *)
     __asm__("output_number");
-extern int64_t func_00412550_C450(int) __asm__("litodp");
+extern double func_00412550_C450(int) __asm__("litodp");
 extern signed char str_0123456789abcdef_C450[] __asm__("str_0123456789abcdef");
 extern signed char str_0123456789ABCDEF_C450[] __asm__("str_0123456789ABCDEF");
 
@@ -709,14 +709,14 @@ void USTR_vsprintf_impl(unsigned short *dst, unsigned short *fmt, va_list ap) {
             break;
         case 'e':
         case 'E':
-            count += output_number_C450(&dst, va_arg(ap, int64_t), 10, flags | 0x80, width, prec, lower);
+            count += output_number_C450(&dst, va_arg(ap, double), 10, flags | 0x80, width, prec, lower);
             break;
         case 'g':
         case 'G':
-            count += output_number_C450(&dst, va_arg(ap, int64_t), 10, flags | 0x100, width, prec, lower);
+            count += output_number_C450(&dst, va_arg(ap, double), 10, flags | 0x100, width, prec, lower);
             break;
         case 'f':
-            count += output_number_C450(&dst, va_arg(ap, int64_t), 10, flags | 0x40, width, prec, lower);
+            count += output_number_C450(&dst, va_arg(ap, double), 10, flags | 0x40, width, prec, lower);
             break;
         case 'n':
             *va_arg(ap, int *) = count;

@@ -1388,7 +1388,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* cBENewRaceInterface_getLocationName(void* race, int track);
-extern "C" char* fptodp(float v);
+extern "C" double fptodp(float v);
 extern char str_dash[] __attribute__((aligned(8)));
 extern char str_pct_d_j[];
 extern char str_dash_sp_dash_sp_dash[];

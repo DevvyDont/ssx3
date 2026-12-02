@@ -3246,7 +3246,7 @@ INCLUDE_ASM("util/menu", prettyFloat);
 #ifdef SKIP_ASM
 extern "C" int cBXString_printf(void* str, const char* fmt, ...);
 extern "C" float logf(float x);
-extern "C" int fptodp(float f);
+extern "C" double fptodp(float f);
 extern char str_pct_4f[];
 extern char str_pct_3f[];
 extern char str_pct_2f[];
@@ -3424,7 +3424,7 @@ tRect cAngleMenuItem::preRender()
 INCLUDE_ASM("util/menu", cAngleMenuItem_render);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int fptodp(float f);
+extern "C" double fptodp(float f);
 extern char str_pct_3_2f[];
 
 /**
@@ -3806,7 +3806,7 @@ INCLUDE_ASM("util/menu", cColorMenuItem_preRender);
 #ifdef SKIP_ASM
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int fptodp(float f);
+extern "C" double fptodp(float f);
 extern char str_pct_3f_999[];
 extern char* ColorNames[];
 
@@ -3863,7 +3863,7 @@ INCLUDE_ASM("util/menu", cColorMenuItem_render);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void cFont_text(void* self, float x, float y, const char* str);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
-extern "C" int fptodp(float f);
+extern "C" double fptodp(float f);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* ColorNames[];
 extern char str_pct_3f_pct_03d[];
@@ -4624,7 +4624,7 @@ INCLUDE_ASM("util/menu", cVectorTitleMenuItem_preRender);
 #ifdef SKIP_ASM
 extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, void*);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int fptodp(float f);
+extern "C" double fptodp(float f);
 extern char str_pct_2f_pct_2f_pct_2f[];
 
 /**
@@ -4639,9 +4639,9 @@ extern "C" void* cVectorTitleMenuItem_preRender(void* ret, cVectorTitleMenuItem*
 {
     char buf[0x80];
     const char* fmt = str_pct_2f_pct_2f_pct_2f;
-    int x = fptodp(item->Vector->x);
-    int y = fptodp(item->Vector->y);
-    int z = fptodp(item->Vector->z);
+    double x = fptodp(item->Vector->x);
+    double y = fptodp(item->Vector->y);
+    double z = fptodp(item->Vector->z);
     sprintf(buf, fmt, x, y, z);
     cMenuItem_textPreRender(ret, item, item->Caption, 0, buf);
     return ret;
@@ -4652,7 +4652,7 @@ extern "C" void* cVectorTitleMenuItem_preRender(void* ret, cVectorTitleMenuItem*
 INCLUDE_ASM("util/menu", cVectorTitleMenuItem_render);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int fptodp(float f);
+extern "C" double fptodp(float f);
 extern char str_pct_2f_pct_2f_pct_2f[];
 
 /**
@@ -4665,9 +4665,9 @@ void cVectorTitleMenuItem::render(tRect* rect)
 {
     char buf[0x80];
     const char* fmt = str_pct_2f_pct_2f_pct_2f;
-    int x = fptodp(Vector->x);
-    int y = fptodp(Vector->y);
-    int z = fptodp(Vector->z);
+    double x = fptodp(Vector->x);
+    double y = fptodp(Vector->y);
+    double z = fptodp(Vector->z);
     sprintf(buf, fmt, x, y, z);
     textRender1(rect, Caption, 0, buf);
 }
