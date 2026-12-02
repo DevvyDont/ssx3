@@ -8,6 +8,11 @@
 #include "be/bedbbolt.h"
 #include "be/beintnewrace.h"
 #include "be/beintreward.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BEEconInt[];
@@ -27,9 +32,14 @@ INCLUDE_ASM("be/beintecon", cBEEconInterface_getThis__Fv);
 void* cBEEconInterface_getThis()
 {
     if (cBEEconInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBEEconInterface* mem = (cBEEconInterface*)cMemMan_alloc(0x10, str_BEEconInt, 0, 0);
         mem->bIsActive = 0;
         *(void**)&VPTR_OF(cBEInterface, mem) = cBEEconInterface_vtbl;
+#else
+        cBEEconInterface* mem = new (str_BEEconInt, 0, 0) cBEEconInterface;
+        mem->bIsActive = 0;
+#endif /* RETAIL_VTABLES */
         cBEEconInterface_instance = (cBEEconInterface*)(mem);
     }
     return cBEEconInterface_instance;

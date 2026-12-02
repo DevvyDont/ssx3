@@ -544,6 +544,7 @@ void cStartScreen::load()
     mpUI = ui;
     cUIEngine_loadFile(ui, str_data_ui_su);
     mpUI->mpLocaleInterface = SSXApp->FELocale;
+#if RETAIL_VTABLES
     cFEInput* input = (cFEInput*)operator new(0x1C, str_GLUIInput, 0x100, 0);
     input->mPadNum = 0;
     VPTR_OF(cUIInput, input) = cFEInput_vtbl;
@@ -551,6 +552,9 @@ void cStartScreen::load()
     input->mbKeyReady = 0;
     input->miVKey = 0;
     input->miAsciiKey = 0;
+#else
+    cFEInput* input = new (str_GLUIInput, 0x100, 0) cFEInput;
+#endif /* RETAIL_VTABLES */
     mpUI->mpInput = input;
     mpUI->mpFontInterface = SSXApp->Fonts;
     int mode = meStartScreen_type;
@@ -781,6 +785,7 @@ void cGameLoadScreen::load()
     cUIEngine_loadFile(ui, str_data_ui_gl);
     mpUI->mpFontInterface = SSXApp->Fonts;
     mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
+#if RETAIL_VTABLES
     sNode_2E20* n = (sNode_2E20*)operator new(0x1C, str_GLUIInput, 0x100, 0);
     n->mPadNum = 0;
     n->vtbl = cFEInput_vtbl;
@@ -789,6 +794,10 @@ void cGameLoadScreen::load()
     n->miVKey = 0;
     n->miAsciiKey = 0;
     mpUI->mpInput = (cUIInput*)n;
+#else
+    mpUI->mpInput = new (str_GLUIInput, 0x100, 0) cFEInput;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     void* item;
     if (gInLodge == 0) {
         cBERaceDB* newRace = &cBENewRaceInterface_newRace;
@@ -821,6 +830,24 @@ other:
         }
     }
 done:
+#else
+    cBERaceDB* raceDB = &cBENewRaceInterface_newRace;
+    bool careerPath = raceDB->cGamePath == kGAMEPATH_WORLDCIRCUIT;
+    bool challenge = raceDB->cGameMode == kGAMEMODE_TIMECHALLENGE || raceDB->cGameMode == kGAMEMODE_PNTSCHALLENGE;
+    cUIState* item;
+    if (gInLodge != 0 || (careerPath && challenge)) {
+        item = new (str_cGameLoadStateOutLodge, 0, 0) cGameLoadStateOutLodge(mpUI);
+        gInLodge = 0;
+    } else if (careerPath) {
+        item = new (str_cGameLoadStateConquer, 0, 0) cGameLoadStateConquer(mpUI);
+        cFECustom_careerStartFlag = 0;
+    } else {
+        cGameLoadState* loadState = new (str_cGameLoadState, 0, 0) cGameLoadState(mpUI);
+        loadState->mpParentModule = this;
+        item = loadState;
+        cGameLoadScreen_loadTexture_2E20(this, 0);
+    }
+#endif /* RETAIL_VTABLES */
     cUIStateStack_push(&mpUI->mStateStack, item);
 }
 #endif

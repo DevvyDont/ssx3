@@ -377,6 +377,10 @@ struct cGameLoadState : public cUIState {
     // Methods bound to their retail symbols by asm labels.
     void widgetCreateMultiP(cUIThing* pWidget) __asm__("cGameLoadState_widgetCreateMultiP");
     void widgetCreateQP(cUIThing* pWidget) __asm__("cGameLoadState_widgetCreateQP");
+#if !RETAIL_VTABLES
+    // Host build: the constructor cGameLoadScreen_load inlines on the PS2 (cUIState's, the vptr, mpParentModule 0).
+    cGameLoadState(cUIEngine* engine) : cUIState(engine), mpParentModule(0) {}
+#endif
     virtual ~cGameLoadState();   // g++'s own symbol _$_14cGameLoadState (the retail label renamed)
     virtual void onCreateScreen() __asm__("cGameLoadState_onCreateScreen");
     virtual bool onGainTransition(int refresh) __asm__("cGameLoadState_onGainTransition");
@@ -410,6 +414,10 @@ struct cGameLoadStateOutLodge : public cUIState {
     //   mpScreen: [U] onCreateScreen stores the screen; onGainTransition looks "%" up on it
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor cGameLoadScreen_load inlines on the PS2 (cUIState's, then the vptr).
+    cGameLoadStateOutLodge(cUIEngine* engine) : cUIState(engine) {}
+#endif
     virtual ~cGameLoadStateOutLodge();   // g++'s own symbol _$_22cGameLoadStateOutLodge (the retail label renamed)
     virtual void onCreateScreen() __asm__("cGameLoadStateOutLodge_onCreateScreen");
     virtual void onWidgetCreate(cUIThing*) __asm__("cGameLoadStateOutLodge_onWidgetCreate__FPv");
@@ -440,6 +448,10 @@ struct cGameLoadStateConquer : public cUIState {
     //   mpScreen: [U] onGainTransition (cGameLoadStateConquer_onGainTransition) looks "%" up on it
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor cGameLoadScreen_load inlines on the PS2 (cUIState's, then the vptr).
+    cGameLoadStateConquer(cUIEngine* engine) : cUIState(engine) {}
+#endif
     virtual ~cGameLoadStateConquer();   // g++'s own symbol _$_21cGameLoadStateConquer (the retail label renamed)
     virtual void onWidgetCreate(cUIThing*) __asm__("cGameLoadStateConquer_onWidgetCreate__FPv");
     virtual bool onGainTransition(int) __asm__("cGameLoadStateConquer_onGainTransition");

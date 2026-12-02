@@ -2,6 +2,11 @@
 #include "vtable.h"
 #include "be/beintnewrace.h"
 #include "be/bedbprofile.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BENewRaceInt[];
@@ -27,9 +32,14 @@ INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getThis__Fv);
 void* cBENewRaceInterface_getThis()
 {
     if (cBENewRaceInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBENewRaceInterface* mem = (cBENewRaceInterface*)cMemMan_alloc(0x10, str_BENewRaceInt, 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBENewRaceInterface_vtbl;
+#else
+        cBENewRaceInterface* mem = new (str_BENewRaceInt, 0, 0) cBENewRaceInterface;
+        mem->bIsActive = 0;
+#endif /* RETAIL_VTABLES */
         cBENewRaceInterface_instance = (cBENewRaceInterface*)(mem);
     }
     return cBENewRaceInterface_instance;

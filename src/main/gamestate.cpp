@@ -33,6 +33,11 @@
 #include "world/world.h"
 #include "world/worldcache.h"
 #include "world/worldview.h"
+#if !RETAIL_VTABLES
+// Host build: placement new for the fade gainFocus constructs in memory allocated ahead (the PS2 build fills it
+// by hand).
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
@@ -1137,9 +1142,13 @@ void cGFSessionTeleportState::gainFocus(int)
     colour.R = one;
     colour.G = one;
     colour.B = one;
+#if RETAIL_VTABLES
     cTransitionObj_cTransitionObj(fade);
     VPTR_AT(fade, 0) = cFade_TObj_vtbl;
     fade->mColour = colour;
+#else
+    ::new (fade) cFade_TObj(colour);
+#endif /* RETAIL_VTABLES */
     cTransitionMan_StartTransition(transitionMan, 1, 0, fade, 0.0f, 0.0f, 0, 0, one);
 }
 #endif

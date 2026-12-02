@@ -4,6 +4,11 @@
 #include "main/ssxapp.h"
 #include "util/consoleconfig.h"
 #include "util/locale.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEOptionInterface_revert(cBEOptionInterface* self);
@@ -25,8 +30,12 @@ INCLUDE_ASM("be/beintoption", cBEOptionInterface_getThis__Fv);
 void* cBEOptionInterface_getThis()
 {
     if (cBEOptionInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBEOptionInterface* mem = (cBEOptionInterface*)cMemMan_alloc(0x10, str_BEOptionInt, 0, 0);
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBEOptionInterface_vtbl;
+#else
+        cBEOptionInterface* mem = new (str_BEOptionInt, 0, 0) cBEOptionInterface;
+#endif /* RETAIL_VTABLES */
         cBEOptionInterface_instance = (cBEOptionInterface*)(mem);
         mem->bIsActive = 0;
         mem->revert();

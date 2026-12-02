@@ -7,6 +7,11 @@
 #include "be/beintaggression.h"
 #include "replay/frameptr.h"
 #include "replay/bxreplayframe.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BEAggressionInt[];
@@ -26,9 +31,14 @@ INCLUDE_ASM("be/beintaggression", cBEAggressionInterface_getThis__Fv);
 void* cBEAggressionInterface_getThis()
 {
     if (cBEAggressionInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBEAggressionInterface* mem = (cBEAggressionInterface*)cMemMan_alloc(0x10, str_BEAggressionInt, 0, 0);
         mem->bIsActive = 0;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBEAggressionInterface_vtbl;
+#else
+        cBEAggressionInterface* mem = new (str_BEAggressionInt, 0, 0) cBEAggressionInterface;
+        mem->bIsActive = 0;
+#endif /* RETAIL_VTABLES */
         cBEAggressionInterface_instance = (cBEAggressionInterface*)(mem);
     }
     return cBEAggressionInterface_instance;

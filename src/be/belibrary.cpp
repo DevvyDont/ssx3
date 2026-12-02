@@ -7,6 +7,11 @@
 #include "be/beprofilelib.h"
 #include "be/beintplayer.h"
 #include "be/beintoption.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern int cBELibrary_raceDB[];
 
@@ -322,9 +327,16 @@ extern void* cBEInterface_vtbl[16];
 extern "C" cBEBoltInterface* cBEBoltInterface_getThis(void)
 {
     if (cBEBoltInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBEBoltInterface* mem = (cBEBoltInterface*)cMemMan_alloc(sizeof(cBEBoltInterface), str_BEBoltInt, 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBEInterface_vtbl;
+#else
+        // Retail stores cBEInterface's own vtable (g++ 2.95 emits none for cBEBoltInterface, which overrides nothing
+        // and adds no data); the host's cBEBoltInterface vtable holds the same functions.
+        cBEBoltInterface* mem = new (str_BEBoltInt, 0, 0) cBEBoltInterface;
+        mem->bIsActive = 0;
+#endif /* RETAIL_VTABLES */
         cBEBoltInterface_instance = mem;
     }
     return cBEBoltInterface_instance;

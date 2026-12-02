@@ -85,6 +85,7 @@ extern "C" int* cGameModeMan_getGM(void)
     if (cGameModeMan_instance == 0) {
         cGameModeMan_instance = (cGameModeMan*)((int*)cMemMan_alloc(160, str_GameModeMan, 0, 0));
         memset(cGameModeMan_aHandler, 0, 40);
+#if RETAIL_VTABLES
         if (cGameModeMan_aHandler[0] == 0) {
             cGameModeMan_aHandler[0] = (cGameModeHandler*)new (str_GM_Handler, 0, 0) sGMMode_7C(cGMBigAirHandler_vtbl);
             if (cGameModeMan_aHandler[0] == 0) {
@@ -142,6 +143,65 @@ extern "C" int* cGameModeMan_getGM(void)
         if (cGameModeMan_aHandler[6] == 0) {
             cGameModeMan_aHandler[6] = (cGameModeHandler*)new (str_GM_Handler, 0, 0) sGMMode_4(cGMRivalPointHandler_vtbl);
         }
+#else
+        if (cGameModeMan_aHandler[0] == 0) {
+            cGameModeMan_aHandler[0] = new (str_GM_Handler, 0, 0) cGMBigAirHandler;
+            if (cGameModeMan_aHandler[0] == 0) {
+                cGameModeMan_aHandler[0] = new (str_GM_Handler, 0, 0) cGMBigAirHandler;
+                if (cGameModeMan_aHandler[0] == 0) {
+                    cGameModeMan_aHandler[0] = new (str_GM_Handler, 0, 0) cGMBigAirHandler;
+                }
+            }
+        }
+        if (cGameModeMan_aHandler[1] == 0) {
+            cGameModeMan_aHandler[1] = new (str_GM_Handler, 0, 0) cGMRaceHandler;
+        }
+        if (cGameModeMan_aHandler[2] == 0) {
+            cGameModeMan_aHandler[2] = new (str_GM_Handler, 0, 0) cGMFreerideHandler;
+        }
+        if (cGameModeMan_aHandler[5] == 0) {
+            cGameModeMan_aHandler[5] = new (str_GM_Handler, 0, 0) cGMRivalTimeHandler;
+        }
+        if (cGameModeMan_aHandler[4] == 0) {
+            cGameModeMan_aHandler[4] = new (str_GM_Handler, 0, 0) cGMTimeHandler;
+            if (cGameModeMan_aHandler[4] == 0) {
+                cGameModeMan_aHandler[4] = new (str_GM_Handler, 0, 0) cGMTimeHandler;
+                if (cGameModeMan_aHandler[4] == 0) {
+                    cGameModeMan_aHandler[4] = new (str_GM_Handler, 0, 0) cGMTimeHandler;
+                }
+            }
+        }
+        if (cGameModeMan_aHandler[6] == 0) {
+            cGameModeMan_aHandler[6] = new (str_GM_Handler, 0, 0) cGMRivalPointHandler;
+        }
+        if (cGameModeMan_aHandler[7] == 0) {
+            cGameModeMan_aHandler[7] = new (str_GM_Handler, 0, 0) cGMPointHandler;
+            if (cGameModeMan_aHandler[7] == 0) {
+                cGameModeMan_aHandler[7] = new (str_GM_Handler, 0, 0) cGMPointHandler;
+                if (cGameModeMan_aHandler[7] == 0) {
+                    cGameModeMan_aHandler[7] = new (str_GM_Handler, 0, 0) cGMPointHandler;
+                }
+            }
+        }
+        if (cGameModeMan_aHandler[8] == 0) {
+            cGameModeMan_aHandler[8] = new (str_GM_Handler, 0, 0) cGMMPRaceHandler;
+        }
+        if (cGameModeMan_aHandler[9] == 0) {
+            cGameModeMan_aHandler[9] = new (str_GM_Handler, 0, 0) cGMMPSlopeHandler;
+            if (cGameModeMan_aHandler[9] == 0) {
+                cGameModeMan_aHandler[9] = new (str_GM_Handler, 0, 0) cGMMPSlopeHandler;
+                if (cGameModeMan_aHandler[9] == 0) {
+                    cGameModeMan_aHandler[9] = new (str_GM_Handler, 0, 0) cGMMPSlopeHandler;
+                }
+            }
+        }
+        if (cGameModeMan_aHandler[5] == 0) {
+            cGameModeMan_aHandler[5] = new (str_GM_Handler, 0, 0) cGMRivalTimeHandler;
+        }
+        if (cGameModeMan_aHandler[6] == 0) {
+            cGameModeMan_aHandler[6] = new (str_GM_Handler, 0, 0) cGMRivalPointHandler;
+        }
+#endif /* RETAIL_VTABLES */
         cGameModeMan* gm = cGameModeMan_instance;
         cGameModeHandler_pManager = (cGameModeMan*)gm;
         gm->iCurrentGameEvent = -1;

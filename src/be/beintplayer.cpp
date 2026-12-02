@@ -11,9 +11,10 @@
 #include "main/ssxapp.h"
 #include "util/locale.h"
 #if !RETAIL_VTABLES
-// Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
-// build calls the constructors by their C names.
+// Host build: placement new (for objects whose memory is allocated ahead) and the game's tagged operator new
+// (cMemMan_alloc) for the new-expressions below; the PS2 build calls the constructors by their C names.
 #include "placementnew.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 extern int cBELibrary_raceDB[];
 
@@ -1822,6 +1823,7 @@ extern sVEntry<void(void*)> cBEStatInterface_vtbl[];
 extern "C" void* cBEStatInterface_getThis(void)
 {
     if (cBEStatInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBEStatInterface* mem = (cBEStatInterface*)cMemMan_alloc(0x10, str_BECharInt, 0, 0);
         cBEStatInterface_instance = (cBEStatInterface*)(mem);
         sVEntry<void(void*)>* vt = cBEStatInterface_vtbl;
@@ -1830,6 +1832,12 @@ extern "C" void* cBEStatInterface_getThis(void)
         (*(void**)&VPTR_OF(cBEInterface, mem)) = vt;
         mem->bIsActive = 0;
         fn(vthis(mem, thisAdjust));
+#else
+        cBEStatInterface* mem = new (str_BECharInt, 0, 0) cBEStatInterface;
+        cBEStatInterface_instance = mem;
+        mem->bIsActive = 0;
+        mem->discard();
+#endif /* RETAIL_VTABLES */
     }
     return cBEStatInterface_instance;
 }

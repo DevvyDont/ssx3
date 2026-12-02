@@ -2,6 +2,11 @@
 #include "vtable.h"
 #include "be/beintbagt.h"
 #include "be/bedbprofile.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BEBAGTInt[];
@@ -24,6 +29,7 @@ void* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 void* cBEBAGTInterface_getThis()
 {
     if (cBEBAGTInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBEBAGTInterface* mem = (cBEBAGTInterface*)cMemMan_alloc(0x10, str_BEBAGTInt, 0, 0);
         cBEBAGTInterface_instance = (cBEBAGTInterface*)(mem);
         sVEntry<void(void*)>* vt = cBEBAGTInterface_vtbl;
@@ -31,6 +37,11 @@ void* cBEBAGTInterface_getThis()
         void (*fn)(void*) = vt[2].fn;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = vt;
         fn(vthis(mem, thisAdjust));
+#else
+        cBEBAGTInterface* mem = new (str_BEBAGTInt, 0, 0) cBEBAGTInterface;
+        cBEBAGTInterface_instance = mem;
+        mem->discard();
+#endif /* RETAIL_VTABLES */
         cBEBAGTInterface_instance->bIsActive = 0;
     }
     return cBEBAGTInterface_instance;

@@ -4,6 +4,11 @@
 #include "be/beintsavefile.h"
 #include "be/beintplayer.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BESaveInt[];
@@ -26,9 +31,14 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_getThis__Fv);
 void* cBESaveInterface_getThis()
 {
     if (cBESaveInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBESaveInterface* mem = (cBESaveInterface*)cMemMan_alloc(0x10, str_BESaveInt, 0, 0);
         mem->bIsActive = 0;
         (*(void**)&VPTR_OF(cBEInterface, mem)) = cBESaveInterface_vtbl;
+#else
+        cBESaveInterface* mem = new (str_BESaveInt, 0, 0) cBESaveInterface;
+        mem->bIsActive = 0;
+#endif /* RETAIL_VTABLES */
         cBESaveInterface_instance = (cBESaveInterface*)(mem);
         cBESaveInterface_bDoReplay = 0;
     }
