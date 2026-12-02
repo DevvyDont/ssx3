@@ -10,6 +10,7 @@
 // on a member start (tools/gen/self_offsets.py).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 
 struct tAIFwdDiff;
@@ -74,6 +75,12 @@ struct tAIFwdDiff {
     t4Vector mVertex[10][10];       // 0x0010 [O]
     tAIFwdInfo mInfo[9][9];         // 0x0650 [O]
     tAIFwdInfo mLowInfo[3][3];      // 0x1A90 [O]
+
+#if !RETAIL_VTABLES
+    // Host only (intersect/worldsphtree): the PS2 build compiles the retail constructor from a view whose empty
+    // element constructors give its three counting loops; t4Vector has no constructor here.
+    tAIFwdDiff() __asm__("tAIFwdDiff_tAIFwdDiff");
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(tAIFwdDiff, mKey, 0x0000);

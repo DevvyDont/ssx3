@@ -28,6 +28,9 @@
 #include "object/railspacenode.h"
 #include "replay/bxreplayframe.h"
 #include "placementnew.h"
+#if !RETAIL_VTABLES
+#include "intersect/aifwddiff.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_cWorldSphTree);
@@ -1158,9 +1161,14 @@ extern char str_AIFwdDiffCache[];
  */
 void cBXNash::initTheAIFwdDiffCache()
 {
+#if RETAIL_VTABLES
     void* cache = cAIFwdDiffCache_cAIFwdDiffCache(cMemMan_alloc(0x10, str_AIFwdDiffCache, 0, 0));
     TheAIFwdDiffCache = (cAIFwdDiffCache*)cache;
     cAIFwdDiffCache_Init(cache, 40);
+#else
+    TheAIFwdDiffCache = new (cMemMan_alloc(sizeof(cAIFwdDiffCache), str_AIFwdDiffCache, 0, 0)) cAIFwdDiffCache;
+    TheAIFwdDiffCache->Init(40);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -4207,6 +4215,7 @@ INCLUDE_ASM("intersect/worldsphtree", tAIFwdDiff_tAIFwdDiff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 // The July 2003 prototype names this function tAIFwdDiff::tAIFwdDiff() (an out-of-line copy of the inline ctor).
+#if RETAIL_VTABLES
 struct tAIFwdDiffElem {
     float v;
     tAIFwdDiffElem() {}
@@ -4230,6 +4239,15 @@ tAIFwdDiff::tAIFwdDiff()
 }
 // PORT: the compiler names this ctor __10tAIFwdDiff; expose it under the address-derived name.
 __asm__(".globl tAIFwdDiff_tAIFwdDiff\n.type tAIFwdDiff_tAIFwdDiff,@function\ntAIFwdDiff_tAIFwdDiff = __10tAIFwdDiff\n.size tAIFwdDiff_tAIFwdDiff,0x98\n");
+#else
+/**
+ * Constructs a tAIFwdDiff (an AI forward-difference cache entry, intersect/aifwddiff.h): there is nothing to
+ * initialise. cAIFwdDiffCache_Init calls it on each entry of a newly allocated cache.
+ */
+tAIFwdDiff::tAIFwdDiff()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
