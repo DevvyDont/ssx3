@@ -1543,13 +1543,29 @@ RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$6cRider", "cAirStreamerFX_cRider_vtbl"
 RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$13cScriptObject", "cAirStreamerFX_cScriptObject_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
+// One viewing player's anger indicator in a cAngerFX (0x2C bytes; [R] cAngerFX_update, cAngerFX_render; the unit's
+// view is sAngerSlot_2D4C08).
+struct tAngerSlot {
+    float level;       // 0x00 the indicator level, moved toward 1 (aggression 2 or more) or 0 each frame
+    float colour[4];   // 0x04 the aggression colour; the first float (drawn as the alpha) becomes level * 0.8
+    float glowA;       // 0x14 glow scales: the level times the pulse tables
+    float glowB;       // 0x18
+    int aggression;    // 0x1C the aggression between the two riders (cBEAggressionInterface_getAggression)
+    int pulse[3];      // 0x20 the three pulse counters (mod 41, 31 and 24)
+};
+
+CHECK_SIZE(tAngerSlot, 0x2C);
+
 // cAngerFX (cRiderHandler + 0xAF0, 0x10 bytes): FX part; ctor cAngerFX_cAngerFX (in charge: cRider at this + 0x10);
 // vtable cAngerFX$6cRider cAngerFX_cRider_vtbl.
 class cAngerFX : virtual public cRider {
 public:
     // 0x00: the virtual-base pointer to the shared cRider (g++ 2.95's _vb$6cRider);
     //      [R] cAngerFX_cAngerFX
-    char unk_004[0xC]; // 0x04 not laid out yet (see the unit's local view)
+    enum { kNumSlots = 2 }; // one slot per viewing player
+    tAngerSlot* mSlots;     // 0x04 [R] the ctor allocates kNumSlots (tagged "cAngerFX"), clearViewState zeroes them,
+                            //      the dtor frees them
+    char unk_008[0x8];      // 0x08 not laid out yet (see the unit's local view)
 
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cAngerFX_update");
@@ -1565,7 +1581,8 @@ public:
     ~cAngerFX();
 };
 
-CHECK_OFFSET(cAngerFX, unk_004, 0x04);
+CHECK_OFFSET(cAngerFX, mSlots, 0x04);
+CHECK_OFFSET(cAngerFX, unk_008, 0x08);
 CHECK_SIZE(cAngerFX, 0x10 + sizeof(cRider));
 RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$6cRider", "cAngerFX_cRider_vtbl")
 RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$13cScriptObject", "cAngerFX_cScriptObject_vtbl")

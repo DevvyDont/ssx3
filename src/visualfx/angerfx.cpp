@@ -18,6 +18,7 @@ INCLUDE_ASM("visualfx/angerfx", cAngerFX_cAngerFX);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "visualfx/angerfx_classes.h"
 
+#if RETAIL_VTABLES
 /**
  * Constructs an anger effect: allocates its two 0x2C-byte parts tagged "cAngerFX" and clears them.
  *
@@ -39,6 +40,18 @@ __asm__("__12cRiderVb_agf = cRider_cRider\n"
         "_vt$12cAngerFX_ang$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
         "_vt$12cAngerFX_ang$14cRiderVbBC_agf = cRider_cScriptObjRider_vtbl\n"
         "_vt$12cAngerFX_ang$12cRiderVb_agf = cAngerFX_cRider_vtbl\n");
+#else
+/**
+ * Constructs an anger effect: allocates its per-view slots tagged "cAngerFX" and clears them.
+ *
+ * The cRider virtual base is built first when this is the complete object.
+ */
+cAngerFX::cAngerFX()
+{
+    mSlots = new (str_cAngerFX, 0, 0) tAngerSlot[kNumSlots];
+    clearViewState();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -65,6 +78,17 @@ __asm__("_vt$15cVbDtor002D4A70$13cRiderVbC_agf = cAngerFX_cScriptObject_vtbl\n"
         "_vt$15cVbDtor002D4A70$12cRiderVb_agf = cAngerFX_cRider_vtbl\n"
         "_$_12cRiderVb_agf = _$_6cRider\n");
 #endif
+#if !RETAIL_VTABLES
+
+/**
+ * Destroys a rider's anger effect: frees its per-view slots. The PS2 build compiles this destructor from the view
+ * above (cVbDtor002D4A70).
+ */
+cAngerFX::~cAngerFX()
+{
+    if (mSlots != 0) cMemMan_free(mSlots);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("visualfx/angerfx", cAngerFX_clearViewState);
@@ -79,7 +103,7 @@ extern "C" void* MEM_fill(void* dst, int c, int n);
  */
 void cAngerFX::clearViewState()
 {
-    MEM_fill(*(void**)((char*)this + 4), 0, 88);
+    MEM_fill(mSlots, 0, kNumSlots * sizeof(tAngerSlot));
 }
 #endif
 
