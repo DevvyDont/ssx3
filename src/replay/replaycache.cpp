@@ -2344,19 +2344,20 @@ void* operator new[](unsigned int size, void* heap) __asm__("operator_new_array_
  *
  * Sets up the heap member over @p pHeap, stores @p commInterface at +0x0 and @p count at +0x4, then allocates
  * @p count 0x58-byte script nodes from that heap (each constructs its cScriptPlayerMain), numbers them and links
- * them all into the free list (+0x18); the active list (+0x1C) starts empty. The parameter types are this build's
- * (the mangled symbol __6cInSeqPvT1Uii); On Tour's are (char*, unsigned int, int, cInSeqComm*).
+ * them all into the free list (+0x18); the active list (+0x1C) starts empty. This build's symbol
+ * __6cInSeqPvT1Uii mangles (void*, void*, unsigned int, int); the parameters carry the types the callers pass, as
+ * On Tour's (char*, unsigned int, int, cInSeqComm*) do.
  *
  * @param pHeap     start of the memory the manager's heap manages
- * @param heapSize  size of that memory in bytes (declared void* in this build)
+ * @param heapSize  size of that memory in bytes
  * @param count     number of script players to create (On Tour maxScripts)
- * @param commInterface  the comm interface (On Tour cInSeqComm* pCommInterface, declared int in this build):
- *                       cScriptPlayerMain_GetInSeqCommInterface() falls back to it
+ * @param commInterface  the comm interface (On Tour pCommInterface): cScriptPlayerMain_GetInSeqCommInterface() falls
+ *                       back to it
  */
-cInSeq::cInSeq(void* pHeap, void* heapSize, unsigned int count, int commInterface)
-    : mHeap((char*)pHeap, (int)heapSize)
+cInSeq::cInSeq(char* pHeap, unsigned int heapSize, unsigned int count, cInSeqComm* commInterface)
+    : mHeap(pHeap, heapSize)
 {
-    *(int*)&mpCommInterface = commInterface;
+    mpCommInterface = commInterface;
     mMaxScripts = count;
     mpScriptHeap = 0;
     mpScriptUnused = 0;

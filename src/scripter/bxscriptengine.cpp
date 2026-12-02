@@ -20,6 +20,10 @@ extern "C" void* __6cInSeqPvT1Uii(void* obj, void* buf, int size, int a3, void* 
 extern char str_InSeqHeap[];
 extern char str_BXScriptDatabase[];
 extern char str_InSeq[];
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for SetupBXEngine's new-expression.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 /**
  * Sets up the BX script engine: allocates the InSeq sequencer with its heap and an empty script database.
@@ -35,8 +39,12 @@ extern char str_InSeq[];
 void cBXScriptEngine::SetupBXEngine(int scriptDatabaseSize, int maxUniqueAnimPlayers, int heapSize)
 {
     mpInSeqHeap = (char*)operator_new_tag(heapSize, str_InSeqHeap, 0, 0);
+#if RETAIL_VTABLES
     mpInSeq = (cInSeq*)__6cInSeqPvT1Uii(cMemMan_alloc(0x20, str_InSeq, 0, 0),
         mpInSeqHeap, heapSize, maxUniqueAnimPlayers, (cInSeqComm*)this);
+#else
+    mpInSeq = new (str_InSeq, 0, 0) cInSeq(mpInSeqHeap, heapSize, maxUniqueAnimPlayers, this);
+#endif /* RETAIL_VTABLES */
     mScriptDatabaseSize = scriptDatabaseSize;
     mpScriptDatabase = (tBXScriptState*)operator_new_tag(scriptDatabaseSize * 8, str_BXScriptDatabase, 0, 0);
     for (int i = 0; i < mScriptDatabaseSize; i++) {

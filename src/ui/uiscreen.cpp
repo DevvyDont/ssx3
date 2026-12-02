@@ -868,8 +868,12 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_ListBox: {
+#if RETAIL_VTABLES
         cUIListBox* created =
             (cUIListBox*)cUIListBox_cUIListBox(alloc_D078(sizeof(cUIListBox), str_UIListBox), this, 0);
+#else
+        cUIListBox* created = new (str_UIListBox, 0x20000000, 0) cUIListBox(this, 0);
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }
@@ -1050,13 +1054,21 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Text: {
+#if RETAIL_VTABLES
         cUIText* created = (cUIText*)cUIText_cUIText(alloc_D078(sizeof(cUIText), str_UIText), this, 0);
+#else
+        cUIText* created = new (str_UIText, 0x20000000, 0) cUIText(this, 0);
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }
     case tUIBaseObject::kUIObj_TextScroll: {
+#if RETAIL_VTABLES
         cUITextScroll* created =
             (cUITextScroll*)cUITextScroll_cUITextScroll(alloc_D078(sizeof(cUITextScroll), str_cUITextScroll), this, 0);
+#else
+        cUITextScroll* created = new (str_cUITextScroll, 0x20000000, 0) cUITextScroll(this, 0);
+#endif /* RETAIL_VTABLES */
         tUITextScroll* data = (tUITextScroll*)rec;
         // ORIGINAL-PTR: a text scroll's record is variable-length: its mNumItems item widgets follow it
         tUIPlaceWidget* pPBW = (tUIPlaceWidget*)(data + 1);
@@ -1072,7 +1084,11 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Vector: {
+#if RETAIL_VTABLES
         cUIVector* created = (cUIVector*)cUIVector_cUIVector(alloc_D078(sizeof(cUIVector), str_UIVector), this, 0);
+#else
+        cUIVector* created = new (str_UIVector, 0x20000000, 0) cUIVector(this, 0);
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }

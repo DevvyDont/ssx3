@@ -864,7 +864,6 @@ struct tARGBCtor : tARGB {
     tARGBCtor() {}
 };
 
-extern "C" void cSpring_setupSpring(void* self, int a1, float len);
 
 struct sEffFlags_346350 {
     unsigned int b0 : 1;
@@ -885,9 +884,10 @@ struct sEffFlags_346350 {
  *
  * @param bucket  update bucket
  * @param pInst   the world instance (On Tour tInstanceRecord*)
- * @param tdata   the bridge data (On Tour tMakeFlexBridgeData*)
+ * @param tdata   the spring parameters: the head of the world script's tMakeFlexBridgeData (On Tour passes the
+ *                tMakeFlexBridgeData*)
  */
-cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
+cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, tSpringData* tdata)
     : cInstanceNode(bucket, ATYPE_FLEXBRIDGE, pInst)
 {
     TextureId = 12;
@@ -900,7 +900,7 @@ cFlexBridgeNode::cFlexBridgeNode(int bucket, tInstanceRecord* pInst, int tdata)
     span.x = pts[1].x - pts[0].x;
     span.y = pts[1].y - pts[0].y;
     span.z = pts[1].z - pts[0].z;
-    cSpring_setupSpring((char*)&Mesh, tdata, SqrtF(span.x * span.x + span.y * span.y + span.z * span.z));
+    Mesh.setupSpring(tdata, SqrtF(span.x * span.x + span.y * span.y + span.z * span.z));
     setupGrid();
     initSpringNodes();
     updateGrid();

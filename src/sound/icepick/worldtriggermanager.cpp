@@ -17,6 +17,10 @@
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* __20cWorldTriggerManager(cWorldTriggerManager* self);
 extern const char str_WorldTriggerManager[];
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for WORLDTRIGGERMANAGER_Init's new-expression.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //99.88%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", WORLDTRIGGERMANAGER_Init__Fv);
@@ -28,8 +32,12 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", WORLDTRIGGERMANAGER_Init__Fv);
 void WORLDTRIGGERMANAGER_Init()
 {
     if (gWorldTriggerManager == 0) {
+#if RETAIL_VTABLES
         void* mem = cMemMan_alloc(836, str_WorldTriggerManager, 0, 0);
         gWorldTriggerManager = (cWorldTriggerManager*)(__20cWorldTriggerManager((cWorldTriggerManager*)mem));
+#else
+        gWorldTriggerManager = new (str_WorldTriggerManager, 0, 0) cWorldTriggerManager;
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif

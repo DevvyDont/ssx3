@@ -75,8 +75,10 @@ struct cInSeq {
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     // The retail symbol __6cInSeqPvT1Uii is g++'s mangling of this build's signature (void*, void*, unsigned int,
-    // int); On Tour's later one is (char* pHeap, unsigned int heapSize, int maxScripts, cInSeqComm* pCommInterface).
-    cInSeq(void* pHeap, void* heapSize, unsigned int count, int commInterface) __asm__("__6cInSeqPvT1Uii");
+    // int); the declaration uses the types the callers pass, as On Tour's later (char* pHeap, unsigned int heapSize,
+    // int maxScripts, cInSeqComm* pCommInterface) does.
+    cInSeq(char* pHeap, unsigned int heapSize, unsigned int count, cInSeqComm* commInterface)
+        __asm__("__6cInSeqPvT1Uii");
     ~cInSeq();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

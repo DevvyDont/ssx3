@@ -41,7 +41,7 @@ extern cWorldPainterQuery* cWorldPainterQuery_m_queryListStart_0410 __asm__("cWo
  *
  * @param type  the region type (On Tour tWorldPainterRegionType): low byte the layer, the id above it
  */
-cWorldPainterQuery::cWorldPainterQuery(unsigned int type) : m_regionType(type, type >> 8)
+cWorldPainterQuery::cWorldPainterQuery(tWorldPainterRegionType type) : m_regionType(type.m_layer, type.m_id)
 {
     m_x = 4286578688.0f;
     m_y = 4286578688.0f;

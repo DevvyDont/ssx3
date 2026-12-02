@@ -29,6 +29,11 @@
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
 #include "object/effectmodifier.h"
+#if !RETAIL_VTABLES
+// The host builds the spline and boost modifiers with new-expressions (cMoveNode::addSpline1, addBoost).
+#include "object/splinemodifier.h"
+#include "object/boostmodifier.h"
+#endif
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -417,8 +422,12 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  */
 void cMoveNode::addPosition(const t4Vector* pos)
 {
+#if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier(
         (cPositionModifier*)cMemMan_alloc(144, str_PositionModifier, 0x20000000, 0), pos));
+#else
+    addTransformModifier(new (str_PositionModifier, 0x20000000, 0) cPositionModifier(pos));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -439,8 +448,12 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  */
 void cMoveNode::addPosition1(t4Matrix* desc)
 {
+#if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cPositionModifier_cPositionModifier1(
         (cPositionModifier*)cMemMan_alloc(144, str_PositionModifier, 0x20000000, 0), (t4Matrix*)desc));
+#else
+    addTransformModifier(new (str_PositionModifier, 0x20000000, 0) cPositionModifier(desc));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -463,9 +476,13 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  */
 void cMoveNode::addParent(tInstanceRecord* parentinst, int mesh, const t4Vector* pos)
 {
+#if RETAIL_VTABLES
     void* mem = cMemMan_alloc(176, str_ParentModifier, 0x20000000, 0);
     addTransformModifier((cTransformModifier*)cParentModifier_cParentModifier1((cParentModifier*)mem, parentinst, mesh,
                                                                                 pos));
+#else
+    addTransformModifier(new (str_ParentModifier, 0x20000000, 0) cParentModifier(parentinst, mesh, pos));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -486,9 +503,13 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  */
 void cMoveNode::addMagnet(t4Matrix* mat, float radius, float magnetSpeed)
 {
+#if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cMagnetModifier_cMagnetModifier((cMagnetModifier*)cMemMan_alloc(176,
             str_MagnetModifier, 0x20000000, 0),
                                       Instance, mat, radius, magnetSpeed));
+#else
+    addTransformModifier(new (str_MagnetModifier, 0x20000000, 0) cMagnetModifier(Instance, mat, radius, magnetSpeed));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -510,8 +531,12 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
 void cMoveNode::addAvaSpline()
 {
     if (cAvalanche_m_badCookie == 0) {
+#if RETAIL_VTABLES
         addTransformModifier((cTransformModifier*)cAvaSplineModifier_cAvaSplineModifier(
             (cAvaSplineModifier*)cMemMan_alloc(144, str_AvaSplineModifier, 0x20000000, 0), Instance));
+#else
+        addTransformModifier(new (str_AvaSplineModifier, 0x20000000, 0) cAvaSplineModifier(Instance));
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif
@@ -531,10 +556,14 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  *
  * @param desc  the spline setup data (On Tour const tAddSplineData&)
  */
-void cMoveNode::addSpline1(void* desc)
+void cMoveNode::addSpline1(tAddSplineData* desc)
 {
+#if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cSplineModifier_cSplineModifier1(cMemMan_alloc(0xF0, str_SplineModifier,
             0x20000000, 0), desc));
+#else
+    addTransformModifier(new (str_SplineModifier, 0x20000000, 0) cSplineModifier(desc));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -550,11 +579,15 @@ extern "C" void cMoveNode_addTransformModifier(cMoveNode* self, cTransformModifi
  *
  * @param desc  the spline description (On Tour const tAddSplineData& sdata)
  */
-void cMoveNode::addSpline(void* desc)
+void cMoveNode::addSpline(tAddMultiSplineData* desc)
 {
+#if RETAIL_VTABLES
     addTransformModifier((cTransformModifier*)cMultiSplineModifier_cMultiSplineModifier(cMemMan_alloc(88,
             str_MultiSplineModifier, 0x20000000, 0), desc,
                                       Instance));
+#else
+    addTransformModifier(new (str_MultiSplineModifier, 0x20000000, 0) cMultiSplineModifier(desc, Instance));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -605,10 +638,14 @@ extern "C" void cMoveNode_addPhysicsModifier(cMoveNode* self, cPhysicsModifier* 
  *
  * @param desc  the boost data (On Tour const tAddBoostData& adata)
  */
-void cMoveNode::addBoost(void* desc)
+void cMoveNode::addBoost(tAddBoostData* desc)
 {
+#if RETAIL_VTABLES
     addPhysicsModifier((cPhysicsModifier*)cBoostModifier_cBoostModifier(cMemMan_alloc(80, str_BoostModifier,
             0x20000000, 0), desc, Instance));
+#else
+    addPhysicsModifier(new (str_BoostModifier, 0x20000000, 0) cBoostModifier(desc, Instance));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -624,11 +661,15 @@ void cMoveNode_addEffectModifier(cMoveNode* self, void* mod);
  *
  * @param desc  the particle description (On Tour tAddParticleData* pdata)
  */
-void cMoveNode::addParticle(void* desc)
+void cMoveNode::addParticle(tParticleData* desc)
 {
+#if RETAIL_VTABLES
     addEffectModifier(cParticleModifier_cParticleModifier(cMemMan_alloc(0x1F0, str_ParticleModifier, 0x20000000, 0),
             desc,
                                                     Instance));
+#else
+    addEffectModifier(new (str_ParticleModifier, 0x20000000, 0) cParticleModifier(desc, Instance));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2240,7 +2281,7 @@ INCLUDE_ASM("object/movenode", cParticleNode_cParticleNode1);
  * @param particle  particle make-data
  * @param oldNode  node the instance had before
  */
-cParticleNode::cParticleNode(int bucket, tInstanceRecord* instRecord, void* particle, void* oldNode)
+cParticleNode::cParticleNode(int bucket, tInstanceRecord* instRecord, tParticleData* particle, void* oldNode)
     : cMoveNode(bucket, ATYPE_PARTICLE, instRecord)
 {
     this->transferFromOld((cInstanceNode*)oldNode);

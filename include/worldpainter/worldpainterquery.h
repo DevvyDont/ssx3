@@ -1058,8 +1058,8 @@ struct cWorldPainterQuery : public tWorldPainterQuery {
                                     //       [U] reset walks the list
 
     // Methods bound to their retail symbols by asm labels.
-    // type: a tWorldPainterRegionType's word (layer in the low byte, id above it)
-    cWorldPainterQuery(unsigned int type) __asm__("cWorldPainterQuery_cWorldPainterQuery");
+    // type: the region type by value (On Tour's signature): one word, the layer in the low byte, the id above it
+    cWorldPainterQuery(tWorldPainterRegionType type) __asm__("cWorldPainterQuery_cWorldPainterQuery");
     virtual ~cWorldPainterQuery();   // g++'s own symbol _$_18cWorldPainterQuery (the retail label renamed)
     virtual const tWPInGameData* queryPosition(float x, float z, float blend)
         __asm__("cWorldPainterQuery_queryPosition");

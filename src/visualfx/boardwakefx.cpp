@@ -19,6 +19,9 @@
 #include "visualfx/transitionobj.h"
 #include "be/beintnewrace.h"
 #include "visualfx/snowbox.h"
+#if !RETAIL_VTABLES
+#include "placementnew.h" // cSnowFall's snow boxes, built in place in cMemMan_alloc blocks
+#endif
 #include "ai/riderhandler.h"
 #include "render/ps2graphicsman.h"
 #include "be/beintnetwork.h"
@@ -5071,6 +5074,7 @@ cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
     for (int j = 0; j < 2; j++) {
         mLastCameraPosition[j] = t4VectorCtor(0.0f, 0.0f, 0.0f, 1.0f);
     }
+#if RETAIL_VTABLES
     mSnowBoxes[0] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
     mSnowBoxes[1] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 1500.0f, 3.0f, 1.0f, -200.0f);
     mSnowBoxes[2] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 0, 0, 2000.0f, 3.0f, 1.0f, -200.0f);
@@ -5085,6 +5089,34 @@ cSnowFall::cSnowFall(int bucket) : cObjNode(bucket)
         mSnowBoxes[10] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
         mSnowBoxes[11] = (cSnowBox*)__8cSnowBoxiiffff((cSnowBox*)cMemMan_alloc(0xC0, str_SnowBox, 0, 0), 1, 1, 2000.0f, 600.0f, 0.05999999865889549f, -100.0f);
     }
+#else
+    mSnowBoxes[0] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        cSnowBox(0, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[1] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        cSnowBox(0, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[2] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        cSnowBox(0, eSnowBoxFlake, 2000.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[3] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        cSnowBox(0, eSnowBoxFlake, 3000.0f, 3.0f, 1.0f, -200.0f);
+    mSnowBoxes[4] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        cSnowBox(0, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
+    mSnowBoxes[5] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+        cSnowBox(0, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
+    if (SSXApp->Game->AI->NumberOfPlayersAllocated >= 2) {
+        mSnowBoxes[6] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+            cSnowBox(1, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[7] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+            cSnowBox(1, eSnowBoxFlake, 1500.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[8] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+            cSnowBox(1, eSnowBoxFlake, 2000.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[9] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+            cSnowBox(1, eSnowBoxFlake, 3000.0f, 3.0f, 1.0f, -200.0f);
+        mSnowBoxes[10] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+            cSnowBox(1, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
+        mSnowBoxes[11] = new (cMemMan_alloc(sizeof(cSnowBox), str_SnowBox, 0, 0))
+            cSnowBox(1, eSnowBoxFluff, 2000.0f, 600.0f, 0.06f, -100.0f);
+    }
+#endif /* RETAIL_VTABLES */
     cMemMan_validate();
 }
 #endif

@@ -83,6 +83,10 @@ struct cTexFlipModifier;
 struct cTransformModifier;
 struct cUVScrollModifier;
 struct tAddUVScrollData;
+struct tAddSplineData;
+struct tAddMultiSplineData;
+struct tAddBoostData;
+struct tParticleData;
 struct t4Matrix;
 struct t4Vector;
 
@@ -127,12 +131,12 @@ struct cMoveNode : public cInstanceNode {
     void addPosition1(t4Matrix* desc) __asm__("cMoveNode_addPosition1");
     void addMagnet(t4Matrix* mat, float radius, float magnetSpeed) __asm__("cMoveNode_addMagnet");
     void addAvaSpline() __asm__("cMoveNode_addAvaSpline");
-    void addSpline1(void* desc) __asm__("cMoveNode_addSpline1");
-    void addSpline(void* desc) __asm__("cMoveNode_addSpline");
+    void addSpline1(tAddSplineData* desc) __asm__("cMoveNode_addSpline1");
+    void addSpline(tAddMultiSplineData* desc) __asm__("cMoveNode_addSpline");
     void addUVScroll(const tAddUVScrollData& udata) __asm__("cMoveNode_addUVScroll");
     void addTexFlip(void* desc) __asm__("cMoveNode_addTexFlip");
-    void addBoost(void* desc) __asm__("cMoveNode_addBoost");
-    void addParticle(void* desc) __asm__("cMoveNode_addParticle");
+    void addBoost(tAddBoostData* desc) __asm__("cMoveNode_addBoost");
+    void addParticle(tParticleData* desc) __asm__("cMoveNode_addParticle");
     void addDynamicParticle(void* desc, int index, t4Vector* offset) __asm__("cMoveNode_addDynamicParticle");
     void addRoller(void* rdata, void* ii, void* ci) __asm__("cMoveNode_addRoller");
     void addRail(tAddRailData* desc) __asm__("cMoveNode_addRail");

@@ -45,6 +45,13 @@
 #include "object/springrailnode.h"
 #include "object/floatingnode.h"
 #include "object/effectmodifier.h"
+#include "object/spring.h"
+#if !RETAIL_VTABLES
+// Host build: the node classes the make functions construct, and the game's tagged operator new (cMemMan_alloc).
+#include "object/flexbridgenode.h"
+#include "object/particlenode.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 // The script functions' command and type arguments (names ours, from what each function does with the value; the On
 // Tour parameter blocks (tExpireData, tRailData, ...) type them int). Evidence: [U] the function each is used in.
@@ -1145,9 +1152,9 @@ extern "C" t3Vector MakeDeadFadeFunc(int n, luno_cLunoCArg *params) {
         //       0(sp)).
         sDeadFadeDefaults.null = WScriptNullType(sDeadFadeDefaults.null);
     }
-    unsigned buf64[5];
-    unsigned *buf = buf64;
-    buf64[0] = 0xFFFFFFFF;
+    tMakeDeadFadeData data;
+    unsigned *buf = (unsigned*)&data; // the record as word slots: each argument sets one by index
+    data.InstId = 0xFFFFFFFF;
     MEM_copy_C5D8(buf, &sDeadFadeDefaults, sizeof(tMakeDeadFadeData));
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
@@ -1177,7 +1184,11 @@ extern "C" t3Vector MakeDeadFadeFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_DEADFADE, buf))
         return luno_gLunoNil_C5D8;
+#if RETAIL_VTABLES
     cDeadFadeNode_cDeadFadeNode_C5D8(cMemMan_alloc(0x3C, str_DeadFade_b_C5D8, 0x20000000, 0), 1, obj, buf, 0);
+#else
+    new (str_DeadFade_b_C5D8, 0x20000000, 0) cDeadFadeNode(1, obj, &data, 0);
+#endif /* RETAIL_VTABLES */
     return luno_gLunoNil_C5D8;
 }
 #endif
@@ -1222,9 +1233,9 @@ extern "C" t3Vector MakeDebounceFunc(int n, luno_cLunoCArg *params) {
         //       0(sp)).
         sDebounceDefaults.null = WScriptNullType(sDebounceDefaults.null);
     }
-    unsigned buf64[5];
-    unsigned *buf = buf64;
-    buf64[0] = 0xFFFFFFFF;
+    tMakeDebounceData data;
+    unsigned *buf = (unsigned*)&data; // the record as word slots: each argument sets one by index
+    data.InstId = 0xFFFFFFFF;
     MEM_copy_C7D0(buf, &sDebounceDefaults, sizeof(tMakeDebounceData));
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
@@ -1254,7 +1265,11 @@ extern "C" t3Vector MakeDebounceFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_DEBOUNCE, buf))
         return luno_gLunoNil_C7D0;
+#if RETAIL_VTABLES
     cDebounceNode_cDebounceNode1_C7D0(cMemMan_alloc(52, str_Debounce_b_C7D0, 0x20000000, 0), 1, obj, buf, 0);
+#else
+    new (str_Debounce_b_C7D0, 0x20000000, 0) cDebounceNode(1, obj, &data, 0);
+#endif /* RETAIL_VTABLES */
     return luno_gLunoNil_C7D0;
 }
 #endif
@@ -1454,29 +1469,14 @@ extern "C" void cFlexBridgeNode_cFlexBridgeNode_CDC8(void*, int, void*, void*) _
 extern char str_FlexBridge_b_CDC8[] __asm__("str_FlexBridge_b");
 extern t3Vector luno_gLunoNil_CDC8 __asm__("luno_gLunoNil");
 // World-script data that makes a flex bridge node (On Tour tMakeFlexBridgeData; same offsets): the block below fills
-// it.
-struct tMakeFlexBridgeData {
-    float LSpring;                  // 0x00 [O]
-    float LDamp;                    // 0x04 [O]
-    float ASpring;                  // 0x08 [O]
-    float ADamp;                    // 0x0C [O]
-    float ForceScale;               // 0x10 [O]
-    float TorqueScale;              // 0x14 [O]
-    float LengthScale;              // 0x18 [O]
-    int Width;                      // 0x1C [O]
+// it. Its first 0x20 bytes are the spring's tSpringData (On Tour lists the same fields flat), which the flex bridge
+// constructor hands to cSpring::setupSpring.
+struct tMakeFlexBridgeData : public tSpringData {
     unsigned int InstId;            // 0x20 [O] tResourceID
     WScriptNullType null;           // 0x24 [O]
     char unk_025[0x3];              // 0x25 padding
 };
 
-CHECK_OFFSET(tMakeFlexBridgeData, LSpring, 0x00);
-CHECK_OFFSET(tMakeFlexBridgeData, LDamp, 0x04);
-CHECK_OFFSET(tMakeFlexBridgeData, ASpring, 0x08);
-CHECK_OFFSET(tMakeFlexBridgeData, ADamp, 0x0C);
-CHECK_OFFSET(tMakeFlexBridgeData, ForceScale, 0x10);
-CHECK_OFFSET(tMakeFlexBridgeData, TorqueScale, 0x14);
-CHECK_OFFSET(tMakeFlexBridgeData, LengthScale, 0x18);
-CHECK_OFFSET(tMakeFlexBridgeData, Width, 0x1C);
 CHECK_OFFSET(tMakeFlexBridgeData, InstId, 0x20);
 CHECK_OFFSET(tMakeFlexBridgeData, null, 0x24);
 CHECK_SIZE(tMakeFlexBridgeData, 0x28);
@@ -1512,9 +1512,9 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
         //       0(sp)).
         sFlexBridgeDefaults.null = WScriptNullType(sFlexBridgeDefaults.null);
     }
-    unsigned buf64[10];
-    unsigned *buf = buf64;
-    buf64[8] = 0xFFFFFFFF;
+    tMakeFlexBridgeData data;
+    unsigned *buf = (unsigned*)&data; // the record as word slots: each argument sets one by index
+    data.InstId = 0xFFFFFFFF;
     MEM_copy_CDC8(buf, &sFlexBridgeDefaults, sizeof(tMakeFlexBridgeData));
     luno_cLunoCArg *x = params;
     for (int i = 0; i < n; i++, x++) {
@@ -1544,7 +1544,11 @@ extern "C" t3Vector MakeFlexBridgeFunc(int n, luno_cLunoCArg *params) {
     cInstanceNode *activeNode = obj->m_pActiveNode;
     if (activeNode && checkActiveNode(activeNode, ATYPE_FLEXBRIDGE, buf))
         return luno_gLunoNil_CDC8;
+#if RETAIL_VTABLES
     cFlexBridgeNode_cFlexBridgeNode_CDC8(cMemMan_alloc(176, str_FlexBridge_b_CDC8, 0x20000000, 0), 1, obj, buf);
+#else
+    new (str_FlexBridge_b_CDC8, 0x20000000, 0) cFlexBridgeNode(1, obj, &data);
+#endif /* RETAIL_VTABLES */
     return luno_gLunoNil_CDC8;
 }
 #endif
@@ -1757,120 +1761,14 @@ extern char str_MakeParticleData_D420[] __asm__("str_MakeParticleData");
 extern char str_ParticleNode_D420[] __asm__("str_ParticleNode");
 extern t3Vector luno_gLunoNil_D420 __asm__("luno_gLunoNil");
 // World-script data that makes a particle node (On Tour tMakeParticleData; same offsets): the block below fills it.
-struct tMakeParticleData {
-    int NumParticles;               // 0x00 [O]
-    int NumBlur;                    // 0x04 [O]
-    float Duration;                 // 0x08 [O]
-    float Damp;                     // 0x0C [O]
-    float Size;                     // 0x10 [O]
-    float Life;                     // 0x14 [O]
-    float SizeR;                    // 0x18 [O]
-    float LifeR;                    // 0x1C [O]
-    float BlurStep;                 // 0x20 [O]
-    float OffX;                     // 0x24 [O]
-    float OffY;                     // 0x28 [O]
-    float OffZ;                     // 0x2C [O]
-    float R0X;                      // 0x30 [O]
-    float R0Y;                      // 0x34 [O]
-    float R0Z;                      // 0x38 [O]
-    float R1X;                      // 0x3C [O]
-    float R1Y;                      // 0x40 [O]
-    float R1Z;                      // 0x44 [O]
-    float VelX;                     // 0x48 [O]
-    float VelY;                     // 0x4C [O]
-    float VelZ;                     // 0x50 [O]
-    float R0VX;                     // 0x54 [O]
-    float R0VY;                     // 0x58 [O]
-    float R0VZ;                     // 0x5C [O]
-    float R1VX;                     // 0x60 [O]
-    float R1VY;                     // 0x64 [O]
-    float R1VZ;                     // 0x68 [O]
-    float R2VX;                     // 0x6C [O]
-    float R2VY;                     // 0x70 [O]
-    float R2VZ;                     // 0x74 [O]
-    float ForceX;                   // 0x78 [O]
-    float ForceY;                   // 0x7C [O]
-    float ForceZ;                   // 0x80 [O]
-    float StartColA;                // 0x84 [O]
-    float StartColR;                // 0x88 [O]
-    float StartColG;                // 0x8C [O]
-    float StartColB;                // 0x90 [O]
-    float EndColA;                  // 0x94 [O]
-    float EndColR;                  // 0x98 [O]
-    float EndColG;                  // 0x9C [O]
-    float EndColB;                  // 0xA0 [O]
-    float R0A;                      // 0xA4 [O]
-    float R0R;                      // 0xA8 [O]
-    float R0G;                      // 0xAC [O]
-    float R0B;                      // 0xB0 [O]
-    float R1A;                      // 0xB4 [O]
-    float R1R;                      // 0xB8 [O]
-    float R1G;                      // 0xBC [O]
-    float R1B;                      // 0xC0 [O]
-    int TextureId;                  // 0xC4 [O]
-    int BlendMode;                  // 0xC8 [O]
-    float SizeFinal;                // 0xCC [O]
-    int NumFlipTextures;            // 0xD0 [O]
-    float FlipTextureRate;          // 0xD4 [O]
+// Its first 0xD8 bytes are the effect's tParticleData (On Tour lists the same fields flat), which the particle
+// node hands to cMoveNode::addParticle.
+struct tMakeParticleData : public tParticleData {
     unsigned int InstId;            // 0xD8 [O] tResourceID
     WScriptNullType null;           // 0xDC [O]
     char unk_0DD[0x3];              // 0xDD padding
 };
 
-CHECK_OFFSET(tMakeParticleData, NumParticles, 0x00);
-CHECK_OFFSET(tMakeParticleData, NumBlur, 0x04);
-CHECK_OFFSET(tMakeParticleData, Duration, 0x08);
-CHECK_OFFSET(tMakeParticleData, Damp, 0x0C);
-CHECK_OFFSET(tMakeParticleData, Size, 0x10);
-CHECK_OFFSET(tMakeParticleData, Life, 0x14);
-CHECK_OFFSET(tMakeParticleData, SizeR, 0x18);
-CHECK_OFFSET(tMakeParticleData, LifeR, 0x1C);
-CHECK_OFFSET(tMakeParticleData, BlurStep, 0x20);
-CHECK_OFFSET(tMakeParticleData, OffX, 0x24);
-CHECK_OFFSET(tMakeParticleData, OffY, 0x28);
-CHECK_OFFSET(tMakeParticleData, OffZ, 0x2C);
-CHECK_OFFSET(tMakeParticleData, R0X, 0x30);
-CHECK_OFFSET(tMakeParticleData, R0Y, 0x34);
-CHECK_OFFSET(tMakeParticleData, R0Z, 0x38);
-CHECK_OFFSET(tMakeParticleData, R1X, 0x3C);
-CHECK_OFFSET(tMakeParticleData, R1Y, 0x40);
-CHECK_OFFSET(tMakeParticleData, R1Z, 0x44);
-CHECK_OFFSET(tMakeParticleData, VelX, 0x48);
-CHECK_OFFSET(tMakeParticleData, VelY, 0x4C);
-CHECK_OFFSET(tMakeParticleData, VelZ, 0x50);
-CHECK_OFFSET(tMakeParticleData, R0VX, 0x54);
-CHECK_OFFSET(tMakeParticleData, R0VY, 0x58);
-CHECK_OFFSET(tMakeParticleData, R0VZ, 0x5C);
-CHECK_OFFSET(tMakeParticleData, R1VX, 0x60);
-CHECK_OFFSET(tMakeParticleData, R1VY, 0x64);
-CHECK_OFFSET(tMakeParticleData, R1VZ, 0x68);
-CHECK_OFFSET(tMakeParticleData, R2VX, 0x6C);
-CHECK_OFFSET(tMakeParticleData, R2VY, 0x70);
-CHECK_OFFSET(tMakeParticleData, R2VZ, 0x74);
-CHECK_OFFSET(tMakeParticleData, ForceX, 0x78);
-CHECK_OFFSET(tMakeParticleData, ForceY, 0x7C);
-CHECK_OFFSET(tMakeParticleData, ForceZ, 0x80);
-CHECK_OFFSET(tMakeParticleData, StartColA, 0x84);
-CHECK_OFFSET(tMakeParticleData, StartColR, 0x88);
-CHECK_OFFSET(tMakeParticleData, StartColG, 0x8C);
-CHECK_OFFSET(tMakeParticleData, StartColB, 0x90);
-CHECK_OFFSET(tMakeParticleData, EndColA, 0x94);
-CHECK_OFFSET(tMakeParticleData, EndColR, 0x98);
-CHECK_OFFSET(tMakeParticleData, EndColG, 0x9C);
-CHECK_OFFSET(tMakeParticleData, EndColB, 0xA0);
-CHECK_OFFSET(tMakeParticleData, R0A, 0xA4);
-CHECK_OFFSET(tMakeParticleData, R0R, 0xA8);
-CHECK_OFFSET(tMakeParticleData, R0G, 0xAC);
-CHECK_OFFSET(tMakeParticleData, R0B, 0xB0);
-CHECK_OFFSET(tMakeParticleData, R1A, 0xB4);
-CHECK_OFFSET(tMakeParticleData, R1R, 0xB8);
-CHECK_OFFSET(tMakeParticleData, R1G, 0xBC);
-CHECK_OFFSET(tMakeParticleData, R1B, 0xC0);
-CHECK_OFFSET(tMakeParticleData, TextureId, 0xC4);
-CHECK_OFFSET(tMakeParticleData, BlendMode, 0xC8);
-CHECK_OFFSET(tMakeParticleData, SizeFinal, 0xCC);
-CHECK_OFFSET(tMakeParticleData, NumFlipTextures, 0xD0);
-CHECK_OFFSET(tMakeParticleData, FlipTextureRate, 0xD4);
 CHECK_OFFSET(tMakeParticleData, InstId, 0xD8);
 CHECK_OFFSET(tMakeParticleData, null, 0xDC);
 CHECK_SIZE(tMakeParticleData, 0xE0);
@@ -2007,7 +1905,11 @@ extern "C" t3Vector MakeParticleFunc(int n, luno_cLunoCArg *params) {
     }
     if (data->LifeR > data->Life)
         data->LifeR = data->Life;
+#if RETAIL_VTABLES
     cParticleNode_cParticleNode1_D420(cMemMan_alloc(44, str_ParticleNode_D420, 0x20000000, 0), 1, obj, buf, 0);
+#else
+    new (str_ParticleNode_D420, 0x20000000, 0) cParticleNode(1, obj, data, 0);
+#endif /* RETAIL_VTABLES */
     return luno_gLunoNil_D420;
 }
 #endif
@@ -2860,121 +2762,14 @@ static inline int nearViewer_E840(const t4Vector &pos) {
 }
 extern t3Vector luno_gLunoNil_E840 __asm__("luno_gLunoNil");
 // World-script data that adds a particle effect to a node (On Tour tAddParticleData; same offsets): the block below
-// fills it.
-struct tAddParticleData {
-    int NumParticles;               // 0x00 [O]
-    int NumBlur;                    // 0x04 [O]
-    float Duration;                 // 0x08 [O]
-    float Damp;                     // 0x0C [O]
-    float Size;                     // 0x10 [O]
-    float Life;                     // 0x14 [O]
-    float SizeR;                    // 0x18 [O]
-    float LifeR;                    // 0x1C [O]
-    float BlurStep;                 // 0x20 [O]
-    float OffX;                     // 0x24 [O]
-    float OffY;                     // 0x28 [O]
-    float OffZ;                     // 0x2C [O]
-    float R0X;                      // 0x30 [O]
-    float R0Y;                      // 0x34 [O]
-    float R0Z;                      // 0x38 [O]
-    float R1X;                      // 0x3C [O]
-    float R1Y;                      // 0x40 [O]
-    float R1Z;                      // 0x44 [O]
-    float VelX;                     // 0x48 [O]
-    float VelY;                     // 0x4C [O]
-    float VelZ;                     // 0x50 [O]
-    float R0VX;                     // 0x54 [O]
-    float R0VY;                     // 0x58 [O]
-    float R0VZ;                     // 0x5C [O]
-    float R1VX;                     // 0x60 [O]
-    float R1VY;                     // 0x64 [O]
-    float R1VZ;                     // 0x68 [O]
-    float R2VX;                     // 0x6C [O]
-    float R2VY;                     // 0x70 [O]
-    float R2VZ;                     // 0x74 [O]
-    float ForceX;                   // 0x78 [O]
-    float ForceY;                   // 0x7C [O]
-    float ForceZ;                   // 0x80 [O]
-    float StartColA;                // 0x84 [O]
-    float StartColR;                // 0x88 [O]
-    float StartColG;                // 0x8C [O]
-    float StartColB;                // 0x90 [O]
-    float EndColA;                  // 0x94 [O]
-    float EndColR;                  // 0x98 [O]
-    float EndColG;                  // 0x9C [O]
-    float EndColB;                  // 0xA0 [O]
-    float R0A;                      // 0xA4 [O]
-    float R0R;                      // 0xA8 [O]
-    float R0G;                      // 0xAC [O]
-    float R0B;                      // 0xB0 [O]
-    float R1A;                      // 0xB4 [O]
-    float R1R;                      // 0xB8 [O]
-    float R1G;                      // 0xBC [O]
-    float R1B;                      // 0xC0 [O]
-    int TextureId;                  // 0xC4 [O]
-    int BlendMode;                  // 0xC8 [O]
-    float SizeFinal;                // 0xCC [O]
-    int NumFlipTextures;            // 0xD0 [O]
-    float FlipTextureRate;          // 0xD4 [O]
+// fills it. Its first 0xD8 bytes are the effect's tParticleData (On Tour lists the same fields flat), which
+// cMoveNode::addParticle hands to the cParticleModifier.
+struct tAddParticleData : public tParticleData {
     unsigned int InstId;            // 0xD8 [O] tResourceID
     WScriptNullType null;           // 0xDC [O]
     char unk_0DD[0x3];              // 0xDD padding
 };
 
-CHECK_OFFSET(tAddParticleData, NumParticles, 0x00);
-CHECK_OFFSET(tAddParticleData, NumBlur, 0x04);
-CHECK_OFFSET(tAddParticleData, Duration, 0x08);
-CHECK_OFFSET(tAddParticleData, Damp, 0x0C);
-CHECK_OFFSET(tAddParticleData, Size, 0x10);
-CHECK_OFFSET(tAddParticleData, Life, 0x14);
-CHECK_OFFSET(tAddParticleData, SizeR, 0x18);
-CHECK_OFFSET(tAddParticleData, LifeR, 0x1C);
-CHECK_OFFSET(tAddParticleData, BlurStep, 0x20);
-CHECK_OFFSET(tAddParticleData, OffX, 0x24);
-CHECK_OFFSET(tAddParticleData, OffY, 0x28);
-CHECK_OFFSET(tAddParticleData, OffZ, 0x2C);
-CHECK_OFFSET(tAddParticleData, R0X, 0x30);
-CHECK_OFFSET(tAddParticleData, R0Y, 0x34);
-CHECK_OFFSET(tAddParticleData, R0Z, 0x38);
-CHECK_OFFSET(tAddParticleData, R1X, 0x3C);
-CHECK_OFFSET(tAddParticleData, R1Y, 0x40);
-CHECK_OFFSET(tAddParticleData, R1Z, 0x44);
-CHECK_OFFSET(tAddParticleData, VelX, 0x48);
-CHECK_OFFSET(tAddParticleData, VelY, 0x4C);
-CHECK_OFFSET(tAddParticleData, VelZ, 0x50);
-CHECK_OFFSET(tAddParticleData, R0VX, 0x54);
-CHECK_OFFSET(tAddParticleData, R0VY, 0x58);
-CHECK_OFFSET(tAddParticleData, R0VZ, 0x5C);
-CHECK_OFFSET(tAddParticleData, R1VX, 0x60);
-CHECK_OFFSET(tAddParticleData, R1VY, 0x64);
-CHECK_OFFSET(tAddParticleData, R1VZ, 0x68);
-CHECK_OFFSET(tAddParticleData, R2VX, 0x6C);
-CHECK_OFFSET(tAddParticleData, R2VY, 0x70);
-CHECK_OFFSET(tAddParticleData, R2VZ, 0x74);
-CHECK_OFFSET(tAddParticleData, ForceX, 0x78);
-CHECK_OFFSET(tAddParticleData, ForceY, 0x7C);
-CHECK_OFFSET(tAddParticleData, ForceZ, 0x80);
-CHECK_OFFSET(tAddParticleData, StartColA, 0x84);
-CHECK_OFFSET(tAddParticleData, StartColR, 0x88);
-CHECK_OFFSET(tAddParticleData, StartColG, 0x8C);
-CHECK_OFFSET(tAddParticleData, StartColB, 0x90);
-CHECK_OFFSET(tAddParticleData, EndColA, 0x94);
-CHECK_OFFSET(tAddParticleData, EndColR, 0x98);
-CHECK_OFFSET(tAddParticleData, EndColG, 0x9C);
-CHECK_OFFSET(tAddParticleData, EndColB, 0xA0);
-CHECK_OFFSET(tAddParticleData, R0A, 0xA4);
-CHECK_OFFSET(tAddParticleData, R0R, 0xA8);
-CHECK_OFFSET(tAddParticleData, R0G, 0xAC);
-CHECK_OFFSET(tAddParticleData, R0B, 0xB0);
-CHECK_OFFSET(tAddParticleData, R1A, 0xB4);
-CHECK_OFFSET(tAddParticleData, R1R, 0xB8);
-CHECK_OFFSET(tAddParticleData, R1G, 0xBC);
-CHECK_OFFSET(tAddParticleData, R1B, 0xC0);
-CHECK_OFFSET(tAddParticleData, TextureId, 0xC4);
-CHECK_OFFSET(tAddParticleData, BlendMode, 0xC8);
-CHECK_OFFSET(tAddParticleData, SizeFinal, 0xCC);
-CHECK_OFFSET(tAddParticleData, NumFlipTextures, 0xD0);
-CHECK_OFFSET(tAddParticleData, FlipTextureRate, 0xD4);
 CHECK_OFFSET(tAddParticleData, InstId, 0xD8);
 CHECK_OFFSET(tAddParticleData, null, 0xDC);
 CHECK_SIZE(tAddParticleData, 0xE0);
@@ -3098,7 +2893,11 @@ extern "C" t3Vector AddParticleFunc(int n, luno_cLunoCArg *params) {
     } else {
         t4Vector pos = *(t4Vector*)obj->m_fmTransform.m[3];
         if (nearViewer_E840(pos)) {
+#if RETAIL_VTABLES
             cParticleNode_cParticleNode1_E840(cMemMan_alloc(44, str_ParticleNode_E840, 0x20000000, 0), 1, obj, buf, 0);
+#else
+            new (str_ParticleNode_E840, 0x20000000, 0) cParticleNode(1, obj, data, 0);
+#endif /* RETAIL_VTABLES */
             return luno_gLunoNil_E840;
         }
     }

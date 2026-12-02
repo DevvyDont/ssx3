@@ -991,8 +991,12 @@ void cDebugLobbyScreen::runStateMachine()
             if (cCommSystem_isChannelConnected(cCommSystem_mCommSystem, self->mGameChannel) != 0) {
                 int info[4];
                 cGameComm_construct(self->mGameChannel, LobbyMan_mLobbyMan->mIsHost);
+#if RETAIL_VTABLES
                 SSXApp->setNextModule(
                     cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+#else
+                SSXApp->setNextModule(new (str_cPreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+#endif /* RETAIL_VTABLES */
                 cCommSystem_netConnLocalAddr(cCommSystem_mCommSystem, info);
                 cVoipMan_connect(VoipMan, info[0]);
                 cVoipMan_turnVoiceOn(VoipMan);
@@ -1894,11 +1898,16 @@ void cDebugFE::load()
     for (int i = 0; i < 2; i++) {
         Screens[i] = 0;
     }
+#if RETAIL_VTABLES
     ActiveScreen = Screens[0] =
         (cDebugScreen*)cDebugMenuScreen_cDebugMenuScreen(cMemMan_alloc(35912, str_DebugMenu, 0, 0));
     Screens[1] =
         (cDebugScreen*)cDebugLobbyScreen_cDebugLobbyScreen(
             (cDebugLobbyScreen*)cMemMan_alloc(7192, str_LobbyMenu, 0, 0));
+#else
+    ActiveScreen = Screens[0] = new (str_DebugMenu, 0, 0) cDebugMenuScreen;
+    Screens[1] = new (str_LobbyMenu, 0, 0) cDebugLobbyScreen;
+#endif /* RETAIL_VTABLES */
     if (SSXApp->AutoLobby) {
         ActiveScreen = Screens[1];
     } else {

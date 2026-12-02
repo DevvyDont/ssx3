@@ -38,7 +38,7 @@ struct cParticleNode : public cMoveNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual ~cParticleNode();   // g++'s own symbol _$_13cParticleNode (the retail label renamed)
-    cParticleNode(int bucket, tInstanceRecord* instRecord, void* particle, void* oldNode)
+    cParticleNode(int bucket, tInstanceRecord* instRecord, tParticleData* particle, void* oldNode)
         __asm__("cParticleNode_cParticleNode1");
     cParticleNode(int bucket, cBxReplayFrame* stream) __asm__("cParticleNode_cParticleNode");
 
