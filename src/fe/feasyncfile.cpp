@@ -13740,35 +13740,6 @@ bool cFEStateAuthDNAS::onInputBegin(cUIInput* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_handleEvent);
 #ifdef SKIP_ASM
-class cFEStateAuthDNAS_handleEvent_cObj {
-public:
-    char pad[0x8];
-    virtual int v01(int, int);
-    virtual int v02(int, int);
-    virtual int v03(int, int);
-    virtual int v04(int, int);
-    virtual int v05(int, int);
-    virtual int v06(int, int);
-    virtual int v07(int, int);
-    virtual int v08(int, int);
-    virtual int v09(int, int);
-    virtual int v10(int, int);
-    virtual int v11(int, int);
-    virtual int v12(int, int);
-    virtual int v13(int, int);
-    virtual int v14(int, int);
-    virtual int v15(int, int);
-    virtual int v16(int, int);
-    virtual int v17(int, int);
-    virtual int v18(int, int);
-    virtual int v19(int, int);
-    virtual int v20(int, int);
-    virtual int v21(int, int);
-    virtual int v22(int, int);
-    virtual int v23(int, int);
-    virtual int handleEvent(int, void*);
-};
-
 /**
  * Passes an event on to the DNAS popup's parent state instead of handling it.
  *
@@ -13782,7 +13753,8 @@ public:
  */
 int cFEStateAuthDNAS::handleEvent(int msg, void* pParam)
 {
-    return ((cFEStateAuthDNAS_handleEvent_cObj*)mpParentState)->handleEvent(msg, pParam);
+    // mpParentState is the cFEStateNet given to the constructor (cFEStateNetConfig::onConnectingPopupEvent pushes it).
+    return static_cast<cFEStateNet*>(mpParentState)->handleEvent(msg, pParam);
 }
 #endif
 
@@ -14089,35 +14061,6 @@ bool cFEStateAuthDNASError::onGainTransition(int on)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNASError_handleEvent);
 #ifdef SKIP_ASM
-class cFEStateAuthDNASError_handleEvent_cObj {
-public:
-    char pad[0x8];
-    virtual int v01(int, int);
-    virtual int v02(int, int);
-    virtual int v03(int, int);
-    virtual int v04(int, int);
-    virtual int v05(int, int);
-    virtual int v06(int, int);
-    virtual int v07(int, int);
-    virtual int v08(int, int);
-    virtual int v09(int, int);
-    virtual int v10(int, int);
-    virtual int v11(int, int);
-    virtual int v12(int, int);
-    virtual int v13(int, int);
-    virtual int v14(int, int);
-    virtual int v15(int, int);
-    virtual int v16(int, int);
-    virtual int v17(int, int);
-    virtual int v18(int, int);
-    virtual int v19(int, int);
-    virtual int v20(int, int);
-    virtual int v21(int, int);
-    virtual int v22(int, int);
-    virtual int v23(int, int);
-    virtual int handleEvent(int, void*);
-};
-
 /**
  * Passes an event on to the DNAS error popup's parent state instead of handling it.
  *
@@ -14131,7 +14074,8 @@ public:
  */
 int cFEStateAuthDNASError::handleEvent(int msg, void* pParam)
 {
-    return ((cFEStateAuthDNASError_handleEvent_cObj*)mpParentState)->handleEvent(msg, pParam);
+    // mpParentState is the cFEStateNet given to the constructor (cFEStateNetConfig::onDNASAuthPopupEvent pushes it).
+    return static_cast<cFEStateNet*>(mpParentState)->handleEvent(msg, pParam);
 }
 #endif
 
@@ -15534,35 +15478,6 @@ void cFEStateNetAccountMem::onPopupEvent(cUIState* w, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_handleEvent);
 #ifdef SKIP_ASM
-class cFEStateNetAccountMem_handleEvent_cObj {
-public:
-    char pad[0x8];
-    virtual int v01(int, int);
-    virtual int v02(int, int);
-    virtual int v03(int, int);
-    virtual int v04(int, int);
-    virtual int v05(int, int);
-    virtual int v06(int, int);
-    virtual int v07(int, int);
-    virtual int v08(int, int);
-    virtual int v09(int, int);
-    virtual int v10(int, int);
-    virtual int v11(int, int);
-    virtual int v12(int, int);
-    virtual int v13(int, int);
-    virtual int v14(int, int);
-    virtual int v15(int, int);
-    virtual int v16(int, int);
-    virtual int v17(int, int);
-    virtual int v18(int, int);
-    virtual int v19(int, int);
-    virtual int v20(int, int);
-    virtual int v21(int, int);
-    virtual int v22(int, int);
-    virtual int v23(int, int);
-    virtual int handleEvent(int, void*);
-};
-
 /**
  * Passes an event on to the account memory-card popup's parent state instead of handling it.
  *
@@ -15576,7 +15491,9 @@ public:
  */
 int cFEStateNetAccountMem::handleEvent(int msg, void* pParam)
 {
-    return ((cFEStateNetAccountMem_handleEvent_cObj*)mpParentState)->handleEvent(msg, pParam);
+    // mpParentState is the state that pushed this popup: every creator (cFEStateLogin, cFEStateCreateStep1, ...)
+    // is a cFEStateNet and passes this.
+    return static_cast<cFEStateNet*>(mpParentState)->handleEvent(msg, pParam);
 }
 #endif
 
@@ -23886,12 +23803,7 @@ extern char str_event_hl[];
 extern char str_course_hl[];
 extern char str_rankhl[];
 
-struct cVec_3668 {
-    float x, y, z, w;
-    cVec_3668(float a, float b, float c, float e) { x = a; y = b; z = c; w = e; }
-};
-
-
+// The stats screen's widgets as retail calls them (PS2 build; the host uses cUIThing).
 class cObj_3668 {
 public:
     int pad[2];
@@ -23899,7 +23811,7 @@ public:
     virtual void v06(); virtual void v07(); virtual void v08();
     virtual void setVisible(int on);
     virtual void v10();
-    virtual void setColor(const cVec_3668& v);
+    virtual void setColour(const tARGB& colour);
     virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16();
     virtual void v17(); virtual void v18(); virtual void v19();
     virtual void getSize(t3Vector* out);
@@ -23922,6 +23834,7 @@ public:
     virtual double setVisible(int on);
 };
 
+#if RETAIL_VTABLES
 static inline cObj_3668* getObj_3668(cUIState* self, char* name)
 {
     return (cObj_3668*)cUIScreen_getObjectByHashName_3668(self->mpScreen, GetHashValue32(name));
@@ -23932,6 +23845,17 @@ static inline int isButton_3668(cObj_3668* w, char* name)
     int id = ((cUIThing*)w)->mHashName;
     return id == GetHashValue32(name);
 }
+#else
+static inline cUIThing* getObj_3668(cUIState* self, char* name)
+{
+    return cUIScreen_getObjectByHashName_3668(self->mpScreen, GetHashValue32(name));
+}
+
+static inline int isButton_3668(cUIThing* w, char* name)
+{
+    return w->mHashName == GetHashValue32(name);
+}
+#endif /* RETAIL_VTABLES */
 
 /**
  * Handles the stats screen's widget events: the event and course lists, the mode headings and the result rows.
@@ -23950,9 +23874,15 @@ static inline int isButton_3668(cObj_3668* w, char* name)
  */
 void cFEStateStats::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
+#if RETAIL_VTABLES
     cObj_3668* w = (cObj_3668*)pWidget;
     cObj_3668* shownObj;
     cObjB_3668* hiddenObj;
+#else
+    cUIThing* w = pWidget;
+    cUIThing* shownObj;
+    cUIThing* hiddenObj;
+#endif /* RETAIL_VTABLES */
     if (w == 0) {
         return;
     }
@@ -23983,7 +23913,7 @@ void cFEStateStats::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         } else if (isButton_3668(w, str_Txt_Race)) {
             setMode(1);
         } else if (isButton_3668(w, str_EventList)) {
-            w->setColor(cVec_3668(1.0f, 1.0f, 1.0f, 1.0f));
+            w->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
             shownObj = getObj_3668(this, str_EventRightArrow);
             shownObj->setVisible(1);
             shownObj = getObj_3668(this, str_EventLeftArrow);
@@ -23991,7 +23921,7 @@ void cFEStateStats::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             shownObj = getObj_3668(this, str_event_hl);
             shownObj->setVisible(1);
         } else if (isButton_3668(w, str_CourseList)) {
-            w->setColor(cVec_3668(1.0f, 1.0f, 1.0f, 1.0f));
+            w->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
             shownObj = getObj_3668(this, str_CourseRightArrow);
             shownObj->setVisible(1);
             shownObj = getObj_3668(this, str_CourseLeftArrow);
@@ -24005,7 +23935,11 @@ void cFEStateStats::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
                 if (isButton_3668(w, buf)) {
                     t3Vector pos;
                     t3Vector size;
+#if RETAIL_VTABLES
                     cObj_3668* rankHighlight = getObj_3668(this, str_rankhl);
+#else
+                    cUIThing* rankHighlight = getObj_3668(this, str_rankhl);
+#endif /* RETAIL_VTABLES */
                     cUIThing_getAbsPosition_3668(w, &pos);
                     w->getSize(&size);
                     pos.y = pos.y - size.y + 14.0f;
@@ -24023,33 +23957,51 @@ void cFEStateStats::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             if (miMode != 0) {
                 break;
             }
-            w->setColor(cVec_3668(1.0f, 1.0f, 1.0f, 1.0f));
+            w->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         } else if (isButton_3668(w, str_Txt_FreeStyle)) {
             if (miMode != 2) {
                 break;
             }
-            w->setColor(cVec_3668(1.0f, 1.0f, 1.0f, 1.0f));
+            w->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         } else if (isButton_3668(w, str_Txt_Race)) {
             if (miMode != 1) {
                 break;
             }
-            w->setColor(cVec_3668(1.0f, 1.0f, 1.0f, 1.0f));
+            w->setColour(tARGB(1.0f, 1.0f, 1.0f, 1.0f));
         } else if (isButton_3668(w, str_EventList)) {
-            w->setColor(cVec_3668(1.0f, 0.0f, 0.0f, 0.0f));
+            w->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
+#if RETAIL_VTABLES
             hiddenObj = (cObjB_3668*)getObj_3668(this, str_EventRightArrow);
             hiddenObj->setVisible(0);
             hiddenObj = (cObjB_3668*)getObj_3668(this, str_EventLeftArrow);
             hiddenObj->setVisible(0);
             hiddenObj = (cObjB_3668*)getObj_3668(this, str_event_hl);
             hiddenObj->setVisible(0);
+#else
+            hiddenObj = getObj_3668(this, str_EventRightArrow);
+            hiddenObj->setVisible(0);
+            hiddenObj = getObj_3668(this, str_EventLeftArrow);
+            hiddenObj->setVisible(0);
+            hiddenObj = getObj_3668(this, str_event_hl);
+            hiddenObj->setVisible(0);
+#endif /* RETAIL_VTABLES */
         } else if (isButton_3668(w, str_CourseList)) {
-            w->setColor(cVec_3668(1.0f, 0.0f, 0.0f, 0.0f));
+            w->setColour(tARGB(1.0f, 0.0f, 0.0f, 0.0f));
+#if RETAIL_VTABLES
             hiddenObj = (cObjB_3668*)getObj_3668(this, str_CourseRightArrow);
             ((cObjC_3668*)hiddenObj)->setVisible(0);
             hiddenObj = (cObjB_3668*)getObj_3668(this, str_CourseLeftArrow);
             ((cObjC_3668*)hiddenObj)->setVisible(0);
             hiddenObj = (cObjB_3668*)getObj_3668(this, str_course_hl);
             ((cObjC_3668*)hiddenObj)->setVisible(0);
+#else
+            hiddenObj = getObj_3668(this, str_CourseRightArrow);
+            hiddenObj->setVisible(0);
+            hiddenObj = getObj_3668(this, str_CourseLeftArrow);
+            hiddenObj->setVisible(0);
+            hiddenObj = getObj_3668(this, str_course_hl);
+            hiddenObj->setVisible(0);
+#endif /* RETAIL_VTABLES */
         }
         break;
     case cUIState::kONMISC:
