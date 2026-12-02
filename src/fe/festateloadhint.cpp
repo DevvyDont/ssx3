@@ -641,19 +641,23 @@ extern char str_Title_Multi_BC[];
 struct sVEntry_246278 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc_246278(char* key)
+static inline unsigned short* Loc_246278(char* key)
 {
+#if RETAIL_VTABLES
     cFELocale* obj = SSXApp->FELocale;
     sVEntry_246278* vt = (sVEntry_246278*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(key));
+#else
+    return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline void Fmt_246278(char* buf, char* fmt, char* key, void* iface)
 {
-    int str = Loc_246278(key);
+    unsigned short* str = Loc_246278(key);
     sprintf2(buf, fmt, str, cBENewRaceInterface_getLocationName1(iface));
 }
 
@@ -773,14 +777,18 @@ extern sOptTriple_2464E8 cBERules_mRules[];
 struct sVEnt_2464E8 {
     short delta;
     short index;
-    void* (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline void* Loc_2464E8(char* key)
+static inline unsigned short* Loc_2464E8(char* key)
 {
+#if RETAIL_VTABLES
     cFELocale* o = SSXApp->FELocale;
     sVEnt_2464E8* vt = (sVEnt_2464E8*)VPTR_OF(cUILocaleInterface, o);
     return vt[4].fn(vthis(o, vt[4]), GetHashValue32(key));
+#else
+    return SSXApp->FELocale->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline bool IsId_2464E8(cUIThing* pWidget, char* key)
@@ -791,7 +799,7 @@ static inline bool IsId_2464E8(cUIThing* pWidget, char* key)
 
 static inline void Fmt_2464E8(char* buf, char* fmt, char* key, void* iface)
 {
-    void* str = Loc_2464E8(key);
+    unsigned short* str = Loc_2464E8(key);
     sprintf2(buf, fmt, str, cBENewRaceInterface_getLocationName1(iface));
 }
 
@@ -1084,18 +1092,21 @@ void cGameLoadState::showPlayerStats(char player)
         }
         for (int i = 0; i < 7; i++) {
             statName.c[2] = i + '0';
-            char* label = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(statName.c));
+            cUIThing* label = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(statName.c));
             barName.c[0] = player + '0';
             barName.c[1] = i + '0';
             char* bar = (char*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(barName.c));
             if (label != 0 && bar != 0) {
                 int statValue = stats[i];
                 int level = statValue / 5;
+#if RETAIL_VTABLES
                 cFELocale* locale = SSXApp->FELocale;
                 sVEntry_6CF8<void*(void*, int)>* vt = (sVEntry_6CF8<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
                 sprintf1(text, (unsigned short*)vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_CMNLvNum)), level);
-                sVEntry_6CF8<void(void*, int)>* vt2 = *(sVEntry_6CF8<void(void*, int)>**)(label + 8);
-                vt2[9].fn(label + vt2[9].delta, 1);
+#else
+                sprintf1(text, SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_CMNLvNum)), level);
+#endif /* RETAIL_VTABLES */
+                label->setVisible(1);
                 cUIText_setUnicodeString(label, (char*)text);
                 *(int*)(bar + 0x80) = 55;
                 cUIProgress_setValue(bar, statValue);
@@ -1246,9 +1257,13 @@ void cFELoadState::InitwidgetMultiP(char player)
         }
         unsigned short fmtw[50];
         unsigned short text[100];
+#if RETAIL_VTABLES
         cFELocale* o = SSXApp->FELocale;
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, o);
         strcpy1(fmtw, vt[4].fn(vthis(o, vt[4]), GetHashValue32(str_kT_OVRCMNLevelNum)));
+#else
+        strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_OVRCMNLevelNum)));
+#endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, rank);
         cUIText_setUnicodeString(obj, (char*)text);
     }
@@ -1384,9 +1399,13 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
         strcpy3(text, cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
         cUIText_setUnicodeString(widget, (char*)text);
     } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_ranking)) {
+#if RETAIL_VTABLES
         cFELocale* locale = SSXApp->FELocale;
         sVEnt_7AB0* vt = (sVEnt_7AB0*)VPTR_OF(cUILocaleInterface, locale);
         strcpy1(fmtw, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_OVRCMNLevelNum)));
+#else
+        strcpy1(fmtw, SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_OVRCMNLevelNum)));
+#endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, 0)));
         cUIText_setUnicodeString(widget, (char*)text);
     } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_knockdown)) {

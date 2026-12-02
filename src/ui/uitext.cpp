@@ -3,6 +3,7 @@
 #include "render/2drender.h"
 #include "fe/ovstatehud.h"
 #include "ui/uiengine.h"
+#include "util/locale.h"
 #include "ui/uifontinterface.h"
 #include "ui/uiscreen.h"
 #include "ui/uistate.h"
@@ -664,27 +665,6 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_updateLocale);
 #ifdef SKIP_ASM
 extern "C" void cUITextScroll_setUnicodeStringWrap(cUITextScroll* self, void* a1);
 
-class cUITextScroll_updateLocale_cVirtA {
-public:
-    char pad[0x4];
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void* getStringByHash(int);
-};
-
-class cUITextScroll_updateLocale_cVirtB {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void setCached(int);
-};
-
 /**
  * Reloads the text scroll's string (mStringID) in the engine's current language and sets it cached (slot 5).
  *
@@ -694,9 +674,9 @@ void cUITextScroll::updateLocale()
 {
     int id = (int)mStringID;
     if (id != 0) {
-        cUITextScroll_updateLocale_cVirtA* strings = (cUITextScroll_updateLocale_cVirtA*)mpScreen->mpState->mpEngine->mpLocaleInterface;
+        cUILocaleInterface* strings = mpScreen->mpState->mpEngine->mpLocaleInterface;
         if (strings != 0) {
-            void* wideStr = strings->getStringByHash(id);
+            unsigned short* wideStr = strings->getStringByHash(id);
             if (wideStr != 0) {
                 setUnicodeStringWrap(wideStr);
             }
@@ -709,20 +689,6 @@ void cUITextScroll::updateLocale()
 //100%
 INCLUDE_ASM("ui/uitext", cUITextScroll_onInput);
 #ifdef SKIP_ASM
-struct sUIInputVE13E0 {
-    short delta;
-    short index;
-    int (*fn)(void*, int);
-};
-
-
-
-static inline int pressed13E0(char* input, int key)
-{
-    sUIInputVE13E0* e = &(*(sUIInputVE13E0**)(input + 8))[2];
-    return e->fn(vthis(input, *e), key);
-}
-
 /**
  * Scrolls the text, or moves the selection in a selectable list (mMode), on the keys in mInputMap.
  *
@@ -742,13 +708,13 @@ bool cUITextScroll::onInput(const cUIInput* input)
     }
     signed char rows = (int)(mSize.y / (mScale.y * ((float)font->MaxCharHeight * font->BaseScale.y) + 3.0f));
     if (mAttrTextScroll.mMode) {
-        if (pressed13E0(((char*)input), (mInputMap[0])) != 0) {
+        if (input->getState(mInputMap[0])) {
             if (mSelectedIndex != 0) {
                 mSelectedIndex--;
             }
             return true;
         }
-        if (pressed13E0(((char*)input), (mInputMap[1])) != 0) {
+        if (input->getState(mInputMap[1])) {
             if (mSelectedIndex < mLineSize - 1) {
                 mSelectedIndex++;
             }
@@ -761,13 +727,13 @@ bool cUITextScroll::onInput(const cUIInput* input)
             mLinesOffset = mSelectedIndex - rows + 1;
         }
     } else {
-        if (pressed13E0(((char*)input), (mInputMap[0])) != 0) {
+        if (input->getState(mInputMap[0])) {
             if (mLinesOffset != 0) {
                 mLinesOffset--;
             }
             return true;
         }
-        if (pressed13E0(((char*)input), (mInputMap[1])) == 0) {
+        if (!input->getState(mInputMap[1])) {
             return false;
         }
         if (mLinesOffset < mLineSize - rows) {
@@ -1145,27 +1111,6 @@ INCLUDE_ASM("ui/uitext", cUITextScroll_addUnicodeStringByID);
 #ifdef SKIP_ASM
 extern "C" void cUITextScroll_addUnicodeStringWrap(cUITextScroll*, void*);
 
-class cUITextScroll_addUnicodeStringByID_cVirtA {
-public:
-    char pad[0x4];
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void* getStringByHash(int);
-};
-
-class cUITextScroll_addUnicodeStringByID_cVirtB {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void setCached(int);
-};
-
 /**
  * Appends the localised string @p id: stores mStringID, looks the string up through the UI engine's string table
  * (engine + 0x10, its virtual slot 4), adds it with addUnicodeStringWrap when found and calls virtual slot 5
@@ -1176,9 +1121,9 @@ public:
 void cUITextScroll::addUnicodeStringByID(int id)
 {
     mStringID = (unsigned int)id;
-    cUITextScroll_addUnicodeStringByID_cVirtA* localeInterface = (cUITextScroll_addUnicodeStringByID_cVirtA*)mpScreen->mpState->mpEngine->mpLocaleInterface;
+    cUILocaleInterface* localeInterface = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (localeInterface != 0) {
-        void* unicodeString = localeInterface->getStringByHash(id);
+        unsigned short* unicodeString = localeInterface->getStringByHash(id);
         if (unicodeString != 0) {
             addUnicodeStringWrap(unicodeString);
         }

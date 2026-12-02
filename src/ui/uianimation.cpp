@@ -345,8 +345,12 @@ void cUIAnimation::updateThing(cUIThing* obj, int mode, unsigned short FrameNum)
     if (frame < mpAnimHeader->mNumFrames) {
         for (unsigned int i = 0; i < mpAnimHeader->mNumChannels; i++) {
             float chanValue = mpAnimChannels[i].evalAtFrameFloat(frame);
+#if RETAIL_VTABLES
             sVEntry<void(void*, int, float)>* vt = (sVEntry<void(void*, int, float)>*)VPTR_OF(cListNode, obj);
             vt[12].fn(vthis(obj, vt[12]), mpAnimChannels[i].getAnimChanType(), chanValue);
+#else
+            obj->setChannelData(mpAnimChannels[i].getAnimChanType(), chanValue);
+#endif /* RETAIL_VTABLES */
         }
     }
     mLastFrameEval = frame;

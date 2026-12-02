@@ -1303,6 +1303,7 @@ void cRealFE::gainFocus()
     cDepthFog_m_Enable = 0;
     cScreenTint_m_Enable = 0;
     cLightGlow_m_Enable = 0;
+#if RETAIL_VTABLES
     // SetScreenClearColour (slot 15) by hand, the vptr and the slot's words read through plain pointers: read as
     // struct members, the compiler moves them (and GrMan's read) above the three stores, which retail does not
     graphicsMan = GrMan;
@@ -1311,6 +1312,9 @@ void cRealFE::gainFocus()
     short* delta = &vt[15].delta;
     tClearColourFn** fn = &vt[15].fn;
     (*fn)(vthis(graphicsMan, *delta), tRGBInit(0.0f, 0.0f, 0.0f));
+#else
+    GrMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
+#endif /* RETAIL_VTABLES */
     cFEFlowState_setNumStates(&gFlowState, 86);
     loadStartState();
 }
@@ -1583,20 +1587,6 @@ struct sFeVert {
 
 static inline sFeWorld* feW() { return (sFeWorld*)GrMan; }
 
-static inline void feCall(int slot)
-{
-    cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    sFeVE* vt = (sFeVE*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    ((void (*)(void*))vt[slot].fn)(vthis(ps2GraphicsMan, vt[slot]));
-}
-
-static inline unsigned int feCallU(int slot)
-{
-    cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    sFeVE* vt = (sFeVE*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
-    return ((unsigned int (*)(void*))vt[slot].fn)(vthis(ps2GraphicsMan, vt[slot]));
-}
-
 /**
  * Draws the front end: a black backdrop while a movie is queued, otherwise the 3D scene and the UI.
  *
@@ -1613,27 +1603,27 @@ static inline unsigned int feCallU(int slot)
  */
 bool cRealFE::render()
 {
-    if (feCallU(17) == 0) {
+    if (!GrMan->IsRenderReady()) {
         return false;
     }
     if (mWaitRenderNum != 0) {
         mWaitRenderNum -= 1;
     }
     if (cFadeScreen_drawFade(this) != 0) {
-        feCall(20);
+        GrMan->DrawFrame();
         return true;
     }
     void* moviePlayer = mpMoviePlayer;
     if (moviePlayer != 0) {
         cMoviePlayer_asyncRender(moviePlayer, 0);
-        feCall(20);
+        GrMan->DrawFrame();
         return true;
     }
     if (cRealFE_mMovieList != 0) {
-        float w = (float)feCallU(10);
-        float hgt = (float)feCallU(11);
-        feCall(21);
-        feCall(31);
+        float w = (float)GrMan->GetScreenWidth();
+        float hgt = (float)GrMan->GetScreenHeight();
+        GrMan->PushViewport();
+        GrMan->PushView();
         {
             sFeWorld* w = feW();
             w->top[1] = w->top[0];
@@ -1682,14 +1672,14 @@ bool cRealFE::render()
             cPS2GraphicsMan* ps2GraphicsMan = GrMan;
             ps2GraphicsMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
         }
-        feCall(22);
-        feCall(32);
+        GrMan->PopViewport();
+        GrMan->PopView();
         feW()->top--;
-        feCall(20);
+        GrMan->DrawFrame();
         return true;
     }
-    feCall(21);
-    feCall(31);
+    GrMan->PushViewport();
+    GrMan->PushView();
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ps2GraphicsMan->SetViewportPerspective(mCamera.View, mCamera.Near, mCamera.Far);
@@ -1713,10 +1703,10 @@ bool cRealFE::render()
     cUIEngine_render3D(mpUI);
     cFERiderManager_render(&mRiderManager);
     feW()->top--;
-    feCall(32);
-    feCall(22);
+    GrMan->PopView();
+    GrMan->PopViewport();
     cUIEngine_render2D(mpUI);
-    feCall(20);
+    GrMan->DrawFrame();
     cSSXAudio_Update(cAudioInterface_bxAudio(), 0, 0.019999999552965164f);
     return true;
 }

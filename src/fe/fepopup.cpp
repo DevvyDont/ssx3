@@ -2571,18 +2571,6 @@ extern "C" void* cKeyboardPopup_cKeyboardPopup(cKeyboardPopup* self, cUIEngine* 
 extern "C" void cKeyboardPopup_setMaxCharacters(cKeyboardPopup* popup, int a1);
 extern char str_cKeyboardPopup[];
 
-struct sPopupVE_1CA298 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-
-
-static inline void Notify_1CA298(cUIState* o, int vi, void* self, int v)
-{
-    ((sPopupVE_1CA298*)VPTR_OF(cListNode, o))[vi].fn(vthis(o, ((sPopupVE_1CA298*)VPTR_OF(cListNode, o))[vi]), self, v);
-}
 
 /**
  * Handles a widget event of the popup: option picks, the text box, back and the keyboard's result.
@@ -2610,7 +2598,7 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
                     if (mtConfirmation[i].eType != 0) {
                         createConfirmationPopup(i);
                     } else {
-                        Notify_1CA298(mpParentState, 17, ((char*)this), i + cUIState::kONSCREENPOPUPOPTION0);
+                        mpParentState->onPopupEvent(this, i + cUIState::kONSCREENPOPUPOPTION0);
                     }
                     handled = 1;
                     break;
@@ -2640,7 +2628,7 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
         break;
     case cUIState::kONPREV:
         if (mbReceivePrev != 0) {
-            Notify_1CA298(mpParentState, 17, ((char*)this), cUIState::kONSCREENPOPUPPREV);
+            mpParentState->onPopupEvent(this, cUIState::kONSCREENPOPUPPREV);
         }
         break;
     case cUIState::kONOPTION:
@@ -2701,35 +2689,6 @@ void cScreenPopup::showWidgetSafe(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_handleEvent);
 #ifdef SKIP_ASM
-class cScreenPopup_handleEvent_cObj {
-public:
-    char pad[0x8];
-    virtual int v01(int, int);
-    virtual int v02(int, int);
-    virtual int v03(int, int);
-    virtual int v04(int, int);
-    virtual int v05(int, int);
-    virtual int v06(int, int);
-    virtual int v07(int, int);
-    virtual int v08(int, int);
-    virtual int v09(int, int);
-    virtual int v10(int, int);
-    virtual int v11(int, int);
-    virtual int v12(int, int);
-    virtual int v13(int, int);
-    virtual int v14(int, int);
-    virtual int v15(int, int);
-    virtual int v16(int, int);
-    virtual int v17(int, int);
-    virtual int v18(int, int);
-    virtual int v19(int, int);
-    virtual int v20(int, int);
-    virtual int v21(int, int);
-    virtual int v22(int, int);
-    virtual int v23(int, int);
-    virtual int handleEvent(int, void*);
-};
-
 /**
  * Passes an event on to the popup's parent state.
  *
@@ -2741,7 +2700,7 @@ public:
  */
 int cScreenPopup::handleEvent(int msg, void* pParam)
 {
-    return ((cScreenPopup_handleEvent_cObj*)mpParentState)->handleEvent(msg, pParam);
+    return mpParentState->handleEvent(msg, pParam);
 }
 #endif
 
@@ -4736,11 +4695,15 @@ void cKeyboardPopup::updateViewable(int bDropFromRight)
     pCursor->setVisible(miViewableStartIndex != 0);
     pCursor = cUIScreen_getObjectByHashName(((void*)mpScreen), GetHashValue32(str_ExtendCursorRight));
     if (strlen(mszEditString) != 0) {
+#if RETAIL_VTABLES
         // the vtable call written out: a plain pCursor->setVisible() computes the slot's address once, retail
         // loads its delta and function separately
         sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, pCursor);
         void* thisp = vthis(pCursor, vt[9]);
         vt[9].fn(thisp, miViewableEndIndex < (unsigned int)strlen(mszEditString)); // 9: setVisible
+#else
+        pCursor->setVisible(miViewableEndIndex < (unsigned int)strlen(mszEditString));
+#endif /* RETAIL_VTABLES */
     } else {
         pCursor->setVisible(0);
     }
@@ -5445,14 +5408,6 @@ extern char str_kT_HELPKeyboardCancel[];
 
 extern cUISoundInterface gUISoundNull;
 
-typedef int (*FnIK1CDB98)(void*);
-
-static inline int InputK1CDB98(char* ev, int slot)
-{
-    sVEntry<void>* vt = *(sVEntry<void>**)(ev + 8);
-    return ((FnIK1CDB98)vt[slot].fn)(vthis(ev, vt[slot]));
-}
-
 static inline int isOnK1CDB98()
 {
     return cFEStateNet_fePath == 1;
@@ -5461,18 +5416,19 @@ static inline int isOnK1CDB98()
 /**
  * Handles the keyboard's input: moves, key presses, caps, shift, help, cancel and typed characters.
  *
- * Ignores input with slot 8 set. The four directions move the selection (cKeyboardPopup_kbMoveLeft, cKeyboardPopup_kbMoveRight,
- * cKeyboardPopup_kbMoveUp, cKeyboardPopup_kbMoveDown()), accept presses the key, back pops the keyboard and sends
- * kONKEYBOARDCANCEL to the parent, and online outside a game the help input opens a help popup. Keys from a typed-key
- * event (slots 41-43) select the matching special key (tUIVirtualKey), or add the typed character (` becomes ~) and
- * refresh. The old and new current keys' cursors are recoloured and a sound plays when something changed.
+ * Ignores input while isMisc() is set. The four directions move the selection (cKeyboardPopup_kbMoveLeft,
+ * cKeyboardPopup_kbMoveRight, cKeyboardPopup_kbMoveUp, cKeyboardPopup_kbMoveDown()), accept presses the key, back pops
+ * the keyboard and sends kONKEYBOARDCANCEL to the parent, and online outside a game the help input opens a help popup.
+ * Keys from a typed-key event (slots 41-43) select the matching special key (tUIVirtualKey), or add the typed character
+ * (` becomes ~) and refresh. The old and new current keys' cursors are recoloured and a sound plays when something
+ * changed.
  *
  * @param ev  the input object (On Tour: cUIInput *pInput)
  * @return always 1 (input consumed)
  */
 bool cKeyboardPopup::onInputBegin(cUIInput* ev)
 {
-    if (InputK1CDB98(((char*)ev), 8) != 0)
+    if (ev->isMisc())
         return true;
     {
         char name[32];
@@ -5485,22 +5441,22 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
                 textObj->setColour(tARGB(0.3f, 0.0f, 0.0f, 0.0f));
             }
         }
-        if (InputK1CDB98(((char*)ev), 19)) {
+        if (ev->isLeft()) {
             changed = 1;
             kbMoveLeft(1);
-        } else if (InputK1CDB98(((char*)ev), 20)) {
+        } else if (ev->isRight()) {
             changed = 1;
             kbMoveRight(1);
-        } else if (InputK1CDB98(((char*)ev), 17)) {
+        } else if (ev->isUp()) {
             changed = 1;
             kbMoveUp(1);
-        } else if (InputK1CDB98(((char*)ev), 18)) {
+        } else if (ev->isDown()) {
             changed = 1;
             kbMoveDown(1);
-        } else if (InputK1CDB98(((char*)ev), 5)) {
+        } else if (ev->isNext()) {
             changed = 1;
             pressKey(0);
-        } else if (InputK1CDB98(((char*)ev), 7)) {
+        } else if (ev->isOption()) {
             if (isOnK1CDB98()) {
                 if (SSXApp->Game == 0) {
                     changed = 1;
@@ -5524,25 +5480,25 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
                 }
                 sound = 5;
             }
-        } else if (InputK1CDB98(((char*)ev), 6)) {
+        } else if (ev->isPrevious()) {
             changed = 1;
             sound = 6;
             cUIStateStack_pop(&mpEngine->mStateStack, 1);
             cUIState* parent = mpParentState;
             parent->onWidgetEvent(0, cUIState::kONKEYBOARDCANCEL);
-        } else if (InputK1CDB98(((char*)ev), 25)) {
+        } else if (ev->isRShift1()) {
             changed = 1;
             mbCapsOn ^= 1;
             redrawScreen();
-        } else if (InputK1CDB98(((char*)ev), 27)) {
+        } else if (ev->isLShift1()) {
             changed = 1;
             mbShiftOn = !mbShiftOn;
             redrawScreen();
         } else {
             int fail = 0;
-            if (InputK1CDB98(((char*)ev), 41)) {
+            if (ev->getKeyReady()) {
                 int typed = 0;
-                switch (InputK1CDB98(((char*)ev), 42)) {
+                switch (ev->getVKey()) {
                 case kVK_Back:
                     if (allowSelection(eKeyboard_BACKSPACE, 0)) miCurrentKey = eKeyboard_BACKSPACE;
                     else fail = 1;
@@ -5584,14 +5540,14 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
                     break;
                 case kVK_F1: case kVK_F2: case kVK_F3: case kVK_F4: case kVK_F5:
                 case kVK_F6: case kVK_F7: case kVK_F8: case kVK_F9: case kVK_F10: {
-                    int key = InputK1CDB98(((char*)ev), 42) - kVK_F1 + eKeyboard_Q1;
+                    int key = ev->getVKey() - kVK_F1 + eKeyboard_Q1;
                     if (allowSelection(key, 0)) miCurrentKey = key;
                     else fail = 1;
                     break;
                 }
                 default:
-                    if (InputK1CDB98(((char*)ev), 43) >= 0x20) {
-                        char asciiChar = InputK1CDB98(((char*)ev), 43);
+                    if (ev->getAsciiKey() >= 0x20) {
+                        char asciiChar = ev->getAsciiKey();
                         fail = !cKeyboardPopup_updateToAscii_b(this, asciiChar);
                         if (!fail) {
                             if (allowSelection(miCurrentKey, 0)) {
@@ -5836,9 +5792,14 @@ void cKeyboardPopup::handleQuickKeyPress(int key)
     void* opt = cBE_getInterface_Fv(cBE_getBE(), 4);
     char* msg = cBEOptionInterface_getQuickKeyMessage(opt, key);
     if (msg == 0) {
+#if RETAIL_VTABLES
         cFELocale* locale = SSXApp->FELocale;
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
         void* str = vt[4].fn(vthis(locale, vt[4]), cBEOptionInterface_getDefaultQuickKeyMessageHashValue(opt, key));
+#else
+        int hash = cBEOptionInterface_getDefaultQuickKeyMessageHashValue(opt, key);
+        void* str = SSXApp->FELocale->getStringByHash(hash);
+#endif /* RETAIL_VTABLES */
         if (str)
             USTR_strcpyW(buf, str);
         else

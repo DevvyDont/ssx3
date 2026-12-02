@@ -455,47 +455,17 @@ int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_hud[];
 extern char str_142audio_pda[];
 extern char str_140audio[];
-class cFEStateAudioOptions_onDestroyScreen_cObj;
-extern "C" cFEStateAudioOptions_onDestroyScreen_cObj* cUIStateStack_findState(void* list, int hash);
+extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 
-class cFEStateAudioOptions_onCreateScreen_cObj {
-public:
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual int handleEvent(int a, int b);
-};
-
 /**
  * Opens the audio options screen: the PDA version ("142audio_pda") in game, otherwise "140audio".
  *
- * In game it tells the "hud" state v24(3, 0); in the front end it calls cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 4).
+ * In game it tells the "hud" state handleEvent(3, 0); in the front end it calls
+ * cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 4).
  * The new screen is kept at +0x40 and starts at frame 0.
  */
 void cFEStateAudioOptions::onCreateScreen()
@@ -503,7 +473,7 @@ void cFEStateAudioOptions::onCreateScreen()
     char* name;
     if ((void*)SSXApp->Game != 0) {
         name = str_142audio_pda;
-        cFEStateAudioOptions_onCreateScreen_cObj* obj = (cFEStateAudioOptions_onCreateScreen_cObj*)cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32(str_hud));
+        cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack, GetHashValue32(str_hud));
         if (obj != 0) {
             obj->handleEvent(3, 0);
         }
@@ -526,45 +496,15 @@ INCLUDE_ASM("util/locale", cFEStateAudioOptions_onDestroyScreen);
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_hud[];
 
-class cFEStateAudioOptions_onDestroyScreen_cObj {
-public:
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual int handleEvent(int a, int b);
-};
-
-extern "C" cFEStateAudioOptions_onDestroyScreen_cObj* cUIStateStack_findState(void* list, int hash);
+extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 
 /**
- * Closes the audio options screen; in game it first tells the "hud" state v24(4, 0).
+ * Closes the audio options screen; in game it first tells the "hud" state handleEvent(4, 0).
  */
 void cFEStateAudioOptions::onDestroyScreen()
 {
     if ((void*)SSXApp->Game != 0) {
-        cFEStateAudioOptions_onDestroyScreen_cObj* obj = cUIStateStack_findState(&mpEngine->mStateStack,
+        cUIState* obj = cUIStateStack_findState(&mpEngine->mStateStack,
                 GetHashValue32(str_hud));
         if (obj != 0) {
             obj->handleEvent(4, 0);
@@ -605,31 +545,7 @@ bool cFEStateAudioOptions::onGainTransition(int bFirstTime)
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onGainFocus);
 #ifdef SKIP_ASM
-struct cFEStateAudioOptions_onGainFocus_sVEntry {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
-struct cFEStateAudioOptions_onGainFocus_sVEntryP {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
-
-extern char gDisableColour[];
-
-static inline void cFEStateAudioOptions_onGainFocus_call(char* o, int slot, int a)
-{
-    cFEStateAudioOptions_onGainFocus_sVEntry* vt = *(cFEStateAudioOptions_onGainFocus_sVEntry**)(o + 8);
-    vt[slot].fn(vthis(o, vt[slot]), a);
-}
-
-static inline void cFEStateAudioOptions_onGainFocus_callp(char* o, int slot, void* a)
-{
-    cFEStateAudioOptions_onGainFocus_sVEntryP* vt = *(cFEStateAudioOptions_onGainFocus_sVEntryP**)(o + 8);
-    vt[slot].fn(vthis(o, vt[slot]), a);
-}
+extern tARGB gDisableColour;
 
 /**
  * When the playlist is empty, shows the song options but greyed out and disabled.
@@ -643,20 +559,20 @@ static inline void cFEStateAudioOptions_onGainFocus_callp(char* o, int slot, voi
 void cFEStateAudioOptions::onGainFocus(cUIState* pPrevState)
 {
     if (mCreatedRequestList == 0) {
-        cFEStateAudioOptions_onGainFocus_call((char*)mpRequestLineOption, 9, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpChecks[1], 9, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpEditRequestOption, 9, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpPlaylistOption, 9, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpChecks[3], 9, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpRequestLineOption, 26, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpRequestLineOption, 6, 0);
-        cFEStateAudioOptions_onGainFocus_callp((char*)mpChecks[1], 11, gDisableColour);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpPlaylistOption, 26, 1);
-        cFEStateAudioOptions_onGainFocus_call((char*)mpPlaylistOption, 6, 0);
-        cFEStateAudioOptions_onGainFocus_callp((char*)mpChecks[3], 11, gDisableColour);
+        mpRequestLineOption->setVisible(1);
+        mpChecks[1]->setVisible(1);
+        mpEditRequestOption->setVisible(1);
+        mpPlaylistOption->setVisible(1);
+        mpChecks[3]->setVisible(1);
+        mpRequestLineOption->setUseDisabledColour(1);
+        mpRequestLineOption->setEnabled(0);
+        mpChecks[1]->setColour(gDisableColour);
+        mpPlaylistOption->setUseDisabledColour(1);
+        mpPlaylistOption->setEnabled(0);
+        mpChecks[3]->setColour(gDisableColour);
         if (mInStore == 0) {
-            cFEStateAudioOptions_onGainFocus_call((char*)mpEditRequestOption, 26, 1);
-            cFEStateAudioOptions_onGainFocus_call((char*)mpEditRequestOption, 6, 0);
+            mpEditRequestOption->setUseDisabledColour(1);
+            mpEditRequestOption->setEnabled(0);
         }
     }
     cFEState::onGainFocus(pPrevState);

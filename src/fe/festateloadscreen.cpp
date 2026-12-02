@@ -5,6 +5,7 @@
 #include "be/beinterface.h"
 #include "fe/feinput.h"
 #include "ai/ai.h"
+#include "ai/player.h"
 #include "ealib/shape.h"
 #include "main/gamemode.h"
 #include "sound/ssxaudio.h"
@@ -581,7 +582,7 @@ extern "C" void cSSXScriptEngine_ResetNISList(void* self, int i);
 extern "C" int cSSXScriptEngine_GetNISListState(void* self, int i);
 extern "C" int cSSXScriptEngine_GetNISListLength(void* self, int i);
 extern "C" void cSSXScriptEngine_AppendEndEventSequence(void* self);
-extern "C" void* cUIStateStack_findState(void* list, int hash);
+extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 // PORT: function-local `static const float` with a dynamic initializer (guard cGFFinishlineState_update_initFlag),
 // spelled with splat's globals; the const object's loads are loop-invariant (RTX_UNCHANGING).
 extern const float cGFFinishlineState_update_kVelocityStopThresholdCPS;
@@ -600,58 +601,14 @@ static inline int isMode_233CD8(sRace_233CD8* r, int m)
 }
 
 
-struct sVEntry_233CD8 {
-    short delta;
-    short index;
-    t4Vector* (*fn)(void*);
-};
-
-static inline t4Vector* riderPos_233CD8(char* rider)
-{
-    char* obj = rider + 0x6C0;
-    sVEntry_233CD8* vt = *(sVEntry_233CD8**)obj;
-    return vt[2].fn(vthis(obj, vt[2]));
-}
-
-class cFEVObj_233CD8 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual int handleEvent(int on, int a2);
-};
-
-
 /**
  * Runs the finish-line state each frame: counts down the results delay, then plays the end-of-event NIS and moves on
  * when the race says so.
  *
  * When the delay (+0x14) reaches 0 and no replay is running (the Replay's first word is 0 or 10 or more), it calls
  * cOVStateManager_triggerFinishOverlay() and, unless the sub-state (+0x10) is already 2, handleEvent (slot 24) with (0, 0) on the "finishov"
- * UI state. Sub-state 0: unless cGameModeMan::bDidNotFinish[0] is set, waits while any AI rider's vector from slot 2 of its +0x6C0
- * object is longer than 277.78 (a function-local static float); also waits while the race mode is not 4 and the game
+ * UI state. Sub-state 0: unless cGameModeMan::bDidNotFinish[0] is set, waits while any player's getVelocity()
+ * is longer than 277.78 (a function-local static float); also waits while the race mode is not 4 and the game
  * mode manager has +0x98 set and +0x9C clear. Then it builds and readies NIS list 0 with the end-event sequence
  * (cSSXScriptEngine_AppendEndEventSequence()), sets mNextState (+0x0) to 12 when the list is not empty, calls
  * cBEAggressionInterface_regressAggression() on the aggression interface in race mode 0, and moves to sub-state 1. Sub-state 1: once the NIS list
@@ -669,7 +626,8 @@ void cGFFinishlineState::update()
             if (!ok) {
                 cOVStateManager_triggerFinishOverlay();
                 if (mSubState != 2) {
-                    cFEVObj_233CD8* finishOverlay = (cFEVObj_233CD8*)cUIStateStack_findState(&SSXApp->Game->UI->mStateStack, GetHashValue32(str_finishov_b));
+                    cUIState* finishOverlay = cUIStateStack_findState(&SSXApp->Game->UI->mStateStack,
+                                                                      GetHashValue32(str_finishov_b));
                     if (finishOverlay != 0) {
                         finishOverlay->handleEvent(0, 0);
                     }
@@ -691,7 +649,7 @@ void cGFFinishlineState::update()
                     cGFFinishlineState_update_initFlag = 1;
                 }
                 if (cGFFinishlineState_update_kVelocityStopThresholdCPS <
-                    Vec4Length(*riderPos_233CD8(*(char**)(((char*)gameAI->Players[i]) + 0x18)))) {
+                    Vec4Length(*gameAI->Players[i]->getVelocity())) {
                     return;
                 }
             }
@@ -718,7 +676,8 @@ void cGFFinishlineState::update()
         if (cSSXScriptEngine_GetNISListState(ScriptEngine, 0) == 1) {
             break;
         }
-        cFEVObj_233CD8* finishOverlay = (cFEVObj_233CD8*)cUIStateStack_findState(&SSXApp->Game->UI->mStateStack, GetHashValue32(str_finishov_b));
+        cUIState* finishOverlay = cUIStateStack_findState(&SSXApp->Game->UI->mStateStack,
+                                                          GetHashValue32(str_finishov_b));
         if (finishOverlay != 0) {
             finishOverlay->handleEvent(1, 0);
         }
