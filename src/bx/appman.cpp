@@ -118,14 +118,6 @@ extern "C" void cAppMan_mainLoop(void* self);
 struct cAppMan;
 int cAppMan_checkHalt(cAppMan* self);
 
-struct sVt1_6D60 { short delta; short index; void (*fn)(void*, int); };
-
-static inline void call1_6D60(char* o, int vtoff, int slot, int a)
-{
-    sVt1_6D60* vt = *(sVt1_6D60**)(o + vtoff);
-    vt[slot].fn(vthis(o, vt[slot]), a);
-}
-
 /**
  * Runs the application: sets a 60 Hz timer, starts the app, loads the first module and runs the main loop
  * until it quits.
@@ -143,7 +135,7 @@ int cAppMan::run(cExecutionMan* exec, int ac, char** av)
     TimerPeriod = 0.01666666753590107f;
     ExecutionMan = exec;
     TimerHz = 60;
-    call1_6D60((char*)exec, 8, 2, 60);
+    exec->init(60);
     init(ac, av);
     ExecutionMan->load(LoadingModule);
     while (!ExecutionMan->isLoadDone()) {
@@ -329,35 +321,6 @@ int cAppMan::checkHalt()
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_timerFunction__FPv);
 #ifdef SKIP_ASM
-class cAppSubK2 {
-public:
-    char pad_0x00[8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void sync();
-};
-
-class cAppTickK2 {
-public:
-    char pad_0x00[8];
-    cAppSubK2* sub; // 0x8
-    char pad_0x0C[0xC];
-    int ticks; // 0x18
-    char pad_0x1C[8];
-    float step; // 0x24
-    float accum; // 0x28
-    char pad_0x2C[0x5C - 0x2C];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void timerCallback();
-};
-
 /**
  * Advances the app manager's timer by one interrupt: counts it and runs the per-tick virtual for each whole game tick.
  *
@@ -370,18 +333,18 @@ public:
  */
 int cAppMan_timerFunction(void* appMan)
 {
-    cAppTickK2* self = (cAppTickK2*)appMan;
-    float fracTick = self->accum;
-    float gameRate = self->step;
+    cAppMan* self = (cAppMan*)appMan;
+    float fracTick = self->FracTick;
+    float gameRate = self->GameRate;
     int wholeTicks = (int)fracTick;
-    self->ticks++;
+    self->TimerTick++;
     float sum = fracTick + gameRate;
     int n = (int)sum - wholeTicks;
-    self->accum = sum - (float)n;
+    self->FracTick = sum - (float)n;
     while (n--) {
         self->timerCallback();
     }
-    self->sub->sync();
+    self->ExecutionMan->sync();
 #ifdef HOST
     return 0; // retail returns no value here ($v0 holds sync()'s leftover)
 #endif /* HOST */

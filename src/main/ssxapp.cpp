@@ -212,11 +212,16 @@ void cSSXApp::init(int argc, char** argv)
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->InitTextures(0x100);
     cPS2GraphicsMan* gfxMan = GrMan;
+#if RETAIL_VTABLES
     sVEntry<int(void*, void*, const char*, int, int, int)>* vt3 =
         (sVEntry<int(void*, void*, const char*, int, int, int)>*)VPTR_OF(cGraphicsMan, gfxMan);
     void* gfxThis = vthis(gfxMan, vt3[46]); // slot 46: AddTexture
     void* loadShape = SHAPE_locate(loadicon, str_load);
     SSXApp->LoadIconTextureID = vt3[46].fn(gfxThis, loadShape, str_loadicon, 0, 1, -1);
+#else
+    const SHAPE* loadShape = static_cast<const SHAPE*>(SHAPE_locate(loadicon, str_load));
+    SSXApp->LoadIconTextureID = gfxMan->AddTexture(loadShape, str_loadicon, 0, 1, -1);
+#endif /* RETAIL_VTABLES */
     cGraphicsMan_UploadTextures(GrMan);
     LoadIndicator = new (str_LoadIndicator, 0, 0) cLoadIndicatorNew;
 #if RETAIL_VTABLES
@@ -884,18 +889,6 @@ extern "C" void cGameModeMan_purgeGM(void* p);
 extern "C" void _$_15cFEAsyncManager(void* p, int flags);
 extern void* PadCache;
 
-struct sVEPurge0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-struct sVEPurge {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
-
 /**
  * Shuts the application down: frees what init and initload created and closes the big files.
  *
@@ -925,11 +918,7 @@ void cSSXApp::purge()
     operator_delete(mgr);
     if (ScriptEngine) {
         cSSXScriptEngine_DeInitOnce(ScriptEngine);
-        cSSXScriptEngine* ssxScriptEngine = ScriptEngine;
-        if (ssxScriptEngine) {  // delete ScriptEngine: the virtual destructor (slot 1) with flags 3
-            sVEPurge* vt = (sVEPurge*)VPTR_OF(cScriptDatabaseObject, ssxScriptEngine);
-            vt[1].fn(vthis(ssxScriptEngine, vt[1]), 3);
-        }
+        delete ScriptEngine;
         ScriptEngine = 0;
     }
     {
@@ -1203,10 +1192,14 @@ void cSSXApp::initLocale()
     }
     cBE_getInterface_Fv(cBE_getBE(), 4);
     cFELocale* loc = FELocale;
+#if RETAIL_VTABLES
     sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
     void* thisp = vthis(loc, vt[3]); // slot 3: setLanguage
     void (**pfn)(void*, int) = &vt[3].fn;
     (*pfn)(thisp, optLanguage_228A78(cBEOptionInterface_mOption_228A78));
+#else
+    loc->setLanguage(optLanguage_228A78(cBEOptionInterface_mOption_228A78));
+#endif /* RETAIL_VTABLES */
     cFELocale_loadCommon(FELocale);
 }
 #endif
@@ -1271,10 +1264,14 @@ void cSSXApp::activateBEOptions()
         break;
     }
     cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
+#if RETAIL_VTABLES
     sVEntry<void(void*, int, int)>* vt = (sVEntry<void(void*, int, int)>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
     void* thisp = vthis(ps2GraphicsMan, vt[12]); // slot 12: SetScreenOffset
     void (**pfn)(void*, int, int) = &vt[12].fn;
     (*pfn)(thisp, GetOptions_228C08().iHzDelta, GetOptions_228C08().iVtDelta);
+#else
+    ps2GraphicsMan->SetScreenOffset(GetOptions_228C08().iHzDelta, GetOptions_228C08().iVtDelta);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3317,12 +3314,6 @@ extern "C" void cBXLoadIndicator_Render(void* p);
 extern "C" void cSSXAudio_Update(void* snd, float dt, int a2);
 extern "C" void cWorldTriggerManager_Update(void* p);
 
-
-
-struct sRect_22B008 {
-    float x, y, w, h;
-};
-
 struct sBox_22B008 {
     t4Vector min;
     t4Vector max;
@@ -3330,55 +3321,6 @@ struct sBox_22B008 {
 
 extern sDrawState sDrawState_s_defaultDrawState_22B008 __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix t4mat_Identity_22B008 __asm__("t4mat_Identity");
-
-class cGfx_22B008 {
-public:
-    char pad_0x0[0x10D8];           // cGraphicsMan's data (cGame::render reads it through GrMan)
-    // vptr at 0x10D8; slot N at vtable offset N*8
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
-    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08();
-    virtual void v09();
-    virtual unsigned int GetScreenWidth();
-    virtual unsigned int GetScreenHeight();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16();
-    virtual int IsRenderReady();
-    virtual void v18(); virtual void v19();
-    virtual void DrawFrame();
-    virtual void v21(); virtual void v22();
-    virtual void v23(float x, float y, float w, float h, int a);
-    virtual void SetViewportWindow1(sRect_22B008* r, int a);
-    virtual void SetViewportPerspective(float fov, float nearClip, float farClip);
-    virtual void SetViewportOrthographic(float a, float b, float c, float d, float e, float f, int g, int h);
-    virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30();
-    virtual void v31(); virtual void v32(); virtual void v33();
-    virtual void SetView1(t4Matrix* m);
-    virtual void v35(); virtual void v36(); virtual void v37(); virtual void v38();
-    virtual void v39(); virtual void v40(); virtual void v41(); virtual void v42();
-    virtual t4Matrix GetNetMatrix();
-    virtual void v44(); virtual void v45(); virtual void v46(); virtual void v47();
-    virtual void v48(); virtual void v49(); virtual void v50(); virtual void v51();
-    virtual void v52(); virtual void v53(); virtual void v54(); virtual void v55();
-    virtual void v56(); virtual void v57(); virtual void v58(); virtual void v59();
-    virtual void v60(); virtual void v61(); virtual void v62(); virtual void v63();
-    virtual void v64(); virtual void v65();
-    virtual void ClearProjTextures();
-    virtual void v67(); virtual void v68(); virtual void v69(); virtual void v70();
-    virtual void v71(); virtual void v72(); virtual void v73(); virtual void v74();
-    virtual void v75(); virtual void v76(); virtual void v77(); virtual void v78();
-    virtual void v79(); virtual void v80(); virtual void v81(); virtual void v82();
-    virtual void v83(); virtual void v84(); virtual void v85(); virtual void v86();
-    virtual void v87(); virtual void v88(); virtual void v89(); virtual void v90();
-    virtual void v91(); virtual void v92(); virtual void v93(); virtual void v94();
-    virtual void v95(); virtual void v96(); virtual void v97(); virtual void v98();
-    virtual void v99(); virtual void v100(); virtual void v101(); virtual void v102();
-    virtual void v103(); virtual void v104(); virtual void v105(); virtual void v106();
-    virtual void v107(); virtual void v108(); virtual void v109(); virtual void v110();
-    virtual void v111(); virtual void v112(); virtual void v113(); virtual void v114();
-    virtual void v115();
-    virtual void RenderFullScreenEffects(int view);
-};
-
 
 struct sCam_22B008 {
     float fov;              // 0x0
@@ -3393,7 +3335,7 @@ struct sViewMan_22B008 {
     sCam_22B008* cams[3];       // 0x4
     unsigned int views;         // 0x10
     unsigned int cur;           // 0x14
-    sRect_22B008 rects[2];      // 0x18
+    tRect rects[2];             // 0x18
 };
 
 
@@ -3538,19 +3480,25 @@ static inline bool IsReady_22B008(cGame* self)
  */
 bool cGame::render()
 {
-    if (((cGfx_22B008*)GrMan)->IsRenderReady() == 0) {
+    if (GrMan->IsRenderReady() == 0) {
         return false;
     }
-    ((cGfx_22B008*)GrMan)->RenderFullScreenEffects(-1);
+    GrMan->RenderFullScreenEffects(-1);
     {
         // cStreamPause::StreamFocusRender written out: g++ keeps the slot's address across the argument's calls,
         // retail keeps the address of its function word.
+#if RETAIL_VTABLES
         sVEntry<bool(void*, bool)>* vt = (sVEntry<bool(void*, bool)>*)VPTR_OF(cStreamPause, StreamPause);
         char* thisp = (char*)StreamPause + vt[2].delta;
         bool (**pfn)(void*, bool) = &vt[2].fn;
         if (!(*pfn)(thisp, IsReady_22B008(this))) {
             return true;
         }
+#else
+        if (!StreamPause->StreamFocusRender(IsReady_22B008(this))) {
+            return true;
+        }
+#endif /* RETAIL_VTABLES */
     }
     if (drawFade()) {
         return true;
@@ -3568,20 +3516,20 @@ bool cGame::render()
     sWorld_22B008* world = 0;
     for (unsigned int i = 0; i < ((sViewMan_22B008*)ViewMan)->views; i++) {
         GrMan->mViewIndex = i;
-        ((cGfx_22B008*)GrMan)->ClearProjTextures();
+        GrMan->ClearProjTextures();
         ((sViewMan_22B008*)ViewMan)->cur = i;
         sCam_22B008* cam = ((sViewMan_22B008*)ViewMan)->cams[((sViewMan_22B008*)ViewMan)->cur];
-        ((cGfx_22B008*)GrMan)->SetViewportWindow1(&((sViewMan_22B008*)ViewMan)->rects[i], 1);
-        ((cGfx_22B008*)GrMan)->SetView1(&cam->mat);
-        ((cGfx_22B008*)GrMan)->SetViewportPerspective(cam->fov, 1.0f, cam->farClip);
+        GrMan->SetViewportWindow1(((sViewMan_22B008*)ViewMan)->rects[i], 1);
+        GrMan->SetView1(cam->mat);
+        GrMan->SetViewportPerspective(cam->fov, 1.0f, cam->farClip);
         GrMan->m_pCurrentDrawState->m_bitGroups[1] =
             (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFE7FFFFF) | 0x800000;
         GrMan->m_pCurrentDrawState->m_bitGroups[1] =
             (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFCFFFFF) | 0x300000;
         GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0xD000;
         SkyBox->render();
-        ((cGfx_22B008*)GrMan)->SetViewportPerspective(cam->fov, cam->nearClip, cam->farClip);
-        ((cGfx_22B008*)GrMan)->RenderFullScreenEffects(i);
+        GrMan->SetViewportPerspective(cam->fov, cam->nearClip, cam->farClip);
+        GrMan->RenderFullScreenEffects(i);
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
         short* texSlot = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[1];
         *texSlot = GrMan->getEffectTexMap(GrMan->m_SpecularTextureId[6]);
@@ -3594,7 +3542,7 @@ bool cGame::render()
         GrMan->m_pCurrentDrawState->m_bitGroups[1] = (GrMan->m_pCurrentDrawState->m_bitGroups[1] & 0xFFF00FFF) | 0xD000;
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
         sBox_22B008 box;
-        t4Matrix view = ((cGfx_22B008*)GrMan)->GetNetMatrix();
+        t4Matrix view = GrMan->GetNetMatrix();
         float nearClip = cam->nearClip;
         float farClip = cam->farClip;
         t4Matrix inv;
@@ -3650,13 +3598,17 @@ bool cGame::render()
         cGame_renderPatches(this, world);
     }
     {
+#if RETAIL_VTABLES
         sVEView_22B008* vt = (sVEView_22B008*)VPTR_OF(cGraphicsMan, GrMan);
         char* thisp = (char*)GrMan + vt[23].delta;
         void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)((cGfx_22B008*)GrMan)->GetScreenWidth(), (float)((cGfx_22B008*)GrMan)->GetScreenHeight(), 1);
+        (*pfn)(thisp, 0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
+#else
+        GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
+#endif /* RETAIL_VTABLES */
     }
-    ((cGfx_22B008*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
-    ((cGfx_22B008*)GrMan)->SetView1(&t4mat_Identity_22B008);
+    GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
+    GrMan->SetView1(t4mat_Identity_22B008);
     GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x300;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | 0x14;
     cFont* hud = DebugFont;
@@ -3681,7 +3633,7 @@ bool cGame::render()
     }
     ScriptEngine->Render();
     cBXLoadIndicator_Render(((void*)LoadIndicator));
-    ((cGfx_22B008*)GrMan)->DrawFrame();
+    GrMan->DrawFrame();
     cSSXAudio_Update(gSSXAudio, (float)mUpdateTick * (1.0f / 60.0f), 1);
     cWorldTriggerManager_Update(gWorldTriggerManager);
     mUpdateTick = 0;

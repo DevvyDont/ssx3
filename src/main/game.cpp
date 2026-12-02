@@ -23,6 +23,7 @@
 #include "main/ssxapp.h"
 #include "ai/ai.h"
 #include "render/graphicsman.h"
+#include "render/playerlights.h" // tRGB (the screen clear colour)
 
 extern tSectionMap cSectionMan_mSectionMap[];
 
@@ -518,9 +519,15 @@ extern "C" void cGame_renderVideo(cGame* self)
     do {
         ((sViews_C830*)self->ViewMan)->cur = i;
         cCamera* cam = ((sViews_C830*)self->ViewMan)->cams[((sViews_C830*)self->ViewMan)->cur];
+#if RETAIL_VTABLES
         ((cGfx_C830*)GrMan)->SetViewportWindow1(&((sViews_C830*)self->ViewMan)->views[i], 1);
         ((cGfx_C830*)GrMan)->SetViewportPerspective(cam->View, cam->Near, cam->Far);
         ((cGfx_C830*)GrMan)->SetView(((char*)&cam->CamMat));
+#else
+        GrMan->SetViewportWindow1(self->ViewMan->m_ViewRect[i], 1);
+        GrMan->SetViewportPerspective(cam->View, cam->Near, cam->Far);
+        GrMan->SetView1(cam->CamMat);
+#endif /* RETAIL_VTABLES */
         *(short*)((char*)((cGfx_C830*)GrMan)->stateTop + 0x12) = ((cGfx_C830*)GrMan)->GetLayer();
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         Set1_C830((cGfx_C830*)ps2GraphicsMan, 0xF80, 7, 7);
@@ -533,6 +540,7 @@ extern "C" void cGame_renderVideo(cGame* self)
         i++;
     } while (i < ((sViews_C830*)self->ViewMan)->count);
     }
+#if RETAIL_VTABLES
     {
         sVE_C830* vt = (sVE_C830*)VPTR_OF(cGraphicsMan, GrMan);
         char* thisp = (char*)GrMan + vt[23].delta;
@@ -541,6 +549,11 @@ extern "C" void cGame_renderVideo(cGame* self)
     }
     ((cGfx_C830*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0, 0, 0.0f, 1.0f);
     ((cGfx_C830*)GrMan)->SetView(&t4mat_Identity);
+#else
+    GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
+    GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
+    GrMan->SetView1(t4mat_Identity);
+#endif /* RETAIL_VTABLES */
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     Set2_C830((cGfx_C830*)ps2GraphicsMan, 0x3E0, 5, 0x18);
     Set1_C830((cGfx_C830*)ps2GraphicsMan, 0x7C, 2, 5);
@@ -555,12 +568,21 @@ extern "C" void cGame_renderVideo(cGame* self)
         ((sFont_C830*)self->DebugFont)->scale = sV2_C830(2.0f, 2.0f);
         ((sFont_C830*)self->DebugFont)->color = sVec4_C830(1.0f, 0.8f, 0.8f, 0.0f);
     }
+#if RETAIL_VTABLES
     ((cGfx_C830*)GrMan)->SetScreenClearColour(sV3_C830(0.0f, 0.0f, 0.0f));
+#else
+    const tRGB black = { 0.0f, 0.0f, 0.0f };
+    GrMan->SetScreenClearColour(black);
+#endif /* RETAIL_VTABLES */
     // Storing through a pointer keeps the store ahead of the reload of GrMan.
     int* depthFogEnable = &cDepthFog_m_Enable;
     int saved = *depthFogEnable;
     *depthFogEnable = 0;
+#if RETAIL_VTABLES
     ((cGfx_C830*)GrMan)->DrawFrame();
+#else
+    GrMan->DrawFrame();
+#endif /* RETAIL_VTABLES */
     *depthFogEnable = saved;
     cSSXAudio_Update(gSSXAudio, 1, (float)self->mUpdateTick * (1.0f / 60.0f));
     cWorldTriggerManager_Update(gWorldTriggerManager);

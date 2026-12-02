@@ -53,7 +53,7 @@ struct cExecutionMan {
 
     // The virtuals, in retail slot order (cExecutionMan_vtbl; the pure ones are __pure_virtual there).
     virtual ~cExecutionMan() {}
-    virtual void init() = 0;
+    virtual void init(int timerHz) = 0;                // [U] cAppMan_run passes 60
     virtual void purge() = 0;
     virtual void wait() = 0;
     virtual void sync() = 0;
@@ -125,7 +125,7 @@ struct cPS2ExecutionMan : cExecutionMan {
 
     // The cExecutionMan virtuals it overrides (cPS2ExecutionMan_vtbl slots 1-14).
     virtual ~cPS2ExecutionMan();
-    virtual void init() __asm__("cPS2ExecutionMan_init");
+    virtual void init(int timerHz) __asm__("cPS2ExecutionMan_init"); // timerHz unused
     virtual void purge() __asm__("cPS2ExecutionMan_purge");
     virtual void wait() __asm__("cPS2ExecutionMan_wait");
     virtual void sync() __asm__("cPS2ExecutionMan_sync");
