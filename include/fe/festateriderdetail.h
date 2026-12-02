@@ -66,6 +66,11 @@ struct cFEStateRiderDetail : public cFEState {
                                     //       not set by the ctor
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor; the PS2 build keeps retail's cFEStateRiderDetail_cFEStateRiderDetail as a C
+    // function.
+    cFEStateRiderDetail(cUIEngine* engine, signed char idx);
+#endif
     virtual ~cFEStateRiderDetail();   // g++'s own symbol _$_19cFEStateRiderDetail (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateRiderDetail_onCreateScreen");
     virtual void onPreRender2D() __asm__("cFEStateRiderDetail_onPreRender2D");

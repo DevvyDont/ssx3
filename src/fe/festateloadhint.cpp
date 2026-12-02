@@ -398,7 +398,11 @@ extern void* cStreamPause_vtbl[];
  */
 extern "C" void cStreamPause__cStreamPause(cStreamPause* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cStreamPause, self) = cStreamPause_vtbl;
+#else
+    self->cStreamPause::~cStreamPause();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

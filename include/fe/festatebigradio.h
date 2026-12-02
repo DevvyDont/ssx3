@@ -97,6 +97,11 @@ struct cFEStateRequestLine : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateRequestLine() __asm__("cFEStateRequestLine_cFEStateRequestLine1");
+#if !RETAIL_VTABLES
+    // Host build: the constructor; the PS2 build keeps retail's cFEStateRequestLine_cFEStateRequestLine as a C
+    // function.
+    cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore);
+#endif
     int isInStore() __asm__("cFEStateRequestLine_isInStore");
     int countBits(ulong bits) __asm__("cFEStateRequestLine_countBits");
     void selectSong(int bit) __asm__("cFEStateRequestLine_selectSong");

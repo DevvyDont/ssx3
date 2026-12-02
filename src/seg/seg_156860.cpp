@@ -20,6 +20,7 @@
 #include "util/locale.h"
 #include "fe/fereal.h"
 #include "ui/uiengine.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cCommSystem_construct);
@@ -969,6 +970,7 @@ INCLUDE_ASM("seg/seg_156860", cDSockChannel_cDSockChannel);
 void cCommChannel_cCommChannel(void *);
 extern char cDSockChannel_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Constructs a DirtySock channel.
  *
@@ -988,7 +990,32 @@ extern "C" void *cDSockChannel_cDSockChannel(cDSockChannel* channel) {
     channel->mPacketError = 0;
     return ((void*)channel);
 }
+#else
+/**
+ * Constructs a DirtySock channel: a latency of 0.1 s, closed, with no NetGameUtil, NetGameLink or packet error.
+ */
+cDSockChannel::cDSockChannel()
+{
+    mLatency = 0.10000000149011612f;
+    mState = kState_Closed;
+    mGameUtil = 0;
+    mGameLink = 0;
+    mPacketError = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cCommSystem_openDSockChannel).
+ *
+ * @param channel  the channel's memory
+ * @return the channel (@p channel)
+ */
+extern "C" void* cDSockChannel_cDSockChannel(cDSockChannel* channel)
+{
+    return new (channel) cDSockChannel;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel__cDSockChannel);
@@ -998,6 +1025,7 @@ extern "C" void cCommChannel__cCommChannel_66E8(void *, int) __asm__("cCommChann
 extern "C" void cDSockChannel_disconnect(cDSockChannel*);
 extern char cDSockChannel_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Destroys a DirtySock comm channel: closes its link, then destroys the cCommChannel base.
  *
@@ -1013,6 +1041,16 @@ extern "C" void cDSockChannel__cDSockChannel(cDSockChannel* dSockChannel, int fl
     dSockChannel->cDSockChannel::disconnect();
     cCommChannel__cCommChannel_66E8(dSockChannel, flags);
 }
+#else
+/**
+ * Destroys a DirtySock comm channel: closes its link (disconnect: closes the channel and destroys its NetGameLink and
+ * NetGameUtil); the cCommChannel base's destructor follows.
+ */
+cDSockChannel::~cDSockChannel()
+{
+    disconnect();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

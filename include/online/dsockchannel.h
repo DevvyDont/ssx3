@@ -52,6 +52,12 @@ struct cDSockChannel : public cCommChannel {
                                     //      completes; read/writePacket and updateConnected use it; disconnect destroys it
 
     // The overridden virtuals (cDSockChannel_vtbl slots 2-8).
+#if !RETAIL_VTABLES
+    // Host build: the constructor and destructor; the PS2 build keeps retail's cDSockChannel_cDSockChannel and
+    // cDSockChannel__cDSockChannel as C functions.
+    cDSockChannel();
+    virtual ~cDSockChannel();
+#endif
     virtual void disconnect() __asm__("cDSockChannel_disconnect");                    // 2
     virtual void update() __asm__("cDSockChannel_update");                            // 3
     virtual bool isConnected() const __asm__("cDSockChannel_isConnected");    // 4 [P] isConnected__C13cDSockChannel

@@ -8,6 +8,7 @@
 #include "be/bedbprofile.h"
 #include "be/bedbbolt.h"
 #include "fe/feboltfilemanager.h"
+#include "placementnew.h"
 #include "ealib/hlafile.h"
 #include "ui/uiicon.h"
 #include "ealib/shape.h"
@@ -75,6 +76,7 @@ static inline cTextureElement* Find_8DB8(cUIEngine* mgr, int hash)
     return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
 }
 
+#if RETAIL_VTABLES
 /**
  * Constructs the equip-gear state for a user in store (buy) or inventory (equip) mode.
  *
@@ -204,7 +206,138 @@ extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUI
         cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, self->mCharID, name, 9, 1, 0);
     return self;
 }
+#else
+/**
+ * Constructs the equip-gear state for a user in store (buy) or inventory (equip) mode.
+ *
+ * Sets the two preview positions (mCharPos, mBoardPos), state id 0xE, the user's controller bits, the character
+ * (mCharID), the mode (mEquipMode), money (mMoneyAvailable) and equip points (mCurrentPolyCount,
+ * cBEBoltInterface_getUsedEquipPoints); clears the widget pointers and the category stack (root -1), finds the dollar
+ * and checkbox texture elements and sets the user's FE rider to the character (cFERiderManager_setHumanCharacter).
+ *
+ * With a store or a mode switch, mStoreNum is the last hub's peak (2 for kLOCATION_HUB_C / _D, 3 for
+ * kLOCATION_HUB_E, else 1), otherwise -1. Builds the root item list (cFEStateCharEquip_buildItemList) and loads the
+ * character's icon file into the FE file cache (slot kept in mIconsFileIndex).
+ *
+ * @param owner  the UI engine (On Tour pEngine)
+ * @param team  the user number (On Tour userNum)
+ * @param inStore  nonzero to open in store mode (buying), zero for the inventory (equipping)
+ * @param canSwitchMode  nonzero when the option button may switch between the two modes (kept in mCanSwitchMode)
+ */
+cFEStateCharEquip::cFEStateCharEquip(cUIEngine* owner, signed char team, int inStore, int canSwitchMode)
+    : cFEState(owner)
+{
+    mCharPos.x = -105.0f;
+    mCharPos.y = -100.0f;
+    mCharPos.z = -80.0f;
+    mCharPos.w = 1.0f;
+    mBoardPos.x = 265.75f;
+    mBoardPos.y = -1073.5f;
+    mBoardPos.z = -232.0f;
+    mBoardPos.w = 1.0f;
+    mHashName = 0xE;
+    mUserNum = team;
+    mCtrlBits = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, team);
+    void* player = cBE_getInterface(cBE_getBE(), 1);
+    mCharID = cBENewPlayerInterface_getPlayerCharID(player, mUserNum);
+    if (inStore != 0) {
+        mEquipMode = kEquipModeStore;
+    } else {
+        mEquipMode = kEquipModeInventory;
+    }
+    mNumItems = 0;
+    mLargePreviewFileName[0] = 0;
+    mIconsLoaded = 0;
+    mpTitleText = 0;
+    mpHelpText = 0;
+    mpButtonHelpText = 0;
+    mpButtonHelpIcon = 0;
+    mpHeading = 0;
+    mpMenu = 0;
+    mpMoneyGroup = 0;
+    mpBank = 0;
+    mpCost = 0;
+    mpPointsGroup = 0;
+    mpPointsBar = 0;
+    mpPointsBarValue = 0;
+    mpPointsCost = 0;
+    mBoardRotation = 0;
+    mLargePreviewDelay = -1;
+    mIconsFileIndex = -1;
+    mIconTextureID = -1;
+    mPreviewTextureFileIndex = -1;
+    mPreviewTextureID = -1;
+    mOldPreviewTextureID = -1;
+    mCameraState = 1;
+    MEM_fill(mCategoryStack, kBolt_None_c, 80);
+    mCurrentStackPos = 0;
+    for (int i = 0; i < 6; i++) {
+        mpBoltNameWidgets[i] = 0;
+        mpBoltCheckWidgets[i] = 0;
+        mRowPoints[i] = -99999;
+    }
+    mpSmallIconPreviewGroup = 0;
+    mpSmallBoltIcon = 0;
+    mpLargePreview = 0;
+    mpGreenDollarSignElem = Find_8DB8(mpEngine, GetHashValue32(str_dollargreen));
+    mpRedDollarSignElem = Find_8DB8(mpEngine, GetHashValue32(str_dollarred));
+    mpCheckMarkElem = Find_8DB8(mpEngine, GetHashValue32(str_checkbox));
+    mpEmptyBoxElem = Find_8DB8(mpEngine, GetHashValue32(str_empty_box));
+    mpPlusElem = 0;
+    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, mUserNum, mCharID, 1);
+    mMoneyAvailable = cBEEconInterface_getMoney(cBE_getInterface(cBE_getBE(), 11), mUserNum, mCharID);
+    void* shop = cBE_getInterface(cBE_getBE(), 9);
+    cBEBoltInterface_storeVisibleFlags(shop, mUserNum, mCharID);
+    mCurrentPolyCount = cBEBoltInterface_getUsedEquipPoints(shop, mUserNum, mCharID);
+    mCanSwitchMode = canSwitchMode;
+    if (inStore != 0 || canSwitchMode != 0) {
+        switch (cBENewPlayerInterface_getLastHub(player, cBELibrary_getRiderIndex(mUserNum))) {
+        case kLOCATION_HUB_A:
+            mStoreNum = 1;
+            break;
+        case kLOCATION_HUB_B:
+            mStoreNum = 1;
+            break;
+        case kLOCATION_HUB_C:
+            mStoreNum = 2;
+            break;
+        case kLOCATION_HUB_D:
+            mStoreNum = 2;
+            break;
+        case kLOCATION_HUB_E:
+            mStoreNum = 3;
+            break;
+        default:
+            mStoreNum = 1;
+            break;
+        }
+    } else {
+        mStoreNum = -1;
+    }
+    cFEStateCharEquip_buildItemList(this, kBolt_None_c);
+    char* name = cBEBoltInterface_getBigIconFileName(shop, mCharID);
+    mIconsFileIndex =
+        cFEBoltFileManager_requestFile(SSXApp->RealFE->mBoltFileManager, mCharID, name, 9, 1, 0);
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C callers (the front end's state factories).
+ *
+ * @param mem            the state's memory
+ * @param owner          the UI engine
+ * @param team           the user number
+ * @param inStore        nonzero to open in store mode
+ * @param canSwitchMode  nonzero when the option button may switch modes
+ * @return the state (@p mem)
+ */
+extern "C" void* cFEStateCharEquip_cFEStateCharEquip(cFEStateCharEquip* mem, cUIEngine* owner, signed char team,
+        int inStore, int canSwitchMode)
+{
+    return new (mem) cFEStateCharEquip(owner, team, inStore, canSwitchMode);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", _$_17cFEStateCharEquip);

@@ -11,6 +11,7 @@
 #include "ui/uithing.h"
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateAudioOptions_onWidgetCreate);
@@ -126,7 +127,8 @@ extern "C" cUIText* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cBERewardInterface_setRadioMode(void* iface, int player, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetRadioMode(void* audio, int a1);
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* p, char* a1, signed char idx, int a3);
+extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* p, cUIEngine* a1, signed char idx,
+        int a3);
 extern "C" void cUIStateStack_pop(void* stack, int a1);
 extern char str_cFEStateRequestLine[];
 extern char str_helptext[];
@@ -201,7 +203,7 @@ void cFEStateAudioOptions::onWidgetEvent(cUIThing* w, unsigned int event)
         if (mInStore == 0 && mCreatedRequestList == 0)
             return;
         cFEStateRequestLine* popup = (cFEStateRequestLine*)cFEStateRequestLine_cFEStateRequestLine(
-                (cFEStateRequestLine*)cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), (char*)mpEngine, mUserNum,
+                (cFEStateRequestLine*)cMemMan_alloc(528, str_cFEStateRequestLine, 0, 0), mpEngine, mUserNum,
                 mInStore);
         if (online_AOWE()) {
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
@@ -340,6 +342,7 @@ static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
     return (cTextureElement*)cUITextureBank_getElementByHashname(&mgr->mTextureBank, hash);
 }
 
+#if RETAIL_VTABLES
 /**
  * Constructs a request-line (playlist) state for a user.
  *
@@ -358,7 +361,7 @@ static inline cTextureElement* Find_196B90(cUIEngine* mgr, int hash)
  * @param inStore   nonzero when opened from the store (cFECustom_getNextState passes gInLodge)
  * @return @p requestLine
  */
-extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, char* uiEngine,
+extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
         signed char idx, int inStore)
 {
     cFEStateRequestLine* self = requestLine;
@@ -416,7 +419,84 @@ extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* re
     cFEStateRequestLine_generatePlayList(self);
     return self;
 }
+#else
+/**
+ * Constructs a request-line (playlist) state for a user.
+ *
+ * Sets the state id (mHashName) to 17 and the user (mUserNum), and copies the user's control mask from the custom
+ * interface (cFECustom_getPlayerCtrlMask) into mCtrlBits when there is one. Zeroes mSongOrder and the widget
+ * pointers, keeps @p inStore in mInStore, finds the "checkbox", "empty_box" and "yell_dollar_sign" texture elements
+ * (mpCheckBox, mpEmptyBox, mpDollarSign), reads the user's character (mCharID), money (mMoney) and the two 64-bit song
+ * masks of BE interface 13 (mOwnedSong, mPlaylist), copies the audio object's mNumFESongs into mNumSongs and
+ * generates the playlist.
+ *
+ * @param engine   the UI engine
+ * @param userNum  the user
+ * @param inStore  nonzero when opened from the store (cFECustom_getNextState passes gInLodge)
+ */
+cFEStateRequestLine::cFEStateRequestLine(cUIEngine* engine, signed char userNum, int inStore) : cFEState(engine)
+{
+    mHashName = 17;
+    mUserNum = userNum;
+    if (mpEngine->mpCustom != 0)
+        mCtrlBits = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, userNum);
+    MEM_fill(mSongOrder, 0, sizeof(mSongOrder));
+    mNumSongs = 0;
+    mFirstVisibleSong = 0;
+    mpRadioMenu = 0;
+    for (int i = 0; i < 8; i++)
+    {
+        mpSongTitles[i] = 0;
+        mpCheckMarks[i] = 0;
+    }
+    mpCurSongTitle = 0;
+    mpCurSongArtist = 0;
+    for (int i = 5; i >= 0; i--)
+        mpFreeSongMarker[i] = 0;
+    mInStore = inStore;
+    mpArtist = 0;
+    mpCostText = 0;
+    mpCost = 0;
+    mpCash = 0;
+    mpNumSongs = 0;
+    mpHelpText = 0;
+    mpArrowUp = 0;
+    mpArrowDown = 0;
+    mpSelectButtonText = 0;
+    mpSelectButtonIcon = 0;
+    mpPreviewButtonText = 0;
+    mpPreviewButtonIcon = 0;
+    mPlaylist = 0;
+    mpCheckBox = Find_196B90(mpEngine, GetHashValue32(str_checkbox));
+    mpEmptyBox = Find_196B90(mpEngine, GetHashValue32(str_empty_box));
+    mpDollarSign = Find_196B90(mpEngine, GetHashValue32(str_yell_dollar_sign));
+    mCharID = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
+    mMoney = cBEEconInterface_getMoney(cBE_getInterface_Fv(cBE_getBE(), 11), mUserNum, mCharID);
+    void* ifc = cBE_getInterface_Fv(cBE_getBE(), 13);
+    mOwnedSong = cBERewardInterface_getOwnedSongList(ifc, mUserNum, mCharID);
+    mPlaylist = cBERewardInterface_getPlayList(ifc, mUserNum, mCharID);
+    mNumSongs = cAudioInterface_bxAudio()->mNumFESongs;
+    generatePlayList();
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C callers (the audio options' and the front end's
+ * request-line popups).
+ *
+ * @param requestLine  the state's memory
+ * @param uiEngine     the UI engine
+ * @param idx          the user
+ * @param inStore      nonzero when opened from the store
+ * @return the state (@p requestLine)
+ */
+extern "C" void* cFEStateRequestLine_cFEStateRequestLine(cFEStateRequestLine* requestLine, cUIEngine* uiEngine,
+        signed char idx, int inStore)
+{
+    return new (requestLine) cFEStateRequestLine(uiEngine, idx, inStore);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onCreateScreen);

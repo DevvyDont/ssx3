@@ -4,6 +4,7 @@
 #include "ui/uiscreen.h"
 #include "fe/festatetransition.h"
 #include "fe/festatetitle.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateBackground_onCreateScreen);
@@ -125,15 +126,32 @@ extern void* cFEStateTitle_vtbl[];
  * Runs cUIState's constructor (cUIState_cUIState; the engine argument reaches it untouched in the second argument
  * register), stores cFEStateTitle_vtbl, clears +0x48 (On Tour mNumTicksIdle) and sets mHashName to 0.
  *
+ * @param engine  the UI engine (on the PS2 it reaches cUIState's constructor in its register)
  * @return @p self
  */
-void* cFEStateTitle::cFEStateTitle1()
+void* cFEStateTitle::cFEStateTitle1(cUIEngine* engine)
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this);
     VPTR_OF(cListNode, this) = cFEStateTitle_vtbl;
     mNumTicksIdle = 0;
     mHashName = 0;
     return ((void*)this);
+#else
+    return new (this) cFEStateTitle(engine);
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: constructs the title-screen state: no idle ticks yet, state id 0.
+ *
+ * @param engine  the UI engine
+ */
+cFEStateTitle::cFEStateTitle(cUIEngine* engine) : cFEState(engine)
+{
+    mNumTicksIdle = 0;
+    mHashName = 0;
+}
+#endif /* !RETAIL_VTABLES */
 

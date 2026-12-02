@@ -26,7 +26,11 @@ struct cFEStateTitle : public cFEState {
 
     // Methods bound to their retail symbols by asm labels.
     cFEStateTitle() __asm__("cFEStateTitle_cFEStateTitle");
-    void* cFEStateTitle1() __asm__("cFEStateTitle_cFEStateTitle1");
+    void* cFEStateTitle1(cUIEngine* engine) __asm__("cFEStateTitle_cFEStateTitle1");
+#if !RETAIL_VTABLES
+    // Host build: the constructor; the PS2 build keeps retail's cFEStateTitle_cFEStateTitle1 as a C function.
+    cFEStateTitle(cUIEngine* engine);
+#endif
     virtual ~cFEStateTitle();   // g++'s own symbol _$_13cFEStateTitle (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateTitle_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateTitle_onUpdate");

@@ -871,9 +871,10 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     bool checkForPrewind(int isJumpHeld, int isJumpPressed) __asm__("cRider_checkForPrewind");
     bool checkForFinishLine() __asm__("cRider_checkForFinishLine");
     bool checkForPunch(int isLeft, int isRight) __asm__("cRider_checkForPunch");
-    // retail's destructor _$_6cRider (g++'s name, which the destructors of the classes deriving from it call) stays
-    // a C function bound to it by asm label (ai/rider.cpp: retail inlines ~cScriptObjRider and ~cBeing); declared
-    // first, it keeps the vtable out of the units defining the overrides
+    // retail's destructor _$_6cRider (g++'s name, which the destructors of the classes deriving from it call) stays,
+    // in the PS2 build, a C function bound to it by asm label (ai/rider.cpp: retail inlines ~cScriptObjRider and
+    // ~cBeing; the host build defines the member there); declared first, it keeps the vtable out of the units
+    // defining the overrides
     cRider() __asm__("cRider_cRider");
     virtual ~cRider();
     virtual void flagEventSpeedBoost(float amount) __asm__("cRider_flagEventSpeedBoost");

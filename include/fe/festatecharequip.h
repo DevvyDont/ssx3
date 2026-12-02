@@ -170,6 +170,10 @@ struct cFEStateCharEquip : public cFEState {
     void updatePolyBar() __asm__("cFEStateCharEquip_updatePolyBar");
     void updatePolyEquipPreviewBar(int delta) __asm__("cFEStateCharEquip_updatePolyEquipPreviewBar");
     void update3DPositions() __asm__("cFEStateCharEquip_update3DPositions");
+#if !RETAIL_VTABLES
+    // Host build: the constructor; the PS2 build keeps retail's cFEStateCharEquip_cFEStateCharEquip as a C function.
+    cFEStateCharEquip(cUIEngine* owner, signed char team, int inStore, int canSwitchMode);
+#endif
     virtual ~cFEStateCharEquip();   // g++'s own symbol _$_17cFEStateCharEquip (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEStateCharEquip_onCreateScreen");
     virtual void onDestroyScreen() __asm__("cFEStateCharEquip_onDestroyScreen");

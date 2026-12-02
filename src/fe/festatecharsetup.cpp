@@ -13,6 +13,7 @@
 #include "be/beintnewrace.h"
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
@@ -421,6 +422,7 @@ extern "C" void* cFEStateCharSetup_cFEStateCharSetup(void* self, void* engine, s
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern void* cFEStateRiderDetail_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Constructs the rider-detail state for a user on top of the character-setup state.
  *
@@ -441,5 +443,38 @@ extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(cFEStateRiderDetail* se
     self->mbDraw3D = 0;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the rider-detail state for a user on top of the character-setup state.
+ *
+ * Sets state id 13, the user (mUserNum), the user's controller bits (cFECustom_getPlayerCtrlMask) and clears the
+ * show-rider flag (mbDraw3D). The fork models the class on cFEState with cFEStateCharSetup's fields written out, so
+ * this skips the character-setup constructor: it stores the same four fields (state id 12), all stored again here.
+ *
+ * @param engine  the UI engine
+ * @param idx  the user (controller) index
+ */
+cFEStateRiderDetail::cFEStateRiderDetail(cUIEngine* engine, signed char idx) : cFEState(engine)
+{
+    mHashName = 13;
+    mUserNum = idx;
+    mCtrlBits = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, idx);
+    mbDraw3D = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C callers (the front end's state factories).
+ *
+ * @param self    the state's memory
+ * @param engine  the UI engine
+ * @param idx     the user (controller) index
+ * @return the state (@p self)
+ */
+extern "C" void* cFEStateRiderDetail_cFEStateRiderDetail(cFEStateRiderDetail* self, cUIEngine* engine, signed char idx)
+{
+    return new (self) cFEStateRiderDetail(engine, idx);
+}
+#endif /* !RETAIL_VTABLES */
 

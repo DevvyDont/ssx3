@@ -4,6 +4,8 @@
 #include "util/locale.h"
 #include "ui/uiengine.h"
 #include "render/ps2graphicsman.h"
+#include "fe/feboltfilemanager.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/festatecharequip", cFE_cFE);
@@ -25,6 +27,7 @@ public:
     cFEObjK1956F8_1(int a) __asm__("cFXLoader_cFXLoader");
 };
 
+#if RETAIL_VTABLES
 /**
  * Constructs the front end: its camera, rider manager, asynchronous files, UI engine and effects loader.
  *
@@ -49,6 +52,22 @@ extern "C" void* cFE_cFE(cFE* self)
     self->mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the front end: its camera, rider manager, asynchronous files, UI engine and effects loader.
+ *
+ * The camera (mCamera), the rider manager (mRiderManager) and the bolt file manager (mBoltFileManager, built in its
+ * raw storage) come first, in that order. Then the UI engine is allocated ("UIEngine", mpUI), the camera set up
+ * (pi/4, 5, 5000) and an effects loader allocated ("FXLoader FE", mFXLoader).
+ */
+cFE::cFE()
+{
+    new (mBoltFileManager) cFEBoltFileManager;
+    mpUI = new (str_UIEngine, 0, 0) cUIEngine;
+    mCamera.init(0.7853981852531433f, 5.0f, 5000.0f, 0);
+    mFXLoader = (cFXLoader*)(new (str_FXLoader_FE, 0, 0) cFEObjK1956F8_1(1));
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

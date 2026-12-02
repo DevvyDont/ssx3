@@ -189,6 +189,7 @@ extern void* cScriptObjRider_vtbl[];
 extern void* cBeing_vtbl[];
 
 
+#if RETAIL_VTABLES
 /**
  * Destroys a rider: frees the helper objects it owns, then unwinds its base classes.
  *
@@ -244,6 +245,39 @@ extern "C" void cRider__cRider(cRider* self, int flags)
     if (flags & 1)
         operator_delete((int*)self);
 }
+#else
+/**
+ * Destroys a rider: stops its sounds (cSSXAudio_RiderDeleted), deinitialises the script object and deletes the
+ * helper objects it owns: mRiderAnim, mAnimModel, mSphereTree, the path hints, mAirPredictor, the focus box (after
+ * taking it out of the AI's focus manager), mMetrix, the overlap list, the wall and line hints, the bolt-on and
+ * attached-emitter FX and mShadow. The base classes' destructors (cScriptObjRider, cScriptObject, cBeing) follow.
+ */
+cRider::~cRider()
+{
+    cSSXAudio_RiderDeleted_impl(cAudioInterface_bxAudio(), this);
+    DeInitScriptObject();
+    delete mRiderAnim;
+    if (mAnimModel != 0)
+        cAnimModel__cAnimModel(mAnimModel, 3);
+    if (mSphereTree != 0)
+        cRiderSphereTree__cRiderSphereTree(mSphereTree, 3);
+    operator_delete((int*)mTrackPathHint);
+    operator_delete((int*)mAIPathHint);
+    delete mAirPredictor;
+    if (mFocusBox != 0)
+        cFocusMan_removebox(SSXApp->Game->AI->FocusMan, mFocusBox);
+    operator_delete((int*)mFocusBox);
+    if (mMetrix != 0)
+        cRiderMetrix__cRiderMetrix(mMetrix, 3);
+    operator_delete((int*)mOverlapList);
+    operator_delete((int*)mWallHint);
+    operator_delete((int*)mLineHint);
+    delete mBoltOnFX;
+    delete mAttachedEmitterFX;
+    if (mShadow != 0)
+        _$_13cPlayerShadow(mShadow, 3);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
