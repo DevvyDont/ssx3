@@ -49,14 +49,22 @@ extern "C" void cFEMemCard_callbackSaveSuccess(void)
     fe->mIsOverwriteOK = 0;
     if (fe->mAutoSaveOn == 0) {
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
         unsigned short* str = (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVSaveDone));
+#else
+        unsigned short* str = locale->getStringByHash(GetHashValue32(str_kT_MEMOVSaveDone));
+#endif /* RETAIL_VTABLES */
         cFEMemCard* fe2 = cFEMemCard_mInstance;
         fe2->mPopupType = cFEMemCard::kPOP_SAVEDONE;
         fe2->getPopup(str, 1, 0, 0, 0, 0);
         cFELocale* locale2 = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
         unsigned short* str2 = (unsigned short*)o2vt[4].fn(vthis(locale2, o2vt[4]), GetHashValue32(str_kT_CMNContinue));
+#else
+        unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+#endif /* RETAIL_VTABLES */
         cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
         popup->setButtonText(str2, 0);
     } else {
@@ -94,14 +102,22 @@ extern "C" void cFEMemCard_callbackReadSuccess(void)
     fe->mIsProcessing = 0;
     if (fe->mAutoLoadOn == 0) {
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
         unsigned short* str = (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVLoadDone));
+#else
+        unsigned short* str = locale->getStringByHash(GetHashValue32(str_kT_MEMOVLoadDone));
+#endif /* RETAIL_VTABLES */
         cFEMemCard* fe2 = cFEMemCard_mInstance;
         fe2->mPopupType = cFEMemCard::kPOP_LOADDONE;
         fe2->getPopup(str, 1, 0, 0, 0, 0);
         cFELocale* locale2 = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
         unsigned short* str2 = (unsigned short*)o2vt[4].fn(vthis(locale2, o2vt[4]), GetHashValue32(str_kT_CMNContinue));
+#else
+        unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+#endif /* RETAIL_VTABLES */
         cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
         popup->setButtonText(str2, 0);
     } else {
@@ -142,8 +158,12 @@ extern "C" void cFEMemCard_callbackConfirmOverwrite(void)
     cMemCard* memCard = mp->mpMemCard;
     memCard->GetTitleString(mp->mFileCursor, (unsigned short*)name);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVOverWriteFile)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVOverWriteFile)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_OVERWRITE;
     fe->getPopup(buf, 0, 0, 0, 1, 0);
@@ -178,8 +198,12 @@ void cFEMemCard::confirmLoad()
 {
     void* buf = operator_new_tag(2000, str_Temp_String, 0x100, 0);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     strcpy1(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_POPUP200CreateEdit)));
+#else
+    strcpy1(buf, locale->getStringByHash(GetHashValue32(str_kT_POPUP200CreateEdit)));
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_CONFIRMLOAD;
     fe->getPopup((unsigned short*)buf, 0, 0, 0, 0, 0);
@@ -220,12 +244,17 @@ extern "C" void cFEMemCard_callbackConfirmLoadFailed(void)
     unsigned short* buf = (unsigned short*)operator_new_tag(2000, str_Temp_String, 0x100, 0);
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVLoadFailedPS2NGC)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVLoadFailedPS2NGC)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_LOADFAILED;
     fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* locale2 = SSXApp->FELocale;
@@ -233,6 +262,11 @@ extern "C" void cFEMemCard_callbackConfirmLoadFailed(void)
     void* o2this = vthis(locale2, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_CMNContinue));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -270,12 +304,17 @@ extern "C" void cFEMemCard_callbackConfirmSaveFailed(void)
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_SAVEFAILED;
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVSaveFailed)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVSaveFailed)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* locale2 = SSXApp->FELocale;
@@ -283,6 +322,11 @@ extern "C" void cFEMemCard_callbackConfirmSaveFailed(void)
     void* o2this = vthis(locale2, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_CMNContinue));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -305,21 +349,29 @@ extern char str_kT_MEMOVRetry[];
 extern char str_kT_BTNCancel[];
 extern char str_kT_CMNContinue[];
 
-static inline void* Str_1D6D88(char* key)
+static inline unsigned short* Str_1D6D88(char* key)
 {
     cFELocale* o = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, o);
     void* othis = vthis(o, ovt[4]);
-    return ovt[4].fn(othis, GetHashValue32(key));
+    return (unsigned short*)ovt[4].fn(othis, GetHashValue32(key));
+#else
+    return o->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline void SetLine_1D6D88(char* key, int a)
 {
+#if RETAIL_VTABLES
     char* m = (char*)cFEMemCard_mInstance->mStatusPopup;
     sVEntry<void(void*, ...)>* mvt = *(sVEntry<void(void*, ...)>**)(m + 8);
     char* mthis = m + mvt[26].delta;
     void* str = Str_1D6D88(key);
     mvt[26].fn(mthis, str, a);
+#else
+    cFEMemCard_mInstance->mStatusPopup->setButtonText(Str_1D6D88(key), a);
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -339,8 +391,12 @@ extern "C" void cFEMemCard_callbackConfirmNoCards(void)
     unsigned short* buf = (unsigned short*)operator_new_tag(2000, str_Temp_String, 0x100, 0);
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVNotDetectedPS2)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVNotDetectedPS2)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_NOCARD;
     if (!(mp->mSave || mp->mDelete || (mp->callbackIsLoadPressed)())) {
         cFEMemCard* fe = cFEMemCard_mInstance;
@@ -397,12 +453,17 @@ extern "C" void cFEMemCard_callbackFileCorrupt(void)
     mp->mpMemCard->GetTitleString(mp->mFileCursor, name2);
     (cFEMemCard_mInstance)->mPopupType = cFEMemCard::kPOP_CORRUPT;
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVGameCorruptPS2)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVGameCorruptPS2)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 0, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* buttonLocale = SSXApp->FELocale;
@@ -410,6 +471,11 @@ extern "C" void cFEMemCard_callbackFileCorrupt(void)
     void* o2this = vthis(buttonLocale, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_CMNContinue));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* buttonLocale = SSXApp->FELocale;
+    unsigned short* str2 = buttonLocale->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -442,8 +508,12 @@ extern "C" void cFEMemCard_callbackSaveFileCorrupt(void)
     cSSXApp* app = SSXApp;
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_CORRUPTDELETE;
     cFELocale* locale = app->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMCorruptSavePS2)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMCorruptSavePS2)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->getPopup(buf, 0, 0, 0, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
@@ -503,8 +573,12 @@ extern "C" void cFEMemCard_callbackConfirmFormat(void)
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMFormatCardPS2)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMFormatCardPS2)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FORMAT;
     fe->getPopup(buf, 0, 0, 0, 1, 0);
@@ -536,14 +610,22 @@ extern "C" void cFEMemCard_callbackConfirmFormatDone(void)
     void* buf = operator_new_tag(2000, str_Temp_String, 0x100, 0);
     cSSXApp_getMCManager(SSXApp);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     strcpy1(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMOVFormatComplete)));
+#else
+    strcpy1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVFormatComplete)));
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FORMATDONE;
     fe->getPopup((unsigned short*)buf, 1, 0, 0, 0, 0);
     cFELocale* locale2 = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* vt4 = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
     unsigned short* str = (unsigned short*)vt4[4].fn(vthis(locale2, vt4[4]), GetHashValue32(str_kT_CMNContinue));
+#else
+    unsigned short* str = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+#endif /* RETAIL_VTABLES */
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     popup->setButtonText(str, 0);
     if (buf != 0) {
@@ -576,14 +658,22 @@ extern "C" void cFEMemCard_callbackConfirmFormatFail(void)
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMFEFormatFailed)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMFEFormatFailed)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FORMATFAIL;
     fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFELocale* locale2 = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(vthis(locale2, o2vt[4]), GetHashValue32(str_kT_CMNContinue));
+#else
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+#endif /* RETAIL_VTABLES */
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     popup->setButtonText(str2, 0);
     if (buf != 0) {
@@ -626,8 +716,12 @@ extern "C" void cFEMemCard_callbackConfirmDelete(void)
         cMemCard* sf2 = mp->mpMemCard;
         sf2->GetTitleString(mp->mFileCursor, (unsigned short*)name);
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
         sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMConfirmDeletePS2)), name);
+#else
+        sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMConfirmDeletePS2)), name);
+#endif /* RETAIL_VTABLES */
         cFEMemCard* fe = cFEMemCard_mInstance;
         fe->getPopup(buf, 0, 0, 0, 1, 0);
         cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
@@ -668,12 +762,17 @@ extern "C" void cFEMemCard_callbackConfirmInvalidCard(void)
     unsigned short* buf = (unsigned short*)operator_new_tag(2000, str_Temp_String, 0x100, 0);
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVNotDetectedPS2)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVNotDetectedPS2)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_INVALID;
     fe->getPopup(buf, 0, 0, 0, 0, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* locale2 = SSXApp->FELocale;
@@ -681,7 +780,13 @@ extern "C" void cFEMemCard_callbackConfirmInvalidCard(void)
     void* o2this = vthis(locale2, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_MEMOVRetry));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_MEMOVRetry));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
     cFEPopupConfirm* popup3 = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* m3vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup3);
     void* m3this = vthis(popup3, m3vt[26]);
     cFELocale* locale3 = SSXApp->FELocale;
@@ -689,6 +794,11 @@ extern "C" void cFEMemCard_callbackConfirmInvalidCard(void)
     void* o3this = vthis(locale3, o3vt[4]);
     void* str3 = o3vt[4].fn(o3this, GetHashValue32(str_kT_BTNCancel));
     m3vt[26].fn(m3this, str3, 1);
+#else
+    cFELocale* locale3 = SSXApp->FELocale;
+    unsigned short* str3 = locale3->getStringByHash(GetHashValue32(str_kT_BTNCancel));
+    popup3->setButtonText(str3, 1);
+#endif /* RETAIL_VTABLES */
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -728,14 +838,19 @@ extern "C" void cFEMemCard_callbackConfirmSaveTooBig(void)
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_FREESPACE;
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     unsigned short* fmt = (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMFETooBigPS2));
+#else
+    unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_MEMFETooBigPS2));
+#endif /* RETAIL_VTABLES */
     int n = mp->mpMemCard->SpaceRequired1();
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 3, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* locale2 = SSXApp->FELocale;
@@ -743,6 +858,11 @@ extern "C" void cFEMemCard_callbackConfirmSaveTooBig(void)
     void* o2this = vthis(locale2, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_CMNContinue));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
     if (buf != 0) {
         cMemMan_free(buf);
     }
@@ -775,14 +895,19 @@ extern "C" void cFEMemCard_callbackConfirmNoFreeBlocks(void)
     cFEMemCard_mInstance->mPopupType = cFEMemCard::kPOP_FREESPACE;
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     unsigned short* fmt = (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMFETooBigPS2));
+#else
+    unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_MEMFETooBigPS2));
+#endif /* RETAIL_VTABLES */
     int n = mp->mpMemCard->SpaceRequired1();
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
     sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 3, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* locale2 = SSXApp->FELocale;
@@ -790,6 +915,11 @@ extern "C" void cFEMemCard_callbackConfirmNoFreeBlocks(void)
     void* o2this = vthis(locale2, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_CMNContinue));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -812,15 +942,25 @@ extern "C" void cFEMemCard_callbackFileExists(void)
     cSSXApp* app = SSXApp;
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_FILEEXISTS;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* vt = (sVEntry<void (void*, ...)>*)VPTR_OF(cListNode, fe);
     cFELocale* locale = app->FELocale;
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     vt[36].fn(vthis(fe, vt[36]), ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_FENameAlreadyExists)), 1, 0, 0, 0, 0);
+#else
+    cFELocale* locale = app->FELocale;
+    fe->getPopup(locale->getStringByHash(GetHashValue32(str_kT_FENameAlreadyExists)), 1, 0, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     cFELocale* locale2 = SSXApp->FELocale;
     sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
     mvt[26].fn(vthis(popup, mvt[26]), o2vt[4].fn(vthis(locale2, o2vt[4]), GetHashValue32(str_kT_CMNContinue)), 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    popup->setButtonText(locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue)), 0);
+#endif /* RETAIL_VTABLES */
     cFEMemCard_mInstance->mState = cFEMemCard::kCHECKING;
 }
 #endif
@@ -855,12 +995,17 @@ extern "C" void cFEMemCard_callbackCardChanged(void)
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     unsigned short* buf = (unsigned short*)operator_new_tag(1600, str_Temp_String, 0x100, 0);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMDifferentMemcardPS2)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMDifferentMemcardPS2)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_CARDCHANGED;
     fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
+#if RETAIL_VTABLES
     sVEntry<void(void*, ...)>* mvt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, popup);
     void* mthis = vthis(popup, mvt[26]);
     cFELocale* locale2 = SSXApp->FELocale;
@@ -868,6 +1013,11 @@ extern "C" void cFEMemCard_callbackCardChanged(void)
     void* o2this = vthis(locale2, o2vt[4]);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(o2this, GetHashValue32(str_kT_CMNContinue));
     mvt[26].fn(mthis, str2, 0);
+#else
+    cFELocale* locale2 = SSXApp->FELocale;
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+    popup->setButtonText(str2, 0);
+#endif /* RETAIL_VTABLES */
     cFEMemCard_mInstance->mState = cFEMemCard::kCHECKING;
     if (buf != 0) {
         cMemMan_free(buf);
@@ -905,14 +1055,22 @@ extern "C" int cFEMemCard_callbackDeleteDone(void)
     if (cFEMemCard_mInstance->mAutoLoadOn == 0) {
         void* buf = operator_new_tag(2000, str_Temp_String, 0x100, 0);
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
         strcpy1(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMDeleteSuccess)));
+#else
+        strcpy1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMDeleteSuccess)));
+#endif /* RETAIL_VTABLES */
         cFEMemCard* fe = cFEMemCard_mInstance;
         fe->mPopupType = cFEMemCard::kPOP_DELETEDONE;
         fe->getPopup((unsigned short*)buf, 1, 0, 0, 0, 0);
         cFELocale* locale2 = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
         unsigned short* str2 = (unsigned short*)o2vt[4].fn(vthis(locale2, o2vt[4]), GetHashValue32(str_kT_CMNContinue));
+#else
+        unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+#endif /* RETAIL_VTABLES */
         cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
         popup->setButtonText(str2, 0);
         if (buf != 0) {
@@ -952,14 +1110,22 @@ extern "C" int cFEMemCard_callbackDeleteFailed(void)
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_getDeviceNumberString(mp, name, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
     sprintf1(buf, (unsigned short*)ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMOVDeleteFailedError)), name);
+#else
+    sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVDeleteFailedError)), name);
+#endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
     fe->mPopupType = cFEMemCard::kPOP_DELETEFAIL;
     fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFELocale* locale2 = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void*, ...)>* o2vt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale2);
     unsigned short* str2 = (unsigned short*)o2vt[4].fn(vthis(locale2, o2vt[4]), GetHashValue32(str_kT_CMNContinue));
+#else
+    unsigned short* str2 = locale2->getStringByHash(GetHashValue32(str_kT_CMNContinue));
+#endif /* RETAIL_VTABLES */
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
     popup->setButtonText(str2, 0);
     if (buf != 0) {
@@ -1041,8 +1207,12 @@ extern "C" void cFEMemCard_callbackDisplayNoCards(void)
     if (obj) {
         unsigned short* buf = (unsigned short*)operator_new_tag(2000, str_Temp_String, 0x100, 0);
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
         strcpy1(buf, ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMNoCardsPS2)));
+#else
+        strcpy1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMNoCardsPS2)));
+#endif /* RETAIL_VTABLES */
         cUIText_setUnicodeStringWrap(obj, buf);
         obj->setVisible(1);
         if (buf != 0) {
@@ -1126,8 +1296,12 @@ extern "C" void cFEMemCard_callbackFileChecked(void)
         if (obj) {
             unsigned short* buf = (unsigned short*)operator_new_tag(2000, str_Temp_String, 0x100, 0);
             cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<void*(void*, ...)>* ovt = (sVEntry<void*(void*, ...)>*)VPTR_OF(cUILocaleInterface, locale);
             strcpy1(buf, ovt[4].fn(vthis(locale, ovt[4]), GetHashValue32(str_kT_MEMNoCardsPS2)));
+#else
+            strcpy1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMNoCardsPS2)));
+#endif /* RETAIL_VTABLES */
             cUIText_setUnicodeStringWrap(obj, buf);
             obj->setVisible(1);
             if (buf != 0) {
@@ -1260,22 +1434,20 @@ extern "C" void cFEMemCard_callbackSaveFileCorrupt(void);
 extern "C" void cUIStateStack_pop(void* list, int a1);
 
 
-#define VCALL_K1D8700(obj, idx) ((*(sVEntry<void(void*)>**)((char*)(obj) + 8))[idx].fn((char*)(obj) + (*(sVEntry<void(void*)>**)((char*)(obj) + 8))[idx].delta))
-
 static inline void notifyK1D8700(char* vself, char* mp)
 {
     cFEMemCard* self = (cFEMemCard*)vself;
     if (self->mAutoLoadOn == 1) {
         *(int*)(mp + 0x440) = self->mAutoLoadOn;
-        VCALL_K1D8700(self, 40);
+        self->exit();
     }
 }
 
 /**
  * Handles a button on the memory-card screen's popup, by popup id (+0x19C).
  *
- * Buttons kONSCREENPOPUPOPTION0 .. kONSCREENPOPUPOPTION2 are choices 0, 1 and 2. "Cancel" is vtable slot 41
- * (cFEMemCard_cancel); "finish" means that on an auto-load screen (+0x204 is 1) the manager's mCurrDeviceStateAck is
+ * Buttons kONSCREENPOPUPOPTION0 .. kONSCREENPOPUPOPTION2 are choices 0, 1 and 2. "Cancel" is cancel() (vtable slot
+ * 41); "finish" means that on an auto-load screen (+0x204 is 1) the manager's mCurrDeviceStateAck is
  * set to 1 and vtable slot 40 (cFEMemCard_exit, state kDONE) runs. Per popup:
  * - kPOP_CONFIRMLOAD: choice 0 starts the load (slot 45), else screen state (+0x1C0) kCHECKING.
  * - kPOP_FREESPACE: choice 0 clears the overwrite word (+0x1F0), cancels, finishes; else sets the retry word (+0x1EC).
@@ -1316,7 +1488,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
         switch (self->mPopupType) {
         case cFEMemCard::kPOP_CONFIRMLOAD:
             if (choice == 0) {
-                VCALL_K1D8700(self, 45);
+                self->startLoad();
             } else {
                 self->mState = cFEMemCard::kCHECKING;
             }
@@ -1324,7 +1496,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
         case cFEMemCard::kPOP_FREESPACE:
             if (choice == 0) {
                 self->mIsOverwriteOK = 0;
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             } else {
                 self->mIsRetryPressed = 1;
@@ -1332,7 +1504,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
             break;
         case cFEMemCard::kPOP_OVERWRITE:
             if (choice != 0) {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             } else {
                 self->mState = cFEMemCard::kSAVING;
@@ -1341,7 +1513,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
             break;
         case cFEMemCard::kPOP_NOCARD:
             if (choice == 0) {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             } else {
                 self->mIsRetryPressed = 1;
@@ -1351,25 +1523,25 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
             if (choice == 0) {
                 self->mIsRetryPressed = 1;
             } else {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             }
             break;
         case cFEMemCard::kPOP_LOADFAILED:
             if (choice == 0) {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             }
             break;
         case cFEMemCard::kPOP_SAVEFAILED:
             self->mIsOverwriteOK = 0;
-            VCALL_K1D8700(self, 41);
+            self->cancel();
             notifyK1D8700(((char*)self), mp);
             break;
         case cFEMemCard::kPOP_MESSAGE:
         case cFEMemCard::kPOP_SAVEDONE:
         case cFEMemCard::kPOP_LOADDONE:
-            VCALL_K1D8700(self, 40);
+            self->exit();
             break;
         case cFEMemCard::kPOP_DELETE:
             self->mIsLoadWait = 0;
@@ -1377,13 +1549,13 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
                 self->mIsProcessing = 1;
                 self->mIsDeletePressed = 1;
             } else {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             }
             break;
         case cFEMemCard::kPOP_CORRUPT:
             if (choice == 0) {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 self->mState = cFEMemCard::kCHECKING;
                 notifyK1D8700(((char*)self), mp);
             } else if (choice == 1) {
@@ -1398,7 +1570,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
                 self->mState = cFEMemCard::kSAVING;
                 self->mIsOverwriteOK = 1;
             } else {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             }
             break;
@@ -1406,7 +1578,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
             self->mIsProcessing = 0;
             self->mIsDeletePressed = 0;
             if (self->mIsLoadPressed != 0) {
-                VCALL_K1D8700(self, 41);
+                self->cancel();
             }
             if (self->mIsSavePressed != 0) {
                 self->mIsProcessing = 1;
@@ -1425,7 +1597,7 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
             break;
         case cFEMemCard::kPOP_FORMATFAIL:
             self->mIsFormatPressed = 0;
-            VCALL_K1D8700(self, 41);
+            self->cancel();
             break;
         case cFEMemCard::kPOP_FORMAT:
         case cFEMemCard::kPOP_FORMATNGC:
@@ -1435,16 +1607,16 @@ void cFEMemCard::onPopupEvent(cUIState* popup, unsigned int button)
                 self->mIsFormatPressed = 1;
             } else if (choice == 1) {
                 self->mIsFormatPressed = 0;
-                VCALL_K1D8700(self, 41);
+                self->cancel();
                 notifyK1D8700(((char*)self), mp);
             }
             break;
         case cFEMemCard::kPOP_DELETEFAIL:
         case cFEMemCard::kPOP_FILEEXISTS:
-            VCALL_K1D8700(self, 41);
+            self->cancel();
             break;
         case cFEMemCard::kPOP_CARDCHANGED:
-            VCALL_K1D8700(self, 41);
+            self->cancel();
             break;
         }
         if (self->mPopupType != cFEMemCard::kPOP_STATUS) {
@@ -1703,9 +1875,13 @@ void cFEMemCard::onUpdate()
         }
         // hideDeleteButton (slot 38) through its entry: retail keeps &vt[38].fn live across the two card calls, a real
         // call keeps &vt[38] (lw 4(entry) instead of lw 0(fn)).
+#if RETAIL_VTABLES
         sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, this);
         void (**pf)(void*, int) = &vt[38].fn;
         (*pf)(vthis(this, vt[38]), mp->mpMemCard->HasFileName(sel) == 0 || mp->mpMemCard->IsAvailable1() == 0);
+#else
+        hideDeleteButton(mp->mpMemCard->HasFileName(sel) == 0 || mp->mpMemCard->IsAvailable1() == 0);
+#endif /* RETAIL_VTABLES */
         bool slotEmpty = !mp->mpMemCard->HasFileName(sel);
         bool cardMissing = !mp->mpMemCard->IsAvailable1();
         hideMainButton(slotEmpty, cardMissing);
@@ -1955,8 +2131,12 @@ void cFEMemCard::triggerDisplayState(int state)
             cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
             cMCOverlayManager_getDeviceNumberString(mp, buf, mp->mSelectedDevice);
             cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* mvt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
             sprintf1(str, mvt[4].fn(vthis(locale, mvt[4]), GetHashValue32(str_kT_MEMFECheckingCardPS2)), buf);
+#else
+            sprintf1(str, locale->getStringByHash(GetHashValue32(str_kT_MEMFECheckingCardPS2)), buf);
+#endif /* RETAIL_VTABLES */
             cUIText_setUnicodeStringWrap(text, str);
             text->setVisible(1);
             if (str)
@@ -1980,8 +2160,12 @@ void cFEMemCard::triggerDisplayState(int state)
             unsigned short* str = (unsigned short*)operator_new_tag(1600, str_Temp_String, 0x100, 0);
             cMCOverlayManager_getDeviceNumberString(mp, buf, mp->mSelectedDevice);
             cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* mvt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
             sprintf1(str, mvt[4].fn(vthis(locale, mvt[4]), GetHashValue32(str_kT_MEMFECheckingCardPS2)), buf);
+#else
+            sprintf1(str, locale->getStringByHash(GetHashValue32(str_kT_MEMFECheckingCardPS2)), buf);
+#endif /* RETAIL_VTABLES */
             cUIText_setUnicodeStringWrap(text, str);
             text->setVisible(1);
             if (str)

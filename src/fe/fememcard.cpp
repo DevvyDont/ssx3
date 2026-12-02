@@ -156,8 +156,12 @@ extern "C" void cFEStateMemCard_callbackConfirmFormat(void)
     void* mp = cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_getDeviceNumberString(mp, &loc, *(int*)((char*)mp + 0x428));
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
     unsigned short* formatText = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMOVNotFormattedPS2));
+#else
+    unsigned short* formatText = locale->getStringByHash(GetHashValue32(str_kT_MEMOVNotFormattedPS2));
+#endif /* RETAIL_VTABLES */
     sprintf1(buf, formatText, &loc);
     cFEMemCardStateK186C98* st = cFEStateMemCard_mInstance_K186C98;
     *(int*)((char*)st + 0x19C) = 4;
@@ -201,21 +205,30 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_getDeviceNumberString(mp, &loc, mp->mSelectedDevice);
     cBE_getInterface_Fv(cBE_getBE(), 5);
+#if RETAIL_VTABLES
     char* memCard = (char*)mp->mpMemCard;
     sVEntry<int(void*, int)>* vt = *(sVEntry<int(void*, int)>**)memCard;
     memCard += vt[22].delta;
     int need = vt[22].fn(memCard, cBESaveInterface_getSaveProfileSize());
+#else
+    int need = mp->mpMemCard->SpaceRequired(cBESaveInterface_getSaveProfileSize());
+#endif /* RETAIL_VTABLES */
     unsigned short* popupText = buf;
     cFELocale* lo = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* lvt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, lo);
     void* loThis = vthis(lo, lvt[4]);
     unsigned short* fmt = lvt[4].fn(loThis, GetHashValue32(str_kT_MEMFENotDetectedStartUpPS2));
+#else
+    unsigned short* fmt = lo->getStringByHash(GetHashValue32(str_kT_MEMFENotDetectedStartUpPS2));
+#endif /* RETAIL_VTABLES */
     sprintf1(popupText, fmt, &loc, need);
     cFEStateMemCard* st = (cFEStateMemCard*)cFEStateMemCard_mInstance_86D60;
     st->mPopupType = 9;
     st->getPopup(popupText, 0, 0, 0, 0, 0);
 
     {
+#if RETAIL_VTABLES
         char* w = *(char**)(cFEStateMemCard_mInstance_86D60 + 0x218);
         cFELocale* lo2 = SSXApp->FELocale;
         sVtW_86D60* wvt = *(sVtW_86D60**)(w + 8);
@@ -223,8 +236,12 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
         w += wvt[26].delta;
         void* lo2This = vthis(lo2, lvt2[4]);
         wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32(str_kT_CMNYes)), 0);
+#else
+        st->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_CMNYes)), 0);
+#endif /* RETAIL_VTABLES */
     }
     {
+#if RETAIL_VTABLES
         char* w = *(char**)(cFEStateMemCard_mInstance_86D60 + 0x218);
         cFELocale* lo2 = SSXApp->FELocale;
         sVtW_86D60* wvt = *(sVtW_86D60**)(w + 8);
@@ -232,6 +249,9 @@ extern "C" void cFEStateMemCard_callbackConfirmNoCards(void)
         w += wvt[26].delta;
         void* lo2This = vthis(lo2, lvt2[4]);
         wvt[26].fn(w, lvt2[4].fn(lo2This, GetHashValue32(str_kT_MEMOVRetry)), 1);
+#else
+        st->mStatusPopup->setButtonText(SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_MEMOVRetry)), 1);
+#endif /* RETAIL_VTABLES */
     }
     ((cFEStateMemCard*)cFEStateMemCard_mInstance_86D60)->mStatusPopup->setDefaultButton(1);
 }
@@ -319,10 +339,14 @@ extern "C" void cFEStateMemCard_callbackLoadReady(void)
             extra = 1;
             // cMemCard::SpaceRequired (slot 22), called through the vtable entry by hand: retail keeps the vtable
             // pointer across the size call and reads the entry from it afterwards.
+#if RETAIL_VTABLES
             char* memCard = (char*)mp->mpMemCard;
             sVEntry<int(void*, int)>* vt = *(sVEntry<int(void*, int)>**)memCard;
             char* thisp = memCard + vt[22].delta;
             int profileSpace = vt[22].fn(thisp, cBESaveInterface_getSaveProfileSize());
+#else
+            int profileSpace = mp->mpMemCard->SpaceRequired(cBESaveInterface_getSaveProfileSize());
+#endif /* RETAIL_VTABLES */
             cFEStateMemCard_mInstance_86F90->mTotalSpaceRequired += profileSpace;
         }
         if (avail < cFEStateMemCard_mInstance_86F90->mTotalSpaceRequired
@@ -567,18 +591,12 @@ extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
 
-
 struct sVtB_00187360 {
     short delta;
     short index;
     void (*fn)(void*, int, int);
 };
 
-struct sVtV_00187360 {
-    short delta;
-    short index;
-    void (*fn)(void*, int);
-};
 
 struct sLocal_00187360 {
     int v[8];
@@ -601,15 +619,24 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks(void)
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cBE_getInterface_Fv(cBE_getBE(), 5);
     *(int*)((char*)cFEStateMemCard_mInstance + 0x19C) = 20;
+#if RETAIL_VTABLES
     char* sf = (char*)mp->mpMemCard;
     sVEntry<int(void*, int)>* sfvt = *(sVEntry<int(void*, int)>**)sf;
     int size = sfvt[22].fn(sf + sfvt[22].delta, cBESaveInterface_getSaveProfileSize());
+#else
+    int size = mp->mpMemCard->SpaceRequired(cBESaveInterface_getSaveProfileSize());
+#endif /* RETAIL_VTABLES */
     cMCOverlayManager_getDeviceNumberString(mp, &loc, mp->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
     unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMNoSpaceStartPS2));
+#else
+    unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_MEMNoSpaceStartPS2));
+#endif /* RETAIL_VTABLES */
     sprintf1(buf, fmt, &loc, size);
     cFEStateMemCard_mInstance_K186C98->getPopup(buf, 0, 0, 0, 0, 0);
+#if RETAIL_VTABLES
     char* box = *(char**)((char*)cFEStateMemCard_mInstance + 0x218);
     sVtB_00187360* bvt = *(sVtB_00187360**)(box + 8);
     char* bthis = box + bvt[26].delta;
@@ -618,9 +645,11 @@ extern "C" void cFEStateMemCard_callbackConfirmNoFreeBlocks(void)
     void* o2this = vthis(buttonLocale, vt2[4]);
     int id = vt2[4].fn(o2this, GetHashValue32(str_kT_MEMOVRetry));
     bvt[26].fn(bthis, id, 1);
-    char* box2 = *(char**)((char*)cFEStateMemCard_mInstance + 0x218);
-    sVtV_00187360* bvt2 = *(sVtV_00187360**)(box2 + 8);
-    bvt2[25].fn(box2 + bvt2[25].delta, 1);
+#else
+    unsigned short* retryText = SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_MEMOVRetry));
+    cFEStateMemCard_mInstance_86F90->mStatusPopup->setButtonText(retryText, 1);
+#endif /* RETAIL_VTABLES */
+    cFEStateMemCard_mInstance_86F90->mStatusPopup->setDefaultButton(1);
 }
 #endif
 
