@@ -646,7 +646,7 @@ extern int cGameModeMan_bGiveUp[];
  * Fills cGameModeMan_iRanking with the byte 9, and cGameModeMan_iCharRank, the score table cGameModeMan::uiFinalScores, cGameModeMan::bDidNotFinish and cGameModeMan_bGiveUp
  * with 0. It is slot +0x24 of every handler vtable. Quirk: memset with 9 makes each rank word 0x09090909, not 9.
  */
-extern "C" void cGameModeHandler_cleanRiderRanksPoints(void)
+void cGameModeHandler::cleanRiderRanksPoints()
 {
     memset(cGameModeMan_iRanking, 9, 40);
     memset(cGameModeMan_iCharRank, 0, 40);
@@ -670,7 +670,7 @@ extern int cGameModeMan_bGiveUp[];
  * Fills cGameModeMan_iRanking and the time table cGameModeMan::uiFinalScores with the byte 9 (0x09090909 per word, a large time), and cGameModeMan_iCharRank,
  * cGameModeMan::bDidNotFinish and cGameModeMan_bGiveUp with 0. It is slot +0x2C of every handler vtable; cGameModeHandler_purge calls it.
  */
-extern "C" void cGameModeHandler_cleanRiderRanksTime(void)
+void cGameModeHandler::cleanRiderRanksTime()
 {
     memset(cGameModeMan_iRanking, 9, 40);
     memset(cGameModeMan_iCharRank, 0, 40);

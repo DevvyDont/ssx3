@@ -1700,7 +1700,8 @@ INCLUDE_ASM("main/all_in_one_main", cUILocaleInterface_getStringByHash);
  *
  * @return always 0
  */
-extern "C" int cUILocaleInterface_getStringByHash(void) {
+unsigned short* cUILocaleInterface::getStringByHash(unsigned int)
+{
     return 0;
 }
 #endif
@@ -1840,13 +1841,13 @@ INCLUDE_ASM("main/all_in_one_main", cUIInput_setKey);
 /**
  * Sets the key code this UI input reports.
  *
- * Stores @p key at +0x0 (On Tour cUIInput::mKey).
+ * Stores @p key in mKey (+0x0).
  *
- * @param input  the input (this)
  * @param key  the key code
  */
-extern "C" void cUIInput_setKey(int *input, int key) {
-    *input = key;
+void cUIInput::setKey(int key)
+{
+    mKey = key;
 }
 #endif
 
@@ -3922,14 +3923,16 @@ extern "C" void cFEMemCard_onWidgetEvent(void) {
  * Does nothing: the memory-card screen base's slot +0xD4 of cFEMemCard_vtbl, which cOVState_AUTOSAVE fills with
  * cOVState_AUTOSAVE_displayStatus.
  */
-extern "C" void cFEMemCard_displayStatus(void) {
+void cFEMemCard::displayStatus()
+{
 }
 
 /**
  * Does nothing: the memory-card screen base's slot +0x10C of cFEMemCard_vtbl, which cFEStateProfileLoad overrides with
  * cFEStateProfileLoad_updateDone and cFEStateOptionsDeviceSelect with cFEStateOptionsDeviceSelect_updateDone.
  */
-extern "C" void cFEMemCard_updateDone(void) {
+void cFEMemCard::updateDone()
+{
 }
 
 /**
@@ -3938,7 +3941,8 @@ extern "C" void cFEMemCard_updateDone(void) {
  * cFEStateProfileLoad (cFEStateProfileLoad_hideActionButtons), cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect_hideActionButtons), cOVState_PROFILE and
  * cFEStateMemCard override it with functions taking one flag.
  */
-extern "C" void cFEMemCard_hideActionButtons(void) {
+void cFEMemCard::hideActionButtons(bool)
+{
 }
 
 /**
@@ -3948,7 +3952,8 @@ extern "C" void cFEMemCard_hideActionButtons(void) {
  * cFEStateProfileLoad (cFEStateProfileLoad_hideDeleteButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect_hideDeleteButton) override it with functions taking
  * one flag.
  */
-extern "C" void cFEMemCard_hideDeleteButton(void) {
+void cFEMemCard::hideDeleteButton(bool)
+{
 }
 
 /**
@@ -3958,7 +3963,8 @@ extern "C" void cFEMemCard_hideDeleteButton(void) {
  * cFEStateProfileLoad (cFEStateProfileLoad_hideMainButton) and cFEStateOptionsDeviceSelect (cFEStateOptionsDeviceSelect_hideMainButton) override it with functions taking
  * a load flag and a save flag.
  */
-extern "C" void cFEMemCard_hideMainButton(void) {
+void cFEMemCard::hideMainButton(bool, bool)
+{
 }
 
 //100%

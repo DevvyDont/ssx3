@@ -2829,10 +2829,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Type);
 /**
  * Returns 0: tWPInGameData's default Type, vtable slot 1 (tWPInGameData_MusicTrigger overrides it with tWPInGameData_MusicTrigger_Type).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_Type(void) {
-    return 0;
+const int& tWPInGameData::Type() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -2842,10 +2843,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Value);
 /**
  * Returns 0: tWPInGameData's default Value, vtable slot 2 (tWPInGameData_MusicTrigger overrides it with tWPInGameData_MusicTrigger_Value).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_Value(void) {
-    return 0;
+const int& tWPInGameData::Value() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -2855,10 +2857,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_MixPreset);
 /**
  * Returns 0: tWPInGameData's default MixPreset, vtable slot 3 (tWPInGameData_Mix overrides it with tWPInGameData_Mix_MixPreset).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_MixPreset(void) {
-    return 0;
+const int& tWPInGameData::MixPreset() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -2868,10 +2871,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_BankID);
 /**
  * Returns 0: tWPInGameData's default BankID, vtable slot 4 (tWPInGameData_Ambience overrides it with tWPInGameData_Ambience_BankID).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_BankID(void) {
-    return 0;
+const int& tWPInGameData::BankID() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -2881,10 +2885,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SpeechID);
 /**
  * Returns 0: tWPInGameData's default SpeechID, vtable slot 5 (tWPInGameData_Speech overrides it with tWPInGameData_Speech_SpeechID).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SpeechID(void) {
-    return 0;
+const int& tWPInGameData::SpeechID() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -2895,10 +2900,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_DrawDistance);
  * Returns 0: tWPInGameData's default DrawDistance, vtable slot 6 (tWPInGameData_Camera overrides it with
  * tWPInGameData_Camera_DrawDistance).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_DrawDistance(void) {
-    return 0;
+const float& tWPInGameData::DrawDistance() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2908,10 +2914,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FogDensity);
 /**
  * Returns 0: tWPInGameData's default FogDensity, vtable slot 7 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogDensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FogDensity(void) {
-    return 0;
+const float& tWPInGameData::FogDensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2921,10 +2928,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FogNear);
 /**
  * Returns 0: tWPInGameData's default FogNear, vtable slot 8 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogNear).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FogNear(void) {
-    return 0;
+const float& tWPInGameData::FogNear() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2934,10 +2942,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FogFar);
 /**
  * Returns 0: tWPInGameData's default FogFar, vtable slot 9 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogFar).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FogFar(void) {
-    return 0;
+const float& tWPInGameData::FogFar() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2947,10 +2956,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FogColourR);
 /**
  * Returns 0: tWPInGameData's default FogColourR, vtable slot 10 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogColourR).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FogColourR(void) {
-    return 0;
+const float& tWPInGameData::FogColourR() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2960,10 +2970,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FogColourG);
 /**
  * Returns 0: tWPInGameData's default FogColourG, vtable slot 11 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogColourG).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FogColourG(void) {
-    return 0;
+const float& tWPInGameData::FogColourG() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2973,10 +2984,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FogColourB);
 /**
  * Returns 0: tWPInGameData's default FogColourB, vtable slot 12 (tWPInGameData_Fog overrides it with tWPInGameData_Fog_FogColourB).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FogColourB(void) {
-    return 0;
+const float& tWPInGameData::FogColourB() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -2987,10 +2999,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowCutoff);
  * Returns 0: tWPInGameData's default LightGlowCutoff, vtable slot 13 (tWPInGameData_LightGlow overrides it with
  * tWPInGameData_LightGlow_LightGlowCutoff).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowCutoff(void) {
-    return 0;
+const float& tWPInGameData::LightGlowCutoff() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3001,10 +3014,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowCutoffScale);
  * Returns 0: tWPInGameData's default LightGlowCutoffScale, vtable slot 14 (tWPInGameData_LightGlow overrides it with
  * tWPInGameData_LightGlow_LightGlowCutoffScale).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowCutoffScale(void) {
-    return 0;
+const float& tWPInGameData::LightGlowCutoffScale() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3015,10 +3029,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowCopyIntensity);
  * Returns 0: tWPInGameData's default LightGlowCopyIntensity, vtable slot 15 (tWPInGameData_LightGlow overrides it with
  * tWPInGameData_LightGlow_LightGlowCopyIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowCopyIntensity(void) {
-    return 0;
+const float& tWPInGameData::LightGlowCopyIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3029,10 +3044,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowSourceIntensity);
  * Returns 0: tWPInGameData's default LightGlowSourceIntensity, vtable slot 16 (tWPInGameData_LightGlow overrides it
  * with tWPInGameData_LightGlow_LightGlowSourceIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowSourceIntensity(void) {
-    return 0;
+const float& tWPInGameData::LightGlowSourceIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3043,10 +3059,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowFrameIntensity);
  * Returns 0: tWPInGameData's default LightGlowFrameIntensity, vtable slot 17 (tWPInGameData_LightGlow overrides it with
  * tWPInGameData_LightGlow_LightGlowFrameIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowFrameIntensity(void) {
-    return 0;
+const float& tWPInGameData::LightGlowFrameIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3057,10 +3074,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowBlend2);
  * Returns 0: tWPInGameData's default LightGlowBlend2, vtable slot 18 (tWPInGameData_LightGlow overrides it with
  * tWPInGameData_LightGlow_LightGlowBlend2).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowBlend2(void) {
-    return 0;
+const float& tWPInGameData::LightGlowBlend2() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3071,10 +3089,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightGlowBlend3);
  * Returns 0: tWPInGameData's default LightGlowBlend3, vtable slot 19 (tWPInGameData_LightGlow overrides it with
  * tWPInGameData_LightGlow_LightGlowBlend3).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightGlowBlend3(void) {
-    return 0;
+const float& tWPInGameData::LightGlowBlend3() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3085,10 +3104,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTintScaleR);
  * Returns 0: tWPInGameData's default ScreenTintScaleR, vtable slot 20 (tWPInGameData_ScreenTint overrides it with
  * tWPInGameData_ScreenTint_ScreenTintScaleR).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ScreenTintScaleR(void) {
-    return 0;
+const float& tWPInGameData::ScreenTintScaleR() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3099,10 +3119,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTintScaleG);
  * Returns 0: tWPInGameData's default ScreenTintScaleG, vtable slot 21 (tWPInGameData_ScreenTint overrides it with
  * tWPInGameData_ScreenTint_ScreenTintScaleG).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ScreenTintScaleG(void) {
-    return 0;
+const float& tWPInGameData::ScreenTintScaleG() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3113,10 +3134,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTintScaleB);
  * Returns 0: tWPInGameData's default ScreenTintScaleB, vtable slot 22 (tWPInGameData_ScreenTint overrides it with
  * tWPInGameData_ScreenTint_ScreenTintScaleB).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ScreenTintScaleB(void) {
-    return 0;
+const float& tWPInGameData::ScreenTintScaleB() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3127,10 +3149,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTintOffsetR);
  * Returns 0: tWPInGameData's default ScreenTintOffsetR, vtable slot 23 (tWPInGameData_ScreenTint overrides it with
  * tWPInGameData_ScreenTint_ScreenTintOffsetR).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ScreenTintOffsetR(void) {
-    return 0;
+const float& tWPInGameData::ScreenTintOffsetR() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3141,10 +3164,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTintOffsetG);
  * Returns 0: tWPInGameData's default ScreenTintOffsetG, vtable slot 24 (tWPInGameData_ScreenTint overrides it with
  * tWPInGameData_ScreenTint_ScreenTintOffsetG).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ScreenTintOffsetG(void) {
-    return 0;
+const float& tWPInGameData::ScreenTintOffsetG() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3155,10 +3179,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ScreenTintOffsetB);
  * Returns 0: tWPInGameData's default ScreenTintOffsetB, vtable slot 25 (tWPInGameData_ScreenTint overrides it with
  * tWPInGameData_ScreenTint_ScreenTintOffsetB).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ScreenTintOffsetB(void) {
-    return 0;
+const float& tWPInGameData::ScreenTintOffsetB() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3169,10 +3194,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SkyBoxRotation);
  * Returns 0: tWPInGameData's default SkyBoxRotation, vtable slot 26 (tWPInGameData_SkyBox overrides it with
  * tWPInGameData_SkyBox_SkyBoxRotation).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SkyBoxRotation(void) {
-    return 0;
+const float& tWPInGameData::SkyBoxRotation() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3183,10 +3209,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunPitchOffset);
  * Returns 0: tWPInGameData's default SunPitchOffset, vtable slot 27 (tWPInGameData_Sun overrides it with
  * tWPInGameData_Sun_SunPitchOffset).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunPitchOffset(void) {
-    return 0;
+const float& tWPInGameData::SunPitchOffset() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3196,10 +3223,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunYawOffset);
 /**
  * Returns 0: tWPInGameData's default SunYawOffset, vtable slot 28 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunYawOffset).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunYawOffset(void) {
-    return 0;
+const float& tWPInGameData::SunYawOffset() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3209,10 +3237,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunColorR);
 /**
  * Returns 0: tWPInGameData's default SunColorR, vtable slot 29 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunColorR).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunColorR(void) {
-    return 0;
+const float& tWPInGameData::SunColorR() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3222,10 +3251,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunColorG);
 /**
  * Returns 0: tWPInGameData's default SunColorG, vtable slot 30 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunColorG).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunColorG(void) {
-    return 0;
+const float& tWPInGameData::SunColorG() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3235,10 +3265,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunColorB);
 /**
  * Returns 0: tWPInGameData's default SunColorB, vtable slot 31 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunColorB).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunColorB(void) {
-    return 0;
+const float& tWPInGameData::SunColorB() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3248,10 +3279,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunIntensity);
 /**
  * Returns 0: tWPInGameData's default SunIntensity, vtable slot 32 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunIntensity(void) {
-    return 0;
+const float& tWPInGameData::SunIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3261,10 +3293,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunType);
 /**
  * Returns 0: tWPInGameData's default SunType, vtable slot 33 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunType).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunType(void) {
-    return 0;
+const int& tWPInGameData::SunType() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -3274,10 +3307,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LensIntensity);
 /**
  * Returns 0: tWPInGameData's default LensIntensity, vtable slot 34 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_LensIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LensIntensity(void) {
-    return 0;
+const float& tWPInGameData::LensIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3287,10 +3321,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SunRadius);
 /**
  * Returns 0: tWPInGameData's default SunRadius, vtable slot 35 (tWPInGameData_Sun overrides it with tWPInGameData_Sun_SunRadius).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SunRadius(void) {
-    return 0;
+const float& tWPInGameData::SunRadius() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3301,10 +3336,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowSparkleDensity);
  * Returns 0: tWPInGameData's default SnowSparkleDensity, vtable slot 36 (tWPInGameData_Surface overrides it with
  * tWPInGameData_Surface_SnowSparkleDensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowSparkleDensity(void) {
-    return 0;
+const float& tWPInGameData::SnowSparkleDensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3315,10 +3351,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightIrradianceName);
  * Returns 0: tWPInGameData's default LightIrradianceName, vtable slot 37 (tWPInGameData_Lighting overrides it with
  * tWPInGameData_Lighting_LightIrradianceName).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightIrradianceName(void) {
-    return 0;
+const tWPNameField& tWPInGameData::LightIrradianceName() const
+{
+    return tWPNoSetting<tWPNameField>();
 }
 #endif
 
@@ -3329,10 +3366,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ShadowIrradianceName);
  * Returns 0: tWPInGameData's default ShadowIrradianceName, vtable slot 38 (tWPInGameData_Lighting overrides it with
  * tWPInGameData_Lighting_ShadowIrradianceName).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ShadowIrradianceName(void) {
-    return 0;
+const tWPNameField& tWPInGameData::ShadowIrradianceName() const
+{
+    return tWPNoSetting<tWPNameField>();
 }
 #endif
 
@@ -3343,10 +3381,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_TunnelIrradianceName);
  * Returns 0: tWPInGameData's default TunnelIrradianceName, vtable slot 39 (tWPInGameData_Lighting overrides it with
  * tWPInGameData_Lighting_TunnelIrradianceName).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_TunnelIrradianceName(void) {
-    return 0;
+const tWPNameField& tWPInGameData::TunnelIrradianceName() const
+{
+    return tWPNoSetting<tWPNameField>();
 }
 #endif
 
@@ -3357,10 +3396,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_ObjectIrradianceName);
  * Returns 0: tWPInGameData's default ObjectIrradianceName, vtable slot 40 (tWPInGameData_Lighting overrides it with
  * tWPInGameData_Lighting_ObjectIrradianceName).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_ObjectIrradianceName(void) {
-    return 0;
+const tWPNameField& tWPInGameData::ObjectIrradianceName() const
+{
+    return tWPNoSetting<tWPNameField>();
 }
 #endif
 
@@ -3371,10 +3411,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_AmbientLightIntensityOffset);
  * Returns 0: tWPInGameData's default AmbientLightIntensityOffset, vtable slot 41 (tWPInGameData_Lighting overrides it
  * with tWPInGameData_Lighting_AmbientLightIntensityOffset).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_AmbientLightIntensityOffset(void) {
-    return 0;
+const float& tWPInGameData::AmbientLightIntensityOffset() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3385,10 +3426,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_RimLightIntensityOffset);
  * Returns 0: tWPInGameData's default RimLightIntensityOffset, vtable slot 42 (tWPInGameData_Lighting overrides it with
  * tWPInGameData_Lighting_RimLightIntensityOffset).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_RimLightIntensityOffset(void) {
-    return 0;
+const float& tWPInGameData::RimLightIntensityOffset() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3399,10 +3441,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowIntensity);
  * Returns 0: tWPInGameData's default SnowIntensity, vtable slot 43 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowIntensity(void) {
-    return 0;
+const float& tWPInGameData::SnowIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3412,10 +3455,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_FlakeSize);
 /**
  * Returns 0: tWPInGameData's default FlakeSize, vtable slot 44 (tWPInGameData_Weather overrides it with tWPInGameData_Weather_FlakeSize).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_FlakeSize(void) {
-    return 0;
+const float& tWPInGameData::FlakeSize() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3426,10 +3470,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_WindIntensity);
  * Returns 0: tWPInGameData's default WindIntensity, vtable slot 45 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_WindIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_WindIntensity(void) {
-    return 0;
+const float& tWPInGameData::WindIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3440,10 +3485,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_WindRotation);
  * Returns 0: tWPInGameData's default WindRotation, vtable slot 46 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_WindRotation).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_WindRotation(void) {
-    return 0;
+const float& tWPInGameData::WindRotation() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3454,10 +3500,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_PlayerWindIntensity);
  * Returns 0: tWPInGameData's default PlayerWindIntensity, vtable slot 47 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_PlayerWindIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_PlayerWindIntensity(void) {
-    return 0;
+const float& tWPInGameData::PlayerWindIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3468,10 +3515,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Temperature);
  * Returns 0: tWPInGameData's default Temperature, vtable slot 48 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_Temperature).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_Temperature(void) {
-    return 0;
+const float& tWPInGameData::Temperature() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3482,10 +3530,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFlurries);
  * Returns 0: tWPInGameData's default SnowFlurries, vtable slot 49 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFlurries).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFlurries(void) {
-    return 0;
+const float& tWPInGameData::SnowFlurries() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3496,10 +3545,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowGravityMultiplier);
  * Returns 0: tWPInGameData's default SnowGravityMultiplier, vtable slot 50 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowGravityMultiplier).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowGravityMultiplier(void) {
-    return 0;
+const float& tWPInGameData::SnowGravityMultiplier() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3510,10 +3560,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFluffItensity);
  * Returns 0: tWPInGameData's default SnowFluffItensity, vtable slot 51 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFluffItensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFluffItensity(void) {
-    return 0;
+const float& tWPInGameData::SnowFluffItensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3524,10 +3575,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFluffWindIntensity);
  * Returns 0: tWPInGameData's default SnowFluffWindIntensity, vtable slot 52 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFluffWindIntensity).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFluffWindIntensity(void) {
-    return 0;
+const float& tWPInGameData::SnowFluffWindIntensity() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3538,10 +3590,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_LightningChance);
  * Returns 0: tWPInGameData's default LightningChance, vtable slot 53 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_LightningChance).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_LightningChance(void) {
-    return 0;
+const float& tWPInGameData::LightningChance() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3552,10 +3605,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFlakeColourA);
  * Returns 0: tWPInGameData's default SnowFlakeColourA, vtable slot 54 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFlakeColourA).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFlakeColourA(void) {
-    return 0;
+const float& tWPInGameData::SnowFlakeColourA() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3566,10 +3620,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFlakeColourR);
  * Returns 0: tWPInGameData's default SnowFlakeColourR, vtable slot 55 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFlakeColourR).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFlakeColourR(void) {
-    return 0;
+const float& tWPInGameData::SnowFlakeColourR() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3580,10 +3635,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFlakeColourG);
  * Returns 0: tWPInGameData's default SnowFlakeColourG, vtable slot 56 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFlakeColourG).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFlakeColourG(void) {
-    return 0;
+const float& tWPInGameData::SnowFlakeColourG() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3594,10 +3650,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFlakeColourB);
  * Returns 0: tWPInGameData's default SnowFlakeColourB, vtable slot 57 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFlakeColourB).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFlakeColourB(void) {
-    return 0;
+const float& tWPInGameData::SnowFlakeColourB() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3608,10 +3665,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFluffColourA);
  * Returns 0: tWPInGameData's default SnowFluffColourA, vtable slot 58 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFluffColourA).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFluffColourA(void) {
-    return 0;
+const float& tWPInGameData::SnowFluffColourA() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3622,10 +3680,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFluffColourR);
  * Returns 0: tWPInGameData's default SnowFluffColourR, vtable slot 59 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFluffColourR).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFluffColourR(void) {
-    return 0;
+const float& tWPInGameData::SnowFluffColourR() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3636,10 +3695,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFluffColourG);
  * Returns 0: tWPInGameData's default SnowFluffColourG, vtable slot 60 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFluffColourG).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFluffColourG(void) {
-    return 0;
+const float& tWPInGameData::SnowFluffColourG() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3650,10 +3710,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_SnowFluffColourB);
  * Returns 0: tWPInGameData's default SnowFluffColourB, vtable slot 61 (tWPInGameData_Weather overrides it with
  * tWPInGameData_Weather_SnowFluffColourB).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_SnowFluffColourB(void) {
-    return 0;
+const float& tWPInGameData::SnowFluffColourB() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 
@@ -3663,10 +3724,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_Level);
 /**
  * Returns 0: tWPInGameData's default Level, vtable slot 62 (tWPInGameData_Danger overrides it with tWPInGameData_Danger_Level).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_Level(void) {
-    return 0;
+const int& tWPInGameData::Level() const
+{
+    return tWPNoSetting<int>();
 }
 #endif
 
@@ -3676,10 +3738,11 @@ INCLUDE_ASM("bx/seg_1BA100", tWPInGameData_PointRate);
 /**
  * Returns 0: tWPInGameData's default PointRate, vtable slot 63 (tWPInGameData_Danger overrides it with tWPInGameData_Danger_PointRate).
  *
- * @return 0
+ * @return a reference to address 0: the base holds no settings
  */
-extern "C" int tWPInGameData_PointRate(void) {
-    return 0;
+const float& tWPInGameData::PointRate() const
+{
+    return tWPNoSetting<float>();
 }
 #endif
 

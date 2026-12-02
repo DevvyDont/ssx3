@@ -1,5 +1,6 @@
 #ifndef INTERSECT_WORLDINTTYPES_H
 #define INTERSECT_WORLDINTTYPES_H
+#pragma interface
 
 // cWorldIntersectType: the base of every world-intersection query shape (cWorldSphTree, cWorldSphere, cWorldLine,
 // cWorldRider):
@@ -76,7 +77,9 @@ struct cWorldIntersectType {
     virtual int IsSphTreeInt(bxSphereTree* tree, tIntersectInfo* ti, int num) const = 0;  // 6 [U] callers pass num (64); the
                                     //   implementations ignore it
     virtual int IsBoxInt(const t3Vector& bMin, const t3Vector& bMax, tIntersectInfo* ti, int num) const = 0; // 7 ditto
-    virtual void IntersectSubPatch(const tPatchRecord* pPatch, float& s, float& t, t4Vector& ipos, t4Vector& inorm, float& param) const; // 8 cWorldIntersectType_IntersectSubPatch
+    virtual void IntersectSubPatch(const tPatchRecord* pPatch, float& s, float& t, t4Vector& ipos, t4Vector& inorm,
+                                   float& param) const
+        __asm__("cWorldIntersectType_IntersectSubPatch__FPv");                          // 8
     virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const = 0; // 9 ([O] const t3vect&, t3Vector's base there)
 
     // Methods bound to their retail symbols by asm labels.

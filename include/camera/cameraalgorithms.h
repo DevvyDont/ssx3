@@ -325,7 +325,7 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     //       ...)
     // --- cLookAtChaseAlgorithm
     // cLookAtChaseAlgorithm's own slots ([R] cLookAtChaseAlgorithm_vtbl; types [O] On Tour's class cLookAtChaseAlgorithm):
-    virtual tPose getPose();                                                        // 2 ([R] cLookAtChaseAlgorithm_vtbl: cLookAtChaseAlgorithm_getPose)
+    virtual tPose getPose() __asm__("cLookAtChaseAlgorithm_getPose");       // 2 ([R] cLookAtChaseAlgorithm_vtbl)
     virtual float getRestDrop() = 0;                                                // 13 ([R] pure here; cManualChaseAlgorithm_getRestDrop)
     t4Vector Position;              // 0x040 [O]; [R] = t4vect_Origin; [U] lq/sq/lqc2, .z/.w by lwc1/swc1
     float Heading;                  // 0x050 [O]; [R] 0; [U] lwc1/swc1 (cLookAtChaseAlgorithm_calcPitchHeading, cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading)

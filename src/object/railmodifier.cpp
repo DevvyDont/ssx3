@@ -2461,7 +2461,7 @@ INCLUDE_ASM("object/railmodifier", cObjNode_getSectionId);
  *
  * @return 0xFFFFFFFF (no section)
  */
-extern "C" unsigned int cObjNode_getSectionId()
+unsigned int cObjNode::getSectionId()
 {
     return 0xFFFFFFFFU;
 }

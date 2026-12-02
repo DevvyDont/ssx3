@@ -4243,9 +4243,8 @@ INCLUDE_ASM("intersect/worldsphtree", cWorldIntersectType_IntersectSubPatch__FPv
  * Slot 8 of cWorldRider_vtbl, cWorldSphTree_vtbl and cWorldSphere_vtbl (between IsBoxInt and IsInBoxTransformed), which
  * inherit it.
  */
-void cWorldIntersectType_IntersectSubPatch(void* vself)
+void cWorldIntersectType::IntersectSubPatch(const tPatchRecord*, float&, float&, t4Vector&, t4Vector&, float&) const
 {
-    cWorldIntersectType* self = (cWorldIntersectType*)vself;
 }
 #endif
 

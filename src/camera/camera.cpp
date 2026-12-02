@@ -6379,15 +6379,11 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_getPose);
  *
  * Copies the two 16-byte halves of CalculatedPose (P and Q).
  *
- * @param pose  the hidden result buffer
- * @param algorithm  the algorithm (this)
- * @return @p pose, holding the pose
+ * @return the pose
  */
-extern "C" tPose* cLookAtChaseAlgorithm_getPose(tPose* pose, cLookAtChaseAlgorithm* algorithm)
+tPose cLookAtChaseAlgorithm::getPose()
 {
-    pose->P = algorithm->CalculatedPose.P;
-    pose->Q = algorithm->CalculatedPose.Q;
-    return pose;
+    return CalculatedPose;
 }
 #endif
 

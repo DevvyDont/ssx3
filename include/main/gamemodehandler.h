@@ -52,8 +52,8 @@ public:
     virtual ~cGameModeHandler() {}                                        // 1
     virtual void init() __asm__("cGameModeHandler_init__FPv");                                                  // 2
     virtual void purge() __asm__("cGameModeHandler_purge");                                                 // 3
-    virtual void cleanRiderRanksPoints();                                 // 4
-    virtual void cleanRiderRanksTime();                                   // 5
+    virtual void cleanRiderRanksPoints() __asm__("cGameModeHandler_cleanRiderRanksPoints"); // 4
+    virtual void cleanRiderRanksTime() __asm__("cGameModeHandler_cleanRiderRanksTime"); // 5
     virtual bool riderCheckpointHit(int iRider, int iSecsAdded)
         __asm__("cGameModeHandler_riderCheckpointHit__FPv");          // 6
     virtual void riderGateHit(int iRider, int iGateID)

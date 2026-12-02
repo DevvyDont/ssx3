@@ -288,7 +288,7 @@ struct cScriptRelativeAlgorithm : public cScriptAlgorithm {
     // cScriptAlgorithm (camera/script/scriptalgorithms.h, 0x30): the vptr at 0x10:
     //   [R] cScriptRelativeAlgorithm_vtbl (ctor); the dtor stores cCameraAlgorithm_vtbl
     // --- cScriptRelativeAlgorithm
-    virtual tPose getPose();                                                        // 2 ([R] cScriptRelativeAlgorithm_vtbl: cScriptRelativeAlgorithm_getPose)
+    virtual tPose getPose() __asm__("cScriptRelativeAlgorithm_getPose"); // 2 ([R] cScriptRelativeAlgorithm_vtbl)
     t4Vector Position;          // 0x30 [O]; [R] = t4vect_Origin (sq); [U] snap / update (sq, lqc2; update sets .w =
                                 //      1.0f with swc1 +0x3C); getPose (lqc2)
     float Roll;                 // 0x40 [O]; [R] 0; [U] snap / update (swc1), getPose (lwc1)

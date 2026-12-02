@@ -64,7 +64,7 @@ struct cUIInput {
     virtual float getCamZoom() const __asm__("cUIInput_getCamZoom__FPv");                           // 36
     virtual float getCamPan() const __asm__("cUIInput_getCamPan__FPv");                            // 37
     virtual float getCamRotate() const __asm__("cUIInput_getCamRotate__FPv");                         // 38
-    virtual void setKey(int key);                               // 39
+    virtual void setKey(int key) __asm__("cUIInput_setKey");                                       // 39
     virtual bool keyPressed() const __asm__("cUIInput_keyPressed__FPv");                            // 40
     virtual bool getKeyReady() const __asm__("cUIInput_getKeyReady__FPv");                           // 41
     virtual int getVKey() const __asm__("cUIInput_getVKey__FPv");                                // 42

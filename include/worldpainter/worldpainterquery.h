@@ -108,6 +108,18 @@ struct tWPData {
 CHECK_OFFSET(tWPData, m_blendData, 0x0);
 CHECK_SIZE(tWPData, 0x4);
 
+// What tWPInGameData's own getters return: the base holds no settings, so retail returns a reference to address 0
+// (move $2,$0), and each subclass overrides the getters of the settings it holds. The host returns a zeroed value.
+template <class T> inline const T& tWPNoSetting()
+{
+#ifdef HOST
+    static const T none = T();
+    return none;
+#else
+    return *(const T*)0;
+#endif
+}
+
 // The in-game side's base (On Tour: tWPInGameData, 8 bytes: its one data member, then the vptr).
 struct tWPInGameData {
     float m_wpTravelDistance;       // 0x0 [O]; [R] every subclass ctor stores -99999.0f; [U] cWorldPainterQuery_reset
@@ -117,69 +129,69 @@ struct tWPInGameData {
     // entry), names and types [O] On Tour's tWPInGameData (the getters in its declaration order; it lost the pure
     // virtuals' parameters, which come from the subclasses' retail code). 64 / 65: the version in slot 64 calls the
     // frame's slot 1 (cReplayFramePtr_write), the one in slot 65 its slot 2 (read).
-    virtual const int& Type() const;                                // 1
-    virtual const int& Value() const;                               // 2
-    virtual const int& MixPreset() const;                           // 3
-    virtual const int& BankID() const;                              // 4
-    virtual const int& SpeechID() const;                            // 5
-    virtual const float& DrawDistance() const;                      // 6
-    virtual const float& FogDensity() const;                        // 7
-    virtual const float& FogNear() const;                           // 8
-    virtual const float& FogFar() const;                            // 9
-    virtual const float& FogColourR() const;                        // 10
-    virtual const float& FogColourG() const;                        // 11
-    virtual const float& FogColourB() const;                        // 12
-    virtual const float& LightGlowCutoff() const;                   // 13
-    virtual const float& LightGlowCutoffScale() const;              // 14
-    virtual const float& LightGlowCopyIntensity() const;            // 15
-    virtual const float& LightGlowSourceIntensity() const;          // 16
-    virtual const float& LightGlowFrameIntensity() const;           // 17
-    virtual const float& LightGlowBlend2() const;                   // 18
-    virtual const float& LightGlowBlend3() const;                   // 19
-    virtual const float& ScreenTintScaleR() const;                  // 20
-    virtual const float& ScreenTintScaleG() const;                  // 21
-    virtual const float& ScreenTintScaleB() const;                  // 22
-    virtual const float& ScreenTintOffsetR() const;                 // 23
-    virtual const float& ScreenTintOffsetG() const;                 // 24
-    virtual const float& ScreenTintOffsetB() const;                 // 25
-    virtual const float& SkyBoxRotation() const;                    // 26
-    virtual const float& SunPitchOffset() const;                    // 27
-    virtual const float& SunYawOffset() const;                      // 28
-    virtual const float& SunColorR() const;                         // 29
-    virtual const float& SunColorG() const;                         // 30
-    virtual const float& SunColorB() const;                         // 31
-    virtual const float& SunIntensity() const;                      // 32
-    virtual const int& SunType() const;                             // 33
-    virtual const float& LensIntensity() const;                     // 34
-    virtual const float& SunRadius() const;                         // 35
-    virtual const float& SnowSparkleDensity() const;                // 36
-    virtual const tWPNameField & LightIrradianceName() const;       // 37
-    virtual const tWPNameField & ShadowIrradianceName() const;      // 38
-    virtual const tWPNameField & TunnelIrradianceName() const;      // 39
-    virtual const tWPNameField & ObjectIrradianceName() const;      // 40
-    virtual const float& AmbientLightIntensityOffset() const;       // 41
-    virtual const float& RimLightIntensityOffset() const;           // 42
-    virtual const float& SnowIntensity() const;                     // 43
-    virtual const float& FlakeSize() const;                         // 44
-    virtual const float& WindIntensity() const;                     // 45
-    virtual const float& WindRotation() const;                      // 46
-    virtual const float& PlayerWindIntensity() const;               // 47
-    virtual const float& Temperature() const;                       // 48
-    virtual const float& SnowFlurries() const;                      // 49
-    virtual const float& SnowGravityMultiplier() const;             // 50
-    virtual const float& SnowFluffItensity() const;                 // 51
-    virtual const float& SnowFluffWindIntensity() const;            // 52
-    virtual const float& LightningChance() const;                   // 53
-    virtual const float& SnowFlakeColourA() const;                  // 54
-    virtual const float& SnowFlakeColourR() const;                  // 55
-    virtual const float& SnowFlakeColourG() const;                  // 56
-    virtual const float& SnowFlakeColourB() const;                  // 57
-    virtual const float& SnowFluffColourA() const;                  // 58
-    virtual const float& SnowFluffColourR() const;                  // 59
-    virtual const float& SnowFluffColourG() const;                  // 60
-    virtual const float& SnowFluffColourB() const;                  // 61
-    virtual const int& Level() const;                               // 62
-    virtual const float& PointRate() const;                         // 63
+    virtual const int& Type() const __asm__("tWPInGameData_Type");   // 1
+    virtual const int& Value() const __asm__("tWPInGameData_Value"); // 2
+    virtual const int& MixPreset() const __asm__("tWPInGameData_MixPreset"); // 3
+    virtual const int& BankID() const __asm__("tWPInGameData_BankID"); // 4
+    virtual const int& SpeechID() const __asm__("tWPInGameData_SpeechID"); // 5
+    virtual const float& DrawDistance() const __asm__("tWPInGameData_DrawDistance"); // 6
+    virtual const float& FogDensity() const __asm__("tWPInGameData_FogDensity"); // 7
+    virtual const float& FogNear() const __asm__("tWPInGameData_FogNear"); // 8
+    virtual const float& FogFar() const __asm__("tWPInGameData_FogFar"); // 9
+    virtual const float& FogColourR() const __asm__("tWPInGameData_FogColourR"); // 10
+    virtual const float& FogColourG() const __asm__("tWPInGameData_FogColourG"); // 11
+    virtual const float& FogColourB() const __asm__("tWPInGameData_FogColourB"); // 12
+    virtual const float& LightGlowCutoff() const __asm__("tWPInGameData_LightGlowCutoff"); // 13
+    virtual const float& LightGlowCutoffScale() const __asm__("tWPInGameData_LightGlowCutoffScale"); // 14
+    virtual const float& LightGlowCopyIntensity() const __asm__("tWPInGameData_LightGlowCopyIntensity"); // 15
+    virtual const float& LightGlowSourceIntensity() const __asm__("tWPInGameData_LightGlowSourceIntensity"); // 16
+    virtual const float& LightGlowFrameIntensity() const __asm__("tWPInGameData_LightGlowFrameIntensity"); // 17
+    virtual const float& LightGlowBlend2() const __asm__("tWPInGameData_LightGlowBlend2"); // 18
+    virtual const float& LightGlowBlend3() const __asm__("tWPInGameData_LightGlowBlend3"); // 19
+    virtual const float& ScreenTintScaleR() const __asm__("tWPInGameData_ScreenTintScaleR"); // 20
+    virtual const float& ScreenTintScaleG() const __asm__("tWPInGameData_ScreenTintScaleG"); // 21
+    virtual const float& ScreenTintScaleB() const __asm__("tWPInGameData_ScreenTintScaleB"); // 22
+    virtual const float& ScreenTintOffsetR() const __asm__("tWPInGameData_ScreenTintOffsetR"); // 23
+    virtual const float& ScreenTintOffsetG() const __asm__("tWPInGameData_ScreenTintOffsetG"); // 24
+    virtual const float& ScreenTintOffsetB() const __asm__("tWPInGameData_ScreenTintOffsetB"); // 25
+    virtual const float& SkyBoxRotation() const __asm__("tWPInGameData_SkyBoxRotation"); // 26
+    virtual const float& SunPitchOffset() const __asm__("tWPInGameData_SunPitchOffset"); // 27
+    virtual const float& SunYawOffset() const __asm__("tWPInGameData_SunYawOffset"); // 28
+    virtual const float& SunColorR() const __asm__("tWPInGameData_SunColorR"); // 29
+    virtual const float& SunColorG() const __asm__("tWPInGameData_SunColorG"); // 30
+    virtual const float& SunColorB() const __asm__("tWPInGameData_SunColorB"); // 31
+    virtual const float& SunIntensity() const __asm__("tWPInGameData_SunIntensity"); // 32
+    virtual const int& SunType() const __asm__("tWPInGameData_SunType"); // 33
+    virtual const float& LensIntensity() const __asm__("tWPInGameData_LensIntensity"); // 34
+    virtual const float& SunRadius() const __asm__("tWPInGameData_SunRadius"); // 35
+    virtual const float& SnowSparkleDensity() const __asm__("tWPInGameData_SnowSparkleDensity"); // 36
+    virtual const tWPNameField & LightIrradianceName() const __asm__("tWPInGameData_LightIrradianceName"); // 37
+    virtual const tWPNameField & ShadowIrradianceName() const __asm__("tWPInGameData_ShadowIrradianceName"); // 38
+    virtual const tWPNameField & TunnelIrradianceName() const __asm__("tWPInGameData_TunnelIrradianceName"); // 39
+    virtual const tWPNameField & ObjectIrradianceName() const __asm__("tWPInGameData_ObjectIrradianceName"); // 40
+    virtual const float& AmbientLightIntensityOffset() const __asm__("tWPInGameData_AmbientLightIntensityOffset"); // 41
+    virtual const float& RimLightIntensityOffset() const __asm__("tWPInGameData_RimLightIntensityOffset"); // 42
+    virtual const float& SnowIntensity() const __asm__("tWPInGameData_SnowIntensity"); // 43
+    virtual const float& FlakeSize() const __asm__("tWPInGameData_FlakeSize"); // 44
+    virtual const float& WindIntensity() const __asm__("tWPInGameData_WindIntensity"); // 45
+    virtual const float& WindRotation() const __asm__("tWPInGameData_WindRotation"); // 46
+    virtual const float& PlayerWindIntensity() const __asm__("tWPInGameData_PlayerWindIntensity"); // 47
+    virtual const float& Temperature() const __asm__("tWPInGameData_Temperature"); // 48
+    virtual const float& SnowFlurries() const __asm__("tWPInGameData_SnowFlurries"); // 49
+    virtual const float& SnowGravityMultiplier() const __asm__("tWPInGameData_SnowGravityMultiplier"); // 50
+    virtual const float& SnowFluffItensity() const __asm__("tWPInGameData_SnowFluffItensity"); // 51
+    virtual const float& SnowFluffWindIntensity() const __asm__("tWPInGameData_SnowFluffWindIntensity"); // 52
+    virtual const float& LightningChance() const __asm__("tWPInGameData_LightningChance"); // 53
+    virtual const float& SnowFlakeColourA() const __asm__("tWPInGameData_SnowFlakeColourA"); // 54
+    virtual const float& SnowFlakeColourR() const __asm__("tWPInGameData_SnowFlakeColourR"); // 55
+    virtual const float& SnowFlakeColourG() const __asm__("tWPInGameData_SnowFlakeColourG"); // 56
+    virtual const float& SnowFlakeColourB() const __asm__("tWPInGameData_SnowFlakeColourB"); // 57
+    virtual const float& SnowFluffColourA() const __asm__("tWPInGameData_SnowFluffColourA"); // 58
+    virtual const float& SnowFluffColourR() const __asm__("tWPInGameData_SnowFluffColourR"); // 59
+    virtual const float& SnowFluffColourG() const __asm__("tWPInGameData_SnowFluffColourG"); // 60
+    virtual const float& SnowFluffColourB() const __asm__("tWPInGameData_SnowFluffColourB"); // 61
+    virtual const int& Level() const __asm__("tWPInGameData_Level"); // 62
+    virtual const float& PointRate() const __asm__("tWPInGameData_PointRate"); // 63
     virtual void writeToReplayFrame(cReplayFramePtr* frame) const = 0; // 64
     virtual void readFromReplayFrame(cReplayFramePtr* frame) = 0;   // 65
     virtual void blend(const tWPData* data, float blend) = 0;       // 66

@@ -169,7 +169,7 @@ extern char str_kT_POPUP200CreateEdit[];
  * through getPopup (slot 36), makes button 1 the default (popup slot 25) and frees the buffer. In cFEMemCard_onPopupEvent, button
  * 0 starts the load (slot 45, cFEMemCard_startLoad); the other buttons set screen state 1.
  */
-extern "C" void cFEMemCard_confirmLoad(void)
+void cFEMemCard::confirmLoad()
 {
     void* buf = operator_new_tag(2000, str_Temp_String, 0x100, 0);
     cFELocale* locale = SSXApp->FELocale;
@@ -1198,7 +1198,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_exitDelete);
  * Vtable slot +0x174 of the memory-card screens; works on cFEMemCard_mInstance. +0x1E0 is the word
  * cFEMemCard_isDeletePressed returns.
  */
-extern "C" void cFEMemCard_exitDelete(void)
+void cFEMemCard::exitDelete()
 {
     if (cFEMemCard_mInstance->mState == cFEMemCard::kDELETING) {
         cFEMemCard_mInstance->mState = cFEMemCard::kCHECKING;

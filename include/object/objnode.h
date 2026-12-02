@@ -54,7 +54,7 @@ struct cObjNode {
     virtual unsigned int getSortIndex() const __asm__("cObjNode_getSortIndex__FPv");                      // 8
     virtual bool hasParent() const __asm__("cObjNode_hasParent__FPv");                                 // 9
     virtual bool isType(int type) __asm__("cObjNode_isType__FPv");                                  // 10
-    virtual unsigned int getSectionId();                            // 11
+    virtual unsigned int getSectionId() __asm__("cObjNode_getSectionId");                          // 11
     virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_writeToReplayFrame__FPv");          // 12
     virtual void readFromReplayFrame(cBxReplayFrame* data) __asm__("cObjNode_readFromReplayFrame__FPv");         // 13
 

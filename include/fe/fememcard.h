@@ -61,7 +61,7 @@ struct cFEMemCard : public cOVState {
     //   mOVID: [O] tOVStateEnum; [R] 0, or cFEMemCard_cFEMemCard's eOVState argument
     // --- cFEMemCard
     // cFEMemCard's own slots ([R] cFEMemCard_vtbl; types [O] On Tour's class cFEMemCard):
-    virtual void displayStatus();                                                   // 26
+    virtual void displayStatus() __asm__("cFEMemCard_displayStatus");                // 26
     virtual void updateChecking()
         __asm__("cFEMemCard_updateChecking__FPv");                                                  // 27
     virtual void updateSaving()
@@ -74,7 +74,7 @@ struct cFEMemCard : public cOVState {
         __asm__("cFEMemCard_updateStart");                                                     // 31
     virtual void updateSkip()
         __asm__("cFEMemCard_updateSkip__FPv");                                                      // 32
-    virtual void updateDone();                                                      // 33
+    virtual void updateDone() __asm__("cFEMemCard_updateDone");                      // 33
     virtual void triggerArrowPulse(const char* strArrowName, const char* strAnimName)
         __asm__("cFEMemCard_triggerArrowPulse"); // 34
     virtual void triggerDisplayState(int gotoScreenState)
@@ -82,9 +82,9 @@ struct cFEMemCard : public cOVState {
     virtual void getPopup(unsigned short* ustrDisplay, int bYesOnly, int bNoButtons, int layerOffset, int passUpdate,
                           int bSnowFlake)
         __asm__("cFEMemCard_getPopup");                                          // 36 (On Tour: the flags are bool)
-    virtual void hideActionButtons(bool bHide);                                     // 37
-    virtual void hideDeleteButton(bool bHide);                                      // 38
-    virtual void hideMainButton(bool bLoadHide, bool bSaveHide);                    // 39
+    virtual void hideActionButtons(bool bHide) __asm__("cFEMemCard_hideActionButtons"); // 37
+    virtual void hideDeleteButton(bool bHide) __asm__("cFEMemCard_hideDeleteButton"); // 38
+    virtual void hideMainButton(bool bLoadHide, bool bSaveHide) __asm__("cFEMemCard_hideMainButton"); // 39
     virtual void exit()
         __asm__("cFEMemCard_exit__FPv");                                                            // 40
     virtual void cancel() __asm__("cFEMemCard_cancel");                                                          // 41
@@ -92,10 +92,10 @@ struct cFEMemCard : public cOVState {
         __asm__("cFEMemCard_displayFileOK");                                                   // 42
     virtual void setMenuHighlight()
         __asm__("cFEMemCard_setMenuHighlight");                                                // 43
-    virtual void confirmLoad();                                                     // 44
+    virtual void confirmLoad() __asm__("cFEMemCard_confirmLoad");                    // 44
     virtual void startLoad()
         __asm__("cFEMemCard_startLoad");                                                       // 45
-    virtual void exitDelete();                                                      // 46
+    virtual void exitDelete() __asm__("cFEMemCard_exitDelete");                      // 46
     virtual void displayStatusPopup()
         __asm__("cFEMemCard_displayStatusPopup");                                              // 47
     unsigned short mLastLoadFileName[64]; // 0x09C [O] ([32] in On Tour); [R] initFEMemCard clears the first char (sh);

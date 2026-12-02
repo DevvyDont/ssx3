@@ -1871,17 +1871,12 @@ struct sM_B7B8 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-struct sPair_B7B8 {
-    t4Vector a;
-    t4Vector b;
-};
-
 extern sM_B7B8 t4mat_Identity_B7B8 __asm__("t4mat_Identity");
 extern t4Vector t4vect_XAxis_B7B8 __asm__("t4vect_XAxis");
 extern t4Vector t4vect_YAxis_B7B8 __asm__("t4vect_YAxis");
 extern t4Vector t4vect_ZAxis_B7B8 __asm__("t4vect_ZAxis");
 extern "C" void fSinCos(float* s, float* c, float angle);
-extern "C" sPair_B7B8 tPose_tPose_B7B8(sM_B7B8* m) __asm__("tPose_tPose");
+extern "C" tPose tPose_tPose_B7B8(sM_B7B8* m) __asm__("tPose_tPose");
 extern "C" t4Vector cCameraJitterer_getPositionalJitter_B7B8(char* p, float a, float b) __asm__("cCameraJitterer_getPositionalJitter");
 extern "C" float cCameraJitterer_getRollJitter(void* self);
 
@@ -2040,19 +2035,17 @@ static inline void RotAxis_B7B8(sM_B7B8* m, const t4Vector& axis, float angle)
  * by Heading, and splits the matrix into a position and a rotation quaternion with tPose_tPose. The four script
  * algorithms share this body; only the jitterer offset differs.
  *
- * @param algorithm  the cScriptRelativeAlgorithm (this)
  * @return the pose: position and rotation quaternion (On Tour tPose), returned by value
  */
-extern "C" sPair_B7B8 cScriptRelativeAlgorithm_getPose(cScriptRelativeAlgorithm* algorithm)
+tPose cScriptRelativeAlgorithm::getPose()
 {
     sM_B7B8 mat;
     vu0CopyMtx_B7B8(&mat, &t4mat_Identity_B7B8);
-    vu0TransMtx_B7B8(&mat, Vec4Add(algorithm->Position,
-            cCameraJitterer_getPositionalJitter_B7B8((char*)&algorithm->Jitterer, algorithm->Heading,
-            algorithm->Pitch)));
-    RotAxis_B7B8(&mat, t4vect_XAxis_B7B8, algorithm->Roll + cCameraJitterer_getRollJitter(&algorithm->Jitterer));
-    RotAxis_B7B8(&mat, t4vect_YAxis_B7B8, -algorithm->Pitch);
-    RotAxis_B7B8(&mat, t4vect_ZAxis_B7B8, algorithm->Heading);
+    vu0TransMtx_B7B8(&mat, Vec4Add(Position,
+            cCameraJitterer_getPositionalJitter_B7B8((char*)&Jitterer, Heading, Pitch)));
+    RotAxis_B7B8(&mat, t4vect_XAxis_B7B8, Roll + cCameraJitterer_getRollJitter(&Jitterer));
+    RotAxis_B7B8(&mat, t4vect_YAxis_B7B8, -Pitch);
+    RotAxis_B7B8(&mat, t4vect_ZAxis_B7B8, Heading);
     return tPose_tPose_B7B8(&mat);
 }
 #endif
