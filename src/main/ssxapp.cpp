@@ -927,7 +927,7 @@ void cSSXApp::purge()
         cSSXScriptEngine_DeInitOnce(ScriptEngine);
         cSSXScriptEngine* ssxScriptEngine = ScriptEngine;
         if (ssxScriptEngine) {  // delete ScriptEngine: the virtual destructor (slot 1) with flags 3
-            sVEPurge* vt = (sVEPurge*)ssxScriptEngine->mVtbl;
+            sVEPurge* vt = (sVEPurge*)VPTR_OF(cScriptDatabaseObject, ssxScriptEngine);
             vt[1].fn(vthis(ssxScriptEngine, vt[1]), 3);
         }
         ScriptEngine = 0;
@@ -1121,7 +1121,11 @@ void cSSXApp::initload()
         FILESYS_addbigsync(cSSXApp_textureBigFileTable[i], 0, 100, &mTextureBigFile[i]);
     }
     FILESYS_addbigsync(cSSXApp_rewardsBigFileName, 0, 100, &mRewardsBigFile);
+#if RETAIL_VTABLES
     cSSXScriptEngine* sm = (cSSXScriptEngine*)cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(2640, str_ScriptEngine, 0, 0));
+#else
+    cSSXScriptEngine* sm = new (str_ScriptEngine, 0, 0) cSSXScriptEngine;
+#endif /* RETAIL_VTABLES */
     ScriptEngine = sm;
     cSSXScriptEngine_InitOnce(sm);
     InputMaps[0] = loadInputMap(str_data_config_input_map);

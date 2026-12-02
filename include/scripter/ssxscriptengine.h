@@ -1,5 +1,6 @@
 #ifndef SCRIPTER_SSXSCRIPTENGINE_H
 #define SCRIPTER_SSXSCRIPTENGINE_H
+#pragma interface
 
 // cSSXScriptEngine: the NIS / in-game cut-scene script engine (one instance: ssxapp's
 // `cSSXScriptEngine_cSSXScriptEngine(cMemMan_alloc(0xA50, "ScriptEngine", 0, 0))`; the class static
@@ -7,14 +8,14 @@
 // Its methods live in scripter/datamanager (ctor, dtor, InitOnce, DeInitOnce) and scripter/ssxscriptengine
 // (0x00278358 Load ... 0x0027BF90 ClearNISPlayListState).
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance yet.
-// The real class (On Tour DWARF; retail vtables in builds/x/v2/vtables_v2.tsv) is
+// A real C++ class with real multiple inheritance (On Tour DWARF; retail vtables in builds/x/v2/vtables_v2.tsv):
 //   cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager
 //   cBXScriptEngine  : cScriptDatabaseObject (0x000, size 0x2AC, vptr at 0x2A8), cInSeqComm (0x2AC, vptr only)
-// and g++ 2.95 puts each base's vptr after that base's own data, so the object holds four vtable pointers:
+// g++ 2.95 puts each base's vptr after that base's own data, so the object holds four vtable pointers:
 //   0x2A8 _vt$16cSSXScriptEngine (primary), 0x2AC ...$10cInSeqComm, 0x518 ...$10cVidEngine, 0x528 ...$12cDataManager.
-// The bases' fields are written out below (each block says which base it is); member objects
-// (camera managers, game-state / event script objects, bank managers) stay raw bytes.
+// `#pragma interface`: no unit emits its vtables; the equates after the class bind g++'s names to the retail tables.
+// The PS2 build keeps the constructor and destructor as C copies (scripter/datamanager), which store the four vptrs
+// by hand (SSXSCRIPTENGINE_*_VPTR below); the host builds the real ones.
 //
 // Member names are EA's, from SSX On Tour's PSP DWARF (class cSSXScriptEngine and its bases), placed by:
 //   [P] the July 2003 preview: GetActiveNIS = lw 0x548 (retail 0x550, tools/layout_xlate.py "seen"),
@@ -29,7 +30,11 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "scripter/scriptdatabaseobject.h"
+#include "scripter/bxscriptengine.h"
+#include "scripter/videngine.h"
+#include "scripter/datamanager.h"
 #include "scripter/scriptobjgs.h"
 #include "scripter/scanimmgr.h"
 #include "scripter/scsndmgr.h"
@@ -565,44 +570,21 @@ CHECK_SIZE(tSSXScriptBankInfo, 0x10);
 struct cRider;
 struct t4Vector;
 
-struct cSSXScriptEngine {
+struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     // FillOrientationFromObjectOrientationInfo's section for "the current location's" (one past mpAnchorTableDB's 50
     // sections; name ours). [U] it then looks the section up from the new-race location (cSSXScriptEngine_locationSectionTable); On Tour calls
     // the parameter overrideSectionID, and GetAnchorOrientation passes this for every object anchor but two.
     enum { kAnchorSection_CurrentLocation = 50 };
 
-    // --- cScriptDatabaseObject (base of cBXScriptEngine; ctor cScriptDatabaseObject_cScriptDatabaseObject, vtable _vt$21cScriptDatabaseObject)
-    cScriptObject* mpObjectDatabase[20];         // 0x000 [O]; [R] cScriptDatabaseObject_cScriptDatabaseObject zeroes 20 words
-    tScriptEntityRecord mEntityDatabase[30];     // 0x050 [O] tScriptEntityRecord[30]; [R] cScriptDatabaseObject_cScriptDatabaseObject sets 30
-                                                 //       0x14-byte records to {0, -1, -1, 0, -1}
-    void** mVtbl;                                // 0x2A8 [R] _vt$16cSSXScriptEngine (cSSXScriptEngine_vtbl), stored by the ctor
-                                                 //       over _vt$15cBXScriptEngine; [U] cSSXScriptEngine_ForcePlayUpdate calls slot 4
-    // --- cInSeqComm (second base of cBXScriptEngine: a vptr only)
-    void** mInSeqCommVtbl;                       // 0x2AC [R] _vt$16cSSXScriptEngine$10cInSeqComm (cSSXScriptEngine_cInSeqComm_vtbl);
-                                                 //       SetupBXEngine hands self+0x2AC to cInSeq::cInSeq
-    // --- cBXScriptEngine (ctor cBXScriptEngine_cBXScriptEngine; methods in scripter/bxscriptengine)
-    tBXScriptState* mpScriptDatabase;            // 0x2B0 [O]; [R] SetupBXEngine: new (count * 8, "BXScriptDatabase")
-    int mScriptDatabaseSize;                     // 0x2B4 [O]; [R] SetupBXEngine stores the count
-    cInSeq* mpInSeq;                             // 0x2B8 [O]; [R] SetupBXEngine: cInSeq::cInSeq(alloc(0x20, "InSeq"))
-    char* mpInSeqHeap;                           // 0x2BC [O]; [R] SetupBXEngine: new (size, "InSeqHeap")
-    char mScriptRequests[16][0x24];              // 0x2C0 [O] tScriptRequestInfo[16]; [R] ResetInstVars: 16 x 0x24
-    // --- cVidEngine (ctor cVidEngine_cVidEngine(self+0x500), which zeroes 0x0-0x14 and sets the vptr at 0x18)
-    cMoviePlayer* mpPlayer;                      // 0x500 [O]; [R] cVidEngine_ReadyVideo allocates the 0x44-byte player
-    int mIsPlaying;                              // 0x504 [O] (a bool in On Tour); [U] cVidEngine_PlayVideo sets 1;
-                                                 //       tested by ssxapp.cpp and all_in_one_fe.cpp
-    int mFrameUpdated;                           // 0x508 [O] (a bool in On Tour); [U] cVidEngine_UpdateVideo sets 1 while
-                                                 //       playing and not paused
-    int mNumPause;                               // 0x50C [O]; [U] cVidEngine_PauseVideo counts it up and down
-    int mSavedDisplayFormat;                     // 0x510 [U] cVidEngine_PlayVideo saves GrMan's TV display format;
-                                                 //       ResetVideoEngine restores it (scripter/videngine.h)
-    int mRestoreCutSceneMode;                    // 0x514 [U] cVidEngine_PlayVideo: 1 unless the cut-scene transition
-                                                 //       state is 0 or 2; ResetVideoEngine clears it
-    void** mVidEngineVtbl;                       // 0x518 [R] _vt$16cSSXScriptEngine$10cVidEngine (cSSXScriptEngine_cVidEngine_vtbl)
-    // --- cDataManager (ctor cDataManager_cDataManager(self+0x51C, 0, 0x100))
-    int mMaxDataInstances;                       // 0x51C [O]; [R] the ctor stores 0x100
-    tDataInstanceInfo* mpDataInstanceHeap;       // 0x520 [O]; [R] new (0x100 * 0x18, "tDataInstanceInfo")
-    tDataInstanceInfo* mpEmptyDataInstanceList;  // 0x524 [O]; [R] zeroed, then filled by AddToEmptyInstanceList
-    void** mDataManagerVtbl;                     // 0x528 [R] _vt$16cSSXScriptEngine$12cDataManager (cSSXScriptEngine_cDataManager_vtbl)
+    // 0x000 cBXScriptEngine (scripter/bxscriptengine.h): cScriptDatabaseObject's data, the primary vptr at 0x2A8
+    //       (cSSXScriptEngine_vtbl, over _vt$15cBXScriptEngine), the cInSeqComm vptr at 0x2AC
+    //       (cSSXScriptEngine_cInSeqComm_vtbl; SetupBXEngine hands that sub-object to cInSeq::cInSeq), then 0x2B0
+    //       mpScriptDatabase .. 0x2C0 mScriptRequests[16]; [R] the ctor's cBXScriptEngine_cBXScriptEngine(self)
+    // 0x500 cVidEngine (scripter/videngine.h): mpPlayer .. mRestoreCutSceneMode, its vptr at 0x518
+    //       (cSSXScriptEngine_cVidEngine_vtbl); [R] cVidEngine_cVidEngine(self + 0x500)
+    // 0x51C cDataManager (scripter/datamanager.h): mMaxDataInstances (the ctor passes 0x100), mpDataInstanceHeap,
+    //       mpEmptyDataInstanceList, its vptr at 0x528 (cSSXScriptEngine_cDataManager_vtbl); [R]
+    //       cDataManager_cDataManager(self + 0x51C, 0, 0x100)
     // --- cSSXScriptEngine's own members
     tSSXHiveScriptMasterTableHeader* mpMasterTableHeader; // 0x52C [O]; [R] InitOnce: FILE_loadz(kpScriptMasterTableFilename);
                                                  //       [U] its first word is the script count
@@ -649,6 +631,37 @@ struct cSSXScriptEngine {
                                                  //       attach, OnAttachData reads it
     char unk_A4C[0x4];                           // 0xA4C untouched; tail padding (On Tour also pads 0xCA8 -> 0xCB0)
 
+    // The PS2 build constructs and destroys the engine in C copies (scripter/datamanager:
+    // cSSXScriptEngine_cSSXScriptEngine, cSSXScriptEngine__cSSXScriptEngine); the host runs these. The base
+    // cDataManager has no default constructor, so the PS2 needs the declaration too.
+    cSSXScriptEngine() __asm__("cSSXScriptEngine_cSSXScriptEngine");
+    virtual ~cSSXScriptEngine();     // slot 1 of all four tables (cSSXScriptEngine__cSSXScriptEngine)
+
+    // The overrides, in the retail tables' slot order: cSSXScriptEngine_vtbl (cScriptDatabaseObject 2-4,
+    // cBXScriptEngine 5-10 and 12), cSSXScriptEngine_cInSeqComm_vtbl (1-4), cSSXScriptEngine_cDataManager_vtbl (2-3).
+    virtual int AddObject(cScriptObject* obj) __asm__("cSSXScriptEngine_AddObject");                    // 2
+    virtual bool RemoveObject(int idx) __asm__("cSSXScriptEngine_RemoveObject");                        // 3
+    virtual bool IsObjInUseByPlayer(int i, int val) __asm__("cSSXScriptEngine_IsObjInUseByPlayer");     // 4
+    virtual void Update() __asm__("cSSXScriptEngine_Update");                                           // 5
+    virtual bool ForcePlayUpdate(int key) __asm__("cSSXScriptEngine_ForcePlayUpdate");                  // 6
+    virtual bool OnDataUnavailable(int key) __asm__("cSSXScriptEngine_OnDataUnavailable");              // 7
+    virtual void OnPendingDataCancelled(int scriptDataIndex) __asm__("cSSXScriptEngine_OnPendingDataCancelled"); // 8
+    virtual void OnScriptDataReleased(int scriptDataIndex) __asm__("cSSXScriptEngine_OnScriptDataReleased");     // 9
+    virtual void OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData)
+        __asm__("cSSXScriptEngine_OnStartScript");                                                      // 10
+    virtual void OnReleaseRequest(int requestHandle, void* pUserData)
+        __asm__("cSSXScriptEngine_OnReleaseRequest");                                                   // 12
+    virtual void OnInSeqPlay(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqPlay");      // cInSeqComm 1
+    virtual void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float y)
+        __asm__("cSSXScriptEngine_OnInSeqUpdate");                                                      // cInSeqComm 2
+    virtual void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer)
+        __asm__("cSSXScriptEngine_OnInSeqPlayStopping");                                                // cInSeqComm 3
+    virtual void OnInSeqStop(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqStop");      // cInSeqComm 4
+    virtual void OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1, void*& pUserData2)
+        __asm__("cSSXScriptEngine_OnAttachData");                                                   // cDataManager 2
+    virtual void OnDetachData(void* pData, int dataSize, void* pUserData1, void* pUserData2)
+        __asm__("cSSXScriptEngine_OnDetachData");                                                   // cDataManager 3
+
     // Methods (retail / [O] On Tour names), each bound to its retail symbol by an asm label.
     tSSXScriptSetupInfo* GetScriptSetupInfo(cScriptPlayerMain* pPlayer)
         __asm__("cSSXScriptEngine_GetScriptSetupInfo__FPv");
@@ -656,14 +669,12 @@ struct cSSXScriptEngine {
     void Purge() __asm__("cSSXScriptEngine_Purge");
     void Init() __asm__("cSSXScriptEngine_Init__FPv");
     void DeInit() __asm__("cSSXScriptEngine_DeInit__FPv");
-    void Update() __asm__("cSSXScriptEngine_Update");
     void UpdateLoad() __asm__("cSSXScriptEngine_UpdateLoad");
     void* Render() __asm__("cSSXScriptEngine_Render__FPv");
     void Restart() __asm__("cSSXScriptEngine_Restart");
     void AttachAnchorDataTable(int key, unsigned int* val) __asm__("cSSXScriptEngine_AttachAnchorDataTable");
     void DetachAnchorDataTable(int key) __asm__("cSSXScriptEngine_DetachAnchorDataTable");
     void ForceEndScriptsAll() __asm__("cSSXScriptEngine_ForceEndScriptsAll");
-    bool ForcePlayUpdate(int key) __asm__("cSSXScriptEngine_ForcePlayUpdate");
     void AsyncLoadTrack() __asm__("cSSXScriptEngine_AsyncLoadTrack");
     void PurgeTrack() __asm__("cSSXScriptEngine_PurgeTrack");
     int IsLoadTrackComplete() __asm__("cSSXScriptEngine_IsLoadTrackComplete");
@@ -715,25 +726,10 @@ struct cSSXScriptEngine {
         __asm__("cSSXScriptEngine_RequestScriptByHashID");
     void PlayRequestScript(int val, int key, int autoRecycle, int loop) __asm__("cSSXScriptEngine_PlayRequestScript");
     int SelectScriptFromCategory(int category) __asm__("cSSXScriptEngine_SelectScriptFromCategory");
-    bool OnDataUnavailable(int key) __asm__("cSSXScriptEngine_OnDataUnavailable");
-    void OnPendingDataCancelled(int scriptDataIndex) __asm__("cSSXScriptEngine_OnPendingDataCancelled");
-    void OnScriptDataReleased(int scriptDataIndex) __asm__("cSSXScriptEngine_OnScriptDataReleased");
-    void OnAttachData(const char* ext, void* data, int dataSize, int* kind, int* bank)
-        __asm__("cSSXScriptEngine_OnAttachData");
-    void OnDetachData(void* obj, int dataSize, int type, int id) __asm__("cSSXScriptEngine_OnDetachData");
-    void OnStartScript(cScriptPlayerMain* script, int idx, void* pUserData) __asm__("cSSXScriptEngine_OnStartScript");
-    void OnReleaseRequest(int requestHandle, void* pUserData) __asm__("cSSXScriptEngine_OnReleaseRequest");
-    int AddObject(cScriptObject* obj) __asm__("cSSXScriptEngine_AddObject");
-    bool RemoveObject(int idx) __asm__("cSSXScriptEngine_RemoveObject");
-    void IsObjInUseByPlayer(int i, int val) __asm__("cSSXScriptEngine_IsObjInUseByPlayer");
     void* GetAnimationBankInfo() __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
     void* GetSoundBankInfo() __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
     void* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_GetSubjectRider");
     void* MakeTransitionObject(int type, int mode) __asm__("cSSXScriptEngine_MakeTransitionObject");
-    void OnInSeqPlay(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqPlay");
-    void OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float y) __asm__("cSSXScriptEngine_OnInSeqUpdate");
-    void OnInSeqPlayStopping(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqPlayStopping");
-    void OnInSeqStop(cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_OnInSeqStop");
     void PlayTransportSequence(int online, int intro) __asm__("cSSXScriptEngine_PlayTransportSequence");
     bool EndTransportSequence() __asm__("cSSXScriptEngine_EndTransportSequence");
     bool IsInTransportSequence() __asm__("cSSXScriptEngine_IsInTransportSequence");
@@ -767,26 +763,6 @@ struct cSSXScriptEngine {
     void InitOnce() __asm__("cSSXScriptEngine_InitOnce");
 };
 
-CHECK_OFFSET(cSSXScriptEngine, mpObjectDatabase, 0x000);
-CHECK_OFFSET(cSSXScriptEngine, mEntityDatabase, 0x050);
-CHECK_OFFSET(cSSXScriptEngine, mVtbl, 0x2A8);
-CHECK_OFFSET(cSSXScriptEngine, mInSeqCommVtbl, 0x2AC);
-CHECK_OFFSET(cSSXScriptEngine, mpScriptDatabase, 0x2B0);
-CHECK_OFFSET(cSSXScriptEngine, mScriptDatabaseSize, 0x2B4);
-CHECK_OFFSET(cSSXScriptEngine, mpInSeq, 0x2B8);
-CHECK_OFFSET(cSSXScriptEngine, mpInSeqHeap, 0x2BC);
-CHECK_OFFSET(cSSXScriptEngine, mScriptRequests, 0x2C0);
-CHECK_OFFSET(cSSXScriptEngine, mpPlayer, 0x500);
-CHECK_OFFSET(cSSXScriptEngine, mIsPlaying, 0x504);
-CHECK_OFFSET(cSSXScriptEngine, mFrameUpdated, 0x508);
-CHECK_OFFSET(cSSXScriptEngine, mNumPause, 0x50C);
-CHECK_OFFSET(cSSXScriptEngine, mSavedDisplayFormat, 0x510);
-CHECK_OFFSET(cSSXScriptEngine, mRestoreCutSceneMode, 0x514);
-CHECK_OFFSET(cSSXScriptEngine, mVidEngineVtbl, 0x518);
-CHECK_OFFSET(cSSXScriptEngine, mMaxDataInstances, 0x51C);
-CHECK_OFFSET(cSSXScriptEngine, mpDataInstanceHeap, 0x520);
-CHECK_OFFSET(cSSXScriptEngine, mpEmptyDataInstanceList, 0x524);
-CHECK_OFFSET(cSSXScriptEngine, mDataManagerVtbl, 0x528);
 CHECK_OFFSET(cSSXScriptEngine, mpMasterTableHeader, 0x52C);
 CHECK_OFFSET(cSSXScriptEngine, mpMasterTable, 0x530);
 CHECK_OFFSET(cSSXScriptEngine, mpMasterTableDebug, 0x534);
@@ -811,6 +787,18 @@ CHECK_OFFSET(cSSXScriptEngine, mSoundBankManager, 0xA38);
 CHECK_OFFSET(cSSXScriptEngine, mCurrAttachingBankNum, 0xA48);
 CHECK_OFFSET(cSSXScriptEngine, unk_A4C, 0xA4C);
 CHECK_SIZE(cSSXScriptEngine, 0xA50);
+// (The bases' fields are checked in their own headers; the first own member at 0x52C places them.)
+
+// Where g++ 2.95 puts the four vptrs: the PS2 build's C copies of the constructor and destructor store them by hand.
+#define SSXSCRIPTENGINE_VPTR 0x2A8                // primary: cScriptDatabaseObject's, after its data
+#define SSXSCRIPTENGINE_INSEQCOMM_VPTR 0x2AC      // the cInSeqComm sub-object (a vptr only)
+#define SSXSCRIPTENGINE_VIDENGINE_VPTR 0x518      // after cVidEngine's data (0x500)
+#define SSXSCRIPTENGINE_DATAMANAGER_VPTR 0x528    // after cDataManager's data (0x51C)
+
+RETAIL_VTABLE_ALIAS("_vt$16cSSXScriptEngine", "cSSXScriptEngine_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cSSXScriptEngine$10cInSeqComm", "cSSXScriptEngine_cInSeqComm_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cSSXScriptEngine$10cVidEngine", "cSSXScriptEngine_cVidEngine_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cSSXScriptEngine$12cDataManager", "cSSXScriptEngine_cDataManager_vtbl")
 
 // The one instance (On Tour: ScriptEngine), created and destroyed by cSSXApp ("ScriptEngine", 0xA50).
 extern cSSXScriptEngine* ScriptEngine;

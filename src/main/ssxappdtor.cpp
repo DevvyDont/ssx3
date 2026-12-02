@@ -2859,7 +2859,7 @@ void cGame::updateAI()
         if ((cPauseState_Flags & 1) == 0)
             cReplay_update(Replay);
         if (cReplay_isPauseAI(Replay) == 0 && (cPauseState_Flags & 8) == 0) {
-            sVEntry<void>* vt = (sVEntry<void>*)ScriptEngine->mVtbl;
+            sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cScriptDatabaseObject, ScriptEngine);
             ((void (*)(void*))vt[5].fn)(vthis(ScriptEngine, vt[5]));
         }
     }

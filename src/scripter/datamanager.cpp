@@ -798,7 +798,7 @@ int tNISList::Play(int fade, int notify)
         }
         if (notify) {
             cSSXScriptEngine* eng = mpNISEngine;
-            tForcePlayUpdateSlot* vt = (tForcePlayUpdateSlot*)eng->mVtbl;
+            tForcePlayUpdateSlot* vt = (tForcePlayUpdateSlot*)VPTR_OF(cScriptDatabaseObject, eng);
             tForcePlayUpdateSlot* vtEntry = &vt[6];
             vtEntry->fn(vthis(eng, *vtEntry), item->scriptHandle);
         }
@@ -1896,7 +1896,7 @@ void tNISList::PlayNextScript()
             cSSXScriptEngine_PlayRequestScript(*(void**)this, mViewIndex, cmd->scriptHandle, 0,
                     (cmd->controlBits >> 3) & 1);
             cSSXScriptEngine* eng = mpNISEngine;
-            sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)eng->mVtbl;
+            sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cScriptDatabaseObject, eng);
             vt[6].fn(vthis(eng, vt[6]), cmd->scriptHandle); // ForcePlayUpdate
         } else {
             cVidEngine_PlayVideo(&mpNISEngine->mpPlayer);
@@ -2222,6 +2222,7 @@ struct sScriptObjCameraManagerPair {
 };
 
 
+#if RETAIL_VTABLES
 /**
  * Constructs the script engine: its bases and member objects, then empty state.
  *
@@ -2236,10 +2237,10 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
     cBXScriptEngine_cBXScriptEngine(self);
     cVidEngine_cVidEngine(&self->mpPlayer);
     cDataManager_construct((cDataManager*)(&self->mMaxDataInstances), 0, 0x100);
-    self->mInSeqCommVtbl = cSSXScriptEngine_cInSeqComm_vtbl;
-    self->mVidEngineVtbl = cSSXScriptEngine_cVidEngine_vtbl;
-    self->mDataManagerVtbl = cSSXScriptEngine_cDataManager_vtbl;
-    self->mVtbl = cSSXScriptEngine_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_INSEQCOMM_VPTR) = cSSXScriptEngine_cInSeqComm_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_VIDENGINE_VPTR) = cSSXScriptEngine_cVidEngine_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_DATAMANAGER_VPTR) = cSSXScriptEngine_cDataManager_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_VPTR) = cSSXScriptEngine_vtbl;
     new (self->mObjectCameraManager) sScriptObjCameraManagerPair;
     cScriptObjGS_cScriptObjGS(&self->mObjectGameState);
     cScriptObjEvent_cScriptObjEvent(&self->mObjectEvent);
@@ -2272,6 +2273,44 @@ extern "C" cSSXScriptEngine* cSSXScriptEngine_cSSXScriptEngine(cSSXScriptEngine*
     }
     return self;
 }
+#else
+/**
+ * Constructs the script engine: its bases and member objects, then empty state.
+ *
+ * The bases are the script engine, the video engine and a data manager for 256 data instances; the members the two
+ * object camera managers (each then told its view index), the game-state and event objects and the animation (10
+ * banks from 240) and sound (10 banks from 17) bank managers. Registers itself as the engine instance
+ * (cSSXScriptEngine_mpScriptEngine); no NIS list playing, no bank attaching (10), no anchor tables and empty banks.
+ */
+cSSXScriptEngine::cSSXScriptEngine()
+    : cDataManager(0, 256), mAnimationBankManager(0, 10, 240), mSoundBankManager(0, 10, 17)
+{
+    mpMasterTableHeader = 0;
+    mpMasterTable = 0;
+    mpMasterTableDebug = 0;
+    mFilterTableAsyncHandle = 0;
+    mpFilterTableHeader = 0;
+    mpCategoryFilterTable = 0;
+    mpSetupInfoHeap = 0;
+    mpSetupInfoUnused = 0;
+    cSSXScriptEngine_mpScriptEngine = this;
+    mCurrAttachingBankNum = 10;
+    mPlayingNISList = keNISList_Num;
+    mpNISLists = 0;
+    mNumFramesNoSkip = 0;
+    mNumAsyncs = 0;
+    mpIdleLists = 0;
+    for (int section = 49; section >= 0; section--) {
+        mpAnchorTableDB[section] = 0;
+    }
+    for (int bank = 0; bank < 10; bank++) {
+        tSSXScriptBankInfo_Clear(&mScriptDataBanks[bank]);
+    }
+    for (int view = 0; view < 2; view++) {
+        mObjectCameraManager[view].SetViewIndex(view);
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -2288,6 +2327,7 @@ extern "C" void cVidEngine_destroy(void* self, int flags) __asm__("_$_10cVidEngi
 extern "C" void cBXScriptEngine_destroy(void* self, int flags) __asm__("_$_15cBXScriptEngine");   // ~cBXScriptEngine()
 
 
+#if RETAIL_VTABLES
 /**
  * Destroys the script engine: runs DeInitOnce() if needed, then destroys the members and bases in reverse
  * order.
@@ -2297,10 +2337,10 @@ extern "C" void cBXScriptEngine_destroy(void* self, int flags) __asm__("_$_15cBX
 // Script manager destructor: members in reverse order, then the base.
 extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int flags)
 {
-    self->mInSeqCommVtbl = cSSXScriptEngine_cInSeqComm_vtbl;
-    self->mVidEngineVtbl = cSSXScriptEngine_cVidEngine_vtbl;
-    self->mDataManagerVtbl = cSSXScriptEngine_cDataManager_vtbl;
-    self->mVtbl = cSSXScriptEngine_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_INSEQCOMM_VPTR) = cSSXScriptEngine_cInSeqComm_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_VIDENGINE_VPTR) = cSSXScriptEngine_cVidEngine_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_DATAMANAGER_VPTR) = cSSXScriptEngine_cDataManager_vtbl;
+    VPTR_AT(self, SSXSCRIPTENGINE_VPTR) = cSSXScriptEngine_vtbl;
     if (self->mpMasterTableHeader != 0) {
         self->DeInitOnce();
     }
@@ -2320,6 +2360,20 @@ extern "C" void cSSXScriptEngine__cSSXScriptEngine(cSSXScriptEngine* self, int f
     cVidEngine_destroy(&self->mpPlayer, 0);
     cBXScriptEngine_destroy(((char*)self), flags);
 }
+#else
+/**
+ * Destroys the script engine: runs DeInitOnce() if the master table is still loaded and clears the engine instance
+ * (cSSXScriptEngine_mpScriptEngine); the members (bank managers, event and game-state objects, the camera managers last
+ * to first) and then the bases go in reverse order.
+ */
+cSSXScriptEngine::~cSSXScriptEngine()
+{
+    if (mpMasterTableHeader != 0) {
+        DeInitOnce();
+    }
+    cSSXScriptEngine_mpScriptEngine = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

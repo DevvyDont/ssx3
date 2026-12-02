@@ -1590,7 +1590,7 @@ void cGame::update()
                 }
                 if (cReplay_isPauseAI((char*)Replay) == 0 && !(cPauseState_Flags & 8)) {
                     cSSXScriptEngine* w = ScriptEngine;
-                    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)w->mVtbl;
+                    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cScriptDatabaseObject, w);
                     vt[5].fn(vthis(w, vt[5]));
                 }
             }

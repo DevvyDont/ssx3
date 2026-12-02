@@ -420,7 +420,7 @@ bool cSSXScriptEngine::ForcePlayUpdate(int key)
     if (result != 0) {
         sScrSlot8AD0* slot = (sScrSlot8AD0*)&mObjectCameraManager;
         for (int i = 0; i < 2; i++, slot++) {
-            sSsxVEntry8AD0* vt = (sSsxVEntry8AD0*)mVtbl;
+            sSsxVEntry8AD0* vt = (sSsxVEntry8AD0*)VPTR_OF(cScriptDatabaseObject, this);
             int id = slot->id;
             void* obj = vthis(this, vt[4]);
             if (vt[4].fn(obj, id, cBXScriptEngine_GetRequestPlayerByReqHandle(this, key)->mID)) {
@@ -1369,29 +1369,33 @@ extern char str_snd[];
  * Handles data attached from a script bank, by file extension: scripts, animation banks or sound banks.
  *
  * "scr" data is registered as a script and tagged with the bank being attached (mCurrAttachingBankNum);
- * "anm" and "snd" data is linked into the animation or sound bank manager under that bank number.
+ * "anm" and "snd" data is linked into the animation or sound bank manager under that bank number. Overrides
+ * cDataManager's hook (slot 2 of cSSXScriptEngine_cDataManager_vtbl); the data record's two user words keep the data
+ * kind and the bank number for OnDetachData().
  *
- * @param ext  the data's name, compared by its first three characters
- * @param data  the attached data
+ * @param pName  the data's name, compared by its first three characters
+ * @param pData  the attached data
  * @param dataSize  size of the data in bytes
- * @param kind  receives the data kind (eScriptBankDataKind)
- * @param bank  receives the bank number for animation and sound data
+ * @param pUserData1  receives the data kind (eScriptBankDataKind)
+ * @param pUserData2  receives the bank number for animation and sound data
  */
-void cSSXScriptEngine::OnAttachData(const char* ext, void* data, int dataSize, int* kind, int* bank)
+void cSSXScriptEngine::OnAttachData(const char* pName, void* pData, int dataSize, void*& pUserData1, void*& pUserData2)
 {
-    if (strncmp(str_scr, ext, 3) == 0) {
-        tSSXScriptHeader* bankHeader = (tSSXScriptHeader*)GetSSXScriptHeader1(data);
+    // ORIGINAL-PTR: the hook's user data are void*& (the preview's OnAttachData__12cDataManagerPCcPviRPvT4, which this
+    // override shares); retail stores the data kind and the bank number in them as plain words
+    if (strncmp(str_scr, pName, 3) == 0) {
+        tSSXScriptHeader* bankHeader = (tSSXScriptHeader*)GetSSXScriptHeader1(pData);
         bankHeader->bankNum = mCurrAttachingBankNum;
-        *kind = keScriptBankData_Script;
-        cBXScriptEngine_AttachScript(((char*)this), data, bankHeader->scriptIndex);
-    } else if (strncmp(str_anm, ext, 3) == 0) {
-        *kind = keScriptBankData_Animation;
-        *bank = mCurrAttachingBankNum;
-        mAnimationBankManager.LinkBank(mCurrAttachingBankNum, data);
-    } else if (strncmp(str_snd, ext, 3) == 0) {
-        *kind = keScriptBankData_Sound;
-        *bank = mCurrAttachingBankNum;
-        mSoundBankManager.LinkBank(mCurrAttachingBankNum, data, dataSize);
+        pUserData1 = (void*)keScriptBankData_Script;
+        cBXScriptEngine_AttachScript(((char*)this), pData, bankHeader->scriptIndex);
+    } else if (strncmp(str_anm, pName, 3) == 0) {
+        pUserData1 = (void*)keScriptBankData_Animation;
+        pUserData2 = (void*)mCurrAttachingBankNum;
+        mAnimationBankManager.LinkBank(mCurrAttachingBankNum, pData);
+    } else if (strncmp(str_snd, pName, 3) == 0) {
+        pUserData1 = (void*)keScriptBankData_Sound;
+        pUserData2 = (void*)mCurrAttachingBankNum;
+        mSoundBankManager.LinkBank(mCurrAttachingBankNum, pData, dataSize);
     }
 }
 #endif
@@ -1403,24 +1407,27 @@ tSSXScriptHeader* GetSSXScriptHeader1(void* self);
 extern "C" void cBXScriptEngine_DetachScript(void* self, int a1);
 
 /**
- * Handles data detached from a script bank: unregisters the script or unlinks the animation or sound bank.
+ * Handles data detached from a script bank: unregisters the script or unlinks the animation or sound bank. Overrides
+ * cDataManager's hook (slot 3 of cSSXScriptEngine_cDataManager_vtbl).
  *
- * @param obj  the detached data
+ * @param pData  the detached data
  * @param dataSize  size of the data (unused)
- * @param type  data kind stored by OnAttachData() (eScriptBankDataKind)
- * @param id  bank number stored by OnAttachData()
+ * @param pUserData1  data kind stored by OnAttachData() (eScriptBankDataKind)
+ * @param pUserData2  bank number stored by OnAttachData()
  */
-void cSSXScriptEngine::OnDetachData(void* obj, int dataSize, int type, int id)
+void cSSXScriptEngine::OnDetachData(void* pData, int dataSize, void* pUserData1, void* pUserData2)
 {
-    switch (type) {
+    // ORIGINAL-PTR: the hook's user data are void* (the preview's cDataManager hooks, which this override shares);
+    // OnAttachData stored the data kind and the bank number in them as plain words
+    switch ((int)pUserData1) {
     case keScriptBankData_Script:
-        cBXScriptEngine_DetachScript(this, GetSSXScriptHeader1(obj)->scriptIndex);
+        cBXScriptEngine_DetachScript(this, GetSSXScriptHeader1(pData)->scriptIndex);
         break;
     case keScriptBankData_Animation:
-        mAnimationBankManager.UnlinkBank(id);
+        mAnimationBankManager.UnlinkBank((int)pUserData2);
         break;
     case keScriptBankData_Sound:
-        mSoundBankManager.UnlinkBank1(id);
+        mSoundBankManager.UnlinkBank1((int)pUserData2);
         break;
     }
 }
@@ -1591,28 +1598,30 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_IsObjInUseByPlayer);
 #ifdef SKIP_ASM
 cScriptObject* cScriptDatabaseObject_GetObject(void* self, int i) __asm__("cScriptDatabaseObject_GetObject__FPvi");
 extern "C" int cScriptObjCamera_IsInUseByPlayer(cScriptObjCamera* self, int val);
-extern "C" void cScriptDatabaseObject_IsObjInUseByPlayer(void* self, int i, int val);
 
 /**
  * Asks whether a script object is in use by a player, through the check for the object's type.
  *
  * Cameras (keScriptObjectType_Camera) and transitions (keScriptObjectType_Transition) have their own checks, others use
- * the database's. On Tour returns the answer; this declaration is void.
+ * the database's. Overrides slot 4 of cScriptDatabaseObject's table.
  *
  * @param i  the object's database ID
  * @param val  player ID
+ * @return whether the player uses the object
  */
-void cSSXScriptEngine::IsObjInUseByPlayer(int i, int val)
+bool cSSXScriptEngine::IsObjInUseByPlayer(int i, int val)
 {
     cScriptObject* obj = cScriptDatabaseObject_GetObject(this, i);
     int type = obj->mObjType;
+    bool inUse;
     if (type == keScriptObjectType_Camera) {
-        ((cScriptObjCamera*)obj)->IsInUseByPlayer(val);
+        inUse = ((cScriptObjCamera*)obj)->IsInUseByPlayer(val);
     } else if (type != keScriptObjectType_Transition) {
-        cScriptDatabaseObject_IsObjInUseByPlayer(this, i, val);
+        inUse = cScriptDatabaseObject::IsObjInUseByPlayer(i, val);
     } else {
-        ((cScriptObjTransition*)obj)->IsInUseByPlayer(val);
+        inUse = ((cScriptObjTransition*)obj)->IsInUseByPlayer(val);
     }
+    return inUse;
 }
 #endif
 
