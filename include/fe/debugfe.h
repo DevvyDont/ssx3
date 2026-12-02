@@ -397,6 +397,10 @@ struct cDebugLobbyScreen : public cDebugScreen {
 
     // Methods bound to their retail symbols by asm labels.
     cDebugLobbyScreen() __asm__("cDebugLobbyScreen_cDebugLobbyScreen");
+#if !RETAIL_VTABLES
+    // Host build: the destructor (retail's cDebugLobbyScreen__cDebugLobbyScreen stays a C function on the PS2).
+    virtual ~cDebugLobbyScreen();                                  // 1
+#endif /* !RETAIL_VTABLES */
     virtual void update() __asm__("cDebugLobbyScreen_update");     // 2
     virtual void draw() __asm__("cDebugLobbyScreen_draw");         // 3
     void handleLobbyEvent(online_Event* ev) __asm__("cDebugLobbyScreen_handleLobbyEvent");

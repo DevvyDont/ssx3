@@ -772,7 +772,7 @@ extern "C" void cDebugLobbyScreen_login_BC68(cDebugLobbyScreen* screen, char* na
  *
  * @return 0
  */
-int AccountDetailsMenu::onCommand1(cMenuItem*, int)
+int AccountLoginMenu::onCommand(cMenuItem*, int)
 {
     cDebugLobbyScreen_login_BC68(mScreen, (char*)&mLoginNameItem.Text[0], (char*)&mPasswordItem.Text[0]);
     return 0;
@@ -1980,7 +1980,7 @@ extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
  * @param flags  g++ destructor flags passed on to cMenu__cMenu; bit 0 set frees the menu
  */
 extern "C" void AccountDetailsMenu__AccountDetailsMenu1(void* object, int flags) {
-    AccountDetailsMenu* menu = (AccountDetailsMenu*)object;
+    AccountLoginMenu* menu = (AccountLoginMenu*)object;
     cMenuItem__cMenuItem(&menu->mCancelItem, 2);
     cMenuItem__cMenuItem(&menu->mActionItem, 2);
     cMenuItem__cMenuItem(&menu->mPasswordItem, 2);
@@ -2452,6 +2452,7 @@ extern int cScreenKeyboard_vtbl[];
 extern int cUIScreen_vtbl[];
 extern int cUIGroup_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Constructs an on-screen keyboard's cUIScreen part with no owning state.
  *
@@ -2468,19 +2469,28 @@ extern "C" void *cScreenKeyboard_cScreenKeyboard(cScreenKeyboard* self) {
     self->mpPrev = (cListNode*)self;
     self->mpBuffer = 0;
     self->mpScreenHeader = 0;
-    self->mVtbl = (void**)cUIScreen_vtbl;
+    VPTR_OF(cListNode, self) = (void**)cUIScreen_vtbl;
     tAttrScreen_tAttrScreen((unsigned short*)(&self->mAttrScreen));
-    cList_cList(self->mThreads);
+    cList_cList(&self->mThreads);
     self->mpKeyframeBlock = 0;
     self->mpObjectBlock = 0;
     self->mppObjectList = 0;
-    cUIThing_cUIThing(self->mRootGroup, 0, 0);
-    VPTR_OF(cListNode, self->mRootGroup) = (void**)cUIGroup_vtbl;
-    cList_cList(&self->mRootGroup[116]);
+    cUIThing_cUIThing(&self->mRootGroup, 0, 0);
+    VPTR_OF(cListNode, &self->mRootGroup) = (void**)cUIGroup_vtbl;
+    cList_cList(&self->mRootGroup.mList);
     self->mpState = 0;
-    self->mVtbl = (void**)cScreenKeyboard_vtbl;
+    VPTR_OF(cListNode, self) = (void**)cScreenKeyboard_vtbl;
     return ((char*)self);
 }
+#else
+/**
+ * Constructs an on-screen keyboard with no owning state: only its cUIScreen part; unlike the state constructor it sets
+ * none of the keyboard's own fields.
+ */
+cScreenKeyboard::cScreenKeyboard() : cUIScreen(0)
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

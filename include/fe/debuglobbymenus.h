@@ -82,13 +82,13 @@ struct AccountDetailsMenu : cMenu {
                                      //       the dtor
 
     // Methods bound to their retail symbols by asm labels.
-    // The OnCreate instance's constructor; AccountDetailsMenu1 builds the OnLogin instance in place.
+    // The OnCreate instance's constructor; AccountDetailsMenu1 is the PS2 build's in-place copy of the OnLogin
+    // instance's (AccountLoginMenu below).
     AccountDetailsMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
         __asm__("AccountDetailsMenu_AccountDetailsMenu");
     void* AccountDetailsMenu1(void* vinfo, void* actionLabel) __asm__("AccountDetailsMenu_AccountDetailsMenu1");
-    // The cMenu virtual it overrides (AccountDetailsMenu_vtbl slot 3; the OnLogin instance's slot 3 is onCommand1).
+    // The cMenu virtual it overrides (AccountDetailsMenu_vtbl slot 3; the OnLogin instance's is AccountLoginMenu's).
     virtual int onCommand(cMenuItem* item, int arg) __asm__("AccountDetailsMenu_onCommand");
-    int onCommand1(cMenuItem* item, int arg) __asm__("AccountDetailsMenu_onCommand1");
 };
 
 CHECK_OFFSET(AccountDetailsMenu, mScreen, 0x130);
@@ -101,6 +101,29 @@ CHECK_OFFSET(AccountDetailsMenu, mCancelItem, 0x1E4);
 CHECK_SIZE(AccountDetailsMenu, 0x1FC);
 RETAIL_VTABLE_ALIAS("_vt$18AccountDetailsMenu", "AccountDetailsMenu_vtbl")
 
+// AccountDetailsMenu<cDebugLobbyScreen::OnLogin> (0x1FC): the same rows and constructor body as the OnCreate instance
+// above (its title is "Create Account" too), its own vtable AccountDetailsMenu1_vtbl (ctor
+// AccountDetailsMenu_AccountDetailsMenu1, onCommand AccountDetailsMenu_onCommand1, which logs in, dtor
+// AccountDetailsMenu__AccountDetailsMenu1). AccountMenu embeds it at 0x32C.
+// The second template instance, written as a class derived from the first: the same layout and rows (no own data), its
+// own onCommand. The dtor equate in fe/festatenethelppopup binds g++'s name for its destructor to the retail one.
+
+struct AccountLoginMenu : AccountDetailsMenu {
+    // inherited from AccountDetailsMenu (0x000-0x1FB): the cMenu part, mScreen and the six rows; the vptr 0x12C [R]
+    //   AccountDetailsMenu_AccountDetailsMenu1 stores AccountDetailsMenu1_vtbl
+
+    // Methods bound to their retail symbols by asm labels.
+    // The OnLogin instance's constructor (the PS2 build keeps AccountDetailsMenu::AccountDetailsMenu1, its in-place
+    // copy, as the definition).
+    AccountLoginMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
+        __asm__("AccountDetailsMenu_AccountDetailsMenu1");
+    // The cMenu virtual it overrides (AccountDetailsMenu1_vtbl slot 3).
+    virtual int onCommand(cMenuItem* item, int arg) __asm__("AccountDetailsMenu_onCommand1");
+};
+
+CHECK_SIZE(AccountLoginMenu, 0x1FC);
+RETAIL_VTABLE_ALIAS("_vt$16AccountLoginMenu", "AccountDetailsMenu1_vtbl")
+
 // AccountMenu<cDebugLobbyScreen::OnCreate, cDebugLobbyScreen::OnLogin> (0x594): "Login Method" with two sub-menu rows
 // that open the two account menus. Preview vtable pairs with retail AccountMenu_vtbl; ctor AccountMenu_AccountMenu, dtor
 // AccountMenu__AccountMenu (it inlines both AccountDetailsMenu destructors). cDebugLobbyScreen +0x070 (mLoginMenu).
@@ -111,7 +134,7 @@ struct AccountMenu : cMenu {
     //   AccountMenu_vtbl
     AccountDetailsMenu mCreateAccountMenu; // 0x130 [R] ctor AccountDetailsMenu_AccountDetailsMenu(this + 0x130,
                                      //       functor, "Create Account"); dtor destroys its rows
-    AccountDetailsMenu mLoginMenu;   // 0x32C [R] ctor AccountDetailsMenu_AccountDetailsMenu1(this + 0x32C, functor,
+    AccountLoginMenu mLoginMenu;     // 0x32C [R] ctor AccountDetailsMenu_AccountDetailsMenu1(this + 0x32C, functor,
                                      //       "Login"); dtor destroys its rows
     cNullMenuItem mTitleItem;        // 0x528 [R] ctor cNullMenuItem_cNullMenuItem(this + 0x528, "Login Method");
                                      //       destroyed by the dtor

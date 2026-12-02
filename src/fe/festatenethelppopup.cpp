@@ -577,6 +577,9 @@ extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
 extern "C" void cMenu_addItem(void* menu, void* item, int index);
 extern "C" char* strncat(char* dst, const char* src, int n);
 extern void* AccountDetailsMenu1_vtbl[];
+// g++'s name for ~AccountLoginMenu (fe/debuglobbymenus.h): retail's destructor of the OnLogin menu,
+// AccountDetailsMenu__AccountDetailsMenu1 (main/all_in_one_main).
+__asm__("_$_16AccountLoginMenu = AccountDetailsMenu__AccountDetailsMenu1");
 extern char str_Create_Account[];
 extern char str_Login_Name[];
 extern char str_Password[];
@@ -589,6 +592,7 @@ static inline void copyName_1DA7E8(char* dst, const char* src)
     strncat(dst, src, 0xF);
 }
 
+#if RETAIL_VTABLES
 /**
  * Constructs the debug "Login" menu: the same items as AccountDetailsMenu_AccountDetailsMenu ("Create Account" title, "Login Name", "Password",
  * an action item, "Cancel") with the Login vtable.
@@ -623,6 +627,20 @@ void* AccountDetailsMenu::AccountDetailsMenu1(void* vinfo, void* actionLabel)
     copyName_1DA7E8((char*)&mPasswordItem.Text[0], SSXApp->Password.Str);
     return ((void*)this);
 }
+#else
+/**
+ * Constructs the debug "Login" menu: the Create Account menu's rows (its "Create Account" title too, "Login Name" and
+ * "Password" pre-filled from SSXApp, the action item labelled @p actionLabel, "Cancel"), with the Login vtable, whose
+ * onCommand logs in with the typed name and password.
+ *
+ * @param screen  the owning screen (the OnLogin functor's one word); onCommand logs in through it
+ * @param actionLabel  the action item's label
+ */
+AccountLoginMenu::AccountLoginMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
+    : AccountDetailsMenu(screen, actionLabel)
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -644,6 +662,7 @@ extern char str_Create_Account[];
 extern char str_Login[];
 extern char str_Login_Method[];
 
+#if RETAIL_VTABLES
 /**
  * Constructs the debug "Login Method" menu with "Create Account" and "Login" sub-menus.
  *
@@ -672,6 +691,26 @@ extern "C" void* AccountMenu_AccountMenu(AccountMenu* self, void* createOwner, v
     cMenu_addItem(self, &self->mLoginItem, -1);
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the debug "Login Method" menu: the Create Account menu and the Login menu (their action items labelled
+ * "Create Account" and "Login"), then the "Login Method" title, a spacer of 10 and two sub-menu items opening those
+ * menus, added in that order. cDebugLobbyScreen's constructor builds it for its mLoginMenu.
+ *
+ * @param createScreen  the owning screen, for the Create Account menu (the OnCreate functor)
+ * @param loginScreen  the owning screen, for the Login menu (the OnLogin functor)
+ */
+AccountMenu::AccountMenu(cDebugLobbyScreen* const& createScreen, cDebugLobbyScreen* const& loginScreen)
+    : mCreateAccountMenu(createScreen, str_Create_Account), mLoginMenu(loginScreen, str_Login),
+      mTitleItem(str_Login_Method), mSpaceItem(10), mCreateAccountItem(&mCreateAccountMenu, str_Create_Account),
+      mLoginItem(&mLoginMenu, str_Login)
+{
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
+    addItem(&mCreateAccountItem, -1);
+    addItem(&mLoginItem, -1);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

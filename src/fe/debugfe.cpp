@@ -514,6 +514,7 @@ static inline void dtorF_17D3B0(char* sub)
     cMenu__cMenu(sub, 2);
 }
 
+#if RETAIL_VTABLES
 /**
  * Destroys the debug lobby screen: unregisters it, destroys its strings, menus and menu system, and frees it when
  * asked.
@@ -548,6 +549,16 @@ extern "C" void cDebugLobbyScreen__cDebugLobbyScreen(cDebugLobbyScreen* self, in
     if (flags & 1)
         operator_delete((int*)self);
 }
+#else
+/**
+ * Destroys the debug lobby screen: unregisters it (cDebugLobbyScreen_instance), then its strings, its menus in reverse
+ * order and its menu system go with the members.
+ */
+cDebugLobbyScreen::~cDebugLobbyScreen()
+{
+    cDebugLobbyScreen_instance = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -2771,6 +2782,7 @@ extern int cScreenKeyboard_vtbl[];
 extern int cUIScreen_vtbl[];
 extern int cUIGroup_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Constructs an on-screen keyboard (cScreenKeyboard) for a UI state, with its default options.
  *
@@ -2790,17 +2802,17 @@ extern "C" void* cScreenKeyboard_cScreenKeyboard1(cScreenKeyboard* self, cUIStat
     self->mpPrev = (cListNode*)self;
     self->mpBuffer = 0;
     self->mpScreenHeader = 0;
-    self->mVtbl = (void**)cUIScreen_vtbl;
+    VPTR_OF(cListNode, self) = (void**)cUIScreen_vtbl;
     tAttrScreen_tAttrScreen((unsigned short*)(&self->mAttrScreen));
-    cList_cList(self->mThreads);
+    cList_cList(&self->mThreads);
     self->mpKeyframeBlock = 0;
     self->mpObjectBlock = 0;
     self->mppObjectList = 0;
-    cUIThing_cUIThing(self->mRootGroup, 0, 0);
-    *(int**)(((char*)self) + 0x48) = cUIGroup_vtbl;
-    cList_cList(&self->mRootGroup[116]);
+    cUIThing_cUIThing(&self->mRootGroup, 0, 0);
+    VPTR_OF(cListNode, &self->mRootGroup) = (void**)cUIGroup_vtbl;
+    cList_cList(&self->mRootGroup.mList);
     self->mpState = parentState;
-    self->mVtbl = (void**)cScreenKeyboard_vtbl;
+    VPTR_OF(cListNode, self) = (void**)cScreenKeyboard_vtbl;
     self->mIncludeNumbers = 0;
     self->mIncludeShift = 0;
     self->mIncludeSpace = 0;
@@ -2812,6 +2824,27 @@ extern "C" void* cScreenKeyboard_cScreenKeyboard1(cScreenKeyboard* self, cUIStat
     self->mCursorPos = 0;
     return ((char*)self);
 }
+#else
+/**
+ * Constructs an on-screen keyboard for a UI state, with its default options: the cUIScreen part for @p parentState,
+ * then no numbers, shift or space keys, shift on, the first key press pending, the cursor on the "A" key, an input text
+ * of up to 45 characters, empty, and the cursor at its start. No caller of it is known.
+ *
+ * @param parentState  the owning UI state; pressKey calls its virtual slot 19 after each key press
+ */
+cScreenKeyboard::cScreenKeyboard(cUIState* parentState) : cUIScreen(parentState)
+{
+    mIncludeNumbers = 0;
+    mIncludeShift = 0;
+    mIncludeSpace = 0;
+    mShiftOn = 1;
+    mFirstKey = 1;
+    mCurrentKey = kKeyFirstLetter;
+    mMaxChars = 45;
+    mHiScoreName[0] = 0;
+    mCursorPos = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

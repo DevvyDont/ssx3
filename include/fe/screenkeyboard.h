@@ -1,5 +1,6 @@
 #ifndef FE_SCREENKEYBOARD_H
 #define FE_SCREENKEYBOARD_H
+#pragma interface
 
 // cScreenKeyboard: a debug front-end on-screen keyboard (a cUIScreen subclass): a grid of key objects with a cursor,
 // shift, an input text of up to mMaxChars characters and a password text. No retail code constructs it (no caller of
@@ -19,13 +20,13 @@
 //       0x180 to retail's 0xD4 ... 0x170 exactly.
 // Base: cUIScreen (ui/uiscreen.h, 0xD4) : cListNode (vptr at 0x8). Both ctors build the cUIScreen part inline (links,
 // cUIScreen_vtbl, tAttrScreen_tAttrScreen at 0x14, the thread cList at 0x18, cUIThing_cUIThing + cUIGroup_vtbl at 0x40,
-// its cList at 0xB4, mpState at 0xD0) and then store cScreenKeyboard_vtbl (0x0046D1A0, 4 slots: 1 dtor
-// cScreenKeyboard__cScreenKeyboard, 2-3 cListNode); the dtor runs cUIScreen__cUIScreen.
+// its cList at 0xB4, mpState at 0xD0) and then store cScreenKeyboard_vtbl (0x0046D1A0: 1 dtor
+// cScreenKeyboard__cScreenKeyboard, 2-3 cListNode, 4 onInput cScreenKeyboard_onInput); the dtor runs
+// cUIScreen__cUIScreen.
 //
-// A FLAT layout, like main/game.h: every field at its retail offset, no C++ inheritance or virtuals yet. bools are
-// ints (ee-gcc 2.95's bool is 4 bytes). The cUIScreen part uses ui/uiscreen.h's names; its two embedded objects
-// (cList mThreads, cUIGroup mRootGroup) are raw regions here so that this header does not pull in ui/uigroup.h's
-// tARGB (fe/debugfe.cpp defines its own tARGB).
+// A real class: cScreenKeyboard : cUIScreen, its own members at their retail offsets from 0xD4. bools are ints (ee-gcc
+// 2.95's bool is 4 bytes). `#pragma interface`: no unit emits the vtable; the equate after the class binds it. Retail's
+// ctors stay C copies on the PS2 (they build the cUIScreen part inline); the host build gets real ctors.
 // Evidence tags:
 //   [R] retail's constructors cScreenKeyboard_cScreenKeyboard1 / cScreenKeyboard_cScreenKeyboard;
 //   [P] the July 2003 preview's inline accessors (tools/layout_xlate.py: +0x8 from 0xCC to 0x168; cursorRight
@@ -36,33 +37,20 @@
 //   [O] SSX On Tour's DWARF (class cScreenKeyboard, cUIScreen): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
+#include "ui/uiscreen.h"
 
-struct cListNode;
 struct cUIInput;
 struct cUIState;
-struct cUIThing;
-struct tUIScreenHeader;
-struct tUIKeyframeBlock;
-struct tUIObjectBlock;
 
-struct cUIScreen;
-
-struct cScreenKeyboard {
-    // --- cUIScreen (ui/uiscreen.h, 0xD4)
-    cListNode* mpPrev;               // 0x000 [O] cListNode::mpPrev; [R] the ctors self-link it
-    cListNode* mpNext;               // 0x004 [O] cListNode::mpNext; [R] self-linked
-    void** mVtbl;                    // 0x008 [R] cUIScreen_vtbl, then cScreenKeyboard_vtbl (both ctors)
-    char* mpBuffer;                  // 0x00C [O]; [R] 0
-    tUIScreenHeader* mpScreenHeader; // 0x010 [O]; [R] 0
-    int mAttrScreen;                 // 0x014 [O] tAttrScreen (word, see ui/uiscreen.h); [R] tAttrScreen_tAttrScreen(this + 0x14)
-    char mThreads[0x1C];             // 0x018 [O] cList (ui/uiscreen.h: cList mThreads); [R] cList_cList(this + 0x18)
-    tUIKeyframeBlock* mpKeyframeBlock; // 0x034 [O]; [R] 0
-    tUIObjectBlock* mpObjectBlock;   // 0x038 [O]; [R] 0
-    cUIThing** mppObjectList;        // 0x03C [O]; [R] 0
-    char mRootGroup[0x90];           // 0x040 [O] cUIGroup (ui/uiscreen.h: cUIGroup mRootGroup); [R] cUIThing_cUIThing(this +
-                                     //       0x40), cUIGroup_vtbl at 0x48, cList_cList(this + 0xB4)
-    cUIState* mpState;               // 0x0D0 [O]; [R] the ctor's state argument (cScreenKeyboard_cScreenKeyboard1), 0 (the default ctor);
-                                     //       [U] pressKey calls its virtual slot 19 after each key press
+struct cScreenKeyboard : public cUIScreen {
+    // inherited from cUIScreen (ui/uiscreen.h, 0x000-0x0D3): the list node mpPrev / mpNext ([R] the ctors self-link
+    //   it), the vptr 0x008 ([R] cUIScreen_vtbl, then cScreenKeyboard_vtbl (both ctors)), mpBuffer / mpScreenHeader /
+    //   mpKeyframeBlock / mpObjectBlock / mppObjectList ([R] 0), mAttrScreen ([R] tAttrScreen_tAttrScreen(this +
+    //   0x14)), mThreads ([R] cList_cList(this + 0x18)), mRootGroup ([R] cUIThing_cUIThing(this + 0x40),
+    //   cUIGroup_vtbl at 0x48, cList_cList(this + 0xB4)) and mpState ([R] the ctor's state argument
+    //   (cScreenKeyboard_cScreenKeyboard1), 0 (the default ctor); [U] pressKey calls its virtual slot 19 after each
+    //   key press)
     // --- cScreenKeyboard
     int mMaxChars;                   // 0x0D4 [O][P] (preview 0xCC, cursorRight); [R] 45; [U] cursorRight / pressKey cap
                                      //       the cursor with it
@@ -90,6 +78,13 @@ struct cScreenKeyboard {
         kNumKeys = 40
     };
 
+#if !RETAIL_VTABLES
+    // Host build: the constructors (retail's cScreenKeyboard_cScreenKeyboard1 / cScreenKeyboard_cScreenKeyboard stay C
+    // copies on the PS2). The destructor is implicit: retail's cScreenKeyboard__cScreenKeyboard only runs cUIScreen's.
+    cScreenKeyboard(cUIState* parentState) __asm__("cScreenKeyboard_cScreenKeyboard1");
+    cScreenKeyboard() __asm__("cScreenKeyboard_cScreenKeyboard");
+#endif /* !RETAIL_VTABLES */
+
     // Methods bound to their retail symbols by asm labels.
     void setInputText(const char* text) __asm__("cScreenKeyboard_setInputText");
     void kbMoveLeft() __asm__("cScreenKeyboard_kbMoveLeft");
@@ -108,21 +103,9 @@ struct cScreenKeyboard {
     void cursorRight() __asm__("cScreenKeyboard_cursorRight");
     void cursorLeft() __asm__("cScreenKeyboard_cursorLeft");
     void pressKey() __asm__("cScreenKeyboard_pressKey");
-    bool onInput(const cUIInput* pInput) __asm__("cScreenKeyboard_onInput");
+    virtual bool onInput(const cUIInput* pInput) __asm__("cScreenKeyboard_onInput");   // 4 (cUIScreen's)
 };
 
-CHECK_OFFSET(cScreenKeyboard, mpPrev, 0x000);
-CHECK_OFFSET(cScreenKeyboard, mpNext, 0x004);
-CHECK_OFFSET(cScreenKeyboard, mVtbl, 0x008);
-CHECK_OFFSET(cScreenKeyboard, mpBuffer, 0x00C);
-CHECK_OFFSET(cScreenKeyboard, mpScreenHeader, 0x010);
-CHECK_OFFSET(cScreenKeyboard, mAttrScreen, 0x014);
-CHECK_OFFSET(cScreenKeyboard, mThreads, 0x018);
-CHECK_OFFSET(cScreenKeyboard, mpKeyframeBlock, 0x034);
-CHECK_OFFSET(cScreenKeyboard, mpObjectBlock, 0x038);
-CHECK_OFFSET(cScreenKeyboard, mppObjectList, 0x03C);
-CHECK_OFFSET(cScreenKeyboard, mRootGroup, 0x040);
-CHECK_OFFSET(cScreenKeyboard, mpState, 0x0D0);
 CHECK_OFFSET(cScreenKeyboard, mMaxChars, 0x0D4);
 CHECK_OFFSET(cScreenKeyboard, mIncludeNumbers, 0x0D8);
 CHECK_OFFSET(cScreenKeyboard, mIncludeShift, 0x0DC);
@@ -134,5 +117,6 @@ CHECK_OFFSET(cScreenKeyboard, mPasswordText, 0x12C);
 CHECK_OFFSET(cScreenKeyboard, mCursorPos, 0x16C);
 CHECK_OFFSET(cScreenKeyboard, mCurrentKey, 0x170);
 CHECK_SIZE(cScreenKeyboard, 0x174);
+RETAIL_VTABLE_ALIAS("_vt$15cScreenKeyboard", "cScreenKeyboard_vtbl")
 
 #endif /* FE_SCREENKEYBOARD_H */
