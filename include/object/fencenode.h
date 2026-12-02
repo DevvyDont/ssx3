@@ -115,6 +115,12 @@ struct cFenceNode : public cInstanceNode {
     // The replay constructor; its definition is still the C function cFenceNode_cFenceNode (FenceData.InstId = -1
     // is stored at member-init time, before the vptr, which a constructor body cannot reproduce)
     cFenceNode(int bucket, cBxReplayFrame* stream) __asm__("cFenceNode_cFenceNode");
+#if !RETAIL_VTABLES
+    // Host build: the constructors of a hit fence and of a pushed neighbour; retail has only their out-of-line
+    // forms cFenceNode1 and cFenceNode_cFenceNode2 (a C function).
+    cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info);
+    cFenceNode(int bucket, void* obj, tMakeFenceData* desc, int flag, float dt);
+#endif
     void makeNeighbour(tInstanceRecord* obj, int flag) __asm__("cFenceNode_makeNeighbour");
     void neighbourCollide(int on, float dt) __asm__("cFenceNode_neighbourCollide");
     void updateGrid() __asm__("cFenceNode_updateGrid");

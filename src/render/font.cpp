@@ -2943,7 +2943,11 @@ extern char cGarbageMan_vtbl[];
  */
 extern "C" void cGarbageMan__cGarbageMan(cGarbageMan* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cGarbageMan, self) = (void**)cGarbageMan_vtbl;
+#else
+    self->cGarbageMan::~cGarbageMan();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -4990,7 +4994,11 @@ extern char cVisualEffect_vtbl[];
  */
 extern "C" void cVisualEffect__cVisualEffect_2(cVisualEffect* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void**)self = cVisualEffect_vtbl;
+#else
+    self->cVisualEffect::~cVisualEffect();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -6392,8 +6400,12 @@ extern void* cTube_vtbl[];
  */
 extern "C" cTube* cTube_cTube(cTube* self)
 {
+#if RETAIL_VTABLES
     VPTR_AT(self, 0) = cTube_vtbl;
     return self;
+#else
+    return new (self) cTube;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -6412,7 +6424,11 @@ extern "C" void cTube_destroy(cTube* self, int flags) __asm__("_$_5cTube");
  */
 extern "C" void cTube_destroy(cTube* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_AT(self, 0) = (void**)cVisualEffect_vtbl;
+#else
+    self->cTube::~cTube();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

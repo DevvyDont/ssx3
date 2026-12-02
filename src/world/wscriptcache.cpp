@@ -931,7 +931,11 @@ void operator_delete(int*);
  */
 extern "C" void cChunkResolve__cChunkResolve(cChunkResolve* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cChunkResolve, self) = cChunkResolve_vtbl;
+#else
+    self->cChunkResolve::~cChunkResolve();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

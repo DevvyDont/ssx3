@@ -63,6 +63,7 @@
 #include "object/rollermodifier.h"
 #include "render/ps2graphicsman.h"
 #include "object/instancenode.h"
+#include "placementnew.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -3425,7 +3426,11 @@ void operator_delete(int*);
  */
 extern "C" void cTransformModifier__cTransformModifier(cTransformModifier* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cTransformModifier_vtbl;
+#else
+    self->cTransformModifier::~cTransformModifier();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3776,9 +3781,13 @@ extern void* cPhysicsModifier_vtbl[];
  */
 void * cPhysicsModifier::cPhysicsModifier1()
 {
+#if RETAIL_VTABLES
     VPTR_OF(cPhysicsModifier, this) = cPhysicsModifier_vtbl;
     Active = 1;
     return ((void*)this);
+#else
+    return new (this) cPhysicsModifier;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3795,7 +3804,11 @@ void operator_delete(int*);
  */
 extern "C" void cPhysicsModifier__cPhysicsModifier(cPhysicsModifier* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cPhysicsModifier, self) = cPhysicsModifier_vtbl;
+#else
+    self->cPhysicsModifier::~cPhysicsModifier();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3887,8 +3900,12 @@ extern void* cEffectLink_vtbl[];
  */
 extern "C" void cEffectLink__cEffectLink(cEffectLink* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cEffectLink, self) = cEffectLink_vtbl;
     cEffectLink_unlink(self);
+#else
+    self->cEffectLink::~cEffectLink();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -4051,6 +4068,7 @@ extern "C" void cRailLink_unlink(void* self);
 void operator_delete(int*);
 extern void* cRailLink_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Destroys a rail link: restores its vtable at +0x8, unlinks it from its list, then frees it when asked to.
  *
@@ -4066,6 +4084,15 @@ extern "C" void cRailLink__cRailLink(cRailLink* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a rail link: unlinks it from its list (cRailLink_unlink joins its neighbours and clears its links).
+ */
+cRailLink::~cRailLink()
+{
+    cRailLink_unlink(this);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -4622,9 +4649,13 @@ extern "C" void cAnimFrame_init(void*);
  */
 void* cAnimFrame::cAnimFrame1()
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
     cAnimFrame_init(this);
     return ((void*)this);
+#else
+    return new (this) cAnimFrame;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -4641,7 +4672,11 @@ void operator_delete(int*);
  */
 extern "C" void cAnimFrame__cAnimFrame(cAnimFrame* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, self) = cAnimFrame_vtbl;
+#else
+    self->cAnimFrame::~cAnimFrame();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -4685,11 +4720,15 @@ extern "C" void cMeshAnimFrame_init(cMeshAnimFrame*);
  */
 void* cMeshAnimFrame::cMeshAnimFrame1()
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
     cAnimFrame_init(this);
     VPTR_OF(cAnimFrame, this) = cMeshAnimFrame_vtbl;
     init();
     return ((void*)this);
+#else
+    return new (this) cMeshAnimFrame;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -4746,10 +4785,14 @@ extern "C" void cAnimFrame_init(void*);
  */
 void* cCamAnimFrame::cCamAnimFrame1()
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAnimFrame, this) = cAnimFrame_vtbl;
     cAnimFrame_init(this);
     VPTR_OF(cAnimFrame, this) = cCamAnimFrame_vtbl;
     return ((void*)this);
+#else
+    return new (this) cCamAnimFrame;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -5398,7 +5441,11 @@ void operator_delete(int*);
  */
 extern "C" void cPositionModifier__cPositionModifier(cPositionModifier* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cTransformModifier_vtbl;
+#else
+    self->cPositionModifier::~cPositionModifier();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

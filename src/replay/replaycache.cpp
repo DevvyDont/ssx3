@@ -1725,7 +1725,11 @@ extern void* cReplayFramePtr_vtbl[];
  */
 extern "C" void cReplayFramePtr__cReplayFramePtr(cReplayFramePtr* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void**)self = cReplayFramePtr_vtbl;
+#else
+    self->cReplayFramePtr::~cReplayFramePtr();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1867,7 +1871,11 @@ extern void* cReplayFramePtr_vtbl[];
  */
 extern "C" void cReplayFrame__cReplayFrame(cReplayFrame* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void**)self = cReplayFramePtr_vtbl;
+#else
+    self->cReplayFrame::~cReplayFrame();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }

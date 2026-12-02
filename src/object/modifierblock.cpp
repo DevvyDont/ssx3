@@ -17,6 +17,7 @@
 #include "replay/bxreplayframe.h"
 #include "object/transformmodifier.h"
 #include "render/graphicsman.h"
+#include "placementnew.h"
 
 
 extern void* cEffectLink_vtbl[16];
@@ -25,6 +26,7 @@ extern void* cRailLink_vtbl[16];
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_tModifierBlock__FP14tModifierBlock);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 /**
  * Constructs an empty modifier block.
  *
@@ -47,7 +49,34 @@ tModifierBlock* tModifierBlock_tModifierBlock(tModifierBlock* self)
     self->Physics = 0;
     return self;
 }
+#else
+/**
+ * Constructs an empty modifier block: no root transform, UV scroll, texture flip or physics modifier, and empty
+ * effect and rail lists (the Effect head's constructor clears its links; the Rail head's are cleared here).
+ */
+tModifierBlock::tModifierBlock()
+{
+    Rail.Next = 0;
+    Rail.Prev = 0;
+    RootTransform = 0;
+    UVScroll = 0;
+    TexFlip = 0;
+    Physics = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cMoveNode's modifier block).
+ *
+ * @param self  the memory to build the block in
+ * @return the block (@p self)
+ */
+tModifierBlock* tModifierBlock_tModifierBlock(tModifierBlock* self)
+{
+    return new (self) tModifierBlock;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock__tModifierBlock);
@@ -62,6 +91,7 @@ extern "C" void cRailLink_unlink(void* self);
 extern "C" void cEffectLink_unlink(void* self);
 void operator_delete(int* ptr);
 
+#if RETAIL_VTABLES
 /**
  * Destroys a modifier block and everything it owns.
  *
@@ -86,7 +116,38 @@ extern "C" void tModifierBlock__tModifierBlock(tModifierBlock* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a modifier block and everything it owns: the root transform, UV scroll, texture flip and physics
+ * modifiers, every effect link and every rail link (remRailModifier with every id bit set). The Rail and Effect
+ * list heads then unlink themselves in their destructors.
+ */
+tModifierBlock::~tModifierBlock()
+{
+    remTransformModifier();
+    remUVScrollModifier();
+    remTexFlipModifier();
+    remPhysicsModifier();
+    remEffectModifier();
+    remRailModifier(0xFFFFFFFF);
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C caller (cMoveNode's
+ * destructor).
+ *
+ * @param flags  g++ destructor flags; bit 0 frees the object
+ */
+extern "C" void tModifierBlock__tModifierBlock(tModifierBlock* self, int flags)
+{
+    self->tModifierBlock::~tModifierBlock();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_getBoundBox);
@@ -894,6 +955,7 @@ extern void* cSkyBox_vtbl[];
 //100%
 INCLUDE_ASM("object/modifierblock", cSkyBox_cSkyBox__FPv);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 /**
  * Constructs the sky box: no section and no sky instance yet.
  *
@@ -912,7 +974,27 @@ void* cSkyBox_cSkyBox(void* vself)
     self->m_pInstanceSky = 0;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the sky box: no section (-1) and no sky instance yet; cObjNode's constructor clears the list links.
+ */
+cSkyBox::cSkyBox() : m_iSectionID(-1), m_pInstanceSky(0)
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cGame_load's sky box).
+ *
+ * @param vself  the memory to build the sky box in
+ * @return the sky box (@p vself)
+ */
+void* cSkyBox_cSkyBox(void* vself)
+{
+    return new (vself) cSkyBox;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/modifierblock", _$_7cSkyBox);

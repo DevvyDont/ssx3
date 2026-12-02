@@ -20,6 +20,7 @@
 #include "replay/bxreplayframe.h"
 #include "object/instancenode.h"
 #include "render/ps2graphicsman.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("object/flagset", cFlagSet_CreateMesh);
@@ -862,6 +863,7 @@ extern "C" void cFenceNode_makeNeighbour(cFenceNode* self, tInstanceRecord* obj,
  */
 cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info)
 {
+#if RETAIL_VTABLES
     float force;
     cInstanceNode_cInstanceNode1((this), bucket, 9, pInst);
     FenceData.InstId = 0xFFFFFFFF;
@@ -890,8 +892,51 @@ cFenceNode* cFenceNode::cFenceNode1(int bucket, void* pInst, tMakeFenceData* tda
     if ((char*)PrevInstance != 0)
         makeNeighbour((tInstanceRecord*)PrevInstance, 0);
     return (this);
+#else
+    return new (this) cFenceNode(bucket, pInst, tdata, info);
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: the constructor retail's cFenceNode1 is the out-of-line form of. A fence node for a fence instance that
+ * was hit: the make-data with no instance id, no force, the grid built and no propagation delay; the starting force
+ * is 0.001 * the hit speed * the hit direction dotted with the fence's normalised x axis (with a grid mesh) or with
+ * the reflection (without one); it is applied and passed on to the neighbouring fences.
+ *
+ * @param bucket  update bucket the node joins
+ * @param pInst  fence instance record
+ * @param tdata  fence make-data (InstId, Type, Flexibility)
+ * @param info  intersect info of the hit
+ */
+cFenceNode::cFenceNode(int bucket, void* pInst, tMakeFenceData* tdata, tCollideInfo* info)
+    : cInstanceNode(bucket, ATYPE_FENCE, (tInstanceRecord*)pInst)
+{
+    float force;
+    FenceData = *tdata;
+    ForceMax = 0.0f;
+    Force = 0.0f;
+    ForceStep = 0.0f;
+    FenceData.InstId = 0xFFFFFFFF;
+    setupFence();
+    NextPropTime = 0;
+    PrevPropTime = 0;
+    if (GridMesh != 0) {
+        t4Vector dir = Vec4Normalize(MulMat_C8E8((sMat_C8E8*)(&Instance->m_fmTransform), &t4vect_XAxis));
+        float speed = AbsF(info->Vel);
+        force = Vec4Dot(dir, info->Direct);
+        force = speed * (force * 0.0010000000474974513f);
+    } else {
+        force = Vec4Dot(info->Reflect, info->Direct);
+        force = force * 0.0010000000474974513f * AbsF(info->Vel);
+    }
+    setForce(force);
+    if (NextInstance != 0)
+        makeNeighbour(NextInstance, 1);
+    if (PrevInstance != 0)
+        makeNeighbour(PrevInstance, 0);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/flagset", cFenceNode_cFenceNode2);
@@ -904,6 +949,7 @@ extern void* cFenceNode_vtbl[];
 // PORT: the unit declares this as void (callers ignore the result); bound by asm label.
 extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
                                                   int flag, float dt) __asm__("cFenceNode_cFenceNode2");
+#if RETAIL_VTABLES
 /**
  * Constructs a fence node for a neighbouring fence instance that a swinging fence pushes.
  *
@@ -936,7 +982,49 @@ extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket,
     self->PrevPropTime = 4;
     return self;
 }
+#else
+/**
+ * Constructs a fence node for a neighbouring fence instance that a swinging fence pushes: the make-data with no
+ * instance id, no force, the grid built, the force @p dt applied, and both propagation delays 4.
+ *
+ * @param bucket  update bucket the node joins
+ * @param obj  fence instance record
+ * @param desc  fence make-data copied from the pushing fence
+ * @param flag  whether this is the next (1) or previous (0) neighbour; unused
+ * @param dt  force to start with
+ */
+cFenceNode::cFenceNode(int bucket, void* obj, tMakeFenceData* desc, int flag, float dt)
+    : cInstanceNode(bucket, ATYPE_FENCE, (tInstanceRecord*)obj)
+{
+    FenceData = *desc;
+    ForceMax = 0.0f;
+    Force = 0.0f;
+    ForceStep = 0.0f;
+    FenceData.InstId = 0xFFFFFFFF;
+    setupFence();
+    setForce(dt);
+    NextPropTime = 4;
+    PrevPropTime = 4;
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (makeNeighbour).
+ *
+ * @param bucket  update bucket the node joins
+ * @param obj  fence instance record
+ * @param desc  fence make-data copied from the pushing fence
+ * @param flag  whether this is the next (1) or previous (0) neighbour; unused
+ * @param dt  force to start with
+ * @return the fence node (@p self)
+ */
+extern "C" cFenceNode* cFenceNode_cFenceNode2_ctor(cFenceNode* self, int bucket, void* obj, tMakeFenceData* desc,
+                                                  int flag, float dt)
+{
+    return new (self) cFenceNode(bucket, obj, desc, flag, dt);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/flagset", _$_10cFenceNode);
@@ -975,6 +1063,7 @@ struct sFlagElem_CBE8 {
     void* operator new[](unsigned int, void* p) { return p; }
 };
 
+#if RETAIL_VTABLES
 /**
  * Recreates a swinging fence node from a replay frame: the instance-node part, its 0x24-byte swing state and
  * its mesh.
@@ -993,6 +1082,21 @@ extern "C" void* cFenceNode_cFenceNode(cFenceNode* self, void* bucket, cBxReplay
     self->setupFence();
     return ((void*)self);
 }
+#else
+/**
+ * Recreates a swinging fence node from a replay frame: the instance-node part, its 0x24-byte swing state (from
+ * FenceData on, 36 bytes) and its mesh.
+ *
+ * @param bucket  the bucket the node belongs to
+ * @param stream  the replay frame (On Tour cBxReplayFrame* data)
+ */
+cFenceNode::cFenceNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket, stream)
+{
+    FenceData.InstId = 0xFFFFFFFF;
+    stream->read((char*)&FenceData, 36);
+    setupFence();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name

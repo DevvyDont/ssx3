@@ -3,6 +3,7 @@
 #include "object/movenode.h"
 #include "object/objnode.h"
 #include "object/bucketman.h"
+#include "placementnew.h"
 
 
 //100%
@@ -20,6 +21,7 @@ struct tBucketHeaderNew {
     int Storage[sizeof(tBucketHeader) / sizeof(int)];
     tBucketHeaderNew()
     {
+#if RETAIL_VTABLES
         tBucketHeader* bucket = (tBucketHeader*)Storage;
         VPTR_OF(cObjNode, &bucket->Head) = (void**)cObjNode_vtbl;
         bucket->Head.Next = 0;
@@ -33,6 +35,9 @@ struct tBucketHeaderNew {
         VPTR_OF(cObjNode, &bucket->AddTail) = (void**)cObjNode_vtbl;
         bucket->AddTail.Next = 0;
         bucket->AddTail.Prev = 0;
+#else
+        new (Storage) tBucketHeader;
+#endif /* RETAIL_VTABLES */
     }
     ~tBucketHeaderNew() {}
 };

@@ -3287,7 +3287,11 @@ extern void* cPadDevice_vtbl[];
  */
 extern "C" void cPadDevice__cPadDevice(cPadDevice* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cPadDevice, self) = cPadDevice_vtbl;
+#else
+    self->cPadDevice::~cPadDevice();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

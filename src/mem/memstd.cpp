@@ -2937,7 +2937,11 @@ void operator_delete(int*);
  */
 extern "C" void VIDEO_DRIVER__VIDEO_DRIVER(RCMP_VIDEO_DRIVER* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(RCMP_VIDEO_DRIVER, self) = RCMP_VIDEO_DRIVER_vtbl;
+#else
+    self->RCMP::VIDEO_DRIVER::~VIDEO_DRIVER();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3111,6 +3115,7 @@ extern void* cCommChannel_vtbl[];
 //100%
 INCLUDE_ASM("mem/memstd", cCommChannel_cCommChannel__FPv);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 /**
  * Constructs a comm channel: clears mChannelOpen and mError and installs cCommChannel_vtbl in its vptr.
  *
@@ -3125,13 +3130,34 @@ void* cCommChannel_cCommChannel(void* vself)
     self->mError = zero;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs a comm channel: closed, with no error.
+ */
+cCommChannel::cCommChannel() : mChannelOpen(0), mError(0)
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cDSockChannel's constructor in seg_156860).
+ *
+ * @param vself  the memory to build the channel in
+ * @return the channel (@p vself)
+ */
+void* cCommChannel_cCommChannel(void* vself)
+{
+    return new (vself) cCommChannel;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("mem/memstd", cCommChannel__cCommChannel);
 #ifdef SKIP_ASM
 void operator_delete(int*);
 
+#if RETAIL_VTABLES
 /**
  * Destroys a comm channel: restores cCommChannel's vtable, then frees the object when asked to.
  *
@@ -3144,7 +3170,30 @@ extern "C" void cCommChannel__cCommChannel(cCommChannel* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a comm channel; it owns nothing.
+ */
+cCommChannel::~cCommChannel()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C caller (cDSockChannel's
+ * destructor in seg_156860).
+ *
+ * @param flags  g++ destructor flags; bit 0 frees the object
+ */
+extern "C" void cCommChannel__cCommChannel(cCommChannel* self, int flags)
+{
+    self->cCommChannel::~cCommChannel();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("mem/memstd", cCommChannel_channelOpen__FPv);

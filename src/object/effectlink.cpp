@@ -12,6 +12,7 @@
 #include "object/effectlink.h"
 #include "replay/bxreplayframe.h"
 #include "ui/uithing.h"
+#include "placementnew.h"
 extern "C" void* cEffectModifier_cEffectModifier1(cEffectModifier* p, cBxReplayFrame* obj);
 
 struct sEffectLinkView {  // this unit's view of cEffectLink (object/effectlink.h); typed members schedule differently
@@ -401,6 +402,7 @@ struct t4VectorXYZW : t4Vector {
 cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tParticleData* particleDesc, int owner,
                                                                               int bone, t4Vector* pos)
 {
+#if RETAIL_VTABLES
     cEffectModifier_cEffectModifier((cEffectModifier*)this, owner);
     VPTR_OF(cEffectLink, this) = cDynamicParticleModifier_vtbl;
     cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(((char*)&Emitter));
@@ -418,8 +420,43 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
     cDynamicParticleModifier_DynamicParticleCount++;
     Complete = 0;
     return (this);
+#else
+    return new (this) cDynamicParticleModifier(particleDesc, owner, bone, pos);
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: the constructor retail's cDynamicParticleModifier1 is the out-of-line form of. An effect modifier for
+ * the owner instance; the particle data is kept (owned) and its start velocity moved into InitVel (w 0), the emitter
+ * set up from it with a random seed, the position taken from the mesh's matrix, and the dynamic particle count
+ * raised.
+ *
+ * @param particleDesc  the particle data (owned from now on)
+ * @param owner  the instance the effect is attached to
+ * @param bone  the mesh the effect follows
+ * @param pos  the offset from that mesh
+ */
+cDynamicParticleModifier::cDynamicParticleModifier(tParticleData* particleDesc, int owner, int bone, t4Vector* pos)
+    : cEffectModifier((tInstanceRecord*)owner)
+{
+    ParticleData = particleDesc;
+    Mesh = bone;
+    Offset = *pos;
+    InitVel.x = particleDesc->VelX;
+    InitVel.y = particleDesc->VelY;
+    InitVel.z = particleDesc->VelZ;
+    InitVel.w = 0.0f;
+    Fade = 0;
+    particleDesc->VelX = 0.0f;
+    particleDesc->VelY = 0.0f;
+    particleDesc->VelZ = 0.0f;
+    Emitter.setupEmitter(ParticleData, -1.0f);
+    updatePosition();
+    cDynamicParticleModifier_DynamicParticleCount++;
+    Complete = 0;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_cDynamicParticleModifier);
@@ -427,6 +464,7 @@ INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_cDynamicParticleModifi
 void* operator_new1(int size);
 
 
+#if RETAIL_VTABLES
 /**
  * Rebuilds a dynamic (moving) particle effect from a replay frame (On Tour cDynamicParticleModifier(cBxReplayFrame*
  * data)).
@@ -464,6 +502,30 @@ extern "C" cDynamicParticleModifier* cDynamicParticleModifier_cDynamicParticleMo
     cDynamicParticleModifier_DynamicParticleCount++;
     return (self);
 }
+#else
+/**
+ * Rebuilds a dynamic (moving) particle effect from a replay frame (On Tour cDynamicParticleModifier(cBxReplayFrame*
+ * data)): the effect modifier part, then the 80-byte state block from Mesh on. An effect that is not Complete gets
+ * new particle data (216 bytes) from the stream, its emitter set up from it with a random seed, the emitter's own
+ * replay state and one 1/60 s step at Pos / Vel; a Complete one gets none. Raises the dynamic particle count.
+ *
+ * @param stream  the replay frame to read from (On Tour data)
+ */
+cDynamicParticleModifier::cDynamicParticleModifier(cBxReplayFrame* stream) : cEffectModifier(stream)
+{
+    stream->read((char*)&Mesh, 80);
+    if (Complete == 0) {
+        ParticleData = (tParticleData*)operator_new1(216);
+        stream->read((char*)ParticleData, 216);
+        Emitter.setupEmitter(ParticleData, -1.0f);
+        Emitter.readFromReplayFrame(stream);
+        Emitter.updateBASE(&Pos, &Vel, 1, 0.01666666753590107f);
+    } else {
+        ParticleData = 0;
+    }
+    cDynamicParticleModifier_DynamicParticleCount++;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

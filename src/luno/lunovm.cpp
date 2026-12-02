@@ -1222,6 +1222,7 @@ void luno::cLunoTable::set(const luno_cLunoVar& index, const luno_cLunoVar& valu
         // On Tour's cLunoTableEntry(index, value), inlined as retail does: nil members and the vptr, the two
         // assignments, then Next. Written as a real `new` with an inline ctor, g++ keeps the allocation and the ctor's
         // this in two registers (one more saved register), so the construction stays spelled out.
+#if RETAIL_VTABLES
         luno_cLunoTableEntry* entry =
             (luno_cLunoTableEntry*)operator new(sizeof(luno_cLunoTableEntry), str_cLunoTableEntry, 0x20000000, 0);
         entry->Value.Type = 0;
@@ -1229,6 +1230,9 @@ void luno::cLunoTable::set(const luno_cLunoVar& index, const luno_cLunoVar& valu
         VPTR_OF(luno_cLunoTableEntry, entry) = luno_cLunoTableEntry_vtbl;
         entry->Index.Type = 0;
         entry->Index.Data.Int = 0;
+#else
+        luno_cLunoTableEntry* entry = new (str_cLunoTableEntry, 0x20000000, 0) luno_cLunoTableEntry;
+#endif /* RETAIL_VTABLES */
         LUNO_ASSIGN_SET(entry->Index, &index)
         LUNO_ASSIGN_SET(entry->Value, &value)
         entry->Next = 0;

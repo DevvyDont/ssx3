@@ -285,7 +285,11 @@ void operator_delete(int* ptr);
  */
 extern "C" void tWorldPainterQuery__tWorldPainterQuery(tWorldPainterQuery* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(tWorldPainterQuery, self) = tWorldPainterQuery_vtbl;
+#else
+    self->tWorldPainterQuery::~tWorldPainterQuery();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

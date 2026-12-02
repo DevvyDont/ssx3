@@ -85,6 +85,12 @@ struct tModifierBlock {
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("tModifierBlock_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("tModifierBlock_readFromReplayFrame");
     void setBoundBox(void* box) __asm__("tModifierBlock_setBoundBox__FP14tModifierBlock");
+#if !RETAIL_VTABLES
+    // Host build: the constructor and destructor; the PS2 build keeps retail's tModifierBlock_tModifierBlock and
+    // tModifierBlock__tModifierBlock as C functions.
+    tModifierBlock();
+    ~tModifierBlock();
+#endif
 };
 
 CHECK_OFFSET(tModifierBlock, RootTransform, 0x00);

@@ -48,6 +48,10 @@ struct cSkyBox : public cObjNode {
     void setSection(int id) __asm__("cSkyBox_setSection");
     int reset() __asm__("cSkyBox_reset__FPv");
     virtual void render() __asm__("cSkyBox_render");
+#if !RETAIL_VTABLES
+    // Host build: the constructor; the PS2 build keeps retail's cSkyBox_cSkyBox__FPv as a C function.
+    cSkyBox();
+#endif
 };
 
 CHECK_OFFSET(cSkyBox, m_iSectionID, 0x10);
