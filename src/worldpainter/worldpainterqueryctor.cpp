@@ -133,22 +133,11 @@ extern int cWorldPainterMan_m_iCurrSection;
 
 struct sHit_0778 {
     unsigned int key;
-    float* data;
+    tWPData* data;
 };
 
 // PORT: cWorldPainterQuery_lookupRegion takes (self, list); this caller also passes the query point in $f12/$f13.
 extern "C" sHit_0778* cWorldPainterQuery_lookupRegion_q(void* self, void* list, float x, float z) __asm__("cWorldPainterQuery_lookupRegion");
-
-struct sOutVt_0778 {
-    short delta;
-    short index;
-    void* fn;
-};
-
-typedef void (*tEnd_0778)(void*);
-typedef int (*tTest_0778)(void*, float*);
-typedef void (*tSet_0778)(void*, float*, float);
-
 
 struct sLayer_0778 {
     char pad_0x0[0x4];
@@ -169,9 +158,9 @@ static inline void end_0778(tWPInGameData* o)
     o->setDefaults();
 }
 
-static inline void set_0778(tWPInGameData* o, float* d, float v)
+static inline void set_0778(tWPInGameData* o, tWPData* d, float v)
 {
-    o->blend((const tWPData*)d, v);
+    o->blend(d, v);
 }
 
 /**
@@ -221,9 +210,7 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
         if (hit->key != ((*(unsigned int*)&m_regionType) >> 8)) {
             return (m_data);
         }
-        if (((tTest_0778)((sOutVt_0778*)VPTR_OF(tWPInGameData,
-                (m_data)))[68].fn)((char*)(m_data) + ((sOutVt_0778*)VPTR_OF(tWPInGameData, (m_data)))[68].delta,
-                hit->data)) {
+        if (m_data->isEqual(hit->data)) {
             m_data->m_wpTravelDistance = 0.0f;
         }
         if (first) {
@@ -233,12 +220,12 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
         }
         if (blend == -99999.0f) {
             blend = 0.0f;
-            float layerValue = *hit->data;
+            float layerValue = hit->data->m_blendData;
             if (blend <= layerValue && layerValue <= m_data->m_wpTravelDistance) {
                 set_0778((m_data), hit->data, 1.0f);
                 m_data->m_wpTravelDistance = blend;
             } else {
-                set_0778((m_data), hit->data, -*hit->data);
+                set_0778((m_data), hit->data, -hit->data->m_blendData);
             }
         } else {
             set_0778((m_data), hit->data, blend);

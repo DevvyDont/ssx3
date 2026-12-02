@@ -756,23 +756,6 @@ INCLUDE_ASM("object/modifierblock", tModifierBlock_writeToReplayFrame);
 extern "C" void cTexFlipModifier_writeToReplayFrame(void* self, void* stream);
 extern "C" void cUVScrollModifier_writeToReplayFrame(void* self, void* stream);
 
-struct sVE_353448 { short delta; short index; int (*fn)(void*); };
-struct sVEv_353448 { short delta; short index; void (*fn)(void*, void*); };
-
-
-
-static inline int VCall0_353448(char* o, int voff, int slot)
-{
-    sVE_353448* e = &(*(sVE_353448**)(o + voff))[slot];
-    return e->fn(vthis(o, *e));
-}
-
-static inline void VCall1_353448(char* o, int voff, int slot, void* arg)
-{
-    sVEv_353448* e = &(*(sVEv_353448**)(o + voff))[slot];
-    e->fn(vthis(o, *e), arg);
-}
-
 /**
  * Writes a modifier block to a replay frame: a header saying which modifiers it has, then each modifier.
  *
@@ -794,10 +777,10 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
     for (int i = 0; i < 32; i++) {
         info.EffectType[i] = 0;
     }
-    char* transformModifier = (char*)RootTransform;
+    cTransformModifier* transformModifier = RootTransform;
     if (transformModifier != 0) {
         info.Flags |= 1;
-        info.TransformType = VCall0_353448(transformModifier, 0, 26);
+        info.TransformType = transformModifier->getTransformType();
     }
     if (UVScroll != 0) {
         info.Flags |= 2;
@@ -805,13 +788,13 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
     if (TexFlip != 0) {
         info.Flags |= 4;
     }
-    char* oC = (char*)Physics;
-    if (oC != 0) {
+    cPhysicsModifier* physics = Physics;
+    if (physics != 0) {
         info.Flags |= 8;
-        info.PhysicsType = VCall0_353448(oC, 4, 5);
+        info.PhysicsType = physics->getPhysicsType();
     }
     for (cEffectLink* link = Effect.Next; link; link = link->Next) {
-        info.EffectType[info.NumEffects++] = VCall0_353448((char*)link, 8, 2);
+        info.EffectType[info.NumEffects++] = link->getType();
     }
     if (info.NumEffects > 0) {
         info.Flags |= 0x10;
@@ -825,9 +808,9 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
     {
         stream->write((const char*)&info, 52);
     }
-    char* w0 = (char*)RootTransform;
-    if (w0 != 0) {
-        VCall1_353448(w0, 0, 27, stream);
+    cTransformModifier* transform = RootTransform;
+    if (transform != 0) {
+        transform->writeToReplayFrame(stream);
     }
     if (UVScroll != 0) {
         cUVScrollModifier_writeToReplayFrame(UVScroll, stream);
@@ -835,18 +818,18 @@ void tModifierBlock::writeToReplayFrame(cBxReplayFrame* stream)
     if (TexFlip != 0) {
         cTexFlipModifier_writeToReplayFrame(TexFlip, stream);
     }
-    char* wC = (char*)Physics;
-    if (wC != 0) {
-        VCall1_353448(wC, 4, 6, stream);
+    cPhysicsModifier* physicsOut = Physics;
+    if (physicsOut != 0) {
+        physicsOut->writeToReplayFrame(stream);
     }
     if (info.NumEffects > 0) {
         for (cEffectLink* link = Effect.Next; link; link = link->Next) {
-            VCall1_353448((char*)link, 8, 4, stream);
+            link->writeToReplayFrame(stream);
         }
     }
     if (info.NumRails > 0) {
         for (cRailLink* link = Rail.Next; link; link = link->Next) {
-            VCall1_353448((char*)link, 8, 2, stream);
+            link->writeToReplayFrame(stream);
         }
     }
 }

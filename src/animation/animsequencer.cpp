@@ -340,16 +340,10 @@ float cAnimSequence::getNetWeight(int i)
 //100%
 INCLUDE_ASM("animation/animsequencer", cAnimSequence_writeToReplayFrame);
 #ifdef SKIP_ASM
-struct sVEntry_313DD0 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-static inline void Ser_313DD0(char* s, void* p, int n)
+// Writes n bytes at p to the stream (its write, slot 1).
+static inline void Ser_313DD0(cBxReplayFrame* s, const void* p, int n)
 {
-    sVEntry_313DD0* e = &(*(sVEntry_313DD0**)s)[1];
-    e->fn(vthis(s, *e), p, n);
+    s->write((const char*)p, n);
 }
 
 class cAsStream;
@@ -357,7 +351,7 @@ class cAsStream;
 /**
  * Writes an animation sequence to @p stream: its fields, then the number of triggers and each trigger.
  *
- * Each write goes through the stream's first virtual (vtable slot 1: data, size). Fields written: SequenceID, the
+ * Each write goes through the stream's write (slot 1: data, size). Fields written: SequenceID, the
  * three SubAnims (84), OrientationOffset (0x20), IsFlipped, Priority, Mask (8), TimeScale .. StartFadeTime (4 each),
  * Events (0x10), EndEvent and CheckTriggersAtCurrentFrame. Then the count of the Triggers list and each 16-byte
  * tTrigger, Next pointer included. cAnimSequence_readFromReplayFrame reads the same format back.
@@ -367,7 +361,7 @@ class cAsStream;
 void cAnimSequence::writeToReplayFrame(cBxReplayFrame* stream)
 {
     cAnimSequence* self = (cAnimSequence*)this;
-    char* streamPtr = (char*)stream;
+    cBxReplayFrame* streamPtr = stream;
     Ser_313DD0(streamPtr, &self->SequenceID, 0x4);
     Ser_313DD0(streamPtr, &self->SubAnims[0], 84);
     Ser_313DD0(streamPtr, &self->OrientationOffset, 0x20);
@@ -407,22 +401,16 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequence_readFromReplayFrame);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_AnimTrigger[];
 
-struct sVEntry_314050 {
-    short delta;
-    short index;
-    void (*fn)(void*, void*, int);
-};
-
-static inline void Read_314050(char* s, void* p, int n)
+// Reads n bytes from the stream into p (its read, slot 2).
+static inline void Read_314050(cBxReplayFrame* s, void* p, int n)
 {
-    sVEntry_314050* e = &(*(sVEntry_314050**)s)[2];
-    e->fn(vthis(s, *e), p, n);
+    s->read((char*)p, n);
 }
 
 /**
  * Reads an animation sequence from @p stream in the format cAnimSequence_writeToReplayFrame writes, rebuilding its trigger list.
  *
- * Each read goes through the stream's second virtual (vtable slot 2: data, size), into the same fields cAnimSequence_writeToReplayFrame
+ * Each read goes through the stream's read (slot 2: data, size), into the same fields cAnimSequence_writeToReplayFrame
  * writes. Then it reads the trigger count and, for each trigger, allocates a 16-byte node tagged "AnimTrigger"
  * (cMemMan_alloc, flags 0x20000000), reads it and appends it to the list at +0xAC, keeping file order. The read next
  * pointer of the last node is not cleared, so the list relies on the saved value being 0.
@@ -430,10 +418,10 @@ static inline void Read_314050(char* s, void* p, int n)
  * @param node  the sequence to fill (zeroed by the caller)
  * @param stream  the input stream
  */
-extern "C" void cAnimSequence_readFromReplayFrame(void* node, void* stream)
+extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* stream)
 {
     cAnimSequence* self = (cAnimSequence*)node;
-    char* streamPtr = (char*)stream;
+    cBxReplayFrame* streamPtr = stream;
     Read_314050(streamPtr, &self->SequenceID, 0x4);
     Read_314050(streamPtr, &self->SubAnims[0], 84);
     Read_314050(streamPtr, &self->OrientationOffset, 0x20);
@@ -889,14 +877,14 @@ INCLUDE_ASM("animation/animsequencer", cAnimSequencer_readFromReplayFrame);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void MEM_fill(void* dst, int value, int size);
-extern "C" void cAnimSequence_readFromReplayFrame(void* node, void* stream);
+extern "C" void cAnimSequence_readFromReplayFrame(void* node, cBxReplayFrame* stream);
 extern const char str_AnimSequence[];
 
 
 /**
  * Reads a sequencer from @p stream in the format cAnimSequencer_writeToReplayFrame writes, recreating each sequence.
  *
- * Reads the count through the stream's second virtual (vtable slot 2) and zeroes the sequencer's NumPlaying, then for
+ * Reads the count through the stream's read (slot 2) and zeroes the sequencer's NumPlaying, then for
  * each sequence allocates 0xD0 bytes tagged "AnimSequence" (flags 0x20000000), zero-fills them (MEM_fill), reads the
  * sequence (cAnimSequence_readFromReplayFrame) and appends it (cAnimSequencer_appendSequence). The PlayList head is not
  * cleared here: cRiderAnim_readFromReplayFrame empties the sequencer with cAnimSequencer_expireAll first.

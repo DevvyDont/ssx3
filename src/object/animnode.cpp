@@ -71,13 +71,26 @@ struct t4MatrixCtor : t4Matrix {
     t4MatrixCtor() {}
 };
 
+// An instance record's transform (plain floats in the record) as a t4Matrix.
+static inline t4Matrix AsT4Matrix(const tf4Matrix& f)
+{
+    t4Matrix m;
+    for (int r = 0; r < 4; r++) {
+        m.row[r].x = f.m[r][0];
+        m.row[r].y = f.m[r][1];
+        m.row[r].z = f.m[r][2];
+        m.row[r].w = f.m[r][3];
+    }
+    return m;
+}
+
 /**
  * Finds the world position of one animated mesh of an instance: the translation row of its animation matrix.
  *
  * When @p inst is the node's own Instance, the position is row 3 of getAnimMat(@p mesh); otherwise makeAnimMats builds
- * 24 matrices on the stack from the record's root transform and row 3 of matrix @p mesh is used. Both are virtual calls
- * written through the vtable: retail computes the cMoveNode part's address before the Instance test, which the plain
- * calls do not reproduce.
+ * 24 matrices on the stack from the record's root transform and row 3 of matrix @p mesh is used. On the PS2 both
+ * virtual calls are written through the vtable: retail computes the cMoveNode part's address before the Instance test,
+ * which the plain calls do not reproduce.
  *
  * @param inst  the instance record whose mesh is wanted
  * @param mesh  the mesh index
@@ -87,16 +100,25 @@ void cAnimNode::calcPosition(tInstanceRecord* inst, int mesh, t4Vector& pos)
 {
     cMoveNode* obj = this;
     if (inst == Instance) {
+#if RETAIL_VTABLES
         sVEntry<const t4Matrix*(void*, int)>* vt =
             (sVEntry<const t4Matrix*(void*, int)>*)VPTR_AT(this, ANIMNODE_VPTR);
         t4Vector position = vt[29].fn(vthis(obj, vt[29]), mesh)->row[3];
+#else
+        t4Vector position = getAnimMat(mesh)->row[3];
+#endif /* RETAIL_VTABLES */
         pos = position;
         return;
     }
     t4MatrixCtor buf[24];
+#if RETAIL_VTABLES
     sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
         (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_AT(this, ANIMNODE_VPTR);
     vt[33].fn(vthis(obj, vt[33]), (const t4Matrix*)&inst->m_fmTransform, buf);
+#else
+    t4Matrix root = AsT4Matrix(inst->m_fmTransform);
+    makeAnimMats(&root, buf);
+#endif /* RETAIL_VTABLES */
     t4Vector position = buf[mesh].row[3];
     pos = position;
 }

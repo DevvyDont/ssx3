@@ -618,7 +618,15 @@ static inline void Render_B370(sBezMan_B370* self)
         cPS2GraphicsMan_computeMatrices_B370(gm);
     }
     int matrix = *(int*)((char*)dm + 0x69CC0);
+#if RETAIL_VTABLES
     sM4_B370 view = *((tGetMat_B370)gm->vtable[35].fn)(vthis(gm, gm->vtable[35]));
+#else
+    sM4_B370 view;
+    const t4Matrix* viewMatrix = cGraphicsMan_TheGraphicsMan->GetView();
+    for (int row = 0; row < 4; row++) {
+        view.r[row] = viewMatrix->row[row];
+    }
+#endif /* RETAIL_VTABLES */
     int viewIdx = gm->view;
     sM4_B370 t = view;
     OrthoInverse_B370(t);

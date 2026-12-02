@@ -786,24 +786,12 @@ void cWScriptTask::update()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_dispatchTaskEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sVE_003083A0 {
-    short delta;
-    short index;
-    void (*fn)(void*);
-};
-
-static inline void VCall_003083A0(char* self, int slot)
-{
-    sVE_003083A0* vt = *(sVE_003083A0**)(self + 0x40);
-    vt[slot].fn(vthis(self, vt[slot]));
-}
-
 /**
  * Passes a world-script event to a running task (kTaskState_Update) as the matching event virtual.
  *
- * Event types (eWScriptEventType) kWSEvent_Collide .. kWSEvent_Event3 call slots 7-16: on collide, jump, land, trick,
- * wipeout, reset, collect and event 1-3. For a trick the event's data (+0x4) is put in the script manager's word +0x29C
- * while the handler runs.
+ * Event types (eWScriptEventType) kWSEvent_Collide .. kWSEvent_Event3 call the virtuals eventOnCollide ..
+ * eventOnEvent3 (slots 7-16): on collide, jump, land, trick, wipeout, reset, collect and event 1-3. For a trick the
+ * event's data (+0x4) is put in the script manager's word +0x29C while the handler runs.
  *
  * @param vmsg  the event (On Tour const tWScriptEvent& event): type in the first halfword
  */
@@ -816,36 +804,36 @@ void cWScriptTask::dispatchTaskEvent(const struct tWScriptEvent& vmsg)
     }
     switch (*msg) {
     case kWSEvent_Collide:
-        VCall_003083A0(((char*)this), 7);
+        eventOnCollide();
         break;
     case kWSEvent_Jump:
-        VCall_003083A0(((char*)this), 8);
+        eventOnJump();
         break;
     case kWSEvent_Land:
-        VCall_003083A0(((char*)this), 9);
+        eventOnLand();
         break;
     case kWSEvent_Trick:
         Process->Manager->TrickDef = (tTrickNameDef*)(msg + 2);
-        VCall_003083A0(((char*)this), 10);
+        eventOnTrick();
         Process->Manager->TrickDef = 0;
         break;
     case kWSEvent_Wipeout:
-        VCall_003083A0(((char*)this), 11);
+        eventOnWipeout();
         break;
     case kWSEvent_Reset:
-        VCall_003083A0(((char*)this), 12);
+        eventOnReset();
         break;
     case kWSEvent_Collect:
-        VCall_003083A0(((char*)this), 13);
+        eventOnCollect();
         break;
     case kWSEvent_Event1:
-        VCall_003083A0(((char*)this), 14);
+        eventOnEvent1();
         break;
     case kWSEvent_Event2:
-        VCall_003083A0(((char*)this), 15);
+        eventOnEvent2();
         break;
     case kWSEvent_Event3:
-        VCall_003083A0(((char*)this), 16);
+        eventOnEvent3();
         break;
     }
 }

@@ -4807,16 +4807,7 @@ extern "C" int cScriptPlayerEntity_Restart_4DE0(void* p) __asm__("cScriptPlayerE
 extern "C" int cScriptPlayerMain_DoUpdate_4DE0(void* self, float a, float b, float c) __asm__("cScriptPlayerMain_DoUpdate");
 extern "C" int cScriptPlayerMain_GetScriptLength_4DE0(void* self) __asm__("cScriptPlayerMain_GetScriptLength");
 extern "C" void cScriptPlayerMain_Stop_4DE0(void* p) __asm__("cScriptPlayerMain_Stop");
-extern "C" void* cScriptPlayerMain_GetInSeqCommInterface_p(void) __asm__("cScriptPlayerMain_GetInSeqCommInterface");
 
-class cRcListener4DE0 {
-public:
-    virtual void OnInSeqPlay(void* src);
-    virtual void OnInSeqUpdate(void* src, float a, float b);
-    virtual void OnInSeqPlayStopping(void* src);
-    virtual void v04(void* src);
-    virtual int OnInSeqLoop(void* src);
-};
 
 
 /**
@@ -4835,7 +4826,7 @@ void cScriptPlayerMain::DoUpdateFrame()
     if (mPlayState == 0 || mNumPaused > 0) {
         return;
     }
-    cRcListener4DE0* comm = (cRcListener4DE0*)cScriptPlayerMain_GetInSeqCommInterface_p();
+    cInSeqComm* comm = GetInSeqCommInterface();
     if (mPlayState == keScriptPlayState_PlayPending) {
         mPlayState = keScriptPlayState_PlayExecuting;
         if (comm != 0) {

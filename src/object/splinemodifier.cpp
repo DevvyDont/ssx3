@@ -1035,74 +1035,18 @@ const t4Matrix* cMultiSplineModifier::getAnimMats(tInstanceRecord* item)
 //100%
 INCLUDE_ASM("object/splinemodifier", cMultiSplineModifier_postUpdate);
 #ifdef SKIP_ASM
-class cSplineVirt {
-public:
-    int field_0x0;
-    int field_0x4;
-    int field_0x8;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual int updateRootTransform();
-};
 
 /**
  * Lets the model instance's node refresh its root transform after the update.
  *
- * Calls virtual slot 51 (updateRootTransform in cMoveNode's vtable) of the node of the model instance (+0x40,
- * node at +0xC).
+ * Calls updateRootTransform (slot 51) on the model instance's node (+0x40, node at +0xC), the cMoveNode that owns
+ * this modifier's block.
  */
 void cMultiSplineModifier::postUpdate()
 {
-    cSplineVirt* splineObj = (cSplineVirt*)Instance->m_pActiveNode;
-    splineObj->updateRootTransform();
+    // The model's node owns the modifier block this modifier sits in (cMoveNode::ModifierBlock): it is a cMoveNode.
+    cMoveNode* node = static_cast<cMoveNode*>(Instance->m_pActiveNode);
+    node->updateRootTransform();
 }
 #endif
 
@@ -1362,10 +1306,10 @@ extern "C" void cSpline_draw(void* a, void* b);
  * set.
  *
  * Refreshes the transforms first when dirty (slot 3). Each copy's box (Nodes +0x3C, at +0x30) goes through the graphics
- * manager's box test (slot 93, with slot 43's matrix): GM_CLIPCODE_OUTSIDE (culled) is skipped; otherwise the model's
- * node builds the copy's matrices (slot 33, into AnimMats +0x38) and draws them (slot 5) with flags 0x420 when the box
- * needs clipping (GM_CLIPCODE_CROSSING) or 0x400 when inside (GM_CLIPCODE_INSIDE). DrawPath (+0x1C) draws the spline in
- * Colour (+0x20) through cSpline_draw.
+ * manager's ClipBoundBox (slot 93, with GetNetMatrix's matrix): GM_CLIPCODE_OUTSIDE (culled) is skipped; otherwise the
+ * model's node builds the copy's matrices (makeAnimMats, slot 33, into AnimMats +0x38) and draws them (slot 5) with
+ * flags 0x420 when the box needs clipping (GM_CLIPCODE_CROSSING) or 0x400 when inside (GM_CLIPCODE_INSIDE). DrawPath
+ * (+0x1C) draws the spline in Colour (+0x20) through cSpline_draw.
  */
 void cMultiSplineModifier::render()
 {
@@ -1376,10 +1320,15 @@ void cMultiSplineModifier::render()
     cInstanceNode* model = Instance->m_pActiveNode;
     cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
     for (int i = 1; i < NumModels; i++) {
+#if RETAIL_VTABLES
         tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, w);
         void* thisp = vthis(w, vt[93]);
         tMultiNode* box = &Nodes[i];
         int hit = vt[93].fn(thisp, &box->BoundBox.MinPoint, &box->BoundBox.MaxPoint, w->GetNetMatrix());
+#else
+        tMultiNode* box = &Nodes[i];
+        int hit = w->ClipBoundBox(box->BoundBox.MinPoint, box->BoundBox.MaxPoint, w->GetNetMatrix());
+#endif /* RETAIL_VTABLES */
         if (hit != GM_CLIPCODE_OUTSIDE) {
             model->makeAnimMats((const t4Matrix*)&NodeInst[i]->m_fmTransform, AnimMats);
             if (hit != GM_CLIPCODE_INSIDE) {

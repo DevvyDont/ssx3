@@ -634,8 +634,8 @@ struct sGmOwner_ABA0 {
  * Copies the depth-fog tweak values into the graphics manager's fog entry for view @p idx.
  *
  * Writes cDepthFog_m_NearPlane, cDepthFog_m_FarPlane, cDepthFog_m_Exponent, cDepthFog_m_Density and the 16-byte
- * cDepthFog_m_Colour into the 0x20-byte entry at unk_6C64 + @p idx * 0x20. Callers: cPS2GraphicsMan_queueDepthFogPass (when
- * cDepthFog_m_OverrideWP is set) and cPS2GraphicsMan_UpdateFullScreenEffects.
+ * cDepthFog_m_Colour into the 0x20-byte entry at mDepthFogEntries + @p idx * 0x20. Callers:
+ * cPS2GraphicsMan_queueDepthFogPass (when cDepthFog_m_OverrideWP is set) and cPS2GraphicsMan_UpdateFullScreenEffects.
  *
  * @param idx  the view index
  */
@@ -738,19 +738,6 @@ void cPS2GraphicsMan::queueDepthFogPass(int idx, void* pkt2, int* handle)
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_writeZToFrameCopy);
 #ifdef SKIP_ASM
 // PORT: ulong is 64-bit here (GIF/DMA packet words).
-struct sGmVE_AE20 {
-    short delta;
-    short index;
-    unsigned int (*fn)(void*);
-};
-
-static inline unsigned int gmCall_AE20(char* vvself, int slot)
-{
-    cPS2GraphicsMan* vself = (cPS2GraphicsMan*)vvself;
-    cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
-    sGmVE_AE20* vt = (sGmVE_AE20*)VPTR_OF(cGraphicsMan, self);
-    return vt[slot].fn(vthis(self, vt[slot]));
-}
 
 /**
  * Appends a GS packet that reads the Z buffer as a 16-bit texture and copies it in 8-pixel strips into the frame
@@ -774,15 +761,15 @@ void cPS2GraphicsMan::writeZToFrameCopy(int idx, int texBase, int frameBase, int
     unsigned int full = 0x1000;
     int w = mFBWidth;
     int height = mFBHeight;
-    int offX = ((full - gmCall_AE20(((char*)this), 10)) >> 1) << 4;
-    int offY = ((full - gmCall_AE20(((char*)this), 11)) >> 1) << 4;
+    int offX = ((full - GetScreenWidth()) >> 1) << 4;
+    int offY = ((full - GetScreenHeight()) >> 1) << 4;
     int cols = w / 8;
     int zbp = mCurrentZBufferPage;
     ulong* packet = (ulong*)*pp;
     packet += 2;
     packet[0] = (cols * 2 + 11) | ((ulong)0x8000 << 45);
     packet[1] = 0xE;
-    unsigned int fbw = gmCall_AE20(((char*)this), 10) >> 6;
+    unsigned int fbw = GetScreenWidth() >> 6;
     packet[2] = frameBase | ((ulong)fbw << 16) | ((ulong)0x3FFF0200 << 16);
     packet[3] = 76;
     packet[4] = (ulong)(unsigned int)(zbp | 0x1000000) | ((ulong)0x8000 << 17);
@@ -799,7 +786,7 @@ void cPS2GraphicsMan::writeZToFrameCopy(int idx, int texBase, int frameBase, int
     packet[15] = 59;
     packet[16] = 0;
     packet[17] = 20;
-    unsigned int tbw = gmCall_AE20(((char*)this), 10) >> 6;
+    unsigned int tbw = GetScreenWidth() >> 6;
     packet[18] = (texBase << 5) | ((ulong)tbw << 14) | ((ulong)60082 << 20);
     packet[19] = 6;
     packet[20] = 278;
@@ -835,42 +822,11 @@ INCLUDE_ASM("render/graphicsman", func_0036B158);
 INCLUDE_ASM("render/graphicsman", cPS2GraphicsMan_writeFogBlend);
 #ifdef SKIP_ASM
 // PORT: ulong is 64-bit here (GIF/DMA packet words).
-struct sGmVE_B5E8 {
-    short delta;
-    short index;
-    unsigned int (*fn)(void*);
-};
-
-// Saved scissor rectangle per view (self+0x59B0, copied from the current one at self+0x5900).
-struct sGmRect_B5E8 {
-    unsigned short x, y, w, h;
-};
-
 // Per-view fill colour (self+0x6C64, 0x20 bytes each): r, g, b at +0x14..+0x1C, 0..1.
 struct sGmFill_B5E8 {
     char pad0[0x14];
     float r, g, b;          // 0x14
 };
-
-struct sGmMan_B5E8 {
-    char pad0[0x10D8];
-    sGmVE_B5E8* vt;             // 0x10D8
-    char pad10DC[0x5900 - 0x10DC];
-    sGmRect_B5E8 scissor;       // 0x5900: current
-    char pad5908[0x59B0 - 0x5908];
-    sGmRect_B5E8 saved[1];      // 0x59B0: per view
-    char pad59B8[0x5A80 - 0x59B8];
-    int zbp;                    // 0x5A80
-    int fbp;                    // 0x5A84
-    char pad5A88[0x6C64 - 0x5A88];
-    sGmFill_B5E8 fill[1];       // 0x6C64: per view
-};
-
-static inline unsigned int gmVCall_B5E8(sGmMan_B5E8* self, int slot)
-{
-    sGmVE_B5E8* vt = self->vt;
-    return vt[slot].fn(vthis(self, vt[slot]));
-}
 
 /**
  * Appends a GS packet that blends the depth-fog colour over view @p idx's rectangle where the depth test passes, then
@@ -885,23 +841,23 @@ static inline unsigned int gmVCall_B5E8(sGmMan_B5E8* self, int slot)
  * @param idx  the view index
  * @param pp  in/out: the packet write pointer
  */
-extern "C" void cPS2GraphicsMan_writeFogBlend(sGmMan_B5E8* self, int idx, char** pp)
+void cPS2GraphicsMan::writeFogBlend(int idx, char** pp)
 {
-    sGmFill_B5E8* fill = &self->fill[idx];
-    int x = self->saved[idx].x;
-    int y = self->saved[idx].y;
-    int w = self->saved[idx].w;
-    int height = self->saved[idx].h;
-    int offX = (((0x1000 - gmVCall_B5E8(self, 10)) >> 1) + x) << 4;
-    int offY = (((0x1000 - gmVCall_B5E8(self, 11)) >> 1) + y) << 4;
+    sGmFill_B5E8* fill = (sGmFill_B5E8*)&mDepthFogEntries[idx * 0x20];
+    int x = mViewScissor[idx][0];
+    int y = mViewScissor[idx][1];
+    int w = mViewScissor[idx][2];
+    int height = mViewScissor[idx][3];
+    int offX = (((0x1000 - GetScreenWidth()) >> 1) + x) << 4;
+    int offY = (((0x1000 - GetScreenHeight()) >> 1) + y) << 4;
     int cols = w / 32;
-    int fbp = self->fbp;
-    int zbp = self->zbp;
+    int fbp = mCurrentFrameBufferPage;
+    int zbp = mCurrentZBufferPage;
     ulong* packet = (ulong*)*pp;
     packet += 2;
     packet[0] = (cols * 2 + 7) | ((ulong)0x8000 << 45);
     packet[1] = 0xE;
-    unsigned int fbw = gmVCall_B5E8(self, 10) >> 6;
+    unsigned int fbw = GetScreenWidth() >> 6;
     packet[2] = (ulong)(unsigned int)fbp | ((ulong)fbw << 16);
     packet[3] = 76;
     packet[4] = (ulong)(unsigned int)(zbp | 0x1000000) | ((ulong)0x8000 << 17);
@@ -934,16 +890,16 @@ extern "C" void cPS2GraphicsMan_writeFogBlend(sGmMan_B5E8* self, int idx, char**
     packet[1] = 0;
     packet[2] = ((ulong)0x10000000 << 32) | 0x8003;
     packet[3] = 0xE;
-    unsigned int fbp2 = self->fbp;
-    unsigned int fbw2 = gmVCall_B5E8(self, 10) >> 6;
+    unsigned int fbp2 = mCurrentFrameBufferPage;
+    unsigned int fbw2 = GetScreenWidth() >> 6;
     packet[4] = (ulong)fbp2 | ((ulong)fbw2 << 16);
     packet[5] = 76;
-    int offX2 = ((0x1000 - gmVCall_B5E8(self, 10)) >> 1) << 4;
-    int offY2 = ((0x1000 - gmVCall_B5E8(self, 11)) >> 1) << 4;
+    int offX2 = ((0x1000 - GetScreenWidth()) >> 1) << 4;
+    int offY2 = ((0x1000 - GetScreenHeight()) >> 1) << 4;
     packet[6] = offX2 | ((ulong)offY2 << 32);
     packet[7] = 0x18;
-    packet[8] = (ulong)self->scissor.x | ((ulong)(self->scissor.x + (self->scissor.w - 1)) << 16)
-         | ((ulong)self->scissor.y << 32) | ((ulong)(self->scissor.y + (self->scissor.h - 1)) << 48);
+    packet[8] = (ulong)mScissor[0] | ((ulong)(mScissor[0] + (mScissor[2] - 1)) << 16)
+         | ((ulong)mScissor[1] << 32) | ((ulong)(mScissor[1] + (mScissor[3] - 1)) << 48);
     packet[9] = 0x40;
     packet += 10;
     *pp = (char*)packet;
@@ -1236,8 +1192,8 @@ void cPS2GraphicsMan::queueTextureAdd(int tbp, int tw, int th, int fbp, int x, i
     gsPacket[1] = 0xE;
     ulong fr = fbp >> 5;
     ulong* frameWord = gsPacket + 2;
-    if (gmCall_AE20(((char*)this), 10) >> 6) {
-        fr = fr | ((ulong)(gmCall_AE20(((char*)this), 10) >> 6) << 16) | 0xFF00000001000000;
+    if (GetScreenWidth() >> 6) {
+        fr = fr | ((ulong)(GetScreenWidth() >> 6) << 16) | 0xFF00000001000000;
     } else {
         fr = fr | 0xFF00000001010000;
     }
@@ -1411,7 +1367,7 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     int w = ((sGmViews_C790*)this)->views[idx].w;
     int drawFbp = mCurrentFrameBufferPage;
     int viewHeight = ((sGmViews_C790*)this)->views[idx].h;
-    int width = gmCall_AE20(((char*)this), 10);
+    int width = GetScreenWidth();
     int fbp32 = drawFbp << 5;
     queueOffsetBlur(fbp32, width, x0, y0, w, viewHeight, src, glowParams->v[3] * 127.5f, tw, th, 0, 1, handle);
     cPS2GraphicsMan_queueGreySubtract(((char*)this), src, tw, th, (int)(glowParams->v[0] * 127.5f),
@@ -1434,13 +1390,13 @@ void cPS2GraphicsMan::queueLightGlowPass(int idx, void* pkt2, int* handle)
     }
     ulong* gsPacket = (ulong*)(*handle | 0x30000000);
     unsigned int full = 0x1000;
-    int offX = ((full - gmCall_AE20(((char*)this), 10)) >> 1) << 4;
-    int offY = ((full - gmCall_AE20(((char*)this), 11)) >> 1) << 4;
+    int offX = ((full - GetScreenWidth()) >> 1) << 4;
+    int offY = ((full - GetScreenHeight()) >> 1) << 4;
     gsPacket[0] = 0x10000003;
     gsPacket[1] = 0;
     gsPacket[2] = 0x1000000000008002;
     gsPacket[3] = 0xE;
-    gsPacket[4] = drawFbp | ((ulong)(gmCall_AE20(((char*)this), 10) >> 6) << 16);
+    gsPacket[4] = drawFbp | ((ulong)(GetScreenWidth() >> 6) << 16);
     gsPacket[5] = 76;
     gsPacket[6] = offX | ((ulong)offY << 32);
     gsPacket[7] = 0x18;
@@ -2400,14 +2356,17 @@ typedef sVEntry<int(void*, const t4Vector*, const t4Vector*, const t4Matrix&)> t
  * Culls BoundBox against the net matrix (GrMan slots 93 ClipBoundBox and 43 GetNetMatrix), then pushes a render state
  * with the layer for its kind (gBlendTable) and blend flags, draws through GrMan slot 82 (RenderParticleEmitter) and
  * pops the state.
- *
  */
 void cStaticEmitter::render1()
 {
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+#if RETAIL_VTABLES
     tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, gfx);
     if (vt[93].fn(vthis(gfx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint,
                   gfx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
+#else
+    if (gfx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, gfx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
+#endif /* RETAIL_VTABLES */
         return;
     }
     if (m_initialized == 0) {

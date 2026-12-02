@@ -816,50 +816,6 @@ bool cWScriptMan::isFocusInstance(nash_Node* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_upFocusScript);
 #ifdef SKIP_ASM
-// script object controller: 0xC bytes of data, then the vptr
-class cWScriptCtl {
-public:
-    int f0;
-    int f4;
-    int f8;
-    // vptr at 0xC; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual int hasFocusCount();
-    virtual int incFocusCount(void* obj);
-    virtual int decFocusCount(void* obj);
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void loseFocus();
-};
-
 struct cWScriptMan_upFocusScript_sType {
     short type;
     short pad;
@@ -870,19 +826,19 @@ struct cWScriptMan_upFocusScript_sType {
 /**
  * Handles a world instance gaining the player's focus.
  *
- * With a script controller (+0xC): when the controller's virtual slot 20 returns non-zero its slot 21 handles the
- * instance. Without one, an instance whose section script is kWSCacheState_Ready (its script cache entry's mState) runs
- * its on-focus script when it has one (cWScriptMan_hasOnFocusScript, cWScriptMan_doOnFocusScript).
+ * With a node (m_pActiveNode, +0xC): when the node's hasFocusCount (slot 20) is true its incFocusCount (slot 21)
+ * handles the instance. Without one, an instance whose section script is kWSCacheState_Ready (its script cache
+ * entry's mState) runs its on-focus script when it has one (cWScriptMan_hasOnFocusScript, cWScriptMan_doOnFocusScript).
  *
  * @param obj  the instance gaining focus
  */
 // PORT: cWScriptMan_hasOnFocusScript/cWScriptMan_doOnFocusScript take the object pointer as an int id
 void cWScriptMan::upFocusScript(tInstanceRecord* obj)
 {
-    cWScriptCtl* ctl = (cWScriptCtl*)obj->m_pActiveNode;
+    cInstanceNode* ctl = obj->m_pActiveNode;
     if (ctl != 0) {
         if (ctl->hasFocusCount() != 0) {
-            ((cWScriptCtl*)obj->m_pActiveNode)->incFocusCount(obj);
+            obj->m_pActiveNode->incFocusCount(obj);
         }
     } else {
         cWScriptMan_upFocusScript_sType* instTypes = (cWScriptMan_upFocusScript_sType*)World->m_pWScriptCache->mpCache;
@@ -899,25 +855,24 @@ void cWScriptMan::upFocusScript(tInstanceRecord* obj)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_downFocusScript);
 #ifdef SKIP_ASM
-// script object controller: 0xC bytes of data, then the vptr
 extern "C" void cWScriptMan_doOnLoseFocusScript(cWScriptMan* self, tInstanceRecord* inst);
 
 /**
  * Handles a world instance losing the player's focus.
  *
- * If the instance has a script controller (m_pActiveNode): when the controller's virtual slot 20 says so, its slot 22
- * handles the instance and nothing else happens; a dead node (ObjNodeType ATYPE_DEAD) does nothing; otherwise the
- * controller's own Instance runs its lose-focus script when cWScriptMan_hasOnLoseFocusScript finds one, or the
- * controller's slot 35 is called. An instance without a controller runs its lose-focus script when it has one.
+ * If the instance has a node (m_pActiveNode): when the node's hasFocusCount (slot 20) says so, its decFocusCount
+ * (slot 22) handles the instance and nothing else happens; a dead node (ObjNodeType ATYPE_DEAD) does nothing; otherwise
+ * the node's own Instance runs its lose-focus script when cWScriptMan_hasOnLoseFocusScript finds one, or the node's
+ * loseFocus (slot 35) is called. An instance without a controller runs its lose-focus script when it has one.
  *
  * @param obj  the instance losing focus (On Tour inst)
  */
 void cWScriptMan::downFocusScript(tInstanceRecord* obj)
 {
-    cWScriptCtl* ctl = (cWScriptCtl*)obj->m_pActiveNode;
+    cInstanceNode* ctl = obj->m_pActiveNode;
     if (ctl != 0) {
         if (ctl->hasFocusCount() != 0) {
-            ((cWScriptCtl*)obj->m_pActiveNode)->decFocusCount(obj);
+            obj->m_pActiveNode->decFocusCount(obj);
             return;
         }
         cInstanceNode* node = obj->m_pActiveNode;
@@ -929,7 +884,7 @@ void cWScriptMan::downFocusScript(tInstanceRecord* obj)
             doOnLoseFocusScript(obj);
             return;
         }
-        ((cWScriptCtl*)obj->m_pActiveNode)->loseFocus();
+        obj->m_pActiveNode->loseFocus();
         return;
     }
     if (hasOnLoseFocusScript(obj) != 0) {

@@ -719,8 +719,8 @@ typedef sVEntry<int(void*, t4Vector*, t4Vector*, t4Matrix*)> tClipBoundBoxSlot;
  * Draws a flexible bridge: its strip mesh with the bridge's transform, or the instance model when there is no
  * strip.
  *
- * Skips instances that are not loaded and boxes the graphics manager culls (slot 93). Pushes a copy of the
- * render state with field 5 set for the draw and pops it afterwards.
+ * Skips instances that are not loaded and boxes the graphics manager's ClipBoundBox (slot 93) culls. Pushes a
+ * copy of the render state with field 5 set for the draw and pops it afterwards.
  */
 // Draws the bridge piece's model (through its handler if it has one) unless it is culled or not streamed in.
 void cFlexBridgeNode::render()
@@ -731,12 +731,16 @@ void cFlexBridgeNode::render()
     }
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
     {
+#if RETAIL_VTABLES
         tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, ctx);
         void* thisp = vthis(ctx, vt[93]);
         t4Vector* lo = &BoundBox.MinPoint;
         t4Vector* hi = &BoundBox.MaxPoint;
         t4Matrix viewMatrix = ctx->GetNetMatrix();
         if (vt[93].fn(thisp, lo, hi, &viewMatrix) == GM_CLIPCODE_OUTSIDE) {
+#else
+        if (ctx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, ctx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) {
+#endif /* RETAIL_VTABLES */
             return;
         }
     }
@@ -928,9 +932,9 @@ extern float cFlexRailNode_render_t[8][4];
 /**
  * Starts drawing a flex rail but draws nothing.
  *
- * Returns when graphics-manager slot 93 culls BoundBox (+0x30, +0x40). Otherwise fills the 8-row basis table cFlexRailNode_render_t
- * once (guard cFlexRailNode_render_initFlag) with (t^3, t^2, t, 1), clears the draw state's first texture id and sets its blend bits to 4,
- * then runs empty loops over the segments.
+ * Returns when the graphics manager's ClipBoundBox (slot 93) culls BoundBox (+0x30, +0x40). Otherwise fills the
+ * 8-row basis table cFlexRailNode_render_t once (guard cFlexRailNode_render_initFlag) with (t^3, t^2, t, 1), clears
+ * the draw state's first texture id and sets its blend bits to 4, then runs empty loops over the segments.
  *
  * Quirks: the loops have no body, so nothing is drawn; and rows 4 to 7 of the table repeat t = 3/7 instead of
  * continuing to 1.
@@ -938,9 +942,13 @@ extern float cFlexRailNode_render_t[8][4];
 void cFlexRailNode::render()
 {
     cPS2GraphicsMan* ctx = cGraphicsMan_TheGraphicsMan;
+#if RETAIL_VTABLES
     tClipBoundBoxRefSlot* vt = (tClipBoundBoxRefSlot*)VPTR_OF(cGraphicsMan, ctx);
     if (vt[93].fn(vthis(ctx, vt[93]), &BoundBox.MinPoint, &BoundBox.MaxPoint, ctx->GetNetMatrix())
         == GM_CLIPCODE_OUTSIDE) return;
+#else
+    if (ctx->ClipBoundBox(BoundBox.MinPoint, BoundBox.MaxPoint, ctx->GetNetMatrix()) == GM_CLIPCODE_OUTSIDE) return;
+#endif /* RETAIL_VTABLES */
     if (cFlexRailNode_render_initFlag == 0) {
         cFlexRailNode_render_t[0][0] = 0.0f;
         cFlexRailNode_render_t[0][1] = 0.0f;

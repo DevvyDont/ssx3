@@ -11,65 +11,8 @@ INCLUDE_ASM("seg/seg_1DCD10", cFXLoader_cFXLoader);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct Pre_BD10 { char pad0[0xF50]; int texmap[0x51]; char pad1[0x10B0 - 0x1094]; int dst[10]; };
-class Mgr_BD10 : public Pre_BD10 {
-public:
-  void SetEffectTexMap(int effectID, int tex) {
-    texmap[effectID] = tex;
-  }
-  int GetEffectTexMap(int effectID) {
-    return texmap[effectID];
-  }
-  virtual void v1();
-  virtual void v2();
-  virtual void v3();
-  virtual void v4();
-  virtual void v5();
-  virtual void v6();
-  virtual void v7();
-  virtual void v8();
-  virtual void v9();
-  virtual void v10();
-  virtual void v11();
-  virtual void v12();
-  virtual void v13();
-  virtual void v14();
-  virtual void v15();
-  virtual void v16();
-  virtual void v17();
-  virtual void v18();
-  virtual void v19();
-  virtual void v20();
-  virtual void v21();
-  virtual void v22();
-  virtual void v23();
-  virtual void v24();
-  virtual void v25();
-  virtual void v26();
-  virtual void v27();
-  virtual void v28();
-  virtual void v29();
-  virtual void v30();
-  virtual void v31();
-  virtual void v32();
-  virtual void v33();
-  virtual void v34();
-  virtual void v35();
-  virtual void v36();
-  virtual void v37();
-  virtual void v38();
-  virtual void v39();
-  virtual void v40();
-  virtual void v41();
-  virtual void v42();
-  virtual void v43();
-  virtual void v44();
-  virtual void v45();
-  virtual int AddTexture(int64_t, char*, int, int, int64_t);
-};
-extern Mgr_BD10 *D_BD10 __asm__("cGraphicsMan_TheGraphicsMan");
 extern "C" int FILE_load(char*, int);
-extern "C" int64_t SHAPE_locatez(int, char*);
+extern "C" SHAPE* SHAPE_locatez(int, char*);
 extern "C" void MEM_free(int);
 extern char str_data_textures_particle_ssh[];
 extern char str_data_textures_effects_ssh[];
@@ -80,9 +23,9 @@ extern sFXShape_BD10 gFXShape_BD10[] __asm__("D_004891B0");
  *
  * Loads "data/textures/particle.ssh" and, unless @p particlesOnly is set, "data/textures/effects.ssh" with FILE_load (0x100). For
  * each of the 0x51 effect shapes in D_004891B0 (an 8-byte name and a texture argument) it searches the loaded files
- * with SHAPE_locatez, registers the first hit through a cGraphicsMan virtual (slot 46: shape, name, texture argument,
- * 1, -1) and stores the texture ID, or -1, in cGraphicsMan_TheGraphicsMan's effect texture map (+0xF50). The files are
- * freed with MEM_free, and effect IDs 0x47..0x50 are copied to TheGraphicsMan +0x10B0.
+ * with SHAPE_locatez, registers the first hit through cGraphicsMan's AddTexture (slot 46: shape, name, texture
+ * argument, 1, -1) and stores the texture ID, or -1, in cGraphicsMan_TheGraphicsMan's effect texture map (+0xF50). The
+ * files are freed with MEM_free, and effect IDs 0x47..0x50 are copied to TheGraphicsMan's mCharSpecTexID (+0x10B0).
  *
  * The object itself gets no members: everything goes into the graphics manager.
  *
@@ -93,7 +36,7 @@ extern sFXShape_BD10 gFXShape_BD10[] __asm__("D_004891B0");
 extern "C" int cFXLoader_cFXLoader(int loader, int64_t particlesOnly) {
     int files[2];
     int texId;
-    int64_t shape;
+    SHAPE* shape;
     int n = 2;
     if (particlesOnly)
         n = 1;
@@ -107,7 +50,7 @@ extern "C" int cFXLoader_cFXLoader(int loader, int64_t particlesOnly) {
             break;
         }
     }
-    Mgr_BD10* grMan = D_BD10;
+    cPS2GraphicsMan* grMan = cGraphicsMan_TheGraphicsMan;
     for (int k = 0; k < 81; k++) {
         shape = 0;
         for (int i = 0; i < n; i++) {
@@ -117,13 +60,13 @@ extern "C" int cFXLoader_cFXLoader(int loader, int64_t particlesOnly) {
         }
         texId = -1;
         if (shape != 0)
-            texId = D_BD10->AddTexture(shape, gFXShape_BD10[k].name, gFXShape_BD10[k].tex, 1, -1);
-        grMan->SetEffectTexMap(k, texId);
+            texId = cGraphicsMan_TheGraphicsMan->AddTexture(shape, gFXShape_BD10[k].name, gFXShape_BD10[k].tex, 1, -1);
+        grMan->_EffectTexMap[k] = texId;
     }
     for (int i = 0; i < n; i++)
         MEM_free(files[i]);
     for (int i = 0; i < 10; i++)
-        grMan->dst[i] = grMan->GetEffectTexMap(71 + i);
+        grMan->mCharSpecTexID[i] = grMan->getEffectTexMap(71 + i);
     return loader;
 }
 #endif
@@ -131,76 +74,20 @@ extern "C" int cFXLoader_cFXLoader(int loader, int64_t particlesOnly) {
 //100%
 INCLUDE_ASM("seg/seg_1DCD10", cFXLoader__cFXLoader);
 #ifdef SKIP_ASM
-struct Pre_BEE0 { char pad[0x10D8]; };
-class Mgr_BEE0 : Pre_BEE0 {
-public:
-  virtual void v1();
-  virtual void v2();
-  virtual void v3();
-  virtual void v4();
-  virtual void v5();
-  virtual void v6();
-  virtual void v7();
-  virtual void v8();
-  virtual void v9();
-  virtual void v10();
-  virtual void v11();
-  virtual void v12();
-  virtual void v13();
-  virtual void v14();
-  virtual void v15();
-  virtual void v16();
-  virtual void v17();
-  virtual void v18();
-  virtual void v19();
-  virtual void v20();
-  virtual void v21();
-  virtual void v22();
-  virtual void v23();
-  virtual void v24();
-  virtual void v25();
-  virtual void v26();
-  virtual void v27();
-  virtual void v28();
-  virtual void v29();
-  virtual void v30();
-  virtual void v31();
-  virtual void v32();
-  virtual void v33();
-  virtual void v34();
-  virtual void v35();
-  virtual void v36();
-  virtual void v37();
-  virtual void v38();
-  virtual void v39();
-  virtual void v40();
-  virtual void v41();
-  virtual void v42();
-  virtual void v43();
-  virtual void v44();
-  virtual void v45();
-  virtual void v46();
-  virtual void v47();
-  virtual void v48();
-  virtual void v48b();
-  virtual void RemoveTexture(int);
-};
-extern Mgr_BEE0 *cGraphicsMan_TheGraphicsMan_seg_1DCD10 __asm__("cGraphicsMan_TheGraphicsMan");
 void operator_delete(int *);
 /**
  * Destroys the effects loader: removes each effect texture it registered.
  *
  * Walks cGraphicsMan_TheGraphicsMan's 0x51-entry effect texture map (+0xF50): every ID that is not -1 is removed
- * through a cGraphicsMan virtual (slot 50; On Tour RemoveTexture) and reset to -1. Frees the object when bit 0 of @p
- * flags is set.
+ * through RemoveTexture (slot 50) and reset to -1. Frees the object when bit 0 of @p flags is set.
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cFXLoader__cFXLoader(int *self, int flags) {
-    Mgr_BEE0 *grMan = cGraphicsMan_TheGraphicsMan_seg_1DCD10;
+    cPS2GraphicsMan* grMan = cGraphicsMan_TheGraphicsMan;
     int i;
     for (i = 0; i < 81; i++) {
-        int *slot = (int*)((char*)grMan + 0xF50) + i;
+        int* slot = &grMan->_EffectTexMap[i];
         if (*slot != -1) {
             grMan->RemoveTexture(*slot);
             *slot = -1;

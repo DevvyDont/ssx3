@@ -50,14 +50,7 @@ struct sGateEntry_3DE0 {
     unsigned short id;      // 0x6
 };
 
-struct sUIVt_3DE0 { short delta; short index; void (*fn)(void*, int); };
 struct sUIVtP_3DE0 { short delta; short index; void (*fn)(void*, void*); };
-
-static inline void uiCall_3DE0(char* o, int slot, int a)
-{
-    sUIVt_3DE0* vt = *(sUIVt_3DE0**)(o + 8);
-    vt[slot].fn(vthis(o, vt[slot]), a);
-}
 
 static inline int lookup_3DE0(char* self, char* name)
 {
@@ -107,8 +100,8 @@ void cFEStateUberTrick::updateTrickMenu()
         char** lp = &labels[i];
         if (((char*)uiObj) != 0) {
             *lp = ((char*)uiObj);
-            uiCall_3DE0(((char*)uiObj), 8, 1);
-            uiCall_3DE0(((char*)uiObj), 9, 0);
+            uiObj->setStatic(1);
+            uiObj->setVisible(0);
             uiObj->mMiscData = -1;
         } else {
             *lp = 0;
@@ -118,7 +111,7 @@ void cFEStateUberTrick::updateTrickMenu()
         char** mp = &marks[i];
         if (((char*)uiObj) != 0) {
             *mp = ((char*)uiObj);
-            uiCall_3DE0(((char*)uiObj), 9, 0);
+            uiObj->setVisible(0);
             uiObj->mMiscData = -1;
         } else {
             *mp = 0;
@@ -140,13 +133,13 @@ void cFEStateUberTrick::updateTrickMenu()
             cUIThing* uiObj = (cUIThing*)labels[shown];
             if (((char*)uiObj) != 0) {
                 cUIText_setAsciiString((cUIText*)uiObj, gGetGrabName(tbl[j].name));
-                uiCall_3DE0(((char*)uiObj), 9, 1);
-                uiCall_3DE0(((char*)uiObj), 8, 0);
+                uiObj->setVisible(1);
+                uiObj->setStatic(0);
                 uiObj->mMiscData = j;
             }
             uiObj = (cUIThing*)marks[shown];
             if (((char*)uiObj) != 0) {
-                uiCall_3DE0(((char*)uiObj), 9, 1);
+                uiObj->setVisible(1);
                 if (cBEBAGTInterface_isUberForSale(iface, mUserNum, slot, j))
                     setHighlight_3DE0(((char*)uiObj), (int)mpDollarSign);
                 else if (cur == j)
@@ -189,8 +182,8 @@ void cFEStateUberTrick::updateTrickMenu()
     float gap = 10.0f;
     cUIThing* instBtn0 = (cUIThing*)getObj_3DE0(screen, str_InstBtn0);
     setTab_3DE0(((char*)instBtn0), ca);
-    char* instBtn1 = getObj_3DE0(screen, str_InstBtn1);
-    setTab_3DE0(instBtn1, cb);
+    cUIThing* instBtn1 = (cUIThing*)getObj_3DE0(screen, str_InstBtn1);
+    setTab_3DE0(((char*)instBtn1), cb);
     cUIThing* instBtn2 = (cUIThing*)getObj_3DE0(screen, str_InstBtn2);
     setTab_3DE0(((char*)instBtn2), iconSquare);
     char* w0 = getObj_3DE0(screen, str_inst0);
@@ -204,17 +197,22 @@ void cFEStateUberTrick::updateTrickMenu()
     cUIThing_getAbsPosition(w0, &instPos0);
     cUIThing_getAbsPosition(w2, &instPos2);
     btnPos0 = *(t3Vector*)&instBtn0->mPosition;
-    btnPos1 = *(t3Vector*)(instBtn1 + 0x44);
+    btnPos1 = *(t3Vector*)&instBtn1->mPosition;
     btnPos2 = *(t3Vector*)&instBtn2->mPosition;
     instBtn0->getSize(&btnSize0);
-    sUIVtP_3DE0* vt1 = *(sUIVtP_3DE0**)(instBtn1 + 8);
+#if RETAIL_VTABLES
+    sUIVtP_3DE0* vt1 = *(sUIVtP_3DE0**)((char*)instBtn1 + 8);
     vt1[20].fn(vthis(instBtn1, vt1[20]), &btnSize1);
     sUIVtP_3DE0* vt2 = (sUIVtP_3DE0*)VPTR_OF(cListNode, instBtn2);
     vt2[20].fn(vthis(instBtn2, vt2[20]), &btnSize2);
+#else
+    instBtn1->getSize(&btnSize1);
+    instBtn2->getSize(&btnSize2);
+#endif /* RETAIL_VTABLES */
     float x = instPos0.x + textSize0.x;
     btnPos0.x = x;
     btnPos1.x = x;
-    if (*(int*)(instBtn1 + 0x7C) != 0) {
+    if (*(int*)((char*)instBtn1 + 0x7C) != 0) {
         btnSize1.x += gap;
         btnPos1.x = x + (btnSize0.x + gap);
     } else {
@@ -222,7 +220,7 @@ void cFEStateUberTrick::updateTrickMenu()
     }
     btnPos2.x = instPos2.x + textSize2.x;
     *(t3Vector*)&instBtn0->mPosition = btnPos0;
-    *(t3Vector*)(instBtn1 + 0x44) = btnPos1;
+    *(t3Vector*)&instBtn1->mPosition = btnPos1;
     *(t3Vector*)&instBtn2->mPosition = btnPos2;
     instPos0 = *(t3Vector*)(w0 + 0x44);
     instPos1 = *(t3Vector*)&w1->mPosition;

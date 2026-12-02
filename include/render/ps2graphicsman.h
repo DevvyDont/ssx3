@@ -364,7 +364,8 @@ public:
     tIrradianceInfo mIrradianceInfo; // 0x6BB0 [P] Get/SetIrradiance (tIrradianceInfo, copied as 10 qwords)
     int unk_6C50;                   // 0x6C50 [R] Init zeroes it
     int unk_6C54[4];                // 0x6C54 [R] Init zeroes them
-    char unk_6C64[0x40];            // 0x6C64 [U] per-view depth-fog entries, 0x20 each (cPS2GraphicsMan_copyDepthFog, func_0036A428)
+    char mDepthFogEntries[0x40];    // 0x6C64 (name ours) [U] per-view depth-fog entries, 0x20 each
+                                    //        (cPS2GraphicsMan_copyDepthFog, func_0036A428, writeFogBlend)
     float mScreenTint[2][6];        // 0x6CA4 name ours: [U] per-view screen-tint entries (colour r, g, b, fill
                                     //        r, g, b): cPS2GraphicsMan_copyScreenTint writes cScreenTint_m_ColourR
                                     //        .. m_FillB at +0x6CA4 + view * 0x18; cPS2GraphicsMan_queueScreenTintPass
@@ -483,6 +484,7 @@ public:
     void queueDepthFogPass(int idx, void* pkt2, int* handle) __asm__("cPS2GraphicsMan_queueDepthFogPass");
     void writeZToFrameCopy(int idx, int texBase, int frameBase, int n, char** pp)
         __asm__("cPS2GraphicsMan_writeZToFrameCopy");
+    void writeFogBlend(int idx, char** pp) __asm__("cPS2GraphicsMan_writeFogBlend");
     void queueOffsetBlur(int tbp, int tw, int srcU, int srcV, int uw, int vh, int fbp, float intensity, int w,
                          int height, int off, int passes, int* handle)
         __asm__("cPS2GraphicsMan_queueOffsetBlur");
@@ -806,7 +808,7 @@ CHECK_OFFSET(cPS2GraphicsMan, unk_6BA8, 0x6BA8);
 CHECK_OFFSET(cPS2GraphicsMan, mIrradianceInfo, 0x6BB0);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C50, 0x6C50);
 CHECK_OFFSET(cPS2GraphicsMan, unk_6C54, 0x6C54);
-CHECK_OFFSET(cPS2GraphicsMan, unk_6C64, 0x6C64);
+CHECK_OFFSET(cPS2GraphicsMan, mDepthFogEntries, 0x6C64);
 CHECK_OFFSET(cPS2GraphicsMan, mScreenTint, 0x6CA4);
 CHECK_OFFSET(cPS2GraphicsMan, mLightGlow, 0x6CD4);
 CHECK_OFFSET(cPS2GraphicsMan, mPhase2Callback, 0x6D0C);

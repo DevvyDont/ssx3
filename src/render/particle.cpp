@@ -3780,69 +3780,6 @@ extern "C" void InvalidDCache(unsigned int start, unsigned int end);
 extern "C" void cPS2DeferManager_resetFrame(void* ring);
 void func_00361F90(void* p);
 
-// PS2GraphicsMan (vptr at +0x10D8, old-style g++ 2.x vtable entries)
-class cGfx_7A10 {
-public:
-    char pad_0x0[0x10D8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual unsigned int GetWidth();
-    virtual unsigned int GetHeight();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void EndFrame();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void SetViewport(const sRect_7A10& r, int a);
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void DrawClear();
-
-    void EndFrame_impl() __asm__("cPS2GraphicsMan_DrawFrame");
-    void ResetViewport();
-};
-
 // old-style g++ 2.x vtable entry
 struct sVEnt_7A10 {
     short delta;
@@ -3850,26 +3787,37 @@ struct sVEnt_7A10 {
     void (*fn)(void*, const sRect_7A10&, int);
 };
 
-inline void cGfx_7A10::ResetViewport()
+// Resets the viewport to the whole screen: SetViewportWindow1 (slot 24) with (0, 0, screen width, screen height).
+static inline void ResetViewport_7A10(cPS2GraphicsMan* gfx)
 {
-    sVEnt_7A10* vt = (sVEnt_7A10*)VPTR_OF(cGraphicsMan, this);
+#if RETAIL_VTABLES
+    sVEnt_7A10* vt = (sVEnt_7A10*)VPTR_OF(cGraphicsMan, gfx);
     void (**pf)(void*, const sRect_7A10&, int) = &vt[24].fn;
-    (*pf)(vthis(this, vt[24]), sRect_7A10(0.0f, 0.0f, (float)GetWidth(), (float)GetHeight()), 1);
+    (*pf)(vthis(gfx, vt[24]), sRect_7A10(0.0f, 0.0f, (float)gfx->GetScreenWidth(), (float)gfx->GetScreenHeight()), 1);
+#else
+    tRect whole;
+    whole.X = 0.0f;
+    whole.Y = 0.0f;
+    whole.W = (float)gfx->GetScreenWidth();
+    whole.H = (float)gfx->GetScreenHeight();
+    gfx->SetViewportWindow1(whole, 1);
+#endif /* RETAIL_VTABLES */
 }
 
 /**
  * Ends the frame: queues this frame's packets for the kick thread and switches to the other packet buffer.
  *
- * Defined in C as cGfx_7A10::EndFrame_impl(). It calls cPS2DeferManager_buildDmaChains on the render ring, waits on mQueueMutex
- * (+0x5ACC), stores the packet-buffer words at +0x5AA4..+0x5AB4, signals mQueueMutex and mKickSema (+0x5AC8), swaps the
- * double-buffered packet pointers around +0x5A00..+0x5A24, calls InvalidDCache on the new buffer ranges, resets the
- * draw state to sDrawState_s_defaultDrawState and calls cPS2DeferManager_resetFrame on the ring.
+ * Resets the viewport to the whole screen (SetViewportWindow1) and calls RestoreFrameLock, then
+ * cPS2DeferManager_buildDmaChains on the render ring; waits on mQueueMutex (+0x5ACC), stores the packet-buffer words at
+ * +0x5AA4..+0x5AB4, signals mQueueMutex and mKickSema (+0x5AC8), swaps the double-buffered packet pointers around
+ * +0x5A00..+0x5A24, calls InvalidDCache on the new buffer ranges, resets the draw state to
+ * sDrawState_s_defaultDrawState, calls cPS2DeferManager_resetFrame on the ring and resets the viewport again.
  */
-void cGfx_7A10::EndFrame_impl()
+void cPS2GraphicsMan::DrawFrame()
 {
-    cPS2GraphicsMan* gfxBase = (cPS2GraphicsMan*)this;
-    ResetViewport();
-    DrawClear();
+    cPS2GraphicsMan* gfxBase = this;
+    ResetViewport_7A10(this);
+    RestoreFrameLock();
     unsigned int vif1 = gfxBase->mVifCursor;
     unsigned int gif1 = gfxBase->mGifCursor;
     int vif2;
@@ -3897,7 +3845,7 @@ void cGfx_7A10::EndFrame_impl()
     *gfxBase->m_pCurrentDrawState = sDrawState_s_defaultDrawState_rs7A10;
     cPS2DeferManager_resetFrame(gfxBase->mpDeferMan);
     gfxBase->mTexMan->func_003673D0();
-    ResetViewport();
+    ResetViewport_7A10(this);
     func_00361F90(cPS2GraphicsMan_intcHandlerTable);
 }
 #endif
