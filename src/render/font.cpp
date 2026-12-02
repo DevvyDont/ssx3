@@ -1128,13 +1128,10 @@ INCLUDE_ASM("render/font", __sti__all_in_one_render_cpp);
 INCLUDE_ASM("render/font", cGraphicsMan_SetDTV__FPv);
 #ifdef SKIP_ASM
 /**
- * The base cGraphicsMan::SetDTV: does nothing (cPS2GraphicsMan_SetDTV is the PS2 override).
- *
- * Declared with only the this pointer; On Tour's SetDTV(bool Enable) takes the flag, which stays unused in $a1.
+ * The base SetDTV: does nothing with the flag (cPS2GraphicsMan::SetDTV is the PS2 override).
  */
-void cGraphicsMan_SetDTV(void* vself)
+void cGraphicsMan::SetDTV(bool)
 {
-    cGraphicsMan* self = (cGraphicsMan*)vself;
 }
 #endif
 

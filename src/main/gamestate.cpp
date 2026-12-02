@@ -370,6 +370,9 @@ void cGFTrackStartState::preloadInit()
 
 extern "C" void cGFTrackStartState_preloadUpdate(cGFTrackStartState* self);
 
+// Declared again in the block below; this first declaration gives the host the retail name.
+void cAI_resolveRace(void* p) __asm__("cAI_resolveRace__FPv");
+
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadUpdate);
 #ifdef SKIP_ASM

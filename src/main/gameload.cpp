@@ -59,6 +59,19 @@
 
 extern "C" void cGame_load(cGame* self);
 
+// Declared again in the block below; these first declarations give the host the retail names.
+void cReplay_initLoad(void* p) __asm__("cReplay_initLoad__FPv");
+void* cBigFile_cBigFile(cBigFile* p) __asm__("cBigFile_cBigFile__FP8cBigFile");
+void cReplay_purgeLoad(void* p) __asm__("cReplay_purgeLoad__FPv");
+void cLoadTimer_startload(void* bar, float v) __asm__("cLoadTimer_startload__FPvf");
+void cGame_setPreloadState(void* self, int val) __asm__("cGame_setPreloadState__FPvi");
+void* cStreamPause_construct() __asm__("cStreamPause_construct__Fv");
+void cReplay_setReplayPadNum(void* p, int a) __asm__("cReplay_setReplayPadNum__FPvi");
+void cLoadTimer_setnextpercent(void* bar, float v) __asm__("cLoadTimer_setnextpercent__FPvf");
+void* cOcclusionMan_cOcclusionMan(void* p) __asm__("cOcclusionMan_cOcclusionMan__FPv");
+void* cBXLoadIndicator_cBXLoadIndicator(void* p) __asm__("cBXLoadIndicator_cBXLoadIndicator__FPv");
+void cBEBoltInterface_refreshVisibleBolts(void* iface) __asm__("cBEBoltInterface_refreshVisibleBolts__FPv");
+
 //100%
 INCLUDE_ASM("main/gameload", cGame_load);
 #ifdef SKIP_ASM

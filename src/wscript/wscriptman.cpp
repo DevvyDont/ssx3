@@ -1797,17 +1797,17 @@ void* cProcessList::findProcess1(int id)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess2);
 #ifdef SKIP_ASM
-extern "C" int GetHashValue32__FPc(int);
+int GetHashValue32(char* str);
 
 /**
- * Returns the process whose ID is the hash of @p name (GetHashValue32__FPc) in a process list
+ * Returns the process whose ID is the hash of @p name (GetHashValue32) in a process list
  * (cProcessList_findProcess1). The C declares no return value; the lookup's result is left in the return register.
  *
  * @param list  the process list
  * @param name  the process name
  */
-extern "C" void cProcessList_findProcess2(void *list, int name) {
-    ((cProcessList*)list)->findProcess1(GetHashValue32__FPc(name));
+extern "C" void cProcessList_findProcess2(void *list, char* name) {
+    ((cProcessList*)list)->findProcess1(GetHashValue32(name));
 }
 #endif
 
@@ -1842,14 +1842,14 @@ cWScriptMission* cProcessList::findMission(unsigned int id)
 INCLUDE_ASM("wscript/wscriptman", cProcessList_findMission1);
 #ifdef SKIP_ASM
 /**
- * Returns the mission whose ID is the hash of @p name (GetHashValue32__FPc) in a process list
+ * Returns the mission whose ID is the hash of @p name (GetHashValue32) in a process list
  * (cProcessList_findMission). The C declares no return value; the lookup's result is left in the return register.
  *
  * @param name  the mission name
  */
-void cProcessList::findMission1(int name)
+void cProcessList::findMission1(char* name)
 {
-    findMission(GetHashValue32__FPc(name));
+    findMission(GetHashValue32(name));
 }
 #endif
 

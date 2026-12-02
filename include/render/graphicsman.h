@@ -199,7 +199,8 @@ public:
     virtual int GetDisplayMode1() = 0;                                                                   // slot 5: [R] cPS2GraphicsMan_GetDisplayMode1__FPv; parameters [O]
     virtual const char* GetDisplayModeName(int mode) = 0;                                                // slot 6: [R] cPS2GraphicsMan_GetDisplayModeName
     virtual int GetNumDisplayModes() = 0;                                                                // slot 7: [R] cPS2GraphicsMan_GetNumDisplayModes__FPv; parameters [O]
-    virtual void SetDTV(bool Enable); // slot 8: [R] cPS2GraphicsMan_SetDTV; [O] void, bool parameter
+    // slot 8: [R] cPS2GraphicsMan_SetDTV; [O] void, bool parameter
+    virtual void SetDTV(bool Enable) __asm__("cGraphicsMan_SetDTV__FPv");
     // slot 9: [R] cPS2GraphicsMan_GetDTV__FPv; parameters [O]
     virtual bool GetDTV() __asm__("cGraphicsMan_GetDTV__FPv");
     // slots 10 / 11: [R] cPS2GraphicsMan_GetScreenWidth / cPS2GraphicsMan_GetScreenHeight; [O] unsigned int

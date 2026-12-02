@@ -1860,8 +1860,8 @@ bool cFEMemCard::onLoseTransition()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_triggerArrowPulse);
 #ifdef SKIP_ASM
-// GetHashValue32(char*), which only reads the string
-int GetHashValue32_const(const char* str) __asm__("GetHashValue32__FPc");
+// GetHashValue32 takes a char* but only reads the string (the calls below cast the const away).
+int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIAnimationBank_getAnimationByHashName(void* self, int hash);
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
@@ -1878,10 +1878,10 @@ extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int 
  */
 void cFEMemCard::triggerArrowPulse(const char* objName, const char* animName)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32_const(objName));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32((char*)objName));
     if (obj != 0) {
         void* bank = &mpEngine->mAnimBank;
-        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32_const(animName));
+        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32((char*)animName));
         if (anim != 0) {
             cUIThing_playAnimation(obj, anim, 3, 0, 1);
         }

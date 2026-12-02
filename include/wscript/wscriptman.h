@@ -90,7 +90,7 @@ struct cProcessList {
     int getCount() __asm__("cProcessList_getCount");
     void* findProcess1(int id) __asm__("cProcessList_findProcess1");
     cWScriptMission* findMission(unsigned int id) __asm__("cProcessList_findMission");
-    void findMission1(int name) __asm__("cProcessList_findMission1");
+    void findMission1(char* name) __asm__("cProcessList_findMission1");
     void unloadSection(unsigned int sectionId) __asm__("cProcessList_unloadSection");
     cWScriptProcess* addProcess(void* node) __asm__("cProcessList_addProcess__FPvT0");
     cWScriptProcess* addProcess1(void* node) __asm__("cProcessList_addProcess1__FPvT0");

@@ -1071,7 +1071,7 @@ INCLUDE_ASM("fe/fepopupmisc", cFEStateRewardGalleryBase_getIconID1__FPv);
  *
  * @return -1
  */
-int cFEStateRewardGalleryBase::getIconID1()
+int cFEStateRewardGalleryBase::getIconID(int)
 {
     return -0x1;
 }

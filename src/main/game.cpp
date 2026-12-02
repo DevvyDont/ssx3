@@ -381,6 +381,9 @@ void cGame::renderLightHalos(FrustumIntersector* world, int ViewID)
 }
 #endif
 
+// Declared again in the block below; this first declaration gives the host the retail name.
+void cSSXScriptEngine_Render(void* p) __asm__("cSSXScriptEngine_Render__FPv");
+
 //100%
 INCLUDE_ASM("main/game", cGame_renderVideo);
 #ifdef SKIP_ASM

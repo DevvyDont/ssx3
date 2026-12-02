@@ -2561,6 +2561,9 @@ void cSSXAudio::UpdateMix()
 }
 #endif
 
+// Declared again in the block below; this first declaration gives the host the retail name.
+void* cSSXAudio_GetCameraPos(void* self, int a1) __asm__("cSSXAudio_GetCameraPos__FPvi");
+
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_GetClosestCamera);
 #ifdef SKIP_ASM

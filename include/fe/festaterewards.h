@@ -57,7 +57,7 @@ struct cFEStateRewardGalleryBase : public cFEState {
     // cFEStateRewardGalleryBase's own slots ([R] cFEStateRewardGalleryBase_vtbl; types and order [O] On Tour's class,
     // whose extra getIconID(const char*) is retail's non-virtual cFEStateRewardGalleryBase_getIconID):
     virtual const char* getIconsFileName() __asm__("cFEStateRewardGalleryBase_getIconsFileName__FPv");   // 25
-    virtual int getIconID(int index);                                               // 26 (retail getIconID1)
+    virtual int getIconID(int index) __asm__("cFEStateRewardGalleryBase_getIconID1__FPv");   // 26
     virtual const cTextureElement* getTextureElement(int index)
         __asm__("cFEStateRewardGalleryBase_getTextureElement__FPv");                    // 27
     virtual void allocRewards()
@@ -148,7 +148,6 @@ struct cFEStateRewardGalleryBase : public cFEState {
     virtual void onCreateScreen() __asm__("cFEStateRewardGalleryBase_onCreateScreen");
     virtual void onUpdate() __asm__("cFEStateRewardGalleryBase_onUpdate");
     virtual bool onInputBegin(cUIInput* in) __asm__("cFEStateRewardGalleryBase_onInputBegin");
-    int getIconID1() __asm__("cFEStateRewardGalleryBase_getIconID1__FPv");
     virtual void onGainFocus(cUIState*) __asm__("cFEStateRewardGalleryBase_onGainFocus");
     virtual void onPopupEvent(cUIState* widget, unsigned int msg) __asm__("cFEStateRewardGalleryBase_onPopupEvent");
     virtual void onWidgetCreate(cUIThing* pWidget) __asm__("cFEStateRewardGalleryBase_onWidgetCreate");

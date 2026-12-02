@@ -543,6 +543,9 @@ cTable_101310::cTable_101310(void* o)
 __asm__(".globl cDangerMan_cDangerMan\n.type cDangerMan_cDangerMan,@function\ncDangerMan_cDangerMan = __13cTable_101310Pv\n.size cDangerMan_cDangerMan,0x94\n");
 #endif
 
+// Declared again in the block below; this first declaration gives the host the retail name.
+void cDangerMan_DeleteTrackedDangerElemRecord(void*, void*) __asm__("cDangerMan_DeleteTrackedDangerElemRecord__FPvT0");
+
 //100%
 INCLUDE_ASM("seg/seg_1218", cDangerMan_Update);
 #ifdef SKIP_ASM
@@ -3015,6 +3018,9 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
     return out->Iparam;
 }
 #endif
+
+// Declared again in the block below; this first declaration gives the host the retail name.
+int cRider_getMotionState(void*) __asm__("cRider_getMotionState__FPv");
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1218", cRider_checkObjectCollisions);

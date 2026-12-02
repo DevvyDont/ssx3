@@ -2561,7 +2561,7 @@ cRiderMetrix::cRiderMetrix()
 INCLUDE_ASM("seg/seg_14B10", cRiderMetrix__cRiderMetrix);
 #ifdef SKIP_ASM
 void cMemMan_free(void* mem);
-extern "C" void operator_delete__FPi(void *);
+void operator_delete(int* p);
 
 /**
  * Destroys a rider's metrics object: frees its HUD effect slots and, if asked, itself.
@@ -2578,7 +2578,7 @@ extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags) {
         cMemMan_free(hudFx);
     }
     if (flags & 1) {
-        operator_delete__FPi(metrix);
+        operator_delete((int*)metrix);
     }
 }
 #endif

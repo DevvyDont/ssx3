@@ -657,6 +657,11 @@ extern "C" void cMCOverlayManager_UpdateSaveFailed(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateSaveProgress(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_UpdateSaveTooBig(cMCOverlayManager* self);
 
+// Declared again in the block below; these first declarations give the host the retail names.
+void* cMCOverlayManager_UpdateCardUnusable(void* self) __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");
+void cMCOverlayManager_UpdateInitFileCheckDone(void* self) __asm__("cMCOverlayManager_UpdateInitFileCheckDone__FPv");
+void cMCOverlayManager_UpdateInitCardsCheckDone(void* self) __asm__("cMCOverlayManager_UpdateInitCardsCheckDone__FPv");
+
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_ManagerLoadSaveUpdate);
 #ifdef SKIP_ASM
