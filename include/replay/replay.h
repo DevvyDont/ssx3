@@ -346,7 +346,7 @@ struct cReplay {
     void saveFrame1(cReplayFrame* out, tReplayFrameType* src) __asm__("cReplay_saveFrame1");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cReplay();
+    cReplay() __asm__("__7cReplay");
     ~cReplay();
 };
 

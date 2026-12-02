@@ -369,7 +369,7 @@ void cScriptManualAlgorithm::snapCurrent()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-float* GetSSXCameraManualHeader(void* cam);
+float* GetSSXCameraManualHeader(void* cam) __asm__("GetSSXCameraManualHeader__FPv");
 extern "C" void GetSSXCameraManualFrame(void* cam, void* out);
 extern "C" float func_0031C228(float x);
 extern "C" void cCameraJitterer_updatePositionalJitter(void* self, float v);
@@ -684,7 +684,7 @@ void cScriptPointAlgorithm::snapCurrent()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-float* GetSSXCameraTargetHeader(void* cam);
+float* GetSSXCameraTargetHeader(void* cam) __asm__("GetSSXCameraTargetHeader__FPv");
 extern "C" void GetSSXCameraTargetFrame(void* cam, void* out);
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cCameraJitterer_updatePositionalJitter(void* self, float v);
@@ -1007,7 +1007,7 @@ void cScriptTargetAlgorithm::snapCurrent()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-float* GetSSXCameraSubjectHeader(void* cam);
+float* GetSSXCameraSubjectHeader(void* cam) __asm__("GetSSXCameraSubjectHeader__FPv");
 extern "C" cRider* cSSXScriptEngine_GetSubjectRider(void* self, int subject, cScriptPlayerMain* player);
 extern "C" void GetSSXCameraSubjectFrame(void* cam, void* out);
 extern "C" float func_0031C228(float x);
@@ -1372,7 +1372,7 @@ cScriptRelativeAlgorithm::cScriptRelativeAlgorithm()
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_snap);
 #ifdef SKIP_ASM
 // PORT: PS2-only VU0 inline asm; needs a C fallback off-PS2.
-tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* cam);
+tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* cam) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
 extern "C" cRider* cSSXScriptEngine_GetSubjectRider(void* self, int subject, cScriptPlayerMain* player);
 extern "C" void GetSSXCameraAlgorithmicFrame(void* cam, void* out);
 extern "C" void fSinCos(float* s, float* c, float angle);

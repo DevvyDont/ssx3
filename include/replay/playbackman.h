@@ -134,7 +134,7 @@ struct cPlaybackMan {
     bool setupFile(int idx) __asm__("cPlaybackMan_setupFile");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cPlaybackMan(int maxPlaybackFiles);
+    cPlaybackMan(int maxPlaybackFiles) __asm__("__12cPlaybackMani");
     ~cPlaybackMan();
 };
 

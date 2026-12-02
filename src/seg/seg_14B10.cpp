@@ -2560,7 +2560,7 @@ cRiderMetrix::cRiderMetrix()
 //100%
 INCLUDE_ASM("seg/seg_14B10", cRiderMetrix__cRiderMetrix);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_free__FPv(void* mem);
+void cMemMan_free(void* mem);
 extern "C" void operator_delete__FPi(void *);
 
 /**
@@ -2575,7 +2575,7 @@ extern "C" void operator_delete__FPi(void *);
 extern "C" void cRiderMetrix__cRiderMetrix(cRiderMetrix* metrix, int flags) {
     cHUDFX* hudFx = metrix->HUDfx;
     if (hudFx != 0) {
-        cMemMan_free__FPv(hudFx);
+        cMemMan_free(hudFx);
     }
     if (flags & 1) {
         operator_delete__FPi(metrix);

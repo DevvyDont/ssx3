@@ -1319,10 +1319,10 @@ cScriptEntityCamera::cScriptEntityCamera() : mSubType(9), mpCamManager(0)
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntityCamera_OnInSeqLock);
 #ifdef SKIP_ASM
 int cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
-tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* self);
-tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* self);
-tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* self);
-tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* self);
+tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* self) __asm__("GetSSXCameraManualHeader__FPv");
+tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* self) __asm__("GetSSXCameraTargetHeader__FPv");
+tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* self) __asm__("GetSSXCameraSubjectHeader__FPv");
+tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* self) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
 
 /**
  * Locks this camera script entity to InSeq player entity @p pEntity and takes its camera sub-type from the entity's

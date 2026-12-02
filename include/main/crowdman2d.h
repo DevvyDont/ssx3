@@ -102,7 +102,7 @@ struct cCrowdMan2d {
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cCrowdMan2d_readFromReplayFrame");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cCrowdMan2d();
+    cCrowdMan2d() __asm__("__11cCrowdMan2d");
     ~cCrowdMan2d();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

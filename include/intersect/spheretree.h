@@ -124,7 +124,7 @@ struct SphereTree {
     void TransformRel(t4Vector* mat, float scale) __asm__("SphereTree_TransformRel");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    SphereTree();
+    SphereTree() __asm__("__10SphereTree");
 };
 
 CHECK_OFFSET(SphereTree, axis, 0x000);

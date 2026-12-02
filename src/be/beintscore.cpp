@@ -19,6 +19,7 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_getThis__Fv);
 // PORT: the unit declares cBEScoreInterface_cBEScoreInterface as returning void; the body returns self.
 void* cBEScoreInterface_cBEScoreInterface_impl(void* self) __asm__("cBEScoreInterface_cBEScoreInterface");
 
+void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
 /**
  * Returns the back end's score interface singleton, creating it on first use.
  *

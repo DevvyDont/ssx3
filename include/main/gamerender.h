@@ -109,7 +109,8 @@ struct FrustumIntersector {
     void crossingfogvolume(tParticleInstanceRecord* obj, int frustum) __asm__("FrustumIntersector_crossingfogvolume");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMan, const tBoundBox* cameraBox, cWorld* world);
+    FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMan, const tBoundBox* cameraBox, cWorld* world)
+        __asm__("__18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld");
 };
 
 CHECK_OFFSET(FrustumIntersector, occlusionman, 0x0000);

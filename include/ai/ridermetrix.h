@@ -285,7 +285,7 @@ struct cRiderMetrix {
     int checkForMonsterTrick(tTrickNameDef* id) __asm__("cRiderMetrix_checkForMonsterTrick");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cRiderMetrix();
+    cRiderMetrix() __asm__("__12cRiderMetrix");
 };
 
 CHECK_OFFSET(cRiderMetrix, CurTrickPower, 0x014);

@@ -72,7 +72,7 @@ struct tAttrThing {
                                      //       cUIVector_setChannelDataKCP channel 12 write bits 13-18
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    tAttrThing();
+    tAttrThing() __asm__("__10tAttrThing");
 
     // The bodies of cUIThing's inline bit accessors ([O] cUIThing isHorizontal .. isWrap, bool; [P] the preview's
     // inline accessors). They are placed on the bit struct because cUIThing's own isHorizontal .. isWrap are the

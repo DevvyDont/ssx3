@@ -107,7 +107,7 @@ INCLUDE_ASM("seg/seg_156860", _$_11cCommSystem);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void MUTEX_destroy_59B0(void *) __asm__("MUTEX_destroy");
-extern "C" void cMemMan_free__FPv_59B0(void *) __asm__("cMemMan_free__FPv");
+void cMemMan_free(void* p);
 
 /**
  * Destroys the comm system: deletes its pool mutex and frees the message-element pool.
@@ -119,7 +119,7 @@ cCommSystem::~cCommSystem()
     MUTEX_destroy_59B0(&mCommMsgAllocMutex[0]);
     void *blockPool = mPool;
     if (blockPool != 0) {
-        cMemMan_free__FPv_59B0(blockPool);
+        cMemMan_free(blockPool);
     }
     mPool = 0;
     mFree = 0;
@@ -795,7 +795,7 @@ void DNASMan::startCheck()
 INCLUDE_ASM("seg/seg_156860", DNASMan_freeBuffers);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void cMemMan_free__FPv_63A8(void *) __asm__("cMemMan_free__FPv");
+void cMemMan_free(void* p);
 
 /**
  * Frees a DNAS authentication object's buffers: the data (+0xC) and the program (+4), clearing each pointer.
@@ -805,12 +805,12 @@ void DNASMan::freeBuffers()
 {
     char *authData = AuthData;
     if (authData != 0) {
-        cMemMan_free__FPv_63A8(authData);
+        cMemMan_free(authData);
         AuthData = 0;
     }
     char *elfData = ElfData;
     if (elfData != 0) {
-        cMemMan_free__FPv_63A8(elfData);
+        cMemMan_free(elfData);
         ElfData = 0;
     }
 }
@@ -1330,19 +1330,18 @@ extern "C" void *RpcAlloc(unsigned int size) {
 //100%
 INCLUDE_ASM("seg/seg_156860", RpcFree);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_free__FPv();
+void cMemMan_free(void* p);
 
 /**
  * Frees a buffer from RpcAlloc (cMemMan_free) unless it is null.
  *
- * The DirtySock code (NetGameLinkDestroy, PingRpc_destroy, NetSession_destroy and others) frees its blocks with it. The C
- * declares cMemMan_free without arguments; the buffer passes through in its register.
+ * The DirtySock code (NetGameLinkDestroy, PingRpc_destroy, NetSession_destroy and others) frees its blocks with it.
  *
  * @param buffer  the buffer, or 0
  */
-extern "C" void RpcFree(int buffer) {
+extern "C" void RpcFree(void* buffer) {
     if (buffer != 0) {
-        cMemMan_free__FPv();
+        cMemMan_free(buffer);
     }
 }
 #endif
@@ -1499,7 +1498,7 @@ cGameComm::cGameComm(int port, int isServer)
 //100%
 INCLUDE_ASM("seg/seg_156860", _$_9cGameComm);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_free_6EE0(void *) __asm__("cMemMan_free__FPv");
+void cMemMan_free(void* p);
 extern "C" void cGameComm_freePacket(cGameComm* arg0, int *arg1);
 extern "C" void PingRpc_destroy(void* p);
 
@@ -1522,7 +1521,7 @@ static inline tGameCommPacket* Pop_6EE0(tGameCommQueue* q)
 cGameComm::~cGameComm()
 {
     int i;
-    if (mBEBuffer) cMemMan_free_6EE0(mBEBuffer);
+    if (mBEBuffer) cMemMan_free(mBEBuffer);
     if ((int*)mPacketCache) freePacket((int*)mPacketCache);
     for (i = 0; i < 4; i++) {
         while (Peek_6EE0(&mReadQueue[i])) {
@@ -2187,7 +2186,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateReadQueue);
 
 // PORT: cGameComm_allocPacket takes no arguments; the caller passes the connection anyway.
 tGameCommPacket* cGameComm_allocPacket_7CD8(cGameComm* c) __asm__("cGameComm_allocPacket");
-extern "C" void operator_delete__FPi_7CD8(void *) __asm__("operator_delete__FPi");
+void operator_delete(int* p);
 
 static inline int queueFull_7CD8(tGameCommQueue* q)
 {
@@ -2212,7 +2211,7 @@ void cGameComm::updateReadQueue()
                || (mPacketCache = cGameComm_allocPacket_7CD8(this),
                    cCommSystem_mCommSystem->readPacket(mChannel,
                                           mPacketCache, 0xF0) != 0)
-               || (operator_delete__FPi_7CD8(mPacketCache), mPacketCache = 0, 0))) {
+               || (operator_delete((int*)mPacketCache), mPacketCache = 0, 0))) {
         tGameCommPacket* inPacket = mPacketCache;
         tGameCommQueue* typeQueue = &mReadQueue[inPacket->mType];
         if (queueFull_7CD8(typeQueue)) {
@@ -2647,7 +2646,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_syncGame);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator_new_8448(unsigned int size, const char* tag, int flags, int align) __asm__("operator_new__FUi");
-void cMemMan_free_8448(void* p) __asm__("cMemMan_free__FPv");
+void cMemMan_free(void* p);
 extern "C" void cBENetworkInterface_preInitBE(void* iface);
 extern "C" void cBENetworkInterface_postInitBE(void* iface);
 extern "C" void cBERules_swap();
@@ -2661,7 +2660,7 @@ extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int a1, int a
 extern "C" void GMsrand(unsigned int seed);
 extern "C" void THREAD_yieldticks(int);
 unsigned int AIrand();
-void AIgetseed_8448(void* self) __asm__("AIgetseed__FPv");
+void AIgetseed(void* self);
 void* AIsetseed(void* self);
 
 extern char str_bebuffer[];
@@ -2704,13 +2703,13 @@ void cGameComm::syncGame()
         cBENewPlayerInterface_setPlayerCtrlID(ui, 1, cBENewPlayerInterface_getPlayerCtrlID(ui, 0));
         ui->submit();
     }
-    AIgetseed_8448(&mServerSettings);
+    AIgetseed(&mServerSettings);
     while (!ggSynced_8448(this) && ggDropped_8448(this) == 0) {
         update();
         THREAD_yieldticks(1);
     }
     if (mBEBuffer) {
-        cMemMan_free_8448(mBEBuffer);
+        cMemMan_free(mBEBuffer);
     }
     mNumSamples = 3;
     mBEBuffer = 0;

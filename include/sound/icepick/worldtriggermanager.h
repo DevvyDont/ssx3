@@ -151,7 +151,7 @@ struct cWorldTriggerInstance {
     void Reset() __asm__("cWorldTriggerInstance_Reset");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cWorldTriggerInstance();
+    cWorldTriggerInstance() __asm__("__21cWorldTriggerInstance");
     ~cWorldTriggerInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -277,7 +277,7 @@ struct cWorldTriggerManager {
     bool LoadTriggerInfo() __asm__("cWorldTriggerManager_LoadTriggerInfo");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cWorldTriggerManager();
+    cWorldTriggerManager() __asm__("__20cWorldTriggerManager");
     ~cWorldTriggerManager();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

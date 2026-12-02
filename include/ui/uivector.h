@@ -44,7 +44,7 @@ struct tAttrVector {
     unsigned int mNumVertices : 15;     // bits 17-31 [U] setUIData; loop bound in render2D / getSize / setSize / setColour
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    tAttrVector();
+    tAttrVector() __asm__("__11tAttrVector");
 };
 
 CHECK_SIZE(tAttrVector, 0x4);

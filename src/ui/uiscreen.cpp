@@ -40,7 +40,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen__cUIScreen);
 extern "C" void cList_destroyList_C558(void*) __asm__("cList_destroyList");
 extern "C" void cListNode_destroyListNode(void*);
 extern "C" void cUIThing__cUIThing(void* self, int flags) __asm__("_$_8cUIThing");
-extern "C" void cMemMan_free__FPv(void* p);
+void cMemMan_free(void* p);
 void operator_delete(int*);
 extern void* cUIScreen_vtbl[];
 extern void* cUIGroup_vtbl[];
@@ -57,10 +57,10 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUIScreen_vtbl;
     if ((void*)self->mppObjectList != 0) {
-        cMemMan_free__FPv(self->mppObjectList);
+        cMemMan_free(self->mppObjectList);
     }
     if ((void*)self->mpBuffer != 0 && (self->mAttrScreen & 2)) {
-        cMemMan_free__FPv(self->mpBuffer);
+        cMemMan_free(self->mpBuffer);
     }
     VPTR_OF(cList, &self->mRootGroup.mList) = cList_vtbl;
     VPTR_OF(cListNode, &self->mRootGroup) = cUIGroup_vtbl;

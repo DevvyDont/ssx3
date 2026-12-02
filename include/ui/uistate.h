@@ -57,7 +57,7 @@ struct tAttrState {
     unsigned short mPopFloor : 1;      // bit 15 [O]
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    tAttrState();
+    tAttrState() __asm__("__10tAttrState");
 };
 
 struct cListNode;

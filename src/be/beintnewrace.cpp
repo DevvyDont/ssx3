@@ -409,7 +409,7 @@ extern "C" bool cBENewRaceInterface_setGameEvent(cBENewRaceInterface* self, int 
 extern "C" void cBENewPlayerInterface_resetFromMissionMan(void* self, int a1);
 extern "C" void cBENewPlayerInterface_setToMissionMan(int a0);
 int cBENewPlayerInterface_isMissionMan(int a0);
-void* cBENewPlayerInterface_getThis();
+void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 
 
 /**
@@ -853,7 +853,7 @@ int cBENewRaceInterface::getPlatinumGoal(int idx, int mode)
 //100%
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getRival);
 #ifdef SKIP_ASM
-void* cBENewPlayerInterface_getThis();
+void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 signed char cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
     __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* self, int a1);

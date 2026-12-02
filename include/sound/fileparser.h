@@ -45,7 +45,7 @@ struct FileParser {
     char* GetName() __asm__("FileParser_GetName");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    FileParser(const char* name, int flags);
+    FileParser(const char* name, int flags) __asm__("__10FileParserPCci");
     ~FileParser();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

@@ -128,7 +128,7 @@ struct cFEBoltFileManager {
     int getUseCount(int bank, int i) __asm__("cFEBoltFileManager_getUseCount");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cFEBoltFileManager();
+    cFEBoltFileManager() __asm__("__18cFEBoltFileManager");
     ~cFEBoltFileManager();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

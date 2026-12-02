@@ -662,7 +662,7 @@ INCLUDE_ASM("scripter/datamanager", tNISList_Play);
 #ifdef SKIP_ASM
 extern char str_hud_e[];
 int GetHashValue32(char* s);
-char* GetSSXScriptHeader(void* obj);
+char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void tNISList_CheckOnLoading(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 // The unit declares cSSXScriptEngine_PlayRequestScript as void; it returns cBXScriptEngine_PlayScript's result.
@@ -1529,7 +1529,7 @@ int tNISList_IsInTransition(void* vvself)
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptPlay);
 #ifdef SKIP_ASM
 extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
-char* GetSSXScriptHeader(void* obj);
+char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void cRenderStateMan_setCustomIrradiance(const char* name);
 extern char str_TRANSP[];
 
@@ -1559,7 +1559,7 @@ void tNISList::OnScriptPlay(int requestHandle, cScriptPlayerMain* obj)
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptUpdate);
 #ifdef SKIP_ASM
 extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
-char* GetSSXScriptHeader(void* obj);
+char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" int cScriptPlayerMain_GetNumUpdatesToEndLeft(void* obj);
 extern "C" void tNISList_DoTransitionToNext(void* self);
 
@@ -1619,7 +1619,7 @@ void tNISList::OnScriptStopping(int requestHandle, cScriptPlayerMain* obj)
 INCLUDE_ASM("scripter/datamanager", tNISList_OnScriptStop);
 #ifdef SKIP_ASM
 extern "C" int tNISList_IsPlayingScriptOwner(tNISList* self, cScriptPlayerMain* obj);
-char* GetSSXScriptHeader(void* obj);
+char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void cRenderStateMan_setCustomIrradiance(const char* name);
 
 /**
@@ -1911,7 +1911,7 @@ void tNISList::PlayNextScript()
 INCLUDE_ASM("scripter/datamanager", tNISList_DoTransitionToNext);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-char* GetSSXScriptHeader(void* obj);
+char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);

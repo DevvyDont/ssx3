@@ -12,6 +12,7 @@ extern sVEntry<void(void*)> cBEBAGTInterface_vtbl[];
 //100%
 INCLUDE_ASM("be/beintbagt", cBEBAGTInterface_getThis__Fv);
 #ifdef SKIP_ASM
+void* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 /**
  * Returns the back end's BAGT interface singleton, creating it on first use.
  *

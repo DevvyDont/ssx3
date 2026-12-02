@@ -5998,6 +5998,7 @@ extern "C" int findMessage(int id)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", getMessageCount__FPv);
 #ifdef SKIP_ASM
+unsigned char getMessageCount(void* self) __asm__("getMessageCount__FPv");
 /**
  * Returns how many messages the human rider's message list holds (its count byte at +0xCC).
  *

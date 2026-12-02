@@ -535,6 +535,7 @@ extern "C" void* cLensFxMan_getHaloRadius(void* self);
 //100%
 INCLUDE_ASM("world/wscriptcache", getHaloRadius__FPv);
 #ifdef SKIP_ASM
+void* getHaloRadius(void* self) __asm__("getHaloRadius__FPv");
 /**
  * Forwards to cLensFxMan_getHaloRadius and returns its result.
  *

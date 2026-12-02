@@ -10509,7 +10509,7 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
 INCLUDE_ASM("fe/feasyncfile", buildRoomDisplayName);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-void UIAsciiToUnicode(unsigned short* dst, const char* src);
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern "C" void strcpy1(void* str, int a1);
 extern "C" void strcpy3(void* str, const char* s);
 extern "C" void strcat1(void* str, unsigned short* s);
@@ -12203,7 +12203,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_loadConfigs);
 int GetHashValue32(char* str);
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
-void UIAsciiToUnicode(unsigned short* dst, const char* src);
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cFEStateNetConfig_showCheckingCardPopup(cFEStateNetConfig* self, int a1);

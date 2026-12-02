@@ -3899,6 +3899,7 @@ extern "C" void cAttachedEmitterFX_fillEmitterTypes0To9(void)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002F8FF8__FPv);
 #ifdef SKIP_ASM
+void func_002F8FF8(void* self) __asm__("func_002F8FF8__FPv");
 /**
  * Does nothing.
  *
@@ -4785,6 +4786,7 @@ extern "C" void cAttachedEmitterFX_fillEmitterTypes10To19(void)
 //100%
 INCLUDE_ASM("visualfx/worldlightman", func_002FA5F8__FPv);
 #ifdef SKIP_ASM
+void func_002FA5F8(void* self) __asm__("func_002FA5F8__FPv");
 /**
  * Does nothing.
  *

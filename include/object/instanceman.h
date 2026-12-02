@@ -54,7 +54,7 @@ struct cInstanceMan {
         __asm__("cInstanceMan_copyInstance__FPvP15sInstanceStructT0");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cInstanceMan(int instanceSectionId, int n);
+    cInstanceMan(int instanceSectionId, int n) __asm__("__12cInstanceManii");
     ~cInstanceMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

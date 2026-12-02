@@ -80,7 +80,7 @@ struct cMenuSys {
     void init() __asm__("cMenuSys_init__FPv");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cMenuSys();
+    cMenuSys() __asm__("__8cMenuSys");
     ~cMenuSys();
     static void operator delete(void* p) { operator_delete((int*)p); }
     void input() __asm__("cMenuSys_input");

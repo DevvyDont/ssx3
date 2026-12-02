@@ -42,7 +42,7 @@ extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 int GetHashValue32(char* str);
 
 extern "C" int cBENewPlayerInterface_isPeakLocked(void* self, int a, int b, int peak);
-int cBELibrary_getRiderIndex(int rider) __asm__("cBELibrary_getRiderIndex__Fi");
+int cBELibrary_getRiderIndex(int rider);
 extern "C" int cBEStatInterface_getStatLevel(void* iface, int rider);
 extern "C" char* cBERewardInterface_getPeakPass(void* self, int a1, int a2);
 extern "C" void cFEStateMountainRoom_loadPeakPass_Room(void* self) __asm__("cFEStateMountainRoom_loadPeakPass");

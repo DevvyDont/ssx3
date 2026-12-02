@@ -274,7 +274,7 @@ void cUIText::setAsciiString(const char* str)
 INCLUDE_ASM("ui/uitext", cUIText_setAsciiStringPrivate);
 #ifdef SKIP_ASM
 extern "C" int strlen(const char* s);
-void UIAsciiToUnicode(unsigned short* dst, const char* src);
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern "C" void cUIText_setUnicodeStringPrivate(cUIText* self, const unsigned short* str);
 
 /**

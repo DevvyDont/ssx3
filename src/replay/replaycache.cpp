@@ -2131,6 +2131,7 @@ extern "C" void* operator_delete1(void* self);
 //99.29%
 INCLUDE_ASM("replay/replaycache", operator_delete_array__FPv);
 #ifdef SKIP_ASM
+void* operator_delete_array(void* self) __asm__("operator_delete_array__FPv");
 /**
  * Frees script heap memory by forwarding to operator_delete1.
  *

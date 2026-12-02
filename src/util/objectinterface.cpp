@@ -30,6 +30,7 @@ extern "C" void* cAvalanche_getTransform(void* self);
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_getAvaSplineTransform__FPv);
 #ifdef SKIP_ASM
+void* cObjectInterface_getAvaSplineTransform(void* self) __asm__("cObjectInterface_getAvaSplineTransform__FPv");
 /**
  * Gets an instance's avalanche-spline transform: forwards to cAvalanche_getTransform with @p self and, in the second register,
  * the output.

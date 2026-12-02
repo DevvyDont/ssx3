@@ -23,7 +23,7 @@ struct tAttrPair {
     unsigned char mWidgetPivot : 6;  // byte 1 [O]; [R] cleared by tAttrPair::tAttrPair (lbu/sb 1)
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    tAttrPair();
+    tAttrPair() __asm__("__9tAttrPair");
 };
 
 CHECK_SIZE(tAttrPair, 0x2);

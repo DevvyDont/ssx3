@@ -3368,6 +3368,7 @@ void cScriptObjGS::OnInSeqKeyEvent(cScriptPlayerEntity* pEntity, int type, float
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXScriptHeader__FPv);
 #ifdef SKIP_ASM
+tSSXScriptHeader* GetSSXScriptHeader(void* pPlayer) __asm__("GetSSXScriptHeader__FPv");
 /**
  * Returns the SSX script header of a script player (a cScriptPlayerMain): its mpDataHeader.
  *
@@ -3405,6 +3406,7 @@ tSSXScriptHeader* GetSSXScriptHeader1(void* pScriptData)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManualHeader__FPv);
 #ifdef SKIP_ASM
+tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* pPlayer) __asm__("GetSSXCameraManualHeader__FPv");
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
  *
@@ -3487,6 +3489,7 @@ extern "C" void GetSSXCameraManualFrame(void* pPlayer, float* out)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraTargetHeader__FPv);
 #ifdef SKIP_ASM
+tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* pPlayer) __asm__("GetSSXCameraTargetHeader__FPv");
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
  *
@@ -3569,6 +3572,7 @@ extern "C" void GetSSXCameraTargetFrame(void* pPlayer, float* out)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraSubjectHeader__FPv);
 #ifdef SKIP_ASM
+tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* pPlayer) __asm__("GetSSXCameraSubjectHeader__FPv");
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
  *
@@ -3650,6 +3654,7 @@ extern "C" void GetSSXCameraSubjectFrame(void* pPlayer, float* out)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraAlgorithmicHeader__FPv);
 #ifdef SKIP_ASM
+tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* pPlayer) __asm__("GetSSXCameraAlgorithmicHeader__FPv");
 /**
  * Returns the custom header of a camera script entity (a cScriptPlayerEntity): its mpHeader.
  *
@@ -3824,6 +3829,7 @@ extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXActorHeader1__FPv);
 #ifdef SKIP_ASM
+void* GetSSXActorHeader1(void* pPlayer) __asm__("GetSSXActorHeader1__FPv");
 /**
  * Returns the custom header of variation n of an actor script entity's script: cScriptPlayerEntity_GetHeader, with the
  * variation index passing through in the second argument register (the C declares only the entity).

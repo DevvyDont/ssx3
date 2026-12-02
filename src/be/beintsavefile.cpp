@@ -285,8 +285,8 @@ public:
     virtual void onLoad();
 };
 cBEIface_2BB0* cBEOptionInterface_getThis();
-cBEIface_2BB0* cBEScoreInterface_getThis();
-cBEIface_2BB0* cBENewPlayerInterface_getThis();
+cBEIface_2BB0* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
+cBEIface_2BB0* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 
 /**
  * Loads a game save written by cBESaveInterface_generateSaveGame, after checking its CRC.

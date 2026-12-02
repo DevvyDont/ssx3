@@ -57,7 +57,7 @@ struct cStreamInstance {
     int GetRequestStatus(int requestStatus, int* out) __asm__("cStreamInstance_GetRequestStatus");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cStreamInstance(cSndPlayOpts* p, int heap, int extra);
+    cStreamInstance(cSndPlayOpts* p, int heap, int extra) __asm__("__15cStreamInstanceP12cSndPlayOptsii");
     ~cStreamInstance();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

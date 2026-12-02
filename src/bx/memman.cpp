@@ -88,6 +88,7 @@ INCLUDE_ASM("bx/memman", operator_new__FUi);
 // PORT: the target calls the 4-arg cMemMan_alloc with only $a0 set (a1..a3 left as-is).
 void* cMemMan_alloc1(unsigned int size) __asm__("cMemMan_alloc");
 
+void* operator_new(unsigned int size) __asm__("operator_new__FUi");
 /**
  * Allocates memory for operator new through the memory manager.
  *

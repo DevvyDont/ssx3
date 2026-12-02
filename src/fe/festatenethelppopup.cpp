@@ -195,7 +195,7 @@ INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_createAndSetDescripti
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cMemMan_free__FPv(void* p);
+void cMemMan_free(void* p);
 extern "C" int USTR_length(unsigned short* s);
 extern "C" void strcat1(unsigned short* dst, unsigned short* src);
 extern "C" void cUIText_setUnicodeStringWrap(void* text, unsigned short* str);
@@ -240,7 +240,7 @@ void cFEStateNetHelpPopup::createAndSetDescriptionString()
     }
     cUIText_setUnicodeStringWrap(mpDescription, buf);
     if (buf != 0) {
-        cMemMan_free__FPv(buf);
+        cMemMan_free(buf);
     }
 }
 #endif

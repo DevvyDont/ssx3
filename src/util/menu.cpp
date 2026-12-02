@@ -5797,6 +5797,7 @@ extern "C" void* makeDead(void* self);
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_makeDead__FPv);
 #ifdef SKIP_ASM
+void* cObjectInterface_makeDead(void* self) __asm__("cObjectInterface_makeDead__FPv");
 /**
  * Applies an instance event: forwards to makeDead with @p self and, in the second register, the event.
  *

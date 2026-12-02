@@ -2464,6 +2464,7 @@ void TMemContainer512::free(void** node)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer8_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer8_validate(void) __asm__("TMemContainer8_validate__Fv");
 /**
  * Does nothing (empty body): the 8-byte pool's check.
  *
@@ -2477,6 +2478,7 @@ void TMemContainer8_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer16_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer16_validate(void) __asm__("TMemContainer16_validate__Fv");
 /**
  * Does nothing (empty body): the 16-byte pool's check.
  *
@@ -2490,6 +2492,7 @@ void TMemContainer16_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer32_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer32_validate(void) __asm__("TMemContainer32_validate__Fv");
 /**
  * Does nothing (empty body): the 32-byte pool's check.
  *
@@ -2503,6 +2506,7 @@ void TMemContainer32_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer64_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer64_validate(void) __asm__("TMemContainer64_validate__Fv");
 /**
  * Does nothing (empty body): the 64-byte pool's check.
  *
@@ -2516,6 +2520,7 @@ void TMemContainer64_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer128_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer128_validate(void) __asm__("TMemContainer128_validate__Fv");
 /**
  * Does nothing (empty body): the 128-byte pool's check.
  *
@@ -2529,6 +2534,7 @@ void TMemContainer128_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer256_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer256_validate(void) __asm__("TMemContainer256_validate__Fv");
 /**
  * Does nothing (empty body): the 256-byte pool's check.
  *
@@ -2542,6 +2548,7 @@ void TMemContainer256_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer512_validate__Fv);
 #ifdef SKIP_ASM
+void TMemContainer512_validate(void) __asm__("TMemContainer512_validate__Fv");
 /**
  * Does nothing (empty body): the 512-byte pool's check.
  *

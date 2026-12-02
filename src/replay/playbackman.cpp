@@ -1235,7 +1235,7 @@ struct sPbTime {
 };
 
 int cReplayFramePtr_writeRewind(void* self) __asm__("cReplayFramePtr_writeRewind__FPv");
-void* AIgetseed(void* self);
+void AIgetseed(void* self);
 extern "C" void* cBE_getBE();
 extern "C" void cBE_writeToReplayFrame(void* self, cBxReplayFrame* s);
 extern "C" void cAvalanche_writeToReplayFrame(cBxReplayFrame* s);

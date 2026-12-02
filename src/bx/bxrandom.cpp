@@ -104,12 +104,10 @@ INCLUDE_ASM("bx/bxrandom", AIgetseed__FPv);
  * Saves the AI random generator's state, so replays and online games can reproduce the AI's choices.
  *
  * MEM_copy of the 0x18-byte AIrandom state into @p self (here the destination buffer, not an object).
- *
- * @return MEM_copy's result
  */
-void* AIgetseed(void* self)
+void AIgetseed(void* self)
 {
-    return MEM_copy(self, (void*)AIrandom, 0x18);
+    MEM_copy(self, (void*)AIrandom, 0x18);
 }
 #endif
 

@@ -223,6 +223,7 @@ extern "C" void func_00319D08(void) {
 //100%
 INCLUDE_ASM("bx/memblockman", func_00319D10__FPv);
 #ifdef SKIP_ASM
+void func_00319D10(void* self) __asm__("func_00319D10__FPv");
 /**
  * Does nothing (empty body).
  *
@@ -236,6 +237,7 @@ void func_00319D10(void* self)
 //100%
 INCLUDE_ASM("bx/memblockman", func_00319D18__FPv);
 #ifdef SKIP_ASM
+int func_00319D18(void* self) __asm__("func_00319D18__FPv");
 /**
  * Returns 0 (stub).
  *

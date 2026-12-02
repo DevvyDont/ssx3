@@ -432,6 +432,7 @@ void cReplayFramePtr::putFrameBlock()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_getFrameBlock__Fv);
 #ifdef SKIP_ASM
+void cReplayFramePtr_getFrameBlock() __asm__("cReplayFramePtr_getFrameBlock__Fv");
 /**
  * Does nothing and returns nothing, despite the name: the body is empty.
  */

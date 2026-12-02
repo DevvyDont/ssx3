@@ -23,6 +23,7 @@
 //100%
 INCLUDE_ASM("ui/uiengine", UIAsciiToUnicode__FPUsPCc);
 #ifdef SKIP_ASM
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 /**
  * Widens a NUL-terminated byte string to 16-bit characters.
  *

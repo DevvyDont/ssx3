@@ -14,7 +14,7 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_addEntryByAsciiString);
 extern "C" int strlen(const char*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void UIAsciiToUnicode(unsigned short* dst, const char* src);
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern char str_UILBAscii[];
 
 /**
@@ -233,7 +233,7 @@ INCLUDE_ASM("ui/uilistbox", cUIListBox_setEntryByAsciiString);
 extern "C" int strlen(const char*);
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void UIAsciiToUnicode(unsigned short* dst, const char* src);
+void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern char str_UIListBoxEntry[];
 
 /**

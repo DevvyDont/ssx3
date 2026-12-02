@@ -514,7 +514,7 @@ extern "C" void cAttachedEmitterFX_loadEmitterTypes(void) {
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cAttachedEmitterFX_freeEmitterTypes);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_free__FPv(void*);
+void cMemMan_free(void*);
 extern "C" void func_002F8FF8__FPv();
 extern "C" void func_002FA5F8__FPv();
 extern char* cAttachedEmitterFX_mEmitterDataArray;  /* the 20 attached-emitter type records (0x110 bytes each) */
@@ -529,7 +529,7 @@ extern "C" void cAttachedEmitterFX_freeEmitterTypes(void) {
     func_002F8FF8__FPv();
     func_002FA5F8__FPv();
     if (cAttachedEmitterFX_mEmitterDataArray != 0) {
-        cMemMan_free__FPv(cAttachedEmitterFX_mEmitterDataArray);
+        cMemMan_free(cAttachedEmitterFX_mEmitterDataArray);
     }
     cAttachedEmitterFX_mEmitterDataArray = 0;
 }

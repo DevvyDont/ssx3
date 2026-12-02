@@ -54,7 +54,7 @@ struct tAttrMenu {
     unsigned char mDisableDirSound : 1; // bit 3 [O]; [U] cUIMenu_isDisableDirSound/cUIMenu_setDisableDirSound; cUIMenu_onInput tests it
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    tAttrMenu();
+    tAttrMenu() __asm__("__9tAttrMenu");
 };
 
 CHECK_SIZE(tAttrMenu, 0x1);

@@ -44,15 +44,15 @@ INCLUDE_ASM("be/bestate", cBERaceState_getInterface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 void* cBENewRaceInterface_getThis();
-void* cBENewPlayerInterface_getThis();
+void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 extern "C" void* cBECharacterInterface_getThis();
 extern "C" void* cBEStatInterface_getThis();
 void* cBEOptionInterface_getThis();
-void* cBEBAGTInterface_getThis();
+void* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 void* cBENetworkInterface_getThis();
-void* cBEScoreInterface_getThis();
+void* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
 extern "C" void* cBEBoltInterface_getThis();
-void* cBEMissionInterface_getThis();
+void* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
 void* cBEEconInterface_getThis();
 void* cBEAggressionInterface_getThis();
 void* cBERewardInterface_getThis();

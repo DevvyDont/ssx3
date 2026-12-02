@@ -200,7 +200,7 @@ struct cHullPage {
     tPageEntry* m_pPageEntries;     // 0xC [P] assert m_pPageEntries; [R] new(n * 4, "cHullPage Entries")
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cHullPage(unsigned short* data);
+    cHullPage(unsigned short* data) __asm__("__9cHullPagePUs");
     ~cHullPage();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
@@ -261,7 +261,7 @@ struct cWorldCacheTable {
     short* m_piTable;               // 0xE4 [O]; [R] ctor stores its argument (the section's or header's iTable)
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cWorldCacheTable(void* data);
+    cWorldCacheTable(void* data) __asm__("__16cWorldCacheTablePv");
     ~cWorldCacheTable();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

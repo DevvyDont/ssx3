@@ -172,10 +172,10 @@ public:
     virtual void onLoad();
 };
 cBEIface_14A5E0* cBENewRaceInterface_getThis();
-cBEIface_14A5E0* cBENewPlayerInterface_getThis();
-cBEIface_14A5E0* cBEBAGTInterface_getThis();
-cBEIface_14A5E0* cBEMissionInterface_getThis();
-cBEIface_14A5E0* cBEScoreInterface_getThis();
+cBEIface_14A5E0* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
+cBEIface_14A5E0* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
+cBEIface_14A5E0* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
+cBEIface_14A5E0* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
 extern "C" cBEIface_14A5E0* cBEStatInterface_getThis(void);
 
 struct sBlk4C_14A5E0 { char d[0x4C]; };

@@ -85,7 +85,7 @@ struct cFont {
     void textf1(int fmt, float posX, float posY, float sx, float sy, ...) __asm__("cFont_textf1");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cFont(const char* name, int flags);
+    cFont(const char* name, int flags) __asm__("__5cFontPCci");
     ~cFont();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

@@ -49,6 +49,7 @@ extern const char str_BENewPlayerInt[];
 //99.24%
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getThis__Fv);
 #ifdef SKIP_ASM
+void* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 /**
  * Returns the player interface singleton, creating it on first use.
  *

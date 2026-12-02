@@ -97,7 +97,7 @@ struct cInputSync {
     void postupdate() __asm__("cInputSync_postupdate__FPv");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cInputSync(int latencyFrames, int numSamples);
+    cInputSync(int latencyFrames, int numSamples) __asm__("__10cInputSyncii");
     ~cInputSync();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

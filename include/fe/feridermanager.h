@@ -48,7 +48,7 @@ struct cFERiderManager {
     void update() __asm__("cFERiderManager_update");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cFERiderManager();
+    cFERiderManager() __asm__("__15cFERiderManager");
     ~cFERiderManager();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

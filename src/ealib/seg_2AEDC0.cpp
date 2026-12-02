@@ -2629,6 +2629,7 @@ extern "C" unsigned int Get_Bits(int);
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", Get_Bits1__FPv);
 #ifdef SKIP_ASM
+unsigned int Get_Bits1(void* self) __asm__("Get_Bits1__FPv");
 /**
  * Reads one bit from the MPEG bit reader.
  *
@@ -3505,6 +3506,7 @@ extern "C" void* next_start_code(void* self);
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", user_data__FPv);
 #ifdef SKIP_ASM
+void* user_data(void* self) __asm__("user_data__FPv");
 /**
  * Skips MPEG user data by moving to the next start code.
  *

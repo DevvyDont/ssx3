@@ -86,7 +86,7 @@ struct cBezierCache {
                                      //       (cPS2BezierMan_GetBezdST)
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cBezierCache();
+    cBezierCache() __asm__("__12cBezierCache");
 
     // Methods bound to their retail symbols by asm labels.
     void allocateCaches(int count4x4, int count6x6, int count8x8, int nn4, int nn6, int nn8)

@@ -4,6 +4,7 @@
 //100%
 INCLUDE_ASM("animation/gameanimmap", cGameAnimMap_testResolve__Fv);
 #ifdef SKIP_ASM
+void cGameAnimMap_testResolve() __asm__("cGameAnimMap_testResolve__Fv");
 /**
  * Does nothing: the animation-map resolve test has an empty body.
  */

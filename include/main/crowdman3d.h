@@ -102,7 +102,7 @@ struct cCrowdMan3d {
     void clearAllBlocks() __asm__("cCrowdMan3d_clearAllBlocks");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cCrowdMan3d();
+    cCrowdMan3d() __asm__("__11cCrowdMan3d");
     ~cCrowdMan3d();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

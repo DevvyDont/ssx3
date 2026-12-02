@@ -54,7 +54,8 @@ struct cSnowBox {
     void render(const t4Matrix* snowMatrix, float x, float y, float z) __asm__("cSnowBox_render");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cSnowBox(int viewNum, int snowBoxType, float boxScale, float flakeSize, float opacity, float gravity);
+    cSnowBox(int viewNum, int snowBoxType, float boxScale, float flakeSize, float opacity, float gravity)
+        __asm__("__8cSnowBoxiiffff");
     ~cSnowBox();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
