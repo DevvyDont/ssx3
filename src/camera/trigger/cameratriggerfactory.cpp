@@ -126,6 +126,50 @@ struct sCTActNoneA : sCTActA {
     sCTActNoneA() : sCTActA(3) {}
 };
 
+#if !RETAIL_VTABLES
+// The host constructors of the actions, with the defaults get_camaction's inline construction (the views above)
+// stores, in the same order. "Camera Action None" is a bare cCTAction of Type eCTActionNone.
+cCTAction::cCTAction()
+{
+}
+
+cCTAction::cCTAction(eCTActionType type) : Type(type)
+{
+}
+
+// cCTActionSwitchCam overrides nothing: retail keeps cCTAction_vtbl, and the host's vtable holds the same function.
+cCTActionSwitchCam::cCTActionSwitchCam() : cCTAction(eCTActionSwitchCam)
+{
+    SwitchType = eCTSwitchMid;
+    BlendTime = 1.0f;
+}
+
+cCTActionBoundedCam::cCTActionBoundedCam()
+{
+    Type = eCTActionBoundedCam;
+    BoundObj = 0;
+    BlendTime = 1.0f;
+    FieldOfView = 0.5235987901687622f;
+    IdealDist = 400.0f;
+    PitchOffset = 25.0f;
+    HeightOffset = 70.0f;
+    TargetType = eCTTargetRider;
+    TargetPoint = t3vect_Zero_act;
+    LeadDistance = 0.0f;
+}
+
+cCTActionSpline::cCTActionSpline()
+{
+    Type = eCTActionSpline;
+    Spline = 0;
+    BlendTime = 1.0f;
+    FieldOfView = 0.5235987901687622f;
+    LeadDistance = 0.0f;
+    Time = 4.0f;
+    HeightOffset = 0.0f;
+}
+#endif /* !RETAIL_VTABLES */
+
 /**
  * Reads a camera trigger action of any type from a trigger stream and allocates it.
  *
@@ -141,6 +185,7 @@ extern "C" int get_camaction(void* reader, void** out)
 {
     int type;
     int n = get_uint(reader, &type);
+#if RETAIL_VTABLES
     switch (type) {
     case eCTActionSwitchCam: {
         sCTActSwitchA* action = new (str_Camera_Switch_Action, 0, 0) sCTActSwitchA;
@@ -171,6 +216,38 @@ extern "C" int get_camaction(void* reader, void** out)
         break;
     }
     }
+#else
+    switch (type) {
+    case eCTActionSwitchCam: {
+        cCTActionSwitchCam* action = new (str_Camera_Switch_Action, 0, 0) cCTActionSwitchCam;
+        int bytesRead = get_cCTActionSwitchCam(reader, action);
+        *out = action;
+        n += bytesRead;
+        break;
+    }
+    case eCTActionBoundedCam: {
+        cCTActionBoundedCam* action = new (str_Camera_Bound_Action, 0, 0) cCTActionBoundedCam;
+        int bytesRead = get_cCTActionBoundedCam(reader, action);
+        *out = action;
+        n += bytesRead;
+        break;
+    }
+    case eCTActionSpline: {
+        cCTActionSpline* action = new (str_Camera_Spline_Action, 0, 0) cCTActionSpline;
+        int bytesRead = get_cCTActionSpline(reader, action);
+        *out = action;
+        n += bytesRead;
+        break;
+    }
+    case eCTActionNone: {
+        cCTAction* action = new (str_Camera_Action_None, 0, 0) cCTAction(eCTActionNone);
+        int bytesRead = get_cCTActionNone(reader, &action->Type);
+        *out = action;
+        n += bytesRead;
+        break;
+    }
+    }
+#endif /* RETAIL_VTABLES */
     return n;
 }
 #endif
@@ -348,7 +425,36 @@ struct sCTBoundPointG : sCTBoundObjG {
 };
 
 
-struct sBoundObjPoint;
+// The point bound object: a cCTBoundObj with no members of its own (named as the reader's symbol spells it,
+// get_cCTBoundObjPoint__FPvP14sBoundObjPoint).
+struct sBoundObjPoint : cCTBoundObjPoint {
+};
+
+#if !RETAIL_VTABLES
+// The host constructors of the bound objects, with the defaults the views above store, in the same order: the
+// cCTObject part (position and angles 0, scale 1), then the kind.
+cCTObject::cCTObject()
+{
+    Pos = t3vect_Zero_act;
+    Heading = 0.0f;
+    Pitch = 0.0f;
+    Roll = 0.0f;
+    Scale.x = 1.0f;
+    Scale.y = 1.0f;
+    Scale.z = 1.0f;
+}
+
+cCTBoundObjEllipse::cCTBoundObjEllipse()
+{
+    Type = eCTBoundObjEllipse;
+}
+
+cCTBoundObjPoint::cCTBoundObjPoint()
+{
+    Type = eCTBoundObjPoint;
+}
+#endif /* !RETAIL_VTABLES */
+
 extern "C" int get_cCTBoundObjEllipse(void* reader, cCTBoundObjEllipse* obj);
 extern "C" int get_cCTBoundObjBox(void* reader, cCTBoundObj* obj);
 extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj);
@@ -371,8 +477,13 @@ extern "C" int get_camboundobj(void* reader, void** out)
     int n = get_uint(reader, &type);
     switch (type) {
     case eCTBoundObjEllipse: {
+#if RETAIL_VTABLES
         sCTBoundEllG* boundObj = new (str_Camera_Ellipse_BoundObj, 0, 0) sCTBoundEllG;
         int bytesRead = get_cCTBoundObjEllipse(reader, (cCTBoundObjEllipse*)boundObj);
+#else
+        cCTBoundObjEllipse* boundObj = new (str_Camera_Ellipse_BoundObj, 0, 0) cCTBoundObjEllipse;
+        int bytesRead = get_cCTBoundObjEllipse(reader, boundObj);
+#endif /* RETAIL_VTABLES */
         *out = boundObj;
         n += bytesRead;
         break;
@@ -385,15 +496,25 @@ extern "C" int get_camboundobj(void* reader, void** out)
         break;
     }
     case eCTBoundObjLine: {
+#if RETAIL_VTABLES
         sCTBoundLineG* boundObj = new (str_Camera_Line_BoundObj, 0, 0) sCTBoundLineG;
         int bytesRead = get_cCTBoundObjLine(reader, (cCTBoundObjLine*)boundObj);
+#else
+        cCTBoundObjLine* boundObj = new (str_Camera_Line_BoundObj, 0, 0) cCTBoundObjLine;
+        int bytesRead = get_cCTBoundObjLine(reader, boundObj);
+#endif /* RETAIL_VTABLES */
         *out = boundObj;
         n += bytesRead;
         break;
     }
     case eCTBoundObjPoint: {
+#if RETAIL_VTABLES
         sCTBoundPointG* boundObj = new (str_Camera_Point_BoundObj, 0, 0) sCTBoundPointG;
         int bytesRead = get_cCTBoundObjPoint(reader, (sBoundObjPoint*)boundObj);
+#else
+        sBoundObjPoint* boundObj = new (str_Camera_Point_BoundObj, 0, 0) sBoundObjPoint;
+        int bytesRead = get_cCTBoundObjPoint(reader, boundObj);
+#endif /* RETAIL_VTABLES */
         *out = boundObj;
         n += bytesRead;
         break;
@@ -495,11 +616,6 @@ extern "C" int get_cCTBoundObjLine(void* reader, cCTBoundObjLine* obj)
 }
 #endif
 
-// The point bound object: a cCTBoundObj with no members of its own (named as the reader's symbol spells it,
-// get_cCTBoundObjPoint__FPvP14sBoundObjPoint).
-struct sBoundObjPoint : cCTBoundObjPoint {
-};
-
 extern "C" void* get_t3Vector(void* self, void* v);
 
 //100%
@@ -543,6 +659,18 @@ struct sCTSplineG : sCTBoundObjG {
     }
 };
 
+#if !RETAIL_VTABLES
+// The host constructor (sCTSplineG's defaults). cCTSpline overrides nothing: retail keeps cCTObject_vtbl, and the
+// host's vtable holds the same functions.
+cCTSpline::cCTSpline()
+{
+    Point[0] = t3vect_Zero_act;
+    Point[1] = t3vect_Zero_act;
+    Point[2] = t3vect_Zero_act;
+    Point[3] = t3vect_Zero_act;
+}
+#endif /* !RETAIL_VTABLES */
+
 /**
  * Allocates a camera trigger spline and reads its data from a trigger stream.
  *
@@ -557,7 +685,11 @@ struct sCTSplineG : sCTBoundObjG {
 extern "C" int get_camspline(void* reader, cCTSpline** out)
 {
     int n;
+#if RETAIL_VTABLES
     *out = (cCTSpline*)new (str_Camera_Trigger_Spline, 0, 0) sCTSplineG;
+#else
+    *out = new (str_Camera_Trigger_Spline, 0, 0) cCTSpline;     // overrides nothing (see cCTSpline::cCTSpline)
+#endif /* RETAIL_VTABLES */
     n = get_t3Vector_n(reader, (*out)->pos());
     n += get_t3Vector_n(reader, (*out)->scale());
     n += get_float(reader, (*out)->heading());
@@ -669,6 +801,7 @@ struct sCTBoxK2 {
  * @param obj  the ellipse volume (this)
  * @return the bounding box (min, max), returned by value
  */
+#if RETAIL_VTABLES
 // Bounding box of a trigger volume: centre +- the largest half-extent.
 extern "C" sCTBoxK2 cCTVolumeEllipse_boundBox(cCTVolumeEllipse* obj)
 {
@@ -677,6 +810,27 @@ extern "C" sCTBoxK2 cCTVolumeEllipse_boundBox(cCTVolumeEllipse* obj)
     const sCTVec3K2& center = *(sCTVec3K2*)obj;
     return sCTBoxK2(sCTVec4K2(center - maxDist, 1.0f), sCTVec4K2(center + maxDist, 1.0f));
 }
+#else
+/**
+ * Returns the volume's bounding box: the centre (Pos) -/+ the largest element of the scale on each axis, w = 1.
+ *
+ * @return the bounding box (min, max)
+ */
+tBoundBox cCTVolumeEllipse::boundBox()
+{
+    float maxDist = GetMaxElement(&Scale.x);
+    tBoundBox box;
+    box.MinPoint.x = Pos.x - maxDist;
+    box.MinPoint.y = Pos.y - maxDist;
+    box.MinPoint.z = Pos.z - maxDist;
+    box.MinPoint.w = 1.0f;
+    box.MaxPoint.x = Pos.x + maxDist;
+    box.MaxPoint.y = Pos.y + maxDist;
+    box.MaxPoint.z = Pos.z + maxDist;
+    box.MaxPoint.w = 1.0f;
+    return box;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -874,6 +1028,7 @@ struct sCTBoxK2b {
  * @param obj  the box volume (this)
  * @return the bounding box (min, max), returned by value
  */
+#if RETAIL_VTABLES
 // Bounding box of a trigger volume: centre +- the largest half-extent.
 extern "C" sCTBoxK2b cCTVolumeBox_boundBox(cCTVolume* obj)
 {
@@ -882,6 +1037,27 @@ extern "C" sCTBoxK2b cCTVolumeBox_boundBox(cCTVolume* obj)
     const sCTVec3K2b& center = *(sCTVec3K2b*)obj;
     return sCTBoxK2b(sCTVec4K2b(center - maxDist, 1.0f), sCTVec4K2b(center + maxDist, 1.0f));
 }
+#else
+/**
+ * Returns the volume's bounding box: the centre (Pos) -/+ the largest element of the scale on each axis, w = 1.
+ *
+ * @return the bounding box (min, max)
+ */
+tBoundBox cCTVolumeBox::boundBox()
+{
+    float maxDist = GetMaxElement(&Scale.x);
+    tBoundBox box;
+    box.MinPoint.x = Pos.x - maxDist;
+    box.MinPoint.y = Pos.y - maxDist;
+    box.MinPoint.z = Pos.z - maxDist;
+    box.MinPoint.w = 1.0f;
+    box.MaxPoint.x = Pos.x + maxDist;
+    box.MaxPoint.y = Pos.y + maxDist;
+    box.MaxPoint.z = Pos.z + maxDist;
+    box.MaxPoint.w = 1.0f;
+    return box;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1170,6 +1346,19 @@ struct sCTVolBoxG : sCTBoundObjG {
     sCTVolBoxG() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTVolumeBox_vtbl) { type = 1; }
 };
 
+#if !RETAIL_VTABLES
+// The host constructors of the volumes (the views' defaults: the cCTObject part, then the kind).
+cCTVolumeEllipse::cCTVolumeEllipse()
+{
+    Type = eCTVolumeEllipse;
+}
+
+cCTVolumeBox::cCTVolumeBox()
+{
+    Type = eCTVolumeBox;
+}
+#endif /* !RETAIL_VTABLES */
+
 /**
  * Reads a camera trigger volume from a trigger stream and allocates it.
  *
@@ -1184,6 +1373,7 @@ extern "C" int get_camvolume(void* reader, void** out)
 {
     int type;
     int n = get_uint(reader, &type);
+#if RETAIL_VTABLES
     switch (type) {
     case eCTVolumeEllipse: {
         sCTVolEllG* volume = new (str_Camera_Sphere_Trigger, 0, 0) sCTVolEllG;
@@ -1203,6 +1393,27 @@ extern "C" int get_camvolume(void* reader, void** out)
         *(int*)reader -= n;
         return 0;
     }
+#else
+    switch (type) {
+    case eCTVolumeEllipse: {
+        cCTVolumeEllipse* volume = new (str_Camera_Sphere_Trigger, 0, 0) cCTVolumeEllipse;
+        int bytesRead = get_cCTVolumeEllipse(reader, volume);
+        *out = volume;
+        n += bytesRead;
+        break;
+    }
+    case eCTVolumeBox: {
+        cCTVolumeBox* volume = new (str_Camera_Box_Trigger, 0, 0) cCTVolumeBox;
+        int bytesRead = get_cCTVolumeBox(reader, volume);
+        *out = volume;
+        n += bytesRead;
+        break;
+    }
+    default:
+        *(int*)reader -= n;
+        return 0;
+    }
+#endif /* RETAIL_VTABLES */
     return n;
 }
 #endif
@@ -2448,7 +2659,11 @@ extern void* cCameraAlgorithm_vtbl[];
  */
 extern "C" void cCameraAlgorithm__cCameraAlgorithm1(cCameraAlgorithm* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
+#else
+    self->cCameraAlgorithm::~cCameraAlgorithm();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -2588,7 +2803,11 @@ void operator_delete(int* ptr);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cScriptAlgorithm__cScriptAlgorithm(cScriptAlgorithm* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
+#else
+    self->cScriptAlgorithm::~cScriptAlgorithm();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -2778,6 +2997,7 @@ t3Vector* cCTObject::scale()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolume_cCTVolume);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 extern void* cCTVolume_vtbl[];
 
 // The abstract volume's constructor (cCTObject defaults, then its own vtable), like sCTVolEllG / sCTVolBoxG.
@@ -2798,6 +3018,16 @@ extern "C" void* cCTVolume_cCTVolume(cCTVolume* self)
 {
     return new (((void*)self)) sCTVolumeG;
 }
+#else
+/**
+ * Constructs a trigger volume base object: the cCTObject defaults (cCTObject::cCTObject). Type is not set.
+ *
+ * cCTVolume is abstract: the ellipse and box volume constructors run this one before setting their Type.
+ */
+cCTVolume::cCTVolume()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolumeEllipse_cCTVolumeEllipse);
@@ -2813,7 +3043,11 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolumeEllipse_cCTVolumeEll
  */
 extern "C" void* cCTVolumeEllipse_cCTVolumeEllipse(cCTVolumeEllipse* self)
 {
+#if RETAIL_VTABLES
     return new (((void*)self)) sCTVolEllG;
+#else
+    return new (self) cCTVolumeEllipse;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -2830,7 +3064,11 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTVolumeBox_cCTVolumeBox);
  */
 extern "C" void* cCTVolumeBox_cCTVolumeBox(void* self)
 {
+#if RETAIL_VTABLES
     return new (self) sCTVolBoxG;
+#else
+    return new (self) cCTVolumeBox;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2862,7 +3100,11 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjEllipse_cCTBoundOb
  */
 extern "C" void* cCTBoundObjEllipse_cCTBoundObjEllipse(cCTBoundObjEllipse* self)
 {
+#if RETAIL_VTABLES
     return new (((void*)self)) sCTBoundEllG;
+#else
+    return new (self) cCTBoundObjEllipse;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -2885,6 +3127,7 @@ extern "C" void* cCTBoundObjBox_cCTBoundObjBox(void* self)
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjLine_cCTBoundObjLine);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct sCTBoundLineK : sCTBoundObjG {
     int type;
@@ -2905,6 +3148,20 @@ sCTBoundLineK::sCTBoundLineK() : sCTBoundObjG(sCTVec3G(1.0f, 1.0f, 1.0f), cCTBou
     pts[0] = t3vect_Zero;
     pts[1] = t3vect_Zero;
 }
+#else
+/**
+ * Constructs a line camera bound object with default values.
+ *
+ * The cCTObject defaults (position and angles 0, scale 1), Type eCTBoundObjLine and both end points set to
+ * t3vect_Zero. get_camboundobj builds the same object for "Camera Line BoundObj".
+ */
+cCTBoundObjLine::cCTBoundObjLine()
+{
+    Type = eCTBoundObjLine;
+    Point[0] = t3vect_Zero_act;
+    Point[1] = t3vect_Zero_act;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjLine_point1);

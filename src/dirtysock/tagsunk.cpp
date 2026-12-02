@@ -2073,9 +2073,13 @@ extern "C" void LobbyMan_onauthentication(LobbyMan* self, LobbyApiMsgT* msg)
       self->mHaveCPAT = 0;
     }
     self->mAuthenticated = 1;
+#if RETAIL_VTABLES
     int *event = (int *) operator new(8, str_NetEvent, 0x20000000, 0);
     *((void ***) (((char *) event) + 0x4)) = online_Event_vtbl;
     event[0] = 212;
+#else
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_Authentication);
+#endif /* RETAIL_VTABLES */
     post_C610((char*)&self->mEventList, event);
   }
   else
@@ -2087,20 +2091,28 @@ extern "C" void LobbyMan_onauthentication(LobbyMan* self, LobbyApiMsgT* msg)
                                       str_empty_i);
     cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_INTRO), intro, 0x100,
                                       str_empty_i);
+#if RETAIL_VTABLES
     int *event = (int *) operator new(20, str_NetEvent, 0x20000000, 0);
     event[0] = 258;
     *((void ***) (((char *) event) + 0x4)) = online_AcctLockedEvent_vtbl_C8A8;
     event[2] = 0x6C6F636B;
     cBXString_cBXString2(event + 3, lockDate);
     cBXString_cBXString2(event + 4, intro);
+#else
+    online_AcctLockedEvent* event = new (str_NetEvent, 0x20000000, 0) online_AcctLockedEvent(lockDate, intro);
+#endif /* RETAIL_VTABLES */
     post_C8A8(((char*)self), event);
   }
   else
   {
+#if RETAIL_VTABLES
     int *event = (int *) operator new(0xC, str_NetEvent, 0x20000000, 0);
     event[2] = msg->mStatus;
     event[0] = 258;
     *((void ***) (((char *) event) + 0x4)) = online_ErrorEvent_vtbl;
+#else
+    online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
+#endif /* RETAIL_VTABLES */
     post_C8A8(((char*)self), event);
   }
 }
@@ -2473,10 +2485,15 @@ extern void* online_Event_vtbl[];
  */
 void LobbyMan::onroomlistupdate()
 {
+#if RETAIL_VTABLES
     online_Event* event = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
     tEventListNode* list = (tEventListNode*)mEventList.mpHead;
     event->mType = 223;
     VPTR_OF(online_Event, event) = online_Event_vtbl;
+#else
+    online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_RoomListUpdate);
+    tEventListNode* list = (tEventListNode*)mEventList.mpHead;
+#endif /* RETAIL_VTABLES */
     online_Event* mp = event;
     EventList_insert(list, mp);
 }
@@ -4642,16 +4659,24 @@ void LobbyMan::onresultsreportresponse(LobbyApiMsgT* msg)
     } else {
         int err = msg->mStatus;
         tLobbyEventList* list = &mEventList;
+#if RETAIL_VTABLES
         online_ErrorEvent* event = (online_ErrorEvent*)cMemMan_alloc(0xC, str_NetEvent, 0x20000000, 0);
         event->mType = 258;
         VPTR_OF(online_Event, event) = online_Event_vtbl;
         VPTR_OF(online_Event, event) = online_ErrorEvent_vtbl;
         event->mError = err;
+#else
+        online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(err);
+#endif /* RETAIL_VTABLES */
         post_0C68(list, event);
         int type = 257;
+#if RETAIL_VTABLES
         online_Event* resultEvent = (online_Event*)cMemMan_alloc(8, str_NetEvent, 0x20000000, 0);
         VPTR_OF(online_Event, resultEvent) = online_Event_vtbl;
         resultEvent->mType = type;
+#else
+        online_Event* resultEvent = new (str_NetEvent, 0x20000000, 0) online_Event(type);
+#endif /* RETAIL_VTABLES */
         post_0C68(list, resultEvent);
     }
 }

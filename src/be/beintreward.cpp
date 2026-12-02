@@ -9,6 +9,11 @@
 #include "be/beintreward.h"
 #include "fe/feboltfilemanager.h"
 
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expression in getThis.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
+
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern const char str_BERewardInt[];
 extern void* cBEInterface_vtbl[16];
@@ -28,9 +33,16 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getThis__Fv);
 void* cBERewardInterface_getThis()
 {
     if (cBERewardInterface_instance == 0) {
+#if RETAIL_VTABLES
         cBERewardInterface* mem = (cBERewardInterface*)cMemMan_alloc(0x18, str_BERewardInt, 0, 0);
         mem->bIsActive = 0;
         VPTR_OF(cBEInterface, mem) = cBEInterface_vtbl;
+#else
+        // Retail stores cBEInterface's own vtable: cBERewardInterface overrides nothing, so the host's
+        // cBERewardInterface vtable holds the same functions.
+        cBERewardInterface* mem = new (str_BERewardInt, 0, 0) cBERewardInterface;
+        mem->bIsActive = 0;
+#endif /* RETAIL_VTABLES */
         cBERewardInterface_instance = mem;
     }
     return cBERewardInterface_instance;

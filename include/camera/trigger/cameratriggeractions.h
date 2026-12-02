@@ -76,6 +76,11 @@ struct cCTAction {
 
     // Slot 1: releases what the action owns before the trigger list frees it (cCameraTriggerList::reset).
     virtual void purge() __asm__("cCTAction_purge__FPv");
+#if !RETAIL_VTABLES
+    // Host constructors (camera/trigger/cameratriggerfactory: get_camaction builds the actions inline on the PS2).
+    cCTAction();
+    cCTAction(eCTActionType type);
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTAction, Type, 0x00);
@@ -90,6 +95,9 @@ struct cCTActionSwitchCam : cCTAction {
     // vptr (0x04: cCTAction_vtbl, shared: the class overrides nothing)
     int SwitchType;             // 0x08 [O] eCTSwitchType; [U] get_cCTActionSwitchCam (get_uint)
     float BlendTime;            // 0x0C [O]; [U] get_cCTActionSwitchCam (get_float)
+#if !RETAIL_VTABLES
+    cCTActionSwitchCam();       // host only (get_camaction builds it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTActionSwitchCam, SwitchType, 0x08);
@@ -118,6 +126,9 @@ struct cCTActionBoundedCam : cCTAction {
 
     // The cCTAction virtual (cCTActionBoundedCam_vtbl slot 1): deletes BoundObj.
     virtual void purge() __asm__("cCTActionBoundedCam_purge");
+#if !RETAIL_VTABLES
+    cCTActionBoundedCam();      // host only (get_camaction builds it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTActionBoundedCam, BoundObj, 0x08);
@@ -147,6 +158,9 @@ struct cCTActionSpline : cCTAction {
 
     // The cCTAction virtual (cCTActionSpline_vtbl slot 1): deletes Spline.
     virtual void purge() __asm__("cCTActionSpline_purge");
+#if !RETAIL_VTABLES
+    cCTActionSpline();          // host only (get_camaction builds it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTActionSpline, Spline, 0x08);

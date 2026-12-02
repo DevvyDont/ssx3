@@ -3791,6 +3791,7 @@ extern char cAsyncSys_vtbl[];
 extern char str_CircFIFOBuff[];
 extern void* gpAsyncSys;
 
+#if RETAIL_VTABLES
 /**
  * Constructs the asynchronous sound-bank loader.
  *
@@ -3826,6 +3827,38 @@ extern "C" void* cAsyncSys_cAsyncSys(cAsyncSys* self)
     gpAsyncSys = ((void*)self);
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the asynchronous sound-bank loader.
+ *
+ * Creates four circular FIFOs of 6 entries (each a 0x18-byte "CircFIFOBuff" buffer, with zeroed read/write
+ * indices), clears the other counters and stores itself in gpAsyncSys.
+ */
+cAsyncSys::cAsyncSys()
+{
+    mUserHandle.ArraySize = 6;
+    mBusy = 0;
+    mFileIndex = 0;
+    mUserHandle.Head = 0;
+    mUserHandle.Tail = 0;
+    mUserHandle.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mFilenameIndex.ArraySize = 6;
+    mFilenameIndex.Head = 0;
+    mFilenameIndex.Tail = 0;
+    mFilenameIndex.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mMemType.ArraySize = 6;
+    mMemType.Head = 0;
+    mMemType.Tail = 0;
+    mMemType.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mMainMemFlags.ArraySize = 6;
+    mMainMemFlags.Head = 0;
+    mMainMemFlags.Tail = 0;
+    mMainMemFlags.Array = (int*)operator_new_tag(0x18, str_CircFIFOBuff, 0, 0);
+    mpBuffer = 0;
+    mBufferSize = 0;
+    gpAsyncSys = this;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

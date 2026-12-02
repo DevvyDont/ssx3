@@ -57,6 +57,9 @@ struct cCTObject {
     virtual float* pitch() __asm__("cCTObject_pitch__FPv");
     virtual float* roll() __asm__("cCTObject_roll__FPv");
     virtual t3Vector* scale() __asm__("cCTObject_scale__FPv");
+#if !RETAIL_VTABLES
+    cCTObject();                // host only (the factories build the objects inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTObject, Pos, 0x00);
@@ -90,6 +93,9 @@ struct cCTVolume : cCTObject {
     virtual bool containsPoint(t4Vector* point) = 0;
     virtual t4Vector getBoundaryPointClosestTo(t4Vector* pos, float step)
         __asm__("cCTVolume_getBoundaryPointClosestTo");
+#if !RETAIL_VTABLES
+    cCTVolume() __asm__("cCTVolume_cCTVolume");    // host only; the volumes' constructors run it
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTVolume, Type, 0x28);
@@ -108,6 +114,9 @@ struct cCTVolumeEllipse : cCTVolume {
     // The cCTVolume virtuals it implements (cCTVolumeEllipse_vtbl slots 6 and 7).
     virtual tBoundBox boundBox() __asm__("cCTVolumeEllipse_boundBox");
     virtual bool containsPoint(t4Vector* point) __asm__("cCTVolumeEllipse_containsPoint");
+#if !RETAIL_VTABLES
+    cCTVolumeEllipse();        // host only (the factories build it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cCTVolumeEllipse, 0x2C);
@@ -121,6 +130,9 @@ struct cCTVolumeBox : cCTVolume {
     // The cCTVolume virtuals it implements (cCTVolumeBox_vtbl slots 6 and 7).
     virtual tBoundBox boundBox() __asm__("cCTVolumeBox_boundBox");
     virtual bool containsPoint(t4Vector* point) __asm__("cCTVolumeBox_containsPoint");
+#if !RETAIL_VTABLES
+    cCTVolumeBox();            // host only (the factories build it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cCTVolumeBox, 0x2C);
@@ -153,6 +165,9 @@ struct cCTBoundObjEllipse : cCTBoundObj {
 
     // The cCTBoundObj virtual (cCTBoundObjEllipse_vtbl slot 6).
     virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjEllipse_limitPoint");
+#if !RETAIL_VTABLES
+    cCTBoundObjEllipse();      // host only (the factories build it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cCTBoundObjEllipse, 0x2C);
@@ -184,6 +199,9 @@ struct cCTBoundObjLine : cCTBoundObj {
     // The line's end points Point[0] / Point[1] in world space (the bound object's transform applied).
     sCtmV worldPoint1() __asm__("cCTBoundObjLine_worldPoint1");
     sCtmV worldPoint2() __asm__("cCTBoundObjLine_worldPoint2");
+#if !RETAIL_VTABLES
+    cCTBoundObjLine() __asm__("cCTBoundObjLine_cCTBoundObjLine");   // host only; the PS2 builds it through a view
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTBoundObjLine, Point, 0x2C);
@@ -195,6 +213,9 @@ RETAIL_VTABLE_ALIAS("_vt$15cCTBoundObjLine", "cCTBoundObjLine_vtbl")
 struct cCTBoundObjPoint : cCTBoundObj {
     // The cCTBoundObj virtual (cCTBoundObjPoint_vtbl slot 6).
     virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjPoint_limitPoint");
+#if !RETAIL_VTABLES
+    cCTBoundObjPoint();        // host only (the factories build it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cCTBoundObjPoint, 0x2C);
@@ -210,6 +231,9 @@ struct cCTSpline : cCTObject {
 
     // Point[corner] in world space (the spline's transform applied).
     t4VectorCtor worldPoint(int corner) __asm__("cCTSpline_worldPoint");
+#if !RETAIL_VTABLES
+    cCTSpline();                // host only (get_camspline builds it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_OFFSET(cCTSpline, Point, 0x28);
