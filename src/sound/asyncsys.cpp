@@ -138,6 +138,7 @@ void cAsyncSys::ASYNCSYS_StartLoad()
         break;
     }
     case keSoundMemLocation_Main: {
+#if RETAIL_VTABLES
         int idx;
         {
             cCircBuffer* peekQueue = (&asyncSys->mFilenameIndex);
@@ -187,6 +188,17 @@ void cAsyncSys::ASYNCSYS_StartLoad()
             }
             asyncSys->mHandle = ASYNCFILE_load(name, loadFlags);
         }
+#else
+        char* name = asyncSys->mFilename[asyncSys->mFilenameIndex.Peek()];
+        void* allocBuffer = asyncSys->ASYNCSYS_OnAsyncMainMemAlloc(asyncSys->mUserHandle.Peek(), -1,
+                                                                   asyncSys->mMainMemFlags.Peek());
+        int allocSize = asyncSys->ASYNCSYS_OnAsyncMainMemSize(asyncSys->mUserHandle.Peek());
+        if (allocBuffer != 0) {
+            asyncSys->mHandle = ASYNCFILE_loadat(name, allocBuffer, allocSize);
+        } else {
+            asyncSys->mHandle = ASYNCFILE_load(name, asyncSys->mMainMemFlags.Peek());
+        }
+#endif /* RETAIL_VTABLES */
         break;
     }
     }
@@ -493,6 +505,7 @@ void cAsyncSys::ASYNCSYS_Update()
             if (size > 0) {
                 if (SNDbankadd(&mHandle, buf) != kSNDBANKADD_Uploaded) {
                     SNDbankremove(mHandle);
+#if RETAIL_VTABLES
                     cCircBuffer* userHandleQueue = &mUserHandle;
                     sVEntry<tAsyncMainMemAllocFn>* vt = (sVEntry<tAsyncMainMemAllocFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp = vthis(this, vt[3]);
@@ -514,8 +527,12 @@ void cAsyncSys::ASYNCSYS_Update()
                         }
                     }
                     void* allocBuffer = (*pf)(thisp, allocHandle, n, allocFlags);
+#else
+                    void* allocBuffer = ASYNCSYS_OnAsyncMainMemAlloc(mUserHandle.Peek(), size, mMainMemFlags.Peek());
+#endif /* RETAIL_VTABLES */
                     MEM_copy(allocBuffer, buf, size);
                     SNDbankadd(&mHandle, allocBuffer);
+#if RETAIL_VTABLES
                     sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp2 = vthis(this, vt2[5]);
                     tAsyncEndLoadFn** pf2 = &vt2[5].fn;
@@ -535,9 +552,14 @@ void cAsyncSys::ASYNCSYS_Update()
                         }
                     }
                     (*pf2)(thisp2, endHandle, mHandle, 0, mFilename[idx], allocBuffer, size);
+#else
+                    ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), mHandle, keAsyncSysEndState_Complete,
+                                            mFilename[mFilenameIndex.Peek()], allocBuffer, size);
+#endif /* RETAIL_VTABLES */
                 } else {
                     int id = SNDbankheadersize(mHandle);
                     cCircBuffer* userHandleQueue = &mUserHandle;
+#if RETAIL_VTABLES
                     // PORT: g++ 2.95 virtual calls (vptr at 0x1D4) written out by hand: delta + saved &pfn, args evaluated after.
                     sVEntry<tAsyncMainMemAllocFn>* vt = (sVEntry<tAsyncMainMemAllocFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp = vthis(this, vt[3]);
@@ -558,7 +580,11 @@ void cAsyncSys::ASYNCSYS_Update()
                         }
                     }
                     void* allocBuffer = (*pf)(thisp, allocHandle, id, allocFlags);
+#else
+                    void* allocBuffer = ASYNCSYS_OnAsyncMainMemAlloc(mUserHandle.Peek(), id, mMainMemFlags.Peek());
+#endif /* RETAIL_VTABLES */
                     SNDbankheadercopy(allocBuffer, mHandle);
+#if RETAIL_VTABLES
                     sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                     void* thisp2 = vthis(this, vt2[5]);
                     tAsyncEndLoadFn** pf2 = &vt2[5].fn;
@@ -578,8 +604,13 @@ void cAsyncSys::ASYNCSYS_Update()
                         }
                     }
                     (*pf2)(thisp2, endHandle, mHandle, 0, mFilename[idx], allocBuffer, id);
+#else
+                    ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), mHandle, keAsyncSysEndState_Complete,
+                                            mFilename[mFilenameIndex.Peek()], allocBuffer, id);
+#endif /* RETAIL_VTABLES */
                 }
             } else {
+#if RETAIL_VTABLES
                 cCircBuffer* userHandleQueue = &mUserHandle;
                 sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                 void* thisp2 = vthis(this, vt2[5]);
@@ -600,6 +631,10 @@ void cAsyncSys::ASYNCSYS_Update()
                     }
                 }
                 (*pf2)(thisp2, endHandle, -1, 2, mFilename[idx], 0, 0);
+#else
+                ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), -1, keAsyncSysEndState_Error,
+                                        mFilename[mFilenameIndex.Peek()], 0, 0);
+#endif /* RETAIL_VTABLES */
             }
             mBusy = 0;
             if (mUserHandle.Head != mUserHandle.Tail) {
@@ -641,6 +676,7 @@ void cAsyncSys::ASYNCSYS_Update()
             ASYNCFILE_release(mHandle, &buf, &size);
             if (size > 0) {
                 SNDbankadd(&mHandle, buf);
+#if RETAIL_VTABLES
                 cCircBuffer* userHandleQueue = &mUserHandle;
                 sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                 void* thisp2 = vthis(this, vt2[5]);
@@ -661,7 +697,12 @@ void cAsyncSys::ASYNCSYS_Update()
                     }
                 }
                 (*pf2)(thisp2, endHandle, mHandle, 0, mFilename[idx], buf, size);
+#else
+                ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), mHandle, keAsyncSysEndState_Complete,
+                                        mFilename[mFilenameIndex.Peek()], buf, size);
+#endif /* RETAIL_VTABLES */
             } else {
+#if RETAIL_VTABLES
                 cCircBuffer* userHandleQueue = &mUserHandle;
                 sVEntry<tAsyncEndLoadFn>* vt2 = (sVEntry<tAsyncEndLoadFn>*)VPTR_OF(cAsyncSys, this);
                 void* thisp2 = vthis(this, vt2[5]);
@@ -682,6 +723,10 @@ void cAsyncSys::ASYNCSYS_Update()
                     }
                 }
                 (*pf2)(thisp2, endHandle, -1, 2, mFilename[idx], buf, 0);
+#else
+                ASYNCSYS_OnEndAsyncLoad(mUserHandle.Peek(), -1, keAsyncSysEndState_Error,
+                                        mFilename[mFilenameIndex.Peek()], buf, 0);
+#endif /* RETAIL_VTABLES */
             }
             mBusy = 0;
             if (mUserHandle.Head != mUserHandle.Tail) {
@@ -732,9 +777,10 @@ INCLUDE_ASM("sound/asyncsys", cAsyncSys_ASYNCSYS_OnCurAsyncMainMemAlloc);
  */
 void cAsyncSys::ASYNCSYS_OnCurAsyncMainMemAlloc(int size)
 {
-    sVEntry<void(void*, int, int, int)>* vtEntry = &((sVEntry<void(void*, int, int, int)>*)VPTR_OF(cAsyncSys, this))[3];
-    void (**pf)(void*, int, int, int) = &vtEntry->fn;
-    void* thisp = vthis(this, *vtEntry);
+#if RETAIL_VTABLES
+    sVEntry<void(void*, int, int, int)>* vt = (sVEntry<void(void*, int, int, int)>*)VPTR_OF(cAsyncSys, this);
+    void (**pf)(void*, int, int, int) = &vt[3].fn;
+    void* thisp = vthis(this, vt[3]);
     cCircBuffer* handleQueue = &(*(&mUserHandle));
     int userHandle;
     int memFlags;
@@ -748,6 +794,9 @@ void cAsyncSys::ASYNCSYS_OnCurAsyncMainMemAlloc(int size)
     else
         memFlags = flagsQueue->Array[flagsQueue->Tail];
     (*pf)(thisp, userHandle, size, memFlags);
+#else
+    ASYNCSYS_OnAsyncMainMemAlloc(mUserHandle.Peek(), size, mMainMemFlags.Peek());
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

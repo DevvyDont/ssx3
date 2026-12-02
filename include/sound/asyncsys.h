@@ -52,6 +52,14 @@ struct cCircBuffer {
     int Head;      // 0x8 [O]; [U] the push index (QueueLoad writes Array[Head]); cAsyncSys ctor 0
     int Tail;      // 0xC [O]; [U] the pop / peek index (DoCancel, GetCurrOperationUserHandle read Array[Tail]); ctor 0
 
+    // [P] Peek (the preview's assert "mMemType.Peek() == ..."): the oldest entry, -1 when the queue is empty.
+    int Peek()
+    {
+        if (Head == Tail) {
+            return -1;
+        }
+        return Array[Tail];
+    }
 };
 
 struct cAsyncSys {
