@@ -144,6 +144,9 @@ struct cGame : public cFadeScreen {
 #if !RETAIL_VTABLES
     // Host only: the PS2 builds the module in a C copy (main/gamerender cGame_cGame) with the states inline.
     cGame() __asm__("cGame_cGame");
+    // Host only: clang's key function for cGame (main/streampause), so that clang emits the vtable there. The first
+    // virtual, load, is defined as a free C function (main/gameload). The PS2 keeps the implicit destructor.
+    virtual ~cGame();
 #endif /* !RETAIL_VTABLES */
     // Methods bound to their retail symbols by asm labels; the virtuals in cGame_vtbl's slot order (slot 1 is the
     // implicit destructor).

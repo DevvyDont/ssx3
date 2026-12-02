@@ -287,6 +287,17 @@ extern "C" void cGame__cGame(cGame* self, int flags)
     }
 }
 #endif
+#if !RETAIL_VTABLES
+
+/**
+ * Destroys the game module (host build). The body is empty: the sixteen game states and the cFadeScreen /
+ * cAppModule bases are destroyed implicitly, as in the retail destructor above. Declared on the host only (main/game.h)
+ * as cGame's key function.
+ */
+cGame::~cGame()
+{
+}
+#endif /* !RETAIL_VTABLES */
 
 
 //100%

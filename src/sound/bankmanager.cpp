@@ -5,6 +5,7 @@
 #include "vtable.h"
 #include "sound/ssxaudio.h"
 #include "sound/bankmanager.h"
+#include "sound/songinstance.h"
 #include "sound/ps2soundman.h"
 #include "be/beintnewrace.h"
 #include "be/bedbprofile.h"
@@ -834,28 +835,6 @@ extern "C" int cBankSys_SFX_End(void* self);
 extern "C" void cSongInstance_ApplyDelay(void* a, void* mon);
 
 
-struct sDesc_C430 {
-    char pad0[0x70];
-    int count;          // 0x70
-    char pad74[0x8C - 0x74];
-    int volume;         // 0x8C
-};
-struct sObj_C430 {
-    sDesc_C430* desc;   // 0x00
-    char pad4[0x34 - 4];
-    int kind;           // 0x34
-};
-// The cMonitorInstance that fired (sound/bankmonitor.h); mCountReset and mData3 are its [O] member names.
-struct sCue_C430 {
-    char pad0[4];
-    int mCountReset;        // 0x04
-    char pad8[0x18 - 8];
-    sObj_C430* obj;         // 0x18
-    char* data;             // 0x1C
-    int idx;                // 0x20
-    int mData3;             // 0x24
-};
-
 // The inlined SFX_Begin: push a play-option level on the shared cBankManager's cBankMonitor and record its bank /
 // patch.
 static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
@@ -901,44 +880,42 @@ static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
  * mAsynclevel / 100 (clamped to 0..127), copies the song's delay settings in with cSongInstance_ApplyDelay and plays it with
  * cBankSys_SFX_End. It then increments mData2 and sets mCountReset to mData3, so the monitor calls back one beat later.
  *
- * @param audio  the cSSXAudio (this, adjusted from its cMusicSys base)
  * @param cue  the cMonitorInstance that fired
  * @return 0
  */
-extern "C" int cSSXAudio_PlayLoopBeat(cSSXAudio* audio, sCue_C430* cue)
+int cSSXAudio::PlayLoopBeat(cMonitorInstance* cue)
 {
-    int* pidx = &cue->idx;
-    char* data = cue->data;
-    int saved = cue->mData3;
-    sObj_C430* obj = cue->obj;
-    sDesc_C430* desc = obj->desc;
-    int kind = obj->kind;
-    int ivol = desc->volume;
-    int count = desc->count;
-    if (cue->idx >= count) {
-        cue->idx = 0;
-        if (count <= 0)
+    int* pBeat = &cue->mData2;
+    int phraseStart = cue->mData1;
+    int beatLength = cue->mData3;
+    cSongInstance* song = (cSongInstance*)cue->mPtr;
+    cSongConfiguration* config = song->mpConfig;
+    int bank = song->mBankIndex;
+    int asyncLevel = config->mAsynclevel;
+    int beatsPerPhrase = config->mBeatsPerPhrase;
+    if (cue->mData2 >= beatsPerPhrase) {
+        cue->mData2 = 0;
+        if (beatsPerPhrase <= 0)
             goto end;
     }
     {
-        float vol = (float)ivol;
-        int idx = cue->idx;
-        while (idx < 0)
-            idx += count;
-        bmPush_C430(audio, kind, (int)(data + idx));
-        cStreamSys& streamSys = *audio;
-        streamSys.mVolControl[streamSys.mInst] =
-            &audio->mOverlayLevel;
-        cBankManager& bankManager = *audio;
+        float vol = (float)asyncLevel;
+        int beat = cue->mData2;
+        while (beat < 0)
+            beat += beatsPerPhrase;
+        bmPush_C430(this, bank, phraseStart + beat);
+        cStreamSys& streamSys = *this;
+        streamSys.mVolControl[streamSys.mInst] = &mOverlayLevel;
+        cBankManager& bankManager = *this;
         cBankMonitor& st2 = bankManager;
         st2.mBaseVol[bankManager.mInst] =
             (int)BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst] * (vol * 0.009999999776482582f), 127.0f), 0.0f);
         st2.mCurrent[st2.mInst].vol = BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst], 127), 0);
-        cMusicSys& music = *audio;
-        cSongInstance_ApplyDelay(audio->mSongInstance, &music);
-        cBankSys_SFX_End(audio);
-        (*pidx)++;
-        cue->mCountReset = saved;
+        cMusicSys& music = *this;
+        cSongInstance_ApplyDelay(mSongInstance, &music);
+        cBankSys_SFX_End(this);
+        (*pBeat)++;
+        cue->mCountReset = beatLength;
     }
 end:
     return 0;
