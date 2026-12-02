@@ -176,7 +176,12 @@ public:
     // 0xF50: the cRider virtual base ([R] cComputer_cComputer: cRider_cRider(this + 0xF50) when in charge)
 
     // [R] cComputer_cComputer (seg/seg_1218.cpp; isActor: a podium / lodge actor) and _$_9cComputer.
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cComputer(int isActor) __asm__("cComputer_cComputer");
+#else
+    cComputer(int isActor);
+#endif /* RETAIL_VTABLES */
     ~cComputer();
     // Overrides of cRiderHandler's virtuals (_vt$9cComputer, cComputer_vtbl slots 1-3) and of cRider's slot 20.
     virtual void getControlCmd(tControlCmd* _cmd) __asm__("cComputer_getControlCmd");

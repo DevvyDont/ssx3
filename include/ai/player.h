@@ -53,7 +53,12 @@ public:
 
     // [R] cPlayer_cPlayer (ai/rider.cpp; cMissionRider's inlined constructor runs it not in charge) and
     // cPlayer__cPlayer.
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cPlayer() __asm__("cPlayer_cPlayer");
+#else
+    cPlayer();
+#endif /* RETAIL_VTABLES */
     ~cPlayer();
     // Overrides of cRiderHandler's virtuals (_vt$7cPlayer, cPlayer_vtbl slots 1-3).
     virtual void getControlCmd(tControlCmd* cmd) __asm__("cPlayer_getControlCmd");

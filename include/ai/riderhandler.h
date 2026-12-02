@@ -120,7 +120,12 @@ public:
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cGroundMotion_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cGroundMotion_readFromReplayFrame");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cGroundMotion() __asm__("cGroundMotion_cGroundMotion");
+#else
+    cGroundMotion();
+#endif /* RETAIL_VTABLES */
     // ~cGroundMotion() is implicit (inline): cRiderHandler's destructor expands it; retail's out-of-line copy
     // cGroundMotion__cGroundMotion is a view in ai/control/handplantcontrol.cpp
 };
@@ -223,7 +228,12 @@ public:
     void stepThrownBoard() __asm__("cWipeoutMotion_stepThrownBoard");
     void resolveThrownBoard() __asm__("cWipeoutMotion_resolveThrownBoard");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cWipeoutMotion() __asm__("cWipeoutMotion_cWipeoutMotion");
+#else
+    cWipeoutMotion();
+#endif /* RETAIL_VTABLES */
     ~cWipeoutMotion();
 };
 
@@ -366,7 +376,12 @@ public:
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantMotion_readFromReplayFrame");
     bool calcExitVel() __asm__("cHandplantMotion_calcExitVel");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cHandplantMotion() __asm__("cHandplantMotion_cHandplantMotion");
+#else
+    cHandplantMotion();
+#endif /* RETAIL_VTABLES */
     // ~cHandplantMotion() is implicit (inline): cRiderHandler's destructor expands it; retail's out-of-line copy
     // cHandplantMotion__cHandplantMotion is a view in ai/control/handplantcontrol.cpp
 };
@@ -825,7 +840,12 @@ public:
     void updateGround() __asm__("cWipeoutControl_updateGround");
     void updateAir() __asm__("cWipeoutControl_updateAir");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cWipeoutControl() __asm__("cWipeoutControl_cWipeoutControl");
+#else
+    cWipeoutControl();
+#endif /* RETAIL_VTABLES */
     // ~cWipeoutControl() is implicit (inline): cRiderHandler's destructor expands it; retail's out-of-line copy
     // cWipeoutControl__cWipeoutControl is a view in ai/control/handplantcontrol.cpp
 };
@@ -1143,7 +1163,12 @@ public:
     void createSeg() __asm__("cBoardWakeFX_createSeg");
     bool IsWakeActive() __asm__("cBoardWakeFX_IsWakeActive");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cBoardWakeFX() __asm__("cBoardWakeFX_cBoardWakeFX");
+#else
+    cBoardWakeFX();
+#endif /* RETAIL_VTABLES */
     ~cBoardWakeFX();
 };
 
@@ -1208,7 +1233,12 @@ public:
     void reset() __asm__("cBoardSparkFX_reset");
     void render() __asm__("cBoardSparkFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cBoardSparkFX() __asm__("cBoardSparkFX_cBoardSparkFX");
+#else
+    cBoardSparkFX();
+#endif /* RETAIL_VTABLES */
     ~cBoardSparkFX();
 };
 
@@ -1276,7 +1306,12 @@ public:
     bool shouldPlow() __asm__("cBoardTrailFX_shouldPlow");
     void render() __asm__("cBoardTrailFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cBoardTrailFX() __asm__("cBoardTrailFX_initialize");
+#else
+    cBoardTrailFX();
+#endif /* RETAIL_VTABLES */
     ~cBoardTrailFX();
 };
 
@@ -1373,7 +1408,12 @@ public:
     void UpdateSpeedBoostTrail() __asm__("cSpeedBoostFX_UpdateSpeedBoostTrail");
     void render() __asm__("cSpeedBoostFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cSpeedBoostFX() __asm__("cSpeedBoostFX_cSpeedBoostFX");
+#else
+    cSpeedBoostFX();
+#endif /* RETAIL_VTABLES */
     ~cSpeedBoostFX();
 };
 
@@ -1426,7 +1466,12 @@ public:
     void update() __asm__("cTrickBoostFX_update");
     void render() __asm__("cTrickBoostFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cTrickBoostFX() __asm__("cTrickBoostFX_cTrickBoostFX");
+#else
+    cTrickBoostFX();
+#endif /* RETAIL_VTABLES */
     ~cTrickBoostFX();
 };
 
@@ -1478,7 +1523,12 @@ public:
     void update() __asm__("cAirStreamerFX_update");
     void render() __asm__("cAirStreamerFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cAirStreamerFX() __asm__("cAirStreamerFX_cAirStreamerFX");
+#else
+    cAirStreamerFX();
+#endif /* RETAIL_VTABLES */
     ~cAirStreamerFX();
 };
 
@@ -1506,7 +1556,12 @@ public:
     void render() __asm__("cAngerFX_render");
     void clearViewState() __asm__("cAngerFX_clearViewState");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cAngerFX() __asm__("cAngerFX_cAngerFX");
+#else
+    cAngerFX();
+#endif /* RETAIL_VTABLES */
     ~cAngerFX();
 };
 
@@ -1536,7 +1591,12 @@ public:
     void update() __asm__("cPlayerIndicatorFX_update");
     void render() __asm__("cPlayerIndicatorFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cPlayerIndicatorFX() __asm__("cPlayerIndicatorFX_cPlayerIndicatorFX");
+#else
+    cPlayerIndicatorFX();
+#endif /* RETAIL_VTABLES */
     ~cPlayerIndicatorFX();
 };
 
@@ -1743,7 +1803,12 @@ public:
     void update() __asm__("cPunchFX_update");
     void render() __asm__("cPunchFX_render");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cPunchFX() __asm__("cPunchFX_cPunchFX");
+#else
+    cPunchFX();
+#endif /* RETAIL_VTABLES */
     ~cPunchFX();
 };
 
@@ -1783,7 +1848,12 @@ public:
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cCheatFX_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cCheatFX_readFromReplayFrame");
 
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cCheatFX() __asm__("__8cCheatFXi");
+#else
+    cCheatFX();
+#endif /* RETAIL_VTABLES */
     ~cCheatFX();
 };
 
@@ -1830,7 +1900,12 @@ public:
     // is inline (written out: under `#pragma interface` g++ would call the implicit one out of line): cPlayer's and
     // cComputer's destructors expand it; retail's out-of-line copy cRiderHandler__cRiderHandler is a view in
     // ai/control/handplantcontrol.cpp.
+    // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cRiderHandler() __asm__("cRiderHandler_cRiderHandler");
+#else
+    cRiderHandler();
+#endif /* RETAIL_VTABLES */
     ~cRiderHandler() {}
     // The virtuals of _vt$13cRiderHandler, in slot order ([O] cRiderHandler's virtual order): slot 1 is pure
     // (cPlayer_getControlCmd, cComputer_getControlCmd), slots 2 and 3 call every part's own writeToReplayFrame /
