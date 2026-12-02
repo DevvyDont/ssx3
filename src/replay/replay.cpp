@@ -287,8 +287,12 @@ void cReplay::restoreObject(int bucket, cBxReplayFrame* stream)
         cSpringRailNode_cSpringRailNode1_RO(cMemMan_alloc(0x80, str_SpringRail, 0x20000000, 0), bucket, stream);
         break;
     case ATYPE_DEADFADE: {
+#if RETAIL_VTABLES
         cDeadFadeNode* deadFadeNode = cDeadFadeNode_cDeadFadeNode1_RO(cMemMan_alloc(0x3C, str_DeadFade, 0x20000000, 0),
                                                                       bucket, stream);
+#else
+        cDeadFadeNode* deadFadeNode = new (str_DeadFade, 0x20000000, 0) cDeadFadeNode(bucket, stream);
+#endif /* RETAIL_VTABLES */
         delete deadFadeNode;
         break;
     }

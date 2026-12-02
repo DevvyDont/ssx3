@@ -18,10 +18,27 @@
 #include "object/transformmodifier.h"
 #include "render/graphicsman.h"
 #include "placementnew.h"
+#if !RETAIL_VTABLES
+// Host build: the modifier classes readFromReplayFrame constructs.
+#include "object/splinemodifier.h"
+#include "object/multisplinemodifier.h"
+#include "object/parentmodifier.h"
+#include "object/positionmodifier.h"
+#include "object/magnetmodifier.h"
+#include "object/avasplinemodifier.h"
+#include "object/uvscrollmodifier.h"
+#include "object/texflipmodifier.h"
+#include "object/boostmodifier.h"
+#endif /* !RETAIL_VTABLES */
 
 
 extern void* cEffectLink_vtbl[16];
 extern void* cRailLink_vtbl[16];
+
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions in readFromReplayFrame.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/modifierblock", tModifierBlock_tModifierBlock__FP14tModifierBlock);
@@ -896,48 +913,96 @@ void tModifierBlock::readFromReplayFrame(cBxReplayFrame* stream)
 
     if (hdr.Flags & 1) {
         if (hdr.TransformType == cTransformModifier::kTransform_Spline) {
+#if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cSplineModifier_cSplineModifier(cMemMan_alloc(0xF0,
                     str_SplineModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            RootTransform = new (str_SplineModifier, 0x20000000, 0) cSplineModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.TransformType == cTransformModifier::kTransform_MultiSpline) {
+#if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cMultiSplineModifier_cMultiSplineModifier1(cMemMan_alloc(88,
                     str_SplineModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            RootTransform = new (str_SplineModifier, 0x20000000, 0) cMultiSplineModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.TransformType == cTransformModifier::kTransform_Parent) {
+#if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cParentModifier_cParentModifier(cMemMan_alloc(176, str_ParentModifier,
                     0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            RootTransform = new (str_ParentModifier, 0x20000000, 0) cParentModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.TransformType == cTransformModifier::kTransform_Position) {
+#if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cPositionModifier_cPositionModifier2(cMemMan_alloc(144,
                     str_PositionModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            RootTransform = new (str_PositionModifier, 0x20000000, 0) cPositionModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.TransformType == cTransformModifier::kTransform_Roller) {
             RootTransform = (cTransformModifier*)cRollerModifier_cRollerModifier1(cMemMan_alloc(720,
                     str_RollerModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
         } else if (hdr.TransformType == cTransformModifier::kTransform_Magnet) {
+#if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cMagnetModifier_cMagnetModifier1(cMemMan_alloc(176,
                     str_MagnetModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            RootTransform = new (str_MagnetModifier, 0x20000000, 0) cMagnetModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.TransformType == cTransformModifier::kTransform_AvaSpline) {
+#if RETAIL_VTABLES
             RootTransform = (cTransformModifier*)cAvaSplineModifier_cAvaSplineModifier1(cMemMan_alloc(144,
                     str_AvaSplineModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            RootTransform = new (str_AvaSplineModifier, 0x20000000, 0) cAvaSplineModifier(stream);
+#endif /* RETAIL_VTABLES */
         }
     }
     if (hdr.Flags & 2) {
+#if RETAIL_VTABLES
         UVScroll = (cUVScrollModifier*)cUVScrollModifier_cUVScrollModifier1(cMemMan_alloc(80, str_UVScrollModifier,
                 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+        UVScroll = new (str_UVScrollModifier, 0x20000000, 0) cUVScrollModifier(stream);
+#endif /* RETAIL_VTABLES */
     }
     if (hdr.Flags & 4) {
+#if RETAIL_VTABLES
         TexFlip = (cTexFlipModifier*)cTexFlipModifier_cTexFlipModifier1(cMemMan_alloc(232, str_TexFlipModifier,
                 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+        TexFlip = new (str_TexFlipModifier, 0x20000000, 0) cTexFlipModifier(stream);
+#endif /* RETAIL_VTABLES */
     }
     if ((hdr.Flags & 8) && hdr.PhysicsType == cPhysicsModifier::kPhysics_Boost) {
+#if RETAIL_VTABLES
         Physics = (cPhysicsModifier*)cBoostModifier_cBoostModifier1(cMemMan_alloc(80, str_BoostModifier, 0x20000000,
                 0), (cReplayFramePtr*)stream);
+#else
+        Physics = new (str_BoostModifier, 0x20000000, 0) cBoostModifier(stream);
+#endif /* RETAIL_VTABLES */
     }
     for (i = 0; i < hdr.NumEffects; i++) {
         void* effect;
         if (hdr.EffectType[i] == cEffectLink::kEffect_Particle) {
+#if RETAIL_VTABLES
             effect = cParticleModifier_cParticleModifier1(cMemMan_alloc(0x1F0, str_ParticleModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            effect = new (str_ParticleModifier, 0x20000000, 0) cParticleModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.EffectType[i] == cEffectLink::kEffect_DynamicParticle) {
+#if RETAIL_VTABLES
             effect = cDynamicParticleModifier_cDynamicParticleModifier(cMemMan_alloc(624, str_DynamicParticleModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            effect = new (str_DynamicParticleModifier, 0x20000000, 0) cDynamicParticleModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else if (hdr.EffectType[i] == cEffectLink::kEffect_Halo) {
+#if RETAIL_VTABLES
             effect = cHaloModifier_cHaloModifier1(cMemMan_alloc(0x40, str_HaloModifier, 0x20000000, 0), (cReplayFramePtr*)stream);
+#else
+            effect = new (str_HaloModifier, 0x20000000, 0) cHaloModifier(stream);
+#endif /* RETAIL_VTABLES */
         } else {
             effect = 0;
         }
