@@ -14,6 +14,12 @@
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
 #include "placementnew.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festateoptions.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
@@ -205,7 +211,11 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
         break;
     }
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+#else
+        cUIState* st = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+#endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, st, 0, 0);
         break;

@@ -14,6 +14,13 @@
 #include "online/lobbyman.h"
 #include "fe/festatenet.h"
 #include "ui/uiscreen.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festatechatroom.h"
+#include "fe/festateonlinemainmenu.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onCreateScreen);
@@ -928,12 +935,21 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         break;
     case 268:
         if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {
+#if RETAIL_VTABLES
             cFEStateNet_pushState_41B0(((char*)this), cFEStateChatRoom_cFEStateChatRoom_41B0(cMemMan_alloc_41B0(1852,
                     str_cFEStateChatRoom, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState_41B0(((char*)this), new (str_cFEStateChatRoom, 0, 0) cFEStateChatRoom(mpEngine));
+#endif /* RETAIL_VTABLES */
         } else {
+#if RETAIL_VTABLES
             cFEStateNet_pushState_41B0(((char*)this),
                     cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_41B0(cMemMan_alloc_41B0(1744,
                     str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState_41B0(((char*)this),
+                    new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         break;
     case 254: {

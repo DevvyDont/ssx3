@@ -26,6 +26,13 @@
 #include "ui/uimenu.h"
 #include "fe/festateoptionssound.h"
 #include "sound/soundsys.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festatenetconfig.h"
+#include "fe/festateonlinemainmenu.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatetrophyroom", cFEStateTrophyRoom_onCreateScreen);
@@ -764,8 +771,12 @@ int cFEStateRelogin::onNetEvent(int msg, void* data)
         LobbyMan_selectPersona(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mPersona.Str));
         break;
     case 257:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu(cMemMan_alloc(1744,
                 str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case 273: {
         cBE_getInterface_Fv(SSXApp->BE, 7);
@@ -833,7 +844,11 @@ void cFEStateRelogin::onVerifyPopupEvent(void* item, int msg)
         cUIState* state = (cUIState*)mpEngine->mStateStack.getCurrentState();
         state->mAttrState |= 0x80;
         cConnMan_disconnect(lobbyman_getConnMan(), 0);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateNetConfig_cFEStateNetConfig(cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateNetConfig, 0, 0) cFEStateNetConfig(mpEngine));
+#endif /* RETAIL_VTABLES */
     } else {
         cFEStateNet::onPopupEvent((cUIState*)item, msg);
     }

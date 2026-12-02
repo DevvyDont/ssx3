@@ -27,6 +27,11 @@
 #include "be/beintnewrace.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onCreateScreen);
@@ -1790,8 +1795,12 @@ extern char str_cKeyboardPopup_b[];
  */
 void cOVState_PRIVATEMESSAGE::createKeyboard(int textObj, int password, int miscData, int maxChars)
 {
+#if RETAIL_VTABLES
     void* keyboard = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, str_cKeyboardPopup_b, 0x100, 0), mpEngine, this,
                                                    password, 0xF);
+#else
+    void* keyboard = new (str_cKeyboardPopup_b, 0x100, 0) cKeyboardPopup(mpEngine, this, password, 0xF);
+#endif /* RETAIL_VTABLES */
     mpKeyboard = (cKeyboardPopup*)keyboard;
     cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, keyboard);
     mpKeyboard->miMiscData = miscData;

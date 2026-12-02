@@ -34,6 +34,12 @@
 #include "main/gameviewman.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/ovstateprofile.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_PAUSE_OPTIONS_onCreateScreen);
@@ -496,9 +502,13 @@ void cOVState_PAUSE_OPTIONS::onWidgetEvent(cUIThing* obj, unsigned int msg)
     case cUIState::kONNEXT:
         if (IsId_A238(obj, str_save)) {
             cUIEngine* stack = SSXApp->Game->UI;
+#if RETAIL_VTABLES
             cUIState* st = (cUIState*)cOVState_PROFILE_cOVState_PROFILE(cMemMan_alloc(636, str_Save_Profile, 0x100, 0),
                                                                         mpEngine,
                                                                         (unsigned char)mCurrentCtrl, 42);
+#else
+            cUIState* st = new (str_Save_Profile, 0x100, 0) cOVState_PROFILE(mpEngine, (unsigned char)mCurrentCtrl, 42);
+#endif /* RETAIL_VTABLES */
             st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
             stack->mStateStack.pushSpecial(st, 0, 0);
         }

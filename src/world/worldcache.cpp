@@ -315,8 +315,12 @@ void cWorldMemoryMan::activateSectionMem(int index, int section)
 {
     void** mem = (void**)&m_pSectionAllocator;
     void** slot = &mem[index];
+#if RETAIL_VTABLES
     *slot = cSectionBlockAllocator_cSectionBlockAllocator(cMemMan_alloc(20, str_Section_Allocator, 0x20000000, 0),
                           (int)&m_BlockAllocator[section], index);
+#else
+    *slot = new (str_Section_Allocator, 0x20000000, 0) cSectionBlockAllocator(&m_BlockAllocator[section], index);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

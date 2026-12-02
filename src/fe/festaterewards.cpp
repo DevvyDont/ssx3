@@ -21,6 +21,11 @@
 #include "ui/uiscreen.h"
 #include "util/locale.h"
 #include "fe/buypopupinfo.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
+// C names.
+#include "movie/movieplayer.h"
+#endif /* !RETAIL_VTABLES */
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -844,15 +849,23 @@ void cFEStateRewardGalleryBase::showReward(int rIndex)
     case kRewardCard:
     case kRewardArt:
     case kRewardToy:
+#if RETAIL_VTABLES
         nextState = cFEStatePreviewReward_cFEStatePreviewReward((cFEStatePreviewReward*)cMemMan_alloc(0x78,
                 str_cFEStatePreviewReward, 0, 0), mpEngine, (cUIState*)this,
                           mUserNum);
+#else
+        nextState = new (str_cFEStatePreviewReward, 0, 0) cFEStatePreviewReward(mpEngine, (cUIState*)this, mUserNum);
+#endif /* RETAIL_VTABLES */
         ((cFEStatePreviewReward*)nextState)->setReward(mRewardType, data);
         break;
     case kRewardVideo:
+#if RETAIL_VTABLES
         nextState = cFEStateVideoPlayer_cFEStateVideoPlayer((cFEStateVideoPlayer*)cMemMan_alloc(640,
                 str_cFEStateVideoPlayer, 0, 0), mpEngine, (cUIState*)this,
                           mUserNum);
+#else
+        nextState = new (str_cFEStateVideoPlayer, 0, 0) cFEStateVideoPlayer(mpEngine, (cUIState*)this, mUserNum);
+#endif /* RETAIL_VTABLES */
         ((cFEStateVideoPlayer*)nextState)->setVideoSourceFiles(((const tVideoInfo*)data)->mpVideoFileName, 0);
         break;
     }
@@ -886,9 +899,13 @@ extern char str_cUIStateBuyPopup[];
 void cFEStateRewardGalleryBase::showBuyPopup(int rIndex)
 {
     const void* reward = getReward(rIndex);
+#if RETAIL_VTABLES
     char* popup = (char*)cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, str_cUIStateBuyPopup, 0, 0), mpEngine,
             this,
                                        mUserNum);
+#else
+    char* popup = (char*)new (str_cUIStateBuyPopup, 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+#endif /* RETAIL_VTABLES */
     const char* rewardName = getRewardName(reward);
     int cost = getRewardCost(reward);
     cBuyPopupInfo_initBuyReward(popup + 0x48, mRewardType, rewardName, cost, mMoney);

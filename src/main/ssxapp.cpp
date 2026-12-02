@@ -219,7 +219,11 @@ void cSSXApp::init(int argc, char** argv)
     SSXApp->LoadIconTextureID = vt3[46].fn(gfxThis, loadShape, str_loadicon, 0, 1, -1);
     cGraphicsMan_UploadTextures(GrMan);
     LoadIndicator = new (str_LoadIndicator, 0, 0) cLoadIndicatorNew;
+#if RETAIL_VTABLES
     setNextModule(cPreStartScreen_cPreStartScreen(cMemMan_alloc(0xC, str_PreStartScreen, 0x100, 0)));
+#else
+    setNextModule(new (str_PreStartScreen, 0x100, 0) cPreStartScreen);
+#endif /* RETAIL_VTABLES */
     GameModeMan = (cGameModeMan*)cGameModeMan_getGM();
     cFEAsyncManager* feAsyncManager = new (str_FEAsyncManager, 0, 0) cFEAsyncManager;
     mFEAsyncManager = feAsyncManager;
@@ -1005,11 +1009,19 @@ void cSSXApp::startFELoad()
 {
     cFEPopupConfirm_mUsePreFE = 0;
     if (UseRealFE != 0) {
+#if RETAIL_VTABLES
         cRealFE* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, str_FEModule, 0, 0));
+#else
+        cRealFE* frontEnd = new (str_FEModule, 0, 0) cRealFE;
+#endif /* RETAIL_VTABLES */
         RealFE = frontEnd;
         setNextModule(frontEnd);
     } else {
+#if RETAIL_VTABLES
         cDebugFE* frontEnd = cDebugFE_cDebugFE(cMemMan_alloc(568, str_FEModule, 0, 0));
+#else
+        cDebugFE* frontEnd = new (str_FEModule, 0, 0) cDebugFE;
+#endif /* RETAIL_VTABLES */
         DebugFE = frontEnd;
         setNextModule(frontEnd);
     }
@@ -1175,7 +1187,11 @@ static inline int optLanguage_228A78(sOptions_228A78 o)
 void cSSXApp::initLocale()
 {
     if (FELocale == 0) {
+#if RETAIL_VTABLES
         FELocale = (cFELocale*)cFELocale_cFELocale(cMemMan_alloc(0xC0, str_FELocale, 0, 0));
+#else
+        FELocale = new (str_FELocale, 0, 0) cFELocale;
+#endif /* RETAIL_VTABLES */
     }
     cBE_getInterface_Fv(cBE_getBE(), 4);
     cFELocale* loc = FELocale;

@@ -14,6 +14,11 @@
 #include "ui/uithing.h"
 #include "fe/festateubertrick.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onCreateScreen);
@@ -253,8 +258,12 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
     case cUIState::kONNEXT: {
         int sub = item->mMiscData;
         if (sub == 8) {
+#if RETAIL_VTABLES
             cKeyboardPopup* w = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
                 cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0), mpEngine, ((char*)this), 0, 0xF);
+#else
+            cKeyboardPopup* w = new (str_cKeyboardPopup, 0x100, 0) cKeyboardPopup(mpEngine, this, 0, 0xF);
+#endif /* RETAIL_VTABLES */
             w->miCurrentKey = 55;
             cKeyboardPopup_setMaxCharacters(w, 8);
             cKeyboardPopup_setIncludeKey(w, 75, 1, 2);
@@ -277,9 +286,14 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         } else if (sub == 6) {
             int cid = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
             if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, cid) > 0) {
+#if RETAIL_VTABLES
                 cFEStateCheatCharSelect* w = (cFEStateCheatCharSelect*)cFEStateCheatCharSelect_cFEStateCheatCharSelect(
                     cMemMan_alloc(484, str_cFEStateCheatCharSelect, 0, 0), mpEngine, ((char*)this),
                     mUserNum, cid);
+#else
+                cFEStateCheatCharSelect* w = new (str_cFEStateCheatCharSelect, 0, 0)
+                    cFEStateCheatCharSelect(mpEngine, this, mUserNum, cid);
+#endif /* RETAIL_VTABLES */
                 w->mCtrlBits = cFECustom_getPlayerCtrlMask((void*)mpEngine->mpCustom, mUserNum);
                 cUIStateStack_pushPopup(&mpEngine->mStateStack, w);
                 cFEStateCharSetup_show3DCharacter(((char*)this), 0);
@@ -304,7 +318,11 @@ void cFEStateRiderDetail::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         cUIState* w = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+#else
+        cUIState* w = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+#endif /* RETAIL_VTABLES */
         w->mAttrState = (w->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, w, 0, 0);
         break;

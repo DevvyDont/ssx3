@@ -51,6 +51,12 @@
 #include "inseq/scriptplayerentity.h"
 #include "input/ps2pad.h"
 #include "ai/focusbox.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
+// new-expressions below; the PS2 build calls the constructors by their C names.
+#include "render/playershadow.h"
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -144,7 +150,11 @@ cRider::cRider()
         mSoundHandles[i] = -1;
     }
     int invalidHandle = -1;
+#if RETAIL_VTABLES
     mShadow = cPlayerShadow_cPlayerShadow(cMemMan_alloc(416, str_BoaderShadow, 0, 0));
+#else
+    mShadow = new (str_BoaderShadow, 0, 0) cPlayerShadow;
+#endif /* RETAIL_VTABLES */
     TestSurfaceType = invalidHandle;
     mShadowRendered = 0;
     mIsOnScreen = 0;
@@ -322,7 +332,11 @@ extern "C" void cRiderMetrix_linkToRider_impl(void* metrix, cRider* rider) __asm
 void cRider::addRiderMetrix()
 {
     void* mem = cMemMan_alloc(460, str_RiderMetrix, 0, 0);
+#if RETAIL_VTABLES
     void* metrix = __12cRiderMetrix(mem);
+#else
+    void* metrix = new (mem) cRiderMetrix;
+#endif /* RETAIL_VTABLES */
     mMetrix = (cRiderMetrix*)metrix;
     cRiderMetrix_linkToRider_impl(metrix, this);
 }

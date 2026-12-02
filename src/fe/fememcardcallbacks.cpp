@@ -15,6 +15,11 @@
 #include "main/ssxapp.h"
 #include "util/bxmemcard.h"
 #include "ui/uiscreen.h"
+#if !RETAIL_VTABLES
+// Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
+// build calls the constructors by their C names.
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveSuccess);
@@ -1174,9 +1179,15 @@ void cFEMemCard::getPopup(unsigned short*displayText, int yesOnly, int noButtons
         existingPopup->initPopup(displayText, yesOnly, noButtons, layerOffset, passUpdate, snowFlake);
     } else {
         void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm, 0x100, 0);
+#if RETAIL_VTABLES
         void* engine = cFEMemCard_mInstance->mpEngine;
         cFEPopupConfirm* n = (cFEPopupConfirm*)cFEPopupConfirm_cFEPopupConfirm_8530(mem, engine, cFEMemCard_mInstance,
             displayText, yesOnly, noButtons, layerOffset, passUpdate, snowFlake);
+#else
+        cUIEngine* engine = cFEMemCard_mInstance->mpEngine;
+        cFEPopupConfirm* n = new (mem) cFEPopupConfirm(engine, cFEMemCard_mInstance, displayText, yesOnly, noButtons,
+            layerOffset, passUpdate, snowFlake);
+#endif /* RETAIL_VTABLES */
         mStatusPopup = n;
         mpEngine->mStateStack.pushPopup(n);
     }

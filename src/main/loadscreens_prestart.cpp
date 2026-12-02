@@ -12,6 +12,11 @@
 #include "input/padcache.h"
 #include "fe/feinput.h"
 #include "util/locale.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
+// C names.
+#include "fe/festatememcard.h"
+#endif /* !RETAIL_VTABLES */
 
 // A tRGB built from its three components (the clear colour the render slots pass to SetScreenClearColour).
 struct tRGBInit : tRGB {
@@ -550,7 +555,11 @@ void cStartScreen::load()
     mpUI->mpFontInterface = SSXApp->Fonts;
     int mode = meStartScreen_type;
     if (mode == eStartScreen_Legal) {
+#if RETAIL_VTABLES
         void* item = cFEStateMemCard_cFEStateMemCard1(operator new(584, str_cFEStateMemCard, 0, 0), mpUI);
+#else
+        void* item = new (str_cFEStateMemCard, 0, 0) cFEStateMemCard(mpUI);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_push(&mpUI->mStateStack, item);
     } else if (mode == eStartScreen_Progressive) {
         cUIState* progressiveState = (cUIState*)operator new(72, str_cFEStateProgressive, 0, 0);

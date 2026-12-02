@@ -19,6 +19,12 @@
 #include "replay/bxreplayframe.h"
 #include "world/worldcache.h"
 #include "world/world.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "render/particle.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/multiparticle", cMultiParticle_setupMultiParticle);
@@ -52,7 +58,11 @@ void cMultiParticle::setupMultiParticle()
 {
     sMPRef** slot = &(*(sMPRef**)&InstIds);
     *slot = new (str_InstIds, 0x20000000, 0) sMPRef[MaxInst];
+#if RETAIL_VTABLES
     Emitter = cStaticEmitter_cStaticEmitter(cMemMan_alloc(400, str_Emitter, 0x20000000, 0));
+#else
+    Emitter = new (str_Emitter, 0x20000000, 0) cStaticEmitter;
+#endif /* RETAIL_VTABLES */
     for (int i = 0; i < MaxInst; i++) {
         InstIds[i] = tResourceID::Invalid();
     }

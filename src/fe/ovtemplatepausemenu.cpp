@@ -11,6 +11,12 @@
 #include "util/locale.h"
 #include "ui/uiscreen.h"
 #include "ui/uimenu.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festateaudiooptions.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onCreateScreen);
@@ -449,7 +455,11 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
             break;
         case 4: {
             cUIEngine* owner = SSXApp->Game->UI;
+#if RETAIL_VTABLES
             char* popup = (char*)cFEStateAudioOptions_cFEStateAudioOptions(cMemMan_alloc(0x80, str_cFEStateAudioOptions_b, 0, 0), owner, 0, 0);
+#else
+            char* popup = (char*)new (str_cFEStateAudioOptions_b, 0, 0) cFEStateAudioOptions(owner, 0, 0);
+#endif /* RETAIL_VTABLES */
             *(int*)(popup + 0x1C) = (*(int*)(popup + 0x1C) & ~0x3F00) | 0x100;
             cUIStateStack_pushSpecial(&owner->mStateStack, popup, 0, 0);
             break;

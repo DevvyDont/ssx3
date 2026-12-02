@@ -15,6 +15,12 @@
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
 #include "main/streampause.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festatememcard.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onCreateScreen);
@@ -576,7 +582,11 @@ extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* ite
         if (msg == cUIState::kONNEXT) {
             int hash = *(int*)((char*)item + 0x38);
             if (hash == GetHashValue32(str_yes_c)) {
+#if RETAIL_VTABLES
                 void* state = cFEStateMemCard_cFEStateMemCard1(cMemMan_alloc(584, str_cFEStateMemCard, 0, 0), self->mpEngine);
+#else
+                void* state = new (str_cFEStateMemCard, 0, 0) cFEStateMemCard(self->mpEngine);
+#endif /* RETAIL_VTABLES */
                 cUIStateStack_push((char*)self->mpEngine + 0x18, state);
             }
         }

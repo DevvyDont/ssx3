@@ -24,6 +24,12 @@
 #include "fe/keyboardpopup.h"
 #include "fe/screenpopup.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: placement new (for objects whose memory is allocated ahead) and the game's tagged operator new
+// (cMemMan_alloc) for the new-expressions below; the PS2 build calls the constructors by their C names.
+#include "placementnew.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_cScreenPopup);
@@ -2386,8 +2392,12 @@ extern char str_kT_CMNNo[];
  */
 void cScreenPopup::createConfirmationPopup(int idx)
 {
+#if RETAIL_VTABLES
     cScreenPopup* popup = (cScreenPopup*)cScreenPopup_cScreenPopup((cScreenPopup*)cMemMan_alloc(864,
             str_Confirmation_Popup, 0x100, 0), mpEngine, (cUIState*)this);
+#else
+    cScreenPopup* popup = new (str_Confirmation_Popup, 0x100, 0) cScreenPopup(mpEngine, (cUIState*)this);
+#endif /* RETAIL_VTABLES */
     mpConfirmPopup = (cScreenPopup*)popup;
     cPopupInfo* info = &popup->info;
     popup->info.meType = 2;
@@ -2613,8 +2623,12 @@ void cScreenPopup::onWidgetEvent(cUIThing* id, unsigned int ev)
                 break;
             }
             void* mem = cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0);
+#if RETAIL_VTABLES
             mpKeyboard = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup((cKeyboardPopup*)mem, mpEngine,
                     (cUIState*)(((char*)this)), 0, 0xF);
+#else
+            mpKeyboard = new (mem) cKeyboardPopup(mpEngine, this, 0, 0xF);
+#endif /* RETAIL_VTABLES */
             mpKeyboard->setMaxCharacters(miMaxChars);
             mpScreen->mpState->mpEngine->mStateStack.pushPopup(mpKeyboard);
             if (mpStaticBox != 0) {
@@ -5490,8 +5504,13 @@ bool cKeyboardPopup::onInputBegin(cUIInput* ev)
             if (isOnK1CDB98()) {
                 if (SSXApp->Game == 0) {
                     changed = 1;
+#if RETAIL_VTABLES
                     cFEStateNetHelpPopup* popup = (cFEStateNetHelpPopup*)cFEStateNetHelpPopup_cFEStateNetHelpPopup(
                         cMemMan_alloc(320, str_cFEStateNetHelpPopup, 0x100, 0), mpEngine, this);
+#else
+                    cFEStateNetHelpPopup* popup = new (str_cFEStateNetHelpPopup, 0x100, 0)
+                        cFEStateNetHelpPopup(mpEngine, this);
+#endif /* RETAIL_VTABLES */
                     popup->setNumHelpOptions(6);
                     popup->muiScreenName = GetHashValue32(str_kT_HELPKeyboard);
                     popup->setDescription(0, GetHashValue32(str_kT_HELPKeyboardMessage));

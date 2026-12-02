@@ -14,6 +14,11 @@
 #include "fe/festatebuyattrib.h"
 #include "fe/festatecareerstats.h"
 #include "ui/uiscreen.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onCreateScreen);
@@ -235,7 +240,11 @@ void cFEStateBuyAttrib::onWidgetEvent(cUIThing* obj, unsigned int msg)
     switch (msg) {
     case cUIState::kONNEXT:
         if (mBank >= mTotalCost && mTotalCost > 0) {
+#if RETAIL_VTABLES
             void* pPopup = cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, str_UITRICKBUY_b, 0x100, 0), mpEngine, ((char*)this), mUserNum);
+#else
+            void* pPopup = new (str_UITRICKBUY_b, 0x100, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+#endif /* RETAIL_VTABLES */
             cUIStateBuyPopup_initBuyAttributes(pPopup, 0, mTotalCost, mBank);
             cUIStateStack_pushPopup(&mpEngine->mStateStack, pPopup);
         } else {

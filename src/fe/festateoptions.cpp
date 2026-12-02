@@ -35,6 +35,12 @@
 #include "fe/festatenet.h"
 #include "sound/soundsys.h"
 #include "ui/uiscreen.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and placement new (for objects whose memory is allocated ahead) for the
+// new-expressions below; the PS2 build calls the constructors by their C names.
+#include "fe/keyboardpopup.h"
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onCreateScreen);
@@ -162,7 +168,11 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONNEXT:
         if (Is_00188980(widget->mHashName, str_6)) {
             void* mem = cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0);
+#if RETAIL_VTABLES
             void* pop = cKeyboardPopup_cKeyboardPopup(mem, (char*)mpEngine, (this), 0, mCtrlBits);
+#else
+            void* pop = new (mem) cKeyboardPopup(mpEngine, this, 0, mCtrlBits);
+#endif /* RETAIL_VTABLES */
             mpKeyboard = (cKeyboardPopup*)pop;
             cKeyboardPopup_setInputText(pop, str_empty_d);
             cKeyboardPopup_setStatic2(mpKeyboard, str_empty_d);
@@ -2616,8 +2626,12 @@ void cFEStateOptionsSaveLoad::onWidgetEvent(cUIThing* widget, unsigned int event
             sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
             unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_HELPCreateNewFilePrompt));
             char* mem = (char*)operator new(3068, str_cFEPopupConfirm, 0x100, 0);
+#if RETAIL_VTABLES
             cFEPopupConfirm* confirmPopup = (cFEPopupConfirm*)cFEPopupConfirm_cFEPopupConfirm(
                 mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
+#else
+            cFEPopupConfirm* confirmPopup = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
             confirmPopup->setDefaultButton(1);
             confirmPopup->miMiscData = 0;
             cUIStateStack_pushPopup(&mpEngine->mStateStack, confirmPopup);

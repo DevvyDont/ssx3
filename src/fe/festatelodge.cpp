@@ -15,6 +15,11 @@
 #include "fe/festatebuyattrib.h"
 #include "main/ssxapp.h"
 #include "fe/fecustom.h"
+#if !RETAIL_VTABLES
+// Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
+// build calls the constructors by their C names.
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatelodge", cFEStateLodge_onCreateScreen);
@@ -182,7 +187,11 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
         unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_CMNSaveProgress));
         void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
+#if RETAIL_VTABLES
         void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
+#else
+        void* newState = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         mPathToSaveProfile = cFEStateLodge::kPathSaveProgress;
         cUIStateStack_pushPopup(&mpEngine->mStateStack, newState);
         return;
@@ -193,7 +202,11 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
         unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_OVRCMNQuitTitlePrompt));
         void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
+#if RETAIL_VTABLES
         void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
+#else
+        void* newState = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         mPathToSaveProfile = k;
         cUIStateStack_pushPopup(&mpEngine->mStateStack, newState);
         return;
@@ -201,7 +214,11 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
     if (k == 8) {
         ((cFECustom*)mpEngine->mpCustom)->mProfileLaunchScreen = 39;
         void* mem = cMemMan_alloc(640, str_cFEStateProfileLoad_b, 0, 0);
+#if RETAIL_VTABLES
         void* newState = cFEStateProfileLoad_cFEStateProfileLoad(mem, mpEngine, 3, 1 << mCurrentCtrl);
+#else
+        void* newState = new (mem) cFEStateProfileLoad(mpEngine, 3, 1 << mCurrentCtrl);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_push(&mpEngine->mStateStack, newState);
         return;
     }
@@ -322,8 +339,13 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
         switch (mPathToSaveProfile) {
         case cFEStateLodge::kPathSaveProgress: {
             void* mem = cMemMan_alloc(640, str_cFEStateProfileLoad_b, 0x100, 0);
+#if RETAIL_VTABLES
             cFEStateProfileLoad* newState =
                 (cFEStateProfileLoad*)cFEStateProfileLoad_cFEStateProfileLoad(mem, mpEngine, 3, mCtrlBits);
+#else
+            cFEStateProfileLoad* newState =
+                new (mem) cFEStateProfileLoad(mpEngine, 3, mCtrlBits);
+#endif /* RETAIL_VTABLES */
             newState->mTypeOfQuit = 1;
             newState->mAttrState = (newState->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
             cUIStateStack_pushSpecial(&mpEngine->mStateStack, newState, 0, 1);
@@ -331,8 +353,13 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
             void* mem = cMemMan_alloc(640, str_cFEStateProfileLoad_b, 0x100, 0);
+#if RETAIL_VTABLES
             cFEStateProfileLoad* newState =
                 (cFEStateProfileLoad*)cFEStateProfileLoad_cFEStateProfileLoad(mem, mpEngine, 3, mCtrlBits);
+#else
+            cFEStateProfileLoad* newState =
+                new (mem) cFEStateProfileLoad(mpEngine, 3, mCtrlBits);
+#endif /* RETAIL_VTABLES */
             newState->mTypeOfQuit = 2;
             newState->mAttrState = (newState->mAttrState & ~0x3F00) | 0x100; // tAttrState mMode (bits 8-13) = 1
             cUIStateStack_pushSpecial(&mpEngine->mStateStack, newState, 0, 1);
@@ -344,7 +371,11 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
                 (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
             unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_CMNSaveBeforeQuit));
             void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
+#if RETAIL_VTABLES
             void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
+#else
+            void* newState = new (mem) cFEPopupConfirm(mpEngine, this, text, 0, 0, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
             mPathToSaveProfile = cFEStateLodge::kPathSaveBeforeQuit;
             cUIStateStack_pushPopup(&mpEngine->mStateStack, newState);
             break;
@@ -629,8 +660,13 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
         }
         if (k == 14) {
             void* mem = cMemMan_alloc(1092, str_cKeyboardPopup_b, 0x100, 0);
+#if RETAIL_VTABLES
             cKeyboardPopup* popup =
                 (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(mem, mpEngine, ((char*)this), 0, mCtrlBits);
+#else
+            cKeyboardPopup* popup =
+                new (mem) cKeyboardPopup(mpEngine, this, 0, mCtrlBits);
+#endif /* RETAIL_VTABLES */
             popup->mUserNum = 0;
             popup->miCurrentKey = 55;
             cKeyboardPopup_setMaxCharacters(popup, 8);
@@ -656,8 +692,12 @@ void cFEStateLodgeRiderDetail::onWidgetEvent(cUIThing* w, unsigned int event)
             int id = cBENewPlayerInterface_getPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), mUserNum);
             if (cBERewardInterface_getNumOwnedCheatChars(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum, id) > 0) {
                 void* mem = cMemMan_alloc(484, str_cFEStateCheatCharSelect_b, 0, 0);
+#if RETAIL_VTABLES
                 void* popup = cFEStateCheatCharSelect_cFEStateCheatCharSelect(mem, mpEngine, ((char*)this), mUserNum,
                         id);
+#else
+                void* popup = new (mem) cFEStateCheatCharSelect(mpEngine, this, mUserNum, id);
+#endif /* RETAIL_VTABLES */
                 cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
             }
             return;

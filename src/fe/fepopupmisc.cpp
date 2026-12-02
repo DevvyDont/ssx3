@@ -73,6 +73,11 @@
 #include "fe/festateonlinemainmenu.h"
 #include "fe/festatenetssxworld.h"
 #include "placementnew.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onCreateScreen);
@@ -7416,7 +7421,11 @@ extern char str_cOVState_ViewPopup[];
  */
 void cOVState_MESSAGECENTER::openViewPopup(int messageIndex, int messageNumber)
 {
+#if RETAIL_VTABLES
     void* item = cOVState_ViewPopup_cOVState_ViewPopup((cOVState_ViewPopup*)cMemMan_alloc(0x70, str_cOVState_ViewPopup, 0, 0), mpEngine, this, messageIndex, messageNumber);
+#else
+    void* item = new (str_cOVState_ViewPopup, 0, 0) cOVState_ViewPopup(mpEngine, this, messageIndex, messageNumber);
+#endif /* RETAIL_VTABLES */
     cUIStateStack_pushPopup(&mpMessageScreen->mpState->mpEngine->mStateStack, item);
 }
 #endif

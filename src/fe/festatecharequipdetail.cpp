@@ -2731,8 +2731,12 @@ extern char str_cUIStateBuyPopup[];
  */
 void cFEStateCharEquip::openBuyPopup(tBEBoltDef* item)
 {
+#if RETAIL_VTABLES
     cUIStateBuyPopup* popup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(
         cMemMan_alloc(0x70, str_cUIStateBuyPopup, 0, 0), mpEngine, this, mUserNum);
+#else
+    cUIStateBuyPopup* popup = new (str_cUIStateBuyPopup, 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+#endif /* RETAIL_VTABLES */
     int price = item->price;
     const char* name = item->name;
     if (price > 0) {

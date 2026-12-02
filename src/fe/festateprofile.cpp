@@ -15,6 +15,11 @@
 #include "util/bxmemcard.h"
 #include "util/locale.h"
 #include "ui/uimenu.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_onCreateScreen);
@@ -622,8 +627,12 @@ void cFEStateProfileLoad::updateDone()
             cBENewRaceInterface_bIsBamLocation = 1;
             cBENewRaceInterface_newRace.iLocationIdx = x;
             race->submit();
+#if RETAIL_VTABLES
             SSXApp->setNextModule(
                 cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+#else
+            SSXApp->setNextModule(new (str_cPreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+#endif /* RETAIL_VTABLES */
         } else if (sel == cFEStateProfileLoad::kQuitToTitle) {
             gInLodge = 0;
             void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), mpEngine);
@@ -799,9 +808,14 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
         case cFEStateProfileLoad::kScreenActionSave:
             if (self->mState == cFEMemCard::kCHECKING && self->mMainButtonActive != 0) {
                 if (((char*)self->mpKeyboard) == 0) {
+#if RETAIL_VTABLES
                     cKeyboardPopup* kb = (cKeyboardPopup*)cKeyboardPopup_cKeyboardPopup(
                         cMemMan_alloc(1092, str_Keyboard, 0x100, 0), ((void*)self->mpEngine), this, 0,
                         self->mCtrlBits);
+#else
+                    cKeyboardPopup* kb = new (str_Keyboard, 0x100, 0)
+                        cKeyboardPopup(self->mpEngine, this, 0, self->mCtrlBits);
+#endif /* RETAIL_VTABLES */
                     self->mpKeyboard = kb;
                     kb->miCurrentKey = 55;
                     cKeyboardPopup_setMaxCharacters(((char*)self->mpKeyboard), 8);

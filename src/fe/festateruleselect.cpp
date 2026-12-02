@@ -11,6 +11,12 @@
 #include "be/beintnewrace.h"
 #include "ui/uiengine.h"
 #include "fe/festateruleselect.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festateoptions.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_setupMenu);
@@ -374,7 +380,11 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
         break;
     }
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), mpEngine, 1);
+#else
+        cUIState* st = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+#endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
         cUIStateStack_pushSpecial(&mpEngine->mStateStack, st, 0, 0);
         break;

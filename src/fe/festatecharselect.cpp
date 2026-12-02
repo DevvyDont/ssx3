@@ -18,6 +18,13 @@
 #include "ui/uiengine.h"
 #include "fe/festatecharselect.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festateoptions.h"
+#include "fe/festateprofile.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onCreateScreen);
@@ -486,7 +493,11 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         sIface_17E8* iface = (sIface_17E8*)cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
         refresh_17E8(iface);
+#if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), (char*)mpEngine, 1);
+#else
+        cUIState* st = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 1);
+#endif /* RETAIL_VTABLES */
         st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
         mpEngine->mStateStack.pushSpecial(st, 0, 0);
         cFERider_setVisible(riderSlot_17E8((this)), 0);
@@ -497,8 +508,12 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         sIface_17E8* iface = (sIface_17E8*)cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
         refresh_17E8(iface);
+#if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, str_cFEStateProfileLoad,
                 0x100, 0), (char*)mpEngine, 2, 1 << mCurrentCtrl);
+#else
+        cUIState* st = new (str_cFEStateProfileLoad, 0x100, 0) cFEStateProfileLoad(mpEngine, 2, 1 << mCurrentCtrl);
+#endif /* RETAIL_VTABLES */
         mpEngine->mStateStack.push(st);
         char* top = *(char**)(char*)mpEngine;
         if (top != 0)

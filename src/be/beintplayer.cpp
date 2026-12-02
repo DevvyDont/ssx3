@@ -10,6 +10,11 @@
 #include "be/beintoption.h"
 #include "main/ssxapp.h"
 #include "util/locale.h"
+#if !RETAIL_VTABLES
+// Host build: placement new (for objects whose memory is allocated ahead) for the new-expressions below; the PS2
+// build calls the constructors by their C names.
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 extern int cBELibrary_raceDB[];
 
 
@@ -61,7 +66,11 @@ void* cBENewPlayerInterface_getThis()
 {
     if (cBENewPlayerInterface_instance == 0) {
         void* mem = cMemMan_alloc(0x10, str_BENewPlayerInt, 0, 0);
+#if RETAIL_VTABLES
         cBENewPlayerInterface_instance = (cBENewPlayerInterface*)(cBENewPlayerInterface_cBENewPlayerInterface((cBENewPlayerInterfaceCtor*)mem));
+#else
+        cBENewPlayerInterface_instance = (cBENewPlayerInterface*)(new (mem) cBENewPlayerInterface);
+#endif /* RETAIL_VTABLES */
     }
     return cBENewPlayerInterface_instance;
 }

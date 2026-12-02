@@ -155,10 +155,18 @@ cManualCameraController::cManualCameraController(cCamera* camera)
     : cCameraController(camera)
 {
     Type = 1;
+#if RETAIL_VTABLES
     ManualAlgo = (cManualCameraAlgorithm*)cManualCameraAlgorithm_cManualCameraAlgorithm(
         cMemMan_alloc(0x40, str_Manual_Cam_Algo, 0x20000000, 0));
+#else
+    ManualAlgo = new (str_Manual_Cam_Algo, 0x20000000, 0) cManualCameraAlgorithm;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     EditorAlgo = (cEditorCameraAlgorithm*)cEditorCameraAlgorithm_cEditorCameraAlgorithm(
         cMemMan_alloc(0x40, str_Editor_Cam_Algo, 0x20000000, 0));
+#else
+    EditorAlgo = new (str_Editor_Cam_Algo, 0x20000000, 0) cEditorCameraAlgorithm;
+#endif /* RETAIL_VTABLES */
     setCurrentAlgorithmType(81);
 }
 #endif

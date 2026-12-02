@@ -658,8 +658,12 @@ void cUIFontInterface::loadFonts()
 {
     for (int i = 0; i < mFontCount; i++) {
         signed char j = i;
+#if RETAIL_VTABLES
         *(int*)&mFontEntry[j].mpFont = __5cFontPCci(cMemMan_alloc(132, str_UI_Font, 0, 0),
                 uiFontNameOf(&((&mFontEntry[0]))[i]), 0);
+#else
+        mFontEntry[j].mpFont = new (str_UI_Font, 0, 0) cFont(mFontEntry[i].mpFileName, 0);
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif

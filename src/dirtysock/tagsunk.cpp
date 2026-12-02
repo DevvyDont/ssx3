@@ -7278,8 +7278,12 @@ void cGameConnMan::update()
             if (cGameComm_mGameComm != 0)
                 cGameComm_destroy();
             cGameComm_construct(mChannel, mIsHost);
+#if RETAIL_VTABLES
             SSXApp->setNextModule(
                 cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen_c, 0x100, 0)));
+#else
+            SSXApp->setNextModule(new (str_cPreGameLoadScreen_c, 0x100, 0) cPreGameLoadScreen);
+#endif /* RETAIL_VTABLES */
             mState = 0;
         }
         return;
@@ -9828,7 +9832,11 @@ void* cVoipMan_cVoipMan(void* self) __asm__("cVoipMan_cVoipMan__FPv");
  */
 extern "C" void cVoipMan_createInstance(void)
 {
+#if RETAIL_VTABLES
     VoipMan = cVoipMan_cVoipMan(cMemMan_alloc(8, str_cVoipMan, 0x20000000, 0));
+#else
+    VoipMan = new (str_cVoipMan, 0x20000000, 0) cVoipMan;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

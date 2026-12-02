@@ -11,6 +11,12 @@
 #include "be/beintnetwork.h"
 #include "online/commsystem.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "main/loadscreens.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/loadscreens", cBackgroundMan_loadImages);
@@ -489,9 +495,17 @@ void cDebugMenuScreen::update()
         connectDebugDirectLink(this);
         if (SelectedItem == kRealFEItem) {
             SSXApp_b4->UseRealFE = 1;
+#if RETAIL_VTABLES
             cAppMan_setNextModule((cAppMan*)SSXApp_b4, (unsigned int)cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_cPreFELoadScreen, 0x100, 0)));
+#else
+            SSXApp->setNextModule(new (str_cPreFELoadScreen, 0x100, 0) cPreFELoadScreen);
+#endif /* RETAIL_VTABLES */
         } else {
+#if RETAIL_VTABLES
             cAppMan_setNextModule((cAppMan*)SSXApp_b4, (unsigned int)cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_cPreGameLoadScreen, 0x100, 0)));
+#else
+            SSXApp->setNextModule(new (str_cPreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+#endif /* RETAIL_VTABLES */
         }
     }
     int dir = (int)cInput_getValue(SSXApp_b4->input, 61);

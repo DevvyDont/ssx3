@@ -13,6 +13,12 @@
 #include "ui/uiicon.h"
 #include "be/beintnewrace.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
+// below; the PS2 build calls the constructors by their C names.
+#include "fe/festateaudiooptions.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
@@ -287,8 +293,13 @@ void cFEStateRequestLine::onWidgetEvent(cUIThing* item, unsigned int msg)
         if ((int)SSXApp->Game != 0) {
             cUIStateStack_pop(&self->mpEngine->mStateStack, 1);
         } else {
+#if RETAIL_VTABLES
             void* nextState = cFEStateAudioOptions_cFEStateAudioOptions(
                 cMemMan_alloc(0x80, str_cFEStateAudioOptions, 0, 0), self->mpEngine, self->mUserNum, self->mInStore);
+#else
+            void* nextState = new (str_cFEStateAudioOptions, 0, 0)
+                cFEStateAudioOptions(self->mpEngine, self->mUserNum, self->mInStore);
+#endif /* RETAIL_VTABLES */
             if (nextState != 0) {
                 cUIStateStack_push(&self->mpEngine->mStateStack, nextState);
             }
@@ -1072,8 +1083,12 @@ extern char str_cUIStateBuyPopup[];
  */
 void cFEStateRequestLine::showBuyPopup(int idx)
 {
+#if RETAIL_VTABLES
     cUIStateBuyPopup* popup = (cUIStateBuyPopup*)cUIStateBuyPopup_cUIStateBuyPopup(
         cMemMan_alloc(0x70, str_cUIStateBuyPopup, 0, 0), mpEngine, this, mUserNum);
+#else
+    cUIStateBuyPopup* popup = new (str_cUIStateBuyPopup, 0, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+#endif /* RETAIL_VTABLES */
     int n = 0;
     for (int i = 0; i < 64; i++) {
         n += (int)((mOwnedSong >> i) & 1);

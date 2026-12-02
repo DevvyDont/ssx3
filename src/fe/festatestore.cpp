@@ -16,6 +16,11 @@
 #include "ui/uiengine.h"
 #include "fe/festateubertrick.h"
 #include "main/ssxapp.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
+// constructors by their C names.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_costVisible);
@@ -707,8 +712,12 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                     tBEUber* tbl = cBEBAGTInterface_getUberVariants(pi, mUserNum, ai, &n);
                     int trick = gGetGrabName(tbl[bi].id);
                     if (points >= tbl[bi].cost) {
+#if RETAIL_VTABLES
                         void* popup = cUIStateBuyPopup_cUIStateBuyPopup(cMemMan_alloc(0x70, str_UITRICKBUY, 0x100, 0),
                                 mpEngine, ((char*)this), mUserNum);
+#else
+                        void* popup = new (str_UITRICKBUY, 0x100, 0) cUIStateBuyPopup(mpEngine, this, mUserNum);
+#endif /* RETAIL_VTABLES */
                         cUIStateBuyPopup_initBuyTrick(popup, trick, tbl[bi].cost, points);
                         cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
                     } else {

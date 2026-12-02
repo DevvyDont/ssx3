@@ -119,16 +119,32 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
     switch (cScriptPlayerEntity_GetType(cam->mpCameraEntity->mpEntity))
     {
     case kScriptCam_Manual:
+#if RETAIL_VTABLES
         ctl = cScriptManualAlgorithm_cScriptManualAlgorithm((cScriptManualAlgorithm*)cMemMan_alloc(176, str_Manual_Script_Camera_Algo, 0x20000000, 0));
+#else
+        ctl = new (str_Manual_Script_Camera_Algo, 0x20000000, 0) cScriptManualAlgorithm;
+#endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Target:
+#if RETAIL_VTABLES
         ctl = cScriptPointAlgorithm_cScriptPointAlgorithm((cScriptPointAlgorithm*)cMemMan_alloc(176, str_Target_Script_Camera_Algo, 0x20000000, 0));
+#else
+        ctl = new (str_Target_Script_Camera_Algo, 0x20000000, 0) cScriptPointAlgorithm;
+#endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Subject:
+#if RETAIL_VTABLES
         ctl = cScriptTargetAlgorithm_cScriptTargetAlgorithm((cScriptTargetAlgorithm*)cMemMan_alloc(160, str_Subject_Script_Camera_Algo, 0x20000000, 0));
+#else
+        ctl = new (str_Subject_Script_Camera_Algo, 0x20000000, 0) cScriptTargetAlgorithm;
+#endif /* RETAIL_VTABLES */
         break;
     case kScriptCam_Algorithmic:
+#if RETAIL_VTABLES
         ctl = cScriptRelativeAlgorithm_cScriptRelativeAlgorithm((cScriptRelativeAlgorithm*)cMemMan_alloc(160, str_Algorithmic_Script_Camera_Algo, 0x20000000, 0));
+#else
+        ctl = new (str_Algorithmic_Script_Camera_Algo, 0x20000000, 0) cScriptRelativeAlgorithm;
+#endif /* RETAIL_VTABLES */
         break;
     default:
         return;
