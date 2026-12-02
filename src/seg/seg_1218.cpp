@@ -836,7 +836,7 @@ void cDangerMan::RemoveDangerElem(unsigned int* idp)
             if (elemInfo->state != keDangerElemState_Dead) {
                 remaining--;
                 if (elemInfo->rID == *idp) {
-                    cDangerMan_DeleteTrackedDangerElemRecord((this), elemInfo);
+                    DeleteTrackedDangerElemRecord(elemInfo);
                     return;
                 }
             }
@@ -3288,7 +3288,7 @@ int cRider_getControlState_57B8(void*) __asm__("cRider_getControlState__FPv");
 int cRider_getMotionState(void*);
 // PORT: the project names this cRider_setControlState__FPv (one param); callers pass a state too.
 void cRider_setControlState_57B8(void* self, int v) __asm__("cRider_setControlState__FPv");
-int cRiderAnimBase_getCurrentAnimID(void* anim, int ch);
+int cRiderAnimBase_getCurrentAnimID(void* anim, int ch) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(void* anim, int ch);
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" void cRiderAnimBase_play(void*, int, int, float);
@@ -3361,7 +3361,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         if (vn < 0.0f)
             vn = 0.0f;
         bounce = vn + Clamp_57B8(grip * vn, 55.55555725097656f, 1388.888916015625f);
-        if (cRider_getMotionState(this) == MS_Ground)
+        if (getMotionState() == MS_Ground)
             cRider_turnFromCollision(this, hit);
         cRider_updateOrientationImplicit(this);
     } else {
@@ -3371,8 +3371,8 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         bounce = SqrtF(MaxOf(linearTerm * linearTerm - constTerm, 0.0f)) - linearTerm;
     }
     float facing = DotV_57B8(RiderRoot.row[2], hit->Inorm);
-    if (cRider_getMotionState(this) == MS_Air
-        || (cRider_getMotionState(this) == MS_Wipeout
+    if (getMotionState() == MS_Air
+        || (getMotionState() == MS_Wipeout
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
         if (Vec4Length(mVelocity) < 833.3333740234375f) {
             float* acc = &mImpactAccum2;
@@ -3380,7 +3380,7 @@ void cRider::doObjectCollision(tInstanceRecord* obj, tCollideInfo* info, tInters
         }
     }
     int anim = cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2);
-    int state = cRider_getMotionState(this);
+    int state = getMotionState();
     if (state == MS_Air
         && (anim == kANCAT_IntoAir || anim == kANCAT_AirCycle || anim == kANCAT_OutOfAir || anim == state)
         && facing > 0.30000001192092896f) {
@@ -3486,7 +3486,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
     }
     vibrationBump(info->Vel);
     cBeing* being = this;
-    if (cRider_getMotionState(this) == MS_Wipeout) {
+    if (getMotionState() == MS_Wipeout) {
         if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air) {
             t4Vector* pos = being->getPosition();
             t4Vector* vel = being->getVelocity();
@@ -3497,7 +3497,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
         handler->LatestImpact = mVelocity;
         return;
     }
-    if (cRider_getMotionState(this) == MS_Air) {
+    if (getMotionState() == MS_Air) {
         t4Vector* pos = being->getPosition();
         t4Vector* vel = being->getVelocity();
         mAirPredictor->startLaunchIntoAir(*pos, *vel, TerminalVelocity);
@@ -3511,7 +3511,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
     int cur = cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2);
     int anim = kAID_Invalid;
     if (cRider_getControlState_5D98(this) != CS_Handplant) {
-        if (cRider_getMotionState(this) == MS_Air && info->Reflect.z > 0.800000011920929f) {
+        if (getMotionState() == MS_Air && info->Reflect.z > 0.800000011920929f) {
             if (cur == kANCAT_Uber || cur == kANCAT_UberGrind) {
                 anim = kAID_WH_NB_LandOnFace2FwdFaceDown;
             } else if (AbsF(frontDot) > AbsF(sideDot) && AbsF(frontDot) > AbsF(upDot)) {
@@ -3524,7 +3524,7 @@ void cRider::reactToCollision(tCollideInfo* info, int id)
             } else {
                 anim = sideDot < 0.0f ? kAID_WH_LandOnRight2RollRight : kAID_WH_LandOnLeft2RollLeft;
             }
-        } else if (cRider_getMotionState(this) == MS_Air) {
+        } else if (getMotionState() == MS_Air) {
             if (AbsF(frontDot) > AbsF(sideDot) && AbsF(frontDot) > AbsF(upDot)) {
                 float minSpeed = 416.5320129394531f;
                 if (minSpeed < info->Vel) {
@@ -3998,7 +3998,7 @@ bool cRider::checkRailBoardCollisions()
         }
     }
     mSurfaceType = land.Stype;
-    if (cRider_getMotionState(this) == MS_Air) {
+    if (getMotionState() == MS_Air) {
         cRider_flagEventLand(this, 0, RAIL_STYLE(this), PRESS_TYPE(this), &land, imp);
     } else {
         cRider_flagEventBoostPowerUp(this, 1, cRiderMetrix_evLand(mMetrix, IsRidingFakie != IsGoofyStance, 0,
@@ -4098,7 +4098,7 @@ static inline t4VectorInit Front_6F78(const sAnimModelBone* animModelBone)
  */
 bool cRider::checkRailBodyCollisions()
 {
-    if (cRider_getMotionState(this) == MS_Railslide) {
+    if (getMotionState() == MS_Railslide) {
         return false;
     }
     sAnimModelBone* animModelBone = &mAnimModel->bones[mBoneHips];
@@ -4164,7 +4164,7 @@ bool cRider::checkRailBodyCollisions()
             handler->applyForce(hit, imp);
         }
     }
-    if (cRider_getMotionState(this) == MS_Ground) {
+    if (getMotionState() == MS_Ground) {
         hit.Inorm = off;
         cRider_turnFromCollision(this, &hit);
         cRider_updateOrientationImplicit(this);
@@ -4333,7 +4333,7 @@ static inline float Kph_7578(float kph) { return kph / 3.6f; }
 bool cRider::checkHandplantCollisions()
 {
     mRiderHandler->setCheatInput(2);
-    if (cRider_getMotionState((char*)this) == MS_Air) {
+    if (getMotionState() == MS_Air) {
         if (mVelocity.z < Kph_7578(-2000.0f))
             return false;
         if (Up_7578(this).z < 0.0f)
@@ -4577,7 +4577,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
                                                                               Vec4Dot(imp, *(&mGroundNormal)))));
     } else {
         Vec4AddInPlaceSplitNoReorder(*(&mVelocity), imp);
-        if (cRider_getMotionState((char*)this) == MS_Air || (cRider_getMotionState((char*)this) == MS_Wipeout
+        if (getMotionState() == MS_Air || (getMotionState() == MS_Wipeout
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
             cAI_7E70* ai = (cAI_7E70*)(&VPTR_AT(this, sizeof(cRiderState)));
             t4Vector* pos = ai->GetPos();
@@ -4586,7 +4586,7 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
                 absSpd = 0.0f;
         }
     }
-    if (cRider_getMotionState((char*)this) == MS_Wipeout)
+    if (getMotionState() == MS_Wipeout)
         return;
     if (cRider_getControlState_7E70((char*)this) == CS_Reset)
         return;
@@ -4677,7 +4677,7 @@ static inline t4Vector Get_8388(char* p) { return *(t4Vector*)p; }
  */
 void cRider::doBump(tCollideInfo* info, int flag)
 {
-    if (cRider_getMotionState((char*)this) != MS_Ground && cRider_getMotionState((char*)this) != MS_Railslide)
+    if (getMotionState() != MS_Ground && getMotionState() != MS_Railslide)
         return;
     if (cRider_getControlState_8388((char*)this) == CS_BoardPress) {
         mRiderHandler->forceExit();
@@ -4697,7 +4697,7 @@ void cRider::doBump(tCollideInfo* info, int flag)
         if (IsRidingFakie)
             side = -side;
         if (((const tCollideInfo*)info)->Vel < 1111.111083984375f && Vec4Length(*(&mVelocity)) > 1388.888916015625f &&
-            cRider_getMotionState((char*)this) != MS_Railslide) {
+            getMotionState() != MS_Railslide) {
             float spinRate = mSpinRate;
             if (AbsF(spinRate) < 6.2831854820251465f) {
                 if (spinRate < 0.0f)
@@ -4918,7 +4918,7 @@ extern "C" int cRider_isRailBoardIntersect(void*, t4Vector*, t4Vector*);
  */
 int cRider::isRailLandSuccess(tIntersectInfo* hit)
 {
-    if (cRider_getMotionState((char*)this) != MS_Ground && cRider_getMotionState((char*)this) != MS_Air)
+    if (getMotionState() != MS_Ground && getMotionState() != MS_Air)
         return 0;
     sAnimModelBone* boardRoot = &mAnimModel->bones[mBoneBoardRoot];
     t4Vector boardCenter = Vec4Add(boardRoot->pos, *(&mModelOffset));

@@ -15,8 +15,8 @@ struct cUIText;
 int GetHashValue32(char* str);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_CE758(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cUIText_setAsciiString(cUIText* text, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" const char* cBENewRaceInterface_getLocationName(void* iface, int track);
 extern "C" void strcpy3(void* dst, void* src);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
@@ -132,7 +132,8 @@ extern "C" void setChallengeName(cUIText* text, int peak, int kind, int idx)
 INCLUDE_ASM("seg/seg_CF758", setChallengeStats);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cBEEconInterface_getTotalMoneyEarned(void* econ, int a, int b);
+int cBEEconInterface_getTotalMoneyEarned(void* econ, int a, int b)
+    __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
 extern "C" const char* getDollarString_price(int price) __asm__("getDollarString");
 extern "C" int sprintf2(void* buf, const char* fmt, ...);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -238,7 +239,8 @@ INCLUDE_ASM("seg/seg_CF758", getChallengeMedal);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_ED90(void* be, int kind) __asm__("cBE_getInterface__Fv");
-signed char cBERewardInterface_getTrackMedal(void* self, int a, int b, int track, int kind);
+signed char cBERewardInterface_getTrackMedal(void* self, int a, int b, int track, int kind)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 extern "C" int cBERewardInterface_getEarningsMedal(void* self, int a, int b, int kind);
 extern "C" int cBERewardInterface_getCollectiblesMedal(void* self, int a, int b, int kind);
 extern "C" int cBERewardInterface_getBigChallengesMedal(void* self, int a, int b, int kind);
@@ -294,7 +296,8 @@ INCLUDE_ASM("seg/seg_CF758", cFEStateRewardGalleryBase_cFEStateRewardGalleryBase
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" signed char cFECustom_getPlayerCtrlMask(void* mgr, int player);
-signed char cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+signed char cBENewPlayerInterface_getPlayerCharID(void* self, int index)
+    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int cBELibrary_getRiderIndex(int flag);
 extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);
 extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);

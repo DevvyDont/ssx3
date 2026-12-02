@@ -1024,7 +1024,7 @@ INCLUDE_ASM("main/gamemode", buildRaceCharacterLineup);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
@@ -1202,7 +1202,8 @@ INCLUDE_ASM("main/gamemode", cGMMPSlopeHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getPlayerCharID(void* iface, int player);
+int cBENewPlayerInterface_getPlayerCharID(void* iface, int player)
+    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" int cBENewRaceInterface_getTimeLimit(void* iface, int a1);
 extern "C" int cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int player);
 
@@ -1357,7 +1358,7 @@ INCLUDE_ASM("main/gamemode", cGMRaceHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" void* memset(void* dst, int c, int n);
@@ -1543,7 +1544,7 @@ INCLUDE_ASM("main/gamemode", cGMRaceHandler_buildHeatLineups);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" unsigned int GMrand(void);
@@ -1606,7 +1607,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
 
@@ -1881,7 +1882,8 @@ INCLUDE_ASM("main/gamemode", cGMMPRaceHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getPlayerCharID(void* iface, int player);
+int cBENewPlayerInterface_getPlayerCharID(void* iface, int player)
+    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int player);
 extern "C" void func_0023B0A8(void* self);
 
@@ -2052,7 +2054,7 @@ INCLUDE_ASM("main/gamemode", cGMFreerideHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 
 struct sGM_23B170 {
@@ -2122,7 +2124,7 @@ INCLUDE_ASM("main/gamemode", cGMTimeHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getPeakGoal(void* iface, int mode, int a2);
 extern "C" int cBEScoreInterface_getBestMedalOnTrack(void* iface, int a1, int a2, int a3);
@@ -2360,7 +2362,7 @@ INCLUDE_ASM("main/gamemode", cGMRivalTimeHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
@@ -2529,7 +2531,7 @@ INCLUDE_ASM("main/gamemode", cGMRivalPointHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getRival(void* iface);
 extern "C" int cBENewPlayerInterface_getRiderCheatCharID(void* iface, int player);
@@ -2696,7 +2698,7 @@ INCLUDE_ASM("main/gamemode", cGMPointHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" int cBENewRaceInterface_getPeakGoal(void* iface, int mode, int a2);
 extern "C" int cBENewRaceInterface_getPeakTimeLimit(void* iface, int mode, int a2);
@@ -2929,7 +2931,7 @@ INCLUDE_ASM("main/gamemode", cGMDebugHandler_init);
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getRiderCharID(void* iface, int player);
+int cBENewPlayerInterface_getRiderCharID(void* iface, int player) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" void shuffleIntArray(int* arr, unsigned int n);
 

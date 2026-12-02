@@ -91,7 +91,7 @@ cScriptCameraController::~cScriptCameraController()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addCamera);
 #ifdef SKIP_ASM
-int cScriptPlayerEntity_GetType(void* self);
+int cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
 extern "C" cScriptAlgorithm* cScriptManualAlgorithm_cScriptManualAlgorithm(cScriptManualAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScriptPointAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);

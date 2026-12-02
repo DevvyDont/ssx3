@@ -352,7 +352,6 @@ void cGame::renderFogVolumes(FrustumIntersector* world)
 //100%
 INCLUDE_ASM("main/game", cGame_renderLightHalos);
 #ifdef SKIP_ASM
-void cLensFxMan_Reset(void* self, int a1);
 extern "C" void cLensFxMan_AddLightHalos(void* self, void* list, int n, int mode, int a4);
 extern "C" void cLensFxMan_render(void* self, int a1);
 
@@ -366,7 +365,7 @@ extern "C" void cLensFxMan_render(void* self, int a1);
 void cGame::renderLightHalos(FrustumIntersector* world, int ViewID)
 {
     LensFxMan->mbLocked = 1;
-    cLensFxMan_Reset(LensFxMan, ViewID);
+    LensFxMan->Reset(ViewID);
     void* halos = (char*)&world->lighthalosinside[0];
     int n = world->numlighthalosinside;
     if (n != 0) {
@@ -603,7 +602,7 @@ INCLUDE_ASM("main/game", cSectionMan_init);
 extern "C" void* cBE_getBE();
 struct cWorldView;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cWorldView_getNumSections(cWorldView* view);
+int cWorldView_getNumSections(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
 extern "C" void* cWorldView_getSectionName(cWorldView* self, unsigned int i);
 extern "C" int strcmp(const void* a, const void* b);
 extern "C" void* cBENewRaceInterface_getSectionFile(void* iface, int i);
@@ -1169,7 +1168,7 @@ struct cWorldView;
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 unsigned int cWorldView_getNumSections_u(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
-int cWorldView_isSectionLoaded(cWorldView* view, int section);
+int cWorldView_isSectionLoaded(cWorldView* view, int section) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
 extern "C" void* cBENewRaceInterface_getSectionFile(void* iface, int i);
 extern "C" int cBENewRaceInterface_getSectionType(void* iface, int i);
 extern "C" void cSectionMan_skyLoadComplete(cSectionMan* self, int v);
@@ -1389,7 +1388,7 @@ void cSectionMan::skyLoadComplete(int SectionID)
 INCLUDE_ASM("main/game", cSectionMan_skySwap);
 #ifdef SKIP_ASM
 extern "C" void cSectionMan_unloadSection(cSectionMan* self, int id);
-void cSkyBox_reset(void* self);
+void cSkyBox_reset(void* self) __asm__("cSkyBox_reset__FPv");
 extern "C" void cSkyBox_setSection(void* self, int id);
 
 /**
@@ -1429,7 +1428,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cGame_setState(void* gm, int state, int a, int b);
-void cGame_setPreloadState(void* gm, int state);
 extern int cBENewRaceInterface_bIsBamLocation;
 
 /**
@@ -1443,7 +1441,7 @@ void cSectionMan::preLoadMode()
     cBENewRaceInterface_newRace.iLocationIdx = mBELocationID;
     cBENewRaceInterface_bIsBamLocation = 1;
     iface->submit();
-    cGame_setPreloadState(mpGame, 10);
+    mpGame->setPreloadState(10);
 }
 #endif
 

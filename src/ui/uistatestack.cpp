@@ -12,7 +12,6 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushExplicit);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void cList_addToEnd(cList*, cListNode*);
 
 /**
  * Adds an explicit state: enables it, notifies it and appends it to the stack's second list.
@@ -26,7 +25,7 @@ void cUIStateStack::pushExplicit(cUIState* state)
 {
     state->mAttrState |= 0x60;
     state->onCreateScreen();
-    cList_addToEnd((cList*)&mExplicitStack, state);
+    mExplicitStack.addToEnd(state);
 }
 #endif
 
@@ -35,9 +34,8 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushPopup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
-void cList_addToFront(cList*, cListNode*);
 
 struct cUIStateStack_pushPopup_sState {
     char pad0[0x1C];
@@ -72,14 +70,14 @@ void cUIStateStack::pushPopup(cUIState* pPushState)
     if (top != 0) {
         cUIStateStack_pushPopup_cover(top);
     } else {
-        top = (cUIStateStack_pushPopup_sState*)cList_first(&mStack);
+        top = (cUIStateStack_pushPopup_sState*)mStack.first();
         if (top != 0) {
             cUIStateStack_pushPopup_cover(top);
         }
     }
     st->mIsPopup = 1;
     st->mEnabled = 1;
-    cList_addToFront(&mStack, (cListNode*)st);
+    mStack.addToFront((cListNode*)st);
 }
 #endif
 
@@ -87,7 +85,6 @@ void cUIStateStack::pushPopup(cUIState* pPushState)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushSpecial);
 #ifdef SKIP_ASM
 struct cListNode;
-void cList_addToFront(cList*, cListNode*);
 
 // The state's tAttrState word (+0x1C) as int bit-fields, under tAttrState's [O] names.
 struct cUIStateStack_sState {
@@ -130,7 +127,7 @@ void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyC
         bEnable = 1;
         st->mMode = cUIState::kPENDINGCREATE;
     }
-    cList_addToFront(&mStack, (cListNode*)st);
+    mStack.addToFront((cListNode*)st);
     st->mEnabled = bEnable;
 }
 #endif
@@ -139,9 +136,8 @@ void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyC
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_push);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
-void cList_addToFront(cList*, cListNode*);
 
 // The state's tAttrState word (+0x1C) as int bit-fields, under tAttrState's [O] names.
 struct cUIStateStack_push_sState {
@@ -171,7 +167,7 @@ void cUIStateStack::push(cUIState* pPushState)
 {
     cUIStateStack_push_sState* st = (cUIStateStack_push_sState*)pPushState;
     int covered = 0;
-    cUIStateStack_push_sState* top = (cUIStateStack_push_sState*)cList_first(&mStack);
+    cUIStateStack_push_sState* top = (cUIStateStack_push_sState*)mStack.first();
     if (top != 0) {
         int attrBits = *(int*)((char*)top + 0x1C);
         if (((attrBits >> 5) & 1) && ((attrBits >> 6) & 1) == 0 && cUIStateStack_push_stateId(top) < 6) {
@@ -187,7 +183,7 @@ void cUIStateStack::push(cUIState* pPushState)
         st->mMode = 2;
         st->mEnabled = 1;
     }
-    cList_addToFront(&mStack, (cListNode*)st);
+    mStack.addToFront((cListNode*)st);
 }
 #endif
 
@@ -195,9 +191,8 @@ void cUIStateStack::push(cUIState* pPushState)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushCheck);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
-void cList_addToFront(cList*, cListNode*);
 
 struct cUIStateStack_pushCheck_sState {
     char pad0[0x4];
@@ -238,7 +233,7 @@ void cUIStateStack::pushCheck(cUIState* pPushState)
     cUIStateStack_pushCheck_sState* st = (cUIStateStack_pushCheck_sState*)pPushState;
     int covered = 0;
     int skipped = 0;
-    cUIStateStack_pushCheck_sState* top = (cUIStateStack_pushCheck_sState*)cList_first(&mStack);
+    cUIStateStack_pushCheck_sState* top = (cUIStateStack_pushCheck_sState*)mStack.first();
     if (top != 0) {
         while (top->mIsPopup) {
             ASSERT_F4C0(top != 0);
@@ -268,7 +263,7 @@ void cUIStateStack::pushCheck(cUIState* pPushState)
         st->id = 2;
         st->mEnabled = 1;
     }
-    cList_addToFront(&mStack, (cListNode*)st);
+    mStack.addToFront((cListNode*)st);
 }
 #endif
 
@@ -276,7 +271,7 @@ void cUIStateStack::pushCheck(cUIState* pPushState)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToFloor);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToFloor_node {
     char pad0[0x4];
@@ -328,7 +323,7 @@ extern "C" cUIStateStack_popToFloor_node* cUIStateStack_popToFloor(cUIStateStack
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToState);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToState_node {
     char pad0[0x4];
@@ -375,7 +370,7 @@ extern "C" cUIStateStack_popToState_node* cUIStateStack_popToState(cUIStateStack
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToStateInclusive);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToStateInclusive_node {
     char pad0[0x4];
@@ -466,8 +461,8 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_purgeNormalStates);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 struct cUIStateStack_purgeNormalStates_node {
     char pad0[0x4];
@@ -512,12 +507,12 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_destroyStates);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 static inline void cUIStateStack_destroyStates_purge(cList* list)
 {
-    cUIState* n = (cUIState*)cList_first(list);
+    cUIState* n = (cUIState*)list->first();
     if (((char*)n) != 0) {
         while (!cListNode_isSentinel((cListNode*)n)) {
             char* next = (char*)n->mpNext;
@@ -547,7 +542,7 @@ void cUIStateStack::destroyStates()
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_findState);
 #ifdef SKIP_ASM
 struct cListNode;
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Finds a state by its hash name, searching the state stack and then the explicit-state list (+0x1C).
@@ -566,7 +561,7 @@ void* cUIStateStack::findState(int id)
             n = (cUIState*)n->mpNext;
         }
     }
-    n = (cUIState*)cList_first((cList*)&mExplicitStack);
+    n = (cUIState*)mExplicitStack.first();
     if (((char*)n) != 0) {
         while (!cListNode_isSentinel((cListNode*)n)) {
             if (n->mHashName == id) {
@@ -583,9 +578,9 @@ void* cUIStateStack::findState(int id)
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_getCurrentState);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Returns the current state: the first state on the stack whose enabled bit (bit 5 of mAttrState) is set.
@@ -608,7 +603,7 @@ void* cUIStateStack::getCurrentState()
 #endif
 
 struct cList;
-void* cList_first(cList*);
+void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIStateStack_getTopState);

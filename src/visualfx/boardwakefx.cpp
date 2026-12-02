@@ -185,7 +185,6 @@ struct sWakeParamsD0B8 {
     float grip;
 };
 
-int cRider_getMotionState(void*);
 extern "C" void cBoardWakeFX_createSeg_D0B8(void* self, void* surf, t4Vector* pos) __asm__("cBoardWakeFX_createSeg");
 extern "C" void cBoardWakeFX_fillCurrentSeg_D0B8(void* self, t4Vector* pos, t4Vector* fwd, float width) __asm__("cBoardWakeFX_fillCurrentSeg");
 
@@ -293,7 +292,7 @@ done:
     }
     curParams.strength = speed * (baseStrength + speedBonus) * surf->WakeSpeed;
     int ok = 1;
-    if (cRider_getMotionState(static_cast<cRider*>(this)) != 0 || AbsF(mSlewed[11].cur) > 0.15f ||
+    if ((static_cast<cRider*>(this))->getMotionState() != 0 || AbsF(mSlewed[11].cur) > 0.15f ||
         wakeMinStrengthD0B8() > curParams.strength || amt < 0.15f || curParams.grip < 0.05f) {
         curParams.strength = 0.0f;
         ok = 0;
@@ -303,7 +302,7 @@ done:
             curParams.strength = 0.0f;
             mWakeParams.mSpeed = 0.0f;
         }
-        if (cRider_getMotionState(static_cast<cRider*>(this)) == 0) {
+        if ((static_cast<cRider*>(this))->getMotionState() == 0) {
             mWakeParams.mUp = Vec4Add(Vec4Scale(mWakeParams.mUp, 0.8f),
                 Vec4Scale(normal, 0.19999998807907104f));
             mWakeParams.mSide = Vec4Add(Vec4Scale(mWakeParams.mSide, 0.8f),
@@ -1639,7 +1638,7 @@ struct sMtxF920 {
     t4Vector r0, r1, r2, r3;
 };
 
-int cRiderAnimBase_getCurrentAnimID(void*, int);
+int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 extern "C" void cDynamicSprayFX_reinitEmitters_F920(void*) __asm__("cDynamicSprayFX_reinitEmitters");
 extern "C" void func_002E02B8_F920(void*) __asm__("func_002E02B8");
 extern "C" void cDynamicSprayFX_updateCarveSpray_F920(void*) __asm__("cDynamicSprayFX_updateCarveSpray");
@@ -5142,7 +5141,6 @@ extern "C" float cRenderStateMan_SnowFluffColourA(int i);
 extern "C" float cRenderStateMan_SnowFluffColourR(int i);
 extern "C" float cRenderStateMan_SnowFluffColourG(int i);
 extern "C" float cRenderStateMan_SnowFluffColourB(int i);
-void* cGame_getSplashManager(void* self, int i);
 extern "C" void cSplashManager_ReportSnowfall(void* obj, float v);
 
 
@@ -5199,7 +5197,7 @@ void cSnowFall::update()
             params[i].mFluffColourG = cRenderStateMan_SnowFluffColourG(k);
             params[i].mFluffColourB = cRenderStateMan_SnowFluffColourB(k);
         }
-        cSplashManager_ReportSnowfall(cGame_getSplashManager(SSXApp->Game, i), params[i].mFlakeRatio);
+        cSplashManager_ReportSnowfall(SSXApp->Game->getSplashManager(i), params[i].mFlakeRatio);
     }
     int j;
     for (j = 0; j < 12; j++) {
@@ -5301,7 +5299,7 @@ void cSnowFall::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/boardwakefx", cSnowFall_readFromReplayFrame);
 #ifdef SKIP_ASM
-void cSnowBox_resetWind(void*);
+void cSnowBox_resetWind(void*) __asm__("cSnowBox_resetWind__FPv");
 
 /**
  * Resets every snow box (cSnowBox_resetWind); despite the name it reads no replay data (it takes no frame).
@@ -5412,7 +5410,6 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_update);
 #include "object/being.h"
 #include "render/graphicsman.h"
 
-int cRider_getMotionState(void*);
 
 
 
@@ -5513,7 +5510,7 @@ static inline void Trail_66B8(cSpeedBoostFX* self, const t4Vector& pos, int on, 
  */
 void cSpeedBoostFX::update()
 {
-    int air = cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air;
+    int air = (static_cast<cRider*>(this))->getMotionState() == MS_Air;
     int on = 0;
     if (!air) {
         cRider* riderPtr = this;
@@ -5572,7 +5569,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cSpeedBoostFX_UpdateSpeedBoostTrail);
 
 
 
-int cRiderAnimBase_getCurrentAnimID(void*, int);
+int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 
 #define WAKE_MAX_E6C08(a, b) ((a) > (b) ? (a) : (b))
 

@@ -16,9 +16,9 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_cleanupOnExit);
 struct cActiveTriggerList;
 struct cCameraTriggerList;
 struct cCameraTriggerStack;
-void cCameraTriggerStack_init(cCameraTriggerStack* self);
-void cActiveTriggerList_purge(cActiveTriggerList* self);
-void cCameraTriggerList_init(cCameraTriggerList* self);
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
+void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
+void cCameraTriggerList_init(cCameraTriggerList* self) __asm__("cCameraTriggerList_init__FP18cCameraTriggerList");
 extern "C" void cCameraTriggerMan_purge(cCameraTriggerMan* self);
 extern "C" void cCamera_resetChaseControllerSwitches();
 #include "camera/camera.h"
@@ -32,7 +32,7 @@ extern "C" void cCamera_resetChaseControllerSwitches();
 void cCameraTriggerMan::cleanupOnExit()
 {
     cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
-    cActiveTriggerList_purge((cActiveTriggerList*)(&ActiveTriggerList[1]));
+    ActiveTriggerList[1].purge();
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
     CameraTriggerStack[1].init();
     purge();
@@ -257,7 +257,7 @@ void cCameraTriggerMan::purge()
     CameraTriggerStack[1].init();
     TriggerList.purge();
     cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
-    cActiveTriggerList_purge((cActiveTriggerList*)(&ActiveTriggerList[1]));
+    ActiveTriggerList[1].purge();
     cCamera_resetChaseControllerSwitches();
 }
 #endif
@@ -604,7 +604,7 @@ void cCameraTriggerStack::init()
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerStack_cCameraTriggerStack);
 #ifdef SKIP_ASM
-void cCameraTriggerStack_init(cCameraTriggerStack* self);
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
 
 /**
  * Constructs an empty camera trigger stack (init).

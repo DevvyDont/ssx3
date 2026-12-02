@@ -50,7 +50,7 @@ cCameraController::~cCameraController()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_snap);
 #ifdef SKIP_ASM
-void* cCamera_snapResultAlgorithm(void* self);
+void* cCamera_snapResultAlgorithm(void* self) __asm__("cCamera_snapResultAlgorithm__FPv");
 extern "C" void cSplashManager_CameraSnapped(void* p);
 
 // PORT: the unit declares cCameraController_snap(void* self), but the body takes a
@@ -91,7 +91,7 @@ struct sCamCtrlVE0 {
     void (*fn)(void*);
 };
 
-void* cCamera_snapResultAlgorithm(void* self);
+void* cCamera_snapResultAlgorithm(void* self) __asm__("cCamera_snapResultAlgorithm__FPv");
 extern "C" void cSplashManager_CameraSnapped(void* p);
 
 /**
@@ -117,7 +117,6 @@ extern "C" void* cCameraAlgoList_removeAll(cCameraAlgoList* list);
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_clearAlgorithms__FPv);
 #ifdef SKIP_ASM
-void* cCameraController_clearAlgorithms(void* vself);
 
 /**
  * Removes every algorithm from the controller's algorithm list, deleting the ones the list owns.
@@ -246,7 +245,7 @@ extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* 
  */
 void cManualCameraController::addAlgorithm(cCameraAlgorithm* algo, int deleteAlgorithmOnDestruction)
 {
-    cCameraController_clearAlgorithms(this);
+    clearAlgorithms();
     cCameraAlgoList_insert(AlgorithmList, algo, deleteAlgorithmOnDestruction, 1.0f);
 }
 #endif

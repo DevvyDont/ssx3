@@ -4042,7 +4042,6 @@ extern "C" void cLookAtChaseAlgorithm_setupChaseData_8208(void* self, sCamInfo* 
 
 extern "C" t4Vector f_177FC0_8208(void* self, const t4Vector& v) __asm__("cSPOKEChaseAlgorithm_getDesiredPosition");
 extern "C" t4Vector f_177EF8_8208(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
-int cRider_getMotionState(void* self);
 
 /**
  * Runs one frame of the SPOKE camera: eases the eye toward getDesiredPosition and aims 37 units above the followed
@@ -4073,7 +4072,7 @@ void cSPOKEChaseAlgorithm::update()
         distFrac = 0.0f;
     }
     float keepWeight = (1.0f - distFrac) * 0.9879999756813049f;
-    if (cRider_getMotionState(Target->Rider) == MS_Handplant) {
+    if (Target->Rider->getMotionState() == MS_Handplant) {
         keepWeight = SqrtF(keepWeight);
     }
     {

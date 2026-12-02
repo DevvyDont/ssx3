@@ -9,8 +9,8 @@ INCLUDE_ASM("ui/uistate", cUIState_hideObjSafe);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-cListNode* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 int GetHashValue32(char*);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -25,7 +25,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cUIState::hideObjSafe(char* name)
 {
-    cListNode* n = cList_first((cList*)&mScreens);
+    cListNode* n = mScreens.first();
     if (n != 0) {
         do {
             cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(n, GetHashValue32(name));
@@ -44,8 +44,8 @@ INCLUDE_ASM("ui/uistate", cUIState_showObjSafe);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-cListNode* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 int GetHashValue32(char*);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -60,7 +60,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cUIState::showObjSafe(char* name)
 {
-    cListNode* n = cList_first((cList*)&mScreens);
+    cListNode* n = mScreens.first();
     if (n != 0) {
         do {
             cUIThing* obj = (cUIThing*)cUIScreen_getObjectByHashName(n, GetHashValue32(name));
@@ -179,8 +179,8 @@ INCLUDE_ASM("ui/uistate", cUIStateStack_checkForState);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-cListNode* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 struct cUIStateStack_checkForState_node {
     char pad0[0x4];
@@ -231,7 +231,7 @@ void cUIStateStack::render2D()
             n = (cUIState*)n->mpNext;
         } while (!cListNode_isSentinel((cListNode*)n));
     }
-    n = (cUIState*)cList_first((cList*)&mExplicitStack);
+    n = (cUIState*)mExplicitStack.first();
     if (((char*)n) != 0) {
         do {
             if ((n->mAttrState >> 3) & 1) {
@@ -448,7 +448,7 @@ void cUIStateStack::update()
     if (updateLoop() != 0) {
         updateLoop();
     }
-    cListNode* n = cList_first((cList*)&mExplicitStack);
+    cListNode* n = mExplicitStack.first();
     if (n != 0) {
         do {
             if ((*(int*)((char*)n + 0x1C) >> 5) & 1) {
@@ -466,7 +466,7 @@ INCLUDE_ASM("ui/uistate", cUIStateStack_pop);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-cListNode* cList_first(cList*);
+cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_pop_node {
     char pad0[0x4];

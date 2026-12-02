@@ -248,7 +248,7 @@ extern "C" void* cBEBoltInterface_getThis();
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* self, int rider);
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i);
+int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* self, int i);
 extern "C" int cRider_getCheatIdentity(void* self);
 extern "C" int cRider_getIdentity(void* self);

@@ -182,8 +182,7 @@ bool cBoardTrailFX::shouldSample(float dirDot)
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_shouldPlow);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cRider_getMotionState(void* self);
-int cRiderAnimBase_getCurrentAnimID(void* self, int a1);
+int cRiderAnimBase_getCurrentAnimID(void* self, int a1) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void* self, int a1);
 extern "C" int tEventFlags_isSet1(void* self, int a1);
 extern float cBoardTrail_m_PackedDepthScale;
@@ -214,11 +213,11 @@ static inline int boardTrailCanDraw(cRider* r)
  */
 bool cBoardTrailFX::shouldPlow()
 {
-    if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Wipeout) {
+    if ((static_cast<cRider*>(this))->getMotionState() == MS_Wipeout) {
         if (mRiderHandler->WipeoutMotionState != 0) {
             return false;
         }
-    } else if (cRider_getMotionState(static_cast<cRider*>(this)) != MS_Ground) {
+    } else if ((static_cast<cRider*>(this))->getMotionState() != MS_Ground) {
         if (!boardTrailCanDraw(this)) return false;
         if (mOnGroundNIS == 0) return false;
     }
@@ -432,7 +431,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     const t4Vector& fwd = btBoneRow(self->rider, self->rider->mBoneBoardChild, 0);
     t4Vector halfLengthVec = Vec4Scale(fwd, 87.5f);
     t4Vector halfWidthVec = Vec4Scale(side, 17.5f);
-    if (cRider_getMotionState(self->rider) == 0 || (btCanDraw(self->rider) && self->rider->mOnGroundNIS != 0)) {
+    if (self->rider->getMotionState() == 0 || (btCanDraw(self->rider) && self->rider->mOnGroundNIS != 0)) {
         t4Vector left = Vec4Sub(pos, halfLengthVec);
         float sideSign = 0.0f;
         t4Vector right = Vec4Add(pos, halfLengthVec);
@@ -530,7 +529,7 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
     float fb = Vec4Dot(eb, dir);
     float st = Vec4Dot(et, across);
     float sb = Vec4Dot(eb, across);
-    if (cRider_getMotionState(self->rider) == MS_Wipeout) {
+    if (self->rider->getMotionState() == MS_Wipeout) {
         top = Vec4Add(Vec4Add(self->rider->mGroundContactPoint, Vec4Scale(across, st * 0.75f)),
                       Vec4Scale(self->rider->mGroundNormal, cBoardTrailFX_groundOffset));
         bot = Vec4Add(Vec4Add(self->rider->mGroundContactPoint, Vec4Scale(across, sb * 0.75f)),
@@ -1082,7 +1081,6 @@ void cTrickBoostFX::reset()
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_update);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self);
 extern "C" void cPlayerLights_AddDirectional(void* self, void* q, void* v);
 extern int cPowerUpFXToggles_m_TestTrickBoost;
 
@@ -1214,7 +1212,7 @@ void cTrickBoostFX::update()
         col.w = zeroF;
         cPlayerLights_AddDirectional(&fs, &col, &sz);
     }
-    if (zeroF < speed && cRider_getMotionState(((char*)static_cast<cRider*>(this))) == MS_Air)
+    if (zeroF < speed && (static_cast<cRider*>(this))->getMotionState() == MS_Air)
     {
         mCurrentBlurBuffer = (mCurrentBlurBuffer + 2) % 3;
         int n = mNumActiveBlurBuffers + 1;

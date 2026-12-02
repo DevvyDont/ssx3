@@ -1129,7 +1129,6 @@ void cAirStreamerFX::reset()
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cAirStreamerFX_update);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void*);
 extern "C" int AITick();
 
 
@@ -1150,7 +1149,7 @@ static inline int Approach_EF6D0(int n, int step)
  */
 void cAirStreamerFX::update()
 {
-    if (cRider_getMotionState(((char*)static_cast<cRider*>(this))) == MS_Air) {
+    if ((static_cast<cRider*>(this))->getMotionState() == MS_Air) {
         char* riderPtr = ((char*)static_cast<cRider*>(this));
         t4Vector bodyOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x89C) << 6) + 0x30);
         t4Vector boardOff = *(t4Vector*)(*(char**)(*(char**)(riderPtr + 0x780) + 0x30) + (*(int*)(riderPtr + 0x8A4) << 6) + 0x30);

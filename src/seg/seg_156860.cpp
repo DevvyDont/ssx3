@@ -1386,7 +1386,7 @@ extern "C" void cGameComm_destroy(void) {
 INCLUDE_ASM("seg/seg_156860", __9cGameCommii);
 #ifdef SKIP_ASM
 cBEInterface* cBE_getInterface_6C78(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENetworkInterface_getSyncDataSize(void* iface);
+int cBENetworkInterface_getSyncDataSize(void* iface) __asm__("cBENetworkInterface_getSyncDataSize__FPv");
 extern "C" void cGameComm_setState_6C78(void* self, int mode) __asm__("cGameComm_setState");
 extern "C" void MEM_fill_6C78(void* p, int c, int n) __asm__("MEM_fill");
 extern "C" void* PingRpc_create();
@@ -3263,7 +3263,7 @@ INCLUDE_ASM("seg/seg_156860", lobbyman_startRaceConnection);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_9098(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void*, int);
+int cBENewPlayerInterface_getPlayerCharID(void*, int) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cBENetworkInterface_setOpponentName(void* iface, const char* name);
 extern "C" void cBENetworkInterface_setMyName(void* iface, const char* name);
 extern "C" void cGameConnMan_connect(int a, int b, int c, int d, int e);

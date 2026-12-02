@@ -13,9 +13,9 @@
 INCLUDE_ASM("ui/uimenu", cUIMenu_setSelected);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
+unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void cUIScreen_jumpToFrame(void* self, unsigned short frame);
+void cUIScreen_jumpToFrame(void* self, unsigned short frame) __asm__("cUIScreen_jumpToFrame__FPvUs");
 
 /**
  * Moves the menu's selection to a widget: unfocuses the old one (its "lose" animation event), focuses the new
@@ -32,7 +32,7 @@ void cUIMenu::setSelected(cUIThing* item, int play)
     mStoredIndex = 0xFF;
     cUIThing* cur = mpSelected;
     if (((char*)cur) != 0 && cur->mAttr.isFocused()) {
-        unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)cur, 1);
+        unsigned short ev = cur->getKeyframerEvent(1);
         if (ev != cUIScreen::kNoFrame) {
             void* scr = mpSelected->mpScreen;
             if (scr != 0) {
@@ -47,7 +47,7 @@ void cUIMenu::setSelected(cUIThing* item, int play)
     mpScreen->mpState->onWidgetEvent(item, cUIState::kONGAINFOCUS);
     cUIThing* newSelected = mpSelected;
     newSelected->setFocus(1);
-    unsigned short ev2 = cUIThing_getKeyframerEvent(mpSelected, 0);
+    unsigned short ev2 = mpSelected->getKeyframerEvent(0);
     if (ev2 != cUIScreen::kNoFrame) {
         void* scr = mpSelected->mpScreen;
         if (scr != 0) {
@@ -111,7 +111,7 @@ INCLUDE_ASM("ui/uimenu", cUIMenu_onInput);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cList_getByIndex_i(void*, int) __asm__("cList_getByIndex");
-void* cUIThing_getEngine(void* self);
+void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
 extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 extern "C" unsigned char cUIMenu_getNext(void* self);
@@ -126,7 +126,7 @@ static inline int bit_B000(char* p, int off, int bit)
 
 static inline void playEvent_B000(cUIThing* thing, int which)
 {
-    unsigned short ev = cUIThing_getKeyframerEvent(thing, which);
+    unsigned short ev = thing->getKeyframerEvent(which);
     if (ev != cUIScreen::kNoFrame) {
         void* scr = thing->mpScreen;
         if (scr != 0) {
@@ -281,8 +281,7 @@ INCLUDE_ASM("ui/uimenu", cUIMenu_render2D);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 extern "C" void cUIScrollBar_setValues(void* p, unsigned char a, unsigned char b, unsigned char c);
 
 /**
@@ -297,7 +296,7 @@ void cUIMenu::render2D(float x, float y)
     if (scrollBar != 0) {
         cUIScrollBar_setValues(scrollBar, mScrollItemOffset, mScrollItemNumVisible, mScrollItemNum);
     }
-    cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
+    cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
         do {
             if (n->mAttr.isVisible()) {
@@ -520,7 +519,7 @@ void cUIPair::setVisible(int on)
 INCLUDE_ASM("ui/uimenu", cUIPair_setFocus);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
+unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 /**
@@ -676,9 +675,9 @@ void cUIPair::destroyPair()
 INCLUDE_ASM("ui/uimenu", cUIPair_onInput);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
+unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void* cUIThing_getEngine(void* self);
+void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
 extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 

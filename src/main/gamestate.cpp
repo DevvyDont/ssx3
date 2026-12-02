@@ -49,7 +49,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cGameComm_gameStartGate(void* p);
 extern "C" void cGame_resetWorld(void* self);
 extern "C" void cReplay_startRace(void* p);
-void cSSXAudio_CountdownStart(void* p);
+void cSSXAudio_CountdownStart(void* p) __asm__("cSSXAudio_CountdownStart__FPv");
 extern "C" void cSSXAudio_CountdownBeep(void* p, int a1);
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 int GetHashValue32(char* s);
@@ -133,7 +133,7 @@ extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_CountdownGateDrop(void* p);
-void cSSXAudio_SetJumpCountdown(void* self, int val);
+void cSSXAudio_SetJumpCountdown(void* self, int val) __asm__("cSSXAudio_SetJumpCountdown__FPvi");
 extern "C" void cGameState_gotoNextState(void* self);
 extern "C" void cSSXAudio_CountdownBeep(void* p, int secs);
 extern cGame* cGameState_mpGame;
@@ -965,7 +965,7 @@ extern "C" int cSSXScriptEngine_GetNISListState(void* p, int a);
 extern "C" int cSSXScriptEngine_IsActiveNISInTransition(void* p);
 extern "C" void cSSXScriptEngine_EndTransportSequence(void* p);
 extern "C" void cGameState_gotoNextState(void* self);
-void* cGame_getTransitionMan(void* self, int id);
+void* cGame_getTransitionMan(void* self, int id) __asm__("cGame_getTransitionMan__FPvi");
 extern cGame* cGameState_mpGame;
 
 /**
@@ -1105,10 +1105,10 @@ extern "C" void cGameModeMan_initGameMode(void* gm, int mode);
 extern "C" void cGame_partialRestart(void* self);
 extern "C" void cRider_putAtStartpoint(void* self, int a1, int a2);
 extern "C" void cRider_cleanupAfterPutAt(void* self, int notify);
-void* cGame_getTransitionMan(void* self, int id);
+void* cGame_getTransitionMan(void* self, int id) __asm__("cGame_getTransitionMan__FPvi");
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
-void* cTransitionObj_cTransitionObj(void* self);
+void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
 extern "C" void cTransitionMan_StartTransition(void* self, int a1, int a2, void* a3, float f0, float f1, int a4, int a5, float f2);
 extern void* cFade_TObj_vtbl[];
 
@@ -1127,7 +1127,7 @@ void cGFSessionTeleportState::gainFocus(int)
     cGame_partialRestart(SSXApp->Game);
     SSXApp->Game->AI->Players[0]->putAtStartpoint(iface->nextSessionID, 2);
     SSXApp->Game->AI->Players[0]->cleanupAfterPutAt(1);
-    void* transitionMan = cGame_getTransitionMan(SSXApp->Game, 0);
+    void* transitionMan = SSXApp->Game->getTransitionMan(0);
     cFade_TObj* fade = (cFade_TObj*)cTransitionObj::operator new(sizeof(cFade_TObj));
     tARGB colour;
     colour.A = one;
@@ -1291,7 +1291,6 @@ extern "C" void cOVStateManager_triggerOverlay(int state);
 extern "C" void cSectionMan_load(void* self, int a, int b);
 extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 extern "C" void cGameState_gotoNextState(void* self);
-void cSSXScriptEngine_DisallowNISListSkip(void* self, int a);
 extern "C" int cSSXScriptEngine_GetNISListScriptCategory(void* self, int a, int b);
 extern "C" int cSSXScriptEngine_GetNISListPlayState(void* a, int b);
 extern "C" void cSSXScriptEngine_PlayTransportSequence(void* a, int b, int c);
@@ -1379,7 +1378,7 @@ void cGFUserSelectState::update()
     case US_WAITOVERLAY: {
         if (mOverlayDone == 0)
             return;
-        cSSXScriptEngine_DisallowNISListSkip(ScriptEngine, 0x1E);
+        ScriptEngine->DisallowNISListSkip(0x1E);
         // Read through a plain int pointer: retail reloads the mode after pop_6418's stores (ee-gcc 2.95 lets a
         // direct member load survive stores to scalar globals).
         int* mode = &mMode;
@@ -1594,7 +1593,7 @@ void cGFSectionLoadState::update()
         if (dist < 20000.0f) {
             break;
         }
-        cTransitionMan* transitionMan = (cTransitionMan*)cGame_getTransitionMan(SSXApp->Game, 0);
+        cTransitionMan* transitionMan = (cTransitionMan*)SSXApp->Game->getTransitionMan(0);
         if (transitionMan->IsTransitionPending() != 0) {
             break;
         }

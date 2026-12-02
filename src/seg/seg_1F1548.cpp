@@ -242,7 +242,7 @@ void cPunchFX::reset()
 //100%
 INCLUDE_ASM("seg/seg_1F1548", cPunchFX_update);
 #ifdef SKIP_ASM
-int cRiderAnimBase_getCurrentAnimID(void* self, int i);
+int cRiderAnimBase_getCurrentAnimID(void* self, int i) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" cAnimSequence* cRiderAnimBase_getCurrentAnimSequence(void*, int);
 extern "C" int tEventFlags_isSet1(void*, int);
@@ -2380,7 +2380,6 @@ void cSplashManager::render()
 INCLUDE_ASM("seg/seg_1F1548", ReportImpact);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void *cGame_getSplashManager(void *, int);
 extern "C" void cSplashManager_ReportImpactLocal_4118(void *, float, void *) __asm__("cSplashManager_ReportImpactLocal");
 
 /**
@@ -2396,7 +2395,7 @@ extern "C" void ReportImpact(void *position, float speed) {
     unsigned int i = 0;
     if (SSXApp->Game->ViewMan->m_uiNumView != 0) {
         do {
-            cSplashManager_ReportImpactLocal_4118(cGame_getSplashManager(SSXApp->Game, i++), speed, position);
+            cSplashManager_ReportImpactLocal_4118(SSXApp->Game->getSplashManager(i++), speed, position);
         } while (i < SSXApp->Game->ViewMan->m_uiNumView);
     }
 }
@@ -3003,7 +3002,8 @@ extern "C" void getRealTimeLights(tInstanceRecord* litObject) {
 INCLUDE_ASM("seg/seg_1F1548", cWorldLightMan_cWorldLightMan);
 #ifdef SKIP_ASM
 struct cWorldPainterManArg;
-void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *);
+void *cWorldPainterMan_getQuery(void *, cWorldPainterManArg *)
+    __asm__("cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg");
 extern char kWPR_Lighting;
 
 /**

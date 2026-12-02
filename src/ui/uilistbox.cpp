@@ -292,7 +292,6 @@ void cUIListBox::setCallbackListBox(int count)
 INCLUDE_ASM("ui/uilistbox", cUIMenu_setFocus);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" unsigned char cUIMenu_findFirstHighlightable(void* self, int a1);
@@ -321,7 +320,7 @@ void cUIMenu::setFocus(int on)
                 idx = 0;
             cUIMenu_setSelectedByIndex(((char*)this), idx);
         } else if (!cur->mAttr.isFocused()) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)cur, 0);
+            unsigned short ev = cur->getKeyframerEvent(0);
             if (ev != cUIScreen::kNoFrame) {
                 void* scr = mpSelected->mpScreen;
                 if (scr != 0) {
@@ -336,7 +335,7 @@ void cUIMenu::setFocus(int on)
     } else {
         cUIThing* cur = mpSelected;
         if (((char*)cur) != 0) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)cur, 1);
+            unsigned short ev = cur->getKeyframerEvent(1);
             if (ev != cUIScreen::kNoFrame) {
                 void* scr = mpSelected->mpScreen;
                 if (scr != 0) {

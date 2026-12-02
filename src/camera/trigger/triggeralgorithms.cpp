@@ -7,7 +7,7 @@ void operator_delete(int* ptr);
 //100%
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cActiveTriggerList_purge__FP18cActiveTriggerList);
 #ifdef SKIP_ASM
-void cActiveTriggerList_purge(cActiveTriggerList* self);
+void cActiveTriggerList_purge(cActiveTriggerList* self) __asm__("cActiveTriggerList_purge__FP18cActiveTriggerList");
 
 /**
  * Frees every node of the active trigger list and leaves the list empty.
@@ -187,8 +187,8 @@ INCLUDE_ASM("camera/trigger/triggeralgorithms", cCameraTriggerMan_init);
 #ifdef SKIP_ASM
 struct cCameraTriggerList;
 struct cCameraTriggerStack;
-void cCameraTriggerList_init(cCameraTriggerList* self);
-void cCameraTriggerStack_init(cCameraTriggerStack* self);
+void cCameraTriggerList_init(cCameraTriggerList* self) __asm__("cCameraTriggerList_init__FP18cCameraTriggerList");
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
 extern "C" void cCamera_resetChaseControllerSwitches(void);
 
 /**
@@ -203,7 +203,7 @@ void cCameraTriggerMan::init()
     cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
     ActiveTriggerList[1].purge();
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
-    cCameraTriggerStack_init((cCameraTriggerStack*)(&CameraTriggerStack[1]));
+    CameraTriggerStack[1].init();
     cCamera_resetChaseControllerSwitches();
 }
 #endif
@@ -212,7 +212,7 @@ void cCameraTriggerMan::init()
 INCLUDE_ASM("camera/trigger/triggeralgorithms", cCameraTriggerMan_initOnRestart);
 #ifdef SKIP_ASM
 struct cCameraTriggerStack;
-void cCameraTriggerStack_init(cCameraTriggerStack* self);
+void cCameraTriggerStack_init(cCameraTriggerStack* self) __asm__("cCameraTriggerStack_init__FP19cCameraTriggerStack");
 extern "C" void cCamera_resetChaseControllerSwitches(void);
 
 /**
@@ -226,7 +226,7 @@ void cCameraTriggerMan::initOnRestart()
     cActiveTriggerList_purge((cActiveTriggerList*)&ActiveTriggerList);
     ActiveTriggerList[1].purge();
     cCameraTriggerStack_init((cCameraTriggerStack*)&CameraTriggerStack);
-    cCameraTriggerStack_init((cCameraTriggerStack*)(&CameraTriggerStack[1]));
+    CameraTriggerStack[1].init();
     cCamera_resetChaseControllerSwitches();
 }
 #endif

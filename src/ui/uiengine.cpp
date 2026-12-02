@@ -307,7 +307,6 @@ void cUIEngine::render2D()
 }
 #endif
 
-void cUIStateStack_render3D(void*);
 
 //100%
 INCLUDE_ASM("ui/uiengine", cUIEngine_render3D);
@@ -319,7 +318,7 @@ INCLUDE_ASM("ui/uiengine", cUIEngine_render3D);
  */
 void cUIEngine::render3D()
 {
-    cUIStateStack_render3D((char*)&mStateStack);
+    mStateStack.render3D();
 }
 #endif
 
@@ -698,8 +697,7 @@ INCLUDE_ASM("ui/uiengine", cUIGroup_getObjectByHashName);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Finds a widget by name hash in a group: the group itself, or the first child (searched recursively) that
@@ -713,7 +711,7 @@ cUIThing* cUIGroup::getObjectByHashName(unsigned int id)
     if (cUIThing::getObjectByHashName(id) != 0) {
         return this;
     }
-    cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
+    cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
         do {
             cUIThing* found = n->getObjectByHashName(id);
@@ -732,8 +730,7 @@ INCLUDE_ASM("ui/uiengine", cUIGroup_updateLocale);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Refreshes the localised text of every object in a UI group.
@@ -742,7 +739,7 @@ int cListNode_isSentinel(cListNode*);
  */
 void cUIGroup::updateLocale()
 {
-    cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
+    cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
         do {
             n->updateLocale();
@@ -782,7 +779,7 @@ INCLUDE_ASM("ui/uiengine", cUIGroup_render3D);
  */
 void cUIGroup::render3D(cUIRenderContext* pRenCon)
 {
-    cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
+    cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
         while (!cListNode_isSentinel((cListNode*)n)) {
             n->render3D(pRenCon);
@@ -803,7 +800,7 @@ INCLUDE_ASM("ui/uiengine", cUIGroup_render2D);
  */
 void cUIGroup::render2D(float x, float y)
 {
-    cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
+    cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
         do {
             if (n->mAttr.isVisible()) {
@@ -820,8 +817,7 @@ INCLUDE_ASM("ui/uiengine", cUIGroup_update);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 extern "C" void cUIThing_update(void* self, unsigned short ev);
 
 /**
@@ -833,7 +829,7 @@ extern "C" void cUIThing_update(void* self, unsigned short ev);
  */
 void cUIGroup::update(unsigned short ev)
 {
-    cUIThing* n = (cUIThing*)cList_first((cList*)&mList);
+    cUIThing* n = (cUIThing*)mList.first();
     if (((void*)n) != 0) {
         while (!cListNode_isSentinel((cListNode*)n)) {
             n->update(ev);
@@ -1228,7 +1224,7 @@ void cUIListBox::setUIData(tUIBaseObject* pObj)
 //100%
 INCLUDE_ASM("ui/uiengine", cUIListBox_getFont);
 #ifdef SKIP_ASM
-void* cUIThing_getEngine(void*);
+void* cUIThing_getEngine(void*) __asm__("cUIThing_getEngine__FPv");
 
 struct cUIListBox_getFont_sEntry {
     int a;
@@ -1258,9 +1254,9 @@ INCLUDE_ASM("ui/uiengine", cUIListBox_onInput);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
+unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x) __asm__("cUIThing_getKeyframerEvent__FP8cUIThingi");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void* cUIThing_getEngine(void* self);
+void* cUIThing_getEngine(void* self) __asm__("cUIThing_getEngine__FPv");
 extern "C" int cUIThing_getSound(void* self, int a);
 extern cUISoundInterface gUISoundNull;
 

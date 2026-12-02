@@ -181,8 +181,7 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_getPrimaryThread);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Returns the screen's primary animation thread: the first one in mThreads with mIsPrimary (bit 25 of its word
@@ -192,7 +191,7 @@ int cListNode_isSentinel(cListNode*);
  */
 cUIThread* cUIScreen::getPrimaryThread()
 {
-    cUIThread* n = (cUIThread*)cList_first(&mThreads);
+    cUIThread* n = (cUIThread*)mThreads.first();
     if (n != 0) {
         for (; !cListNode_isSentinel((cListNode*)n); n = (cUIThread*)n->mpNext) {
             if ((*(int*)&n->mStopFrameNumber >> 25) & 1) { // mIsPrimary
@@ -205,7 +204,7 @@ cUIThread* cUIScreen::getPrimaryThread()
 #endif
 
 extern "C" cUIThread* cUIScreen_getPrimaryThread(cUIScreen* self);
-void cUIThread_deleteThread(void* self);
+void cUIThread_deleteThread(void* self) __asm__("cUIThread_deleteThread__FPv");
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
 //99.75%
@@ -233,11 +232,10 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_playFrame);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void cList_addToEnd(cList*, cListNode*);
 // PORT: cMemMan_alloc is the game's tagged operator new(size, tag, flags, d); bound by asm label.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" cUIThread* cUIScreen_getPrimaryThread(cUIScreen* self);
-void cUIThread_deleteThread(void* self);
+void cUIThread_deleteThread(void* self) __asm__("cUIThread_deleteThread__FPv");
 extern char str_UIThread[];
 
 // PORT: the unit declares cUIScreen_playFrame as void; the body returns the new thread. Bound by asm label.
@@ -267,7 +265,7 @@ void* cUIScreen::playFrame(unsigned short frame, int ThreadType)
     pNewThread->mpPrev = pNewThread;
     pNewThread->setActive(true);
     pNewThread->setPrimary(ThreadType == 0);
-    cList_addToEnd((cList*)(&mThreads), pNewThread);
+    mThreads.addToEnd(pNewThread);
     return pNewThread;
 }
 #endif
@@ -676,7 +674,6 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_createAllObjects);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void cList_addToEnd(cList*, cListNode*);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" cUIThing* cUIScreen_createObjectByStruct(cUIScreen* self, tUIBaseObject* rec);
@@ -706,7 +703,7 @@ void cUIScreen::createAllObjects()
         if (obj != 0) {
             *out++ = obj;
             obj->mHashName = rec->mHashID;
-            cList_addToEnd(&mRootGroup.mList, (cListNode*)obj);
+            mRootGroup.mList.addToEnd((cListNode*)obj);
         }
         rec = (tUIBaseObject*)((char*)rec + rec->mByteSize);
     }
@@ -825,7 +822,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
             if (child != 0) {
                 cListNode_removeFromList(child);
                 child->mpParent = created;
-                cList_addToEnd(&created->mList, (cListNode*)child);
+                created->mList.addToEnd((cListNode*)child);
             }
         }
         created->setUIData(rec);
@@ -858,7 +855,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
             if (child != 0) {
                 cListNode_removeFromList(child);
                 child->mpParent = created;
-                cList_addToEnd(&created->mList, (cListNode*)child);
+                created->mList.addToEnd((cListNode*)child);
             }
         }
         created->setUIData(rec);
@@ -1005,7 +1002,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
             if (child != 0) {
                 cListNode_removeFromList(child);
                 child->mpParent = created;
-                cList_addToEnd(&created->mList, (cListNode*)child);
+                created->mList.addToEnd((cListNode*)child);
             }
         }
         created->setUIData(rec);
@@ -1050,7 +1047,7 @@ extern "C" void cUIGroup_update(void* list, unsigned short frame);
  */
 void cUIScreen::update()
 {
-    cUIThread* n = (cUIThread*)cList_first(&mThreads);
+    cUIThread* n = (cUIThread*)mThreads.first();
     if (((void*)n) != 0) {
         while (!cListNode_isSentinel((cListNode*)n)) {
             void* next = n->mpNext;
@@ -1070,7 +1067,7 @@ void cUIScreen::update()
     if (thread != 0) {
         frame = thread->mCurrentFrameNumber;
     } else {
-        thread = (cUIThread*)cList_first(&mThreads);
+        thread = (cUIThread*)mThreads.first();
         if (thread != 0) {
             frame = thread->mCurrentFrameNumber;
         }
@@ -1339,9 +1336,7 @@ void cUISlider::setUIData(tUIBaseObject* pObj)
 INCLUDE_ASM("ui/uiscreen", cUISlider_onInput);
 #ifdef SKIP_ASM
 struct cUIThing;
-unsigned short cUIThing_getKeyframerEvent(cUIThing* self, int x);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void* cUIThing_getEngine(void* self);
 extern cUISoundInterface gUISoundNull;
 
 /**
@@ -1356,12 +1351,12 @@ extern cUISoundInterface gUISoundNull;
  */
 bool cUISlider::onInput(const cUIInput* input)
 {
-    cUISoundInterface* customSnd = ((cUIEngine*)cUIThing_getEngine(((char*)this)))->mpSound;
+    cUISoundInterface* customSnd = ((cUIEngine*)getEngine())->mpSound;
     cUISoundInterface* snd = &gUISoundNull;
     if (customSnd) snd = customSnd;
     if (input->isLeft()) {
         if (mValue > 0) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 8);
+            unsigned short ev = getKeyframerEvent(8);
             if (ev != cUIScreen::kNoFrame) {
                 cUIScreen_playFrame(mpScreen, ev, 1);
             }
@@ -1374,7 +1369,7 @@ bool cUISlider::onInput(const cUIInput* input)
     }
     if (input->isRight()) {
         if (mValue + 1 < mNumValues) {
-            unsigned short ev = cUIThing_getKeyframerEvent((cUIThing*)this, 9);
+            unsigned short ev = getKeyframerEvent(9);
             if (ev != cUIScreen::kNoFrame) {
                 cUIScreen_playFrame(mpScreen, ev, 1);
             }
@@ -1602,7 +1597,6 @@ void cUIState::onDestroyScreen()
 INCLUDE_ASM("ui/uiscreen", cUIState_onGainFocus);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList*);
 
 
 /**
@@ -1612,7 +1606,7 @@ void* cList_first(cList*);
  */
 void cUIState::onGainFocus(cUIState*)
 {
-    cUIScreen* n = (cUIScreen*)cList_first((cList*)&mScreens);
+    cUIScreen* n = (cUIScreen*)mScreens.first();
     if (((void*)n) != 0) {
         onMenuGainFocus(&n->mRootGroup);
     }
@@ -1635,8 +1629,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_onUpdate);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 /**
  * Base per-frame update of a UI state: routes controller input to the state and its screens.
@@ -1657,7 +1650,7 @@ void cUIState::onUpdate()
         if (input->isActive()) {
             if (input->getKeyReady() || (input->keyPressed() && (mask & 1))) {
                 if (!onInputBegin(input)) {
-                    cUIScreen* n = (cUIScreen*)cList_first((cList*)(&mScreens));
+                    cUIScreen* n = (cUIScreen*)mScreens.first();
                     if (((char*)n) != 0) {
                         do {
                             if (n->mAttrScreen & 1) {
@@ -1711,8 +1704,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_onRender2D);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 
 /**
@@ -1723,7 +1715,7 @@ int cListNode_isSentinel(cListNode*);
  */
 void cUIState::onRender2D()
 {
-    cUIScreen* n = (cUIScreen*)cList_first((cList*)&mScreens);
+    cUIScreen* n = (cUIScreen*)mScreens.first();
     if (((void*)n) != 0) {
         onPreRender2D();
         do {
@@ -1740,7 +1732,6 @@ void cUIState::onRender2D()
 
 struct cList;
 struct cListNode;
-void cList_addToEnd(cList*, cListNode*);
 
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIState_addScreen);
@@ -1752,7 +1743,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_addScreen);
  */
 void cUIState::addScreen(cListNode* node)
 {
-    cList_addToEnd((cList*)&mScreens, node);
+    mScreens.addToEnd(node);
 }
 #endif
 
@@ -1761,8 +1752,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_hideScreens);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 struct sVEntry_cUIState_hideScreens {
     short delta;
@@ -1778,7 +1768,7 @@ struct sVEntry_cUIState_hideScreens {
  */
 void cUIState::hideScreens()
 {
-    cUIScreen* n = (cUIScreen*)cList_first((cList*)&mScreens);
+    cUIScreen* n = (cUIScreen*)mScreens.first();
     if (((void*)n) != 0) {
         do {
             char* obj = (char*)&n->mRootGroup;
@@ -1796,8 +1786,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_showScreens);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 struct sVEntry_cUIState_showScreens {
     short delta;
@@ -1813,7 +1802,7 @@ struct sVEntry_cUIState_showScreens {
  */
 void cUIState::showScreens()
 {
-    cUIScreen* n = (cUIScreen*)cList_first((cList*)&mScreens);
+    cUIScreen* n = (cUIScreen*)mScreens.first();
     if (((void*)n) != 0) {
         do {
             char* obj = (char*)&n->mRootGroup;
@@ -1832,8 +1821,7 @@ INCLUDE_ASM("ui/uiscreen", cUIState_updateScreens);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void* cList_first(cList*);
-int cListNode_isSentinel(cListNode*);
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 extern "C" void cUIScreen_update(cUIScreen*);
 
 /**
@@ -1841,7 +1829,7 @@ extern "C" void cUIScreen_update(cUIScreen*);
  */
 void cUIState::updateScreens()
 {
-    cUIScreen* n = (cUIScreen*)cList_first((cList*)&mScreens);
+    cUIScreen* n = (cUIScreen*)mScreens.first();
     if (((void*)n) != 0) {
         do {
             n->update();

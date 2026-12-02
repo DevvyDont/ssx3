@@ -33,14 +33,13 @@ cActiveTriggerList::cActiveTriggerList()
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", _$_18cActiveTriggerList);
 #ifdef SKIP_ASM
 struct cActiveTriggerList;
-void cActiveTriggerList_purge(cActiveTriggerList* self);
 
 /**
  * Destroys an active camera-trigger list: empties it with cActiveTriggerList_purge() and, if asked, frees it.
  */
 cActiveTriggerList::~cActiveTriggerList()
 {
-    cActiveTriggerList_purge(this);
+    purge();
 }
 #endif
 

@@ -398,7 +398,7 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreGameLoadScreen_update);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cAppMan;
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
 extern char str_cGameLoadScreen[];
 
 /**
@@ -444,7 +444,7 @@ INCLUDE_ASM("main/loadscreens_prestart", cPreFELoadScreen_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
 extern char str_FELoad[];
 
 /**
@@ -822,7 +822,7 @@ INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_loadTexture);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-int cBENewPlayerInterface_getPlayerCharID(void* self, int idx);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 #include "bx/bigfile.h"
 void cMemMan_free(void*);
 extern "C" int cBENewRaceInterface_getLocationID(void* self);

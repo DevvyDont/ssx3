@@ -398,7 +398,7 @@ INCLUDE_ASM("ui/uivector", __sti__all_in_one_ui_cpp);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new(unsigned int, void* p) { return p; }
 
-void* cUISoundInterface_cUISoundInterface(void* self);
+void* cUISoundInterface_cUISoundInterface(void* self) __asm__("cUISoundInterface_cUISoundInterface__FPv");
 extern void* cUISoundInterface_vtbl[];
 extern void* gUISoundNull;
 

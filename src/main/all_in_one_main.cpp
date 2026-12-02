@@ -52,11 +52,13 @@ INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu_ChallengeResponseMenu)
 struct cNullMenuItem;
 struct cSpaceMenuItem;
 
-void cMenu_cMenu(void*);
+void cMenu_cMenu(void*) __asm__("cMenu_cMenu__FPv");
 extern "C" void cMenu_addItem(void *, char*, int);
 extern "C" void cCommandMenuItem_cCommandMenuItem2(char*, int, int *, int);
-void cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* label);
-void cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* height);
+void cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* label)
+    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+void cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* height)
+    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 
 extern char ChallengeResponseMenu_vtbl[];
 extern char str_You_ve_been_Challenged[];

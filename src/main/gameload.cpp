@@ -481,7 +481,6 @@ extern "C" void cBXNash_initTheAIFwdDiffCache(void* p);
 extern "C" void cSectionMan_activate(void* p, int id, int a);
 extern "C" int cSectionMan_isLoaded(void* p, int id);
 extern "C" void cSectionMan_update(void* p);
-void cWorld_update(void* p);
 extern "C" void THREAD_yield(int a);
 // PORT: cCameraTriggerMan_loadTriggersIfNotStreaming__FPv also receives the path string (passed through in $5)
 void cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(void* p, const char* s) __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
@@ -544,7 +543,7 @@ void cGame::loadTrack()
     SectionMan->m_bTriggerSkySwap = 1;
     while (!cSectionMan_isLoaded(SectionMan, id)) {
         cSectionMan_update(SectionMan);
-        cWorld_update(World);
+        World->update();
         THREAD_yield(0);
     }
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
@@ -566,7 +565,7 @@ extern "C" void cFEAsyncManager_FlushFEAsyncTextures(void* p);
 extern "C" void cSSXScriptEngine_ForceEndScriptsAll(void* p);
 extern "C" void _$_10cInputSync(void* p, int flags);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
-void cSurfPropCache_purge(void* p);
+void cSurfPropCache_purge(void* p) __asm__("cSurfPropCache_purge__FPv");
 void operator_delete(int* p);
 extern "C" void cPathSys_purgePaths(void* p);
 extern "C" void cBXNash_purgeTheAIFwdDiffCache(void* p);
@@ -749,7 +748,6 @@ INCLUDE_ASM("main/gameload", cGame_gainFocus);
 #ifdef SKIP_ASM
 extern "C" void cFELocale_unloadFE(void* a);
 extern "C" void cBXLoadIndicator_Init(void* a);
-void cSSXScriptEngine_Init(void* a);
 extern "C" void cGraphicsMan_UploadTextures(void* a);
 extern "C" void cWorld_init(void* a);
 extern "C" void cWorldTriggerManager_Reset(void* a);
@@ -772,7 +770,7 @@ void cGame::gainFocus()
     void* loadIndicator = LoadIndicator;
     cOVStateManager_mpPDATemplate = 0;
     cBXLoadIndicator_Init(loadIndicator);
-    cSSXScriptEngine_Init(ScriptEngine);
+    ScriptEngine->Init();
     cBezierMan_TheBezierMan->ClearPatches();
     cBezierMan_TheBezierMan->Reset();
     cGraphicsMan_UploadTextures(GrMan);
@@ -1024,12 +1022,12 @@ void cGame::loadWScriptManSection(int sectionId)
 INCLUDE_ASM("main/gameload", cGame_exit);
 #ifdef SKIP_ASM
 struct cAppMan;
-void cReplay_stopAutoReplay(void* self);
 extern "C" void cGameComm_gameExit(void* p);
 extern "C" void cVoipMan_disconnect(void* p);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
-cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
+cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
 extern void* VoipMan;
 extern char str_PreGameLoadScreen[];
 extern char str_PreFELoad[];
@@ -1046,7 +1044,7 @@ extern char str_PreFELoad[];
  */
 void cGame::exit(int toFrontEnd)
 {
-    cReplay_stopAutoReplay(Replay);
+    Replay->stopAutoReplay();
     setState(6, 0, 0);
     if (cGameComm_mGameComm != 0) {
         cGameComm_gameExit(cGameComm_mGameComm);
@@ -1067,7 +1065,6 @@ INCLUDE_ASM("main/gameload", cGame_startReplay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cReplay_startReplay(void* a, int b, int c, int d);
-void cMenuSys_activate(void* a, int b);
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
 extern int cPauseState_Stack[];
@@ -1086,7 +1083,7 @@ void cGame::startReplay()
     cPauseState_Stack[++cPauseState_StackIdx] = 8;
     cPauseState_Flags = cPauseState_FlagsTable[8];
     cReplay_startReplay(((void*)Replay), 0, 0, 0);
-    cMenuSys_activate(((void*)MenuSys), 0);
+    MenuSys->activate(0);
 }
 #endif
 
@@ -1094,7 +1091,6 @@ void cGame::startReplay()
 INCLUDE_ASM("main/gameload", cGame_stopReplay);
 #ifdef SKIP_ASM
 extern "C" void cReplay_stopReplay(void* a);
-void cMenuSys_activate(void* a, int b);
 extern "C" void cMenuSys_popMenu(void* a);
 extern int cPauseState_StackIdx;
 extern int cPauseState_Flags;
@@ -1111,7 +1107,7 @@ extern int cPauseState_FlagsTable[];
 void cGame::stopReplay()
 {
     cReplay_stopReplay(Replay);
-    cMenuSys_activate(MenuSys, 1);
+    MenuSys->activate(1);
     cMenuSys_popMenu(MenuSys);
     cPauseState_Flags = cPauseState_FlagsTable[cPauseState_Stack[--cPauseState_StackIdx]];
 }
@@ -1211,7 +1207,6 @@ extern "C" void cWScriptMan_update(void* p);
 extern "C" void cCrowdMan2d_update(void* p);
 extern "C" void cCrowdMan3d_update(void* p);
 extern "C" void cWorldSound_TriggerWorldAudio(void* p, void* q, int i);
-void cInputSync_postupdate(void* p);
 extern "C" void NetConnIdle(void);
 extern "C" void cFEAsyncManager_Update(void* p);
 extern "C" void updateTimedMessages(void);
@@ -1294,7 +1289,7 @@ static inline int updatePause_2306B8(cGame* self)
 {
     if (cGameViewMan_isStreamReady(((char*)self->ViewMan)) == 0 || self->SectionMan->m_bStreamReady == 0) {
         self->World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
-        cWorld_update(((char*)self->World));
+        self->World->update();
         cGameViewMan_updateAll(((char*)self->ViewMan));
         if (self->SectionMan->m_bStreamReady == 0) {
             self->updateState();
@@ -1316,7 +1311,7 @@ static inline int updatePause_2306B8(cGame* self)
     self->World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
     self->IsStreamPaused = 0;
     self->m_bFlushStreamer = 0;
-    cWorld_update(((char*)self->World));
+    self->World->update();
     cSectionMan_update(((char*)self->SectionMan));
     return 1;
 }
@@ -1492,7 +1487,7 @@ void cGame::update()
             }
         }
         if ((char*)InputSync != 0) {
-            cInputSync_postupdate((char*)InputSync);
+            InputSync->postupdate();
         }
     }
     if (cCommSystem_mCommSystem != 0) {
@@ -1520,8 +1515,7 @@ extern "C" void func_00230E90(void) {
 //100%
 INCLUDE_ASM("main/gameload", cGame_loseFocus);
 #ifdef SKIP_ASM
-void cSSXScriptEngine_DeInit(void* self);
-void cBXLoadIndicator_DeInit(void* self);
+void cBXLoadIndicator_DeInit(void* self) __asm__("cBXLoadIndicator_DeInit__FPv");
 
 // tRGB with On Tour's tRGB(float red, float green, float blue) constructor, for the temporary colour.
 struct tRGBInit : tRGB {
@@ -1550,7 +1544,7 @@ bool cGame::loseFocus()
     cDepthFog_m_Enable = 0;
     cScreenTint_m_Enable = 0;
     cLightGlow_m_Enable = 0;
-    cSSXScriptEngine_DeInit(ScriptEngine);
+    ScriptEngine->DeInit();
     cBXLoadIndicator_DeInit(LoadIndicator);
     return true;
 }
@@ -2084,7 +2078,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getRiderCtrlID(void* iface, int i);
 extern "C" int cGame_canUserActivatePauseMenu(cGame* self);
-int cInput_getState(void* obj, int a1);
+int cInput_getState(void* obj, int a1) __asm__("cInput_getState__FPvi");
 
 static inline void** PlayerObj_1840(int p)
 {

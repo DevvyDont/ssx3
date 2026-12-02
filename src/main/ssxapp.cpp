@@ -120,12 +120,12 @@ extern char str_FEAsyncManager[];
 extern char loadicon[];
 extern char str_load[];
 extern "C" void* cGraphicsMan_construct();
-void cLightMan_construct();
+void cLightMan_construct() __asm__("cLightMan_construct__Fv");
 void cBezierMan_construct();
 extern "C" void cSSXApp_parseCommandLine(cSSXApp* self, int argc, char** argv);
 extern "C" void* SHAPE_locate(const char* name, void* list);
 extern "C" void cGraphicsMan_UploadTextures(void* gfx);
-cPreStartScreen* cPreStartScreen_cPreStartScreen(void* p);
+cPreStartScreen* cPreStartScreen_cPreStartScreen(void* p) __asm__("cPreStartScreen_cPreStartScreen__FPv");
 extern "C" void cFEAsyncManager_Init(void* p);
 extern "C" void* cGameModeMan_getGM();
 
@@ -634,8 +634,6 @@ INCLUDE_ASM("main/ssxapp", cSSXApp_parseCommandLine);
 #ifdef SKIP_ASM
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
-int cBXString_reverseFind(cBXString* self, char ch);
-int cBXString_find(cBXString* self, char ch, int len);
 extern "C" int strcasecmp(const char* a, const char* b);
 extern int cRenderToggles_m_DisableHUD;
 extern char str_track[];
@@ -673,14 +671,14 @@ void cSSXApp::parseCommandLine(int argc, char** argv)
                     break;
                 }
                 cBXString track(argv[i]);
-                int slash = cBXString_reverseFind(&track, '/');
-                int backslash = cBXString_reverseFind(&track, '\\');
-                int colon = cBXString_reverseFind(&track, ':');
+                int slash = track.reverseFind('/');
+                int backslash = track.reverseFind('\\');
+                int colon = track.reverseFind(':');
                 int sepPos = MAX_7BF0(slash, MAX_7BF0(backslash, colon));
                 if (sepPos >= 0) {
                     track = track.right(track.getData()->DataLength - sepPos - 1);
                 }
-                int dot = cBXString_find(&track, '.', 0);
+                int dot = track.find('.', 0);
                 if (dot >= 0) {
                     track = track.left(dot);
                 }
@@ -3245,8 +3243,7 @@ extern "C" void cGame_renderPatches(void* self, void* world);
 extern "C" int cMenuSys_isActive(void* menu);
 extern "C" void cMenuSys_render(void* menu);
 extern "C" void cUIEngine_render2D(void* p);
-void cWScriptMan_render(void* p);
-void cSSXScriptEngine_Render(void* p);
+void cWScriptMan_render(void* p) __asm__("cWScriptMan_render__FPv");
 extern "C" void cBXLoadIndicator_Render(void* p);
 extern "C" void cSSXAudio_Update(void* snd, float dt, int a2);
 extern "C" void cWorldTriggerManager_Update(void* p);
@@ -3613,7 +3610,7 @@ bool cGame::render()
         cUIEngine_render2D(((void*)UI));
         cWScriptMan_render(((void*)WScriptMan));
     }
-    cSSXScriptEngine_Render(ScriptEngine);
+    ScriptEngine->Render();
     cBXLoadIndicator_Render(((void*)LoadIndicator));
     ((cGfx_22B008*)GrMan)->DrawFrame();
     cSSXAudio_Update(gSSXAudio, (float)mUpdateTick * (1.0f / 60.0f), 1);

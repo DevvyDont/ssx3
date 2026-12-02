@@ -2923,7 +2923,6 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_processInput);
 extern "C" void cChaseCameraController_switchCamera_UserChange(cChaseCameraController* self, int v);
 extern "C" void cChaseCameraController_switchCamera_Slow(cChaseCameraController* self);
 extern "C" void cChaseCameraController_switchCamera_EndSlow(cChaseCameraController* self);
-int cRider_getMotionState(void*);
 
 /**
  * Per-frame chase camera choice: player preference and the slow camera.
@@ -2939,7 +2938,7 @@ void cChaseCameraController::processInput()
         switchCamera_UserChange(mode);
     PreferredChaseAlgoLastFrame = mode;
     float speed = Vec4Length(Target->getVelocity()) * 0.035999998450279236f;
-    int boarding = cRider_getMotionState(Target->Rider) == MS_Handplant;
+    int boarding = Target->Rider->getMotionState() == MS_Handplant;
     if (GoingSlow == 0) {
         if (boarding) {
             GoingSlow = 1;
@@ -3240,7 +3239,6 @@ void* cChaseCameraController::switchCamera_Restart()
 //100%
 INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Slow);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void*);
 
 /**
  * Starts the slow-speed chase camera (0x42).
@@ -3252,7 +3250,7 @@ void cChaseCameraController::switchCamera_Slow()
 {
     CamSwitchRecord.IsSlow = 1;
     if (!CamSwitchRecord.IsInVolume && !CamSwitchRecord.IsInReplay) {
-        float blendTime = cRider_getMotionState(Target->Rider) == MS_Handplant ? 1.2000000476837158f
+        float blendTime = Target->Rider->getMotionState() == MS_Handplant ? 1.2000000476837158f
                                                                                : 0.6000000238418579f;
         createChaseAlgorithmBlend(CAMERA_ALGORITHM_CHASE_SPOKE, 0,
                                                          blendTime * 0.01666666753590107f);
@@ -3437,7 +3435,6 @@ extern "C" void func_00162560(void) {
 //100%
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_setupChaseData);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void*);
 
 
 static inline t4Vector cmLerp_162568(const t4Vector& a, const t4Vector& b, float t)
@@ -3493,7 +3490,7 @@ void cLookAtChaseAlgorithm::setupChaseData(cChaseSetup* out, float normalVelMinS
                                            float powderVelEndSlope)
 {
     t4Vector targetVelocity = Target->getVelocity();
-    int mode = cRider_getMotionState(Target->Rider);
+    int mode = Target->Rider->getMotionState();
     if (Vec4Length(targetVelocity) < 27.77777862548828f) {
         targetVelocity = LastOriginalVel;
     }

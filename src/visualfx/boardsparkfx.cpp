@@ -267,7 +267,7 @@ extern int D_004A3AFC;
 extern char cRenderStateMan_m_state[];
 
 extern "C" void tParticleEmitter_stepContinous(void* self, float val);
-int cRider_getMotionState(void* self);
+int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 extern "C" void tParticleEmitter_setColour(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c, sV4_ABC8* d, float t);
 extern "C" void tParticleEmitter_setVelocity1(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c, sV4_ABC8* d);

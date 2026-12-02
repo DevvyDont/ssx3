@@ -2873,7 +2873,7 @@ INCLUDE_ASM("visualfx/worldlightman", cFade_TObj_cFade_TObj);
 #ifdef SKIP_ASM
 
 extern void* cFade_TObj_vtbl[];
-void cTransitionObj_cTransitionObj(void* self);
+void cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
 
 /**
  * Constructs a fade transition object of a colour.

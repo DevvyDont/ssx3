@@ -2556,7 +2556,7 @@ extern "C" void cSectionMan_update(void *);
 extern "C" void cGameViewMan_updateStreamFocus(cGameViewMan* viewMan);
 extern "C" int cGameViewMan_isStreamReady(cGameViewMan* viewMan);
 extern "C" void cGame_updateState(void *);
-void cWorld_update(void *);
+void cWorld_update(void *) __asm__("cWorld_update__FPv");
 extern "C" void cWorldCache_flushInActivePages(void *);
 
 /**
@@ -2970,7 +2970,7 @@ int GetHashValue32(char* str);
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern char str_supopup[];
 extern char str_Title_b[];
 extern char str_Do_you_want_to_display_the_game_in_Progr[];

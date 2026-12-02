@@ -314,7 +314,6 @@ cUIText::cUIText(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pPar
 INCLUDE_ASM("ui/uithing", cUIText_setUIData);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText*, int);
 
 // tARGB with EA's 4-float constructor (ours has none).
 struct tARGBInit : tARGB {
@@ -339,7 +338,7 @@ void cUIText::setUIData(tUIBaseObject* pObj)
     cUIThing::setUIData(pObj);
     mAttrText.mFont = data->mFontID & 3;
     setShadow(data->mBools1 & 1);
-    cUIText_setUnicodeStringByID(this, ((int)data->mStringID));
+    setUnicodeStringByID(((int)data->mStringID));
     bool shadow = mAttrText.mShadow;
     if (shadow) {
         mShadowColour = tARGBInit(data->mSColour.a * 0.003921568859368563f,

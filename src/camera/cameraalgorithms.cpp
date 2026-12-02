@@ -454,7 +454,6 @@ extern "C" void cCamera_snapChaseControllers(void)
 INCLUDE_ASM("camera/cameraalgorithms", cCamera_onRestart);
 #ifdef SKIP_ASM
 extern "C" void cCameraTriggerMan_initOnRestart(void* self);
-void cCameraTriggerMan_setInGameTriggers(void* self);
 extern "C" void cChaseCameraController_switchCamera_Restart(void* cam);
 
 
@@ -469,7 +468,7 @@ extern "C" void cChaseCameraController_switchCamera_Restart(void* cam);
 extern "C" void cCamera_onRestart(void)
 {
     cCameraTriggerMan_initOnRestart(((char*)&gCamTriggerMan));
-    cCameraTriggerMan_setInGameTriggers(((char*)&gCamTriggerMan));
+    gCamTriggerMan.setInGameTriggers();
     cGameViewMan* riders = SSXApp->Game->ViewMan;
     int n = riders->m_uiNumPlayers;
     cChaseCameraController_switchCamera_Restart(riders->PlayerCamera[0]->ChaseController);

@@ -375,12 +375,12 @@ extern "C" void cSSXAudio_SelectPlayList(void* snd, void* entry);
 
 
 struct cAppMan;
-int cInput_getState(void* pad, int button);
+int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
 extern "C" float cInput_getValue(void* pad, int axis);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cPreFELoadScreen_cPreFELoadScreen(void* self);
-void* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
-void cAppMan_setNextModule(cAppMan* self, unsigned int module);
+void* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
+void* cPreGameLoadScreen_cPreGameLoadScreen(void* self) __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
+void cAppMan_setNextModule(cAppMan* self, unsigned int module) __asm__("cAppMan_setNextModule__FP7cAppManUi");
 extern "C" void connectDebugDirectLink(cDebugMenuScreen* self);
 extern "C" int cDebugMenuScreen_getMaxAIRiders(cDebugMenuScreen* self, int quick, int mode, int event);
 extern "C" int cTrackFileMan_getPrevWCBAMStartLocation(sLSSub_B1B0* s, int i);
@@ -403,7 +403,7 @@ extern "C" void cCommSystem_netConnConnect(void* comm, int a1);
 extern "C" void cCommSystem_update(void* comm);
 extern "C" int SYNCTASK_run(int);
 extern "C" void THREAD_yieldticks(int);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern char str_cPreFELoadScreen[];
 extern char str_cPreGameLoadScreen[];
 extern int cCommSystem_mNumNetConn;

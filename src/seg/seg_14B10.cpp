@@ -589,7 +589,6 @@ INCLUDE_ASM("seg/seg_14B10", cRider_applyJumpPop);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" float fCos(float x);
 extern "C" float fSin(float x);
-int cRider_getMotionState(void* self);
 extern "C" void cReplay_eventJump(int a, int b, void* c);
 extern "C" void cWScriptMan_eventJump(void* self);
 extern "C" float cRiderMetrix_evTakeoff(void* self, int a, int b);
@@ -933,7 +932,7 @@ void cRider::applyJumpPop(float speedFactor)
     }
     float lo = fCos(0.8726646900177002f);
     float hi = fCos(1.2217305898666382f);
-    if (cRider_getMotionState(this) == MS_Railslide) {
+    if (getMotionState() == MS_Railslide) {
         AddEq_4298(VEL_4298, Scale_4298(Up_4298(this), push));
     } else {
         float tParam = (mGroundNormal.z - lo) * (1.0f / (hi - lo));
@@ -1573,7 +1572,6 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
 extern "C" void cRider_rotateOrientation(void* self, t4Vector dir, float angle);
 // PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
 extern "C" void cRider_verifyRailslideModeDEBUG_p(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
-int cRider_getMotionState(void* self);
 extern Q_5640 t4vect_Origin_5640 __asm__("t4vect_Origin");
 extern Q_5640 t4vect_ZAxis_5640 __asm__("t4vect_ZAxis");
 
@@ -1604,7 +1602,7 @@ void cRider::undoRailslideModeOrientation()
 {
     if (RailslideMode == kRSM_None)
         return;
-    if (cRider_getMotionState((char*)this) == MS_Air) {
+    if (getMotionState() == MS_Air) {
         if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS)
             SetHeading_5640(mRiderAnim, 0.0f);
         if (RailslideMode == kRSM_FS)
@@ -1613,7 +1611,7 @@ void cRider::undoRailslideModeOrientation()
             cRiderAnimBase_play(mRiderAnim, 277, 0, -1.0f);
         else
             cRiderAnimBase_play(mRiderAnim, 268, 0, -1.0f);
-    } else if (cRider_getMotionState((char*)this) == MS_Ground) {
+    } else if (getMotionState() == MS_Ground) {
         if (RailslideMode == kRSM_FS) {
             cRider_rotateOrientation(((char*)this), mMatrix.row[2], 1.5707964f);
             cRiderAnimBase_changeHeadingOffset(mRiderAnim, 1.5707964f);
@@ -1744,7 +1742,6 @@ extern "C" int cRiderAnimBase_getCurrentAnimCategory(void*, int);
 extern "C" int AITick();
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 extern "C" void cSSXAudio_SpeakCheer(int snd, void* rider, int side);
-int cRider_getControlState(void* self);
 
 /**
  * Plays a queued reaction animation (cheer or sulk) and clears the reaction.
@@ -1800,7 +1797,7 @@ void cRider::checkForReaction()
             break;
         case kREACT_UberOn:
         case kREACT_UberOff:
-            if (AbsF(mSlewed[1].cur) < 0.75f && cRider_getControlState((char*)this) == 0) {
+            if (AbsF(mSlewed[1].cur) < 0.75f && getControlState() == 0) {
                 cRiderAnimBase_play(mRiderAnim, 318, 0, -1.0f);
             }
             break;
@@ -1907,7 +1904,6 @@ void cRider::checkForProximityAction()
 INCLUDE_ASM("seg/seg_14B10", cRider_checkForReset);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void cRiderMetrix_evAutoResetSurface(void *);
 extern "C" void cRider_setMotionState_6120(void *, int) __asm__("cRider_setMotionState__FPv");
 extern "C" void cRider_setControlState_6120(void *, int) __asm__("cRider_setControlState__FPv");
 extern "C" int cAudioInterface_bxAudio();
@@ -1931,7 +1927,7 @@ bool cRider::checkForReset(int isResetInput, int forceAutoReset)
         mPowerUpBoostTimer = 0.0f;
         mPowerUpTrickTimer = 0.0f;
         if (forceAutoReset == eAR_ResetSurface || forceAutoReset == eAR_Scripted)
-            cRiderMetrix_evAutoResetSurface(mMetrix);
+            mMetrix->evAutoResetSurface();
         mRiderHandler->IsAutoReset = (forceAutoReset != 0);
         cRider_setControlState_6120(((char*)this), 9);
         cRider_setMotionState_6120(((char*)this), 3);
@@ -1949,7 +1945,6 @@ INCLUDE_ASM("seg/seg_14B10", cRider_checkForBoardPress);
 
 // PORT: returns a value (target keeps the state in v1 across the call)
 extern "C" int cRiderAnimBase_play_61D0(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
-int cRider_getMotionState(void* self);
 // PORT: cRider_setControlState__FPv takes a second argument; bound by asm label
 void cRider_setControlState_61D0(void* self, int on) __asm__("cRider_setControlState__FPv");
 
@@ -1969,7 +1964,7 @@ bool cRider::checkForBoardPress(float dir)
     int st;
     if (dir == 0.0f) return false;
     if (RailslideMode == kRSM_FS || RailslideMode == kRSM_BS) return false;
-    if (!cRider_getMotionState((char*)this)) {
+    if (!getMotionState()) {
         if (Vec4Dot(*(&mVelocity), *(&mGroundForward)) < 0.0f) return false;
     }
     if (dir > 0.0f) {
@@ -2052,9 +2047,7 @@ extern "C" int tEventFlags_isSet1(void* p, int i);
 extern "C" int tEventFlags_isJustChanged(void* p, int i);
 extern "C" void cRiderAnimBase_blendOutAll(void* anim, int layer, float t);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
-int cRiderAnimBase_getCurrentAnimID(void* anim, int layer);
 struct cAnimSequence;
-void cAnimSequence_fadeWeight(cAnimSequence* seq, float targetWeight, float time);
 
 // PORT: PS2-only VU0 inline asm (vector times scalar).
 static inline t4Vector GetSide_163B0(cRider* rider)
@@ -2094,7 +2087,7 @@ bool cRider::checkForPunch(int isLeft, int isRight)
                 baseSeq->TargetWeight = w;
                 baseSeq->CurrentWeight = w;
                 if (weightTimer != 0.0f)
-                    cAnimSequence_fadeWeight(cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 0), targWeight,
+                    (cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 0))->fadeWeight(targWeight,
                             weightTimer);
                 mRiderAnim->GraftMask = -1;
             }
@@ -2104,7 +2097,7 @@ bool cRider::checkForPunch(int isLeft, int isRight)
         }
     }
     if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 1) == kANCAT_Punch) {
-        int id = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 1);
+        int id = mRiderAnim->getCurrentAnimID(1);
         int match = IsRidingFakie ? id == kAID_PunchTS : id == kAID_PunchHS;
         if ((isLeft != 0 && isRight == 0 && match) || (isLeft == 0 && isRight != 0 && !match)) {
             if (seqDone_163B0(&cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 1)->Events)) {
