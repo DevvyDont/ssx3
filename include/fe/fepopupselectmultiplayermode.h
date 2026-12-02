@@ -25,6 +25,12 @@ struct cFEPopupSelectMultiplayerMode : public cUIState {
 
     // Methods bound to their retail symbols by asm labels.
     // g++'s own symbol _$_29cFEPopupSelectMultiplayerMode (the retail label renamed)
+#if !RETAIL_VTABLES
+    // Host build: the constructor the main menu inlines (retail has no out-of-line copy).
+    cFEPopupSelectMultiplayerMode(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent), mMultiMode(0)
+    {
+    }
+#endif
     virtual ~cFEPopupSelectMultiplayerMode();
     virtual void onCreateScreen() __asm__("cFEPopupSelectMultiplayerMode_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* item) __asm__("cFEPopupSelectMultiplayerMode_onWidgetCreate");

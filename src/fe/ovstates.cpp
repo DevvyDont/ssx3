@@ -535,6 +535,7 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
         iface->submit();
         if (item_->mMiscData == 22 && mGoToNextState == 0) {
             mSaveCurrentCtrl = mCurrentCtrl;
+#if RETAIL_VTABLES
             cFEPopupSelectMultiplayerMode* popup = (cFEPopupSelectMultiplayerMode*)((char*)operator new(76, str_cFEPopupSelectMultiplayerMode, 0, 0));
             cUIState_cUIState1(popup, mpEngine, ((char*)this));
             VPTR_OF(cListNode, popup) = cFEPopupSelectMultiplayerMode_vtbl;
@@ -542,6 +543,11 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
             bit <<= mSaveCurrentCtrl;
             popup->mCtrlBits = bit;
             popup->mMultiMode = 0;
+#else
+            cFEPopupSelectMultiplayerMode* popup =
+                new (str_cFEPopupSelectMultiplayerMode, 0, 0) cFEPopupSelectMultiplayerMode(mpEngine, this);
+            popup->mCtrlBits = 1 << mSaveCurrentCtrl;
+#endif /* RETAIL_VTABLES */
             cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
             mpSelectMultiModeWidget = (cUIThing*)item_;
             setWidgetHidden_194EB0(((char*)this), str_hl);

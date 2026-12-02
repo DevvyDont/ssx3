@@ -255,6 +255,10 @@ struct cFELoadState : public cUIState {
 
     // Methods bound to their retail symbols by asm labels.
     void widgetCreateQP(cUIThing* widget) __asm__("cFELoadState_widgetCreateQP");
+#if !RETAIL_VTABLES
+    // Host build: the constructor cFELoadScreen::load inlines (retail has no out-of-line copy).
+    cFELoadState(cUIEngine* engine) : cUIState(engine), mpParentModule(0) {}
+#endif
     virtual ~cFELoadState();   // g++'s own symbol _$_12cFELoadState (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFELoadState_onCreateScreen");
     virtual void onWidgetCreate(cUIThing* widget) __asm__("cFELoadState_onWidgetCreate");
@@ -292,6 +296,10 @@ struct cFELoadHintState : public cUIState {
                                     //       are set
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor cFELoadScreen::load inlines (retail has no out-of-line copy).
+    cFELoadHintState(cUIEngine* engine) : cUIState(engine), mpParentModule(0) {}
+#endif
     virtual ~cFELoadHintState();   // g++'s own symbol _$_16cFELoadHintState (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFELoadHintState_onCreateScreen");
     virtual bool onGainTransition(int) __asm__("cFELoadHintState_onGainTransition");
@@ -323,6 +331,10 @@ struct cFELoadStateInLodge : public cUIState {
     //   mpScreen: [U] onCreateScreen stores the screen; onGainTransition looks "%" up on it
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor cFELoadScreen::load inlines (retail has no out-of-line copy).
+    cFELoadStateInLodge(cUIEngine* engine) : cUIState(engine) {}
+#endif
     virtual ~cFELoadStateInLodge();   // g++'s own symbol _$_19cFELoadStateInLodge (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFELoadStateInLodge_onCreateScreen");
     virtual void onWidgetCreate(cUIThing*) __asm__("cFELoadStateInLodge_onWidgetCreate__FPv");

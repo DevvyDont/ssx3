@@ -27,6 +27,7 @@
 #include "ui/uiscreen.h"
 #include "path/pathsys.h"
 #include "bx/bxstring.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onCreateScreen);
@@ -771,6 +772,7 @@ void cOVState_MAP::setupPlayerIndicator()
     int px = (int)(fx * 356.0f);
     float fy = Absf_96A8((pp.y - bounds.world_topleft_y) / (bounds.world_bottomright_y - bounds.world_topleft_y));
     int py = (int)(fy * 266.0f);
+#if RETAIL_VTABLES
     cUIIcon* ind = (cUIIcon*)cMemMan_alloc(136, str_Player_Indicator_Icon, 0x20000000, 0);
     cUIThing_cUIThing(ind, ((char*)self->mpMapScreen), 0);
     VPTR_OF(cListNode, ind) = cUIIcon_vtbl;
@@ -778,6 +780,11 @@ void cOVState_MAP::setupPlayerIndicator()
     ind->mTextureID = -1;
     self->mpPlayerIcon = ind;
     ind->mpTextureElem = 0;
+#else
+    cUIIcon* ind = new (cMemMan_alloc(sizeof(cUIIcon), str_Player_Indicator_Icon, 0x20000000, 0))
+        cUIIcon(self->mpMapScreen, 0);
+    self->mpPlayerIcon = ind;
+#endif /* RETAIL_VTABLES */
     {
         tMapVector3 indicatorPos((float)(unsigned int)(px + 0xFC) - 5.0f, (float)(unsigned int)(py + 97) - 5.0f,
             mapPos.z);
@@ -812,15 +819,19 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 // stores allocate registers differently), and cUIIcon itself cannot take a ctor (it would store the vptrs of
 // cUIThing and _vt$7cUIIcon).
 struct cUIIcon_9970 {
-    char d[0x88];
+    char d[sizeof(cUIIcon)];
     cUIIcon_9970(cUIScreen* screen)
     {
+#if RETAIL_VTABLES
         cUIIcon* icon = (cUIIcon*)this;  // same layout: the block being constructed is the cUIIcon
         cUIThing_cUIThing(icon, screen, 0);
         VPTR_OF(cListNode, icon) = cUIIcon_vtbl;
         tAttrIcon_tAttrIcon1(&icon->mAttrIcon);
         icon->mTextureID = -1;
         icon->mpTextureElem = 0;
+#else
+        new (this) cUIIcon(screen, 0);
+#endif /* RETAIL_VTABLES */
     }
 };
 

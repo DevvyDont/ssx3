@@ -25,6 +25,7 @@
 #include "scripter/nislist.h"
 #include "world/world.h"
 #include "world/worldcache.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_load);
@@ -54,28 +55,43 @@ extern void* cFELoadState_vtbl[];
 
 static inline char* newScreenA_233438(void* self)
 {
+#if RETAIL_VTABLES
     char* p = (char*)cMemMan_alloc(0x48, D_0047BFD0, 0, 0);
     cUIState_cUIState(p, *(void**)((char*)self + 0xC));
     *(void***)(p + 8) = cFELoadStateInLodge_vtbl;
     return p;
+#else
+    cFELoadScreen* screen = (cFELoadScreen*)self;
+    return (char*)new (cMemMan_alloc(sizeof(cFELoadStateInLodge), D_0047BFD0, 0, 0)) cFELoadStateInLodge(screen->mpUI);
+#endif /* RETAIL_VTABLES */
 }
 
 static inline char* newScreenB_233438(void* self)
 {
+#if RETAIL_VTABLES
     cFELoadHintState* p = (cFELoadHintState*)cMemMan_alloc(0x4C, D_0047BFE8, 0, 0);
     cUIState_cUIState(p, *(void**)((char*)self + 0xC));
     p->mpParentModule = 0;
     VPTR_OF(cListNode, p) = cFELoadHintState_vtbl;
     return ((char*)p);
+#else
+    cFELoadScreen* screen = (cFELoadScreen*)self;
+    return (char*)new (cMemMan_alloc(sizeof(cFELoadHintState), D_0047BFE8, 0, 0)) cFELoadHintState(screen->mpUI);
+#endif /* RETAIL_VTABLES */
 }
 
 static inline char* newScreenC_233438(void* self)
 {
+#if RETAIL_VTABLES
     cFELoadState* p = (cFELoadState*)cMemMan_alloc(0x4C, D_0047C000, 0, 0);
     cUIState_cUIState(p, *(void**)((char*)self + 0xC));
     p->mpParentModule = 0;
     VPTR_OF(cListNode, p) = cFELoadState_vtbl;
     return ((char*)p);
+#else
+    cFELoadScreen* screen = (cFELoadScreen*)self;
+    return (char*)new (cMemMan_alloc(sizeof(cFELoadState), D_0047C000, 0, 0)) cFELoadState(screen->mpUI);
+#endif /* RETAIL_VTABLES */
 }
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -100,6 +116,7 @@ void cFELoadScreen::load()
     mpUI->mpFontInterface = SSXApp->Fonts;
     mpUI->mpLocaleInterface = (cUILocaleInterface*)SSXApp->FELocale;
     {
+#if RETAIL_VTABLES
         cFEInput* feInput = (cFEInput*)operator new(sizeof(cFEInput), str_FLUIInput, 0x100, 0);
         feInput->mPadNum = 0;
         VPTR_OF(cUIInput, feInput) = cFEInput_vtbl;
@@ -107,6 +124,9 @@ void cFELoadScreen::load()
         feInput->mbKeyReady = 0;
         feInput->miVKey = 0;
         feInput->miAsciiKey = 0;
+#else
+        cFEInput* feInput = new (str_FLUIInput, 0x100, 0) cFEInput;
+#endif /* RETAIL_VTABLES */
         mpUI->mpInput = feInput;
     }
     cGameModeMan* gm = SSXApp->GameModeMan;

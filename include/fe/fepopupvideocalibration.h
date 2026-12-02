@@ -28,6 +28,13 @@ struct cFEPopupVideoCalibration : public cUIState {
     enum { kStateID = 27 };
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor the options screens inline (retail has no out-of-line copy).
+    cFEPopupVideoCalibration(cUIEngine* engine, cUIState* parent) : cUIState(engine, parent)
+    {
+        mHashName = kStateID;
+    }
+#endif
     virtual ~cFEPopupVideoCalibration();   // g++'s own symbol _$_24cFEPopupVideoCalibration (the retail label renamed)
     virtual void onCreateScreen() __asm__("cFEPopupVideoCalibration_onCreateScreen");
     virtual bool onInputBegin(cUIInput* in) __asm__("cFEPopupVideoCalibration_onInputBegin");

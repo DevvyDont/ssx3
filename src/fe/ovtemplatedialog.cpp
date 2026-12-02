@@ -27,6 +27,20 @@
 #include "ai/ai.h"
 #include "ai/player.h"
 #include "util/locale.h"
+#if !RETAIL_VTABLES
+// Host build: the overlay classes the factories construct by name (the PS2 build names only their vtables).
+#include "fe/messagecenter.h"
+#include "fe/ovstateautosave.h"
+#include "fe/ovstatebigchallenge.h"
+#include "fe/ovstateenterlodge.h"
+#include "fe/ovstateheat.h"
+#include "fe/ovstatemap.h"
+#include "fe/ovstateprofile.h"
+#include "fe/ovstaterewards.h"
+#include "fe/ovstatesaveoptions.h"
+#include "fe/ovstatesavereplay.h"
+#include "fe/ovstatetoptimes.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cPDATemplate_onCreateScreen);
@@ -290,6 +304,7 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
 {
     cUIState* result = 0;
     cUIEngine* mgr = SSXApp->Game->UI;
+#if RETAIL_VTABLES
     if (type == kOVSTATE_PAUSE_COMPETE) {
         cOVTemplate_PauseMenu* overlay = (cOVTemplate_PauseMenu*)((char*)operator new(276, str_cOVStateOverlay, 0, 0));
         cUIState_cUIState(overlay, mgr);
@@ -713,6 +728,88 @@ extern "C" void cOVStateManager_triggerOverlay(int type)
         overlay->mRemovePDA = 0;
         result = overlay;
     }
+#else
+    if (type == kOVSTATE_PAUSE_COMPETE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_COMPETE(mgr, kOVSTATE_PAUSE_COMPETE);
+    if (type == kOVSTATE_PAUSE_BIGCHAL)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_BIGCHAL(mgr, kOVSTATE_PAUSE_BIGCHAL);
+    if (type == kOVSTATE_PAUSE_FREERIDE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_FREERIDE(mgr, kOVSTATE_PAUSE_FREERIDE);
+    if (type == kOVSTATE_PAUSE_SPOKE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_SPOKE(mgr, kOVSTATE_PAUSE_SPOKE);
+    if (type == kOVSTATE_PAUSE_QUICKPLAY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_QUICKPLAY(mgr, kOVSTATE_PAUSE_QUICKPLAY);
+    if (type == kOVSTATE_PAUSE_ONLINE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_ONLINE(mgr, kOVSTATE_PAUSE_ONLINE);
+    if (type == kOVSTATE_PAUSE_OPTIONS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_OPTIONS(mgr, kOVSTATE_PAUSE_OPTIONS);
+    if (type == kOVSTATE_HEAT_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_HEAT_PREEVENT(mgr, kOVSTATE_HEAT_PREEVENT);
+    if (type == kOVSTATE_FREESTYLE_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_FREESTYLE_PREEVENT(mgr, kOVSTATE_FREESTYLE_PREEVENT);
+    if (type == kOVSTATE_HEAT_STANDINGS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_HEAT_STANDINGS(mgr, kOVSTATE_HEAT_STANDINGS);
+    if (type == kOVSTATE_FINAL_STANDINGS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_FINAL_STANDINGS(mgr, kOVSTATE_FINAL_STANDINGS);
+    if (type == kOVSTATE_RACE_FINISHOV)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_RACE_FINISHOV(mgr, kOVSTATE_RACE_FINISHOV);
+    if (type == kOVSTATE_BASSSP_QUAL_FINISHOV)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_BASSSP_QUAL_FINISHOV(mgr, kOVSTATE_BASSSP_QUAL_FINISHOV);
+    if (type == kOVSTATE_EMPTY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_EMPTY(mgr, kOVSTATE_EMPTY);
+    if (type == kOVSTATE_TOPTIMES)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_TOPTIMES(mgr, kOVSTATE_TOPTIMES);
+    if (type == kOVSTATE_REWARDS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_REWARDS(mgr, kOVSTATE_REWARDS);
+    if (type == kOVSTATE_REPLAY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_REPLAY(mgr, kOVSTATE_REPLAY);
+    if (type == kOVSTATE_SAVEREPLAY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_SAVEREPLAY(mgr, kOVSTATE_SAVEREPLAY);
+    if (type == kOVSTATE_SAVEOPTIONS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_SAVEOPTIONS(mgr, kOVSTATE_SAVEOPTIONS);
+    if (type == kOVSTATE_CHALLENGE_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_CHALLENGE_PREEVENT(mgr, kOVSTATE_CHALLENGE_PREEVENT);
+    if (type == kOVSTATE_MULTI_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_MULTI_PREEVENT(mgr, kOVSTATE_MULTI_PREEVENT);
+    if (type == kOVSTATE_PEAKCHAL_RESULTS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PEAKCHAL_RESULTS(mgr, kOVSTATE_PEAKCHAL_RESULTS);
+    if (type == kOVSTATE_RESTART)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_RESTART(mgr, kOVSTATE_RESTART);
+    if (type == kOVSTATE_QUIT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_QUIT(mgr, kOVSTATE_QUIT);
+    if (type == kOVSTATE_RESTARTCHALLENGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_RESTARTCHALLENGE(mgr, kOVSTATE_RESTARTCHALLENGE);
+    if (type == kOVSTATE_QUITCHALLENGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_QUITCHALLENGE(mgr, kOVSTATE_QUITCHALLENGE);
+    if (type == kOVSTATE_QUITCOMPETITION)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_QUITCOMPETITION(mgr, kOVSTATE_QUITCOMPETITION);
+    if (type == kOVSTATE_GIVEUP)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_GIVEUP(mgr, kOVSTATE_GIVEUP);
+    if (type == kOVSTATE_BIGCHALLENGE_START)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_BIGCHALLENGE_START(mgr, kOVSTATE_BIGCHALLENGE_START);
+    if (type == kOVSTATE_BIGCHALLENGE_FAIL)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_BIGCHALLENGE_FAIL(mgr, kOVSTATE_BIGCHALLENGE_FAIL);
+    if (type == kOVSTATE_ENTERLODGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_ENTERLODGE(mgr, kOVSTATE_ENTERLODGE);
+    if (type == kOVSTATE_MAP)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_MAP(mgr, kOVSTATE_MAP);
+    if (type == kOVSTATE_TRANSPORT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_TRANSPORT(mgr, kOVSTATE_TRANSPORT);
+    if (type == kOVSTATE_MESSAGECENTER)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_MESSAGECENTER(mgr, kOVSTATE_MESSAGECENTER);
+    if (type == kOVSTATE_TOURNAMENT_STANDINGS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_TOURNAMENT_STANDINGS(mgr, kOVSTATE_TOURNAMENT_STANDINGS);
+    if (type == kOVSTATE_PROFILE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PROFILE(mgr, 36, 42);
+    if (type == kOVSTATE_AUTOSAVE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_AUTOSAVE(mgr, 37);
+    if (type == kOVSTATE_SAVEPROMPT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_SAVEPROMPT(mgr, kOVSTATE_SAVEPROMPT);
+    if (type == kOVSTATE_PAUSE_ONLINE_ERROR)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_ONLINE_ERROR(mgr, kOVSTATE_PAUSE_ONLINE_ERROR);
+    if (type == kOVSTATE_PRIVATEMESSAGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PRIVATEMESSAGE(mgr, kOVSTATE_PRIVATEMESSAGE);
+#endif /* RETAIL_VTABLES */
 
     result->mAttrState = (result->mAttrState & ~0x3F00) | 0x100;
     mgr->mStateStack.pushSpecial(result, 0, 0);
@@ -803,6 +900,7 @@ extern "C" void cOVStateManager_triggerPopup(int type)
     cUIState* result = 0;
     cUIEngine* mgr = SSXApp->Game->UI;
     int cur = (int)cUIStateStack_getCurrentState(&mgr->mStateStack);
+#if RETAIL_VTABLES
     if (type == kOVSTATE_PAUSE_COMPETE) {
         cOVTemplate_PauseMenu* newOverlay = (cOVTemplate_PauseMenu*)((char*)operator new(276, str_cOVStateOverlay, 0, 0));
         cUIState_cUIState(newOverlay, mgr);
@@ -1226,6 +1324,88 @@ extern "C" void cOVStateManager_triggerPopup(int type)
         newOverlay->mRemovePDA = 0;
         result = newOverlay;
     }
+#else
+    if (type == kOVSTATE_PAUSE_COMPETE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_COMPETE(mgr, kOVSTATE_PAUSE_COMPETE);
+    if (type == kOVSTATE_PAUSE_BIGCHAL)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_BIGCHAL(mgr, kOVSTATE_PAUSE_BIGCHAL);
+    if (type == kOVSTATE_PAUSE_FREERIDE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_FREERIDE(mgr, kOVSTATE_PAUSE_FREERIDE);
+    if (type == kOVSTATE_PAUSE_SPOKE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_SPOKE(mgr, kOVSTATE_PAUSE_SPOKE);
+    if (type == kOVSTATE_PAUSE_QUICKPLAY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_QUICKPLAY(mgr, kOVSTATE_PAUSE_QUICKPLAY);
+    if (type == kOVSTATE_PAUSE_ONLINE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_ONLINE(mgr, kOVSTATE_PAUSE_ONLINE);
+    if (type == kOVSTATE_PAUSE_OPTIONS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_OPTIONS(mgr, kOVSTATE_PAUSE_OPTIONS);
+    if (type == kOVSTATE_HEAT_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_HEAT_PREEVENT(mgr, kOVSTATE_HEAT_PREEVENT);
+    if (type == kOVSTATE_FREESTYLE_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_FREESTYLE_PREEVENT(mgr, kOVSTATE_FREESTYLE_PREEVENT);
+    if (type == kOVSTATE_HEAT_STANDINGS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_HEAT_STANDINGS(mgr, kOVSTATE_HEAT_STANDINGS);
+    if (type == kOVSTATE_FINAL_STANDINGS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_FINAL_STANDINGS(mgr, kOVSTATE_FINAL_STANDINGS);
+    if (type == kOVSTATE_RACE_FINISHOV)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_RACE_FINISHOV(mgr, kOVSTATE_RACE_FINISHOV);
+    if (type == kOVSTATE_BASSSP_QUAL_FINISHOV)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_BASSSP_QUAL_FINISHOV(mgr, kOVSTATE_BASSSP_QUAL_FINISHOV);
+    if (type == kOVSTATE_EMPTY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_EMPTY(mgr, kOVSTATE_EMPTY);
+    if (type == kOVSTATE_TOPTIMES)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_TOPTIMES(mgr, kOVSTATE_TOPTIMES);
+    if (type == kOVSTATE_REWARDS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_REWARDS(mgr, kOVSTATE_REWARDS);
+    if (type == kOVSTATE_REPLAY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_REPLAY(mgr, kOVSTATE_REPLAY);
+    if (type == kOVSTATE_SAVEREPLAY)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_SAVEREPLAY(mgr, kOVSTATE_SAVEREPLAY);
+    if (type == kOVSTATE_SAVEOPTIONS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_SAVEOPTIONS(mgr, kOVSTATE_SAVEOPTIONS);
+    if (type == kOVSTATE_CHALLENGE_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_CHALLENGE_PREEVENT(mgr, kOVSTATE_CHALLENGE_PREEVENT);
+    if (type == kOVSTATE_MULTI_PREEVENT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_MULTI_PREEVENT(mgr, kOVSTATE_MULTI_PREEVENT);
+    if (type == kOVSTATE_PEAKCHAL_RESULTS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PEAKCHAL_RESULTS(mgr, kOVSTATE_PEAKCHAL_RESULTS);
+    if (type == kOVSTATE_RESTART)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_RESTART(mgr, kOVSTATE_RESTART);
+    if (type == kOVSTATE_QUIT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_QUIT(mgr, kOVSTATE_QUIT);
+    if (type == kOVSTATE_RESTARTCHALLENGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_RESTARTCHALLENGE(mgr, kOVSTATE_RESTARTCHALLENGE);
+    if (type == kOVSTATE_QUITCHALLENGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_QUITCHALLENGE(mgr, kOVSTATE_QUITCHALLENGE);
+    if (type == kOVSTATE_QUITCOMPETITION)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_QUITCOMPETITION(mgr, kOVSTATE_QUITCOMPETITION);
+    if (type == kOVSTATE_GIVEUP)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_GIVEUP(mgr, kOVSTATE_GIVEUP);
+    if (type == kOVSTATE_BIGCHALLENGE_START)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_BIGCHALLENGE_START(mgr, kOVSTATE_BIGCHALLENGE_START);
+    if (type == kOVSTATE_BIGCHALLENGE_FAIL)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_BIGCHALLENGE_FAIL(mgr, kOVSTATE_BIGCHALLENGE_FAIL);
+    if (type == kOVSTATE_ENTERLODGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_ENTERLODGE(mgr, kOVSTATE_ENTERLODGE);
+    if (type == kOVSTATE_MAP)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_MAP(mgr, kOVSTATE_MAP);
+    if (type == kOVSTATE_TRANSPORT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_TRANSPORT(mgr, kOVSTATE_TRANSPORT);
+    if (type == kOVSTATE_MESSAGECENTER)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_MESSAGECENTER(mgr, kOVSTATE_MESSAGECENTER);
+    if (type == kOVSTATE_TOURNAMENT_STANDINGS)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_TOURNAMENT_STANDINGS(mgr, kOVSTATE_TOURNAMENT_STANDINGS);
+    if (type == kOVSTATE_PROFILE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PROFILE(mgr, 36, 42);
+    if (type == kOVSTATE_AUTOSAVE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_AUTOSAVE(mgr, 37);
+    if (type == kOVSTATE_SAVEPROMPT)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_SAVEPROMPT(mgr, kOVSTATE_SAVEPROMPT);
+    if (type == kOVSTATE_PAUSE_ONLINE_ERROR)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PAUSE_ONLINE_ERROR(mgr, kOVSTATE_PAUSE_ONLINE_ERROR);
+    if (type == kOVSTATE_PRIVATEMESSAGE)
+        result = new (str_cOVStateOverlay, 0, 0) cOVState_PRIVATEMESSAGE(mgr, kOVSTATE_PRIVATEMESSAGE);
+#endif /* RETAIL_VTABLES */
 
     result->mpParentState = (cUIState*)cur;
     mgr->mStateStack.pushPopup(result);
@@ -1607,9 +1787,13 @@ extern "C" void cOVStateManager_addPDATemplate(void)
 {
     if (cOVStateManager_mpPDATemplate == 0) {
         cUIEngine* mgr = SSXApp->Game->UI;
+#if RETAIL_VTABLES
         cPDATemplate* pdaTemplate = (cPDATemplate*)cMemMan_alloc(72, str_PDATemplate, 0x100, 0);
         cUIState_cUIState(pdaTemplate, mgr);
         VPTR_OF(cListNode, pdaTemplate) = (void**)cPDATemplate_vtbl;
+#else
+        cPDATemplate* pdaTemplate = new (str_PDATemplate, 0x100, 0) cPDATemplate(mgr);
+#endif /* RETAIL_VTABLES */
         cOVStateManager_mpPDATemplate = pdaTemplate;
         cUIStateStack_pushExplicit(&mgr->mStateStack, pdaTemplate);
     }
@@ -2004,8 +2188,12 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
                 chk:
                 if (any) {
                     cUIEngine* ui = SSXApp->Game->UI;
+#if RETAIL_VTABLES
                     cUIState* st = (cUIState*)cOVState_AUTOSAVE_cOVState_AUTOSAVE(
                         cMemMan_alloc(564, str_Save_Profile, 0x100, 0), mpEngine, 1);
+#else
+                    cUIState* st = new (str_Save_Profile, 0x100, 0) cOVState_AUTOSAVE(mpEngine, 1);
+#endif /* RETAIL_VTABLES */
                     st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
                     ui->mStateStack.pushSpecial(st, 0, 0);
                 } else {
@@ -2050,10 +2238,14 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
             case 6: {
                 mRemovePDA = 0;
                 cUIEngine* ui = SSXApp->Game->UI;
+#if RETAIL_VTABLES
                 cUIState* st =
                     (cUIState*)cOVState_PROFILE_cOVState_PROFILE(cMemMan_alloc(636, str_Save_Profile, 0x100, 0),
                                                                  mpEngine, (unsigned char)mCurrentCtrl,
                                                                  0x18);
+#else
+                cUIState* st = new (str_Save_Profile, 0x100, 0) cOVState_PROFILE(mpEngine, mCurrentCtrl, 0x18);
+#endif /* RETAIL_VTABLES */
                 st->mAttrState = (st->mAttrState & ~0x3F00) | 0x100;
                 ui->mStateStack.pushSpecial(st, 0, 0);
                 break;

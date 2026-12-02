@@ -376,10 +376,14 @@ extern int cFEStateOptions_savePromptShownFlag;
  */
 void cFEStateOptions::saveOptionPrompt()
 {
+#if RETAIL_VTABLES
     cFEPopupOptionReset* savePopup = (cFEPopupOptionReset*)((char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0));
     cUIState_cUIState1(savePopup, mpEngine, this);
     VPTR_OF(cListNode, savePopup) = cFEPopupOptionReset_vtbl;
     savePopup->mAccept = 0;
+#else
+    cFEPopupOptionReset* savePopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+#endif /* RETAIL_VTABLES */
     cUIStateStack_pushPopup(&mpEngine->mStateStack, savePopup);
     cFEStateOptions_hudChangedFlag = 0;
     cFEStateOptions_savePromptShownFlag = 1;
@@ -783,27 +787,40 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
     cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 4);
     switch (event) {
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         char* popup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
         cUIState_cUIState1(popup, (char*)mpEngine, (this));
         *(void***)(popup + 8) = cFEPopupOptionReset_vtbl;
         ((cFEPopupOptionReset*)popup)->mAccept = 0;
+#else
+        cFEPopupOptionReset* popup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
         break;
     }
     case cUIState::kONNEXT:
         if (Is_189980(widget->mHashName, str_6)) {
+#if RETAIL_VTABLES
             char* popup = (char*)operator new(84, str_cFEPopupScreenPos, 0x100, 0);
             cUIState_cUIState1(popup, (char*)mpEngine, (this));
             *(void***)(popup + 8) = cFEPopupScreenPos_vtbl;
             ((cFEPopupScreenPos*)popup)->mY = 0;
             ((cFEPopupScreenPos*)popup)->mX = 0;
             ((cFEPopupScreenPos*)popup)->mAccept = 0;
+#else
+            cFEPopupScreenPos* popup = new (str_cFEPopupScreenPos, 0x100, 0) cFEPopupScreenPos(mpEngine, this);
+#endif /* RETAIL_VTABLES */
             cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
         } else if (Is_189980(widget->mHashName, str_7)) {
+#if RETAIL_VTABLES
             char* popup = (char*)operator new(76, str_cFEPopupVideoCalibration, 0x100, 0);
             cUIState_cUIState1(popup, (char*)mpEngine, (this));
             *(void***)(popup + 8) = cFEPopupVideoCalibration_vtbl;
             ((cUIState*)popup)->mHashName = cFEPopupVideoCalibration::kStateID;
+#else
+            cFEPopupVideoCalibration* popup =
+                new (str_cFEPopupVideoCalibration, 0x100, 0) cFEPopupVideoCalibration(mpEngine, this);
+#endif /* RETAIL_VTABLES */
             cUIStateStack_pushPopup(&mpEngine->mStateStack, popup);
         }
         break;
@@ -1225,10 +1242,14 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
     case cUIState::kONNEXT: // empty case; needed for the original compare-tree shape
         break;
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         char* resetPopup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
         cUIState_cUIState1(resetPopup, (char*)mpEngine, (this));
         *(void***)(resetPopup + 8) = cFEPopupOptionReset_vtbl;
         ((cFEPopupOptionReset*)resetPopup)->mAccept = 0;
+#else
+        cFEPopupOptionReset* resetPopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, resetPopup);
         break;
     }
@@ -1707,10 +1728,14 @@ void cFEStateOptionsHUD::onWidgetEvent(cUIThing* widget, unsigned int event)
     cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 4);
     switch (event) {
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         char* resetPopup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
         cUIState_cUIState1(resetPopup, mpEngine, ((char*)this));
         *(void***)(resetPopup + 8) = cFEPopupOptionReset_vtbl;
         *(char*)(resetPopup + 0x48) = 0;
+#else
+        cFEPopupOptionReset* resetPopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, resetPopup);
         break;
     }
@@ -2042,10 +2067,14 @@ void cFEStateOptionsController::onWidgetEvent(cUIThing* widget, unsigned int eve
     cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
     switch (event) {
     case cUIState::kONOPTION: {
+#if RETAIL_VTABLES
         char* resetPopup = (char*)operator new(76, str_cFEPopupOptionReset, 0x100, 0);
         cUIState_cUIState1(resetPopup, mpEngine, ((char*)this));
         *(void***)(resetPopup + 8) = cFEPopupOptionReset_vtbl;
         *(char*)(resetPopup + 0x48) = 0;
+#else
+        cFEPopupOptionReset* resetPopup = new (str_cFEPopupOptionReset, 0x100, 0) cFEPopupOptionReset(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&mpEngine->mStateStack, resetPopup);
         break;
     }
