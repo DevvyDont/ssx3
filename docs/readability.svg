@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="840" height="150" viewBox="0 0 840 150" role="img" aria-labelledby="t d">
 <title id="t">SSX 3 readability</title>
-<desc id="d">Mean readability 4.76 of 5 over 15,107 functions (2026-12-02). score 5: 12,401, score 4: 2,150, score 3: 359, score 2: 108, score 1: 7, score 0: 82. Criteria met: documented 100% · named variables 97% · real C++ function 95% · real types 92% · no magic numbers 95% · dual-form vtable sites 815.</desc>
+<desc id="d">Mean readability 4.76 of 5 over 15,107 functions (2026-12-02). score 5: 12,401, score 4: 2,150, score 3: 359, score 2: 108, score 1: 7, score 0: 82. Criteria met: documented 100% · named variables 97% · real C++ function 95% · real types 92% · no magic numbers 95% · dual-form vtable sites 824.</desc>
 <style>
   .surface { fill: #fcfcfb; } text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; fill: #0b0b0b; }
   .ink2 { fill: #52514e; } .muted { fill: #898781; } .track { fill: #c3c2b7; } .rule { stroke: #e1e0d9; stroke-width: 1; }
@@ -29,6 +29,6 @@
 <text x="743" y="82" font-size="12"><tspan>score 1</tspan><tspan class="muted num"> · 7</tspan></text>
 <rect class="track" x="20" y="94" width="12" height="12" rx="3"/>
 <text x="38" y="104" font-size="12"><tspan>score 0 or not matched</tspan><tspan class="muted num"> · 82</tspan></text>
-<text x="20" y="128" font-size="12" class="ink2">Criteria met: documented 100% · named variables 97% · real C++ function 95% · real types 92% · no magic numbers 95% · dual-form vtable sites 815</text>
+<text x="20" y="128" font-size="12" class="ink2">Criteria met: documented 100% · named variables 97% · real C++ function 95% · real types 92% · no magic numbers 95% · dual-form vtable sites 824</text>
 <text x="820" y="144" font-size="10" class="muted" text-anchor="end">updated 2026-12-02</text>
 </svg>
