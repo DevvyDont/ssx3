@@ -7,6 +7,7 @@
 #include "movie/videodriver.h"
 #include "movie/movieplayer.h"
 #include "render/ps2graphicsman.h"
+#include "render/2drender.h"
 #include "online/commchannel.h"
 #include "ealib/rcmpbase.h"
 #include "ealib/avplayer.h"
@@ -2402,33 +2403,12 @@ void SSX_VD_PS2_SINGLE_BUFFERD_SetScale(void* self, float f0, float f1);
 // PORT: the project names this cPS2GraphicsMan_setTextureFilter__FPv (one arg); this caller passes six.
 void cPS2GraphicsMan_setTextureFilter_6(void* ctx, int id, int a, int b, int c, int d) __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
 
-struct sVE_4410a {
-    short delta;
-    short index;
-    int (*fn)(void*, char*, char*, int, int, int, int, int, int, int, int, int);
-};
 // PORT: the unit declares cGraphicsMan_TheGraphicsMan with other types; view bound by asm label
 
 struct sVE_4410b {
     short delta;
     short index;
     unsigned int (*fn)(void*);
-};
-
-class cRend_4410 {
-public:
-    char pad[0x10D8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual unsigned int width();
-    virtual unsigned int height();
 };
 
 struct sTile_4410 {
@@ -2442,7 +2422,7 @@ struct sTile_4410 {
         w = 16;
         h = height;
         cPS2GraphicsMan* g = cGraphicsMan_TheGraphicsMan;
-        tex = ((sVE_4410a*)VPTR_OF(cGraphicsMan, g))[47].fn((char*)g + ((sVE_4410a*)VPTR_OF(cGraphicsMan, g))[47].delta, pixels, D_004A2EA8, w, h, 0, 0, 0, 0, 0, 0, -1);
+        tex = g->AddTexture1(pixels, D_004A2EA8, w, h, 0, 0, 0, 0, 0, 0, -1);
         cPS2GraphicsMan_setTextureFilter_6(g, tex, 0, 0, 0, 0);
     }
 };
@@ -2508,8 +2488,8 @@ SSX_VD_PS2_SINGLE_BUFFERD::SSX_VD_PS2_SINGLE_BUFFERD(RCMP_DECODER* framesDecoder
         }
     }
     (*(int*)&mpCurrentFrame) = 0;
-    float sw = (float)((cRend_4410*)m_pGrMan)->width();
-    float sh = (float)((cRend_4410*)m_pGrMan)->height() - fh;
+    float sw = (float)m_pGrMan->GetScreenWidth();
+    float sh = (float)m_pGrMan->GetScreenHeight() - fh;
     SSX_VD_PS2_SINGLE_BUFFERD::SetPosition((sw - fw) * 0.5f, sh * 0.5f, D_004A2EB0[0]);
     SSX_VD_PS2_SINGLE_BUFFERD::SetScale(1.0f, 1.0f);
     mDrawLayer = drawLayer;
@@ -2550,103 +2530,14 @@ SSX_VD_PS2_SINGLE_BUFFERD::~SSX_VD_PS2_SINGLE_BUFFERD()
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_drawTiles);
 #ifdef SKIP_ASM
-struct sVec4_2548D0 {
-    float v[4];
-    sVec4_2548D0() {}
-} __attribute__((aligned(16)));
 
-struct sVtx_2548D0 {
-    float u, v, q;
-    int pad;
-    int r, g, b, a;
-    sVec4_2548D0 pos;
-    sVtx_2548D0() {}
-};
-
-class cWorld_2548D0 {
-public:
-    char pad0[0xE84];
-    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
-    char pad1[0x10D8 - 0xE88];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual unsigned int GetScreenWidth();
-    virtual unsigned int GetScreenHeight();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual int IsRenderReady();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void SetViewportOrthographic(int a, int b, float x, float y, float w, float h, float zn, float zf);
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void SetView1(void* p);
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void v64();
-    virtual void v65();
-    virtual void v66();
-    virtual void v67();
-    virtual void v68();
-    virtual void v69();
-    virtual void v70();
-    virtual void RenderTriStrip(int n, void* verts, int flags);
-};
 
 extern t4Matrix t4mat_Identity;
 
 struct sMesh_2548D0 {
     int f0;
     int f4;
-    cWorld_2548D0* world;   // 0x8
+    cPS2GraphicsMan* world; // 0x8
     void* res;              // 0xC
     char* hdr;              // 0x10
     int** items;            // 0x14
@@ -2678,22 +2569,22 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* p) __asm__("SSX_V
 extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
 {
     sMesh_2548D0* self = (sMesh_2548D0*)videoDriver;
-    while (self->world->IsRenderReady() == 0) {
+    while (!self->world->IsRenderReady()) {
     }
     float w = (float)self->world->GetScreenWidth();
     float screenHeight = (float)self->world->GetScreenHeight();
-    self->world->SetViewportOrthographic(0, 0, 0.0f, 0.0f, w, screenHeight, 0.0f, 1.0f);
-    self->world->SetView1(&t4mat_Identity);
-    sDrawState* rs = self->world->top;
+    self->world->SetViewportOrthographic(0.0f, 0.0f, w, screenHeight, 0.0f, 1.0f, 0, 0);
+    self->world->SetView1(t4mat_Identity);
+    sDrawState* rs = self->world->m_pCurrentDrawState;
     rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x3E0) | ((self->mDrawLayer << 5) & 0x3E0);
-    sVtx_2548D0 quadVerts[4];
+    tBxVertex quadVerts[4];
     int i;
     for (i = 0; i < 4; i++) {
         quadVerts[i].a = 0x80;
         quadVerts[i].r = 0x80;
         quadVerts[i].g = 0x80;
         quadVerts[i].b = 0x80;
-        quadVerts[i].q = 1.0f;
+        quadVerts[i].one = 1.0f;
     }
     float cw = self->cw * 16.0f;
     float x0 = self->x + 0.5f;
@@ -2717,11 +2608,39 @@ extern "C" void SSX_VD_PS2_SINGLE_BUFFERD_drawTiles_impl(void* videoDriver)
                 float y = self->y + 0.5f + yoff;
                 float ch = (float)*wp * self->ch;
                 int id = *self->items[cell];
-                ((cWorld_2548D0*)cGraphicsMan_TheGraphicsMan)->top->m_textureState.m_texid[0] = id;
-                { sVec4_2548D0 cornerPos; cornerPos.v[0] = x0; cornerPos.v[1] = y; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[0].pos = cornerPos; }
-                { sVec4_2548D0 cornerPos; cornerPos.v[0] = x1; cornerPos.v[1] = y; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[1].pos = cornerPos; }
-                { sVec4_2548D0 cornerPos; cornerPos.v[0] = x0; cornerPos.v[1] = y + ch; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[2].pos = cornerPos; }
-                { sVec4_2548D0 cornerPos; cornerPos.v[0] = x1; cornerPos.v[1] = y + ch; cornerPos.v[2] = self->z; cornerPos.v[3] = 1.0f; quadVerts[3].pos = cornerPos; }
+                cGraphicsMan_TheGraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = id;
+                {
+                    t4Vector cornerPos;
+                    cornerPos.x = x0;
+                    cornerPos.y = y;
+                    cornerPos.z = self->z;
+                    cornerPos.w = 1.0f;
+                    quadVerts[0].p = cornerPos;
+                }
+                {
+                    t4Vector cornerPos;
+                    cornerPos.x = x1;
+                    cornerPos.y = y;
+                    cornerPos.z = self->z;
+                    cornerPos.w = 1.0f;
+                    quadVerts[1].p = cornerPos;
+                }
+                {
+                    t4Vector cornerPos;
+                    cornerPos.x = x0;
+                    cornerPos.y = y + ch;
+                    cornerPos.z = self->z;
+                    cornerPos.w = 1.0f;
+                    quadVerts[2].p = cornerPos;
+                }
+                {
+                    t4Vector cornerPos;
+                    cornerPos.x = x1;
+                    cornerPos.y = y + ch;
+                    cornerPos.z = self->z;
+                    cornerPos.w = 1.0f;
+                    quadVerts[3].p = cornerPos;
+                }
                 yoff += ch;
                 cell++;
                 wp++;

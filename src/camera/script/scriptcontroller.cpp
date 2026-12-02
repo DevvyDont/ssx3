@@ -209,28 +209,8 @@ void cScriptCameraController::addAlgorithm(void* algo)
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_update);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// The list nodes hold the algorithm as a cScrCamAlgoK2; reach cScriptAlgorithm_getScriptObj through this alias.
+// The list nodes hold the algorithm as a cCameraAlgorithm*; reach cScriptAlgorithm_getScriptObj through this alias.
 cScriptObjCamera* cScriptAlgorithm_getScriptObj_K2(void* self) __asm__("cScriptAlgorithm_getScriptObj__FPv");
-
-class cScrCamAlgoK2 {
-public:
-    char pad_0x00[0x10];
-    // vptr at 0x10
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void update();
-};
-
-struct sScrAlgoNodeK2 {
-    cScrCamAlgoK2* algo;    // 0x0
-    float t;                // 0x4
-    float pad_0x08;
-    float weight;           // 0xC
-    int pad_0x10;
-    sScrAlgoNodeK2* next;   // 0x14
-};
 
 /**
  * Updates the blend weight of each script camera algorithm and runs it.
@@ -240,17 +220,17 @@ struct sScrAlgoNodeK2 {
  */
 void cScriptCameraController::update()
 {
-    sScrAlgoNodeK2* n = *(sScrAlgoNodeK2**)AlgorithmList;
+    cCameraAlgoListNode* n = AlgorithmList->Head;
     while (n != 0) {
-        float progress = cScriptAlgorithm_getScriptObj_K2(n->algo)->mWeight;
+        float progress = cScriptAlgorithm_getScriptObj_K2(n->Algorithm)->mWeight;
         float progressSq = progress * progress;
         float smoothed = progressSq * 3.0f - progressSq * 2.0f * progress;
-        n->t = progress;
+        n->Weight = progress;
         if (smoothed > 1.0f)
             smoothed = 1.0f;
-        n->weight = smoothed;
-        n->algo->update();
-        n = n->next;
+        n->SmoothWeight = smoothed;
+        n->Algorithm->update();
+        n = n->Next;
     }
 }
 #endif
@@ -334,18 +314,6 @@ cScriptManualAlgorithm::cScriptManualAlgorithm()
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_snap);
 #ifdef SKIP_ASM
-class cScriptCtlVirt {
-public:
-    char pad[0x10];
-    // vptr lands at 0x10 (g++ 2.95 places it after the class's own data);
-    // slot N lives at vtable offset N*8 (delta at +0, function at +4)
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void update();
-};
-
 /**
  * Snaps the camera into place by running a full update at once.
  *
@@ -353,22 +321,13 @@ public:
  */
 void cScriptManualAlgorithm::snap(int)
 {
-    ((cScriptCtlVirt*)this)->update();
+    update();
 }
 #endif
 
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptManualAlgorithm_snapCurrent);
 #ifdef SKIP_ASM
-class cScriptCtlVirt2 {
-public:
-    char pad[0x10];
-    // vptr at 0x10; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void snap(int);
-};
-
 /**
  * Snaps the camera onto its current subject: calls the virtual snap() with subject 0.
  *
@@ -377,7 +336,7 @@ public:
  */
 void cScriptManualAlgorithm::snapCurrent()
 {
-    ((cScriptCtlVirt2*)this)->snap(0);
+    snap(0);
 }
 #endif
 
@@ -677,7 +636,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_snap);
  */
 void cScriptPointAlgorithm::snap(int)
 {
-    ((cScriptCtlVirt*)this)->update();
+    update();
 }
 #endif
 
@@ -692,7 +651,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptPointAlgorithm_snapCurrent)
  */
 void cScriptPointAlgorithm::snapCurrent()
 {
-    ((cScriptCtlVirt2*)this)->snap(0);
+    snap(0);
 }
 #endif
 
@@ -1000,7 +959,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_snap);
  */
 void cScriptTargetAlgorithm::snap(int)
 {
-    ((cScriptCtlVirt*)this)->update();
+    update();
 }
 #endif
 
@@ -1015,7 +974,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptTargetAlgorithm_snapCurrent
  */
 void cScriptTargetAlgorithm::snapCurrent()
 {
-    ((cScriptCtlVirt2*)this)->snap(0);
+    snap(0);
 }
 #endif
 
@@ -1616,7 +1575,7 @@ INCLUDE_ASM("camera/script/scriptcontroller", cScriptRelativeAlgorithm_snapCurre
  */
 void cScriptRelativeAlgorithm::snapCurrent()
 {
-    ((cScriptCtlVirt2*)this)->snap(0);
+    snap(0);
 }
 #endif
 

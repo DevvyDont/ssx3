@@ -214,17 +214,6 @@ void cManualCameraController::snap(int subjectID)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/cameracontroller", cManualCameraController_snapCurrent);
 #ifdef SKIP_ASM
-class cCamCtrlVObj {
-public:
-    char pad[0x10];
-    // vptr at 0x10 (g++ 2.95 places it after the class's own data)
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void snapCurrent();
-    virtual void update();
-};
-
 /**
  * Snaps the camera to its current subject: the base controller's snapCurrent, then the manual algorithm's.
  *
@@ -234,7 +223,7 @@ public:
 void cManualCameraController::snapCurrent()
 {
     cCameraController::snapCurrent();
-    ((cCamCtrlVObj*)ManualAlgo)->snapCurrent();
+    ManualAlgo->snapCurrent();
 }
 #endif
 
@@ -306,9 +295,7 @@ INCLUDE_ASM("camera/cameracontroller", cManualCameraController_update);
  */
 void cManualCameraController::update()
 {
-    void** algoList = (void**)AlgorithmList;
-    cCamCtrlVObj* obj = *(cCamCtrlVObj**)*algoList;
-    obj->update();
+    AlgorithmList->Head->Algorithm->update();
 }
 #endif
 

@@ -3019,10 +3019,15 @@ bool cWorldLine::Is2SidedTriInt(const t4Vector& vertA, const t4Vector& vertB, co
     float dp = Vec4Dot(this->dp, normal);
     if (dp < 0.0f) {
         // Written out: retail loads the IsTriInt slot before it negates the normal; g++'s real call negates first.
+#if RETAIL_VTABLES
         tIsTriIntSlot* vt = (tIsTriIntSlot*)VPTR_AT(this, WORLDINTERSECTTYPE_VPTR);
         const void* target = vthis(const_cast<cWorldLine*>(this), vt[4]);
         t4Vector n = Vec4ScaleNoClobber(normal, -1.0f);
         return vt[4].fn(target, vertA, vertB, vertC, n, ipos, inorm, hitParam);
+#else
+        t4Vector n = Vec4ScaleNoClobber(normal, -1.0f);
+        return IsTriInt(vertA, vertB, vertC, n, ipos, inorm, hitParam);
+#endif /* RETAIL_VTABLES */
     }
     return IsTriInt(vertA, vertB, vertC, normal, ipos, inorm, hitParam);
 }

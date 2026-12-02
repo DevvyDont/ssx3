@@ -483,6 +483,7 @@ void bxSphereTree::drawLeaves(int end, t4Vector* pos, int level, int off)
         }
     } else {
         cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
+#if RETAIL_VTABLES
         sVEntry<void(void*, float, void*, void*, int)>* vtable =
             (sVEntry<void(void*, float, void*, void*, int)>*)VPTR_OF(cGraphicsMan, w);
         sVEntry<void(void*, float, void*, void*, int)>* vt = &vtable[87]; // DrawSphere
@@ -494,6 +495,15 @@ void bxSphereTree::drawLeaves(int end, t4Vector* pos, int level, int off)
         color.z = 1.0f;
         color.w = 0.0f;
         vt->fn(thisp, boxSize, pos, &color, 4);
+#else
+        t4Vector color;
+        float boxSize = (treeInfo->levels)[level].radius * scale;
+        color.x = 1.0f;
+        color.y = 0.0f;
+        color.z = 1.0f;
+        color.w = 0.0f;
+        w->DrawSphere(pos, &color.x, boxSize, 4);
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif

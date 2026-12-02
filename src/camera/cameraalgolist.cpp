@@ -9,31 +9,6 @@ INCLUDE_ASM("camera/cameraalgolist", cCameraAlgoList_insert);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern char str_Algorithm_List_Node[];
 
-class cCamAlgoK2 {
-public:
-    char pad_0x00[0x10];
-    // vptr at 0x10
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual int snapCurrent();
-};
-
-struct sAlgoNodeK2 {
-    cCamAlgoK2* algo;   // 0x0
-    float weight;       // 0x4
-    float target;       // 0x8
-    int pad_0C;
-    sAlgoNodeK2* prev;  // 0x10
-    sAlgoNodeK2* next;  // 0x14
-    int owned;          // 0x18
-};
-
-struct sAlgoListK2 {
-    sAlgoNodeK2* head;
-    int count;
-};
-
 /**
  * Adds a camera algorithm to the front of an algorithm list with a target blend weight.
  *
@@ -46,26 +21,26 @@ struct sAlgoListK2 {
  * @param owned  nonzero if removing the node should also destroy the algorithm
  * @param w      target weight
  */
-extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCamAlgoK2* algo, int owned, float w)
+extern "C" void cCameraAlgoList_insert(cCameraAlgoList* list, cCameraAlgorithm* algo, int owned, float w)
 {
     algo->snapCurrent();
-    sAlgoNodeK2* n = (sAlgoNodeK2*)cMemMan_alloc(0x1C, str_Algorithm_List_Node, 0x20000000, 0);
-    n->owned = owned;
-    n->algo = algo;
-    n->prev = 0;
-    n->next = 0;
+    cCameraAlgoListNode* n = (cCameraAlgoListNode*)cMemMan_alloc(0x1C, str_Algorithm_List_Node, 0x20000000, 0);
+    n->m_deleteAlgorithmOnDestruction = owned;
+    n->Algorithm = algo;
+    n->Prev = 0;
+    n->Next = 0;
     if (w == 1.0f)
-        n->weight = 1.0f;
+        n->Weight = 1.0f;
     else
-        n->weight = 0.0f;
-    sAlgoNodeK2* oldHead = (sAlgoNodeK2*)list->Head;
-    n->target = w;
+        n->Weight = 0.0f;
+    cCameraAlgoListNode* oldHead = list->Head;
+    n->BlendRate = w;
     if (oldHead != 0)
-        oldHead->prev = n;
-    sAlgoNodeK2* old = (sAlgoNodeK2*)list->Head;
-    list->Head = (cCameraAlgoListNode*)n;
+        oldHead->Prev = n;
+    cCameraAlgoListNode* old = list->Head;
+    list->Head = n;
     list->Length++;
-    n->next = old;
+    n->Next = old;
 }
 #endif
 

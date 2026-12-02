@@ -6275,8 +6275,12 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_snapCurrent);
  */
 void cLookAtChaseAlgorithm::snapCurrent()
 {
+#if RETAIL_VTABLES
     sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
     vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
+#else
+    snap(Target->Rider->getAIIndex());
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -6794,24 +6798,12 @@ void cCameraAlgorithm::doRaceCamFinalPhase(int)
 //100%
 INCLUDE_ASM("camera/camera", cCameraAlgorithm_updateAlgorithm);
 #ifdef SKIP_ASM
-class cCameraAlgorithm_updateAlgorithm_cObj {
-public:
-    char pad[0x10];
-    // vptr lands at 0x10 (g++ 2.95 places it after the class's own data);
-    // slot N lives at vtable offset N*8 (delta at +0, function at +4)
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void update();
-};
-
 /**
  * Base updateAlgorithm: just calls the algorithm's update (virtual slot 5). On Tour's takes a bool ignoreCollisions.
  */
 void cCameraAlgorithm::updateAlgorithm(int)
 {
-    ((cCameraAlgorithm_updateAlgorithm_cObj*)this)->update();
+    update();
 }
 #endif
 

@@ -1208,10 +1208,13 @@ extern t4Vector t4vect_Zero_4888[] __asm__("t4vect_Zero");
 struct t4Vector;
 
 // 4x4 matrix with an empty ctor and a VU0 copy (through vf1..vf4).
-struct sWsMat_4888 {
-    t4Vector row[4];
+struct sWsMat_4888 : t4Matrix {
     sWsMat_4888() {}
     sWsMat_4888(const sWsMat_4888& s)
+    {
+        Mat4CopyVolatile(this, &s);
+    }
+    sWsMat_4888(const t4Matrix& s)
     {
         Mat4CopyVolatile(this, &s);
     }
@@ -1233,22 +1236,19 @@ struct sWsInstDef_4888 {
 
 
 // A triangle hit record (0x80 bytes; empty ctor).
-struct sWsHit_4888 {
-    t4Vector pos;       // 0x00
-    t4Vector nrm;       // 0x10
-    t4Vector Ivel;      // 0x20 (tIntersectInfo's [O] name, ai/rider.h)
-    t4Vector Iangvel;   // 0x30 (same)
-    float dist;         // 0x40
-    int type;           // 0x44
-    void* tri;          // 0x48
-    int id;             // 0x4C
-    void* inst;         // 0x50
-    void* obj;          // 0x54
-    int f58;            // 0x58
-    int bone;           // 0x5C
-    int pad60[8];
+struct sWsHit_4888 : tIntersectInfo {
     sWsHit_4888() {}
 } __attribute__((aligned(16)));
+
+// A mesh record's box corner (tf3Vector) as the t3Vector the intersection virtuals take.
+static inline t3Vector AsT3Vector_4888(const tf3Vector& v)
+{
+    t3Vector r;
+    r.x = v.m[0];
+    r.y = v.m[1];
+    r.z = v.m[2];
+    return r;
+}
 
 
 typedef int (*Query_4888)(void*, void*, void*, int, int);
@@ -1261,13 +1261,13 @@ typedef int (*Mesh_4888)(void*, void*, sWsHit_4888*, int);
 
 void* cWorld_getSphereTreeInfo_4888(void* self, void* a1) __asm__("cWorld_getSphereTreeInfo__FPvT0");
 void* cWorld_getPolyModelInfo_4888(void* self, void* a1) __asm__("cWorld_getPolyModelInfo__FPvT0");
-extern "C" void* tSphTreeList_getMeshTree(void* self, int a1);
+extern "C" bxSphereTree* tSphTreeList_getMeshTree(void* self, int a1);
 void* tPolyModelList_getMeshPolyModel_4888(void* self, int a1) __asm__("tPolyModelList_getMeshPolyModel__FPvi");
 // PORT: callers pass the hit capacity as a fifth argument the function never reads.
 extern "C" int cWorldIntersectType_IsMeshInt_cap(void* self, void* mesh, int flag, sWsHit_4888* out, int cap) __asm__("cWorldIntersectType_IsMeshInt");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix multiply, d = b * a).
-static inline void vu0MulMat_4888(sWsMat_4888* d, const sWsMat_4888* a, const sWsMat_4888* b)
+static inline void vu0MulMat_4888(sWsMat_4888* d, const t4Matrix* a, const sWsMat_4888* b)
 {
 #if EE_INLINE_ASM
     __asm__ __volatile__(
@@ -1340,7 +1340,7 @@ static inline void vu0CopyMat_4888(sWsMat_4888* d, const sWsMat_4888* s)
 }
 
 // PORT: PS2-only VU0 inline asm (vector * matrix, row-vector convention).
-static inline t4Vector vu0MtxMul_4888(const sWsMat_4888* m, const t4Vector& v)
+static inline t4Vector vu0MtxMul_4888(const t4Matrix* m, const t4Vector& v)
 {
 #if EE_INLINE_ASM
     t4Vector r;
@@ -1458,8 +1458,12 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
 {
     if (node->m_pActiveNode != 0) {
         if (node->m_pActiveNode->hasIntersect()) {
+#if RETAIL_VTABLES
             sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, node->m_pActiveNode));
             return ((Query_4888)vt2[39].fn)(vthis(node->m_pActiveNode, vt2[39]), intersectType, buf, cap, mode);
+#else
+            return node->m_pActiveNode->intersect(*intersectType, buf, cap, mode);
+#endif /* RETAIL_VTABLES */
         }
     }
     int type = ((sWsInstDef_4888*)node->m_pCollideRecord)->type;
@@ -1467,17 +1471,25 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
         return 0;
     cInstanceNode* obj = node->m_pActiveNode;
     sWsMat_4888 mats[24];
-    sWsMat_4888* pMat = &(*(sWsMat_4888*)&node->m_fmTransform);
+    const t4Matrix* pMat = &(*(sWsMat_4888*)&node->m_fmTransform);
     int useLocal = 1;
-    sWsMat_4888* boneMats = mats;
+    const t4Matrix* boneMats = mats;
     if (obj != 0) {
         if (obj->hasAnimMats()) {
             useLocal = 0;
+#if RETAIL_VTABLES
             sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, obj));
             boneMats = ((GetMat_4888)vt2[28].fn)(vthis(obj, vt2[28]), node);
+#else
+            boneMats = obj->getInstAnimMats(node);
+#endif /* RETAIL_VTABLES */
         } else {
+#if RETAIL_VTABLES
             sWsVtSlot* vt2 = ((sWsVtSlot*)VPTR_OF(cObjNode, obj));
             pMat = ((GetMat_4888)vt2[25].fn)(vthis(obj, vt2[25]), node);
+#else
+            pMat = obj->getRootTransform1(node);
+#endif /* RETAIL_VTABLES */
         }
     }
     tModelRecord* tbl = node->m_Model;
@@ -1489,7 +1501,7 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
     scl.z = instScale;
     scl.w = 1.0f;
     int n = 0;
-    sWsMat_4888* boneMat = boneMats;
+    const t4Matrix* boneMat = boneMats;
     for (int i = 0, k = 0; i < tbl->m_iNumMeshes; i++, bone++, boneMat++) {
         if (useLocal) {
             int parent = bone->m_iParentID;
@@ -1562,15 +1574,33 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
         sWsMat_4888 inv = *boneMat;
         InvertOrtho_4888(inv);
         int inum = 0;
-        void* tri = 0;
+        bxSphereTree* tri = 0;
+#if RETAIL_VTABLES
         ((SetXf_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[1].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[1]), 1.0f / node->m_fScale, &inv);
+#else
+        intersectType->Transform(inv, 1.0f / node->m_fScale);
+#endif /* RETAIL_VTABLES */
         if (type == CR_Box) {
+#if RETAIL_VTABLES
             inum = ((Tris_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[7].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[7]), ((char*)bone->m_Mesh), (char*)&bone->m_Mesh->m_fvMax, ii, 64);
+#else
+            inum = intersectType->IsBoxInt(AsT3Vector_4888(bone->m_Mesh->m_fvMin),
+                                           AsT3Vector_4888(bone->m_Mesh->m_fvMax), ii, 64);
+#endif /* RETAIL_VTABLES */
         } else {
+#if RETAIL_VTABLES
             if (((Hit_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[9].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[9]), ((char*)bone->m_Mesh), (char*)&bone->m_Mesh->m_fvMax)) {
+#else
+            if (intersectType->IsInBoxTransformed(AsT3Vector_4888(bone->m_Mesh->m_fvMin),
+                                                  AsT3Vector_4888(bone->m_Mesh->m_fvMax))) {
+#endif /* RETAIL_VTABLES */
                 if (type == CR_SphereTree) {
                     tri = tSphTreeList_getMeshTree(cWorld_getPolyModelInfo_4888(cWorld_m_pTheWorld, node), k);
+#if RETAIL_VTABLES
                     inum = ((Mesh_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[6].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[6]), tri, ii, 64);
+#else
+                    inum = intersectType->IsSphTreeInt(tri, ii, 64);
+#endif /* RETAIL_VTABLES */
                 } else {
                     inum = cWorldIntersectType_IsMeshInt_cap(intersectType, tPolyModelList_getMeshPolyModel_4888(cWorld_getSphereTreeInfo_4888(cWorld_m_pTheWorld, node), k),
                                              bone->m_Mesh->m_iFlags & 1, ii, 64);
@@ -1578,21 +1608,25 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
             }
             k++;
         }
+#if RETAIL_VTABLES
         ((Reset_4888)((sWsVtSlot*)VPTR_AT(intersectType, 80))[2].fn)(vthis(intersectType, ((sWsVtSlot*)VPTR_AT(intersectType, 80))[2]));
+#else
+        intersectType->UnTransform();
+#endif /* RETAIL_VTABLES */
         for (int j = 0; j < inum; j++) {
-            ii[j].nrm = vu0MtxMul_4888(boneMat, ii[j].nrm);
+            ii[j].Inorm = vu0MtxMul_4888(boneMat, ii[j].Inorm);
             buf[n] = ii[j];
-            buf[n].pos = vu0MtxMul_4888(boneMat, MulVec_4888(buf[n].pos, scl));
-            buf[n].type = 1;
-            buf[n].inst = node;
-            buf[n].bone = i;
-            buf[n].id = -1;
-            buf[n].tri = tri;
+            buf[n].Ipos = vu0MtxMul_4888(boneMat, MulVec_4888(buf[n].Ipos, scl));
+            buf[n].HitType = 1;
+            buf[n].Inst = node;
+            buf[n].Mesh = i;
+            buf[n].Stype = -1;
+            buf[n].SphTree = tri;
             buf[n].Ivel = *t4vect_Zero_4888;
             buf[n].Iangvel = *t4vect_Zero_4888;
-            buf[n].obj = 0;
+            buf[n].Patch = 0;
             if (GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id != eST_Undefined)
-                buf[n].id = GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id;
+                buf[n].Stype = GetPart_4888(((sWsInstDef_4888*)node->m_pCollideRecord), i)->id;
             n++;
         }
     }
@@ -5147,8 +5181,12 @@ bool cAnimObjectNode::updateNode()
     if (!AnimComplete) {
         return true;
     }
+#if RETAIL_VTABLES
     sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_AT(this, ANIMOBJECTNODE_VPTR);
     vt[34].fn(vthis(obj, vt[34]), 1);
+#else
+    obj->expire(1);
+#endif /* RETAIL_VTABLES */
     return false;
 }
 #endif
@@ -5847,21 +5885,13 @@ INCLUDE_ASM("intersect/worldsphtree", cBoostModifier_applyBoost);
 #include "replay/bxreplayframe.h"
 
 // Interface of a moving object (getVelocity / applyBoost at slots 2 and 4).
-class cWsMover {
-public:
-    virtual void v01();
-    virtual t4Vector* getVelocity();
-    virtual void v03();
-    virtual void applyBoost(t4Vector* v);
-};
-
 extern "C" float cObjectInterface_getUpdateTime();
 
 struct t4Vector;
 
 
 
-static inline void setVel_342A88(cWsMover* o, t4Vector* v)
+static inline void setVel_342A88(cBeing* o, t4Vector* v)
 {
     o->applyBoost(v);
 }
@@ -5883,7 +5913,7 @@ struct sSelf_342A88 {
  */
 void cBoostModifier::applyBoost(cBeing* pBeing)
 {
-    cWsMover* obj = (cWsMover*)pBeing;
+    cBeing* obj = pBeing;
     float speedDeficit = MaxSpeed - Vec4Dot(*obj->getVelocity(), Boost);
     if (speedDeficit > 0.0f) {
         cBoostModifierState* pl = (cBoostModifierState*)&Boost;

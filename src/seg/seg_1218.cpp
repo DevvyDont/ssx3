@@ -644,6 +644,8 @@ static inline sObj_13A8* lookup_13A8(unsigned int id)
     return 0;
 }
 
+static inline tInstanceRecord* GetInstanceResource(unsigned int id); // defined with cDangerMan_AddDangerElem
+
 /**
  * Updates the danger tracking: one rider's danger zones, the per-rider countdowns and the tracked danger elements.
  *
@@ -670,9 +672,13 @@ extern "C" void cDangerMan_Update(cDangerMan* self)
         sNode_13A8* pCurrDangerZone = ((sNode_13A8*)self->mpActiveList);
         int baseDangerZoneLevel = 0;
         do {
+#if RETAIL_VTABLES
             sVEntry<int(void*, sObj_13A8*)>* vt = *(sVEntry<int(void*, sObj_13A8*)>**)&VPTR_AT(pRider, sizeof(cRiderState));
             int (**pf)(void*, sObj_13A8*) = &vt[kRiderVt_isIntersecting].fn;
             if ((*pf)(vthis(sub, vt[kRiderVt_isIntersecting]), lookup_13A8(pCurrDangerZone->id))) {
+#else
+            if (pRider->isIntersecting(GetInstanceResource(pCurrDangerZone->id))) {
+#endif /* RETAIL_VTABLES */
                 if (baseDangerZoneLevel < pCurrDangerZone->val)
                     baseDangerZoneLevel = pCurrDangerZone->val;
             }
@@ -711,11 +717,20 @@ extern "C" void cDangerMan_Update(cDangerMan* self)
                     continue;
                 }
             }
+#if RETAIL_VTABLES
             cComp_13A8* pInstNode = lookup_13A8(pCurrElem->rID)->comp;
             if (pInstNode == 0 || pInstNode->IsDead()) {
+#else
+            cInstanceNode* pInstNode = GetInstanceResource(pCurrElem->rID)->m_pActiveNode;
+            if (pInstNode == 0 || pInstNode->isComplete()) {
+#endif /* RETAIL_VTABLES */
                 pCurrElem->state = cDangerMan::keDangerElemState_Dying;
             } else {
+#if RETAIL_VTABLES
                 t4Vector instPos = pInstNode->GetXform()->pos;
+#else
+                t4Vector instPos = pInstNode->getRootTransform()->row[3];
+#endif /* RETAIL_VTABLES */
                 pCurrElem->pos[0] = instPos.x;
                 pCurrElem->pos[1] = instPos.y;
                 pCurrElem->pos[2] = instPos.z;
@@ -4523,15 +4538,6 @@ void cRider::checkOpponentCollisions()
 INCLUDE_ASM("seg/seg_1218", cRider_doOpponentCollision);
 #ifdef SKIP_ASM
 
-class cAI_7E70 {
-public:
-    virtual void vm1();
-    virtual t4Vector* GetDir();
-    virtual void v1();
-    virtual void v2();
-    virtual t4Vector* GetPos();
-};
-
 int cRider_getControlState_7E70(void*) __asm__("cRider_getControlState__FPv");
 int cRider_getMotionState(void*);
 int AIrand();
@@ -4585,9 +4591,8 @@ void cRider::doOpponentCollision(cRider* other, t4Vector* n, int flag, float spe
         Vec4AddInPlaceSplitNoReorder(*(&mVelocity), imp);
         if (getMotionState() == MS_Air || (getMotionState() == MS_Wipeout
             && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
-            cAI_7E70* ai = (cAI_7E70*)(&VPTR_AT(this, sizeof(cRiderState)));
-            t4Vector* pos = ai->GetPos();
-            mAirPredictor->startLaunchIntoAir(*pos, *ai->GetDir(), TerminalVelocity);
+            t4Vector* pos = getPosition();
+            mAirPredictor->startLaunchIntoAir(*pos, *getVelocity(), TerminalVelocity);
             if (Vec4Dot(*n, Get_7E70((char*)&mMatrix.row[2])) * clampedSpeed > 0.0f)
                 absSpd = 0.0f;
         }
@@ -5260,20 +5265,6 @@ extern "C" void cComputer_getCruiseCmd(cObj_A960* self, tCruiseCmd* cruiseCmd)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_getPrewindCmd);
 #ifdef SKIP_ASM
-struct sRec_AA70 {
-    int type;
-    int flags;
-    float a;
-    float b;
-};
-
-class cTrack_AA70 {
-public:
-    char pad[0x34];
-    virtual int Query(sRec_AA70* buf, int max, float x, float y);
-};
-
-extern "C" t4Vector cPath_getPathPos_AA70(cTrack_AA70*, int, float) __asm__("cPath_getPathPos");
 extern "C" float cComputer_calcTurn_AA70(void*, t4Vector*) __asm__("cComputer_calcTurn");
 
 /**
@@ -5288,10 +5279,10 @@ extern "C" float cComputer_calcTurn_AA70(void*, t4Vector*) __asm__("cComputer_ca
  */
 void cComputer::getPrewindCmd(tPrewindCmd* cmd)
 {
-    sRec_AA70 buf[12];
+    tPathEventNode buf[12];
     cRider* rider = this;
-    cTrack_AA70* trk = (cTrack_AA70*)rider->AIPath;
-    int n = trk->Query(buf, 12, rider->PrevPathParam, rider->PathParam + 50.0f);
+    cAIPath* trk = rider->AIPath;
+    int n = trk->getEventsInRange(rider->PrevPathParam, rider->PathParam + 50.0f, buf, 12);
     const int kNoJumpEvent = -1; // sel: no jump event in range
     int sel = kNoJumpEvent;
     if (Vec4Length(mVelocity) < mDesiredSpeed - 138.88890075683594f)
@@ -5305,7 +5296,7 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
         return;
     }
     for (int i = 0; i < n; i++) {
-        if (buf[i].type == PE_Jump) {
+        if (buf[i].Type == PE_Jump) {
             sel = i;
             cmd->JumpHeld = 1;
             break;
@@ -5316,7 +5307,7 @@ void cComputer::getPrewindCmd(tPrewindCmd* cmd)
         cRider* riderBytes = this;
         t4Vector half = Vec4SubNoClobber(riderBytes->PathPos, riderBytes->mPosition);
         half = Vec4ScaleNoClobber(half, 0.5f);
-        t4Vector pos = cPath_getPathPos_AA70(trk, 0, buf[sel].b);
+        t4Vector pos = trk->getPathPos(0, buf[sel].ParamEnd);
         t4Vector toTarget = Vec4SubNoClobber(pos, half);
         cmd->PrewindTurn = (int)(cComputer_calcTurn_AA70(((char*)this), &toTarget) * 31.0f);
     }
