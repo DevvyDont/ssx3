@@ -31,7 +31,7 @@
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVStateTrophy_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern char str_34trophy[];
@@ -145,7 +145,7 @@ cHUDRadar::~cHUDRadar()
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cHUDRadar_init);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cHUDRadar_calcLayout(cHUDRadar* self, tRect* a, tRect* r);
 extern "C" int cUITextureBank_getElementByHashname(void* bank, int name);
 extern cFont* cHUDRadar_font;
@@ -1472,7 +1472,7 @@ extern "C" void resetRadarRiders(void)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -1577,7 +1577,7 @@ bool cOVState_PRIVATEMESSAGE::onGainTransition(int bFirstTime)
 //100%
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_addChatLine);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

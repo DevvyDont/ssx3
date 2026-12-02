@@ -26,6 +26,7 @@
 #include "render/graphicsman.h"
 #include "replay/bxreplayframe.h"
 #include "bx/bxstring.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("bx/seg_1BA100", bxLogPrint);
@@ -2006,8 +2007,6 @@ extern "C" int cWorldPainterLayer_getQuadTreeContents(int *layer) {
 INCLUDE_ASM("bx/seg_1BA100", func_002BAFB0);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// Placement new for constructing the key table in place.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 // 8-byte key: a byte id at offset 0, overlaid by the packed word id | (index << 8).
 struct sKey_AFB0 {

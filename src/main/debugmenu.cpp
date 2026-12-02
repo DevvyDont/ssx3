@@ -1,5 +1,6 @@
 #include "common.h"
 #include "main/debugmenu.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("main/debugmenu", cRenderTogglesMenu_cRenderTogglesMenu);
@@ -3763,7 +3764,6 @@ extern "C" void cAvalancheMenu__cAvalancheMenu(cAvalancheMenu* self, int flags)
 //100%
 INCLUDE_ASM("main/debugmenu", __sti__aivisualeffectsmenu_cpp);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV4_0CB0 {
     float x, y, z, w;

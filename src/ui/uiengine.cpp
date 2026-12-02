@@ -179,6 +179,7 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
     }
     char* data = (char*)tbl + found->offset;
     if (screen == 0) {
+#if RETAIL_VTABLES
         sUIScreenD4* newScreen = new (str_UIScreen, 0x100, 0) sUIScreenD4;
         newScreen->prev = newScreen;
         newScreen->next = newScreen;
@@ -195,6 +196,9 @@ void* cUIEngine::addScreenByHashName(cUIState* owner, unsigned int hash, void* s
         cList_cList(newScreen->rootGroupList);
         newScreen->mpState = ((void*)owner);
         screen = newScreen;
+#else
+        screen = new (str_UIScreen, 0x100, 0) cUIScreen(owner);
+#endif /* RETAIL_VTABLES */
     }
     cUIScreen_setData(screen, data);
     cUIState_addScreen(owner, screen);
@@ -1165,6 +1169,7 @@ extern tARGB gStaticColour;
  *
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" cUIListBox* cUIListBox_cUIListBox(cUIListBox* self)
 {
     cUIThing_cUIThing((self));
@@ -1184,6 +1189,28 @@ extern "C" cUIListBox* cUIListBox_cUIListBox(cUIListBox* self)
     (*(&self->mStaticColour)) = gStaticColour;
     return (self);
 }
+#else
+/**
+ * Constructs an empty list box: font 0 with a shadow, no unicode, callback or static colour; the 32 entries cleared
+ * (tListBoxEntry's constructor, then the whole array zeroed); no entries and the first one current; the static
+ * colour gStaticColour.
+ *
+ * @param pState  the screen (On Tour cUIScreen* pState)
+ * @param pParent  the parent widget (On Tour cUIThing* pParent)
+ */
+cUIListBox::cUIListBox(cUIScreen* pState, cUIThing* pParent) : cUIThing(pState, pParent)
+{
+    mAttrListBox.mFont = 0;
+    mAttrListBox.mShadow = 1;
+    mAttrListBox.mUnicode = 0;
+    mAttrListBox.mCallback = 0;
+    mAttrListBox.mStaticColour = 0;
+    mNumEntries = 0;
+    mCurrentEntry = 0;
+    memset(mpEntries, 0, sizeof(mpEntries));
+    mStaticColour = gStaticColour;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

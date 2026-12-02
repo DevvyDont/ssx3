@@ -112,7 +112,7 @@ cScreenPopup::~cScreenPopup()
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_popup[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -188,7 +188,7 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_onGainTransition);
 #ifdef SKIP_ASM
 struct cUIScreen;
 struct sColor_7738;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void cScreenPopup_SetTextObjectsAlpha(cScreenPopup* self, float t);
 extern "C" void cScreenPopup_initScreenPopup(cScreenPopup* self, cPopupInfo* p);
@@ -363,7 +363,7 @@ void cScreenPopup::SetTextObjectsAlpha(float fAlpha)
 //100%
 INCLUDE_ASM("fe/fepopup", cScreenPopup_FillObjectPointers);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_Menu0000[];
@@ -2367,7 +2367,7 @@ void cScreenPopup::increaseBoxSize(t3Vector* size, tRect* item)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/fepopup", cScreenPopup_createConfirmationPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cScreenPopup_cScreenPopup(cScreenPopup* mem, cUIEngine* engine, cUIState* owner);
 extern char str_Confirmation_Popup[];
@@ -2916,7 +2916,7 @@ void cBuyPopupInfo::clear()
 //100%
 INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuySongByCredit);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_OVRSong[];
 extern char str_kT_OVRCMNBuySongCredit[];
 
@@ -2947,7 +2947,7 @@ void cBuyPopupInfo::initBuySongByCredit(int song, int credit)
 //100%
 INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuySong);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_OVRSong[];
 extern char str_kT_16BuyMusicTrack[];
 
@@ -2983,7 +2983,7 @@ void cBuyPopupInfo::initBuySong(int songName, int cost, int money)
 INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuyReward);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_OVRCMNBuyItem[];
 extern char str_kT_OVRCMNPosterColon[];
 extern char str_kT_OVRCMNCardColon[];
@@ -3047,7 +3047,7 @@ extern "C" void cBuyPopupInfo_initBuyReward(int* desc, int kind, int rewardName,
 //100%
 INCLUDE_ASM("fe/fepopup", cBuyPopupInfo_initBuyBolt);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_CMNItemColon[];
 extern char str_kT_OVRCMNBuyItem[];
 
@@ -3111,7 +3111,7 @@ cUIStateBuyPopup::cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed ch
 //100%
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_139buy_popup[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -3147,7 +3147,7 @@ public:
     virtual void setStatic(int v);
     virtual void setVisible(int v);
 };
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 extern "C" char* getDollarString(int value);  // [O] char* getDollarString(int value)
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -3249,7 +3249,7 @@ int cUIStateBuyPopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsigned in
 //100%
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_yes[];
 
 /**
@@ -3276,7 +3276,7 @@ void cUIStateBuyPopup::onWidgetEvent(cUIThing* item, unsigned int event)
 //100%
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_initBuyTrick);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_OVRCMNUbertrick[];
 extern char str_kT_OVRCMNBuyThisUber[];
 
@@ -3309,7 +3309,7 @@ void cUIStateBuyPopup::initBuyTrick(int trick, int cost, int money)
 //100%
 INCLUDE_ASM("fe/fepopup", cUIStateBuyPopup_initBuyAttributes);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_OVRCMNBuyAttributesColon[];
 extern char str_empty_d[];
 
@@ -3421,7 +3421,7 @@ cKeyboardPopup::~cKeyboardPopup()
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Fullkeyboard[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -3496,7 +3496,7 @@ void cKeyboardPopup::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern int cFEStateNet_fePath;
 extern char str_HelpGroup[];
 extern char str_back_com[];
@@ -4327,7 +4327,7 @@ INCLUDE_ASM("fe/fepopup", cKeyboardPopup_pressKey);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" void memset(void* dst, int c, int n);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cKeyboardPopup_setIncludeKey(cKeyboardPopup* self, int i, int v, int mode);
 extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
@@ -4607,7 +4607,7 @@ void cKeyboardPopup::AddCharacterEdit()
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_updateEdit);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 struct sPwd_CCE98;
@@ -4829,7 +4829,7 @@ void cKeyboardPopup::setPasswordText(char* str)
 //100%
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic2);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_StaticValue[];
 struct cUIText;
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -4860,7 +4860,7 @@ void cKeyboardPopup::setStatic2(const char* str)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIText_setUnicodeString(cUIText* text, void* p);
 void cMemMan_free(void* ptr);
@@ -4903,7 +4903,7 @@ void cKeyboardPopup::setStatic(unsigned short* str)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_setStatic1);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_StaticValue[];
 
@@ -5069,7 +5069,7 @@ void cKeyboardPopup::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onGainTransition);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -5404,7 +5404,7 @@ void cKeyboardPopup::SetNameForKey(cUIText* text, int key)
 INCLUDE_ASM("fe/fepopup", cKeyboardPopup_onInputBegin);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" bool cKeyboardPopup_getObjName(cKeyboardPopup* self, int key, char* out, int a3);
 extern "C" void cKeyboardPopup_redrawScreen(cKeyboardPopup* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);

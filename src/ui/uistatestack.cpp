@@ -644,6 +644,7 @@ extern "C" void func_0039FB08(void *dst, void *src) {
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIThing_cUIThing);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 struct cUIThing_cUIThing_sVec3 {
     float x;
     float y;
@@ -701,6 +702,52 @@ extern "C" cUIThing* cUIThing_cUIThing(cUIThing* self, cUIScreen* pScreen, cUITh
     self->mSound[1] = 6;
     return (self);
 }
+#else
+extern t3Vector t3vect_Zero;
+
+/**
+ * Constructs the base UI widget object: the enabled / visible / active attribute bits set and the rest clear, the
+ * pivot top-left, the list node linked to itself, no animation, misc data or events, the colour (1, 1, 1, 1), the
+ * position, rotation and size zero and the scale 1, and the default sounds 4 and 6.
+ *
+ * @param pScreen  the screen that owns the widget (On Tour pScreen)
+ * @param pParent  the parent widget, or 0 (On Tour pParent)
+ */
+cUIThing::cUIThing(cUIScreen* pScreen, cUIThing* pParent)
+{
+    mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
+    mAttr.mWrap = false;
+    mAttr.mLayer = 0;
+    mAttr.mStatic = false;
+    mAttr.mFocused = false;
+    mAttr.mCached = false;
+    mAttr.mActive = true;
+    mAttr.mEnabled = true;
+    mAttr.mVisible = true;
+    mAttr.mPivot = kPivotTopLeft;
+    mpNext = this;
+    mpPrev = this;
+    mpAnim = 0;
+    mAnimPlaybackStatus = 0;
+    mMiscData = 0;
+    mColour.A = 1.0f;
+    mColour.R = 1.0f;
+    mColour.G = 1.0f;
+    mColour.B = 1.0f;
+    mAngle = t3vect_Zero;
+    mpParent = pParent;
+    mHashName = 0;
+    mpEvents = 0;
+    mPosition = t3vect_Zero;
+    mScale.x = 1.0f;
+    mScale.y = 1.0f;
+    mScale.z = 1.0f;
+    mpScreen = pScreen;
+    mSize = t3vect_Zero;
+    mSound[0] = 4;
+    mSound[1] = 6;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

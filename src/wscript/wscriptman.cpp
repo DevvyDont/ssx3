@@ -1797,7 +1797,7 @@ void* cProcessList::findProcess1(int id)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cProcessList_findProcess2);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Returns the process whose ID is the hash of @p name (GetHashValue32) in a process list

@@ -19,6 +19,7 @@
 #include "replay/bxreplayframe.h"
 #include "main/gameviewman.h"
 #include "camera/camera.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_getFrameData);
@@ -885,9 +886,6 @@ struct sAvFloatDef_7EF8 {
     sAvEnd_7EF8 end;    // 0x28
     sAvFloatDef_7EF8(float aMin = -1.0f, float aMax = -1.0f, float aSpeed = 30.0f) : id(0xFFFFFFFF), f04(1), dir(0), min(aMin), max(aMax), speed(aSpeed), speedVar(0), value(-1.0f), random(0), f24(1), end() {}
 };
-
-// PORT: placement new; builds the defaults record in place in its retail storage.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 extern sAvFloatDef_7EF8 tActiveAvalanche_update_data;
 extern char str_AnimObject_b[];

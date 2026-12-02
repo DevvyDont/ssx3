@@ -931,7 +931,7 @@ void cBENewPlayerInterface::setPlayerName(int playerIndex, const char* name)
 INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_getPlayerName);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
 extern "C" char* strcpy2(char* dst, unsigned short* src);
 extern char str_kT_MEMPlayerName[];

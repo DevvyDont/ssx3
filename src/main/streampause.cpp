@@ -4,6 +4,7 @@
 #include "main/game.h"
 #include "main/streampause.h"
 #include "bx/bxstring.h"
+#include "placementnew.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern const char str_GenericStreamPause[];
@@ -110,7 +111,6 @@ extern "C" void stlList_clear(void *self) {
 //100%
 INCLUDE_ASM("main/streampause", func_00242EB8);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV4_2EB8 {
     float x, y, z, w;

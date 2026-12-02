@@ -3089,7 +3089,7 @@ void cGameComm::sendChat(const char* message)
 //100%
 INCLUDE_ASM("seg/seg_156860", cGameComm_updateMessageDisplay);
 #ifdef SKIP_ASM
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
 extern "C" void strcpy1(char* dst, const char* src);
 extern char str_hud_d[];

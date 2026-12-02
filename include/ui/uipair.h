@@ -59,6 +59,10 @@ struct cUIPair : public cUIThing {
     void destroyPair() __asm__("cUIPair_destroyPair");
     cUIPair(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIPair_cUIPair");
     void* cUIPair1() __asm__("cUIPair_cUIPair1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIPair_cUIPair1.
+    cUIPair();
+#endif
     cUIThing* getEntry() __asm__("cUIPair_getEntry");
     void setEntry(cUIThing* obj) __asm__("cUIPair_setEntry");
     cUIThing* getWidget() __asm__("cUIPair_getWidget");

@@ -39,7 +39,7 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENew
 
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" int cBENewPlayerInterface_isPeakLocked(void* self, int a, int b, int peak);
 int cBELibrary_getRiderIndex(int rider);
@@ -143,7 +143,7 @@ cFEStateMountainRoom::~cFEStateMountainRoom()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -211,7 +211,7 @@ void cFEStateMountainRoom::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
@@ -472,7 +472,7 @@ int cFEStateMountainRoom::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned
 INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cUIStateStack_push_MR(void* list, void* item) __asm__("cUIStateStack_push");
@@ -811,7 +811,7 @@ cFEStatePeakRoom::cFEStatePeakRoom(cUIEngine* engine, signed char userNum, int p
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern char str_126peakroom[];
@@ -833,7 +833,7 @@ void cFEStatePeakRoom::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cBE_getBE();
@@ -1069,7 +1069,7 @@ int cFEStatePeakRoom::onWidgetMenu(cUIMenu* item, unsigned int key, unsigned int
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -1115,7 +1115,7 @@ void cFEStatePeakRoom::updateHelpText(int index)
 //100%
 INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_updateMedalsList);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv_3F80(void* be, int kind) __asm__("cBE_getInterface__Fv");

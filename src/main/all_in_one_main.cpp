@@ -5184,7 +5184,7 @@ cFEPopupOptionReset::~cFEPopupOptionReset()
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onCreateScreen);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIScreen* cUIEngine_addScreenByHashName_EA20(cUIEngine* engine, void* state, int hashName, int flags)
     __asm__("cUIEngine_addScreenByHashName");
 extern "C" void cUIScreen_playFrame_EA20(cUIScreen* screen, int frame, int flags) __asm__("cUIScreen_playFrame");
@@ -5237,7 +5237,7 @@ int cFEPopupOptionReset::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFEPopupOptionReset_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" void cUIStateStack_pop(cUIStateStack* stack, int count);
 extern char str_yes[];
 extern char str_no[];

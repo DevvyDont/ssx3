@@ -2517,7 +2517,7 @@ public:
     virtual int handleEvent(int a, int b);
 };
 
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_hud_f[];
 extern "C" float cSSXAudio_GetCurrAppliedVolume(void* self, int a, int b);
 extern "C" cUiObj_F478* cUIStateStack_findState(void* list, int hash);

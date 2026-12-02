@@ -17,7 +17,7 @@
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -60,7 +60,7 @@ void cFEStateCredits::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatecredits", cFEStateCredits_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUITextScroll_addUnicodeStringByID(void* self, int id);
 extern "C" void cFEState_onGainFocus(cFEState* self, cUIState* a1);
@@ -406,7 +406,7 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
 INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
 #ifdef SKIP_ASM
 struct cList;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Menu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -444,7 +444,7 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
 #ifdef SKIP_ASM
 struct cList;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Menu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cFEFlowState_setValue(void* self, int a1, int a2);

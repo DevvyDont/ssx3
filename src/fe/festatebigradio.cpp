@@ -20,7 +20,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -258,7 +258,7 @@ struct cUIScreen;
 
 struct cUIScreen_3338;
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" void* cBE_getBE();
 
@@ -342,7 +342,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onGainFocus);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_wait_1[];
 extern char str_wait_2[];
@@ -393,7 +393,7 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -474,7 +474,7 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern int cFEStateNet_fePath;
 extern void* cSetupMan_mSetupMan;
 extern "C" void cBraggingRightsMenu_setMenuItemColor(void* p);
@@ -587,7 +587,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP65BraggingRights[];
 extern char str_kT_HELP65BraggingRightsMessage[];
 extern char str_kT_HELP65BraggingRightsMessage2[];
@@ -757,7 +757,7 @@ int cFEStateBraggingRights::getBEData(int chan, int kind)
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_updateConfirmedState);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_wait_1[];
 extern char str_wait_2[];

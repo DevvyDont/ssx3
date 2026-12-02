@@ -35,7 +35,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int cBELibrary_getRiderIndex(int index);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
 extern "C" void cFERiderManager_setHumanCharacter(void* mgr, int idx, int ch, int a3);
@@ -247,7 +247,7 @@ cFEStateCharEquip::~cFEStateCharEquip()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
@@ -376,7 +376,7 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onWidgetCreate);
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern const int kBolt_None_eate __asm__("kBolt_None");
 
@@ -581,7 +581,7 @@ void cFEStateCharEquip::onPopupEvent(cUIState* widget, unsigned int msg)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onUpdate);
 #ifdef SKIP_ASM
 struct cList;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_onUpdate(void* self);
 extern "C" bool cFEBoltFileManager_isFileLoaded(cFEBoltFileManager* self, int a1, int a2);
@@ -959,7 +959,7 @@ void cFEStateCharEquip::updateIconTexturesLoad()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_initInventoryPreview);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_CMNEquipGear[];
 
 
@@ -996,7 +996,7 @@ void cFEStateCharEquip::initInventoryPreview()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_initStorePreview);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_CMNBuyGear[];
 
 
@@ -1031,7 +1031,7 @@ void cFEStateCharEquip::initStorePreview()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_switchEquipMode);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 extern "C" void cFEStateCharEquip_updateHeading(cFEStateCharEquip* self, int id);
 extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
@@ -1237,7 +1237,7 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHelpText);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
@@ -1867,7 +1867,7 @@ int cFEStateCharEquip::drawStoreRows()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_redrawRows);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" int cFEStateCharEquip_drawInventoryRows(cFEStateCharEquip* self);
 extern "C" int cFEStateCharEquip_drawStoreRows(cFEStateCharEquip* self);
@@ -2020,7 +2020,7 @@ void cFEStateCharEquip::drawInventoryRow(int i)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_drawStoreRow);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Draws store row @p i: the item's name and a green (mpGreenDollarSignElem) or red (mpRedDollarSignElem) dollar sign
@@ -2089,7 +2089,7 @@ void cFEStateCharEquip::updateBankWidget()
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHeading);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);

@@ -12,7 +12,7 @@
 INCLUDE_ASM("seg/seg_CF758", setChallengeName);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_CE758(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");

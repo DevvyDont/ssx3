@@ -2627,7 +2627,7 @@ extern "C" void cSSXAudio_PauseAudio(void* snd);
 extern "C" void cSSXAudio_PlayPauseSound(void* snd);
 extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" void cPlaybackMan_update(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern void* PadCache;
 extern void* cWScriptMan_TheWScriptMan;
 // Pending script pause request; 0xFFFFFFFF = none (the store is lui/ori, so the global is unsigned).
@@ -2966,7 +2966,7 @@ void* cFEStateProgressive__cFEStateProgressive(void* self)
 INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -3096,7 +3096,7 @@ cGameLoadState::~cGameLoadState()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -3216,7 +3216,7 @@ cGameLoadStateOutLodge::~cGameLoadStateOutLodge()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cGameLoadStateOutLodge_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern char str_118loadoutlodge[];

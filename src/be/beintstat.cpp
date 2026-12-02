@@ -546,7 +546,7 @@ extern "C" void* strcpy2(char* buf, int id);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cBEProfileLib_init(void* p, int v);
 extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 cBENewPlayerInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 cBEBAGTInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
 extern char str_kT_MEMPlayerName[];

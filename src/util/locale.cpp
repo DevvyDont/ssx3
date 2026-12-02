@@ -403,7 +403,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_checkbox[];
 extern char str_empty_box[];
 
@@ -451,7 +451,7 @@ cFEStateAudioOptions::cFEStateAudioOptions(cUIEngine* engine, signed char idx, i
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_hud[];
 extern char str_142audio_pda[];
 extern char str_140audio[];
@@ -523,7 +523,7 @@ void cFEStateAudioOptions::onCreateScreen()
 //100%
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onDestroyScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_hud[];
 
 class cFEStateAudioOptions_onDestroyScreen_cObj {

@@ -19,7 +19,7 @@
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -83,7 +83,7 @@ void cFELoadHintState::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadHintState_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_pct[];
 extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -137,7 +137,7 @@ cFELoadState::~cFELoadState()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -179,7 +179,7 @@ void cFELoadState::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_pct[];
 extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -247,7 +247,7 @@ cFELoadStateInLodge::~cFELoadStateInLodge()
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadStateInLodge_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_117loadinlodge[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -280,7 +280,7 @@ void cFELoadStateInLodge::onWidgetCreate(cUIThing*)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadStateInLodge_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_pct[];
 extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -426,7 +426,7 @@ void* cUIStateDisplayModePopup__cUIStateDisplayModePopup(void* self)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -495,7 +495,7 @@ extern "C" void cUIStateDisplayModePopup_onCreateScreen(cUIStateDisplayModePopup
 //100%
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -550,7 +550,7 @@ extern "C" void cUIStateDisplayModePopup_onUpdate(cUIStateDisplayModePopup* self
 //100%
 INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateMemCard_cFEStateMemCard1(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* list, void* item);
@@ -916,7 +916,7 @@ template <class F> struct sVEntry_6CF8 {
     F* fn;
 };
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -1098,7 +1098,7 @@ INCLUDE_ASM("fe/festateloadhint", cFELoadState_InitwidgetMultiP);
 // Declarations shared by the functions of this unit.
 struct cUIText;
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -1303,7 +1303,7 @@ void cFELoadState::InitwidgetMultiP(char player)
 //100%
 INCLUDE_ASM("fe/festateloadhint", cFELoadState_widgetCreateQP);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

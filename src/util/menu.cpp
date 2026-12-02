@@ -21,6 +21,7 @@
 #include "ai/rider.h"
 #include "camera/camera.h"
 #include "bx/bxstring.h"
+#include "placementnew.h"
 
 extern void* cMenuItem_vtbl[16];
 
@@ -4074,6 +4075,7 @@ struct sMenuSlot_F7E8 {
  */
 void* cExpandMenuItem::cExpandMenuItem1()
 {
+#if RETAIL_VTABLES
     cMenuItem_cMenuItem_id(this, -1);
     Title = 0;
     VPTR_OF(cMenuItem, this) = cExpandMenuItem_vtbl;
@@ -4082,6 +4084,9 @@ void* cExpandMenuItem::cExpandMenuItem1()
     new ((char*)&ExpandMenu.Items[0]) sMenuSlot_F7E8[70];
     ExpandMenu.Item = this;
     return ((void*)this);
+#else
+    return new (this) cExpandMenuItem(-1, 0);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -4105,6 +4110,7 @@ extern void* cExpandMenuItemMenu_vtbl[];
  * @param title  the title item shown as the inner menu's first row, or 0
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" void* cExpandMenuItem_cExpandMenuItem(cExpandMenuItem* self, int id, cMenuItem* title)
 {
     cMenuItem_cMenuItem_id(self, id);
@@ -4120,6 +4126,22 @@ extern "C" void* cExpandMenuItem_cExpandMenuItem(cExpandMenuItem* self, int id, 
     }
     return ((void*)self);
 }
+#else
+/**
+ * Constructs an expandable menu item: the item with @p id and @p title, its sub-menu (a cExpandMenuItemMenu that
+ * points back at the item) and its 70 row rects; the title, when there is one, becomes the sub-menu's first item.
+ *
+ * @param id  the item's id
+ * @param title  the title item, or 0
+ */
+cExpandMenuItem::cExpandMenuItem(int id, cMenuItem* title) : cMenuItem(id), Title(title)
+{
+    ExpandMenu.Item = this;
+    if (Title != 0) {
+        addItem(Title, -1);
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

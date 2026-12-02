@@ -39,7 +39,7 @@
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_18options[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -66,7 +66,7 @@ void cFEStateOptions::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_1_c[];
 extern char str_2[];
 extern char str_3[];
@@ -111,7 +111,7 @@ void cFEStateOptions::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* self, int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -247,7 +247,7 @@ bool cFEStateOptions::onInputBegin(cUIInput* pInput)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cList_getByIndex(void* list, int index);
 extern char str_8[];
 
@@ -290,7 +290,7 @@ int cFEStateOptions::onWidgetMenu(cUIMenu* menu, unsigned int key, unsigned int 
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 extern char str_reset_text[];
@@ -413,7 +413,7 @@ cFEStateOptionsGame::cFEStateOptionsGame(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsGame_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -579,7 +579,7 @@ void cFEStateOptionsGame::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsGame_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBEOptionInterface_defaultGame(void* iface);
@@ -701,7 +701,7 @@ int cFEStateOptionsGame::onWidgetPair(cUIPair* pair, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsGame_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
@@ -854,7 +854,7 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsGame_updateWidget);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -960,7 +960,7 @@ cFEStateOptionsSound::cFEStateOptionsSound(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSound_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -1006,7 +1006,7 @@ void cFEStateOptionsSound::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSound_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBEOptionInterface_defaultSound(void* iface);
@@ -1142,7 +1142,7 @@ int cFEStateOptionsSound::onWidgetPair(cUIPair* pair, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSound_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
@@ -1287,7 +1287,7 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSound_updateWidget);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -1556,7 +1556,7 @@ cFEStateOptionsHUD::cFEStateOptionsHUD(cUIEngine* engine) : cFEState(engine)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_21hud_opt[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -1595,7 +1595,7 @@ void cFEStateOptionsHUD::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsHUD_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_111resetopts[];
 extern int cFEStateOptions_hudChangedFlag;
 extern "C" void* cBE_getBE();
@@ -1911,7 +1911,7 @@ void cFEStateOptionsController::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -1989,7 +1989,7 @@ void cFEStateOptionsController::onPopupEvent(cUIState* obj, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -2160,7 +2160,7 @@ int cFEStateOptionsController::onWidgetPair(cUIPair* pair, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_updateWidget);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
@@ -2217,7 +2217,7 @@ void cFEStateOptionsController::updateWidget()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_displayPadConfig);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char* cFEStateOptionsController_defaultPadPicName;
 extern char* cFEStateOptionsController_proPadPicName;
@@ -2355,7 +2355,7 @@ cFEStateOptionsSaveLoad::cFEStateOptionsSaveLoad(cUIEngine* engine) : cFEState(e
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_25saveload[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -2377,7 +2377,7 @@ void cFEStateOptionsSaveLoad::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_1saveoptions[];
 extern char str_2loadoptions[];
 extern char str_3loadreplay[];
@@ -2416,7 +2416,7 @@ void cFEStateOptionsSaveLoad::onWidgetCreate(cUIThing* widget)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsSaveLoad_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 extern int gInLodge;
@@ -2653,7 +2653,7 @@ cFEStateOptionsDeviceSelect::cFEStateOptionsDeviceSelect(cUIEngine* engine, int 
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -2928,7 +2928,7 @@ void cFEStateOptionsDeviceSelect::onWidgetEvent(cUIThing* widget, unsigned int e
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_hideActionButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_ps2x[];
 extern char str_btext3[];
@@ -2966,7 +2966,7 @@ void cFEStateOptionsDeviceSelect::hideActionButtons(bool on)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_hideDeleteButton);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_btext5[];
 extern char str_ps2sq[];
@@ -2992,7 +2992,7 @@ void cFEStateOptionsDeviceSelect::hideDeleteButton(bool on)
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_hideMainButton);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_btext3[];
 extern char str_btext3a[];
@@ -3067,7 +3067,7 @@ void cFEStateOptionsDeviceSelect::updateDone()
 //100%
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsDeviceSelect_displayStatus);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_GetDeviceDisplayString(void* mgr, int dev, unsigned short* buf, int n);

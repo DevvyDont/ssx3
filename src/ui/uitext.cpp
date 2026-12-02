@@ -532,6 +532,7 @@ extern void* cUITextScroll_vtbl[];
  * @param pParent  the parent object (On Tour cUIThing* pParent)
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" void* cUITextScroll_cUITextScroll(cUITextScroll* self, int pState, int pParent)
 {
     cUIThing_cUIThing(self, pState, pParent);
@@ -548,6 +549,30 @@ extern "C" void* cUITextScroll_cUITextScroll(cUITextScroll* self, int pState, in
     self->setInputMap(0);
     return ((void*)self);
 }
+#else
+/**
+ * Constructs an empty text scroll: chat-window mode, shadow, unicode and static colour clear (the font is kept), an
+ * empty line list, no scroll bar, line offsets or string, the first line selected, and the default input map.
+ *
+ * @param pState  the screen (On Tour cUIScreen* pState)
+ * @param pParent  the parent widget (On Tour cUIThing* pParent)
+ */
+cUITextScroll::cUITextScroll(cUIScreen* pState, cUIThing* pParent) : cUIThing(pState, pParent)
+{
+    mAttrTextScroll.mMode = 0;
+    mAttrTextScroll.mShadow = 0;
+    mAttrTextScroll.mUnicode = 0;
+    mAttrTextScroll.mStaticColour = 0;
+    mpScrollBar = 0;
+    mpLineOffset = 0;
+    mStringID = 0;
+    mSelectedIndex = 0;
+    mLinesOffset = 0;
+    mLineSize = 0;
+    mPixelOffset = 0.0f;
+    setInputMap(0);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1729,6 +1754,7 @@ struct cUIVector_cUIVector_s {
  * @param pParent  the parent object (On Tour cUIThing* pParent)
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" cUIVector_cUIVector_s* cUIVector_cUIVector(cUIVector* self, int pScreen, int pParent)
 {
     cUIThing_cUIThing(((cUIVector_cUIVector_s*)self), pScreen, pParent);
@@ -1744,6 +1770,27 @@ extern "C" cUIVector_cUIVector_s* cUIVector_cUIVector(cUIVector* self, int pScre
     self->mpVertices = 0;
     return ((cUIVector_cUIVector_s*)self);
 }
+#else
+/**
+ * Constructs an empty vector shape: mFill, mLoop and mNumVertices clear and no triangle, colour, position,
+ * render-position, UV or vertex arrays.
+ *
+ * @param pScreen  the screen (On Tour cUIScreen* pScreen)
+ * @param pParent  the parent widget (On Tour cUIThing* pParent)
+ */
+cUIVector::cUIVector(cUIScreen* pScreen, cUIThing* pParent) : cUIThing(pScreen, pParent)
+{
+    mAttrVector.mFill = 0;
+    mAttrVector.mLoop = 0;
+    mAttrVector.mNumVertices = 0;
+    mpTriangles = 0;
+    mpVertexColour = 0;
+    mpVertexPosition = 0;
+    mpVertexPositionRender = 0;
+    mpUV = 0;
+    mpVertices = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

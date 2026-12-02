@@ -10,6 +10,7 @@
 #include "online/commchannel.h"
 #include "ealib/rcmpbase.h"
 #include "ealib/avplayer.h"
+#include "placementnew.h"
 //100%
 INCLUDE_ASM("mem/memstd", MEMCLASS_create);
 #ifdef SKIP_ASM
@@ -2207,7 +2208,6 @@ extern "C" int func_00253B18(int value, ...)
 //100%
 INCLUDE_ASM("mem/memstd", func_00253B58);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV4_3B58 {
     float x, y, z, w;

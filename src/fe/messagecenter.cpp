@@ -17,7 +17,7 @@
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int USTR_length(unsigned short* s);
@@ -597,7 +597,7 @@ void cFEStateRequestLine::updatePlayListArrows()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCurrentlyPlaying);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int USTR_length(unsigned short* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);
@@ -675,7 +675,7 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updatePlayListCounter);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int USTR_length(unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
@@ -715,7 +715,7 @@ void cFEStateRequestLine::updatePlayListCounter()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -783,7 +783,7 @@ void cFEStateRequestLine::updateHelpText(int idx)
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -943,7 +943,7 @@ void cFEStateRequestLine::updateFreeSongMarkers()
 //100%
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateHilightedSongInfo);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int USTR_length(unsigned short* s);
 extern "C" int strlen(const char* s);
 void cMemMan_free(void* p);

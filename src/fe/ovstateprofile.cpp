@@ -20,7 +20,7 @@
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVStateManager_addPDATemplate();
@@ -77,7 +77,7 @@ void cOVState_PROFILE::displayStatus()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOff);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cOVState_PROFILE_displayOn(cOVState_PROFILE* self);
 extern "C" void* cSSXApp_getMCManager(void* app);
@@ -121,7 +121,7 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_displayOn);
 
 
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cFEMemCard_callbackDisplayNoCards();
@@ -233,7 +233,7 @@ void cOVState_PROFILE::displayOn()
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideActionButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_ps2x_b[];
 extern char str_x_save[];
@@ -278,7 +278,7 @@ void cOVState_PROFILE::hideActionButtons(bool show)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideDeleteButton);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_delete_text[];
 extern char str_ps2sq_b[];
@@ -303,7 +303,7 @@ void cOVState_PROFILE::hideDeleteButton(bool on)
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_hideMainButton);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_ps2x_b[];
 extern char str_x_save[];
@@ -411,7 +411,7 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_onWidgetEvent);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -624,7 +624,7 @@ cOVState_AUTOSAVE::cOVState_AUTOSAVE(cUIEngine* pEngine, int iParent) : cFEMemCa
 //100%
 INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVState_onCreateScreen(void* self);
@@ -707,7 +707,7 @@ INCLUDE_ASM("fe/ovstateprofile", cOVState_AUTOSAVE_displayStatus);
 #ifdef SKIP_ASM
 
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cOVState_AUTOSAVE_displayOn(cOVState_AUTOSAVE* self);
 extern char str_autosave_text[];

@@ -23,6 +23,7 @@
 #include "render/font.h"
 #include "ealib/shape.h"
 #include "render/ps2graphicsman.h"
+#include "placementnew.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -3542,8 +3543,6 @@ struct sFontCache {
     sFontEmptyC e2[0xC];            // 0x69CBC
     sFontCache() {}
 };
-
-inline void* operator new(unsigned int, void* p) { return p; }
 
 /**
  * Constructs the deferred-draw manager in place and returns it.

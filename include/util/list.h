@@ -48,6 +48,13 @@ public:
     // 0x8: the vptr. [R] _vt$9cListNode cListNode_vtbl (ctor cListNode_cListNode, dtor cListNode__cListNode); slots
     // [R] that table, names and types [O]:
     virtual ~cListNode() { destroyListNode(); }                  // 1 inline (copy: cListNode__cListNode)
+#if !RETAIL_VTABLES
+    /**
+     * EA's inline constructor (retail's out-of-line copy cListNode_cListNode, ui/uivector): the node links to
+     * itself. The PS2 build declares none: its hand-built users link the node themselves.
+     */
+    cListNode() : mpPrev(this), mpNext(this) {}
+#endif
     virtual void* traverseFlat(cListOperator* pOperator)
         __asm__("cListNode_traverseFlat");        // 2 cListNode_traverseFlat
     virtual void* traverseRecurse(cListOperator* pOperator)

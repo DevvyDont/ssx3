@@ -22,6 +22,7 @@
 #include "ui/uithing.h"
 #include "render/graphicsman.h"
 #include "render/2drender.h"
+#include "placementnew.h"
 
 // Flag words at cUIVector + 0x14 and + 0x74. The setters take an int and store it into a
 // bool bitfield: that int->bool conversion is the `sltu` in their asm.
@@ -396,11 +397,14 @@ extern "C" void* func_003A3F08(void* self, ...)
 INCLUDE_ASM("ui/uivector", __sti__all_in_one_ui_cpp);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 void* cUISoundInterface_cUISoundInterface(void* self) __asm__("cUISoundInterface_cUISoundInterface__FPv");
 extern void* cUISoundInterface_vtbl[];
+#if RETAIL_VTABLES
 extern void* gUISoundNull;
+#else
+extern cUISoundInterface gUISoundNull;
+#endif /* RETAIL_VTABLES */
 
 extern t2Vector kDefaultShadowOffset;
 
@@ -537,10 +541,18 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority)
         new (&D_00508720) tARGB(1.0f, 0.7843739986419678f, 0.06132800132036209f, 0.03945299983024597f);
         new (&D_00508730) tARGB(1.0f, 0.0f, 1.0f, 0.0f);
         new (&D_00508740) tARGB(1.0f, 1.0f, 0.0f, 0.0f);
+#if RETAIL_VTABLES
             cUISoundInterface_cUISoundInterface(&gUISoundNull);
+#else
+            new (&gUISoundNull) cUISoundInterface;
+#endif /* RETAIL_VTABLES */
             new (&kDefaultShadowOffset) t2Vector(2.0f, 2.0f);
         } else {
+#if RETAIL_VTABLES
             gUISoundNull = cUISoundInterface_vtbl;
+#else
+            gUISoundNull.~cUISoundInterface();
+#endif /* RETAIL_VTABLES */
         }
     }
 }
@@ -602,7 +614,11 @@ extern void* cListOperator_vtbl[];
  */
 extern "C" void cListOperator__cListOperator(cListOperator* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cListOperator_vtbl;
+#else
+    self->cListOperator::~cListOperator();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -621,10 +637,14 @@ extern void* cListNode_vtbl[];
  * @return @p self
  */
 extern "C" void *cListNode_cListNode(cListNode* self) {
+#if RETAIL_VTABLES
     self->mpNext = self;
     VPTR_OF(cListNode, self) = cListNode_vtbl;
     self->mpPrev = self;
     return ((void*)self);
+#else
+    return new (self) cListNode;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -644,8 +664,12 @@ extern void* cListNode_vtbl[];
  */
 extern "C" void cListNode__cListNode(cListNode* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cListNode_vtbl;
     self->destroyListNode();
+#else
+    self->cListNode::~cListNode();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -734,12 +758,16 @@ extern void* cListNode_vtbl[];
  */
 extern "C" void cList__cList(cList* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cList, self) = cList_vtbl;
     cList_destroyList(self);
     VPTR_OF(cListNode, &self->mEnd) = cListNode_vtbl;
     self->mEnd.destroyListNode();
     VPTR_OF(cListNode, &self->mStart) = cListNode_vtbl;
     ((cListNode*)self)->destroyListNode();
+#else
+    self->cList::~cList();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1391,7 +1419,11 @@ extern void* cListOperator_vtbl[];
  */
 extern "C" void cListOpOnInput__cListOpOnInput(cListOpOnInput* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cListOperator_vtbl;
+#else
+    self->cListOpOnInput::~cListOpOnInput();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1434,7 +1466,11 @@ extern void* cListOperator_vtbl[];
  */
 extern "C" void cListOpSetFocus__cListOpSetFocus(cListOpSetFocus* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cListOperator_vtbl;
+#else
+    self->cListOpSetFocus::~cListOpSetFocus();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1480,7 +1516,11 @@ extern void* cUISoundInterface_vtbl[];
  */
 extern "C" void cUISoundInterface__cUISoundInterface1(cUISoundInterface* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cUISoundInterface_vtbl;
+#else
+    self->cUISoundInterface::~cUISoundInterface();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1536,12 +1576,27 @@ extern void* cUIIcon_vtbl[];
  */
 void* cUIIcon::cUIIcon1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIIcon_vtbl;
     tAttrIcon_tAttrIcon1(&mAttrIcon);
     return ((char*)this);
+#else
+    return new (this) cUIIcon;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIIcon, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0), then
+ * the attribute word (tAttrIcon_tAttrIcon1); the texture is left unset. Nothing calls it.
+ */
+cUIIcon::cUIIcon() : cUIThing(0, 0)
+{
+    tAttrIcon_tAttrIcon1(&mAttrIcon);
+}
+#endif /* !RETAIL_VTABLES */
 //100%
 INCLUDE_ASM("ui/uivector", cUIIcon_cUIIcon);
 #ifdef SKIP_ASM
@@ -1798,10 +1853,14 @@ extern void* cUIGroup_vtbl[];
  */
 void* cUIGroup::cUIGroup1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIGroup_vtbl;
     cList_cList(&mList);
     return ((char*)this);
+#else
+    return new (this) cUIGroup;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -1818,6 +1877,7 @@ extern void* cUIGroup_vtbl[];
  *
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" void* cUIGroup_cUIGroup(cUIGroup* self)
 {
     cUIThing_cUIThing_self(((char*)self));
@@ -1825,6 +1885,20 @@ extern "C" void* cUIGroup_cUIGroup(cUIGroup* self)
     cList_cList(&self->mList);
     return ((char*)self);
 }
+#else
+/**
+ * Builds a group in @p self with cUIGroup's inline constructor (retail's out-of-line copy of it, whose screen and
+ * parent arguments pass straight through to cUIThing's constructor).
+ *
+ * @param pScreen  the screen that owns the group
+ * @param pParent  the parent widget, or 0
+ * @return @p self
+ */
+extern "C" void* cUIGroup_cUIGroup(cUIGroup* self, cUIScreen* pScreen, cUIThing* pParent)
+{
+    return new (self) cUIGroup(pScreen, pParent);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1846,6 +1920,7 @@ extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing
  */
 extern "C" void cUIGroup__cUIGroup(cUIGroup* self, int flag)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cUIGroup_vtbl;
     VPTR_OF(cList, &self->mList) = cList_vtbl;
     cList_destroyList_v(&self->mList);
@@ -1854,6 +1929,12 @@ extern "C" void cUIGroup__cUIGroup(cUIGroup* self, int flag)
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
     cListNode_destroyListNode((cListNode*)(&self->mList));
     cUIThing__cUIThing_2(((char*)self), flag);
+#else
+    self->cUIGroup::~cUIGroup();
+    if (flag & 1) {
+        operator_delete((int*)self);
+    }
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2032,6 +2113,7 @@ extern "C" void cUIThing__cUIThing_2(void* self, int flag) __asm__("_$_8cUIThing
  */
 extern "C" void cUIMenu__cUIMenu(cUIMenu* self, int flag)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cUIGroup_vtbl;
     VPTR_OF(cList, &self->mList) = cList_vtbl;
     cList_destroyList_v(&self->mList);
@@ -2040,6 +2122,12 @@ extern "C" void cUIMenu__cUIMenu(cUIMenu* self, int flag)
     VPTR_OF(cListNode, &self->mList.mStart) = cListNode_vtbl;
     cListNode_destroyListNode((cListNode*)(&self->mList));
     cUIThing__cUIThing_2(((char*)self), flag);
+#else
+    self->cUIMenu::~cUIMenu();
+    if (flag & 1) {
+        operator_delete((int*)self);
+    }
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2271,12 +2359,26 @@ extern void* cUIPair_vtbl[];
  */
 void* cUIPair::cUIPair1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIPair_vtbl;
     __9tAttrPair(&mAttrPair);
     return ((char*)this);
+#else
+    return new (this) cUIPair;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIPair, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0) and the
+ * attribute word (tAttrPair's constructor); the entry and widget are left unset. Nothing calls it.
+ */
+cUIPair::cUIPair() : cUIThing(0, 0)
+{
+}
+#endif /* !RETAIL_VTABLES */
 //100%
 INCLUDE_ASM("ui/uivector", cUIPair_cUIPair);
 #ifdef SKIP_ASM
@@ -2419,6 +2521,7 @@ extern void* cUIListBox_vtbl[];
  */
 void* cUIListBox::cUIListBox1()
 {
+#if RETAIL_VTABLES
     int i;
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIListBox_vtbl;
@@ -2429,8 +2532,22 @@ void* cUIListBox::cUIListBox1()
         entry += 0x14;
     }
     return ((char*)this);
+#else
+    return new (this) cUIListBox;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIListBox, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0), the
+ * attribute word (tAttrListBox_tAttrListBox) and the 32 entries (tListBoxEntry's constructor). Nothing calls it.
+ */
+cUIListBox::cUIListBox() : cUIThing(0, 0)
+{
+    tAttrListBox_tAttrListBox((unsigned char*)&mAttrListBox);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ui/uivector", _$_10cUIListBox);
@@ -2629,6 +2746,7 @@ extern void* cUIState_vtbl[];
  *
  * @return the object
  */
+#if RETAIL_VTABLES
 void* cUIState::cUIState2()
 {
     mpNext = (cListNode*)this;
@@ -2638,6 +2756,17 @@ void* cUIState::cUIState2()
     cList_cList(&mScreens);
     return ((char*)this);
 }
+#else
+/**
+ * Constructs a bare cUIState (the symbol cUIState_cUIState2): the list node links to itself, the tAttrState word
+ * mAttrState gets tAttrState's constructor (visible, first time, mode 2) and mScreens is an empty list. No engine,
+ * parent, controller or user fields are set. Nothing in retail calls it.
+ */
+cUIState::cUIState()
+{
+    new (&mAttrState) tAttrState;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIState_setHashName);
@@ -3354,6 +3483,7 @@ extern void* cUIScreen_vtbl[];
  */
 void* cUIScreen::cUIScreen1()
 {
+#if RETAIL_VTABLES
     mpNext = (cListNode*)this;
     mpPrev = (cListNode*)this;
     VPTR_OF(cListNode, this) = cUIScreen_vtbl;
@@ -3363,8 +3493,23 @@ void* cUIScreen::cUIScreen1()
     VPTR_OF(cListNode, &mRootGroup) = cUIGroup_vtbl;
     cList_cList(&mRootGroup.mList);
     return ((char*)this);
+#else
+    return new (this) cUIScreen;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIScreen, the form retail's out-of-line cX1 copy builds: the self-linked list
+ * node, the attribute word (tAttrScreen_tAttrScreen), the thread list mThreads and the root group mRootGroup
+ * (cUIGroup(0, 0)); the buffers and the state are left unset. Nothing calls it.
+ */
+cUIScreen::cUIScreen()
+{
+    tAttrScreen_tAttrScreen(&mAttrScreen);
+}
+#endif /* !RETAIL_VTABLES */
 //100%
 INCLUDE_ASM("ui/uivector", cUIScreen_cUIScreen);
 #ifdef SKIP_ASM
@@ -3384,6 +3529,7 @@ extern void* cUIScreen_vtbl[];
  * @param pState  the owning cUIState
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" void* cUIScreen_cUIScreen(cUIScreen* self, cUIState* pState)
 {
     self->mpNext = (cListNode*)self;
@@ -3402,6 +3548,25 @@ extern "C" void* cUIScreen_cUIScreen(cUIScreen* self, cUIState* pState)
     self->mpState = pState;
     return ((char*)self);
 }
+#else
+/**
+ * Constructs a UI screen for a state (On Tour cUIScreen(cUIState* pState)): the list node links to itself, no data
+ * buffer or screen header, the attribute word (tAttrScreen_tAttrScreen), an empty thread list, no keyframe or object
+ * blocks and no object list, and the root group built with no screen or parent; then the owning state.
+ *
+ * @param pState  the owning cUIState
+ */
+cUIScreen::cUIScreen(cUIState* pState)
+{
+    mpBuffer = 0;
+    mpScreenHeader = 0;
+    tAttrScreen_tAttrScreen(&mAttrScreen);
+    mpKeyframeBlock = 0;
+    mpObjectBlock = 0;
+    mppObjectList = 0;
+    mpState = pState;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIScreen_getHashName);
@@ -3554,12 +3719,27 @@ extern void* cUIText_vtbl[];
  */
 void* cUIText::cUIText1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIText_vtbl;
     tAttrText_tAttrText((unsigned char*)(&mAttrText));
     return ((char*)this);
+#else
+    return new (this) cUIText;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIText, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0) and the
+ * attribute word (tAttrText_tAttrText); the text is left unset. Nothing calls it.
+ */
+cUIText::cUIText() : cUIThing(0, 0)
+{
+    tAttrText_tAttrText((unsigned char*)&mAttrText);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ui/uivector", _$_7cUIText);
@@ -3801,11 +3981,25 @@ extern void* cUIScrollBar_vtbl[];
  */
 void* cUIScrollBar::cUIScrollBar1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIScrollBar_vtbl;
     return ((char*)this);
+#else
+    return new (this) cUIScrollBar;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIScrollBar, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0)
+ * only. Nothing calls it.
+ */
+cUIScrollBar::cUIScrollBar() : cUIThing(0, 0)
+{
+}
+#endif /* !RETAIL_VTABLES */
 //100%
 INCLUDE_ASM("ui/uivector", cUIScrollBar_cUIScrollBar);
 #ifdef SKIP_ASM
@@ -3997,11 +4191,25 @@ extern void* cUIProgress_vtbl[];
  */
 void* cUIProgress::cUIProgress1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIProgress_vtbl;
     return ((char*)this);
+#else
+    return new (this) cUIProgress;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIProgress, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0)
+ * only. Nothing calls it.
+ */
+cUIProgress::cUIProgress() : cUIThing(0, 0)
+{
+}
+#endif /* !RETAIL_VTABLES */
 //100%
 INCLUDE_ASM("ui/uivector", cUIProgress_cUIProgress);
 #ifdef SKIP_ASM
@@ -4103,11 +4311,25 @@ extern void* cUISlider_vtbl[];
  */
 void* cUISlider::cUISlider1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUISlider_vtbl;
     return ((char*)this);
+#else
+    return new (this) cUISlider;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUISlider, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0) only.
+ * Nothing calls it.
+ */
+cUISlider::cUISlider() : cUIThing(0, 0)
+{
+}
+#endif /* !RETAIL_VTABLES */
 //100%
 INCLUDE_ASM("ui/uivector", cUISlider_cUISlider);
 #ifdef SKIP_ASM
@@ -4227,13 +4449,28 @@ extern void* cUITextScroll_vtbl[];
  */
 void* cUITextScroll::cUITextScroll1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUITextScroll_vtbl;
     tAttrTextScroll_tAttrTextScroll((unsigned char*)(&mAttrTextScroll));
     cList_cList(&mList);
     return ((char*)this);
+#else
+    return new (this) cUITextScroll;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUITextScroll, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0),
+ * the attribute word (tAttrTextScroll_tAttrTextScroll) and the line list mList. Nothing calls it.
+ */
+cUITextScroll::cUITextScroll() : cUIThing(0, 0)
+{
+    tAttrTextScroll_tAttrTextScroll((unsigned char*)&mAttrTextScroll);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll__cUITextScroll);
@@ -4255,6 +4492,7 @@ extern "C" void* cUIThing__cUIThing_dtor(void* self, int flags) __asm__("_$_8cUI
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object (handled by the cUIThing destructor)
  */
+#if RETAIL_VTABLES
 extern "C" void cUITextScroll__cUITextScroll(cUITextScroll* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUITextScroll_vtbl;
@@ -4267,6 +4505,16 @@ extern "C" void cUITextScroll__cUITextScroll(cUITextScroll* self, int flags)
     cListNode_destroyListNode((cListNode*)&self->mList);
     cUIThing__cUIThing_dtor(self, flags);
 }
+#else
+/**
+ * Destroys a text scroll: frees its text buffer (clearBuffer); the line list mList and the cUIThing part are then
+ * destroyed by their own destructors.
+ */
+cUITextScroll::~cUITextScroll()
+{
+    clearBuffer();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -4575,12 +4823,26 @@ extern void* cUIVector_vtbl[];
  */
 void* cUIVector::cUIVector1()
 {
+#if RETAIL_VTABLES
     cUIThing_cUIThing(((char*)this), 0, 0);
     VPTR_OF(cListNode, this) = cUIVector_vtbl;
     __11tAttrVector(&mAttrVector);
     return ((char*)this);
+#else
+    return new (this) cUIVector;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+
+#if !RETAIL_VTABLES
+/**
+ * The host's screen-less constructor of cUIVector, the form retail's out-of-line cX1 copy builds: cUIThing(0, 0) and
+ * the attribute word (tAttrVector's constructor); the colour and vertex arrays are left unset. Nothing calls it.
+ */
+cUIVector::cUIVector() : cUIThing(0, 0)
+{
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ui/uivector", cUIVector_getType__FPv);

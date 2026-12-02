@@ -54,6 +54,10 @@ struct cUIIcon : public cUIThing {
     void setTextureByHashValue(int id) __asm__("cUIIcon_setTextureByHashValue");
     cUIIcon(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIIcon_cUIIcon");
     void* cUIIcon1() __asm__("cUIIcon_cUIIcon1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIIcon_cUIIcon1.
+    cUIIcon();
+#endif
     bool isTiled() __asm__("cUIIcon_isTiled");
     void setTiled(int tiled) __asm__("cUIIcon_setTiled");
     bool isIconFlip() __asm__("cUIIcon_isIconFlip");

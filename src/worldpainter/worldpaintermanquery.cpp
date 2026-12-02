@@ -3,6 +3,7 @@
 #include "vtable.h"
 #include "worldpainter/quadtree.h"
 #include "worldpainter/worldpainterquery.h"
+#include "placementnew.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" tWorldPainterQuery* cWorldPainterQuery_cWorldPainterQuery(void* self, tWorldPainterRegionType type);
@@ -86,7 +87,6 @@ extern "C" void* func_002C0B30(void* self, ...)
 INCLUDE_ASM("worldpainter/worldpaintermanquery", func_002C0B70);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sColor_2C0B70 {
     float r, g, b, a;

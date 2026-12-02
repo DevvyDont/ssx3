@@ -28,7 +28,7 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_129_rewardgallery[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -925,7 +925,7 @@ bool cFEStateRewardGalleryBase::isRewardOwned(int rewardIndex)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateHelpText);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_129HELPSelectCheatChar[];
@@ -1021,7 +1021,7 @@ void cFEStateRewardGalleryBase::updateHelpText(int idx)
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRow);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern char str_dollar_sign[];
 extern char str_questmark[];
@@ -1117,7 +1117,7 @@ void cFEStateRewardGalleryBase::updateList()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updatePageNumber);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -2012,7 +2012,7 @@ void cFEStateRewardGalleryCheatChars::purgeRewards()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_getTextureElement);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 
 /**
@@ -2110,7 +2110,7 @@ cFEStatePreviewReward::~cFEStatePreviewReward()
 //100%
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_130rewardposter[];
 extern char str_Menu[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -2320,7 +2320,7 @@ void cFEStatePreviewReward::onUpdate()
 INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern char str_TransitionOut[];

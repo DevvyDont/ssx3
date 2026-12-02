@@ -52,7 +52,7 @@ extern "C" void cReplay_startRace(void* p);
 void cSSXAudio_CountdownStart(void* p) __asm__("cSSXAudio_CountdownStart__FPv");
 extern "C" void cSSXAudio_CountdownBeep(void* p, int a1);
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGame* cGameState_mpGame;
 extern char str_StartlightBegin[];
 
@@ -127,7 +127,7 @@ INCLUDE_ASM("main/gamestate", cGFGateState_update);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cReplay_isPauseAI(void* p);
 extern "C" void cGFGateState_runScript(cGFGateState* self, int a1);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);

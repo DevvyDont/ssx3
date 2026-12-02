@@ -9,6 +9,7 @@
 #include "util/bxps2memcard.h"
 #include "util/menusys.h"
 #include "animation/gameanimmap.h"
+#include "placementnew.h"
 //100%
 INCLUDE_ASM("seg/seg_1D3510", get_float);
 #ifdef SKIP_ASM
@@ -1840,7 +1841,6 @@ extern "C" int func_002D4080(int self, ...) {
 //100%
 INCLUDE_ASM("seg/seg_1D3510", func_002D40C0);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 // The unit's copies of header constants (g++ builds each in every unit that includes the header): 56 colours and an
 // invalid animation id, (-1, -1) like the scripter unit's kAnimIDInvalid. initColour builds a colour in place as EA's

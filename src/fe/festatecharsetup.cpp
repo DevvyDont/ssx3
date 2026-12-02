@@ -18,7 +18,7 @@
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_onCreateScreen);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -217,7 +217,7 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
 INCLUDE_ASM("fe/festatecharsetup", cFEStateCharSetup_updateWidget);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

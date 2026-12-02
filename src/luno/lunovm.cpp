@@ -3,6 +3,7 @@
 #include "luno/lunotable.h"
 #include "luno/lunofunc.h"
 #include "replay/bxreplayframe.h"
+#include "placementnew.h"
 
 // Table reference: the Data word of a type-4 (table) value (luno_cLunoTable's layout).
 struct cLunoTableRef {
@@ -1439,7 +1440,6 @@ void luno_cLunoVar::readFromReplayFrame(cBxReplayFrame* stream, int base)
 //100%
 INCLUDE_ASM("luno/lunovm", func_00225DE8);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV4_5DE8 {
     float x, y, z, w;

@@ -22,7 +22,7 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onCreateScreen);
 // Declarations shared by the functions of this unit.
 struct cUIText;
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -128,7 +128,7 @@ void cOVTemplate_PauseMenu::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* gMenuItemIcons[];
@@ -174,7 +174,7 @@ bool cOVTemplate_PauseMenu::onGainTransition(int)
 //100%
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern unsigned char cOVTemplate_PauseMenu_mSelectedMenuIndex;
@@ -236,7 +236,7 @@ void cOVTemplate_PauseMenu::onLoseFocus(cUIState*)
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onUpdate);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 class cUIScreen;
@@ -356,7 +356,7 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_onWidgetEvent);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
 class cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -541,7 +541,7 @@ bool cOVTemplate_PauseMenu::onInputBegin(cUIInput*)
 INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_setPDAIconColor);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* gMenuItemIcons[];

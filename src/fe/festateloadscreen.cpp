@@ -548,7 +548,7 @@ void cGFFinishlineState::gainFocus(int)
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_update);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 void* cBEAggressionInterface_getThis();

@@ -5,6 +5,7 @@
 #include "render/bxps2tex.h"
 #include "render/graphicsman.h"
 #include "render/ps2graphicsman.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_NewNonBindTexID);
@@ -1347,8 +1348,6 @@ INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_cGraphicsMan);
 extern "C" void memset(void* dst, int c, int n);
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 extern void* cGraphicsMan_vtbl[];
-
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sTexPair_691F8 {
     short s[2];

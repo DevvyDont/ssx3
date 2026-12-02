@@ -709,7 +709,7 @@ cOVState_RACE_FINISHOV::~cOVState_RACE_FINISHOV()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_RACE_FINISHOV_cOVState_RACE_FINISHOV);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_finishov[];
 
 /**
@@ -747,7 +747,7 @@ cOVState_BASSSP_QUAL_FINISHOV::~cOVState_BASSSP_QUAL_FINISHOV()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_BASSSP_QUAL_FINISHOV_cOVState_BASSSP_QUAL_FINISHOV);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern char str_finishov[];
 
 /**

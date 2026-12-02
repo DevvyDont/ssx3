@@ -518,7 +518,7 @@ cFEStateNetMessenger::~cFEStateNetMessenger()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateNetMessenger_rebuildNameList(cFEStateNetMessenger* self);
@@ -575,7 +575,7 @@ void cFEStateNetMessenger::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_BTNEAMessenger[];
 extern char str_kT_HELP279BuddiesOnline[];
 extern char str_kT_HELP279ReadMessages[];
@@ -644,7 +644,7 @@ bool cFEStateNetMessenger::onInputBegin(cUIInput* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_BTNEAMessenger[];
@@ -720,7 +720,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_onWidgetEvent(cFEStateNet* self, cUIThing* a1, int msg);
 extern "C" void cFEStateNet_openKeyboardWithLabelID(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5, int a6);
 extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode);
@@ -959,7 +959,7 @@ void cFEStateNetMessenger::handleKeyboardText()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_startFindUser);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -1206,7 +1206,7 @@ void cFEStateNetMessenger::onPopupEvent(cUIState* pPopup, unsigned int popupEven
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_showUserFoundPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -1242,7 +1242,7 @@ void cFEStateNetMessenger::showUserFoundPopup(online_FindPlayerEvent* src)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_showLookingForSelfPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -1271,7 +1271,7 @@ void cFEStateNetMessenger::showLookingForSelfPopup()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_showFindUserError);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -1426,7 +1426,7 @@ int cFEStateNetMessenger::onNetEvent(int eventType, void* eventData)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_placeScrollThumb);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_ScrollVector[];
@@ -1716,7 +1716,7 @@ int cFEStateNetMessenger::findNameIndexByString(char** name)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_rebuildNameList);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void BuddyMan_createInstance();
@@ -1843,7 +1843,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_showRowSelectIcon);
 
 extern char str_ps2Xpct_02d[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cFEStateNetMessenger_colourRow(cFEStateNetMessenger* self, unsigned int index, int flag);
@@ -1875,7 +1875,7 @@ void cFEStateNetMessenger::showRowSelectIcon(int sel)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_showBuddyDetails);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -1969,7 +1969,7 @@ bool cFEStateNetMessenger::showBuddyDetails(int idx)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_setRowStatusIcon);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -2030,7 +2030,7 @@ void cFEStateNetMessenger::setRowStatusIcon(unsigned int index, int state)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_setRowName);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -2062,7 +2062,7 @@ void cFEStateNetMessenger::setRowName(unsigned int index, const char* str, int r
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_colourRow);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -2140,7 +2140,7 @@ void cFEStateNetMessenger::colourRow(unsigned int index, int flag)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_redrawList);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cFEStateNetMessenger_showRowSelectIcon(cFEStateNetMessenger* self, int sel);
@@ -2248,7 +2248,7 @@ void cFEStateNetMessenger::redrawList()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_selectMenuItem);
 #ifdef SKIP_ASM
 extern char str_playerMenu[];
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -2272,7 +2272,7 @@ void cFEStateNetMessenger::selectMenuItem(int idx)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetMessenger_updatePendingHints);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cFEStateNetMessenger_selectPendingBuddy(cFEStateNetMessenger* self);
@@ -2524,7 +2524,7 @@ void cFEStateNetMessenger::fillRow(unsigned int index, const char* name, int ros
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_showBuddyPresence);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -2766,7 +2766,7 @@ cFEStateReadMessagePopup::~cFEStateReadMessagePopup()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateReadMessagePopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -3151,7 +3151,7 @@ void cFEStateReadMessagePopup::collectSenderMessages()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateReadMessagePopup_redrawConversation);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 struct sList1A83D8;
@@ -3588,7 +3588,7 @@ void* cFEStateNet::validatePushState(cUIState* msg)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_pushState);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_TransitionOut[];
 struct cUIScreen;
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -3835,7 +3835,7 @@ int cFEStateNet::onNetEvent(int msg, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_showNetInterruptedAndLogOut);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -4489,7 +4489,7 @@ void cFEStateNet::setMaskedText(const char* str)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_showDisconnectPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -4537,7 +4537,7 @@ void cFEStateNet::showDisconnectPopup()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_fillYesNoListBox);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 extern char str_kT_CMNYes[];
@@ -4567,7 +4567,7 @@ void cFEStateNet::fillYesNoListBox(cUIListBox* box, int value)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_fillOnOffListBox);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
 extern char str_kT_CMNOn[];
@@ -4678,7 +4678,7 @@ void* cFEStateNet::createPopup()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_buildErrorPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cBXString;
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -5163,7 +5163,7 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_blinkPendingHints);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_IconChallengeHint[];
@@ -5211,7 +5211,7 @@ void cFEStateNet::blinkPendingHints()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_pollPendingMessages);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -5304,7 +5304,7 @@ void cFEStateNet::pollPendingMessages()
 //100%
 INCLUDE_ASM("fe/feasyncfile", showQualityMeter);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -5367,7 +5367,7 @@ extern "C" void showQualityMeter(void* screen, int slot, int ping)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_getNetErrorText);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_POPUP200DifferentPS2[];
 extern char str_kT_POPUP200Locate[];
 extern char str_kT_POPUP200NetConfig[];
@@ -5435,7 +5435,7 @@ unsigned short* cFEStateNet::getNetErrorText(online_NetErrorEvent* msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_showWaitPlayerPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern char str_kT_OVRCMNWaitPlayer[];
@@ -5520,7 +5520,7 @@ void cFEStateNet::showChallengeErrorPopup(int err)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_showChallengeLostPopup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -5622,7 +5622,7 @@ void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_fillUserPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void BuddyMan_createInstance();
 extern "C" int BuddyMan_isLoggedIn(void* self);
 extern "C" void BuddyMan_reconnect(void* self);
@@ -5999,7 +5999,7 @@ void cFEStateNet::toggleBuddy(const char* playerName, int* outError)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_showMaxBuddiesPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -6042,7 +6042,7 @@ cFEBlankPopup::cFEBlankPopup(cUIEngine* pEngine, cUIState* owner) : cFEStateNet(
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEBlankPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Blank[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -6103,7 +6103,7 @@ cFEUseExistingAccount::~cFEUseExistingAccount()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
@@ -6145,7 +6145,7 @@ void cFEUseExistingAccount::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern char str_PairAccountName[];
@@ -6193,7 +6193,7 @@ void cFEUseExistingAccount::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_checkPasswordEntered);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -6228,7 +6228,7 @@ bool cFEUseExistingAccount::checkPasswordEntered()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_checkAccountNameEntered);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -6285,7 +6285,7 @@ int cFEUseExistingAccount::checkLoginFields()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_checkEmailEntered);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -6319,7 +6319,7 @@ bool cFEUseExistingAccount::checkEmailEntered()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP204UseAnotherAccount[];
 extern char str_kT_HELP204UseAnotherAccountMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -6366,7 +6366,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -6544,7 +6544,7 @@ void cFEUseExistingAccount::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onEmailEntryPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -6635,7 +6635,7 @@ void cFEUseExistingAccount::onVerifyingPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -6746,7 +6746,7 @@ void cFEUseExistingAccount::onSaveAccountPopupEvent(cUIState* popup, int kind)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_handleKeyboardText);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" int strlen(const char* s);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
@@ -6798,7 +6798,7 @@ void cFEUseExistingAccount::handleKeyboardText()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEUseExistingAccount_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -6907,7 +6907,7 @@ cFEStateSelectPersona::cFEStateSelectPersona(cUIEngine* pEngine) : cFEStateNet(p
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_220select_persona[];
@@ -6943,7 +6943,7 @@ void cFEStateSelectPersona::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_createPersona);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -6988,7 +6988,7 @@ void cFEStateSelectPersona::createPersona(const char* name)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -7028,7 +7028,7 @@ void cFEStateSelectPersona::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_fillPersonaMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -7071,7 +7071,7 @@ void cFEStateSelectPersona::fillPersonaMenu(cUIText* text)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP220Persona[];
 extern char str_kT_HELP220CreateName[];
 extern char str_kT_HELP220SelectName[];
@@ -7303,7 +7303,7 @@ void cFEStateSelectPersona::onDeletePersonaPopupEvent(void* popup, int event)
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_onNetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -7402,7 +7402,7 @@ int cFEStateSelectPersona::onNetEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateSelectPersona_handlePersonaError);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -7519,7 +7519,7 @@ cFEStateChallengePopup::cFEStateChallengePopup(cUIEngine* engine, cUIState* owne
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -7694,7 +7694,7 @@ int cFEStateChallengePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int key, unsig
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_onWidgetCreate);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -8028,7 +8028,7 @@ void cFEStateChallengePopup::publishPresence()
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_setOptionsLocked);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -8199,7 +8199,7 @@ void cFEStateChallengePopup::setOptionListBoxes(int all)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_showListBoxArrows);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_ListBoxRankedGame[];
@@ -8376,7 +8376,7 @@ int cFEStateChallengePopup::onNetEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_setChallengeSent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -8420,7 +8420,7 @@ void cFEStateChallengePopup::setChallengeSent()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_clearChallengeSent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -8450,7 +8450,7 @@ void cFEStateChallengePopup::clearChallengeSent()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengePopup_fillRaceTexts);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -8537,7 +8537,7 @@ void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* iface, cUIScreen
 //100%
 INCLUDE_ASM("fe/feasyncfile", clearOpponentStats);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -8581,7 +8581,7 @@ extern "C" void clearOpponentStats(cUIScreen* screen)
 //100%
 INCLUDE_ASM("fe/feasyncfile", showOpponentStats);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -8680,7 +8680,7 @@ extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* msg
 INCLUDE_ASM("fe/feasyncfile", showOpponentConnection);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void showQualityMeter(void* self, int a1, int a2);
@@ -8735,7 +8735,7 @@ cFEStateChallengeReceivedPopup::cFEStateChallengeReceivedPopup(cUIEngine* pEngin
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv_FE68(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -8868,7 +8868,7 @@ void cFEStateChallengeReceivedPopup::onUpdate()
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_onWidgetCreate);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -9217,7 +9217,7 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_fillRaceTexts);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -9344,7 +9344,7 @@ void cFEStateChallengeReceivedPopup::fillRaceTexts(void* iface, cUIScreen* scree
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChallengeReceivedPopup_setAccepted);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -9518,7 +9518,7 @@ cFEStateOnlineCharacterSelect::cFEStateOnlineCharacterSelect(cUIEngine* pEngine)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateOnlineCharacterSelect_setRiderStatsPanel(cFEStateOnlineCharacterSelect* self, int index, int a2, int a3);
@@ -9597,7 +9597,7 @@ bool cFEStateOnlineCharacterSelect::onGainTransition(int bFirstTime)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void* cBE_getBE();
@@ -9650,7 +9650,7 @@ void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int a1, int a2);
@@ -9750,7 +9750,7 @@ void cFEStateOnlineCharacterSelect::onWidgetEvent(cUIThing* pWidget, unsigned in
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP245SelectCharacter[];
 extern char str_kT_HELP245SelectCharacterMessage[];
 extern char str_kT_HELP245ChangeCharacter[];
@@ -9879,7 +9879,7 @@ int cFEStateOnlineCharacterSelect::onNetEvent(int eventType, void* eventData)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_showOpponentRiderName);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -9911,7 +9911,7 @@ void cFEStateOnlineCharacterSelect::showOpponentRiderName(int player)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_showPlayerNamesAndRanks);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -9983,7 +9983,7 @@ void cFEStateOnlineCharacterSelect::showPlayerNamesAndRanks()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_moveFrameLayer);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_frameChallenger[];
@@ -10055,7 +10055,7 @@ void cFEStateOnlineCharacterSelect::showOnlyRiderStats(int sel, int flag)
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineCharacterSelect_setRiderStatsPanel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -10278,7 +10278,7 @@ cFEStateChatRoom::~cFEStateChatRoom()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -10420,7 +10420,7 @@ void cFEStateChatRoom::onUpdate()
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_refreshPlayerList);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -10508,7 +10508,7 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
 //100%
 INCLUDE_ASM("fe/feasyncfile", buildRoomDisplayName);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
 extern "C" void strcpy1(void* str, int a1);
 extern "C" void strcpy3(void* str, const char* s);
@@ -10585,7 +10585,7 @@ extern "C" void buildRoomDisplayName(const char* src, void* out)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_showSelectedPlayer);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -10769,7 +10769,7 @@ void cFEStateChatRoom::addChatLine(online_ChatEvent* info)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP235ChatRoom[];
 extern char str_kT_HELP235InitiateChallenge[];
 extern char str_kT_HELP235ChangePlayer[];
@@ -10804,7 +10804,7 @@ void cFEStateChatRoom::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -11117,7 +11117,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onUserActionsPopupEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 extern "C" void cFEStateNet_openPlayerMessages(cFEStateNet* self, const char* a1, void* a2, int a3);
 extern "C" void cFEStateNetMessenger_onOfflineUserActionsPopupEvent_ABC50(void* self, char* a1, int* out) __asm__("cFEStateNet_toggleBlockPlayer");
@@ -11296,7 +11296,7 @@ void cFEStateChatRoom::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onInputBegin);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_openKeyboardWithLabelID(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5, int a6);
 extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode);
 extern "C" void cKeyboardPopup_setIncludeQuickKeyRow(void* self, int v);
@@ -11329,7 +11329,7 @@ bool cFEStateChatRoom::onInputBegin(cUIInput* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_selectPlayerByName);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -11369,7 +11369,7 @@ void cFEStateChatRoom::selectPlayerByName(void* name)
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_onNetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -11498,7 +11498,7 @@ void cFEStateChatRoom::updateQualityIcons()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateChatRoom_highlightRow);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -11653,7 +11653,7 @@ cFEStateNetConfig::~cFEStateNetConfig()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cGameComm_destroy();
@@ -11916,7 +11916,7 @@ void cFEStateNetConfig::checkCardSlot()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_connectWithSelectedConfig);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNetConfig_showConfigLists(cFEStateNetConfig* self, int a1);
@@ -11991,7 +11991,7 @@ void cFEStateNetConfig::connectWithSelectedConfig()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_showCheckingCardPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void usprintf(char* buf, const char* fmt, int a2);
@@ -12034,7 +12034,7 @@ void cFEStateNetConfig::showCheckingCardPopup(int cardSlot)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_showCardErrorPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -12200,7 +12200,7 @@ void cFEStateNetConfig::onCardErrorPopupEvent(cUIState* popup, unsigned int even
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_loadConfigs);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
@@ -12422,7 +12422,7 @@ void cFEStateNetConfig::rescanConfigs(int ignored)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern char str_TextCreateConfig[];
 extern char str_TextTitle[];
@@ -12493,7 +12493,7 @@ void cFEStateNetConfig::onWidgetCreate(cUIThing* item)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP200NetworkConfig[];
 extern char str_kT_HELP200NetworkConfigMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -12817,7 +12817,7 @@ void cFEStateNetConfig::onAccountMemPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onCreateConfigPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
@@ -12939,7 +12939,7 @@ void cFEStateNetConfig::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void USTR_copy(void* dst, void* src);
 extern "C" int USTR_length(void* s);
 void cMemMan_free(void* p);
@@ -13083,7 +13083,7 @@ int cFEStateNetConfig::onWidgetListBox(cUIListBox* pListBox, unsigned int key)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateMainMenu_cFEStateMainMenu1(void* mem, cUIEngine* a1);
 extern "C" void cFEStateNet_setFEPath(int on);
@@ -13170,7 +13170,7 @@ void cFEStateNetConfig::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_cFEStateAuthDNAS);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 void cMemMan_free(void* p);
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" int USTR_length(void* s);
@@ -13243,7 +13243,7 @@ cFEStateAuthDNAS::~cFEStateAuthDNAS()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
@@ -13308,7 +13308,7 @@ void cFEStateAuthDNAS::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_TextCancel[];
@@ -13440,7 +13440,7 @@ void cFEStateAuthDNAS::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNAS_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -13607,7 +13607,7 @@ cFEStateAuthDNASError::~cFEStateAuthDNASError()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNASError_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_207DNASerror[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -13629,7 +13629,7 @@ void cFEStateAuthDNASError::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNASError_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Footer[];
 extern char str_Body[];
 extern char str_Title[];
@@ -13664,7 +13664,7 @@ void cFEStateAuthDNASError::onWidgetCreate(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateAuthDNASError_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int strlen1(void* p);
@@ -13951,7 +13951,7 @@ void* cFEStateNetAccountMem::clearAccount()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_setStep);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: the unit declares cFEStateNetAccountMem_copyToAccountData as returning void*; the result is unused here
 extern "C" void cFEStateNetAccountMem_copyToAccountData_v(void* self) __asm__("cFEStateNetAccountMem_copyToAccountData");
 extern "C" void cFEStateNetAccountMem_showErrorPopup(char* self, unsigned int msg);
@@ -14678,7 +14678,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_showErrorPopup);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern char str_kT_BTNOK[];
 
@@ -15247,7 +15247,7 @@ cFEStateCreateStep1::cFEStateCreateStep1(cUIEngine* pEngine, int bNewAccount) : 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_210create_step1[];
@@ -15337,7 +15337,7 @@ bool cFEStateCreateStep1::onGainTransition(int bFirstTime)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_TextTitle[];
@@ -15391,7 +15391,7 @@ void cFEStateCreateStep1::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -15552,7 +15552,7 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP211CreateNewAccount[];
 extern char str_kT_HELP211UniqueName[];
 extern char str_kT_HELP211Password[];
@@ -15641,7 +15641,7 @@ void cFEStateCreateStep1::onSaveAccountPopupEvent(cUIState* popup, int kind)
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
@@ -15739,7 +15739,7 @@ void cFEStateCreateStep1::onPopupEvent(cUIState*pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -15808,7 +15808,7 @@ bool cFEStateCreateStep1::isFormFilled()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_showAccountName);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_EnterAccountName[];
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -15829,7 +15829,7 @@ void cFEStateCreateStep1::showAccountName()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_showPassword);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_EnterPassword[];
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -15852,7 +15852,7 @@ void cFEStateCreateStep1::showPassword()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_showConfirmPassword);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_EnterConfirmPassword[];
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -15875,7 +15875,7 @@ void cFEStateCreateStep1::showConfirmPassword()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_showEmail);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_EnterEmail[];
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -15900,7 +15900,7 @@ void cFEStateCreateStep1::showEmail()
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_selectInformOption);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -15924,7 +15924,7 @@ void cFEStateCreateStep1::selectInformOption()
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_selectShareInfoOption);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -16064,7 +16064,7 @@ void cFEStateCreateStep1::setFittedText(cUIText* text, char* str)
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_checkEmail);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -16160,7 +16160,7 @@ bool cFEStateCreateStep1::isEmailAddress(const char* str)
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_checkAccountName);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -16271,7 +16271,7 @@ bool cFEStateCreateStep1::isCharInRange(signed char val, signed char lo, signed 
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_checkPassword);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -16413,7 +16413,7 @@ void cFEStateCreateStep1::restoreAccountFields()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep1_submitAccountEdit);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -16502,7 +16502,7 @@ cFEStateCreateStep2::cFEStateCreateStep2(cUIEngine* pEngine) : cFEStateNet(pEngi
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateCreateStep2_selectBornMonth(cFEStateCreateStep2* self);
@@ -16557,7 +16557,7 @@ void cFEStateCreateStep2::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateCreateStep2_fillGenderListBox(cFEStateCreateStep2* self, cUIListBox* box, int flag);
 extern "C" void cFEStateCreateStep2_fillMonthListBox(cFEStateCreateStep2* self, cUIListBox* box, int a2);
 extern "C" void cFEStateCreateStep2_fillYearListBox(cFEStateCreateStep2* self, cUIListBox* box, int value);
@@ -16598,7 +16598,7 @@ void cFEStateCreateStep2::onWidgetCreate(cUIThing* box)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -16704,7 +16704,7 @@ void cFEStateCreateStep2::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP211CreateNewAccount[];
 extern char str_kT_HELP211UniqueName[];
 extern char str_kT_HELP211Password[];
@@ -16745,7 +16745,7 @@ void cFEStateCreateStep2::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_submitAccount);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void LobbyMan_connect(void* self, int a1);
@@ -16824,7 +16824,7 @@ void cFEStateCreateStep2::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -16891,7 +16891,7 @@ int cFEStateCreateStep2::onNetEvent(int id, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_handleAccountError);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -17009,7 +17009,7 @@ void cFEStateCreateStep2::onVerifyPopupEvent(cUIState* popup, int event)
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: the unit declares cFEStateNet_onPopupEvent as returning int; this caller ignores the result.
 extern "C" void cFEStateNet_onPopupEvent_v(void* self, void* a1, int a2) __asm__("cFEStateNet_onPopupEvent");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -17141,7 +17141,7 @@ void cFEStateCreateStep2::onParentEmailPopupEvent(cScreenPopup* popup, int event
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_onSaveAccountPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -17206,7 +17206,7 @@ void cFEStateCreateStep2::onSaveAccountPopupEvent(cUIState* popup, unsigned int 
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_selectBornMonth);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -17233,7 +17233,7 @@ void cFEStateCreateStep2::selectBornMonth()
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_selectBornDay);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -17259,7 +17259,7 @@ void cFEStateCreateStep2::selectBornDay()
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_selectBornYear);
 #ifdef SKIP_ASM
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIListBox_setEntryByAsciiString(void* box, int index, const char* str, int a3);
@@ -17289,7 +17289,7 @@ void cFEStateCreateStep2::selectBornYear()
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_selectGender);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -17315,7 +17315,7 @@ void cFEStateCreateStep2::selectGender()
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_selectLegalAccepted);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -17341,7 +17341,7 @@ void cFEStateCreateStep2::selectLegalAccepted()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_fillGenderListBox);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -17374,7 +17374,7 @@ void cFEStateCreateStep2::fillGenderListBox(cUIListBox* box, int flag)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_fillMonthListBox);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIListBox_addEntryByStringID(void* box, int id, int a2);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int a1);
@@ -17669,7 +17669,7 @@ bool cFEStateCreateStep2::checkAge(int code)
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateStep2_checkLegalAccepted);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -17729,7 +17729,7 @@ cFEStateCreateDuplicate::cFEStateCreateDuplicate(cUIEngine* pEngine, int bAccoun
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateCreateDuplicate_showNameSuggestions(cFEStateCreateDuplicate* self);
@@ -17770,7 +17770,7 @@ void cFEStateCreateDuplicate::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -17820,7 +17820,7 @@ void cFEStateCreateDuplicate::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -17932,7 +17932,7 @@ void cFEStateCreateDuplicate::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP212DuplicateAccountName[];
 extern char str_kT_HELP212DuplicateAccountNameMessage[];
 extern char str_kT_HELP212DuplicatePersona[];
@@ -17970,7 +17970,7 @@ void cFEStateCreateDuplicate::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_resubmitAccount);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void LobbyMan_createAccount(void* self, void* a1);
@@ -17999,7 +17999,7 @@ void cFEStateCreateDuplicate::resubmitAccount()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_createPersona);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -18047,7 +18047,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_showNameSuggestions);
 #ifdef SKIP_ASM
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -18085,7 +18085,7 @@ void cFEStateCreateDuplicate::showNameSuggestions()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -18255,7 +18255,7 @@ void cFEStateCreateDuplicate::onVerifyPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onSaveAccountPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -18319,7 +18319,7 @@ void cFEStateCreateDuplicate::onSaveAccountPopupEvent(cUIState* popup, int kind)
 INCLUDE_ASM("fe/feasyncfile", cFEStateCreateDuplicate_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: the unit declares cFEStateNet_onPopupEvent as returning int; this caller ignores the result.
 extern "C" void cFEStateNet_onPopupEvent_v(void* self, void* a1, int a2) __asm__("cFEStateNet_onPopupEvent");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -18434,7 +18434,7 @@ cFEStateLobbyMenu::cFEStateLobbyMenu(cUIEngine* pEngine) : cFEStateNet(pEngine, 
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onCreateScreen);
 #ifdef SKIP_ASM
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_231lobby_menu[];
@@ -18550,7 +18550,7 @@ void cFEStateLobbyMenu::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -18805,7 +18805,7 @@ void cFEStateLobbyMenu::handleKeyboardText()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_joinRoomById);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -18855,7 +18855,7 @@ void cFEStateLobbyMenu::joinRoomById(int roomId, const char* str)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_joinRoomByName);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
@@ -18896,7 +18896,7 @@ void cFEStateLobbyMenu::joinRoomByName(const char* roomName, void* password)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_createRoom);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
@@ -19041,7 +19041,7 @@ void cFEStateLobbyMenu::handleErrorEvent(int msgId, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_handleJoinRoomError);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -19110,7 +19110,7 @@ void cFEStateLobbyMenu::handleJoinRoomError(void* msgPtr)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_handleCreateRoomError);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -19296,7 +19296,7 @@ void cFEStateLobbyMenu::onCreateRoomPopupEvent(cFEStateNetCreateRoomPopup* popup
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onRoomPasswordPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 extern "C" void cFEStateNet_openKeyboardWithLabelID(cFEStateNet* self, void* a1, int a2, char* a3, int a4, int a5, int a6);
 extern "C" void cKeyboardPopup_setIncludeKey(void* self, int i, int v, int mode);
@@ -19362,7 +19362,7 @@ void cFEStateLobbyMenu::onPopupEvent(cUIState*pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP231MainLobby[];
 extern char str_kT_HELP231LobbyMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -19464,7 +19464,7 @@ void cFEStateLobbyMenu::restoreChannelSelections()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_rebuildChannelLists);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" unsigned char cUIListBox_addEntryByAsciiString(void* self, const char* text, int data);
 // PORT: the data argument is an unsigned/handle value here (-1 as 0xFFFFFFFF)
 extern "C" int cUIListBox_addEntryByStringID_u(void* box, int id, unsigned int a2) __asm__("cUIListBox_addEntryByStringID");
@@ -19550,7 +19550,7 @@ void cFEStateLobbyMenu::rebuildChannelLists()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_selectChannelRoom);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" int cUIListBox_getCurrentEntryData(void* a);
 extern "C" int LobbyMan_isRoomLocked(void* self, int idx);
@@ -19628,7 +19628,7 @@ void cFEStateLobbyMenu::redrawPlayerList()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_fillPlayerRows);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int LobbyMan_getNumUsers(void* self);
@@ -19745,7 +19745,7 @@ cFEStateNetCreateRoomPopup::cFEStateNetCreateRoomPopup(cUIEngine* pEngine, cFESt
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetCreateRoomPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_232CreateRoomPopup[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -19779,7 +19779,7 @@ void cFEStateNetCreateRoomPopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetCreateRoomPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
@@ -19853,7 +19853,7 @@ int cFEStateNetCreateRoomPopup::onWidgetPair(cUIPair*, unsigned int)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetCreateRoomPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -19949,7 +19949,7 @@ void cFEStateNetCreateRoomPopup::onWidgetEvent(cUIThing* pWidget, unsigned int m
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetCreateRoomPopup_checkRoomName);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
@@ -20004,7 +20004,7 @@ int cFEStateNetCreateRoomPopup::onNetEvent(int netEvent, void* eventData)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetCreateRoomPopup_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP232CreateRoom[];
 extern char str_kT_HELP232CreateRoomMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -20075,7 +20075,7 @@ cFEStateLogin::~cFEStateLogin()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_201login_type[];
@@ -20110,7 +20110,7 @@ void cFEStateLogin::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 extern "C" int strlen(const char* s);
@@ -20203,7 +20203,7 @@ void cFEStateLogin::onWidgetCreate(cUIThing* pWidget)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
@@ -20311,7 +20311,7 @@ void cFEStateLogin::onVerifyPopupEvent(void* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onAccountMemPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -20475,7 +20475,7 @@ void cFEStateLogin::onPopupEvent(cUIState* pPopup, unsigned int Event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int USTR_length(void* s);
 extern "C" int strlen(const char* s);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
@@ -20610,7 +20610,7 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLogin_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP201SelectLoginType[];
 extern char str_kT_HELP201SelectLoginTypeMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -20656,7 +20656,7 @@ cFEStateOnlineMainMenu::cFEStateOnlineMainMenu(cUIEngine* pEngine) : cFEStateNet
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateNet_showDisconnectPopup(cFEStateNet* self);
@@ -20704,7 +20704,7 @@ void cFEStateOnlineMainMenu::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_TextQuickMatchup[];
 extern char str_TextLobby[];
 extern char str_TextStats[];
@@ -20743,7 +20743,7 @@ void cFEStateOnlineMainMenu::onWidgetCreate(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineMainMenu_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP230OnlineMainMenu[];
 extern char str_kT_HELP230OnlineMainMenuMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -21122,7 +21122,7 @@ cFEStateOnlineAgreement::cFEStateOnlineAgreement() : cFEStateNet(0, 0)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineAgreement_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -21158,7 +21158,7 @@ void cFEStateOnlineAgreement::onCreateScreen()
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineAgreement_buildTOSLines);
 #ifdef SKIP_ASM
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern char str_cFEStateOnlineAgreement[];
@@ -21282,7 +21282,7 @@ cFEStateOnlineAgreement::~cFEStateOnlineAgreement()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineAgreement_onUpdate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void* cFEStateNet_onUpdate(cFEStateNet* self);
@@ -21325,7 +21325,7 @@ int cFEStateOnlineAgreement::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, un
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineAgreement_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -21391,7 +21391,7 @@ bool cFEStateOnlineAgreement::onGainTransition(int)
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineAgreement_onWidgetCreate);
 #ifdef SKIP_ASM
 extern char str_AgreementSlider[];
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Sets attribute bit 0 of "AgreementSlider" as the screen creates it.
@@ -21493,7 +21493,7 @@ int cFEStateOnlineAgreement::onNetEvent(int msg, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateOnlineAgreement_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP259MembershipAgreement[];
 extern char str_kT_HELP259MembershipAgreementMessage[];
 extern char str_kT_HELP259ScrollAgreement[];
@@ -21558,7 +21558,7 @@ cFEStateNetQuickPlayPopup::cFEStateNetQuickPlayPopup(cUIEngine* pEngine, cFEStat
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void MEM_fill(void* dst, int c, int n);
@@ -21602,7 +21602,7 @@ void cFEStateNetQuickPlayPopup::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_TextOK[];
 extern char str_LBRanked[];
 extern char str_LBRace[];
@@ -21693,7 +21693,7 @@ void cFEStateNetQuickPlayPopup::onWidgetCreate(cUIThing* obj)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_showOptionsHint);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_Txt_Options[];
@@ -21725,7 +21725,7 @@ void cFEStateNetQuickPlayPopup::showOptionsHint(int show)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP233QuickMatchup[];
 extern char str_kT_HELP233QuickMatchupMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -21757,7 +21757,7 @@ void cFEStateNetQuickPlayPopup::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
@@ -21909,7 +21909,7 @@ void cFEStateNetQuickPlayPopup::setOptionsLocked(int on)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onNetEvent);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect(cFEStateOnlineCharacterSelect* self,
         cUIEngine* a1);
@@ -22004,7 +22004,7 @@ void cFEStateNetQuickPlayPopup::onPopupEvent(cUIState* popup, unsigned int Event
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onTimeoutPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
@@ -22058,7 +22058,7 @@ cFEStateNetSSXWorld::cFEStateNetSSXWorld(cUIEngine* pEngine) : cFEStateNet(pEngi
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetSSXWorld_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateNet_showDisconnectPopup(cFEStateNet* self);
@@ -22097,7 +22097,7 @@ void cFEStateNetSSXWorld::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetSSXWorld_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP234SSXWorld[];
 extern char str_kT_HELP234SSXWorldMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -22129,7 +22129,7 @@ void cFEStateNetSSXWorld::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetSSXWorld_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_TextServerNews[];
 extern char str_TextQuickMessages[];
 extern char str_TextOnline_Agreement[];
@@ -22277,7 +22277,7 @@ cFEStateNetQuickMessages::cFEStateNetQuickMessages(cUIEngine* pEngine) : cFEStat
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_206QuickMessages[];
@@ -22312,7 +22312,7 @@ void cFEStateNetQuickMessages::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP206QuickMessages[];
 extern char str_kT_HELP206QuickMessagesMessage[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -22344,7 +22344,7 @@ void cFEStateNetQuickMessages::fillHelpPopup(cFEStateNetHelpPopup* popup)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -22546,7 +22546,7 @@ void cFEStateNetQuickMessages::setFittedText(cUIText* vtext, char* str)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -22660,7 +22660,7 @@ void cFEStateNetQuickMessages::onWidgetEvent(cUIThing* w, unsigned int msg)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickMessages_handleKeyboardText);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int strlen(const char* s);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void* cBE_getBE();
@@ -22871,7 +22871,7 @@ cFEStateStats::cFEStateStats() : cFEStateNet(0, 0)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateStats_fillResultRows(cFEStateStats* self);
@@ -22937,7 +22937,7 @@ void cFEStateStats::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cUIMenu_setInputMap(void* self, int a1);
 extern "C" void cUIMenu_setScrollableMenu(void* self, unsigned char a1);
@@ -23152,7 +23152,7 @@ void cFEStateStats::fillResultRows()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP249HighScore[];
 extern char str_kT_HELP249HighScoreMessages[];
 extern char str_kT_HELPCmnChangeHighlight[];
@@ -23188,7 +23188,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateStats_onWidgetEvent);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cUIThing* cUIScreen_getObjectByHashName_3668(void* self, int hash) __asm__("cUIScreen_getObjectByHashName");
@@ -23399,7 +23399,7 @@ other:
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_placeScrollSlider);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_sliderbox[];
@@ -23444,7 +23444,7 @@ void cFEStateStats::placeScrollSlider(int pos, int count)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_setMode);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -23603,7 +23603,7 @@ void cFEStateStats::setMode(int mode)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_showEventPickers);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern char str_Txt_event[];
@@ -23657,7 +23657,7 @@ void cFEStateStats::showEventPickers(int on)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_fillEventList);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
@@ -23726,7 +23726,7 @@ void cFEStateStats::fillEventList()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateStats_fillCourseList);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
@@ -24057,7 +24057,7 @@ cFEStateNetNews::cFEStateNetNews() : cFEStateNet(0, 0)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void LobbyMan_requestNews(void* self, int a1);
@@ -24122,7 +24122,7 @@ void cFEStateNetNews::onUpdate()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -24182,7 +24182,7 @@ bool cFEStateNetNews::onGainTransition(int on)
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_onWidgetCreate);
 #ifdef SKIP_ASM
 extern char str_NewsMenu[];
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 /**
  * Gives "NewsMenu" the focus (slot 7, setFocus(1)) as the screen creates it.
@@ -24259,7 +24259,7 @@ int cFEStateNetNews::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned i
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_onNetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 struct cBXString;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
@@ -24309,7 +24309,7 @@ int cFEStateNetNews::onNetEvent(int msg, void* data)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetNews_fillHelpPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_HELP252ServerNews[];
 extern char str_kT_HELP252ServerNewsMessage[];
 extern char str_kT_HELP252ScrollNews[];

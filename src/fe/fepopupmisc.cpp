@@ -76,7 +76,7 @@
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -2223,7 +2223,7 @@ cFEPopupSelectMultiplayerMode::~cFEPopupSelectMultiplayerMode()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_86multiplayermode[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -2246,7 +2246,7 @@ void cFEPopupSelectMultiplayerMode::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupSelectMultiplayerMode_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIMenu_setScrollableMenu(void* self, int a1);
 extern char str_menu0000[];
 extern char str_0[];
@@ -5761,7 +5761,7 @@ extern "C" int getGroupMessageIndex(int i, int n)
 INCLUDE_ASM("fe/fepopupmisc", getMessageSenderName);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_CHARMoby[];
 extern char str_kT_CHARKaori[];
 extern char str_kT_CHARAllegra[];
@@ -5822,7 +5822,7 @@ extern "C" int getMessageSenderName(int kind)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", queueMessage);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_hud_b[];
 extern "C" void removeMessageAt(int idx);
 extern "C" unsigned char pickMessageVariant(int i);
@@ -6430,7 +6430,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_cOVState_MESSAGECENTER);
 #ifdef SKIP_ASM
 extern "C" bool isMessageFlagSet(int group);
 extern "C" void setMessageFlag(int a, int b);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_folder[];
 extern char str_minus_folder[];
 extern char str_questmark_b[];
@@ -6822,7 +6822,7 @@ void cOVState_MESSAGECENTER::onWidgetEvent(cUIThing* widget, unsigned int event)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_updateButtons);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 // PORT: getMessageCount is declared (void*) but never reads its argument; called here with none
 unsigned char getMessageCount_noarg() __asm__("getMessageCount__FPv");
@@ -7294,7 +7294,7 @@ void cOVState_MESSAGECENTER::fillRow(int idx, int slot, int id, unsigned char su
 INCLUDE_ASM("fe/fepopupmisc", cOVState_MESSAGECENTER_setRowSubject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" unsigned char cOVState_ViewPopup_getSubjectVariant(cOVState_ViewPopup* self, int idx);
@@ -7444,7 +7444,7 @@ cOVState_ViewPopup::cOVState_ViewPopup(cUIEngine* engine, cOVState_MESSAGECENTER
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_113ViewMessage[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -7502,7 +7502,7 @@ bool cOVState_ViewPopup::onGainTransition(int on)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_From[];
 extern char str_Subject[];
 extern char str_NumberLabel[];
@@ -7644,7 +7644,7 @@ void cOVState_ViewPopup::setSubject(int idx)
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_setVariantSubject);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" unsigned char cOVState_ViewPopup_getSubjectVariant(cOVState_ViewPopup* self, int idx);
@@ -8181,7 +8181,7 @@ void cOVState_HEAT_STANDINGS::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_HEAT_STANDINGS_onInputBegin);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_overlayMenu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 void cReplay_setReplayPadNum(void* self, int val) __asm__("cReplay_setReplayPadNum__FPvi");
@@ -8251,7 +8251,7 @@ void cOVState_HEAT_STANDINGS::onWidgetEvent(cUIThing* popup, unsigned int event)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_43final_standings[];
 extern char str_OV_darkblue[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -8290,7 +8290,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onGainTransition);
 // Declarations shared by the functions of this unit.
 struct cUIText;
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -8681,7 +8681,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_FINAL_STANDINGS_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_overlayMenu[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
@@ -8942,7 +8942,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_RACE_FINISHOV_onCreateScreen);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -9445,7 +9445,7 @@ INCLUDE_ASM("fe/fepopupmisc", cOVState_PEAKCHAL_RESULTS_onCreateScreen);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -9676,7 +9676,7 @@ void cOVState_PEAKCHAL_RESULTS::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_TOURNAMENT_STANDINGS_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_109MultiplayerStandings[];
 extern char str_OV_darkblue[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);

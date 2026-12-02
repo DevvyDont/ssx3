@@ -17,6 +17,7 @@
 #include "ui/uiscrollbar.h"
 #include "ui/uistate.h"
 #include "ui/uiscreen.h"
+#include "placementnew.h"
 
 extern "C" void cListNode_removeFromList(void* self);
 
@@ -53,6 +54,7 @@ extern void* cListNode_vtbl[];
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
+#if RETAIL_VTABLES
 extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUIScreen_vtbl;
@@ -83,7 +85,36 @@ extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a UI screen: frees its object table and, when the screen owns it (mAttrScreen bit 1), its copy of the
+ * screen data; the root group, the thread list and the list node are then destroyed by their own destructors.
+ */
+cUIScreen::~cUIScreen()
+{
+    if ((void*)mppObjectList != 0) {
+        cMemMan_free(mppObjectList);
+    }
+    if ((void*)mpBuffer != 0 && (mAttrScreen & 2)) {
+        cMemMan_free(mpBuffer);
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under its own name, with g++ 2.95's delete flag, for the C callers.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags)
+{
+    self->cUIScreen::~cUIScreen();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_setData);
@@ -801,20 +832,28 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
 {
     switch (rec->mTag) {
     case tUIBaseObject::kUIObj_Icon: {
+#if RETAIL_VTABLES
         cUIIcon* created = (cUIIcon*)alloc_D078(sizeof(cUIIcon), str_UIIcon);
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIIcon_vtbl;
         tAttrIcon_tAttrIcon1(&created->mAttrIcon);
         created->mTextureID = -1;
         created->mpTextureElem = 0;
+#else
+        cUIIcon* created = new (str_UIIcon, 0x20000000, 0) cUIIcon(this, 0);
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         return created;
     }
     case tUIBaseObject::kUIObj_Group: {
+#if RETAIL_VTABLES
         cUIGroup* created = (cUIGroup*)alloc_D078(sizeof(cUIGroup), str_cUIGroup);
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIGroup_vtbl;
         cList_cList(&created->mList);
+#else
+        cUIGroup* created = new (str_cUIGroup, 0x20000000, 0) cUIGroup(this, 0);
+#endif /* RETAIL_VTABLES */
         tUIGroup* data = (tUIGroup*)rec;
         tUIPlaceWidget* pPBW = data->mWidgets;
         for (unsigned int i = 0; i < data->mNumWidgets; i++, pPBW++) {
@@ -835,6 +874,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Menu: {
+#if RETAIL_VTABLES
         cUIMenu* created = (cUIMenu*)alloc_D078(sizeof(cUIMenu), str_UIMenu);
         cUIThing_cUIThing(created, this, 0);
         VPTR_OF(cListNode, created) = cUIGroup_vtbl;
@@ -848,6 +888,9 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mScrollItemOffset = 0;
         created->mpScrollBar = 0;
         created->mpSelected = 0;
+#else
+        cUIMenu* created = new (str_UIMenu, 0x20000000, 0) cUIMenu(this, 0);
+#endif /* RETAIL_VTABLES */
         tUIMenu* data = (tUIMenu*)rec;
         tUIPlaceWidget* pPBW = data->mWidgets;
         for (unsigned int i = 0; i < data->mNumWidgets; i++, pPBW++) {
@@ -862,6 +905,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Pair: {
+#if RETAIL_VTABLES
         cUIPair* created = (cUIPair*)alloc_D078(sizeof(cUIPair), str_UIPair);
         tUIPlaceWidget* pPBW = ((tUIPair*)rec)->mWidgets;
         cUIThing_cUIThing(created, this, 0);
@@ -870,6 +914,10 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mAttr.mActive = true;
         created->mpEntry = 0;
         created->mpWidget = 0;
+#else
+        cUIPair* created = new (str_UIPair, 0x20000000, 0) cUIPair(this, 0);
+        tUIPlaceWidget* pPBW = ((tUIPair*)rec)->mWidgets;
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         cUIThing* child = getObjectByHashName(pPBW[0].mHashID);
         if (child != 0) {
@@ -893,6 +941,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Progress: {
+#if RETAIL_VTABLES
         cUIProgress* created = (cUIProgress*)alloc_D078(sizeof(cUIProgress), str_cUIProgress);
         tUIProgress* data = (tUIProgress*)rec;
         cUIThing_cUIThing(created, this, 0);
@@ -902,6 +951,10 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mNumValues = 0;
         created->mBackWidth = 0;
         VPTR_OF(cListNode, created) = cUIProgress_vtbl;
+#else
+        cUIProgress* created = new (str_cUIProgress, 0x20000000, 0) cUIProgress(this, 0);
+        tUIProgress* data = (tUIProgress*)rec;
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         {
             cUIThing* child = getObjectByHashName(data->mBackground.mHashID);
@@ -922,6 +975,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_ScrollBar: {
+#if RETAIL_VTABLES
         cUIScrollBar* created = (cUIScrollBar*)alloc_D078(sizeof(cUIScrollBar), str_cUIScroll);
         tUIScrollBar* data = (tUIScrollBar*)rec;
         cUIThing_cUIThing(created, this, 0);
@@ -937,6 +991,10 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mszUpAnimation[0] = 0;
         created->mszDownAnimation[0] = 0;
         VPTR_OF(cListNode, created) = cUIScrollBar_vtbl;
+#else
+        cUIScrollBar* created = new (str_cUIScroll, 0x20000000, 0) cUIScrollBar(this, 0);
+        tUIScrollBar* data = (tUIScrollBar*)rec;
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         {
             cUIThing* child = getObjectByHashName(data->mBackground.mHashID);
@@ -957,6 +1015,7 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         return created;
     }
     case tUIBaseObject::kUIObj_Slider: {
+#if RETAIL_VTABLES
         cUISlider* created = (cUISlider*)alloc_D078(sizeof(cUISlider), str_cUISlider);
         tUISlider* data = (tUISlider*)rec;
         cUIThing_cUIThing(created, this, 0);
@@ -967,6 +1026,10 @@ cUIThing* cUIScreen::createObjectByStruct(tUIBaseObject* rec)
         created->mpObjBackground = 0;
         created->mpObjKnob = 0;
         VPTR_OF(cListNode, created) = cUISlider_vtbl;
+#else
+        cUISlider* created = new (str_cUISlider, 0x20000000, 0) cUISlider(this, 0);
+        tUISlider* data = (tUISlider*)rec;
+#endif /* RETAIL_VTABLES */
         created->setUIData(rec);
         {
             cUIThing* child = getObjectByHashName(data->mBackground.mHashID);
@@ -1162,7 +1225,7 @@ void cUIScrollBar::render2D(float x, float y)
 INCLUDE_ASM("ui/uiscreen", cUIScrollBar_setValues);
 #ifdef SKIP_ASM
 extern "C" int strlen(const char*);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
@@ -1453,6 +1516,7 @@ extern void* cUIState_vtbl[];
  * @param engine  the UI engine
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" void* cUIState_cUIState(cUIState* self, cUIEngine* engine)
 {
     self->mpNext = (cListNode*)self;
@@ -1469,6 +1533,26 @@ extern "C" void* cUIState_cUIState(cUIState* self, cUIEngine* engine)
     self->mUserNum = -1;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs a top-level UI state for @p engine: the list node links to itself, no hash name, parent state or
+ * screen, no current controller with every controller bit set, the tAttrState word (visible, first time, mode 2),
+ * an empty screen list and no user.
+ *
+ * @param engine  the UI engine
+ */
+cUIState::cUIState(cUIEngine* engine)
+{
+    mHashName = 0;
+    mpEngine = engine;
+    mCurrentCtrl = -1;
+    mCtrlBits = 0xF;
+    new (&mAttrState) tAttrState;
+    mpParentState = 0;
+    mpScreen = 0;
+    mUserNum = -1;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1486,6 +1570,7 @@ extern void* cUIState_vtbl[];
  * @param parentState  the parent state
  * @return @p self
  */
+#if RETAIL_VTABLES
 void* cUIState::cUIState1(int engine, int parentState)
 {
     mpNext = (cListNode*)this;
@@ -1502,6 +1587,26 @@ void* cUIState::cUIState1(int engine, int parentState)
     mUserNum = -1;
     return ((void*)this);
 }
+#else
+/**
+ * Constructs a UI state under @p parent (the symbol cUIState_cUIState1): as cUIState(engine), with the parent state
+ * set.
+ *
+ * @param engine  the UI engine
+ * @param parent  the parent state
+ */
+cUIState::cUIState(cUIEngine* engine, cUIState* parent)
+{
+    mHashName = 0;
+    mpEngine = engine;
+    mCurrentCtrl = -1;
+    mCtrlBits = 0xF;
+    new (&mAttrState) tAttrState;
+    mpParentState = parent;
+    mpScreen = 0;
+    mUserNum = -1;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1525,6 +1630,7 @@ extern "C" void cUIState__cUIState(cUIState* self, int flags) __asm__("_$_8cUISt
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void cUIState__cUIState(cUIState* self, int flags)
 {
     VPTR_OF(cListNode, self) = cUIState_vtbl;
@@ -1541,7 +1647,32 @@ extern "C" void cUIState__cUIState(cUIState* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a UI state: destroys the screens in its list; the list itself and the list node are then destroyed by
+ * their own destructors.
+ */
+cUIState::~cUIState()
+{
+    mScreens.destroyList();
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers (the state
+ * classes' destructors still written as C).
+ *
+ * @param flags  g++ destructor flags; bit 0 frees the object
+ */
+extern "C" void cUIState__cUIState(cUIState* self, int flags)
+{
+    self->cUIState::~cUIState();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void* cList_destroyList(void*);
 

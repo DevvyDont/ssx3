@@ -37,6 +37,10 @@ struct cUIProgress : public cUIThing {
     void setValue(int pos) __asm__("cUIProgress_setValue");
     cUIProgress(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIProgress_cUIProgress");
     void* cUIProgress1() __asm__("cUIProgress_cUIProgress1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIProgress_cUIProgress1.
+    cUIProgress();
+#endif
     void setBackgroundObject(cUIThing* background) __asm__("cUIProgress_setBackgroundObject");
     void setKnobObject(cUIThing* knob) __asm__("cUIProgress_setKnobObject");
     int getValue() __asm__("cUIProgress_getValue");

@@ -357,7 +357,7 @@ extern "C" void strcpy3(void*, void*);
 extern "C" void cMCOverlayManager_getFileName_r(void* self, int mode, void* buf, int size) __asm__("cMCOverlayManager_getFileName");
 extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_pct_spct_d_b[];
 extern char str_kT_OVGameOptions[];
 
@@ -409,7 +409,7 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
 extern "C" void cMCOverlayManager_GetTitleString(cMCOverlayManager* self, int n, char* dst);
 extern "C" void* cBENewPlayerInterface_getPlayerName(void* iface, int id);
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_kT_OVGameOptions[];
 extern char str_SSX_3_pct_s[];
 extern char str_kT_MEMFileNameReplay[];
@@ -3286,7 +3286,7 @@ extern "C" void sprintf1_v(void* dst, void* fmt, ...) __asm__("sprintf1");
 extern "C" void* strcpy1(void* dst, void* src);
 extern "C" int strlen1(void* s);
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_kT_MEMOVNotDetectedPS2_b[];
 extern char str_kT_MEMOVNotFormattedPS2_b[];
 extern char str_kT_MEMMemDevicePS2[];
@@ -3613,7 +3613,7 @@ void cMCOverlayManager::getDeviceNumberString(void* dst, int n)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GetMessage);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cMCOverlayManager_getDeviceNumberString(cMCOverlayManager* self, void* dst, int n);
 extern "C" void* strcpy1(void* dst, void* src);
 extern char str_empty_t[];

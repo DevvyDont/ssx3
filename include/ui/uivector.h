@@ -97,6 +97,13 @@ struct cUIVector : public cUIThing {
     virtual ~cUIVector();   // g++'s own symbol _$_9cUIVector (the retail label renamed)
     virtual void setColour(const tARGB& colour) __asm__("cUIVector_setColour");
     void* cUIVector1() __asm__("cUIVector_cUIVector1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIVector_cUIVector1.
+    cUIVector();
+    // Host build: the constructor (On Tour cUIVector(cUIScreen* pScreen, cUIThing* pParent)); the PS2 build keeps
+    // retail's cUIVector_cUIVector (ui/uitext) as a C function.
+    cUIVector(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIVector_cUIVector");
+#endif
     virtual void setChannelData(unsigned short key, float data) __asm__("cUIVector_setChannelData");
     virtual void setChannelDataKCP(unsigned int n, short* keys) __asm__("cUIVector_setChannelDataKCP");
     virtual void render2D(float x, float y) __asm__("cUIVector_render2D");

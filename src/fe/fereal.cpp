@@ -72,7 +72,7 @@ cFECustom::cFECustom(cUIEngine* owner)
 //100%
 INCLUDE_ASM("fe/fereal", cFECustom_onScreenEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_whitefade[];
 /**
  * Handles the front end's screen events: answers the "whitefade" event (cFECustom_vtbl entry 3, onScreenEvent).

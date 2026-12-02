@@ -29,6 +29,7 @@
 #include "be/beintnetwork.h"
 #include "main/ssxapp.h"
 #include "intersect/overlaplist.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cWorldLightMan_initLightCache);
@@ -3930,7 +3931,6 @@ extern "C" void* func_002F9000(void* self, ...)
 INCLUDE_ASM("visualfx/worldlightman", func_002F9040);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sColor_2F9040 {
     float r, g, b, a;

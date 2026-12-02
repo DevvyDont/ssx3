@@ -117,6 +117,10 @@ struct cUIText : public cUIThing {
     cFont* getFont() __asm__("cUIText_getFont");   // [O]
     cUIText(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIText_cUIText");
     void* cUIText1() __asm__("cUIText_cUIText1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIText_cUIText1.
+    cUIText();
+#endif
     void setFontIndex(int fontIndex) __asm__("cUIText_setFontIndex");
     bool hasShadow() __asm__("cUIText_hasShadow");
     bool isUnicode() __asm__("cUIText_isUnicode");

@@ -205,7 +205,7 @@ extern "C" int tNISList_GetState_i(void* r) __asm__("tNISList_GetState");
 extern "C" void tNISList_DoSkip(void* r);
 extern "C" int tNISList_IsPausedPendingNextScript(void* r);
 extern "C" void cSSXScriptEngine_ClearNISPlayListState(cSSXScriptEngine* self);
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIStateStack_findState(void* list, int hash);
 extern "C" void cBXLoadIndicator_Show(void*, int);
 extern "C" void cBXLoadIndicator_Hide(void*, int);

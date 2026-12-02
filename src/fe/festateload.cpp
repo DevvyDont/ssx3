@@ -11,7 +11,7 @@
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_Map[];
 extern char str_femap_template[];
 extern unsigned int cUITemplate_MAP_mMapStyle;
@@ -114,7 +114,7 @@ void cFEStateEventSelect::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIScreen;
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);

@@ -19,7 +19,7 @@
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackSaveSuccess);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_MEMOVSaveDone[];
 extern char str_kT_CMNContinue[];
 void cFEMemCard_exitSave(void* self);
@@ -63,7 +63,7 @@ extern "C" void cFEMemCard_callbackSaveSuccess(void)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackReadSuccess);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_MEMOVLoadDone[];
 extern char str_kT_CMNContinue[];
 extern "C" void cFEMemCard_SetLoadPressed(cFEMemCard*, int);
@@ -111,7 +111,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmOverwrite);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern char str_Temp_String[];
@@ -154,7 +154,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_confirmLoad);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* strcpy1(void* dst, void* src);
 extern char str_Temp_String[];
 extern char str_kT_POPUP200CreateEdit[];
@@ -192,7 +192,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmLoadFailed);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -240,7 +240,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmSaveFailed);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -290,7 +290,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmNoCards);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -361,7 +361,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackFileCorrupt);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -593,7 +593,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmDelete);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern char str_Temp_String[];
@@ -696,7 +696,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmSaveTooBig);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -747,7 +747,7 @@ extern "C" void cFEMemCard_callbackConfirmSaveTooBig(void)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackConfirmNoFreeBlocks);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -826,7 +826,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackCardChanged);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -876,7 +876,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackDeleteDone);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* strcpy1(void* dst, void* src);
 extern char str_Temp_String[];
 extern char str_kT_MEMDeleteSuccess[];
@@ -1076,7 +1076,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackFileChecked);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void* strcpy1(void* dst, void* src);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -1503,7 +1503,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_left_arr[];
 extern char str_right_arr[];
 
@@ -1578,7 +1578,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onUpdate);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
@@ -1705,7 +1705,7 @@ void cFEMemCard::onUpdate()
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_setMenuHighlight);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_onmenu[];
 extern "C" unsigned char cUIMenu_findFirstHighlightable(void* menu, unsigned char start);
@@ -1861,7 +1861,7 @@ bool cFEMemCard::onLoseTransition()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_triggerArrowPulse);
 #ifdef SKIP_ASM
 // GetHashValue32 takes a char* but only reads the string (the calls below cast the const away).
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIAnimationBank_getAnimationByHashName(void* self, int hash);
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int c);
@@ -1878,10 +1878,10 @@ extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a, int b, int 
  */
 void cFEMemCard::triggerArrowPulse(const char* objName, const char* animName)
 {
-    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32((char*)objName));
+    void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(objName));
     if (obj != 0) {
         void* bank = &mpEngine->mAnimBank;
-        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32((char*)animName));
+        void* anim = cUIAnimationBank_getAnimationByHashName(bank, GetHashValue32(animName));
         if (anim != 0) {
             cUIThing_playAnimation(obj, anim, 3, 0, 1);
         }
@@ -1897,7 +1897,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 void cMemMan_free(void* p);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
@@ -2027,7 +2027,7 @@ INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onGainFocus);
 #ifdef SKIP_ASM
 
 extern "C" void* cUIState_onGainFocus(void* self);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_text_box_message[];
 
@@ -2163,7 +2163,7 @@ cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrD
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_initPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: cScreenPopup_redrawPopup takes only self; the unit's later (void*, int) declaration is a guess. Bound by asm label.
 void cScreenPopup_redrawPopup_self(void* self) __asm__("cScreenPopup_redrawPopup");
 extern "C" void* strcpy1(void* dst, void* src);

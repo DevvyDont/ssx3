@@ -846,7 +846,7 @@ extern "C" void cCrowdMan2d_restart(void* self);
 extern "C" void* cUIStateStack_findState(void* list, int hash);
 extern "C" void cSSXAudio_PartialRestart(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern char str_hud_c[];
 
 

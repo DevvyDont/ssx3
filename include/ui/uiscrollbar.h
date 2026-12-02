@@ -59,6 +59,10 @@ struct cUIScrollBar : public cUIThing {
     void setValues(int pos, int visible, int total) __asm__("cUIScrollBar_setValues");
     cUIScrollBar(cUIScreen* pScreen, cUIThing* pParent) __asm__("cUIScrollBar_cUIScrollBar");
     void* cUIScrollBar1() __asm__("cUIScrollBar_cUIScrollBar1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIScrollBar_cUIScrollBar1.
+    cUIScrollBar();
+#endif
     void setBackgroundObject(cUIThing* background) __asm__("cUIScrollBar_setBackgroundObject");
     void setKnobObject(cUIThing* knob) __asm__("cUIScrollBar_setKnobObject");
     void setUpArrowObject(cUIThing* upArrow) __asm__("cUIScrollBar_setUpArrowObject");

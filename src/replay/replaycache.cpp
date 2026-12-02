@@ -19,6 +19,7 @@
 #include "main/gameviewman.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
+#include "placementnew.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -1600,7 +1601,6 @@ extern "C" void* func_002718A8(void* self, ...)
 //100%
 INCLUDE_ASM("replay/replaycache", func_002718E8);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV4_18E8 {
     float x, y, z, w;

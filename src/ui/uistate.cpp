@@ -11,7 +11,7 @@ struct cList;
 struct cListNode;
 cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 
@@ -46,7 +46,7 @@ struct cList;
 struct cListNode;
 cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 
@@ -94,6 +94,7 @@ extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags) __a
  *
  * @param flags  g++ destructor flags; bit 0 frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags)
 {
     cUIStateStack_destroyStates(self);
@@ -113,6 +114,16 @@ extern "C" void cUIStateStack__cUIStateStack(cUIStateStack* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a UI state stack: destroys its states (destroyStates); the explicit stack and the main stack lists are
+ * then destroyed by their own destructors.
+ */
+cUIStateStack::~cUIStateStack()
+{
+    destroyStates();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

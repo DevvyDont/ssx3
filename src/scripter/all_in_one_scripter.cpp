@@ -12,11 +12,11 @@
 #include "scripter/bxscriptengine.h"
 #include "scripter/scriptobjcamera.h"
 #include "scripter/ssxscriptengine.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", __sti__all_in_one_scripter_cpp);
 #ifdef SKIP_ASM
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV4_3E60 {
     float x, y, z, w;
@@ -30,7 +30,7 @@ struct sSlot_3E60 {
     sSlot_3E60(int n) { a = n; b = n; }
 };
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern char cfm_sav_Render_Halo_SUN_kSunColour_18[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_18[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_18[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_18[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_18[], D_004D37E8[], D_004D37F8[], D_004D3808[], D_004D3818[], D_004D3828[], D_004D3838[], D_004D3848[], D_004D3858[], D_004D3868[], D_004D3878[], D_004D3888[], D_004D3898[], D_004D38A8[], D_004D38B8[], D_004D38C8[], D_004D38D8[], D_004D38E8[], D_004D38F8[], D_004D3908[], D_004D3918[], D_004D3928[], D_004D3938[], D_004D3948[], D_004D3958[], D_004D3968[], D_004D3978[], D_004D3988[], D_004D3998[], D_004D39A8[], D_004D39B8[], D_004D39C8[], D_004D39D8[], D_004D39E8[], D_004D39F8[], D_004D3A08[], D_004D3A18[], D_004D3A28[], D_004D3A38[], D_004D3A48[], D_004D3A58[], D_004D3A68[], D_004D3A78[], D_004D3A88[], D_004D3A98[], D_004D3AA8[], D_004D3AB8[], D_004D3AC8[], D_004D3AD8[], D_004D3AE8[], D_004D3AF8[], D_004D3B08[];
 extern char str_NoScript[];

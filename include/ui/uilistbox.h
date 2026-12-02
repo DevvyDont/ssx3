@@ -119,6 +119,13 @@ struct cUIListBox : public cUIThing {
         __asm__("cUIListBox_setEntryByAsciiString");                            // [O] signature
     void setCallbackListBox(int count) __asm__("cUIListBox_setCallbackListBox");
     void* cUIListBox1() __asm__("cUIListBox_cUIListBox1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIListBox_cUIListBox1.
+    cUIListBox();
+    // Host build: the constructor (On Tour cUIListBox(cUIScreen* pState, cUIThing* pParent)); the PS2 build keeps
+    // retail's cUIListBox_cUIListBox as a C function.
+    cUIListBox(cUIScreen* pState, cUIThing* pParent) __asm__("cUIListBox_cUIListBox");
+#endif
     void setFontIndex(int font) __asm__("cUIListBox_setFontIndex");
     bool hasShadow() __asm__("cUIListBox_hasShadow");
     bool getUseStaticColour() __asm__("cUIListBox_getUseStaticColour");

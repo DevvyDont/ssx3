@@ -661,7 +661,7 @@ int tNISList::ReadyList(int playOnReady)
 INCLUDE_ASM("scripter/datamanager", tNISList_Play);
 #ifdef SKIP_ASM
 extern char str_hud_e[];
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 char* GetSSXScriptHeader(void* obj) __asm__("GetSSXScriptHeader__FPv");
 extern "C" void tNISList_CheckOnLoading(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
@@ -916,7 +916,7 @@ reset:
 INCLUDE_ASM("scripter/datamanager", tNISList_Reset);
 #ifdef SKIP_ASM
 extern char str_hud_e[];
-int GetHashValue32(char* s);
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" void cTransitionMan_EndTransition(void* p);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 extern "C" cUIState* cUIStateStack_findState(void* table, int hash);

@@ -19,7 +19,7 @@
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileSelect_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_05sel_prof[];
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -151,7 +151,7 @@ cFEStateProfileLoad::cFEStateProfileLoad(cUIEngine* pEngine, int iType, unsigned
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_93profile_load[];
 extern int cFEStateProfileLoad_mScreenAction;
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -250,7 +250,7 @@ int cFEStateProfileLoad::onWidgetMenu(cUIMenu* widget, unsigned int msg, unsigne
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideActionButtons);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_ps2x[];
 extern int cFEStateProfileLoad_mScreenAction;
@@ -302,7 +302,7 @@ void cFEStateProfileLoad::hideActionButtons(bool on)
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideDeleteButton);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_btext5[];
 extern char str_ps2sq[];
@@ -344,7 +344,7 @@ void cFEStateProfileLoad::hideDeleteButton(bool on)
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_hideMainButton);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_btext3[];
 extern char str_btext3a[];
@@ -404,7 +404,7 @@ void cFEStateProfileLoad::displayStatus()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayOn);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cFEStateProfileLoad_displayOff(cFEStateProfileLoad* self);
 extern "C" void* cSSXApp_getMCManager(void* app);
@@ -533,7 +533,7 @@ void cFEStateProfileLoad::displayOn()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_displayOff);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cFEStateProfileLoad_displayOn(cFEStateProfileLoad* self);
 extern "C" void* cSSXApp_getMCManager(void* app);
@@ -700,7 +700,7 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_onWidgetEvent);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -878,7 +878,7 @@ void cFEStateProfileLoad::onWidgetEvent(cUIThing* item, unsigned int event)
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initGeneral);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
@@ -943,7 +943,7 @@ void cFEStateProfileLoad::initGeneral()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 extern char str_Title_SaveProfile[];
@@ -977,7 +977,7 @@ void cFEStateProfileLoad::initCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initLoadScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern char str_Title_LoadProfile[];
@@ -1008,7 +1008,7 @@ void cFEStateProfileLoad::initLoadScreen()
 //100%
 INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initSaveScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_Title_SaveProfile[];
 extern char str_helptext_save[];

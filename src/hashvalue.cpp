@@ -1,7 +1,7 @@
 #include "common.h"
 
-int GetHashValue32(char* param_1);
-int tHashName32_getHashValue(uint*, char*);
+int GetHashValue32(const char* param_1) __asm__("GetHashValue32__FPc");
+int tHashName32_getHashValue(uint*, const char*) __asm__("tHashName32_getHashValue__FPUiPc");
 
 
 //100%
@@ -19,7 +19,7 @@ INCLUDE_ASM("hashvalue", tHashName32_getHashValue__FPUiPc);
  * @param str  NUL-terminated string to hash
  * @return the hash (the value stored in @p out)
  */
-int tHashName32_getHashValue(uint* out, char* str) {
+int tHashName32_getHashValue(uint* out, const char* str) {
     uint hash = 0;
     uint top;
 
@@ -48,7 +48,7 @@ INCLUDE_ASM("hashvalue", GetHashValue32__FPc);
  * @param param_1  NUL-terminated string to hash
  * @return the hash
  */
-int GetHashValue32(char* param_1) {
+int GetHashValue32(const char* param_1) {
     char hash[4];
     return tHashName32_getHashValue((uint*)hash, param_1);
 }

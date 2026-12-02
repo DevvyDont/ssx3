@@ -3,6 +3,7 @@
 #include "bx/memblockman.h"
 #include "bx/cubicspline.h"
 #include "bx/dynamicmemman.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initCommon);
@@ -2563,8 +2564,6 @@ void TMemContainer512_validate(void)
 INCLUDE_ASM("bx/cubicspline", __sti__all_in_one_bx_cpp);
 #ifdef SKIP_ASM
 void* cRandom_init(void* self);
-
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sV2_0550 {
     float x, y;

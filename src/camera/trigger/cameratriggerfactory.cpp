@@ -27,6 +27,7 @@
 #include "ai/ai.h"
 #include "ai/riderhandler.h"
 #include "be/beintnewrace.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_camaction);
@@ -2181,7 +2182,6 @@ extern float D_004C5800[4];
 extern float D_004C5810[4];
 extern float D_004C5820[4];
 extern int D_004A4DF0;
-inline void* operator new(unsigned int, void* p) { return p; }
 void sti_00175A20(int init, int prio) __asm__("func_00175A20");
 /**
  * Runs the static constructors or destructors of this unit's globals (g++'s static initialization and destruction).

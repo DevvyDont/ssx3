@@ -2713,7 +2713,7 @@ bool cPS2MemCard::CardChanged(int device)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetStatus);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
 extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern char str_sp_d[];
@@ -3441,7 +3441,7 @@ bool cPS2MemCard::isResultInErrorRange(unsigned int status)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetDeviceName);
 #ifdef SKIP_ASM
-int GetHashValue32(char*);
+int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
 extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 // PORT: void view of sprintf1 (defined returning int); this caller treats it as void.

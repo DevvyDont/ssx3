@@ -8,7 +8,7 @@
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateBackground_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern char str_snowanim[];
@@ -29,7 +29,7 @@ void cFEStateBackground::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern char str_transition[];
 extern char str_whitefade[];
@@ -50,7 +50,7 @@ void cFEStateTransition::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festatetransition", cFEStateTransition_onScreenEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_end[];
 extern char str_start[];
 

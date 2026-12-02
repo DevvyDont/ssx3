@@ -27,6 +27,7 @@
 #include "main/ssxapp.h"
 #include "main/loadscreens.h"
 #include "main/gamemode.h"
+#include "placementnew.h"
 
 #ifdef SKIP_ASM
 // LobbyMan::mEventList (a std::list<online::Event*>, online/lobbyman.h): the list::insert(pos, x) every event poster
@@ -10342,7 +10343,6 @@ INCLUDE_ASM("dirtysock/tagsunk", func_00267468);
 // Static data of this unit: the 56-entry colour table (the same table is built in
 // camera/trigger/cameratriggerfactory func_00177650 and animation/gameanimmap func_003150F8)
 // and the handle constants (bank, 24-bit index) D_004A50D8..D_004A5150.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sColor_267468 {
     float r, g, b, a;

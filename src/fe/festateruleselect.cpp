@@ -18,7 +18,7 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_setupMenu);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIScreen;
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -189,7 +189,7 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onCreateScreen);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
@@ -386,7 +386,7 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetPair);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_0[];
 
 /**
@@ -407,7 +407,7 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_onWidgetMenu);
 #ifdef SKIP_ASM
 struct cUIScreen;
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cFEStateRuleSelect_setupMenu(cFEStateRuleSelect* self, signed char idx);
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -649,7 +649,7 @@ void cFEStateRuleSelect::checkConflictForMenu(cUIListBox* item)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_updateMenuColor);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern tARGB gStaticColour;
 
@@ -854,7 +854,7 @@ void cBraggingRightsMenu::setEnableFlag(int val)
 //100%
 INCLUDE_ASM("fe/festateruleselect", cBraggingRightsMenu_setEnableItem);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 struct sName11_00192970 { char c[11]; };

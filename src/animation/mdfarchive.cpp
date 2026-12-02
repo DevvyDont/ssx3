@@ -98,7 +98,7 @@ cGameAnimMap::~cGameAnimMap()
 //100%
 INCLUDE_ASM("animation/mdfarchive", cGameAnimMap_initMap);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char* cGameAnimMap_GameAnimNames[];
 extern unsigned int* gameanimcmphack;
 extern "C" int gameanimcmp(int* a, int* b);

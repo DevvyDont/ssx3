@@ -89,6 +89,13 @@ struct cUIScreen : public cListNode {
     void update() __asm__("cUIScreen_update");
     cUIThing* getObjectByHashName(int hash) __asm__("cUIScreen_getObjectByHashName");
     void* cUIScreen1() __asm__("cUIScreen_cUIScreen1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUIScreen_cUIScreen1.
+    cUIScreen();
+    // Host build: the constructor (On Tour cUIScreen(cUIState* pState)); the PS2 build keeps retail's
+    // cUIScreen_cUIScreen as a C function.
+    cUIScreen(cUIState* pState) __asm__("cUIScreen_cUIScreen");
+#endif
     int getHashName() __asm__("cUIScreen_getHashName");
     int hasFocus() __asm__("cUIScreen_hasFocus");
     void setFocus(int focused) __asm__("cUIScreen_setFocus");

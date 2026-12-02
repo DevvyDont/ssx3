@@ -21,7 +21,7 @@
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -50,7 +50,7 @@ void cFEStateTitle::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onGainTransition);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_Menu0000[];
 extern char str_tReal[];
@@ -147,7 +147,7 @@ void cFEStateTitle::onPopupEvent(cUIState*, unsigned int)
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateTitle_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIThing_setSound(void* self, int a1, int a2);
 extern char str_tReal[];
 
@@ -284,7 +284,7 @@ void cFEStateMainMenu::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 extern int EnableOnline;
@@ -354,7 +354,7 @@ void cFEStateMainMenu::onPreRender2D()
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_1conquer[];
 extern char str_2quick_play[];
 extern char str_3multi_play[];
@@ -608,7 +608,7 @@ int cFEStateMainMenu::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned 
 //100%
 INCLUDE_ASM("fe/ovstates", cFEStateMainMenu_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" int cUIThing_playKeyframerEvent(void* self, int x);
 extern char str_hl[];

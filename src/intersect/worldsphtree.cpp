@@ -27,6 +27,7 @@
 #include "world/world.h"
 #include "object/railspacenode.h"
 #include "replay/bxreplayframe.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cWorldSphTree_cWorldSphTree);
@@ -2265,8 +2266,6 @@ float cBXNash::terrainIntersect1(cWorldIntersectType* intersectType, tIntersectI
 INCLUDE_ASM("intersect/worldsphtree", cBXNash_getGroundHeight);
 #ifdef SKIP_ASM
 
-// Placement new: cBXNash_getGroundHeight builds its line in a buffer from inside the block that holds the end points.
-inline void* operator new(unsigned int, void* p) { return p; }
 extern "C" void nash_privy_QueryHelper_help(nash_privy_QueryHelper* helper, TerrainCallback* q, TerrainCallback* q2,
                                             VerticalLineProximityTest* test, nash_Cell* node, nash_CellKey* cell);
 

@@ -97,6 +97,7 @@ extern void* cListNode_vtbl[];
  *
  * @return this
  */
+#if RETAIL_VTABLES
 extern "C" void* cList_cList(cList* self)
 {
     self->mStart.mpNext = (cListNode*)self;
@@ -109,6 +110,16 @@ extern "C" void* cList_cList(cList* self)
     self->clear();
     return ((void*)self);
 }
+#else
+/**
+ * Constructs an empty intrusive list: the start and end sentinels link to themselves (cListNode's constructor),
+ * then clear() links them to each other.
+ */
+cList::cList()
+{
+    clear();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

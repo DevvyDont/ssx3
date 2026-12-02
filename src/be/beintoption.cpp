@@ -186,7 +186,7 @@ void cBEOptionInterface::defaultCtrl()
 #endif
 
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern const char str_kT_206QuickMessagepct_d[];
 
 //100%

@@ -31,7 +31,7 @@
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cPDATemplate_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -221,7 +221,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerOverlay);
 // the cUIState base ctor cUIState_cUIState) and pushes it on the front-end state stack.
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
@@ -726,7 +726,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_triggerPopup);
 // the cUIState base ctor cUIState_cUIState) and pushes it on the front-end state stack.
 // PORT: cMemMan_alloc bound as operator new so gcc treats it as malloc-like.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIStateStack_getCurrentState(void* stack);
 extern "C" void* cUIState_cUIState(void* self, void* mgr);
 extern "C" void* cOVState_SAVEREPLAY_cOVState_SAVEREPLAY(void* self, void* mgr, int type);
@@ -1306,7 +1306,7 @@ extern "C" void cOVStateManager_triggerPauseMenu(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_replayOverlayActive);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIStateStack_findState(void* stack, int hash);
 extern char str_64replay[];
 
@@ -1325,7 +1325,7 @@ extern "C" bool cOVStateManager_replayOverlayActive(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_pauseOverlayActive);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" int cUIStateStack_findState(void* stack, int hash);
 extern char str_cOVTemplate_PauseMenu[];
 
@@ -1641,7 +1641,7 @@ extern "C" void cOVStateManager_removePDATemplate(void)
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
@@ -1812,7 +1812,7 @@ void cOVTemplate_Dialog::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetCreate);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
 extern char str_Menu0000_b[];
 
@@ -2084,7 +2084,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVState_QUIT_onUpdate);
 #ifdef SKIP_ASM
 struct cUIScreen;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label)
     __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -2121,7 +2121,7 @@ void cOVState_QUIT::onUpdate()
 //100%
 INCLUDE_ASM("fe/ovtemplatedialog", cOVState_REPLAY_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cOVState_onCreateScreen(void* self);

@@ -93,6 +93,14 @@ struct cUITextScroll : public cUIThing {
     void deleteLineByIndex(int idx) __asm__("cUITextScroll_deleteLineByIndex");
     int getStringByIndex(int i) __asm__("cUITextScroll_getStringByIndex");
     void* cUITextScroll1() __asm__("cUITextScroll_cUITextScroll1");
+#if !RETAIL_VTABLES
+    // Host build: the screen-less constructor; retail has only its out-of-line copy cUITextScroll_cUITextScroll1.
+    cUITextScroll();
+    // Host build: the constructor (On Tour cUITextScroll(cUIScreen* pState, cUIThing* pParent)) and the
+    // destructor; the PS2 build keeps retail's cUITextScroll_cUITextScroll / cUITextScroll__cUITextScroll as C.
+    cUITextScroll(cUIScreen* pState, cUIThing* pParent) __asm__("cUITextScroll_cUITextScroll");
+    virtual ~cUITextScroll();
+#endif
     void setFontIndex(int font) __asm__("cUITextScroll_setFontIndex");
     bool hasShadow() __asm__("cUITextScroll_hasShadow");
     bool isUnicode() __asm__("cUITextScroll_isUnicode");

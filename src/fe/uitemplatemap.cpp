@@ -20,7 +20,7 @@
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -164,7 +164,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_SP_PeakList[];
 extern unsigned int cUITemplate_MAP_mMapStyle;
 static inline int isLabel2009D0(int id, char* s)
@@ -380,7 +380,7 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupMenus);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
 
@@ -1191,7 +1191,7 @@ void cUITemplate_MAP::setupMapPic()
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPopup);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -1272,7 +1272,7 @@ void cUITemplate_MAP::setupPopup()
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setShowInfo);
 #ifdef SKIP_ASM
 struct cUIText;
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_maptab_text[];
@@ -1306,7 +1306,7 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPeakInfo);
 // _vt$8cUIThing (as in fe/feasyncfile); the other slots are known only by position.
 struct cUIText;
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 
@@ -1687,7 +1687,7 @@ void cUITemplate_MAP::setupPeakInfo()
 //100%
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_getMedalStr);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_kT_CMNPlatinum[];
 extern char str_kT_CMNGold[];
 extern char str_kT_CMNSilver[];
@@ -1743,7 +1743,7 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPeakGoals);
 
 struct cUIText;
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 
@@ -2857,7 +2857,7 @@ void cUITemplate_MAP::setWidgetUnHiliteColor(cUIText* obj, int on)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" void cOVState_onCreateScreen(void* self);

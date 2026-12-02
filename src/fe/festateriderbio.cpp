@@ -18,7 +18,7 @@
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFEStateCharSetup_updateWidget(void* self);
@@ -66,7 +66,7 @@ void cFEStateRiderDetail::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onGainFocus);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_Option_1[];
 extern char str_Option_2[];
@@ -106,7 +106,7 @@ void cFEStateRiderDetail::onGainFocus(cUIState* pPrevState)
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPreRender2D);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void DisableTextWidget(void* obj);
 extern char str_Option_2[];
@@ -164,7 +164,7 @@ void cFEStateRiderDetail::onUpdate()
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateRiderDetail_onPopupEvent);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -344,7 +344,7 @@ cFEStateUberTrick::cFEStateUberTrick(cUIEngine* engine, signed char userNum) : c
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateMainMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_hilite_right[];
 extern char str_hilite_left[];
@@ -382,7 +382,7 @@ void cFEStateUberTrick::activateMainMenu()
 //100%
 INCLUDE_ASM("fe/festateriderbio", cFEStateUberTrick_activateTrickMenu);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_hilite_right[];
 extern char str_hilite_left[];

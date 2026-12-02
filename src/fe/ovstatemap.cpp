@@ -31,7 +31,7 @@
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -218,7 +218,7 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_onGainFocus);
 #ifdef SKIP_ASM
 
 
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_ConfirmMenu[];
 
@@ -895,7 +895,7 @@ void cOVState_MAP::setupLocalSessionList()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_showIndicators);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_SessionViewPoints[];
 
@@ -1054,7 +1054,7 @@ extern "C" char* formatMinutesSeconds(int secs)
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_onCreateScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_hud_b[];
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* self);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
@@ -1092,7 +1092,7 @@ void cOVState::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_onDestroyScreen);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_hud_b[];
 extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(void* self);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
@@ -1128,7 +1128,7 @@ void cOVState::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/ovstatemap", cOVState_onUpdate_HandleIncomingChat);
 #ifdef SKIP_ASM
-int GetHashValue32(char* str);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cUITextScroll_addAsciiString(void* text, char* str);

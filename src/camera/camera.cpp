@@ -23,6 +23,7 @@
 #include "intersect/worldline.h"
 #include "input/input.h"
 #include "replay/replay.h"
+#include "placementnew.h"
 
 // R5900 128-bit GPR quadword, for functions that copy a 16-byte block via a
 // single lq/sq pair instead of word-by-word.
@@ -6402,7 +6403,6 @@ extern "C" void* func_001673B8(void* self, ...)
 INCLUDE_ASM("camera/camera", __sti__all_in_one_camera_cpp);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-inline void* operator new(unsigned int, void* p) { return p; }
 
 struct sColor_1673F8 {
     float r, g, b, a;
