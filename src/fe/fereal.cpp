@@ -89,6 +89,7 @@ cFECustom::cFECustom(cUIEngine* owner)
 {
     mpEngine = owner;
     mpTransitionState = 0;
+#if RETAIL_VTABLES
     cFEStateTransition* transition = (cFEStateTransition*)cMemMan_alloc(80, str_cFEStateTransition, 0, 0);
     cUIState_cUIState(transition, mpEngine);
     transition->mpSnow = 0;
@@ -99,6 +100,14 @@ cFECustom::cFECustom(cUIEngine* owner)
         cFEStateTransition_vtbl[4].fn(vthis(transition, cFEStateTransition_vtbl[4]));
         cUIStateStack_pushExplicit(&mpEngine->mStateStack, mpTransitionState);
     }
+#else
+    cFEStateTransition* transition = new (str_cFEStateTransition, 0, 0) cFEStateTransition(mpEngine);
+    mpTransitionState = transition;
+    if (transition != 0) {
+        transition->onCreateScreen();
+        cUIStateStack_pushExplicit(&mpEngine->mStateStack, mpTransitionState);
+    }
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1405,6 +1414,7 @@ void cRealFE::load()
     *(&cam->mCamera.Pose.Q) = up;
     ((cSimpleCamera*)&cam->mCamera)->update();   // through the base: a virtual call, as retail makes it
     progress_1E80(99.0f);
+#if RETAIL_VTABLES
     cFEInput* in = (cFEInput*)cMemMan_alloc(0x1C, str_FEUIInput, 0, 0);
     sUI_1E80* ui2 = ((sUI_1E80*)mpUI);
     in->mPadNum = 0;
@@ -1414,6 +1424,11 @@ void cRealFE::load()
     in->miVKey = 0;
     in->miAsciiKey = 0;
     ui2->input = ((char*)in);
+#else
+    cFEInput* in = new (str_FEUIInput, 0, 0) cFEInput;
+    sUI_1E80* ui2 = ((sUI_1E80*)mpUI);
+    ui2->input = in;
+#endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
     ((sUI_1E80*)mpUI)->custom = cFECustom_cFECustom((cFECustom*)cMemMan_alloc(20, str_FEUICustom, 0, 0),
             (cUIEngine*)((sUI_1E80*)mpUI));
@@ -1961,10 +1976,14 @@ struct sRealFE_1A2C40 {
  */
 void cRealFE::loadStartState()
 {
+#if RETAIL_VTABLES
     cFEStateBackground* backState =
         (cFEStateBackground*)operator new(sizeof(cFEStateBackground), str_cFEStateBackground, 0, 0);
     cUIState_cUIState(backState, (char*)mpUI);
     (VPTR_OF(cListNode, backState)) = (void **)((sVEntry<void(void*)>*)cFEStateBackground_vtbl);
+#else
+    cFEStateBackground* backState = new (str_cFEStateBackground, 0, 0) cFEStateBackground(mpUI);
+#endif /* RETAIL_VTABLES */
     backState->onCreateScreen();
     cUIStateStack_pushExplicit(&mpUI->mStateStack, backState);
     switch (cRealFE_mStartState) {

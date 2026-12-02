@@ -64,6 +64,13 @@
 #include "fe/festatenetssxworld.h"
 #include "fe/feblankpopup.h"
 #include "util/bxmemcard.h"
+#if !RETAIL_VTABLES
+// Host build: the classes the factories construct by name (the PS2 build calls their constructors by
+// their C names), and the game's tagged operator new (cMemMan_alloc) their new-expressions allocate with.
+#include "fe/festatemainmenu.h"
+#include "fe/festateruleselect.h"
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEAsyncManager_Load3PeakPic);
@@ -1612,7 +1619,11 @@ void cFEStateNetMessenger::appendFlaggedNames()
         for (i = 0; i < BuddyMan_getNumRosterEntries(GetSession_001A54D8()); i++) {
             const char* name = BuddyMan_getRosterEntry(GetSession_001A54D8(), i);
             if (name != 0 && BuddyMan_isTempEntryByName(GetSession_001A54D8(), name) != 0 && hasName(name) == 0) {
+#if RETAIL_VTABLES
                 void* nameStr = cBXString_cBXString2(cMemMan_alloc(4, str_cBXString, 0x20000000, 0), name);
+#else
+                void* nameStr = new (str_cBXString, 0x20000000, 0) cBXString(name);
+#endif /* RETAIL_VTABLES */
                 PushBack1A54D8(this, nameStr);
             }
         }
@@ -1801,30 +1812,49 @@ void cFEStateNetMessenger::rebuildNameList()
     }
     int j;
     for (j = 0; j < Count1A5898((BuddyMan*)GetSession_001A5898()); j++) {
+#if RETAIL_VTABLES
         void** name = (void**)BuddyMan_getChallenge(GetSession_001A5898(), j);
         if (name != 0 && BuddyMan_findRosterEntry(GetSession_001A5898(), (const char*)*name) >= 0) {
             PushBack1A5898(self, cBXString_cBXString1(cMemMan_alloc(4, str_cBXString, 0x20000000, 0), name));
         }
+#else
+        cChallenger* challenger = (cChallenger*)BuddyMan_getChallenge(GetSession_001A5898(), j);
+        if (challenger != 0 && BuddyMan_findRosterEntry(GetSession_001A5898(), challenger->mName.Str) >= 0) {
+            PushBack1A5898(self, new (str_cBXString, 0x20000000, 0) cBXString(challenger->mName));
+        }
+#endif /* RETAIL_VTABLES */
     }
     int i;
     for (i = 0; i < count; i++) {
         const char* name = BuddyMan_getRosterEntry(GetSession_001A5898(), i);
         if (name != 0 && name[167] != 0 && BuddyMan_hasChallengeFrom(GetSession_001A5898(), name) == 0
             && BuddyMan_isTempEntry(GetSession_001A5898(), i) == 0) {
+#if RETAIL_VTABLES
             PushBack1A5898(self, cBXString_cBXString2(cMemMan_alloc(4, str_cBXString, 0x20000000, 0), name));
+#else
+            PushBack1A5898(self, new (str_cBXString, 0x20000000, 0) cBXString(name));
+#endif /* RETAIL_VTABLES */
         }
     }
     for (i = 0; i < count; i++) {
         const char* name = BuddyMan_getRosterEntry(GetSession_001A5898(), i);
         if (name != 0 && BuddyMan_isTempEntry(GetSession_001A5898(), i) != 0 && BuddyMan_hasChallengeFrom(GetSession_001A5898(), name) == 0) {
+#if RETAIL_VTABLES
             PushBack1A5898(self, cBXString_cBXString2(cMemMan_alloc(4, str_cBXString, 0x20000000, 0), name));
+#else
+            PushBack1A5898(self, new (str_cBXString, 0x20000000, 0) cBXString(name));
+#endif /* RETAIL_VTABLES */
         }
     }
     for (i = 0; i < count; i++) {
         const char* name = BuddyMan_getRosterEntry(GetSession_001A5898(), i);
         if (name != 0 && name[167] == 0 && BuddyMan_hasChallengeFrom(GetSession_001A5898(), name) == 0
             && BuddyMan_isTempEntry(GetSession_001A5898(), i) == 0) {
+#if RETAIL_VTABLES
             PushBack1A5898(self, cBXString_cBXString2(cMemMan_alloc(4, str_cBXString, 0x20000000, 0), name));
+#else
+            PushBack1A5898(self, new (str_cBXString, 0x20000000, 0) cBXString(name));
+#endif /* RETAIL_VTABLES */
         }
     }
     if (((void*)self->mpScreen) != 0) {
@@ -3349,6 +3379,7 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags) __asm__("_$_11cFEStateNet
  *
  * @param flags  g++ destructor flags, passed on to cUIState__cUIState (bit 0 frees the object)
  */
+#if RETAIL_VTABLES
 extern "C" void f_1A85D0(cFEStateNet* self, int flags)
 {
     VPTR_OF(cListNode, self) = (void**)cFEStateNet_vtbl;
@@ -3369,7 +3400,45 @@ extern "C" void f_1A85D0(cFEStateNet* self, int flags)
     self->mszTargetUser.~cBXString();
     cUIState__cUIState(self, flags);
 }
+#else
+/**
+ * Destroys the cFEStateNet part of an online front-end state: deletes every queued event in mMsgList (each through
+ * its virtual destructor), frees the mpPopupTextBuf text buffer, then empties the list and frees its head node.
+ * mszTargetUser and the cUIState base are then destroyed by their own destructors.
+ */
+cFEStateNet::~cFEStateNet()
+{
+    while (mMsgList.first() != mMsgList.mpHead) {
+        online_Event* queuedEvent = mMsgList.front();
+        mMsgList.pop_front();
+        if (queuedEvent) {
+            delete queuedEvent;
+        }
+    }
+    if (mpPopupTextBuf) {
+        cMemMan_free(mpPopupTextBuf);
+        mpPopupTextBuf = 0;
+    }
+    mMsgList.clear();
+    operator_delete((int*)mMsgList.mpHead);
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it (the
+ * online states' destructors still written as C).
+ *
+ * @param flags  g++ destructor flags; bit 0 frees the object
+ */
+extern "C" void f_1A85D0(cFEStateNet* self, int flags)
+{
+    self->cFEStateNet::~cFEStateNet();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_setFEPath);
@@ -3546,8 +3615,12 @@ extern char str_cFEStateNetHelpPopup[];
 void cFEStateNet::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
     if (pWidget != 0 && msg == cUIState::kONOPTION) {
+#if RETAIL_VTABLES
         cFEStateNetHelpPopup* helpPopup = (cFEStateNetHelpPopup*)cFEStateNetHelpPopup_cFEStateNetHelpPopup(
                 cMemMan_alloc(320, str_cFEStateNetHelpPopup, 0x100, 0), mpEngine, this);
+#else
+        cFEStateNetHelpPopup* helpPopup = new (str_cFEStateNetHelpPopup, 0x100, 0) cFEStateNetHelpPopup(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         helpPopup->mbReferEventsToParent = 1;
         fillHelpPopup(helpPopup);
         cUIStateStack_pushPopup(&mpEngine->mStateStack, helpPopup);
@@ -3800,13 +3873,21 @@ int cFEStateNet::onNetEvent(int msg, void* data)
         break;
     case kNetEvent_RoomSelected:
         if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) == 0) {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateLobbyMenu_cFEStateLobbyMenu_v(cMemMan_alloc(2948, str_cFEStateLobbyMenu, 0, 0),
                     obj->mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateLobbyMenu, 0, 0) cFEStateLobbyMenu(obj->mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         break;
     case 239:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
                 str_cFEStateOnlineMainMenu, 0, 0), obj->mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(obj->mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case kNetEvent_Error:
         if (((online_ErrorEvent*)data)->mError == kLobbyErr_time) {
@@ -3995,7 +4076,11 @@ extern char str_cKeyboardPopup[];
  */
 void cFEStateNet::createKeyboard(void* textObj, int password, int popupId, int maxChars)
 {
+#if RETAIL_VTABLES
     void* keyboard = cKeyboardPopup_cKeyboardPopup(cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0), mpEngine, this, password, 0xF);
+#else
+    void* keyboard = new (str_cKeyboardPopup, 0x100, 0) cKeyboardPopup(mpEngine, this, password, 0xF);
+#endif /* RETAIL_VTABLES */
     mpKeyboard = (cKeyboardPopup*)keyboard;
     cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, keyboard);
     mpKeyboard->miMiscData = popupId;
@@ -4030,8 +4115,13 @@ void cFEStateNet::onMessengerPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this,
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this,
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
     } else {
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, event);
     }
@@ -4149,8 +4239,12 @@ void cFEStateNet::onAccountMemPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONPOPUPDESTROY) {
         publishPresence();
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateLogin_cFEStateLogin((cFEStateLogin*)cMemMan_alloc(1748,
                 str_cFEStateLogin_MemoryCard, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateLogin_MemoryCard, 0, 0) cFEStateLogin(mpEngine));
+#endif /* RETAIL_VTABLES */
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, cUIState::kONPOPUPDESTROY);
     } else {
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, event);
@@ -4240,11 +4334,19 @@ void cFEStateNet::onChallengeLostPopupEvent(cUIState* popup, int event)
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, event);
         void* obj;
         if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
+#if RETAIL_VTABLES
             obj = cFEStateChatRoom_cFEStateChatRoom((cFEStateChatRoom*)cMemMan_alloc(1852, str_cFEStateChatRoom, 0, 0),
                     mpEngine);
+#else
+            obj = new (str_cFEStateChatRoom, 0, 0) cFEStateChatRoom(mpEngine);
+#endif /* RETAIL_VTABLES */
         } else {
+#if RETAIL_VTABLES
             obj = cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
                     str_cFEStateOnlineMainMenu, 0, 0), mpEngine);
+#else
+            obj = new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine);
+#endif /* RETAIL_VTABLES */
         }
         cFEStateNet_pushState(this, obj);
     } else {
@@ -4316,8 +4418,12 @@ void cFEStateNet::onDisconnectedPopupEvent(cUIState* popup, int event)
         mBlockInput = 1;
         cUIState* st = (cUIState*)cUIStateStack_getCurrentState(&mpEngine->mStateStack);
         st->mAttrState |= 0x80;
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateLogin_cFEStateLogin((cFEStateLogin*)cMemMan_alloc(1748, str_cFEStateLogin, 0, 0),
                 mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateLogin, 0, 0) cFEStateLogin(mpEngine));
+#endif /* RETAIL_VTABLES */
         mDisconnectPopupOpen = 0;
     } else {
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, event);
@@ -4356,8 +4462,12 @@ void cFEStateNet::onNetInterruptedPopupEvent(cUIState* popup, int event)
         mBlockInput = 1;
         cUIState* st = (cUIState*)cUIStateStack_getCurrentState(&mpEngine->mStateStack);
         st->mAttrState |= 0x80;
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateNetConfig_cFEStateNetConfig((cFEStateNetConfig*)cMemMan_alloc(2332,
                 str_cFEStateNetConfig, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateNetConfig, 0, 0) cFEStateNetConfig(mpEngine));
+#endif /* RETAIL_VTABLES */
         mDisconnectPopupOpen = 0;
     } else {
         cFEStateNet_handleDefaultPopupEvent_3(this, popup, event);
@@ -4608,7 +4718,11 @@ extern const char str_cFEStateNetMessenger[];
  */
 void cFEStateNet::openMessenger()
 {
+#if RETAIL_VTABLES
     cFEStateNetMessenger* messenger = (cFEStateNetMessenger*)cFEStateNetMessenger_cFEStateNetMessenger((cFEStateNetMessenger*)cMemMan_alloc(1788, str_cFEStateNetMessenger, 0x100, 0), mpEngine, this);
+#else
+    cFEStateNetMessenger* messenger = new (str_cFEStateNetMessenger, 0x100, 0) cFEStateNetMessenger(mpEngine, this);
+#endif /* RETAIL_VTABLES */
     messenger->miMiscData = 2099;
     cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, messenger);
 }
@@ -4664,7 +4778,11 @@ void* cFEStateNet::createPopup()
     cScreenPopup* popup;
     cScreenPopup* cur = mpPopup;
     if (cur == 0) {
+#if RETAIL_VTABLES
         popup = (cScreenPopup*)cScreenPopup_cScreenPopup(cMemMan_alloc(864, str_createPopup, 0x100, 0), mpEngine, this);
+#else
+        popup = new (str_createPopup, 0x100, 0) cScreenPopup(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         mpPopup = popup;
         popup->info.mbCenterText = 0;
     } else {
@@ -5826,8 +5944,13 @@ void cFEStateNet::openPlayerMessages(const char* playerName, void* popup, int ev
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
     }
     if (BuddyMan_hasMessageFrom(BuddyMan_mBuddyMan, playerName) != 0) {
+#if RETAIL_VTABLES
         void* obj = cFEStateReadMessagePopup_cFEStateReadMessagePopup(cMemMan_alloc(1788, str_cFEStateReadMessagePopup,
                 0x100, 0), (self->mpEngine), self, playerName);
+#else
+        void* obj = new (str_cFEStateReadMessagePopup, 0x100, 0)
+            cFEStateReadMessagePopup((self->mpEngine), self, playerName);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_pushPopup(&self->mpScreen->mpState->mpEngine->mStateStack, obj);
     } else {
         self->openKeyboardWithAsciiLabel(0, playerName, str_empty_d, 0, 2, 0x3F);
@@ -5927,9 +6050,14 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
     }
     if (BuddyMan_hasChallengeFrom(BuddyMan_mBuddyMan, playerName)) {
+#if RETAIL_VTABLES
         cUIState* newPopup = (cUIState*)cFEStateChallengeReceivedPopup_cFEStateChallengeReceivedPopup(
                 (cFEStateChallengeReceivedPopup*)cMemMan_alloc(1752, str_cFEStateChallengeReceivedPopup, 0x100, 0),
                 mpEngine, this, playerName);
+#else
+        cUIState* newPopup = new (str_cFEStateChallengeReceivedPopup, 0x100, 0)
+            cFEStateChallengeReceivedPopup(mpEngine, this, playerName);
+#endif /* RETAIL_VTABLES */
         if (fromPopup) {
             newPopup->miMiscData = 2100;
         } else {
@@ -5944,8 +6072,12 @@ void cFEStateNet::challengePlayer(const char* playerName, void* popup, int event
             cBXString opponentName(playerName);
             cBXString_operatorE(&lobbyMan->mOpponent, &opponentName);
         }
+#if RETAIL_VTABLES
         cUIState* newPopup = (cUIState*)cFEStateChallengePopup_cFEStateChallengePopup_BCD0(
                 cMemMan_alloc(1776, str_cFEStateChallengePopup, 0x100, 0), mpEngine, this);
+#else
+        cUIState* newPopup = new (str_cFEStateChallengePopup, 0x100, 0) cFEStateChallengePopup(mpEngine, this);
+#endif /* RETAIL_VTABLES */
         if (fromPopup) {
             newPopup->miMiscData = 2100;
         } else {
@@ -6485,7 +6617,12 @@ void cFEUseExistingAccount::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         }
         break;
     case cUIState::kONPREV: {
+#if RETAIL_VTABLES
         cScreenPopup* popup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, ((char*)this), 0, 0, 0);
+#else
+        cFEStateNetAccountMem* popup = new (str_cFEStateNetAccountMem, 0, 0)
+                cFEStateNetAccountMem(mpEngine, this, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         popup->miMiscData = 2098;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, popup);
         break;
@@ -6665,8 +6802,12 @@ void cFEUseExistingAccount::onAccountMemPopupEvent(cUIState* popup, int kind)
     case cUIState::kONSCREENPOPUPOPTION1:
         mbAskSave = 0;
         cFEStateNet_onPopupEvent(this, popup, kind);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case cUIState::kONSCREENPOPUPOPTION2:
         mbAskSave = 1;
@@ -6724,17 +6865,27 @@ void cFEUseExistingAccount::onSaveAccountPopupEvent(cUIState* popup, int kind)
     switch ((unsigned int)kind) {
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, ((cFEStateNet*)this), 1,
                                 (LobbyMan_mLobbyMan->mUserName.Str), (LobbyMan_mLobbyMan->mPassword.Str));
+#else
+        cFEStateNetAccountMem* accountMem = new (str_cFEStateNetAccountMem, 0, 0) cFEStateNetAccountMem(mpEngine,
+                ((cFEStateNet*)this), 1, (LobbyMan_mLobbyMan->mUserName.Str), (LobbyMan_mLobbyMan->mPassword.Str));
+#endif /* RETAIL_VTABLES */
         accountMem->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
         break;
     }
     case cUIState::kONSCREENPOPUPOPTION1:
     case cUIState::kONSCREENPOPUPPREV:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, kind);
@@ -7138,8 +7289,12 @@ void cFEStateSelectPersona::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
     case cUIState::kONNEXT: {
         int idx = pWidget->mMiscData;
         if (idx == -1) {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(((char*)this), cFEStateCreateStep1_cFEStateCreateStep1_D5E8(cMemMan_alloc(1780,
                     str_cFEStateCreateStep1, 0, 0), mpEngine, 0));
+#else
+            cFEStateNet_pushState(((char*)this), new (str_cFEStateCreateStep1, 0, 0) cFEStateCreateStep1(mpEngine, 0));
+#endif /* RETAIL_VTABLES */
             break;
         }
         if (idx >= LobbyMan_mLobbyMan->mNumPersonas) {
@@ -7167,9 +7322,14 @@ void cFEStateSelectPersona::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
         }
         BuddyMan_disconnect(BuddyMan_mBuddyMan);
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
+#if RETAIL_VTABLES
         cScreenPopup* popup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem(
             (cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0),
             mpEngine, ((char*)this), 0, 0, 0);
+#else
+        cFEStateNetAccountMem* popup = new (str_cFEStateNetAccountMem, 0, 0)
+                cFEStateNetAccountMem(mpEngine, this, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         popup->miMiscData = 2098;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, popup);
         break;
@@ -7264,7 +7424,12 @@ void cFEStateSelectPersona::onMessengerErrorPopupEvent(void* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, ((cFEStateNet*)this), 0, 0, 0);
+#else
+        cFEStateNetAccountMem* accountMem = new (str_cFEStateNetAccountMem, 0, 0)
+            cFEStateNetAccountMem(mpEngine, ((cFEStateNet*)this), 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         accountMem->miMiscData = 2098;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
     } else {
@@ -7386,9 +7551,14 @@ int cFEStateSelectPersona::onNetEvent(int msgId, void* data)
         handlePersonaError(data);
         break;
     case 273:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
                 str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         return cFEStateNet::onNetEvent(msgId, data);
@@ -7429,9 +7599,14 @@ void cFEStateSelectPersona::handlePersonaError(void* msgPtr)
     online_ErrorEvent* msg = (online_ErrorEvent*)((void*)msgPtr);
     switch ((unsigned int)msg->mError) {
     case kLobbyErr_dupl:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this,
                 cFEStateCreateDuplicate_cFEStateCreateDuplicate((cFEStateCreateDuplicate*)cMemMan_alloc(1760,
                 str_cFEStateCreateDuplicate, 0, 0), mpEngine, 0));
+#else
+        cFEStateNet_pushState(this,
+                new (str_cFEStateCreateDuplicate, 0, 0) cFEStateCreateDuplicate(mpEngine, 0));
+#endif /* RETAIL_VTABLES */
         break;
     case kLobbyErr_inam:
         {
@@ -7914,8 +8089,12 @@ void cFEStateChallengePopup::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             cUITemplate_MAP_mPeak = 1;
             cUITemplate_MAP_mMapStyle = 0;
             cUITemplate_MAP_mMapFEStart = 0;
+#if RETAIL_VTABLES
             cFEStateEventSelect* popup = (cFEStateEventSelect*)cFEStateEventSelect_cFEStateEventSelect1_E7A0(
                     cMemMan_alloc(828, str_cFEStateEventSelect, 0x100, 0), mpEngine, 1);
+#else
+            cFEStateEventSelect* popup = new (str_cFEStateEventSelect, 0x100, 0) cFEStateEventSelect(mpEngine);
+#endif /* RETAIL_VTABLES */
             popup->mAttrState = (popup->mAttrState & ~0x3F00) | 0x100;
             cUIStateStack_pushSpecial_E7A0(&mpEngine->mStateStack, popup, 0, 0);
             break;
@@ -8348,8 +8527,13 @@ int cFEStateChallengePopup::onNetEvent(int msgId, void* data)
 {
     switch (msgId) {
     case 243:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case 237: case 238: case 0xF0: case 241: case 242: case 268: case 274: case 275:
         clearChallengeSent();
@@ -9197,8 +9381,13 @@ int cFEStateChallengeReceivedPopup::onNetEvent(int msgId, void* data)
         this->showChallengeErrorPopup(msgId);
         break;
     case 243:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this,
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this,
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case 227:
         showOpponentStats(mpScreen, (online_FindPlayerEvent*)data);
@@ -9854,16 +10043,29 @@ int cFEStateOnlineCharacterSelect::onNetEvent(int eventType, void* eventData)
         this->showChallengeLostPopup(eventType);
         break;
     case 246:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this), cFEStateBraggingRights_cFEStateBraggingRights(cMemMan_alloc(1852,
                 str_cFEStateBraggingRights, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this), new (str_cFEStateBraggingRights, 0, 0)
+            cFEStateBraggingRights(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case 268:
         if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) != 0 && cFEStateChallengePopup_raceSetup == 0) {
+#if RETAIL_VTABLES
             obj = cFEStateChatRoom_cFEStateChatRoom((cFEStateChatRoom*)cMemMan_alloc(1852, str_cFEStateChatRoom, 0, 0),
                     mpEngine);
+#else
+            obj = new (str_cFEStateChatRoom, 0, 0) cFEStateChatRoom(mpEngine);
+#endif /* RETAIL_VTABLES */
         } else {
+#if RETAIL_VTABLES
             obj = cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
                     str_cFEStateOnlineMainMenu, 0, 0), mpEngine);
+#else
+            obj = new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine);
+#endif /* RETAIL_VTABLES */
         }
         cFEStateNet_pushState(((cFEStateNet*)this), obj);
         break;
@@ -10485,10 +10687,15 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
                 char buf[256];
                 buildRoomDisplayName(LobbyMan_getRoomName_s(LobbyMan_mLobbyMan), buf);
                 if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) == 0) {
+#if RETAIL_VTABLES
                     cFEStateNet_pushState(((char*)this),
                                   cFEStateLobbyMenu_cFEStateLobbyMenu(
                                       (cFEStateLobbyMenu*)cMemMan_alloc(2948, str_cFEStateLobbyMenu, 0, 0),
                                       mpEngine));
+#else
+                    cFEStateNet_pushState(((char*)this),
+                                  new (str_cFEStateLobbyMenu, 0, 0) cFEStateLobbyMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
                 }
                 cUIText_setUnicodeString(mpTextRoomName, buf);
             }
@@ -11217,8 +11424,13 @@ void cFEStateChatRoom::onChallengeSetupPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cUIStateStack_popToFloor(&mpEngine->mStateStack);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
     } else {
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
     }
@@ -11250,8 +11462,13 @@ void cFEStateChatRoom::onChallengeReceivedPopupEvent(cUIState* popup, int event)
 {
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cUIStateStack_popToFloor(&mpEngine->mStateStack);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
     } else {
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
     }
@@ -11412,9 +11629,13 @@ int cFEStateChatRoom::onNetEvent(int msgId, void* data)
     }
     case kNetEvent_RoomSelected:
         if (LobbyMan_getRoomName(LobbyMan_mLobbyMan) == 0) {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateLobbyMenu_cFEStateLobbyMenu(
                                     (cFEStateLobbyMenu*)cMemMan_alloc(2948, str_cFEStateLobbyMenu, 0, 0),
                                     mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateLobbyMenu, 0, 0) cFEStateLobbyMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         }
         refreshPlayerList(1);
@@ -12581,7 +12802,11 @@ void cFEStateNetConfig::onConnectingPopupEvent(cUIState* popup, unsigned int kin
     }
     case cUIState::kONPOPUPDESTROY:
         if (mbCancelled == 0) {
+#if RETAIL_VTABLES
             cFEStateAuthDNAS* authPopup = cFEStateAuthDNAS_cFEStateAuthDNAS((cFEStateAuthDNAS*)((cFEStateAuthDNAS*)cMemMan_alloc(0x700, str_NetConfigAuthPopup, 0, 0)), mpEngine, this);
+#else
+            cFEStateAuthDNAS* authPopup = new (str_NetConfigAuthPopup, 0, 0) cFEStateAuthDNAS(mpEngine, this);
+#endif /* RETAIL_VTABLES */
             authPopup->miMiscData = 2074;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, authPopup);
         }
@@ -12716,16 +12941,25 @@ void cFEStateNetConfig::onDNASAuthPopupEvent(cUIState* popup, unsigned int kind)
     case cUIState::kONPOPUPDESTROY:
         cFEStateNet_onPopupEvent_v(this, popup, cUIState::kONPOPUPDESTROY);
         if (mbAuthFailed != 0) {
+#if RETAIL_VTABLES
             cUIState* nextPopup = (cUIState*)cFEStateAuthDNASError_cFEStateAuthDNASError(
                     (cFEStateAuthDNASError*)cMemMan_alloc(1768, str_cFEStateAuthDNASError, 0, 0), mpEngine,
                     this, mpustrAuthError[1], mpustrAuthError[2],
                     mpustrAuthError[0]);
+#else
+            cUIState* nextPopup = new (str_cFEStateAuthDNASError, 0, 0)
+                cFEStateAuthDNASError(mpEngine, this, mpustrAuthError[1], mpustrAuthError[2], mpustrAuthError[0]);
+#endif /* RETAIL_VTABLES */
             nextPopup->miMiscData = 2075;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, nextPopup);
         } else if (mbCancelled == 0) {
+#if RETAIL_VTABLES
             cUIState* nextPopup = (cUIState*)cFEStateNetAccountMem_cFEStateNetAccountMem(
                     (cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine,
                     this, 0, 0, 0);
+#else
+            cUIState* nextPopup = new (str_cFEStateNetAccountMem, 0, 0) cFEStateNetAccountMem(mpEngine, this, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
             nextPopup->miMiscData = 2092;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, nextPopup);
         }
@@ -12802,8 +13036,12 @@ void cFEStateNetConfig::onAccountMemPopupEvent(cUIState* popup, int event)
     }
     case cUIState::kONPOPUPDESTROY:
         if (mbPushLogin != 0) {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateLogin_cFEStateLogin((cFEStateLogin*)cMemMan_alloc(1748, str_cFEStateLogin, 0,
                     0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateLogin, 0, 0) cFEStateLogin(mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         cFEStateNet_onPopupEvent_v(this, popup, event);
         break;
@@ -13157,8 +13395,12 @@ void cFEStateNetConfig::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         break;
     case cUIState::kONPREV:
         cFEStateNet_setFEPath(0);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0),
                 mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateMainMenu, 0, 0) cFEStateMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         cFEStateNet_onWidgetEvent((cFEStateNet*)this, pWidget, msg);
@@ -13904,6 +14146,7 @@ extern "C" void cFEStateNet__cFEStateNet_dtor(void* self, int flags) __asm__("_$
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory (handled by the base destructor)
  */
+#if RETAIL_VTABLES
 extern "C" void cFEStateNetAccountMem__cFEStateNetAccountMem(cFEStateNetAccountMem* self, int flags)
 {
     VPTR_OF(cListNode, self) = cFEStateNetAccountMem_vtbl;
@@ -13911,6 +14154,16 @@ extern "C" void cFEStateNetAccountMem__cFEStateNetAccountMem(cFEStateNetAccountM
     VPTR_OF(cListNode, self) = cFEBlankPopup_vtbl;
     cFEStateNet__cFEStateNet_dtor(((cFEStateNet*)self), flags);
 }
+#else
+/**
+ * Destroys the online-account memory-card popup: deletes SharedLoginMan (cSharedLoginMan_destroyInstance); the
+ * cFEBlankPopup and cFEStateNet bases are then destroyed by their own destructors.
+ */
+cFEStateNetAccountMem::~cFEStateNetAccountMem()
+{
+    cSharedLoginMan_destroyInstance();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 extern "C" void* cFEBlankPopup_onCreateScreen(cFEStateNet* self);
@@ -15498,9 +15751,14 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
         } else if (NameHash1B8C38(w) == GetHashValue32(str_StaticContinue)) {
             if (this->checkForm() != 0) {
                 if (mbEditAccount != 0) {
+#if RETAIL_VTABLES
                     cFEStateNet_pushState(((char*)this), cFEStateCreateStep2_cFEStateCreateStep2(
                             (cFEStateCreateStep2*)((cFEStateNet*)cMemMan_alloc(1760, str_cFEStateCreateStep2, 0, 0)),
                             mpEngine));
+#else
+                    cFEStateNet_pushState(((char*)this),
+                            new (str_cFEStateCreateStep2, 0, 0) cFEStateCreateStep2(mpEngine));
+#endif /* RETAIL_VTABLES */
                 } else {
                     this->submitAccountEdit();
                 }
@@ -15509,16 +15767,25 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
         break;
     case cUIState::kONPREV:
         if (mbEditAccount != 0) {
+#if RETAIL_VTABLES
             cUIState* newState = (cUIState*)cFEStateNetAccountMem_cFEStateNetAccountMem(
                     (cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0),
                     mpEngine, ((char*)this), 0, 0, 0);
+#else
+            cUIState* newState = new (str_cFEStateNetAccountMem, 0, 0) cFEStateNetAccountMem(mpEngine, this, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
             newState->miMiscData = 2098;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, newState);
         } else {
             this->restoreAccountFields();
+#if RETAIL_VTABLES
             cFEStateNet_pushState(((char*)this),
                     cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                     str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(((char*)this),
+                    new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         break;
     case cUIState::kONKEYBOARDEND: {
@@ -15531,7 +15798,11 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
         break;
     }
     case cUIState::kONMISC: {
+#if RETAIL_VTABLES
         cUIState* newState = (cUIState*)cFEStateOnlineAgreement_cFEStateOnlineAgreement((cFEStateOnlineAgreement*)cMemMan_alloc(1756, str_cFEStateOnlineAgreement, 0x100, 0), mpEngine);
+#else
+        cUIState* newState = new (str_cFEStateOnlineAgreement, 0x100, 0) cFEStateOnlineAgreement(mpEngine);
+#endif /* RETAIL_VTABLES */
         if (mbEditAccount != 0) {
             newState->miMiscData = 20;
         } else {
@@ -15618,17 +15889,26 @@ void cFEStateCreateStep1::onSaveAccountPopupEvent(cUIState* popup, int kind)
     switch ((unsigned int)kind) {
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cUIState* accountMem = (cUIState*)cFEStateNetAccountMem_cFEStateNetAccountMem(
                 (cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this,
                 1, mpAccount->mName.Str, mpAccount->mPassword.Str);
+#else
+        cUIState* accountMem = new (str_cFEStateNetAccountMem, 0, 0)
+            cFEStateNetAccountMem(mpEngine, this, 1, mpAccount->mName.Str, mpAccount->mPassword.Str);
+#endif /* RETAIL_VTABLES */
         accountMem->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
         break;
     }
     case cUIState::kONSCREENPOPUPOPTION1:
     case cUIState::kONSCREENPOPUPPREV:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         cFEStateNet_onPopupEvent(this, popup, kind);
@@ -15692,8 +15972,12 @@ void cFEStateCreateStep1::onAccountMemPopupEvent(cUIState* popup, int event)
             savePopup->info.mbReceivePrev = 0;
             this->showPopup((cScreenPopup*)savePopup);
         } else {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                     str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         mbSaveAccount = 0;
         break;
@@ -16437,8 +16721,12 @@ void cFEStateCreateStep1::submitAccountEdit()
     markChangedFields();
     tLobbyAccount* account = mpAccount;
     if (account->mChangeMail == 0 && account->mChangePassword == 0 && account->mChangeSpam == 0) {
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
     } else {
         cScreenPopup* pp = (cScreenPopup*)this->createPopup();
         pp->info.meType = 0;
@@ -16683,13 +16971,21 @@ void cFEStateCreateStep2::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         }
         break;
     case cUIState::kONPREV:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateCreateStep1_cFEStateCreateStep1((cFEStateCreateStep1*)cMemMan_alloc(1780,
                 str_cFEStateCreateStep1, 0, 0), mpEngine, 1));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateCreateStep1, 0, 0) cFEStateCreateStep1(mpEngine, 1));
+#endif /* RETAIL_VTABLES */
         break;
     case cUIState::kONMISC: {
+#if RETAIL_VTABLES
         cUIState* agreement = (cUIState*)cFEStateOnlineAgreement_cFEStateOnlineAgreement(
                 (cFEStateOnlineAgreement*)cMemMan_alloc(1756, str_cFEStateOnlineAgreement, 0x100, 0),
                 mpEngine);
+#else
+        cUIState* agreement = new (str_cFEStateOnlineAgreement, 0x100, 0) cFEStateOnlineAgreement(mpEngine);
+#endif /* RETAIL_VTABLES */
         agreement->miMiscData = 22;
         cFEStateNet_pushState(this, agreement);
         break;
@@ -16874,9 +17170,14 @@ int cFEStateCreateStep2::onNetEvent(int id, void* data)
     }
     case kNetEvent_Authentication:
         LobbyMan_resetNewAccount(LobbyMan_mLobbyMan);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case kNetEvent_Error:
         handleAccountError((online_ErrorEvent*)((void*)data));
@@ -16918,9 +17219,14 @@ void cFEStateCreateStep2::handleAccountError(online_ErrorEvent* msg)
 {
     switch ((unsigned int)msg->mError) {
     case kLobbyErr_dupl:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this,
                 cFEStateCreateDuplicate_cFEStateCreateDuplicate((cFEStateCreateDuplicate*)cMemMan_alloc(1760,
                 str_cFEStateCreateDuplicate, 0, 0), mpEngine, 1));
+#else
+        cFEStateNet_pushState(this,
+                new (str_cFEStateCreateDuplicate, 0, 0) cFEStateCreateDuplicate(mpEngine, 1));
+#endif /* RETAIL_VTABLES */
         break;
     case kLobbyErr_tooy:
         cFEStateCreateStep2_checkAge(this, ((online_AcctTooYoungEvent*)msg)->mAge);
@@ -16996,7 +17302,12 @@ void cFEStateCreateStep2::onVerifyPopupEvent(cUIState* popup, int event)
         cFEStateNet_onPopupEvent_v(((cFEStateNet*)this), popup, event);
         BuddyMan_disconnect(GetSession_001BADE8());
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
+#if RETAIL_VTABLES
         cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, ((cFEStateNet*)this), 0, 0, 0);
+#else
+        cFEStateNetAccountMem* accountMem = new (str_cFEStateNetAccountMem, 0, 0)
+            cFEStateNetAccountMem(mpEngine, ((cFEStateNet*)this), 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         accountMem->miMiscData = 2098;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
     } else {
@@ -17173,8 +17484,13 @@ void cFEStateCreateStep2::onSaveAccountPopupEvent(cUIState* popup, unsigned int 
     switch (kind) {
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cScreenPopup* newPopup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 1,
                                 mpAccount->mName.Str, mpAccount->mPassword.Str);
+#else
+        cFEStateNetAccountMem* newPopup = new (str_cFEStateNetAccountMem, 0, 0)
+                cFEStateNetAccountMem(mpEngine, this, 1, mpAccount->mName.Str, mpAccount->mPassword.Str);
+#endif /* RETAIL_VTABLES */
         newPopup->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, newPopup);
         break;
@@ -17906,12 +18222,21 @@ void cFEStateCreateDuplicate::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         if (mbAccount != 0) {
             BuddyMan_disconnect(GetSession_001BBF18());
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
+#if RETAIL_VTABLES
             cScreenPopup* popup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 0, 0, 0);
+#else
+            cFEStateNetAccountMem* popup = new (str_cFEStateNetAccountMem, 0, 0)
+                    cFEStateNetAccountMem(mpEngine, this, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
             popup->miMiscData = 2098;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, popup);
         } else {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                     str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         break;
     case cUIState::kONKEYBOARDEND:
@@ -18133,9 +18458,14 @@ int cFEStateCreateDuplicate::onNetEvent(int id, void* data)
     case kNetEvent_Authentication:
         LobbyMan_resetNewAccount(LobbyMan_mLobbyMan);
     case kNetEvent_PersonaCreated:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case kNetEvent_Error:
         if (((online_ErrorEvent*)data)->mError == kLobbyErr_dupl) {
@@ -18243,7 +18573,12 @@ void cFEStateCreateDuplicate::onVerifyPopupEvent(cUIState* popup, int event)
         cFEStateNet_onPopupEvent_v(((cFEStateNet*)this), popup, event);
         BuddyMan_disconnect(GetSession_001BC728());
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
+#if RETAIL_VTABLES
         cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, ((cFEStateNet*)this), 0, 0, 0);
+#else
+        cFEStateNetAccountMem* accountMem = new (str_cFEStateNetAccountMem, 0, 0)
+            cFEStateNetAccountMem(mpEngine, ((cFEStateNet*)this), 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         accountMem->miMiscData = 2098;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
     } else {
@@ -18286,8 +18621,13 @@ void cFEStateCreateDuplicate::onSaveAccountPopupEvent(cUIState* popup, int kind)
     switch ((unsigned int)kind) {
     case cUIState::kONSCREENPOPUPOPTION0: {
         cFEStateNet_onPopupEvent(this, popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cScreenPopup* newPopup = (cScreenPopup*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 1,
                                 mpAccount->mName.Str, mpAccount->mPassword.Str);
+#else
+        cFEStateNetAccountMem* newPopup = new (str_cFEStateNetAccountMem, 0, 0)
+                cFEStateNetAccountMem(mpEngine, this, 1, mpAccount->mName.Str, mpAccount->mPassword.Str);
+#endif /* RETAIL_VTABLES */
         newPopup->miMiscData = 2092;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, newPopup);
         break;
@@ -18732,8 +19072,13 @@ void cFEStateLobbyMenu::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     case cUIState::kONNEXT: {
         cUIListBox* item = 0;
         if (pWidget == mpTextCreateRoom) {
+#if RETAIL_VTABLES
             cScreenPopup* popup = (cScreenPopup*)cFEStateNetCreateRoomPopup_cFEStateNetCreateRoomPopup_D1B8(
                     cMemMan_alloc(1768, str_cFEStateNetCreateRoomPopup, 0, 0), mpEngine, this);
+#else
+            cFEStateNetCreateRoomPopup* popup = new (str_cFEStateNetCreateRoomPopup, 0, 0)
+                    cFEStateNetCreateRoomPopup(mpEngine, this);
+#endif /* RETAIL_VTABLES */
             popup->miMiscData = 2083;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, popup);
         }
@@ -18753,8 +19098,12 @@ void cFEStateLobbyMenu::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
         break;
     }
     case cUIState::kONPREV:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this, cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
                 str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this, new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case cUIState::kONOPTION: {
         mbRoomChanged = 1;
@@ -18990,8 +19339,12 @@ int cFEStateLobbyMenu::onNetEvent(int msgId, void* data)
         break;
     }
     case kNetEvent_RoomSelected: case 228:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((char*)this), cFEStateChatRoom_cFEStateChatRoom((cFEStateChatRoom*)cMemMan_alloc(1852,
                 str_cFEStateChatRoom, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((char*)this), new (str_cFEStateChatRoom, 0, 0) cFEStateChatRoom(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case kNetEvent_Error:
         handleErrorEvent(msgId, data);
@@ -20251,9 +20604,14 @@ int cFEStateLogin::onNetEvent(int id, void* eventData)
         break;
     }
     case kNetEvent_Authentication:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this),
                 cFEStateSelectPersona_cFEStateSelectPersona((cFEStateSelectPersona*)cMemMan_alloc(1752,
                 str_cFEStateSelectPersona, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this),
+                new (str_cFEStateSelectPersona, 0, 0) cFEStateSelectPersona(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         return cFEStateNet::onNetEvent(id, eventData);
@@ -20418,9 +20776,14 @@ void cFEStateLogin::onNetConfigPopupEvent(cUIState* popup, int kind)
     switch ((unsigned int)kind) {
     case cUIState::kONSCREENPOPUPOPTION0:
         mLeavingOnline = 1;
+#if RETAIL_VTABLES
         if (pushState((cUIState*)cFEStateNetConfig_cFEStateNetConfig(
                 (cFEStateNetConfig*)cMemMan_alloc(2332, str_cFEStateNetConfig, 0, 0), mpEngine))) {
             BuddyMan_disconnect(GetSession_001BF5A8());
+#else
+        if (pushState(new (str_cFEStateNetConfig, 0, 0) cFEStateNetConfig(mpEngine))) {
+            BuddyMan_disconnect(GetSession_001BF5A8());
+#endif /* RETAIL_VTABLES */
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
             cConnMan_disconnect(lobbyman_getConnMan(), 0);
         }
@@ -20550,15 +20913,27 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
             LobbyMan_connect(LobbyMan_mLobbyMan, 0);
             break;
         case 2:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateCreateStep1_cFEStateCreateStep1((cFEStateCreateStep1*)cMemMan_alloc(1780,
                     str_cFEStateCreateStep1, 0, 0), mpEngine, 1));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateCreateStep1, 0, 0) cFEStateCreateStep1(mpEngine, 1));
+#endif /* RETAIL_VTABLES */
             break;
         case 1:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEUseExistingAccount_cFEUseExistingAccount((cFEUseExistingAccount*)cMemMan_alloc(1764,
                     str_cFEUseExistingAccount, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEUseExistingAccount, 0, 0) cFEUseExistingAccount(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case 3: {
+#if RETAIL_VTABLES
             cUIState* newState = (cUIState*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 3, 0, 0);
+#else
+            cUIState* newState = new (str_cFEStateNetAccountMem, 0, 0) cFEStateNetAccountMem(mpEngine, this, 3, 0, 0);
+#endif /* RETAIL_VTABLES */
             newState->miMiscData = 2092;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, newState);
             break;
@@ -20595,7 +20970,11 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
         break;
     }
     case cUIState::kONMISC: {
+#if RETAIL_VTABLES
         cUIState* newState = (cUIState*)cFEStateOnlineAgreement_cFEStateOnlineAgreement((cFEStateOnlineAgreement*)cMemMan_alloc(1756, str_cFEStateOnlineAgreement, 0x100, 0), mpEngine);
+#else
+        cUIState* newState = new (str_cFEStateOnlineAgreement, 0x100, 0) cFEStateOnlineAgreement(mpEngine);
+#endif /* RETAIL_VTABLES */
         newState->miMiscData = 18;
         cFEStateNet_pushState(this, newState);
         break;
@@ -20814,18 +21193,31 @@ void cFEStateOnlineMainMenu::onWidgetEvent(cUIThing* pWidget, unsigned int Event
         switch ((unsigned int)pWidget->mMiscData) {
         case 1: {
             cFEStateChallengePopup_raceSetup = 1;
+#if RETAIL_VTABLES
             cScreenPopup* popup = (cScreenPopup*)cFEStateNetQuickPlayPopup_cFEStateNetQuickPlayPopup_FE70(cMemMan_alloc(1844, str_cFEStateNetQuickPlayPopup, 0, 0), mpEngine, this);
+#else
+            cFEStateNetQuickPlayPopup* popup = new (str_cFEStateNetQuickPlayPopup, 0, 0)
+                    cFEStateNetQuickPlayPopup(mpEngine, this);
+#endif /* RETAIL_VTABLES */
             popup->miMiscData = 2094;
             cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, popup);
             break;
         }
         case 2:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateLobbyMenu_cFEStateLobbyMenu_FE70(cMemMan_alloc(2948, str_cFEStateLobbyMenu, 0,
                     0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateLobbyMenu, 0, 0) cFEStateLobbyMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case 3:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateStats_cFEStateStats_FE70(cMemMan_alloc(1776, str_cFEStateStats, 0, 0),
                     mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateStats, 0, 0) cFEStateStats(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case 0: {
             cUIState* obj = mpEngine->mpCustom->getNextState(this, 0);
@@ -20836,8 +21228,12 @@ void cFEStateOnlineMainMenu::onWidgetEvent(cUIThing* pWidget, unsigned int Event
             break;
         }
         case 4:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateNetSSXWorld_cFEStateNetSSXWorld_FE70(cMemMan_alloc(1744,
                     str_cFEStateNetSSXWorld, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateNetSSXWorld, 0, 0) cFEStateNetSSXWorld(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case 5: {
             cScreenPopup* popup = (cScreenPopup*)createPopup();
@@ -20924,9 +21320,14 @@ void cFEStateOnlineMainMenu::onLogOffPopupEvent(cUIState* popup, int event)
     if (event == cUIState::kONSCREENPOPUPOPTION0) {
         cFEStateNet_onPopupEvent_v(this, popup, cUIState::kONSCREENPOPUPOPTION0);
         mLeavingOnline = 1;
+#if RETAIL_VTABLES
         if (pushState((cUIState*)cFEStateMainMenu_cFEStateMainMenu1(cMemMan_alloc(88, str_cFEStateMainMenu, 0, 0),
                 mpEngine))) {
             BuddyMan_disconnect(GetSession_001C0138());
+#else
+        if (pushState(new (str_cFEStateMainMenu, 0, 0) cFEStateMainMenu(mpEngine))) {
+            BuddyMan_disconnect(GetSession_001C0138());
+#endif /* RETAIL_VTABLES */
             LobbyMan_disconnect(LobbyMan_mLobbyMan);
             cConnMan_disconnect(lobbyman_getConnMan(), 0);
         }
@@ -20993,7 +21394,12 @@ void cFEStateOnlineMainMenu::onDisconnectPopupEvent(cUIState* popup, int event)
         BuddyMan_deleteMessages(BuddyMan_mBuddyMan);
         BuddyMan_mBuddyMan->clearConnectSettings();
         LobbyMan_disconnect(LobbyMan_mLobbyMan);
+#if RETAIL_VTABLES
         cFEStateNetAccountMem* accountMem = (cFEStateNetAccountMem*)cFEStateNetAccountMem_cFEStateNetAccountMem((cFEStateNetAccountMem*)cMemMan_alloc(2832, str_cFEStateNetAccountMem, 0, 0), mpEngine, this, 0, 0, 0);
+#else
+        cFEStateNetAccountMem* accountMem = new (str_cFEStateNetAccountMem, 0, 0)
+            cFEStateNetAccountMem(mpEngine, this, 0, 0, 0);
+#endif /* RETAIL_VTABLES */
         accountMem->miMiscData = 2098;
         cUIStateStack_pushPopup(&mpScreen->mpState->mpEngine->mStateStack, accountMem);
     } else {
@@ -21059,8 +21465,13 @@ int cFEStateOnlineMainMenu::onNetEvent(int msgId, void* data)
     default:
         return cFEStateNet::onNetEvent(msgId, data);
     case 243:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this,
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this,
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case 239:
         break;
@@ -21444,25 +21855,45 @@ void cFEStateOnlineAgreement::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     case cUIState::kONPREV:
         switch (miMiscData) {
         case 18:
+#if RETAIL_VTABLES
             obj = cFEStateLogin_cFEStateLogin((cFEStateLogin*)cMemMan_alloc(1748, str_cFEStateNetLogin, 0, 0),
                     mpEngine);
+#else
+            obj = new (str_cFEStateNetLogin, 0, 0) cFEStateLogin(mpEngine);
+#endif /* RETAIL_VTABLES */
             break;
         case 20:
+#if RETAIL_VTABLES
             obj = cFEStateCreateStep1_cFEStateCreateStep1((cFEStateCreateStep1*)cMemMan_alloc(1780,
                     str_cFEStateCreateStep1, 0, 0), mpEngine, 1);
+#else
+            obj = new (str_cFEStateCreateStep1, 0, 0) cFEStateCreateStep1(mpEngine, 1);
+#endif /* RETAIL_VTABLES */
             break;
         case 21:
+#if RETAIL_VTABLES
             obj = cFEStateCreateStep1_cFEStateCreateStep1((cFEStateCreateStep1*)cMemMan_alloc(1780,
                     str_cFEStateCreateStep1, 0, 0), mpEngine, 0);
+#else
+            obj = new (str_cFEStateCreateStep1, 0, 0) cFEStateCreateStep1(mpEngine, 0);
+#endif /* RETAIL_VTABLES */
             break;
         case 22:
+#if RETAIL_VTABLES
             obj = cFEStateCreateStep2_cFEStateCreateStep2((cFEStateCreateStep2*)((cFEStateNet*)cMemMan_alloc(1760,
                     str_cFEStateCreateStep2, 0, 0)), mpEngine);
+#else
+            obj = new (str_cFEStateCreateStep2, 0, 0) cFEStateCreateStep2(mpEngine);
+#endif /* RETAIL_VTABLES */
             break;
         case 19:
         default:
+#if RETAIL_VTABLES
             obj = cFEStateNetSSXWorld_cFEStateNetSSXWorld((cFEStateNet*)cMemMan_alloc(1744, str_cFEStateNetSSXWorld, 0,
                     0), mpEngine);
+#else
+            obj = new (str_cFEStateNetSSXWorld, 0, 0) cFEStateNetSSXWorld(mpEngine);
+#endif /* RETAIL_VTABLES */
             break;
         }
         cFEStateNet_pushState(((cFEStateNet*)this), obj);
@@ -21964,8 +22395,13 @@ int cFEStateNetQuickPlayPopup::onNetEvent(int netEvent, void* eventData)
         }
         break;
     case 243:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(this,
                 cFEStateOnlineCharacterSelect_cFEStateOnlineCharacterSelect((cFEStateOnlineCharacterSelect*)cMemMan_alloc(1764, str_cFEStateOnlineCharacterSelect, 0x100, 0), mpEngine));
+#else
+        cFEStateNet_pushState(this,
+                new (str_cFEStateOnlineCharacterSelect, 0x100, 0) cFEStateOnlineCharacterSelect(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         return cFEStateNet::onNetEvent(netEvent, eventData);
@@ -22195,25 +22631,42 @@ void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
     case cUIState::kONNEXT:
         switch (msg->mMiscData) {
         case 0:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(((char*)this), cFEStateNetNews_cFEStateNetNews((cFEStateNet*)cMemMan_alloc(1744,
                     str_cFEStateNetNews, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(((char*)this), new (str_cFEStateNetNews, 0, 0) cFEStateNetNews(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case 1:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(((char*)this),
                     cFEStateNetQuickMessages_cFEStateNetQuickMessages((cFEStateNetQuickMessages*)((cFEStateNet*)cMemMan_alloc(1788, str_cFEStateNetQuickMessages, 0, 0)), mpEngine));
+#else
+            cFEStateNet_pushState(((char*)this),
+                    new (str_cFEStateNetQuickMessages, 0, 0) cFEStateNetQuickMessages(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case 2: {
+#if RETAIL_VTABLES
             cUIState* agreement = (cUIState*)cFEStateOnlineAgreement_cFEStateOnlineAgreement(
                     (cFEStateOnlineAgreement*)cMemMan_alloc(1756, str_cFEStateOnlineAgreement, 0x100, 0),
                     mpEngine);
+#else
+            cUIState* agreement = new (str_cFEStateOnlineAgreement, 0x100, 0) cFEStateOnlineAgreement(mpEngine);
+#endif /* RETAIL_VTABLES */
             agreement->miMiscData = 19;
             cFEStateNet_pushState(((char*)this), agreement);
             break;
         }
         case 3:
             if ((mAttrState & 6) == 0) {
+#if RETAIL_VTABLES
                 cFEStateOptions* optionsState = (cFEStateOptions*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100,
                         0), mpEngine, 0);
+#else
+                cFEStateOptions* optionsState = new (str_FEOptions, 0x100, 0) cFEStateOptions(mpEngine, 0);
+#endif /* RETAIL_VTABLES */
                 optionsState->mAttrState = (optionsState->mAttrState & ~0x3F00) | 0x100;
                 cUIStateStack_pushSpecial(&mpEngine->mStateStack, optionsState, 0, 0);
             }
@@ -22221,8 +22674,12 @@ void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
         }
         break;
     case cUIState::kONPREV:
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((char*)this), cFEStateOnlineMainMenu_cFEStateOnlineMainMenu((cFEStateNet*)cMemMan_alloc(1744,
                 str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((char*)this), new (str_cFEStateOnlineMainMenu, 0, 0) cFEStateOnlineMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     case cUIState::kONGAINFOCUS: {
         tARGB color;
@@ -22624,8 +23081,12 @@ void cFEStateNetQuickMessages::onWidgetEvent(cUIThing* w, unsigned int msg)
             popup->info.miMiscData = 2106;
             this->showPopup(popup);
         } else {
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateNetSSXWorld_cFEStateNetSSXWorld((cFEStateNet*)cMemMan_alloc(1744,
                     str_cFEStateNetSSXWorld, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateNetSSXWorld, 0, 0) cFEStateNetSSXWorld(mpEngine));
+#endif /* RETAIL_VTABLES */
         }
         break;
     case cUIState::kONMISC:
@@ -22808,13 +23269,22 @@ void cFEStateNetQuickMessages::onSaveChangesPopupEvent(cUIState* popup, int even
     switch (event) {
     case cUIState::kONSCREENPOPUPOPTION0:
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, cUIState::kONSCREENPOPUPOPTION0);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this), cFEStateOptionsDeviceSelect_cFEStateOptionsDeviceSelect1(cMemMan_alloc(572,
                 str_cFEStateOptionsDeviceSelect, 0, 0), mpEngine, 2, 1, 1));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this), new (str_cFEStateOptionsDeviceSelect, 0, 0)
+            cFEStateOptionsDeviceSelect(mpEngine, 2, 1, 1));
+#endif /* RETAIL_VTABLES */
         break;
     case cUIState::kONSCREENPOPUPOPTION1:
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, cUIState::kONSCREENPOPUPOPTION1);
+#if RETAIL_VTABLES
         cFEStateNet_pushState(((cFEStateNet*)this), cFEStateNetSSXWorld_cFEStateNetSSXWorld((cFEStateNet*)cMemMan_alloc(1744,
                 str_cFEStateNetSSXWorld, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState(((cFEStateNet*)this), new (str_cFEStateNetSSXWorld, 0, 0) cFEStateNetSSXWorld(mpEngine));
+#endif /* RETAIL_VTABLES */
         break;
     default:
         cFEStateNet_onPopupEvent(((cFEStateNet*)this), popup, event);
@@ -23290,7 +23760,12 @@ void cFEStateStats::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     }
     switch (msg) {
     case cUIState::kONPREV:
+#if RETAIL_VTABLES
         cFEStateNet_pushState_3668(((char*)this), cFEStateOnlineMainMenu_cFEStateOnlineMainMenu_3668(cMemMan_alloc(1744, str_cFEStateOnlineMainMenu, 0, 0), mpEngine));
+#else
+        cFEStateNet_pushState_3668(((char*)this), new (str_cFEStateOnlineMainMenu, 0, 0)
+            cFEStateOnlineMainMenu(mpEngine));
+#endif /* RETAIL_VTABLES */
         return;
     case cUIState::kONCHANGE:
         if (isButton_3668(w, str_EventList)) {
@@ -24227,8 +24702,12 @@ void cFEStateNetNews::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
             }
             break;
         case cUIState::kONPREV:
+#if RETAIL_VTABLES
             cFEStateNet_pushState(this, cFEStateNetSSXWorld_cFEStateNetSSXWorld((cFEStateNet*)cMemMan_alloc(1744,
                     str_cFEStateNetSSXWorld, 0, 0), mpEngine));
+#else
+            cFEStateNet_pushState(this, new (str_cFEStateNetSSXWorld, 0, 0) cFEStateNetSSXWorld(mpEngine));
+#endif /* RETAIL_VTABLES */
             break;
         case cUIState::kONNEXT:
             break;
