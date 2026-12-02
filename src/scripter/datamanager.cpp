@@ -698,9 +698,6 @@ extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(void* gm);
 extern "C" cUIState* cUIStateStack_findState(void* table, int hash);
 
 
-// The engine's vtable slot 6 (On Tour ForcePlayUpdate(int requestHandle)).
-typedef sVEntry<int(void*, int)> tForcePlayUpdateSlot;
-
 // The unit declares tNISList_Play as void; it returns the state at 0xA4.
 
 /**
@@ -719,7 +716,7 @@ typedef sVEntry<int(void*, int)> tForcePlayUpdateSlot;
  * (cBXScriptEngine_PauseScript, On Tour PauseScript), +0xAC and +0xB0 (On Tour mIsStartTransition, mInScriptTransition)
  * are set and the forced update is skipped; then the cut scene starts (cCutSceneTransitionMan_StartCutScene, On Tour
  * cCutSceneTransitionMan::StartCutScene, over the transition-in time or 0.5 s). With the forced update the engine's
- * virtual slot 6 (On Tour ForcePlayUpdate) runs the request once.
+ * ForcePlayUpdate (virtual slot 6) runs the request once.
  *
  * A video entry forces cut-scene mode on the cut-scene list (cCutSceneTransitionMan_ForceToCutSceneMode), starts the
  * engine's video engine (cVidEngine_PlayVideo on &mpNISEngine->mpPlayer) and, with the forced update, updates it once
@@ -797,10 +794,7 @@ int tNISList::Play(int fade, int notify)
             cCutSceneTransitionMan_StartCutScene(SSXApp->Game->CutSceneTransitionMan, cutSceneTime);
         }
         if (notify) {
-            cSSXScriptEngine* eng = mpNISEngine;
-            tForcePlayUpdateSlot* vt = (tForcePlayUpdateSlot*)VPTR_OF(cScriptDatabaseObject, eng);
-            tForcePlayUpdateSlot* vtEntry = &vt[6];
-            vtEntry->fn(vthis(eng, *vtEntry), item->scriptHandle);
+            mpNISEngine->ForcePlayUpdate(item->scriptHandle);
         }
     } else {
         if (mIsCutSceneHandler != 0) {
@@ -1895,9 +1889,7 @@ void tNISList::PlayNextScript()
         if (IsVideo(cmd) == 0) {
             cSSXScriptEngine_PlayRequestScript(*(void**)this, mViewIndex, cmd->scriptHandle, 0,
                     (cmd->controlBits >> 3) & 1);
-            cSSXScriptEngine* eng = mpNISEngine;
-            sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cScriptDatabaseObject, eng);
-            vt[6].fn(vthis(eng, vt[6]), cmd->scriptHandle); // ForcePlayUpdate
+            mpNISEngine->ForcePlayUpdate(cmd->scriptHandle);
         } else {
             cVidEngine_PlayVideo(&mpNISEngine->mpPlayer);
         }

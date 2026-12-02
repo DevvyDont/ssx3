@@ -825,8 +825,12 @@ void cDebugMenuScreen::update()
             return;
         }
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+#if RETAIL_VTABLES
         sGfxVE_B4E0* vt = (sGfxVE_B4E0*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
         ((void (*)(void*, int))vt[8].fn)(vthis(ps2GraphicsMan, vt[8]), !ps2GraphicsMan->GetDTV());
+#else
+        ps2GraphicsMan->SetDTV(!ps2GraphicsMan->GetDTV());
+#endif /* RETAIL_VTABLES */
         break;
     }
     case kPlaylistItem:

@@ -399,12 +399,6 @@ struct sSsxVEntry8AD0 {
     int (*fn)(void*, int, int);
 };
 
-struct sScrSlot8AD0 {
-    int a;
-    int id;
-    char pad[0x120 - 8];
-};
-
 /**
  * Forces a script request to play now and refreshes the camera managers it uses.
  *
@@ -418,14 +412,20 @@ bool cSSXScriptEngine::ForcePlayUpdate(int key)
 {
     bool result = cBXScriptEngine_ForcePlayUpdate(this, key);
     if (result != 0) {
-        sScrSlot8AD0* slot = (sScrSlot8AD0*)&mObjectCameraManager;
-        for (int i = 0; i < 2; i++, slot++) {
+        cScriptObjCameraManager* cameraManager = mObjectCameraManager;
+        for (int i = 0; i < 2; i++, cameraManager++) {
+#if RETAIL_VTABLES
             sSsxVEntry8AD0* vt = (sSsxVEntry8AD0*)VPTR_OF(cScriptDatabaseObject, this);
-            int id = slot->id;
+            int id = cameraManager->mObjID;
             void* obj = vthis(this, vt[4]);
             if (vt[4].fn(obj, id, cBXScriptEngine_GetRequestPlayerByReqHandle(this, key)->mID)) {
-                ((cScriptObjCameraManager*)slot)->Update();
+                cameraManager->Update();
             }
+#else
+            if (IsObjInUseByPlayer(cameraManager->mObjID, GetRequestPlayerByReqHandle(key)->mID)) {
+                cameraManager->Update();
+            }
+#endif /* RETAIL_VTABLES */
         }
     }
     return result;
@@ -2347,40 +2347,6 @@ extern "C" signed char cBELibrary_getCheatCharacterID(int index);
 int cBENewPlayerInterface_getRiderCharID(void* self, int index) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 
 
-struct sScVt_AC60 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-struct sScSub_AC60 {
-    sScVt_AC60* vt;
-};
-
-struct sScRider_AC60 {
-    char pad_0x0[0x6C0];
-    sScSub_AC60 sub;                // 0x6C0
-};
-
-struct sScSlot_AC60 {
-    char pad_0x0[0x18];
-    sScRider_AC60* rider;           // 0x18
-};
-
-struct sScList_AC60 {
-    char pad_0x0[0x28];
-    sScRider_AC60* riders[6];       // 0x28
-    sScSlot_AC60* slots[2];         // 0x40
-    sScSlot_AC60* first;            // 0x48
-    char pad_0x4C[0x5C - 0x4C];
-    sScSlot_AC60* other;            // 0x5C
-    char pad_0x60[0x78 - 0x60];
-    int nriders;                    // 0x78
-    int nslots;                     // 0x7C
-    int nfirst;                     // 0x80
-    int nother;                     // 0x84
-};
-
 struct sScTbl_AC60 {
     int v[4];
 };
@@ -2389,12 +2355,6 @@ struct sScTbl_AC60 {
 extern int cGameModeMan_iRanking[];
 extern int cGameModeMan_iCharRank[];
 extern sScTbl_AC60 D_00481E90;
-
-static inline int Call_AC60(sScRider_AC60* r, int slot)
-{
-    sScSub_AC60* s = &r->sub;
-    return s->vt[slot].fn(vthis(s, s->vt[slot]));
-}
 
 /**
  * Queues the end-of-event cut-scenes in NIS list 0 when an event finishes.
@@ -2422,10 +2382,10 @@ void cSSXScriptEngine::AppendEndEventSequence()
         return;
     }
     int found = 0;
-    sScList_AC60* list = (sScList_AC60*)x->AI;
+    cAI* ai = x->AI;
     if (beRaceDB->cGamePath == 0) {
-        for (int i = 0; i < list->nslots; i++) {
-            if (cGameModeMan_iRanking[Call_AC60(list->slots[i]->rider, 7)] < 3) {
+        for (int i = 0; i < ai->NumberOfPlayersAllocated; i++) {
+            if (cGameModeMan_iRanking[ai->Players[i]->getAIIndex()] < 3) {
                 found = 1;
                 goto done;
             }
@@ -2438,9 +2398,9 @@ done:
         for (int j = 0; j < 3; j++) {
             int aiIndex = cGameModeMan_iCharRank[j];
             ids[j] = aiIndex;
-            if (aiIndex >= list->nriders) {
+            if (aiIndex >= ai->NumberOfRidersAllocated) {
                 ids[j] = -1;
-            } else if (Call_AC60(list->riders[aiIndex], 8)) {
+            } else if (ai->Riders[aiIndex]->isHuman()) {
                 best = j;
             }
         }
@@ -2448,7 +2408,7 @@ done:
         int k = tbl.v[best];
         if (best == 0) {
             k = keSSXScriptCategory_wcraceendpodiumchampion;
-            int cheatCharID = cBELibrary_getCheatCharacterID(Call_AC60(list->riders[ids[0]], 7));
+            int cheatCharID = cBELibrary_getCheatCharacterID(ai->Riders[ids[0]]->getAIIndex());
             if ((unsigned)(cheatCharID - 10) < 11 || cheatCharID == 0x1C) {
                 k = keSSXScriptCategory_wcraceendpodiumchampioncheat;
             }
@@ -2477,10 +2437,10 @@ done:
         return;
     }
     int aiIndex = -1;
-    if (list->nfirst > 0) {
-        aiIndex = Call_AC60(list->first->rider, 7);
-    } else if (list->nother > 0) {
-        aiIndex = Call_AC60(list->other->rider, 7);
+    if (ai->NumberOfComputersAllocated > 0) {
+        aiIndex = ai->Computers[0]->getAIIndex();
+    } else if (ai->NumberOfActorsAllocated > 0) {
+        aiIndex = ai->Actors[0]->getAIIndex();
     }
     ScriptEngine->AddToNISListByScriptCategory(0, 0x18, 1, 0, aiIndex, -1, -1);
     ScriptEngine->AddToNISListByScriptCategory(0, 25, 3, 0, aiIndex, -1, -1);
@@ -4046,25 +4006,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_AddObject);
 #ifdef SKIP_ASM
 extern "C" int cScriptDatabaseObject_AddEntity(cScriptDatabaseObject* self, int idx, void* item);
 
-class cScriptOwnerCEA8 {
-public:
-    int field_0x0;
-    int field_0x4;
-    int field_0x8;
-    // vptr at 0xC; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual int GetNumScriptEntities();
-    virtual void* GetScriptEntity(int i);
-};
-
-struct sScrOwnersCEA8 {
-    cScriptOwnerCEA8* owners[20];
-};
-
 /**
  * Adds a script object to the database and registers its script entities; returns the object's ID.
  *
@@ -4079,19 +4020,17 @@ struct sScrOwnersCEA8 {
  */
 int cScriptDatabaseObject::AddObject(cScriptObject* scriptObject)
 {
-    sScrOwnersCEA8* self = (sScrOwnersCEA8*)this;
-    cScriptOwnerCEA8* obj = (cScriptOwnerCEA8*)scriptObject;
     int i;
     for (i = 0; i < 20; i++) {
-        if (self->owners[i] == 0) {
-            self->owners[i] = obj;
+        if (mpObjectDatabase[i] == 0) {
+            mpObjectDatabase[i] = scriptObject;
             break;
         }
     }
     int k = 0;
-    int n = obj->GetNumScriptEntities();
+    int n = scriptObject->GetNumScriptEntities();
     for (; k < n; k++) {
-        ((cScriptDatabaseObject*)self)->AddEntity(i, obj->GetScriptEntity(k));
+        AddEntity(i, scriptObject->GetScriptEntity(k));
     }
     return i;
 }
@@ -4164,21 +4103,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_MarkObjectAsReserv
 #ifdef SKIP_ASM
 extern "C" void cScriptDatabaseObject_MarkEntityAsReserved(cScriptDatabaseObject* self, void* a1, int a2);
 
-class cScriptOwnerD0C0 {
-public:
-    int field_0x0;
-    int field_0x4;
-    int field_0x8;
-    // vptr at 0xC; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual int GetNumScriptEntities();
-    virtual void* GetScriptEntity(int i);
-};
-
 /**
  * Reserves every script entity of object @p idx for player @p val (cScriptDatabaseObject_MarkEntityAsReserved on each
  * of the object's virtual GetScriptEntity results).
@@ -4190,7 +4114,7 @@ public:
  */
 void cScriptDatabaseObject::MarkObjectAsReserved(int idx, int val)
 {
-    cScriptOwnerD0C0* obj = (cScriptOwnerD0C0*)mpObjectDatabase[idx];
+    cScriptObject* obj = mpObjectDatabase[idx];
     int i = 0;
     int n = obj->GetNumScriptEntities();
     for (; i < n; i++) {
@@ -4613,23 +4537,13 @@ bool cScriptObjCamera::IsInUseByPlayer(int val)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCamera_PauseObjScript);
 #ifdef SKIP_ASM
-class cSsxScriptVirt {
-public:
-    int field_0x0;
-    int field_0x4;
-    int field_0x8;
-    virtual void v01();
-    virtual void PauseObjScript();
-    virtual void ResumeObjScript();
-};
-
 /**
- * Pauses the camera object's script: calls the second virtual of the object at +0x10 (On Tour mpCameraManager, a
- * cScriptEntity; presumably PauseEntityScript).
+ * Pauses the camera object's script: calls its camera manager's PauseObjScript (virtual slot 2; retail reads the
+ * manager's cScriptObject vptr at +0xC).
  */
 void cScriptObjCamera::PauseObjScript()
 {
-    ((cSsxScriptVirt*)mpCameraManager)->PauseObjScript();
+    mpCameraManager->PauseObjScript();
 }
 #endif
 
@@ -4637,12 +4551,12 @@ void cScriptObjCamera::PauseObjScript()
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCamera_ResumeObjScript);
 #ifdef SKIP_ASM
 /**
- * Resumes the camera object's script: calls the third virtual of the object at +0x10 (On Tour mpCameraManager, a
- * cScriptEntity; presumably ResumeEntityScript).
+ * Resumes the camera object's script: calls its camera manager's ResumeObjScript (virtual slot 3; retail reads the
+ * manager's cScriptObject vptr at +0xC).
  */
 void cScriptObjCamera::ResumeObjScript()
 {
-    ((cSsxScriptVirt*)mpCameraManager)->ResumeObjScript();
+    mpCameraManager->ResumeObjScript();
 }
 #endif
 

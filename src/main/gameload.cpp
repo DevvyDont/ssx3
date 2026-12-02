@@ -295,8 +295,12 @@ extern "C" void cGame_load(cGame* self)
     cFELocale_loadOV(SSXApp->FELocale);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+#if RETAIL_VTABLES
         sVEntryVoidGL* vt = (sVEntryVoidGL*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
         vt[44].fn(vthis(ps2GraphicsMan, vt[44]), 0);
+#else
+        ps2GraphicsMan->InitTextures(0);
+#endif /* RETAIL_VTABLES */
     }
     self->IsStreamPaused = 0;
     self->m_bFlushStreamer = 0;
@@ -395,8 +399,12 @@ extern "C" void cGame_load(cGame* self)
         cAI* ai = new (str_AI, 0, 0) cAI;
 #endif /* RETAIL_VTABLES */
         self->AI = (cAI*)ai;
+#if RETAIL_VTABLES
         sVEntryVoidGL* vt = (sVEntryVoidGL*)VPTR_OF(cAI, ai);
         vt[2].fn(vthis(ai, vt[2]));
+#else
+        ai->init();
+#endif /* RETAIL_VTABLES */
     }
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 55.0f);
 #if RETAIL_VTABLES
@@ -456,8 +464,12 @@ extern "C" void cGame_load(cGame* self)
     char* file = FILE_load(str_data_fonts_menu_ssh_b, 0x100);
     {
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+#if RETAIL_VTABLES
         sVEntryGL* vt = (sVEntryGL*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
         int result = vt[46].fn(vthis(ps2GraphicsMan, vt[46]), file + *(int*)(file + 0x14), str_menu_b, 0, 1, -1);
+#else
+        int result = ps2GraphicsMan->AddTexture((const SHAPE*)(file + *(int*)(file + 0x14)), str_menu_b, 0, 1, -1);
+#endif /* RETAIL_VTABLES */
         self->mBoxTextureID = result;
         self->MenuSys->BoxTexture = result;
     }
@@ -1589,9 +1601,7 @@ void cGame::update()
                     cReplay_update((char*)Replay);
                 }
                 if (cReplay_isPauseAI((char*)Replay) == 0 && !(cPauseState_Flags & 8)) {
-                    cSSXScriptEngine* w = ScriptEngine;
-                    sVEntry<void(void*)>* vt = (sVEntry<void(void*)>*)VPTR_OF(cScriptDatabaseObject, w);
-                    vt[5].fn(vthis(w, vt[5]));
+                    ScriptEngine->Update();
                 }
             }
             skip = 0;
@@ -2602,18 +2612,6 @@ INCLUDE_ASM("main/gameload", cLoadIndicator_render);
 extern "C" float fCos(float);
 extern t4Matrix t4mat_Identity;
 
-struct sV2_1FC0 {
-    float x, y;
-    sV2_1FC0() {}
-    sV2_1FC0(const float& ax, const float& ay) : x(ax), y(ay) {}
-};
-
-struct sV4_1FC0 {
-    float x, y, z, w;
-    sV4_1FC0(const float& ax, const float& ay, const float& az, const float& aw) : x(ax), y(ay), z(az), w(aw) {}
-};
-
-
 struct sGs_1FC0 {
     unsigned int w0;
     unsigned int f4_0 : 2;
@@ -2636,41 +2634,11 @@ struct sGs_1FC0 {
 
 extern sGs_1FC0 sDrawState_s_defaultDrawState_1FC0 __asm__("sDrawState_s_defaultDrawState");
 
+// cGraphicsMan's draw-state stack top (m_pCurrentDrawState, 0xE84) seen through the unit's bitfield view.
 class cGfx_1FC0 {
 public:
     char pad[0xE84];
     sGs_1FC0* stateTop;
-    char padE88[0x10D8 - 0xE88];
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8();
-    virtual unsigned int GetScreenWidth();
-    virtual unsigned int GetScreenHeight();
-    virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
-    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18();
-    virtual void v19();
-    virtual void PushViewport();
-    virtual void PopViewport();
-    virtual void v22(float, float, float, float, int);
-    virtual void v23(); virtual void v24();
-    virtual void SetViewportOrthographic(float, float, float, float, int, int, float, float);
-    virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
-    virtual void PushView();
-    virtual void PopView();
-    virtual void v32();
-    virtual void SetView(void*);
-    virtual void v34(); virtual void v35(); virtual void v36(); virtual void v37();
-    virtual void v38(); virtual void v39(); virtual void v40(); virtual void v41();
-    virtual void v42(); virtual void v43(); virtual void v44(); virtual void v45();
-    virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
-    virtual void v50(); virtual void v51(); virtual void v52(); virtual void v53();
-    virtual void v54(); virtual void v55(); virtual void v56(); virtual void v57();
-    virtual void v58(); virtual void v59(); virtual void v60(); virtual void v61();
-    virtual void v62(); virtual void v63(); virtual void v64(); virtual void v65();
-    virtual void v66(); virtual void v67(); virtual void v68(); virtual void v69();
-    virtual void v70(); virtual void v71(); virtual void v72(); virtual void v73();
-    virtual void v74(); virtual void v75(); virtual void v76();
-    virtual void DrawSprite(const sV4_1FC0&, const sV2_1FC0&, const sV2_1FC0&, const sV2_1FC0&, const tARGB&);
 };
 
 struct sVE_1FC0 {
@@ -2695,35 +2663,43 @@ void cLoadIndicator::render()
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ((cGfx_1FC0*)ps2GraphicsMan)->stateTop[1] = ((cGfx_1FC0*)ps2GraphicsMan)->stateTop[0];
     ((cGfx_1FC0*)ps2GraphicsMan)->stateTop++;
-    ((cGfx_1FC0*)GrMan)->PushViewport();
-    ((cGfx_1FC0*)GrMan)->PushView();
+    GrMan->PushViewport();
+    GrMan->PushView();
     *((cGfx_1FC0*)GrMan)->stateTop = sDrawState_s_defaultDrawState_1FC0;
     ((cGfx_1FC0*)GrMan)->stateTop->f4_23 = 2;
     ((cGfx_1FC0*)GrMan)->stateTop->f4_20 = 0;
     ((cGfx_1FC0*)GrMan)->stateTop->f4_12 = 20;
     ((cGfx_1FC0*)GrMan)->stateTop->f4_2 = 5;
     ((cGfx_1FC0*)GrMan)->stateTop->f8_5 = 0x1F;
-    ((cGfx_1FC0*)GrMan)->SetView(&t4mat_Identity);
+    GrMan->SetView1(t4mat_Identity);
     {
+#if RETAIL_VTABLES
         sVE_1FC0* vt = (sVE_1FC0*)VPTR_OF(cGraphicsMan, GrMan);
         void* thisp = vthis(GrMan, vt[23]); // slot 23: SetViewportWindow
         void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)((cGfx_1FC0*)GrMan)->GetScreenWidth(), (float)((cGfx_1FC0*)GrMan)->GetScreenHeight(), 1);
+        (*pfn)(thisp, 0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
+#else
+        GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
+#endif /* RETAIL_VTABLES */
     }
-    ((cGfx_1FC0*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 1, 0, 0.0f, 1.0f);
+    GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     float pulse = fCos(phase * 6.2831854820251465f);
-    sV2_1FC0 size((pulse + 1.0f) * 9.0f, 18.0f);
-    sV4_1FC0 pos(599.0f, 445.0f, 0.0f, 1.0f);
+    t2Vector size((pulse + 1.0f) * 9.0f, 18.0f);
+    t4Vector pos;
+    pos.x = 599.0f;
+    pos.y = 445.0f;
+    pos.z = 0.0f;
+    pos.w = 1.0f;
     int f10v = SSXApp_1FC0->LoadIconTextureID;
     // stored through a plain pointer: an in-struct store would let GrMan's later reload be dropped
     short* textureId = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[0];
     *textureId = f10v;
     colour.A = alpha;
-    sV2_1FC0 uv0(0.0f, 0.0f);
-    sV2_1FC0 uv1(1.0f, 1.0f);
-    ((cGfx_1FC0*)GrMan)->DrawSprite(pos, size, uv0, uv1, colour);
-    ((cGfx_1FC0*)GrMan)->PopView();
-    ((cGfx_1FC0*)GrMan)->PopViewport();
+    t2Vector uv0(0.0f, 0.0f);
+    t2Vector uv1(1.0f, 1.0f);
+    GrMan->DrawSprite(pos, size, uv0, uv1, colour);
+    GrMan->PopView();
+    GrMan->PopViewport();
     ((cGfx_1FC0*)GrMan)->stateTop--;
 }
 #endif

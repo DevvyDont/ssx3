@@ -2616,16 +2616,14 @@ extern "C" void cWorldCache_flushInActivePages(void *);
  * the game waits on the stream: the streamer's bandwidth limit (world cache +0x3D4) is lifted, cWorld_update and
  * cGameViewMan_updateAll run (plus cGame_updateState and cSectionMan_update when m_bStreamReady is clear),
  * IsStreamPaused (+0x9C) is set and, the first time the views are not ready, m_bFlushStreamer (+0xA0) too; a pending
- * flush calls the graphics manager's vtable slot 19, cGameViewMan_updateStreamFocus and cWorldCache_flushInActivePages,
- * then clears the flag. Otherwise the bandwidth limit goes back on, both flags are cleared and cWorld_update and
- * cSectionMan_update run. cGame_update has the same code inline.
+ * flush calls GrMan->FlushRenderer() (virtual slot 19), cGameViewMan_updateStreamFocus and
+ * cWorldCache_flushInActivePages, then clears the flag. Otherwise the bandwidth limit goes back on, both flags are
+ * cleared and cWorld_update and cSectionMan_update run. cGame_update has the same code inline.
  *
  * @return false while waiting on the stream, true when the game can update
  */
 bool cGame::updateStreamLoading()
 {
-    void *vtbl;
-
     if ((cGameViewMan_isStreamReady(ViewMan) == 0) || (SectionMan->m_bStreamReady == 0)) {
         *(int *)(*(char**)World + 0x3D4) = 0;
         cWorld_update(World);
@@ -2639,8 +2637,7 @@ bool cGame::updateStreamLoading()
         }
         IsStreamPaused = 1;
         if (m_bFlushStreamer != 0) {
-            vtbl = (void*)VPTR_OF(cGraphicsMan, GrMan);
-            (*(void (**)(void *))((char*)vtbl + 0x9C))((char*)GrMan + *(short *)((char*)vtbl + 0x98));
+            GrMan->FlushRenderer();
             cGameViewMan_updateStreamFocus(ViewMan);
             cWorldCache_flushInActivePages(*(void**)World);
             m_bFlushStreamer = 0;
@@ -2859,8 +2856,7 @@ void cGame::updateAI()
         if ((cPauseState_Flags & 1) == 0)
             cReplay_update(Replay);
         if (cReplay_isPauseAI(Replay) == 0 && (cPauseState_Flags & 8) == 0) {
-            sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cScriptDatabaseObject, ScriptEngine);
-            ((void (*)(void*))vt[5].fn)(vthis(ScriptEngine, vt[5]));
+            ScriptEngine->Update();
         }
     }
     obj = gBucketMan;
@@ -2973,7 +2969,7 @@ bool cGame::updateScreenFade()
 INCLUDE_ASM("main/ssxappdtor", cGame_updateVibration);
 #ifdef SKIP_ASM
 /**
- * Calls virtual slot 19 (vtable +0x98, vptr at +0x6C0) of each rider in AI's Riders, up to NumberOfRidersAllocated.
+ * Calls vibrationUpdate() (virtual slot 19) on each rider in AI's Riders, up to NumberOfRidersAllocated.
  *
  * cGame_update ends its update with the same loop.
  */
@@ -2981,15 +2977,13 @@ void cGame::updateVibration()
 {
     int i;
     cRider* obj;
-    char *vtbl;
 
     i = 0;
     if (AI->NumberOfRidersAllocated > 0) {
         do {
             obj = (cRider*)AI->Riders[i];
             i++;
-            vtbl = (char*)VPTR_AT(obj, sizeof(cRiderState));
-            (*(void (**)(void *))(vtbl + 0x9C))(((char*)obj) + *(short *)(vtbl + 0x98));
+            obj->vibrationUpdate();
         } while (i < AI->NumberOfRidersAllocated);
     }
 }
@@ -3392,21 +3386,6 @@ extern char str_CtrlPS2_pro[];
 extern char str_default_text_b[];
 extern char str_pro_text_b[];
 
-class cUIObj_245730 {
-public:
-    int f0;
-    int f4;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-};
-
 /**
  * Creates the controller-layout loading screen ("110ctrl_load") and shows the layout player 1 uses.
  *
@@ -3426,20 +3405,20 @@ void cGameLoadStateConquer::onCreateScreen()
     char* ctrlDefault = str_CtrlPS2_default;
     char* ctrlPro = str_CtrlPS2_pro;
     int controlConfig = cBENewPlayerInterface_getControllerMapping(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
-    cUIObj_245730* widget;
-    widget = (cUIObj_245730*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlDefault));
+    cUIThing* widget;
+    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlDefault));
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = (cUIObj_245730*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_default_text_b));
+    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_default_text_b));
     if (widget != 0) {
         widget->setVisible(controlConfig == 0);
     }
-    widget = (cUIObj_245730*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlPro));
+    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(ctrlPro));
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
-    widget = (cUIObj_245730*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pro_text_b));
+    widget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pro_text_b));
     if (widget != 0) {
         widget->setVisible(controlConfig != 0);
     }
