@@ -559,8 +559,6 @@ void cComputer::resetCounters()
 //100%
 INCLUDE_ASM("ai/computer", cComputer_checkForReset);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self);
-int cRider_getControlState(void* self);
 extern "C" float func_0031C228(float x);
 
 
@@ -621,16 +619,16 @@ int cComputer::checkForReset()
         mBadHeadingTime = 0;
     }
     int wrong = mBadHeadingTime >= 61;
-    if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Wipeout) {
+    if (static_cast<cRider*>(this)->getMotionState() == MS_Wipeout) {
         wrong = 0;
         mWanderTime++;
-    } else if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Railslide && mBadHeadingTime > 0) {
+    } else if (static_cast<cRider*>(this)->getMotionState() == MS_Railslide && mBadHeadingTime > 0) {
         return 1;
-    } else if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air ||
+    } else if (static_cast<cRider*>(this)->getMotionState() == MS_Air ||
                this->cGroundMotion::PathDistXY < 1000.0f) {
         mWanderTime = 0;
         wrong = 0;
-        if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air &&
+        if (static_cast<cRider*>(this)->getMotionState() == MS_Air &&
             this->cGroundMotion::mAirPredictor->CurAirTime > 30.0f) {
             return 1;
         }
@@ -638,7 +636,7 @@ int cComputer::checkForReset()
         mWanderTime++;
     }
     int stuck = wrong || mWanderTime >= 223;
-    if (cRider_getControlState(static_cast<cRider*>(this)) != CS_Wipeout) {
+    if (static_cast<cRider*>(this)->getControlState() != CS_Wipeout) {
         stuck = stuck && mTargetID < 0;
     }
     return stuck;
@@ -857,7 +855,6 @@ int cComputer::myOpponentIndex()
 INCLUDE_ASM("ai/computer", cComputer_isFarBehind);
 #ifdef SKIP_ASM
 extern "C" cRider* cComputer_getRival(cComputer* self);
-float cRider_getDistanceLeft(void* self);
 
 /**
  * Tells whether this computer rider trails its opponent by more than its rubber-band threshold.
@@ -873,7 +870,7 @@ bool cComputer::isFarBehind()
     cRider* opponent = getRival();
     if (opponent == 0)
         return false;
-    float relDist = cRider_getDistanceLeft(opponent) - mDistToFinish;
+    float relDist = opponent->getDistanceLeft() - mDistToFinish;
     if (relDist < this->cGroundMotion::mRubberBandBehind)
         return true;
     return false;
@@ -883,7 +880,6 @@ bool cComputer::isFarBehind()
 INCLUDE_ASM("ai/computer", cComputer_isFarAhead);
 #ifdef SKIP_ASM
 extern "C" cRider* cComputer_getRival(cComputer* self);
-float cRider_getDistanceLeft(void* self);
 
 /**
  * Tells whether this computer rider leads its opponent by more than its rubber-band threshold.
@@ -898,7 +894,7 @@ bool cComputer::isFarAhead()
     cRider* opponent = getRival();
     if (opponent == 0)
         return false;
-    float relDist = cRider_getDistanceLeft(opponent) - mDistToFinish;
+    float relDist = opponent->getDistanceLeft() - mDistToFinish;
     if (this->cGroundMotion::mRubberBandAhead < relDist)
         return true;
     return false;
@@ -1099,7 +1095,6 @@ INCLUDE_ASM("ai/computer", cComputer_setupWarp);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-float cRider_getDistanceLeft(void* self);
 
 /**
  * Returns the rubber-band time warp for the computer rider: above 1 when it is too far behind its opponent, below 1
@@ -1123,7 +1118,7 @@ float cComputer::setupWarp()
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) return 1.0f;
     if (rider->mDistToFinish < 50000.0f) return 1.0f;
     float warpVal;
-    float relDist = cRider_getDistanceLeft(rival) - this->cGroundMotion::mDistToFinish;
+    float relDist = rival->getDistanceLeft() - this->cGroundMotion::mDistToFinish;
     cRider* rider2 = this;
     float k = rider2->mRubberBandBehind;
     if (relDist < k && (rider2->mGlueStrengthLevel == AI_GLUE_SPEEDUP || rider2->mGlueStrengthLevel == AI_GLUE_ALL))
@@ -1507,7 +1502,6 @@ void cRider::flagEventTrickBoost(float amount)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventTrickMultiplier);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void* self);
 extern "C" float cRiderMetrix_evCollectMultiplier(char* self, float value);
 extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -1524,7 +1518,7 @@ extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
  */
 void cRider::flagEventTrickMultiplier(float value)
 {
-    if (cRider_getMotionState(this) == MS_Air || cRider_getMotionState(this) == MS_Railslide)
+    if (getMotionState() == MS_Air || getMotionState() == MS_Railslide)
     {
         flagEventBoostPowerUp(4, cRiderMetrix_evCollectMultiplier((char*)mMetrix, value));
         cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), 2, this, value);
@@ -2100,7 +2094,6 @@ void* cAI::InitGroupAI()
 INCLUDE_ASM("ai/computer", cAI_RefreshGroupAI);
 #ifdef SKIP_ASM
 extern "C" bool cRider_isLoaded(void*);
-float cRider_getDistanceLeft(void* self);
 
 // PORT: the unit declares this as returning void*; it returns nothing.
 extern "C" void cAI_RefreshGroupAI_impl(cAI* self) __asm__("cAI_RefreshGroupAI");
@@ -2138,7 +2131,7 @@ void cAI::RefreshGroupAI()
             Riders[i]->mRelations[j].LastTauntTick = 0;
         }
         int none = -1;
-        Riders[i]->TotalPathDistance = cRider_getDistanceLeft(Riders[i]);
+        Riders[i]->TotalPathDistance = Riders[i]->getDistanceLeft();
         Riders[i]->PrevRanking = none;
     }
 }
@@ -2275,7 +2268,6 @@ extern "C" int cAI_isAILoadedAndReady(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_ChangePosition(void* mgr, void* rider, void* next, void* prev, int oldPos, int newPos);
 extern "C" void SORT_shell(int n, int* keys, int* idx);
-float cRider_getDistanceLeft(void* self);
 
 /**
  * Re-ranks the riders by the AI's RaceRankType and tells the audio system about each change of place.
@@ -2587,8 +2579,6 @@ void cRiderHandler::stepMotion()
 INCLUDE_ASM("ai/computer", cRiderHandler_resolveMotion);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cStaticMotion_resolve(void* motion);
-void cHandplantMotion_resolve(void* motion);
 
 /**
  * Runs the resolve function of the current motion part, chosen by MotionState (all six motions have one).
@@ -2606,13 +2596,13 @@ void cRiderHandler::resolveMotion()
         this->cWipeoutMotion::resolve();
         break;
     case MS_Static:
-        cStaticMotion_resolve(static_cast<cStaticMotion*>(this));
+        static_cast<cStaticMotion*>(this)->resolve();
         break;
     case MS_Railslide:
         this->cRailslideMotion::resolve();
         break;
     case MS_Handplant:
-        cHandplantMotion_resolve(static_cast<cHandplantMotion*>(this));
+        static_cast<cHandplantMotion*>(this)->resolve();
         break;
     }
 }
@@ -2697,8 +2687,6 @@ void cRiderHandler::loseControlState(int a1)
 INCLUDE_ASM("ai/computer", cRiderHandler_gainControlState);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cCruiseControl_gainFocus(void* p);
-void cBoardPressControl_gainFocus(void* p);
 extern "C" void cPrewindControl_gainFocus(void* p, int a1);
 extern "C" void cNaturalAirControl_gainFocus(void* p, int a1);
 extern "C" void cSpinControl_gainFocus(void* p, int a1);
@@ -2722,10 +2710,10 @@ void cRiderHandler::gainControlState(int prev)
 {
     switch (ControlState) {
     case CS_Cruise:
-        cCruiseControl_gainFocus(static_cast<cCruiseControl*>(this));
+        static_cast<cCruiseControl*>(this)->gainFocus();
         break;
     case CS_BoardPress:
-        cBoardPressControl_gainFocus(static_cast<cBoardPressControl*>(this));
+        static_cast<cBoardPressControl*>(this)->gainFocus();
         break;
     case CS_Prewind:
         cPrewindControl_gainFocus(static_cast<cPrewindControl*>(this), prev);
@@ -2875,11 +2863,8 @@ const char* cRiderHandler::_getControlStateName()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_resetRiderFX);
 #ifdef SKIP_ASM
-void cTrickBoostFX_reset(void*);
-void cCheatFX_reset(void*);
 // PORT: cWorldPainterMan_reset is defined with an unused self param; this caller passes none.
 void cWorldPainterMan_reset_noarg() __asm__("cWorldPainterMan_reset__FPv");
-void* cGame_getSplashManager(void* self, int i);
 
 
 /**
@@ -2895,18 +2880,18 @@ void cRiderHandler::resetRiderFX()
     this->cBoardSparkFX::reset();
     this->cBoardTrailFX::reset();
     this->cSpeedBoostFX::reset();
-    cTrickBoostFX_reset(static_cast<cTrickBoostFX*>(this));
+    static_cast<cTrickBoostFX*>(this)->reset();
     this->cAirStreamerFX::reset();
     clearViewState();
     this->cPlayerIndicatorFX::reset();
     this->cDynamicSprayFX::reset();
     this->cPunchFX::reset();
-    cCheatFX_reset(static_cast<cCheatFX*>(this));
+    static_cast<cCheatFX*>(this)->reset();
     cWorldPainterMan_reset_noarg();
     int id = this->mViewIndex;
     if (id >= 0)
     {
-        cSplashManager* obj = (cSplashManager*)cGame_getSplashManager(SSXApp->Game, id);
+        cSplashManager* obj = (cSplashManager*)SSXApp->Game->getSplashManager(id);
         if (((char*)obj) != 0)
         {
             obj->reset();
@@ -2958,7 +2943,6 @@ void cRiderHandler::updateRiderFX()
 INCLUDE_ASM("ai/computer", cRiderHandler_renderRiderFX);
 #ifdef SKIP_ASM
 extern "C" void cAngerFX_render(void*);
-void cCheatFX_render(void*);
 extern int cRenderToggles_m_DisableAIVisualFX;
 
 
@@ -2983,7 +2967,7 @@ void cRiderHandler::renderRiderFX()
     this->cPlayerIndicatorFX::render();
     this->cDynamicSprayFX::render();
     this->cPunchFX::render();
-    cCheatFX_render(static_cast<cCheatFX*>(this));
+    static_cast<cCheatFX*>(this)->render();
 }
 #endif
 
@@ -3103,7 +3087,6 @@ extern "C" void cAnimModel_readFromReplayFrame(void* self, void* s);
 extern "C" void cAirPredictor_readFromReplayFrame(void* self, void* s);
 extern "C" void cRiderMetrix_readFromReplayFrame(void* self, void* s);
 extern "C" void cGroundMotion_readFromReplayFrame(void* self, void* s);
-void cTrickBoostFX_reset(void*);
 extern "C" void* cPathSys_getTrackPath(void* tree, int id);
 extern "C" void* cPathSys_getAIPath(void* tree, int id);
 extern "C" void cRiderAnimBase_setupAnimation(void* self, int a1);
@@ -3192,7 +3175,7 @@ void cRiderHandler::readFromReplayFrame(cBxReplayFrame* data)
     this->cBoardSparkFX::reset();
     this->cBoardTrailFX::reset();
     this->cSpeedBoostFX::reset();
-    cTrickBoostFX_reset(static_cast<cTrickBoostFX*>(this));
+    static_cast<cTrickBoostFX*>(this)->reset();
     this->cAirStreamerFX::reset();
     clearViewState();
     this->cPlayerIndicatorFX::reset();

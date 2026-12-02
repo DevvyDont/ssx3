@@ -151,7 +151,7 @@ cSectionBlockAllocator::~cSectionBlockAllocator()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_releaseBlocks);
 #ifdef SKIP_ASM
-void cWorldBlockAllocator_releaseBlock(void* self, void* item);
+void cWorldBlockAllocator_releaseBlock(void* self, void* item) __asm__("cWorldBlockAllocator_releaseBlock__FPvT0");
 
 /**
  * Returns all of a section arena's blocks to its pool (cWorldBlockAllocator_releaseBlock), counting m_uiNumBlocks down.
@@ -176,13 +176,12 @@ void cSectionBlockAllocator::releaseBlocks()
 //100%
 INCLUDE_ASM("world/worldcache", cSectionBlockAllocator_allocate);
 #ifdef SKIP_ASM
-void* cWorldBlockAllocator_getFreeBlock(void* self);
 
 
 
 static inline void NewBlock_7878(cSectionBlockAllocator* self)
 {
-    tWorldMemBlock* b = (tWorldMemBlock*)cWorldBlockAllocator_getFreeBlock(((void*)self->m_pBlockAllocator));
+    tWorldMemBlock* b = (tWorldMemBlock*)self->m_pBlockAllocator->getFreeBlock();
     b->iOffset = 0;
     b->iPad = 0;
     b->pNext = (self->m_pAllocBlocks);
@@ -299,7 +298,8 @@ cWorldMemoryMan::~cWorldMemoryMan()
 INCLUDE_ASM("world/worldcache", cWorldMemoryMan_activateSectionMem);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cSectionBlockAllocator_cSectionBlockAllocator(void* self, int section, int index);
+void* cSectionBlockAllocator_cSectionBlockAllocator(void* self, int section, int index)
+    __asm__("cSectionBlockAllocator_cSectionBlockAllocator__FPvii");
 extern char str_Section_Allocator[];
 
 /**
@@ -672,7 +672,6 @@ void cWorldCache::update()
 //100%
 INCLUDE_ASM("world/worldcache", cWorldCache_initPageMap);
 #ifdef SKIP_ASM
-int cWorldView_getNumHull(void*);
 
 /**
  * Clears the world cache's page map, sizing it from the world view.
@@ -683,7 +682,7 @@ int cWorldView_getNumHull(void*);
 void cWorldCache::initPageMap()
 {
     unsigned int i;
-    m_uiNumHullPage = cWorldView_getNumHull(&m_WorldView);
+    m_uiNumHullPage = m_WorldView.getNumHull();
     for (i = 0; i < m_uiNumHullPage; i++) {
         m_HullPages[i].m_State = 0;
         m_HullPages[i].m_bLock = 0;

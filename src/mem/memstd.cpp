@@ -1910,7 +1910,7 @@ extern int cMoviePlayer_m_isPlaying;
 extern "C" void* RCMP_AV_PLAYER_GetFirstFrame(void* p, int a, int b);
 extern "C" RCMP_VIDEO_DRIVER* SSX_VD_create(RCMP_DECODER* framesDecoder, RCMP_FRAME* firstFrame,
                                             cPS2GraphicsMan* graphicsMan, int drawLayer);
-int RCMP_AV_PLAYER_Pause(void*);
+int RCMP_AV_PLAYER_Pause(void*) __asm__("RCMP_AV_PLAYER_Pause__FPv");
 int RCMP_AV_PLAYER_UnPause_i(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
 
 /**
@@ -1928,7 +1928,7 @@ void cMoviePlayer::startPlay()
     mpCurrFrame = 0;
     mpCurrFrame = RCMP_AV_PLAYER_GetFirstFrame(m_pPlayer, 1, 33);
     mbNewFrame = 1;
-    RCMP_AV_PLAYER_Pause(m_pPlayer);
+    m_pPlayer->Pause();
     m_pVd = SSX_VD_create(m_pPlayer->mpDecoder, (RCMP_FRAME*)mpCurrFrame, cGraphicsMan_TheGraphicsMan,
                           m_PlayOp.iDrawLayer);
     RCMP_AV_PLAYER_UnPause_i(m_pPlayer);
@@ -2083,7 +2083,7 @@ void cMoviePlayer::asyncUpdate()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncPause);
 #ifdef SKIP_ASM
-int RCMP_AV_PLAYER_Pause(void*);
+int RCMP_AV_PLAYER_Pause(void*) __asm__("RCMP_AV_PLAYER_Pause__FPv");
 
 /**
  * Pauses the movie: when a decoder (+0x38) and a driver (+0x3C) exist and it is neither finished (+0x0) nor already
@@ -2103,7 +2103,7 @@ void cMoviePlayer::asyncPause()
 //100%
 INCLUDE_ASM("mem/memstd", cMoviePlayer_asyncResume);
 #ifdef SKIP_ASM
-void RCMP_AV_PLAYER_UnPause(void*);
+void RCMP_AV_PLAYER_UnPause(void*) __asm__("RCMP_AV_PLAYER_UnPause__FPv");
 
 /**
  * Resumes a paused movie: when a decoder (+0x38) and a driver (+0x3C) exist, it has not finished (+0x0) and it is
@@ -2124,7 +2124,7 @@ void cMoviePlayer::asyncResume()
 INCLUDE_ASM("mem/memstd", cMoviePlayer_SetSSXREALDefaults);
 #ifdef SKIP_ASM
 extern "C" void* cMoviePlayer_SSXAllocMemFunc(int size);
-void* cMoviePlayer_SSXFreeMemFunc(void* self);
+void* cMoviePlayer_SSXFreeMemFunc(void* self) __asm__("cMoviePlayer_SSXFreeMemFunc__FPv");
 
 struct sMemAllocFuncs {
     void* (*alloc)(int);    // 0x0

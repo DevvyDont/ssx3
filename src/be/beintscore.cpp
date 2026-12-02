@@ -772,7 +772,6 @@ bool cBEScoreInterface::isEligibleForHighScore(int rider)
 INCLUDE_ASM("be/beintscore", cBEScoreInterface_getNumberOfWinsOnTrack);
 #ifdef SKIP_ASM
 int cBELibrary_getProfileIndex(int);
-void* cBECharProfileDB_getScoreStats(void* self, int a, int b);
 extern cBERaceDB cBELibrary_raceDB;
 
 /**
@@ -795,7 +794,7 @@ int cBEScoreInterface::getNumberOfWinsOnTrack(int rider, int locationID, int eve
     if ((unsigned int)profile >= 3)
         return 0;
     int charID = cBELibrary_getCharacterID(rider);
-    unsigned short* stats = (unsigned short*)cBECharProfileDB_getScoreStats(&cBELibrary_profileLib[profile][charID], locationID, eventID);
+    unsigned short* stats = (unsigned short*)cBELibrary_profileLib[profile][charID].getScoreStats(locationID, eventID);
     if (stats == 0)
         return 0;
     return stats[1];
@@ -807,7 +806,6 @@ INCLUDE_ASM("be/beintscore", cBEScoreInterface_getBestMedalOnTrack);
 #ifdef SKIP_ASM
 int cBELibrary_getProfileIndex(int);
 signed char cBELibrary_getCharacterID(int index);
-void* cBECharProfileDB_getScoreStats(void* self, int a, int b);
 extern cBERaceDB cBELibrary_raceDB;
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
@@ -830,7 +828,7 @@ int cBEScoreInterface::getBestMedalOnTrack(int rider, int locationID, int eventI
     if ((unsigned int)profile >= 3)
         return -1;
     int charID = cBELibrary_getCharacterID(rider);
-    signed char* stats = (signed char*)cBECharProfileDB_getScoreStats(&cBELibrary_profileLib[profile][charID], locationID, eventID);
+    signed char* stats = (signed char*)cBELibrary_profileLib[profile][charID].getScoreStats(locationID, eventID);
     if (stats == 0)
         return -1;
     return stats[1];

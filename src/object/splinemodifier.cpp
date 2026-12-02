@@ -515,7 +515,7 @@ INCLUDE_ASM("object/splinemodifier", _$_20cMultiSplineModifier);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
 cInstanceMan* cObjectInterface_getInstanceMan();
-void cInstanceMan_freeInstance(void* man, void* inst);
+void cInstanceMan_freeInstance(void* man, void* inst) __asm__("cInstanceMan_freeInstance__FPvT0");
 
 /**
  * Destroys a multi-spline modifier: takes its copies out of the overlap octree and frees its arrays and instance

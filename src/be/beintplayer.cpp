@@ -39,7 +39,8 @@ cBENewPlayerInterface::cBENewPlayerInterface()
     defaultCtrl();
 }
 // getThis's view of the constructor (same symbol)
-cBENewPlayerInterfaceCtor* cBENewPlayerInterface_cBENewPlayerInterface(cBENewPlayerInterfaceCtor* self);
+cBENewPlayerInterfaceCtor* cBENewPlayerInterface_cBENewPlayerInterface(cBENewPlayerInterfaceCtor* self)
+    __asm__("cBENewPlayerInterface_cBENewPlayerInterface__FP25cBENewPlayerInterfaceCtor");
 #endif
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -284,7 +285,6 @@ INCLUDE_ASM("be/beintplayer", cBENewPlayerInterface_hasPlayedEvent);
 int cBELibrary_getProfileIndex(int);
 int cBENewPlayerInterface_getPlayerID(int index);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-void* cBECharProfileDB_getScoreStats(void* self, int a, int b);
 
 
 /**
@@ -304,7 +304,7 @@ bool cBENewPlayerInterface::hasPlayedEvent(int index, int locationId, int event)
     int profile = cBELibrary_getProfileIndex(index);
     int id = cBENewPlayerInterface_getPlayerID(index);
     int charId = cBENewPlayerInterface_tempPlayers[id].cCharacterID;
-    signed char* stats = (signed char*)cBECharProfileDB_getScoreStats(&cBELibrary_profileLib[profile][charId], locationId, event);
+    signed char* stats = (signed char*)cBELibrary_profileLib[profile][charId].getScoreStats(locationId, event);
     return *stats != 0;
 }
 #endif

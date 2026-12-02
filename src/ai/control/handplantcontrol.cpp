@@ -797,7 +797,6 @@ extern "C" void cRider_updateOrientationImplicit(void*);
 extern "C" void cAirPredictor_updateFlightPath(void* ap, void* pos, void* vel, float dt);
 extern "C" void cRider_alignRiderAxis(void* rider, void* a, void* b, float x, float y);
 extern "C" void cRider_updateWind(char* self);
-int cRider_getControlState(void* rider);
 extern t4Vector t4vect_Zero;
 
 /**
@@ -846,7 +845,7 @@ void cAirMotion::step()
             else
                 x = timeScale * 59.999996185302734f;
             float y = mTimeScale * 1.396263599395752f;
-            if (cRider_getControlState(static_cast<cRider*>(this)) == CS_Spin) {
+            if (static_cast<cRider*>(this)->getControlState() == CS_Spin) {
                 cRider* rider3 = this;
                 int big = 1;
                 if (!(0.0872664749622345f < AbsF(rider3->mRiderHandler->AirAdjSpin))) big = 0;
@@ -905,7 +904,6 @@ extern "C" void cWScriptMan_eventLand(void* p);
 extern "C" void* cBE_getBE();
 extern "C" int cRiderAnimBase_play_i(void* self, int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cRider_getControlState(void* rider);
 void cRider_setControlState_9C88(void* rider, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_9C88(void* rider, int v) __asm__("cRider_setMotionState__FPv");
 void cAirPredictor_land_9C88(void* ap, void* pos, void* vel) __asm__("cAirPredictor_land__FPv");
@@ -954,7 +952,7 @@ void cAirMotion::resolve()
     }
     if (intParam >= 0.5f && vn < 0.0f) {
         float spd = Vec4Length(mVelocity);
-        if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Spin) {
+        if (static_cast<cRider*>(this)->getControlState() == CS_Spin) {
             cRider_setControlState_9C88(((char*)static_cast<cRider*>(this)), CS_Void);
         }
         cAirPredictor_land_9C88(mAirPredictor, &mPosition, &mVelocity);
@@ -1072,14 +1070,14 @@ void cAirMotion::resolve()
             cRider* rider5 = (cRider*)(((char*)static_cast<cRider*>(this)));
             cRider_flagEventLand(rider5, rider5->mGroundNormal.z < 0.699999988079071f, 0, rider5->PressMode, &hit, spd);
             cRider_setMotionState_9C88(((char*)static_cast<cRider*>(this)), 0);
-            if (cRider_getControlState(((char*)static_cast<cRider*>(this))) != CS_UberGrind) {
-                if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Prewind) {
+            if (static_cast<cRider*>(this)->getControlState() != CS_UberGrind) {
+                if (static_cast<cRider*>(this)->getControlState() == CS_Prewind) {
                     cRider_undoRailslideModeOrientation(((char*)static_cast<cRider*>(this)));
                     if (vn < -1388.888916015625f) {
                         chooseLandAnim(vn);
                     }
                 } else if (PressMode != 0) {
-                    if (cRider_getControlState(((char*)static_cast<cRider*>(this))) != CS_BoardPress) {
+                    if (static_cast<cRider*>(this)->getControlState() != CS_BoardPress) {
                         if (PressMode == kPM_Nose) {
                             cRiderAnimBase_play_i(mRiderAnim, kAID_NoseLand, 0, -1.0f);
                         } else {
@@ -1228,7 +1226,6 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_checkTerrainCollisions);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cRider_updateOrientationImplicit(void*);
-int cRider_getControlState(void* rider);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, void* v);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
@@ -1254,7 +1251,7 @@ static inline t4Vector riderUp_AA48(cRider* r)
  */
 bool cAirMotion::checkTerrainCollisions(t4Vector* outp)
 {
-    if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Reset)
+    if (static_cast<cRider*>(this)->getControlState() == CS_Reset)
         return false;
     tIntersectInfo hit;
     cRider* rider = this;
@@ -1435,7 +1432,6 @@ extern "C" t4Vector cRailslideMotion_getRailUpNorm_AF28(cRailslideMotion* p, con
     __asm__("cRailslideMotion_getRailUpNorm");
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cRider_updateOrientationImplicit(void*);
-int cRider_getControlState(void* rider);
 
 // Function-local static `gravity(0, 0, -980, 0)` and its init guard, spelled out as globals. The guard
 // is a separate scalar at 0x004A4C04 (splat only names D_004A4C00; a D_004A4C00[] view schedules differently).
@@ -1508,7 +1504,7 @@ static inline float ScaleAtLeast_AF28(float v, float k, float lo)
  */
 void cRailslideMotion::step()
 {
-    if (cRider_getControlState(static_cast<cRider*>(this)) == CS_UberGrind)
+    if (static_cast<cRider*>(this)->getControlState() == CS_UberGrind)
         CrookedSlideAngle = 0.0f;
     cRider* rider = this;
     float len = Vec4Length(rider->mVelocity);
@@ -1739,8 +1735,6 @@ extern "C" void cRider_checkObjectCollisions(void* rider, int a1);
 extern "C" void cRider_checkOpponentCollisions(void* rider);
 extern "C" void cRailslideMotion_checkTerrainCollisions(cRailslideMotion* self);
 extern "C" void cSSXAudio_Lift(void* snd, void* rider);
-int cRider_getControlState(void* rider);
-int cRider_getMotionState(void* rider);
 // PORT: cRider_setMotionState is defined with one parameter but this caller passes (rider, 1).
 void cRider_setMotionState_impl_BFA8(void* rider, int v) __asm__("cRider_setMotionState__FPv");
 
@@ -1770,7 +1764,7 @@ void cRailslideMotion::resolve()
         cRider_applyJumpPop(((char*)static_cast<cRider*>(this)), -1.0f);
     }
     sTbl_BFA8 tbl = D_00458230;
-    if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_UberGrind) {
+    if (static_cast<cRider*>(this)->getControlState() == CS_UberGrind) {
         cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));
         rider->mSphereTree->sphMask = tbl.v[rider->mRiderHandler->CurrentGrind];
     } else {
@@ -1781,7 +1775,7 @@ void cRailslideMotion::resolve()
     checkTerrainCollisions();
     mSphereTree->sphMask = 0xFFFFFFFF;
     cRider_checkOpponentCollisions(((char*)static_cast<cRider*>(this)));
-    if (ForceNaturalAir != 0 && cRider_getMotionState(((char*)static_cast<cRider*>(this))) == MS_Railslide) {
+    if (ForceNaturalAir != 0 && static_cast<cRider*>(this)->getMotionState() == MS_Railslide) {
         cRider_setMotionState_impl_BFA8(((char*)static_cast<cRider*>(this)), 1);
         cSSXAudio_Lift((char*)gSSXAudio, ((char*)static_cast<cRider*>(this)));
     }
@@ -1796,7 +1790,6 @@ void cRailslideMotion::resolve()
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_checkTerrainCollisions);
 #ifdef SKIP_ASM
 extern "C" void cRider_updateOrientationImplicit(void*);
-int cRider_getControlState(void* rider);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, void* v);
 extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
@@ -1818,7 +1811,7 @@ extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
  */
 void cRailslideMotion::checkTerrainCollisions()
 {
-    if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Reset)
+    if (static_cast<cRider*>(this)->getControlState() == CS_Reset)
         return;
     tIntersectInfo hit;
     cRider* rider = this;
@@ -2031,7 +2024,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cBE_getBE();
 extern "C" float cBEStatInterface_getAccelerationAttrib(void* self, int rider, int value);
 extern "C" float func_0031C228(float x);
-int cRiderAnimBase_getCurrentAnimID(void* anim, int n);
+int cRiderAnimBase_getCurrentAnimID(void* anim, int n) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 
 static inline float hpFloor_13C948(float x)
 {
@@ -2478,7 +2471,7 @@ extern "C" float cBEStatInterface_getEdgingAttrib_f(void* iface, int rider, int 
 extern "C" void cRider_rotateOrientation(cRider* self, const t4Vector& axis, float angle);
 extern "C" float fCos(float a);
 extern "C" float func_0031C128(float x);
-int cRiderAnimBase_getCurrentAnimID(void* anim, int layer);
+int cRiderAnimBase_getCurrentAnimID(void* anim, int layer) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 
 extern t4Vector t4vect_Zero_13D818 __asm__("t4vect_Zero");
 extern t4Vector t4vect_ZAxis_13D818 __asm__("t4vect_ZAxis");
@@ -2694,9 +2687,9 @@ void cGroundMotion::step()
 
     float yawRate = 0.0f;
     float relSpeed = Vec4Length(rel);
-    int st = cRider_getControlState(static_cast<cRider*>(this));
+    int st = static_cast<cRider*>(this)->getControlState();
     if ((st != CS_Prewind
-         || (cRider_getControlState(static_cast<cRider*>(this)) == CS_Prewind && 0.6499999761581421f < mGroundNormal.z))
+         || (static_cast<cRider*>(this)->getControlState() == CS_Prewind && 0.6499999761581421f < mGroundNormal.z))
         && 9.999999747378752e-06f < relSpeed) {
         t4Vector ax = Vec4Div(Vec3CrossOffsettableSecond(rel, mGroundForward), relSpeed);
         float yaw = -func_0031C128(clamp_13D818(Vec4Dot(ax, mGroundNormal), -1.0f, 1.0f));
@@ -2826,7 +2819,7 @@ void cGroundMotion::step()
         }
         int layer = cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2);
         int anim = cRiderAnimBase_getCurrentAnimID(mRiderAnim, 2);
-        int onSlope = cRider_getControlState(static_cast<cRider*>(this)) != CS_BoardPress
+        int onSlope = static_cast<cRider*>(this)->getControlState() != CS_BoardPress
                       && (mSurfaceType == eST_Snow_Powder
                           || mSurfaceType == eST_Snow_DeepPowder);
         int brace = !onSlope && layer != kANCAT_Land && layer != kANCAT_Bobble && anim != kAID_GetGoing
@@ -2875,7 +2868,6 @@ extern "C" void cRider_checkOpponentCollisions(void* rider);
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
 extern "C" void cGroundMotion_checkWallCollisions(cGroundMotion* self);
 extern "C" void cSSXAudio_Lift(void* snd, void* rider);
-int cRider_getMotionState(void* rider);
 // PORT: cRider_setMotionState is defined with one parameter but this caller passes (rider, 1).
 void cRider_setMotionState_impl_13F178(void* rider, int v) __asm__("cRider_setMotionState__FPv");
 extern int kOnGroundSphereMask;
@@ -2920,7 +2912,7 @@ void cGroundMotion::resolve()
     mSphereTree->sphMask = 0xFFFFFFFF;
     cRider_checkObjectCollisions(((char*)static_cast<cRider*>(this)), 0);
     cRider_checkOpponentCollisions(((char*)static_cast<cRider*>(this)));
-    if (ForceNaturalAir != 0 && cRider_getMotionState(((char*)static_cast<cRider*>(this))) == 0) {
+    if (ForceNaturalAir != 0 && static_cast<cRider*>(this)->getMotionState() == 0) {
         cRider_setMotionState_impl_13F178(((char*)static_cast<cRider*>(this)), 1);
         cSSXAudio_Lift((char*)gSSXAudio, ((char*)static_cast<cRider*>(this)));
     }
@@ -2982,7 +2974,6 @@ void cGroundMotion::loseFocus()
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_checkWallCollisions);
 #ifdef SKIP_ASM
 extern "C" void cRider_updateOrientationImplicit(void*);
-int cRider_getControlState(void* rider);
 extern "C" float cOverlapList_terrainIntersect1(void* world, void* seg, void* hit, tIntHint* hint);
 extern "C" void cRider_moveFromCollision(void* rider, void* v);
 extern "C" void cRider_turnFromCollision(void* rider, void* hit);
@@ -3006,7 +2997,7 @@ extern "C" void cSSXAudio_WallCollision(void* snd, void* rider);
  */
 void cGroundMotion::checkWallCollisions()
 {
-    if (cRider_getControlState(((char*)static_cast<cRider*>(this))) == CS_Reset)
+    if (static_cast<cRider*>(this)->getControlState() == CS_Reset)
         return;
     if (!isHuman()) {
         cRider* rider = (cRider*)(((char*)static_cast<cRider*>(this)));

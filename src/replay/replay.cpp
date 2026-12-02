@@ -27,7 +27,7 @@ struct cReplayFramePtr;
 extern "C" void cBucketMan_mergeBucket(void* mgr, int bucket);
 extern "C" void cBucketMan_purgeBucket(void* mgr, int bucket);
 extern "C" void cWorld_resetMap(void* world);
-void cReplayFramePtr_readRewind(cReplayFramePtr* p);
+void cReplayFramePtr_readRewind(cReplayFramePtr* p) __asm__("cReplayFramePtr_readRewind__FP15cReplayFramePtr");
 void AIsetseed(void* buf);
 // PORT: cWorldPainterMan_reset__FPv is called without loading $a0 here.
 void cWorldPainterMan_reset_0() __asm__("cWorldPainterMan_reset__FPv");
@@ -136,8 +136,8 @@ void cReplay::restoreBucket(int bucket, cBxReplayFrame* stream)
 INCLUDE_ASM("replay/replay", cReplay_applyBucket);
 #ifdef SKIP_ASM
 struct cBucketMan;
-void* cBucketMan_first(cBucketMan* self, int index);
-void* cBucketMan_next(cBucketMan* self, void* node, int index);
+void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
+void* cBucketMan_next(cBucketMan* self, void* node, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 /**
  * Calls slot 3 (cMoveNode_apply for move nodes) on every node in one bucket of the global bucket manager.
  *
@@ -678,7 +678,6 @@ sReplayFrame* cReplayFrameList_findFrame_impl(sReplayFrameList* list, int time)
 //100%
 INCLUDE_ASM("replay/replay", cReplayHighlight_begin);
 #ifdef SKIP_ASM
-void cReplayFrame_setRanking(void*, int, int);
 
 
 
@@ -694,7 +693,7 @@ void cReplayFrame_setRanking(void*, int, int);
 void cReplayHighlight::begin(cReplayFrame* frame, const tRiderStats* stats)
 {
     frame->FrameType.Highlights |= 1 << PlayerId;
-    cReplayFrame_setRanking(frame, PlayerId, 0);
+    frame->setRanking(PlayerId, 0);
     Frame = frame;
     Stats = *stats;
 }
@@ -736,7 +735,6 @@ void cReplayHighlight::cancel()
 //100%
 INCLUDE_ASM("replay/replay", cReplayHighlight_setRanking);
 #ifdef SKIP_ASM
-void cReplayFrame_setRanking(void*, int, int);
 
 /**
  * Ranks this player's highlight from the rider stats at its end and stores the ranking on the marked frame.
@@ -757,18 +755,18 @@ bool cReplayHighlight::setRanking(const tRiderStats* stats, int mode)
         int pointsGained = stats->TotalPoints - Stats.TotalPoints;
         if (pointsGained == 0) return false;
         if (pointsGained >= 1000) {
-            cReplayFrame_setRanking(Frame, PlayerId, pointsGained);
+            Frame->setRanking(PlayerId, pointsGained);
             return true;
         }
         float airTime = stats->AirTime;
         if (airTime >= 5.0f) {
-            cReplayFrame_setRanking(Frame, PlayerId, (int)(airTime * 1000.0f));
+            Frame->setRanking(PlayerId, (int)(airTime * 1000.0f));
             return true;
         }
     }
     int pointsLost = stats->TotalPointsLostToWipeouts - Stats.TotalPointsLostToWipeouts;
     if (pointsLost == 0) return false;
-    cReplayFrame_setRanking(Frame, PlayerId, -pointsLost);
+    Frame->setRanking(PlayerId, -pointsLost);
     return true;
 }
 #endif

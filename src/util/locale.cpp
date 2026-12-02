@@ -402,7 +402,7 @@ extern "C" int cBERewardInterface_getNumSongsInPlayList(void* self, int a1, int 
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int GetHashValue32(char*);
 extern char str_checkbox[];
 extern char str_empty_box[];
@@ -524,7 +524,6 @@ void cFEStateAudioOptions::onCreateScreen()
 INCLUDE_ASM("util/locale", cFEStateAudioOptions_onDestroyScreen);
 #ifdef SKIP_ASM
 int GetHashValue32(char*);
-void* cUIState_onDestroyScreen(void* self);
 extern char str_hud[];
 
 class cFEStateAudioOptions_onDestroyScreen_cObj {
@@ -571,7 +570,8 @@ void cFEStateAudioOptions::onDestroyScreen()
             obj->handleEvent(4, 0);
         }
     }
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 

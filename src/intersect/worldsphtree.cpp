@@ -1145,7 +1145,7 @@ int cOverlapList::splineIntersect(t4Vector* pos, tIntersectInfo* intInfo, int ma
 INCLUDE_ASM("intersect/worldsphtree", cBXNash_initTheAIFwdDiffCache);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cAIFwdDiffCache_cAIFwdDiffCache(void* self);
+void* cAIFwdDiffCache_cAIFwdDiffCache(void* self) __asm__("cAIFwdDiffCache_cAIFwdDiffCache__FPv");
 extern "C" void cAIFwdDiffCache_Init(void* cache, int n);
 extern char str_AIFwdDiffCache[];
 
@@ -5260,7 +5260,6 @@ void cAnimObjectNode::updateOnce()
 }
 #endif
 
-void cInstanceNode_runExpireScript(void*);
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_expire);
@@ -5276,7 +5275,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_expire);
 void cAnimObjectNode::expire(int runscript)
 {
     if (runscript != 0) {
-        cInstanceNode_runExpireScript(static_cast<cInstanceNode*>(this));
+        static_cast<cInstanceNode*>(this)->runExpireScript();
     }
 }
 #endif

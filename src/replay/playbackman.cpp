@@ -460,7 +460,6 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_startPreview);
 extern "C" void cAI_purgeMissionRiders(void*);
 extern "C" void cAI_reinitMissionRiders(void* self);
 extern "C" void cCamera_switchChaseControllerTargetRider(void* self, cRider* rider);
-void cReplay_setReplayState(void* self, int val);
 extern "C" void cPlaybackMan_saveFrame(cPlaybackMan* self);
 void AIsetseed(void* self);
 
@@ -480,7 +479,7 @@ void cPlaybackMan::startPreview()
         cAI_reinitMissionRiders(AI);
         cReplay* replay = Game->Replay;
         replay->SaveState = *(int*)replay;
-        cReplay_setReplayState(replay, 14);
+        replay->setReplayState(14);
         saveFrame();
         CurrentFrame->Buffer.Index = 0;
         AIsetseed(&CurrentFrame->AISeed[0]);
@@ -499,7 +498,6 @@ INCLUDE_ASM("replay/playbackman", cPlaybackMan_stopPreview);
 extern "C" void cAI_purgeMissionRiders(void*);
 extern "C" void cAI_reinitMissionRiders(void* self);
 extern "C" void cCamera_switchChaseControllerTargetRider(void* self, cRider* rider);
-void cReplay_setReplayState(void* self, int val);
 
 /**
  * Ends a preview: resets the mission riders, restores the replay state and frame, and refocuses the camera.
@@ -514,7 +512,7 @@ void cPlaybackMan::stopPreview()
         cAI_purgeMissionRiders(AI);
         cAI_reinitMissionRiders(AI);
         cReplay* replay = Game->Replay;
-        cReplay_setReplayState(replay, replay->SaveState);
+        replay->setReplayState(replay->SaveState);
         restoreFrame();
         State = 0;
         cRider* targetRider = AI->Riders[0];
@@ -1236,7 +1234,7 @@ struct sPbTime {
     int v[6];
 };
 
-int cReplayFramePtr_writeRewind(void* self);
+int cReplayFramePtr_writeRewind(void* self) __asm__("cReplayFramePtr_writeRewind__FPv");
 void* AIgetseed(void* self);
 extern "C" void* cBE_getBE();
 extern "C" void cBE_writeToReplayFrame(void* self, cBxReplayFrame* s);
@@ -1302,8 +1300,8 @@ INCLUDE_ASM("replay/playbackman", cReplay_saveBucket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
-void* cBucketMan_first(cBucketMan* self, int index);
-void* cBucketMan_next(cBucketMan* self, void* node, int index);
+void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
+void* cBucketMan_next(cBucketMan* self, void* node, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 // small-data alias of the bucket manager global (its real type is declared elsewhere; see gameload.cpp)
 extern char gBucketMan;
 static inline cBucketMan* bucketMan_D988() { return (cBucketMan*)&gBucketMan; }
@@ -1340,8 +1338,8 @@ INCLUDE_ASM("replay/playbackman", cReplay_saveDeadBucket);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct cBucketMan;
-void* cBucketMan_first(cBucketMan* self, int index);
-void* cBucketMan_next(cBucketMan* self, void* node, int index);
+void* cBucketMan_first(cBucketMan* self, int index) __asm__("cBucketMan_first__FP10cBucketMani");
+void* cBucketMan_next(cBucketMan* self, void* node, int index) __asm__("cBucketMan_next__FP10cBucketManPvi");
 extern char gBucketMan;
 static inline cBucketMan* bucketMan_DA88() { return (cBucketMan*)&gBucketMan; }
 /**

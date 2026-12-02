@@ -1855,7 +1855,7 @@ extern void* VoipMan;
 extern "C" void LobbyMan_LobbyFunctor_onauthentication_invoke();
 extern "C" int cDirtysock_tag_TagFieldSetNumber(char* buf, int size, const char* key, int value);
 extern "C" const char* NetConnMAC();
-void* cVoipMan_getVoiceStatus(void* self);
+void* cVoipMan_getVoiceStatus(void* self) __asm__("cVoipMan_getVoiceStatus__FPv");
 
 // The list copy and poster LobbyMan_onauthentication's block below uses (that block stays as it is).
 struct sMsgListNodeC610 {
@@ -3862,7 +3862,6 @@ extern char str_StlBlock_b[];
 extern "C" void LobbyApi_cancelCallbacks(void* p, int a);
 extern "C" void LobbyMan_clearChallenge(LobbyMan* self);
 extern "C" void LobbyMan_leaveGame(LobbyMan* self, int type);
-void* LobbyMan_sendAbortChallenge(void* self);
 
 /**
  * Cancels the lobby challenge or game in progress and optionally tells the front end.
@@ -3882,7 +3881,7 @@ void LobbyMan::cancelChallenge(int notify, int flag)
     if (st != 0) {
         if (st == 21 || st == 22 || st == 0x18) {
             if (flag)
-                LobbyMan_sendAbortChallenge(((char*)this));
+                sendAbortChallenge();
             LobbyApi_cancelCallbacks(mpLobbyApi, mRequestId);
             clearChallenge();
         } else if (st == 25) {
@@ -3968,7 +3967,6 @@ extern char str_play[];
 extern float LobbyMan_challengeCountdown;
 // PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
-void* LobbyMan_sendAbortChallenge(void* self);
 extern "C" void LobbyMan_sendLockChallenge(LobbyMan* self, int a1, int a2);
 extern "C" int strcmp(void*, void*);
 
@@ -3991,7 +3989,7 @@ void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
     if (msg->mStatus != 0) {
         if (*(int*)this == 21) {
             *(int*)this = 1;
-            LobbyMan_sendAbortChallenge(((char*)this));
+            sendAbortChallenge();
             online_ErrorEvent* event = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(msg->mStatus);
             online_Event* mp = event;
             EventList_insert(mEventList.mpHead, mp);
@@ -7035,7 +7033,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_connect);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cBENewRaceInterface_setNumberHumans(void* self, int n);
+void cBENewRaceInterface_setNumberHumans(void* self, int n) __asm__("cBENewRaceInterface_setNumberHumans__FPvi");
 extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* self, int a1, int a2);
 extern "C" int cCommSystem_openDSockChannel(void* comm, const char* addr, unsigned short port, int a3);
 extern "C" void cVoipMan_connect(cVoipMan* self, unsigned int ip);
@@ -7157,7 +7155,8 @@ void cGameConnMan::shutdown(int reason)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", cGameConnMan_update);
 #ifdef SKIP_ASM
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setRiderCharID(void* iface, int rider, int ch);
 extern "C" void cGameComm_construct(int a, int b);
@@ -7437,7 +7436,7 @@ extern "C" void LobbyMan_disconnect(LobbyMan* self);
 extern "C" bool BuddyMan_hasChallengeFrom(BuddyMan* self, char* name);
 extern "C" void BuddyMan_declineChallenge(BuddyMan* self, void* name);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int i);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int i) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cSetupMan_handleOpponentConfirm(cSetupMan* self, int rider);
 extern "C" void cSetupMan_handleCharPickEcho(void* self, int a, int b);
 extern "C" void cSetupMan_handleCharConfirmEcho(void* self, int a, int b);
@@ -9031,7 +9030,7 @@ extern int sharedlogin_cardOp;
 extern int MemCardDevice;
 extern int sharedlogin_cardCheckRetryCount;
 extern "C" int mcReq_getPortSlot(int code, void* out);
-void cPS2MemCard_selectDevice(void* self, int a1);
+void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDevice__FPvi");
 
 /**
  * Memory-card callback 3 of the network-account library: starts checking the card in a port.
@@ -9113,7 +9112,7 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardCloseFile);
 #ifdef SKIP_ASM
 extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
-void cPS2MemCard_startCloseFile(void* obj);
+void cPS2MemCard_startCloseFile(void* obj) __asm__("cPS2MemCard_startCloseFile__FPv");
 
 /**
  * Memory-card callback 6 of the network-account library: closes the open card file (cPS2MemCard_startCloseFile, sceMcClose).
@@ -9224,7 +9223,7 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardReadFile);
 #ifdef SKIP_ASM
 extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
-void cPS2MemCard_startReadFile(void* obj, int a1, int a2);
+void cPS2MemCard_startReadFile(void* obj, int a1, int a2) __asm__("cPS2MemCard_startReadFile__FPvii");
 
 /**
  * Memory-card callback 10 of the network-account library: reads from the open card file.
@@ -9248,7 +9247,7 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardWriteFile);
 #ifdef SKIP_ASM
 extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
-void cPS2MemCard_startWriteFile(void* obj, int a1, int a2);
+void cPS2MemCard_startWriteFile(void* obj, int a1, int a2) __asm__("cPS2MemCard_startWriteFile__FPvii");
 
 /**
  * Memory-card callback 11 of the network-account library: writes to the open card file.
@@ -9272,7 +9271,7 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardSeekFile);
 #ifdef SKIP_ASM
 extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
-void cPS2MemCard_startSeekFile(void* obj, int a1, int a2);
+void cPS2MemCard_startSeekFile(void* obj, int a1, int a2) __asm__("cPS2MemCard_startSeekFile__FPvii");
 
 /**
  * Memory-card callback 12 of the network-account library: seeks in the open card file.
@@ -9301,7 +9300,7 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardFlushFile);
 #ifdef SKIP_ASM
 extern cPS2MemCard* sharedlogin_memCard;
 extern int sharedlogin_cardOp;
-void cPS2MemCard_startFlushFile(void* obj);
+void cPS2MemCard_startFlushFile(void* obj) __asm__("cPS2MemCard_startFlushFile__FPv");
 
 /**
  * Memory-card callback 13 of the network-account library: flushes the open card file (cPS2MemCard_startFlushFile, sceMcFlush).
@@ -9337,7 +9336,7 @@ INCLUDE_ASM("dirtysock/tagsunk", sharedlogin_cardPollStatus);
 extern "C" int sharedlogin_cardMapError(int err);
 extern int cPS2MemCard_mcResult;
 extern "C" int cPS2MemCard_GetLastError(void* self, int id);
-void cPS2MemCard_selectDevice(void* self, int a1);
+void cPS2MemCard_selectDevice(void* self, int a1) __asm__("cPS2MemCard_selectDevice__FPvi");
 extern "C" void cPS2MemCard_getDirEntryName(void* self, int i, char* out);
 extern "C" int mcReq_filterDirEntry(char* name);
 
@@ -9385,7 +9384,7 @@ extern "C" int sharedlogin_cardPollStatus(int* status, int* out)
         if (sharedlogin_cardCheckRetryCount > 0) {
             *status = 1;
             sharedlogin_cardCheckRetryCount--;
-            cPS2MemCard_selectDevice(sharedlogin_memCard, MemCardDevice);
+            sharedlogin_memCard->selectDevice(MemCardDevice);
             return 0;
         }
         sharedlogin_cardCheckedFlag = 1;
@@ -9818,7 +9817,7 @@ INCLUDE_ASM("dirtysock/tagsunk", cVoipMan_createInstance);
 extern char str_cVoipMan[];
 extern void* VoipMan;
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-void* cVoipMan_cVoipMan(void* self);
+void* cVoipMan_cVoipMan(void* self) __asm__("cVoipMan_cVoipMan__FPv");
 
 /**
  * Creates the voice-chat manager singleton VoipMan.

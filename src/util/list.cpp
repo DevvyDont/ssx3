@@ -86,7 +86,6 @@ void* cListNode::traverseRecurse(cListOperator* pOperator)
 //100%
 INCLUDE_ASM("util/list", cList_cList);
 #ifdef SKIP_ASM
-void cList_clear(void*);
 extern void* cList_vtbl[];
 extern void* cListNode_vtbl[];
 
@@ -107,7 +106,7 @@ extern "C" void* cList_cList(cList* self)
     self->mEnd.mpNext = (cListNode*)(&self->mEnd);
     VPTR_OF(cListNode, &self->mEnd) = cListNode_vtbl;
     *(void**)&self->mEnd = (char*)&self->mEnd;
-    cList_clear(((char*)self));
+    self->clear();
     return ((void*)self);
 }
 #endif

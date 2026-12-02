@@ -513,7 +513,6 @@ void cWScriptProcess::end()
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_processComplete);
 #ifdef SKIP_ASM
-bool cWScriptMan_isProcessActive(void* man, void* proc);
 
 
 /**
@@ -526,7 +525,7 @@ bool cWScriptMan_isProcessActive(void* man, void* proc);
  */
 void cWScriptProcess::processComplete()
 {
-    if (cWScriptMan_isProcessActive(Manager, this) != 0) {
+    if (Manager->isProcessActive(this) != 0) {
         processEnd();
     }
 }
@@ -1259,7 +1258,6 @@ void cWScriptMan::purgeGlobalTables()
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_rebuildGlobalTables);
 #ifdef SKIP_ASM
 struct cWorldView;
-int cWorldView_getNumSections(cWorldView* view);
 extern "C" void cWScriptMan_purgeGlobalTables(cWScriptMan* self);
 // PORT: the unit declares cWScriptMan_allocateGlobalTable as (void* self); the body also takes the slot index
 void* cWScriptMan_allocateGlobalTable_impl(void* self, int i) __asm__("cWScriptMan_allocateGlobalTable");
@@ -1274,7 +1272,7 @@ void cWScriptMan::rebuildGlobalTables()
 {
     int i = 0;
     purgeGlobalTables();
-    int n = cWorldView_getNumSections(&World->m_pWorldCache->m_WorldView);
+    int n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (; i < n; i++) {
         cWScriptCacheEntry* tbl = World->m_pWScriptCache->mpCache;
         int ok = tbl[i].mState >= 2 && tbl[i].mpScriptHeader != 0;
@@ -1400,7 +1398,7 @@ void cWScriptMan::setupMissions()
     if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE
         && SSXApp->Game->AI->NumberOfPlayersAllocated == 1) {
         int i = 0;
-        int n = cWorldView_getNumSections(&World->m_pWorldCache->m_WorldView);
+        int n = World->m_pWorldCache->m_WorldView.getNumSections();
         for (; i < n; i++) {
             int cnt = cWorld_getNumMissionScripts(World, i);
             tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
@@ -1438,7 +1436,7 @@ extern "C" void luno_cLunoVM_run(void* self, void* args, void* table, void* ret)
 void cWScriptMan::updateWorld()
 {
     int i = 0;
-    int n = cWorldView_getNumSections(&World->m_pWorldCache->m_WorldView);
+    int n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (; i < n; i++) {
         int cnt = cWorld_getNumMissionScripts(World, i);
         tWScriptMissionData* defs = (tWScriptMissionData*)cWorld_getMissionScripts(World, i);
@@ -1546,7 +1544,6 @@ void cWScriptMan::unloadSection(int i)
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_initMissions);
 #ifdef SKIP_ASM
 struct cWorldView;
-int cWorldView_getNumSections(cWorldView* view);
 extern "C" void cProcessList_deleteAll(void*);
 extern "C" void cWScriptMan_init(cWScriptMan* self);
 extern "C" void cWScriptMan_activeSection(cWScriptMan* self, int section);
@@ -1568,7 +1565,7 @@ void cWScriptMan::initMissions()
     cProcessList_deleteAll((char*)&AddList);
     cProcessList_deleteAll((char*)&IdleList);
     init();
-    int n = cWorldView_getNumSections(&World->m_pWorldCache->m_WorldView);
+    int n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (; i < n; i++) {
         cWScriptCacheEntry* tbl = World->m_pWScriptCache->mpCache;
         int ok = tbl[i].mState >= 2 && tbl[i].mpScriptHeader != 0;
@@ -1656,7 +1653,6 @@ extern "C" void cWScriptProcess_dispatchTaskEvent(cWScriptProcess* self, int a1)
 extern "C" void cWScriptMan_processLocalMissionCmd(cWScriptMan* self);
 extern "C" void cWScriptMan_startProcess(void* self, void* p);
 extern "C" void* cProcessList_removeHead(void* self);
-int cProcessList_addProcess(void* self, void* a1);
 
 struct sRefSet_309270 {
     char pad_0x0[0x1C];
@@ -1708,7 +1704,7 @@ void cWScriptMan::update()
     MissionTrickEnable = 0;
     void* process;
     while ((process = cProcessList_removeHead((char*)&AddList)) != 0) {
-        cProcessList_addProcess((char*)&IdleList, process);
+        IdleList.addProcess(process);
         cWScriptMan_startProcess(this, process);
     }
     tWScriptEventList list = *(tWScriptEventList*)(Events);

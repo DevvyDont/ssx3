@@ -33,7 +33,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess);
 #ifdef SKIP_ASM
 extern char str_WScriptProcess[];
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-int cProcessList_addProcess(void* self, void* a1);
 
 /**
  * Creates a world-script process for a section's process data and adds it to one of the manager's lists.
@@ -50,9 +49,9 @@ cWScriptProcess* cWScriptMan::addProcess(int sectionId, const tWScriptProcessDat
 {
     cWScriptProcess* process = new (str_WScriptProcess, 0x20000000, 0) cWScriptProcess(this, sectionId, data);
     if (front != 0) {
-        cProcessList_addProcess((char*)&AddList, process);
+        AddList.addProcess(process);
     } else {
-        cProcessList_addProcess((char*)&IdleList, process);
+        IdleList.addProcess(process);
     }
     return process;
 }
@@ -62,7 +61,6 @@ cWScriptProcess* cWScriptMan::addProcess(int sectionId, const tWScriptProcessDat
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_addProcess1);
 #ifdef SKIP_ASM
 extern char str_WScriptMission[];
-int cProcessList_addProcess1(void* self, void* a1);
 
 /**
  * Creates a world-script mission for a section's mission data and adds it to one of the manager's lists.
@@ -80,9 +78,9 @@ cWScriptProcess* cWScriptMan::addProcess1(int sectionId, const tWScriptMissionDa
 {
     cWScriptMission* mission = new (str_WScriptMission, 0x20000000, 0) cWScriptMission(this, sectionId, data, key);
     if (front != 0) {
-        cProcessList_addProcess1((char*)&AddList, mission);
+        AddList.addProcess1(mission);
     } else {
-        cProcessList_addProcess1((char*)&IdleList, mission);
+        IdleList.addProcess1(mission);
     }
     return mission;
 }
@@ -570,7 +568,6 @@ void cWScriptMan::runFunc(int idx, int value)
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_runGlobalScripts);
 #ifdef SKIP_ASM
 struct cWorldView;
-int cWorldView_getNumSections(cWorldView* view);
 
 
 struct cWScriptIdTable;
@@ -610,7 +607,7 @@ void cWScriptMan::runGlobalScripts()
     IntersectInfo = 0;
     CurrentProcess = 0;
     CurrentTask = 0;
-    n = cWorldView_getNumSections(&World->m_pWorldCache->m_WorldView);
+    n = World->m_pWorldCache->m_WorldView.getNumSections();
     for (i = 0; i < n; i++) {
         if (wsIsType3_9F18(&World->m_pWScriptCache->mpCache[i])) {
             int* globalScript = cWorld_getGlobalScripts(World, i);
@@ -2047,7 +2044,7 @@ bool cWScriptMan::previewLocalMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelPreviewLocalMission);
 #ifdef SKIP_ASM
-void cPlaybackMan_reset(void* self);
+void cPlaybackMan_reset(void* self) __asm__("cPlaybackMan_reset__FPv");
 
 /**
  * Cancels the local mission preview: stops and resets the playback manager (cPlaybackMan_stop, cPlaybackMan_reset) and
@@ -2066,7 +2063,7 @@ void cWScriptMan::cancelPreviewLocalMission()
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_cancelLocalMission);
 #ifdef SKIP_ASM
 extern "C" void cPlaybackMan_stop(void* p);
-void cPlaybackMan_reset(void* self);
+void cPlaybackMan_reset(void* self) __asm__("cPlaybackMan_reset__FPv");
 extern "C" void cReplay_reset(void* p);
 extern "C" void cReplay_startRace(int* self);
 extern "C" void cRider_resetForMission(void* self);
@@ -2118,7 +2115,7 @@ void cWScriptMan::restartLocalMission()
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_quitLocalMission);
 #ifdef SKIP_ASM
 extern "C" void cPlaybackMan_stop(void* p);
-void cPlaybackMan_reset(void* self);
+void cPlaybackMan_reset(void* self) __asm__("cPlaybackMan_reset__FPv");
 extern "C" void cReplay_reset(void* p);
 extern "C" void cReplay_startRace(int* self);
 extern "C" void cRider_resetForMission(void* self);
@@ -2170,7 +2167,7 @@ void cWScriptMan::failActiveLocalMission()
     void* process;
     while ((process = ActiveList.removeHead()) != 0) {
         *(int*)process = 0;
-        cProcessList_addProcess((char*)&IdleList, process);
+        IdleList.addProcess(process);
     }
     MissionMenuQueue.empty();
 }
@@ -2454,7 +2451,6 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_readFromReplayFrame);
 #ifdef SKIP_ASM
 struct cWScriptListHead;
 extern "C" void* cProcessList_removeHead(cProcessList* self);
-int cProcessList_addProcess(void* self, void* a1);
 extern "C" int cWScriptCache_getScriptBase(void* a, int id);
 class cWScriptMan_readReplayProcessList_cStream;
 extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessList* list, cBxReplayFrame* stream);

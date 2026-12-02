@@ -981,7 +981,7 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_cRollerModifier);
 #ifdef SKIP_ASM
 extern void* cTransformModifier_vtbl[];
 extern void* cRollerModifier_vtbl[];
-void* cRigidBody_cRigidBody(void* self);
+void* cRigidBody_cRigidBody(void* self) __asm__("cRigidBody_cRigidBody__FPv");
 extern "C" void __10SphereTree(void* p);
 extern "C" void* bxSphereTree_operatorE(void* self, void* src);
 extern "C" void cRollerModifier_updateMOI(cRollerModifier* self);
@@ -1173,10 +1173,10 @@ INCLUDE_ASM("object/railmodifier", cRollerModifier_cRollerModifier1);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void* cTransformModifier_vtbl[];
 extern void* cRollerModifier_vtbl[];
-void* cRigidBody_cRigidBody(void* self);
+void* cRigidBody_cRigidBody(void* self) __asm__("cRigidBody_cRigidBody__FPv");
 extern "C" void __10SphereTree(void* self);
 extern void* cObjectInterface_getWorld_DF70() __asm__("cObjectInterface_getWorld");
-void* cWorld_getPolyModelInfo(void* a, void* b);
+void* cWorld_getPolyModelInfo(void* a, void* b) __asm__("cWorld_getPolyModelInfo__FPvT0");
 extern "C" void* tSphTreeList_getMeshTree(void* a, int b);
 extern "C" void SphereTree_TransformAbs(void* self, void* m, float scale);
 extern "C" void cRollerModifier_updateMOI(cRollerModifier* self);
@@ -2178,7 +2178,7 @@ struct sList_FE10 {
     int a, b;
     void* operator new(unsigned int, void* p) { return p; }
 };
-void* cBucketMan_cBucketMan(void* self);
+void* cBucketMan_cBucketMan(void* self) __asm__("cBucketMan_cBucketMan__FPv");
 
 extern sV4_FE10 D_004FF740_v __asm__("cfm_sav_Render_Halo_SUN_kSunColour_28");
 extern sV4_FE10 D_004FF750_v __asm__("cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_28");

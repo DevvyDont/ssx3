@@ -486,7 +486,6 @@ void cReplay::setCurrentReplayCamera()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setupReplayCameras);
 #ifdef SKIP_ASM
-void* cCameraTriggerMan_setReplayTriggers(void* p);
 extern "C" void cReplay_setCurrentReplayCamera(cReplay* self);
 
 /**
@@ -495,7 +494,7 @@ extern "C" void cReplay_setCurrentReplayCamera(cReplay* self);
  */
 void cReplay::setupReplayCameras()
 {
-    cCameraTriggerMan_setReplayTriggers(((void**)&gCamTriggerMan));
+    gCamTriggerMan.setReplayTriggers();
     setCurrentReplayCamera();
 }
 #endif
@@ -503,7 +502,6 @@ void cReplay::setupReplayCameras()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setupGameCamerasOnExitReplay);
 #ifdef SKIP_ASM
-void cCameraTriggerMan_setInGameTriggers(void* self);
 extern "C" void cCamera_setCurrentController(void* self, int mode);
 extern "C" void cChaseCameraController_switchCamera_EndReplay(void* cam);
 
@@ -520,7 +518,7 @@ struct sRiderList_EEA0 {
  */
 void cReplay::setupGameCamerasOnExitReplay()
 {
-    cCameraTriggerMan_setInGameTriggers(((void**)&gCamTriggerMan));
+    gCamTriggerMan.setInGameTriggers();
     sRiderList_EEA0* list = (sRiderList_EEA0*)SSXApp->Game->ViewMan;
     int n = list->count;
     int i;
@@ -543,7 +541,7 @@ INCLUDE_ASM("replay/frameptr", cReplay_setupInstantReplayCameras);
  */
 void cReplay::setupInstantReplayCameras()
 {
-    cCameraTriggerMan_setReplayTriggers(((void**)&gCamTriggerMan));
+    gCamTriggerMan.setReplayTriggers();
     CurrentInstantReplayCamIndex = (CurrentInstantReplayCamIndex + 1) % 9;
 }
 #endif
@@ -551,7 +549,6 @@ void cReplay::setupInstantReplayCameras()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_setupGameCamerasOnExitInstantReplay);
 #ifdef SKIP_ASM
-void cCameraTriggerMan_setInGameTriggers(void* self);
 extern "C" void cCamera_setCurrentController(void* self, int mode);
 
 /**
@@ -563,7 +560,7 @@ extern "C" void cCamera_setCurrentController(void* self, int mode);
  */
 void cReplay::setupGameCamerasOnExitInstantReplay()
 {
-    cCameraTriggerMan_setInGameTriggers(((void**)&gCamTriggerMan));
+    gCamTriggerMan.setInGameTriggers();
     cCamera_setCurrentController(SSXApp->Game->ViewMan->PlayerCamera[0], 2);
 }
 #endif
@@ -572,7 +569,6 @@ void cReplay::setupGameCamerasOnExitInstantReplay()
 INCLUDE_ASM("replay/frameptr", __7cReplay);
 #ifdef SKIP_ASM
 extern "C" void* cReplayHighlight_reset(void* self);
-void cReplay_setReplayState(void* self, int state);
 
 /**
  * Constructs the replay manager.
@@ -627,7 +623,6 @@ INCLUDE_ASM("replay/frameptr", cReplay_init);
 
 extern "C" void cReplayFramePtr_initBlock(cReplayFramePtr* self, unsigned int size);
 extern "C" void cReplay_reset(cReplay* self);
-void cReplay_setReplayState(void* self, int state);
 
 /**
  * Sets up the replay system: allocates its frame blocks, enters the pre-race state and resets.
@@ -654,8 +649,8 @@ void cReplay::init()
 INCLUDE_ASM("replay/frameptr", cReplay_reset);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-void cReplayCache_reset(void* self);
-void cReplayFrameList_reset(void* self);
+void cReplayCache_reset(void* self) __asm__("cReplayCache_reset__FPv");
+void cReplayFrameList_reset(void* self) __asm__("cReplayFrameList_reset__FPv");
 extern "C" void cReplayFrameList_addFrame(void* list, void* block);
 extern "C" void MEM_fill(void* dst, int c, int n);
 
@@ -754,7 +749,7 @@ void cReplay::reset()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_purge);
 #ifdef SKIP_ASM
-void cReplayFrameList_reset(void* self);
+void cReplayFrameList_reset(void* self) __asm__("cReplayFrameList_reset__FPv");
 
 
 
@@ -767,8 +762,8 @@ void cReplay::purge()
     for (i = 0; i < MaxFrames; i++) {
         cReplayFramePtr_purgeBlock((cReplayFramePtr*)(&((&Frames[0]))[i]));
     }
-    cReplayFrameList_reset((char*)&FrameList);
-    cReplayFrameList_reset((char*)&FreeFrameList);
+    FrameList.reset();
+    FreeFrameList.reset();
 }
 #endif
 
@@ -803,7 +798,6 @@ void cReplay::setReplayState(int val)
 INCLUDE_ASM("replay/frameptr", cReplay_update);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cReplay_setReplayState(void* self, int state);
 struct sFrameDesc_F4A8 {
     short type;
     char a;
@@ -822,7 +816,7 @@ extern "C" void cReplay_purgeIdleFrames(void* self);
 extern "C" void cReplay_cancelMarkInstantReplay(void* self);
 extern "C" void cReplay_stopInstantReplay(void* self);
 extern "C" void cReplay_cancelMarkHighlights(void* self);
-int cInput_getState(void* obj, int id);
+int cInput_getState(void* obj, int id) __asm__("cInput_getState__FPvi");
 struct sApp_F4A8 {
     char pad0[0xB0];
     void* players[4];       // 0xB0
@@ -948,7 +942,6 @@ void cReplay::update()
 //100%
 INCLUDE_ASM("replay/frameptr", cReplay_startRace);
 #ifdef SKIP_ASM
-void cReplay_setReplayState(void* self, int state);
 
 /**
  * Marks the race start for the replay: moves the state from kPreRace (10) to kStartRace (11).
@@ -961,7 +954,7 @@ void cReplay::startRace()
     bool ok = !(replayState == kReplayPaused || replayState == kReplayInit);
     if (ok) {
         if (replayState == kPreRace) {
-            cReplay_setReplayState(this, kStartRace);
+            setReplayState(kStartRace);
         }
     }
 }
@@ -1036,7 +1029,6 @@ INCLUDE_ASM("replay/frameptr", cReplay_startReplay);
 extern "C" void cReplay_setupReplayCameras(cReplay* self);
 extern "C" void cReplay_setupInstantReplayCameras(cReplay* self);
 extern "C" void cReplay_pushReplaySaveFrame(cReplay* self);
-void cReplay_setReplayState(void* self, int state);
 extern "C" void cReplay_rewind(void* self, void* a1);
 extern "C" void cReplay_stepFrame(void* self, int a1);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -1085,7 +1077,6 @@ void cReplay::startReplay(void* frame, int instantReplay, int autoReplay)
 INCLUDE_ASM("replay/frameptr", cReplay_stopReplay);
 #ifdef SKIP_ASM
 extern "C" void cReplay_setupGameCamerasOnExitReplay(cReplay* self);
-void cReplay_setReplayState(void* self, int state);
 extern "C" void cReplay_popReplaySaveFrame(cReplay* self);
 extern "C" void cReplay_cancelMarkInstantReplay(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -1151,7 +1142,7 @@ void cReplay::endReplay()
 INCLUDE_ASM("replay/frameptr", cReplay_updateCameraSelect);
 #ifdef SKIP_ASM
 extern int camSubset[];
-int cInput_getState(void* pad, int button);
+int cInput_getState(void* pad, int button) __asm__("cInput_getState__FPvi");
 // PORT: cInput_getValue returns the input axis value as a float ($f0).
 extern "C" float cInput_getValue(void* pad, int axis);
 extern "C" void cGameViewMan_updateAll(void* list);
@@ -1343,9 +1334,9 @@ void cReplay::processInput()
         redraw = 1;
         cReplay_stepFrame(((char*)this), 1);
         if (PlaybackTick == 0) {
-            cReplay_setReplayState(((char*)this), kPlaybackStepUpdate);
+            setReplayState(kPlaybackStepUpdate);
         } else {
-            cReplay_setReplayState(((char*)this), kPlaybackUpdate);
+            setReplayState(kPlaybackUpdate);
         }
         break;
     case kReplayCmd_LastFrame:
@@ -1353,9 +1344,9 @@ void cReplay::processInput()
         redraw = 1;
         cReplay_stepFrame(((char*)this), 1);
         if (PlaybackTick == 0) {
-            cReplay_setReplayState(((char*)this), kPlaybackStepUpdate);
+            setReplayState(kPlaybackStepUpdate);
         } else {
-            cReplay_setReplayState(((char*)this), kPlaybackUpdate);
+            setReplayState(kPlaybackUpdate);
         }
         break;
     case kReplayCmd_PrevFrame: {
@@ -1372,9 +1363,9 @@ void cReplay::processInput()
         }
         cReplay_stepFrame(((char*)this), 1);
         if (PlaybackTick == 0) {
-            cReplay_setReplayState(((char*)this), kPlaybackStepUpdate);
+            setReplayState(kPlaybackStepUpdate);
         } else {
-            cReplay_setReplayState(((char*)this), kPlaybackUpdate);
+            setReplayState(kPlaybackUpdate);
         }
         break;
     }
@@ -1383,22 +1374,22 @@ void cReplay::processInput()
         if (PlaybackFrame->Next != 0) {
             cReplay_nextFrame(((char*)this));
             cReplay_stepFrame(((char*)this), 1);
-            cReplay_setReplayState(((char*)this), kPlaybackUpdate);
+            setReplayState(kPlaybackUpdate);
         }
         break;
     case kReplayCmd_Step:
         cReplay_stepFrame(((char*)this), 0);
-        cReplay_setReplayState(((char*)this), kPlaybackStep);
+        setReplayState(kPlaybackStep);
         break;
     case kReplayCmd_TogglePause:
         if (State == kPlaybackInput) {
-            cReplay_setReplayState(((char*)this), kGamePlayback);
+            setReplayState(kGamePlayback);
         } else {
-            cReplay_setReplayState(((char*)this), kPlaybackInput);
+            setReplayState(kPlaybackInput);
         }
         break;
     case kReplayCmd_Pause:
-        cReplay_setReplayState(((char*)this), kPlaybackInput);
+        setReplayState(kPlaybackInput);
         break;
     case kReplayCmd_Stop:
         break;

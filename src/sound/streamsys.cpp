@@ -219,7 +219,6 @@ void cStreamInstance::SetPitch(int pitch)
 INCLUDE_ASM("sound/streamsys", cStreamInstance_Update);
 #ifdef SKIP_ASM
 int cAudioInterface_getTimerHz(void* self);
-void* cStreamInstance_Purge(void* self);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" void SNDSTRM_setVolume(int h, int vol);
@@ -1958,8 +1957,6 @@ void cBankMonitorInstance::PitchUpdate(int vol)
 //100%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_VolUpdate);
 #ifdef SKIP_ASM
-void cStreamInstance_SetBaseVolume(void* self, int val);
-void* cStreamInstance_Purge(void* self);
 extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" void SNDvol(int h, int a);
@@ -2039,9 +2036,9 @@ void cBankMonitorInstance::VolUpdate(int vol)
         }
         mLastVolume = vol;
         if (orig == none)
-            cStreamInstance_Purge(mRestartInfo.stream.mStreamID);
+            mRestartInfo.stream.mStreamID->Purge();
         else
-            cStreamInstance_SetBaseVolume(mRestartInfo.stream.mStreamID, vol);
+            mRestartInfo.stream.mStreamID->SetBaseVolume(vol);
         break;
     }
     }
@@ -2420,8 +2417,6 @@ extern "C" void SNDautovol(int h, int a, int b);
 extern "C" void SNDvol(int h, int a);
 extern "C" void SNDseqvol(int h, int a);
 extern "C" void SNDseqautovol(int h, int a, int b);
-void* cStreamInstance_Purge(void* self);
-void cStreamInstance_SetBaseVolume(void* self, int val);
 
 /**
  * Fades an instance's sound to a volume level over a duration, or out and stopped for level -1.
@@ -2475,9 +2470,9 @@ void cBankMonitorInstance::Fade(int n, int resetMonitor, float duration)
         break;
     case MONITOR_STREAM:
         if (mFading != 0) {
-            cStreamInstance_Purge(mRestartInfo.stream.mStreamID);
+            mRestartInfo.stream.mStreamID->Purge();
         } else {
-            cStreamInstance_SetBaseVolume(mRestartInfo.stream.mStreamID, n);
+            mRestartInfo.stream.mStreamID->SetBaseVolume(n);
         }
         break;
     }

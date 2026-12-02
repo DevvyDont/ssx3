@@ -1375,7 +1375,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_RetryCardOp);
 #ifdef SKIP_ASM
 extern "C" bool cMCOverlayManager_hasCardStatusCriticalError(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-void cMCOverlayManager_selectDevice(void* self, int val);
 extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 extern int cMCOverlayManager_mSaveInProgress;
@@ -3132,7 +3131,6 @@ public:
 };
 
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-void cMCOverlayManager_selectDevice(void* self, int val);
 
 static inline int nextChapter_241400(char* self, int i)
 {
@@ -3177,7 +3175,7 @@ void cMCOverlayManager::OnHighlightNextDevice()
         }
     }
     if (mSelectedDevice != i) {
-        cMCOverlayManager_selectDevice(((char*)this), i);
+        selectDevice(i);
         setSelectedDevice();
     }
     mGetDir = 0;
@@ -3188,7 +3186,6 @@ void cMCOverlayManager::OnHighlightNextDevice()
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_OnHighlightPrevDevice);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
-void cMCOverlayManager_selectDevice(void* self, int val);
 
 static inline int prevChapter_241540(char* self, int i)
 {
@@ -3233,7 +3230,7 @@ void cMCOverlayManager::OnHighlightPrevDevice()
         }
     }
     if (mSelectedDevice != i) {
-        cMCOverlayManager_selectDevice(((char*)this), i);
+        selectDevice(i);
         setSelectedDevice();
     }
     mGetDir = 0;
@@ -3822,10 +3819,10 @@ void cMCOverlayManager::GatherDeviceInfo1(int i)
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_cMCOverlayManager);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cMCOverlayManager_CallbackMemcard(void*);
-void cMCOverlayManager_CallbackFalse(void*);
-void cMCOverlayManager_CallbackTrue(void*);
-void cMCOverlayManager_Callbackpdate(void*);
+void cMCOverlayManager_CallbackMemcard(void*) __asm__("cMCOverlayManager_CallbackMemcard__FPv");
+void cMCOverlayManager_CallbackFalse(void*) __asm__("cMCOverlayManager_CallbackFalse__FPv");
+void cMCOverlayManager_CallbackTrue(void*) __asm__("cMCOverlayManager_CallbackTrue__FPv");
+void cMCOverlayManager_Callbackpdate(void*) __asm__("cMCOverlayManager_Callbackpdate__FPv");
 extern "C" void MEM_fill(void* p, int c, int n);
 extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 extern void* cMCOverlayManager_vtbl[];

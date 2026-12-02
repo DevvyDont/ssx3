@@ -446,7 +446,7 @@ extern "C" int cSSXAudio_GetClosestCamera(cSSXAudio* self, int id);
 extern "C" int cSSXAudio_ReplayMode(cSSXAudio* self);
 extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" int cStreamSys_STREAM_Queue(void* self, int i, int a, const char* b, int c);
-int cStreamSys_STREAM_GetInstance(void* self, int a1);
+int cStreamSys_STREAM_GetInstance(void* self, int a1) __asm__("cStreamSys_STREAM_GetInstance__FPvi");
 extern "C" void cBankMonitorInstance_SetStream(void* self, int a, const char* name, int b);
 extern "C" void* memset(void* dst, int c, int n);
 
@@ -1380,7 +1380,6 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_StartEvent);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_SetAudioUpdateState(cSSXAudio* self, int a1);
-void cWorldTriggerManager_ResetStates(void* self);
 extern "C" void cSSXAudio_BeginAllRiderSound(void* self);
 extern "C" cGame* cAudioInterface_getGame();
 extern "C" void* cBE_getBE();
@@ -1400,7 +1399,7 @@ extern "C" void cSSXAudio_SpeakPALine8379(void* self);
 void cSSXAudio::StartEvent()
 {
     SetAudioUpdateState(INGAME_UPDATE);
-    cWorldTriggerManager_ResetStates(gWorldTriggerManager);
+    gWorldTriggerManager->ResetStates();
     cSSXAudio_BeginAllRiderSound(this);
     mGruntCycle = cAudioInterface_getGame()->AI->AITick;
     cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -1579,7 +1578,7 @@ void cSSXAudio::ResetAudioVariables()
     cSSXAudio_ResetLift(this);
     cSSXAudio_EndUberSpin(this, 0);
     DuckToStream(kNoDuckStream, 0.5f, 1.0f);
-    cWorldTriggerManager_ResetStates(gWorldTriggerManager);
+    gWorldTriggerManager->ResetStates();
     int n = ((cAI*)cAudioInterface_getAI())->NumberOfRidersAllocated;
     for (; i < n; i++) {
         cSSXAudio_WipeoutSlideEnd(this, ((cAI*)cAudioInterface_getAI())->Riders[i]);
@@ -1603,8 +1602,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cSSXAudio_PickRandomSong(void* self);
 extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);
 extern "C" void cSSXAudio_SpeakDJChoiceLine(void* self, int a1, int a2);
-void cSpeechSys_StartNextSpeech(void* self, int a1);
-int cMusicSys_GetCurrentSongSedValue(void* mon);
 
 
 /**
@@ -1637,11 +1634,11 @@ void cSSXAudio::StartEventWithNoStartGate()
             mRiderRemarkPending = 1;
         } else {
             cSSXAudio_SpeakDJChoiceLine(this, 0, 0);
-            cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
+            static_cast<cSpeechSys*>(this)->StartNextSpeech(0);
         }
     }
     mSongAnnouncePending = 1;
-    mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(mon);
+    mSongAnnounceNum = mon->GetCurrentSongSedValue();
 }
 #endif
 

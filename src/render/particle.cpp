@@ -5654,7 +5654,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_applyDisplayMode);
 #ifdef SKIP_ASM
 extern "C" void FlushCache(int);
 extern "C" void cTextureMan_freeAllHeapBlocks(int gs);
-void* cTextureMan_initTempHeap(void* self, int a1, int a2);
 extern "C" int cTextureMan_allocLockedPages(int gs, int size);
 extern "C" void cPS2GraphicsMan_flipDisplayBuffers(cPS2GraphicsMan* self, int arg1, int arg2);
 extern "C" void TIMER_setHblankRate(int a);
@@ -5792,15 +5791,15 @@ bool cPS2GraphicsMan::applyDisplayMode(unsigned int displayWidth, unsigned int d
 
     // PORT: reads psm and psm2 as one 64-bit word.
     if (*(int64_t*)(unsigned int*)&mDisplayFormat == ((int64_t)kGS_PSMCT24 << 32 | kGS_PSMCT24))
-        cTextureMan_initTempHeap((void*)(int)mTexMan, mDrawBufferPage << 11,
+        mTexMan->initTempHeap(mDrawBufferPage << 11,
                 (unsigned int)mDisplayWidth * (unsigned int)mDisplayHeight
                         + (unsigned int)mFBWidth * (unsigned int)mFBHeight * 2);
     else if ((unsigned int)mDisplayFormat == kGS_PSMCT24)
-        cTextureMan_initTempHeap((void*)(int)mTexMan, mDisplayBufferPage << 11,
+        mTexMan->initTempHeap(mDisplayBufferPage << 11,
                 (unsigned int)mDisplayWidth * (unsigned int)mDisplayHeight
                         + (unsigned int)mFBWidth * (unsigned int)mFBHeight);
     else
-        cTextureMan_initTempHeap((void*)(int)mTexMan, mCurrentZBufferPage << 11, (unsigned int)mFBWidth * (unsigned int)mFBHeight);
+        mTexMan->initTempHeap(mCurrentZBufferPage << 11, (unsigned int)mFBWidth * (unsigned int)mFBHeight);
 
     FlushCache(0);
     *(volatile int64_t*)0x12001000 = 8;
@@ -5998,7 +5997,6 @@ float cPS2GraphicsMan::getScreenFade()
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_InitTextures);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* dst, int c, int n);
-void cTextureMan_SetTextureMemType(void* p, int a1);
 
 /**
  * Clears the texture table mTextureAdded (0x1F40 bytes) and sets the texture manager's memory type
@@ -6009,7 +6007,7 @@ void cTextureMan_SetTextureMemType(void* p, int a1);
 void cPS2GraphicsMan::InitTextures(int memtype)
 {
     MEM_fill(&mTextureAdded[0], 0, 8000);
-    cTextureMan_SetTextureMemType(mTexMan, memtype);
+    mTexMan->SetTextureMemType(memtype);
 }
 #endif
 

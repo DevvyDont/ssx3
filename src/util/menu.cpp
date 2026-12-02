@@ -285,7 +285,6 @@ extern "C" void* cMenuSys_getLeftShift(cMenuSys*);
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getLeftShift__FPv);
 #ifdef SKIP_ASM
-void* cMenuItem_getLeftShift(void* vself);
 
 /**
  * Tells whether the menu's left-shift key is held, asked of the item's Menu->MenuSys.
@@ -306,7 +305,6 @@ extern "C" void* cMenuSys_getRightShift(cMenuSys*);
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getRightShift__FPv);
 #ifdef SKIP_ASM
-void* cMenuItem_getRightShift(void* vself);
 
 /**
  * Tells whether the menu's right-shift key is held, asked of the item's Menu->MenuSys.
@@ -1721,7 +1719,6 @@ void cMenuSys::render()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cMenuSys_pushMenu);
 #ifdef SKIP_ASM
-void cMenuSys_activate(void*, int);
 
 /**
  * Opens a menu: pushes @p item on top of the menu stack and activates the menu system.
@@ -1738,7 +1735,7 @@ void cMenuSys::pushMenu(cMenu* item)
     }
     MenuStack[MenuDepth++] = item;
     MenuStack[MenuDepth - 1]->onGainFocus(this);
-    cMenuSys_activate(this, 1);
+    activate(1);
 }
 #endif
 
@@ -1762,7 +1759,7 @@ void cMenuSys::popMenu()
             return;
         }
     }
-    cMenuSys_activate(this, 0);
+    activate(0);
 }
 #endif
 
@@ -2761,11 +2758,11 @@ int cCharMenuItem::input()
         step *= 0.1f;
         step *= (float)(n * n / 288);
         float div = 1.0f;
-        if (cMenuItem_getLeftShift(this) != 0 && cMenuItem_getRightShift(this) != 0) {
+        if (getLeftShift() != 0 && getRightShift() != 0) {
             div = 50.0f;
-        } else if (cMenuItem_getLeftShift(this) != 0) {
+        } else if (getLeftShift() != 0) {
             div = 20.0f;
-        } else if (cMenuItem_getRightShift(this) != 0) {
+        } else if (getRightShift() != 0) {
             div = 5.0f;
         }
         step = step / div;
@@ -2996,11 +2993,11 @@ int cIntMenuItem::input()
         side *= 0.1f;
         side *= (float)(n * n / 288);
         float div = 1.0f;
-        if (cMenuItem_getLeftShift(this) != 0 && cMenuItem_getRightShift(this) != 0) {
+        if (getLeftShift() != 0 && getRightShift() != 0) {
             div = 50.0f;
-        } else if (cMenuItem_getLeftShift(this) != 0) {
+        } else if (getLeftShift() != 0) {
             div = 20.0f;
-        } else if (cMenuItem_getRightShift(this) != 0) {
+        } else if (getRightShift() != 0) {
             div = 5.0f;
         }
         side = side / div;
@@ -4051,7 +4048,7 @@ void cExpandMenuItemMenu::onChange(cMenuItem* item)
 INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void* cMenu_cMenu(void* self);
+void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
 extern void* cExpandMenuItem_vtbl[];
 extern void* cExpandMenuItemMenu_vtbl[];
 cMenuItem* cMenuItem_cMenuItem_id(cMenuItem* self, int id) __asm__("cMenuItem_cMenuItem__FP9cMenuItemPv");
@@ -4093,7 +4090,7 @@ INCLUDE_ASM("util/menu", cExpandMenuItem_cExpandMenuItem);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 inline void* operator new[](unsigned int, void* p) { return p; }
-void* cMenu_cMenu(void* self);
+void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
 extern void* cExpandMenuItem_vtbl[];
 extern void* cExpandMenuItemMenu_vtbl[];
 

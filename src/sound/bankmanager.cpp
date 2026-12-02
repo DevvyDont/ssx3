@@ -968,7 +968,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_UpdateAirTimeVolume);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 extern "C" cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
-int cRider_getMotionState(void* rider);
 int cSSXAudio_GetRiderMusicEvent(void* self);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cSSXAudio_ReplayMode(void* self);
@@ -1031,7 +1030,7 @@ void cSSXAudio::UpdateAirTimeVolume()
         mJumpCountdown--;
     cRider* rider = cSSXAudio_GetFocusRider_p(this, -1);
     float airTime;
-    if (cRider_getMotionState(rider) == MS_Air) {
+    if (rider->getMotionState() == MS_Air) {
         int simState = rider->mAirPredictor->SimState;
         int air = 0;
         if (simState == cAirPredictor::kSS_SimDone || simState == cAirPredictor::kSS_SimCheckObjectsDone)
@@ -1254,7 +1253,7 @@ extern "C" int cSSXAudio_GetLocationPeakBit(void* self, int id);
 extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 extern "C" void cMusicSys_SetVolumeEnabled(void* mon, int a1);
 extern "C" void cMusicSys_RequestOverlay(void* mon);
-int cMusicSys_GetCurrentSongSedValue(void* self);
+int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 extern char str_Peak1Amb[];
 extern char str_Peak2Amb[];
 extern char str_Peak3Amb[];
@@ -1341,7 +1340,7 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
     sBmVtCD48* vt = (sBmVtCD48*)VPTR_AT(static_cast<cMusicSys*>(this), MUSICSYS_VPTR);
     ((tBmLoadCD48)vt[2].fn)(vthis(mon, vt[2]), 0, 0xC, cSSXAudio_GetCurrAppliedVolumePtr(this, 1, 0), 0);
     mLastPlaylistSong = mCurrentSongNum;
-    mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(mon);
+    mSongAnnounceNum = mon->GetCurrentSongSedValue();
     cMusicSys_SetVolumeEnabled(mon, 1);
     if (requestLine != 0 && info.locationID >= 17) {
         startEvent = 36;
@@ -1661,7 +1660,7 @@ bool cSSXAudio::SetLastMusicState(int newValue)
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_ResetLastMusicState__FPv);
 #ifdef SKIP_ASM
-void cSSXAudio_ResetLastMusicState(void* vself);
+void cSSXAudio_ResetLastMusicState(void* vself) __asm__("cSSXAudio_ResetLastMusicState__FPv");
 
 /**
  * Sets mLastMusicState to -1, so that the next cSSXAudio_SetLastMusicState call reports a change.
@@ -1678,7 +1677,7 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_SwitchToNextSong);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int cSSXAudio_IsCharacterSpeaking(void* self, int id);
 extern "C" void cMusicSys_FadeOut(void* self, float v);
-int cMusicSys_GetCurrentSongSedValue(void* self);
+int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 
 struct sBmVtDF18 {
     short delta;
@@ -1715,7 +1714,7 @@ int cSSXAudio::SwitchToNextSong(int quiet)
                                                          0, 0);
         cBankMonitor* bankMonitor = this;
         bankMonitor->MONITOR_Create(1500, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 3,
-                                    cMusicSys_GetCurrentSongSedValue(mon), 0, 0);
+                                    mon->GetCurrentSongSedValue(), 0, 0);
     } else if (quiet == 0) {
         static_cast<cBankMonitor*>(this)->MONITOR_Create(100, (tMonitorCallback)&cSSXAudio::RetrySwitchToNextSong, 0, 0,
                                                          0, 0, 0);
@@ -1916,8 +1915,8 @@ extern "C" void cSSXAudio_SpeakDJChoiceLine(void* self, int a1, int a2);
 extern "C" int cSSXAudio_IsPeakChallengeEvent(void* self);
 extern "C" void cSpeechSys_PurgeInstance(void* self, int a1);
 extern "C" int cBENewPlayerInterface_isPeakLocked1(void* iface, int a1, int a2);
-void cSpeechSys_StartNextSpeech(void* self, int a1);
-int cMusicSys_GetCurrentSongSedValue(void* self);
+void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 
 struct sLocks_E548 {
     int v[1];
@@ -2803,7 +2802,7 @@ extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
 extern "C" bool cSSXAudio_SetLastMusicState(cSSXAudio* self, int a1);
 extern "C" void* cMusicSys_StopSong(void*);
-int cMusicSys_GetCurrentSongSedValue(void* mon);
+int cMusicSys_GetCurrentSongSedValue(void* mon) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 extern "C" int cMusicSys_GetSongTag(void* monitor);
 
 /**
@@ -2835,7 +2834,7 @@ void cSSXAudio::RestartMusicAfterMap()
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
         cBankMonitor* bankMonitor = this;
         bankMonitor->MONITOR_Create(3000, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
-                                    cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this)), 0, 0);
+                                    static_cast<cMusicSys*>(this)->GetCurrentSongSedValue(), 0, 0);
     }
 }
 #endif

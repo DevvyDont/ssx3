@@ -232,7 +232,7 @@ extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDBANK_play(int bank, int id, void* ch);
 extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int h, int vol, int mode);
-void cBankMonitorInstance_SetBank(void* self, int a1, int a2);
+void cBankMonitorInstance_SetBank(void* self, int a1, int a2) __asm__("cBankMonitorInstance_SetBank__FPvii");
 
 
 #define SND_06B8_MIN(a, b) ((a) < (b) ? (a) : (b))
@@ -472,7 +472,6 @@ void cSSXAudio::SetCurTrickPower(cRider* rider, float value)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetTrickPowerLevel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int cRider_getMotionState(void*);
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 
@@ -491,7 +490,7 @@ int cSSXAudio::GetTrickPowerLevel(int which)
 {
     int result = 3;
     cRider* rider = cSSXAudio_GetFocusRider_p(this, which);
-    if (cRider_getMotionState(rider) != MS_Air) {
+    if (rider->getMotionState() != MS_Air) {
         return 3;
     }
     float trickPower = mCurTrickPower[which];
@@ -684,7 +683,6 @@ void cSSXAudio::PlayThunder()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_Surface);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-int cRider_getMotionState(void* rider);
 
 /**
  * Returns the sound surface class for the ground a rider is on.
@@ -700,7 +698,7 @@ int cRider_getMotionState(void* rider);
 int cSSXAudio::Surface(cRider* rider)
 {
     int x;
-    if (cRider_getMotionState(rider) == MS_Railslide) {
+    if (rider->getMotionState() == MS_Railslide) {
         x = mRailType;
     } else {
         x = rider->mSurfaceType;
@@ -1129,7 +1127,6 @@ void cSSXAudio::BeginAllRiderSound()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/soundsys", cSSXAudio_BeginRiderSound);
 #ifdef SKIP_ASM
-int cRider_getMotionState(void*);
 extern "C" int cSSXAudio_Surface(void* self, int id);
 extern "C" void cSSXAudio_BeginChatter(void* self, cRider* rider);
 extern "C" void cSSXAudio_BeginGlide(void* self, cRider* rider, int n);
@@ -1142,7 +1139,7 @@ extern "C" void cSSXAudio_BeginCarve(void* self, cRider* rider, int n);
  */
 void cSSXAudio::BeginRiderSound(cRider* rider)
 {
-    int motion = cRider_getMotionState(rider);
+    int motion = rider->getMotionState();
     int n = Surface(rider);
     rider->LastMotionType[0] = motion;
     rider->LastMotionType[1] = motion;
@@ -1235,10 +1232,10 @@ void cSSXAudio::HandleChatter(cBankMonitorInstance* obj, float)
     cRider* rider = (cRider*)obj->mPtr;
     pitchBend = 0x40;
     volume = 0;
-    if (cRider_getMotionState(rider) == MS_Ground) {
+    if (rider->getMotionState() == MS_Ground) {
         ChatterProgram(rider, &volume, &pitchBend);
     }
-    if (cRider_getMotionState(rider) == MS_Wipeout) {
+    if (rider->getMotionState() == MS_Wipeout) {
         volume = 0;
     }
     int pos = rider->mFinishTime >= 0.0f;
@@ -1285,7 +1282,7 @@ void cSSXAudio::HandleGlide(cBankMonitorInstance* obj, float)
     int volume;
     int bend;
     cRider* rider = (cRider*)obj->mPtr;
-    int st = cRider_getMotionState(rider);
+    int st = rider->getMotionState();
     if (st != rider->LastMotionType[0]) {
         rider->LastMotionType[0] = st;
     }
@@ -1305,7 +1302,7 @@ void cSSXAudio::HandleGlide(cBankMonitorInstance* obj, float)
             GlideProgram(Surface(rider), rider, &volume, &bend);
         }
     }
-    if (cRider_getMotionState(rider) == MS_Wipeout) {
+    if (rider->getMotionState() == MS_Wipeout) {
         volume = 0;
     }
     int paused = 0;
@@ -1342,7 +1339,7 @@ void cSSXAudio::HandleAIGlide(cBankMonitorInstance* obj, float)
     int volume;
     int bend;
     cRider* rider = (cRider*)obj->mPtr;
-    int st = cRider_getMotionState(rider);
+    int st = rider->getMotionState();
     if (st != rider->LastMotionType[0]) {
         rider->LastMotionType[0] = st;
     }
@@ -1395,7 +1392,7 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* obj, float)
     cRider* rider = (cRider*)obj->mPtr;
     bend = 0x40;
     volume = 0;
-    int st = cRider_getMotionState(rider);
+    int st = rider->getMotionState();
     if (st == MS_Air || st == MS_Handplant) {
         if (GetSurfaceProgramType(rider->LastSnowType[1], rider) == keSurfaceProgram_Rail) {
             rider->LastSnowType[1] = 9;
@@ -1410,7 +1407,7 @@ void cSSXAudio::HandleCarve(cBankMonitorInstance* obj, float)
             CarveProgram(Surface(rider), rider, &volume, &bend);
         }
     }
-    if (cRider_getMotionState(rider) == MS_Wipeout) {
+    if (rider->getMotionState() == MS_Wipeout) {
         volume = 0;
     }
     int paused = 0;
@@ -1566,7 +1563,7 @@ int cSSXAudio::GetSurfaceProgramType(int kind, cRider* rider)
 
     switch (kind) {
     case 3:
-        result = ((cRider_getMotionState(rider) ^ 4) != 0) ? 0 : 2;
+        result = ((rider->getMotionState() ^ 4) != 0) ? 0 : 2;
         break;
     case 1:
     case 2:
@@ -5447,8 +5444,8 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" bool cSSXAudio_PlayHistoryExists(cSSXAudio* self, int a, int b);
 void cMusicSys_ResumeSong_C7B0(void* p) __asm__("cMusicSys_ResumeSong");
 void cSSXAudio_ResetLastMusicState_C7B0(void* p) __asm__("cSSXAudio_ResetLastMusicState__FPv");
-void cSpeechSys_StartNextSpeech(void* self, int a1);
-int cMusicSys_GetCurrentSongSedValue(void* self);
+void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 extern "C" void cSSXAudio_StartDJIntro(cSSXAudio* self);
 extern "C" void cSSXAudio_SpeakPALine8387(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsRaceEvent(void* self);
@@ -5547,20 +5544,20 @@ void cSSXAudio::CountdownGateDrop()
             int* gameModeMan = (int*)SSXApp->GameModeMan;
             if (gameModeMan[152 / 4] != 0) {
                 this->SpeakPALine8387();
-                cSpeechSys_StartNextSpeech(static_cast<cSpeechSys*>(this), 0);
+                static_cast<cSpeechSys*>(this)->StartNextSpeech(0);
                 if (this->IsRaceEvent() != 0 || this->IsSlopestyleEvent() != 0) {
                     base->mSongAnnouncePending = 1;
-                    base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
+                    base->mSongAnnounceNum = static_cast<cMusicSys*>(this)->GetCurrentSongSedValue();
                 }
             } else {
                 int heatNum = gameModeMan[0];
                 if (heatNum == cGameModeMan::kHeat1) {
                     base->mSongAnnouncePending = 1;
-                    base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
+                    base->mSongAnnounceNum = static_cast<cMusicSys*>(this)->GetCurrentSongSedValue();
                 } else if (heatNum == cGameModeMan::kHeat2) {
                     if (this->IsRaceEvent() != 0 || this->IsSlopestyleEvent() != 0) {
                         base->mSongAnnouncePending = 1;
-                        base->mSongAnnounceNum = cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this));
+                        base->mSongAnnounceNum = static_cast<cMusicSys*>(this)->GetCurrentSongSedValue();
                     }
                 }
             }
@@ -9150,8 +9147,9 @@ extern "C" unsigned int cSoundSys_SndRand(void* rng);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 // PORT: declared signed char elsewhere; the caller here sign-extends an int result itself.
 int cBENewPlayerInterface_getRiderCharID_i(void* self, int riderIndex) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
-int cBERewardInterface_getTrackMedal(void* self, int a1, int ch, int a3, int track);
-void cSpeechSys_StartNextSpeech(void* snd, int a1);
+int cBERewardInterface_getTrackMedal(void* self, int a1, int ch, int a3, int track)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
+void cSpeechSys_StartNextSpeech(void* snd, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
 
 /**
  * Picks and plays the DJ's next between-events line, avoiding lines already used.
@@ -9248,7 +9246,7 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
         SpeakDJLine8393();
         break;
     }
-    cSpeechSys_StartNextSpeech(snd, 0);
+    snd->StartNextSpeech(0);
 }
 #endif
 
@@ -9256,8 +9254,8 @@ void cSSXAudio::SpeakDJBetweenEvents(int bonus)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_StartDJIntro);
 #ifdef SKIP_ASM
 extern "C" void cSSXAudio_SpeakDJChoiceLine(cSSXAudio* self, int a, int b);
-void cSpeechSys_StartNextSpeech(void* self, int a1);
-int cMusicSys_GetCurrentSongSedValue(void* self);
+void cSpeechSys_StartNextSpeech(void* self, int a1) __asm__("cSpeechSys_StartNextSpeech__FPvi");
+int cMusicSys_GetCurrentSongSedValue(void* self) __asm__("cMusicSys_GetCurrentSongSedValue__FPv");
 
 /**
  * Starts the DJ intro of a race: DJ line 8421 with (0, 0), then queues the song announcement.
@@ -10693,7 +10691,7 @@ void cSSXAudio::ScheduleDJOpening()
         } else {
             cBankMonitor* bankMonitor = this;
             bankMonitor->MONITOR_Create(2, static_cast<tMonitorCallback>(&cSSXAudio::HandleMusicChangeEvent), 0, 4,
-                                        cMusicSys_GetCurrentSongSedValue(static_cast<cMusicSys*>(this)), 0, 0);
+                                        static_cast<cMusicSys*>(this)->GetCurrentSongSedValue(), 0, 0);
         }
     }
 }
@@ -12865,7 +12863,7 @@ extern "C" void SNDSYS_entercritical();
 extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDMIDI_play(void* ch, int id, int bank, int a3);
 extern "C" void* cBankMonitor_BANKMONITOR_Create(void* sub, int h, int vol, int mode);
-void cBankMonitorInstance_SetMIDI(void* self, int a1, int a2);
+void cBankMonitorInstance_SetMIDI(void* self, int a1, int a2) __asm__("cBankMonitorInstance_SetMIDI__FPvii");
 
 struct sSnd86B8Pair {
     int mBank;

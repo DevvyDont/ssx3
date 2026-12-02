@@ -236,7 +236,6 @@ void cMoveNode::addPhysicsModifier(cPhysicsModifier* modifier)
 #endif
 
 struct cEffectLink;
-void cEffectLink_add(cEffectLink* link, cEffectLink* other);
 
 //99.74%
 INCLUDE_ASM("object/movenode", cMoveNode_addEffectModifier__FP9cMoveNodePv);
@@ -252,7 +251,7 @@ void cMoveNode::addEffectModifier(void* effect)
     if (((void*)ModifierBlock) == 0) {
         addModifierBlock();
     }
-    cEffectLink_add((cEffectLink*)(&ModifierBlock->Effect), (cEffectLink*)effect);
+    ModifierBlock->Effect.add((cEffectLink*)effect);
 }
 #endif
 
@@ -315,7 +314,7 @@ void cMoveNode::postUpdateModifierBlock()
 INCLUDE_ASM("object/movenode", cMoveNode_onCollide);
 #ifdef SKIP_ASM
 extern "C" int cObjectInterface_getAIIndex(cBeing* being);
-void cInstanceNode_runCollideScript(void*, int, int, int);
+void cInstanceNode_runCollideScript(void*, int, int, int) __asm__("cInstanceNode_runCollideScript__FPviii");
 
 /**
  * Handles a collision with the node: the root transform reacts first, then the collision is passed on at most
@@ -880,7 +879,7 @@ const t4Matrix* cMoveNode::getRootTransform1(tInstanceRecord*)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_update);
 #ifdef SKIP_ASM
-int cInstanceNode_runOnLoseFocusScript(void* self);
+int cInstanceNode_runOnLoseFocusScript(void* self) __asm__("cInstanceNode_runOnLoseFocusScript__FPv");
 extern "C" int tModifierBlock_isComplete(void* block);
 extern "C" void tModifierBlock_clearComplete(void* block);
 

@@ -1012,7 +1012,6 @@ extern "C" cLunoTableRef* luno_cLunoTable_operatorE(cLunoTableRef* self, cLunoTa
 INCLUDE_ASM("luno/lunovm", luno_cLunoTable_get);
 #ifdef SKIP_ASM
 extern luno_cLunoVar luno_gLunoNil;
-void* luno_cLunoVar_castIndex(void* self);
 
 
 static inline int lunoKeyEquals_50E0(const luno_cLunoVar* a, const luno_cLunoVar* b)
@@ -1549,7 +1548,6 @@ void luno_cLunoFunc::init(int firstWord, int secondWord)
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_castInt__FPv);
 #ifdef SKIP_ASM
-void* luno_cLunoVar_castInt(void* self);
 
 /**
  * Returns a Luno value's data as an int reference: the value's own address, since the data is its first word.
@@ -1565,7 +1563,6 @@ void* luno_cLunoVar::castInt()
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_castFloat__FPv);
 #ifdef SKIP_ASM
-void* luno_cLunoVar_castFloat(void* self);
 
 /**
  * Returns a Luno value's data as a float reference: the value's own address.
@@ -1615,26 +1612,26 @@ extern "C" luno_cLunoVar* luno_cLunoVar_operatorPlus(luno_cLunoVar* self, const 
         if (lhs.Type == eLunoVar_Float) {
             float floatSum = lhs.Data.Float + rhs.Data.Float;
             self->Type = lhs.Type;
-            *(float*)luno_cLunoVar_castFloat(self) = floatSum;
+            *(float*)self->castFloat() = floatSum;
         } else if (lhs.Type == eLunoVar_Int) {
             int i = lhs.Data.Int + rhs.Data.Int;
             self->Type = lhs.Type;
-            *(int*)luno_cLunoVar_castInt(self) = i;
+            *(int*)self->castInt() = i;
         } else if (lhs.Type == eLunoVar_Index) {
             int i = lhs.Data.Int + rhs.Data.Int;
             self->Type = lhs.Type;
-            *(int*)luno_cLunoVar_castIndex(self) = i;
+            *(int*)self->castIndex() = i;
         } else {
             *self = luno_gLunoNil;
         }
     } else if (lhs.Type == eLunoVar_Float && rhs.Type == eLunoVar_Int) {
         float floatSum = lhs.Data.Float + (float)rhs.Data.Int;
         self->Type = lhs.Type;
-        *(float*)luno_cLunoVar_castFloat(self) = floatSum;
+        *(float*)self->castFloat() = floatSum;
     } else if (lhs.Type == eLunoVar_Int && rhs.Type == eLunoVar_Float) {
         int i = lhs.Data.Int + (int)rhs.Data.Float;
         self->Type = lhs.Type;
-        *(int*)luno_cLunoVar_castInt(self) = i;
+        *(int*)self->castInt() = i;
     } else {
         *self = luno_gLunoNil;
     }

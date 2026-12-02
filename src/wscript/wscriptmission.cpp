@@ -15,10 +15,9 @@ struct sWSMEntry4520;
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void* cList_first(cList* list);
 int GetHashValue32(char*);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
 extern "C" int cBEBAGTInterface_chooseUberVar(void* iface, int player, int slot, int a3);
 extern "C" int cBEBAGTInterface_isUberOffered(void* iface, int player, int slot, int idx);
@@ -98,7 +97,7 @@ static inline void setTab_3DE0(char* t, int c)
  */
 void cFEStateUberTrick::updateTrickMenu()
 {
-    void* screen = cList_first((cList*)(&mScreens));
+    void* screen = mScreens.first();
     char* labels[9];
     char* marks[9];
     for (int i = 0; i < 9; i++) {
@@ -255,11 +254,10 @@ extern char str_have_num[];
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
-void* cList_first(cList* list);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int GetHashValue32(char*);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" tBEUber* cBEBAGTInterface_getUberVariants(void* iface, int player, int slot, void* out);
 extern "C" int cBEEconInterface_getMoney(void* iface, int player, int charID);
 extern "C" const char* getDollarString(int id);
@@ -282,7 +280,7 @@ void cFEStateUberTrick::updateTrickMenuEntry()
     signed char trickIndex = ((sWSMPlayer4520*)mpTrickMenu)->rider->slot;
     char buf[16];
     tBEUber* tbl = cBEBAGTInterface_getUberVariants(cBE_getInterface_Fv(cBE_getBE(), 6), mUserNum, categoryIndex, buf);
-    void* screen = cList_first((cList*)((char*)&mScreens));
+    void* screen = mScreens.first();
     cUIText* costText = (cUIText*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cost_num));
     if (costText != 0) {
         cUIText_setAsciiString(costText, getDollarString(tbl[trickIndex].cost));

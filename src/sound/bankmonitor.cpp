@@ -581,7 +581,7 @@ cMonitorInstance::cMonitorInstance()
 }
 
 // The constructor's symbol as a free function: cMonitor_cMonitor (below) calls it under this name on each slot.
-void* cMonitorInstance_cMonitorInstance(void* self);
+void* cMonitorInstance_cMonitorInstance(void* self) __asm__("cMonitorInstance_cMonitorInstance__FPv");
 #endif
 
 //100%
@@ -2669,7 +2669,7 @@ extern "C" void* FILE_load(const char* name, int a1);
 extern "C" int SPCH_addTable(void* data);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" char* strrchr(const char* s, int c);
-void* cSpeechBank_cSpeechBank(void* self);
+void* cSpeechBank_cSpeechBank(void* self) __asm__("cSpeechBank_cSpeechBank__FPv");
 extern char str_pct_s_hdr[];
 extern char str_SpeechBank[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -6429,7 +6429,7 @@ bool cMusicSys::CheckLoopBankCallback()
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_GetDuckToLoops__FPv);
 #ifdef SKIP_ASM
-int cSongInstance_GetDuckToLoops(void* vself);
+int cSongInstance_GetDuckToLoops(void* vself) __asm__("cSongInstance_GetDuckToLoops__FPv");
 
 /**
  * Returns a song's mDuckToLoops (from its cSongConfiguration).

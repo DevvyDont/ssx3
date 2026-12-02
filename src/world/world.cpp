@@ -79,8 +79,8 @@ void cWorld::init()
 INCLUDE_ASM("world/world", cWorld_resetMap);
 #ifdef SKIP_ASM
 struct cWorldView;
-int cWorldView_getNumSections(cWorldView* view);
-int cWorldView_isSectionLoaded(cWorldView* view, int i);
+int cWorldView_getNumSections(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
+int cWorldView_isSectionLoaded(cWorldView* view, int i) __asm__("cWorldView_isSectionLoaded__FP10cWorldViewi");
 
 struct sWRMEntry {
     unsigned int lo : 8;
@@ -249,7 +249,7 @@ INCLUDE_ASM("world/world", cWorld_load);
 struct cWorldView;
 extern "C" void cWorldCache_reset(void* cache);
 extern "C" void cWorldCache_init(void* cache, const char* name, int a2);
-int cWorldView_getNumSections(cWorldView* view);
+int cWorldView_getNumSections(cWorldView* view) __asm__("cWorldView_getNumSections__FP10cWorldView");
 extern "C" void cWScriptCache_init(void* cache, int n);
 extern "C" void cWorldPainterMan_init(void* p, int n);
 
@@ -267,8 +267,8 @@ void cWorld::load(const char* name, int nash)
     cBXString nameStr(name);
     cWorldCache_reset(m_pWorldCache);
     cWorldCache_init(m_pWorldCache, name, nash);
-    cWScriptCache_init(m_pWScriptCache, cWorldView_getNumSections(&m_pWorldCache->m_WorldView));
-    cWorldPainterMan_init(m_pWorldPainterMan, cWorldView_getNumSections(&m_pWorldCache->m_WorldView));
+    cWScriptCache_init(m_pWScriptCache, m_pWorldCache->m_WorldView.getNumSections());
+    cWorldPainterMan_init(m_pWorldPainterMan, m_pWorldCache->m_WorldView.getNumSections());
 }
 #endif
 

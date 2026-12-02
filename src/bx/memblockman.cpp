@@ -118,7 +118,7 @@ extern "C" void cMemMan_internalFree(void* block)
 INCLUDE_ASM("bx/memblockman", cMemMan_internalBlockSize);
 #ifdef SKIP_ASM
 extern "C" int cMemBlockMan_blockSize(void* self);
-void cDynamicMemMan_dlmalloc_usable_size(void* list, void* item);
+void cDynamicMemMan_dlmalloc_usable_size(void* list, void* item) __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
 extern char TheDynamicMemMan[];
 
 /**
@@ -350,13 +350,13 @@ extern "C" void* cMemBlockMan_alloc_impl(unsigned int size, unsigned int align)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemBlockMan_free);
 #ifdef SKIP_ASM
-void TMemContainer8_free(void* pool, void** p);
-void TMemContainer16_free(void* pool, void** p);
-void TMemContainer32_free(void* pool, void** p);
-void TMemContainer64_free(void* pool, void** p);
-void TMemContainer128_free(void* pool, void** p);
-void TMemContainer256_free(void* pool, void** p);
-void TMemContainer512_free(void* pool, void** p);
+void TMemContainer8_free(void* pool, void** p) __asm__("TMemContainer8_free__FPvPPv");
+void TMemContainer16_free(void* pool, void** p) __asm__("TMemContainer16_free__FPvPPv");
+void TMemContainer32_free(void* pool, void** p) __asm__("TMemContainer32_free__FPvPPv");
+void TMemContainer64_free(void* pool, void** p) __asm__("TMemContainer64_free__FPvPPv");
+void TMemContainer128_free(void* pool, void** p) __asm__("TMemContainer128_free__FPvPPv");
+void TMemContainer256_free(void* pool, void** p) __asm__("TMemContainer256_free__FPvPPv");
+void TMemContainer512_free(void* pool, void** p) __asm__("TMemContainer512_free__FPvPPv");
 extern void* cMemBlockMan_m_container8;
 extern void* cMemBlockMan_m_container16;
 extern void* cMemBlockMan_m_container32;
@@ -1228,7 +1228,6 @@ INCLUDE_ASM("bx/memblockman", cPS2ExecutionMan_halt);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" int GetThreadId();
 extern "C" void SuspendThread(int thread);
-int cExecutionMan_checkHalt(void* self, int flag);
 
 struct sMbVE_AB30 {
     short delta;
@@ -1260,7 +1259,7 @@ void cPS2ExecutionMan::halt()
         SuspendThread(man->mLoadThreadId);
     }
     if (cur == man->mMainThreadId) {
-        cExecutionMan_checkHalt(this, 0);
+        checkHalt(0);
         return;
     }
     man->sync();

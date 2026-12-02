@@ -358,7 +358,6 @@ bool cBXScriptEngine::ForcePlayUpdate(int requestHandle)
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetScriptPlayRate);
 #ifdef SKIP_ASM
-void cScriptPlayerMain_SetPlaySpeed(void* self, float t);
 
 /**
  * Sets the play rate of a script request, or remembers it until the request's data arrives.
@@ -379,7 +378,7 @@ bool cBXScriptEngine::SetScriptPlayRate(int requestHandle, float playRate)
         request->playSpeedRequest = playRate;
         return true;
     }
-    cScriptPlayerMain_SetPlaySpeed(request->pPlayer, playRate);
+    request->pPlayer->SetPlaySpeed(playRate);
     return true;
 }
 #endif
@@ -716,7 +715,7 @@ void cBXScriptEngine::UpdatePendingRequestState(tScriptRequestInfo* pRequest)
     request->pPlayer = player;
     cScriptPlayerMain_SetUserData(player, request);
     if (request->playSpeedRequest > 0.0f) {
-        cScriptPlayerMain_SetPlaySpeed(request->pPlayer, request->playSpeedRequest);
+        request->pPlayer->SetPlaySpeed(request->playSpeedRequest);
         request->playSpeedRequest = 0.0f;
     }
     scriptState->numLocks++;
@@ -1319,7 +1318,7 @@ cScriptEntityCamera::cScriptEntityCamera() : mSubType(9), mpCamManager(0)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("scripter/bxscriptengine", cScriptEntityCamera_OnInSeqLock);
 #ifdef SKIP_ASM
-int cScriptPlayerEntity_GetType(void* self);
+int cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
 tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* self);
 tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* self);
 tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* self);

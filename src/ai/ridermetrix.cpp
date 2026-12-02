@@ -661,8 +661,6 @@ extern "C" void cHUDFX_update(void* slot);
 extern "C" void cRiderMetrix_updateStaticHUD(cRiderMetrix* self);
 extern "C" void cSSXAudio_SetCurTrickPower(void* audio, void* rider, float mult);
 extern "C" void* memset(void* dst, int c, int n);
-int cRider_getMotionState(void* rider);
-int cRider_getControlState(void* rider);
 
 extern tHoldBonusDB kBigAirBonusDB[];
 extern tHoldBonusDB kLongGrabBonusDB[];
@@ -690,7 +688,7 @@ void cRiderMetrix::update()
     float dt = Rider->mTimeScale * 0.016666668f;
     float speed = Vec4Length((*(&Rider->mVelocity)));
     if (ComboResetDelay >= 0.0f) {
-        if (cRider_getMotionState((Rider)) == 0 && cRider_getControlState((Rider)) != CS_BoardPress) {
+        if (Rider->getMotionState() == 0 && Rider->getControlState() != CS_BoardPress) {
             ComboResetDelay = ComboResetDelay - dt;
             if (ComboResetDelay <= 0.0f) {
                 earnComboChain();
@@ -762,7 +760,6 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_updateStaticHUD);
 extern "C" void cRiderMetrix_addHUDfx(void* self, int a, const char* b, float c, int d);
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
 extern "C" int cRiderMetrix_calcTrickLevel(cRiderMetrix* self, int points);
-int cRider_getControlState(void* rider);
 extern "C" int AITick();
 extern "C" float fCos(float a);
 extern "C" float cPrewindControl_getFlipSpinInputAng(void* p, int* fail);
@@ -834,7 +831,7 @@ void cRiderMetrix::updateStaticHUD()
         cRiderMetrix_addHUDfx1(self, 1, pts, self->calcTrickLevel(pts), -1.0f);
         cSSXAudio_PointsEvent(cAudioInterface_bxAudio(), self->Rider, pts);
     }
-    if (cRider_getControlState(self->Rider) == CS_Wipeout && !subStateIs_117FE0(((self->Rider)->mRiderHandler), 3))
+    if (self->Rider->getControlState() == CS_Wipeout && !subStateIs_117FE0(((self->Rider)->mRiderHandler), 3))
         cHUDFX_setAsync_f(&self->HUDfx[11], 11, 0, MinOf(((self->Rider)->mRiderHandler)->RecoverPercent, 1.0f), 0);
     else
         self->removeHUDfx(11);
@@ -846,7 +843,7 @@ void cRiderMetrix::updateStaticHUD()
     self->removeHUDfx(21);
     self->removeHUDfx(22);
     self->removeHUDfx(23);
-    if (cRider_getControlState(self->Rider) != CS_Prewind && cRider_getControlState(self->Rider) != CS_Spin) {
+    if (self->Rider->getControlState() != CS_Prewind && self->Rider->getControlState() != CS_Spin) {
         self->removeHUDfx(0xC);
         self->removeHUDfx(13);
         self->removeHUDfx(0xF);
@@ -854,7 +851,7 @@ void cRiderMetrix::updateStaticHUD()
     } else {
         int fail = 0;
         float angle;
-        if (cRider_getControlState(self->Rider) == CS_Prewind)
+        if (self->Rider->getControlState() == CS_Prewind)
             angle = self->Rider->mRiderHandler->cPrewindControl::getFlipSpinInputAng(&fail);
         else
             angle = self->Rider->mRiderHandler->cSpinControl::getFlipSpinInputAng(&fail);
@@ -881,7 +878,7 @@ void cRiderMetrix::updateStaticHUD()
             }
             cHUDFX_setAsync_f(&self->HUDfx[13], 13, 0, dialPct, 0);
         }
-        if (cRider_getControlState(self->Rider) == CS_Prewind) {
+        if (self->Rider->getControlState() == CS_Prewind) {
             if (fail != 0)
                 self->removeHUDfx(0xC);
             else
@@ -1548,8 +1545,8 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evGrabHold);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEBAGTInterface_getGrabPoints(void* iface, int id);
-int cBEBAGTInterface_getGrabPointsPerSec(void* iface, int id);
+int cBEBAGTInterface_getGrabPoints(void* iface, int id) __asm__("cBEBAGTInterface_getGrabPoints__FPvi");
+int cBEBAGTInterface_getGrabPointsPerSec(void* iface, int id) __asm__("cBEBAGTInterface_getGrabPointsPerSec__FPvi");
 
 /**
  * Scores the start of a grab: its base points, its hold rate and the uber flag.
@@ -2773,7 +2770,6 @@ extern "C" void InitTerminalVelocityTable(void)
 INCLUDE_ASM("ai/ridermetrix", cRider_updateTerminalVelocity);
 #ifdef SKIP_ASM
 extern "C" float cBEStatInterface_getSpeedAttrib(void* iface, int a1, int a2);
-int cRider_getMotionState(void* self);
 extern float kTerminalVelocityTable[2][3][4][2];
 
 /**
@@ -2794,7 +2790,7 @@ void cRider::updateTerminalVelocity()
     speedAttribute = speedAttribute + 1.0f - 1.0f;
     cGame* surfPropCache = SSXApp->Game;
     tSurfData* snow = &surfPropCache->SurfPropCache->SurfData[mSurfaceType];
-    const int motionState = cRider_getMotionState(this);
+    const int motionState = getMotionState();
     const float surfaceProperty = (motionState == 0) ? snow->TerminalVelocity : 1.0f;
     const bool fasterThanPacked = 0.0f < surfaceProperty;
     const int lowSurfaceIndex = fasterThanPacked ? 1 : 0;

@@ -114,7 +114,7 @@ void cDebounceNode::signal(int, float)
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_expire);
 #ifdef SKIP_ASM
-int cInstanceNode_runExpireScript(void* self);
+int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
 extern "C" void* cRestoreNode_cRestoreNode(void* self, void* parent);
 extern const char str_RestoreNode_b[];
 
@@ -1839,7 +1839,6 @@ void cSplineSegment::getPos(float dist, t4Vector& pos, t4Vector& vel, t4Vector& 
 INCLUDE_ASM("object/debouncenode", cSpline_init);
 #ifdef SKIP_ASM
 struct cSpline;
-float cSpline_calcLength(cSpline* self);
 
 extern "C" cWorld* cObjectInterface_getWorld();
 
@@ -1877,7 +1876,7 @@ void cSpline::init(unsigned int id)
     tSplineRecord* spline = splineRecord(SplineId);
     Seg = spline->m_HeaderSeg;
     SegIndex = 0;
-    Length = cSpline_calcLength((cSpline*)this);
+    Length = calcLength();
 }
 #endif
 

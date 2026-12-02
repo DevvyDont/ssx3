@@ -13,7 +13,6 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_cRiderAnimBase);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d), like cMemMan_alloc.
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-void cAnimSequencer_init(void* self);
 extern const char str_Sequencers[];
 
 /**
@@ -28,7 +27,7 @@ cRiderAnimBase::cRiderAnimBase()
     Sequencer = (cAnimSequencer*)operator_new_tag(0x30, str_Sequencers, 0, 0);
     for (int i = 0; i < 6; i++)
     {
-        cAnimSequencer_init(&Sequencer[i]);
+        Sequencer[i].init();
     }
     reset();
 }
@@ -174,7 +173,6 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimSequence);
 #ifdef SKIP_ASM
 
 
-cAnimSequence* cAnimSequencer_getSequence(cAnimSequencer* self, int index);
 
 /**
  * Returns the newest sequence playing on one of the rider's sequencers.
@@ -187,7 +185,7 @@ cAnimSequence* cAnimSequencer_getSequence(cAnimSequencer* self, int index);
 cAnimSequence* cRiderAnimBase::getCurrentAnimSequence(int i)
 {
     cAnimSequencer* seqs = Sequencer;
-    return cAnimSequencer_getSequence(&seqs[i], 0);
+    return seqs[i].getSequence(0);
 }
 #endif
 
@@ -381,8 +379,8 @@ void cRiderAnimBase::changeOrientationOffset(tPose* xf)
         int j = 0;
         if (j < Sequencer[i].NumPlaying) {
             do {
-            tPose* src = &cAnimSequencer_getSequence(&Sequencer[i], j)->OrientationOffset;
-            tPose* dst = &cAnimSequencer_getSequence(&Sequencer[i], j)->OrientationOffset;
+            tPose* src = &Sequencer[i].getSequence(j)->OrientationOffset;
+            tPose* dst = &Sequencer[i].getSequence(j)->OrientationOffset;
             *dst = Combine_00311BF0(*xf, *src);
                 j++;
             } while (j < Sequencer[i].NumPlaying);
@@ -411,7 +409,7 @@ void cRiderAnimBase::changeIsFlipped(int value)
         {
             do
             {
-                cAnimSequencer_getSequence(&Sequencer[i], j++)->IsFlipped = value;
+                Sequencer[i].getSequence(j++)->IsFlipped = value;
             } while (j < Sequencer[i].NumPlaying);
         }
     }
@@ -463,7 +461,6 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_onInput);
 #ifdef SKIP_ASM
 extern "C" tAIAnimPlayAttr* cAIAnimEventMap_getAnimPlayAttr(int anim);
 struct cAnimSequence;
-void cAnimSequence_fadeWeight(cAnimSequence* self, float targetWeight, float time);
 extern "C" void cAnimSequencer_expire(void* seq, void* node);
 extern "C" cAnimSequence* cAnimSequencer_playAndHold(cAnimSequencer* seq, int anim, unsigned int h, float t);
 extern "C" cAnimSequence* cAnimSequencer_playAndLoop(cAnimSequencer* seq, int anim, unsigned int h, float t);
@@ -559,7 +556,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDu
         if (fadeTime != 0.0f)
         {
             nd->CurrentWeight = nd->TargetWeight = 0.0f;
-            cAnimSequence_fadeWeight(node, 1.0f, fadeTime);
+            node->fadeWeight(1.0f, fadeTime);
         }
     }
     else if (blend != 0.0f)
@@ -567,7 +564,7 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDu
         cAnimSequence* match = 0;
         for (int i = 1; i < seq->NumPlaying; i++)
         {
-            cAnimSequence* other = cAnimSequencer_getSequence(seq, i);
+            cAnimSequence* other = seq->getSequence(i);
             cAnimSequence_removeEndTrigger(other, 0x3F);
             cAnimSequence_fadeOutAndExpire(other, blend);
             int type = cAIAnimEventMap_getAnimPlayAttr(anim)->UpdateRule;
@@ -593,14 +590,14 @@ int cRiderAnimBase::onInput(cAnimSequencer* vseq, int anim, int animid, int isDu
             }
             nd->CurrentWeight = nd->TargetWeight = match->CurrentWeight;
             if (match->CurrentWeight < 1.0f)
-                cAnimSequence_fadeWeight(node, 1.0f, blend * (1.0f - match->CurrentWeight));
+                node->fadeWeight(1.0f, blend * (1.0f - match->CurrentWeight));
             cAnimSequencer_expire(seq, match);
         }
         else
         {
             nd->TargetWeight = 0.0f;
             nd->CurrentWeight = 0.0f;
-            cAnimSequence_fadeWeight(node, 1.0f, blend);
+            node->fadeWeight(1.0f, blend);
         }
     }
     return anim;
@@ -626,7 +623,7 @@ void cRiderAnimBase::updateAnimation(int animMinParts, float timescale)
 {
     for (int i = 0; i < 6; i++)
     {
-        cAnimSequence* node = cAnimSequencer_getSequence(&Sequencer[i], 0);
+        cAnimSequence* node = Sequencer[i].getSequence(0);
         while (node)
         {
             cAnimSequence* next = node->Next;
@@ -657,7 +654,7 @@ void cRiderAnimBase::expireAnimation()
     int n = 0;
     for (int i = 0; i < 6; i++)
     {
-        cAnimSequence* node = cAnimSequencer_getSequence(&Sequencer[i], 0);
+        cAnimSequence* node = Sequencer[i].getSequence(0);
         while (node)
         {
             if (tEventFlags_isSet1(&node->Events, 0x3F) != 0)
@@ -733,7 +730,7 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float start
 {
     tAnimBlendFrame states[0x40];
     cAnimSequencer seq;
-    cAnimSequencer_init(&seq);
+    seq.init();
     if (animid == kAnimIDInvalid)
     {
         // GameAnimMap + gad, not GameAnimMap[gad]: the subscript puts the base first in the addu (retail: index
@@ -741,7 +738,7 @@ tAnimBlendFrame cRiderAnimBase::getAIAnimFrame(int anim, int animid, float start
         animid = *(cGameAnimMap_TheGameAnimMap->GameAnimMap + mapAIDToGAD(anim));
     }
     onInput(&seq, anim, animid, 1, 0, 0.0f);
-    cAnimSequence_setSubAnimTime(cAnimSequencer_getSequence(&seq, 0), 0, startFrameTime);
+    cAnimSequence_setSubAnimTime(seq.getSequence(0), 0, startFrameTime);
     cAnimSequencer_getAnimBlendFrames(&seq, (tAnimBlendFrame*)states, 0x40);
     cAnimSequencer_expireAll(&seq);
     return states[0];
@@ -921,7 +918,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_getCurrentAnimFramePercent
 float cRiderAnimBase::getCurrentAnimFramePercent(int i)
 {
     cAnimSequencer* seqs = Sequencer;
-    cAnimSequence* node = cAnimSequencer_getSequence(&seqs[i], 0);
+    cAnimSequence* node = seqs[i].getSequence(0);
     return node->SubAnims[0].Time / node->SubAnims[0].TotalTime;
 }
 #endif
@@ -941,7 +938,7 @@ INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_isCurrentAnimEndFlag);
 int cRiderAnimBase::isCurrentAnimEndFlag(int i)
 {
     cAnimSequencer* seqs = Sequencer;
-    return cAnimSequencer_getSequence(&seqs[i], 0)->EndEvent;
+    return seqs[i].getSequence(0)->EndEvent;
 }
 #endif
 
@@ -949,7 +946,6 @@ int cRiderAnimBase::isCurrentAnimEndFlag(int i)
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playInto);
 #ifdef SKIP_ASM
 struct cAnimSequence;
-void cAnimSequence_fadeWeight(cAnimSequence* self, float targetWeight, float time);
 extern "C" void cAnimSequencer_expire(void* seq, void* node);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 
@@ -973,12 +969,12 @@ int cRiderAnimBase::playInto(cAnimSequencer* seq, cAnimSequence* node, int anim)
     float targetWeight = node->TargetWeight;
     cAnimSequencer_expire(seq, node);
     cRiderAnimBase_play(this, anim, 0, -1.0f);
-    cAnimSequence* sequence = cAnimSequencer_getSequence(seq, 0);
+    cAnimSequence* sequence = seq->getSequence(0);
     sequence->TargetWeight = currentWeight;
     sequence->CurrentWeight = currentWeight;
     if (timeLeft != 0.0f)
     {
-        cAnimSequence_fadeWeight((cAnimSequence*)sequence, targetWeight, timeLeft);
+        sequence->fadeWeight(targetWeight, timeLeft);
     }
     return anim;
 }

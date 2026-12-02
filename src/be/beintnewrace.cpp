@@ -854,7 +854,8 @@ int cBENewRaceInterface::getPlatinumGoal(int idx, int mode)
 INCLUDE_ASM("be/beintnewrace", cBENewRaceInterface_getRival);
 #ifdef SKIP_ASM
 void* cBENewPlayerInterface_getThis();
-signed char cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex);
+signed char cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
+    __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* self, int a1);
 
 /**

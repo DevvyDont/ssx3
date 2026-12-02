@@ -293,7 +293,6 @@ extern "C" void cReplay_restoreReplayFrame(void* self, void* frame);
 extern "C" void cChaseCameraController_switchCamera_Chapter(void* self);
 extern "C" void cGameViewMan_updateAll(void* list);
 void* cReplay_findFrame_2(void* self, int pos) __asm__("cReplay_findFrame__FPv");
-void cReplay_setReplayState(void* self, int arg);
 
 
 /**
@@ -338,7 +337,7 @@ void cReplay::stepFrame(int reset)
             cGameViewMan_updateAll(views);
         } else {
             PlaybackTick = EndRecordTick;
-            cReplay_setReplayState((this), 3);
+            setReplayState(3);
         }
     } else {
         PlaybackTick++;
@@ -511,7 +510,6 @@ void cReplay::startAutoReplay()
 #endif
 
 extern "C" void cReplay_stopReplay(void* self);
-void cReplay_setReplayState(void* self, int arg);
 
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_stopAutoReplay__FPv);
@@ -528,7 +526,7 @@ void cReplay::stopAutoReplay()
     if (AutoReplay != 0) {
         cReplay_stopReplay(this);
     }
-    cReplay_setReplayState(this, 13);
+    setReplayState(13);
 }
 #endif
 
@@ -878,7 +876,6 @@ INCLUDE_ASM("replay/replaycache", cReplay_endMarkHighlight);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cReplayHighlight_cancel(void* p);
-void cReplayHighlight_end(void* self);
 
 // Whether a highlight slot is marking a frame.
 static inline bool highlightIsMarking(cReplayHighlight* highlight)
@@ -919,7 +916,7 @@ void cReplay::endMarkHighlight(int playerId, const tRiderStats* stats, int posit
         } else {
             cReplayHighlight_cancel(&self->Highlight[playerId]);
         }
-        cReplayHighlight_end(&self->Highlight[playerId]);
+        self->Highlight[playerId].end();
     }
 }
 #endif
@@ -1536,7 +1533,6 @@ INCLUDE_ASM("replay/replaycache", cReplay_load);
 #ifdef SKIP_ASM
 extern "C" int cReplayCache_load(void* self, char** pp);
 extern "C" int cReplayFrame_loadFrame(void* self, char** pp);
-void cReplayFrameList_reset(void* self);
 extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* node);
 
 
@@ -1566,7 +1562,7 @@ bool cReplay::load(char* buf)
         EndRecordTick = data->EndRecordTick;
         SaveFrame = 0;
         PlaybackTick = 0;
-        cReplayFrameList_reset(&FrameList);
+        FrameList.reset();
         *pp = (char*)&data[1];
         for (int i = 0; i < data->NumSaveFrames; i++) {
             void* node = allocReplayFrame();

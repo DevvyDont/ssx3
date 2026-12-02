@@ -1955,7 +1955,6 @@ extern "C" void func_002BAEE8(void) {
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterLayer_resolve);
 #ifdef SKIP_ASM
-void cQuadTree_resolve(void *);
 /**
  * Relocates a loaded world-painter layer in place: turns its file offsets into pointers.
  *
@@ -1968,7 +1967,7 @@ void cWorldPainterLayer::resolve()
     // ORIGINAL-PTR: a loaded file blob: the layer's quad tree, region table and region data sit at byte offsets from
     // the layer ([P] "m_iQuadTreeOffset >= 0", "m_iRegionOffset >= 0")
     m_pQuadTree = (cQuadTree*)((char*)this + m_iQuadTreeOffset);
-    cQuadTree_resolve(m_pQuadTree);
+    m_pQuadTree->resolve();
     m_pRegions = (tWPRegion*)((char*)this + m_iRegionOffset);
     tWPRegion* region = m_pRegions;
     int i;

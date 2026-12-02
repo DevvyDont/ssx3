@@ -273,7 +273,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
 struct sBELibTables;
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i);
+int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(sBELibTables* self, int i);
 unsigned int BXrand();
 
@@ -398,7 +398,7 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
 struct sBELibTables;
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i);
+int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(sBELibTables* self, int i);
 unsigned int BXrand();
 
@@ -973,7 +973,8 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_isMountainConquered);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEScoreInterface_getCurrentHighlightLevel(void* self, int i);
+int cBEScoreInterface_getCurrentHighlightLevel(void* self, int i)
+    __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
 extern "C" int cBERewardInterface_isPeakConquered(cBERewardInterface* self, int a, int b, int i);
 
 /**
@@ -1989,7 +1990,8 @@ int cBERewardInterface::getEarningsTarget(int peakID)
 #endif
 
 // The record of location a, event b (cBECharProfileDB.mScoreStats), or null (be/bedbprofile).
-tBETrackScore* cBECharProfileDB_getScoreStats(void* self, int a, int b);
+tBETrackScore* cBECharProfileDB_getScoreStats(void* self, int a, int b)
+    __asm__("cBECharProfileDB_getScoreStats__FPvii");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 
 //100%
@@ -2136,7 +2138,8 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getEarningsMedal);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b);
+int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b)
+    __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
 
 /**
  * Tells whether a character's total earnings reach a peak's earnings target.
@@ -2736,7 +2739,8 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_awardUserCash1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b);
+int cBEEconInterface_getTotalMoneyEarned(void* self, int a, int b)
+    __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
 extern "C" int cBERewardInterface_isTrophyOwned(cBERewardInterface* self, int a, int b, int c, int i);
 extern "C" void cBEEconInterface_addMoney(void* econ, int a, int b, int amount);
 extern "C" int cBERewardInterface_calculateNextEarningsLevel(cBERewardInterface* self, int a, int b);

@@ -1047,7 +1047,7 @@ void cMeshAnimNode::update()
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_expire);
 #ifdef SKIP_ASM
 
-int cInstanceNode_runExpireScript(void* self);
+int cInstanceNode_runExpireScript(void* self) __asm__("cInstanceNode_runExpireScript__FPv");
 extern "C" void cInstanceNode_makeThisDead(void* self);
 
 /**

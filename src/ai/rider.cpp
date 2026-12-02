@@ -61,7 +61,7 @@ INCLUDE_ASM("ai/rider", cRider_cRider);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-void* cPlayerShadow_cPlayerShadow(void* self);
+void* cPlayerShadow_cPlayerShadow(void* self) __asm__("cPlayerShadow_cPlayerShadow__FPv");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
 void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderCreated__FPv");
@@ -304,7 +304,7 @@ int cBELibrary_getCharacterID(int);
 extern "C" int cBELibrary_getCheatCharacterID(int);
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
-int cBEBoltDB_getNumCharBolts(void* self, int i);
+int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* self, int i);
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* iface, int rider);
 
@@ -518,7 +518,6 @@ bool cRider::isSafeToDelete()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/rider", cRider_parsePartsFromBuf);
 #ifdef SKIP_ASM
-void cMdfArchive_attachArchive(void* self, int a1);
 extern "C" void* cMdfArchive_getModelPart(void* self, const char* name);
 extern "C" int cRider_collectWornParts(cRider* self, tBEBoltDef** list);
 extern "C" void cAnimModel_addModelPartLOD(void* model, int lod, void* part, int a3);
@@ -538,7 +537,7 @@ void cRider::parsePartsFromBuf(int pData)
 {
     cMdfArchive arc;
     tBEBoltDef* list[52];
-    cMdfArchive_attachArchive(&arc, pData);
+    arc.attachArchive(pData);
     int n = this->collectWornParts(list);
     for (int i = 0; i < n; i++)
     {
@@ -1483,7 +1482,6 @@ extern "C" void cRider_doLegIK(void* self, void* obj, void* xf, float t);
 extern "C" void cRider_updateCollideInfo(void* self);
 extern "C" float func_0031C128(float x);
 extern "C" void fSinCos(float* s, float* c, float angle);
-int cRider_getControlState(void* self);
 
 // A bone transform with sVec4W members: the same layout as sAnimModelBone (pos 0x00, rot 0x10), so the bones are
 // viewed through it.
@@ -2439,7 +2437,7 @@ t4Vector cRider::getHipPosition() const
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBECharacterInterface_getWeight(void* iface, int character);
+int cBECharacterInterface_getWeight(void* iface, int character) __asm__("cBECharacterInterface_getWeight__FPvi");
 extern "C" float cBEStatInterface_getCollisionAttrib(void* iface, int character, int stat);
 
 //100%
@@ -2609,10 +2607,9 @@ struct sLook_120378 {
     sV_120378 restAlt;   // 0x20 offset quaternion (IsRidingFakie != 0)
 };
 
-int cRider_getControlState(void*);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 extern "C" int AITick();
-int cRiderAnimBase_getCurrentAnimID(void*, int);
+int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 
 // PORT: PS2-only VU0 inline asm (a - b).
 static inline sV_120378 Sub_120378(const sV_120378& a, const sV_120378& b)
@@ -4189,7 +4186,6 @@ extern t3Vector cRider_RenderShadow_lnorm;
 extern "C" void func_00374D00(void* obj, t3Vector* a, t3Vector* b, t3Vector* dir, t4Matrix* bones, int f);
 extern "C" void cAnimModel_rendershadow(void* model, int lod, sV4_2898* a, sV4_2898* b);
 extern "C" void cPlayerShadow_AddShadow(void* obj);
-int cRider_getMotionState(void*);
 
 // PORT: PS2-only VU0 inline asm (vector add).
 static inline sV4_2898 Add_2898(const sV4_2898& a, const sV4_2898& b)
@@ -4475,7 +4471,6 @@ void cRider::updateDangerLevel()
 //100%
 INCLUDE_ASM("ai/rider", cRider_estimateFinishTick);
 #ifdef SKIP_ASM
-float cRider_getTotalPathDistance(void* self);
 
 
 /**
@@ -4489,7 +4484,7 @@ float cRider_getTotalPathDistance(void* self);
 int cRider::estimateFinishTick()
 {
     int n = SSXApp->Game->AI->EventTimerTick;
-    float rate = (cRider_getTotalPathDistance(this) - mDistToFinish) / (float)n;
+    float rate = (getTotalPathDistance() - mDistToFinish) / (float)n;
     if (rate < 30.0f - (float)getAIIndex())
     {
         rate = 30.0f - (float)getAIIndex();
@@ -4501,7 +4496,6 @@ int cRider::estimateFinishTick()
 //100%
 INCLUDE_ASM("ai/rider", cRider_estimateFinishScore);
 #ifdef SKIP_ASM
-float cRider_getTotalPathDistance(void* self);
 
 /**
  * Projects the rider's score at the finish from its score rate so far.
@@ -4513,7 +4507,7 @@ float cRider_getTotalPathDistance(void* self);
 int cRider::estimateFinishScore()
 {
     int n = mMetrix->Totals.TotalPoints + 1;
-    float distCovered = cRider_getTotalPathDistance(this) - mDistToFinish;
+    float distCovered = getTotalPathDistance() - mDistToFinish;
     if (distCovered < 1.0f)
         distCovered = 1.0f;
     float scorePerDist = (float)n / distCovered;
@@ -4551,38 +4545,38 @@ int cRider::getMissionInt(int query)
     int res;
     switch (query) {
     case kMQ_Wipeout:
-        return cRider_getMotionState((char*)this) == MS_Wipeout;
+        return getMotionState() == MS_Wipeout;
     case kMQ_Reset:
-        return cRider_getControlState((char*)this) == CS_Reset;
+        return getControlState() == CS_Reset;
     case kMQ_Air:
         {
             bool ok = false;
-            if (cRider_getMotionState((char*)this) == MS_Air
-                || (cRider_getMotionState((char*)this) == MS_Wipeout
+            if (getMotionState() == MS_Air
+                || (getMotionState() == MS_Wipeout
                     && mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)) {
                 ok = true;
             }
             return ok;
         }
     case kMQ_Ground:
-        return cRider_getMotionState((char*)this) == MS_Ground;
+        return getMotionState() == MS_Ground;
     case kMQ_Railslide:
-        return cRider_getMotionState((char*)this) == MS_Railslide;
+        return getMotionState() == MS_Railslide;
     case kMQ_GrabHeld:
         res = 0;
-        if (cRider_getControlState((char*)this) == CS_Spin) {
+        if (getControlState() == CS_Spin) {
             res = mRiderHandler->isGrabHeld() != 0;
         }
         return res;
     case kMQ_TweakHeld:
         res = 0;
-        if (cRider_getControlState((char*)this) == CS_Spin) {
+        if (getControlState() == CS_Spin) {
             res = mRiderHandler->isTweakHeld() != 0;
         }
         return res;
     case kMQ_UberHeld:
         res = 0;
-        if (cRider_getControlState((char*)this) == CS_Spin) {
+        if (getControlState() == CS_Spin) {
             res = mRiderHandler->isUberHeld() != 0;
         }
         return res;
@@ -4616,7 +4610,8 @@ int cRider::getMissionInt(int query)
 //100%
 INCLUDE_ASM("ai/rider", cRider_getIdentity);
 #ifdef SKIP_ASM
-signed char cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex);
+signed char cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
+    __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
@@ -4927,7 +4922,7 @@ extern "C" void cAnimModel_disablePart(void* model, int i, int channel);
 extern "C" void cAnimModel_enablePart(void* model, int i, int channel);
 void* cBEBoltInterface_getBoltDB_3640() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* iface, int id);
-int cBEBoltDB_getNumCharBolts(void* tbl, int g);
+int cBEBoltDB_getNumCharBolts(void* tbl, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* tbl, int g);
 extern "C" int cRider_getIdentity(cRider* self);
 extern "C" void cRider_setupBoostWarp(void* rider, int a, int b);
@@ -5143,7 +5138,7 @@ tSSXHeaderActor* GetSSXActorHeader(void* self);
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* iface, int id);
-int cBEBoltDB_getNumCharBolts(void* tbl, int g);
+int cBEBoltDB_getNumCharBolts(void* tbl, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* tbl, int g);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
 
@@ -6037,7 +6032,6 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
 //100%
 INCLUDE_ASM("ai/rider", cRider_cancelRiderTransitions);
 #ifdef SKIP_ASM
-cTransitionMan* cGame_getTransitionMan(void* self, int id);
 extern "C" void cTransitionMan_EndTransition(void* p);
 
 /**
@@ -6051,8 +6045,8 @@ void cRider::cancelRiderTransitions()
     cGame* w = SSXApp->Game;
     if (w->ViewMan != 0 && mViewIndex >= 0)
     {
-        if (cGame_getTransitionMan(w, mViewIndex)->mCurrentInitiator == eTransitionInitiator_Rider)
-            cTransitionMan_EndTransition(cGame_getTransitionMan(SSXApp->Game, mViewIndex));
+        if (w->getTransitionMan(mViewIndex)->mCurrentInitiator == eTransitionInitiator_Rider)
+            cTransitionMan_EndTransition(SSXApp->Game->getTransitionMan(mViewIndex));
     }
 }
 #endif
@@ -6515,7 +6509,7 @@ cPlayer::~cPlayer()
 //100%
 INCLUDE_ASM("ai/rider", cPlayer_getGrabHeld);
 #ifdef SKIP_ASM
-int cInput_getState(void*, int);
+int cInput_getState(void*, int) __asm__("cInput_getState__FPvi");
 /**
  * Returns which grab input the player holds: the first of input states 31-45 that is set, as 0-14, or -1.
  *
@@ -6562,7 +6556,7 @@ int cPlayer::getGrabHeld()
 //100%
 INCLUDE_ASM("ai/rider", cPlayer_getUberGrindHeld);
 #ifdef SKIP_ASM
-int cInput_getState(void*, int);
+int cInput_getState(void*, int) __asm__("cInput_getState__FPvi");
 
 /**
  * Returns which uber-grind input the player holds: the first of input states 27-30 that is set, as 0-3, or -1.
@@ -6664,7 +6658,6 @@ void cPlayer::vibrationUpdate()
 //100%
 INCLUDE_ASM("ai/rider", cPlayer_getControlCmd);
 #ifdef SKIP_ASM
-int cRider_getControlState(void*);
 extern "C" float cInput_getValue(void* pad, int axis);
 extern "C" void cReplayCache_updateControlCmd(void* cache, void* input);
 

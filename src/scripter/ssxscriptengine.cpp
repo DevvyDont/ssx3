@@ -205,7 +205,6 @@ extern "C" int tNISList_GetState_i(void* r) __asm__("tNISList_GetState");
 extern "C" void tNISList_DoSkip(void* r);
 extern "C" int tNISList_IsPausedPendingNextScript(void* r);
 extern "C" void cSSXScriptEngine_ClearNISPlayListState(cSSXScriptEngine* self);
-void* cInput_getState(void* self, int a1);
 int GetHashValue32(char*);
 extern "C" void* cUIStateStack_findState(void* list, int hash);
 extern "C" void cBXLoadIndicator_Show(void*, int);
@@ -245,7 +244,7 @@ void cSSXScriptEngine::Update()
             for (int j = 0; j < n; j++)
             {
                 cInput* input = lvl->Players[j]->Input;
-                if (input->Pad->NumButtons != 0 && mNumFramesNoSkip == 0 && cInput_getState(input, 111))
+                if (input->Pad->NumButtons != 0 && mNumFramesNoSkip == 0 && input->getState(111))
                 {
                     tNISList_DoSkip(nisList);
                     goto done;
@@ -743,7 +742,6 @@ int cSSXScriptEngine::TransferNISList(int destNISList, int sourceNISList)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_PauseNISList);
 #ifdef SKIP_ASM
-void tNISList_Pause(void* r, int a);
 
 /**
  * Pauses or resumes a NIS list (tNISList_Pause).
@@ -753,7 +751,7 @@ void tNISList_Pause(void* r, int a);
  */
 void cSSXScriptEngine::PauseNISList(int i, int isPaused)
 {
-    tNISList_Pause(&mpNISLists[i], isPaused);
+    mpNISLists[i].Pause(isPaused);
 }
 #endif
 
@@ -1431,8 +1429,8 @@ void cSSXScriptEngine::OnDetachData(void* obj, int dataSize, int type, int id)
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnStartScript);
 #ifdef SKIP_ASM
 unsigned int BXrand();
-unsigned char cScriptPlayerEntity_GetType(void* self);
-int cScriptPlayerEntity_GetNumVariations(void* self);
+unsigned char cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
+int cScriptPlayerEntity_GetNumVariations(void* self) __asm__("cScriptPlayerEntity_GetNumVariations__FPv");
 tSSXHeaderActor* GetSSXActorHeader(void* pPlayer);
 // PORT: GetSSXActorHeader1 forwards (self, index) to cScriptPlayerEntity_GetHeader; the unit declares it with one arg.
 void* GetSSXActorHeader1_9A70(void* self, int i) __asm__("GetSSXActorHeader1__FPv");
@@ -1562,7 +1560,7 @@ int cSSXScriptEngine::AddObject(cScriptObject* obj)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_RemoveObject);
 #ifdef SKIP_ASM
-cScriptObject* cScriptDatabaseObject_GetObject(void* self, int i);
+cScriptObject* cScriptDatabaseObject_GetObject(void* self, int i) __asm__("cScriptDatabaseObject_GetObject__FPvi");
 extern "C" void cScriptObjCameraManager_RemoveCameraObject(void* slot, void* obj);
 extern "C" int cScriptObjCameraManager_SetTransitionObject(cScriptObjCameraManager* self, void* obj);
 extern "C" int cScriptDatabaseObject_RemoveObject(cScriptDatabaseObject* self, int idx);
@@ -1590,7 +1588,7 @@ bool cSSXScriptEngine::RemoveObject(int idx)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_IsObjInUseByPlayer);
 #ifdef SKIP_ASM
-cScriptObject* cScriptDatabaseObject_GetObject(void* self, int i);
+cScriptObject* cScriptDatabaseObject_GetObject(void* self, int i) __asm__("cScriptDatabaseObject_GetObject__FPvi");
 extern "C" int cScriptObjCamera_IsInUseByPlayer(cScriptObjCamera* self, int val);
 extern "C" void cScriptDatabaseObject_IsObjInUseByPlayer(void* self, int i, int val);
 
@@ -1937,7 +1935,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_MakeTransitionObject);
 // cTransitionObj's constructor, called on a fade's buffer. Retail fills the white fade's colour after the
 // allocation, straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks), and
 // shares that code with the coloured fade, so both fades are built by hand.
-void* cTransitionObj_cTransitionObj(void* self);
+void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
 extern void* cFade_TObj_vtbl[];
 
 static inline cFade_TObj* initFx_27A4A0(cFade_TObj* p, const tARGB& col)
@@ -2045,7 +2043,8 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnInSeqPlay);
 #ifdef SKIP_ASM
 extern "C" void cBXScriptEngine_OnInSeqPlay(void* self, void* a1);
 extern "C" void tNISList_OnScriptPlay(void* self, int a1, void* obj);
-int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1);
+int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1)
+    __asm__("cBXScriptEngine_GetRequestHandleFromPlayer__FPvT0");
 
 /**
  * Handles a script player starting: runs cBXScriptEngine_OnInSeqPlay() and tells the playing NIS list.
@@ -2067,7 +2066,8 @@ void cSSXScriptEngine::OnInSeqPlay(cScriptPlayerMain* pPlayer)
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnInSeqUpdate);
 #ifdef SKIP_ASM
 extern "C" void tNISList_OnScriptUpdate(void* self, int a1, void* obj, float x, float y);
-int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1);
+int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1)
+    __asm__("cBXScriptEngine_GetRequestHandleFromPlayer__FPvT0");
 
 /**
  * Passes a script player's frame update on to the playing NIS list, if any.
@@ -2090,7 +2090,8 @@ void cSSXScriptEngine::OnInSeqUpdate(cScriptPlayerMain* pPlayer, float x, float 
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnInSeqPlayStopping);
 #ifdef SKIP_ASM
 extern "C" void tNISList_OnScriptStopping(void* self, int a1, void* obj);
-int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1);
+int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1)
+    __asm__("cBXScriptEngine_GetRequestHandleFromPlayer__FPvT0");
 
 /**
  * Tells the playing NIS list, if any, that a script player is stopping.
@@ -2112,7 +2113,8 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_OnInSeqStop);
 #ifdef SKIP_ASM
 extern "C" void tNISList_OnScriptStop(void* self, int a1, void* obj);
 extern "C" void cBXScriptEngine_OnInSeqStop(void* self, void* a1);
-int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1);
+int cBXScriptEngine_GetRequestHandleFromPlayer(void* self, void* a1)
+    __asm__("cBXScriptEngine_GetRequestHandleFromPlayer__FPvT0");
 
 /**
  * Handles a script player stopping: tells the playing NIS list, then runs cBXScriptEngine_OnInSeqStop().
@@ -2328,7 +2330,7 @@ extern "C" void cBENewPlayerInterface_setRivalChallengePlayed(void* self, int in
 extern "C" int cBENewPlayerInterface_isRivalEventLocked(void* self, int index, int rc, int kind, int flag);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int idx);
 extern "C" signed char cBELibrary_getCheatCharacterID(int index);
-int cBENewPlayerInterface_getRiderCharID(void* self, int index);
+int cBENewPlayerInterface_getRiderCharID(void* self, int index) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 
 
 struct sScVt_AC60 {
@@ -4915,7 +4917,7 @@ struct sScrCam_SE {
     float rz;               // 0x78
 };
 
-unsigned char cScriptPlayerEntity_GetType(void* self);
+unsigned char cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
 char* GetSSXCameraManualHeader_D970(void* self) __asm__("GetSSXCameraManualHeader__FPv");
 char* GetSSXCameraTargetHeader_D970(void* self) __asm__("GetSSXCameraTargetHeader__FPv");
 char* GetSSXCameraSubjectHeader_D970(void* self) __asm__("GetSSXCameraSubjectHeader__FPv");
@@ -5547,7 +5549,8 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_HandleMusicEvent(void* self, int id, int a2);
 extern "C" void cSSXAudio_PlayScriptSpeechEvent(void* self, int id);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
-void cScriptObjEvent_ScriptSoundIDToGameSoundInfo(void* self, int a1, void* a2, void* a3);
+void cScriptObjEvent_ScriptSoundIDToGameSoundInfo(void* self, int a1, void* a2, void* a3)
+    __asm__("cScriptObjEvent_ScriptSoundIDToGameSoundInfo__FPviT0T0");
 extern "C" int cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" int cBankSys_SFX_End(void* self);
 extern "C" void* memset(void* dst, int c, int n);
@@ -6192,7 +6195,7 @@ void cScriptObjCameraManager::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int type
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_OnInSeqUpdate);
 #ifdef SKIP_ASM
 extern "C" void GetSSXCameraManagerFrame(void* self, tSSXFrameCameraManager* frame);
-void cScriptObjCamera_SetCameraWeight(void* self, float val);
+void cScriptObjCamera_SetCameraWeight(void* self, float val) __asm__("cScriptObjCamera_SetCameraWeight__FPvf");
 extern "C" int cScriptObjCameraManager_GetCameraObjectByTrack(cScriptObjCameraManager* self, int i);
 extern "C" void cScriptObjCameraManager_DoCameraTransition(cScriptObjCameraManager* self, tSSXFrameCameraManager* frame,
                                                           float t);
@@ -6270,8 +6273,8 @@ void cScriptObjCameraManager::OnInSeqUpdate(cScriptPlayerEntity* obj, int type, 
         } else {
             w = (currFrame - (float)n->data.scriptStartFrame) / (float)n->data.overlapInFrames;
         }
-        cScriptObjCamera_SetCameraWeight(camera, w);
-        cScriptObjCamera_SetCameraWeight(otherCamera, 1.0f - w);
+        camera->SetCameraWeight(w);
+        otherCamera->SetCameraWeight(1.0f - w);
         break;
     }
     case keScriptTransition_Fade:
@@ -6288,13 +6291,13 @@ void cScriptObjCameraManager::OnInSeqUpdate(cScriptPlayerEntity* obj, int type, 
         }
         if (mInTransition != 0 && otherCamera != 0 &&
             currFrame < (float)(n->data.overlapInFrames + n->data.scriptStartFrame)) {
-            cScriptObjCamera_SetCameraWeight(otherCamera, 1.0f);
-            cScriptObjCamera_SetCameraWeight(camera, 0.0f);
+            otherCamera->SetCameraWeight(1.0f);
+            camera->SetCameraWeight(0.0f);
         } else {
             if (otherCamera != 0) {
-                cScriptObjCamera_SetCameraWeight(otherCamera, 0.0f);
+                otherCamera->SetCameraWeight(0.0f);
             }
-            cScriptObjCamera_SetCameraWeight(camera, 1.0f);
+            camera->SetCameraWeight(1.0f);
         }
         break;
     }
@@ -6366,7 +6369,7 @@ void cScriptObjCameraManager::ResetScriptManagementVars()
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_SetupCameraObject);
 #ifdef SKIP_ASM
 extern "C" void cScriptObjCamera_SetCameraEntity(cScriptObjCamera* self, void* anim);
-int cScriptEntity_IsPlaying(void* self);
+int cScriptEntity_IsPlaying(void* self) __asm__("cScriptEntity_IsPlaying__FPv");
 
 struct sSseAnim1AC8 {
     char pad_0x0[0xC];
@@ -6468,7 +6471,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_DoCameraTransiti
 #ifdef SKIP_ASM
 extern "C" cScriptDatabaseObject* cScriptDatabaseObject_GetDatabaseObject(void);
 extern "C" int cScriptDatabaseObject_GetPlayerIDByEntity(cScriptDatabaseObject* self, cScriptEntity* a1);
-void cScriptObjCamera_SetCameraWeight(void* self, float val);
+void cScriptObjCamera_SetCameraWeight(void* self, float val) __asm__("cScriptObjCamera_SetCameraWeight__FPvf");
 extern "C" void cScriptObjCameraManager_SetupCameraObject(cScriptObjCameraManager* self, int a1, int a2);
 // PORT: cScriptObjCameraManager_GetCameraObjectByTrack is defined returning int, but it returns a pointer here; bound
 // by asm label.

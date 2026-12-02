@@ -1157,7 +1157,7 @@ bool cBECharProfileDB::applyBoltRules(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_reapplyBoltRules);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB(void* self);
+void* cBEBoltInterface_getBoltDB(void* self) __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
 
 
