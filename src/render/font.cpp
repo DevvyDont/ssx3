@@ -3738,6 +3738,7 @@ struct sRenderSlot5288 {
     sRenderSlot5288() {}
 };
 
+#if RETAIL_VTABLES
 /**
  * Constructs the PS2 graphics manager: runs the cGraphicsMan constructor and stores cPS2GraphicsMan_vtbl.
  *
@@ -3757,7 +3758,28 @@ extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self)
     new ((char*)&self->mViewStack[6]) sRenderSlot5288[4];
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the PS2 graphics manager: the cGraphicsMan constructor; the view and viewport stacks' elements have
+ * empty constructors.
+ */
+cPS2GraphicsMan::cPS2GraphicsMan()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cGraphicsMan_construct).
+ *
+ * @param self  memory for the manager
+ * @return the manager (@p self)
+ */
+extern "C" void* cPS2GraphicsMan_cPS2GraphicsMan(cPS2GraphicsMan* self)
+{
+    return new (self) cPS2GraphicsMan;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan_GetNumDisplayModes__FPv);

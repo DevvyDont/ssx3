@@ -236,6 +236,11 @@ struct cMCOverlayManager {
     virtual ~cMCOverlayManager();                           // 2; g++'s own symbol _$_17cMCOverlayManager (the
                                                             //   retail label renamed)
 
+#if !RETAIL_VTABLES
+    // Host build: the constructor retail has only as the C function cMCOverlayManager_cMCOverlayManager
+    // (movie/movieplayer).
+    cMCOverlayManager();
+#endif
     // Methods bound to their retail symbols by asm labels.
     cMemCard* getMemCard() __asm__("cMCOverlayManager_getMemCard");
     int GetState() __asm__("cMCOverlayManager_GetState");

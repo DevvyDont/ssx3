@@ -172,7 +172,7 @@ void cEffectModifier::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("object/effectlink", cParticleModifier_cParticleModifier);
 #ifdef SKIP_ASM
-extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, int a1);
+extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
 extern "C" void* cStaticEmitter_cStaticEmitter(void* self);
 extern "C" void cStaticEmitter_setupEmitter(void* self, void* mat, int a2);
 extern int cParticleModifier_ParticleCount;
@@ -370,7 +370,7 @@ void cParticleModifier::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/effectlink", cDynamicParticleModifier_cDynamicParticleModifier1);
 #ifdef SKIP_ASM
-extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, int a1);
+extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
 extern "C" void* cBaseClass_DynamicEmitter_cBaseClass_DynamicEmitter(void* self);
 extern int cDynamicParticleModifier_DynamicParticleCount;
 extern void* cDynamicParticleModifier_vtbl[];
@@ -399,8 +399,9 @@ struct t4VectorXYZW : t4Vector {
  * @param pos  offset from that mesh
  * @return @p self
  */
-cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tParticleData* particleDesc, int owner,
-                                                                              int bone, t4Vector* pos)
+cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tParticleData* particleDesc,
+                                                                              tInstanceRecord* owner, int bone,
+                                                                              t4Vector* pos)
 {
 #if RETAIL_VTABLES
     cEffectModifier_cEffectModifier((cEffectModifier*)this, owner);
@@ -437,8 +438,9 @@ cDynamicParticleModifier* cDynamicParticleModifier::cDynamicParticleModifier1(tP
  * @param bone  the mesh the effect follows
  * @param pos  the offset from that mesh
  */
-cDynamicParticleModifier::cDynamicParticleModifier(tParticleData* particleDesc, int owner, int bone, t4Vector* pos)
-    : cEffectModifier((tInstanceRecord*)owner)
+cDynamicParticleModifier::cDynamicParticleModifier(tParticleData* particleDesc, tInstanceRecord* owner, int bone,
+                                                   t4Vector* pos)
+    : cEffectModifier(owner)
 {
     ParticleData = particleDesc;
     Mesh = bone;
@@ -720,7 +722,7 @@ INCLUDE_ASM("object/effectlink", cHaloModifier_cHaloModifier);
 #ifdef SKIP_ASM
 extern int cHaloModifier_HaloCount;
 extern void* cHaloModifier_vtbl[];
-extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, int a1);
+extern "C" void* cEffectModifier_cEffectModifier(cEffectModifier* self, tInstanceRecord* inst);
 
 /**
  * Constructs a halo modifier for an instance from halo make-data.

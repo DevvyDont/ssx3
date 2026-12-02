@@ -130,11 +130,12 @@ struct cDynamicParticleModifier : public cEffectModifier {
 
     cDynamicParticleModifier(cBxReplayFrame* stream) __asm__("cDynamicParticleModifier_cDynamicParticleModifier");
     // Methods bound to their retail symbols by asm labels.
-    cDynamicParticleModifier* cDynamicParticleModifier1(tParticleData* particleDesc, int owner, int bone, t4Vector* pos)
+    cDynamicParticleModifier* cDynamicParticleModifier1(tParticleData* particleDesc, tInstanceRecord* owner, int bone,
+                                                        t4Vector* pos)
         __asm__("cDynamicParticleModifier_cDynamicParticleModifier1");
 #if !RETAIL_VTABLES
     // Host build: the constructor; retail has only its out-of-line form cDynamicParticleModifier1.
-    cDynamicParticleModifier(tParticleData* particleDesc, int owner, int bone, t4Vector* pos);
+    cDynamicParticleModifier(tParticleData* particleDesc, tInstanceRecord* owner, int bone, t4Vector* pos);
 #endif
     void updatePosition() __asm__("cDynamicParticleModifier_updatePosition");
     virtual ~cDynamicParticleModifier();   // g++'s own symbol _$_24cDynamicParticleModifier (the retail label renamed)

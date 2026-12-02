@@ -1,6 +1,7 @@
 #include "common.h"
 #include "vtable.h"
 #include "render/ps2bezierman.h"
+#include "placementnew.h"
 
 extern "C" void cBezierMan_cBezierMan(void* self);
 extern "C" void __12cBezierCache(void* self);
@@ -20,6 +21,7 @@ struct sBezSlot_8AE0 {
     sBezSlot_8AE0() {}
 };
 
+#if RETAIL_VTABLES
 /**
  * Constructs the Bezier patch manager and allocates its VIF caches.
  *
@@ -39,7 +41,32 @@ void* cPS2BezierMan_cPS2BezierMan(void* vself)
     cPS2BezierMan_Init(self);
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the Bezier patch manager and allocates its VIF caches.
+ *
+ * The base constructor registers the object as the current manager (cBezierMan_TheBezierMan); the patch cache's
+ * constructor builds the vertex tables, and Init() allocates the "4x4VifCache", "6x6VifCache" and "8x8VifCache"
+ * buffers, sets the distance settings and fills the 6x6 and 8x8 UV grids.
+ */
+cPS2BezierMan::cPS2BezierMan()
+{
+    Init();
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its function name, for cBezierMan_construct.
+ *
+ * @param vself  memory for the manager
+ * @return the manager (@p vself)
+ */
+void* cPS2BezierMan_cPS2BezierMan(void* vself)
+{
+    return new (vself) cPS2BezierMan;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("render/ps2bezierman", _$_13cPS2BezierMan);

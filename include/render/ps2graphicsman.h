@@ -201,6 +201,10 @@ struct tRGB;
 
 class cPS2GraphicsMan : public cGraphicsMan {
 public:
+#if !RETAIL_VTABLES
+    // Host build: the constructor retail has only as the C function cPS2GraphicsMan_cPS2GraphicsMan (render/font).
+    cPS2GraphicsMan();
+#endif
     // 0x0000-0x10DB: cGraphicsMan (render/graphicsman.h), the vptr at 0x10D8
     int mViewportDepth;             // 0x10DC [U] index into mViewportStack (cPS2GraphicsMan_PushViewport/cPS2GraphicsMan_PopViewport); [X] viewDepth
     t4Matrix mViewStack[12];        // 0x10E0 [R] ctor's first array loop (12); [U] PushView/PopView step 0x40

@@ -80,6 +80,13 @@ struct cRailModifier : public cRailLink {
         __asm__("cRailModifier_splineIntersect");
     int getSplineId() __asm__("cRailModifier_getSplineId");
     char* cRailModifier1(cBxReplayFrame* src) __asm__("cRailModifier_cRailModifier1");
+#if !RETAIL_VTABLES
+    // Host build: the constructors and the destructor retail has only as the C functions cRailModifier_cRailModifier /
+    // cRailModifier__cRailModifier and as the out-of-line form cRailModifier1.
+    cRailModifier(struct tAddRailData* desc, tInstanceRecord* model);
+    cRailModifier(cBxReplayFrame* src);
+    virtual ~cRailModifier();
+#endif
     void updateBoundBox() __asm__("cRailModifier_updateBoundBox");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cRailModifier_writeToReplayFrame");
 };

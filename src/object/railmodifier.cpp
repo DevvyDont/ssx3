@@ -1014,6 +1014,7 @@ static inline void SetBits_DA70(unsigned int* w, unsigned int mask, unsigned int
     *w = (*w & mask) | bits;
 }
 
+#if RETAIL_VTABLES
 /**
  * Constructs a roller modifier: a rigid body that sends a hit object rolling.
  *
@@ -1083,7 +1084,88 @@ extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRoll
     cRollerModifier_Collision_DA70(((char*)self), ci, ii);
     return ((char*)self);
 }
+#else
+/**
+ * Constructs a roller modifier: a rigid body that sends a hit object rolling.
+ *
+ * Takes the instance from the hit, copies its sphere tree, mass, elasticity, centre-of-mass offset and
+ * inverse inertia (halved); starts at the instance's pose moved to the centre of mass; sets the contact
+ * constants (elasticity 0.1, friction 0.4, stop speed 277.78, no drag), updates the instance's flag bits and
+ * gives it its first kick with cRollerModifier_Collision(). The rigid body part has an empty constructor.
+ *
+ * @param rdata  the roller data (On Tour tAddRollerData)
+ * @param ii     the hit (On Tour tIntersectInfo*): its sphere tree and instance
+ * @param ci     the collision (On Tour tCollideInfo*)
+ */
+cRollerModifier::cRollerModifier(tAddRollerData* rdata, tIntersectInfo* ii, tCollideInfo* ci)
+{
+    __10SphereTree(&SphTree);
+    Life = 0.0f;
+    m_pInstance = ii->Inst;
+    SphTree.operatorE(ii->SphTree);
+    mMass = rdata->Mass;
+    tSphTreeInfo* info = SphTree.treeInfo;
+    mElast = rdata->Elast;
+    InvM = 1.0f / mMass;
+    t4Vector offset;
+    offset.x = info->centerOfMass[0];
+    offset.y = info->centerOfMass[1];
+    offset.z = info->centerOfMass[2];
+    offset.w = 0.0f;
+    COMOffset = offset;
+    InvBodyMOI = info->invMomentOfInertia;
+    InvBodyMOI.m[0] *= 0.5f;
+    InvBodyMOI.m[1] *= 0.5f;
+    InvBodyMOI.m[2] *= 0.5f;
+    InvBodyMOI.m[3] *= 0.5f;
+    InvBodyMOI.m[4] *= 0.5f;
+    InvBodyMOI.m[5] *= 0.5f;
+    InvBodyMOI.m[6] *= 0.5f;
+    InvBodyMOI.m[7] *= 0.5f;
+    InvBodyMOI.m[8] *= 0.5f;
+    tPose x = tPose_tPose(&m_pInstance->m_fmTransform);
+    {
+        t4Vector rotated;
+        QuatRotateOut(rotated, x.Q, COMOffset);
+        offset = rotated;
+        t4Vector shift;
+        t4Vector rotatedAgain;
+        QuatRotateOut(rotatedAgain, x.Q, offset);
+        shift = rotatedAgain;
+        Vec4AddInPlaceSplit(x.P, shift);
+    }
+    Pose = x;
+    tPose y = getBodyPose();
+    QuatPosToMat4Volatile(&Transform, y.Q, y.P);
+    updateMOI();
+    cRigidBody_updateImplicit((cRigidBody*)&Pose);
+    ContactElastic = 0.10000000149011612f;
+    ContactFriction = 0.4000000059604645f;
+    StopContactSpeed = 277.77777099609375f;
+    ViscousDrag = 0.0f;
+    SetBits_DA70((unsigned int*)(&m_pInstance->m_iFlags), 0xFFFFFFDFu, 0x40);
+    SetBits_DA70((unsigned int*)(&m_pInstance->m_iFlags), 0xFFFFFFFDu, 0x4);
+    m_pInstance->m_iFlags |= 0x1;
+    cRollerModifier_Collision_DA70(this, ci, ii);
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cMoveNode's add-roller path).
+ *
+ * @param self  memory for the modifier
+ * @param rdata  the roller data
+ * @param ii  the hit
+ * @param ci  the collision
+ * @return the roller modifier (@p self)
+ */
+extern "C" char* cRollerModifier_cRollerModifier(cRollerModifier* self, tAddRollerData* rdata, tIntersectInfo* ii,
+                                                 char* ci)
+{
+    return (char*)new (self) cRollerModifier(rdata, ii, (tCollideInfo*)ci);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_Collision);
@@ -1207,6 +1289,7 @@ struct sRmSrcDF70 {
  */
 cRollerModifier* cRollerModifier::cRollerModifier1(cBxReplayFrame* stream)
 {
+#if RETAIL_VTABLES
     VPTR_AT(this, 0) = cTransformModifier_vtbl;
     cRigidBody_cRigidBody(((char*)&Pose));
     VPTR_AT(this, 0) = cRollerModifier_vtbl;
@@ -1240,8 +1323,54 @@ cRollerModifier* cRollerModifier::cRollerModifier1(cBxReplayFrame* stream)
     updateMOI();
     cRigidBody_updateImplicit((cRigidBody*)&Pose);
     return this;
+#else
+    return new (this) cRollerModifier(stream);
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: the constructor retail's cRollerModifier1 is the out-of-line form of. Constructs the sphere tree, reads
+ * the rigid body, 40 bytes of roller data and the instance from the stream, attaches the instance's mesh sphere tree,
+ * restores the centre-of-mass offset and the halved body inertia from its tree data, rebuilds Transform from the body
+ * pose, transforms the sphere tree and recomputes the inertia. The rigid body part has an empty constructor.
+ *
+ * @param stream  replay stream to read from
+ */
+cRollerModifier::cRollerModifier(cBxReplayFrame* stream)
+{
+    __10SphereTree(&SphTree);
+    cRigidBody* body = (cRigidBody*)&Pose;
+    body->readFromReplayFrame(stream);
+    stream->read((char*)&mKineticEnergy, 40);
+    m_pInstance = stream->readReplayInstance();
+    void* meshTree = tSphTreeList_getMeshTree(cWorld_getPolyModelInfo(cObjectInterface_getWorld_DF70(),
+            m_pInstance), 0);
+    SphTree.operatorE((bxSphereTree*)meshTree);
+    tSphTreeInfo* info = SphTree.treeInfo;
+    t4Vector off;
+    off.x = info->centerOfMass[0];
+    off.y = info->centerOfMass[1];
+    off.z = info->centerOfMass[2];
+    off.w = 0.0f;
+    COMOffset = off;
+    InvBodyMOI = info->invMomentOfInertia;
+    InvBodyMOI.m[0] *= 0.5f;
+    InvBodyMOI.m[1] *= 0.5f;
+    InvBodyMOI.m[2] *= 0.5f;
+    InvBodyMOI.m[3] *= 0.5f;
+    InvBodyMOI.m[4] *= 0.5f;
+    InvBodyMOI.m[5] *= 0.5f;
+    InvBodyMOI.m[6] *= 0.5f;
+    InvBodyMOI.m[7] *= 0.5f;
+    InvBodyMOI.m[8] *= 0.5f;
+    tPose x = getBodyPose();
+    QuatPosToMat4Volatile(&Transform, x.Q, x.P);
+    SphereTree_TransformAbs(&SphTree, &Transform, 1.0f);
+    updateMOI();
+    cRigidBody_updateImplicit(body);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/railmodifier", cRollerModifier_writeToReplayFrame);

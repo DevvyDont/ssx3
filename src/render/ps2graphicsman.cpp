@@ -1410,6 +1410,7 @@ static inline void gfxSetTex_691F8(sRS_691F8* r, const sTexPair_691F8& t)
     r->tex = t;
 }
 
+#if RETAIL_VTABLES
 /**
  * Constructs the base graphics manager and publishes it in cGraphicsMan_TheGraphicsMan.
  *
@@ -1460,6 +1461,88 @@ extern "C" void* cGraphicsMan_cGraphicsMan(cGraphicsMan* self)
     self->m_blendedMatrixHistorySize = 0;
     return ((char*)self);
 }
+#else
+// The default draw state and the no-texture pair under their real types (the views above are the PS2 code's).
+extern sDrawState sDrawState_defaultState __asm__("sDrawState_s_defaultDrawState");
+extern sTextureState cGraphicsMan_noTextureState __asm__("cGraphicsMan_noTexturePair");
+
+// sTextureState's constructor (inline in retail): no texture in either GS context.
+static inline void initTextureState(sTextureState& state)
+{
+    for (unsigned int i = 0; i < 2; i++) {
+        state.m_texid[i] = sTextureState::kNoTexture;
+    }
+}
+
+// sDrawState's constructor (inline in retail): its texture state's constructor, then the bit groups cleared.
+static inline void initDrawState(sDrawState& state)
+{
+    initTextureState(state.m_textureState);
+    memset(state.m_bitGroups, 0, sizeof(state.m_bitGroups));
+}
+
+// Sets the field (mask << shift) of a draw state's bit group to value.
+static inline void setDrawStateBits(sDrawState& state, int group, int value, int mask, int shift)
+{
+    state.m_bitGroups[group] = (state.m_bitGroups[group] & ~(mask << shift)) | ((value << shift) & (mask << shift));
+}
+
+/**
+ * Constructs the base graphics manager and publishes it in cGraphicsMan_TheGraphicsMan.
+ *
+ * Constructs the draw-state and texture-state stacks (bits cleared, texture ids kNoTexture), builds the default draw
+ * state sDrawState_s_defaultDrawState (depth, alpha, blend and texture fields; texture ids kNoTexture), copies it into
+ * all 4 draw-state stack entries and makes the first current, zeroes the screen offset, fills the effect texture map
+ * with -1 and sets one view with no far plane and no blended matrix history.
+ */
+cGraphicsMan::cGraphicsMan()
+{
+    for (int i = 0; i < 4; i++) {
+        initDrawState(m_drawStateStack[i]);
+    }
+    initDrawState(m_activeDrawState);
+    for (int i = 0; i < 4; i++) {
+        initTextureState(m_textureStateStack[i]);
+    }
+    initTextureState(m_activeTextureState);
+    mSkipNextPageFlip = 0;
+    cGraphicsMan_TheGraphicsMan = (cPS2GraphicsMan*)this;
+    initTextureState(cGraphicsMan_noTextureState);
+    memset(sDrawState_defaultState.m_bitGroups, 0, sizeof(sDrawState_defaultState.m_bitGroups));
+    setDrawStateBits(sDrawState_defaultState, 1, 1, 3, 23);
+    setDrawStateBits(sDrawState_defaultState, 1, 0, 1, 22);
+    setDrawStateBits(sDrawState_defaultState, 1, 3, 3, 20);
+    setDrawStateBits(sDrawState_defaultState, 1, 0, 0xFF, 12);
+    setDrawStateBits(sDrawState_defaultState, 1, 0, 3, 0);
+    setDrawStateBits(sDrawState_defaultState, 2, 4, 0x1F, 5);
+    setDrawStateBits(sDrawState_defaultState, 2, 0, 0x1F, 0);
+    setDrawStateBits(sDrawState_defaultState, 0, 0, 3, 0);
+    setDrawStateBits(sDrawState_defaultState, 0, 0, 3, 10);
+    setDrawStateBits(sDrawState_defaultState, 0, 0, 0xF, 6);
+    setDrawStateBits(sDrawState_defaultState, 3, 0, 0x3FFFFFFF, 0);
+    for (unsigned int k = 0; k < 2; k++) {
+        setDrawStateBits(sDrawState_defaultState, 1, 5, 0x1F, 2 + k * 5);
+        setDrawStateBits(sDrawState_defaultState, 0, 0, 0xFF, 12 + k * 8);
+    }
+    for (unsigned int k = 0; k < 2; k++) {
+        setDrawStateBits(sDrawState_defaultState, 0, 0, 3, 2 + k * 2);
+    }
+    sDrawState_defaultState.m_textureState = cGraphicsMan_noTextureState;
+    for (int k = 0; k < 4; k++) {
+        m_drawStateStack[k] = sDrawState_defaultState;
+    }
+    m_pCurrentDrawState = &m_drawStateStack[0];
+    m_screenOffset[0] = t2vect_Zero[0].x;
+    m_screenOffset[1] = t2vect_Zero[0].y;
+    m_AIUpdatesPerRender = 0;
+    MEM_fill(_EffectTexMap, 0xFFFFFFFF, sizeof(_EffectTexMap));
+    mNumViews = 1;
+    mFarPlane = 0.0f;
+    mViewIndex = 0;
+    m_blendedMatrixHistory = 0;
+    m_blendedMatrixHistorySize = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

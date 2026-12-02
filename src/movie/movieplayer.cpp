@@ -10,6 +10,7 @@
 #include "main/ssxapp.h"
 #include "util/bxmemcard.h"
 #include "util/locale.h"
+#include "placementnew.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self);
@@ -3833,6 +3834,7 @@ extern "C" void* cMCOverlayManager_SetAction(cMCOverlayManager* self, int mode);
 extern void* cMCOverlayManager_vtbl[];
 extern int cMCOverlayManager_mSaveInProgress;
 
+#if RETAIL_VTABLES
 /**
  * Constructs the memory-card overlay manager: resets every state field and installs the default callbacks.
  *
@@ -3943,7 +3945,128 @@ extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
     }
     return ((void*)self);
 }
+#else
+// The default callback stubs (main/ssxappdtor) under the types of the slots they fill: a void slot's, a bool slot's
+// and an int-argument slot's.
+void cMCOverlayManager_noAction() __asm__("cMCOverlayManager_CallbackMemcard__FPv");
+int cMCOverlayManager_returnFalse() __asm__("cMCOverlayManager_CallbackFalse__FPv");
+int cMCOverlayManager_returnTrue() __asm__("cMCOverlayManager_CallbackTrue__FPv");
+int cMCOverlayManager_returnFalseFor(int) __asm__("cMCOverlayManager_CallbackFalse__FPv");
+int cMCOverlayManager_noProgress(int) __asm__("cMCOverlayManager_Callbackpdate__FPv");
+
+/**
+ * Constructs the memory-card overlay manager: resets every state field and installs the default callbacks.
+ *
+ * Sets mFileType 2 and SetAction(1), and fills the 45 front-end callback slots with stubs that do nothing or
+ * return 0 or 1, as fitting each slot. The device records are zeroed and mMaxDevices is kMaxDevicesUnknown.
+ */
+cMCOverlayManager::cMCOverlayManager() : mFileType(2), mSave(0), mDelete(0), mFormatPressedBuffered(0)
+{
+    SetAction(1);
+    mState = 0;
+    mFileCursor = 0;
+    mSaveProfileID = -1;
+    mProgress = 0.0f;
+    mStackDepth = 0;
+    mDisplayWaitTicks = 0;
+    mCardChanged = 0;
+    mSaveOk = 0;
+    mLoadOk = 0;
+    mDeleteOk = 0;
+    mCancelOk = 0;
+    mGetDir = 0;
+    mSize = 0;
+    mLoadedSize = 0;
+    mSavedSize = 0;
+    mCheckSize = 0;
+    mSaved = 0;
+    mMaxFiles = 0;
+    mMaxDevices = kMaxDevicesUnknown;
+    mWrapItems = 0;
+    mRetryToInit = 0;
+    mWriteInProgress = 0;
+    mPollForFullCard = 0;
+    mPollForUnformatted = 0;
+    mPollForNoCard = 0;
+    mShowCardChangeNotify = 1;
+    mFlash = 1.0f;
+    mFlashStep = 0.016669999808073044f;
+    MEM_fill(mDevices, 0, sizeof(mDevices));
+    mLastMountedDevice = -1;
+    mSelectedDevice = 0;
+    mCurrCheckDevice = 0;
+    mCurrDeviceStateLast = 0;
+    mCurrDeviceStateAck = 0;
+    MEM_fill(mActiveTitleString, 0, sizeof(mActiveTitleString));
+    mpMemCard = 0;
+    mCheckDeviceTicks = 5;
+    mCheckAllowed = 0;
+    mCheckCard = 0;
+    cMCOverlayManager_mSaveInProgress = 0;
+    mCurrDeleteFile = 0;
+    callbackWriteStart = cMCOverlayManager_noAction;
+    callbackWriteUpdate = cMCOverlayManager_noProgress;
+    callbackWriteEnd = cMCOverlayManager_noAction;
+    callbackSaveSuccess = cMCOverlayManager_noAction;
+    callbackConfirmSaveFailed = cMCOverlayManager_noAction;
+    callbackLoadStart = cMCOverlayManager_noAction;
+    callbackReadStart = cMCOverlayManager_noAction;
+    callbackReadUpdate = cMCOverlayManager_noProgress;
+    callbackReadEnd = cMCOverlayManager_returnFalse;
+    callbackConfirmLoadFailed = cMCOverlayManager_noAction;
+    callbackReadSuccess = cMCOverlayManager_noAction;
+    callbackReadFailed = cMCOverlayManager_noAction;
+    callbackDeleteDone = cMCOverlayManager_returnTrue;
+    callbackDeleteFailed = cMCOverlayManager_returnTrue;
+    callbackFileNotFound = cMCOverlayManager_noAction;
+    callbackConfirmNoCards = cMCOverlayManager_noAction;
+    callbackFileCorrupt = cMCOverlayManager_noAction;
+    callbackConfirmOverwrite = cMCOverlayManager_noAction;
+    callbackConfirmFormat = cMCOverlayManager_noAction;
+    callbackConfirmFormatFail = cMCOverlayManager_noAction;
+    callbackConfirmFormatDone = cMCOverlayManager_noAction;
+    callbackConfirmDelete = cMCOverlayManager_noAction;
+    callbackConfirmInvalidCard = cMCOverlayManager_noAction;
+    callbackConfirmNoFreeBlocks = cMCOverlayManager_noAction;
+    callbackConfirmSaveTooBig = cMCOverlayManager_noAction;
+    callbackIsSavePressed = cMCOverlayManager_returnFalse;
+    callbackIsDeletePressed = cMCOverlayManager_returnFalse;
+    callbackIsCancelPressed = cMCOverlayManager_returnFalse;
+    callbackIsOverwritePressed = cMCOverlayManager_returnFalse;
+    callbackIsDeviceSelected = cMCOverlayManager_returnFalse;
+    callbackIsLoadPressed = cMCOverlayManager_returnFalse;
+    callbackIsNextDevicePressed = cMCOverlayManager_returnFalse;
+    callbackIsPrevDevicePressed = cMCOverlayManager_returnFalse;
+    callbackIsRetryPressed = cMCOverlayManager_returnFalse;
+    callbackIsFormatPressed = cMCOverlayManager_returnFalse;
+    callbackSaveFileCorrupt = cMCOverlayManager_noAction;
+    callbackCardsChecked = cMCOverlayManager_noAction;
+    callbackFileChecked = cMCOverlayManager_noAction;
+    callbackDisplayNoFiles = cMCOverlayManager_noAction;
+    callbackDisplayNoCards = cMCOverlayManager_noAction;
+    callbackFileExists = cMCOverlayManager_noAction;
+    callbackLoadReady = cMCOverlayManager_noAction;
+    callbackCardChanged = cMCOverlayManager_noAction;
+    callbackSysRecheckFile = cMCOverlayManager_noAction;
+    callbackAcknowledgeCardStatusChange = cMCOverlayManager_returnFalseFor;
+    for (int i = 0; i < 1; i++) {   // every device record (mDevices has one)
+        MEM_fill(&mDevices[i], 0, sizeof(mDevices[i]));
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (getManager).
+ *
+ * @param self  memory for the manager
+ * @return the manager (@p self)
+ */
+extern "C" void* cMCOverlayManager_cMCOverlayManager(cMCOverlayManager* self)
+{
+    return new (self) cMCOverlayManager;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("movie/movieplayer", _$_17cMCOverlayManager);

@@ -20,6 +20,7 @@
 #include "replay/bxreplayframe.h"
 #include "world/world.h"
 #include "world/worldcache.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_cSplineModifier);
@@ -1613,6 +1614,7 @@ static inline void grow_B708(tBoundBox& box, float d)
     Vec4AddInPlaceNoClobber(*(&box.MaxPoint), pad);
 }
 
+#if RETAIL_VTABLES
 /**
  * Builds a rail modifier for an instance's rail spline and puts it in the Nash rail-space octree in place of
  * the spline's segments.
@@ -1677,7 +1679,72 @@ extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* 
     }
     return ((char*)self);
 }
+#else
+/**
+ * Builds a rail modifier for an instance's rail spline and puts it in the Nash rail-space octree in place of
+ * the spline's segments.
+ *
+ * Takes SplineId and Mesh from @p desc. When the instance's node has no bound box (hasBoundBox), BoundBox is the
+ * record's box grown by 100. buildXform() makes the transform and space node, updateBoundBox() refreshes the box and
+ * Node is inserted into octree list 2, from which every segment of the spline is then removed.
+ *
+ * @param desc   the rail data (On Tour const tAddRailData&)
+ * @param model  the instance the rail belongs to (On Tour tInstanceRecord* inst)
+ */
+cRailModifier::cRailModifier(tAddRailData* desc, tInstanceRecord* model)
+{
+    SplineId = 0xFFFFFFFF;
+    Next = 0;
+    Prev = 0;
+    Instance = model;
+    SplineId = desc->SplineId;
+    Mesh = desc->Mesh;
+    cInstanceNode* modelObj = model->m_pActiveNode;
+    if (modelObj->hasBoundBox() == 0) {
+        BoundBox = getBox_B708(Instance);
+        t4Vector margin;
+        margin.x = 100.0f;
+        margin.y = 100.0f;
+        margin.z = 100.0f;
+        margin.w = 0.0f;
+        Vec4SubInPlaceNoClobber(BoundBox.MinPoint, margin);
+        Vec4AddInPlaceNoClobber(BoundBox.MaxPoint, margin);
+    }
+    buildXform();
+    updateBoundBox();
+    insert_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
+    tSplineRecord* track = splineRecord_B708(SplineId);
+    tSplineSegmentRecord* seg = track->m_HeaderSeg;
+    for (int i = 0; i < track->m_iNumSegments; i++) {
+        tBoundBox bounds;
+        bounds.MinPoint.x = seg->m_fvMin.m[0];
+        bounds.MinPoint.y = seg->m_fvMin.m[1];
+        bounds.MinPoint.z = seg->m_fvMin.m[2];
+        bounds.MinPoint.w = 1.0f;
+        bounds.MaxPoint.x = seg->m_fvMax.m[0];
+        bounds.MaxPoint.y = seg->m_fvMax.m[1];
+        bounds.MaxPoint.z = seg->m_fvMax.m[2];
+        bounds.MaxPoint.w = 1.0f;
+        remove_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        seg = seg->m_NextSeg;
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (cMoveNode's add-rail path).
+ *
+ * @param self  memory for the modifier
+ * @param desc  the rail data
+ * @param model  the instance the rail belongs to
+ * @return the rail modifier (@p self)
+ */
+extern "C" char* cRailModifier_cRailModifier(cRailModifier* self, tAddRailData* desc, tInstanceRecord* model)
+{
+    return (char*)new (self) cRailModifier(desc, model);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier_cRailModifier1);
@@ -1809,6 +1876,7 @@ struct sSmRef_BA88 {
  */
 char* cRailModifier::cRailModifier1(cBxReplayFrame* src)
 {
+#if RETAIL_VTABLES
     SplineId = 0xFFFFFFFF;
     VPTR_OF(cRailLink, this) = (void**)cRailModifier_vtbl;
     Next = 0;
@@ -1833,8 +1901,46 @@ char* cRailModifier::cRailModifier1(cBxReplayFrame* src)
         seg = seg->next;
     }
     return ((char*)this);
+#else
+    return (char*)new (this) cRailModifier(src);
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: the constructor retail's cRailModifier1 is the out-of-line form of. Reads the 48-byte state (BoundBox,
+ * SplineId, Mesh) and the instance from the replay frame, rebuilds the transform and space node with buildXform(),
+ * inserts Node under the stored BoundBox (octree list 2) and removes the spline's segments from that list. The box
+ * is not recomputed.
+ *
+ * @param src  replay frame to read from (On Tour cBxReplayFrame*)
+ */
+cRailModifier::cRailModifier(cBxReplayFrame* src)
+{
+    SplineId = 0xFFFFFFFF;
+    Next = 0;
+    Prev = 0;
+    src->read((char*)&BoundBox, 48);
+    Instance = src->readReplayInstance();
+    buildXform();
+    insert_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
+    tSplineRecord* track = splineRecord_B708(SplineId);
+    tSplineSegmentRecord* seg = track->m_HeaderSeg;
+    for (int i = 0; i < track->m_iNumSegments; i++) {
+        tBoundBox bounds;
+        bounds.MinPoint.x = seg->m_fvMin.m[0];
+        bounds.MinPoint.y = seg->m_fvMin.m[1];
+        bounds.MinPoint.z = seg->m_fvMin.m[2];
+        bounds.MinPoint.w = 1.0f;
+        bounds.MaxPoint.x = seg->m_fvMax.m[0];
+        bounds.MaxPoint.y = seg->m_fvMax.m[1];
+        bounds.MaxPoint.z = seg->m_fvMax.m[2];
+        bounds.MaxPoint.w = 1.0f;
+        remove_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        seg = seg->m_NextSeg;
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailModifier__cRailModifier);
@@ -1953,6 +2059,7 @@ struct sSmRef_BD70 {
     }
 };
 
+#if RETAIL_VTABLES
 /**
  * Destroys a rail modifier: takes its rail-space node out of the Nash octree, re-inserts the spline's segments and
  * unlinks the rail.
@@ -1990,6 +2097,35 @@ extern "C" void cRailModifier__cRailModifier(cRailModifier* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a rail modifier: takes its rail-space node out of the Nash octree, re-inserts the spline's segments and
+ * unlinks the rail.
+ *
+ * Removes Node from Nash with the rail's bound box and frees it, then inserts every segment of the rail's spline back
+ * into Nash with its own segment box (w = 1.0). The cRailLink destructor then unlinks the rail from its list.
+ */
+cRailModifier::~cRailModifier()
+{
+    remove_B708((char*)cObjectInterface_getNash(), Node, &BoundBox);
+    operator_delete((int*)Node);
+    tSplineRecord* spline = splineRecord_B708(SplineId);
+    tSplineSegmentRecord* seg = spline->m_HeaderSeg;
+    for (int i = 0; i < spline->m_iNumSegments; i++) {
+        tBoundBox bounds;
+        bounds.MinPoint.x = seg->m_fvMin.m[0];
+        bounds.MinPoint.y = seg->m_fvMin.m[1];
+        bounds.MinPoint.z = seg->m_fvMin.m[2];
+        bounds.MinPoint.w = 1.0f;
+        bounds.MaxPoint.x = seg->m_fvMax.m[0];
+        bounds.MaxPoint.y = seg->m_fvMax.m[1];
+        bounds.MaxPoint.z = seg->m_fvMax.m[2];
+        bounds.MaxPoint.w = 1.0f;
+        insert_B708((char*)cObjectInterface_getNash(), seg, &bounds);
+        seg = seg->m_NextSeg;
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

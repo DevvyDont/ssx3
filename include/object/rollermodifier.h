@@ -149,6 +149,12 @@ struct cRollerModifier : public cTransformModifier {
 
     // Methods bound to their retail symbols by asm labels.
     cRollerModifier* cRollerModifier1(cBxReplayFrame* stream) __asm__("cRollerModifier_cRollerModifier1");
+#if !RETAIL_VTABLES
+    // Host build: the constructors retail has only as the C function cRollerModifier_cRollerModifier and as the
+    // out-of-line form cRollerModifier1.
+    cRollerModifier(tAddRollerData* rdata, tIntersectInfo* ii, tCollideInfo* ci);
+    cRollerModifier(cBxReplayFrame* stream);
+#endif
     void updateMOI() __asm__("cRollerModifier_updateMOI");
     void translateMe(const t4Vector* off) __asm__("cRollerModifier_translateMe");
     void collideWorld() __asm__("cRollerModifier_collide");

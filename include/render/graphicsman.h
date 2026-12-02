@@ -193,6 +193,10 @@ public:
     // slot 1: [R] cPS2GraphicsMan__cPS2GraphicsMan calls it; g++'s own symbol _$_12cGraphicsMan (the retail label
     // renamed)
     virtual ~cGraphicsMan();
+#if !RETAIL_VTABLES
+    // Host build: the constructor retail has only as the C function cGraphicsMan_cGraphicsMan (render/ps2graphicsman).
+    cGraphicsMan();
+#endif
     virtual void Init() = 0;                                                                             // slot 2: [R] cPS2GraphicsMan_Init
     virtual void Purge() = 0;                                                                            // slot 3: [R] cPS2GraphicsMan_Purge
     virtual bool SetDisplayMode1(int idx) = 0;                                                           // slot 4: [R] cPS2GraphicsMan_SetDisplayMode1
