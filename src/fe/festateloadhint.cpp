@@ -24,7 +24,7 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern signed char cFELoadHintState_hintCounter;
 extern char str_101QPMPHints[];
@@ -431,8 +431,8 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_supopup[];
 extern char str_Title_b[];
 extern char str_yes_c[];
@@ -492,8 +492,8 @@ INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onUpdate);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cUIState_onUpdate(void* self);
 extern char str_Title_b[];
 extern char str_yes_c[];
@@ -924,7 +924,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 
 
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
@@ -1107,7 +1107,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 
 extern unsigned int cGameModeMan_uiFinalScores[];
 
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 
 
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
@@ -1302,7 +1302,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bound by asm label
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" char* cBEScoreInterface_getPlayerLastCompletedEventStats(void* iface, int a1);
 extern "C" const char* cBECharacterInterface_getShortName(void* iface, int a1);

@@ -13,7 +13,7 @@ INCLUDE_ASM("fe/festatedebug", cScreenKeyboard_initScreenKeyboard);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* s);
+void cUIText_setAsciiString(cUIText* self, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void cScreenKeyboard_setInputText(void* self, char* s);
 extern "C" void cScreenKeyboard_getKeyObjName(void* self, int id, char* buf);
 extern "C" void cScreenKeyboard_getCursorObjName(void* self, int id, char* buf);

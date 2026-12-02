@@ -131,8 +131,8 @@ void cFELoadScreen::load()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cFELoadScreen_loadTexture);
 #ifdef SKIP_ASM
-int cBENewPlayerInterface_getPlayerCharID(void* self, int idx);
-int cBENewPlayerInterface_getRiderCharID(void* self, int idx);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
+int cBENewPlayerInterface_getRiderCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* player, int idx);
 #include "bx/bigfile.h"
 #include "replay/bxreplayframe.h"
@@ -519,7 +519,6 @@ extern "C" void cReplay_endReplay(void* self);
 extern "C" void cUIStateStack_purgeNormalStates(void* list);
 extern "C" void cSSXScriptEngine_ResetNISList(void* self, int i);
 extern "C" void cBXLoadIndicator_Show(void* self, int bit);
-void cGameComm_stopSyncInput(void* self);
 
 /**
  * Starts the finish-line state: ends the replay, clears the UI states and NIS list, and starts the 180-frame results
@@ -540,7 +539,7 @@ void cGFFinishlineState::gainFocus(int)
     cBXLoadIndicator_Show(SSXApp->Game->LoadIndicator, 4);
     cGameComm* gameComm = cGameComm_mGameComm;
     if (gameComm != 0) {
-        cGameComm_stopSyncInput(gameComm);
+        gameComm->stopSyncInput();
         gameComm->mAtFinishLine = 1;
     }
 }
@@ -729,7 +728,6 @@ struct sLoadScreen00234008 {
 };
 void cChaseCameraController_switchCamera_EndPostRace_v(void* self) __asm__("cChaseCameraController_switchCamera_EndPostRace__FPv");
 extern "C" int cSSXScriptEngine_PlayNISList(void* self, int i, int a, int b);
-void cSSXScriptEngine_DisallowNISListSkip(void* self, int val);
 
 /**
  * Leaves the finish-line state: updates every game view's camera, starts NIS list 0 and sets the next state to 7.
@@ -750,7 +748,7 @@ void cGFFinishlineState::loseFocus()
     }
     mSubState = 2;
     cSSXScriptEngine_PlayNISList(ScriptEngine, 0, 1, 0);
-    cSSXScriptEngine_DisallowNISListSkip(ScriptEngine, 1);
+    ScriptEngine->DisallowNISListSkip(1);
     mNextState = 7;
 }
 #endif
@@ -917,7 +915,7 @@ extern "C" void cAI_initAIActors(void* o, int a1);
 extern "C" void cAI_setRaceRankType(void* o, int a1);
 extern "C" int cAI_isAILoadedAndReady(void* o);
 extern "C" void cAI_loadRiders(void* o);
-void cAI_resolveRace(void* o);
+void cAI_resolveRace(void* o) __asm__("cAI_resolveRace__FPv");
 extern "C" int cAI_isReadyToPurgeComputerRiders(void* o);
 extern "C" int cAI_isReadyToPurgeComputerActors(void* o);
 extern "C" void cAI_cleanupAfterRace(void* o);
@@ -1046,7 +1044,7 @@ extern "C" void cAI_setAIState(void*, int);
 void* cBEAggressionInterface_getThis();
 extern "C" void cSSXScriptEngine_ResetNISList(void* self, int i);
 extern "C" void cAI_initAIRiders(void* p);
-void cAI_resolveRace(void* p);
+void cAI_resolveRace(void* p) __asm__("cAI_resolveRace__FPv");
 extern "C" void cAI_initFreeride(void* p);
 extern "C" void cReplay_startRace(void* p);
 extern "C" void cAI_setRaceRankType(void* p, int a);
@@ -1081,7 +1079,7 @@ void cGFEventStartState::loseFocus()
     int mode = beRaceDB->cGameMode;
     if (mode == 0) {
         cAI_initAIRiders(cGameState_mpGame->AI);
-        cAI_resolveRace(cGameState_mpGame->AI);
+        cGameState_mpGame->AI->resolveRace();
     } else {
         cAI_initFreeride(cGameState_mpGame->AI);
         cReplay_startRace(cGameState_mpGame->Replay);

@@ -406,7 +406,6 @@ void cFEStateCredits::onWidgetEvent(cUIThing* item, unsigned int msg)
 INCLUDE_ASM("fe/festatecredits", cFEState_onGainFocus);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList* list);
 int GetHashValue32(char* str);
 extern char str_Menu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -430,7 +429,7 @@ extern sFlowState_865A8 gFlowState;
  */
 void cFEState::onGainFocus(cUIState* pPrevState)
 {
-    void* screen = cList_first((cList*)(&mScreens));
+    void* screen = mScreens.first();
     if (screen != 0) {
         void* menu = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_Menu));
         if (menu != 0) {
@@ -445,7 +444,6 @@ void cFEState::onGainFocus(cUIState* pPrevState)
 INCLUDE_ASM("fe/festatecredits", cFEState_onLoseFocus);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList* list);
 int GetHashValue32(char* str);
 extern char str_Menu[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
@@ -461,7 +459,7 @@ extern sFlowState_865A8 gFlowState;
  */
 void cFEState::onLoseFocus(cUIState*)
 {
-    void* screen = cList_first((cList*)(&mScreens));
+    void* screen = mScreens.first();
     if (screen != 0) {
         cUIMenu* obj = (cUIMenu*)cUIScreen_getObjectByHashName(screen, GetHashValue32(str_Menu));
         if (((void*)obj) != 0) {

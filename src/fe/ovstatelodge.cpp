@@ -35,7 +35,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 
@@ -148,7 +148,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetFrontEndMusicMode(void* self, int a1);
 extern char str_125mountainroom[];
@@ -173,15 +172,15 @@ void cFEStateMountainRoom::onCreateScreen()
     }
     cUIText* textObj1 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Numb_1));
     if (textObj1 != 0) {
-        cUIText_setAsciiString(textObj1, str_1_c);
+        textObj1->setAsciiString(str_1_c);
     }
     cUIText* textObj2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Numb_2));
     if (textObj2 != 0) {
-        cUIText_setAsciiString(textObj2, str_2);
+        textObj2->setAsciiString(str_2);
     }
     cUIText* textObj3 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Numb_3));
     if (textObj3 != 0) {
-        cUIText_setAsciiString(textObj3, str_3);
+        textObj3->setAsciiString(str_3);
     }
     cSSXAudio_SetFrontEndMusicMode(cAudioInterface_bxAudio(), 7);
 }
@@ -214,7 +213,7 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
 // The array-initializer clear (memset) is a void libcall here.
 extern "C" void memset(void* dst, int c, int n);
@@ -475,7 +474,7 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStateMountainRoom_onWidgetEvent);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cUIStateStack_push_MR(void* list, void* item) __asm__("cUIStateStack_push");
 extern char str_kT_HELPViewPass[];
 extern char str_kT_HELPViewTrophies[];
@@ -549,7 +548,7 @@ void cFEStateMountainRoom::onWidgetEvent(cUIThing* w, unsigned int msg)
         }
         cUIText* helpText = mpHelpText;
         helpText->setVisible(1);
-        cUIText_setUnicodeStringByID(mpHelpText, stringId);
+        mpHelpText->setUnicodeStringByID(stringId);
         break;
     }
     }
@@ -771,7 +770,7 @@ extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Constructs the lodge's peak room state (the list of one peak's trophies) for a player.
@@ -836,7 +835,7 @@ INCLUDE_ASM("fe/ovstatelodge", cFEStatePeakRoom_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -1076,7 +1075,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int rider, int a, int b, int c);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_HELPSelectGoal[];
 extern char str_kT_HELP_LockedGoal[];
 
@@ -1104,9 +1103,9 @@ void cFEStatePeakRoom::updateHelpText(int index)
     if (mpHelpText != 0) {
         if (cBERewardInterface_isTrophyOwned(cBE_getInterface_Fv(cBE_getBE(), 13), mUserNum,
                           mCharID, mPeakNum, index) != 0) {
-            cUIText_setUnicodeStringByID(mpHelpText, GetHashValue32(str_kT_HELPSelectGoal));
+            mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPSelectGoal));
         } else {
-            cUIText_setUnicodeStringByID(mpHelpText, GetHashValue32(str_kT_HELP_LockedGoal));
+            mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELP_LockedGoal));
         }
         ((cUIThing*)mpHelpText)->setVisible(1);
     }
@@ -1192,7 +1191,7 @@ extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cFEStateTrophyRoom_loadTextures(void* self);
 
 /**

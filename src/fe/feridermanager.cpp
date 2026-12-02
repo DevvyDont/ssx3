@@ -74,7 +74,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
-int cBEBoltDB_getNumCharBolts(void* db, int g);
+int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" int cBEBoltInterface_buildBoltModelFileName(void* iface, int a1, int a2, void* ent, char* buf);
 extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
 extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
@@ -293,7 +293,6 @@ void cFERider::cancelAllFiles()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_compileModel);
 #ifdef SKIP_ASM
-void cGraphicsMan_InitTextureFiles(void* self, int a1, int a2);
 extern "C" void cGraphicsMan_SetTextureRefs(void* self, int count, void* src);
 extern "C" void cAnimModel_compile(void* self, int a1);
 extern "C" void cRiderAnim_linkToFERider(void* anim, void* rider);
@@ -328,7 +327,7 @@ extern "C" void cAnimModel_transform(void* model, void* pose);
 void cFERider::compileModel()
 {
     mCompiledModel = 1;
-    cGraphicsMan_InitTextureFiles(GrMan, 0, 0);
+    GrMan->InitTextureFiles(0, 0);
     cGraphicsMan_SetTextureRefs(GrMan, mNumTextureRefs, ((char*)&mTextureRefs[0]));
     cAnimModel_compile(mpAnimModel, 1);
     cRiderAnim* anim = new (str_RiderAnim, 0, 0) cRiderAnim;
@@ -949,7 +948,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
-int cBEBoltDB_getNumCharBolts(void* db, int g);
+int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);
 extern "C" void cBoltFileIndexManager_setPartTextureFile(void* self, int bit, int a2, int val);
 extern "C" void cFEBoltFileManager_releaseFile(void* self, int bank, int i);
@@ -1020,7 +1019,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
-int cBEBoltDB_getNumCharBolts(void* db, int g);
+int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" int cBEBoltInterface_buildBoltModelFileName(void* iface, int a1, int a2, void* ent, char* buf);
 extern "C" int cFEBoltFileManager_requestFile(void* mgr, int bank, char* buf, int a3, int a4, int a5);
 extern "C" int cBoltFileIndexManager_getPartTextureFile(void* self, int a1, int a2);

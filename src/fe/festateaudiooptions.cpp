@@ -123,7 +123,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
 extern "C" void cBERewardInterface_setRadioMode(void* iface, int player, int a2, int a3);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_SetRadioMode(void* audio, int a1);
@@ -154,7 +153,7 @@ static inline void showCheck_AOWE(cUIIcon* check, cTextureElement* elem)
 
 static inline void setText_AOWE(cUIText* t, char* str)
 {
-    cUIText_setUnicodeStringByID(t, GetHashValue32(str));
+    t->setUnicodeStringByID(GetHashValue32(str));
 }
 
 static inline void applyMode_AOWE(cFEStateAudioOptions* state)
@@ -322,7 +321,7 @@ extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1)
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int GetHashValue32(char* str);
 extern "C" void MEM_fill(void* p, int c, int n);
 extern "C" int cUITextureBank_getElementByHashname(void* list, int hash);
@@ -463,7 +462,6 @@ INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onDestroyScreen);
 #ifdef SKIP_ASM
 
 int GetHashValue32(char* str);
-void* cUIState_onDestroyScreen(void* self);
 extern "C" void* cUIStateStack_findState(void* self, int id);
 extern char str_hud[];
 
@@ -478,7 +476,8 @@ void cFEStateRequestLine::onDestroyScreen()
             obj->handleEvent(4, 0);
         }
     }
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 

@@ -65,7 +65,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int cBENewPlayerInterface_getLastHub(void* iface, int a1);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_option_0[];
 extern char str_option_1[];
 extern char str_option_2[];
@@ -142,7 +142,7 @@ extern "C" void* cFEStateProfileLoad_cFEStateProfileLoad(void* self, void* engin
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern int gLodgeOptionUnlocked[];
 extern char str_kT_CMNSaveProgress[];
 extern char str_cFEPopupConfirm_b[];
@@ -255,7 +255,7 @@ extern "C" void cUIStateStack_pushCheck(void* list, void* item);
 extern "C" void cUIStateStack_pushSpecial(void* list, void* item, int a2, int a3);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern char str_option_0[];
 extern char str_TransitionOut_b[];
 extern char str_cFEPopupConfirm_b[];
@@ -387,7 +387,8 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int player);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
+    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
 
 /**
@@ -473,11 +474,12 @@ int GetHashValue32(char* str);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex);
+int cBENewPlayerInterface_getRiderCharID(void* self, int riderIndex)
+    __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern char str_Option_1_b[];
 extern char str_Option_2_b[];
 extern char str_Option_3_b[];
@@ -592,9 +594,10 @@ extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int cBERewardInterface_getNumOwnedCheatChars(void* self, int a1, int a2);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int player);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
+    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern int gLodgeOptionUnlocked[];
 extern char str_cKeyboardPopup_b[];
 extern char str_cFEStateCheatCharSelect_b[];

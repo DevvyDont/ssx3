@@ -69,7 +69,7 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_BuyAttributesPrompt[];
 extern char str_kT_OVRCMNBuyAttributesColon_b[];
 extern char str_AttribMenu[];
@@ -201,7 +201,6 @@ void cFEStateBuyAttrib::onPopupEvent(cUIState* sender, unsigned int msg)
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cUIStateBuyPopup_cUIStateBuyPopup(void* mem, void* owner, void* state, int a3);
 extern "C" void cUIStateBuyPopup_initBuyAttributes(void* self, int a1, int a2, int a3);
@@ -257,7 +256,7 @@ void cFEStateBuyAttrib::onWidgetEvent(cUIThing* obj, unsigned int msg)
             cUICustomInterface* mgr = mpEngine->mpCustom;
             void* nextState = mgr->getPrevState((cUIState*)this, obj->mMiscData);
             if (nextState != 0) {
-                int frame = cUIScreen_getFrameByLabel(mpAttribScreen, GetHashValue32(str_TransitionOut_b));
+                int frame = mpAttribScreen->getFrameByLabel(GetHashValue32(str_TransitionOut_b));
                 if (frame != cUIScreen::kNoFrame)
                     cUIScreen_playFrame(mpAttribScreen, frame, 1);
                 cUIStateStack_push(&mpEngine->mStateStack, nextState);
@@ -274,7 +273,7 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onInputAlways);
 // PORT: cUIState_onInputAlways__FPv is called with (self, widget) here; bind the 2-arg form to that symbol.
 void cUIState_onInputAlways_2(void* self, void* w) __asm__("cUIState_onInputAlways__FPv");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-int cBEEconInterface_getAttribCost(void* iface, int level);
+int cBEEconInterface_getAttribCost(void* iface, int level) __asm__("cBEEconInterface_getAttribCost__FPvi");
 extern "C" void cFEStateBuyAttrib_updateTotalCost(cFEStateBuyAttrib* self);
 extern "C" void cFEStateBuyAttrib_updateExperienceDisplay(cFEStateBuyAttrib* self);
 extern char str_AttribMenu[];
@@ -294,7 +293,7 @@ static inline void defaultMsg_4C30(cFEStateBuyAttrib* s, int msg)
 
 static inline void playFrame_4C30(cFEStateBuyAttrib* s, char* name)
 {
-    unsigned short frame = cUIScreen_getFrameByLabel((cUIScreen*)((void*)s->mpAttribScreen), GetHashValue32(name));
+    unsigned short frame = s->mpAttribScreen->getFrameByLabel(GetHashValue32(name));
     if (frame != cUIScreen::kNoFrame)
         cUIScreen_playFrame(((void*)s->mpAttribScreen), frame, 1);
     defaultMsg_4C30(s, 1);
@@ -365,7 +364,6 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateLevels);
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_lvlpct_d[];
 extern char str_pct_d_pct_d_c[];
@@ -393,7 +391,7 @@ void cFEStateBuyAttrib::updateLevels()
         cUIText* levelText = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpAttribScreen), GetHashValue32(name));
         if (levelText != 0) {
             sprintf(text, str_pct_d_pct_d_c, lvl, rem * 2);
-            cUIText_setAsciiString(levelText, text);
+            levelText->setAsciiString(text);
         }
     }
 }
@@ -405,13 +403,12 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateCostPerLevel);
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" const char* getDollarString(int value);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBEEconInterface_getAttribCost(void* iface, int level);
+int cBEEconInterface_getAttribCost(void* iface, int level) __asm__("cBEEconInterface_getAttribCost__FPvi");
 extern char str_costpct_d[];
 struct sVE4FC0 {
     short delta;
@@ -435,7 +432,7 @@ void cFEStateBuyAttrib::updateCostPerLevel()
         sprintf(buf, str_costpct_d, i);
         cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpAttribScreen, GetHashValue32(buf));
         if (text != 0) {
-            cUIText_setAsciiString(text, getDollarString(cBEEconInterface_getAttribCost(iface, *levels - 1)));
+            text->setAsciiString(getDollarString(cBEEconInterface_getAttribCost(iface, *levels - 1)));
             if (*levels >= 11) {
                 text->setVisible(0);
             }
@@ -496,7 +493,6 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateTotalCost);
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" const char* getDollarString(int value);
 extern char str_AttributeCost[];
 
@@ -507,7 +503,7 @@ void cFEStateBuyAttrib::updateTotalCost()
 {
     cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpAttribScreen, GetHashValue32(str_AttributeCost));
     if (text != 0) {
-        cUIText_setAsciiString(text, getDollarString(mTotalCost));
+        text->setAsciiString(getDollarString(mTotalCost));
     }
 }
 #endif
@@ -518,7 +514,6 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_updateBank);
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" const char* getDollarString(int value);
 extern char str_CurrentMoney[];
 
@@ -529,7 +524,7 @@ void cFEStateBuyAttrib::updateBank()
 {
     cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpAttribScreen, GetHashValue32(str_CurrentMoney));
     if (text != 0) {
-        cUIText_setAsciiString(text, getDollarString(mBank));
+        text->setAsciiString(getDollarString(mBank));
     }
 }
 #endif
@@ -795,7 +790,7 @@ extern char str_free_down[];
 
 static inline void playFrame_56C8(cFEStateCareerStats* s, char* name)
 {
-    unsigned short frame = cUIScreen_getFrameByLabel((cUIScreen*)((void*)s->mpScreen), GetHashValue32(name));
+    unsigned short frame = s->mpScreen->getFrameByLabel(GetHashValue32(name));
     if (frame != cUIScreen::kNoFrame)
         cUIScreen_playFrame(((void*)s->mpScreen), frame, 1);
 }
@@ -1033,12 +1028,12 @@ struct cUIText;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 int GetHashValue32(char* str);
-int cBEScoreInterface_getCurrentHighlightLevel(void* score, int idx);
+int cBEScoreInterface_getCurrentHighlightLevel(void* score, int idx)
+    __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
-void cUIText_setAsciiString(cUIText* text, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void MEM_fill(void* dst, int c, int n);
 struct sTrickId;
@@ -1106,7 +1101,7 @@ void cFEStateCareerStats::setupHighlightsList()
         cUIText* textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
         if (textObj != 0) {
             sprintf(trickBuf.str, str_pct_spct_d, cFEStateCareerStats_highlightTextIdTable[level], sub + 1);
-            cUIText_setUnicodeStringByID(textObj, GetHashValue32(trickBuf.str));
+            textObj->setUnicodeStringByID(GetHashValue32(trickBuf.str));
             sprintf(onName, str_checkmarkpct_d, i + 1);
             sprintf(offName, str_checkboxpct_d, i + 1);
             if (sub < cBEScoreInterface_getCurrentHighlightLevel(score, level)) {
@@ -1125,16 +1120,16 @@ void cFEStateCareerStats::setupHighlightsList()
             trickBuf.id.type = cFEStateCareerStats_highlightTrickTypeTable[idx];
             gGenTrickName(trick, (sTrickId*)&trickBuf.id, 100);
             sprintf(text, str_pct_s_Monster_Trick, trick);
-            cUIText_setAsciiString(textObj, text);
+            textObj->setAsciiString(text);
         }
         sprintf(name, str_hlsecpct_da, i + 1);
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
         if (textObj != 0) {
             if (done) {
                 gGenMonsterTrickReqName(trickBuf.str, cFEStateCareerStats_highlightTrickTypeTable[idx], 100);
-                cUIText_setAsciiString(textObj, trickBuf.str);
+                textObj->setAsciiString(trickBuf.str);
             } else {
-                cUIText_setUnicodeStringByID(textObj, GetHashValue32(str_kT_FEUnlockMonsterTrick));
+                textObj->setUnicodeStringByID(GetHashValue32(str_kT_FEUnlockMonsterTrick));
             }
         }
     }
@@ -1152,7 +1147,6 @@ int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* cBENewRaceInterface_getLocationName(void* race, int track);
 extern "C" int cBENewRaceInterface_getPlatinumGoal(void* race, int track, int mode);
@@ -1198,7 +1192,7 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
     char buf[32];
     cUIText* textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_race_medals));
     sprintf(buf, str_pct_d_pct_d_d, self->mTotalOwnedRaceEvent, self->mTotalRaceEvent);
-    cUIText_setAsciiString(textWidget, buf);
+    textWidget->setAsciiString(buf);
     for (int i = 0; i < 5; i++) {
         int idx = i + self->mTopRaceEvent;
         if (idx < self->mTotalRaceEvent) {
@@ -1210,21 +1204,22 @@ void cFEStateCareerStats::setupRacePlatinumMedalsList()
             sprintf(peak, str_race_peakNumpct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(peak));
             sprintf(num, str_pct_d_j, cFEStateCareerStats_racePeakTable[idx] + 1);
-            cUIText_setAsciiString(textWidget, num);
+            textWidget->setAsciiString(num);
             sprintf(track, str_race_trackpct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(track));
             int raceTime;
             if (idx % 3 == 0) {
                 sprintf(text, str_pct_s_Race, cBENewRaceInterface_getLocationName(race, cFEStateCareerStats_raceLocationTable[idx]));
                 raceTime = cBENewRaceInterface_getPlatinumGoal(race, cFEStateCareerStats_raceLocationTable[idx], 4);
-                cUIText_setAsciiString(textWidget, text);
+                textWidget->setAsciiString(text);
             } else {
                 raceTime = cBENewRaceInterface_getPlatinumGoal(race, cFEStateCareerStats_raceLocationTable[idx], 0);
-                cUIText_setAsciiString(textWidget, cBENewRaceInterface_getLocationName(race, cFEStateCareerStats_raceLocationTable[idx]));
+                textWidget->setAsciiString(cBENewRaceInterface_getLocationName(race,
+                        cFEStateCareerStats_raceLocationTable[idx]));
             }
             sprintf(text, str_timepct_d_b, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(text));
-            cUIText_setAsciiString(textWidget, formatMinutesSeconds(raceTime));
+            textWidget->setAsciiString(formatMinutesSeconds(raceTime));
             sprintf(medal, str_race_medalpct_d, i);
             if (self->mbitOwnedRaceMedal & (1 << idx)) {
                 cUIState_showObjSafe(self, medal);
@@ -1260,7 +1255,6 @@ int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* cBENewRaceInterface_getLocationName(void* race, int track);
 extern "C" int cBENewRaceInterface_getPlatinumGoal(void* race, int track, int mode);
@@ -1303,7 +1297,7 @@ void cFEStateCareerStats::setupFSPlatinumMedalsList()
     char buf[32];
     cUIText* hdr = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_fs_medals));
     sprintf(buf, str_pct_d_pct_d_d, self->mTotalOwnedFSEvent, self->mTotalFreestyleEvent);
-    cUIText_setAsciiString(hdr, buf);
+    hdr->setAsciiString(buf);
     cUIText* textWidget;
     for (int i = 0; i < 5; i++) {
         int idx = i + self->mTopFreestyleEvent;
@@ -1318,22 +1312,23 @@ void cFEStateCareerStats::setupFSPlatinumMedalsList()
             sprintf(peak, str_fs_peakNumpct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(peak));
             sprintf(num, str_pct_d_j, level + 1);
-            cUIText_setAsciiString(textWidget, num);
+            textWidget->setAsciiString(num);
             sprintf(track, str_fs_trackpct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(track));
             int eventPoints;
             if (idx % 4 == 0) {
                 sprintf(text, str_pct_s_Jam, cBENewRaceInterface_getLocationName(race, cFEStateCareerStats_freestyleLocationTable[idx]));
-                cUIText_setAsciiString(textWidget, text);
+                textWidget->setAsciiString(text);
                 eventPoints = cBENewRaceInterface_getPlatinumGoal(race, cFEStateCareerStats_freestyleLocationTable[idx], 5);
             } else {
-                cUIText_setAsciiString(textWidget, cBENewRaceInterface_getLocationName(race, cFEStateCareerStats_freestyleLocationTable[idx]));
+                textWidget->setAsciiString(cBENewRaceInterface_getLocationName(race,
+                        cFEStateCareerStats_freestyleLocationTable[idx]));
                 eventPoints = cBENewRaceInterface_getPlatinumGoal(race, cFEStateCareerStats_freestyleLocationTable[idx], cBENewRaceInterface_getLocationDefaultGameEvent(race, cFEStateCareerStats_freestyleLocationTable[idx]));
             }
             sprintf(text, str_pct_d_j, eventPoints);
             sprintf(timeName, str_fs_pointspct_d, i);
             textWidget = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(timeName));
-            cUIText_setAsciiString(textWidget, text);
+            textWidget->setAsciiString(text);
             sprintf(medal, str_fs_medalpct_d, i);
             if (self->mbitOwnedFSMedal & (1 << idx)) {
                 cUIState_showObjSafe(self, medal);
@@ -1364,7 +1359,6 @@ INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_setTextSafe);
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
 
 /**
  * Sets the text of the screen object named @p name when it exists.
@@ -1376,7 +1370,7 @@ void cFEStateCareerStats::setTextSafe(char* name, const char* str)
 {
     cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
     if (text != 0) {
-        cUIText_setAsciiString(text, str);
+        text->setAsciiString(str);
     }
 }
 #endif
@@ -1391,7 +1385,7 @@ extern "C" void* cBE_getBE();
 int GetHashValue32(char* str);
 int cBELibrary_getCharacterID(int);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* cBENewRaceInterface_getLocationName(void* race, int track);
 extern "C" char* fptodp(float v);
@@ -1541,7 +1535,7 @@ void cFEStateCareerStats::setupRidersBest()
         }
     }
     cUIText* title = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_favoriteEvent_label));
-    cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_ovrcmnBestCombo));
+    title->setUnicodeStringByID(GetHashValue32(str_kT_ovrcmnBestCombo));
     if (((sBestEntry_6890*)&best.eventStat[0][0])[4].value > 0) {
         sprintf(buf, str_pct_d_j, ((sBestEntry_6890*)&best.eventStat[0][0])[4].value);
     } else {
@@ -1584,8 +1578,9 @@ extern "C" void* cBE_getBE();
 extern "C" int cBENewPlayerInterface_getHumanRider(void* player, int idx);
 extern "C" int cBERewardInterface_isPeakLocked(void* reward, int id, int n);
 extern "C" int cBENewRaceInterface_getLocationDefaultGameEvent(void* game, int track);
-int cBENewPlayerInterface_getRiderCharID(void* self, int idx);
-int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int mode, int track);
+int cBENewPlayerInterface_getRiderCharID(void* self, int idx) __asm__("cBENewPlayerInterface_getRiderCharID__FPvi");
+int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int mode, int track)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 extern int cFEStateCareerStats_raceLocationTable[];
 extern int cFEStateCareerStats_freestyleLocationTable[];
 

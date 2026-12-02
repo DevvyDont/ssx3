@@ -305,7 +305,7 @@ int cOVState_BIGCHALLENGE_START::onWidgetMenu(cUIMenu* pMenu, unsigned int Event
 INCLUDE_ASM("fe/ovstateenterlodge", cOVState_BIGCHALLENGE_START_onWidgetEvent);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-void cSSXAudio_SetBigChallengeStarting(void* self);
+void cSSXAudio_SetBigChallengeStarting(void* self) __asm__("cSSXAudio_SetBigChallengeStarting__FPv");
 extern "C" void cWScriptMan_startLocalMission(void* self);
 extern "C" void cWScriptMan_cancelLocalMission(void* self);
 extern "C" void cWScriptMan_restartLocalMission(void* self);
@@ -469,7 +469,7 @@ extern "C" void cOVStateManager_triggerOverlay(int id);
 // PORT: cUIStateStack_pop returns the last node; the unit declares it void.
 void* cUIStateStack_pop_r(void* self, int a1) __asm__("cUIStateStack_pop");
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* screen, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern char str_TransitionOut_b[];
 
 /**
@@ -706,7 +706,6 @@ INCLUDE_ASM("fe/ovstateenterlodge", cOVState_TOPTIMES_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
 extern char str_continue[];
 extern char str_kT_CMNContinue_b[];
 extern char str_kT_OVRCMNReturn[];
@@ -731,9 +730,9 @@ void cOVState_TOPTIMES::onWidgetCreate(cUIThing* pWidget)
     int id = w->mHashName;
     if (isHashTOPTIMES(id, str_continue)) {
         if (cOVStateManager_mMiscData == 0) {
-            cUIText_setUnicodeStringByID(w, GetHashValue32(str_kT_CMNContinue_b));
+            w->setUnicodeStringByID(GetHashValue32(str_kT_CMNContinue_b));
         } else {
-            cUIText_setUnicodeStringByID(w, GetHashValue32(str_kT_OVRCMNReturn));
+            w->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNReturn));
         }
         w->mMiscData = 0;
     } else if (isHashTOPTIMES(id, str_saverecords)) {

@@ -113,7 +113,7 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* self, int label);
+int cUIScreen_getFrameByLabel(cUIScreen* self, int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cKeyboardPopup_cKeyboardPopup(void* self, void* engine, void* owner, int a3, int a4);
@@ -293,7 +293,6 @@ INCLUDE_ASM("fe/festateoptions", cFEStateOptions_onPopupEvent);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern char str_reset_text[];
 extern char str_kT_FESaveOptionsQuesPS2[];
 extern char str_111resetopts[];
@@ -322,7 +321,7 @@ void cFEStateOptions::onPopupEvent(cUIState* popup, unsigned int event)
         void* scr = popup->mpScreen;
         cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(scr, GetHashValue32(str_reset_text));
         if (text != 0) {
-            cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_FESaveOptionsQuesPS2));
+            text->setUnicodeStringByID(GetHashValue32(str_kT_FESaveOptionsQuesPS2));
         }
         break;
     }
@@ -425,7 +424,6 @@ extern "C" int cUIListBox_addEntryByStringID_i(void* box, int id, int idx) __asm
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int v);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern char str_19game_opt[];
 extern char str_kT_LANGAmerican[];
 extern char str_kT_LANGFrench[];
@@ -473,7 +471,7 @@ static inline void setText_188F28(cFEStateOptionsGame* self, char** names, int i
 {
     cUIText* t = (cUIText*)find_188F28(self, names, i);
     if (t != 0)
-        cUIText_setUnicodeStringByID(t, GetHashValue32(ids[i]));
+        t->setUnicodeStringByID(GetHashValue32(ids[i]));
 }
 
 /**
@@ -516,12 +514,12 @@ void cFEStateOptionsGame::onCreateScreen()
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 0);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_labelTextIdTable[0]));
+                label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_labelTextIdTable[0]));
         }
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_helpWidgetNameTable, 0);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_helpTextIdTable[0]));
+                label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_helpTextIdTable[0]));
         }
     }
     if (((signed char*)&mLanguageSlot)[1] >= 0) {
@@ -534,12 +532,12 @@ void cFEStateOptionsGame::onCreateScreen()
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 1);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_labelTextIdTable[1]));
+                label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_labelTextIdTable[1]));
         }
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_helpWidgetNameTable, 1);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_helpTextIdTable[1]));
+                label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_helpTextIdTable[1]));
         }
     }
     if (((signed char*)&mLanguageSlot)[2] >= 0) {
@@ -553,12 +551,12 @@ void cFEStateOptionsGame::onCreateScreen()
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 2);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_labelTextIdTable[2]));
+                label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_labelTextIdTable[2]));
         }
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_helpWidgetNameTable, 2);
             if (label != 0)
-                cUIText_setUnicodeStringByID(label, GetHashValue32(cFEStateOptionsGame_helpTextIdTable[2]));
+                label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_helpTextIdTable[2]));
         }
     }
 }
@@ -1298,7 +1296,7 @@ extern "C" void cUIListBox_deleteAllEntries(void* box);
 extern "C" int cUIListBox_getEntryByData(void* self, int key, unsigned char* out);
 extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int v);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-int cSSXAudio_GetCurrentSoundMode(void* snd);
+int cSSXAudio_GetCurrentSoundMode(void* snd) __asm__("cSSXAudio_GetCurrentSoundMode__FPv");
 extern "C" void cSSXAudio_ApplyMusicVolume(void* snd, int v);
 extern "C" void cSSXAudio_SetSFXVolume(void* snd, int v);
 extern "C" void cSSXAudio_ApplySpeechVolume(void* snd, int v);
@@ -1893,7 +1891,6 @@ void cFEStateOptionsController::onCreateScreen()
 INCLUDE_ASM("fe/festateoptions", cFEStateOptionsController_onDestroyScreen);
 #ifdef SKIP_ASM
 extern "C" void cFEStateOptionsController_vibratePad(cFEStateOptionsController* self, int idx, float x, float y);
-void* cUIState_onDestroyScreen(void* self);
 
 /**
  * Sets both controllers' output channels to zero, then destroys the controller-options state's screens.
@@ -1906,7 +1903,8 @@ void cFEStateOptionsController::onDestroyScreen()
 {
     vibratePad(0, 0.0f, 0.0f);
     vibratePad(1, 0.0f, 0.0f);
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 
@@ -2484,7 +2482,7 @@ extern "C" void cBENewPlayerInterface_setPlayerName(void* self, int a1, const ch
 extern "C" void cBE_newProfile(void* self, int c);
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* self, int label);
+int cUIScreen_getFrameByLabel(cUIScreen* self, int label) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern char str_empty_d[];
 extern char str_TransitionOut[];
 
@@ -2660,7 +2658,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
 extern "C" void cUIText_setUnicodeString(void* text, char* str);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_120MCselect[];
@@ -2752,8 +2749,8 @@ void cFEStateOptionsDeviceSelect::onCreateScreen()
         uiObj->setVisible(0);
     }
     cUIText_setUnicodeString(getObj_DD60(this, str_title_Save_Load), title);
-    cUIText_setAsciiString((cUIText*)getObj_DD60(this, str_1percentage), str_empty_d);
-    cUIText_setAsciiString((cUIText*)getObj_DD60(this, str_Memory_card_text), str_empty_d);
+    (getObj_DD60(this, str_1percentage))->setAsciiString(str_empty_d);
+    (getObj_DD60(this, str_Memory_card_text))->setAsciiString(str_empty_d);
     char* slot = getString_DD60(str_kT_MEMEmpty);
     char buf[32];
     for (int i = 1; i < 5; i++) {
@@ -2769,7 +2766,7 @@ void cFEStateOptionsDeviceSelect::onCreateScreen()
             sprintf(buf, str_pct_d_b, i);
             uiObj = getObj_DD60(this, buf);
             uiObj->setVisible(0);
-            cUIText_setAsciiString((cUIText*)uiObj, buf);
+            uiObj->setAsciiString(buf);
         }
     }
 }

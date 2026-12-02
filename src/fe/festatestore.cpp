@@ -21,7 +21,6 @@
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_costVisible);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList* list);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_cost_num[];
@@ -39,7 +38,7 @@ extern char str_have_text[];
  */
 void cFEStateUberTrick::costVisible(int on)
 {
-    void* screen = cList_first((cList*)&mScreens);
+    void* screen = mScreens.first();
     cUIThing* costNum = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_cost_num));
     if (costNum) {
         costNum->setVisible(on);
@@ -63,7 +62,6 @@ void cFEStateUberTrick::costVisible(int on)
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_previewVisible);
 #ifdef SKIP_ASM
 struct cList;
-void* cList_first(cList* list);
 int GetHashValue32(char* str);
 extern char str_btext5[];
 extern char str_ps2sq[];
@@ -81,7 +79,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
  */
 void cFEStateUberTrick::previewVisible(int on)
 {
-    void* screen = cList_first((cList*)&mScreens);
+    void* screen = mScreens.first();
     cUIThing* w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_btext5));
     if (w) {
         w->setVisible(on);
@@ -115,7 +113,7 @@ extern char str_InstBtn2[];
  */
 void cFEStateUberTrick::trickVisible(int on)
 {
-    void* screen = cList_first((cList*)&mScreens);
+    void* screen = mScreens.first();
     cUIThing* w = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_To_Execute_info));
     if (w) {
         w->setVisible(on);
@@ -150,7 +148,7 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onCreateScreen);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 int GetHashValue32(char* str);
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int a1, int a2, int a3);
@@ -234,7 +232,6 @@ void cFEStateUberTrick::onCreateScreen()
 INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onDestroyScreen);
 #ifdef SKIP_ASM
 extern "C" void cFERiderManager_setHumanVisible(void* self, int a1, int a2);
-void* cUIState_onDestroyScreen(void* self);
 
 /**
  * Hides the user's FE rider when the uber-trick screen goes away, then runs cUIState_onDestroyScreen.
@@ -248,7 +245,8 @@ void cFEStateUberTrick::onDestroyScreen()
     if (((char*)mgr) != 0) {
         cFERiderManager_setHumanVisible(&mgr->mRiderManager, mUserNum, 0);
     }
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 
@@ -424,9 +422,9 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount);
 extern "C" int cBEBAGTInterface_clearUberForSale(void* self, int rider, int idx, int bit);
 extern "C" void cFEStateUberTrick_updateTrickMenuEntry(void* self);
@@ -481,7 +479,7 @@ INCLUDE_ASM("fe/festatestore", cFEStateUberTrick_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern char str_mute[];
 extern char str_Mute[];
 extern char str_indy[];
@@ -567,9 +565,9 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cFEStateUberTrick_costVisible(cFEStateUberTrick* self, int on);
 extern "C" void cFEStateUberTrick_trickVisible(cFEStateUberTrick* self, int on);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);

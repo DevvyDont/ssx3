@@ -120,7 +120,6 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cOVStateManager_triggerOverlay(int state);
-int cBERewardInterface_getTotalNumUserAwards(void* self);
 extern "C" void cReplay_startAutoReplay(void* p);
 extern int cOVStateManager_mStatus;
 extern int cOVStateManager_mShowPeakPassOverlay;
@@ -195,7 +194,7 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
                 state = kOVSTATE_TOPTIMES;
             }
         } else {
-            if (cBERewardInterface_getTotalNumUserAwards(rewardIface) > 0 || rewardIface->mLastEventCashReward != 0) {
+            if (rewardIface->getTotalNumUserAwards() > 0 || rewardIface->mLastEventCashReward != 0) {
                 state = kOVSTATE_REWARDS;
             } else {
                 state = cOVStateManager_getResultsOverlay(kind, type);
@@ -1417,7 +1416,7 @@ extern "C" void cOVStateManager_triggerFinishOverlay(void)
 INCLUDE_ASM("fe/ovtemplatedialog", cOVStateManager_gotoNextOverlay);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-void cReplay_stopAutoReplay(void* self);
+void cReplay_stopAutoReplay(void* self) __asm__("cReplay_stopAutoReplay__FPv");
 extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 extern "C" void cGameComm_localDisconnected(void* self, int a1);
 extern "C" void cGame_exit(void* game, int a);
@@ -1451,16 +1450,16 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
     case kOVSTATE_FINAL_STANDINGS:
         switch (cOVStateManager_mMiscData) {
         case 3:
-            cReplay_stopAutoReplay(SSXApp->Game->Replay);
+            SSXApp->Game->Replay->stopAutoReplay();
             cUITemplate_MAP_mMapStyle = 1;
             cOVStateManager_triggerOverlay(kOVSTATE_TRANSPORT);
             break;
         case 1:
-            cReplay_stopAutoReplay(SSXApp->Game->Replay);
+            SSXApp->Game->Replay->stopAutoReplay();
             cGame_setState(SSXApp->Game, kGFSM_NextHeat, 0, 1);
             break;
         case 2:
-            cReplay_stopAutoReplay(SSXApp->Game->Replay);
+            SSXApp->Game->Replay->stopAutoReplay();
             cOVStateManager_mStatus = kOVSTATUS_GOTOMAP;
             break;
         case 4:
@@ -1471,7 +1470,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
             cOVStateManager_triggerOverlay(kOVSTATE_RESTART);
             break;
         case 6:
-            cReplay_stopAutoReplay(SSXApp->Game->Replay);
+            SSXApp->Game->Replay->stopAutoReplay();
             cOVStateManager_triggerOverlay(kOVSTATE_REPLAY);
             cReplay_startReplay(SSXApp->Game->Replay, 0, 0, 0);
             break;
@@ -1497,7 +1496,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
             cOVStateManager_triggerOverlay(kOVSTATE_SAVEOPTIONS);
         } else {
             cBERewardInterface* rewardIface = (cBERewardInterface*)cBE_getInterface_Fv(cBE_getBE(), 13);
-            if (cBERewardInterface_getTotalNumUserAwards(rewardIface) > 0 || rewardIface->mLastEventCashReward != 0) {
+            if (rewardIface->getTotalNumUserAwards() > 0 || rewardIface->mLastEventCashReward != 0) {
                 cOVStateManager_triggerOverlay(kOVSTATE_REWARDS);
             } else {
                 cOVStateManager_triggerOverlay(cOVStateManager_getResultsOverlay(kind, type));
@@ -1516,7 +1515,7 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
     case kOVSTATE_PEAKCHAL_RESULTS:
         switch (cOVStateManager_mMiscData) {
         case 2:
-            cReplay_stopAutoReplay(SSXApp->Game->Replay);
+            SSXApp->Game->Replay->stopAutoReplay();
             cOVStateManager_mStatus = kOVSTATUS_GOTOMAP;
             break;
         case 5:
@@ -1566,7 +1565,7 @@ extern "C" void cOVStateManager_update(void)
         break;
     case kOVSTATUS_EXIT:
         cOVStateManager_mStatus = kOVSTATUS_IDLE;
-        cReplay_stopAutoReplay(((void*)((SSXApp)->Game)->Replay));
+        SSXApp->Game->Replay->stopAutoReplay();
         (((SSXApp)->Game)->mCurrentState)->mOverlayDone = 1;
         if (((char*)st) != 0 && ((SSXApp)->Game)->mCurrentStateID == kGFSM_PreEvent) {
             if (st->mOVID == kOVSTATE_HEAT_PREEVENT) {
@@ -1645,7 +1644,7 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Simple_onCreateScreen);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cOVTemplate_Simple_optionLabelTable[2];
@@ -1777,34 +1776,34 @@ void cOVTemplate_Dialog::onCreateScreen()
     cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_title_quit));
     switch ((unsigned int)mDialogType) {
     case cOVTemplate_Dialog::kDialogQuit: {
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNQuitGame));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNQuitGame));
         cUIThing* quitChallengeTitle = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_title_quitchallenge));
         quitChallengeTitle->setVisible(0);
         break;
     }
     case cOVTemplate_Dialog::kDialogRestart:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNRestartEvent));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNRestartEvent));
         break;
     case cOVTemplate_Dialog::kDialogQuitChallenge:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNQuitChal));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNQuitChal));
         break;
     case cOVTemplate_Dialog::kDialogRestartChallenge:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNRestartChal));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNRestartChal));
         break;
     case cOVTemplate_Dialog::kDialogQuitCompetition:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_CMNQuitEventQues));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_CMNQuitEventQues));
         break;
     case cOVTemplate_Dialog::kDialogGiveUp:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_CMNGiveUp));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_CMNGiveUp));
         break;
     case cOVTemplate_Dialog::kDialogSavePrompt: {
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_CMNSaveBeforeQuit));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_CMNSaveBeforeQuit));
         cUIThing* quitChallengeTitle = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_title_quitchallenge));
         quitChallengeTitle->setVisible(0);
         break;
     }
     default:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_OVRCMNQuitComp));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNQuitComp));
         break;
     }
 }
@@ -1870,12 +1869,13 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVTemplate_Dialog_onWidgetEvent);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
+unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label)
+    __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern "C" void cGame_exit(void* game, int toFrontEnd);
 extern "C" void cGame_restart(void* self);
-void cReplay_stopAutoReplay(void* self);
+void cReplay_stopAutoReplay(void* self) __asm__("cReplay_stopAutoReplay__FPv");
 extern "C" void cRider_quitEvent(char* self);
 extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 extern "C" void cGameModeMan_initGameMode(void* self, int mode);
@@ -1889,7 +1889,7 @@ extern "C" void cAI_initFreeride(void* self);
 extern "C" void cRider_putAtStartpoint(void* self, int a1, int a2);
 extern "C" void cRider_cleanupAfterPutAt(void* self, int notify);
 extern "C" void cGame_partialRestart(void* self);
-void cGameModeMan_restorePreviousHeat(void* self);
+void cGameModeMan_restorePreviousHeat(void* self) __asm__("cGameModeMan_restorePreviousHeat__FPv");
 extern "C" void cGameComm_localDisconnected(void* self, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern int cOVStateManager_mIsPauseDialog;
@@ -2085,7 +2085,8 @@ INCLUDE_ASM("fe/ovtemplatedialog", cOVState_QUIT_onUpdate);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
+unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label)
+    __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cOVState_onUpdate(void* self);
 extern "C" void cUIStateStack_pop(void* self, int a1);
@@ -2107,7 +2108,7 @@ void cOVState_QUIT::onUpdate()
     if (gameComm != 0) {
         int ok = gameComm->mPauseTimeout == 0 || gameComm->mOverlayTimeout == 0;
         if (ok) {
-            int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut_b));
+            int frame = mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut_b));
             if (frame != cUIScreen::kNoFrame) {
                 cUIScreen_playFrame(mpScreen, frame, 1);
             }

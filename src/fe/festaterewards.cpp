@@ -139,7 +139,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onInputBegin);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void cUIStateStack_push(void* self, void* a1);
 extern char str_TransitionOut[];
 
@@ -196,7 +195,7 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
                 }
             }
         }
-        cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut)), 1);
+        cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut)), 1);
         cUICustomInterface* mgr = mpEngine->mpCustom;
         void* backState = mgr->getPrevState((cUIState*)this, mStoreNum >= 0);
         cUIStateStack_push(&mpEngine->mStateStack, backState);
@@ -295,8 +294,8 @@ bool cFEStateRewardGalleryBase::onInputBegin(cUIInput* in)
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_onWidgetCreate);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_helptext[];
@@ -371,11 +370,11 @@ void cFEStateRewardGalleryBase::onWidgetCreate(cUIThing* w)
     } else if (hash == GetHashValue32(str_max_rewards)) {
         mpTotalRewards = (cUIText*)w;
         sprintf(buf, str_pct_d_b, mNumTotalRewards);
-        cUIText_setAsciiString(mpTotalRewards, buf);
+        mpTotalRewards->setAsciiString(buf);
     } else if (hash == GetHashValue32(str_num_rewards)) {
         mpNumRewards = (cUIText*)w;
         sprintf(buf, str_pct_d_b, mNumUnlockedRewards);
-        cUIText_setAsciiString(mpNumRewards, buf);
+        mpNumRewards->setAsciiString(buf);
     } else if (hash == GetHashValue32(str_slash)) {
         cUIText_setAsciiString((cUIText*)w, str_slash_d);
     } else if (hash == GetHashValue32(str_Menu0000)) {
@@ -928,7 +927,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateHelpText);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_129HELPSelectCheatChar[];
 extern char str_kT_129HELPBuyInPeak1[];
 extern char str_kT_129HELPBuyInPeak2[];
@@ -940,7 +939,7 @@ extern char str_kT_129HELPSaveCashItem[];
 
 static inline void setHelp_0648(char* self, char* key)
 {
-    cUIText_setUnicodeStringByID(*(cUIText**)(self + 0x900), GetHashValue32(key));
+    (*(cUIText**)(self + 0x900))->setUnicodeStringByID(GetHashValue32(key));
 }
 
 /**
@@ -1121,7 +1120,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updatePageNumber);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 extern char str_kT_OVRCMNPageOf[];
@@ -1163,7 +1162,7 @@ void cFEStateRewardGalleryBase::updatePageNumber()
             return;
         }
     }
-    cUIText_setAsciiString(mpPageNumberText, str_empty_d);
+    mpPageNumberText->setAsciiString(str_empty_d);
 }
 #endif
 
@@ -1171,7 +1170,7 @@ void cFEStateRewardGalleryBase::updatePageNumber()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateRewardInfo);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
 extern char str_empty_d[];
 
@@ -1189,25 +1188,25 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
     cUIIcon* grid = mpSelected;
     if (((char*)grid) == 0) {
         if (mpRewardNameText != 0)
-            cUIText_setAsciiString(mpRewardNameText, str_empty_d);
+            mpRewardNameText->setAsciiString(str_empty_d);
         if (mpRewardCostText != 0)
-            cUIText_setAsciiString(mpRewardCostText, str_empty_d);
+            mpRewardCostText->setAsciiString(str_empty_d);
         return;
     }
     int idx = mFirstVisibleRow * mMaxRewardColumns + grid->mMiscData;
     void* item = (void*)getReward(idx);
     if (mpRewardNameText != 0) {
-        cUIText_setAsciiString(mpRewardNameText, getRewardName(item));
+        mpRewardNameText->setAsciiString(getRewardName(item));
     }
     if (mpRewardCostText != 0) {
         int price = getRewardCost(item);
         if (price > 0) {
             if (isRewardOwned(idx) == 0) {
-                cUIText_setAsciiString(mpRewardCostText, getDollarString(price));
+                mpRewardCostText->setAsciiString(getDollarString(price));
                 return;
             }
         }
-        cUIText_setAsciiString(mpRewardCostText, str_empty_d);
+        mpRewardCostText->setAsciiString(str_empty_d);
     }
 }
 #endif
@@ -1216,7 +1215,7 @@ void cFEStateRewardGalleryBase::updateRewardInfo()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateAvailableCash);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
 
 /**
@@ -1225,7 +1224,7 @@ extern "C" const char* getDollarString(int amount);
 void cFEStateRewardGalleryBase::updateAvailableCash()
 {
     if (mpAvailableCashText != 0) {
-        cUIText_setAsciiString(mpAvailableCashText, getDollarString(mMoney));
+        mpAvailableCashText->setAsciiString(getDollarString(mMoney));
     }
 }
 #endif
@@ -1234,7 +1233,7 @@ void cFEStateRewardGalleryBase::updateAvailableCash()
 INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryBase_updateCounter);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_pct_d_b[];
 
@@ -1250,11 +1249,11 @@ void cFEStateRewardGalleryBase::updateCounter()
     char buf[32];
     if (mpTotalRewards != 0) {
         sprintf(buf, str_pct_d_b, mNumUnlockedRewards);
-        cUIText_setAsciiString(mpTotalRewards, buf);
+        mpTotalRewards->setAsciiString(buf);
     }
     if (mpNumRewards != 0) {
         sprintf(buf, str_pct_d_b, mNumTotalRewards);
-        cUIText_setAsciiString(mpNumRewards, buf);
+        mpNumRewards->setAsciiString(buf);
     }
 }
 #endif
@@ -1415,7 +1414,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryPosters_allocRewards);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumPosters(void* self);
+int cBERewardInterface_getTotalNumPosters(void* self) __asm__("cBERewardInterface_getTotalNumPosters__FPv");
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
@@ -1535,7 +1534,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryTradingCards_allocRewards)
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumTradingCards(void* self);
+int cBERewardInterface_getTotalNumTradingCards(void* self) __asm__("cBERewardInterface_getTotalNumTradingCards__FPv");
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
@@ -1656,7 +1655,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryConceptArts_allocRewards);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumConceptArts(void* self);
+int cBERewardInterface_getTotalNumConceptArts(void* self) __asm__("cBERewardInterface_getTotalNumConceptArts__FPv");
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
@@ -1775,7 +1774,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryVideos_allocRewards);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumVideos(void* self);
+int cBERewardInterface_getTotalNumVideos(void* self) __asm__("cBERewardInterface_getTotalNumVideos__FPv");
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
@@ -1894,7 +1893,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryToys_allocRewards);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumToys(void* self);
+int cBERewardInterface_getTotalNumToys(void* self) __asm__("cBERewardInterface_getTotalNumToys__FPv");
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
@@ -1968,7 +1967,7 @@ INCLUDE_ASM("fe/festaterewards", cFEStateRewardGalleryCheatChars_allocRewards);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBERewardInterface_getTotalNumCheatChars(void* self);
+int cBERewardInterface_getTotalNumCheatChars(void* self) __asm__("cBERewardInterface_getTotalNumCheatChars__FPv");
 extern "C" cBERewardDB* cBERewardInterface_getDB();
 
 /**
@@ -2044,7 +2043,8 @@ extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1)
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int player);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int player)
+    __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Constructs the reward preview state (vtable cFEStatePreviewReward_vtbl, state id 0x30) for a user.
@@ -2321,7 +2321,6 @@ INCLUDE_ASM("fe/festaterewards", cFEStatePreviewReward_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern char str_TransitionOut[];
@@ -2355,7 +2354,7 @@ bool cFEStatePreviewReward::onInputBegin(cUIInput* obj)
             bitmap->setVisible(0);
         }
     }
-    cUIScreen_playFrame(mpScreen, cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut)), 1);
+    cUIScreen_playFrame(mpScreen, mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut)), 1);
     cUIStateStack_pop(&mpEngine->mStateStack, 1);
     return true;
     }

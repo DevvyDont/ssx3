@@ -477,9 +477,11 @@ INCLUDE_ASM("fe/festatenethelppopup", AccountDetailsMenu_AccountDetailsMenu);
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
+void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
+cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
+    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
+    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
 extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
 extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
@@ -541,9 +543,11 @@ INCLUDE_ASM("fe/festatenethelppopup", AccountDetailsMenu_AccountDetailsMenu1);
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
+void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
+cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
+    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
+    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 extern "C" void* cTextMenuItem_cTextMenuItem(void* self, void* a1, const char* name);
 extern "C" void* cCommandMenuItem_cCommandMenuItem2(void* self, int a1, void* a2, int a3);
 extern "C" void* cPopMenuItem_cPopMenuItem(void* self, void* text);
@@ -603,9 +607,11 @@ INCLUDE_ASM("fe/festatenethelppopup", AccountMenu_AccountMenu);
 #ifdef SKIP_ASM
 struct cNullMenuItem;
 struct cSpaceMenuItem;
-void* cMenu_cMenu(void* self);
-cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text);
-cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text);
+void* cMenu_cMenu(void* self) __asm__("cMenu_cMenu__FPv");
+cNullMenuItem* cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* text)
+    __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
+cSpaceMenuItem* cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* text)
+    __asm__("cSpaceMenuItem_cSpaceMenuItem__FP14cSpaceMenuItemPv");
 extern "C" void* cSubMenuItem_cSubMenuItem(void* self, void* a1, void* a2);
 extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self, void* a1, void* a2);
 extern "C" void* AccountDetailsMenu_AccountDetailsMenu1(AccountDetailsMenu* self, void* a1, void* a2);

@@ -26,10 +26,9 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 // PORT: several callees are declared with other parameter types elsewhere; bind local views by asm label
 extern "C" void cBraggingRightsMenu_setConfirmed_2DB0(void* panel, int on) __asm__("cBraggingRightsMenu_setConfirmed");
-void cBraggingRightsMenu_setEnableFlag(void* panel, int mask);
 extern "C" void cBraggingRightsMenu_setEnableItem_2DB0(void* panel, void* screen) __asm__("cBraggingRightsMenu_setEnableItem");
 extern "C" int cFEStateBraggingRights_getBEData(cFEStateBraggingRights* self, int player, int which);
 extern "C" unsigned char cUIListBox_addEntryByStringID_2DB0(void* box, int id, int idx) __asm__("cUIListBox_addEntryByStringID");
@@ -146,8 +145,8 @@ void cFEStateBraggingRights::onCreateScreen()
     }
     for (int i = 0; i < n; i++)
         mask |= 1 << i;
-    cBraggingRightsMenu_setEnableFlag(firstPanel, mask);
-    cBraggingRightsMenu_setEnableFlag(secondPanel, mask);
+    firstPanel->setEnableFlag(mask);
+    secondPanel->setEnableFlag(mask);
     cBraggingRightsMenu_setEnableItem_2DB0(firstPanel, ((void*)mpScreen));
     cBraggingRightsMenu_setEnableItem_2DB0(secondPanel, ((void*)mpScreen));
     sStr2_2DB0 name = *(sStr2_2DB0*)str_1_c;
@@ -254,7 +253,6 @@ void cFEStateBraggingRights::onRender2D()
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onUpdate);
 #ifdef SKIP_ASM
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "vtable.h"
 
@@ -328,7 +326,7 @@ void cFEStateBraggingRights::onUpdate()
                 if (panelIdx != 0)
                     label[0] = '2';
                 cUIMenu_setSelectedByIndex_3338(*(void**)((char*)this + panelIdx * 0x34 + 0x6D0), 0);
-                int frame = cUIScreen_getFrameByLabel((cUIScreen*)mpScreen, GetHashValue32(label));
+                int frame = mpScreen->getFrameByLabel(GetHashValue32(label));
                 if (frame != cUIScreen::kNoFrame)
                     cUIScreen_playFrame(mpScreen, frame, 1);
                 if (isNet_2DB0())
@@ -345,7 +343,6 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_onGainFocus);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_wait_1[];
 extern char str_wait_2[];
@@ -378,12 +375,12 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
     }
     cUIState_onGainFocus_v(this);
     if (mMenuCtrl[0].mbConfirmed != 0 && mMenuCtrl[1].mbConfirmed == 0) {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_wait_1));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_1));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
     } else if (get6F8_3568(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_wait_2));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_2));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -401,7 +398,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* s);
+void cUIText_setAsciiString(cUIText* text, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int a1);
 extern "C" const char* cBECharacterInterface_getShortName(void* iface, int a1);
 extern char str_1Menu[];
@@ -490,7 +487,7 @@ extern "C" void cSetupMan_lockBragging(void* snd);
 extern "C" void cSetupMan_sendBraggingRule(void* snd, int slot, int value);
 extern "C" void* cFEStateNet_createPopup(void* self);
 extern "C" void cFEStateNet_showPopup(void* self, void* popup);
-void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
+void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
 extern "C" void cFEStateNet_onWidgetEvent(void* self, void* widget);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern char str_kT_POPUPCMNCancelChallenge[];
@@ -591,9 +588,6 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
 INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_fillHelpPopup);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-void cFEStateNetHelpPopup_setOption(void* self, int i, int a, int b);
-void cFEStateNetHelpPopup_setNumHelpOptions(void* self, int val);
-void cFEStateNetHelpPopup_setDescription(void* self, int i, int value);
 extern char str_kT_HELP65BraggingRights[];
 extern char str_kT_HELP65BraggingRightsMessage[];
 extern char str_kT_HELP65BraggingRightsMessage2[];
@@ -613,14 +607,14 @@ extern char str_kT_HELP65Cancel[];
  */
 void cFEStateBraggingRights::fillHelpPopup(cFEStateNetHelpPopup* popup)
 {
-    cFEStateNetHelpPopup_setNumHelpOptions(popup, 4);
+    popup->setNumHelpOptions(4);
     popup->muiScreenName = GetHashValue32(str_kT_HELP65BraggingRights);
-    cFEStateNetHelpPopup_setDescription(popup, 0, GetHashValue32(str_kT_HELP65BraggingRightsMessage));
-    cFEStateNetHelpPopup_setDescription(popup, 1, GetHashValue32(str_kT_HELP65BraggingRightsMessage2));
-    cFEStateNetHelpPopup_setOption(popup, 0, GetHashValue32(str_kT_HELPCmnToggleHighlight), 4);
-    cFEStateNetHelpPopup_setOption(popup, 1, GetHashValue32(str_kT_HELPCmnChangeHighlight), 3);
-    cFEStateNetHelpPopup_setOption(popup, 2, GetHashValue32(str_kT_HELP65Confirm), 0);
-    cFEStateNetHelpPopup_setOption(popup, 3, GetHashValue32(str_kT_HELP65Cancel), 1);
+    popup->setDescription(0, GetHashValue32(str_kT_HELP65BraggingRightsMessage));
+    popup->setDescription(1, GetHashValue32(str_kT_HELP65BraggingRightsMessage2));
+    popup->setOption(0, GetHashValue32(str_kT_HELPCmnToggleHighlight), 4);
+    popup->setOption(1, GetHashValue32(str_kT_HELPCmnChangeHighlight), 3);
+    popup->setOption(2, GetHashValue32(str_kT_HELP65Confirm), 0);
+    popup->setOption(3, GetHashValue32(str_kT_HELP65Cancel), 1);
 }
 #endif
 
@@ -764,7 +758,6 @@ INCLUDE_ASM("fe/festatebigradio", cFEStateBraggingRights_updateConfirmedState);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern char str_wait_1[];
 extern char str_wait_2[];
@@ -779,12 +772,12 @@ static inline int get6F8_4080(void* p) { return *(int*)((char*)p + 0x6F8); }
 void cFEStateBraggingRights::updateConfirmedState()
 {
     if (mMenuCtrl[0].mbConfirmed != 0 && mMenuCtrl[1].mbConfirmed == 0) {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_wait_1));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_1));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
     } else if (get6F8_4080(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_wait_2));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_2));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -947,8 +940,8 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         cBraggingRightsMenu_setConfirmed_41B0(&(((&mMenuCtrl[0])))[data->panel], 0);
         cBraggingRightsMenu_setEnableItem_41B0(&(((&mMenuCtrl[0])))[data->panel], mpScreen);
         cUIMenu_setSelectedByIndex_41B0(((void*)(((&mMenuCtrl[0])))[data->panel].mpPlayerMenu), 0);
-        int frame = data->panel == 0 ? cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_11))
-                                     : cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_21));
+        int frame = data->panel == 0 ? mpScreen->getFrameByLabel(GetHashValue32(str_11))
+                                     : mpScreen->getFrameByLabel(GetHashValue32(str_21));
         if (frame == cUIScreen::kNoFrame) {
             break;
         }

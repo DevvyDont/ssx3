@@ -432,7 +432,7 @@ INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackCardsChecked);
 extern cFEStateMemCard* cFEStateMemCard_mInstance_K1871A8 __asm__("cFEStateMemCard_mInstance");
 extern int cFEStateMemCard_mStage;
 extern "C" void* cSSXApp_getMCManager(void* p);
-void cMCOverlayManager_selectDevice(void* mp, int a);
+void cMCOverlayManager_selectDevice(void* mp, int a) __asm__("cMCOverlayManager_selectDevice__FPvi");
 extern "C" void cMCOverlayManager_setSelectedDevice(void* mp);
 extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
 
@@ -520,11 +520,11 @@ void cFEStateMemCard::terminateFreeSpaceCheck()
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     int flags = mCard1MissingSavedFileTypeFlags;
     if (!(flags & 2)) {
-        cMCOverlayManager_selectDevice(mp, 0);
+        mp->selectDevice(0);
         cMCOverlayManager_setSelectedDevice(mp);
         cFEStateMemCard_startSettingsRead();
     } else if (!(flags & 1)) {
-        cMCOverlayManager_selectDevice(mp, 0);
+        mp->selectDevice(0);
         cMCOverlayManager_setSelectedDevice(mp);
         cFEStateMemCard_startProfileRead();
     } else {

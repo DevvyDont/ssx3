@@ -1335,7 +1335,6 @@ extern "C" void clearRadarCourseData(void)
 INCLUDE_ASM("fe/ovstatetrophy", updateRadarRider);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-float cRider_getDistanceLeft(void* rider);
 extern "C" float getRadarRiderLateralPos(int i);
 
 
@@ -1359,7 +1358,7 @@ extern "C" void updateRadarRider(int i)
     cAI* race = SSXApp->Game->AI;
     if (i >= race->NumberOfRidersAllocated)
         return;
-    float travelled = course->mCourseLength - cRider_getDistanceLeft(race->Riders[i]);
+    float travelled = course->mCourseLength - (race->Riders[i])->getDistanceLeft();
     if (cHUDRadar_riderSlots[i].mReset == 0)
     {
         float prev = cHUDRadar_riderSlots[i].mDistance;
@@ -1480,7 +1479,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIScreen_playFrame(void* screen, int a1, int a2);
-void cUIText_setAsciiString(cUIText* text, const char* s);
 extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" void cUITextScroll_setInputMap(void* self, int a1);
 extern char str_282ReadPrivateMessage_b[];
@@ -1516,7 +1514,7 @@ void cOVState_PRIVATEMESSAGE::onCreateScreen()
     {
         fromText->setVisible(1);
         cBE_getInterface_Fv(SSXApp->BE, 7);
-        cUIText_setAsciiString(fromText, cBENetworkInterface_networkOpt.strOpponentName);
+        fromText->setAsciiString(cBENetworkInterface_networkOpt.strOpponentName);
     }
     cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementSlider_b));
     scrollBar->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;

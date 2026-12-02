@@ -74,7 +74,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
 extern "C" void cFERider_setVisible(void* self, int a1);
-void* cUIState_onDestroyScreen(void* self);
 
 /**
  * Destroys the character-select screen; off game path 0 it first resets the user's front-end rider.
@@ -89,7 +88,8 @@ void cFEStateCharSelect::onDestroyScreen()
     if (((char*)mgr) != 0 && cBENewRaceInterface_newRace.cGamePath != 0) {
         cFERider_setVisible(cFERiderManager_getHuman1(&mgr->mRiderManager, mUserNum), 0);
     }
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 
@@ -99,7 +99,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainTransition);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" void cFEStateCharSelect_updateWidget(void* self, int index, signed char charID);
 
 /**
@@ -128,7 +128,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onGainFocus);
 int GetHashValue32(char* str);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
@@ -276,8 +276,8 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cBECharacterInterface_getShortNameByCharacter(void* self, int player, int index);
 extern signed char cFEStateCharSelect_characterOrder[];
 extern char str_names_menu[];
@@ -520,7 +520,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int cBEStatInterface_getHumanSpeed(void* iface, int a, int b);
 extern "C" int cBEStatInterface_getHumanAccel(void* iface, int a, int b);
 extern "C" int cBEStatInterface_getHumanTrick(void* iface, int a, int b);
@@ -888,7 +888,7 @@ void cFEStateCheatCharSelect::onWidgetCreate(cUIThing* pWidget)
 INCLUDE_ASM("fe/festatecharselect", cFEStateCheatCharSelect_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");

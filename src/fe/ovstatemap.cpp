@@ -113,7 +113,7 @@ extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cOVState_MAP_showIndicators(cOVState_MAP* self);
 extern char kMAPCOLOR_REGULAR[];
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" int cBEMissionInterface_getNumberSessionsOnTrack(void* iface, int id);
 extern "C" void sprintf2(void* buf, const char* fmt, void* str, int n);
@@ -470,8 +470,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 int cBELibrary_getCharacterID(int);
 extern "C" int cBEEconInterface_getMoney(void* self, int a, int b);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
@@ -543,22 +542,22 @@ void cOVState_MAP::setupPopup()
         sprintf(buf, str_pct_d_f, id);
         cUIText* label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_P1_CashAvailable));
         if (label != 0) {
-            cUIText_setAsciiString(label, buf);
+            label->setAsciiString(buf);
         }
         sprintf(buf, str_pct_d_f, 500);
         label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_P1_SessionCost));
         if (label != 0) {
-            cUIText_setAsciiString(label, buf);
+            label->setAsciiString(buf);
         }
         label = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_P1_ExtraText));
         if (label != 0) {
-            cUIText_setUnicodeStringByID(label, GetHashValue32(str_kT_OVRCMNSessArea));
+            label->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNSessArea));
         }
         cUIState_hideObjSafe(((char*)this), str_ConfirmMenu_No_x);
         cUIText* confirmYes = (cUIText*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_Yes));
         cUIMenu* confirmNo = (cUIMenu*)cUIScreen_getObjectByHashName(mpMapScreen, GetHashValue32(str_ConfirmMenu_No));
         if (confirmYes != 0) {
-            cUIText_setUnicodeStringByID(confirmYes, GetHashValue32(str_kT_CMNYes_b));
+            confirmYes->setUnicodeStringByID(GetHashValue32(str_kT_CMNYes_b));
         }
         if (confirmNo != 0) {
             confirmNo->setVisible(1);
@@ -611,7 +610,6 @@ struct tMapVector3 : t3Vector {
 
 
 struct cFEAsyncManager;
-int cFEAsyncManager_GetFileStatus(cFEAsyncManager* self, int index);
 extern "C" void cOVState_onUpdate(void* self);
 
 /**
@@ -646,7 +644,7 @@ void cOVState_MAP::onUpdate()
         mpMap->setVisible(0);
     }
     cFEAsyncManager* am = SSXApp->mFEAsyncManager;
-    if (cFEAsyncManager_GetFileStatus(am, mFEAsyncMapFileIndex) == kFileLoaded && mMapTextureSet == 0) {
+    if (am->GetFileStatus(mFEAsyncMapFileIndex) == kFileLoaded && mMapTextureSet == 0) {
         cUIIcon* feObj = mpMap;
         if (feObj != 0) {
             int data = am->fileList[mFEAsyncMapFileIndex].texID;
@@ -734,7 +732,6 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPlayerIndicator);
 #ifdef SKIP_ASM
 struct cList;
 struct cListNode;
-void cList_addToEnd(cList* list, cListNode* node);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEMissionInterface_getPictureDBRecord(tBEPictureDB* out, void* iface, int id);
 extern "C" void* cUIThing_cUIThing(void* self, void* parent, int a2);
@@ -791,7 +788,7 @@ void cOVState_MAP::setupPlayerIndicator()
     self->mpPlayerIcon->setVisible(0);
     cUIThing* indicatorData = self->mpPlayerIcon;
     indicatorData->mAttr.mLayer = 13;
-    cList_addToEnd(&self->mpMapScreen->mRootGroup.mList, self->mpPlayerIcon);
+    self->mpMapScreen->mRootGroup.mList.addToEnd(self->mpPlayerIcon);
 }
 #endif
 
@@ -877,7 +874,7 @@ void cOVState_MAP::setupLocalSessionList()
         self->mpSessionIcons[i]->setVisible(0);
         cUIThing* da = self->mpSessionIcons[i];
         da->mAttr.mLayer = 11;
-        cList_addToEnd(&self->mpMapScreen->mRootGroup.mList, self->mpSessionIcons[i]);
+        self->mpMapScreen->mRootGroup.mList.addToEnd(self->mpSessionIcons[i]);
 
         self->mpSessionHighlights[i] =
             (cUIIcon*)new (str_Map_Indicator_Highlight, 0x20000000, 0) cUIIcon_9970(self->mpMapScreen);
@@ -889,7 +886,7 @@ void cOVState_MAP::setupLocalSessionList()
         self->mpSessionHighlights[i]->setVisible(0);
         cUIThing* db = self->mpSessionHighlights[i];
         db->mAttr.mLayer = 12;
-        cList_addToEnd(&self->mpMapScreen->mRootGroup.mList, self->mpSessionHighlights[i]);
+        self->mpMapScreen->mRootGroup.mList.addToEnd(self->mpSessionHighlights[i]);
         }
     }
 }
@@ -1100,7 +1097,6 @@ extern char str_hud_b[];
 extern "C" void cCutSceneTransitionMan_ForceToCutSceneMode(void* self);
 extern "C" cUIState* cUIStateStack_findState(void* list, int hash);
 extern "C" void cOVStateManager_removePDATemplate();
-void* cUIState_onDestroyScreen(void* self);
 
 /**
  * Common overlay tear-down: restores cut-scene TV mode, tells the HUD, removes the PDA template.
@@ -1124,7 +1120,8 @@ void cOVState::onDestroyScreen()
     if (mRemovePDA != 0) {
         cOVStateManager_removePDATemplate();
     }
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 

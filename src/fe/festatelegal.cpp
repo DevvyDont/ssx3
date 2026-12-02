@@ -35,7 +35,6 @@ INCLUDE_ASM("fe/festatelegal", cFEStateLegal_onUpdate);
 int GetHashValue32(char* str);
 extern char str_TransitionOut[];
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" void cUIState_onUpdate(void* self);
 extern "C" void cUIStateStack_pop(void* list, int a1);
@@ -47,7 +46,7 @@ void cFEStateLegal::onUpdate()
 {
     cUIState_onUpdate(this);
     if (++mDisplayTicks == cFEStateLegal::kDisplayTicks) {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_TransitionOut));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -67,12 +66,12 @@ extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void lowercaseString(char* s);
 extern "C" int cBERewardInterface_buyCheatChar(void* iface, int a, int i, int item, int b);
 extern "C" int cBEEconInterface_getPeakPass(void* iface, int a, int i, int item, int b);
-int cBERewardInterface_getTotalNumSongs(void* iface);
-int cBERewardInterface_getTotalNumPosters(void* iface);
-int cBERewardInterface_getTotalNumTradingCards(void* iface);
-int cBERewardInterface_getTotalNumConceptArts(void* iface);
-int cBERewardInterface_getTotalNumToys(void* iface);
-int cBERewardInterface_getTotalNumVideos(void* iface);
+int cBERewardInterface_getTotalNumSongs(void* iface) __asm__("cBERewardInterface_getTotalNumSongs__FPv");
+int cBERewardInterface_getTotalNumPosters(void* iface) __asm__("cBERewardInterface_getTotalNumPosters__FPv");
+int cBERewardInterface_getTotalNumTradingCards(void* iface) __asm__("cBERewardInterface_getTotalNumTradingCards__FPv");
+int cBERewardInterface_getTotalNumConceptArts(void* iface) __asm__("cBERewardInterface_getTotalNumConceptArts__FPv");
+int cBERewardInterface_getTotalNumToys(void* iface) __asm__("cBERewardInterface_getTotalNumToys__FPv");
+int cBERewardInterface_getTotalNumVideos(void* iface) __asm__("cBERewardInterface_getTotalNumVideos__FPv");
 extern "C" int cBERewardInterface_buySong(void* iface, int a, int i, int j, int b);
 extern "C" void cBERewardInterface_setPlayList(void* iface, int a, int i, int64_t mask);
 extern "C" int cBERewardInterface_buyPoster(void* iface, int a, int i, int j, int b);
@@ -83,7 +82,7 @@ extern "C" int cBERewardInterface_buyToy(void* iface, int a, int i, int j, int b
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" char* cBEBoltDB_getCharBolts(void* db, int type);
-int cBEBoltDB_getNumCharBolts(void* db, int type);
+int cBEBoltDB_getNumCharBolts(void* db, int type) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" int cBEBoltDB_isBoltAncestor(void* db, char* item, int id);
 extern "C" void cBECharProfileDB_setBoltBought(void* prof, int id, int on);

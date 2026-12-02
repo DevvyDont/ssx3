@@ -33,7 +33,7 @@ extern "C" void* cUIState_cUIState(void* self);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 int cBELibrary_getRiderIndex(int index);
 int GetHashValue32(char* str);
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
@@ -296,7 +296,6 @@ void cFEStateCharEquip::onCreateScreen()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onDestroyScreen);
 #ifdef SKIP_ASM
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
-void* cUIState_onDestroyScreen(void* self);
 
 /**
  * Takes the user's FE rider off the draw layers (mDrawLayer = -1), then destroys the screens like the base state.
@@ -310,7 +309,8 @@ void cFEStateCharEquip::onDestroyScreen()
         cFERider* feRider = cFERiderManager_getHuman1(&mgr->mRiderManager, mUserNum);
         *(unsigned int*)&feRider->mDrawLayer = 0xFFFFFFFF;
     }
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
 }
 #endif
 
@@ -582,7 +582,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_onUpdate);
 #ifdef SKIP_ASM
 struct cList;
 int GetHashValue32(char* str);
-void* cList_first(cList* list);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIState_onUpdate(void* self);
 extern "C" bool cFEBoltFileManager_isFileLoaded(cFEBoltFileManager* self, int a1, int a2);
@@ -610,7 +609,7 @@ void cFEStateCharEquip::onUpdate()
         mIconsLoaded = 1;
         this->updatePreview();
     }
-    void* screen = cList_first((cList*)(&mScreens));
+    void* screen = mScreens.first();
     cUIThing* obj = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_loading_text));
     if (obj != 0) {
         cFERider* feRider = cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, mUserNum);
@@ -961,7 +960,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_initInventoryPreview)
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern char str_kT_CMNEquipGear[];
 
 
@@ -975,7 +973,7 @@ extern char str_kT_CMNEquipGear[];
 void cFEStateCharEquip::initInventoryPreview()
 {
     if (mpTitleText != 0) {
-        cUIText_setUnicodeStringByID(mpTitleText, GetHashValue32(str_kT_CMNEquipGear));
+        mpTitleText->setUnicodeStringByID(GetHashValue32(str_kT_CMNEquipGear));
     }
     cUIThing* widget = mpMoneyGroup;
     if (((char*)widget) != 0) {
@@ -999,7 +997,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_initStorePreview);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern char str_kT_CMNBuyGear[];
 
 
@@ -1012,7 +1009,7 @@ extern char str_kT_CMNBuyGear[];
 void cFEStateCharEquip::initStorePreview()
 {
     if (mpTitleText != 0) {
-        cUIText_setUnicodeStringByID(mpTitleText, GetHashValue32(str_kT_CMNBuyGear));
+        mpTitleText->setUnicodeStringByID(GetHashValue32(str_kT_CMNBuyGear));
     }
     cUIThing* widget = mpSmallIconPreviewGroup;
     if (((char*)widget) != 0) {
@@ -1035,7 +1032,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_switchEquipMode);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern "C" void MEM_fill(void* dst, unsigned int value, int size);
 extern "C" void cFEStateCharEquip_updateHeading(cFEStateCharEquip* self, int id);
 extern "C" void cFEStateCharEquip_buildItemList(void* self, int id);
@@ -1063,13 +1059,13 @@ void cFEStateCharEquip::switchEquipMode()
         mEquipMode = 0;
         initInventoryPreview();
         if (mpButtonHelpText != 0) {
-            cUIText_setUnicodeStringByID(mpButtonHelpText, GetHashValue32(str_kT_CMNBuyGear));
+            mpButtonHelpText->setUnicodeStringByID(GetHashValue32(str_kT_CMNBuyGear));
         }
     } else {
         mEquipMode = 1;
         initStorePreview();
         if (mpButtonHelpText != 0) {
-            cUIText_setUnicodeStringByID(mpButtonHelpText, GetHashValue32(str_kT_CMNEquipGear));
+            mpButtonHelpText->setUnicodeStringByID(GetHashValue32(str_kT_CMNEquipGear));
         }
     }
     mCurrentStackPos = 0;
@@ -1242,7 +1238,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHelpText);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
@@ -1272,7 +1267,7 @@ static inline tBEProfileBolt* getEntry_A798(cBECharProfileDB* db, int id)
 
 static inline void setText_A798(cFEStateCharEquip* self, char* s)
 {
-    cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(s));
+    self->mpHelpText->setUnicodeStringByID(GetHashValue32(s));
 }
 
 /**
@@ -1410,7 +1405,6 @@ void cFEStateCharEquip::updateInventoryPreview()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateStorePreview);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
 // getDollarString formats a dollar amount (its definition in fe/messagecenter takes the amount as a void*).
 extern "C" const char* getDollarString(int dollars);
 
@@ -1445,7 +1439,7 @@ void cFEStateCharEquip::updateStorePreview()
             int price = item->price;
             if (price > 0)
                 price *= 10;
-            cUIText_setAsciiString(mpCost, getDollarString(price));
+            mpCost->setAsciiString(getDollarString(price));
             mpCost->setVisible(1);
         }
     }
@@ -1874,7 +1868,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_redrawRows);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" int cFEStateCharEquip_drawInventoryRows(cFEStateCharEquip* self);
 extern "C" int cFEStateCharEquip_drawStoreRows(cFEStateCharEquip* self);
@@ -1923,7 +1916,7 @@ void cFEStateCharEquip::redrawRows(int reset, int select)
     if (n == 0) {
         mpBoltNameWidgets[0]->setVisible(1);
         mpBoltNameWidgets[0]->setColour(*(const tARGB*)kColourEnabled);
-        cUIText_setUnicodeStringByID(mpBoltNameWidgets[0], GetHashValue32(str_kT_FEEmpty));
+        mpBoltNameWidgets[0]->setUnicodeStringByID(GetHashValue32(str_kT_FEEmpty));
         mpMenu->mScrollItemNum = 1;
         mpMenu->mScrollItemOffset = 0;
         visibleRow = 0;
@@ -2006,9 +1999,9 @@ void cFEStateCharEquip::drawInventoryRow(int i)
     }
     if (text) {
         if (item->flags & 0x20)
-            cUIText_setUnicodeStringByID(text, GetHashValue32(item->name));
+            text->setUnicodeStringByID(GetHashValue32(item->name));
         else
-            cUIText_setAsciiString(text, item->name);
+            text->setAsciiString(item->name);
         text->setVisible(1);
     }
     if (icon) {
@@ -2028,8 +2021,6 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_drawStoreRow);
 #ifdef SKIP_ASM
 struct cUIText;
 int GetHashValue32(char* str);
-void cUIText_setAsciiString(cUIText* self, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 
 /**
  * Draws store row @p i: the item's name and a green (mpGreenDollarSignElem) or red (mpRedDollarSignElem) dollar sign
@@ -2062,9 +2053,9 @@ void cFEStateCharEquip::drawStoreRow(int i)
     }
     if (text != 0) {
         if (item->flags & 0x20)
-            cUIText_setUnicodeStringByID(text, GetHashValue32(item->name));
+            text->setUnicodeStringByID(GetHashValue32(item->name));
         else
-            cUIText_setAsciiString(text, item->name);
+            text->setAsciiString(item->name);
         text->setVisible(1);
     }
     if (icon != 0) {
@@ -2083,7 +2074,6 @@ void cFEStateCharEquip::drawStoreRow(int i)
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateBankWidget);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
 
 /**
  * Shows the money (+0xC0) in the bank text (+0x64) through getDollarString.
@@ -2091,7 +2081,7 @@ void cUIText_setAsciiString(cUIText* self, const char* str);
 void cFEStateCharEquip::updateBankWidget()
 {
     if (mpBank != 0) {
-        cUIText_setAsciiString(mpBank, getDollarString(mMoneyAvailable));
+        mpBank->setAsciiString(getDollarString(mMoneyAvailable));
     }
 }
 #endif
@@ -2100,7 +2090,6 @@ void cFEStateCharEquip::updateBankWidget()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHeading);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 // PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
@@ -2130,10 +2119,10 @@ void cFEStateCharEquip::updateHeading(int id)
 {
     if (mpHeading != 0) {
         if (id == kBolt_None) {
-            cUIText_setUnicodeStringByID(mpHeading, GetHashValue32(str_kT_FECategories));
+            mpHeading->setUnicodeStringByID(GetHashValue32(str_kT_FECategories));
         } else {
             tBEBoltDef* entry = findEntryK19BBE0((cBEBoltDB*)cBEBoltInterface_getBoltDB_noarg(), mCharID, id);
-            cUIText_setUnicodeStringByID(mpHeading, GetHashValue32(entry->name));
+            mpHeading->setUnicodeStringByID(GetHashValue32(entry->name));
         }
     }
 }

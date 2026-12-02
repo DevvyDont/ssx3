@@ -19,7 +19,7 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int USTR_length(unsigned short* s);
 void cMemMan_free(void* p);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, int n);
@@ -128,7 +128,7 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         }
     } else if (hash == GetHashValue32(str_you_have_answer)) {
         mpCash = (cUIText*)w;
-        cUIText_setAsciiString(mpCash, getDollarString(mMoney));
+        mpCash->setAsciiString(getDollarString(mMoney));
         if (mInStore == 0) {
             show_6F98(w, 0);
         }
@@ -494,7 +494,7 @@ void cFEStateRequestLine::updatePlayList()
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updatePlayListSongTitles);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void* cFEStateRequestLine_getSongTitle(cFEStateRequestLine* self, int i);
 
 /**
@@ -511,8 +511,7 @@ void cFEStateRequestLine::updatePlayListSongTitles()
         if (idx < requestLine->mNumSongs) {
             int id = requestLine->mSongOrder[idx];
             requestLine->mpSongTitles[i]->setVisible(1);
-            cUIText_setAsciiString(requestLine->mpSongTitles[i],
-                                   (const char*)getSongTitle(id));
+            (requestLine->mpSongTitles[i])->setAsciiString((const char*)getSongTitle(id));
         } else {
             requestLine->mpSongTitles[i]->setVisible(0);
         }
@@ -723,7 +722,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_HELPAudio1SongMin[];
 extern char str_kT_HELPAUDIOAddRem[];
 extern char str_kT_HELPAUDIOAvailBuy[];
@@ -761,22 +760,22 @@ void cFEStateRequestLine::updateHelpText(int idx)
         ulong bit = (ulong)1 << idx;
         int only = (self->mPlaylist & ~bit) == 0;
         if (only) {
-            cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_HELPAudio1SongMin));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAudio1SongMin));
         } else {
-            cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_HELPAUDIOAddRem));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAUDIOAddRem));
         }
     } else if (self->mInStore != 0) {
         if (self->mMoney >= self->getSongCost(idx) || countSel_001981F8(self) < 6) {
-            cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_HELPAUDIOAvailBuy));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPAUDIOAvailBuy));
         } else {
-            cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_16SaveMoreCarsh));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_16SaveMoreCarsh));
         }
     } else {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         if (cBENewRaceInterface_newRace.cGamePath == 0) {
-            cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_FAQRADIOBA));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_FAQRADIOBA));
         } else {
-            cUIText_setUnicodeStringByID(self->mpHelpText, GetHashValue32(str_kT_CMNHELPBuySongCTM));
+            self->mpHelpText->setUnicodeStringByID(GetHashValue32(str_kT_CMNHELPBuySongCTM));
         }
     }
 }
@@ -788,8 +787,8 @@ INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateButtonsText);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 int cFEStateRequestLine_getSongCost_UBT(void* self, int idx) __asm__("cFEStateRequestLine_getSongCost__FPv");
 extern char str_sp[];
 extern char str_kT_BTNRemSong[];
@@ -900,7 +899,7 @@ void cFEStateRequestLine::updateButtonsText(int idx)
 INCLUDE_ASM("fe/messagecenter", cFEStateRequestLine_updateCash);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" const char* getDollarString(int amount);
 
 /**
@@ -909,7 +908,7 @@ extern "C" const char* getDollarString(int amount);
 void cFEStateRequestLine::updateCash()
 {
     if (mpCash != 0) {
-        cUIText_setAsciiString(mpCash, getDollarString(mMoney));
+        mpCash->setAsciiString(getDollarString(mMoney));
     }
 }
 #endif
@@ -956,8 +955,8 @@ void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __a
 extern "C" void* cFEStateRequestLine_getSongArtist(cFEStateRequestLine* self, int i);
 extern "C" const char* getDollarString(int amount);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_OVRCMNSongBy[];
 extern char str_kT_OVRCMNFree[];
 extern char str_disconnected_from_serverErrorString[];
@@ -995,7 +994,7 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
     }
     ulong mask = self->mOwnedSong;
     if ((int)((mask >> idx) & 1)) {
-        cUIText_setAsciiString(self->mpCost, str_empty_d);
+        self->mpCost->setAsciiString(str_empty_d);
         self->mpCostText->setVisible(0);
         return;
     }
@@ -1004,12 +1003,12 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
         n += (int)((mask >> j) & 1);
     }
     if (n < 6) {
-        cUIText_setUnicodeStringByID(self->mpCost, GetHashValue32(str_kT_OVRCMNFree));
+        self->mpCost->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNFree));
         if (self->mInStore) {
             self->mpCostText->setVisible(1);
         }
     } else {
-        cUIText_setAsciiString(self->mpCost, getDollarString(self->getSongCost(idx)));
+        self->mpCost->setAsciiString(getDollarString(self->getSongCost(idx)));
         if (self->mInStore) {
             self->mpCostText->setVisible(1);
         }

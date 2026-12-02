@@ -285,7 +285,8 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBELibrary_getCharacterID(int);
-int cBERewardInterface_getTrackMedal(void* self, int player, int charID, int mode, int track);
+int cBERewardInterface_getTrackMedal(void* self, int player, int charID, int mode, int track)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 // PORT: the unit declares cBENewPlayerInterface_isEventLocked as returning int; its result is negated as a bool here.
 bool cBENewPlayerInterface_isEventLocked_b(void* iface, int player, int charID, int x) __asm__("cBENewPlayerInterface_isEventLocked");
 
@@ -410,7 +411,7 @@ extern "C" unsigned short* strcpy3_enus(unsigned short* dst, const char* s) __as
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern "C" unsigned short* getPeakChallengeEventName(int kind);
 extern "C" void cUIText_setUnicodeString_enus(void* text, unsigned short* s) __asm__("cUIText_setUnicodeString");
-void cUIText_setAsciiString(cUIText* text, const char* s);
+void cUIText_setAsciiString(cUIText* text, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" char* strcpy(char* d, const char* s);
 extern char str_Peak3[];
 extern char str_Peak2[];
@@ -531,10 +532,9 @@ void cUITemplate_MAP::setupMenus()
                     cUITemplate_MAP_setWidgetUnHiliteColor_enus(self, menuObj, self->mbLocationUnlocked[peak][mode][j]);
                 if (hasEvent(goal.location)) {
                     if (goal.useLocationAsLabel == true) {
-                        cUIText_setAsciiString((cUIText*)menuObj,
-                                               cBENewRaceInterface_getLocationName_enus(iface, goal.location));
+                        menuObj->setAsciiString(cBENewRaceInterface_getLocationName_enus(iface, goal.location));
                     } else if (strcmp(goal.labelName, str_empty_e)) {
-                        cUIText_setAsciiString((cUIText*)menuObj, goal.labelName);
+                        menuObj->setAsciiString(goal.labelName);
                     } else if (goal.gameEvent == kGAMEEVENT_RIVALTIME) {
                         unsigned short text[200];
                         unsigned short wfmt[24];
@@ -594,7 +594,7 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupPeakUnlock);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 extern "C" int cBENewPlayerInterface_isPeakLocked(void* self, int a, int b, int peak);
 extern "C" int cBENewPlayerInterface_isPeakLocked1(void* self, int rider, int peak);
 
@@ -747,7 +747,6 @@ extern "C" void* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-int cFEAsyncManager_GetFileStatus(cFEAsyncManager* self, int index);
 extern char str_peak1outline[];
 extern char str_peak2outline[];
 extern char str_peak3outline[];
@@ -807,7 +806,7 @@ void cUITemplate_MAP::onUpdate()
             cUIState_hideObjSafe(mpUIState, buf);
     }
     cFEAsyncManager* mgr = SSXApp->mFEAsyncManager;
-    if (cFEAsyncManager_GetFileStatus(mgr, mFEAsyncMapFileIndex) == kFileLoaded && mMapTextureSet == 0) {
+    if (mgr->GetFileStatus(mFEAsyncMapFileIndex) == kFileLoaded && mMapTextureSet == 0) {
         cUIIcon* pic = mpMap;
         if (pic != 0) {
             int tex = mgr->fileList[mFEAsyncMapFileIndex].texID;
@@ -828,7 +827,7 @@ extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cUITemplate_MAP_setupLocationInfo(void* self);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern int cUITemplate_MAP_mMapState;
 extern int cUITemplate_MAP_mSelectedEvent;
 extern int cUITemplate_MAP_mPeak;
@@ -880,7 +879,7 @@ void cUITemplate_MAP::setupLayout()
     cUIText* title = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_SubTitle));
     switch (cUITemplate_MAP_mMapState) {
     case cUITemplate_MAP::kMAPSTATE_SELECTPEAK: {
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_240SelectPeak));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_240SelectPeak));
         cUIState_showObjSafe(mpUIState, str_SelectPeak);
         cUIState_hideObjSafe(mpUIState, str_SP_Info);
         cUIState_hideObjSafe(mpUIState, str_SelectPeakGoal);
@@ -914,7 +913,7 @@ void cUITemplate_MAP::setupLayout()
     }
     case cUITemplate_MAP::kMAPSTATE_SELECTGOAL: {
         int state = 0;
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_FESelPeakGoal));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_FESelPeakGoal));
         cUIState_hideObjSafe(mpUIState, str_SelectPeak);
         cUIState_showObjSafe(mpUIState, str_SelectPeakGoal);
         cUIState_hideObjSafe(mpUIState, str_SelectEvent);
@@ -968,13 +967,13 @@ void cUITemplate_MAP::setupLayout()
     case cUITemplate_MAP::kMAPSTATE_SELECTLOCATION:
         if (cUITemplate_MAP_mSelectedEvent == cUITemplate_MAP::kMAPEVENT_RACE) {
             cUIState_hideObjSafe(mpUIState, str_Locks);
-            cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_FESelRaceEvent));
+            title->setUnicodeStringByID(GetHashValue32(str_kT_FESelRaceEvent));
         } else if (cUITemplate_MAP_mSelectedEvent == cUITemplate_MAP::kMAPEVENT_FREESTYLE) {
             cUIState_hideObjSafe(mpUIState, str_Locks);
-            cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_FESelFSEvent));
+            title->setUnicodeStringByID(GetHashValue32(str_kT_FESelFSEvent));
         } else {
             cUIState_hideObjSafe(mpUIState, str_Locks);
-            cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_FESelFREvent));
+            title->setUnicodeStringByID(GetHashValue32(str_kT_FESelFREvent));
         }
         cUIState_hideObjSafe(mpUIState, str_SelectPeak);
         cUIState_hideObjSafe(mpUIState, str_SelectPeakGoal);
@@ -1198,7 +1197,7 @@ extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_kT_BTNOK_b[];
 extern char str_ConfirmMenu_Yes[];
 extern char str_ConfirmMenu_No[];
@@ -1235,10 +1234,10 @@ void cUITemplate_MAP::setupPopup()
             cUIText* popupText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_P2_TransportNow));
             if (cUITemplate_MAP_mMapState == cUITemplate_MAP::kMAPSTATE_SELECTPEAK) {
                 if (popupText != 0)
-                    cUIText_setUnicodeStringByID(popupText, GetHashValue32(str_kT_OVRCMNGoPeakNow));
+                    popupText->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNGoPeakNow));
             } else {
                 if (popupText != 0)
-                    cUIText_setUnicodeStringByID(popupText, GetHashValue32(str_kT_MAPTransArea));
+                    popupText->setUnicodeStringByID(GetHashValue32(str_kT_MAPTransArea));
             }
         }
         cUIState_hideObjSafe(mpUIState, str_ConfirmMenu_No_x);
@@ -1247,7 +1246,7 @@ void cUITemplate_MAP::setupPopup()
             (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ConfirmMenu_No));
         if (mPopupType == kMAPPOPUP_TRANSPORT_NOMONEY) {
             if (title != 0)
-                cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_BTNOK_b));
+                title->setUnicodeStringByID(GetHashValue32(str_kT_BTNOK_b));
             if (confirmNo != 0) {
                 confirmNo->setVisible(0);
                 confirmNo->setStatic(1);
@@ -1255,7 +1254,7 @@ void cUITemplate_MAP::setupPopup()
             cUIState_hideObjSafe(mpUIState, str_ConfirmMenu_No);
         } else {
             if (title != 0)
-                cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_CMNYes_b));
+                title->setUnicodeStringByID(GetHashValue32(str_kT_CMNYes_b));
             if (confirmNo != 0) {
                 confirmNo->setVisible(1);
                 confirmNo->setStatic(0);
@@ -1275,7 +1274,7 @@ INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setShowInfo);
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" void* cUIScreen_getObjectByHashName(void* self, int hash);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_maptab_text[];
 extern char str_kT_BTNShowMap[];
 extern char str_kT_BTNShowInfo[];
@@ -1291,9 +1290,9 @@ void cUITemplate_MAP::setShowInfo(int show)
     *(int*)this = show;
     cUIText* infoText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_maptab_text));
     if (*(int*)this != 0) {
-        cUIText_setUnicodeStringByID(infoText, GetHashValue32(str_kT_BTNShowMap));
+        infoText->setUnicodeStringByID(GetHashValue32(str_kT_BTNShowMap));
     } else {
-        cUIText_setUnicodeStringByID(infoText, GetHashValue32(str_kT_BTNShowInfo));
+        infoText->setUnicodeStringByID(GetHashValue32(str_kT_BTNShowInfo));
     }
 }
 #endif
@@ -1356,7 +1355,7 @@ extern char str_HelpText[];
 
 int cBELibrary_getCharacterID(int);
 
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 extern char str_SubTitle_Info[] __asm__("str_SubTitle");
 extern char str_SP_PeakList_Info[] __asm__("str_SP_PeakList");
@@ -1378,7 +1377,8 @@ extern char str_SE_Info_Info[] __asm__("str_SE_Info");
 extern char str_Locks_Info[] __asm__("str_Locks");
 
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int a, int b, int c, int i);
-int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int kind, int track);
+int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int kind, int track)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString_Info(void* text, unsigned short* s) __asm__("cUIText_setUnicodeString");
 extern "C" int cBEMissionInterface_getNumberCompletedMissionsOnPeak(void* self, int peak);
@@ -1387,10 +1387,11 @@ extern "C" int cBEMissionInterface_getTotalCollectForPeak(void* self, int peak);
 extern "C" int cBEMissionInterface_getCurrentCollectForPeak(void* self, int rider, int peak);
 extern "C" int cBERewardInterface_getChallengesMedalTarget(void* self, int peak, int tier);
 extern "C" int cBERewardInterface_getCollectibleMedalTarget(void* self, int peak, int tier);
-int cBERewardInterface_getEarningsTarget(void* self, int peak);
+int cBERewardInterface_getEarningsTarget(void* self, int peak) __asm__("cBERewardInterface_getEarningsTarget__FPvi");
 extern "C" int cBEEconInterface_getTotalMoneyEarned1(void* self, int rider);
-int cBEScoreInterface_getCurrentHighlightLevel(void* self, int i);
-void cUIText_setAsciiString(cUIText* text, const char* str);
+int cBEScoreInterface_getCurrentHighlightLevel(void* self, int i)
+    __asm__("cBEScoreInterface_getCurrentHighlightLevel__FPvi");
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern char str_SP_PeakList_Art[], str_phl[], str_peaklistcheck0[], str_peaklist_emptybox0[], str_lock0[], str_peaklist_checkpct_d[], str_Mountain[];
 extern char str_lockpct_d[], str_peaklist_emptyboxpct_d[], str_kT_FEChoosePeakSelMode[], str_kT_MAPHELPOnPeak[], str_kT_10HELPUnlockPeak2[], str_kT_MAPHELPLockedPeak2_b[], str_kT_10HELPUnlockPeak3[];
 extern char str_kT_MAPHELPLockedPeak3_b[], D_00470BE0[], D_00470BF8[], D_00470C10[], D_00470C20[], D_00470C30[], str_SP_Freestylecheck[];
@@ -1524,7 +1525,7 @@ void cUITemplate_MAP::setupPeakInfo()
         char buf[32];
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470C10));
         sprintf(buf, str_pct_d_pct_d_d_Info, found, cnt);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (found >= cnt)
             cUIState_showObjSafe(((void*)self->mpUIState), D_00470C20);
         else
@@ -1537,7 +1538,7 @@ void cUITemplate_MAP::setupPeakInfo()
         }
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470C30));
         sprintf(buf, str_pct_d_5, found2);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (found2 >= 5)
             cUIState_showObjSafe(((void*)self->mpUIState), str_SP_Freestylecheck);
         else
@@ -1549,7 +1550,7 @@ void cUITemplate_MAP::setupPeakInfo()
             medals++;
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470C60));
         sprintf(buf, str_pct_d_2, medals);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (medals >= 2)
             cUIState_showObjSafe(((void*)self->mpUIState), D_00470C70);
         else
@@ -1558,7 +1559,7 @@ void cUITemplate_MAP::setupPeakInfo()
         int ok = cBERewardInterface_getEarningsTarget(rew, peak) < money;
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470C88));
         sprintf(buf, str_pct_d_1, ok);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (ok > 0)
             cUIState_showObjSafe(((void*)self->mpUIState), D_00470C98);
         else
@@ -1568,7 +1569,7 @@ void cUITemplate_MAP::setupPeakInfo()
         cUIState_showObjSafe(((void*)self->mpUIState), str_SP_GameInfo);
         cUIState_hideObjSafe(((void*)self->mpUIState), str_SP_Info_Info);
         cUIText* textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470CB0));
-        cUIText_setUnicodeStringByID(textObj, GetHashValue32(D_00470CC8));
+        textObj->setUnicodeStringByID(GetHashValue32(D_00470CC8));
         for (int p = 0; p < 3; p++) {
             int cnt = 4;
             if (p == kPEAK_3)
@@ -1593,7 +1594,7 @@ void cUITemplate_MAP::setupPeakInfo()
         char buf[32];
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_SP_GameStat1));
         sprintf(buf, str_pct_d_14, done);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (done >= 14)
             cUIState_showObjSafe(((void*)self->mpUIState), D_00470CE8);
         else
@@ -1625,13 +1626,13 @@ void cUITemplate_MAP::setupPeakInfo()
         if (cBERewardInterface_getTrackMedal(rew, 0, ch, kGAMEEVENT_POINTS_PEAK3, kLOCATION_EBC3) != kMEDAL_NONE)
             gold++;
         sprintf(buf, str_pct_d_12, gold);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (gold >= 12)
             cUIState_showObjSafe(((void*)self->mpUIState), D_00470D10);
         else
             cUIState_hideObjSafe(((void*)self->mpUIState), D_00470D10);
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470D28));
-        cUIText_setUnicodeStringByID(textObj, GetHashValue32(D_00470D40));
+        textObj->setUnicodeStringByID(GetHashValue32(D_00470D40));
         int cur = 0;
         int tot = 0;
         for (int p = 0; p < 3; p++) {
@@ -1640,7 +1641,7 @@ void cUITemplate_MAP::setupPeakInfo()
         }
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470D58));
         sprintf(buf, str_pct_d_pct_d_d_Info, cur, tot);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (cur >= tot)
             cUIState_showObjSafe(((void*)self->mpUIState), str_SP_GameStat3check);
         else
@@ -1653,13 +1654,13 @@ void cUITemplate_MAP::setupPeakInfo()
         }
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470D80));
         sprintf(buf, str_pct_d_pct_d_d_Info, col, colTot);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
         if (col >= colTot)
             cUIState_showObjSafe(((void*)self->mpUIState), D_00470D90);
         else
             cUIState_hideObjSafe(((void*)self->mpUIState), D_00470D90);
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(D_00470DA8));
-        cUIText_setUnicodeStringByID(textObj, GetHashValue32(D_00470DC0));
+        textObj->setUnicodeStringByID(GetHashValue32(D_00470DC0));
         int hl = 0;
         for (int p = 0; p < 8; p++)
             hl += cBEScoreInterface_getCurrentHighlightLevel(score, p);
@@ -1678,7 +1679,7 @@ void cUITemplate_MAP::setupPeakInfo()
         }
         textObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_SP_GameComplete));
         sprintf(buf, str_pct_dpct_pct, pctInt);
-        cUIText_setAsciiString(textObj, buf);
+        textObj->setAsciiString(buf);
     }
 }
 #endif
@@ -1788,7 +1789,7 @@ extern char str_HelpText[];
 
 int cBELibrary_getCharacterID(int);
 
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
+void cUIText_setUnicodeStringByID(cUIText* t, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 extern char str_SubTitle_oals[] __asm__("str_SubTitle");
 extern char str_SP_PeakList_oals[] __asm__("str_SP_PeakList");
@@ -1805,7 +1806,8 @@ extern "C" int cUITemplate_MAP_getMedalStr_oals(void* self, int peak) __asm__("c
 extern "C" void cUITemplate_MAP_showEventPath_oals(void* tmpl, char* name) __asm__("cUITemplate_MAP_showEventPath");
 extern "C" int strcmp(const char*, const char*);
 extern "C" int cBERewardInterface_isTrophyOwned(void* self, int a, int b, int c, int i);
-int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int kind, int track);
+int cBERewardInterface_getTrackMedal(void* self, int a, int charID, int kind, int track)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 extern "C" const char* cBENewRaceInterface_getLocationName_oals(void* iface, int id) __asm__("cBENewRaceInterface_getLocationName");
 extern "C" unsigned short* strcpy3_oals(unsigned short* dst, const char* s) __asm__("strcpy3");
 extern "C" unsigned short* strcpy1_oals(unsigned short* dst, const unsigned short* src) __asm__("strcpy1");
@@ -1819,7 +1821,7 @@ extern "C" int cBEMissionInterface_getTotalCollectForPeak(void* self, int peak);
 extern "C" int cBEMissionInterface_getCurrentCollectForPeak(void* self, int rider, int peak);
 extern "C" int cBERewardInterface_getChallengesMedalTarget(void* self, int peak, int tier);
 extern "C" int cBERewardInterface_getCollectibleMedalTarget(void* self, int peak, int tier);
-int cBERewardInterface_getEarningsTarget(void* self, int peak);
+int cBERewardInterface_getEarningsTarget(void* self, int peak) __asm__("cBERewardInterface_getEarningsTarget__FPvi");
 extern "C" int cBEEconInterface_getTotalMoneyEarned1(void* self, int rider);
 extern "C" const char* getDollarString(int value);
 extern char str_pct_s_pct_s_l[];
@@ -1867,11 +1869,11 @@ void cUITemplate_MAP::setupPeakGoals()
     }
     cUIText* name = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_PEAKno));
     if (cUITemplate_MAP_mPeak == kPEAK_1) {
-        cUIText_setUnicodeStringByID(name, GetHashValue32(str_kT_Peak1name_c));
+        name->setUnicodeStringByID(GetHashValue32(str_kT_Peak1name_c));
     } else if (cUITemplate_MAP_mPeak == kPEAK_2) {
-        cUIText_setUnicodeStringByID(name, GetHashValue32(str_kT_Peak2name_c));
+        name->setUnicodeStringByID(GetHashValue32(str_kT_Peak2name_c));
     } else {
-        cUIText_setUnicodeStringByID(name, GetHashValue32(str_kT_Peak3name_b));
+        name->setUnicodeStringByID(GetHashValue32(str_kT_Peak3name_b));
     }
     cUIThing* widget;
     unsigned char goalGroup = 0;
@@ -1901,7 +1903,7 @@ void cUITemplate_MAP::setupPeakGoals()
     cUIState_hideObjSafe(mpUIState, str_peakgoal_check1);
     cUIState_hideObjSafe(mpUIState, str_peakgoal_check0);
     if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP) {
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_FEChooseModeSelEvent));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_FEChooseModeSelEvent));
         return;
     }
     if (cBERewardInterface_isTrophyOwned(rew, 0, ch, cUITemplate_MAP_mPeak, 0))
@@ -1915,7 +1917,7 @@ void cUITemplate_MAP::setupPeakGoals()
     switch (goalGroup) {
     case cUITemplate_MAP::kMAPEVENT_RACE: {
         int cnt = 4;
-        cUIText_setUnicodeStringByID(title, GetHashValue32(D_00470F70));
+        title->setUnicodeStringByID(GetHashValue32(D_00470F70));
         widget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(D_00470F90));
         sprintf1(wbuf, Loc_5098(D_00470FA8), cUITemplate_MAP_mPeak + 1);
         cUIText_setUnicodeString_oals(widget, wbuf);
@@ -1981,7 +1983,7 @@ void cUITemplate_MAP::setupPeakGoals()
     }
     case cUITemplate_MAP::kMAPEVENT_FREESTYLE: {
         int done = 0;
-        cUIText_setUnicodeStringByID(title, GetHashValue32(D_004710B8));
+        title->setUnicodeStringByID(GetHashValue32(D_004710B8));
         widget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(D_00470F90));
         sprintf1(wbuf, Loc_5098(D_004710D0), cUITemplate_MAP_mPeak + 1);
         cUIText_setUnicodeString_oals(widget, wbuf);
@@ -2039,7 +2041,7 @@ void cUITemplate_MAP::setupPeakGoals()
     case cUITemplate_MAP::kMAPEVENT_FREERIDE: {
         int count = 0;
         int ok = 0;
-        cUIText_setUnicodeStringByID(title, GetHashValue32(D_00471108));
+        title->setUnicodeStringByID(GetHashValue32(D_00471108));
         widget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(D_00471128));
         sprintf1(wbuf, Loc_5098(D_00471140), cUITemplate_MAP_mPeak + 1);
         cUIText_setUnicodeString_oals(widget, wbuf);
@@ -2111,7 +2113,7 @@ void cUITemplate_MAP::setupPeakGoals()
     }
     case cUITemplate_MAP::kMAPEVENT_EARNINGS: {
         unsigned short num[16];
-        cUIText_setUnicodeStringByID(title, GetHashValue32(D_00471278));
+        title->setUnicodeStringByID(GetHashValue32(D_00471278));
         widget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(D_00471298));
         sprintf1(wbuf, Loc_5098(D_004712B0), cUITemplate_MAP_mPeak + 1);
         cUIText_setUnicodeString_oals(widget, wbuf);
@@ -2449,8 +2451,9 @@ void cUITemplate_MAP::showEventPath(char* name)
 INCLUDE_ASM("fe/uitemplatemap", cUITemplate_MAP_setupLocationInfo);
 #ifdef SKIP_ASM
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cUIText_setAsciiString(cUIText* text, const char* str);
-int cBERewardInterface_getTrackMedal(void* iface, int player, int charID, int type, int event);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+int cBERewardInterface_getTrackMedal(void* iface, int player, int charID, int type, int event)
+    __asm__("cBERewardInterface_getTrackMedal__FPviiii");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" char* cBENewRaceInterface_getLocationName(void* iface, int event);
 extern "C" int cBENewRaceInterface_getLocationDefaultGameEvent(void* iface, int event);
@@ -2653,7 +2656,7 @@ void cUITemplate_MAP::setupLocationInfo()
     }
     }
     cUIText* text = (cUIText*)getObj_207430(this, str_SE_Run);
-    cUIText_setAsciiString(text, cBENewRaceInterface_getLocationName(race, desc.w[0]));
+    text->setAsciiString(cBENewRaceInterface_getLocationName(race, desc.w[0]));
     text = (cUIText*)getObj_207430(this, str_SE_Event);
     int type = desc.w[2];
     if ((unsigned int)(desc.w[0] - kLOCATION_HUB_A) < 5) {
@@ -2714,85 +2717,85 @@ void cUITemplate_MAP::setupLocationInfo()
     }
     switch (type) {
     case kGAMEEVENT_RACE:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_cmnRaceCaps_b));
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_cmnRaceCaps_b));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_cmnRaceCaps_b));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_cmnRaceCaps_b));
         break;
     case kGAMEEVENT_SLOPESTYLE:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_cmnSlopeCaps));
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_cmnSlopeCaps));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_cmnSlopeCaps));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_cmnSlopeCaps));
         break;
     case kGAMEEVENT_BIGAIR:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_cmnBigAirCaps));
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_cmnBigAirCaps));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_cmnBigAirCaps));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_cmnBigAirCaps));
         break;
     case kGAMEEVENT_SUPERPIPE:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_CMNSuperpipe));
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_CMNSuperpipe));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_CMNSuperpipe));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_CMNSuperpipe));
         break;
     case kGAMEEVENT_RIVALTIME:
     case kGAMEEVENT_RIVALPOINTS:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_TITLERivalChallenge));
-        cUIText_setAsciiString(title, str_Rival);
+        text->setUnicodeStringByID(GetHashValue32(str_kT_TITLERivalChallenge));
+        title->setAsciiString(str_Rival);
         break;
     case kGAMEEVENT_TIME_PEAK1:
     case kGAMEEVENT_TIME_PEAK2:
     case kGAMEEVENT_TIME_PEAK3:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_MAPChal10));
-        cUIText_setAsciiString(title, str_Rival);
+        text->setUnicodeStringByID(GetHashValue32(str_kT_MAPChal10));
+        title->setAsciiString(str_Rival);
         break;
     case kGAMEEVENT_POINTS_PEAK1:
     case kGAMEEVENT_POINTS_PEAK2:
     case kGAMEEVENT_POINTS_PEAK3:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_MAPChal9));
-        cUIText_setAsciiString(title, str_Rival);
+        text->setUnicodeStringByID(GetHashValue32(str_kT_MAPChal9));
+        title->setAsciiString(str_Rival);
         break;
     case kGAMEEVENT_FREERIDE:
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_CMNStateFreeRide));
-        cUIText_setUnicodeStringByID(title, GetHashValue32(str_kT_CMNStateFreeRide));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_CMNStateFreeRide));
+        title->setUnicodeStringByID(GetHashValue32(str_kT_CMNStateFreeRide));
         break;
     }
     if (cUITemplate_MAP_mMapState == cUITemplate_MAP::kMAPSTATE_SELECTLOCATION)
         showEventPath((char*)&desc.w[0] + 0x55);
     if (cUITemplate_MAP_mSelectedEvent == cUITemplate_MAP::kMAPEVENT_FREERIDE) {
         text = (cUIText*)getObj_207430(this, str_SE_Data1Label);
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_MAPCollectibles));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_MAPCollectibles));
         text = (cUIText*)getObj_207430(this, str_SE_Data1);
         sprintf(buf, str_pct_d_pct_d_d, cBEMissionInterface_getCurrentCollectForSection(mission, 0, desc.w[0]), cBEMissionInterface_getTotalCollectForSection(mission, desc.w[0]));
-        cUIText_setAsciiString(text, buf);
+        text->setAsciiString(buf);
         text = (cUIText*)getObj_207430(this, str_SE_Data2Label);
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_MAPBigChallenges));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_MAPBigChallenges));
         text = (cUIText*)getObj_207430(this, str_SE_Data2);
         sprintf(buf, str_pct_d_pct_d_d, cBEMissionInterface_getNumberCompletedMissionsOnTrack(mission, desc.w[0]), cBEMissionInterface_getNumberMissionsOnTrack(mission, desc.w[0]));
-        cUIText_setAsciiString(text, buf);
+        text->setAsciiString(buf);
         if (cBEMissionInterface_getNumberMissionsOnTrack(mission, desc.w[0]) == 0)
-            cUIText_setAsciiString(text, str_N_A);
+            text->setAsciiString(str_N_A);
     } else {
         cUIState_showObjSafe(((void*)mpUIState), str_SE_Data1Label);
         cUIState_showObjSafe(((void*)mpUIState), str_SE_Data1);
         text = (cUIText*)getObj_207430(this, str_SE_Data1Label);
-        cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_MAPMedal));
+        text->setUnicodeStringByID(GetHashValue32(str_kT_MAPMedal));
         int medal = cBERewardInterface_getTrackMedal(reward, 0, charID, desc.w[2], desc.w[0]);
         text = (cUIText*)getObj_207430(this, str_SE_Data1);
         if (medal != kMEDAL_NONE)
             cUIText_setUnicodeString(text, (char*)getMedalStr(medal));
         else
-            cUIText_setUnicodeStringByID(text, GetHashValue32(str_kT_CMNNoMedal));
+            text->setUnicodeStringByID(GetHashValue32(str_kT_CMNNoMedal));
         cUIText* label = (cUIText*)getObj_207430(this, str_SE_Data2Label);
         cUIText* value = (cUIText*)getObj_207430(this, str_SE_Data2);
         if (cUITemplate_MAP_mSelectedEvent == cUITemplate_MAP::kMAPEVENT_RACE) {
-            cUIText_setUnicodeStringByID(label, GetHashValue32(str_kT_CMNTopTime));
+            label->setUnicodeStringByID(GetHashValue32(str_kT_CMNTopTime));
             int best = cBEScoreInterface_getHighScore(score, 0, desc.w[0], desc.w[2]);
-            cUIText_setAsciiString(value, formatMinutesSeconds(best));
+            value->setAsciiString(formatMinutesSeconds(best));
             if (best == 0)
-                cUIText_setAsciiString(value, str_dash);
+                value->setAsciiString(str_dash);
         } else {
-            cUIText_setUnicodeStringByID(label, GetHashValue32(str_kT_CMNTopScore));
+            label->setUnicodeStringByID(GetHashValue32(str_kT_CMNTopScore));
             int best = cBEScoreInterface_getHighScore(score, 0, desc.w[0], desc.w[2]);
             char num[32];
             sprintf(num, str_pct_d_j, best);
-            cUIText_setAsciiString(value, num);
+            value->setAsciiString(num);
             if (best == 0)
-                cUIText_setAsciiString(value, str_dash);
+                value->setAsciiString(str_dash);
         }
     }
 }

@@ -580,7 +580,8 @@ extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int ev);
 extern "C" int cBENewPlayerInterface_getLastHub(void* iface, int a1);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* engine);
 extern "C" void cUIStateStack_push(void* self, void* state);
 extern "C" void cUIStateStack_pushCheck(void* self, void* state);
@@ -879,7 +880,7 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initGeneral);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern char str_Title_SaveProfile[];
@@ -945,7 +946,6 @@ INCLUDE_ASM("fe/festateprofile", cFEStateProfileLoad_initCreateScreen);
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* t, int id);
 extern char str_Title_SaveProfile[];
 extern char str_helptext_save[];
 extern char str_kT_FEProfileNew[];
@@ -963,10 +963,10 @@ void cFEStateProfileLoad::initCreateScreen()
 {
     cUIText* titleText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_SaveProfile));
     titleText->setVisible(1);
-    cUIText_setUnicodeStringByID(titleText, GetHashValue32(str_kT_FEProfileNew));
+    titleText->setUnicodeStringByID(GetHashValue32(str_kT_FEProfileNew));
     cUIText* helpText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_helptext_save));
     helpText->setVisible(1);
-    cUIText_setUnicodeStringByID(helpText, GetHashValue32(str_kT_HELPCreateSaveNewFile));
+    helpText->setUnicodeStringByID(GetHashValue32(str_kT_HELPCreateSaveNewFile));
     cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext3))->setVisible(1);
     cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_btext5))->setVisible(1);
     mDeleteButtonActive = 1;

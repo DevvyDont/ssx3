@@ -57,7 +57,6 @@ INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onGainFocus);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
@@ -75,7 +74,7 @@ void cFEStateMPCircuit::onGainFocus(cUIState* pPreSt)
 {
     void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ListBox));
     if (obj != 0) {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(cUIListBox_getCurrentAsciiText(obj)));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(obj)));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -90,7 +89,6 @@ INCLUDE_ASM("fe/ovstatemission", cFEStateMPCircuit_onWidgetEvent);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" char* cUIListBox_getCurrentAsciiText(void* self);
 extern "C" void cUIStateStack_push(void* list, void* item);
@@ -127,7 +125,7 @@ void cFEStateMPCircuit::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONCHANGE: {
-        int frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(cUIListBox_getCurrentAsciiText(item)));
+        int frame = mpScreen->getFrameByLabel(GetHashValue32(cUIListBox_getCurrentAsciiText(item)));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }

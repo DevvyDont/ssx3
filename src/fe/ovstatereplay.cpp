@@ -87,8 +87,7 @@ extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 class cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
-int cInput_getState(void* self, int button);
+int cInput_getState(void* self, int button) __asm__("cInput_getState__FPvi");
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern "C" void cReplay_stopReplay(void* replay);
 extern "C" void cReplay_startAutoReplay(void* replay);
@@ -204,7 +203,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
             break;
         case 1: {
             cUIStateStack_pop(&mpEngine->mStateStack, 1);
-            unsigned short frame = cUIScreen_getFrameByLabel((cUIScreen*)mpScreen, GetHashValue32(str_TransitionOut_b));
+            unsigned short frame = mpScreen->getFrameByLabel(GetHashValue32(str_TransitionOut_b));
             if (frame != cUIScreen::kNoFrame) {
                 cUIScreen_playFrame(mpScreen, frame, 1);
             }
@@ -351,7 +350,7 @@ extern char str_bottom[];
 extern char str_camera[];
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 struct cUIText;
-void cUIText_setAsciiString(cUIText* text, const char* str);
+void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern int64_t str_Web_cam[];
 extern int64_t str_Manual_cam[];
 extern int64_t str_Near_cam[];

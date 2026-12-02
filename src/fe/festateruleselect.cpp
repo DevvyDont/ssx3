@@ -19,10 +19,9 @@ INCLUDE_ASM("fe/festateruleselect", cFEStateRuleSelect_setupMenu);
 struct cUIScreen;
 struct cUIText;
 int GetHashValue32(char* str);
-int cUIScreen_getFrameByLabel(cUIScreen* self, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern "C" void cUIListBox_deleteAllEntries(void* self);
 extern "C" unsigned char cUIListBox_addEntryByStringID(void* box, int id, int idx);
 // The entry data is unsigned here: the negative time steps are passed as 0xFFFFFFFD etc.
@@ -105,7 +104,7 @@ void cFEStateRuleSelect::setupMenu(signed char first)
                 break;
             int rule = ((signed char*)self->mpGameEventMapping)[row];
             int kind = cFEStateRuleSelect_ruleKindTable[rule];
-            cUIText_setUnicodeStringByID(txt, GetHashValue32(cFEStateRuleSelect_ruleTextIDs[rule]));
+            txt->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleTextIDs[rule]));
             cUIListBox_deleteAllEntries(lb);
             lb->mMiscData = rule;
             switch (kind) {
@@ -197,7 +196,6 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern "C" void cUIMenu_setScrollableMenu(void* menu, int count);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern char str_11my_rules[];
@@ -284,7 +282,7 @@ void cFEStateRuleSelect::onCreateScreen()
         cUIText* help = (cUIText*)find_19188(this, str_rule_help);
         int rule = mpGameEventMapping[0];
         if (help != 0)
-            cUIText_setUnicodeStringByID(help, GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[rule]));
+            help->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[rule]));
     }
     name = *(sStr3_19188*)str_0b;
     label = *(sStr2_19188*)str_0;
@@ -411,10 +409,9 @@ struct cUIScreen;
 struct cUIText;
 int GetHashValue32(char* str);
 extern "C" void cFEStateRuleSelect_setupMenu(cFEStateRuleSelect* self, signed char idx);
-int cUIScreen_getFrameByLabel(cUIScreen* self, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
 extern char str_arrw_left[];
 extern char str_arrw_right[];
 extern char str_rule_help[];
@@ -449,7 +446,7 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
         int locked = *(signed char*)(((char*)this) + sel + 0x51) < 1;
         cUIText* textHelp = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_rule_help));
         if (locked && textHelp) {
-            cUIText_setUnicodeStringByID(textHelp, GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[sel]));
+            textHelp->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[sel]));
         }
         char label[32];
         if (sel) {

@@ -574,7 +574,7 @@ void cOVState_PROFILE::onWidgetEvent(cUIThing* item, unsigned int event)
 INCLUDE_ASM("fe/ovstateprofile", cOVState_PROFILE_initGeneral);
 #ifdef SKIP_ASM
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char str_pct_d_j[];
 extern char str_playerpct_d_b[];
@@ -739,7 +739,7 @@ extern "C" void* cUIAnimationBank_getAnimationByHashName(void* bank, int hash);
 extern "C" void cUIThing_playAnimation(void* obj, void* anim, int a2, int a3, int a4);
 extern "C" void cUIThing_deleteAnimation(void* obj);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* text, int id);
+void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_exclam_b[];
 extern char str_at_pulsingicon[];
 extern char str_kT_MEMAutosaving[];
@@ -815,7 +815,8 @@ extern "C" void cGame_exit(void* game, int a);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cFEStateTitle_cFEStateTitle1(void* self, void* mgr);
 extern "C" void* cFEStateLodge_cFEStateLodge(void* self, void* mgr);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* self)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" int cBENewRaceInterface_setGameMode(void* iface, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* iface, int ev);
 extern "C" int cBENewPlayerInterface_getLastHub(void* self, int index);

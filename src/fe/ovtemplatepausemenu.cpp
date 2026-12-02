@@ -28,7 +28,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 
 extern "C" int cGame_canUserActivatePauseMenu(void* game);
 
@@ -43,7 +43,7 @@ extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int ha
 extern "C" void cOVStateManager_addPDATemplate();
 extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" void* memset(void* dst, int c, int n);
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, int idx);
 extern "C" void cSSXAudio_PauseAudio(void* audio);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -240,7 +240,6 @@ int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 class cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" int countUnreadMessages(void);
 extern "C" void cOVState_onUpdate(void* self);
 extern "C" void cGameComm_sendPauseCmd(void* self, int a1);
@@ -300,7 +299,7 @@ void cOVTemplate_PauseMenu::onUpdate()
     cGameComm* comm = cGameComm_mGameComm;
     comm->mPauseTimeout = -1;
     comm->mOverlayTimeout = -1;
-    int frame = cUIScreen_getFrameByLabel(mpPauseScreen, GetHashValue32(str_trans_out));
+    int frame = mpPauseScreen->getFrameByLabel(GetHashValue32(str_trans_out));
     cUIScreen_playFrame(mpPauseScreen, frame, 1);
     mScreenExiting = 1;
     cOVStateManager_removePDATemplate();
@@ -360,8 +359,7 @@ class cUIScreen;
 int GetHashValue32(char* str);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cUIStateStack_pushSpecial(void* stack, void* state, int a2, int a3);
 extern "C" void cGameComm_sendPauseCmd(void* self, int a1);
@@ -431,7 +429,7 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         }
         snd->playSound(6);
         cOVTemplate_PauseMenu_mSelectedMenuIndex = *((unsigned char*)text + 0x95);
-        int frame = cUIScreen_getFrameByLabel((cUIScreen*)mpPauseScreen, GetHashValue32(str_trans_out));
+        int frame = mpPauseScreen->getFrameByLabel(GetHashValue32(str_trans_out));
         cUIScreen_playFrame(mpPauseScreen, frame, 1);
         mScreenExiting = 1;
         switch (pWidget->mMiscData) {
@@ -544,7 +542,6 @@ INCLUDE_ASM("fe/ovtemplatepausemenu", cOVTemplate_PauseMenu_setPDAIconColor);
 #ifdef SKIP_ASM
 struct cUIScreen;
 int GetHashValue32(char* str);
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern char* gMenuItemIcons[];
@@ -563,13 +560,13 @@ void cOVTemplate_PauseMenu::setPDAIconColor(int idx, int on)
     char buf[64];
     if (on) {
         sprintf(buf, str_pct_s_S, gMenuItemIcons[idx]);
-        unsigned short frame = cUIScreen_getFrameByLabel(mpPauseScreen, GetHashValue32(buf));
+        unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
         if (frame != cUIScreen::kNoFrame && mpThread == 0) {
             mpThread = (cUIThread*)cUIScreen_playFrame(mpPauseScreen, frame, 1);
         }
     } else {
         sprintf(buf, str_pct_s_R, gMenuItemIcons[idx]);
-        unsigned short frame = cUIScreen_getFrameByLabel(mpPauseScreen, GetHashValue32(buf));
+        unsigned short frame = mpPauseScreen->getFrameByLabel(GetHashValue32(buf));
         if (frame != cUIScreen::kNoFrame) {
             mpThread->mCurrentFrameNumber = frame;
             mpThread->mLastFrameNumber = 0xFFFF;

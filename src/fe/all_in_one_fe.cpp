@@ -967,7 +967,7 @@ extern "C" void tHUDDef_getPos(void*, void*);
 
 extern "C" void tHUDDef_getSize(void*, void*, int);
 
-void tHUDDef_getScale(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 
@@ -1223,7 +1223,7 @@ extern "C" void tHUDDef_getPos(void*, void*);
 
 extern "C" void tHUDDef_getSize(void*, void*, int);
 
-void tHUDDef_getScale(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 
@@ -1231,7 +1231,7 @@ extern "C" void* cBE_getBE();
 
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-void tHUDDef_getColour(void*, void*);
+void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 
 extern "C" void drawTextPictLine(void*, void*, void*, void*, int, int);
 
@@ -1430,7 +1430,7 @@ extern "C" void tHUDDef_getPos(void*, void*);
 
 extern "C" void tHUDDef_getSize(void*, void*, int);
 
-void tHUDDef_getScale(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 
@@ -1438,7 +1438,7 @@ extern "C" void* cBE_getBE();
 
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
-void tHUDDef_getColour(void*, void*);
+void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 
@@ -1802,7 +1802,7 @@ extern Str_ED48 str_star_c[];
 extern char* cOVStateHUD1P_uberLetters;
 extern "C" void tHUDDef_getPos(void*, void*);
 extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getColour(void*, void*);
+void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 extern "C" void cFont_text(void*, float, float, char*);
@@ -1944,7 +1944,7 @@ extern tARGB kTrickColourLevel4;
 extern tARGB kTrickColourLevel5;
 extern "C" void tHUDDef_getPos(void*, void*);
 extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 
@@ -2026,8 +2026,8 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void tHUDDef_getPos(void*, void*);
 extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*);
-void tHUDDef_getColour(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
+void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 extern "C" int sprintf(char*, const char*, ...);
@@ -2134,8 +2134,8 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void tHUDDef_getPos(void*, void*);
 extern "C" void tHUDDef_getSize(void*, void*, int);
-void tHUDDef_getScale(void*, void*);
-void tHUDDef_getColour(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
+void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
 extern "C" int sprintf(char*, const char*, ...);
@@ -2516,8 +2516,8 @@ extern Big_0AD0 cBEOptionInterface_mOption;
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void tHUDDef_getPos(void*, void*);
-void tHUDDef_getScale(void*, void*);
-void tHUDDef_getColour(void*, void*);
+void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
+void tHUDDef_getColour(void*, void*) __asm__("tHUDDef_getColour__FPvT0");
 extern "C" void drawTextPictLine(void*, void*, void*, void*, int, int);
 
 /**

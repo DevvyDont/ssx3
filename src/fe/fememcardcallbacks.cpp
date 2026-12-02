@@ -967,7 +967,6 @@ extern "C" int cFEMemCard_callbackDeleteFailed(void)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_callbackCardsChecked);
 #ifdef SKIP_ASM
-void cMCOverlayManager_selectDevice(void* mp, int a);
 extern "C" void cMCOverlayManager_setSelectedDevice(void* mp);
 extern "C" void cMCOverlayManager_OnHighlightNextDevice(void* mp);
 
@@ -986,11 +985,11 @@ extern "C" void cFEMemCard_callbackCardsChecked(void)
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     int next = mp->mSelectedDevice + 1;
     if (next < mp->mMaxDevices) {
-        cMCOverlayManager_selectDevice(mp, next);
+        mp->selectDevice(next);
         mp->SetState(kMCOverlay_InitCardsCheck);
         return;
     }
-    cMCOverlayManager_selectDevice(mp, 0);
+    mp->selectDevice(0);
     if (mp->mpMemCard->IsAvailable(0) == 0) {
         cFEMemCard* fe = cFEMemCard_mInstance;
         if (fe->mAutoSaveOn != 0) {
@@ -1503,7 +1502,6 @@ void cFEMemCard::exitSave()
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_onInputBegin);
 #ifdef SKIP_ASM
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 int GetHashValue32(char* str);
 extern char str_left_arr[];
@@ -1530,7 +1528,7 @@ bool cFEMemCard::onInputBegin(cUIInput* input)
         handled = 1;
         mDoPrevMemCard = handled;
         if (mpScreen) {
-            unsigned short frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_left_arr));
+            unsigned short frame = mpScreen->getFrameByLabel(GetHashValue32(str_left_arr));
             if (frame != cUIScreen::kNoFrame)
                 cUIScreen_playFrame(mpScreen, frame, 1);
         }
@@ -1539,7 +1537,7 @@ bool cFEMemCard::onInputBegin(cUIInput* input)
             handled = 1;
             mDoNextMemCard = handled;
             if (mpScreen) {
-                unsigned short frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_right_arr));
+                unsigned short frame = mpScreen->getFrameByLabel(GetHashValue32(str_right_arr));
                 if (frame != cUIScreen::kNoFrame)
                     cUIScreen_playFrame(mpScreen, frame, 1);
             }
@@ -1895,8 +1893,6 @@ void cFEMemCard::triggerArrowPulse(const char* objName, const char* animName)
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_triggerDisplayState);
 #ifdef SKIP_ASM
 struct cUIScreen;
-unsigned short cUIScreen_getFrameByLabel(cUIScreen* self, int label);
-void cUIScreen_jumpToFrame(void* self, unsigned short frame);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 // PORT: operator_new really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -1941,7 +1937,7 @@ void cFEMemCard::triggerDisplayState(int state)
         if (widget) {
             widget->setFocus(1);
         }
-        frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_off));
+        frame = mpScreen->getFrameByLabel(GetHashValue32(str_off));
         cUIThing* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_text_box_message));
         if (text) {
             unsigned short* str = (unsigned short*)operator_new_tag(1600, str_Temp_String, 0x100, 0);
@@ -1967,7 +1963,7 @@ void cFEMemCard::triggerDisplayState(int state)
         if (widget) {
             widget->setFocus(1);
         }
-        frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_file_display));
+        frame = mpScreen->getFrameByLabel(GetHashValue32(str_file_display));
         cUIThing* text = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_text_box_message));
         if (text) {
             unsigned short* str = (unsigned short*)operator_new_tag(1600, str_Temp_String, 0x100, 0);
@@ -1991,12 +1987,12 @@ void cFEMemCard::triggerDisplayState(int state)
         if (widget) {
             widget->setFocus(0);
         }
-        frame = cUIScreen_getFrameByLabel(mpScreen, GetHashValue32(str_on));
+        frame = mpScreen->getFrameByLabel(GetHashValue32(str_on));
         break;
     }
     }
     if (frame != cUIScreen::kNoFrame)
-        cUIScreen_jumpToFrame(mpScreen, frame);
+        mpScreen->jumpToFrame(frame);
 }
 #endif
 
@@ -2168,7 +2164,6 @@ cFEPopupConfirm::cFEPopupConfirm(cUIEngine* engine, cUIState* owner, void* ustrD
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_initPopup);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
-void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2);
 // PORT: cScreenPopup_redrawPopup takes only self; the unit's later (void*, int) declaration is a guess. Bound by asm label.
 void cScreenPopup_redrawPopup_self(void* self) __asm__("cScreenPopup_redrawPopup");
 extern "C" void* strcpy1(void* dst, void* src);
@@ -2201,8 +2196,8 @@ void cFEPopupConfirm::initPopup(unsigned short* ustrDisplay, int bYesOnly, int b
 {
     void* str = ustrDisplay;
     cPopupInfo* sub = &info;
-    cPopupInfo_setPopupOptionNames2(sub, 0, GetHashValue32(str_kT_CMNYes));
-    cPopupInfo_setPopupOptionNames2(sub, 1, GetHashValue32(str_kT_CMNNo));
+    sub->setPopupOptionNames2(0, GetHashValue32(str_kT_CMNYes));
+    sub->setPopupOptionNames2(1, GetHashValue32(str_kT_CMNNo));
     info.meType = 2;
     info.miLayerOffset = layerOffset;
     info.miDefaultOption = 0;
@@ -2241,7 +2236,7 @@ void cFEPopupConfirm::initPopup(unsigned short* ustrDisplay, int bYesOnly, int b
 INCLUDE_ASM("fe/fememcardcallbacks", cFEPopupConfirm_setButtonText);
 #ifdef SKIP_ASM
 extern "C" void* strcpy1(void* dst, void* src);
-void cPopupInfo_setPopupOptionNames1(void* slots, int idx, int data);
+void cPopupInfo_setPopupOptionNames1(void* slots, int idx, int data) __asm__("cPopupInfo_setPopupOptionNames1__FPvii");
 // PORT: cScreenPopup_redrawPopup takes only self; the unit's later (void*, int) declaration is a guess. Bound by asm label.
 void cScreenPopup_redrawPopup_self(void* self) __asm__("cScreenPopup_redrawPopup");
 

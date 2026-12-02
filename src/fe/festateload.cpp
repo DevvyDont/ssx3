@@ -95,7 +95,6 @@ void cFEStateEventSelect::onGainFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onDestroyScreen);
 #ifdef SKIP_ASM
-void* cUIState_onDestroyScreen(void* self);
 extern "C" void cUITemplate_MAP_onDestroyScreen(void* tmpl);
 
 /**
@@ -106,7 +105,8 @@ extern "C" void cUITemplate_MAP_onDestroyScreen(void* tmpl);
  */
 void cFEStateEventSelect::onDestroyScreen()
 {
-    cUIState_onDestroyScreen(this);
+    // retail calls cUIState::onDestroyScreen directly (not virtually)
+    cUIState::onDestroyScreen();
     cUITemplate_MAP_onDestroyScreen((char*)&mMap);
 }
 #endif
@@ -116,7 +116,7 @@ INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetEvent);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIScreen;
-int cUIScreen_getFrameByLabel(cUIScreen* self, int hash);
+int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
 extern "C" int cUITemplate_MAP_onWidgetEvent(void* tmpl, void* obj, int msg);
 extern "C" void cUIStateStack_pop(void* list, int a1);

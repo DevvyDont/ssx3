@@ -71,8 +71,8 @@ int GetHashValue32(char* str);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" const tTrophyInfo* cBERewardInterface_getTrophy(void* self, int a1, int a2);
 extern "C" int countPeakEvents(int a, int b);
 extern "C" void cFEStateTrophyRoom_updateBigArt(cFEStateTrophyRoom* self, int index);
@@ -458,7 +458,7 @@ extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, signed char a1)
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-int cBENewPlayerInterface_getPlayerCharID(void* self, int index);
+int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENewPlayerInterface_getPlayerCharID__FPvi");
 
 /**
  * Constructs the rewards-room state for a user (allocated as "cFEStateRewardsRoom", 80 bytes).
@@ -640,7 +640,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 struct cUIText;
-void cUIText_setAsciiString(cUIText* self, const char* str);
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" int cBERewardInterface_getTotalNumRewards(void* iface, int index);
 extern "C" int cBERewardInterface_getNumOwnedRewards(void* iface, int rider, int a, int index);
@@ -662,7 +662,7 @@ void cFEStateRewardsRoom::setRewardsWidgetText(int index, cUIText* text)
     int total = cBERewardInterface_getTotalNumRewards(iface, index);
     int got = cBERewardInterface_getNumOwnedRewards(iface, mUserNum, mCharID, index);
     sprintf(buf, str_pct_d_pct_d, got, total);
-    cUIText_setAsciiString(text, buf);
+    text->setAsciiString(buf);
 }
 #endif
 
@@ -708,7 +708,7 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEStateRelogin_onWidgetCreate);
 #ifdef SKIP_ASM
 int GetHashValue32(char* str);
 struct cUIText;
-void cUIText_setUnicodeStringByID(cUIText* self, int id);
+void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern char str_TextReconnecting[];
 extern char str_kT_POPUPCMNReconnecting[];
 
@@ -723,7 +723,7 @@ void cFEStateRelogin::onWidgetCreate(cUIThing* pWidget)
     cUIText* item = (cUIText*)pWidget;
     int id = item->mHashName;
     if (id == GetHashValue32(str_TextReconnecting)) {
-        cUIText_setUnicodeStringByID(item, GetHashValue32(str_kT_POPUPCMNReconnecting));
+        item->setUnicodeStringByID(GetHashValue32(str_kT_POPUPCMNReconnecting));
     }
 }
 #endif
@@ -1269,7 +1269,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBESaveInterface_releaseReplayBuffer(void* iface);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int cBE_getDataSize(void* be);
-void* cBE_readFromData(void* self, int a1);
+void* cBE_readFromData(void* self, int a1) __asm__("cBE_readFromData__FPvi");
 extern "C" void cMCOverlayManager_ReadData(void* self, char* a, int n);
 extern "C" int MEM_crc16(void* buf, int size, int seed);
 extern "C" void* memcpy(void*, const void*, unsigned int);

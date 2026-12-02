@@ -601,8 +601,8 @@ extern "C" char* LobbyMan_getRoomNameAt(void* net, int i);
 extern "C" int LobbyMan_isInRoom(void* net);
 extern "C" int strcmp(char* a, char* b);
 extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
-void LobbyMan_selectPersonaAt(void* a, int b);
-void LobbyMan_sendDecline(void* a, int b);
+void LobbyMan_selectPersonaAt(void* a, int b) __asm__("LobbyMan_selectPersonaAt__FPvi");
+void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 
 
@@ -688,7 +688,7 @@ void cDebugLobbyScreen::handleLobbyEvent(online_Event* ev)
     case 212:
         if (SSXApp->AutoLobby != 0) {
             self->mState = wait_select_persona;
-            LobbyMan_selectPersonaAt(LobbyMan_mLobbyMan, 0);
+            LobbyMan_mLobbyMan->selectPersonaAt(0);
         } else {
             PersonaMenu_setpersonas(((char*)&self->mPersonaMenu), LobbyMan_mLobbyMan);
             cMenuSys_pushMenu(((int*)&self->mMenuSys), ((char*)&self->mPersonaMenu));
@@ -840,7 +840,8 @@ extern "C" void LobbyMan_joinRoomAt(void* a, int b, int c);
 extern "C" int cCommSystem_isChannelConnected(void* comm, int ch);
 extern "C" void cGameComm_construct(int ch, int host);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" void cCommSystem_netConnLocalAddr(void* comm, int* info);
 extern "C" void cVoipMan_connect(void* p, int ip);
 extern "C" void cVoipMan_turnVoiceOn(void* p);
@@ -1224,7 +1225,7 @@ void cDebugLobbyScreen::deletePersona(int persona)
 INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_selectPersona);
 #ifdef SKIP_ASM
 extern "C" void cMenuSys_popMenu(void* list);
-void LobbyMan_selectPersonaAt(void* a, int b);
+void LobbyMan_selectPersonaAt(void* a, int b) __asm__("LobbyMan_selectPersonaAt__FPvi");
 
 /**
  * Selects the persona chosen in the debug "Select Persona" menu.
@@ -1369,7 +1370,7 @@ INCLUDE_ASM("fe/debugfe", cDebugLobbyScreen_declineChallenge);
 #ifdef SKIP_ASM
 extern "C" void cMenuSys_popMenu(void* list);
 extern "C" void cMenuSys_pushMenu(void* list, void* item);
-void LobbyMan_sendDecline(void* a, int b);
+void LobbyMan_sendDecline(void* a, int b) __asm__("LobbyMan_sendDecline__FPvi");
 
 /**
  * Declines a challenge from the debug "You've been Challenged!" menu and returns to "Room Occupants".

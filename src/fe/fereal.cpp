@@ -111,8 +111,9 @@ extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* self, void* owner
 extern "C" cUIState* cFEStateEventSelect_cFEStateEventSelect1(void* self, void* owner, int a);
 extern "C" cUIState* cFEStateMainMenu_cFEStateMainMenu1(void* self, void* owner);
 extern "C" cUIState* cFEStateOptionsSaveLoad_cFEStateOptionsSaveLoad1(void* self, void* owner);
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
-cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
+cPreFELoadScreen* cPreFELoadScreen_cPreFELoadScreen(void* self) __asm__("cPreFELoadScreen_cPreFELoadScreen__FPv");
 class cAppMan;
 extern "C" cUIState* cFEStateTitle_cFEStateTitle1(void* self, void* owner);
 extern "C" cUIState* cFEStateLodgeRiderDetail_cFEStateLodgeRiderDetail(void* self, void* owner);
@@ -544,7 +545,8 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem);
+cPreGameLoadScreen* cPreGameLoadScreen_cPreGameLoadScreen(void* mem)
+    __asm__("cPreGameLoadScreen_cPreGameLoadScreen__FPv");
 extern "C" cUIState* cFEStateCharSelect_cFEStateCharSelect(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateCharSetup_cFEStateCharSetup(void* mem, void* owner, int a2);
 extern "C" cUIState* cFEStateRiderDetail_cFEStateRiderDetail(void* mem, void* owner, int a2);
@@ -905,9 +907,7 @@ INCLUDE_ASM("fe/fereal", cRealFE_load);
 #ifdef SKIP_ASM
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-void cLoadTimer_startload(void* self, float t);
-void cLoadTimer_setnextpercent(void* self, float t);
-void cBEBoltInterface_loadBoltDB(void* iface);
+void cBEBoltInterface_loadBoltDB(void* iface) __asm__("cBEBoltInterface_loadBoltDB__FPv");
 extern "C" void cBEBoltInterface_restoreVisibleFlags(void* iface);
 extern "C" void cFELocale_loadFE(void* self);
 extern "C" void cUIEngine_loadFile(void* engine, const char* path);
@@ -945,7 +945,7 @@ struct sUI_1E80 {
 
 static inline void progress_1E80(float t)
 {
-    cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, t);
+    cAppMan_TheAppMan->LoadTimer.setnextpercent(t);
 }
 
 /**
@@ -961,7 +961,7 @@ static inline void progress_1E80(float t)
 // Front end: loads the UI files, rider data and sound for the front end.
 void cRealFE::load()
 {
-    cLoadTimer_startload(&cAppMan_TheAppMan->LoadTimer, 3.5f);
+    cAppMan_TheAppMan->LoadTimer.startload(3.5f);
     progress_1E80(20.0f);
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 9);
     cBEBoltInterface_loadBoltDB(iface);
@@ -1310,8 +1310,8 @@ extern "C" int cMoviePlayer_init(void* p, void* q);
 extern "C" bool cMoviePlayer_asyncPlay(void* self);
 extern "C" void cMoviePlayer_asyncUpdate(void* self);
 extern "C" void _$_12cMoviePlayer(void* p, int a1);
-int cSSXAudio_PlayIntroMovieWithDJ(void* self);
-void* cInput_getState(void* self, int a1);
+int cSSXAudio_PlayIntroMovieWithDJ(void* self) __asm__("cSSXAudio_PlayIntroMovieWithDJ__FPv");
+void* cInput_getState(void* self, int a1) __asm__("cInput_getState__FPvi");
 extern "C" void cUIEngine_update(void* self);
 extern "C" void cFEBoltFileManager_update(void* p);
 extern "C" void cFERiderManager_update(void* p);
