@@ -507,40 +507,21 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_parseObjectSetPos);
 extern "C" cUIThing* cUIScreen_getObjectByHashName(cUIScreen* self, int hash);
 extern "C" void cUIThing_deleteAnimation(void* self);
 
-class cUIScreen_parseObjectSetPos_cVirt {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void setChannelDataKCP(int, void*);
-};
-
 /**
  * Handles a keyframe command that sets one of the screen's objects' channel values directly.
  *
  * Finds the object named by the hash in @p msg [1], removes any running animation from it and passes the channel count
- * @p msg [2] and the values from @p msg [3] on to its virtual slot 13 (On Tour setChannelDataKCP).
+ * @p msg [2] and the 16-bit values from @p msg [3] on to its setChannelDataKCP (virtual slot 13).
  *
  * @param pFrame  the frame header holding the command (On Tour pFrame)
  * @param msg  the command words (On Tour pKCP)
  */
 void cUIScreen::parseObjectSetPos(int pFrame, int* msg)
 {
-    cUIScreen_parseObjectSetPos_cVirt* obj = (cUIScreen_parseObjectSetPos_cVirt*)getObjectByHashName(msg[1]);
+    cUIThing* obj = getObjectByHashName(msg[1]);
     if (obj != 0) {
         cUIThing_deleteAnimation(obj);
-        obj->setChannelDataKCP(msg[2], msg + 3);
+        obj->setChannelDataKCP(msg[2], (short*)&msg[3]);
     }
 }
 #endif
@@ -573,52 +554,20 @@ void cUIScreen::parseEventAudio()
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseEventTrigger);
 #ifdef SKIP_ASM
-class cUIScreen_parseEventTrigger_cVirtA {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual int onScreenEvent(void*, int);
-};
-
-class cUIScreen_parseEventTrigger_cVirtB {
-public:
-    char pad[0x4];
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual int onScreenEvent(void*, int);
-};
-
 /**
  * Handles a keyframe event command by raising a screen event.
  *
- * The owning state at +0xD0 gets the event hash @p msg [1] through its virtual slot 16 (cUIState onScreenEvent); if
- * that returns 0, the object pointed to by the engine's first word (state+0xD0 -> +0x10) gets it through its virtual
- * slot 3.
+ * The owning state (mpState) gets the event hash @p msg [1] through onScreenEvent (virtual slot 16); when it does not
+ * take it, its engine's custom interface (mpEngine->mpCustom), if any, gets it through its onScreenEvent (slot 3).
  *
  * @param pFrame  the frame header holding the command (On Tour pFrame)
  * @param msg  the command words; word 1 is the event hash (On Tour pKCP)
  */
 void cUIScreen::parseEventTrigger(void* pFrame, int* msg)
 {
-    cUIScreen_parseEventTrigger_cVirtA* state = (cUIScreen_parseEventTrigger_cVirtA*)mpState;
-    if (state->onScreenEvent(this, msg[1]) == 0) {
-        cUIScreen_parseEventTrigger_cVirtB* customInterface = *(cUIScreen_parseEventTrigger_cVirtB**)mpState->mpEngine;
+    cUIState* state = mpState;
+    if (!state->onScreenEvent(this, msg[1])) {
+        cUICustomInterface* customInterface = mpState->mpEngine->mpCustom;
         if (customInterface != 0) {
             customInterface->onScreenEvent(this, msg[1]);
         }
@@ -629,21 +578,16 @@ void cUIScreen::parseEventTrigger(void* pFrame, int* msg)
 //100%
 INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenFocusGain);
 #ifdef SKIP_ASM
-struct sUIFlags1C {
-    unsigned int lo : 8;
-    unsigned int mode : 6;
-};
-
 /**
  * Handles a keyframe command that marks the owning state as having gained focus.
  *
- * If the screen has an owning state (+0xD0), sets the mode bits of its flags at +0x1C to 3.
+ * If the screen has an owning state (mpState), sets its mode to kGAINFOCUS.
  */
 void cUIScreen::parseScreenFocusGain()
 {
     cUIState* state = mpState;
     if (state != 0) {
-        ((sUIFlags1C*)&state->mAttrState)->mode = 3;
+        state->mAttrBits.mMode = cUIState::kGAINFOCUS;
     }
 }
 #endif
@@ -654,14 +598,15 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenFocusLose);
 extern "C" void cUIGroup_setFocus(void*, int);
 
 /**
- * Runs a screen focus-lose command: unfocuses the screen's root group and sets the owning state's mode to 6.
+ * Runs a screen focus-lose command: unfocuses the screen's root group and sets the owning state's mode to
+ * kLOSETRANSITION.
  */
 void cUIScreen::parseScreenFocusLose()
 {
     cUIGroup_setFocus(&mRootGroup, 0);
     cUIState* state = mpState;
     if (state != 0) {
-        ((sUIFlags1C*)&state->mAttrState)->mode = 6;
+        state->mAttrBits.mMode = cUIState::kLOSETRANSITION;
     }
 }
 #endif
@@ -683,8 +628,8 @@ INCLUDE_ASM("ui/uiscreen", cUIScreen_parseScreenEnd);
 /**
  * Handles a keyframe screen-end command: stops the thread and marks the owning state as finished.
  *
- * Clears bit 24 of the thread's flags at +0x10, then, if the screen has an owning state (+0xD0), sets the mode bits of
- * its flags at +0x1C to 7.
+ * Clears bit 24 of the thread's flags at +0x10, then, if the screen has an owning state (mpState), sets its mode to
+ * kLOSEFOCUS.
  *
  * @param pFrame  the frame header holding the command (On Tour pFrame)
  * @param pKCP  the command (On Tour pKCP)
@@ -695,7 +640,7 @@ void cUIScreen::parseScreenEnd(void* pFrame, void* pKCP, cUIThread* pThread)
     *(unsigned int*)&pThread->mStopFrameNumber &= 0xFEFFFFFFU;
     cUIState* state = mpState;
     if (state != 0) {
-        ((sUIFlags1C*)&state->mAttrState)->mode = 7;
+        state->mAttrBits.mMode = cUIState::kLOSEFOCUS;
     }
 }
 #endif
@@ -1868,8 +1813,12 @@ void cUIState::onRender2D()
         do {
             char* obj = (char*)&n->mRootGroup;
             if (n->mRootGroup.mAttr.isVisible()) {
+#if RETAIL_VTABLES
                 sVEntry<void(void*, float, float)>* vt2 = (sVEntry<void(void*, float, float)>*)VPTR_OF(cListNode, &n->mRootGroup);
                 vt2[17].fn(vthis(obj, vt2[17]), 0.0f, 0.0f);
+#else
+                n->mRootGroup.render2D(0.0f, 0.0f);
+#endif /* RETAIL_VTABLES */
             }
             n = (cUIScreen*)((void*)n->mpNext);
         } while (!cListNode_isSentinel((cListNode*)n));
@@ -1920,8 +1869,12 @@ void cUIState::hideScreens()
         do {
             char* obj = (char*)&n->mRootGroup;
             if (n->mRootGroup.mAttr.isVisible()) {
+#if RETAIL_VTABLES
                 sVEntry_cUIState_hideScreens* vt = (sVEntry_cUIState_hideScreens*)VPTR_OF(cListNode, &n->mRootGroup);
                 vt[9].fn(vthis(obj, vt[9]), 0);
+#else
+                n->mRootGroup.setVisible(0);
+#endif /* RETAIL_VTABLES */
             }
             n = (cUIScreen*)((void*)n->mpNext);
         } while (!cListNode_isSentinel((cListNode*)n));
@@ -1954,8 +1907,12 @@ void cUIState::showScreens()
         do {
             char* obj = (char*)&n->mRootGroup;
             if (n->mRootGroup.mAttr.isVisible()) {
+#if RETAIL_VTABLES
                 sVEntry_cUIState_showScreens* vt = (sVEntry_cUIState_showScreens*)VPTR_OF(cListNode, &n->mRootGroup);
                 vt[9].fn(vthis(obj, vt[9]), 1);
+#else
+                n->mRootGroup.setVisible(1);
+#endif /* RETAIL_VTABLES */
             }
             n = (cUIScreen*)((void*)n->mpNext);
         } while (!cListNode_isSentinel((cListNode*)n));

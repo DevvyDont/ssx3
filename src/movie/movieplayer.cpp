@@ -385,9 +385,13 @@ void cMCOverlayManager::GetTitleString(int n, char* dst)
         break;
     case kMCFileType_Settings: {
         cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
         void* thisp = vthis(loc, vt[4]);
         strcpy1(dst, vt[4].fn(thisp, GetHashValue32(str_kT_OVGameOptions)));
+#else
+        strcpy1(dst, loc->getStringByHash(GetHashValue32(str_kT_OVGameOptions)));
+#endif /* RETAIL_VTABLES */
         break;
     }
     case kMCFileType_Profile:
@@ -430,7 +434,7 @@ extern char str_kT_MEMFileNameReplay[];
  */
 void cMCOverlayManager::setTitleString(int n)
 {
-    char out[0x200];
+    unsigned short out[0x100];
     char title[0x200];
     char fmt[0x200];
     char name[0x200];
@@ -439,9 +443,13 @@ void cMCOverlayManager::setTitleString(int n)
     switch (mFileType) {
     case kMCFileType_Replay: {
         cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
         void* thisp = vthis(loc, vt[4]);
         sprintf1_v(title, fmt, vt[4].fn(thisp, GetHashValue32(str_kT_MEMFileNameReplay)));
+#else
+        sprintf1_v(title, fmt, loc->getStringByHash(GetHashValue32(str_kT_MEMFileNameReplay)));
+#endif /* RETAIL_VTABLES */
         sprintf1_v(out, title, n);
         break;
     }
@@ -453,17 +461,19 @@ void cMCOverlayManager::setTitleString(int n)
     }
     default: {
         cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
         void* thisp = vthis(loc, vt[4]);
         strcpy1(title, vt[4].fn(thisp, GetHashValue32(str_kT_OVGameOptions)));
+#else
+        strcpy1(title, loc->getStringByHash(GetHashValue32(str_kT_OVGameOptions)));
+#endif /* RETAIL_VTABLES */
         sprintf1_v(out, fmt, title);
         break;
     }
     }
-    char* memCard = (char*)mpMemCard;
-    sVEntry<void(void*, char*)>* mvt = *(sVEntry<void(void*, char*)>**)memCard;
-    mvt[45].fn(memCard + mvt[45].delta, out);
-    strcpy1((char*)&mActiveTitleString, out);
+    mpMemCard->SetTitleString(out);
+    strcpy1(mActiveTitleString, out);
 }
 #endif
 
@@ -1543,12 +1553,6 @@ void cMCOverlayManager::UpdateReadingCard()
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateFormatConfirm);
 #ifdef SKIP_ASM
-class cMoviePlayerVt {
-public:
-    char pad[0x748];
-    virtual void SetState(int);
-};
-
 extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
 
 /**
@@ -1562,19 +1566,18 @@ extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
  */
 void cMCOverlayManager::UpdateFormatConfirm()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mCheckCard == 0) {
         if (mpMemCard->IsAvailable1() == 0) {
-            me->SetState(4);
+            SetState(4);
             return;
         }
         if (mpMemCard->DidFormatFail() != 0) {
-            me->SetState(0xC);
+            SetState(0xC);
             return;
         }
         if (mFormatPressedBuffered != 0) {
             mFormatPressedBuffered = 0;
-            me->SetState(11);
+            SetState(11);
             return;
         }
     }
@@ -1596,14 +1599,13 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateFormatProgress);
  */
 void cMCOverlayManager::UpdateFormatProgress()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     int waitTicks = (mDisplayWaitTicks)--;
     if (waitTicks <= 0) {
         if (mpMemCard->IsBusy() == 0) {
             if (mpMemCard->DidFormatFail() != 0) {
-                me->SetState(0xC);
+                SetState(0xC);
             } else {
-                me->SetState(13);
+                SetState(13);
             }
         }
     }
@@ -1772,16 +1774,15 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateCreateFile);
  */
 void cMCOverlayManager::UpdateCreateFile()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->DidErrorOccur() != 0) {
             if (mpMemCard->FileExistsError() != 0) {
-                me->SetState(55);
+                SetState(55);
             } else {
-                me->SetState(20);
+                SetState(20);
             }
         } else {
-            me->SetState(0x10);
+            SetState(0x10);
         }
     }
 }
@@ -2046,16 +2047,15 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateSaveClosing);
  */
 void cMCOverlayManager::UpdateSaveClosing()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     (mDisplayWaitTicks)--;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->DidErrorOccur() != 0) {
-            me->SetState(20);
+            SetState(20);
             return;
         }
         if (mDisplayWaitTicks <= 0) {
             (callbackSaveSuccess)();
-            me->SetState(19);
+            SetState(19);
         }
     }
 }
@@ -2177,7 +2177,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadDoneWait);
  */
 void cMCOverlayManager::UpdateLoadDoneWait()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     int n = mDisplayWaitTicks;
     if (n > 0) {
         mDisplayWaitTicks = n - 1;
@@ -2185,10 +2184,10 @@ void cMCOverlayManager::UpdateLoadDoneWait()
     }
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->DidErrorOccur() != 0) {
-            me->SetState(36);
+            SetState(36);
             (callbackReadFailed)();
         } else {
-            me->SetState(35);
+            SetState(35);
             (callbackReadSuccess)();
         }
     }
@@ -2217,18 +2216,17 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadConfirm);
  */
 void cMCOverlayManager::UpdateLoadConfirm()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->IsAvailable1() == 0) {
-            me->SetState(4);
+            SetState(4);
             return;
         }
         if ((callbackIsLoadPressed)() != 0) {
-            me->SetState(0x1F);
+            SetState(0x1F);
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
-            me->SetState(29);
+            SetState(29);
         }
     }
 }
@@ -2270,12 +2268,11 @@ extern "C" void cMCOverlayManager_ReadFailed(cMCOverlayManager* self);
  */
 void cMCOverlayManager::UpdateLoadProgress()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     mDisplayWaitTicks -= 1;
     int n = mpMemCard->GetDataSize();
     mProgress = (float)n / (float)mSize;
     if (mpMemCard->DidErrorOccur() != 0) {
-        me->SetState(36);
+        SetState(36);
         (callbackReadFailed)();
         return;
     }
@@ -2290,13 +2287,13 @@ void cMCOverlayManager::UpdateLoadProgress()
             ReadFailed();
         } else {
             readClose();
-            me->SetState(33);
+            SetState(33);
         }
         return;
     }
     if (mpMemCard->DidErrorOccur() != 0) {
         (callbackReadFailed)();
-        me->SetState(36);
+        SetState(36);
     }
 }
 #endif
@@ -2416,16 +2413,15 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateLoadClosing);
  */
 void cMCOverlayManager::UpdateLoadClosing()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     (mDisplayWaitTicks)--;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->DidErrorOccur() != 0) {
-            me->SetState(36);
+            SetState(36);
             (callbackReadFailed)();
             return;
         }
         if (mDisplayWaitTicks <= 0) {
-            me->SetState(34);
+            SetState(34);
         }
     }
 }
@@ -2444,18 +2440,17 @@ extern "C" void cMCOverlayManager_CancelCardOp(cMCOverlayManager* self, int v);
  */
 void cMCOverlayManager::UpdateDeleteConfirm()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->IsAvailable1() == 0) {
-            me->SetState(4);
+            SetState(4);
             return;
         }
         if (mpMemCard->DidErrorOccur() != 0) {
-            me->SetState(0x1C);
+            SetState(0x1C);
             return;
         }
         if ((callbackIsDeletePressed)() != 0) {
-            me->SetState(25);
+            SetState(25);
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
@@ -2570,22 +2565,21 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateOverwriteConfirm);
  */
 void cMCOverlayManager::UpdateOverwriteConfirm()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->IsAvailable1() == 0) {
-            me->SetState(4);
+            SetState(4);
             return;
         }
         if (mpMemCard->DidErrorOccur() != 0) {
-            me->SetState(20);
+            SetState(20);
             return;
         }
         if ((callbackIsOverwritePressed)() != 0) {
-            me->SetState(13);
+            SetState(13);
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
-            me->SetState(1);
+            SetState(1);
         }
     }
 }
@@ -2605,14 +2599,13 @@ extern "C" void cMCOverlayManager_RetryCardOp(cMCOverlayManager* self);
  */
 void cMCOverlayManager::UpdateInitFormatConfirm()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->IsAvailable1() == 0) {
-            me->SetState(4);
+            SetState(4);
             return;
         }
         if ((callbackIsFormatPressed)() != 0) {
-            me->SetState(40);
+            SetState(40);
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
@@ -2634,14 +2627,13 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitFormatProgress);
  */
 void cMCOverlayManager::UpdateInitFormatProgress()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     int waitTicks = (mDisplayWaitTicks)--;
     if (waitTicks <= 0) {
         if (mpMemCard->IsBusy() == 0) {
             if (mpMemCard->DidFormatFail() != 0) {
-                me->SetState(41);
+                SetState(41);
             } else {
-                me->SetState(42);
+                SetState(42);
             }
         }
     }
@@ -2696,18 +2688,17 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_UpdateInitDeleteConfirm);
  */
 void cMCOverlayManager::UpdateInitDeleteConfirm()
 {
-    cMoviePlayerVt* me = (cMoviePlayerVt*)this;
     if (mpMemCard->IsBusy() == 0) {
         if (mpMemCard->IsAvailable1() == 0) {
-            me->SetState(4);
+            SetState(4);
             return;
         }
         if ((callbackIsDeletePressed)() != 0) {
-            me->SetState(44);
+            SetState(44);
             return;
         }
         if ((callbackIsCancelPressed)() != 0) {
-            me->SetState(6);
+            SetState(6);
             return;
         }
         mpMemCard->CheckDevice(mSelectedDevice);
@@ -3295,17 +3286,21 @@ extern char str_kT_MEMMemDevicePS2[];
 struct sLocVEntry_241710 {
     short delta;
     short index;
-    void* (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
 
 
-static inline void* Loc_241710(char* key)
+static inline unsigned short* Loc_241710(char* key)
 {
     cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sLocVEntry_241710* vt = (sLocVEntry_241710*)VPTR_OF(cUILocaleInterface, loc);
     void* thisp = vthis(loc, vt[4]);
     return vt[4].fn(thisp, GetHashValue32(key));
+#else
+    return loc->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -3628,20 +3623,24 @@ extern char str_kT_MEMDeletingPS2_b[];
 struct sVEntry_00241E18 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc_00241E18(char* key)
+static inline unsigned short* Loc_00241E18(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_00241E18* vt = (sVEntry_00241E18*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(key));
+#else
+    return obj->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline void SetText_00241E18(void* out, char* key, void* arg)
 {
-    int str = Loc_00241E18(key);
-    sprintf1_v(out, (void*)str, arg);
+    unsigned short* str = Loc_00241E18(key);
+    sprintf1_v(out, str, arg);
 }
 
 /**
@@ -3681,7 +3680,7 @@ void cMCOverlayManager::GetMessage(void* out)
         SetText_00241E18(out, str_kT_MEMOVLoadingPS2NGC, num);
         break;
     case kMCOverlay_DeleteProgress: case kMCOverlay_DeleteDoneWait: case kMCOverlay_InitDeleteProgress:
-        strcpy1(out, (void*)Loc_00241E18(str_kT_MEMDeletingPS2_b));
+        strcpy1(out, Loc_00241E18(str_kT_MEMDeletingPS2_b));
         break;
     case kMCOverlay_FileExists:
         break;
@@ -4260,8 +4259,12 @@ void cOcclusionMan::updateView(tBoundBox* bb)
               && bb->MinPoint.z <= box.MaxPoint.z && box.MinPoint.z <= bb->MaxPoint.z;
         if (ov) {
             cPS2GraphicsMan* graphics = GrMan;
+#if RETAIL_VTABLES
             tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, graphics);
             bool vis = !vt[93].fn(vthis(graphics, vt[93]), &box.MinPoint, &box.MaxPoint, &mtx); // slot 93: ClipBoundBox
+#else
+            bool vis = !graphics->ClipBoundBox(box.MinPoint, box.MaxPoint, mtx);
+#endif /* RETAIL_VTABLES */
             if (vis) {
                 if (!(0.0f < Vec4Dot(eye, candidate->m_fvPlaneCoeffs))) {
                     float distSq = Vec3DistanceSquared(eye, candidate->m_fvBSphere);
