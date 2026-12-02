@@ -1282,7 +1282,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern char str_kT_POPUP220PersonaNameLength[];
 extern char str_kT_BTNOK[];
 extern char str_kT_POPUP279InvalidName[];
@@ -1307,8 +1307,13 @@ void cFEStateNetMessenger::showFindUserError(online_ErrorEvent* msg)
         int one = 1;
         int three = 3;
         cFELocale* obj = SSXApp->FELocale;
-        sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
+#if RETAIL_VTABLES
+        sVEntry<unsigned short*(void*, int)>* vt =
+            (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
         sprintf1(buf, vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUP279InvalidName)), mszSearchName.Str);
+#else
+        sprintf1(buf, obj->getStringByHash(GetHashValue32(str_kT_POPUP279InvalidName)), mszSearchName.Str);
+#endif /* RETAIL_VTABLES */
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
         popup->info.meType = one;
         cPopupInfo* sub = &popup->info;
@@ -2564,10 +2569,10 @@ extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const cha
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
 extern "C" void buildRoomDisplayName(const char* src, void* out);
-extern "C" void strcpy1(void* str, int a1);
+extern "C" void strcpy1(void* str, const unsigned short* src);
 extern "C" void strcat1(void* str, unsigned short* s);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
-extern "C" void sprintf1_1A7390(void* str, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1A7390(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern "C" unsigned short* cFont_textSmartLimit1(void* f, float sx, float width, const unsigned short* str, unsigned short* dst, int max);
 extern "C" char* cUIText_getFont(void* text);
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
@@ -2598,16 +2603,20 @@ extern char str_kT_279PresenceRacing[];
 struct sVEntry_001A7390 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
 
 
-static inline int Loc1A7390(char* name)
+static inline unsigned short* Loc1A7390(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001A7390* vt = (sVEntry_001A7390*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -2651,8 +2660,14 @@ void cFEStateNet::showBuddyPresence(const char* name, int mode)
         strcat(buf, str_sp);
         strcat(buf, tags);
         _Utf8DecodeStringToUCS2(wide, 0x60, buf);
+#if RETAIL_VTABLES
         sVEntry<int(void*, float*)>* vt = (sVEntry<int(void*, float*)>*)VPTR_OF(cListNode, uiText);
         vt[20].fn(vthis(uiText, vt[20]), size);
+#else
+        t3Vector textSize;
+        uiText->getSize(&textSize);
+        size[0] = textSize.x;
+#endif /* RETAIL_VTABLES */
         t3Vector scale = *(&uiText->mScale);
         unsigned short* rest = cFont_textSmartLimit1(cUIText_getFont(uiText), scale.x, size[0], wide, wrapped, 0x30);
         cUIText_setUnicodeString(uiText, (char*)wrapped);
@@ -2687,7 +2702,7 @@ void cFEStateNet::showBuddyPresence(const char* name, int mode)
         break;
     case 3: {
         unsigned short w1[0x40];
-        int str = Loc1A7390(str_kT_279PresenceRoom);
+        unsigned short* str = Loc1A7390(str_kT_279PresenceRoom);
         char sp[] = " ";
         unsigned short wsp[8];
         UIAsciiToUnicode_i(wsp, sp);
@@ -3187,7 +3202,7 @@ extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 struct sList1A83D8;
 extern "C" void trimAndRestoreTextScroll(cUITextScroll* list, int keep, unsigned int sel, int a3, int pos, int a5, int a6, int trim);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
-extern "C" void sprintf1_1A81F0(void* str, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1A81F0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 extern "C" void cUITextScroll_clearBuffer(void* list);
 extern "C" void cUITextScroll_addAsciiString(cUITextScroll* text, char* str);
@@ -3202,14 +3217,18 @@ extern char str_colon_sp[];
 struct sVEntry_001A81F0 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1A81F0(char* name)
+static inline unsigned short* Loc1A81F0(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001A81F0* vt = (sVEntry_001A81F0*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 
@@ -5070,8 +5089,12 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
             const char* intro = ((online_AcctLockedEvent*)data)->mIntro.Str;
             cFELocale* obj = SSXApp->FELocale;
             const char* date = ((online_AcctLockedEvent*)data)->mDate.Str;
+#if RETAIL_VTABLES
             sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
             void* text = vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUPCMNLocked));
+#else
+            void* text = obj->getStringByHash(GetHashValue32(str_kT_POPUPCMNLocked));
+#endif /* RETAIL_VTABLES */
             int len = USTR_length(text) + strlen(intro) + strlen(date) + 7;
             if (mpPopupTextBuf != 0) {
                 cMemMan_free(mpPopupTextBuf);
@@ -5755,7 +5778,7 @@ extern "C" void* cBXString_operatorE(void* self, void* other);
 extern "C" void cPopupInfo_clearPopupConfirmation(cPopupInfo* self, int a1);
 extern "C" void cPopupInfo_setPopupConfirmation1(cPopupInfo* self, int a1, const unsigned short* a2, int a3);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern char str_kT_TITLEChallengeReceived[];
 extern char str_kT_TITLEChallenge[];
@@ -5774,7 +5797,7 @@ extern char str_kT_235ReportAbuse[];
 struct sVEntry_001AB478 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
 static inline void* GetSession_001AB478()
@@ -5791,11 +5814,15 @@ static inline void* GetSession_001AB478()
     return BuddyMan_mBuddyMan;
 }
 
-static inline int Text_001AB478(char* name)
+static inline unsigned short* Text_001AB478(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001AB478* vt = (sVEntry_001AB478*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -7543,8 +7570,12 @@ int cFEStateSelectPersona::onNetEvent(int msgId, void* data)
         cUIStateStack_pop(&mpEngine->mStateStack, 1);
     case kNetEvent_PersonaDeleted:
         {
+#if RETAIL_VTABLES
             sVEntry<void(void*, cUIText*)>* vt = (sVEntry<void(void*, cUIText*)>*)VPTR_OF(cListNode, this);
             vt[18].fn(vthis(this, vt[18]), cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_PersonaMenu)));
+#else
+            onWidgetCreate(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_PersonaMenu)));
+#endif /* RETAIL_VTABLES */
         }
         break;
     case kNetEvent_Error:
@@ -7657,10 +7688,11 @@ extern int cFEStateChallengePopup_raceSetup;
 extern int cBENewRaceInterface_bIsBamLocation;
 extern char cFEStateChallengePopup_defaultEventOptions[];
 
+// The new-race interface as retail calls it: submit (slot 1) typed int (the real void call compiles differently).
 class cRace_DDD0 {
 public:
     int pad[3];
-    virtual int reset();
+    virtual int submit();
 };
 
 /**
@@ -7681,12 +7713,16 @@ cFEStateChallengePopup::cFEStateChallengePopup(cUIEngine* engine, cUIState* owne
     mbChallengeSent = 0;
     mpLBRankedGame = 0;
     cFEStateChallengePopup_raceSetup = 0;
+#if RETAIL_VTABLES
     cRace_DDD0* race = (cRace_DDD0*)cBE_getInterface_Fv(cBE_getBE(), 0);
+#else
+    cBEInterface* race = cBE_getInterface_Fv(cBE_getBE(), 0);
+#endif /* RETAIL_VTABLES */
     cBENewRaceInterface_bIsBamLocation = 1;
     cBENewRaceInterface_newRace.iLocationIdx = 0;
     cBENewRaceInterface_setGameMode_DDD0(race, 0);
     cBENewRaceInterface_setGameEvent_DDD0(race, 0);
-    race->reset();
+    race->submit();
     mbFirstCreate = 1;
 }
 #endif
@@ -7735,8 +7771,12 @@ void cFEStateChallengePopup::onCreateScreen()
         cUIScreen_playFrame(screen, 0, 0);
         cBENewRaceInterface* iface = (cBENewRaceInterface*)((char*)cBE_getInterface_Fv(cBE_getBE(), 0));
         cBENewRaceInterface_setNumberAI(iface, cFEStateChallengePopup_raceSetup_w[1]);
+#if RETAIL_VTABLES
         sVEntry<int(void*)>* ivt = (sVEntry<int (void*)>*)VPTR_OF(cBEInterface, iface);
         ivt[1].fn(vthis(iface, ivt[1]));
+#else
+        iface->submit();
+#endif /* RETAIL_VTABLES */
         this->fillRaceTexts(iface, mpScreen);
         this->clearChallengeSent();
         LobbyMan_findPlayer(LobbyMan_mLobbyMan, (LobbyMan_mLobbyMan->mOpponent.Str));
@@ -8029,8 +8069,12 @@ void cFEStateChallengePopup::applyRaceOptions()
         rules->MyRules.NoIconPoints = cUIListBox_getCurrentEntryData(mpLBPointIcons);
         cBEInterface* nr = cBE_getInterface_Fv(cBE_getBE(), 0);
         cBENewRaceInterface_setNumberAI(nr, cUIListBox_getCurrentEntryData(mpLBCPURiders));
+#if RETAIL_VTABLES
         sVEntry<int(void*)>* nvt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, nr);
         nvt[1].fn(vthis(nr, nvt[1]));
+#else
+        nr->submit();
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif
@@ -8248,14 +8292,22 @@ void cFEStateChallengePopup::setOptionsLocked(int on)
         widget->setStatic(on);
         if (on == 0) {
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, widget);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(widget, vt[8]), mpEventOptions[0] == 0 || locked != 0);
+#else
+            widget->setStatic(mpEventOptions[0] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, mpLBCPURiders);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(mpLBCPURiders, vt[8]), mpEventOptions[0] == 0 || locked != 0);
+#else
+            mpLBCPURiders->setStatic(mpEventOptions[0] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
         }
     }
@@ -8265,14 +8317,22 @@ void cFEStateChallengePopup::setOptionsLocked(int on)
         mpLBPowerUps->setStatic(on);
         if (on == 0) {
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, mpLBPowerUps);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(mpLBPowerUps, vt[8]), mpEventOptions[1] == 0 || locked != 0);
+#else
+            mpLBPowerUps->setStatic(mpEventOptions[1] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, widget);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(widget, vt[8]), mpEventOptions[1] == 0 || locked != 0);
+#else
+            widget->setStatic(mpEventOptions[1] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
         }
     }
@@ -8282,14 +8342,22 @@ void cFEStateChallengePopup::setOptionsLocked(int on)
         mpLBMultipliers->setStatic(on);
         if (on == 0) {
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, mpLBMultipliers);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(mpLBMultipliers, vt[8]), mpEventOptions[3] == 0 || locked != 0);
+#else
+            mpLBMultipliers->setStatic(mpEventOptions[3] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, widget);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(widget, vt[8]), mpEventOptions[3] == 0 || locked != 0);
+#else
+            widget->setStatic(mpEventOptions[3] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
         }
     }
@@ -8299,14 +8367,22 @@ void cFEStateChallengePopup::setOptionsLocked(int on)
         mpLBPointIcons->setStatic(on);
         if (on == 0) {
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, mpLBPointIcons);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(mpLBPointIcons, vt[8]), mpEventOptions[2] == 0 || locked != 0);
+#else
+            mpLBPointIcons->setStatic(mpEventOptions[2] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
             {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, widget);
             void (**pf)(void*, int) = &vt[8].fn;
             (*pf)(vthis(widget, vt[8]), mpEventOptions[2] == 0 || locked != 0);
+#else
+            widget->setStatic(mpEventOptions[2] == 0 || locked != 0);
+#endif /* RETAIL_VTABLES */
         }
         }
     }
@@ -8366,8 +8442,12 @@ void cFEStateChallengePopup::setOptionListBoxes(int all)
     }
     if (cBENewRaceInterface_newRace.cGameEvent != 0) {
         cBENewRaceInterface_setNumberAI(iface, 0);
+#if RETAIL_VTABLES
         sVEntry<int(void*)>* ivt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, iface);
         ivt[1].fn(vthis(iface, ivt[1]));
+#else
+        iface->submit();
+#endif /* RETAIL_VTABLES */
         cUIListBox_setCurrentEntryByIndex(mpLBCPURiders, 0);
     } else {
         cUIListBox_setCurrentEntryByIndex(mpLBCPURiders, cFEStateChallengePopup_raceSetup_AF098[4]);
@@ -8565,7 +8645,7 @@ struct cUIText;
 extern "C" cUIText* cUIScreen_getObjectByHashName(void* screen, int hash);
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
 extern "C" void cFEStateChallengePopup_setOptionsLocked(cFEStateChallengePopup* self, int a1);
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 extern char str_staticTextSetchallenge[];
 extern char str_kT_240WaitingChallenge[];
@@ -8589,9 +8669,14 @@ void cFEStateChallengePopup::setChallengeSent()
     if (text != 0) {
         char* name = LobbyMan_mLobbyMan->mOpponent.Str;
         cFELocale* locale = SSXApp->FELocale;
-        sVEntry<int(void* self, int hash)>* vt = (sVEntry<int(void* self, int hash)>*)VPTR_OF(cUILocaleInterface, locale);
+#if RETAIL_VTABLES
+        sVEntry<unsigned short*(void*, int)>* vt =
+            (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
         void* obj = vthis(locale, vt[4]);
         sprintf1(buf, vt[4].fn(obj, GetHashValue32(str_kT_240WaitingChallenge)), name);
+#else
+        sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_240WaitingChallenge)), name);
+#endif /* RETAIL_VTABLES */
         cUIText_setUnicodeString(text, buf);
         cUIText* submitText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextSubmit));
         submitText->setStatic(1);
@@ -8659,7 +8744,7 @@ public:
     int f0;
     int f4;
     int f8;
-    // vptr at 0xC
+    // vptr at 0xC; submit (slot 1) typed int as retail calls it (the real void call compiles differently)
     virtual int submit();
 };
 
@@ -8701,7 +8786,11 @@ void cFEStateChallengePopup::fillRaceTexts(cBENewRaceInterface* iface, cUIScreen
         uiText->setAsciiString(str_sp);
     } else {
         if (cBENewRaceInterface_newRace.cGameEvent != 0) {
+#if RETAIL_VTABLES
             cRaceIface_001AF728* iface = (cRaceIface_001AF728*)cBE_getInterface_Fv(cBE_getBE(), 0);
+#else
+            cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
+#endif /* RETAIL_VTABLES */
             cBENewRaceInterface_setNumberAI(iface, 0);
             iface->submit();
             cUIListBox_setCurrentEntryByIndex(mpLBCPURiders, 0);
@@ -8790,14 +8879,18 @@ extern char str_pct_s_pct_d_b[];
 struct sVEntry_001AFA60 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1AFA60(char* name)
+static inline unsigned short* Loc1AFA60(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001AFA60* vt = (sVEntry_001AFA60*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 
@@ -8827,13 +8920,13 @@ extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* msg
     }
     uiText = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_TextPlayerRank));
     if (uiText != 0) {
-        int name = Loc1AFA60(str_kT_OVRCMNRanking);
+        unsigned short* name = Loc1AFA60(str_kT_OVRCMNRanking);
         usprintf_1AFA60(buf, str_pct_s_pct_d_b, name, msg->mStats.mRank);
         cUIText_setUnicodeString(uiText, buf);
     }
     uiText = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_TextNumGames));
     if (uiText != 0) {
-        int name = Loc1AFA60(str_kT_CMNGamesPlayed);
+        unsigned short* name = Loc1AFA60(str_kT_CMNGamesPlayed);
         usprintf_1AFA60(buf, str_pct_s_pct_d_b, name, msg->mStats.mGamesPlayed);
         cUIText_setUnicodeString(uiText, buf);
     }
@@ -8847,13 +8940,13 @@ extern "C" void showOpponentStats(cUIScreen* screen, online_FindPlayerEvent* msg
         } else if (wins != 0) {
             pct = 100.0f;
         }
-        int name = Loc1AFA60(str_kT_CMNWinRatio);
+        unsigned short* name = Loc1AFA60(str_kT_CMNWinRatio);
         usprintf_1AFA60(buf, str_pct_s_pct_d_pct_d_pct_02_2fpct_pct, name, st->mWins, st->mGamesPlayed, fptodp(pct));
         cUIText_setUnicodeString(uiText, buf);
     }
     uiText = cUIScreen_getObjectByHashName(screen, GetHashValue32(str_TextPlayerDisconnects));
     if (uiText != 0) {
-        int name = Loc1AFA60(str_kT_CMNDisconnects);
+        unsigned short* name = Loc1AFA60(str_kT_CMNDisconnects);
         usprintf_1AFA60(buf, str_pct_s_pct_d_b, name, st->mDisconnects);
         cUIText_setUnicodeString(uiText, buf);
     }
@@ -8947,8 +9040,12 @@ extern char str_241challenge_received_popup[];
 // g++ swaps the two registers it loads the slot into ($2 / $3), so this one call stays written out.
 static inline void submit_FE68(cBEInterface* iface)
 {
+#if RETAIL_VTABLES
     sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, iface);
     vt[1].fn(vthis(iface, vt[1]));
+#else
+    iface->submit();
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -10130,14 +10227,18 @@ extern char str_pct_s_pct_d_b[];
 struct sVEntry_001B1808 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1B1808(char* name)
+static inline unsigned short* Loc1B1808(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B1808* vt = (sVEntry_001B1808*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -10166,7 +10267,7 @@ void cFEStateOnlineCharacterSelect::showPlayerNamesAndRanks()
     textObj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextPlayerRank));
     if (textObj != 0) {
         LobbyMan* mgr = LobbyMan_mLobbyMan;
-        int name = Loc1B1808(str_kT_OVRCMNRanking);
+        unsigned short* name = Loc1B1808(str_kT_OVRCMNRanking);
         usprintf_1B1808(buf, str_pct_s_pct_d_b, name, mgr->mStats.mRank);
         cUIText_setUnicodeString((cUIText*)textObj, buf);
         textObj->setVisible(1);
@@ -10174,7 +10275,7 @@ void cFEStateOnlineCharacterSelect::showPlayerNamesAndRanks()
     textObj = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextChallengerRank));
     if (textObj != 0) {
         LobbyMan* mgr = LobbyMan_mLobbyMan;
-        int name = Loc1B1808(str_kT_OVRCMNRanking);
+        unsigned short* name = Loc1B1808(str_kT_OVRCMNRanking);
         usprintf_1B1808(buf, str_pct_s_pct_d_b, name, mgr->mOpponentStats.mRank);
         cUIText_setUnicodeString((cUIText*)textObj, buf);
         textObj->setVisible(1);
@@ -10717,7 +10818,7 @@ INCLUDE_ASM("fe/feasyncfile", buildRoomDisplayName);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 void UIAsciiToUnicode(unsigned short* dst, const char* src) __asm__("UIAsciiToUnicode__FPUsPCc");
-extern "C" void strcpy1(void* str, int a1);
+extern "C" void strcpy1(void* str, const unsigned short* src);
 extern "C" void strcpy3(void* str, const char* s);
 extern "C" void strcat1(void* str, unsigned short* s);
 extern "C" int strcmp(const char* a, const char* b);
@@ -10733,14 +10834,18 @@ extern char str_kT_POPUP232Beginner[];
 struct sVEntry_001B25E0 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1B25E0(char* name)
+static inline unsigned short* Loc1B25E0(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B25E0* vt = (sVEntry_001B25E0*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -12145,7 +12250,7 @@ void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopup
 extern "C" int* lobbyman_getConnMan();
 extern "C" void cConnMan_connect(void* self, int a1);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
-extern "C" void sprintf1_1B45E8(void* str, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1B45E8(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern cMemCard* cFEStateNetConfig_memCard;
 extern int cFEStateNetConfig_cardDevice;
 extern char str_kT_POPUPCMNYourNetwork[];
@@ -12157,14 +12262,18 @@ extern char str_kT_BTNCancel[];
 struct sVEntry_001B45E8 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1B45E8(char* name)
+static inline unsigned short* Loc1B45E8(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B45E8* vt = (sVEntry_001B45E8*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 
@@ -12185,7 +12294,7 @@ void cFEStateNetConfig::connectWithSelectedConfig()
         showConfigLists(-1);
         char* buf = (char*)&mustrPopupText[0];
         cScreenPopup* popup = (cScreenPopup*)this->createPopup();
-        int name = Loc1B45E8(str_kT_POPUPCMNYourNetwork);
+        unsigned short* name = Loc1B45E8(str_kT_POPUPCMNYourNetwork);
         sprintf1_1B45E8(buf, Loc1B45E8(str_kT_MEMFENotDetectedFile), cFEStateNetConfig_cardDevice + 1, name);
         popup->info.mtMessage.pustr = (const unsigned short*)buf;
         popup->info.mtMessage.eType = 1;
@@ -12216,7 +12325,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void usprintf(char* buf, const char* fmt, int a2);
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern char str_pct_d_b[];
 extern char str_kT_MEMFECheckingCardPS2[];
 
@@ -12235,9 +12344,14 @@ void cFEStateNetConfig::showCheckingCardPopup(int cardSlot)
     char* str = (char*)&mustrPopupText;
     usprintf(buf, str_pct_d_b, cardSlot);
     cFELocale* locale = SSXApp->FELocale;
-    sVEntry<int(void* self, int hash)>* vt = (sVEntry<int(void* self, int hash)>*)VPTR_OF(cUILocaleInterface, locale);
+#if RETAIL_VTABLES
+    sVEntry<unsigned short*(void*, int)>* vt =
+        (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
     void* obj = vthis(locale, vt[4]);
     sprintf1(str, vt[4].fn(obj, GetHashValue32(str_kT_MEMFECheckingCardPS2)), buf);
+#else
+    sprintf1(str, locale->getStringByHash(GetHashValue32(str_kT_MEMFECheckingCardPS2)), buf);
+#endif /* RETAIL_VTABLES */
     cScreenPopup* popup = (cScreenPopup*)createPopup();
     // stores
     popup->info.meType = 0;
@@ -12260,7 +12374,7 @@ extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
 // PORT: sprintf1 / usprintf are varargs formatters (dst, fmt, ...); the unit declares 3-arg views
-extern "C" void sprintf1_1B4888(void* str, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1B4888(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern "C" void usprintf_1B4888(char* buf, const char* fmt, ...) __asm__("usprintf");
 extern char str_pct_d_b[];
 extern char str_kT_MEMOVNotFormattedPS2[];
@@ -12275,14 +12389,18 @@ extern char str_kT_BTNCancel[];
 struct sVEntry_001B4888 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1B4888(char* name)
+static inline unsigned short* Loc1B4888(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B4888* vt = (sVEntry_001B4888*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -12308,13 +12426,13 @@ void cFEStateNetConfig::showCardErrorPopup(int popupId, int cardError, int cardS
         if (cardSlot == -1) {
             char* dst = (char*)&mustrPopupText;
             cardSlot = 1;
-            int name = Loc1B4888(str_kT_POPUPCMNYourNetwork);
+            unsigned short* name = Loc1B4888(str_kT_POPUPCMNYourNetwork);
             sprintf1_1B4888(dst, Loc1B4888(str_kT_MEMFENotDetectedFile), cardSlot, name);
             popup->info.mtMessage.pustr = (const unsigned short*)dst;
             popup->info.mtMessage.eType = cardSlot;
         } else {
             char* dst = (char*)&mustrPopupText;
-            int name = Loc1B4888(str_kT_POPUPCMNYourNetwork);
+            unsigned short* name = Loc1B4888(str_kT_POPUPCMNYourNetwork);
             sprintf1_1B4888(dst, Loc1B4888(str_kT_MEMFENotDetectedFile), cardSlot + 1, name);
             popup->info.mtMessage.pustr = (const unsigned short*)dst;
             popup->info.mtMessage.eType = 1;
@@ -12332,7 +12450,7 @@ void cFEStateNetConfig::showCardErrorPopup(int popupId, int cardError, int cardS
     case 0x18: {
         usprintf_1B4888(buf, str_pct_d_b, cardSlot + 1);
         char* dst = (char*)&mustrPopupText;
-        int name = Loc1B4888(str_kT_POPUPCMNYourNetwork);
+        unsigned short* name = Loc1B4888(str_kT_POPUPCMNYourNetwork);
         sprintf1_1B4888(dst, Loc1B4888(str_kT_MEMFECorruptPS2), name, buf);
         popup->info.mtMessage.pustr = (const unsigned short*)dst;
         popup->info.mtMessage.eType = 1;
@@ -13185,7 +13303,7 @@ extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" int cFEStateNet_getNetErrorText(cFEStateNet* self, online_NetErrorEvent* msg);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
-extern "C" void strcpy1(void* dst, int src);
+extern "C" void strcpy1(void* dst, const unsigned short* src);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 // PORT: operator_new__FUi really takes (size, tag, flags, d)
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
@@ -13197,14 +13315,18 @@ extern char str_kT_BTNOK[];
 struct sVEntry_001B5E28 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1B5E28(char* name)
+static inline unsigned short* Loc1B5E28(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B5E28* vt = (sVEntry_001B5E28*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -13233,7 +13355,7 @@ int cFEStateNetConfig::onNetEvent(int id, void* msgPtr)
                 if (id >= 277) {
                     int type = msg->mError;
                     if (type != 0) {
-                        int str;
+                        unsigned short* str;
                         switch (type) {
                         case kNetErr_dev:
                         case kNetErr_ath:
@@ -13443,8 +13565,12 @@ cFEStateAuthDNAS::cFEStateAuthDNAS(cUIEngine* pEngine, cFEStateNet* pParentState
     miState = 0;
     mpustrText = 0;
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<void*(void* self, int hash)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
     int n = USTR_length(vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_205Authenticating)));
+#else
+    int n = USTR_length(locale->getStringByHash(GetHashValue32(str_kT_205Authenticating)));
+#endif /* RETAIL_VTABLES */
     if (mpustrText != 0) {
         cMemMan_free(mpustrText);
         mpustrText = 0;
@@ -14215,9 +14341,9 @@ void cSharedLoginMan_requestSaveAccount(void* p) __asm__("cSharedLoginMan_reques
 void cSharedLoginMan_requestCreateAccount(void* p) __asm__("cSharedLoginMan_requestCreateAccount__FPv");
 void func_00265E20(void* p) __asm__("func_00265E20__FPv");
 void cSharedLoginMan_requestFormat(void* p) __asm__("cSharedLoginMan_requestFormat__FPv");
-extern "C" void strcpy1(void* str, int a1);
+extern "C" void strcpy1(void* str, const unsigned short* src);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...); the unit declares a 3-arg view
-extern "C" void sprintf1_1B70D0(void* str, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1B70D0(void* str, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern "C" void usprintf(char* buf, const char* fmt, int a2);
 extern "C" void cUIStateStack_pop(void* self, int a1);
 extern int* SharedLoginMan;
@@ -14237,14 +14363,18 @@ extern char str_kT_MEMOVDamagedDataPS2[];
 struct sVEntry_001B70D0 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1B70D0(char* name)
+static inline unsigned short* Loc1B70D0(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B70D0* vt = (sVEntry_001B70D0*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 
@@ -14272,7 +14402,7 @@ void cFEStateNetAccountMem::setStep(int state)
 {
     char buf[0x20];
     miState = state;
-    int str = Loc1B70D0(str_kT_POPUPCMNEABigLogin);
+    unsigned short* str = Loc1B70D0(str_kT_POPUPCMNEABigLogin);
     usprintf(buf, str_pct_d_b, 1);
     switch ((unsigned int)state) {
     case 1: {
@@ -14957,7 +15087,7 @@ extern char str_kT_MEMOVNotDetectedPS2[];
 extern char str_kT_MEMFEFormatFailed[];
 
 // sprintf1 is a varargs formatter (dst, fmt, ...); the plain declaration above is a 3-arg view.
-extern "C" void sprintf1_v(void* dst, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_v(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
 
 // usprintf is a varargs formatter (buf, fmt, ...); the plain declaration above is a 3-arg view.
 extern "C" void usprintf_v(char* buf, const char* fmt, ...) __asm__("usprintf");
@@ -14968,11 +15098,15 @@ extern char str_kT_MEMOnlineTooBigPS2[];
 extern char str_kT_MEMOnlineCorruptPS2[];
 extern char str_kT_POPUPCMNCardRemoved[];
 
-static inline int Loc_B7E40(char* name)
+static inline unsigned short* Loc_B7E40(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
-    sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
+#if RETAIL_VTABLES
+    sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline bool IsMode_001B7E40(int m)
@@ -15030,8 +15164,8 @@ void cFEStateNetAccountMem::showErrorPopup(unsigned int mode)
     case 5:
         if (miState == 3) {
             flag = 0;
-            int loginText = Loc_B7E40(str_kT_POPUPCMNEABigLogin);
-            int corruptFormat = Loc_B7E40(str_kT_MEMOnlineCorruptPS2);
+            unsigned short* loginText = Loc_B7E40(str_kT_POPUPCMNEABigLogin);
+            unsigned short* corruptFormat = Loc_B7E40(str_kT_MEMOnlineCorruptPS2);
             sprintf1_v(mustrText, corruptFormat, loginText, buf);
         } else {
             cFEStateNetAccountMem_formatFailedText_7E40((char*)this);
@@ -15102,18 +15236,22 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_formatNotDetectedText);
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PORT: usprintf/sprintf1 are varargs formatters; the unit declares fixed-arg views
 extern "C" void usprintf_1B8238(char* buf, const char* fmt, ...) __asm__("usprintf");
-extern "C" void sprintf1_1B8238(void* dst, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1B8238(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern char str_pct_d_b[];
 struct sVEntry_001B8238 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
-static inline int Loc_001B8238(char* key)
+static inline unsigned short* Loc_001B8238(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B8238* vt = (sVEntry_001B8238*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(key));
+#else
+    return obj->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 extern char str_kT_POPUPCMNEABigLogin[];
 extern char str_kT_MEMFENotDetectedFile[];
@@ -15133,20 +15271,20 @@ void cFEStateNetAccountMem::formatNotDetectedText()
     switch (miState) {
     case 3:
     case 23: {
-        int name = Loc_001B8238(str_kT_POPUPCMNEABigLogin);
-        int str = Loc_001B8238(str_kT_MEMFENotDetectedFile);
+        unsigned short* name = Loc_001B8238(str_kT_POPUPCMNEABigLogin);
+        unsigned short* str = Loc_001B8238(str_kT_MEMFENotDetectedFile);
         sprintf1_1B8238(&mustrText[0], str, 1, name);
         break;
     }
     case 9:
     case 15:
     case 17: {
-        int str = Loc_001B8238(str_kT_MEMFENotDetectedSize);
+        unsigned short* str = Loc_001B8238(str_kT_MEMFENotDetectedSize);
         sprintf1_1B8238(&mustrText[0], str, 1, 17);
         break;
     }
     case 28: {
-        int str = Loc_001B8238(str_kT_MEMOVNotDetectedPS2);
+        unsigned short* str = Loc_001B8238(str_kT_MEMOVNotDetectedPS2);
         sprintf1_1B8238(&mustrText[0], str, buf);
         break;
     }
@@ -15160,7 +15298,7 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_formatFailedText);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void usprintf_1B83C0(char* buf, const char* fmt, ...) __asm__("usprintf");
-extern "C" void sprintf1_1B83C0(void* dst, int fmt, ...) __asm__("sprintf1");
+extern "C" void sprintf1_1B83C0(void* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern char str_pct_d_b[];
 extern char str_kT_MEMOVLoadFailedPS2NGC[];
 extern char str_kT_MEMOVSaveFailed[];
@@ -15170,20 +15308,24 @@ extern char str_kT_MEMFEFormatFailed[];
 struct sVEntry_001B83C0 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc_001B83C0(char* key)
+static inline unsigned short* Loc_001B83C0(char* key)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001B83C0* vt = (sVEntry_001B83C0*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(key));
+#else
+    return obj->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 // Formats the localized string for key into the dialog's text buffer (mustrText).
 static inline void SetText_001B83C0(cFEStateNetAccountMem* self, char* key, char* buf)
 {
-    int str = Loc_001B83C0(key);
+    unsigned short* str = Loc_001B83C0(key);
     sprintf1_1B83C0(self->mustrText, str, buf);
 }
 
@@ -15578,9 +15720,13 @@ bool cFEStateCreateStep1::onGainTransition(int bFirstTime)
         this->saveAccountFields();
         cUIText* obj = mpStaticContinue;
         if (obj != 0) {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, obj);
             void* target = vthis(obj, vt[8]);
             vt[8].fn(target, !this->isFormFilled());
+#else
+            obj->setStatic(!this->isFormFilled());
+#endif /* RETAIL_VTABLES */
         }
     }
     return false;
@@ -15792,8 +15938,12 @@ void cFEStateCreateStep1::onWidgetEvent(cUIThing* w, unsigned int msg)
         this->handleKeyboardText();
         cUIText* staticContinue = mpStaticContinue;
         if (((char*)staticContinue) != 0) {
+#if RETAIL_VTABLES
             sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, staticContinue);
             vt[8].fn(vthis(staticContinue, vt[8]), !this->isFormFilled());
+#else
+            staticContinue->setStatic(!this->isFormFilled());
+#endif /* RETAIL_VTABLES */
         }
         break;
     }
@@ -19398,7 +19548,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cFEStateNet_createPopup(cFEStateNet* self);
 extern "C" void cFEStateNet_showPopup(cFEStateNet* self, cScreenPopup* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern char str_kT_BTNOK[];
 extern char str_kT_POPUP231InvalidRoom[];
 extern char str_kT_POPUP231RoomPassword[];
@@ -19438,8 +19588,13 @@ void cFEStateLobbyMenu::handleJoinRoomError(void* msgPtr)
             char* buf = (char*)&mustrPopupText;
             char* name = mszRoomName.Str;
             cFELocale* obj = SSXApp->FELocale;
-            sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
+#if RETAIL_VTABLES
+            sVEntry<unsigned short*(void*, int)>* vt =
+                (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
             sprintf1(buf, vt[4].fn(vthis(obj, vt[4]), GetHashValue32(str_kT_POPUP231RoomPassword)), name);
+#else
+            sprintf1(buf, obj->getStringByHash(GetHashValue32(str_kT_POPUP231RoomPassword)), name);
+#endif /* RETAIL_VTABLES */
             cScreenPopup* popup = (cScreenPopup*)this->createPopup();
             popup->info.mtMessage.pustr = (const unsigned short*)buf;
             popup->info.meType = 2;
@@ -19910,7 +20065,7 @@ extern "C" int LobbyMan_isRoomLocked(void* self, int idx);
 extern "C" void LobbyMan_peekRoom(void* self, int idx);
 // PORT: cFEStateLobbyMenu_redrawPlayerList is defined as (self) in this unit, but this caller passes a second arg.
 void cFEStateLobbyMenu_redrawPlayerList_2(void* self, int a1) __asm__("cFEStateLobbyMenu_redrawPlayerList");
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 extern char str_kT_231PlayersInRoom[];
 
@@ -19949,9 +20104,14 @@ void cFEStateLobbyMenu::selectChannelRoom(cUIThing* id)
     } else {
         char buf[80];
         cFELocale* feLocale = SSXApp->FELocale;
-        sVEntry<int(void* self, int hash)>* vt = (sVEntry<int(void* self, int hash)>*)VPTR_OF(cUILocaleInterface, feLocale);
+#if RETAIL_VTABLES
+        sVEntry<unsigned short*(void*, int)>* vt =
+            (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, feLocale);
         void* obj = vthis(feLocale, vt[4]);
         sprintf1(buf, vt[4].fn(obj, GetHashValue32(str_kT_231PlayersInRoom)), 0);
+#else
+        sprintf1(buf, feLocale->getStringByHash(GetHashValue32(str_kT_231PlayersInRoom)), 0);
+#endif /* RETAIL_VTABLES */
         cUIText_setUnicodeString(mpText3InRoom, buf);
         cFEStateLobbyMenu_redrawPlayerList_2(this, -1);
         LobbyMan_peekRoom(LobbyMan_mLobbyMan, -1);
@@ -19986,21 +20146,25 @@ struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 extern "C" int LobbyMan_getNumUsers(void* self);
 extern "C" const char* LobbyMan_getUserName(void* self, int idx, int a2);
-extern "C" void sprintf1(void* str, int a1, char* buf);
+extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 extern char str_kT_231PlayersInRoom[];
 
 struct sVEntry_001BE540 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1BE540(char* name)
+static inline unsigned short* Loc1BE540(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001BE540* vt = (sVEntry_001BE540*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 // PORT: the unit declares cFEStateLobbyMenu_fillPlayerRows(void*); the body takes (self, page) (cFEStateLobbyMenu_redrawPlayerList passes its a1 through)
@@ -20483,14 +20647,18 @@ extern char AccountData[];
 struct sVEntry_001BEF60 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc_001BEF60(char* name)
+static inline unsigned short* Loc_001BEF60(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001BEF60* vt = (sVEntry_001BEF60*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline int IsHash_001BEF60(int id, char* name) { return id == GetHashValue32(name); }
@@ -20511,7 +20679,7 @@ void cFEStateLogin::onWidgetCreate(cUIThing* pWidget)
     unsigned short buf[64];
     if (IsHash_001BEF60(pWidget->mHashName, str_TextUseAccount)) {
         pWidget->mMiscData = 0;
-        int locStr = Loc_001BEF60(str_kT_CMNUse);
+        unsigned short* locStr = Loc_001BEF60(str_kT_CMNUse);
         usprintf_1BEF60(buf, str_pct_s_pct_S, locStr, AccountData);
         cUIText_setUnicodeString((cUIText*)pWidget, (char*)buf);
         pWidget->setVisible(1);
@@ -20540,7 +20708,7 @@ void cFEStateLogin::onWidgetCreate(cUIThing* pWidget)
         pWidget->setVisible(1);
     } else if (IsHash_001BEF60(pWidget->mHashName, str_TextDelectAccount)) {
         pWidget->mMiscData = 3;
-        int locStr = Loc_001BEF60(str_kT_BTNDelete);
+        unsigned short* locStr = Loc_001BEF60(str_kT_BTNDelete);
         usprintf_1BEF60(buf, str_pct_s_pct_S, locStr, AccountData);
         cUIText_setUnicodeString((cUIText*)pWidget, (char*)buf);
         pWidget->setVisible(1);
@@ -20857,7 +21025,7 @@ extern "C" void* cFEStateCreateStep1_cFEStateCreateStep1(cFEStateCreateStep1* se
 extern "C" void* cFEStateOnlineAgreement_cFEStateOnlineAgreement(cFEStateOnlineAgreement* self, cUIEngine* a1);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
 extern "C" void LobbyMan_connect(void* self, int a1);
-extern "C" void sprintf2(void* dst, const char* fmt, int a, int b);
+extern "C" void sprintf2(void* dst, const char* fmt, const unsigned short* a, const unsigned short* b);
 extern "C" void cUIStateStack_pushPopup(void* list, void* item);
 extern char str_cFEUseExistingAccount[];
 extern char str_cFEStateCreateStep1[];
@@ -20873,14 +21041,18 @@ extern char str_kT_CMNNo[];
 struct sVEntry_001BF758 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1BF758(char* name)
+static inline unsigned short* Loc1BF758(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_001BF758* vt = (sVEntry_001BF758*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -20945,11 +21117,11 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
             cMemMan_free(mpustrDisconnect);
             mpustrDisconnect = 0;
         }
-        int bodyText = Loc1BF758(str_kT_POPUPCMNDisconnecting);
+        unsigned short* bodyText = Loc1BF758(str_kT_POPUPCMNDisconnecting);
         char* title = str_kT_POPUPCMNDisconnect;
-        int titleText = Loc1BF758(title);
+        unsigned short* titleText = Loc1BF758(title);
         char* sep = str_pct_s_pct_s;
-        int len = USTR_length((void*)bodyText) + USTR_length((void*)titleText) + strlen(sep) + 1;
+        int len = USTR_length(bodyText) + USTR_length(titleText) + strlen(sep) + 1;
         mpustrDisconnect = (unsigned short*)operator_new_tag(len * 2, str_cFEStateLogin, 0x100, 0);
         cScreenPopup* newPopup = (cScreenPopup*)this->createPopup();
         cPopupInfo* sub = &newPopup->info;
@@ -22682,6 +22854,7 @@ void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
 #endif /* RETAIL_VTABLES */
         break;
     case cUIState::kONGAINFOCUS: {
+#if RETAIL_VTABLES
         tARGB color;
         sVEntry<void(void*, tARGB*)>* vt = (sVEntry<void(void*, tARGB*)>*)VPTR_OF(cListNode, msg);
         void* obj = vthis(msg, vt[11]);
@@ -22690,9 +22863,18 @@ void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
         color.G = 1.0f;
         color.B = 1.0f;
         vt[11].fn(obj, &color);
+#else
+        tARGB color;
+        color.A = 1.0f;
+        color.R = 1.0f;
+        color.G = 1.0f;
+        color.B = 1.0f;
+        msg->setColour(color);
+#endif /* RETAIL_VTABLES */
         break;
     }
     case cUIState::kONLOSEFOCUS: {
+#if RETAIL_VTABLES
         tARGB color;
         sVEntry<void(void*, tARGB*)>* vt = (sVEntry<void(void*, tARGB*)>*)VPTR_OF(cListNode, msg);
         void* obj = vthis(msg, vt[11]);
@@ -22701,6 +22883,14 @@ void cFEStateNetSSXWorld::onWidgetEvent(cUIThing* msg, unsigned int ev)
         color.G = 0.0f;
         color.B = 0.0f;
         vt[11].fn(obj, &color);
+#else
+        tARGB color;
+        color.A = 1.0f;
+        color.R = 0.0f;
+        color.G = 0.0f;
+        color.B = 0.0f;
+        msg->setColour(color);
+#endif /* RETAIL_VTABLES */
         break;
     }
     case cUIState::kONMISC:
@@ -22922,9 +23112,13 @@ void cFEStateNetQuickMessages::showMessageRow(int idx)
     if (msg == 0) {
         char wideText[0x40];
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<void*(void* self, int hash)>* vt = (sVEntry<void*(void* self, int hash)>*)VPTR_OF(cUILocaleInterface, locale);
         void* obj = vthis(locale, vt[4]);
         void* str = vt[4].fn(obj, cBEOptionInterface_getDefaultQuickKeyMessageHashValue(iface, idx));
+#else
+        void* str = locale->getStringByHash(cBEOptionInterface_getDefaultQuickKeyMessageHashValue(iface, idx));
+#endif /* RETAIL_VTABLES */
         USTR_strcpyW(wideText, str);
         cBXString_Concat(&label, wideText);
     } else {
@@ -23053,9 +23247,13 @@ void cFEStateNetQuickMessages::onWidgetEvent(cUIThing* w, unsigned int msg)
             if (name == 0) {
                 char msgBuf[0x40];
                 cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
                 sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
                 void* obj = vthis(locale, vt[4]);
                 void* str = vt[4].fn(obj, cBEOptionInterface_getDefaultQuickKeyMessageHashValue(iface, idx));
+#else
+                void* str = locale->getStringByHash(cBEOptionInterface_getDefaultQuickKeyMessageHashValue(iface, idx));
+#endif /* RETAIL_VTABLES */
                 USTR_strcpyW(msgBuf, str);
                 this->openKeyboardWithLabelID(0, GetHashValue32(str_kT_POPUP206EditQuickMessage), msgBuf, 0, idx,
                         0x3F);
@@ -24324,35 +24522,22 @@ void cUIState_onInputAlways_2(void* self, void* pad) __asm__("cUIState_onInputAl
 extern "C" void cFEStateStats_focusNextMenu(cFEStateStats* self);
 extern "C" void cFEStateStats_focusPrevMenu(cFEStateStats* self);
 
-struct sVE1C4BD8 {
-    short delta;
-    short index;
-    int (*fn)(void*);
-};
-
-static inline int Pad1C4BD8(cUIInput* pad, int slot)
-{
-    sVE1C4BD8* vt = (sVE1C4BD8*)VPTR_OF(cUIInput, pad);
-    return vt[slot].fn(vthis(pad, vt[slot]));
-}
-
 /**
  * Handles raw input on the stats screen: up and down move the focus between its menus.
  *
- * After the cUIState handler, when any of the input's slots 17-20 (isUp, isDown, isLeft, isRight in On Tour's
- * cUIInput order) is set and miFocusMenu < 3, up calls cFEStateStats_focusPrevMenu and down cFEStateStats_focusNextMenu; left and right are
- * tested but do nothing.
+ * After the cUIState handler, when the input is up, down, right or left (isUp / isDown / isRight / isLeft, virtual
+ * slots 17-20) and miFocusMenu < 3, up calls focusPrevMenu and down focusNextMenu; left and right are tested but do
+ * nothing.
  *
  * @param pInput  the UI input (On Tour cUIInput* pInput)
  */
 void cFEStateStats::onInputAlways(cUIInput* pInput)
 {
     cUIState_onInputAlways_2(this, pInput);
-    if ((Pad1C4BD8(pInput, 17) || Pad1C4BD8(pInput, 18) || Pad1C4BD8(pInput, 20) || Pad1C4BD8(pInput, 19)) &&
-        miFocusMenu < 3) {
-        if (Pad1C4BD8(pInput, 17)) {
+    if ((pInput->isUp() || pInput->isDown() || pInput->isRight() || pInput->isLeft()) && miFocusMenu < 3) {
+        if (pInput->isUp()) {
             focusPrevMenu();
-        } else if (Pad1C4BD8(pInput, 18)) {
+        } else if (pInput->isDown()) {
             focusNextMenu();
         }
     }
