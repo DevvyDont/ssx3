@@ -51,8 +51,13 @@ struct cLoadScreen : public cFadeScreen {
     //   the vptr 0x00, FadeTimer 0x04, IsEnding 0x08: cFadeScreen's; [R] ctor = its vtable (cLoadScreen_vtbl)
     cUIEngine* mpUI;                // 0x0C [O]; [R] ctor
 
-    // Inline (cStartScreen_cStartScreen and the load screens inline it; copy: cLoadScreen_cLoadScreen).
+    // Inline (cStartScreen_cStartScreen and the load screens inline it; copy: cLoadScreen_cLoadScreen). The host
+    // defines it once, as that copy's member (main/ssxappdtor.cpp): the class is abstract.
+#if RETAIL_VTABLES
     cLoadScreen() { mpUI = 0; }
+#else
+    cLoadScreen() __asm__("cLoadScreen_cLoadScreen");
+#endif /* RETAIL_VTABLES */
     // Methods bound to their retail symbols by asm labels.
     virtual bool loseFocus() __asm__("cLoadScreen_loseFocus");          // 4
     virtual void update() __asm__("cLoadScreen_update__FPv");           // 6

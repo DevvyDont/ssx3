@@ -4996,7 +4996,7 @@ static inline void setRateMax_1AA0(float* dst, float v, char* vinfo)
  */
 // Animated float constructor: range and start value (frames -> seconds), optional random start and speed.
 cAnimObjectNode::cAnimObjectNode(int bucket, tObjNodeType nodeType, tInstanceRecord* obj,
-                                 const tMakeAnimObjectData* def)
+                                 const tMakeAnimObjectBase* def)
     : cAnimNode(bucket, nodeType, obj, def->ForceVisible != 0)
 {
     float frameTime = 0.0f;

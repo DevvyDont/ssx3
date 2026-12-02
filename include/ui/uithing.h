@@ -216,6 +216,10 @@ struct cUIThing : public cListNode {
     // engine-less copies cUIIcon_cUIIcon1, ... pass (0, 0)
     cUIThing(cUIScreen* pScreen = 0, cUIThing* pParent = 0) __asm__("cUIThing_cUIThing");
     void* cUIThing1() __asm__("cUIThing_cUIThing1");
+#if !RETAIL_VTABLES
+    // Retail's bare constructor (no screen or parent; nothing calls it): the host defines the C copy above as it.
+    cUIThing() __asm__("cUIThing_cUIThing1");
+#endif /* !RETAIL_VTABLES */
     bool isPlayingAnimation() __asm__("cUIThing_isPlayingAnimation");
     cUIAnimation* getAnimation() __asm__("cUIThing_getAnimation");
     bool isHorizontal() __asm__("cUIThing_isHorizontal");

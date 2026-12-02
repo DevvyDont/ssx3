@@ -45,7 +45,7 @@ struct tModifierBlock;
 struct cMeshAnimFrame;
 struct tMeshVelocity;
 
-struct tMakeAnimObjectData;
+struct tMakeAnimObjectBase;
 
 // The animated object's play state, in front of its cAnimNode (On Tour class cAnimObjectNodeState: 0x14 with byte
 // bools; retail 0x1C, its bools are words). [R] the replay ctor reads these 0x1C bytes, getNodeState returns them.
@@ -99,7 +99,7 @@ struct cAnimObjectNode : public cAnimObjectNodeState, public cAnimNode {
     };
 
     // Methods bound to their retail symbols by asm labels; overrides take the base virtuals' signatures.
-    cAnimObjectNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, const tMakeAnimObjectData* adata)
+    cAnimObjectNode(int bucket, tObjNodeType type, tInstanceRecord* pInstance, const tMakeAnimObjectBase* adata)
         __asm__("cAnimObjectNode_cAnimObjectNode1");
     cAnimObjectNode(int bucket, cBxReplayFrame* data) __asm__("cAnimObjectNode_cAnimObjectNode");
     virtual ~cAnimObjectNode();   // 1; g++'s own symbol _$_15cAnimObjectNode (the retail label renamed)
@@ -120,11 +120,10 @@ CHECK_SIZE(cAnimObjectNode, 0x6C);
 RETAIL_VTABLE_ALIAS("_vt$15cAnimObjectNode", "cAnimObjectNode_vtbl")
 #define ANIMOBJECTNODE_VPTR (0x1C + ANIMNODE_VPTR)   // where cAnimObjectNode's vptr sits (0x3C)
 
-// World-script data that makes an animated object node (On Tour tMakeAnimObjectData; the first 0x28 bytes of
-// tMakeAnimComboData, object/animcombonode.h, with the same names). [R] MakeAnimObjectFunc (seg/seg_1FBE38) fills a
-// 44-byte block of it from its static defaults and the script arguments; [U] cAnimObjectNode_cAnimObjectNode1 reads
-// Type .. ForceVisible.
-struct tMakeAnimObjectData {
+// The fields the animated-object make-data records share, at the same offsets (name ours: On Tour repeats them in
+// tMakeAnimObjectData and tMakeAnimComboData, object/animcombonode.h, with the same names): what the cAnimObjectNode
+// constructor reads. [U] cAnimObjectNode_cAnimObjectNode1 reads Type .. ForceVisible.
+struct tMakeAnimObjectBase {
     unsigned int InstId;            // 0x00 [O] tResourceID; [U] MakeAnimObjectFunc's instance lookup (-1: the script's
                                     //      current instance)
     int Type;                       // 0x04 [O]; [U] cAnimObjectNode ctor: -> AnimType (lhu)
@@ -136,23 +135,31 @@ struct tMakeAnimObjectData {
     float StartTime;                // 0x1C [O]; [U] cAnimObjectNode ctor: CurrTime
     int RandomStart;                // 0x20 [O]; [U] cAnimObjectNode ctor: CurrTime = AIrandf(From, To)
     int ForceVisible;               // 0x24 [O]; [U] cAnimObjectNode ctor: passed to cAnimNode_cAnimNode
-    WScriptNullType null;           // 0x28 [O]
-    char unk_029[0x3];              // 0x29 padding
 
     // The Dir that plays backwards (name ours): [U] the cAnimObjectNode ctor negates AnimSpeed for it.
     enum { kDir_Reverse = 1 };
 };
 
-CHECK_OFFSET(tMakeAnimObjectData, InstId, 0x00);
-CHECK_OFFSET(tMakeAnimObjectData, Type, 0x04);
-CHECK_OFFSET(tMakeAnimObjectData, Dir, 0x08);
-CHECK_OFFSET(tMakeAnimObjectData, FromTime, 0x0C);
-CHECK_OFFSET(tMakeAnimObjectData, ToTime, 0x10);
-CHECK_OFFSET(tMakeAnimObjectData, Speed, 0x14);
-CHECK_OFFSET(tMakeAnimObjectData, SpeedRange, 0x18);
-CHECK_OFFSET(tMakeAnimObjectData, StartTime, 0x1C);
-CHECK_OFFSET(tMakeAnimObjectData, RandomStart, 0x20);
-CHECK_OFFSET(tMakeAnimObjectData, ForceVisible, 0x24);
+CHECK_OFFSET(tMakeAnimObjectBase, InstId, 0x00);
+CHECK_OFFSET(tMakeAnimObjectBase, Type, 0x04);
+CHECK_OFFSET(tMakeAnimObjectBase, Dir, 0x08);
+CHECK_OFFSET(tMakeAnimObjectBase, FromTime, 0x0C);
+CHECK_OFFSET(tMakeAnimObjectBase, ToTime, 0x10);
+CHECK_OFFSET(tMakeAnimObjectBase, Speed, 0x14);
+CHECK_OFFSET(tMakeAnimObjectBase, SpeedRange, 0x18);
+CHECK_OFFSET(tMakeAnimObjectBase, StartTime, 0x1C);
+CHECK_OFFSET(tMakeAnimObjectBase, RandomStart, 0x20);
+CHECK_OFFSET(tMakeAnimObjectBase, ForceVisible, 0x24);
+CHECK_SIZE(tMakeAnimObjectBase, 0x28);
+
+// World-script data that makes an animated object node (On Tour tMakeAnimObjectData): the shared fields, then the
+// script's null-type byte. [R] MakeAnimObjectFunc (seg/seg_1FBE38) fills a 44-byte block of it from its static
+// defaults and the script arguments.
+struct tMakeAnimObjectData : public tMakeAnimObjectBase {
+    WScriptNullType null;           // 0x28 [O]
+    char unk_029[0x3];              // 0x29 padding
+};
+
 CHECK_OFFSET(tMakeAnimObjectData, null, 0x28);
 CHECK_SIZE(tMakeAnimObjectData, 0x2C);
 

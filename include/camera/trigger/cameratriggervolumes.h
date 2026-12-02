@@ -175,10 +175,13 @@ RETAIL_VTABLE_ALIAS("_vt$18cCTBoundObjEllipse", "cCTBoundObjEllipse_vtbl")
 
 // cCTBoundObjBox (retail and On Tour 0x2C): base cCTBoundObj <- cCTObject; no members of its own.
 // [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Box BoundObj"), Type 1. Its limitPoint body
-// (camera/trigger/cameratriggerman) is a C function on a view of the object.
+// (camera/trigger/cameratriggerman) is a C function on a view of the object on the PS2, the member on the host.
 struct cCTBoundObjBox : cCTBoundObj {
     // The cCTBoundObj virtual (cCTBoundObjBox_vtbl slot 6).
     virtual void limitPoint(t4Vector* point) __asm__("cCTBoundObjBox_limitPoint");
+#if !RETAIL_VTABLES
+    cCTBoundObjBox();          // host only (the factories build it inline on the PS2)
+#endif /* !RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cCTBoundObjBox, 0x2C);

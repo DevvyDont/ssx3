@@ -741,6 +741,7 @@ union uFloat8C80 { float v; };
 // spelling matches.
 // cAnimComboNode::cAnimComboNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimComboData* adata)
 // (SSX On Tour symbols; frame counts are scaled by 1/30, and f0 is then divided by the cAppMan tick rate like ticks2secs).
+#if RETAIL_VTABLES
 extern "C" void* cAnimComboNode_cAnimComboNode1(cAnimComboNode* self, int bucket, tInstanceRecord* pInstance, const tMakeAnimComboData* adata)
 {
     cAnimObjectNode_cAnimObjectNode1_8C80((char*)&self->AnimType, bucket, 3, pInstance, adata);
@@ -762,6 +763,35 @@ extern "C" void* cAnimComboNode_cAnimComboNode1(cAnimComboNode* self, int bucket
     *(int*)&self->CurrTime2 = 0;
     return (self);
 }
+#else
+/**
+ * Constructs an anim combo node: an animated object (node type ATYPE_ANIMCOMBO) that can switch to a second time range
+ * on a signal.
+ *
+ * From adata: FromTime2 = FromTime2 (ToTime when negative) / 30, ToTime2 = ToTime2 / 30 (the model's animation length
+ * when negative), AnimSpeed2 = Speed2 / 30 / the frame rate, Stop = (Stop != 0), StopInPlace = (Stop < 0). Allocates
+ * the "ComboXform" matrices (one per animated mesh) and clears the second range's active and complete flags and time.
+ *
+ * @param bucket  update bucket
+ * @param pInstance  instance record
+ * @param adata  anim combo make-data
+ */
+cAnimComboNode::cAnimComboNode(int bucket, tInstanceRecord* pInstance, const tMakeAnimComboData* adata)
+    : cAnimObjectNode(bucket, ATYPE_ANIMCOMBO, pInstance, adata)
+{
+    const float kFrameTime = 1.0f / 30.0f;   // the make-data's times are in frames
+    tModelRecord* pModel = pInstance->m_Model;
+    FromTime2 = (adata->FromTime2 < 0.0f ? adata->ToTime : adata->FromTime2) * kFrameTime;
+    ToTime2 = adata->ToTime2 < 0.0f ? pModel->m_fAnimTime : adata->ToTime2 * kFrameTime;
+    AnimSpeed2 = adata->Speed2 * kFrameTime / (float)cAppMan_TheAppMan->TimerHz;
+    Stop = adata->Stop != 0;
+    StopInPlace = adata->Stop < 0;
+    ComboXform = new (str_ComboXform, 0x20000000, 0) t4Matrix[NumAnimMeshes];
+    AnimActive2 = 0;
+    AnimComplete2 = 0;
+    CurrTime2 = 0.0f;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

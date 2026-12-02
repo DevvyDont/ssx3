@@ -498,12 +498,24 @@ extern char cLoadScreen_vtbl[];
  *
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" void *cLoadScreen_cLoadScreen(cLoadScreen* self) {
     cFadeScreen_cFadeScreen(self);
     self->mpUI = 0;
     VPTR_OF(cAppModule, self) = (void**)cLoadScreen_vtbl;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs a plain load screen: the fade screen part (cFadeScreen::cFadeScreen), then no UI engine yet (mpUI).
+ *
+ * cLoadScreen is abstract: the start screen and the load screens run this one first.
+ */
+cLoadScreen::cLoadScreen()
+{
+    mpUI = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

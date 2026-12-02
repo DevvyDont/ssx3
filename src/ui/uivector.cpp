@@ -788,6 +788,7 @@ extern void* cUIThing_vtbl[];
  *
  * @return the object
  */
+#if RETAIL_VTABLES
 void* cUIThing::cUIThing1()
 {
     mpNext = (cListNode*)this;
@@ -796,6 +797,15 @@ void* cUIThing::cUIThing1()
     __10tAttrThing(&mAttr);
     return ((char*)this);
 }
+#else
+/**
+ * Constructs a bare cUIThing: the list node linked to itself (cListNode::cListNode) and the tAttrThing word mAttr; no
+ * other member is set. Unlike cUIThing::cUIThing(pScreen, pParent) it takes no screen or parent. Nothing calls it.
+ */
+cUIThing::cUIThing()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIThing_isPlayingAnimation);

@@ -449,6 +449,11 @@ cCTBoundObjEllipse::cCTBoundObjEllipse()
     Type = eCTBoundObjEllipse;
 }
 
+cCTBoundObjBox::cCTBoundObjBox()
+{
+    Type = eCTBoundObjBox;
+}
+
 cCTBoundObjPoint::cCTBoundObjPoint()
 {
     Type = eCTBoundObjPoint;
@@ -489,8 +494,13 @@ extern "C" int get_camboundobj(void* reader, void** out)
         break;
     }
     case eCTBoundObjBox: {
+#if RETAIL_VTABLES
         sCTBoundBoxG* boundObj = new (str_Camera_Box_BoundObj, 0, 0) sCTBoundBoxG;
         int bytesRead = get_cCTBoundObjBox(reader, (cCTBoundObj*)boundObj);
+#else
+        cCTBoundObjBox* boundObj = new (str_Camera_Box_BoundObj, 0, 0) cCTBoundObjBox;
+        int bytesRead = get_cCTBoundObjBox(reader, boundObj);
+#endif /* RETAIL_VTABLES */
         *out = boundObj;
         n += bytesRead;
         break;
@@ -3121,7 +3131,11 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cCTBoundObjBox_cCTBoundObjBox
  */
 extern "C" void* cCTBoundObjBox_cCTBoundObjBox(void* self)
 {
+#if RETAIL_VTABLES
     return new (self) sCTBoundBoxG;
+#else
+    return new (self) cCTBoundObjBox;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%

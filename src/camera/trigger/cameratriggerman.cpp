@@ -1531,6 +1531,7 @@ extern t4Vector D_004C5450[3];      // static local: the three box axes
  * @param point  the world point to limit; overwritten
  */
 // cCTBoundObjBox: move p to the closest point of the (rotated) box.
+#if RETAIL_VTABLES
 extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
 {
     sMtx_F068 xform = (const sMtx_F068&)t4mat_Identity_F068;
@@ -1597,6 +1598,83 @@ extern "C" void cCTBoundObjBox_limitPoint(const sXform_F068* t, t4Vector* point)
     *point = vu0MulVec2_F068(&xform, localPt);
     point->w = 1.0f;
 }
+#else
+/**
+ * Keeps a point inside a box camera bound object: a point outside is moved to the nearest point of the box.
+ *
+ * Maps @p point into box space (rotations about Z by -Heading, Y by -Roll and X by -Pitch, then a translation by -Pos),
+ * clamps each coordinate to [-Scale, +Scale] (the scale is a half-extent) along the axes of the static table
+ * D_004C5450 (filled once under cCTBoundObjBox_limitPoint_initFlag), maps the result back and stores it with w = 1.
+ *
+ * @param point  the world point to limit; overwritten
+ */
+void cCTBoundObjBox::limitPoint(t4Vector* point)
+{
+    sMtx_F068 xform = (const sMtx_F068&)t4mat_Identity_F068;
+    {
+        sMtx_F068* xformPtr = &xform;
+        sMtx_F068 R;
+        ROT_F068(R, &t4vect_ZAxis_F068.x, -Heading);
+        *xformPtr *= R;
+    }
+    {
+        sMtx_F068* xformPtr = &xform;
+        sMtx_F068 R;
+        ROT_F068(R, &t4vect_YAxis_F068.x, -Roll);
+        *xformPtr *= R;
+    }
+    {
+        sMtx_F068* xformPtr = &xform;
+        sMtx_F068 R;
+        ROT_F068(R, &t4vect_XAxis_F068.x, -Pitch);
+        *xformPtr *= R;
+    }
+    vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(-Pos.x, -Pos.y, -Pos.z), 1.0f));
+    t4Vector localPt = vu0MulVec2_F068(&xform, *point);
+    localPt.w = 1.0f;
+    t4Vector dmin = Vec4Sub(localPt, sVec4_F068(sVec3_F068(-Scale.x, -Scale.y, -Scale.z), 1.0f));
+    t4Vector dmax = Vec4Sub(localPt, sVec4_F068(Scale.x, Scale.y, Scale.z, 1.0f));
+    if (cCTBoundObjBox_limitPoint_initFlag == 0) {
+        D_004C5450[0] = t4vect_XAxis_F068;
+        D_004C5450[1] = t4vect_YAxis_F068;
+        D_004C5450[2] = t4vect_ZAxis_F068;
+        cCTBoundObjBox_limitPoint_initFlag = 1;
+    }
+    for (int i = 0; i < 3; i++) {
+        t4Vector n = Vec4ScaleOffsettable(D_004C5450[i], -1.0f);
+        float planeDist = Vec4Dot(n, dmin);
+        if (planeDist > 0.0f) {
+            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(n, planeDist));
+        }
+        planeDist = Vec4Dot(D_004C5450[i], dmax);
+        if (planeDist > 0.0f) {
+            Vec4SubInPlace(localPt, Vec4ScaleOffsettable(D_004C5450[i], planeDist));
+        }
+    }
+    xform = (const sMtx_F068&)t4mat_Identity_F068;
+    vu0MulVecRow3_F068(&xform, sVec4_F068(sVec3_F068(Pos.x, Pos.y, Pos.z), 1.0f));
+    {
+        sMtx_F068* xformPtr = &xform;
+        sMtx_F068 R;
+        ROT_F068(R, &t4vect_XAxis_F068.x, Pitch);
+        *xformPtr *= R;
+    }
+    {
+        sMtx_F068* xformPtr = &xform;
+        sMtx_F068 R;
+        ROT_F068(R, &t4vect_YAxis_F068.x, Roll);
+        *xformPtr *= R;
+    }
+    {
+        sMtx_F068* xformPtr = &xform;
+        sMtx_F068 R;
+        ROT_F068(R, &t4vect_ZAxis_F068.x, Heading);
+        *xformPtr *= R;
+    }
+    *point = vu0MulVec2_F068(&xform, localPt);
+    point->w = 1.0f;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
