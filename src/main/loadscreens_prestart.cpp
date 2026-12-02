@@ -16,6 +16,7 @@
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
 #include "fe/festatememcard.h"
+#include "fe/festateprogressive.h"
 #endif /* !RETAIL_VTABLES */
 
 // A tRGB built from its three components (the clear colour the render slots pass to SetScreenClearColour).
@@ -566,9 +567,13 @@ void cStartScreen::load()
 #endif /* RETAIL_VTABLES */
         cUIStateStack_push(&mpUI->mStateStack, item);
     } else if (mode == eStartScreen_Progressive) {
+#if RETAIL_VTABLES
         cUIState* progressiveState = (cUIState*)operator new(72, str_cFEStateProgressive, 0, 0);
         cUIState_cUIState(progressiveState, mpUI);
         VPTR_OF(cListNode, progressiveState) = cFEStateProgressive_vtbl;
+#else
+        cUIState* progressiveState = new (str_cFEStateProgressive, 0, 0) cFEStateProgressive(mpUI);
+#endif /* RETAIL_VTABLES */
         cUIStateStack_push(&mpUI->mStateStack, progressiveState);
     }
 }

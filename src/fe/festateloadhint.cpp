@@ -15,10 +15,12 @@
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
 #include "main/streampause.h"
+#include "fe/festateprogressive.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festatememcard.h"
+#include "ui/uiengine.h"
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
@@ -427,10 +429,19 @@ INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup__cUIStateDisplayModeP
  *
  * @return cUIState__cUIState()'s return value
  */
+#if RETAIL_VTABLES
 void* cUIStateDisplayModePopup__cUIStateDisplayModePopup(void* self)
 {
     return cUIState__cUIState(self);
 }
+#else
+/**
+ * Destroys the display-mode popup: nothing to free of its own, then the cUIState part.
+ */
+cUIStateDisplayModePopup::~cUIStateDisplayModePopup()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -451,19 +462,6 @@ extern char str_The_display_mode_has_been_switched_to_Pr[];
 extern char str_The_display_mode_has_been_set_to_interla[];
 extern char str_kT_CMNContinue_c[];
 
-// The display-mode popup's UI state (vtable cUIStateDisplayModePopup_vtbl; the class name is not known, ours): a cUIState and two fields.
-// [R] cFEStateProgressive_onWidgetEvent allocates 0x50 bytes for it and sets mInterlaced; [U] cUIStateDisplayModePopup_onCreateScreen / cUIStateDisplayModePopup_onUpdate.
-struct cUIStateDisplayModePopup : public cUIState {
-    signed char mInterlaced;        // 0x48 (name ours) [U] 0: the popup says the mode was switched to progressive
-    int mConfirmTimer;              // 0x4C (name ours) [U] cUIStateDisplayModePopup_onCreateScreen starts it at 300; cUIStateDisplayModePopup_onUpdate counts it down
-    // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
-    virtual void onCreateScreen() __asm__("cUIStateDisplayModePopup_onCreateScreen");
-    virtual void onUpdate() __asm__("cUIStateDisplayModePopup_onUpdate");
-    virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cUIStateDisplayModePopup_onWidgetEvent");
-    virtual int onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
-        __asm__("cUIStateDisplayModePopup_onWidgetMenu");
-};
-
 /**
  * Creates the display-mode popup's "supopup" screen and fills in its message and buttons (onCreateScreen slot of
  * cUIStateDisplayModePopup_vtbl).
@@ -474,31 +472,31 @@ struct cUIStateDisplayModePopup : public cUIState {
  * slot 9, with 0) and made static (setStatic, slot 8, with 1). Starts the 300-frame countdown at +0x4C. The state is
  * pushed by cFEStateProgressive_onWidgetEvent() after the progressive-scan choice.
  */
-extern "C" void cUIStateDisplayModePopup_onCreateScreen(cUIStateDisplayModePopup* self)
+void cUIStateDisplayModePopup::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_supopup), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_supopup), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_Title_b));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_b));
     if (text != 0) {
-        if (self->mInterlaced == 0)
+        if (mInterlaced == 0)
             cUIText_setAsciiString(text, str_The_display_mode_has_been_switched_to_Pr);
         else
             cUIText_setAsciiString(text, str_The_display_mode_has_been_set_to_interla);
     }
-    cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_yes_c));
+    cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_yes_c));
     if (text2 != 0) {
         cUIText_setUnicodeStringByID(text2, GetHashValue32(str_kT_CMNContinue_c));
     }
-    cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_no_c));
+    cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_no_c));
     if (((char*)noButton) != 0) {
         noButton->setVisible(0);
         noButton->setStatic(1);
     }
-    self->mConfirmTimer = 300;
+    mConfirmTimer = 300;
 }
 #endif
 
@@ -510,7 +508,6 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 struct cUIText;
 void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" void* cUIState_onUpdate(void* self);
 extern char str_Title_b[];
 extern char str_yes_c[];
 extern char str_no_c[];
@@ -526,24 +523,24 @@ extern char str_kT_CMNContinue_c[];
  * flag to 1, rewrites "Title", "yes" and "no" as cUIStateDisplayModePopup_onCreateScreen() does (so the text now says the mode was set to
  * interlaced) and calls cGraphicsMan_TheGraphicsMan's SetDTV (slot 8) with 0. Always ends with cUIState_onUpdate().
  */
-extern "C" void cUIStateDisplayModePopup_onUpdate(cUIStateDisplayModePopup* self)
+void cUIStateDisplayModePopup::onUpdate()
 {
-    if (self->mConfirmTimer != 0) {
-        if (--self->mConfirmTimer == 0) {
-            if (self->mInterlaced == 0) {
-                self->mInterlaced = 1;
-                cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_Title_b));
+    if (mConfirmTimer != 0) {
+        if (--mConfirmTimer == 0) {
+            if (mInterlaced == 0) {
+                mInterlaced = 1;
+                cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_b));
                 if (text != 0) {
-                    if (self->mInterlaced == 0)
+                    if (mInterlaced == 0)
                         cUIText_setAsciiString(text, str_The_display_mode_has_been_switched_to_Pr);
                     else
                         cUIText_setAsciiString(text, str_The_display_mode_has_been_set_to_interla);
                 }
-                cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_yes_c));
+                cUIText* text2 = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_yes_c));
                 if (text2 != 0) {
                     cUIText_setUnicodeStringByID(text2, GetHashValue32(str_kT_CMNContinue_c));
                 }
-                cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_no_c));
+                cUIThing* noButton = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_no_c));
                 if (((char*)noButton) != 0) {
                     noButton->setVisible(0);
                     noButton->setStatic(1);
@@ -553,7 +550,7 @@ extern "C" void cUIStateDisplayModePopup_onUpdate(cUIStateDisplayModePopup* self
             }
         }
     }
-    cUIState_onUpdate(self);
+    cUIState::onUpdate();
 }
 #endif
 
@@ -576,22 +573,34 @@ extern char str_cFEStateMemCard[];
  * @param item  the widget (ignored when 0); its hash name is at +0x38
  * @param msg  the widget event
  */
+#if RETAIL_VTABLES
 extern "C" void cUIStateDisplayModePopup_onWidgetEvent(cUIState* self, void* item, int msg)
 {
     if (item != 0) {
         if (msg == cUIState::kONNEXT) {
             int hash = *(int*)((char*)item + 0x38);
             if (hash == GetHashValue32(str_yes_c)) {
-#if RETAIL_VTABLES
                 void* state = cFEStateMemCard_cFEStateMemCard1(cMemMan_alloc(584, str_cFEStateMemCard, 0, 0), self->mpEngine);
-#else
-                void* state = new (str_cFEStateMemCard, 0, 0) cFEStateMemCard(self->mpEngine);
-#endif /* RETAIL_VTABLES */
                 cUIStateStack_push((char*)self->mpEngine + 0x18, state);
             }
         }
     }
 }
+#else
+/**
+ * Handles a button press on the display-mode popup: "yes" (kONNEXT) pushes a new memory-card state on this state's
+ * engine. Other buttons and events do nothing.
+ *
+ * @param pWidget  the button (ignored when null)
+ * @param Event  the widget event
+ */
+void cUIStateDisplayModePopup::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
+{
+    if (pWidget != 0 && Event == kONNEXT && pWidget->mHashName == GetHashValue32(str_yes_c)) {
+        cUIStateStack_push(&mpEngine->mStateStack, new (str_cFEStateMemCard, 0, 0) cFEStateMemCard(mpEngine));
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -600,13 +609,14 @@ INCLUDE_ASM("fe/festateloadhint", cUIStateDisplayModePopup_onWidgetMenu);
 /**
  * Answers 257 to menu event kONNEXT and 0 to everything else (onWidgetMenu slot of cUIStateDisplayModePopup_vtbl).
  *
- * @param menu  the menu (unused)
- * @param event  the menu event
+ * @param pMenu  the menu (unused)
+ * @param Event  the menu event
+ * @param index  the menu item (unused)
  * @return 257 (0x101) for kONNEXT, else 0
  */
-extern "C" int cUIStateDisplayModePopup_onWidgetMenu(void* self, int menu, int event)
+int cUIStateDisplayModePopup::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
 {
-    return event == cUIMenu::kONNEXT ? 257 : 0;
+    return Event == cUIMenu::kONNEXT ? 257 : 0;
 }
 #endif
 

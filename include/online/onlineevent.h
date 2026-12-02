@@ -14,7 +14,9 @@
 //
 // Retail adds five event classes the preview does not have (vtables 0x00481230, 0x004811B0, 0x00481150, 0x00481130,
 // 0x00481110); with only one name signal each they are not declared here (see the group I report), except ChatEvent
-// (0x00481230), named after its "ChatEvent" allocation tag like its destructor and clone (online_ChatEvent_*).
+// (0x00481230), named after its "ChatEvent" allocation tag like its destructor and clone (online_ChatEvent_*), and
+// ServerDownEvent (0x004811B0) and PlayerInfoEvent (0x00481110), named after their vtable labels so the host can
+// build them as classes (their destructors and clones keep the func_ labels).
 //
 // One copy of each method: retail links one out-of-line copy of each destructor and clone (dirtysock/tagsunk, the
 // setup lock / unlock events' in bx/bxstringctor). EA's methods were inline (the preview has them in linkonce sections,
@@ -43,8 +45,8 @@
 
 // online::Event::mType values whose poster names the event (names ours, after EA's LobbyMan / BuddyMan callbacks that
 // post them; [R] src/dirtysock/tagsunk.cpp). The other types (200, 202, 205, 208, 209, 211, 213, 215, 217, 230, 231,
-// 236-238, 242-247, 251-253, 256, 261, 263-265, 268-276) come from unnamed request functions or several posters and
-// stay numbers.
+// 236-238, 242-247, 251-253, 256, 261, 263-265, 268, 270-276) come from unnamed request functions or several posters
+// and stay numbers.
 enum tNetEventType {
     kNetEvent_LobbyConnect = 201,             // LobbyMan_onlobbyconnect
     kNetEvent_AccountCreated = 203,           // LobbyMan_onaccountcreated
@@ -66,6 +68,7 @@ enum tNetEventType {
     kNetEvent_BuddyRosterUpdate = 262,        // BuddyMan_onrosterupdate
     kNetEvent_BuddyAdd = 266,                 // BuddyMan_onBuddyAdd
     kNetEvent_BuddyDelete = 267,              // BuddyMan_onBuddyDelete
+    kNetEvent_PlayerInfo = 269,               // LobbyMan_handlePlayerInfoReply (a PlayerInfoEvent)
     kNetEvent_ConnectionMsg = 277,            // LobbyMan_onconnectionmsg (and LobbyMan_update)
     kNetEvent_NetError = 278                  // online::NetErrorEvent
 };
@@ -423,6 +426,32 @@ CHECK_OFFSET(online_AcctLockedEvent, mDate, 0x0C);
 CHECK_OFFSET(online_AcctLockedEvent, mIntro, 0x10);
 CHECK_SIZE(online_AcctLockedEvent, 0x14);
 
+// online::ServerDownEvent: an ErrorEvent with code 'down' and the lobby server's text, size 0x10 ([R] LobbyMan_update
+// and the clone func_002683F0 allocate 0x10). Vtable online_ServerDownEvent_vtbl (0x004811B0): 2 slots, the
+// destructor func_00268398 and the clone func_002683F0. Retail only: the class is named after the vtable label, the
+// member is ours. Base ErrorEvent, as for AcctTooYoungEvent (the poster and the clone store the type and 'down' before
+// the vptr).
+namespace online {
+
+struct ServerDownEvent : ErrorEvent {
+    //   mType 0x0 [R] 258; vptr 0x4 [R] online_ServerDownEvent_vtbl; mError 0x8 [R] 'down' (kLobbyErr_down)
+    cBXString mText;                // 0xC [R] the clone copies it, the destructor destroys it; [U] LobbyMan_update:
+                                    //     the lobby's 'down' text (LobbyApi_getText)
+
+    ServerDownEvent(const char* text) : ErrorEvent(kLobbyErr_down), mText(text) {}
+    // 1 func_00268398: a C function in dirtysock/tagsunk on the PS2, as ~NewsEvent.
+    virtual ~ServerDownEvent();
+    virtual Event* clone() const __asm__("func_002683F0");                  // 2
+};
+
+} // namespace online
+
+typedef online::ServerDownEvent online_ServerDownEvent;
+RETAIL_VTABLE_ALIAS("_vt$Q26online15ServerDownEvent", "online_ServerDownEvent_vtbl")
+
+CHECK_OFFSET(online_ServerDownEvent, mText, 0xC);
+CHECK_SIZE(online_ServerDownEvent, 0x10);
+
 // online::FindPlayerEvent: type 227, size 0x2C ([R] LobbyMan_onPlayerFound and clone allocate 44). Vtable
 // online_FindPlayerEvent_vtbl (0x00481190).
 namespace online {
@@ -491,5 +520,44 @@ CHECK_SIZE(online_PingEvent, 0x10);
 CHECK_OFFSET(online_ChatEvent, mSender, 0x8);
 CHECK_OFFSET(online_ChatEvent, mText, 0xC);
 CHECK_SIZE(online_ChatEvent, 0x10);
+
+// online::PlayerInfoEvent: type 269, size 0x164 ([R] LobbyMan_handlePlayerInfoReply and the clone func_002687C0
+// allocate 356). Vtable online_PlayerInfoEvent_vtbl (0x00481110): 2 slots, the destructor func_00268790 and the clone
+// func_002687C0. Retail only: the class is named after the vtable label, the members after the 'onln' reply tag each
+// is read from. The texts are inline char arrays (strcpy'd with no length check), so the destructor only restores the
+// base vptr.
+namespace online {
+
+struct PlayerInfoEvent : Event {
+    //   mType 0x000 [R] 269; vptr 0x004 [R] online_PlayerInfoEvent_vtbl
+    char mTagM[0x20];               // 0x008 [U] the reply's "M" text
+    char mTagN[0x20];               // 0x028 [U] the "N" text
+    char mTagA[0x100];              // 0x048 [U] the "A" text
+    int mTagP;                      // 0x148 [U] the "P" number (default -1)
+    int mTagF;                      // 0x14C [U] the "F" number (default -1)
+    tLobbyStats mStats;             // 0x150 [R] the clone block-copies 20 bytes; [U] "R", the "S" fields (wins, games
+                                    //      played, disconnects), then F
+
+    // The type, the numbers and the three texts; mStats is assigned after the construction, as FindPlayerEvent's.
+    // Defined for the host only (dirtysock/tagsunk): the PS2 builds the event inline at the posting site and in the
+    // clone.
+    PlayerInfoEvent(const char* tagM, const char* tagN, const char* tagA, int tagP, int tagF);
+    // 1 func_00268790: a C function in dirtysock/tagsunk on the PS2 (no store of this class's vptr).
+    virtual ~PlayerInfoEvent();
+    virtual Event* clone() const __asm__("func_002687C0");                  // 2
+};
+
+} // namespace online
+
+typedef online::PlayerInfoEvent online_PlayerInfoEvent;
+RETAIL_VTABLE_ALIAS("_vt$Q26online15PlayerInfoEvent", "online_PlayerInfoEvent_vtbl")
+
+CHECK_OFFSET(online_PlayerInfoEvent, mTagM, 0x008);
+CHECK_OFFSET(online_PlayerInfoEvent, mTagN, 0x028);
+CHECK_OFFSET(online_PlayerInfoEvent, mTagA, 0x048);
+CHECK_OFFSET(online_PlayerInfoEvent, mTagP, 0x148);
+CHECK_OFFSET(online_PlayerInfoEvent, mTagF, 0x14C);
+CHECK_OFFSET(online_PlayerInfoEvent, mStats, 0x150);
+CHECK_SIZE(online_PlayerInfoEvent, 0x164);
 
 #endif /* ONLINE_ONLINEEVENT_H */

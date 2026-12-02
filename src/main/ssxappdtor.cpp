@@ -34,6 +34,7 @@
 #include "main/ssxapp.h"
 #include "main/streampause.h"
 #include "placementnew.h"
+#include "fe/festateprogressive.h"
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
@@ -3005,10 +3006,19 @@ INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive__cFEStateProgressive__FPv);
  *
  * @return cUIState__cUIState's result, passed through
  */
+#if RETAIL_VTABLES
 void* cFEStateProgressive__cFEStateProgressive(void* self)
 {
     return cUIState__cUIState(self);
 }
+#else
+/**
+ * Destroys the progressive-scan question: nothing of its own, then the cUIState part.
+ */
+cFEStateProgressive::~cFEStateProgressive()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -3031,15 +3041,15 @@ extern char str_Do_you_want_to_display_the_game_in_Progr[];
  * frame, then sets its "Title" text to "Do you want to display the game in Progr..." (the progressive-scan question).
  * Slot +0x24 (onCreateScreen) of cFEStateProgressive_vtbl.
  */
-extern "C" void cFEStateProgressive_onCreateScreen(cUIState* self)
+void cFEStateProgressive::onCreateScreen()
 {
-    void* engine = self->mpEngine;
-    void* screen = cUIEngine_addScreenByHashName(engine, self, GetHashValue32(str_supopup), 0);
-    self->mpScreen = (cUIScreen*)screen;
+    void* engine = mpEngine;
+    void* screen = cUIEngine_addScreenByHashName(engine, this, GetHashValue32(str_supopup), 0);
+    mpScreen = (cUIScreen*)screen;
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(str_Title_b));
+    cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Title_b));
     if (text != 0) {
         cUIText_setAsciiString(text, str_Do_you_want_to_display_the_game_in_Progr);
     }
@@ -3054,6 +3064,8 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" void cUIState_cUIState(void* self, void* owner);
 extern "C" void cUIStateStack_push(void* list, void* item);
 extern char D_0047B9C0[];
+// "cFEStateProgressiveVerifyPS2": the display-mode popup's allocation tag, named for the host form.
+extern char str_cFEStateProgressiveVerifyPS2[] __asm__("D_0047B9C0");
 extern char str_yes_c[];
 extern void* cUIStateDisplayModePopup_vtbl[];
 
@@ -3091,6 +3103,7 @@ static inline sUIObj_2452D8* newUIObj_2452D8(void* owner, char flag)
  * @param msg  the widget event message (ignored when null)
  * @param type  the event type (only cUIState::kONNEXT is handled)
  */
+#if RETAIL_VTABLES
 extern "C" void cFEStateProgressive_onWidgetEvent(cUIState* self, char* msg, int type)
 {
     if (msg == 0) {
@@ -3108,6 +3121,31 @@ extern "C" void cFEStateProgressive_onWidgetEvent(cUIState* self, char* msg, int
         cUIStateStack_push(&self->mpEngine->mStateStack, newState);
     }
 }
+#else
+/**
+ * Handles the progressive-scan question's answer: pushes a display-mode popup on the UI state stack, set to
+ * progressive for "yes" (which also switches the display, SetDTV(1)) and to interlaced otherwise.
+ *
+ * @param pWidget  the button (ignored when null); its hash name tells the answer
+ * @param Event  the widget event (only kONNEXT is handled)
+ */
+void cFEStateProgressive::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
+{
+    if (pWidget == 0 || Event != kONNEXT) {
+        return;
+    }
+    if (isHash_2452D8(pWidget->mHashName, str_yes_c)) {
+        cUIStateDisplayModePopup* popup =
+            new (str_cFEStateProgressiveVerifyPS2, 0, 0) cUIStateDisplayModePopup(mpEngine, 0);
+        cUIStateStack_push(&mpEngine->mStateStack, popup);
+        cGraphicsMan_TheGraphicsMan->SetDTV(1);
+    } else {
+        cUIStateDisplayModePopup* popup =
+            new (str_cFEStateProgressiveVerifyPS2, 0, 0) cUIStateDisplayModePopup(mpEngine, 1);
+        cUIStateStack_push(&mpEngine->mStateStack, popup);
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -3117,13 +3155,14 @@ INCLUDE_ASM("main/ssxappdtor", cFEStateProgressive_onWidgetMenu);
  * Answers the progressive-scan popup's menu query: 257 for cUIMenu::kONNEXT, else 0. Slot +0xA4 (onWidgetMenu) of
  * cFEStateProgressive_vtbl.
  *
- * @param menu  the menu widget (unused)
- * @param event  the menu event
- * @return 257 when @p event is cUIMenu::kONNEXT, else 0
+ * @param pMenu  the menu widget (unused)
+ * @param Event  the menu event
+ * @param index  the menu item (unused)
+ * @return 257 when @p Event is cUIMenu::kONNEXT, else 0
  */
-extern "C" int cFEStateProgressive_onWidgetMenu(void* self, int menu, int event)
+int cFEStateProgressive::onWidgetMenu(cUIMenu* pMenu, unsigned int Event, unsigned int index)
 {
-    return event == cUIMenu::kONNEXT ? 257 : 0;
+    return Event == cUIMenu::kONNEXT ? 257 : 0;
 }
 #endif
 

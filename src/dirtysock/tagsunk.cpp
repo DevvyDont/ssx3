@@ -1197,12 +1197,18 @@ void LobbyMan::update()
             } else if (state == 3) {
                 if (ev == 0x400) {
                     char* downReason = LobbyApi_getText(mpLobbyApi, 'down');
+#if RETAIL_VTABLES
                     int* event = (int*)operator new(0x10, str_NetEvent, 0x20000000, 0);
                     event[0] = 258;
                     event[2] = 'down';
                     *(void***)((char*)event + 0x4) = online_ServerDownEvent_vtbl;
                     cBXString_cBXString2((char*)event + 0xC, downReason);
                     post_AC50(this, (online_Event*)event);
+#else
+                    online_ServerDownEvent* event =
+                        new (str_NetEvent, 0x20000000, 0) online_ServerDownEvent(downReason);
+                    post_AC50(this, event);
+#endif /* RETAIL_VTABLES */
                     disconnect();
                 } else if (expired_AC50(this)) {
                     disconnect();
@@ -3273,8 +3279,6 @@ extern char str_S[];
 extern char str_R[];
 extern void* online_PlayerInfoEvent_vtbl[];
 
-struct sUserStats_25EB00 { int a, b, c, d, e; };
-
 // The player-info event (type 269, 356 bytes); text and number members are named after the reply tag each is read
 // from (names ours).
 struct sUserMsg_25EB00 {
@@ -3285,7 +3289,7 @@ struct sUserMsg_25EB00 {
     char tagA[0x100];           // 0x048
     int tagP;                   // 0x148
     int tagF;                   // 0x14C
-    sUserStats_25EB00 stats;    // 0x150
+    tLobbyStats stats;          // 0x150
 };
 
 /**
@@ -3321,12 +3325,13 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
                                           str_empty_i);
         int rank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_R), 0);
         cDirtysock_tag_TagFieldGetStructure(raw, st, 0x40, str_l);
-        sUserStats_25EB00 info;
-        info.a = rank;
-        info.b = st[2];
-        info.c = st[2] + st[3] + st[4];
-        info.d = st[6];
-        info.e = tagF;
+        tLobbyStats info;
+        info.mRank = rank;
+        info.mWins = st[2];
+        info.mGamesPlayed = st[2] + st[3] + st[4];
+        info.mDisconnects = st[6];
+        info.mPing = tagF;              // the "F" number here (LobbyMan_getUserInfo puts a room user's "P" there)
+#if RETAIL_VTABLES
         sUserMsg_25EB00* netEvent = (sUserMsg_25EB00*)operator new(356, str_NetEvent, 0x20000000, 0);
         netEvent->kind = 269;
         netEvent->vt = online_PlayerInfoEvent_vtbl;
@@ -3337,6 +3342,12 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
         strcpy(netEvent->tagA, tagA);
         netEvent->stats = info;
         online_Event* mp = (online_Event*)netEvent;
+#else
+        online_PlayerInfoEvent* netEvent =
+            new (str_NetEvent, 0x20000000, 0) online_PlayerInfoEvent(name, tagN, tagA, tagP, tagF);
+        netEvent->mStats = info;
+        online_Event* mp = netEvent;
+#endif /* RETAIL_VTABLES */
         EventList_insert(mEventList.end(), mp);
     } else if (type != kLobbyErr_uusr) {
         online_ErrorEvent* netEvent = new (str_NetEvent, 0x20000000, 0) online_ErrorEvent(type);
@@ -5271,15 +5282,23 @@ extern "C" void BuddyMan_onrosterupdate(BuddyMan* self, int* msg)
         register int type FM_REG("$17") = 263;
         (self)->mbRosterDone = 1;
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
+#if RETAIL_VTABLES
         online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
         VPTR_OF(online_Event, event) = online_Event_vtbl;
         event->mType = type;
+#else
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
+#endif /* RETAIL_VTABLES */
         post_1770((char*)lobbyMan, event);
     } else {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
+#if RETAIL_VTABLES
         online_Event* event = (online_Event*)operator new(8, str_NetEvent, 0x20000000, 0);
         VPTR_OF(online_Event, event) = online_Event_vtbl;
         event->mType = 262;
+#else
+        online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(kNetEvent_BuddyRosterUpdate);
+#endif /* RETAIL_VTABLES */
         post_1770((char*)lobbyMan, event);
     }
 }
@@ -10746,7 +10765,11 @@ extern "C" void online_Event__Event(online_Event* self, int flags) __asm__("_$_Q
  */
 extern "C" void online_Event__Event(online_Event* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(online_Event, self) = online_Event_vtbl;
+#else
+    self->online::Event::~Event();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -10787,7 +10810,11 @@ extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags
  */
 extern "C" void online_ErrorEvent__ErrorEvent(online_ErrorEvent* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(online_Event, self) = online_Event_vtbl;
+#else
+    self->online::ErrorEvent::~ErrorEvent();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -10880,6 +10907,7 @@ extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
 {
     self->mText.~cBXString();
@@ -10889,6 +10917,14 @@ extern "C" void online_ChatEvent__ChatEvent(online_ChatEvent* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a chat event: its strings (mText, then mSender), then the Event part.
+ */
+online::ChatEvent::~ChatEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -10926,6 +10962,7 @@ extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
 {
     self->mText.~cBXString();
@@ -10934,6 +10971,14 @@ extern "C" void online_NewsEvent__NewsEvent(online_NewsEvent* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a news event: its text (mText), then the Event part.
+ */
+online::NewsEvent::~NewsEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -10996,6 +11041,7 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* self, int flags)
 {
     self->mIntro.~cBXString();
@@ -11005,6 +11051,14 @@ extern "C" void online_AcctLockedEvent__AcctLockedEvent(online_AcctLockedEvent* 
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys an account-locked error event: its strings (mIntro, then mDate), then the ErrorEvent part.
+ */
+online::AcctLockedEvent::~AcctLockedEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -11038,6 +11092,7 @@ void operator_delete(int*);
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void func_00268398(void* self, int flags)
 {
     cBXString__cBXString((char*)self + 0xC, 2);
@@ -11046,6 +11101,14 @@ extern "C" void func_00268398(void* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a server-down event: its text (mText), then the ErrorEvent part.
+ */
+online::ServerDownEvent::~ServerDownEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -11061,6 +11124,7 @@ extern void* online_ServerDownEvent_vtbl[];
  *
  * @return the new event
  */
+#if RETAIL_VTABLES
 extern "C" void* func_002683F0(void* self)
 {
     int* eventCopy = (int*)cMemMan_alloc(0x10, str_NetEvent, 0x20000000, 0);
@@ -11071,6 +11135,18 @@ extern "C" void* func_002683F0(void* self)
     cBXString_cBXString2((char*)eventCopy + 0xC, message);
     return eventCopy;
 }
+#else
+/**
+ * Returns a heap copy of this server-down event: a new one tagged "NetEvent" with the same text (the code 'down' comes
+ * from the constructor).
+ *
+ * @return the new event
+ */
+online_Event* online::ServerDownEvent::clone() const
+{
+    return new (str_NetEvent, 0x20000000, 0) online_ServerDownEvent(mText.Str);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -11089,6 +11165,7 @@ extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* 
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* self, int flags)
 {
     self->mRoom.~cBXString();
@@ -11098,6 +11175,14 @@ extern "C" void online_FindPlayerEvent__FindPlayerEvent(online_FindPlayerEvent* 
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a find-player event: its strings (mRoom, then mName), then the Event part.
+ */
+online::FindPlayerEvent::~FindPlayerEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -11134,6 +11219,7 @@ extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
  *
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
+#if RETAIL_VTABLES
 extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
 {
     self->mName.~cBXString();
@@ -11142,6 +11228,14 @@ extern "C" void online_PingEvent__PingEvent(online_PingEvent* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a ping event: its name (mName), then the Event part.
+ */
+online::PingEvent::~PingEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -11226,6 +11320,7 @@ void operator_delete(int*);
  * @param flags  g++ destructor flags; bit 0 set frees the object
  */
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
+#if RETAIL_VTABLES
 extern "C" void func_00268790(online_Event* self, int flags)
 {
     VPTR_OF(online_Event, self) = online_Event_vtbl;
@@ -11233,6 +11328,14 @@ extern "C" void func_00268790(online_Event* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys a player-info event: nothing of its own (its texts are inline arrays), then the Event part.
+ */
+online::PlayerInfoEvent::~PlayerInfoEvent()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -11243,6 +11346,7 @@ extern void* online_PlayerInfoEvent_vtbl[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" char* strcpy(char* dst, const char* src);
 
+#if RETAIL_VTABLES
 struct sDsBlob14K2b {
     int v[5];
 };
@@ -11275,5 +11379,31 @@ extern "C" void* func_002687C0(char* self)
     *(sDsBlob14K2b*)(eventCopy + 0x150) = *(sDsBlob14K2b*)(self + 0x150);
     return eventCopy;
 }
+#else
+/**
+ * Constructs a player-info event (type 269): the two numbers, then the three texts (copied with no length check).
+ * mStats is left to the caller.
+ */
+online::PlayerInfoEvent::PlayerInfoEvent(const char* tagM, const char* tagN, const char* tagA, int tagP, int tagF)
+    : Event(kNetEvent_PlayerInfo), mTagP(tagP), mTagF(tagF)
+{
+    strcpy(mTagM, tagM);
+    strcpy(mTagN, tagN);
+    strcpy(mTagA, tagA);
+}
+
+/**
+ * Returns a heap copy of this player-info event (tag "NetEvent"): the texts, the numbers, then the stats.
+ *
+ * @return the new event
+ */
+online_Event* online::PlayerInfoEvent::clone() const
+{
+    online_PlayerInfoEvent* copy =
+        new (str_NetEvent, 0x20000000, 0) online_PlayerInfoEvent(mTagM, mTagN, mTagA, mTagP, mTagF);
+    copy->mStats = mStats;
+    return copy;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
