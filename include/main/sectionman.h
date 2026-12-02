@@ -199,7 +199,8 @@ struct cSectionMan {
     int isLoaded(int idx) __asm__("cSectionMan_isLoaded");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cSectionMan(int Game) __asm__("__11cSectionMani");
+    // The owning game: an int in EA's signature (retail's symbol __11cSectionMani), stored as mpGame.
+    cSectionMan(cGame* Game) __asm__("__11cSectionMani");
     ~cSectionMan();
     static void operator delete(void* p) { operator_delete((int*)p); }
 };

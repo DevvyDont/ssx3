@@ -56,6 +56,18 @@
 #include "render/occlusionman.h"
 #include "sound/icepick/worldsound.h"
 #include "visualfx/worldlightman.h"
+#if !RETAIL_VTABLES
+// Host build: the classes the factories construct by name (the PS2 build calls their constructors by
+// their C names).
+#include "fe/bxloadindicator.h"
+#include "fe/feinput.h"
+#include "fe/fesound.h"
+#include "fe/ovstatehud.h"
+#include "visualfx/cutscenetransitionman.h"
+#include "visualfx/splashfx.h"
+#include "visualfx/transitionman.h"
+#include "main/gameobjnodes.h"
+#endif /* !RETAIL_VTABLES */
 
 extern "C" void cGame_load(cGame* self);
 
@@ -294,7 +306,11 @@ extern "C" void cGame_load(cGame* self)
     grid->a4 = 0;
     grid->a0 = 0;
     cBE_getInterface_Fv(cBE_getBE(), 0);
+#if RETAIL_VTABLES
     self->DebugFont = (cFont*)__5cFontPCci(operator new(132, str_DebugFont_b, 0, 0), str_data_fonts_debugfnt_sfn_b, 0);
+#else
+    self->DebugFont = new (str_DebugFont_b, 0, 0) cFont(str_data_fonts_debugfnt_sfn_b, 0);
+#endif /* RETAIL_VTABLES */
     if (cGameComm_mGameComm != 0)
         cGameComm_syncGame(cGameComm_mGameComm);
     cBEBoltInterface_refreshVisibleBolts(cBE_getInterface_Fv(cBE_getBE(), 9));
@@ -302,36 +318,92 @@ extern "C" void cGame_load(cGame* self)
     cBucketMan_setsortflag(bm, 1);
     cCameraTriggerMan_init(((char*)&gCamTriggerMan));
     self->StreamPause = (cStreamPause*)cStreamPause_construct();
+#if RETAIL_VTABLES
     self->OcclusionMan = (cOcclusionMan*)cOcclusionMan_cOcclusionMan(operator new(276, str_OcclusionMan, 0x20000000, 0));
+#else
+    self->OcclusionMan = new (str_OcclusionMan, 0x20000000, 0) cOcclusionMan;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->World = (cWorld*)cWorld_cWorld(operator new(0x18, str_World, 0, 0));
+#else
+    self->World = new (str_World, 0, 0) cWorld;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->WorldLightMan = (cWorldLightMan*)cWorldLightMan_cWorldLightMan(operator new(12960, str_WorldLightMan, 0x20000000, 0), (sGridGL*)self->BXNash);
+#else
+    self->WorldLightMan = new (str_WorldLightMan, 0x20000000, 0) cWorldLightMan(self->BXNash);
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->WScriptMan = (cWScriptMan*)cWScriptMan_cWScriptMan(operator new(1176, str_WScriptMan, 0x20000000, 0));
+#else
+    self->WScriptMan = new (str_WScriptMan, 0x20000000, 0) cWScriptMan;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->CrowdMan2d = (cCrowdMan2d*)__11cCrowdMan2d(operator new(10016, str_CrowdMan2d, 0x20000000, 0));
+#else
+    self->CrowdMan2d = new (str_CrowdMan2d, 0x20000000, 0) cCrowdMan2d;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->CrowdMan3d = (cCrowdMan3d*)__11cCrowdMan3d(operator new(2500, str_CrowdMan3d, 0x20000000, 0));
+#else
+    self->CrowdMan3d = new (str_CrowdMan3d, 0x20000000, 0) cCrowdMan3d;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->MultiParticleMan = (cMultiParticleMan*)__17cMultiParticleMan(operator new(0x10, str_MultiParticleMan, 0x20000000, 0));
+#else
+    self->MultiParticleMan = new (str_MultiParticleMan, 0x20000000, 0) cMultiParticleMan;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->InstanceMan = (cInstanceMan*)__12cInstanceManii(operator new(0x10, str_InstancesMan, 0x20000000, 0), 0x80, 0x40);
+#else
+    self->InstanceMan = new (str_InstancesMan, 0x20000000, 0) cInstanceMan(0x80, 0x40);
+#endif /* RETAIL_VTABLES */
     cIrradianceDataBase_Load(cIrradianceDataBase_TheDataBase);
+#if RETAIL_VTABLES
     self->LoadIndicator = (cBXLoadIndicator*)cBXLoadIndicator_cBXLoadIndicator(operator new(0x10, str_LoadIndicator, 0x20000000, 0));
+#else
+    self->LoadIndicator = new (str_LoadIndicator, 0x20000000, 0) cBXLoadIndicator;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->mpTrackBigFile = (cBigFile*)cBigFile_cBigFile((cBigFile*)operator new(8, str_BigFile, 0, 0));
+#else
+    self->mpTrackBigFile = new (str_BigFile, 0, 0) cBigFile;
+#endif /* RETAIL_VTABLES */
     cGame_loadTrack(self);
+#if RETAIL_VTABLES
     self->Replay = (cReplay*)__7cReplay(operator new(1672, str_Replay, 0, 0));
+#else
+    self->Replay = new (str_Replay, 0, 0) cReplay;
+#endif /* RETAIL_VTABLES */
     self->FXLoader = (cFXLoader*)cFXLoader_cFXLoader(operator new(1, str_FXLoader, 0, 0), 0);
     cBE_getInterface_Fv(SSXApp->BE, 7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
         float dt = SSXApp->TimerPeriod;
         int n = (int)((cBENetworkInterface_networkOpt.fLatency + (float)cGameComm_mGameComm->mNumSamples * dt) / dt) + 2;
+#if RETAIL_VTABLES
         self->InputSync = (cInputSync*)__10cInputSyncii(operator new(68, str_InputSync, 0, 0), n, cGameComm_mGameComm->mNumSamples);
+#else
+        self->InputSync = new (str_InputSync, 0, 0) cInputSync(n, cGameComm_mGameComm->mNumSamples);
+#endif /* RETAIL_VTABLES */
     } else {
         GMsrand(BXrand());
     }
     {
+#if RETAIL_VTABLES
         cAI* ai = (cAI*)cAI_cAI(operator new(208, str_AI, 0, 0));
+#else
+        cAI* ai = new (str_AI, 0, 0) cAI;
+#endif /* RETAIL_VTABLES */
         self->AI = (cAI*)ai;
         sVEntryVoidGL* vt = (sVEntryVoidGL*)VPTR_OF(cAI, ai);
         vt[2].fn(vthis(ai, vt[2]));
     }
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 55.0f);
+#if RETAIL_VTABLES
     self->PlaybackMan = (cPlaybackMan*)__12cPlaybackMani(operator new(0x7C, str_PlaybackMan, 0x20000000, 0), 40);
+#else
+    self->PlaybackMan = new (str_PlaybackMan, 0x20000000, 0) cPlaybackMan(40);
+#endif /* RETAIL_VTABLES */
     cReplay_init(self->Replay);
     void* race = cBE_getInterface_Fv(SSXApp->BE, 5);
     int replay = cBESaveInterface_bDoReplay;
@@ -373,7 +445,11 @@ extern "C" void cGame_load(cGame* self)
         cRider* cam = secondPlayer;
         cCamera_switchChaseControllerTargetRider(self->ViewMan->PlayerCamera[0], cam);
     }
+#if RETAIL_VTABLES
     cMenuSys* hud = (cMenuSys*)__8cMenuSys(operator new(104, str_MenuSys, 0, 0));
+#else
+    cMenuSys* hud = new (str_MenuSys, 0, 0) cMenuSys;
+#endif /* RETAIL_VTABLES */
     self->MenuSys = (cMenuSys*)hud;
     hud->Font = (cFont*)((void*)self->DebugFont);
     self->MenuSys->Input = (cInput*)((void*)SSXApp->Inputs[0]);
@@ -389,20 +465,45 @@ extern "C" void cGame_load(cGame* self)
         cMemMan_free(file);
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 93.0f);
     for (unsigned int i = 0; i < 2; i++) {
+#if RETAIL_VTABLES
         worlds[i] = cTransitionMan_cTransitionMan(operator new(132, str_cTransitionMan, 0, 0), 3, i);
+#else
+        worlds[i] = new (str_cTransitionMan, 0, 0) cTransitionMan(3, i);
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
         lights[i] = cSplashManager_cSplashManager(operator new(4144, str_cSplashManager, 0, 0), 2, i);
+#else
+        lights[i] = new (str_cSplashManager, 0, 0) cSplashManager(2, i);
+#endif /* RETAIL_VTABLES */
     }
+#if RETAIL_VTABLES
     self->CutSceneTransitionMan = (cCutSceneTransitionMan*)cCutSceneTransitionMan_cCutSceneTransitionMan(operator new(72, str_cCutSceneTransitionMan, 0, 0), 3);
+#else
+    self->CutSceneTransitionMan = new (str_cCutSceneTransitionMan, 0, 0) cCutSceneTransitionMan(3);
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->FlagManager = (cFlagManager*)cFlagManager_cFlagManager(operator new(5912, str_cFlagManager, 0, 0), 2);
+#else
+    self->FlagManager = new (str_cFlagManager, 0, 0) cFlagManager(2);
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     self->SnowFall = (cSnowFall*)cSnowFall_cSnowFall(operator new(0x60, str_SnowFall, 0, 0), 2);
+#else
+    self->SnowFall = new (str_SnowFall, 0, 0) cSnowFall(2);
+#endif /* RETAIL_VTABLES */
     self->mUpdateTick = 0;
     cSSXAudio_InGameLoad(gSSXAudio);
     cLoadTimer_setnextpercent(&cAppMan_TheAppMan->LoadTimer, 99.0f);
+#if RETAIL_VTABLES
     sUIGL* ui = (sUIGL*)cUIEngine_cUIEngine(operator new(0x70, str_UIEngine_b, 0, 0));
+#else
+    sUIGL* ui = (sUIGL*)new (str_UIEngine_b, 0, 0) cUIEngine;
+#endif /* RETAIL_VTABLES */
     self->UI = (cUIEngine*)ui;
     ui->p10 = (void*)SSXApp->FELocale;
     sName11GL name = str_data_ui_ov;
     cUIEngine_loadFile((sUIGL*)self->UI, str_data_ui_ov.c);
+#if RETAIL_VTABLES
     sUIDataGL* data = (sUIDataGL*)operator new(0x1C, str_OVUIInput, 0, 0);
     data->flag = 0;
     data->vtbl = cFEInput_vtbl;
@@ -411,9 +512,20 @@ extern "C" void cGame_load(cGame* self)
     data->d = 0;
     data->e = 0;
     ((sUIGL*)self->UI)->data = data;
+#else
+    self->UI->mpInput = new (str_OVUIInput, 0, 0) cFEInput;
+#endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     ((sUIGL*)self->UI)->p14 = cOVSound_cOVSound(operator new(8, str_OVUISound, 0, 0));
+#else
+    ((sUIGL*)self->UI)->p14 = new (str_OVUISound, 0, 0) cOVSound;
+#endif /* RETAIL_VTABLES */
     ((sUIGL*)self->UI)->p8 = (void*)SSXApp->Fonts;
+#if RETAIL_VTABLES
     sStateGL* st = (sStateGL*)cOVStateHUD1P_cOVStateHUD1P(operator new(3224, str_cOVStateHUD1P, 0, 0), (sUIGL*)self->UI, 0);
+#else
+    sStateGL* st = (sStateGL*)new (str_cOVStateHUD1P, 0, 0) cOVStateHUD1P(self->UI);
+#endif /* RETAIL_VTABLES */
     st->mode = 5;
     cUIStateStack_pushExplicit(((sUIGL*)self->UI)->stack, st);
     self->mPreloadingState = 0;
@@ -442,6 +554,7 @@ extern "C" void cGame_load(cGame* self)
         else
             cGame_setState((self), 10, 0, 0);
     }
+#if RETAIL_VTABLES
     sNamedGL* objNode = (sNamedGL*)operator new(20, str_AIVisualEffectsMan, 0, 0);
     cObjNode_cObjNode1(objNode, 6);
     objNode->vtbl = cAIVisualEffectsObjNode_vtbl;
@@ -460,8 +573,33 @@ extern "C" void cGame_load(cGame* self)
     result = cSSXStatsMan_construct();
     objNode->obj = result;
     self->SSXStatsMan = (cSSXStatsObjNode*)objNode;
+#else
+    self->AIVisualEffectsMan = new (str_AIVisualEffectsMan, 0, 0) cAIVisualEffectsObjNode;
+    self->VisualEffectsMan = new (str_VisualEffectsMan, 0, 0) cVisualEffectsObjNode;
+    self->SSXStatsMan = new (str_SSXStatsMan, 0, 0) cSSXStatsObjNode;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: the scene-node wrappers' constructors, which cGame_load inlines on the PS2: a cObjNode in the wrapper's
+ * bucket, then the manager it drives (built after the node, as retail does).
+ */
+cAIVisualEffectsObjNode::cAIVisualEffectsObjNode() : cObjNode(6)
+{
+    AIVisualEffectsMan = (cAIVisualEffectsMan*)cAIVisualEffectsMan_construct();
+}
+
+cVisualEffectsObjNode::cVisualEffectsObjNode() : cObjNode(3)
+{
+    VisualEffectsMan = (cVisualEffectsMan*)cVisualEffectsMan_construct();
+}
+
+cSSXStatsObjNode::cSSXStatsObjNode() : cObjNode(4)
+{
+    SSXStatsMan = (cSSXStatsMan*)cSSXStatsMan_construct();
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/gameload", cGame_loadTrack);
@@ -543,10 +681,18 @@ void cGame::loadTrack()
     cFogParticleMan*& fogMan = FogMan;
     cWorld_load(World, name.Str, BXNash);
     SkyBox = cSkyBox_cSkyBox(cMemMan_alloc(0x18, str_SkyBox, 0, 0));
+#if RETAIL_VTABLES
     SectionMan = __11cSectionMani(cMemMan_alloc(468, str_SectionMan, 0, 0), ((char*)this));
+#else
+    SectionMan = new (str_SectionMan, 0, 0) cSectionMan(this);
+#endif /* RETAIL_VTABLES */
     tbl = new (str_SurfPropCache, 0, 0) sTbl_F6B0;
     func_002C2F18(SurfPropCache);
+#if RETAIL_VTABLES
     WorldSound = __11cWorldSound(cMemMan_alloc(592, str_cWorldSound, 0, 0), 0);
+#else
+    WorldSound = new (str_cWorldSound, 0, 0) cWorldSound;
+#endif /* RETAIL_VTABLES */
     cBXNash_initTheAIFwdDiffCache(BXNash);
     cBXString dir;
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
@@ -1066,9 +1212,17 @@ void cGame::exit(int toFrontEnd)
         cVoipMan_disconnect(VoipMan);
     }
     if (toFrontEnd != 0) {
+#if RETAIL_VTABLES
         SSXApp->setNextModule(cPreGameLoadScreen_cPreGameLoadScreen(cMemMan_alloc(8, str_PreGameLoadScreen, 0x100, 0)));
+#else
+        SSXApp->setNextModule(new (str_PreGameLoadScreen, 0x100, 0) cPreGameLoadScreen);
+#endif /* RETAIL_VTABLES */
     } else {
+#if RETAIL_VTABLES
         SSXApp->setNextModule(cPreFELoadScreen_cPreFELoadScreen(cMemMan_alloc(8, str_PreFELoad, 0x100, 0)));
+#else
+        SSXApp->setNextModule(new (str_PreFELoad, 0x100, 0) cPreFELoadScreen);
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif

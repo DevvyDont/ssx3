@@ -578,9 +578,9 @@ extern "C" void cSectionMan_init(cSectionMan* self);
  *
  * @param Game  the game (cGame*) that owns it
  */
-cSectionMan::cSectionMan(int Game)
+cSectionMan::cSectionMan(cGame* Game)
 {
-    mpGame = (cGame*)Game;
+    mpGame = Game;
     init();
 }
 #endif
