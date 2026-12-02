@@ -12,6 +12,8 @@
 //     #endif /* RETAIL_VTABLES */
 // Both sides keep the same statement order, so a later fix lands in both.
 //
+// C units may include this header for RETAIL_VTABLES / RETAIL_VTABLE_ALIAS and VPTR_AT (the templates are C++ only).
+//
 // RETAIL_VTABLE_ALIAS("_vt$<len><class>", "<retail label>"): binds g++ 2.95's name for a class's vtable (or for a
 // secondary one, `_vt$<class>$<base>`) to the retail vtable's label with an assembler equate, so the vptr stores
 // and virtual calls g++ emits relocate against the retail data. No code. Under any other compiler it expands to
@@ -24,6 +26,7 @@
 #define RETAIL_VTABLE_ALIAS(vt, label)
 #endif
 
+#ifdef __cplusplus
 // A g++ 2.95 vtable slot: the this-pointer adjustment, the slot index and the function. F is the slot's function
 // type (sVEntry<void> is a raw slot). Matching code makes virtual calls through these by hand:
 //     sVEntry<void(void*, int)>* vt = obj->vtbl;  vt[k].fn((char*)obj + vt[k].delta, arg);
@@ -51,6 +54,7 @@ inline void* vthis(void* obj, short delta)
 {
     return (char*)obj + delta;
 }
+#endif /* __cplusplus */
 
 // The vptr of a real polymorphic class at byte offset off, for the constructors and destructors the matching code
 // writes by hand as extern "C" functions (a C++ constructor stores it itself), and for the hand-made virtual calls
@@ -71,6 +75,7 @@ struct sVptr {
 // and patches the virtual-base deltas there before storing its address (cGroundMotion_cGroundMotion,
 // cHandplantMotion_cHandplantMotion, cWipeoutControl_cWipeoutControl, cWipeoutMotion_cWipeoutMotion,
 // cPlayer_cPlayer). Copying the .rodata image (`sVTable<9> v = D_xxxx;`) reproduces it. [Staged by views2 group A.]
+#ifdef __cplusplus
 template <int N> struct sVTable {
     sVEntry<void> entries[N];
 } __attribute__((aligned(8)));
@@ -81,5 +86,6 @@ typedef char check_sVTable9_size[(sizeof(sVTable<9>) == 0x48) ? 1 : -1];
 typedef char check_sVTable22_size[(sizeof(sVTable<22>) == 0xB0) ? 1 : -1];
 typedef char check_sVTable9_align[(__alignof__(sVTable<9>) == 8) ? 1 : -1];
 #endif
+#endif /* __cplusplus */
 
 #endif

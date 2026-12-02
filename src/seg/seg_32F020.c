@@ -1,4 +1,5 @@
 #include "common.h"
+#include "vtable.h"
 
 //100%
 INCLUDE_ASM("seg/seg_32F020", PS2_SONY_CODEC_INTERNAL_CreateFrame);
@@ -6,13 +7,25 @@ INCLUDE_ASM("seg/seg_32F020", PS2_SONY_CODEC_INTERNAL_CreateFrame);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 /* RCMP::RCMP_SYSTEM, the allocator the RCMP library calls (ealib/rcmpbase.h, restated for this C unit; [O] On Tour's
- * DWARF). The one instance is the global RCMP_rcmp_sys. */
+ * DWARF). The one instance is the global RCMP_rcmp_sys. g++ 2.95 puts the class's vptr after its data (mVtbl, 0xC);
+ * the host's clang puts it first (hostVptr), so the host sees the data 4 bytes later (rcmpbase.h checks it). */
 struct RCMP_RCMP_SYSTEM {
+#if !RETAIL_VTABLES
+    void** hostVptr;                                                               /* host only: clang's vptr */
+#endif /* !RETAIL_VTABLES */
     void* (*AllocMemFunc)(const char* tag, int size, int align, int d, int memDir); /* 0x0 */
     void* (*FreeMemFunc)(void* p);                                                 /* 0x4 */
     int m_DefaultMemDir;                                                           /* 0x8 */
+#if RETAIL_VTABLES
     void** mVtbl;                                                                  /* 0xC */
+#else
+    /* the host's vptr is hostVptr, first */
+#endif /* RETAIL_VTABLES */
 };
+#ifndef DECOMP_NO_LAYOUT_CHECKS
+/* 0x10 on both builds: the vptr last (g++ 2.95) or first (clang). */
+typedef char check_RCMP_RCMP_SYSTEM_size[(sizeof(struct RCMP_RCMP_SYSTEM) == 0x10) ? 1 : -1];
+#endif /* DECOMP_NO_LAYOUT_CHECKS */
 extern struct RCMP_RCMP_SYSTEM RCMP_rcmp_sys;
 extern char str_empty_m[];
 extern int *PS2_SONY_FRAME_PS2_SONY_FRAME_x(void* a0, int a1, int a2) __asm__("PS2_SONY_FRAME_PS2_SONY_FRAME");
@@ -235,6 +248,7 @@ struct RCMP_CODEC {
     void** mVtbl;
 };
 extern struct RCMP_RCMP_SYSTEM RCMP_rcmp_sys;
+#if RETAIL_VTABLES
 /**
  * Destroys an RCMP::CODEC: restores its vtable (RCMP_CODEC_vtbl, _vt$Q24RCMP5CODEC) and, when bit 0 of @p dtorFlags is
  * set, frees it through the movie allocator's free function (RCMP_rcmp_sys.FreeMemFunc).
@@ -248,6 +262,19 @@ void RCMP_CODEC__CODEC(struct RCMP_CODEC *codecObj, int dtorFlags) {
         RCMP_rcmp_sys.FreeMemFunc(codecObj);
     }
 }
+#else
+void RCMP_CODEC_destroy(struct RCMP_CODEC *codecObj, int dtorFlags);
+/**
+ * Destroys an RCMP::CODEC: on the host the class's own destructor runs (RCMP_CODEC_destroy in ealib/seg_2AEDC0),
+ * then, when bit 0 of @p dtorFlags is set, the class's operator delete frees it through RCMP_rcmp_sys.FreeMemFunc.
+ *
+ * @param codecObj  the codec object
+ * @param dtorFlags  destructor flags (bit 0: free the object)
+ */
+void RCMP_CODEC__CODEC(struct RCMP_CODEC *codecObj, int dtorFlags) {
+    RCMP_CODEC_destroy(codecObj, dtorFlags);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -482,6 +509,7 @@ INCLUDE_ASM("seg/seg_32F020", RCMP_RCMP_SYSTEM__RCMP_SYSTEM);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern void* RCMP_RCMP_SYSTEM_vtbl[];
 extern void operator_delete__FPi(void *a0);
+#if RETAIL_VTABLES
 /**
  * Destroys an RCMP::RCMP_SYSTEM: restores its vtable pointer (word 3, RCMP_RCMP_SYSTEM_vtbl, _vt$Q24RCMP11RCMP_SYSTEM) and, when
  * bit 0 of @p dtorFlags is set, frees it with the global operator delete (operator_delete__FPi).
@@ -495,6 +523,19 @@ void RCMP_RCMP_SYSTEM__RCMP_SYSTEM(struct RCMP_RCMP_SYSTEM *rcmpSystem, int dtor
         operator_delete__FPi(rcmpSystem);
     }
 }
+#else
+void RCMP_RCMP_SYSTEM_destroy(struct RCMP_RCMP_SYSTEM *rcmpSystem, int dtorFlags);
+/**
+ * Destroys an RCMP::RCMP_SYSTEM: on the host the class's own destructor runs (RCMP_RCMP_SYSTEM_destroy in
+ * ealib/seg_2AEDC0), then, when bit 0 of @p dtorFlags is set, the global operator delete frees it.
+ *
+ * @param rcmpSystem  the RCMP_SYSTEM object
+ * @param dtorFlags  destructor flags (bit 0: free the object)
+ */
+void RCMP_RCMP_SYSTEM__RCMP_SYSTEM(struct RCMP_RCMP_SYSTEM *rcmpSystem, int dtorFlags) {
+    RCMP_RCMP_SYSTEM_destroy(rcmpSystem, dtorFlags);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

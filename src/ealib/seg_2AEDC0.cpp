@@ -7,6 +7,9 @@
 #include "ealib/avplayer.h"
 #include "ealib/snd.h"
 #include "ealib/ps2sonycodec.h"
+#if !RETAIL_VTABLES
+#include "placementnew.h"
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_AV_PLAYER);
@@ -1675,6 +1678,7 @@ void RCMP_AV_SUBTITLE::SetB(signed char value)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_RCMP_SYSTEM_RCMP_SYSTEM__FPv);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 /**
  * Constructs the RCMP system object with no allocator functions.
  *
@@ -1688,10 +1692,22 @@ void* RCMP_RCMP_SYSTEM_RCMP_SYSTEM(void* vself)
 {
     RCMP_RCMP_SYSTEM* self = (RCMP_RCMP_SYSTEM*)vself;
     self->AllocMemFunc = 0;
-    self->mVtbl = RCMP_RCMP_SYSTEM_vtbl;
+    VPTR_OF(RCMP_RCMP_SYSTEM, self) = RCMP_RCMP_SYSTEM_vtbl;
     self->FreeMemFunc = 0;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the RCMP system object with no allocator functions (the memory flags are left as they are). The static
+ * initialiser __sti__rcmpbase_cpp builds the global RCMP_rcmp_sys with it; cMoviePlayer_SetSSXREALDefaults then
+ * installs the movie player's allocator.
+ */
+RCMP::RCMP_SYSTEM::RCMP_SYSTEM()
+{
+    AllocMemFunc = 0;
+    FreeMemFunc = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1971,8 +1987,8 @@ INCLUDE_ASM("ealib/seg_2AEDC0", __sti__rcmpbase_cpp);
 /**
  * Constructs or tears down the global RCMP system object RCMP_rcmp_sys (static initialiser).
  *
- * For priority 0xFFFF: on init it runs RCMP_RCMP_SYSTEM_RCMP_SYSTEM__FPv on RCMP_rcmp_sys; on exit it only resets the vtable word
- * (RCMP_rcmp_sys.mVtbl) to RCMP_RCMP_SYSTEM_vtbl. Called by func_003B07B8__FPv and func_003B07D8__FPv.
+ * For priority 0xFFFF: on init it runs RCMP_RCMP_SYSTEM_RCMP_SYSTEM__FPv on RCMP_rcmp_sys; on exit it runs the inline
+ * destructor, which only resets the vptr to RCMP_RCMP_SYSTEM_vtbl. Called by func_003B07B8__FPv and func_003B07D8__FPv.
  *
  * @param init  nonzero to construct, 0 to destroy
  * @param prio  the initialisation priority; only 0xFFFF acts
@@ -1981,11 +1997,19 @@ INCLUDE_ASM("ealib/seg_2AEDC0", __sti__rcmpbase_cpp);
 extern "C" void* __sti__rcmpbase_cpp(int init, int prio)
 {
     if (prio == 0xFFFF) {
+#if RETAIL_VTABLES
         if (init != 0) {
             RCMP_RCMP_SYSTEM_RCMP_SYSTEM(&RCMP_rcmp_sys);
         } else {
-            RCMP_rcmp_sys.mVtbl = (void**)RCMP_RCMP_SYSTEM_vtbl;
+            VPTR_OF(RCMP_RCMP_SYSTEM, &RCMP_rcmp_sys) = (void**)RCMP_RCMP_SYSTEM_vtbl;
         }
+#else
+        if (init != 0) {
+            new (&RCMP_rcmp_sys) RCMP_RCMP_SYSTEM;
+        } else {
+            RCMP_rcmp_sys.~RCMP_SYSTEM();
+        }
+#endif /* RETAIL_VTABLES */
     }
 #ifdef HOST
     return 0; // retail returns no value here ($v0 holds a constant or the ctor's leftover)
@@ -4180,3 +4204,22 @@ extern "C" void undxtpack(void* out, char* src, int w, int height, int fmt)
 }
 #endif
 
+#if !RETAIL_VTABLES
+// Host build: the out-of-line RCMP::CODEC and RCMP::RCMP_SYSTEM destructors that seg/seg_32F020.c (a C unit) keeps
+// under their retail names (RCMP_CODEC__CODEC, RCMP_RCMP_SYSTEM__RCMP_SYSTEM) run the classes' own destructors here.
+extern "C" void RCMP_CODEC_destroy(RCMP_CODEC* codec, int dtorFlags)
+{
+    codec->RCMP::CODEC::~CODEC();
+    if (dtorFlags & 1) {
+        RCMP::CODEC::operator delete(codec);
+    }
+}
+
+extern "C" void RCMP_RCMP_SYSTEM_destroy(RCMP_RCMP_SYSTEM* rcmpSystem, int dtorFlags)
+{
+    rcmpSystem->RCMP::RCMP_SYSTEM::~RCMP_SYSTEM();
+    if (dtorFlags & 1) {
+        ::operator delete(rcmpSystem);
+    }
+}
+#endif /* !RETAIL_VTABLES */

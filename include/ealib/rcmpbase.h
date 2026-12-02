@@ -16,8 +16,8 @@
 // for RCMP::CODEC, a real class in namespace RCMP (g++ names its vtable _vt$Q24RCMP5CODEC, as retail's type_info is
 // named); the typedef RCMP_CODEC keeps the flat spelling.
 //
-// FLAT layouts, like main/game.h, except RCMP::CODEC. g++ 2.95 puts a class's vptr after the data of the class that
-// first declares virtuals: RCMP_SYSTEM +0xC, DECODER +0x18, CODEC +0x0 (no data). Evidence tags:
+// FLAT layouts, like main/game.h, except RCMP::RCMP_SYSTEM and RCMP::CODEC. g++ 2.95 puts a class's vptr after the
+// data of the class that first declares virtuals: RCMP_SYSTEM +0xC, DECODER +0x18, CODEC +0x0 (no data). Evidence tags:
 //   [R] retail constructors / destructors and allocation sizes;
 //   [O] SSX On Tour's DWARF (member names and order);
 //   [U] how retail code uses the field.
@@ -33,11 +33,16 @@ struct RCMP_CHUNK;
 struct RCMP_FRAME;
 struct SHAPE;
 
+namespace RCMP {
+
 // RCMP::RCMP_SYSTEM (0x10 [O]; [R] RCMP_RCMP_SYSTEM_RCMP_SYSTEM clears +0x0 / +0x4 and stores the vtable RCMP_RCMP_SYSTEM_vtbl at
 // +0xC). The one instance is the global RCMP_rcmp_sys (constructed by the static initialiser __sti__rcmpbase_cpp at priority
 // 0xFFFF; cMoviePlayer_SetSSXREALDefaults installs cMoviePlayer_SSXAllocMemFunc / SSXFreeMemFunc). Every RCMP and AV
 // allocation goes through it: AllocMemFunc(tag, size, 0, 0, m_DefaultMemDir), FreeMemFunc(p).
-struct RCMP_RCMP_SYSTEM {
+// A real class in namespace RCMP (g++ names its vtable _vt$Q24RCMP11RCMP_SYSTEM, as retail's type_info is named); the
+// typedef RCMP_RCMP_SYSTEM keeps the flat spelling. Retail's ctor stays a C copy on the PS2 (the host gets the real
+// one).
+struct RCMP_SYSTEM {
     void* (*AllocMemFunc)(const char* tag, int size, int align, int d, int memDir);
                                         // 0x0 [O]; [R] ctor 0; [U] every RCMP allocation calls it (the movie player,
                                         //     DECODER, codec, frames, subtitle arrays); tested non-null before use
@@ -45,9 +50,32 @@ struct RCMP_RCMP_SYSTEM {
                                         //     D_00509434 (this field's address)
     int m_DefaultMemDir;                // 0x8 [O]; [U] passed as the last allocator argument (| 0x400 for the codec's
                                         //     uncached buffers)
-    void** mVtbl;                       // 0xC [R] ctor RCMP_RCMP_SYSTEM_vtbl (_vt$Q24RCMP11RCMP_SYSTEM: slot 1 the destructor
-                                        //     _$_Q24RCMP11RCMP_SYSTEM); __sti__rcmpbase_cpp restores it at exit (D_0050943C)
+    //   the vptr 0xC [R] ctor RCMP_RCMP_SYSTEM_vtbl (_vt$Q24RCMP11RCMP_SYSTEM: slot 1 the destructor);
+    //       __sti__rcmpbase_cpp restores it at exit (D_0050943C)
+
+#if !RETAIL_VTABLES
+    // Host build: the constructor (retail's RCMP_RCMP_SYSTEM_RCMP_SYSTEM__FPv stays a C copy on the PS2).
+    RCMP_SYSTEM() __asm__("RCMP_RCMP_SYSTEM_RCMP_SYSTEM__FPv");
+#endif /* !RETAIL_VTABLES */
+    // [O] the destructor, inline: [R] __sti__rcmpbase_cpp inlines it at exit (only the vptr store); retail's
+    // out-of-line copy RCMP_RCMP_SYSTEM__RCMP_SYSTEM (0x42E498) stays a C function in seg/seg_32F020.c.
+    virtual ~RCMP_SYSTEM() {}                                                      // slot 1
 };
+
+} // namespace RCMP
+
+typedef RCMP::RCMP_SYSTEM RCMP_RCMP_SYSTEM;
+RETAIL_VTABLE_ALIAS("_vt$Q24RCMP11RCMP_SYSTEM", "RCMP_RCMP_SYSTEM_vtbl")
+
+#if !RETAIL_VTABLES && !defined(DECOMP_NO_LAYOUT_CHECKS)
+// Host build: clang puts the vptr first, so the data sits 4 bytes later than on the PS2. seg/seg_32F020.c (a C unit)
+// restates this layout with a leading host-only vptr word; these checks keep the two in step.
+typedef char check_host_RCMP_SYSTEM_AllocMemFunc[(__builtin_offsetof(RCMP::RCMP_SYSTEM, AllocMemFunc) == 0x4) ? 1 : -1];
+typedef char check_host_RCMP_SYSTEM_FreeMemFunc[(__builtin_offsetof(RCMP::RCMP_SYSTEM, FreeMemFunc) == 0x8) ? 1 : -1];
+typedef char check_host_RCMP_SYSTEM_m_DefaultMemDir[
+    (__builtin_offsetof(RCMP::RCMP_SYSTEM, m_DefaultMemDir) == 0xC) ? 1 : -1];
+typedef char check_host_RCMP_SYSTEM_size[(sizeof(RCMP::RCMP_SYSTEM) == 0x10) ? 1 : -1];
+#endif /* !RETAIL_VTABLES */
 
 extern RCMP_RCMP_SYSTEM RCMP_rcmp_sys;
 extern char str_empty_m[];              // "": the tag of RCMP's untagged allocations
@@ -183,7 +211,6 @@ RETAIL_VTABLE_ALIAS("_vt$Q24RCMP7DECODER", "RCMP_DECODER_vtbl")
 CHECK_OFFSET(RCMP_RCMP_SYSTEM, AllocMemFunc, 0x0);
 CHECK_OFFSET(RCMP_RCMP_SYSTEM, FreeMemFunc, 0x4);
 CHECK_OFFSET(RCMP_RCMP_SYSTEM, m_DefaultMemDir, 0x8);
-CHECK_OFFSET(RCMP_RCMP_SYSTEM, mVtbl, 0xC);
 CHECK_SIZE(RCMP_RCMP_SYSTEM, 0x10);
 
 CHECK_OFFSET(RCMP_CHUNK, m_UserChunkData, 0x0);
