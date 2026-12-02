@@ -62,7 +62,12 @@ struct cSpeechSys : virtual cStreamSys {
     // 0x1BC: g++ 2.95's vptr ([R] cSpeechSys_vtbl in the cSpeechSys ctor/dtor, cSSXAudio_cSpeechSys_vtbl in cSSXAudio;
     //        [U] cSpeechSys_ApplyVolumeCallback calls slot 3 through it)
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cSpeechSys(int maxBanks, int maxStreams, int audioMode) __asm__("cSpeechSys_cSpeechSys");
+#else
+    cSpeechSys(int maxBanks, int maxStreams, int audioMode);
+#endif /* RETAIL_VTABLES */
     // overrides the virtual-base dtors (cSpeechSys_cSoundSys_vtbl, cSpeechSys_cBankManager_vtbl slot 1)
     ~cSpeechSys();
 

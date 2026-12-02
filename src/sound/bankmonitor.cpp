@@ -7,6 +7,9 @@
 #include "sound/songinstance.h"
 #include "sound/speechinstance.h"
 #include "sound/soundsys.h"
+#if !RETAIL_VTABLES
+#include "sound/fileparser.h"   // host build: cMusicSys's constructor reads music.inf with a FileParser
+#endif /* !RETAIL_VTABLES */
 #include "sound/ps2soundman.h"
 #include "sound/bankmonitor.h"
 #include "sound/pathfinderplat.h"
@@ -14,6 +17,10 @@
 #include "sound/musicsys.h"
 #include "sound/streamsys.h"
 #include "sound/bankmanager.h"
+
+// The cSoundSys-in-cMonitor vtable (only this unit stores it: cMonitor's constructor and destructor); here rather than
+// in sound/bankmonitor.h, which would put an undefined reference to it in every includer.
+RETAIL_VTABLE_ALIAS("_vt$8cMonitor$9cSoundSys", "cMonitor_cSoundSys_vtbl")
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -742,6 +749,7 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_cMonitor);
 #ifdef SKIP_ASM
 // FAKEMATCH: a per-function volatile view of fields 0x88/0x8C/0x90 orders the %hi(cMonitor_vtbl) lui after the 0x88 store; plain form 96.88%. Byte-identical and behaves like the plain form; landed marked under the 2026-11-14
 // ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
+#if RETAIL_VTABLES
 extern "C" void* cSndPlayOpts_cSndPlayOpts(void* self, int inchrg, int heap);
 extern "C" void* cSoundSys_cSoundSys(cSoundSys* self, int a);
 extern void* cMonitor_vtbl[];
@@ -810,11 +818,31 @@ extern "C" sSndPlayerD9C8* cMonitor_cMonitor(sSndPlayerD9C8* self, int inchrg, i
     gMonitor = (cMonitor*)((cMonitor_Tick100Hz_cObj*)self);
     return self;
 }
+#else
+/**
+ * Constructs the sound monitor: its play-options part, its 48 timed callback instances and the global gMonitor.
+ *
+ * In a complete cMonitor it also constructs the cSoundSys virtual base. mCounter, mLastCounter and mReEntryCheck
+ * start at 0. Order: retail clears mCounter / mLastCounter before it constructs the instances; C++ constructs the
+ * member array (cMonitorInstance's own constructor, 48 times) before this body. The instance constructors only set
+ * their own fields, so the order changes nothing.
+ *
+ * @param audioMode  the audio mode passed to the bases (On Tour audioMode)
+ */
+cMonitor::cMonitor(int audioMode) : cSoundSys(audioMode), cSndPlayOpts(audioMode)
+{
+    mCounter = 0;
+    mLastCounter = 0;
+    mReEntryCheck = 0;
+    gMonitor = this;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", _$_8cMonitor);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 void operator_delete(int* ptr);
 extern "C" void SNDSYS_remove100hzclient(void (*client)());
 extern "C" void _$_12cSndPlayOpts(void* self, int flags);
@@ -876,6 +904,21 @@ extern "C" void cMonitor_destroy(cMonitor* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+extern "C" void SNDSYS_remove100hzclient(void (*client)());
+
+/**
+ * Destroys the sound monitor: removes its timer callback (cMonitor_Tick100Hz) and clears gMonitor.
+ *
+ * C++ then destroys its 48 instances (last first), its play-options part and, in a complete object, the cSoundSys
+ * virtual base.
+ */
+cMonitor::~cMonitor()
+{
+    SNDSYS_remove100hzclient(cMonitor_Tick100Hz);
+    gMonitor = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 extern "C" void cMonitor_Tick100Hz();
@@ -2701,7 +2744,11 @@ void* cSpeechBank_Create_impl(const char* name, const char* shortName, void* dat
         }
         data = FILE_load(buf, 0);
     }
+#if RETAIL_VTABLES
     cSpeechBank* obj = (cSpeechBank*)cSpeechBank_cSpeechBank(cMemMan_alloc(76, str_SpeechBank, 0, 0));
+#else
+    cSpeechBank* obj = new (str_SpeechBank, 0, 0) cSpeechBank;
+#endif /* RETAIL_VTABLES */
     obj->mOwnsData = owned;
     obj->mpData = data;
     obj->mBankId = SPCH_addTable(data);
@@ -3373,6 +3420,7 @@ extern const sBmonVtblB07F8 cSpeechSys_cBankManager_vtbl_07F8 __asm__("cSpeechSy
 #define SND_BANKMANAGER(sys) (*(cBankManager**)SND_STREAMSYS(sys))
 #define SND_SOUNDSYS(sys) (*(cSoundSys**)((char*)SND_BANKMANAGER(sys) + 0x1D8))
 
+#if RETAIL_VTABLES
 /**
  * Constructs the speech system.
  *
@@ -3436,6 +3484,37 @@ extern "C" char* cSpeechSys_cSpeechSys(cSpeechSys* self, int inchrg, int maxBank
     *(sName18_07F8*)&self->mBigFileName[4] = str_audio_spanish_big;
     return ((char*)self);
 }
+#else
+/**
+ * Constructs the speech system.
+ *
+ * In a complete cSpeechSys it first constructs the shared virtual bases (cSoundSys, cBankManager, cStreamSys). Sets
+ * mCallbackInstance -1, clears mpBankMem and mCallback, stores itself in cSpeechSys_instance, allocates the two-entry
+ * mSpeechInstance array (both empty), clears the request table (ClearRequests) and copies the five speech .big file
+ * names into mBigFileName.
+ *
+ * @param maxBanks  maximum number of banks (On Tour MaxBanks of the cStreamSys / cBankManager constructors)
+ * @param maxStreams  maximum number of streams (On Tour MaxStreams of the cStreamSys constructor)
+ * @param audioMode  audio mode (On Tour eSOUNDDEF_MODE audioMode), passed to the base constructors
+ */
+cSpeechSys::cSpeechSys(int maxBanks, int maxStreams, int audioMode)
+    : cSoundSys(audioMode), cBankManager(maxBanks, audioMode), cStreamSys(maxBanks, maxStreams, audioMode)
+{
+    mCallbackInstance = -1;
+    mpBankMem = 0;
+    mCallback = 0;
+    cSpeechSys_instance = this;
+    mSpeechInstance = new (str_mSpeechInstance, 0, 0) cSpeechInstance*[2];
+    for (int i = 0; i < 2; i++)
+        mSpeechInstance[i] = 0;
+    ClearRequests();
+    strcpy(mBigFileName[0], str_audio_speech_big.s);
+    strcpy(mBigFileName[1], str_audio_english_big.s);
+    strcpy(mBigFileName[2], str_audio_french_big.s);
+    strcpy(mBigFileName[3], str_audio_german_big.s);
+    strcpy(mBigFileName[4], str_audio_spanish_big.s);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -5122,6 +5201,7 @@ extern "C" char* FileParser_FindNextSection(void* parser);
 extern "C" int FileParser_AssignInt(void* parser, const char* key, int* out);
 extern "C" int FileParser_AssignFloat(void* parser, const char* key, float* out);
 
+#if RETAIL_VTABLES
 struct sLoc28C0 {
     char parser[0x810];
     char buf[0x20];
@@ -5331,6 +5411,159 @@ extern "C" char* cMusicSys_cMusicSys(cMusicSys* self, int inchrg, int maxBanks, 
     _$_10FileParser(musicInf.parser, 2);
     return ((char*)self);
 }
+#else
+/**
+ * Constructs cMusicSys: sets up its sound bases, then reads music.inf into the song list and song configurations.
+ *
+ * In a complete cMusicSys it first constructs the shared virtual bases (cSoundSys, cBankManager, cStreamSys). Clears
+ * the counts, the song instance and the MPF state, sets gMusicSys = this, allocates the 25600-byte "MPF data file"
+ * buffer (mMPFFile), clears mCategory / mCategoryCount and empties every title, artist and album.
+ *
+ * Parses music.inf (cMusicSys_musicInfPath): GLOBAL's BASEPATH goes to mBasePath; every other section (up to 64)
+ * becomes a song: its bit is set in mActiveMap, its name copied to mSongName, and a cSongConfiguration reads TITLE,
+ * ARTIST, ALBUM, ADDTOFE (counted in mNumFESongs), CATEGORY (< 5 sets mCategory), PATHDATA, MUSDATA, LOOPDATA
+ * (appended to mBankData), BeatsPerMeasure ... BPM, SEDVALUE, LOWPASS, DUCKTOLOOPS, PREVIEW and SONGBIG.
+ *
+ * @param maxBanks  the maximum bank count for the bases
+ * @param maxStreams  the maximum stream count for cStreamSys
+ * @param audioMode  the audio mode for the bases (On Tour audioMode)
+ */
+cMusicSys::cMusicSys(int maxBanks, int maxStreams, int audioMode)
+    : cSoundSys(audioMode), cBankManager(maxBanks, audioMode), cStreamSys(maxBanks, maxStreams, audioMode)
+{
+    mNumSongs = 0;
+    mNumActiveSongs = 0;
+    mNumFESongs = 0;
+    mCurrentSongNum = 0;
+    mActiveMap = 0;
+    mSongInstance = 0;
+    mSongPlaying = 0;
+    mpMpfFile = 0;
+    mShortcut = 0;
+    gMusicSys = this;
+    mMPFFile = new (str_MPF_data_file, 0, 0) char[25600];
+    for (int song = 0; song < 64; song++) {
+        for (int category = 0; category < 5; category++)
+            mCategory[song][category] = 0;
+    }
+    for (int category = 0; category < 5; category++)
+        mCategoryCount[category] = 0;
+    for (int song = 0; song < 64; song++) {
+        mDisplaySongName[song][0] = str_empty_j[0];
+        mDisplaySongArtist[song][0] = str_empty_j[0];
+        mDisplaySongAlbum[song][0] = str_empty_j[0];
+    }
+    FileParser musicInf((const char*)cMusicSys_musicInfPath, 0x100);
+    musicInf.mPtr = musicInf.mBasePtr;
+    if (musicInf.FindSection(str_GLOBAL)) {
+        while (musicInf.IsEOF() == 0) {
+            musicInf.GetName();
+            musicInf.AssignString(str_BASEPATH, mBasePath);
+        }
+    }
+    musicInf.mPtr = musicInf.mBasePtr;
+    mNumSongs = 0;
+    mNumFESongs = 0;
+    while (mNumSongs < 64) {
+        char* section = musicInf.FindNextSection();
+        if (section == 0)
+            break;
+        if (strcasecmp(section, str_GLOBAL) == 0)
+            continue;
+        ulong songBit = 1;
+        songBit <<= mNumSongs;
+        mActiveMap |= songBit;
+        strcpy(mSongName[mNumSongs], section);
+        cSongConfiguration* songConfig = new (str_cSongConfiguration, 0, 0) cSongConfiguration;
+        mSongConfig[mNumSongs] = songConfig;
+        int addToFE;
+        int category;
+        int value;
+        float bpm;
+        char path[0x20];
+        while (musicInf.IsEOF() == 0) {
+            char* key = musicInf.GetName();
+            if (strcasecmp(key, str_TITLE) == 0) {
+                musicInf.AssignString(str_TITLE, mDisplaySongName[mNumSongs]);
+            } else if (strcasecmp(key, str_ARTIST) == 0) {
+                musicInf.AssignString(str_ARTIST, mDisplaySongArtist[mNumSongs]);
+            } else if (strcasecmp(key, str_ALBUM) == 0) {
+                musicInf.AssignString(str_ALBUM, mDisplaySongAlbum[mNumSongs]);
+            } else if (strcasecmp(key, str_ADDTOFE) == 0) {
+                musicInf.AssignInt(str_ADDTOFE, &addToFE);
+                if (addToFE == true)
+                    mNumFESongs += 1;
+            } else if (strcasecmp(key, str_CATEGORY) == 0) {
+                musicInf.AssignInt(str_CATEGORY, &category);
+                if (category < 5)
+                    mCategory[mNumSongs][category] = 1;
+            } else if (strcasecmp(key, str_PATHDATA) == 0) {
+                musicInf.AssignString(str_PATHDATA, path);
+                strcpy(songConfig->mPathData, path);
+            } else if (strcasecmp(key, str_MUSDATA) == 0) {
+                musicInf.AssignString(str_MUSDATA, path);
+                strcpy(songConfig->mMusData, path);
+            } else if (strcasecmp(key, str_LOOPDATA) == 0) {
+                musicInf.AssignString(str_LOOPDATA, path);
+                strcpy(songConfig->mBankData[songConfig->mNumBankData], path);
+                songConfig->mNumBankData++;
+            } else if (strcasecmp(key, str_BeatsPerMeasure) == 0) {
+                musicInf.AssignInt(str_BeatsPerMeasure, &value);
+                songConfig->mBeatsPerMeasure = value;
+            } else if (strcasecmp(key, str_MeasuresPerBar) == 0) {
+                musicInf.AssignInt(str_MeasuresPerBar, &value);
+                songConfig->mMeasuresPerBar = value;
+            } else if (strcasecmp(key, str_PhrasesPerBank) == 0) {
+                musicInf.AssignInt(str_PhrasesPerBank, &value);
+                songConfig->mPhrasesPerBank = value;
+            } else if (strcasecmp(key, str_BeatsPerPhrase) == 0) {
+                musicInf.AssignInt(str_BeatsPerPhrase, &value);
+                songConfig->mBeatsPerPhrase = value;
+            } else if (strcasecmp(key, str_PhraseAlign) == 0) {
+                musicInf.AssignInt(str_PhraseAlign, &value);
+                songConfig->mPhraseAlign = value;
+            } else if (strcasecmp(key, str_DelayCount) == 0) {
+                musicInf.AssignInt(str_DelayCount, &value);
+                songConfig->mDelayCount = value;
+            } else if (strcasecmp(key, str_DelayFeedback) == 0) {
+                musicInf.AssignInt(str_DelayFeedback, &value);
+                songConfig->mDelayFeedback = value;
+            } else if (strcasecmp(key, str_DelayTime) == 0) {
+                musicInf.AssignInt(str_DelayTime, &value);
+                songConfig->mDelayTime = value;
+            } else if (strcasecmp(key, str_DelayLevel) == 0) {
+                musicInf.AssignInt(str_DelayLevel, &value);
+                songConfig->mDelayLevel = value;
+            } else if (strcasecmp(key, str_Pathlevel) == 0) {
+                musicInf.AssignInt(str_Pathlevel, &value);
+                songConfig->mPathlevel = value;
+            } else if (strcasecmp(key, str_Asynclevel) == 0) {
+                musicInf.AssignInt(str_Asynclevel, &value);
+                songConfig->mAsynclevel = value;
+            } else if (strcasecmp(key, str_BPM) == 0) {
+                musicInf.AssignFloat(str_BPM, &bpm);
+                songConfig->mBPM = bpm;
+            } else if (strcasecmp(key, str_SEDVALUE) == 0) {
+                musicInf.AssignInt(str_SEDVALUE, &value);
+                songConfig->mSedValue = value;
+            } else if (strcasecmp(key, str_LOWPASS) == 0) {
+                musicInf.AssignInt(str_LOWPASS, &value);
+                songConfig->mLowPass = value;
+            } else if (strcasecmp(key, str_DUCKTOLOOPS) == 0) {
+                musicInf.AssignInt(str_DUCKTOLOOPS, &value);
+                songConfig->mDuckToLoops = value;
+            } else if (strcasecmp(key, str_PREVIEW) == 0) {
+                musicInf.AssignInt(str_PREVIEW, &value);
+                songConfig->mPreview = value;
+            } else if (strcasecmp(key, str_SONGBIG) == 0) {
+                musicInf.AssignInt(str_SONGBIG, &value);
+                songConfig->mSongBig = value;
+            }
+        }
+        mNumSongs += 1;
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

@@ -115,7 +115,12 @@ struct cBankManager : cAsyncSys, cBankMonitor {
                                 //       Loading / Handle (preview 0xAC0, seen); [U] every BANK_* / ASYNCSYS_On* method
                                 //       indexes it by bank number
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cBankManager(int count, int audioMode) __asm__("cBankManager_cBankManager");
+#else
+    cBankManager(int count, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cBankManager();     // overrides ~cAsyncSys (cBankManager_vtbl slot 1) and ~cSoundSys (cBankManager_cSoundSys_vtbl)
 
     // Methods bound to their retail symbols by asm labels.

@@ -574,7 +574,12 @@ struct cSSXAudio : cController {
     //         cSoundSys_cSoundSys), cBankManager 0x6C98 (cAsyncSys at 0, cBankMonitor at 0x1D8), cStreamSys 0x7768,
     //         then tail padding (the class is 16-aligned: t4Vector members)
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cSSXAudio(int maxBanks, int maxStreams, int audioMode) __asm__("cSSXAudio_cSSXAudio");
+#else
+    cSSXAudio(int maxBanks, int maxStreams, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cSSXAudio();    // overrides the virtual-base dtors (cSSXAudio_cSoundSys_vtbl, cSSXAudio_cBankManager_vtbl slot 1)
 
     // Methods bound to their retail symbols by asm labels.

@@ -43,7 +43,12 @@ struct cStreamSys : virtual cBankManager {
                                         //       3))
                                         //       and frees it; [U] every STREAM_* method indexes it by stream number
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cStreamSys(int maxBanks, int count, int audioMode) __asm__("cStreamSys_cStreamSys");
+#else
+    cStreamSys(int maxBanks, int count, int audioMode);
+#endif /* RETAIL_VTABLES */
     // overrides the virtual-base dtors (cStreamSys_cSoundSys_vtbl, cStreamSys_cBankManager_vtbl slot 1)
     ~cStreamSys();
 

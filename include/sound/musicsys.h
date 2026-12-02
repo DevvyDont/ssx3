@@ -91,7 +91,12 @@ struct cMusicSys : virtual cStreamSys {
     //         [U] cMusicSys_SetMusicState / cMusicSys_OverlayBeatCallback / cMusicSys_PreviewSong call through it),
     //         then 4 bytes of padding (the class is 8-aligned: unsigned long members)
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cMusicSys(int maxBanks, int maxStreams, int audioMode) __asm__("cMusicSys_cMusicSys");
+#else
+    cMusicSys(int maxBanks, int maxStreams, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cMusicSys();    // overrides the virtual-base dtors (cMusicSys_cSoundSys_vtbl, cMusicSys_cBankManager_vtbl slot 1)
 
     // The virtuals in cMusicSys_vtbl's slot order (slot 1 is pure here; cSSXAudio_cMusicSys_vtbl:

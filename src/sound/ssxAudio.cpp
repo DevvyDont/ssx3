@@ -25,6 +25,11 @@
 #include "ai/player.h"
 #include "main/gameviewman.h"
 #include "camera/camera.h"
+#if !RETAIL_VTABLES
+// Host build: the game's tagged operator new (cMemMan_alloc) for SSXAUDIO_Init's new-expression; the PS2 build calls
+// the constructor by its C name.
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", SSXAUDIO_Init);
@@ -45,7 +50,11 @@ extern const char str_SSXAudioSystem[];
 extern "C" void SSXAUDIO_Init(int mode)
 {
     if (gSSXAudio == 0) {
+#if RETAIL_VTABLES
         gSSXAudio = (cSSXAudio*)(cSSXAudio_cSSXAudio((cSSXAudio*)cMemMan_alloc(30592, str_SSXAudioSystem, 0x80000400, 0), 1, 0x1C, 3, mode));
+#else
+        gSSXAudio = new (str_SSXAudioSystem, 0x80000400, 0) cSSXAudio(28, 3, mode);
+#endif /* RETAIL_VTABLES */
     }
     gSSXAudio->MONITOR_BeginMonitoring();
 }
@@ -151,6 +160,7 @@ struct sAudioArrs4C68 {
 #define S_4C68 ((char*)self)
 #define BM_4C68 (**(char***)(S_4C68 + 0x118))
 
+#if RETAIL_VTABLES
 /**
  * Constructs the audio system: its sound, bank and stream bases, its mixer defaults and its speech system.
  *
@@ -305,6 +315,124 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
     cSSXAudio_LoadLoadingScreenBank(self);
     return S_4C68;
 }
+#else
+// PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
+void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
+
+/**
+ * Constructs the audio system: its sound, bank and stream bases, its mixer defaults and its speech system.
+ *
+ * In a complete cSSXAudio it first constructs the shared virtual bases (cSoundSys, cBankManager, cStreamSys), then
+ * the cController part, and sets the defaults. It allocates the 200-entry play history ("CircFIFOBuff"; the
+ * attached-sound and avalanche-hit arrays have empty constructors), sets the master volume to 10/11 and loads the
+ * mixes. It also inits the attached sounds, resets the lift sounds and runs SPCH_Init() on the speech system.
+ *
+ * @param maxBanks  the number of banks, passed to the bank manager and stream system (On Tour MaxBanks)
+ * @param maxStreams  the number of streams, passed to the stream system (On Tour MaxStreams)
+ * @param audioMode  the audio mode (On Tour audioMode), stored in mAudioMode
+ */
+cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
+    : cSoundSys(audioMode), cBankManager(maxBanks, audioMode), cStreamSys(maxBanks, maxStreams, audioMode),
+      cController(maxBanks, maxStreams, audioMode)
+{
+    mLanguageBigFile = 0;
+    mSpeechLanguage = -1;
+    mFrontEndDJVolume = 1.0f;
+    mGruntPatchCycle = 0;
+    mPendingLine8422 = 0;
+    mPendingPlaceLine = 0;
+    mPendingBetweenEventsLine = 0;
+    mPendingBetweenEventsLine2 = 0;
+    mPendingBonusBetweenEventsLine = 0;
+    mPendingLocationPartLine = 0;
+    unk_5764 = -1;
+    mPendingChoiceLine = 0;
+    mPendingPeakLine8378 = 0;
+    mPendingLocationLine = 0;
+    mSongAnnouncePending = 0;
+    mPendingLine8492 = 0;
+    mLine8492Played = 1;
+    mPendingPeakLine8491 = 0;
+    mRiderRemarkPending = 0;
+    mFirstTimeOnPeak = 0;
+    mPeakIntroDone = 1;
+    mChoiceLineFirstTime = 1;
+    mQueuedBetweenEventsPick = -1;
+    mScriptedDJLine = 0;
+    mLastUberLevel = -1;
+    mUberViewIndex = 0;
+    mStopSpeechOnResume = 0;
+    mPlayHistory.ArraySize = 200;
+    mPlayHistory.Head = 0;
+    mPlayHistory.Tail = 0;
+    mPlayHistory.Array = new (str_CircFIFOBuff, 0, 0) int[200];
+    mLastPatchRID = 0xFFFFFFFF;
+    mToneHandle = -1;
+    mInBigChallenge = 0;
+    mBigChallengeStarting = 0;
+    mUberSpinHandle = -1;
+    mAvalancheHitIndex = -1;
+    mAvalancheInstanceCount = 0;
+    mRadioModeID = 0;
+    mFrontEndRadioModeID = 0;
+    mRadioPlayList = 0;
+    mInTransport = 0;
+    mRaceMusicOn = 1;
+    mTransportTrack = 23;
+    mReplayMusicStarted = 0;
+    mReplaySongPlaying = 0;
+    mLastPlaylistSong = -1;
+    mLoadingLoopHandle = -1;
+    mArcadeSFX = 0;
+    mDJSpeech = 0;
+    mDucking = 0;
+    mDuckCurValue = 1.0f;
+    mDuckStream = 3;
+    mDuckScale = 1.0f;
+    mStreamIsDucked = 0;
+    mLastMix = -1;
+    mAudioUpdateState = 0;
+    mRMSDataFrameRate = 60;
+    mValidRMSData = 0;
+    mRMSStepFrame = 1;
+    mPlayIntroMovieWithDJ = 1;
+    mAudioMode = audioMode;
+    mJumpCountdown = 0;
+    for (int i = 0; i < 11; i++) {
+        mDuckLevel[i] = 1.0f;
+        mMixLevel[i] = 1.0f;
+    }
+    SetCurrVolume(10.0f / 11.0f, 0);
+    mPreset = 0;
+    SetPreset(0);
+    ReadPlayListNames();
+    SelectPlayList(mPlayListName[0]);
+    LoadMixes();
+    InitAttachedSounds();
+    SNDSYS_adduserdataclient(cSSXAudio_HandleUserChunk);
+    mSFXPaused = 0;
+    mAudioPaused = 0;
+    for (int i = 0; i < 2; i++) {
+        mTrackBankLoaded[i] = 0;
+        mTrackBankLoadedSection[i] = -1;
+    }
+    mBoostBarPreviousValue[0] = 0;
+    mBoostBarPreviousValue[1] = 0;
+    mUberSecPreviousValue[0] = 0;
+    mUberSecPreviousValue[1] = 0;
+    for (int i = 0; i < 3; i++)
+        mAvalancheHitHandles[i] = -1;
+    ResetLift();
+    for (int i = 0; i < 23; i++)
+        mFirstTimeOnTrack[i] = 0;
+    ResetEventResult(1);
+    OpenSpeechLanguage(0);
+    cSpeechSys* speechSys = this;
+    SPCH_Init(speechSys);
+    cSpeechSys_CreateInstance(speechSys, 0, 0, str_CHAR, (int)GetCurrAppliedVolumePtr(4, 0), 1, -1);
+    LoadLoadingScreenBank();
+}
+#endif /* RETAIL_VTABLES */
 #undef S_4C68
 #undef BM_4C68
 #undef A_4C68
@@ -349,6 +477,7 @@ extern const sSaVtbl7_285210 cSSXAudio_cBankManager_vtbl_285210 __asm__("cSSXAud
 #define S_285210 ((char*)self)
 #define BM_285210 (**(char***)(S_285210 + 0x118))
 
+#if RETAIL_VTABLES
 /**
  * Destroys the audio system: shuts down its parts, frees the "CircFIFOBuff" and runs the base destructors.
  *
@@ -408,6 +537,25 @@ extern "C" void cSSXAudio_destroy(cSSXAudio* self, int flags)
     if (flags & 1)
         operator_delete((int*)self);
 }
+#else
+/**
+ * Destroys the audio system: unloads the loading-screen bank, unregisters the cSSXAudio_HandleUserChunk callback,
+ * shuts the speech system down, closes the language big file and frees the play history ("CircFIFOBuff").
+ *
+ * C++ then destroys the cController part and, in a complete object, the shared virtual bases (cStreamSys,
+ * cBankManager, cSoundSys).
+ */
+cSSXAudio::~cSSXAudio()
+{
+    UnloadLoadingScreenBank();
+    SNDSYS_removeuserdataclient(cSSXAudio_HandleUserChunk);
+    cSpeechSys::Shutdown();
+    if (mLanguageBigFile)
+        FILESYS_delbigsync(mLanguageBigFile, 100);
+    if (mPlayHistory.Array)
+        cMemMan_free(mPlayHistory.Array);
+}
+#endif /* RETAIL_VTABLES */
 #undef S_285210
 #undef BM_285210
 #endif

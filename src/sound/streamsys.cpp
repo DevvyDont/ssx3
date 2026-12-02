@@ -1,6 +1,9 @@
 #include "common.h"
 #include "eefpu.h"
 #include "sound/bankmanager.h"
+#if !RETAIL_VTABLES
+#include "placementnew.h"   // host build: STREAM_CreateInstance's new-expression
+#endif /* !RETAIL_VTABLES */
 #include "vtable.h"
 #include "sound/controller.h"
 #include "sound/bankmonitor.h"
@@ -723,8 +726,12 @@ void cStreamSys::STREAM_CreateInstance(int idx, int heap, int extra)
 {
     cStreamInstance** slot = (cStreamInstance**)((idx << 2) + (int)mStreamInstance);
     void* mem = cMemMan_alloc(132, str_StreamBuffer, heap, 0);
+#if RETAIL_VTABLES
     *slot = __15cStreamInstanceP12cSndPlayOptsii((cStreamInstance*)mem, (cSndPlayOpts*)static_cast<cBankMonitor*>(this),
                                             heap, extra);
+#else
+    *slot = new (mem) cStreamInstance(this, heap, extra);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1353,6 +1360,7 @@ extern const sSsVtblCB478 cController_cBankManager_vtbl;
 #define BM_B478 (**(char***)((char*)self + 0x118))
 #define SOUNDSYS_B478 (*(char**)(BM_B478 + 0x1D8))
 
+#if RETAIL_VTABLES
 /**
  * Destroys the sound controller and its crowd, music and speech systems (and the shared virtual bases when complete).
  *
@@ -1404,6 +1412,17 @@ extern "C" void cController_destroy(cController* self, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys the sound controller: nothing of its own to free.
+ *
+ * C++ then destroys its speech, music and crowd systems and, in a complete object, the shared virtual bases
+ * (cStreamSys, cBankManager, cSoundSys), in that order.
+ */
+cController::~cController()
+{
+}
+#endif /* RETAIL_VTABLES */
 #undef SOUNDSYS_B478
 #undef BM_B478
 #endif

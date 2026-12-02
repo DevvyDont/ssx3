@@ -44,7 +44,12 @@ struct cController : cCrowdSys, cMusicSys, cSpeechSys {
     int execFlag;                   // 0x5720 [O] (cController's only member in On Tour); [R] ctor 0
     // 0x5724: padding (the non-virtual part ends 8-aligned; cSoundSys starts at 0x5728)
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cController(int maxBanks, int maxStreams, int audioMode) __asm__("cController_cController");
+#else
+    cController(int maxBanks, int maxStreams, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cController();  // overrides the virtual-base dtors (cController_cSoundSys_vtbl, cController_cBankManager_vtbl)
 
     // cBankMonitor's virtuals (cController_cBankMonitor_vtbl slots 1 and 5).

@@ -35,7 +35,12 @@ struct cMidiSys : cBankSys {
     // 0x000 .. 0x00F: cBankSys (sound/banksys.h; its vptr at 0xC holds [R] cBankSys_vtbl in the cMidiSys ctor/dtor)
     tMidiBank* mMidiBanks;        // 0x010 [R] operator new(0x20, "MIDIBANKS") (4 play-option levels); dtor cMemMan_free()s it; [U] cMidiSys_OpenMidiOpts / cMidiSys_PlayMidi
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cMidiSys(int count, int audioMode) __asm__("cMidiSys_cMidiSys");
+#else
+    cMidiSys(int count, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cMidiSys();     // overrides the virtual-base dtors (cMidiSys_cSoundSys_vtbl, cMidiSys_cBankManager_vtbl slot 1)
 
     // Methods bound to their retail symbols by asm labels.

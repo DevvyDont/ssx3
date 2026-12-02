@@ -314,7 +314,15 @@ struct cSndPlayOpts : virtual cSoundSys {
     int* mTwoPlayerPan;              // 0x080 [R] operator new[](0x10, "mTwoPlayerPan") (On Tour bool*)
     int* mTwoPlayerSide;             // 0x084 [R] operator new[](0x10, "mTwoPlayerSide")
 
+    // The retail label on the PS2 build only. clang gives a labelled constructor of a class with virtual bases one
+    // symbol, its complete-object constructor, which a derived class's constructor would then call for its base
+    // part (building the virtual base twice); unlabelled, the host gets both. The same holds for every class of the
+    // sound family below (cMonitor .. cSSXAudio).
+#if RETAIL_VTABLES
     cSndPlayOpts(int audioMode) __asm__("cSndPlayOpts_cSndPlayOpts");
+#else
+    cSndPlayOpts(int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cSndPlayOpts();     // overrides ~cSoundSys in the cSoundSys vtable (cSndPlayOpts_cSoundSys_vtbl slot 1)
 
     // Methods bound to their retail symbols by asm labels.
@@ -394,7 +402,12 @@ struct cMonitor : cSndPlayOpts {
     // 0x8D8: g++ 2.95's vptr ([R] cMonitor_vtbl in the cMonitor ctor / dtor; cBankMonitor_vtbl in a cBankMonitor)
 
     // The virtual in cMonitor_vtbl's slot 1 (the dtor overrides ~cSoundSys in cMonitor_cSoundSys_vtbl instead).
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cMonitor(int audioMode) __asm__("cMonitor_cMonitor");
+#else
+    cMonitor(int audioMode);
+#endif /* RETAIL_VTABLES */
     virtual void MONITOR_Update() __asm__("cMonitor_MONITOR_Update");   // 1
     ~cMonitor();
 
@@ -431,7 +444,12 @@ struct cBankMonitor : cMonitor {
     cBankMonitorInstance* mBankMonitorInstance; // 0x8EC [O]; [R] operator new[](64 x 0xC0, "mBankMonitorInstance"); [P]
                                                 //       BANKMONITOR_GetInstance (preview 0x8E0 -> 0x8EC, seen)
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cBankMonitor(int audioMode) __asm__("cBankMonitor_cBankMonitor");
+#else
+    cBankMonitor(int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cBankMonitor();     // overrides ~cSoundSys in the cSoundSys vtable (cBankMonitor_cSoundSys_vtbl slot 1)
 
     // The virtuals in cBankMonitor_vtbl's slot order, after cMonitor's MONITOR_Update (slot 1); slots 5 and 6 are

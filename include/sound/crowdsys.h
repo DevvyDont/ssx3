@@ -152,7 +152,12 @@ struct cCrowdSys : cMidiSys {
     cCrowdInstance* mpCrowdInstances;  // 0x018 [P] "mpCrowdInstances == NULL" (preview lw 0x18); [R] ctor 0; Init: operator new[](n x 0x190, "CrowdInstances"); DeInit cCrowdSys_Shutdown destroys and frees them
     tCrowdData mCrowdData[3];          // 0x01C [P] CROWD_GetData(eCrowdIntensity) returns this + 0x1C + i * 0x54; [R] ctor constructs 3 (each list by tCrowdEventData::tCrowdEventData); Init/DeInit clear them
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cCrowdSys(int count, int streams, int audioMode) __asm__("cCrowdSys_cCrowdSys");
+#else
+    cCrowdSys(int count, int streams, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cCrowdSys();     // overrides the virtual-base dtors (cCrowdSys_cSoundSys_vtbl, cCrowdSys_cBankManager_vtbl slot 1)
 
     // The virtual cCrowdSys adds in its slot 2 (cCrowdSys_vtbl: pure; cSSXAudio_vtbl: cSSXAudio_GetTrickPowerLevel).

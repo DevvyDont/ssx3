@@ -40,7 +40,12 @@ struct cBankSys : virtual cBankManager {
     // 0x00C: g++ 2.95's vptr ([R] cBankSys_vtbl in the cBankSys / cMidiSys ctors and dtors, cCrowdSys_vtbl in
     //        cCrowdSys / cController, cSSXAudio_vtbl in cSSXAudio)
 
+    // The retail label on the PS2 build only (a class with virtual bases: see cSndPlayOpts in sound/bankmonitor.h).
+#if RETAIL_VTABLES
     cBankSys(int count, int audioMode) __asm__("cBankSys_cBankSys");
+#else
+    cBankSys(int count, int audioMode);
+#endif /* RETAIL_VTABLES */
     ~cBankSys();     // overrides the virtual-base dtors (cBankSys_cSoundSys_vtbl, cBankSys_cBankManager_vtbl slot 1)
 
     // The virtual in cBankSys_vtbl's slot 1.
