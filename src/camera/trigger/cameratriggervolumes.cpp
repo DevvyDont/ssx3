@@ -1,3 +1,4 @@
+#include "vtable.h"
 #include "common.h"
 #include "camera/trigger/cameratriggerman.h"
 #include "camera/trigger/cameratriggerlist.h"
@@ -14,6 +15,21 @@ tCameraTrigger::~tCameraTrigger()
 {
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void tCameraTrigger__tCameraTrigger(tCameraTrigger* self, int flags) __asm__("_$_14tCameraTrigger");
+extern "C" void tCameraTrigger__tCameraTrigger(tCameraTrigger* self, int flags)
+{
+    self->tCameraTrigger::~tCameraTrigger();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggervolumes", cActiveTriggerList_cActiveTriggerList__FPv);

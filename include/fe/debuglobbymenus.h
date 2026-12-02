@@ -82,6 +82,9 @@ struct AccountDetailsMenu : cMenu {
                                      //       the dtor
 
     // Methods bound to their retail symbols by asm labels.
+    // The OnCreate instance's constructor; AccountDetailsMenu1 builds the OnLogin instance in place.
+    AccountDetailsMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
+        __asm__("AccountDetailsMenu_AccountDetailsMenu");
     void* AccountDetailsMenu1(void* vinfo, void* actionLabel) __asm__("AccountDetailsMenu_AccountDetailsMenu1");
     // The cMenu virtual it overrides (AccountDetailsMenu_vtbl slot 3; the OnLogin instance's slot 3 is onCommand1).
     virtual int onCommand(cMenuItem* item, int arg) __asm__("AccountDetailsMenu_onCommand");

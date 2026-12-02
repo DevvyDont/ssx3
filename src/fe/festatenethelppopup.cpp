@@ -500,6 +500,7 @@ static inline void copyName_1DA648(char* dst, const char* src)
     strncat(dst, src, 0xF);
 }
 
+#if RETAIL_VTABLES
 /**
  * Constructs the debug "Create Account" menu: a title, a spacer, "Login Name" and "Password" entries pre-filled from
  * SSXApp, an action item and "Cancel".
@@ -536,6 +537,28 @@ extern "C" void* AccountDetailsMenu_AccountDetailsMenu(AccountDetailsMenu* self,
     copyName_1DA648((char*)&self->mPasswordItem.Text[0], SSXApp->Password.Str);
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the debug "Create Account" menu: a title, a spacer, "Login Name" and "Password" entries pre-filled with
+ * up to 15 characters of SSXApp's UserName and Password, the action item labelled @p actionLabel and "Cancel".
+ *
+ * @param screen  the owning screen (the OnCreate functor's one word); onCommand creates the account through it
+ * @param actionLabel  the action item's label
+ */
+AccountDetailsMenu::AccountDetailsMenu(cDebugLobbyScreen* const& screen, const char* actionLabel)
+    : mScreen(screen), mTitleItem(str_Create_Account), mSpaceItem(10), mLoginNameItem(str_Login_Name, str_empty_d),
+      mPasswordItem(str_Password, str_empty_d), mActionItem(0, actionLabel, 0), mCancelItem(str_Cancel)
+{
+    addItem(&mTitleItem, -1);
+    addItem(&mSpaceItem, -1);
+    addItem(&mLoginNameItem, -1);
+    addItem(&mPasswordItem, -1);
+    addItem(&mActionItem, -1);
+    addItem(&mCancelItem, -1);
+    copyName_1DA648(mLoginNameItem.Text, SSXApp->UserName.Str);
+    copyName_1DA648(mPasswordItem.Text, SSXApp->Password.Str);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

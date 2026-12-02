@@ -43,6 +43,7 @@
 #include "ai/rider.h"
 #include "input/padcache.h"
 #include "animation/adfdatasource.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("ai/ai", cAI_cAI);
@@ -4620,10 +4621,14 @@ extern void* cFade_TObj_vtbl[];
 // constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 static inline cFade_TObj* initFx_12F230(cFade_TObj* p, const tARGB& col)
 {
+#if RETAIL_VTABLES
     cTransitionObj_cTransitionObj(p);
     VPTR_AT(p, 0) = cFade_TObj_vtbl;
     p->mColour = col;
     return p;
+#else
+    return ::new (p) cFade_TObj(col);
+#endif /* RETAIL_VTABLES */
 }
 
 /**

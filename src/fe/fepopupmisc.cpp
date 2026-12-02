@@ -72,6 +72,7 @@
 #include "fe/festatenetnews.h"
 #include "fe/festateonlinemainmenu.h"
 #include "fe/festatenetssxworld.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cFEPopupVideoCalibration_onCreateScreen);
@@ -976,6 +977,7 @@ void cFEStateRewardGalleryBase_purgeRewards(void* self);
 extern "C" void cFEStateRewardGalleryBase_purgeIcons(void* self);
 // PORT: unit declares cUIState__cUIState with one arg; the body takes (self, flags)
 extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIState");
+void operator_delete(int* ptr);
 
 /**
  * Destroys a reward-gallery state through the base classes.
@@ -988,11 +990,18 @@ extern "C" void cUIState__cUIState_dtor(void* self, int flags) __asm__("_$_8cUIS
  */
 extern "C" void cFEStateRewardGalleryBase__cFEStateRewardGalleryBase(cFEStateRewardGalleryBase* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cFEStateRewardGalleryBase_vtbl;
     self->cFEStateRewardGalleryBase::purgeRewards();
     cFEStateRewardGalleryBase_purgeIcons(self);
     VPTR_OF(cListNode, self) = cFEState_vtbl;
     cUIState__cUIState_dtor(self, flags);
+#else
+    self->cFEStateRewardGalleryBase::~cFEStateRewardGalleryBase();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1209,9 +1218,13 @@ extern void* cFEStateRewardGalleryPosters_vtbl[];
  */
 void* cFEStateRewardGalleryPosters::cFEStateRewardGalleryPosters1()
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this, 0);
     VPTR_OF(cListNode, this) = cFEStateRewardGalleryPosters_vtbl;
     return ((void*)this);
+#else
+    return new (this) cFEStateRewardGalleryPosters;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1320,9 +1333,13 @@ extern void* cFEStateRewardGalleryTradingCards_vtbl[];
  */
 void* cFEStateRewardGalleryTradingCards::cFEStateRewardGalleryTradingCards1()
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this, 0);
     VPTR_OF(cListNode, this) = cFEStateRewardGalleryTradingCards_vtbl;
     return ((void*)this);
+#else
+    return new (this) cFEStateRewardGalleryTradingCards;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1431,9 +1448,13 @@ extern void* cFEStateRewardGalleryConceptArts_vtbl[];
  */
 void* cFEStateRewardGalleryConceptArts::cFEStateRewardGalleryConceptArts1()
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this, 0);
     VPTR_OF(cListNode, this) = cFEStateRewardGalleryConceptArts_vtbl;
     return ((void*)this);
+#else
+    return new (this) cFEStateRewardGalleryConceptArts;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1542,9 +1563,13 @@ extern void* cFEStateRewardGalleryVideos_vtbl[];
  */
 void* cFEStateRewardGalleryVideos::cFEStateRewardGalleryVideos1()
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this, 0);
     VPTR_OF(cListNode, this) = cFEStateRewardGalleryVideos_vtbl;
     return ((void*)this);
+#else
+    return new (this) cFEStateRewardGalleryVideos;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1653,9 +1678,13 @@ extern void* cFEStateRewardGalleryToys_vtbl[];
  */
 void* cFEStateRewardGalleryToys::cFEStateRewardGalleryToys1()
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this, 0);
     VPTR_OF(cListNode, this) = cFEStateRewardGalleryToys_vtbl;
     return ((void*)this);
+#else
+    return new (this) cFEStateRewardGalleryToys;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1764,9 +1793,13 @@ extern void* cFEStateRewardGalleryCheatChars_vtbl[];
  */
 void* cFEStateRewardGalleryCheatChars::cFEStateRewardGalleryCheatChars1()
 {
+#if RETAIL_VTABLES
     cUIState_cUIState(this, 0);
     VPTR_OF(cListNode, this) = cFEStateRewardGalleryCheatChars_vtbl;
     return ((void*)this);
+#else
+    return new (this) cFEStateRewardGalleryCheatChars;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3611,7 +3644,11 @@ extern void* cUISoundInterface_vtbl[];
  */
 extern "C" void cUISoundInterface__cUISoundInterface(cUISoundInterface* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void***)self = cUISoundInterface_vtbl;
+#else
+    self->cUISoundInterface::~cUISoundInterface();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3684,7 +3721,11 @@ extern void* cUICustomInterface_vtbl[];
  */
 extern "C" void cUICustomInterface__cUICustomInterface(cUICustomInterface* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cUICustomInterface, self) = cUICustomInterface_vtbl;
+#else
+    self->cUICustomInterface::~cUICustomInterface();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -3757,7 +3798,11 @@ extern void* cUIInput_vtbl[];
  */
 extern "C" void cUIInput__cUIInput(cUIInput* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cUIInput, self) = cUIInput_vtbl;
+#else
+    self->cUIInput::~cUIInput();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

@@ -52,6 +52,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_init);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
+#include "placementnew.h"
 
 // Global vectors and a matrix in .bss read by the handplant code (set up elsewhere at startup).
 extern t4Vector t4vect_Zero_8BA0 __asm__("t4vect_Zero");
@@ -3586,6 +3587,7 @@ void operator_delete(int* ptr);
 
 extern void* cBeing_vtbl[];
 
+#if RETAIL_VTABLES
 /**
  * Destroys a cBeing: restores cBeing's vtable pointer, then frees the object when asked to.
  *
@@ -3598,6 +3600,14 @@ extern "C" void cBeing__cBeing(cBeing* self, int flags)
         operator_delete(((int*)self));
     }
 }
+#else
+/**
+ * Destroys a cBeing: the interface has no state of its own.
+ */
+cBeing::~cBeing()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 extern t4Vector t4vect_Zero;
@@ -6617,12 +6627,16 @@ extern void* cRiderAnim_vtbl[];
  */
 extern "C" void* cRiderAnim_cRiderAnim(cRiderAnim* self)
 {
+#if RETAIL_VTABLES
     cRiderAnimBase_cRiderAnimBase(((char*)self));
     self->Rider = 0;
     // the vptr follows AnimModel: the word before the last (0x5C is tail padding), so VPTR_OF does not apply
     VPTR_AT(self, sizeof(cRiderAnimBase) - 2 * sizeof(void**)) = cRiderAnim_vtbl;
     self->FERider = 0;
     return ((char*)self);
+#else
+    return new (self) cRiderAnim;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

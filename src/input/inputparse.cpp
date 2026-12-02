@@ -3362,4 +3362,19 @@ cAIFwdDiffCache::~cAIFwdDiffCache()
     }
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cAIFwdDiffCache__cAIFwdDiffCache(cAIFwdDiffCache* self, int flags) __asm__("_$_15cAIFwdDiffCache");
+extern "C" void cAIFwdDiffCache__cAIFwdDiffCache(cAIFwdDiffCache* self, int flags)
+{
+    self->cAIFwdDiffCache::~cAIFwdDiffCache();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 

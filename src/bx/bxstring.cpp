@@ -1,3 +1,4 @@
+#include "vtable.h"
 #include "common.h"
 #include "bx/bxstring.h"
 #include "bx/memman.h"
@@ -212,6 +213,22 @@ cBXString::~cBXString()
     }
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+void operator_delete(int* ptr);
+extern "C" void cBXString__cBXString(cBXString* self, int flags) __asm__("_$_9cBXString");
+extern "C" void cBXString__cBXString(cBXString* self, int flags)
+{
+    self->cBXString::~cBXString();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_cBXString2);

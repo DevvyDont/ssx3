@@ -55,7 +55,7 @@ struct cSpaceMenuItem;
 
 void cMenu_cMenu(void*) __asm__("cMenu_cMenu__FPv");
 extern "C" void cMenu_addItem(void *, char*, int);
-extern "C" void cCommandMenuItem_cCommandMenuItem2(char*, int, int *, int);
+extern "C" void cCommandMenuItem_cCommandMenuItem2(char*, int, const char*, int);
 void cNullMenuItem_cNullMenuItem(cNullMenuItem* self, void* label)
     __asm__("cNullMenuItem_cNullMenuItem__FP13cNullMenuItemPv");
 void cSpaceMenuItem_cSpaceMenuItem(cSpaceMenuItem* self, void* height)
@@ -65,8 +65,8 @@ extern char ChallengeResponseMenu_vtbl[];
 extern char str_You_ve_been_Challenged[];
 extern char str_by[];
 extern char str_empty_v[];
-extern int str_Accept[];
-extern int str_Decline[];
+extern const char str_Accept[];
+extern const char str_Decline[];
 
 #if RETAIL_VTABLES
 /**
@@ -123,7 +123,7 @@ ChallengeResponseMenu::ChallengeResponseMenu(cDebugLobbyScreen* const& acceptScr
                                              cDebugLobbyScreen* const& declineScreen)
     : mAcceptScreen(acceptScreen), mDeclineScreen(declineScreen), mTitleItem(str_You_ve_been_Challenged),
       mByItem(str_by), mChallengerItem(str_empty_v), mSpaceItem(0xE),
-      mAcceptItem(kItem_Accept, (const char*)str_Accept, 0), mDeclineItem(kItem_Decline, (const char*)str_Decline, 0)
+      mAcceptItem(kItem_Accept, str_Accept, 0), mDeclineItem(kItem_Decline, str_Decline, 0)
 {
     addItem(&mTitleItem, -1);
     addItem(&mByItem, -1);

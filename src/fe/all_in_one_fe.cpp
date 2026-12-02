@@ -40,6 +40,7 @@
 #include "ai/ai.h"
 #include "render/graphicsman.h"
 #include "luno/lunovar.h"
+#include "placementnew.h"
 
 INCLUDE_ASM("fe/all_in_one_fe", __sti__all_in_one_fe_cpp);
 
@@ -82,6 +83,7 @@ extern unsigned short str_sp_b[];
  */
 extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStateEnum id)
 {
+#if RETAIL_VTABLES
     cUIState_cUIState_ov(ovState, engine);
     ovState->mOVID = id;
     ovState->mDoneTransition = 0;
@@ -91,6 +93,9 @@ extern "C" void* cOVState_cOVState(cOVState* ovState, cUIEngine* engine, tOVStat
     unsigned short chatInit = str_sp_b[0];
     (*(unsigned short *)ovState->mszChatBuff) = chatInit;
     return ((void*)ovState);
+#else
+    return new (ovState) cOVState(engine, id);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -112,8 +117,12 @@ extern char cOVState_vtbl[];
  * @param ovState  the object being destroyed
  */
 extern "C" void cOVState__cOVState(cOVState* ovState) {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, ovState) = (void**)cOVState_vtbl;
     cUIState__cUIState_a(ovState);
+#else
+    ovState->cOVState::~cOVState();
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -165,7 +174,8 @@ extern unsigned short str_sp_b[];
  * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
  * @return @p ovState
  */
-extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, int engine, int overlayId) {
+extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, cUIEngine* engine, tOVStateEnum overlayId) {
+#if RETAIL_VTABLES
     cUIState_cUIState(ovState);
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
@@ -176,6 +186,9 @@ extern "C" void *cOVTemplate_Simple_cOVTemplate_Simple(cOVState* ovState, int en
     VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_Simple_vtbl;
     (*(unsigned short *)ovState->mszChatBuff) = chatInit;
     return ((void*)ovState);
+#else
+    return new (ovState) cOVTemplate_Simple(engine, overlayId);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -198,8 +211,12 @@ extern char cOVState_vtbl[];
  */
 extern "C" void cOVTemplate_Dialog__cOVTemplate_Dialog(cOVTemplate_Dialog* dialog)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, dialog) = (void**)cOVState_vtbl;
     cUIState__cUIState_a(dialog);
+#else
+    dialog->cOVTemplate_Dialog::~cOVTemplate_Dialog();
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -226,7 +243,9 @@ extern unsigned short str_sp_b[];
  * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
  * @return @p ovState
  */
-extern "C" void *cOVTemplate_Dialog_cOVTemplate_Dialog(cOVTemplate_Dialog* ovState, int engine, int overlayId) {
+extern "C" void *cOVTemplate_Dialog_cOVTemplate_Dialog(cOVTemplate_Dialog* ovState, cUIEngine* engine,
+                                                         tOVStateEnum overlayId) {
+#if RETAIL_VTABLES
     cUIState_cUIState(ovState);
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
@@ -237,6 +256,9 @@ extern "C" void *cOVTemplate_Dialog_cOVTemplate_Dialog(cOVTemplate_Dialog* ovSta
     VPTR_OF(cListNode, ovState) = (void**)cOVTemplate_Dialog_vtbl;
     (*(unsigned short *)ovState->mszChatBuff) = chatInit;
     return ((void*)ovState);
+#else
+    return new (ovState) cOVTemplate_Dialog(engine, overlayId);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2922,6 +2944,7 @@ struct Elem { Elem() {} };
  * @return @p ovState
  */
 extern "C" void *cOVState_MAP_cOVState_MAP1(cOVState_MAP* ovState) {
+#if RETAIL_VTABLES
     cUIState_cUIState_12C8(ovState, 0);
     ovState->mOVID = 0;
     ovState->mDoneTransition = 0;
@@ -2933,6 +2956,9 @@ extern "C" void *cOVState_MAP_cOVState_MAP1(cOVState_MAP* ovState) {
     (*(unsigned short *)ovState->mszChatBuff) = chatInit;
     new ((char*)&ovState->mbSessionUnlocked) Elem[8];
     return ((void*)ovState);
+#else
+    return new (ovState) cOVState_MAP;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2940,7 +2966,7 @@ extern "C" void *cOVState_MAP_cOVState_MAP1(cOVState_MAP* ovState) {
 INCLUDE_ASM("fe/all_in_one_fe", cOVState_MAP_cOVState_MAP);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void *cUIState_cUIState_1350(void*, int) __asm__("cUIState_cUIState");
+extern void *cUIState_cUIState_1350(void*, cUIEngine*) __asm__("cUIState_cUIState");
 extern char cOVState_MAP_vtbl[];
 extern char cOVState_vtbl[];
 extern unsigned short str_sp_b[];
@@ -2960,7 +2986,8 @@ extern unsigned short str_sp_b[];
  * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
  * @return @p ovState
  */
-extern "C" void *cOVState_MAP_cOVState_MAP(cOVState_MAP* ovState, int engine, int overlayId) {
+extern "C" void *cOVState_MAP_cOVState_MAP(cOVState_MAP* ovState, cUIEngine* engine, tOVStateEnum overlayId) {
+#if RETAIL_VTABLES
     cUIState_cUIState_1350(ovState, engine);
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
@@ -2972,6 +2999,9 @@ extern "C" void *cOVState_MAP_cOVState_MAP(cOVState_MAP* ovState, int engine, in
     (*(unsigned short *)ovState->mszChatBuff) = chatInit;
     new ((char*)&ovState->mbSessionUnlocked) Elem[8];
     return ((void*)ovState);
+#else
+    return new (ovState) cOVState_MAP(engine, overlayId);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3079,7 +3109,9 @@ extern unsigned short str_sp_b[];
  * @param overlayId  the overlay id (tOVStateEnum), stored in mOVID
  * @return @p ovState
  */
-extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* ovState, int engine, int overlayId) {
+extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* ovState, cUIEngine* engine,
+                                                               tOVStateEnum overlayId) {
+#if RETAIL_VTABLES
     cUIState_cUIState_1558(ovState);
     ovState->mOVID = overlayId;
     ovState->mDoneTransition = 0;
@@ -3091,6 +3123,9 @@ extern "C" void *cOVTemplate_PauseMenu_cOVTemplate_PauseMenu(cOVTemplate_PauseMe
     *(unsigned short*)ovState->mszChatBuff = chatInit;
     ovState->mpThread = 0;
     return ((void*)ovState);
+#else
+    return new (ovState) cOVTemplate_PauseMenu(engine, overlayId);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -3113,8 +3148,13 @@ extern char cOVState_vtbl[];
  */
 extern "C" void* cOVTemplate_PauseMenu__cOVTemplate_PauseMenu(cOVTemplate_PauseMenu* pauseMenu)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, pauseMenu) = (void**)cOVState_vtbl;
     return cUIState__cUIState_x(pauseMenu);
+#else
+    pauseMenu->cOVTemplate_PauseMenu::~cOVTemplate_PauseMenu();
+    return pauseMenu;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

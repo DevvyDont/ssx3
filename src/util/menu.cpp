@@ -50,6 +50,21 @@ cMenuItem::~cMenuItem()
 {
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cMenuItem__cMenuItem(cMenuItem* self, int flags) __asm__("_$_9cMenuItem");
+extern "C" void cMenuItem__cMenuItem(cMenuItem* self, int flags)
+{
+    self->cMenuItem::~cMenuItem();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_input);
@@ -529,6 +544,21 @@ cMenu::~cMenu()
 {
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cMenu__cMenu(cMenu* self, int flags) __asm__("_$_5cMenu");
+extern "C" void cMenu__cMenu(cMenu* self, int flags)
+{
+    self->cMenu::~cMenu();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("util/menu", cMenu_checkFocus);
@@ -1420,6 +1450,21 @@ cMenuSys::~cMenuSys()
 {
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cMenuSys__cMenuSys(cMenuSys* self, int flags) __asm__("_$_8cMenuSys");
+extern "C" void cMenuSys__cMenuSys(cMenuSys* self, int flags)
+{
+    self->cMenuSys::~cMenuSys();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("util/menu", cMenuSys_init__FPv);

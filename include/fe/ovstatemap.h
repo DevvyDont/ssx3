@@ -100,6 +100,12 @@ struct cOVState_MAP : public cOVState {
     void showIndicators() __asm__("cOVState_MAP_showIndicators");
     void hideIndicators() __asm__("cOVState_MAP_hideIndicators");
     void cleanupIndicators() __asm__("cOVState_MAP_cleanupIndicators");
+#if !RETAIL_VTABLES
+    // Host build: the constructors retail has only as out-of-line copies: cOVState_MAP_cOVState_MAP
+    // (engine, id) and cOVState_MAP_cOVState_MAP1 (no engine, id 0).
+    cOVState_MAP(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+    cOVState_MAP() : cOVState(0, kOVSTATE_NULL) {}
+#endif
     virtual ~cOVState_MAP();   // g++'s own symbol _$_12cOVState_MAP (the retail label renamed)
     virtual bool onGainTransition(int on) __asm__("cOVState_MAP_onGainTransition");
     virtual void onCreateScreen() __asm__("cOVState_MAP_onCreateScreen");

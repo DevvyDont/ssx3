@@ -235,6 +235,10 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryPosters(cUIEngine* engine, signed char idx, int inStore)
         __asm__("cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters");
+#if !RETAIL_VTABLES
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryPosters1.
+    cFEStateRewardGalleryPosters() {}
+#endif
     void* cFEStateRewardGalleryPosters1() __asm__("cFEStateRewardGalleryPosters_cFEStateRewardGalleryPosters1");
     // g++'s own symbol _$_28cFEStateRewardGalleryPosters (the retail label renamed)
     virtual ~cFEStateRewardGalleryPosters();
@@ -271,6 +275,10 @@ struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryTradingCards(cUIEngine* engine, signed char idx, int inStore)
         __asm__("cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards");
+#if !RETAIL_VTABLES
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryTradingCards1.
+    cFEStateRewardGalleryTradingCards() {}
+#endif
     void* cFEStateRewardGalleryTradingCards1()
         __asm__("cFEStateRewardGalleryTradingCards_cFEStateRewardGalleryTradingCards1");
 
@@ -313,6 +321,10 @@ struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryConceptArts(cUIEngine* engine, signed char idx, int inStore)
         __asm__("cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts");
+#if !RETAIL_VTABLES
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryConceptArts1.
+    cFEStateRewardGalleryConceptArts() {}
+#endif
     void* cFEStateRewardGalleryConceptArts1()
         __asm__("cFEStateRewardGalleryConceptArts_cFEStateRewardGalleryConceptArts1");
 
@@ -355,6 +367,10 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryVideos(cUIEngine* engine, signed char idx, int inStore)
         __asm__("cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos");
+#if !RETAIL_VTABLES
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryVideos1.
+    cFEStateRewardGalleryVideos() {}
+#endif
     void* cFEStateRewardGalleryVideos1() __asm__("cFEStateRewardGalleryVideos_cFEStateRewardGalleryVideos1");
     // g++'s own symbol _$_27cFEStateRewardGalleryVideos (the retail label renamed)
     virtual ~cFEStateRewardGalleryVideos();
@@ -391,6 +407,10 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryToys(cUIEngine* engine, signed char idx, int inStore)
         __asm__("cFEStateRewardGalleryToys_cFEStateRewardGalleryToys");
+#if !RETAIL_VTABLES
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryToys1.
+    cFEStateRewardGalleryToys() {}
+#endif
     void* cFEStateRewardGalleryToys1() __asm__("cFEStateRewardGalleryToys_cFEStateRewardGalleryToys1");
     // g++'s own symbol _$_25cFEStateRewardGalleryToys (the retail label renamed)
     virtual ~cFEStateRewardGalleryToys();
@@ -427,6 +447,10 @@ struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
     // Methods bound to their retail symbols by asm labels.
     cFEStateRewardGalleryCheatChars(cUIEngine* engine, signed char idx, int inStore)
         __asm__("cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars");
+#if !RETAIL_VTABLES
+    // Host build: the engine-less constructor; retail has only its out-of-line copy cFEStateRewardGalleryCheatChars1.
+    cFEStateRewardGalleryCheatChars() {}
+#endif
     void* cFEStateRewardGalleryCheatChars1()
         __asm__("cFEStateRewardGalleryCheatChars_cFEStateRewardGalleryCheatChars1");
 

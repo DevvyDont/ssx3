@@ -245,6 +245,10 @@ struct cOVTemplate_Simple : public cOVState {
     // cOVState (fe/ovstate.h, 0x9C)
 
     // Methods bound to their retail symbols by asm labels.
+#if !RETAIL_VTABLES
+    // Host build: the constructor retail has only as its out-of-line copy cOVTemplate_Simple_cOVTemplate_Simple.
+    cOVTemplate_Simple(cUIEngine* engine, tOVStateEnum overlayId) : cOVState(engine, overlayId) {}
+#endif
     virtual ~cOVTemplate_Simple();   // g++'s own symbol _$_18cOVTemplate_Simple (the retail label renamed)
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int)
         __asm__("cOVTemplate_Simple_onWidgetMenu");

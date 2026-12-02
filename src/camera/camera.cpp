@@ -143,8 +143,12 @@ void cCamera::init(float view, float nearPlane, float farPlane, int riderIndex)
     ManualController->Input = SSXApp->Inputs[0];
     ManualController->setCurrentAlgorithmType(CAMERA_ALGORITHM_MANUAL);
     ChaseController->Input = SSXApp->Inputs[riderIndex];
+#if RETAIL_VTABLES
     cRiderCameraTarget* riderRef = (cRiderCameraTarget*)operator new(8, str_RiderCameraTarget, 0, 0);
     VPTR_AT(riderRef, 0) = cRiderCameraTarget_vtbl;
+#else
+    cRiderCameraTarget* riderRef = new (str_RiderCameraTarget, 0, 0) cRiderCameraTarget;
+#endif /* RETAIL_VTABLES */
     riderRef->Rider = SSXApp->Game->AI->Riders[riderIndex];
     ChaseController->setTarget(riderRef);
     ChaseController->switchCamera_Volume(CAMERA_ALGORITHM_CHASE_PREFERRED, 0, 1.0f);
@@ -6690,7 +6694,11 @@ void operator_delete(int* ptr);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cCameraAlgorithm__cCameraAlgorithm(cCameraAlgorithm* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
+#else
+    self->cCameraAlgorithm::~cCameraAlgorithm();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -6849,7 +6857,11 @@ void operator_delete(int* ptr);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cBasicCameraAlgorithm__cBasicCameraAlgorithm(cBasicCameraAlgorithm* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
+#else
+    self->cBasicCameraAlgorithm::~cBasicCameraAlgorithm();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -6975,7 +6987,11 @@ void operator_delete(int* ptr);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cChaseAlgorithm__cChaseAlgorithm(cChaseAlgorithm* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cCameraAlgorithm, self) = cCameraAlgorithm_vtbl;
+#else
+    self->cChaseAlgorithm::~cChaseAlgorithm();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -7211,7 +7227,11 @@ void operator_delete(int* ptr);
 // deleting destructor: reset the vtable, free when bit 0 of flags is set
 extern "C" void cSimpleCamera__cSimpleCamera(cSimpleCamera* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_AT(self, SIMPLECAMERA_VPTR) = cSimpleCamera_vtbl;
+#else
+    self->cSimpleCamera::~cSimpleCamera();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

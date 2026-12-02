@@ -47,6 +47,7 @@
 #include "ai/ai.h"
 #include "ai/computer.h"
 #include "main/gamemode.h"
+#include "placementnew.h"
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Load);
 #ifdef SKIP_ASM
@@ -1940,10 +1941,14 @@ extern void* cFade_TObj_vtbl[];
 
 static inline cFade_TObj* initFx_27A4A0(cFade_TObj* p, const tARGB& col)
 {
+#if RETAIL_VTABLES
     cTransitionObj_cTransitionObj(p);
     VPTR_AT(p, 0) = cFade_TObj_vtbl;
     p->mColour = col;
     return p;
+#else
+    return ::new (p) cFade_TObj(col);
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -3961,6 +3966,7 @@ struct sScrEngine_CDD0 {
 extern char cScriptDatabaseObject_vtbl[];
 extern cScriptDatabaseObject* cScriptDatabaseObject_mpDatabaseObject;
 
+#if RETAIL_VTABLES
 /**
  * Constructs the script database: installs cScriptDatabaseObject_vtbl (+0x2A8), makes it the current database
  * (cScriptDatabaseObject_mpDatabaseObject), clears the 20 object slots (mpObjectDatabase) and sets the 30 entity
@@ -3987,6 +3993,26 @@ extern "C" void* cScriptDatabaseObject_cScriptDatabaseObject(cScriptDatabaseObje
     }
     return self;
 }
+#else
+/**
+ * Constructs the script database and makes it the current one (cScriptDatabaseObject_mpDatabaseObject): no objects,
+ * and every entity record empty (no entity, object or player, relation none, not reserved).
+ */
+cScriptDatabaseObject::cScriptDatabaseObject()
+{
+    cScriptDatabaseObject_mpDatabaseObject = this;
+    for (int i = 19; i >= 0; i--) {
+        mpObjectDatabase[i] = 0;
+    }
+    for (int i = 0; i < 30; i++) {
+        mEntityDatabase[i].pEntity = 0;
+        mEntityDatabase[i].objID = -1;
+        mEntityDatabase[i].playerID = -1;
+        mEntityDatabase[i].relation = keScriptEntityRelation_None;
+        mEntityDatabase[i].reservedPlayerID = -1;
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -6584,4 +6610,20 @@ cBXScriptEngine::~cBXScriptEngine()
     cBXScriptEngine_mpScriptEngine = 0;
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+void operator_delete(int* ptr);
+extern "C" void cBXScriptEngine__cBXScriptEngine(cBXScriptEngine* self, int flags) __asm__("_$_15cBXScriptEngine");
+extern "C" void cBXScriptEngine__cBXScriptEngine(cBXScriptEngine* self, int flags)
+{
+    self->cBXScriptEngine::~cBXScriptEngine();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 

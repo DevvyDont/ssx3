@@ -1557,6 +1557,21 @@ cGraphicsMan::~cGraphicsMan()
     cGraphicsMan_TheGraphicsMan = 0;
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it.
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cGraphicsMan__cGraphicsMan(cGraphicsMan* self, int flags) __asm__("_$_12cGraphicsMan");
+extern "C" void cGraphicsMan__cGraphicsMan(cGraphicsMan* self, int flags)
+{
+    self->cGraphicsMan::~cGraphicsMan();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cGraphicsMan_ForceActiveDrawState);
