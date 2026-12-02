@@ -469,6 +469,7 @@ void cConveyorNode::render()
     }
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     {
+#if RETAIL_VTABLES
         sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
         void* clipThis = vthis(gfx, vt[93]);
         t4Vector cullBox[2];
@@ -482,6 +483,18 @@ void cConveyorNode::render()
         cullBox[1].w = 1.0f;
         int res = ((tClipBoundBoxFn*)vt[93].fn)(clipThis, &cullBox[0], &cullBox[1],
                                                  gfx->GetNetMatrix());
+#else
+        t4Vector cullBox[2];
+        cullBox[0].x = Instance->m_fvMin.m[0];
+        cullBox[0].y = Instance->m_fvMin.m[1];
+        cullBox[0].z = Instance->m_fvMin.m[2];
+        cullBox[0].w = 1.0f;
+        cullBox[1].x = Instance->m_fvMax.m[0];
+        cullBox[1].y = Instance->m_fvMax.m[1];
+        cullBox[1].z = Instance->m_fvMax.m[2];
+        cullBox[1].w = 1.0f;
+        int res = gfx->ClipBoundBox(cullBox[0], cullBox[1], gfx->GetNetMatrix());
+#endif /* RETAIL_VTABLES */
         if (res == GM_CLIPCODE_OUTSIDE) {
             return;
         }
@@ -1946,10 +1959,14 @@ bool cSpline::isVisible()
     box[1].z = spline->m_fvMax.m[2];
     box[1].w = 1.0f;
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
+#if RETAIL_VTABLES
     sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
     void* clipThis = vthis(gfx, vt[93]);
     int res = ((tClipBoundBoxFn*)vt[93].fn)(clipThis, &box[0], &box[1],
                                              gfx->GetNetMatrix());
+#else
+    int res = gfx->ClipBoundBox(box[0], box[1], gfx->GetNetMatrix());
+#endif /* RETAIL_VTABLES */
     return res != GM_CLIPCODE_OUTSIDE;
 }
 #endif
@@ -1958,6 +1975,19 @@ bool cSpline::isVisible()
 INCLUDE_ASM("object/debouncenode", cSpline_draw);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+
+// A spline segment's basis matrix (plain floats in the record) as the t4Matrix RenderSpline takes.
+static inline t4Matrix AsT4Matrix(const tf4Matrix& f)
+{
+    t4Matrix m;
+    for (int r = 0; r < 4; r++) {
+        m.row[r].x = f.m[r][0];
+        m.row[r].y = f.m[r][1];
+        m.row[r].z = f.m[r][2];
+        m.row[r].w = f.m[r][3];
+    }
+    return m;
+}
 
 class cWorld00345430 {
 public:
@@ -2036,7 +2066,7 @@ public:
     virtual void v72();
     virtual void v73();
     virtual void v74();
-    virtual void RenderSpline(void* a, int b, int c);
+    virtual void RenderSpline(void* a, const tARGB* b, int c);
 };
 
 /**
@@ -2044,12 +2074,12 @@ public:
  *
  * Sets the current draw state's texture id to none and the mode bits (2-6 of word 1) to 1, then walks the segment
  * list of Seg's spline (+0x68: count +0x20, first +0x24, next +0x64) and, for each segment that
- * cSplineSegment_isVisible reports visible, calls graphics-manager slot 75 with the segment data (+0x10), the colour
- * and 10.
+ * cSplineSegment_isVisible reports visible, draws it with the graphics manager's RenderSpline (slot 75): the segment's
+ * basis matrix (+0x10), the colour and 10 points.
  *
  * @param lineColour  address of the colour to draw with (cSplineModifier passes its +0x20)
  */
-void cSpline::draw(int lineColour)
+void cSpline::draw(const tARGB* lineColour)
 {
     cPS2GraphicsMan* w = cGraphicsMan_TheGraphicsMan;
     tSplineRecord* list = (tSplineRecord*)Seg->m_Parent;
@@ -2060,7 +2090,11 @@ void cSpline::draw(int lineColour)
     int i;
     for (i = 0; i < n; i++) {
         if (static_cast<cSplineSegment*>(node)->isVisible()) {
+#if RETAIL_VTABLES
             ((cWorld00345430*)w)->RenderSpline(&node->m_fmBasisMat, lineColour, 10);
+#else
+            w->RenderSpline(AsT4Matrix(node->m_fmBasisMat), *lineColour, 10);
+#endif /* RETAIL_VTABLES */
         }
         node = (tSplineSegmentRecord*)node->m_NextSeg;
     }

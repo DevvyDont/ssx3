@@ -12,6 +12,7 @@
 #include "world/worldrecords.h"   // tSplineSegmentRecord (cSplineSegment's base)
 
 struct t4Vector;
+struct tARGB;
 
 // cSplineSegment: EA's class over one spline segment record. [O] class cSplineSegment is 0x90 with no members of its
 // own, the record's size, and its accessors (getMinPt, getLength, getNextSegment, getParentSpline) read the record's
@@ -39,7 +40,7 @@ struct cSpline {
     void init(unsigned int id) __asm__("cSpline_init");
     void getPos(float distance, t4Vector* pos, t4Vector* vel, t4Vector* acc) __asm__("cSpline_getPos");
     bool isVisible() __asm__("cSpline_isVisible");
-    void draw(int lineColour) __asm__("cSpline_draw");
+    void draw(const tARGB* lineColour) __asm__("cSpline_draw");
     float calcLength() __asm__("cSpline_calcLength__FP7cSpline");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cSpline_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cSpline_readFromReplayFrame");

@@ -73,10 +73,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_reset);
 void operator_delete(int*);
 extern "C" void cCameraTriggerList_reset(void* self);
 
-struct sCtBox_CA18 {
-    t4Vector min;
-    t4Vector max;
-};
 struct sCtCell_CA18 {
     int level;
     int x, y, z;
@@ -104,32 +100,7 @@ struct sCtRoot_CA18 {
 extern "C" void nash_Nash_findkey_CA18(void* out, const void* box) __asm__("nash_Nash_findkey");
 extern "C" void nash_Cell_remnode_CA18(void* node, int idx, void* item, const void* target, const void* cur) __asm__("nash_Cell_remnode");
 
-class cCtShape_CA18 {
-public:
-    char pad[0x24];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual sCtBox_CA18 bounds();
-};
-
-struct sCtTrig_CA18 {
-    int f0;
-    unsigned int mask;              // 0x4
-    cCtShape_CA18* shape;           // 0x8
-    char padC[0x8];
-    char item[0xC];                 // 0x14
-    sCtTrig_CA18* reg;              // 0x20
-};
-
-struct sCtMan_CA18 {
-    sCtTrig_CA18** trigs;           // 0x0
-    int count;                      // 0x4
-};
-
-static inline void remove_CA18(char* w, void* item, const sCtBox_CA18* box)
+static inline void remove_CA18(char* w, void* item, const tBoundBox* box)
 {
     (*(int*)(w + 0xA0))++;
     sCtCell_CA18 c;
@@ -166,12 +137,11 @@ extern "C" void cCameraTriggerMan_reset_impl(void* vself) __asm__("cCameraTrigge
 extern "C" void cCameraTriggerMan_reset_impl(void* vvself)
 {
     cCameraTriggerMan* vself = (cCameraTriggerMan*)vvself;
-    sCtMan_CA18* self = (sCtMan_CA18*)vself;
-    for (int i = 0; i < self->count; i++) {
-        sCtTrig_CA18* trigger = self->trigs[i];
+    for (int i = 0; i < vself->TriggerList.NumTriggers; i++) {
+        tCameraTrigger* trigger = vself->TriggerList.Triggers[i];
         char* w = (char*)SSXApp->Game->BXNash;
-        sCtBox_CA18 box = trigger->shape->bounds();
-        remove_CA18(w, trigger->item, &box);
+        tBoundBox box = trigger->Volume->boundBox();
+        remove_CA18(w, &trigger->SpaceNode, &box);
     }
     vself->CameraTriggerStack[0].init();
     vself->CameraTriggerStack[1].init();
@@ -416,10 +386,6 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setTriggers);
 #ifdef SKIP_ASM
 void operator_delete(int*);
 
-struct sCtBox_CF48 {
-    t4Vector min;
-    t4Vector max;
-};
 struct sCtCell_CF48 {
     int level;
     int x, y, z;
@@ -448,31 +414,6 @@ extern "C" void nash_Nash_findkey(void* out, const void* box);
 extern "C" void nash_Cell_remnode(void* node, int idx, void* item, const void* target, const void* cur);
 extern "C" void nash_Octant_addnode(void* root, int idx, void* item, const void* target);
 
-class cCtShape_CF48 {
-public:
-    char pad[0x24];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual sCtBox_CF48 bounds();
-};
-
-struct sCtTrig_CF48 {
-    int f0;
-    unsigned int mask;              // 0x4
-    cCtShape_CF48* shape;           // 0x8
-    char padC[0x8];
-    char item[0xC];                 // 0x14
-    sCtTrig_CF48* reg;              // 0x20
-};
-
-struct sCtMan_CF48 {
-    sCtTrig_CF48** trigs;           // 0x0
-    int count;                      // 0x4
-};
-
 static inline sCtRoot_CF48* findRoot_CF48(char* w, int x, int y, int z)
 {
     sCtRoot_CF48* r = (sCtRoot_CF48*)w;
@@ -482,7 +423,7 @@ static inline sCtRoot_CF48* findRoot_CF48(char* w, int x, int y, int z)
     return rz;
 }
 
-static inline void remove_CF48(char* w, void* item, const sCtBox_CF48* box)
+static inline void remove_CF48(char* w, void* item, const tBoundBox* box)
 {
     (*(int*)(w + 0xA0))++;
     sCtCell_CF48 c;
@@ -495,7 +436,7 @@ static inline void remove_CF48(char* w, void* item, const sCtBox_CF48* box)
     }
 }
 
-static inline void insert_CF48(char* w, void* item, const sCtBox_CF48* box)
+static inline void insert_CF48(char* w, void* item, const tBoundBox* box)
 {
     sCtCell_CF48 c;
     nash_Nash_findkey(&c, box);
@@ -517,21 +458,21 @@ extern "C" void cCameraTriggerMan_setTriggers_impl(void* vself, int mask) __asm_
  */
 extern "C" void cCameraTriggerMan_setTriggers_impl(void* vself, int mask)
 {
-    sCtMan_CF48* self = (sCtMan_CF48*)vself;
-    for (int i = 0; i < self->count; i++) {
-        sCtTrig_CF48* trigger = self->trigs[i];
-        if (trigger->mask & mask) {
-            if (trigger->reg == 0) {
-                trigger->reg = trigger;
+    cCameraTriggerMan* self = (cCameraTriggerMan*)vself;
+    for (int i = 0; i < self->TriggerList.NumTriggers; i++) {
+        tCameraTrigger* trigger = self->TriggerList.Triggers[i];
+        if (trigger->GameMode & mask) {
+            if (trigger->SpaceNode.Trigger == 0) {
+                trigger->SpaceNode.Trigger = trigger;
                 char* w = (char*)SSXApp->Game->BXNash;
-                sCtBox_CF48 box = trigger->shape->bounds();
-                insert_CF48(w, trigger->item, &box);
+                tBoundBox box = trigger->Volume->boundBox();
+                insert_CF48(w, &trigger->SpaceNode, &box);
             }
-        } else if (trigger->reg != 0) {
+        } else if (trigger->SpaceNode.Trigger != 0) {
             char* w = (char*)SSXApp->Game->BXNash;
-            sCtBox_CF48 box = trigger->shape->bounds();
-            remove_CF48(w, trigger->item, &box);
-            trigger->reg = 0;
+            tBoundBox box = trigger->Volume->boundBox();
+            remove_CF48(w, &trigger->SpaceNode, &box);
+            trigger->SpaceNode.Trigger = 0;
         }
     }
 }
@@ -685,9 +626,9 @@ bool cCameraTriggerStack::recordExitGetNext(int triggerID, int* playEnter, int* 
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_checkCollisions);
 #ifdef SKIP_ASM
 extern "C" void cActiveTriggerList_clearFlags(void* list);
-extern "C" void* cActiveTriggerList_find(void* list, void* key);
+extern "C" cActiveTriggerNode* cActiveTriggerList_find(cActiveTriggerList* list, tCameraTrigger* trigger);
 extern "C" void* cActiveTriggerList_find1(void* list, int key);
-extern "C" void cActiveTriggerList_add(void* list, void* item);
+extern "C" void cActiveTriggerList_add(cActiveTriggerList* list, tCameraTrigger* trigger);
 extern "C" void* cActiveTriggerList_remove(void* list, void* node);
 extern "C" void descend(void* node, void* ctx);
 extern "C" void nash_privy_QueryHelper_helpX(char* hit, void* ctx, void* ctx2, void* box, void* node, void* root);
@@ -695,36 +636,29 @@ extern "C" int nash_CellKey_proximitytest(void* root, void* box);
 // PORT: the unit defines doTriggerAction later with typed params; bind this call by asm label.
 extern "C" void doTriggerAction_D320(void* evt, char* rider) __asm__("doTriggerAction");
 
-struct sVEnt_D320 {
-    short delta;
-    short index;
-    int (*fn)(void*, ...);
-};
-
-
-
-
-
 static inline void walk_D320(void* vvnode, CameraCollisionCallback* ctx)
 {
-    nash_Cell* vnode = (nash_Cell*)vvnode;
-    nash_Cell* node = (nash_Cell*)vnode;
-    char* e;
-    for (e = *(char**)&node->nodesinside[2]; e != 0; e = *(char**)e) {
-        if (*(int*)(e + 8) == 4) {
-            char* trig = *(char**)(e + 0xC);
-            char* sub = (char*)&VPTR_AT(ctx->rider, sizeof(cRiderState));
-            char* bound = *(char**)(trig + 8);
-            sVEnt_D320* cvt = *(sVEnt_D320**)sub;
-            sVEnt_D320* bvt = *(sVEnt_D320**)(bound + 0x24);
-            char* bthis = bound + bvt[7].delta;
-            int r = cvt[5].fn(sub + cvt[5].delta);
-            if (bvt[7].fn(bthis, r)) {
-                void* f = cActiveTriggerList_find(((void*)ctx->ActiveTriggerList), trig);
+    nash_Cell* node = (nash_Cell*)vvnode;
+    cCTNode* e;
+    for (e = (cCTNode*)node->nodesinside[2].head; e != 0; e = e->next) {
+        if (e->type == kSNT_CameraTrigger) {
+            tCameraTrigger* trig = e->Trigger;
+            cBeing& rider = *ctx->rider;
+            cCTVolume* volume = trig->Volume;
+#if RETAIL_VTABLES
+            // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
+            sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
+            void* volumeThis = vthis(volume, volumeVt[7]);
+            t4Vector* riderPos = rider.getPosition();
+            if (volumeVt[7].fn(volumeThis, riderPos)) {
+#else
+            if (volume->containsPoint(rider.getPosition())) {
+#endif /* RETAIL_VTABLES */
+                cActiveTriggerNode* f = cActiveTriggerList_find(ctx->ActiveTriggerList, trig);
                 if (f) {
-                    *(int*)((char*)f + 0xC) = 1;
+                    f->IsActiveFlag = 1;
                 } else {
-                    cActiveTriggerList_add(((void*)ctx->ActiveTriggerList), trig);
+                    cActiveTriggerList_add(ctx->ActiveTriggerList, trig);
                 }
             }
         }

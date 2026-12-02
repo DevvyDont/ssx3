@@ -1662,8 +1662,12 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cTriggerAlgorithm_snapCurrent
  */
 void cTriggerAlgorithm::snapCurrent()
 {
+#if RETAIL_VTABLES
     sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
     vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
+#else
+    snap(Target->Rider->getAIIndex());
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2113,8 +2117,12 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", cBoundedAlgorithm_snapCurrent
  */
 void cBoundedAlgorithm::snapCurrent()
 {
+#if RETAIL_VTABLES
     sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cCameraAlgorithm, this);
     vt[3].fn(vthis(this, vt[3]), Target->Rider->getAIIndex());
+#else
+    snap(Target->Rider->getAIIndex());
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2154,11 +2162,15 @@ static inline void WalkList_4848(cCTNode* e, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = e->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
+#if RETAIL_VTABLES
             // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
             sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
             void* volumeThis = vthis(volume, volumeVt[7]);
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {
+#else
+            if (volume->containsPoint(rider.getPosition())) {
+#endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* f = cActiveTriggerList_find(ctx->ActiveTriggerList, trig);
                 if (f) {
                     f->IsActiveFlag = 1;
@@ -3290,11 +3302,15 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
             tCameraTrigger* trig = entry->Trigger;
             cBeing& rider = *ctx->rider;
             cCTVolume* volume = trig->Volume;
+#if RETAIL_VTABLES
             // containsPoint (slot 7) by hand: retail reads the vtable entry before the rider's getPosition() call
             sVEntry<int(void*, t4Vector*)>* volumeVt = (sVEntry<int(void*, t4Vector*)>*)VPTR_OF(cCTObject, volume);
             void* volumeThis = vthis(volume, volumeVt[7]);
             t4Vector* riderPos = rider.getPosition();
             if (volumeVt[7].fn(volumeThis, riderPos)) {
+#else
+            if (volume->containsPoint(rider.getPosition())) {
+#endif /* RETAIL_VTABLES */
                 cActiveTriggerNode* existing = cActiveTriggerList_find(ctx->ActiveTriggerList, trig);
                 if (existing) {
                     existing->IsActiveFlag = 1;
@@ -4387,24 +4403,9 @@ extern t4Vector t4vect_ZAxis_83E0 __asm__("t4vect_ZAxis");
 
 struct tInstanceRecord;
 
-// A virtual-call view of a camera algorithm (cCameraAlgorithm, camera/cameraalgorithms.h): the vptr follows the base's own data at 0x10; slots by
-// position.
-class cCameraAlgorithm_cVirt {
-public:
-    char pad_0x00[0xC];
-    int type;                   // 0xC
-    virtual void v01();
-    virtual void v02();
-    virtual void v03(int on);
-    virtual void v04();
-    virtual void update();
-};
-
 extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 
 extern "C" void f_166C60_1783E0(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
-extern "C" t4Vector f_177FC0_1783E0(void* self, const t4Vector& v) __asm__("cSPOKEChaseAlgorithm_getDesiredPosition");
-extern "C" t4Vector f_177EF8_1783E0(void* self) __asm__("cSPOKEChaseAlgorithm_getRiderPosition");
 
 
 /**
@@ -4413,7 +4414,7 @@ extern "C" t4Vector f_177EF8_1783E0(void* self) __asm__("cSPOKEChaseAlgorithm_ge
  * Takes the target's (+0x30) slot-4 vector into +0x390 and the desired position for its slot-3 vector
  * (cSPOKEChaseAlgorithm_getDesiredPosition, probably getDesiredPosition) into +0x40, and sets +0x20 to the rider position
  * (cSPOKEChaseAlgorithm_getRiderPosition) plus 37 along the Z axis (t4vect_ZAxis). Then runs the look-at chase snap (cLookAtChaseAlgorithm_snap),
- * setupInitialCamDir (cLookAtChaseAlgorithm_setupInitialCamDir, 559.744 and 300) and the algorithm's virtual slot 5.
+ * setupInitialCamDir (cLookAtChaseAlgorithm_setupInitialCamDir, 559.744 and 300) and its virtual update (slot 5).
  *
  * @param id  the subject's AI index (On Tour subjectID); any other rider is ignored
  */
@@ -4424,12 +4425,12 @@ void cSPOKEChaseAlgorithm::snap(int id)
         cCameraTarget* subject = Target;
         LastLookDir = subject->getFront();
         subject = Target;
-        Position = f_177FC0_1783E0(((cCameraAlgorithm_cVirt*)this), subject->getVelocity());
-        CamTargetPos = Vec4Add(f_177EF8_1783E0(((cCameraAlgorithm_cVirt*)this)),
+        Position = getDesiredPosition(subject->getVelocity());
+        CamTargetPos = Vec4Add(getRiderPosition(),
                                Vec4ScaleOffsettable(&t4vect_ZAxis_83E0, 37.0f));
-        f_166C60_1783E0(((cCameraAlgorithm_cVirt*)this), id);
-        cLookAtChaseAlgorithm_setupInitialCamDir(((cCameraAlgorithm_cVirt*)this), 559.7440185546875f, 300.0f);
-        ((cCameraAlgorithm_cVirt*)this)->update();
+        f_166C60_1783E0(this, id);
+        setupInitialCamDir(559.7440185546875f, 300.0f);
+        update();
     }
 }
 #endif

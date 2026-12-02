@@ -342,10 +342,14 @@ void cMoveNode::onCollide(const tCollideInfo* tc, const tIntersectInfo* ti, cBei
         cTransformModifier* obj = modBlock->RootTransform;
         if (obj != 0) {
             obj->collide(tc, ti);
+#if RETAIL_VTABLES
             // runCollide (slot 9) by hand: the virtual call keeps the slot's address instead of the vtable's
             cTransformModifier* transform = ModifierBlock->RootTransform;
             sVEntry<int(void*, int)>* vt = (sVEntry<int(void*, int)>*)VPTR_OF(cTransformModifier, transform);
             if (vt[9].fn(vthis(transform, vt[9]), cObjectInterface_getAIIndex(pBeing)) == 0) {
+#else
+            if (!ModifierBlock->RootTransform->runCollide(cObjectInterface_getAIIndex(pBeing))) {
+#endif /* RETAIL_VTABLES */
                 return;
             }
         }
@@ -889,29 +893,33 @@ struct sMnVEntryP_6128 {
     short index;
     const t4Matrix* (*fn)(void*);
 };
-// Taking the object by reference matches the target's register allocation (see cMoveNode_getRootTransform).
-static inline const t4Matrix* VCall_6128(char*& o, int i)
-{
-    sMnVEntryP_6128* vt = *(sMnVEntryP_6128**)o;
-    return vt[i].fn(vthis(o, vt[i]));
-}
 /**
- * Returns the transform for an instance: the root transform modifier's slot 19 or else slot 18, or the
- * object's own matrix.
+ * Returns the transform for an instance: the root transform modifier's getRootTransform1 (slot 19) or else its
+ * getRootTransform (slot 18), or the object's own matrix.
  *
- * The instance argument (On Tour tInstanceRecord* inst) is not used.
- *
+ * @param inst  the instance, passed on to the modifier's getRootTransform1
  * @return the transform matrix (On Tour const t4Matrix*)
  */
 // Returns the modifier object's slot-19 value, else its slot-18 value; without one, the node's object position.
-const t4Matrix* cMoveNode::getRootTransform1(tInstanceRecord*)
+const t4Matrix* cMoveNode::getRootTransform1(tInstanceRecord* inst)
 {
-    char** modBlock = (char**)ModifierBlock;
-    char* transformModifier = modBlock ? *modBlock : 0;
+    tModifierBlock* modBlock = ModifierBlock;
+    cTransformModifier* transformModifier = modBlock ? modBlock->RootTransform : 0;
     if (transformModifier != 0) {
-        const t4Matrix* transform = VCall_6128(transformModifier, 19);
+#if RETAIL_VTABLES
+        // Slots 19 and 18 by hand, through a reference to the pointer (it matches the target's register allocation).
+        cTransformModifier*& o = transformModifier;
+        sVEntry<const t4Matrix*(void*, tInstanceRecord*)>* vt =
+            (sVEntry<const t4Matrix*(void*, tInstanceRecord*)>*)VPTR_OF(cTransformModifier, o);
+        const t4Matrix* transform = vt[19].fn(vthis(o, vt[19]), inst);
         if (transform != 0) return transform;
-        return VCall_6128(transformModifier, 18);
+        sMnVEntryP_6128* vt2 = (sMnVEntryP_6128*)VPTR_OF(cTransformModifier, o);
+        return vt2[18].fn(vthis(o, vt2[18]));
+#else
+        const t4Matrix* transform = transformModifier->getRootTransform1(inst);
+        if (transform != 0) return transform;
+        return transformModifier->getRootTransform();
+#endif /* RETAIL_VTABLES */
     }
     return (const t4Matrix*)&Instance->m_fmTransform;
 }
@@ -993,90 +1001,10 @@ struct sMnObj_6298 {
     void* light;                    // 0x94
 };
 
-class cMnOwner_6298 {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual int getTransformType();
-};
-
 struct sMnMod_6298 {
-    cMnOwner_6298* owner;           // 0x0
+    cTransformModifier* owner;      // 0x0
     void* rot;                      // 0x4
     char* volatile light;           // 0x8
-};
-
-class cMnNode_6298 {
-public:
-    char pad[0xC];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void* getRootTransform();
-    virtual void v25();
-    virtual int hasAnimMats();
-    virtual void* getAnimMats();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void* hasBoundBox();
-    virtual t4Vector* getBoundBox();
 };
 
 struct sMnGfxVt_6298 {
@@ -1090,9 +1018,7 @@ struct cMnGfx_6298 {
     sMnGfxVt_6298* vt;              // 0x10D8
 };
 
-typedef t4Matrix (*MnViewFn_6298)(void*);
-typedef int (*MnCullFn_6298)(void*, t4Vector*, t4Vector*, const t4Matrix&);
-typedef void (*MnDrawFn_6298)(void*, void*, void*, void*, void*, void*, int, float);
+typedef int (*MnCullFn_6298)(void*, const t4Vector*, const t4Vector*, const t4Matrix&);
 
 extern "C" void tModifierBlock_render(void* self);
 extern "C" bool cObjectInterface_isSphereOccluded(void* v);
@@ -1134,20 +1060,20 @@ static inline void* Lm_6298(char* l)
     return LmSub_6298(l);
 }
 
-static inline void* RotOf_6298(cMnNode_6298* n, t4Matrix* m)
+static inline void* RotOf_6298(cMoveNode* n, t4Matrix* m)
 {
-    if (HasRot_6298((*(sMnMod_6298**)((char*)(n) + 0x1C)))) {
-        return Mat_6298((*(sMnMod_6298**)((char*)(n) + 0x1C))->rot, m);
+    if (HasRot_6298((sMnMod_6298*)n->ModifierBlock)) {
+        return Mat_6298(((sMnMod_6298*)n->ModifierBlock)->rot, m);
     }
     return 0;
 }
 
-static inline void* LightOf_6298(cMnNode_6298* n)
+static inline void* LightOf_6298(cMoveNode* n)
 {
-    if (HasLight_6298((*(sMnMod_6298**)((char*)(n) + 0x1C)))) {
-        return Lm_6298((*(sMnMod_6298**)((char*)(n) + 0x1C))->light);
+    if (HasLight_6298((sMnMod_6298*)n->ModifierBlock)) {
+        return Lm_6298(((sMnMod_6298*)n->ModifierBlock)->light);
     }
-    return (*(sMnObj_6298**)((char*)(n) + 0x18))->light;
+    return ((sMnObj_6298*)n->Instance)->light;
 }
 
 static inline bool IsT6_6298(sMnCam_6298* c, int i)
@@ -1184,7 +1110,7 @@ void cMoveNode::render()
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     if (((sMnMod_6298*)ModifierBlock)) {
         tModifierBlock_render(((sMnMod_6298*)ModifierBlock));
-        cMnOwner_6298* modOwner = ((sMnMod_6298*)ModifierBlock)->owner;
+        cTransformModifier* modOwner = ModifierBlock->RootTransform;
         if (modOwner) {
             if (modOwner->getTransformType() == cTransformModifier::kTransform_AvaSpline) {
                 flags |= 0x2000;
@@ -1197,14 +1123,19 @@ void cMoveNode::render()
     if (TransferHack) {
         return;
     }
-    void* mat = ((cMnNode_6298*)this)->hasBoundBox();
+    bool hasBox = hasBoundBox();
     int res;
-    if (mat) {
-        t4Vector* boundBox = ((cMnNode_6298*)this)->getBoundBox();
+    if (hasBox) {
+        const tBoundBox* boundBox = getBoundBox();
+#if RETAIL_VTABLES
         sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);
         char* thisp = (char*)gfx + vt[93].delta;
-        res = ((MnCullFn_6298)vt[93].fn)(thisp, boundBox, boundBox + 1, ((MnViewFn_6298)((sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx))[43].fn)((char*)gfx + ((sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx))[43].delta));
+        res = ((MnCullFn_6298)vt[93].fn)(thisp, &boundBox->MinPoint, &boundBox->MaxPoint, gfx->GetNetMatrix());
+#else
+        res = gfx->ClipBoundBox(boundBox->MinPoint, boundBox->MaxPoint, gfx->GetNetMatrix());
+#endif /* RETAIL_VTABLES */
     } else {
+#if RETAIL_VTABLES
         sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);
         char* thisp = (char*)gfx + vt[93].delta;
         t4Vector objBounds[2];
@@ -1216,7 +1147,19 @@ void cMoveNode::render()
         objBounds[1].y = ((sMnObj_6298*)Instance)->scl[1];
         objBounds[1].z = ((sMnObj_6298*)Instance)->scl[2];
         objBounds[1].w = 1.0f;
-        res = ((MnCullFn_6298)vt[93].fn)(thisp, &objBounds[0], &objBounds[1], ((MnViewFn_6298)((sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx))[43].fn)((char*)gfx + ((sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx))[43].delta));
+        res = ((MnCullFn_6298)vt[93].fn)(thisp, &objBounds[0], &objBounds[1], gfx->GetNetMatrix());
+#else
+        t4Vector objBounds[2];
+        objBounds[0].x = ((sMnObj_6298*)Instance)->pos[0];
+        objBounds[0].y = ((sMnObj_6298*)Instance)->pos[1];
+        objBounds[0].z = ((sMnObj_6298*)Instance)->pos[2];
+        objBounds[0].w = 1.0f;
+        objBounds[1].x = ((sMnObj_6298*)Instance)->scl[0];
+        objBounds[1].y = ((sMnObj_6298*)Instance)->scl[1];
+        objBounds[1].z = ((sMnObj_6298*)Instance)->scl[2];
+        objBounds[1].w = 1.0f;
+        res = gfx->ClipBoundBox(objBounds[0], objBounds[1], gfx->GetNetMatrix());
+#endif /* RETAIL_VTABLES */
     }
     if (res == GM_CLIPCODE_OUTSIDE) {
         return;
@@ -1225,29 +1168,28 @@ void cMoveNode::render()
     if (res) {
         flags |= 0x20;
     }
-    if (!mat) {
+    if (!hasBox) {
         if (cObjectInterface_isSphereOccluded(((sMnObj_6298*)Instance)->box)) {
             return;
         }
     }
     void* rot = 0;
-    void* tex;
-    void* xf;
-    if (((cMnNode_6298*)this)->hasAnimMats()) {
-        tex = ((cMnNode_6298*)this)->getAnimMats();
-        xf = t4mat_Identity;
+    const t4Matrix* tex;
+    const t4Matrix* xf;
+    if (hasAnimMats()) {
+        tex = getAnimMats();
+        xf = (const t4Matrix*)t4mat_Identity;
     } else {
         tex = 0;
-        xf = ((cMnNode_6298*)this)->getRootTransform();
+        xf = getRootTransform();
     }
     t4Matrix rm;
     if (HasRot_6298(((sMnMod_6298*)ModifierBlock))) {
-        rot = RotOf_6298(((cMnNode_6298*)this), &rm);
+        rot = RotOf_6298(this, &rm);
         flags |= 2;
     }
-    void* light = HasLight_6298(((sMnMod_6298*)ModifierBlock)) ? LightOf_6298(((cMnNode_6298*)this)) : ((sMnObj_6298*)Instance)->light;
-    sMnGfxVt_6298* vt = (sMnGfxVt_6298*)VPTR_OF(cGraphicsMan, gfx);
-    ((MnDrawFn_6298)vt[95].fn)((char*)gfx + vt[95].delta, ((sMnObj_6298*)Instance), light, xf, tex, rot, flags, Fade);
+    void* light = HasLight_6298(((sMnMod_6298*)ModifierBlock)) ? LightOf_6298(this) : ((sMnObj_6298*)Instance)->light;
+    gfx->RenderModel(Instance, (const tMaterialBlockRecord*)light, *xf, Fade, tex, (const t4Matrix*)rot, flags);
 }
 #endif
 
@@ -1276,10 +1218,10 @@ void cMoveNode::renderModel(const t4Matrix* tex, int flags)
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     t4Matrix rm;
     if (HasRot_6298(((sMnMod_6298*)ModifierBlock))) {
-        rot = RotOf_6298(((cMnNode_6298*)this), &rm);
+        rot = RotOf_6298(this, &rm);
         flags |= 2;
     }
-    void* light = HasLight_6298(((sMnMod_6298*)ModifierBlock)) ? LightOf_6298(((cMnNode_6298*)this)) : ((sMnObj_6298*)Instance)->light;
+    void* light = HasLight_6298(((sMnMod_6298*)ModifierBlock)) ? LightOf_6298(this) : ((sMnObj_6298*)Instance)->light;
     gfx->RenderModel((const tInstanceRecord*)((sMnObj_6298*)Instance), (const tMaterialBlockRecord*)light,
             *(const t4Matrix*)t4mat_Identity, Fade, tex, (const t4Matrix*)rot, flags);
 }

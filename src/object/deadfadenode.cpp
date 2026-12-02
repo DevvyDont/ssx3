@@ -290,10 +290,6 @@ INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_render);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 
-struct sDfMat_350CB8 {
-    t4Vector r[4];
-};
-
 struct sDfSlot_350CB8 {
     int f0;
     int type;
@@ -320,20 +316,13 @@ struct sDfObj_350CB8 {
 };
 
 
-struct cDfGfx_350CB8 {
-    char pad_0x0[0x10D8];
-    sVEntry<void>* vt;            // 0x10D8
-};
+typedef int (*DfCullFn_350CB8)(void*, t4Vector*, t4Vector*, const t4Matrix&);
 
-typedef sDfMat_350CB8 (*DfViewFn_350CB8)(void*);
-typedef int (*DfCullFn_350CB8)(void*, t4Vector*, t4Vector*, const sDfMat_350CB8&);
-typedef void (*DfDrawFn_350CB8)(void*, void*, void*, void*, float, void*, void*, int);
-
-extern sDfMat_350CB8 t4mat_Identity_350CB8 __asm__("t4mat_Identity");
+extern t4Matrix t4mat_Identity_350CB8 __asm__("t4mat_Identity");
 
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy).
-static inline void MatCopy_350CB8(sDfMat_350CB8* d, const sDfMat_350CB8* s)
+static inline void MatCopy_350CB8(t4Matrix* d, const t4Matrix* s)
 {
 #if EE_INLINE_ASM
     __asm__(
@@ -385,34 +374,44 @@ void cDeadFadeNode::render()
     }
     cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
     {
+#if RETAIL_VTABLES
         sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx);
         char* thisp = (char*)gfx + vt[93].delta;
         t4Vector box[2];
-        box[0].x = ((sDfObj_350CB8*)Instance)->pos[0];
-        box[0].y = ((sDfObj_350CB8*)Instance)->pos[1];
-        box[0].z = ((sDfObj_350CB8*)Instance)->pos[2];
+        box[0].x = Instance->m_fvMin.m[0];
+        box[0].y = Instance->m_fvMin.m[1];
+        box[0].z = Instance->m_fvMin.m[2];
         box[0].w = 1.0f;
-        box[1].x = ((sDfObj_350CB8*)Instance)->scl[0];
-        box[1].y = ((sDfObj_350CB8*)Instance)->scl[1];
-        box[1].z = ((sDfObj_350CB8*)Instance)->scl[2];
+        box[1].x = Instance->m_fvMax.m[0];
+        box[1].y = Instance->m_fvMax.m[1];
+        box[1].z = Instance->m_fvMax.m[2];
         box[1].w = 1.0f;
-        int res = ((DfCullFn_350CB8)vt[93].fn)(thisp, &box[0], &box[1], ((DfViewFn_350CB8)((sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx))[43].fn)((char*)gfx + ((sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx))[43].delta));
+        int res = ((DfCullFn_350CB8)vt[93].fn)(thisp, &box[0], &box[1], gfx->GetNetMatrix());
+#else
+        t4Vector box[2];
+        box[0].x = Instance->m_fvMin.m[0];
+        box[0].y = Instance->m_fvMin.m[1];
+        box[0].z = Instance->m_fvMin.m[2];
+        box[0].w = 1.0f;
+        box[1].x = Instance->m_fvMax.m[0];
+        box[1].y = Instance->m_fvMax.m[1];
+        box[1].z = Instance->m_fvMax.m[2];
+        box[1].w = 1.0f;
+        int res = gfx->ClipBoundBox(box[0], box[1], gfx->GetNetMatrix());
+#endif /* RETAIL_VTABLES */
         if (res == GM_CLIPCODE_OUTSIDE) {
             return;
         }
     }
-    sDfMat_350CB8 xf;
+    t4Matrix xf;
     MatCopy_350CB8(&xf, &t4mat_Identity_350CB8);
     t4Vector offset;
     offset.x = 0.0f;
     offset.y = 0.0f;
     offset.z = -Dist;
     offset.w = 1.0f;
-    xf.r[3] = offset;
-    ((DfDrawFn_350CB8)((sVEntry<void>*)VPTR_OF(cGraphicsMan,
-            gfx))[95].fn)((char*)gfx + ((sVEntry<void>*)VPTR_OF(cGraphicsMan, gfx))[95].delta,
-            ((sDfObj_350CB8*)Instance), ((sDfObj_350CB8*)Instance)->light, &xf,
-                                      Fade, AnimMats, 0, 0);
+    xf.row[3] = offset;
+    gfx->RenderModel(Instance, Instance->m_MaterialBlock, xf, Fade, AnimMats, 0, 0);
 }
 #endif
 

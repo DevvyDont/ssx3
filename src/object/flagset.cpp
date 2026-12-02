@@ -292,6 +292,7 @@ void cFlagSet::render()
             continue;
         }
         {
+#if RETAIL_VTABLES
             tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, gm);
             void* thisp = vthis(gm, vt[93]);
             t4VectorXYZW boxMin(instRecord->m_fvMin.m[0], instRecord->m_fvMin.m[1], instRecord->m_fvMin.m[2], one);
@@ -299,6 +300,12 @@ void cFlagSet::render()
             t4Vector* pb = &boxMax;
             t4Matrix viewMat = gm->GetNetMatrix();
             if (vt[93].fn(thisp, &boxMin, pb, &viewMat) == GM_CLIPCODE_OUTSIDE) {
+#else
+            t4VectorXYZW boxMin(instRecord->m_fvMin.m[0], instRecord->m_fvMin.m[1], instRecord->m_fvMin.m[2], one);
+            t4VectorXYZW boxMax(instRecord->m_fvMax.m[0], instRecord->m_fvMax.m[1], instRecord->m_fvMax.m[2], one);
+            t4Matrix viewMat = gm->GetNetMatrix();
+            if (gm->ClipBoundBox(boxMin, boxMax, viewMat) == GM_CLIPCODE_OUTSIDE) {
+#endif /* RETAIL_VTABLES */
                 continue;
             }
         }
@@ -1102,21 +1109,6 @@ cFenceNode::cFenceNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucke
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/flagset", cFenceNode_makeNeighbour);
 #ifdef SKIP_ASM
-class cFlagObj_CC80 {
-public:
-    int f0, f4, f8;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual int isA(int type);
-};
-
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cFenceNode_cFenceNode2(void* self, int a1, void* obj, void* pos, int flag, float force);
 extern "C" void cFenceNode_neighbourCollide(cFenceNode* self, int flag, float force);
@@ -1148,9 +1140,9 @@ void cFenceNode::makeNeighbour(tInstanceRecord* obj, int flag)
     } else {
         force = ForceMax * -0.4f;
     }
-    cFlagObj_CC80* node = (cFlagObj_CC80*)obj->m_pActiveNode;
+    cInstanceNode* node = obj->m_pActiveNode;
     if (node != 0) {
-        if (node->isA(9) == 0) {
+        if (!node->isType(9)) {
             return;
         }
         if (!(0.25f <= AbsF(force))) {
@@ -1524,6 +1516,7 @@ void cFenceNode::render()
     float one = 1.0f;
     {
         tInstanceRecord* model = Instance;
+#if RETAIL_VTABLES
         tClipBoundBoxSlot* vt = (tClipBoundBoxSlot*)VPTR_OF(cGraphicsMan, gm);
         void* thisp = vthis(gm, vt[93]);
         t4VectorXYZW boxMin(model->m_fvMin.m[0], model->m_fvMin.m[1], model->m_fvMin.m[2], one);
@@ -1531,6 +1524,12 @@ void cFenceNode::render()
         t4Vector* pb = &boxMax;
         t4Matrix cullInfo = gm->GetNetMatrix();
         if (vt[93].fn(thisp, &boxMin, pb, &cullInfo) == GM_CLIPCODE_OUTSIDE) {
+#else
+        t4VectorXYZW boxMin(model->m_fvMin.m[0], model->m_fvMin.m[1], model->m_fvMin.m[2], one);
+        t4VectorXYZW boxMax(model->m_fvMax.m[0], model->m_fvMax.m[1], model->m_fvMax.m[2], one);
+        t4Matrix cullInfo = gm->GetNetMatrix();
+        if (gm->ClipBoundBox(boxMin, boxMax, cullInfo) == GM_CLIPCODE_OUTSIDE) {
+#endif /* RETAIL_VTABLES */
             return;
         }
     }
@@ -1685,11 +1684,15 @@ INCLUDE_ASM("object/flagset", cAnimNode_updateRootTransform);
 void cAnimNode::updateRootTransform()
 {
     cacheFrame();
+#if RETAIL_VTABLES
     cMoveNode* sub = this;
     sVEntry<void(void*, const t4Matrix*, t4Matrix*)>* vt =
         (sVEntry<void(void*, const t4Matrix*, t4Matrix*)>*)VPTR_AT(this, ANIMNODE_VPTR);
     void* objB = vthis(sub, vt[33]);
     vt[33].fn(objB, getRootTransform(), AnimMats);
+#else
+    makeAnimMats(getRootTransform(), AnimMats);
+#endif /* RETAIL_VTABLES */
     Flags &= ~1;
 }
 #endif

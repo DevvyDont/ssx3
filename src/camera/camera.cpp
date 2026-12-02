@@ -6223,6 +6223,7 @@ extern "C" void f_6C60_def(void* algorithm, int64_t id)
         self->SlowCamBlend = 0.5f;
         self->LastHorizontalMoveLen = 0.0f;
         self->LastEnemyPullback = 0.0f;
+#if RETAIL_VTABLES
         {
             // getFront (slot 4) by hand: the result goes straight into vecCopy (an assignment from the virtual call
             // would build it in a temporary first)
@@ -6230,6 +6231,9 @@ extern "C" void f_6C60_def(void* algorithm, int64_t id)
             sVEntry<void(t4Vector*, const void*)>* vt = *(sVEntry<void(t4Vector*, const void*)>**)target;
             vt[4].fn(&vecCopy, vthis(target, vt[4]));
         }
+#else
+        vecCopy = self->Target->getFront();
+#endif /* RETAIL_VTABLES */
         self->ShakingLastFrame = 0;
         self->LastOriginalVel = vecCopy;
         self->ShakeBlendOutTime = 0.0f;
@@ -6244,6 +6248,7 @@ extern "C" void f_6C60_def(void* algorithm, int64_t id)
             pidHistory[10] = 0;
             pidHistory++;
         }
+#if RETAIL_VTABLES
         {
             // getFront (slot 4) by hand: the result goes straight into scratchVec (an assignment from the virtual call
             // would build it in a temporary first)
@@ -6251,6 +6256,9 @@ extern "C" void f_6C60_def(void* algorithm, int64_t id)
             sVEntry<void(t4Vector*, const void*)>* vt = *(sVEntry<void(t4Vector*, const void*)>**)target;
             vt[4].fn(&scratchVec, vthis(target, vt[4]));
         }
+#else
+        scratchVec = self->Target->getFront();
+#endif /* RETAIL_VTABLES */
         Vec4ScaleOut(directionVel, scratchVec, 2.0f);
         vecCopy = directionVel;
         self->LastDirectionVel = directionVel;
