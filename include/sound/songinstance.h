@@ -21,6 +21,7 @@
 //   [U] how the retail methods use the field. Names marked "(our name)" describe that use; the rest are unk_.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"          // __builtin_delete (the destructor's delete)
 #include "sound/bankmonitor.h"
 
@@ -153,7 +154,7 @@ CHECK_OFFSET(cSongConfiguration, mLowPass, 0x9C);
 CHECK_OFFSET(cSongConfiguration, mPreview, 0xA0);
 CHECK_OFFSET(cSongConfiguration, mSongBig, 0xA4);
 CHECK_SIZE(cSongConfiguration, 0xAC);
-__asm__("_vt$18cSongConfiguration = cSongConfiguration_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cSongConfiguration", "cSongConfiguration_vtbl")
 CHECK_OFFSET(cSongInstance, mpConfig, 0x00);
 CHECK_OFFSET(cSongInstance, mPlayOpts, 0x04);
 CHECK_OFFSET(cSongInstance, mHandle, 0x1C);

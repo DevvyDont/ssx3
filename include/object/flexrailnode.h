@@ -28,6 +28,7 @@
 // field; [O] SSX On Tour's DWARF (cInstanceNode chain, cFlexRailNodeState, cFlexRailNode).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/instancenode.h"
 #include "bx/math3d.h"
 #include "world/worldview.h" /* tBoundBox */
@@ -148,6 +149,6 @@ CHECK_OFFSET(cFlexRailNode, Node, 0x054);
 CHECK_OFFSET(cFlexRailNode, Tube, 0x058);
 CHECK_OFFSET(cFlexRailNode, unk_05C, 0x05C);
 CHECK_SIZE(cFlexRailNode, 0x060);
-__asm__("_vt$13cFlexRailNode = cFlexRailNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFlexRailNode", "cFlexRailNode_vtbl")
 
 #endif /* OBJECT_FLEXRAILNODE_H */

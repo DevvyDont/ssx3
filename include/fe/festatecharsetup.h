@@ -28,6 +28,7 @@
 // (No preview evidence: layout_xlate finds no paired cFEStateCharSetup methods.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -67,6 +68,6 @@ struct cFEStateCharSetup : public cFEState {
 CHECK_OFFSET(cFEStateCharSetup, mbIsFirst, 0x048);
 CHECK_OFFSET(cFEStateCharSetup, mbDraw3D, 0x04C);
 CHECK_SIZE(cFEStateCharSetup, 0x50);
-__asm__("_vt$17cFEStateCharSetup = cFEStateCharSetup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEStateCharSetup", "cFEStateCharSetup_vtbl")
 
 #endif /* FE_FESTATECHARSETUP_H */

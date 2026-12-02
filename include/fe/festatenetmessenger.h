@@ -20,6 +20,7 @@
 //   [O] SSX On Tour's DWARF for the cListNode/cUIState base only.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -183,6 +184,6 @@ CHECK_OFFSET(cFEStateNetMessenger, mNames, 0x6E4);
 CHECK_OFFSET(cFEStateNetMessenger, miScrollOffset, 0x6F4);
 CHECK_OFFSET(cFEStateNetMessenger, miSelectedIndex, 0x6F8);
 CHECK_SIZE(cFEStateNetMessenger, 0x6FC);
-__asm__("_vt$20cFEStateNetMessenger = cFEStateNetMessenger_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cFEStateNetMessenger", "cFEStateNetMessenger_vtbl")
 
 #endif /* FE_FESTATENETMESSENGER_H */

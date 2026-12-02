@@ -25,6 +25,7 @@
 // methods read and write the aligned word (lw/sw 0x74), so it is an int here and covers the 3 padding bytes.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h" // t3Vector, tARGB and the cUIThing members' pointee types
 
 // EA's tAttrText, the type of cUIText::mAttrText (as tAttrThing is cUIThing::mAttr's). [O] On Tour struct tAttrText
@@ -141,6 +142,6 @@ CHECK_OFFSET(cUIText, mpString, 0x0B4);
 CHECK_OFFSET(cUIText, mStringSize, 0x0B8);
 CHECK_OFFSET(cUIText, mLineSize, 0x0BA);
 CHECK_SIZE(cUIText, 0xBC);
-__asm__("_vt$7cUIText = cUIText_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cUIText", "cUIText_vtbl")
 
 #endif /* UI_UITEXT_H */

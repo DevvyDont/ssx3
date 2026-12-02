@@ -26,6 +26,7 @@
 // not show their parameter lists. Parameters: [R] the matched implementations (cPS2MemCard_*); return types: [O].
 
 #include "layout.h"
+#include "vtable.h"
 
 class cMemCard {
 public:
@@ -115,7 +116,7 @@ public:
     void AsciiToShiftJIS(short* dst, const char* src) __asm__("cMemCard_AsciiToShiftJIS");
     void ShiftJISToAscii(char* dst, const short* src) __asm__("cMemCard_ShiftJISToAscii");
 };
-__asm__("_vt$8cMemCard = cMemCard_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cMemCard", "cMemCard_vtbl")
 
 CHECK_SIZE(cMemCard, 0x4);
 

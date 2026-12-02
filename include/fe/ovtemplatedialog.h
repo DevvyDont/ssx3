@@ -39,6 +39,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -86,7 +87,7 @@ struct cOVTemplate_Dialog : public cOVState {
 
 CHECK_OFFSET(cOVTemplate_Dialog, mDialogType, 0x9C);
 CHECK_SIZE(cOVTemplate_Dialog, 0xA0);
-__asm__("_vt$18cOVTemplate_Dialog = cOVTemplate_Dialog_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cOVTemplate_Dialog", "cOVTemplate_Dialog_vtbl")
 
 // cOVState_QUIT: the quit dialog (overlay id 24, dialog kind 1; table above). No members of its own (the template's
 // 0xA0); its only own slot is onUpdate. Constructor and destructor in fe/all_in_one_fe.cpp.
@@ -98,7 +99,7 @@ struct cOVState_QUIT : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_QUIT, 0xA0);
-__asm__("_vt$13cOVState_QUIT = cOVState_QUIT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cOVState_QUIT", "cOVState_QUIT_vtbl")
 
 // The other six dialogs (overlay ids 23, 25-28 and 38; dialog kinds in the table above): no members and no slots of
 // their own (cMemMan_alloc(0xA0, "cOVStateOverlay")); only their destructors are out of line (fe/all_in_one_fe.cpp).
@@ -114,7 +115,7 @@ struct cOVState_RESTART : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_RESTART, 0xA0);
-__asm__("_vt$16cOVState_RESTART = cOVState_RESTART_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cOVState_RESTART", "cOVState_RESTART_vtbl")
 
 struct cOVState_RESTARTCHALLENGE : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_RESTARTCHALLENGE_vtbl (0x00474820), overlay id 25: the restart-challenge dialog
@@ -127,7 +128,7 @@ struct cOVState_RESTARTCHALLENGE : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_RESTARTCHALLENGE, 0xA0);
-__asm__("_vt$25cOVState_RESTARTCHALLENGE = cOVState_RESTARTCHALLENGE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cOVState_RESTARTCHALLENGE", "cOVState_RESTARTCHALLENGE_vtbl")
 
 struct cOVState_QUITCHALLENGE : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_QUITCHALLENGE_vtbl (0x00474748), overlay id 26: the quit-challenge dialog
@@ -139,7 +140,7 @@ struct cOVState_QUITCHALLENGE : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_QUITCHALLENGE, 0xA0);
-__asm__("_vt$22cOVState_QUITCHALLENGE = cOVState_QUITCHALLENGE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cOVState_QUITCHALLENGE", "cOVState_QUITCHALLENGE_vtbl")
 
 struct cOVState_QUITCOMPETITION : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_QUITCOMPETITION_vtbl (0x00474670), overlay id 27: the quit-competition dialog
@@ -151,7 +152,7 @@ struct cOVState_QUITCOMPETITION : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_QUITCOMPETITION, 0xA0);
-__asm__("_vt$24cOVState_QUITCOMPETITION = cOVState_QUITCOMPETITION_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cOVState_QUITCOMPETITION", "cOVState_QUITCOMPETITION_vtbl")
 
 struct cOVState_GIVEUP : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_GIVEUP_vtbl (0x00474598), overlay id 28: the give-up dialog
@@ -163,7 +164,7 @@ struct cOVState_GIVEUP : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_GIVEUP, 0xA0);
-__asm__("_vt$15cOVState_GIVEUP = cOVState_GIVEUP_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cOVState_GIVEUP", "cOVState_GIVEUP_vtbl")
 
 struct cOVState_SAVEPROMPT : public cOVTemplate_Dialog {
     // the vptr: [R] cOVState_SAVEPROMPT_vtbl (0x004744C0), overlay id 38: the save-before-quit dialog
@@ -175,7 +176,7 @@ struct cOVState_SAVEPROMPT : public cOVTemplate_Dialog {
 };
 
 CHECK_SIZE(cOVState_SAVEPROMPT, 0xA0);
-__asm__("_vt$19cOVState_SAVEPROMPT = cOVState_SAVEPROMPT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cOVState_SAVEPROMPT", "cOVState_SAVEPROMPT_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -211,7 +212,7 @@ struct cPDATemplate : public cUIState {
 };
 
 CHECK_SIZE(cPDATemplate, 0x48);
-__asm__("_vt$12cPDATemplate = cPDATemplate_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cPDATemplate", "cPDATemplate_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -250,6 +251,6 @@ struct cOVTemplate_Simple : public cOVState {
 };
 
 CHECK_SIZE(cOVTemplate_Simple, 0x9C);
-__asm__("_vt$18cOVTemplate_Simple = cOVTemplate_Simple_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cOVTemplate_Simple", "cOVTemplate_Simple_vtbl")
 
 #endif /* FE_OVTEMPLATEDIALOG_H */

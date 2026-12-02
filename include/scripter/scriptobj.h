@@ -34,6 +34,7 @@
 //   [O] SSX On Tour's DWARF (class cScriptObject 0x10: mObjType 0x0, mObjID 0x4, mInUse 0x8).
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cScriptEntity;
 
@@ -84,6 +85,6 @@ CHECK_OFFSET(cScriptObject, mObjType, 0x0);
 CHECK_OFFSET(cScriptObject, mObjID, 0x4);
 CHECK_OFFSET(cScriptObject, mInUse, 0x8);
 CHECK_SIZE(cScriptObject, 0x10);
-__asm__("_vt$13cScriptObject = cScriptObject_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cScriptObject", "cScriptObject_vtbl")
 
 #endif /* SCRIPTER_SCRIPTOBJ_H */

@@ -25,6 +25,7 @@
 // The preview's cWorldIntersectType was 0x10 smaller (tools/layout_xlate.py: preview 0x50/0x60 -> retail 0x60/0x70).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "intersect/worldinttypes.h"
 
@@ -78,6 +79,6 @@ CHECK_OFFSET(cWorldSphere, origCen, 0x080);
 CHECK_OFFSET(cWorldSphere, origRad, 0x090);
 CHECK_OFFSET(cWorldSphere, unk_094, 0x094);
 CHECK_SIZE(cWorldSphere, 0xA0);
-__asm__("_vt$12cWorldSphere = cWorldSphere_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cWorldSphere", "cWorldSphere_vtbl")
 
 #endif /* INTERSECT_WORLDSPHERE_H */

@@ -40,6 +40,7 @@
 // [P]: the preview keeps only cAvalanche's static getters (isBadCookie, Seed, ...); layout_xlate.py sees only the vptr.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "render/particle.h"   /* cDynamicColourEmitter */
 #include "visualfx/visualeffectsman.h"   /* cVisualEffect */
@@ -71,7 +72,7 @@ struct cAvalanche : cVisualEffect {
 };
 
 CHECK_SIZE(cAvalanche, 0x004);
-__asm__("_vt$10cAvalanche = cAvalanche_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cAvalanche", "cAvalanche_vtbl")
 
 // One frame of a node's recorded history (file data, 10 bytes per frame).
 struct tAvalanchePackedFrameData {

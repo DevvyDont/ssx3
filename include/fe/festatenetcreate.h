@@ -37,6 +37,7 @@
 // closed (fe/screenpopup.h).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -127,7 +128,7 @@ CHECK_OFFSET(cFEStateCreateStep1, mbSaveAccount, 0x6E8);
 CHECK_OFFSET(cFEStateCreateStep1, mbEditAccount, 0x6EC);
 CHECK_OFFSET(cFEStateCreateStep1, mpStaticContinue, 0x6F0);
 CHECK_SIZE(cFEStateCreateStep1, 0x6F4);
-__asm__("_vt$19cFEStateCreateStep1 = cFEStateCreateStep1_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateCreateStep1", "cFEStateCreateStep1_vtbl")
 
 struct cFEStateNetHelpPopup;
 struct cScreenPopup;
@@ -205,6 +206,6 @@ CHECK_OFFSET(cFEStateCreateStep2, mbScreenReady, 0x6D4);
 CHECK_OFFSET(cFEStateCreateStep2, mbSaveAccount, 0x6D8);
 CHECK_OFFSET(cFEStateCreateStep2, unk_6DC, 0x6DC);
 CHECK_SIZE(cFEStateCreateStep2, 0x6E0);
-__asm__("_vt$19cFEStateCreateStep2 = cFEStateCreateStep2_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateCreateStep2", "cFEStateCreateStep2_vtbl")
 
 #endif /* FE_FESTATENETCREATE_H */

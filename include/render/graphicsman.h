@@ -15,6 +15,7 @@
 // On Tour's cGraphicsMan has the same member order (size 0x10D0 there; retail's vptr ends it at 0x10DC).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 // One weighted matrix of a blended (skinning) matrix (On Tour struct tMdfBlendedMatrixComponent, 0x4).
@@ -458,7 +459,7 @@ CHECK_OFFSET(cGraphicsMan, m_drawStateStack, 0xE88);
 CHECK_OFFSET(cGraphicsMan, _EffectTexMap, 0xF50);
 CHECK_OFFSET(cGraphicsMan, mCharSpecTexID, 0x10B0);
 CHECK_SIZE(cGraphicsMan, 0x10DC);
-__asm__("_vt$12cGraphicsMan = cGraphicsMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cGraphicsMan", "cGraphicsMan_vtbl")
 
 // One board trail handed to cGraphicsMan::RenderMultipleBoardTrails (On Tour struct BoardTrailInfoT, 0x14;
 // [O] RenderMultipleBoardTrails(BoardTrailInfoT* pTrails, int nTrails), retail vtable slot 89,

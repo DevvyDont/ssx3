@@ -27,6 +27,7 @@
 //   [U] how the retail methods use the field (SFX_Begin / SFX_End: index by the play-option level, mInst).
 
 #include "layout.h"
+#include "vtable.h"
 #include "sound/bankmanager.h"   // the virtual base
 
 struct cMonitorInstance;
@@ -62,10 +63,12 @@ CHECK_OFFSET(cBankSys, mPatch, 0x008);
 CHECK_SIZE(cBankSys, 0x10 + sizeof(cBankManager));
 // g++'s primary vptr (after cBankSys's own fields), for the hand vtable calls that keep their C form.
 #define BANKSYS_VPTR 0xC
-__asm__("_vt$8cBankSys = cBankSys_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$8cBankSys$9cSoundSys = cBankSys_cSoundSys_vtbl");          // the cSoundSys-in-cBankSys vtable
-__asm__("_vt$8cBankSys$12cBankManager = cBankSys_cBankManager_vtbl");   // the cBankManager-in-cBankSys vtable
-__asm__("_vt$8cBankSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$8cBankSys", "cBankSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cBankSys$9cSoundSys", "cBankSys_cSoundSys_vtbl")   // the cSoundSys-in-cBankSys vtable
+// the cBankManager-in-cBankSys vtable
+RETAIL_VTABLE_ALIAS("_vt$8cBankSys$12cBankManager", "cBankSys_cBankManager_vtbl")
+// retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$8cBankSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The bank SFX system: cBankSys_cBankSys stores itself here (the cBankSys base of the one cSSXAudio). EA name unknown.
 extern cBankSys* gBankSys;          // [O] On Tour gBankSys; [R] cBankSys_cBankSys stores self, the dtor clears it

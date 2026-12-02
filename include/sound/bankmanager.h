@@ -38,6 +38,7 @@
 //   [U] how the retail methods use the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "sound/asyncsys.h"
 #include "sound/bankmonitor.h"
 
@@ -160,11 +161,12 @@ CHECK_SIZE(cBankManager, 0xAD0 + sizeof(cSoundSys));
 #define BANKMANAGER_VPTR 0x1D4
 // The vptr of a cBankManager's cBankMonitor base (at 0x1D8), for hand vtable calls through a cBankManager*.
 #define BANKMANAGER_MONITOR_VPTR (0x1D8 + BANKMONITOR_VPTR)
-__asm__("_vt$12cBankManager = cBankManager_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$12cBankManager$9cSoundSys = cBankManager_cSoundSys_vtbl");   // the cSoundSys-in-cBankManager vtable
+RETAIL_VTABLE_ALIAS("_vt$12cBankManager", "cBankManager_vtbl")
+// the cSoundSys-in-cBankManager vtable
+RETAIL_VTABLE_ALIAS("_vt$12cBankManager$9cSoundSys", "cBankManager_cSoundSys_vtbl")
 // The cBankMonitor-in-cBankManager vtable: retail stores cBankMonitor's own table (cBankMonitor_vtbl) there, so g++'s
 // separate name is bound to it.
-__asm__("_vt$12cBankManager$12cBankMonitor = cBankMonitor_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cBankManager$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The one bank manager (the cBankManager base of the one cSSXAudio): its constructor stores itself here, its
 // destructor clears it. [O] On Tour static gpBankManager.

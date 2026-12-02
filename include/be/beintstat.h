@@ -29,6 +29,7 @@
 //       are 1 byte, retail's are words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 struct cBEStatInterface : public cBEInterface {
@@ -90,7 +91,7 @@ struct cBEStatInterface : public cBEInterface {
 extern cBEStatInterface* cBEStatInterface_instance;
 
 CHECK_SIZE(cBEStatInterface, 0x10);
-__asm__("_vt$16cBEStatInterface = cBEStatInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cBEStatInterface", "cBEStatInterface_vtbl")
 
 // The one stat interface (On Tour: cBEStatInterface::instance), created by cBEStatInterface_getThis.
 

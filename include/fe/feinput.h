@@ -12,6 +12,7 @@
 // cFEInput_cFEInput; [U] how retail code uses the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uiinput.h"
 #include "bx/memman.h"
 
@@ -80,6 +81,6 @@ struct cFEInput : public cUIInput {
 CHECK_OFFSET(cFEInput, mbKeyReady, 0x0C);
 CHECK_OFFSET(cFEInput, mpInput, 0x18);
 CHECK_SIZE(cFEInput, 0x1C);
-__asm__("_vt$8cFEInput = cFEInput_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cFEInput", "cFEInput_vtbl")
 
 #endif

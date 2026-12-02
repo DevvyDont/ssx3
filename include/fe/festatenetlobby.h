@@ -28,6 +28,7 @@
 //   [O] SSX On Tour's DWARF for the cListNode/cUIState base only.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -154,6 +155,6 @@ CHECK_OFFSET(cFEStateLobbyMenu, miNumPlayers, 0x77C);
 CHECK_OFFSET(cFEStateLobbyMenu, mustrPopupText, 0x780);
 CHECK_OFFSET(cFEStateLobbyMenu, mszRoomName, 0xB80);
 CHECK_SIZE(cFEStateLobbyMenu, 0xB84);
-__asm__("_vt$17cFEStateLobbyMenu = cFEStateLobbyMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEStateLobbyMenu", "cFEStateLobbyMenu_vtbl")
 
 #endif /* FE_FESTATENETLOBBY_H */

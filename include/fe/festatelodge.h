@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -47,6 +48,6 @@ CHECK_OFFSET(cFEStateLodge, bToNextState, 0x04C);
 CHECK_OFFSET(cFEStateLodge, mPathToSaveProfile, 0x050);
 CHECK_OFFSET(cFEStateLodge, mbIsYesOrNo, 0x054);
 CHECK_SIZE(cFEStateLodge, 0x58);
-__asm__("_vt$13cFEStateLodge = cFEStateLodge_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFEStateLodge", "cFEStateLodge_vtbl")
 
 #endif

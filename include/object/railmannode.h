@@ -29,6 +29,7 @@
 //   [O] SSX On Tour's DWARF (cObjNode chain, cRailManNode, tRailInfo).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 #include "world/worldcache.h" // tResourceID
 
@@ -73,6 +74,6 @@ struct cRailManNode : public cSortObjNode {
 
 CHECK_OFFSET(cRailManNode, RailInfo, 0x018);
 CHECK_SIZE(cRailManNode, 0x218);
-__asm__("_vt$12cRailManNode = cRailManNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cRailManNode", "cRailManNode_vtbl")
 
 #endif /* OBJECT_RAILMANNODE_H */

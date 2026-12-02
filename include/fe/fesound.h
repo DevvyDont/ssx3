@@ -19,6 +19,7 @@
 // Real subclasses of cUISoundInterface. Evidence tags: [R] retail ctor / dtor / allocation; [O] SSX On Tour's DWARF; [P] the preview build.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uiengine.h"
 #include "bx/memman.h"
 
@@ -40,7 +41,7 @@ struct cFESound : public cUISoundInterface {
 
 CHECK_OFFSET(cFESound, mDummyVar, 0x004);
 CHECK_SIZE(cFESound, 0x8);
-__asm__("_vt$8cFESound = cFESound_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cFESound", "cFESound_vtbl")
 
 struct cOVSound : public cUISoundInterface {
     // cUISoundInterface (ui/uiengine.h): the vptr at 0x000; [R] cOVSound_cOVSound stores cOVSound_vtbl after
@@ -59,6 +60,6 @@ struct cOVSound : public cUISoundInterface {
 
 CHECK_OFFSET(cOVSound, mDummyVar, 0x004);
 CHECK_SIZE(cOVSound, 0x8);
-__asm__("_vt$8cOVSound = cOVSound_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cOVSound", "cOVSound_vtbl")
 
 #endif /* FE_FESOUND_H */

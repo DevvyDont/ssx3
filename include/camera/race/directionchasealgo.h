@@ -20,6 +20,7 @@
 // virtual functions declared in C the layout is the base's 0x390 bytes, then the class's own members.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "camera/cameraalgorithms.h"    // tPose via bx/math3d.h, cPIDFilter
 
@@ -49,7 +50,7 @@ struct cDEFAULT_2ChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cDEFAULT_2ChaseAlgorithm, 0x390);
-__asm__("_vt$24cDEFAULT_2ChaseAlgorithm = cDEFAULT_2ChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cDEFAULT_2ChaseAlgorithm", "cDEFAULT_2ChaseAlgorithm_vtbl")
 
 // cDEFAULT_3ChaseAlgorithm (0x390: no fields of its own) - the default chase camera.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "DEFAULT_3 Chase Camera Algorithm") then the ctor cDEFAULT_3ChaseAlgorithm_cDEFAULT_3ChaseAlgorithm,
@@ -77,7 +78,7 @@ struct cDEFAULT_3ChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cDEFAULT_3ChaseAlgorithm, 0x390);
-__asm__("_vt$24cDEFAULT_3ChaseAlgorithm = cDEFAULT_3ChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cDEFAULT_3ChaseAlgorithm", "cDEFAULT_3ChaseAlgorithm_vtbl")
 
 // cDEFAULT_4ChaseAlgorithm (0x390: no fields of its own) - a tuned default chase camera.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "DEFAULT_4 Chase Camera Algorithm") then the ctor cDEFAULT_4ChaseAlgorithm_cDEFAULT_4ChaseAlgorithm,
@@ -102,7 +103,7 @@ struct cDEFAULT_4ChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cDEFAULT_4ChaseAlgorithm, 0x390);
-__asm__("_vt$24cDEFAULT_4ChaseAlgorithm = cDEFAULT_4ChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cDEFAULT_4ChaseAlgorithm", "cDEFAULT_4ChaseAlgorithm_vtbl")
 
 // cDirectionChaseAlgorithm (0x3A0; On Tour 0x390) - a chase camera looking along a fixed compass direction.
 // [R] createChaseAlgorithmBlend cases 18..25: cMemMan_alloc(0x3A0, "Direction N/NW/W/SW/S/SE/E/NE Chase Camera
@@ -129,6 +130,6 @@ struct cDirectionChaseAlgorithm : public cLookAtChaseAlgorithm {
 CHECK_OFFSET(cDirectionChaseAlgorithm, Angle, 0x390);
 CHECK_OFFSET(cDirectionChaseAlgorithm, unk_394, 0x394);
 CHECK_SIZE(cDirectionChaseAlgorithm, 0x3A0);
-__asm__("_vt$24cDirectionChaseAlgorithm = cDirectionChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cDirectionChaseAlgorithm", "cDirectionChaseAlgorithm_vtbl")
 
 #endif /* CAMERA_RACE_DIRECTIONCHASEALGO_H */

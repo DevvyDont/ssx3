@@ -24,6 +24,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cFenceNodeState, tMakeFenceData, cFenceNode).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/instancenode.h"
 #include "ui/uithing.h"
@@ -137,6 +138,6 @@ CHECK_OFFSET(cFenceNode, Verts, 0x044);
 CHECK_OFFSET(cFenceNode, NextInstance, 0x104);
 CHECK_OFFSET(cFenceNode, PrevInstance, 0x108);
 CHECK_SIZE(cFenceNode, 0x10C);
-__asm__("_vt$10cFenceNode = cFenceNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cFenceNode", "cFenceNode_vtbl")
 
 #endif /* OBJECT_FENCENODE_H */

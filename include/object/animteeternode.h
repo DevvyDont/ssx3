@@ -32,6 +32,7 @@
 //   [O] SSX On Tour's DWARF (cAnimTeeterNodeState, tMakeAnimTeeterData, cAnimNodeState, cAnimNode, cMoveNode chain).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "bx/math3d.h"
 #include "object/animnode.h"
@@ -143,7 +144,7 @@ struct cAnimTeeterNode : public cAnimTeeterNodeState, public cAnimNode {
 };
 
 CHECK_SIZE(cAnimTeeterNode, 0x80);
-__asm__("_vt$15cAnimTeeterNode = cAnimTeeterNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cAnimTeeterNode", "cAnimTeeterNode_vtbl")
 #define ANIMTEETERNODE_VPTR (0x30 + ANIMNODE_VPTR)   // where cAnimTeeterNode's vptr sits (0x50)
 
 #endif /* OBJECT_ANIMTEETERNODE_H */

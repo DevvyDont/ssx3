@@ -29,6 +29,7 @@
 //   [O] SSX On Tour's DWARF (cAnimDeltaNode : cAnimObjectNode { float Delta; }, the cAnimObjectNode chain).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "wscript/wscriptnull.h"
 #include "object/animobject.h"
@@ -101,6 +102,6 @@ struct cAnimDeltaNode : public cAnimObjectNode {
 
 CHECK_OFFSET(cAnimDeltaNode, Delta, 0x6C);
 CHECK_SIZE(cAnimDeltaNode, 0x70);
-__asm__("_vt$14cAnimDeltaNode = cAnimDeltaNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cAnimDeltaNode", "cAnimDeltaNode_vtbl")
 
 #endif /* OBJECT_ANIMDELTANODE_H */

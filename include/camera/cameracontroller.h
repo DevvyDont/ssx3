@@ -26,6 +26,7 @@
 //   [O] SSX On Tour's DWARF (cCameraController 0x18, cManualCameraController 0x20): same members at the same offsets.
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cCameraAlgoList;
 struct cInput;
@@ -78,7 +79,7 @@ CHECK_OFFSET(cCameraController, AlgorithmList, 0x08);
 CHECK_OFFSET(cCameraController, Input, 0x0C);
 CHECK_OFFSET(cCameraController, Camera, 0x10);
 CHECK_SIZE(cCameraController, 0x18);
-__asm__("_vt$17cCameraController = cCameraController_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cCameraController", "cCameraController_vtbl")
 
 struct cManualCameraController : public cCameraController {
     // --- cCameraController's members (On Tour: 0x18), with notes:
@@ -116,6 +117,6 @@ struct cManualCameraController : public cCameraController {
 CHECK_OFFSET(cManualCameraController, ManualAlgo, 0x18);
 CHECK_OFFSET(cManualCameraController, EditorAlgo, 0x1C);
 CHECK_SIZE(cManualCameraController, 0x20);
-__asm__("_vt$23cManualCameraController = cManualCameraController_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cManualCameraController", "cManualCameraController_vtbl")
 
 #endif /* CAMERA_CAMERACONTROLLER_H */

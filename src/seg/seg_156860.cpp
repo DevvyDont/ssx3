@@ -3377,18 +3377,18 @@ extern "C" void *lobbyman_alloc(unsigned int size) {
 //100%
 INCLUDE_ASM("seg/seg_156860", lobbyman_free);
 #ifdef SKIP_ASM
-extern "C" void cMemMan_free__FPv();
+void cMemMan_free(void* p);
 
 /**
  * Frees a block from lobbyman_alloc (cMemMan_free) unless it is null.
  *
- * The C declares cMemMan_free without arguments; the block passes through in its register.
+ * The LobbyApi, buddy and list code free their blocks with it.
  *
  * @param buffer  the block, or 0
  */
-extern "C" void lobbyman_free(int buffer) {
+extern "C" void lobbyman_free(void* buffer) {
     if (buffer != 0) {
-        cMemMan_free__FPv();
+        cMemMan_free(buffer);
     }
 }
 #endif

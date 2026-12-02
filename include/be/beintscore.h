@@ -31,6 +31,7 @@
 //       retail's are words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 #include "ai/ridermetrix.h"
 
@@ -128,7 +129,7 @@ CHECK_OFFSET(cBEScoreInterface, bNewHighScore, 0x10);
 CHECK_OFFSET(cBEScoreInterface, mNewTrackHighScoreIndex, 0x18);
 CHECK_OFFSET(cBEScoreInterface, LastEventStats, 0x20);
 CHECK_SIZE(cBEScoreInterface, 0x230);
-__asm__("_vt$17cBEScoreInterface = cBEScoreInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cBEScoreInterface", "cBEScoreInterface_vtbl")
 
 // The one score interface (On Tour: cBEScoreInterface::instance), created by cBEScoreInterface_getThis.
 extern cBEScoreInterface* cBEScoreInterface_instance;

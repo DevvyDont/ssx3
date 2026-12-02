@@ -36,6 +36,7 @@
 // Tags: [R] retail ctor/dtor/vtables/dispatch, [P] preview inline accessor, [U] retail use, [O] On Tour DWARF.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ai/rider.h"
 #include "bx/math3d.h"
 // tPose: bx/math3d.h
@@ -133,9 +134,9 @@ CHECK_OFFSET(cGroundMotionState, AITickOnLoseFocus, 0x14);
 CHECK_OFFSET(cGroundMotion, pad_1C, 0x1C);
 CHECK_SIZE(cGroundMotionState, 0x18);
 CHECK_SIZE(cGroundMotion, 0x20 + sizeof(cRider));
-__asm__("_vt$13cGroundMotion$6cRider = cGroundMotion_cRider_vtbl");
-__asm__("_vt$13cGroundMotion$13cScriptObject = cGroundMotion_cScriptObject_vtbl");
-__asm__("_vt$13cGroundMotion$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cGroundMotion$6cRider", "cGroundMotion_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cGroundMotion$13cScriptObject", "cGroundMotion_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cGroundMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cAirMotion (cRiderHandler + 0x020, 0x10 bytes): motion state 1 (MS_Air). Base cAirMotionState (0x00-0x04).
 struct cBxReplayFrame;
@@ -170,9 +171,9 @@ CHECK_OFFSET(cAirMotionState, IsLandVelAlign, 0x00);
 CHECK_OFFSET(cAirMotion, pad_08, 0x08);
 CHECK_SIZE(cAirMotionState, 0x04);
 CHECK_SIZE(cAirMotion, 0x10 + sizeof(cRider));
-__asm__("_vt$10cAirMotion$6cRider = cAirMotion_cRider_vtbl");
-__asm__("_vt$10cAirMotion$13cScriptObject = cAirMotion_cScriptObject_vtbl");
-__asm__("_vt$10cAirMotion$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cAirMotion$6cRider", "cAirMotion_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$10cAirMotion$13cScriptObject", "cAirMotion_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$10cAirMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cWipeoutMotion (cRiderHandler + 0x030, 0x70 bytes): motion state 2 (MS_Wipeout). Base cWipeoutMotionState
 // (0x00-0x40, [O] size 0x40).
@@ -237,9 +238,9 @@ CHECK_OFFSET(cWipeoutMotion, pad_48, 0x48);
 CHECK_OFFSET(cWipeoutMotion, BoardIntersectBox, 0x50);
 CHECK_SIZE(cWipeoutMotionState, 0x40);
 CHECK_SIZE(cWipeoutMotion, 0x70 + sizeof(cRider));
-__asm__("_vt$14cWipeoutMotion$6cRider = cWipeoutMotion_cRider_vtbl");
-__asm__("_vt$14cWipeoutMotion$13cScriptObject = cWipeoutMotion_cScriptObject_vtbl");
-__asm__("_vt$14cWipeoutMotion$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$6cRider", "cWipeoutMotion_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$13cScriptObject", "cWipeoutMotion_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cWipeoutMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cStaticMotion (cRiderHandler + 0x0A0, 0x10 bytes): motion state 3 (MS_Static). No state base.
 class cStaticMotion : virtual public cRider {
@@ -258,9 +259,9 @@ public:
 
 CHECK_OFFSET(cStaticMotion, pad_04, 0x04);
 CHECK_SIZE(cStaticMotion, 0x10 + sizeof(cRider));
-__asm__("_vt$13cStaticMotion$6cRider = cStaticMotion_cRider_vtbl");
-__asm__("_vt$13cStaticMotion$13cScriptObject = cStaticMotion_cScriptObject_vtbl");
-__asm__("_vt$13cStaticMotion$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cStaticMotion$6cRider", "cStaticMotion_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cStaticMotion$13cScriptObject", "cStaticMotion_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cStaticMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cRailslideMotion (cRiderHandler + 0x0B0, 0x60 bytes): motion state 4 (MS_Railslide). Base cRailslideMotionState
 // (0x00-0x50, [O] size 0x50).
@@ -321,9 +322,9 @@ CHECK_OFFSET(cRailslideMotionState, pad_44, 0x44);
 CHECK_OFFSET(cRailslideMotion, pad_54, 0x54);
 CHECK_SIZE(cRailslideMotionState, 0x50);
 CHECK_SIZE(cRailslideMotion, 0x60 + sizeof(cRider));
-__asm__("_vt$16cRailslideMotion$6cRider = cRailslideMotion_cRider_vtbl");
-__asm__("_vt$16cRailslideMotion$13cScriptObject = cRailslideMotion_cScriptObject_vtbl");
-__asm__("_vt$16cRailslideMotion$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cRailslideMotion$6cRider", "cRailslideMotion_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cRailslideMotion$13cScriptObject", "cRailslideMotion_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cRailslideMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cHandplantMotion (cRiderHandler + 0x110, 0xB0 bytes): motion state 5 (MS_Handplant). Base cHandplantMotionState
 // (0x00-0xA0, [O] size 0xA0).
@@ -388,9 +389,9 @@ CHECK_OFFSET(cHandplantMotionState, pad_98, 0x98);
 CHECK_OFFSET(cHandplantMotion, pad_A4, 0xA4);
 CHECK_SIZE(cHandplantMotionState, 0xA0);
 CHECK_SIZE(cHandplantMotion, 0xB0 + sizeof(cRider));
-__asm__("_vt$16cHandplantMotion$6cRider = cHandplantMotion_cRider_vtbl");
-__asm__("_vt$16cHandplantMotion$13cScriptObject = cHandplantMotion_cScriptObject_vtbl");
-__asm__("_vt$16cHandplantMotion$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cHandplantMotion$6cRider", "cHandplantMotion_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cHandplantMotion$13cScriptObject", "cHandplantMotion_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$16cHandplantMotion$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cCruiseControl (cRiderHandler + 0x1C0, 0x10 bytes): control state 0 (CS_Cruise). No state base in retail (On Tour
 // added cCruiseControlState).
@@ -414,9 +415,9 @@ public:
 
 CHECK_OFFSET(cCruiseControl, pad_04, 0x04);
 CHECK_SIZE(cCruiseControl, 0x10 + sizeof(cRider));
-__asm__("_vt$14cCruiseControl$6cRider = cCruiseControl_cRider_vtbl");
-__asm__("_vt$14cCruiseControl$13cScriptObject = cCruiseControl_cScriptObject_vtbl");
-__asm__("_vt$14cCruiseControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cCruiseControl$6cRider", "cCruiseControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cCruiseControl$13cScriptObject", "cCruiseControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cCruiseControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cBoardPressControl (cRiderHandler + 0x1D0, 0x20 bytes): control state 1 (CS_BoardPress). Base
 // cBoardPressControlState (0x00-0x14).
@@ -475,9 +476,9 @@ CHECK_OFFSET(cBoardPressControlState, IsOllieHeld, 0x10);
 CHECK_OFFSET(cBoardPressControl, pad_18, 0x18);
 CHECK_SIZE(cBoardPressControlState, 0x14);
 CHECK_SIZE(cBoardPressControl, 0x20 + sizeof(cRider));
-__asm__("_vt$18cBoardPressControl$6cRider = cBoardPressControl_cRider_vtbl");
-__asm__("_vt$18cBoardPressControl$13cScriptObject = cBoardPressControl_cScriptObject_vtbl");
-__asm__("_vt$18cBoardPressControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cBoardPressControl$6cRider", "cBoardPressControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cBoardPressControl$13cScriptObject", "cBoardPressControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cBoardPressControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cPrewindControl (cRiderHandler + 0x1F0, 0x10 bytes): control state 2 (CS_Prewind). No state base.
 struct tPrewindCmd;
@@ -501,9 +502,9 @@ public:
 
 CHECK_OFFSET(cPrewindControl, pad_04, 0x04);
 CHECK_SIZE(cPrewindControl, 0x10 + sizeof(cRider));
-__asm__("_vt$15cPrewindControl$6cRider = cPrewindControl_cRider_vtbl");
-__asm__("_vt$15cPrewindControl$13cScriptObject = cPrewindControl_cScriptObject_vtbl");
-__asm__("_vt$15cPrewindControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cPrewindControl$6cRider", "cPrewindControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cPrewindControl$13cScriptObject", "cPrewindControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cPrewindControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cBumpControl (cRiderHandler + 0x200, 0x10 bytes): control state 3 (CS_Bump). No state base.
 struct tBumpCmd;
@@ -523,9 +524,9 @@ public:
 
 CHECK_OFFSET(cBumpControl, pad_04, 0x04);
 CHECK_SIZE(cBumpControl, 0x10 + sizeof(cRider));
-__asm__("_vt$12cBumpControl$6cRider = cBumpControl_cRider_vtbl");
-__asm__("_vt$12cBumpControl$13cScriptObject = cBumpControl_cScriptObject_vtbl");
-__asm__("_vt$12cBumpControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cBumpControl$6cRider", "cBumpControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cBumpControl$13cScriptObject", "cBumpControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cBumpControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cNaturalAirControl (cRiderHandler + 0x210, 0x20 bytes): control state 4 (CS_NaturalAir). Base
 // cNaturalAirControlState (0x00-0x14; On Tour 0x10 with byte bools).
@@ -569,9 +570,9 @@ CHECK_OFFSET(cNaturalAirControlState, InitGrabHeld, 0x10);
 CHECK_OFFSET(cNaturalAirControl, pad_18, 0x18);
 CHECK_SIZE(cNaturalAirControlState, 0x14);
 CHECK_SIZE(cNaturalAirControl, 0x20 + sizeof(cRider));
-__asm__("_vt$18cNaturalAirControl$6cRider = cNaturalAirControl_cRider_vtbl");
-__asm__("_vt$18cNaturalAirControl$13cScriptObject = cNaturalAirControl_cScriptObject_vtbl");
-__asm__("_vt$18cNaturalAirControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cNaturalAirControl$6cRider", "cNaturalAirControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cNaturalAirControl$13cScriptObject", "cNaturalAirControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cNaturalAirControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cSpinControl (cRiderHandler + 0x230, 0x60 bytes): control state 5 (CS_Spin). Base cSpinControlState (0x00-0x58; On
 // Tour 0x5C: it adds CurrentUberVar at 0xC).
@@ -673,9 +674,9 @@ CHECK_OFFSET(cSpinControlState, NullFlipSpinInputSec, 0x54);
 CHECK_OFFSET(cSpinControl, pad_5C, 0x5C);
 CHECK_SIZE(cSpinControlState, 0x58);
 CHECK_SIZE(cSpinControl, 0x60 + sizeof(cRider));
-__asm__("_vt$12cSpinControl$6cRider = cSpinControl_cRider_vtbl");
-__asm__("_vt$12cSpinControl$13cScriptObject = cSpinControl_cScriptObject_vtbl");
-__asm__("_vt$12cSpinControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cSpinControl$6cRider", "cSpinControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cSpinControl$13cScriptObject", "cSpinControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cSpinControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cGateControl (cRiderHandler + 0x290, 0x20 bytes): control state 6 (CS_Gate). Base cGateControlState (0x00-0x14).
 struct tGateCmd;
@@ -726,9 +727,9 @@ CHECK_OFFSET(cGateControlState, GateAnticipate, 0x10);
 CHECK_OFFSET(cGateControl, pad_18, 0x18);
 CHECK_SIZE(cGateControlState, 0x14);
 CHECK_SIZE(cGateControl, 0x20 + sizeof(cRider));
-__asm__("_vt$12cGateControl$6cRider = cGateControl_cRider_vtbl");
-__asm__("_vt$12cGateControl$13cScriptObject = cGateControl_cScriptObject_vtbl");
-__asm__("_vt$12cGateControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cGateControl$6cRider", "cGateControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cGateControl$13cScriptObject", "cGateControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cGateControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cRailslideControl (cRiderHandler + 0x2B0, 0x10 bytes): control state 7 (CS_Railslide). Base cRailslideControlState
 // (0x00-0x08).
@@ -770,9 +771,9 @@ CHECK_OFFSET(cRailslideControlState, PrevGrindHeld, 0x04);
 CHECK_OFFSET(cRailslideControl, pad_0C, 0x0C);
 CHECK_SIZE(cRailslideControlState, 0x08);
 CHECK_SIZE(cRailslideControl, 0x10 + sizeof(cRider));
-__asm__("_vt$17cRailslideControl$6cRider = cRailslideControl_cRider_vtbl");
-__asm__("_vt$17cRailslideControl$13cScriptObject = cRailslideControl_cScriptObject_vtbl");
-__asm__("_vt$17cRailslideControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$17cRailslideControl$6cRider", "cRailslideControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$17cRailslideControl$13cScriptObject", "cRailslideControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$17cRailslideControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cWipeoutControl (cRiderHandler + 0x2C0, 0x90 bytes): control state 8 (CS_Wipeout). Base cWipeoutControlState
 // (0x00-0x80; On Tour 0xA0: BoardPrevPose[2]).
@@ -842,9 +843,9 @@ CHECK_OFFSET(cWipeoutControlState, pad_74, 0x74);
 CHECK_OFFSET(cWipeoutControl, pad_84, 0x84);
 CHECK_SIZE(cWipeoutControlState, 0x80);
 CHECK_SIZE(cWipeoutControl, 0x90 + sizeof(cRider));
-__asm__("_vt$15cWipeoutControl$6cRider = cWipeoutControl_cRider_vtbl");
-__asm__("_vt$15cWipeoutControl$13cScriptObject = cWipeoutControl_cScriptObject_vtbl");
-__asm__("_vt$15cWipeoutControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cWipeoutControl$6cRider", "cWipeoutControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cWipeoutControl$13cScriptObject", "cWipeoutControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cWipeoutControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cResetControl (cRiderHandler + 0x350, 0x10 bytes): control state 9 (CS_Reset). Base cResetControlState (0x00-0x08).
 struct tResetCmd;
@@ -878,9 +879,9 @@ CHECK_OFFSET(cResetControlState, FadePercent, 0x04);
 CHECK_OFFSET(cResetControl, pad_0C, 0x0C);
 CHECK_SIZE(cResetControlState, 0x08);
 CHECK_SIZE(cResetControl, 0x10 + sizeof(cRider));
-__asm__("_vt$13cResetControl$6cRider = cResetControl_cRider_vtbl");
-__asm__("_vt$13cResetControl$13cScriptObject = cResetControl_cScriptObject_vtbl");
-__asm__("_vt$13cResetControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cResetControl$6cRider", "cResetControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cResetControl$13cScriptObject", "cResetControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cResetControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cFinishLineControl (cRiderHandler + 0x360, 0x10 bytes): control state 10 (CS_FinishLine). Base
 // cFinishLineControlState (0x00-0x04).
@@ -917,9 +918,9 @@ CHECK_OFFSET(cFinishLineControlState, FinishState, 0x00);
 CHECK_OFFSET(cFinishLineControl, pad_08, 0x08);
 CHECK_SIZE(cFinishLineControlState, 0x04);
 CHECK_SIZE(cFinishLineControl, 0x10 + sizeof(cRider));
-__asm__("_vt$18cFinishLineControl$6cRider = cFinishLineControl_cRider_vtbl");
-__asm__("_vt$18cFinishLineControl$13cScriptObject = cFinishLineControl_cScriptObject_vtbl");
-__asm__("_vt$18cFinishLineControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cFinishLineControl$6cRider", "cFinishLineControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cFinishLineControl$13cScriptObject", "cFinishLineControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cFinishLineControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cHandplantControl (cRiderHandler + 0x370, 0x20 bytes): control state 11 (CS_Handplant). Base cHandplantControlState
 // (0x00-0x14; On Tour 0x10 with byte bools).
@@ -967,9 +968,9 @@ CHECK_OFFSET(cHandplantControlState, HandplantType, 0x10);
 CHECK_OFFSET(cHandplantControl, pad_18, 0x18);
 CHECK_SIZE(cHandplantControlState, 0x14);
 CHECK_SIZE(cHandplantControl, 0x20 + sizeof(cRider));
-__asm__("_vt$17cHandplantControl$6cRider = cHandplantControl_cRider_vtbl");
-__asm__("_vt$17cHandplantControl$13cScriptObject = cHandplantControl_cScriptObject_vtbl");
-__asm__("_vt$17cHandplantControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$17cHandplantControl$6cRider", "cHandplantControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$17cHandplantControl$13cScriptObject", "cHandplantControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$17cHandplantControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // One entry of the handplant anim table kHandplantAnim (On Tour struct tHandplantAnimInfo, size 0x8). Retail's table
 // is [7][2] (0x70 bytes of .rodata), indexed [the rider's HandplantMode][HandplantType] (mode * 0x10 + type * 8);
@@ -1018,9 +1019,9 @@ CHECK_OFFSET(cUberGrindControlState, CurrentGrind, 0x04);
 CHECK_OFFSET(cUberGrindControl, pad_0C, 0x0C);
 CHECK_SIZE(cUberGrindControlState, 0x08);
 CHECK_SIZE(cUberGrindControl, 0x10 + sizeof(cRider));
-__asm__("_vt$17cUberGrindControl$6cRider = cUberGrindControl_cRider_vtbl");
-__asm__("_vt$17cUberGrindControl$13cScriptObject = cUberGrindControl_cScriptObject_vtbl");
-__asm__("_vt$17cUberGrindControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$17cUberGrindControl$6cRider", "cUberGrindControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$17cUberGrindControl$13cScriptObject", "cUberGrindControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$17cUberGrindControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cVoidControl (cRiderHandler + 0x3A0, 0x10 bytes): control state 13 (CS_Void). No state base.
 class cVoidControl : virtual public cRider {
@@ -1035,9 +1036,9 @@ public:
 
 CHECK_OFFSET(cVoidControl, pad_04, 0x04);
 CHECK_SIZE(cVoidControl, 0x10 + sizeof(cRider));
-__asm__("_vt$12cVoidControl$6cRider = cVoidControl_cRider_vtbl");
-__asm__("_vt$12cVoidControl$13cScriptObject = cVoidControl_cScriptObject_vtbl");
-__asm__("_vt$12cVoidControl$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cVoidControl$6cRider", "cVoidControl_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cVoidControl$13cScriptObject", "cVoidControl_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cVoidControl$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // One board-wake ribbon vertex (On Tour struct tBoardWakeVertex, 0x20: a, r, g, b bytes, u, v, p). Retail's is 0x30 and
 // laid out like tBxVertex (render/2drender.h): [U] cPS2GraphicsMan_sendWakeRibbon (under cPS2GraphicsMan_RenderBoardWake) copies each
@@ -1163,9 +1164,9 @@ CHECK_OFFSET(cBoardWakeFX, mWakeLineSegs, 0xB4);
 CHECK_OFFSET(cBoardWakeFX, mWakeMaxNumLines, 0xB8);
 CHECK_OFFSET(cBoardWakeFX, mWakeLife, 0xBC);
 CHECK_SIZE(cBoardWakeFX, 0xC0 + sizeof(cRider));
-__asm__("_vt$12cBoardWakeFX$6cRider = cBoardWakeFX_cRider_vtbl");
-__asm__("_vt$12cBoardWakeFX$13cScriptObject = cBoardWakeFX_cScriptObject_vtbl");
-__asm__("_vt$12cBoardWakeFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cBoardWakeFX$6cRider", "cBoardWakeFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cBoardWakeFX$13cScriptObject", "cBoardWakeFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cBoardWakeFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cBoardSparkFX (cRiderHandler + 0x470, 0xB0 bytes): FX part; ctor cBoardSparkFX_cBoardSparkFX (in charge: cRider at
 // this + 0xB0); vtable cBoardSparkFX$6cRider cBoardSparkFX_cRider_vtbl.
@@ -1225,9 +1226,9 @@ CHECK_OFFSET(cBoardSparkFX, mSparkDrawState, 0x7C);
 CHECK_OFFSET(cBoardSparkFX, mSparkFlashDrawState, 0x90);
 CHECK_OFFSET(cBoardSparkFX, pad_A4, 0xA4);
 CHECK_SIZE(cBoardSparkFX, 0xB0 + sizeof(cRider));
-__asm__("_vt$13cBoardSparkFX$6cRider = cBoardSparkFX_cRider_vtbl");
-__asm__("_vt$13cBoardSparkFX$13cScriptObject = cBoardSparkFX_cScriptObject_vtbl");
-__asm__("_vt$13cBoardSparkFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cBoardSparkFX$6cRider", "cBoardSparkFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cBoardSparkFX$13cScriptObject", "cBoardSparkFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cBoardSparkFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cBoardTrailFX (cRiderHandler + 0x520, 0xF0 bytes): FX part; ctor cBoardTrailFX_initialize (in charge: cRider at this
 // + 0xF0); vtable cBoardTrailFX$6cRider cBoardTrailFX_cRider_vtbl.
@@ -1299,9 +1300,9 @@ CHECK_OFFSET(cBoardTrailFX, LastSide, 0xD0);
 CHECK_OFFSET(cBoardTrailFX, DelaySampling, 0xE0);
 CHECK_OFFSET(cBoardTrailFX, unk_0E4, 0xE4);
 CHECK_SIZE(cBoardTrailFX, 0xF0 + sizeof(cRider));
-__asm__("_vt$13cBoardTrailFX$6cRider = cBoardTrailFX_cRider_vtbl");
-__asm__("_vt$13cBoardTrailFX$13cScriptObject = cBoardTrailFX_cScriptObject_vtbl");
-__asm__("_vt$13cBoardTrailFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cBoardTrailFX$6cRider", "cBoardTrailFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cBoardTrailFX$13cScriptObject", "cBoardTrailFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cBoardTrailFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cSpeedBoostFX (cRiderHandler + 0x610, 0x3B0 bytes): FX part; ctor cSpeedBoostFX_cSpeedBoostFX (in charge: cRider at
 // this + 0x3B0); vtable cSpeedBoostFX$6cRider cSpeedBoostFX_cRider_vtbl.
@@ -1395,9 +1396,9 @@ CHECK_OFFSET(cSpeedBoostFX, mMaxStreamerSegments, 0x3A4);
 CHECK_OFFSET(cSpeedBoostFX, mWasInAir, 0x3A8);
 CHECK_OFFSET(cSpeedBoostFX, mStreamBuf, 0x3AC);
 CHECK_SIZE(cSpeedBoostFX, 0x3B0 + sizeof(cRider));
-__asm__("_vt$13cSpeedBoostFX$6cRider = cSpeedBoostFX_cRider_vtbl");
-__asm__("_vt$13cSpeedBoostFX$13cScriptObject = cSpeedBoostFX_cScriptObject_vtbl");
-__asm__("_vt$13cSpeedBoostFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$6cRider", "cSpeedBoostFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$13cScriptObject", "cSpeedBoostFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cSpeedBoostFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cTrickBoostFX (cRiderHandler + 0x9C0, 0x110 bytes): FX part; ctor cTrickBoostFX_cTrickBoostFX (in charge: cRider at this + 0x110);
 // vtable cTrickBoostFX$6cRider cTrickBoostFX_cRider_vtbl.
@@ -1438,9 +1439,9 @@ CHECK_OFFSET(cTrickBoostFX, mConnectVertLeft, 0x0E0);
 CHECK_OFFSET(cTrickBoostFX, mConnectVertRight, 0x0F0);
 CHECK_OFFSET(cTrickBoostFX, unk_100, 0x100);
 CHECK_SIZE(cTrickBoostFX, 0x110 + sizeof(cRider));
-__asm__("_vt$13cTrickBoostFX$6cRider = cTrickBoostFX_cRider_vtbl");
-__asm__("_vt$13cTrickBoostFX$13cScriptObject = cTrickBoostFX_cScriptObject_vtbl");
-__asm__("_vt$13cTrickBoostFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cTrickBoostFX$6cRider", "cTrickBoostFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cTrickBoostFX$13cScriptObject", "cTrickBoostFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cTrickBoostFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cAirStreamerFX (cRiderHandler + 0xAD0, 0x20 bytes): FX part; ctor cAirStreamerFX_cAirStreamerFX (in charge: cRider
 // at this + 0x20); vtable cAirStreamerFX$6cRider cAirStreamerFX_cRider_vtbl.
@@ -1488,9 +1489,9 @@ CHECK_OFFSET(cAirStreamerFX, mVOffset, 0x10);
 CHECK_OFFSET(cAirStreamerFX, mMaxStreamerSegments, 0x14);
 CHECK_OFFSET(cAirStreamerFX, pad_18, 0x18);
 CHECK_SIZE(cAirStreamerFX, 0x20 + sizeof(cRider));
-__asm__("_vt$14cAirStreamerFX$6cRider = cAirStreamerFX_cRider_vtbl");
-__asm__("_vt$14cAirStreamerFX$13cScriptObject = cAirStreamerFX_cScriptObject_vtbl");
-__asm__("_vt$14cAirStreamerFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$6cRider", "cAirStreamerFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$13cScriptObject", "cAirStreamerFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cAirStreamerFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cAngerFX (cRiderHandler + 0xAF0, 0x10 bytes): FX part; ctor cAngerFX_cAngerFX (in charge: cRider at this + 0x10);
 // vtable cAngerFX$6cRider cAngerFX_cRider_vtbl.
@@ -1511,9 +1512,9 @@ public:
 
 CHECK_OFFSET(cAngerFX, unk_004, 0x04);
 CHECK_SIZE(cAngerFX, 0x10 + sizeof(cRider));
-__asm__("_vt$8cAngerFX$6cRider = cAngerFX_cRider_vtbl");
-__asm__("_vt$8cAngerFX$13cScriptObject = cAngerFX_cScriptObject_vtbl");
-__asm__("_vt$8cAngerFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$6cRider", "cAngerFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$13cScriptObject", "cAngerFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cAngerFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cPlayerIndicatorFX (cRiderHandler + 0xB00, 0x40 bytes): FX part; ctor cPlayerIndicatorFX_cPlayerIndicatorFX (in charge: cRider at this +
 // 0x40); vtable cPlayerIndicatorFX$6cRider cPlayerIndicatorFX_cRider_vtbl.
@@ -1545,9 +1546,9 @@ CHECK_OFFSET(cPlayerIndicatorFX, MaxColor, 0x18);
 CHECK_OFFSET(cPlayerIndicatorFX, CurColor, 0x28);
 CHECK_OFFSET(cPlayerIndicatorFX, unk_038, 0x38);
 CHECK_SIZE(cPlayerIndicatorFX, 0x40 + sizeof(cRider));
-__asm__("_vt$18cPlayerIndicatorFX$6cRider = cPlayerIndicatorFX_cRider_vtbl");
-__asm__("_vt$18cPlayerIndicatorFX$13cScriptObject = cPlayerIndicatorFX_cScriptObject_vtbl");
-__asm__("_vt$18cPlayerIndicatorFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cPlayerIndicatorFX$6cRider", "cPlayerIndicatorFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cPlayerIndicatorFX$13cScriptObject", "cPlayerIndicatorFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$18cPlayerIndicatorFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cDynamicSprayFX (cRiderHandler + 0xB40, 0x130 bytes): FX part; ctor cDynamicSprayFX_cDynamicSprayFX (in charge: cRider at this +
 // 0x130); vtable cDynamicSprayFX$6cRider cDynamicSprayFX_cRider_vtbl.
@@ -1709,9 +1710,9 @@ CHECK_OFFSET(cDynamicSprayFX, mIsPlayer, 0x124);
 CHECK_OFFSET(cDynamicSprayFX, mLOD, 0x128);
 CHECK_OFFSET(cDynamicSprayFX, mLeanSide, 0x12C);
 CHECK_SIZE(cDynamicSprayFX, 0x130 + sizeof(cRider));
-__asm__("_vt$15cDynamicSprayFX$6cRider = cDynamicSprayFX_cRider_vtbl");
-__asm__("_vt$15cDynamicSprayFX$13cScriptObject = cDynamicSprayFX_cScriptObject_vtbl");
-__asm__("_vt$15cDynamicSprayFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cDynamicSprayFX$6cRider", "cDynamicSprayFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cDynamicSprayFX$13cScriptObject", "cDynamicSprayFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cDynamicSprayFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cPunchFX (cRiderHandler + 0xC70, 0xB0 bytes): FX part; ctor cPunchFX_cPunchFX (in charge: cRider at this + 0xB0); vtable
 // _vt$8cPunchFX$6cRider cPunchFX_cRider_vtbl.
@@ -1743,9 +1744,9 @@ CHECK_OFFSET(cPunchFX, mSpriteColour, 0x50);
 CHECK_OFFSET(cPunchFX, mSpriteSize, 0x90);
 CHECK_OFFSET(cPunchFX, mActive, 0xA0);
 CHECK_SIZE(cPunchFX, 0xB0 + sizeof(cRider));
-__asm__("_vt$8cPunchFX$6cRider = cPunchFX_cRider_vtbl");
-__asm__("_vt$8cPunchFX$13cScriptObject = cPunchFX_cScriptObject_vtbl");
-__asm__("_vt$8cPunchFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$8cPunchFX$6cRider", "cPunchFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cPunchFX$13cScriptObject", "cPunchFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cPunchFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 // cCheatFX (cRiderHandler + 0xD20, 0x10 bytes): FX part, new in retail (no preview vtable); [O] On Tour's last
 // cRiderHandler base. ctor cCheatFX::cCheatFX (in charge: cRider at this + 0x10), vtables cCheatFX_cScriptObject_vtbl/cCheatFX_cRider_vtbl.
@@ -1781,9 +1782,9 @@ public:
 CHECK_OFFSET(cCheatFX, m_cheatState, 0x04);
 CHECK_OFFSET(cCheatFX, pad_08, 0x08);
 CHECK_SIZE(cCheatFX, 0x10 + sizeof(cRider));
-__asm__("_vt$8cCheatFX$6cRider = cCheatFX_cRider_vtbl");
-__asm__("_vt$8cCheatFX$13cScriptObject = cCheatFX_cScriptObject_vtbl");
-__asm__("_vt$8cCheatFX$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$8cCheatFX$6cRider", "cCheatFX_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cCheatFX$13cScriptObject", "cCheatFX_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cCheatFX$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 struct cBxReplayFrame;
 
@@ -1855,9 +1856,9 @@ public:
 CHECK_OFFSET(cRiderHandler, MotionState, 0xDE0);
 CHECK_OFFSET(cRiderHandler, ControlState, 0xDE4);
 CHECK_SIZE(cRiderHandler, 0xDF0 + sizeof(cRider));
-__asm__("_vt$13cRiderHandler = cRiderHandler_vtbl");
-__asm__("_vt$13cRiderHandler$6cRider = cRiderHandler_cRider_vtbl");
-__asm__("_vt$13cRiderHandler$13cScriptObject = cRiderHandler_cScriptObject_vtbl");
-__asm__("_vt$13cRiderHandler$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler", "cRiderHandler_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$6cRider", "cRiderHandler_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$13cScriptObject", "cRiderHandler_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cRiderHandler$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 #endif /* AI_RIDERHANDLER_H */

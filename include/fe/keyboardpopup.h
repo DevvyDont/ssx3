@@ -21,6 +21,7 @@
 // t3Vector.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/bxstring.h"
 #include "bx/math3d.h"
 #include "ui/uistate.h"
@@ -256,6 +257,6 @@ CHECK_OFFSET(cKeyboardPopup, mbReferEventsToParent, 0x438);
 CHECK_OFFSET(cKeyboardPopup, meType, 0x43C);
 CHECK_OFFSET(cKeyboardPopup, mbCallParentsUpdate, 0x440);
 CHECK_SIZE(cKeyboardPopup, 0x444);
-__asm__("_vt$14cKeyboardPopup = cKeyboardPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cKeyboardPopup", "cKeyboardPopup_vtbl")
 
 #endif /* FE_KEYBOARDPOPUP_H */

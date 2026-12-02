@@ -27,6 +27,7 @@
 //                mList at 0xB4-0xD0). getRootGroup returns &mRootGroup; isVisible/setVisible are bit 6 of 0x54.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uigroup.h"
 #include "util/list.h"
 
@@ -121,7 +122,7 @@ CHECK_OFFSET(cUIScreen, mppObjectList, 0x03C);
 CHECK_OFFSET(cUIScreen, mRootGroup, 0x040);
 CHECK_OFFSET(cUIScreen, mpState, 0x0D0);
 CHECK_SIZE(cUIScreen, 0xD4);
-__asm__("_vt$9cUIScreen = cUIScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cUIScreen", "cUIScreen_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -187,6 +188,6 @@ CHECK_OFFSET(cUIThread, mLastFrameNumber, 0x00E);
 CHECK_OFFSET(cUIThread, mStopFrameNumber, 0x010);
 CHECK_OFFSET(cUIThread, mFrameIncrement, 0x012);
 CHECK_SIZE(cUIThread, 0x14);
-__asm__("_vt$9cUIThread = cUIThread_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cUIThread", "cUIThread_vtbl")
 
 #endif /* UI_UISCREEN_H */

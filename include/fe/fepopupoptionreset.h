@@ -23,6 +23,7 @@
 // named above and the asm); [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -52,6 +53,6 @@ struct cFEPopupOptionReset : public cUIState {
 CHECK_OFFSET(cFEPopupOptionReset, mAccept, 0x048);
 CHECK_OFFSET(cFEPopupOptionReset, unk_049, 0x049);
 CHECK_SIZE(cFEPopupOptionReset, 0x4C);
-__asm__("_vt$19cFEPopupOptionReset = cFEPopupOptionReset_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEPopupOptionReset", "cFEPopupOptionReset_vtbl")
 
 #endif /* FE_FEPOPUPOPTIONRESET_H */

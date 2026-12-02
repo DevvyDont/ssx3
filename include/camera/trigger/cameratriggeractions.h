@@ -28,6 +28,7 @@
 // No [P]: no paired preview method reads a field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"     // t3Vector
 
 struct cCTBoundObj;
@@ -79,7 +80,7 @@ struct cCTAction {
 
 CHECK_OFFSET(cCTAction, Type, 0x00);
 CHECK_SIZE(cCTAction, 0x8);
-__asm__("_vt$9cCTAction = cCTAction_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$9cCTAction", "cCTAction_vtbl")
 
 // cCTActionSwitchCam (retail and On Tour 0x10): base cCTAction. Switches the chase camera.
 // [R] get_camaction: cMemMan_alloc(0x10, "Camera Switch Action"), Type 0; [U] get_cCTActionSwitchCam stores Type 0 and
@@ -129,7 +130,7 @@ CHECK_OFFSET(cCTActionBoundedCam, LeadDistance, 0x20);
 CHECK_OFFSET(cCTActionBoundedCam, TargetType, 0x24);
 CHECK_OFFSET(cCTActionBoundedCam, TargetPoint, 0x28);
 CHECK_SIZE(cCTActionBoundedCam, 0x34);
-__asm__("_vt$19cCTActionBoundedCam = cCTActionBoundedCam_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$19cCTActionBoundedCam", "cCTActionBoundedCam_vtbl")
 
 // cCTActionSpline (retail and On Tour 0x20): base cCTAction. A camera that runs along a 4-point spline.
 struct cCTActionSpline : cCTAction {
@@ -155,6 +156,6 @@ CHECK_OFFSET(cCTActionSpline, LeadDistance, 0x14);
 CHECK_OFFSET(cCTActionSpline, Time, 0x18);
 CHECK_OFFSET(cCTActionSpline, HeightOffset, 0x1C);
 CHECK_SIZE(cCTActionSpline, 0x20);
-__asm__("_vt$15cCTActionSpline = cCTActionSpline_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cCTActionSpline", "cCTActionSpline_vtbl")
 
 #endif /* CAMERA_TRIGGER_CAMERATRIGGERACTIONS_H */

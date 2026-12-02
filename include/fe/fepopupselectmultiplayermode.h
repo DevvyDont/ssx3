@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -38,6 +39,6 @@ struct cFEPopupSelectMultiplayerMode : public cUIState {
 CHECK_OFFSET(cFEPopupSelectMultiplayerMode, mMultiMode, 0x048);
 CHECK_SIZE(cFEPopupSelectMultiplayerMode, 0x4C);
 // g++'s name for the retail vtable
-__asm__("_vt$29cFEPopupSelectMultiplayerMode = cFEPopupSelectMultiplayerMode_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$29cFEPopupSelectMultiplayerMode", "cFEPopupSelectMultiplayerMode_vtbl")
 
 #endif

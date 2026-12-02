@@ -32,6 +32,7 @@
 // (No preview evidence: layout_xlate finds no paired cFEStateNetHelpPopup methods.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -115,6 +116,6 @@ CHECK_OFFSET(cFEStateNetHelpPopup, mpOptions, 0x0B4);
 CHECK_OFFSET(cFEStateNetHelpPopup, mpObject, 0x0D0);
 CHECK_OFFSET(cFEStateNetHelpPopup, unk_0F4, 0x0F4);
 CHECK_SIZE(cFEStateNetHelpPopup, 0x140);
-__asm__("_vt$20cFEStateNetHelpPopup = cFEStateNetHelpPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cFEStateNetHelpPopup", "cFEStateNetHelpPopup_vtbl")
 
 #endif /* FE_FESTATENETHELPPOPUP_H */

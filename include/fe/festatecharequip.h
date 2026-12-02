@@ -31,6 +31,7 @@
 //   [O] SSX On Tour's DWARF (class cFEStateCharEquip, cUIState, cListNode): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "util/list.h"
@@ -254,6 +255,6 @@ CHECK_OFFSET(cFEStateCharEquip, mCameraState, 0xAE0);
 CHECK_OFFSET(cFEStateCharEquip, mCanSwitchMode, 0xAE4);
 CHECK_OFFSET(cFEStateCharEquip, unk_AE8, 0xAE8);
 CHECK_SIZE(cFEStateCharEquip, 0xAF0);
-__asm__("_vt$17cFEStateCharEquip = cFEStateCharEquip_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEStateCharEquip", "cFEStateCharEquip_vtbl")
 
 #endif /* FE_FESTATECHAREQUIP_H */

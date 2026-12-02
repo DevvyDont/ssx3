@@ -32,6 +32,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cBoostNodeState, tMakeBoostData).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/instancenode.h"
 #include "bx/math3d.h"
@@ -127,7 +128,7 @@ CHECK_OFFSET(cBoostNode, Time, 0x3C);
 CHECK_OFFSET(cBoostNode, Type, 0x40);
 CHECK_OFFSET(cBoostNode, unk_044, 0x44);
 CHECK_SIZE(cBoostNode, 0x50);
-__asm__("_vt$10cBoostNode = cBoostNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cBoostNode", "cBoostNode_vtbl")
 
 // cBoostNodeState (On Tour, 0x30): the boost state cBoostNode carries at +0x20 (Boost .. Type above, written out
 // inline there); cBoostNode_applyBoost reads it as one (view sParams_341818, inside sSph_341818 at 0x20).

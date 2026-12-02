@@ -29,6 +29,7 @@
 // t2Vector (2 floats) is written as a float array, as in render/font.h.
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/instancenode.h"
 #include "bx/math3d.h"
@@ -104,6 +105,6 @@ CHECK_OFFSET(cConveyorNode, Rotate, 0x20);
 CHECK_OFFSET(cConveyorNode, UVScroll, 0x38);
 CHECK_OFFSET(cConveyorNode, UV, 0x40);
 CHECK_SIZE(cConveyorNode, 0x48);
-__asm__("_vt$13cConveyorNode = cConveyorNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cConveyorNode", "cConveyorNode_vtbl")
 
 #endif /* OBJECT_CONVEYORNODE_H */

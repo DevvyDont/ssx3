@@ -31,6 +31,7 @@
 //   [O] SSX On Tour's DWARF (class cFEStateVideoPlayer, cUIState, cListNode): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "movie/movieplayer.h"
@@ -98,6 +99,6 @@ CHECK_OFFSET(cFEStateVideoPlayer, mUpdatedOnce, 0x274);
 CHECK_OFFSET(cFEStateVideoPlayer, mRenderOnce, 0x278);
 CHECK_OFFSET(cFEStateVideoPlayer, mStopPending, 0x27C);
 CHECK_SIZE(cFEStateVideoPlayer, 0x280);
-__asm__("_vt$19cFEStateVideoPlayer = cFEStateVideoPlayer_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateVideoPlayer", "cFEStateVideoPlayer_vtbl")
 
 #endif /* FE_FESTATEVIDEOPLAYER_H */

@@ -22,6 +22,7 @@
 // named above and the asm); [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -52,6 +53,6 @@ struct cFEStateSelectMultiplayerMode : public cFEState {
 
 CHECK_SIZE(cFEStateSelectMultiplayerMode, 0x48);
 // g++'s name for the retail vtable
-__asm__("_vt$29cFEStateSelectMultiplayerMode = cFEStateSelectMultiplayerMode_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$29cFEStateSelectMultiplayerMode", "cFEStateSelectMultiplayerMode_vtbl")
 
 #endif /* FE_FESTATESELECTMP_H */

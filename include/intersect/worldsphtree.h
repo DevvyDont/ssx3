@@ -24,6 +24,7 @@
 // 0x50/0x60/0x68).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"
 #include "intersect/worldinttypes.h"
@@ -66,7 +67,7 @@ struct cWorldSphTree : cWorldIntersectType {
         __asm__("cWorldSphTree_IsInBoxTransformed");
 };
 
-__asm__("_vt$13cWorldSphTree = cWorldSphTree_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cWorldSphTree", "cWorldSphTree_vtbl")
 
 CHECK_OFFSET(cWorldSphTree, st, 0x060);
 CHECK_OFFSET(cWorldSphTree, origSt, 0x064);

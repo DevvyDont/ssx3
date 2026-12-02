@@ -14,6 +14,7 @@
 // table).
 
 #include "layout.h"
+#include "vtable.h"
 #include "fe/festatelogin.h"
 
 struct cFEStateRelogin : public cFEStateLogin {
@@ -31,6 +32,6 @@ struct cFEStateRelogin : public cFEStateLogin {
 
 CHECK_SIZE(cFEStateRelogin, 0x6D4);
 
-__asm__("_vt$15cFEStateRelogin = cFEStateRelogin_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cFEStateRelogin", "cFEStateRelogin_vtbl")
 
 #endif /* FE_FESTATERELOGIN_H */

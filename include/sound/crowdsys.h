@@ -24,6 +24,7 @@
 // On Tour has no crowd sound system: no [O] evidence. Struct names other than cCrowdSys / cCrowdInstance are ours.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "sound/midisys.h"   // the base
 
@@ -219,10 +220,12 @@ CHECK_OFFSET(cCrowdSys, mNumInstances, 0x014);
 CHECK_OFFSET(cCrowdSys, mpCrowdInstances, 0x018);
 CHECK_OFFSET(cCrowdSys, mCrowdData, 0x01C);
 CHECK_SIZE(cCrowdSys, 0x118 + sizeof(cBankManager));
-__asm__("_vt$9cCrowdSys = cCrowdSys_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$9cCrowdSys$9cSoundSys = cCrowdSys_cSoundSys_vtbl");          // the cSoundSys-in-cCrowdSys vtable
-__asm__("_vt$9cCrowdSys$12cBankManager = cCrowdSys_cBankManager_vtbl");   // the cBankManager-in-cCrowdSys vtable
-__asm__("_vt$9cCrowdSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$9cCrowdSys", "cCrowdSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cCrowdSys$9cSoundSys", "cCrowdSys_cSoundSys_vtbl")   // the cSoundSys-in-cCrowdSys vtable
+// the cBankManager-in-cCrowdSys vtable
+RETAIL_VTABLE_ALIAS("_vt$9cCrowdSys$12cBankManager", "cCrowdSys_cBankManager_vtbl")
+// retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$9cCrowdSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The crowd system: cCrowdSys_cCrowdSys stores itself here, _$_9cCrowdSys clears it. EA name gpCrowdSys (preview assert
 // "gpCrowdSys" on the same gp-relative global; candidate for a symbol_addrs rename gpCrowdSys -> gpCrowdSys).

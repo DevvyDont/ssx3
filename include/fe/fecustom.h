@@ -25,6 +25,7 @@
 //   [O] SSX On Tour's DWARF (class cFECustom, cUICustomInterface): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uiengine.h"
 #include "bx/memman.h"
 
@@ -62,6 +63,6 @@ CHECK_OFFSET(cFECustom, unk_00A, 0x00A);
 CHECK_OFFSET(cFECustom, mProfileLaunchScreen, 0x00C);
 CHECK_OFFSET(cFECustom, mpTransitionState, 0x010);
 CHECK_SIZE(cFECustom, 0x14);
-__asm__("_vt$9cFECustom = cFECustom_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cFECustom", "cFECustom_vtbl")
 
 #endif /* FE_FECUSTOM_H */

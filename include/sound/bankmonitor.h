@@ -47,6 +47,7 @@
 // On Tour's tail padding.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "ealib/snd.h"
 #include "sound/soundsys.h"     // cSndPlayOpts's virtual base
@@ -374,7 +375,8 @@ CHECK_OFFSET(cSndPlayOpts, mInst, 0x01C);
 CHECK_OFFSET(cSndPlayOpts, mCallback, 0x040);
 CHECK_OFFSET(cSndPlayOpts, mTwoPlayerSide, 0x084);
 CHECK_SIZE(cSndPlayOpts, 0x88 + sizeof(cSoundSys));
-__asm__("_vt$12cSndPlayOpts$9cSoundSys = cSndPlayOpts_cSoundSys_vtbl");   // the cSoundSys-in-cSndPlayOpts vtable
+// the cSoundSys-in-cSndPlayOpts vtable
+RETAIL_VTABLE_ALIAS("_vt$12cSndPlayOpts$9cSoundSys", "cSndPlayOpts_cSoundSys_vtbl")
 
 struct cMonitor : cSndPlayOpts {
     // 0x000 .. 0x087: cSndPlayOpts (its virtual-base pointer to cSoundSys is this + 0x8DC in a complete cMonitor)
@@ -479,7 +481,7 @@ CHECK_OFFSET(cMonitor, mReEntryCheck, 0x090);
 CHECK_OFFSET(cMonitor, mPaused, 0x094);
 CHECK_OFFSET(cMonitor, mMonitorInstance, 0x098);
 CHECK_SIZE(cMonitor, 0x8DC + sizeof(cSoundSys));
-__asm__("_vt$8cMonitor = cMonitor_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cMonitor", "cMonitor_vtbl")
 
 CHECK_OFFSET(cBankMonitor, mReEntry, 0x8DC);
 CHECK_OFFSET(cBankMonitor, mDopplerEnable, 0x8E0);
@@ -490,8 +492,9 @@ CHECK_SIZE(cBankMonitor, 0x8F0 + sizeof(cSoundSys));
 // cMonitor's vptr in a cMonitor / cBankMonitor (g++ 2.95 puts it after cMonitor's own fields), for the hand vtable
 // calls that keep their C form: they read the table through VPTR_AT(monitor, BANKMONITOR_VPTR).
 #define BANKMONITOR_VPTR 0x8D8
-__asm__("_vt$12cBankMonitor = cBankMonitor_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$12cBankMonitor$9cSoundSys = cBankMonitor_cSoundSys_vtbl");   // the cSoundSys-in-cBankMonitor vtable
+RETAIL_VTABLE_ALIAS("_vt$12cBankMonitor", "cBankMonitor_vtbl")
+// the cSoundSys-in-cBankMonitor vtable
+RETAIL_VTABLE_ALIAS("_vt$12cBankMonitor$9cSoundSys", "cBankMonitor_cSoundSys_vtbl")
 
 // The sound monitor (On Tour: static cMonitor* gMonitor): cMonitor_cMonitor stores itself here, _$_8cMonitor
 // clears it.

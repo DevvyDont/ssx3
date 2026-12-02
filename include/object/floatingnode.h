@@ -13,6 +13,7 @@
 // in order, each On Tour offset + 4) + AnimMats + Info. getNodeState (0x361768) returns +0x2C, the state.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/movenode.h"
 #include "world/worldview.h"
 #include "bx/math3d.h"
@@ -120,7 +121,7 @@ CHECK_OFFSET(cFloatingNode, TY, 0x70);
 CHECK_OFFSET(cFloatingNode, AnimMats, 0x74);
 CHECK_OFFSET(cFloatingNode, Info, 0x78);
 CHECK_SIZE(cFloatingNode, 0x7C);
-__asm__("_vt$13cFloatingNode = cFloatingNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFloatingNode", "cFloatingNode_vtbl")
 
 // cFloatingNodeState (On Tour, 0x48): the spring state cFloatingNode carries at +0x2C (ZSpring .. TY above, written
 // out inline there). The tilt helpers take &self->ZSpring as one (views sFloatTilt_34F930 / sFloatTilt_F120:

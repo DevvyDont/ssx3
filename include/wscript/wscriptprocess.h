@@ -19,6 +19,7 @@
 // The vtable pointers are g++ 2.95's, after the members.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cWScriptMan;
@@ -83,7 +84,7 @@ CHECK_OFFSET(cWScriptTask, TaskId, 0x04);
 CHECK_OFFSET(cWScriptTask, EventScriptCode, 0x14);
 CHECK_OFFSET(cWScriptTask, Process, 0x3C);
 CHECK_SIZE(cWScriptTask, 0x44);
-__asm__("_vt$12cWScriptTask = cWScriptTask_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cWScriptTask", "cWScriptTask_vtbl")
 
 struct cBxReplayFrame;
 struct tTrickNameDef;
@@ -157,6 +158,6 @@ CHECK_OFFSET(cWScriptProcess, SectionId, 0x24);
 CHECK_OFFSET(cWScriptProcess, ProcessScriptCode, 0x28);
 CHECK_OFFSET(cWScriptProcess, EventScriptCode, 0x34);
 CHECK_SIZE(cWScriptProcess, 0x60);
-__asm__("_vt$15cWScriptProcess = cWScriptProcess_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cWScriptProcess", "cWScriptProcess_vtbl")
 
 #endif

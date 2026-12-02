@@ -26,6 +26,7 @@
 //   [U] how the retail STREAM_* methods use the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "sound/bankmanager.h"   // the virtual base
 
 struct cStreamInstance;
@@ -82,8 +83,10 @@ struct cStreamSys : virtual cBankManager {
 CHECK_OFFSET(cStreamSys, mNumStreams, 0x004);
 CHECK_OFFSET(cStreamSys, mStreamInstance, 0x008);
 CHECK_SIZE(cStreamSys, 0xC + sizeof(cBankManager));
-__asm__("_vt$10cStreamSys$9cSoundSys = cStreamSys_cSoundSys_vtbl");          // the cSoundSys-in-cStreamSys vtable
-__asm__("_vt$10cStreamSys$12cBankManager = cStreamSys_cBankManager_vtbl");   // the cBankManager-in-cStreamSys vtable
-__asm__("_vt$10cStreamSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$10cStreamSys$9cSoundSys", "cStreamSys_cSoundSys_vtbl")   // the cSoundSys-in-cStreamSys vtable
+// the cBankManager-in-cStreamSys vtable
+RETAIL_VTABLE_ALIAS("_vt$10cStreamSys$12cBankManager", "cStreamSys_cBankManager_vtbl")
+// retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$10cStreamSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 #endif /* SOUND_STREAMSYS_H */

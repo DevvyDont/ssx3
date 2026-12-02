@@ -34,6 +34,7 @@
 //       cSpringRailNode).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/flexrailnode.h"
 #include "bx/math3d.h"
@@ -159,6 +160,6 @@ CHECK_OFFSET(cSpringRailNode, unk_06C, 0x06C);
 CHECK_OFFSET(cSpringRailNode, Nodes, 0x070);
 CHECK_OFFSET(cSpringRailNode, unk_074, 0x074);
 CHECK_SIZE(cSpringRailNode, 0x080);
-__asm__("_vt$15cSpringRailNode = cSpringRailNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cSpringRailNode", "cSpringRailNode_vtbl")
 
 #endif /* OBJECT_SPRINGRAILNODE_H */

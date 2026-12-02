@@ -29,6 +29,7 @@
 // tools/layout_xlate.py pairs the dtor / Update (0xC, 0x118 unchanged; the vbase offsets 0x5558/0x571C moved).
 
 #include "layout.h"
+#include "vtable.h"
 #include "sound/crowdsys.h"
 #include "sound/musicsys.h"
 #include "sound/speechsys.h"
@@ -61,11 +62,14 @@ CHECK_SIZE(cController, 0x6210);   // 0x5728 + the virtual bases (cStreamSys 0xA
 #define CONTROLLER_SPEECHSYS_VPTR (0x5560 + SPEECHSYS_VPTR)
 // cController adds no primary-table virtual: retail stores the bases' own tables in its primary, cMusicSys and
 // cSpeechSys vptrs (cCrowdSys_vtbl, cMusicSys_vtbl, cSpeechSys_vtbl), so g++'s separate names are bound to them.
-__asm__("_vt$11cController = cCrowdSys_vtbl");
-__asm__("_vt$11cController$9cMusicSys = cMusicSys_vtbl");
-__asm__("_vt$11cController$10cSpeechSys = cSpeechSys_vtbl");
-__asm__("_vt$11cController$9cSoundSys = cController_cSoundSys_vtbl");          // the cSoundSys-in-cController vtable
-__asm__("_vt$11cController$12cBankManager = cController_cBankManager_vtbl");   // the cBankManager-in-cController vtable
-__asm__("_vt$11cController$12cBankMonitor = cController_cBankMonitor_vtbl");   // the cBankMonitor-in-cController vtable
+RETAIL_VTABLE_ALIAS("_vt$11cController", "cCrowdSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$11cController$9cMusicSys", "cMusicSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$11cController$10cSpeechSys", "cSpeechSys_vtbl")
+// the cSoundSys-in-cController vtable
+RETAIL_VTABLE_ALIAS("_vt$11cController$9cSoundSys", "cController_cSoundSys_vtbl")
+// the cBankManager-in-cController vtable
+RETAIL_VTABLE_ALIAS("_vt$11cController$12cBankManager", "cController_cBankManager_vtbl")
+// the cBankMonitor-in-cController vtable
+RETAIL_VTABLE_ALIAS("_vt$11cController$12cBankMonitor", "cController_cBankMonitor_vtbl")
 
 #endif /* SOUND_CONTROLLER_H */

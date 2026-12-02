@@ -25,6 +25,7 @@
 // _M_end_of_storage) are the vector template below.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/bxstring.h"
 #include "bx/memman.h"              // __builtin_delete (cChallenger's destructor's delete)
 #include "online/lobbyman.h"        // tLobbyStats
@@ -291,6 +292,6 @@ CHECK_OFFSET(cChallenger, miNumberAI, 0x20);
 CHECK_OFFSET(cChallenger, mbPointIcons, 0x24);
 CHECK_OFFSET(cChallenger, mStats, 0x28);
 CHECK_SIZE(cChallenger, 0x40);
-__asm__("_vt$11cChallenger = cChallenger_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cChallenger", "cChallenger_vtbl")
 
 #endif /* ONLINE_BUDDYMAN_H */

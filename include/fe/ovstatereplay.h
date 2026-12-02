@@ -22,6 +22,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -74,6 +75,6 @@ CHECK_OFFSET(cOVState_REPLAY, mMinBottom_y, 0xAC);
 CHECK_OFFSET(cOVState_REPLAY, mMaxBottom_y, 0xB0);
 CHECK_OFFSET(cOVState_REPLAY, mLoaded, 0xB4);
 CHECK_SIZE(cOVState_REPLAY, 0xB8);
-__asm__("_vt$15cOVState_REPLAY = cOVState_REPLAY_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cOVState_REPLAY", "cOVState_REPLAY_vtbl")
 
 #endif /* FE_OVSTATEREPLAY_H */

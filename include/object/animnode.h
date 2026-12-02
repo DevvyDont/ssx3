@@ -33,6 +33,7 @@
 //   [O] SSX On Tour's DWARF (cAnimNodeState, cAnimNode, cMoveNode chain).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"
 #include "object/movenode.h"
@@ -131,7 +132,7 @@ CHECK_OFFSET(cAnimNode, AnimMats, 0x44);
 CHECK_OFFSET(cAnimNode, AnimFrames, 0x48);
 CHECK_OFFSET(cAnimNode, MeshVelocity, 0x4C);
 CHECK_SIZE(cAnimNode, 0x50);
-__asm__("_vt$9cAnimNode = cAnimNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cAnimNode", "cAnimNode_vtbl")
 #define ANIMNODE_VPTR 0x20       // where cAnimNode's vptr sits: cMoveNode's, at 0x14 + 0xC
 
 #endif /* OBJECT_ANIMNODE_H */

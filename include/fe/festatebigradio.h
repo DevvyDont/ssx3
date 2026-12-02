@@ -34,6 +34,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -164,6 +165,6 @@ CHECK_OFFSET(cFEStateRequestLine, mpCheckBox, 0x204);
 CHECK_OFFSET(cFEStateRequestLine, mpEmptyBox, 0x208);
 CHECK_OFFSET(cFEStateRequestLine, mpDollarSign, 0x20C);
 CHECK_SIZE(cFEStateRequestLine, 0x210);
-__asm__("_vt$19cFEStateRequestLine = cFEStateRequestLine_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateRequestLine", "cFEStateRequestLine_vtbl")
 
 #endif /* FE_FESTATEBIGRADIO_H */

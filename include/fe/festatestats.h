@@ -24,6 +24,7 @@
 //   [O] SSX On Tour's DWARF for the cListNode/cUIState base only.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -90,7 +91,7 @@ CHECK_OFFSET(cFEStateStats, miFocusMenu, 0x6E4);
 CHECK_OFFSET(cFEStateStats, miFirstResult, 0x6E8);
 CHECK_OFFSET(cFEStateStats, mbShowTime, 0x6EC);
 CHECK_SIZE(cFEStateStats, 0x6F0);
-__asm__("_vt$13cFEStateStats = cFEStateStats_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFEStateStats", "cFEStateStats_vtbl")
 
 // One row of cFEStateStats_courseTable (29 rows of 0x10 bytes): a course of an event on the high-score screen. The
 // struct's name is ours; its members are named from [U] cFEStateStats_fillCourseList's use.

@@ -10,6 +10,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -61,7 +62,7 @@ CHECK_OFFSET(cFEStateCharSelect, mPlayerRotation, 0x060);
 CHECK_OFFSET(cFEStateCharSelect, mCharPos, 0x070);
 CHECK_OFFSET(cFEStateCharSelect, mbDraw3D, 0x080);
 CHECK_SIZE(cFEStateCharSelect, 0x90);
-__asm__("_vt$18cFEStateCharSelect = cFEStateCharSelect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cFEStateCharSelect", "cFEStateCharSelect_vtbl")
 
 // cFEStateCheatCharSelect: the cheat-character picker popup (a cFEState): six picture slots over a scrollable "6pics"
 // menu of the base character and the cheat characters the user owns for it, with the highlighted entry's name.
@@ -141,6 +142,6 @@ CHECK_OFFSET(cFEStateCheatCharSelect, mCharIDs, 0x07C);
 CHECK_OFFSET(cFEStateCheatCharSelect, mpCharElem, 0x0F4);
 CHECK_OFFSET(cFEStateCheatCharSelect, mpCharNames, 0x16C);
 CHECK_SIZE(cFEStateCheatCharSelect, 0x1E4);
-__asm__("_vt$23cFEStateCheatCharSelect = cFEStateCheatCharSelect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cFEStateCheatCharSelect", "cFEStateCheatCharSelect_vtbl")
 
 #endif

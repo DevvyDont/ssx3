@@ -20,6 +20,7 @@
 // [U] the methods.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "camera/cameraalgorithms.h"    // tPose via bx/math3d.h, cPIDFilter
 
@@ -52,7 +53,7 @@ struct cSPOKEChaseAlgorithm : public cLookAtChaseAlgorithm {
 
 CHECK_OFFSET(cSPOKEChaseAlgorithm, LastLookDir, 0x390);
 CHECK_SIZE(cSPOKEChaseAlgorithm, 0x3A0);
-__asm__("_vt$20cSPOKEChaseAlgorithm = cSPOKEChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cSPOKEChaseAlgorithm", "cSPOKEChaseAlgorithm_vtbl")
 
 // cSUPERPIPEChaseAlgorithm (0x3B0; On Tour 0x3A0). [R] cMemMan_alloc(0x3B0, "SUPERPIPE Chase Camera Algorithm") then
 // the ctor cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(this, point1, point2) (type 0x43 = CAMERA_ALGORITHM_CHASE_SUPERPIPE = 67, vtable cSUPERPIPEChaseAlgorithm_vtbl);
@@ -82,7 +83,7 @@ struct cSUPERPIPEChaseAlgorithm : public cLookAtChaseAlgorithm {
 CHECK_OFFSET(cSUPERPIPEChaseAlgorithm, Point1, 0x390);
 CHECK_OFFSET(cSUPERPIPEChaseAlgorithm, Point2, 0x3A0);
 CHECK_SIZE(cSUPERPIPEChaseAlgorithm, 0x3B0);
-__asm__("_vt$24cSUPERPIPEChaseAlgorithm = cSUPERPIPEChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cSUPERPIPEChaseAlgorithm", "cSUPERPIPEChaseAlgorithm_vtbl")
 
 // cPOST_RACE_1ChaseAlgorithm (0x3B0; On Tour 0x3A0). [R] cMemMan_alloc(0x3B0, "POST_RACE_1 Chase Camera Algorithm")
 // then the ctor cPOST_RACE_1ChaseAlgorithm_cPOST_RACE_1ChaseAlgorithm(this, target) (type 0x44 = CAMERA_ALGORITHM_CHASE_POST_RACE_1 = 68, vtable cPOST_RACE_1ChaseAlgorithm_vtbl).
@@ -112,6 +113,6 @@ CHECK_OFFSET(cPOST_RACE_1ChaseAlgorithm, StartDir, 0x390);
 CHECK_OFFSET(cPOST_RACE_1ChaseAlgorithm, AgeInFrames, 0x3A0);
 CHECK_OFFSET(cPOST_RACE_1ChaseAlgorithm, unk_3A4, 0x3A4);
 CHECK_SIZE(cPOST_RACE_1ChaseAlgorithm, 0x3B0);
-__asm__("_vt$26cPOST_RACE_1ChaseAlgorithm = cPOST_RACE_1ChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$26cPOST_RACE_1ChaseAlgorithm", "cPOST_RACE_1ChaseAlgorithm_vtbl")
 
 #endif /* CAMERA_RACE_ALLSPINCHASEALGO_H */

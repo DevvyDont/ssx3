@@ -19,6 +19,7 @@
 //       1 byte, retail's are words), used only where the fields on both sides are placed by other evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 extern "C" char* strcpy(char* dst, const char* src);
@@ -128,7 +129,7 @@ CHECK_OFFSET(cOVState, mRemovePDA, 0x54);
 CHECK_OFFSET(cOVState, mszChatBuff, 0x58);
 CHECK_OFFSET(cOVState, mOVID, 0x98);
 CHECK_SIZE(cOVState, 0x9C);
-__asm__("_vt$8cOVState = cOVState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cOVState", "cOVState_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Six overlays that have no header of their own yet (names from their retail vtables; ids from tOVStateEnum above;
@@ -146,7 +147,7 @@ struct cOVState_EMPTY : public cOVState {
 };
 
 CHECK_SIZE(cOVState_EMPTY, 0x9C);
-__asm__("_vt$14cOVState_EMPTY = cOVState_EMPTY_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cOVState_EMPTY", "cOVState_EMPTY_vtbl")
 
 // cOVState_FREESTYLE_PREEVENT: overlay id 9, the freestyle pre-event screen (onCreateScreen adds "41freestyle_pre").
 struct cOVState_FREESTYLE_PREEVENT : public cOVState {
@@ -158,7 +159,7 @@ struct cOVState_FREESTYLE_PREEVENT : public cOVState {
 };
 
 CHECK_SIZE(cOVState_FREESTYLE_PREEVENT, 0x9C);
-__asm__("_vt$27cOVState_FREESTYLE_PREEVENT = cOVState_FREESTYLE_PREEVENT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$27cOVState_FREESTYLE_PREEVENT", "cOVState_FREESTYLE_PREEVENT_vtbl")
 
 // cOVState_CHALLENGE_PREEVENT: overlay id 20, the rival / peak challenge pre-event screen ("68rival_pre").
 struct cOVState_CHALLENGE_PREEVENT : public cOVState {
@@ -173,7 +174,7 @@ struct cOVState_CHALLENGE_PREEVENT : public cOVState {
 };
 
 CHECK_SIZE(cOVState_CHALLENGE_PREEVENT, 0x9C);
-__asm__("_vt$27cOVState_CHALLENGE_PREEVENT = cOVState_CHALLENGE_PREEVENT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$27cOVState_CHALLENGE_PREEVENT", "cOVState_CHALLENGE_PREEVENT_vtbl")
 
 // cOVState_MULTI_PREEVENT: overlay id 21, the multiplayer pre-event screen (onCreateScreen adds "50multifs_pre").
 struct cOVState_MULTI_PREEVENT : public cOVState {
@@ -184,7 +185,7 @@ struct cOVState_MULTI_PREEVENT : public cOVState {
 };
 
 CHECK_SIZE(cOVState_MULTI_PREEVENT, 0x9C);
-__asm__("_vt$23cOVState_MULTI_PREEVENT = cOVState_MULTI_PREEVENT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cOVState_MULTI_PREEVENT", "cOVState_MULTI_PREEVENT_vtbl")
 
 // cOVState_PEAKCHAL_RESULTS: overlay id 22, the peak-challenge results screen ("70peakchal_results").
 struct cOVState_PEAKCHAL_RESULTS : public cOVState {
@@ -196,7 +197,7 @@ struct cOVState_PEAKCHAL_RESULTS : public cOVState {
 };
 
 CHECK_SIZE(cOVState_PEAKCHAL_RESULTS, 0x9C);
-__asm__("_vt$25cOVState_PEAKCHAL_RESULTS = cOVState_PEAKCHAL_RESULTS_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cOVState_PEAKCHAL_RESULTS", "cOVState_PEAKCHAL_RESULTS_vtbl")
 
 // cOVState_PRIVATEMESSAGE: overlay id 40, the private-message screen ("282ReadPrivateMessage").
 // [R] cOVStateManager_triggerOverlay allocates 0xE4 bytes for it. On Tour has no such overlay, so its own members are
@@ -236,6 +237,6 @@ CHECK_OFFSET(cOVState_PRIVATEMESSAGE, unk_0DC, 0x0DC);
 CHECK_OFFSET(cOVState_PRIVATEMESSAGE, mpKeyboard, 0x0E0);
 CHECK_SIZE(cOVState_PRIVATEMESSAGE, 0xE4);
 
-__asm__("_vt$23cOVState_PRIVATEMESSAGE = cOVState_PRIVATEMESSAGE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cOVState_PRIVATEMESSAGE", "cOVState_PRIVATEMESSAGE_vtbl")
 
 #endif /* FE_OVSTATE_H */

@@ -28,6 +28,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "sound/asyncsys.h" // cCircBuffer
 #include "sound/soundsys.h" // eSOUNDDEF_MODE, eSOUNDMANAGER_SETMODE
 #include "bx/math3d.h"
@@ -1103,12 +1104,14 @@ CHECK_SIZE(cSSXAudio, 0x7780);
 // does) and the hand-written ctor / dtor.
 #define SSXAUDIO_MUSICSYS_VPTR (0x118 + MUSICSYS_VPTR)
 #define SSXAUDIO_SPEECHSYS_VPTR (0x5560 + SPEECHSYS_VPTR)
-__asm__("_vt$9cSSXAudio = cSSXAudio_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$9cSSXAudio$9cMusicSys = cSSXAudio_cMusicSys_vtbl");        // the cMusicSys-in-cSSXAudio vtable
-__asm__("_vt$9cSSXAudio$10cSpeechSys = cSSXAudio_cSpeechSys_vtbl");      // the cSpeechSys-in-cSSXAudio vtable
-__asm__("_vt$9cSSXAudio$9cSoundSys = cSSXAudio_cSoundSys_vtbl");        // the cSoundSys-in-cSSXAudio vtable
-__asm__("_vt$9cSSXAudio$12cBankManager = cSSXAudio_cBankManager_vtbl");  // the cBankManager-in-cSSXAudio vtable
-__asm__("_vt$9cSSXAudio$12cBankMonitor = cSSXAudio_cBankMonitor_vtbl");  // the cBankMonitor-in-cSSXAudio vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio", "cSSXAudio_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$9cMusicSys", "cSSXAudio_cMusicSys_vtbl")   // the cMusicSys-in-cSSXAudio vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$10cSpeechSys", "cSSXAudio_cSpeechSys_vtbl")   // the cSpeechSys-in-cSSXAudio vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$9cSoundSys", "cSSXAudio_cSoundSys_vtbl")   // the cSoundSys-in-cSSXAudio vtable
+// the cBankManager-in-cSSXAudio vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$12cBankManager", "cSSXAudio_cBankManager_vtbl")
+// the cBankMonitor-in-cSSXAudio vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSSXAudio$12cBankMonitor", "cSSXAudio_cBankMonitor_vtbl")
 
 // The one audio system, created by SSXAUDIO_Init.
 extern cSSXAudio* gSSXAudio;

@@ -5272,7 +5272,7 @@ __asm__(".globl cGroundMotion__cGroundMotion\n.type cGroundMotion__cGroundMotion
 __asm__("_$_12cRiderVb_hpc = _$_6cRider\n");
 
 // PORT: cRiderVbB0_hpc's vtable is not emitted here (key function b01 elsewhere): retail cRider_cScriptObjRider_vtbl.
-__asm__("_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n");
+RETAIL_VTABLE_ALIAS("_vt$14cRiderVbB0_hpc", "cRider_cScriptObjRider_vtbl")
 
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00140D80$13cRiderVbC_hpc = cGroundMotion_cScriptObject_vtbl\n"

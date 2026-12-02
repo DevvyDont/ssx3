@@ -29,6 +29,7 @@
 //   [U] how the retail methods use the field.
 
 #include "layout.h"
+#include "vtable.h"
 
 // Where a sound bank's data lives (cAsyncSys::mMemType's entries, cBankInstance::mAllocLocation). [O] On Tour's enum
 // eSoundMemLocation, names and values (ASYNCSYS_QueueLoad's memType; the preview asserts "mMemType.Peek() ==
@@ -120,6 +121,6 @@ CHECK_OFFSET(cAsyncSys, mpBuffer, 0x1CC);
 CHECK_OFFSET(cAsyncSys, mBufferSize, 0x1D0);
 CHECK_SIZE(cAsyncSys, 0x1D8);
 
-__asm__("_vt$9cAsyncSys = cAsyncSys_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cAsyncSys", "cAsyncSys_vtbl")
 
 #endif /* SOUND_ASYNCSYS_H */

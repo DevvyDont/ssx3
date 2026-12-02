@@ -33,6 +33,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cDeadFadeNode, tMakeDeadData, tMakeDeadFadeData).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/instancenode.h"
 #include "bx/math3d.h"
@@ -116,6 +117,6 @@ CHECK_OFFSET(cDeadFadeNode, Dist, 0x30);
 CHECK_OFFSET(cDeadFadeNode, DistRate, 0x34);
 CHECK_OFFSET(cDeadFadeNode, AnimMats, 0x38);
 CHECK_SIZE(cDeadFadeNode, 0x3C);
-__asm__("_vt$13cDeadFadeNode = cDeadFadeNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cDeadFadeNode", "cDeadFadeNode_vtbl")
 
 #endif /* OBJECT_DEADFADENODE_H */

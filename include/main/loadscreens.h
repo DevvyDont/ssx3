@@ -21,6 +21,7 @@
 // (cAppModule, cFadeScreen, cLoadScreen) are inline with C copies and the leaves' are g++'s own (the labels renamed).
 
 #include "layout.h"
+#include "vtable.h"
 #include "main/fadescreen.h"
 #include "ui/uistate.h"
 
@@ -44,7 +45,7 @@ struct cInitLoadScreen : public cAppModule {
 
 CHECK_OFFSET(cInitLoadScreen, ending, 0x08);
 CHECK_SIZE(cInitLoadScreen, 0xC);
-__asm__("_vt$15cInitLoadScreen = cInitLoadScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cInitLoadScreen", "cInitLoadScreen_vtbl")
 
 struct cLoadScreen : public cFadeScreen {
     //   the vptr 0x00, FadeTimer 0x04, IsEnding 0x08: cFadeScreen's; [R] ctor = its vtable (cLoadScreen_vtbl)
@@ -60,7 +61,7 @@ struct cLoadScreen : public cFadeScreen {
 
 CHECK_OFFSET(cLoadScreen, mpUI, 0x0C);
 CHECK_SIZE(cLoadScreen, 0x10);
-__asm__("_vt$11cLoadScreen = cLoadScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cLoadScreen", "cLoadScreen_vtbl")
 
 struct cPreStartScreen : public cAppModule {
     //   the vptr 0x00 (cAppModule's) [R] ctor = cPreStartScreen_vtbl
@@ -78,7 +79,7 @@ struct cPreStartScreen : public cAppModule {
 
 CHECK_OFFSET(cPreStartScreen, nextscreen, 0x08);
 CHECK_SIZE(cPreStartScreen, 0xC);
-__asm__("_vt$15cPreStartScreen = cPreStartScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cPreStartScreen", "cPreStartScreen_vtbl")
 
 struct cPreGameLoadScreen : public cAppModule {
     //   the vptr 0x00 (cAppModule's) [R] ctor = cPreGameLoadScreen_vtbl
@@ -95,7 +96,7 @@ struct cPreGameLoadScreen : public cAppModule {
 
 CHECK_OFFSET(cPreGameLoadScreen, ending, 0x04);
 CHECK_SIZE(cPreGameLoadScreen, 0x8);
-__asm__("_vt$18cPreGameLoadScreen = cPreGameLoadScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cPreGameLoadScreen", "cPreGameLoadScreen_vtbl")
 
 struct cPreFELoadScreen : public cAppModule {
     //   the vptr 0x00 (cAppModule's) [R] ctor = its vtable (cPreFELoadScreen_vtbl)
@@ -112,7 +113,7 @@ struct cPreFELoadScreen : public cAppModule {
 
 CHECK_OFFSET(cPreFELoadScreen, ending, 0x04);
 CHECK_SIZE(cPreFELoadScreen, 0x8);
-__asm__("_vt$16cPreFELoadScreen = cPreFELoadScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cPreFELoadScreen", "cPreFELoadScreen_vtbl")
 
 struct cStartScreen : public cLoadScreen {
     //   the vptr 0x00 .. mpUI 0x0C: cLoadScreen's; [R] ctor = cStartScreen_vtbl; [U] load, purge, render use mpUI
@@ -139,7 +140,7 @@ struct cStartScreen : public cLoadScreen {
 CHECK_OFFSET(cStartScreen, SplashTexID, 0x10);
 CHECK_OFFSET(cStartScreen, meStartScreen_type, 0x18);
 CHECK_SIZE(cStartScreen, 0x1C);
-__asm__("_vt$12cStartScreen = cStartScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cStartScreen", "cStartScreen_vtbl")
 
 struct cGameLoadScreen : public cLoadScreen {
     //   the vptr 0x00 .. mpUI 0x0C: cLoadScreen's; [R] ctor = cGameLoadScreen_vtbl; [U] load, purge, render use mpUI
@@ -161,7 +162,7 @@ struct cGameLoadScreen : public cLoadScreen {
 
 CHECK_OFFSET(cGameLoadScreen, mTexID, 0x10);
 CHECK_SIZE(cGameLoadScreen, 0x18);
-__asm__("_vt$15cGameLoadScreen = cGameLoadScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cGameLoadScreen", "cGameLoadScreen_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -219,7 +220,7 @@ struct cFELoadScreen : public cLoadScreen {
 CHECK_OFFSET(cFELoadScreen, mTexID, 0x010);
 CHECK_OFFSET(cFELoadScreen, SplashTexID, 0x018);
 CHECK_SIZE(cFELoadScreen, 0x1C);
-__asm__("_vt$13cFELoadScreen = cFELoadScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFELoadScreen", "cFELoadScreen_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFELoadState: cFELoadScreen's race-stats load state: "103MPStat" (two players on the online game path:
@@ -263,7 +264,7 @@ struct cFELoadState : public cUIState {
 
 CHECK_OFFSET(cFELoadState, mpParentModule, 0x048);
 CHECK_SIZE(cFELoadState, 0x4C);
-__asm__("_vt$12cFELoadState = cFELoadState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cFELoadState", "cFELoadState_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFELoadHintState: cFELoadScreen's hint load state ("101QPMPHints": a hint title and body, and the rider's picture
@@ -299,7 +300,7 @@ struct cFELoadHintState : public cUIState {
 
 CHECK_OFFSET(cFELoadHintState, mpParentModule, 0x048);
 CHECK_SIZE(cFELoadHintState, 0x4C);
-__asm__("_vt$16cFELoadHintState = cFELoadHintState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cFELoadHintState", "cFELoadHintState_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFELoadStateInLodge: cFELoadScreen's load state when the front end starts in the lodge (cRealFE_mStartState 39):
@@ -329,7 +330,7 @@ struct cFELoadStateInLodge : public cUIState {
 };
 
 CHECK_SIZE(cFELoadStateInLodge, 0x48);
-__asm__("_vt$19cFELoadStateInLodge = cFELoadStateInLodge_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFELoadStateInLodge", "cFELoadStateInLodge_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cGameLoadState: cGameLoadScreen's load state for a race / event: "102MPMatch" on the online game path (cGamePath 2,
@@ -373,7 +374,7 @@ struct cGameLoadState : public cUIState {
 
 CHECK_OFFSET(cGameLoadState, mpParentModule, 0x048);
 CHECK_SIZE(cGameLoadState, 0x4C);
-__asm__("_vt$14cGameLoadState = cGameLoadState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cGameLoadState", "cGameLoadState_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cGameLoadStateOutLodge: cGameLoadScreen's load state when the game leaves the lodge (no race pending:
@@ -404,7 +405,7 @@ struct cGameLoadStateOutLodge : public cUIState {
 };
 
 CHECK_SIZE(cGameLoadStateOutLodge, 0x48);
-__asm__("_vt$22cGameLoadStateOutLodge = cGameLoadStateOutLodge_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cGameLoadStateOutLodge", "cGameLoadStateOutLodge_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cGameLoadStateConquer: cGameLoadScreen's load state on the career (Conquer the Mountain) path: cGameLoadScreen_load
@@ -434,6 +435,6 @@ struct cGameLoadStateConquer : public cUIState {
 };
 
 CHECK_SIZE(cGameLoadStateConquer, 0x48);
-__asm__("_vt$21cGameLoadStateConquer = cGameLoadStateConquer_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cGameLoadStateConquer", "cGameLoadStateConquer_vtbl")
 
 #endif /* MAIN_LOADSCREENS_H */

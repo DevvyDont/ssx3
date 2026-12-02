@@ -26,6 +26,7 @@
 //   [O] SSX On Tour's DWARF (cScriptSoundBankManager 0x10, tScriptSoundBankInfo 0xC).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"      // __builtin_delete (the destructor's delete)
 
 // One script sound bank slot (On Tour tScriptSoundBankInfo, 0xC). cScriptObjRider::mpSoundBankInfo and
@@ -69,6 +70,6 @@ CHECK_OFFSET(cScriptSoundBankManager, mMemFlags, 0x0);
 CHECK_OFFSET(cScriptSoundBankManager, mMaxBanks, 0x4);
 CHECK_OFFSET(cScriptSoundBankManager, mpBankInfo, 0x8);
 CHECK_SIZE(cScriptSoundBankManager, 0x10);
-__asm__("_vt$23cScriptSoundBankManager = cScriptSoundBankManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cScriptSoundBankManager", "cScriptSoundBankManager_vtbl")
 
 #endif /* SCRIPTER_SCSNDMGR_H */

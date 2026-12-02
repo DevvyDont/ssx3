@@ -19,6 +19,7 @@
 // Evidence tags: [P] preview inline accessors (via instancenode.h); [R] ctors/dtor/allocation; [U] retail use; [O] On Tour.
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/instancenode.h"
 
@@ -185,6 +186,6 @@ CHECK_OFFSET(cMoveNode, Debounce, 0x20);
 CHECK_OFFSET(cMoveNode, Fade, 0x24);
 CHECK_OFFSET(cMoveNode, TransferHack, 0x28);
 CHECK_SIZE(cMoveNode, 0x2C);
-__asm__("_vt$9cMoveNode = cMoveNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cMoveNode", "cMoveNode_vtbl")
 
 #endif /* OBJECT_MOVENODE_H */

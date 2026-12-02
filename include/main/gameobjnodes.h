@@ -32,6 +32,7 @@
 //       cSSXStatsObjNode::SSXStatsMan, each the class's only member).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 
 struct cObjNode;
@@ -55,7 +56,7 @@ struct cAIVisualEffectsObjNode : public cObjNode {
 
 CHECK_OFFSET(cAIVisualEffectsObjNode, AIVisualEffectsMan, 0x10);
 CHECK_SIZE(cAIVisualEffectsObjNode, 0x14);
-__asm__("_vt$23cAIVisualEffectsObjNode = cAIVisualEffectsObjNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cAIVisualEffectsObjNode", "cAIVisualEffectsObjNode_vtbl")
 
 struct cVisualEffectsObjNode : public cObjNode {
     // cObjNode (object/objnode.h, 0x10): the vptr at 0x0C:
@@ -73,7 +74,7 @@ struct cVisualEffectsObjNode : public cObjNode {
 
 CHECK_OFFSET(cVisualEffectsObjNode, VisualEffectsMan, 0x10);
 CHECK_SIZE(cVisualEffectsObjNode, 0x14);
-__asm__("_vt$21cVisualEffectsObjNode = cVisualEffectsObjNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cVisualEffectsObjNode", "cVisualEffectsObjNode_vtbl")
 
 struct cSSXStatsObjNode : public cObjNode {
     // cObjNode (object/objnode.h, 0x10): the vptr at 0x0C:
@@ -91,6 +92,6 @@ struct cSSXStatsObjNode : public cObjNode {
 
 CHECK_OFFSET(cSSXStatsObjNode, SSXStatsMan, 0x10);
 CHECK_SIZE(cSSXStatsObjNode, 0x14);
-__asm__("_vt$16cSSXStatsObjNode = cSSXStatsObjNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cSSXStatsObjNode", "cSSXStatsObjNode_vtbl")
 
 #endif /* MAIN_GAMEOBJNODES_H */

@@ -37,6 +37,7 @@
 //       tScriptObjEventSound 0xC; cScriptEntity; cScriptObject).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 #include "inseq/scriptplayerchannel.h" /* tInSeqObject, tInSeqBlock */
 #include "scripter/scriptentity.h"
@@ -222,7 +223,7 @@ CHECK_SIZE(cScriptObjEvent, 0xFC);
 // The byte offset of the cScriptObject part's vptr (that part at +0xC, its vptr after its data): for the engine dtor's
 // hand-inlined copy of ~cScriptObjEvent (scripter/datamanager.cpp), which stores it itself.
 #define SCRIPTOBJEVENT_SCRIPTOBJECT_VPTR 0x18
-__asm__("_vt$15cScriptObjEvent = cScriptObjEvent_vtbl");                                // g++'s names for the
-__asm__("_vt$15cScriptObjEvent$13cScriptObject = cScriptObjEvent_cScriptObject_vtbl");  // retail vtables
+RETAIL_VTABLE_ALIAS("_vt$15cScriptObjEvent", "cScriptObjEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cScriptObjEvent$13cScriptObject", "cScriptObjEvent_cScriptObject_vtbl")
 
 #endif /* SCRIPTER_SCRIPTOBJEVENT_H */

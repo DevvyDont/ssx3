@@ -20,6 +20,7 @@
 // (cFogParticleMan, tFogSortKey; its cPSPFogParticleMan is a different platform class).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
@@ -69,7 +70,7 @@ struct cFogParticleMan {
 
 CHECK_OFFSET(cFogParticleMan, miNumSphere, 0x00);
 CHECK_SIZE(cFogParticleMan, 0x8);
-__asm__("_vt$15cFogParticleMan = cFogParticleMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cFogParticleMan", "cFogParticleMan_vtbl")
 
 struct cPS2FogParticleMan : cFogParticleMan {
     // inherited from cFogParticleMan (0x000-0x007): miNumSphere, the vptr (0x004)
@@ -91,6 +92,6 @@ struct cPS2FogParticleMan : cFogParticleMan {
 CHECK_OFFSET(cPS2FogParticleMan, unk_008, 0x08);
 CHECK_OFFSET(cPS2FogParticleMan, mSprites, 0x10);
 CHECK_SIZE(cPS2FogParticleMan, 0x3010);
-__asm__("_vt$18cPS2FogParticleMan = cPS2FogParticleMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cPS2FogParticleMan", "cPS2FogParticleMan_vtbl")
 
 #endif /* VISUALFX_FOG_H */

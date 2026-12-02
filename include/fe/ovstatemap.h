@@ -27,6 +27,7 @@
 //       are words, so its offsets differ).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 #include "ui/uithing.h"
@@ -131,6 +132,6 @@ CHECK_OFFSET(cOVState_MAP, mHighlightDiff, 0x1C8);
 CHECK_OFFSET(cOVState_MAP, mIndicatorSize, 0x1CC);
 CHECK_OFFSET(cOVState_MAP, mIndicatorSizeDiff, 0x1D0);
 CHECK_SIZE(cOVState_MAP, 0x1D4);
-__asm__("_vt$12cOVState_MAP = cOVState_MAP_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cOVState_MAP", "cOVState_MAP_vtbl")
 
 #endif /* FE_OVSTATEMAP_H */

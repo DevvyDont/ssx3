@@ -31,6 +31,7 @@
 //       0x10..0x20 later than On Tour's.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "intersect/worldinttypes.h"   // tIntHint
 #include "camera/cameraalgorithms.h"
@@ -168,7 +169,7 @@ CHECK_OFFSET(cSimpleCamera, Pose, 0x20);
 CHECK_OFFSET(cSimpleCamera, CamMat, 0x40);
 CHECK_OFFSET(cSimpleCamera, Direction, 0x80);
 CHECK_SIZE(cSimpleCamera, 0xA0);
-__asm__("_vt$13cSimpleCamera = cSimpleCamera_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cSimpleCamera", "cSimpleCamera_vtbl")
 #define SIMPLECAMERA_VPTR 0x90      // where cSimpleCamera's vptr sits (it follows its own data)
 
 struct cCamera : public cSimpleCamera {
@@ -257,6 +258,6 @@ CHECK_OFFSET(cCamera, LastSafePosition, 0x490);
 CHECK_OFFSET(cCamera, UsingSafePositionLastFrame, 0x4A0);
 CHECK_OFFSET(cCamera, LastSafePositionInvalid, 0x4A4);
 CHECK_SIZE(cCamera, 0x4B0);
-__asm__("_vt$7cCamera = cCamera_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cCamera", "cCamera_vtbl")
 
 #endif /* CAMERA_CAMERA_H */

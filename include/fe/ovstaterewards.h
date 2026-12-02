@@ -20,6 +20,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -55,6 +56,6 @@ struct cOVState_REWARDS : public cOVState {
 
 CHECK_OFFSET(cOVState_REWARDS, mItemSize, 0x9C);
 CHECK_SIZE(cOVState_REWARDS, 0xA0);
-__asm__("_vt$16cOVState_REWARDS = cOVState_REWARDS_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cOVState_REWARDS", "cOVState_REWARDS_vtbl")
 
 #endif /* FE_OVSTATEREWARDS_H */

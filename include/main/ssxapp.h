@@ -19,6 +19,7 @@
 // (getNumInputs is 2 in SSX 3). Unnamed fields are unk_XXX; rename only with evidence, and say which kind.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/appman.h"
 #include "bx/bxstring.h"
 
@@ -140,7 +141,7 @@ CHECK_OFFSET(cSSXApp, mModelBigFile, 0xE8);
 CHECK_OFFSET(cSSXApp, mTextureBigFile, 0xEC);
 CHECK_OFFSET(cSSXApp, mRewardsBigFile, 0x118);
 CHECK_OFFSET(cSSXApp, mFEAsyncManager, 0x11C);
-__asm__("_vt$7cSSXApp = cSSXApp_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cSSXApp", "cSSXApp_vtbl")
 
 // The application object (On Tour: SSXApp, a cSSXApp * in its linker map; retail D_004A28A8).
 extern cSSXApp* SSXApp;

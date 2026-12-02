@@ -31,6 +31,7 @@
 //       (On Tour's 0x380-byte class is 0x390 in retail). Every retail access lands on a field of its size and kind.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/cubicspline.h"
 #include "bx/memman.h"
@@ -233,7 +234,7 @@ CHECK_OFFSET(cCameraAlgorithm, Near, 0x04);
 CHECK_OFFSET(cCameraAlgorithm, Far, 0x08);
 CHECK_OFFSET(cCameraAlgorithm, AlgorithmType, 0x0C);
 CHECK_SIZE(cCameraAlgorithm, 0x14);
-__asm__("_vt$16cCameraAlgorithm = cCameraAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cCameraAlgorithm", "cCameraAlgorithm_vtbl")
 
 // cBasicCameraAlgorithm (On Tour: 0x40): a camera at a position with a pitch and heading.
 struct cBasicCameraAlgorithm : public cCameraAlgorithm {
@@ -263,7 +264,7 @@ CHECK_OFFSET(cBasicCameraAlgorithm, Position, 0x20);
 CHECK_OFFSET(cBasicCameraAlgorithm, Pitch, 0x30);
 CHECK_OFFSET(cBasicCameraAlgorithm, Heading, 0x34);
 CHECK_SIZE(cBasicCameraAlgorithm, 0x40);
-__asm__("_vt$21cBasicCameraAlgorithm = cBasicCameraAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cBasicCameraAlgorithm", "cBasicCameraAlgorithm_vtbl")
 
 // cManualCameraAlgorithm / cEditorCameraAlgorithm: the two free cameras a cManualCameraController owns
 // (camera/cameracontroller.h ManualAlgo / EditorAlgo). Both add no fields to cBasicCameraAlgorithm: [R]
@@ -280,13 +281,13 @@ struct cManualCameraAlgorithm : public cBasicCameraAlgorithm {
     virtual void snap(int) __asm__("cManualCameraAlgorithm_snap__FPv");
     virtual void update() __asm__("cManualCameraAlgorithm_update");
 };
-__asm__("_vt$22cManualCameraAlgorithm = cManualCameraAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cManualCameraAlgorithm", "cManualCameraAlgorithm_vtbl")
 
 struct cEditorCameraAlgorithm : public cBasicCameraAlgorithm {
     cEditorCameraAlgorithm() __asm__("cEditorCameraAlgorithm_cEditorCameraAlgorithm");
     virtual ~cEditorCameraAlgorithm();   // g++'s own symbol _$_22cEditorCameraAlgorithm (the retail label renamed)
 };
-__asm__("_vt$22cEditorCameraAlgorithm = cEditorCameraAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cEditorCameraAlgorithm", "cEditorCameraAlgorithm_vtbl")
 
 CHECK_SIZE(cManualCameraAlgorithm, 0x40);
 CHECK_SIZE(cEditorCameraAlgorithm, 0x40);
@@ -313,7 +314,7 @@ struct cChaseAlgorithm : public cCameraAlgorithm {
 CHECK_OFFSET(cChaseAlgorithm, CamTargetPos, 0x20);
 CHECK_OFFSET(cChaseAlgorithm, Target, 0x30);
 CHECK_SIZE(cChaseAlgorithm, 0x40);
-__asm__("_vt$15cChaseAlgorithm = cChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cChaseAlgorithm", "cChaseAlgorithm_vtbl")
 
 // cLookAtChaseAlgorithm (retail 0x390: the 0x390-byte allocations of its field-less subclasses, and cCamera's
 // embedded cDEFAULT_3ChaseAlgorithm spanning 0xC0..0x450).
@@ -604,6 +605,6 @@ CHECK_OFFSET(cLookAtChaseAlgorithm, FullAirPositionSpline, 0x328);
 CHECK_OFFSET(cLookAtChaseAlgorithm, HalfPipeAngleSpline, 0x334);
 CHECK_OFFSET(cLookAtChaseAlgorithm, TurningPIDFilter, 0x340);
 CHECK_SIZE(cLookAtChaseAlgorithm, 0x390);
-__asm__("_vt$21cLookAtChaseAlgorithm = cLookAtChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cLookAtChaseAlgorithm", "cLookAtChaseAlgorithm_vtbl")
 
 #endif /* CAMERA_CAMERAALGORITHMS_H */

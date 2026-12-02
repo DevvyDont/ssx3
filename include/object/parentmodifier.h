@@ -14,6 +14,7 @@
 // A FLAT layout: cPositionModifier (0x00-0x90, object/positionmodifier.h) + cParentModifierState (Mesh) + ParentInst.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/positionmodifier.h"
 #include "bx/math3d.h"
 #include "world/worldview.h"
@@ -53,6 +54,6 @@ CHECK_OFFSET(cParentModifier, unk_94, 0x94);
 CHECK_OFFSET(cParentModifier, ParentInst, 0xA0);
 CHECK_OFFSET(cParentModifier, unk_A4, 0xA4);
 CHECK_SIZE(cParentModifier, 0xB0);
-__asm__("_vt$15cParentModifier = cParentModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cParentModifier", "cParentModifier_vtbl")
 
 #endif /* OBJECT_PARENTMODIFIER_H */

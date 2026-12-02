@@ -21,6 +21,7 @@
 // [R] Init (cPS2LightMan_Init) and [U] the accessors.
 
 #include "layout.h"
+#include "vtable.h"
 #include "render/lightman.h"
 
 struct tLightRecord;
@@ -64,7 +65,7 @@ public:
     virtual void SetChannel(int channel, int mask) __asm__("cPS2LightMan_SetChannel__FPv");
     virtual void ClearChannel(int channel) __asm__("cPS2LightMan_ClearChannel__FPv");
 };
-__asm__("_vt$12cPS2LightMan = cPS2LightMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cPS2LightMan", "cPS2LightMan_vtbl")
 
 CHECK_OFFSET(cPS2LightMan, m_pLights, 0x04);
 CHECK_OFFSET(cPS2LightMan, m_iStartDynLight, 0x08);

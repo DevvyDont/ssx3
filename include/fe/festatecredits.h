@@ -11,6 +11,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -59,6 +60,6 @@ CHECK_OFFSET(cFEStateCredits, mpTextScroll, 0x05C);
 CHECK_OFFSET(cFEStateCredits, mPixelOffset, 0x060);
 CHECK_OFFSET(cFEStateCredits, mPixelDelta, 0x064);
 CHECK_SIZE(cFEStateCredits, 0x68);
-__asm__("_vt$15cFEStateCredits = cFEStateCredits_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cFEStateCredits", "cFEStateCredits_vtbl")
 
 #endif

@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cScriptEntityCamera 0x14: mSubType 0xC, mpCamManager 0x10; cScriptEntity).
 
 #include "layout.h"
+#include "vtable.h"
 #include "scripter/scriptentity.h"
 
 struct cScriptObjCameraManager;
@@ -58,6 +59,6 @@ struct cScriptEntityCamera : public cScriptEntity {
 CHECK_OFFSET(cScriptEntityCamera, mSubType, 0x0C);
 CHECK_OFFSET(cScriptEntityCamera, mpCamManager, 0x10);
 CHECK_SIZE(cScriptEntityCamera, 0x14);
-__asm__("_vt$19cScriptEntityCamera = cScriptEntityCamera_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cScriptEntityCamera", "cScriptEntityCamera_vtbl")
 
 #endif /* SCRIPTER_SCRIPTENTITYCAM_H */

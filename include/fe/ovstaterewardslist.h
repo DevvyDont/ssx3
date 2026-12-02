@@ -19,6 +19,7 @@
 // code uses the field; [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -45,6 +46,6 @@ struct cOVStateRewardsList : public cOVState {
 };
 
 CHECK_SIZE(cOVStateRewardsList, 0x9C);
-__asm__("_vt$19cOVStateRewardsList = cOVStateRewardsList_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cOVStateRewardsList", "cOVStateRewardsList_vtbl")
 
 #endif /* FE_OVSTATEREWARDSLIST_H */

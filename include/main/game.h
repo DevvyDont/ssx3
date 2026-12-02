@@ -23,6 +23,7 @@
 // words, and has 0x10 more bytes of state objects. Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "main/fadescreen.h"
 #include "main/gamestate.h"
 
@@ -244,6 +245,6 @@ CHECK_OFFSET(cGame, mPrevState, 0x1FC);
 CHECK_OFFSET(cGame, mCurrentStateID, 0x214);
 CHECK_OFFSET(cGame, PauseOwner, 0x228);
 CHECK_SIZE(cGame, 0x22C);
-__asm__("_vt$5cGame = cGame_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$5cGame", "cGame_vtbl")
 
 #endif /* MAIN_GAME_H */

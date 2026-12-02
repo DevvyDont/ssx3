@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -35,6 +36,6 @@ CHECK_OFFSET(cFEPopupScreenPos, mX, 0x048);
 CHECK_OFFSET(cFEPopupScreenPos, mY, 0x04C);
 CHECK_OFFSET(cFEPopupScreenPos, mAccept, 0x050);
 CHECK_SIZE(cFEPopupScreenPos, 0x54);
-__asm__("_vt$17cFEPopupScreenPos = cFEPopupScreenPos_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEPopupScreenPos", "cFEPopupScreenPos_vtbl")
 
 #endif

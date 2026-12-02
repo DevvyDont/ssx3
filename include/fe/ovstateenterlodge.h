@@ -19,6 +19,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -50,6 +51,6 @@ struct cOVState_ENTERLODGE : public cOVState {
 };
 
 CHECK_SIZE(cOVState_ENTERLODGE, 0x9C);
-__asm__("_vt$19cOVState_ENTERLODGE = cOVState_ENTERLODGE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cOVState_ENTERLODGE", "cOVState_ENTERLODGE_vtbl")
 
 #endif /* FE_OVSTATEENTERLODGE_H */

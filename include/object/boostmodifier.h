@@ -13,6 +13,7 @@
 // every On Tour offset equals retail.
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 
 struct cBeing;
@@ -101,7 +102,7 @@ CHECK_OFFSET(cBoostModifier, unk_34, 0x34);
 CHECK_OFFSET(cBoostModifier, Instance, 0x40);
 CHECK_OFFSET(cBoostModifier, unk_44, 0x44);
 CHECK_SIZE(cBoostModifier, 0x50);
-__asm__("_vt$14cBoostModifier = cBoostModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cBoostModifier", "cBoostModifier_vtbl")
 
 // cBoostModifierState (On Tour, 0x30): the boost state cBoostModifier carries at +0x10 (Boost .. Type above, written
 // out inline there); the boost-plane helper takes it whole (view sPlane_342A88: n = Boost, d = MaxSpeed, k = Drag).

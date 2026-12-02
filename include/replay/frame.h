@@ -30,6 +30,7 @@
 //   [O] SSX On Tour's DWARF (class cReplayFrame, struct tReplayFrameType): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "replay/frameptr.h" /* tFramePtrSave */
 
 // A frame's type (On Tour tReplayFrameType, 4 bytes; passed by value as one word). [R] clearFrame and
@@ -107,6 +108,6 @@ CHECK_OFFSET(cReplayFrame, FrameStartTick, 0x30);
 CHECK_OFFSET(cReplayFrame, FrameEndTick, 0x34);
 CHECK_SIZE(cReplayFrame, 0x38);
 
-__asm__("_vt$12cReplayFrame = cReplayFrame_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cReplayFrame", "cReplayFrame_vtbl")
 
 #endif /* REPLAY_FRAME_H */

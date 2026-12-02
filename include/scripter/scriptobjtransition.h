@@ -30,6 +30,7 @@
 //       it could move into this header, with transitionman.h including it.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 #include "scripter/scriptobj.h"
 
@@ -121,6 +122,6 @@ CHECK_OFFSET(cScriptObjTransition, mpCameraManager, 0x10);
 CHECK_OFFSET(cScriptObjTransition, mPlayerID, 0x14);
 CHECK_OFFSET(cScriptObjTransition, mInfo, 0x18);
 CHECK_SIZE(cScriptObjTransition, 0x30);
-__asm__("_vt$20cScriptObjTransition = cScriptObjTransition_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cScriptObjTransition", "cScriptObjTransition_vtbl")
 
 #endif /* SCRIPTER_SCRIPTOBJTRANSITION_H */

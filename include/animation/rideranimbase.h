@@ -23,6 +23,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "animation/animsequencer.h"   // tAnimBlendFrame (getAIAnimFrame)
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
@@ -276,6 +277,6 @@ CHECK_OFFSET(cRiderAnimBase, OrientationOffset, 0x30);
 CHECK_OFFSET(cRiderAnimBase, Sequencer, 0x50);
 CHECK_OFFSET(cRiderAnimBase, AnimModel, 0x54);
 CHECK_SIZE(cRiderAnimBase, 0x60);
-__asm__("_vt$14cRiderAnimBase = cRiderAnimBase_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cRiderAnimBase", "cRiderAnimBase_vtbl")
 
 #endif /* ANIMATION_RIDERANIMBASE_H */

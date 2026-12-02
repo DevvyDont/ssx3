@@ -60,6 +60,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -153,7 +154,7 @@ CHECK_OFFSET(cFEStateChallengePopup, mpLBPowerUps, 0x6E4);
 CHECK_OFFSET(cFEStateChallengePopup, mpLBMultipliers, 0x6E8);
 CHECK_OFFSET(cFEStateChallengePopup, mpLBPointIcons, 0x6EC);
 CHECK_SIZE(cFEStateChallengePopup, 0x6F0);
-__asm__("_vt$22cFEStateChallengePopup = cFEStateChallengePopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cFEStateChallengePopup", "cFEStateChallengePopup_vtbl")
 
 struct cUIScreen;
 
@@ -220,6 +221,6 @@ CHECK_OFFSET(cFEStateChallengeReceivedPopup, mszChallenger, 0x6D0);
 CHECK_OFFSET(cFEStateChallengeReceivedPopup, mbAccepted, 0x6D4);
 CHECK_SIZE(cFEStateChallengeReceivedPopup, 0x6D8);
 // g++'s name for the retail vtable
-__asm__("_vt$30cFEStateChallengeReceivedPopup = cFEStateChallengeReceivedPopup_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$30cFEStateChallengeReceivedPopup", "cFEStateChallengeReceivedPopup_vtbl")
 
 #endif /* FE_FESTATENETCHALLENGE_H */

@@ -21,6 +21,7 @@
 // preview symbols; [U] how retail code uses the field. The member names are ours, from what the constructors are given.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/bxstring.h"
 #include "bx/memman.h"              // __builtin_delete (the destructor's delete)
 
@@ -46,6 +47,6 @@ CHECK_OFFSET(cPrivateMessage, mSender, 0x0);
 CHECK_OFFSET(cPrivateMessage, mText, 0x4);
 CHECK_OFFSET(cPrivateMessage, mDate, 0x8);
 CHECK_SIZE(cPrivateMessage, 0x10);
-__asm__("_vt$15cPrivateMessage = cPrivateMessage_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cPrivateMessage", "cPrivateMessage_vtbl")
 
 #endif /* ONLINE_PRIVATEMESSAGE_H */

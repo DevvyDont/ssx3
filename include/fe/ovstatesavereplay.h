@@ -26,6 +26,7 @@
 //       (retail: words), its cOVState is 0x90 (retail 0x9C) and its cFEMemCard 0x164 (retail 0x22C).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/fememcard.h"
 #include "fe/ovstate.h"
@@ -90,6 +91,6 @@ CHECK_OFFSET(cOVState_SAVEREPLAY, mIsHidden, 0x22C);
 CHECK_OFFSET(cOVState_SAVEREPLAY, mTitle, 0x230);
 CHECK_OFFSET(cOVState_SAVEREPLAY, unk_272, 0x272);
 CHECK_SIZE(cOVState_SAVEREPLAY, 0x274);
-__asm__("_vt$19cOVState_SAVEREPLAY = cOVState_SAVEREPLAY_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cOVState_SAVEREPLAY", "cOVState_SAVEREPLAY_vtbl")
 
 #endif /* FE_OVSTATESAVEREPLAY_H */

@@ -32,6 +32,7 @@
 //   [O] SSX On Tour's DWARF (cCTObject 0x28, cCTVolume 0x2C, cCTVolumeEllipse 0x2C).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"     // t3Vector
 
 struct t4Vector;
@@ -64,7 +65,7 @@ CHECK_OFFSET(cCTObject, Pitch, 0x10);
 CHECK_OFFSET(cCTObject, Roll, 0x14);
 CHECK_OFFSET(cCTObject, Scale, 0x18);
 CHECK_SIZE(cCTObject, 0x28);
-__asm__("_vt$9cCTObject = cCTObject_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$9cCTObject", "cCTObject_vtbl")
 
 // cCTVolume (retail and On Tour 0x2C): base cCTObject. The abstract trigger volume: a cCTObject plus its shape type.
 // cCTVolume::Type. [O] On Tour's enum eCTVolumeType, names and values; [R] get_camvolume builds a "Camera Sphere
@@ -110,7 +111,7 @@ struct cCTVolumeEllipse : cCTVolume {
 };
 
 CHECK_SIZE(cCTVolumeEllipse, 0x2C);
-__asm__("_vt$16cCTVolumeEllipse = cCTVolumeEllipse_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cCTVolumeEllipse", "cCTVolumeEllipse_vtbl")
 
 // cCTVolumeBox (retail and On Tour 0x2C): base cCTVolume <- cCTObject. A box trigger volume: the unit cube scaled,
 // turned and moved like the ellipse. No members of its own. [R] get_camvolume case 1: cMemMan_alloc(0x2C, "Camera
@@ -123,7 +124,7 @@ struct cCTVolumeBox : cCTVolume {
 };
 
 CHECK_SIZE(cCTVolumeBox, 0x2C);
-__asm__("_vt$12cCTVolumeBox = cCTVolumeBox_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cCTVolumeBox", "cCTVolumeBox_vtbl")
 
 // cCTBoundObj (retail and On Tour 0x2C): base cCTObject. The shape a bounded trigger camera (cCTActionBoundedCam::
 // BoundObj) is kept inside. [R] get_camboundobj (camera/trigger/cameratriggerfactory) allocates each kind with its tag
@@ -155,7 +156,7 @@ struct cCTBoundObjEllipse : cCTBoundObj {
 };
 
 CHECK_SIZE(cCTBoundObjEllipse, 0x2C);
-__asm__("_vt$18cCTBoundObjEllipse = cCTBoundObjEllipse_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cCTBoundObjEllipse", "cCTBoundObjEllipse_vtbl")
 
 // cCTBoundObjBox (retail and On Tour 0x2C): base cCTBoundObj <- cCTObject; no members of its own.
 // [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Box BoundObj"), Type 1. Its limitPoint body
@@ -166,7 +167,7 @@ struct cCTBoundObjBox : cCTBoundObj {
 };
 
 CHECK_SIZE(cCTBoundObjBox, 0x2C);
-__asm__("_vt$14cCTBoundObjBox = cCTBoundObjBox_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cCTBoundObjBox", "cCTBoundObjBox_vtbl")
 
 // cCTBoundObjLine (retail and On Tour 0x44): base cCTBoundObj <- cCTObject. A segment between two local points.
 // [R] get_camboundobj: cMemMan_alloc(0x44, "Camera Line BoundObj"); [O] worldPoint1 / worldPoint2 / limitPoint
@@ -187,7 +188,7 @@ struct cCTBoundObjLine : cCTBoundObj {
 
 CHECK_OFFSET(cCTBoundObjLine, Point, 0x2C);
 CHECK_SIZE(cCTBoundObjLine, 0x44);
-__asm__("_vt$15cCTBoundObjLine = cCTBoundObjLine_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cCTBoundObjLine", "cCTBoundObjLine_vtbl")
 
 // cCTBoundObjPoint (retail 0x2C): base cCTBoundObj <- cCTObject; no members of its own: the bound is the point Pos.
 // [R] get_camboundobj: cMemMan_alloc(0x2C, "Camera Point BoundObj"), Type 3.
@@ -197,7 +198,7 @@ struct cCTBoundObjPoint : cCTBoundObj {
 };
 
 CHECK_SIZE(cCTBoundObjPoint, 0x2C);
-__asm__("_vt$16cCTBoundObjPoint = cCTBoundObjPoint_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cCTBoundObjPoint", "cCTBoundObjPoint_vtbl")
 
 // cCTSpline (retail and On Tour 0x58): base cCTObject. The 4 control points of a spline trigger camera
 // (cCTActionSpline::Spline). [R] get_camspline: cMemMan_alloc(0x58, ...); [O] worldPoint(cCTSpline*, int i) = retail

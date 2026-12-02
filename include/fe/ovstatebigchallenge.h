@@ -30,6 +30,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -67,7 +68,7 @@ struct cOVState_BIGCHALLENGE_START : public cOVState {
 
 CHECK_OFFSET(cOVState_BIGCHALLENGE_START, mMissionId, 0x9C);
 CHECK_SIZE(cOVState_BIGCHALLENGE_START, 0xA0);
-__asm__("_vt$27cOVState_BIGCHALLENGE_START = cOVState_BIGCHALLENGE_START_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$27cOVState_BIGCHALLENGE_START", "cOVState_BIGCHALLENGE_START_vtbl")
 
 struct cOVState_BIGCHALLENGE_FAIL : public cOVState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -100,6 +101,6 @@ struct cOVState_BIGCHALLENGE_FAIL : public cOVState {
 CHECK_OFFSET(cOVState_BIGCHALLENGE_FAIL, mMissionId, 0x9C);
 CHECK_OFFSET(cOVState_BIGCHALLENGE_FAIL, mRider, 0xA0);
 CHECK_SIZE(cOVState_BIGCHALLENGE_FAIL, 0xA4);
-__asm__("_vt$26cOVState_BIGCHALLENGE_FAIL = cOVState_BIGCHALLENGE_FAIL_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$26cOVState_BIGCHALLENGE_FAIL", "cOVState_BIGCHALLENGE_FAIL_vtbl")
 
 #endif /* FE_OVSTATEBIGCHALLENGE_H */

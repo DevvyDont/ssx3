@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -35,6 +36,6 @@ struct cFEStateMPCircuit : public cFEState {
 };
 
 CHECK_SIZE(cFEStateMPCircuit, 0x48);
-__asm__("_vt$17cFEStateMPCircuit = cFEStateMPCircuit_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEStateMPCircuit", "cFEStateMPCircuit_vtbl")
 
 #endif

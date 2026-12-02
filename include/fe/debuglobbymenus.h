@@ -31,6 +31,7 @@
 // Evidence tags: [R] retail constructors / destructors; [U] retail usage; [O] On Tour (cMenu's own members only).
 
 #include "layout.h"
+#include "vtable.h"
 #include "util/menu.h"
 
 struct cMenuSys;
@@ -53,7 +54,7 @@ struct ContinueMenu : cMenu {
 
 CHECK_OFFSET(ContinueMenu, mContinueItem, 0x130);
 CHECK_SIZE(ContinueMenu, 0x148);
-__asm__("_vt$12ContinueMenu = ContinueMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12ContinueMenu", "ContinueMenu_vtbl")
 
 // AccountDetailsMenu<cDebugLobbyScreen::OnCreate> / <cDebugLobbyScreen::OnLogin> (0x1FC): title, spacer, login name
 // and password entry rows, the action row and "Cancel". Preview vtables pair with retail AccountDetailsMenu_vtbl (OnCreate; ctor
@@ -95,7 +96,7 @@ CHECK_OFFSET(AccountDetailsMenu, mPasswordItem, 0x194);
 CHECK_OFFSET(AccountDetailsMenu, mActionItem, 0x1C0);
 CHECK_OFFSET(AccountDetailsMenu, mCancelItem, 0x1E4);
 CHECK_SIZE(AccountDetailsMenu, 0x1FC);
-__asm__("_vt$18AccountDetailsMenu = AccountDetailsMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18AccountDetailsMenu", "AccountDetailsMenu_vtbl")
 
 // AccountMenu<cDebugLobbyScreen::OnCreate, cDebugLobbyScreen::OnLogin> (0x594): "Login Method" with two sub-menu rows
 // that open the two account menus. Preview vtable pairs with retail AccountMenu_vtbl; ctor AccountMenu_AccountMenu, dtor
@@ -130,7 +131,7 @@ CHECK_OFFSET(AccountMenu, mSpaceItem, 0x544);
 CHECK_OFFSET(AccountMenu, mCreateAccountItem, 0x55C);
 CHECK_OFFSET(AccountMenu, mLoginItem, 0x578);
 CHECK_SIZE(AccountMenu, 0x594);
-__asm__("_vt$11AccountMenu = AccountMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11AccountMenu", "AccountMenu_vtbl")
 
 // CreatePersonaMenu<cDebugLobbyScreen::OnCreatePersona> (0x1B8): "Create Persona", a name entry row and "Create".
 // Preview vtable pairs with retail CreatePersonaMenu_vtbl; ctor CreatePersonaMenu_CreatePersonaMenu, onCommand CreatePersonaMenu_onCommand, dtor CreatePersonaMenu__CreatePersonaMenu.
@@ -163,7 +164,7 @@ CHECK_OFFSET(CreatePersonaMenu, mSpaceItem, 0x150);
 CHECK_OFFSET(CreatePersonaMenu, mPersonaNameItem, 0x168);
 CHECK_OFFSET(CreatePersonaMenu, mCreateItem, 0x194);
 CHECK_SIZE(CreatePersonaMenu, 0x1B8);
-__asm__("_vt$17CreatePersonaMenu = CreatePersonaMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17CreatePersonaMenu", "CreatePersonaMenu_vtbl")
 
 // DeletePersonaMenu<cDebugLobbyScreen::OnDeletePersona> (0x1F8): "Delete Persona" and four persona rows. Preview vtable
 // pairs with retail DeletePersonaMenu_vtbl; ctor DeletePersonaMenu_DeletePersonaMenu, onCommand DeletePersonaMenu_onCommand, dtor DeletePersonaMenu__DeletePersonaMenu, row fill
@@ -197,7 +198,7 @@ CHECK_OFFSET(DeletePersonaMenu, mTitleItem, 0x134);
 CHECK_OFFSET(DeletePersonaMenu, mSpaceItem, 0x150);
 CHECK_OFFSET(DeletePersonaMenu, mPersonaItems, 0x168);
 CHECK_SIZE(DeletePersonaMenu, 0x1F8);
-__asm__("_vt$17DeletePersonaMenu = DeletePersonaMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17DeletePersonaMenu", "DeletePersonaMenu_vtbl")
 
 // PersonaMenu<cDebugLobbyScreen::OnSelectPersona, ::OnCreatePersona, ::OnDeletePersona> (0x5E0): "Select Persona",
 // four persona rows and sub-menu rows for the create / delete menus. Preview vtable pairs with retail PersonaMenu_vtbl; ctor
@@ -246,7 +247,7 @@ CHECK_OFFSET(PersonaMenu, mPersonaItems, 0x518);
 CHECK_OFFSET(PersonaMenu, mCreatePersonaItem, 0x5A8);
 CHECK_OFFSET(PersonaMenu, mDeletePersonaItem, 0x5C4);
 CHECK_SIZE(PersonaMenu, 0x5E0);
-__asm__("_vt$11PersonaMenu = PersonaMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11PersonaMenu", "PersonaMenu_vtbl")
 
 // LobbyMenu<cDebugLobbyScreen::OnSelectRoom> (0x318): "Select Room" and twelve room rows. Preview vtable pairs with
 // retail LobbyMenu_vtbl; ctor LobbyMenu_LobbyMenu, onCommand LobbyMenu_onCommand, dtor LobbyMenu__LobbyMenu, row fill LobbyMenu_updaterooms.
@@ -280,7 +281,7 @@ CHECK_OFFSET(LobbyMenu, mTitleItem, 0x134);
 CHECK_OFFSET(LobbyMenu, mSpaceItem, 0x150);
 CHECK_OFFSET(LobbyMenu, mRoomItems, 0x168);
 CHECK_SIZE(LobbyMenu, 0x318);
-__asm__("_vt$9LobbyMenu = LobbyMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9LobbyMenu", "LobbyMenu_vtbl")
 
 // RoomMenu<cDebugLobbyScreen::OnSelectUser, cDebugLobbyScreen::OnChat> (0x4F0): "Room Occupants", 24 user rows and
 // "Chat". Preview vtable pairs with retail RoomMenu_vtbl; ctor RoomMenu_RoomMenu, onCommand RoomMenu_onCommand, dtor
@@ -325,7 +326,7 @@ CHECK_OFFSET(RoomMenu, mSpaceItem, 0x154);
 CHECK_OFFSET(RoomMenu, mUserItems, 0x16C);
 CHECK_OFFSET(RoomMenu, mChatItem, 0x4CC);
 CHECK_SIZE(RoomMenu, 0x4F0);
-__asm__("_vt$8RoomMenu = RoomMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8RoomMenu", "RoomMenu_vtbl")
 
 // ChatMenu<cDebugLobbyScreen::OnMessage> (0x38C): "Chat Menu", an "Enter Chat" entry row and 14 message rows.
 // Preview vtable pairs with retail ChatMenu_vtbl; ctor ChatMenu_ChatMenu, onCommand ChatMenu_onCommand, dtor ChatMenu__ChatMenu.
@@ -359,7 +360,7 @@ CHECK_OFFSET(ChatMenu, mSpaceItem, 0x150);
 CHECK_OFFSET(ChatMenu, mEnterChatItem, 0x168);
 CHECK_OFFSET(ChatMenu, mMessageItems, 0x194);
 CHECK_SIZE(ChatMenu, 0x38C);
-__asm__("_vt$8ChatMenu = ChatMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8ChatMenu", "ChatMenu_vtbl")
 
 // ChallengeResponseMenu<cDebugLobbyScreen::OnAcceptChallenge, cDebugLobbyScreen::OnDeclineChallenge> (0x1EC):
 // "You've been Challenged!", "by", the challenger line, a spacer and Accept / Decline. Preview vtable pairs with retail
@@ -429,6 +430,6 @@ struct AbortMenu : cMenu {
 CHECK_OFFSET(AbortMenu, mScreen, 0x130);
 CHECK_OFFSET(AbortMenu, mAbortItem, 0x134);
 CHECK_SIZE(AbortMenu, 0x158);
-__asm__("_vt$9AbortMenu = AbortMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9AbortMenu", "AbortMenu_vtbl")
 
 #endif /* FE_DEBUGLOBBYMENUS_H */

@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cScriptEntity 0xC: mDBID 0x4, mpEntity 0x8; cInSeqCommEntity 0x4, no members).
 
 #include "layout.h"
+#include "vtable.h"
 #include "inseq/scriptplayerentity.h"
 
 struct cScriptEntity : public cInSeqCommEntity {
@@ -61,6 +62,6 @@ struct cScriptEntity : public cInSeqCommEntity {
 CHECK_OFFSET(cScriptEntity, mDBID, 0x4);
 CHECK_OFFSET(cScriptEntity, mpEntity, 0x8);
 CHECK_SIZE(cScriptEntity, 0xC);
-__asm__("_vt$13cScriptEntity = cScriptEntity_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cScriptEntity", "cScriptEntity_vtbl")
 
 #endif /* SCRIPTER_SCRIPTENTITY_H */

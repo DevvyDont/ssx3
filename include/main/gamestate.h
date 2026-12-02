@@ -47,6 +47,7 @@
 // Tour's DWARF.
 
 #include "layout.h"
+#include "vtable.h"
 
 // A game-flow state id (cGameState::mNextState; cGame::mCurrentStateID, mPendingStateID, mPrevStateID). [O] On Tour's
 // enum eGFState, names and values; [R] retail's ids are the same: cGame_updateState / cGame_readFromReplayFrame map
@@ -101,7 +102,7 @@ CHECK_OFFSET(cGameState, mNextState, 0x00);
 CHECK_OFFSET(cGameState, mStartupFlag, 0x04);
 CHECK_OFFSET(cGameState, mOverlayDone, 0x08);
 CHECK_SIZE(cGameState, 0x10);
-__asm__("_vt$10cGameState = cGameState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cGameState", "cGameState_vtbl")
 
 struct cBxReplayFrame;
 
@@ -151,7 +152,7 @@ CHECK_OFFSET(cGFTrackStartState, mPlayFirstTimeBCVideo, 0x14);
 CHECK_OFFSET(cGFTrackStartState, mPreLoadTicks, 0x18);
 CHECK_OFFSET(cGFTrackStartState, mCheckTransportEnd, 0x1C);
 CHECK_SIZE(cGFTrackStartState, 0x20);
-__asm__("_vt$18cGFTrackStartState = cGFTrackStartState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cGFTrackStartState", "cGFTrackStartState_vtbl")
 
 // ------------------------------------------------------------------------------------------------------------------
 // The other game-flow states. All derive from cGameState (0x10, above; its C++ base class) and live in
@@ -232,7 +233,7 @@ CHECK_OFFSET(cGFEventStartState, mHasTransitionNIS, 0x14);
 CHECK_OFFSET(cGFEventStartState, mPauseOnLoad, 0x18);
 CHECK_OFFSET(cGFEventStartState, mSubState, 0x1C);
 CHECK_SIZE(cGFEventStartState, 0x20);
-__asm__("_vt$18cGFEventStartState = cGFEventStartState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cGFEventStartState", "cGFEventStartState_vtbl")
 
 // cGFPreEventState (kGFSM_PreEvent, 2): opens the pre-event overlay (cOVStateManager_gotoOverlay(2)) under pause state
 // 1 and waits until the overlay sets mOverlayDone (unless the online session has failed); loseFocus pops the pause
@@ -262,7 +263,7 @@ struct cGFPreEventState : public cGameState {
 };
 
 CHECK_SIZE(cGFPreEventState, 0x10);
-__asm__("_vt$16cGFPreEventState = cGFPreEventState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cGFPreEventState", "cGFPreEventState_vtbl")
 
 // cGFGateState (kGFSM_Gate, 3): the start-gate countdown. gainFocus resets the replay for the race, puts the AI in
 // state 4 and runs the location's "StartlightBegin" world script (runScript); update announces each second and at
@@ -289,7 +290,7 @@ struct cGFGateState : public cGameState {
 };
 
 CHECK_SIZE(cGFGateState, 0x10);
-__asm__("_vt$12cGFGateState = cGFGateState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cGFGateState", "cGFGateState_vtbl")
 
 // cGFRidingState (kGFSM_Riding, 4): the race itself. gainFocus lets the AI riders go (AI state 5), hands the back end
 // its racing state and purges the UI's normal states unless a replay plays; the default update / loseFocus.
@@ -311,7 +312,7 @@ struct cGFRidingState : public cGameState {
 };
 
 CHECK_SIZE(cGFRidingState, 0x10);
-__asm__("_vt$14cGFRidingState = cGFRidingState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cGFRidingState", "cGFRidingState_vtbl")
 
 // cGFFinishlineState (kGFSM_Finishline, 5): after the finish line. gainFocus ends the replay recording, clears the UI
 // states and the NIS list and starts a 180-frame delay; update counts it down, shows the finish overlay and plays the
@@ -349,7 +350,7 @@ struct cGFFinishlineState : public cGameState {
 CHECK_OFFSET(cGFFinishlineState, mSubState, 0x10);
 CHECK_OFFSET(cGFFinishlineState, mShowEventResultsDelay, 0x14);
 CHECK_SIZE(cGFFinishlineState, 0x18);
-__asm__("_vt$18cGFFinishlineState = cGFFinishlineState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cGFFinishlineState", "cGFFinishlineState_vtbl")
 
 // cGFEndState (kGFSM_End, 6): gainFocus asks the game for kGFSM_TrackStart (cGame_setState(mpGame, 10, 0, 0)); its
 // loseFocus is empty.
@@ -372,7 +373,7 @@ struct cGFEndState : public cGameState {
 };
 
 CHECK_SIZE(cGFEndState, 0x10);
-__asm__("_vt$11cGFEndState = cGFEndState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cGFEndState", "cGFEndState_vtbl")
 
 // cGFPostEventState (kGFSM_PostEvent, 7): gainFocus resets the riders' first-time flags when cGamePath is 0, clears
 // the NIS list and mOverlayDone and opens overlay 7; update waits for the overlay to set mOverlayDone, then asks the
@@ -399,7 +400,7 @@ struct cGFPostEventState : public cGameState {
 };
 
 CHECK_SIZE(cGFPostEventState, 0x10);
-__asm__("_vt$17cGFPostEventState = cGFPostEventState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cGFPostEventState", "cGFPostEventState_vtbl")
 
 // cGFEndWaitState (kGFSM_EndWait, 8): overrides nothing but the destructor (On Tour: only the replay methods).
 // Size 0x10, no fields of its own: [R] cGame + 0x138 .. 0x148 (cGFTransportWaitState); [O] 0x10.
@@ -422,7 +423,7 @@ struct cGFEndWaitState : public cGameState {
 };
 
 CHECK_SIZE(cGFEndWaitState, 0x10);
-__asm__("_vt$15cGFEndWaitState = cGFEndWaitState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cGFEndWaitState", "cGFEndWaitState_vtbl")
 
 // cGFTransportWaitState (kGFSM_TransportWait, 9): waits for a transport; loseFocus calls the AI's virtual slot 5
 // with 3.
@@ -445,7 +446,7 @@ struct cGFTransportWaitState : public cGameState {
 };
 
 CHECK_SIZE(cGFTransportWaitState, 0x10);
-__asm__("_vt$21cGFTransportWaitState = cGFTransportWaitState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cGFTransportWaitState", "cGFTransportWaitState_vtbl")
 
 // cGFSectionLoadState (kGFSM_SectionLoad, 11): loads the next location's world section during a transport. gainFocus
 // resets the back end state and the replay (and the riders' first-time flags when cGamePath is 0); update waits for
@@ -482,7 +483,7 @@ struct cGFSectionLoadState : public cGameState {
 
 CHECK_OFFSET(cGFSectionLoadState, mSubState, 0x10);
 CHECK_SIZE(cGFSectionLoadState, 0x14);
-__asm__("_vt$19cGFSectionLoadState = cGFSectionLoadState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cGFSectionLoadState", "cGFSectionLoadState_vtbl")
 
 // cGFPodiumState (kGFSM_Podium, 12): gainFocus turns the AI's computer actors on, update waits for NIS list 0 to end
 // and moves on, loseFocus turns the actors off.
@@ -506,7 +507,7 @@ struct cGFPodiumState : public cGameState {
 };
 
 CHECK_SIZE(cGFPodiumState, 0x10);
-__asm__("_vt$14cGFPodiumState = cGFPodiumState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cGFPodiumState", "cGFPodiumState_vtbl")
 
 // cGFNextHeatState (kGFSM_NextHeat, 13): sets up the next heat of an event. gainFocus restarts the heat and the game,
 // re-picks the computer riders and queues the start sequence (plays the transport sequence in race mode); update
@@ -549,7 +550,7 @@ CHECK_OFFSET(cGFNextHeatState, CurrentNextHeatState, 0x10);
 CHECK_OFFSET(cGFNextHeatState, WaitTicks, 0x14);
 CHECK_OFFSET(cGFNextHeatState, PlayTransport, 0x18);
 CHECK_SIZE(cGFNextHeatState, 0x1C);
-__asm__("_vt$16cGFNextHeatState = cGFNextHeatState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cGFNextHeatState", "cGFNextHeatState_vtbl")
 
 // cGFUserSelectState (kGFSM_UserSelect, 14): the user picks where to go next (lodge session menu or transport map).
 // gainFocus plays the NIS for its mode (the startup flag), update opens the session overlay or the map, then either
@@ -609,7 +610,7 @@ CHECK_OFFSET(cGFUserSelectState, mNextLocation, 0x18);
 CHECK_OFFSET(cGFUserSelectState, mWaitingForOverlay, 0x1C);
 CHECK_OFFSET(cGFUserSelectState, mShowLoadMessage, 0x20);
 CHECK_SIZE(cGFUserSelectState, 0x24);
-__asm__("_vt$18cGFUserSelectState = cGFUserSelectState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cGFUserSelectState", "cGFUserSelectState_vtbl")
 
 // cGFSessionTeleportState (kGFSM_SessionTeleport, 15): teleports the rider for a new session (free-ride game mode 12,
 // partial restart at the mission start point, a white fade); update asks the game for kGFSM_EventStart
@@ -634,7 +635,7 @@ struct cGFSessionTeleportState : public cGameState {
 };
 
 CHECK_SIZE(cGFSessionTeleportState, 0x10);
-__asm__("_vt$23cGFSessionTeleportState = cGFSessionTeleportState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cGFSessionTeleportState", "cGFSessionTeleportState_vtbl")
 
 // cGFReplayStartState (kGFSM_ReplayStart, 16): starts a replay (missions, global scripts, the replay overlay 0x11);
 // loseFocus purges and sets up the missions again; update is empty.
@@ -657,6 +658,6 @@ struct cGFReplayStartState : public cGameState {
 };
 
 CHECK_SIZE(cGFReplayStartState, 0x10);
-__asm__("_vt$19cGFReplayStartState = cGFReplayStartState_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cGFReplayStartState", "cGFReplayStartState_vtbl")
 
 #endif /* MAIN_GAMESTATE_H */

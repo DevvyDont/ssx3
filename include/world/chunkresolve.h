@@ -27,6 +27,7 @@
 // Member names and types are EA's, from SSX On Tour's PSP DWARF ([O] class cChunkResolve, same offsets).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"                      // __builtin_delete (the destructors' delete)
 
 struct cWorld;
@@ -101,6 +102,6 @@ struct cChunkResolve {
 CHECK_OFFSET(cChunkResolve, mp_World, 0x0);
 CHECK_OFFSET(cChunkResolve, m_pDummyCollideRecord, 0x4);
 CHECK_SIZE(cChunkResolve, 0xC);
-__asm__("_vt$13cChunkResolve = cChunkResolve_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cChunkResolve", "cChunkResolve_vtbl")
 
 #endif /* WORLD_CHUNKRESOLVE_H */

@@ -35,6 +35,7 @@
 //   [O] SSX On Tour's DWARF (class cFELocale, cUILocaleInterface, struct tAttrLocale): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cLocaleFile;
@@ -89,7 +90,7 @@ CHECK_OFFSET(cUILocaleInterface, mLanguage, 0x001);
 CHECK_OFFSET(cUILocaleInterface, mNumLanguages, 0x002);
 CHECK_OFFSET(cUILocaleInterface, mAttrLocale, 0x003);
 CHECK_SIZE(cUILocaleInterface, 0x8);
-__asm__("_vt$18cUILocaleInterface = cUILocaleInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cUILocaleInterface", "cUILocaleInterface_vtbl")
 
 class cFELocale : public cUILocaleInterface {
 public:
@@ -135,6 +136,6 @@ CHECK_OFFSET(cFELocale, unk_059, 0x059);
 CHECK_OFFSET(cFELocale, TempString, 0x05A);
 CHECK_OFFSET(cFELocale, unk_0BE, 0x0BE);
 CHECK_SIZE(cFELocale, 0xC0);
-__asm__("_vt$9cFELocale = cFELocale_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cFELocale", "cFELocale_vtbl")
 
 #endif /* UTIL_LOCALE_H */

@@ -32,6 +32,7 @@
 //   [O] SSX On Tour's DWARF for the inherited cListNode / cUIState / cOVState members (see fe/ovstate.h).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -217,7 +218,7 @@ CHECK_OFFSET(cOVState_MESSAGECENTER, mScrollOffset, 0x174);
 CHECK_OFFSET(cOVState_MESSAGECENTER, unk_178, 0x178);
 CHECK_OFFSET(cOVState_MESSAGECENTER, mpMessageScreen, 0x17C);
 CHECK_SIZE(cOVState_MESSAGECENTER, 0x180);
-__asm__("_vt$22cOVState_MESSAGECENTER = cOVState_MESSAGECENTER_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cOVState_MESSAGECENTER", "cOVState_MESSAGECENTER_vtbl")
 
 struct cOVState_ViewPopup : public cUIState {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -273,6 +274,6 @@ CHECK_OFFSET(cOVState_ViewPopup, mpKeepMessage, 0x64);
 CHECK_OFFSET(cOVState_ViewPopup, miMessage, 0x68);
 CHECK_OFFSET(cOVState_ViewPopup, miNumber, 0x6C);
 CHECK_SIZE(cOVState_ViewPopup, 0x70);
-__asm__("_vt$18cOVState_ViewPopup = cOVState_ViewPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cOVState_ViewPopup", "cOVState_ViewPopup_vtbl")
 
 #endif /* FE_MESSAGECENTER_H */

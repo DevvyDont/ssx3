@@ -31,6 +31,7 @@
 //       offsets do not apply.
 
 #include "layout.h"
+#include "vtable.h"
 #include "render/garbageman.h"
 
 struct cPS2GraphicsMan;
@@ -59,7 +60,7 @@ struct cGridMesh : cGarbageMan {
 };
 
 CHECK_SIZE(cGridMesh, 0x008);
-__asm__("_vt$9cGridMesh = cGridMesh_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$9cGridMesh", "cGridMesh_vtbl")
 
 // A vertex's fixed-point texture coordinates (u, v times 4096; name ours). [U] cPS2GridMesh_storeUV writes them.
 struct sShortUV {
@@ -155,6 +156,6 @@ CHECK_OFFSET(cPS2GridMesh, m_iStripLen, 0x1C0);
 CHECK_OFFSET(cPS2GridMesh, m_pGfxMan, 0x1C4);
 CHECK_OFFSET(cPS2GridMesh, mbOK, 0x1C8);
 CHECK_SIZE(cPS2GridMesh, 0x1CC);
-__asm__("_vt$12cPS2GridMesh = cPS2GridMesh_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cPS2GridMesh", "cPS2GridMesh_vtbl")
 
 #endif /* RENDER_PS2GRIDMESH_H */

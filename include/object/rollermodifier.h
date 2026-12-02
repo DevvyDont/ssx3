@@ -27,6 +27,7 @@
 // from world/worldview.h until both move to a bx header.
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/transformmodifier.h"
 #include "intersect/spheretree.h"
@@ -198,6 +199,6 @@ CHECK_OFFSET(cRollerModifier, unk_2A4, 0x2A4);
 CHECK_OFFSET(cRollerModifier, COMOffset, 0x2B0);
 CHECK_OFFSET(cRollerModifier, RollerHint, 0x2C0);
 CHECK_SIZE(cRollerModifier, 0x2D0);
-__asm__("_vt$15cRollerModifier = cRollerModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cRollerModifier", "cRollerModifier_vtbl")
 
 #endif /* OBJECT_ROLLERMODIFIER_H */

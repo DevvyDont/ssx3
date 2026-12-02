@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -64,6 +65,6 @@ CHECK_OFFSET(cFEStatePeakRoom, mpNoCheckElem, 0x0D8);
 CHECK_OFFSET(cFEStatePeakRoom, mCharID, 0x0DC);
 CHECK_OFFSET(cFEStatePeakRoom, mPeakNum, 0x0E0);
 CHECK_SIZE(cFEStatePeakRoom, 0xE4);
-__asm__("_vt$16cFEStatePeakRoom = cFEStatePeakRoom_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cFEStatePeakRoom", "cFEStatePeakRoom_vtbl")
 
 #endif

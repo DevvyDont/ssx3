@@ -30,6 +30,7 @@
 //       are 1 byte, retail's are words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 struct cBEOptionInterface : public cBEInterface {
@@ -74,7 +75,7 @@ struct cBEOptionInterface : public cBEInterface {
 extern cBEOptionInterface* cBEOptionInterface_instance;
 
 CHECK_SIZE(cBEOptionInterface, 0x10);
-__asm__("_vt$18cBEOptionInterface = cBEOptionInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cBEOptionInterface", "cBEOptionInterface_vtbl")
 
 // The one options interface (On Tour: cBEOptionInterface::instance), created by cBEOptionInterface_getThis.
 

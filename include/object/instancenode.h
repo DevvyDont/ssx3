@@ -21,6 +21,7 @@
 // On Tour's chain is 4 bytes smaller (cObjNode 0xC: Next 0, Prev 4, vptr 8); retail has an extra leading word.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 
 struct cObjNode;
@@ -129,6 +130,6 @@ CHECK_OFFSET(cInstanceNode, Instance, 0x18);
 // cMemMan_alloc(0x1C, "DeadNode") in cInstanceNode_makeThisDead, debouncenode.cpp and wscriptman.cpp; [U] cMoveNode's first own
 // field (ModifierBlock, On Tour 0x18) is at 0x1C in cMoveNode_cMoveNode.
 CHECK_SIZE(cInstanceNode, 0x1C);
-__asm__("_vt$13cInstanceNode = cInstanceNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cInstanceNode", "cInstanceNode_vtbl")
 
 #endif /* OBJECT_INSTANCENODE_H */

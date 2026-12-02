@@ -17,6 +17,7 @@
 // word (lw/sw 0x74: isTiled bit 0, isFlipped bit 1, getRotate bits 2-3).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 #include "bx/math3d.h"
 
@@ -75,6 +76,6 @@ CHECK_OFFSET(cUIIcon, mTextureID, 0x078);
 CHECK_OFFSET(cUIIcon, mpTextureElem, 0x07C);
 CHECK_OFFSET(cUIIcon, mTileUV, 0x080);
 CHECK_SIZE(cUIIcon, 0x88);
-__asm__("_vt$7cUIIcon = cUIIcon_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cUIIcon", "cUIIcon_vtbl")
 
 #endif /* UI_UIICON_H */

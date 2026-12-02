@@ -33,6 +33,7 @@
 //       mBaseRot* 0x70-0x78; cScriptEntity; cScriptObject).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"
 #include "scripter/scriptentity.h"
@@ -95,7 +96,7 @@ CHECK_OFFSET(cScriptObjRider, mBaseRotY, 0x74);
 CHECK_OFFSET(cScriptObjRider, mBaseRotZ, 0x78);
 CHECK_OFFSET(cScriptObjRider, unk_7C, 0x7C);
 CHECK_SIZE(cScriptObjRider, 0x80);
-__asm__("_vt$15cScriptObjRider = cScriptObjRider_vtbl");                                // g++'s names for the
-__asm__("_vt$15cScriptObjRider$13cScriptObject = cScriptObjRider_cScriptObject_vtbl");  // retail vtables
+RETAIL_VTABLE_ALIAS("_vt$15cScriptObjRider", "cScriptObjRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cScriptObjRider$13cScriptObject", "cScriptObjRider_cScriptObject_vtbl")
 
 #endif /* SCRIPTER_SCRIPTOBJRIDER_H */

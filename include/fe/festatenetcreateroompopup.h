@@ -32,6 +32,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -103,6 +104,6 @@ CHECK_OFFSET(cFEStateNetCreateRoomPopup, mszRoomName, 0x6DC);
 CHECK_OFFSET(cFEStateNetCreateRoomPopup, mszChannelName, 0x6E0);
 CHECK_OFFSET(cFEStateNetCreateRoomPopup, mszPassword, 0x6E4);
 CHECK_SIZE(cFEStateNetCreateRoomPopup, 0x6E8);
-__asm__("_vt$26cFEStateNetCreateRoomPopup = cFEStateNetCreateRoomPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$26cFEStateNetCreateRoomPopup", "cFEStateNetCreateRoomPopup_vtbl")
 
 #endif /* FE_FESTATENETCREATEROOMPOPUP_H */

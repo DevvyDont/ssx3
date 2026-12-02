@@ -29,6 +29,7 @@
 //   [U] how retail code uses the field (src/dirtysock/tagsunk.cpp; the functions named above).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 
 struct cConnMan {
@@ -45,7 +46,7 @@ struct cConnMan {
     void connect() __asm__("cConnMan_connect");
     void update() __asm__("cConnMan_update");
 };
-__asm__("_vt$8cConnMan = cConnMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$8cConnMan", "cConnMan_vtbl")
 
 CHECK_OFFSET(cConnMan, mState, 0x0);
 CHECK_OFFSET(cConnMan, mTimeout, 0x4);
@@ -72,7 +73,7 @@ struct cGameConnMan {
     void connect(unsigned int ip, int isHost, int ctrlId, int cancel) __asm__("cGameConnMan_connect");
     void update() __asm__("cGameConnMan_update");
 };
-__asm__("_vt$12cGameConnMan = cGameConnMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cGameConnMan", "cGameConnMan_vtbl")
 
 CHECK_OFFSET(cGameConnMan, mState, 0x00);
 CHECK_OFFSET(cGameConnMan, mChannel, 0x04);

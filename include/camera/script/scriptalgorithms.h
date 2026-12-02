@@ -31,6 +31,7 @@
 //       the tSSXFrameCamera* structs).
 
 #include "layout.h"
+#include "vtable.h"
 #include "camera/cameraalgorithms.h"
 #include "bx/math3d.h"
 #include "camera/camerajitterer.h"
@@ -175,7 +176,7 @@ CHECK_OFFSET(cScriptAlgorithm, Controller, 0x18);
 CHECK_OFFSET(cScriptAlgorithm, unk_1C, 0x1C);
 CHECK_OFFSET(cScriptAlgorithm, Target, 0x20);
 CHECK_SIZE(cScriptAlgorithm, 0x30);
-__asm__("_vt$16cScriptAlgorithm = cScriptAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cScriptAlgorithm", "cScriptAlgorithm_vtbl")
 
 // cScriptManualAlgorithm (retail and On Tour 0xB0): base cScriptAlgorithm <- cCameraAlgorithm. Position and look-at
 // point come straight from the script. [R] cMemMan_alloc(0xB0, "Manual Script Camera Algo") + ctor (type 86).
@@ -211,7 +212,7 @@ CHECK_OFFSET(cScriptManualAlgorithm, FrameInfo, 0x4C);
 CHECK_OFFSET(cScriptManualAlgorithm, Jitterer, 0x74);
 CHECK_OFFSET(cScriptManualAlgorithm, unk_A4, 0xA4);
 CHECK_SIZE(cScriptManualAlgorithm, 0xB0);
-__asm__("_vt$22cScriptManualAlgorithm = cScriptManualAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cScriptManualAlgorithm", "cScriptManualAlgorithm_vtbl")
 
 // cScriptPointAlgorithm (retail and On Tour 0xB0): base cScriptAlgorithm. Orbits a scripted point at a distance,
 // heading and pitch. [R] cMemMan_alloc(0xB0, "Target Script Camera Algo") + ctor (type 87).
@@ -246,7 +247,7 @@ CHECK_OFFSET(cScriptPointAlgorithm, FrameInfo, 0x4C);
 CHECK_OFFSET(cScriptPointAlgorithm, Jitterer, 0x74);
 CHECK_OFFSET(cScriptPointAlgorithm, unk_A4, 0xA4);
 CHECK_SIZE(cScriptPointAlgorithm, 0xB0);
-__asm__("_vt$21cScriptPointAlgorithm = cScriptPointAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cScriptPointAlgorithm", "cScriptPointAlgorithm_vtbl")
 
 // cScriptTargetAlgorithm (retail and On Tour 0xA0): base cScriptAlgorithm. A scripted position looking at the subject
 // rider. [R] cMemMan_alloc(0xA0, "Subject Script Camera Algo") + ctor (type 88).
@@ -279,7 +280,7 @@ CHECK_OFFSET(cScriptTargetAlgorithm, Pitch, 0x48);
 CHECK_OFFSET(cScriptTargetAlgorithm, FrameInfo, 0x4C);
 CHECK_OFFSET(cScriptTargetAlgorithm, Jitterer, 0x70);
 CHECK_SIZE(cScriptTargetAlgorithm, 0xA0);
-__asm__("_vt$22cScriptTargetAlgorithm = cScriptTargetAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cScriptTargetAlgorithm", "cScriptTargetAlgorithm_vtbl")
 
 // cScriptRelativeAlgorithm (retail and On Tour 0xA0): base cScriptAlgorithm. A camera placed at an optimal distance,
 // pitch and heading around the subject rider, chasing that place at a capped speed. [R] cMemMan_alloc(0xA0,
@@ -313,6 +314,6 @@ CHECK_OFFSET(cScriptRelativeAlgorithm, Pitch, 0x48);
 CHECK_OFFSET(cScriptRelativeAlgorithm, FrameInfo, 0x4C);
 CHECK_OFFSET(cScriptRelativeAlgorithm, Jitterer, 0x70);
 CHECK_SIZE(cScriptRelativeAlgorithm, 0xA0);
-__asm__("_vt$24cScriptRelativeAlgorithm = cScriptRelativeAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cScriptRelativeAlgorithm", "cScriptRelativeAlgorithm_vtbl")
 
 #endif /* CAMERA_SCRIPT_SCRIPTALGORITHMS_H */

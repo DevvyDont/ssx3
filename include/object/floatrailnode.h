@@ -34,6 +34,7 @@
 //       cFloatRailNode).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/flexrailnode.h"
 #include "bx/math3d.h"
@@ -157,6 +158,6 @@ CHECK_OFFSET(cFloatRailNode, unk_06C, 0x06C);
 CHECK_OFFSET(cFloatRailNode, Nodes, 0x070);
 CHECK_OFFSET(cFloatRailNode, unk_074, 0x074);
 CHECK_SIZE(cFloatRailNode, 0x080);
-__asm__("_vt$14cFloatRailNode = cFloatRailNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cFloatRailNode", "cFloatRailNode_vtbl")
 
 #endif /* OBJECT_FLOATRAILNODE_H */

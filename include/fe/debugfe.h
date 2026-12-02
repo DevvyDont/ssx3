@@ -26,6 +26,7 @@
 //   [O] SSX On Tour's DWARF (class cDebugFE, cFadeScreen, cHeartBeat): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/bxstring.h"
 #include "main/fadescreen.h"
 #include "fe/heartbeat.h"
@@ -50,7 +51,7 @@ struct cDebugScreen {
 };
 
 CHECK_SIZE(cDebugScreen, 0x4);
-__asm__("_vt$12cDebugScreen = cDebugScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cDebugScreen", "cDebugScreen_vtbl")
 
 struct cDebugFE : public cFadeScreen {
     //   the vptr 0x000 [R] cFadeScreen_vtbl, then cDebugFE_vtbl (ctor); cAppModule_vtbl (dtor); [P] same offset (slot
@@ -98,7 +99,7 @@ CHECK_OFFSET(cDebugFE, ParticleTID, 0x01C);
 CHECK_OFFSET(cDebugFE, BoxTID, 0x020);
 CHECK_OFFSET(cDebugFE, HeartBeat, 0x024);
 CHECK_SIZE(cDebugFE, 0x238);
-__asm__("_vt$8cDebugFE = cDebugFE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cDebugFE", "cDebugFE_vtbl")
 
 // cTrackFileMan: the debug front end's track list - up to 256 track locations ("data/worlds/<tag>.big" entries) with
 // their location id and whether each is a BAM location and a world-circuit start. scanLocations fills it from the
@@ -281,7 +282,7 @@ CHECK_OFFSET(cDebugMenuScreen, CurrentPlaylist, 0x8C34);
 CHECK_OFFSET(cDebugMenuScreen, LastGamePathGameMode, 0x8C38);
 CHECK_OFFSET(cDebugMenuScreen, NetworkMode, 0x8C44);
 CHECK_SIZE(cDebugMenuScreen, 0x8C48);
-__asm__("_vt$16cDebugMenuScreen = cDebugMenuScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cDebugMenuScreen", "cDebugMenuScreen_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cDebugLobbyScreen: the debug front end's online lobby screen (cDebugFE::Screens[1], "LobbyMenu"; the July 2003
@@ -432,7 +433,7 @@ CHECK_OFFSET(cDebugLobbyScreen, mChallenger, 0x1C0C);
 CHECK_OFFSET(cDebugLobbyScreen, mGameChannel, 0x1C10);
 CHECK_OFFSET(cDebugLobbyScreen, mErrorCode, 0x1C14);
 CHECK_SIZE(cDebugLobbyScreen, 0x1C18);
-__asm__("_vt$17cDebugLobbyScreen = cDebugLobbyScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cDebugLobbyScreen", "cDebugLobbyScreen_vtbl")
 // CHECK_SIZE cannot paste a qualified name, so the functor checks are spelled out.
 #if defined(__cplusplus) && !defined(DECOMP_NO_LAYOUT_CHECKS)
 typedef char check_cDebugLobbyScreen_OnCreate_size[(sizeof(cDebugLobbyScreen::OnCreate) == 0x4) ? 1 : -1];

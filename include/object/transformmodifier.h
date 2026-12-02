@@ -15,6 +15,7 @@
 // railmodifier.cpp 0x360B00..0x360C08; slot order = On Tour's declaration order).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct tCollideInfo;
@@ -96,6 +97,6 @@ struct cTransformModifier {
 };
 
 CHECK_SIZE(cTransformModifier, 0x4);
-__asm__("_vt$18cTransformModifier = cTransformModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cTransformModifier", "cTransformModifier_vtbl")
 
 #endif /* OBJECT_TRANSFORMMODIFIER_H */

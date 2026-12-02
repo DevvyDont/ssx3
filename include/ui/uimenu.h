@@ -36,6 +36,7 @@
 // lw/sltu/li -3/sll/and/or/sw, and a bool getter gives lw/sra/andi (cUIMenu_isFlipInput). mInputMap follows at 0x91.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uigroup.h"
 #include "ui/uithing.h"
 #include "util/list.h"
@@ -162,6 +163,6 @@ CHECK_OFFSET(cUIMenu, mpSelected, 0x0A0);
 CHECK_OFFSET(cUIMenu, mStoredIndex, 0x0A4);
 CHECK_OFFSET(cUIMenu, unk_0A5, 0x0A5);
 CHECK_SIZE(cUIMenu, 0xA8);
-__asm__("_vt$7cUIMenu = cUIMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cUIMenu", "cUIMenu_vtbl")
 
 #endif /* UI_UIMENU_H */

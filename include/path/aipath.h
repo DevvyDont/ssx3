@@ -25,6 +25,7 @@
 // t3Vector members are float[3], as in path/basepath.h.
 
 #include "layout.h"
+#include "vtable.h"
 #include "path/basepath.h"
 
 class cAIPath : public cPath {
@@ -56,6 +57,6 @@ CHECK_OFFSET(cAIPath, PathAttributes, 0x038);
 CHECK_OFFSET(cAIPath, IsResetPath, 0x03C);
 CHECK_SIZE(cAIPath, 0x40);
 
-__asm__("_vt$7cAIPath = cAIPath_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cAIPath", "cAIPath_vtbl")
 
 #endif /* PATH_AIPATH_H */

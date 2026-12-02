@@ -30,6 +30,7 @@
 //       up to mfOutTime, + 4/+ 8 after the two byte bools.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 #include "scripter/scriptobjtransition.h"
 
@@ -155,7 +156,7 @@ CHECK_OFFSET(cTransitionMan, mCurrentInitiator, 0x78);
 CHECK_OFFSET(cTransitionMan, mRequestingDelete, 0x7C);
 CHECK_OFFSET(cTransitionMan, mRequestDeleteFrame, 0x80);
 CHECK_SIZE(cTransitionMan, 0x84);
-__asm__("_vt$14cTransitionMan = cTransitionMan_vtbl");   // g++'s names for the two retail vtables
-__asm__("_vt$14cTransitionMan$20cScriptObjTransition = cTransitionMan_cScriptObjTransition_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cTransitionMan", "cTransitionMan_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$14cTransitionMan$20cScriptObjTransition", "cTransitionMan_cScriptObjTransition_vtbl")
 
 #endif /* VISUALFX_TRANSITIONMAN_H */

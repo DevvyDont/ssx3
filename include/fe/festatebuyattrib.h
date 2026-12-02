@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -60,6 +61,6 @@ CHECK_OFFSET(cFEStateBuyAttrib, mBank, 0x0A4);
 CHECK_OFFSET(cFEStateBuyAttrib, mBuyPrompt, 0x0A8);
 CHECK_OFFSET(cFEStateBuyAttrib, pAttribMenu, 0x0AC);
 CHECK_SIZE(cFEStateBuyAttrib, 0xB0);
-__asm__("_vt$17cFEStateBuyAttrib = cFEStateBuyAttrib_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEStateBuyAttrib", "cFEStateBuyAttrib_vtbl")
 
 #endif

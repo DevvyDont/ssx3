@@ -21,6 +21,7 @@
 //       members at the same offsets.
 
 #include "layout.h"
+#include "vtable.h"
 #include "camera/cameracontroller.h"
 
 struct cCamera;
@@ -108,6 +109,6 @@ CHECK_OFFSET(cChaseCameraController, TimeSinceLastSuggestedVolumeTrigger, 0x38);
 CHECK_OFFSET(cChaseCameraController, GoingSlow, 0x3C);
 CHECK_OFFSET(cChaseCameraController, NumFramesSlowGround, 0x40);
 CHECK_SIZE(cChaseCameraController, 0x44);
-__asm__("_vt$22cChaseCameraController = cChaseCameraController_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cChaseCameraController", "cChaseCameraController_vtbl")
 
 #endif /* CAMERA_RACE_RACECONTROLLER_H */

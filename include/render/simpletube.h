@@ -27,6 +27,7 @@
 //       m_initialized; setPosition(int id, t4Vector& position)).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "visualfx/visualeffectsman.h"   /* cTube */
 
@@ -50,6 +51,6 @@ struct cSimpleTube : cTube {
 CHECK_OFFSET(cSimpleTube, m_numSegments, 0x4);
 CHECK_OFFSET(cSimpleTube, m_positions, 0x8);
 CHECK_SIZE(cSimpleTube, 0xC);
-__asm__("_vt$11cSimpleTube = cSimpleTube_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cSimpleTube", "cSimpleTube_vtbl")
 
 #endif /* RENDER_SIMPLETUBE_H */

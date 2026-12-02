@@ -24,6 +24,7 @@
 //   [O] SSX On Tour's DWARF (class cSkyBox 0x14: m_iSectionID, m_pInstanceSky).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 
 struct cObjNode;
@@ -52,6 +53,6 @@ struct cSkyBox : public cObjNode {
 CHECK_OFFSET(cSkyBox, m_iSectionID, 0x10);
 CHECK_OFFSET(cSkyBox, m_pInstanceSky, 0x14);
 CHECK_SIZE(cSkyBox, 0x18);
-__asm__("_vt$7cSkyBox = cSkyBox_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cSkyBox", "cSkyBox_vtbl")
 
 #endif /* OBJECT_SKYBOX_H */

@@ -16,6 +16,7 @@
 // Evidence tags: [R] ctors/dtor/allocation; [U] retail use (asm of every method in methods.txt); [O] On Tour.
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/transformmodifier.h"
 #include "world/worldview.h"
@@ -164,6 +165,6 @@ CHECK_OFFSET(cMultiSplineModifier, Instance, 0x40);
 CHECK_OFFSET(cMultiSplineModifier, NodeInst, 0x44);
 CHECK_OFFSET(cMultiSplineModifier, Spline, 0x48);
 CHECK_SIZE(cMultiSplineModifier, 0x58);
-__asm__("_vt$20cMultiSplineModifier = cMultiSplineModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cMultiSplineModifier", "cMultiSplineModifier_vtbl")
 
 #endif /* OBJECT_MULTISPLINEMODIFIER_H */

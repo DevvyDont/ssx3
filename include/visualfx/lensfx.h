@@ -41,6 +41,7 @@
 //   [O] SSX On Tour's DWARF (cLensFxMan, cHalo, cLightHalo, cSunHalo, tSunLens, tViewInfo): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "render/2drender.h"
 #include "bx/memman.h"          // __builtin_delete (the destructors' delete)
@@ -245,6 +246,6 @@ CHECK_OFFSET(cLensFxMan, mNumViews, 0x6490);
 CHECK_OFFSET(cLensFxMan, mbLocked, 0x6494);
 CHECK_OFFSET(cLensFxMan, unk_6498, 0x6498);
 CHECK_SIZE(cLensFxMan, 0x64A0);
-__asm__("_vt$10cLensFxMan = cLensFxMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cLensFxMan", "cLensFxMan_vtbl")
 
 #endif /* VISUALFX_LENSFX_H */

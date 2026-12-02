@@ -23,6 +23,7 @@
 // the same 32 x 0x14).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 
 // EA's tAttrListBox (On Tour: 1 byte). Retail's accessors read and write it as a word (lw/sw 0x74); only the ctor
@@ -141,6 +142,6 @@ CHECK_OFFSET(cUIListBox, mNumEntries, 0x318);
 CHECK_OFFSET(cUIListBox, mCurrentEntry, 0x319);
 CHECK_OFFSET(cUIListBox, unk_31A, 0x31A);
 CHECK_SIZE(cUIListBox, 0x31C);
-__asm__("_vt$10cUIListBox = cUIListBox_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cUIListBox", "cUIListBox_vtbl")
 
 #endif /* UI_UILISTBOX_H */

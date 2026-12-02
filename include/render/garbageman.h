@@ -21,6 +21,7 @@
 // [R] retail destructor / vtable; [O] On Tour's DWARF; [U] use.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"      // __builtin_delete (the destructors' delete)
 
 struct cGarbageMan {
@@ -41,6 +42,6 @@ struct cGarbageMan {
 
 CHECK_OFFSET(cGarbageMan, mNext, 0x0);
 CHECK_SIZE(cGarbageMan, 0x8);
-__asm__("_vt$11cGarbageMan = cGarbageMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$11cGarbageMan", "cGarbageMan_vtbl")
 
 #endif /* RENDER_GARBAGEMAN_H */

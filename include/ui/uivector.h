@@ -27,6 +27,7 @@
 // as this type, and the unit's view sCount_6618 (tAttrVector::tAttrVector) is the same bitfield.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 
 struct cUIAnimation;
@@ -113,6 +114,6 @@ CHECK_OFFSET(cUIVector, mpVertexPositionRender, 0x084);
 CHECK_OFFSET(cUIVector, mpUV, 0x088);
 CHECK_OFFSET(cUIVector, mpVertices, 0x08C);
 CHECK_SIZE(cUIVector, 0x90);
-__asm__("_vt$9cUIVector = cUIVector_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cUIVector", "cUIVector_vtbl")
 
 #endif /* UI_UIVECTOR_H */

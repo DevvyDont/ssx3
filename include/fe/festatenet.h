@@ -34,6 +34,7 @@
 // accessors), so only fields whose use is unambiguous are named, the rest are unk_.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "bx/bxstring.h"
 #include "online/eventlist.h"      // sEventList
@@ -234,6 +235,6 @@ CHECK_OFFSET(cFEStateNet, mszTargetUser, 0x6C0);
 CHECK_OFFSET(cFEStateNet, mUserPopupOpen, 0x6C4);
 CHECK_OFFSET(cFEStateNet, mMsgList, 0x6C8);
 CHECK_SIZE(cFEStateNet, 0x6D0);
-__asm__("_vt$11cFEStateNet = cFEStateNet_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cFEStateNet", "cFEStateNet_vtbl")
 
 #endif /* FE_FESTATENET_H */

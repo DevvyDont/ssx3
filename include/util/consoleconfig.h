@@ -27,6 +27,7 @@
 //       bool m_bDigitalOut is a word too). Enums are ints.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"              // __builtin_delete (the destructor's delete)
 
 struct cConsoleConfig {
@@ -112,7 +113,7 @@ CHECK_OFFSET(cConsoleConfig, m_bDigitalOut, 0x28);
 CHECK_OFFSET(cConsoleConfig, m_SoundMode, 0x2C);
 CHECK_OFFSET(cConsoleConfig, mLanguage, 0x30);
 CHECK_SIZE(cConsoleConfig, 0x38);
-__asm__("_vt$14cConsoleConfig = cConsoleConfig_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cConsoleConfig", "cConsoleConfig_vtbl")
 
 // cPS2ConsoleConfig: the PS2 cConsoleConfig. Adds no members ([R] its ctor stores nothing past 0x34 and the
 // allocation is cConsoleConfig's 0x38; [O] On Tour's cPSPConsoleConfig is 0x38 with no members). Vtable
@@ -126,7 +127,7 @@ struct cPS2ConsoleConfig : public cConsoleConfig {
     cPS2ConsoleConfig() __asm__("cPS2ConsoleConfig_cPS2ConsoleConfig");
     ~cPS2ConsoleConfig();           // 1 (_$_17cPS2ConsoleConfig)
 };
-__asm__("_vt$17cPS2ConsoleConfig = cPS2ConsoleConfig_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$17cPS2ConsoleConfig", "cPS2ConsoleConfig_vtbl")
 
 CHECK_SIZE(cPS2ConsoleConfig, 0x38);
 

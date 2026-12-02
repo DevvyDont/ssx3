@@ -32,6 +32,7 @@
 // Enums and bools are words.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"
 #include "scripter/scriptentitycam.h"
@@ -126,7 +127,7 @@ CHECK_OFFSET(cScriptObjCameraManager, mFocusBox, 0x100);
 CHECK_OFFSET(cScriptObjCameraManager, mUseFocusBox, 0x110);
 CHECK_OFFSET(cScriptObjCameraManager, unk_114, 0x114);
 CHECK_SIZE(cScriptObjCameraManager, 0x120);
-__asm__("_vt$23cScriptObjCameraManager = cScriptObjCameraManager_vtbl");              // g++'s names for the
-__asm__("_vt$23cScriptObjCameraManager$13cScriptEntity = cScriptObjCameraManager_cScriptEntity_vtbl"); // retail vtables
+RETAIL_VTABLE_ALIAS("_vt$23cScriptObjCameraManager", "cScriptObjCameraManager_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$23cScriptObjCameraManager$13cScriptEntity", "cScriptObjCameraManager_cScriptEntity_vtbl")
 
 #endif /* SCRIPTER_SCRIPTOBJCAMMGR_H */

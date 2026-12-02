@@ -24,6 +24,7 @@
 // cComputer_scorePath fill it).
 
 #include "layout.h"
+#include "vtable.h"
 
 struct t4Vector;
 struct t4Matrix;
@@ -56,6 +57,6 @@ public:
 };
 
 CHECK_SIZE(cBeing, 0x4);
-__asm__("_vt$6cBeing = cBeing_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$6cBeing", "cBeing_vtbl")
 
 #endif /* OBJECT_BEING_H */

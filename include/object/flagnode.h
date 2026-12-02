@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cFlagNode: no members).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/instancenode.h"
 
 struct cObjNode;
@@ -48,6 +49,6 @@ struct cFlagNode : public cInstanceNode {
 };
 
 CHECK_SIZE(cFlagNode, 0x1C);
-__asm__("_vt$9cFlagNode = cFlagNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cFlagNode", "cFlagNode_vtbl")
 
 #endif /* OBJECT_FLAGNODE_H */

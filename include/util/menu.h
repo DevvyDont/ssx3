@@ -21,6 +21,7 @@
 // Unnamed fields would be unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "render/2drender.h"            // tRect (cExpandMenuItem::ItemRect, preRender results)
 #include "bx/memman.h"                  // __builtin_delete (the root destructors' delete)
 
@@ -75,7 +76,7 @@ CHECK_OFFSET(cMenu, Items, 0x00C);
 CHECK_OFFSET(cMenu, MenuSys, 0x124);
 CHECK_OFFSET(cMenu, DrawLayer, 0x128);
 CHECK_SIZE(cMenu, 0x130);
-__asm__("_vt$5cMenu = cMenu_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$5cMenu", "cMenu_vtbl")
 
 // A menu item's input result (cMenuItem::input and the derived rows' input, cMenu::input): what the menu should do
 // next. [O] On Tour's enum tMIR, names and values; [U] cMenuItem_input returns 1 for the back key and 2 for cancel,
@@ -148,7 +149,7 @@ struct cMenuItem {
 CHECK_OFFSET(cMenuItem, Flags, 0x04);
 CHECK_OFFSET(cMenuItem, Arg, 0x0C);
 CHECK_SIZE(cMenuItem, 0x14);
-__asm__("_vt$9cMenuItem = cMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$9cMenuItem", "cMenuItem_vtbl")
 
 // ---- The row classes and derived menus (added for the readability pass) ----
 //
@@ -226,7 +227,7 @@ CHECK_OFFSET(cBoolMenuItem, OnText, 0x18);
 CHECK_OFFSET(cBoolMenuItem, OffText, 0x1C);
 CHECK_OFFSET(cBoolMenuItem, Flag, 0x20);
 CHECK_SIZE(cBoolMenuItem, 0x24);
-__asm__("_vt$13cBoolMenuItem = cBoolMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cBoolMenuItem", "cBoolMenuItem_vtbl")
 
 // One {name, value} entry of a cEnumMenuItem's table (On Tour struct tCFMEnumTag, 0x8). [U] cEnumMenuItem_input/render
 // read entries at 8-byte steps (name +0x0, value +0x4); setEnumTagsNullTerm stops at a null Text.
@@ -280,7 +281,7 @@ CHECK_OFFSET(cEnumMenuItem, NumTags, 0x18);
 CHECK_OFFSET(cEnumMenuItem, Tags, 0x1C);
 CHECK_OFFSET(cEnumMenuItem, Enum, 0x20);
 CHECK_SIZE(cEnumMenuItem, 0x24);
-__asm__("_vt$13cEnumMenuItem = cEnumMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cEnumMenuItem", "cEnumMenuItem_vtbl")
 
 // cSubMenuItem (0x1C): a row that opens another menu (select pushes Sub onto the menu system).
 // [O] size 0x1C; [R] embedding stride 0x1C (festatenethelppopup, debugmenu). Base cMenuItem.
@@ -310,7 +311,7 @@ struct cSubMenuItem : cMenuItem {
 CHECK_OFFSET(cSubMenuItem, Caption, 0x14);
 CHECK_OFFSET(cSubMenuItem, Sub, 0x18);
 CHECK_SIZE(cSubMenuItem, 0x1C);
-__asm__("_vt$12cSubMenuItem = cSubMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cSubMenuItem", "cSubMenuItem_vtbl")
 
 // cPopMenuItem (0x18): a "back" row; select pops the top menu. [O] size 0x18; [R] its constructor's last member,
 // Caption, is at 0x14 and it is the last row of cErrorMenu (0x164 + 0x18 = cErrorMenu's size). Base cMenuItem.
@@ -337,7 +338,7 @@ struct cPopMenuItem : cMenuItem {
 
 CHECK_OFFSET(cPopMenuItem, Caption, 0x14);
 CHECK_SIZE(cPopMenuItem, 0x18);
-__asm__("_vt$12cPopMenuItem = cPopMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cPopMenuItem", "cPopMenuItem_vtbl")
 
 // cCommandMenuItem (0x24): a row whose select calls the menu's onCommand(item, Arg). [O] size 0x24; [R] embedding
 // stride 0x24 (festatenethelppopup; all_in_one_main's lobby lists are arrays of 0x24-byte command rows). Base cMenuItem.
@@ -380,7 +381,7 @@ CHECK_OFFSET(cCommandMenuItem, State, 0x18);
 CHECK_OFFSET(cCommandMenuItem, CmdArg, 0x1C);
 CHECK_OFFSET(cCommandMenuItem, Data, 0x20);
 CHECK_SIZE(cCommandMenuItem, 0x24);
-__asm__("_vt$16cCommandMenuItem = cCommandMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cCommandMenuItem", "cCommandMenuItem_vtbl")
 
 // cCallbackMenuItem (0x1C): a row whose select calls a function. [O] size 0x1C; [R] the constructors' last member,
 // Callback, is at 0x18; no retail embedding. Base cMenuItem.
@@ -413,7 +414,7 @@ struct cCallbackMenuItem : cMenuItem {
 CHECK_OFFSET(cCallbackMenuItem, Caption, 0x14);
 CHECK_OFFSET(cCallbackMenuItem, Callback, 0x18);
 CHECK_SIZE(cCallbackMenuItem, 0x1C);
-__asm__("_vt$17cCallbackMenuItem = cCallbackMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$17cCallbackMenuItem", "cCallbackMenuItem_vtbl")
 
 // cNullMenuItem (0x1C): a text-only row that never takes the focus. [O] size 0x1C; [R] embedding stride 0x1C
 // (cErrorMenu 0x130 -> 0x14C, festatenethelppopup, debugmenu). Base cMenuItem.
@@ -444,7 +445,7 @@ struct cNullMenuItem : cMenuItem {
 CHECK_OFFSET(cNullMenuItem, Caption, 0x14);
 CHECK_OFFSET(cNullMenuItem, State, 0x18);
 CHECK_SIZE(cNullMenuItem, 0x1C);
-__asm__("_vt$13cNullMenuItem = cNullMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cNullMenuItem", "cNullMenuItem_vtbl")
 
 // cSpaceMenuItem (0x18): an empty spacer row of a given height. [O] size 0x18; [R] embedding stride 0x18 (cErrorMenu
 // 0x14C -> 0x164, festatenethelppopup, debugmenu). Base cMenuItem.
@@ -468,7 +469,7 @@ struct cSpaceMenuItem : cMenuItem {
 
 CHECK_OFFSET(cSpaceMenuItem, Space, 0x14);
 CHECK_SIZE(cSpaceMenuItem, 0x18);
-__asm__("_vt$14cSpaceMenuItem = cSpaceMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cSpaceMenuItem", "cSpaceMenuItem_vtbl")
 
 // cCharMenuItem (0x2C): a row that edits a signed byte within [Min, Max]. [O] size 0x2C; [R] the constructors' last
 // member, Fraction, is at 0x28; no retail embedding. Base cMenuItem.
@@ -516,7 +517,7 @@ CHECK_OFFSET(cCharMenuItem, AccelCount, 0x20);
 CHECK_OFFSET(cCharMenuItem, AccelDir, 0x24);
 CHECK_OFFSET(cCharMenuItem, Fraction, 0x28);
 CHECK_SIZE(cCharMenuItem, 0x2C);
-__asm__("_vt$13cCharMenuItem = cCharMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cCharMenuItem", "cCharMenuItem_vtbl")
 
 // cIntMenuItem (0x30): a row that edits an int within [Min, Max]. [O] size 0x30; [R] embedding stride 0x30 (debugmenu's
 // switch lists). Base cMenuItem.
@@ -562,7 +563,7 @@ CHECK_OFFSET(cIntMenuItem, AccelCount, 0x24);
 CHECK_OFFSET(cIntMenuItem, AccelDir, 0x28);
 CHECK_OFFSET(cIntMenuItem, Fraction, 0x2C);
 CHECK_SIZE(cIntMenuItem, 0x30);
-__asm__("_vt$12cIntMenuItem = cIntMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cIntMenuItem", "cIntMenuItem_vtbl")
 
 // cFloatMenuItem (0x34): a row that edits a float, shown as Value * ValueScale + ValueOffset within [Min, Max].
 // [O] size 0x34; [R] embedding stride 0x34 (debugmenu; cVectorMenuItem's X/Y/Z rows). Base cMenuItem.
@@ -616,7 +617,7 @@ CHECK_OFFSET(cFloatMenuItem, ValueOffset, 0x28);
 CHECK_OFFSET(cFloatMenuItem, AccelCount, 0x2C);
 CHECK_OFFSET(cFloatMenuItem, AccelDir, 0x30);
 CHECK_SIZE(cFloatMenuItem, 0x34);
-__asm__("_vt$14cFloatMenuItem = cFloatMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cFloatMenuItem", "cFloatMenuItem_vtbl")
 
 // cAngleMenuItem (0x2C): a row that edits an angle in radians (shown in degrees) within [Min, Max]. [O] size 0x2C;
 // [R] the constructor's last member, AccelDir, is at 0x28; no retail embedding. Base cMenuItem.
@@ -658,7 +659,7 @@ CHECK_OFFSET(cAngleMenuItem, Max, 0x20);
 CHECK_OFFSET(cAngleMenuItem, AccelCount, 0x24);
 CHECK_OFFSET(cAngleMenuItem, AccelDir, 0x28);
 CHECK_SIZE(cAngleMenuItem, 0x2C);
-__asm__("_vt$14cAngleMenuItem = cAngleMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cAngleMenuItem", "cAngleMenuItem_vtbl")
 
 // cTextMenuItem (0x2C): a text-entry row (16-byte buffer edited with the pad or a USB keyboard). [O] size 0x2C;
 // [R] embedding stride 0x2C (festatenethelppopup 0x168 -> 0x194 -> 0x1C0). Base cMenuItem.
@@ -690,7 +691,7 @@ CHECK_OFFSET(cTextMenuItem, Caption, 0x14);
 CHECK_OFFSET(cTextMenuItem, Text, 0x18);
 CHECK_OFFSET(cTextMenuItem, CursorPos, 0x28);
 CHECK_SIZE(cTextMenuItem, 0x2C);
-__asm__("_vt$13cTextMenuItem = cTextMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cTextMenuItem", "cTextMenuItem_vtbl")
 
 // cColorMenuItem (0x24): a row that edits one channel (0 A, 1 R, 2 G, 3 B; On Tour enum tCMIColor) of a tARGB.
 // [O] size 0x24; [R] embedding stride 0x24 (cARGBMenuItem's Alpha..Blue at 0x5B0/0x5D4/0x5F8/0x61C). Base cMenuItem.
@@ -719,7 +720,7 @@ CHECK_OFFSET(cColorMenuItem, Adjust, 0x18);
 CHECK_OFFSET(cColorMenuItem, AccelCount, 0x1C);
 CHECK_OFFSET(cColorMenuItem, AccelDir, 0x20);
 CHECK_SIZE(cColorMenuItem, 0x24);
-__asm__("_vt$14cColorMenuItem = cColorMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cColorMenuItem", "cColorMenuItem_vtbl")
 
 // cRGBTitleMenuItem (0x1C): the title row of a cARGBMenuItem (caption plus a colour swatch); never takes the focus.
 // [O] size 0x1C; [R] embedded at cARGBMenuItem+0x640, which ends at 0x65C (cARGBMenuItem's embedding stride).
@@ -749,7 +750,7 @@ struct cRGBTitleMenuItem : cMenuItem {
 CHECK_OFFSET(cRGBTitleMenuItem, Color, 0x14);
 CHECK_OFFSET(cRGBTitleMenuItem, Caption, 0x18);
 CHECK_SIZE(cRGBTitleMenuItem, 0x1C);
-__asm__("_vt$17cRGBTitleMenuItem = cRGBTitleMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$17cRGBTitleMenuItem", "cRGBTitleMenuItem_vtbl")
 
 // cVectorTitleMenuItem (0x1C): the title row of a cVectorMenuItem (caption plus "x, y, z"); never takes the focus.
 // [O] size 0x1C; [R] embedded at cVectorMenuItem+0x654, followed by cVectorMenuItem::Normalize at 0x670.
@@ -780,7 +781,7 @@ struct cVectorTitleMenuItem : cMenuItem {
 CHECK_OFFSET(cVectorTitleMenuItem, Vector, 0x14);
 CHECK_OFFSET(cVectorTitleMenuItem, Caption, 0x18);
 CHECK_SIZE(cVectorTitleMenuItem, 0x1C);
-__asm__("_vt$20cVectorTitleMenuItem = cVectorTitleMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$20cVectorTitleMenuItem", "cVectorTitleMenuItem_vtbl")
 
 // cGraphMenuItem (0x44): an editable curve of NumPoints (x, y) points with per-point axis locks and a slope rule.
 // [O] size 0x44; [R] the constructor's last member, IsEditMode, is at 0x40; no retail embedding. Base cMenuItem.
@@ -830,7 +831,7 @@ CHECK_OFFSET(cGraphMenuItem, MaxPoint, 0x34);
 CHECK_OFFSET(cGraphMenuItem, Slope, 0x3C);
 CHECK_OFFSET(cGraphMenuItem, IsEditMode, 0x40);
 CHECK_SIZE(cGraphMenuItem, 0x44);
-__asm__("_vt$14cGraphMenuItem = cGraphMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$14cGraphMenuItem", "cGraphMenuItem_vtbl")
 
 // cExpandMenuItemMenu (0x134): the inner menu of a cExpandMenuItem; it forwards onCommand / onChange to the item that
 // owns it. [O] size 0x134; [R] embedded at cExpandMenuItem+0x18 with cExpandMenuItem::ItemRect at 0x14C. Base cMenu.
@@ -853,7 +854,7 @@ struct cExpandMenuItemMenu : cMenu {
 
 CHECK_OFFSET(cExpandMenuItemMenu, Item, 0x130);
 CHECK_SIZE(cExpandMenuItemMenu, 0x134);
-__asm__("_vt$19cExpandMenuItemMenu = cExpandMenuItemMenu_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$19cExpandMenuItemMenu", "cExpandMenuItemMenu_vtbl")
 
 // cExpandMenuItem (0x5AC): a row that holds its own inner menu of rows, shown while it has the focus (title first).
 // [O] size 0x5AC; [R] cARGBMenuItem's and cVectorMenuItem's own members start at 0x5AC. Base cMenuItem.
@@ -898,7 +899,7 @@ CHECK_OFFSET(cExpandMenuItem, Title, 0x014);
 CHECK_OFFSET(cExpandMenuItem, ExpandMenu, 0x018);
 CHECK_OFFSET(cExpandMenuItem, ItemRect, 0x14C);
 CHECK_SIZE(cExpandMenuItem, 0x5AC);
-__asm__("_vt$15cExpandMenuItem = cExpandMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cExpandMenuItem", "cExpandMenuItem_vtbl")
 
 // cARGBMenuItem (0x65C): an expandable row that edits a tARGB: a title row with a swatch and one cColorMenuItem per
 // channel. [O] size 0x65C; [R] embedding stride 0x65C (debugmenu's colour lists); the destructor's last member is
@@ -938,7 +939,7 @@ CHECK_OFFSET(cARGBMenuItem, Green, 0x5F8);
 CHECK_OFFSET(cARGBMenuItem, Blue, 0x61C);
 CHECK_OFFSET(cARGBMenuItem, TitleItem, 0x640);
 CHECK_SIZE(cARGBMenuItem, 0x65C);
-__asm__("_vt$13cARGBMenuItem = cARGBMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cARGBMenuItem", "cARGBMenuItem_vtbl")
 
 // cVectorMenuItem (0x674): an expandable row that edits a t3Vector: a title row and one cFloatMenuItem per component,
 // optionally kept normalised. [O] size 0x674; [R] the constructor's last member, Normalize, is at 0x670; no retail
@@ -984,7 +985,7 @@ CHECK_OFFSET(cVectorMenuItem, Z, 0x620);
 CHECK_OFFSET(cVectorMenuItem, TitleItem, 0x654);
 CHECK_OFFSET(cVectorMenuItem, Normalize, 0x670);
 CHECK_SIZE(cVectorMenuItem, 0x674);
-__asm__("_vt$15cVectorMenuItem = cVectorMenuItem_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cVectorMenuItem", "cVectorMenuItem_vtbl")
 
 // cErrorMenu (0x17C): a menu that shows an error text and a button that closes it. [O] size 0x17C; [R] its rows at
 // 0x130/0x14C/0x164 (ctors and the destructor, seg/seg_1D3510's cErrorMenu__cErrorMenu). Vtable cErrorMenu_vtbl. Base cMenu.
@@ -1010,6 +1011,6 @@ CHECK_OFFSET(cErrorMenu, Error, 0x130);
 CHECK_OFFSET(cErrorMenu, Space, 0x14C);
 CHECK_OFFSET(cErrorMenu, Ok, 0x164);
 CHECK_SIZE(cErrorMenu, 0x17C);
-__asm__("_vt$10cErrorMenu = cErrorMenu_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cErrorMenu", "cErrorMenu_vtbl")
 
 #endif /* UTIL_MENU_H */

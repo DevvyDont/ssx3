@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -34,7 +35,7 @@ struct cFEStateTransition : public cUIState {
 CHECK_OFFSET(cFEStateTransition, mpSnow, 0x048);
 CHECK_OFFSET(cFEStateTransition, mpWhite, 0x04C);
 CHECK_SIZE(cFEStateTransition, 0x50);
-__asm__("_vt$18cFEStateTransition = cFEStateTransition_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cFEStateTransition", "cFEStateTransition_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -66,6 +67,6 @@ struct cFEStateBackground : public cUIState {
 };
 
 CHECK_SIZE(cFEStateBackground, 0x48);
-__asm__("_vt$18cFEStateBackground = cFEStateBackground_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cFEStateBackground", "cFEStateBackground_vtbl")
 
 #endif

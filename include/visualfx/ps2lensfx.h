@@ -22,6 +22,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "visualfx/lensfx.h"
 
 struct cPS2LensFxMan : cLensFxMan {
@@ -49,6 +50,6 @@ CHECK_OFFSET(cPS2LensFxMan, mFinishPacket, 0x64A0);
 CHECK_OFFSET(cPS2LensFxMan, mTransferPacket, 0x64C0);
 CHECK_OFFSET(cPS2LensFxMan, mZBuffer, 0x6510);
 CHECK_SIZE(cPS2LensFxMan, 0x6820);
-__asm__("_vt$13cPS2LensFxMan = cPS2LensFxMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cPS2LensFxMan", "cPS2LensFxMan_vtbl")
 
 #endif /* VISUALFX_PS2LENSFX_H */

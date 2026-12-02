@@ -34,6 +34,7 @@
 //       are 1 byte, retail's are words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 struct cBEAggressionInterface : public cBEInterface {
@@ -56,7 +57,7 @@ struct cBEAggressionInterface : public cBEInterface {
 };
 
 CHECK_SIZE(cBEAggressionInterface, 0x10);
-__asm__("_vt$22cBEAggressionInterface = cBEAggressionInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cBEAggressionInterface", "cBEAggressionInterface_vtbl")
 
 // The one aggression interface (On Tour: cBEAggressionInterface::instance), created by cBEAggressionInterface_getThis.
 extern cBEAggressionInterface* cBEAggressionInterface_instance;

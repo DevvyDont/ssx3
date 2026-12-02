@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -34,6 +35,6 @@ struct cFEPopupVideoCalibration : public cUIState {
 
 CHECK_OFFSET(cFEPopupVideoCalibration, mImage, 0x048);
 CHECK_SIZE(cFEPopupVideoCalibration, 0x4C);
-__asm__("_vt$24cFEPopupVideoCalibration = cFEPopupVideoCalibration_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cFEPopupVideoCalibration", "cFEPopupVideoCalibration_vtbl")
 
 #endif

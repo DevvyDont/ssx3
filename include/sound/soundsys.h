@@ -19,6 +19,7 @@
 //   [U] how the retail methods use the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"     // the destructor's delete (__builtin_delete)
 
 struct cSoundManager;           // sound/ps2soundman.h
@@ -52,7 +53,7 @@ struct cSoundSys {
 
 CHECK_OFFSET(cSoundSys, pManager, 0x0);
 CHECK_SIZE(cSoundSys, 0x8);
-__asm__("_vt$9cSoundSys = cSoundSys_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSoundSys", "cSoundSys_vtbl")
 
 // The current sound system: cSoundSys_cSoundSys stores itself here, cSoundSys__cSoundSys clears it. EA name unknown.
 // [U] SndRand (cSoundSys_SndRand) is called with it.

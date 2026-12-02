@@ -30,6 +30,7 @@
 // (No preview evidence: layout_xlate finds no paired cFEStateEventSelect methods.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "fe/uitemplatemap.h"
@@ -70,6 +71,6 @@ struct cFEStateEventSelect : public cFEState {
 
 CHECK_OFFSET(cFEStateEventSelect, mMap, 0x048);
 CHECK_SIZE(cFEStateEventSelect, 0x33C);
-__asm__("_vt$19cFEStateEventSelect = cFEStateEventSelect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateEventSelect", "cFEStateEventSelect_vtbl")
 
 #endif /* FE_FESTATELOAD_H */

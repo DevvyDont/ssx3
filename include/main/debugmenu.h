@@ -39,6 +39,7 @@
 // int/float rows; every row is also destroyed by the class's destructor (entry 1) and, unless noted, added to the menu.
 
 #include "layout.h"
+#include "vtable.h"
 #include "util/menu.h"
 
 
@@ -194,7 +195,7 @@ CHECK_OFFSET(cRenderTogglesMenu, DebugGameModeInfoItem, 0x9B8);
 CHECK_OFFSET(cRenderTogglesMenu, ProfileIndividualFXItem, 0x9E8);
 CHECK_OFFSET(cRenderTogglesMenu, ShowSurfaceTypesItem, 0xA18);
 CHECK_SIZE(cRenderTogglesMenu, 0xA48);
-__asm__("_vt$18cRenderTogglesMenu = cRenderTogglesMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cRenderTogglesMenu", "cRenderTogglesMenu_vtbl")
 
 // cVisualEffectsTestMenu (0x494): the "Visual Effects Test Menu" debug menu: a title, a spacer and 17 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem LayerIdItem, is at 0x464 and ends at 0x494; the static instance
@@ -255,7 +256,7 @@ CHECK_OFFSET(cVisualEffectsTestMenu, LayerOffsetItem, 0x404);
 CHECK_OFFSET(cVisualEffectsTestMenu, EnableItem, 0x434);
 CHECK_OFFSET(cVisualEffectsTestMenu, LayerIdItem, 0x464);
 CHECK_SIZE(cVisualEffectsTestMenu, 0x494);
-__asm__("_vt$22cVisualEffectsTestMenu = cVisualEffectsTestMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cVisualEffectsTestMenu", "cVisualEffectsTestMenu_vtbl")
 
 // cPlantsMenu (0x3CC): the "Plants Menu" debug menu: a title, a spacer and 12 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem BranchDirectionItem, is at 0x398 and ends at 0x3CC; the static
@@ -306,7 +307,7 @@ CHECK_OFFSET(cPlantsMenu, BranchFrequency2Item, 0x330);
 CHECK_OFFSET(cPlantsMenu, SwayDirectionItem, 0x364);
 CHECK_OFFSET(cPlantsMenu, BranchDirectionItem, 0x398);
 CHECK_SIZE(cPlantsMenu, 0x3CC);
-__asm__("_vt$11cPlantsMenu = cPlantsMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cPlantsMenu", "cPlantsMenu_vtbl")
 
 // cLightGlowMenu (0x734): the "Light Glow Menu" debug menu: a title, a spacer and 29 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem IntensityScaleItem, is at 0x700 and ends at 0x734; the static
@@ -398,7 +399,7 @@ CHECK_OFFSET(cLightGlowMenu, IntensityBItem, 0x698);
 CHECK_OFFSET(cLightGlowMenu, IntensityAItem, 0x6CC);
 CHECK_OFFSET(cLightGlowMenu, IntensityScaleItem, 0x700);
 CHECK_SIZE(cLightGlowMenu, 0x734);
-__asm__("_vt$14cLightGlowMenu = cLightGlowMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cLightGlowMenu", "cLightGlowMenu_vtbl")
 
 // cDepthFogMenu (0x920): the "Depth Fog Menu" debug menu: a title, a spacer and 8 editing rows.
 // Size: [R] the constructor's last row, cARGBMenuItem ColourItem, is at 0x2C4 and ends at 0x920; the static instance
@@ -443,7 +444,7 @@ CHECK_OFFSET(cDepthFogMenu, DensityItem, 0x25C);
 CHECK_OFFSET(cDepthFogMenu, XBoxDensityScaleItem, 0x290);
 CHECK_OFFSET(cDepthFogMenu, ColourItem, 0x2C4);
 CHECK_SIZE(cDepthFogMenu, 0x920);
-__asm__("_vt$13cDepthFogMenu = cDepthFogMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cDepthFogMenu", "cDepthFogMenu_vtbl")
 
 // cHeightFogMenu (0x1FC): the "Height Fog Menu" debug menu: a title, a spacer and 3 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem ThicknessItem, is at 0x1C8 and ends at 0x1FC; the static
@@ -475,7 +476,7 @@ CHECK_OFFSET(cHeightFogMenu, EnableItem, 0x164);
 CHECK_OFFSET(cHeightFogMenu, StartHeightItem, 0x194);
 CHECK_OFFSET(cHeightFogMenu, ThicknessItem, 0x1C8);
 CHECK_SIZE(cHeightFogMenu, 0x1FC);
-__asm__("_vt$14cHeightFogMenu = cHeightFogMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cHeightFogMenu", "cHeightFogMenu_vtbl")
 
 // cDetailSystemMenu (0x368): the "Detail System Menu" debug menu: a title, a spacer and 10 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem XBoxMaxSizeItem, is at 0x334 and ends at 0x368; the static
@@ -522,7 +523,7 @@ CHECK_OFFSET(cDetailSystemMenu, XBoxSizeItem, 0x2CC);
 CHECK_OFFSET(cDetailSystemMenu, XBoxMinSizeItem, 0x300);
 CHECK_OFFSET(cDetailSystemMenu, XBoxMaxSizeItem, 0x334);
 CHECK_SIZE(cDetailSystemMenu, 0x368);
-__asm__("_vt$17cDetailSystemMenu = cDetailSystemMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cDetailSystemMenu", "cDetailSystemMenu_vtbl")
 
 // cShellRendererMenu (0x31C): the "Shell Renderer Menu" debug menu: a title, a spacer and 9 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem MaxShellsItem, is at 0x2EC and ends at 0x31C; no static instance
@@ -565,7 +566,7 @@ CHECK_OFFSET(cShellRendererMenu, DepthScaleItem, 0x284);
 CHECK_OFFSET(cShellRendererMenu, DepthBrightnessItem, 0x2B8);
 CHECK_OFFSET(cShellRendererMenu, MaxShellsItem, 0x2EC);
 CHECK_SIZE(cShellRendererMenu, 0x31C);
-__asm__("_vt$18cShellRendererMenu = cShellRendererMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cShellRendererMenu", "cShellRendererMenu_vtbl")
 
 // cScreenTintMenu (0x95C): the "Screen Tint Menu" debug menu: a title, a spacer and 40 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem GammaFillBItem, is at 0x928 and ends at 0x95C; the static
@@ -675,7 +676,7 @@ CHECK_OFFSET(cScreenTintMenu, GammaFillRItem, 0x8C0);
 CHECK_OFFSET(cScreenTintMenu, GammaFillGItem, 0x8F4);
 CHECK_OFFSET(cScreenTintMenu, GammaFillBItem, 0x928);
 CHECK_SIZE(cScreenTintMenu, 0x95C);
-__asm__("_vt$15cScreenTintMenu = cScreenTintMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cScreenTintMenu", "cScreenTintMenu_vtbl")
 
 // cShadowMenu (0x330): the "Shadow Menu" debug menu: a title, a spacer and 9 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem EndUVItem, is at 0x2FC and ends at 0x330; the static instance
@@ -718,7 +719,7 @@ CHECK_OFFSET(cShadowMenu, IntensityItem, 0x294);
 CHECK_OFFSET(cShadowMenu, StartUVItem, 0x2C8);
 CHECK_OFFSET(cShadowMenu, EndUVItem, 0x2FC);
 CHECK_SIZE(cShadowMenu, 0x330);
-__asm__("_vt$11cShadowMenu = cShadowMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cShadowMenu", "cShadowMenu_vtbl")
 
 // cSnowSurfaceMenu (0x2C8): the "Snow Surface Menu" debug menu: a title, a spacer and 7 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem MaxColourScaleItem, is at 0x294 and ends at 0x2C8; the static
@@ -758,7 +759,7 @@ CHECK_OFFSET(cSnowSurfaceMenu, NoiseItem, 0x22C);
 CHECK_OFFSET(cSnowSurfaceMenu, MinColourScaleItem, 0x260);
 CHECK_OFFSET(cSnowSurfaceMenu, MaxColourScaleItem, 0x294);
 CHECK_SIZE(cSnowSurfaceMenu, 0x2C8);
-__asm__("_vt$16cSnowSurfaceMenu = cSnowSurfaceMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cSnowSurfaceMenu", "cSnowSurfaceMenu_vtbl")
 
 // cBoardTrailMenu (0x5CC): the "Board Trail Menu" debug menu: a title, a spacer and 22 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem UseSliceCapsItem, is at 0x59C and ends at 0x5CC; the static
@@ -846,7 +847,7 @@ CHECK_OFFSET(cBoardTrailMenu, NumFadeSegmentsItem, 0x53C);
 CHECK_OFFSET(cBoardTrailMenu, DrawFixupLayerItem, 0x56C);
 CHECK_OFFSET(cBoardTrailMenu, UseSliceCapsItem, 0x59C);
 CHECK_SIZE(cBoardTrailMenu, 0x5CC);
-__asm__("_vt$15cBoardTrailMenu = cBoardTrailMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cBoardTrailMenu", "cBoardTrailMenu_vtbl")
 
 // cFlagsMenu (0x1C4): the "Flags Menu" debug menu: a title, a spacer and 2 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem EnableRenderItem, is at 0x194 and ends at 0x1C4; the static
@@ -876,7 +877,7 @@ CHECK_OFFSET(cFlagsMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cFlagsMenu, EnableUpdateItem, 0x164);
 CHECK_OFFSET(cFlagsMenu, EnableRenderItem, 0x194);
 CHECK_SIZE(cFlagsMenu, 0x1C4);
-__asm__("_vt$10cFlagsMenu = cFlagsMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cFlagsMenu", "cFlagsMenu_vtbl")
 
 // cPowerUpFXTogglesMenu (0x448): the "PowerUpFXToggles Menu" debug menu: a title, a spacer and 15 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem TestOrangeRibbonItem, is at 0x418 and ends at 0x448; the static
@@ -952,7 +953,7 @@ CHECK_OFFSET(cPowerUpFXTogglesMenu, TestSpeedBoostRibbonItem, 0x3B8);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TestRedRibbonItem, 0x3E8);
 CHECK_OFFSET(cPowerUpFXTogglesMenu, TestOrangeRibbonItem, 0x418);
 CHECK_SIZE(cPowerUpFXTogglesMenu, 0x448);
-__asm__("_vt$21cPowerUpFXTogglesMenu = cPowerUpFXTogglesMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cPowerUpFXTogglesMenu", "cPowerUpFXTogglesMenu_vtbl")
 
 // cSnowfallTogglesMenu (0x101C): the "Snowfall Toggles" debug menu: a title, a spacer and 12 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem TestAdditiveItem, is at 0xFEC and ends at 0x101C; the static
@@ -1016,7 +1017,7 @@ CHECK_OFFSET(cSnowfallTogglesMenu, SnowFlakeColourItem, 0x334);
 CHECK_OFFSET(cSnowfallTogglesMenu, SnowFluffColourItem, 0x990);
 CHECK_OFFSET(cSnowfallTogglesMenu, TestAdditiveItem, 0xFEC);
 CHECK_SIZE(cSnowfallTogglesMenu, 0x101C);
-__asm__("_vt$20cSnowfallTogglesMenu = cSnowfallTogglesMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cSnowfallTogglesMenu", "cSnowfallTogglesMenu_vtbl")
 
 // cSplashTogglesMenu (0x2548): the "Camera Splash Menu" debug menu: a title, a spacer and 56 editing rows.
 // Size: [R] the constructor's last row, cARGBMenuItem CrystalTintMaxItem, is at 0x1EEC and ends at 0x2548; the static
@@ -1204,7 +1205,7 @@ CHECK_OFFSET(cSplashTogglesMenu, CrystalMaxRotationChangeItem, 0x185C);
 CHECK_OFFSET(cSplashTogglesMenu, CrystalTintMinItem, 0x1890);
 CHECK_OFFSET(cSplashTogglesMenu, CrystalTintMaxItem, 0x1EEC);
 CHECK_SIZE(cSplashTogglesMenu, 0x2548);
-__asm__("_vt$18cSplashTogglesMenu = cSplashTogglesMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cSplashTogglesMenu", "cSplashTogglesMenu_vtbl")
 
 // cTubeMenu (0x28C): the "Tube Menu" debug menu: a title, a spacer and 6 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem BItem, is at 0x25C and ends at 0x28C; the static instance
@@ -1241,7 +1242,7 @@ CHECK_OFFSET(cTubeMenu, RItem, 0x1FC);
 CHECK_OFFSET(cTubeMenu, GItem, 0x22C);
 CHECK_OFFSET(cTubeMenu, BItem, 0x25C);
 CHECK_SIZE(cTubeMenu, 0x28C);
-__asm__("_vt$9cTubeMenu = cTubeMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cTubeMenu", "cTubeMenu_vtbl")
 
 // cPathArrowMenu (0x488): the "PathArrow Menu" debug menu: a title, a spacer and 16 editing rows.
 // Size: [R] the constructor's last row, cIntMenuItem MaxTickItem, is at 0x458 and ends at 0x488; the static instance
@@ -1298,7 +1299,7 @@ CHECK_OFFSET(cPathArrowMenu, DistanceItem, 0x3F4);
 CHECK_OFFSET(cPathArrowMenu, PathIdItem, 0x428);
 CHECK_OFFSET(cPathArrowMenu, MaxTickItem, 0x458);
 CHECK_SIZE(cPathArrowMenu, 0x488);
-__asm__("_vt$14cPathArrowMenu = cPathArrowMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cPathArrowMenu", "cPathArrowMenu_vtbl")
 
 // cVisualEffectsMainMenu (0x340): the "Visual Effects Main Menu" debug menu: a title, a spacer and one cSubMenuItem per
 // effect menu (17, each opening one of the static menus below).
@@ -1371,7 +1372,7 @@ CHECK_OFFSET(cVisualEffectsMainMenu, SplashTogglesItem, 0x2EC);
 CHECK_OFFSET(cVisualEffectsMainMenu, TubeItem, 0x308);
 CHECK_OFFSET(cVisualEffectsMainMenu, PathArrowItem, 0x324);
 CHECK_SIZE(cVisualEffectsMainMenu, 0x340);
-__asm__("_vt$22cVisualEffectsMainMenu = cVisualEffectsMainMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cVisualEffectsMainMenu", "cVisualEffectsMainMenu_vtbl")
 
 // cAvalancheMenu (0x7B0): the "Avalanche Menu" debug menu: a title, a spacer and 32 editing rows.
 // Size: [R] the constructor's last row, cFloatMenuItem SeedItem, is at 0x77C and ends at 0x7B0; the static instance
@@ -1476,7 +1477,7 @@ CHECK_OFFSET(cAvalancheMenu, PatchColourScaleItem, 0x714);
 CHECK_OFFSET(cAvalancheMenu, PatchColourScale2Item, 0x748);
 CHECK_OFFSET(cAvalancheMenu, SeedItem, 0x77C);
 CHECK_SIZE(cAvalancheMenu, 0x7B0);
-__asm__("_vt$14cAvalancheMenu = cAvalancheMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cAvalancheMenu", "cAvalancheMenu_vtbl")
 
 // cAIVisualEffectsMainMenu (0x180): the "AIVisual Effects Main Menu" debug menu: a title, a spacer and one cSubMenuItem
 // that opens the static cAvalancheMenu.
@@ -1505,6 +1506,6 @@ CHECK_OFFSET(cAIVisualEffectsMainMenu, TitleItem, 0x130);
 CHECK_OFFSET(cAIVisualEffectsMainMenu, SpaceItem, 0x14C);
 CHECK_OFFSET(cAIVisualEffectsMainMenu, AvalancheItem, 0x164);
 CHECK_SIZE(cAIVisualEffectsMainMenu, 0x180);
-__asm__("_vt$24cAIVisualEffectsMainMenu = cAIVisualEffectsMainMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cAIVisualEffectsMainMenu", "cAIVisualEffectsMainMenu_vtbl")
 
 #endif /* MAIN_DEBUGMENU_H */

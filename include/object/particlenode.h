@@ -20,6 +20,7 @@
 // [P] preview inline accessors; [R] ctors/dtor/allocation; [U] retail use; [O] On Tour.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/movenode.h"
 
 struct cObjNode;
@@ -47,6 +48,6 @@ struct cParticleNode : public cMoveNode {
 };
 
 CHECK_SIZE(cParticleNode, 0x2C);
-__asm__("_vt$13cParticleNode = cParticleNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cParticleNode", "cParticleNode_vtbl")
 
 #endif /* OBJECT_PARTICLENODE_H */

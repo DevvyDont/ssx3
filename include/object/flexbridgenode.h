@@ -33,6 +33,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cFlexBridgeNodeState, cFlexBridgeNode, cSpringState, cSpring).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/instancenode.h"
 #include "bx/math3d.h"
 #include "world/worldview.h" /* tBoundBox */
@@ -209,6 +210,6 @@ CHECK_OFFSET(cFlexBridgeNode, Faces, 0x084);
 CHECK_OFFSET(cFlexBridgeNode, unk_088, 0x088);
 CHECK_OFFSET(cFlexBridgeNode, BoundBox, 0x090);
 CHECK_SIZE(cFlexBridgeNode, 0x0B0);
-__asm__("_vt$15cFlexBridgeNode = cFlexBridgeNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cFlexBridgeNode", "cFlexBridgeNode_vtbl")
 
 #endif /* OBJECT_FLEXBRIDGENODE_H */

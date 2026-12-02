@@ -15,6 +15,7 @@
 // A real subclass of cUIThing (its own members FLAT), like main/game.h. Members: SSX On Tour's DWARF (class cUISlider 0xA0; each member 0xC later there).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 
 struct cUISlider : public cUIThing {
@@ -58,6 +59,6 @@ CHECK_OFFSET(cUISlider, mSliderObj, 0x084);
 CHECK_OFFSET(cUISlider, mpObjBackground, 0x088);
 CHECK_OFFSET(cUISlider, mpObjKnob, 0x08C);
 CHECK_SIZE(cUISlider, 0x90);
-__asm__("_vt$9cUISlider = cUISlider_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cUISlider", "cUISlider_vtbl")
 
 #endif /* UI_UISLIDER_H */

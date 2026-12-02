@@ -11,6 +11,7 @@
 // through `this` in the methods falls on a member start (tools/gen/self_offsets.py). Enums and bools are words.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/loadtimer.h"
 
 struct cExecutionMan;
@@ -33,7 +34,7 @@ struct cAppModule {
 };
 
 CHECK_SIZE(cAppModule, 0x4);
-__asm__("_vt$10cAppModule = cAppModule_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cAppModule", "cAppModule_vtbl")
 
 struct cAppMan {
     cAppModule* ActiveModule;       // 0x000 [O]
@@ -108,7 +109,7 @@ CHECK_OFFSET(cAppMan, mLock30Fps, 0x034);
 CHECK_OFFSET(cAppMan, LoadTimer, 0x038);
 CHECK_OFFSET(cAppMan, LoadState, 0x058);
 CHECK_SIZE(cAppMan, 0x60);
-__asm__("_vt$7cAppMan = cAppMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cAppMan", "cAppMan_vtbl")
 
 // cAppMan::TheAppMan, the one instance ([O] static cAppMan* TheAppMan; [U] every module reads the timer / tick here)
 extern cAppMan* cAppMan_TheAppMan;

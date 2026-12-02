@@ -15,6 +15,7 @@
 // A real subclass of cUIThing (its own members FLAT), like main/game.h. Members: SSX On Tour's DWARF (class cUIPair 0x90; each member 0xC later there).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 
 // EA's tAttrPair (On Tour: 2 bytes; unsigned char bitfields, each pivot in its own byte).
@@ -79,6 +80,6 @@ CHECK_OFFSET(cUIPair, unk_076, 0x076);
 CHECK_OFFSET(cUIPair, mpEntry, 0x078);
 CHECK_OFFSET(cUIPair, mpWidget, 0x07C);
 CHECK_SIZE(cUIPair, 0x80);
-__asm__("_vt$7cUIPair = cUIPair_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cUIPair", "cUIPair_vtbl")
 
 #endif /* UI_UIPAIR_H */

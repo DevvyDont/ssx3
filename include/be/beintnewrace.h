@@ -33,6 +33,7 @@
 // struct copy stops at 0x4C, so those are separate statics in retail.
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 struct cBERaceDB {
@@ -146,7 +147,7 @@ struct cBENewRaceInterface : public cBEInterface {
 };
 
 CHECK_SIZE(cBENewRaceInterface, 0x10);
-__asm__("_vt$19cBENewRaceInterface = cBENewRaceInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cBENewRaceInterface", "cBENewRaceInterface_vtbl")
 
 // The one new-race interface (On Tour: cBENewRaceInterface::instance), created by cBENewRaceInterface_getThis.
 extern cBENewRaceInterface* cBENewRaceInterface_instance;

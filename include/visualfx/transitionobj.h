@@ -37,6 +37,7 @@
 //       mOriginY; cTransitionObj).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h" // tARGB (4-byte aligned on the PS2)
 
 struct cTransitionObj {
@@ -53,7 +54,7 @@ struct cTransitionObj {
 };
 
 CHECK_SIZE(cTransitionObj, 0x4);
-__asm__("_vt$14cTransitionObj = cTransitionObj_vtbl");   // g++'s names for the retail vtables
+RETAIL_VTABLE_ALIAS("_vt$14cTransitionObj", "cTransitionObj_vtbl")
 
 struct cFade_TObj : public cTransitionObj {
     // cTransitionObj: the vptr 0x00 [R] cFade_TObj_vtbl (ctor)
@@ -67,7 +68,7 @@ struct cFade_TObj : public cTransitionObj {
 
 CHECK_OFFSET(cFade_TObj, mColour, 0x04);
 CHECK_SIZE(cFade_TObj, 0x14);
-__asm__("_vt$10cFade_TObj = cFade_TObj_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cFade_TObj", "cFade_TObj_vtbl")
 
 struct cWipe_TObj : public cTransitionObj {
     // cTransitionObj: the vptr 0x00 [R] cWipe_TObj_vtbl (ctor)
@@ -86,7 +87,7 @@ CHECK_OFFSET(cWipe_TObj, mColour, 0x04);
 CHECK_OFFSET(cWipe_TObj, mHDir, 0x14);
 CHECK_OFFSET(cWipe_TObj, mVDir, 0x18);
 CHECK_SIZE(cWipe_TObj, 0x1C);
-__asm__("_vt$10cWipe_TObj = cWipe_TObj_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cWipe_TObj", "cWipe_TObj_vtbl")
 
 struct cCircle_TObj : public cTransitionObj {
     // cTransitionObj: the vptr 0x00 [R] cCircle_TObj_vtbl (both ctors)
@@ -107,6 +108,6 @@ CHECK_OFFSET(cCircle_TObj, mScreenColour, 0x04);
 CHECK_OFFSET(cCircle_TObj, mOriginX, 0x14);
 CHECK_OFFSET(cCircle_TObj, mOriginY, 0x18);
 CHECK_SIZE(cCircle_TObj, 0x1C);
-__asm__("_vt$12cCircle_TObj = cCircle_TObj_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cCircle_TObj", "cCircle_TObj_vtbl")
 
 #endif /* VISUALFX_TRANSITIONOBJ_H */

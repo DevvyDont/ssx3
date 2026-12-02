@@ -32,6 +32,7 @@
 // (The preview's isInStore reads 0x60: the preview layout differs and layout_xlate has no paired method to shift it.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -105,6 +106,6 @@ CHECK_OFFSET(cFEStateAudioOptions, mInStore, 0x074);
 CHECK_OFFSET(cFEStateAudioOptions, mRadioMode, 0x078);
 CHECK_OFFSET(cFEStateAudioOptions, mCreatedRequestList, 0x07C);
 CHECK_SIZE(cFEStateAudioOptions, 0x80);
-__asm__("_vt$20cFEStateAudioOptions = cFEStateAudioOptions_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cFEStateAudioOptions", "cFEStateAudioOptions_vtbl")
 
 #endif /* FE_FESTATEAUDIOOPTIONS_H */

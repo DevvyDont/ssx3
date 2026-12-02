@@ -10,6 +10,7 @@
 // A FLAT layout: cTransformModifier (0x0: vptr) + cAvaSplineModifierState (0x10-0x40) + own fields (On Tour offsets).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/transformmodifier.h"
 #include "bx/math3d.h"
 #include "world/worldview.h"
@@ -57,6 +58,6 @@ CHECK_OFFSET(cAvaSplineModifier, Transform, 0x40);
 CHECK_OFFSET(cAvaSplineModifier, Instance, 0x80);
 CHECK_OFFSET(cAvaSplineModifier, unk_84, 0x84);
 CHECK_SIZE(cAvaSplineModifier, 0x90);
-__asm__("_vt$18cAvaSplineModifier = cAvaSplineModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cAvaSplineModifier", "cAvaSplineModifier_vtbl")
 
 #endif /* OBJECT_AVASPLINEMODIFIER_H */

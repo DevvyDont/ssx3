@@ -10,6 +10,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -58,6 +59,6 @@ CHECK_OFFSET(cFEStatePreviewReward, mTextureFileIndex, 0x06C);
 CHECK_OFFSET(cFEStatePreviewReward, mTextureID, 0x070);
 CHECK_OFFSET(cFEStatePreviewReward, mOrientation, 0x074);
 CHECK_SIZE(cFEStatePreviewReward, 0x78);
-__asm__("_vt$21cFEStatePreviewReward = cFEStatePreviewReward_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cFEStatePreviewReward", "cFEStatePreviewReward_vtbl")
 
 #endif

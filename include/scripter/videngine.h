@@ -22,6 +22,7 @@
 // added them, tools/layout_xlate.py "0x10 -> 0x18"); [U] how retail code uses the field; [O] On Tour's DWARF.
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cMoviePlayer;
 
@@ -68,6 +69,6 @@ CHECK_OFFSET(cVidEngine, mSavedDisplayFormat, 0x10);
 CHECK_OFFSET(cVidEngine, mRestoreCutSceneMode, 0x14);
 CHECK_SIZE(cVidEngine, 0x1C);
 
-__asm__("_vt$10cVidEngine = cVidEngine_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cVidEngine", "cVidEngine_vtbl")
 
 #endif /* SCRIPTER_VIDENGINE_H */

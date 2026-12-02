@@ -28,6 +28,7 @@
 //   [O] SSX On Tour's DWARF (class cSnowFall 0x60: mSnowBoxes[12] (kMaxNumSnowBoxes), mLastCameraPosition[2]).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 #include "bx/math3d.h"
 
@@ -59,6 +60,6 @@ struct cSnowFall : public cObjNode {
 CHECK_OFFSET(cSnowFall, mSnowBoxes, 0x10);
 CHECK_OFFSET(cSnowFall, mLastCameraPosition, 0x40);
 CHECK_SIZE(cSnowFall, 0x60);
-__asm__("_vt$9cSnowFall = cSnowFall_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cSnowFall", "cSnowFall_vtbl")
 
 #endif /* VISUALFX_SNOWFALL_H */

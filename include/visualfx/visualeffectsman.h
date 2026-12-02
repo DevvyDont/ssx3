@@ -33,6 +33,7 @@
 //   [O] SSX On Tour's DWARF (class cVisualEffectsMan 0x48: m_RenderToggles .. m_PathArrow; cPSPVisualEffectsMan).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 // The base of the 17 effect objects: [O] On Tour class cVisualEffect (size 0x4, the vptr only; ~cVisualEffect,
@@ -48,49 +49,49 @@ struct cVisualEffect {
 };
 
 CHECK_SIZE(cVisualEffect, 0x4);
-__asm__("_vt$13cVisualEffect = cVisualEffect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cVisualEffect", "cVisualEffect_vtbl")
 
 // The effects ([O] On Tour's classes of these names, 0x4 each: their tweak values are statics; [R] their own vtables
 // cRenderToggles_vtbl .. cTube_vtbl, cDetailSystem_cDetailSystem / cPathArrow_cPathArrow; dtors in render/font.cpp).
 struct cRenderToggles : cVisualEffect { virtual ~cRenderToggles(); };
-__asm__("_vt$14cRenderToggles = cRenderToggles_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cRenderToggles", "cRenderToggles_vtbl")
 struct cVisualEffectsTest : cVisualEffect {
     virtual ~cVisualEffectsTest();
     virtual void update() __asm__("cVisualEffectsTest_update__FPv");   // 2
     virtual void render() __asm__("cVisualEffectsTest_render__FPv");   // 3
 };
-__asm__("_vt$18cVisualEffectsTest = cVisualEffectsTest_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cVisualEffectsTest", "cVisualEffectsTest_vtbl")
 struct cLightGlow : cVisualEffect { virtual ~cLightGlow(); };
-__asm__("_vt$10cLightGlow = cLightGlow_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cLightGlow", "cLightGlow_vtbl")
 struct cPlants : cVisualEffect { virtual ~cPlants(); };
-__asm__("_vt$7cPlants = cPlants_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cPlants", "cPlants_vtbl")
 struct cDepthFog : cVisualEffect { virtual ~cDepthFog(); };
-__asm__("_vt$9cDepthFog = cDepthFog_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cDepthFog", "cDepthFog_vtbl")
 struct cHeightFog : cVisualEffect { virtual ~cHeightFog(); };
-__asm__("_vt$10cHeightFog = cHeightFog_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cHeightFog", "cHeightFog_vtbl")
 struct cDetailSystem : cVisualEffect {
     cDetailSystem() __asm__("cDetailSystem_cDetailSystem__FPv");
     virtual ~cDetailSystem();
     void addPatch() __asm__("cDetailSystem_addPatch__FPv");
     virtual void update() __asm__("cDetailSystem_update__FPv");
 };
-__asm__("_vt$13cDetailSystem = cDetailSystem_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cDetailSystem", "cDetailSystem_vtbl")
 struct cScreenTint : cVisualEffect { virtual ~cScreenTint(); };
-__asm__("_vt$11cScreenTint = cScreenTint_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cScreenTint", "cScreenTint_vtbl")
 struct cShadow : cVisualEffect { virtual ~cShadow(); };
-__asm__("_vt$7cShadow = cShadow_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cShadow", "cShadow_vtbl")
 struct cSnowSurface : cVisualEffect { virtual ~cSnowSurface(); };
-__asm__("_vt$12cSnowSurface = cSnowSurface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cSnowSurface", "cSnowSurface_vtbl")
 struct cBoardTrail : cVisualEffect { virtual ~cBoardTrail(); };
-__asm__("_vt$11cBoardTrail = cBoardTrail_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cBoardTrail", "cBoardTrail_vtbl")
 struct cFlags : cVisualEffect { virtual ~cFlags(); };
-__asm__("_vt$6cFlags = cFlags_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$6cFlags", "cFlags_vtbl")
 struct cPowerUpFXToggles : cVisualEffect { virtual ~cPowerUpFXToggles(); };
-__asm__("_vt$17cPowerUpFXToggles = cPowerUpFXToggles_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cPowerUpFXToggles", "cPowerUpFXToggles_vtbl")
 struct cSnowfallToggles : cVisualEffect { virtual ~cSnowfallToggles(); };
-__asm__("_vt$16cSnowfallToggles = cSnowfallToggles_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cSnowfallToggles", "cSnowfallToggles_vtbl")
 struct cSplashToggles : cVisualEffect { virtual ~cSplashToggles(); };
-__asm__("_vt$14cSplashToggles = cSplashToggles_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cSplashToggles", "cSplashToggles_vtbl")
 // cTube's constructor and destructor are inline ([R] the PS2 manager's ctor and cSimpleTube's ctor / dtor inline
 // them); their out-of-line copies cTube_cTube and _$_5cTube stay C functions.
 struct cTube : cVisualEffect {
@@ -99,14 +100,14 @@ struct cTube : cVisualEffect {
     virtual void render() __asm__("cTube_render__FPv");
     virtual void update() __asm__("cTube_update__FPv");
 };
-__asm__("_vt$5cTube = cTube_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$5cTube", "cTube_vtbl")
 struct cPathArrow : cVisualEffect {
     cPathArrow() __asm__("cPathArrow_cPathArrow");
     virtual ~cPathArrow();
     virtual void update() __asm__("cPathArrow_update__FPv");
     virtual void render() __asm__("cPathArrow_render__FPv");
 };
-__asm__("_vt$10cPathArrow = cPathArrow_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cPathArrow", "cPathArrow_vtbl")
 
 struct cVisualEffectsMan {
     cRenderToggles* m_RenderToggles;        // 0x00 [O]; [R] ctor 0; PS2 ctor "RenderToggles" (cRenderToggles_vtbl)
@@ -154,7 +155,7 @@ CHECK_OFFSET(cVisualEffectsMan, m_SplashToggles, 0x38);
 CHECK_OFFSET(cVisualEffectsMan, m_Tube, 0x3C);
 CHECK_OFFSET(cVisualEffectsMan, m_PathArrow, 0x40);
 CHECK_SIZE(cVisualEffectsMan, 0x48);
-__asm__("_vt$17cVisualEffectsMan = cVisualEffectsMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cVisualEffectsMan", "cVisualEffectsMan_vtbl")
 
 // cPS2VisualEffectsMan: the PS2 platform class (On Tour's PSP twin is cPSPVisualEffectsMan); adds no members. [U] its
 // dtor deletes all 17 objects through their slot 1, update calls each one's slot 2 then commonUpdate per camera, render
@@ -171,6 +172,6 @@ struct cPS2VisualEffectsMan : cVisualEffectsMan {
 };
 
 CHECK_SIZE(cPS2VisualEffectsMan, 0x48);
-__asm__("_vt$20cPS2VisualEffectsMan = cPS2VisualEffectsMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cPS2VisualEffectsMan", "cPS2VisualEffectsMan_vtbl")
 
 #endif /* VISUALFX_VISUALEFFECTSMAN_H */

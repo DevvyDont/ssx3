@@ -31,6 +31,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -138,6 +139,6 @@ CHECK_OFFSET(cFEStateNetQuickPlayPopup, mpBigAirPair, 0x728);
 CHECK_OFFSET(cFEStateNetQuickPlayPopup, mpSuperpipePair, 0x72C);
 CHECK_OFFSET(cFEStateNetQuickPlayPopup, mpSlopestylePair, 0x730);
 CHECK_SIZE(cFEStateNetQuickPlayPopup, 0x734);
-__asm__("_vt$25cFEStateNetQuickPlayPopup = cFEStateNetQuickPlayPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cFEStateNetQuickPlayPopup", "cFEStateNetQuickPlayPopup_vtbl")
 
 #endif /* FE_FESTATENETQUICKPLAYPOPUP_H */

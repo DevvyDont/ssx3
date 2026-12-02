@@ -26,6 +26,7 @@
 // t3Vector members are float[3], as in path/basepath.h.
 
 #include "layout.h"
+#include "vtable.h"
 #include "path/basepath.h"
 
 class cTrackPath : public cPath {
@@ -49,6 +50,6 @@ public:
 CHECK_OFFSET(cTrackPath, BaseDistanceLeft, 0x038);
 CHECK_SIZE(cTrackPath, 0x3C);
 
-__asm__("_vt$10cTrackPath = cTrackPath_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cTrackPath", "cTrackPath_vtbl")
 
 #endif /* PATH_TRACKPATH_H */

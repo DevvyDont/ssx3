@@ -17,6 +17,7 @@
 // 0x80-byte cUIThing).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 #include "util/list.h"
 
@@ -53,6 +54,6 @@ struct cUIGroup : public cUIThing {
 
 CHECK_OFFSET(cUIGroup, mList, 0x074);
 CHECK_SIZE(cUIGroup, 0x90);
-__asm__("_vt$8cUIGroup = cUIGroup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cUIGroup", "cUIGroup_vtbl")
 
 #endif /* UI_UIGROUP_H */

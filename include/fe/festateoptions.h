@@ -29,6 +29,7 @@
 //   [O] SSX On Tour's DWARF (class cFEStateOptionsController, cUIState, cListNode): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/fememcard.h"
 #include "fe/festate.h"
@@ -77,7 +78,7 @@ CHECK_OFFSET(cFEStateOptionsController, mTimer, 0x048);
 CHECK_OFFSET(cFEStateOptionsController, mVibrateOn, 0x050);
 CHECK_OFFSET(cFEStateOptionsController, unk_051, 0x051);
 CHECK_SIZE(cFEStateOptionsController, 0x54);
-__asm__("_vt$25cFEStateOptionsController = cFEStateOptionsController_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cFEStateOptionsController", "cFEStateOptionsController_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFEStateOptionsDeviceSelect: the memory-card device select screen (state id 33) for loading or saving the options /
@@ -165,7 +166,7 @@ CHECK_OFFSET(cFEStateOptionsDeviceSelect, mbOnline, 0x230);
 CHECK_OFFSET(cFEStateOptionsDeviceSelect, mIsHidden, 0x234);
 CHECK_OFFSET(cFEStateOptionsDeviceSelect, mbChoseToSave, 0x238);
 CHECK_SIZE(cFEStateOptionsDeviceSelect, 0x23C);
-__asm__("_vt$27cFEStateOptionsDeviceSelect = cFEStateOptionsDeviceSelect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$27cFEStateOptionsDeviceSelect", "cFEStateOptionsDeviceSelect_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFEStateOptions: the front end's options menu ("18options", state id 0x18): entries "1" ... "8" open the game, sound,
@@ -230,7 +231,7 @@ CHECK_OFFSET(cFEStateOptions, mbToSaveOptionScreen, 0x048);
 CHECK_OFFSET(cFEStateOptions, mbLetFrameGo, 0x04C);
 CHECK_OFFSET(cFEStateOptions, mpKeyboard, 0x050);
 CHECK_SIZE(cFEStateOptions, 0x54);
-__asm__("_vt$15cFEStateOptions = cFEStateOptions_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cFEStateOptions", "cFEStateOptions_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFEStateOptionsSaveLoad: the options' save/load menu ("25saveload", state id 0x20): save options, load options, load
@@ -284,6 +285,6 @@ struct cFEStateOptionsSaveLoad : public cFEState {
 CHECK_OFFSET(cFEStateOptionsSaveLoad, mSaveLoadCurrentCtrl, 0x048);
 CHECK_OFFSET(cFEStateOptionsSaveLoad, unk_049, 0x049);
 CHECK_SIZE(cFEStateOptionsSaveLoad, 0x4C);
-__asm__("_vt$23cFEStateOptionsSaveLoad = cFEStateOptionsSaveLoad_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cFEStateOptionsSaveLoad", "cFEStateOptionsSaveLoad_vtbl")
 
 #endif /* FE_FESTATEOPTIONS_H */

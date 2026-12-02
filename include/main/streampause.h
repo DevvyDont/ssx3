@@ -15,6 +15,7 @@
 // cStreamPause__cStreamPause (fe/festateloadhint.cpp) stays a C function.
 
 #include "bx/memman.h"
+#include "vtable.h"
 
 struct cStreamPause {
     // [O] a static member; the label is the project's earlier free-function name (gameload's cGame_load still
@@ -26,7 +27,7 @@ struct cStreamPause {
     virtual bool StreamFocusRender(bool bStreamReady) = 0;      // slot 2
     virtual bool Flush() = 0;                                   // slot 3
 };
-__asm__("_vt$12cStreamPause = cStreamPause_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cStreamPause", "cStreamPause_vtbl")
 
 struct cGenericStreamPause : cStreamPause {
     cGenericStreamPause() {}
@@ -34,6 +35,6 @@ struct cGenericStreamPause : cStreamPause {
     virtual bool StreamFocusRender(bool bStreamReady) __asm__("cGenericStreamPause_StreamFocusRender"); // slot 2
     virtual bool Flush() __asm__("cGenericStreamPause_Flush__FPv");                          // slot 3
 };
-__asm__("_vt$19cGenericStreamPause = cGenericStreamPause_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$19cGenericStreamPause", "cGenericStreamPause_vtbl")
 
 #endif /* MAIN_STREAMPAUSE_H */

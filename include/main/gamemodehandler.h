@@ -35,6 +35,7 @@
 // cGMPointHandler, cGMMPSlopeHandler, cGMMPRaceHandler, cGMRaceHandler: names, types and order).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cReplayFramePtr;
@@ -69,7 +70,7 @@ public:
 };
 
 CHECK_SIZE(cGameModeHandler, 0x4);
-__asm__("_vt$16cGameModeHandler = cGameModeHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cGameModeHandler", "cGameModeHandler_vtbl")
 
 // cGMBigAirHandler: the scored event (big air; heats scored by points). Vtable 0x0047CFA0 (cGMBigAirHandler_vtbl): init
 // cGMBigAirHandler_init, riderCheckpointHit cGMBigAirHandler_riderCheckpointHit, raceFinish cGMBigAirHandler_raceFinish, getHeatScore cGMBigAirHandler_getHeatScore,
@@ -94,7 +95,7 @@ struct cGMBigAirHandler : public cGameModeHandler {
 
 CHECK_OFFSET(cGMBigAirHandler, uiScore, 0x04);
 CHECK_SIZE(cGMBigAirHandler, 0x7C);
-__asm__("_vt$16cGMBigAirHandler = cGMBigAirHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cGMBigAirHandler", "cGMBigAirHandler_vtbl")
 
 // cGMRaceHandler: the three-heat race event (offline event 0). Vtable 0x0047CF38 (cGMRaceHandler_vtbl): init cGMRaceHandler_init,
 // riderGateHit cGMRaceHandler_riderGateHit, raceFinish cGMRaceHandler_raceFinish, writeToReplayFrame cGMRaceHandler_writeToReplayFrame /
@@ -130,7 +131,7 @@ CHECK_OFFSET(cGMRaceHandler, mHeat3Ready, 0x0C);
 CHECK_OFFSET(cGMRaceHandler, mLineup, 0x10);
 CHECK_OFFSET(cGMRaceHandler, uiTime, 0x58);
 CHECK_SIZE(cGMRaceHandler, 0xD0);
-__asm__("_vt$14cGMRaceHandler = cGMRaceHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cGMRaceHandler", "cGMRaceHandler_vtbl")
 
 // cGMMPRaceHandler: the multiplayer race. Vtable 0x0047CED0 (cGMMPRaceHandler_vtbl): init cGMMPRaceHandler_init, raceFinish
 // cGMMPRaceHandler_raceFinish, writeToReplayFrame cGMMPRaceHandler_writeToReplayFrame / readFromReplayFrame cGMMPRaceHandler_readFromReplayFrame (the whole 0x2C bytes);
@@ -150,7 +151,7 @@ struct cGMMPRaceHandler : public cGameModeHandler {
 
 CHECK_OFFSET(cGMMPRaceHandler, uiTime, 0x04);
 CHECK_SIZE(cGMMPRaceHandler, 0x2C);
-__asm__("_vt$16cGMMPRaceHandler = cGMMPRaceHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cGMMPRaceHandler", "cGMMPRaceHandler_vtbl")
 
 // cGMMPSlopeHandler: the two-player online event (online events 1-3; On Tour: the multiplayer slope event). Vtable
 // 0x0047CE68 (cGMMPSlopeHandler_vtbl): init cGMMPSlopeHandler_init, riderCheckpointHit cGMMPSlopeHandler_riderCheckpointHit, raceFinish cGMMPSlopeHandler_raceFinish,
@@ -172,7 +173,7 @@ struct cGMMPSlopeHandler : public cGameModeHandler {
 
 CHECK_OFFSET(cGMMPSlopeHandler, LastCheckpointHit, 0x04);
 CHECK_SIZE(cGMMPSlopeHandler, 0x8);
-__asm__("_vt$17cGMMPSlopeHandler = cGMMPSlopeHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cGMMPSlopeHandler", "cGMMPSlopeHandler_vtbl")
 
 // cGMTimeHandler: the timed peak challenge (events 6-8). Vtable 0x0047CD98 (cGMTimeHandler_vtbl): init cGMTimeHandler_init,
 // riderCheckpointHit cGMTimeHandler_riderCheckpointHit, raceFinish cGMTimeHandler_raceFinish; dtor cGMTimeHandler__cGMTimeHandler. On Tour's class overrides exactly
@@ -197,7 +198,7 @@ CHECK_OFFSET(cGMTimeHandler, uiTimeToBeat, 0x04);
 CHECK_OFFSET(cGMTimeHandler, uiTrackProgress, 0x08);
 CHECK_OFFSET(cGMTimeHandler, mCurrentDifficulty, 0x0A);
 CHECK_SIZE(cGMTimeHandler, 0xC);
-__asm__("_vt$14cGMTimeHandler = cGMTimeHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cGMTimeHandler", "cGMTimeHandler_vtbl")
 
 // cGMPointHandler: the points peak challenge (events 9-11). Vtable 0x0047CC60 (cGMPointHandler_vtbl): init cGMPointHandler_init,
 // riderCheckpointHit cGMPointHandler_riderCheckpointHit, raceFinish cGMPointHandler_raceFinish; dtor cGMPointHandler__cGMPointHandler. On Tour's class overrides exactly
@@ -220,7 +221,7 @@ CHECK_OFFSET(cGMPointHandler, uiScoreToBeat, 0x04);
 CHECK_OFFSET(cGMPointHandler, uiTrackProgress, 0x08);
 CHECK_OFFSET(cGMPointHandler, mCurrentDifficulty, 0x0A);
 CHECK_SIZE(cGMPointHandler, 0xC);
-__asm__("_vt$15cGMPointHandler = cGMPointHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cGMPointHandler", "cGMPointHandler_vtbl")
 
 // cGMFreerideHandler: the freeride handler (vptr only; [R] getGM's 4-byte allocation; vtable
 // cGMFreerideHandler_vtbl).
@@ -232,7 +233,7 @@ struct cGMFreerideHandler : public cGameModeHandler {
 };
 
 CHECK_SIZE(cGMFreerideHandler, 0x4);
-__asm__("_vt$18cGMFreerideHandler = cGMFreerideHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cGMFreerideHandler", "cGMFreerideHandler_vtbl")
 
 // cGMRivalTimeHandler: the head-to-head event handler (vptr only; [R] getGM's 4-byte allocation; vtable
 // cGMRivalTimeHandler_vtbl).
@@ -245,7 +246,7 @@ struct cGMRivalTimeHandler : public cGameModeHandler {
 };
 
 CHECK_SIZE(cGMRivalTimeHandler, 0x4);
-__asm__("_vt$19cGMRivalTimeHandler = cGMRivalTimeHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cGMRivalTimeHandler", "cGMRivalTimeHandler_vtbl")
 
 // cGMRivalPointHandler: the head-to-head scored event handler (vptr only; [R] getGM's 4-byte allocation; vtable
 // cGMRivalPointHandler_vtbl).
@@ -258,6 +259,6 @@ struct cGMRivalPointHandler : public cGameModeHandler {
 };
 
 CHECK_SIZE(cGMRivalPointHandler, 0x4);
-__asm__("_vt$20cGMRivalPointHandler = cGMRivalPointHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cGMRivalPointHandler", "cGMRivalPointHandler_vtbl")
 
 #endif /* MAIN_GAMEMODEHANDLER_H */

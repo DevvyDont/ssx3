@@ -16,6 +16,7 @@
 // members' names are ours (from their uses; no On Tour class).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"          // __builtin_delete (the destructor's delete)
 
 struct cRider;
@@ -69,6 +70,6 @@ CHECK_OFFSET(cAttachedEmitterFX, mRider, 0x098);
 CHECK_OFFSET(cAttachedEmitterFX, mFERider, 0x09C);
 CHECK_OFFSET(cAttachedEmitterFX, mDisableSnowTrailSpray, 0x0A0);
 CHECK_SIZE(cAttachedEmitterFX, 0xA8);
-__asm__("_vt$18cAttachedEmitterFX = cAttachedEmitterFX_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$18cAttachedEmitterFX", "cAttachedEmitterFX_vtbl")
 
 #endif /* VISUALFX_ATTACHEDEMITTERFX_H */

@@ -24,6 +24,7 @@
 //       [O] alone names only fields whose neighbours on both sides are placed by other evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cMemCard;
@@ -465,6 +466,6 @@ CHECK_OFFSET(cMCOverlayManager, mCurrDeviceStateAck, 0x440);
 CHECK_OFFSET(cMCOverlayManager, mLastMountedDevice, 0x444);
 CHECK_OFFSET(cMCOverlayManager, unk_448, 0x448);
 CHECK_SIZE(cMCOverlayManager, 0x74C);
-__asm__("_vt$17cMCOverlayManager = cMCOverlayManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cMCOverlayManager", "cMCOverlayManager_vtbl")
 
 #endif /* MOVIE_MCOVERLAYMANAGER_H */

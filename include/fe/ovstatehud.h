@@ -36,6 +36,7 @@
 // (No preview evidence: layout_xlate has no paired cOVStateHUD1P accessors.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 #include "ui/uithing.h" // tARGB
@@ -414,7 +415,7 @@ CHECK_OFFSET(cOVStateHUD1P, mNetStatusMessage, 0xA48);
 CHECK_OFFSET(cOVStateHUD1P, mSkipMessage, 0xB48);
 CHECK_OFFSET(cOVStateHUD1P, mNISSkipMessageFrame, 0xC94);
 CHECK_SIZE(cOVStateHUD1P, 0xC98);
-__asm__("_vt$13cOVStateHUD1P = cOVStateHUD1P_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cOVStateHUD1P", "cOVStateHUD1P_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -453,6 +454,6 @@ struct cOVStateHiScoreList : public cOVState {
 };
 
 CHECK_SIZE(cOVStateHiScoreList, 0x9C);
-__asm__("_vt$19cOVStateHiScoreList = cOVStateHiScoreList_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cOVStateHiScoreList", "cOVStateHiScoreList_vtbl")
 
 #endif /* FE_OVSTATEHUD_H */

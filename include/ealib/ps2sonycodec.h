@@ -29,6 +29,7 @@
 // RCMP_createSonyCodec, 20 in PS2_SONY_CODEC_INTERNAL_Init); [O] On Tour's DWARF; [U] retail use.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ealib/rcmpbase.h"
 
 // RCON::DLNode (0x8 [O]).
@@ -124,7 +125,7 @@ struct PS2_SONY_CODEC_INTERNAL : RCMP::CODEC {
     void feedChunk(void* consumer, void* callbackArg) __asm__("PS2_SONY_CODEC_INTERNAL_feedChunk");
     PS2_SONY_FRAME* takeFreeFrame() __asm__("PS2_SONY_CODEC_INTERNAL_takeFreeFrame");
 };
-__asm__("_vt$23PS2_SONY_CODEC_INTERNAL = PS2_SONY_CODEC_INTERNAL_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$23PS2_SONY_CODEC_INTERNAL", "PS2_SONY_CODEC_INTERNAL_vtbl")
 
 // The MPEG-2 video constants the unit's mpeg2decode header parser tests: start codes, extension ids, scalable modes,
 // picture coding types and picture structures. Names as in the MSSG reference decoder's mpeg2dec.h (not in refs/);

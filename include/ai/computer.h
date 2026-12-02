@@ -33,6 +33,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "ai/rider.h"
 #include "ai/riderhandler.h"
@@ -242,9 +243,9 @@ public:
 CHECK_OFFSET(cComputer, Input, 0xF40);
 CHECK_OFFSET(cComputer, cruiseLogic, 0xF44);
 CHECK_SIZE(cComputer, 0x1A90);
-__asm__("_vt$9cComputer = cComputer_vtbl");
-__asm__("_vt$9cComputer$6cRider = cComputer_cRider_vtbl");
-__asm__("_vt$9cComputer$13cScriptObject = cComputer_cScriptObject_vtbl");
-__asm__("_vt$9cComputer$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$9cComputer", "cComputer_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cComputer$6cRider", "cComputer_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cComputer$13cScriptObject", "cComputer_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cComputer$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 #endif /* AI_COMPUTER_H */

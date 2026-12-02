@@ -27,6 +27,7 @@
 // code uses the field. Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ai/rider.h"
 #include "ai/riderhandler.h"
 
@@ -78,9 +79,9 @@ CHECK_OFFSET(cPlayer, ReplayCache, 0xDF8);
 CHECK_OFFSET(cPlayer, mVibrationBump, 0xDFC);
 CHECK_OFFSET(cPlayer, mVibrationRumble, 0xE00);
 CHECK_SIZE(cPlayer, 0x1950);
-__asm__("_vt$7cPlayer = cPlayer_vtbl");
-__asm__("_vt$7cPlayer$6cRider = cPlayer_cRider_vtbl");
-__asm__("_vt$7cPlayer$13cScriptObject = cPlayer_cScriptObject_vtbl");
-__asm__("_vt$7cPlayer$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$7cPlayer", "cPlayer_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$7cPlayer$6cRider", "cPlayer_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$7cPlayer$13cScriptObject", "cPlayer_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$7cPlayer$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 #endif /* AI_PLAYER_H */

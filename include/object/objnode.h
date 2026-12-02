@@ -28,6 +28,7 @@
 //   [O] SSX On Tour's DWARF (cObjNode: Next, Prev).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct t4Matrix;
@@ -68,7 +69,7 @@ CHECK_OFFSET(cObjNode, unk_00, 0x00);
 CHECK_OFFSET(cObjNode, Next, 0x04);
 CHECK_OFFSET(cObjNode, Prev, 0x08);
 CHECK_SIZE(cObjNode, 0x10);
-__asm__("_vt$8cObjNode = cObjNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cObjNode", "cObjNode_vtbl")
 
 // ---- cTypeObjNode ----
 
@@ -157,7 +158,7 @@ struct cTypeObjNode : public cObjNode {
 CHECK_OFFSET(cTypeObjNode, ObjNodeType, 0x10);
 CHECK_OFFSET(cTypeObjNode, Flags, 0x12);
 CHECK_SIZE(cTypeObjNode, 0x14);
-__asm__("_vt$12cTypeObjNode = cTypeObjNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cTypeObjNode", "cTypeObjNode_vtbl")
 
 // ---- cSortObjNode ----
 
@@ -208,6 +209,6 @@ struct cSortObjNode : public cTypeObjNode {
 
 CHECK_OFFSET(cSortObjNode, SortIndex, 0x14);
 CHECK_SIZE(cSortObjNode, 0x18);
-__asm__("_vt$12cSortObjNode = cSortObjNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cSortObjNode", "cSortObjNode_vtbl")
 
 #endif /* OBJECT_OBJNODE_H */

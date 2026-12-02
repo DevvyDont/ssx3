@@ -29,6 +29,7 @@
 // No member names are EA's.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructors */
 
 // cPadDevice: the pad interface. [O] On Tour class cPadDevice (0x4, the vptr only) declaring ~cPadDevice,
@@ -52,7 +53,7 @@ struct cPadDevice {
     // motors 0 and 1 (name ours).
     enum { kDualShockActuators = 2 };
 };
-__asm__("_vt$10cPadDevice = cPadDevice_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cPadDevice", "cPadDevice_vtbl")
 
 CHECK_SIZE(cPadDevice, 0x4);
 
@@ -144,7 +145,7 @@ struct cPS2PadDevice : cPadDevice {
     virtual int numActuators() __asm__("cPS2PadDevice_numActuators__FPv");
     virtual void setActuator(int mode, float level) __asm__("cPS2PadDevice_setActuator");
 };
-__asm__("_vt$13cPS2PadDevice = cPS2PadDevice_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cPS2PadDevice", "cPS2PadDevice_vtbl")
 
 CHECK_OFFSET(cPS2PadDevice, mPort, 0x004);
 CHECK_OFFSET(cPS2PadDevice, mSlot, 0x008);

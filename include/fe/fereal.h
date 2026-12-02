@@ -38,6 +38,7 @@
 //   [O] SSX On Tour's DWARF (class cRealFE, cFE, cFadeScreen): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "main/fadescreen.h"
 #include "camera/camera.h"        // cSimpleCamera (cFE::mCamera)
 #include "fe/feridermanager.h"     // cFERiderManager (cFE::mRiderManager)
@@ -58,7 +59,7 @@ struct cFECamera : public cSimpleCamera {
 };
 
 CHECK_SIZE(cFECamera, 0xA0);
-__asm__("_vt$9cFECamera = cFECamera_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cFECamera", "cFECamera_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cFE: the front-end app module's base (cRealFE below derives from it; cDebugFE does not): a cFadeScreen with the UI
@@ -116,7 +117,7 @@ CHECK_OFFSET(cFE, mBoltFileManager, 0x1A70);
 CHECK_OFFSET(cFE, mFXLoader, 0xB5AA0);
 CHECK_OFFSET(cFE, unk_B5AA4, 0xB5AA4);
 CHECK_SIZE(cFE, 0xB5AB0);
-__asm__("_vt$3cFE = cFE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$3cFE", "cFE_vtbl")
 
 struct cRealFE : public cFE {
     //   the vptr 0x000 [R] cFadeScreen_vtbl, cFE_vtbl, then cRealFE_vtbl (ctors and dtors)
@@ -175,6 +176,6 @@ CHECK_OFFSET(cRealFE, mpMoviePlayer, 0xB5AD4);
 CHECK_OFFSET(cRealFE, mMovieSkippable, 0xB5AD8);
 CHECK_OFFSET(cRealFE, mWaitRenderNum, 0xB5ADC);
 CHECK_SIZE(cRealFE, 0xB5AE0);
-__asm__("_vt$7cRealFE = cRealFE_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$7cRealFE", "cRealFE_vtbl")
 
 #endif /* FE_FEREAL_H */

@@ -29,6 +29,7 @@
 //       render/ps2graphicsman.h).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 #include "render/ps2graphicsman.h"
 
@@ -83,6 +84,6 @@ CHECK_OFFSET(cCutSceneTransitionMan, mNumPause, 0x1C);
 CHECK_OFFSET(cCutSceneTransitionMan, mRegularTVFormat, 0x20);
 CHECK_OFFSET(cCutSceneTransitionMan, mCutSceneTVFormat, 0x34);
 CHECK_SIZE(cCutSceneTransitionMan, 0x48);
-__asm__("_vt$22cCutSceneTransitionMan = cCutSceneTransitionMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cCutSceneTransitionMan", "cCutSceneTransitionMan_vtbl")
 
 #endif /* VISUALFX_CUTSCENETRANSITIONMAN_H */

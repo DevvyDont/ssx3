@@ -35,6 +35,7 @@
 // (No preview evidence: layout_xlate finds no paired cFEStateRiderDetail methods.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -79,6 +80,6 @@ CHECK_OFFSET(cFEStateRiderDetail, mbIsFirst, 0x048);
 CHECK_OFFSET(cFEStateRiderDetail, mbDraw3D, 0x04C);
 CHECK_OFFSET(cFEStateRiderDetail, mbCheatCharEnable, 0x050);
 CHECK_SIZE(cFEStateRiderDetail, 0x54);
-__asm__("_vt$19cFEStateRiderDetail = cFEStateRiderDetail_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateRiderDetail", "cFEStateRiderDetail_vtbl")
 
 #endif /* FE_FESTATERIDERDETAIL_H */

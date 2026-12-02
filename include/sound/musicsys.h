@@ -26,6 +26,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "sound/streamsys.h"   // the virtual base
 struct cSongConfiguration;
 struct cSongInstance;  // sound/songinstance.h
@@ -194,10 +195,12 @@ CHECK_SIZE(cMusicSys, 0x5F30);   // 0x5448 + the virtual bases (cStreamSys 0xAE4
 // g++'s vptr offset, for the hand vtable calls whose arguments hold a call (a real virtual call keeps &vt[k] live
 // there, where retail kept vt): they read the table through VPTR_AT(music, MUSICSYS_VPTR).
 #define MUSICSYS_VPTR 0x5440
-__asm__("_vt$9cMusicSys = cMusicSys_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$9cMusicSys$9cSoundSys = cMusicSys_cSoundSys_vtbl");          // the cSoundSys-in-cMusicSys vtable
-__asm__("_vt$9cMusicSys$12cBankManager = cMusicSys_cBankManager_vtbl");   // the cBankManager-in-cMusicSys vtable
-__asm__("_vt$9cMusicSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$9cMusicSys", "cMusicSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$9cMusicSys$9cSoundSys", "cMusicSys_cSoundSys_vtbl")   // the cSoundSys-in-cMusicSys vtable
+// the cBankManager-in-cMusicSys vtable
+RETAIL_VTABLE_ALIAS("_vt$9cMusicSys$12cBankManager", "cMusicSys_cBankManager_vtbl")
+// retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$9cMusicSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The music system inside the audio system (cSSXAudio::MusicSys): its constructor stores itself here (preview
 // assert "gMusicSys->GetMPFFile() != NULL"), its destructor clears it.

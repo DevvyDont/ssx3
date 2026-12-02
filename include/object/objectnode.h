@@ -23,6 +23,7 @@
 // [P] preview inline accessors; [R] ctors/dtor/allocation; [U] retail use; [O] On Tour.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/movenode.h"
 
 struct cObjNode;
@@ -48,6 +49,6 @@ struct cObjectNode : public cMoveNode {
 };
 
 CHECK_SIZE(cObjectNode, 0x2C);
-__asm__("_vt$11cObjectNode = cObjectNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cObjectNode", "cObjectNode_vtbl")
 
 #endif /* OBJECT_OBJECTNODE_H */

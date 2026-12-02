@@ -29,6 +29,7 @@
 // The local view cBENewPlayerInterfaceCtor (be/beintplayer.cpp: pad[8], field_0x8, vtable) has the same layout.
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 struct cBENewPlayerInterface : public cBEInterface {
@@ -114,7 +115,7 @@ struct cBENewPlayerInterface : public cBEInterface {
 extern cBENewPlayerInterface* cBENewPlayerInterface_instance;
 
 CHECK_SIZE(cBENewPlayerInterface, 0x10);
-__asm__("_vt$21cBENewPlayerInterface = cBENewPlayerInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cBENewPlayerInterface", "cBENewPlayerInterface_vtbl")
 
 // The one player interface (On Tour: cBENewPlayerInterface::instance), created by cBENewPlayerInterface_getThis.
 

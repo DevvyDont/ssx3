@@ -25,6 +25,7 @@
 // aligned) and several units define their own t2Vector.
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/objnode.h"
 #include "bx/math3d.h"
 
@@ -139,6 +140,6 @@ CHECK_OFFSET(cSplashManager, mNumSplashesToAdd, 0x1024);
 CHECK_OFFSET(cSplashManager, mLastSnowfallIntensity, 0x1028);
 CHECK_OFFSET(cSplashManager, unk_102C, 0x102C);
 CHECK_SIZE(cSplashManager, 0x1030);
-__asm__("_vt$14cSplashManager = cSplashManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cSplashManager", "cSplashManager_vtbl")
 
 #endif /* VISUALFX_SPLASHFX_H */

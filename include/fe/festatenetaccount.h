@@ -38,6 +38,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -117,7 +118,7 @@ CHECK_OFFSET(cFEUseExistingAccount, miRequest, 0x6D8);
 CHECK_OFFSET(cFEUseExistingAccount, mszEmail, 0x6DC);
 CHECK_OFFSET(cFEUseExistingAccount, mpTextForgotPassword, 0x6E0);
 CHECK_SIZE(cFEUseExistingAccount, 0x6E4);
-__asm__("_vt$21cFEUseExistingAccount = cFEUseExistingAccount_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cFEUseExistingAccount", "cFEUseExistingAccount_vtbl")
 
 struct cFEStateNetHelpPopup;
 
@@ -171,6 +172,6 @@ struct cFEStateSelectPersona : public cFEStateNet {
 CHECK_OFFSET(cFEStateSelectPersona, mbExistingPersona, 0x6D0);
 CHECK_OFFSET(cFEStateSelectPersona, miDeletePersona, 0x6D4);
 CHECK_SIZE(cFEStateSelectPersona, 0x6D8);
-__asm__("_vt$21cFEStateSelectPersona = cFEStateSelectPersona_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cFEStateSelectPersona", "cFEStateSelectPersona_vtbl")
 
 #endif /* FE_FESTATENETACCOUNT_H */

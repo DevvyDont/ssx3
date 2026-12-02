@@ -25,6 +25,7 @@
 //   [O] SSX On Tour's DWARF (cCameraController 0x18, cScriptCameraController 0x20).
 
 #include "layout.h"
+#include "vtable.h"
 #include "camera/cameracontroller.h"
 
 struct cCamera;
@@ -71,6 +72,6 @@ struct cScriptCameraController : public cCameraController {
 CHECK_OFFSET(cScriptCameraController, IsActive, 0x18);
 CHECK_OFFSET(cScriptCameraController, ScriptObj, 0x1C);
 CHECK_SIZE(cScriptCameraController, 0x20);
-__asm__("_vt$23cScriptCameraController = cScriptCameraController_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cScriptCameraController", "cScriptCameraController_vtbl")
 
 #endif /* CAMERA_SCRIPT_SCRIPTCONTROLLER_H */

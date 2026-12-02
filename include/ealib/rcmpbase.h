@@ -23,6 +23,7 @@
 //   [U] how retail code uses the field.
 
 #include "layout.h"
+#include "vtable.h"
 
 namespace RCMP {
 struct DECODER;
@@ -125,7 +126,7 @@ struct CODEC {
 } // namespace RCMP
 
 typedef RCMP::CODEC RCMP_CODEC;
-__asm__("_vt$Q24RCMP5CODEC = RCMP_CODEC_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q24RCMP5CODEC", "RCMP_CODEC_vtbl")
 
 // RCMP::FRAME, the base of a decoded picture (PS2: 0x8, no vptr; On Tour's 0xC adds one at +0x8). The PS2 Sony
 // codec's frames (ealib/ps2sonycodec.h) add a list node at +0x8.
@@ -177,7 +178,7 @@ struct DECODER {
 
 } // namespace RCMP
 
-__asm__("_vt$Q24RCMP7DECODER = RCMP_DECODER_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q24RCMP7DECODER", "RCMP_DECODER_vtbl")
 
 CHECK_OFFSET(RCMP_RCMP_SYSTEM, AllocMemFunc, 0x0);
 CHECK_OFFSET(RCMP_RCMP_SYSTEM, FreeMemFunc, 0x4);

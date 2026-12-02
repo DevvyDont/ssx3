@@ -30,6 +30,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "ui/uithing.h"
@@ -137,6 +138,6 @@ CHECK_OFFSET(cFEStateChatRoom, miMenuScroll, 0x704);
 CHECK_OFFSET(cFEStateChatRoom, mszPlayerName, 0x70C);
 CHECK_OFFSET(cFEStateChatRoom, mChatColour, 0x72C);
 CHECK_SIZE(cFEStateChatRoom, 0x73C);
-__asm__("_vt$16cFEStateChatRoom = cFEStateChatRoom_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cFEStateChatRoom", "cFEStateChatRoom_vtbl")
 
 #endif /* FE_FESTATECHATROOM_H */

@@ -35,6 +35,7 @@
 // written as a C function.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 
 struct cAppModule;
@@ -74,7 +75,7 @@ struct cExecutionMan {
 CHECK_OFFSET(cExecutionMan, HaltCallback, 0x0);
 CHECK_OFFSET(cExecutionMan, HaltData, 0x4);
 CHECK_SIZE(cExecutionMan, 0xC);
-__asm__("_vt$13cExecutionMan = cExecutionMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cExecutionMan", "cExecutionMan_vtbl")
 
 struct cPS2ExecutionMan : cExecutionMan {
     // inherited from cExecutionMan (0x00000-0x0000B): HaltCallback, HaltData, the vptr (0x00008: [R] main() stores
@@ -165,6 +166,6 @@ CHECK_OFFSET(cPS2ExecutionMan, mVU0State, 0x14080);
 CHECK_OFFSET(cPS2ExecutionMan, mIntcHandlerId, 0x14290);
 CHECK_OFFSET(cPS2ExecutionMan, unk_14294, 0x14294);
 CHECK_SIZE(cPS2ExecutionMan, 0x142C0);
-__asm__("_vt$16cPS2ExecutionMan = cPS2ExecutionMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cPS2ExecutionMan", "cPS2ExecutionMan_vtbl")
 
 #endif /* BX_EXECMAN_H */

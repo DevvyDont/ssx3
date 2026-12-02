@@ -15,6 +15,7 @@
 // Evidence tags: [R] ctors/dtor/allocation; [U] retail use (asm of every method listed in methods.txt); [O] On Tour.
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/transformmodifier.h"
 #include "bx/math3d.h"
@@ -181,6 +182,6 @@ CHECK_OFFSET(cSplineModifier, Y2, 0xD4);
 CHECK_OFFSET(cSplineModifier, Spline, 0xD8);
 CHECK_OFFSET(cSplineModifier, unk_E8, 0xE8);
 CHECK_SIZE(cSplineModifier, 0xF0);
-__asm__("_vt$15cSplineModifier = cSplineModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cSplineModifier", "cSplineModifier_vtbl")
 
 #endif /* OBJECT_SPLINEMODIFIER_H */

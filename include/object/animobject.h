@@ -34,6 +34,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "bx/math3d.h"
 #include "object/animnode.h"
@@ -116,7 +117,7 @@ struct cAnimObjectNode : public cAnimObjectNodeState, public cAnimNode {
 };
 
 CHECK_SIZE(cAnimObjectNode, 0x6C);
-__asm__("_vt$15cAnimObjectNode = cAnimObjectNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cAnimObjectNode", "cAnimObjectNode_vtbl")
 #define ANIMOBJECTNODE_VPTR (0x1C + ANIMNODE_VPTR)   // where cAnimObjectNode's vptr sits (0x3C)
 
 // World-script data that makes an animated object node (On Tour tMakeAnimObjectData; the first 0x28 bytes of

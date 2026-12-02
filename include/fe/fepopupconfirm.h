@@ -25,6 +25,7 @@
 // (src/fe/fememcardcallbacks.cpp and the asm); [O] SSX On Tour's DWARF (class cFEPopupConfirm, cScreenPopup).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/screenpopup.h"
 
@@ -73,6 +74,6 @@ CHECK_OFFSET(cFEPopupConfirm, mNoText, 0xA68);
 CHECK_OFFSET(cFEPopupConfirm, mAltText, 0xB30);
 CHECK_OFFSET(cFEPopupConfirm, mNumButtons, 0xBF8);
 CHECK_SIZE(cFEPopupConfirm, 0xBFC);
-__asm__("_vt$15cFEPopupConfirm = cFEPopupConfirm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cFEPopupConfirm", "cFEPopupConfirm_vtbl")
 
 #endif /* FE_FEPOPUPCONFIRM_H */

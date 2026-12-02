@@ -37,6 +37,7 @@
 // Popup events: 0xF + i = option i chosen, 0x14 = back, 0x16 = the popup closed (fe/screenpopup.h).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "fe/feblankpopup.h"
@@ -156,7 +157,7 @@ CHECK_OFFSET(cFEStateNetConfig, miResult, 0x70C);
 CHECK_OFFSET(cFEStateNetConfig, mpustrAuthError, 0x710);
 CHECK_OFFSET(cFEStateNetConfig, mustrPopupText, 0x71C);
 CHECK_SIZE(cFEStateNetConfig, 0x91C);
-__asm__("_vt$17cFEStateNetConfig = cFEStateNetConfig_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cFEStateNetConfig", "cFEStateNetConfig_vtbl")
 
 struct cFEStateNetAccountMem : public cFEBlankPopup {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -246,6 +247,6 @@ CHECK_OFFSET(cFEStateNetAccountMem, mbCardBusy, 0xB04);
 CHECK_OFFSET(cFEStateNetAccountMem, mbAccountMismatch, 0xB08);
 CHECK_OFFSET(cFEStateNetAccountMem, miStartState, 0xB0C);
 CHECK_SIZE(cFEStateNetAccountMem, 0xB10);
-__asm__("_vt$21cFEStateNetAccountMem = cFEStateNetAccountMem_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cFEStateNetAccountMem", "cFEStateNetAccountMem_vtbl")
 
 #endif /* FE_FESTATENETCONFIG_H */

@@ -26,6 +26,7 @@
 //   [U] how retail code uses the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "fe/buypopupinfo.h"
@@ -76,6 +77,6 @@ struct cUIStateBuyPopup : public cFEState {
 CHECK_OFFSET(cUIStateBuyPopup, mInfo, 0x048);
 CHECK_OFFSET(cUIStateBuyPopup, mbAccept, 0x06C);
 CHECK_SIZE(cUIStateBuyPopup, 0x70);
-__asm__("_vt$16cUIStateBuyPopup = cUIStateBuyPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cUIStateBuyPopup", "cUIStateBuyPopup_vtbl")
 
 #endif /* FE_UISTATEBUYPOPUP_H */

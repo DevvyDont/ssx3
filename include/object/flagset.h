@@ -28,6 +28,7 @@
 // members are float[3].
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 #include "object/objnode.h"
 #include "wscript/wscriptnull.h"
@@ -196,7 +197,7 @@ CHECK_OFFSET(cFlagSet, mScrollV, 0x08C);
 CHECK_OFFSET(cFlagSet, mFrameToUpdateGrid, 0x090);
 CHECK_OFFSET(cFlagSet, mInstances, 0x094);
 CHECK_SIZE(cFlagSet, 0x188);
-__asm__("_vt$8cFlagSet = cFlagSet_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cFlagSet", "cFlagSet_vtbl")
 
 
 // ---- cFlagManager ----
@@ -254,6 +255,6 @@ CHECK_OFFSET(cFlagManager, mWindDelta, 0x018);
 CHECK_OFFSET(cFlagManager, mWindTime, 0x01C);
 CHECK_OFFSET(cFlagManager, mFlagSets, 0x020);
 CHECK_SIZE(cFlagManager, 0x1718);
-__asm__("_vt$12cFlagManager = cFlagManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cFlagManager", "cFlagManager_vtbl")
 
 #endif /* OBJECT_FLAGSET_H */

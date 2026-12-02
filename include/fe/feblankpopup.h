@@ -12,6 +12,7 @@
 // its vtable; the equate after the class binds g++'s name to the retail table).
 
 #include "layout.h"
+#include "vtable.h"
 #include "fe/festatenet.h"
 
 struct cFEBlankPopup : public cFEStateNet {
@@ -24,6 +25,6 @@ struct cFEBlankPopup : public cFEStateNet {
 
 CHECK_SIZE(cFEBlankPopup, 0x6D0);
 
-__asm__("_vt$13cFEBlankPopup = cFEBlankPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFEBlankPopup", "cFEBlankPopup_vtbl")
 
 #endif /* FE_FEBLANKPOPUP_H */

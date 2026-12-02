@@ -27,6 +27,7 @@
 // On Tour has no bolt-on class: no [O] evidence. Names marked "(our name)" describe the use.
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cRider;
 struct cAttachedEmitterFX; // preview class name (cAttachedEmitterFX::ShouldDisableSnowTrailSpray); no header yet
@@ -88,6 +89,6 @@ CHECK_OFFSET(cBoltOnFXInterface, mpCharId, 0x08);
 CHECK_OFFSET(cBoltOnFXInterface, mAttachedEmitterFX, 0x0C);
 CHECK_OFFSET(cBoltOnFXInterface, mEntries, 0x10);
 CHECK_SIZE(cBoltOnFXInterface, 0xC8);
-__asm__("_vt$18cBoltOnFXInterface = cBoltOnFXInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cBoltOnFXInterface", "cBoltOnFXInterface_vtbl")
 
 #endif /* VISUALFX_BOLTONFX_H */

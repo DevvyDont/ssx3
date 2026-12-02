@@ -30,6 +30,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 #include "bx/bxstring.h"
@@ -118,6 +119,6 @@ CHECK_OFFSET(cFEStateReadMessagePopup, mMessages, 0x6D8);
 CHECK_OFFSET(cFEStateReadMessagePopup, mbResetScroll, 0x6E8);
 CHECK_OFFSET(cFEStateReadMessagePopup, mTextColour, 0x6EC);
 CHECK_SIZE(cFEStateReadMessagePopup, 0x6FC);
-__asm__("_vt$24cFEStateReadMessagePopup = cFEStateReadMessagePopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cFEStateReadMessagePopup", "cFEStateReadMessagePopup_vtbl")
 
 #endif /* FE_FESTATEREADMESSAGEPOPUP_H */

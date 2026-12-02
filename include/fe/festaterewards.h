@@ -14,6 +14,7 @@
 //   [O] On Tour's member order; [U] how retail code uses the field.
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cTextureElement;
 #include "ui/uistate.h"
@@ -184,7 +185,7 @@ CHECK_OFFSET(cFEStateRewardGalleryBase, mpArrowDown, 0x920);
 CHECK_OFFSET(cFEStateRewardGalleryBase, mpIcons, 0x924);
 CHECK_OFFSET(cFEStateRewardGalleryBase, mpIconBacks, 0x9A4);
 CHECK_SIZE(cFEStateRewardGalleryBase, 0xA24);
-__asm__("_vt$25cFEStateRewardGalleryBase = cFEStateRewardGalleryBase_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cFEStateRewardGalleryBase", "cFEStateRewardGalleryBase_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -251,7 +252,7 @@ struct cFEStateRewardGalleryPosters : public cFEStateRewardGalleryBase {
 CHECK_OFFSET(cFEStateRewardGalleryPosters, mpDBPosters, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryPosters, mpPosters, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryPosters, 0xAD4);
-__asm__("_vt$28cFEStateRewardGalleryPosters = cFEStateRewardGalleryPosters_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$28cFEStateRewardGalleryPosters", "cFEStateRewardGalleryPosters_vtbl")
 
 // cFEStateRewardGalleryTradingCards: size 0xBF8 (see above).
 struct cFEStateRewardGalleryTradingCards : public cFEStateRewardGalleryBase {
@@ -293,7 +294,7 @@ CHECK_OFFSET(cFEStateRewardGalleryTradingCards, mpDBTradingCards, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryTradingCards, mpTradingCards, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryTradingCards, 0xBF8);
 // g++'s name for the retail vtable
-__asm__("_vt$33cFEStateRewardGalleryTradingCards = cFEStateRewardGalleryTradingCards_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$33cFEStateRewardGalleryTradingCards", "cFEStateRewardGalleryTradingCards_vtbl")
 
 // cFEStateRewardGalleryConceptArts: size 0xBB8 (see above).
 struct cFEStateRewardGalleryConceptArts : public cFEStateRewardGalleryBase {
@@ -335,7 +336,7 @@ CHECK_OFFSET(cFEStateRewardGalleryConceptArts, mpDBConceptArts, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryConceptArts, mpConceptArts, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryConceptArts, 0xBB8);
 // g++'s name for the retail vtable
-__asm__("_vt$32cFEStateRewardGalleryConceptArts = cFEStateRewardGalleryConceptArts_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$32cFEStateRewardGalleryConceptArts", "cFEStateRewardGalleryConceptArts_vtbl")
 
 // cFEStateRewardGalleryVideos: size 0xA30 (see above).
 struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
@@ -371,7 +372,7 @@ struct cFEStateRewardGalleryVideos : public cFEStateRewardGalleryBase {
 CHECK_OFFSET(cFEStateRewardGalleryVideos, mpDBVideos, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryVideos, mpVideos, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryVideos, 0xA30);
-__asm__("_vt$27cFEStateRewardGalleryVideos = cFEStateRewardGalleryVideos_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$27cFEStateRewardGalleryVideos", "cFEStateRewardGalleryVideos_vtbl")
 
 // cFEStateRewardGalleryToys: size 0xA98 (see above).
 struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
@@ -407,7 +408,7 @@ struct cFEStateRewardGalleryToys : public cFEStateRewardGalleryBase {
 CHECK_OFFSET(cFEStateRewardGalleryToys, mpDBToys, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryToys, mpToys, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryToys, 0xA98);
-__asm__("_vt$25cFEStateRewardGalleryToys = cFEStateRewardGalleryToys_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cFEStateRewardGalleryToys", "cFEStateRewardGalleryToys_vtbl")
 
 // cFEStateRewardGalleryCheatChars: size 0xA98 (see above).
 struct cFEStateRewardGalleryCheatChars : public cFEStateRewardGalleryBase {
@@ -449,6 +450,6 @@ CHECK_OFFSET(cFEStateRewardGalleryCheatChars, mpDBCheatChars, 0xA24);
 CHECK_OFFSET(cFEStateRewardGalleryCheatChars, mpCheatChars, 0xA28);
 CHECK_SIZE(cFEStateRewardGalleryCheatChars, 0xA98);
 // g++'s name for the retail vtable
-__asm__("_vt$31cFEStateRewardGalleryCheatChars = cFEStateRewardGalleryCheatChars_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$31cFEStateRewardGalleryCheatChars", "cFEStateRewardGalleryCheatChars_vtbl")
 
 #endif /* FE_FESTATEREWARDS_H */

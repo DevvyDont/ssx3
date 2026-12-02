@@ -43,6 +43,7 @@
 //       0x1C, m_pChannels 0x20): same offsets as retail.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 
 void cMemMan_free(void* p);         // bx/memman (cMemMan_free__FPv)
@@ -88,7 +89,7 @@ CHECK_OFFSET(cAnimFrame, Seg, 0x000);
 CHECK_OFFSET(cAnimFrame, AnimRecord, 0x040);
 CHECK_OFFSET(cAnimFrame, Vals, 0x044);
 CHECK_SIZE(cAnimFrame, 0x88);
-__asm__("_vt$10cAnimFrame = cAnimFrame_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cAnimFrame", "cAnimFrame_vtbl")
 
 struct t3Vector;
 
@@ -115,7 +116,7 @@ struct cCamAnimFrame : public cAnimFrame {
 };
 
 CHECK_SIZE(cCamAnimFrame, 0x88);
-__asm__("_vt$13cCamAnimFrame = cCamAnimFrame_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cCamAnimFrame", "cCamAnimFrame_vtbl")
 
 struct cMeshAnimFrame : public cAnimFrame {
     // --- cAnimFrame's members (0x88; above), with notes:
@@ -147,6 +148,6 @@ struct cMeshAnimFrame : public cAnimFrame {
 
 CHECK_OFFSET(cMeshAnimFrame, FrameMatrix, 0x090);
 CHECK_SIZE(cMeshAnimFrame, 0xD0);
-__asm__("_vt$14cMeshAnimFrame = cMeshAnimFrame_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cMeshAnimFrame", "cMeshAnimFrame_vtbl")
 
 #endif /* OBJECT_ANIMFRAME_H */

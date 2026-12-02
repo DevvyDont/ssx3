@@ -29,6 +29,7 @@
 // 0x90 and its bools are 1 byte, so only member names and order are used).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -62,7 +63,7 @@ struct cOVState_HEAT_STANDINGS : public cOVState {
 };
 
 CHECK_SIZE(cOVState_HEAT_STANDINGS, 0x9C);
-__asm__("_vt$23cOVState_HEAT_STANDINGS = cOVState_HEAT_STANDINGS_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cOVState_HEAT_STANDINGS", "cOVState_HEAT_STANDINGS_vtbl")
 
 // cOVState_FINAL_STANDINGS (0xA0: cMemMan size for type 11). Slots: 4 onCreateScreen cOVState_FINAL_STANDINGS_onCreateScreen, 6 onGainFocus
 // cOVState_FINAL_STANDINGS_onGainFocus, 7 onGainTransition cOVState_FINAL_STANDINGS_onGainTransition, 8 onInputBegin cOVState_FINAL_STANDINGS_onInputBegin, 11 onLoseFocus cOVState_FINAL_STANDINGS_onLoseFocus, 12
@@ -98,7 +99,7 @@ struct cOVState_FINAL_STANDINGS : public cOVState {
 
 CHECK_OFFSET(cOVState_FINAL_STANDINGS, doInit, 0x09C);
 CHECK_SIZE(cOVState_FINAL_STANDINGS, 0xA0);
-__asm__("_vt$24cOVState_FINAL_STANDINGS = cOVState_FINAL_STANDINGS_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cOVState_FINAL_STANDINGS", "cOVState_FINAL_STANDINGS_vtbl")
 
 // cOVState_RACE_FINISHOV (0xA4: cMemMan size for type 12). The ctor also sets mHashName = GetHashValue32("finishov").
 // Slots: 4 onCreateScreen cOVState_RACE_FINISHOV_onCreateScreen, 12 onUpdate cOVState_RACE_FINISHOV_onUpdate, 19 onWidgetEvent cOVState_RACE_FINISHOV_onWidgetEvent, 20 onWidgetMenu
@@ -134,7 +135,7 @@ struct cOVState_RACE_FINISHOV : public cOVState {
 CHECK_OFFSET(cOVState_RACE_FINISHOV, mElapsedTime, 0x09C);
 CHECK_OFFSET(cOVState_RACE_FINISHOV, mCanContinue, 0x0A0);
 CHECK_SIZE(cOVState_RACE_FINISHOV, 0xA4);
-__asm__("_vt$22cOVState_RACE_FINISHOV = cOVState_RACE_FINISHOV_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cOVState_RACE_FINISHOV", "cOVState_RACE_FINISHOV_vtbl")
 
 // cOVState_BASSSP_QUAL_FINISHOV (0xA4: cMemMan size for type 13; same members as RACE_FINISHOV, both written by the
 // same ctor pattern). Slots: 4 onCreateScreen cOVState_BASSSP_QUAL_FINISHOV_onCreateScreen, 12 onUpdate cOVState_BASSSP_QUAL_FINISHOV_onUpdate, 19 onWidgetEvent cOVState_BASSSP_QUAL_FINISHOV_onWidgetEvent,
@@ -174,7 +175,7 @@ CHECK_OFFSET(cOVState_BASSSP_QUAL_FINISHOV, mElapsedTime, 0x09C);
 CHECK_OFFSET(cOVState_BASSSP_QUAL_FINISHOV, mCanContinue, 0x0A0);
 CHECK_SIZE(cOVState_BASSSP_QUAL_FINISHOV, 0xA4);
 // g++'s name for the retail vtable
-__asm__("_vt$29cOVState_BASSSP_QUAL_FINISHOV = cOVState_BASSSP_QUAL_FINISHOV_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$29cOVState_BASSSP_QUAL_FINISHOV", "cOVState_BASSSP_QUAL_FINISHOV_vtbl")
 
 // cOVState_TOURNAMENT_STANDINGS (0x9C, no own members). Slots: 4 onCreateScreen cOVState_TOURNAMENT_STANDINGS_onCreateScreen, 19 onWidgetEvent
 // cOVState_TOURNAMENT_STANDINGS_onWidgetEvent. Preview: _vt$29cOVState_TOURNAMENT_STANDINGS overrides the same two slots, screen
@@ -199,6 +200,6 @@ struct cOVState_TOURNAMENT_STANDINGS : public cOVState {
 
 CHECK_SIZE(cOVState_TOURNAMENT_STANDINGS, 0x9C);
 // g++'s name for the retail vtable
-__asm__("_vt$29cOVState_TOURNAMENT_STANDINGS = cOVState_TOURNAMENT_STANDINGS_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$29cOVState_TOURNAMENT_STANDINGS", "cOVState_TOURNAMENT_STANDINGS_vtbl")
 
 #endif /* FE_OVSTATEEVENTRESULTS_H */

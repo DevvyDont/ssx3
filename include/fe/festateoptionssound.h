@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -43,6 +44,6 @@ struct cFEStateOptionsSound : public cFEState {
 };
 
 CHECK_SIZE(cFEStateOptionsSound, 0x48);
-__asm__("_vt$20cFEStateOptionsSound = cFEStateOptionsSound_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cFEStateOptionsSound", "cFEStateOptionsSound_vtbl")
 
 #endif

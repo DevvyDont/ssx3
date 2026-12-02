@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -79,6 +80,6 @@ CHECK_OFFSET(cFEStateCareerStats, mTotalOwnedFSEvent, 0x06C);
 CHECK_OFFSET(cFEStateCareerStats, mbitOwnedFSMedal, 0x070);
 CHECK_OFFSET(cFEStateCareerStats, mbitOpenedFS, 0x074);
 CHECK_SIZE(cFEStateCareerStats, 0x78);
-__asm__("_vt$19cFEStateCareerStats = cFEStateCareerStats_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateCareerStats", "cFEStateCareerStats_vtbl")
 
 #endif

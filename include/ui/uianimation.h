@@ -13,6 +13,7 @@
 // on a member start.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cUIAnimationChannel;
@@ -87,7 +88,7 @@ CHECK_OFFSET(cUIAnimation, mFrameNum, 0x00A);
 CHECK_OFFSET(cUIAnimation, mScreenStartFrame, 0x00C);
 CHECK_OFFSET(cUIAnimation, mFrameDirection, 0x00E);
 CHECK_SIZE(cUIAnimation, 0x14);
-__asm__("_vt$12cUIAnimation = cUIAnimation_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cUIAnimation", "cUIAnimation_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------

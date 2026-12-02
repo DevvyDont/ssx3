@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cCounterNodeState { int Count; int Counted; }, tMakeCounterData).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/instancenode.h"
 
@@ -79,6 +80,6 @@ struct cCounterNode : public cInstanceNode {
 CHECK_OFFSET(cCounterNode, Count, 0x1C);
 CHECK_OFFSET(cCounterNode, Counted, 0x20);
 CHECK_SIZE(cCounterNode, 0x24);
-__asm__("_vt$12cCounterNode = cCounterNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cCounterNode", "cCounterNode_vtbl")
 
 #endif /* OBJECT_COUNTERNODE_H */

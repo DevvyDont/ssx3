@@ -33,6 +33,7 @@
 // (No preview evidence: layout_xlate finds no paired cFEStateProfileLoad methods.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "fe/fememcard.h"
@@ -131,7 +132,7 @@ CHECK_OFFSET(cFEStateProfileLoad, mTitle, 0x238);
 CHECK_OFFSET(cFEStateProfileLoad, unk_27A, 0x27A);
 CHECK_OFFSET(cFEStateProfileLoad, mTypeOfQuit, 0x27C);
 CHECK_SIZE(cFEStateProfileLoad, 0x280);
-__asm__("_vt$19cFEStateProfileLoad = cFEStateProfileLoad_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cFEStateProfileLoad", "cFEStateProfileLoad_vtbl")
 
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -169,6 +170,6 @@ struct cFEStateProfileSelect : public cFEState {
 };
 
 CHECK_SIZE(cFEStateProfileSelect, 0x48);
-__asm__("_vt$21cFEStateProfileSelect = cFEStateProfileSelect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cFEStateProfileSelect", "cFEStateProfileSelect_vtbl")
 
 #endif /* FE_FESTATEPROFILE_H */

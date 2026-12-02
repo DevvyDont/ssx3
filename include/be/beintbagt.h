@@ -28,6 +28,7 @@
 //       are 1 byte, retail's are words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 struct cBEBAGTInterface : public cBEInterface {
@@ -63,7 +64,7 @@ struct cBEBAGTInterface : public cBEInterface {
 extern cBEBAGTInterface* cBEBAGTInterface_instance;
 
 CHECK_SIZE(cBEBAGTInterface, 0x10);
-__asm__("_vt$16cBEBAGTInterface = cBEBAGTInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cBEBAGTInterface", "cBEBAGTInterface_vtbl")
 
 // The one BAGT interface (On Tour: cBEBAGTInterface::instance), created by cBEBAGTInterface_getThis.
 

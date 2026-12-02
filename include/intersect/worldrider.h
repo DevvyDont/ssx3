@@ -31,6 +31,7 @@
 //       (isTransformed 0x4, useRejectNormal 0x5); retail's are words (0x4, 0x8). Every other offset equals retail's.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "intersect/riderspheretree.h"
 #include "intersect/worldinttypes.h"
@@ -75,7 +76,7 @@ struct cWorldRider : cWorldIntersectType {
         __asm__("cWorldRider_IsInBoxTransformed");
 };
 
-__asm__("_vt$11cWorldRider = cWorldRider_vtbl");   // g++'s name for the retail vtable (the preview's name)
+RETAIL_VTABLE_ALIAS("_vt$11cWorldRider", "cWorldRider_vtbl")   // the preview's name
 
 CHECK_OFFSET(cWorldRider, st, 0x060);
 CHECK_OFFSET(cWorldRider, origSt, 0x064);

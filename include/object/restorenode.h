@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cRestoreNode: no members).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/instancenode.h"
 
 struct cObjNode;
@@ -49,6 +50,6 @@ struct cRestoreNode : public cInstanceNode {
 };
 
 CHECK_SIZE(cRestoreNode, 0x1C);
-__asm__("_vt$12cRestoreNode = cRestoreNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cRestoreNode", "cRestoreNode_vtbl")
 
 #endif /* OBJECT_RESTORENODE_H */

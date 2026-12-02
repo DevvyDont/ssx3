@@ -28,6 +28,7 @@
 //   [O] SSX On Tour's DWARF (class cFEStateTrophyRoom, cUIState, cListNode): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "be/beintreward.h"
@@ -100,6 +101,6 @@ CHECK_OFFSET(cFEStateTrophyRoom, mTextureFileIndex, 0x074);
 CHECK_OFFSET(cFEStateTrophyRoom, mpMedalStats, 0x088);
 CHECK_OFFSET(cFEStateTrophyRoom, mCurSelection, 0x09C);
 CHECK_SIZE(cFEStateTrophyRoom, 0xA0);
-__asm__("_vt$18cFEStateTrophyRoom = cFEStateTrophyRoom_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cFEStateTrophyRoom", "cFEStateTrophyRoom_vtbl")
 
 #endif /* FE_FESTATETROPHYROOM_H */

@@ -26,6 +26,7 @@
 // bit-fields are read and written as the whole word (lw/sw 0x14), as retail does.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "util/list.h"
 
@@ -262,6 +263,6 @@ CHECK_OFFSET(cUIThing, mpScreen, 0x05C);
 CHECK_OFFSET(cUIThing, mSize, 0x060);
 CHECK_OFFSET(cUIThing, mSound, 0x06C);
 CHECK_SIZE(cUIThing, 0x74);
-__asm__("_vt$8cUIThing = cUIThing_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cUIThing", "cUIThing_vtbl")
 
 #endif /* UI_UITHING_H */

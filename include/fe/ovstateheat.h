@@ -24,6 +24,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -51,6 +52,6 @@ struct cOVState_HEAT_PREEVENT : public cOVState {
 };
 
 CHECK_SIZE(cOVState_HEAT_PREEVENT, 0x9C);
-__asm__("_vt$22cOVState_HEAT_PREEVENT = cOVState_HEAT_PREEVENT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cOVState_HEAT_PREEVENT", "cOVState_HEAT_PREEVENT_vtbl")
 
 #endif /* FE_OVSTATEHEAT_H */

@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (class cReplayFramePtr, struct tFramePos): member names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 
 // A saved block's header word (On Tour struct tFramePtrSave, 0x4). [O] On Tour's cReplayFramePtr::loadBlock(char** d,
 // const tFramePtrSave* ptrsave); [U] cReplayFramePtr_loadBlock copies its 4 bytes (unused); cReplay_writeFrames
@@ -93,6 +94,6 @@ CHECK_OFFSET(cReplayFramePtr, ReadData, 0x0C);
 CHECK_OFFSET(cReplayFramePtr, Size, 0x10);
 CHECK_SIZE(cReplayFramePtr, 0x14);
 
-__asm__("_vt$15cReplayFramePtr = cReplayFramePtr_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cReplayFramePtr", "cReplayFramePtr_vtbl")
 
 #endif /* REPLAY_FRAMEPTR_H */

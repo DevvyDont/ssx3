@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -86,6 +87,6 @@ CHECK_OFFSET(cFEStateMountainRoom, mTextureFileIndex, 0x0BC);
 CHECK_OFFSET(cFEStateMountainRoom, mpPeakPassInfo, 0x0C0);
 CHECK_OFFSET(cFEStateMountainRoom, mFrontTextureID, 0x0C4);
 CHECK_SIZE(cFEStateMountainRoom, 0xC8);
-__asm__("_vt$20cFEStateMountainRoom = cFEStateMountainRoom_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20cFEStateMountainRoom", "cFEStateMountainRoom_vtbl")
 
 #endif

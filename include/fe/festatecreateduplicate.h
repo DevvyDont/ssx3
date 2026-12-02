@@ -30,6 +30,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -95,6 +96,6 @@ CHECK_OFFSET(cFEStateCreateDuplicate, mbAskSave, 0x6D4);
 CHECK_OFFSET(cFEStateCreateDuplicate, mpAccount, 0x6D8);
 CHECK_OFFSET(cFEStateCreateDuplicate, unk_6DC, 0x6DC);
 CHECK_SIZE(cFEStateCreateDuplicate, 0x6E0);
-__asm__("_vt$23cFEStateCreateDuplicate = cFEStateCreateDuplicate_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cFEStateCreateDuplicate", "cFEStateCreateDuplicate_vtbl")
 
 #endif /* FE_FESTATECREATEDUPLICATE_H */

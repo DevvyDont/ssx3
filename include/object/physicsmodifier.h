@@ -10,6 +10,7 @@
 // getPhysicsType (one-line defaults in src/object/railmodifier.cpp); vtable 0x004913B8 (6 slots). EA's source unknown.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cBxReplayFrame;
@@ -42,6 +43,6 @@ struct cPhysicsModifier {
 
 CHECK_OFFSET(cPhysicsModifier, Active, 0x00);
 CHECK_SIZE(cPhysicsModifier, 0x8);
-__asm__("_vt$16cPhysicsModifier = cPhysicsModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cPhysicsModifier", "cPhysicsModifier_vtbl")
 
 #endif /* OBJECT_PHYSICSMODIFIER_H */

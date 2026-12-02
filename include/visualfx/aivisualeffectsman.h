@@ -30,6 +30,7 @@
 //   [O] SSX On Tour's DWARF (class cAIVisualEffectsMan 0x8: m_Avalanche; cPSPAIVisualEffectsMan).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"                  // __builtin_delete (the destructors' delete)
 
 struct cAvalanche;
@@ -49,7 +50,7 @@ struct cAIVisualEffectsMan {
 
 CHECK_OFFSET(cAIVisualEffectsMan, m_Avalanche, 0x0);
 CHECK_SIZE(cAIVisualEffectsMan, 0x8);
-__asm__("_vt$19cAIVisualEffectsMan = cAIVisualEffectsMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$19cAIVisualEffectsMan", "cAIVisualEffectsMan_vtbl")
 
 // cPS2AIVisualEffectsMan: the PS2 platform class (On Tour's PSP twin is cPSPAIVisualEffectsMan); adds no members.
 struct cPS2AIVisualEffectsMan : cAIVisualEffectsMan {
@@ -66,6 +67,6 @@ struct cPS2AIVisualEffectsMan : cAIVisualEffectsMan {
 };
 
 CHECK_SIZE(cPS2AIVisualEffectsMan, 0x8);
-__asm__("_vt$22cPS2AIVisualEffectsMan = cPS2AIVisualEffectsMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$22cPS2AIVisualEffectsMan", "cPS2AIVisualEffectsMan_vtbl")
 
 #endif /* VISUALFX_AIVISUALEFFECTSMAN_H */

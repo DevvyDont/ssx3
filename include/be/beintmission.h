@@ -33,6 +33,7 @@
 //   [O] SSX On Tour's DWARF (class cBEInterface / cBEMissionInterface; On Tour's bools are 1 byte, retail's are words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 
 // tBEPictureDB: one location's map picture record (the 22-entry static table cBELibrary_pictureDB). [O] On Tour
@@ -143,7 +144,7 @@ extern cBEMissionInterface* cBEMissionInterface_instance;
 
 CHECK_OFFSET(cBEMissionInterface, nextSessionID, 0x10);
 CHECK_SIZE(cBEMissionInterface, 0x14);
-__asm__("_vt$19cBEMissionInterface = cBEMissionInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cBEMissionInterface", "cBEMissionInterface_vtbl")
 
 // The one mission interface (On Tour: cBEMissionInterface::instance), created by cBEMissionInterface_getThis.
 

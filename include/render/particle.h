@@ -42,6 +42,7 @@
 //       draw state's texture ids) and t4Vector colours (retail: 4-byte packed RGBA).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"             // the global operator delete (cStaticEmitter's virtual dtor)
 #include "world/worldview.h"       // tBoundBox
@@ -359,7 +360,7 @@ CHECK_OFFSET(cStaticEmitter, mNumFlipTextures, 0x180);
 CHECK_OFFSET(cStaticEmitter, mCurrentFlipTexture, 0x184);
 CHECK_OFFSET(cStaticEmitter, mFlipTextureRate, 0x188);
 CHECK_SIZE(cStaticEmitter, 0x190);
-__asm__("_vt$14cStaticEmitter = cStaticEmitter_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cStaticEmitter", "cStaticEmitter_vtbl")
 
 // The moving emitter base (On Tour class cBaseClass_DynamicEmitter, 0x200).
 struct cBaseClass_DynamicEmitter {
@@ -461,7 +462,7 @@ CHECK_OFFSET(cBaseClass_DynamicEmitter, m_currColour, 0x1D0);
 CHECK_OFFSET(cBaseClass_DynamicEmitter, m_enabledCount, 0x1E0);
 CHECK_OFFSET(cBaseClass_DynamicEmitter, mDrawState, 0x1E4);
 CHECK_SIZE(cBaseClass_DynamicEmitter, 0x200);
-__asm__("_vt$25cBaseClass_DynamicEmitter = cBaseClass_DynamicEmitter_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$25cBaseClass_DynamicEmitter", "cBaseClass_DynamicEmitter_vtbl")
 
 // cAttachedDynamicEmitter: the emitter a cAttachedEmitterFX (visualfx/attachedemitterfx.h) keeps per attach point;
 // a cBaseClass_DynamicEmitter with its own vtable (cAttachedDynamicEmitter_vtbl) and four members. Size 0x210: [R]
@@ -487,7 +488,7 @@ CHECK_OFFSET(cAttachedDynamicEmitter, mStopped, 0x204);
 CHECK_OFFSET(cAttachedDynamicEmitter, mPhase, 0x208);
 CHECK_OFFSET(cAttachedDynamicEmitter, mTypeData, 0x20C);
 CHECK_SIZE(cAttachedDynamicEmitter, 0x210);
-__asm__("_vt$23cAttachedDynamicEmitter = cAttachedDynamicEmitter_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cAttachedDynamicEmitter", "cAttachedDynamicEmitter_vtbl")
 
 // One attached-emitter type: [R] cAttachedEmitterFX_loadEmitterTypes allocates the 20-record table
 // cAttachedEmitterFX_mEmitterDataArray as "AttachedEmitterTypeData" (5440 bytes, 0x110 each) and
@@ -524,7 +525,7 @@ struct cDynamicEmitter : cBaseClass_DynamicEmitter {
 };
 
 CHECK_SIZE(cDynamicEmitter, 0x200);
-__asm__("_vt$15cDynamicEmitter = cDynamicEmitter_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cDynamicEmitter", "cDynamicEmitter_vtbl")
 
 // cDynamicColourEmitter: cBaseClass_DynamicEmitter + one packed colour per sub-emitter.
 struct t4Vector;
@@ -559,6 +560,6 @@ CHECK_OFFSET(cDynamicColourEmitter, m_IsAvalanche, 0x200);
 CHECK_OFFSET(cDynamicColourEmitter, m_colours, 0x204);
 CHECK_OFFSET(cDynamicColourEmitter, unk_208, 0x208);
 CHECK_SIZE(cDynamicColourEmitter, 0x210);
-__asm__("_vt$21cDynamicColourEmitter = cDynamicColourEmitter_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cDynamicColourEmitter", "cDynamicColourEmitter_vtbl")
 
 #endif /* RENDER_PARTICLE_H */

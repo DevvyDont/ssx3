@@ -30,6 +30,7 @@
 //   [O] SSX On Tour's DWARF (cTriggerAlgorithm 0x80, cBoundedAlgorithm 0x90): same members at the same offsets.
 
 #include "layout.h"
+#include "vtable.h"
 #include "camera/cameraalgorithms.h"
 #include "bx/math3d.h"
 
@@ -93,7 +94,7 @@ CHECK_OFFSET(cTriggerAlgorithm, LeadDistance, 0x74);
 CHECK_OFFSET(cTriggerAlgorithm, PitchOffset, 0x78);
 CHECK_OFFSET(cTriggerAlgorithm, unk_7C, 0x7C);
 CHECK_SIZE(cTriggerAlgorithm, 0x80);
-__asm__("_vt$17cTriggerAlgorithm = cTriggerAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cTriggerAlgorithm", "cTriggerAlgorithm_vtbl")
 
 // cBoundedAlgorithm (retail and On Tour: 0x90): base cTriggerAlgorithm <- cChaseAlgorithm <- cCameraAlgorithm.
 struct cBoundedAlgorithm : public cTriggerAlgorithm {
@@ -119,6 +120,6 @@ struct cBoundedAlgorithm : public cTriggerAlgorithm {
 CHECK_OFFSET(cBoundedAlgorithm, BoundAction, 0x80);
 CHECK_OFFSET(cBoundedAlgorithm, unk_84, 0x84);
 CHECK_SIZE(cBoundedAlgorithm, 0x90);
-__asm__("_vt$17cBoundedAlgorithm = cBoundedAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cBoundedAlgorithm", "cBoundedAlgorithm_vtbl")
 
 #endif /* CAMERA_TRIGGER_TRIGGERALGORITHMS_H */

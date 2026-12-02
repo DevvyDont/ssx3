@@ -31,6 +31,7 @@
 //       cWScriptProcess / cWScriptProcessState).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptprocess.h"
 
 struct tWScriptMissionData;
@@ -66,7 +67,7 @@ struct cWScriptMission : public cWScriptProcess {
     int getSortKey() __asm__("cWScriptMission_getSortKey");
     bool isScopeLocal() __asm__("cWScriptMission_isScopeLocal");
 };
-__asm__("_vt$15cWScriptMission = cWScriptMission_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cWScriptMission", "cWScriptMission_vtbl")
 
 CHECK_OFFSET(cWScriptMission, Scope, 0x60);
 CHECK_OFFSET(cWScriptMission, SortKey, 0x64);

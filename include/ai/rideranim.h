@@ -25,6 +25,7 @@
 // [U] how retail code uses the field; [O] SSX On Tour's DWARF.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "animation/rideranimbase.h" /* tPose */
 
@@ -103,6 +104,6 @@ CHECK_OFFSET(cRiderAnim, Rider, 0x060);
 CHECK_OFFSET(cRiderAnim, FERider, 0x064);
 CHECK_OFFSET(cRiderAnim, unk_068, 0x068);
 CHECK_SIZE(cRiderAnim, 0x070);
-__asm__("_vt$10cRiderAnim = cRiderAnim_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cRiderAnim", "cRiderAnim_vtbl")
 
 #endif /* AI_RIDERANIM_H */

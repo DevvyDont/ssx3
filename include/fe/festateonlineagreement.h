@@ -28,6 +28,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -83,6 +84,6 @@ CHECK_OFFSET(cFEStateOnlineAgreement, mpTOSLines, 0x6D0);
 CHECK_OFFSET(cFEStateOnlineAgreement, miNumTOSLines, 0x6D4);
 CHECK_OFFSET(cFEStateOnlineAgreement, miNextTOSLine, 0x6D8);
 CHECK_SIZE(cFEStateOnlineAgreement, 0x6DC);
-__asm__("_vt$23cFEStateOnlineAgreement = cFEStateOnlineAgreement_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cFEStateOnlineAgreement", "cFEStateOnlineAgreement_vtbl")
 
 #endif /* FE_FESTATEONLINEAGREEMENT_H */

@@ -17,6 +17,7 @@
 // accessors, which follow On Tour's member order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uithing.h"
 
 // What cUIScrollBar::meHideState hides when the knob fills the track. [O] On Tour enum eScrollBarHide, names and
@@ -84,6 +85,6 @@ CHECK_OFFSET(cUIScrollBar, mValue, 0x0C0);
 CHECK_OFFSET(cUIScrollBar, mNumValues, 0x0C4);
 CHECK_OFFSET(cUIScrollBar, mPage, 0x0C8);
 CHECK_SIZE(cUIScrollBar, 0xCC);
-__asm__("_vt$12cUIScrollBar = cUIScrollBar_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cUIScrollBar", "cUIScrollBar_vtbl")
 
 #endif /* UI_UISCROLLBAR_H */

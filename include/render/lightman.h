@@ -39,6 +39,7 @@
 // arguments arrive as addresses (On Tour const tARGB& / const t3vect&).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructor */
 
 struct tLightRecord;                 // visualfx/worldlightman.h (0x70 bytes)
@@ -84,7 +85,7 @@ public:
     virtual void SetChannel(int channel, int mask) __asm__("cLightMan_SetChannel__FPv"); // 14 (empty)
     virtual void ClearChannel(int channel) __asm__("cLightMan_ClearChannel__FPv");   // 15 (empty)
 };
-__asm__("_vt$9cLightMan = cLightMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cLightMan", "cLightMan_vtbl")
 
 CHECK_SIZE(cLightMan, 0x4);
 

@@ -1,6 +1,32 @@
 #ifndef VTABLE_H
 #define VTABLE_H
 
+// RETAIL_VTABLES: 1 when the build uses g++ 2.95's own vtables (the PS2 build), 0 for every other compiler (clang:
+// the readability scorer and the host port), keyed on the compiler like EE_INLINE_ASM (eeasm.h).
+// PORT: code that still reads or writes a vtable by hand (VPTR_OF / VPTR_AT, sVEntry slots, vthis, `X_vtbl` stores)
+// keeps that hand form for the PS2 build and gives the host the real C++ (a virtual call, a constructor, `delete`):
+//     #if RETAIL_VTABLES
+//         ... the hand form ...
+//     #else
+//         ... the real C++ ...
+//     #endif /* RETAIL_VTABLES */
+// Both sides keep the same statement order, so a later fix lands in both.
+#if defined(__GNUC__) && __GNUC__ < 3 && !defined(__clang__)
+#define RETAIL_VTABLES 1
+#else
+#define RETAIL_VTABLES 0
+#endif
+
+// RETAIL_VTABLE_ALIAS("_vt$<len><class>", "<retail label>"): binds g++ 2.95's name for a class's vtable (or for a
+// secondary one, `_vt$<class>$<base>`) to the retail vtable's label with an assembler equate, so the vptr stores
+// and virtual calls g++ emits relocate against the retail data. No code. Under any other compiler it expands to
+// nothing: the host compiler emits and names its own vtables.
+#if RETAIL_VTABLES
+#define RETAIL_VTABLE_ALIAS(vt, label) __asm__(vt " = " label);
+#else
+#define RETAIL_VTABLE_ALIAS(vt, label)
+#endif
+
 // A g++ 2.95 vtable slot: the this-pointer adjustment, the slot index and the function. F is the slot's function
 // type (sVEntry<void> is a raw slot). Matching code makes virtual calls through these by hand:
 //     sVEntry<void(void*, int)>* vt = obj->vtbl;  vt[k].fn((char*)obj + vt[k].delta, arg);

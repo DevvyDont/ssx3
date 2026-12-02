@@ -17,6 +17,7 @@
 // ui/uitexturebank.h).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistatestack.h"
 #include "ui/uianimation.h"
 #include "ui/uitexturebank.h"
@@ -102,7 +103,7 @@ public:
 
 CHECK_OFFSET(cUICustomInterface, mpEngine, 0x000);
 CHECK_SIZE(cUICustomInterface, 0x8);
-__asm__("_vt$18cUICustomInterface = cUICustomInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cUICustomInterface", "cUICustomInterface_vtbl")
 
 // cUISoundInterface: the UI engine's sound hook (cUIEngine::mpSound above): the states play their UI sounds through
 // its slot 2 (playSound). The front end's cFESound and the overlays' cOVSound derive from it (fe/fesound.h, 0x8 each);
@@ -133,6 +134,6 @@ public:
 };
 
 CHECK_SIZE(cUISoundInterface, 0x4);
-__asm__("_vt$17cUISoundInterface = cUISoundInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cUISoundInterface", "cUISoundInterface_vtbl")
 
 #endif

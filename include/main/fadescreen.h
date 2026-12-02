@@ -30,6 +30,7 @@
 //   [O] SSX On Tour's DWARF (class cFadeScreen, cAppModule): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/appman.h"
 #include "bx/memman.h"
 
@@ -52,6 +53,6 @@ struct cFadeScreen : public cAppModule {
 CHECK_OFFSET(cFadeScreen, FadeTimer, 0x004);
 CHECK_OFFSET(cFadeScreen, IsEnding, 0x008);
 CHECK_SIZE(cFadeScreen, 0xC);
-__asm__("_vt$11cFadeScreen = cFadeScreen_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cFadeScreen", "cFadeScreen_vtbl")
 
 #endif /* MAIN_FADESCREEN_H */

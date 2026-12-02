@@ -38,6 +38,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "be/beinterface.h"
 #include "ai/ridermetrix.h"             // tRiderStats (0xAC)
 
@@ -147,7 +148,7 @@ CHECK_OFFSET(tBENetworkDB, unk_4AF, 0x4AF);
 CHECK_SIZE(tBENetworkDB, 0x4B0);
 
 CHECK_SIZE(cBENetworkInterface, 0x10);
-__asm__("_vt$19cBENetworkInterface = cBENetworkInterface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cBENetworkInterface", "cBENetworkInterface_vtbl")
 
 // The one network interface (On Tour: cBENetworkInterface::instance), created by cBENetworkInterface_getThis,
 // and its static network options (cBENetworkInterface::networkOpt).

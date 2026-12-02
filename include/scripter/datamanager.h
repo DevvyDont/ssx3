@@ -19,6 +19,7 @@
 // retail table). Tags: [R] cDataManager_cDataManager; [U] how retail code uses the field; [O] On Tour's DWARF.
 
 #include "layout.h"
+#include "vtable.h"
 
 // One attached-data record (On Tour struct tDataInstanceInfo, 0x18). The data handle AttachData returns is the
 // root record; a BIG archive's members follow it through pNext.
@@ -85,6 +86,6 @@ CHECK_OFFSET(cDataManager, mpDataInstanceHeap, 0x4);
 CHECK_OFFSET(cDataManager, mpEmptyDataInstanceList, 0x8);
 CHECK_SIZE(cDataManager, 0x10);
 
-__asm__("_vt$12cDataManager = cDataManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cDataManager", "cDataManager_vtbl")
 
 #endif /* SCRIPTER_DATAMANAGER_H */

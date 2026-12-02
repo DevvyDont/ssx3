@@ -43,6 +43,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct DNASMan;
@@ -117,7 +118,7 @@ CHECK_OFFSET(cFEStateAuthDNAS, unk_6F4, 0x6F4);
 CHECK_OFFSET(cFEStateAuthDNAS, unk_6F8, 0x6F8);
 CHECK_OFFSET(cFEStateAuthDNAS, mpustrText, 0x6FC);
 CHECK_SIZE(cFEStateAuthDNAS, 0x700);
-__asm__("_vt$16cFEStateAuthDNAS = cFEStateAuthDNAS_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cFEStateAuthDNAS", "cFEStateAuthDNAS_vtbl")
 
 struct cFEStateAuthDNASError : public cFEStateNet {
     // cUIState (ui/uistate.h, 0x48): the vptr at 0x008:
@@ -174,6 +175,6 @@ CHECK_OFFSET(cFEStateAuthDNASError, mpFooter, 0x6DC);
 CHECK_OFFSET(cFEStateAuthDNASError, mpBody, 0x6E0);
 CHECK_OFFSET(cFEStateAuthDNASError, mpTitle, 0x6E4);
 CHECK_SIZE(cFEStateAuthDNASError, 0x6E8);
-__asm__("_vt$21cFEStateAuthDNASError = cFEStateAuthDNASError_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cFEStateAuthDNASError", "cFEStateAuthDNASError_vtbl")
 
 #endif /* FE_FESTATEAUTHDNAS_H */

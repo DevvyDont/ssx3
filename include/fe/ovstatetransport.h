@@ -25,6 +25,7 @@
 //   [O] SSX On Tour's DWARF (class cOVState_TRANSPORT / cUITemplate_MAP).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 #include "fe/uitemplatemap.h"
@@ -72,6 +73,6 @@ struct cOVState_TRANSPORT : public cOVState {
 
 CHECK_OFFSET(cOVState_TRANSPORT, mMap, 0x9C);
 CHECK_SIZE(cOVState_TRANSPORT, 0x390);
-__asm__("_vt$18cOVState_TRANSPORT = cOVState_TRANSPORT_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cOVState_TRANSPORT", "cOVState_TRANSPORT_vtbl")
 
 #endif /* FE_OVSTATETRANSPORT_H */

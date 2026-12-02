@@ -32,6 +32,7 @@
 // Unnamed fields are unk_XXX; rename only with evidence.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructor */
 
 struct cRider;
@@ -67,7 +68,7 @@ struct cGameInitHandler : cAIStateHandler {
     virtual void OnLoseState(cAI& ai) __asm__("cGameInitHandler_OnLoseState");
     virtual void OnUpdate(cAI& ai) __asm__("cGameInitHandler_OnUpdate");
 };
-__asm__("_vt$16cGameInitHandler = cGameInitHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cGameInitHandler", "cGameInitHandler_vtbl")
 
 struct cFreerideHandler : cAIStateHandler {
     cFreerideHandler() {}
@@ -75,7 +76,7 @@ struct cFreerideHandler : cAIStateHandler {
     virtual void OnLoseState(cAI& ai) __asm__("cFreerideHandler_OnLoseState");
     virtual void OnUpdate(cAI& ai) __asm__("cFreerideHandler_OnUpdate");
 };
-__asm__("_vt$16cFreerideHandler = cFreerideHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cFreerideHandler", "cFreerideHandler_vtbl")
 
 // cPreRaceHandler: a cAIStateHandler with one int (On Tour size 0x8).
 struct cPreRaceHandler : cAIStateHandler {
@@ -86,7 +87,7 @@ struct cPreRaceHandler : cAIStateHandler {
     virtual void OnLoseState(cAI& ai) __asm__("cPreRaceHandler_OnLoseState");
     virtual void OnUpdate(cAI& ai) __asm__("cPreRaceHandler_OnUpdate");
 };
-__asm__("_vt$15cPreRaceHandler = cPreRaceHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cPreRaceHandler", "cPreRaceHandler_vtbl")
 
 CHECK_OFFSET(cPreRaceHandler, mState, 0x4);
 CHECK_SIZE(cPreRaceHandler, 0x8);
@@ -97,14 +98,14 @@ struct cCountdownHandler : cAIStateHandler {
     virtual void OnLoseState(cAI& ai) __asm__("cCountdownHandler_OnLoseState");
     virtual void OnUpdate(cAI& ai) __asm__("cCountdownHandler_OnUpdate");
 };
-__asm__("_vt$17cCountdownHandler = cCountdownHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cCountdownHandler", "cCountdownHandler_vtbl")
 
 struct cRaceHandler : cAIStateHandler {
     cRaceHandler() {}
     virtual void OnGainState(cAI& ai) __asm__("cRaceHandler_OnGainState");
     virtual void OnUpdate(cAI& ai) __asm__("cRaceHandler_OnUpdate");
 };
-__asm__("_vt$12cRaceHandler = cRaceHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cRaceHandler", "cRaceHandler_vtbl")
 
 struct cEndRaceHandler : cAIStateHandler {
     cEndRaceHandler() {}
@@ -112,7 +113,7 @@ struct cEndRaceHandler : cAIStateHandler {
     virtual void OnLoseState(cAI& ai) __asm__("cEndRaceHandler_OnLoseState");
     virtual void OnUpdate(cAI& ai) __asm__("cEndRaceHandler_OnUpdate");
 };
-__asm__("_vt$15cEndRaceHandler = cEndRaceHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cEndRaceHandler", "cEndRaceHandler_vtbl")
 
 struct cShutdownHandler : cAIStateHandler {
     cShutdownHandler() {}
@@ -120,7 +121,7 @@ struct cShutdownHandler : cAIStateHandler {
     virtual void OnLoseState(cAI& ai) __asm__("cShutdownHandler_OnLoseState");
     virtual void OnUpdate(cAI& ai) __asm__("cShutdownHandler_OnUpdate");
 };
-__asm__("_vt$16cShutdownHandler = cShutdownHandler_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cShutdownHandler", "cShutdownHandler_vtbl")
 
 struct cBxReplayFrame;
 
@@ -278,7 +279,7 @@ struct cAI {
     int isReadyToPurgeExpiredRiders() __asm__("cAI_isReadyToPurgeExpiredRiders");
 };
 
-__asm__("_vt$3cAI = cAI_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$3cAI", "cAI_vtbl")
 
 CHECK_OFFSET(cAI, CurrentAIState, 0x00);
 CHECK_OFFSET(cAI, PreviousAIState, 0x04);

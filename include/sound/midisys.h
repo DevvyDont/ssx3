@@ -18,6 +18,7 @@
 //   has no cMidiSys); [U] how the retail methods use the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "sound/banksys.h"   // the base
 
 // One cMidiSys::mMidiBanks level (8 bytes; member names are ours). [U] MIDI_Begin (cMidiSys_OpenMidiOpts) stores (bank,
@@ -47,10 +48,12 @@ CHECK_SIZE(tMidiBank, 0x8);
 CHECK_OFFSET(cMidiSys, mMidiBanks, 0x010);
 CHECK_SIZE(cMidiSys, 0x14 + sizeof(cBankManager));
 // cMidiSys adds no virtual of its own: retail stores cBankSys's table at 0xC, so g++'s separate name is bound to it.
-__asm__("_vt$8cMidiSys = cBankSys_vtbl");
-__asm__("_vt$8cMidiSys$9cSoundSys = cMidiSys_cSoundSys_vtbl");          // the cSoundSys-in-cMidiSys vtable
-__asm__("_vt$8cMidiSys$12cBankManager = cMidiSys_cBankManager_vtbl");   // the cBankManager-in-cMidiSys vtable
-__asm__("_vt$8cMidiSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$8cMidiSys", "cBankSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$8cMidiSys$9cSoundSys", "cMidiSys_cSoundSys_vtbl")   // the cSoundSys-in-cMidiSys vtable
+// the cBankManager-in-cMidiSys vtable
+RETAIL_VTABLE_ALIAS("_vt$8cMidiSys$12cBankManager", "cMidiSys_cBankManager_vtbl")
+// retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$8cMidiSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The MIDI system: its constructor stores itself here (the cMidiSys base of the one cSSXAudio). EA name unknown.
 extern cMidiSys* cMidiSys_instance;        // [R] the cMidiSys ctor stores self, its dtor _$_8cMidiSys clears it

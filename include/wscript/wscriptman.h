@@ -21,6 +21,7 @@
 // is g++ 2.95's, after the members.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"              // __builtin_delete (the destructors' delete)
 #include "wscript/missionmenuqueue.h"
 #include "ai/ridermetrix.h"
@@ -403,6 +404,6 @@ CHECK_OFFSET(cWScriptMan, IdleList, 0x2B4);
 CHECK_OFFSET(cWScriptMan, CollectPools, 0x2C0);
 CHECK_OFFSET(cWScriptMan, GlobalTables, 0x3CC);
 CHECK_SIZE(cWScriptMan, 0x498);
-__asm__("_vt$11cWScriptMan = cWScriptMan_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cWScriptMan", "cWScriptMan_vtbl")
 
 #endif

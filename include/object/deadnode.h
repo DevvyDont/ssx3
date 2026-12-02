@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cInstanceNode chain, cDeadNode: no members).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/instancenode.h"
 
 struct cObjNode;
@@ -50,6 +51,6 @@ struct cDeadNode : public cInstanceNode {
 };
 
 CHECK_SIZE(cDeadNode, 0x1C);
-__asm__("_vt$9cDeadNode = cDeadNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cDeadNode", "cDeadNode_vtbl")
 
 #endif /* OBJECT_DEADNODE_H */

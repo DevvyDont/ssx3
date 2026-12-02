@@ -35,6 +35,7 @@
 //   [O] SSX On Tour's DWARF (cAnimComboNodeState, cAnimObjectNodeState, cAnimNodeState, cAnimNode, cAnimComboNode).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "bx/math3d.h"
 #include "object/animobject.h"
@@ -163,7 +164,7 @@ struct cAnimComboNode : public cAnimComboNodeState, public cAnimObjectNode {
 
 CHECK_OFFSET(cAnimComboNode, ComboXform, 0x84);
 CHECK_SIZE(cAnimComboNode, 0x88);
-__asm__("_vt$14cAnimComboNode = cAnimComboNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cAnimComboNode", "cAnimComboNode_vtbl")
 #define ANIMCOMBONODE_VPTR (0x18 + ANIMOBJECTNODE_VPTR)   // where cAnimComboNode's vptr sits (0x54)
 
 #endif /* OBJECT_ANIMCOMBONODE_H */

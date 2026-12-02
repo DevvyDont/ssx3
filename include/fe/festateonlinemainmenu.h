@@ -11,6 +11,7 @@
 // vtable; the equate after the class binds g++'s name to the retail table).
 
 #include "layout.h"
+#include "vtable.h"
 #include "fe/festatenet.h"
 
 struct cFEStateOnlineMainMenu : public cFEStateNet {
@@ -31,6 +32,6 @@ struct cFEStateOnlineMainMenu : public cFEStateNet {
 
 CHECK_SIZE(cFEStateOnlineMainMenu, 0x6D0);
 
-__asm__("_vt$22cFEStateOnlineMainMenu = cFEStateOnlineMainMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cFEStateOnlineMainMenu", "cFEStateOnlineMainMenu_vtbl")
 
 #endif /* FE_FESTATEONLINEMAINMENU_H */

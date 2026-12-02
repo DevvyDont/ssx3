@@ -18,6 +18,7 @@
 //   bools at 0/1, vptr at 4; retail's bools are words).
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cCommChannel {
     int mChannelOpen;   // 0x0 [O]; [P] isChannelOpen__C12cCommChannel = lw 0x0; [R] ctor 0; [U] channelOpen sets 1,
@@ -49,6 +50,6 @@ struct cCommChannel {
 CHECK_OFFSET(cCommChannel, mChannelOpen, 0x0);
 CHECK_OFFSET(cCommChannel, mError, 0x4);
 CHECK_SIZE(cCommChannel, 0xC);
-__asm__("_vt$12cCommChannel = cCommChannel_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cCommChannel", "cCommChannel_vtbl")
 
 #endif /* ONLINE_COMMCHANNEL_H */

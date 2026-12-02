@@ -45,6 +45,7 @@
 // hold). The rest stay unk_XXX.
 
 #include "layout.h"
+#include "vtable.h"
 #include "util/bxmemcard.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructor */
 
@@ -355,7 +356,7 @@ struct cPS2MemCard : cMemCard {
     void startDeletePath(const char* name) __asm__("cPS2MemCard_startDeletePath");
     void issueDeletePath() __asm__("cPS2MemCard_issueDeletePath");
 };
-__asm__("_vt$11cPS2MemCard = cPS2MemCard_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cPS2MemCard", "cPS2MemCard_vtbl")
 
 CHECK_OFFSET(cPS2MemCard, mState, 0x0004);
 CHECK_OFFSET(cPS2MemCard, mTitleOffsLF, 0x0008);

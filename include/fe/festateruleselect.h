@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 #include "fe/festatenet.h" // tFEStateNetMsgList (cFEStateBraggingRights's cFEStateNet base)
@@ -52,7 +53,7 @@ CHECK_OFFSET(cFEStateRuleSelect, mcArraySize, 0x050);
 CHECK_OFFSET(cFEStateRuleSelect, mcRuleConflictRefTable, 0x051);
 CHECK_OFFSET(cFEStateRuleSelect, mpMenuItemTable, 0x060);
 CHECK_SIZE(cFEStateRuleSelect, 0x9C);
-__asm__("_vt$18cFEStateRuleSelect = cFEStateRuleSelect_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cFEStateRuleSelect", "cFEStateRuleSelect_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------------
 // cBraggingRightsMenu: one player's column of the bragging-rights screen (a cUIMenu, its group and up to eight list
@@ -102,7 +103,7 @@ CHECK_OFFSET(cBraggingRightsMenu, mpListBox, 0x008);
 CHECK_OFFSET(cBraggingRightsMenu, mbConfirmed, 0x028);
 CHECK_OFFSET(cBraggingRightsMenu, mcItemEnableFlag, 0x02C);
 CHECK_SIZE(cBraggingRightsMenu, 0x34);
-__asm__("_vt$19cBraggingRightsMenu = cBraggingRightsMenu_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cBraggingRightsMenu", "cBraggingRightsMenu_vtbl")
 
 // EA's eBRAGRIGHTs: one bragging-rights rule (cFEStateBraggingRights::updateBE's `which`, the rule ids of
 // cFEStateBraggingRights::mpGameEventMapping). [O] On Tour's enum eBRAGRIGHTs, names and values; [U] retail fits:
@@ -196,6 +197,6 @@ struct cFEStateBraggingRights : public cFEStateNet {
 CHECK_OFFSET(cFEStateBraggingRights, mMenuCtrl, 0x6D0);
 CHECK_OFFSET(cFEStateBraggingRights, mpGameEventMapping, 0x738);
 CHECK_SIZE(cFEStateBraggingRights, 0x73C);
-__asm__("_vt$22cFEStateBraggingRights = cFEStateBraggingRights_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cFEStateBraggingRights", "cFEStateBraggingRights_vtbl")
 
 #endif /* FE_FESTATERULESELECT_H */

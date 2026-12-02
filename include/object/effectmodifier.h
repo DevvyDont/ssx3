@@ -26,6 +26,7 @@
 // retail use; [O] SSX On Tour's DWARF (same members, names and offsets; its bools are bytes, retail's words).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/effectlink.h"
 #include "bx/math3d.h"
@@ -61,7 +62,7 @@ struct cEffectModifier : public cEffectLink {
 
 CHECK_OFFSET(cEffectModifier, Instance, 0x0C);
 CHECK_SIZE(cEffectModifier, 0x10);
-__asm__("_vt$15cEffectModifier = cEffectModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cEffectModifier", "cEffectModifier_vtbl")
 
 // cParticleModifier: a one-shot or looping static emitter at the instance's root transform.
 struct cParticleModifier : public cEffectModifier {
@@ -96,7 +97,7 @@ CHECK_OFFSET(cParticleModifier, ParticleData, 0x1E0);
 CHECK_OFFSET(cParticleModifier, Complete, 0x1E4);
 CHECK_OFFSET(cParticleModifier, unk_1E8, 0x1E8);
 CHECK_SIZE(cParticleModifier, 0x1F0);
-__asm__("_vt$17cParticleModifier = cParticleModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cParticleModifier", "cParticleModifier_vtbl")
 
 // cDynamicParticleModifier: a dynamic emitter that follows one mesh of the instance.
 struct t4Vector;
@@ -152,7 +153,7 @@ CHECK_OFFSET(cDynamicParticleModifier, Emitter, 0x60);
 CHECK_OFFSET(cDynamicParticleModifier, ParticleData, 0x260);
 CHECK_OFFSET(cDynamicParticleModifier, unk_264, 0x264);
 CHECK_SIZE(cDynamicParticleModifier, 0x270);
-__asm__("_vt$24cDynamicParticleModifier = cDynamicParticleModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cDynamicParticleModifier", "cDynamicParticleModifier_vtbl")
 
 
 // World-script data that adds a halo modifier (On Tour tAddHaloData, 0x28; same offsets). [O] On Tour's
@@ -231,6 +232,6 @@ CHECK_OFFSET(cHaloModifier, Speed, 0x02C);
 CHECK_OFFSET(cHaloModifier, Angle, 0x030);
 CHECK_OFFSET(cHaloModifier, unk_034, 0x034);
 CHECK_SIZE(cHaloModifier, 0x40);
-__asm__("_vt$13cHaloModifier = cHaloModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cHaloModifier", "cHaloModifier_vtbl")
 
 #endif /* OBJECT_EFFECTMODIFIER_H */

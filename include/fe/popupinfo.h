@@ -33,6 +33,7 @@
 //   [O] On Tour's member order and types.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "bx/memman.h"              // __builtin_delete (the destructor's delete)
 
@@ -206,6 +207,6 @@ CHECK_OFFSET(cPopupInfo, mbCenterText, 0x0BC);
 CHECK_OFFSET(cPopupInfo, meBackgroundType, 0x0C0);
 CHECK_OFFSET(cPopupInfo, miMaxChars, 0x0C4);
 CHECK_SIZE(cPopupInfo, 0xCC);
-__asm__("_vt$10cPopupInfo = cPopupInfo_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cPopupInfo", "cPopupInfo_vtbl")
 
 #endif /* FE_POPUPINFO_H */

@@ -17,6 +17,7 @@
 // cMissionRider__cMissionRider (sw cPlayer_vtbl at 0xDE8), the allocation size.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ai/player.h"
 
 class cMissionRider : public cPlayer {
@@ -28,9 +29,9 @@ public:
 };
 
 CHECK_SIZE(cMissionRider, 0x1950);
-__asm__("_vt$13cMissionRider = cPlayer_vtbl");
-__asm__("_vt$13cMissionRider$6cRider = cMissionRider_cRider_vtbl");
-__asm__("_vt$13cMissionRider$13cScriptObject = cMissionRider_cScriptObject_vtbl");
-__asm__("_vt$13cMissionRider$15cScriptObjRider = cRider_cScriptObjRider_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cMissionRider", "cPlayer_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cMissionRider$6cRider", "cMissionRider_cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cMissionRider$13cScriptObject", "cMissionRider_cScriptObject_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$13cMissionRider$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
 
 #endif /* AI_MISSIONRIDER_H */

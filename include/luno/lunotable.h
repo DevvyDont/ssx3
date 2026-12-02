@@ -17,6 +17,7 @@
 // Evidence tags: [O] On Tour's DWARF; [P] the preview; [R] retail code; [U] retail use.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 #include "luno/lunovar.h"
 
@@ -49,7 +50,7 @@ public:
 } // namespace luno
 
 typedef luno::cLunoTableEntry luno_cLunoTableEntry;
-__asm__("_vt$Q24luno15cLunoTableEntry = luno_cLunoTableEntry_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$Q24luno15cLunoTableEntry", "luno_cLunoTableEntry_vtbl")
 
 CHECK_OFFSET(luno_cLunoTableEntry, Index, 0x00);
 CHECK_OFFSET(luno_cLunoTableEntry, Value, 0x0C);

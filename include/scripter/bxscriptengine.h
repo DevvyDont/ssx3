@@ -31,6 +31,7 @@
 //       uScriptRequestData): names, types and order; here also the same offsets.
 
 #include "layout.h"
+#include "vtable.h"
 #include "scripter/scriptdatabaseobject.h"
 #include "inseq/scriptplayermain.h"   // cInSeqComm
 
@@ -205,7 +206,7 @@ CHECK_OFFSET(cBXScriptEngine, mpInSeqHeap, 0x2BC);
 CHECK_OFFSET(cBXScriptEngine, mScriptRequests, 0x2C0);
 CHECK_SIZE(cBXScriptEngine, 0x500);
 
-__asm__("_vt$15cBXScriptEngine = cBXScriptEngine_vtbl");   // g++'s names for the retail vtables
-__asm__("_vt$15cBXScriptEngine$10cInSeqComm = cBXScriptEngine_cInSeqComm_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cBXScriptEngine", "cBXScriptEngine_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$15cBXScriptEngine$10cInSeqComm", "cBXScriptEngine_cInSeqComm_vtbl")
 
 #endif /* SCRIPTER_BXSCRIPTENGINE_H */

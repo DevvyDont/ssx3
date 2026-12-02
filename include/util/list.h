@@ -33,6 +33,7 @@
 // stores relative to the outer object (cList__cList: sw 0x14($18) for mEnd).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cUIInput;
@@ -63,7 +64,7 @@ public:
 CHECK_OFFSET(cListNode, mpPrev, 0x0);
 CHECK_OFFSET(cListNode, mpNext, 0x4);
 CHECK_SIZE(cListNode, 0xC);
-__asm__("_vt$9cListNode = cListNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cListNode", "cListNode_vtbl")
 
 class cList {
 public:
@@ -93,7 +94,7 @@ public:
 CHECK_OFFSET(cList, mStart, 0x00);
 CHECK_OFFSET(cList, mEnd, 0x0C);
 CHECK_SIZE(cList, 0x1C);
-__asm__("_vt$5cList = cList_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$5cList", "cList_vtbl")
 
 class cListOperator {
 public:
@@ -104,7 +105,7 @@ public:
 };
 
 CHECK_SIZE(cListOperator, 0x4);
-__asm__("_vt$13cListOperator = cListOperator_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cListOperator", "cListOperator_vtbl")
 
 class cListOpOnInput : public cListOperator {
 public:
@@ -119,7 +120,7 @@ public:
 
 CHECK_OFFSET(cListOpOnInput, mpInput, 0x4);
 CHECK_SIZE(cListOpOnInput, 0x8);
-__asm__("_vt$14cListOpOnInput = cListOpOnInput_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$14cListOpOnInput", "cListOpOnInput_vtbl")
 
 class cListOpSetFocus : public cListOperator {
 public:
@@ -135,6 +136,6 @@ public:
 
 CHECK_OFFSET(cListOpSetFocus, mbState, 0x4);
 CHECK_SIZE(cListOpSetFocus, 0x8);
-__asm__("_vt$15cListOpSetFocus = cListOpSetFocus_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cListOpSetFocus", "cListOpSetFocus_vtbl")
 
 #endif /* UTIL_LIST_H */

@@ -47,6 +47,7 @@
 //       vectors in these classes).
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cWorldPainterLayer;
 struct cReplayFramePtr;
@@ -525,7 +526,7 @@ CHECK_OFFSET(tWPInGameData_MusicTrigger, m_lastType, 0x0C);
 CHECK_OFFSET(tWPInGameData_MusicTrigger, m_Value, 0x10);
 CHECK_OFFSET(tWPInGameData_MusicTrigger, m_lastValue, 0x14);
 CHECK_SIZE(tWPInGameData_MusicTrigger, 0x18);
-__asm__("_vt$26tWPInGameData_MusicTrigger = tWPInGameData_MusicTrigger_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$26tWPInGameData_MusicTrigger", "tWPInGameData_MusicTrigger_vtbl")
 
 struct tWPInGameData_Mix : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -546,7 +547,7 @@ struct tWPInGameData_Mix : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Mix, m_MixPreset, 0x08);
 CHECK_OFFSET(tWPInGameData_Mix, m_lastMixPreset, 0x0C);
 CHECK_SIZE(tWPInGameData_Mix, 0x10);
-__asm__("_vt$17tWPInGameData_Mix = tWPInGameData_Mix_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17tWPInGameData_Mix", "tWPInGameData_Mix_vtbl")
 
 struct tWPInGameData_Ambience : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -567,7 +568,7 @@ struct tWPInGameData_Ambience : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Ambience, m_BankID, 0x08);
 CHECK_OFFSET(tWPInGameData_Ambience, m_lastBankID, 0x0C);
 CHECK_SIZE(tWPInGameData_Ambience, 0x10);
-__asm__("_vt$22tWPInGameData_Ambience = tWPInGameData_Ambience_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22tWPInGameData_Ambience", "tWPInGameData_Ambience_vtbl")
 
 struct tWPInGameData_Speech : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -588,7 +589,7 @@ struct tWPInGameData_Speech : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Speech, m_SpeechID, 0x08);
 CHECK_OFFSET(tWPInGameData_Speech, m_lastSpeechID, 0x0C);
 CHECK_SIZE(tWPInGameData_Speech, 0x10);
-__asm__("_vt$20tWPInGameData_Speech = tWPInGameData_Speech_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20tWPInGameData_Speech", "tWPInGameData_Speech_vtbl")
 
 struct tWPInGameData_Camera : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -609,7 +610,7 @@ struct tWPInGameData_Camera : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Camera, m_DrawDistance, 0x08);
 CHECK_OFFSET(tWPInGameData_Camera, m_lastDrawDistance, 0x0C);
 CHECK_SIZE(tWPInGameData_Camera, 0x10);
-__asm__("_vt$20tWPInGameData_Camera = tWPInGameData_Camera_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20tWPInGameData_Camera", "tWPInGameData_Camera_vtbl")
 
 struct tWPInGameData_Fog : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -650,7 +651,7 @@ CHECK_OFFSET(tWPInGameData_Fog, m_lastFogColourG, 0x2C);
 CHECK_OFFSET(tWPInGameData_Fog, m_FogColourB, 0x30);
 CHECK_OFFSET(tWPInGameData_Fog, m_lastFogColourB, 0x34);
 CHECK_SIZE(tWPInGameData_Fog, 0x38);
-__asm__("_vt$17tWPInGameData_Fog = tWPInGameData_Fog_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17tWPInGameData_Fog", "tWPInGameData_Fog_vtbl")
 
 struct tWPInGameData_LightGlow : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -695,7 +696,7 @@ CHECK_OFFSET(tWPInGameData_LightGlow, m_lastLightGlowBlend2, 0x34);
 CHECK_OFFSET(tWPInGameData_LightGlow, m_LightGlowBlend3, 0x38);
 CHECK_OFFSET(tWPInGameData_LightGlow, m_lastLightGlowBlend3, 0x3C);
 CHECK_SIZE(tWPInGameData_LightGlow, 0x40);
-__asm__("_vt$23tWPInGameData_LightGlow = tWPInGameData_LightGlow_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23tWPInGameData_LightGlow", "tWPInGameData_LightGlow_vtbl")
 
 struct tWPInGameData_ScreenTint : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -737,7 +738,7 @@ CHECK_OFFSET(tWPInGameData_ScreenTint, m_lastScreenTintOffsetG, 0x2C);
 CHECK_OFFSET(tWPInGameData_ScreenTint, m_ScreenTintOffsetB, 0x30);
 CHECK_OFFSET(tWPInGameData_ScreenTint, m_lastScreenTintOffsetB, 0x34);
 CHECK_SIZE(tWPInGameData_ScreenTint, 0x38);
-__asm__("_vt$24tWPInGameData_ScreenTint = tWPInGameData_ScreenTint_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24tWPInGameData_ScreenTint", "tWPInGameData_ScreenTint_vtbl")
 
 struct tWPInGameData_SkyBox : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -758,7 +759,7 @@ struct tWPInGameData_SkyBox : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_SkyBox, m_SkyBoxRotation, 0x08);
 CHECK_OFFSET(tWPInGameData_SkyBox, m_lastSkyBoxRotation, 0x0C);
 CHECK_SIZE(tWPInGameData_SkyBox, 0x10);
-__asm__("_vt$20tWPInGameData_SkyBox = tWPInGameData_SkyBox_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20tWPInGameData_SkyBox", "tWPInGameData_SkyBox_vtbl")
 
 struct tWPInGameData_Sun : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -811,7 +812,7 @@ CHECK_OFFSET(tWPInGameData_Sun, m_lastLensIntensity, 0x44);
 CHECK_OFFSET(tWPInGameData_Sun, m_SunRadius, 0x48);
 CHECK_OFFSET(tWPInGameData_Sun, m_lastSunRadius, 0x4C);
 CHECK_SIZE(tWPInGameData_Sun, 0x50);
-__asm__("_vt$17tWPInGameData_Sun = tWPInGameData_Sun_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17tWPInGameData_Sun", "tWPInGameData_Sun_vtbl")
 
 struct tWPInGameData_Surface : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -832,7 +833,7 @@ struct tWPInGameData_Surface : public tWPInGameData {
 CHECK_OFFSET(tWPInGameData_Surface, m_SnowSparkleDensity, 0x08);
 CHECK_OFFSET(tWPInGameData_Surface, m_lastSnowSparkleDensity, 0x0C);
 CHECK_SIZE(tWPInGameData_Surface, 0x10);
-__asm__("_vt$21tWPInGameData_Surface = tWPInGameData_Surface_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21tWPInGameData_Surface", "tWPInGameData_Surface_vtbl")
 
 struct tWPInGameData_Lighting : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -874,7 +875,7 @@ CHECK_OFFSET(tWPInGameData_Lighting, m_lastAmbientLightIntensityOffset, 0x4C);
 CHECK_OFFSET(tWPInGameData_Lighting, m_RimLightIntensityOffset, 0x50);
 CHECK_OFFSET(tWPInGameData_Lighting, m_lastRimLightIntensityOffset, 0x54);
 CHECK_SIZE(tWPInGameData_Lighting, 0x58);
-__asm__("_vt$22tWPInGameData_Lighting = tWPInGameData_Lighting_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22tWPInGameData_Lighting", "tWPInGameData_Lighting_vtbl")
 
 struct tWPInGameData_Weather : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -968,7 +969,7 @@ CHECK_OFFSET(tWPInGameData_Weather, m_lastSnowFluffColourG, 0x94);
 CHECK_OFFSET(tWPInGameData_Weather, m_SnowFluffColourB, 0x98);
 CHECK_OFFSET(tWPInGameData_Weather, m_lastSnowFluffColourB, 0x9C);
 CHECK_SIZE(tWPInGameData_Weather, 0xA0);
-__asm__("_vt$21tWPInGameData_Weather = tWPInGameData_Weather_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21tWPInGameData_Weather", "tWPInGameData_Weather_vtbl")
 
 struct tWPInGameData_Danger : public tWPInGameData {
     // tWPInGameData (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -993,7 +994,7 @@ CHECK_OFFSET(tWPInGameData_Danger, m_lastLevel, 0x0C);
 CHECK_OFFSET(tWPInGameData_Danger, m_PointRate, 0x10);
 CHECK_OFFSET(tWPInGameData_Danger, m_lastPointRate, 0x14);
 CHECK_SIZE(tWPInGameData_Danger, 0x18);
-__asm__("_vt$20tWPInGameData_Danger = tWPInGameData_Danger_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$20tWPInGameData_Danger", "tWPInGameData_Danger_vtbl")
 
 // ---- The queries.
 // On Tour: tWorldPainterQuery, 8 bytes (m_data, then the vptr of its virtual dtor / queryPosition).
@@ -1009,7 +1010,7 @@ struct tWorldPainterQuery {
 
 CHECK_OFFSET(tWorldPainterQuery, m_data, 0x0);
 CHECK_SIZE(tWorldPainterQuery, 0x8);
-__asm__("_vt$18tWorldPainterQuery = tWorldPainterQuery_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18tWorldPainterQuery", "tWorldPainterQuery_vtbl")
 
 struct cWorldPainterQuery : public tWorldPainterQuery {
     // tWorldPainterQuery (worldpainter/worldpainterquery.h, 0x8): the vptr at 0x4:
@@ -1037,6 +1038,6 @@ CHECK_OFFSET(cWorldPainterQuery, m_y, 0x0C);
 CHECK_OFFSET(cWorldPainterQuery, m_regionType, 0x10);
 CHECK_OFFSET(cWorldPainterQuery, m_next, 0x14);
 CHECK_SIZE(cWorldPainterQuery, 0x18);
-__asm__("_vt$18cWorldPainterQuery = cWorldPainterQuery_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$18cWorldPainterQuery", "cWorldPainterQuery_vtbl")
 
 #endif /* WORLDPAINTER_WORLDPAINTERQUERY_H */

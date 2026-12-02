@@ -36,6 +36,7 @@
 // (No preview evidence: layout_xlate finds no paired cFEStateMemCard methods.)
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/fememcard.h"
 #include "fe/ovstate.h"
@@ -107,6 +108,6 @@ CHECK_OFFSET(cFEStateMemCard, mCard1Available, 0x23C);
 CHECK_OFFSET(cFEStateMemCard, mCard1Full, 0x240);
 CHECK_OFFSET(cFEStateMemCard, mCard1Error, 0x244);
 CHECK_SIZE(cFEStateMemCard, 0x248);
-__asm__("_vt$15cFEStateMemCard = cFEStateMemCard_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cFEStateMemCard", "cFEStateMemCard_vtbl")
 
 #endif /* FE_FESTATEMEMCARD_H */

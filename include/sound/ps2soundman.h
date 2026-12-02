@@ -23,6 +23,7 @@
 //   [U] how the retail methods use the field.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h" /* __builtin_delete: the deleting destructor */
 
 // One sound-RAM allocation node (0x18; our struct name, EA member names from the preview's asserts, which call the
@@ -81,7 +82,7 @@ struct cPS2SoundManager : cSoundManager {
     tPS2SoundMemNode* TakeUnusedNode() __asm__("cPS2SoundManager_TakeUnusedNode");
     void FreeTopBlock(tPS2SoundMemNode* memNode) __asm__("cPS2SoundManager_FreeTopBlock");
 };
-__asm__("_vt$16cPS2SoundManager = cPS2SoundManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cPS2SoundManager", "cPS2SoundManager_vtbl")
 
 CHECK_OFFSET(tPS2SoundMemNode, index, 0x00);
 CHECK_OFFSET(tPS2SoundMemNode, lowAddr, 0x04);

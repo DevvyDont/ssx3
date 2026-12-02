@@ -30,6 +30,7 @@
 // [U] the update functions.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "camera/cameraalgorithms.h"    // tPose via bx/math3d.h, cPIDFilter
 
@@ -65,7 +66,7 @@ struct cMatrixChaseAlgorithm : public cLookAtChaseAlgorithm {
 CHECK_OFFSET(cMatrixChaseAlgorithm, LastAngle, 0x390);
 CHECK_OFFSET(cMatrixChaseAlgorithm, unk_394, 0x394);
 CHECK_SIZE(cMatrixChaseAlgorithm, 0x3A0);
-__asm__("_vt$21cMatrixChaseAlgorithm = cMatrixChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cMatrixChaseAlgorithm", "cMatrixChaseAlgorithm_vtbl")
 
 // cRelativeChaseAlgorithm (0x3C0; On Tour 0x3B0). Ctor cRelativeChaseAlgorithm_cRelativeChaseAlgorithm(this, angle) (vtable cRelativeChaseAlgorithm_vtbl; the factory
 // then stores the camera type into AlgorithmType), dtor cRelativeChaseAlgorithm__cRelativeChaseAlgorithm, snap cRelativeChaseAlgorithm_snap, update cRelativeChaseAlgorithm_update,
@@ -103,7 +104,7 @@ CHECK_OFFSET(cRelativeChaseAlgorithm, unk_398, 0x398);
 CHECK_OFFSET(cRelativeChaseAlgorithm, LastLook, 0x3A0);
 CHECK_OFFSET(cRelativeChaseAlgorithm, LastCamTargetPos, 0x3B0);
 CHECK_SIZE(cRelativeChaseAlgorithm, 0x3C0);
-__asm__("_vt$23cRelativeChaseAlgorithm = cRelativeChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cRelativeChaseAlgorithm", "cRelativeChaseAlgorithm_vtbl")
 
 // cSplineCamAlgorithm (0x3D0; On Tour 0x3C0). Ctor cSplineCamAlgorithm_cSplineCamAlgorithm(this, point1..point4, time, leadDistance,
 // heightOffset, fov) (vtable cSplineCamAlgorithm_vtbl; builds the three interpolants with cCubicSplineInterpolant::cCubicSplineInterpolant / cCubicSplineInterpolant_initAsNatural /
@@ -151,7 +152,7 @@ CHECK_OFFSET(cSplineCamAlgorithm, LeadDistance, 0x3C0);
 CHECK_OFFSET(cSplineCamAlgorithm, HeightOffset, 0x3C4);
 CHECK_OFFSET(cSplineCamAlgorithm, unk_3C8, 0x3C8);
 CHECK_SIZE(cSplineCamAlgorithm, 0x3D0);
-__asm__("_vt$19cSplineCamAlgorithm = cSplineCamAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cSplineCamAlgorithm", "cSplineCamAlgorithm_vtbl")
 
 // ---------------------------------------------------------------------------------------------------------------
 // The field-less subclasses. All six live in retail camera/camera (0x160438-0x168F60) among cMatrix/cRelative-
@@ -183,7 +184,7 @@ struct cManualChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cManualChaseAlgorithm, 0x390);
-__asm__("_vt$21cManualChaseAlgorithm = cManualChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cManualChaseAlgorithm", "cManualChaseAlgorithm_vtbl")
 
 // cIdleChaseAlgorithm (0x390: no fields of its own) - the idle chase camera.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "Idle Chase Camera Algorithm") then the ctor cIdleChaseAlgorithm_cIdleChaseAlgorithm,
@@ -210,7 +211,7 @@ struct cIdleChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cIdleChaseAlgorithm, 0x390);
-__asm__("_vt$19cIdleChaseAlgorithm = cIdleChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cIdleChaseAlgorithm", "cIdleChaseAlgorithm_vtbl")
 
 // cLazyChaseAlgorithm (0x390: no fields of its own) - the lazy chase camera.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "Lazy Chase Camera Algorithm") then the ctor cLazyChaseAlgorithm_cLazyChaseAlgorithm,
@@ -237,7 +238,7 @@ struct cLazyChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cLazyChaseAlgorithm, 0x390);
-__asm__("_vt$19cLazyChaseAlgorithm = cLazyChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$19cLazyChaseAlgorithm", "cLazyChaseAlgorithm_vtbl")
 
 // cLookBackChaseAlgorithm (0x390: no fields of its own) - the look-back chase camera.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "Look Back Chase Camera Algorithm") then the ctor cLookBackChaseAlgorithm_cLookBackChaseAlgorithm,
@@ -263,7 +264,7 @@ struct cLookBackChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cLookBackChaseAlgorithm, 0x390);
-__asm__("_vt$23cLookBackChaseAlgorithm = cLookBackChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cLookBackChaseAlgorithm", "cLookBackChaseAlgorithm_vtbl")
 
 // cMidRightChaseAlgorithm (0x390: no fields of its own) - the mid-distance chase camera shifted to the rider's right.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "Mid Right Chase Camera Algorithm") then the ctor cMidRightChaseAlgorithm_cMidRightChaseAlgorithm,
@@ -293,7 +294,7 @@ struct cMidRightChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cMidRightChaseAlgorithm, 0x390);
-__asm__("_vt$23cMidRightChaseAlgorithm = cMidRightChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$23cMidRightChaseAlgorithm", "cMidRightChaseAlgorithm_vtbl")
 
 // cMidLeftChaseAlgorithm (0x390: no fields of its own) - the mid-distance chase camera shifted to the rider's left.
 // [R] cChaseCameraController_createChaseAlgorithmBlend: cMemMan_alloc(0x390, "Mid Left Chase Camera Algorithm") then the ctor cMidLeftChaseAlgorithm_cMidLeftChaseAlgorithm,
@@ -320,7 +321,7 @@ struct cMidLeftChaseAlgorithm : public cLookAtChaseAlgorithm {
 };
 
 CHECK_SIZE(cMidLeftChaseAlgorithm, 0x390);
-__asm__("_vt$22cMidLeftChaseAlgorithm = cMidLeftChaseAlgorithm_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cMidLeftChaseAlgorithm", "cMidLeftChaseAlgorithm_vtbl")
 
 
 #endif /* CAMERA_RACE_RACEALGORITHMS_H */

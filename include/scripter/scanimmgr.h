@@ -27,6 +27,7 @@
 //   [O] SSX On Tour's DWARF (cScriptAnimBankManager 0x10, tScriptAnimBankInfo 0x14).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"      // __builtin_delete (the destructor's delete)
 
 // One script animation bank slot (On Tour tScriptAnimBankInfo, 0x14). cSSXScriptEngine's GetBankInfo forwarder
@@ -77,6 +78,6 @@ CHECK_OFFSET(cScriptAnimBankManager, mMemFlags, 0x0);
 CHECK_OFFSET(cScriptAnimBankManager, mMaxBanks, 0x4);
 CHECK_OFFSET(cScriptAnimBankManager, mpBankInfo, 0x8);
 CHECK_SIZE(cScriptAnimBankManager, 0x10);
-__asm__("_vt$22cScriptAnimBankManager = cScriptAnimBankManager_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$22cScriptAnimBankManager", "cScriptAnimBankManager_vtbl")
 
 #endif /* SCRIPTER_SCANIMMGR_H */

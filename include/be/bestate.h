@@ -28,6 +28,7 @@
 //   [O] SSX On Tour's DWARF (class cBEState: nextState at 0x0, size 0x8).
 
 #include "layout.h"
+#include "vtable.h"
 
 // cBEState: the base of the three race states, for code that holds "some state" (cBE's aBEState[], [P] the
 // preview's asserts). [O] On Tour class cBEState {int nextState; vptr} (0x8) declaring getInterface, purgeState,
@@ -70,7 +71,7 @@ struct cBEPreRaceState : cBEState {
 };
 
 CHECK_SIZE(cBEPreRaceState, 0x8);
-__asm__("_vt$15cBEPreRaceState = cBEPreRaceState_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$15cBEPreRaceState", "cBEPreRaceState_vtbl")
 
 struct cBERaceState : cBEState {
     // inherited from cBEState: nextState (0x0), the vptr (0x4)
@@ -89,7 +90,7 @@ struct cBERaceState : cBEState {
 };
 
 CHECK_SIZE(cBERaceState, 0x8);
-__asm__("_vt$12cBERaceState = cBERaceState_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$12cBERaceState", "cBERaceState_vtbl")
 
 struct cBEPostRaceState : cBEState {
     // inherited from cBEState: nextState (0x0), the vptr (0x4)
@@ -108,6 +109,6 @@ struct cBEPostRaceState : cBEState {
 };
 
 CHECK_SIZE(cBEPostRaceState, 0x8);
-__asm__("_vt$16cBEPostRaceState = cBEPostRaceState_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cBEPostRaceState", "cBEPostRaceState_vtbl")
 
 #endif /* BE_BESTATE_H */

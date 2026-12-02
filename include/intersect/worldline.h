@@ -26,6 +26,7 @@
 //       (isTransformed 0x4, useRejectNormal 0x5); retail's are words (0x4, 0x8). Every other offset equals retail's.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "intersect/worldinttypes.h"
 
@@ -69,7 +70,7 @@ struct cWorldLine : cWorldIntersectType {
         __asm__("cWorldLine_IsInBoxTransformed");
 };
 
-__asm__("_vt$10cWorldLine = cWorldLine_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cWorldLine", "cWorldLine_vtbl")
 
 CHECK_OFFSET(cWorldLine, p0, 0x060);
 CHECK_OFFSET(cWorldLine, dp, 0x070);

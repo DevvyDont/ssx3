@@ -20,6 +20,7 @@
 // cPspChunkResolve (the PSP counterpart, size 0x14: mp_Nash at 0xC, m_iNumImages at 0x10; init(Nash* pNash)).
 
 #include "layout.h"
+#include "vtable.h"
 #include "world/chunkresolve.h"
 
 struct cWorld;
@@ -65,6 +66,6 @@ struct cPS2ChunkResolve : cChunkResolve {
 CHECK_OFFSET(cPS2ChunkResolve, mp_Nash, 0xC);
 CHECK_OFFSET(cPS2ChunkResolve, m_iNumImages, 0x10);
 CHECK_SIZE(cPS2ChunkResolve, 0x14);
-__asm__("_vt$16cPS2ChunkResolve = cPS2ChunkResolve_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$16cPS2ChunkResolve", "cPS2ChunkResolve_vtbl")
 
 #endif /* WORLD_PS2CHUNKRESOLVE_H */

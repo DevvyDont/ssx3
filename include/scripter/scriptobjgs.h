@@ -34,6 +34,7 @@
 //   [O] SSX On Tour's DWARF (cScriptObjGS : cScriptObject, 0x1C; cScriptEntity; cScriptObject).
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 #include "scripter/scriptentity.h"
 #include "scripter/scriptobj.h"
@@ -63,7 +64,7 @@ CHECK_SIZE(cScriptObjGS, 0x1C);
 // The byte offset of the cScriptObject part's vptr (that part at +0xC, its vptr after its data): for the engine dtor's
 // hand-inlined copy of ~cScriptObjGS (scripter/datamanager.cpp), which stores it itself.
 #define SCRIPTOBJGS_SCRIPTOBJECT_VPTR 0x18
-__asm__("_vt$12cScriptObjGS = cScriptObjGS_vtbl");                              // g++'s names for the retail
-__asm__("_vt$12cScriptObjGS$13cScriptObject = cScriptObjGS_cScriptObject_vtbl"); // vtables
+RETAIL_VTABLE_ALIAS("_vt$12cScriptObjGS", "cScriptObjGS_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$12cScriptObjGS$13cScriptObject", "cScriptObjGS_cScriptObject_vtbl")
 
 #endif /* SCRIPTER_SCRIPTOBJGS_H */

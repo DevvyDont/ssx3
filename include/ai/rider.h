@@ -33,6 +33,7 @@
 
 #include "common.h"
 #include "layout.h"
+#include "vtable.h"
 #include "object/being.h"
 #include "scripter/scriptobjrider.h"
 #include "bx/math3d.h"
@@ -1022,9 +1023,9 @@ CHECK_OFFSET(cRiderState, mVisitedIds, 0x5B8);
 #define RIDER_SCRIPTOBJRIDER_VPTR 0x6D0
 #define RIDER_SCRIPTOBJECT_VPTR 0x6E8
 CHECK_OFFSET(cRider, mAudioBraking, 0x750);   // right after the cScriptObjRider base (0x6D0 + 0x80)
-__asm__("_vt$6cRider = cRider_vtbl");                                      // g++'s names for the
-__asm__("_vt$6cRider$15cScriptObjRider = cRider_cScriptObjRider_vtbl");    // retail vtables
-__asm__("_vt$6cRider$13cScriptObject = cRider_cScriptObject_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$6cRider", "cRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$6cRider$15cScriptObjRider", "cRider_cScriptObjRider_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$6cRider$13cScriptObject", "cRider_cScriptObject_vtbl")
 CHECK_OFFSET(cRider, mAudioEdging, 0x754);
 CHECK_OFFSET(cRider, mAudioPressure, 0x758);
 CHECK_OFFSET(cRider, mAudioSpeed, 0x75C);

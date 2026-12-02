@@ -22,6 +22,7 @@
 // [O] = On Tour's member (same order, +4).
 
 #include "layout.h"
+#include "vtable.h"
 #include "inseq/scriptheap.h"   // cScriptMemOp
 
 struct cScriptPlayerEntity;
@@ -102,7 +103,7 @@ struct cScriptPlayerChannelSpline : public cScriptPlayerChannel {
     virtual cScriptPlayerEntity* GetOwner() __asm__("cScriptPlayerChannelSpline_GetOwner__FPv");  // 8
     virtual bool IsPlaying() __asm__("cScriptPlayerChannelSpline_IsPlaying__FPv");  // 9
 };
-__asm__("_vt$26cScriptPlayerChannelSpline = cScriptPlayerChannelSpline_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$26cScriptPlayerChannelSpline", "cScriptPlayerChannelSpline_vtbl")
 
 // cScriptPlayerChannelObject: size 0x28 [R] (cScriptPlayerEntity_SetupPlay allocates 0x28); GetType() = 1;
 // vtable cScriptPlayerChannelObject_vtbl (0x004818F0),
@@ -142,7 +143,7 @@ struct cScriptPlayerChannelObject : public cScriptPlayerChannel {
     tObjectEntry* AddActiveKey(tInSeqObjectChannelKey* pKey) __asm__("cScriptPlayerChannelObject_AddActiveKey");
     void LoadNextScriptKey() __asm__("cScriptPlayerChannelObject_LoadNextScriptKey");
 };
-__asm__("_vt$26cScriptPlayerChannelObject = cScriptPlayerChannelObject_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$26cScriptPlayerChannelObject", "cScriptPlayerChannelObject_vtbl")
 
 // cScriptPlayerChannelBlock: size 0x2C [R] (cScriptPlayerEntity_SetupPlay allocates 0x2C); GetType() = 2;
 // vtable cScriptPlayerChannelBlock_vtbl (0x004819B0),
@@ -185,7 +186,7 @@ struct cScriptPlayerChannelBlock : public cScriptPlayerChannel {
     tBlockEntry* AddActiveKey(tInSeqBlockChannelKey* pKey) __asm__("cScriptPlayerChannelBlock_AddActiveKey");
     void LoadNextScriptKey() __asm__("cScriptPlayerChannelBlock_LoadNextScriptKey");
 };
-__asm__("_vt$25cScriptPlayerChannelBlock = cScriptPlayerChannelBlock_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$25cScriptPlayerChannelBlock", "cScriptPlayerChannelBlock_vtbl")
 
 // cScriptPlayerChannelEvent: size 0x28 [R] (cScriptPlayerEntity_SetupPlay allocates 0x28); GetType() = 3;
 // vtable cScriptPlayerChannelEvent_vtbl (0x00481950),
@@ -226,7 +227,7 @@ struct cScriptPlayerChannelEvent : public cScriptPlayerChannel {
     tEventEntry* AddActiveKey(tInSeqEventChannelKey* rec) __asm__("cScriptPlayerChannelEvent_AddActiveKey");
     void LoadNextScriptKey() __asm__("cScriptPlayerChannelEvent_LoadNextScriptKey");
 };
-__asm__("_vt$25cScriptPlayerChannelEvent = cScriptPlayerChannelEvent_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$25cScriptPlayerChannelEvent", "cScriptPlayerChannelEvent_vtbl")
 
 CHECK_SIZE(cScriptPlayerChannel, 0x8);
 CHECK_OFFSET(cScriptPlayerChannelSpline, mpData, 0x8);

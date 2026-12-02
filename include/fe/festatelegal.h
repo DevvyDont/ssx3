@@ -21,6 +21,7 @@
 // named above and the asm); [O] SSX On Tour's DWARF (builds/x/ontour_kor/dwarf/types.h): names, types and order.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 
 struct cListNode;
@@ -51,6 +52,6 @@ struct cFEStateLegal : public cUIState {
 
 CHECK_OFFSET(cFEStateLegal, mDisplayTicks, 0x048);
 CHECK_SIZE(cFEStateLegal, 0x4C);
-__asm__("_vt$13cFEStateLegal = cFEStateLegal_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFEStateLegal", "cFEStateLegal_vtbl")
 
 #endif /* FE_FESTATELEGAL_H */

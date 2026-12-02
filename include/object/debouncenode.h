@@ -29,6 +29,7 @@
 //   [O] SSX On Tour's DWARF (cMoveNode chain, cDebounceNode, tMakeDebounceData).
 
 #include "layout.h"
+#include "vtable.h"
 #include "wscript/wscriptnull.h"
 #include "object/movenode.h"
 
@@ -101,6 +102,6 @@ struct cDebounceNode : public cMoveNode {
 CHECK_OFFSET(cDebounceNode, Life, 0x2C);
 CHECK_OFFSET(cDebounceNode, Type, 0x30);
 CHECK_SIZE(cDebounceNode, 0x34);
-__asm__("_vt$13cDebounceNode = cDebounceNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cDebounceNode", "cDebounceNode_vtbl")
 
 #endif /* OBJECT_DEBOUNCENODE_H */

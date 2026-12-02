@@ -30,6 +30,7 @@
 // allocation; [P] the preview's SSX_VD_PS2_SINGLE_BUFFERD methods; [O] On Tour's DWARF; [U] retail use.
 
 #include "layout.h"
+#include "vtable.h"
 
 #include "ealib/rcmpbase.h"   // RCMP_rcmp_sys (the driver's class allocators), RCMP_DECODER, RCMP_FRAME, SHAPE
 
@@ -61,7 +62,7 @@ struct VIDEO_DRIVER {
 } // namespace RCMP
 
 typedef RCMP::VIDEO_DRIVER RCMP_VIDEO_DRIVER;
-__asm__("_vt$Q24RCMP12VIDEO_DRIVER = RCMP_VIDEO_DRIVER_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q24RCMP12VIDEO_DRIVER", "RCMP_VIDEO_DRIVER_vtbl")
 
 // SSX_VD_PS2_SINGLE_BUFFERD (0x54 [R] SSX_VD_create allocates 84 bytes). Vtable _vt$25SSX_VD_PS2_SINGLE_BUFFERD =
 // SSX_VD_PS2_SINGLE_BUFFERD_vtbl: slot 1 the destructor _$_25SSX_VD_PS2_SINGLE_BUFFERD, 2-6 the overrides.
@@ -132,6 +133,6 @@ CHECK_OFFSET(SSX_VD_PS2_SINGLE_BUFFERD, mScaleX, 0x4C);
 CHECK_OFFSET(SSX_VD_PS2_SINGLE_BUFFERD, mScaleY, 0x50);
 CHECK_SIZE(SSX_VD_PS2_SINGLE_BUFFERD, 0x54);
 
-__asm__("_vt$25SSX_VD_PS2_SINGLE_BUFFERD = SSX_VD_PS2_SINGLE_BUFFERD_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$25SSX_VD_PS2_SINGLE_BUFFERD", "SSX_VD_PS2_SINGLE_BUFFERD_vtbl")
 
 #endif /* MOVIE_VIDEODRIVER_H */

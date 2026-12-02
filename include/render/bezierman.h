@@ -31,6 +31,7 @@
 // Slots 2, 3, 6-18 and 21 are __pure_virtual in cBezierMan_vtbl.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"      // __builtin_delete (the destructor's delete)
 
 struct tPatchRecord;        // world/patchrecord.h
@@ -74,7 +75,7 @@ struct cBezierMan {
 
 CHECK_OFFSET(cBezierMan, m_currPatchDist, 0x0);
 CHECK_SIZE(cBezierMan, 0x8);
-__asm__("_vt$10cBezierMan = cBezierMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$10cBezierMan", "cBezierMan_vtbl")
 
 // The Bezier manager singleton ([O] static cBezierMan* TheBezierMan).
 extern cBezierMan* cBezierMan_TheBezierMan;

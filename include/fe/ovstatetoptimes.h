@@ -21,6 +21,7 @@
 //       0x90 (retail 0x9C) and its bools are 1 byte (retail's are words), so its offsets are not used.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -61,6 +62,6 @@ struct cOVState_TOPTIMES : public cOVState {
 CHECK_OFFSET(cOVState_TOPTIMES, mTopTimesFlow, 0x9C);
 CHECK_OFFSET(cOVState_TOPTIMES, mIsNextScreenPending, 0xA0);
 CHECK_SIZE(cOVState_TOPTIMES, 0xA4);
-__asm__("_vt$17cOVState_TOPTIMES = cOVState_TOPTIMES_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cOVState_TOPTIMES", "cOVState_TOPTIMES_vtbl")
 
 #endif /* FE_OVSTATETOPTIMES_H */

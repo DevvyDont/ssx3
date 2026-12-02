@@ -30,6 +30,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -104,6 +105,6 @@ CHECK_OFFSET(cFEStateOnlineCharacterSelect, mbConfirmed, 0x6DC);
 CHECK_OFFSET(cFEStateOnlineCharacterSelect, miCharID, 0x6E0);
 CHECK_SIZE(cFEStateOnlineCharacterSelect, 0x6E4);
 // g++'s name for the retail vtable
-__asm__("_vt$29cFEStateOnlineCharacterSelect = cFEStateOnlineCharacterSelect_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$29cFEStateOnlineCharacterSelect", "cFEStateOnlineCharacterSelect_vtbl")
 
 #endif /* FE_FESTATEONLINECHARACTERSELECT_H */

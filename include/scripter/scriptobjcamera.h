@@ -14,6 +14,7 @@
 // member start. Enums and bools are words.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/math3d.h"
 #include "scripter/scriptobj.h"
 
@@ -71,6 +72,6 @@ CHECK_OFFSET(cScriptObjCamera, mBaseRotY, 0x074);
 CHECK_OFFSET(cScriptObjCamera, mBaseRotZ, 0x078);
 CHECK_OFFSET(cScriptObjCamera, mViewIndex, 0x07C);
 CHECK_SIZE(cScriptObjCamera, 0x80);
-__asm__("_vt$16cScriptObjCamera = cScriptObjCamera_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cScriptObjCamera", "cScriptObjCamera_vtbl")
 
 #endif

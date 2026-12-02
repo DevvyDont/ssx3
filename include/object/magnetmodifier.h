@@ -11,6 +11,7 @@
 // with 4-byte bools (RootTransformDirty 0x50, AllowCollide 0x54 instead of 0x50/0x51).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/transformmodifier.h"
 #include "bx/math3d.h"
 #include "world/worldview.h"
@@ -76,6 +77,6 @@ CHECK_OFFSET(cMagnetModifier, Transform, 0x60);
 CHECK_OFFSET(cMagnetModifier, Instance, 0xA0);
 CHECK_OFFSET(cMagnetModifier, unk_A4, 0xA4);
 CHECK_SIZE(cMagnetModifier, 0xB0);
-__asm__("_vt$15cMagnetModifier = cMagnetModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$15cMagnetModifier", "cMagnetModifier_vtbl")
 
 #endif /* OBJECT_MAGNETMODIFIER_H */

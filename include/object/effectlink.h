@@ -10,6 +10,7 @@
 // cEffectLink_vtbl (0x00491340, 4 slots). Local definition: src/object/effectlink.cpp `struct cEffectLink {next, prev}`.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 
 struct cBxReplayFrame;
@@ -36,7 +37,7 @@ struct cEffectLink {
     void unlink() __asm__("cEffectLink_unlink");
     void append(cEffectLink* other) __asm__("cEffectLink_append");
 };
-__asm__("_vt$11cEffectLink = cEffectLink_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$11cEffectLink", "cEffectLink_vtbl")
 
 CHECK_OFFSET(cEffectLink, Next, 0x00);
 CHECK_OFFSET(cEffectLink, Prev, 0x04);

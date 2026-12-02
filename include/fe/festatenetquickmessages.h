@@ -27,6 +27,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -84,6 +85,6 @@ struct cFEStateNetQuickMessages : public cFEStateNet {
 CHECK_OFFSET(cFEStateNetQuickMessages, mbChanged, 0x6D0);
 CHECK_OFFSET(cFEStateNetQuickMessages, mpMessage, 0x6D4);
 CHECK_SIZE(cFEStateNetQuickMessages, 0x6FC);
-__asm__("_vt$24cFEStateNetQuickMessages = cFEStateNetQuickMessages_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$24cFEStateNetQuickMessages", "cFEStateNetQuickMessages_vtbl")
 
 #endif /* FE_FESTATENETQUICKMESSAGES_H */

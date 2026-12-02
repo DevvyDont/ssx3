@@ -9,6 +9,7 @@
 // the comment).
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festate.h"
 
@@ -41,6 +42,6 @@ struct cFEStateRiderBio : public cFEState {
 CHECK_OFFSET(cFEStateRiderBio, mCharID, 0x048);
 CHECK_OFFSET(cFEStateRiderBio, mScreen, 0x04C);
 CHECK_SIZE(cFEStateRiderBio, 0x50);
-__asm__("_vt$16cFEStateRiderBio = cFEStateRiderBio_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$16cFEStateRiderBio", "cFEStateRiderBio_vtbl")
 
 #endif

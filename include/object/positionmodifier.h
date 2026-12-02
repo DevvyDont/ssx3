@@ -14,6 +14,7 @@
 // Evidence tags: [R] ctors/dtor/allocation; [U] retail use; [O] On Tour (every offset equals retail; bools are 4 bytes).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/transformmodifier.h"
 #include "bx/math3d.h"
 #include "world/worldview.h"
@@ -68,6 +69,6 @@ CHECK_OFFSET(cPositionModifier, RootTransformDirty, 0x44);
 CHECK_OFFSET(cPositionModifier, unk_48, 0x48);
 CHECK_OFFSET(cPositionModifier, Transform, 0x50);
 CHECK_SIZE(cPositionModifier, 0x90);
-__asm__("_vt$17cPositionModifier = cPositionModifier_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$17cPositionModifier", "cPositionModifier_vtbl")
 
 #endif /* OBJECT_POSITIONMODIFIER_H */

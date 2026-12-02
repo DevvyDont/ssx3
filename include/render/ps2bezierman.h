@@ -28,6 +28,7 @@
 // patch cache at 0x10 and the tail from 0x5364 (used by DrawPatches) are not laid out yet.
 
 #include "layout.h"
+#include "vtable.h"
 #include "render/bezierman.h"
 #include "render/beziercache.h"
 
@@ -170,6 +171,6 @@ CHECK_OFFSET(cPS2BezierMan, mNumMixedPatches, 0x4D84);
 CHECK_OFFSET(cPS2BezierMan, mMixedPatches, 0x4D88);
 CHECK_OFFSET(cPS2BezierMan, unk_5364, 0x5364);
 CHECK_SIZE(cPS2BezierMan, 0x9C90);
-__asm__("_vt$13cPS2BezierMan = cPS2BezierMan_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$13cPS2BezierMan", "cPS2BezierMan_vtbl")
 
 #endif /* RENDER_PS2BEZIERMAN_H */

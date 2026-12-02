@@ -21,6 +21,7 @@
 // On Tour has no cSpeechSys. Names come from allocation tags where they exist, otherwise unk_.
 
 #include "layout.h"
+#include "vtable.h"
 #include "sound/streamsys.h"   // the virtual base
 struct cSpeechInstance;  // sound/speechinstance.h
 
@@ -125,10 +126,12 @@ CHECK_SIZE(cSpeechSys, 0x1C0 + sizeof(cStreamSys));
 // g++'s vptr offset, for the hand vtable calls whose arguments hold a call (a real virtual call keeps &vt[k] live
 // there, where retail kept vt): they read the table through VPTR_AT(speech, SPEECHSYS_VPTR).
 #define SPEECHSYS_VPTR 0x1BC
-__asm__("_vt$10cSpeechSys = cSpeechSys_vtbl");   // g++'s name for the retail vtable
-__asm__("_vt$10cSpeechSys$9cSoundSys = cSpeechSys_cSoundSys_vtbl");          // the cSoundSys-in-cSpeechSys vtable
-__asm__("_vt$10cSpeechSys$12cBankManager = cSpeechSys_cBankManager_vtbl");   // the cBankManager-in-cSpeechSys vtable
-__asm__("_vt$10cSpeechSys$12cBankMonitor = cBankMonitor_vtbl");   // retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$10cSpeechSys", "cSpeechSys_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$10cSpeechSys$9cSoundSys", "cSpeechSys_cSoundSys_vtbl")   // the cSoundSys-in-cSpeechSys vtable
+// the cBankManager-in-cSpeechSys vtable
+RETAIL_VTABLE_ALIAS("_vt$10cSpeechSys$12cBankManager", "cSpeechSys_cBankManager_vtbl")
+// retail stores cBankMonitor's own table there
+RETAIL_VTABLE_ALIAS("_vt$10cSpeechSys$12cBankMonitor", "cBankMonitor_vtbl")
 
 // The speech system inside the audio system (cSSXAudio::SpeechSys): its constructor stores itself here, its
 // destructor clears it. EA's name for it is unknown.

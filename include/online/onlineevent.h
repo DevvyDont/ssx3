@@ -36,6 +36,7 @@
 // the class tree; it comes from the types, the sizes and the store order of the inlined constructors.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"
 #include "bx/bxstring.h"
 #include "online/lobbyman.h"            // tLobbyStats
@@ -92,7 +93,7 @@ struct Event {
 } // namespace online
 
 typedef online::Event online_Event;
-__asm__("_vt$Q26online5Event = online_Event_vtbl");     // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$Q26online5Event", "online_Event_vtbl")
 
 CHECK_OFFSET(online_Event, mType, 0x0);
 CHECK_SIZE(online_Event, 0x8);
@@ -282,10 +283,10 @@ typedef online::SetupLockEvent online_SetupLockEvent;
 typedef online::SetupUnlockEvent online_SetupUnlockEvent;
 typedef online::SetupRowEvent online_SetupRowEvent;
 typedef online::SetupRuleEvent online_SetupRuleEvent;
-__asm__("_vt$Q26online14SetupLockEvent = online_SetupLockEvent_vtbl");
-__asm__("_vt$Q26online16SetupUnlockEvent = online_SetupUnlockEvent_vtbl");
-__asm__("_vt$Q26online13SetupRowEvent = online_SetupRowEvent_vtbl");
-__asm__("_vt$Q26online14SetupRuleEvent = online_SetupRuleEvent_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q26online14SetupLockEvent", "online_SetupLockEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online16SetupUnlockEvent", "online_SetupUnlockEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online13SetupRowEvent", "online_SetupRowEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online14SetupRuleEvent", "online_SetupRuleEvent_vtbl")
 
 CHECK_OFFSET(online_SetupLockEvent, mFlag, 0x8);
 CHECK_SIZE(online_SetupLockEvent, 0xC);
@@ -345,9 +346,9 @@ struct NetErrorEvent : Event {
 typedef online::ErrorEvent online_ErrorEvent;
 typedef online::BuddyErrorEvent online_BuddyErrorEvent;
 typedef online::NetErrorEvent online_NetErrorEvent;
-__asm__("_vt$Q26online10ErrorEvent = online_ErrorEvent_vtbl");
-__asm__("_vt$Q26online15BuddyErrorEvent = online_BuddyErrorEvent_vtbl");
-__asm__("_vt$Q26online13NetErrorEvent = online_NetErrorEvent_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q26online10ErrorEvent", "online_ErrorEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online15BuddyErrorEvent", "online_BuddyErrorEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online13NetErrorEvent", "online_NetErrorEvent_vtbl")
 
 CHECK_OFFSET(online_ErrorEvent, mError, 0x8);
 CHECK_SIZE(online_ErrorEvent, 0xC);
@@ -375,7 +376,7 @@ struct NewsEvent : Event {
 } // namespace online
 
 typedef online::NewsEvent online_NewsEvent;
-__asm__("_vt$Q26online9NewsEvent = online_NewsEvent_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q26online9NewsEvent", "online_NewsEvent_vtbl")
 
 CHECK_OFFSET(online_NewsEvent, mText, 0x8);
 CHECK_SIZE(online_NewsEvent, 0xC);
@@ -413,8 +414,8 @@ struct AcctLockedEvent : ErrorEvent {
 
 typedef online::AcctTooYoungEvent online_AcctTooYoungEvent;
 typedef online::AcctLockedEvent online_AcctLockedEvent;
-__asm__("_vt$Q26online17AcctTooYoungEvent = online_AcctTooYoungEvent_vtbl");
-__asm__("_vt$Q26online15AcctLockedEvent = online_AcctLockedEvent_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q26online17AcctTooYoungEvent", "online_AcctTooYoungEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online15AcctLockedEvent", "online_AcctLockedEvent_vtbl")
 
 CHECK_OFFSET(online_AcctTooYoungEvent, mAge, 0xC);
 CHECK_SIZE(online_AcctTooYoungEvent, 0x10);
@@ -474,9 +475,9 @@ struct ChatEvent : Event {
 typedef online::FindPlayerEvent online_FindPlayerEvent;
 typedef online::PingEvent online_PingEvent;
 typedef online::ChatEvent online_ChatEvent;
-__asm__("_vt$Q26online15FindPlayerEvent = online_FindPlayerEvent_vtbl");
-__asm__("_vt$Q26online9PingEvent = online_PingEvent_vtbl");
-__asm__("_vt$Q26online9ChatEvent = online_ChatEvent_vtbl");
+RETAIL_VTABLE_ALIAS("_vt$Q26online15FindPlayerEvent", "online_FindPlayerEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online9PingEvent", "online_PingEvent_vtbl")
+RETAIL_VTABLE_ALIAS("_vt$Q26online9ChatEvent", "online_ChatEvent_vtbl")
 
 CHECK_OFFSET(online_FindPlayerEvent, mName, 0x08);
 CHECK_OFFSET(online_FindPlayerEvent, mRoom, 0x0C);

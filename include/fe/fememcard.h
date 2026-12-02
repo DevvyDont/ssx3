@@ -34,6 +34,7 @@
 // Retail bools are words (int here); On Tour's types are noted where they differ.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/ovstate.h"
 
@@ -279,7 +280,7 @@ CHECK_OFFSET(cFEMemCard, mDeleteButtonActive, 0x220);
 CHECK_OFFSET(cFEMemCard, mMainButtonActive, 0x224);
 CHECK_OFFSET(cFEMemCard, mBufferState, 0x228);
 CHECK_SIZE(cFEMemCard, 0x22C);
-__asm__("_vt$10cFEMemCard = cFEMemCard_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$10cFEMemCard", "cFEMemCard_vtbl")
 
 // cFEMemCard::mInstance (D_004A2028), the live memory-card screen ([O] static cFEMemCard* mInstance), set by
 // cFEMemCard_initFEMemCard

@@ -11,6 +11,7 @@
 // DWARF ([O]); [U] how retail code uses the field. The vtable pointer is g++ 2.95's, after the members.
 
 #include "layout.h"
+#include "vtable.h"
 
 #include "ui/virtualkey.h"         // tUIVirtualKey
 
@@ -76,6 +77,6 @@ struct cUIInput {
 
 CHECK_OFFSET(cUIInput, mPadNum, 0x4);
 CHECK_SIZE(cUIInput, 0xC);
-__asm__("_vt$8cUIInput = cUIInput_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$8cUIInput", "cUIInput_vtbl")
 
 #endif

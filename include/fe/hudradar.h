@@ -25,6 +25,7 @@
 // sTrophyBox_20EC18 in src/fe/ovstatetrophy.cpp); [P] the preview build.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/memman.h"         // __builtin_delete (the destructor's delete)
 #include "render/2drender.h"   // tRect
 #include "bx/math3d.h"          // t2Vector
@@ -154,6 +155,6 @@ CHECK_OFFSET(cHUDRadar, unk_020, 0x020);
 CHECK_OFFSET(cHUDRadar, unk_030, 0x030);
 CHECK_OFFSET(cHUDRadar, unk_034, 0x034);
 CHECK_SIZE(cHUDRadar, 0x3C);
-__asm__("_vt$9cHUDRadar = cHUDRadar_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$9cHUDRadar", "cHUDRadar_vtbl")
 
 #endif /* FE_HUDRADAR_H */

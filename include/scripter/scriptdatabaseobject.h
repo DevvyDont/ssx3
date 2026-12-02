@@ -14,6 +14,7 @@
 // Mark*AsUsed / Mark*AsFree calls make virtual calls through it).
 
 #include "layout.h"
+#include "vtable.h"
 
 struct cScriptObject;
 
@@ -79,6 +80,6 @@ CHECK_OFFSET(cScriptDatabaseObject, mpObjectDatabase, 0x000);
 CHECK_OFFSET(cScriptDatabaseObject, mEntityDatabase, 0x050);
 CHECK_SIZE(cScriptDatabaseObject, 0x2AC);
 
-__asm__("_vt$21cScriptDatabaseObject = cScriptDatabaseObject_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$21cScriptDatabaseObject", "cScriptDatabaseObject_vtbl")
 
 #endif

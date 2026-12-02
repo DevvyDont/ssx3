@@ -35,6 +35,7 @@
 // tQuaternion is written as t4Vector (bx/math3d.h: x, y, z, w; tPose's Q is the same type).
 
 #include "layout.h"
+#include "vtable.h"
 #include "object/instancenode.h"
 #include "bx/math3d.h"
 
@@ -109,6 +110,6 @@ CHECK_OFFSET(cMeshAnimNode, Type, 0x6B0);
 CHECK_OFFSET(cMeshAnimNode, Drag, 0x6B4);
 CHECK_OFFSET(cMeshAnimNode, unk_6B8, 0x6B8);
 CHECK_SIZE(cMeshAnimNode, 0x6C0);
-__asm__("_vt$13cMeshAnimNode = cMeshAnimNode_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cMeshAnimNode", "cMeshAnimNode_vtbl")
 
 #endif /* OBJECT_MESHANIMNODE_H */

@@ -21,6 +21,7 @@
 // the types On Tour's DWARF gives them.
 
 #include "layout.h"
+#include "vtable.h"
 #include "bx/bxstring.h"
 #include "bx/math3d.h"
 #include "ui/uistate.h"
@@ -286,7 +287,7 @@ CHECK_OFFSET(cScreenPopup, mtUnhighlightColor, 0x33C);
 CHECK_OFFSET(cScreenPopup, mtIndicatorColor, 0x34C);
 CHECK_OFFSET(cScreenPopup, mfIndicatorAlpha, 0x35C);
 CHECK_SIZE(cScreenPopup, 0x360);
-__asm__("_vt$12cScreenPopup = cScreenPopup_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$12cScreenPopup", "cScreenPopup_vtbl")
 CHECK_SIZE(tConfirmElement, 0xC);
 
 #endif /* FE_SCREENPOPUP_H */

@@ -30,6 +30,7 @@
 // creator.
 
 #include "layout.h"
+#include "vtable.h"
 #include "ui/uistate.h"
 #include "fe/festatenet.h"
 
@@ -76,6 +77,6 @@ struct cFEStateLogin : public cFEStateNet {
 
 CHECK_OFFSET(cFEStateLogin, mpustrDisconnect, 0x6D0);
 CHECK_SIZE(cFEStateLogin, 0x6D4);
-__asm__("_vt$13cFEStateLogin = cFEStateLogin_vtbl");   // g++'s name for the retail vtable
+RETAIL_VTABLE_ALIAS("_vt$13cFEStateLogin", "cFEStateLogin_vtbl")
 
 #endif /* FE_FESTATELOGIN_H */
