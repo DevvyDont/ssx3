@@ -422,6 +422,10 @@ struct cGFEndWaitState : public cGameState {
     //   the vptr 0x0C: [R] cGameState_vtbl, then cGFEndWaitState_vtbl (cGame_cGame);
     //     cGameState_vtbl (cGFEndWaitState__cGFEndWaitState, the dtor)
 
+#if !RETAIL_VTABLES
+    // Host only (cGame_cGame builds it inline on the PS2): next state kGFSM_SectionLoad, mStartupFlag 0.
+    cGFEndWaitState() { mNextState = kGFSM_SectionLoad; mStartupFlag = 0; }
+#endif /* !RETAIL_VTABLES */
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFEndWaitState();   // g++'s own symbol _$_15cGFEndWaitState (the retail label renamed)
     void* writeToReplayFrame() __asm__("cGFEndWaitState_writeToReplayFrame__FPv");

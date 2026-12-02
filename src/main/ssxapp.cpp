@@ -984,7 +984,11 @@ extern char str_GameModule[];
  */
 void cSSXApp::startGameLoad()
 {
+#if RETAIL_VTABLES
     cGame* game = cGame_cGame(cMemMan_alloc(556, str_GameModule, 0, 0));
+#else
+    cGame* game = new (str_GameModule, 0, 0) cGame;
+#endif /* RETAIL_VTABLES */
     Game = game;
     setNextModule(game);
     GameModeMan = (cGameModeMan*)cGameModeMan_getGM();

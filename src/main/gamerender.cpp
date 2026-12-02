@@ -324,6 +324,7 @@ static inline void Init_22E968(char* s, int off, void* vt, int id)
  *
  * @return @p self
  */
+#if RETAIL_VTABLES
 extern "C" char* cGame_cGame(cGame* self)
 {
     cFadeScreen_cFadeScreen(((char*)self));
@@ -364,5 +365,33 @@ extern "C" char* cGame_cGame(cGame* self)
     }
     return ((char*)self);
 }
+#else
+/**
+ * Constructs the in-game module: the fade base, the game-flow states (members, each with its own constructor), then
+ * the subsystem pointers cleared, the pause stack reset, PauseOwner -1 and the per-player transition and splash
+ * managers cleared; the other subsystems are left for cGame_load.
+ *
+ * Order: C++ constructs the member states before this body runs, so the host resets the pause stack
+ * (cPauseState_StackIdx, cPauseState_set(0)) after them, where retail does it first (between the subsystem pointers
+ * and the states). The state constructors only set their own fields and cGameState_mpGame, and cPauseState_set only
+ * the pause globals, so the order changes nothing.
+ */
+cGame::cGame()
+{
+    AI = 0;
+    DebugFont = 0;
+    UI = 0;
+    InputSync = 0;
+    cPauseState_StackIdx = 0;
+    cPauseState_set(0);
+    ViewMan = 0;
+    PauseOwner = -1;
+    ControllerUnplugged = 0;
+    for (int i = 0; i < 2; i++) {
+        TransitionMan[i] = 0;
+        SplashManager[i] = 0;
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
