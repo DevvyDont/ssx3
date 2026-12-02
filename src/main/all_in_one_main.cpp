@@ -45,6 +45,7 @@
 #include "fe/uistatebuypopup.h"
 #include "fe/festatenet.h"
 #include "fe/feblankpopup.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", ChallengeResponseMenu_ChallengeResponseMenu);
@@ -67,6 +68,7 @@ extern char str_empty_v[];
 extern int str_Accept[];
 extern int str_Decline[];
 
+#if RETAIL_VTABLES
 /**
  * Constructs the debug front end's "You've been Challenged!" menu; despite its name it is not a static
  * initializer.
@@ -106,6 +108,31 @@ extern "C" char* ChallengeResponseMenu_ChallengeResponseMenu(ChallengeResponseMe
     cMenu_addItem(self, item5, -1);
     return ((char*)self);
 }
+#else
+/**
+ * Constructs the debug front end's "You've been Challenged!" menu.
+ *
+ * The items are "You've been Challenged!", "by", an empty line, a spacer and the Accept and Decline items.
+ * Accept and Decline later call cDebugLobbyScreen_acceptChallenge / cDebugLobbyScreen_declineChallenge with
+ * mAcceptScreen / mDeclineScreen.
+ *
+ * @param acceptScreen  the Accept functor (one word: the owning screen)
+ * @param declineScreen  the Decline functor (one word: the owning screen)
+ */
+ChallengeResponseMenu::ChallengeResponseMenu(cDebugLobbyScreen* const& acceptScreen,
+                                             cDebugLobbyScreen* const& declineScreen)
+    : mAcceptScreen(acceptScreen), mDeclineScreen(declineScreen), mTitleItem(str_You_ve_been_Challenged),
+      mByItem(str_by), mChallengerItem(str_empty_v), mSpaceItem(0xE),
+      mAcceptItem(kItem_Accept, (const char*)str_Accept, 0), mDeclineItem(kItem_Decline, (const char*)str_Decline, 0)
+{
+    addItem(&mTitleItem, -1);
+    addItem(&mByItem, -1);
+    addItem(&mChallengerItem, -1);
+    addItem(&mSpaceItem, -1);
+    addItem(&mAcceptItem, -1);
+    addItem(&mDeclineItem, -1);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -1251,7 +1278,11 @@ extern void* cAppModule_vtbl[];
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cAppModule__cAppModule(cAppModule* self, int flags) {
+#if RETAIL_VTABLES
     VPTR_OF(cAppModule, self) = cAppModule_vtbl;
+#else
+    self->cAppModule::~cAppModule();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1286,7 +1317,11 @@ extern void* cDebugScreen_vtbl[];
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cDebugScreen__cDebugScreen(cDebugScreen* self, int flags) {
+#if RETAIL_VTABLES
     VPTR_OF(cDebugScreen, self) = cDebugScreen_vtbl;
+#else
+    self->cDebugScreen::~cDebugScreen();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1463,7 +1498,11 @@ extern void* cSimpleCamera_vtbl[];
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cFECamera__cFECamera(cFECamera* self, int flags) {
+#if RETAIL_VTABLES
     VPTR_AT(self, SIMPLECAMERA_VPTR) = cSimpleCamera_vtbl;
+#else
+    self->cFECamera::~cFECamera();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1628,7 +1667,11 @@ extern void* cUILocaleInterface_vtbl[];
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cUILocaleInterface__cUILocaleInterface(cUILocaleInterface* self, int flags) {
+#if RETAIL_VTABLES
     VPTR_OF(cUILocaleInterface, self) = cUILocaleInterface_vtbl;
+#else
+    self->cUILocaleInterface::~cUILocaleInterface();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -1723,11 +1766,25 @@ extern void* cFECustom_vtbl_CC60[] __asm__("cFECustom_vtbl");
  */
 void * cFECustom::cFECustom1()
 {
+#if RETAIL_VTABLES
     mpEngine = 0;
     VPTR_OF(cUICustomInterface, this) = cFECustom_vtbl_CC60;
     return ((void*)this);
+#else
+    return new (this) cFECustom;
+#endif /* RETAIL_VTABLES */
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * The host's engine-less constructor of cFECustom, the form retail's out-of-line copy cFECustom1 builds: no
+ * engine. Nothing calls it.
+ */
+cFECustom::cFECustom()
+{
+    mpEngine = 0;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", _$_9cFECustom);
@@ -1872,8 +1929,12 @@ extern void* cDebugScreen_vtbl[];
  * @param flags  g++ destructor flags; bit 0 set frees the object's memory
  */
 extern "C" void cDebugMenuScreen__cDebugMenuScreen(cDebugMenuScreen* self, int flags) {
+#if RETAIL_VTABLES
     cBackgroundMan__cBackgroundMan_CD00(&self->BackgroundMan, 2);
     VPTR_OF(cDebugScreen, self) = cDebugScreen_vtbl;
+#else
+    self->cDebugMenuScreen::~cDebugMenuScreen();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int *)self);
     }
@@ -2547,9 +2608,13 @@ extern void* cFEState_vtbl[];
  * @return @p self
  */
 extern "C" void* cFEState_cFEState(cFEState* self) {
+#if RETAIL_VTABLES
     cUIState_cUIState_D6A8(self, 0);
     VPTR_OF(cListNode, self) = cFEState_vtbl;
     return ((void*)self);
+#else
+    return new (self) cFEState;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2566,12 +2631,17 @@ extern void* cFEState_vtbl[];
  *
  * The engine argument passes through untouched in the second argument register.
  *
+ * @param engine  the UI engine the state runs on
  * @return @p self
  */
-extern "C" void* cFEState_cFEState1(cFEState* self) {
+extern "C" void* cFEState_cFEState1(cFEState* self, cUIEngine* engine) {
+#if RETAIL_VTABLES
     cUIState_cUIState_D6E0(self);
     VPTR_OF(cListNode, self) = cFEState_vtbl;
     return ((void*)self);
+#else
+    return new (self) cFEState(engine);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2588,12 +2658,18 @@ extern void* cFEState_vtbl[];
  *
  * The engine and parent arguments pass through untouched in the argument registers.
  *
+ * @param engine  the UI engine the state runs on
+ * @param parent  the parent state
  * @return @p self
  */
-extern "C" void* cFEState_cFEState2(cFEState* self) {
+extern "C" void* cFEState_cFEState2(cFEState* self, cUIEngine* engine, cUIState* parent) {
+#if RETAIL_VTABLES
     cUIState_cUIState1_D718(self);
     VPTR_OF(cListNode, self) = cFEState_vtbl;
     return ((void*)self);
+#else
+    return new (self) cFEState(engine, parent);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2612,8 +2688,12 @@ extern void* cFEState_vtbl[];
  * cFEStateBuyAttrib, cFEStateCareerStats and cFEStateCredits destructors call it as their base destructor.
  */
 extern "C" void cFEState__cFEState(cFEState* self) {
+#if RETAIL_VTABLES
     VPTR_OF(cListNode, self) = cFEState_vtbl;
     cUIState__cUIState_DD750(self);
+#else
+    self->cFEState::~cFEState();
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

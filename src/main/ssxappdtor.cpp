@@ -33,6 +33,7 @@
 #include "scripter/ssxscriptengine.h"
 #include "main/ssxapp.h"
 #include "main/streampause.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("main/ssxappdtor", cSSXApp__cSSXApp);
@@ -365,7 +366,11 @@ extern char cAppModule_vtbl[];
  */
 extern "C" void cFadeScreen__cFadeScreen(cFadeScreen* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAppModule, self) = (void**)cAppModule_vtbl;
+#else
+    self->cFadeScreen::~cFadeScreen();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -423,10 +428,14 @@ extern char cInitLoadScreen_vtbl[];
  * @return @p self
  */
 extern "C" void *cInitLoadScreen_cInitLoadScreen(cInitLoadScreen* self) {
+#if RETAIL_VTABLES
     VPTR_OF(cAppModule, self) = (void**)cInitLoadScreen_vtbl;
     self->progressive = 0;
     self->ending = 0;
     return ((void*)self);
+#else
+    return new (self) cInitLoadScreen;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -462,7 +471,11 @@ extern char cAppModule_vtbl[];
  */
 extern "C" void cLoadScreen__cLoadScreen(cLoadScreen* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAppModule, self) = (void**)cAppModule_vtbl;
+#else
+    self->cLoadScreen::~cLoadScreen();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -539,12 +552,16 @@ extern char cGameLoadScreen_vtbl[];
  * @return @p self
  */
 extern "C" void *cGameLoadScreen_cGameLoadScreen(cGameLoadScreen* self) {
+#if RETAIL_VTABLES
     cFadeScreen_cFadeScreen(self);
     self->mpUI = 0;
     VPTR_OF(cAppModule, self) = (void**)cGameLoadScreen_vtbl;
     self->mTexID[0] = 0;
     self->mTexID[1] = 0;
     return ((void*)self);
+#else
+    return new (self) cGameLoadScreen;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -590,12 +607,16 @@ extern char cFELoadScreen_vtbl[];
  * @return @p self
  */
 extern "C" void *cFELoadScreen_cFELoadScreen(cFELoadScreen* self) {
+#if RETAIL_VTABLES
     cFadeScreen_cFadeScreen(self);
     self->mpUI = 0;
     VPTR_OF(cAppModule, self) = (void**)cFELoadScreen_vtbl;
     self->mTexID[0] = 0;
     self->mTexID[1] = 0;
     return ((void*)self);
+#else
+    return new (self) cFELoadScreen;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 //100%
@@ -631,7 +652,11 @@ extern char cGameState_vtbl[];
  */
 extern "C" void cGameState__cGameState(cGameState* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cGameState, self) = (void**)cGameState_vtbl;
+#else
+    self->cGameState::~cGameState();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -1803,7 +1828,11 @@ extern char cGameModeHandler_vtbl[];
  * @return @p handler
  */
 extern "C" int **cGameModeHandler_cGameModeHandler(int **handler) {
+#if RETAIL_VTABLES
     *handler = (int*)&cGameModeHandler_vtbl;
+#else
+    new (handler) cGameModeHandler;
+#endif /* RETAIL_VTABLES */
     return handler;
 }
 #endif
@@ -1825,7 +1854,11 @@ extern char cGameModeHandler_vtbl[];
  */
 extern "C" void cGameModeHandler__cGameModeHandler(cGameModeHandler* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void**)self = cGameModeHandler_vtbl;
+#else
+    self->cGameModeHandler::~cGameModeHandler();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(((int*)self));
     }
@@ -2092,7 +2125,11 @@ extern char cGameModeHandler_vtbl[];
  */
 extern "C" void cGMDebugHandler__cGMDebugHandler(int* self, int flags)
 {
+#if RETAIL_VTABLES
     *(void**)self = cGameModeHandler_vtbl;
+#else
+    ((cGameModeHandler*)self)->cGameModeHandler::~cGameModeHandler();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete(self);
     }

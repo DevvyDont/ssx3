@@ -9,6 +9,7 @@ INCLUDE_ASM("bx/appman", cAppMan_cAppMan);
 #ifdef SKIP_ASM
 extern void* cAppMan_vtbl[16];
 
+#if RETAIL_VTABLES
 /**
  * Constructs the application manager with its defaults and makes it the global instance (cAppMan_TheAppMan, On Tour
  * TheAppMan).
@@ -34,6 +35,29 @@ extern "C" void* cAppMan_cAppMan(cAppMan* self)
     cAppMan_TheAppMan = self;
     return ((void*)self);
 }
+#else
+/**
+ * Constructs the application manager with its defaults and makes it the global instance (cAppMan_TheAppMan, On Tour
+ * TheAppMan).
+ *
+ * Up to 12 update steps per frame, game rate 1.0, frame-rate damping 0.9, no 30 fps lock, no modules.
+ */
+cAppMan::cAppMan()
+{
+    MaxUpdateSteps = 0xC;
+    GameRate = 1.0f;
+    FrameRateDamp = 0.8999999761581421f;
+    mLock30Fps = 0;
+    ActiveModule = 0;
+    LoadingModule = 0;
+    Tick = 0;
+    TimerTick = 0;
+    FracTick = 0.0f;
+    FrameRate = 0.0f;
+    m_AIUpdatesPerRender = 0;
+    cAppMan_TheAppMan = this;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 extern void* cAppMan_vtbl[16];
@@ -42,6 +66,7 @@ void operator_delete(int* ptr);
 //99.92%
 INCLUDE_ASM("bx/appman", cAppMan__cAppMan__FPvi);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 /**
  * Destroys the application manager: restores its vtable and clears the global instance, then frees it when
  * asked to.
@@ -57,7 +82,33 @@ void cAppMan__cAppMan(void* vself, int flags)
         operator_delete((int*)self);
     }
 }
+#else
+/**
+ * Destroys the application manager: clears the global instance.
+ */
+cAppMan::~cAppMan()
+{
+    cAppMan_TheAppMan = 0;
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under its C name, for the by-name callers (cSSXApp__cSSXApp, main/streampause's
+ * static destructor).
+ *
+ * @param vself  the application manager
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+void cAppMan__cAppMan(void* vself, int flags)
+{
+    cAppMan* self = (cAppMan*)vself;
+    self->cAppMan::~cAppMan();
+    if (flags & 1) {
+        operator_delete((int*)self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_run);

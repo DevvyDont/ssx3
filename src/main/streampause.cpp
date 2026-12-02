@@ -260,6 +260,7 @@ extern void* cAppModule_vtbl[];
  */
 extern "C" void cGame__cGame(cGame* self, int flags)
 {
+#if RETAIL_VTABLES
     void** gameStateVtbl = cGameState_vtbl;
     VPTR_OF(cAppModule, self) = cAppModule_vtbl;
     VPTR_OF(cGameState, &self->mReplayStartState) = gameStateVtbl;
@@ -278,6 +279,9 @@ extern "C" void cGame__cGame(cGame* self, int flags)
     VPTR_OF(cGameState, &self->mGateState) = gameStateVtbl;
     VPTR_OF(cGameState, &self->mPreEventState) = gameStateVtbl;
     VPTR_OF(cGameState, &self->mEventStartState) = gameStateVtbl;
+#else
+    self->cGame::~cGame();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }
@@ -299,7 +303,11 @@ extern void* cAppModule_vtbl[];
  */
 extern "C" void func_002438B0(cAppModule* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cAppModule, self) = cAppModule_vtbl;
+#else
+    self->cAppModule::~cAppModule();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

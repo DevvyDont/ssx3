@@ -44,10 +44,14 @@ extern char cPrivateMessage_vtbl[];
  */
 extern "C" void cPrivateMessage__cPrivateMessage1(cPrivateMessage* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cPrivateMessage, self) = (void**)cPrivateMessage_vtbl;
     self->mDate.~cBXString();
     self->mText.~cBXString();
     self->mSender.~cBXString();
+#else
+    self->cPrivateMessage::~cPrivateMessage();
+#endif /* RETAIL_VTABLES */
     if (flags & 1)
     {
         operator_delete((int*)self);

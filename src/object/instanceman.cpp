@@ -14,6 +14,7 @@
 #include "world/world.h"
 #include "replay/bxreplayframe.h"
 #include "object/instancenode.h"
+#include "placementnew.h"
 
 extern "C" void MEM_copy(void* dst, void* src, int size);
 
@@ -708,6 +709,7 @@ struct sImSrc {
     float s;              // 0x30
 };
 
+#if RETAIL_VTABLES
 /**
  * Constructs a mesh-anim (break-apart) node: the instance's meshes fly off from where they are.
  *
@@ -796,7 +798,134 @@ extern "C" sImInst* cMeshAnimNode_cMeshAnimNode1(sImInst* self, void* bucket, vo
     ((cMeshAnimNode*)self)->init();
     return self;
 }
+#else
+// On Tour's tMakeMeshAnimData: the make-data the constructor reads (Disperse / Vel: DisperseX..Z, VelX..Z).
+struct tMakeMeshAnimData {
+    char unk_00[0x4];     // 0x00 (not read here)
+    int Type;             // 0x04
+    float Drag;           // 0x08
+    float VelScale;       // 0x0C
+    float Life;           // 0x10
+    float Disperse[3];    // 0x14
+    float Vel[3];         // 0x20
+    float AngVel;         // 0x2C
+    float FadeTime;       // 0x30
+    sImRef RootInstId;    // 0x34
+    int RootMesh;         // 0x38
+};
+
+// tPose_tPose (bx/math3d) under its real result type: a matrix's position and rotation.
+extern "C++" tPose tPoseFromMatrix(const sImMtx* mat) __asm__("tPose_tPose");
+
+/**
+ * Constructs a mesh-anim (break-apart) node: the instance's meshes fly off from where they are.
+ *
+ * Takes Type, Life, FadeTime and Drag from the make-data, and AngVel (degrees) as radians per update. The mesh
+ * matrices come from the root instance's node (RootInstId / RootMesh) or the old node's anim mats when it has them,
+ * else are built from the model's mesh hierarchy scaled by the instance scale; each is split into Qrot and Pos. The
+ * old node is deleted. Disperse and InitVel come from the make-data, InitVel plus the hit direction scaled by |speed|
+ * * VelScale when a collision is given. The record flags get bit 0x4 and lose 0x2 and 0x60, then init() randomises
+ * the motion.
+ *
+ * @param bucket  update bucket
+ * @param record  instance record to break apart
+ * @param data  mesh-anim make-data
+ * @param hit  collision that caused it (direction and speed), or 0
+ * @param old  node the instance had before, deleted here, or 0
+ */
+cMeshAnimNode::cMeshAnimNode(int bucket, tInstanceRecord* record, tMakeMeshAnimData* data, tCollideInfo* hit,
+                             cInstanceNode* old)
+    : cInstanceNode(bucket, ATYPE_MESHANIM, record)
+{
+    Type = data->Type;
+    Life = data->Life;
+    FadeTime = data->FadeTime;
+    Drag = data->Drag;
+    float rot = data->AngVel * 0.01745329424738884f;
+    AngVel = rot * cObjectInterface_getUpdateTime();
+    tModelRecord* model = Instance->m_Model;
+    sImMtx local[24];
+    sImMtx* mats = local;
+    cInstanceNode* source = old;
+    const sImMtx* root = (const sImMtx*)&Instance->m_fmTransform;
+    if (~data->RootInstId.id != 0) {
+        tInstanceRecord* rootInst = (tInstanceRecord*)data->RootInstId.get();
+        if (rootInst != 0 && rootInst->m_pActiveNode != 0) {
+            source = rootInst->m_pActiveNode;
+        }
+    }
+    if (source != 0) {
+        root = (const sImMtx*)source->getRootTransform();
+        if (source->hasAnimMats()) {
+            mats = (sImMtx*)source->getAnimMats();
+            if (data->RootMesh != kNoRootMesh) {
+                root = &mats[data->RootMesh];
+                mats = local;
+            }
+        }
+    }
+    if (mats == local) {
+        tMeshHeirarchyRecord* mesh = model->m_MeshHeirarchy;
+        float modelScale = Instance->m_fScale;
+        sImV4 scale(modelScale, modelScale, modelScale, 1.0f);
+        for (int i = 0; i < model->m_iNumMeshes; i++, mesh++) {
+            const sImMtx* meshMatrix = (const sImMtx*)mesh->m_pMeshMatrix;
+            if (mesh->m_iParentID != tMeshHeirarchyRecord::kNoParent) {
+                local[i] = mulScaledIM(local[mesh->m_iParentID], *meshMatrix, scale);
+            } else {
+                local[i] = mulScaledIM(*root, *meshMatrix, scale);
+            }
+        }
+    }
+    for (int i = 0; i < model->m_iNumMeshes; i++) {
+        tPose meshPose = tPoseFromMatrix(&mats[i]);
+        Qrot[i] = meshPose.Q;
+        Pos[i] = meshPose.P;
+    }
+    if (old != 0) {
+        delete old;
+    }
+    Disperse.x = data->Disperse[0];
+    Disperse.y = data->Disperse[1];
+    Disperse.z = data->Disperse[2];
+    Disperse.w = 0.0f;
+    InitVel.x = data->Vel[0];
+    InitVel.y = data->Vel[1];
+    InitVel.z = data->Vel[2];
+    InitVel.w = 0.0f;
+    if (hit != 0) {
+        const sImSrc* collision = (const sImSrc*)hit;   // tCollideInfo is in ai/rider.h: Direct, Vel
+        float speed = AbsF(collision->s);
+        InitVel.x += collision->v.v[0] * speed * data->VelScale;
+        InitVel.y += collision->v.v[1] * speed * data->VelScale;
+        InitVel.z += collision->v.v[2] * speed * data->VelScale;
+        InitVel.w += collision->v.v[3] * speed * data->VelScale;
+    }
+    Instance->m_iFlags = (Instance->m_iFlags & ~2u) | 4u;
+    Instance->m_iFlags &= ~0x60u;
+    init();
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C callers (MakeMeshAnimFunc, checkActiveNode).
+ *
+ * @param self  memory for the node
+ * @param bucket  update bucket
+ * @param record  instance record to break apart
+ * @param data  mesh-anim make-data
+ * @param hit  collision that caused it, or 0
+ * @param old  node the instance had before, or 0
+ * @return the node (@p self)
+ */
+extern "C" cMeshAnimNode* cMeshAnimNode_cMeshAnimNode1(cMeshAnimNode* self, int bucket, tInstanceRecord* record,
+                                                       tMakeMeshAnimData* data, tCollideInfo* hit,
+                                                       cInstanceNode* old)
+{
+    return new (self) cMeshAnimNode(bucket, record, data, hit, old);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("object/instanceman", cMeshAnimNode_cMeshAnimNode);

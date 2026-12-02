@@ -87,6 +87,10 @@ struct cSSXApp : cAppMan {
 
     // Methods bound to their retail symbols by asm labels.
     void init(int argc, char** argv) __asm__("cSSXApp_init");
+#if !RETAIL_VTABLES
+    // Host build: the constructor retail has only as the C function cSSXApp_cSSXApp (main/ssxapp).
+    cSSXApp();
+#endif
     cInputMap* loadInputMap(const char* path) __asm__("cSSXApp_loadInputMap");   // [O] cInputMap* loadInputMap(fn)
     void initload() __asm__("cSSXApp_initload");                                  // [O]
     void activateBEOptions() __asm__("cSSXApp_activateBEOptions");                // [O]

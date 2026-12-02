@@ -18,7 +18,11 @@ INCLUDE_ASM("bx/execman", cExecutionMan__cExecutionMan__FP13cExecutionMani);
  */
 void cExecutionMan__cExecutionMan(cExecutionMan* self, int flags)
 {
+#if RETAIL_VTABLES
     VPTR_OF(cExecutionMan, self) = cExecutionMan_vtbl;
+#else
+    self->cExecutionMan::~cExecutionMan();
+#endif /* RETAIL_VTABLES */
     if (flags & 1) {
         operator_delete((int*)self);
     }

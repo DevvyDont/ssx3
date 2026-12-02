@@ -44,6 +44,7 @@
 #include "fe/fereal.h"
 #include "fe/debugfe.h"
 #include "vu0prog.h"
+#include "placementnew.h"
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
@@ -54,6 +55,7 @@ extern char* cBXString_EmptyString;
 extern void* cSSXApp_vtbl[];
 
 
+#if RETAIL_VTABLES
 /**
  * Constructs the SSX application object on top of cAppMan, with empty settings.
  *
@@ -92,7 +94,50 @@ extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
     MEM_fill(((char*)&self->Inputs[0]), 0, 8);
     return (self);
 }
+#else
+/**
+ * Constructs the SSX application object on top of cAppMan, with empty settings.
+ *
+ * UserName, Password and CommandLineTrack start empty (their constructors), the big-file handles and several state
+ * words are zeroed, UseRealFE and ShowHUD are set, and the two-entry InputPads, InputMaps and Inputs arrays are
+ * cleared.
+ */
+cSSXApp::cSSXApp()
+{
+    mAudioBigFile = 0;
+    mMusicBigFile = 0;
+    mMusic2BigFile = 0;
+    mSpeechBigFile = 0;
+    mScriptDataBigFile = 0;
+    mModelBigFile = 0;
+    for (int i = 0; i < 11; i++) {
+        mTextureBigFile[i] = 0;
+    }
+    mRewardsBigFile = 0;
+    AutoLobby = 0;
+    EnableAudioTool = 0;
+    EnableScreenShot = 0;
+    EnableSpeechEvents = 0;
+    UseRealFE = 1;
+    ShowHUD = 1;
+    MEM_fill(InputPads, 0, sizeof(InputPads));
+    MEM_fill(InputMaps, 0, sizeof(InputMaps));
+    MEM_fill(Inputs, 0, sizeof(Inputs));
+}
+#endif /* RETAIL_VTABLES */
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's constructor under its C name, for the C caller (main/streampause's static constructor).
+ *
+ * @param self  memory for the application object
+ * @return @p self
+ */
+extern "C" cSSXApp* cSSXApp_cSSXApp(cSSXApp* self)
+{
+    return new (self) cSSXApp;
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_init);
