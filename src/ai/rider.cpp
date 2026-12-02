@@ -67,7 +67,7 @@ INCLUDE_ASM("ai/rider", cRider_cRider);
 #ifdef SKIP_ASM
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
-void* cPlayerShadow_cPlayerShadow(void* self) __asm__("cPlayerShadow_cPlayerShadow__FPv");
+cPlayerShadow* cPlayerShadow_cPlayerShadow(void* self) __asm__("cPlayerShadow_cPlayerShadow__FPv");
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 // PORT: cSSXAudio_RiderCreated is declared (void*) but takes (mgr, rider).
 void cSSXAudio_RiderCreated_impl(void* mgr, void* rider) __asm__("cSSXAudio_RiderCreated__FPv");
@@ -1186,9 +1186,13 @@ void cRider::cleanupAfterPutAt(int notify)
     if (notify != 0)
     {
         cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
+#if RETAIL_VTABLES
         sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
         void* objB = vthis(ctrl, vtB[3]);
         vtB[3].fn(objB, getAIIndex());
+#else
+        ctrl->snap(getAIIndex());
+#endif /* RETAIL_VTABLES */
     }
     cWScriptMan_eventReset(cWScriptMan_TheWScriptMan);
 }
@@ -3918,13 +3922,18 @@ static inline int inFrustum_122278(t4Vector* v)
     return 0;
 }
 
-static inline int test_122278(void* a, void* b)
+static inline int test_122278(t4Vector* minp, t4Vector* maxp)
 {
+#if RETAIL_VTABLES
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     sVE_122278* vt = (sVE_122278*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
     char* obj = (char*)ps2GraphicsMan + vt[93].delta;
     sMat_122278 m = ((GetMatFn_122278)vt[43].fn)((char*)ps2GraphicsMan + vt[43].delta);
-    return ((TestFn_122278)vt[93].fn)(obj, a, b, &m);
+    return ((TestFn_122278)vt[93].fn)(obj, minp, maxp, &m);
+#else
+    t4Matrix m = GrMan->GetNetMatrix();
+    return GrMan->ClipBoundBox(*minp, *maxp, m);
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -3948,7 +3957,7 @@ int cRider::renderClip()
     if (mUseRootPoseOverride != 0) {
         if (mIsOnScreen == 0) {
             cRiderHandler* handler = mRiderHandler;
-            mIsOnScreen = test_122278(&handler->BoardIntersectBox,
+            mIsOnScreen = test_122278(&handler->BoardIntersectBox.MinPoint,
                     &handler->BoardIntersectBox.MaxPoint) != GM_CLIPCODE_OUTSIDE;
         }
     }
@@ -4368,22 +4377,31 @@ void cRider::RenderShadow()
         top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & 0xFFBFFFFF) | 0x400000;
         top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & ~0x7C) | 4;
         grManPushView->PushView();
+#if RETAIL_VTABLES
         cPS2GraphicsMan* grManLockTex = GrMan;
         sVEntry<void(void*, void*, int)>* vt3 = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cGraphicsMan, grManLockTex);
         vt3[53].fn(vthis(grManLockTex, vt3[53]), Shadow_2898(this)->f170, 1);
         cPS2GraphicsMan* grManClearTex = GrMan;
         sVEI3_2898* vt4 = (sVEI3_2898*)VPTR_OF(cGraphicsMan, grManClearTex);
         vt4[55].fn(vthis(grManClearTex, vt4[55]), Tex_2898(Shadow_2898(this)), sV4_2898(0.0f, 0.0f, 0.0f, 0.0f));
+#else
+        GrMan->LockFrameToTexture(mShadow->mLockTexture, 1);
+        GrMan->ShadowClearLockTexture(mShadow->mLockTexture, tARGB(0.0f, 0.0f, 0.0f, 0.0f));
+#endif /* RETAIL_VTABLES */
         if (getMotionState() == 0) {
             k = 0.0f;
         }
         t4Matrix mat;
         CopyMat_2898(&mat, &Shadow_2898(this)->mat);
+#if RETAIL_VTABLES
         sV4_2898 tuvScale = Shadow_2898(this)->f150;
         sV4_2898 tuvTrans = Shadow_2898(this)->f160;
         cPS2GraphicsMan* grManTuvBatch = GrMan;
         sVE4_2898* vt5 = (sVE4_2898*)VPTR_OF(cGraphicsMan, grManTuvBatch);
         vt5[101].fn(vthis(grManTuvBatch, vt5[101]), &mat, &tuvScale, &tuvTrans);
+#else
+        GrMan->SetShadowCharMatrices(mat, mShadow->mTUVScale, mShadow->mTUVTrans);
+#endif /* RETAIL_VTABLES */
         sV4_2898 boardColour;
         boardColour.x = 1.0f;
         boardColour.y = k;
@@ -4842,9 +4860,13 @@ void cRider::transport(t4Matrix* mat)
     cRider_setControlState_impl(this, 0);
     cancelRiderTransitions();
     cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
+#if RETAIL_VTABLES
     sVEntry<void(void*, int)>* vtB = (sVEntry<void(void*, int)>*)VPTR_OF(cCameraController, ctrl); // slot 3: snap
     void* objB = vthis(ctrl, vtB[3]);
     vtB[3].fn(objB, getAIIndex());
+#else
+    ctrl->snap(getAIIndex());
+#endif /* RETAIL_VTABLES */
     float len = Vec4Length(*(sVec4*)&mVelocity);
     SetPath_3210(this, &pos, &dir);
     mVelocity = Scale_3210(sVec4(*(sVec4*)&mMatrix.row[1]), len);

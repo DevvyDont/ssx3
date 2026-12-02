@@ -643,12 +643,6 @@ struct cRider;
 void cRider_addRiderMetrix(cRider* rider);
 void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterface_assignPlayer__FPvii");
 
-class cBEIfaceIP {
-public:
-    int pad[3];
-    virtual void update();
-};
-
 static inline void SetHud_IP(cPlayer* obj, cInput* input, cPadDevice* pad)
 {
     obj->Input = input;
@@ -678,7 +672,7 @@ void cAI::InitPlayers()
     for (int k = 1; k >= 0; k--)
         Players[k] = 0;
     int idx = 0;
-    char* rm = (char*)cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBEInterface* rm = cBE_getInterface_Fv(cBE_getBE(), 0);
     int i = 0;
     int nPlayers = 0;
     char* iface = (char*)cBE_getInterface_Fv(cBE_getBE(), 1);
@@ -732,7 +726,7 @@ void cAI::InitPlayers()
             Players[1]->mViewIndex = 0;
         }
     }
-    ((cBEIfaceIP*)rm)->update();
+    rm->submit();
     NumberOfRidersAllocated = idx;
     NumberOfPlayersAllocated = nPlayers;
 }
@@ -799,13 +793,6 @@ void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterf
 extern char str_ComputerRider[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
-struct sVEntryCR { short delta; short index; void (*fn)(void*); };
-class cBEIfaceCR {
-public:
-    int pad[3];
-    virtual void update();
-};
-
 struct sAiObjCR
 {
     char pad0[0x10];
@@ -830,8 +817,8 @@ struct sAiObjCR
 void cAI::initComputerRiders()
 {
     sAiObjCR* self = (sAiObjCR*)this;
-    char* rm = (char*)cBE_getInterface_Fv(cBE_getBE(), 0);
-    char* iface = (char*)cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBEInterface* rm = cBE_getInterface_Fv(cBE_getBE(), 0);
+    cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
     int n = cBENewRaceInterface_newRace.iNumberAI - self->mNumComputers;
     int idx = self->mCount;
     for (int i = 0; i < n; i++)
@@ -844,7 +831,7 @@ void cAI::initComputerRiders()
         rider->mAIIndex = idx;
         cBENewPlayerInterface_setRiderCtrlID(iface, idx, -1);
         cBENewPlayerInterface_setRiderCharID(iface, idx, ch);
-        ((cBEIfaceCR*)iface)->update();
+        iface->submit();
         cRider* slotRider = *slot;
         int noController = -1;
         slotRider->mViewIndex = noController;
@@ -857,8 +844,8 @@ void cAI::initComputerRiders()
         self->mNumComputers++;
         idx++;
     }
-    ((cBEIfaceCR*)rm)->update();
-    ((cBEIfaceCR*)iface)->update();
+    rm->submit();
+    iface->submit();
     self->mCount = idx;
     self->IsAIReadyToRace = 1;
 }
@@ -3432,10 +3419,15 @@ void cWipeoutControl::updateRecover()
     {
         // rider->vibrationRumble((1 - frame percent) * 2), written out: retail keeps the table (not the slot's
         // address, as g++ does for the virtual call) in a register across the argument's call.
+#if RETAIL_VTABLES
         sVEntry<void(void*, float)>* vt = (sVEntry<void(void*, float)>*)VPTR_AT(rider, sizeof(cRiderState));
         void* thisp = vthis(rider, vt[kRiderVt_vibrationRumble]);
         float percentLeft = 1.0f - cRiderAnimBase_getCurrentAnimFramePercent(rider->mRiderAnim, 2);
         vt[kRiderVt_vibrationRumble].fn(thisp, percentLeft + percentLeft);
+#else
+        float percentLeft = 1.0f - cRiderAnimBase_getCurrentAnimFramePercent(rider->mRiderAnim, 2);
+        rider->vibrationRumble(percentLeft + percentLeft);
+#endif /* RETAIL_VTABLES */
     }
     if (cRiderAnimBase_isCurrentAnimEndFlag(mRiderAnim, 2) != 0)
     {

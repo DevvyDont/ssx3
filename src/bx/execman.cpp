@@ -219,25 +219,6 @@ extern "C" int cAppMan_getActiveModule(int *appMan) {
 //100%
 INCLUDE_ASM("bx/execman", cAppMan_wakeup);
 #ifdef SKIP_ASM
-class cExecObj {
-public:
-    int pad0;
-    int pad4;
-    virtual void v0();
-    virtual void v1();
-    virtual void v2();
-    virtual void wait();
-    virtual void sync();
-    // [R] slot 6 of cPS2ExecutionMan_vtbl is cPS2ExecutionMan_getCurrentThreadId (bx/execman.h)
-    virtual unsigned int getCurrentThreadId();
-    virtual void v6();
-    virtual void v7();
-    virtual void v8();
-    virtual void v9();
-    virtual void prepause();
-    virtual void postpause();
-};
-
 /**
  * Wakes the execution manager: calls virtual entry 5 of the app manager's execution manager (+0x8).
  *
@@ -245,7 +226,7 @@ public:
  */
 void cAppMan::wakeup()
 {
-    ((cExecObj *)ExecutionMan)->sync();
+    ExecutionMan->sync();
 }
 #endif
 //100%
@@ -258,7 +239,7 @@ INCLUDE_ASM("bx/execman", cAppMan_wait);
  */
 void cAppMan::wait()
 {
-    ((cExecObj *)ExecutionMan)->wait();
+    ExecutionMan->wait();
 }
 #endif
 //100%
@@ -274,7 +255,7 @@ INCLUDE_ASM("bx/execman", cAppMan_getCurrentThreadId);
  */
 unsigned int cAppMan::getCurrentThreadId()
 {
-    cExecObj *obj = (cExecObj *)ExecutionMan;
+    cExecutionMan* obj = ExecutionMan;
     if (obj != 0) {
         return obj->getCurrentThreadId();
     }
@@ -291,7 +272,7 @@ INCLUDE_ASM("bx/execman", cAppMan_prepause);
  */
 void cAppMan::prepause()
 {
-    ((cExecObj *)ExecutionMan)->prepause();
+    ExecutionMan->prepause();
 }
 #endif
 //100%
@@ -304,7 +285,7 @@ INCLUDE_ASM("bx/execman", cAppMan_postpause);
  */
 void cAppMan::postpause()
 {
-    ((cExecObj *)ExecutionMan)->postpause();
+    ExecutionMan->postpause();
 }
 #endif
 //100%
@@ -364,7 +345,7 @@ cPS2ExecutionMan::~cPS2ExecutionMan()
 }
 #endif
 
-extern "C" void* GetThreadId(void* self);
+extern "C" unsigned int GetThreadId(void* self);
 
 //100%
 INCLUDE_ASM("bx/execman", cPS2ExecutionMan_getCurrentThreadId__FPv);
@@ -376,7 +357,7 @@ INCLUDE_ASM("bx/execman", cPS2ExecutionMan_getCurrentThreadId__FPv);
  *
  * @return GetThreadId's result
  */
-void* cPS2ExecutionMan::getCurrentThreadId()
+unsigned int cPS2ExecutionMan::getCurrentThreadId()
 {
     return GetThreadId(this);
 }

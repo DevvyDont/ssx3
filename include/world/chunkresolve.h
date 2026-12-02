@@ -89,7 +89,7 @@ struct cChunkResolve {
     virtual int resolveParticleInstance(tParticleInstanceRecord* pInstance)
         __asm__("cChunkResolve_resolveParticleInstance");
     virtual int resolveSpline(tSplineRecord* list) __asm__("cChunkResolve_resolveSpline");
-    virtual int resolveCollideModel(void* ctx, tCollideModelRecord* pCollideModel)
+    virtual int resolveCollideModel(unsigned int RID, tCollideModelRecord* pCollideModel)
         __asm__("cChunkResolve_resolveCollideModel");
     virtual int resolveHalo(tHaloRecord* obj) __asm__("cChunkResolve_resolveHalo");
     virtual bool resolveLight(tLightRecord* obj) __asm__("cChunkResolve_resolveLight");

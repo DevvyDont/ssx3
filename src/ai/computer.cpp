@@ -3731,16 +3731,25 @@ extern "C" void cRider_checkTrackPathEvents(cRider* vself, float* pathDistXY, fl
                 cRider_flagEventPathCheckpoint(self, (int*)cp);
         }
         cTrackPath* curTrack = self->TrackPath;
+#if RETAIL_VTABLES
         sVEntry<int(void*, float, float, void*, int)>* vt =
             (sVEntry<int (void*, float, float, void*, int)>*)VPTR_OF(cPath, curTrack);
         self->NumPathEventsCur = vt[1].fn(vthis(curTrack, vt[1]), self->MinDistanceLeft, self->mDistToFinish, (char*)&self->PathEventsCur[0], 0xC);
+#else
+        self->NumPathEventsCur = curTrack->getEventsInRange(self->MinDistanceLeft, self->mDistToFinish,
+                                                            &self->PathEventsCur[0], 0xC);
+#endif /* RETAIL_VTABLES */
         self->MinDistanceLeft = self->mDistToFinish;
     }
     else
     {
+#if RETAIL_VTABLES
         sVEntry<int(void*, float, float, void*, int)>* vt =
             (sVEntry<int(void*, float, float, void*, int)>*)VPTR_OF(cPath, track);
         self->NumPathEventsCur = vt[1].fn(vthis(track, vt[1]), cur, cur, (char*)&self->PathEventsCur[0], 0xC);
+#else
+        self->NumPathEventsCur = track->getEventsInRange(cur, cur, &self->PathEventsCur[0], 0xC);
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif

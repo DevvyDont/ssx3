@@ -57,7 +57,7 @@ struct cExecutionMan {
     virtual void purge() = 0;
     virtual void wait() = 0;
     virtual void sync() = 0;
-    virtual void* getCurrentThreadId() = 0;
+    virtual unsigned int getCurrentThreadId() = 0;
     virtual void setTimerHz() = 0;
     virtual int getTimerHz() = 0;
     virtual void load(cAppModule* module) = 0;
@@ -129,7 +129,7 @@ struct cPS2ExecutionMan : cExecutionMan {
     virtual void purge() __asm__("cPS2ExecutionMan_purge");
     virtual void wait() __asm__("cPS2ExecutionMan_wait");
     virtual void sync() __asm__("cPS2ExecutionMan_sync");
-    virtual void* getCurrentThreadId() __asm__("cPS2ExecutionMan_getCurrentThreadId__FPv");
+    virtual unsigned int getCurrentThreadId() __asm__("cPS2ExecutionMan_getCurrentThreadId__FPv");
     virtual void setTimerHz() __asm__("cPS2ExecutionMan_setTimerHz__FPv");
     virtual int getTimerHz() __asm__("cPS2ExecutionMan_getTimerHz__FPv");
     virtual void load(cAppModule* module) __asm__("cPS2ExecutionMan_load");

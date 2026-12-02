@@ -1040,7 +1040,7 @@ int cChunkResolve::resolveSpline(tSplineRecord* list)
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveCollideModel);
 #ifdef SKIP_ASM
 extern "C" void SphereTree_init(void* self);
-extern "C" int bxSphereTree_Load(void* self, char* data, void* ctx);
+extern "C" int bxSphereTree_Load(void* self, char* data, unsigned int RID);
 
 
 
@@ -1053,11 +1053,11 @@ extern "C" int bxSphereTree_Load(void* self, char* data, void* ctx);
  * initialized with SphereTree_init and then loaded from consecutive data with bxSphereTree_Load. For type 1
  * (CR_Polygon) each mesh's four offsets are made absolute and stored in the item array.
  *
- * @param ctx  resource id of the model, passed on to bxSphereTree_Load (On Tour RID)
+ * @param RID  resource id of the model, passed on to bxSphereTree_Load (On Tour RID)
  * @param pCollideModel  the collision model record (On Tour pCollideModel)
  * @return 1
  */
-int cChunkResolve::resolveCollideModel(void* ctx, tCollideModelRecord* pCollideModel)
+int cChunkResolve::resolveCollideModel(unsigned int RID, tCollideModelRecord* pCollideModel)
 {
     // ORIGINAL-PTR: the loaded record (a file blob) holds byte offsets from itself in m_pColData / m_pPolyModelList /
     // m_pSphTree, and each tPolyModelMesh byte offsets from itself in its four arrays; they are made absolute here
@@ -1087,7 +1087,7 @@ int cChunkResolve::resolveCollideModel(void* ctx, tCollideModelRecord* pCollideM
         }
         char* data = pCollideModel->m_pColData;
         for (int i = 0; i < modelList->NumMesh; i++) {
-            data += bxSphereTree_Load(&modelList->MeshTree[i], data, ctx);
+            data += bxSphereTree_Load(&modelList->MeshTree[i], data, RID);
         }
     } else if (pCollideModel->m_usMethod == CR_Polygon) {
         tSphTreeList* modelList = ((tSphTreeList*)pCollideModel->m_pPolyModelList);
@@ -1305,14 +1305,6 @@ void cPS2ChunkResolve::purge()
 INCLUDE_ASM("world/worldview", cPS2ChunkResolve_resolve);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-struct sVEntry_AE68 {
-    short delta;
-    short index;
-    void* fn;
-};
-typedef void* (*tMsg1_AE68)(void*, void*);
-typedef void* (*tMsg2_AE68)(void*, unsigned int, void*);
-typedef void* (*tMsgS_AE68)(void*, void*, const char*, int, int, unsigned int);
 
 struct sHashKey_AE68 {
     int level;
@@ -1377,9 +1369,6 @@ static inline void insert_AE68(void* self, int type, char* obj, int off)
     nash_Octant_addnode(c3, type, obj, &k);
 }
 
-#define VT_AE68(self, off) ((sVEntry_AE68*)(*(char**)((char*)(self) + 8) + (off)))
-#define CALL1_AE68(self, off, obj) \
-    ((tMsg1_AE68)VT_AE68(self, off)->fn)((char*)(self) + VT_AE68(self, off)->delta, obj)
 
 /**
  * Fixes up a chunk of streamed world data after it loads, by data type, and hands it to its owner.
@@ -1396,6 +1385,7 @@ static inline void insert_AE68(void* self, int type, char* obj, int off)
  */
 void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
 {
+    // the message type selects the record type obj (the loaded chunk) holds
     switch (msg) {
     case kBxStreamData_Patch:
         *(unsigned short*)(obj + 0x1A2) += m_iNumImages;
@@ -1412,28 +1402,28 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         break;
     }
     case kBxStreamData_Instance:
-        CALL1_AE68(this, 104, obj);
+        resolveInstance((tInstanceRecord*)obj);
         insert_AE68(this, 0, obj, 0x60);
         break;
     case kBxStreamData_Model:
-        CALL1_AE68(this, 40, obj);
+        resolveModel((tModelRecord*)obj);
         break;
     case kBxStreamData_Material:
-        CALL1_AE68(this, 72, obj);
+        resolveMaterial((tMaterialRecord*)obj);
         break;
     case kBxStreamData_RealTimeLight:
-        if (CALL1_AE68(this, 168, obj)) {
+        if (resolveLight((tLightRecord*)obj)) {
             *(int*)(obj + 8) = 6;
             insert_AE68(this, 2, obj, 68);
         }
         break;
     case kBxStreamData_HaloLight:
-        CALL1_AE68(this, 160, obj);
+        resolveHalo((tHaloRecord*)obj);
         *(int*)(obj + 8) = 8;
         insert_AE68(this, 2, obj, 40);
         break;
     case kBxStreamData_Spline: {
-        CALL1_AE68(this, 144, obj);
+        resolveSpline((tSplineRecord*)obj);
         tSplineSegmentRecord* child = (tSplineSegmentRecord*)(*(char**)(obj + 0x24));
         for (int i = 0; i < *(int*)(obj + 0x20); i++) {
             child->m_iIntersect[2] = 1;
@@ -1443,15 +1433,15 @@ void* cPS2ChunkResolve::resolve(int msg, unsigned int RID, char* obj)
         break;
     }
     case kBxStreamData_ParticleInstance:
-        CALL1_AE68(this, 136, obj);
+        resolveParticleInstance((tParticleInstanceRecord*)obj);
         *(int*)(obj + 8) = 7;
         insert_AE68(this, 2, obj, 104);
         break;
     case kBxStreamData_ParticleModel:
-        CALL1_AE68(this, 0x70, obj);
+        resolveParticleModel((tParticleModelRecord*)obj);
         break;
     case kBxStreamData_CollideModel:
-        ((tMsg2_AE68)VT_AE68(this, 152)->fn)((char*)this + VT_AE68(this, 0x98)->delta, RID, obj);
+        resolveCollideModel(RID, (tCollideModelRecord*)obj);
         break;
     case kBxStreamData_IcePick:
         cWorldSound_InitWorldAudioFile(*(void**)(cAudioInterface_getGame_AE68() + 0x4C), obj, RID);

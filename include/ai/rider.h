@@ -48,6 +48,7 @@ struct cFocusBox;                   // ai/focusbox.h
 struct cBoltOnFXInterface;          // visualfx/boltonfx.h
 class cRiderMetrix;
 class cRiderHandler;
+struct cPlayerShadow;                // render/playershadow.h
 
 // Virtual slots of cRider's primary vtable (_vt$6cRider, retail cRider_vtbl), as used by
 // `vt[k].fn(sub + vt[k].delta)` with sub = &self->mVtbl. Names from the preview vtable.
@@ -629,7 +630,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     /* 0xAA4 */ int mShadowRendered; // [U] the shadow texture was rendered this frame (name ours): cRider_RenderShadow
                 // renders it only while clear and sets it, cRider_updateSplit1 clears it each frame and the ctor
                 // clears it; On Tour has no member between SphereTree and mBoarderShadow
-    /* 0xAA8 */ void* mShadow; // [P] getShadow (seen); drawn by cRider_RenderShadow
+    /* 0xAA8 */ cPlayerShadow* mShadow; // [P] getShadow (seen); drawn by cRider_RenderShadow
     /* 0xAAC */ t2Vector PatchUV; // [O]; [U] cRider_getPatchUV returns its address; the hit's u / v (cRider_SetNISGroundVectors,
                                  //   the wipeout motion); the ctor copies t2vect_Zero
     /* 0xAB4 */ cTrackPath* TrackPath; // [R] cRider_getTrackPath returns it; [O] cRider::TrackPath (On Tour: TrackPath,

@@ -1790,12 +1790,6 @@ extern "C" int cRider_estimateFinishTick(void* self);
 
 extern "C" void cGameModeMan_sortTimes_A760(void* self, int n) __asm__("cGameModeMan_sortTimes");
 
-static inline int vcall_23A760(char* obj, int slot)
-{
-    sVEntry<int(void*)>* vt = *(sVEntry<int(void*)>**)obj;
-    return vt[slot].fn(vthis(obj, vt[slot]));
-}
-
 /**
  * Records a rider's time in the timed three-heat event and, when the race is over, decides who goes on.
  *
@@ -1815,7 +1809,7 @@ void cGMRaceHandler::raceFinish(int idx)
     int n = cBENewPlayerInterface_getHumanRider(player, 0);
     int heat = cGameModeHandler_pManager->iHeatNum - 1;
     sRace* rc = GetRace();
-    if (cAI_isRaceFinished(rc) == 0 || vcall_23A760((char*)&VPTR_AT(GetRace()->riders[idx], sizeof(cRiderState)), 9) == 0) {
+    if (cAI_isRaceFinished(rc) == 0 || !GetRace()->riders[idx]->isComputer()) {
         int tick = rc->riders[idx]->mFinishTick;
         if (GetRace()->riders[idx]->mDidNotFinish) {
             uiTime[heat][idx] = 360000;
@@ -1828,7 +1822,7 @@ void cGMRaceHandler::raceFinish(int idx)
     if (cAI_isRaceFinished(rc) == 0) {
         return;
     }
-    if (vcall_23A760((char*)&VPTR_AT(GetRace()->riders[idx], sizeof(cRiderState)), 8) == 0) {
+    if (!GetRace()->riders[idx]->isHuman()) {
         return;
     }
     for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 1; i++) {

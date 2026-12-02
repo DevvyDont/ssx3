@@ -20,23 +20,6 @@ extern "C" void cCamera_setCurrentController(void* self, int mode);
 extern char str_GameCamera[];
 
 
-class cDisp22E3B8 {
-public:
-    char pad[0x10D8];
-    // vptr at 0x10D8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual unsigned int GetScreenWidth();
-    virtual unsigned int GetScreenHeight();
-};
-
 struct sCamRef22E3B8 {
     cCamera* p;
     sCamRef22E3B8() {}
@@ -85,8 +68,8 @@ extern "C" cGameViewMan22E3B8* cGameViewMan_cGameViewMan(cGameViewMan22E3B8* sel
     self->m_GFState = 0;
     self->m_uiNumView = 1;
     self->m_uiCurrentView = 0;
-    float w = (float)((cDisp22E3B8*)GrMan)->GetScreenWidth();
-    float screenHeight = (float)((cDisp22E3B8*)GrMan)->GetScreenHeight();
+    float w = (float)GrMan->GetScreenWidth();
+    float screenHeight = (float)GrMan->GetScreenHeight();
     self->m_ViewRect[0].W = w;
     self->m_ViewRect[0].H = screenHeight;
     self->m_ViewRect[0].X = 0;
