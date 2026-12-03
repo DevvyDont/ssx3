@@ -9566,12 +9566,12 @@ struct sSndRiderList3860 {
  *
  * Needs PA speech audible and no replay. In the multiplayer game path the second human is used when it ranks ahead
  * (cGameModeMan_iRanking[1] < cGameModeMan_iRanking[0]), else rider 0. When request 8391 (identity 11) is queued, the speech hook SPCH_postRequestHook
- * gets its packed id, the language bit, that rider's character bit (cSSXAudio_GetRiderSubjectBit, from the cAI's rider list at +0x28)
+ * gets its packed id, the language bit, that rider's character bit (cSSXAudio_GetRiderSubjectBit, from cAI::Riders)
  * and a place value: 8 outside the multiplayer path when the reward interface's mLastEventMedal is 0, else 1, 2 or 4
  * for rank 0, 1 or 2 and 0 for any other rank. cSSXAudio_PlayScriptSpeechEvent calls it (event 7).
  */
-// FAKEMATCH: FM_OPAQUE(lst) after `lst = cAudioInterface_getAI() + 0x28` (keeps combine from folding +0x28 into the
-// lw offset; retail computes addiu 0x28 / addu / lw 0); plain form 96.86%.
+// FAKEMATCH: FM_OPAQUE(lst) after `lst = cAI::Riders` (keeps combine from folding the member's +0x28 into the lw
+// offset; retail computes addiu 0x28 / addu / lw 0); plain form 96.86%.
 // Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
 extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self)
 {
@@ -9586,7 +9586,7 @@ extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self)
     cSpeechSys& speechSys = *self;
     if (cSpeechSys_AddRequest((char*)&speechSys, 0, 8391, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = cSSXAudio_GetSpeechLanguage(self);
-    sSndRiderList3860* lst = (sSndRiderList3860*)((char*)cAudioInterface_getAI() + 0x28);
+    sSndRiderList3860* lst = (sSndRiderList3860*)((cAI*)cAudioInterface_getAI())->Riders;
     FM_OPAQUE(lst);
     int riderBit = cSSXAudio_GetRiderSubjectBit_i(self, lst->r[n]);
     cBERewardInterface* reward = static_cast<cBERewardInterface*>(cBE_getInterface_Fv(cBE_getBE(), kInt_Reward));
