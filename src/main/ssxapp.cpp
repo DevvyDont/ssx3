@@ -38,6 +38,9 @@
 #include "animation/animdatabase.h"
 #include "animation/gameanimmap.h"
 #include "main/streampause.h"
+#if !RETAIL_VTABLES
+#include "camera/camera.h"      // cSimpleCamera: the host layout check of sCam_22B008
+#endif /* RETAIL_VTABLES */
 #include "main/loadscreens.h"
 #include "object/skybox.h"
 #include "render/font.h"
@@ -3308,13 +3311,25 @@ struct sBox_22B008 {
 extern sDrawState sDrawState_s_defaultDrawState_22B008 __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix t4mat_Identity_22B008 __asm__("t4mat_Identity");
 
+// A game camera (cCamera) by cSimpleCamera's retail offsets: View, Near, Far and CamMat. The host's cSimpleCamera has
+// its vptr at 0 (g++ 2.95 put it at 0x90), which moves these members up: hostVptr stands for it there.
 struct sCam_22B008 {
+#if !RETAIL_VTABLES
+    void* hostVptr;
+#endif /* RETAIL_VTABLES */
     float fov;              // 0x0
     float nearClip;         // 0x4
     float farClip;          // 0x8
     char pad_0xC[0x40 - 0xC];
     t4Matrix mat;        // 0x40
 };
+#if !RETAIL_VTABLES
+typedef char check_sCam_22B008_fov[DECOMP_OFFSETOF(sCam_22B008, fov) == DECOMP_OFFSETOF(cSimpleCamera, View) ? 1 : -1];
+typedef char check_sCam_22B008_far[DECOMP_OFFSETOF(sCam_22B008, farClip) == DECOMP_OFFSETOF(cSimpleCamera, Far) ? 1
+                                                                                                                 : -1];
+typedef char check_sCam_22B008_mat[DECOMP_OFFSETOF(sCam_22B008, mat) == DECOMP_OFFSETOF(cSimpleCamera, CamMat) ? 1
+                                                                                                                : -1];
+#endif /* RETAIL_VTABLES */
 
 struct sViewMan_22B008 {
     unsigned int count;         // 0x0
