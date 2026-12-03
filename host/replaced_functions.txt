@@ -2,10 +2,11 @@
 # weakens exactly these in the game objects, so host/'s definitions win at link time; any other collision between
 # host/ and the game stays a duplicate-symbol error.
 # SYMBOL                MODULE      REASON
-SNDPLATFORM_init        plat/audio  the snd platform layer starts SNDDRV on the IOP (SIF RPC, IOP heap, SPU2)
-SNDPLATFORM_restore     plat/audio  undoes SNDPLATFORM_init's IOP setup: nothing to undo with the null driver
-SNDPLATFORM_download    plat/audio  queues an upload for the SNDDRV thread: the null driver copies at once
-SNDPLATFORM_downloadcomplete plat/audio  polls the SNDDRV thread's upload: the null driver's are done at once
+SNDPLATFORM_init        plat/audio  starts SNDDRV on the IOP (modules, RPC): the EE half; SNDDRV_thread on a host clock
+SNDPLATFORM_restore     plat/audio  undoes SNDPLATFORM_init's IOP setup (RPC): stops the host clock and the thread
+SNDPLATFORM_download    plat/audio  queues an upload for the SNDDRV thread: the host copies at once
+SNDPLATFORM_downloadcomplete plat/audio  polls the SNDDRV thread's upload: the host's are done at once
+SNDDRV_callIopRpc       plat/audio  SIF RPC to SNDDRV.IRX: function 2 (the IOP-CPU voices' effect) is dropped, logged
 RCMP_AV_PLAYER_Init           plat/movie  EA's PS2 AV player (On Tour: PspAvPlayer) opens the MPC streams: null movie
 RCMP_AV_PLAYER_GetFirstFrame  plat/movie  creates the decoder over the Sony codec (libmpeg / IPU): null movie, no frame
 RCMP_AV_PLAYER_GetFrame       plat/movie  decodes up to a frame on the Sony codec: null movie, no frame
