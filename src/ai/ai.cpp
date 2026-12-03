@@ -39,6 +39,7 @@
 #include "be/beintnetwork.h"
 #include "online/gamecomm.h"
 #include "main/game.h"
+#include "main/sectionman.h"
 #include "main/ssxapp.h"
 #include "ai/rider.h"
 #include "input/padcache.h"
@@ -1020,7 +1021,6 @@ INCLUDE_ASM("ai/ai", cAI_swaploadInjectedPathFile);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int cSectionMan_getBESectionIDFromWorldSectionID(void* self);
 extern char gPaths[];
 extern "C" void cPathSys_purgePaths(void* self);
 extern "C" int cPathSys_loadInjectedPaths(void* self, int v);
@@ -1035,14 +1035,14 @@ extern "C" void cRider_initPath(void* rider, int v);
  * data of the path object gPaths, loads the file into it and re-attaches each rider's path state
  * (cRider_initPath) if there is an AI.
  *
- * @param uiSectionID  the section ID (On Tour uiSectionID); not read, the section comes from Game->SectionMan
+ * @param uiSectionID  the world section the file came with (On Tour uiSectionID); its back-end section decides
  * @param mode  the file's UID (On Tour uiUID); 1 and 2 are the game-mode-specific variants
  * @param data  the path file data (On Tour data)
  * @return true when the file was loaded, false when it was refused
  */
 bool cAI::swaploadInjectedPathFile(int uiSectionID, int mode, int data)
 {
-    int lvl = cSectionMan_getBESectionIDFromWorldSectionID(SSXApp->Game->SectionMan);
+    int lvl = SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(uiSectionID);
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if ((unsigned)(lvl - 17) < 5)
     {
@@ -1082,21 +1082,21 @@ ok:
 //100%
 INCLUDE_ASM("ai/ai", cAI_removeInjectedFile);
 #ifdef SKIP_ASM
-extern "C" int cSectionMan_getBESectionIDFromWorldSectionID(void* self);
 void cPathSys_removeInjectedPathFile(void* self) __asm__("cPathSys_removeInjectedPathFile__FPv");
 extern char gPaths[];
 
 /**
  * Drops the AI path data injected with a world chunk when that chunk is unloaded.
  *
- * Callers pass (AI, resourceId); the section id reaches cSectionMan_getBESectionIDFromWorldSectionID untouched in a1
- * (the C declaration has no parameters). When the BE section id is below 22 it calls cPathSys_removeInjectedPathFile on gPaths, which has
- * an empty body in retail, so the call does nothing. Called by cPS2ChunkResolve_unresolve for resource type 14; the
- * load side is cAI_swaploadInjectedPathFile.
+ * When the world section's back-end section (cSectionMan_getBESectionIDFromWorldSectionID) is below 22 it calls
+ * cPathSys_removeInjectedPathFile on gPaths, which has an empty body in retail, so the call does nothing. Called by
+ * cPS2ChunkResolve_unresolve for resource type 14; the load side is cAI_swaploadInjectedPathFile.
+ *
+ * @param worldSectionID  the unloaded chunk's world section (its resource id)
  */
-extern "C" void cAI_removeInjectedFile(void)
+void cAI::removeInjectedFile(int worldSectionID)
 {
-    if (cSectionMan_getBESectionIDFromWorldSectionID(SSXApp->Game->SectionMan) < 22)
+    if (SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(worldSectionID) < 22)
     {
         cPathSys_removeInjectedPathFile(gPaths);
     }

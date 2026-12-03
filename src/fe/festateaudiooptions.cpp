@@ -564,7 +564,6 @@ void cFEStateRequestLine::onDestroyScreen()
 //100%
 INCLUDE_ASM("fe/festateaudiooptions", cFEStateRequestLine_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cFEState_onGainFocus(void* self);
 extern "C" void cFEStateRequestLine_updatePlayList(void* self);
 extern "C" void cFEStateRequestLine_updateCurrentlyPlaying(void* self);
 extern "C" void cFEStateRequestLine_updateButtonsText(void* self, int a1);
@@ -573,12 +572,14 @@ extern "C" void cFEStateRequestLine_updateHelpText(void* self, int a1);
 /**
  * Gives the request-line state focus and redraws its play list from the top.
  *
- * Runs the base cFEState_onGainFocus(), resets the list's first visible song (0x150) to 0, then refreshes the
+ * Runs the base cFEState::onGainFocus(), resets the list's first visible song (0x150) to 0, then refreshes the
  * play list, the now-playing title and artist texts (cFEStateRequestLine_updateCurrentlyPlaying()), the button texts and the help text.
+ *
+ * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
-void cFEStateRequestLine::onGainFocus(cUIState*)
+void cFEStateRequestLine::onGainFocus(cUIState* pPrevState)
 {
-    cFEState_onGainFocus(this);
+    cFEState::onGainFocus(pPrevState);
     mFirstVisibleSong = 0;
     cFEStateRequestLine_updatePlayList(this);
     cFEStateRequestLine_updateCurrentlyPlaying(this);

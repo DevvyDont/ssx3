@@ -14,7 +14,6 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadTrackPaths);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void pathREAD_tInt32(void* dst, void* src);
 extern "C" int cPath_initPath(void* path, char* data);
 extern char str_TrackPaths[];
 
@@ -49,7 +48,6 @@ INCLUDE_ASM("path/pathsys", cPathSys_loadAIPaths);
 #ifdef SKIP_ASM
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label
 void* operator_new_tag(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void pathREAD_tInt32(void* dst, void* src);
 extern char str_AIPaths[];
 
 /**
@@ -294,8 +292,6 @@ extern "C" int cPathSys_getNearestSessionPoint(sPathNearList* list, sPathVec3* p
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadCheckpoints);
 #ifdef SKIP_ASM
-extern "C" void pathREAD_tInt32(void* dst, void* src);
-extern "C" void pathREAD_float(void* dst, void* src);
 
 
 
@@ -329,8 +325,6 @@ int cPathSys::loadCheckpoints(char* cursor)
 //100%
 INCLUDE_ASM("path/pathsys", cPathSys_loadStartpoints);
 #ifdef SKIP_ASM
-extern "C" void pathREAD_tInt32(void* dst, void* src);
-extern "C" void pathREAD_t3Vector(void* dst, void* src);
 
 extern int kPathStartToUID[];
 

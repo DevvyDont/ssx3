@@ -50,6 +50,12 @@ struct cUIGroup : public cUIThing {
     virtual void* traverseFlat(cListOperator* pOperator) __asm__("cUIGroup_traverseFlat");
     virtual cUIThing* getObjectByHashName(unsigned int id) __asm__("cUIGroup_getObjectByHashName");
     virtual bool onInput(const cUIInput* pInput) __asm__("cUIGroup_onInput");
+    // the child-list wrappers (ui/uivector)
+    cListNode* first() __asm__("cUIGroup_first");
+    int* last() __asm__("cUIGroup_last");
+    cListNode* getByIndex(int index) __asm__("cUIGroup_getByIndex");
+    void addToFront(cListNode* node) __asm__("cUIGroup_addToFront");
+    void addToEnd(cListNode* node) __asm__("cUIGroup_addToEnd");
 };
 
 CHECK_OFFSET(cUIGroup, mList, 0x074);

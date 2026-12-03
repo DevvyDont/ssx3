@@ -3340,23 +3340,24 @@ void cLightMan::ClearChannel(int)
 }
 #endif
 
-extern "C" void* cLightMan__cLightMan(void* self) __asm__("_$_9cLightMan");
+extern "C" void cLightMan__cLightMan(cLightMan* self, int flags) __asm__("_$_9cLightMan");
 
 //100%
 INCLUDE_ASM("render/font", cPS2LightMan__cPS2LightMan__FPv);
 #ifdef SKIP_ASM
+void cPS2LightMan__cPS2LightMan(void* vself, int flags) __asm__("cPS2LightMan__cPS2LightMan__FPv");
+
 /**
  * Destroys the PS2 light manager through the light-manager destructor cLightMan__cLightMan().
  *
  * That destructor clears the global cLightMan_TheLightMan and frees the object when bit 0 of the destructor flags is set.
- * Only @p self is declared here: the flags reach cLightMan__cLightMan() unchanged in their register.
  *
- * @return no meaningful value (cLightMan__cLightMan() returns nothing)
+ * @param flags  g++ destructor flags, passed on
  */
-void* cPS2LightMan__cPS2LightMan(void* vself)
+void cPS2LightMan__cPS2LightMan(void* vself, int flags)
 {
     cPS2LightMan* self = (cPS2LightMan*)vself;
-    return cLightMan__cLightMan(self);
+    cLightMan__cLightMan(self, flags);
 }
 #endif
 
@@ -3704,23 +3705,23 @@ extern "C" sFontState50C0* cPS2GraphicsMan_sViewportStack_operatorE(cPS2Graphics
 }
 #endif
 
-extern "C" void* cGraphicsMan__cGraphicsMan(void* self) __asm__("_$_12cGraphicsMan");
+extern "C" void cGraphicsMan__cGraphicsMan(cGraphicsMan* self, int flags) __asm__("_$_12cGraphicsMan");
 
 //100%
 INCLUDE_ASM("render/font", cPS2GraphicsMan__cPS2GraphicsMan__FPv);
 #ifdef SKIP_ASM
+void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags) __asm__("cPS2GraphicsMan__cPS2GraphicsMan__FPv");
+
 /**
- * Destroys the PS2 graphics manager by chaining to cGraphicsMan__cGraphicsMan.
+ * Destroys the PS2 graphics manager by chaining to cGraphicsMan__cGraphicsMan, which frees the object when bit 0 of
+ * the destructor flags is set.
  *
- * Declared with only the this pointer: the destructor flags stay in $a1 and reach the base destructor, which frees
- * the object when bit 0 is set.
- *
- * @return the base destructor's result (declared void*)
+ * @param flags  g++ destructor flags, passed on
  */
-void* cPS2GraphicsMan__cPS2GraphicsMan(void* vself)
+void cPS2GraphicsMan__cPS2GraphicsMan(void* vself, int flags)
 {
     cPS2GraphicsMan* self = (cPS2GraphicsMan*)vself;
-    return cGraphicsMan__cGraphicsMan(self);
+    cGraphicsMan__cGraphicsMan(self, flags);
 }
 #endif
 

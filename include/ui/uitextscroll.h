@@ -117,6 +117,12 @@ struct cUITextScroll : public cUIThing {
     cFont* getFont() __asm__("cUITextScroll_getFont");   // [O]
     void setInputMap(char value) __asm__("cUITextScroll_setInputMap");
     virtual void setUIData(tUIBaseObject* pObj) __asm__("cUITextScroll_setUIData");
+    // the line-list wrappers (ui/uivector)
+    cListNode* first() __asm__("cUITextScroll_first");
+    int* last() __asm__("cUITextScroll_last");
+    cListNode* getByIndex(int index) __asm__("cUITextScroll_getByIndex");
+    void addToFront(cListNode* node) __asm__("cUITextScroll_addToFront");
+    void addToEnd(cListNode* node) __asm__("cUITextScroll_addToEnd");
 };
 
 CHECK_OFFSET(cUITextScroll, mAttrTextScroll, 0x074);

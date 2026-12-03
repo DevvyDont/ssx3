@@ -615,23 +615,18 @@ void cWScriptProcess::advanceToTask(int id)
 }
 #endif
 
-extern "C" void* cWScriptMan_getScriptCode(cWScriptMan* man);
-
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_getScriptCode__FPv);
 #ifdef SKIP_ASM
 /**
- * Returns the script code for a resource id.
+ * Returns the script code for a resource id: cWScriptMan_getScriptCode on the process's manager (+0x10).
  *
- * Forwards to cWScriptMan_getScriptCode with the process's manager (+0x10); the id in the second argument is passed
- * through untouched. The declaration here takes only the process; callers use the cWScriptProcess_getScriptCode__FPv
- * alias.
- *
+ * @param id  the script's resource ID; -1 means none
  * @return the code, or 0 when the id is invalid
  */
-void* cWScriptProcess::getScriptCode()
+int cWScriptProcess::getScriptCode(int id)
 {
-    return cWScriptMan_getScriptCode(Manager);
+    return Manager->getScriptCode(id);
 }
 #endif
 
@@ -731,7 +726,7 @@ cWScriptTask::cWScriptTask()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_initTask);
 #ifdef SKIP_ASM
-// PORT: cWScriptProcess_getScriptCode is declared (void*) but takes (self, id) and forwards id; bound by asm label
+// cWScriptProcess::getScriptCode returns the code as an int; this view of it returns the pointer
 void* cWScriptProcess_getScriptCode_2(void* self, int id) __asm__("cWScriptProcess_getScriptCode__FPv");
 
 /**
@@ -1247,8 +1242,6 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_rebuildGlobalTables);
 #ifdef SKIP_ASM
 struct cWorldView;
 extern "C" void cWScriptMan_purgeGlobalTables(cWScriptMan* self);
-// PORT: the unit declares cWScriptMan_allocateGlobalTable as (void* self); the body also takes the slot index
-void* cWScriptMan_allocateGlobalTable_impl(void* self, int i) __asm__("cWScriptMan_allocateGlobalTable");
 
 /**
  * Recreates the global script tables for the loaded world sections.
@@ -1271,8 +1264,6 @@ void cWScriptMan::rebuildGlobalTables()
 }
 #endif
 
-extern "C" void* cWScriptMan_allocateGlobalTable(void* self);
-
 //100%
 INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_loadSection__FPv);
 #ifdef SKIP_ASM
@@ -1280,14 +1271,14 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_loadSection__FPv);
  * Prepares a loaded world section's scripts: allocates the section's global Luno table with
  * cWScriptMan_allocateGlobalTable.
  *
- * The section index arrives in the second argument register and is passed through untouched (the C here declares
- * only @p self). gameload calls it on cWScriptMan_TheWScriptMan once a section's scripts are loaded.
+ * gameload calls it on cWScriptMan_TheWScriptMan once a section's scripts are loaded.
  *
+ * @param section  the world section index
  * @return cWScriptMan_allocateGlobalTable's result (the new table)
  */
-void* cWScriptMan::loadSection()
+void* cWScriptMan::loadSection(int section)
 {
-    return cWScriptMan_allocateGlobalTable(this);
+    return allocateGlobalTable(section);
 }
 #endif
 
@@ -1296,8 +1287,6 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptMan_allocateGlobalTable);
 #ifdef SKIP_ASM
 extern const char str_cLunoTable_b[];
 
-// PORT: the unit declares cWScriptMan_allocateGlobalTable as (void* self); the body also takes the slot index
-void* cWScriptMan_allocateGlobalTable_impl(void* self, int i) __asm__("cWScriptMan_allocateGlobalTable");
 /**
  * (Re)allocates the global Luno table of world section @p i: deletes the old one and stores a new one.
  *

@@ -212,6 +212,7 @@ struct cAI {
     bool isRaceFinished() __asm__("cAI_isRaceFinished");
     void swaploadPathFile(int filename) __asm__("cAI_swaploadPathFile");
     bool swaploadInjectedPathFile(int uiSectionID, int mode, int data) __asm__("cAI_swaploadInjectedPathFile");
+    void removeInjectedFile(int worldSectionID) __asm__("cAI_removeInjectedFile");
     void prepareToPurgeComputerRiders() __asm__("cAI_prepareToPurgeComputerRiders");
     int isReadyToPurgeComputerRiders() __asm__("cAI_isReadyToPurgeComputerRiders");
     void prepareToPurgeComputerActors() __asm__("cAI_prepareToPurgeComputerActors");

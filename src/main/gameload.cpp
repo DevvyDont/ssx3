@@ -1155,9 +1155,6 @@ void cGame::sectionUnloading(int id)
 INCLUDE_ASM("main/gameload", cGame_loadWScriptManSection);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: cWScriptMan_loadSection is declared with one argument; it forwards the section id in $a1 to
-// cWScriptMan_allocateGlobalTable
-void* cWScriptMan_loadSection_2(void* self, int sectionId) __asm__("cWScriptMan_loadSection__FPv");
 
 
 
@@ -1184,7 +1181,7 @@ static inline bool isSectionLoaded_0430(cWScriptCache* c, int sectionId)
 void cGame::loadWScriptManSection(int sectionId)
 {
     if (isSectionLoaded_0430(cWorld_m_pTheWorld->m_pWScriptCache, sectionId)) {
-        cWScriptMan_loadSection_2(cWScriptMan_TheWScriptMan, sectionId);
+        cWScriptMan_TheWScriptMan->loadSection(sectionId);
     }
 }
 #endif

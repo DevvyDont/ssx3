@@ -358,15 +358,6 @@ unsigned short* cFELocale::getStringByHash(unsigned int key)
 //100%
 INCLUDE_ASM("util/locale", cFELocale_getStringByIndex);
 #ifdef SKIP_ASM
-// PORT: cLocaleFile_getStringByIndex__FPv really takes a second argument (it passes $5 through to
-// LOCALE_getstr); bind the 2-arg view to the 1-arg mangled symbol.
-unsigned short* cLocaleFile_getStringByIndex_2(void* self, unsigned int stringIndex)
-    __asm__("cLocaleFile_getStringByIndex__FPv");
-
-struct cFELocale_getStringByIndex_sArr {
-    void* items[20];
-};
-
 /**
  * Returns the string at an index from the first loaded locale file that has one: calls cLocaleFile_getStringByIndex__FPv on each of
  * the 20 file entries (+0x8) and returns the first nonzero result, or 0.
@@ -378,11 +369,10 @@ struct cFELocale_getStringByIndex_sArr {
  */
 unsigned short* cFELocale::getStringByIndex(unsigned int stringIndex)
 {
-    cFELocale_getStringByIndex_sArr* arr = (cFELocale_getStringByIndex_sArr*)&mpLocaleFile;
     signed char i;
     for (i = 0; i < 20; i++) {
-        if (arr->items[i] != 0) {
-            unsigned short* found = cLocaleFile_getStringByIndex_2(arr->items[i], stringIndex);
+        if (mpLocaleFile[i] != 0) {
+            unsigned short* found = mpLocaleFile[i]->getStringByIndex(stringIndex);
             if (found != 0) {
                 return found;
             }

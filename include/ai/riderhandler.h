@@ -1233,6 +1233,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cBoardWakeFX_reset");
+    void readFromReplayFrame() __asm__("cBoardWakeFX_readFromReplayFrame");
     void update() __asm__("cBoardWakeFX_update");
     void render() __asm__("cBoardWakeFX_render");
     void fillCurrentSeg(t4Vector* pos, t4Vector* forward, float width) __asm__("cBoardWakeFX_fillCurrentSeg");
@@ -1307,6 +1308,7 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cBoardSparkFX_update");
     void reset() __asm__("cBoardSparkFX_reset");
+    void readFromReplayFrame() __asm__("cBoardSparkFX_readFromReplayFrame");
     void render() __asm__("cBoardSparkFX_render");
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
@@ -1378,6 +1380,7 @@ public:
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cBoardTrailFX_update");
     void reset() __asm__("cBoardTrailFX_reset");
+    void readFromReplayFrame() __asm__("cBoardTrailFX_readFromReplayFrame");
     bool shouldSample(float dirDot) __asm__("cBoardTrailFX_shouldSample");
     bool shouldPlow() __asm__("cBoardTrailFX_shouldPlow");
     void render() __asm__("cBoardTrailFX_render");
@@ -1480,6 +1483,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cSpeedBoostFX_reset");
+    void readFromReplayFrame() __asm__("cSpeedBoostFX_readFromReplayFrame");
     void update() __asm__("cSpeedBoostFX_update");
     void UpdateSpeedBoostTrail() __asm__("cSpeedBoostFX_UpdateSpeedBoostTrail");
     void render() __asm__("cSpeedBoostFX_render");
@@ -1539,6 +1543,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cTrickBoostFX_reset__FPv");
+    void readFromReplayFrame() __asm__("cTrickBoostFX_readFromReplayFrame");
     void update() __asm__("cTrickBoostFX_update");
     void render() __asm__("cTrickBoostFX_render");
 
@@ -1596,6 +1601,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cAirStreamerFX_reset");
+    void readFromReplayFrame() __asm__("cAirStreamerFX_readFromReplayFrame");
     void update() __asm__("cAirStreamerFX_update");
     void render() __asm__("cAirStreamerFX_render");
 
@@ -1647,6 +1653,7 @@ public:
     void update() __asm__("cAngerFX_update");
     void render() __asm__("cAngerFX_render");
     void clearViewState() __asm__("cAngerFX_clearViewState");
+    void readFromReplayFrame() __asm__("cAngerFX_readFromReplayFrame");
 
     // The retail label on the PS2 build only (a class with a virtual base: see cSndPlayOpts in sound/bankmonitor.h).
 #if RETAIL_VTABLES
@@ -1681,6 +1688,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cPlayerIndicatorFX_reset");
+    void readFromReplayFrame() __asm__("cPlayerIndicatorFX_readFromReplayFrame");
     void update() __asm__("cPlayerIndicatorFX_update");
     void render() __asm__("cPlayerIndicatorFX_render");
 
@@ -1894,6 +1902,7 @@ public:
 
     // Methods bound to their retail symbols by asm labels.
     void reset() __asm__("cPunchFX_reset");
+    void readFromReplayFrame() __asm__("cPunchFX_readFromReplayFrame");
     void update() __asm__("cPunchFX_update");
     void render() __asm__("cPunchFX_render");
 

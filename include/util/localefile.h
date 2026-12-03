@@ -53,7 +53,7 @@ struct cLocaleFile {
                                         //      entries; getStringByHash binary-searches it
 
     // Methods bound to their retail symbols by asm labels.
-    void* getStringByIndex() __asm__("cLocaleFile_getStringByIndex__FPv");
+    unsigned short* getStringByIndex(int index) __asm__("cLocaleFile_getStringByIndex__FPv");
     int getStringByHash(unsigned int key) __asm__("cLocaleFile_getStringByHash");
     void loadFile(const char* name, char kind) __asm__("cLocaleFile_loadFile");
 

@@ -93,6 +93,11 @@ struct cRenderStateMan {
     static void resolveIrradianceName(tWPNameField& namefield) __asm__("cRenderStateMan_resolveIrradianceName");
     // [O] takes const tWPNameField&; the field is resolved in place, so non-const here.
     static const cIrradiance& Irradiance(tWPNameField& namefield) __asm__("cRenderStateMan_Irradiance");
+    static const cIrradiance& getCustomIrradiance() __asm__("cRenderStateMan_getCustomIrradiance");
+    static const cIrradiance& LightIrradiance(int i) __asm__("cRenderStateMan_LightIrradiance");
+    static const cIrradiance& ShadowIrradiance(int i) __asm__("cRenderStateMan_ShadowIrradiance");
+    static const cIrradiance& TunnelIrradiance(int i) __asm__("cRenderStateMan_TunnelIrradiance");
+    static const cIrradiance& ObjectIrradiance(int i) __asm__("cRenderStateMan_ObjectIrradiance");
 };
 
 #endif /* VISUALFX_RENDERSTATEMAN_H */

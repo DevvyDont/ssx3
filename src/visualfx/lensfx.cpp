@@ -993,110 +993,109 @@ extern "C" float cRenderStateMan_SunRadius(int i)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_getCustomIrradiance);
 #ifdef SKIP_ASM
-extern "C" void cRenderStateMan_Irradiance(void* p);
-
 // $gp-relative object at gp+0x24C0 (no symbol in the target)
-extern int cRenderStateMan_m_customIrradiance;
+extern tWPNameField cRenderStateMan_m_customIrradiance;
 
 /**
  * Returns the irradiance record for the custom irradiance name (the name field cRenderStateMan_m_customIrradiance), through cRenderStateMan_Irradiance.
  *
  * The name is the one cRenderStateMan_setCustomIrradiance sets. The world light code (cWorldLightMan_getRealTimeLights) uses the result as
- * a light target. The C declaration says void; the record is passed through in the return register.
+ * a light target.
  *
  * @return the irradiance record
  */
-extern "C" void cRenderStateMan_getCustomIrradiance(void)
+const cIrradiance& cRenderStateMan::getCustomIrradiance()
 {
-    cRenderStateMan_Irradiance(&cRenderStateMan_m_customIrradiance);
+    return Irradiance(cRenderStateMan_m_customIrradiance);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_LightIrradiance);
 #ifdef SKIP_ASM
-extern "C" void cRenderStateMan_Irradiance(void* p);
-extern "C" void* cRenderStateMan_LightIrradianceName(void);
+extern "C" tWPNameField* cRenderStateMan_LightIrradianceName(int i);
 
 /**
  * Returns the light irradiance record for a render state: the record for the name field cRenderStateMan_LightIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_LightIrradianceName reads query accessor slot 37 (the light irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set. The C definition declares no parameters and a void result: the render
- * state index in a0 reaches cRenderStateMan_LightIrradianceName untouched and the record comes back in v0. cRenderStateMan_update calls it.
+ * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * cRenderStateMan_update calls it.
  *
+ * @param i  the render state (view) index
  * @return the irradiance record
  */
-extern "C" void cRenderStateMan_LightIrradiance(void)
+const cIrradiance& cRenderStateMan::LightIrradiance(int i)
 {
-    cRenderStateMan_Irradiance(cRenderStateMan_LightIrradianceName());
+    return Irradiance(*cRenderStateMan_LightIrradianceName(i));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ShadowIrradiance);
 #ifdef SKIP_ASM
-extern "C" void cRenderStateMan_Irradiance(void* p);
-extern "C" void* cRenderStateMan_ShadowIrradianceName(void);
+extern "C" tWPNameField* cRenderStateMan_ShadowIrradianceName(int i);
 
 /**
  * Returns the shadow irradiance record for a render state: the record for the name field cRenderStateMan_ShadowIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_ShadowIrradianceName reads query accessor slot 38 (the shadow irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set. The C definition declares no parameters and a void result: the render
- * state index in a0 reaches cRenderStateMan_ShadowIrradianceName untouched and the record comes back in v0. cRenderStateMan_update calls it.
+ * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * cRenderStateMan_update calls it.
  *
+ * @param i  the render state (view) index
  * @return the irradiance record
  */
-extern "C" void cRenderStateMan_ShadowIrradiance(void)
+const cIrradiance& cRenderStateMan::ShadowIrradiance(int i)
 {
-    cRenderStateMan_Irradiance(cRenderStateMan_ShadowIrradianceName());
+    return Irradiance(*cRenderStateMan_ShadowIrradianceName(i));
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_TunnelIrradiance);
 #ifdef SKIP_ASM
-extern "C" void cRenderStateMan_Irradiance(void* p);
-extern "C" void* cRenderStateMan_TunnelIrradianceName(void);
+extern "C" tWPNameField* cRenderStateMan_TunnelIrradianceName(int i);
 
 /**
  * Returns the tunnel irradiance record for a render state: the record for the name field cRenderStateMan_TunnelIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_TunnelIrradianceName reads query accessor slot 39 (the tunnel irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set. The C definition declares no parameters and a void result: the render
- * state index in a0 reaches cRenderStateMan_TunnelIrradianceName untouched and the record comes back in v0. cRenderStateMan_update calls it.
+ * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * cRenderStateMan_update calls it.
  *
+ * @param i  the render state (view) index
  * @return the irradiance record
  */
-extern "C" void cRenderStateMan_TunnelIrradiance(void)
+const cIrradiance& cRenderStateMan::TunnelIrradiance(int i)
 {
-    cRenderStateMan_Irradiance(cRenderStateMan_TunnelIrradianceName());
+    return Irradiance(*cRenderStateMan_TunnelIrradianceName(i));
 }
 #endif
 
 //100%
 INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_ObjectIrradiance);
 #ifdef SKIP_ASM
-extern "C" void* cRenderStateMan_ObjectIrradianceName();
+extern "C" tWPNameField* cRenderStateMan_ObjectIrradianceName(int i);
 
 /**
  * Returns the object irradiance record for a render state: the record for the name field cRenderStateMan_ObjectIrradianceName returns, through
  * cRenderStateMan_Irradiance.
  *
  * cRenderStateMan_ObjectIrradianceName reads query accessor slot 40 (the object irradiance name in On Tour's accessor order), or gives the
- * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set. The C definition declares no parameters and a void result: the render
- * state index in a0 reaches cRenderStateMan_ObjectIrradianceName untouched and the record comes back in v0. Nothing in the retail code
+ * custom name cRenderStateMan_m_customIrradiance while cRenderStateMan_m_hasCustomIrradiance is set.
+ * Nothing in the retail code
  * references it.
  *
+ * @param i  the render state (view) index
  * @return the irradiance record
  */
-extern "C" void cRenderStateMan_ObjectIrradiance(void)
+const cIrradiance& cRenderStateMan::ObjectIrradiance(int i)
 {
-    cRenderStateMan_Irradiance(cRenderStateMan_ObjectIrradianceName());
+    return Irradiance(*cRenderStateMan_ObjectIrradianceName(i));
 }
 #endif
 

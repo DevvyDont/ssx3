@@ -131,18 +131,17 @@ bool cFEStateBuyAttrib::onGainTransition(int on)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateBuyAttrib_onGainFocus);
 #ifdef SKIP_ASM
-
-extern "C" void cFEState_onGainFocus(void* self);
-
 /**
  * Gives the buy-attribute state focus, then focuses its "AttribMenu" widget.
  *
- * Runs the base cFEState_onGainFocus() and calls setFocus(1) (vtable slot 7) on the widget that
+ * Runs the base cFEState::onGainFocus() and calls setFocus(1) (vtable slot 7) on the widget that
  * cFEStateBuyAttrib_onWidgetCreate() stored at 0xAC, without a null check.
+ *
+ * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
-void cFEStateBuyAttrib::onGainFocus(cUIState*)
+void cFEStateBuyAttrib::onGainFocus(cUIState* pPrevState)
 {
-    cFEState_onGainFocus(this);
+    cFEState::onGainFocus(pPrevState);
     cUIMenu* obj = pAttribMenu;
     obj->setFocus(1);
 }
@@ -704,18 +703,19 @@ bool cFEStateCareerStats::onGainTransition(int on)
 //100%
 INCLUDE_ASM("fe/festatebuyattrib", cFEStateCareerStats_onGainFocus);
 #ifdef SKIP_ASM
-extern "C" void cFEState_onGainFocus(void* self);
 extern "C" void cFEStateCareerStats_setupMenuFocus(cFEStateCareerStats* self, int focus);
 
 /**
  * Gives the career-stats state focus and re-applies the focus of its current menu.
  *
- * Runs the base cFEState_onGainFocus(), then cFEStateCareerStats_setupMenuFocus() with the menu index kept at
+ * Runs the base cFEState::onGainFocus(), then cFEStateCareerStats_setupMenuFocus() with the menu index kept at
  * 0x48.
+ *
+ * @param pPrevState  the state that had focus before, passed on to cFEState::onGainFocus()
  */
-void cFEStateCareerStats::onGainFocus(cUIState*)
+void cFEStateCareerStats::onGainFocus(cUIState* pPrevState)
 {
-    cFEState_onGainFocus(this);
+    cFEState::onGainFocus(pPrevState);
     setupMenuFocus(mStatsState);
 }
 #endif

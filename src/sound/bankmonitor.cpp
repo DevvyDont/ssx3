@@ -4558,12 +4558,13 @@ INCLUDE_ASM("sound/bankmonitor", func_002B2140);
 extern "C" int PATH_setVoicePosition(int mask, int value);
 
 /**
- * Sets the play position of the main path stream (0x11000001) with PATH_setVoicePosition. Called by func_002B3C60.
+ * Sets the play position of the main path stream (0x11000001) with PATH_setVoicePosition (name ours). Called by
+ * func_002B3C60 (cMusicSys::SetPlayPosition).
  *
- * @param song  the song instance (unused)
  * @param position  the new position
  */
-extern "C" void func_002B2140(cSongInstance* song, int position) {
+void cSongInstance::SetPlayPosition(int position)
+{
     PATH_setVoicePosition(0x11000001, position);
 }
 #endif
@@ -5796,20 +5797,17 @@ int cMusicSys::SetMusicState(int musicState)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", cMusicSys_SetVolume);
 #ifdef SKIP_ASM
-// PORT: called with the monitor as `this`; the unit declares cSongInstance_SetVolume() with no args
-void cSongInstance_SetVolume_m(void* mon) __asm__("cSongInstance_SetVolume");
-
 /**
- * Calls cSongInstance_SetVolume on the current song while playing, passing the caller's second argument through.
+ * Calls cSongInstance_SetVolume on the current song while playing.
  *
- * The C declaration takes only self; the callers pass a volume (0..127) as the second argument.
+ * @param volume  the volume (0..127)
  */
-void cMusicSys::SetVolume()
+void cMusicSys::SetVolume(int volume)
 {
     if (mSongPlaying != 0) {
-        void* curSong = mSongInstance;
+        cSongInstance* curSong = mSongInstance;
         if (curSong != 0) {
-            cSongInstance_SetVolume_m(curSong);
+            curSong->SetVolume(volume);
         }
     }
 }
@@ -5818,21 +5816,19 @@ void cMusicSys::SetVolume()
 //100%
 INCLUDE_ASM("sound/bankmonitor", func_002B3C60);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void func_002B2140_3C60(cSongInstance* song) __asm__("func_002B2140");
-
 /**
- * Calls func_002B2140 on the current song while playing, passing the caller's second argument through.
+ * Sets the current song's play position while playing (func_002B2140, its SetPlayPosition; name ours).
  *
- * @param musicSys  the cMusicSys
+ * @param position  the new position
  */
-extern "C" void func_002B3C60(cMusicSys* musicSys) {
+void cMusicSys::SetPlayPosition(int position)
+{
     cSongInstance* song;
 
-    if (musicSys->mSongPlaying != 0) {
-        song = musicSys->mSongInstance;
+    if (mSongPlaying != 0) {
+        song = mSongInstance;
         if (song != 0) {
-            func_002B2140_3C60(song);
+            song->SetPlayPosition(position);
         }
     }
 }

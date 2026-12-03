@@ -1965,75 +1965,67 @@ char cUIGroup::getType()
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_first);
 #ifdef SKIP_ASM
-extern "C" void cList_first__FP5cList(int);
-
 /**
- * Returns the group's first child: cList_first__FP5cList on its child list mList (+0x74), whose result is passed back.
+ * Returns the group's first child: cList_first__FP5cList on its child list mList (+0x74).
  *
- * @param group  the cUIGroup (as an address)
+ * @return the first node, or 0 when the list is empty
  */
-extern "C" void cUIGroup_first(int group) {
-    cList_first__FP5cList(group + 116);
+cListNode* cUIGroup::first()
+{
+    return mList.first();
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_last);
 #ifdef SKIP_ASM
-extern "C" void cList_last(int);
-
 /**
- * Returns the group's last child: cList_last (the list's last node) on its child list mList (+0x74), whose result is
- * passed back.
+ * Returns the group's last child: cList_last (the list's last node) on its child list mList (+0x74).
  *
- * @param group  the cUIGroup (as an address)
+ * @return the last node, or 0 when the list is empty
  */
-extern "C" void cUIGroup_last(int group) {
-    cList_last(group + 116);
+int* cUIGroup::last()
+{
+    return mList.last();
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_getByIndex);
 #ifdef SKIP_ASM
-extern "C" void cList_getByIndex(int);
-
 /**
- * Returns the group's child at an index: cList_getByIndex on its child list mList (+0x74). The index the caller passes
- * in the second argument register goes through untouched, and the list's result is passed back.
+ * Returns the group's child at an index: cList_getByIndex on its child list mList (+0x74).
  *
- * @param group  the cUIGroup (as an address)
+ * @param index  zero-based position
+ * @return the node, or 0 when the list is shorter
  */
-extern "C" void cUIGroup_getByIndex(int group) {
-    cList_getByIndex(group + 116);
+cListNode* cUIGroup::getByIndex(int index)
+{
+    return mList.getByIndex(index);
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_addToFront);
 #ifdef SKIP_ASM
-extern "C" void cList_addToFront__FP5cListP9cListNode(int);
-
 /**
- * Links a node at the front of the group's child list: cList_addToFront__FP5cListP9cListNode on mList (+0x74), with the
- * node the caller passes in the second argument register going through untouched.
+ * Links a node at the front of the group's child list: cList_addToFront__FP5cListP9cListNode on mList (+0x74).
  *
- * @param group  the cUIGroup (as an address)
+ * @param node  the node to link
  */
-extern "C" void cUIGroup_addToFront(int group) {
-    cList_addToFront__FP5cListP9cListNode(group + 116);
+void cUIGroup::addToFront(cListNode* node)
+{
+    mList.addToFront(node);
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUIGroup_addToEnd);
 #ifdef SKIP_ASM
-extern "C" void cList_addToEnd__FP5cListP9cListNode(int);
-
 /**
- * Links a node at the end of the group's child list: cList_addToEnd__FP5cListP9cListNode on mList (+0x74), with the
- * node the caller passes in the second argument register going through untouched.
+ * Links a node at the end of the group's child list: cList_addToEnd__FP5cListP9cListNode on mList (+0x74).
  *
- * @param group  the cUIGroup (as an address)
+ * @param node  the node to link
  */
-extern "C" void cUIGroup_addToEnd(int group) {
-    cList_addToEnd__FP5cListP9cListNode(group + 116);
+void cUIGroup::addToEnd(cListNode* node)
+{
+    mList.addToEnd(node);
 }
 #endif
 
@@ -3635,16 +3627,15 @@ void cUIScreen::setFocus(int focused)
 //100%
 INCLUDE_ASM("ui/uivector", cUIScreen_rootGroupPushBack);
 #ifdef SKIP_ASM
-extern "C" void cList_addToEnd__FP5cListP9cListNode(int);
-
 /**
  * Appends a UI object to the screen's root group: cList_addToEnd__FP5cListP9cListNode on mRootGroup's child list
- * (+0xB4), with the object the caller passes in the second argument register going through untouched.
+ * (+0xB4).
  *
- * @param screen  the cUIScreen (as an address)
+ * @param thing  the UI object to append
  */
-extern "C" void cUIScreen_rootGroupPushBack(int screen) {
-    cList_addToEnd__FP5cListP9cListNode(screen + 180);
+void cUIScreen::rootGroupPushBack(cUIThing* thing)
+{
+    mRootGroup.mList.addToEnd(thing);
 }
 #endif
 //100%
@@ -4627,76 +4618,67 @@ void cUITextScroll::setShadowColour(tARGB* in)
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll_first);
 #ifdef SKIP_ASM
-extern "C" void cList_first__FP5cList(int);
-
 /**
- * Returns the text scroll's first line object: cList_first__FP5cList on its list mList (+0x8C), whose result is passed
- * back.
+ * Returns the text scroll's first line object: cList_first__FP5cList on its list mList (+0x8C).
  *
- * @param textScroll  the cUITextScroll (as an address)
+ * @return the first node, or 0 when the list is empty
  */
-extern "C" void cUITextScroll_first(int textScroll) {
-    cList_first__FP5cList(textScroll + 140);
+cListNode* cUITextScroll::first()
+{
+    return mList.first();
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll_last);
 #ifdef SKIP_ASM
-extern "C" void cList_last(int);
-
 /**
- * Returns the text scroll's last line object: cList_last (the list's last node) on its list mList (+0x8C), whose
- * result is passed back.
+ * Returns the text scroll's last line object: cList_last (the list's last node) on its list mList (+0x8C).
  *
- * @param textScroll  the cUITextScroll (as an address)
+ * @return the last node, or 0 when the list is empty
  */
-extern "C" void cUITextScroll_last(int textScroll) {
-    cList_last(textScroll + 140);
+int* cUITextScroll::last()
+{
+    return mList.last();
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll_getByIndex);
 #ifdef SKIP_ASM
-extern "C" void cList_getByIndex(int);
-
 /**
- * Returns the text scroll's line object at an index: cList_getByIndex on its list mList (+0x8C). The index the caller
- * passes in the second argument register goes through untouched, and the list's result is passed back.
+ * Returns the text scroll's line object at an index: cList_getByIndex on its list mList (+0x8C).
  *
- * @param textScroll  the cUITextScroll (as an address)
+ * @param index  zero-based position
+ * @return the node, or 0 when the list is shorter
  */
-extern "C" void cUITextScroll_getByIndex(int textScroll) {
-    cList_getByIndex(textScroll + 140);
+cListNode* cUITextScroll::getByIndex(int index)
+{
+    return mList.getByIndex(index);
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll_addToFront);
 #ifdef SKIP_ASM
-extern "C" void cList_addToFront__FP5cListP9cListNode(int);
-
 /**
- * Links a node at the front of the text scroll's list: cList_addToFront__FP5cListP9cListNode on mList (+0x8C), with the
- * node the caller passes in the second argument register going through untouched.
+ * Links a node at the front of the text scroll's list: cList_addToFront__FP5cListP9cListNode on mList (+0x8C).
  *
- * @param textScroll  the cUITextScroll (as an address)
+ * @param node  the node to link
  */
-extern "C" void cUITextScroll_addToFront(int textScroll) {
-    cList_addToFront__FP5cListP9cListNode(textScroll + 140);
+void cUITextScroll::addToFront(cListNode* node)
+{
+    mList.addToFront(node);
 }
 #endif
 //100%
 INCLUDE_ASM("ui/uivector", cUITextScroll_addToEnd);
 #ifdef SKIP_ASM
-extern "C" void cList_addToEnd__FP5cListP9cListNode(int);
-
 /**
- * Links a node at the end of the text scroll's list: cList_addToEnd__FP5cListP9cListNode on mList (+0x8C), with the
- * node the caller passes in the second argument register going through untouched.
+ * Links a node at the end of the text scroll's list: cList_addToEnd__FP5cListP9cListNode on mList (+0x8C).
  *
- * @param textScroll  the cUITextScroll (as an address)
+ * @param node  the node to link
  */
-extern "C" void cUITextScroll_addToEnd(int textScroll) {
-    cList_addToEnd__FP5cListP9cListNode(textScroll + 140);
+void cUITextScroll::addToEnd(cListNode* node)
+{
+    mList.addToEnd(node);
 }
 #endif
 //100%

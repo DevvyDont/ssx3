@@ -326,8 +326,8 @@ struct cWScriptMan : public cWScriptManState {
     void doOnInitScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnInitScript");
     bool hasOnFrameUpdateScript(tInstanceRecord* inst) __asm__("cWScriptMan_hasOnFrameUpdateScript");
     void doOnFrameUpdateScript(tInstanceRecord* inst) __asm__("cWScriptMan_doOnFrameUpdateScript");
-    void gotoTask() __asm__("cWScriptMan_gotoTask");
-    void advanceToTask() __asm__("cWScriptMan_advanceToTask");
+    void gotoTask(int id) __asm__("cWScriptMan_gotoTask");
+    void advanceToTask(int id) __asm__("cWScriptMan_advanceToTask");
     void doProcessCmd(unsigned int id, int kind) __asm__("cWScriptMan_doProcessCmd");
     int doMissionCmd(unsigned int id, unsigned int cmd, int ctx) __asm__("cWScriptMan_doMissionCmd");
     void runScriptCode(void* obj, int data) __asm__("cWScriptMan_runScriptCode");
@@ -395,7 +395,7 @@ struct cWScriptMan : public cWScriptManState {
     void processLocalMissionCmd() __asm__("cWScriptMan_processLocalMissionCmd");
     void update() __asm__("cWScriptMan_update");
     void render() __asm__("cWScriptMan_render__FPv");
-    void* loadSection() __asm__("cWScriptMan_loadSection__FPv");
+    void* loadSection(int section) __asm__("cWScriptMan_loadSection__FPv");
     void* allocateGlobalTable(int i) __asm__("cWScriptMan_allocateGlobalTable");
     void updateMissionTrick(tTrickNameDef* src) __asm__("cWScriptMan_updateMissionTrick");
 };

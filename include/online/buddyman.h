@@ -152,9 +152,9 @@ struct BuddyMan {
     int countNonTempEntries() __asm__("BuddyMan_countNonTempEntries");
     int countTempEntries() __asm__("BuddyMan_countTempEntries");
     int isBuddyByName(const char* name) __asm__("BuddyMan_isBuddyByName");
-    bool isBuddy() __asm__("BuddyMan_isBuddy__FPv");
+    bool isBuddy(int rosterIndex) __asm__("BuddyMan_isBuddy__FPv");
     int isBlockedByName(const char* name) __asm__("BuddyMan_isBlockedByName");
-    bool isBlocked() __asm__("BuddyMan_isBlocked__FPv");
+    bool isBlocked(int rosterIndex) __asm__("BuddyMan_isBlocked__FPv");
     int isTempEntry(int rosterIndex) __asm__("BuddyMan_isTempEntry");
     int isTempEntryByName(const char* name) __asm__("BuddyMan_isTempEntryByName");
     int findRosterEntry(const char* name) __asm__("BuddyMan_findRosterEntry");

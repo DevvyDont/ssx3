@@ -213,16 +213,16 @@ INCLUDE_ASM("bx/bxstringctor", LobbyMan_LobbyFunctor_onincomingmsg_invoke);
  * Calls LobbyMan_onincomingmsg on the lobby manager passed as the third argument (callback thunk).
  *
  * A functor thunk: the third argument is the object registered with the callback; the handler is called through the
- * member pointer &LobbyMan::onincomingmsg (g++ adds its this-adjustment, 0). The second argument passes through
- * untouched in its register as the handler's second argument, and the first is not used. LobbyMan_createLobbyApi
- * registers it as LobbyApi message callback 0.
+ * member pointer &LobbyMan::onincomingmsg (g++ adds its this-adjustment, 0). The message is passed on as the
+ * handler's argument, and the first argument is not used. LobbyMan_createLobbyApi registers it as LobbyApi message
+ * callback 0.
  *
  * @param message  the callback's message, passed through to the handler
  * @param lobbyMan  the lobby manager the callback was registered with
  */
-void LobbyMan::LobbyFunctor_onincomingmsg_invoke(void* message, LobbyMan* lobbyMan)
+void LobbyMan::LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
 {
-    (lobbyMan->*(&LobbyMan::onincomingmsg))();
+    (lobbyMan->*(&LobbyMan::onincomingmsg))(message);
 }
 #endif
 
@@ -1550,14 +1550,12 @@ void cAIPath::populateDataWithDefaults()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cAIPath_populateData);
 #ifdef SKIP_ASM
-extern "C" void pathREAD_tInt32(void* p);
 
 /**
  * Reads one attribute of an AI path from the path file's data.
  *
  * Id kFieldPathAttributes reads the path attributes (+0x38) and kFieldIsResetPath the reset-path flag (+0x3C) with
- * pathREAD_tInt32; other ids are ignored. The C prototype of pathREAD_tInt32 leaves out the source pointer, which
- * still reaches it in $a1 from @p src.
+ * pathREAD_tInt32; other ids are ignored.
  *
  * @param src  the field's data in the path file (On Tour p)
  * @param fieldId  the field id (eDataField)
@@ -1566,9 +1564,9 @@ extern "C" void pathREAD_tInt32(void* p);
 void cAIPath::populateData(char* src, int fieldId, int size)
 {
     if (fieldId == kFieldPathAttributes) {
-        pathREAD_tInt32(&PathAttributes);
+        pathREAD_tInt32(&PathAttributes, src);
     } else if (fieldId == kFieldIsResetPath) {
-        pathREAD_tInt32(&IsResetPath);
+        pathREAD_tInt32(&IsResetPath, src);
     }
 }
 #endif
@@ -1659,7 +1657,6 @@ void cTrackPath::populateDataWithDefaults()
 }
 #endif
 
-extern "C" void pathREAD_float(void*);
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", cTrackPath_populateData);
@@ -1667,8 +1664,7 @@ INCLUDE_ASM("bx/bxstringctor", cTrackPath_populateData);
 /**
  * Reads a track path's attribute from the path file's data.
  *
- * Only field id 0 is used: pathREAD_float (On Tour pathREAD_float) reads the base distance left (+0x38). As in
- * cAIPath_populateData, the source pointer reaches the reader in $a1 though the C prototype leaves it out.
+ * Only field id 0 is used: pathREAD_float (On Tour pathREAD_float) reads the base distance left (+0x38).
  *
  * @param src  the field's data in the path file (On Tour p)
  * @param fieldId  the field id; only 0 is read
@@ -1677,7 +1673,7 @@ INCLUDE_ASM("bx/bxstringctor", cTrackPath_populateData);
 void cTrackPath::populateData(char* src, int fieldId, int size)
 {
     if (fieldId == 0) {
-        pathREAD_float(&BaseDistanceLeft);
+        pathREAD_float(&BaseDistanceLeft, src);
     }
 }
 #endif
@@ -1761,9 +1757,6 @@ extern "C" float cTrackPath_getFinishLineParam(cPath* table)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_initPath);
 #ifdef SKIP_ASM
-// PORT: pathREAD_tInt32 takes (dst, src); the unit declares it with one arg
-void pathREAD_tInt32_A180(void* dst, void* src) __asm__("pathREAD_tInt32");
-extern "C" void pathREAD_t3Vector(void* p, void* q);
 extern "C" void cPath_populateNode(cPath* self, char* src, tPathNode* dst);
 extern "C" void cPath_populateEvent(cPath* self, char* src, int* dst);
 
@@ -1790,21 +1783,21 @@ int cPath::initPath(char* src)
     int itemSize;
     int itemCount;
     populateDataWithDefaults();
-    pathREAD_tInt32_A180(&n, src);
+    pathREAD_tInt32(&n, src);
     src += 4;
     for (int i = 0; i < n; i++)
     {
-        pathREAD_tInt32_A180(&chunkId, src);
+        pathREAD_tInt32(&chunkId, src);
         src += 4;
-        pathREAD_tInt32_A180(&itemSize, src);
+        pathREAD_tInt32(&itemSize, src);
         src += 4;
         populateData(src, chunkId, itemSize);
         src += itemSize;
     }
-    pathREAD_tInt32_A180(&itemCount, src);
+    pathREAD_tInt32(&itemCount, src);
     src += 4;
     NumNodes = itemCount;
-    pathREAD_tInt32_A180(&itemCount, src);
+    pathREAD_tInt32(&itemCount, src);
     src += 4;
     NumEvents = itemCount;
     pathREAD_t3Vector(((char*)&Start[0]), src);
@@ -1832,9 +1825,6 @@ int cPath::initPath(char* src)
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_populateNode);
 #ifdef SKIP_ASM
-extern "C" void pathREAD_t3Vector(void* p, void* q);
-// PORT: pathREAD_float takes (dst, src); the unit declares it with one arg
-void pathREAD_float_2(void* dst, void* src) __asm__("pathREAD_float");
 
 /**
  * Reads one 16-byte path node: its direction (pathREAD_t3Vector) and its length at +0xC (pathREAD_float).
@@ -1847,15 +1837,13 @@ void pathREAD_float_2(void* dst, void* src) __asm__("pathREAD_float");
 void cPath::populateNode(char* src, tPathNode* dst)
 {
     pathREAD_t3Vector(dst, src);
-    pathREAD_float_2(&dst->Len, src + 0xC);
+    pathREAD_float(&dst->Len, src + 0xC);
 }
 #endif
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPath_populateEvent);
 #ifdef SKIP_ASM
-// PORT: pathREAD_tInt32 takes (dst, src); the unit declares it with one arg
-void pathREAD_tInt32_K2(void* dst, void* src) __asm__("pathREAD_tInt32");
 extern int kEventTypeToUID[];
 
 /**
@@ -1872,7 +1860,7 @@ void cPath::populateEvent(char* src, int* dst)
 {
     int key;
     int i;
-    pathREAD_tInt32_K2(&key, src);
+    pathREAD_tInt32(&key, src);
     src += 4;
     *dst = 0;
     for (i = 0; i < 21; i++) {
@@ -1881,10 +1869,10 @@ void cPath::populateEvent(char* src, int* dst)
             break;
         }
     }
-    pathREAD_tInt32_K2(dst + 1, src);
+    pathREAD_tInt32(dst + 1, src);
     src += 4;
-    pathREAD_float_2(dst + 2, src);
-    pathREAD_float_2(dst + 3, src + 4);
+    pathREAD_float(dst + 2, src);
+    pathREAD_float(dst + 3, src + 4);
 }
 #endif
 
@@ -2736,8 +2724,6 @@ int cPathSys::isPathfileLoaded()
 //100%
 INCLUDE_ASM("bx/bxstringctor", cPathSys_resolvePaths);
 #ifdef SKIP_ASM
-// PORT: pathREAD_tInt32 takes (dst, src); the unit declares it with one arg
-void pathREAD_tInt32_2(void* dst, void* src) __asm__("pathREAD_tInt32");
 extern "C" int cPathSys_loadAIPaths(void* self, char* p);
 extern "C" int cPathSys_loadTrackPaths(void* self, char* p);
 extern "C" int cPathSys_loadCheckpoints(void* self, char* p);
@@ -2757,7 +2743,7 @@ void cPathSys::resolvePaths()
     NumAIPaths = 0;
     NumTrackPaths = 0;
     NumStartpoints = 0;
-    pathREAD_tInt32_2(&header, cursor);
+    pathREAD_tInt32(&header, cursor);
     cursor += 4;
     cursor += cPathSys_loadAIPaths(this, cursor);
     cursor += cPathSys_loadTrackPaths(this, cursor);
@@ -2772,8 +2758,6 @@ INCLUDE_ASM("bx/bxstringctor", cPathSys_appendPaths);
 void cMemMan_free(void*);
 extern "C" void cPathSys_loadPaths(cPathSys* self, int arg1);
 extern "C" char* FILE_loadpack(const char* name, int flags);
-// PORT: pathREAD_tInt32 takes (dst, src); the unit declares it with one arg
-void pathREAD_tInt32_3(void* dst, void* src) __asm__("pathREAD_tInt32");
 extern "C" int cPathSys_loadAIPaths(void* self, char* p);
 extern "C" int cPathSys_loadTrackPaths(void* self, char* p);
 
@@ -2798,7 +2782,7 @@ void cPathSys::appendPaths(const char* name)
     Data = 0;
     char* cursor = FILE_loadpack(name, 0);
     Data = cursor;
-    pathREAD_tInt32_3(&header, cursor);
+    pathREAD_tInt32(&header, cursor);
     cursor += 4;
     cursor += cPathSys_loadAIPaths(this, cursor);
     cPathSys_loadTrackPaths(this, cursor);

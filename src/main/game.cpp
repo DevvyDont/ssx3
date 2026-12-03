@@ -931,20 +931,16 @@ int cSectionMan::isLoaded(int idx)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("main/game", cSectionMan_isActive);
 #ifdef SKIP_ASM
-extern "C" int cSectionMan_isLoaded(void* self);
-
 /**
  * Says whether a location is loaded and activated: cSectionMan_isLoaded (all its sections loaded) and mbLocationIsActivated.
  *
- * On Tour's isActive takes the location (eBELocationID LocationID). The C prototype here declares only @p self: the
- * location stays in $a1 and reaches cSectionMan_isLoaded, which reads it as its second argument.
- *
+ * @param location  the location (On Tour eBELocationID LocationID)
  * @return 1 when the location's sections are loaded and mbLocationIsActivated is set, else 0
  */
-int cSectionMan::isActive()
+int cSectionMan::isActive(int location)
 {
     int active = 0;
-    if (cSectionMan_isLoaded(this) != 0) {
+    if (isLoaded(location) != 0) {
         active = mbLocationIsActivated != 0;
     }
     return active;
@@ -955,7 +951,6 @@ int cSectionMan::isActive()
 INCLUDE_ASM("main/game", cSectionMan_loadSection);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cSectionMan_addActiveEvent(void* self);
 
 /**
  * Queues a section for loading unless it is already loaded or on its way.
@@ -987,7 +982,7 @@ void cSectionMan::loadSection(int idx)
             break;
         }
         if (changed) {
-            cSectionMan_addActiveEvent(this);
+            addActiveEvent(idx);
         }
     }
 }
@@ -998,7 +993,6 @@ INCLUDE_ASM("main/game", cSectionMan_activateSection);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-void cSectionMan_addActiveEvent_478(void* self, int i) __asm__("cSectionMan_addActiveEvent");
 void cWorldView_activateSection_478(void* mgr, int handle) __asm__("cWorldView_activateSection");
 
 /**
@@ -1044,7 +1038,7 @@ void cSectionMan::activateSection(int i)
         break;
     }
     if (changed)
-        cSectionMan_addActiveEvent_478(((char*)this), i);
+        addActiveEvent(i);
 }
 #endif
 
@@ -1052,7 +1046,6 @@ void cSectionMan::activateSection(int i)
 INCLUDE_ASM("main/game", cSectionMan_unloadSection);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void cSectionMan_addActiveEvent(void* self);
 
 /**
  * Queues a section for unloading: a load-queued one goes back to kSectionMap_Empty, a loaded, active or loading one
@@ -1081,7 +1074,7 @@ void cSectionMan::unloadSection(int idx)
             break;
         }
         if (changed) {
-            cSectionMan_addActiveEvent(this);
+            addActiveEvent(idx);
         }
     }
 }

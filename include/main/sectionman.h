@@ -170,7 +170,7 @@ struct cSectionMan {
     // Methods bound to their retail symbols by asm labels.
     void init() __asm__("cSectionMan_init");
     void activate(int idx, int mode) __asm__("cSectionMan_activate");
-    int isActive() __asm__("cSectionMan_isActive");
+    int isActive(int location) __asm__("cSectionMan_isActive");
     void loadSection(int idx) __asm__("cSectionMan_loadSection");
     void activateSection(int i) __asm__("cSectionMan_activateSection");
     void unloadSection(int idx) __asm__("cSectionMan_unloadSection");

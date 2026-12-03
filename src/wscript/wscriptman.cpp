@@ -1036,17 +1036,16 @@ void cWScriptMan::doOnFrameUpdateScript(tInstanceRecord* inst)
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_gotoTask);
 #ifdef SKIP_ASM
-extern "C" void cWScriptProcess_gotoTask(void* p);
-
 /**
- * Jumps the current process (+0x2A4) to a task: cWScriptProcess_gotoTask, with the task ID passing through in the
- * second argument register (the C declares only the manager). Nothing happens without a current process.
+ * Jumps the current process (+0x2A4) to a task (cWScriptProcess_gotoTask). Nothing happens without a current process.
+ *
+ * @param id  the task ID
  */
-void cWScriptMan::gotoTask()
+void cWScriptMan::gotoTask(int id)
 {
-    void* process = CurrentProcess;
+    cWScriptProcess* process = CurrentProcess;
     if (process != 0) {
-        cWScriptProcess_gotoTask(process);
+        process->gotoTask(id);
     }
 }
 #endif
@@ -1054,17 +1053,17 @@ void cWScriptMan::gotoTask()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMan_advanceToTask);
 #ifdef SKIP_ASM
-extern "C" void cWScriptProcess_advanceToTask(void* p);
-
 /**
- * Advances the current process (+0x2A4) to a task: cWScriptProcess_advanceToTask, with the task ID passing through in
- * the second argument register (the C declares only the manager). Nothing happens without a current process.
+ * Advances the current process (+0x2A4) to a task (cWScriptProcess_advanceToTask). Nothing happens without a current
+ * process.
+ *
+ * @param id  the task ID
  */
-void cWScriptMan::advanceToTask()
+void cWScriptMan::advanceToTask(int id)
 {
-    void* process = CurrentProcess;
+    cWScriptProcess* process = CurrentProcess;
     if (process != 0) {
-        cWScriptProcess_advanceToTask(process);
+        process->advanceToTask(id);
     }
 }
 #endif
@@ -3896,35 +3895,30 @@ int cWScriptProcess::isMission()
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_runScriptCode);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cWScriptMan_runScriptCode_a1(void* self) __asm__("cWScriptMan_runScriptCode");
-
 /**
- * Runs script code for a process through the process's manager: cWScriptMan_runScriptCode(+0x10, a1, a2).
+ * Runs script code for a process through the process's manager (+0x10): cWScriptMan_runScriptCode.
  *
- * Only the manager argument is computed; the second and third arguments (the process and the script code) are passed
- * through untouched.
+ * @param obj  the process
+ * @param data  the compiled code
  */
-void cWScriptProcess::runScriptCode()
+void cWScriptProcess::runScriptCode(void* obj, int data)
 {
-    cWScriptMan_runScriptCode_a1(Manager);
+    Manager->runScriptCode(obj, data);
 }
 #endif
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_runScriptCode1);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cWScriptMan_runScriptCode1_a1(void* self) __asm__("cWScriptMan_runScriptCode1");
-
 /**
- * Runs script code for a task through the process's manager: cWScriptMan_runScriptCode1(+0x10, a1, a2).
+ * Runs script code for a task through the process's manager (+0x10): cWScriptMan_runScriptCode1, the manager's task
+ * variant of cWScriptMan_runScriptCode.
  *
- * Only the manager argument is computed; the second and third arguments (the task and the script code) are passed
- * through untouched. cWScriptMan_runScriptCode1 is the manager's task variant of cWScriptMan_runScriptCode.
+ * @param task  the script task
+ * @param scriptCode  the script code
  */
-void cWScriptProcess::runScriptCode1()
+void cWScriptProcess::runScriptCode1(cWScriptTask* task, int scriptCode)
 {
-    cWScriptMan_runScriptCode1_a1(Manager);
+    Manager->runScriptCode1(task, scriptCode);
 }
 #endif
 

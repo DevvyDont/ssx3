@@ -89,7 +89,7 @@ extern "C" int cDirtysock_tag_TagFieldSetUnk(char* buf, int size, const char* ke
 INCLUDE_ASM("dirtysock/tagsunk", cDirtysock_tag_TagFieldGetUnk);
 #ifdef SKIP_ASM
 extern "C" char* strcpy(char* dst, const char* src);
-extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size);
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 
 /**
  * Reads a string field and copies it to dst, dropping a leading backquote.
@@ -100,12 +100,13 @@ extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int 
  * @param tag   field data to read, as for cDirtysock_tag_TagFieldGetString()
  * @param dst   destination; receives up to @p size characters plus the terminator
  * @param size  maximum number of characters to read
+ * @param defval  the default string when the field is missing, or 0 (cDirtysock_tag_TagFieldGetString's pDefval)
  */
 // PORT: variable-length array (GNU extension in C++).
-extern "C" void cDirtysock_tag_TagFieldGetUnk(const char* tag, char* dst, int size)
+extern "C" void cDirtysock_tag_TagFieldGetUnk(const char* tag, char* dst, int size, const char* defval)
 {
     char buf[size + 1];
-    cDirtysock_tag_TagFieldGetString(tag, buf, size + 1);
+    cDirtysock_tag_TagFieldGetString(tag, buf, size + 1, defval);
     if (buf[0] == '`')
         strcpy(dst, buf + 1);
     else
@@ -324,7 +325,7 @@ LobbyMan::~LobbyMan()
 }
 #endif
 
-extern "C" void* LobbyApi_printMessage(LobbyApiRefT* api);
+extern "C" void LobbyApi_printMessage(LobbyApiRefT* api, LobbyApiMsgT* msg);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onincomingmsg__FPv);
@@ -332,16 +333,15 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onincomingmsg__FPv);
 /**
  * Logs an incoming lobby message: passes mpLobbyApi and the message to LobbyApi_printMessage().
  *
- * The message arrives in the second argument register (the member declares no parameters) and reaches
- * LobbyApi_printMessage() untouched; that function prints "recv: %c%c%c%c/%c%c%c%c" with the message's two codes plus its
- * text (or "[null data]", "[binary data]", "[long data]"). The functor thunk LobbyMan_LobbyFunctor_onincomingmsg_invoke, registered as LobbyApi
- * message callback 0 by LobbyMan_createLobbyApi(), calls it.
+ * LobbyApi_printMessage() prints "recv: %c%c%c%c/%c%c%c%c" with the message's two codes plus its text (or
+ * "[null data]", "[binary data]", "[long data]"). The functor thunk LobbyMan_LobbyFunctor_onincomingmsg_invoke,
+ * registered as LobbyApi message callback 0 by LobbyMan_createLobbyApi(), calls it.
  *
- * @return no meaningful value (LobbyApi_printMessage() returns nothing)
+ * @param msg  the incoming message
  */
-void* LobbyMan::onincomingmsg()
+void LobbyMan::onincomingmsg(LobbyApiMsgT* msg)
 {
-    return LobbyApi_printMessage(mpLobbyApi);
+    LobbyApi_printMessage(mpLobbyApi, msg);
 }
 #endif
 
@@ -431,10 +431,7 @@ void LobbyMan::onranklistupdate(int message)
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onchatmsg);
 #ifdef SKIP_ASM
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
-// PORT: TagFieldGetUnk is called with a 4th (default value) argument; the unit defines 3.
-extern "C" void cDirtysock_tag_TagFieldGetUnk4(const char* tag, char* dst, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetUnk");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" int sscanf(const char* str, const char* fmt, ...);
 extern "C" int strcmp(void*, void*);
 extern "C" char* cCommSystem_getSignature(void* comm);
@@ -516,9 +513,9 @@ void LobbyMan::onchatmsg(LobbyApiMsgT* msg)
 {
     char name[0x100];
     char text[0x100];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_N), name, 0x100,
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_N), name, 0x100,
                                       str_empty_i);
-    cDirtysock_tag_TagFieldGetUnk4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_T), text, 0x100, str_empty_i);
+    cDirtysock_tag_TagFieldGetUnk(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_T), text, 0x100, str_empty_i);
     switch (msg->mKind) {
     case kLobbyMsg_priv: {
         int flags = msg->mStatus;
@@ -617,8 +614,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_onplaymsg);
 // result as malloc-like (no aliasing), as the target shows. On PC use a real operator new.
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 extern "C" int cDirtysock_tag_TagFieldGetTime(const char* tag, int defval);
 extern "C" int cDirtysock_tag_TagFieldGetAddr(const char* tag, int defval);
@@ -684,18 +680,18 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
     char oppoName[0x100];
     char auth[0x100];
     char p1Text[0x100];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), name, 0x100, str_empty_i);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_SELF), selfName, 0x100,
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), name, 0x100, str_empty_i);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_SELF), selfName, 0x100,
                                       str_empty_i);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_HOST), hostName, 0x100,
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_HOST), hostName, 0x100,
                                       str_empty_i);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_OPPO), oppoName, 0x100,
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_OPPO), oppoName, 0x100,
                                       str_empty_i);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_AUTH), auth, 0x100, str_empty_i);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_AUTH), auth, 0x100, str_empty_i);
     mWhen = cDirtysock_tag_TagFieldGetTime(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_WHEN), 0);
     int ev = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_P1), -1);
     int kind = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_P2), -1);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_P1), p1Text, 0x100, str_empty_i);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_P1), p1Text, 0x100, str_empty_i);
     mHostAddr = this->getConfigValue(
             hostName, cDirtysock_tag_TagFieldGetAddr(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_FROM), 0));
     mOppoAddr = this->getConfigValue(
@@ -1547,8 +1543,7 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_readNameOptions);
 extern char str_empty_i[];
 extern char str_OPTS[];
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 
 struct sDsNameListK2 {
@@ -1571,7 +1566,7 @@ void LobbyMan::readNameOptions(LobbyApiMsgT* msg)
     char buf[256];
     char* cursor;
     char* start;
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_OPTS), buf, 256, str_empty_i);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_OPTS), buf, 256, str_empty_i);
     mNewAccount.mNumNameOptions = 0;
     cursor = buf;
     while ((*cursor != 0) && (mNewAccount.mNumNameOptions < 4)) {
@@ -2272,7 +2267,7 @@ extern char str_STAT[];
 extern char str_R[];
 extern char str_empty_i[];
 extern char str_l[];
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" void LobbyMan_requestNews(LobbyMan* self, int value);
 
 static inline void post_D048(LobbyMan* self, online_Event* msg)
@@ -2298,7 +2293,7 @@ void LobbyMan::handleStatsReply(LobbyApiMsgT* msg)
     if (msg->mStatus == 0) {
         char buf[0x100];
         int st[16];
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_STAT), buf, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_STAT), buf, 0x100,
                                           str_empty_i);
         cDirtysock_tag_TagFieldGetStructure(buf, st, 0x40, str_l);
         mStats.mWins = st[2];
@@ -2608,8 +2603,7 @@ extern char str_StlBlock_b[];
 extern char str_empty_i[];
 extern char str_NAME[];
 extern "C" void cBXString_Reset(void* self);
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 
 static inline void post_D8F8(LobbyMan* self, online_Event* msg)
 {
@@ -2631,7 +2625,7 @@ void LobbyMan::onroomselected(LobbyApiMsgT* msg)
     *(int*)this = 1;
     if (msg->mStatus == 0) {
         char buf[0x100];
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), buf, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), buf, 0x100,
                                           str_empty_i);
         cBXString_operatorE1(&mRoomName, buf);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(220);
@@ -2716,7 +2710,7 @@ extern char str_StlBlock_b[];
 extern char str_NAME[];
 extern char str_empty_i[];
 extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const char* name);
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 
 static inline void post_DB80(LobbyMan* self, online_Event* msg)
@@ -2741,7 +2735,7 @@ void LobbyMan::onRoomCreated(LobbyApiMsgT* msg)
     if (status == 0) {
         int type = 228;
         char buf[0x100];
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), buf, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), buf, 0x100,
                                           str_empty_i);
         cBXString_operatorE1(&mRoomName, buf);
         online_Event* event = new (str_NetEvent, 0x20000000, 0) online_Event(type);
@@ -2832,7 +2826,7 @@ extern "C" void* cBXString_cBXString2(void* self, const char* s);
 void LobbyMan::onPingReceived(LobbyApiMsgT* msg)
 {
     char name[0x20];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), name, 0x20, str_empty_i);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_NAME), name, 0x20, str_empty_i);
     int pingTime;
     if (msg->mStatus != 0)
         pingTime = 32656;
@@ -2951,8 +2945,7 @@ extern char str_BUDDYRESOURCE[];
 extern char str_BUDDYMSGTIMEOUT[];
 extern char str_SSX_PS2_2004[];
 extern char str_empty_i[];
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" int cDirtysock_tag_TagFieldGetNumber(const char* tag, int defval);
 extern "C" int BuddyMan_isLoggedIn(void* p);
 extern "C" void BuddyMan_connect(BuddyMan* self, void* self2, int idx, void* a, void* b, int c);
@@ -2994,11 +2987,11 @@ void LobbyMan::onNewsRetrieved(LobbyApiMsgT* msg)
         if (BuddyMan_isLoggedIn(BuddyMan_mBuddyMan) == 0) {
             char host[0x100];
             char name[0x100];
-            cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYSERVERNAME), host,
+            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYSERVERNAME), host,
                                               0x100, str_empty_i);
             int port =
                 cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYPORT), 13505);
-            cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYRESOURCE), name,
+            cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYRESOURCE), name,
                                               0x100, str_SSX_PS2_2004);
             BuddyMan_mBuddyMan->miMsgTimeout = cDirtysock_tag_TagFieldGetNumber(
                 cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BUDDYMSGTIMEOUT), 0xD2F00);
@@ -3189,7 +3182,7 @@ extern char str_PERS[];
 extern char str_STAT[];
 extern char str_RANK[];
 extern char str_ROOM[];
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" void* cBXString_cBXString2(void* self, const char* s);
 
 static inline void post_E7F0(LobbyMan* self, online_Event* msg)
@@ -3219,9 +3212,9 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
         tLobbyStats rec;
         char buf[0x100];
         int st[16];
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_PERS), name, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_PERS), name, 0x100,
                                           str_empty_i);
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_STAT), buf, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_STAT), buf, 0x100,
                                           str_empty_i);
         cDirtysock_tag_TagFieldGetStructure(buf, st, 0x40, str_l);
         rec.mWins = st[2];
@@ -3231,7 +3224,7 @@ void LobbyMan::onPlayerFound(LobbyApiMsgT* msg)
         rec.mPing = -1;
         int count = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_ADDR), 0);
         int on = count > 0;
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_ROOM), text, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_ROOM), text, 0x100,
                                           str_empty_i);
         online_FindPlayerEvent* event = new (str_NetEvent, 0x20000000, 0) online_FindPlayerEvent(name, text, on, count);
         event->mStats = rec;
@@ -3314,15 +3307,15 @@ void LobbyMan::handlePlayerInfoReply(LobbyApiMsgT* msg)
         char tagA[0x100];
         char raw[0x20];
         int st[0x10];
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_M), name, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_M), name, 0x100,
                                           str_empty_i);
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_N), tagN, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_N), tagN, 0x100,
                                           str_empty_i);
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_A_b), tagA, 0x100,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_A_b), tagA, 0x100,
                                           str_empty_i);
         int tagF = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_F), -1);
         int tagP = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_P_b), -1);
-        cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_S), raw, 20,
+        cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_S), raw, 20,
                                           str_empty_i);
         int rank = cDirtysock_tag_TagFieldGetNumber(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_R), 0);
         cDirtysock_tag_TagFieldGetStructure(raw, st, 0x40, str_l);
@@ -3995,8 +3988,7 @@ extern char str_chal[];
 extern char str_idle[];
 extern char str_play[];
 extern float LobbyMan_challengeCountdown;
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 extern "C" void LobbyMan_sendLockChallenge(LobbyMan* self, int a1, int a2);
 extern "C" int strcmp(void*, void*);
 
@@ -4015,7 +4007,7 @@ extern "C" int strcmp(void*, void*);
 void LobbyMan::onchallengeresponse(LobbyApiMsgT* msg)
 {
     char buf[16];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_MODE), buf, 0x10, str_empty_i);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_MODE), buf, 0x10, str_empty_i);
     if (msg->mStatus != 0) {
         if (*(int*)this == 21) {
             *(int*)this = 1;
@@ -5378,8 +5370,6 @@ void BuddyMan::onBuddySend()
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_onReceiveMessage);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-// PORT: TagFieldGetUnk is called here with a 4th (default) argument left in $a3.
-extern "C" void cDirtysock_tag_TagFieldGetUnk4(const char* tag, char* dst, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetUnk");
 extern "C" int BuddyMan_isBlockedByName(BuddyMan* self, int name);
 extern "C" void BuddyMan_storeMessage(BuddyMan* self, char* name, char* text, char* date);
 extern "C" int BuddyMan_countMessagesFromName(BuddyMan* self, int name);
@@ -5430,12 +5420,13 @@ void BuddyMan::onReceiveMessage(BuddyApiMsgT* msg)
     char flag[0x10];
     int year, month, day, hour, minute, second;
 
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_TYPE), flag, 2, str_Not_Present);
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_USER), name, 0x40, str_Not_Present);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_TYPE), flag, 2, str_Not_Present);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_USER), name, 0x40,
+                                     str_Not_Present);
     if (this->isBlockedByName(name))
         return;
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_SUBJ), text, 2255, str_sp_c);
-    cDirtysock_tag_TagFieldGetUnk4(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BODY), raw, 0x800, str_Not_Present);
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_SUBJ), text, 2255, str_sp_c);
+    cDirtysock_tag_TagFieldGetUnk(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_BODY), raw, 0x800, str_Not_Present);
     strcat(text, raw);
     cDirtysock_tag_TagFieldGetDateTime(cDirtysock_tag_TagFieldFind(msg->mpTagText, str_TIME), &year, &month, &day, &hour, &minute, &second, 0);
     sprintf(date, str_pct_02d_pct_02d_pct_02d_pct_02d_pct_02d, month, day, year, hour, minute);
@@ -5532,7 +5523,13 @@ void BuddyMan::storeMessage(char* name, char* text, char* date)
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_moveToRosterList);
 #ifdef SKIP_ASM
+// BuddyApi_findRosterEntry(h, name): retail's call below leaves the name in $a1 (rawName, untouched); passing it
+// changes the PS2 register allocation, so the PS2 declaration keeps one argument.
+#ifdef HOST
+extern "C" void* BuddyApi_findRosterEntry(void* h, const char* name);
+#else
 extern "C" void* BuddyApi_findRosterEntry(void* h);
+#endif /* HOST */
 extern "C" int BuddyMan_addRosterEntry(BuddyMan* self, char* name, int kind, int* err, char* other);
 extern "C" void BuddyMan_declineChallenge(BuddyMan* self, void* name);
 extern "C" bool BuddyMan_hasChallengeFrom(BuddyMan* self, char* name);
@@ -5542,8 +5539,8 @@ extern "C" void BuddyMan_BuddyFunctor_onBuddyDelete_invoke(void* self, void* a1,
 /**
  * Moves a player into one of the buddy roster's lists, replacing the old roster entry.
  *
- * Looks the player up with BuddyApi_findRosterEntry (the name rides in the second argument register; the unit passes only
- * mpBuddyApi). Not on the roster: adds them with BuddyMan_addRosterEntry(.., @p kind, ..). On the roster: removes the entry with
+ * Looks the player up with BuddyApi_findRosterEntry. Not on the roster: adds them with
+ * BuddyMan_addRosterEntry(.., @p kind, ..). On the roster: removes the entry with
  * BuddyApi_removeUser (callback BuddyMan_BuddyFunctor_onBuddyDelete_invoke, timeout 600), then re-adds it by its old flags (+0xA8): kind 0 (flag 4)
  * re-adds unless the entry already had flag 4, and on failure puts a flag-0x100000 entry back as kind 2; kind 1 (flag
  * 0x200) re-adds as kind 1, or as kind 2 when the entry already had 0x200; kind 2 (flag 0x100000) re-adds unless it
@@ -5562,7 +5559,11 @@ void BuddyMan::moveToRosterList(const char* rawName, int kind, void* out)
 {
     char* name = (char*)rawName;
     int* err = (int*)out;
+#ifdef HOST
+    char* rosterEntry = (char*)BuddyApi_findRosterEntry(mpBuddyApi, rawName);
+#else
     char* rosterEntry = (char*)BuddyApi_findRosterEntry(mpBuddyApi);
+#endif /* HOST */
     if (rosterEntry == 0) {
         addRosterEntry(name, kind, err, 0);
         if (*err == 0)
@@ -5743,26 +5744,21 @@ int BuddyMan::countTempEntries()
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBuddyByName);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_findRosterEntry(BuddyMan* self, int a1);
-// PORT: the unit declares BuddyMan_isBuddy as `int (void*)`; this caller passes a
-// second argument (it reaches BuddyMan_getBuddyEntry's callee in $a1). Bound by asm label.
-int BuddyMan_isBuddy_2(void* self, int a1) __asm__("BuddyMan_isBuddy__FPv");
 
 /**
  * Tells whether a player's buddy roster entry has flag 4, by name.
  *
  * Finds the roster index with BuddyMan_findRosterEntry() and passes it to BuddyMan_isBuddy, which tests the entry's flag 4
- * (BuddyMan_getBuddyEntry; the unit declares BuddyMan_isBuddy with one argument, so the index rides in the second register).
+ * (BuddyMan_getBuddyEntry).
  *
  * @param name  the player's name (a string pointer passed as an int)
  * @return nonzero when the player is on the roster with flag 4, otherwise 0
  */
 int BuddyMan::isBuddyByName(const char* name)
 {
-    return BuddyMan_isBuddy_2(this, findRosterEntry(name));
+    return isBuddy(findRosterEntry(name));
 }
 #endif
-
-extern "C" void* BuddyMan_getBuddyEntry(void* self);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBuddy__FPv);
@@ -5770,15 +5766,15 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBuddy__FPv);
 /**
  * Tells whether a buddy-roster entry has the 0x4 flag (the flag BuddyMan_addRosterEntry sets for kind 0, a buddy-list entry).
  *
- * The roster index is not in the C declaration: it arrives in the second argument register and passes through to
- * BuddyMan_getBuddyEntry(), which returns the entry when bit 0x4 of its flags word (+0xA8) is set. BuddyMan_isBuddyByName is the by-name
- * wrapper.
+ * BuddyMan_getBuddyEntry() returns the entry when bit 0x4 of its flags word (+0xA8) is set. BuddyMan_isBuddyByName is
+ * the by-name wrapper.
  *
+ * @param rosterIndex  index into mpRoster
  * @return true when BuddyMan_getBuddyEntry() finds the entry with the flag
  */
-bool BuddyMan::isBuddy()
+bool BuddyMan::isBuddy(int rosterIndex)
 {
-    return (BuddyMan_getBuddyEntry(this) != 0);
+    return (getBuddyEntry(rosterIndex) != 0);
 }
 #endif
 
@@ -5786,9 +5782,6 @@ bool BuddyMan::isBuddy()
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBlockedByName);
 #ifdef SKIP_ASM
 extern "C" int BuddyMan_findRosterEntry(BuddyMan* self, int a1);
-// PORT: the unit declares BuddyMan_isBlocked as `int (void*)`; this caller passes a
-// second argument (it reaches BuddyMan_getBlockedEntry's callee in $a1). Bound by asm label.
-int BuddyMan_isBlocked_2(void* self, int a1) __asm__("BuddyMan_isBlocked__FPv");
 
 /**
  * Tells whether the buddy-roster entry with a given name has the 0x200 flag (the "blocked" entry BuddyMan_addRosterEntry adds for
@@ -5802,11 +5795,9 @@ int BuddyMan_isBlocked_2(void* self, int a1) __asm__("BuddyMan_isBlocked__FPv");
  */
 int BuddyMan::isBlockedByName(const char* name)
 {
-    return BuddyMan_isBlocked_2(this, findRosterEntry(name));
+    return isBlocked(findRosterEntry(name));
 }
 #endif
-
-extern "C" void* BuddyMan_getBlockedEntry(void* self);
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBlocked__FPv);
@@ -5814,14 +5805,14 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isBlocked__FPv);
 /**
  * Tells whether a buddy-roster entry has the 0x200 flag (the "blocked" entry BuddyMan_addRosterEntry adds for kind 1).
  *
- * The roster index is not in the C declaration: it arrives in the second argument register and passes through to
- * BuddyMan_getBlockedEntry(), which returns the entry when bit 0x200 of its flags word (+0xA8) is set.
+ * BuddyMan_getBlockedEntry() returns the entry when bit 0x200 of its flags word (+0xA8) is set.
  *
+ * @param rosterIndex  index into mpRoster
  * @return true when BuddyMan_getBlockedEntry() finds the entry with the flag
  */
-bool BuddyMan::isBlocked()
+bool BuddyMan::isBlocked(int rosterIndex)
 {
-    return (BuddyMan_getBlockedEntry(this) != 0);
+    return (getBlockedEntry(rosterIndex) != 0);
 }
 #endif
 
@@ -5984,9 +5975,6 @@ void* BuddyMan::getRosterEntry(int idx)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getBuddyEntry);
 #ifdef SKIP_ASM
 extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
-// PORT: the unit declares BuddyMan_getBuddyEntry as `void* (void*)`; the body passes a second
-// argument through to BuddyMan_getRosterEntry in $a1. Bound by asm label.
-void* BuddyMan_getBuddyEntry_2(void* self, int idx) __asm__("BuddyMan_getBuddyEntry");
 
 /**
  * Returns a buddy-roster entry if it has the 0x4 flag (a buddy-list entry), otherwise 0.
@@ -6010,9 +5998,6 @@ void* BuddyMan::getBuddyEntry(int idx)
 INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_getBlockedEntry);
 #ifdef SKIP_ASM
 extern "C" void* BuddyMan_getRosterEntry(BuddyMan* self, int idx);
-// PORT: the unit declares BuddyMan_getBlockedEntry as `void* (void*)`; the body passes a second
-// argument through to BuddyMan_getRosterEntry in $a1. Bound by asm label.
-void* BuddyMan_getBlockedEntry_2(void* self, int idx) __asm__("BuddyMan_getBlockedEntry");
 
 /**
  * Returns a buddy-roster entry if it has the 0x200 flag (a blocked entry), otherwise 0.
@@ -6288,7 +6273,6 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_addChallenge);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" int BuddyMan_addRosterEntry(BuddyMan* self, char* name, int kind, int* err, char* other);
-int BuddyMan_isBlocked_2(void* self, int a1) __asm__("BuddyMan_isBlocked__FPv");
 extern "C" int BuddyMan_isTempEntry(BuddyMan* self, int a1);
 extern "C" int BuddyMan_findRosterEntry(BuddyMan* self, int a1);
 extern "C" int BuddyMan_getNumRosterEntries(BuddyMan* self);
@@ -6385,7 +6369,7 @@ void BuddyMan::addChallenge(char* name, int locationId, int gameMode, int gameEv
             post_262AF0(lobbyMan, netEvent);
         }
     }
-    else if (BuddyMan_isBlocked_2(((char*)this), idx))
+    else if (isBlocked(idx))
     {
         return;
     }
@@ -6686,7 +6670,12 @@ int BuddyMan::func_00263338(int idx)
     if (idx < 0) {
         return 0;
     }
+#ifdef HOST
+    // retail leaves this BuddyMan in $a0 from entry; the host passes it
+    if (getNumRosterEntries() < idx) {
+#else
     if (BuddyMan_getNumRosterEntries_noarg() < idx) {
+#endif /* HOST */
         return 0;
     }
     char* rosterEntry = (char*)getRosterEntry(idx);
@@ -6725,8 +6714,7 @@ extern "C" const char* cDirtysock_tag_TagFieldFind(const char* record, const cha
 // PORT: the target calls BuddyMan_getNumRosterEntries without setting $4 (self is still there from entry);
 // bound here with a no-arg prototype.
 extern "C" int BuddyMan_getNumRosterEntries_noarg() __asm__("BuddyMan_getNumRosterEntries");
-// PORT: TagFieldGetString really takes a 4th (default value) argument; the unit declares 3.
-extern "C" int cDirtysock_tag_TagFieldGetString4(const char* tag, char* buf, int size, const char* defval) __asm__("cDirtysock_tag_TagFieldGetString");
+extern "C" int cDirtysock_tag_TagFieldGetString(const char* tag, char* buf, int size, const char* defval);
 
 /**
  * Tells whether a buddy is running the same game resource as this player.
@@ -6743,7 +6731,12 @@ bool BuddyMan::isInSameGame(int idx)
     if (idx < 0) {
         return false;
     }
+#ifdef HOST
+    // retail leaves this BuddyMan in $a0 from entry; the host passes it
+    if (getNumRosterEntries() < idx) {
+#else
     if (BuddyMan_getNumRosterEntries_noarg() < idx) {
+#endif /* HOST */
         return false;
     }
     char* rosterEntry = (char*)getRosterEntry(idx);
@@ -6751,7 +6744,7 @@ bool BuddyMan::isInSameGame(int idx)
         return false;
     }
     char buf[16];
-    cDirtysock_tag_TagFieldGetString4(cDirtysock_tag_TagFieldFind(rosterEntry + 0x54, str_S), buf, 0x10,
+    cDirtysock_tag_TagFieldGetString(cDirtysock_tag_TagFieldFind(rosterEntry + 0x54, str_S), buf, 0x10,
                                       str_empty_i);
     return strcmp(mResource.Str, buf) == 0;
 }

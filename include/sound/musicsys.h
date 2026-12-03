@@ -134,7 +134,8 @@ struct cMusicSys : virtual cStreamSys {
     void PauseSong() __asm__("cMusicSys_PauseSong");
     void ResumeSong() __asm__("cMusicSys_ResumeSong");
     void StopSong() __asm__("cMusicSys_StopSong");
-    void SetVolume() __asm__("cMusicSys_SetVolume");
+    void SetVolume(int volume) __asm__("cMusicSys_SetVolume");
+    void SetPlayPosition(int position) __asm__("func_002B3C60");
     void SetBaseVolume(signed char baseVol) __asm__("cMusicSys_SetBaseVolume");
     void SetVolumeEnabled(int enabled) __asm__("cMusicSys_SetVolumeEnabled");
     void SetLowPass(int cutoff) __asm__("cMusicSys_SetLowPass");

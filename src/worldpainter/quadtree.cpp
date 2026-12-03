@@ -836,17 +836,19 @@ extern "C" bool gameLink_free_impl(void* block)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", gameLink_memcpy);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy();
+extern "C" void MEM_copy(void* dst, const void* src, int n);
 
 /**
- * Calls MEM_copy with the caller's arguments passed through and returns the destination (GameLink's memory copy).
+ * Copies @p n bytes with MEM_copy and returns the destination (GameLink's memory copy).
  * Nothing in retail references it; gameLink_initPlatformFuncs stores memset in the copy slot instead.
  *
  * @param dst  the destination address
+ * @param src  the source address
+ * @param n  the byte count
  * @return @p dst
  */
-extern "C" int gameLink_memcpy(int dst) {
-    MEM_copy();
+extern "C" void* gameLink_memcpy(void* dst, const void* src, int n) {
+    MEM_copy(dst, src, n);
     return dst;
 }
 #endif
@@ -854,8 +856,8 @@ extern "C" int gameLink_memcpy(int dst) {
 INCLUDE_ASM("worldpainter/quadtree", gameLink_realloc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void MUTEX_lock_p(void*) __asm__("MUTEX_lock");
-extern "C" void MUTEX_unlock_p(void*) __asm__("MUTEX_unlock");
+extern "C" void MUTEX_lock(void* mutex);
+extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* cMemMan_internalResizeBlock(void* block, int size);
 extern "C" void* gameLink_alloc(const char* name, int size, int zeroFlag);
 extern "C" void gameLink_free(void* block);
@@ -882,9 +884,9 @@ extern "C" void* gameLink_realloc(void* block, const char* name, int size, int z
         return 0;
     } else {
         void* result;
-        MUTEX_lock_p(cMemMan_m_mutex);
+        MUTEX_lock(cMemMan_m_mutex);
         result = cMemMan_internalResizeBlock(block, size);
-        MUTEX_unlock_p(cMemMan_m_mutex);
+        MUTEX_unlock(cMemMan_m_mutex);
         return result;
     }
 }
@@ -979,13 +981,15 @@ extern "C" void gameLink_destroyThread(tGameLinkThread* self) {
 //100%
 INCLUDE_ASM("worldpainter/quadtree", gameLink_yield);
 #ifdef SKIP_ASM
-extern "C" void THREAD_yield();
+extern "C" void THREAD_yield(int ms);
 
 /**
- * Calls THREAD_yield, which yields the current thread (GameLink's yield).
+ * Calls THREAD_yield, which sleeps @p ms milliseconds or yields the current thread once (GameLink's yield).
+ *
+ * @param ms  milliseconds to sleep, or 0 to yield once
  */
-extern "C" void gameLink_yield(void) {
-    THREAD_yield();
+extern "C" void gameLink_yield(int ms) {
+    THREAD_yield(ms);
 }
 #endif
 //100%
@@ -1016,7 +1020,7 @@ extern "C" void* gameLink_createMutex_impl(void)
 INCLUDE_ASM("worldpainter/quadtree", gameLink_destroyMutex);
 #ifdef SKIP_ASM
 extern "C" void gameLink_free(void* block);
-extern "C" void MUTEX_destroy();
+extern "C" void MUTEX_destroy(void* mutex);
 
 /**
  * Destroys a mutex made by gameLink_createMutex: calls MUTEX_destroy (DeleteSema), then frees the block with gameLink_free.
@@ -1024,32 +1028,36 @@ extern "C" void MUTEX_destroy();
  * @param mutexBlock  the mutex block
  */
 extern "C" void gameLink_destroyMutex(void* mutexBlock) {
-    MUTEX_destroy();
+    MUTEX_destroy(mutexBlock);
     gameLink_free(mutexBlock);
 }
 #endif
 //100%
 INCLUDE_ASM("worldpainter/quadtree", gameLink_lockMutex);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_lock();
+extern "C" void MUTEX_lock(void* mutex);
 
 /**
- * Calls MUTEX_lock with the caller's arguments passed through (GameLink's mutex lock).
+ * Locks a mutex made by gameLink_createMutex with MUTEX_lock (GameLink's mutex lock).
+ *
+ * @param mutex  the mutex block
  */
-extern "C" void gameLink_lockMutex(void) {
-    MUTEX_lock();
+extern "C" void gameLink_lockMutex(void* mutex) {
+    MUTEX_lock(mutex);
 }
 #endif
 //100%
 INCLUDE_ASM("worldpainter/quadtree", gameLink_unlockMutex);
 #ifdef SKIP_ASM
-extern "C" void MUTEX_unlock();
+extern "C" void MUTEX_unlock(void* mutex);
 
 /**
- * Calls MUTEX_unlock with the caller's arguments passed through (GameLink's mutex unlock).
+ * Unlocks a mutex made by gameLink_createMutex with MUTEX_unlock (GameLink's mutex unlock).
+ *
+ * @param mutex  the mutex block
  */
-extern "C" void gameLink_unlockMutex(void) {
-    MUTEX_unlock();
+extern "C" void gameLink_unlockMutex(void* mutex) {
+    MUTEX_unlock(mutex);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -1059,7 +1067,7 @@ INCLUDE_ASM("worldpainter/quadtree", gameLink_initPlatformFuncs);
 extern "C" void strcmp();
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" void gameLink_createThread();
-extern "C" void gameLink_yield();
+extern "C" void gameLink_yield(int ms);
 extern "C" void gameLink_createMutex();
 extern void gameLink_alloc_2BD8() __asm__("gameLink_alloc");
 extern void gameLink_realloc_2BD8() __asm__("gameLink_realloc");
@@ -1201,17 +1209,19 @@ extern "C" bool istr_free_impl(void* block)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", istr_memcpy);
 #ifdef SKIP_ASM
-extern "C" void MEM_copy();
+extern "C" void MEM_copy(void* dst, const void* src, int n);
 
 /**
- * Calls MEM_copy with the caller's arguments passed through and returns the destination (ISTR's memory copy, stored at
- * +0x2C of the table by istr_initFuncs).
+ * Copies @p n bytes with MEM_copy and returns the destination (ISTR's memory copy, stored at +0x2C of the table by
+ * istr_initFuncs).
  *
  * @param dst  the destination address
+ * @param src  the source address
+ * @param n  the byte count
  * @return @p dst
  */
-extern "C" int istr_memcpy(int dst) {
-    MEM_copy();
+extern "C" void* istr_memcpy(void* dst, const void* src, int n) {
+    MEM_copy(dst, src, n);
     return dst;
 }
 #endif
@@ -1219,8 +1229,8 @@ extern "C" int istr_memcpy(int dst) {
 INCLUDE_ASM("worldpainter/quadtree", istr_realloc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void MUTEX_lock_p(void*) __asm__("MUTEX_lock");
-extern "C" void MUTEX_unlock_p(void*) __asm__("MUTEX_unlock");
+extern "C" void MUTEX_lock(void* mutex);
+extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* cMemMan_internalResizeBlock(void* block, int size);
 extern "C" void* istr_alloc(const char* name, int size, int zeroFlag);
 extern "C" void istr_free(void* block);
@@ -1247,9 +1257,9 @@ extern "C" void* istr_realloc(void* block, const char* name, int size, int zeroF
         return 0;
     } else {
         void* result;
-        MUTEX_lock_p(cMemMan_m_mutex);
+        MUTEX_lock(cMemMan_m_mutex);
         result = cMemMan_internalResizeBlock(block, size);
-        MUTEX_unlock_p(cMemMan_m_mutex);
+        MUTEX_unlock(cMemMan_m_mutex);
         return result;
     }
 }
@@ -2048,7 +2058,7 @@ extern "C" int cPS2MemCard_startGetInfo(cPS2MemCard* self);
 extern "C" void cPS2MemCard_markIconSysUnreadable(cPS2MemCard* self, int a1);
 extern "C" int ASYNCFILE_load(char* path, int a1);
 extern "C" void* MEM_fill(void* dst, int c, int n);
-extern "C" void MEM_copy_K(void* dst, const void* src, int n) __asm__("MEM_copy");
+extern "C" void MEM_copy(void* dst, const void* src, int n);
 extern "C" int sceMcOpen(int h, int a1, char* name, int a3);
 extern "C" int sceMcMkdir(int h, int a1, char* name);
 extern "C" int sceMcClose(int h);
@@ -2167,10 +2177,10 @@ void* cPS2MemCard::enterState(int state)
         else
             cPS2MemCard_iconSys.offsLF = strlen(title) * 2;
         cPS2MemCard_iconSys.transRate = 0x60;
-        MEM_copy_K(cPS2MemCard_iconSys.bgColor, cPS2MemCard_iconBgColor, 0x40);
-        MEM_copy_K(cPS2MemCard_iconSys.lightDir, cPS2MemCard_iconLightDir, 0x30);
-        MEM_copy_K(cPS2MemCard_iconSys.lightColor, cPS2MemCard_iconLightColor, 0x30);
-        MEM_copy_K(cPS2MemCard_iconSys.ambient, cPS2MemCard_iconAmbient, 0x10);
+        MEM_copy(cPS2MemCard_iconSys.bgColor, cPS2MemCard_iconBgColor, 0x40);
+        MEM_copy(cPS2MemCard_iconSys.lightDir, cPS2MemCard_iconLightDir, 0x30);
+        MEM_copy(cPS2MemCard_iconSys.lightColor, cPS2MemCard_iconLightColor, 0x30);
+        MEM_copy(cPS2MemCard_iconSys.ambient, cPS2MemCard_iconAmbient, 0x10);
         strcpy(cPS2MemCard_iconSys.fnameView, cPS2MemCard_iconFileNames[0]);
         strcpy(cPS2MemCard_iconSys.fnameCopy, cPS2MemCard_iconFileNames[1]);
         strcpy(cPS2MemCard_iconSys.fnameDel, cPS2MemCard_iconFileNames[2]);
@@ -4250,22 +4260,21 @@ cLocaleFile::~cLocaleFile()
 }
 #endif
 
-// LOCALE_getstr(const void* localefile, int stringid) (On Tour); the string id is the caller's second argument
-// register, passed through untouched.
-extern "C" void* LOCALE_getstr(const void* localefile);
+// LOCALE_getstr(const void* localefile, int stringid) (On Tour)
+extern "C" void* LOCALE_getstr(const void* localefile, int stringid);
 
 //100%
 INCLUDE_ASM("worldpainter/quadtree", cLocaleFile_getStringByIndex__FPv);
 #ifdef SKIP_ASM
 /**
- * Returns the string at an index of the loaded locale data: LOCALE_getstr on the file data (+0x4), with the index the
- * caller passes in the second argument register going through untouched.
+ * Returns the string at an index of the loaded locale data: LOCALE_getstr on the file data (+0x4).
  *
+ * @param index  the string index
  * @return LOCALE_getstr's result (the string, or 0)
  */
-void* cLocaleFile::getStringByIndex()
+unsigned short* cLocaleFile::getStringByIndex(int index)
 {
-    return LOCALE_getstr(mpStringTableData);
+    return (unsigned short*)LOCALE_getstr(mpStringTableData, index);
 }
 #endif
 
@@ -4317,8 +4326,6 @@ INCLUDE_ASM("worldpainter/quadtree", cLocaleFile_loadFile);
 extern "C" void* FILE_load(const char* name, int flags);
 extern "C" unsigned int LOCALE_getstate(void* p, int a);
 extern "C" int strncmp(const void* a, const void* b, int n);
-// PORT: cLocaleFile_getStringByIndex is declared (void*) but called with a second argument; bound by asm label
-void* cLocaleFile_getStringByIndex_2(void* self, int v) __asm__("cLocaleFile_getStringByIndex__FPv");
 extern char str_LOCT[];
 
 struct cLocaleFile_loadFile_sChunk {
@@ -4356,7 +4363,7 @@ void cLocaleFile::loadFile(const char* name, char kind)
     size = ((cLocaleFile_loadFile_sChunk*)mpHashTableHeader)->size;
     mpHashTableData = (tHashEntry*)(mpHashTableHeader + size);
     for (i = 0; i < ((int)mNumEntries); i++) {
-        mpHashTableData[i].mID = (unsigned int)cLocaleFile_getStringByIndex_2(this, mpHashTableData[i].mID);
+        mpHashTableData[i].mID = (unsigned int)getStringByIndex(mpHashTableData[i].mID);
     }
 }
 #endif

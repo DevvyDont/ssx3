@@ -17,6 +17,12 @@ struct cAIPath;
 struct cTrackPath;
 struct tPathStartpoint;
 
+// The path file's field readers (path/pathsys): each copies one value from the (possibly unaligned) file data at src
+// to dst, skipping the copy when they are the same address (the loaders convert their data in place).
+extern "C" void pathREAD_tInt32(void* dst, void* src);
+extern "C" void pathREAD_float(void* dst, void* src);
+extern "C" void pathREAD_t3Vector(void* dst, void* src);
+
 // One race checkpoint (On Tour struct tPathCheckpoint, 0x8). [Staged by views group A.]
 // [U] cRider_checkTrackPathEvents walks cPathSys::CheckpointList[0..5] (view tPathCheckpoint_112FB0 in
 // src/ai/computer.cpp; a zero DistanceLeft ends the list) and passes each checkpoint it crossed to

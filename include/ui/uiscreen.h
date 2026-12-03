@@ -117,6 +117,7 @@ struct cUIScreen : public cListNode {
     void createAllObjects() __asm__("cUIScreen_createAllObjects");
     void* createObjectByHashName(int key) __asm__("cUIScreen_createObjectByHashName");
     void* playFrame(unsigned short frame, int ThreadType) __asm__("cUIScreen_playFrame");
+    void rootGroupPushBack(cUIThing* thing) __asm__("cUIScreen_rootGroupPushBack");
 };
 
 CHECK_OFFSET(cUIScreen, mpBuffer, 0x00C);

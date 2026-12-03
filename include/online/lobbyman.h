@@ -257,7 +257,7 @@ struct LobbyMan {
     void onQuickMatchResponse(LobbyApiMsgT* msg) __asm__("LobbyMan_onQuickMatchResponse");
     int getnumrooms() __asm__("LobbyMan_getnumrooms");
     void onresultsreportresponse(LobbyApiMsgT* msg) __asm__("LobbyMan_onresultsreportresponse");
-    void* onincomingmsg() __asm__("LobbyMan_onincomingmsg__FPv");
+    void onincomingmsg(LobbyApiMsgT* msg) __asm__("LobbyMan_onincomingmsg__FPv");
     void onchatmsg(LobbyApiMsgT* msg) __asm__("LobbyMan_onchatmsg");
     void onplaymsg(LobbyApiMsgT* msg) __asm__("LobbyMan_onplaymsg");
     void onroomselected(LobbyApiMsgT* msg) __asm__("LobbyMan_onroomselected");
@@ -268,7 +268,7 @@ struct LobbyMan {
         __asm__("LobbyMan_LobbyFunctor_onuserlistupdate_invoke");
     void LobbyFunctor_onranklistupdate_invoke(int message, LobbyMan* lobbyMan)
         __asm__("LobbyMan_LobbyFunctor_onranklistupdate_invoke");
-    void LobbyFunctor_onincomingmsg_invoke(void* message, LobbyMan* lobbyMan)
+    void LobbyFunctor_onincomingmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
         __asm__("LobbyMan_LobbyFunctor_onincomingmsg_invoke");
     void LobbyFunctor_onchatmsg_invoke(LobbyApiMsgT* message, LobbyMan* lobbyMan)
         __asm__("LobbyMan_LobbyFunctor_onchatmsg_invoke");

@@ -647,18 +647,19 @@ bool cSSXScriptEngine::IsBankAvailable(int idx)
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjCamera__cScriptObjCamera);
 #ifdef SKIP_ASM
-extern "C" void cScriptObject__cScriptObject() __asm__("_$_13cScriptObject");
+extern "C" void cScriptObject__cScriptObject(cScriptObject* self, int flags) __asm__("_$_13cScriptObject");
 
 /**
  * Destroys a script camera object by handing it straight to the cScriptObject destructor.
  *
- * Slot 1 of cScriptObjCamera_vtbl. The body is one call to cScriptObject__cScriptObject() with the incoming registers
- * untouched, so the object and the g++ destructor flags pass through and the base destructor unregisters the object and
- * frees it when bit 0 is set. The C declares no parameters for that reason; cScriptObjTransition__cScriptObjTransition
- * is the same code.
+ * Slot 1 of cScriptObjCamera_vtbl. The base destructor unregisters the object and frees it when bit 0 of the g++
+ * destructor flags is set. cScriptObjTransition__cScriptObjTransition is the same code.
+ *
+ * @param object  the camera object (its cScriptObject base)
+ * @param flags  g++ destructor flags, passed on
  */
-extern "C" void cScriptObjCamera__cScriptObjCamera(void) {
-    cScriptObject__cScriptObject();
+extern "C" void cScriptObjCamera__cScriptObjCamera(cScriptObject* object, int flags) {
+    cScriptObject__cScriptObject(object, flags);
 }
 #endif
 
@@ -840,17 +841,19 @@ cScriptAlgorithm* cScriptObjCamera::GetCameraAlgorithm()
 //100%
 INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObjTransition__cScriptObjTransition);
 #ifdef SKIP_ASM
-extern "C" void cScriptObject__cScriptObject() __asm__("_$_13cScriptObject");
+extern "C" void cScriptObject__cScriptObject(cScriptObject* self, int flags) __asm__("_$_13cScriptObject");
 
 /**
  * Destroys a script transition object through the script-object destructor cScriptObject__cScriptObject().
  *
- * Declared without parameters: the object and the destructor flags reach cScriptObject__cScriptObject() unchanged in
- * their registers. That destructor de-initialises the script object if it holds a valid handle and frees it when bit 0
- * of the flags is set.
+ * That destructor de-initialises the script object if it holds a valid handle and frees it when bit 0 of the flags
+ * is set.
+ *
+ * @param object  the transition object (its cScriptObject base)
+ * @param flags  g++ destructor flags, passed on
  */
-extern "C" void cScriptObjTransition__cScriptObjTransition(void) {
-    cScriptObject__cScriptObject();
+extern "C" void cScriptObjTransition__cScriptObjTransition(cScriptObject* object, int flags) {
+    cScriptObject__cScriptObject(object, flags);
 }
 #endif
 

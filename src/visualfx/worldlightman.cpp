@@ -1645,16 +1645,15 @@ extern "C" void cBoardWakeFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cBoardWakeFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cBoardWakeFX_reset();
-
 /**
- * Calls cBoardWakeFX_reset, passing its argument registers through untouched.
+ * Calls reset (cBoardWakeFX_reset).
  *
  * cBoardWakeFX_reset sits between the cBoardWakeFX destructor and update, where On Tour
  * declares reset. Nothing in the retail code references it.
  */
-extern "C" void cBoardWakeFX_readFromReplayFrame(void) {
-    cBoardWakeFX_reset();
+void cBoardWakeFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -1673,16 +1672,15 @@ extern "C" void cBoardSparkFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cBoardSparkFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cBoardSparkFX_reset();
-
 /**
- * Calls cBoardSparkFX_reset, passing its argument registers through untouched.
+ * Calls reset (cBoardSparkFX_reset).
  *
  * cBoardSparkFX_reset sits between the cBoardSparkFX destructor and update, where On
  * Tour declares reset. Nothing in the retail code references it.
  */
-extern "C" void cBoardSparkFX_readFromReplayFrame(void) {
-    cBoardSparkFX_reset();
+void cBoardSparkFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -1701,15 +1699,14 @@ extern "C" void cBoardTrailFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cBoardTrailFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cBoardTrailFX_reset();
-
 /**
- * Calls cBoardTrailFX_reset, passing its argument registers through untouched.
+ * Calls reset (cBoardTrailFX_reset).
  *
  * Nothing in the retail code references it.
  */
-extern "C" void cBoardTrailFX_readFromReplayFrame(void) {
-    cBoardTrailFX_reset();
+void cBoardTrailFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -1728,16 +1725,15 @@ extern "C" void cAngerFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAngerFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cAngerFX_clearViewState();
-
 /**
- * Calls cAngerFX_clearViewState, passing its argument registers through untouched.
+ * Calls clearViewState (cAngerFX_clearViewState).
  *
  * cAngerFX_clearViewState is the cAngerFX function after its constructor and destructor. Nothing in the retail code references
  * it.
  */
-extern "C" void cAngerFX_readFromReplayFrame(void) {
-    cAngerFX_clearViewState();
+void cAngerFX::readFromReplayFrame()
+{
+    clearViewState();
 }
 #endif
 //100%
@@ -1756,16 +1752,15 @@ extern "C" void cPlayerIndicatorFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cPlayerIndicatorFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cPlayerIndicatorFX_reset();
-
 /**
- * Calls cPlayerIndicatorFX_reset, passing its argument registers through untouched.
+ * Calls reset (cPlayerIndicatorFX_reset).
  *
  * cPlayerIndicatorFX_reset sits between the cPlayerIndicatorFX destructor and update,
  * where On Tour declares reset. Nothing in the retail code references it.
  */
-extern "C" void cPlayerIndicatorFX_readFromReplayFrame(void) {
-    cPlayerIndicatorFX_reset();
+void cPlayerIndicatorFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -1784,16 +1779,15 @@ extern "C" void cAirStreamerFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cAirStreamerFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cAirStreamerFX_reset();
-
 /**
- * Calls cAirStreamerFX_reset, passing its argument registers through untouched.
+ * Calls reset (cAirStreamerFX_reset).
  *
  * cAirStreamerFX_reset sits between the cAirStreamerFX destructor and update, where On
  * Tour declares reset. Nothing in the retail code references it.
  */
-extern "C" void cAirStreamerFX_readFromReplayFrame(void) {
-    cAirStreamerFX_reset();
+void cAirStreamerFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -1812,16 +1806,15 @@ extern "C" void cPunchFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cPunchFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cPunchFX_reset();
-
 /**
- * Calls cPunchFX_reset, passing its argument registers through untouched.
+ * Calls reset (cPunchFX_reset).
  *
  * cPunchFX_reset sits between the cPunchFX destructor and update, where On Tour
  * declares reset. Nothing in the retail code references it.
  */
-extern "C" void cPunchFX_readFromReplayFrame(void) {
-    cPunchFX_reset();
+void cPunchFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -2583,16 +2576,15 @@ extern "C" void cSpeedBoostFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cSpeedBoostFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cSpeedBoostFX_reset();
-
 /**
- * Calls cSpeedBoostFX_reset, passing its argument registers through untouched.
+ * Calls reset (cSpeedBoostFX_reset).
  *
  * cSpeedBoostFX_reset sits between the cSpeedBoostFX destructor and update, where On
  * Tour declares reset. Nothing in the retail code references it.
  */
-extern "C" void cSpeedBoostFX_readFromReplayFrame(void) {
-    cSpeedBoostFX_reset();
+void cSpeedBoostFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -2611,16 +2603,15 @@ extern "C" void cTrickBoostFX_writeToReplayFrame(void) {
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cTrickBoostFX_readFromReplayFrame);
 #ifdef SKIP_ASM
-extern "C" void cTrickBoostFX_reset__FPv();
-
 /**
- * Calls cTrickBoostFX_reset__FPv, passing its argument registers through untouched.
+ * Calls reset (cTrickBoostFX_reset__FPv).
  *
  * cTrickBoostFX_reset__FPv sits between the cTrickBoostFX destructor and update, where
  * On Tour declares reset. Nothing in the retail code references it.
  */
-extern "C" void cTrickBoostFX_readFromReplayFrame(void) {
-    cTrickBoostFX_reset__FPv();
+void cTrickBoostFX::readFromReplayFrame()
+{
+    reset();
 }
 #endif
 //100%
@@ -3021,23 +3012,23 @@ cBoardTrail::~cBoardTrail()
 }
 #endif
 
-extern "C" void* cObjNode__cObjNode(void* self) __asm__("_$_8cObjNode");
+extern "C" void cObjNode__cObjNode(cObjNode* self, int flags) __asm__("_$_8cObjNode");
 
 //100%
 INCLUDE_ASM("visualfx/worldlightman", cCutSceneTransitionMan__cCutSceneTransitionMan__FPv);
 #ifdef SKIP_ASM
+void cCutSceneTransitionMan__cCutSceneTransitionMan(void* vself, int flags)
+    __asm__("cCutSceneTransitionMan__cCutSceneTransitionMan__FPv");
+
 /**
- * Destroys the cut-scene transition manager through the cObjNode destructor.
+ * Destroys the cut-scene transition manager through the cObjNode destructor (_$_8cObjNode).
  *
- * Only @p self is declared here; any further argument the caller passed (such as destructor flags) reaches
- * cObjNode__cObjNode() unchanged in its register.
- *
- * @return the result of cObjNode__cObjNode()
+ * @param flags  g++ destructor flags, passed on (bit 0 frees the object)
  */
-void* cCutSceneTransitionMan__cCutSceneTransitionMan(void* vself)
+void cCutSceneTransitionMan__cCutSceneTransitionMan(void* vself, int flags)
 {
     cCutSceneTransitionMan* self = (cCutSceneTransitionMan*)vself;
-    return cObjNode__cObjNode(self);
+    cObjNode__cObjNode(self, flags);
 }
 #endif
 
