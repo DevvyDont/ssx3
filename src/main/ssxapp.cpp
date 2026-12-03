@@ -3234,7 +3234,17 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
         t4Matrix gfxMatrix = ps2GraphicsMan->GetNetMatrix();
         Mat4CopyVolatile(&VFIntersect, &gfxMatrix);
     }
+#ifdef HOST
+    {
+        // The PS2 renderer's guard-band matrix is its own member (cPS2GraphicsMan::mGuardBandMatrix, no cGraphicsMan
+        // slot). A host renderer clips in hardware and has no guard band: the frustum (the net matrix) stands in, so
+        // the cells VU0 finds "crossing" are those crossing the view itself.
+        t4Matrix guardBand = GrMan->GetNetMatrix();
+        Mat4CopyVolatile(&GFIntersect, &guardBand);
+    }
+#else
     Mat4CopyVolatile(&GFIntersect, ((&GrMan->mGuardBandMatrix)));
+#endif /* HOST */
     cOcclusionMan_updateView(occlusionman, (void*)camerabox);
     vu0_storeTwoMatrices(&VFIntersect, &GFIntersect);
     func_00229F80((void*)camerabox);

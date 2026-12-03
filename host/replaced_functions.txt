@@ -11,6 +11,6 @@ RCMP_AV_PLAYER_IsTimeForDecode plat/movie paces frames by the audio clock: null 
 RCMP_AV_PLAYER_SetSpeed       plat/movie  sets the AV clock's and SNDSTRM's rate: null movie, neither exists
 RCMP_AV_PLAYER__AV_PLAYER     plat/movie  destroys the decoder, audio, clock and STREAMs: null movie, frees the player
 SSX_VD_create                 plat/movie  the PS2 video driver (GS texture tiles; On Tour: SSX_VD_PSP_ONE_TEXTURE): null
-cGraphicsMan_construct        plat/gfx    constructs cPS2GraphicsMan (GS / GIF / VIF / DMA, VU1, the kick thread): the null renderer cNullGraphicsMan
-_Z20cBezierMan_constructv     plat/gfx    constructs cPS2BezierMan (VIF patch caches, scratchpad, cPS2GraphicsMan's defer manager): cNullBezierMan
-_Z20cLensFxMan_constructv     plat/gfx    constructs cPS2LensFxMan (sampleZBuffer reads the GS depth buffer over the GIF): cNullLensFxMan
+cGraphicsMan_construct        plat/gfx    cPS2GraphicsMan (GS / GIF / VIF / DMA, VU1, the kick thread): cNullGraphicsMan
+_Z20cBezierMan_constructv     plat/gfx    cPS2BezierMan (VIF caches, scratchpad, the PS2 defer manager): cNullBezierMan
+_Z20cLensFxMan_constructv     plat/gfx    cPS2LensFxMan (sampleZBuffer reads GS depth over the GIF): cNullLensFxMan

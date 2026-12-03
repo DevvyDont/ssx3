@@ -7,6 +7,16 @@
 // viewport stacks, texture ids and sizes, the frame counter) and draws nothing. The D3D11 renderer (round P3 and
 // later) derives from it and overrides the drawing slots; the state here is what it starts from.
 //
+// The slots the boot to the FE title calls (SSX3_GFX_LOG=1, 45 s, 2661 frames; round P2), i.e. what P4's 2D needs:
+//   per frame  RenderTriStrip ~90 (4-vertex quads: the FE's sprites and panels), RenderIndexedTriList ~5,
+//              getCurrentFrameCount ~4.5, DrawString3D1 ~2 (wide strings), Push/PopViewport + Push/PopView + SetView1
+//              ~1.9, SetViewportOrthographic 1 (0, 0, 640, 480, 0, 1, safe zone 1), SetViewportPerspective 0.9
+//              (0.785, 5, 5000), IsRenderReady 1, DrawFrame 1
+//   one-off    Init, SetTVDisplayFormat(0), InitTextures(0x100) x3, AddTexture x64 (SHAPE records), AddTexture1 x2
+//              (the font: 512x256 INDEX4 + CLUT), PlatformUploadTextures x3, PlatformPurgeTextures, RemoveTexture x2,
+//              SetScreenOffset(0, 0), FlushRenderer / IsRenderIdle x5, and ~30 frames of the load icon
+//              (SetScreenClearColour, GetScreenWidth / Height, SetViewportWindow, DrawSprite)
+//
 // The game's declarations are seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
 // The PS2 build never compiles host/ (configure.py globs only src/ and asm/).
 #ifndef HOST_GFX_NULLGRAPHICSMAN_H
@@ -50,7 +60,8 @@ public:
     virtual void Update(t2Vector* uvs) { (void)uvs; }
     virtual void Update(t3Vector* verts, tARGB* colours) { (void)verts, (void)colours; }
     virtual void Update(float* verts, float* colors, float* uvs) { (void)verts, (void)colors, (void)uvs; }
-    virtual void Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord* materialBlock, const t4Matrix* texMatrix)
+    virtual void Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord* materialBlock,
+                        const t4Matrix* texMatrix)
     {
         (void)meshMatrix, (void)materialBlock, (void)texMatrix;
     }

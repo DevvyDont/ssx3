@@ -6139,7 +6139,10 @@ INCLUDE_ASM("visualfx/boardwakefx", _$_13cSpeedBoostFX);
 cSpeedBoostFX::~cSpeedBoostFX()
 {
     if (mStreamBuf != 0) cMemMan_free(mStreamBuf);
+#ifndef HOST
+    // The PS2 renderer's screen fade (cPS2GraphicsMan's own, no cGraphicsMan slot); a host renderer has none yet.
     cPS2GraphicsMan_setScreenFade(GrMan_boardwakefx, 0.0f);
+#endif /* !HOST */
 }
 
 #endif
@@ -6654,8 +6657,15 @@ void cSpeedBoostFX::render()
         }
     }
     if (mSpeedBoostTrailNumSegs >= 2) {
+#ifdef HOST
+        // The PS2 builds the strip in place in its packet buffer (cPS2GraphicsMan's own packet calls); a host
+        // renderer takes it through the RenderTriStrip slot (copied: not static).
+        tBxVertex strip[2 * kMaxTrailSegs];
+        tBxVertex* verts = strip;
+#else
         cPS2GraphicsMan* gfx = cGraphicsMan_TheGraphicsMan;
         tBxVertex* verts = (tBxVertex*)cPS2GraphicsMan_beginTriStripPacket(gfx, mSpeedBoostTrailNumSegs * 2);
+#endif /* HOST */
         float len = MinOf(mTrailLength, mSpeedBoostTrailCurrentLength);
         float acc = 0.0f;
         int j;
@@ -6679,7 +6689,11 @@ void cSpeedBoostFX::render()
             pos.w = 1.0f;
             setVtx_7A10(verts, vertIdx++, 1.0f, vv, vertColour, pos);
         }
+#ifdef HOST
+        GrMan->RenderTriStrip(vertIdx, verts, 0);
+#else
         cPS2GraphicsMan_endTriStripPacket(gfx);
+#endif /* HOST */
     }
     ((cGfx_DAB8*)GrMan_boardwakefx)->stateTop--;
 }

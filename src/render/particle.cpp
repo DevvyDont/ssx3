@@ -2571,7 +2571,11 @@ cPlayerShadow::~cPlayerShadow()
 {
     int tex = mLockTexture;
     if (tex >= 0) {
+#ifndef HOST
+        // The PS2's VRAM lock is its texture manager's (cPS2GraphicsMan::mTexMan, no cGraphicsMan slot); a host
+        // renderer releases the locked texture with the RemoveTexture slot below.
         cTextureMan_unlockTexture(cGraphicsMan_TheGraphicsMan->mTexMan, tex);
+#endif /* !HOST */
         cPS2GraphicsMan* mgr = cGraphicsMan_TheGraphicsMan;
         mgr->RemoveTexture(mLockTexture);
         mLockTexture = -1;

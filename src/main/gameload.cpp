@@ -654,6 +654,11 @@ extern "C" void THREAD_yield(int a);
 void cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(void* p, const char* s) __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
 cLensFxMan* cLensFxMan_construct();
 extern "C" void cRenderStateMan_init();
+#ifdef HOST
+// The host's fog-particle renderer (host/gfx): the PS2 class draws on the scratchpad and the GIF and reads
+// cPS2GraphicsMan's own matrices, which a host renderer does not have. Retail has no factory here.
+cFogParticleMan* cFogParticleMan_construct();
+#endif /* HOST */
 
 struct sElem4_F6B0 {
     int v;
@@ -724,7 +729,11 @@ void cGame::loadTrack()
     }
     World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 1;
     cCameraTriggerMan_loadTriggersIfNotStreaming_F6B0(((char*)&gCamTriggerMan), (str_bar_b + dir + str_cam).Str);
+#ifdef HOST
+    fogMan = cFogParticleMan_construct();
+#else
     fogMan = new (str_cPS2FogParticleMan, 0, 0) cPS2FogParticleMan;
+#endif /* HOST */
     LensFxMan = cLensFxMan_construct();
     cRenderStateMan_init();
 }

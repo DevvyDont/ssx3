@@ -154,3 +154,21 @@ int cNullLensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
     *visibility = 1.0f;
     return 1;
 }
+
+// ---- cFogParticleMan --------------------------------------------------------------------------------------------
+
+cFogParticleMan* cFogParticleMan_construct()
+{
+    void* mem = cMemMan_alloc((int)sizeof(cNullFogParticleMan), "NullFogParticleMan", 0, 0);
+    return new (mem) cNullFogParticleMan;
+}
+
+void cNullFogParticleMan::addFogInstance(void* instances, int count, int clip)
+{
+    GFX_SLOT("cFogParticleMan::addFogInstance", "%p, %d, %d", instances, count, clip);
+}
+
+void cNullFogParticleMan::platformrender()
+{
+    GFX_SLOT("cFogParticleMan::platformrender", " ");
+}

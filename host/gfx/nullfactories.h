@@ -17,6 +17,9 @@
 //                               patches in place stay in memory (the D3D11 renderer converts them); textures go to
 //                               the renderer through cGraphicsMan's AddTexture / RemoveTexture slots
 //   CreateGridMesh (virtual)    cPS2GridMesh      -> cNullGridMesh (nullgraphicsman.h)
+//   (cGame_load's own new)      cPS2FogParticleMan -> cNullFogParticleMan through cFogParticleMan_construct (no retail
+//                               factory: a HOST branch in main/gameload.cpp calls it); the PS2 class draws the fog
+//                               volumes on the scratchpad and the GIF with cPS2GraphicsMan's own matrices
 //   cVisualEffectsMan_construct, cAIVisualEffectsMan_construct: kept for now (in-game only, not on the boot path; no
 //                               register or cPS2GraphicsMan member in their own methods); audited with the 3D work
 #ifndef HOST_GFX_NULLFACTORIES_H
@@ -32,6 +35,7 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include "render/bezierman.h"
 #include "visualfx/lensfx.h"
+#include "visualfx/fog.h"
 #pragma clang diagnostic pop
 
 #include "gfxslots.h"
@@ -84,5 +88,20 @@ public:
     virtual ~cNullLensFxMan() {}
     virtual int sampleZBuffer(cHalo* halo, float* visibility);
 };
+
+/**
+ * cNullFogParticleMan: the fog-volume particles. The generic cFogParticleMan::render calls platformrender; the
+ * instances added each frame are dropped. TODO(plat/gfx): the D3D11 renderer draws the fog spheres.
+ */
+class cNullFogParticleMan : public cFogParticleMan {
+public:
+    cNullFogParticleMan() {}
+    virtual ~cNullFogParticleMan() {}
+    virtual void addFogInstance(void* instances, int count, int clip);
+    virtual void platformrender();
+};
+
+/** The host's fog-particle factory (main/gameload.cpp's HOST branch of cGame_loadTrack; retail news the PS2 class). */
+cFogParticleMan* cFogParticleMan_construct();
 
 #endif /* HOST_GFX_NULLFACTORIES_H */

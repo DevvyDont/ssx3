@@ -370,7 +370,8 @@ static void MulInPlace(t4Matrix* m, const t4Matrix& b)
 // m = m * (a rotation of angle radians about axis): render/font.cpp's Rotate_5750 / cPS2GraphicsMan::RotateView.
 static void RotateInPlace(t4Matrix* m, float x, float y, float z, float angle)
 {
-    float s = __builtin_sinf(angle), c = __builtin_cosf(angle), t = 1.0f - c;   // libm (<math.h> would bring glibc's ulong)
+    // libm through the builtins: <math.h> would bring glibc's ulong, which clashes with include/common.h's
+    float s = __builtin_sinf(angle), c = __builtin_cosf(angle), t = 1.0f - c;
     t4Matrix r;
     r.row[0].x = t * x * x + c;
     r.row[1].x = t * x * y + s * z;
