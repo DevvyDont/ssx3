@@ -1122,6 +1122,17 @@ static inline sVec4_16A510 vec_16A510(char* p)
     return *(sVec4_16A510*)p;
 }
 
+/**
+ * A t4Vector member (a row of a rider's mMatrix, its model's ScaleVect) as this unit's vector type.
+ *
+ * @param v  the vector
+ * @return a copy of v
+ */
+static inline sVec4_16A510 vec_16A510(const t4Vector& v)
+{
+    return *(const sVec4_16A510*)&v;
+}
+
 struct sVec2_16A510 {
     float x, y;
     sVec2_16A510(float ax, float ay) : x(ax), y(ay) {}
@@ -1147,10 +1158,10 @@ static inline float Length_16A510(const sVec2_16A510& v)
  *
  * View (+0x0) becomes fov (+0x64) and Roll (+0x40) roll (+0x60) plus mBaseRotX (ScriptObj +0x70). Position (+0x30) is
  * mBaseTransform (ScriptObj +0x30) times (posX, posY, posZ) (+0x4C) with Position's previous w. Target (+0x20) is the
- * rider's position (virtual getPosition) plus its front row (mMatrix +0x1B0) times targetLeadDistance (+0x58) and its
- * up row (+0x1C0) times targetLeadHeight (+0x5C), the two scaled by the rider model's scale vector (mAnimModel +0x140:
- * .y for the distance, .x for the height). Heading (+0x44) and Pitch (+0x48) are the yaw and elevation of Target -
- * Position. Finally the jitterer (+0x70) is updated with jitterFocus (+0x68) and jitterRoll (+0x6C).
+ * rider's position (virtual getPosition) plus its front row (mMatrix.row[1], retail +0x1B0) times targetLeadDistance
+ * (+0x58) and its up row (mMatrix.row[2]) times targetLeadHeight (+0x5C), the two scaled by the rider model's
+ * ScaleVect (.y for the distance, .x for the height). Heading (+0x44) and Pitch (+0x48) are the yaw and elevation of
+ * Target - Position. Finally the jitterer (+0x70) is updated with jitterFocus (+0x68) and jitterRoll (+0x6C).
  *
  */
 void cScriptTargetAlgorithm::update()
@@ -1168,16 +1179,18 @@ void cScriptTargetAlgorithm::update()
     self->Far = header[1];
     GetSSXCameraSubjectFrame(cam, &self->FrameInfo);
     cBeing& being = *(cRider*)rider;
-    sVec4_16A510 rot = *(sVec4_16A510*)(*(char**)(rider + 0x780) + 0x140);
+    sVec4_16A510 rot = vec_16A510(((cRider*)rider)->mAnimModel->ScaleVect);
     self->View = self->FrameInfo.fov * 0.01745329424738884f;
     self->Roll = self->FrameInfo.roll * 0.01745329424738884f + ScriptObj->mBaseRotX;
     (*(sVec4_16A510*)&self->Position) = sVec4_16A510(self->FrameInfo.posX, self->FrameInfo.posY, self->FrameInfo.posZ,
                                                      (*(sVec4_16A510*)&self->Position).w);
     (*(sVec4_16A510*)&self->Position) = mtxMulVec_16A510(baseTransform, (*(sVec4_16A510*)&self->Position));
     sVec4_16A510* rp = (sVec4_16A510*)being.getPosition();
-    (*(sVec4_16A510*)&self->Target) = Add_16A510(Add_16A510(*rp, Scale_16A510(vec_16A510(rider + 0x1B0),
+    cRider* subject = (cRider*)rider;
+    (*(sVec4_16A510*)&self->Target) = Add_16A510(Add_16A510(*rp, Scale_16A510(vec_16A510(subject->mMatrix.row[1]),
                                                               self->FrameInfo.targetLeadDistance * rot.y)),
-                               Scale_16A510(vec_16A510(rider + 0x1C0), self->FrameInfo.targetLeadHeight * rot.x));
+                               Scale_16A510(vec_16A510(subject->mMatrix.row[2]),
+                                            self->FrameInfo.targetLeadHeight * rot.x));
     sVec4_16A510 look = Sub_16A510((*(sVec4_16A510*)&self->Target), (*(sVec4_16A510*)&self->Position));
     self->Heading = Atan2_16A510(look.y, look.x);
     float horizontalLen = Length_16A510(sVec2_16A510(look.x, look.y));

@@ -26,6 +26,7 @@
 #include "eekernel.h"
 #include "hwmap.h"
 #include "hostlog.h"
+#include "fptrap.h"
 
 #include <pthread.h>
 #include <signal.h>
@@ -538,6 +539,7 @@ static void* HostThreadMain(void* p)
     while (gRunning != id)
         pthread_cond_wait(&t->cv, &gK);
     pthread_mutex_unlock(&gK);
+    FpTrapThreadInit();             // SSX3_FPTRAP: MXCSR is per thread
     t->entry(t->arg);
     // the entry returned: ExitThread
     KLock();

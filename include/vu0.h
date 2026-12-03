@@ -379,7 +379,9 @@ static inline t4Vector Vec4Normalize(const t4Vector& v)
         : "memory");
     return r;
 #else
-    float inv = 1.0f / __builtin_sqrtf(Vec4Dot(v, v));
+    // VU0 has no Inf / NaN: vrsqrt of 0 gives +max (and sets the D flag), so a zero vector normalises to 0, not NaN
+    float lenSq = Vec4Dot(v, v);
+    float inv = lenSq > 0.0f ? 1.0f / __builtin_sqrtf(lenSq) : __FLT_MAX__;
     t4Vector r = {v.x * inv, v.y * inv, v.z * inv, v.w * inv};
     return r;
 #endif

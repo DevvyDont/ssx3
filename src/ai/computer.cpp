@@ -723,7 +723,7 @@ float cComputer::scorePath(cAIPath* tgt)
     cRider* rider = this;
     float len = Vec4Length(*(&rider->mVelocity));
     float total = 22.0f;
-    float lookAheadSec = rider->calculateAheadDist(1) / len;
+    float lookAheadSec = DivF(rider->calculateAheadDist(1), len);    // a standing rider (len 0): +max, as on the EE
     t4Vector pos = Vec4AddNoClobber(*(&this->cGroundMotion::mPosition),
             Vec4Scale(*(&this->cGroundMotion::mVelocity), lookAheadSec));
     t4Vector out;

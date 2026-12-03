@@ -139,4 +139,23 @@ static inline int FloorToInt(float x)
 #endif
 }
 
+/**
+ * a / b with the EE FPU's division by zero (div.s): the EE has no Inf / NaN, so a zero divisor gives +-max, negative
+ * when exactly one of a and b is negative (0 / 0 included). The PS2 build compiles the plain division; the host,
+ * where x / 0 is Inf or NaN, returns what the EE does.
+ *
+ * @param a  the dividend
+ * @param b  the divisor
+ * @return a / b, or +-max for a zero b
+ */
+static inline float DivF(float a, float b)
+{
+#ifdef HOST
+    if (b == 0.0f) {
+        return __builtin_signbit(a) != __builtin_signbit(b) ? -__FLT_MAX__ : __FLT_MAX__;
+    }
+#endif /* HOST */
+    return a / b;
+}
+
 #endif /* EEFPU_H */

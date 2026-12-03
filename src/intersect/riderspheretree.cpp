@@ -1338,7 +1338,9 @@ static inline float TriNormal_B6E0(t4Vector& n, const t4Vector& a, const t4Vecto
     float nx = aby * bcz - bcy * abz;
     float ny = abz * bcx - bcz * abx;
     float nz = abx * bcy - bcx * aby;
-    float inv = 1.0f / __builtin_sqrtf(nx * nx + ny * ny + nz * nz);
+    // vrsqrt of 0 gives +max on VU0 (no Inf / NaN): a degenerate triangle gets the normal 0 and a huge 1 / |n|
+    float lenSq = nx * nx + ny * ny + nz * nz;
+    float inv = lenSq > 0.0f ? 1.0f / __builtin_sqrtf(lenSq) : __FLT_MAX__;
     n.x = nx * inv;
     n.y = ny * inv;
     n.z = nz * inv;
