@@ -76,6 +76,8 @@ int PlatInputFrame(void);
 void PlatInputSdlInit(void);
 int PlatInputSdlEvent(const void* sdlEvent);
 void PlatInputSdlUpdate(void);
+/** Releases every key the keyboard pad holds (plat/console opening: its keys must not stay held for the game). */
+void PlatInputReleaseKeys(void);
 
 #ifdef __cplusplus
 }

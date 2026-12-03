@@ -22,6 +22,7 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include <stdlib.h>
 #include <string.h>
 
+#include "console.h"
 #include "framedump.h"
 #include "../plat/hostlog.h"
 #include "../plat/settings.h"
@@ -2707,6 +2708,7 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     int x = r[0] + (int)((float)r[2] * mActive[0] / mFrameW + 0.5f);
     int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
     finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);
+    GfxConsoleDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // the dev console (round C1)
     if (mDumpDir && mDumpWindow && list.mFrame % mDumpEvery == 0)
         dumpBackBuffer(list);
     double t0 = mStats ? NowMs() : 0.0;

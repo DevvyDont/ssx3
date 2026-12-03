@@ -11,6 +11,8 @@
 // gamepad subsystem starts with the video one, gamepad and key events go to PlatInputSdlEvent, and after the events
 // PlatInputSdlUpdate reads the pads and the keyboard (so input needs the D3D11 back end's window on Windows; the
 // script, SSX3_PAD_SCRIPT, needs neither).
+// Before the input sees an event, plat/console (console.h) may take it: the grave key toggles the developer console,
+// and while it is open every key and text event is the console's (round C1).
 //
 // SSX3_HIDDEN=1 keeps the window hidden (automated runs: frames are checked through SSX3_FRAME_DIR, not on screen).
 // The initial size is the settings' window_width x window_height (1920 x 1080), made to fit the desktop;

@@ -13,6 +13,7 @@
 
 #include "nullgraphicsman.h"
 #include "gfxdraw.h"                    // GfxDisplayAspect
+#include "../plat/console.h"
 #include "../plat/hostlog.h"
 
 #pragma clang diagnostic push
@@ -221,6 +222,7 @@ void cNullGraphicsMan::DrawFrame()
     float aspect = GfxDisplayAspect();
     mHorPlus = mRaceViews && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
     mRaceViews = 0;
+    PlatConsoleFrame();                     // the dev console's commands, between frames (round C1; plat/console.h)
 }
 
 /** The PS2's GM_FULLSCREEN / GM_WIDESCREEN (letterbox) / GM_ANIMORPHIC values (cPS2GraphicsMan_SetTVDisplayFormat). */

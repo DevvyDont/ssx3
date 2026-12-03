@@ -21,6 +21,7 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 
 #ifdef _WIN32
 
+#include "console.h"
 #include "hostlog.h"
 #include "input.h"
 #include "settings.h"
@@ -171,12 +172,15 @@ void PlatWindowPump(void)
         HostLog("window", "SSX3_WINDOW_RESIZE: %dx%d", gResizeWidth, gResizeHeight);
         SDL_SetWindowSize(gWindow, gResizeWidth, gResizeHeight);
     }
+    PlatConsolePump(gWindow);
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)
             && (e.key.mod & SDL_KMOD_ALT)) {
             ToggleFullscreen();             // Alt+Enter: the game does not see it
             continue;
         }
+        if (PlatConsoleSdlEvent(&e, gWindow))
+            continue;                   // the console's toggle, and every key while it is open (plat/console)
         if (PlatInputSdlEvent(&e))
             continue;
         switch (e.type) {

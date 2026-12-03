@@ -541,6 +541,11 @@ int PlatInputSdlEvent(const void* sdlEvent)
     }
 }
 
+void PlatInputReleaseKeys(void)
+{
+    memset(gKeyDown, 0, sizeof gKeyDown);
+}
+
 /** A stick pair (SDL's -32768..32767) through the radial dead zone, rescaled so its edge reads 0. */
 static void ReadStick(SDL_Gamepad* pad, SDL_GamepadAxis ax, SDL_GamepadAxis ay, float* x, float* y)
 {
@@ -655,6 +660,10 @@ int PlatInputSdlEvent(const void* sdlEvent)
 }
 
 void PlatInputSdlUpdate(void)
+{
+}
+
+void PlatInputReleaseKeys(void)
 {
 }
 

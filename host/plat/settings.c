@@ -39,6 +39,7 @@ static const sSettingDef kDefs[] = {
                                               "first use"},
     {"game", "movies", "1", "1: play the movies (the EA and THX logos, the intro, the Previews and reward videos); "
                             "0: skip them"},
+    {"game", "console", "1", "1: the grave key (left of 1) opens the developer console (CONSOLE.md); 0: off"},
 };
 
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };

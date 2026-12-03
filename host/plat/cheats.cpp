@@ -1,0 +1,384 @@
+// Host platform layer: plat/cheats, the developer console's game commands (round C1; notes/port/CONSOLE.md). Never
+// compiled by the PS2 build.
+//
+// The console (plat/console.c) runs these on the game thread at a frame end, so game state is never touched in the
+// middle of an update. They go through the game's own classes and functions (compiled with the game's headers, so the
+// host layout is the compiler's business), the way the game itself changes the same state:
+// - the attributes: the lodge's cBEEconInterface::buyAttribute writes the profile's statDB (the save) and the stat
+//   interface's working table follows; a race reads the working table on every use (cBEStatInterface::getSpeedAttrib
+//   and the other get*Attrib), so a change shows in the FE and takes effect in a running race at once.
+// - "spectral": the in-race cheat code (cCheatFX, a part of every cRiderHandler). The rider's controls send each boost,
+//   jump and handplant press to cCheatFX::setCheatInput; cCheatFX::updateState counts boosts between jumps against
+//   cCheatFX_m_cheatStateEnterCounts (9 steps); once on, cCheatFX::update holds the rider at uber level eUS_UltraUber
+//   (11) with a full, unlimited boost bar: the rider and board draw additive (cRider::renderBody), the ultra speed
+//   trail (cSpeedBoostFX::update). `spectral` enters that code through setCheatInput, one press per update.
+//
+// To add a command: write a handler (int argc, char** argv) and add a row to kPlatGameCommands at the end of this file.
+#include "console.h"
+
+#include <stdio.h>
+#include <string.h>
+
+// The game's own declarations of the classes, seen as the game's host units see them (host_compile.py: -DSKIP_ASM
+// -DHOST, warnings off), so the layouts and the asm-labelled method names are the ones the game's code uses.
+#define SKIP_ASM 1
+#define HOST 1
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "ai/ai.h"
+#include "ai/player.h"
+#include "ai/rider.h"
+#include "ai/riderhandler.h"
+#include "be/bedbprofile.h"
+#include "be/beintplayer.h"
+#include "be/beintstat.h"
+#include "main/game.h"
+#include "main/ssxapp.h"
+#pragma clang diagnostic pop
+
+extern cBECharProfileDB cBELibrary_profileLib[][10];        // [human profile][character] (be/beprofilelib.h)
+extern signed char cCheatFX_m_cheatStateEnterCounts[];      // the code: boosts before each of its 9 jumps
+
+namespace {
+
+enum { kHuman = 0, kCharacters = 10, kStatLevelMax = kAttribPointsMax / 5 };
+
+const char* const kAttribNames[kATTRIB_NUM] = {"speed", "accel", "trick", "edging", "spin", "toughness", "stability"};
+const char* const kMotionNames[MS_Num] = {"ground", "air", "wipeout", "static", "railslide", "handplant"};
+const char* const kUberNames[] = {"none", "uber capable", "uber", "uber 2", "uber 3", "super uber capable",
+                                  "super uber", "super uber 2", "super uber 3", "super uber 4", "super uber max",
+                                  "ultra uber (spectral)"};
+
+// ---- the game's state ---------------------------------------------------------------------------------------------
+
+/**
+ * The user's (player 1's) race rider, or 0 outside a race (or free ride) or while it loads: the game module is the
+ * active one, its AI is past GameInit and before Shutdown, and the rider has finished loading.
+ */
+cRider* PlayerRider()
+{
+    if (!SSXApp || !SSXApp->Game || SSXApp->ActiveModule != static_cast<cAppModule*>(SSXApp->Game))
+        return 0;
+    cAI* ai = SSXApp->Game->AI;
+    if (!ai || ai->CurrentAIState <= AIS_GameInit || ai->CurrentAIState >= AIS_Shutdown
+        || ai->NumberOfPlayersAllocated < 1 || !ai->Players[cAI::kHostPlayer])
+        return 0;
+    cRider* rider = ai->Players[cAI::kHostPlayer];
+    if (rider->mLoadStep != cRider::kLoadStepDone || !rider->mRiderHandler)
+        return 0;
+    return rider;
+}
+
+/** The rider's cheat part (cCheatFX is a base of its cRiderHandler). */
+cCheatFX* CheatOf(cRider* rider)
+{
+    return rider->mRiderHandler;
+}
+
+/** The stat interface (cBEStatInterface::instance), or 0 before the back end made it. */
+cBEStatInterface* Stats()
+{
+    return cBEStatInterface_instance;
+}
+
+/** Player 1's character (cBELibrary::playerDB[0].cCharacterID), or -1 when none is chosen yet. */
+int HumanCharacter()
+{
+    int ch = cBELibrary_playerDB[kHuman].cCharacterID;
+    return ch >= 0 && ch < kCharacters ? ch : -1;
+}
+
+/** Profile @p human's working attributes of character @p ch (the stat interface's table), in points. */
+void WorkingStats(cBEStatInterface* s, int human, int ch, int out[kATTRIB_NUM])
+{
+    out[kATTRIB_SPEED] = s->getHumanSpeed(human, ch);
+    out[kATTRIB_ACCEL] = s->getHumanAccel(human, ch);
+    out[kATTRIB_TRICK] = s->getHumanTrick(human, ch);
+    out[kATTRIB_EDGING] = s->getHumanEdging(human, ch);
+    out[kATTRIB_SPIN] = s->getHumanSpin(human, ch);
+    out[kATTRIB_TOUGH] = s->getHumanToughness(human, ch);
+    out[kATTRIB_STAB] = s->getHumanStability(human, ch);
+}
+
+/** "speed 8.0, accel 7.2, ..." (the FE's scale: points x 0.2) of @p points into @p text. */
+void StatsText(const int points[kATTRIB_NUM], char* text, int size)
+{
+    int n = 0;
+    text[0] = 0;
+    for (int i = 0; i < kATTRIB_NUM && n < size; i++)
+        n += snprintf(text + n, size - n, "%s%s %.1f", i ? ", " : "", kAttribNames[i], points[i] * 0.2f);
+}
+
+/**
+ * Sets every attribute of character @p ch of profile @p human to @p points: the profile's statDB (where the lodge's
+ * buyAttribute adds its points; the save holds it) and the stat interface's working table (setHuman*, as its discard
+ * would copy it), the one a race and the FE's Select Character read.
+ */
+void SetStats(cBEStatInterface* s, int human, int ch, int points)
+{
+    tBEStatDB& p = cBELibrary_profileLib[human][ch].statDB;
+    p.cSpeed = p.cAccel = p.cTrick = p.cEdging = p.cSpin = p.cToughness = p.cStability = (signed char)points;
+    s->setHumanSpeed(human, points, ch);
+    s->setHumanAccel(human, points, ch);
+    s->setHumanTrick(human, points, ch);
+    s->setHumanEdging(human, points, ch);
+    s->setHumanSpin(human, points, ch);
+    s->setHumanToughness(human, points, ch);
+    s->setHumanStability(human, points, ch);
+}
+
+/** The race's view of the rider's attributes: the stat interface's per-slot getters and the speed / trick factors. */
+void PrintRaceStats(cRider* rider)
+{
+    cBEStatInterface* s = Stats();
+    int slot = rider->mAIIndex, pts[kATTRIB_NUM];
+    char text[160];
+    pts[kATTRIB_SPEED] = s->getSpeed(slot);
+    pts[kATTRIB_ACCEL] = s->getAccel(slot);
+    pts[kATTRIB_TRICK] = s->getTrick(slot);
+    pts[kATTRIB_EDGING] = s->getEdging(slot);
+    pts[kATTRIB_SPIN] = s->getSpin(slot);
+    pts[kATTRIB_TOUGH] = s->getToughness(slot);
+    pts[kATTRIB_STAB] = s->getStability(slot);
+    StatsText(pts, text, sizeof text);
+    PlatConsolePrint("  race stats (slot %d): %s", slot, text);
+    PlatConsolePrint("  race factors: speed %.3f, trick %.3f, spin %.3f (level / the character's maximum)%s",
+                     s->getSpeedAttrib(slot, rider->mStatsIndex), s->getTrickAttrib(slot, rider->mStatsIndex),
+                     s->getSpinAttrib(slot, rider->mStatsIndex),
+                     rider->mStatsIndex > 0 ? " (this race fixes the level: mStatsIndex)" : "");
+}
+
+// ---- spectral: the cheat code, entered through the game's input path ----------------------------------------------
+
+enum eSpectralJob { kJobNone, kJobOn, kJobOff };
+
+struct sSpectral {
+    int job;                // eSpectralJob
+    int inputs[64];         // the presses still to send (cCheatFX::eCheatInput; -1: jump and handplant together)
+    int numInputs, next;
+    int frames;             // frames since the job started
+    int tries;              // restarts after the code broke (a press of the player's own in between)
+};
+sSpectral gSpectral;
+
+enum { kJumpAndHandplant = -1, kMaxTries = 3, kTimeoutFrames = 1200 };
+
+/** The code's presses: for each of its steps, the boosts it counts, then a jump. */
+void BuildCode()
+{
+    gSpectral.numInputs = gSpectral.next = 0;
+    for (int step = 0; step < tCheatState::kCheatCodeSteps; step++) {
+        for (int b = 0; b < cCheatFX_m_cheatStateEnterCounts[step]; b++)
+            gSpectral.inputs[gSpectral.numInputs++] = cCheatFX::kCheatInput_Boost;
+        gSpectral.inputs[gSpectral.numInputs++] = cCheatFX::kCheatInput_Jump;
+    }
+}
+
+/** The cheat code's state (tCheatState::eCheatState) as a word. */
+const char* CheatStateName(int state)
+{
+    return state == tCheatState::kCheat_On ? "on" : state == tCheatState::kCheat_Failed ? "failed" : "entering";
+}
+
+/** Reports the uber state the cheat left (what the HUD and the renderer read). */
+void PrintUber(cRider* rider)
+{
+    int level = rider->mUberLevel;
+    PlatConsolePrint("  uber level %d (%s), boost bar %.2f, boost mode %d, uber timer %.1f", level,
+                     level >= 0 && level <= eUS_UltraUber ? kUberNames[level] : "?", rider->BoostPowerBar,
+                     rider->mBoostMode, rider->mUberTimer);
+}
+
+/** One frame of the job: sends the next press once cCheatFX::updateState has taken the last one and seen a gap. */
+void SpectralFrame()
+{
+    if (gSpectral.job == kJobNone)
+        return;
+    cRider* rider = PlayerRider();
+    if (!rider) {
+        PlatConsolePrint("spectral: the race ended before the code was in");
+        gSpectral.job = kJobNone;
+        return;
+    }
+    cCheatFX* fx = CheatOf(rider);
+    tCheatState& st = fx->m_cheatState;
+    if (++gSpectral.frames > kTimeoutFrames) {
+        PlatConsolePrint("spectral: no progress in %d frames (paused?): stopped, cheat %s", kTimeoutFrames,
+                         CheatStateName(st.m_state));
+        gSpectral.job = kJobNone;
+        return;
+    }
+    // updateState (once per AI tick) takes the pending input and sets the held bit 0; a tick with no input clears it.
+    if (fx->getInput() != 0 || (st.m_misc & 1))
+        return;
+    if (gSpectral.job == kJobOn && st.m_state == tCheatState::kCheat_Failed) {
+        if (++gSpectral.tries > kMaxTries) {
+            PlatConsolePrint("spectral: the code kept breaking (the rider's own boost / jump presses): gave up");
+            gSpectral.job = kJobNone;
+            return;
+        }
+        fx->resetStates();
+        BuildCode();
+        return;
+    }
+    if (gSpectral.next < gSpectral.numInputs) {
+        int input = gSpectral.inputs[gSpectral.next++];
+        if (input == kJumpAndHandplant) {
+            fx->setCheatInput(cCheatFX::kCheatInput_Jump);
+            fx->setCheatInput(cCheatFX::kCheatInput_Handplant);
+        } else {
+            fx->setCheatInput(input);
+        }
+        return;
+    }
+    if (gSpectral.job == kJobOn && st.m_state == tCheatState::kCheat_On) {
+        PlatConsolePrint("spectral: on (the code took %d frames%s): the rider glows, unlimited boost", gSpectral.frames,
+                         gSpectral.tries ? ", after a restart" : "");
+        PrintUber(rider);
+    } else if (gSpectral.job == kJobOff && st.m_state != tCheatState::kCheat_On) {
+        PlatConsolePrint("spectral: off (%d frames)", gSpectral.frames);
+        PrintUber(rider);
+    } else if (gSpectral.frames < kTimeoutFrames && gSpectral.job == kJobOff) {
+        return;                 // cCheatFX_m_resetStates counts down over the next updates
+    } else {
+        PlatConsolePrint("spectral: the code went in but the cheat is %s", CheatStateName(st.m_state));
+    }
+    gSpectral.job = kJobNone;
+}
+
+// ---- the commands ---------------------------------------------------------------------------------------------------
+
+/** `rider`: the race rider's position, speed, motion, uber state, cheat code and the race's view of its stats. */
+void CmdRider(int argc, char** argv)
+{
+    (void)argc, (void)argv;
+    cRider* rider = PlayerRider();
+    if (!rider) {
+        PlatConsolePrint("rider: no race running (the stats command shows the FE's)");
+        return;
+    }
+    const t4Vector& p = rider->mPosition;
+    const t4Vector& v = rider->mVelocity;
+    int ms = rider->getMotionState();
+    PlatConsolePrint("rider: slot %d, position (%.0f, %.0f, %.0f), speed %.0f, motion %s, control state %d",
+                     rider->mAIIndex, p.x, p.y, p.z, __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z),
+                     ms >= 0 && ms < MS_Num ? kMotionNames[ms] : "?", rider->getControlState());
+    PrintUber(rider);
+    const tCheatState& st = CheatOf(rider)->m_cheatState;
+    PlatConsolePrint("  cheat code: %s (step %d, count %d)", CheatStateName(st.m_state), st.m_index, st.m_count);
+    if (Stats())
+        PrintRaceStats(rider);
+}
+
+/** `stats [level]`: player 1's character's attributes; with a level 1-11, every attribute set to it first. */
+void CmdStats(int argc, char** argv)
+{
+    cBEStatInterface* s = Stats();
+    int ch = HumanCharacter(), pts[kATTRIB_NUM];
+    char text[160];
+    if (!s || ch < 0) {
+        PlatConsolePrint("stats: no character chosen yet");
+        return;
+    }
+    if (argc > 1) {
+        int level = 0;
+        for (const char* d = argv[1]; *d >= '0' && *d <= '9' && level < 100; d++)
+            level = level * 10 + (*d - '0');
+        if (level < 1 || level > kStatLevelMax) {
+            PlatConsolePrint("stats: the level is 1 to %d", kStatLevelMax);
+            return;
+        }
+        SetStats(s, kHuman, ch, level * 5);
+        PlatConsolePrint("stats: character %d: every attribute %d.0 (the saved profile changed too)", ch, level);
+    }
+    WorkingStats(s, kHuman, ch, pts);
+    StatsText(pts, text, sizeof text);
+    PlatConsolePrint("stats: character %d: %s", ch, text);
+    if (cRider* rider = PlayerRider())
+        PrintRaceStats(rider);
+}
+
+/** `maxstats [all]`: every attribute at kAttribPointsMax (11.0), player 1's character or every character. */
+void CmdMaxStats(int argc, char** argv)
+{
+    cBEStatInterface* s = Stats();
+    int all = argc > 1 && !strcmp(argv[1], "all");
+    int ch = HumanCharacter(), pts[kATTRIB_NUM];
+    char text[160];
+    if (argc > 1 && !all) {
+        PlatConsolePrint("maxstats: the only argument is 'all'");
+        return;
+    }
+    if (!s || (!all && ch < 0)) {
+        PlatConsolePrint("maxstats: no character chosen yet (pick one, or 'maxstats all')");
+        return;
+    }
+    for (int c = all ? 0 : ch; c < (all ? kCharacters : ch + 1); c++)
+        SetStats(s, kHuman, c, kAttribPointsMax);
+    if (all) {
+        PlatConsolePrint("maxstats: all %d characters: every attribute %d.0", kCharacters, kStatLevelMax);
+    } else {
+        WorkingStats(s, kHuman, ch, pts);
+        StatsText(pts, text, sizeof text);
+        PlatConsolePrint("maxstats: character %d: %s", ch, text);
+    }
+    PlatConsolePrint("  this changes the saved profile: it persists if you save");
+    if (cRider* rider = PlayerRider()) {
+        PlatConsolePrint("  the race reads them live: in effect now");
+        PrintRaceStats(rider);
+    }
+}
+
+/** `spectral [on|off]`: starts entering the cheat code (or its way out); SpectralFrame does the presses. */
+void CmdSpectral(int argc, char** argv)
+{
+    int off = argc > 1 && !strcmp(argv[1], "off");
+    if (argc > 1 && !off && strcmp(argv[1], "on")) {
+        PlatConsolePrint("spectral: on or off");
+        return;
+    }
+    cRider* rider = PlayerRider();
+    if (!rider) {
+        PlatConsolePrint("spectral: needs a race (the cheat code is entered while riding)");
+        return;
+    }
+    cCheatFX* fx = CheatOf(rider);
+    int on = fx->m_cheatState.m_state == tCheatState::kCheat_On;
+    if (gSpectral.job != kJobNone) {
+        PlatConsolePrint("spectral: busy (the last one is still going in)");
+        return;
+    }
+    if (on != off) {
+        PlatConsolePrint("spectral: already %s", on ? "on" : "off");
+        PrintUber(rider);
+        return;
+    }
+    memset(&gSpectral, 0, sizeof gSpectral);
+    if (off) {
+        gSpectral.job = kJobOff;            // the code's own way out: a jump and a handplant together
+        gSpectral.inputs[0] = kJumpAndHandplant;
+        gSpectral.numInputs = 1;
+        PlatConsolePrint("spectral: off: sending jump + handplant");
+        return;
+    }
+    fx->resetStates();                      // from the start of the code, whatever the player pressed before
+    BuildCode();
+    gSpectral.job = kJobOn;
+    PlatConsolePrint("spectral: entering the cheat code (%d presses: about %d frames)", gSpectral.numInputs,
+                     gSpectral.numInputs * 2);
+}
+
+} // namespace
+
+const sPlatConsoleCommand kPlatGameCommands[] = {
+    {"rider", "", "the race rider: position, speed, motion, uber state, cheat code, stats", CmdRider},
+    {"stats", "[level]", "player 1's character's attributes; with 1-11, sets all seven to it", CmdStats},
+    {"maxstats", "[all]", "every attribute 11.0 for player 1's character ('all': every character)", CmdMaxStats},
+    {"spectral", "[on|off]", "the cheat code's ultra uber (glowing rider, unlimited boost), in a race", CmdSpectral},
+};
+const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
+
+void PlatCheatsFrame(void)
+{
+    SpectralFrame();
+}

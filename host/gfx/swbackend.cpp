@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "swbackend.h"
+#include "console.h"
 #include "framedump.h"
 
 cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
@@ -139,6 +140,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
             }
         }
     }
+    GfxConsoleDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // the dev console (C1)
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%06d.png", mDir, list.mFrame);
     if (!GfxWritePng(path, kGfxScreenWidth, kGfxScreenHeight, mFrame, kGfxScreenWidth * 4, 1))
