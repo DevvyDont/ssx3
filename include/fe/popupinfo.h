@@ -164,7 +164,7 @@ struct cPopupInfo {
     void setPopupConfirmation1(int index, const unsigned short* value, int extra)
         __asm__("cPopupInfo_setPopupConfirmation1");
     void setPopupConfirmation2(int index, int value, int extra) __asm__("cPopupInfo_setPopupConfirmation2");
-    void setPopupConfirmation3(int i, void* src) __asm__("cPopupInfo_setPopupConfirmation3");
+    void setPopupConfirmation3(int i, const tConfirmElement* src) __asm__("cPopupInfo_setPopupConfirmation3");
     void setPopupMessage(int message) __asm__("cPopupInfo_setPopupMessage");
     void setPopupMessage1(int message) __asm__("cPopupInfo_setPopupMessage1");
     void setPopupMessage2(int messageId) __asm__("cPopupInfo_setPopupMessage2");

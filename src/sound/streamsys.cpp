@@ -2108,44 +2108,15 @@ extern "C" void SNDSYS_leavecritical();
 extern "C" int SNDBANK_play(int a, int b, void* desc);
 extern "C" int SNDMIDI_play(void* desc, int a, int b, int c);
 
-struct sSndDesc_C220 {
-    char c[0x18];
-};
-
-// The play options as RestartSound reads them: member names cSndPlayOpts' (sound/bankmonitor.h); a view because
-// it stores every array level as an int word.
-struct sSndPlayOpts_C220 {
-    char* vbase;                // 0x00
-    sSndDesc_C220 mDefault;     // 0x04
-    volatile int mInst;         // 0x1C
-    sSndDesc_C220* mCurrent;    // 0x20
-    int mPosition[4];           // 0x24
-    int* mPosStatic;            // 0x34
-    int* mBaseVol;              // 0x38
-    int* mVolControl;           // 0x3C
-    char mCallback[4][8];       // 0x40
-    int* mPtr;                  // 0x60
-    int* mViewport;             // 0x64
-    int* mVanish;               // 0x68
-    int* mRadius;               // 0x6C
-    cDelayOpts* mDelay;         // 0x70
-    int* mExternalVol;          // 0x74
-    int* mMapToMaxVol;          // 0x78
-    int* mCloseOnEnd;           // 0x7C
-    int* mTwoPlayerPan;         // 0x80
-    int* mTwoPlayerSide;        // 0x84
-};
 
 #define C220_MIN(a, b) ((a) < (b) ? (a) : (b))
 #define C220_MAX(a, b) ((a) < (b) ? (b) : (a))
 
-// PORT: the unit declares cBankMonitorInstance_RestartSound(void*) later; the real function also takes the play options
-extern "C" void cBankMonitorInstance_RestartSound_impl(void* self, sSndPlayOpts_C220* opts) __asm__("cBankMonitorInstance_RestartSound");
 
 /**
  * Restarts an instance's bank or MIDI sound with fresh play options.
  *
- * Instance fields by On Tour's names (no header here): sets mActive (+8) to 1 and mFading (+0x54) to 0. For a bank
+ * Sets mActive (+8) to 1 and mFading (+0x54) to 0. For a bank
  * sound (type 1) or MIDI sound (type 2) it pushes a play-option level on @p opts (mInst + 1): copies mDefault into
  * mCurrent[mInst] and resets that level's options (no position, not static, no callback, pointer, viewport, vanish and
  * radius 0, mDelay {100, 0, 90, 50}, external volume and two-player options off, mMapToMaxVol 127, mCloseOnEnd 1), sets
@@ -2154,22 +2125,26 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* self, sSndPlayOpts_
  * (mHandle, +4): SNDBANK_play(+0xC, +0x10, options) or SNDMIDI_play(options, +0xC, +0x10, -1). Finally pops the level.
  * Streams (type 3) are left alone. cBankMonitorInstance_CheckActive calls it when a silent sound comes back in range.
  *
+ * @param self  the instance to restart
  * @param opts  the cBankMonitor whose play-option stack (mDefault, mInst, mCurrent, ...) is used
  */
-extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts_C220* opts)
+extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cBankMonitor* opts)
 {
-    cBankMonitorInstance* self = (cBankMonitorInstance*)vself;
     self->mActive = 1;
     self->mFading = 0;
-    switch (*(int*)self) {
+    switch (self->mMonitorType) {
     case MONITOR_BANK:
         opts->mInst++;
         opts->mCurrent[opts->mInst] = opts->mDefault;
         opts->mPosition[opts->mInst] = 0;
         opts->mPosStatic[opts->mInst] = 0;
-        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].c[0];
+        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].vol;
         opts->mVolControl[opts->mInst] = 0;
+#if RETAIL_VTABLES
         memset((char*)opts + opts->mInst * 8 + 0x40, 0, 8);
+#else
+        memset(&opts->mCallback[opts->mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
         opts->mPtr[opts->mInst] = 0;
         opts->mViewport[opts->mInst] = 0;
         opts->mVanish[opts->mInst] = 0;
@@ -2183,9 +2158,9 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts
         opts->mTwoPlayerSide[opts->mInst] = 0;
         opts->mMapToMaxVol[opts->mInst] = 127;
         opts->mCloseOnEnd[opts->mInst] = 1;
-        opts->mVolControl[opts->mInst] = (int)self->mVolControl;
+        opts->mVolControl[opts->mInst] = self->mVolControl;
         opts->mBaseVol[opts->mInst] = 0;
-        opts->mCurrent[opts->mInst].c[0] = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
+        opts->mCurrent[opts->mInst].vol = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
         SNDSYS_entercritical();
         self->mHandle = SNDBANK_play(self->mRestartInfo.bank.mBank, self->mRestartInfo.bank.mPatch,
                                      &opts->mCurrent[opts->mInst]);
@@ -2197,9 +2172,13 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts
         opts->mCurrent[opts->mInst] = opts->mDefault;
         opts->mPosition[opts->mInst] = 0;
         opts->mPosStatic[opts->mInst] = 0;
-        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].c[0];
+        opts->mBaseVol[opts->mInst] = opts->mCurrent[opts->mInst].vol;
         opts->mVolControl[opts->mInst] = 0;
+#if RETAIL_VTABLES
         memset((char*)opts + opts->mInst * 8 + 0x40, 0, 8);
+#else
+        memset(&opts->mCallback[opts->mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
         opts->mPtr[opts->mInst] = 0;
         opts->mViewport[opts->mInst] = 0;
         opts->mVanish[opts->mInst] = 0;
@@ -2213,9 +2192,9 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts
         opts->mTwoPlayerSide[opts->mInst] = 0;
         opts->mMapToMaxVol[opts->mInst] = 127;
         opts->mCloseOnEnd[opts->mInst] = 1;
-        opts->mVolControl[opts->mInst] = (int)self->mVolControl;
+        opts->mVolControl[opts->mInst] = self->mVolControl;
         opts->mBaseVol[opts->mInst] = 0;
-        opts->mCurrent[opts->mInst].c[0] = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
+        opts->mCurrent[opts->mInst].vol = C220_MAX(C220_MIN(opts->mBaseVol[opts->mInst], 127), 0);
         SNDSYS_entercritical();
         self->mHandle = SNDMIDI_play(&opts->mCurrent[opts->mInst], self->mRestartInfo.bank.mBank,
                                      self->mRestartInfo.bank.mPatch, -1);
@@ -2232,7 +2211,7 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_CheckActive);
 #ifdef SKIP_ASM
 extern "C" void cBankMonitorInstance_StopSound(cBankMonitorInstance*);
-extern "C" void cBankMonitorInstance_RestartSound(void* self, cBankMonitor* monitor);
+extern "C" void cBankMonitorInstance_RestartSound(cBankMonitorInstance* self, cBankMonitor* monitor);
 
 /**
  * Starts or stops an instance's sound as it crosses its audible distance.

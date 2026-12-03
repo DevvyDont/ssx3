@@ -5260,7 +5260,7 @@ void cFEStateNet::buildErrorPopup(void** popup, void* owner, online_ErrorEvent* 
         break;
     case kLobbyErr_down: // 'down'
         {
-            cBXString str(*(cBXString*)((char*)data + 0xC));
+            cBXString str(static_cast<online_ServerDownEvent*>(data)->mText);
             int pos;
             while ((pos = str.find('\n', 0)) != -1) {
                 int next = pos + 1;
@@ -5752,7 +5752,12 @@ void cFEStateNet::refreshUserPopup(const char* playerName, int fiveOptions)
                     return;
                 }
             }
+#if RETAIL_VTABLES
+            // the inline getMode reads the mode byte (lbu 0x1D); the bit-field read is one instruction longer
             if ((*(unsigned char*)((char*)popup + 0x1D) & 0x3F) < 6) {
+#else
+            if (popup->mAttrBits.mMode < 6) {
+#endif /* RETAIL_VTABLES */
                 fillUserPopup(mpPopup, playerName, fiveOptions, cScreenPopup_getCurrentlySelected(popup));
             }
         }
@@ -5872,7 +5877,7 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
         }
         n++;
     } else if (stateB != 0 && (stateA != 0 || BuddyMan_hasChallengeFrom(GetSession_001AB478(), name))) {
-        *(int*)sub = 4;
+        sub->meType = ePopupType_4Option;
         sub->clearPopupConfirmation(n);
         if (BuddyMan_hasChallengeFrom(GetSession_001AB478(), name)) {
             sub->setPopupOptionNames2(n, GetHashValue32(str_kT_TITLEChallengeReceived));
@@ -5882,7 +5887,7 @@ void cFEStateNet::fillUserPopup(cScreenPopup* popup, const char* namePtr, int fi
         n++;
         sub->miMiscData = 2059;
     } else {
-        *(int*)sub = 3;
+        sub->meType = ePopupType_3Option;
         sub->miMiscData = 2060;
     }
     if (BuddyMan_hasMessageFrom(GetSession_001AB478(), namePtr)) {
@@ -12461,7 +12466,7 @@ void cFEStateNetConfig::showCardErrorPopup(int popupId, int cardError, int cardS
         popup->info.mtMessage.eType = 3;
         break;
     }
-    *(int*)sub = 2;
+    sub->meType = ePopupType_2Option;
     sub->setPopupOptionNames2(0, GetHashValue32(str_kT_MEMOVRetry));
     if (flag == 0) {
         sub->setPopupOptionNames2(1, GetHashValue32(str_kT_CMNContinue));
@@ -21050,7 +21055,7 @@ void cFEStateLogin::onWidgetEvent(cUIThing* popup, unsigned int kind)
             newPopup->info.mtMessage.ui = GetHashValue32(title);
             newPopup->info.mtMessage.eType = 3;
         }
-        *(int*)sub = 2;
+        sub->meType = ePopupType_2Option;
         sub->setPopupOptionNames2(0, GetHashValue32(str_kT_CMNYes));
         sub->setPopupOptionNames2(1, GetHashValue32(str_kT_CMNNo));
         sub->miDefaultOption = 1;
@@ -25134,16 +25139,6 @@ void cPopupInfo::setPopupConfirmation(int i, const char* value, int extra)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupConfirmation1);
 #ifdef SKIP_ASM
-struct cFEAsyncReq {
-    int mState; // 0x0
-    int mValue; // 0x4
-    int mExtra; // 0x8
-};
-
-struct cFEAsyncReqs {
-    char pad_0x00[0x54];
-    cFEAsyncReq mReqs[1]; // 0x54
-};
 
 /**
  * Asks for a confirmation on popup option @p index with a unicode prompt: mtConfirmation[index] = {1, value, extra}.
@@ -25191,10 +25186,9 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupConfirmation2);
  */
 void cPopupInfo::setPopupConfirmation2(int index, int value, int extra)
 {
-    cFEAsyncReqs* reqs = (cFEAsyncReqs*)this;
-    reqs->mReqs[index].mValue = value;
-    reqs->mReqs[index].mState = 3;
-    reqs->mReqs[index].mExtra = extra;
+    mtConfirmation[index].ui = value;
+    mtConfirmation[index].eType = ePopupStringType_ID;
+    mtConfirmation[index].iDefaultOption = extra;
 }
 #endif
 
@@ -25210,10 +25204,9 @@ INCLUDE_ASM("fe/feasyncfile", cPopupInfo_setPopupConfirmation3);
  * @param i  the option, 0..4
  * @param src  the tConfirmElement to copy
  */
-void cPopupInfo::setPopupConfirmation3(int i, void* src)
+void cPopupInfo::setPopupConfirmation3(int i, const tConfirmElement* src)
 {
-    cFEAsyncReqs* reqs = (cFEAsyncReqs*)this;
-    reqs->mReqs[i] = *(cFEAsyncReq*)src;
+    mtConfirmation[i] = *src;
 }
 #endif
 
