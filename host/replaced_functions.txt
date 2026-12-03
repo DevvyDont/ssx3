@@ -4,4 +4,11 @@
 # SYMBOL                MODULE      REASON
 SNDPLATFORM_init        plat/audio  the snd platform layer starts SNDDRV on the IOP (SIF RPC, IOP heap, SPU2)
 SNDPLATFORM_restore     plat/audio  undoes SNDPLATFORM_init's IOP setup: nothing to undo with the null driver
-SNDPLATFORM_packetplay  plat/audio  starts a packet stream's voices on the EE mixer that SNDPLATFORM_init creates: null driver
+SNDPLATFORM_packetplay  plat/audio  starts a packet stream's voices on the EE mixer SNDPLATFORM_init creates (null driver)
+RCMP_AV_PLAYER_Init           plat/movie  EA's PS2 AV player (On Tour: PspAvPlayer) opens the MPC streams: null movie
+RCMP_AV_PLAYER_GetFirstFrame  plat/movie  creates the decoder over the Sony codec (libmpeg / IPU): null movie, no frame
+RCMP_AV_PLAYER_GetFrame       plat/movie  decodes up to a frame on the Sony codec: null movie, no frame
+RCMP_AV_PLAYER_IsTimeForDecode plat/movie paces frames by the audio clock: null movie, never due
+RCMP_AV_PLAYER_SetSpeed       plat/movie  sets the AV clock's and SNDSTRM's rate: null movie, neither exists
+RCMP_AV_PLAYER__AV_PLAYER     plat/movie  destroys the decoder, audio, clock and STREAMs: null movie, frees the player
+SSX_VD_create                 plat/movie  the PS2 video driver (GS texture tiles; On Tour: SSX_VD_PSP_ONE_TEXTURE): null
