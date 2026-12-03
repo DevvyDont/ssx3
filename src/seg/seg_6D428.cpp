@@ -34,34 +34,34 @@ extern "C" void readTrigger(int cursor, char **trigger, int cookie) {
 //100%
 INCLUDE_ASM("seg/seg_6D428", readVolume);
 #ifdef SKIP_ASM
-extern "C" int get_camvolume();
+extern "C" int get_camvolume(void* reader, void** out);
 
 /**
- * Reads a camera trigger volume as one step of readTrigger().
+ * Reads a camera trigger volume as one step of readTrigger() (get_camvolume()).
  *
- * Declared without parameters: the caller's arguments reach get_camvolume() unchanged in their registers.
- *
+ * @param reader  pointer to the stream's read cursor
+ * @param out  receives the new volume
  * @return 0 on success, or error code 4 when get_camvolume() fails
  */
-extern "C" int readVolume(void) {
-    return (get_camvolume() != 0) ? 0 : 4;
+extern "C" int readVolume(void* reader, void** out) {
+    return (get_camvolume(reader, out) != 0) ? 0 : 4;
 }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_6D428", readBoundObj);
 #ifdef SKIP_ASM
-extern "C" int get_camboundobj();
+extern "C" int get_camboundobj(void* reader, void** out);
 
 /**
- * Reads a camera bound object as one step of readAction().
+ * Reads a camera bound object as one step of readAction() (get_camboundobj()).
  *
- * Declared without parameters: the caller's arguments reach get_camboundobj() unchanged in their registers.
- *
+ * @param reader  pointer to the stream's read cursor
+ * @param out  receives the new bounding object
  * @return 0 on success, or error code 5 when get_camboundobj() fails
  */
-extern "C" int readBoundObj(void) {
-    return (get_camboundobj() != 0) ? 0 : 5;
+extern "C" int readBoundObj(void* reader, void** out) {
+    return (get_camboundobj(reader, out) != 0) ? 0 : 5;
 }
 #endif
 

@@ -19,14 +19,12 @@
 //100%
 INCLUDE_ASM("seg/seg_14B10", cAI_setAIState);
 #ifdef SKIP_ASM
-extern "C" void cAI_forceAIState(void *);
-
 /**
  * Changes the AI state when the requested one differs from the current one.
  *
  * Saves CurrentAIState and CurrentAIStateHandler as the previous state and handler, then calls
- * cAI_forceAIState(), which receives @p state unchanged in its second argument register and installs the new
- * state's id, handler and name. Asking for the current state does nothing.
+ * cAI_forceAIState(), which installs the new state's id, handler and name. Asking for the current state does
+ * nothing.
  *
  * @param state  the new AI state (tAIState)
  */
@@ -36,7 +34,7 @@ void cAI::setAIState(int state)
     if (state != old) {
         PreviousAIState = old;
         PreviousAIStateHandler = CurrentAIStateHandler;
-        cAI_forceAIState(this);
+        forceAIState(state);
     }
 }
 #endif

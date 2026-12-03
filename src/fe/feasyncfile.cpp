@@ -4377,20 +4377,17 @@ void cFEStateNet::onChallengeLostPopupEvent(cUIState* popup, int event)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNet_onWaitPlayerPopupEvent);
 #ifdef SKIP_ASM
-extern "C" void cFEStateNet_handleDefaultPopupEvent(void* self, int a1, int a2, int a3);
-
 /**
  * Handles popup id 2102 (the "waiting for player" popup): ignores OK and back, passes other events on.
  *
- * kONSCREENPOPUPOPTION0 and kONSCREENPOPUPPREV are dropped so the player cannot dismiss it; others go to cFEStateNet_handleDefaultPopupEvent
- * (the extra @p extra rides along).
+ * kONSCREENPOPUPOPTION0 and kONSCREENPOPUPPREV are dropped so the player cannot dismiss it; others go to
+ * cFEStateNet_handleDefaultPopupEvent.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPCREATE
  *               shown, kONPOPUPDESTROY gone)
- * @param extra  unused, passed on
  */
-void cFEStateNet::onWaitPlayerPopupEvent(int popup, int event, int extra)
+void cFEStateNet::onWaitPlayerPopupEvent(cUIState* popup, int event)
 {
     switch (event) {
     case cUIState::kONSCREENPOPUPOPTION0:
@@ -4398,7 +4395,7 @@ void cFEStateNet::onWaitPlayerPopupEvent(int popup, int event, int extra)
     case cUIState::kONSCREENPOPUPPREV:
         break;
     default:
-        cFEStateNet_handleDefaultPopupEvent(this, popup, event, extra);
+        handleDefaultPopupEvent(popup, event);
         break;
     }
 }
@@ -4503,8 +4500,6 @@ extern "C" void cFEStateNet_onAccountMemPopupEvent(cFEStateNet* self, cUIState* 
 extern "C" void cFEStateNet_onMessengerPopupEvent(cFEStateNet* self, cUIState* a1, int a2);
 extern "C" void cFEStateNet_onNestedChallengePopupEvent(cFEStateNet* self, cUIState* a1, unsigned int kind);
 extern "C" void cFEStateNet_onChallengeLostPopupEvent(cFEStateNet* self, cUIState* a1, int a2);
-// PORT: cFEStateNet_onWaitPlayerPopupEvent takes a 4th arg; this caller leaves $a3 untouched.
-void cFEStateNet_onWaitPlayerPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_onWaitPlayerPopupEvent");
 extern "C" void cFEStateNet_onDisconnectedPopupEvent(cFEStateNet* self, cUIState* a1, int a2);
 extern "C" void cFEStateNet_onNetInterruptedPopupEvent(cFEStateNet* self, cUIState* a1, int a2);
 void cFEStateNet_handleDefaultPopupEvent_3(void* self, cUIState* a1, int a2) __asm__("cFEStateNet_handleDefaultPopupEvent");
@@ -4540,7 +4535,7 @@ void cFEStateNet::onPopupEvent(cUIState* popup, unsigned int event)
         this->onChallengeLostPopupEvent(popup, event);
         break;
     case 2102:
-        cFEStateNet_onWaitPlayerPopupEvent_3(this, popup, event);
+        this->onWaitPlayerPopupEvent(popup, event);
         break;
     case 2109:
         this->onDisconnectedPopupEvent(popup, event);
@@ -19373,8 +19368,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onNetEvent);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void* cBXString_operatorE1(void* self, const char* str);
 extern "C" void cFEStateNet_pushState(void* self, void* obj);
-// PORT: cFEStateLobbyMenu_redrawPlayerList is defined as (self) in this unit, but this caller passes a second arg.
-void cFEStateLobbyMenu_redrawPlayerList_BD738(void* self, int a1) __asm__("cFEStateLobbyMenu_redrawPlayerList");
 extern "C" const char* cUIListBox_getCurrentAsciiText(void* a);
 extern "C" void cFEStateLobbyMenu_rebuildChannelLists(cFEStateLobbyMenu* self);
 struct sFEObj_001B1F88;
@@ -19398,7 +19391,7 @@ int cFEStateLobbyMenu::onNetEvent(int msgId, void* data)
 {
     switch (msgId) {
     case 0xE0:
-        cFEStateLobbyMenu_redrawPlayerList_BD738(((char*)this), miRoomId);
+        redrawPlayerList(miRoomId);
         break;
     case kNetEvent_RoomListUpdate: {
         int n = mpMenuRoomMenus->mpSelected->mMiscData;
@@ -19608,8 +19601,6 @@ void cFEStateLobbyMenu::handleCreateRoomError(void* msgPtr)
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_onWidgetMenu);
 #ifdef SKIP_ASM
 extern "C" void cFEStateLobbyMenu_selectChannelRoom(cFEStateLobbyMenu* self, cUIThing* id);
-// PORT: cFEStateLobbyMenu_redrawPlayerList is defined as (self) in this unit, but this caller passes a second arg.
-void cFEStateLobbyMenu_redrawPlayerList_2(void* self, int a1) __asm__("cFEStateLobbyMenu_redrawPlayerList");
 
 /**
  * Handles the lobby's menu events: a channel change in MenuRoomMenus and scrolling in MenuPlayers.
@@ -19636,7 +19627,7 @@ int cFEStateLobbyMenu::onWidgetMenu(cUIMenu* obj, unsigned int msg, unsigned int
     if (((void*)obj) == (void*)mpMenuPlayers) {
         if (msg == cUIMenu::kSCROLLUPDATE) {
             miFirstPlayer = index;
-            cFEStateLobbyMenu_redrawPlayerList_2(this, miRoomId);
+            redrawPlayerList(miRoomId);
             return 257;
         }
     }
@@ -19985,8 +19976,6 @@ struct cUIText;
 extern "C" int cUIListBox_getCurrentEntryData(void* a);
 extern "C" int LobbyMan_isRoomLocked(void* self, int idx);
 extern "C" void LobbyMan_peekRoom(void* self, int idx);
-// PORT: cFEStateLobbyMenu_redrawPlayerList is defined as (self) in this unit, but this caller passes a second arg.
-void cFEStateLobbyMenu_redrawPlayerList_2(void* self, int a1) __asm__("cFEStateLobbyMenu_redrawPlayerList");
 extern "C" void sprintf1(void* str, const unsigned short* fmt, char* buf);
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 extern char str_kT_231PlayersInRoom[];
@@ -20021,7 +20010,7 @@ void cFEStateLobbyMenu::selectChannelRoom(cUIThing* id)
     if (sel != -1) {
         miRoomId = sel;
         miFirstPlayer = 0;
-        cFEStateLobbyMenu_redrawPlayerList_2(this, sel);
+        redrawPlayerList(sel);
         LobbyMan_peekRoom(LobbyMan_mLobbyMan, sel);
     } else {
         char buf[80];
@@ -20035,7 +20024,7 @@ void cFEStateLobbyMenu::selectChannelRoom(cUIThing* id)
         sprintf1(buf, feLocale->getStringByHash(GetHashValue32(str_kT_231PlayersInRoom)), 0);
 #endif /* RETAIL_VTABLES */
         cUIText_setUnicodeString(mpText3InRoom, buf);
-        cFEStateLobbyMenu_redrawPlayerList_2(this, -1);
+        redrawPlayerList(-1);
         LobbyMan_peekRoom(LobbyMan_mLobbyMan, -1);
     }
 }
@@ -20044,18 +20033,15 @@ void cFEStateLobbyMenu::selectChannelRoom(cUIThing* id)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateLobbyMenu_redrawPlayerList);
 #ifdef SKIP_ASM
-extern "C" void cFEStateLobbyMenu_fillPlayerRows(void*);
-extern "C" void cFEStateLobbyMenu_updatePlayerScrollArrows(cFEStateLobbyMenu*);
-
 /**
- * Redraws the lobby's player list and its scroll arrows: cFEStateLobbyMenu_fillPlayerRows then cFEStateLobbyMenu_updatePlayerScrollArrows.
+ * Redraws the lobby's player list and its scroll arrows: cFEStateLobbyMenu_fillPlayerRows then
+ * cFEStateLobbyMenu_updatePlayerScrollArrows.
  *
- * Callers pass a room index as a second argument, which reaches cFEStateLobbyMenu_fillPlayerRows untouched in a1 (it takes (self, room));
- * the C declaration has only self.
+ * @param room  the room index, or -1 for none
  */
-void cFEStateLobbyMenu::redrawPlayerList()
+void cFEStateLobbyMenu::redrawPlayerList(int room)
 {
-    cFEStateLobbyMenu_fillPlayerRows(this);
+    fillPlayerRows(room);
     updatePlayerScrollArrows();
 }
 #endif
@@ -20089,8 +20075,6 @@ static inline unsigned short* Loc1BE540(char* name)
 #endif /* RETAIL_VTABLES */
 }
 
-// PORT: the unit declares cFEStateLobbyMenu_fillPlayerRows(void*); the body takes (self, page) (cFEStateLobbyMenu_redrawPlayerList passes its a1 through)
-extern "C" void cFEStateLobbyMenu_fillPlayerRows_2(cFEStateLobbyMenu* self, int page) __asm__("cFEStateLobbyMenu_fillPlayerRows");
 
 /**
  * Fills the ten player rows of the lobby with the players of the selected room, from miFirstPlayer on.

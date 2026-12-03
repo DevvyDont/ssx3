@@ -249,7 +249,7 @@ public:
     virtual const tTVDisplayFormat* GetTVDisplayFormat() = 0;                                            // slot 42: [R] cPS2GraphicsMan_GetTVDisplayFormat__FPv; parameters [O]
     virtual t4Matrix GetNetMatrix() = 0;                                                                 // slot 43: [R] cPS2GraphicsMan_GetNetMatrix; returns t4Matrix by value (retail passes a result pointer first)
     virtual void InitTextures(int memtype) = 0;                                                          // slot 44: [R] cPS2GraphicsMan_InitTextures
-    virtual void SetTextureMemType() = 0;                                                                // slot 45: [R] cPS2GraphicsMan_SetTextureMemType
+    virtual void SetTextureMemType(int memType) = 0;  // slot 45: [R] cPS2GraphicsMan_SetTextureMemType
     virtual int AddTexture(const SHAPE* pShp, const char* sName, int lockType, int bCopyMem, int iBindId) = 0; // slot 46: [R] cPS2GraphicsMan_AddTexture
     virtual int AddTexture1(const char* pData, const char* sName, unsigned int uiWidth, unsigned int uiHeight, unsigned int uiMipmap, int texelType, int clutType, const char* pClut, int lockType, int bCopyMem, int iBindId) = 0; // slot 47: [R] cPS2GraphicsMan_AddTexture1
     virtual void SetNewTextureData(int iTexId, const SHAPE* pShp, int bCopyMem) = 0;                     // slot 48: [R] cPS2GraphicsMan_SetNewTextureData

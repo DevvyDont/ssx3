@@ -1606,7 +1606,6 @@ void cOVState_PRIVATEMESSAGE::onPopupEvent(cUIState* pPopup, unsigned int Event)
 INCLUDE_ASM("fe/ovstatetrophy", cOVState_PRIVATEMESSAGE_onWidgetEvent);
 #ifdef SKIP_ASM
 extern char str_empty_e[];
-extern "C" void cOVState_onWidgetEvent(void* self);
 extern "C" void cGameComm_sendChat(cGameComm* a, char* name);
 // PORT: cUIStateStack_pop returns the last node it touched; bound with its value return.
 void* cUIStateStack_pop_r(void* list, int a1) __asm__("cUIStateStack_pop");
@@ -1622,7 +1621,7 @@ extern "C" int strlen(const char* s);
  * is not empty (cGameComm_sendChat on cGameComm_mGameComm) and appends it as our own line. Other events go to
  * cOVState_onWidgetEvent. kONKEYBOARDEND reads mpKeyboard without checking that one is open.
  *
- * @param pWidget  the widget (not read)
+ * @param pWidget  the widget (passed on to cOVState_onWidgetEvent)
  * @param Event  the event id
  */
 void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
@@ -1656,7 +1655,7 @@ void cOVState_PRIVATEMESSAGE::onWidgetEvent(cUIThing* pWidget, unsigned int Even
         break;
     }
     default:
-        cOVState_onWidgetEvent(this);
+        cOVState::onWidgetEvent(pWidget, Event);
         break;
     }
 }

@@ -895,6 +895,7 @@ struct cExpandMenuItem : cMenuItem {
 
     // Methods bound to their retail symbols by asm labels.
     void addItem(cMenuItem* item, int index) __asm__("cExpandMenuItem_addItem__FPvT0");
+    void remItem(int index) __asm__("cExpandMenuItem_remItem");
     void remAllItems() __asm__("cExpandMenuItem_remAllItems");
     void setTitle(cMenuItem* item) __asm__("cExpandMenuItem_setTitle");
 };

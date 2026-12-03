@@ -332,19 +332,17 @@ void cMCOverlayManager::writeClose()
 }
 #endif
 
-extern "C" void* cMCOverlayManager_readSetSize(void* self);
-
 //99.29%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_writeSetSize__FPv);
 #ifdef SKIP_ASM
 /**
- * Sets the size of the file to write: forwards to cMCOverlayManager_readSetSize (the size arrives in the second argument register).
+ * Sets the size of the file to write: forwards to cMCOverlayManager_readSetSize.
  *
- * @return whatever cMCOverlayManager_readSetSize left in the return register
+ * @param size  the file size in bytes
  */
-void* cMCOverlayManager::writeSetSize()
+void cMCOverlayManager::writeSetSize(int size)
 {
-    return cMCOverlayManager_readSetSize(this);
+    readSetSize(size);
 }
 #endif
 

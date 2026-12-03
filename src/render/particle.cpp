@@ -6047,22 +6047,17 @@ void cPS2GraphicsMan::PlatformPurgeTextures()
 }
 #endif
 
-// declared by mangled name so we can call it with a single argument, the way
-// the target does (its real signature takes a second arg the caller leaves set)
-extern "C" void cTextureMan_SetTextureMemType__FPvi(void*);
-
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_SetTextureMemType);
 #ifdef SKIP_ASM
 /**
  * Passes a memory type to the texture manager (cTextureMan_SetTextureMemType).
  *
- * Declared with only the this pointer: On Tour's SetTextureMemType(int memtype) passes the type, which stays in $a1
- * and reaches cTextureMan_SetTextureMemType.
+ * @param memType  the texture memory type
  */
-void cPS2GraphicsMan::SetTextureMemType()
+void cPS2GraphicsMan::SetTextureMemType(int memType)
 {
-    cTextureMan_SetTextureMemType__FPvi(mTexMan);
+    mTexMan->SetTextureMemType(memType);
 }
 #endif
 
@@ -6288,22 +6283,20 @@ bool cPS2GraphicsMan::IsValidTexture(int idx)
 }
 #endif
 
-extern "C" void* cTextureMan_setTextureFunction(cTextureMan* texMan);
-
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setTextureFunction__FPv);
 #ifdef SKIP_ASM
 /**
  * Sets a texture's texture function (TEX0.TFX): forwards to cTextureMan_setTextureFunction on mTexMan.
  *
- * The definition declares only self; the caller's texture id and TFX value pass through untouched in the second and
- * third argument registers. cPS2GraphicsMan_DrawCharModel calls it with TFX 3 (highlight 2).
+ * cPS2GraphicsMan_DrawCharModel calls it with TFX 3 (highlight 2).
  *
- * @return nothing meaningful (cTextureMan_setTextureFunction returns nothing; the definition is declared void*)
+ * @param idx  the texture id
+ * @param tfx  the texture function
  */
-void* cPS2GraphicsMan::setTextureFunction()
+void cPS2GraphicsMan::setTextureFunction(int idx, int tfx)
 {
-    return cTextureMan_setTextureFunction(mTexMan);
+    mTexMan->setTextureFunction(idx, tfx);
 }
 #endif
 
@@ -6448,23 +6441,24 @@ void cPS2GraphicsMan::TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle)
 }
 #endif
 
-extern "C" void* cTextureMan_setTextureFilter(cTextureMan* texMan);
-
 //100%
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_setTextureFilter__FPv);
 #ifdef SKIP_ASM
 /**
  * Sets a texture's filtering (TEX1 MMIN, MMAG, L and K): forwards to cTextureMan_setTextureFilter on mTexMan.
  *
- * The definition declares only self; the caller's texture id and four filter values pass through untouched in the
- * argument registers. cPS2GraphicsMan_AddTexture calls it with MMIN 5, MMAG 1, L 0 and a K it computes; the tile
- * constructor in mem/memstd (SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) calls it with zeros.
+ * cPS2GraphicsMan_AddTexture calls it with MMIN 5, MMAG 1, L 0 and a K it computes; the tile constructor in mem/memstd
+ * (SSX_VD_PS2_SINGLE_BUFFERD_SSX_VD_PS2_SINGLE_BUFFERD) calls it with zeros.
  *
- * @return nothing meaningful (cTextureMan_setTextureFilter returns nothing; the definition is declared void*)
+ * @param idx  the texture id
+ * @param mmin  the minifying filter (MMIN)
+ * @param mmag  the magnifying filter (MMAG)
+ * @param lodL  the LOD shift (L)
+ * @param k  the LOD offset (K)
  */
-void* cPS2GraphicsMan::setTextureFilter()
+void cPS2GraphicsMan::setTextureFilter(int idx, int mmin, int mmag, int lodL, int k)
 {
-    return cTextureMan_setTextureFilter(mTexMan);
+    mTexMan->setTextureFilter(idx, mmin, mmag, lodL, k);
 }
 #endif
 

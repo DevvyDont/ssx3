@@ -1002,7 +1002,7 @@ extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* MEM_initblock(void* self, const char* name, int size, int hdr, int flags, void* prev, void* next);
 extern "C" int MEM_tailsize(int unused, int id);
-extern "C" void MEM_move(void* a, void* b);
+extern "C" void MEM_move(void* dst, void* src, int size);
 
 
 
@@ -1074,7 +1074,7 @@ extern "C" void* _MEM_resize(void* mem, int size)
         want = avail;
         size = avail - hdr;
     }
-    MEM_move((char*)mem + size, (char*)mem + blk->size);
+    MEM_move((char*)mem + size, (char*)mem + blk->size, hdr);
     blk->size = size;
     if (avail - want > 0x40) {
         nb = (FREEBLOCK*)((char*)mem + (want + 0x10));

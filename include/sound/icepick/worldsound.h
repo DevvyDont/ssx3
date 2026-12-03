@@ -192,7 +192,7 @@ struct cWorldSound {
 
     // Methods bound to their retail symbols by asm labels.
     int InitWorldAudioFile(int icePickData) __asm__("cWorldSound_InitWorldAudioFile");
-    void PurgeWorldAudioFile(int icePickData) __asm__("cWorldSound_PurgeWorldAudioFile");
+    void PurgeWorldAudioFile(char* icePickData) __asm__("cWorldSound_PurgeWorldAudioFile");
     int CreateAudioGrid(int icePickData, tInstanceAudio* entries, int n) __asm__("cWorldSound_CreateAudioGrid");
     void CalcInstAudioBoundingBox(tInstanceAudio* entry, t3Vector* lo, t3Vector* hi)
         __asm__("cWorldSound_CalcInstAudioBoundingBox");

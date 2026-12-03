@@ -53,22 +53,21 @@ cRiderSphereTree* cRiderSphereTree_cRiderSphereTree(cRiderSphereTree* self)
 INCLUDE_ASM("intersect/riderspheretree", cRiderSphereTree_cRiderSphereTree1);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void* cRiderSphereTree_operatorE_v(void* self) __asm__("cRiderSphereTree_operatorE");
-
 /**
  * Copy-constructs a rider sphere tree: builds its sphere list and assigns the source tree to it.
  *
- * Runs the (empty) constructor over the 20 sphere entries and calls cRiderSphereTree_operatorE with the source, which arrives
- * untouched in $a1 (the declaration leaves it out). Nothing calls it.
+ * Runs the (empty) constructor over the 20 sphere entries and calls cRiderSphereTree_operatorE with @p src. Nothing
+ * calls it.
  *
+ * @param src  the tree to copy
  * @return @p self
  */
 // NOTE: the array's offset is unconstrained by the target: the empty-ctor loop is deleted
 // (vec_mark), leaving only the dead `li 0x13; li -1` pair.
-void* cRiderSphereTree::cRiderSphereTree1()
+void* cRiderSphereTree::cRiderSphereTree1(cRiderSphereTree* src)
 {
     new (sphList) tSphereListInit[20];
-    cRiderSphereTree_operatorE_v(this);
+    operatorE(src);
     return ((void*)this);
 }
 #endif

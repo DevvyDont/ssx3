@@ -1127,7 +1127,6 @@ void cSSXScriptEngine::GetIdleListState(int i)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_RequestScriptByCategory);
 #ifdef SKIP_ASM
-extern "C" int* cSSXScriptEngine_GetScriptFromCategory(cSSXScriptEngine*, int);
 void* cSSXScriptEngine_AllocScriptSetupInfo(void* self);
 void cSSXScriptEngine_ReleaseScriptSetupInfo(void*, void*);
 extern "C" int cBXScriptEngine_RequestAnimationScript(void* self, int key, void* node);
@@ -1149,7 +1148,7 @@ int cSSXScriptEngine::RequestScriptByCategory(int category, int mainCharAIIndex,
                                               int supportChar1AIIndex)
 {
     // PORT: one variable holds the script pointer and then the result
-    int outcome = (int)GetScriptFromCategory(category);
+    int outcome = (int)GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
     if (outcome == 0) return -1;
     int* node = (int*)AllocScriptSetupInfo();
     node[0] = mainCharAIIndex;
@@ -1261,17 +1260,20 @@ void cSSXScriptEngine::PlayRequestScript(int val, int key, int autoRecycle, int 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_SelectScriptFromCategory);
 #ifdef SKIP_ASM
-extern "C" int* cSSXScriptEngine_GetScriptFromCategory(cSSXScriptEngine*, int);
 
 /**
  * Picks a script from a category with GetScriptFromCategory() and returns its index.
  *
  * @param category  script category
+ * @param mainCharAIIndex  AI index of the main character, or -1
+ * @param supportChar0AIIndex  AI index of the first supporting character, or -1
+ * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  * @return the chosen script's master-table index, or -1 when none qualifies
  */
-int cSSXScriptEngine::SelectScriptFromCategory(int category)
+int cSSXScriptEngine::SelectScriptFromCategory(int category, int mainCharAIIndex, int supportChar0AIIndex,
+                                               int supportChar1AIIndex)
 {
-    int* script = GetScriptFromCategory(category);
+    int* script = GetScriptFromCategory(category, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
     if (script == 0)
         return -1;
     return *script;
@@ -1620,8 +1622,6 @@ bool cSSXScriptEngine::IsObjInUseByPlayer(int i, int val)
 }
 #endif
 
-extern "C" void* cScriptAnimBankManager_GetBankInfo(void*);
-
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetAnimationBankInfo__FPv);
 #ifdef SKIP_ASM
@@ -1629,19 +1629,16 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetAnimationBankInfo__F
  * Returns the animation bank info of a script data bank.
  *
  * Forwards to cScriptAnimBankManager_GetBankInfo (On Tour cScriptAnimBankManager::GetBankInfo) on mAnimationBankManager
- * (+0xA28). The C declares only the engine: the bank number arrives in $a1 and passes through
- * (cScriptObjRider_OnStartObjectUse binds a two-argument alias). On Tour asserts the bank number is in range; retail
- * does not.
+ * (+0xA28). On Tour asserts the bank number is in range; retail does not.
  *
+ * @param bank  the bank number
  * @return the bank's tScriptAnimBankInfo record, or 0 if none is linked
  */
-void* cSSXScriptEngine::GetAnimationBankInfo()
+void* cSSXScriptEngine::GetAnimationBankInfo(int bank)
 {
-    return cScriptAnimBankManager_GetBankInfo(&mAnimationBankManager);
+    return mAnimationBankManager.GetBankInfo(bank);
 }
 #endif
-
-extern "C" void* cScriptSoundBankManager_GetBankInfo(void*);
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetSoundBankInfo__FPv);
@@ -1650,14 +1647,14 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetSoundBankInfo__FPv);
  * Returns the sound bank info of a script data bank.
  *
  * Forwards to cScriptSoundBankManager_GetBankInfo (On Tour cScriptSoundBankManager::GetBankInfo) on mSoundBankManager
- * (+0xA38). The C declares only the engine: the bank number arrives in $a1 and passes through (callers bind a
- * two-argument alias).
+ * (+0xA38).
  *
+ * @param bank  the bank number
  * @return the bank's tScriptSoundBankInfo record
  */
-void* cSSXScriptEngine::GetSoundBankInfo()
+void* cSSXScriptEngine::GetSoundBankInfo(int bank)
 {
-    return cScriptSoundBankManager_GetBankInfo(&mSoundBankManager);
+    return mSoundBankManager.GetBankInfo(bank);
 }
 #endif
 
@@ -2450,7 +2447,6 @@ void cMemMan_free(void*);
 unsigned int BXrand();
 // PORT: operator_new__FUi really takes (size, tag, flags, d); bound by asm label as the tagged operator new[].
 void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-extern "C" void cSSXScriptEngine_BuildCharacterBitRoleArray(void* self, int* flags);
 extern char str_ScriptChoice[];
 
 
@@ -2465,15 +2461,19 @@ extern char str_ScriptChoice[];
  * ones with the lowest master-table play count are kept. Uses a temporary 100-entry list ("ScriptChoice").
  *
  * @param cat  script category
+ * @param mainCharAIIndex  AI index of the main character, or -1
+ * @param supportChar0AIIndex  AI index of the first supporting character, or -1
+ * @param supportChar1AIIndex  AI index of the second supporting character, or -1
  * @return the chosen script's filter record (its first word is the script index), or 0
  */
-int* cSSXScriptEngine::GetScriptFromCategory(int cat)
+int* cSSXScriptEngine::GetScriptFromCategory(int cat, int mainCharAIIndex, int supportChar0AIIndex,
+                                             int supportChar1AIIndex)
 {
     cSSXScriptEngine* self = this;
     if (self->mpFilterTableHeader == 0 || (self->mpCategoryFilterTable)[cat].numScripts == 0)
         return 0;
     int flags[21];
-    cSSXScriptEngine_BuildCharacterBitRoleArray(self, flags);
+    self->BuildCharacterBitRoleArray(flags, mainCharAIIndex, supportChar0AIIndex, supportChar1AIIndex);
     int best = 0xFFFF;
     int n = 0;
     tSSXHiveScriptFilter** list = new (str_ScriptChoice, 0x100, 0) tSSXHiveScriptFilter*[100];

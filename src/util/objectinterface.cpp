@@ -25,24 +25,25 @@ void* cObjectInterface_getInstanceMan()
 }
 #endif
 
-extern "C" void* cAvalanche_getTransform(void* self);
+struct tInstanceRecord;
+extern "C" void cAvalanche_getTransform(tInstanceRecord* record, t4Matrix* out);
 
 //100%
 INCLUDE_ASM("util/objectinterface", cObjectInterface_getAvaSplineTransform__FPv);
 #ifdef SKIP_ASM
-void* cObjectInterface_getAvaSplineTransform(void* self) __asm__("cObjectInterface_getAvaSplineTransform__FPv");
+void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* out)
+    __asm__("cObjectInterface_getAvaSplineTransform__FPv");
 /**
- * Gets an instance's avalanche-spline transform: forwards to cAvalanche_getTransform with @p self and, in the second register,
- * the output.
+ * Gets an instance's avalanche-spline transform: forwards to cAvalanche_getTransform.
  *
- * cAvaSplineModifier's update calls it with its Instance and its Transform (+0x40). This definition declares only the
- * first argument.
+ * cAvaSplineModifier's update calls it with its Instance and its Transform (+0x40).
  *
- * @return cAvalanche_getTransform's result
+ * @param record  the instance
+ * @param out  where the transform goes
  */
-void* cObjectInterface_getAvaSplineTransform(void* self)
+void cObjectInterface_getAvaSplineTransform(tInstanceRecord* record, t4Matrix* out)
 {
-    return cAvalanche_getTransform(self);
+    cAvalanche_getTransform(record, out);
 }
 #endif
 

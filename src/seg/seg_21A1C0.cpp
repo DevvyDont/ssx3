@@ -468,17 +468,19 @@ extern "C" void bxIop_powerOffThread(int sema)
 INCLUDE_ASM("seg/seg_21A1C0", bxIop_onPowerOff);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void iSignalSema(void);
+extern "C" int iSignalSema(int sema);
 
 /**
  * Signals the power-off thread's semaphore (iSignalSema).
  *
- * bxIop_installPowerOffHandler installs it as the power-off callback (sceCdPOffCallback); the semaphore id arrives as the callback
- * argument.
+ * bxIop_installPowerOffHandler installs it as the power-off callback (sceCdPOffCallback); the semaphore id arrives as
+ * the callback argument.
+ *
+ * @param sema  the power-off thread's semaphore id
  */
-extern "C" void bxIop_onPowerOff(void)
+extern "C" void bxIop_onPowerOff(int sema)
 {
-    iSignalSema();
+    iSignalSema(sema);
 }
 #endif
 
@@ -514,9 +516,9 @@ extern "C" int sceSifSearchModuleByName(void* client);
 extern "C" int CreateSema(sSemaParam_9930* p);
 extern "C" int CreateThread(sThreadParam_9930* p);
 extern "C" int StartThread(int thread, int arg);
-extern "C" void sceCdPOffCallback(void (*fn)(void), int arg);
+extern "C" void sceCdPOffCallback(void (*fn)(int), int arg);
 extern "C" void bxIop_powerOffThread(int sema);
-extern "C" void bxIop_onPowerOff(void);
+extern "C" void bxIop_onPowerOff(int sema);
 extern int _gp;
 extern char str_dev9[];
 extern char bxIop_powerOffThreadStack[];

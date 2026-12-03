@@ -513,7 +513,6 @@ extern "C" void cSetupMan_sendBraggingRule(void* snd, int slot, int value);
 extern "C" void* cFEStateNet_createPopup(void* self);
 extern "C" void cFEStateNet_showPopup(void* self, void* popup);
 void cPopupInfo_setPopupOptionNames2(void* self, int a1, int a2) __asm__("cPopupInfo_setPopupOptionNames2__FPvii");
-extern "C" void cFEStateNet_onWidgetEvent(void* self, void* widget);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern char str_kT_POPUPCMNCancelChallenge[];
 extern char str_kT_CMNYes[];
@@ -590,7 +589,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
         break;
     case cUIState::kONOPTION:
         if (isOn_38F8())
-            cFEStateNet_onWidgetEvent(((char*)this), w);
+            cFEStateNet::onWidgetEvent(w, event);
         break;
     case cUIState::kONCHANGE:
         if (isOn_38F8()) {
@@ -885,7 +884,6 @@ extern "C" int cBraggingRightsMenu_findListBoxP_41B0(void* panel, void* item) __
 extern "C" int cUIListBox_getCurrentEntryData_41B0(void* item) __asm__("cUIListBox_getCurrentEntryData");
 extern "C" void cBraggingRightsMenu_setConfirmed_41B0(void* panel, int on) __asm__("cBraggingRightsMenu_setConfirmed");
 extern "C" void cBraggingRightsMenu_setEnableItem_41B0(void* panel, void* screen) __asm__("cBraggingRightsMenu_setEnableItem");
-extern "C" void cFEStateNet_showChallengeLostPopup_41B0(void* self) __asm__("cFEStateNet_showChallengeLostPopup");
 extern "C" int LobbyMan_getRoomName_41B0(void* self) __asm__("LobbyMan_getRoomName");
 extern "C" void* cFEStateChatRoom_cFEStateChatRoom_41B0(void* mem,
     cUIEngine* a1) __asm__("cFEStateChatRoom_cFEStateChatRoom");
@@ -950,7 +948,7 @@ int cFEStateBraggingRights::onNetEvent(int msg, void* baseData)
         updateConfirmedState();
         break;
     case 238: case 241: case 248: case 250: case 274: case 275:
-        cFEStateNet_showChallengeLostPopup_41B0(((char*)this));
+        showChallengeLostPopup(msg);
         break;
     case 268:
         if (LobbyMan_getRoomName_41B0(LobbyMan_mLobbyMan)) {

@@ -268,6 +268,8 @@ struct cMCOverlayManager {
     void writeClose() __asm__("cMCOverlayManager_writeClose");
     void GetTitleString(int n, char* dst) __asm__("cMCOverlayManager_GetTitleString");
     void setTitleString(int n) __asm__("cMCOverlayManager_setTitleString");
+    void setNewFileName(unsigned short* name) __asm__("cMCOverlayManager_setNewFileName");
+    void setNewFileName1(char* name) __asm__("cMCOverlayManager_setNewFileName1");
     void* SetAction(int mode) __asm__("cMCOverlayManager_SetAction");
     void ManagerGainState() __asm__("cMCOverlayManager_ManagerGainState");
     void ManagerLoseState() __asm__("cMCOverlayManager_ManagerLoseState");
@@ -366,7 +368,7 @@ struct cMCOverlayManager {
     int CallbackFalse() __asm__("cMCOverlayManager_CallbackFalse__FPv");
     int CallbackTrue() __asm__("cMCOverlayManager_CallbackTrue__FPv");
     int Callbackpdate() __asm__("cMCOverlayManager_Callbackpdate__FPv");
-    void* writeSetSize() __asm__("cMCOverlayManager_writeSetSize__FPv");
+    void writeSetSize(int size) __asm__("cMCOverlayManager_writeSetSize__FPv");
     void UpdateInitCardsCheckDone() __asm__("cMCOverlayManager_UpdateInitCardsCheckDone__FPv");
     void UpdateInitFileCheckDone() __asm__("cMCOverlayManager_UpdateInitFileCheckDone__FPv");
     void* UpdateCardUnusable() __asm__("cMCOverlayManager_UpdateCardUnusable__FPv");

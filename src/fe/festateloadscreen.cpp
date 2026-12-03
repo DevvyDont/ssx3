@@ -359,15 +359,14 @@ void cGameState::gotoNextState()
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGameState_preloadNextState);
 #ifdef SKIP_ASM
-extern "C" void cGame_setPreloadState__FPvi(int);
-
 /**
  * Asks the game to preload a game-flow state: calls cGame_setPreloadState() on cGameState_mpGame.
  *
- * The state id passes through untouched in the second argument register (the declaration has no parameters).
+ * @param state  the game-flow state (eGFState)
  */
-extern "C" void cGameState_preloadNextState(void) {
-    cGame_setPreloadState__FPvi((*(int*)&cGameState_mpGame));
+void cGameState::preloadNextState(int state)
+{
+    mpGame->setPreloadState(state);
 }
 #endif
 

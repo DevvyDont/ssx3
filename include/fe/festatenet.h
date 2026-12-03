@@ -180,7 +180,7 @@ struct cFEStateNet : public cUIState {
     void onAccountMemPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onAccountMemPopupEvent");
     void onKeyboardPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onKeyboardPopupEvent");
     void onChallengeLostPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onChallengeLostPopupEvent");
-    void onWaitPlayerPopupEvent(int popup, int event, int extra) __asm__("cFEStateNet_onWaitPlayerPopupEvent");
+    void onWaitPlayerPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onWaitPlayerPopupEvent");
     void onDisconnectedPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onDisconnectedPopupEvent");
     void onNetInterruptedPopupEvent(cUIState* popup, int event) __asm__("cFEStateNet_onNetInterruptedPopupEvent");
     void setTargetUser(const char* str) __asm__("cFEStateNet_setTargetUser");

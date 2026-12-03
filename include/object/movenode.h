@@ -148,7 +148,7 @@ struct cMoveNode : public cInstanceNode {
     int hasTextureMat() __asm__("cMoveNode_hasTextureMat");
     int hasMaterialBlock() __asm__("cMoveNode_hasMaterialBlock");
     const tMaterialBlockRecord* getMaterialBlock() __asm__("cMoveNode_getMaterialBlock");
-    void* getTextureMat() __asm__("cMoveNode_getTextureMat");
+    t4Matrix* getTextureMat(t4Matrix* mat) __asm__("cMoveNode_getTextureMat");
     void remTransformModifier() __asm__("cMoveNode_remTransformModifier");
     void remUVScrollModifier() __asm__("cMoveNode_remUVScrollModifier");
     void remTexFlipModifier() __asm__("cMoveNode_remTexFlipModifier");
@@ -171,8 +171,8 @@ struct cMoveNode : public cInstanceNode {
     virtual bool isMoveNode() __asm__("cMoveNode_isMoveNode__FPv");
     virtual void renderModel(const t4Matrix* tex, int flags) __asm__("cMoveNode_renderModel");
     virtual void applyForce(const tIntersectInfo&, const t4Vector&) __asm__("cMoveNode_applyForce");
-    virtual void updateIntersectInfo(tIntersectInfo&) __asm__("cMoveNode_updateIntersectInfo");
-    virtual void signal(int, float) __asm__("cMoveNode_signal");
+    virtual void updateIntersectInfo(tIntersectInfo& intInfo) __asm__("cMoveNode_updateIntersectInfo");
+    virtual void signal(int id, float value) __asm__("cMoveNode_signal");
     virtual int incFocusCount(tInstanceRecord* pInst) __asm__("cMoveNode_incFocusCount");
     virtual int decFocusCount(tInstanceRecord* pInst) __asm__("cMoveNode_decFocusCount");
     virtual const tBoundBox* getBoundBox() const __asm__("cMoveNode_getBoundBox");

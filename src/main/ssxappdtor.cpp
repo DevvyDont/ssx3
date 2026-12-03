@@ -2289,33 +2289,31 @@ int cMCOverlayManager::getFirstCorruptFile()
 //100%
 INCLUDE_ASM("main/ssxappdtor", cMCOverlayManager_setNewFileName);
 #ifdef SKIP_ASM
-extern "C" void strcpy1(int);
+extern "C" unsigned short* strcpy1(unsigned short* dst, unsigned short* src);
 
 /**
  * Copies a 16-bit string into the new file name (mNewFileName, +0x276) with strcpy1.
  *
- * The source string is passed through in the second argument register, which this declaration does not name.
- *
- * @param overlayManager  the cMCOverlayManager (taken as an int)
+ * @param name  the new file name (16-bit characters)
  */
-extern "C" void cMCOverlayManager_setNewFileName(int overlayManager) {
-    strcpy1(overlayManager + 630);
+void cMCOverlayManager::setNewFileName(unsigned short* name)
+{
+    strcpy1(mNewFileName, name);
 }
 #endif
 //100%
 INCLUDE_ASM("main/ssxappdtor", cMCOverlayManager_setNewFileName1);
 #ifdef SKIP_ASM
-extern "C" void strcpy3(int);
+extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
 
 /**
  * Converts an 8-bit string into the new file name (mNewFileName, +0x276) with strcpy3.
  *
- * The source string is passed through in the second argument register, which this declaration does not name.
- *
- * @param overlayManager  the cMCOverlayManager (taken as an int)
+ * @param name  the new file name (8-bit characters)
  */
-extern "C" void cMCOverlayManager_setNewFileName1(int overlayManager) {
-    strcpy3(overlayManager + 630);
+void cMCOverlayManager::setNewFileName1(char* name)
+{
+    strcpy3(mNewFileName, name);
 }
 #endif
 //100%

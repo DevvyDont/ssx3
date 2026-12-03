@@ -1267,7 +1267,6 @@ void tQuadTreeNode::init()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("worldpainter/worldpaintermanquery", __9cQuadTreeiifff);
 #ifdef SKIP_ASM
-extern "C" unsigned short cQuadTree_getFreeNode();
 extern "C" void tQuadTreeNode_setLeafNode(int, int, int);
 
 /**
@@ -1293,7 +1292,7 @@ cQuadTree::cQuadTree(int defaultKey, int defaultData, float fparg0, float fparg1
     m_offsetX = fparg0;
     m_offsetY = fparg1;
     m_scale = (float) (32768.0f / fparg2);
-    m_root = cQuadTree_getFreeNode();
+    m_root = getFreeNode();
     (*(short*)&m_pad) = 0;
     tQuadTreeNode_setLeafNode(((int)m_nodes) + ((m_root) * 8), defaultKey, defaultData);
     m_defaultNode.m_key = defaultKey;

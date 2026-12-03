@@ -427,7 +427,7 @@ public:
     virtual void SetTVDisplayFormat(int mode) __asm__("cPS2GraphicsMan_SetTVDisplayFormat");
     virtual void InitTextures(int memtype) __asm__("cPS2GraphicsMan_InitTextures");
     virtual void PlatformPurgeTextures() __asm__("cPS2GraphicsMan_PlatformPurgeTextures");
-    virtual void SetTextureMemType() __asm__("cPS2GraphicsMan_SetTextureMemType");
+    virtual void SetTextureMemType(int memType) __asm__("cPS2GraphicsMan_SetTextureMemType");
     virtual void RemoveTexture(int idx) __asm__("cPS2GraphicsMan_RemoveTexture");
     virtual bool IsValidTexture(int idx) __asm__("cPS2GraphicsMan_IsValidTexture");
     virtual bool RestoreFrameLock() __asm__("cPS2GraphicsMan_RestoreFrameLock");
@@ -508,8 +508,9 @@ public:
     void setBrightnessColour(tRGB* colour) __asm__("cPS2GraphicsMan_setBrightnessColour");
     void setScreenFade(float alpha) __asm__("cPS2GraphicsMan_setScreenFade");
     float getScreenFade() __asm__("cPS2GraphicsMan_getScreenFade");
-    void* setTextureFunction() __asm__("cPS2GraphicsMan_setTextureFunction__FPv");
-    void* setTextureFilter() __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
+    void setTextureFunction(int idx, int tfx) __asm__("cPS2GraphicsMan_setTextureFunction__FPv");
+    void setTextureFilter(int idx, int mmin, int mmag, int lodL, int k)
+        __asm__("cPS2GraphicsMan_setTextureFilter__FPv");
     void computeMatrices() __asm__("cPS2GraphicsMan_computeMatrices");
     void handleVblank() __asm__("cPS2GraphicsMan_handleVblank");
     void handleVif1DmaEnd() __asm__("cPS2GraphicsMan_handleVif1DmaEnd");

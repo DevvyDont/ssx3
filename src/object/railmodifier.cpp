@@ -4362,17 +4362,14 @@ const tMaterialBlockRecord* cMoveNode::getMaterialBlock()
 INCLUDE_ASM("object/railmodifier", cMoveNode_getTextureMat);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-// the unit declares cUVScrollModifier_getTextureMat with two parameters; this caller passes one
-void* cUVScrollModifier_getTextureMat_1arg(void*) __asm__("cUVScrollModifier_getTextureMat");
 
 /**
  * Returns the node's texture matrix from its UV-scroll modifier (cUVScrollModifier_getTextureMat), when it has one.
  *
- * On Tour takes the destination (t4Matrix& mat); here it is not declared and stays in $a1 for the call.
- *
+ * @param mat  where the matrix goes
  * @return the matrix, or 0 when the node has no UV-scroll modifier
  */
-void* cMoveNode::getTextureMat()
+t4Matrix* cMoveNode::getTextureMat(t4Matrix* mat)
 {
     tModifierBlock* modBlock = ModifierBlock;
     int cond = 0;
@@ -4380,9 +4377,9 @@ void* cMoveNode::getTextureMat()
         cond = modBlock->UVScroll != 0;
     }
     if (cond != 0) {
-        void* uvScroll = modBlock->UVScroll;
+        cUVScrollModifier* uvScroll = modBlock->UVScroll;
         if (uvScroll != 0) {
-            return cUVScrollModifier_getTextureMat_1arg(uvScroll);
+            return uvScroll->getTextureMat(mat);
         }
     }
     return 0;
@@ -6225,19 +6222,19 @@ bool cRollerModifier::isComplete()
 }
 #endif
 
-extern "C" void* cRollerModifier_Collision(void*);
-
 //100%
 INCLUDE_ASM("object/railmodifier", cRollerModifier_collide1__FPv);
 #ifdef SKIP_ASM
 /**
  * Handles a new collision on a roller (cTransformModifier's collide, vtable slot 10): resets its Life (+0x20) to 0
- * and runs cRollerModifier_Collision(). The collision info is not used.
+ * and runs cRollerModifier_Collision() with the collision info.
+ *
+ * @param tc  the collision info
  */
-void cRollerModifier::collide(const tCollideInfo*, const tIntersectInfo*)
+void cRollerModifier::collide(const tCollideInfo* tc, const tIntersectInfo*)
 {
     Life = 0.0f;
-    cRollerModifier_Collision(this);
+    Collision(tc);
 }
 #endif
 

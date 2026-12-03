@@ -58,12 +58,10 @@ cSplineModifier::cSplineModifier(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_setSpeed);
 #ifdef SKIP_ASM
-// PORT: callers declare cSplineModifier_setSpeed(void* self); the body also takes the speed in $f12.
 /**
  * Sets the spline modifier's speed: Velocity (+0x48) = speed * 27.7778.
  *
- * 27.7778 is 100000 / 3600, so the input is probably in km/h and Velocity in cm/s. Some callers declare the
- * function without the float, which then reaches it in $f12 (see cSplineModifier_signal()).
+ * 27.7778 is 100000 / 3600, so the input is probably in km/h and Velocity in cm/s.
  *
  * @param speed  the new speed, probably in km/h
  */
@@ -355,22 +353,21 @@ void cSplineModifier::updateIntersectInfo(tIntersectInfo& body)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("object/splinemodifier", cSplineModifier_signal);
 #ifdef SKIP_ASM
-extern "C" void cSplineModifier_setSpeed(void* self);
 
 /**
  * Handles a script signal: kSplineSignal_SetSpeed sets the speed and starts, kSplineSignal_Start starts,
  * kSplineSignal_Reverse reverses and starts.
  *
  * Starting clears Complete (+0x50) and sets Start (+0x54); kSplineSignal_Reverse negates Velocity (+0x48). For
- * kSplineSignal_SetSpeed the speed is On Tour's float arg, which arrives in $f12 and passes untouched to
- * cSplineModifier_setSpeed() (the C declares no float parameter). Other signals are ignored.
+ * kSplineSignal_SetSpeed @p value is the speed (cSplineModifier_setSpeed()). Other signals are ignored.
  *
  * @param msg  signal id (On Tour signal)
+ * @param value  the signal's value: the speed for kSplineSignal_SetSpeed
  */
-void cSplineModifier::signal(int msg, float)
+void cSplineModifier::signal(int msg, float value)
 {
     if (msg == kSplineSignal_SetSpeed) {
-        cSplineModifier_setSpeed(this);
+        setSpeed(value);
         Complete = false;
         Start = 1;
     } else if (msg == kSplineSignal_Start) {

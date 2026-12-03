@@ -4044,17 +4044,14 @@ void cExpandMenuItem::addItem(cMenuItem* item, int index)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cExpandMenuItem_remItem);
 #ifdef SKIP_ASM
-extern "C" void cMenu_remItem(int);
-
 /**
  * Removes an item from an expandable item's sub-menu: forwards to cMenu_remItem on the embedded menu (+0x18).
  *
- * The position argument passes through in the second register; this definition does not declare it.
- *
- * @param expandItem  the expandable item
+ * @param index  the position of the item to remove
  */
-extern "C" void cExpandMenuItem_remItem(int expandItem) {
-    cMenu_remItem(expandItem + 0x18);
+void cExpandMenuItem::remItem(int index)
+{
+    ExpandMenu.remItem(index);
 }
 #endif
 //100%
@@ -5571,24 +5568,27 @@ extern "C" void* cObjectInterface_getFlagManager()
 }
 #endif
 
-extern "C" void* makeDead(void* self);
+struct tInstanceRecord;
+struct tMakeDeadData;
+extern "C" void makeDead(tInstanceRecord* record, const tMakeDeadData* data);
 
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_makeDead__FPv);
 #ifdef SKIP_ASM
-void* cObjectInterface_makeDead(void* self) __asm__("cObjectInterface_makeDead__FPv");
+void cObjectInterface_makeDead(tInstanceRecord* record, const tMakeDeadData* data)
+    __asm__("cObjectInterface_makeDead__FPv");
 /**
- * Applies an instance event: forwards to makeDead with @p self and, in the second register, the event.
+ * Applies an instance event: forwards to makeDead.
  *
  * cDeadFadeNode calls it with its instance record (+0x18) and stored event (+0x1C) once the fade ends or the node loses
- * focus; makeDead acts by the event's kind (e.g. 1 deletes the record's node). This definition declares only the
- * first argument.
+ * focus; makeDead acts by the event's kind (e.g. 1 deletes the record's node).
  *
- * @return makeDead's result
+ * @param record  the instance
+ * @param data  the event
  */
-void* cObjectInterface_makeDead(void* self)
+void cObjectInterface_makeDead(tInstanceRecord* record, const tMakeDeadData* data)
 {
-    return makeDead(self);
+    makeDead(record, data);
 }
 #endif
 

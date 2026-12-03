@@ -3567,21 +3567,19 @@ void cSSXAudio::RiderCreated()
 }
 #endif
 
-extern "C" void* cSSXAudio_StopRiderSound(void* self);
-
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_RiderDeleted__FPv);
 #ifdef SKIP_ASM
 /**
- * Stops a rider's sounds when the rider is destroyed: cSSXAudio_StopRiderSound with the rider passed on in $a1.
+ * Stops a rider's sounds when the rider is destroyed: cSSXAudio_StopRiderSound.
  *
  * _$_6cRider calls it.
  *
- * @return the result of cSSXAudio_StopRiderSound (unused)
+ * @param rider  the rider being destroyed
  */
-void* cSSXAudio::RiderDeleted()
+void cSSXAudio::RiderDeleted(cRider* rider)
 {
-    return cSSXAudio_StopRiderSound(this);
+    StopRiderSound(rider);
 }
 #endif
 

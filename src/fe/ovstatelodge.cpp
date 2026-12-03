@@ -1119,7 +1119,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv_3F80(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" int countPeakEvents(int mountain);
+extern "C" int countPeakEvents(int mountain, int peak);
 extern "C" int getChallengeMedal(int player, int charId, int mountain, int peak, int i);
 extern "C" void setChallengeName(void* text, int mountain, int peak, int i);
 extern "C" tMedalInfo* cBERewardInterface_getMedal(void* iface, int peak, int ch);
@@ -1131,11 +1131,11 @@ extern "C" int cUITextureBank_getElementByHashname(void* self, int id);
  *
  * First hides all six widget lists (mpMedals, mpMedalsBackground, mpMedalsText, mpMedalsTextBackground,
  * mpMedalsCheckMark, mpMedalsCrossMark). countPeakEvents counts the group's entries in the challenge table for the peak
- * (mPeakNum); it is declared here with one argument and gets the group from $a1, which still holds @p peak. For each
- * entry: getChallengeMedal gives the medal for the player (mUserNum) and character (mCharID), setChallengeName labels
- * the line, and the name, its background and the medal background are shown. With a medal (not -1) the icon takes the
- * texture-bank element (mpEngine->mTextureBank) named by the medal record's mpIconName (cBERewardInterface_getMedal on
- * back-end interface 13) and is shown with the check mark; without one the cross mark is shown.
+ * (mPeakNum) and @p peak. For each entry: getChallengeMedal gives the medal for the player (mUserNum) and character
+ * (mCharID), setChallengeName labels the line, and the name, its background and the medal background are shown. With a
+ * medal (not -1) the icon takes the texture-bank element (mpEngine->mTextureBank) named by the medal record's
+ * mpIconName (cBERewardInterface_getMedal on back-end interface 13) and is shown with the check mark; without one the
+ * cross mark is shown.
  *
  * @param peak  the trophy group, 0-3 (On Tour trophyType): despite its name not a peak; the peak is mPeakNum
  */
@@ -1151,7 +1151,7 @@ void cFEStatePeakRoom::updateMedalsList(int peak)
     cUIThing** bar = self->mpMedalsTextBackground;
     cUIIcon** medal = self->mpMedalsCheckMark;
     cUIIcon** lock = self->mpMedalsCrossMark;
-    n = countPeakEvents(self->mPeakNum);
+    n = countPeakEvents(self->mPeakNum, peak);
     for (int j = 0; j < 5; j++) {
         self->mpMedals[j]->setVisible(0);
         self->mpMedalsBackground[j]->setVisible(0);

@@ -1469,18 +1469,17 @@ void cMoveNode::applyForce(const tIntersectInfo& intInfo, const t4Vector& force)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_updateIntersectInfo);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_updateIntersectInfo(void*);
-
 /**
  * Lets the node's modifier block fill in intersect info through tModifierBlock_updateIntersectInfo().
  *
- * Does nothing without a modifier block. The intersect info (On Tour updateIntersectInfo(intInfo)) passes
- * through in its register.
+ * Does nothing without a modifier block.
+ *
+ * @param intInfo  the intersect info to fill in
  */
-void cMoveNode::updateIntersectInfo(tIntersectInfo&)
+void cMoveNode::updateIntersectInfo(tIntersectInfo& intInfo)
 {
     if (((void*)ModifierBlock) != 0) {
-        tModifierBlock_updateIntersectInfo(((void*)ModifierBlock));
+        ModifierBlock->updateIntersectInfo(&intInfo);
     }
 }
 #endif
@@ -1488,18 +1487,17 @@ void cMoveNode::updateIntersectInfo(tIntersectInfo&)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_signal);
 #ifdef SKIP_ASM
-extern "C" void tModifierBlock_signal(void*);
-
 /**
  * Passes a signal to the node's modifier block (tModifierBlock_signal, On Tour tModifierBlock::signal), when it has
  * one.
  *
- * The signal number and argument (On Tour signal(int signal, float arg)) pass through in their registers.
+ * @param id  the signal number
+ * @param value  the signal's argument
  */
-void cMoveNode::signal(int, float)
+void cMoveNode::signal(int id, float value)
 {
     if (((void*)ModifierBlock) != 0) {
-        tModifierBlock_signal(((void*)ModifierBlock));
+        ModifierBlock->signal(id, value);
     }
 }
 #endif

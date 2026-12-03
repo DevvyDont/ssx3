@@ -772,7 +772,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_SetRadioPlayList);
 extern "C" int cAudioInterface_isInGame(void);
 extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, int a3, int a4);
 extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
-extern "C" void cMusicSys_SetActiveSongs(void* monitor);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
 extern "C" int cMusicSys_IsCurrentSongActive(void* monitor);
 
@@ -801,11 +800,11 @@ static inline void bmRestartC2D0(cSSXAudio* self)
  * music from it.
  *
  * When @p key differs from mRadioPlayList it is stored, and in kRADIOMODE_REQUESTLINE and kRADIOMODE_PLAYLIST
- * (mRadioModeID) cMusicSys_SetActiveSongs rebuilds the active songs from it (the mask reaches it in the second argument register;
- * the call is declared with one argument). In those modes, changed or not, it then does what cSSXAudio_SetRadioMode does for
- * those modes: in game with MusicSys.mSongPlaying set, unless the current song tag (cMusicSys_GetSongTag) is a peak theme
- * (kSONGTAG_Peak1-Peak3) or the current song is still active (cMusicSys_IsCurrentSongActive) with a tag other than kSONGTAG_CharSel, it
- * picks a new song (cSSXAudio_PickRandomSong) and calls cSSXAudio_StartLocationMusic(self, 0, 0, kPEAKBIT_FromLocation, 0). Called by
+ * (mRadioModeID) cMusicSys_SetActiveSongs rebuilds the active songs from it. In those modes, changed or not, it then
+ * does what cSSXAudio_SetRadioMode does for those modes: in game with MusicSys.mSongPlaying set, unless the current
+ * song tag (cMusicSys_GetSongTag) is a peak theme (kSONGTAG_Peak1-Peak3) or the current song is still active
+ * (cMusicSys_IsCurrentSongActive) with a tag other than kSONGTAG_CharSel, it picks a new song
+ * (cSSXAudio_PickRandomSong) and calls cSSXAudio_StartLocationMusic(self, 0, 0, kPEAKBIT_FromLocation, 0). Called by
  * cSSXAudio_InGameInit and cFEStateRequestLine_onWidgetEvent.
  *
  * @param key  the new playlist mask, one bit per song (64-bit)
@@ -816,7 +815,7 @@ void cSSXAudio::SetRadioPlayList(int64_t key)
         *(int64_t*)&mRadioPlayList = key;
         int state = mRadioModeID;
         if (state == kRADIOMODE_REQUESTLINE || state == kRADIOMODE_PLAYLIST) {
-            cMusicSys_SetActiveSongs(static_cast<cMusicSys*>(this));
+            SetActiveSongs(key);
             bmRestartC2D0(this);
         }
     } else {

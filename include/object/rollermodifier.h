@@ -158,6 +158,7 @@ struct cRollerModifier : public cTransformModifier {
     void updateMOI() __asm__("cRollerModifier_updateMOI");
     void translateMe(const t4Vector* off) __asm__("cRollerModifier_translateMe");
     void collideWorld() __asm__("cRollerModifier_collide");
+    void Collision(const tCollideInfo* tc) __asm__("cRollerModifier_Collision");
     virtual ~cRollerModifier();   // g++'s own symbol _$_15cRollerModifier (the retail label renamed)
     virtual void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cRollerModifier_writeToReplayFrame");
     virtual void updateRootTransform() __asm__("cRollerModifier_updateRootTransform__FPv");

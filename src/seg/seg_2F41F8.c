@@ -384,7 +384,7 @@ int *f39C8impl(int hostName, int timeout) {
 INCLUDE_ASM("seg/seg_2F41F8", SocketLookup);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern HostentT *DirtyNet_startHostLookup(void);
+extern HostentT *DirtyNet_startHostLookup(void *hostName, int timeout);
 /**
  * Starts a host-name lookup: forwards both arguments to DirtyNet_startHostLookup and returns its lookup object.
  *
@@ -395,26 +395,28 @@ extern HostentT *DirtyNet_startHostLookup(void);
  * @param timeoutMs  timeout
  * @return the lookup object, or 0
  */
-HostentT *SocketLookup(void* hostName, int timeoutMs) { return DirtyNet_startHostLookup(); }
+HostentT *SocketLookup(void* hostName, int timeoutMs) { return DirtyNet_startHostLookup(hostName, timeoutMs); }
 #endif
 
 //100%
 INCLUDE_ASM("seg/seg_2F41F8", DirtyNet_lookupHostBlocking);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern HostentT *DirtyNet_startHostLookup(void);
+extern HostentT *DirtyNet_startHostLookup(void *hostName, int timeout);
 /**
- * Resolves a host name synchronously: starts a lookup (DirtyNet_startHostLookup, arguments passed through), spins on its done
- * function until it is nonzero, frees it and returns the address.
+ * Resolves a host name synchronously: starts a lookup (DirtyNet_startHostLookup), spins on its done function until it
+ * is nonzero, frees it and returns the address.
  *
  * Nothing in retail calls it.
  *
+ * @param hostName  host name text
+ * @param timeout  timeout
  * @return the resolved address, or 0 when the lookup could not be started (also 0 when the lookup failed)
  */
-int DirtyNet_lookupHostBlocking(void) {
+int DirtyNet_lookupHostBlocking(void *hostName, int timeout) {
     HostentT *hostLookup;
     int resolvedAddr = 0;
-    hostLookup = DirtyNet_startHostLookup();
+    hostLookup = DirtyNet_startHostLookup(hostName, timeout);
     if (hostLookup) {
         while (hostLookup->Done(hostLookup) == 0)
             ;

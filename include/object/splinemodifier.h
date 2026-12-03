@@ -151,7 +151,7 @@ struct cSplineModifier : public cTransformModifier {
     virtual float getRadius() const __asm__("cSplineModifier_getRadius__FPv");
     virtual void setRadius(float val) __asm__("cSplineModifier_setRadius__FPvf");
     virtual int getTransformType() const __asm__("cSplineModifier_getTransformType__FPv");
-    virtual void signal(int msg, float) __asm__("cSplineModifier_signal");
+    virtual void signal(int msg, float value) __asm__("cSplineModifier_signal");
     virtual void setBoundBox(const tBoundBox& boundbox) __asm__("cSplineModifier_setBoundBox");
     virtual const t4Matrix* getRootTransform() __asm__("cSplineModifier_getRootTransform");
     virtual void updateIntersectInfo(tIntersectInfo& body) __asm__("cSplineModifier_updateIntersectInfo");

@@ -663,7 +663,7 @@ extern "C" void dnas_addOverlayArchive(void) {
 //100%
 INCLUDE_ASM("seg/seg_156860", DNASMan_DNASMan);
 #ifdef SKIP_ASM
-extern "C" void DNASMan_clear();
+extern "C" void DNASMan_clear(int dnasMan);
 
 /**
  * Constructs a DNAS authentication object (DNASMan_clear clears it) and returns it.
@@ -674,7 +674,7 @@ extern "C" void DNASMan_clear();
  * @return @p dnasMan
  */
 extern "C" int DNASMan_DNASMan(int dnasMan) {
-    DNASMan_clear();
+    DNASMan_clear(dnasMan);
     return dnasMan;
 }
 #endif
@@ -1201,7 +1201,6 @@ void cDSockChannel::connect(int addr, int port)
 //100%
 INCLUDE_ASM("seg/seg_156860", cDSockChannel_disconnect);
 #ifdef SKIP_ASM
-extern "C" void cCommChannel_channelClose();
 extern "C" void NetGameLinkDestroy(NetGameLinkRefT *);
 extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
 
@@ -1217,7 +1216,7 @@ extern "C" void NetGameUtilDestroy(NetGameUtilRefT *);
 void cDSockChannel::disconnect()
 {
     if (mState != kState_Closed) {
-        cCommChannel_channelClose();
+        channelClose();
         NetGameLinkRefT *gameLink = mGameLink;
         if (gameLink != 0) {
             NetGameLinkDestroy(gameLink);

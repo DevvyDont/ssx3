@@ -770,7 +770,7 @@ struct cSSXAudio : cController {
     void* GetCameraPos(int viewport) __asm__("cSSXAudio_GetCameraPos__FPvi");
     void HandleStreamChunk() __asm__("cSSXAudio_HandleStreamChunk__FPv");
     void RiderCreated() __asm__("cSSXAudio_RiderCreated__FPv");
-    void* RiderDeleted() __asm__("cSSXAudio_RiderDeleted__FPv");
+    void RiderDeleted(cRider* rider) __asm__("cSSXAudio_RiderDeleted__FPv");
     void BeginChatter(cRider* obj) __asm__("cSSXAudio_BeginChatter");
     void BeginGlide(cRider* obj, int n) __asm__("cSSXAudio_BeginGlide");
     void BeginCarve(cRider* obj, int n) __asm__("cSSXAudio_BeginCarve");

@@ -1474,22 +1474,20 @@ int cWorldSound::InitWorldAudioFile(int icePickData)
 }
 #endif
 
-extern "C" void cWorldSound_DesolveAudioFile(void*);
-
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_PurgeWorldAudioFile);
 #ifdef SKIP_ASM
 /**
- * Releases a world audio file before it is purged: calls cWorldSound_DesolveAudioFile when a1 is set.
+ * Releases a world audio file before it is purged: calls cWorldSound_DesolveAudioFile when @p icePickData is set.
  *
  * The world view calls it for type-13 resources (world audio files).
  *
  * @param icePickData  the world audio file data, or 0
  */
-void cWorldSound::PurgeWorldAudioFile(int icePickData)
+void cWorldSound::PurgeWorldAudioFile(char* icePickData)
 {
     if (icePickData != 0) {
-        cWorldSound_DesolveAudioFile(this);
+        DesolveAudioFile(icePickData);
     }
 }
 #endif

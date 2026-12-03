@@ -725,9 +725,10 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     int RequestScriptByHashID(int id, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
         __asm__("cSSXScriptEngine_RequestScriptByHashID");
     void PlayRequestScript(int val, int key, int autoRecycle, int loop) __asm__("cSSXScriptEngine_PlayRequestScript");
-    int SelectScriptFromCategory(int category) __asm__("cSSXScriptEngine_SelectScriptFromCategory");
-    void* GetAnimationBankInfo() __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
-    void* GetSoundBankInfo() __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
+    int SelectScriptFromCategory(int category, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
+        __asm__("cSSXScriptEngine_SelectScriptFromCategory");
+    void* GetAnimationBankInfo(int bank) __asm__("cSSXScriptEngine_GetAnimationBankInfo__FPv");
+    void* GetSoundBankInfo(int bank) __asm__("cSSXScriptEngine_GetSoundBankInfo__FPv");
     void* GetSubjectRider(int slot, cScriptPlayerMain* pPlayer) __asm__("cSSXScriptEngine_GetSubjectRider");
     void* MakeTransitionObject(int type, int mode) __asm__("cSSXScriptEngine_MakeTransitionObject");
     void PlayTransportSequence(int online, int intro) __asm__("cSSXScriptEngine_PlayTransportSequence");
@@ -735,7 +736,8 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     bool IsInTransportSequence() __asm__("cSSXScriptEngine_IsInTransportSequence");
     void AppendStartSequence(int state) __asm__("cSSXScriptEngine_AppendStartSequence");
     void AppendEndEventSequence() __asm__("cSSXScriptEngine_AppendEndEventSequence");
-    int* GetScriptFromCategory(int cat) __asm__("cSSXScriptEngine_GetScriptFromCategory");
+    int* GetScriptFromCategory(int cat, int mainCharAIIndex, int supportChar0AIIndex, int supportChar1AIIndex)
+        __asm__("cSSXScriptEngine_GetScriptFromCategory");
     void SyncLoadScriptBank(int i, const char* name, int flags, int key, int* buf)
         __asm__("cSSXScriptEngine_SyncLoadScriptBank");
     void AsyncLoadScriptBank(int i, const char* name, int flags, int key, int pMem, int memSize)

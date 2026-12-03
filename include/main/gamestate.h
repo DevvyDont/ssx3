@@ -94,6 +94,7 @@ struct cGameState {
 
     // Methods bound to their retail symbols by asm labels.
     void gotoNextState() __asm__("cGameState_gotoNextState");
+    void preloadNextState(int state) __asm__("cGameState_preloadNextState");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cGameState_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cGameState_readFromReplayFrame");
 };

@@ -94,20 +94,18 @@ void cDebounceNode::loseFocus()
 }
 #endif
 
-extern "C" void* cMoveNode_signal(void* self);
-
 //100%
 INCLUDE_ASM("object/debouncenode", cDebounceNode_signal__FPv);
 #ifdef SKIP_ASM
 /**
  * Passes a signal to the base cMoveNode_signal(), which forwards it to the node's modifier block if it has one.
  *
- * The signal's arguments are not passed on explicitly; they reach cMoveNode_signal() unchanged in their
- * registers.
+ * @param id  the signal number
+ * @param value  the signal's argument
  */
-void cDebounceNode::signal(int, float)
+void cDebounceNode::signal(int id, float value)
 {
-    cMoveNode_signal(this);
+    cMoveNode::signal(id, value);
 }
 #endif
 

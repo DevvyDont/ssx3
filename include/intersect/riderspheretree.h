@@ -47,7 +47,7 @@ struct cRiderSphereTree {
     tSphereList sphList[20];        // 0x030 [O] tSphereList[20] (0x280 bytes)
 
     // Methods bound to their retail symbols by asm labels.
-    void* cRiderSphereTree1() __asm__("cRiderSphereTree_cRiderSphereTree1");
+    void* cRiderSphereTree1(cRiderSphereTree* src) __asm__("cRiderSphereTree_cRiderSphereTree1");
     void Init1(float radius) __asm__("cRiderSphereTree_Init1");
     void Init(tPose* poses, int n, int* ids, float* radii, int user, float radius) __asm__("cRiderSphereTree_Init");
     cRiderSphereTree* operatorE(cRiderSphereTree* src) __asm__("cRiderSphereTree_operatorE");

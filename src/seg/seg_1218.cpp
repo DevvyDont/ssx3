@@ -5073,15 +5073,15 @@ void cComputer::Init()
 //100%
 INCLUDE_ASM("seg/seg_1218", func_00108F88);
 #ifdef SKIP_ASM
-extern "C" void cComputer_Init();
-
 /**
- * Calls cComputer_Init, passing its own first argument register through (the C declares no parameters).
+ * Calls cComputer_Init on @p computer.
  *
  * Nothing in the build references it.
+ *
+ * @param computer  the computer rider
  */
-extern "C" void func_00108F88(void) {
-    cComputer_Init();
+extern "C" void func_00108F88(cComputer* computer) {
+    computer->Init();
 }
 #endif
 
