@@ -8,11 +8,13 @@
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
+#define _FILE_OFFSET_BITS 64    // a DVD image passes 2 GB: i386's default 32-bit off_t made the movies' reads EINVAL
 
 #include "eekernel.h"
 #include "hostlog.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +42,98 @@ static int Iso(void)
         HostLog("cdvd", "disc image %s", path);
     }
     return gIso;
+}
+
+// SSX3_TRACE_CD: a trace of the disc reads, each named by the ISO 9660 file that holds it (1: every read; 2: a read
+// whose file differs from the previous read's). The names come from the image's own directory, walked once.
+#define MAX_TRACE_FILES 4096
+
+struct TraceFile {
+    unsigned int lsn, sectors;
+    char path[96];
+};
+
+static struct TraceFile gTraceFiles[MAX_TRACE_FILES];
+static int gTraceCount;
+
+static unsigned int Le32(const unsigned char* p)
+{
+    return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned int)p[3] << 24);
+}
+
+static void TraceWalk(unsigned int lsn, unsigned int size, const char* dir, int depth)
+{
+    unsigned char* buf = malloc(size);
+    unsigned int at = 0;
+
+    if (!buf || pread(Iso(), buf, size, (off_t)lsn * SECTOR) != (ssize_t)size || depth > 8) {
+        free(buf);
+        return;
+    }
+    while (at < size) {
+        unsigned char len = buf[at];
+        if (len == 0) {                 // records never cross a sector: skip to the next one
+            at = (at / SECTOR + 1) * SECTOR;
+            continue;
+        }
+        unsigned char nameLen = buf[at + 32];
+        const char* name = (const char*)&buf[at + 33];
+        if (!(nameLen == 1 && (name[0] == 0 || name[0] == 1)) && gTraceCount < MAX_TRACE_FILES) {
+            struct TraceFile* f = &gTraceFiles[gTraceCount];
+            snprintf(f->path, sizeof f->path, "%s\\%.*s", dir, nameLen, name);
+            char* semi = strchr(f->path, ';');
+            if (semi)
+                *semi = 0;
+            f->lsn = Le32(&buf[at + 2]);
+            f->sectors = (Le32(&buf[at + 10]) + SECTOR - 1) / SECTOR;
+            if (buf[at + 25] & 2) {     // a directory
+                char sub[96];
+                snprintf(sub, sizeof sub, "%s", f->path);
+                TraceWalk(f->lsn, Le32(&buf[at + 10]), sub, depth + 1);
+            } else {
+                gTraceCount++;
+            }
+        }
+        at += len;
+    }
+    free(buf);
+}
+
+static const char* TraceName(unsigned int lsn, unsigned int* offset)
+{
+    static int walked;
+    if (!walked) {
+        unsigned char pvd[SECTOR];
+        walked = 1;
+        if (pread(Iso(), pvd, SECTOR, 16 * SECTOR) == SECTOR && memcmp(pvd + 1, "CD001", 5) == 0)
+            TraceWalk(Le32(pvd + 156 + 2), Le32(pvd + 156 + 10), "", 0);
+        HostLog("cdvd", "trace: %d files on the disc", gTraceCount);
+    }
+    for (int i = 0; i < gTraceCount; i++) {
+        if (lsn >= gTraceFiles[i].lsn && lsn < gTraceFiles[i].lsn + gTraceFiles[i].sectors) {
+            *offset = lsn - gTraceFiles[i].lsn;
+            return gTraceFiles[i].path;
+        }
+    }
+    *offset = lsn;
+    return "(no file)";
+}
+
+static void TraceRead(unsigned int lsn, unsigned int sectors, void* buf, void* from)
+{
+    static int mode = -1;
+    static const char* last;
+    unsigned int offset;
+    const char* name;
+
+    if (mode < 0)
+        mode = getenv("SSX3_TRACE_CD") ? atoi(getenv("SSX3_TRACE_CD")) : 0;
+    if (mode <= 0)
+        return;
+    name = TraceName(lsn, &offset);
+    if (mode == 1 || name != last)
+        HostLog("cdvd", "read %s +%u: %u sectors at %u -> %p (from %p)", name, offset, sectors, lsn, buf, from);
+    last = name;
 }
 
 /** sceCdInit(mode): 0 / 1 initialise (the image opens on first use), 5 shuts down. */
@@ -91,8 +185,7 @@ int sceCdRead(unsigned int lsn, unsigned int sectors, void* buf, void* mode)
     ssize_t got;
     (void)mode;
     got = pread(Iso(), buf, want, (off_t)lsn * SECTOR);
-    if (getenv("SSX3_TRACE_CD"))
-        HostLog("cdvd", "read %u at %d -> %p (from %p)", sectors, (int)lsn, buf, __builtin_return_address(0));
+    TraceRead(lsn, sectors, buf, __builtin_return_address(0));
     gError = got == (ssize_t)want ? 0 : 0x32;   // SCECdErREAD
     if (gError)
         HostLog("cdvd", "read of %u sectors at LSN %d (called from %p): %s", sectors, (int)lsn,

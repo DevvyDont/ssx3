@@ -28,6 +28,7 @@
 #include "hostlog.h"
 
 #include <pthread.h>
+#include <signal.h>
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
@@ -79,6 +80,7 @@ typedef struct EeThread {
     void* arg;
     ThreadParam param;         // what CreateThread was given (ReferThreadStatus reports it)
     int waitType, waitId, wakeupCount;
+    void* waitFrom[3];         // the game code that made the last blocking call (DumpThreads)
     uint64_t seq;              // order within a priority: smaller runs first
     int killed;                // terminated while blocked: its host thread leaves at once
     int hasHost;               // a host thread exists for the current start
@@ -352,15 +354,39 @@ static int AnySource(void)
     return 0;
 }
 
+// The callers pass __builtin_return_address(0..2): the frames above a kernel call are the game's, which the host
+// build compiles at -O0 with frame pointers, so the walk is safe there.
+#pragma clang diagnostic ignored "-Wframe-address"
+static void NoteWaitFrom(EeThread* t, void* a, void* b, void* c)
+{
+    t->waitFrom[0] = a;
+    t->waitFrom[1] = b;
+    t->waitFrom[2] = c;
+}
+
 static void DumpThreads(void)
 {
     int i;
     for (i = 1; i < MAX_THREADS; i++) {
         EeThread* t = &gThreads[i];
         if (t->used)
-            HostLog("thread", "  thread %d: state 0x%X%s priority %d wait %d/%d entry %p", i, t->state,
-                    t->suspended ? " suspended" : "", t->priority, t->waitType, t->waitId, (void*)t->entry);
+            HostLog("thread", "  thread %d: state 0x%X%s priority %d wait %d/%d entry %p, last wait from %p < %p < %p",
+                    i, t->state, t->suspended ? " suspended" : "", t->priority, t->waitType, t->waitId,
+                    (void*)t->entry, t->waitFrom[0], t->waitFrom[1], t->waitFrom[2]);
     }
+}
+
+// SIGUSR2: the EE thread table with each thread's last blocking call (boot diagnostics: where a stalled boot waits).
+// HostLog is not async-signal-safe; a diagnostic run accepts that.
+static void OnDumpSignal(int sig)
+{
+    (void)sig;
+    DumpThreads();
+}
+
+__attribute__((constructor(102))) static void InstallDumpSignal(void)
+{
+    signal(SIGUSR2, OnDumpSignal);
 }
 
 /**
@@ -666,6 +692,7 @@ int SleepThread(void)
     } else {
         self->state = THS_WAIT;
         self->waitType = WAIT_SLEEP;
+        NoteWaitFrom(self, __builtin_return_address(0), __builtin_return_address(1), __builtin_return_address(2));
     }
     KLeave(self);
     return tSelf;
@@ -815,6 +842,7 @@ int WaitSema(int id)
         self->state = THS_WAIT;
         self->waitType = WAIT_SEMA;
         self->waitId = id;
+        NoteWaitFrom(self, __builtin_return_address(0), __builtin_return_address(1), __builtin_return_address(2));
         self->seq = ++gSeq;                    // FIFO order among the waiters
         gSemas[id].waiters++;
     }
