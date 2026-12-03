@@ -2076,7 +2076,12 @@ extern "C" t3Vector AddRiderPositionFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", AddParentFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct V4_D9F8 { float x, y, z, w; V4_D9F8(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} };
+// The parent offset, built in place with its 16-byte alignment (cMoveNode::addParent's cPositionModifier copies it as
+// one quadword; see V4_DC60 below).
+struct V4_D9F8 {
+    float x, y, z, w;
+    V4_D9F8(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
+} __attribute__((aligned(16)));
 extern "C" void cMoveNode_addParent_D9F8(void*, tInstanceRecord*, int, V4_D9F8*) __asm__("cMoveNode_addParent");
 static inline tInstanceRecord *refToPtr_D9F8(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_D9F8(unsigned i) { if (i == 0) return 0; return refToPtr_D9F8(i); }
@@ -2195,7 +2200,12 @@ extern "C" t3Vector AddParentFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", AddChildFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-struct V4_DC60 { float x, y, z, w; V4_DC60(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} };
+// The child offset, built in place with its 16-byte alignment: cPositionModifier copies it as one quadword (lq on the
+// PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
+struct V4_DC60 {
+    float x, y, z, w;
+    V4_DC60(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
+} __attribute__((aligned(16)));
 extern "C" void cMoveNode_addParent_DC60(void*, tInstanceRecord*, int, V4_DC60*) __asm__("cMoveNode_addParent");
 static inline tInstanceRecord *refToPtr_DC60(unsigned i) { return (tInstanceRecord*)(i << 2); }
 static inline tInstanceRecord *conv_DC60(unsigned i) { if (i == 0) return 0; return refToPtr_DC60(i); }
