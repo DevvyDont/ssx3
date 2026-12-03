@@ -25,8 +25,10 @@ struct cInput {
 
     // Methods bound to their retail symbols by asm labels.
     float getValue(int state) __asm__("cInput_getValue");   // [O] float getValue(eInputStates)
-    void getValue1(int state, int modifier) __asm__("cInput_getValue1");
-    void getState1(int state, int modifier) __asm__("cInput_getState1");
+    float getValue1(int state, int modifier, float config0, float config1, float config2, float config3, float config4,
+                    float config5, float config6, float config7) __asm__("cInput_getValue1");
+    bool getState1(int state, int modifier, float config0, float config1, float config2, float config3, float config4,
+                   float config5, float config6, float config7) __asm__("cInput_getState1");
     void setPad(cInputPad* inputPad) __asm__("cInput_setPad__FPvi");   // [O] void setPad(cInputPad * pad)
     void setMap(cInputMap* map) __asm__("cInput_setMap__FPvi");   // [O] void setMap(cInputMap * map)
     void* getState(int state) __asm__("cInput_getState__FPvi");

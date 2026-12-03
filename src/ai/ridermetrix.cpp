@@ -1674,24 +1674,22 @@ float cRiderMetrix::evFlip(float x)
 }
 #endif
 
-extern "C" void* cRiderMetrix_evSpin(void*);
-
 //99.29%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evRailSpin__FPvi);
 #ifdef SKIP_ASM
 /**
  * Scores a spin onto or off a rail: records the rail-slide mode, then scores the spin angle.
  *
- * Stores @p rsm as the current rail-slide mode (+0x20) and tail-calls cRiderMetrix_evSpin; the angle passes through
- * untouched in $f12, which the C prototype does not show.
+ * Stores @p rsm as the current rail-slide mode (+0x20) and tail-calls evSpin with @p rad.
  *
  * @param rsm  the rail-slide mode (On Tour rsm)
+ * @param rad  the trick's total spin so far, in radians (On Tour rad)
  * @return evSpin's result (0.0)
  */
-void* cRiderMetrix::evRailSpin(int rsm)
+float cRiderMetrix::evRailSpin(int rsm, float rad)
 {
     CurTrickRailslideMode = rsm;
-    return cRiderMetrix_evSpin(this);
+    return evSpin(rad);
 }
 #endif
 

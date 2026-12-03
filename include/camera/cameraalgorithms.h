@@ -475,7 +475,8 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
                             __asm__("cLookAtChaseAlgorithm_setupChaseData");
     void updateLateralShift(cChaseSetup* info, float proportion, float targetProportion)
         __asm__("cLookAtChaseAlgorithm_updateLateralShift");
-    void updateViewCam(float side, float back, float up, float ease) __asm__("cLookAtChaseAlgorithm_updateViewCam");
+    void updateViewCam(cChaseSetup* setup, float side, float back, float up, float ease)
+        __asm__("cLookAtChaseAlgorithm_updateViewCam");
     void updateRailCam(cChaseSetup* src, float rise, float smoothness) __asm__("cLookAtChaseAlgorithm_updateRailCam");
     void* updateDebugCam() __asm__("cLookAtChaseAlgorithm_updateDebugCam__FPv");
     void calcPitchHeading() __asm__("cLookAtChaseAlgorithm_calcPitchHeading");
@@ -485,6 +486,10 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     void verify() __asm__("cLookAtChaseAlgorithm_verify");
     void setupCamDirection(cChaseSetup* info) __asm__("cLookAtChaseAlgorithm_setupCamDirection");
     void updateCamTarget(cChaseSetup* setup) __asm__("cLookAtChaseAlgorithm_updateCamTarget");
+    void updateCamTargetLate(cChaseSetup* src, float defaultHeight, float height, float crouchCorrection,
+                             float boostHeight, float smoothness) __asm__("cLookAtChaseAlgorithm_updateCamTargetLate");
+    void updateDropWithSpeed(cChaseSetup* src, float dropPerSpeed, float defaultRise, float boostDrop, float crouchDrop,
+                             float smoothness) __asm__("cLookAtChaseAlgorithm_updateDropWithSpeed");
     void updateFOVWithSpeed(cChaseSetup* obj, float fOVSpeedScalar, float defaultViewScalar, float fOVBoostScalar,
                             float smoothness)
         __asm__("cLookAtChaseAlgorithm_updateFOVWithSpeed");

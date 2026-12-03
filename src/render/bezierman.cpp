@@ -273,7 +273,15 @@ void cPS2BezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods,
 INCLUDE_ASM("render/bezierman", cPS2BezierMan_DrawPatches);
 #ifdef SKIP_ASM
 // REF refs/ssx3-rust crates/ssx3-game/src/packetless/bezier.rs (end_pass): field meanings.
+// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
+// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
+// order.
+#ifdef HOST
+extern "C" void fSinCos(float* s, float* c, float angle);
+static inline void fSinCos(float angle, float* s, float* c) { fSinCos(s, c, angle); }
+#else
 extern "C" void fSinCos(float angle, float* s, float* c);
+#endif /* HOST */
 
 struct sRS_B370 {
     int f0;

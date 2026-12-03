@@ -208,21 +208,20 @@ void cFont::downloadTexture(const SHAPEIMAGE* img)
 INCLUDE_ASM("render/font", cFont_vtextf);
 #ifdef SKIP_ASM
 extern char cFont_vtextf_buf[];
-extern "C" void vsprintf(char* buf);
+extern "C" int vsprintf(char* buf, const char* fmt, void* ap);
 extern "C" void cFont_text(cFont* self, float x, float y, const char* str);
 
 /**
  * Formats text into a shared static buffer (cFont_vtextf_buf) and draws it at a position.
  *
- * The C declaration drops the format and va_list arguments (On Tour fmt, va); they reach the vsprintf
- * (vsprintf) in the untouched argument registers.
- *
+ * @param fmt  printf-style format (On Tour fmt)
+ * @param ap  the format's arguments (On Tour va)
  * @param x  screen x
  * @param y  screen y
  */
-void cFont::vtextf(float x, float y)
+void cFont::vtextf(const char* fmt, void* ap, float x, float y)
 {
-    vsprintf(cFont_vtextf_buf);
+    vsprintf(cFont_vtextf_buf, fmt, ap);
     text(x, y, cFont_vtextf_buf);
 }
 #endif

@@ -1372,26 +1372,21 @@ void cDebugFE::startlobby()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_textf);
 #ifdef SKIP_ASM
-// PORT: x and y reach cFont_vtextf only in the EE's float argument registers; pass them off-PS2.
-extern "C" void cFont_vtextf_C990(int, int, va_list) __asm__("cFont_vtextf");
-
 /**
- * Prints formatted text with a font at a position: a printf-style wrapper around cFont_vtextf.
+ * Prints formatted text with a font at a position: a printf-style wrapper around cFont::vtextf.
  *
- * Builds the variable-argument list and passes the font, the format and the list to cFont_vtextf;
- * the x and y floats stay in their FPU argument registers. The debug menu screen and the 1-player HUD's time display
- * use it.
+ * Builds the variable-argument list and passes the format, the list and the position to cFont::vtextf. The debug menu
+ * screen and the 1-player HUD's time display use it.
  *
  * @param x  left edge of the text
  * @param y  top of the text
- * @param font  the font (cFont, the method's this)
  * @param fmt  printf-style format string
  */
-extern "C" void cFont_textf(float x, float y, int font, int fmt, ...)
+void cFont::textf(float x, float y, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    cFont_vtextf_C990(font, fmt, ap);
+    vtextf(fmt, ap, x, y);
     va_end(ap);
 }
 #endif
@@ -1399,8 +1394,6 @@ extern "C" void cFont_textf(float x, float y, int font, int fmt, ...)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_textf1);
 #ifdef SKIP_ASM
-// PORT: posX and posY reach cFont_vtextf only in the EE's float argument registers; pass them off-PS2.
-extern "C" void cFont_vtextf_C9D0(void *, int, va_list) __asm__("cFont_vtextf");
 
 struct V2_C9D0 { float x, y; };
 
@@ -1408,24 +1401,24 @@ struct V2_C9D0 { float x, y; };
  * Prints formatted text with a font at a position and a temporary scale.
  *
  * Builds the variable-argument list, sets the font's current scale (+0x38, +0x3C) to its base scale (+0x30, +0x34)
- * times @p sx and @p sy, prints with cFont_vtextf (x and y stay in their FPU argument registers), then copies the base
- * scale back into the current scale. Used by the debug menu screen.
+ * times @p sx and @p sy, prints with cFont::vtextf, then copies the base scale back into the current scale. Used by the
+ * debug menu screen.
  *
  * The object is the font (cFont).
  *
- * @param fmt  printf-style format string
  * @param posX  left edge of the text
  * @param posY  top of the text
  * @param sx  horizontal scale factor
  * @param sy  vertical scale factor
+ * @param fmt  printf-style format string
  */
-void cFont::textf1(int fmt, float posX, float posY, float sx, float sy, ...)
+void cFont::textf1(float posX, float posY, float sx, float sy, const char* fmt, ...)
 {
     va_list ap;
-    va_start(ap, sy);
+    va_start(ap, fmt);
     Scale.x = BaseScale.x * sx;
     Scale.y = BaseScale.y * sy;
-    cFont_vtextf_C9D0(this, fmt, ap);
+    vtextf(fmt, ap, posX, posY);
     Scale = BaseScale;
     va_end(ap);
 }
@@ -1434,25 +1427,21 @@ void cFont::textf1(int fmt, float posX, float posY, float sx, float sy, ...)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_centertextf);
 #ifdef SKIP_ASM
-// PORT: x and y reach cFont_vcentertextf only in the EE's float argument registers; pass them off-PS2.
-extern "C" void cFont_vcentertextf_CA40(int, int, va_list) __asm__("cFont_vcentertextf");
 
 /**
  * Prints horizontally centred formatted text with a font: a printf-style wrapper around cFont_vcentertextf.
  *
- * Builds the variable-argument list and passes the font, the format and the list to cFont_vcentertextf; x and y stay in
- * their FPU argument registers.
+ * Builds the variable-argument list and passes the format, the list and the position to cFont::vcentertextf.
  *
  * @param x  horizontal centre of the text
  * @param y  top of the text
- * @param font  the font (cFont, the method's this)
  * @param fmt  printf-style format string
  */
-extern "C" void cFont_centertextf(float x, float y, int font, int fmt, ...)
+void cFont::centertextf(float x, float y, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    cFont_vcentertextf_CA40(font, fmt, ap);
+    vcentertextf(fmt, ap, x, y);
     va_end(ap);
 }
 #endif
@@ -1460,25 +1449,21 @@ extern "C" void cFont_centertextf(float x, float y, int font, int fmt, ...)
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFont_righttextf);
 #ifdef SKIP_ASM
-// PORT: x and y reach cFont_vrighttextf only in the EE's float argument registers; pass them off-PS2.
-extern "C" void cFont_vrighttextf_CA80(int, int, va_list) __asm__("cFont_vrighttextf");
 
 /**
  * Prints right-aligned formatted text with a font: a printf-style wrapper around cFont_vrighttextf.
  *
- * Builds the variable-argument list and passes the font, the format and the list to cFont_vrighttextf; x and y stay in
- * their FPU argument registers.
+ * Builds the variable-argument list and passes the format, the list and the position to cFont::vrighttextf.
  *
  * @param x  right edge of the text
  * @param y  top of the text
- * @param font  the font (cFont, the method's this)
  * @param fmt  printf-style format string
  */
-extern "C" void cFont_righttextf(float x, float y, int font, int fmt, ...)
+void cFont::righttextf(float x, float y, const char* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    cFont_vrighttextf_CA80(font, fmt, ap);
+    vrighttextf(fmt, ap, x, y);
     va_end(ap);
 }
 #endif

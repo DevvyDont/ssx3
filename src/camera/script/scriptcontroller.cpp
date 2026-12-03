@@ -97,8 +97,6 @@ extern "C" cScriptAlgorithm* cScriptPointAlgorithm_cScriptPointAlgorithm(cScript
 extern "C" cScriptAlgorithm* cScriptTargetAlgorithm_cScriptTargetAlgorithm(cScriptTargetAlgorithm* self);
 extern "C" cScriptAlgorithm* cScriptRelativeAlgorithm_cScriptRelativeAlgorithm(cScriptRelativeAlgorithm* self);
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-// PORT: cScriptCameraController_addAlgorithm is defined with (self, algo); this caller passes a third int argument.
-extern "C" void cScriptCameraController_addAlgorithm_3(void* self, void* algo, int a) __asm__("cScriptCameraController_addAlgorithm");
 extern char str_Manual_Script_Camera_Algo[];
 extern char str_Target_Script_Camera_Algo[];
 extern char str_Subject_Script_Camera_Algo[];
@@ -151,7 +149,7 @@ void cScriptCameraController::addCamera(cScriptObjCamera* cam)
     }
     ctl->setScriptObj(cam);
     cam->mpCameraAlgorithm = ctl;
-    cScriptCameraController_addAlgorithm_3(this, ctl, 1);
+    addAlgorithm(ctl, 1);
     IsActive = 1;
 }
 #endif
@@ -189,19 +187,19 @@ void cScriptCameraController::removeCamera(cScriptObjCamera* algo)
 //100%
 INCLUDE_ASM("camera/script/scriptcontroller", cScriptCameraController_addAlgorithm);
 #ifdef SKIP_ASM
-extern "C" void cCameraAlgoList_insert(void*, void*, float);
+extern "C" void cCameraAlgoList_insert(void*, void*, int, float);
 
 /**
  * Adds a camera algorithm to the script controller's list with a full (1.0) blend.
  *
- * Calls cCameraAlgoList_insert on AlgorithmList (+0x8). The caller's third argument (On Tour's
- * deleteAlgorithmOnDestruction flag) is not declared here: it reaches the insert untouched in $6.
+ * Calls cCameraAlgoList_insert on AlgorithmList (+0x8).
  *
  * @param algo  the camera algorithm to add
+ * @param deleteAlgorithmOnDestruction  nonzero if removing the node should also destroy the algorithm (On Tour)
  */
-void cScriptCameraController::addAlgorithm(void* algo)
+void cScriptCameraController::addAlgorithm(void* algo, int deleteAlgorithmOnDestruction)
 {
-    cCameraAlgoList_insert(AlgorithmList, algo, 1.0f);
+    cCameraAlgoList_insert(AlgorithmList, algo, deleteAlgorithmOnDestruction, 1.0f);
 }
 #endif
 

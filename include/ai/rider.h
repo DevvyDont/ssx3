@@ -678,9 +678,9 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void flagEventAddPoints() __asm__("cRider_flagEventAddPoints");
     void flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
         __asm__("cRider_flagEventLand");
-    void* flagEventMissionStart() __asm__("cRider_flagEventMissionStart__FPv");
+    float flagEventMissionStart() __asm__("cRider_flagEventMissionStart__FPv");
     void flagEventMissionSuccess(int peakID, int money) __asm__("cRider_flagEventMissionSuccess");
-    void flagEventAddCollectible(int peakID) __asm__("cRider_flagEventAddCollectible");
+    void flagEventAddCollectible(int peakID, int money) __asm__("cRider_flagEventAddCollectible");
     float calculateAheadDist(int useNormalDistance) __asm__("cRider_calculateAheadDist");
     void checkAIPathSwitch(int keep) __asm__("cRider_checkAIPathSwitch");
     void checkTrackPathEvents(float* pathDistXY, float* pathParam, t4Vector* pathPos)

@@ -2005,19 +2005,17 @@ void cRider::flagEventWipeoutRecover()
 }
 #endif
 
-extern "C" void* cRiderMetrix_evMissionStart(cRiderMetrix* metrix);
-
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventMissionStart__FPv);
 #ifdef SKIP_ASM
 /**
- * Tells the rider metrix a mission started: returns cRiderMetrix_evMissionStart on the rider's mMetrix.
+ * Tells the rider metrix a mission started: returns cRiderMetrix::evMissionStart on the rider's mMetrix.
  *
- * @return cRiderMetrix_evMissionStart's result
+ * @return cRiderMetrix::evMissionStart's result (0.0)
  */
-void* cRider::flagEventMissionStart()
+float cRider::flagEventMissionStart()
 {
-    return cRiderMetrix_evMissionStart(mMetrix);
+    return mMetrix->evMissionStart();
 }
 #endif
 
@@ -2053,21 +2051,20 @@ INCLUDE_ASM("ai/computer", cRider_flagEventAddCollectible);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cRiderMetrix_evAddCash(cRiderMetrix* metrix, int amount);
 extern "C" void cBERewardInterface_awardUserCollectible(void*, int, int);
 
 /**
  * Credits the rider with a collected peak collectible: a cash event and the BE collectible reward check.
  *
- * Calls cRiderMetrix_evAddCash(mMetrix, 3) and cBERewardInterface_awardUserCollectible() for the rider's
- * mAIIndex. The C declares no amount, but the caller's third argument (On Tour's money, passed by
- * cWScriptMan_collect) stays in its register and reaches evAddCash as the cash amount.
+ * Calls cRiderMetrix::evAddCash(kRMCS_Collectible, money) on mMetrix and cBERewardInterface_awardUserCollectible()
+ * for the rider's mAIIndex.
  *
  * @param peakID  the peak whose collectible was taken (On Tour peakID)
+ * @param money  the collectible's cash (On Tour money)
  */
-void cRider::flagEventAddCollectible(int peakID)
+void cRider::flagEventAddCollectible(int peakID, int money)
 {
-    cRiderMetrix_evAddCash(mMetrix, 3);
+    mMetrix->evAddCash(kRMCS_Collectible, money);
     cBERewardInterface_awardUserCollectible(cBE_getInterface_Fv(cBE_getBE(), 13), mAIIndex, peakID);
 }
 #endif

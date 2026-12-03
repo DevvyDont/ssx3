@@ -2432,7 +2432,15 @@ INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_update3DPositions);
 // they take retail's fs3/fs4); plain form 99.95%. Byte-identical and behaves like the plain form; landed marked under
 // the 2026-11-14 ruling (portable, behaviour-preserving steering only); replace it when an honest spelling matches.
 extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
+// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
+// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
+// order.
+#ifdef HOST
+extern "C" void fSinCos(float* s, float* c, float angle);
+static inline void fSinCos(float angle, float* s, float* c) { fSinCos(s, c, angle); }
+#else
 extern "C" void fSinCos(float angle, float* s, float* c);
+#endif /* HOST */
 
 struct sQuat_BFE8
 {

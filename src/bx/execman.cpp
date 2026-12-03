@@ -2,6 +2,7 @@
 #include "common.h"
 #include "bx/execman.h"
 #include "input/input.h"
+#include "input/inputmap.h"
 #include "bx/appman.h"
 
 
@@ -457,22 +458,26 @@ extern "C" void* cInputMap_getState(cInputMap* map, cInputPad* pad, int state);
 //100%
 INCLUDE_ASM("bx/execman", cInput_getValue1);
 #ifdef SKIP_ASM
-extern "C" void cInputMap_getValue1(cInputMap* map, cInputPad* pad, int state, int modifier);
-
 /**
- * Reads an input state's analogue value with a button modifier and eight float arguments, through the input's map and
- * pad.
- *
- * Calls cInputMap_getValue1(Map, Pad, @p state, modifier); the eight floats reach it untouched in the float
- * argument registers, which the C does not declare. The value comes back in the float return register although the C
- * returns void. Nothing in the C calls it.
+ * Reads an input state's analogue value with a button modifier and eight config values, through the input's map and
+ * pad: cInputMap::getValue1(Pad, @p state, @p modifier, the configs). Nothing in the C calls it.
  *
  * @param state  the input state id
  * @param modifier  the button modifier
+ * @param config0  config value 1 (On Tour c0)
+ * @param config1  config value 2
+ * @param config2  config value 3
+ * @param config3  config value 4
+ * @param config4  config value 5
+ * @param config5  config value 6
+ * @param config6  config value 7
+ * @param config7  config value 8 (On Tour c7)
+ * @return the statement's value
  */
-void cInput::getValue1(int state, int modifier)
+float cInput::getValue1(int state, int modifier, float config0, float config1, float config2, float config3,
+                        float config4, float config5, float config6, float config7)
 {
-    cInputMap_getValue1(Map, Pad, state, modifier);
+    return Map->getValue1(Pad, state, modifier, config0, config1, config2, config3, config4, config5, config6, config7);
 }
 #endif
 
@@ -498,21 +503,25 @@ void* cInput::getState(int state)
 //100%
 INCLUDE_ASM("bx/execman", cInput_getState1);
 #ifdef SKIP_ASM
-extern "C" void cInputMap_getState1(cInputMap* map, cInputPad* pad, int state, int modifier);
-
 /**
- * Tells whether an input state is active with a button modifier and eight float arguments, through the input's map and
- * pad.
- *
- * Calls cInputMap_getState1(Map, Pad, @p state, modifier); the eight floats reach it untouched in the float
- * argument registers, which the C does not declare. The result is left in the return register although the C returns
- * void. Nothing in the C calls it.
+ * Tells whether an input state is active with a button modifier and eight config values, through the input's map and
+ * pad: cInputMap::getState1(Pad, @p state, @p modifier, the configs). Nothing in the C calls it.
  *
  * @param state  the input state id
  * @param modifier  the button modifier
+ * @param config0  config value 1 (On Tour c0)
+ * @param config1  config value 2
+ * @param config2  config value 3
+ * @param config3  config value 4
+ * @param config4  config value 5
+ * @param config5  config value 6
+ * @param config6  config value 7
+ * @param config7  config value 8 (On Tour c7)
+ * @return true when the state is active
  */
-void cInput::getState1(int state, int modifier)
+bool cInput::getState1(int state, int modifier, float config0, float config1, float config2, float config3,
+                       float config4, float config5, float config6, float config7)
 {
-    cInputMap_getState1(Map, Pad, state, modifier);
+    return Map->getState1(Pad, state, modifier, config0, config1, config2, config3, config4, config5, config6, config7);
 }
 #endif

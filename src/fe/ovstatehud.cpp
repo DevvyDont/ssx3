@@ -223,19 +223,17 @@ INCLUDE_ASM("fe/ovstatehud", tHUDDef_getScale__FPvT0);
  * Writes a HUD element definition's x and y scale into @p outRange.
  *
  * Copies the definition's xx and xy (On Tour tHUDDef::xx, xy). Every renderer multiplies the element's size and font
- * scale by them. The declaration also returns the x scale; the callers ignore it.
+ * scale by them.
  *
  * @param outRange  receives (scale x, scale y)
- * @return the x scale it copied
  */
-float tHUDDef::getScale(void* outRange)
+void tHUDDef::getScale(void* outRange)
 {
     const tHUDDef* def = (const tHUDDef*)this;
     float* out = (float*)outRange;
     float scaleX = def->xx;
     out[0] = scaleX;
     out[1] = def->xy;
-    return scaleX;
 }
 #endif
 

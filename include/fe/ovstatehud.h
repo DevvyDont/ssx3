@@ -145,7 +145,7 @@ struct tHUDDef {
     void getSize(void* outVec, void* fallback) __asm__("tHUDDef_getSize");
     void getColour(tARGB& clr) const __asm__("tHUDDef_getColour__FPvT0");        // [O]
     void getColour(t4Vector& clr) const __asm__("tHUDDef_getColour1__FPvT0");    // [O]
-    float getScale(void* outRange) __asm__("tHUDDef_getScale__FPvT0");
+    void getScale(void* outRange) __asm__("tHUDDef_getScale__FPvT0");
 };
 
 struct cRider;

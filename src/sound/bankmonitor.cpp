@@ -5013,13 +5013,14 @@ float cSongInstance::GetBarLength()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/bankmonitor", func_002B26F8);
 #ifdef SKIP_ASM
-extern "C" void cSongInstance_GetTimeToEnd();
-
 /**
- * Calls cSongInstance_GetTimeToEnd with the caller's arguments still in the registers and discards the result.
+ * Calls cSongInstance::GetTimeToEnd on @p song and discards the result.
+ *
+ * @param song  the song instance
  */
-extern "C" void func_002B26F8(void) {
-    cSongInstance_GetTimeToEnd();
+extern "C" void func_002B26F8(cSongInstance* song)
+{
+    song->GetTimeToEnd();
 }
 #endif
 

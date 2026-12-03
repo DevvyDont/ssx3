@@ -3681,7 +3681,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateCamTargetLate);
 
 
 
-extern "C" void cLookAtChaseAlgorithm_verify_v(void* self) __asm__("cLookAtChaseAlgorithm_verify");
 
 static inline float Min_162B90(float a, float b)
 {
@@ -3698,8 +3697,6 @@ static inline float ClampLo_162B90(float v, float lo)
 
 
 
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate_i(float a, float b, float c, float d, float e,
-        cLookAtChaseAlgorithm* self, cChaseSetup* src) __asm__("cLookAtChaseAlgorithm_updateCamTargetLate");
 /**
  * Raises the look-at point above the rider by a smoothed height that grows with speed, boost and crouch.
  *
@@ -3708,31 +3705,28 @@ extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate_i(float a, float b, fl
  * LastHeight = e * LastHeight + (1 - e) * (a + t * b + Boost (+0x4C) * d + c * x); CamTargetPos += Z * LastHeight,
  * then cLookAtChaseAlgorithm_verify (the eye sanity check) runs.
  *
- * The floats come first in the declaration: they travel in $f12..$f16 wherever they sit, so the callers' order
- * (setup, then the five floats) still lines up.
- *
+ * @param src  the frame's chase setup (On Tour const cChaseSetup&)
  * @param defaultHeight  base height (On Tour defaultHeight)
  * @param height  extra height at full speed (On Tour height)
  * @param crouchCorrection  height per unit of crouch (On Tour crouchCorrection)
  * @param boostHeight  height per unit of boost (On Tour boostHeight)
  * @param smoothness  smoothing: the weight kept from last frame (On Tour smoothness)
- * @param src  the frame's chase setup (On Tour const cChaseSetup&)
  */
-extern "C" void cLookAtChaseAlgorithm_updateCamTargetLate_i(float defaultHeight, float height, float crouchCorrection,
-        float boostHeight, float smoothness, cLookAtChaseAlgorithm* self, cChaseSetup* src)
+void cLookAtChaseAlgorithm::updateCamTargetLate(cChaseSetup* src, float defaultHeight, float height,
+        float crouchCorrection, float boostHeight, float smoothness)
 {
     float dist = src->TargetSpeed - 1388.888916015625f;
     float speedFrac = Min_162B90(ClampLo_162B90(dist, 0.0f) * 0.0005142856971360743f, 1.0f);
     float x;
-    if (src->Airborne != 0) x = self->LastTargetCrouchFactor;
+    if (src->Airborne != 0) x = LastTargetCrouchFactor;
     else x = src->Crouch;
-    self->LastTargetCrouchFactor = x;
-    float smoothedHeight = smoothness * self->LastHeight
+    LastTargetCrouchFactor = x;
+    float smoothedHeight = smoothness * LastHeight
             + (1.0f - smoothness)
                     * (defaultHeight + speedFrac * height + src->Boost * boostHeight + crouchCorrection * x);
-    self->LastHeight = smoothedHeight;
-    Vec4AddInPlaceSplitNoClobberSetReorder(self->CamTargetPos, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedHeight));
-    cLookAtChaseAlgorithm_verify_v(self);
+    LastHeight = smoothedHeight;
+    Vec4AddInPlaceSplitNoClobberSetReorder(CamTargetPos, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedHeight));
+    verify();
 }
 #endif
 
@@ -4171,29 +4165,26 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateDropWithSpeed);
 
 
 // The per-frame camera input record (0x70 bytes) that cLookAtChaseAlgorithm_setupChaseData fills from the target for the chase algorithms.
-extern "C" void cLookAtChaseAlgorithm_verify_v(void* self) __asm__("cLookAtChaseAlgorithm_verify");
 
 
 
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed_i(float a, float b, float c, float d, float e,
-        cLookAtChaseAlgorithm* self, cChaseSetup* src) __asm__("cLookAtChaseAlgorithm_updateDropWithSpeed");
 /**
  * Lowers the eye by a smoothed drop that grows with speed, less a fixed rise, plus a crouch or boost term.
  *
  * t ramps from 0 to 1 between speeds 833.3 and 1666.7 cm/s (30 to 60 km/h). The crouch term x = t^2 * d * (Crouch
  * (+0x54) - 0.5), or LastCrouchFactor while airborne (+0x60), is stored in LastCrouchFactor. LastDrop = e * LastDrop
  * + (1 - e) * (a * 1e-4 * s^1.5 - b + max(x, c * sqrt(Boost))), with s = max(speed - 1388.9, 0); Position -= Z *
- * LastDrop, then cLookAtChaseAlgorithm_verify (the eye sanity check). Floats first in the declaration, as in updateCamTargetLate.
+ * LastDrop, then cLookAtChaseAlgorithm_verify (the eye sanity check).
  *
+ * @param src  the frame's chase setup (On Tour const cChaseSetup&)
  * @param dropPerSpeed  drop added with speed (On Tour dropPerSpeed)
  * @param defaultRise  constant rise (On Tour defaultRise)
  * @param boostDrop  drop per square root of boost (On Tour boostDrop)
  * @param crouchDrop  drop per unit of crouch at speed (On Tour crouchDrop)
  * @param smoothness  smoothing: the weight kept from last frame (On Tour smoothness)
- * @param src  the frame's chase setup (On Tour const cChaseSetup&)
  */
-extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed_i(float dropPerSpeed, float defaultRise, float boostDrop,
-        float crouchDrop, float smoothness, cLookAtChaseAlgorithm* self, cChaseSetup* src)
+void cLookAtChaseAlgorithm::updateDropWithSpeed(cChaseSetup* src, float dropPerSpeed, float defaultRise,
+        float boostDrop, float crouchDrop, float smoothness)
 {
     float dist = ClampLo_162B90(src->TargetSpeed - 1388.888916015625f, 0.0f);
     float speedFrac;
@@ -4207,15 +4198,15 @@ extern "C" void cLookAtChaseAlgorithm_updateDropWithSpeed_i(float dropPerSpeed, 
     }
     float tt = speedFrac * speedFrac;
     float x;
-    if (src->Airborne != 0) x = self->LastCrouchFactor;
+    if (src->Airborne != 0) x = LastCrouchFactor;
     else x = tt * crouchDrop * (src->Crouch - 0.5f);
-    self->LastCrouchFactor = x;
-    float smoothedDrop = smoothness * self->LastDrop
+    LastCrouchFactor = x;
+    float smoothedDrop = smoothness * LastDrop
             + (1.0f - smoothness) * (dropPerSpeed * (dist * 9.999999747378752e-05f) * SqrtF(dist) - defaultRise
                     + MaxOf(x, boostDrop * SqrtF(src->Boost)));
-    self->LastDrop = smoothedDrop;
-    Vec4SubInPlaceSplitNoClobberSetReorder(self->Position, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedDrop));
-    cLookAtChaseAlgorithm_verify_v(self);
+    LastDrop = smoothedDrop;
+    Vec4SubInPlaceSplitNoClobberSetReorder(Position, Vec4ScaleOffsettable(t4vect_ZAxis, smoothedDrop));
+    verify();
 }
 #endif
 
@@ -4686,15 +4677,15 @@ static inline t4Vector Cross_41C0(const t4Vector* a, const t4Vector& b)
  * ViewCamLastFactor eases toward 1 while the target's virtual slot 24 (isRidingFlexRail in On Tour's order) is true
  * and toward 0 otherwise, keeping @p ease of the old value. The offset is the unit eye-minus-target direction times
  * factor * b, plus Z * factor * c, plus its horizontal perpendicular (Z x offset) scaled to factor * a; it is added
- * to Position, then cLookAtChaseAlgorithm_verify (the eye sanity check). Callers pass the chase setup in $a1; it is neither declared
- * nor read.
+ * to Position, then cLookAtChaseAlgorithm_verify (the eye sanity check).
  *
+ * @param setup  the frame's chase setup, which every caller passes (not read)
  * @param side  sideways offset (On Tour side)
  * @param back  backward offset (On Tour back)
  * @param up  upward offset (On Tour up)
  * @param ease  smoothing: the weight kept from last frame (On Tour smoothness)
  */
-void cLookAtChaseAlgorithm::updateViewCam(float side, float back, float up, float ease)
+void cLookAtChaseAlgorithm::updateViewCam(cChaseSetup* setup, float side, float back, float up, float ease)
 {
     int onFlexRail = Target->isRidingFlexRail();
     t4Vector eyeOffset = Vec4Sub(Position, CamTargetPos);
@@ -6152,7 +6143,7 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_snap);
 // Global vectors and a matrix in .bss that the camera code reads (set up elsewhere at startup).
 
 
-extern "C" void f_6C60_def(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
+extern "C" void f_6C60_def(void* self, int id) __asm__("cLookAtChaseAlgorithm_snap");
 
 
 /**
@@ -6168,7 +6159,7 @@ extern "C" void f_6C60_def(void* self, int64_t id) __asm__("cLookAtChaseAlgorith
  * @param algorithm  the chase algorithm (this)
  * @param id  the subject id to snap to (On Tour snap(int subjectID))
  */
-extern "C" void f_6C60_def(void* algorithm, int64_t id)
+extern "C" void f_6C60_def(void* algorithm, int id)
 {
     cLookAtChaseAlgorithm* self = (cLookAtChaseAlgorithm*)algorithm;
     if (id == self->Target->Rider->getAIIndex()) {
@@ -7724,7 +7715,7 @@ INCLUDE_ASM("camera/camera", cLazyChaseAlgorithm_snap);
 
 extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(cLookAtChaseAlgorithm* self, float a, float b);
-extern "C" void f_6C60_8508(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
+extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 /**
  * Snaps the lazy chase camera when @p id is the followed rider's subject id.
@@ -7742,7 +7733,7 @@ void cLazyChaseAlgorithm::snap(int id)
         t4Vector nv = Vec4Sub(Vec4Add(Target->getPosition(), Vec4ScaleOffsettable(&t4vect_ZAxis,
                 100.0f)), Vec4Scale(Target->getFront(), 200.0f));
         Position = nv;
-        f_6C60_8508(this, id);
+        cLookAtChaseAlgorithm_snap(this, id);
         setupInitialCamDir(100.0f, 100.0f);
         update();
     }

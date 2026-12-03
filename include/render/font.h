@@ -63,7 +63,7 @@ struct cFont {
     void linkFont(void* vdata, int flags) __asm__("cFont_linkFont");
     void purge() __asm__("cFont_purge");
     void downloadTexture(const SHAPEIMAGE* img) __asm__("cFont_downloadTexture");
-    void vtextf(float x, float y) __asm__("cFont_vtextf");
+    void vtextf(const char* fmt, void* ap, float x, float y) __asm__("cFont_vtextf");
     void text(float x, float y, const char* str) __asm__("cFont_text");
     void text1(float x, float y, void* unicodeStr) __asm__("cFont_text1");
     float textExtent(const char* str, void* r_, int mono, float sx, float sy) __asm__("cFont_textExtent");
@@ -82,7 +82,12 @@ struct cFont {
     float charAdvance1(unsigned short charCode) __asm__("cFont_charAdvance1");
     void* cFont1() __asm__("cFont_cFont1");
     void loadFont(const char* name, int flags) __asm__("cFont_loadFont");
-    void textf1(int fmt, float posX, float posY, float sx, float sy, ...) __asm__("cFont_textf1");
+    void textf(float x, float y, const char* fmt, ...) __asm__("cFont_textf");
+    void textf1(float posX, float posY, float sx, float sy, const char* fmt, ...) __asm__("cFont_textf1");
+    void textf2(float x, float y, const char* fmt, ...) __asm__("cFont_textf2");
+    void centertextf(float x, float y, const char* fmt, ...) __asm__("cFont_centertextf");
+    void centertextf2(float x, float y, const char* fmt, ...) __asm__("cFont_centertextf_2");
+    void righttextf(float x, float y, const char* fmt, ...) __asm__("cFont_righttextf");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     cFont(const char* name, int flags) __asm__("__5cFontPCci");

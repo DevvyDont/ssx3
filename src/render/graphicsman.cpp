@@ -1796,9 +1796,10 @@ INCLUDE_ASM("render/graphicsman", vu0_advanceRandom);
  * Runs vrinit then vrnext on the VU0 R register.
  *
  * @param seed  in/out: the seed
+ * @return the new seed
  */
 // PORT: PS2-only VU0 random-number unit (R register); the PC port needs a C PRNG.
-extern "C" void vu0_advanceRandom(float* seed)
+extern "C" float vu0_advanceRandom(float* seed)
 {
     float rngState = *seed;
 #if EE_INLINE_ASM
@@ -1813,6 +1814,7 @@ extern "C" void vu0_advanceRandom(float* seed)
     rngState = Vu0RandomNext(rngState);
 #endif /* EE_INLINE_ASM */
     *seed = rngState;
+    return rngState;
 }
 #endif
 
@@ -1822,11 +1824,8 @@ INCLUDE_ASM("render/graphicsman", tParticleEmitter_stepContinous);
 
 
 extern "C" void tParticleEmitter_step(tParticleEmitter* self, float val);
-// PORT: vu0_advanceRandom returns the new seed in $f0 (float); the unit defines it as void, so the
-// float-returning view binds to the same symbol through an asm label. The unused call_value result
-// is what keeps $f0 busy at the loop-exit test (product in $f1), so jump2 does not cross-jump the
-// duplicated exit test.
-extern "C" float vu0_advanceRandom_f(float* seed) __asm__("vu0_advanceRandom");
+// vu0_advanceRandom returns the new seed in $f0. The unused call_value result is what keeps $f0 busy at the loop-exit
+// test (product in $f1), so jump2 does not cross-jump the duplicated exit test.
 
 /**
  * Steps a particle emitter by @p dt, then moves its emission point along its motion for each whole time step that has
@@ -1849,15 +1848,15 @@ void tParticleEmitter::stepContinous(float dt)
         }
         EndTime = time - step;
         Vec4AddInPlaceSplitNoReorder(*(&X0), *(&Xi));
-        vu0_advanceRandom_f(&SeedX0);
-        vu0_advanceRandom_f(&SeedX1);
-        vu0_advanceRandom_f(&SeedV0);
-        vu0_advanceRandom_f(&SeedV1);
-        vu0_advanceRandom_f(&SeedV2);
-        vu0_advanceRandom_f(&SeedC0);
-        vu0_advanceRandom_f(&SeedC1);
-        vu0_advanceRandom_f(&SeedSize);
-        vu0_advanceRandom_f(&SeedLife);
+        vu0_advanceRandom(&SeedX0);
+        vu0_advanceRandom(&SeedX1);
+        vu0_advanceRandom(&SeedV0);
+        vu0_advanceRandom(&SeedV1);
+        vu0_advanceRandom(&SeedV2);
+        vu0_advanceRandom(&SeedC0);
+        vu0_advanceRandom(&SeedC1);
+        vu0_advanceRandom(&SeedSize);
+        vu0_advanceRandom(&SeedLife);
     }
 }
 #endif

@@ -882,25 +882,21 @@ cOVStateHiScoreList::~cOVStateHiScoreList()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFont_textf2);
 #ifdef SKIP_ASM
-// PORT: x and y reach cFont_vtextf only in the EE's float argument registers; pass them off-PS2.
-extern "C" void cFont_vtextf(int, int, va_list);
-
 /**
  * Prints formatted text with a font at a position: a second, identical copy of the printf-style wrapper cFont_textf.
  *
- * Builds the variable-argument list and passes the font, the format and the list to cFont_vtextf;
- * the x and y floats stay in their FPU argument registers. The body is the same as cFont_textf's
- * (main/all_in_one_main); no jal to this copy and no data reference to it appear in the retail code.
+ * Builds the variable-argument list and passes the format, the list and the position to cFont::vtextf. The body is the
+ * same as cFont_textf's (main/all_in_one_main); no jal to this copy and no data reference to it appear in the retail
+ * code.
  *
  * @param x  left edge of the text
  * @param y  top of the text
- * @param font  the font (cFont, the method's this)
  * @param fmt  printf-style format string
  */
-extern "C" void cFont_textf2(float x, float y, int font, int fmt, ...) {
+void cFont::textf2(float x, float y, const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    cFont_vtextf(font, fmt, ap);
+    vtextf(fmt, ap, x, y);
     va_end(ap);
 }
 #endif
@@ -2387,7 +2383,7 @@ extern sSettings_00C0 cBEOptionInterface_mOption_00C0 __asm__("cBEOptionInterfac
 extern char str_KM_H[];
 extern char str_MPH[];
 extern char str_pct_d_j[];
-extern "C" void cFont_textExtent(void* self, const char* str, float* rect, int n, float sx, float sy);
+extern "C" float cFont_textExtent(void* self, const char* str, float* rect, int n, float sx, float sy);
 extern "C" void cFont_text(void*, float, float, char*);
 extern "C" void cFont_centertext(void*, float, float, char*);
 extern "C" unsigned int strlen(const char*);
@@ -3902,24 +3898,18 @@ cOVStateTrophy::~cOVStateTrophy()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cFont_centertextf_2);
 #ifdef SKIP_ASM
-// PORT: x and y reach cFont_vcentertextf only in the EE's float argument registers; pass them off-PS2.
-extern "C" void cFont_vcentertextf(int, int, va_list);
-
 /**
- * Draws printf-style text centred at a position: forwards the font, format and variable arguments to
- * cFont_vcentertextf.
+ * Draws printf-style text centred at a position: forwards the format, the variable arguments and the position to
+ * cFont::vcentertextf. No callers.
  *
- * The position floats arrive in the float argument registers and are passed on untouched. No callers.
- *
- * @param x  horizontal position (passed through in a float register)
- * @param y  vertical position (passed through in a float register)
- * @param font  the font to draw with
+ * @param x  horizontal position
+ * @param y  vertical position
  * @param fmt  the printf format
  */
-extern "C" void cFont_centertextf_2(float x, float y, int font, int fmt, ...) {
+void cFont::centertextf2(float x, float y, const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
-    cFont_vcentertextf(font, fmt, ap);
+    vcentertextf(fmt, ap, x, y);
     va_end(ap);
 }
 #endif

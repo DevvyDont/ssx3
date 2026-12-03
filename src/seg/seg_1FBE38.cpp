@@ -9616,7 +9616,7 @@ cWScriptMission::~cWScriptMission()
 INCLUDE_ASM("seg/seg_1FBE38", cWScriptMission_processStart);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void cRider_flagEventMissionStart_71F0(void*) __asm__("cRider_flagEventMissionStart__FPv");
+float cRider_flagEventMissionStart_71F0(void*) __asm__("cRider_flagEventMissionStart__FPv");
 /**
  * Starts a mission: shows HUD effect 0x1A for one second on the manager's rider (cRider_flagEventMissionStart), then
  * runs the base process start.

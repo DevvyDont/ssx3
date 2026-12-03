@@ -2048,7 +2048,7 @@ static inline float Atan2_1744B0(float y, float x)
     return a;
 }
 
-extern "C" void cTriggerAlgorithm_snap(void* self, int64_t a1);
+extern "C" void cTriggerAlgorithm_snap(void* self, int id);
 
 /**
  * Snaps a bounded trigger camera into place for the rider @p subjectId names: the trigger camera snap, then the bound object
@@ -4405,7 +4405,7 @@ struct tInstanceRecord;
 
 extern "C" void cLookAtChaseAlgorithm_setupInitialCamDir(void* self, float a, float b);
 
-extern "C" void f_166C60_1783E0(void* self, int64_t id) __asm__("cLookAtChaseAlgorithm_snap");
+extern "C" void cLookAtChaseAlgorithm_snap(void* self, int id);
 
 
 /**
@@ -4428,7 +4428,7 @@ void cSPOKEChaseAlgorithm::snap(int id)
         Position = getDesiredPosition(subject->getVelocity());
         CamTargetPos = Vec4Add(getRiderPosition(),
                                Vec4ScaleOffsettable(&t4vect_ZAxis_83E0, 37.0f));
-        f_166C60_1783E0(this, id);
+        cLookAtChaseAlgorithm_snap(this, id);
         setupInitialCamDir(559.7440185546875f, 300.0f);
         update();
     }

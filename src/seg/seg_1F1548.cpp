@@ -2806,7 +2806,7 @@ INCLUDE_ASM("seg/seg_1F1548", cSunHalo_Process);
 extern "C" int cRenderStateMan_SunType(int);
 extern "C" float cRenderStateMan_SunPitchOffset(int);
 extern "C" float cRenderStateMan_SunYawOffset(int);
-extern "C" void fSinCos(float, float*, float*);
+extern "C" void fSinCos(float*, float*, float);
 
 struct sV4_4DB8 : t4Vector {
     sV4_4DB8() {}
@@ -2923,11 +2923,11 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     float elevation = cRenderStateMan_SunPitchOffset(id) * 0.01745329424738884f;
     float sa, ca, sb, cb;
     if (azimuth == 0.0f && elevation == 0.0f) {
-        fSinCos(1.8675024509429932f, &sa, &ca);
-        fSinCos(0.27925270795822144f, &sb, &cb);
+        fSinCos(&sa, &ca, 1.8675024509429932f);
+        fSinCos(&sb, &cb, 0.27925270795822144f);
     } else {
-        fSinCos(azimuth, &sa, &ca);
-        fSinCos(elevation, &sb, &cb);
+        fSinCos(&sa, &ca, azimuth);
+        fSinCos(&sb, &cb, elevation);
     }
     sV4_4DB8 dir;
     sV4_4DB8 sun;

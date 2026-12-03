@@ -3231,8 +3231,15 @@ struct sPtMatrix_6C58 {
     float m[4][4];
 } __attribute__((aligned(16)));
 
-// PORT: the unit declares fSinCos as (s, c, angle); its real parameter order is (angle, s, c).
+// fSinCos is defined (s, c, angle); the retail code here sets the angle up first, which the angle-first order
+// reproduces (on the PS2 the float travels in $f12 either way). The host passes the arguments in the definition's
+// order.
+#ifdef HOST
+extern "C" void fSinCos(float* s, float* c, float angle);
+static inline void SinCos_6C58(float angle, float* s, float* c) { fSinCos(s, c, angle); }
+#else
 extern void SinCos_6C58(float angle, float* s, float* c) __asm__("fSinCos");
+#endif /* HOST */
 extern "C" float tanf(float x);
 extern "C" void cPS2GraphicsMan_setClippedScissor_6C58(void* self, float x, float y, float w, float h) __asm__("cPS2GraphicsMan_setClippedScissor");
 

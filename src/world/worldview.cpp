@@ -1112,7 +1112,6 @@ int cChunkResolve::resolveCollideModel(unsigned int RID, tCollideModelRecord* pC
 //100%
 INCLUDE_ASM("world/worldview", cChunkResolve_resolveHalo);
 #ifdef SKIP_ASM
-// PORT: getHaloRadius__FPv is declared (void*) but takes a flags int and returns a float.
 float getHaloRadius_f(int flags) __asm__("getHaloRadius__FPv");
 
 

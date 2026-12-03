@@ -275,7 +275,12 @@ extern sMat_5778 t4mat_Identity_5778 __asm__("t4mat_Identity");
 extern "C" void tActiveAvalancheNode_calculateScale_Data(void* self, float t) __asm__("tActiveAvalancheNode_calculateScale");
 // PORT: sine/cosine; the angle is set up first at both calls here (other units declare it (s, c, angle),
 // which uses the same registers), so it is declared angle-first under its own name.
+#ifdef HOST
+extern "C" void fSinCos(float* s, float* c, float angle);
+static inline void fSinCos_5778(float angle, float* s, float* c) { fSinCos(s, c, angle); }
+#else
 extern "C" void fSinCos_5778(float angle, float* s, float* c) __asm__("fSinCos");
+#endif /* HOST */
 extern "C" void cDynamicColourEmitter_update_Data(float dt, void* emitter, sV4_5778* pos, sV4_5778* vel, sV4_5778* col, int on) __asm__("cDynamicColourEmitter_update");
 
 // Rotates obj->mat by ANGLE about AXIS, keeping its translation (used on the active node and on the

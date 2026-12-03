@@ -7405,8 +7405,19 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cRider_getCheatIdentity(void*);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
+// cSpeechSys::AddRequest (sound/speechsys.h) takes the float last; the retail code here sets it up before the integer
+// arguments, which this float-fifth order reproduces (on the PS2 it travels in $f12 wherever it sits). The host calls
+// the member with the arguments in its order.
+#ifdef HOST
+static inline int cSpeechSys_AddRequest_f(cSpeechSys* self, int instIndex, int requestId, cRider* object, int identity,
+        float requestValue, void (*callback)(int), int refresh)
+{
+    return self->AddRequest(instIndex, requestId, object, identity, callback, refresh, requestValue);
+}
+#else
 int cSpeechSys_AddRequest_f(void* self, int a, int b, cRider* rider, int d, float f, int e,
         int refresh) __asm__("cSpeechSys_AddRequest");
+#endif /* HOST */
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
 extern "C" cGame* cAudioInterface_getGame();
@@ -7415,7 +7426,7 @@ int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechB
 int cSSXAudio_GetRiderSubjectBit_i(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 unsigned cSSXAudio_GetRiderRelation_0560(void* self, void* a, void* b) __asm__("cSSXAudio_GetRiderRelation");
-void fSinCos_0560(float a, float* x, float* y) __asm__("fSinCos");
+extern "C" void fSinCos(float* s, float* c, float angle);
 // PORT: SPCH_postRequestHook is called with 4 and 5 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
@@ -7468,7 +7479,7 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     int okB = cSSXAudio_CameraInRange(this, passed->getPosition(), cSSXAudio_speechCameraRange);
     if (okA != okB) return;
     float headingSin, headingCos;
-    fSinCos_0560(passed->PathHeading, &headingSin, &headingCos);
+    fSinCos(&headingSin, &headingCos, passed->PathHeading);
     t4Vector headingDir;
     headingDir.x = headingCos;
     headingDir.y = headingSin;
@@ -7513,9 +7524,6 @@ extern "C" int cSSXAudio_ReplayMode(void* self);
 extern "C" int cRider_getCheatIdentity(void*);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
-// cSpeechSys_AddRequest with the float argument in its real position (same registers).
-int cSpeechSys_AddRequest_f(void* self, int a, int b, cRider* rider, int d, float f, int e,
-        int refresh) __asm__("cSpeechSys_AddRequest");
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
 extern "C" void cSSXAudio_PlayGrunt(cSSXAudio* self, cRider* rider, int a, int b);

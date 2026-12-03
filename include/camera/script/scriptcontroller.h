@@ -65,7 +65,7 @@ struct cScriptCameraController : public cCameraController {
     virtual void update() __asm__("cScriptCameraController_update");        // 2
     void addCamera(cScriptObjCamera* cam) __asm__("cScriptCameraController_addCamera");
     void removeCamera(cScriptObjCamera* algo) __asm__("cScriptCameraController_removeCamera");
-    void addAlgorithm(void* algo) __asm__("cScriptCameraController_addAlgorithm");
+    void addAlgorithm(void* algo, int deleteAlgorithmOnDestruction) __asm__("cScriptCameraController_addAlgorithm");
     int IsControllerActive() __asm__("cScriptCameraController_IsControllerActive");
 };
 

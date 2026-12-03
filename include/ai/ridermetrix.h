@@ -231,7 +231,7 @@ struct cRiderMetrix {
     float evGrabHold(int id) __asm__("cRiderMetrix_evGrabHold");
     float evReleaseGrab(int grabID) __asm__("cRiderMetrix_evReleaseGrab");
     float evFlip(float x) __asm__("cRiderMetrix_evFlip");
-    void* evRailSpin(int rsm) __asm__("cRiderMetrix_evRailSpin__FPvi");
+    float evRailSpin(int rsm, float rad) __asm__("cRiderMetrix_evRailSpin__FPvi");
     float evPressStart(int pressMode) __asm__("cRiderMetrix_evPressStart");
     float evPressEnd() __asm__("cRiderMetrix_evPressEnd");
     float evPressPivot(int pressMode) __asm__("cRiderMetrix_evPressPivot");
