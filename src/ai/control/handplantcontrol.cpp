@@ -2244,7 +2244,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_getDigForce);
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
-extern "C" void cBEStatInterface_getEdgingAttrib(void* iface, int rider, int b);
+extern "C" float cBEStatInterface_getEdgingAttrib(void* iface, int rider, int b);
 
 struct sCurvePt_13D028 { float x, y; };
 extern sCurvePt_13D028* kDigMult;

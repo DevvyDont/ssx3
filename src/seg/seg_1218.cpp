@@ -3342,7 +3342,7 @@ extern "C" void cRider_reactToCollision(void* rider, void* info, int id);
 extern "C" void cRider_moveFromCollision(void* rider, const t4Vector& v);
 extern "C" void cRider_turnFromCollision(void* rider, void* hit);
 extern "C" void cRider_flagEventLand(void* rider, int a, int b, int c, void* hit, float speed);
-extern "C" void cRiderMetrix_evTakeoff(void* metrix, int a, int b);
+extern "C" float cRiderMetrix_evTakeoff(void* metrix, int a, int b);
 
 
 static inline float DotV_57B8(t4Vector a, const t4Vector& b)

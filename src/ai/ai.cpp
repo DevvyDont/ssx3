@@ -1163,7 +1163,7 @@ INCLUDE_ASM("ai/ai", cAI_teleportRiderToEnd);
 extern "C" void* cPathSys_getTrackPath(void* tree, int id);
 extern "C" float cTrackPath_getFinishLineParam(void* node);
 t4Vector cPath_getPathPos_A560(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
-void cRider_putAt_A560(cRider* self, t4Vector* pos, t4Vector* dir, int n, float t) __asm__("cRider_putAt");
+void cRider_putAt_A560(cRider* self, t4Vector* pos, t4Vector* dir, float t, int n) __asm__("cRider_putAt");
 // PORT: prototype mismatch. cRider_setControlState/cRider_setMotionState are defined with one param, but callers pass a
 // mode in $a1.
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
@@ -1215,7 +1215,7 @@ void cAI::teleportRiderToEnd(int which)
                         Vec4DivInPlaceNoClobber(dir, len);
                     else
                         dir = Front_A560(Riders[j]);
-                    cRider_putAt_A560(Riders[j], &pos, &dir, 5, 0.0f);
+                    cRider_putAt_A560(Riders[j], &pos, &dir, 0.0f, 5);
                 }
             }
             return;
@@ -1231,7 +1231,7 @@ extern "C" float cTrackPath_getFinishLineParam(void* node);
 // NOTE: float before the flags pointer. EABI numbers int and float args separately, so this is the same ABI as
 // the (self, int*, float) definition; this caller's arg-load order needs it (every other landed user is order-neutral).
 t4Vector cPath_getPathPos_A768(void* path, float t, int* inRange) __asm__("cPath_getPathPos");
-void cRider_putAt_A768(cRider* self, t4Vector* pos, t4Vector* dir, int n, float t) __asm__("cRider_putAt");
+void cRider_putAt_A768(cRider* self, t4Vector* pos, t4Vector* dir, float t, int n) __asm__("cRider_putAt");
 // PORT: prototype mismatch. cRider_setControlState/cRider_setMotionState are defined with one param, but callers pass a
 // mode in $a1.
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
@@ -1285,7 +1285,7 @@ void cAI::teleportRiderToEndInPosition(int n)
                     Vec4DivInPlaceNoClobber(dir, len);
                 else
                     dir = Front_A768(Riders[j]);
-                cRider_putAt_A768(Riders[j], &pos, &dir, 5, 0.0f);
+                cRider_putAt_A768(Riders[j], &pos, &dir, 0.0f, 5);
             }
             return;
         }
@@ -3386,7 +3386,7 @@ INCLUDE_ASM("ai/ai", cWipeoutControl_updateRecover);
 #ifdef SKIP_ASM
 extern "C" int cRiderAnimBase_isCurrentAnimEndFlag(void* self, int i);
 extern "C" void cSSXAudio_Land(void* mgr, void* rider, float v);
-extern "C" void cRiderMetrix_evTakeoff(void* p, int flip, int c);
+extern "C" float cRiderMetrix_evTakeoff(void* p, int flip, int c);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 
 
@@ -4666,13 +4666,13 @@ extern "C" int cResetControl_shouldTransition(cResetControl* self);
 extern "C" void cTransitionMan_EndTransition(void* obj);
 extern "C" void cRider_flagEventBoostPowerUp(void*, int, float);
 extern "C" float cRiderMetrix_evReset(void* self, int a1);
-extern "C" void cRiderMetrix_evTakeoff(void* p, int flip, int c);
+extern "C" float cRiderMetrix_evTakeoff(void* p, int flip, int c);
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 
 extern "C" t4Vector cPath_getPathHeading(void* self, float t);
-extern "C" void cRider_putAt_12F398(void* self, void* a, t4Vector* b, int n, float t) __asm__("cRider_putAt");
+extern "C" void cRider_putAt_12F398(void* self, void* a, t4Vector* b, float t, int n) __asm__("cRider_putAt");
 
 /**
  * Advances the reset fade, moves the rider back onto the course halfway through, and hands over to natural
@@ -4708,7 +4708,7 @@ void cResetControl::update(tResetCmd* cmd)
         const t4Vector& dir = cPath_getPathHeading(rider->AIPath, rider->PathParam);
         if (cBE_getInterface_Fv(cBE_getBE(), 0) != 0 && cBENewRaceInterface_newRace.cGameEvent == kGAMEEVENT_SUPERPIPE)
             range = 1000.0f;
-        cRider_putAt_12F398(static_cast<cRider*>(this), &PathPos, (t4Vector*)&dir, kAID_AirCycle, range);
+        cRider_putAt_12F398(static_cast<cRider*>(this), &PathPos, (t4Vector*)&dir, range, kAID_AirCycle);
         cleanupAfterPutAt(1);
         if (*(int*)this != 0)
             flagEventBoostPowerUp(1, cRiderMetrix_evReset(mMetrix, 0));

@@ -342,7 +342,8 @@ int bxSphereTree::Load(char* buf, int aTreeID)
 INCLUDE_ASM("intersect/aifwddiff", bxSphereTree_IsRiderTreeCollision);
 #ifdef SKIP_ASM
 extern "C" unsigned char* SphereTree_AllocBuf(void* self);
-extern "C" int SphereTree_isSphereCollision(void* self, void* pos, void* out, int a3, int a4, int a5, int a6, float radius);
+extern "C" int SphereTree_isSphereCollision(void* self, void* pos, float radius, void* out, int a3, int a4, int a5,
+                                            int a6);
 
 
 /**
@@ -365,16 +366,16 @@ bool bxSphereTree::IsRiderTreeCollision(cRiderSphereTree* shape, int outPush, in
     if (tree->isCompressed != 0) {
         treeInfo->bitTree = SphereTree_AllocBuf(tree);
     }
-    if (SphereTree_isSphereCollision(this, ((float*)&shape->boundCen), &transCenter, 0, 0, outPush, outContact,
-            shape->boundRad) == 0) {
+    if (SphereTree_isSphereCollision(this, ((float*)&shape->boundCen), shape->boundRad, &transCenter, 0, 0, outPush,
+            outContact) == 0) {
         return false;
     }
     if (shape->listLen == 0) {
         return true;
     }
     for (int i = 0; i < shape->listLen; i++) {
-        if (SphereTree_isSphereCollision(this, ((float*)&((&shape->sphList[0]))[i].cen), &transCenter, 0, 0, outPush,
-                outContact, ((&shape->sphList[0]))[i].rad) != 0) {
+        if (SphereTree_isSphereCollision(this, ((float*)&((&shape->sphList[0]))[i].cen), ((&shape->sphList[0]))[i].rad,
+                &transCenter, 0, 0, outPush, outContact) != 0) {
             return true;
         }
     }

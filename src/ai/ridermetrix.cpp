@@ -336,7 +336,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 // Same function as cRiderMetrix_addHUDfx1(self, type, value, arg, duration): the float travels in $f12 either way,
 // but the original prototype lists it before arg, which decides the argument evaluation order.
 extern "C" void cRiderMetrix_addHUDfx1_f(void* self, int type, int value, float duration, int arg) __asm__("cRiderMetrix_addHUDfx1");
-extern "C" void cRiderMetrix_evAddCash(void* self, int type, int value);
+extern "C" float cRiderMetrix_evAddCash(void* self, int type, int value);
 
 /**
  * Cashes in the current combo chain: adds its points to the run totals and shows it, then resets the chain.
@@ -1491,7 +1491,7 @@ extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-extern "C" void cRiderMetrix_evAddCash(void* self, int kind, int amount);
+extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
 
 // View of sGameSettings (defined later in this unit); bound to the same symbol by asm label. Through the real cBERaceDB
 // (be/beintnewrace.h) g++ merges the two byte tests below into one halfword compare, so these two functions keep the
@@ -2195,7 +2195,7 @@ float cRiderMetrix::evMissionStart()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evMissionSuccess);
 #ifdef SKIP_ASM
-extern "C" void cRiderMetrix_evAddCash(void* self, int kind, int amount);
+extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
 /**
  * Scores a passed mission: shows the reward and adds it as cash.
  *
@@ -2279,7 +2279,7 @@ extern "C" int cRiderMetrix_calcTrickLevel(cRiderMetrix* self, int points);
 extern "C" int cRiderMetrix_getCurTrickStyleSubPoints(cRiderMetrix* self);
 extern "C" void cRiderMetrix_addToComboChain(cRiderMetrix* self, int points);
 extern "C" void cSSXAudio_LandedUberTrick(void* audio, cRider* rider, int ubers, int runUbers);
-extern "C" void cRiderMetrix_evAddCash(void* self, int kind, int amount);
+extern "C" float cRiderMetrix_evAddCash(void* self, int kind, int amount);
 extern "C" void cRiderMetrix_delayComboChainReset(cRiderMetrix* self, float seconds);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv really takes (be, kind); bind the 2-arg form to that symbol.

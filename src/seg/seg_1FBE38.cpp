@@ -7584,7 +7584,7 @@ extern "C" t3Vector UpdateDisplayTrickFunc(int n, luno_cLunoCArg *params) {
 INCLUDE_ASM("seg/seg_1FBE38", AddFadeFunc);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void cMoveNode_addFade(void*, void*) __asm__("cMoveNode_addFade__FPvT0");
+float cMoveNode_addFade(void*, void*) __asm__("cMoveNode_addFade__FPvT0");
 extern t3Vector luno_gLunoNil_4980 __asm__("luno_gLunoNil");
 extern tAddFadeData sFadeDefaults __asm__("D_004FBD10");
 extern int AddFadeFunc_initFlag;

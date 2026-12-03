@@ -797,7 +797,7 @@ void cFERider::getAnimID()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_getAnimPercent);
 #ifdef SKIP_ASM
-extern "C" void cRiderAnimBase_getCurrentAnimFramePercent(cRiderAnim*, int);
+extern "C" float cRiderAnimBase_getCurrentAnimFramePercent(cRiderAnim*, int);
 
 /**
  * Returns how far the front-end rider's current animation has played (cRiderAnimBase_getCurrentAnimFramePercent on its animation +0xC, sequencer

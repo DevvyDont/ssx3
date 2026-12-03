@@ -1182,7 +1182,7 @@ INCLUDE_ASM("ai/computer", cRider_flagEventBoostPowerUp);
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cBE_getBE();
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
-extern "C" void cBEStatInterface_getTrickAttrib(void* iface, int rider, int b);
+extern "C" float cBEStatInterface_getTrickAttrib(void* iface, int rider, int b);
 extern "C" void cSSXAudio_BoostBar(void* mgr, void* rider, float cur, float amt);
 extern "C" void cRider_flagEventReaction(cRider* self, int mode, float t);
 
@@ -1368,7 +1368,7 @@ INCLUDE_ASM("ai/computer", cRider_flagEventPathCheckpoint);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cRiderMetrix_evCheckpoint(void*, int);
+extern "C" float cRiderMetrix_evCheckpoint(void*, int);
 
 /**
  * Handles the rider passing a path checkpoint: scores it in checkpoint events.
@@ -2027,7 +2027,7 @@ INCLUDE_ASM("ai/computer", cRider_flagEventMissionSuccess);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-extern "C" void cRiderMetrix_evMissionSuccess(cRiderMetrix* metrix, int money);
+extern "C" float cRiderMetrix_evMissionSuccess(cRiderMetrix* metrix, int money);
 extern "C" void cBERewardInterface_awardUserBigChallenge(void*, int, int);
 
 /**
@@ -3204,7 +3204,7 @@ extern char gPaths[];
 extern "C" float cRider_getStartGateHorizOffset(void* self);
 
 
-void cRider_putAt_112180(void* self, t4Vector* a, t4Vector* b, int n, float t) __asm__("cRider_putAt");
+void cRider_putAt_112180(void* self, t4Vector* a, t4Vector* b, float t, int n) __asm__("cRider_putAt");
 extern "C" float cPath_intersectPath1(void* path, void* a1, void* a2, void* a3, void* hint, int n);
 t4Vector cPath_getPathPos_112180(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
 
@@ -3238,7 +3238,7 @@ void cRider::initPath(int flag)
         pos.z = startPoint->Pos.z;
         pos.w = 1.0f;
         Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, cRider_getStartGateHorizOffset((char*)this)));
-        cRider_putAt_112180(((char*)this), &pos, &dir, 5, 0.0f);
+        cRider_putAt_112180(((char*)this), &pos, &dir, 0.0f, 5);
     }
     mAIPathHint->NodeID = -1;
     mTrackPathHint->NodeID = -1;

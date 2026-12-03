@@ -304,7 +304,7 @@ float cCubicSplineInterpolant::evaluate(float time)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_SpewGraphPoints);
 #ifdef SKIP_ASM
-extern "C" void cCubicSplineInterpolant_evaluate(void* self, float t);
+extern "C" float cCubicSplineInterpolant_evaluate(void* self, float t);
 
 /**
  * Steps through a spline interpolant's range in 99 steps, evaluating it at each one and discarding the values.

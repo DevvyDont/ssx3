@@ -652,7 +652,7 @@ extern "C" void cRider_initPath(void* rider, int v);
 extern "C" int cBENewPlayerInterface_isFirstTimeWC(void* iface, int index);
 extern "C" int* cBENewRaceInterface_getLocation(void* iface);
 extern "C" void cRider_putAtDropOffBC(cRider* self);
-extern "C" void cRiderMetrix_evTakeoff(void* p, int flip, int c);
+extern "C" float cRiderMetrix_evTakeoff(void* p, int flip, int c);
 extern "C" void cRider_putAtStartpoint(cRider* self, int a1, int a2);
 extern "C" void cRider_cleanupAfterPutAt(cRider* self, int notify);
 extern "C" void cRider_initBoost(cRider* self);
@@ -1077,7 +1077,7 @@ extern "C" float cRider_getStartGateHorizOffset(void* self);
 
 
 // The unit declares cRider_putAt later with its own vector type; bind it by asm label.
-void cRider_putAt_11DD98(void* self, t4Vector* a, t4Vector* b, int n, float t) __asm__("cRider_putAt");
+void cRider_putAt_11DD98(void* self, t4Vector* a, t4Vector* b, float t, int n) __asm__("cRider_putAt");
 
 /**
  * Places the rider at its backcountry drop-off point.
@@ -1100,7 +1100,7 @@ void cRider::putAtDropOffBC()
     pos.z = startPoint[4];
     pos.w = 1.0f;
     Vec4AddInPlaceSplitByValueNoReorder(pos, Vec4ScaleNoClobber(dir, cRider_getStartGateHorizOffset(this)));
-    cRider_putAt_11DD98(this, &pos, &dir, 287, 2999.942626953125f);
+    cRider_putAt_11DD98(this, &pos, &dir, 2999.942626953125f, 287);
 }
 #endif
 
@@ -1109,14 +1109,14 @@ INCLUDE_ASM("ai/rider", cRider_putAtStartpoint);
 #ifdef SKIP_ASM
 extern "C" void* cPathSys_getStartpoint(void*, int, int);
 extern char gPaths[];
-extern "C" void cRiderMetrix_evReset(void* metrix, int flag);
+extern "C" float cRiderMetrix_evReset(void* metrix, int flag);
 // PORT: prototype mismatch. The unit defines cRider_setControlState/cRider_setMotionState with one
 // param, but their bodies forward $5 to cRiderHandler__setControlState/cRiderHandler__setMotionState (int arg).
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 
-extern "C" void cRider_putAt(void* self, t4Vector* a, t4Vector* b, int n, float t);
+extern "C" void cRider_putAt(void* self, t4Vector* a, t4Vector* b, float t, int n);
 
 /**
  * Puts the rider on the ground at a path start point, facing the point's direction.
@@ -1151,7 +1151,7 @@ void cRider::putAtStartpoint(int StartpointID, int StartpointType)
     cRiderMetrix_evReset(mMetrix, 1);
     cRider_setControlState_impl(this, 0);
     cRider_setMotionState_impl(this, 0);
-    cRider_putAt(this, &pos, &dir, 5, 0.0f);
+    cRider_putAt(this, &pos, &dir, 0.0f, 5);
 }
 #endif
 
@@ -4752,11 +4752,11 @@ extern "C" void cReplay_eventReset(cReplay* replay, int riderIndex);
 extern "C" void cRider_cancelRiderTransitions(cRider* self);
 extern "C" void cRiderHandler_resetRiderFX(void* self);
 extern "C" void cAttachedEmitterFX_clearDisableSnowTrailSpray(void* a);
-extern "C" void cRiderMetrix_evReset(void* metrix, int flag);
+extern "C" float cRiderMetrix_evReset(void* metrix, int flag);
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
-void cRider_putAt_3210(void* self, sVec4* a, sVec4* b, int n, float t) __asm__("cRider_putAt");
+void cRider_putAt_3210(void* self, sVec4* a, sVec4* b, float t, int n) __asm__("cRider_putAt");
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix times vector).
 static inline sVec4 MatMulV_3210(const t4Matrix* m, const t4Vector& v)
@@ -4819,7 +4819,7 @@ static inline sVec4 Scale_3210(const sVec4& v, float s)
 // so they are not CSE'd with the if-chain's temporaries (the target recomputes sp+0x20).
 static inline void SetPath_3210(void* self, sVec4* p, sVec4* d)
 {
-    cRider_putAt_3210(self, p, d, 5, 0.0f);
+    cRider_putAt_3210(self, p, d, 0.0f, 5);
 }
 
 /**
@@ -4889,7 +4889,7 @@ extern "C" void cAttachedEmitterFX_clearDisableSnowTrailSpray(void* a);
 void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
 void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
-void cRider_putAt_34D0(void* self, t4Vector* a, t4Vector* b, int n, float t) __asm__("cRider_putAt");
+void cRider_putAt_34D0(void* self, t4Vector* a, t4Vector* b, float t, int n) __asm__("cRider_putAt");
 
 // m (16 floats, rows 0-3) times v, as Mat4MulVec. The PS2 build's form is g++'s named return value: the asm
 // stores straight into the caller's result.
@@ -4939,7 +4939,7 @@ void cRider::initForMission(t4Matrix* mat)
     cRiderMetrix_evReset(mMetrix, 1);
     cRider_setMotionState_impl(this, 3);
     cRider_setControlState_impl(this, 13);
-    cRider_putAt_34D0(this, &pos, &dir, 5, 0.0f);
+    cRider_putAt_34D0(this, &pos, &dir, 0.0f, 5);
     mRiderHandler->GateState = 2;
     cRider_setControlState_impl(this, 6);
     cancelRiderTransitions();
