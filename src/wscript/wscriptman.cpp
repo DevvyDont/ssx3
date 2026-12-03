@@ -2121,7 +2121,7 @@ void cWScriptMan::failActiveLocalMission()
     }
     void* process;
     while ((process = ActiveList.removeHead()) != 0) {
-        *(int*)process = 0;
+        ((cWScriptProcess*)process)->State = 0;
         IdleList.addProcess(process);
     }
     MissionMenuQueue.empty();
