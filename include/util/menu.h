@@ -55,6 +55,7 @@ struct cMenu {
     // Methods bound to their retail symbols by asm labels.
     cMenuItem* getItem(int itemIndex) __asm__("cMenu_getItem");
     void addItem(cMenuItem* item, int index) __asm__("cMenu_addItem");
+    void remItem(int index) __asm__("cMenu_remItem");
     cMenuSys* getMenuSys() __asm__("cMenu_getMenuSys");
     cFont* getFont() __asm__("cMenu_getFont");
     void checkFocus() __asm__("cMenu_checkFocus");

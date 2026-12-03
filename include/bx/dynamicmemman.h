@@ -148,9 +148,10 @@ struct cDynamicMemMan {
     void* alloc(unsigned int bytes) __asm__("cDynamicMemMan_alloc");
     bool isBlock(const void* addr) __asm__("cDynamicMemMan_isBlock"); // [O] isBlock(void* mem)
     unsigned int dlmalloc_usable_size(void* mem) __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
-    int allocAlign() __asm__("cDynamicMemMan_allocAlign__FPv");
-    int allocAlignHdr() __asm__("cDynamicMemMan_allocAlignHdr__FPv");
-    int free() __asm__("cDynamicMemMan_free__FPv");
+    void* allocAlign(unsigned int alignment, unsigned int bytes) __asm__("cDynamicMemMan_allocAlign__FPv");
+    void* allocAlignHdr(unsigned int alignment, unsigned int bytes, unsigned int offset)
+        __asm__("cDynamicMemMan_allocAlignHdr__FPv");
+    void free(void* mem) __asm__("cDynamicMemMan_free__FPv");
     void init(unsigned int base, unsigned int size) __asm__("cDynamicMemMan_init");
     void* dlmorecore(int64_t incr) __asm__("cDynamicMemMan_dlmorecore"); // [O] returns void*
     void dlfree(void* mem) __asm__("cDynamicMemMan_dlfree");

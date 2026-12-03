@@ -1887,7 +1887,7 @@ void* cDynamicMemMan::dlmorecore(int64_t incr)
 }
 #endif
 
-extern "C" int cDynamicMemMan_dlmemalign(void* self);
+extern "C" void* cDynamicMemMan_dlmemalign(void* self, unsigned int alignment, unsigned int bytes);
 
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_alloc);
@@ -1910,40 +1910,39 @@ void* cDynamicMemMan::alloc(unsigned int bytes)
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_allocAlign__FPv);
 #ifdef SKIP_ASM
 /**
- * Allocates aligned memory from the dynamic heap: forwards to cDynamicMemMan_dlmemalign with the alignment and size passed through.
+ * Allocates aligned memory from the dynamic heap: forwards to cDynamicMemMan_dlmemalign.
  *
- * The C declares only the heap manager; the alignment and size reach cDynamicMemMan_dlmemalign untouched in the second and third
- * argument registers.
- *
- * @return the memory (declared int)
+ * @param alignment the block's alignment in bytes
+ * @param bytes the size requested
+ * @return the block, or 0 when the heap is exhausted
  */
-int cDynamicMemMan::allocAlign()
+void* cDynamicMemMan::allocAlign(unsigned int alignment, unsigned int bytes)
 {
-    return cDynamicMemMan_dlmemalign(this);
+    return cDynamicMemMan_dlmemalign(this, alignment, bytes);
 }
 #endif
 
-extern "C" int cDynamicMemMan_dlmemalignhdr(void* self);
+extern "C" void* cDynamicMemMan_dlmemalignhdr(void* self, unsigned int alignment, unsigned int bytes,
+                                              unsigned int offset);
 
 //99.29%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_allocAlignHdr__FPv);
 #ifdef SKIP_ASM
 /**
- * Allocates header-offset aligned memory from the dynamic heap: forwards to cDynamicMemMan_dlmemalignhdr with its arguments passed
- * through.
+ * Allocates memory from the dynamic heap whose payload, past a header, is aligned: forwards to
+ * cDynamicMemMan_dlmemalignhdr.
  *
- * The C declares only the heap manager; the alignment, size and header size reach cDynamicMemMan_dlmemalignhdr untouched in their
- * registers.
- *
- * @return the memory (declared int)
+ * @param alignment the payload's alignment in bytes
+ * @param bytes the size requested
+ * @param offset the header size before the aligned payload
+ * @return the block, or 0 when the heap is exhausted
  */
-int cDynamicMemMan::allocAlignHdr()
+void* cDynamicMemMan::allocAlignHdr(unsigned int alignment, unsigned int bytes, unsigned int offset)
 {
-    return cDynamicMemMan_dlmemalignhdr(this);
+    return cDynamicMemMan_dlmemalignhdr(this, alignment, bytes, offset);
 }
 #endif
 
-extern "C" int cDynamicMemMan_dlfree(void* self);
 
 //100%
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_isBlock);
@@ -1966,16 +1965,13 @@ bool cDynamicMemMan::isBlock(const void* addr)
 INCLUDE_ASM("bx/cubicspline", cDynamicMemMan_free__FPv);
 #ifdef SKIP_ASM
 /**
- * Frees a block of the dynamic heap.
+ * Frees a block of the dynamic heap (tail-calls dlfree).
  *
- * Tail-calls cDynamicMemMan_dlfree. The block pointer passes through in $a1, which the one-argument C prototype does
- * not show.
- *
- * @return nothing useful (the C declares int)
+ * @param mem the block
  */
-int cDynamicMemMan::free()
+void cDynamicMemMan::free(void* mem)
 {
-    return cDynamicMemMan_dlfree(this);
+    dlfree(mem);
 }
 #endif
 

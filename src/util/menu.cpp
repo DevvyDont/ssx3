@@ -1155,49 +1155,36 @@ void cMenu::renderDownArrow(tRect* rect)
 //100%
 INCLUDE_ASM("util/menu", cMenu_addItem);
 #ifdef SKIP_ASM
-struct cMenuList {
-    int count;          // 0x0
-    int selected;       // 0x4
-    int unk8;           // 0x8
-    void* items[70];    // 0xC
-    int wrap;           // 0x124
-};
-
 /**
  * Inserts an item into the menu at an index, shifting later items up.
  *
- * Stores @p menu in the item's first word, then inserts the item at @p index (or appends it when @p index is
- * negative). If menu->wrap is set, the menu was not empty and the selection is at or after the insertion point,
- * the selected index moves up by one. There is no check against the 70-item capacity.
+ * Stores this menu in the item's Menu, then inserts the item at @p index (or appends it when @p index is negative).
+ * If MenuSys is set, the menu was not empty and the focus is at or after the insertion point, FocusItem moves up by
+ * one. There is no check against the 70-item capacity.
  *
- * @param menu   menu to add to
- * @param item   item to insert; its first word is set to @p menu
+ * @param item   item to insert; its Menu is set to this menu
  * @param index  position to insert at, or negative to append
  */
-extern "C" void cMenu_addItem(cMenuList* menu, void** item, int index)
+void cMenu::addItem(cMenuItem* item, int index)
 {
-    *item = menu;
+    item->Menu = this;
     if (index < 0) {
-        index = menu->count;
+        index = NumItems;
     }
-    for (int i = menu->count; index < i; i--) {
-        menu->items[i] = menu->items[i - 1];
+    for (int i = NumItems; index < i; i--) {
+        Items[i] = Items[i - 1];
     }
-    menu->items[index] = item;
-    if (menu->wrap != 0 && menu->selected >= index && menu->count != 0) {
-        menu->selected++;
+    Items[index] = item;
+    if (MenuSys != 0 && FocusItem >= index && NumItems != 0) {
+        FocusItem++;
     }
-    menu->count++;
+    NumItems++;
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/menu", cMenu_remItem);
 #ifdef SKIP_ASM
-// PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cMenu_checkFocus(cMenu* self);
-
-void cMenu_remItem_impl(cMenuList* list, int index) __asm__("cMenu_remItem");
 /**
  * Removes the item at @p index from a menu, closing the gap in Items and keeping the focus valid.
  *
@@ -1206,26 +1193,25 @@ void cMenu_remItem_impl(cMenuList* list, int index) __asm__("cMenu_remItem");
  * cMenu_checkFocus; finally clamps FocusItem at 0. cExpandMenuItem_remItem and cExpandMenuItem_setTitle call it on a cExpandMenuItem's
  * embedded menu (+0x18).
  *
- * @param list  the menu (NumItems, FocusItem, Items)
  * @param index  the position to remove
  */
-void cMenu_remItem_impl(cMenuList* list, int index)
+void cMenu::remItem(int index)
 {
-    for (int i = index; i < list->count - 1; i++) {
-        list->items[i] = list->items[i + 1];
+    for (int i = index; i < NumItems - 1; i++) {
+        Items[i] = Items[i + 1];
     }
-    list->count--;
-    if (index < list->selected) {
-        list->selected--;
+    NumItems--;
+    if (index < FocusItem) {
+        FocusItem--;
     }
-    if (list->selected >= list->count) {
-        list->selected = list->count - 1;
+    if (FocusItem >= NumItems) {
+        FocusItem = NumItems - 1;
     }
-    if (index == list->selected) {
-        ((cMenu*)list)->checkFocus();
+    if (index == FocusItem) {
+        checkFocus();
     }
-    if (list->selected < 0) {
-        list->selected = 0;
+    if (FocusItem < 0) {
+        FocusItem = 0;
     }
 }
 #endif

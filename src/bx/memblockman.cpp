@@ -47,7 +47,8 @@ extern "C" void MEM_clear(void* p, unsigned int n);
 extern char TheDynamicMemMan[];
 // PORT: cDynamicMemMan_allocAlign__FPv / cDynamicMemMan_allocAlignHdr__FPv take (heap, align, size); the defining unit declares 1 arg.
 void* cDynamicMemMan_allocAlign_K2(void* heap, unsigned int align, unsigned int size) __asm__("cDynamicMemMan_allocAlign__FPv");
-void* cDynamicMemMan_allocAlignHdr_K2(void* heap, unsigned int align, unsigned int size) __asm__("cDynamicMemMan_allocAlignHdr__FPv");
+void* cDynamicMemMan_allocAlignHdr_K2(void* heap, unsigned int align, unsigned int size, unsigned int offset)
+    __asm__("cDynamicMemMan_allocAlignHdr__FPv");
 
 /**
  * Allocates memory from the fixed-size block pools or the dynamic heap.
@@ -71,7 +72,7 @@ extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, in
         if (align <= 15)
             align = 16;
         if (top != 0)
-            block = cDynamicMemMan_allocAlignHdr_K2(TheDynamicMemMan, align, size);
+            block = cDynamicMemMan_allocAlignHdr_K2(TheDynamicMemMan, align, size, top);   // retail: top stays in $a3
         else
             block = cDynamicMemMan_allocAlign_K2(TheDynamicMemMan, align, size);
     }

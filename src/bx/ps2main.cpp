@@ -4,6 +4,9 @@
 #include "bx/appman.h"
 #include "bx/execman.h"
 #include "bx/math3d.h"
+#ifdef HOST
+#include "plat/eemem.h"
+#endif /* HOST */
 
 //100%
 INCLUDE_ASM("bx/ps2main", systemInit);
@@ -74,9 +77,15 @@ extern "C" void systemInit(void)
     sceCdReadClock(clock);
     BXsrand(clock[0] ^ (clock[1] << 3));
     THREAD_init();
+#ifdef HOST
+    // PORT: the host C library owns malloc's heap, so the game's arena (up to EndOfHeap) starts where the platform
+    // layer says (plat/mem), not just past a probe allocation.
+    char* heap = PlatHeapStart();
+#else
     char* heapProbe = (char*)malloc(0x400);
     free(heapProbe);
     char* heap = (char*)(((int)heapProbe + 0x3F) & ~0x3F) + 0x800;
+#endif /* HOST */
     cMemMan_initialize(heap, EndOfHeap() - heap);
     TIMER_setHblankRate(1);
     TIMER_init(0x3C);
