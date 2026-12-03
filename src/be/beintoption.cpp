@@ -260,10 +260,15 @@ struct sVEntry_0014F6E8
 void cBEOptionInterface::resetQuickKey(int i)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_0014F6E8* vt = (sVEntry_0014F6E8*)VPTR_OF(cUILocaleInterface, obj);
     void* localeThis = vthis(obj, vt[4]);
     int hashValue = this->getDefaultQuickKeyMessageHashValue(i);
     void* text = vt[4].fn(localeThis, hashValue);
+#else
+    int hashValue = getDefaultQuickKeyMessageHashValue(i);
+    unsigned short* text = obj->getStringByHash(hashValue);
+#endif /* RETAIL_VTABLES */
     USTR_strcpyW(D_00535617[i], text);
 }
 #endif

@@ -251,13 +251,7 @@ bool cBEEconInterface::getPeakPass(int profileIndex, int characterId, int peak, 
 //100%
 INCLUDE_ASM("be/beintecon", cBEEconInterface_buyAttribute);
 #ifdef SKIP_ASM
-class cBEIface_0C20 {
-public:
-    char pad[0xC];
-    virtual void v1();
-    virtual void discard();
-};
-extern "C" cBEIface_0C20* cBEStatInterface_getThis();
+extern "C" cBEInterface* cBEStatInterface_getThis();
 int cBEEconInterface_getAttribCost(void* self, int a1);
 /**
  * Buys one point of attribute @p attribute for character @p characterId of profile slot @p humanIndex, if affordable.

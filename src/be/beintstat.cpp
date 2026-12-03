@@ -542,7 +542,7 @@ cBELibrary::~cBELibrary()
 INCLUDE_ASM("be/beintstat", cBELibrary_newProfile);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int c, int n);
-extern "C" void* strcpy2(char* buf, int id);
+extern "C" char* strcpy2(char* dst, const unsigned short* src);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" void cBEProfileLib_init(void* p, int v);
 extern "C" cBEStatInterface* cBEStatInterface_getThis(void);
@@ -556,7 +556,7 @@ struct sVEntry_149A88
 {
     short delta;
     short index;
-    int (*fn)(void*, ...);
+    unsigned short* (*fn)(void*, ...);
 };
 
 
@@ -581,8 +581,12 @@ void cBELibrary::newProfile(char idx)
     playerEntry->iUseDualShock = 1;
     playerEntry->cCharacterID = 4;
     cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_149A88* vt = (sVEntry_149A88*)VPTR_OF(cUILocaleInterface, locale);
     strcpy2(buf, vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_MEMPlayerName)));
+#else
+    strcpy2(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMPlayerName)));
+#endif /* RETAIL_VTABLES */
     sprintf(playerEntry->strUserName, buf, idx + 1);
     cBEProfileLib_init(cBELibrary_profileLib[idx], 1);
     cBENewPlayerInterface_getThis()->discard();

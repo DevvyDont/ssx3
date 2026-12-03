@@ -197,12 +197,6 @@ extern "C" void cBEProfileLib_resetAllRelations(void* self);
 
 extern cBECharProfileDB cBELibrary_profileLib_E5C8[][10] __asm__("cBELibrary_profileLib");
 
-class cBEIface_E5C8 {
-public:
-    int pad[3];
-    virtual void v01();
-    virtual void discard();
-};
 
 /**
  * Unpacks one player's back-end race data from the network sync buffer and reloads the affected interfaces.
@@ -221,14 +215,14 @@ void cBENetworkInterface::setSyncData(int player, void* data)
     cBENewRaceInterface_bIsBamLocation = in->a;
     cBENewRaceInterface_mNextLocation = in->b;
     cBELibrary_raceDB = in->hdr;
-    ((cBEIface_E5C8*)cBE_getInterface_Fv(cBE_getBE(), 0))->discard();
+    cBE_getInterface_Fv(cBE_getBE(), 0)->discard();
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
     {
         for (int i = 2; i < 6; i++)
             cBELibrary_playerDB[i] = in->chars[i];
     }
     cBELibrary_playerDB[player] = in->me;
-    ((cBEIface_E5C8*)cBE_getInterface_Fv(cBE_getBE(), 1))->discard();
+    cBE_getInterface_Fv(cBE_getBE(), 1)->discard();
     signed char characterId = in->charID;
     if (cBENetworkInterface_networkOpt.bIsHost == 0)
         *(sNetPair_E2C8*)&cBERules_mRules.MyRules = in->pair;
@@ -242,7 +236,7 @@ void cBENetworkInterface::setSyncData(int player, void* data)
     *(sNetTag_E2C8*)(D_004A7887 + (characterId * 0xF88 + player * 0x9B50)) = in->tag;
     for (int k = 0; k < 85; k++)
         ((sNetKey_E2C8*)(D_004A7887 + 7 + (characterId * 0xF88 + player * 0x9B50)))[k] = in->keys[k];
-    ((cBEIface_E5C8*)cBE_getInterface_Fv(cBE_getBE(), 6))->discard();
+    cBE_getInterface_Fv(cBE_getBE(), 6)->discard();
 }
 #endif
 

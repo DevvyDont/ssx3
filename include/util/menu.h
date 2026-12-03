@@ -49,8 +49,8 @@ struct cMenu {
     virtual void render() __asm__("cMenu_render");
     virtual void onGainFocus(cMenuSys* menuSys) __asm__("cMenu_onGainFocus");
     virtual void onLoseFocus() __asm__("cMenu_onLoseFocus");
-    virtual void drawBox(float* rect, const tARGB* col) __asm__("cMenu_drawBox");
-    virtual void drawBox1(void* rect, int on) __asm__("cMenu_drawBox1");
+    virtual void drawBox(tRect* rect, const tARGB* col) __asm__("cMenu_drawBox");
+    virtual void drawBox1(tRect* rect, int on) __asm__("cMenu_drawBox1");
 
     // Methods bound to their retail symbols by asm labels.
     cMenuItem* getItem(int itemIndex) __asm__("cMenu_getItem");
@@ -61,8 +61,8 @@ struct cMenu {
     void setFocus(int index) __asm__("cMenu_setFocus");
     void nextFocus() __asm__("cMenu_nextFocus");
     void prevFocus() __asm__("cMenu_prevFocus");
-    void renderUpArrow(float* rect) __asm__("cMenu_renderUpArrow");
-    void renderDownArrow(float* rect) __asm__("cMenu_renderDownArrow");
+    void renderUpArrow(tRect* rect) __asm__("cMenu_renderUpArrow");
+    void renderDownArrow(tRect* rect) __asm__("cMenu_renderDownArrow");
     void remAllItems() __asm__("cMenu_remAllItems");
     void sortItems(int (*cmp)(int, int)) __asm__("cMenu_sortItems");
     int getFocus() __asm__("cMenu_getFocus");
@@ -139,7 +139,8 @@ struct cMenuItem {
     void* getDown() __asm__("cMenuItem_getDown__FPv");
     void* getLeftShift() __asm__("cMenuItem_getLeftShift__FPv");
     void* getRightShift() __asm__("cMenuItem_getRightShift__FPv");
-    void textRender(tRect* rect, const char* left, const char* center, const char* right, char* style, tARGB* color)
+    void textRender(tRect* rect, const char* left, const char* center, const char* right, const tARGB* style,
+                    tARGB* color)
         __asm__("cMenuItem_textRender");
     void textRender1(tRect* rect, const char* left, const char* center, const char* right)
         __asm__("cMenuItem_textRender1");

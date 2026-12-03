@@ -170,18 +170,12 @@ extern "C" void cBELibrary_writeToData(char* data)
 INCLUDE_ASM("be/belibrary", cBELibrary_readFromData);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cBEIface_14A5E0 {
-public:
-    char pad[0xC];
-    virtual void v1();
-    virtual void onLoad();
-};
-cBEIface_14A5E0* cBENewRaceInterface_getThis();
-cBEIface_14A5E0* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
-cBEIface_14A5E0* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
-cBEIface_14A5E0* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
-cBEIface_14A5E0* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-extern "C" cBEIface_14A5E0* cBEStatInterface_getThis(void);
+cBEInterface* cBENewRaceInterface_getThis();
+cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
+cBEInterface* cBEBAGTInterface_getThis() __asm__("cBEBAGTInterface_getThis__Fv");
+cBEInterface* cBEMissionInterface_getThis() __asm__("cBEMissionInterface_getThis__Fv");
+cBEInterface* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
+extern "C" cBEInterface* cBEStatInterface_getThis(void);
 
 struct sBlk4C_14A5E0 { char d[0x4C]; };
 struct sBlkF88_14A5E0 { char d[0xF88]; };
@@ -199,20 +193,20 @@ extern "C" void* memcpy(void*, const void*, unsigned int);
  * Reads, in order: the 0x4C-byte race DB (then cBENewRaceInterface's virtual slot 2), the 0xA8-byte player DB (then
  * cBENewPlayerInterface's), player 0's character profile into cBELibrary_profileLib, player 1's into the next profile
  * slot when player 1 has a character, a 0x9B50-byte profile slot into D_004BA348 and 0x20 bytes into cBERules_mRules, then
- * calls slot 2 of the BAGT, mission, score and stat interfaces.
+ * calls discard (slot 2) on the BAGT, mission, score and stat interfaces.
  *
  * @param data  the save buffer (On Tour data)
  */
 extern "C" void cBELibrary_readFromData(char* data)
 {
-    cBEIface_14A5E0* beInterface;
+    cBEInterface* beInterface;
     int idx;
 
     *(sBlk4C_14A5E0*)cBELibrary_raceDB = *(sBlk4C_14A5E0*)data;
-    cBENewRaceInterface_getThis()->onLoad();
+    cBENewRaceInterface_getThis()->discard();
     data += 0x4C;
     memcpy(cBELibrary_playerDB, data, sizeof(cBELibrary_playerDB));
-    cBENewPlayerInterface_getThis()->onLoad();
+    cBENewPlayerInterface_getThis()->discard();
     data += 0xA8;
     idx = cBELibrary_playerDB[0].cCharacterID;
     cBELibrary_profileLib_14A5E0[idx] = *(sBlkF88_14A5E0*)data;
@@ -226,13 +220,13 @@ extern "C" void cBELibrary_readFromData(char* data)
     data += 0x9B50;
     (*(&cBERules_mRules)) = *(tBERuleOptionDB*)data;
     beInterface = cBEBAGTInterface_getThis();
-    beInterface->onLoad();
+    beInterface->discard();
     beInterface = cBEMissionInterface_getThis();
-    beInterface->onLoad();
+    beInterface->discard();
     beInterface = cBEScoreInterface_getThis();
-    beInterface->onLoad();
+    beInterface->discard();
     beInterface = cBEStatInterface_getThis();
-    beInterface->onLoad();
+    beInterface->discard();
 }
 #endif
 

@@ -156,23 +156,8 @@ extern "C" void cBE_reloadData(void) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("be/be", cBE_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cBEReplayStream {
-public:
-    virtual void write(void* data, int size);
-    virtual void read(void* data, int size);
-};
-
-class cBEReplayIface {
-public:
-    char pad_0x00[0xC];
-    virtual void v1();
-    virtual void v2();
-    virtual void writeToReplayFrame(cBEReplayStream* s);
-    virtual void readFromReplayFrame(cBEReplayStream* s);
-};
-
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEReplayIface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Writes the back end's replay state to @p stream: cBE_currentState (4 bytes), then every interface's own data.
@@ -188,7 +173,7 @@ void cBE::writeToReplayFrame(cBxReplayFrame* stream)
     for (int i = 0; i < 14; i++)
     {
         if (cBE_getInterface_Fv(this, i))
-            cBE_getInterface_Fv(this, i)->writeToReplayFrame((cBEReplayStream*)stream);
+            cBE_getInterface_Fv(this, i)->writeToReplayFrame(stream);
     }
 }
 #endif
@@ -197,7 +182,7 @@ void cBE::writeToReplayFrame(cBxReplayFrame* stream)
 INCLUDE_ASM("be/be", cBE_readFromReplayFrame);
 #ifdef SKIP_ASM
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
-cBEReplayIface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 
 /**
  * Restores the back end from a replay frame: the current state index, then each interface's own data.
@@ -213,7 +198,7 @@ void cBE::readFromReplayFrame(cBxReplayFrame* data)
     for (int i = 0; i < 14; i++)
     {
         if (cBE_getInterface_Fv(this, i))
-            cBE_getInterface_Fv(this, i)->readFromReplayFrame((cBEReplayStream*)data);
+            cBE_getInterface_Fv(this, i)->readFromReplayFrame(data);
     }
 }
 #endif

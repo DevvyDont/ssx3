@@ -210,17 +210,11 @@ extern void* cBESaveInterface_buffer;
 
 
 extern "C" int cBESaveInterface_getSaveProfileSize_2950() __asm__("cBESaveInterface_getSaveProfileSize");
-class cBEIface_2950 {
-public:
-    char pad[0xC];
-    virtual void v1();
-    virtual void discard();
-};
-cBEIface_2950* cBENewPlayerInterface_getThis_2950() __asm__("cBENewPlayerInterface_getThis__Fv");
-cBEIface_2950* cBEBAGTInterface_getThis_2950() __asm__("cBEBAGTInterface_getThis__Fv");
-cBEIface_2950* cBEMissionInterface_getThis_2950() __asm__("cBEMissionInterface_getThis__Fv");
-cBEIface_2950* cBEScoreInterface_getThis_2950() __asm__("cBEScoreInterface_getThis__Fv");
-cBEIface_2950* cBEStatInterface_getThis_2950() __asm__("cBEStatInterface_getThis");
+cBEInterface* cBENewPlayerInterface_getThis_2950() __asm__("cBENewPlayerInterface_getThis__Fv");
+cBEInterface* cBEBAGTInterface_getThis_2950() __asm__("cBEBAGTInterface_getThis__Fv");
+cBEInterface* cBEMissionInterface_getThis_2950() __asm__("cBEMissionInterface_getThis__Fv");
+cBEInterface* cBEScoreInterface_getThis_2950() __asm__("cBEScoreInterface_getThis__Fv");
+cBEInterface* cBEStatInterface_getThis_2950() __asm__("cBEStatInterface_getThis");
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 struct sProfSub_2950 { char pad[0xF88]; };
 struct sProfile_2950 { sProfSub_2950 sub[10]; };
@@ -243,7 +237,7 @@ void* operator new[](unsigned int size, const char* tag, int flags, int d) __asm
 // Builds the save block of rider profile 'idx': name, profile, character flag, CRC.
 void* cBESaveInterface::generateSaveProfile(int idx)
 {
-    cBEIface_2950* iface;
+    cBEInterface* iface;
     int size = cBESaveInterface_getSaveProfileSize_2950();
     cBESaveInterface_releaseBuffer_2950(this);
     cBESaveInterface_buffer = new (str_save_file_buffer, 0x100, 0) char[size];
@@ -288,15 +282,9 @@ extern "C" int cBESaveInterface_getSaveProfileSize()
 //100%
 INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveGame);
 #ifdef SKIP_ASM
-class cBEIface_2BB0 {
-public:
-    char pad[0xC];
-    virtual void v1();
-    virtual void onLoad();
-};
-cBEIface_2BB0* cBEOptionInterface_getThis();
-cBEIface_2BB0* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
-cBEIface_2BB0* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
+cBEInterface* cBEOptionInterface_getThis();
+cBEInterface* cBEScoreInterface_getThis() __asm__("cBEScoreInterface_getThis__Fv");
+cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_getThis__Fv");
 
 /**
  * Loads a game save written by cBESaveInterface_generateSaveGame, after checking its CRC.
@@ -320,22 +308,22 @@ bool cBESaveInterface::loadSaveGame(char* buf)
         return false;
     }
     char* cursor = buf;
-    cBEIface_2BB0* iface;
+    cBEInterface* iface;
     cBELibrary_optionDB = *(sSaveHdr_2758*)cursor;
     iface = cBEOptionInterface_getThis();
     cursor += sizeof(sSaveHdr_2758);
-    iface->onLoad();
+    iface->discard();
     func_0041605C(cBELibrary_highScores, cursor, 2600);
     cursor += 0xA28;
     iface = cBEScoreInterface_getThis();
-    iface->onLoad();
+    iface->discard();
     sSaveBits6_2758 bits = *(sSaveBits6_2758*)cursor;
     for (int i = 0; i < 6; i++) {
         cBELibrary_playerDB[i].iUseDualShock = bits.e[i].a;
         cBELibrary_playerDB[i].cControlMap = bits.e[i].b;
     }
     iface = cBENewPlayerInterface_getThis();
-    iface->onLoad();
+    iface->discard();
     SSXApp->initLocale();
     SSXApp->activateBEOptions();
     return true;
@@ -347,8 +335,8 @@ INCLUDE_ASM("be/beintsavefile", cBESaveInterface_loadSaveProfile);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-cBEIface_2BB0* cBEStatInterface_getThis_2DE0() __asm__("cBEStatInterface_getThis");
-cBEIface_2BB0* cBEBAGTInterface_getThis_2DE0() __asm__("cBEBAGTInterface_getThis__Fv");
+cBEInterface* cBEStatInterface_getThis_2DE0() __asm__("cBEStatInterface_getThis");
+cBEInterface* cBEBAGTInterface_getThis_2DE0() __asm__("cBEBAGTInterface_getThis__Fv");
 extern "C" char* strncpy(char* dst, const char* src, unsigned int n);
 extern "C" void cBECharProfileDB_restoreVisibleFlags(void* p);
 struct sProfSub_2DE0 { char pad[0x288]; int keep; char pad28C[0xF88 - 0x28C]; };
@@ -389,9 +377,9 @@ bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
     cBELibrary_profileLib_2DE0[idx] = *(sProfile_2DE0*)cursor;
     cursor += sizeof(sProfile_2DE0);
     D_00535B31[idx].f = *cursor;
-    cBENewPlayerInterface_getThis()->onLoad();
-    cBEStatInterface_getThis_2DE0()->onLoad();
-    cBEBAGTInterface_getThis_2DE0()->onLoad();
+    cBENewPlayerInterface_getThis()->discard();
+    cBEStatInterface_getThis_2DE0()->discard();
+    cBEBAGTInterface_getThis_2DE0()->discard();
     for (int i = 0; i < 10; i++) {
         cBELibrary_profileLib_2DE0[idx].sub[i].keep = keep[i];
         cBECharProfileDB_restoreVisibleFlags(&cBELibrary_profileLib_2DE0[idx].sub[i]);

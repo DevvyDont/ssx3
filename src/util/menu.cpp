@@ -435,7 +435,8 @@ static inline cFont* font_2CA768(cMenuItem* item)
 // PORT: the unit's callers declare cMenuItem_textRender as (void*, int, int, int, void*, char*, sColor*) returning void*;
 // the body takes (item, rect, left, center, right, style, color) and returns nothing. Bound by asm label.
 extern "C" void cMenuItem_textRender_impl(cMenuItem* item, tRect* rect, const char* left, const char* center,
-                                          const char* right, char* style, tARGB* color) __asm__("cMenuItem_textRender");
+                                          const char* right, const tARGB* style, tARGB* color)
+    __asm__("cMenuItem_textRender");
 
 /**
  * Draws a menu row: its box in @p style, then up to three texts in colour @p color.
@@ -449,13 +450,13 @@ extern "C" void cMenuItem_textRender_impl(cMenuItem* item, tRect* rect, const ch
  * @param left  text at the left edge, or 0
  * @param center  centred text, or 0
  * @param right  text at the right edge, or 0
- * @param style  the box colour (a tARGB) passed to the box drawer
+ * @param style  the box colour passed to the box drawer
  * @param color  the text colour (tARGB) copied into the font
  */
-void cMenuItem::textRender(tRect* rect, const char* left, const char* center, const char* right, char* style,
+void cMenuItem::textRender(tRect* rect, const char* left, const char* center, const char* right, const tARGB* style,
                            tARGB* color)
 {
-    Menu->drawBox((float*)rect, (const tARGB*)style);
+    Menu->drawBox(rect, style);
     font_2CA768(this)->Color = *color;
     cFont* font = font_2CA768(this);
     t2Vector sc(2.0f, 2.0f);
@@ -482,8 +483,8 @@ void cMenuItem::textRender(tRect* rect, const char* left, const char* center, co
 INCLUDE_ASM("util/menu", cMenuItem_textRender1);
 #ifdef SKIP_ASM
 extern "C" void* cMenu_getFocusItem(cMenu* self);
-extern char kBoxSelectedColor[];
-extern char kBoxUnselectedColor[];
+extern tARGB kBoxSelectedColor;
+extern tARGB kBoxUnselectedColor;
 
 struct cMenuItem_textRender1_sVec3 {
     float x;
@@ -507,7 +508,7 @@ extern cMenuItem_textRender1_sVec3 kTextUnselectedColor;
 void cMenuItem::textRender1(tRect* rect, const char* left, const char* center, const char* right)
 {
     int focused = this == Menu->getFocusItem();
-    char* style = focused ? kBoxSelectedColor : kBoxUnselectedColor;
+    const tARGB* style = focused ? &kBoxSelectedColor : &kBoxUnselectedColor;
     cMenuItem_textRender1_sVec3* textRgb = focused ? &kTextSelectedColor : &kTextUnselectedColor;
     tARGB textColor;
     textColor.A = 1.0f;
@@ -563,15 +564,6 @@ extern "C" void cMenu__cMenu(cMenu* self, int flags)
 //100%
 INCLUDE_ASM("util/menu", cMenu_checkFocus);
 #ifdef SKIP_ASM
-class cMenu_checkFocus_cItem {
-public:
-    char pad[0x10];
-    // vptr at 0x10; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual int canHaveFocus();
-};
-
 extern "C" void cMenu_nextFocus(cMenu* self);
 
 /**
@@ -582,7 +574,7 @@ extern "C" void cMenu_nextFocus(cMenu* self);
  */
 void cMenu::checkFocus()
 {
-    cMenu_checkFocus_cItem* item = (cMenu_checkFocus_cItem*)Items[FocusItem];
+    cMenuItem* item = Items[FocusItem];
     if (item->canHaveFocus() == 0) {
         nextFocus();
     }
@@ -592,26 +584,6 @@ void cMenu::checkFocus()
 //100%
 INCLUDE_ASM("util/menu", cMenu_nextFocus);
 #ifdef SKIP_ASM
-class cMenu_nextFocus_cItem {
-public:
-    char pad[0x10];
-    // vptr at 0x10; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual int canHaveFocus();
-    virtual void v04();
-    virtual void v05();
-    virtual void gainFocus(int);
-    virtual void loseFocus();
-};
-
-struct cMenu_nextFocus_sMenu {
-    int count;
-    int cur;
-    int f8;
-    cMenu_nextFocus_cItem* items[1];
-};
-
 /**
  * Moves the menu's focus forward to the next item that can take it, wrapping past the last item.
  *
@@ -622,42 +594,21 @@ struct cMenu_nextFocus_sMenu {
  */
 void cMenu::nextFocus()
 {
-    cMenu_nextFocus_sMenu* self = (cMenu_nextFocus_sMenu*)this;
-    int start = self->cur;
+    int start = FocusItem;
     do {
-        self->cur = (self->cur + 1) % self->count;
-        if (self->cur == start) {
+        FocusItem = (FocusItem + 1) % NumItems;
+        if (FocusItem == start) {
             return;
         }
-    } while (!self->items[self->cur]->canHaveFocus());
-    self->items[start]->loseFocus();
-    self->items[self->cur]->gainFocus(0);
+    } while (!Items[FocusItem]->canHaveFocus());
+    Items[start]->loseFocus();
+    Items[FocusItem]->gainFocus(MIGF_FromAbove);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/menu", cMenu_prevFocus);
 #ifdef SKIP_ASM
-class cMenu_prevFocus_cItem {
-public:
-    char pad[0x10];
-    // vptr at 0x10; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual int canHaveFocus();
-    virtual void v04();
-    virtual void v05();
-    virtual void gainFocus(int);
-    virtual void loseFocus();
-};
-
-struct cMenu_prevFocus_sMenu {
-    int count;
-    int cur;
-    int f8;
-    cMenu_prevFocus_cItem* items[1];
-};
-
 /**
  * Moves the menu's focus back to the previous item that can take it, wrapping past the first item.
  *
@@ -668,30 +619,21 @@ struct cMenu_prevFocus_sMenu {
  */
 void cMenu::prevFocus()
 {
-    cMenu_prevFocus_sMenu* self = (cMenu_prevFocus_sMenu*)this;
-    int start = self->cur;
+    int start = FocusItem;
     do {
-        self->cur = (self->cur + self->count - 1) % self->count;
-        if (self->cur == start) {
+        FocusItem = (FocusItem + NumItems - 1) % NumItems;
+        if (FocusItem == start) {
             return;
         }
-    } while (!self->items[self->cur]->canHaveFocus());
-    self->items[start]->loseFocus();
-    self->items[self->cur]->gainFocus(1);
+    } while (!Items[FocusItem]->canHaveFocus());
+    Items[start]->loseFocus();
+    Items[FocusItem]->gainFocus(MIGF_FromBelow);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cMenu_input);
 #ifdef SKIP_ASM
-class cMenu_input_cItem {
-public:
-    char pad[0x10];
-    // vptr at 0x10; slot N at vtable offset N*8
-    virtual void v01();
-    virtual int input();
-};
-
 extern "C" void cMenu_prevFocus(cMenu* self);
 
 /**
@@ -706,7 +648,7 @@ extern "C" void cMenu_prevFocus(cMenu* self);
 int cMenu::input()
 {
     checkFocus();
-    cMenu_input_cItem* item = (cMenu_input_cItem*)Items[FocusItem];
+    cMenuItem* item = Items[FocusItem];
     int inputResult = item->input();
     switch (inputResult) {
     case MIR_NextItem:
@@ -1018,7 +960,7 @@ static inline void cMenu_drawBox_setF8_5(sDrawState* state, int v)
  * @param rect  the box (x, y, w, h)
  * @param col  the box colour
  */
-void cMenu::drawBox(float* rect, const tARGB* col)
+void cMenu::drawBox(tRect* rect, const tARGB* col)
 {
     tBxVertex quadVerts[4];
     int i;
@@ -1037,31 +979,31 @@ void cMenu::drawBox(float* rect, const tARGB* col)
     GrMan->m_pCurrentDrawState->m_textureState.m_texid[0] = id;
     float pieceRect[4];
     float pieceUv[4];
-    float left = rect[0] + 5.0f;
-    float top = rect[1] + 5.0f;
-    float right = rect[0] + rect[2] - 5.0f;
-    float bot = rect[1] + rect[3] - 5.0f;
-    float w = rect[2] - 10.0f;
-    float innerHeight = rect[3] - 10.0f;
-    pieceRect[0] = rect[0]; pieceRect[1] = rect[1]; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
+    float left = rect->X + 5.0f;
+    float top = rect->Y + 5.0f;
+    float right = rect->X + rect->W - 5.0f;
+    float bot = rect->Y + rect->H - 5.0f;
+    float w = rect->W - 10.0f;
+    float innerHeight = rect->H - 10.0f;
+    pieceRect[0] = rect->X; pieceRect[1] = rect->Y; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.0f; pieceUv[1] = 0.0f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = right; pieceRect[1] = rect[1]; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
+    pieceRect[0] = right; pieceRect[1] = rect->Y; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.75f; pieceUv[1] = 0.0f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
     pieceRect[0] = right; pieceRect[1] = bot; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.75f; pieceUv[1] = 0.75f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = rect[0]; pieceRect[1] = bot; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
+    pieceRect[0] = rect->X; pieceRect[1] = bot; pieceRect[2] = 5.0f; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.0f; pieceUv[1] = 0.75f; pieceUv[2] = 0.25f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = left; pieceRect[1] = rect[1]; pieceRect[2] = w; pieceRect[3] = 5.0f;
+    pieceRect[0] = left; pieceRect[1] = rect->Y; pieceRect[2] = w; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.25f; pieceUv[1] = 0.0f; pieceUv[2] = 0.5f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
     pieceRect[0] = left; pieceRect[1] = bot; pieceRect[2] = w; pieceRect[3] = 5.0f;
     pieceUv[0] = 0.25f; pieceUv[1] = 0.75f; pieceUv[2] = 0.5f; pieceUv[3] = 0.25f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    pieceRect[0] = rect[0]; pieceRect[1] = top; pieceRect[2] = 5.0f; pieceRect[3] = innerHeight;
+    pieceRect[0] = rect->X; pieceRect[1] = top; pieceRect[2] = 5.0f; pieceRect[3] = innerHeight;
     pieceUv[0] = 0.0f; pieceUv[1] = 0.25f; pieceUv[2] = 0.25f; pieceUv[3] = 0.5f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
     pieceRect[0] = right; pieceRect[1] = top; pieceRect[2] = 5.0f; pieceRect[3] = innerHeight;
@@ -1077,12 +1019,12 @@ void cMenu::drawBox(float* rect, const tARGB* col)
 //100%
 INCLUDE_ASM("util/menu", cMenu_drawBox1);
 #ifdef SKIP_ASM
-extern char kBoxSelectedColor[];
-extern char kBoxUnselectedColor[];
+extern tARGB kBoxSelectedColor;
+extern tARGB kBoxUnselectedColor;
 
 // cMenu's vtable entry 8: drawBox(rect, colour) (cMenu_drawBox for a cMenu). Called through the entry where the
 // colour argument is a conditional: retail keeps &entry.fn live across the branch, the virtual call keeps &entry.
-typedef void tMenuDrawBoxFn(void* self, void* rect, char* color);
+typedef void tMenuDrawBoxFn(void* self, void* rect, const tARGB* color);
 typedef sVEntry<tMenuDrawBoxFn> sMenuDrawBoxEntry;
 
 /**
@@ -1094,11 +1036,15 @@ typedef sVEntry<tMenuDrawBoxFn> sMenuDrawBoxEntry;
  * @param rect  the box rect
  * @param on  nonzero for the selected colour
  */
-void cMenu::drawBox1(void* rect, int on)
+void cMenu::drawBox1(tRect* rect, int on)
 {
+#if RETAIL_VTABLES
     sMenuDrawBoxEntry* vt = (sMenuDrawBoxEntry*)VPTR_OF(cMenu, this);
     tMenuDrawBoxFn** drawBoxFn = &vt[8].fn;
-    (*drawBoxFn)(vthis(this, vt[8]), rect, on ? kBoxSelectedColor : kBoxUnselectedColor);
+    (*drawBoxFn)(vthis(this, vt[8]), rect, on ? &kBoxSelectedColor : &kBoxUnselectedColor);
+#else
+    drawBox(rect, on ? &kBoxSelectedColor : &kBoxUnselectedColor);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1116,9 +1062,9 @@ INCLUDE_ASM("util/menu", cMenu_renderUpArrow);
  *
  * @param rect  the arrow's rect (x, y, w, h)
  */
-void cMenu::renderUpArrow(float* rect)
+void cMenu::renderUpArrow(tRect* rect)
 {
-    drawBox(rect, (const tARGB*)kBoxSelectedColor);
+    drawBox(rect, &kBoxSelectedColor);
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] =
         ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (1 << 2);
@@ -1133,11 +1079,11 @@ void cMenu::renderUpArrow(float* rect)
         arrowVerts[i].v = 0;
         arrowVerts[i].one = 1.0f;
     }
-    float bot = rect[1] + rect[3] - 4.0f;
-    float left = rect[0] + 6.0f;
-    float right = rect[0] + rect[2] - 6.0f;
-    float mid = rect[0] + rect[2] * 0.5f;
-    float top = rect[1] + 3.0f;
+    float bot = rect->Y + rect->H - 4.0f;
+    float left = rect->X + 6.0f;
+    float right = rect->X + rect->W - 6.0f;
+    float mid = rect->X + rect->W * 0.5f;
+    float top = rect->Y + 3.0f;
     t4Vector vertexPos;
     vertexPos.x = left; vertexPos.y = bot; vertexPos.z = 0.0f; vertexPos.w = 1.0f;
     arrowVerts[0].p = vertexPos;
@@ -1167,9 +1113,9 @@ INCLUDE_ASM("util/menu", cMenu_renderDownArrow);
  *
  * @param rect  the arrow's rect (x, y, w, h)
  */
-void cMenu::renderDownArrow(float* rect)
+void cMenu::renderDownArrow(tRect* rect)
 {
-    drawBox(rect, (const tARGB*)kBoxSelectedColor);
+    drawBox(rect, &kBoxSelectedColor);
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
     GrMan->m_pCurrentDrawState->m_bitGroups[1] =
         ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (1 << 2);
@@ -1184,11 +1130,11 @@ void cMenu::renderDownArrow(float* rect)
         arrowVerts[i].v = 0;
         arrowVerts[i].one = 1.0f;
     }
-    float top = rect[1] + 3.0f;
-    float left = rect[0] + 6.0f;
-    float right = rect[0] + rect[2] - 6.0f;
-    float mid = rect[0] + rect[2] * 0.5f;
-    float bot = rect[1] + rect[3] - 4.0f;
+    float top = rect->Y + 3.0f;
+    float left = rect->X + 6.0f;
+    float right = rect->X + rect->W - 6.0f;
+    float mid = rect->X + rect->W * 0.5f;
+    float bot = rect->Y + rect->H - 4.0f;
     t4Vector vertexPos;
     vertexPos.x = left; vertexPos.y = top; vertexPos.z = 0.0f; vertexPos.w = 1.0f;
     arrowVerts[0].p = vertexPos;
@@ -2344,20 +2290,11 @@ void cCommandMenuItem::init(const char* label, int commandArg)
 //100%
 INCLUDE_ASM("util/menu", cCommandMenuItem_input);
 #ifdef SKIP_ASM
-class cCommandMenuItem_input_cMenu {
-public:
-    char pad[0x12C];
-    // vptr at 0x12C; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual int onCommand(void* item, void* data);
-};
-
 extern "C" int cMenuItem_input(cMenuItem* self);
 
 /**
  * Handles input for a command item: on select (kMenuKeySelect), unless locked or handled by the base input
- * (cMenuItem_input), returns the menu's vtable slot 3 (onCommand) called with the item and its argument (+0x1C).
+ * (cMenuItem_input), returns the menu's onCommand (slot 3) called with the item and its argument (CmdArg).
  *
  * @return the base input's result, or onCommand's
  */
@@ -2366,7 +2303,7 @@ int cCommandMenuItem::input()
     int baseResult = cMenuItem::input();
     if (((cMenuItem*)this)->isLocked() == 0 && baseResult == 0
         && getKey() == kMenuKeySelect) {
-        baseResult = (*(cCommandMenuItem_input_cMenu**)this)->onCommand(this, (void*)CmdArg);
+        baseResult = Menu->onCommand(this, CmdArg);
     }
     return baseResult;
 }
@@ -3689,9 +3626,13 @@ void cTextMenuItem::render(tRect* rect)
     }
     {
         cMenu* menu = Menu;
+#if RETAIL_VTABLES
         sMenuDrawBoxEntry* vt = (sMenuDrawBoxEntry*)VPTR_OF(cMenu, menu);
         tMenuDrawBoxFn** drawBoxFn = &vt[8].fn;
-        (*drawBoxFn)(vthis(menu, vt[8]), rect, focused ? kBoxSelectedColor : kBoxUnselectedColor);
+        (*drawBoxFn)(vthis(menu, vt[8]), rect, focused ? &kBoxSelectedColor : &kBoxUnselectedColor);
+#else
+        menu->drawBox(rect, focused ? &kBoxSelectedColor : &kBoxUnselectedColor);
+#endif /* RETAIL_VTABLES */
     }
     cMenuItem_textRender1_sVec3* col =
         ((void*)this) == Menu->getFocusItem() ? &kTextSelectedColor : &kTextUnselectedColor;
@@ -3939,8 +3880,12 @@ void cColorMenuItem::render(tRect* rect)
     {
         // Through the entry: a virtual call would keep &entry live across getFocusItem (retail keeps the vptr).
         cMenu* menu = Menu;
+#if RETAIL_VTABLES
         sVEntry<void(void*, tRect*, int)>* vt = (sVEntry<void(void*, tRect*, int)>*)VPTR_OF(cMenu, menu);
         vt[9].fn(vthis(menu, vt[9]), rect, this == menu->getFocusItem());
+#else
+        menu->drawBox1(rect, this == menu->getFocusItem());
+#endif /* RETAIL_VTABLES */
     }
     float barX = rect->X + rect->W - 16.0f - 80.0f;
     float textX = barX - 16.0f;
@@ -5197,8 +5142,8 @@ extern char str_comma[];
 extern sColor kGraphBackColor;
 extern sColor kGraphLineColor;
 extern sColor kGraphCursorColor;
-// The focused-row style passed to the menu's frame draw is the line colour of the graph's axis.
-extern sColor kBoxSelectedColor_c __asm__("kBoxSelectedColor");
+// The focused-row box colour (the menu's frame draw) is also the colour of the graph's axis.
+extern tARGB kBoxSelectedColor;
 
 // The font's ShadowOffset (cFont::ShadowOffset), built from references like sVec4_2D0008: with the unit's by-value
 // sVec2 the second store keeps the temporary's address in a register (the target stores both straight to the frame).
@@ -5304,10 +5249,10 @@ void cGraphMenuItem::render(tRect* rect)
     if ((MinPoint[1] >= 0.0f) != (MaxPoint[1] > 0.0f)) {
         SetDepth_D0EF8(((cRenderCtx*)GrMan)->top, old, 1);
         for (i = 0; i < 2; i++) {
-            quadVerts[i].a = (int)(kBoxSelectedColor_c.a * 128.0f);
-            quadVerts[i].r = (int)(kBoxSelectedColor_c.r * 128.0f);
-            quadVerts[i].g = (int)(kBoxSelectedColor_c.g * 128.0f);
-            quadVerts[i].b = (int)(kBoxSelectedColor_c.b * 128.0f);
+            quadVerts[i].a = (int)(kBoxSelectedColor.A * 128.0f);
+            quadVerts[i].r = (int)(kBoxSelectedColor.R * 128.0f);
+            quadVerts[i].g = (int)(kBoxSelectedColor.G * 128.0f);
+            quadVerts[i].b = (int)(kBoxSelectedColor.B * 128.0f);
         }
         sVec4 vertexPos;
         vertexPos.x = gr.x;
@@ -5631,28 +5576,17 @@ extern "C" cBeing* cObjectInterface_getBeing(int i)
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_getAIIndex);
 #ifdef SKIP_ASM
-class cObjectInterface_getAIIndex_cObj {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual int getAIIndex();
-};
-
 /**
- * Asks being @p obj for an int through its vtable slot 7 (the first virtual of the interface it is called on).
+ * Returns being @p obj's AI index (cBeing::getAIIndex, slot 7).
  *
- * cMoveNode_onCollide passes the colliding being's result to its root transform modifier's slot-9 test. Declared void
- * here; the caller uses the value.
+ * cMoveNode_onCollide passes the colliding being's index to its root transform modifier's slot-9 test.
  *
  * @param obj  the being interface (a rider's +0x6C0 subobject, as cObjectInterface_getBeing returns)
+ * @return the being's AI index
  */
-extern "C" void cObjectInterface_getAIIndex(cObjectInterface_getAIIndex_cObj* obj)
+extern "C" int cObjectInterface_getAIIndex(cBeing* obj)
 {
-    obj->getAIIndex();
+    return obj->getAIIndex();
 }
 #endif
 
