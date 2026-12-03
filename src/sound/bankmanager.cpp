@@ -381,20 +381,28 @@ extern "C" void _$_13cBankInstance(void* self, int flags);
 /**
  * Destroys the bank manager: frees its bank instances and clears gpBankManager.
  *
- * Destroys the cBankInstance array mBank last-first with cBankInstance::~cBankInstance (its count is the word 0x10
- * bytes before it) and frees it; g++ 2.95 then destroys the cBankMonitor and cAsyncSys bases (and the cSoundSys
- * virtual base in a complete object).
+ * Destroys the cBankInstance array mBank last-first with cBankInstance::~cBankInstance (on the PS2 its count is the
+ * word 0x10 bytes before it) and frees it; g++ 2.95 then destroys the cBankMonitor and cAsyncSys bases (and the
+ * cSoundSys virtual base in a complete object).
  */
 cBankManager::~cBankManager()
 {
     gpBankManager = 0;
     if (mBank != 0) {
+#if RETAIL_VTABLES
+        // delete[] mBank as g++ 2.95 inlines it: the element count sits in the 16-byte new[] cookie before the array,
+        // and the block starts at the cookie
         cBankInstance* bankInstance = mBank + ((int*)mBank)[-4];
         while (mBank != bankInstance) {
             bankInstance--;
             _$_13cBankInstance(bankInstance, 0);
         }
         cMemMan_free((char*)mBank - 0x10);
+#else
+        // the constructor's new[] is clang's on the host, with clang's cookie (the count in the word before the
+        // array): delete[] reads it, destroys the instances last first and frees the block
+        delete[] mBank;
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif
@@ -830,7 +838,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_PlayLoopBeat);
 #ifdef SKIP_ASM
 extern "C" void* memset(void* dst, int c, int n);
 extern "C" int cBankSys_SFX_End(void* self);
-extern "C" void cSongInstance_ApplyDelay(void* a, void* mon);
 
 
 // The inlined SFX_Begin: push a play-option level on the shared cBankManager's cBankMonitor and record its bank /
@@ -879,8 +886,9 @@ static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
  * With the song's cSongConfiguration it wraps mData2 to 0 at mBeatsPerPhrase (and plays nothing when that is <= 0),
  * pushes a play-option level on the cBankManager (the inlined SFX_Begin: bank = the song's mBankIndex, patch = mData1 +
  * mData2, delay defaults 100, 0, 90, 50), points the level's volume control at mOverlayLevel, scales its volume by
- * mAsynclevel / 100 (clamped to 0..127), copies the song's delay settings in with cSongInstance_ApplyDelay and plays it with
- * cBankSys_SFX_End. It then increments mData2 and sets mCountReset to mData3, so the monitor calls back one beat later.
+ * mAsynclevel / 100 (clamped to 0..127), copies the song's delay settings in with cSongInstance::ApplyDelay and plays
+ * it with cBankSys_SFX_End. It then increments mData2 and sets mCountReset to mData3, so the monitor calls back one
+ * beat later.
  *
  * @param cue  the cMonitorInstance that fired
  * @return 0
@@ -914,7 +922,7 @@ int cSSXAudio::PlayLoopBeat(cMonitorInstance* cue)
             (int)BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst] * (vol * 0.009999999776482582f), 127.0f), 0.0f);
         st2.mCurrent[st2.mInst].vol = BM_MAX_C430(BM_MIN_C430(st2.mBaseVol[st2.mInst], 127), 0);
         cMusicSys& music = *this;
-        cSongInstance_ApplyDelay(mSongInstance, &music);
+        mSongInstance->ApplyDelay(&music);
         cBankSys_SFX_End(this);
         (*pBeat)++;
         cue->mCountReset = beatLength;

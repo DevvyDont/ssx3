@@ -18,6 +18,7 @@
 #include "worldpainter/worldpainterlayer.h"
 #include "sound/speechsys.h"
 #include "sound/musicsys.h"
+#include "sound/songinstance.h"    // cMusicSys::MUSIC_SetDelay calls cSongInstance::ApplyDelay
 #include "render/ps2graphicsman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -1517,15 +1518,13 @@ int cMusicSys::MUSIC_GetCurrentSongNum()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cMusicSys_MUSIC_SetDelay);
 #ifdef SKIP_ASM
-extern "C" void cSongInstance_ApplyDelay(cSongInstance* song, void* musicSys);
-
 /**
- * Applies the delay settings to the current song: cSongInstance_ApplyDelay(mCurrent, @p musicSys).
+ * Applies the delay settings to the current song (cSongInstance::ApplyDelay on mSongInstance).
  *
  */
 void cMusicSys::MUSIC_SetDelay()
 {
-    cSongInstance_ApplyDelay(mSongInstance, this);
+    mSongInstance->ApplyDelay(this);
 }
 #endif
 

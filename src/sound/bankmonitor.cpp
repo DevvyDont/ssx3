@@ -5022,6 +5022,10 @@ bool cSongInstance::IsLoopBankReady(cBankManager* other)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_ApplyDelay);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
+// Retail's path to the play-option level (g++ 2.95 layout): **music is the cBankManager (the virtual-base pointers
+// cMusicSys -> cStreamSys -> cBankManager at word 0 of each); its cBankMonitor's mInst sits at +0x1F4 and mDelay at
+// +0x248. The host has each class's vptr at word 0, so these views hold on the PS2 only.
 struct sBMVec16 {
     int x;
     int y;
@@ -5042,22 +5046,36 @@ struct sBMSrc {
     int b;
     int c;
 };
+#else
+// the host reaches the delay settings through the real members (cSongInstance::ApplyDelay below)
+#endif /* RETAIL_VTABLES */
 
 /**
- * Copies a song's delay settings (mDelayCount, mDelayFeedback, mDelayTime) into the current play-option level.
+ * Copies the song's delay settings into the current play-option level: mDelay[mInst] of the music system's
+ * cBankMonitor gets the song configuration's mDelayCount (mCount), mDelayFeedback (mFeedback) and mDelayTime (mTime);
+ * mDelayLevel is not used. cMusicSys::MUSIC_SetDelay (bx/seg_1BA100) and cSSXAudio::PlayLoopBeat (sound/bankmanager)
+ * call it on mSongInstance.
  *
- * Writes the level's delay record in the cBankMonitor play options (+0x248 array, current level at +0x1F4): second word
- * = mDelayCount, third = mDelayFeedback, first = mDelayTime; mDelayLevel is not used. Called as cSongInstance_ApplyDelay(mCurrent,
- * cMusicSys) from seg_1BA100.
- *
- * @param src  the cSongInstance (its first word is the cSongConfiguration)
- * @param dst  the cMusicSys (its first word leads to the cBankManager)
+ * @param music  the music system
  */
-extern "C" void cSongInstance_ApplyDelay(sBMSrc** src, sBMTrack*** dst)
+void cSongInstance::ApplyDelay(cMusicSys* music)
 {
+#if RETAIL_VTABLES
+    // retail reloads the whole path before each store; the members' form adds g++ 2.95's null checks of each
+    // virtual-base pointer
+    sBMSrc** src = (sBMSrc**)this;
+    sBMTrack*** dst = (sBMTrack***)music;
     (**dst)->vecs[(**dst)->cur].y = (*src)->a;
     (**dst)->vecs[(**dst)->cur].z = (*src)->b;
     (**dst)->vecs[(**dst)->cur].x = (*src)->c;
+#else
+    cBankMonitor& monitor = *music;
+    cDelayOpts& delay = monitor.mDelay[monitor.mInst];
+    const cSongConfiguration* config = mpConfig;
+    delay.mCount = config->mDelayCount;
+    delay.mFeedback = config->mDelayFeedback;
+    delay.mTime = config->mDelayTime;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

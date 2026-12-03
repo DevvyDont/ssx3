@@ -59,6 +59,7 @@ struct cSongConfiguration {
 
 // cSongInstance (0xC4): the playing song (cMusicSys::mSongInstance). No vtable.
 struct cBankManager;
+struct cMusicSys;
 
 void operator_delete(int* p);
 
@@ -128,6 +129,7 @@ struct cSongInstance {
     bool IsLoopBankReady(cBankManager* other) __asm__("cSongInstance_IsLoopBankReady");
     int GetDuckToLoops() __asm__("cSongInstance_GetDuckToLoops__FPv");
     int GetSedValue() __asm__("cSongInstance_GetSedValue");
+    void ApplyDelay(cMusicSys* music) __asm__("cSongInstance_ApplyDelay");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
     ~cSongInstance();
