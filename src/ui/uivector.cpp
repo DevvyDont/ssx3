@@ -465,8 +465,6 @@ extern tARGB D_00508720;
 extern tARGB D_00508730;
 extern tARGB D_00508740;
 
-// The unit declares __sti__all_in_one_ui_cpp later as returning void*; bind this body by asm label.
-extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority) __asm__("__sti__all_in_one_ui_cpp");
 
 /**
  * Constructs or tears down the UI module's static objects (g++'s static initialisation and destruction routine).
@@ -481,7 +479,7 @@ extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority) __as
  * @param initialize  non-zero to construct, zero to destroy
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void __sti__all_in_one_ui_cpp_impl(int initialize, int priority)
+extern "C" void __sti__all_in_one_ui_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
@@ -4850,7 +4848,7 @@ char cUIVector::getType()
 }
 #endif
 
-extern "C" void* __sti__all_in_one_ui_cpp(int, int);
+extern "C" void __sti__all_in_one_ui_cpp(int, int);
 
 //100%
 INCLUDE_ASM("ui/uivector", __10tAttrThing);
@@ -4981,28 +4979,24 @@ INCLUDE_ASM("ui/uivector", func_003A6648__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the UI module's static constructors: __sti__all_in_one_ui_cpp(1, 0xFFFF) (g++'s static initialiser for this unit).
- *
- * @return whatever __sti__all_in_one_ui_cpp leaves in the return register (it returns nothing)
  */
-void* func_003A6648(void* self)
+void func_003A6648(void* self)
 {
-    return __sti__all_in_one_ui_cpp(1, 0xffff);
+    __sti__all_in_one_ui_cpp(1, 0xffff);
 }
 #endif
 
-extern "C" void* __sti__all_in_one_ui_cpp(int, int);
+extern "C" void __sti__all_in_one_ui_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("ui/uivector", func_003A6668__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the UI module's static destructors: __sti__all_in_one_ui_cpp(0, 0xFFFF) (g++'s static destructor for this unit).
- *
- * @return whatever __sti__all_in_one_ui_cpp leaves in the return register (it returns nothing)
  */
-void* func_003A6668(void* self)
+void func_003A6668(void* self)
 {
-    return __sti__all_in_one_ui_cpp(0, 0xffff);
+    __sti__all_in_one_ui_cpp(0, 0xffff);
 }
 #endif
 

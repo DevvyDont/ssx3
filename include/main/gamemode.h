@@ -91,7 +91,7 @@ struct cGameModeMan {
     void raceFinish(int idx, int pRiderStats) __asm__("cGameModeMan_raceFinish");
     void riderCheckpointHit(int iRider, int iSecsAdded) __asm__("cGameModeMan_riderCheckpointHit");
     void riderGateHit(int iRider, int iGateID) __asm__("cGameModeMan_riderGateHit");
-    void getHeatScore(int iRider, int iHeat) __asm__("cGameModeMan_getHeatScore");
+    unsigned int getHeatScore(int iRider, int iHeat) __asm__("cGameModeMan_getHeatScore");
     void writeToReplayFrame(cBxReplayFrame* data) __asm__("cGameModeMan_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* data) __asm__("cGameModeMan_readFromReplayFrame");
     void sortScores(int n) __asm__("cGameModeMan_sortScores");

@@ -337,7 +337,7 @@ void sti_003150F8(int init, int prio)
 }
 #endif
 
-extern "C" void* func_003150F8(int, int);
+extern "C" void func_003150F8(int, int);
 
 //100%
 INCLUDE_ASM("animation/gameanimmap", cRiderAnimBase_getFrameRateFactor);
@@ -538,12 +538,10 @@ INCLUDE_ASM("animation/gameanimmap", func_00315A00__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs this unit's first static initializer: func_003150F8(1, 0xFFFF) (a g++ global-constructor entry).
- *
- * @return what func_003150F8 leaves in the return register (unused)
  */
-void* func_00315A00(void* self)
+void func_00315A00(void* self)
 {
-    return func_003150F8(1, 0xffff);
+    func_003150F8(1, 0xffff);
 }
 #endif
 
@@ -1094,19 +1092,17 @@ void sti_00315A20(int init, int prio)
 }
 #endif
 
-extern "C" void* func_00315A20(int, int);
+extern "C" void func_00315A20(int, int);
 
 //99.38%
 INCLUDE_ASM("animation/gameanimmap", func_00316878__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs this unit's second static initializer: func_00315A20(1, 0xFFFF) (a g++ global-constructor entry).
- *
- * @return what func_00315A20 leaves in the return register (unused)
  */
-void* func_00316878(void* self)
+void func_00316878(void* self)
 {
-    return func_00315A20(1, 0xffff);
+    func_00315A20(1, 0xffff);
 }
 #endif
 

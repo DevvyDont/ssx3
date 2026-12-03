@@ -4427,7 +4427,7 @@ void cUIInput::update()
 }
 #endif
 
-extern "C" void* func_001DBC98(int, int);
+extern "C" void func_001DBC98(int, int);
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", func_001E12B0__FPv);
@@ -4437,16 +4437,14 @@ INCLUDE_ASM("fe/fepopupmisc", func_001E12B0__FPv);
  *
  * Entry +0x20 of the global constructor table __CTOR_LIST__ that __do_global_ctors (__do_global_ctors) walks; func_001E12D0 is
  * its destructor twin. The declared parameter is not used.
- *
- * @return func_001DBC98's result
  */
-void* func_001E12B0(void* self)
+void func_001E12B0(void* self)
 {
-    return func_001DBC98(1, 0xffff);
+    func_001DBC98(1, 0xffff);
 }
 #endif
 
-extern "C" void* func_001DBC98(int, int);
+extern "C" void func_001DBC98(int, int);
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", func_001E12D0__FPv);
@@ -4456,12 +4454,10 @@ INCLUDE_ASM("fe/fepopupmisc", func_001E12D0__FPv);
  *
  * Entry +0x8 of the global destructor table D_0043CEE4; func_001E12B0 is its constructor twin. The declared parameter
  * is not used.
- *
- * @return func_001DBC98's result
  */
-void* func_001E12D0(void* self)
+void func_001E12D0(void* self)
 {
-    return func_001DBC98(0, 0xffff);
+    func_001DBC98(0, 0xffff);
 }
 #endif
 

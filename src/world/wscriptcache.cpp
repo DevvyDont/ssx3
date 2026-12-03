@@ -1107,7 +1107,7 @@ int cWScriptCacheEntry::getMissionScripts()
 }
 #endif
 
-extern "C" void* func_003AD290(int, int);
+extern "C" void func_003AD290(int, int);
 
 //99.38%
 INCLUDE_ASM("world/wscriptcache", func_003ADDA0__FPv);
@@ -1117,11 +1117,9 @@ INCLUDE_ASM("world/wscriptcache", func_003ADDA0__FPv);
  *
  * func_003AD290 is the unit's static init/destroy routine (it fills the shared colour constants); the arguments select
  * the construct pass at the default priority 0xFFFF. The declared parameter is not used.
- *
- * @return func_003AD290's result (that routine returns nothing, so no meaningful value)
  */
-void* func_003ADDA0(void* self)
+void func_003ADDA0(void* self)
 {
-    return func_003AD290(1, 0xffff);
+    func_003AD290(1, 0xffff);
 }
 #endif

@@ -1998,22 +1998,20 @@ int cRiderAnim::onUpdateASYNC_CRUISE5(void* x, int* anim, float dt)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_RAIL);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cRiderAnim_update3Cycle_4238(void*, void*, int*, int, int, float, float, int)
-    __asm__("cRiderAnim_update3Cycle");
 
 /**
  * Update rule 5 of cRiderAnim_updateRule: a three-way rail blend.
  *
  * The weight is the rider's (+0x60) +0x238, negated when the rider's +0x320 is set. Sequence kAID_RSBalance (18) blends
  * game animations 65 / 63 / 64, kAID_RSFSBalance (19) 68 / 66 / 67, any other 71 / 69 / 70 (negative / centre /
- * positive) with cRiderAnim_update3Cycle. The C declares no result, but cRiderAnim_update3Cycle's is left in the return
- * register.
+ * positive) with cRiderAnim_update3Cycle.
  *
  * @param sequencer  the sequencer
- * @param sequence  the sequence (first word: its animation id)
+ * @param sequence  the sequence
  * @param deltaTime  the time step
+ * @return cRiderAnim_update3Cycle's result
  */
-void cRiderAnim::onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaTime)
+bool cRiderAnim::onUpdateASYNC_RAIL(void* sequencer, cAnimSequence* sequence, float deltaTime)
 {
     int var_7;
     int var_8;
@@ -2026,7 +2024,7 @@ void cRiderAnim::onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaT
     if (temp_3->IsRidingFakie != 0) {
         var_f13 = -var_f13;
     }
-    switch (*sequence) {
+    switch (sequence->SequenceID) {
     case kAID_RSBalance:
         var_7 = 65;
         var_8 = 0x3F;
@@ -2043,7 +2041,7 @@ void cRiderAnim::onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaT
         var_9 = 67;
         break;
     }
-    cRiderAnim_update3Cycle_4238(this, sequencer, sequence, var_7, var_8, deltaTime, var_f13, var_9);
+    return update3Cycle(sequencer, sequence, var_7, var_8, deltaTime, var_f13, var_9);
 }
 #endif
 
@@ -2051,21 +2049,19 @@ void cRiderAnim::onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaT
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_BRAKE);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cRiderAnim_update3Cycle_42A8(void*, void*, char*, int, int, float, float, int)
-    __asm__("cRiderAnim_update3Cycle");
 
 /**
  * Update rule 6 of cRiderAnim_updateRule: a three-way brake blend.
  *
  * The weight is the rider's (+0x60) +0x214, negated when the rider's +0x320 is 0 (the other rules negate when it is
- * set). It blends game animations 36 / 33 / 34 (negative / centre / positive) with cRiderAnim_update3Cycle. The C declares no
- * result, but cRiderAnim_update3Cycle's is left in the return register.
+ * set). It blends game animations 36 / 33 / 34 (negative / centre / positive) with cRiderAnim_update3Cycle.
  *
  * @param sequencer  the sequencer
  * @param sequence  the sequence
  * @param dt  the time step
+ * @return cRiderAnim_update3Cycle's result
  */
-void cRiderAnim::onUpdateASYNC_BRAKE(void *sequencer, char *sequence, float dt)
+bool cRiderAnim::onUpdateASYNC_BRAKE(void* sequencer, cAnimSequence* sequence, float dt)
 {
     float var_f13;
     cRider* temp_3;
@@ -2075,7 +2071,7 @@ void cRiderAnim::onUpdateASYNC_BRAKE(void *sequencer, char *sequence, float dt)
     if (temp_3->IsRidingFakie == 0) {
         var_f13 = -var_f13;
     }
-    cRiderAnim_update3Cycle_42A8(this, sequencer, sequence, 36, 33, dt, var_f13, 34);
+    return update3Cycle(sequencer, sequence, 36, 33, dt, var_f13, 34);
 }
 #endif
 
@@ -2492,20 +2488,17 @@ bool cRiderAnim::onUpdateCYCLE(void* x, void* anim, float dt)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireINTO_AIR);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playInto_4A40(int, int, int, int) __asm__("cRiderAnimBase_playInto");
 
 /**
  * Expire rule 1 of cRiderAnim_expireRule: plays animation 287 into the sequencer (cRiderAnimBase_playInto).
  *
- * cRiderAnimBase_playInto's result is left in the return register (cRiderAnim_expireRule stores it) although the C
- * declares none.
- *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireINTO_AIR(int riderAnim, int sequencer, int sequence) {
-    cRiderAnimBase_playInto_4A40(riderAnim, sequencer, sequence, 287);
+int cRiderAnim::onExpireINTO_AIR(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    return playInto(sequencer, sequence, 287);
 }
 #endif
 
@@ -2582,20 +2575,17 @@ int cRiderAnim::onExpireBLENDTO_AIR(int sequencer, int sequence)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireINTO_CRUISE);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playInto_4B78(int, int, int, int) __asm__("cRiderAnimBase_playInto");
 
 /**
  * Expire rule 3 of cRiderAnim_expireRule: plays animation 5 into the sequencer (cRiderAnimBase_playInto).
  *
- * cRiderAnimBase_playInto's result is left in the return register (cRiderAnim_expireRule stores it) although the C
- * declares none.
- *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireINTO_CRUISE(int riderAnim, int sequencer, int sequence) {
-    cRiderAnimBase_playInto_4B78(riderAnim, sequencer, sequence, 5);
+int cRiderAnim::onExpireINTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    return playInto(sequencer, sequence, 5);
 }
 #endif
 
@@ -2603,20 +2593,17 @@ extern "C" void cRiderAnim_onExpireINTO_CRUISE(int riderAnim, int sequencer, int
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireINTO_FL_STAND);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playInto_4B98(int, int, int, int) __asm__("cRiderAnimBase_playInto");
 
 /**
  * Expire rule 7 of cRiderAnim_expireRule: plays animation 3 into the sequencer (cRiderAnimBase_playInto).
  *
- * cRiderAnimBase_playInto's result is left in the return register (cRiderAnim_expireRule stores it) although the C
- * declares none.
- *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireINTO_FL_STAND(int riderAnim, int sequencer, int sequence) {
-    cRiderAnimBase_playInto_4B98(riderAnim, sequencer, sequence, 3);
+int cRiderAnim::onExpireINTO_FL_STAND(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    return playInto(sequencer, sequence, 3);
 }
 #endif
 
@@ -2624,20 +2611,17 @@ extern "C" void cRiderAnim_onExpireINTO_FL_STAND(int riderAnim, int sequencer, i
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireINTO_RSFS);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playInto_4BB8(int, int, int, int) __asm__("cRiderAnimBase_playInto");
 
 /**
  * Expire rule 8 of cRiderAnim_expireRule: plays animation 19 into the sequencer (cRiderAnimBase_playInto).
  *
- * cRiderAnimBase_playInto's result is left in the return register (cRiderAnim_expireRule stores it) although the C
- * declares none.
- *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
+ * @return the animation it started (cRiderAnimBase_playInto's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireINTO_RSFS(int riderAnim, int sequencer, int sequence) {
-    cRiderAnimBase_playInto_4BB8(riderAnim, sequencer, sequence, 19);
+int cRiderAnim::onExpireINTO_RSFS(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    return playInto(sequencer, sequence, 19);
 }
 #endif
 
@@ -2670,20 +2654,17 @@ int cRiderAnim::onExpireINTO_PRESS(int sequencer, int sequence)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireBLENDTO_CRUISE);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playBlendIn_4C18(int, int, int, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
  * Expire rule 4 of cRiderAnim_expireRule: blends into animation 5 (cRiderAnimBase_playBlendIn).
  *
- * cRiderAnimBase_playBlendIn's result is left in the return register (cRiderAnim_expireRule stores it) although the C
- * declares none.
- *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
+ * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireBLENDTO_CRUISE(int riderAnim, int sequencer, int sequence) {
-    cRiderAnimBase_playBlendIn_4C18(riderAnim, sequencer, sequence, 5);
+int cRiderAnim::onExpireBLENDTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    return playBlendIn(sequencer, sequence, 5);
 }
 #endif
 
@@ -2691,33 +2672,32 @@ extern "C" void cRiderAnim_onExpireBLENDTO_CRUISE(int riderAnim, int sequencer, 
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireBLENDTO_RAIL);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playBlendIn_4C38(int, int, int*, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
  * Expire rule 6 of cRiderAnim_expireRule: blends into a rail animation.
  *
  * kAID_RSBSLandNormal (69) blends into kAID_RSBSBalance, kAID_RSFSLandNormal (70) into kAID_RSFSBalance, any other into
- * kAID_RSBalance (cRiderAnimBase_playBlendIn). Its result is left in the return register (cRiderAnim_expireRule stores
- * it) although the C declares none.
+ * kAID_RSBalance (cRiderAnimBase_playBlendIn).
  *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence (first word: its animation id)
+ * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireBLENDTO_RAIL(int riderAnim, int sequencer, int *sequence) {
-    int var_7;
-    switch (*sequence) {
+int cRiderAnim::onExpireBLENDTO_RAIL(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    int next;
+    switch (sequence->SequenceID) {
     case kAID_RSBSLandNormal:
-        var_7 = kAID_RSBSBalance;
+        next = kAID_RSBSBalance;
         break;
     case kAID_RSFSLandNormal:
-        var_7 = kAID_RSFSBalance;
+        next = kAID_RSFSBalance;
         break;
     default:
-        var_7 = kAID_RSBalance;
+        next = kAID_RSBalance;
         break;
     }
-    cRiderAnimBase_playBlendIn_4C38(riderAnim, sequencer, sequence, var_7);
+    return playBlendIn(sequencer, sequence, next);
 }
 #endif
 
@@ -2725,20 +2705,17 @@ extern "C" void cRiderAnim_onExpireBLENDTO_RAIL(int riderAnim, int sequencer, in
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onExpireBLENDTO_GEAR_CYC);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnimBase_playBlendIn_4C80(int, int, int, int) __asm__("cRiderAnimBase_playBlendIn");
 
 /**
  * Expire rule 10 of cRiderAnim_expireRule: blends into animation 434 (cRiderAnimBase_playBlendIn).
  *
- * cRiderAnimBase_playBlendIn's result is left in the return register (cRiderAnim_expireRule stores it) although the C
- * declares none.
- *
- * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the expired sequence
+ * @return the animation it started (cRiderAnimBase_playBlendIn's result), which cRiderAnim_expireRule records
  */
-extern "C" void cRiderAnim_onExpireBLENDTO_GEAR_CYC(int riderAnim, int sequencer, int sequence) {
-    cRiderAnimBase_playBlendIn_4C80(riderAnim, sequencer, sequence, 434);
+int cRiderAnim::onExpireBLENDTO_GEAR_CYC(cAnimSequencer* sequencer, cAnimSequence* sequence)
+{
+    return playBlendIn(sequencer, sequence, 434);
 }
 #endif
 

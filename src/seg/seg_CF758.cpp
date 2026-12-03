@@ -262,36 +262,39 @@ extern sReq_ED90 gMedalsInfo_ED90[][4][5] __asm__("gMedalsInfo");
  * (cBERewardInterface_getCollectiblesMedal) and the big-challenges medal otherwise
  * (cBERewardInterface_getBigChallengesMedal); type 3 gives the earnings medal (cBERewardInterface_getEarningsMedal);
  * types 0 and 1 look up the entry in gMedalsInfo[peak][type][entry] and return cBERewardInterface_getTrackMedal for its
- * track and kind. Declared void here, but every path ends in the getter's call, whose result the callers read
- * (cFEStateTrophyRoom_updateBigArt, cFEStatePeakRoom_updateMedalsList, cFEStateMountainRoom_updateMarkers).
+ * track and kind. cFEStateTrophyRoom_updateBigArt, cFEStatePeakRoom_updateMedalsList and
+ * cFEStateMountainRoom_updateMarkers read it.
  *
  * @param profileIndex  profile (user) index
  * @param charId  character id
  * @param peakNum  peak number
  * @param trophyType  trophy type (0, 1 track challenges; 2 collectibles / big challenges; 3 earnings)
  * @param challengeIndex  challenge index within the trophy type
+ * @return the medal
  */
-extern "C" void getChallengeMedal(int profileIndex, int charId, int peakNum, int trophyType, int challengeIndex)
+extern "C" int getChallengeMedal(int profileIndex, int charId, int peakNum, int trophyType, int challengeIndex)
 {
     void* rewardIface = cBE_getInterface_ED90(cBE_getBE(), 13);
     if (trophyType == 2)
     {
         if (challengeIndex == 0)
         {
-            cBERewardInterface_getCollectiblesMedal(rewardIface, profileIndex, charId, peakNum);
-            return;
+            return cBERewardInterface_getCollectiblesMedal(rewardIface, profileIndex, charId, peakNum);
         }
-        cBERewardInterface_getBigChallengesMedal(rewardIface, profileIndex, charId, peakNum);
-        return;
+        return cBERewardInterface_getBigChallengesMedal(rewardIface, profileIndex, charId, peakNum);
     }
+    int medal;
     if (trophyType != 3)
     {
         int kind = gMedalsInfo_ED90[peakNum][trophyType][challengeIndex].kind;
         int track = gMedalsInfo_ED90[peakNum][trophyType][challengeIndex].track;
-        cBERewardInterface_getTrackMedal(rewardIface, profileIndex, charId, track, kind);
-        return;
+        medal = cBERewardInterface_getTrackMedal(rewardIface, profileIndex, charId, track, kind);
     }
-    cBERewardInterface_getEarningsMedal(rewardIface, profileIndex, charId, peakNum);
+    else
+    {
+        medal = cBERewardInterface_getEarningsMedal(rewardIface, profileIndex, charId, peakNum);
+    }
+    return medal;
 }
 #endif
 

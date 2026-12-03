@@ -2373,8 +2373,6 @@ extern char gBucketMan;
 
 // Static initialisation of the unit's colour globals cfm_sav_Render_Halo_SUN_kSunColour_28..D_004FFAB0, the spline basis CatmullRom,
 // D_004FFB00/D_004FFB10 and the list gBucketMan (g++ __static_initialization_and_destruction_0).
-// The unit declares __sti__all_in_one_object_cpp returning void*; bind this definition by asm label.
-extern "C" void __sti__all_in_one_object_cpp_init(int initialize, int priority) __asm__("__sti__all_in_one_object_cpp");
 /**
  * Runs the railmodifier unit's static initialisation: builds its global vectors and matrices and the bucket manager.
  *
@@ -2385,7 +2383,7 @@ extern "C" void __sti__all_in_one_object_cpp_init(int initialize, int priority) 
  * @param initialize  nonzero for construction
  * @param priority  init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void __sti__all_in_one_object_cpp_init(int initialize, int priority)
+extern "C" void __sti__all_in_one_object_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&D_004FF740_v) sV4_FE10(1.0f, 1.0f, 1.0f, 0.5f);
@@ -6463,7 +6461,7 @@ void* cAnimDeltaNode::getNodeState()
 }
 #endif
 
-extern "C" void* __sti__all_in_one_object_cpp(int, int);
+extern "C" void __sti__all_in_one_object_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("object/railmodifier", func_00361E10__FPv);
@@ -6472,12 +6470,10 @@ INCLUDE_ASM("object/railmodifier", func_00361E10__FPv);
  * Runs this unit's static initialisation: __sti__all_in_one_object_cpp with initialize 1 and priority 0xFFFF.
  *
  * The argument is not used.
- *
- * @return __sti__all_in_one_object_cpp's result
  */
-void* func_00361E10(void* self)
+void func_00361E10(void* self)
 {
-    return __sti__all_in_one_object_cpp(1, 0xffff);
+    __sti__all_in_one_object_cpp(1, 0xffff);
 }
 #endif
 

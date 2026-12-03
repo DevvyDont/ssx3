@@ -263,7 +263,7 @@ struct cRiderAnimBase {
     void setupAnimation(int animMinParts) __asm__("cRiderAnimBase_setupAnimation");
     void playFromAnimID(int anim, int animid, float blend) __asm__("cRiderAnimBase_playFromAnimID");
     int playInto(cAnimSequencer* seq, cAnimSequence* node, int anim) __asm__("cRiderAnimBase_playInto");
-    void playBlendIn(void* sequencer, cAnimSequence* sequence, int anim) __asm__("cRiderAnimBase_playBlendIn");
+    int playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequence, int anim) __asm__("cRiderAnimBase_playBlendIn");
     int play(int anim, int flags, float blend) __asm__("cRiderAnimBase_play");
     tAnimBlendFrame getAIAnimFrame(int anim, int animid, float startFrameTime) __asm__("cRiderAnimBase_getAIAnimFrame");
 };

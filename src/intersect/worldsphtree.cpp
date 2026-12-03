@@ -4167,8 +4167,6 @@ extern sCorners_3400D8 gSphTreeAlignAxis_c __asm__("gSphTreeAlignAxis");
 
 // Static initialisation of the unit's vector globals cfm_sav_Render_Halo_SUN_kSunColour_27..D_004FF630 and the corner table gSphTreeAlignAxis
 // (g++ __static_initialization_and_destruction_0).
-// The unit declares func_003400D8 returning void*; bind this definition by asm label.
-extern "C" void func_003400D8_init(int initialize, int priority) __asm__("func_003400D8");
 /**
  * Constructs the unit's static constants: 56 colours and the eight unit-cube corners.
  *
@@ -4180,7 +4178,7 @@ extern "C" void func_003400D8_init(int initialize, int priority) __asm__("func_0
  * @param initialize  non-zero to construct
  * @param priority  the init priority; only 0xFFFF does anything
  */
-extern "C" void func_003400D8_init(int initialize, int priority)
+extern "C" void func_003400D8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&D_004FF2C0_v) sV4_3400D8(1.0f, 1.0f, 1.0f, 0.5f);
@@ -4581,7 +4579,7 @@ void nash_Cell::descend5(void* ctx)
 }
 #endif
 
-extern "C" void* func_003400D8(int, int);
+extern "C" void func_003400D8(int, int);
 
 //100%
 INCLUDE_ASM("intersect/worldsphtree", nash_Cell_descend6);
@@ -4637,12 +4635,10 @@ INCLUDE_ASM("intersect/worldsphtree", func_00341368__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the unit's static initialiser: func_003400D8(1, 0xFFFF).
- *
- * @return func_003400D8's result register (that function returns nothing)
  */
-void* func_00341368(void* self)
+void func_00341368(void* self)
 {
-    return func_003400D8(1, 0xffff);
+    func_003400D8(1, 0xffff);
 }
 #endif
 

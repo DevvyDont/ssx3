@@ -1614,8 +1614,6 @@ extern int D_004A5160;
 extern int D_004A5164;
 extern sSlot_18E8 D_004A5168, D_004A5170, D_004A5178, D_004A5180, D_004A5188, D_004A5190, D_004A5198, D_004A51A0, D_004A51A8, D_004A51B0, D_004A51B8, D_004A51C0, D_004A51C8, D_004A51D0;
 
-// PORT: the unit declares func_002718E8 as void*(int, int); it returns nothing.
-extern "C" void func_002718E8_impl(int initialize, int priority) __asm__("func_002718E8");
 /**
  * Runs the replay/replaycache unit's static initialisers: builds its 56 float4 constants and 14 two-word slots.
  *
@@ -1627,7 +1625,7 @@ extern "C" void func_002718E8_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  non-zero to construct (0 would destroy; nothing is done then)
  * @param priority  the initialisation priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_002718E8_impl(int initialize, int priority)
+extern "C" void func_002718E8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (cfm_sav_Render_Halo_SUN_kSunColour_17) sV4_18E8(1.0f, 1.0f, 1.0f, 0.5f);
@@ -1894,7 +1892,7 @@ void cReplayHighlight::reset()
 }
 #endif
 
-extern "C" void* func_002718E8(int, int);
+extern "C" void func_002718E8(int, int);
 
 //99.38%
 INCLUDE_ASM("replay/replaycache", func_002722C0__FPv);
@@ -1902,12 +1900,10 @@ INCLUDE_ASM("replay/replaycache", func_002722C0__FPv);
 /**
  * Runs the replay/replaycache unit's static initialisers: calls func_002718E8(1, 0xFFFF) (the unit's global
  * constructor).
- *
- * @return func_002718E8's (meaningless) result
  */
-void* func_002722C0(void* self)
+void func_002722C0(void* self)
 {
-    return func_002718E8(1, 0xffff);
+    func_002718E8(1, 0xffff);
 }
 #endif
 

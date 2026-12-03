@@ -1446,7 +1446,7 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
 }
 #endif
 
-extern "C" void* func_00242EB8(int, int);
+extern "C" void func_00242EB8(int, int);
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", func_00247E20__FPv);
@@ -1456,16 +1456,14 @@ INCLUDE_ASM("fe/festateloadhint", func_00247E20__FPv);
  *
  * It is entry +0x2C of the global constructor table __CTOR_LIST__; func_00247E40 is its destructor twin. The declared
  * parameter is not used.
- *
- * @return func_00242EB8()'s result
  */
-void* func_00247E20(void* self)
+void func_00247E20(void* self)
 {
-    return func_00242EB8(1, 0xffff);
+    func_00242EB8(1, 0xffff);
 }
 #endif
 
-extern "C" void* func_00242EB8(int, int);
+extern "C" void func_00242EB8(int, int);
 
 //100%
 INCLUDE_ASM("fe/festateloadhint", func_00247E40__FPv);
@@ -1474,12 +1472,10 @@ INCLUDE_ASM("fe/festateloadhint", func_00247E40__FPv);
  * Runs a static-destructor pass: calls func_00242EB8(0, 0xFFFF), destroying what func_00247E20 constructed.
  *
  * It is entry +0x10 of the global destructor table D_0043CEE4. The declared parameter is not used.
- *
- * @return func_00242EB8()'s result
  */
-void* func_00247E40(void* self)
+void func_00247E40(void* self)
 {
-    return func_00242EB8(0, 0xffff);
+    func_00242EB8(0, 0xffff);
 }
 #endif
 

@@ -1513,7 +1513,7 @@ online_Event* online::SetupUnlockEvent::clone() const
 }
 #endif
 
-extern "C" void* func_00267468(int, int);
+extern "C" void func_00267468(int, int);
 
 //100%
 INCLUDE_ASM("bx/bxstringctor", func_00269EA0__FPv);
@@ -1522,12 +1522,10 @@ INCLUDE_ASM("bx/bxstringctor", func_00269EA0__FPv);
  * Runs the unit's static constructor func_00267468 (initialize 1, priority 0xFFFF).
  *
  * The argument is not read.
- *
- * @return no meaningful value (func_00267468 returns nothing)
  */
-void* func_00269EA0(void* self)
+void func_00269EA0(void* self)
 {
-    return func_00267468(1, 0xffff);
+    func_00267468(1, 0xffff);
 }
 #endif
 

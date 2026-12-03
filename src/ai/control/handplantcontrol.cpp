@@ -7017,19 +7017,17 @@ bool cPlaybackMan::isRecord()
 }
 #endif
 
-extern "C" void* __sti__all_in_one_ai_cpp(int, int);
+extern "C" void __sti__all_in_one_ai_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("ai/control/handplantcontrol", func_001448B8__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the unit's static initialisers: __sti__all_in_one_ai_cpp(1, 0xFFFF).
- *
- * @return __sti__all_in_one_ai_cpp's result
  */
-void* func_001448B8(void* self)
+void func_001448B8(void* self)
 {
-    return __sti__all_in_one_ai_cpp(1, 0xffff);
+    __sti__all_in_one_ai_cpp(1, 0xffff);
 }
 #endif
 

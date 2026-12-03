@@ -2163,15 +2163,17 @@ void SNDMEMI_init(struct SNDMEMSTATE *heap, int heapSize) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDMEMI_restore);
 #ifdef SKIP_ASM
-extern void SNDMEM_gethighwater();
+extern int SNDMEM_gethighwater();
 
 /**
  * Releases the sound system's memory (forwards to SNDMEM_gethighwater).
  *
- * Called by SNDSYS_restore during shutdown; the result passes through in $v0 although it is declared void.
+ * Called by SNDSYS_restore during shutdown, which returns the result.
+ *
+ * @return SNDMEM_gethighwater's result
  */
-void SNDMEMI_restore(void) {
-    SNDMEM_gethighwater();
+int SNDMEMI_restore(void) {
+    return SNDMEM_gethighwater();
 }
 #endif
 
@@ -3499,21 +3501,21 @@ int SNDSTRMI_queue_76E8(int streamHandle, int holdTime, int source, int offsetOr
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_create);
 #ifdef SKIP_ASM
-extern void SNDSTRMI_create(int, int, int, int, int, int, int);
+extern int SNDSTRMI_create(int, int, int, int, int, int, int);
 /**
  * Creates a stream that reads its own file queue (SNDSTRMI_create with no tap stream).
  *
- * The handle passes through in $v0 although the declaration is void; its caller, pathxSND_openPlayer (sound/bankmonitor),
- * declares it returning int and stores the handle.
+ * pathxSND_openPlayer (sound/bankmonitor) stores the handle.
  *
  * @param playOpts  the play options
  * @param maxRequests  maximum queued requests
  * @param maxChunks  maximum packet-player chunks
  * @param mem  the stream's memory
  * @param memSize  its size
+ * @return the stream handle
  */
-void SNDSTRM_create(int playOpts, int maxRequests, int maxChunks, int mem, int memSize) {
-    SNDSTRMI_create(playOpts, maxRequests, maxChunks, mem, memSize, 0, 0);
+int SNDSTRM_create(int playOpts, int maxRequests, int maxChunks, int mem, int memSize) {
+    return SNDSTRMI_create(playOpts, maxRequests, maxChunks, mem, memSize, 0, 0);
 }
 #endif
 
@@ -3568,20 +3570,21 @@ int SNDSTRM_destroy_7838(int streamHandle) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_queuefile);
 #ifdef SKIP_ASM
-extern void SNDSTRMI_queue(int, int, int, int, int);
+extern int SNDSTRMI_queue(int, int, int, int, int);
 
 /**
  * Queues a file on a stream (SNDSTRMI_queue with queue type 0).
  *
- * The request handle passes through in $v0 although the declaration is void. Nothing in the code calls it.
+ * Nothing in the code calls it.
  *
  * @param streamHandle  the stream
  * @param holdTime  hold before playing (ms, -1 until released)
  * @param fileName  the file name
  * @param offset  the start offset in the file
+ * @return the request handle
  */
-void SNDSTRM_queuefile(int streamHandle, int holdTime, int fileName, int offset) {
-    SNDSTRMI_queue(streamHandle, holdTime, fileName, offset, 0);
+int SNDSTRM_queuefile(int streamHandle, int holdTime, int fileName, int offset) {
+    return SNDSTRMI_queue(streamHandle, holdTime, fileName, offset, 0);
 }
 #endif
 
@@ -3878,54 +3881,53 @@ int SNDSTRM_modifyhold(int requestHandle, int holdTime) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_queueFileRequest);
 #ifdef SKIP_ASM
-extern void SNDSTRMI_queue(int, int, int, int, int);
+extern int SNDSTRMI_queue(int, int, int, int, int);
 
 /**
  * Queues an existing file-queue request on a stream (SNDSTRMI_queue with queue type 2).
  *
- * The request handle passes through in $v0 although the declaration is void. The movie player's audio object uses it
- * with a hold time of -1.
+ * The movie player's audio object uses it with a hold time of -1.
  *
  * @param streamHandle  the stream
  * @param holdTime  hold before playing (ms, -1 until released)
  * @param fileRequest  the file STREAM request to play
+ * @return the request handle
  */
-void SNDSTRM_queueFileRequest(int streamHandle, int holdTime, int fileRequest) {
-    SNDSTRMI_queue(streamHandle, holdTime, 0, fileRequest, 2);
+int SNDSTRM_queueFileRequest(int streamHandle, int holdTime, int fileRequest) {
+    return SNDSTRMI_queue(streamHandle, holdTime, 0, fileRequest, 2);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_queueMemory);
 #ifdef SKIP_ASM
-extern void SNDSTRMI_queue(int, int, int, int, int);
+extern int SNDSTRMI_queue(int, int, int, int, int);
 
 /**
  * Queues a block of memory on a stream (SNDSTRMI_queue with queue type 1).
  *
- * Passes buffer + offset as the block. The request handle passes through in $v0 although the declaration is void. Used
- * by the game's bank monitor.
+ * Passes buffer + offset as the block. Used by the game's bank monitor.
  *
  * @param streamHandle  the stream
  * @param holdTime  hold before playing (ms, -1 until released)
  * @param buffer  the stream data in memory
  * @param offset  byte offset into it
+ * @return the request handle
  */
-void SNDSTRM_queueMemory(int streamHandle, int holdTime, int buffer, int offset) {
-    SNDSTRMI_queue(streamHandle, holdTime, buffer + offset, 0, 1);
+int SNDSTRM_queueMemory(int streamHandle, int holdTime, int buffer, int offset) {
+    return SNDSTRMI_queue(streamHandle, holdTime, buffer + offset, 0, 1);
 }
 #endif
 
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_createFromFileStream);
 #ifdef SKIP_ASM
-extern void SNDSTRMI_create(int, int, int, int, int, int, int);
+extern int SNDSTRMI_create(int, int, int, int, int, int, int);
 
 /**
  * Creates a stream that reads from an existing file STREAM (SNDSTRMI_create with fromtap set).
  *
- * The handle passes through in $v0 although the declaration is void. The movie player's audio object creates its stream
- * with it (1 request, 0x1E chunks).
+ * The movie player's audio object creates its stream with it (1 request, 0x1E chunks).
  *
  * @param streamHandle  the file STREAM to read from
  * @param playOpts  the play options
@@ -3933,9 +3935,10 @@ extern void SNDSTRMI_create(int, int, int, int, int, int, int);
  * @param maxChunks  maximum packet-player chunks
  * @param mem  the stream's memory
  * @param memSize  its size
+ * @return the stream handle
  */
-void SNDSTRM_createFromFileStream(int streamHandle, int playOpts, int maxRequests, int maxChunks, int mem, int memSize) {
-    SNDSTRMI_create(playOpts, maxRequests, maxChunks, mem, memSize, streamHandle, 1);
+int SNDSTRM_createFromFileStream(int streamHandle, int playOpts, int maxRequests, int maxChunks, int mem, int memSize) {
+    return SNDSTRMI_create(playOpts, maxRequests, maxChunks, mem, memSize, streamHandle, 1);
 }
 #endif
 
@@ -3975,7 +3978,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_fadeVolume);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern void SNDSTRMI_create(int, int, int, int, int, int, int);
+extern int SNDSTRMI_create(int, int, int, int, int, int, int);
 
 
 
@@ -13871,21 +13874,21 @@ int SNDPLATFORM_playtimbre(struct SNDIPATCHHEADER *patchHeader, int base, int id
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_download);
 #ifdef SKIP_ASM
-extern void SNDDRV_queueUpload(int, int, int, int, int);
+extern int SNDDRV_queueUpload(int, int, int, int, int);
 
 /**
  * Queues an upload of sample data to sound memory with priority 10 (SNDDRV_queueUpload) and returns its handle.
  *
- * SNDbankadd uploads banks with it (play location 0x100 or 8), polling the handle with SNDPLATFORM_downloadcomplete. Declared void,
- * but SNDDRV_queueUpload's handle passes through.
+ * SNDbankadd uploads banks with it (play location 0x100 or 8), polling the handle with SNDPLATFORM_downloadcomplete.
  *
  * @param playLoc  the play location (render kind)
  * @param srcAddr  the source in main memory
  * @param dstAddr  the destination in sound memory
  * @param byteCount  the size in bytes
+ * @return the upload handle
  */
-void SNDPLATFORM_download(int playLoc, int srcAddr, int dstAddr, int byteCount) {
-    SNDDRV_queueUpload(playLoc, srcAddr, dstAddr, byteCount, 10);
+int SNDPLATFORM_download(int playLoc, int srcAddr, int dstAddr, int byteCount) {
+    return SNDDRV_queueUpload(playLoc, srcAddr, dstAddr, byteCount, 10);
 }
 #endif
 

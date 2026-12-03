@@ -3025,7 +3025,6 @@ static inline void Pair_C8D8(sPair_C8D8* p)
     p->a = 0;
 }
 
-extern "C" void func_0030C8D8_impl(int init, int prio) __asm__("func_0030C8D8");
 
 /**
  * Builds wscriptman.cpp's static constants (this unit's g++ static initialisation routine).
@@ -3041,7 +3040,7 @@ extern "C" void func_0030C8D8_impl(int init, int prio) __asm__("func_0030C8D8");
  * @param prio  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
  */
 // Static initialisation of the colour tables and colour keys.
-extern "C" void func_0030C8D8_impl(int init, int prio)
+extern "C" void func_0030C8D8(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY && init) {
         cfm_sav_Render_Halo_SUN_kSunColour_24.a = 1.0f;
@@ -4004,7 +4003,7 @@ int cWScriptMission::isMission()
 }
 #endif
 
-extern "C" void* func_0030C8D8(int, int);
+extern "C" void func_0030C8D8(int, int);
 
 //100%
 INCLUDE_ASM("wscript/wscriptman", cWScriptMission_isScopeLocal);
@@ -4027,12 +4026,10 @@ INCLUDE_ASM("wscript/wscriptman", func_0030D498__FPv);
  * Runs this unit's static constructors: calls func_0030C8D8 with (1, DEFAULT_INIT_PRIORITY).
  *
  * Listed in the global constructor table (word at 0x0043CEAC).
- *
- * @return func_0030C8D8's result
  */
-void* func_0030D498(void* self)
+void func_0030D498(void* self)
 {
-    return func_0030C8D8(1, DEFAULT_INIT_PRIORITY);
+    func_0030C8D8(1, DEFAULT_INIT_PRIORITY);
 }
 #endif
 

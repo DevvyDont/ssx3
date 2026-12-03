@@ -99,7 +99,7 @@ struct cSpeechInstance {
     int CanTakeSpeech() __asm__("cSpeechInstance_CanTakeSpeech");
     void Purge() __asm__("cSpeechInstance_Purge");
     void AddBank(const char* bankPath, const char* shortName, void* headerData) __asm__("cSpeechInstance_AddBank");
-    void IsPlaying() __asm__("cSpeechInstance_IsPlaying");
+    bool IsPlaying() __asm__("cSpeechInstance_IsPlaying");
     void SetHoldTime(int holdValue) __asm__("cSpeechInstance_SetHoldTime");
 
     // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).

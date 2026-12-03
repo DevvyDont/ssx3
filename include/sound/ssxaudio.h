@@ -833,7 +833,7 @@ struct cSSXAudio : cController {
     void StartLoadingLoop() __asm__("cSSXAudio_StartLoadingLoop");
     void StopLoadingLoop(float fadeTime) __asm__("cSSXAudio_StopLoadingLoop");
     void RestartMusicAfterMap() __asm__("cSSXAudio_RestartMusicAfterMap");
-    void* StopSong() __asm__("cSSXAudio_StopSong__FPv");
+    void StopSong() __asm__("cSSXAudio_StopSong__FPv");
     void PlayCharSelSong() __asm__("cSSXAudio_PlayCharSelSong");
     int GetTrickPowerLevel(int which, int* pitchScale, int* volumeScale) __asm__("cSSXAudio_GetTrickPowerLevel");
     void StopRiderLoops() __asm__("cSSXAudio_StopRiderLoops");
@@ -844,7 +844,8 @@ struct cSSXAudio : cController {
     bool IsPASpeechOn() __asm__("cSSXAudio_IsPASpeechOn");
     bool IsArcadeSpeechOn() __asm__("cSSXAudio_IsArcadeSpeechOn");
     int GetSpeechLanguage() __asm__("cSSXAudio_GetSpeechLanguage");
-    void GetRiderSpeechBit() __asm__("cSSXAudio_GetRiderSpeechBit");
+    static int GetCharacterSpeechBit(unsigned int idx, int flag) __asm__("cSSXAudio_GetCharacterSpeechBit");
+    static int GetRiderSpeechBit(cRider* rider) __asm__("cSSXAudio_GetRiderSpeechBit");
     int GetGruntCharacter(cRider* obj) __asm__("cSSXAudio_GetGruntCharacter");
     void LoadGruntBanks() __asm__("cSSXAudio_LoadGruntBanks");
     void UnloadGruntBanks() __asm__("cSSXAudio_UnloadGruntBanks");
@@ -857,8 +858,8 @@ struct cSSXAudio : cController {
     void SpeakBump(cRider* rider, int play) __asm__("cSSXAudio_SpeakBump");
     bool StopCharacterSpeech(int id) __asm__("cSSXAudio_StopCharacterSpeech");
     bool IsCharacterSpeaking(int id) __asm__("cSSXAudio_IsCharacterSpeaking");
-    void SpeakScriptEventType0(cRider* rider, void* obj) __asm__("cSSXAudio_SpeakScriptEventType0");
-    void SpeakScriptEventType1(cRider* rider, void* obj) __asm__("cSSXAudio_SpeakScriptEventType1");
+    void SpeakScriptEventType0(cRider* rider, cRider* subject) __asm__("cSSXAudio_SpeakScriptEventType0");
+    void SpeakScriptEventType1(cRider* rider, cRider* subject) __asm__("cSSXAudio_SpeakScriptEventType1");
     int SpeakPlaceCallback(cMonitorInstance* obj) __asm__("cSSXAudio_SpeakPlaceCallback");
     void SpeakPlace(cRider* rider) __asm__("cSSXAudio_SpeakPlace");
     void SpeakOffBalance(cRider* rider) __asm__("cSSXAudio_SpeakOffBalance");
@@ -869,7 +870,7 @@ struct cSSXAudio : cController {
     bool HandleRiderSpeechMessage(int msg, cRider* rider) __asm__("cSSXAudio_HandleRiderSpeechMessage");
     bool HandleSubjectSpeechEvent(int type, int rider, int otherRider) __asm__("cSSXAudio_HandleSubjectSpeechEvent");
     int GetLocationSpeechBit(int location, int subLocation) __asm__("cSSXAudio_GetLocationSpeechBit");
-    void GetRiderSubjectBit(void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
+    int GetRiderSubjectBit(cRider* rider) __asm__("cSSXAudio_GetRiderSubjectBit");
     int GetSubjectCharacterBit(unsigned int idx, int flag) __asm__("cSSXAudio_GetSubjectCharacterBit");
     int GetLocationPeakBit(unsigned int x) __asm__("cSSXAudio_GetLocationPeakBit");
     int GetRiderPlaceBit(cRider* obj) __asm__("cSSXAudio_GetRiderPlaceBit");

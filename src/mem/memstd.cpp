@@ -2217,8 +2217,6 @@ struct sV4_3B58 {
 
 extern char cfm_sav_Render_Halo_SUN_kSunColour_13[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_13[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_13[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_13[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_13[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_13[], D_004D2598[], D_004D25A8[], D_004D25B8[], D_004D25C8[], D_004D25D8[], D_004D25E8[], D_004D25F8[], D_004D2608[], D_004D2618[], D_004D2628[], D_004D2638[], D_004D2648[], D_004D2658[], D_004D2668[], D_004D2678[], D_004D2688[], D_004D2698[], D_004D26A8[], D_004D26B8[], D_004D26C8[], D_004D26D8[], D_004D26E8[], D_004D26F8[], D_004D2708[], D_004D2718[], D_004D2728[], D_004D2738[], D_004D2748[], D_004D2758[], D_004D2768[], D_004D2778[], D_004D2788[], D_004D2798[], D_004D27A8[], D_004D27B8[], D_004D27C8[], D_004D27D8[], D_004D27E8[], D_004D27F8[], D_004D2808[], D_004D2818[], D_004D2828[], D_004D2838[], D_004D2848[], D_004D2858[], D_004D2868[], D_004D2878[], D_004D2888[], D_004D2898[], D_004D28A8[];
 
-// PORT: the unit declares func_00253B58 as void*(int, int); it returns nothing.
-extern "C" void func_00253B58_impl(int initialize, int priority) __asm__("func_00253B58");
 /**
  * Static initialiser of the movie player's unit: when @p initialize is set and @p priority is 0xFFFF, constructs 56
  * four-float constants (cfm_sav_Render_Halo_SUN_kSunColour_13..D_004D28A8, colour-like values between 0 and 1).
@@ -2228,7 +2226,7 @@ extern "C" void func_00253B58_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  nonzero to construct (0 would be destruction, which has nothing to do)
  * @param priority  init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_00253B58_impl(int initialize, int priority)
+extern "C" void func_00253B58(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (cfm_sav_Render_Halo_SUN_kSunColour_13) sV4_3B58(1.0f, 1.0f, 1.0f, 0.5f);
@@ -2291,19 +2289,17 @@ extern "C" void func_00253B58_impl(int initialize, int priority)
 }
 #endif
 
-extern "C" void* func_00253B58(int, int);
+extern "C" void func_00253B58(int, int);
 
 //99.38%
 INCLUDE_ASM("mem/memstd", func_00254330__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the movie player unit's static initialisation: func_00253B58(1, 0xFFFF).
- *
- * @return whatever func_00253B58 left in the return register
  */
-void* func_00254330(void* self)
+void func_00254330(void* self)
 {
-    return func_00253B58(1, 0xffff);
+    func_00253B58(1, 0xffff);
 }
 #endif
 
@@ -2767,8 +2763,6 @@ struct sV4_4E60 {
 
 extern char cfm_sav_Render_Halo_SUN_kSunColour_14[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_14[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_14[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_14[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_14[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_14[], D_004D2918[], D_004D2928[], D_004D2938[], D_004D2948[], D_004D2958[], D_004D2968[], D_004D2978[], D_004D2988[], D_004D2998[], D_004D29A8[], D_004D29B8[], D_004D29C8[], D_004D29D8[], D_004D29E8[], D_004D29F8[], D_004D2A08[], D_004D2A18[], D_004D2A28[], D_004D2A38[], D_004D2A48[], D_004D2A58[], D_004D2A68[], D_004D2A78[], D_004D2A88[], D_004D2A98[], D_004D2AA8[], D_004D2AB8[], D_004D2AC8[], D_004D2AD8[], D_004D2AE8[], D_004D2AF8[], D_004D2B08[], D_004D2B18[], D_004D2B28[], D_004D2B38[], D_004D2B48[], D_004D2B58[], D_004D2B68[], D_004D2B78[], D_004D2B88[], D_004D2B98[], D_004D2BA8[], D_004D2BB8[], D_004D2BC8[], D_004D2BD8[], D_004D2BE8[], D_004D2BF8[], D_004D2C08[], D_004D2C18[], D_004D2C28[];
 
-// PORT: the unit declares func_00254E60 as void*(int, int); it returns nothing.
-extern "C" void func_00254E60_impl(int initialize, int priority) __asm__("func_00254E60");
 /**
  * Static initialiser of the video driver's unit: when @p initialize is set and @p priority is 0xFFFF, constructs the
  * same 56 four-float constants as func_00253B58, into cfm_sav_Render_Halo_SUN_kSunColour_14..D_004D2C28.
@@ -2778,7 +2772,7 @@ extern "C" void func_00254E60_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  nonzero to construct
  * @param priority  init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_00254E60_impl(int initialize, int priority)
+extern "C" void func_00254E60(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (cfm_sav_Render_Halo_SUN_kSunColour_14) sV4_4E60(1.0f, 1.0f, 1.0f, 0.5f);
@@ -2879,7 +2873,7 @@ void VIDEO_DRIVER_CompleteDraw(void* self)
 }
 #endif
 
-extern "C" void* func_00254E60(int, int);
+extern "C" void func_00254E60(int, int);
 
 //100%
 INCLUDE_ASM("mem/memstd", SSX_VD_PS2_SINGLE_BUFFERD_operator_new2);
@@ -3020,12 +3014,10 @@ INCLUDE_ASM("mem/memstd", func_002557C0__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the video driver unit's static initialisation: func_00254E60(1, 0xFFFF).
- *
- * @return whatever func_00254E60 left in the return register
  */
-void* func_002557C0(void* self)
+void func_002557C0(void* self)
 {
-    return func_00254E60(1, 0xffff);
+    func_00254E60(1, 0xffff);
 }
 #endif
 

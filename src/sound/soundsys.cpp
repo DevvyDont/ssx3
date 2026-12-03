@@ -6921,21 +6921,18 @@ int cSSXAudio::GetSpeechLanguage()
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetCharacterSpeechBit);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: the unit declares this as void(int, int); defined under an asm label with its real type
-extern "C" int cSSXAudio_GetCharacterSpeechBit_impl(unsigned int idx, int flag) __asm__("cSSXAudio_GetCharacterSpeechBit");
 /**
  * Returns the speech-filter bit of a character identity, or 0 for a cheat identity.
  *
  * With @p flag 0 the identities (eBECharacters) map to kCHAR_ELISE 0x1, kCHAR_MAC 0x2, kCHAR_MOBY 0x4, kCHAR_PSYMON
  * 0x8, kCHAR_KAORI 0x10, kCHAR_ZOE 0x20, kCHAR_NATE 0x40, kCHAR_VIGGO 0x80, kCHAR_GRIFF 0x100 and kCHAR_ALLEGRA 0x200
- * (cSSXAudio_LoadGruntBanks's grunt banks agree); other identities and a nonzero @p flag give 0. The unit declares it void(int,
- * int).
+ * (cSSXAudio_LoadGruntBanks's grunt banks agree); other identities and a nonzero @p flag give 0.
  *
  * @param idx  the character identity (cRider_getIdentity)
  * @param flag  the cheat identity (cRider_getCheatIdentity); nonzero gives 0
  * @return the character's bit, or 0
  */
-extern "C" int cSSXAudio_GetCharacterSpeechBit_impl(unsigned int idx, int flag)
+int cSSXAudio::GetCharacterSpeechBit(unsigned int idx, int flag)
 {
     if (flag == 0) {
         switch (idx) {
@@ -6960,18 +6957,19 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_GetRiderSpeechBit);
 #ifdef SKIP_ASM
 extern "C" int cRider_getIdentity(void*);
 extern "C" int cRider_getCheatIdentity(void*);
-extern "C" void cSSXAudio_GetCharacterSpeechBit(int, int);
 
 /**
- * Returns a rider's speech-filter bit: cSSXAudio_GetCharacterSpeechBit of its identity and cheat identity (declared void).
+ * Returns a rider's speech-filter bit: GetCharacterSpeechBit of its identity and cheat identity.
  *
- * Its argument is the rider (cRider), not the audio system: the character speech events pass the rider and use the
- * value left in v0.
+ * Its only argument is the rider; the character speech events pass it.
+ *
+ * @param rider  the rider
+ * @return the rider's speech bit, or 0 for a cheat identity
  */
-void cSSXAudio::GetRiderSpeechBit()
+int cSSXAudio::GetRiderSpeechBit(cRider* rider)
 {
-    int identity = cRider_getIdentity(this);
-    cSSXAudio_GetCharacterSpeechBit(identity, cRider_getCheatIdentity(this));
+    int identity = rider->getIdentity();
+    return GetCharacterSpeechBit(identity, rider->getCheatIdentity());
 }
 #endif
 
@@ -7207,8 +7205,6 @@ extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit as void; it returns its tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
@@ -7246,7 +7242,7 @@ void cSSXAudio::SpeakBigAir(cRider* rider)
     if (pos2) return;
     cSpeechSys* snd = this;
     if (cSpeechSys_CanTakeSpeech(snd, 0) == 0) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
+    int speakerBit = GetRiderSpeechBit(rider);
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
     if (sel == kPEAKBIT_Peak1) {
@@ -7277,8 +7273,6 @@ extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit as void; it returns its tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern void (*SPCH_postRequestHook)(void*, int, int);
@@ -7306,7 +7300,7 @@ void cSSXAudio::SpeakCheer(cRider* rider, int alt)
     int chk = 0;
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
     if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
+    int speakerBit = GetRiderSpeechBit(rider);
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (alt != 0) {
         int sel = GetLocationPeakBit(*cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -7361,8 +7355,6 @@ extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit as void; it returns its tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
 // cSSXAudio_GetFocusRider returns a rider pointer here (the unit declares it int).
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
@@ -7391,7 +7383,7 @@ void cSSXAudio::SpeakWipeout(cRider* rider)
     if (rider->isComputer() != 0 || rider->mIsLocal == 0) chk = 1;
     if (chk && cSSXAudio_GetFocusRider_p(this, -1) != rider) return;
     if (cSpeechSys_CanTakeSpeech((char*)static_cast<cSpeechSys*>(this), 0) == 0) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
+    int speakerBit = GetRiderSpeechBit(rider);
     int mode;
     if (IsAtHub() != 0 || IsFreeride() != 0) {
         mode = 1;
@@ -7443,9 +7435,6 @@ int cSpeechSys_AddRequest_f(void* self, int a, int b, cRider* rider, int d, floa
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
 extern "C" cGame* cAudioInterface_getGame();
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit/cSSXAudio_GetRiderSubjectBit as void; they return their tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
-int cSSXAudio_GetRiderSubjectBit_i(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 unsigned cSSXAudio_GetRiderRelation_0560(void* self, void* a, void* b) __asm__("cSSXAudio_GetRiderRelation");
 extern "C" void fSinCos(float* s, float* c, float angle);
@@ -7512,9 +7501,9 @@ void cSSXAudio::SpeakOvertake(cRider* passer, cRider* passed)
     if (!(closingSpeed > 670.55999755859375f)) return;
     if (!(closingSpeed < 1788.159912109375f)) return;
     int mode = 1;
-    int rA = cSSXAudio_GetRiderSpeechBit_i(passer);
-    int passedBit = cSSXAudio_GetRiderSubjectBit_i(this, passed);
-    int rB = cSSXAudio_GetRiderSpeechBit_i(passed);
+    int rA = GetRiderSpeechBit(passer);
+    int passedBit = GetRiderSubjectBit(passed);
+    int rB = GetRiderSpeechBit(passed);
     if (closingSpeed >= 1341.1199951171875f) mode = 2;
     unsigned sel = cSSXAudio_GetRiderRelation_0560(this, passer, passed);
     if (sel == 2) {
@@ -7549,8 +7538,6 @@ extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
 extern "C" void cSSXAudio_PlayGrunt(cSSXAudio* self, cRider* rider, int a, int b);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit as void; it returns its tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -7600,8 +7587,8 @@ void cSSXAudio::SpeakRiderHit(cRider* attacker, cRider* victim, int isBump, int 
     int okB = cSSXAudio_CameraInRange(this, victim->getPosition(), cSSXAudio_speechCameraRange) >= 0;
     int okA = cSSXAudio_CameraInRange(this, attacker->getPosition(), cSSXAudio_speechCameraRange) >= 0;
     if (!okB && !okA) return;
-    int rA = cSSXAudio_GetRiderSpeechBit_i(attacker);
-    int rB = cSSXAudio_GetRiderSpeechBit_i(victim);
+    int rA = GetRiderSpeechBit(attacker);
+    int rB = GetRiderSpeechBit(victim);
     if (isHardHit != 0) return;
     if (isBump != 0) return;
     int sel = GetRiderRelation(attacker, victim);
@@ -7639,8 +7626,6 @@ extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, in
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cRider_getIdentity(void*);
 extern "C" void cSSXAudio_PlayGrunt(cSSXAudio* self, cRider* rider, int a, int b);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit as void; it returns its tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
 cRider* cSSXAudio_GetFocusRider_p(void* self, int which) __asm__("cSSXAudio_GetFocusRider");
 extern void (*SPCH_postRequestHook)(void*, int, int);
 extern float cSSXAudio_speechCameraRange;
@@ -7675,7 +7660,7 @@ void cSSXAudio::SpeakBump(cRider* rider, int play)
     if (play == 0) return;
     int ok = rider->mIsHuman != 0 && rider->mIsLocal != 0;
     if (!ok) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
+    int speakerBit = GetRiderSpeechBit(rider);
     if (cSpeechSys_AddRequest(snd, 0, 8311, rider, cRider_getIdentity(rider), 0, 0, zero) == 0) return;
     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8311), 1, speakerBit);
 }
@@ -7759,9 +7744,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakScriptEventType0);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit/cSSXAudio_GetRiderSubjectBit as void; they return their tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
-int cSSXAudio_GetRiderSubjectBit_i(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 // PORT: SPCH_postRequestHook is called with 5 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_5)(void*, int, int, int, int) __asm__("SPCH_postRequestHook");
 extern float cSSXAudio_speechCameraRange;
@@ -7772,26 +7754,27 @@ void cSSXAudio_SpeakScriptEventType0_impl(cSSXAudio* self, cRider* rider, void* 
 /**
  * Requests speech line 8403 for a rider, about another rider (script speech event type 0).
  *
- * Needs the Character volume on and no replay; @p rider defaults to the cAI's rider 1 and @p obj to rider 0. The rider
- * must be within 30 units of a camera (position from getPosition). When the request is queued on speech
- * instance 0 (cSpeechSys_AddRequest), the speech hook SPCH_postRequestHook gets its packed id, 3 arguments, the rider's speech bit
- * (cSSXAudio_GetRiderSpeechBit), @p obj's character bit (cSSXAudio_GetRiderSubjectBit) and 4. cSSXAudio_HandleSubjectSpeechEvent and cSSXAudio_PlayPendingDJLine call it.
+ * Needs the Character volume on and no replay; @p rider defaults to the cAI's rider 1 and @p subject to rider 0. The
+ * rider must be within 30 units of a camera (position from getPosition). When the request is queued on speech instance
+ * 0 (cSpeechSys_AddRequest), the speech hook SPCH_postRequestHook gets its packed id, 3 arguments, the rider's speech
+ * bit (cSSXAudio_GetRiderSpeechBit), @p subject's character bit (cSSXAudio_GetRiderSubjectBit) and 4.
+ * cSSXAudio_HandleSubjectSpeechEvent and cSSXAudio_PlayPendingDJLine call it.
  *
  * @param rider  the speaking rider, or 0 for rider 1
- * @param obj  the rider spoken about, or 0 for rider 0
+ * @param subject  the rider spoken about, or 0 for rider 0
  */
-void cSSXAudio::SpeakScriptEventType0(cRider* rider, void* obj)
+void cSSXAudio::SpeakScriptEventType0(cRider* rider, cRider* subject)
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (rider == 0) rider = ((cAI*)cAudioInterface_getAI())->Riders[1];
-    if (obj == 0) obj = ((cAI*)cAudioInterface_getAI())->Riders[0];
+    if (subject == 0) subject = ((cAI*)cAudioInterface_getAI())->Riders[0];
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8403, rider, cRider_getIdentity(rider), 0, 0,
             0.0f) == 0) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
-    int subjectBit = cSSXAudio_GetRiderSubjectBit_i(this, obj);
+    int speakerBit = GetRiderSpeechBit(rider);
+    int subjectBit = GetRiderSubjectBit(subject);
     SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8403), 3, speakerBit, subjectBit, 4);
 }
 #endif
@@ -7802,8 +7785,7 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakScriptEventType1);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern "C" int cSSXAudio_CameraInRange(void* self, t4Vector* pos, float radius);
-// PORT: the unit defines cSSXAudio_GetRiderSpeechBit/cSSXAudio_GetRiderSubjectBit as void; they return their tail call's result.
-int cSSXAudio_GetRiderSpeechBit_i(void* self) __asm__("cSSXAudio_GetRiderSpeechBit");
+// cSSXAudio_SpeakPAResult calls cSSXAudio::GetRiderSubjectBit by this C name.
 int cSSXAudio_GetRiderSubjectBit_i(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 // PORT: SPCH_postRequestHook is called with 4 args here (the unit's later declaration has 3).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -7816,21 +7798,22 @@ void cSSXAudio_SpeakScriptEventType1_impl(cSSXAudio* self, cRider* rider, void* 
  * Requests speech line 8404 for a rider, about another rider (script speech event type 1).
  *
  * Needs the Character volume on, no replay and @p rider within 30 units of a camera. When the request is queued on
- * speech instance 0 (cSpeechSys_AddRequest), the speech hook SPCH_postRequestHook gets its packed id, the rider's speech bit
- * (cSSXAudio_GetRiderSpeechBit) and @p obj's character bit (cSSXAudio_GetRiderSubjectBit). cSSXAudio_HandleSubjectSpeechEvent calls it.
+ * speech instance 0 (cSpeechSys_AddRequest), the speech hook SPCH_postRequestHook gets its packed id, the rider's
+ * speech bit (cSSXAudio_GetRiderSpeechBit) and @p subject's character bit (cSSXAudio_GetRiderSubjectBit).
+ * cSSXAudio_HandleSubjectSpeechEvent calls it.
  *
  * @param rider  the speaking rider
- * @param obj  the rider spoken about
+ * @param subject  the rider spoken about
  */
-void cSSXAudio::SpeakScriptEventType1(cRider* rider, void* obj)
+void cSSXAudio::SpeakScriptEventType1(cRider* rider, cRider* subject)
 {
     if (IsCharacterSpeechOn() == 0) return;
     if (cSSXAudio_ReplayMode(this) != 0) return;
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8404, rider, cRider_getIdentity(rider), 0, 0,
             0.0f) == 0) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
-    int subjectBit = cSSXAudio_GetRiderSubjectBit_i(this, obj);
+    int speakerBit = GetRiderSpeechBit(rider);
+    int subjectBit = GetRiderSubjectBit(subject);
     SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8404), 2, speakerBit, subjectBit);
 }
 #endif
@@ -7891,7 +7874,7 @@ void cSSXAudio::SpeakPlace(cRider* rider)
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (cSpeechSys_AddRequest(static_cast<cSpeechSys*>(this), 0, 8377, rider, cRider_getIdentity(rider), 0, 0,
             0.0f) == 0) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
+    int speakerBit = GetRiderSpeechBit(rider);
     int k = GetRiderPlaceBit(rider);
     cBE_getInterface_Fv(cBE_getBE(), 0);
     int placeMode;
@@ -7937,7 +7920,7 @@ void cSSXAudio::SpeakOffBalance(cRider* rider)
     if (cSpeechSys_CanTakeSpeech(bm, 0) == 0) return;
     if (cSSXAudio_CameraInRange(this, rider->getPosition(), cSSXAudio_speechCameraRange) < 0) return;
     if (cSpeechSys_AddRequest(bm, 0, 8376, rider, cRider_getIdentity(rider), 0, 0, 0.0f) == 0) return;
-    int speakerBit = cSSXAudio_GetRiderSpeechBit_i(rider);
+    int speakerBit = GetRiderSpeechBit(rider);
     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8376), 1, speakerBit);
 }
 #endif
@@ -7951,8 +7934,6 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-// cSSXAudio_GetCharacterSpeechBit returns a value (the unit's earlier declaration says void).
-int cSSXAudio_GetCharacterSpeechBit_r(int a, int b) __asm__("cSSXAudio_GetCharacterSpeechBit");
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern void (*SPCH_postRequestHook)(void*, int, int);
 
@@ -7973,7 +7954,7 @@ void cSSXAudio::SpeakCharacterSelect(int identity)
             cBE_getInterface_Fv(cBE_getBE(), 0);
             if (cBENewRaceInterface_newRace.cGamePath != 0) {
                 if (cSpeechSys_AddRequest(bm, 0, 8380, 0, identity, 0, 1, 0.0f) != 0) {
-                    int speakerBit = cSSXAudio_GetCharacterSpeechBit_r(identity, 0);
+                    int speakerBit = GetCharacterSpeechBit(identity, 0);
                     SPCH_postRequestHook(SPCH_makeKey(1, 0, 8380), 1, speakerBit);
                 }
             }
@@ -7989,8 +7970,6 @@ INCLUDE_ASM("sound/soundsys", cSSXAudio_SpeakCustomize);
 extern "C" bool cSSXAudio_IsCharacterSpeechOn(void* self);
 extern "C" int cSpeechSys_CanTakeSpeech(void* self, int i);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
-// cSSXAudio_GetCharacterSpeechBit returns a value (the unit's earlier declaration says void).
-int cSSXAudio_GetCharacterSpeechBit_r(int a, int b) __asm__("cSSXAudio_GetCharacterSpeechBit");
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 extern void (*SPCH_postRequestHook)(void*, int, int);
 
@@ -8009,7 +7988,7 @@ void cSSXAudio::SpeakCustomize(int identity)
         cSpeechSys* bm = this;
         if (cSpeechSys_CanTakeSpeech(bm, 0) != 0) {
             if (cSpeechSys_AddRequest(bm, 0, 8381, 0, identity, 0, 1, 0.0f) != 0) {
-                int speakerBit = cSSXAudio_GetCharacterSpeechBit_r(identity, 0);
+                int speakerBit = GetCharacterSpeechBit(identity, 0);
                 SPCH_postRequestHook(SPCH_makeKey(1, 0, 8381), 1, speakerBit);
             }
         }
@@ -8255,19 +8234,16 @@ int cSSXAudio::GetLocationSpeechBit(int location, int subLocation)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_GetRiderSubjectBit);
 #ifdef SKIP_ASM
-extern "C" int cRider_getIdentity(void*);
-extern "C" int cRider_getCheatIdentity(void*);
-extern "C" void cSSXAudio_GetSubjectCharacterBit(void* self, int a, int b);
-
 /**
- * Returns the speech character bit of a rider: cSSXAudio_GetSubjectCharacterBit of its identity and cheat identity (declared void).
+ * Returns the speech character bit of a rider spoken about: GetSubjectCharacterBit of its identity and cheat identity.
  *
- * @param obj  the rider (cRider)
+ * @param rider  the rider
+ * @return the rider's character bit, or 0x1000 for a cheat identity
  */
-void cSSXAudio::GetRiderSubjectBit(void* obj)
+int cSSXAudio::GetRiderSubjectBit(cRider* rider)
 {
-    int identity = cRider_getIdentity(obj);
-    cSSXAudio_GetSubjectCharacterBit(this, identity, cRider_getCheatIdentity(obj));
+    int identity = rider->getIdentity();
+    return GetSubjectCharacterBit(identity, rider->getCheatIdentity());
 }
 #endif
 
@@ -8538,8 +8514,6 @@ extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
-// cSSXAudio_GetRiderSubjectBit returns its tail call's value (the unit defines it as void).
-int cSSXAudio_GetRiderSubjectBit_r(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -8561,7 +8535,7 @@ void cSSXAudio::SpeakDJLine8394()
     if (IsDJSpeechOn() != 0) {
         if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8394, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
-            int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
+            int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8394), 3, languageBit, riderBit, peakBit);
@@ -8910,8 +8884,6 @@ extern "C" bool cSSXAudio_IsDJSpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
-// cSSXAudio_GetRiderSubjectBit returns its tail call's value (the unit defines it as void).
-int cSSXAudio_GetRiderSubjectBit_r(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 extern "C" void* cAudioInterface_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
@@ -8933,7 +8905,7 @@ void cSSXAudio::SpeakDJWinner()
     if (IsDJSpeechOn() != 0) {
         if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8450, 0, 10, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
-            int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
+            int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             int peakBit = GetLocationPeakBit(
                     *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
             SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8450), 3, languageBit, riderBit, peakBit);
@@ -9337,8 +9309,6 @@ extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
-// cSSXAudio_GetRiderSubjectBit returns its tail call's value (the unit defines it as void).
-int cSSXAudio_GetRiderSubjectBit_r(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9355,7 +9325,7 @@ void cSSXAudio::SpeakPALine8385()
     if (IsPASpeechOn() != 0) {
         if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8385, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
-            int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
+            int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8385), 2, languageBit, riderBit);
         }
     }
@@ -9370,8 +9340,6 @@ extern "C" bool cSSXAudio_IsPASpeechOn(cSSXAudio* self);
 extern "C" int cSpeechSys_AddRequest(void* self, int a, int b, cRider* rider, int d, int e, int refresh, float f);
 extern "C" int cSSXAudio_GetSpeechLanguage(cSSXAudio* self);
 extern "C" void* cAudioInterface_getAI();
-// cSSXAudio_GetRiderSubjectBit returns its tail call's value (the unit defines it as void).
-int cSSXAudio_GetRiderSubjectBit_r(void* self, void* obj) __asm__("cSSXAudio_GetRiderSubjectBit");
 extern "C" void* SPCH_makeKey(int a, int b, int c);
 // 4-argument view of the SPCH_postRequestHook callback (the unit declares a 3-argument one).
 extern void (*SPCH_postRequestHook_4)(void*, int, int, int) __asm__("SPCH_postRequestHook");
@@ -9388,7 +9356,7 @@ void cSSXAudio::SpeakPALine8386()
     if (IsPASpeechOn() != 0) {
         if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8386, 0, 11, 0, 0, 0.0f) != 0) {
             int languageBit = GetSpeechLanguage();
-            int riderBit = cSSXAudio_GetRiderSubjectBit_r(this, ((cAI*)cAudioInterface_getAI())->Riders[0]);
+            int riderBit = GetRiderSubjectBit(((cAI*)cAudioInterface_getAI())->Riders[0]);
             SPCH_postRequestHook_4(SPCH_makeKey(1, 0, 8386), 2, languageBit, riderBit);
         }
     }
@@ -9516,7 +9484,7 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
         return true;
     }
     languageBit = GetSpeechLanguage();
-    riderBit = cSSXAudio_GetRiderSubjectBit_i(((char*)this), rider);
+    riderBit = GetRiderSubjectBit(rider);
     if (sel != 0) {
         placeBit = cSSXAudio_GetRiderPlaceBit(((char*)this), rider);
     } else {
@@ -9585,7 +9553,7 @@ void cSSXAudio::SpeakPARiderPlace(cRider* rider)
     }
     if (cSpeechSys_AddRequest((char*)static_cast<cSpeechSys*>(this), 0, 8389, 0, 11, 0, 0, 0.0f) == 0) return;
     int languageBit = GetSpeechLanguage();
-    int riderBit = cSSXAudio_GetRiderSubjectBit_i(this, rider);
+    int riderBit = GetRiderSubjectBit(rider);
     int placeBit = GetRiderPlaceBit(rider);
     SPCH_postRequestHook_5(SPCH_makeKey(1, 0, 8389), 3, languageBit, riderBit, placeBit);
 }

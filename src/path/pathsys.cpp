@@ -553,8 +553,6 @@ extern sV3x3_BAE8 D_004D3378;
 extern sSlot_BAE8 D_004A5158;
 
 // Static initialisation of the unit's colour globals (g++ __static_initialization_and_destruction_0).
-// The unit declares func_0026BAE8 returning void*; bind this definition by asm label.
-extern "C" void func_0026BAE8_init(int initialize, int priority) __asm__("func_0026BAE8");
 /**
  * Builds pathsys.cpp's static constants (this unit's g++ static initialisation routine).
  *
@@ -566,7 +564,7 @@ extern "C" void func_0026BAE8_init(int initialize, int priority) __asm__("func_0
  * @param initialize  nonzero to build the constants
  * @param priority  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
  */
-extern "C" void func_0026BAE8_init(int initialize, int priority)
+extern "C" void func_0026BAE8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_16) sV4_BAE8(1.0f, 1.0f, 1.0f, 0.5f);
@@ -713,7 +711,7 @@ void func_0026C418(void* self)
 }
 #endif
 
-extern "C" void* func_0026BAE8(int, int);
+extern "C" void func_0026BAE8(int, int);
 
 //100%
 INCLUDE_ASM("path/pathsys", cAIPath_getPathAttributes);
@@ -762,12 +760,10 @@ INCLUDE_ASM("path/pathsys", func_0026C438__FPv);
  * Runs this unit's static constructors: calls func_0026BAE8 with (1, 0xFFFF).
  *
  * Listed in the global constructor table (word at 0x0043CE7C).
- *
- * @return func_0026BAE8's result
  */
-void* func_0026C438(void* self)
+void func_0026C438(void* self)
 {
-    return func_0026BAE8(1, 0xffff);
+    func_0026BAE8(1, 0xffff);
 }
 #endif
 

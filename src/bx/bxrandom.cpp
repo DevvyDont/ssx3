@@ -95,7 +95,7 @@ float AIrangernd(float param_1, float param_2)
 }
 #endif
 
-extern "C" void* MEM_copy(void*, void*, int);
+extern "C" void MEM_copy(void*, const void*, int);
 
 //100%
 INCLUDE_ASM("bx/bxrandom", AIgetseed__FPv);
@@ -118,17 +118,15 @@ INCLUDE_ASM("bx/bxrandom", AIsetseed__FPv);
  * Restores the AI random generator's state saved by AIgetseed__FPv.
  *
  * MEM_copy of 0x18 bytes from @p self (the saved state, not an object) into AIrandom.
- *
- * @return MEM_copy's result
  */
-void* AIsetseed(void* self)
+void AIsetseed(void* self)
 {
-    return MEM_copy((void*)AIrandom, self, 0x18);
+    MEM_copy((void*)AIrandom, self, 0x18);
 }
 #endif
 
 extern void* InitSeed[];
-extern "C" void* MEM_copy(void*, void*, int);
+extern "C" void MEM_copy(void*, const void*, int);
 
 //100%
 INCLUDE_ASM("bx/bxrandom", cRandom_init__FPv);
@@ -137,12 +135,10 @@ INCLUDE_ASM("bx/bxrandom", cRandom_init__FPv);
  * Resets a random generator's six-word state to the fixed default state InitSeed (MEM_copy of 0x18 bytes).
  *
  * Static initialisation runs it on BXrandom, AIrandom and GMrandom.
- *
- * @return MEM_copy's result (@p self)
  */
-void* cRandom_init(void* self)
+void cRandom_init(void* self)
 {
-    return MEM_copy(self, (void*)InitSeed, 0x18);
+    MEM_copy(self, (void*)InitSeed, 0x18);
 }
 #endif
 

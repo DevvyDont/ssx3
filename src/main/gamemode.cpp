@@ -476,15 +476,14 @@ extern cGameModeHandler* cGameModeMan_aHandler[];
 /**
  * Asks the current game-mode handler (aHandler[iCurrModeHandler], slot 9) for a rider's score in one heat.
  *
- * Declared void here, but the handler's result is left in $v0 (On Tour returns unsigned int).
- *
  * @param iRider  the rider index (On Tour iRider)
  * @param iHeat  the heat (On Tour iHeat)
+ * @return the handler's score
  */
-void cGameModeMan::getHeatScore(int iRider, int iHeat)
+unsigned int cGameModeMan::getHeatScore(int iRider, int iHeat)
 {
     cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
-    obj->getHeatScore(iRider, iHeat);
+    return obj->getHeatScore(iRider, iHeat);
 }
 #endif
 

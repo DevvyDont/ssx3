@@ -3324,7 +3324,7 @@ extern "C" void descend(nash_Cell* node, CameraCollisionCallback* ctx)
 }
 #endif
 
-extern "C" void* func_00175A20(int, int);
+extern "C" void func_00175A20(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00176A28__FPv);
@@ -3333,16 +3333,14 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00176A28__FPv);
  * Runs this unit's static constructors: calls func_00175A20 with (1, 0xFFFF).
  *
  * Listed in the global constructor table (word at 0x0043CE48).
- *
- * @return func_00175A20's result
  */
-void* func_00176A28(void* self)
+void func_00176A28(void* self)
 {
-    return func_00175A20(1, 0xffff);
+    func_00175A20(1, 0xffff);
 }
 #endif
 
-extern "C" void* func_00175A20(int, int);
+extern "C" void func_00175A20(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00176A48__FPv);
@@ -3351,12 +3349,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00176A48__FPv);
  * Runs this unit's static destructors: calls func_00175A20 with (0, 0xFFFF), which destroys gCamTriggerMan.
  *
  * Listed in the global destructor table (word at 0x0043CEE8).
- *
- * @return func_00175A20's result
  */
-void* func_00176A48(void* self)
+void func_00176A48(void* self)
 {
-    return func_00175A20(0, 0xffff);
+    func_00175A20(0, 0xffff);
 }
 #endif
 
@@ -4042,8 +4038,6 @@ extern sColor_177650 D_004C5BE0;
 extern sColor_177650 D_004C5BF0;
 extern sColor_177650 D_004C5C00;
 
-// The unit declares func_00177650 later as returning void*; bind this body by asm label.
-extern "C" void func_00177650_impl(int initialize, int priority) __asm__("func_00177650");
 
 /**
  * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
@@ -4055,7 +4049,7 @@ extern "C" void func_00177650_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  1 to construct; 0 does nothing
  * @param priority  the init priority; only 0xFFFF is handled
  */
-extern "C" void func_00177650_impl(int initialize, int priority)
+extern "C" void func_00177650(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_7) sColor_177650(1.0f, 1.0f, 1.0f, 0.5f);
@@ -4118,7 +4112,7 @@ extern "C" void func_00177650_impl(int initialize, int priority)
 }
 #endif
 
-extern "C" void* func_00177650(int, int);
+extern "C" void func_00177650(int, int);
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00177E28);
@@ -4138,12 +4132,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00177E30__FPv);
  * Runs this unit's static constructors: calls func_00177650 with (1, 0xFFFF).
  *
  * Listed in the global constructor table (word at 0x0043CE4C).
- *
- * @return func_00177650's result
  */
-void* func_00177E30(void* self)
+void func_00177E30(void* self)
 {
-    return func_00177650(1, 0xffff);
+    func_00177650(1, 0xffff);
 }
 #endif
 
@@ -4864,8 +4856,6 @@ extern sColor_178F58 D_004C5F60;
 extern sColor_178F58 D_004C5F70;
 extern sColor_178F58 D_004C5F80;
 
-// The unit declares func_00178F58 later as returning void*; bind this body by asm label.
-extern "C" void func_00178F58_impl(int initialize, int priority) __asm__("func_00178F58");
 
 /**
  * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
@@ -4877,7 +4867,7 @@ extern "C" void func_00178F58_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  1 to construct; 0 does nothing
  * @param priority  the init priority; only 0xFFFF is handled
  */
-extern "C" void func_00178F58_impl(int initialize, int priority)
+extern "C" void func_00178F58(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_8) sColor_178F58(1.0f, 1.0f, 1.0f, 0.5f);
@@ -4940,7 +4930,7 @@ extern "C" void func_00178F58_impl(int initialize, int priority)
 }
 #endif
 
-extern "C" void* func_00178F58(int, int);
+extern "C" void func_00178F58(int, int);
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179730);
@@ -4960,12 +4950,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179738__FPv);
  * Runs this unit's static constructors: calls func_00178F58 with (1, 0xFFFF).
  *
  * Listed in the global constructor table (word at 0x0043CE50).
- *
- * @return func_00178F58's result
  */
-void* func_00179738(void* self)
+void func_00179738(void* self)
 {
-    return func_00178F58(1, 0xffff);
+    func_00178F58(1, 0xffff);
 }
 #endif
 
@@ -5055,8 +5043,6 @@ extern sColor_179798 D_004C62E0;
 extern sColor_179798 D_004C62F0;
 extern sColor_179798 D_004C6300;
 
-// The unit declares func_00179798 later as returning void*; bind this body by asm label.
-extern "C" void func_00179798_impl(int initialize, int priority) __asm__("func_00179798");
 
 /**
  * Runs the static constructors of this unit's globals (g++'s static initialization; there is nothing to destroy).
@@ -5069,7 +5055,7 @@ extern "C" void func_00179798_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  1 to construct; 0 does nothing
  * @param priority  the init priority; only 0xFFFF is handled
  */
-extern "C" void func_00179798_impl(int initialize, int priority)
+extern "C" void func_00179798(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_9) sColor_179798(1.0f, 1.0f, 1.0f, 0.5f);
@@ -5133,7 +5119,7 @@ extern "C" void func_00179798_impl(int initialize, int priority)
 }
 #endif
 
-extern "C" void* func_00179798(int, int);
+extern "C" void func_00179798(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179FA8__FPv);
@@ -5142,12 +5128,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", func_00179FA8__FPv);
  * Runs this unit's static constructors: calls func_00179798 with (1, 0xFFFF).
  *
  * Listed in the global constructor table (word at 0x0043CE54).
- *
- * @return func_00179798's result
  */
-void* func_00179FA8(void* self)
+void func_00179FA8(void* self)
 {
-    return func_00179798(1, 0xffff);
+    func_00179798(1, 0xffff);
 }
 #endif
 

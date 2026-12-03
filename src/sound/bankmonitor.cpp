@@ -1632,8 +1632,7 @@ extern "C" void pathxSND_setPreload(unsigned int idx, int preloadData, int prelo
 INCLUDE_ASM("sound/bankmonitor", pathxSND_play);
 #ifdef SKIP_ASM
 extern "C" int pathxSND_findBank(int a, int b);
-// PORT: the unit defines pathxSND_getTimeMs as void; its body returns __fixunssfsi's result.
-unsigned int pathxSND_getTimeMs_r(void) __asm__("pathxSND_getTimeMs");
+extern "C" unsigned int pathxSND_getTimeMs(void);
 extern "C" int pathxSND_setVolume(int idx, int v);
 extern "C" void SNDSYS_entercritical(void);
 extern "C" void SNDSYS_leavecritical(void);
@@ -1693,7 +1692,7 @@ extern "C" int pathxSND_play(int idx, int holdTime, int fileName, unsigned int k
         SNDSYS_entercritical();
         playHandle = SNDBANK_play(bankHandle, player->mPatch, &player->mPlayOpts);
         SNDSYS_leavecritical();
-        pathxSND_banks[bankRecord].mLastPlayTime = pathxSND_getTimeMs_r();
+        pathxSND_banks[bankRecord].mLastPlayTime = pathxSND_getTimeMs();
         player->mHandle = bankHandle;
         player->mRequests[0].mHandle = playHandle;
         player->mRequests[0].mLength = requestLength;
@@ -2215,18 +2214,19 @@ extern "C" int pathxSND_getStatus(int idx, int* elapsedOut, int* remainingOut)
 INCLUDE_ASM("sound/bankmonitor", pathxSND_getTimeMs);
 #ifdef SKIP_ASM
 extern "C" int TIMER_gettick();
-extern "C" void fptoui(float);
+extern "C" unsigned int fptoui(float);
 extern int TIMERhz[];
 
 /**
- * Returns the current time in ms: TIMER_gettick() / TIMERhz[0] * 1000, converted to unsigned int.
+ * Returns the current time in ms: TIMER_gettick() / TIMERhz[0] * 1000, converted to unsigned int (fptoui).
  *
- * Declared void, but the __fixunssfsi result (fptoui) is returned in v0; callers use it (pathxSND_play stamps
- * bank play times with it, and the Pathfinder library).
+ * pathxSND_play stamps bank play times with it, and the Pathfinder library reads it.
+ *
+ * @return the time in ms
  */
-extern "C" void pathxSND_getTimeMs(void)
+extern "C" unsigned int pathxSND_getTimeMs(void)
 {
-    fptoui((float)TIMER_gettick() / (float)TIMERhz[0] * 1000.0f);
+    return fptoui((float)TIMER_gettick() / (float)TIMERhz[0] * 1000.0f);
 }
 #endif
 
@@ -3252,14 +3252,13 @@ extern "C" int cSpeechInstance_PlayEvent_impl(cSpeechInstance* self, sBmArgs_04D
 INCLUDE_ASM("sound/bankmonitor", cSpeechInstance_IsPlaying);
 #ifdef SKIP_ASM
 /**
- * Calls cStreamSys cStreamSys_STREAM_Playing on the speech instance's stream (mStreamId); the result is not returned in
- * C.
+ * Returns whether the speech instance's stream (mStreamId) is playing (cStreamSys_STREAM_Playing).
  *
- * cSpeechSys_IsPlaying uses the value left in v0.
+ * @return true while the stream plays
  */
-void cSpeechInstance::IsPlaying()
+bool cSpeechInstance::IsPlaying()
 {
-    cSpeechSys_instance->STREAM_Playing(mStreamId);
+    return cSpeechSys_instance->STREAM_Playing(mStreamId);
 }
 #endif
 //100%
@@ -3769,19 +3768,19 @@ void cSpeechSys::PurgeInstance(int i)
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_IsPlaying);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int cSpeechInstance_IsPlaying_11E8(void* self) __asm__("cSpeechInstance_IsPlaying");
 
 /**
- * Returns cStreamSys cStreamSys_STREAM_Playing for speech instance i's stream (through cSpeechInstance_IsPlaying), or 0 without an instance.
+ * Returns cStreamSys cStreamSys_STREAM_Playing for speech instance i's stream (through cSpeechInstance_IsPlaying), or 0
+ * without an instance.
  *
  * @param i  the instance index
  * @return the stream query's result, or 0
  */
 int cSpeechSys::IsPlaying(int i)
 {
-    void* instance = mSpeechInstance[i];
+    cSpeechInstance* instance = mSpeechInstance[i];
     if (instance != 0) {
-        return cSpeechInstance_IsPlaying_11E8(instance);
+        return instance->IsPlaying();
     }
     return 0;
 }

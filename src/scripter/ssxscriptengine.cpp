@@ -815,59 +815,49 @@ void cSSXScriptEngine::ResetNISListAll()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListScriptCategory);
 #ifdef SKIP_ASM
-extern "C" void tNISList_GetScriptCategory(tNISList* r, int a);
-
 /**
  * Looks up the script category of one entry of a NIS list (tNISList_GetScriptCategory).
  *
- * On Tour returns the category; this declaration is void, so the result is only left in the return register
- * (callers use the _r / _int aliases).
- *
  * @param i  NIS list (eNISList)
  * @param listIndex  entry in the list
+ * @return the entry's script category
  */
-void cSSXScriptEngine::GetNISListScriptCategory(int i, int listIndex)
+int cSSXScriptEngine::GetNISListScriptCategory(int i, int listIndex)
 {
-    tNISList_GetScriptCategory(&mpNISLists[i], listIndex);
+    return mpNISLists[i].GetScriptCategory(listIndex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListVideoCategory);
 #ifdef SKIP_ASM
-extern "C" void tNISList_GetVideoCategory(tNISList* list, int listIndex);
-
 /**
  * Looks up the video category of entry @p listIndex of NIS list @p nisList: tNISList_GetVideoCategory on mpNISLists[@p
  * nisList].
  *
- * The C declares no return value; tNISList_GetVideoCategory's answer is left in the return register.
- *
  * @param nisList  the NIS list (0 main, 1 auxiliary transition)
  * @param listIndex  the entry index
+ * @return the entry's video category
  */
-void cSSXScriptEngine::GetNISListVideoCategory(int nisList, int listIndex)
+int cSSXScriptEngine::GetNISListVideoCategory(int nisList, int listIndex)
 {
-    tNISList_GetVideoCategory(&mpNISLists[nisList], listIndex);
+    return mpNISLists[nisList].GetVideoCategory(listIndex);
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListScriptIndex);
 #ifdef SKIP_ASM
-extern "C" void tNISList_GetScriptIndex(tNISList* list, int listIndex);
-
 /**
  * Looks up the script index of entry @p listIndex of NIS list @p nisList: tNISList_GetScriptIndex on mpNISLists[@p
  * nisList].
  *
- * The C declares no return value; tNISList_GetScriptIndex's answer is left in the return register.
- *
  * @param nisList  the NIS list (0 main, 1 auxiliary transition)
  * @param listIndex  the entry index
+ * @return the entry's script index
  */
-void cSSXScriptEngine::GetNISListScriptIndex(int nisList, int listIndex)
+int cSSXScriptEngine::GetNISListScriptIndex(int nisList, int listIndex)
 {
-    tNISList_GetScriptIndex(&mpNISLists[nisList], listIndex);
+    return mpNISLists[nisList].GetScriptIndex(listIndex);
 }
 #endif
 
@@ -875,35 +865,31 @@ void cSSXScriptEngine::GetNISListScriptIndex(int nisList, int listIndex)
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListState);
 #ifdef SKIP_ASM
 extern "C" void cSSXScriptEngine_UpdateLoad(cSSXScriptEngine*);
-extern "C" void tNISList_GetState(void*);
-
 /**
  * Polls the pending loads, then queries a NIS list's state (tNISList_GetState).
  *
- * On Tour returns the state; this declaration is void.
- *
  * @param i  NIS list (eNISList)
+ * @return the list's state (eNISListState)
  */
-void cSSXScriptEngine::GetNISListState(int i)
+int cSSXScriptEngine::GetNISListState(int i)
 {
     UpdateLoad();
-    tNISList_GetState(&mpNISLists[i]);
+    return mpNISLists[i].GetState();
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListPlayState);
 #ifdef SKIP_ASM
-extern "C" void tNISList_GetPlayState(void*);
-
 /**
- * Queries a NIS list's play state (tNISList_GetPlayState); On Tour returns it, this declaration is void.
+ * Queries a NIS list's play state (tNISList_GetPlayState).
  *
  * @param i  NIS list (eNISList)
+ * @return the list's play state (eNISListStatePlay)
  */
-void cSSXScriptEngine::GetNISListPlayState(int i)
+int cSSXScriptEngine::GetNISListPlayState(int i)
 {
-    tNISList_GetPlayState(&mpNISLists[i]);
+    return mpNISLists[i].GetPlayState();
 }
 #endif
 

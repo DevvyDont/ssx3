@@ -700,11 +700,11 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
         __asm__("cSSXScriptEngine_SkipNISListScripts");
     void ResetNISList(int i) __asm__("cSSXScriptEngine_ResetNISList");
     void ResetNISListAll() __asm__("cSSXScriptEngine_ResetNISListAll");
-    void GetNISListScriptCategory(int i, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptCategory");
-    void GetNISListVideoCategory(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListVideoCategory");
-    void GetNISListScriptIndex(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptIndex");
-    void GetNISListState(int i) __asm__("cSSXScriptEngine_GetNISListState");
-    void GetNISListPlayState(int i) __asm__("cSSXScriptEngine_GetNISListPlayState");
+    int GetNISListScriptCategory(int i, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptCategory");
+    int GetNISListVideoCategory(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListVideoCategory");
+    int GetNISListScriptIndex(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptIndex");
+    int GetNISListState(int i) __asm__("cSSXScriptEngine_GetNISListState");
+    int GetNISListPlayState(int i) __asm__("cSSXScriptEngine_GetNISListPlayState");
     void GetNISListLength(int i) __asm__("cSSXScriptEngine_GetNISListLength");
     void IsNISListNextScriptReady(int nisList) __asm__("cSSXScriptEngine_IsNISListNextScriptReady");
     int IsActiveNISInTransition() __asm__("cSSXScriptEngine_IsActiveNISInTransition");

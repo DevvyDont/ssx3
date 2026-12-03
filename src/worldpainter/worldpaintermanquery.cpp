@@ -176,8 +176,6 @@ extern sColor_2C0B70 D_004D4988;
 extern sColor_2C0B70 D_004D4998;
 extern sColor_2C0B70 D_004D49A8;
 
-// The unit declares func_002C0B70 later as returning void*; bind this body by asm label.
-extern "C" void func_002C0B70_impl(int initialize, int priority) __asm__("func_002C0B70");
 
 /**
  * Runs the static constructors of the world-painter query unit (g++'s static initialisation and destruction function).
@@ -190,7 +188,7 @@ extern "C" void func_002C0B70_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  nonzero for the construction pass
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_002C0B70_impl(int initialize, int priority)
+extern "C" void func_002C0B70(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_19) sColor_2C0B70(1.0f, 1.0f, 1.0f, 0.5f);
@@ -1188,7 +1186,7 @@ const float& tWPInGameData_Danger::PointRate() const
 }
 #endif
 
-extern "C" void* func_002C0B70(int, int);
+extern "C" void func_002C0B70(int, int);
 
 //99.38%
 INCLUDE_ASM("worldpainter/worldpaintermanquery", func_002C1688__FPv);
@@ -1196,12 +1194,10 @@ INCLUDE_ASM("worldpainter/worldpaintermanquery", func_002C1688__FPv);
 /**
  * Runs the world-painter query unit's static constructors: func_002C0B70(1, 0xFFFF). It is entry 23 of the static
  * constructor table __CTOR_LIST__.
- *
- * @return func_002C0B70's return register (it returns nothing)
  */
-void* func_002C1688(void* self)
+void func_002C1688(void* self)
 {
-    return func_002C0B70(1, 0xffff);
+    func_002C0B70(1, 0xffff);
 }
 #endif
 

@@ -1494,8 +1494,6 @@ struct sV4_5DE8 {
 } __attribute__((aligned(16)));
 
 extern char cfm_sav_Render_Halo_SUN_kSunColour_11[], cfm_sav_Render_Halo_SUN_LENS0_kLens0Colour_11[], cfm_sav_Render_Halo_SUN_LENS1_kLens1Colour_11[], cfm_sav_Render_Halo_SUN_LENS2_kLens2Colour_11[], cfm_sav_Render_Halo_SUN_LENS3_kLens3Colour_11[], cfm_sav_Render_Halo_SUN_LENS4_kLens4Colour_11[], D_004C8D78[], D_004C8D88[], D_004C8D98[], D_004C8DA8[], D_004C8DB8[], D_004C8DC8[], D_004C8DD8[], D_004C8DE8[], D_004C8DF8[], D_004C8E08[], D_004C8E18[], D_004C8E28[], D_004C8E38[], D_004C8E48[], D_004C8E58[], D_004C8E68[], D_004C8E78[], D_004C8E88[], D_004C8E98[], D_004C8EA8[], D_004C8EB8[], D_004C8EC8[], D_004C8ED8[], D_004C8EE8[], D_004C8EF8[], D_004C8F08[], D_004C8F18[], D_004C8F28[], D_004C8F38[], D_004C8F48[], D_004C8F58[], D_004C8F68[], D_004C8F78[], D_004C8F88[], D_004C8F98[], D_004C8FA8[], D_004C8FB8[], D_004C8FC8[], D_004C8FD8[], D_004C8FE8[], D_004C8FF8[], D_004C9008[], D_004C9018[], D_004C9028[], D_004C9038[], D_004C9048[], D_004C9058[], D_004C9068[], D_004C9078[], D_004C9088[];
-// PORT: the unit declares func_00225DE8 as void*(int, int); it returns nothing.
-extern "C" void func_00225DE8_impl(int initialize, int priority) __asm__("func_00225DE8");
 /**
  * Constructs or destroys the unit's static objects: 56 colours and the Luno nil value luno_gLunoNil.
  *
@@ -1507,7 +1505,7 @@ extern "C" void func_00225DE8_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  non-zero to construct, 0 to destroy
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_00225DE8_impl(int initialize, int priority)
+extern "C" void func_00225DE8(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY) {
         if (initialize != 0) {
@@ -1713,35 +1711,31 @@ luno::cLunoTableEntry::~cLunoTableEntry()
 }
 #endif
 
-extern "C" void* func_00225DE8(int, int);
+extern "C" void func_00225DE8(int, int);
 
 //99.38%
 INCLUDE_ASM("luno/lunovm", func_002267F0__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the unit's static constructor: func_00225DE8(1, 0xFFFF).
- *
- * @return func_00225DE8's result register (that function returns nothing)
  */
-void* func_002267F0(void* self)
+void func_002267F0(void* self)
 {
-    return func_00225DE8(1, 0xffff);
+    func_00225DE8(1, 0xffff);
 }
 #endif
 
-extern "C" void* func_00225DE8(int, int);
+extern "C" void func_00225DE8(int, int);
 
 //99.38%
 INCLUDE_ASM("luno/lunovm", func_00226810__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the unit's static destructor: func_00225DE8(0, 0xFFFF), which destroys luno_gLunoNil.
- *
- * @return func_00225DE8's result register (that function returns nothing)
  */
-void* func_00226810(void* self)
+void func_00226810(void* self)
 {
-    return func_00225DE8(0, 0xffff);
+    func_00225DE8(0, 0xffff);
 }
 #endif
 

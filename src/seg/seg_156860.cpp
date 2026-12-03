@@ -2698,7 +2698,7 @@ extern "C" void GMsrand(unsigned int seed);
 extern "C" void THREAD_yieldticks(int);
 unsigned int AIrand();
 void AIgetseed(void* self);
-void* AIsetseed(void* self);
+void AIsetseed(void* self);
 
 extern char str_bebuffer[];
 extern char str_NA_R_F004[];

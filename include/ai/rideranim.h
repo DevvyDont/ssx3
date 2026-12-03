@@ -75,8 +75,10 @@ struct cRiderAnim : cRiderAnimBase {
     int onUpdateASYNC_CRUISE3(void *sequencer, int *sequence, float deltaTime)
         __asm__("cRiderAnim_onUpdateASYNC_CRUISE3");
     int onUpdateASYNC_CRUISE5(void* x, int* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_CRUISE5");
-    void onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaTime) __asm__("cRiderAnim_onUpdateASYNC_RAIL");
-    void onUpdateASYNC_BRAKE(void *sequencer, char *sequence, float dt) __asm__("cRiderAnim_onUpdateASYNC_BRAKE");
+    bool onUpdateASYNC_RAIL(void* sequencer, cAnimSequence* sequence, float deltaTime)
+        __asm__("cRiderAnim_onUpdateASYNC_RAIL");
+    bool onUpdateASYNC_BRAKE(void* sequencer, cAnimSequence* sequence, float dt)
+        __asm__("cRiderAnim_onUpdateASYNC_BRAKE");
     int onUpdateASYNC_UBERGRIND(void *sequencer, int *sequence, float deltaTime)
         __asm__("cRiderAnim_onUpdateASYNC_UBERGRIND");
     bool onUpdateASYNC_PREWIND(void* x, cAnimSequence* anim, float dt) __asm__("cRiderAnim_onUpdateASYNC_PREWIND");
@@ -93,6 +95,18 @@ struct cRiderAnim : cRiderAnimBase {
     int onExpireINTO_SPIN_CYC(void* sequencer, int* sequence) __asm__("cRiderAnim_onExpireINTO_SPIN_CYC");
     int onExpireBLENDTO_AIR(int sequencer, int sequence) __asm__("cRiderAnim_onExpireBLENDTO_AIR");
     int onExpireINTO_PRESS(int sequencer, int sequence) __asm__("cRiderAnim_onExpireINTO_PRESS");
+    int onExpireINTO_AIR(cAnimSequencer* sequencer, cAnimSequence* sequence) __asm__("cRiderAnim_onExpireINTO_AIR");
+    int onExpireINTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* sequence)
+        __asm__("cRiderAnim_onExpireINTO_CRUISE");
+    int onExpireBLENDTO_CRUISE(cAnimSequencer* sequencer, cAnimSequence* sequence)
+        __asm__("cRiderAnim_onExpireBLENDTO_CRUISE");
+    int onExpireBLENDTO_RAIL(cAnimSequencer* sequencer, cAnimSequence* sequence)
+        __asm__("cRiderAnim_onExpireBLENDTO_RAIL");
+    int onExpireINTO_FL_STAND(cAnimSequencer* sequencer, cAnimSequence* sequence)
+        __asm__("cRiderAnim_onExpireINTO_FL_STAND");
+    int onExpireINTO_RSFS(cAnimSequencer* sequencer, cAnimSequence* sequence) __asm__("cRiderAnim_onExpireINTO_RSFS");
+    int onExpireBLENDTO_GEAR_CYC(cAnimSequencer* sequencer, cAnimSequence* sequence)
+        __asm__("cRiderAnim_onExpireBLENDTO_GEAR_CYC");
     void triggerAnimSound(int soundId) __asm__("cRiderAnim_triggerAnimSound");
     void linkToRider(cRider* rider) __asm__("cRiderAnim_linkToRider");
     void linkToFERider(cFERider* feRider) __asm__("cRiderAnim_linkToFERider");

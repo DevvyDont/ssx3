@@ -2515,8 +2515,6 @@ extern int D_004A4FE8;
 extern int D_004A4FEC;
 extern sSlot_E8D8 D_004A4FF0, D_004A4FF8, D_004A5000, D_004A5008, D_004A5010, D_004A5018, D_004A5020, D_004A5028, D_004A5030, D_004A5038, D_004A5040, D_004A5048, D_004A5050, D_004A5058;
 
-// PORT: the unit declares __sti__visualeffectsmenu_cpp as void*(int, int); it returns nothing.
-extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio) __asm__("__sti__visualeffectsmenu_cpp");
 /**
  * Constructs or destroys the visual-effects debug menus' static objects (the g++ static initialisation and
  * destruction routine of visualeffectsmenu.cpp).
@@ -2530,7 +2528,7 @@ extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio) __asm__("_
  * @param init  nonzero to construct the static objects, 0 to destroy them
  * @param prio  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
  */
-extern "C" void __sti__visualeffectsmenu_cpp_impl(int init, int prio)
+extern "C" void __sti__visualeffectsmenu_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
@@ -3449,7 +3447,7 @@ void cPathArrowMenu::onLoseFocus()
 }
 #endif
 
-extern "C" void* __sti__visualeffectsmenu_cpp(int, int);
+extern "C" void __sti__visualeffectsmenu_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("main/debugmenu", func_002501A8__FPv);
@@ -3459,16 +3457,14 @@ INCLUDE_ASM("main/debugmenu", func_002501A8__FPv);
  *
  * It is entry +0x30 of the global constructor table __CTOR_LIST__ that __do_global_ctors (libgcc's __do_global_ctors) walks;
  * func_002501C8 is its destructor twin. The declared parameter is not used.
- *
- * @return __sti__visualeffectsmenu_cpp's result
  */
-void* func_002501A8(void* self)
+void func_002501A8(void* self)
 {
-    return __sti__visualeffectsmenu_cpp(1, 0xffff);
+    __sti__visualeffectsmenu_cpp(1, 0xffff);
 }
 #endif
 
-extern "C" void* __sti__visualeffectsmenu_cpp(int, int);
+extern "C" void __sti__visualeffectsmenu_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("main/debugmenu", func_002501C8__FPv);
@@ -3478,12 +3474,10 @@ INCLUDE_ASM("main/debugmenu", func_002501C8__FPv);
  *
  * It is entry +0x14 of the global destructor table D_0043CEE4; func_002501A8 is its constructor twin. The declared
  * parameter is not used.
- *
- * @return __sti__visualeffectsmenu_cpp's result
  */
-void* func_002501C8(void* self)
+void func_002501C8(void* self)
 {
-    return __sti__visualeffectsmenu_cpp(0, 0xffff);
+    __sti__visualeffectsmenu_cpp(0, 0xffff);
 }
 #endif
 
@@ -3778,8 +3772,6 @@ extern int D_004A5060;
 extern int D_004A5064;
 extern sSlot_0CB0 D_004A5068, D_004A5070, D_004A5078, D_004A5080, D_004A5088, D_004A5090, D_004A5098, D_004A50A0, D_004A50A8, D_004A50B0, D_004A50B8, D_004A50C0, D_004A50C8, D_004A50D0;
 
-// PORT: the unit declares __sti__aivisualeffectsmenu_cpp as void*(int, int); it returns nothing.
-extern "C" void __sti__aivisualeffectsmenu_cpp_impl(int init, int prio) __asm__("__sti__aivisualeffectsmenu_cpp");
 /**
  * Constructs or destroys the AI visual-effects debug menu's static objects (the g++ static initialisation and
  * destruction routine of aivisualeffectsmenu.cpp).
@@ -3792,7 +3784,7 @@ extern "C" void __sti__aivisualeffectsmenu_cpp_impl(int init, int prio) __asm__(
  * @param init  nonzero to construct the static objects, 0 to destroy them
  * @param prio  initialisation priority; nothing happens unless it is DEFAULT_INIT_PRIORITY
  */
-extern "C" void __sti__aivisualeffectsmenu_cpp_impl(int init, int prio)
+extern "C" void __sti__aivisualeffectsmenu_cpp(int init, int prio)
 {
     if (prio == DEFAULT_INIT_PRIORITY) {
         if (init != 0) {
@@ -3935,7 +3927,7 @@ extern "C" void cAIVisualEffectsMainMenu__cAIVisualEffectsMainMenu(cAIVisualEffe
 }
 #endif
 
-extern "C" void* __sti__aivisualeffectsmenu_cpp(int, int);
+extern "C" void __sti__aivisualeffectsmenu_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("main/debugmenu", func_00251690__FPv);
@@ -3945,16 +3937,14 @@ INCLUDE_ASM("main/debugmenu", func_00251690__FPv);
  *
  * It is entry +0x34 of the global constructor table __CTOR_LIST__; func_002516B0 is its destructor twin. The declared
  * parameter is not used.
- *
- * @return __sti__aivisualeffectsmenu_cpp's result
  */
-void* func_00251690(void* self)
+void func_00251690(void* self)
 {
-    return __sti__aivisualeffectsmenu_cpp(1, 0xffff);
+    __sti__aivisualeffectsmenu_cpp(1, 0xffff);
 }
 #endif
 
-extern "C" void* __sti__aivisualeffectsmenu_cpp(int, int);
+extern "C" void __sti__aivisualeffectsmenu_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("main/debugmenu", func_002516B0__FPv);
@@ -3964,12 +3954,10 @@ INCLUDE_ASM("main/debugmenu", func_002516B0__FPv);
  *
  * It is entry +0x18 of the global destructor table D_0043CEE4; func_00251690 is its constructor twin. The declared
  * parameter is not used.
- *
- * @return __sti__aivisualeffectsmenu_cpp's result
  */
-void* func_002516B0(void* self)
+void func_002516B0(void* self)
 {
-    return __sti__aivisualeffectsmenu_cpp(0, 0xffff);
+    __sti__aivisualeffectsmenu_cpp(0, 0xffff);
 }
 #endif
 

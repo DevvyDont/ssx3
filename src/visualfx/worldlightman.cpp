@@ -3188,7 +3188,7 @@ extern "C" void cAIVisualEffectsMan__cAIVisualEffectsMan(cAIVisualEffectsMan* se
 }
 #endif
 
-extern "C" void* func_002F6B88(int, int);
+extern "C" void func_002F6B88(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002F8370__FPv);
@@ -3197,16 +3197,14 @@ INCLUDE_ASM("visualfx/worldlightman", func_002F8370__FPv);
  * Runs this unit's static constructors: func_002F6B88(1, 0xFFFF).
  *
  * It is listed in the global constructor table (with func_002F9818__FPv and func_002FAE18__FPv).
- *
- * @return nothing useful (func_002F6B88 returns void)
  */
-void* func_002F8370(void* self)
+void func_002F8370(void* self)
 {
-    return func_002F6B88(1, 0xffff);
+    func_002F6B88(1, 0xffff);
 }
 #endif
 
-extern "C" void* func_002F6B88(int, int);
+extern "C" void func_002F6B88(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002F8390__FPv);
@@ -3215,12 +3213,10 @@ INCLUDE_ASM("visualfx/worldlightman", func_002F8390__FPv);
  * Runs this unit's static destructors: func_002F6B88(0, 0xFFFF).
  *
  * It is listed in the global destructor table.
- *
- * @return nothing useful (func_002F6B88 returns void)
  */
-void* func_002F8390(void* self)
+void func_002F8390(void* self)
 {
-    return func_002F6B88(0, 0xffff);
+    func_002F6B88(0, 0xffff);
 }
 #endif
 
@@ -4019,8 +4015,6 @@ extern sColor_2F9040 D_004FAFE0;
 extern sColor_2F9040 D_004FAFF0;
 extern sColor_2F9040 D_004FB000;
 
-// The unit declares func_002F9040 later as returning void*; bind this body by asm label.
-extern "C" void func_002F9040_impl(int initialize, int priority) __asm__("func_002F9040");
 
 /**
  * Runs the static constructors of a second copy of the visual-effects colour presets (cfm_sav_Render_Halo_SUN_kSunColour_22..D_004FB000).
@@ -4031,7 +4025,7 @@ extern "C" void func_002F9040_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  nonzero to construct; 0 does nothing
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_002F9040_impl(int initialize, int priority)
+extern "C" void func_002F9040(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_22) sColor_2F9040(1.0f, 1.0f, 1.0f, 0.5f);
@@ -4094,19 +4088,17 @@ extern "C" void func_002F9040_impl(int initialize, int priority)
 }
 #endif
 
-extern "C" void* func_002F9040(int, int);
+extern "C" void func_002F9040(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002F9818__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs func_002F9040(1, 0xFFFF): a global constructor listed in the constructor table.
- *
- * @return nothing useful (func_002F9040 returns void)
  */
-void* func_002F9818(void* self)
+void func_002F9818(void* self)
 {
-    return func_002F9040(1, 0xffff);
+    func_002F9040(1, 0xffff);
 }
 #endif
 
@@ -4904,8 +4896,6 @@ extern sColor_2FA640 D_004FB360;
 extern sColor_2FA640 D_004FB370;
 extern sColor_2FA640 D_004FB380;
 
-// The unit declares func_002FA640 later as returning void*; bind this body by asm label.
-extern "C" void func_002FA640_impl(int initialize, int priority) __asm__("func_002FA640");
 
 /**
  * Runs the static constructors of a third copy of the visual-effects colour presets (56 colours from cfm_sav_Render_Halo_SUN_kSunColour_23).
@@ -4916,7 +4906,7 @@ extern "C" void func_002FA640_impl(int initialize, int priority) __asm__("func_0
  * @param initialize  nonzero to construct; 0 does nothing
  * @param priority  the init priority; only DEFAULT_INIT_PRIORITY does anything
  */
-extern "C" void func_002FA640_impl(int initialize, int priority)
+extern "C" void func_002FA640(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_23) sColor_2FA640(1.0f, 1.0f, 1.0f, 0.5f);
@@ -4979,19 +4969,17 @@ extern "C" void func_002FA640_impl(int initialize, int priority)
 }
 #endif
 
-extern "C" void* func_002FA640(int, int);
+extern "C" void func_002FA640(int, int);
 
 //99.38%
 INCLUDE_ASM("visualfx/worldlightman", func_002FAE18__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs func_002FA640(1, 0xFFFF): a global constructor listed in the constructor table.
- *
- * @return nothing useful (func_002FA640 returns void)
  */
-void* func_002FAE18(void* self)
+void func_002FAE18(void* self)
 {
-    return func_002FA640(1, 0xffff);
+    func_002FA640(1, 0xffff);
 }
 #endif
 

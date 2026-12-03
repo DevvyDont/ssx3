@@ -12477,25 +12477,21 @@ void cFEStateNetConfig::showCardErrorPopup(int popupId, int cardError, int cardS
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetConfig_onNoConfigPopupEvent);
 #ifdef SKIP_ASM
-extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 /**
- * Handles the "no network configuration" popup (id 2115): passes every event to cFEStateNet_onPopupEvent.
+ * Handles the "no network configuration" popup (id 2115): passes every event to cFEStateNet::onPopupEvent.
  *
  * Its OK/back test leads to the same call as the other branch.
  *
  * @param popup  the popup state
  * @param event  popup event (kONSCREENPOPUPOPTION0 + chosen option, kONSCREENPOPUPPREV back, kONPOPUPDESTROY gone)
- * @return the value left by cFEStateNet_onPopupEvent, which returns nothing
  */
-int cFEStateNetConfig::onNoConfigPopupEvent(cUIState* popup, int event)
+void cFEStateNetConfig::onNoConfigPopupEvent(cUIState* popup, int event)
 {
-    int result;
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
-        result = cFEStateNet_onPopupEvent(this, popup, event);
+        cFEStateNet::onPopupEvent(popup, event);
     } else {
-        result = cFEStateNet_onPopupEvent(this, popup, event);
+        cFEStateNet::onPopupEvent(popup, event);
     }
-    return result;
 }
 #endif
 
@@ -22493,9 +22489,6 @@ int cFEStateNetQuickPlayPopup::onNetEvent(int netEvent, void* eventData)
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onPopupEvent);
 #ifdef SKIP_ASM
-extern "C" int cFEStateNetQuickPlayPopup_onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* self, cFEStateNetQuickPlayPopup* a1, int a2);
-extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
-
 /**
  * Hands a popup's event on the quick-match popup to cFEStateNetQuickPlayPopup_onTimeoutPopupEvent for popup id 0x82F, else to the cFEStateNet
  * handler.
@@ -22506,11 +22499,10 @@ extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 void cFEStateNetQuickPlayPopup::onPopupEvent(cUIState* popup, unsigned int Event)
 {
     cFEStateNetQuickPlayPopup* pPopup = (cFEStateNetQuickPlayPopup*)popup;
-    int result;
     if (pPopup->miMiscData == 2095) {
-        result = onTimeoutPopupEvent(pPopup, Event);
+        onTimeoutPopupEvent(pPopup, Event);
     } else {
-        result = cFEStateNet_onPopupEvent(this, pPopup, Event);
+        cFEStateNet::onPopupEvent(pPopup, Event);
     }
 }
 #endif
@@ -22521,7 +22513,6 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetQuickPlayPopup_onTimeoutPopupEvent);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setUnicodeStringByID(cUIText* self, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-extern "C" int cFEStateNet_onPopupEvent(void* self, void* a1, int a2);
 extern "C" void cFEStateNetQuickPlayPopup_showOptionsHint(cFEStateNetQuickPlayPopup* self, int show);
 extern "C" void cFEStateNetQuickPlayPopup_setOptionsLocked(cFEStateNetQuickPlayPopup* self, int a1);
 extern char str_kT_BTNOK[];
@@ -22532,26 +22523,23 @@ extern char str_kT_BTNOK[];
  *
  * On kONSCREENPOPUPOPTION0 or kONSCREENPOPUPPREV it clears mbSearching, hides mpTextSearching (slot 9 with 0), shows
  * the options hint again (cFEStateNetQuickPlayPopup_showOptionsHint with 1), relabels mpTextOK "kT_BTNOK" and unlocks the options (cFEStateNetQuickPlayPopup_setOptionsLocked
- * with 0). Every event is then passed to cFEStateNet_onPopupEvent.
+ * with 0). Every event is then passed to cFEStateNet::onPopupEvent.
  *
  * @param popup  the popup that sent the event
  * @param event  the popup event
- * @return cFEStateNet_onPopupEvent's result
  */
-int cFEStateNetQuickPlayPopup::onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* popup, int event)
+void cFEStateNetQuickPlayPopup::onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* popup, int event)
 {
-    int result;
     if (event == cUIState::kONSCREENPOPUPOPTION0 || event == cUIState::kONSCREENPOPUPPREV) {
         mbSearching = 0;
         ((cUIThing*)mpTextSearching)->setVisible(0);
         showOptionsHint(mbSearching ^ 1);
         mpTextOK->setUnicodeStringByID(GetHashValue32(str_kT_BTNOK));
         setOptionsLocked(0);
-        result = cFEStateNet_onPopupEvent(this, popup, event);
+        cFEStateNet::onPopupEvent(popup, event);
     } else {
-        result = cFEStateNet_onPopupEvent(this, popup, event);
+        cFEStateNet::onPopupEvent(popup, event);
     }
-    return result;
 }
 #endif
 

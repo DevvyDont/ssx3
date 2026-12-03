@@ -1000,7 +1000,6 @@ int cRiderAnimBase::playInto(cAnimSequencer* seq, cAnimSequence* node, int anim)
 INCLUDE_ASM("animation/rideranimbase", cRiderAnimBase_playBlendIn);
 #ifdef SKIP_ASM
 extern "C" void tEventFlags_clear1(void* self, int bit);
-extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
 
 /**
  * Clears event bit 63 of sequence @p sequence's event flags (+0xB0) and plays AI anim @p anim with the default blend-in.
@@ -1011,11 +1010,12 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
  * @param sequencer  the sequencer the sequence plays on (unused)
  * @param sequence  the sequence (cAnimSequence) that ended
  * @param anim  the AI anim to play
+ * @return the started AI anim (cRiderAnimBase_play's result)
  */
-void cRiderAnimBase::playBlendIn(void* sequencer, cAnimSequence* sequence, int anim)
+int cRiderAnimBase::playBlendIn(cAnimSequencer* sequencer, cAnimSequence* sequence, int anim)
 {
     tEventFlags_clear1(&sequence->Events, 0x3F);
-    cRiderAnimBase_play(this, anim, 0, -1.0f);
+    return play(anim, 0, -1.0f);
 }
 #endif
 

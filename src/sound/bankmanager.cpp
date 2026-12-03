@@ -679,7 +679,6 @@ extern "C" int cAudioInterface_isInGame(void);
 extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, int a3, int a4);
 extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
-extern "C" int cMusicSys_IsCurrentSongActive(void* monitor);
 extern "C" void cSSXAudio_SetDJSpeech(void* self, int on);
 // PORT: cMusicSys_SetActiveSongs takes the 64-bit bank mask as a second argument.
 extern "C" void cMusicSys_SetActiveSongs_BF78(void* monitor, int64_t mask) __asm__("cMusicSys_SetActiveSongs");
@@ -746,7 +745,7 @@ void cSSXAudio::SetRadioMode(int state)
         int st = cMusicSys_GetSongTag(static_cast<cMusicSys*>(this));
         if ((unsigned int)(st - kSONGTAG_Peak1) < 3)
             return;
-        if (cMusicSys_IsCurrentSongActive(static_cast<cMusicSys*>(this)) != 0 && st != kSONGTAG_CharSel)
+        if (static_cast<cMusicSys*>(this)->IsCurrentSongActive() != 0 && st != kSONGTAG_CharSel)
             return;
         PickRandomSong();
         StartLocationMusic(0, 0, kPEAKBIT_FromLocation, 0);
@@ -773,7 +772,6 @@ extern "C" int cAudioInterface_isInGame(void);
 extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, int a3, int a4);
 extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" int cMusicSys_GetSongTag(void* monitor);
-extern "C" int cMusicSys_IsCurrentSongActive(void* monitor);
 
 static inline void bmRestartC2D0(cSSXAudio* self)
 {
@@ -788,7 +786,7 @@ static inline void bmRestartC2D0(cSSXAudio* self)
     if ((unsigned int)(st - kSONGTAG_Peak1) < 3) {
         return;
     }
-    if (cMusicSys_IsCurrentSongActive(&mon) != 0 && st != kSONGTAG_CharSel) {
+    if (mon.IsCurrentSongActive() != 0 && st != kSONGTAG_CharSel) {
         return;
     }
     self->PickRandomSong();
@@ -2819,21 +2817,17 @@ void cSSXAudio::RestartMusicAfterMap()
 }
 #endif
 
-extern "C" void* cMusicSys_StopSong(void*);
-
 //100%
 INCLUDE_ASM("sound/bankmanager", cSSXAudio_StopSong__FPv);
 #ifdef SKIP_ASM
 /**
- * Stops the current song (cMusicSys_StopSong on the music system).
+ * Stops the current song (cMusicSys::StopSong on the music system).
  *
  * Called when the network-configuration screen closes.
- *
- * @return cMusicSys_StopSong's return value
  */
-void* cSSXAudio::StopSong()
+void cSSXAudio::StopSong()
 {
-    return cMusicSys_StopSong(static_cast<cMusicSys*>(this));
+    static_cast<cMusicSys*>(this)->StopSong();
 }
 #endif
 

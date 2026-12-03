@@ -186,17 +186,17 @@ int USTR_find_impl(const unsigned short *src, const unsigned short *target) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", USTR_compare);
 #ifdef SKIP_ASM
-extern void USTR_ncompare(int, int, int);
+int USTR_ncompare(const unsigned short *lhs, const unsigned short *rhs, int n);
 
 /**
- * Compares two UCS-2 strings: USTR_ncompare with no length limit (0x7FFFFFFF). Declared void, but its callers (e.g.
- * cMoviePlayer's file list) use the result left in the return register.
+ * Compares two UCS-2 strings: USTR_ncompare with no length limit (0x7FFFFFFF).
  *
  * @param lhs  the first string
  * @param rhs  the second string
+ * @return the difference of the first characters that differ, 0 when equal
  */
-void USTR_compare(int lhs, int rhs) {
-    USTR_ncompare(lhs, rhs, 0x7FFFFFFF);
+int USTR_compare(const unsigned short *lhs, const unsigned short *rhs) {
+    return USTR_ncompare(lhs, rhs, 0x7FFFFFFF);
 }
 #endif
 
@@ -205,7 +205,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", USTR_ncompare);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 /* UCS-2 strncmp. */
-int USTR_ncompare_impl(const unsigned short *a, const unsigned short *b, int n) __asm__("USTR_ncompare");
 /**
  * Compares up to @p n characters of two UCS-2 strings; returns the difference of the first pair that differs, 0 when
  * equal (stopping at the end of @p lhs).
@@ -215,7 +214,7 @@ int USTR_ncompare_impl(const unsigned short *a, const unsigned short *b, int n) 
  * @param n  the maximum number of characters
  * @return the difference, 0 when equal
  */
-int USTR_ncompare_impl(const unsigned short *lhs, const unsigned short *rhs, int n) {
+int USTR_ncompare(const unsigned short *lhs, const unsigned short *rhs, int n) {
     int i;
     int diff = 0;
     for (i = 0; i < n; i++, rhs++, lhs++) {

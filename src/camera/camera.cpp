@@ -6518,8 +6518,6 @@ extern int persistentPlayerChoiceType[2];
 
 extern "C" void InitCamShakeValuesTable(void);
 
-// The unit declares __sti__all_in_one_camera_cpp later as returning void*; bind this body by asm label.
-extern "C" void __sti__all_in_one_camera_cpp_impl(int initialize, int priority) __asm__("__sti__all_in_one_camera_cpp");
 
 /**
  * Constructs camera/camera.cpp's static constants (its static initializer).
@@ -6534,7 +6532,7 @@ extern "C" void __sti__all_in_one_camera_cpp_impl(int initialize, int priority) 
  * @param initialize  nonzero to construct (nothing is done for 0)
  * @param priority  the init priority; only 0xFFFF does anything
  */
-extern "C" void __sti__all_in_one_camera_cpp_impl(int initialize, int priority)
+extern "C" void __sti__all_in_one_camera_cpp(int initialize, int priority)
 {
     if (priority == DEFAULT_INIT_PRIORITY && initialize != 0) {
         new (&cfm_sav_Render_Halo_SUN_kSunColour_5) sColor_1673F8(1.0f, 1.0f, 1.0f, 0.5f);
@@ -7580,19 +7578,17 @@ void cLookAtChaseAlgorithm::verify()
 }
 #endif
 
-extern "C" void* __sti__all_in_one_camera_cpp(int, int);
+extern "C" void __sti__all_in_one_camera_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("camera/camera", func_00168298__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs the camera unit's static initializer __sti__all_in_one_camera_cpp(1, 0xFFFF): a global constructor entry.
- *
- * @return __sti__all_in_one_camera_cpp's return value (declared void*; that function returns nothing)
  */
-void* func_00168298(void* self)
+void func_00168298(void* self)
 {
-    return __sti__all_in_one_camera_cpp(1, 0xffff);
+    __sti__all_in_one_camera_cpp(1, 0xffff);
 }
 #endif
 

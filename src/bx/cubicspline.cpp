@@ -2561,7 +2561,7 @@ void TMemContainer512_validate(void)
 //100%
 INCLUDE_ASM("bx/cubicspline", __sti__all_in_one_bx_cpp);
 #ifdef SKIP_ASM
-void* cRandom_init(void* self);
+void cRandom_init(void* self);
 
 struct sV2_0550 {
     float x, y;

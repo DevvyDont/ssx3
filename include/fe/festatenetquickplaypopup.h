@@ -112,7 +112,7 @@ struct cFEStateNetQuickPlayPopup : public cFEStateNet {
     void fillHelpPopup(cFEStateNetHelpPopup* popup) __asm__("cFEStateNetQuickPlayPopup_fillHelpPopup");
     void setOptionsLocked(int on) __asm__("cFEStateNetQuickPlayPopup_setOptionsLocked");
     int onNetEvent(int netEvent, void* eventData) __asm__("cFEStateNetQuickPlayPopup_onNetEvent");
-    int onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* popup, int event)
+    void onTimeoutPopupEvent(cFEStateNetQuickPlayPopup* popup, int event)
         __asm__("cFEStateNetQuickPlayPopup_onTimeoutPopupEvent");
     virtual void onPopupEvent(cUIState* popup, unsigned int Event) __asm__("cFEStateNetQuickPlayPopup_onPopupEvent");
 };

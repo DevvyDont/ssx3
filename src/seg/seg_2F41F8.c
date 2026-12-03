@@ -3018,7 +3018,7 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_connect);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int voipRpc_recvBuffer[];
 
-extern int voipRpc_call(int, int, int, int *, int);
+extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Connects voice chat to a peer: RPC function 2 with the address and the two 16-bit ports packed in one word.
  *
@@ -3027,9 +3027,11 @@ extern int voipRpc_call(int, int, int, int *, int);
  * @param peerAddr  peer address
  * @param firstPort  first port (low half)
  * @param secondPort  second port (high half)
- * @return no meaningful value (voipRpc_call returns nothing)
  */
-int voipRpc_connect(int peerAddr, unsigned short firstPort, int secondPort) { return voipRpc_call(2, peerAddr, firstPort | (secondPort << 16), voipRpc_recvBuffer, 0x80); }
+void voipRpc_connect(int peerAddr, unsigned short firstPort, int secondPort)
+{
+    voipRpc_call(2, peerAddr, firstPort | (secondPort << 16), voipRpc_recvBuffer, 0x80);
+}
 #endif
 
 //100%
@@ -3038,13 +3040,11 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_disconnect);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int voipRpc_recvBuffer[];
 
-extern int voipRpc_call(int, int, int, int *, int);
+extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Stops voice chat: RPC function 3.
- *
- * @return no meaningful value (voipRpc_call returns nothing)
  */
-int voipRpc_disconnect(void) { return voipRpc_call(3, 0, 0, voipRpc_recvBuffer, 0x80); }
+void voipRpc_disconnect(void) { voipRpc_call(3, 0, 0, voipRpc_recvBuffer, 0x80); }
 #endif
 
 //100%
@@ -3053,7 +3053,7 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_turnVoiceOn);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int voipRpc_recvBuffer[];
 
-extern int voipRpc_call(int, int, int, int *, int);
+extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Turns the voice on: RPC function 4.
  */
@@ -3066,13 +3066,11 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_turnVoiceOff);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int voipRpc_recvBuffer[];
 
-extern int voipRpc_call(int, int, int, int *, int);
+extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Turns the voice off: RPC function 5.
- *
- * @return no meaningful value (voipRpc_call returns nothing)
  */
-int voipRpc_turnVoiceOff(void) { return voipRpc_call(5, 0, 0, voipRpc_recvBuffer, 0x80); }
+void voipRpc_turnVoiceOff(void) { voipRpc_call(5, 0, 0, voipRpc_recvBuffer, 0x80); }
 #endif
 
 //100%
@@ -3115,7 +3113,7 @@ INCLUDE_ASM("seg/seg_2F41F8", voipRpc_setVoiceLevel);
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int voipRpc_recvBuffer[];
 
-extern int voipRpc_call(int, int, int, int *, int);
+extern void voipRpc_call(int, int, int, int *, int);
 /**
  * Sets the voice level: RPC function 6 with the level and the maximum.
  *

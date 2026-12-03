@@ -117,7 +117,7 @@ struct cFEStateNetConfig : public cFEStateNet {
     void checkCardSlot() __asm__("cFEStateNetConfig_checkCardSlot");
     void connectWithSelectedConfig() __asm__("cFEStateNetConfig_connectWithSelectedConfig");
     void showCardErrorPopup(int popupId, int cardError, int cardSlot) __asm__("cFEStateNetConfig_showCardErrorPopup");
-    int onNoConfigPopupEvent(cUIState* popup, int event) __asm__("cFEStateNetConfig_onNoConfigPopupEvent");
+    void onNoConfigPopupEvent(cUIState* popup, int event) __asm__("cFEStateNetConfig_onNoConfigPopupEvent");
     void onCardErrorPopupEvent(cUIState* popup, unsigned int event) __asm__("cFEStateNetConfig_onCardErrorPopupEvent");
     void loadConfigs() __asm__("cFEStateNetConfig_loadConfigs");
     void reportLoadResult(int err) __asm__("cFEStateNetConfig_reportLoadResult");
