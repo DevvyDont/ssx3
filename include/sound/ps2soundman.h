@@ -44,6 +44,9 @@ struct tPS2SoundMemNode {
 // only cPS2SoundManager_vtbl, and cSoundSys's destructor deletes the manager without a virtual call.
 struct cSoundManager {
     static cSoundManager* Construct() __asm__("cSoundManager_Construct");
+    // Retail has no body for these: plain declarations on the PS2 build; pure on the host, so clang needs no vtable
+    // or type_info keyed on Init().
+#if RETAIL_VTABLES
     virtual void Init(int mode);
     virtual int SetMode(int mode);
     virtual void Shutdown();
@@ -51,6 +54,15 @@ struct cSoundManager {
     virtual void DeallocSoundMem(int memHandle);
     virtual void SetSoundMemLoadLimits(int memHandle);
     virtual void RestoreSoundMemLoadLimits();
+#else
+    virtual void Init(int mode) = 0;
+    virtual int SetMode(int mode) = 0;
+    virtual void Shutdown() = 0;
+    virtual int AllocSoundMem(int size) = 0;
+    virtual void DeallocSoundMem(int memHandle) = 0;
+    virtual void SetSoundMemLoadLimits(int memHandle) = 0;
+    virtual void RestoreSoundMemLoadLimits() = 0;
+#endif /* RETAIL_VTABLES */
 };
 
 struct cPS2SoundManager : cSoundManager {

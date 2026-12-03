@@ -12266,6 +12266,22 @@ FileParser::~FileParser()
     }
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it
+ * (cSpeechInstance::ReadConfig, the cMusicSys constructor and cSSXAudio's .inf readers).
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void FileParser__FileParser(FileParser* self, int flags) __asm__("_$_10FileParser");
+extern "C" void FileParser__FileParser(FileParser* self, int flags)
+{
+    self->FileParser::~FileParser();
+    if (flags & 1) {
+        FileParser::operator delete(self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("sound/soundsys", FileParser_GetChar__FPv);

@@ -429,6 +429,7 @@ cOVState_SAVEPROMPT::~cOVState_SAVEPROMPT()
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cPDATemplate__cPDATemplate);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
 
 /**
@@ -440,6 +441,14 @@ extern "C" void cUIState__cUIState(void *, int) __asm__("_$_8cUIState");
 extern "C" void cPDATemplate__cPDATemplate(void* pdaTemplate, int flags) {
     cUIState__cUIState(pdaTemplate, flags);
 }
+#else
+/**
+ * Destroys the PDA template: it owns nothing of its own, so its cUIState part does the work.
+ */
+cPDATemplate::~cPDATemplate()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

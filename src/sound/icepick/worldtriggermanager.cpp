@@ -110,6 +110,23 @@ cWorldTriggerInstance::~cWorldTriggerInstance()
 {
 }
 #endif
+#if !RETAIL_VTABLES
+/**
+ * Host build: retail's destructor under g++ 2.95's name, with its delete flag, for the C callers that name it
+ * (cWorldTriggerManager::~cWorldTriggerManager).
+ *
+ * @param flags  g++ destructor flags; bit 0 set frees the object's memory
+ */
+extern "C" void cWorldTriggerInstance__cWorldTriggerInstance(cWorldTriggerInstance* self, int flags)
+    __asm__("_$_21cWorldTriggerInstance");
+extern "C" void cWorldTriggerInstance__cWorldTriggerInstance(cWorldTriggerInstance* self, int flags)
+{
+    self->cWorldTriggerInstance::~cWorldTriggerInstance();
+    if (flags & 1) {
+        cWorldTriggerInstance::operator delete(self);
+    }
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldTriggerInstance_SameTriggerInstance);

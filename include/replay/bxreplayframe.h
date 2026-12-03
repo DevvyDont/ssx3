@@ -15,18 +15,30 @@
 // writeToReplayFrame calls slot 1 with (data, byte count), every readFromReplayFrame slot 2.
 
 #include "layout.h"
+#include "vtable.h"
 
 struct tInstanceRecord;
 struct cInstanceNode;
 
 class cBxReplayFrame {
 public:
+    // Retail has no body for these (only the derived tables): plain declarations on the PS2 build; pure on the host,
+    // so clang needs no vtable or type_info keyed on write().
+#if RETAIL_VTABLES
     virtual void write(const char* data, int len);                       // slot 1 (+0x08)
     virtual void read(char* data, int len);                              // slot 2 (+0x10)
     virtual tInstanceRecord* readReplayInstance();                       // slot 3 (+0x18)
     virtual tInstanceRecord* readReplayInstance(cInstanceNode* node);    // slot 4 (+0x20)
     virtual void writeReplayInstance(const tInstanceRecord* pInst);      // slot 5 (+0x28)
     virtual void writeReplayInstance(cInstanceNode* node);               // slot 6 (+0x30)
+#else
+    virtual void write(const char* data, int len) = 0;
+    virtual void read(char* data, int len) = 0;
+    virtual tInstanceRecord* readReplayInstance() = 0;
+    virtual tInstanceRecord* readReplayInstance(cInstanceNode* node) = 0;
+    virtual void writeReplayInstance(const tInstanceRecord* pInst) = 0;
+    virtual void writeReplayInstance(cInstanceNode* node) = 0;
+#endif /* RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cBxReplayFrame, 0x4);

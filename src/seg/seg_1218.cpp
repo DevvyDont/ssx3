@@ -503,6 +503,7 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
 //100%
 INCLUDE_ASM("seg/seg_1218", cDangerMan_cDangerMan);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 extern "C" void cDangerMan_Reset(cDangerMan* self);
 
 struct sSlotA_101310 {
@@ -541,6 +542,27 @@ cTable_101310::cTable_101310(void* o)
 }
 // PORT: the compiler names this ctor __13cTable_101310Pv; expose it under the address-derived name.
 __asm__(".globl cDangerMan_cDangerMan\n.type cDangerMan_cDangerMan,@function\ncDangerMan_cDangerMan = __13cTable_101310Pv\n.size cDangerMan_cDangerMan,0x94\n");
+#else
+/**
+ * Constructs the AI's danger manager: marks the 64 tracked elements and the 64 danger-zone nodes unused (instance ID
+ * tResourceID::kInvalidRID), stores the owning cAI and resets it.
+ *
+ * The PS2 build compiles this constructor from the view above, whose member constructors store the invalid IDs.
+ *
+ * @param ai  the owning cAI (On Tour pAI), whose riders cDangerMan_Update (On Tour Update) checks
+ */
+cDangerMan::cDangerMan(cAI* ai)
+{
+    for (int i = 0; i < 64; i++) {
+        mTrackedDangerElems[i].rID = tResourceID::kInvalidRID;
+    }
+    for (int i = 0; i < 64; i++) {
+        mDangerZoneTrackHeap[i].rID = tResourceID::kInvalidRID;
+    }
+    mpAI = ai;
+    Reset();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 // Declared again in the block below; this first declaration gives the host the retail name.

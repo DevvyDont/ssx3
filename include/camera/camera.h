@@ -55,6 +55,9 @@ struct cRider;
 // allocates with operator new and stores the vtable), so no vtable is emitted.
 class cCameraTarget {
 public:
+    // Retail has no body for these (only cRiderCameraTarget_vtbl): plain declarations on the PS2 build; pure on the
+    // host, so clang needs no vtable or type_info keyed on getPosition().
+#if RETAIL_VTABLES
     virtual t4Vector getPosition() const;                          // 1
     virtual tQuaternion getRotation() const;                       // 2
     virtual t4Vector getVelocity() const;                          // 3
@@ -81,6 +84,34 @@ public:
     virtual bool isRidingFlexRail() const;                         // 24
     virtual const t4Vector& getLandingNormal() const;              // 25
     virtual const t4Vector& getLandingVelocity() const;            // 26
+#else
+    virtual t4Vector getPosition() const = 0;
+    virtual tQuaternion getRotation() const = 0;
+    virtual t4Vector getVelocity() const = 0;
+    virtual t4Vector getFront() const = 0;
+    virtual t4Vector getSide() const = 0;
+    virtual t4Vector getUp() const = 0;
+    virtual float getLean() const = 0;
+    virtual t4Vector getNormal() const = 0;
+    virtual t4Vector getLastGroundNormal() const = 0;
+    virtual const t4Vector& getHandplantSplineTangent() const = 0;
+    virtual const t4Vector& getHandplantTarget() const = 0;
+    virtual float getTotalAirTime() const = 0;
+    virtual float getRemainingAirTime() const = 0;
+    virtual const t4Vector& getApexPos() const = 0;
+    virtual float getApexTime() const = 0;
+    virtual const t4Vector& getHalfPipeNormal() const = 0;
+    virtual float getBoostWarp() const = 0;
+    virtual float getCrouch() const = 0;
+    virtual bool isAirPredictorDone() const = 0;
+    virtual int getSurfaceType() const = 0;
+    virtual float getVerticalJump() const = 0;
+    virtual bool didPop() const = 0;
+    virtual float getLandingAngle() const = 0;
+    virtual bool isRidingFlexRail() const = 0;
+    virtual const t4Vector& getLandingNormal() const = 0;
+    virtual const t4Vector& getLandingVelocity() const = 0;
+#endif /* RETAIL_VTABLES */
 };
 
 CHECK_SIZE(cCameraTarget, 0x4);

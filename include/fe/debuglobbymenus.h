@@ -260,6 +260,10 @@ struct PersonaMenu : cMenu {
     // Methods bound to their retail symbols by asm labels.
     PersonaMenu(cDebugLobbyScreen* const& selectScreen, cDebugLobbyScreen* const& createScreen,
                 cDebugLobbyScreen* const& deleteScreen) __asm__("PersonaMenu_PersonaMenu");
+#if !RETAIL_VTABLES
+    // Host build: the destructor retail has out of line as PersonaMenu__PersonaMenu (main/all_in_one_main).
+    ~PersonaMenu();
+#endif
     virtual int onCommand(cMenuItem* item, int arg) __asm__("PersonaMenu_onCommand");   // cMenu slot 3
     void setpersonas(LobbyMan* src) __asm__("PersonaMenu_setpersonas");
 };

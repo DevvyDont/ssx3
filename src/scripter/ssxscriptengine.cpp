@@ -5783,9 +5783,10 @@ void cScriptObjEvent::ScriptSoundIDToGameSoundInfo(int scriptSoundId, void* game
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_cScriptObjCameraManager);
 #ifdef SKIP_ASM
+#include "object/being.h"
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "scripter/ssxscriptengine_classes.h"
-#include "object/being.h"
 
 /**
  * Constructs a script camera manager: a cScriptObject of type 0 plus a script entity with nine entity slots.
@@ -5812,6 +5813,27 @@ cScriptEngine_1018::cScriptEngine_1018() : cScriptObject_1018(0)
 // PORT: the retail names of the vtables g++ references here.
 __asm__("_vt$18cScriptEngine_1018$18cScriptEntity_1018 = cScriptObjCameraManager_cScriptEntity_vtbl\n"
         "_vt$18cScriptEngine_1018 = cScriptObjCameraManager_vtbl\n");
+#else
+/**
+ * Constructs a script camera manager: a cScriptObject of type keScriptObjectType_CameraManager plus a script entity
+ * with nine entity cameras (mEntityCameras).
+ *
+ * Points each entity camera's mpCamManager at the manager, clears the two camera objects (mpCameraObjects) and the
+ * transition object (mpTransitionObject), sets mViewIndex to -1 and resets the script state with
+ * ResetScriptManagementVars(). The PS2 build compiles this constructor from the view above (cScriptEngine_1018).
+ */
+cScriptObjCameraManager::cScriptObjCameraManager() : cScriptObject(keScriptObjectType_CameraManager)
+{
+    mpCameraObjects[0] = 0;
+    mpCameraObjects[1] = 0;
+    for (int i = 0; i < 9; i++) {
+        mEntityCameras[i].mpCamManager = this;
+    }
+    mpTransitionObject = 0;
+    mViewIndex = -1;
+    ResetScriptManagementVars();
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

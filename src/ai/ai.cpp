@@ -53,23 +53,18 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern char str_FocusMan[];
 extern char str_DangerMan[];
 
-// cDangerMan with its constructor (cDangerMan_cDangerMan, defined elsewhere; the header's flat struct declares none).
-struct cDangerManNew : cDangerMan {
-    cDangerManNew(cAI* ai) __asm__("cDangerMan_cDangerMan");
-};
-
 /**
  * Constructs the AI manager: its state handlers, its focus and danger managers and a cleared race rank type.
  *
  * The seven state handlers (GameInit .. Shutdown) are members built in place. The "FocusMan" block (0x8E0) is built
- * inline (cFocusMan's constructor: NumBoxes 0, LastUpdateTick -1, IsEven 1, NumFocusInstances 0); DangerMan is
- * cDangerMan_cDangerMan() on a new "DangerMan" block (0xB60) with this AI.
+ * inline (cFocusMan's constructor: NumBoxes 0, LastUpdateTick -1, IsEven 1, NumFocusInstances 0); DangerMan is a
+ * new cDangerMan in a "DangerMan" block (0xB60), owned by this AI.
  */
 cAI::cAI()
 {
     cFocusMan** slot = &FocusMan;
     *slot = new (str_FocusMan, 0, 0) cFocusMan;
-    DangerMan = new (str_DangerMan, 0, 0) cDangerManNew(this);
+    DangerMan = new (str_DangerMan, 0, 0) cDangerMan(this);
     RaceRankType = 0;
 }
 #endif

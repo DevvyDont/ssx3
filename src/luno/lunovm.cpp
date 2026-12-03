@@ -42,6 +42,9 @@ public:
     void set(const cLunoVar& key, const cLunoVar& val) __asm__("luno_cLunoTable_set");
     cLunoVar& get(const cLunoVar& key) __asm__("luno_cLunoTable_get1");
     ~cLunoTab();
+#if !RETAIL_VTABLES
+    void destroyTable() __asm__("luno_cLunoTable_destroyTable");
+#endif /* !RETAIL_VTABLES */
 };
 __asm__("_$_8cLunoTab = _$_Q24luno10cLunoTable");
 
@@ -351,6 +354,31 @@ public:
     static void operator delete[](void* p) { cMemMan_free(p); }
 };
 __asm__("_$_8cLunoVar = _$_Q24luno8cLunoVar");
+#if !RETAIL_VTABLES
+
+/**
+ * Host build: releases a table handle, as luno::cLunoTable::~cLunoTable does (the PS2 build binds this view's
+ * destructor to that one by the equate above): the shared table is destroyed with its last reference.
+ */
+cLunoTab::~cLunoTab()
+{
+    if (--m_pTable->RefCount == 0) {
+        destroyTable();
+    }
+}
+
+/**
+ * Host build: destroys a Luno value, as luno::cLunoVar::~cLunoVar does (the PS2 build binds this view's destructor
+ * to that one by the equate above): a table value releases its handle, and the type is reset to eLunoVar_Nil.
+ */
+cLunoVar::~cLunoVar()
+{
+    if (Type == eLunoVar_Table) {
+        castTable().~cLunoTab();
+    }
+    Type = eLunoVar_Nil;
+}
+#endif /* !RETAIL_VTABLES */
 
 // Binary arithmetic (operator+ is also emitted out of line as luno_cLunoVar_operatorPlus).
 static inline cLunoVar lunoAdd(const cLunoVar& a, const cLunoVar& b)

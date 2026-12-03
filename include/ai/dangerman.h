@@ -95,6 +95,10 @@ struct cDangerMan {
                                                  //       Update walks it
     int mRiderIndexDangerZoneCheck;              // 0xB5C [O]; [R] Reset 0; [U] Update tests one rider per tick (wraps to 0)
 
+    // [R] cAI_cAI: cDangerMan_cDangerMan(alloc(0xB60, "DangerMan"), this). The PS2 build defines it from a view in
+    // seg/seg_1218.cpp (the member constructors of its element and zone records); the host from the real class.
+    cDangerMan(cAI* ai) __asm__("cDangerMan_cDangerMan");
+
     // Methods bound to their retail symbols by asm labels.
     int DeleteTrackedDangerElemRecord(void* entry) __asm__("cDangerMan_DeleteTrackedDangerElemRecord__FPvT0");
     int CalcAppliedDangerLevel(int pl) __asm__("cDangerMan_CalcAppliedDangerLevel");

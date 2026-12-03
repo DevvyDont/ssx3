@@ -478,6 +478,21 @@ void cMCOverlayManager::setTitleString(int n)
 #endif
 
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_SetState);
+#if !RETAIL_VTABLES
+extern "C" void cMCOverlayManager_SetState(cMCOverlayManager* self, int state);
+
+/**
+ * Host build: enters a memory-card overlay state through the C function cMCOverlayManager_SetState, which has no C
+ * here yet (tools/port/host_build.py compiles its harness draft into this unit). SetState is the class's key
+ * function, so defining it here makes this unit emit cMCOverlayManager's vtable.
+ *
+ * @param state  the new state (tMCOverlayManagerState)
+ */
+void cMCOverlayManager::SetState(int state)
+{
+    cMCOverlayManager_SetState(this, state);
+}
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_SetAction);

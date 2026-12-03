@@ -2124,6 +2124,7 @@ extern "C" void CreatePersonaMenu__CreatePersonaMenu(void* object, int flags) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", PersonaMenu__PersonaMenu);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 // PersonaMenu<cDebugLobbyScreen::OnSelectPersona, OnCreatePersona, OnDeletePersona>::~PersonaMenu (prototype name);
 // the compiler-generated member cleanup of a real class layout. Member classes are stand-ins named by their dtors.
@@ -2188,6 +2189,18 @@ cPersonaMenu_DD0C8::~cPersonaMenu_DD0C8()
 // PORT: the compiler names these dtors _$_<len><Class>; map them to the address-derived names.
 __asm__(".globl PersonaMenu__PersonaMenu\n.type PersonaMenu__PersonaMenu,@function\nPersonaMenu__PersonaMenu = _$_18cPersonaMenu_DD0C8\n.size PersonaMenu__PersonaMenu,0x18C\n");
 __asm__("_$_15cMenuPart_DD0C8 = _$_9cMenuItem\n_$_15cMenuBase_DD0C8 = _$_5cMenu\n");
+#else
+/**
+ * Destroys the debug lobby's "Select Persona" menu with its two submenus.
+ *
+ * A compiler-generated destructor: it destroys the menu's own items (the Create/Delete Persona submenu items, the four
+ * persona items, the spacer and the title), then the embedded Delete Persona and Create Persona menus, and finally the
+ * cMenu base. The PS2 build compiles it from the view above (cPersonaMenu_DD0C8).
+ */
+PersonaMenu::~PersonaMenu()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

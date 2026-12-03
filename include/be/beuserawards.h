@@ -57,8 +57,9 @@ struct cBEUserAwards {
     const unsigned char* getAwardBits(int i) __asm__("cBEUserAwards_getAwardBits__FPvi"); // [O] return type
     int getTotalNumAwards() __asm__("cBEUserAwards_getTotalNumAwards");
 
-    // Constructor / destructor: g++ 2.95 names their symbols itself (__<n>cX, _$_<n>cX).
-    cBEUserAwards();
+    // The constructor under g++ 2.95's own name for it, which the label also gives the host's (the static
+    // initializer of be/all_in_one_be calls it by that name).
+    cBEUserAwards() __asm__("__13cBEUserAwards");
 };
 
 CHECK_OFFSET(cBEUserAwards, mAwards, 0x000);
