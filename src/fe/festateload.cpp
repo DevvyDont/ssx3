@@ -45,20 +45,20 @@ void cFEStateEventSelect::onCreateScreen()
 }
 #endif
 
-extern "C" void* cUITemplate_MAP_onWidgetCreate(void*);
-
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onWidgetCreate__FPv);
 #ifdef SKIP_ASM
 /**
  * Forwards widget creation to the embedded map template at +0x48 (cUITemplate_MAP_onWidgetCreate()).
  *
- * Sits in the onWidgetCreate slot of cFEStateEventSelect_vtbl; the widget passes through untouched in the second
- * argument register, and cUITemplate_MAP_onWidgetCreate() selects the peak in the "SP_PeakList" menu.
+ * Sits in the onWidgetCreate slot of cFEStateEventSelect_vtbl; cUITemplate_MAP_onWidgetCreate() selects the peak in
+ * the "SP_PeakList" menu.
+ *
+ * @param widget  the widget being created
  */
-void cFEStateEventSelect::onWidgetCreate(cUIThing*)
+void cFEStateEventSelect::onWidgetCreate(cUIThing* widget)
 {
-    cUITemplate_MAP_onWidgetCreate(&mMap);
+    mMap.onWidgetCreate(widget);
 }
 #endif
 

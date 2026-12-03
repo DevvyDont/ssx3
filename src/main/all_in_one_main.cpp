@@ -1537,36 +1537,34 @@ extern "C" int cFE_getCamera1(int realFe) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFE_getHuman);
 #ifdef SKIP_ASM
-extern "C" void cFERiderManager_getHuman(int);
-
 /**
  * Returns one human rider of the front end's rider manager.
  *
- * Calls cFERiderManager_getHuman on the rider manager at +0xB0; the rider index arrives in the second argument register and is
- * passed through untouched (cFERiderManager_getHuman returns manager + index * 0xCE0).
+ * Calls cFERiderManager_getHuman on the rider manager at +0xB0 (it returns manager + index * 0xCE0).
  *
- * @param realFe  the front end (cRealFE / cFE)
+ * @param index  the rider
+ * @return the rider
  */
-extern "C" void cFE_getHuman(int realFe) {
-    cFERiderManager_getHuman(realFe + 176);
+void* cFE::getHuman(int index)
+{
+    return mRiderManager.getHuman(index);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cFE_getHuman1);
 #ifdef SKIP_ASM
-extern "C" void cFERiderManager_getHuman1(int);
-
 /**
  * Returns one human rider of the front end's rider manager (the second of an identical pair of out-of-line copies).
  *
- * Calls cFERiderManager_getHuman1 on the rider manager at +0xB0 with the rider index passed through in the second argument
- * register.
+ * Calls cFERiderManager_getHuman1 on the rider manager at +0xB0.
  *
- * @param realFe  the front end (cRealFE / cFE)
+ * @param index  the rider
+ * @return the rider
  */
-extern "C" void cFE_getHuman1(int realFe) {
-    cFERiderManager_getHuman1(realFe + 176);
+cFERider* cFE::getHuman1(int index)
+{
+    return mRiderManager.getHuman1(index);
 }
 #endif
 
@@ -2444,15 +2442,16 @@ extern "C" unsigned short *tAttrScreen_tAttrScreen(unsigned short *attr) {
 //100%
 INCLUDE_ASM("main/all_in_one_main", cScreenKeyboard__cScreenKeyboard);
 #ifdef SKIP_ASM
-extern "C" void cUIScreen__cUIScreen();
+extern "C" void cUIScreen__cUIScreen(cUIScreen* self, int flags);
 
 /**
  * Destroys an on-screen keyboard (vtable cScreenKeyboard_vtbl): chains straight to cUIScreen__cUIScreen.
  *
- * The object and the g++ delete flags pass through untouched in the argument registers.
+ * @param screen  the keyboard (its cUIScreen base)
+ * @param flags  g++ destructor flags, passed on
  */
-extern "C" void cScreenKeyboard__cScreenKeyboard(void) {
-    cUIScreen__cUIScreen();
+extern "C" void cScreenKeyboard__cScreenKeyboard(cUIScreen* screen, int flags) {
+    cUIScreen__cUIScreen(screen, flags);
 }
 #endif
 
@@ -3750,53 +3749,52 @@ int cUIStateBuyPopup::isAccept()
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_initBuySongByCredit);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_initBuySongByCredit(int);
-
 /**
  * Sets the buy popup up to buy a song with credits: calls cBuyPopupInfo_initBuySongByCredit on the description at
  * +0x48.
  *
- * The song name and price pass through untouched in the remaining argument registers.
- *
- * @param buyPopup  the popup (cUIStateBuyPopup)
+ * @param song  the song name (an ASCII string pointer)
+ * @param credit  the credits left
  */
-extern "C" void cUIStateBuyPopup_initBuySongByCredit(int buyPopup) {
-    cBuyPopupInfo_initBuySongByCredit(buyPopup + 72);
+void cUIStateBuyPopup::initBuySongByCredit(int song, int credit)
+{
+    mInfo.initBuySongByCredit(song, credit);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_initBuySong);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_initBuySong(int);
-
 /**
  * Sets the buy popup up to buy a song: calls cBuyPopupInfo_initBuySong on the description at +0x48.
  *
- * The song arguments pass through untouched in the remaining argument registers.
- *
- * @param buyPopup  the popup (cUIStateBuyPopup)
+ * @param songName  the song title (an ASCII string pointer)
+ * @param cost  the price
+ * @param money  the player's cash
  */
-extern "C" void cUIStateBuyPopup_initBuySong(int buyPopup) {
-    cBuyPopupInfo_initBuySong(buyPopup + 72);
+void cUIStateBuyPopup::initBuySong(int songName, int cost, int money)
+{
+    mInfo.initBuySong(songName, cost, money);
 }
 #endif
 
 //100%
 INCLUDE_ASM("main/all_in_one_main", cUIStateBuyPopup_initBuyReward);
 #ifdef SKIP_ASM
-extern "C" void cBuyPopupInfo_initBuyReward(int);
+extern "C" void cBuyPopupInfo_initBuyReward(cBuyPopupInfo* info, int kind, int rewardName, int cost, int money);
 
 /**
- * Sets the buy popup up to buy a reward item: calls cBuyPopupInfo_initBuyReward on the description at +0x48.
+ * Sets the buy popup up to buy a reward item: calls cBuyPopupInfo_initBuyReward on the description at +0x48, which
+ * fills it with the item name and the "kT_CMNItemColon" / "kT_OVRCMNBuyItem" texts.
  *
- * The item arguments pass through untouched in the remaining argument registers (cBuyPopupInfo_initBuyReward fills the description
- * with the item name and the "kT_CMNItemColon" / "kT_OVRCMNBuyItem" texts).
- *
- * @param buyPopup  the popup (cUIStateBuyPopup)
+ * @param kind  the reward type (tRewardType)
+ * @param rewardName  the reward's name (an ASCII string pointer)
+ * @param cost  the price
+ * @param money  the player's cash
  */
-extern "C" void cUIStateBuyPopup_initBuyReward(int buyPopup) {
-    cBuyPopupInfo_initBuyReward(buyPopup + 72);
+void cUIStateBuyPopup::initBuyReward(int kind, int rewardName, int cost, int money)
+{
+    cBuyPopupInfo_initBuyReward(&mInfo, kind, rewardName, cost, money);
 }
 #endif
 

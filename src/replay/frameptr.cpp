@@ -1298,9 +1298,7 @@ INCLUDE_ASM("replay/frameptr", cReplay_processInput);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cGameViewMan_updateAll(void* list);
-// PORT: cReplay_findFrame is declared (void*) in replay.cpp but takes the frame index too
 extern "C" void cReplay_lastFrame(void* self);
-void* cReplay_findFrame_2(void* self, int frame) __asm__("cReplay_findFrame__FPv");
 extern "C" void cReplay_prevFrame(void* self);
 extern "C" void cReplay_nextFrame(void* self);
 extern "C" void cChaseCameraController_switchCamera_Chapter(void* p);
@@ -1350,7 +1348,7 @@ void cReplay::processInput()
         break;
     case kReplayCmd_PrevFrame: {
         redraw = 1;
-        cReplayFrame* frame = (cReplayFrame*)((char*)cReplay_findFrame_2(((char*)this), PlaybackTick));
+        cReplayFrame* frame = (cReplayFrame*)findFrame(PlaybackTick);
         PlaybackFrame = (cReplayFrame*)frame;
         if (PlaybackTick == frame->FrameStartTick) {
             cReplay_prevFrame(((char*)this));

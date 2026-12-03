@@ -480,17 +480,20 @@ extern "C" void cBENewRaceInterface_setDebugNonBAMLocation(void) {
 //100%
 INCLUDE_ASM("be/bedbreward", cBENewRaceInterface_setCmdLineTrack);
 #ifdef SKIP_ASM
-extern "C" void cBXString_operatorE1(int *);
+extern "C" void cBXString_operatorE1(int* string, const char* src);
 extern int cBENewRaceInterface_commandLineTrack;
 
 /**
- * Re-initialises the static string cBENewRaceInterface_commandLineTrack from the C string the caller passes as its second argument.
+ * Re-initialises the static string cBENewRaceInterface_commandLineTrack from @p track.
  *
- * Calls cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, str), with str left in the second argument register by the caller (the
- * matched body declares no parameters). The string's previous buffer is not released. cBENewRaceInterface_getCmdLineTrack returns a copy.
+ * Calls cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, @p track). The string's previous buffer is not
+ * released. cBENewRaceInterface_getCmdLineTrack returns a copy. No caller is left in the retail build.
+ *
+ * @param track  the track name (a C string)
  */
-extern "C" void cBENewRaceInterface_setCmdLineTrack(void) {
-    cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack);
+void cBENewRaceInterface::setCmdLineTrack(const char* track)
+{
+    cBXString_operatorE1(&cBENewRaceInterface_commandLineTrack, track);
 }
 #endif
 //100%

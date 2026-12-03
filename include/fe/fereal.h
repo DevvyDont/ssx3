@@ -108,6 +108,8 @@ struct cFE : public cFadeScreen {
     cFE() __asm__("cFE_cFE");
     ~cFE();
     cUIEngine* getUI() __asm__("cFE_getUI");
+    void* getHuman(int index) __asm__("cFE_getHuman");
+    cFERider* getHuman1(int index) __asm__("cFE_getHuman1");
 };
 
 CHECK_OFFSET(cFE, mpUI, 0x00C);

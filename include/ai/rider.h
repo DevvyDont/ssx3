@@ -675,7 +675,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void flagEventBoostPowerUp(int mask, float amt) __asm__("cRider_flagEventBoostPowerUp");
     void flagEventBump(cRider* attacker) __asm__("cRider_flagEventBump");
     void flagEventBumpKnockdown(cRider* attacker) __asm__("cRider_flagEventBumpKnockdown");
-    void flagEventAddPoints() __asm__("cRider_flagEventAddPoints");
+    void flagEventAddPoints(int points) __asm__("cRider_flagEventAddPoints");
     void flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* evt, float speed)
         __asm__("cRider_flagEventLand");
     float flagEventMissionStart() __asm__("cRider_flagEventMissionStart__FPv");
@@ -766,7 +766,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void flagEventPathEvent(tPathEventNode* pathEvent, int isPrev, int isCur) __asm__("cRider_flagEventPathEvent");
     void flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt) __asm__("cRider_flagEventWipeout");
     void flagEventWorld(int kind, float amt) __asm__("cRider_flagEventWorld");
-    void flagEventWipeoutRecover() __asm__("cRider_flagEventWipeoutRecover");
+    void flagEventWipeoutRecover(int isUserRecover) __asm__("cRider_flagEventWipeoutRecover");
     void initPath(int flag) __asm__("cRider_initPath");
     void updateTrackPath() __asm__("cRider_updateTrackPath");
     void switchToResetPath() __asm__("cRider_switchToResetPath");
@@ -814,8 +814,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void alignRiderAxis(const t4Vector& up, const t4Vector& fwd, float rate, float maxRate)
         __asm__("cRider_alignRiderAxis");
     void updateAnimation(float value) __asm__("cRider_updateAnimation");
-    void* setMotionState() __asm__("cRider_setMotionState__FPv");
-    void* setControlState() __asm__("cRider_setControlState__FPv");
+    void setMotionState(int motionState) __asm__("cRider_setMotionState__FPv");
+    void setControlState(int controlState) __asm__("cRider_setControlState__FPv");
     void updateTimeWarp(float x) __asm__("cRider_updateTimeWarp");
     void updateBoost() __asm__("cRider_updateBoost");
     void updateLegIK() __asm__("cRider_updateLegIK");

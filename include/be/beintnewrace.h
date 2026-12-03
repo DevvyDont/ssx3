@@ -109,6 +109,7 @@ struct cBENewRaceInterface : public cBEInterface {
     void setLocationID(int locationIndex) __asm__("cBENewRaceInterface_setLocationID");
     void setNextLocationID(int nextLocation) __asm__("cBENewRaceInterface_setNextLocationID");
     void* getCmdLineTrack() __asm__("cBENewRaceInterface_getCmdLineTrack");
+    void setCmdLineTrack(const char* track) __asm__("cBENewRaceInterface_setCmdLineTrack");
     void setDebugLocationFile(const char* name) __asm__("cBENewRaceInterface_setDebugLocationFile");
     void* getLocationShortName() __asm__("cBENewRaceInterface_getLocationShortName");
     void* getLocationBigFile(int i) __asm__("cBENewRaceInterface_getLocationBigFile");

@@ -71,6 +71,7 @@ struct cWorldPainterLayer {
 
     // Methods bound to their retail symbols by asm labels.
     void resolve() __asm__("cWorldPainterLayer_resolve");
+    int getQuadTreeContents(float fx, float fz) __asm__("cWorldPainterLayer_getQuadTreeContents");
 };
 
 CHECK_OFFSET(cWorldPainterLayer, m_iQuadTreeOffset, 0x0);

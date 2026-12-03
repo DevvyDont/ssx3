@@ -111,6 +111,8 @@ struct cCameraTriggerMan {
     // Methods bound to their retail symbols by asm labels.
     void cleanupOnExit() __asm__("cCameraTriggerMan_cleanupOnExit");
     void purge() __asm__("cCameraTriggerMan_purge");
+    void reset() __asm__("cCameraTriggerMan_reset");
+    void streamOut() __asm__("cCameraTriggerMan_streamOut");
     int loadTriggers(const char* file) __asm__("cCameraTriggerMan_loadTriggers");
     void streamIn(void* stream) __asm__("cCameraTriggerMan_streamIn");
     void init() __asm__("cCameraTriggerMan_init");

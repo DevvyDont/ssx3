@@ -371,7 +371,7 @@ void cReplay::restoreDeadBucket(cBxReplayFrame* stream)
 }
 #endif
 
-extern "C" void* cReplayFrameList_findFrame(void*);
+extern "C" void* cReplayFrameList_findFrame(cReplayFrameList* list, int tick);
 
 //100%
 INCLUDE_ASM("replay/replay", cReplay_findFrame__FPv);
@@ -379,14 +379,14 @@ INCLUDE_ASM("replay/replay", cReplay_findFrame__FPv);
 /**
  * Returns the recorded frame that holds a tick, by searching FrameList (+0x3B0) with cReplayFrameList_findFrame.
  *
- * Declared with only self: the tick the caller passes stays in $a1 and reaches cReplayFrameList_findFrame. cReplay_findNextFrame,
- * cReplay_findPrevFrame and cReplay_lastFrame use it.
+ * cReplay_findNextFrame, cReplay_findPrevFrame and cReplay_lastFrame use it.
  *
+ * @param tick  the tick to look for
  * @return the frame containing the tick (see cReplayFrameList_findFrame)
  */
-void* cReplay::findFrame()
+void* cReplay::findFrame(int tick)
 {
-    return cReplayFrameList_findFrame(&FrameList);
+    return cReplayFrameList_findFrame(&FrameList, tick);
 }
 #endif
 
@@ -397,14 +397,14 @@ INCLUDE_ASM("replay/replay", cReplay_findNextFrame);
  * Returns the recorded frame after the one containing a tick, or that frame itself when it is the newest (On Tour
  * findNextFrame(int tick)).
  *
- * Declared with only self: the tick stays in $a1 and reaches cReplay_findFrame, whose frame's Next (+0x14) is
- * taken when non-null.
+ * Finds the frame with cReplay_findFrame; its Next (+0x14) is taken when non-null.
  *
+ * @param tick  the tick to look for
  * @return the next cReplayFrame
  */
-void* cReplay::findNextFrame()
+void* cReplay::findNextFrame(int tick)
 {
-    cReplayFrame* frame = (cReplayFrame*)findFrame();
+    cReplayFrame* frame = (cReplayFrame*)findFrame(tick);
     void* nextFrame = frame->Next;
     if (nextFrame != 0) {
         frame = (cReplayFrame*)nextFrame;
@@ -420,14 +420,14 @@ INCLUDE_ASM("replay/replay", cReplay_findPrevFrame);
  * Returns the recorded frame before the one containing a tick, or that frame itself when it is the oldest (On Tour
  * findPrevFrame(int tick)).
  *
- * Declared with only self: the tick stays in $a1 and reaches cReplay_findFrame, whose frame's Prev (+0x18) is
- * taken when non-null.
+ * Finds the frame with cReplay_findFrame; its Prev (+0x18) is taken when non-null.
  *
+ * @param tick  the tick to look for
  * @return the previous cReplayFrame
  */
-void* cReplay::findPrevFrame()
+void* cReplay::findPrevFrame(int tick)
 {
-    cReplayFrame* frame = (cReplayFrame*)findFrame();
+    cReplayFrame* frame = (cReplayFrame*)findFrame(tick);
     void* prevFrame = frame->Prev;
     if (prevFrame != 0) {
         frame = (cReplayFrame*)prevFrame;
@@ -439,9 +439,6 @@ void* cReplay::findPrevFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_rewindFrame);
 #ifdef SKIP_ASM
-// PORT: cReplay_findFrame is declared in this unit with one parameter, but this caller
-// passes (self, index); bind the 2-arg form to the symbol.
-void* cReplay_findFrame_2(void* self, int idx) __asm__("cReplay_findFrame__FPv");
 extern "C" int cReplayCache_moveTo(void* stream, unsigned int pos);
 
 
@@ -455,7 +452,7 @@ void cReplay::rewindFrame()
 {
     cReplay* self = this;
     int i;
-    void* frame = cReplay_findFrame_2(self, self->PlaybackTick);
+    void* frame = self->findFrame(self->PlaybackTick);
     (*(void**)&self->PlaybackFrame) = frame;
     self->PlaybackTick = *(int*)((char*)frame + 0x30);
     for (i = 0; i < 2; i++) {
@@ -469,8 +466,6 @@ void cReplay::rewindFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_nextFrame);
 #ifdef SKIP_ASM
-// PORT: cReplay_findNextFrame really takes (self, index); the unit declares it with 1 arg
-void* cReplay_findNextFrame_2(void* self, int idx) __asm__("cReplay_findNextFrame");
 extern "C" void cReplay_rewindFrame(cReplay* self);
 
 /**
@@ -479,7 +474,7 @@ extern "C" void cReplay_rewindFrame(cReplay* self);
  */
 void cReplay::nextFrame()
 {
-    cReplayFrame* frame = (cReplayFrame*)cReplay_findNextFrame_2(this, PlaybackTick);
+    cReplayFrame* frame = (cReplayFrame*)findNextFrame(PlaybackTick);
     PlaybackFrame = (cReplayFrame*)frame;
     PlaybackTick = frame->FrameStartTick;
     rewindFrame();
@@ -489,8 +484,6 @@ void cReplay::nextFrame()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("replay/replay", cReplay_prevFrame);
 #ifdef SKIP_ASM
-// PORT: cReplay_findPrevFrame really takes (self, index); the unit declares it with 1 arg
-void* cReplay_findPrevFrame_2(void* self, int idx) __asm__("cReplay_findPrevFrame");
 extern "C" void cReplay_rewindFrame(cReplay* self);
 
 /**
@@ -499,7 +492,7 @@ extern "C" void cReplay_rewindFrame(cReplay* self);
  */
 void cReplay::prevFrame()
 {
-    cReplayFrame* frame = (cReplayFrame*)cReplay_findPrevFrame_2(this, PlaybackTick);
+    cReplayFrame* frame = (cReplayFrame*)findPrevFrame(PlaybackTick);
     PlaybackFrame = (cReplayFrame*)frame;
     PlaybackTick = frame->FrameStartTick;
     rewindFrame();
@@ -648,7 +641,7 @@ struct sReplayFrameList {
     int count;
 };
 
-// the unit declares this with one arg; bind the real 2-arg body to the symbol
+// the body's own list view (sReplayFrameList) of cReplayFrameList, bound to the symbol
 sReplayFrame* cReplayFrameList_findFrame_impl(sReplayFrameList* list, int time) __asm__("cReplayFrameList_findFrame");
 
 /**

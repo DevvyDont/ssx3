@@ -1986,20 +1986,19 @@ void cWorldPainterLayer::resolve()
 //100%
 INCLUDE_ASM("bx/seg_1BA100", cWorldPainterLayer_getQuadTreeContents);
 #ifdef SKIP_ASM
-extern "C" tQuadTreeLeafNode *cQuadTree_getLeaf(int);
-
 /**
  * Returns the contents word of the quad-tree leaf at a position in a world-painter layer.
  *
- * Calls cQuadTree_getLeaf on the layer's quad tree (its first word); the position is not declared here and passes
- * through in $f12/$f13. Returns the leaf's second word, the region index cWorldPainterQuery_lookupRegion uses (-1 for
- * none).
+ * Calls cQuadTree_getLeaf on the layer's quad tree. Returns the leaf's second word, the region index
+ * cWorldPainterQuery_lookupRegion uses (kNoRegion, -1, for none).
  *
- * @param layer  the world-painter layer
- * @return the leaf's contents (a region index, or -1)
+ * @param fx  the position's x
+ * @param fz  the position's z
+ * @return the leaf's contents (a region index, or kNoRegion)
  */
-extern "C" int cWorldPainterLayer_getQuadTreeContents(int *layer) {
-    return cQuadTree_getLeaf(*layer)->m_key;
+int cWorldPainterLayer::getQuadTreeContents(float fx, float fz)
+{
+    return ((tQuadTreeLeafNode*)m_pQuadTree->getLeaf(fx, fz))->m_key;
 }
 #endif
 

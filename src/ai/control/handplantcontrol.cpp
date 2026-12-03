@@ -5083,17 +5083,15 @@ int cRider::IsRiderOnScreen()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRider_setBoostMode);
 #ifdef SKIP_ASM
-extern "C" void cRider_initBoost();
-
 /**
- * Sets the rider's mBoostMode and re-initialises the boost (cRider_initBoost, which gets the rider in a0).
+ * Sets the rider's mBoostMode and re-initialises the boost (cRider_initBoost).
  *
  * @param boostMode  the mode, 0-3
  */
 void cRider::setBoostMode(int boostMode)
 {
     mBoostMode = boostMode;
-    cRider_initBoost();
+    initBoost();
 }
 #endif
 //100%

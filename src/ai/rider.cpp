@@ -657,10 +657,6 @@ extern "C" void cRider_cleanupAfterPutAt(cRider* self, int notify);
 extern "C" void cRider_initBoost(cRider* self);
 extern "C" void cRiderHandler_resetRiderFX(void* self);
 extern "C" void cRider_cancelRiderTransitions(cRider* self);
-// PORT: prototype mismatch. The unit defines cRider_setControlState/cRider_setMotionState with one
-// param, but their bodies forward $5 to cRiderHandler__setControlState/cRiderHandler__setMotionState (int arg).
-void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 
 /**
@@ -703,8 +699,8 @@ void cRider::initAlways()
             if (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_FREERIDE)
             {
                 putAtDropOffBC();
-                cRider_setMotionState_impl(this, MS_Air);
-                cRider_setControlState_impl(this, CS_NaturalAir);
+                setMotionState(MS_Air);
+                setControlState(CS_NaturalAir);
                 cRiderMetrix_evTakeoff(mMetrix, 0, 0);
                 goto done;
             }
@@ -743,8 +739,8 @@ void cRider::initAlways()
         }
         else
         {
-            cRider_setMotionState_impl(this, MS_Static);
-            cRider_setControlState_impl(this, CS_Gate);
+            setMotionState(MS_Static);
+            setControlState(CS_Gate);
         }
     done:
         if (cBENewRaceInterface_newRace.cGamePath != 0)
@@ -1109,10 +1105,6 @@ INCLUDE_ASM("ai/rider", cRider_putAtStartpoint);
 extern "C" void* cPathSys_getStartpoint(void*, int, int);
 extern char gPaths[];
 extern "C" float cRiderMetrix_evReset(void* metrix, int flag);
-// PORT: prototype mismatch. The unit defines cRider_setControlState/cRider_setMotionState with one
-// param, but their bodies forward $5 to cRiderHandler__setControlState/cRiderHandler__setMotionState (int arg).
-void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 
 extern "C" void cRider_putAt(void* self, t4Vector* a, t4Vector* b, float t, int n);
@@ -1148,8 +1140,8 @@ void cRider::putAtStartpoint(int StartpointID, int StartpointType)
     dir.z = dz;
     dir.w = 1.0f;
     cRiderMetrix_evReset(mMetrix, 1);
-    cRider_setControlState_impl(this, 0);
-    cRider_setMotionState_impl(this, 0);
+    setControlState(0);
+    setMotionState(0);
     cRider_putAt(this, &pos, &dir, 0.0f, 5);
 }
 #endif
@@ -1484,21 +1476,19 @@ extern "C" void cRider_updateBoundBox_impl(cRider* self, sVec4* pin)
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateAnimation);
 #ifdef SKIP_ASM
-extern "C" void cRiderAnimBase_updateAnimation(void*, int);
 extern "C" void cRiderAnimBase_expireAnimation(void*);
 
 /**
  * Advances the rider's animation by one step.
  *
- * Calls cRiderAnimBase_updateAnimation(mRiderAnim, unk_B1C), which steps every node of the animation's six sequencers, then
- * cRiderAnimBase_expireAnimation(mRiderAnim). The C declares cRiderAnimBase_updateAnimation without its float time argument, so @p value
- * reaches it untouched in the float argument register.
+ * Calls cRiderAnimBase_updateAnimation(mRiderAnim, mUpdateMinAnimOnly, @p value), which steps every node of the
+ * animation's six sequencers, then cRiderAnimBase_expireAnimation(mRiderAnim).
  *
  * @param value  animation time step (On Tour: timescale; callers pass 1.0 or mTimeScale)
  */
 void cRider::updateAnimation(float value)
 {
-    cRiderAnimBase_updateAnimation(mRiderAnim, mUpdateMinAnimOnly);
+    mRiderAnim->updateAnimation(mUpdateMinAnimOnly, value);
     cRiderAnimBase_expireAnimation(mRiderAnim);
 }
 #endif
@@ -2347,22 +2337,19 @@ extern "C" void cRider_doLeanPoseAdjust_x(cRider* self, sXf_LP* xf)
 }
 #endif
 
-extern "C" void* cRiderHandler__setMotionState(void* obj);
-
 //100%
 INCLUDE_ASM("ai/rider", cRider_setMotionState__FPv);
 #ifdef SKIP_ASM
 /**
  * Forwards a motion-state change to the rider's handler.
  *
- * Calls cRiderHandler__setMotionState() on mRiderHandler. Only the rider is declared here; any further
- * arguments the caller passed in registers reach the handler unchanged.
+ * Calls cRiderHandler__setMotionState() on mRiderHandler.
  *
- * @return the handler call's result
+ * @param motionState  the new motion state
  */
-void* cRider::setMotionState()
+void cRider::setMotionState(int motionState)
 {
-    return cRiderHandler__setMotionState(mRiderHandler);
+    mRiderHandler->_setMotionState(motionState);
 }
 #endif
 
@@ -2381,8 +2368,6 @@ int cRider::getMotionState()
     return mRiderHandler->MotionState;
 }
 #endif
-
-extern "C" void* cRiderHandler__setControlState(void* obj);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_getMotionStateName);
@@ -2407,14 +2392,13 @@ INCLUDE_ASM("ai/rider", cRider_setControlState__FPv);
 /**
  * Switches the rider's control state (cruise, air, wipeout, ...) through its rider handler.
  *
- * A thin wrapper: cRiderHandler__setControlState(mRiderHandler, state). The C prototype has only the rider; the new
- * state rides through in $a1 (callers declare it as (rider, int)).
+ * A thin wrapper: cRiderHandler__setControlState(mRiderHandler, @p controlState).
  *
- * @return whatever cRiderHandler__setControlState returns (nothing meaningful; On Tour's is void)
+ * @param controlState  the new control state
  */
-void* cRider::setControlState()
+void cRider::setControlState(int controlState)
 {
-    return cRiderHandler__setControlState(mRiderHandler);
+    mRiderHandler->_setControlState(controlState);
 }
 #endif
 
@@ -4862,8 +4846,8 @@ void cRider::transport(t4Matrix* mat)
     Vec4AddInPlace(pos, off);
     sVec4 dir = MatMulV_3210(mat, t4vect_XAxis);
     cRiderMetrix_evReset(mMetrix, 1);
-    cRider_setMotionState_impl(this, 0);
-    cRider_setControlState_impl(this, 0);
+    setMotionState(0);
+    setControlState(0);
     cancelRiderTransitions();
     cCameraController* ctrl = SSXApp->Game->ViewMan->PlayerCamera[0]->Controller;
 #if RETAIL_VTABLES
@@ -4943,11 +4927,11 @@ void cRider::initForMission(t4Matrix* mat)
     pos = mat->row[3];
     dir = MatMulV_34D0(((char*)mat), t4vect_XAxis);
     cRiderMetrix_evReset(mMetrix, 1);
-    cRider_setMotionState_impl(this, 3);
-    cRider_setControlState_impl(this, 13);
+    setMotionState(3);
+    setControlState(13);
     cRider_putAt_34D0(this, &pos, &dir, 0.0f, 5);
     mRiderHandler->GateState = 2;
-    cRider_setControlState_impl(this, 6);
+    setControlState(6);
     cancelRiderTransitions();
     cRiderHandler_resetRiderFX(mRiderHandler);
     cAttachedEmitterFX_clearDisableSnowTrailSpray(mAttachedEmitterFX);
@@ -4960,10 +4944,6 @@ void cRider::initForMission(t4Matrix* mat)
 //100%
 INCLUDE_ASM("ai/rider", cRider_resetForMission);
 #ifdef SKIP_ASM
-// PORT: prototype mismatch. The unit defines cRider_setControlState/cRider_setMotionState with one
-// param, but their bodies forward $5 to cRiderHandler__setControlState/cRiderHandler__setMotionState (int arg).
-void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlState__FPv");
-void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionState__FPv");
 
 /**
  * Starts an automatic reset for a mission rider.
@@ -4974,8 +4954,8 @@ void cRider_setMotionState_impl(void* self, int v) __asm__("cRider_setMotionStat
 void cRider::resetForMission()
 {
     mRiderHandler->IsAutoReset = 1;
-    cRider_setControlState_impl(this, 9);
-    cRider_setMotionState_impl(this, 3);
+    setControlState(9);
+    setMotionState(3);
     mRiderHandler->GateState = 0;
 }
 #endif
@@ -5111,8 +5091,8 @@ void cRider::OnStartObjectUse(int playerID)
 {
     int buf[12];
     cScriptObjRider::OnStartObjectUse(playerID);
-    cRider_setControlState_impl(this, 13);
-    cRider_setMotionState_impl(this, 3);
+    setControlState(13);
+    setMotionState(3);
     cRiderAnimBase_reset(mRiderAnim);
     cRiderAnimBase_play(mRiderAnim, 5, 0, -1.0f);
     mIsInNIS = 1;

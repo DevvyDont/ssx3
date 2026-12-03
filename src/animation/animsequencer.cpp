@@ -956,14 +956,9 @@ void cMdfArchive::purge()
 }
 #endif
 
-extern "C" void* cMdfArchive_linkArchive(void*);
-
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_attachArchive__FPvi);
 #ifdef SKIP_ASM
-// PORT: asm label (same binding the unit uses for cMdfArchive_linkArchive's two-argument body).
-void cMdfArchive_linkArchive_impl(void* self, char* data) __asm__("cMdfArchive_linkArchive");
-
 /**
  * Attaches archive data that the wrapper will own: stores @p data at +0x0 (freed by cMdfArchive_purge) and links it.
  *
@@ -984,23 +979,20 @@ INCLUDE_ASM("animation/animsequencer", cMdfArchive_attachConstArchive__FPv);
 /**
  * Attaches archive data without taking ownership: clears the owned pointer at +0x0 and links the archive.
  *
- * The archive pointer arrives in the second argument register, which this matched body does not declare; it passes
- * through unchanged to cMdfArchive_linkArchive. fe/feridermanager calls it with the archive data.
+ * fe/feridermanager calls it with the archive data.
  *
- * @return what cMdfArchive_linkArchive leaves in the return register (callers ignore it)
+ * @param data  the MDF archive in memory
  */
-void* cMdfArchive::attachConstArchive()
+void cMdfArchive::attachConstArchive(char* data)
 {
     *(int*)this = 0;
-    return cMdfArchive_linkArchive(this);
+    linkArchive(data);
 }
 #endif
 
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_loadArchive);
 #ifdef SKIP_ASM
-// PORT: asm label (same two-argument binding cMdfArchive_attachArchive uses for cMdfArchive_linkArchive).
-void cMdfArchive_linkArchive_impl(void* self, char* data) __asm__("cMdfArchive_linkArchive");
 extern "C" char *FILE_loadpack(int, int);
 
 /**
@@ -1022,12 +1014,6 @@ void cMdfArchive::loadArchive(int name, int flags)
 //100%
 INCLUDE_ASM("animation/animsequencer", cMdfArchive_linkArchive);
 #ifdef SKIP_ASM
-// The original had the same mismatch: callers (cMdfArchive_attachArchive/cMdfArchive_attachConstArchive, the
-// latter already 100%) see the one-argument declaration above and leave $5 as-is,
-// while the definition takes two. The asm label binds this two-argument body to
-// the symbol without changing the callers' prototype.
-// PORT: asm labels are GCC/Clang-only; the port should give callers the real signature.
-void cMdfArchive_linkArchive_impl(void* self, char* data) __asm__("cMdfArchive_linkArchive");
 /**
  * Points the wrapper at archive @p data: ArchiveHeader, ModelHeaders (the part table) and Data (the packed data base).
  *

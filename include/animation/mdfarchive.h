@@ -98,7 +98,7 @@ struct cMdfArchive {
     void* getModelPartByIndex(int i) __asm__("cMdfArchive_getModelPartByIndex");
     void linkArchive(char* data) __asm__("cMdfArchive_linkArchive");
     void attachArchive(int data) __asm__("cMdfArchive_attachArchive__FPvi");
-    void* attachConstArchive() __asm__("cMdfArchive_attachConstArchive__FPv");
+    void attachConstArchive(char* data) __asm__("cMdfArchive_attachConstArchive__FPv");
     void loadArchive(int name, int flags) __asm__("cMdfArchive_loadArchive");
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).

@@ -1530,19 +1530,20 @@ void cRider::flagEventTrickMultiplier(float value)
 INCLUDE_ASM("ai/computer", cRider_flagEventAddPoints);
 #ifdef SKIP_ASM
 extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
-extern "C" float cRiderMetrix_evAddPoints(cRiderMetrix* metrix);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_PlayIconSound(void*, int, void*, float);
 
 /**
  * Adds trick points to the rider: the metrix's points handler (cRiderMetrix_evAddPoints) and the icon sound for type 3.
  *
- * The points reach cRiderMetrix_evAddPoints untouched in a1 (the C declaration takes only self), which adds them to the score; its
- * result (0) goes to cRider_flagEventBoostPowerUp with source mask 0x10.
+ * cRiderMetrix_evAddPoints adds the points to the score; its result (0) goes to cRider_flagEventBoostPowerUp with
+ * source mask 0x10.
+ *
+ * @param points  the points to add
  */
-void cRider::flagEventAddPoints()
+void cRider::flagEventAddPoints(int points)
 {
-    flagEventBoostPowerUp(0x10, cRiderMetrix_evAddPoints(mMetrix));
+    flagEventBoostPowerUp(0x10, mMetrix->evAddPoints(points));
     cSSXAudio_PlayIconSound(cAudioInterface_bxAudio(), 3, this, 1.0f);
 }
 #endif
@@ -1950,7 +1951,6 @@ INCLUDE_ASM("ai/computer", cRider_flagEventWorld);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
-extern "C" void cRider_flagEventAddPoints_i(void* self, int v) __asm__("cRider_flagEventAddPoints");
 extern "C" void cRider_checkForReset(void* rider, int a, int b);
 
 
@@ -1983,7 +1983,7 @@ void cRider::flagEventWorld(int kind, float amt)
         flagEventBoostPowerUp(8, amt);
         break;
     case 6:
-        cRider_flagEventAddPoints_i(((char*)this), (int)amt);
+        flagEventAddPoints((int)amt);
         break;
     case 5:
         cRider_checkForReset(((char*)this), 0, 4);
@@ -1997,18 +1997,19 @@ void cRider::flagEventWorld(int kind, float amt)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ai/computer", cRider_flagEventWipeoutRecover);
 #ifdef SKIP_ASM
-extern "C" float cRiderMetrix_evWipeoutRecover(cRiderMetrix* metrix);
 extern "C" void cRider_flagEventBoostPowerUp(cRider*, int, float);
 
 /**
  * Tells the rider metrix the rider got up after a wipeout and adds the boost it returns.
  *
- * Calls cRider_flagEventBoostPowerUp with source mask 1 and cRiderMetrix_evWipeoutRecover's result for the rider's mMetrix. The
- * callers' second argument reaches cRiderMetrix_evWipeoutRecover untouched in a1 (the C declaration takes only self).
+ * Calls cRider_flagEventBoostPowerUp with source mask 1 and cRiderMetrix_evWipeoutRecover's result for the rider's
+ * mMetrix.
+ *
+ * @param isUserRecover  whether the player recovered by hand (passed on to the metrix)
  */
-void cRider::flagEventWipeoutRecover()
+void cRider::flagEventWipeoutRecover(int isUserRecover)
 {
-    flagEventBoostPowerUp(1, cRiderMetrix_evWipeoutRecover(mMetrix));
+    flagEventBoostPowerUp(1, mMetrix->evWipeoutRecover(isUserRecover));
 }
 #endif
 

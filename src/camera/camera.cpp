@@ -3336,9 +3336,6 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_cLookAtChaseAlgorithm);
 #ifdef SKIP_ASM
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern "C" float cPIDFilter_getDefaultProportionFactor(void);
-// PORT: these take an unused self; they are called here with none.
-float cPIDFilter_getDefaultErrorHistoryFactor_0() __asm__("cPIDFilter_getDefaultErrorHistoryFactor");
-float cPIDFilter_getDefaultDerrivativeFactor_0() __asm__("cPIDFilter_getDefaultDerrivativeFactor");
 
 /**
  * Constructs the race chase camera algorithm with its default tuning.
@@ -3353,8 +3350,8 @@ cLookAtChaseAlgorithm::cLookAtChaseAlgorithm()
 {
     cPIDFilter* filter = &TurningPIDFilter;
     TurningPIDFilter.ProportionFactor = cPIDFilter_getDefaultProportionFactor();
-    TurningPIDFilter.ErrorHistoryFactor = cPIDFilter_getDefaultErrorHistoryFactor_0();
-    TurningPIDFilter.DerrivativeFactor = cPIDFilter_getDefaultDerrivativeFactor_0();
+    TurningPIDFilter.ErrorHistoryFactor = cPIDFilter::getDefaultErrorHistoryFactor();
+    TurningPIDFilter.DerrivativeFactor = cPIDFilter::getDefaultDerrivativeFactor();
     filter->reset(0.0f);
     Position = t4vect_Origin;
     *(int*)&Pitch = 0;

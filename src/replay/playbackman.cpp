@@ -249,21 +249,19 @@ void cPlaybackMan::purgeLocation()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_isLoaded);
 #ifdef SKIP_ASM
-extern "C" int cPlaybackMan_findFileById();
-
 /**
  * Returns whether playback file @p fileId is ready to use: 1 when it is listed and its load has finished.
  *
- * Looks the id up with cPlaybackMan_findFileById (declared without arguments here: self and @p fileId pass through in registers). The
- * file counts as ready when its entry's data pointer (+0x4) is set, or when no async load is pending (handle +0x78
- * negative), so a failed load also reports ready. An unknown id gives 0.
+ * Looks the id up with cPlaybackMan_findFileById. The file counts as ready when its entry's data pointer (+0x4) is
+ * set, or when no async load is pending (handle +0x78 negative), so a failed load also reports ready. An unknown id
+ * gives 0.
  *
  * @param fileId  the playback file id
  * @return true when the file is loaded or no load is pending, false otherwise
  */
 bool cPlaybackMan::isLoaded(int fileId)
 {
-    int idx = cPlaybackMan_findFileById();
+    int idx = findFileById(fileId);
     if (idx >= 0) {
         if (PlaybackFiles[idx].PackData != 0)
             return true;
@@ -355,7 +353,6 @@ extern "C" void SYNCTASK_run(int);
 extern "C" void THREAD_yieldticks(int);
 extern "C" bool cPlaybackMan_isLoaded(cPlaybackMan* self, int a1);
 extern "C" bool cPlaybackMan_load(cPlaybackMan* self, int a1);
-extern "C" int cPlaybackMan_findFileById();
 extern "C" bool cPlaybackMan_setupFile(cPlaybackMan* self, int idx);
 
 /**
@@ -372,7 +369,7 @@ extern "C" bool cPlaybackMan_setupFile(cPlaybackMan* self, int idx);
 bool cPlaybackMan::setupPreview(int fileId)
 {
     int idx;
-    if (State == kIdle && (idx = cPlaybackMan_findFileById()) >= 0 && load(fileId) != 0) {
+    if (State == kIdle && (idx = findFileById(fileId)) >= 0 && load(fileId) != 0) {
         while (isLoaded(fileId) == 0) {
             update();
             SYNCTASK_run(0);
@@ -431,8 +428,7 @@ void cPlaybackMan::saveFrame()
 //100%
 INCLUDE_ASM("replay/playbackman", cPlaybackMan_restoreFrame);
 #ifdef SKIP_ASM
-// PORT: cReplay_restoreFrame1 is declared in this unit with one parameter, but it passes a
-// second one ($5) through to cReplay_restoreFrame; bind the 2-arg form to the symbol.
+// cReplay::restoreFrame1 under its C name, taking the saved frame as an untyped pointer.
 extern "C" void cReplay_restoreFrame1_2(void* replay, void* frame) __asm__("cReplay_restoreFrame1");
 
 /**
@@ -1155,7 +1151,7 @@ void cReplayFrame::setRanking(int i, int value)
 }
 #endif
 
-extern "C" void* cReplayFrameList_addFrame(void*);
+extern "C" void cReplayFrameList_addFrame(cReplayFrameList* list, void* frame);
 
 //100%
 INCLUDE_ASM("replay/playbackman", cReplay_addReplayFrame__FPv);
@@ -1163,14 +1159,13 @@ INCLUDE_ASM("replay/playbackman", cReplay_addReplayFrame__FPv);
 /**
  * Appends a frame to the replay's recorded frame list.
  *
- * Tail call to cReplayFrameList_addFrame (cReplayFrameList_addFrame) on FrameList (+0x3B0); the frame is passed through untouched
- * in $a1 (the C declaration omits it).
+ * Tail call to cReplayFrameList_addFrame on FrameList (+0x3B0).
  *
- * @return cReplayFrameList_addFrame's result as this unit declares it (addFrame returns nothing)
+ * @param frame  the frame to append
  */
-void* cReplay::addReplayFrame()
+void cReplay::addReplayFrame(void* frame)
 {
-    return cReplayFrameList_addFrame(&FrameList);
+    cReplayFrameList_addFrame(&FrameList, frame);
 }
 #endif
 
@@ -1392,17 +1387,17 @@ void cReplay::restoreReplayFrame(void* frame)
 }
 #endif
 
-extern "C" void cReplay_restoreFrame(void*);
-
 //100%
 INCLUDE_ASM("replay/playbackman", cReplay_restoreFrame1);
 #ifdef SKIP_ASM
 /**
  * Thin wrapper that restores a replay frame through cReplay_restoreFrame().
+ *
+ * @param stream  the frame's stream
  */
-void cReplay::restoreFrame1()
+void cReplay::restoreFrame1(cBxReplayFrame* stream)
 {
-    cReplay_restoreFrame(this);
+    restoreFrame(stream);
 }
 #endif
 

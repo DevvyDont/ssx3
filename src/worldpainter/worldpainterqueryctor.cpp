@@ -240,11 +240,9 @@ const tWPInGameData* cWorldPainterQuery::queryPosition(float x, float z, float b
 //100%
 INCLUDE_ASM("worldpainter/worldpainterqueryctor", cWorldPainterQuery_lookupRegion);
 #ifdef SKIP_ASM
-extern "C" int cWorldPainterLayer_getQuadTreeContents(cWorldPainterLayer* layer, float fx, float fy);
-
 /**
  * Returns the region a layer paints at a position: m_pRegions[i] for the index its quad tree's leaf holds
- * (cWorldPainterLayer_getQuadTreeContents, which takes the position in $f12/$f13 as it arrives here).
+ * (cWorldPainterLayer_getQuadTreeContents).
  *
  * @param pWPLayer  the world-painter layer
  * @param fx        the position's x
@@ -253,7 +251,7 @@ extern "C" int cWorldPainterLayer_getQuadTreeContents(cWorldPainterLayer* layer,
  */
 const tWPRegion* cWorldPainterQuery::lookupRegion(cWorldPainterLayer* pWPLayer, float fx, float fy)
 {
-    int i = cWorldPainterLayer_getQuadTreeContents(pWPLayer, fx, fy);
+    int i = pWPLayer->getQuadTreeContents(fx, fy);
     return (i != cWorldPainterLayer::kNoRegion) ? &pWPLayer->m_pRegions[i] : 0;
 }
 #endif

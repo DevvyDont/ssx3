@@ -295,16 +295,14 @@ extern "C" void* cCameraTriggerMan_resolve(void*, void*, int);
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_streamOut);
 #ifdef SKIP_ASM
-extern "C" void cCameraTriggerMan_reset();
-
 /**
- * Resets the camera trigger manager in its argument register: a plain call of cCameraTriggerMan_reset.
+ * Resets the camera trigger manager: a plain call of cCameraTriggerMan_reset.
  *
- * The manager pointer passes through untouched in $a0 (the declaration leaves it out). Nothing calls it or stores its
- * address.
+ * Nothing calls it or stores its address.
  */
-extern "C" void cCameraTriggerMan_streamOut(void) {
-    cCameraTriggerMan_reset();
+void cCameraTriggerMan::streamOut()
+{
+    reset();
 }
 #endif
 

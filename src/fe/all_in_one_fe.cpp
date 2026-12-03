@@ -265,16 +265,14 @@ extern "C" void *cOVTemplate_Dialog_cOVTemplate_Dialog(cOVTemplate_Dialog* ovSta
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVTemplate_Dialog_onUpdate);
 #ifdef SKIP_ASM
-extern "C" void cOVState_onUpdate();
-
 /**
- * Updates a dialog overlay by running the base cOVState_onUpdate (a tail call; the state pointer passes through).
+ * Updates a dialog overlay by running the base cOVState_onUpdate (a tail call).
  *
  * It fills the onUpdate slot (+0x64) of the dialog-template vtable cOVTemplate_Dialog_vtbl and of the seven dialog overlays built on
  * it (cOVState_RESTART_vtbl, cOVState_QUIT_vtbl, cOVState_RESTARTCHALLENGE_vtbl, cOVState_QUITCHALLENGE_vtbl, cOVState_QUITCOMPETITION_vtbl, cOVState_GIVEUP_vtbl, cOVState_SAVEPROMPT_vtbl).
  */
 void cOVTemplate_Dialog::onUpdate() {
-    cOVState_onUpdate();
+    cOVState::onUpdate();
 }
 #endif
 

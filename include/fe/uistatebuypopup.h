@@ -65,6 +65,9 @@ struct cUIStateBuyPopup : public cFEState {
     cUIStateBuyPopup(cUIEngine* engine, cUIState* owner, signed char idx) __asm__("cUIStateBuyPopup_cUIStateBuyPopup");
     void initBuyTrick(int trick, int cost, int money) __asm__("cUIStateBuyPopup_initBuyTrick");
     void initBuyAttributes(int pAttrName, int cost, int money) __asm__("cUIStateBuyPopup_initBuyAttributes");
+    void initBuySongByCredit(int song, int credit) __asm__("cUIStateBuyPopup_initBuySongByCredit");
+    void initBuySong(int songName, int cost, int money) __asm__("cUIStateBuyPopup_initBuySong");
+    void initBuyReward(int kind, int rewardName, int cost, int money) __asm__("cUIStateBuyPopup_initBuyReward");
     cUIStateBuyPopup() __asm__("cUIStateBuyPopup_cUIStateBuyPopup1");
     int isAccept() __asm__("cUIStateBuyPopup_isAccept");
     virtual ~cUIStateBuyPopup();   // g++'s own symbol _$_16cUIStateBuyPopup (the retail label renamed)

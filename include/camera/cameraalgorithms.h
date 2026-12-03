@@ -51,8 +51,8 @@ struct cPIDFilter {
     float DerrivativeFactor;    // 0x48 [O] (EA's spelling); [R] ditto (+0x388)
 
     // Methods bound to their retail symbols by asm labels.
-    float getDefaultErrorHistoryFactor() __asm__("cPIDFilter_getDefaultErrorHistoryFactor");
-    float getDefaultDerrivativeFactor() __asm__("cPIDFilter_getDefaultDerrivativeFactor");
+    static float getDefaultErrorHistoryFactor() __asm__("cPIDFilter_getDefaultErrorHistoryFactor");
+    static float getDefaultDerrivativeFactor() __asm__("cPIDFilter_getDefaultDerrivativeFactor");
     void reset(float value) __asm__("cPIDFilter_reset");
 };
 

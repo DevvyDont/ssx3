@@ -261,9 +261,6 @@ void cReplay::rewind(void* frame)
 INCLUDE_ASM("replay/replaycache", cReplay_lastFrame);
 #ifdef SKIP_ASM
 extern "C" int cReplayCache_moveTo(void* stream, unsigned int pos);
-// PORT: cReplay_findFrame is declared elsewhere with one parameter, but this caller
-// passes (self, pos); bind the 2-arg form to the symbol.
-void* cReplay_findFrame_2(void* self, int pos) __asm__("cReplay_findFrame__FPv");
 
 
 /**
@@ -275,7 +272,7 @@ void cReplay::lastFrame()
 {
     int i;
     NextFrame = 0;
-    cReplayFrame* frame = (cReplayFrame*)cReplay_findFrame_2((this), 100000000);
+    cReplayFrame* frame = (cReplayFrame*)findFrame(100000000);
     PlaybackFrame = frame;
     PlaybackTick = frame->FrameStartTick;
     for (i = 0; i < 2; i++) {
@@ -293,7 +290,6 @@ INCLUDE_ASM("replay/replaycache", cReplay_stepFrame);
 extern "C" void cReplay_restoreReplayFrame(void* self, void* frame);
 extern "C" void cChaseCameraController_switchCamera_Chapter(void* self);
 extern "C" void cGameViewMan_updateAll(void* list);
-void* cReplay_findFrame_2(void* self, int pos) __asm__("cReplay_findFrame__FPv");
 
 
 /**
@@ -311,7 +307,7 @@ void cReplay::stepFrame(int reset)
 {
     int i;
     if (reset) {
-        PlaybackFrame = (cReplayFrame*)cReplay_findFrame_2((this), PlaybackTick);
+        PlaybackFrame = (cReplayFrame*)findFrame(PlaybackTick);
     }
     cReplayFrame* frame = PlaybackFrame;
     if (((void*)frame) != 0 && ((void*)frame) == (void*)SaveFrame) {
@@ -2077,8 +2073,8 @@ extern int kScriptHeapPointerSize;
  * so the block can be freed alone.
  *
  * Takes size + kScriptHeapPointerSize bytes from the heap (AllocMem), stores @p heap in the first word and returns the
- * memory after that header. cScriptMemOp's operator delete (operator_delete1) is the matching free. The unit also
- * declares operator_new3 with one argument for operator_new_array, which passes (size, heap) through.
+ * memory after that header. cScriptMemOp's operator delete (operator_delete1) is the matching free; operator new[]
+ * (operator_new_array) forwards to it.
  *
  * @param size  the number of bytes wanted
  * @param heap  the script heap to allocate from
@@ -2092,22 +2088,23 @@ void* cScriptMemOp::operator new(unsigned int size, cScriptHeap* heap)
 }
 #endif
 
-extern "C" void* operator_new3(void* self);
-
 //99.29%
 INCLUDE_ASM("replay/replaycache", operator_new_array__FPv);
 #ifdef SKIP_ASM
+void* operator_new_array(unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
+
 /**
- * Allocates script heap memory by forwarding its arguments (size, heap) to operator_new3.
+ * The script heap's operator new[]: allocates script heap memory through cScriptMemOp's operator new (operator_new3).
  *
- * Declared with only self; the size and heap stay in the argument registers. cScriptPlayerMain::~cScriptPlayerMain uses it for its entity
- * player array.
+ * cScriptPlayerMain::~cScriptPlayerMain uses it for its entity player array.
  *
+ * @param size  the number of bytes wanted
+ * @param heap  the script heap to allocate from
  * @return the allocated memory
  */
-void* operator_new_array(void* self)
+void* operator_new_array(unsigned int size, cScriptHeap* heap)
 {
-    return operator_new3(self);
+    return cScriptMemOp::operator new(size, heap);
 }
 #endif
 

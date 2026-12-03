@@ -1661,7 +1661,7 @@ INCLUDE_ASM("ealib/seg_2D7498", SPCH_updateChannel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int SPCHI_inUpdateFlag_8040 __asm__("SPCHI_inUpdateFlag");
-int SPCHI_hasPlayList_8040(void) __asm__("SPCHI_hasPlayList");
+int SPCHI_hasPlayList_8040(int) __asm__("SPCHI_hasPlayList");
 int SPCH_startNextRequest_8040(int) __asm__("SPCH_startNextRequest");
 int SPCHI_playList_8040(int) __asm__("SPCHI_playList");
 
@@ -1676,7 +1676,7 @@ int SPCH_updateChannel(int channel) {
     int result = 0;
     if (SPCHI_inUpdateFlag_8040 == 0) {
         SPCHI_inUpdateFlag_8040 = 1;
-        if (SPCHI_hasPlayList_8040() != 0 || SPCH_startNextRequest_8040(channel) != 0) {
+        if (SPCHI_hasPlayList_8040(channel) != 0 || SPCH_startNextRequest_8040(channel) != 0) {
             result = SPCHI_playList_8040(channel);
         }
     }

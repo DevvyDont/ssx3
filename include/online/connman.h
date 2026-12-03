@@ -43,7 +43,7 @@ struct cConnMan {
     // Methods bound to their retail symbols by asm labels.
     cConnMan() __asm__("cConnMan_cConnMan__FPv");
     virtual ~cConnMan();            // 1 (_$_8cConnMan)
-    void connect() __asm__("cConnMan_connect");
+    void connect(int configIndex) __asm__("cConnMan_connect");
     void disconnect(int errorCode) __asm__("cConnMan_disconnect");
     void update() __asm__("cConnMan_update");
 };

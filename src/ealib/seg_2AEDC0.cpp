@@ -368,7 +368,9 @@ extern "C" void RCMP_AV_PLAYER__AV_PLAYER(RCMP_AV_PLAYER* self, int flags)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFirstFrame);
 #ifdef SKIP_ASM
-void* RCMP_avGetDataCallback(void* self, void* a1);
+// The decoder's get-data function (an RCMP_GetDataFn), under its retail (void*, void*) symbol.
+void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out)
+    __asm__("RCMP_avGetDataCallback__FPvT0");
 void* RCMP_avReleaseDataCallback(void* self, void* a1, int a2);
 extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int a1, int a2);
 extern "C" int RCMP_AV_AUDIO_StartSound(RCMP_AV_AUDIO* self);
@@ -439,7 +441,7 @@ RCMP_FRAME* RCMP_AV_PLAYER::GetFirstFrame(int framesToBuffer, int timeOffsetMs)
     mpDecoder = 0;
     if (wsCanAlloc_AE450(&RCMP_rcmp_sys)) {
         mStreamer.m_Streamer = this;
-        RCMP_CODEC_IDATA idata(&mStreamer, (RCMP_GetDataFn)RCMP_avGetDataCallback,
+        RCMP_CODEC_IDATA idata(&mStreamer, RCMP_avGetDataCallback,
                                (RCMP_ReleaseDataFn)RCMP_avReleaseDataCallback, framesToBuffer);
         mpDecoder = new RCMP_DECODER(&idata);
     }
@@ -730,8 +732,7 @@ static inline unsigned int le32_AEAD0(unsigned char* p)
     return (p[3] << 24) | (p[2] << 16) | (p[1] << 8) | p[0];
 }
 
-// The unit declares RCMP_AV_PLAYER_getVideoChunk(player, decoder) for its caller RCMP_avGetDataCallback, which passes the output pointer
-// through; the real body takes (self, decoder, out), bound by asm label.
+// The body's C name; RCMP_avGetDataCallback calls it as the member RCMP_AV_PLAYER::getVideoChunk.
 extern "C" void RCMP_AV_PLAYER_getVideoChunk_impl(RCMP_AV_PLAYER* self, RCMP_DECODER* decoder, RCMP_CHUNK** out)
     __asm__("RCMP_AV_PLAYER_getVideoChunk");
 /**
@@ -799,24 +800,25 @@ void RCMP_AV_PLAYER::getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out)
 }
 #endif
 
-extern "C" void* RCMP_AV_PLAYER_getVideoChunk(RCMP_AV_PLAYER*, void*);
-
 //99.44%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avGetDataCallback__FPvT0);
 #ifdef SKIP_ASM
+void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out)
+    __asm__("RCMP_avGetDataCallback__FPvT0");
+
 /**
  * Forwards the decoder's get-data call to RCMP_AV_PLAYER_getVideoChunk.
  *
- * Called with the DECODER as self. Installed by RCMP_AV_PLAYER_GetFirstFrame as the CODEC_IDATA get-data function: the streamer
- * argument points at the player's +0x60, which holds the player. The output pointer (third argument) passes through
- * untouched.
+ * Installed by RCMP_AV_PLAYER_GetFirstFrame as the CODEC_IDATA get-data function: @p streamer is the player's +0x60,
+ * which holds the player.
  *
- * @param context  the streamer: address of the player pointer
- * @return RCMP_AV_PLAYER_getVideoChunk's result
+ * @param decoder  the decoder asking for data
+ * @param streamer  the streamer: holds the player
+ * @param out  where the chunk goes
  */
-void* RCMP_avGetDataCallback(void* self, void* context)
+void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out)
 {
-    return RCMP_AV_PLAYER_getVideoChunk((RCMP_AV_PLAYER*)((RCMP_STREAMER*)context)->m_Streamer, self);
+    ((RCMP_AV_PLAYER*)streamer->m_Streamer)->getVideoChunk(decoder, out);
 }
 #endif
 
@@ -2771,7 +2773,7 @@ extern "C" unsigned int Get_Bits32(void)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2AEDC0", Get_Hdr);
 #ifdef SKIP_ASM
-// PORT: next_start_code takes no arguments (the unit declares it void*(void*)); bound by asm label
+// next_start_code (no arguments) under a local name, bound by asm label
 extern "C" void next_start_code_noarg(void) __asm__("next_start_code");
 extern "C" void sequence_header(void);
 extern "C" void group_of_pictures_header(void);
@@ -2812,16 +2814,15 @@ INCLUDE_ASM("ealib/seg_2AEDC0", next_start_code);
 #ifdef SKIP_ASM
 extern "C" void Flush_Buffer(int n);
 
-// PORT: no return value here; the unit declares it void* and callers forward $v0.
-void next_start_code_impl(void* self) __asm__("next_start_code");
+// The body's C name (it takes no arguments; the bit reader is the global ld).
+void next_start_code_impl(void) __asm__("next_start_code");
 
 /**
  * Advances the MPEG bit reader to the next start code (00 00 01).
  *
  * Drops bits up to a byte boundary (Incnt & 7) then whole bytes until the next 24 bits are 0x000001. Has no end check.
- * The declaration takes an unused argument.
  */
-void next_start_code_impl(void* self)
+void next_start_code_impl(void)
 {
     Flush_Buffer(ld->Incnt & 7);
     while (Show_Bits(0x18) != START_CODE_PREFIX) {
@@ -3525,22 +3526,21 @@ unsigned int marker_bit(void* self)
 }
 #endif
 
-extern "C" void* next_start_code(void* self);
+extern "C" void next_start_code(void);
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", user_data__FPv);
 #ifdef SKIP_ASM
-void* user_data(void* self) __asm__("user_data__FPv");
+// Retail's symbol is mangled with a pointer argument, but neither this body nor next_start_code reads it.
+void user_data(void) __asm__("user_data__FPv");
 /**
  * Skips MPEG user data by moving to the next start code.
  *
  * Forwards to next_start_code. Called by extension_and_user_data for start code 0x1B2.
- *
- * @return next_start_code's $v0 (nothing meaningful)
  */
-void* user_data(void* self)
+void user_data(void)
 {
-    return next_start_code(self);
+    next_start_code();
 }
 #endif
 

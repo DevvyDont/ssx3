@@ -6909,19 +6909,19 @@ INCLUDE_ASM("dirtysock/tagsunk", cConnMan_connect);
 #ifdef SKIP_ASM
 extern float cConnMan_broadbandConnectTimeout;
 extern float cConnMan_dialupConnectTimeout;
-extern "C" void cCommSystem_netConnConnect(void* p);
 
 /**
  * Starts connecting to the network: calls cCommSystem_netConnConnect (cCommSystem's netConnConnect) and arms a timeout.
  *
- * The connection manager is cRealFE + 0xB5AB0 (lobbyman_getConnMan returns it). The caller's second argument (the network
- * configuration cFEStateNetConfig_connectWithSelectedConfig chose) is not in the C declaration and reaches cCommSystem_netConnConnect untouched in
- * the second argument register. Sets the timeout at +0x4 to 60.0 seconds on broadband (mBroadBand set) or 180.0
- * otherwise, and the state at +0x0 to 1; cConnMan_update() then watches mNetConnState.
+ * The connection manager is cRealFE + 0xB5AB0 (lobbyman_getConnMan returns it). Sets the timeout at +0x4 to 60.0
+ * seconds on broadband (mBroadBand set) or 180.0 otherwise, and the state at +0x0 to 1; cConnMan_update() then watches
+ * mNetConnState.
+ *
+ * @param configIndex  the network configuration (cFEStateNetConfig_connectWithSelectedConfig's choice)
  */
-void cConnMan::connect()
+void cConnMan::connect(int configIndex)
 {
-    cCommSystem_netConnConnect(cCommSystem_mCommSystem);
+    cCommSystem_mCommSystem->netConnConnect(configIndex);
     float timeout;
     if (cCommSystem_mCommSystem->mBroadBand != 0) {
         timeout = cConnMan_broadbandConnectTimeout;
@@ -9679,7 +9679,7 @@ extern "C" void cUsbKeyboard_destroyInstance(void) {
 INCLUDE_ASM("dirtysock/tagsunk", __12cUsbKeyboard);
 #ifdef SKIP_ASM
 extern char cUsbKeyboard_readerBuffers[];
-extern "C" void usbkeyboard_setupKeyboard(void* self);
+extern "C" void usbkeyboard_setupKeyboard(int keyboard, int on);
 extern "C" int kbReader_init(int a0, int a1, void* name, void* cb, int a4);
 extern "C" void* MEM_fill(void* dst, int value, int size);
 
@@ -9722,22 +9722,24 @@ cUsbKeyboard::~cUsbKeyboard()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", usbkeyboard_setupKeyboard);
 #ifdef SKIP_ASM
-extern "C" void kbReader_defaultOnConnect(void* self);
-extern "C" void sceUsbKbSetArrangement(void* self, int a1);
-extern "C" void sceUsbKbSetReadMode(void* self, int a1);
+extern "C" void kbReader_defaultOnConnect(int keyboard, int on);
+extern "C" void sceUsbKbSetArrangement(int keyboard, int arrangement);
+extern "C" void sceUsbKbSetReadMode(int keyboard, int readMode);
 
 /**
  * Sets up a newly connected USB keyboard: the connect callback cUsbKeyboard::cUsbKeyboard registers.
  *
- * Runs the library's default callback kbReader_defaultOnConnect (LED setup; the second argument register passes through untouched),
- * then sceUsbKbSetArrangement and sceUsbKbSetReadMode with the keyboard number (the first argument) and 0, which put
- * that keyboard's two modes back to 0.
+ * Runs the library's default callback kbReader_defaultOnConnect (LED setup), then sceUsbKbSetArrangement and
+ * sceUsbKbSetReadMode with @p keyboard and 0, which put that keyboard's two modes back to 0.
+ *
+ * @param keyboard  the keyboard number
+ * @param on  the connect state kbReader passes (passed on)
  */
-extern "C" void usbkeyboard_setupKeyboard(void* self)
+extern "C" void usbkeyboard_setupKeyboard(int keyboard, int on)
 {
-    kbReader_defaultOnConnect(self);
-    sceUsbKbSetArrangement(self, 0);
-    sceUsbKbSetReadMode(self, 0);
+    kbReader_defaultOnConnect(keyboard, on);
+    sceUsbKbSetArrangement(keyboard, 0);
+    sceUsbKbSetReadMode(keyboard, 0);
 }
 #endif
 

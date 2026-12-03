@@ -1765,7 +1765,6 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void cMCOverlayManager_GetMessage(void*, unsigned short*, int);
-extern "C" void cOVState_onUpdate(void);
 extern "C" void cUIState_onUpdate(void*);
 extern "C" void cMCOverlayManager_ManagerStart(void*);
 extern "C" bool cMCOverlayManager_isManagerDone(void*);
@@ -1803,7 +1802,7 @@ void cFEMemCard::onUpdate()
 {
     if (mStatusPopup == 0 && mpKeyboard == 0) {
         if ((int)SSXApp->Game != 0) {
-            cOVState_onUpdate();
+            cOVState::onUpdate();
         } else {
             cUIState_onUpdate(this);
         }

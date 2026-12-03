@@ -2903,19 +2903,17 @@ void cOVState_TRANSPORT::onCreateScreen()
 }
 #endif
 
-extern "C" void* cUITemplate_MAP_onWidgetCreate(void*);
-
 //99.29%
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onWidgetCreate__FPv);
 #ifdef SKIP_ASM
 /**
  * Transport overlay's widget-create hook: forwards to the embedded map template (cUITemplate_MAP_onWidgetCreate on +0x9C).
  *
- * As declared it takes only the state; the widget reaches cUITemplate_MAP_onWidgetCreate untouched in the second argument register.
+ * @param widget  the widget being created
  */
-void cOVState_TRANSPORT::onWidgetCreate(cUIThing*)
+void cOVState_TRANSPORT::onWidgetCreate(cUIThing* widget)
 {
-    cUITemplate_MAP_onWidgetCreate(&mMap);
+    mMap.onWidgetCreate(widget);
 }
 #endif
 
@@ -3029,19 +3027,17 @@ bool cOVState_TRANSPORT::onInputBegin(cUIInput* input)
 }
 #endif
 
-extern "C" void* cUITemplate_MAP_onInputAlways(void*);
-
 //99.29%
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onInputAlways__FPv);
 #ifdef SKIP_ASM
 /**
  * Transport overlay's every-frame input hook: forwards to cUITemplate_MAP_onInputAlways for the template at +0x9C.
  *
- * As declared it takes only the state; the input reaches the template untouched in the second argument register.
+ * @param input  the frame's input
  */
-void cOVState_TRANSPORT::onInputAlways(cUIInput*)
+void cOVState_TRANSPORT::onInputAlways(cUIInput* input)
 {
-    cUITemplate_MAP_onInputAlways(&mMap);
+    mMap.onInputAlways(input);
 }
 #endif
 

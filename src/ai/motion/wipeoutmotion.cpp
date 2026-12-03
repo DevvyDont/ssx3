@@ -141,7 +141,6 @@ void cWipeoutMotion::throwRider(t4Vector* initVel, t4Vector* initAngVel)
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_step);
 #ifdef SKIP_ASM
-extern "C" void cWipeoutMotion_stepThrownBoard();
 extern "C" void cWipeoutMotion_stepGroundMotion(cWipeoutMotion*);
 extern "C" void cWipeoutMotion_stepAirMotion(cWipeoutMotion*);
 
@@ -149,12 +148,11 @@ extern "C" void cWipeoutMotion_stepAirMotion(cWipeoutMotion*);
  * Steps the wipeout physics one tick: the thrown board, then the rider on the ground or in the air.
  *
  * Calls cWipeoutMotion_stepThrownBoard (the board, while the root pose override is on), then cWipeoutMotion_stepGroundMotion for WMS_Ground or
- * cWipeoutMotion_stepAirMotion (air predictor) for WMS_Air. cWipeoutMotion_stepThrownBoard is declared without arguments here but still
- * receives self.
+ * cWipeoutMotion_stepAirMotion (air predictor) for WMS_Air.
  */
 void cWipeoutMotion::step()
 {
-    cWipeoutMotion_stepThrownBoard();
+    stepThrownBoard();
     if (WipeoutMotionState == 0)
     {
         this->stepGroundMotion();
@@ -169,7 +167,6 @@ void cWipeoutMotion::step()
 //100%
 INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_resolve);
 #ifdef SKIP_ASM
-extern "C" void cWipeoutMotion_resolveThrownBoard();
 extern "C" void cWipeoutMotion_resolveGroundMotion(cWipeoutMotion*);
 extern "C" void cWipeoutMotion_resolveAirMotion(cWipeoutMotion*);
 
@@ -178,11 +175,11 @@ extern "C" void cWipeoutMotion_resolveAirMotion(cWipeoutMotion*);
  * air.
  *
  * Calls cWipeoutMotion_resolveThrownBoard (the board against the world), then cWipeoutMotion_resolveGroundMotion for WMS_Ground or cWipeoutMotion_resolveAirMotion for
- * WMS_Air. cWipeoutMotion_resolveThrownBoard is declared without arguments here but still receives self.
+ * WMS_Air.
  */
 void cWipeoutMotion::resolve()
 {
-    cWipeoutMotion_resolveThrownBoard();
+    resolveThrownBoard();
     if (WipeoutMotionState == 0)
     {
         this->resolveGroundMotion();
