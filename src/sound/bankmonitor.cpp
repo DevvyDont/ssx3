@@ -4804,7 +4804,7 @@ extern "C" void PATH_status(int, void*);
  */
 extern "C" int cSongInstance_GetPathStatus(void)
 {
-    int buf[10];
+    int buf[11];  // PATH_status fills 11 words (0x2C): retail's frame has the room (ra at sp + 0x30)
     PATH_status(0x11000001, buf);
     return buf[9];
 }

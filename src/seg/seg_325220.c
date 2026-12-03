@@ -5798,17 +5798,15 @@ int func_0042AC90_impl(int blockAddr) {
 //100%
 INCLUDE_ASM("seg/seg_325220", func_0042AD08);
 #ifdef SKIP_ASM
-extern int func_0042AC90(void);
 /**
- * Frees a block of IOP memory: forwards its argument register unchanged to func_0042AC90.
+ * Frees a block of IOP memory: forwards @p blockAddr to func_0042AC90. Called by SNDPLATFORM_memfree and
+ * SNDPLATFORM_restore.
  *
- * Declared without parameters; the caller's address in the first argument register reaches func_0042AC90 as is. Called
- * by SNDPLATFORM_memfree and SNDPLATFORM_restore.
- *
+ * @param blockAddr  the IOP address of the block
  * @return the result of func_0042AC90
  */
-int func_0042AD08(void) {
-    return func_0042AC90();
+int func_0042AD08(int blockAddr) {
+    return func_0042AC90_impl(blockAddr);
 }
 #endif
 

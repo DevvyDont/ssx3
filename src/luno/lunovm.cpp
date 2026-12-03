@@ -503,6 +503,64 @@ extern char str_cLunoTable[];
 typedef cLunoVar (*tLunoCFunc)(int numArgs, cLunoArg* args);
 extern tLunoCFunc gLunoCFunctions[] __asm__("D_00441F38");
 
+#ifdef HOST
+// The natives of seg/seg_1FBE38.cpp that take their result as an explicit first parameter and return it: g++ 2.95's
+// MIPS struct return (the hidden pointer in $a0) written out in C. On the PS2 they are called like the others, through
+// tLunoCFunc; an i386 struct return differs from an explicit parameter (Linux: the callee pops the hidden pointer), so
+// the host calls them through their own type.
+typedef void* (*tLunoCFuncResultArg)(void* result, int numArgs, cLunoArg* args);
+extern "C" void* MakeFenceFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CollectFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* MissionFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* IsGamePathFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* IsGameModeFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderActionFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* HasActiveObjectFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CollectCountFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* AnimFrameFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* FrameUpdateEventFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* GotoTaskFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* AdvanceToTaskFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderDistanceFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderSpeedFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CurrentInstanceFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CurrentTaskFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CurrentRailFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderInVolumeFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderIsHumanFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* AIRandomFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CurrentTrickFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderMetricFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* RiderHeightFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* IsIconEnabledFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* CheckGateFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* IsGameEventFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* AnimDirFunc(void* result, int numArgs, cLunoArg* args);
+extern "C" void* ShowMessageIconFunc(void* result, int numArgs, cLunoArg* args);
+static const tLunoCFuncResultArg kLunoCFuncsResultArg[] = {
+    MakeFenceFunc, CollectFunc, MissionFunc, IsGamePathFunc, IsGameModeFunc, RiderActionFunc, HasActiveObjectFunc,
+    CollectCountFunc, AnimFrameFunc, FrameUpdateEventFunc, GotoTaskFunc, AdvanceToTaskFunc, RiderDistanceFunc,
+    RiderSpeedFunc, CurrentInstanceFunc, CurrentTaskFunc, CurrentRailFunc, RiderInVolumeFunc, RiderIsHumanFunc,
+    AIRandomFunc, CurrentTrickFunc, RiderMetricFunc, RiderHeightFunc, IsIconEnabledFunc, CheckGateFunc,
+    IsGameEventFunc, AnimDirFunc, ShowMessageIconFunc
+};
+
+/**
+ * Whether native @p func takes its result as an explicit first parameter (kLunoCFuncsResultArg).
+ *
+ * @param func  a native of gLunoCFunctions
+ * @return true for the natives of kLunoCFuncsResultArg
+ */
+static bool TakesResultArg(tLunoCFunc func)
+{
+    for (unsigned int i = 0; i < sizeof(kLunoCFuncsResultArg) / sizeof(kLunoCFuncsResultArg[0]); i++) {
+        if ((void*)kLunoCFuncsResultArg[i] == (void*)func)
+            return true;
+    }
+    return false;
+}
+#endif /* HOST */
+
 // Compiled code: a 16-byte header (tChunkHeader, luno/lunofunc.h), the instruction words, then the function table.
 struct sLunoFuncEntry {
     int Name;
@@ -717,6 +775,14 @@ void cLunoVM::execute(const cLunoFunc& func, cLunoVar& result)
             }
             break;
         case kLunoOp_CallC:
+#ifdef HOST
+            if (TakesResultArg(gLunoCFunctions[op.CCall.CFunc])) {
+                cLunoVar value;
+                ((tLunoCFuncResultArg)gLunoCFunctions[op.CCall.CFunc])(&value, op.CCall.NumArgs,
+                                                                      &args[argDepth - op.CCall.NumArgs]);
+                m_Regs[op.CCall.Ret] = value;
+            } else
+#endif /* HOST */
             m_Regs[op.CCall.Ret] = gLunoCFunctions[op.CCall.CFunc](op.CCall.NumArgs, &args[argDepth - op.CCall.NumArgs]);
             argDepth -= op.CCall.NumArgs;
             break;
