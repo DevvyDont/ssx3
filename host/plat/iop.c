@@ -10,6 +10,7 @@
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #include "hostlog.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 // Drivers for hardware the host lacks: the network adapter's DEV9 interface, its Ethernet (SMAP) and the modem
@@ -28,6 +29,15 @@ void func_00426408(int mode)
 int sceSifInitIopHeap(void)
 {
     return 0;
+}
+
+/**
+ * sceSifAllocIopHeap: a block of IOP memory, which on the host is host memory (zeroed); 0 when out of memory. The snd
+ * library's IOP-CPU sample data (render kind 0x100, SNDPLATFORM_memalloc) lives here.
+ */
+void* sceSifAllocIopHeap(unsigned int size)
+{
+    return calloc(1, size);
 }
 
 /** sceSifRebootIop(image): reboots the IOP with a module image (bxIop_rebootWithDnasImage: DNAS271.IMG). Done. */

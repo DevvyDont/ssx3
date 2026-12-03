@@ -29,18 +29,30 @@
 #include <windows.h>
 #else
 #include <link.h>
+#include <stdlib.h>
 #include <sys/mman.h>
+#include <sys/personality.h>
 #include <unistd.h>
 #endif
 
-// The PS2 has 32 MB, of which the game's arena gets about 24. The host's polymorphic objects are a little larger
-// than the EE's (clang's vptr placement), and a debugging margin costs nothing, so the arena is 64 MB.
+// Where it goes: low, as the PS2's main memory is (0x00000000-0x01FFFFFF).
+// - The game's code treats addresses as ints in places (dlmalloc's sizes and comparisons), so an arena above
+//   0x80000000, where Linux puts mmap by default for a 32-bit process, would be negative.
+// - The world cache keeps a stream block's address as (address >> 2) in 24 bits (tWorldCacheDataTag: worldcache.cpp
+//   release_8E20; the `(v >> 8) << 2` decoders in worldview.cpp, world.cpp, wscriptcache.cpp), so the stream data,
+//   which the arena holds, must lie below 64 MB (RACE.md, crash 3: at 0x08000000 the first resolved instance lost
+//   bit 27 of its model's address).
+// The PS2 has 32 MB, of which the game's arena gets about 26. The host's polymorphic objects are a little larger than
+// the EE's (clang's vptr placement), and a margin costs nothing, so the arena takes what lies between 16 MB and 64 MB.
+#ifdef _WIN32
+// Not moved yet (the Windows image, heaps and stacks below 64 MB are unchecked): the world cache fails up here.
 #define ARENA_SIZE (64u * 1024u * 1024u)
-// Where it goes: low, as the PS2's main memory is (0x00000000-0x01FFFFFF). The game's code treats addresses as ints
-// in places (dlmalloc's sizes and comparisons), so an arena above 0x80000000, where Linux puts mmap by default for a
-// 32-bit process, would be negative. 128 MB is above the executable and the C library's brk heap, and far below the
-// shared libraries.
 #define ARENA_BASE 0x08000000u
+#else
+// Linux: the executable ends near 11 MB and the C library's brk heap starts right after it (NoRandomize below).
+#define ARENA_SIZE (48u * 1024u * 1024u)
+#define ARENA_BASE 0x01000000u
+#endif
 #define PAGE 4096u
 
 static const unsigned int kMirrors[2] = { 0x20000000u, 0x30000000u };
@@ -124,6 +136,31 @@ __attribute__((constructor(102))) static void MemMapRam(void)
 }
 
 #else
+
+/**
+ * Runs the program again with address-space randomisation off, once, before any constructor (.preinit_array).
+ * Randomised, the kernel starts the brk heap up to 32 MB past the executable, inside the arena's place below 64 MB;
+ * without it the heap starts right after .bss, and when its growth reaches the arena the C library continues in mmap.
+ * Every run then also gets the same addresses (stacks, libraries), as under gdb. SSX3_ASLR=1 keeps randomisation; if
+ * the heap then lies in the arena's place, MemMapRam stops with "cannot map the game arena".
+ *
+ * @param argc  unused
+ * @param argv  the program's arguments, passed on
+ * @param envp  its environment, passed on
+ */
+static void NoRandomize(int argc, char** argv, char** envp)
+{
+    int p = personality(0xFFFFFFFFu);
+    (void)argc;
+    if (p == -1 || (p & ADDR_NO_RANDOMIZE) || getenv("SSX3_ASLR"))
+        return;
+    if (personality((unsigned int)p | ADDR_NO_RANDOMIZE) == -1)
+        return;
+    execve("/proc/self/exe", argv, envp);
+    HostLog("mem", "re-exec without address randomisation failed; continuing randomised");
+}
+
+__attribute__((section(".preinit_array"), used)) static void (*const kNoRandomize)(int, char**, char**) = NoRandomize;
 
 /** Maps @p fd's first @p size bytes at @p addr and at both mirrors (all fixed; fatal if a place is taken). */
 static void MapWithMirrors(int fd, unsigned int addr, unsigned int size, int replace, const char* what)
