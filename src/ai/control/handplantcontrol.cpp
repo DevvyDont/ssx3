@@ -5260,6 +5260,7 @@ int cRider::getNaturalAirMode()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion__cGroundMotion);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5287,11 +5288,23 @@ RETAIL_VTABLE_ALIAS("_vt$14cRiderVbB0_hpc", "cRider_cScriptObjRider_vtbl")
 // PORT: the retail names of the vtables and dtors g++ references here.
 __asm__("_vt$15cVbDtor00140D80$13cRiderVbC_hpc = cGroundMotion_cScriptObject_vtbl\n"
         "_vt$15cVbDtor00140D80$12cRiderVb_hpc = cGroundMotion_cRider_vtbl\n");
+#else
+/**
+ * Destroys a cGroundMotion part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00140D80).
+ */
+cGroundMotion::~cGroundMotion()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion__cAirMotion);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5315,11 +5328,23 @@ __asm__("_vt$15cVbDtor00140EE0$13cRiderVbC_hpc = cAirMotion_cScriptObject_vtbl\n
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00140EE0$12cRiderVb_hpc = cAirMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cAirMotion part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00140EE0).
+ */
+cAirMotion::~cAirMotion()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion__cRailslideMotion);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5343,6 +5368,17 @@ __asm__("_vt$15cVbDtor00141040$13cRiderVbC_hpc = cRailslideMotion_cScriptObject_
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141040$12cRiderVb_hpc = cRailslideMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cRailslideMotion part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141040).
+ */
+cRailslideMotion::~cRailslideMotion()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -5401,6 +5437,7 @@ const t4Vector& cWipeoutMotion::getRiderAngVel()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cStaticMotion__cStaticMotion);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5424,11 +5461,23 @@ __asm__("_vt$14cHandPlant11C0$13cRiderVbC_hpc = cStaticMotion_cScriptObject_vtbl
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$14cHandPlant11C0$12cRiderVb_hpc = cStaticMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cStaticMotion part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cHandPlant11C0).
+ */
+cStaticMotion::~cStaticMotion()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion__cHandplantMotion);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5452,6 +5501,17 @@ __asm__("_vt$15cVbDtor00141320$13cRiderVbC_hpc = cHandplantMotion_cScriptObject_
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141320$12cRiderVb_hpc = cHandplantMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cHandplantMotion part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141320).
+ */
+cHandplantMotion::~cHandplantMotion()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -5470,6 +5530,7 @@ cHandplantMotion::cHandplantMotion()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cCruiseControl__cCruiseControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5493,11 +5554,23 @@ __asm__("_vt$15cVbDtor001415C8$13cRiderVbC_hpc = cCruiseControl_cScriptObject_vt
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor001415C8$12cRiderVb_hpc = cCruiseControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cCruiseControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor001415C8).
+ */
+cCruiseControl::~cCruiseControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cBoardPressControl__cBoardPressControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5521,11 +5594,23 @@ __asm__("_vt$15cVbDtor00141728$13cRiderVbC_hpc = cBoardPressControl_cScriptObjec
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141728$12cRiderVb_hpc = cBoardPressControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cBoardPressControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141728).
+ */
+cBoardPressControl::~cBoardPressControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cPrewindControl__cPrewindControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5549,11 +5634,23 @@ __asm__("_vt$15cVbDtor00141888$13cRiderVbC_hpc = cPrewindControl_cScriptObject_v
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141888$12cRiderVb_hpc = cPrewindControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cPrewindControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141888).
+ */
+cPrewindControl::~cPrewindControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cBumpControl__cBumpControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5577,11 +5674,23 @@ __asm__("_vt$15cVbDtor001419E8$13cRiderVbC_hpc = cBumpControl_cScriptObject_vtbl
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor001419E8$12cRiderVb_hpc = cBumpControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cBumpControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor001419E8).
+ */
+cBumpControl::~cBumpControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cNaturalAirControl__cNaturalAirControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5605,11 +5714,23 @@ __asm__("_vt$15cVbDtor00141B48$13cRiderVbC_hpc = cNaturalAirControl_cScriptObjec
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141B48$12cRiderVb_hpc = cNaturalAirControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cNaturalAirControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141B48).
+ */
+cNaturalAirControl::~cNaturalAirControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cSpinControl__cSpinControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5633,11 +5754,23 @@ __asm__("_vt$15cVbDtor00141CA8$13cRiderVbC_hpc = cSpinControl_cScriptObject_vtbl
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141CA8$12cRiderVb_hpc = cSpinControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cSpinControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141CA8).
+ */
+cSpinControl::~cSpinControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cGateControl__cGateControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5661,11 +5794,23 @@ __asm__("_vt$15cVbDtor00141E08$13cRiderVbC_hpc = cGateControl_cScriptObject_vtbl
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141E08$12cRiderVb_hpc = cGateControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cGateControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141E08).
+ */
+cGateControl::~cGateControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRailslideControl__cRailslideControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5689,11 +5834,23 @@ __asm__("_vt$15cVbDtor00141F68$13cRiderVbC_hpc = cRailslideControl_cScriptObject
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00141F68$12cRiderVb_hpc = cRailslideControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cRailslideControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00141F68).
+ */
+cRailslideControl::~cRailslideControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cUberGrindControl__cUberGrindControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5717,11 +5874,23 @@ __asm__("_vt$15cVbDtor001420C8$13cRiderVbC_hpc = cUberGrindControl_cScriptObject
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor001420C8$12cRiderVb_hpc = cUberGrindControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cUberGrindControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor001420C8).
+ */
+cUberGrindControl::~cUberGrindControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cWipeoutControl__cWipeoutControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5745,6 +5914,17 @@ __asm__("_vt$15cVbDtor00142228$13cRiderVbC_hpc = cWipeoutControl_cScriptObject_v
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00142228$12cRiderVb_hpc = cWipeoutControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cWipeoutControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00142228).
+ */
+cWipeoutControl::~cWipeoutControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -5763,6 +5943,7 @@ cWipeoutControl::cWipeoutControl()
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cFinishLineControl__cFinishLineControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5786,11 +5967,23 @@ __asm__("_vt$15cVbDtor001424D0$13cRiderVbC_hpc = cFinishLineControl_cScriptObjec
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor001424D0$12cRiderVb_hpc = cFinishLineControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cFinishLineControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor001424D0).
+ */
+cFinishLineControl::~cFinishLineControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cResetControl__cResetControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5814,11 +6007,23 @@ __asm__("_vt$15cVbDtor00142630$13cRiderVbC_hpc = cResetControl_cScriptObject_vtb
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00142630$12cRiderVb_hpc = cResetControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cResetControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00142630).
+ */
+cResetControl::~cResetControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cVoidControl__cVoidControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5842,11 +6047,23 @@ __asm__("_vt$15cVbDtor00142790$13cRiderVbC_hpc = cVoidControl_cScriptObject_vtbl
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor00142790$12cRiderVb_hpc = cVoidControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cVoidControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor00142790).
+ */
+cVoidControl::~cVoidControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantControl__cHandplantControl);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5870,11 +6087,23 @@ __asm__("_vt$15cVbDtor001428F0$13cRiderVbC_hpc = cHandplantControl_cScriptObject
         "_vt$14cRiderVbB0_hpc = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor001428F0$12cRiderVb_hpc = cHandplantControl_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a cHandplantControl part; the source body is empty, so all the work is compiler-generated.
+ *
+ * The virtual cRider base is destroyed by the complete-object destructor. The PS2 build compiles this
+ * destructor from the view above (cVbDtor001428F0).
+ */
+cHandplantControl::~cHandplantControl()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cRiderHandler__cRiderHandler);
 #ifdef SKIP_ASM
+#if RETAIL_VTABLES
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "ai/control/handplantcontrol_classes.h"
 
@@ -5950,6 +6179,16 @@ __asm__("_vt$15cVbDtor00142A50 = cRiderHandler_vtbl\n"
         "_vt$13cVbIn00140D80$13cRiderVbC_hpc = cGroundMotion_cScriptObject_vtbl\n"
         "_vt$13cVbIn00140D80$12cRiderVb_hpc = cGroundMotion_cRider_vtbl\n"
         "_$_12cRiderVb_hpc = _$_6cRider\n");
+#else
+/**
+ * Destroys a rider handler; the source body is empty, so all the work is compiler-generated: the parts are
+ * destroyed in reverse order, then the virtual cRider base in the complete-object destructor. The PS2 build
+ * compiles this destructor from the view above (cVbDtor00142A50).
+ */
+cRiderHandler::~cRiderHandler()
+{
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

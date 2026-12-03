@@ -2096,6 +2096,7 @@ INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX__cDynamicSprayFX);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "visualfx/boardwakefx_classes.h"
 
+#if RETAIL_VTABLES
 /**
  * Destroys a snow spray effect's arrays: the emitters (mEmitters), the spray data (mSprayData) and the bone indices
  * (mBoneIndicies).
@@ -2115,9 +2116,7 @@ __asm__("_vt$15cVbDtor002DF1C8$13cRiderVbC_bwf = cDynamicSprayFX_cScriptObject_v
         "_vt$15cVbDtor002DF1C8$14cRiderVbBC_bwf = cRider_cScriptObjRider_vtbl\n"
         "_vt$15cVbDtor002DF1C8$12cRiderVb_bwf = cDynamicSprayFX_cRider_vtbl\n"
         "_$_12cRiderVb_bwf = _$_6cRider\n");
-#endif
-#if !RETAIL_VTABLES
-
+#else
 /**
  * Destroys a snow spray effect's arrays: the emitters (mEmitters), the spray data (mSprayData) and the bone indices
  * (mBoneIndicies). The PS2 build compiles this destructor from the view above (cVbDtor002DF1C8).
@@ -2128,7 +2127,8 @@ cDynamicSprayFX::~cDynamicSprayFX()
     if (mSprayData != 0) cMemMan_free(mSprayData);
     if (mBoneIndicies != 0) cMemMan_free(mBoneIndicies);
 }
-#endif /* !RETAIL_VTABLES */
+#endif /* RETAIL_VTABLES */
+#endif
 
 //100%
 INCLUDE_ASM("visualfx/boardwakefx", cDynamicSprayFX_reset);
