@@ -1856,6 +1856,7 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat) __asm_
 // Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
 extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
 {
+#if RETAIL_VTABLES
     sCharEquip_B180* self = (sCharEquip_B180*)selfv;
     void* iface = cBE_getInterface(cBE_getBE(), 9);
     int lib = (int)cBEBoltInterface_getBoltDB_noarg();
@@ -1907,6 +1908,56 @@ extern "C" int cFEStateCharEquip_buildItemList_impl(void* selfv, int cat)
     }
     qsort_B180(self->items, self->count, 4, compareEquipItems);
     return self->count;
+#else
+    // the host reads the state through cFEStateCharEquip: clang puts the vptr at 0, so sCharEquip_B180's retail
+    // offsets miss there
+    cFEStateCharEquip* self = static_cast<cFEStateCharEquip*>(selfv);
+    void* iface = cBE_getInterface(cBE_getBE(), 9);
+    int lib = (int)cBEBoltInterface_getBoltDB_noarg();
+    cBECharProfileDB* db = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(iface, self->mUserNum, self->mCharID);
+    tBEBoltDef* list[528];
+    int n = cBEBoltDB_collectCategoryBolts(lib, self->mCharID, cat, list, -1, 0);
+    self->mNumItems = 0;
+    MEM_fill(self->mpItems, 0, sizeof(self->mpItems));
+    if (self->mEquipMode == cFEStateCharEquip::kEquipModeStore) {
+        for (int i = 0; i < n; i++) {
+            tBEBoltDef* it = list[i];
+            if (it->name == 0)
+                continue;
+            if (!(it->flags & 4)) {
+                if (!(it->flags & 0x20))
+                    continue;
+            }
+            tBEProfileBolt* entry = getEntry_B180(db, it->id);
+            if ((it->flags & 0x20) && !self->isStoreCategoryEmpty(lib, db, it->id)) {
+                self->mpItems[self->mNumItems] = it;
+                self->mNumItems++;
+            } else if (!(it->flags & 0x20) && !(entry->flags & 2)
+                       && (self->mStoreNum == cFEStateCharEquip::kAnyStore || self->mStoreNum == it->storeNum)) {
+                self->mpItems[self->mNumItems] = it;
+                self->mNumItems++;
+            }
+        }
+    } else {
+        for (int i = 0; i < n; i++) {
+            tBEBoltDef* it = list[i];
+            if (it->name == 0)
+                continue;
+            if (!(it->flags & 4)) {
+                if (!(it->flags & 0x20))
+                    continue;
+            }
+            tBEProfileBolt* entry = getEntry_B180(db, it->id);
+            if ((!(it->flags & 0x20) && (entry->flags & 2))
+                || ((it->flags & 0x20) && self->hasInventoryItemInCategory(lib, db, it->id))) {
+                self->mpItems[self->mNumItems] = it;
+                self->mNumItems++;
+            }
+        }
+    }
+    qsort_B180(self->mpItems, self->mNumItems, sizeof(tBEBoltDef*), compareEquipItems);
+    return self->mNumItems;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

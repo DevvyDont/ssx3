@@ -568,10 +568,12 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 
 // (prototype from their definition at line 316)
-extern "C" void makeTextPictLineAscii_reen(void* self, char* str, int a2, sVec2f* pos) __asm__("makeTextPictLineAscii");
+extern "C" void makeTextPictLineAscii_reen(tTextPictLine* line, char* str, cFont* font, sVec2f* scale)
+    __asm__("makeTextPictLineAscii");
 
 // (prototype from their definition at line 328)
-extern "C" void makeTextPictLine_reen(void* self, unsigned short* str, int a2, sVec2f* pos) __asm__("makeTextPictLine");
+extern "C" void makeTextPictLine_reen(tTextPictLine* line, unsigned short* str, cFont* font, sVec2f* scale)
+    __asm__("makeTextPictLine");
 
 extern "C" void* cUITextureBank_getElementByHashname(void* self, int id);
 extern "C" int cUIFontInterface_getFontByHashName(void* self, int key);
@@ -714,12 +716,16 @@ struct sGameOpts_9AD0 {
 };
 extern sGameOpts_9AD0 cBEOptionInterface_mOption;
 
-// One screen dimension in pixels, set from the unsigned value the renderer reports.
-// (The stores are aggregate-member stores: the target schedules the GrMan reload above them.)
+// One texture dimension in pixels, set from the unsigned value the renderer reports: mGlow's width and height on
+// onCreateScreen's PS2 side, sHUD1P's scrW / scrH. The stores are struct-member stores (MEM_IN_STRUCT) through an
+// inline call on the member's own address, so g++ 2.95 schedules the next GrMan reload above them, as retail does; a
+// plain member store or a float& helper does not.
 struct sScreenDim_9AD0 {
     float pixels;
     void set(unsigned int v) { pixels = v; }
 };
+// The HUD by its retail offsets. The unit's C reads cOVStateHUD1P's members; this view is left for the host drafts of
+// functions below that are still asm (onRender2D's reads its state through it).
 struct sHUD1P {
     char pad0[0xC];
     int hash;                   // 0x00C
@@ -774,12 +780,15 @@ public:
 };
 
 
-static inline void* findElem_9AD0(char* engine, char* name)
+static inline cTextureElement* findElem_9AD0(cUIEngine* engine, char* name)
 {
     int hash = GetHashValue32(name);
-    return cUITextureBank_getElementByHashname(engine + 0x58, hash);
+    return engine->mTextureBank.getElementByHashname(hash);
 }
-static inline int findFont_9AD0(void* bank, char* name) { return cUIFontInterface_getFontByHashName(bank, GetHashValue32(name)); }
+static inline cFont* findFont_9AD0(cUIFontInterface* fonts, char* name)
+{
+    return fonts->getFontByHashName(GetHashValue32(name));
+}
 
 #if RETAIL_VTABLES
 struct sRace_9AD0 {
@@ -836,71 +845,70 @@ static inline unsigned short* getLocString_9AD0(char* id)
  * Looks up "fefont" / "hudfont", the countdown (nm3w, nm2w, nm1w, go) and "switch" elements, the place digits
  * nm1w-nm6w with st_w / nd_w / rd_w / th_w and "slash", "Sphere", 26 icons and 5x3 boost textures; sizes the
  * bars; picks ":" or "'" as the time separator by the language bits 22-24 of cBEOptionInterface_mOption and measures "00",
- * "-" and "11". Builds the hint boxes: a random Uber trick (L1 or R1 + Square, BXrand() & 1 kept at +0x55C),
- * RECOVER and "%s @skip %s" (kT_OVRCMNPress, kT_OVRCMNToSkip).
+ * "-" and "11". Builds the hint boxes: a random Uber trick (L1 or R1 + Square, BXrand() & 1 kept in
+ * mTextUberIndexLast), RECOVER and "%s @skip %s" (kT_OVRCMNPress, kT_OVRCMNToSkip).
  *
  */
 void cOVStateHUD1P::onCreateScreen()
 {
-    sHUD1P* self = (sHUD1P*)this;
-    self->hash = GetHashValue32(str_hud_b);
+    mHashName = GetHashValue32(str_hud_b);
     sTok_9AD0* entry = gTextPictDB_9AD0;
     while (entry->hash != 0) {
-        sUIItem_9AD0* it = (sUIItem_9AD0*)cUITextureBank_getElementByHashname(self->engine + 0x58, entry->name);
-        entry->tex = it->handle;
-        entry->uv0 = t2Vector(it->getX0(), it->getY0());
-        entry->uv1 = t2Vector(it->getX1(), it->getY1());
+        cTextureElement* it = mpEngine->mTextureBank.getElementByHashname(entry->name);
+        entry->tex = it->mSourceShape;
+        entry->uv0 = t2Vector(it->mLeft, it->mTop);
+        entry->uv1 = t2Vector(it->mRight, it->mBottom);
         entry++;
     }
-    self->f3C4 = 80;
-    self->f3B4 = 0xF0000000;
-    self->f3D0 = -1.0f;
-    self->f3C0 = -1.0f;
-    self->f3C8 = 0;
-    self->f190 = -1.0f;
-    self->f194 = 0;
-    self->f198 = 0;
-    self->f3A4 = 0;
-    self->f3A8 = 0;
-    self->fA44 = 0;
-    self->fC94 = -1.0f;
-    self->f3CC = 0;
+    mEventStateHFX = 80;
+    mLastSongNameHashId = 0xF0000000;
+    mTimeAlertAnimFrame = -1.0f;
+    mEventStateFrame = -1.0f;
+    mEventStateData = 0;
+    mBigRadioAnimFrame = -1.0f;
+    mBigRadioBkgdAnimFrame = 0.0f;
+    mBigRadioTextAnimFrame = 0.0f;
+    mBigRadioTextLinesNum = 0;
+    mBigRadioTextLineSongIndexMax = 0;
+    mMessageFrame = 0.0f;
+    mNISSkipMessageFrame = -1.0f;
+    mRenderFlags = 0;
     for (int i = 0; i < 2; i++) {
-        self->panels[i].f44 = -1;
-        self->panels[i].aiIndex = -1;
-        self->panels[i].rider = -1;
-        self->panels[i].f48 = 1.0f;
-        self->panels[i].f4C = -1.0f;
-        tARGB_9AD0 white;
-        white.r = 1.0f;
-        white.g = 1.0f;
-        white.b = 1.0f;
-        white.a = 1.0f;
-        self->panels[i].col = white;
-        self->panels[i].f64 = -1.0f;
-        self->panels[i].f68 = 0.5f;
-        self->panels[i].f6C = -1;
-        self->panels[i].f70 = -1.0f;
-        self->panels[i].f74 = 0;
-        self->panels[i].f78 = -1.0f;
-        self->panels[i].f80 = 0;
-        self->panels[i].f84 = 0;
-        self->panels[i].f88 = 0;
-        self->panels[i].f7C = 0;
+        mRiderInfo[i].currRank = -1;
+        mRiderInfo[i].rider = -1;
+        mRiderInfo[i].playerID = -1;
+        mRiderInfo[i].rankAnimFrame = 1.0f;
+        mRiderInfo[i].rankGlowFrame = -1.0f;
+        tARGB white;
+        white.A = 1.0f;
+        white.R = 1.0f;
+        white.G = 1.0f;
+        white.B = 1.0f;
+        mRiderInfo[i].uberGlowColour = white;
+        mRiderInfo[i].uberGlowFrame = -1.0f;
+        mRiderInfo[i].uberSpinFrame = 0.5f;
+        mRiderInfo[i].lastPotentialTrickLevel = -1;
+        mRiderInfo[i].potentialTrickLevelChangeAnimFrame = -1.0f;
+        mRiderInfo[i].beatPointChallenge = 0;
+        mRiderInfo[i].pointChallengeSuccessAnimFrame = -1.0f;
+        mRiderInfo[i].renderFilterMask = 0;
+        mRiderInfo[i].renderAddMask = 0;
+        mRiderInfo[i].renderCenterAreaDisplay = 0;
+        mRiderInfo[i].pointOffset = 0;
     }
-    self->f160 = 0;
-    self->f164 = 0;
-    self->f168 = 0;
+    mbFlashIcon = 0;
+    mFlashIconPhase = 0.0f;
+    mFlashIconTime = 0.0f;
     for (int i = 0; i < 3; i++) {
-        self->slots[i].id = -1;
+        mSlopeStylePlaceInfo[i].aiIndex = -1;
     }
     signed char n = 0;
 #if RETAIL_VTABLES
     for (int i = 0; i < getRace_9AD0()->numRiders; i++) {
         char* r = getRace_9AD0()->riders[i];
         if (*(int*)(*(char**)(r + 0x18) + 0x87C) != 0) {
-            self->panels[n].rider = i;
-            self->panels[n].aiIndex = ((cBeing_9AD0*)(*(char**)(r + 0x18) + 0x6C0))->getAIIndex();
+            mRiderInfo[n].playerID = i;
+            mRiderInfo[n].rider = ((cBeing_9AD0*)(*(char**)(r + 0x18) + 0x6C0))->getAIIndex();
             n++;
         }
     }
@@ -908,17 +916,17 @@ void cOVStateHUD1P::onCreateScreen()
     for (int i = 0; i < SSXApp->Game->AI->NumberOfPlayersAllocated; i++) {
         cPlayer* player = SSXApp->Game->AI->Players[i];
         if (player->mIsLocal != 0) {
-            self->panels[n].rider = i;
-            self->panels[n].aiIndex = player->getAIIndex();
+            mRiderInfo[n].playerID = i;
+            mRiderInfo[n].rider = player->getAIIndex();
             n++;
         }
     }
 #endif /* RETAIL_VTABLES */
-    tRect_9AD0 scr;
-    scr.x = 0.0f;
-    scr.y = 0.0f;
-    scr.w = 640.0f;
-    scr.h = 480.0f;
+    tRect scr;
+    scr.X = 0.0f;
+    scr.Y = 0.0f;
+    scr.W = 640.0f;
+    scr.H = 480.0f;
     if (n == 1) {
         t2Vector a;
         t2Vector size;
@@ -932,14 +940,14 @@ void cOVStateHUD1P::onCreateScreen()
         outPos.x = 1.0f;
         outPos.y = 1.0f;
         sc = outPos;
-        cOVStateHUD1P_calcElemPos_reen(self, &outPos.x, &a.x, &size.x, &sc.x, D_00477000.alignX, D_00477000.alignY, 0);
-        tRect_9AD0 r;
-        r.x = outPos.x;
-        r.y = outPos.y;
-        r.w = size.x;
-        r.h = size.y;
-        cHUDRadar_init(self->panels[0].trophy, &scr, &r);
-        cHUDRadar_init(self->panels[1].trophy, &scr, &r);
+        calcElemPos(&outPos.x, &a.x, &size.x, &sc.x, D_00477000.alignX, D_00477000.alignY, 0);
+        tRect r;
+        r.X = outPos.x;
+        r.Y = outPos.y;
+        r.W = size.x;
+        r.H = size.y;
+        mRiderInfo[0].radar.init(&scr, &r);
+        mRiderInfo[1].radar.init(&scr, &r);
     } else {
         t2Vector a;
         t2Vector size;
@@ -953,79 +961,84 @@ void cOVStateHUD1P::onCreateScreen()
         outPos.x = 1.0f;
         outPos.y = 1.0f;
         sc = outPos;
-        cOVStateHUD1P_calcElemPos_reen(self, &outPos.x, &a.x, &size.x, &sc.x, D_00477B40.alignX, D_00477B40.alignY, 0);
-        tRect_9AD0 trophyRect0;
-        trophyRect0.x = outPos.x;
-        trophyRect0.y = outPos.y;
-        trophyRect0.w = size.x;
-        trophyRect0.h = size.y;
-        cHUDRadar_init(self->panels[0].trophy, &scr, &trophyRect0);
-        cOVStateHUD1P_calcElemPos_reen(self, &outPos.x, &a.x, &size.x, &sc.x, D_00477B40.alignX, D_00477B40.alignY, 1);
-        tRect_9AD0 trophyRect1;
-        trophyRect1.x = outPos.x;
-        trophyRect1.y = outPos.y;
-        trophyRect1.w = size.x;
-        trophyRect1.h = size.y;
-        cHUDRadar_init(self->panels[1].trophy, &scr, &trophyRect1);
+        calcElemPos(&outPos.x, &a.x, &size.x, &sc.x, D_00477B40.alignX, D_00477B40.alignY, 0);
+        tRect radarRect0;
+        radarRect0.X = outPos.x;
+        radarRect0.Y = outPos.y;
+        radarRect0.W = size.x;
+        radarRect0.H = size.y;
+        mRiderInfo[0].radar.init(&scr, &radarRect0);
+        calcElemPos(&outPos.x, &a.x, &size.x, &sc.x, D_00477B40.alignX, D_00477B40.alignY, 1);
+        tRect radarRect1;
+        radarRect1.X = outPos.x;
+        radarRect1.Y = outPos.y;
+        radarRect1.W = size.x;
+        radarRect1.H = size.y;
+        mRiderInfo[1].radar.init(&scr, &radarRect1);
     }
     cBE_getInterface_Fv(cBE_getBE(), 4);
-    self->bank428 = findFont_9AD0(*(void**)(self->engine + 8), str_fefont);
-    self->font = (void*)findFont_9AD0(*(void**)(self->engine + 8), str_hudfont);
-    self->w440 = findElem_9AD0(self->engine, str_nm3w);
-    self->w43C = findElem_9AD0(self->engine, str_nm2w);
-    self->w438 = findElem_9AD0(self->engine, str_nm1w);
-    self->w434 = findElem_9AD0(self->engine, str_go);
-    self->w470 = findElem_9AD0(self->engine, str_switch);
+    mpFEFont = findFont_9AD0(mpEngine->mpFontInterface, str_fefont);
+    mpHUDFont = findFont_9AD0(mpEngine->mpFontInterface, str_hudfont);
+    mpCountdownElements[3] = findElem_9AD0(mpEngine, str_nm3w);
+    mpCountdownElements[2] = findElem_9AD0(mpEngine, str_nm2w);
+    mpCountdownElements[1] = findElem_9AD0(mpEngine, str_nm1w);
+    mpCountdownElements[0] = findElem_9AD0(mpEngine, str_go);
+    unk_470 = findElem_9AD0(mpEngine, str_switch);
     for (int i = 0; i < 26; i++) {
-        self->icons[i] = cUITextureBank_getElementByHashname(self->engine + 0x58, D_004C88D8[i]);
+        mpGenTexElem[i] = mpEngine->mTextureBank.getElementByHashname(D_004C88D8[i]);
     }
     cPS2GraphicsMan* gfx = GrMan;
-    self->mode = gfx->_EffectTexMap[0];
-    self->f490 = 0xDEEDDEED;
+    mGlow.mSourceShape = gfx->_EffectTexMap[0];
+    mGlow.mHashID = 0xDEEDDEED;
+#if RETAIL_VTABLES
     {
-        self->scrW.set(GrMan->GetTextureWidth(self->mode));
+        ((sScreenDim_9AD0*)&mGlow.mWidth)->set(GrMan->GetTextureWidth(mGlow.mSourceShape));
     }
     {
-        self->scrH.set(GrMan->GetTextureHeight(self->mode));
+        ((sScreenDim_9AD0*)&mGlow.mHeight)->set(GrMan->GetTextureHeight(mGlow.mSourceShape));
     }
-    self->w444[0] = findElem_9AD0(self->engine, str_nm1w);
-    self->w444[1] = findElem_9AD0(self->engine, str_nm2w);
-    self->w444[2] = findElem_9AD0(self->engine, str_nm3w);
-    self->w444[3] = findElem_9AD0(self->engine, str_nm4w);
-    self->w444[4] = findElem_9AD0(self->engine, str_nm5w);
-    self->w444[5] = findElem_9AD0(self->engine, str_nm6w);
-    self->w444[6] = findElem_9AD0(self->engine, str_st_w);
-    self->w444[7] = findElem_9AD0(self->engine, str_nd_w);
-    self->w444[8] = findElem_9AD0(self->engine, str_rd_w);
-    self->w444[9] = findElem_9AD0(self->engine, str_th_w);
-    self->w444[10] = findElem_9AD0(self->engine, str_slash_b);
+#else
+    mGlow.mWidth = GrMan->GetTextureWidth(mGlow.mSourceShape);
+    mGlow.mHeight = GrMan->GetTextureHeight(mGlow.mSourceShape);
+#endif /* RETAIL_VTABLES */
+    mpNumWhite[0] = findElem_9AD0(mpEngine, str_nm1w);
+    mpNumWhite[1] = findElem_9AD0(mpEngine, str_nm2w);
+    mpNumWhite[2] = findElem_9AD0(mpEngine, str_nm3w);
+    mpNumWhite[3] = findElem_9AD0(mpEngine, str_nm4w);
+    mpNumWhite[4] = findElem_9AD0(mpEngine, str_nm5w);
+    mpNumWhite[5] = findElem_9AD0(mpEngine, str_nm6w);
+    mpNumOrdinal[0] = findElem_9AD0(mpEngine, str_st_w);
+    mpNumOrdinal[1] = findElem_9AD0(mpEngine, str_nd_w);
+    mpNumOrdinal[2] = findElem_9AD0(mpEngine, str_rd_w);
+    mpNumOrdinal[3] = findElem_9AD0(mpEngine, str_th_w);
+    mpNumSlash = findElem_9AD0(mpEngine, str_slash_b);
     for (int i = 0; i < 5; i++) {
         for (int j = 0; j < 3; j++) {
-            self->boost[i][j] = cUITextureBank_getElementByHashname(self->engine + 0x58, D_004C8940[i][j]);
+            mpAdrenalinElem[i][j] = mpEngine->mTextureBank.getElementByHashname(D_004C8940[i][j]);
         }
     }
-    self->w538 = findElem_9AD0(self->engine, str_Sphere);
+    unk_538 = findElem_9AD0(mpEngine, str_Sphere);
     {
     t2Vector a;
     getElemSize_9AD0(&D_00476940, &a, 0);
-    setupVertBar_9AD0(&self->bars[0], a.y);
+    setupVertBar_9AD0(&unk_53C[0], a.y);
     getElemSize_9AD0(&D_00477480, &a, 0);
-    setupVertBar_9AD0(&self->bars[1], a.y);
+    setupVertBar_9AD0(&unk_53C[1], a.y);
     getElemSize_9AD0(&D_00477048, &a, 0);
-    self->bars[2].numMidSegments = 1;
-    self->bars[2].partScale = 1.0f;
+    mWipeoutMeterConfig1P.numMidSegments = 1;
+    mWipeoutMeterConfig1P.partScale = 1.0f;
     a.x -= 23.0f;
     if (a.x - 18.0f < 0.0f) {
-        self->bars[2].numMidSegments = 0;
-        self->bars[2].partScale = a.x * (1.0f / 18.0f);
+        mWipeoutMeterConfig1P.numMidSegments = 0;
+        mWipeoutMeterConfig1P.partScale = a.x * (1.0f / 18.0f);
     }
     getElemSize_9AD0(&D_00477B88, &a, 0);
-    self->bars[3].numMidSegments = 1;
-    self->bars[3].partScale = 1.0f;
+    mWipeoutMeterConfig2P.numMidSegments = 1;
+    mWipeoutMeterConfig2P.partScale = 1.0f;
     a.x -= 23.0f;
     if (a.x - 18.0f < 0.0f) {
-        self->bars[3].numMidSegments = 0;
-        self->bars[3].partScale = a.x * (1.0f / 18.0f);
+        mWipeoutMeterConfig2P.numMidSegments = 0;
+        mWipeoutMeterConfig2P.partScale = a.x * (1.0f / 18.0f);
     }
     }
     {
@@ -1033,34 +1046,34 @@ void cOVStateHUD1P::onCreateScreen()
     switch ((opts.flags >> 22) & 7) {
     case 0:
     case 2:
-        self->fontName = D_004A21E4;
+        mpTimeDivider = D_004A21E4;
         break;
     case 1:
     case 3:
-        self->fontName = D_004A21EC;
+        mpTimeDivider = D_004A21EC;
         break;
     }
     }
-    self->w16C = cFont_textExtent(self->font, self->fontName, 0, 0, 1.0f, 1.0f);
-    self->w170 = cFont_textExtent(self->font, str_00, 0, 0, 1.0f, 1.0f);
-    self->w174 = cFont_textExtent(self->font, str_dash, 0, 0, 1.0f, 1.0f);
-    self->w178 = (self->w170 - cFont_textExtent(self->font, str_11_b, 0, 0, 1.0f, 1.0f)) * 0.25f;
-    self->f17C = 0;
-    self->f180 = 0;
-    self->f184 = 0;
-    self->f188 = 0;
-    self->f18C = 0xFFFFFFFF;
-    self->rnd = BXrand() & 1;
-    makeTextPictLineAscii_reen(self->box560, D_004A21D0[self->rnd], self->bank428, &D_004A4F50);
-    makeTextPictLineAscii_reen(self->box6AC, D_004A21D8, self->bank428, &D_004A4F50);
-    makeTextPictLineAscii_reen(self->box7F8, D_004A21D8, self->bank428, &D_004A4F50);
+    mTimeSeparatorWidth = mpHUDFont->textExtent(mpTimeDivider, 0, 0, 1.0f, 1.0f);
+    mTimeValueWidth = mpHUDFont->textExtent(str_00, 0, 0, 1.0f, 1.0f);
+    mTimePrefixWidth = mpHUDFont->textExtent(str_dash, 0, 0, 1.0f, 1.0f);
+    mDigitOneOffsetX = (mTimeValueWidth - mpHUDFont->textExtent(str_11_b, 0, 0, 1.0f, 1.0f)) * 0.25f;
+    mTimeHour = 0;
+    mTimeMin = 0;
+    mTimeSec = 0;
+    mTimeSecFrac = 0;
+    mLastMissionID = 0xFFFFFFFF;
+    mTextUberIndexLast = BXrand() & 1;
+    makeTextPictLineAscii_reen(&mTextUberHelp, D_004A21D0[mTextUberIndexLast], mpFEFont, &D_004A4F50);
+    makeTextPictLineAscii_reen(&mTextRecoverHelp, D_004A21D8, mpFEFont, &D_004A4F50);
+    makeTextPictLineAscii_reen(&mTextRecoverHelpAlt, D_004A21D8, mpFEFont, &D_004A4F50);
     unsigned short fmt[32];
     USTR_strcpyA(fmt, str_pct_s_at_skip_pct_s);
     unsigned short* name = getLocString_9AD0(str_kT_OVRCMNPress);
     unsigned short* skip = getLocString_9AD0(str_kT_OVRCMNToSkip);
     unsigned short buf[32];
     USTR_sprintf(buf, fmt, name, skip);
-    makeTextPictLine_reen(self->boxB48, buf, self->bank428, &D_004A4F58);
+    makeTextPictLine_reen(&mSkipMessage, buf, mpFEFont, &D_004A4F58);
 }
 #endif
 

@@ -149,6 +149,10 @@ struct cFEStateCharEquip : public cFEState {
     // [U] getIconID creates the texture when it is -1, otherwise reloads it.
     enum { kNoTextureID = -1 };
 
+    // mStoreNum outside a store's hub (name ours): [R] the constructor stores -1 when the last hub has no store;
+    // [U] cFEStateCharEquip_buildItemList's store list then takes every store's items.
+    enum { kAnyStore = -1 };
+
     // Methods bound to their retail symbols by asm labels.
     bool isInStore() __asm__("cFEStateCharEquip_isInStore");
     int isIconsLoaded() __asm__("cFEStateCharEquip_isIconsLoaded");

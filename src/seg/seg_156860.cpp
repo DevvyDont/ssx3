@@ -7,6 +7,7 @@
 #include "online/dnasman.h"
 #include "online/buddyman.h"
 #include "online/lobbyman.h"
+#include "online/event.h"
 #include "be/beintnetwork.h"
 #include "online/commsystem.h"
 #include "online/gamecomm.h"
@@ -3441,15 +3442,15 @@ INCLUDE_ASM("seg/seg_156860", lobbyman_postEventToTopScreen);
  * Passes an event to the front end's top screen.
  *
  * When the front end exists, takes the top state of its UI engine's state stack (cUIStateStack_getTopState) and calls
- * its handleEvent (virtual slot 24) with the event's first word and the event. dispatchLobbyEvent calls it.
+ * its handleEvent (virtual slot 24) with the event's type and the event. dispatchLobbyEvent calls it.
  *
- * @param event  the event (first word: its id)
+ * @param event  the event
  */
-extern "C" void lobbyman_postEventToTopScreen(int *event) {
+extern "C" void lobbyman_postEventToTopScreen(online::Event *event) {
     cFE *fe = SSXApp->RealFE;
     if (fe != 0) {
         cUIState *topState = (cUIState *)fe->mpUI->mStateStack.getTopState();
-        topState->handleEvent(*event, event);
+        topState->handleEvent(event->mType, event);
     }
 }
 #endif

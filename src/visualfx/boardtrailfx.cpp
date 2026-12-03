@@ -642,25 +642,20 @@ extern "C" void cBoardTrailFX_update(sBTrail_8938* self)
 //100%
 INCLUDE_ASM("visualfx/boardtrailfx", cBoardTrailFX_render);
 #ifdef SKIP_ASM
-struct sMtxEntry_A480 {
-    int v[5];
-};
 extern int cRenderToggles_m_DisableBoardTrail;
 extern int cRenderToggles_m_DisableAIBoardTrail;
-struct sRenderCtx_A480 {
-    char pad[0xE84];
-    sMtxEntry_A480* top;
-};
 
-static inline void push_A480(sRenderCtx_A480* ctx)
+// cGraphicsMan's draw-state stack, inline (cGraphicsMan::PushDrawState / PopDrawState are the out-of-line copies):
+// push copies the current draw state into the next entry and makes it current, pop steps back one entry.
+static inline void pushDrawState_A480(cPS2GraphicsMan* graphicsMan)
 {
-    ctx->top[1] = ctx->top[0];
-    ctx->top++;
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
 }
 
-static inline void pop_A480(sRenderCtx_A480* ctx)
+static inline void popDrawState_A480(cPS2GraphicsMan* graphicsMan)
 {
-    ctx->top--;
+    graphicsMan->m_pCurrentDrawState--;
 }
 
 /**
@@ -682,8 +677,8 @@ void cBoardTrailFX::render()
     if (BufLen < 2) {
         return;
     }
-    push_A480((sRenderCtx_A480*)GrMan);
-    pop_A480((sRenderCtx_A480*)GrMan);
+    pushDrawState_A480(GrMan);
+    popDrawState_A480(GrMan);
 }
 #endif
 
@@ -707,7 +702,7 @@ extern "C" void renderBoardTrails(char** trails, int n)
 {
     BoardTrailInfoT strips[16];
     int count = 0;
-    push_A480((sRenderCtx_A480*)GrMan);
+    pushDrawState_A480(GrMan);
     if (n > 0) {
     do {
         cBoardTrailFX* trail = (cBoardTrailFX*)(*trails);
@@ -738,7 +733,7 @@ extern "C" void renderBoardTrails(char** trails, int n)
         cPS2GraphicsMan* ctx = GrMan;
         ctx->RenderMultipleBoardTrails((BoardTrailInfoT*)strips, count);
     }
-    pop_A480((sRenderCtx_A480*)GrMan);
+    popDrawState_A480(GrMan);
 }
 #endif
 
@@ -1243,21 +1238,6 @@ void cTrickBoostFX::update()
 INCLUDE_ASM("visualfx/boardtrailfx", cTrickBoostFX_render);
 #ifdef SKIP_ASM
 
-struct sRctxVE_B198 {
-    short delta;
-    short index;
-    void (*fn)(void*, int, void*, int);
-};
-
-struct sRctx_B198 {
-    char pad_0x0[0xE84];
-    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
-    char pad_0xE88[0x1048 - 0xE88];
-    int curTex;                 // 0x1048
-    char pad_0x104C[0x10D8 - 0x104C];
-    sRctxVE_B198* vtable;       // 0x10D8
-};
-
 extern sDrawState sDrawState_s_defaultDrawState;
 
 
@@ -1268,10 +1248,11 @@ struct sTrailCol_B198 {
     float b;
 };
 
-static inline void push_B198(sRctx_B198* ctx)
+// cGraphicsMan's draw-state push, inline (cGraphicsMan::PushDrawState is the out-of-line copy).
+static inline void pushDrawState_B198(cPS2GraphicsMan* graphicsMan)
 {
-    ctx->top[1] = ctx->top[0];
-    ctx->top++;
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
 }
 
 static inline void addVtx_B198(tBxVertex* v, const sTrailCol_B198& c, float s, float t, const sV4_2EADD0& pos)
@@ -1297,7 +1278,7 @@ void cTrickBoostFX::render()
     if (mNumActiveBlurBuffers < 2) {
         return;
     }
-    push_B198((sRctx_B198*)GrMan);
+    pushDrawState_B198(GrMan);
     *GrMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState;
     int tex = GrMan->_EffectTexMap[62];
     short* texSlot = &GrMan->m_pCurrentDrawState->m_textureState.m_texid[0];
