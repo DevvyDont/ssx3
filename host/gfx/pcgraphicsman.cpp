@@ -250,6 +250,7 @@ cPCGraphicsMan::cPCGraphicsMan()
     for (const char* c = fxLog; c && *c >= '0' && *c <= '9'; c++)
         mFxLog = mFxLog * 10 + (*c - '0');
     GfxSetZSampleHook(ZSampleHook, this);
+    GfxSetFogHooks(FogAddHook, FogRenderHook, this);
     mNumTargets = mNumShadowBatches = mNumProjectors = 0;
     mShadowOpen = -1;
     mShadowVerts = new sGfxVertex[kMaxShadowVerts];
@@ -263,6 +264,7 @@ cPCGraphicsMan::~cPCGraphicsMan()
 {
     GfxSetPatchHook(0, 0);
     GfxSetZSampleHook(0, 0);
+    GfxSetFogHooks(0, 0, 0);
     delete[] mShadowVerts;
     delete mBackend;
     GfxDrawListFree(&mList);
@@ -1947,10 +1949,10 @@ void cPCGraphicsMan::endFrameStats()
             cs.mBuilt, cs.mLate, cs.mStale, cs.mFreed, cs.mUnknown);
     HostLog("gfx", "3D frame %d: effects (%.3f ms): trails %.1f (%.1f triangles), wakes %.1f (%.1f triangles),"
             " emitters %.1f static / %.1f dynamic / %.1f colour / %.1f snow, %.1f particles (%.1f quads), grid meshes"
-            " %.1f (%.1f triangles), line strips %.1f", mFrameCount, t.mEffectMs * f, t.mTrails * f,
+            " %.1f (%.1f triangles), line strips %.1f, fog sprites %.1f", mFrameCount, t.mEffectMs * f, t.mTrails * f,
             t.mTrailTris * f, t.mWakes * f, t.mWakeTris * f, t.mEmitters[0] * f, t.mEmitters[1] * f,
             t.mEmitters[2] * f, t.mEmitters[3] * f, t.mParticles * f, t.mParticleQuads * f, t.mGridMeshes * f,
-            t.mGridTris * f, t.mLineStrips * f);
+            t.mGridTris * f, t.mLineStrips * f, t.mFogSprites * f);
     HostLog("gfx", "3D frame %d: textures uploaded %d: %d with the PS2's mip levels, %d mipmapped without (padded or"
             " undecodable: level 0 only); %d from the texture pack (%.1f MB of files)", mFrameCount, mTexUploads,
             mTexChains, mTexNoChain, mTexReplaced, mTexReplacedBytes / 1048576.0);

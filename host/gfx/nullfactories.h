@@ -115,8 +115,9 @@ public:
 };
 
 /**
- * cNullFogParticleMan: the fog-volume particles. The generic cFogParticleMan::render calls platformrender; the
- * instances added each frame are dropped. TODO(plat/gfx): the D3D11 renderer draws the fog spheres.
+ * cNullFogParticleMan: the fog-volume particles. The generic cFogParticleMan::render sorts the sort keys and calls
+ * platformrender under the draw state it pushed. With the PC renderer's hooks (GfxSetFogHooks, round S9) addFogInstance
+ * queues the sprites there and platformrender draws them; without them the instances are dropped.
  */
 class cNullFogParticleMan : public cFogParticleMan {
 public:
@@ -125,6 +126,15 @@ public:
     virtual void addFogInstance(void* instances, int count, int clip);
     virtual void platformrender();
 };
+
+/**
+ * The PC renderer's fog sprites (round S9): @p add projects the instances' points into its queue, setting the manager's
+ * miNumSphere and cFogParticleMan_mSortKey as cPS2FogParticleMan::addFogInstance does; @p render draws the queue in
+ * sort-key order (cPS2FogParticleMan::platformrender). Null hooks drop them.
+ */
+typedef void (*tGfxFogAddHook)(void* ctx, cFogParticleMan* man, void* instances, int count, int clip);
+typedef void (*tGfxFogRenderHook)(void* ctx, cFogParticleMan* man);
+void GfxSetFogHooks(tGfxFogAddHook add, tGfxFogRenderHook render, void* ctx);
 
 /** The host's fog-particle factory (main/gameload.cpp's HOST branch of cGame_loadTrack; retail news the PS2 class). */
 cFogParticleMan* cFogParticleMan_construct();

@@ -33,6 +33,8 @@ struct sGfxTexSource;
 struct tPatchRecord;
 struct cHalo;
 
+struct cFogParticleMan;
+
 class cPCGraphicsMan : public cNullGraphicsMan {
 public:
     enum {
@@ -145,6 +147,18 @@ protected:
     void dynamicParticles(const void* emitter, int kind);
     void finishParticles(int reserved, int used);
     void snowBox(const tSnowBoxData& box, int fluffs);
+    /** Round S9: the fog-volume sprites (GfxSetFogHooks; particles.cpp). */
+    struct sFogSprite {
+        float mX, mY, mZ, mW;       ///< the point through screenWorld (pixels x w, GS depth x w)
+        float mHalfX, mHalfY;       ///< size x the screen focal lengths (pixels x w)
+        unsigned char mRgba[4];     ///< colour x 128, alpha x 128 (the PS2's GS units)
+    };
+    enum { kMaxFogSprites = 256 };  ///< cPS2FogParticleMan's mSprites[256] (retail has no bound check)
+    sFogSprite mFogSprites[kMaxFogSprites];
+    static void FogAddHook(void* ctx, cFogParticleMan* man, void* instances, int count, int clip);
+    static void FogRenderHook(void* ctx, cFogParticleMan* man);
+    void fogAdd(cFogParticleMan* man, void* instances, int count);
+    void fogRender(cFogParticleMan* man);
     int addLines(const void* verts, int n, int flat, int noBlend);
     void addSprite(const sCorner& c0, const sCorner& c1, unsigned int rgba);
     template <class tChar> void drawString(cFont& font, float x, float y, const tChar* str, float xscale,
@@ -242,6 +256,7 @@ protected:
         int mParticles, mParticleQuads; ///< particles generated, quads queued (blur copies included)
         int mGridMeshes, mGridTris; ///< cPCGridMesh renders, their triangles
         int mLineStrips;            ///< RenderLineStrip calls drawn (splines, debug lines)
+        int mFogSprites;            ///< fog-volume sprites drawn (cFogParticleMan)
         double mEffectMs;           ///< the effect slots' CPU time
     };
     /** What a dumped frame's camera file says about one 3D view. */

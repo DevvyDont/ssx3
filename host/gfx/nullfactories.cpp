@@ -212,12 +212,27 @@ cFogParticleMan* cFogParticleMan_construct()
     return new (mem) cNullFogParticleMan;
 }
 
+static tGfxFogAddHook sFogAdd;
+static tGfxFogRenderHook sFogRender;
+static void* sFogCtx;
+
+void GfxSetFogHooks(tGfxFogAddHook add, tGfxFogRenderHook render, void* ctx)
+{
+    sFogAdd = add;
+    sFogRender = render;
+    sFogCtx = ctx;
+}
+
 void cNullFogParticleMan::addFogInstance(void* instances, int count, int clip)
 {
     GFX_SLOT("cFogParticleMan::addFogInstance", "%p, %d, %d", instances, count, clip);
+    if (sFogAdd)
+        sFogAdd(sFogCtx, this, instances, count, clip);
 }
 
 void cNullFogParticleMan::platformrender()
 {
     GFX_SLOT("cFogParticleMan::platformrender", " ");
+    if (sFogRender)
+        sFogRender(sFogCtx, this);
 }

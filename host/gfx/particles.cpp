@@ -17,6 +17,7 @@
 #include "../plat/hostlog.h"
 #include "render/particle.h"
 #include "visualfx/snowbox.h"
+#include "visualfx/fog.h"
 
 extern int cRenderToggles_m_DisableStaticEmitters;     // the debug menu's "Disable Static Emitters"
 extern int cRenderToggles_m_DisableDynamicEmitters;    // ... "Disable Dynamic Emitters"
@@ -573,4 +574,154 @@ void cPCGraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& box)
 {
     GFX_SLOT("RenderSnowBoxFluffs", "%p", (const void*)&box);
     snowBox(box, 1);
+}
+
+// ---- fog-volume sprites (round S9) ----------------------------------------------------------------------------------
+//
+// cGame::renderFogVolumes hands cFogParticleMan the frustum query's fog-sphere instances (inside, then crossing with
+// clip 2) and calls render, which sorts cFogParticleMan_mSortKey far to near, pushes a draw state (the effect texture
+// _EffectTexMap[4], its blend) and calls platformrender. On the PS2 (seg/seg_1DCD10) addFogInstance projects each
+// instance's mesh points with the screen matrix: an instance whose bounding-box centre is 25000 or more away is
+// skipped, from 18000 it fades out; a point at depth 500 or less is skipped, and it fades in up to 2500. Each point
+// becomes a sprite of half size `size` x the screen focal lengths / w, colour x 128 and alpha x 128, and
+// platformrender draws them as GS sprites (ST 0,0 at mTopLeft, 1,1 at mBottomRight). The crossing list's outcode test
+// (both corners outside one side of the clip box) is left to the GPU's clipping [G].
+
+extern tFogSortKey cFogParticleMan_mSortKey[];
+
+namespace {
+struct sFogPart {
+    char pad_0x0[0x1C];
+    int mCount;                     ///< 0x1C
+    const float* mVerts;            ///< 0x20 7 floats a point: position, colour (0..1), size
+};
+struct sFogList {
+    int f0;
+    const sFogPart* mPart;          ///< 0x4
+};
+struct sFogMesh {
+    int f0;
+    int mCount;                     ///< 0x4
+    const sFogList* mList;          ///< 0x8
+};
+struct sFogInstance {
+    char pad_0x0[0x10];
+    t4Matrix mMat;                  ///< 0x10 the instance -> world matrix
+    char pad_0x50[0x14];
+    const sFogMesh* mMesh;          ///< 0x64
+    float mMin[3], mMax[3];         ///< 0x68, 0x74 the world bounding box
+};
+}  // namespace
+
+/** @p r = (x, y, z, w) through @p m (row vectors). */
+static inline void ApplyPoint(const t4Matrix& m, float x, float y, float z, float w, float* r)
+{
+    for (int c = 0; c < 4; c++)
+        r[c] = (&m.row[0].x)[c] * x + (&m.row[1].x)[c] * y + (&m.row[2].x)[c] * z + (&m.row[3].x)[c] * w;
+}
+
+void cPCGraphicsMan::FogAddHook(void* ctx, cFogParticleMan* man, void* instances, int count, int clip)
+{
+    (void)clip;
+    ((cPCGraphicsMan*)ctx)->fogAdd(man, instances, count);
+}
+
+void cPCGraphicsMan::FogRenderHook(void* ctx, cFogParticleMan* man)
+{
+    ((cPCGraphicsMan*)ctx)->fogRender(man);
+}
+
+/** cPS2FogParticleMan::addFogInstance on the PC: queues the sprites and their sort keys (at most 256 a frame). */
+void cPCGraphicsMan::fogAdd(cFogParticleMan* man, void* instances, int count)
+{
+    double t0 = GfxNowMs();
+    updateMatrices();
+    t4Matrix sw = screenWorld();
+    float fx = mViewport.mScreen.row[0].x, fy = mViewport.mScreen.row[1].y;
+    int n = man->miNumSphere;
+    for (int i = 0; i < count; i++) {
+        const sFogInstance* obj = ((const sFogInstance* const*)instances)[i];
+        float c[4];
+        ApplyPoint(sw, (obj->mMin[0] + obj->mMax[0]) * 0.5f, (obj->mMin[1] + obj->mMax[1]) * 0.5f,
+                   (obj->mMin[2] + obj->mMax[2]) * 0.5f, 1.0f, c);
+        float centreDepth = (float)(int)c[3];
+        if (centreDepth >= 25000.0f)
+            continue;
+        float fade = centreDepth < 18000.0f ? 1.0f : (25000.0f - centreDepth) * 0.000142857141f;
+        t4Matrix mv;                    // instance -> world -> screen
+        for (int r = 0; r < 4; r++)
+            ApplyPoint(sw, obj->mMat.row[r].x, obj->mMat.row[r].y, obj->mMat.row[r].z, obj->mMat.row[r].w,
+                       &mv.row[r].x);
+        const sFogMesh* mesh = obj->mMesh;
+        if (!mesh || !mesh->mList)
+            continue;
+        // As retail: each of the mesh's mCount passes reads the list's first part [U].
+        for (int j = 0; j < mesh->mCount; j++) {
+            const sFogPart* part = mesh->mList->mPart;
+            if (!part || part->mCount == 0)
+                continue;
+            const float* v = part->mVerts;
+            for (int k = 0; k < part->mCount; k++, v += 7) {
+                float p[4];
+                ApplyPoint(mv, v[0], v[1], v[2], 1.0f, p);
+                int depth = (int)p[3];
+                if (depth <= 0)
+                    continue;
+                float fd = (float)depth;
+                float nearFade = fd <= 500.0f ? 0.0f : fd < 2499.66748046875f ? (fd - 500.0f) * 0.00050008314f : 1.0f;
+                float alpha = fade * nearFade;
+                if (alpha == 0.0f || n >= kMaxFogSprites)
+                    continue;
+                cFogParticleMan_mSortKey[n].mIdx = n;
+                cFogParticleMan_mSortKey[n].miZ = depth;
+                sFogSprite& s = mFogSprites[n];
+                s.mX = p[0], s.mY = p[1], s.mZ = p[2], s.mW = p[3];
+                s.mHalfX = fx * v[6], s.mHalfY = fy * v[6];
+                s.mRgba[0] = (unsigned char)(int)(v[3] * 128.0f);
+                s.mRgba[1] = (unsigned char)(int)(v[4] * 128.0f);
+                s.mRgba[2] = (unsigned char)(int)(v[5] * 128.0f);
+                s.mRgba[3] = (unsigned char)(int)(alpha * 128.0f);
+                n++;
+            }
+        }
+    }
+    man->miNumSphere = n;
+    mStats.mEffectMs += GfxNowMs() - t0;
+}
+
+/** cPS2FogParticleMan::platformrender on the PC: the sorted sprites, one draw under the state render pushed. */
+void cPCGraphicsMan::fogRender(cFogParticleMan* man)
+{
+    int n = man->miNumSphere;
+    if (n <= 0 || n > kMaxFogSprites)
+        return;
+    double t0 = GfxNowMs();
+    sGfxVertex* out = addDraw(n * 6, !mViewport.mOrthographic);
+    if (!out)
+        return;
+    int used = 0;
+    static const int kOrder[6] = {0, 1, 2, 1, 3, 2};
+    for (int i = 0; i < n; i++) {
+        int idx = cFogParticleMan_mSortKey[i].mIdx;
+        if (idx < 0 || idx >= n)
+            continue;
+        const sFogSprite& s = mFogSprites[idx];
+        // mTopLeft = centre - half (ST 0, 0), mBottomRight = centre + half (ST 1, 1)
+        float ax = s.mX - s.mHalfX, ay = s.mY - s.mHalfY, bx = s.mX + s.mHalfX, by = s.mY + s.mHalfY;
+        float cx[4] = {ax, bx, ax, bx}, cy[4] = {ay, ay, by, by};
+        float cu[4] = {0.0f, 1.0f, 0.0f, 1.0f}, cv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        for (int q = 0; q < 6; q++) {
+            int k = kOrder[q];
+            sGfxVertex* v = &out[used++];
+            v->mX = cx[k] / (kGfxScreenWidth * 0.5f) - s.mW;
+            v->mY = s.mW - cy[k] / (kGfxScreenHeight * 0.5f);
+            v->mZ = s.mW - s.mZ;
+            v->mW = s.mW;
+            v->mU = cu[k], v->mV = cv[k];
+            v->mR = s.mRgba[0], v->mG = s.mRgba[1], v->mB = s.mRgba[2], v->mA = s.mRgba[3];
+        }
+    }
+    finishParticles(n * 6, used);
+    mStats.mFogSprites += used / 6;
+    mStats.mEffectMs += GfxNowMs() - t0;
 }
