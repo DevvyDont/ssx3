@@ -18,6 +18,7 @@ void PlatWindowPictureRect(int width, int height, int rect[4])
 #ifdef _WIN32
 
 #include "hostlog.h"
+#include "input.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,11 +55,14 @@ static void ReportGap(void)
 
 int PlatWindowInit(void)
 {
-    if (!gVideo && !SDL_Init(SDL_INIT_VIDEO)) {
+    if (gVideo)
+        return 1;
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
         HostLog("window", "SDL_Init(video) failed: %s", SDL_GetError());
         return 0;
     }
     gVideo = 1;
+    PlatInputSdlInit();             // gamepads: their events come through this thread's pump
     return 1;
 }
 
@@ -132,6 +136,8 @@ void PlatWindowPump(void)
         SDL_SetWindowSize(gWindow, gResizeWidth, gResizeHeight);
     }
     while (SDL_PollEvent(&e)) {
+        if (PlatInputSdlEvent(&e))
+            continue;
         switch (e.type) {
         case SDL_EVENT_QUIT:
         case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -143,9 +149,10 @@ void PlatWindowPump(void)
             HostLog("window", "focus %s", e.type == SDL_EVENT_WINDOW_FOCUS_GAINED ? "gained" : "lost");
             break;
         default:
-            break;                  // resize: the back end reads PlatWindowPixelSize each frame; input: round P5
+            break;                  // resize: the back end reads PlatWindowPixelSize each frame
         }
     }
+    PlatInputSdlUpdate();           // the pads and the keyboard into the players' state (plat/input)
 }
 
 #else /* !_WIN32: no window (the Linux host is headless) */

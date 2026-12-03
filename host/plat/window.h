@@ -5,8 +5,10 @@
 // per game frame (the back end's EndFrame, after the present). A new longest gap between pumps from 0.25 s on is
 // logged, and the longest at exit (Windows marks a window "Not responding" after about 5 s without one: long loads).
 // The window is resizable; the PS2's 640 x 448 frame is shown at the TV's 4:3 aspect, scaled to fit and letterboxed
-// (PlatWindowPictureRect). Closing the window exits the process. Input (keyboard, gamepads) comes in round P5; the
-// pump handles close, resize and focus only.
+// (PlatWindowPictureRect). Closing the window exits the process. The pump also feeds plat/input (input.h): SDL's
+// gamepad subsystem starts with the video one, gamepad and key events go to PlatInputSdlEvent, and after the events
+// PlatInputSdlUpdate reads the pads and the keyboard (so input needs the D3D11 back end's window on Windows; the
+// script, SSX3_PAD_SCRIPT, needs neither).
 //
 // SSX3_HIDDEN=1 keeps the window hidden (automated runs: frames are checked through SSX3_FRAME_DIR, not on screen).
 // SSX3_WINDOW=WxH sets the initial size (default 960 x 720); SSX3_WINDOW_RESIZE=N:WxH resizes the window at the N-th

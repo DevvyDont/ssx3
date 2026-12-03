@@ -1,10 +1,10 @@
-// Host platform layer: plat/input, the PS2 pad library (libpad) under the game's cPS2PadDevice
+// Host platform layer: plat/input, the PS2 pad library (libpad) that the game's cPS2PadDevice calls
 // (notes/port/PLATFORM.md).
 //
-// TODO(plat/input): cPCPadDevice (XInput and keyboard) at cPadDevice_construct. Until then port 0 holds a digital pad
-// (id 4, no analog mode, no pressure, no actuators) with no button pressed, and every other port is empty. So the
-// game's pad state machine (cPS2PadDevice::sampleButtons) goes from open to read without mode changes, exactly as it
-// would with a digital controller plugged in.
+// Not used at run time: cPadDevice_construct is replaced (host/replaced_functions.txt), so the game's pads are
+// cPCPadDevice (input.h, paddevice.cpp) and no cPS2PadDevice is made. cPS2PadDevice's code is still linked, so libpad
+// stays: port 0 holds a digital pad (id 4, no analog mode, no pressure, no actuators) with no button pressed, and
+// every other port is empty, as before round P5 (the pad state machine goes from open to read without mode changes).
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #include <string.h>
@@ -132,7 +132,10 @@ int scePadSetActDirect(int port, int slot, const unsigned char* data)
 
 /**
  * sceUsbKbInit(maxConnect): fails (-1, as when the keyboard driver's RPC server can't be bound), so kbReader_init
- * reports no USB keyboard and the game runs without one. TODO(plat/input): the host keyboard behind cUsbKeyboard.
+ * reports no USB keyboard and the game runs without one. The keyboard plays as a pad instead (plat/input).
+ * TODO(plat/input): text input for cUsbKeyboard (online chat and account forms, the debug menus); no offline FE
+ * screen found reads typed keys. Plan in notes/port/INPUT.md: libusbkb here over plat/window's SDL key events (SDL
+ * scancodes are the USB HID usages sceUsbKbRead returns), so kbReader_* and cUsbKeyboard run unchanged.
  */
 int sceUsbKbInit(int* maxConnect)
 {

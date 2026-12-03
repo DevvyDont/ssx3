@@ -1,0 +1,83 @@
+// Host platform layer: plat/input, the controllers (notes/port/PLATFORM.md plat/input, PORT_LAYER.md P5,
+// notes/port/INPUT.md). Never compiled by the PS2 build.
+//
+// EA's seam: cPadDevice_construct (host/replaced_functions.txt) makes the pad devices that cPadCache samples once per
+// vblank tick (cSSXApp::timerCallback -> cPadCache::cacheInput -> sampleButtons). On the PS2 it makes a
+// cPS2PadDevice per port (libpad); here it makes a cPCPadDevice per player (host/plat/paddevice.cpp), which fills the
+// same 24 values from this module. cPadCache, cInputPad and the data-driven input map (DATA/CONFIG/INPUT.MAP) are the
+// game's, unchanged.
+//
+// The 24 values, as cPS2PadDevice::sampleButtons fills them and INPUT.MAP names them (Button0 .. Button23):
+//   0 Select   1 Start    2 L3       3 R3        (0 or 1)
+//   4 DPadR    5 DPadL    6 DPadU    7 DPadD     (0 or 1; a DualShock 2 in pressure mode: pressure / 255)
+//   8 Triangle 9 Circle  10 Cross   11 Square    (likewise)
+//  12 L1      13 R1      14 L2      15 R2        (likewise; here L2 / R2 carry a gamepad's analog triggers)
+//  16 RStickL 17 RStickR 18 RStickU 19 RStickD   (the sticks as eight half-axes, each 0..1 past a dead zone)
+//  20 LStickL 21 LStickR 22 LStickU 23 LStickD
+// cInputPad::update counts a value > 0 as held, so every source reports exactly 0 at rest: the sticks and triggers
+// through dead zones (the PS2 code's own is 49 of 128 steps per axis; here a radial one, SSX3_PAD_DEADZONE).
+//
+// Sources, merged per player (buttons OR-ed, each analog value the larger in magnitude):
+//   - SDL3 gamepads (Windows; Xbox, PlayStation, Switch and anything SDL maps): hot-plug; the first two connected take
+//     players 1 and 2 (a later one waits for a free player); rumble through setActuator. Buttons by position, the
+//     PS2 layout: south = Cross, east = Circle, west = Square, north = Triangle (so a Switch pad's B is Cross),
+//     shoulders L1 / R1, triggers L2 / R2 (analog), stick clicks L3 / R3, Back / Share = Select, Start = Start.
+//   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The map is
+//     kKeyMap in input.c and the table in notes/port/INPUT.md: arrows = D-pad, WASD = left stick, TFGH = right stick,
+//     I J K L = Triangle Square Cross Circle (Space = Cross too), Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
+//     Enter = Start, Tab = Select, Esc / Backspace = Triangle (the menus' back).
+//   - The script, SSX3_PAD_SCRIPT (any host; no SDL): inputs held over ranges of pad frames, deterministic. A pad
+//     frame is one cacheInput tick (one vblank sample, the game's 60 Hz logic step: each preUpdate takes one sample
+//     from the ring in order); frame 0 is player 1's first sample. Syntax (notes/port/INPUT.md):
+//       SCRIPT := ENTRY[,ENTRY...]    ENTRY := [pN:]FROM[-TO]:INPUT[+INPUT...]
+//       FROM   := frame | +gap (gap frames after the previous entry's last frame)
+//       TO     := frame | +count (held for count frames); no TO: the one frame FROM
+//       INPUT  := HEX (a PS2 button word: 0x0001 Select, 0x0002 L3, 0x0004 R3, 0x0008 Start, 0x0010 Up, 0x0020 Right,
+//                 0x0040 Down, 0x0080 Left, 0x0100 L2, 0x0200 R2, 0x0400 L1, 0x0800 R1, 0x1000 Triangle,
+//                 0x2000 Circle, 0x4000 Cross, 0x8000 Square) | a button name (select start l3 r3 up right down left
+//                 l2 r2 l1 r1 triangle circle cross square) | AXIS=VALUE (lx ly rx ry in -1..1, y < 0 is up;
+//                 l2 r2 in 0..1)
+//     e.g. "1300-1306:8" (round S0's form: Start held for frames 1300..1306), "600-+6:start,+30-+6:down,p2:700:cross".
+//     A press needs about 4 frames held and 4 released: cInputPad::update ignores changes for 3 updates after one.
+//     SSX3_PAD_LOG=1 logs each frame where the script's inputs change, and every 600th frame.
+// Player 1 always reads as a connected pad (as the Linux host's digital pad did); player 2 only while a gamepad (or
+// the keyboard, or a p2 script entry) is assigned to it, like an empty PS2 port otherwise.
+#ifndef HOST_PLAT_INPUT_H
+#define HOST_PLAT_INPUT_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum {
+    kPlatInputPlayers = 2,          ///< pad devices made (cPadDevice_construct clamps to 2, as on the PS2)
+    kPlatInputValues = 24,          ///< values per sample (the PS2 device's count)
+    kPlatInputActuators = 2         ///< motors per player: 0 the big (variable speed), 1 the small (on / off)
+};
+
+/**
+ * Samples one player (cPCPadDevice::sampleButtons, on the EE thread that runs the vblank tick). Player 0's call also
+ * advances the script's frame. @return the number of values written (kPlatInputValues), or 0 when no device is
+ * connected for @p player (the game's "no pad in this port")
+ */
+int PlatInputSample(int player, float* values, int maxValues);
+
+/** cPCPadDevice::setActuator: motor @p actuator (0 big, 1 small) of @p player at @p level (0..1). */
+void PlatInputSetActuator(int player, int actuator, float level);
+
+/** The pad frame of the last sample (-1 before the first): for logs and frame-dump correlation. */
+int PlatInputFrame(void);
+
+/**
+ * SDL side (Windows; plat/window.c calls these on the window thread). PlatInputSdlInit starts SDL's gamepad
+ * subsystem after the video one and opens the connected pads; PlatInputSdlEvent takes each polled event (an
+ * SDL_Event*; returns 1 when it was an input event); PlatInputSdlUpdate, after the events, reads the pads and the
+ * keyboard into the players' state and sends rumble changes.
+ */
+void PlatInputSdlInit(void);
+int PlatInputSdlEvent(const void* sdlEvent);
+void PlatInputSdlUpdate(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* HOST_PLAT_INPUT_H */
