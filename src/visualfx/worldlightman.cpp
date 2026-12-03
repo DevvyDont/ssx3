@@ -207,13 +207,6 @@ static inline void Link_5400(tLightCacheEntry** heads, int slot, tLightCacheEntr
     *p = node;
 }
 
-// Irradiance-name getter @p slot (37 LightIrradianceName, 40 ObjectIrradianceName) of the painted lighting data.
-static inline tWPNameField* GetRef_5400(tWPInGameData* o, int slot)
-{
-    sVEntry<tWPNameField*(void*)>* vt = (sVEntry<tWPNameField*(void*)>*)VPTR_OF(tWPInGameData, o);
-    return vt[slot].fn(vthis(o, vt[slot]));
-}
-
 /**
  * Returns an instance's cached real-time lighting, finding or creating its light-cache entry and relighting it when the
  * instance is new or has moved.
@@ -317,11 +310,12 @@ cIrradiance* cWorldLightMan::getRealTimeLights(tInstanceRecord* obj, int force)
             } else {
                 tWorldPainterQuery* world = m_pWPQuery;
                 world->queryPosition(node->pos.x, node->pos.y, -99999.0f);
-                tWPNameField* ref = GetRef_5400(m_pWPQuery->m_data, 40);
+                // The getters return the painted field itself, which Resolve_5400 rewrites in place.
+                tWPNameField* ref = const_cast<tWPNameField*>(&m_pWPQuery->m_data->ObjectIrradianceName());
                 if (*(signed char*)ref != 0) {
                     node->ObjIrradiance = *Resolve_5400(ref);
                 } else {
-                    ref = GetRef_5400(m_pWPQuery->m_data, 37);
+                    ref = const_cast<tWPNameField*>(&m_pWPQuery->m_data->LightIrradianceName());
                     if (*(signed char*)ref != 0) {
                         node->ObjIrradiance = *Resolve_5400(ref);
                     } else {

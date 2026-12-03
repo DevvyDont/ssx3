@@ -9,6 +9,9 @@
 #include "inseq/scriptplayermain.h"
 #include "scripter/bxscriptengine.h"
 #include "inseq/inseq.h"
+#if !RETAIL_VTABLES
+#include "scripter/scriptobjcammgr.h"     // the camera manager's class (Pause / ResumeObjScript's host calls)
+#endif /* !RETAIL_VTABLES */
 
 //100%
 INCLUDE_ASM("scripter/bxscriptengine", cBXScriptEngine_SetupBXEngine);
@@ -1167,7 +1170,11 @@ public:
  */
 void cScriptObjTransition::PauseObjScript()
 {
+#if RETAIL_VTABLES
     ((cBxScriptVirt*)mpCameraManager)->PauseObjScript();
+#else
+    mpCameraManager->PauseObjScript();
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1180,7 +1187,11 @@ INCLUDE_ASM("scripter/bxscriptengine", cScriptObjTransition_ResumeObjScript);
  */
 void cScriptObjTransition::ResumeObjScript()
 {
+#if RETAIL_VTABLES
     ((cBxScriptVirt*)mpCameraManager)->ResumeObjScript();
+#else
+    mpCameraManager->ResumeObjScript();
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

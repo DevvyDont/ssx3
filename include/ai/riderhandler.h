@@ -1740,6 +1740,7 @@ public:
     void reinitEmitters() __asm__("cDynamicSprayFX_reinitEmitters");
     void initHeadPuff() __asm__("cDynamicSprayFX_initHeadPuff");
     void updateBoardSpray() __asm__("cDynamicSprayFX_updateBoardSpray");
+    void updateCarveSpray() __asm__("cDynamicSprayFX_updateCarveSpray");
     void updateHeadPuff() __asm__("cDynamicSprayFX_updateHeadPuff");
     void updateBodyShed() __asm__("cDynamicSprayFX_updateBodyShed");
     void updatePowderTrail() __asm__("cDynamicSprayFX_updatePowderTrail");

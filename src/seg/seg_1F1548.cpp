@@ -719,7 +719,11 @@ struct sFxMgr_1A08 {
     int mBoneIndices[26];           // 0x04: bone handles
     sFxEmit_1A08* mEmitters[10];    // 0x6C
     char* mModel;                   // 0x94 (cAnimModel*)
+#if RETAIL_VTABLES
     char* mRider;                   // 0x98 (cRider*)
+#else
+    cRider* mRider;                 // 0x98
+#endif /* RETAIL_VTABLES */
     int mFERider;                   // 0x9C
     int mDisableSnowTrailSpray;     // 0xA0
 };
@@ -890,10 +894,15 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
     nrm.z = 1.0f;
     nrm.w = 1.0f;
     if (self->mRider != 0) {
+#if RETAIL_VTABLES
         char* sub = self->mRider + 0x6C0;
         sFxVE_1A08* vt = *(sFxVE_1A08**)sub;
         vel = *vt[2].fn(vthis(sub, vt[2]));
         nrm = groundNormal_1A08(self->mRider);
+#else
+        vel = *self->mRider->getVelocity();
+        nrm = self->mRider->mGroundNormal;
+#endif /* RETAIL_VTABLES */
     }
     float speed = len_1A08(vel);
     for (int i = 0; i < 10; i++) {
@@ -1596,9 +1605,21 @@ extern "C" void tDrop_render_impl(tDrop* obj, sVec2_2C30* off)
     float ang = lerp_2C30(obj->mRotation, obj->mRotationChangeOverLifetime, obj->mAge / obj->mDeath);
     int id = GrMan->_EffectTexMap[66];
     setId_2C30(GrMan->m_pCurrentDrawState, id);
+#if RETAIL_VTABLES
     ((cRender_2C30*)cGraphicsMan_TheGraphicsMan)->DrawSprite(
         sVec4_2C30(sVec2_2C30(obj->mPosition[0] + off->x, obj->mPosition[1] + off->y), 0.0f, 1.0f), obj->mSize,
         &tDrop_render_uv0, &tDrop_render_uv1, &colour, 1, ang * 0.01745329424738884f);
+#else
+    t4Vector pos;
+    pos.x = obj->mPosition[0] + off->x;
+    pos.y = obj->mPosition[1] + off->y;
+    pos.z = 0.0f;
+    pos.w = 1.0f;
+    t2Vector halfSize(obj->mSize[0], obj->mSize[1]);
+    tARGB tint(colour.x, colour.y, colour.z, colour.w);
+    cGraphicsMan_TheGraphicsMan->DrawRotatedSprite(pos, halfSize, tDrop_render_uv0, tDrop_render_uv1, tint,
+                                                   ang * 0.01745329424738884f, 1);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -1966,10 +1987,22 @@ void tCrystal::render(const t2Vector* off)
     fade = 1.0f - fade * fade;
     col.x *= fade;
     *GrMan->m_pCurrentDrawState->m_textureState.m_texid = ((sWorld_3418*)GrMan)->GetFB();
+#if RETAIL_VTABLES
     ((cGfx_3418*)cGraphicsMan_TheGraphicsMan)->DrawX(
         (mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f,
         sPos_3418(mPosition[0] + off->x, mPosition[1] + off->y), *(t3Vector*)&mSize[0], tCrystal_render_uv0,
         tCrystal_render_uv1, col, 1);
+#else
+    t4Vector pos;
+    pos.x = mPosition[0] + off->x;
+    pos.y = mPosition[1] + off->y;
+    pos.z = 0.0f;
+    pos.w = 1.0f;
+    t2Vector halfSize(mSize[0], mSize[1]);
+    tARGB tint(col.x, col.y, col.z, col.w);
+    cGraphicsMan_TheGraphicsMan->DrawRotatedSprite(pos, halfSize, tCrystal_render_uv0, tCrystal_render_uv1, tint,
+            (mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f, 1);
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2253,8 +2286,9 @@ extern "C" void cSplashManager_AddDrop_39E0(void*, sV2_39E0*, sV2_39E0*) __asm__
  * chance set by "Percentage Ice Crystal Spawn", one random crystal sheds a drop of 0.6 x its size, at most
  * "Max Spawn Per Crystal" times and only above "Drop Min Size".
  */
-extern "C" void cSplashManager_update(sEmitter_39E0* self)
+void cSplashManager::update()
 {
+    sEmitter_39E0* self = (sEmitter_39E0*)this;
     if (cSplashToggles_m_Enable == 0)
         return;
     cGameViewMan* w = SSXApp->Game->ViewMan;
@@ -2270,11 +2304,11 @@ extern "C" void cSplashManager_update(sEmitter_39E0* self)
         self->hasPrev = 1;
     }
     if (self->speed > 1000.0f) {
-        self->Reset();
+        reset();
         self->speed = 0.0f;
     }
     self->prevPos = pos;
-    ((cSplashManager*)self)->AddSplashes();
+    AddSplashes();
 
     int i = 0;
     while (i < self->nSmoke) {
@@ -2774,11 +2808,10 @@ extern "C" float cRenderStateMan_SunPitchOffset(int);
 extern "C" float cRenderStateMan_SunYawOffset(int);
 extern "C" void fSinCos(float, float*, float*);
 
-struct sV4_4DB8 {
-    float x, y, z, w;
+struct sV4_4DB8 : t4Vector {
     sV4_4DB8() {}
-    sV4_4DB8(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
-} __attribute__((aligned(16)));
+    sV4_4DB8(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
+};
 
 struct sRect_4DB8 {
     float x, y, w, h;
@@ -2811,36 +2844,6 @@ struct sSun_4DB8 {
     sV4_4DB8 screen;
     char pad200[4];
     float intensity;
-};
-
-class cGfx_4DB8 {
-public:
-    char pad[0x10D8];
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23();
-    virtual void v24(); virtual void v25(); virtual void v26(); virtual void v27();
-    virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31();
-    virtual void v32(); virtual void v33(); virtual void v34(); virtual void v35();
-    virtual void v36(); virtual void v37(); virtual void v38(); virtual void v39();
-    virtual void v40(); virtual void v41(); virtual void v42(); virtual void v43();
-    virtual void v44(); virtual void v45(); virtual void v46(); virtual void v47();
-    virtual void v48(); virtual void v49(); virtual void v50(); virtual void v51();
-    virtual void v52(); virtual void v53(); virtual void v54(); virtual void v55();
-    virtual void v56(); virtual void v57(); virtual void v58(); virtual void v59();
-    virtual void v60(); virtual void v61(); virtual void v62(); virtual void v63();
-    virtual void v64(); virtual void v65(); virtual void v66(); virtual void v67();
-    virtual void v68(); virtual void v69(); virtual void v70(); virtual void v71();
-    virtual void v72(); virtual void v73(); virtual void v74(); virtual void v75();
-    virtual void v76(); virtual void v77(); virtual void v78(); virtual void v79();
-    virtual void v80(); virtual void v81(); virtual void v82(); virtual void v83();
-    virtual void v84(); virtual void v85(); virtual void v86(); virtual void v87();
-    virtual void v88(); virtual void v89();
-    virtual int IsCulled(const sV4_4DB8&);
-    virtual sV4_4DB8 Project(const sV4_4DB8&);
 };
 
 
@@ -2961,7 +2964,7 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     sun.w = 0.0f;
     ScaleEq_4DB8(sun, dist);
     AddEq_4DB8(sun, dir);
-    if (((cGfx_4DB8*)ps2GraphicsMan)->IsCulled(sun)) {
+    if (ps2GraphicsMan->GetOutCode(sun)) {
         self->mbOnScreen = 0;
         self->mbRequestZSample = 0;
         self->mfOcclude = 0.0f;
@@ -2969,7 +2972,7 @@ extern "C" void cSunHalo_Process(cSunHalo* self, sCam_4DB8* cam, int flag)
     }
     self->mbOnScreen = 1;
     self->mbRequestZSample = 1;
-    *(sV4_4DB8*)&self->mScreenPosition = ((cGfx_4DB8*)ps2GraphicsMan)->Project(sun);
+    self->mScreenPosition = ps2GraphicsMan->GetScreenCoord(sun);
     self->mZRect.X = self->mScreenPosition.x - 8.0f;
     self->mZRect.Y = self->mScreenPosition.y - 8.0f;
     self->mZRect.W = 16.0f;

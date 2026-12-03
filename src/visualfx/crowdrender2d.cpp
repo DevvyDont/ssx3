@@ -54,7 +54,7 @@ struct sCrowdAnimDef_B6D0 {
     int f0;
     int count;              // 0x04
     char names[16][5];      // 0x08
-    char* shapes[16];       // 0x58
+    SHAPE* shapes[16];      // 0x58
     int handles[16];        // 0x98
 };
 struct sVEnt_B6D0 {
@@ -62,13 +62,13 @@ struct sVEnt_B6D0 {
     short index;
     void* fn;
 };
-typedef int (*tRegister_B6D0)(void*, char*, char*, int, int, int);
+typedef int (*tRegister_B6D0)(void*, SHAPE*, char*, int, int, int);
 typedef void (*tRelease_B6D0)(void*, int);
 
 extern sCrowdAnimDef_B6D0 cCrowdRender2D_mAnimTable_B6D0[] __asm__("cCrowdRender2D_mAnimTable");
 extern char str_data_textures_crwd_ssh[];
 extern "C" int FILE_load(const char* name, int flags);
-extern "C" char* SHAPE_locate(int file, const char* name);
+extern "C" SHAPE* SHAPE_locate(int file, const char* name);
 extern "C" int MEM_free(int file);
 
 // PORT: the unit declares this as void(); defined under an asm label with its real type
@@ -76,8 +76,8 @@ extern "C" void cCrowdRender2D_init_impl(int* self) __asm__("cCrowdRender2D_init
 /**
  * Loads the 2D crowd textures ("data/textures/crwd.ssh") and registers every frame of the crowd animations.
  *
- * Each frame's shape is looked up and registered with the graphics manager (slot 46). The first shape's size
- * and format byte are stored at +0x4..+0xC. The unit declares this function without its parameter.
+ * Each frame's shape is looked up and registered with the graphics manager's AddTexture (slot 46). The first shape's
+ * size and format byte are stored at +0x4..+0xC. The unit declares this function without its parameter.
  *
  * @param self  the crowd renderer
  */
@@ -88,13 +88,18 @@ extern "C" void cCrowdRender2D_init_impl(int* self)
     for (i = 0; i < 1; i++) {
         int j;
         for (j = 0; j < cCrowdRender2D_mAnimTable_B6D0[i].count; j++) {
-            char* shape = SHAPE_locate(self[0], cCrowdRender2D_mAnimTable_B6D0[i].names[j]);
+            SHAPE* shape = SHAPE_locate(self[0], cCrowdRender2D_mAnimTable_B6D0[i].names[j]);
             cCrowdRender2D_mAnimTable_B6D0[i].shapes[j] = shape;
+#if RETAIL_VTABLES
             sVEnt_B6D0* vt = (sVEnt_B6D0*)VPTR_OF(cGraphicsMan, cGraphicsMan_TheGraphicsMan);
             cCrowdRender2D_mAnimTable_B6D0[i].handles[j] = ((tRegister_B6D0)vt[46].fn)(vthis(cGraphicsMan_TheGraphicsMan, vt[46]), shape, cCrowdRender2D_mAnimTable_B6D0[i].names[j], 0, 0, -1);
+#else
+            cCrowdRender2D_mAnimTable_B6D0[i].handles[j] =
+                cGraphicsMan_TheGraphicsMan->AddTexture(shape, cCrowdRender2D_mAnimTable_B6D0[i].names[j], 0, 0, -1);
+#endif /* RETAIL_VTABLES */
         }
     }
-    SHAPE* first = (SHAPE*)cCrowdRender2D_mAnimTable_B6D0[0].shapes[0];
+    SHAPE* first = cCrowdRender2D_mAnimTable_B6D0[0].shapes[0];
     self[1] = first->width;
     self[2] = first->height;
     self[3] = *(unsigned char*)first;

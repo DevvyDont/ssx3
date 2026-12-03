@@ -1310,24 +1310,8 @@ static inline t3VectorCtor Normalize_8A00(const t3VectorCtor& a)
     return a;
 }
 
-
-
-
-
-struct sOut_8A00 {
-    float x, y, z, w;
-    int r;
-    int g;
-    int b;
-    int a;
-    t4Vector pos;
-};
-
-
-
-
 extern int cAvalanche_m_RenderLines;
-extern sOut_8A00 vertlist_8A00[] __asm__("vertlist");
+extern tBxVertex vertlist_8A00[] __asm__("vertlist");
 extern t4Matrix t4mat_Identity_8A00 __asm__("t4mat_Identity");
 extern t4Vector t4vect_Origin_8A00 __asm__("t4vect_Origin");
 extern "C" void fSinCos(float* s, float* c, float angle);
@@ -1428,12 +1412,9 @@ void tActiveAvalancheNode::renderLines()
             vertlist_8A00[i].r = ((node->m_node)->m_history)[i].m_r;
             vertlist_8A00[i].g = ((node->m_node)->m_history)[i].m_g;
             vertlist_8A00[i].b = ((node->m_node)->m_history)[i].m_b;
-            vertlist_8A00[i].pos = pos;
+            vertlist_8A00[i].p = pos;
         }
-        // vtable slot 73 (byte offset 0x248)
-        sVEntry<void(void*, int, void*, int)>* vtable =
-            (sVEntry<void(void*, int, void*, int)>*)VPTR_OF(cGraphicsMan, GrMan);
-        vtable[73].fn(vthis(GrMan, vtable[73]), (int)(node->m_node)->m_life, vertlist_8A00, 0);
+        GrMan->RenderLineStrip((int)(node->m_node)->m_life, vertlist_8A00, 0);
     }
     GrMan->m_pCurrentDrawState--;
 }
@@ -1456,14 +1437,6 @@ struct sAvVert_D8EA8 {
 };
 extern sAvVert_D8EA8 D_vtx_D8EA8[] __asm__("collisionvertlist");
 
-class cRiderPos_D8EA8 {
-public:
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual t4Vector* getPos();
-};
 
 /**
  * Renders one active avalanche: its emitters and, in debug mode, its paths and collision lines.
@@ -1498,7 +1471,7 @@ void tActiveAvalanche::render()
         D_vtx_D8EA8[2 * j].r = slot->m_avalanche->m_collisions[j].m_time < slot->m_currTime ? 0xFF : 0;
         D_vtx_D8EA8[2 * j].g = slot->m_avalanche->m_collisions[j].m_time >= slot->m_currTime ? 0xFF : 0;
         cRider* rider = SSXApp->Game->AI->Riders[0];
-        D_vtx_D8EA8[2 * j + 1].pos = *((cRiderPos_D8EA8*)(&VPTR_AT(rider, sizeof(cRiderState))))->getPos();
+        D_vtx_D8EA8[2 * j + 1].pos = *rider->getPosition();
         D_vtx_D8EA8[2 * j + 1].r = slot->m_avalanche->m_collisions[j].m_time < slot->m_currTime ? 0xFF : 0;
         D_vtx_D8EA8[2 * j + 1].g = slot->m_avalanche->m_collisions[j].m_time >= slot->m_currTime ? 0xFF : 0;
     }

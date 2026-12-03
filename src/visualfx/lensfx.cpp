@@ -560,6 +560,7 @@ INCLUDE_ASM("visualfx/lensfx", cRenderStateMan_calculatePatchColour);
 struct sV4_DB20 : public tARGB {
     sV4_DB20() {}
     sV4_DB20(float a, float r, float g, float b) { A = a; R = r; G = g; B = b; }
+    sV4_DB20(const tARGB& c) : tARGB(c) {}
 };
 
 static inline sV4_DB20 operator-(const sV4_DB20& a, const sV4_DB20& b)
@@ -611,8 +612,12 @@ static inline float Lerp_DB20(float a, float b, float t)
 
 static inline sV4_DB20 Sample_DB20(float u, float v, short tex)
 {
+#if RETAIL_VTABLES
     sVE57_DB20* vt = (sVE57_DB20*)VPTR_OF(cGraphicsMan, GrMan);
     return vt[58].fn(vthis(GrMan, vt[58]), u, v, tex, 1);
+#else
+    return GrMan->GetTexel(tex, u, v, 1);
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -937,7 +942,7 @@ extern "C" int cRenderStateMan_SunType(int i)
 {
     tRenderState* renderState = &cRenderStateMan_m_state[i];
     tWPInGameData* obj = renderState->m_query[5]->m_data;
-    return *(int*)((sLensFxVEntry*)VPTR_OF(tWPInGameData, obj))[33].fn(vthis(obj, ((sLensFxVEntry*)VPTR_OF(tWPInGameData, obj))[33]));
+    return obj->SunType();
 }
 #endif
 

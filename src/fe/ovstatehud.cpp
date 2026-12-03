@@ -20,6 +20,10 @@
 #include "render/graphicsman.h"
 #include "util/locale.h"
 #include "ui/uifontinterface.h"
+#if !RETAIL_VTABLES
+#include "ai/ai.h"                 // the local players for the HUD panels (onCreateScreen's host loop)
+#include "ai/player.h"
+#endif /* !RETAIL_VTABLES */
 
 
 //100%
@@ -809,11 +813,15 @@ static inline void setupVertBar_9AD0(tBarConfig* b, const float& h)
 // Localised string by name from the game's text table (SSXApp + 0x8C; vptr at 0x4, slot 4 = lookup by hash).
 static inline unsigned short* getLocString_9AD0(char* id)
 {
+#if RETAIL_VTABLES
     cFELocale* o = SSXApp->FELocale;
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, o);
     void* oThis = vthis(o, vt[4]);
     int h = GetHashValue32(id);
     return vt[4].fn(oThis, h);
+#else
+    return SSXApp->FELocale->getStringByHash(GetHashValue32(id));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -885,6 +893,7 @@ void cOVStateHUD1P::onCreateScreen()
         self->slots[i].id = -1;
     }
     signed char n = 0;
+#if RETAIL_VTABLES
     for (int i = 0; i < getRace_9AD0()->numRiders; i++) {
         char* r = getRace_9AD0()->riders[i];
         if (*(int*)(*(char**)(r + 0x18) + 0x87C) != 0) {
@@ -893,6 +902,16 @@ void cOVStateHUD1P::onCreateScreen()
             n++;
         }
     }
+#else
+    for (int i = 0; i < SSXApp->Game->AI->NumberOfPlayersAllocated; i++) {
+        cPlayer* player = SSXApp->Game->AI->Players[i];
+        if (player->mIsLocal != 0) {
+            self->panels[n].rider = i;
+            self->panels[n].aiIndex = player->getAIIndex();
+            n++;
+        }
+    }
+#endif /* RETAIL_VTABLES */
     tRect_9AD0 scr;
     scr.x = 0.0f;
     scr.y = 0.0f;
@@ -2219,6 +2238,7 @@ extern char str_fefont[];
  */
 void cBXLoadIndicator::Init()
 {
+#if RETAIL_VTABLES
     cFELocale* locale = SSXApp->FELocale;
     // getStringByHash (slot 4) by hand: retail reads the slot before it hashes the key.
     sVEntry<unsigned short*(void*, int)>* vt =
@@ -2226,6 +2246,9 @@ void cBXLoadIndicator::Init()
     void* adj = vthis(locale, vt[4]);
     int loadingHash = GetHashValue32(str_kT_ovrcmnloading_b);
     mpLoadText = vt[4].fn(adj, loadingHash);
+#else
+    mpLoadText = SSXApp->FELocale->getStringByHash(GetHashValue32(str_kT_ovrcmnloading_b));
+#endif /* RETAIL_VTABLES */
     cUIFontInterface* fonts = SSXApp->Game->UI->mpFontInterface;
     mpFont = fonts->getFontByHashName(GetHashValue32(str_fefont));
     mLoadIndicators = 0;
@@ -2288,10 +2311,9 @@ struct sVec4_31E0 {
     sVec4_31E0() {}
     sVec4_31E0(const float& ax, const float& ay, const float& az, const float& aw) : x(ax), y(ay), z(az), w(aw) {}
 };
-struct sV2_31E0 {
-    float x, y;
+struct sV2_31E0 : t2Vector {
     sV2_31E0() {}
-    sV2_31E0(const float& ax, const float& ay) : x(ax), y(ay) {}
+    sV2_31E0(const float& ax, const float& ay) { x = ax; y = ay; }
 };
 struct sCol_31E0 {
     float r, g, b, a;
@@ -2408,21 +2430,25 @@ void cBXLoadIndicator::Render()
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ((cGfx_31E0*)ps2GraphicsMan)->stateTop[1] = ((cGfx_31E0*)ps2GraphicsMan)->stateTop[0];
     ((cGfx_31E0*)ps2GraphicsMan)->stateTop++;
-    ((cGfx_31E0*)GrMan)->PushViewport();
-    ((cGfx_31E0*)GrMan)->PushView();
+    GrMan->PushViewport();
+    GrMan->PushView();
     *((cGfx_31E0*)GrMan)->stateTop = sDrawState_s_defaultDrawState_31E0;
     ((cGfx_31E0*)GrMan)->stateTop->f4_23 = 2;
     ((cGfx_31E0*)GrMan)->stateTop->f4_20 = 0;
     ((cGfx_31E0*)GrMan)->stateTop->f4_12 = 20;
     ((cGfx_31E0*)GrMan)->stateTop->f4_2 = 5;
-    ((cGfx_31E0*)GrMan)->SetView(&t4mat_Identity);
+    GrMan->SetView1(t4mat_Identity);
+#if RETAIL_VTABLES
     {
         sVEntry<void(void*, float, float, float, float, int)>* vt = (sVEntry<void (void*, float, float, float, float, int)>*)VPTR_OF(cGraphicsMan, GrMan);
         char* thisp = (char*)GrMan + vt[23].delta;
         void (**pfn)(void*, float, float, float, float, int) = &vt[23].fn;
-        (*pfn)(thisp, 0.0f, 0.0f, (float)((cGfx_31E0*)GrMan)->GetScreenWidth(), (float)((cGfx_31E0*)GrMan)->GetScreenHeight(), 1);
+        (*pfn)(thisp, 0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
     }
-    ((cGfx_31E0*)GrMan)->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 1, 0, 0.0f, 1.0f);
+#else
+    GrMan->SetViewportWindow(0.0f, 0.0f, (float)GrMan->GetScreenWidth(), (float)GrMan->GetScreenHeight(), 1);
+#endif /* RETAIL_VTABLES */
+    GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     ((sFont_001F31E0*)mpFont)->Color = sVec4_31E0(1.0f, 1.0f, 1.0f, 0.0f);
     ((sFont_001F31E0*)mpFont)->SetScale(0.7f, 0.7f);
     ((sFont_001F31E0*)mpFont)->ShadowColor = sVec4_31E0(1.0f, 0.0f, 0.0f, 0.0f);
@@ -2443,9 +2469,18 @@ void cBXLoadIndicator::Render()
     size.x = flipScale * 18.0f;
     size.y = 18.0f;
     *(short*)((char*)((cGfx_31E0*)GrMan)->stateTop + 0x10) = ((cGfx_31E0*)GrMan)->GetF1068();
+#if RETAIL_VTABLES
     ((cGfx_31E0*)GrMan)->DrawSprite(pos, size, uv0, uv1, sCol_31E0(1.0f, 1.0f, 1.0f, 1.0f));
-    ((cGfx_31E0*)GrMan)->PopView();
-    ((cGfx_31E0*)GrMan)->PopViewport();
+#else
+    t4Vector spritePos;
+    spritePos.x = pos.x;
+    spritePos.y = pos.y;
+    spritePos.z = pos.z;
+    spritePos.w = pos.w;
+    GrMan->DrawSprite(spritePos, size, uv0, uv1, tARGB(1.0f, 1.0f, 1.0f, 1.0f));
+#endif /* RETAIL_VTABLES */
+    GrMan->PopView();
+    GrMan->PopViewport();
     ((cGfx_31E0*)GrMan)->stateTop--;
 }
 #endif

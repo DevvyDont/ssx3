@@ -512,9 +512,14 @@ void cBoardWakeFX::render()
     if (ageRatio <= 0.8f)
         alphaStart = ageRatio * k;
     float da = (alphaStart - k) / (float)n;
+#if RETAIL_VTABLES
     if (draw >= 2)
         ((cGfx_DAB8*)GrMan_boardwakefx)->DrawStrip(((char*)&mWakeVerts[0]), mWakeLineSegs, mCurrentWakeLine,
                 mWakeMaxNumLines, draw, k, da);
+#else
+    if (draw >= 2)
+        GrMan->RenderBoardWake(mWakeVerts, mWakeLineSegs, mCurrentWakeLine, mWakeMaxNumLines, draw, k, da);
+#endif /* RETAIL_VTABLES */
     ((cGfx_DAB8*)GrMan_boardwakefx)->stateTop--;
 }
 #endif
@@ -796,7 +801,8 @@ struct sSprayParams {
                                 //      (cDynamicSprayFX_updateBoardSpray .. updateBodyShed: riderVel * it)
     float normalScale;          // 0xDC name ours: [U] the push along the ground normal (or the board's up axis)
     float normalSpeedScale;     // 0xE0 name ours: [U] the push along that axis per unit of speed (* mAbsSpeed)
-    float fE4;
+    float sideSpeedScale;       // 0xE4 name ours: [U] the push along the board's side axis per unit of speed
+                                //      (* mAbsSpeed; cDynamicSprayFX_updateCarveSpray)
 };
 
 struct sSprayFxE4A8 {
@@ -944,7 +950,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[0].velocityScale = 0.4000000059604645f;
     self->SprayData()[0].normalScale = 0.0f;
     self->SprayData()[0].normalSpeedScale = 0.0f;
-    self->SprayData()[0].fE4 = 0.0f;
+    self->SprayData()[0].sideSpeedScale = 0.0f;
     self->SprayData()[1].f00 = 5;
     self->SprayData()[1].f04 = 0;
     self->SprayData()[1].f08 = -1.0f;
@@ -1002,7 +1008,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[1].velocityScale = 0.4000000059604645f;
     self->SprayData()[1].normalScale = 1000.0f;
     self->SprayData()[1].normalSpeedScale = 0.019999999552965164f;
-    self->SprayData()[1].fE4 = 0.15000000596046448f;
+    self->SprayData()[1].sideSpeedScale = 0.15000000596046448f;
     self->SprayData()[2].f00 = 6;
     self->SprayData()[2].f04 = 0;
     self->SprayData()[2].f08 = -1.0f;
@@ -1060,7 +1066,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[2].velocityScale = 0.4000000059604645f;
     self->SprayData()[2].normalScale = 1000.0f;
     self->SprayData()[2].normalSpeedScale = 0.019999999552965164f;
-    self->SprayData()[2].fE4 = 0.30000001192092896f;
+    self->SprayData()[2].sideSpeedScale = 0.30000001192092896f;
     self->SprayData()[3].f00 = 3;
     self->SprayData()[3].f04 = 0;
     self->SprayData()[3].f08 = -1.0f;
@@ -1118,7 +1124,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[3].velocityScale = 1.0f;
     self->SprayData()[3].normalScale = 900.0f;
     self->SprayData()[3].normalSpeedScale = 0.11999999731779099f;
-    self->SprayData()[3].fE4 = 0.25f;
+    self->SprayData()[3].sideSpeedScale = 0.25f;
     self->SprayData()[4].f00 = 1;
     self->SprayData()[4].f04 = 0;
     self->SprayData()[4].f08 = -1.0f;
@@ -1176,7 +1182,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[4].velocityScale = 1.0f;
     self->SprayData()[4].normalScale = 0.0f;
     self->SprayData()[4].normalSpeedScale = 0.0f;
-    self->SprayData()[4].fE4 = 0.0f;
+    self->SprayData()[4].sideSpeedScale = 0.0f;
     self->SprayData()[5].f00 = 2;
     self->SprayData()[5].f04 = 0;
     self->SprayData()[5].f08 = -1.0f;
@@ -1234,7 +1240,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[5].velocityScale = 0.0f;
     self->SprayData()[5].normalScale = 0.0f;
     self->SprayData()[5].normalSpeedScale = 0.0f;
-    self->SprayData()[5].fE4 = 0.0f;
+    self->SprayData()[5].sideSpeedScale = 0.0f;
     self->SprayData()[6].f00 = 1;
     self->SprayData()[6].f04 = 0;
     self->SprayData()[6].f08 = -1.0f;
@@ -1292,7 +1298,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[6].velocityScale = 0.0f;
     self->SprayData()[6].normalScale = 0.0f;
     self->SprayData()[6].normalSpeedScale = 0.0f;
-    self->SprayData()[6].fE4 = 0.0f;
+    self->SprayData()[6].sideSpeedScale = 0.0f;
     self->SprayData()[7].f00 = 2;
     self->SprayData()[7].f04 = 0;
     self->SprayData()[7].f08 = -1.0f;
@@ -1350,7 +1356,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[7].velocityScale = 0.6499999761581421f;
     self->SprayData()[7].normalScale = 20.0f;
     self->SprayData()[7].normalSpeedScale = 0.0f;
-    self->SprayData()[7].fE4 = 0.0f;
+    self->SprayData()[7].sideSpeedScale = 0.0f;
     self->SprayData()[8].f00 = 1;
     self->SprayData()[8].f04 = 0;
     self->SprayData()[8].f08 = -1.0f;
@@ -1408,7 +1414,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[8].velocityScale = 0.30000001192092896f;
     self->SprayData()[8].normalScale = 0.0f;
     self->SprayData()[8].normalSpeedScale = 0.0f;
-    self->SprayData()[8].fE4 = 0.0f;
+    self->SprayData()[8].sideSpeedScale = 0.0f;
     self->SprayData()[9].f00 = 2;
     self->SprayData()[9].f04 = 0;
     self->SprayData()[9].f08 = -1.0f;
@@ -1466,7 +1472,7 @@ extern "C" void* cDynamicSprayFX_cDynamicSprayFX(sSprayFxE4A8* self, int inChrg)
     self->SprayData()[9].velocityScale = 0.800000011920929f;
     self->SprayData()[9].normalScale = 0.0f;
     self->SprayData()[9].normalSpeedScale = 0.0f;
-    self->SprayData()[9].fE4 = 0.0f;
+    self->SprayData()[9].sideSpeedScale = 0.0f;
     self->mBoneIndicies = operator new(0x78, str_BoneIndicies, 0, 0);
     cDynamicSprayFX_tuneBurstEmitters((cDynamicSprayFX*)self);
     cDynamicSprayFX_reinitEmitters_E4A8(self);
@@ -1553,7 +1559,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[0].velocityScale = 0.4f;
     mSprayData[0].normalScale = 0.0f;
     mSprayData[0].normalSpeedScale = 0.0f;
-    mSprayData[0].fE4 = 0.0f;
+    mSprayData[0].sideSpeedScale = 0.0f;
     mSprayData[1].f00 = 5;
     mSprayData[1].f04 = 0;
     mSprayData[1].f08 = -1.0f;
@@ -1611,7 +1617,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[1].velocityScale = 0.4f;
     mSprayData[1].normalScale = 1000.0f;
     mSprayData[1].normalSpeedScale = 0.02f;
-    mSprayData[1].fE4 = 0.15f;
+    mSprayData[1].sideSpeedScale = 0.15f;
     mSprayData[2].f00 = 6;
     mSprayData[2].f04 = 0;
     mSprayData[2].f08 = -1.0f;
@@ -1669,7 +1675,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[2].velocityScale = 0.4f;
     mSprayData[2].normalScale = 1000.0f;
     mSprayData[2].normalSpeedScale = 0.02f;
-    mSprayData[2].fE4 = 0.3f;
+    mSprayData[2].sideSpeedScale = 0.3f;
     mSprayData[3].f00 = 3;
     mSprayData[3].f04 = 0;
     mSprayData[3].f08 = -1.0f;
@@ -1727,7 +1733,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[3].velocityScale = 1.0f;
     mSprayData[3].normalScale = 900.0f;
     mSprayData[3].normalSpeedScale = 0.12f;
-    mSprayData[3].fE4 = 0.25f;
+    mSprayData[3].sideSpeedScale = 0.25f;
     mSprayData[4].f00 = 1;
     mSprayData[4].f04 = 0;
     mSprayData[4].f08 = -1.0f;
@@ -1785,7 +1791,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[4].velocityScale = 1.0f;
     mSprayData[4].normalScale = 0.0f;
     mSprayData[4].normalSpeedScale = 0.0f;
-    mSprayData[4].fE4 = 0.0f;
+    mSprayData[4].sideSpeedScale = 0.0f;
     mSprayData[5].f00 = 2;
     mSprayData[5].f04 = 0;
     mSprayData[5].f08 = -1.0f;
@@ -1843,7 +1849,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[5].velocityScale = 0.0f;
     mSprayData[5].normalScale = 0.0f;
     mSprayData[5].normalSpeedScale = 0.0f;
-    mSprayData[5].fE4 = 0.0f;
+    mSprayData[5].sideSpeedScale = 0.0f;
     mSprayData[6].f00 = 1;
     mSprayData[6].f04 = 0;
     mSprayData[6].f08 = -1.0f;
@@ -1901,7 +1907,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[6].velocityScale = 0.0f;
     mSprayData[6].normalScale = 0.0f;
     mSprayData[6].normalSpeedScale = 0.0f;
-    mSprayData[6].fE4 = 0.0f;
+    mSprayData[6].sideSpeedScale = 0.0f;
     mSprayData[7].f00 = 2;
     mSprayData[7].f04 = 0;
     mSprayData[7].f08 = -1.0f;
@@ -1959,7 +1965,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[7].velocityScale = 0.65f;
     mSprayData[7].normalScale = 20.0f;
     mSprayData[7].normalSpeedScale = 0.0f;
-    mSprayData[7].fE4 = 0.0f;
+    mSprayData[7].sideSpeedScale = 0.0f;
     mSprayData[8].f00 = 1;
     mSprayData[8].f04 = 0;
     mSprayData[8].f08 = -1.0f;
@@ -2017,7 +2023,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[8].velocityScale = 0.3f;
     mSprayData[8].normalScale = 0.0f;
     mSprayData[8].normalSpeedScale = 0.0f;
-    mSprayData[8].fE4 = 0.0f;
+    mSprayData[8].sideSpeedScale = 0.0f;
     mSprayData[9].f00 = 2;
     mSprayData[9].f04 = 0;
     mSprayData[9].f08 = -1.0f;
@@ -2075,7 +2081,7 @@ cDynamicSprayFX::cDynamicSprayFX()
     mSprayData[9].velocityScale = 0.8f;
     mSprayData[9].normalScale = 0.0f;
     mSprayData[9].normalSpeedScale = 0.0f;
-    mSprayData[9].fE4 = 0.0f;
+    mSprayData[9].sideSpeedScale = 0.0f;
     mBoneIndicies = new (str_BoneIndicies, 0, 0) int[30];  // 0x78 bytes
     tuneBurstEmitters();
     reinitEmitters();
@@ -2267,7 +2273,6 @@ struct sMtxF920 {
 int cRiderAnimBase_getCurrentAnimID(void*, int) __asm__("cRiderAnimBase_getCurrentAnimID__FPvi");
 extern "C" void cDynamicSprayFX_reinitEmitters_F920(void*) __asm__("cDynamicSprayFX_reinitEmitters");
 extern "C" void func_002E02B8_F920(void*) __asm__("func_002E02B8");
-extern "C" void cDynamicSprayFX_updateCarveSpray_F920(void*) __asm__("cDynamicSprayFX_updateCarveSpray");
 
 static inline t4Vector wakeRowF920(cRider* o, int k)
 {
@@ -2381,7 +2386,7 @@ void cDynamicSprayFX::update()
     Vec4ScaleOut(mColour, mColour, 2.0f);
     mColour.w = 1.0f;
     if (mEmitters[1].m_enabled) func_002E02B8_F920(this);
-    if (mEmitters[3].m_enabled) cDynamicSprayFX_updateCarveSpray_F920(this);
+    if (mEmitters[3].m_enabled) updateCarveSpray();
     if (mEmitters[0].m_enabled) updateBoardSpray();
     if (mEmitters[4].m_enabled) updateHeadPuff();
     if (mEmitters[5].m_enabled) updateBurst();
@@ -2545,6 +2550,7 @@ static inline float wakeClampFE88(float v, float lo, float hi)
     return r;
 }
 
+#if RETAIL_VTABLES
 /**
  * Updates spray emitter 3 (+0x28 + 0x630): a side spray thrown off the board edge while carving.
  *
@@ -2603,6 +2609,55 @@ extern "C" void cDynamicSprayFX_updateCarveSpray(sWakeFxFE88* self)
     }
     cDynamicColourEmitter_update(em, &self->mBoardPos, 0, 0, 0, 0.01666666753590107f);
 }
+#else
+/**
+ * Updates spray emitter 3: a side spray thrown off the board edge while carving.
+ *
+ * Runs only while spraying (mbSprayOn) and when a random number is below the surface's RockSprayChance. The emission
+ * point is 15 units along mBoardUp from mBoardPos, scattered by scatterEmitPosition. The emit chance combines the
+ * rider's lean (|mSlewed[3].cur|), the carve value mEdgeLean and how far the board faces across its motion (mGroundSide
+ * against mVelocityDir), scaled down below a speed of about 555. The velocity mixes the rider's velocity, mGroundNormal
+ * and the board's side direction with spray settings 3, the last two scaled by mAbsSpeed. Otherwise the emitter is
+ * updated with nothing to emit. Steps are 1/60 s (cDynamicColourEmitter_update).
+ */
+void cDynamicSprayFX::updateCarveSpray()
+{
+    cDynamicColourEmitter* em = &mEmitters[3];
+    if (mbSprayOn != 0) {
+        if (wakeRandE398() < mpSurfData->RockSprayChance) {
+            t4Vector pos = wakeAddFE88(mBoardPos, wakeScaleFE88(mBoardUp, 15.0f));
+            scatterEmitPosition(&pos);
+            float k = wakeAbsE398(wakeDotFE88(mGroundSide, mVelocityDir)) * 1.5f;
+            float faceFactor = k < 1.0f ? k : 1.0f;
+            float leanFactor = (wakeAbsE398(mSlewed[3].cur) - 0.2f) * 3.0f;
+            float carveFactor = (wakeAbsE398(mEdgeLean) - -0.2f) * 0.8f + faceFactor;
+            float leanChance = wakeClampFE88(leanFactor, 0.0f, 1.0f) * 0.3f;
+            float carveChance = wakeClampFE88(carveFactor, 0.0f, 1.0f);
+            float w = leanChance < carveChance ? carveChance : leanChance;
+            float dt = 0.01666666753590107f;
+            w *= wakeClampFE88((mSpeed * 0.035999998450279236f - 20.0f) * dt, 0.0f, 1.0f);
+            int alive = wakeRandE398() < w;
+            t4Vector side = wakeCrossFE88(mBoardForward, mGroundNormal);
+            if (mEdgeLean < 0.0f) {
+                t4Vector n = wakeScaleFE88(side, -1.0f);
+                side = n;
+            }
+            cBeing& being = *this;
+            t4Vector* riderVel = being.getVelocity();
+            const sSprayParams& carve = mSprayData[3];
+            t4Vector vel = wakeAddFE88(
+                wakeAddFE88(
+                    wakeAddFE88(wakeScaleFE88(*riderVel, carve.velocityScale),
+                                wakeScaleFE88(mGroundNormal, carve.normalScale)),
+                    wakeScaleFE88(wakeScaleFE88(mGroundNormal, carve.normalSpeedScale), mAbsSpeed)),
+                wakeScaleFE88(wakeScaleFE88(side, carve.sideSpeedScale), mAbsSpeed));
+            cDynamicColourEmitter_update(em, &pos, &vel, &mColour, alive, dt);
+            return;
+        }
+    }
+    cDynamicColourEmitter_update(em, &mBoardPos, 0, 0, 0, 0.01666666753590107f);
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 INCLUDE_ASM("visualfx/boardwakefx", func_002E02B8);
@@ -2684,6 +2739,7 @@ struct sVec1120 {
     float x, y, z, w;
     sVec1120() {}
     sVec1120(float ax, float ay, float az, float aw) : x(ax), y(ay), z(az), w(aw) {}
+    sVec1120(const t4Vector& v) : x(v.x), y(v.y), z(v.z), w(v.w) {}
 } __attribute__((aligned(16)));
 
 
@@ -2881,9 +2937,14 @@ void cDynamicSprayFX::updateHeadPuff()
             if (1.0f < mHeadPuffAccum) {
                 mHeadPuffAccum -= 1.0f;
                 mat.v[3] = t4vect_Origin_1120;
+#if RETAIL_VTABLES
                 char* sub2 = (char*)&VPTR_AT(static_cast<cRider*>(this), sizeof(cRiderState));
                 sWakeVtV1120* vv = *(sWakeVtV1120**)sub2;
                 sVec1120* riderVel = vv[2].fn(sub2 + vv[2].delta);
+#else
+                sVec1120 riderVelocity(*being.getVelocity());
+                sVec1120* riderVel = &riderVelocity;
+#endif /* RETAIL_VTABLES */
                 sVec1120 vel = wakeAdd1120(
                     wakeAdd1120(wakeScale1120(*riderVel, mSprayData[4].velocityScale),
                                 wakeScale1120(*(sVec1120*)&mGroundNormal, mSprayData[4].normalScale)),
@@ -3910,8 +3971,12 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
                 int prev = !bufferId;
                 if (self->suns[bufferId][viewIdx].active != 0) {
                     float visibility = 0;
+#if RETAIL_VTABLES
                     sVE3130* vEntry = &self->vt[4];
                     if (vEntry->fn(vthis(self, *vEntry), &self->suns[bufferId][viewIdx], &visibility)) {
+#else
+                    if (selfp->sampleZBuffer(&selfp->mSunHalo[bufferId][viewIdx], &visibility)) {
+#endif /* RETAIL_VTABLES */
                         self->suns[bufferId][viewIdx].vis = visibility;
                     } else {
                         self->suns[bufferId][viewIdx].vis = ((sSun3130 (*)[2])&((cLensFxMan*)self)->mSunHalo[0])[prev][viewIdx].vis;
@@ -3924,8 +3989,12 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
             for (int i = 0; i < self->haloCount[bufferId][viewIdx]; i++) {
                 if (self->halos[bufferId][viewIdx][i].active != 0) {
                     float visibility = 0;
+#if RETAIL_VTABLES
                     sVE3130* vEntry = &self->vt[4];
                     if (vEntry->fn(vthis(self, *vEntry), &self->halos[bufferId][viewIdx][i], &visibility)) {
+#else
+                    if (selfp->sampleZBuffer(&selfp->mLightHalo[bufferId][viewIdx][i], &visibility)) {
+#endif /* RETAIL_VTABLES */
                         self->halos[bufferId][viewIdx][i].light->vis[viewIdx] = visibility;
                     } else {
                         self->halos[bufferId][viewIdx][i].light->vis[viewIdx] = ((sLensHaloBanks3130*)self)->halos[prev][viewIdx][i].light->vis[viewIdx];
@@ -4029,13 +4098,21 @@ extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
     if (cLensFxMan_mbDrawSun != 0) {
         cSunHalo_Render(&self->blk[bank][i], self, i);
     }
+#if RETAIL_VTABLES
     self->beginDrawFrame();
+#else
+    selfv->beginDrawFrame();
+#endif /* RETAIL_VTABLES */
     for (int n = 0; n < self->cnt[bank][i]; n++) {
         if (self->strip[bank][i][n].mbOnScreen != 0) {
             cLightHalo_Render(&self->strip[bank][i][n], i);
         }
     }
+#if RETAIL_VTABLES
     self->endDrawFrame();
+#else
+    selfv->endDrawFrame();
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

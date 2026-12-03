@@ -70,7 +70,11 @@ public:
 class cVbDtor002DF1C8 : virtual public cRiderVb_bwf {
 public:
     char pad04[0x24];
+#if RETAIL_VTABLES
     cVbElem002DF1C8* mEmitters;     // 0x28 cDynamicSprayFX::mEmitters (new[] of 10, "DynamicSprayEmitter")
+#else
+    cDynamicColourEmitter* mEmitters;   // the host's delete[] runs the real emitters' destructors
+#endif /* RETAIL_VTABLES */
     void* mSprayData;               // 0x2C (name ours) the 10 spray settings ("DynamicSprayData", 0xE8 bytes each)
     char pad30[0x4C];
     void* mBoneIndicies;            // 0x7C cDynamicSprayFX::mBoneIndicies ("BoneIndicies")

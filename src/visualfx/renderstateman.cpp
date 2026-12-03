@@ -840,91 +840,22 @@ extern "C" void* cRenderStateMan_ObjectIrradianceName(int i)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_writeToReplayFrame);
 #ifdef SKIP_ASM
-class cRSMObjWF {
-public:
-    int field_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void writeToReplayFrame(void* frame);   // slot 64 (name ours, from this caller)
-};
 
 /**
  * Records the render-state manager's per-viewer state into a replay frame.
  *
- * For rows 0 to 5 of cRenderStateMan_m_state it calls virtual slot 64 of the object behind the row's +0x20 pointer with
+ * For rows 0 to 5 of cRenderStateMan_m_state it calls writeToReplayFrame (slot 64) of the row's query data (+0x20) with
  * @p frame, twice for the same object (On Tour does the same).
  *
  * @param frame  the replay frame being written (On Tour data)
  */
-extern "C" void cRenderStateMan_writeToReplayFrame(void* frame)
+extern "C" void cRenderStateMan_writeToReplayFrame(cReplayFramePtr* frame)
 {
     int i;
     for (i = 0; i < 6; i++) {
         tRenderState* stateEntry = &cRenderStateMan_m_state[i];
-        ((cRSMObjWF*)stateEntry->m_query[8]->m_data)->writeToReplayFrame(frame);
-        ((cRSMObjWF*)stateEntry->m_query[8]->m_data)->writeToReplayFrame(frame);
+        stateEntry->m_query[8]->m_data->writeToReplayFrame(frame);
+        stateEntry->m_query[8]->m_data->writeToReplayFrame(frame);
     }
 }
 #endif
@@ -932,92 +863,22 @@ extern "C" void cRenderStateMan_writeToReplayFrame(void* frame)
 //100%
 INCLUDE_ASM("visualfx/renderstateman", cRenderStateMan_readFromReplayFrame);
 #ifdef SKIP_ASM
-class cRSMObjRF {
-public:
-    int field_0x0;
-    // vptr at 0x4; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void v64();
-    virtual void readFromReplayFrame(void* frame);  // slot 65 (name ours, from this caller)
-};
 
 /**
  * Restores the render states from a replay frame.
  *
- * For each of the 6 render state entries (cRenderStateMan_m_state, 0xF0 bytes each), calls virtual slot 65 of the object at
- * *p20 (+0x20) twice with the frame.
+ * For each of the 6 render state entries (cRenderStateMan_m_state, 0xF0 bytes each), calls readFromReplayFrame
+ * (slot 65) of the row's query data (+0x20) twice with the frame.
  *
  * @param frame  the replay frame stream to read from
  */
-extern "C" void cRenderStateMan_readFromReplayFrame(void* frame)
+extern "C" void cRenderStateMan_readFromReplayFrame(cReplayFramePtr* frame)
 {
     int i;
     for (i = 0; i < 6; i++) {
         tRenderState* entry = &cRenderStateMan_m_state[i];
-        ((cRSMObjRF*)entry->m_query[8]->m_data)->readFromReplayFrame(frame);
-        ((cRSMObjRF*)entry->m_query[8]->m_data)->readFromReplayFrame(frame);
+        entry->m_query[8]->m_data->readFromReplayFrame(frame);
+        entry->m_query[8]->m_data->readFromReplayFrame(frame);
     }
 }
 #endif
