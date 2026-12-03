@@ -253,15 +253,19 @@ struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToState_node {
-    char pad0[0x4];
-    cUIStateStack_popToState_node* next; // 0x4
-    char pad8[0x1C - 0x8];
+    char pad0[0x1C];   // cListNode (mpNext: cUIStateStack_popToState_next), cUIState up to mAttrState
     unsigned int mIsPopup : 1;
     unsigned int b1 : 5;
     unsigned int mExplicit : 1;
     unsigned int mPendingDelete : 1;
     unsigned int id : 6;
 };
+
+/** The state below @p n on the stack: its cListNode::mpNext (on the host the vptr comes first, so not at 0x4). */
+static inline cUIStateStack_popToState_node* cUIStateStack_popToState_next(cUIStateStack_popToState_node* n)
+{
+    return (cUIStateStack_popToState_node*)((cUIState*)n)->mpNext;
+}
 
 static inline void cUIStateStack_popToState_setId(cUIStateStack_popToState_node* n, int v) { n->id = v; }
 static inline void cUIStateStack_popToState_setB7(cUIStateStack_popToState_node* n, int v) { n->mPendingDelete = v; }
@@ -284,7 +288,7 @@ extern "C" cUIStateStack_popToState_node* cUIStateStack_popToState(cUIStateStack
                     cUIStateStack_popToState_setId(n, 7);
                     cUIStateStack_popToState_setB7(n, 1);
                 }
-                n = n->next;
+                n = cUIStateStack_popToState_next(n);
             } while (n->mIsPopup);
         }
         return n;
@@ -300,15 +304,20 @@ struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
 struct cUIStateStack_popToStateInclusive_node {
-    char pad0[0x4];
-    cUIStateStack_popToStateInclusive_node* next; // 0x4
-    char pad8[0x1C - 0x8];
+    char pad0[0x1C];   // cListNode (mpNext: cUIStateStack_popToStateInclusive_next), cUIState up to mAttrState
     unsigned int mIsPopup : 1;
     unsigned int b1 : 5;
     unsigned int mExplicit : 1;
     unsigned int mPendingDelete : 1;
     unsigned int id : 6;
 };
+
+/** The state below @p n on the stack: its cListNode::mpNext (on the host the vptr comes first, so not at 0x4). */
+static inline cUIStateStack_popToStateInclusive_node* cUIStateStack_popToStateInclusive_next(
+    cUIStateStack_popToStateInclusive_node* n)
+{
+    return (cUIStateStack_popToStateInclusive_node*)((cUIState*)n)->mpNext;
+}
 
 static inline void cUIStateStack_popToStateInclusive_setId(cUIStateStack_popToStateInclusive_node* n, int v) { n->id = v; }
 static inline void cUIStateStack_popToStateInclusive_setB7(cUIStateStack_popToStateInclusive_node* n, int v) { n->mPendingDelete = v; }
@@ -331,14 +340,14 @@ extern "C" cUIStateStack_popToStateInclusive_node* cUIStateStack_popToStateInclu
                     cUIStateStack_popToStateInclusive_setId(n, 7);
                     cUIStateStack_popToStateInclusive_setB7(n, 1);
                 }
-                n = n->next;
+                n = cUIStateStack_popToStateInclusive_next(n);
             } while (n->mIsPopup);
         }
         if (n->id < 6) {
             n->id = 7;
             n->mPendingDelete = 1;
         }
-        return n->next;
+        return cUIStateStack_popToStateInclusive_next(n);
     }
     return 0;
 }
