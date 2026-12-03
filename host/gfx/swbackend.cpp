@@ -1,0 +1,390 @@
+// Host platform layer: plat/gfx, the software back end (see swbackend.h).
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "swbackend.h"
+#include "framedump.h"
+
+cGfxSoftwareBackend::cGfxSoftwareBackend()
+{
+    memset(mTextures, 0, sizeof mTextures);
+    mFrame = 0;
+    mDepth = 0;
+    mActive = 0;
+    mDumped = 0;
+    mDir = getenv("SSX3_FRAME_DIR");
+    if (mDir && !*mDir)
+        mDir = 0;
+    const char* every = getenv("SSX3_FRAME_EVERY");
+    mEvery = every ? atoi(every) : 1;
+    if (mEvery < 1)
+        mEvery = 1;
+    if (mDir) {
+        mFrame = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * 4);
+        mDepth = (float*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * sizeof(float));
+        if (!mFrame || !mDepth)
+            mDir = 0;
+    }
+}
+
+cGfxSoftwareBackend::~cGfxSoftwareBackend()
+{
+    for (int i = 0; i < kGfxMaxTextures; i++)
+        free(mTextures[i].mTexels);
+    free(mFrame);
+    free(mDepth);
+}
+
+void cGfxSoftwareBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba)
+{
+    if (id < 0 || id >= kGfxMaxTextures)
+        return;
+    DestroyTexture(id);
+    size_t n = (size_t)width * height * 4;
+    unsigned char* t = (unsigned char*)malloc(n);
+    if (!t)
+        return;
+    memcpy(t, rgba, n);
+    mTextures[id].mWidth = width;
+    mTextures[id].mHeight = height;
+    mTextures[id].mTexels = t;
+}
+
+void cGfxSoftwareBackend::DestroyTexture(int id)
+{
+    if (id < 0 || id >= kGfxMaxTextures)
+        return;
+    free(mTextures[id].mTexels);
+    mTextures[id].mTexels = 0;
+    mTextures[id].mWidth = mTextures[id].mHeight = 0;
+}
+
+/** The frame is cleared like flipDisplayBuffers' clear strips: the clear colour with alpha 0x80, Z 0 (far). */
+void cGfxSoftwareBackend::BeginFrame(const sGfxDrawList& list)
+{
+    mActive = mDir != 0 && list.mFrame % mEvery == 0;
+    if (!mActive)
+        return;
+    for (int i = 0; i < kGfxScreenWidth * kGfxScreenHeight; i++) {
+        unsigned char* p = mFrame + 4 * i;
+        p[0] = list.mClear[0], p[1] = list.mClear[1], p[2] = list.mClear[2], p[3] = list.mClear[3];
+        mDepth[i] = 0.0f;
+    }
+}
+
+void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
+{
+    if (!mActive)
+        return;
+    for (int d = 0; d < list.mNumDraws; d++) {
+        const sGfxDraw& draw = list.mDraws[d];
+        const sGfxVertex* v = list.mVertices + draw.mFirstVertex;
+        for (int i = 0; i + 2 < draw.mNumVertices; i += 3)
+            drawTriangle(draw.mState, v + i, v + i + 1, v + i + 2);
+    }
+}
+
+void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
+{
+    if (!mActive)
+        return;
+    if (list.mPresent[0] != 0x80 || list.mPresent[1] != 0x80 || list.mPresent[2] != 0x80) {
+        unsigned char* p = mFrame;
+        for (int i = 0; i < kGfxScreenWidth * kGfxScreenHeight; i++, p += 4) {
+            for (int c = 0; c < 3; c++) {
+                unsigned int v = ((unsigned int)p[c] * list.mPresent[c]) >> 7;
+                p[c] = (unsigned char)(v > 255 ? 255 : v);
+            }
+        }
+    }
+    char path[1024];
+    snprintf(path, sizeof path, "%s/frame_%06d.png", mDir, list.mFrame);
+    if (!GfxWritePng(path, kGfxScreenWidth, kGfxScreenHeight, mFrame, kGfxScreenWidth * 4, 1))
+        fprintf(stderr, "[gfx] cannot write %s\n", path);
+    mDumped++;
+    mActive = 0;
+}
+
+// ---- triangles --------------------------------------------------------------------------------------------------
+
+/** Linear interpolation of two clip-space vertices (for the near-plane clip). */
+static sGfxVertex Lerp(const sGfxVertex& a, const sGfxVertex& b, float t)
+{
+    sGfxVertex r;
+    r.mX = a.mX + (b.mX - a.mX) * t;
+    r.mY = a.mY + (b.mY - a.mY) * t;
+    r.mZ = a.mZ + (b.mZ - a.mZ) * t;
+    r.mW = a.mW + (b.mW - a.mW) * t;
+    r.mU = a.mU + (b.mU - a.mU) * t;
+    r.mV = a.mV + (b.mV - a.mV) * t;
+    r.mR = (unsigned char)(a.mR + (b.mR - a.mR) * t);
+    r.mG = (unsigned char)(a.mG + (b.mG - a.mG) * t);
+    r.mB = (unsigned char)(a.mB + (b.mB - a.mB) * t);
+    r.mA = (unsigned char)(a.mA + (b.mA - a.mA) * t);
+    return r;
+}
+
+/** Clips the triangle to z >= 0 and w > 0 (the near side), projects it and rasterizes the pieces. */
+void cGfxSoftwareBackend::drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1,
+                                       const sGfxVertex* v2)
+{
+    sGfxVertex in[8], out[8];
+    int n = 3;
+    in[0] = *v0, in[1] = *v1, in[2] = *v2;
+    for (int plane = 0; plane < 2; plane++) {
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            const sGfxVertex& a = in[i];
+            const sGfxVertex& b = in[(i + 1) % n];
+            float da = plane == 0 ? a.mZ : a.mW - 1e-5f;
+            float db = plane == 0 ? b.mZ : b.mW - 1e-5f;
+            if (da >= 0.0f)
+                out[m++] = a;
+            if ((da >= 0.0f) != (db >= 0.0f))
+                out[m++] = Lerp(a, b, da / (da - db));
+        }
+        n = m;
+        if (n < 3)
+            return;
+        memcpy(in, out, sizeof(sGfxVertex) * n);
+    }
+    sScreenVertex s[8];
+    for (int i = 0; i < n; i++) {
+        float q = 1.0f / in[i].mW;
+        s[i].mX = (in[i].mX * q + 1.0f) * (kGfxScreenWidth * 0.5f);
+        s[i].mY = (1.0f - in[i].mY * q) * (kGfxScreenHeight * 0.5f);
+        s[i].mZ = 1.0f - in[i].mZ * q;
+        if (st.mPerspective) {
+            s[i].mQ = q, s[i].mS = in[i].mU * q, s[i].mT = in[i].mV * q;
+        } else {
+            s[i].mQ = 1.0f, s[i].mS = in[i].mU, s[i].mT = in[i].mV;
+        }
+        s[i].mR = in[i].mR, s[i].mG = in[i].mG, s[i].mB = in[i].mB, s[i].mA = in[i].mA;
+    }
+    for (int i = 1; i + 1 < n; i++)
+        rasterize(st, s[0], s[i], s[i + 1]);
+}
+
+static float Edge(const float* a, const float* b, float px, float py)
+{
+    return (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]);
+}
+
+static int FloorI(float f)
+{
+    int i = (int)f;
+    return (float)i > f ? i - 1 : i;
+}
+
+static int CeilI(float f)
+{
+    int i = (int)f;
+    return (float)i < f ? i + 1 : i;
+}
+
+/** Scan-converts one screen-space triangle: integer sample points, the top-left rule, attributes linear in screen. */
+void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b,
+                                    const sScreenVertex& c)
+{
+    float pa[2] = {a.mX, a.mY}, pb[2] = {b.mX, b.mY}, pc[2] = {c.mX, c.mY};
+    float area = Edge(pa, pb, pc[0], pc[1]);
+    if (area == 0.0f)
+        return;
+    const float* p0 = pa;
+    const float* p1 = pb;
+    const float* p2 = pc;
+    const sScreenVertex* v0 = &a;
+    const sScreenVertex* v1 = &b;
+    const sScreenVertex* v2 = &c;
+    if (area < 0.0f) {                  // make the winding positive (the GS draws both)
+        p1 = pc, p2 = pb, v1 = &c, v2 = &b;
+        area = -area;
+    }
+    int x0 = CeilI(a.mX < b.mX ? (a.mX < c.mX ? a.mX : c.mX) : (b.mX < c.mX ? b.mX : c.mX));
+    int x1 = FloorI(a.mX > b.mX ? (a.mX > c.mX ? a.mX : c.mX) : (b.mX > c.mX ? b.mX : c.mX));
+    int y0 = CeilI(a.mY < b.mY ? (a.mY < c.mY ? a.mY : c.mY) : (b.mY < c.mY ? b.mY : c.mY));
+    int y1 = FloorI(a.mY > b.mY ? (a.mY > c.mY ? a.mY : c.mY) : (b.mY > c.mY ? b.mY : c.mY));
+    if (x0 < st.mScissor[0])
+        x0 = st.mScissor[0];
+    if (y0 < st.mScissor[1])
+        y0 = st.mScissor[1];
+    if (x1 > st.mScissor[2])
+        x1 = st.mScissor[2];
+    if (y1 > st.mScissor[3])
+        y1 = st.mScissor[3];
+    if (x0 < 0)
+        x0 = 0;
+    if (y0 < 0)
+        y0 = 0;
+    if (x1 > kGfxScreenWidth - 1)
+        x1 = kGfxScreenWidth - 1;
+    if (y1 > kGfxScreenHeight - 1)
+        y1 = kGfxScreenHeight - 1;
+    // top-left rule: a sample exactly on an edge belongs to the triangle only for a top or a left edge
+    const float* e0a = p1;
+    const float* e0b = p2;
+    const float* e1a = p2;
+    const float* e1b = p0;
+    const float* e2a = p0;
+    const float* e2b = p1;
+    bool tl0 = (e0a[1] == e0b[1] && e0b[0] < e0a[0]) || e0b[1] < e0a[1];
+    bool tl1 = (e1a[1] == e1b[1] && e1b[0] < e1a[0]) || e1b[1] < e1a[1];
+    bool tl2 = (e2a[1] == e2b[1] && e2b[0] < e2a[0]) || e2b[1] < e2a[1];
+    const sTexture* tex = 0;
+    if (st.mTexture >= 0 && st.mTexture < kGfxMaxTextures && mTextures[st.mTexture].mTexels)
+        tex = &mTextures[st.mTexture];
+    float inv = 1.0f / area;
+    for (int y = y0; y <= y1; y++) {
+        for (int x = x0; x <= x1; x++) {
+            float w0 = Edge(e0a, e0b, (float)x, (float)y);
+            float w1 = Edge(e1a, e1b, (float)x, (float)y);
+            float w2 = Edge(e2a, e2b, (float)x, (float)y);
+            if (w0 < 0.0f || w1 < 0.0f || w2 < 0.0f)
+                continue;
+            if ((w0 == 0.0f && !tl0) || (w1 == 0.0f && !tl1) || (w2 == 0.0f && !tl2))
+                continue;
+            w0 *= inv, w1 *= inv, w2 *= inv;
+            float z = w0 * v0->mZ + w1 * v1->mZ + w2 * v2->mZ;
+            int col[4];
+            col[0] = (int)(w0 * v0->mR + w1 * v1->mR + w2 * v2->mR);
+            col[1] = (int)(w0 * v0->mG + w1 * v1->mG + w2 * v2->mG);
+            col[2] = (int)(w0 * v0->mB + w1 * v1->mB + w2 * v2->mB);
+            col[3] = (int)(w0 * v0->mA + w1 * v1->mA + w2 * v2->mA);
+            if (st.mTexture >= 0) {
+                int t[4] = {0, 0, 0, 0};
+                if (tex) {
+                    float q = w0 * v0->mQ + w1 * v1->mQ + w2 * v2->mQ;
+                    float s = (w0 * v0->mS + w1 * v1->mS + w2 * v2->mS) / q;
+                    float tt = (w0 * v0->mT + w1 * v1->mT + w2 * v2->mT) / q;
+                    sample(*tex, st, s, tt, t);
+                }
+                int av = col[3];
+                switch (st.mTexFunc) {
+                case kGfxTfxDecal:
+                    col[0] = t[0], col[1] = t[1], col[2] = t[2], col[3] = t[3];
+                    break;
+                case kGfxTfxHighlight:
+                case kGfxTfxHighlight2:
+                    for (int k = 0; k < 3; k++)
+                        col[k] = ((t[k] * col[k]) >> 7) + av;
+                    col[3] = st.mTexFunc == kGfxTfxHighlight ? t[3] + av : t[3];
+                    break;
+                default:
+                    for (int k = 0; k < 4; k++)
+                        col[k] = (t[k] * col[k]) >> 7;
+                    break;
+                }
+                for (int k = 0; k < 4; k++)
+                    if (col[k] > 255)
+                        col[k] = 255;
+            }
+            shadePixel(st, x, y, z, col);
+        }
+    }
+}
+
+/** A texel lookup as the GS does it: U = u * width; nearest takes floor(U), bilinear blends around U - 0.5. */
+void cGfxSoftwareBackend::sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, int out[4]) const
+{
+    float fu = u * tex.mWidth, fv = v * tex.mHeight;
+    if (st.mBilinear)
+        fu -= 0.5f, fv -= 0.5f;
+    int iu = FloorI(fu), iv = FloorI(fv);
+    int xs[2] = {iu, iu + 1}, ys[2] = {iv, iv + 1};
+    for (int k = 0; k < 2; k++) {
+        if (st.mClampU)
+            xs[k] = xs[k] < 0 ? 0 : (xs[k] >= tex.mWidth ? tex.mWidth - 1 : xs[k]);
+        else
+            xs[k] &= tex.mWidth - 1;
+        if (st.mClampV)
+            ys[k] = ys[k] < 0 ? 0 : (ys[k] >= tex.mHeight ? tex.mHeight - 1 : ys[k]);
+        else
+            ys[k] &= tex.mHeight - 1;
+    }
+    if (!st.mBilinear) {
+        const unsigned char* p = tex.mTexels + 4 * (ys[0] * tex.mWidth + xs[0]);
+        out[0] = p[0], out[1] = p[1], out[2] = p[2], out[3] = p[3];
+        return;
+    }
+    float ax = fu - (float)iu, ay = fv - (float)iv;
+    const unsigned char* p00 = tex.mTexels + 4 * (ys[0] * tex.mWidth + xs[0]);
+    const unsigned char* p10 = tex.mTexels + 4 * (ys[0] * tex.mWidth + xs[1]);
+    const unsigned char* p01 = tex.mTexels + 4 * (ys[1] * tex.mWidth + xs[0]);
+    const unsigned char* p11 = tex.mTexels + 4 * (ys[1] * tex.mWidth + xs[1]);
+    for (int k = 0; k < 4; k++) {
+        float top = p00[k] + (p10[k] - p00[k]) * ax;
+        float bot = p01[k] + (p11[k] - p01[k]) * ax;
+        out[k] = (int)(top + (bot - top) * ay + 0.5f);
+    }
+}
+
+static int AlphaPasses(int func, int a, int ref)
+{
+    switch (func) {
+    case kGfxAlphaNever:
+        return 0;
+    case kGfxAlphaLess:
+        return a < ref;
+    case kGfxAlphaLEqual:
+        return a <= ref;
+    case kGfxAlphaEqual:
+        return a == ref;
+    case kGfxAlphaGEqual:
+        return a >= ref;
+    case kGfxAlphaGreater:
+        return a > ref;
+    case kGfxAlphaNotEqual:
+        return a != ref;
+    }
+    return 1;
+}
+
+/** Alpha test, Z test, the blend and the frame / Z writes for one pixel. */
+void cGfxSoftwareBackend::shadePixel(const sGfxRenderState& st, int x, int y, float z, const int colour[4])
+{
+    int i = y * kGfxScreenWidth + x;
+    unsigned char* fb = mFrame + 4 * i;
+    bool writeRgb = true, writeA = true, writeZ = st.mZWrite != 0;
+    if (st.mAlphaTest && !AlphaPasses(st.mAlphaFunc, colour[3], st.mAlphaRef)) {
+        switch (st.mAlphaFail) {
+        case kGfxAFailKeep:
+            return;
+        case kGfxAFailFbOnly:
+            writeZ = false;
+            break;
+        case kGfxAFailZbOnly:
+            writeRgb = writeA = false;
+            break;
+        case kGfxAFailRgbOnly:
+            writeA = writeZ = false;
+            break;
+        }
+    }
+    if (st.mZTest) {
+        float zb = mDepth[i];
+        bool pass = st.mZFunc == kGfxZAlways || (st.mZFunc == kGfxZGEqual && z >= zb)
+                    || (st.mZFunc == kGfxZGreater && z > zb);
+        if (!pass)
+            return;
+    }
+    if (writeRgb) {
+        int out[3];
+        for (int k = 0; k < 3; k++) {
+            if (!st.mBlend) {
+                out[k] = colour[k];
+                continue;
+            }
+            int in[3] = {colour[k], fb[k], 0};
+            int c = st.mBlendC == kGfxBlendAs ? colour[3] : (st.mBlendC == kGfxBlendAd ? fb[3] : st.mBlendFix);
+            int v = (((in[st.mBlendA] - in[st.mBlendB]) * c) >> 7) + in[st.mBlendD];
+            out[k] = v < 0 ? 0 : (v > 255 ? 255 : v);
+        }
+        fb[0] = (unsigned char)out[0], fb[1] = (unsigned char)out[1], fb[2] = (unsigned char)out[2];
+    }
+    if (writeA)
+        fb[3] = (unsigned char)(colour[3] > 255 ? 255 : colour[3]);
+    if (writeZ)
+        mDepth[i] = z;
+}

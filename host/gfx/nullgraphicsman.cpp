@@ -25,11 +25,10 @@ extern sDrawState gDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   
 // ---- the factory ------------------------------------------------------------------------------------------------
 
 /**
- * cGraphicsMan_construct (replaced, host/replaced_functions.txt): on the PS2 it allocates 0x75E0 bytes tagged
- * "PS2GraphicsMan" and constructs a cPS2GraphicsMan. The host constructs the null renderer in the game's arena; the
- * base constructor publishes it in cGraphicsMan_TheGraphicsMan, and cSSXApp::init stores it in GrMan and calls Init.
+ * The null renderer in the game's arena (cGraphicsMan_construct, in pcgraphicsman.cpp, makes it with SSX3_GFX=null);
+ * the base constructor publishes it in cGraphicsMan_TheGraphicsMan.
  */
-extern "C" void* cGraphicsMan_construct(void)
+cGraphicsMan* NullGraphicsManConstruct()
 {
     void* mem = cMemMan_alloc((int)sizeof(cNullGraphicsMan), "NullGraphicsMan", 0, 0);
     return new (mem) cNullGraphicsMan;
@@ -49,6 +48,10 @@ cNullGraphicsMan::cNullGraphicsMan()
     mDisplayMode = 0;
     mDTV = 0;
     mClearColour.R = mClearColour.G = mClearColour.B = 0.0f;
+    mDisplayFilter.mEnabled = 1;    // cPS2GraphicsMan::Init's values
+    mDisplayFilter.mColour[0] = mDisplayFilter.mColour[1] = mDisplayFilter.mColour[2] = 128;
+    mDisplayFilter.mScreenAlpha = 128;
+    mDisplayFilter.mBrightness = 1.0f;
     memset(&mIrradiance, 0, sizeof mIrradiance);
     mLightMats = 0;
     mLensFxCallback = 0;
@@ -63,6 +66,9 @@ cNullGraphicsMan::cNullGraphicsMan()
     mViewport.mFov = 1.0f;
     mViewport.mMinZ = 1.0f;
     mViewport.mMaxZ = 1000.0f;
+    mViewport.mScreen.row[0].x = mViewport.mScreen.row[1].y = 1.0f;     // until a projection is set: pixels
+    mViewport.mScreen.row[2].z = -1.0f;
+    mViewport.mScreen.row[3].z = mViewport.mScreen.row[3].w = 1.0f;
     setTVFormat(GM_FULLSCREEN);
     resetViewport();
 }
@@ -253,6 +259,22 @@ void cNullGraphicsMan::resetViewport()
     mViewport.mWindow.Y = m_screenOffset[1];
     mViewport.mWindow.W = (float)kScreenWidth;
     mViewport.mWindow.H = (float)kScreenHeight;
+    setScissor(mViewport.mWindow.X, mViewport.mWindow.Y, mViewport.mWindow.W, mViewport.mWindow.H);
+}
+
+/** cPS2GraphicsMan::setClippedScissor: the rectangle clipped to the screen, as x, y, w, h. */
+void cNullGraphicsMan::setScissor(float x, float y, float w, float h)
+{
+    if (x < 0.0f)
+        w += x, x = 0.0f;
+    if (y < 0.0f)
+        h += y, y = 0.0f;
+    int ix = (int)x, iy = (int)y, iw = (int)w, ih = (int)h;
+    int* sc = mViewport.mScissor;
+    sc[0] = ix < kScreenWidth - 1 ? ix : kScreenWidth - 1;
+    sc[1] = iy < kScreenHeight - 1 ? iy : kScreenHeight - 1;
+    sc[2] = iw < 0 ? 0 : (iw < kScreenWidth - sc[0] ? iw : kScreenWidth - sc[0]);
+    sc[3] = ih < 0 ? 0 : (ih < kScreenHeight - sc[1] ? ih : kScreenHeight - sc[1]);
 }
 
 void cNullGraphicsMan::PushViewport()
@@ -278,6 +300,7 @@ void cNullGraphicsMan::SetViewportWindow(float x, float y, float w, float h, int
     mViewport.mWindow.Y = applyScreenOffset ? y + m_screenOffset[1] : y;
     mViewport.mWindow.W = w;
     mViewport.mWindow.H = h;
+    setScissor(mViewport.mWindow.X, mViewport.mWindow.Y, w, h);
 }
 
 void cNullGraphicsMan::SetViewportWindow1(const tRect& rect, int applyScreenOffset)
@@ -287,6 +310,7 @@ void cNullGraphicsMan::SetViewportWindow1(const tRect& rect, int applyScreenOffs
     mViewport.mWindow.Y = applyScreenOffset ? rect.Y + m_screenOffset[1] : rect.Y;
     mViewport.mWindow.W = rect.W;
     mViewport.mWindow.H = rect.H;
+    setScissor(mViewport.mWindow.X, mViewport.mWindow.Y, rect.W, rect.H);
 }
 
 void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
@@ -296,9 +320,30 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
     mViewport.mMinZ = minz;
     mViewport.mMaxZ = maxz;
     mViewport.mOrthographic = 0;
+    // cPS2GraphicsMan::SetViewportPerspective's mScreenMatrix in pixels: scale (w / 2) / tan(fov), the vertical one
+    // times the screen's height * 4/3 / width, both times the TV format's aspect adjustments; centred on the window
+    const tRect& win = mViewport.mWindow;
+    float sx = (win.W * 0.5f) / (__builtin_sinf(fov) / __builtin_cosf(fov));
+    float sy = sx * ((float)kScreenHeight * 1.3333334f / (float)kScreenWidth);
+    int df = mTVDisplayFormat.mDisplayFormat;
+    if (df >= 0 && df < 3) {
+        sx *= mTVDisplayFormat.mfXAspectAdjust;
+        sy *= mTVDisplayFormat.mfYAspectAdjust;
+    }
+    float zA = -minz / (maxz - minz);       // GS depth / its range: 1 at minz, 0 at maxz
+    t4Matrix& m = mViewport.mScreen;
+    memset(&m, 0, sizeof m);
+    m.row[0].x = sx;
+    m.row[1].y = -sy;
+    m.row[2].x = win.W * 0.5f + win.X;
+    m.row[2].y = win.H * 0.5f + win.Y;
+    m.row[2].z = zA;
+    m.row[2].w = 1.0f;
+    m.row[3].z = -maxz * zA;
+    setScissor(win.X, win.Y, win.W, win.H);
 }
 
-/** TODO(plat/gfx): the D3D11 renderer derives the orthographic projection (and the FE safe-zone scale) here. */
+/** The box (@p x, @p y, @p w, @p h) maps onto the current window; @p adjustForSafeZone / @p scaleForFE unused. */
 void cNullGraphicsMan::SetViewportOrthographic(float x, float y, float w, float h, float minz, float maxz,
                                                int adjustForSafeZone, int scaleForFE)
 {
@@ -307,6 +352,21 @@ void cNullGraphicsMan::SetViewportOrthographic(float x, float y, float w, float 
     mViewport.mMinZ = minz;
     mViewport.mMaxZ = maxz;
     mViewport.mOrthographic = 1;
+    // cPS2GraphicsMan::SetViewportOrthographic's mScreenMatrix in pixels: the box (x, y, w, h) onto the window (the
+    // two flags are not read, as on the PS2); depth 1 at minz .. 0 at maxz
+    const tRect& win = mViewport.mWindow;
+    float sx = win.W / w, sy = win.H / h;
+    float zA = -1.0f / (maxz - minz);
+    t4Matrix& m = mViewport.mScreen;
+    memset(&m, 0, sizeof m);
+    m.row[0].x = sx;
+    m.row[1].y = sy;
+    m.row[2].z = zA;
+    m.row[3].x = win.X - sx * x;
+    m.row[3].y = win.Y - sy * y;
+    m.row[3].z = -maxz * zA;
+    m.row[3].w = 1.0f;
+    setScissor(win.X, win.Y, win.W, win.H);
 }
 
 void cNullGraphicsMan::SetViewportZBias(float worldBias, const t4Vector& wpos)
@@ -1066,4 +1126,85 @@ void cNullGraphicsMan::update()
 void cNullGraphicsMan::loadexecpurge()
 {
     GFX_SLOT("loadexecpurge", " ");
+}
+
+void cNullGraphicsMan::DisplayScale(unsigned char* rgb) const
+{
+    for (int i = 0; i < 3; i++) {
+        int v = 128;
+        if (mDisplayFilter.mEnabled) {
+            v = (int)((float)(unsigned int)mDisplayFilter.mColour[i] * mDisplayFilter.mBrightness);
+            v = v < 0 ? 0 : v > 255 ? 255 : v;
+        }
+        rgb[i] = (unsigned char)v;
+    }
+}
+
+// ---- the display copy's setters (host/replaced_functions.txt) ----------------------------------------------------
+// The game calls these on GrMan, which on the host is a cNullGraphicsMan (or cPCGraphicsMan): the PS2 bodies would
+// write at cPS2GraphicsMan's offsets (0x59E8..0x59FC), past or inside the host object. Same arithmetic as the PS2's.
+
+/** The cNullGraphicsMan behind a cPS2GraphicsMan pointer (the host's GrMan; both derive from cGraphicsMan). */
+static cNullGraphicsMan::sDisplayFilter& FilterOf(cPS2GraphicsMan* self)
+{
+    return static_cast<cNullGraphicsMan*>(static_cast<cGraphicsMan*>(self))->DisplayFilter();
+}
+
+/** The PS2 bodies' clamp to 0..@p hi. */
+static float Clamp0(float x, float hi)
+{
+    return x >= 0.0f ? (x < hi ? x : hi) : 0.0f;
+}
+
+void cPS2GraphicsMan::EnableFilter()
+{
+    FilterOf(this).mEnabled = 1;
+}
+
+void cPS2GraphicsMan::DisableFilter()
+{
+    FilterOf(this).mEnabled = 0;
+}
+
+void cPS2GraphicsMan::SetScreenBrightness(float x)
+{
+    FilterOf(this).mBrightness = Clamp0(x, 2.0f);
+}
+
+float cPS2GraphicsMan::GetScreenBrightness()
+{
+    return FilterOf(this).mBrightness;
+}
+
+void cPS2GraphicsMan::setBrightnessColour(tRGB* colour)
+{
+    cNullGraphicsMan::sDisplayFilter& f = FilterOf(this);
+    f.mColour[0] = (int)(unsigned int)(Clamp0(colour->R, 1.0f) * 128.0f);
+    f.mColour[1] = (int)(unsigned int)(Clamp0(colour->G, 1.0f) * 128.0f);
+    f.mColour[2] = (int)(unsigned int)(Clamp0(colour->B, 1.0f) * 128.0f);
+}
+
+/** The PS2 return type's layout (render/particle.cpp sRGB_C638: three floats, returned through a hidden pointer). */
+struct sDisplayColour {
+    float x, y, z;
+};
+
+extern "C" sDisplayColour cPS2GraphicsMan_getBrightnessColour(cPS2GraphicsMan* self)
+{
+    cNullGraphicsMan::sDisplayFilter& f = FilterOf(self);
+    sDisplayColour colour;
+    colour.x = (float)(unsigned int)f.mColour[0] * 0.0078125f;
+    colour.y = (float)(unsigned int)f.mColour[1] * 0.0078125f;
+    colour.z = (float)(unsigned int)f.mColour[2] * 0.0078125f;
+    return colour;
+}
+
+void cPS2GraphicsMan::setScreenFade(float alpha)
+{
+    FilterOf(this).mScreenAlpha = (int)(unsigned int)((1.0f - Clamp0(alpha, 1.0f)) * 128.0f);
+}
+
+float cPS2GraphicsMan::getScreenFade()
+{
+    return 1.0f - (float)(unsigned int)FilterOf(this).mScreenAlpha * 0.0078125f;
 }

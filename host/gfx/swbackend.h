@@ -1,0 +1,51 @@
+// Host platform layer: plat/gfx, the software back end (headless frame dumps for the Linux host build and the gates).
+// Never compiled by the PS2 build. No game headers; portable C / C++ (the file output is C stdio).
+//
+// Rasterizes a frame's sGfxDrawList the way the GS draws it: integer sample points, the texture function, alpha test
+// with AFAIL, Z test / mask, the ALPHA blend equation with COLCLAMP, bilinear or nearest sampling with CLAMP / REPEAT,
+// the scissor. With SSX3_FRAME_DIR=dir set, every SSX3_FRAME_EVERY-th frame (default 1) is rasterized and written to
+// dir/frame_NNNNNN.png; other frames cost nothing. The images come from the user's disc: scratch only, never in git.
+#ifndef HOST_GFX_SWBACKEND_H
+#define HOST_GFX_SWBACKEND_H
+
+#include "gfxdraw.h"
+
+class cGfxSoftwareBackend : public cGfxBackend {
+public:
+    cGfxSoftwareBackend();
+    virtual ~cGfxSoftwareBackend();
+    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba);
+    virtual void DestroyTexture(int id);
+    virtual void BeginFrame(const sGfxDrawList& list);
+    virtual void Draw(const sGfxDrawList& list);
+    virtual void EndFrame(const sGfxDrawList& list);
+
+    /** True when frames are being dumped at all (SSX3_FRAME_DIR set). */
+    bool IsDumping() const { return mDir != 0; }
+
+private:
+    struct sTexture {
+        int mWidth, mHeight;        ///< powers of two
+        unsigned char* mTexels;     ///< RGBA8, raw PS2 alpha; 0 = no texture
+    };
+    /** A screen-space vertex: position in pixels, depth (GS sense: 1 near .. 0 far), 1 / w, UV / w, colour. */
+    struct sScreenVertex {
+        float mX, mY, mZ, mQ, mS, mT;
+        float mR, mG, mB, mA;
+    };
+
+    void drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1, const sGfxVertex* v2);
+    void rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b, const sScreenVertex& c);
+    void sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, int out[4]) const;
+    void shadePixel(const sGfxRenderState& st, int x, int y, float z, const int colour[4]);
+
+    sTexture mTextures[kGfxMaxTextures];
+    unsigned char* mFrame;          ///< kGfxScreenWidth x kGfxScreenHeight RGBA
+    float* mDepth;                  ///< GS-sense Z (1 near, 0 far, cleared to 0)
+    const char* mDir;               ///< SSX3_FRAME_DIR, or 0
+    int mEvery;                     ///< SSX3_FRAME_EVERY
+    int mActive;                    ///< rasterizing the current frame
+    int mDumped;                    ///< frames written
+};
+
+#endif /* HOST_GFX_SWBACKEND_H */

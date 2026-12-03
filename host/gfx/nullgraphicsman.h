@@ -245,6 +245,22 @@ public:
     virtual void PurgeCharModel(tMdfModelHeader* model);
     virtual void PurgeCharModels();
 
+    /**
+     * The PS2 display copy's state (cPS2GraphicsMan::mFilterEnabled .. mScreenBrightness), set by the host's
+     * definitions of cPS2GraphicsMan::EnableFilter .. setScreenFade (host/replaced_functions.txt) so the game's
+     * writes land here and not at the PS2 class's offsets. Retail sets it only in cPS2GraphicsMan::Init (filter on,
+     * colour 128 x 3, brightness 1.0, fade 0) and cSpeedBoostFX's destructor (setScreenFade(0)).
+     */
+    struct sDisplayFilter {
+        int mEnabled;               ///< EnableFilter / DisableFilter: the display copy runs, else the draw buffer shows
+        int mColour[3];             ///< setBrightnessColour: R, G, B, each 0..128
+        int mScreenAlpha;           ///< setScreenFade: (1 - fade) * 128 (no visible effect: the copy blends to Cs)
+        float mBrightness;          ///< SetScreenBrightness: 0..2
+    };
+    sDisplayFilter& DisplayFilter() { return mDisplayFilter; }
+    /** This frame's display multiplier, R, G, B in GS units (128 = 1.0; cPS2GraphicsMan::flipDisplayBuffers). */
+    void DisplayScale(unsigned char* rgb) const;
+
     // frame
     virtual int getCurrentFrameCount();
     virtual void update();
@@ -273,9 +289,14 @@ protected:
         float mMaxZ;
         float mZBias;               ///< SetViewportZBias
         int mOrthographic;          ///< 1 after SetViewportOrthographic, 0 after SetViewportPerspective
+        /** The projection to the screen (cPS2GraphicsMan::mScreenMatrix in pixels instead of the GS's 1/16 units
+         *  around 2048): row vectors; x / w, y / w in pixels, z / w the GS depth sense (1 near .. 0 far). */
+        t4Matrix mScreen;
+        int mScissor[4];            ///< x, y, w, h: the window clipped to the screen (setClippedScissor)
     };
 
     void resetViewport();
+    void setScissor(float x, float y, float w, float h);
     void setTVFormat(int df);
     int newTextureId(int bindId);
     void freeTexture(int id);
@@ -292,6 +313,7 @@ protected:
     int mDTV;
     tTVDisplayFormat mTVDisplayFormat;
     tRGB mClearColour;
+    sDisplayFilter mDisplayFilter;
     sViewport mViewport;
     sViewport mViewportStack[kViewportStackDepth];
     int mViewportDepth;
@@ -302,5 +324,8 @@ protected:
     void* mLensFxCallback;
     void* mLensFxParam;
 };
+
+/** Constructs the null renderer in the game's arena (SSX3_GFX=null; cGraphicsMan_construct is in pcgraphicsman.cpp). */
+cGraphicsMan* NullGraphicsManConstruct();
 
 #endif /* HOST_GFX_NULLGRAPHICSMAN_H */

@@ -14,3 +14,11 @@ SSX_VD_create                 plat/movie  the PS2 video driver (GS texture tiles
 cGraphicsMan_construct        plat/gfx    cPS2GraphicsMan (GS / GIF / VIF / DMA, VU1, the kick thread): cNullGraphicsMan
 _Z20cBezierMan_constructv     plat/gfx    cPS2BezierMan (VIF caches, scratchpad, the PS2 defer manager): cNullBezierMan
 _Z20cLensFxMan_constructv     plat/gfx    cPS2LensFxMan (sampleZBuffer reads GS depth over the GIF): cNullLensFxMan
+cPS2GraphicsMan_EnableFilter        plat/gfx  the display copy's state: kept in cNullGraphicsMan (GrMan's real class)
+cPS2GraphicsMan_DisableFilter       plat/gfx  the display copy's state: kept in cNullGraphicsMan
+cPS2GraphicsMan_SetScreenBrightness plat/gfx  the display copy's state: kept in cNullGraphicsMan
+cPS2GraphicsMan_GetScreenBrightness plat/gfx  the display copy's state: kept in cNullGraphicsMan
+cPS2GraphicsMan_setBrightnessColour plat/gfx  the display copy's state: kept in cNullGraphicsMan
+cPS2GraphicsMan_getBrightnessColour plat/gfx  the display copy's state: kept in cNullGraphicsMan
+cPS2GraphicsMan_setScreenFade       plat/gfx  the display copy's state: kept in cNullGraphicsMan (cSpeedBoostFX's dtor)
+cPS2GraphicsMan_getScreenFade       plat/gfx  the display copy's state: kept in cNullGraphicsMan

@@ -94,7 +94,8 @@ static unsigned int Read32(const unsigned char* p)
 
 /**
  * The indices of a @p w x @p h PSMT8 / PSMT4 level whose bytes were uploaded as an @p upw x @p uph PSMCT32 image
- * (cTextureMan_buildPixelUpload: BITBLTBUF DBW = (upw + 63) >> 6 at DBP 0; the texture is read with TBW = (w + 63) >> 6).
+ * (cTextureMan_buildPixelUpload: BITBLTBUF DBW = (upw + 63) >> 6 at DBP 0; the texture is read with
+ * TBW = (w + 63) >> 6).
  * @return 0 when two texels alias one address (a layout the GS cannot hold), else 1 with @p idx filled row-major
  */
 static int Unswizzle(const unsigned char* data, int w, int h, int bpp, int upw, int uph, unsigned char* idx)
@@ -281,4 +282,26 @@ int GfxDecodeTexels(const sGfxTexSource* src, int level, unsigned char* out, int
     }
     free(idx);
     return ok;
+}
+
+unsigned char* GfxDecodeTexture(const sGfxTexSource* src, int* pow2Width, int* pow2Height)
+{
+    if (src->mWidth <= 0 || src->mHeight <= 0)
+        return 0;
+    int pw = GfxPowerOfTwo(src->mWidth), ph = GfxPowerOfTwo(src->mHeight);
+    unsigned char* out = (unsigned char*)calloc((size_t)pw * ph, 4);
+    if (!out)
+        return 0;
+    if (!GfxDecodeTexels(src, 0, out, pw * 4)) {
+        free(out);
+        return 0;
+    }
+    *pow2Width = pw;
+    *pow2Height = ph;
+    return out;
+}
+
+void GfxFreeTexture(unsigned char* texels)
+{
+    free(texels);
 }

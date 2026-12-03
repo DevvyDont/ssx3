@@ -46,4 +46,13 @@ int GfxShapeTexture(const void* shape, sGfxTexSource* out);
  */
 int GfxDecodeTexels(const sGfxTexSource* src, int level, unsigned char* out, int outStride);
 
+/**
+ * Level 0 of @p src as the GS holds it: a GfxPowerOfTwo(w) x GfxPowerOfTwo(h) RGBA8 image (malloc'd; free() it),
+ * the texels at the top left, zeros elsewhere. @return 0 for an unsupported format
+ */
+unsigned char* GfxDecodeTexture(const sGfxTexSource* src, int* pow2Width, int* pow2Height);
+
+/** Frees a GfxDecodeTexture image. */
+void GfxFreeTexture(unsigned char* texels);
+
 #endif /* HOST_GFX_TEXDECODE_H */
