@@ -39,7 +39,13 @@ struct tBucketHeaderNew {
         new (Storage) tBucketHeader;
 #endif /* RETAIL_VTABLES */
     }
+#if RETAIL_VTABLES
+    // A user destructor makes g++ 2.95 put its 16-byte new[] cookie (the count at -0x10) before the array: purge
+    // reads it. The host's array needs none (purge uses NumBuckets), so clang's 4-byte cookie is not there either.
     ~tBucketHeaderNew() {}
+#else
+    // (no user destructor: purge destroys NumBuckets headers and frees Buckets itself)
+#endif /* RETAIL_VTABLES */
 };
 
 /**
@@ -93,6 +99,7 @@ void cBucketMan::purge()
     // before the array (a heap block header), and the block itself starts at the cookie
     tBucketHeader* buckets = Buckets;
     if (buckets != 0) {
+#if RETAIL_VTABLES
         tBucketHeader* bucket = buckets + ((int*)buckets)[-4];
         while (Buckets != bucket) {
             bucket--;
@@ -102,6 +109,14 @@ void cBucketMan::purge()
             cObjNode__cObjNode(&bucket->Head, 2);
         }
         cMemMan_free((char*)Buckets - 0x10);
+#else
+        // init's array has no cookie on the host (tBucketHeaderNew is trivially destructible there): NumBuckets
+        // buckets, destroyed in reverse (each its AddTail, AddHead, Tail, Head), and the block starts at Buckets.
+        for (i = NumBuckets; i > 0; i--) {
+            buckets[i - 1].~tBucketHeader();
+        }
+        cMemMan_free(Buckets);
+#endif /* RETAIL_VTABLES */
     }
     Buckets = 0;
     NumBuckets = 0;

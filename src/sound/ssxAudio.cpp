@@ -1139,7 +1139,8 @@ void cSSXAudio::FrontEndPurge()
     cMonitor_MONITOR_DestroyAll(static_cast<cBankMonitor*>(this));
     cBankManager* bankManager = this;
     bankManager->BANKMONITOR_DestroyAll();
-    cBankManager_BANK_UnLoad(*(void**)static_cast<cStreamSys*>(this), 0);
+    cBankManager& banks = *static_cast<cStreamSys*>(this);
+    banks.BANK_UnLoad(0);
 }
 #endif
 
@@ -1426,6 +1427,19 @@ extern "C" void cAsyncSys_ASYNCSYS_DeInit(void*);
 extern "C" void cSSXAudio_UnloadGruntBanks(void*);
 
 /**
+ * Returns the audio system's bank manager: the virtual base of its cStreamSys (on the PS2 the pointer word that
+ * g++ 2.95 keeps at the cStreamSys part's offset 0; the host has its vptr there).
+ *
+ * @param audio  the audio system
+ * @return the bank manager
+ */
+static inline cBankManager& bankManagerOf(cSSXAudio& audio)
+{
+    cStreamSys& streamSys = audio;
+    return streamSys;
+}
+
+/**
  * Purges the in-game sound banks: every bank slot 0-16 except kLoadingLoopBank (13), then the reserved slots 3 and 12.
  *
  * Also calls cCrowdSys_Shutdown, cAsyncSys_DoCancel (on the bank manager), cAsyncSys_ASYNCSYS_DeInit and cSSXAudio_UnloadGruntBanks (all
@@ -1435,15 +1449,15 @@ void cSSXAudio::InGamePurge()
 {
     int i;
     cCrowdSys_Shutdown(this);
-    ((cAsyncSys*)(*(void**)static_cast<cStreamSys*>(this)))->DoCancel(1);
+    bankManagerOf(*this).DoCancel(1);
     for (i = 0; i < 17; i++) {
         if (i != kLoadingLoopBank) {
-            cBankManager_BANK_UnLoad(*(void**)static_cast<cStreamSys*>(this), i);
+            bankManagerOf(*this).BANK_UnLoad(i);
         }
     }
-    cBankManager_BANK_DeallocMem(*(void**)static_cast<cStreamSys*>(this), 3);
-    cBankManager_BANK_DeallocMem(*(void**)static_cast<cStreamSys*>(this), 12);
-    cAsyncSys_ASYNCSYS_DeInit(*(void**)static_cast<cStreamSys*>(this));
+    bankManagerOf(*this).BANK_DeallocMem(3);
+    bankManagerOf(*this).BANK_DeallocMem(12);
+    bankManagerOf(*this).ASYNCSYS_DeInit();
     cSSXAudio_UnloadGruntBanks(this);
 }
 #endif
