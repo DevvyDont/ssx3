@@ -69,6 +69,7 @@ struct sGfxRenderState {
     unsigned char mClampV;      ///< CLAMP.WMT
     unsigned char mBilinear;    ///< TEX1.MMAG: 1 bilinear, 0 nearest
     unsigned char mPerspective; ///< 1: interpolate UV perspective-correct (w varies), else affine
+    unsigned char mMipmap;      ///< 1: sample the texture's mip chain at the GS LOD of the pixel's w (3D draws)
     short mScissor[4];          ///< SCISSOR: x0, y0, x1, y1, inclusive pixels
 };
 
@@ -83,10 +84,22 @@ struct sGfxDraw {
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
 };
 
-/** What a 3D record holds (round S1: records; round S2: patches are filled). */
+/** What a 3D record holds (round S1: records; round S2: patches are filled; round S3: model meshes are drawn). */
 enum eGfxRecordKind {
-    kGfxRecordModel = 1,        ///< cGraphicsMan::RenderModel: a world model instance
-    kGfxRecordPatch = 2         ///< cBezierMan::AddPatch: a terrain patch
+    kGfxRecordModel = 1,        ///< cGraphicsMan::RenderModel: a world model instance (its box: logs, wireframes)
+    kGfxRecordPatch = 2,        ///< cBezierMan::AddPatch: a terrain patch
+    kGfxRecordMesh = 3          ///< RenderModel: one mesh context's triangles in one pass (the draw's mState)
+};
+
+/**
+ * A world model vertex (round S3; notes/port/MODELS.md §4): the position as the VU reads it, itof15 of the int16
+ * (x / 32768: the model's vertex scale and the instance scale are in the record's object matrix), the texture
+ * coordinates (4.12 -> float) and the normal (itof15; lit models and pass 2 only).
+ */
+struct sGfxModelVertex {
+    float mX, mY, mZ;
+    float mU, mV;
+    float mNx, mNy, mNz;
 };
 
 enum {
@@ -144,6 +157,16 @@ struct sGfxRecord {
     int mQueue;                 ///< patches: the PS2 queue it went to (0: 4 x 4, 1: 6 x 6, 2: 8 x 8, 3: mixed)
     const sGfxPatchGrid* mGrid; ///< patches: the evaluated grid (kept until the frame is drawn), or 0
     int mZWrite;                ///< patches: Z writes on (the inherited draw state's ZMSK clear: TERRAIN.md §6)
+    // meshes (kGfxRecordMesh): mWorld is the object matrix (model vertex -> world: RenderModel's scaled matrix,
+    // MODELS.md §6), the triangles are drawn in mView with the draw's mState (texture, blend, tests, clamp)
+    const sGfxModelVertex* mMeshVertices;   ///< the context's vertices (the model cache's; kept until frame end)
+    const unsigned short* mMeshIndices;     ///< its triangle list, indices into mMeshVertices
+    int mNumMeshVertices;
+    int mNumMeshIndices;
+    const unsigned char* mColours;  ///< per vertex R, G, B, A (GS bytes, 0x80 = 1.0), or 0: mColour for all
+    unsigned char mColour[4];
+    int mUvMode;                ///< pass-1 texgen (RenderModel flags bits 1-4; VU1.md §5): 0 none, 2 the UV matrix
+    float mUvMatrix[3][2];      ///< mode 2: (u, v)' = u * row 0 + v * row 1 + row 2
 };
 
 /**
@@ -212,6 +235,27 @@ int GfxBoxesEnabled();
 /** SSX3_GFX_TERRAIN: 1 (the default) when the back ends fill the terrain patches; 0 draws none (read once). */
 int GfxTerrainEnabled();
 
+/** SSX3_GFX_MODELS: 1 (the default) when the back ends draw the model meshes; 0 draws none (read once). */
+int GfxModelsEnabled();
+
+/**
+ * SSX3_GFX_MIPS: 1 (the default) when 3D draws use the textures' mip levels (the GS LOD); 0 samples level 0 only, as
+ * round S2 did (read once).
+ */
+int GfxMipsEnabled();
+
+/**
+ * The mip level a 3D draw samples at clip w @p w for a texture of @p levels levels and LOD bias @p lodK (see
+ * cGfxBackend::CreateTexture): clamp(log2(w) + lodK, 0, levels - 1); 0 with GfxMipsEnabled off.
+ */
+float GfxMipLevel(float w, int levels, float lodK);
+
+/**
+ * The clip-space vertex of mesh record @p rec's vertex @p i: the position through @p clip (the record's object matrix
+ * times its view's clip matrix), the UV after the record's texgen, its colour.
+ */
+void GfxMeshVertex(const sGfxRecord& rec, const float clip[4][4], int i, sGfxVertex* out);
+
 /**
  * SSX3_GFX_2D: 1 (the default) when the back ends draw the immediate triangle draws (2D, HUD, text); 0 leaves only
  * the 3D records, so the terrain can be judged alone against terrain_convert.py (read once).
@@ -254,8 +298,13 @@ unsigned int GfxPs2SortKey(const unsigned int* drawState);
 class cGfxBackend {
 public:
     virtual ~cGfxBackend() {}
-    /** Creates (or replaces) texture @p id: @p width x @p height RGBA8 texels (raw PS2 alpha), both powers of two. */
-    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba) = 0;
+    /**
+     * Creates (or replaces) texture @p id: @p width x @p height RGBA8 texels (raw PS2 alpha), both powers of two,
+     * then @p levels - 1 mip levels packed after it (level k: (width >> k) x (height >> k), at least 1 x 1). 3D draws
+     * (model meshes, the terrain's base) sample level clamp(log2(w) + @p lodK, 0, levels - 1) at a pixel of clip w,
+     * trilinear: the GS's LOD with TEX1 LCM 0, L 0, K = lodK * 16, MMIN 5 (TEXTURES.md §3). 2D draws take level 0.
+     */
+    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK) = 0;
     virtual void DestroyTexture(int id) = 0;
     /** Starts frame @p list.mFrame; the back end may skip the frame's work (the software one rasterizes only frames
      *  it dumps). */
@@ -273,7 +322,7 @@ class cGfxTeeBackend : public cGfxBackend {
 public:
     cGfxTeeBackend(cGfxBackend* first, cGfxBackend* second) : mFirst(first), mSecond(second) {}
     virtual ~cGfxTeeBackend();
-    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba);
+    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK);
     virtual void DestroyTexture(int id);
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);

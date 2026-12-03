@@ -1,5 +1,6 @@
 // Host platform layer: plat/gfx, the draw list's storage and the PS2 draw order (see gfxdraw.h).
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -134,6 +135,51 @@ int GfxTerrainEnabled()
     return sTerrain;
 }
 
+int GfxModelsEnabled()
+{
+    static int sModels = -1;
+    if (sModels < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_MODELS");
+        sModels = !v || *v != '0';
+    }
+    return sModels;
+}
+
+int GfxMipsEnabled()
+{
+    static int sMips = -1;
+    if (sMips < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_MIPS");
+        sMips = !v || *v != '0';
+    }
+    return sMips;
+}
+
+float GfxMipLevel(float w, int levels, float lodK)
+{
+    if (levels <= 1 || !(w > 0.0f) || !GfxMipsEnabled())
+        return 0.0f;
+    float lod = log2f(w) + lodK;
+    float top = (float)(levels - 1);
+    return lod < 0.0f ? 0.0f : (lod > top ? top : lod);
+}
+
+void GfxMeshVertex(const sGfxRecord& rec, const float clip[4][4], int i, sGfxVertex* out)
+{
+    const sGfxModelVertex& v = rec.mMeshVertices[i];
+    for (int j = 0; j < 4; j++)
+        (&out->mX)[j] = v.mX * clip[0][j] + v.mY * clip[1][j] + v.mZ * clip[2][j] + clip[3][j];
+    if (rec.mUvMode == 2) {
+        const float(*t)[2] = rec.mUvMatrix;
+        out->mU = v.mU * t[0][0] + v.mV * t[1][0] + t[2][0];
+        out->mV = v.mU * t[0][1] + v.mV * t[1][1] + t[2][1];
+    } else {
+        out->mU = v.mU, out->mV = v.mV;
+    }
+    const unsigned char* c = rec.mColours ? rec.mColours + 4 * i : rec.mColour;
+    out->mR = c[0], out->mG = c[1], out->mB = c[2], out->mA = c[3];
+}
+
 int GfxImmediateEnabled()
 {
     static int sImmediate = -1;
@@ -204,7 +250,7 @@ static void PatchPoint(const sGfxRecord& rec, float s, float t, float* p)
 
 int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVertex* out)
 {
-    if (rec.mView < 0 || rec.mView >= list.mNumViews)
+    if (rec.mView < 0 || rec.mView >= list.mNumViews || rec.mKind == kGfxRecordMesh)
         return 0;
     if (!(GfxBoxesEnabled() & (rec.mKind == kGfxRecordModel ? kGfxBoxesModels : kGfxBoxesPatches)))
         return 0;
@@ -407,10 +453,10 @@ cGfxTeeBackend::~cGfxTeeBackend()
     delete mSecond;
 }
 
-void cGfxTeeBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba)
+void cGfxTeeBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK)
 {
-    mFirst->CreateTexture(id, width, height, rgba);
-    mSecond->CreateTexture(id, width, height, rgba);
+    mFirst->CreateTexture(id, width, height, rgba, levels, lodK);
+    mSecond->CreateTexture(id, width, height, rgba, levels, lodK);
 }
 
 void cGfxTeeBackend::DestroyTexture(int id)

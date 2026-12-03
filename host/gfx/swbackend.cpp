@@ -38,12 +38,17 @@ cGfxSoftwareBackend::~cGfxSoftwareBackend()
     free(mDepth);
 }
 
-void cGfxSoftwareBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba)
+void cGfxSoftwareBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels,
+                                        float lodK)
 {
     if (id < 0 || id >= kGfxMaxTextures)
         return;
     DestroyTexture(id);
-    size_t n = (size_t)width * height * 4;
+    size_t n = 0;
+    for (int k = 0; k < levels; k++) {
+        int w = width >> k, h = height >> k;
+        n += (size_t)(w < 1 ? 1 : w) * (h < 1 ? 1 : h) * 4;
+    }
     unsigned char* t = (unsigned char*)malloc(n);
     if (!t)
         return;
@@ -51,6 +56,8 @@ void cGfxSoftwareBackend::CreateTexture(int id, int width, int height, const uns
     mTextures[id].mWidth = width;
     mTextures[id].mHeight = height;
     mTextures[id].mTexels = t;
+    mTextures[id].mLevels = levels < 1 ? 1 : levels;
+    mTextures[id].mLodK = lodK;
 }
 
 void cGfxSoftwareBackend::DestroyTexture(int id)
@@ -85,6 +92,8 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
             const sGfxRecord& rec = list.mRecords[draw.mRecord];
             if (rec.mKind == kGfxRecordPatch && rec.mGrid && GfxTerrainEnabled())
                 drawPatch(list, draw, rec);
+            else if (rec.mKind == kGfxRecordMesh && GfxModelsEnabled())
+                drawMesh(list, draw, rec);
             if (GfxBoxesEnabled()) {
                 sGfxVertex wire[kGfxMaxWireVertices];
                 int n = GfxRecordWireframe(list, list.mRecords[draw.mRecord], wire);
@@ -213,6 +222,7 @@ void cGfxSoftwareBackend::drawPatch(const sGfxDrawList& list, const sGfxDraw& dr
     st.mClampV = (rec.mFlags & 0x100000) != 0;
     st.mBilinear = 1;
     st.mPerspective = 1;
+    st.mMipmap = 1;
     memcpy(st.mScissor, draw.mState.mScissor, sizeof st.mScissor);
     sTerrainPass pass;
     memset(&pass, 0, sizeof pass);
@@ -223,6 +233,7 @@ void cGfxSoftwareBackend::drawPatch(const sGfxDrawList& list, const sGfxDraw& dr
         pass.mLight = &mTextures[light];
     pass.mLightState = st;
     pass.mLightState.mClampU = pass.mLightState.mClampV = 1;
+    pass.mLightState.mMipmap = 0;
     sTerrainClipVertex cv[kGfxPatchVertices];
     for (int i = 0; i < kGfxPatchVertices; i++) {
         const sGfxTerrainVertex& v = rec.mGrid->mVertices[i];
@@ -235,6 +246,30 @@ void cGfxSoftwareBackend::drawPatch(const sGfxDrawList& list, const sGfxDraw& dr
     const unsigned short* idx = GfxPatchGridIndices();
     for (int k = 0; k < kGfxPatchIndices; k += 3)
         drawTerrainTriangle(st, pass, &cv[idx[k]], &cv[idx[k + 1]], &cv[idx[k + 2]]);
+}
+
+/**
+ * A model mesh context (round S3): its triangles through the record's object matrix and view, each as an immediate
+ * triangle with the draw's GS state (mipmapped: the state's mMipmap).
+ */
+void cGfxSoftwareBackend::drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec)
+{
+    if (rec.mView < 0 || rec.mView >= list.mNumViews || !rec.mMeshVertices)
+        return;
+    const float(*v)[4] = list.mViews[rec.mView].mClip;
+    float m[4][4];
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            m[i][j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
+                      + rec.mWorld[i][3] * v[3][j];
+    for (int k = 0; k + 2 < rec.mNumMeshIndices; k += 3) {
+        sGfxVertex t[3];
+        for (int e = 0; e < 3; e++)
+            GfxMeshVertex(rec, m, rec.mMeshIndices[k + e], &t[e]);
+        if (t[0].mZ > t[0].mW && t[1].mZ > t[1].mW && t[2].mZ > t[2].mW)
+            continue;                           // beyond the far plane (as D3D11's depth clip)
+        drawTriangle(draw.mState, &t[0], &t[1], &t[2]);
+    }
 }
 
 /** Clips a terrain triangle to the near side as drawTriangle does, projects it and rasterizes the pieces. */
@@ -379,9 +414,9 @@ void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVert
                 float lv = (w0 * v0->mG + w1 * v1->mG + w2 * v2->mG) / q;
                 int base[4] = {0, 0, 0, 0x80}, lm[4] = {0, 0, 0, 0x80};
                 if (terrain->mBase)
-                    sample(*terrain->mBase, st, s, tt, base);
+                    sample(*terrain->mBase, st, s, tt, q, base);
                 if (terrain->mLight)
-                    sample(*terrain->mLight, terrain->mLightState, lu, lv, lm);
+                    sample(*terrain->mLight, terrain->mLightState, lu, lv, q, lm);
                 GfxTerrainShade(base, lm, col);
                 shadePixel(st, x, y, z, col);
                 continue;
@@ -396,7 +431,7 @@ void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVert
                     float q = w0 * v0->mQ + w1 * v1->mQ + w2 * v2->mQ;
                     float s = (w0 * v0->mS + w1 * v1->mS + w2 * v2->mS) / q;
                     float tt = (w0 * v0->mT + w1 * v1->mT + w2 * v2->mT) / q;
-                    sample(*tex, st, s, tt, t);
+                    sample(*tex, st, s, tt, q, t);
                 }
                 int av = col[3];
                 switch (st.mTexFunc) {
@@ -423,34 +458,65 @@ void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVert
     }
 }
 
-/** A texel lookup as the GS does it: U = u * width; nearest takes floor(U), bilinear blends around U - 0.5. */
-void cGfxSoftwareBackend::sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, int out[4]) const
+/**
+ * A texel lookup as the GS does it at @p q (1 / w): level 0, or with st.mMipmap the texture's GS LOD
+ * (GfxMipLevel(1 / q)) between two levels, each bilinear, blended by the LOD's fraction (MMIN 5).
+ */
+void cGfxSoftwareBackend::sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, float q,
+                                 int out[4]) const
 {
-    float fu = u * tex.mWidth, fv = v * tex.mHeight;
+    if (!st.mMipmap || tex.mLevels <= 1 || !(q > 0.0f)) {
+        sampleLevel(tex, 0, st, u, v, out);
+        return;
+    }
+    float lod = GfxMipLevel(1.0f / q, tex.mLevels, tex.mLodK);
+    int l0 = (int)lod;
+    float f = lod - (float)l0;
+    sampleLevel(tex, l0, st, u, v, out);
+    if (f <= 0.0f || l0 + 1 >= tex.mLevels)
+        return;
+    int hi[4];
+    sampleLevel(tex, l0 + 1, st, u, v, hi);
+    for (int k = 0; k < 4; k++)
+        out[k] = (int)(out[k] + (hi[k] - out[k]) * f + 0.5f);
+}
+
+/** Mip level @p level's texel lookup: U = u * width; nearest takes floor(U), bilinear blends around U - 0.5. */
+void cGfxSoftwareBackend::sampleLevel(const sTexture& tex, int level, const sGfxRenderState& st, float u, float v,
+                                      int out[4]) const
+{
+    const unsigned char* texels = tex.mTexels;
+    int width = tex.mWidth, height = tex.mHeight;
+    for (int k = 0; k < level; k++) {
+        texels += (size_t)width * height * 4;
+        width = width > 1 ? width >> 1 : 1;
+        height = height > 1 ? height >> 1 : 1;
+    }
+    float fu = u * width, fv = v * height;
     if (st.mBilinear)
         fu -= 0.5f, fv -= 0.5f;
     int iu = FloorI(fu), iv = FloorI(fv);
     int xs[2] = {iu, iu + 1}, ys[2] = {iv, iv + 1};
     for (int k = 0; k < 2; k++) {
         if (st.mClampU)
-            xs[k] = xs[k] < 0 ? 0 : (xs[k] >= tex.mWidth ? tex.mWidth - 1 : xs[k]);
+            xs[k] = xs[k] < 0 ? 0 : (xs[k] >= width ? width - 1 : xs[k]);
         else
-            xs[k] &= tex.mWidth - 1;
+            xs[k] &= width - 1;
         if (st.mClampV)
-            ys[k] = ys[k] < 0 ? 0 : (ys[k] >= tex.mHeight ? tex.mHeight - 1 : ys[k]);
+            ys[k] = ys[k] < 0 ? 0 : (ys[k] >= height ? height - 1 : ys[k]);
         else
-            ys[k] &= tex.mHeight - 1;
+            ys[k] &= height - 1;
     }
     if (!st.mBilinear) {
-        const unsigned char* p = tex.mTexels + 4 * (ys[0] * tex.mWidth + xs[0]);
+        const unsigned char* p = texels + 4 * (ys[0] * width + xs[0]);
         out[0] = p[0], out[1] = p[1], out[2] = p[2], out[3] = p[3];
         return;
     }
     float ax = fu - (float)iu, ay = fv - (float)iv;
-    const unsigned char* p00 = tex.mTexels + 4 * (ys[0] * tex.mWidth + xs[0]);
-    const unsigned char* p10 = tex.mTexels + 4 * (ys[0] * tex.mWidth + xs[1]);
-    const unsigned char* p01 = tex.mTexels + 4 * (ys[1] * tex.mWidth + xs[0]);
-    const unsigned char* p11 = tex.mTexels + 4 * (ys[1] * tex.mWidth + xs[1]);
+    const unsigned char* p00 = texels + 4 * (ys[0] * width + xs[0]);
+    const unsigned char* p10 = texels + 4 * (ys[0] * width + xs[1]);
+    const unsigned char* p01 = texels + 4 * (ys[1] * width + xs[0]);
+    const unsigned char* p11 = texels + 4 * (ys[1] * width + xs[1]);
     for (int k = 0; k < 4; k++) {
         float top = p00[k] + (p10[k] - p00[k]) * ax;
         float bot = p01[k] + (p11[k] - p01[k]) * ax;

@@ -18,7 +18,7 @@ public:
     /** @p dirVariable: the environment variable naming the dump directory (SSX3_FRAME_DIR; the tee's own). */
     explicit cGfxSoftwareBackend(const char* dirVariable = "SSX3_FRAME_DIR");
     virtual ~cGfxSoftwareBackend();
-    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba);
+    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK);
     virtual void DestroyTexture(int id);
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);
@@ -29,8 +29,10 @@ public:
 
 private:
     struct sTexture {
-        int mWidth, mHeight;        ///< powers of two
-        unsigned char* mTexels;     ///< RGBA8, raw PS2 alpha; 0 = no texture
+        int mWidth, mHeight;        ///< powers of two (level 0)
+        unsigned char* mTexels;     ///< RGBA8, raw PS2 alpha, the mip levels packed after level 0; 0 = no texture
+        int mLevels;                ///< mip levels (1: level 0 only)
+        float mLodK;                ///< the GS LOD bias (cGfxBackend::CreateTexture)
     };
     /** A screen-space vertex: position in pixels, depth (GS sense: 1 near .. 0 far), 1 / w, UV / w, colour. */
     struct sScreenVertex {
@@ -51,12 +53,14 @@ private:
     };
     void drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1, const sGfxVertex* v2);
     void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec);
+    void drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec);
     void drawTerrainTriangle(const sGfxRenderState& st, const sTerrainPass& pass, const sTerrainClipVertex* v0,
                              const sTerrainClipVertex* v1, const sTerrainClipVertex* v2);
     void drawLine(const sGfxRenderState& st, const sGfxVertex& a, const sGfxVertex& b);
     void rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b, const sScreenVertex& c,
                    const sTerrainPass* terrain = 0);
-    void sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, int out[4]) const;
+    void sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, float q, int out[4]) const;
+    void sampleLevel(const sTexture& tex, int level, const sGfxRenderState& st, float u, float v, int out[4]) const;
     void shadePixel(const sGfxRenderState& st, int x, int y, float z, const int colour[4]);
 
     sTexture mTextures[kGfxMaxTextures];

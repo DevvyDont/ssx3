@@ -52,6 +52,13 @@ int GfxDecodeTexels(const sGfxTexSource* src, int level, unsigned char* out, int
  */
 unsigned char* GfxDecodeTexture(const sGfxTexSource* src, int* pow2Width, int* pow2Height);
 
+/**
+ * Level 0 (@p level0: GfxDecodeTexture's image, exactly the texture's size) followed by @p src's stored mip levels
+ * (level k: (w >> k) x (h >> k) RGBA8), in one malloc'd block (GfxFreeTexture it). @p levels receives how many levels
+ * it holds (1 when a level does not decode). @return 0 when out of memory
+ */
+unsigned char* GfxDecodeMipChain(const sGfxTexSource* src, const unsigned char* level0, int* levels);
+
 /** Frees a GfxDecodeTexture image. */
 void GfxFreeTexture(unsigned char* texels);
 

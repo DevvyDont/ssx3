@@ -40,6 +40,7 @@ static const char kShaderSource[] =
     "    float4 gTfx;      // x: eGfxTexFunc, y: textured, z: perspective-correct UV\n"
     "    float4 gTest;     // x: alpha test, y: eGfxAlphaFunc, z: AREF, w: 1 = draw the pixels that fail\n"
     "    float4 gBlend;    // x: the Cs term's factor (SourceTerm), y: its sign, z: FIX / 128\n"
+    "    float4 gLod;      // x: the texture's LOD bias (K / 16), y: its top mip level, z: 1 = mipmapped (3D)\n"
     "};\n"
     "cbuffer cPresent : register(b1)\n"
     "{\n"
@@ -48,6 +49,14 @@ static const char kShaderSource[] =
     "cbuffer cTerrain : register(b2)\n"
     "{\n"
     "    row_major float4x4 gClip;   // world -> the list's clip space (sGfxView)\n"
+    "};\n"
+    "cbuffer cModel : register(b3)\n"
+    "{\n"
+    "    row_major float4x4 gObjClip; // a mesh record's model vertex -> clip (object matrix x view)\n"
+    "};\n"
+    "cbuffer cTerrainLod : register(b4)\n"
+    "{\n"
+    "    float4 gBaseLod;  // the base texture's x: LOD bias, y: top mip level\n"
     "};\n"
     "Texture2D gTexture : register(t0);\n"
     "Texture2D gLightPage : register(t1);\n"
@@ -60,6 +69,7 @@ static const char kShaderSource[] =
     "    float2 mUvPersp : TEXCOORD0;\n"
     "    noperspective float2 mUvAffine : TEXCOORD1;\n"
     "    noperspective float4 mColour : COLOR0;\n"
+    "    float mW : TEXCOORD2;            // clip w (the GS LOD: log2(1 / Q))\n"
     "};\n"
     "\n"
     "// as the software back end: the GS's 1/16-pixel vertex grid (XYZ2 is 12.4 fixed point); and the GS\n"
@@ -85,7 +95,30 @@ static const char kShaderSource[] =
     "    o.mUvPersp = v.mUv;\n"
     "    o.mUvAffine = v.mUv;\n"
     "    o.mColour = round(v.mColour * 255.0);\n"
+    "    o.mW = v.mPos.w;\n"
     "    return o;\n"
+    "}\n"
+    "\n"
+    "// world model meshes (round S3, RENDERER3D.md §3.1): a record's context through its object x view matrix;\n"
+    "// the pixel stage is DrawPs (the GS state of the record's draw)\n"
+    "struct sModelIn { float3 mPos : POSITION; float2 mUv : TEXCOORD0; float4 mColour : COLOR0; };\n"
+    "\n"
+    "sDrawOut ModelVs(sModelIn v)\n"
+    "{\n"
+    "    sDrawOut o;\n"
+    "    float4 c = mul(float4(v.mPos, 1.0), gObjClip);\n"
+    "    o.mPos = GsPosition(c);\n"
+    "    o.mUvPersp = v.mUv;\n"
+    "    o.mUvAffine = v.mUv;\n"
+    "    o.mColour = round(v.mColour * 255.0);\n"
+    "    o.mW = c.w;\n"
+    "    return o;\n"
+    "}\n"
+    "\n"
+    "// the GS LOD (TEX1 LCM 0, L 0): log2(1 / Q) + K, clamped to the mip levels (GfxMipLevel)\n"
+    "float MipLevel(float w, float k, float top)\n"
+    "{\n"
+    "    return w > 0.0 ? clamp(log2(w) + k, 0.0, top) : 0.0;\n"
     "}\n"
     "\n"
     "bool AlphaPasses(int func, float a, float ref)\n"
@@ -105,7 +138,8 @@ static const char kShaderSource[] =
     "    float4 c = floor(i.mColour + 0.001);\n"
     "    if (gTfx.y > 0.5) {\n"
     "        float2 uv = gTfx.z > 0.5 ? i.mUvPersp : i.mUvAffine;\n"
-    "        float4 t = floor(gTexture.SampleLevel(gSampler, uv, 0) * 255.0 + 0.5);\n"
+    "        float lod = gLod.z > 0.5 ? MipLevel(i.mW, gLod.x, gLod.y) : 0.0;\n"
+    "        float4 t = floor(gTexture.SampleLevel(gSampler, uv, lod) * 255.0 + 0.5);\n"
     "        int tfx = (int)gTfx.x;\n"
     "        if (tfx == 1) {\n"
     "            c = t;\n"
@@ -134,12 +168,19 @@ static const char kShaderSource[] =
     "// lightmap pass (ALPHA_2 mode 8 on the base pass's colour: Cv = ((Cd - Cs) * As >> 7), COLCLAMP), as\n"
     "// GfxTerrainShade\n"
     "struct sTerrainIn { float3 mPos : POSITION; float2 mUv : TEXCOORD0; float2 mLightUv : TEXCOORD1; };\n"
-    "struct sTerrainOut { float4 mPos : SV_Position; float2 mUv : TEXCOORD0; float2 mLightUv : TEXCOORD1; };\n"
+    "struct sTerrainOut {\n"
+    "    float4 mPos : SV_Position;\n"
+    "    float2 mUv : TEXCOORD0;\n"
+    "    float2 mLightUv : TEXCOORD1;\n"
+    "    float mW : TEXCOORD2;\n"
+    "};\n"
     "\n"
     "sTerrainOut TerrainVs(sTerrainIn v)\n"
     "{\n"
     "    sTerrainOut o;\n"
-    "    o.mPos = GsPosition(mul(float4(v.mPos, 1.0), gClip));\n"
+    "    float4 c = mul(float4(v.mPos, 1.0), gClip);\n"
+    "    o.mPos = GsPosition(c);\n"
+    "    o.mW = c.w;\n"
     "    o.mUv = v.mUv;\n"
     "    o.mLightUv = v.mLightUv;\n"
     "    return o;\n"
@@ -147,7 +188,8 @@ static const char kShaderSource[] =
     "\n"
     "float4 TerrainPs(sTerrainOut i) : SV_Target\n"
     "{\n"
-    "    float4 base = floor(gTexture.SampleLevel(gSampler, i.mUv, 0) * 255.0 + 0.5);\n"
+    "    float lod = MipLevel(i.mW, gBaseLod.x, gBaseLod.y);\n"
+    "    float4 base = floor(gTexture.SampleLevel(gSampler, i.mUv, lod) * 255.0 + 0.5);\n"
     "    float4 lm = floor(gLightPage.SampleLevel(gLightSampler, i.mLightUv, 0) * 255.0 + 0.5);\n"
     "    float3 c = min(floor(max(base.rgb - lm.rgb, 0.0) * lm.a / 128.0), 255.0);\n"
     "    return float4(c / 255.0, lm.a / 128.0);\n"
@@ -195,7 +237,7 @@ public:
      *  @return 1, or 0 */
     int Init();
 
-    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba);
+    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK);
     virtual void DestroyTexture(int id);
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);
@@ -208,12 +250,18 @@ private:
         kStatsFrames = 600
     };
     /** What the input assembler and shaders are set up for. */
-    enum { kBoundNone = -1, kBoundTriangles = 0, kBoundLines = 1, kBoundTerrain = 2 };
+    enum { kBoundNone = -1, kBoundTriangles = 0, kBoundLines = 1, kBoundTerrain = 2, kBoundModel = 3 };
     /** cDraw in the shader. */
     struct sDrawConstants {
         float mTfx[4];
         float mTest[4];
         float mBlend[4];
+        float mLod[4];
+    };
+    /** A model vertex as ModelVs reads it (the frame's mesh records, copied per frame). */
+    struct sModelVertex {
+        float mX, mY, mZ, mU, mV;
+        unsigned char mRgba[4];
     };
 
     int fail(const char* what, HRESULT hr);
@@ -225,10 +273,12 @@ private:
     int createTargets();
     void resizeSwapChain(int width, int height);
     ID3D11BlendState* blendState(const sGfxRenderState& st, unsigned int writeMask);
-    void drawRun(const sGfxDraw& draw, int first, int count);
+    void drawRun(const sGfxDraw& draw, int first, int count, int indexed = 0, int baseVertex = 0);
     int growBuffer(ID3D11Buffer** buffer, int* capacity, int need, int stride, const char* what);
     void buildWireframes(const sGfxDrawList& list);
     void buildTerrain(const sGfxDrawList& list);
+    void buildModels(const sGfxDrawList& list);
+    void drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int d);
     void bindKind(int kind);
     void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int first);
     void finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
@@ -273,6 +323,24 @@ private:
     int mTerrainView;                           ///< the view index cTerrain holds this frame, or -1
     int mBound;                                 ///< the pipeline bound: kBound*
     ID3D11ShaderResourceView* mNeutralLight;    ///< a missing light page: (0, 0, 0, 0x80), the base unchanged
+    ID3D11Buffer* mTerrainLod;                  ///< cTerrainLod: the base texture's LOD
+    int mTerrainLodTexture;                     ///< the texture cTerrainLod holds, or -2
+    ID3D11VertexShader* mModelVs;
+    ID3D11InputLayout* mModelLayout;
+    ID3D11Buffer* mModelBuffer;                 ///< this frame's mesh record vertices (sModelVertex)
+    int mModelCapacity;
+    ID3D11Buffer* mModelIndexBuffer;            ///< ... and their indices
+    int mModelIndexCapacity;
+    sModelVertex* mModelVerts;                  ///< CPU side
+    int mNumModelVerts, mMaxModelVerts;
+    unsigned short* mModelIndices;
+    int mNumModelIndices, mMaxModelIndices;
+    int* mModelFirst;                           ///< per draw: its first vertex (mModelFirst[2d]) and index, or -1
+    int mMaxModelDraws;
+    ID3D11Buffer* mModelConstants;              ///< cModel: the record's object x view matrix
+    int mMeshDraws;                             ///< mesh records drawn since the last stats line
+    int mTexLevels[kGfxMaxTextures];            ///< per texture: mip levels
+    float mTexLodK[kGfxMaxTextures];            ///< per texture: the GS LOD bias
     double mDrawMs, mDrawMax;                   ///< Draw's CPU time (SSX3_GFX_STATS)
     int mPatchDraws;                            ///< patches filled since the last stats line
     ID3D11Buffer* mVertexBuffer;
@@ -343,6 +411,22 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mTerrainView = -1;
     mBound = kBoundNone;
     mNeutralLight = 0;
+    mTerrainLod = 0;
+    mTerrainLodTexture = -2;
+    mModelVs = 0;
+    mModelLayout = 0;
+    mModelBuffer = mModelIndexBuffer = 0;
+    mModelCapacity = mModelIndexCapacity = 0;
+    mModelVerts = 0;
+    mNumModelVerts = mMaxModelVerts = 0;
+    mModelIndices = 0;
+    mNumModelIndices = mMaxModelIndices = 0;
+    mModelFirst = 0;
+    mMaxModelDraws = 0;
+    mModelConstants = 0;
+    mMeshDraws = 0;
+    memset(mTexLevels, 0, sizeof mTexLevels);
+    memset(mTexLodK, 0, sizeof mTexLodK);
     mDrawMs = mDrawMax = 0.0;
     mPatchDraws = 0;
     mVertexBuffer = 0;
@@ -394,6 +478,15 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
         Release(mSamplers[i]);
     Release(mBlank);
     Release(mNeutralLight);
+    Release(mTerrainLod);
+    Release(mModelConstants);
+    Release(mModelBuffer);
+    Release(mModelIndexBuffer);
+    free(mModelVerts);
+    free(mModelIndices);
+    free(mModelFirst);
+    Release(mModelLayout);
+    Release(mModelVs);
     Release(mTerrainConstants);
     Release(mPatchIndices);
     Release(mTerrainBuffer);
@@ -568,9 +661,11 @@ int cGfxD3D11Backend::createShaders()
     ID3DBlob* pps = 0;
     ID3DBlob* tvs = 0;
     ID3DBlob* tps = 0;
+    ID3DBlob* mvs = 0;
     int ok = compileShader("DrawVs", "vs_4_0", &vs) && compileShader("DrawPs", "ps_4_0", &ps)
              && compileShader("PresentVs", "vs_4_0", &pvs) && compileShader("PresentPs", "ps_4_0", &pps)
-             && compileShader("TerrainVs", "vs_4_0", &tvs) && compileShader("TerrainPs", "ps_4_0", &tps);
+             && compileShader("TerrainVs", "vs_4_0", &tvs) && compileShader("TerrainPs", "ps_4_0", &tps)
+             && compileShader("ModelVs", "vs_4_0", &mvs);
     HRESULT hr = S_OK;
     if (ok) {
         static const D3D11_INPUT_ELEMENT_DESC kLayout[] = {
@@ -599,6 +694,16 @@ int cGfxD3D11Backend::createShaders()
         if (SUCCEEDED(hr))
             hr = mDevice->CreateInputLayout(kTerrainLayout, 3, tvs->GetBufferPointer(), tvs->GetBufferSize(),
                                             &mTerrainLayout);
+        static const D3D11_INPUT_ELEMENT_DESC kModelLayout[] = {
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        };
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateVertexShader(mvs->GetBufferPointer(), mvs->GetBufferSize(), 0, &mModelVs);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateInputLayout(kModelLayout, 3, mvs->GetBufferPointer(), mvs->GetBufferSize(),
+                                            &mModelLayout);
         if (FAILED(hr))
             ok = fail("creating the shaders", hr);
     }
@@ -608,6 +713,7 @@ int cGfxD3D11Backend::createShaders()
     Release(pps);
     Release(tvs);
     Release(tps);
+    Release(mvs);
     return ok;
 }
 
@@ -665,6 +771,14 @@ int cGfxD3D11Backend::createStates()
     if (SUCCEEDED(hr)) {
         bd.ByteWidth = 64;
         hr = mDevice->CreateBuffer(&bd, 0, &mTerrainConstants);
+    }
+    if (SUCCEEDED(hr)) {
+        bd.ByteWidth = 64;
+        hr = mDevice->CreateBuffer(&bd, 0, &mModelConstants);
+    }
+    if (SUCCEEDED(hr)) {
+        bd.ByteWidth = 16;
+        hr = mDevice->CreateBuffer(&bd, 0, &mTerrainLod);
     }
     if (FAILED(hr))
         return fail("the constant buffers", hr);
@@ -772,34 +886,53 @@ void cGfxD3D11Backend::resizeSwapChain(int width, int height)
 
 // ---- textures ---------------------------------------------------------------------------------------------------
 
-void cGfxD3D11Backend::CreateTexture(int id, int width, int height, const unsigned char* rgba)
+void cGfxD3D11Backend::CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels,
+                                     float lodK)
 {
     if (id < 0 || id >= kGfxMaxTextures)
         return;
     DestroyTexture(id);
+    if (levels < 1)
+        levels = 1;
+    if (levels > 16)
+        levels = 16;
     D3D11_TEXTURE2D_DESC td;
     memset(&td, 0, sizeof td);
     td.Width = (UINT)width;
     td.Height = (UINT)height;
-    td.MipLevels = td.ArraySize = 1;
+    td.MipLevels = (UINT)levels;
+    td.ArraySize = 1;
     td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_IMMUTABLE;
     td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    D3D11_SUBRESOURCE_DATA init = {rgba, (UINT)width * 4, 0};
+    D3D11_SUBRESOURCE_DATA init[16];
+    const unsigned char* p = rgba;
+    for (int k = 0; k < levels; k++) {
+        int w = width >> k, h = height >> k;
+        w = w < 1 ? 1 : w, h = h < 1 ? 1 : h;
+        init[k].pSysMem = p;
+        init[k].SysMemPitch = (UINT)w * 4;
+        init[k].SysMemSlicePitch = 0;
+        p += (size_t)w * h * 4;
+    }
     ID3D11Texture2D* tex = 0;
-    HRESULT hr = mDevice->CreateTexture2D(&td, &init, &tex);
+    HRESULT hr = mDevice->CreateTexture2D(&td, init, &tex);
     if (SUCCEEDED(hr))
         hr = mDevice->CreateShaderResourceView(tex, 0, &mTextures[id]);
     Release(tex);
     if (FAILED(hr))
         fail("CreateTexture2D", hr);
+    mTexLevels[id] = levels;
+    mTexLodK[id] = lodK;
 }
 
 void cGfxD3D11Backend::DestroyTexture(int id)
 {
-    if (id >= 0 && id < kGfxMaxTextures)
+    if (id >= 0 && id < kGfxMaxTextures) {
         Release(mTextures[id]);
+        mTexLevels[id] = 0;
+    }
 }
 
 // ---- the frame --------------------------------------------------------------------------------------------------
@@ -915,7 +1048,7 @@ static void SourceTerm(const sGfxRenderState& st, int* kind, int* sign)
  * RGB (sw's shadePixel).
  */
 /** Draws @p count vertices from @p first of the bound buffer and topology with @p draw's state. */
-void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count)
+void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int indexed, int baseVertex)
 {
     const sGfxRenderState& st = draw.mState;
     int x0 = st.mScissor[0] < 0 ? 0 : st.mScissor[0];
@@ -971,10 +1104,18 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count)
         k->mBlend[1] = (float)sign;
         k->mBlend[2] = fix;
         k->mBlend[3] = 0.0f;
+        int levels = st.mTexture >= 0 && st.mTexture < kGfxMaxTextures ? mTexLevels[st.mTexture] : 0;
+        k->mLod[0] = levels > 1 ? mTexLodK[st.mTexture] : 0.0f;
+        k->mLod[1] = levels > 1 ? (float)(levels - 1) : 0.0f;
+        k->mLod[2] = st.mMipmap && levels > 1 && GfxMipsEnabled() ? 1.0f : 0.0f;
+        k->mLod[3] = 0.0f;
         mContext->Unmap(mDrawConstants, 0);
         mContext->OMSetBlendState(blendState(st, mask), factor, 0xFFFFFFFFu);
         mContext->OMSetDepthStencilState(mDepthStates[zfunc][zwrite], 0);
-        mContext->Draw((UINT)count, (UINT)first);
+        if (indexed)
+            mContext->DrawIndexed((UINT)count, (UINT)first, baseVertex);
+        else
+            mContext->Draw((UINT)count, (UINT)first);
     }
 }
 
@@ -1103,6 +1244,126 @@ void cGfxD3D11Backend::buildTerrain(const sGfxDrawList& list)
     mContext->Unmap(mTerrainBuffer, 0);
 }
 
+/**
+ * The frame's mesh records (GfxModelsEnabled): each context's vertices (position, UV after the record's texgen, its
+ * colours) and indices one after another into mModelVerts / mModelIndices, the draw's first vertex and index in
+ * mModelFirst[2d] / [2d + 1] (-1: none), then into the dynamic buffers.
+ */
+void cGfxD3D11Backend::buildModels(const sGfxDrawList& list)
+{
+    mNumModelVerts = mNumModelIndices = 0;
+    if (list.mNumDraws > mMaxModelDraws) {
+        int n = list.mNumDraws * 2;
+        int* first = (int*)realloc(mModelFirst, sizeof(int) * 2 * n);
+        if (!first)
+            return;
+        mModelFirst = first;
+        mMaxModelDraws = n;
+    }
+    int models = GfxModelsEnabled();
+    for (int d = 0; d < list.mNumDraws; d++) {
+        const sGfxDraw& draw = list.mDraws[d];
+        mModelFirst[2 * d] = mModelFirst[2 * d + 1] = -1;
+        if (draw.mRecord < 0 || !models)
+            continue;
+        const sGfxRecord& rec = list.mRecords[draw.mRecord];
+        if (rec.mKind != kGfxRecordMesh || !rec.mMeshVertices || rec.mNumMeshIndices <= 0)
+            continue;
+        if (mNumModelVerts + rec.mNumMeshVertices > mMaxModelVerts) {
+            int n = mMaxModelVerts ? mMaxModelVerts : 64 * 1024;
+            while (n < mNumModelVerts + rec.mNumMeshVertices)
+                n *= 2;
+            sModelVertex* v = (sModelVertex*)realloc(mModelVerts, sizeof(sModelVertex) * n);
+            if (!v)
+                break;
+            mModelVerts = v;
+            mMaxModelVerts = n;
+        }
+        if (mNumModelIndices + rec.mNumMeshIndices > mMaxModelIndices) {
+            int n = mMaxModelIndices ? mMaxModelIndices : 128 * 1024;
+            while (n < mNumModelIndices + rec.mNumMeshIndices)
+                n *= 2;
+            unsigned short* ix = (unsigned short*)realloc(mModelIndices, sizeof(unsigned short) * n);
+            if (!ix)
+                break;
+            mModelIndices = ix;
+            mMaxModelIndices = n;
+        }
+        mModelFirst[2 * d] = mNumModelVerts;
+        mModelFirst[2 * d + 1] = mNumModelIndices;
+        static const float kIdentity[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
+        sModelVertex* out = mModelVerts + mNumModelVerts;
+        for (int i = 0; i < rec.mNumMeshVertices; i++, out++) {
+            sGfxVertex v;
+            GfxMeshVertex(rec, kIdentity, i, &v);
+            out->mX = v.mX, out->mY = v.mY, out->mZ = v.mZ, out->mU = v.mU, out->mV = v.mV;
+            out->mRgba[0] = v.mR, out->mRgba[1] = v.mG, out->mRgba[2] = v.mB, out->mRgba[3] = v.mA;
+        }
+        memcpy(mModelIndices + mNumModelIndices, rec.mMeshIndices, sizeof(unsigned short) * rec.mNumMeshIndices);
+        mNumModelVerts += rec.mNumMeshVertices;
+        mNumModelIndices += rec.mNumMeshIndices;
+    }
+    if (!mNumModelVerts)
+        return;
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (!growBuffer(&mModelBuffer, &mModelCapacity, mNumModelVerts, (int)sizeof(sModelVertex), "the model buffer")
+        || FAILED(mContext->Map(mModelBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+        mNumModelVerts = 0;
+        return;
+    }
+    memcpy(m.pData, mModelVerts, (size_t)mNumModelVerts * sizeof(sModelVertex));
+    mContext->Unmap(mModelBuffer, 0);
+    if (mNumModelIndices > mModelIndexCapacity || !mModelIndexBuffer) {
+        int n = mModelIndexCapacity ? mModelIndexCapacity : 128 * 1024;
+        while (n < mNumModelIndices)
+            n *= 2;
+        Release(mModelIndexBuffer);
+        mModelIndexCapacity = 0;
+        D3D11_BUFFER_DESC bd;
+        memset(&bd, 0, sizeof bd);
+        bd.ByteWidth = (UINT)(n * sizeof(unsigned short));
+        bd.Usage = D3D11_USAGE_DYNAMIC;
+        bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
+        bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+        HRESULT hr = mDevice->CreateBuffer(&bd, 0, &mModelIndexBuffer);
+        if (FAILED(hr)) {
+            fail("the model index buffer", hr);
+            mNumModelVerts = 0;
+            return;
+        }
+        mModelIndexCapacity = n;
+    }
+    if (FAILED(mContext->Map(mModelIndexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+        mNumModelVerts = 0;
+        return;
+    }
+    memcpy(m.pData, mModelIndices, (size_t)mNumModelIndices * sizeof(unsigned short));
+    mContext->Unmap(mModelIndexBuffer, 0);
+}
+
+/**
+ * Mesh record @p rec (draw @p d, built by buildModels) through ModelVs / DrawPs: its object matrix times its view in
+ * cModel, then the draw's GS state as drawRun gives it (blend, alpha test, Z, texture function, mips).
+ */
+void cGfxD3D11Backend::drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int d)
+{
+    if (rec.mView < 0 || rec.mView >= list.mNumViews)
+        return;
+    bindKind(kBoundModel);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mModelConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+        return;
+    const float(*v)[4] = list.mViews[rec.mView].mClip;
+    float* o = (float*)m.pData;
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            o[4 * i + j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
+                           + rec.mWorld[i][3] * v[3][j];
+    mContext->Unmap(mModelConstants, 0);
+    drawRun(draw, mModelFirst[2 * d + 1], rec.mNumMeshIndices, 1, mModelFirst[2 * d]);
+    mMeshDraws++;
+}
+
 /** Sets the input assembler and shaders up for @p kind (kBound*), unless they already are. */
 void cGfxD3D11Backend::bindKind(int kind)
 {
@@ -1119,6 +1380,18 @@ void cGfxD3D11Backend::bindKind(int kind)
         mContext->VSSetShader(mTerrainVs, 0, 0);
         mContext->VSSetConstantBuffers(2, 1, &mTerrainConstants);
         mContext->PSSetShader(mTerrainPs, 0, 0);
+        mContext->PSSetConstantBuffers(4, 1, &mTerrainLod);
+        return;
+    }
+    if (kind == kBoundModel) {
+        UINT stride = sizeof(sModelVertex);
+        mContext->IASetInputLayout(mModelLayout);
+        mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        mContext->IASetVertexBuffers(0, 1, &mModelBuffer, &stride, &offset);
+        mContext->IASetIndexBuffer(mModelIndexBuffer, DXGI_FORMAT_R16_UINT, 0);
+        mContext->VSSetShader(mModelVs, 0, 0);
+        mContext->VSSetConstantBuffers(3, 1, &mModelConstants);
+        mContext->PSSetShader(mDrawPs, 0, 0);
         return;
     }
     UINT stride = sizeof(sGfxVertex);
@@ -1162,6 +1435,19 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
     if (light >= 0 && light < kGfxMaxTextures && mTextures[light])
         tex[1] = mTextures[light];
     mContext->PSSetShaderResources(0, 2, tex);
+    int lodTexture = base >= 0 && base < kGfxMaxTextures && mTextures[base] ? base : -1;
+    if (lodTexture != mTerrainLodTexture) {
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (SUCCEEDED(mContext->Map(mTerrainLod, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+            float* k = (float*)m.pData;
+            int levels = lodTexture >= 0 && GfxMipsEnabled() ? mTexLevels[lodTexture] : 1;
+            k[0] = levels > 1 ? mTexLodK[lodTexture] : 0.0f;
+            k[1] = levels > 1 ? (float)(levels - 1) : 0.0f;
+            k[2] = k[3] = 0.0f;
+            mContext->Unmap(mTerrainLod, 0);
+            mTerrainLodTexture = lodTexture;
+        }
+    }
     ID3D11SamplerState* samplers[2] = {
         mSamplers[((rec.mFlags & 0x80000) ? 1 : 0) | ((rec.mFlags & 0x100000) ? 2 : 0) | 4], mSamplers[1 | 2 | 4]};
     mContext->PSSetSamplers(0, 2, samplers);
@@ -1191,6 +1477,7 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     }
     buildWireframes(list);
     buildTerrain(list);
+    buildModels(list);
 
     D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)kGfxScreenWidth, (float)kGfxScreenHeight, 0.0f, 1.0f};
     mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
@@ -1199,11 +1486,14 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
     mBound = kBoundNone;
     mTerrainView = -1;
+    mTerrainLodTexture = -2;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
         if (draw.mRecord >= 0) {
             if (mNumTerrainVerts && mTerrainFirst[d] >= 0)
                 drawPatch(list, draw, list.mRecords[draw.mRecord], mTerrainFirst[d]);
+            if (mNumModelVerts && mModelFirst[2 * d] >= 0)
+                drawMesh(list, draw, list.mRecords[draw.mRecord], d);
             if (mNumLines && mLineCount[d] > 0) {
                 bindKind(kBoundLines);
                 drawRun(draw, mLineFirst[d], mLineCount[d]);
@@ -1362,13 +1652,15 @@ void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
     if (++mStatsFrames > kStatsFrames) {
         int n = mStatsFrames - 1;
         HostLog("gfx", "D3D11: frame %d: %.2f frames/s, Present %.2f ms mean, %.2f ms max; Draw (CPU) %.2f ms mean,"
-                " %.2f ms max; %.1f patches filled per frame", list.mFrame, n * 1000.0 / (now - mStatsStart),
-                mPresentMs / n, mPresentMax, mDrawMs / n, mDrawMax, (double)mPatchDraws / n);
+                " %.2f ms max; %.1f patches filled, %.1f mesh records drawn per frame", list.mFrame,
+                n * 1000.0 / (now - mStatsStart), mPresentMs / n, mPresentMax, mDrawMs / n, mDrawMax,
+                (double)mPatchDraws / n, (double)mMeshDraws / n);
         mStatsFrames = 1;
         mStatsStart = now;
         mPresentMs = mPresentMax = 0.0;
         mDrawMs = mDrawMax = 0.0;
         mPatchDraws = 0;
+        mMeshDraws = 0;
     }
 }
 

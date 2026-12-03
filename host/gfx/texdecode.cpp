@@ -301,6 +301,29 @@ unsigned char* GfxDecodeTexture(const sGfxTexSource* src, int* pow2Width, int* p
     return out;
 }
 
+unsigned char* GfxDecodeMipChain(const sGfxTexSource* src, const unsigned char* level0, int* levels)
+{
+    int w = src->mWidth, h = src->mHeight;
+    size_t bytes = (size_t)w * h * 4;
+    int n = 1;
+    for (; n <= src->mMipmaps && (w >> n) > 0 && (h >> n) > 0; n++)
+        bytes += (size_t)(w >> n) * (size_t)(h >> n) * 4;
+    unsigned char* chain = (unsigned char*)malloc(bytes);
+    *levels = 1;
+    if (!chain)
+        return 0;
+    memcpy(chain, level0, (size_t)w * h * 4);
+    unsigned char* out = chain + (size_t)w * h * 4;
+    for (int k = 1; k < n; k++) {
+        int lw = w >> k, lh = h >> k;
+        if (!GfxDecodeTexels(src, k, out, lw * 4))
+            break;
+        out += (size_t)lw * lh * 4;
+        *levels = k + 1;
+    }
+    return chain;
+}
+
 void GfxFreeTexture(unsigned char* texels)
 {
     free(texels);

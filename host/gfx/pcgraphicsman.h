@@ -71,6 +71,8 @@ public:
                              int flags);
     virtual void RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
                              int renderFlags);
+    void quadTest(const tInstanceRecord* instance);
+    virtual void GetMeshQuad(const tInstanceRecord* instance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb);
 
     /** cPS2GraphicsMan::setTextureFunction: texture @p texId's TEX0.TFX (eGfxTexFunc; MODULATE when added). */
     void SetTextureFunction(int texId, int tfx);
@@ -112,6 +114,13 @@ protected:
         int mPatchCrossing;         ///< AddPatch with clip 1 (from the frustum's crossing list)
         int mClip[3];               ///< ClipBoundBox results from every caller: inside, outside, crossing
         int mOutCodeCalls, mOutCodeOff; ///< GetOutCode calls, and how many were off screen (a non-zero code)
+        int mModelLit;              ///< drawn instances flagged real-time lit (0x4000; drawn white: TODO(S5))
+        int mModelNoMesh;           ///< RenderModel calls whose model could not be converted
+        int mModelNoColours;        ///< drawn without prelit colours (no DMA data, or the chains did not match)
+        int mMeshRecords;           ///< mesh context draws queued (both passes of a translucent one)
+        int mMeshTriangles;
+        int mTexgenOther;           ///< contexts with a pass-1 texgen mode other than 0 / 2 (drawn with their UVs)
+        int mMeshQuads, mMeshQuadsFailed;   ///< GetMeshQuad calls, and those without a converted mesh
     };
     /** What a dumped frame's camera file says about one 3D view. */
     struct sFrameCamera {
@@ -125,6 +134,12 @@ protected:
 
     int recordView();
     sGfxRecord* addRecord(const unsigned int* words);
+    const unsigned int* presetWords(int k);
+    int depthKey(const t4Vector& p);
+    void setDepth(int z);
+    int addMeshRecord(const unsigned int* words, const struct sGfxModelMesh* mesh, int c, const t4Matrix& object,
+                      const unsigned char* colours, int uvMode, const t4Matrix* texMat);
+    void addModelBox(const tInstanceRecord* instance, const t4Matrix& bmat, float opacity, int clip, int flags);
     void sortWords(unsigned int program, unsigned int* words);
     void patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list);
     void endFrameStats();
@@ -145,6 +160,10 @@ protected:
     sFrameCamera mFrameCameras[kMaxFrameViews];  ///< per entry of mList.mViews (the first kMaxFrameViews)
     const char* mFrameDir;          ///< SSX3_FRAME_DIR: camera / record files beside the dumped frames
     int mFrameEvery;                ///< SSX3_FRAME_EVERY
+    unsigned int mPresets[3][4];    ///< cPS2DeferManager's preset draw states, words 0-3 (presetWords)
+    int mPresetsBuilt;
+    float mTexLodK[kMaxTextures];               ///< per texture: the GS LOD bias K / 16 (AddTexture's centerx rule)
+    int mTexUploads, mTexChains, mTexNoChain;   ///< textures uploaded; with PS2 mip levels; mipmapped, level 0 only
 };
 
 #endif /* HOST_GFX_PCGRAPHICSMAN_H */

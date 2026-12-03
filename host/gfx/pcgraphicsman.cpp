@@ -12,6 +12,7 @@
 #include "pcgraphicsman.h"
 #include "nullfactories.h"
 #include "bezierman.h"
+#include "modelcache.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -24,6 +25,7 @@
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern int cRenderToggles_m_DisableMeshes;
+extern sDrawState gPcDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
 // ---- the factory ------------------------------------------------------------------------------------------------
 
@@ -220,6 +222,9 @@ cPCGraphicsMan::cPCGraphicsMan()
     for (const char* c = stats; c && *c >= '0' && *c <= '9'; c++)
         mStatsEvery = mStatsEvery * 10 + (*c - '0');
     mFrameHas3D = 0;
+    mPresetsBuilt = 0;
+    mTexUploads = mTexChains = mTexNoChain = 0;
+    memset(mTexLodK, 0, sizeof mTexLodK);
     mFrameDir = GfxGetEnv("SSX3_FRAME_DIR");
     const char* every = GfxGetEnv("SSX3_FRAME_EVERY");
     mFrameEvery = 0;
@@ -246,7 +251,11 @@ void cPCGraphicsMan::Init()
 
 // ---- textures ---------------------------------------------------------------------------------------------------
 
-/** Decodes texture @p id (level 0, the GS's pow2 size) from what the game described and gives it to the back end. */
+/**
+ * Decodes texture @p id from what the game described (level 0 at the GS's pow2 size) and gives it to the back end,
+ * with its stored mip levels (round S3; TEXTURES.md §2: the shape's extra levels, each half the last) when it has
+ * them and is a power of two on both sides, and the GS LOD bias mTexLodK[id] (TEX1.K / 16).
+ */
 void cPCGraphicsMan::uploadTexture(int id)
 {
     if (!validTexture(id))
@@ -275,14 +284,41 @@ void cPCGraphicsMan::uploadTexture(int id)
         mBackend->DestroyTexture(id);
         return;
     }
-    mBackend->CreateTexture(id, pw, ph, rgba);
+    int levels = 1;
+    unsigned char* chain = 0;
+    if (t.mMipmaps > 0 && pw == t.mWidth && ph == t.mHeight)
+        chain = GfxDecodeMipChain(&src, rgba, &levels);
+    mTexUploads++;
+    mTexChains += levels > 1;
+    mTexNoChain += t.mMipmaps > 0 && levels <= 1;
+    mBackend->CreateTexture(id, pw, ph, chain ? chain : rgba, levels, levels > 1 ? mTexLodK[id] : 0.0f);
+    GfxFreeTexture(chain);
     GfxFreeTexture(rgba);
 }
 
+/** The GS LOD bias of a texture with @p mipmaps levels (cTextureMan_AddTexture: K -185 with mips, 0 without), / 16. */
+static float DefaultLodK(unsigned int mipmaps)
+{
+    return mipmaps ? -185.0f / 16.0f : 0.0f;
+}
+
+/**
+ * AddTexture: as the null renderer, then the upload. A mipmapped shape with a non-zero centerx gets the PS2's own LOD
+ * bias (cPS2GraphicsMan::AddTexture: K = -16 log2(240 / (centerx / 16384)), clamped to -2047 .. -135).
+ */
 int cPCGraphicsMan::AddTexture(const SHAPE* shape, const char* name, int lockType, int copyMem, int bindId)
 {
     int id = cNullGraphicsMan::AddTexture(shape, name, lockType, copyMem, bindId);
     mTexFunc[id] = kGfxTfxModulate;
+    const SHAPEIMAGE* src = (const SHAPEIMAGE*)shape;
+    mTexLodK[id] = DefaultLodK((unsigned int)src->flags >> 28);
+    if ((src->flags & 0xF0000000) != 0 && src->centerx != 0) {
+        double v = (double)(240.0f / ((float)src->centerx * 6.1035156e-05f));
+        v = -(__builtin_log(v) * 1.4426950408889634) * 16.0;
+        int k = v == v ? (int)v : 0x7FFFFFFF;  // a negative centerx: NaN, which the EE's cvt.w.d makes 0x7FFFFFFF
+        k = k < -0x7FF ? -0x7FF : (k > -135 ? -135 : k);
+        mTexLodK[id] = (float)k / 16.0f;
+    }
     uploadTexture(id);
     return id;
 }
@@ -294,6 +330,7 @@ int cPCGraphicsMan::AddTexture1(const char* data, const char* name, unsigned int
     int id = cNullGraphicsMan::AddTexture1(data, name, width, height, mipmaps, texelType, clutType, clut, lockType,
                                            copyMem, bindId);
     mTexFunc[id] = kGfxTfxModulate;
+    mTexLodK[id] = DefaultLodK(mipmaps);
     uploadTexture(id);
     return id;
 }
@@ -709,45 +746,184 @@ sGfxRecord* cPCGraphicsMan::addRecord(const unsigned int* words)
     return r;
 }
 
-/**
- * RenderModel (cPS2GraphicsMan_RenderModel's entry, tools/.harness/results_host draft): nothing with the mesh render
- * toggle set or opacity 0; unless @p flags has 0x400 the instance box is clipped (ClipBoundBox, slot 93) against the
- * net matrix: outside returns, crossing is retested against the guard band and sets flags 0x20 unless inside it. The
- * record keeps the instance, @p bmat, the box and the clip result; it is sorted as a chain-3 record of the current draw
- * state, in layer 7 with Z writes off and depth-sorted by the object's distance (CalcSortZ) for model flag 8, depth-
- * sorted for opacity below 1. TODO(S3): per mesh context: textures, the material's blend and sort state, the
- * translucent double draw, the mesh hierarchy.
- */
-void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
-                                 const t4Matrix& bmat, float opacity, const t4Matrix* animMats,
-                                 const t4Matrix* texMat, int flags)
+// ---- world models (round S3: the draft's RenderModel with draw records for its DMA) -------------------------------
+
+extern t4Matrix t4mat_Identity;
+extern int cRenderToggles_m_DisableMeshReflection;
+
+namespace {
+
+/** A mesh context record as RenderModel reads it (sMeshCtx_RM in the draft). */
+struct sRmContext {
+    short mMaterial;
+    unsigned short mFlags;
+    int mDmaOffset;
+};
+
+/** A material record as RenderModel reads it (sMatRec_RM: textures for contexts 1 / 2, flags at +0xC). */
+struct sRmMaterial {
+    short mTex0;
+    short mTex1;
+    char mPad[8];
+    unsigned int mFlags;
+};
+
+/** Row-vector product @p a x @p b (apply a, then b); the draft's Mul_RM(b, a). @p d may not alias. */
+void MatMul(const t4Matrix& a, const t4Matrix& b, t4Matrix* d)
 {
-    GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
-    (void)material, (void)animMats, (void)texMat;
-    mStats.mModelCalls++;
-    mFrameHas3D = 1;
-    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance) {
-        mStats.mModelSkipped++;
-        return;
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& r = a.row[i];
+        float* o = &d->row[i].x;
+        for (int j = 0; j < 4; j++)
+            o[j] = r.x * (&b.row[0].x)[j] + r.y * (&b.row[1].x)[j] + r.z * (&b.row[2].x)[j] + r.w * (&b.row[3].x)[j];
     }
-    updateMatrices();
-    t4Vector lo, hi;
-    lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;
-    hi.x = instance->m_fvMax.m[0], hi.y = instance->m_fvMax.m[1], hi.z = instance->m_fvMax.m[2], hi.w = 1.0f;
-    int clip = GM_CLIPCODE_INSIDE;
-    if (!(flags & 0x400)) {
-        clip = ClipBoundBox(lo, hi, mNetMatrix);
-        if (clip == GM_CLIPCODE_OUTSIDE) {
-            mStats.mModelOutside++;
-            return;
+}
+
+/** The draft's ScaleRows_RM: row i of @p m times component i of @p v. */
+t4Matrix ScaleRows(const t4Matrix& m, const t4Vector& v)
+{
+    t4Matrix d = m;
+    const float* s = &v.x;
+    for (int i = 0; i < 4; i++) {
+        d.row[i].x *= s[i], d.row[i].y *= s[i], d.row[i].z *= s[i], d.row[i].w *= s[i];
+    }
+    return d;
+}
+
+/** The draft's state-word update: *@p w = (*@p w & @p keep) | @p set. */
+void SetW(unsigned int* w, int keep, int set)
+{
+    *w = (unsigned int)(((int)*w & keep) | set);
+}
+
+} // namespace
+
+/**
+ * The three preset draw states (cPS2DeferManager::buildPresetStates, object/railmodifier.cpp): the default draw state
+ * edited as the PS2 does, words 0-3. RenderModel files a context under preset @p k when the caller's flags have 0x800
+ * (single-view world instances: cGame::renderModels' 0xC00).
+ */
+const unsigned int* cPCGraphicsMan::presetWords(int k)
+{
+    if (!mPresetsBuilt) {
+        unsigned int w[4];
+        memcpy(w, gPcDefaultDrawState.m_bitGroups, sizeof w);
+        struct sSet {
+            int mWord;
+            unsigned int mMask;
+            int mShift;
+            unsigned int mValue;
+        };
+        static const sSet kFirst[] = {{1, 0x3, 0, 0}, {2, 0x1FFFFC00, 10, 0}, {1, 0x1800000, 23, 1},
+                                      {1, 0x300000, 20, 0}, {1, 0xFF000, 12, 20}, {0, 0x30, 4, 3}, {0, 0x3C0, 6, 3},
+                                      {1, 0x7C, 2, 1}, {1, 0xF80, 7, 17}};
+        static const sSet kThird[] = {{1, 0x7C, 2, 5}, {1, 0xF80, 7, 3}, {1, 0x3, 0, 1}, {2, 0x1FFFFC00, 10, 0},
+                                      {1, 0x1800000, 23, 1}, {1, 0x300000, 20, 3}, {1, 0xFF000, 12, 92}};
+        for (unsigned int i = 0; i < sizeof kFirst / sizeof kFirst[0]; i++) {
+            const sSet& e = kFirst[i];
+            w[e.mWord] = (w[e.mWord] & ~e.mMask) | ((e.mValue << e.mShift) & e.mMask);
         }
-        if (clip == GM_CLIPCODE_CROSSING && ClipBoundBox(lo, hi, mGuardBandMatrix) != GM_CLIPCODE_INSIDE)
-            flags |= 0x20;
+        memcpy(mPresets[0], w, sizeof w);
+        w[1] = (w[1] & ~0xF80u) | (2u << 7);
+        memcpy(mPresets[1], w, sizeof w);
+        for (unsigned int i = 0; i < sizeof kThird / sizeof kThird[0]; i++) {
+            const sSet& e = kThird[i];
+            w[e.mWord] = (w[e.mWord] & ~e.mMask) | ((e.mValue << e.mShift) & e.mMask);
+        }
+        memcpy(mPresets[2], w, sizeof w);
+        mPresetsBuilt = 1;
     }
-    if (clip == GM_CLIPCODE_CROSSING)
-        mStats.mModelCrossing++, mStats.mModelGuard += (flags & 0x20) != 0;
-    else
-        mStats.mModelInside++;
+    return mPresets[k];
+}
+
+/** The draft's Depth_RM: the net matrix's w of @p p, times mSortZScale.w, clamped to 0 .. mSortZScale.x, 16 bits. */
+int cPCGraphicsMan::depthKey(const t4Vector& p)
+{
+    updateMatrices();
+    const t4Matrix& n = mNetMatrix;
+    float w = n.row[0].w * p.x + n.row[1].w * p.y + n.row[2].w * p.z + n.row[3].w * p.w;
+    const t4Vector& sz = mViewport.mProj.mSortZScale;
+    float depth = w * sz.w;
+    depth = depth < 0.0f ? 0.0f : (depth > sz.x ? sz.x : depth);
+    return (int)depth & 0xFFFF;
+}
+
+/** The draft's SetDepth_RM on the current draw state: alpha-sort mode 2 keyed by @p z. */
+void cPCGraphicsMan::setDepth(int z)
+{
+    unsigned int* w = m_pCurrentDrawState->m_bitGroups;
+    SetW(&w[1], ~3, 2);
+    SetW(&w[2], (int)0xE00003FF, (z << 10) & 0x1FFFFC00);
+}
+
+/**
+ * Queues mesh context @p c of @p mesh as one draw record: sorted by draw-state words @p words (a preset's or the
+ * current state's; this viewport's scissor index goes into word 2, the context's textures into word 4, VU program
+ * 3), drawn with the GS state they give (StateFromDrawState) through object matrix @p object in the current view,
+ * coloured by @p colours (per vertex) or white (0x80). @p uvMode / @p texMat: pass-1 texgen (mode 2 only).
+ * @return 1 when queued
+ */
+int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh* mesh, int c, const t4Matrix& object,
+                                  const unsigned char* colours, int uvMode, const t4Matrix* texMat)
+{
+    const sGfxModelContext& ctx = mesh->mContexts[c];
+    if (ctx.mNumIndices <= 0)
+        return 0;
+    unsigned int w[5];
+    memcpy(w, words, 4 * sizeof(unsigned int));
+    w[2] = (w[2] & ~0x1Fu) | (unsigned int)(scissorIndex() & 0x1F);
+    memcpy(&w[4], &m_pCurrentDrawState->m_textureState, sizeof w[4]);
+    w[0] = (w[0] & ~0x3C0u) | (3u << 6);
+    int view = recordView();
+    if (view < 0)
+        return 0;
+    sGfxRenderState st;
+    StateFromDrawState(w, mTexFunc, &st);
+    st.mPerspective = 1;
+    st.mMipmap = 1;
+    const int* sc = mViewport.mScissor;
+    st.mScissor[0] = (short)sc[0];
+    st.mScissor[1] = (short)sc[1];
+    st.mScissor[2] = (short)(sc[0] + sc[2] - 1);
+    st.mScissor[3] = (short)(sc[1] + sc[3] - 1);
+    sGfxRecord* r = GfxDrawListAddRecord(&mList, st, w, viewIndex(screenWorld()));
+    if (!r)
+        return 0;
+    r->mKind = kGfxRecordMesh;
+    r->mView = view;
+    r->mSource = mesh->mSource;
+    r->mId = mesh->mId;
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& v = object.row[i];
+        r->mWorld[i][0] = v.x, r->mWorld[i][1] = v.y, r->mWorld[i][2] = v.z, r->mWorld[i][3] = v.w;
+    }
+    r->mMeshVertices = mesh->mVertices + ctx.mFirstVertex;
+    r->mMeshIndices = mesh->mIndices + ctx.mFirstIndex;
+    r->mNumMeshVertices = ctx.mNumVertices;
+    r->mNumMeshIndices = ctx.mNumIndices;
+    r->mColours = colours ? colours + 4 * ctx.mFirstVertex : 0;
+    r->mColour[0] = r->mColour[1] = r->mColour[2] = r->mColour[3] = 0x80;
+    if (uvMode == 2) {
+        // VU1.md §5 mode 2: (u, v)' = T0.xy u + T1.xy v + (T2 + T3).xy (qw 10-13: the texture matrix)
+        const t4Matrix& t = texMat ? *texMat : t4mat_Identity;
+        r->mUvMode = 2;
+        r->mUvMatrix[0][0] = t.row[0].x, r->mUvMatrix[0][1] = t.row[0].y;
+        r->mUvMatrix[1][0] = t.row[1].x, r->mUvMatrix[1][1] = t.row[1].y;
+        r->mUvMatrix[2][0] = t.row[2].x + t.row[3].x, r->mUvMatrix[2][1] = t.row[2].y + t.row[3].y;
+    }
+    mStats.mMeshRecords++;
+    mStats.mMeshTriangles += ctx.mNumIndices / 3;
+    return 1;
+}
+
+/**
+ * The S1 box record of a RenderModel call (logs, SSX3_GFX_BOXES, the frame file's model lines): sorted as a chain-3
+ * record of the current draw state, in layer 7 with Z writes off and depth-sorted for model flag 8, depth-sorted for
+ * opacity below 1. It draws nothing itself.
+ */
+void cPCGraphicsMan::addModelBox(const tInstanceRecord* instance, const t4Matrix& bmat, float opacity, int clip,
+                                 int flags)
+{
     unsigned int words[5];
     sortWords(3, words);
     words[3] &= 0xC0000000u;
@@ -758,14 +934,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
         words[1] = (words[1] & 0xFFBFFFFFu) | 0x400000u;    // Z mask
     }
     if (flag8 || opacity < 1.0f) {
-        // the draft's SetDepthState_RM: alpha-sort mode 2 keyed by Depth_RM of the object's position
-        const t4Vector& p = bmat.row[3];
-        const t4Matrix& n = mNetMatrix;
-        float w = n.row[0].w * p.x + n.row[1].w * p.y + n.row[2].w * p.z + n.row[3].w * p.w;
-        const t4Vector& sz = mViewport.mProj.mSortZScale;
-        float depth = w * sz.w;
-        depth = depth < 0.0f ? 0.0f : (depth > sz.x ? sz.x : depth);
-        unsigned int key = (unsigned int)(int)depth & 0xFFFFu;
+        unsigned int key = (unsigned int)depthKey(bmat.row[3]);
         words[1] = (words[1] & ~3u) | 2u;
         words[2] = (words[2] & 0xE00003FFu) | ((key << 10) & 0x1FFFFC00u);
         words[1] = (words[1] & 0xFE7FFFFFu) | 0x800000u;
@@ -787,6 +956,317 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     r->mClip = clip;
     r->mFlags = flags;
     r->mOpacity = opacity;
+}
+
+/**
+ * RenderModel (slot 95; cPS2GraphicsMan_RenderModel, the tools/.harness/results_host draft), its control flow with the
+ * DMA replaced by draw records (RENDERER3D.md §3.1, MODELS.md §6):
+ *   - nothing with the mesh render toggle set or opacity 0; unless @p flags has 0x400 the instance box is clipped
+ *     (ClipBoundBox) against the net matrix: outside returns, crossing is retested against the guard band and sets
+ *     flags 0x20 unless inside it; an instance flagged 0x4000 is lit (flags 1);
+ *   - the object matrix of each hierarchy mesh: @p bmat (DeformMeshMatrix'd for render flag 1), times the mesh's
+ *     animation matrix (@p animMats) or the hierarchy's local x parent matrices (translations times the instance
+ *     scale), rows 0-2 scaled by the model's vertex scale x the instance scale; flags 0x1020 with several meshes
+ *     test each mesh's box;
+ *   - per context: its textures, CLAMP from material flags 0x180000, the state from flags 0x660000 (a preset for
+ *     caller flag 0x800, else the draft's words on the current draw state; model flag 8: layer 7, additive,
+ *     depth-sorted in a pushed state); one record, or below full opacity two (a depth-only pass, then the blend with
+ *     FIX = opacity x 128).
+ * The current draw state is left as the PS2 leaves it (word 0's program and blend bits, word 1's state, textures).
+ * Unlit instances take their own prelit colours (the model cache); lit ones (none streamed) are drawn white for now
+ * (TODO(S5): the irradiance quadratic, VU1.md §5). Pass 2 (split contexts, reflection matrices, texgen modes 4 / 8 /
+ * 0x10) is not drawn yet (TODO(S5)); the S1 box record stays for the logs.
+ */
+void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
+                                 const t4Matrix& bmat, float opacity, const t4Matrix* animMats,
+                                 const t4Matrix* texMat, int flags)
+{
+    GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
+    mStats.mModelCalls++;
+    mFrameHas3D = 1;
+    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance) {
+        mStats.mModelSkipped++;
+        return;
+    }
+    quadTest(instance);
+    updateMatrices();
+    t4Vector lo, hi;
+    lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;
+    hi.x = instance->m_fvMax.m[0], hi.y = instance->m_fvMax.m[1], hi.z = instance->m_fvMax.m[2], hi.w = 1.0f;
+    int clip = GM_CLIPCODE_INSIDE;
+    if (!(flags & 0x400)) {
+        clip = ClipBoundBox(lo, hi, mNetMatrix);
+        if (clip == GM_CLIPCODE_OUTSIDE) {
+            mStats.mModelOutside++;
+            return;
+        }
+        if (clip == GM_CLIPCODE_CROSSING && ClipBoundBox(lo, hi, mGuardBandMatrix) != GM_CLIPCODE_INSIDE)
+            flags |= 0x20;
+    }
+    if (clip == GM_CLIPCODE_CROSSING)
+        mStats.mModelCrossing++, mStats.mModelGuard += (flags & 0x20) != 0;
+    else
+        mStats.mModelInside++;
+    addModelBox(instance, bmat, opacity, clip, flags);
+    const tModelRecord* model = instance->m_Model;
+    if (!model || !material)
+        return;
+    if (instance->m_iFlags & 0x4000) {
+        flags |= 1;
+        mStats.mModelLit++;
+    }
+    cPCModelCache& cache = cPCModelCache::Get();
+    const sGfxModelMesh* mesh = cache.Mesh(model);
+    if (!mesh || mesh->mNumMeshes != model->m_iNumMeshes) {
+        mStats.mModelNoMesh++;
+        return;
+    }
+    const sGfxInstanceColours* colours = cache.Colours(instance, mesh);
+    const unsigned char* rgba = colours ? colours->mRgba : 0;
+    if (!rgba)
+        mStats.mModelNoColours++;
+
+    sDrawState* ds = m_pCurrentDrawState;
+    ds->m_bitGroups[0] = (ds->m_bitGroups[0] & ~0x3C0u) | 0xC0u;
+    ds->m_bitGroups[3] &= 0xC0000000u;
+    float s = instance->m_fScale;
+    float vs[3];
+    memcpy(vs, model->unk_018, sizeof vs);
+    t4Vector scale;
+    scale.x = vs[0] * s, scale.y = vs[1] * s, scale.z = vs[2] * s, scale.w = 1.0f;
+    t4Matrix base = bmat;
+    if (instance->m_sRenderFlags & 1)
+        DeformMeshMatrix(base);
+    t4Matrix object = ScaleRows(base, scale);
+    const tMeshHeirarchyRecord* hier = model->m_MeshHeirarchy;
+    int numMeshes = model->m_iNumMeshes;
+    enum { kMaxBones = 64 };                    // the PS2's scratchpad holds 24
+    t4Matrix bones[kMaxBones];
+    const t4Matrix* mats = animMats;
+    if (!mats && (numMeshes > 1 || (const void*)hier[0].m_pMeshMatrix != (const void*)&t4mat_Identity)) {
+        if (numMeshes > kMaxBones) {
+            mStats.mModelNoMesh++;
+            return;
+        }
+        for (int i = 0; i < numMeshes; i++) {
+            t4Matrix local = *(const t4Matrix*)hier[i].m_pMeshMatrix;
+            local.row[3].x *= s, local.row[3].y *= s, local.row[3].z *= s;
+            if (hier[i].m_iParentID != -1 && hier[i].m_iParentID < i)
+                MatMul(local, bones[hier[i].m_iParentID], &bones[i]);
+            else
+                bones[i] = local;
+        }
+        mats = bones;
+    }
+    int flag8 = (model->unk_010 & 8) != 0;
+    if (flag8) {
+        ds[1] = ds[0];
+        m_pCurrentDrawState = ++ds;
+        ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | 0xE0u;
+        ds->m_bitGroups[1] = (ds->m_bitGroups[1] & 0xFFBFFFFFu) | 0x400000u;
+    }
+    sRmMaterial* const* matList = (sRmMaterial* const*)((const char*)material + 4);
+    for (int i = 0; i < numMeshes; i++) {
+        const tMeshRecord* m = hier[i].m_Mesh;
+        if (!m || m->m_iNumContexts == 0)
+            continue;
+        t4Matrix world = base;
+        if (mats) {
+            MatMul(mats[i], base, &world);
+            object = ScaleRows(world, scale);
+        }
+        if (numMeshes > 1 && (flags & 0x1020) == 0x1020) {
+            t4Matrix clipMat;
+            MatMul(world, mNetMatrix, &clipMat);
+            t4Vector mlo, mhi;
+            mlo.x = m->m_fvMin.m[0], mlo.y = m->m_fvMin.m[1], mlo.z = m->m_fvMin.m[2], mlo.w = 1.0f;
+            mhi.x = m->m_fvMax.m[0], mhi.y = m->m_fvMax.m[1], mhi.z = m->m_fvMax.m[2], mhi.w = 1.0f;
+            if (ClipBoundBox(mlo, mhi, clipMat) == GM_CLIPCODE_OUTSIDE)
+                continue;
+        }
+        int first = mesh->mFirstContext[i];
+        for (int j = 0; j < m->m_iNumContexts && first + j < mesh->mFirstContext[i + 1]; j++) {
+            const sRmContext* ctx = ((const sRmContext* const*)m->m_pContexts)[j];
+            const sRmMaterial* mat = matList[ctx->mMaterial];
+            unsigned int mflags = mat->mFlags;
+            if (ctx->mFlags & 8)
+                mflags |= 0x40000;
+            ds->m_textureState.m_texid[0] = mat->mTex0;
+            ds->m_textureState.m_texid[1] = mat->mTex1;
+            unsigned int* w = ds->m_bitGroups;
+            int ctxFlags = flags;
+            int preset = -1;
+            if (cRenderToggles_m_DisableMeshReflection != 0)
+                mflags &= ~0x600000u;
+            int usePreset = (flags >> 11) & 1;
+            switch (mflags & 0x180000) {
+            case 0x80000:
+                usePreset = 0;
+                SetW(&w[0], ~0xC, 8);
+                break;
+            case 0x100000:
+                usePreset = 0;
+                SetW(&w[0], ~0xC, 4);
+                break;
+            case 0x180000:
+                usePreset = 0;
+                SetW(&w[0], ~0xC, 0xC);
+                break;
+            default:
+                SetW(&w[0], ~0xC, 0);
+                break;
+            }
+            if (flag8) {
+                SetW(&w[1], ~0x7C, 0x1C);
+                SetW(&w[1], ~0xF80, 0x180);
+                setDepth(depthKey(object.row[3]));
+                SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
+                SetW(&w[1], (int)0xFFCFFFFF, 0x300000);
+                SetW(&w[1], (int)0xFFF00FFF, 0x14000);
+            } else {
+                switch (mflags & 0x660000) {
+                case 0x0:
+                    if (usePreset) {
+                        preset = 0;
+                    } else {
+                        SetW(&w[1], ~0x7C, 4);
+                        SetW(&w[1], ~0xF80, 0x180);
+                        SetW(&w[1], ~3, 0);
+                        SetW(&w[2], (int)0xE00003FF, 0);
+                        SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
+                        SetW(&w[1], (int)0xFFCFFFFF, 0);
+                        SetW(&w[1], (int)0xFFF00FFF, 0x14000);
+                    }
+                    break;
+                case 0x20000:
+                    if (usePreset) {
+                        preset = 2;
+                    } else {
+                        SetW(&w[1], ~0x7C, 0x14);
+                        SetW(&w[1], ~0xF80, 0x180);
+                        SetW(&w[1], ~3, 1);
+                        SetW(&w[2], (int)0xE00003FF, 0);
+                        SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
+                        SetW(&w[1], (int)0xFFCFFFFF, 0x300000);
+                        SetW(&w[1], (int)0xFFF00FFF, 0x5C000);
+                    }
+                    break;
+                case 0x40000:
+                case 0x60000:
+                    SetW(&w[1], ~0x7C, 0x14);
+                    SetW(&w[1], ~0xF80, 0x180);
+                    setDepth(depthKey(object.row[3]));
+                    SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
+                    SetW(&w[1], (int)0xFFCFFFFF, 0x300000);
+                    SetW(&w[1], (int)0xFFF00FFF, 0x14000);
+                    break;
+                case 0x200000:
+                case 0x600000:
+                    if (usePreset) {
+                        preset = (mflags & 0x660000) == 0x200000 ? 1 : 0;
+                    } else {
+                        SetW(&w[1], ~0x7C, 4);
+                        SetW(&w[1], ~0xF80, (mflags & 0x660000) == 0x200000 ? 0x100 : 0x880);
+                        SetW(&w[1], ~3, 0);
+                        SetW(&w[2], (int)0xE00003FF, 0);
+                        SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
+                        SetW(&w[1], (int)0xFFCFFFFF, (mflags & 0x660000) == 0x200000 ? 0x300000 : 0);
+                        SetW(&w[1], (int)0xFFF00FFF, 0x14000);
+                    }
+                    ctxFlags = flags | ((model->unk_010 & 2) ? 0x100 : 0);
+                    break;
+                default:                        // 0x220000 / 0x260000 / 0x620000 / 0x660000 and the rest
+                    SetW(&w[1], ~0x7C, 0x14);
+                    {
+                        unsigned int v = mflags & 0x660000;
+                        SetW(&w[1], ~0xF80, v == 0x620000 || v == 0x660000 ? 0x880
+                                                : (v == 0x220000 || v == 0x260000 ? 0x100 : 0x180));
+                    }
+                    setDepth(depthKey(object.row[3]));
+                    SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
+                    SetW(&w[1], (int)0xFFCFFFFF, 0x300000);
+                    SetW(&w[1], (int)0xFFF00FFF, 0x14000);
+                    ctxFlags = flags | ((model->unk_010 & 2) ? 0x100 : 0);
+                    break;
+                }
+            }
+            // pass-1 texgen: flags bits 1-4 (VU1.md §5); mode 2 (the UV matrix) only, the caller's texMat
+            int uvMode = ctxFlags & 0x1E;
+            if (uvMode && uvMode != 2)
+                mStats.mTexgenOther++;
+            const unsigned char* col = (ctxFlags & 1) ? 0 : rgba;
+            if (opacity == 1.0f) {
+                addMeshRecord(preset >= 0 ? presetWords(preset) : w, mesh, first + j, object, col, uvMode, texMat);
+            } else {
+                // translucent: a depth pass in a pushed state, then the blended pass with the opacity as FIX
+                ds[1] = ds[0];
+                m_pCurrentDrawState = ds + 1;
+                unsigned int* p = ds[1].m_bitGroups;
+                setDepth(depthKey(object.row[3]));
+                SetW(&p[1], ~0x7C, 0xC);
+                SetW(&p[1], ~0xF80, 0x180);
+                addMeshRecord(p, mesh, first + j, object, col, uvMode, texMat);
+                ds[1] = ds[0];
+                SetW(&p[1], (int)0xFE7FFFFF, 0x800000);
+                p[1] &= 0xFFCFFFFFu;
+                SetW(&p[1], (int)0xFFF00FFF, 0x14000);
+                SetW(&p[0], (int)0xFFF00FFF, ((int)(opacity * 128.0f) & 0xFF) << 12);
+                SetW(&p[1], ~0x7C, 0x2C);
+                addMeshRecord(p, mesh, first + j, object, col, uvMode, texMat);
+                m_pCurrentDrawState = ds;
+            }
+        }
+    }
+    if (flag8)
+        m_pCurrentDrawState = ds - 1;
+}
+
+/**
+ * SSX3_GFX_QUADTEST (a check: GetMeshQuad has no caller on ARA1): logs GetMeshQuad(@p instance, 0) for the first 16
+ * instances drawn with a model whose first context has 4 vertices, to compare with model_convert.py's decode.
+ */
+void cPCGraphicsMan::quadTest(const tInstanceRecord* instance)
+{
+    static int sOn = -1, sLogged = 0;
+    static const void* sSeen[16];
+    if (sOn < 0)
+        sOn = GfxGetEnv("SSX3_GFX_QUADTEST") != 0;
+    if (!sOn || sLogged >= 16)
+        return;
+    for (int i = 0; i < sLogged; i++)
+        if (sSeen[i] == instance)
+            return;
+    t3Vector p[4];
+    t2Vector t[4];
+    tARGB c[4];
+    int failed = mStats.mMeshQuadsFailed;
+    GetMeshQuad(instance, 0, p, t, c);
+    mStats.mMeshQuads--;
+    if (mStats.mMeshQuadsFailed != failed) {
+        mStats.mMeshQuadsFailed = failed;
+        return;
+    }
+    sSeen[sLogged++] = instance;
+    for (int i = 0; i < 4; i++)
+        HostLog("gfx", "quadtest %08x %d: pos %.9g %.9g %.9g uv %.9g %.9g argb %.9g %.9g %.9g %.9g",
+                instance->m_RID, i, p[i].x, p[i].y, p[i].z, t[i].x, t[i].y, c[i].A, c[i].R, c[i].G, c[i].B);
+}
+
+/** GetMeshQuad (slot 97) from the model cache (GfxModelMeshQuad: the PS2's packet reads, exactly). */
+void cPCGraphicsMan::GetMeshQuad(const tInstanceRecord* instance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb)
+{
+    GFX_SLOT("GetMeshQuad", "%p, %d", (const void*)instance, mesh);
+    float p[4][3], t[4][2], c[4][4];
+    mStats.mMeshQuads++;
+    if (!GfxModelMeshQuad(instance, mesh, p, t, c)) {
+        mStats.mMeshQuadsFailed++;
+        return;
+    }
+    for (int i = 0; i < 4; i++) {
+        vert[i].x = p[i][0], vert[i].y = p[i][1], vert[i].z = p[i][2];
+        uv[i].x = t[i][0], uv[i].y = t[i][1];
+        rgb[i].A = c[i][0], rgb[i].R = c[i][1], rgb[i].G = c[i][2], rgb[i].B = c[i][3];
+    }
 }
 
 /** The 4-argument RenderModel: the base body forwards to the 7-argument slot (the PS2 class does not override it). */
@@ -927,6 +1407,19 @@ void cPCGraphicsMan::endFrameStats()
                 mFrameCount, c.mLive, c.mPeak, c.mBuilt, c.mLate, c.mStale, c.mFreed, c.mUnknown, c.mWelded,
                 (double)c.mWeldMax, c.mWeldPoints);
     }
+    HostLog("gfx", "3D frame %d: meshes %.1f records, %.1f triangles; %.1f lit (white), %.1f without colours, %.1f"
+            " without a mesh, %.1f other texgen; GetMeshQuad %d (%d failed)", mFrameCount, t.mMeshRecords * f,
+            t.mMeshTriangles * f, t.mModelLit * f, t.mModelNoColours * f, t.mModelNoMesh * f, t.mTexgenOther * f,
+            t.mMeshQuads, t.mMeshQuadsFailed);
+    const cPCModelCache::sStats& m = cPCModelCache::Get().Stats();
+    HostLog("gfx", "3D frame %d: models %d cached (peak %d, %d vertices): %d built at resolve, %d at a draw (%d stale),"
+            " %d freed, %d unresolved without one, %d bad batches; colours %d cached (peak %d): %d at resolve, %d at a"
+            " draw (%d stale), %d freed, %d unknown, %d mismatched", mFrameCount, m.mLiveModels, m.mPeakModels,
+            m.mLiveVertices, m.mModelsBuilt, m.mModelsLate, m.mModelsStale, m.mModelsFreed, m.mModelsUnknown,
+            m.mBadBatches, m.mLiveColours, m.mPeakColours, m.mColoursBuilt, m.mColoursLate, m.mColoursStale,
+            m.mColoursFreed, m.mColoursUnknown, m.mColourMismatch);
+    HostLog("gfx", "3D frame %d: textures uploaded %d: %d with the PS2's mip levels, %d mipmapped without (padded or"
+            " undecodable: level 0 only)", mFrameCount, mTexUploads, mTexChains, mTexNoChain);
     memset(&mStats, 0, sizeof mStats);
 }
 
@@ -974,17 +1467,45 @@ void cPCGraphicsMan::writeFrameFile() const
         fprintf(f, "\n");
         WriteMatrix(f, "  clip", &mList.mViews[v].mClip[0][0]);
     }
+    static int meshVerts = -1;
+    if (meshVerts < 0) {
+        const char* e = GfxGetEnv("SSX3_FRAME_MESHVERTS");
+        meshVerts = e && *e != '0';
+    }
     for (int i = 0; i < mList.mNumDraws; i++) {
         const sGfxDraw& d = mList.mDraws[i];
         if (d.mRecord < 0)
             continue;
         const sGfxRecord& r = mList.mRecords[d.mRecord];
+        if (r.mKind == kGfxRecordMesh) {
+            fprintf(f, "mesh view %d rid %08x key %08x tex %d state %08x %08x %08x tris %d obj", r.mView, r.mId,
+                    GfxPs2SortKey(d.mSortState), d.mState.mTexture, d.mSortState[0], d.mSortState[1],
+                    d.mSortState[2], r.mNumMeshIndices / 3);
+            for (int k = 0; k < 16; k++)
+                fprintf(f, " %.9g", r.mWorld[k / 4][k % 4]);
+            fprintf(f, "\n");
+            if (meshVerts && r.mMeshVertices) {     // SSX3_FRAME_MESHVERTS: the record's vertices in world space
+                fprintf(f, "mv");
+                for (int k = 0; k < r.mNumMeshVertices; k++) {
+                    const sGfxModelVertex& v = r.mMeshVertices[k];
+                    for (int e = 0; e < 3; e++)
+                        fprintf(f, " %.7g", v.mX * r.mWorld[0][e] + v.mY * r.mWorld[1][e] + v.mZ * r.mWorld[2][e]
+                                                + r.mWorld[3][e]);
+                }
+                fprintf(f, "\n");
+            }
+            continue;
+        }
         fprintf(f, "%s view %d rid %08x clip %d flags %x key %08x box %.9g %.9g %.9g %.9g %.9g %.9g",
                 r.mKind == kGfxRecordModel ? "model" : "patch", r.mView, r.mId, r.mClip, r.mFlags,
                 GfxPs2SortKey(d.mSortState), r.mMin[0], r.mMin[1], r.mMin[2], r.mMax[0], r.mMax[1], r.mMax[2]);
-        if (r.mKind == kGfxRecordModel)
-            fprintf(f, " pos %.9g %.9g %.9g opacity %g\n", r.mWorld[3][0], r.mWorld[3][1], r.mWorld[3][2],
+        if (r.mKind == kGfxRecordModel) {
+            fprintf(f, " pos %.9g %.9g %.9g opacity %g mat", r.mWorld[3][0], r.mWorld[3][1], r.mWorld[3][2],
                     r.mOpacity);
+            for (int k = 0; k < 16; k++)
+                fprintf(f, " %.9g", r.mWorld[k / 4][k % 4]);
+            fprintf(f, "\n");
+        }
         else
             fprintf(f, " lods %d %d %d %d tex %d %d %d state %08x %08x %08x grid %d\n", r.mEdgeLods[0],
                     r.mEdgeLods[1], r.mEdgeLods[2], r.mEdgeLods[3], r.mTextures[0], r.mTextures[1], r.mTextures[2],
@@ -1008,7 +1529,8 @@ void cPCGraphicsMan::traceFrame() const
             const sGfxRecord& r = mList.mRecords[d.mRecord];
             HostLog("gfx", " %3d key %08x st %08x %08x %08x %08x view %d %s rid %08x view3d %d clip %d", i,
                     GfxPs2SortKey(w), w[0], w[1], w[2], w[3], d.mSortView,
-                    r.mKind == kGfxRecordModel ? "model" : "patch", r.mId, r.mView, r.mClip);
+                    r.mKind == kGfxRecordModel ? "model" : (r.mKind == kGfxRecordMesh ? "mesh" : "patch"), r.mId,
+                    r.mView, r.mClip);
             continue;
         }
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
@@ -1049,6 +1571,7 @@ void cPCGraphicsMan::DrawFrame()
     mBackend->EndFrame(mList);
     if (cPCBezierMan::Active())
         cPCBezierMan::Active()->EndFrame();     // the grids unresolved during the frame: no record points at them now
+    cPCModelCache::Get().EndFrame();            // likewise the meshes and colours
     GfxDrawListReset(&mList);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;
