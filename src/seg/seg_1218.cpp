@@ -5800,30 +5800,6 @@ bool cComputer::checkForRail()
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_checkForTargets);
 #ifdef SKIP_ASM
-struct sV4_BD10
-{
-    float x, y, z, w;
-} __attribute__((aligned(16)));
-
-struct sRec_BD10
-{
-    int active;
-    int pad4;
-    float dist;
-    float angle;
-    char pad10[0x24 - 0x10];
-};
-
-// The object at cComputer+0x18 (On Tour reads the same fields through its first member).
-struct sRiderT_BD10
-{
-    sRec_BD10 targets[6];       // 0x000
-    char padD8[0x1B0 - 0xD8];
-    sV4_BD10 fwd;               // 0x1B0
-    char pad1C0[0x4C8 - 0x1C0];
-    float pathDist;             // 0x4C8
-};
-
 extern "C" int cComputer_checkForAttack(char* self, int i);
 extern "C" float fCos(float);
 extern "C" float func_0031C228(float);
@@ -5855,13 +5831,14 @@ static inline float Atan2_BD10(float y, float x)
     return r;
 }
 
-static inline sV4_BD10 Fwd_BD10(sRiderT_BD10* o) { return o->fwd; }
+/** The rider's facing: its matrix's front row (getFront). */
+static inline t4Vector Fwd_BD10(cRider* o) { return o->mMatrix.row[1]; }
 
 
 /**
  * Keeps or picks the rider this computer rider deals with (mTargetID) and says whether to attack it.
  *
- * Drops the target when it is over 1050 away or the rider has wandered over 600 from its path (+0x4C8). With
+ * Drops the target when it is over 1050 away or the rider has wandered over 600 from its path (PathDistXY). With
  * no target, within 540 of the path and on every 12th tick, it scores each active rider within 700 by its
  * distance times (|cos| + 1) of its bearing off the rider's facing for the rival (checkForAttack()), or times
  * (1 - cos) for the others, and takes the lowest.
@@ -5875,26 +5852,26 @@ bool cComputer::checkForTargets(int* isAttack)
     const float kAIMaxTargetDist = 700.0f;
     const float kAIMaxPathWanderDist = 600.0f;
     if (mTargetID >= 0) {
-        if (((sRiderT_BD10*)static_cast<cRider*>(this))->targets[mTargetID].dist > kAIMaxTargetDist * 1.5f
-            || ((sRiderT_BD10*)static_cast<cRider*>(this))->pathDist > kAIMaxPathWanderDist)
+        if (static_cast<cRider*>(this)->mRelations[mTargetID].mDistance > kAIMaxTargetDist * 1.5f
+            || static_cast<cRider*>(this)->PathDistXY > kAIMaxPathWanderDist)
             mTargetID = kNoTarget;
     }
-    if (mTargetID < 0 && ((sRiderT_BD10*)static_cast<cRider*>(this))->pathDist < kAIMaxPathWanderDist * 0.9f
+    if (mTargetID < 0 && static_cast<cRider*>(this)->PathDistXY < kAIMaxPathWanderDist * 0.9f
         && AITick() % 12 == 0) {
         float bestScore = 10000000000.0f;
         float aScore;
         int shouldAttack;
         int i;
         for (i = 0; i < 6; i++) {
-            if (((sRiderT_BD10*)static_cast<cRider*>(this))->targets[i].active == 0)
+            if (static_cast<cRider*>(this)->mRelations[i].mValid == 0)
                 continue;
-            aScore = ((sRiderT_BD10*)static_cast<cRider*>(this))->targets[i].dist;
+            aScore = static_cast<cRider*>(this)->mRelations[i].mDistance;
             if (aScore > kAIMaxTargetDist)
                 continue;
             shouldAttack = cComputer_checkForAttack(((char*)this), i);
-            float del = ((sRiderT_BD10*)static_cast<cRider*>(this))->targets[i].angle -
-                        Atan2_BD10(Fwd_BD10((sRiderT_BD10*)static_cast<cRider*>(this)).y,
-                                   Fwd_BD10((sRiderT_BD10*)static_cast<cRider*>(this)).x);
+            float del = static_cast<cRider*>(this)->mRelations[i].mAngle -
+                        Atan2_BD10(Fwd_BD10(static_cast<cRider*>(this)).y,
+                                   Fwd_BD10(static_cast<cRider*>(this)).x);
             float cosDelta = fCos(del - Floor_BD10(del * 0.15915493667125702f + 0.5f) * 6.2831854820251465f);
             if (shouldAttack)
                 aScore *= AbsF(cosDelta) + 1.0f;
