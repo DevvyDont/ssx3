@@ -104,7 +104,7 @@ extern "C" void cFEStateMemCard_callbackConfirmFormat(void)
     unsigned short buf[800];
     sLocalK186C98 loc;
     void* mp = cSSXApp_getMCManager(SSXApp);
-    cMCOverlayManager_getDeviceNumberString(mp, &loc, *(int*)((char*)mp + 0x428));
+    cMCOverlayManager_getDeviceNumberString(mp, &loc, ((cMCOverlayManager*)mp)->mSelectedDevice);
     cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);

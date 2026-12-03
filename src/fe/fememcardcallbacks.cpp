@@ -1434,7 +1434,7 @@ static inline void notifyK1D8700(char* vself, char* mp)
 {
     cFEMemCard* self = (cFEMemCard*)vself;
     if (self->mAutoLoadOn == 1) {
-        *(int*)(mp + 0x440) = self->mAutoLoadOn;
+        ((cMCOverlayManager*)mp)->mCurrDeviceStateAck = self->mAutoLoadOn;
         self->exit();
     }
 }
