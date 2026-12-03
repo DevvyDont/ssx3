@@ -26,8 +26,11 @@ static const sSettingDef kDefs[] = {
                                   "rest)"},
     {"display", "widescreen", "1", "1: races fill a wide picture with a wider view (Hor+); 0: 4:3, pillarboxed"},
     {"display", "hud", "anchor", "the race HUD over a wide picture: anchor = its corner elements at the picture's "
-                                 "corners, 43 = its 4:3 layout centred, stretch = stretched across (as PCSX2's "
+                                 "corners (any other overlay up, such as a pause menu or the results, stretches the "
+                                 "2D), 43 = its 4:3 layout centred, stretch = stretched across (as PCSX2's "
                                  "widescreen patches)"},
+    {"display", "fe", "stretch", "the menus and loading screens over a wide picture: stretch = across the picture, "
+                                 "43 = 4:3 in the middle (movies always play 4:3)"},
     {"display", "vsync", "1", "1: wait for the display's refresh (the game paces itself at 59.94 Hz either way)"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8"},
     {"quality", "anisotropy", "16", "1: the PS2's own mip selection (TEX1 K / L); 2 to 16: anisotropic filtering"},

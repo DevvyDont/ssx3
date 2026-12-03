@@ -575,6 +575,8 @@ private:
     int mWantSamples, mAniso, mVsync, mShadowScale, mRenderScale, mWidescreen;
     enum { kHudCentre = 0, kHudAnchor = 1, kHudStretch = 2 };
     int mHud;                                   ///< the hud setting: 43, anchor, stretch
+    int mFeStretch;                             ///< round S9: the fe setting: 1 stretch, 0 43
+    int mStretch2D;                             ///< this frame's 2D layers go across the picture (layout)
     float mAspect;                              ///< the setting: the picture's aspect, or 0 (the window's)
     float mPictureAspect;                       ///< this frame's picture aspect
     int mInitWidth, mInitHeight;                ///< the window's size before it opens (and with no window)
@@ -696,6 +698,7 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mSamples = 1;
     mWantSamples = 1, mAniso = 1, mVsync = 1, mShadowScale = 1, mRenderScale = 1, mWidescreen = 0;
     mHud = kHudCentre;
+    mFeStretch = 0, mStretch2D = 0;
     mAspect = 0.0f;
     mPictureAspect = 4.0f / 3.0f;
     mInitWidth = kGfxScreenWidth, mInitHeight = kGfxScreenHeight;
@@ -1237,6 +1240,7 @@ void cGfxD3D11Backend::readSettings()
     mWidescreen = PlatSettingInt("widescreen", 1) != 0;
     const char* hud = PlatSetting("hud");
     mHud = !strcmp(hud, "stretch") ? kHudStretch : (!strcmp(hud, "43") ? kHudCentre : kHudAnchor);
+    mFeStretch = strcmp(PlatSetting("fe"), "43") != 0;
     mVsync = PlatSettingInt("vsync", 1) != 0;
     mWantSamples = PlatSettingInt("msaa", 4);
     mWantSamples = mWantSamples >= 8 ? 8 : (mWantSamples >= 4 ? 4 : (mWantSamples >= 2 ? 2 : 1));
@@ -1259,6 +1263,9 @@ void cGfxD3D11Backend::readSettings()
  * list's 640 x 448 clip space is drawn in. A frame the front end projected wide (sGfxDrawList::mWide: a race, Hor+)
  * spreads its 3D layers over the whole picture and centres its 2D layers' 4:3 (or stretches them: hud=stretch); any
  * other frame (the FE, movies) is 4:3 in the middle, pillarboxed. The front end learns the aspect for the next frame.
+ * Round S9 (sGfxDrawList::mOverlayState): a race frame with an overlay other than the HUD up (pause, results,
+ * record times, popups) stretches its 2D layers whatever the hud setting; with fe=stretch, a frame that is not a
+ * race and plays no movie (the menus, loading screens) is stretched across the picture whole.
  */
 void cGfxD3D11Backend::layout(const sGfxDrawList& list)
 {
@@ -1300,16 +1307,19 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
                      fh / (float)kGfxScreenHeight, (float)ox, 0.0f};
     sSpace full = {kGfxScreenWidth * 0.5f, kGfxScreenHeight * 0.5f, fw / (float)kGfxScreenWidth,
                    fh / (float)kGfxScreenHeight, 0.0f, 0.0f};
-    mScene = list.mWide ? full : centre;
+    int stretchFe = !list.mWide && mFeStretch && list.mOverlayState != kGfxOverlayStateMovie;
+    int wide = list.mWide || stretchFe;
+    mScene = wide ? full : centre;
     mOverlay = centre;
     mOverlayLeft = centre, mOverlayRight = centre;
     if (list.mWide) {
         mOverlayLeft.mX = 0.0f;
         mOverlayRight.mX = (float)(fw - w43);
     }
-    mActive[0] = list.mWide ? 0 : ox;
+    mStretch2D = stretchFe || (list.mWide && list.mOverlayState == kGfxOverlayStateOther);
+    mActive[0] = wide ? 0 : ox;
     mActive[1] = 0;
-    mActive[2] = list.mWide ? fw : w43;
+    mActive[2] = wide ? fw : w43;
     mActive[3] = fh;
     GfxSetDisplayAspect(aspect);
 }
@@ -2567,7 +2577,7 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         bindKind(kBoundTriangles);
         if (draw.mOverlay == kGfxOverlayNone)
             setSpace(mScene, mFrameW, mFrameH, sceneLod);
-        else if (draw.mOverlay == kGfxOverlayFull || mHud == kHudStretch)
+        else if (draw.mOverlay == kGfxOverlayFull || mHud == kHudStretch || mStretch2D)
             setSpace(mScene, mFrameW, mFrameH, 0.0f);
         else if (mHud == kHudAnchor && draw.mOverlay == kGfxOverlayLeft)
             setSpace(mOverlayLeft, mFrameW, mFrameH, 0.0f);

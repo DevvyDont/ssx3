@@ -271,7 +271,18 @@ struct sGfxDrawList {
      * only), so the 3D layers span the whole picture and the 2D ones (mOverlay) keep a 4:3 area; 0: all 4:3.
      */
     int mWide;
+    /** Round S9: eGfxOverlayState, the 2D the game has up this frame (overlaystate.cpp; the back end's layout). */
+    int mOverlayState;
 };
+
+/** sGfxDrawList::mOverlayState. */
+enum eGfxOverlayState {
+    kGfxOverlayStateHud = 0,    ///< the race HUD alone, or no game UI: the hud setting places the 2D layers
+    kGfxOverlayStateOther = 1,  ///< another overlay is up (pause, results, record times, popups): stretched
+    kGfxOverlayStateMovie = 2   ///< a movie plays (cMoviePlayer::m_isPlaying): 4:3 in the middle
+};
+/** The game's 2D state now (eGfxOverlayState); @p log: list the UI states to the log. */
+int GfxOverlayState(int log);
 
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record

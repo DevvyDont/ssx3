@@ -2189,6 +2189,7 @@ void cPCGraphicsMan::DrawFrame()
     queueShadows();                             // the rider shadows' targets and terrain projectors (shadows.cpp)
     queuePasses();                              // the full-screen passes at the layer splits (fullscreen.cpp)
     mList.mWide = mHorPlus != 1.0f;             // round S8: projected Hor+ (nullgraphicsman.h)
+    mList.mOverlayState = GfxOverlayState(mFxLog > 0 && mList.mFrame % mFxLog == 0);  // round S9 (overlaystate.cpp)
     if (mList.mFrame == mTraceFrame)
         traceFrame();
     if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)
