@@ -182,10 +182,24 @@ cLensFxMan* cLensFxMan_construct()
     return new (mem) cNullLensFxMan;
 }
 
-/** sampleZBuffer (PS2: the halo's depth samples read back from the GS): fully visible; 1 like the PS2's. */
+static tGfxZSampleHook sZSampleHook;
+static void* sZSampleHookCtx;
+
+void GfxSetZSampleHook(tGfxZSampleHook hook, void* ctx)
+{
+    sZSampleHook = hook;
+    sZSampleHookCtx = ctx;
+}
+
+/**
+ * sampleZBuffer (PS2: the halo's depth samples read back from the GS): the PC renderer's depth test when it has one
+ * (GfxSetZSampleHook), else fully visible and 1 like the PS2's.
+ */
 int cNullLensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
 {
     GFX_SLOT("cLensFxMan::sampleZBuffer", "%p", (void*)halo);
+    if (sZSampleHook)
+        return sZSampleHook(sZSampleHookCtx, halo, visibility);
     *visibility = 1.0f;
     return 1;
 }

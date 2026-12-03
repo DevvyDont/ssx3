@@ -18,6 +18,8 @@ void GfxDrawListReset(sGfxDrawList* list)
     list->mNumDraws = 0;
     list->mNumRecords = 0;
     list->mNumViews = 0;
+    list->mNumPasses = 0;
+    list->mNumZSamples = 0;
 }
 
 void GfxDrawListFree(sGfxDrawList* list)
@@ -26,6 +28,11 @@ void GfxDrawListFree(sGfxDrawList* list)
     free(list->mDraws);
     free(list->mRecords);
     free(list->mViews);
+    free(list->mPasses);
+    free(list->mZSamples);
+    list->mPasses = 0;
+    list->mZSamples = 0;
+    list->mMaxPasses = list->mMaxZSamples = 0;
     list->mVertices = 0;
     list->mDraws = 0;
     list->mRecords = 0;
@@ -76,6 +83,8 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mFirstVertex = list->mNumVertices;
     d->mNumVertices = numVertices;
     d->mRecord = -1;
+    d->mPass = -1;
+    d->mTarget = -1;
     memcpy(d->mSortState, sortState, sizeof d->mSortState);
     d->mSortView = sortView;
     sGfxVertex* v = list->mVertices + list->mNumVertices;
@@ -95,6 +104,102 @@ sGfxRecord* GfxDrawListAddRecord(sGfxDrawList* list, const sGfxRenderState& stat
     sGfxRecord* r = &list->mRecords[list->mNumRecords++];
     memset(r, 0, sizeof *r);
     return r;
+}
+
+sGfxPass* GfxDrawListInsertPass(sGfxDrawList* list, const sGfxPass& pass, int before)
+{
+    if (!Grow((void**)&list->mPasses, &list->mMaxPasses, list->mNumPasses + 1, 8, sizeof(sGfxPass)))
+        return 0;
+    static const unsigned int kNoWords[5] = {0, 0, 0, 0, 0};
+    sGfxRenderState st;
+    memset(&st, 0, sizeof st);
+    if (!GfxDrawListAdd(list, st, 0, kNoWords, -1))
+        return 0;
+    sGfxDraw d = list->mDraws[list->mNumDraws - 1];
+    d.mPass = list->mNumPasses;
+    if (before < 0 || before > list->mNumDraws - 1)
+        before = list->mNumDraws - 1;
+    memmove(&list->mDraws[before + 1], &list->mDraws[before],
+            sizeof(sGfxDraw) * (size_t)(list->mNumDraws - 1 - before));
+    list->mDraws[before] = d;
+    sGfxPass* p = &list->mPasses[list->mNumPasses++];
+    *p = pass;
+    return p;
+}
+
+void GfxDrawListMoveToFront(sGfxDrawList* list, int first)
+{
+    int n = list->mNumDraws, m = n - first;
+    if (first <= 0 || m <= 0)
+        return;
+    sGfxDraw* t = (sGfxDraw*)malloc(sizeof(sGfxDraw) * (size_t)m);
+    if (!t)
+        return;
+    memcpy(t, list->mDraws + first, sizeof(sGfxDraw) * (size_t)m);
+    memmove(list->mDraws + m, list->mDraws, sizeof(sGfxDraw) * (size_t)first);
+    memcpy(list->mDraws, t, sizeof(sGfxDraw) * (size_t)m);
+    free(t);
+}
+
+void GfxDrawListPlaceAfter(sGfxDrawList* list, int first, const int* after)
+{
+    int n = list->mNumDraws, m = n - first;
+    if (m <= 0)
+        return;
+    sGfxDraw* t = (sGfxDraw*)malloc(sizeof(sGfxDraw) * (size_t)n);
+    if (!t)
+        return;
+    int out = 0, k = 0;
+    for (int d = 0; d < first; d++) {
+        t[out++] = list->mDraws[d];
+        for (; k < m && after[k] == d; k++)
+            t[out++] = list->mDraws[first + k];
+    }
+    for (; k < m; k++)
+        t[out++] = list->mDraws[first + k];
+    memcpy(list->mDraws, t, sizeof(sGfxDraw) * (size_t)n);
+    free(t);
+}
+
+void cGfxBackend::CreateTarget(int id, int width, int height)
+{
+    unsigned char* zero = (unsigned char*)calloc((size_t)width * height, 4);
+    if (zero)
+        CreateTexture(id, width, height, zero, 1, 0.0f);
+    free(zero);
+}
+
+void cGfxTeeBackend::CreateTarget(int id, int width, int height)
+{
+    mFirst->CreateTarget(id, width, height);
+    mSecond->CreateTarget(id, width, height);
+}
+
+int GfxDrawListAddZSample(sGfxDrawList* list, const sGfxZSample& sample)
+{
+    if (!Grow((void**)&list->mZSamples, &list->mMaxZSamples, list->mNumZSamples + 1, 64, sizeof(sGfxZSample)))
+        return 0;
+    list->mZSamples[list->mNumZSamples++] = sample;
+    return 1;
+}
+
+int GfxFxEnabled(int kind)
+{
+    static int sMask = -1;
+    if (sMask < 0) {
+        const char* e = GfxGetEnv("SSX3_GFX_FX");
+        if (!e || !strcmp(e, "1")) {
+            sMask = kGfxFxFog | kGfxFxGlow | kGfxFxTint | kGfxFxLens | kGfxFxShadow;
+        } else {
+            sMask = 0;
+            sMask |= strstr(e, "fog") ? kGfxFxFog : 0;
+            sMask |= strstr(e, "glow") ? kGfxFxGlow : 0;
+            sMask |= strstr(e, "tint") ? kGfxFxTint : 0;
+            sMask |= strstr(e, "lens") ? kGfxFxLens : 0;
+            sMask |= strstr(e, "shadow") ? kGfxFxShadow : 0;
+        }
+    }
+    return (sMask & kind) != 0;
 }
 
 int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4])
@@ -485,6 +590,11 @@ void cGfxTeeBackend::Draw(const sGfxDrawList& list)
 {
     mFirst->Draw(list);
     mSecond->Draw(list);
+}
+
+int cGfxTeeBackend::ZSampleResult(const void* key, int* visible, int* total)
+{
+    return mFirst->ZSampleResult(key, visible, total);
 }
 
 void cGfxTeeBackend::EndFrame(const sGfxDrawList& list)

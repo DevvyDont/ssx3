@@ -83,7 +83,8 @@ struct sCharBatch {
     const short* mUvbn;             ///< V4-16 x n: u, v (4.12), boneAddr, nrmAddr
     const short* mNormals;          ///< V3-16 x n: 1.15
     const float* mPos;              ///< V3-32 x n
-    int mNumUvbn, mNumNormals, mNumPos;
+    const unsigned int* mShadow;    ///< shadow batches: V4-32 x n right after the header: x, y, z, boneAddr
+    int mNumUvbn, mNumNormals, mNumPos, mNumShadow;
 };
 
 /** What the converter collects for one chunk while its chains run. */
@@ -91,6 +92,7 @@ struct sChunkBuild {
     sGrow<sGfxCharVertex>* mVertices;
     sGrow<unsigned short> mDraw;    ///< relative to the chunk's first vertex
     sGrow<unsigned short> mEnv;
+    sGrow<unsigned short> mShadow;  ///< the shadow batches' triangles, relative to the chunk's first vertex
     int mFirstVertex;
     const unsigned char* mList;     ///< the current sub-mesh's matrix list (count, ids), or 0
     sGfxCharMesh* mMesh;
@@ -187,6 +189,8 @@ struct sCharVif {
             b.mNormals = (const short*)data, b.mNumNormals = full;
         } else if (vn == 2 && vl == 0) {
             b.mPos = (const float*)data, b.mNumPos = full;
+        } else if (vn == 3 && vl == 0 && b.mHeader && (int)(imm & 0x3FF) == b.mHeaderQw) {
+            b.mShadow = (const unsigned int*)data, b.mNumShadow = full;
         }
         return words;
     }
@@ -211,6 +215,7 @@ struct sCharVif {
             break;
         case 0x20:
             mBuild->mMesh->mShadowBatches++;
+            shadow();
             d.mFirst = -1;
             break;
         default:
@@ -299,6 +304,68 @@ struct sCharVif {
             k0 += len;
         }
         d.mCount = mBuild->mDraw.mCount - d.mFirst;
+    }
+
+    /**
+     * Converts the pending batch of the current buffer as a shadow batch (MSCAL 0x20, program 0xCB8: VU1.md §6): its
+     * V4-32 vertices (position, boneAddr in w) and the header's strips (cut as draw's) into the shadow list.
+     */
+    void shadow()
+    {
+        sCharBatch& b = mPending[mParity];
+        sGfxCharMesh* mesh = mBuild->mMesh;
+        if (!b.mHeader || !b.mShadow || b.mHeaderQw < 2)
+            return;
+        int strips = (int)b.mHeader[4], n = (int)b.mHeader[7];
+        int sum = 0;
+        for (int s = 0; s < strips && s < b.mHeaderQw - 2; s++)
+            sum += (int)b.mHeader[4 * (2 + s)];
+        const unsigned char* list = mBuild->mList;
+        int listCount = list ? (int)Rd32(list, 0) : 0;
+        const unsigned char* ids = list ? RdPtr(list, 4) : 0;
+        int base = mBuild->mVertices->mCount - mBuild->mFirstVertex;
+        if (n <= 0 || n > kMaxBatchVertices || n != b.mNumShadow || strips != b.mHeaderQw - 2 || sum != n ||
+            base + n > 0x10000) {
+            mesh->mBadBatches++;
+            return;
+        }
+        for (int i = 0; i < n; i++) {
+            int boneAddr = (int)b.mShadow[4 * i + 3];
+            if (boneAddr < 0x11 || (boneAddr - 0x11) % 4 || (boneAddr - 0x11) / 4 >= listCount) {
+                mesh->mBadBatches++;
+                return;
+            }
+        }
+        sGfxCharVertex* v = mBuild->mVertices->add(n);
+        if (!v)
+            return;
+        for (int i = 0; i < n; i++) {
+            memset(&v[i], 0, sizeof v[i]);
+            memcpy(&v[i].mX, b.mShadow + 4 * i, 3 * sizeof(float));
+            v[i].mBone = v[i].mNormalBone = (unsigned short)Rd32(ids, 4 * (((int)b.mShadow[4 * i + 3] - 0x11) / 4));
+            if (v[i].mBone + 1 > mesh->mMaxPalette)
+                mesh->mMaxPalette = v[i].mBone + 1;
+        }
+        const float* pos = (const float*)b.mShadow;
+        for (int s = 0, k0 = 0; s < strips; s++) {
+            int len = (int)b.mHeader[4 * (2 + s)];
+            for (int j = 2; j < len; j++) {
+                int a = k0 + j - 2, c1 = k0 + j - 1, c = k0 + j;
+                if (j & 1) {
+                    int t = a;
+                    a = c1, c1 = t;
+                }
+                if (!memcmp(pos + 4 * a, pos + 4 * c1, 12) || !memcmp(pos + 4 * c1, pos + 4 * c, 12) ||
+                    !memcmp(pos + 4 * a, pos + 4 * c, 12))
+                    continue;
+                unsigned short* ix = mBuild->mShadow.add(3);
+                if (!ix)
+                    return;
+                ix[0] = (unsigned short)(base + a), ix[1] = (unsigned short)(base + c1);
+                ix[2] = (unsigned short)(base + c);
+            }
+            k0 += len;
+        }
     }
 
     /** The batch's arrays add up: n vertices each, the strip lengths summing to n, the GIF NLOOP = n. */
@@ -428,6 +495,11 @@ int GfxCharMeshBuild(const tMdfModelHeader* header, const char* data, sGfxCharMe
         unsigned short* e = indices.add(build.mEnv.mCount);
         if (e && build.mEnv.mCount)
             memcpy(e, build.mEnv.mData, sizeof(unsigned short) * build.mEnv.mCount);
+        out.mFirstShadowIndex = indices.mCount;
+        out.mNumShadowIndices = build.mShadow.mCount;
+        unsigned short* sh = indices.add(build.mShadow.mCount);
+        if (sh && build.mShadow.mCount)
+            memcpy(sh, build.mShadow.mData, sizeof(unsigned short) * build.mShadow.mCount);
     }
     mesh->mNumVertices = vertices.mCount;
     mesh->mVertices = vertices.release();
@@ -526,13 +598,15 @@ void cPCCharCache::Resolved(const tMdfModelHeader* header, const char* data)
     }
     if (sState) {
         const sGfxCharMesh& m = e->mMesh;
-        int tris = 0, env = 0;
-        for (int c = 0; c < m.mNumChunks; c++)
+        int tris = 0, env = 0, shd = 0;
+        for (int c = 0; c < m.mNumChunks; c++) {
             tris += m.mChunks[c].mNumIndices / 3, env += m.mChunks[c].mNumEnvIndices / 3;
-        fprintf(sLog, "part %.16s size %u chunks %d verts %d tris %d envtris %d batches %d env %d shadow %d morph %d"
-                " bad %d badchains %d maxpal %d\n", m.mName, Rd32(header, 0x14), m.mNumChunks, m.mNumVertices, tris,
-                env, m.mBatches, m.mEnvBatches, m.mShadowBatches, m.mMorphBatches, m.mBadBatches, m.mBadChains,
-                m.mMaxPalette);
+            shd += m.mChunks[c].mNumShadowIndices / 3;
+        }
+        fprintf(sLog, "part %.16s size %u chunks %d verts %d tris %d envtris %d shadowtris %d batches %d env %d"
+                " shadow %d morph %d bad %d badchains %d maxpal %d\n", m.mName, Rd32(header, 0x14), m.mNumChunks,
+                m.mNumVertices, tris, env, shd, m.mBatches, m.mEnvBatches, m.mShadowBatches, m.mMorphBatches,
+                m.mBadBatches, m.mBadChains, m.mMaxPalette);
         fflush(sLog);
     }
 }

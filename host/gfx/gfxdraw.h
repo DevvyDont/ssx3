@@ -91,6 +91,8 @@ struct sGfxDraw {
     int mFirstVertex;
     int mNumVertices;
     int mRecord;                ///< -1: immediate triangles; else the index of its sGfxRecord in the list
+    int mPass;                  ///< -1; else a full-screen pass (round S7): the index of its sGfxPass in the list
+    int mTarget;                ///< -1: the frame; else the render target (texture id) it draws into (S7: shadows)
     // the front end's bookkeeping (back ends ignore it): what cPS2DeferManager buckets and sorts the draw by
     unsigned int mSortState[5]; ///< the game's sDrawState words (scissor index in word 2's low 5 bits; textures)
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
@@ -183,6 +185,50 @@ struct sGfxRecord {
 };
 
 /**
+ * The full-screen passes cPS2DeferManager_buildDmaChains runs between the sorted buckets (round S7; RENDERER3D.md "S7
+ * results"): depth fog after draw layers 0-5; then the depth samples the lens flares read (the PS2's phase-2
+ * callback), the light glow and the screen tint after layers 6-8. Each works on one view's rectangle of the frame in
+ * GS units (0x80 = 1.0), integer steps floored as the GS's.
+ */
+enum eGfxPassKind {
+    kGfxPassDepthFog = 1,       ///< func_0036B158: C = ((C - fog) * table[Z >> 8] >> 7) + fog where GS Z < 0xFFFF
+    kGfxPassZSamples = 2,       ///< the frame's sGfxZSample requests read the depth here (cLensFxMan_SampleLens)
+    kGfxPassLightGlow = 3,      ///< queueLightGlowPass: downsample, grey subtract, blur and add at four levels
+    kGfxPassScreenTint = 4      ///< func_003905E8: C = C * colour >> 7, then + fill
+};
+
+/** One full-screen pass (see eGfxPassKind). */
+struct sGfxPass {
+    int mKind;                  ///< eGfxPassKind
+    int mRect[4];               ///< the view's scissor: x, y, w, h (GS pixels; the PS2 draws w / 32 strips of 32)
+    // depth fog (func_0036A428's table)
+    int mFogColour[3];          ///< R, G, B (0..255)
+    unsigned char mFogAlpha[256];   ///< per GS Z >> 8: 0 = all fog .. 0x80 = none
+    // screen tint
+    int mTintColour[3];         ///< the MODULATE colour (0x80 = 1.0)
+    int mTintFill[3];           ///< then added (all 0: no second pass)
+    // light glow (all GS units, 0x80 = 1.0)
+    int mGlowSize;              ///< the capture buffer: mGlowSize texels square (1 << cLightGlow_m_PS2CaptureSize)
+    int mGlowSrcScale;          ///< the downsample's colour (FrameSrcScale)
+    int mGlowMinGrey;           ///< subtracted (MinIntensity) ...
+    int mGlowMod;               ///< ... then scaled (cLightGlow_m_PS2ModIntensity)
+    int mGlowCopy;              ///< each blur level's colour, a quarter per tap (CopyIntensity)
+    int mGlowDstScale;          ///< the frame's scale under each add (FrameDstScale)
+    int mGlowAlpha[4];          ///< the four levels' add strengths (0: not added)
+    float mGlowJitter;          ///< the blur taps' offset, texels of the level read (cLightGlow_m_PS2JitterTex)
+};
+
+/**
+ * A depth read the lens flares asked for (cPS2LensFxMan::sampleZBuffer): count the pixels of mRect whose GS Z is at
+ * most mZ. A back end answers through cGfxBackend::ZSampleResult a frame or more later.
+ */
+struct sGfxZSample {
+    const void* mKey;           ///< the halo
+    int mRect[4];               ///< x, y, w, h: the sample rectangle (cHalo::mZSRect cut to cHalo::mZRect)
+    unsigned int mZ;            ///< the halo's GS depth (24-bit; visible where the Z buffer is <= this)
+};
+
+/**
  * One frame: what the back end draws, cleared to mClear first (frame buffer RGB, alpha 0x80; Z to far), then shown
  * through mPresent: the PS2's display copy (cPS2GraphicsMan::flipDisplayBuffers, a MODULATE sprite of the draw buffer
  * into the display buffer) gives each displayed channel min(255, (C * mPresent[i]) >> 7). A D3D11 back end applies it
@@ -201,6 +247,12 @@ struct sGfxDrawList {
     sGfxView* mViews;           ///< the 3D views the records refer to
     int mNumViews;
     int mMaxViews;
+    sGfxPass* mPasses;          ///< the full-screen passes the draws with mPass >= 0 refer to
+    int mNumPasses;
+    int mMaxPasses;
+    sGfxZSample* mZSamples;     ///< the depth reads of the kGfxPassZSamples pass
+    int mNumZSamples;
+    int mMaxZSamples;
     unsigned char mClear[4];    ///< R, G, B, A
     unsigned char mPresent[3];  ///< the display copy's R, G, B multiplier, GS units (128 = 1.0; up to 255)
     int mFrame;                 ///< frames ended before this one
@@ -232,6 +284,31 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
  */
 sGfxRecord* GfxDrawListAddRecord(sGfxDrawList* list, const sGfxRenderState& state, const unsigned int* sortState,
                                  int sortView);
+
+/**
+ * Inserts a draw of full-screen pass @p pass before draw @p before (the draws are sorted already). @return the pass's
+ * copy in the list, or 0 when out of memory
+ */
+sGfxPass* GfxDrawListInsertPass(sGfxDrawList* list, const sGfxPass& pass, int before);
+
+/** Appends a depth read (sGfxZSample). @return 0 when out of memory */
+int GfxDrawListAddZSample(sGfxDrawList* list, const sGfxZSample& sample);
+
+/** Moves draws [@p first, end) to the front of the list, both runs keeping their order (the list is sorted). */
+void GfxDrawListMoveToFront(sGfxDrawList* list, int first);
+
+/**
+ * Moves draws [@p first, end) into the sorted list: draw first + k goes right after draw @p after[k] (< first,
+ * non-decreasing in k), after any earlier ones placed there.
+ */
+void GfxDrawListPlaceAfter(sGfxDrawList* list, int first, const int* after);
+
+/**
+ * SSX3_GFX_FX: which full-screen passes run (read once): unset or 1 all, 0 none, else a list of "fog", "glow",
+ * "tint", "lens" (the depth reads), "shadow" (the rider shadows), e.g. SSX3_GFX_FX=fog,tint.
+ */
+int GfxFxEnabled(int kind);
+enum { kGfxFxFog = 1, kGfxFxGlow = 2, kGfxFxTint = 4, kGfxFxLens = 8, kGfxFxShadow = 16 };
 
 /** The frame's index of 3D view @p clip (equal matrices share one), or -1 when out of memory. */
 int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4]);
@@ -326,6 +403,20 @@ public:
     virtual void BeginFrame(const sGfxDrawList& list) = 0;
     virtual void Draw(const sGfxDrawList& list) = 0;
     virtual void EndFrame(const sGfxDrawList& list) = 0;
+    /**
+     * The newest answer for depth read @p key (sGfxZSample::mKey): @p *visible pixels passed of @p *total read.
+     * @return 1, or 0 when none has come back yet
+     */
+    virtual int ZSampleResult(const void* key, int* visible, int* total)
+    {
+        (void)key, (void)visible, (void)total;
+        return 0;
+    }
+    /**
+     * Texture @p id becomes a @p width x @p height render target (cleared to 0) that draws with sGfxDraw::mTarget ==
+     * @p id draw into and others sample like any texture (round S7: the rider shadows). By default a blank texture.
+     */
+    virtual void CreateTarget(int id, int width, int height);
 };
 
 /**
@@ -342,6 +433,8 @@ public:
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);
     virtual void EndFrame(const sGfxDrawList& list);
+    virtual int ZSampleResult(const void* key, int* visible, int* total);
+    virtual void CreateTarget(int id, int width, int height);
 
 private:
     cGfxBackend* mFirst;

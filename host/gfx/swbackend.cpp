@@ -16,6 +16,8 @@ cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
     mStencil = 0;
     mActive = 0;
     mDumped = 0;
+    memset(mZResults, 0, sizeof mZResults);
+    mZNext = 0;
     mDir = getenv(dirVariable);
     if (mDir && !*mDir)
         mDir = 0;
@@ -92,6 +94,14 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
         return;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
+        if (draw.mPass >= 0) {
+            runPass(list, list.mPasses[draw.mPass]);
+            continue;
+        }
+        if (draw.mTarget >= 0) {
+            drawTarget(list, draw);
+            continue;
+        }
         if (draw.mRecord >= 0) {
             const sGfxRecord& rec = list.mRecords[draw.mRecord];
             if (rec.mKind == kGfxRecordPatch && rec.mGrid && GfxTerrainEnabled())

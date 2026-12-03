@@ -240,11 +240,27 @@ cPCGraphicsMan::cPCGraphicsMan()
     if (mFrameEvery < 1)
         mFrameEvery = 1;
     GfxSetPatchHook(PatchHook, this);
+    memset(mFxViews, 0, sizeof mFxViews);
+    mFxNumViews = 0;
+    const char* fxLog = GfxGetEnv("SSX3_FX_LOG");
+    mFxLog = 0;
+    for (const char* c = fxLog; c && *c >= '0' && *c <= '9'; c++)
+        mFxLog = mFxLog * 10 + (*c - '0');
+    GfxSetZSampleHook(ZSampleHook, this);
+    mNumTargets = mNumShadowBatches = mNumProjectors = 0;
+    mShadowOpen = -1;
+    mShadowVerts = new sGfxVertex[kMaxShadowVerts];
+    mNumShadowVerts = 0;
+    memset(&mShadowProj, 0, sizeof mShadowProj);
+    memset(&mShadowScale, 0, sizeof mShadowScale);
+    memset(&mShadowTrans, 0, sizeof mShadowTrans);
 }
 
 cPCGraphicsMan::~cPCGraphicsMan()
 {
     GfxSetPatchHook(0, 0);
+    GfxSetZSampleHook(0, 0);
+    delete[] mShadowVerts;
     delete mBackend;
     GfxDrawListFree(&mList);
 }
@@ -370,6 +386,9 @@ void cPCGraphicsMan::RemoveTexture(int texId)
 {
     if (validTexture(texId))
         mBackend->DestroyTexture(texId);
+    for (int k = 0; k < mNumTargets; k++)
+        if (mTargets[k].mTexture == texId)
+            mTargets[k] = mTargets[--mNumTargets];     // a rider's shadow texture (~cPlayerShadow)
     cNullGraphicsMan::RemoveTexture(texId);
 }
 
@@ -2015,6 +2034,12 @@ void cPCGraphicsMan::traceFrame() const
         const sGfxDraw& d = mList.mDraws[i];
         const sGfxRenderState& s = d.mState;
         const unsigned int* w = d.mSortState;
+        if (d.mPass >= 0) {
+            const sGfxPass& p = mList.mPasses[d.mPass];
+            HostLog("gfx", " %3d pass %d rect %d,%d %dx%d", i, p.mKind, p.mRect[0], p.mRect[1], p.mRect[2],
+                    p.mRect[3]);
+            continue;
+        }
         if (d.mRecord >= 0) {
             const sGfxRecord& r = mList.mRecords[d.mRecord];
             HostLog("gfx", " %3d key %08x st %08x %08x %08x %08x view %d %s rid %08x view3d %d clip %d", i,
@@ -2051,6 +2076,8 @@ void cPCGraphicsMan::DrawFrame()
     mList.mClear[2] = (unsigned char)(unsigned int)(mClearColour.B * 255.0f);
     mList.mClear[3] = 0x80;
     DisplayScale(mList.mPresent);
+    queueShadows();                             // the rider shadows' targets and terrain projectors (shadows.cpp)
+    queuePasses();                              // the full-screen passes at the layer splits (fullscreen.cpp)
     if (mList.mFrame == mTraceFrame)
         traceFrame();
     if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)

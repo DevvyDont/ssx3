@@ -24,10 +24,26 @@ public:
     virtual void Draw(const sGfxDrawList& list);
     virtual void EndFrame(const sGfxDrawList& list);
 
+    virtual int ZSampleResult(const void* key, int* visible, int* total);
     /** True when frames are being dumped at all (SSX3_FRAME_DIR set). */
     bool IsDumping() const { return mDir != 0; }
 
 private:
+    enum { kZResults = 512 };
+    /** A depth read's answer (ZSampleResult), kept until a newer one for the same key. */
+    struct sZResult {
+        const void* mKey;
+        int mVisible, mTotal;
+        int mFrame;                 ///< the frame it was read in
+    };
+    // the full-screen passes (round S7, swpasses.cpp)
+    void runPass(const sGfxDrawList& list, const sGfxPass& pass);
+    void fogPass(const sGfxPass& pass);
+    void tintPass(const sGfxPass& pass);
+    void glowPass(const sGfxPass& pass);
+    void zSamples(const sGfxDrawList& list);
+    void glowAdd(const unsigned char* buf, int size, const sGfxPass& pass, int alpha);
+    void drawTarget(const sGfxDrawList& list, const sGfxDraw& draw);
     struct sTexture {
         int mWidth, mHeight;        ///< powers of two (level 0)
         unsigned char* mTexels;     ///< RGBA8, raw PS2 alpha, the mip levels packed after level 0; 0 = no texture
@@ -71,6 +87,8 @@ private:
     int mEvery;                     ///< SSX3_FRAME_EVERY
     int mActive;                    ///< rasterizing the current frame
     int mDumped;                    ///< frames written
+    sZResult mZResults[kZResults];  ///< the depth reads' answers (rasterized frames only)
+    int mZNext;                     ///< the slot the next new key takes
 };
 
 #endif /* HOST_GFX_SWBACKEND_H */

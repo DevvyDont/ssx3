@@ -15,7 +15,9 @@
 //   - the environment pass (MSCAL 0x30: VU1 §6, the main pass's output packet re-textured on context 2) marks the
 //     batch the VU would re-use: the last one drawn in that TOPS buffer (the VIF flips TOPS at every MSCAL), so the
 //     chunk gets a second index list of those batches' triangles;
-//   - shadow batches (MSCAL 0x20, the _Shdw parts' program) are counted and left out (S7).
+//   - shadow batches (MSCAL 0x20, chain 6's 0xCB8: the _Shdw parts, which DrawCharShadowModel draws) carry the header
+//     and then V4-32 x n at qw (2 + strips): x, y, z and the vertex's boneAddr as an integer in w (no UV or normal);
+//     their triangles are the chunk's third index list (round S7).
 // Morph deltas (chunk flag 0x100, NIS faces) are not applied: DrawCharModel's morph path ends with MSCAL 0x398, the
 // plain draw, so the PS2 draws the base shape as far as the code shows (VU1.md §6); the chunk keeps the morph flag.
 // The cache is keyed by the header's address; PurgeCharModel (cAnimModel's destructor) / PurgeCharModels
@@ -35,12 +37,13 @@ struct sGfxCharVertex {
     unsigned short mNormalBone; ///< the palette entry of its normal rows (nrmAddr; the same matrix on this disc)
 };
 
-/** One chunk of a converted part: one texture, its triangles and the environment pass's subset. */
+/** One chunk of a converted part: one texture, its triangles, the environment pass's subset and its shadow mesh. */
 struct sGfxCharChunk {
     unsigned int mFlags;        ///< the chunk flags (1: draw, 0x100: morph, 0x10: shadow, 0x8000: alpha-blended)
     int mFirstVertex, mNumVertices;     ///< into sGfxCharMesh::mVertices
     int mFirstIndex, mNumIndices;       ///< into mIndices, relative to mFirstVertex: every drawn batch
     int mFirstEnvIndex, mNumEnvIndices; ///< the batches the environment pass re-draws (same vertices)
+    int mFirstShadowIndex, mNumShadowIndices;   ///< the shadow batches (MSCAL 0x20; their vertices: no UV, normal)
 };
 
 /** A converted MPF part. */
@@ -52,7 +55,7 @@ struct sGfxCharMesh {
     sGfxCharChunk* mChunks;
     sGfxCharVertex* mVertices;
     int mNumVertices;
-    unsigned short* mIndices;   ///< every chunk's lists: draw, then environment
+    unsigned short* mIndices;   ///< every chunk's lists: draw, environment, then shadow
     int mNumIndices;
     int mBatches, mEnvBatches, mShadowBatches, mMorphBatches;
     int mBadBatches;            ///< batches whose arrays did not add up, or whose matrix slot is outside its list

@@ -58,8 +58,18 @@ static const char kShaderSource[] =
     "{\n"
     "    float4 gBaseLod;  // the base texture's x: LOD bias, y: top mip level\n"
     "};\n"
+    "cbuffer cPass : register(b5)\n"
+    "{\n"
+    "    float4 gPassA;    // full-screen passes (round S7): per pass, see the Pass shaders\n"
+    "    float4 gPassB;\n"
+    "    float4 gPassC;\n"
+    "    float4 gPassD;\n"
+    "    float4 gFogTable[64]; // depth fog: the alpha per GS Z >> 8, four to an entry\n"
+    "};\n"
     "Texture2D gTexture : register(t0);\n"
     "Texture2D gLightPage : register(t1);\n"
+    "Texture2D gDepth : register(t2);\n"
+    "Texture2D gGlow : register(t3);\n"
     "SamplerState gSampler : register(s0);\n"
     "SamplerState gLightSampler : register(s1);\n"
     "\n"
@@ -206,6 +216,82 @@ static const char kShaderSource[] =
     "    return o;\n"
     "}\n"
     "\n"
+    "// the full-screen passes (round S7, gfxdraw.h sGfxPass): t0 a copy of the frame, drawn over the pass's\n"
+    "// rectangle (the scissor) as the GS steps, each floored\n"
+    "float3 FrameAt(float4 pos)\n"
+    "{\n"
+    "    return floor(gTexture.Load(int3(pos.xy, 0)).rgb * 255.0 + 0.5);\n"
+    "}\n"
+    "\n"
+    "// depth fog: A: the fog colour; where the GS Z < 0xFFFF, ((C - fog) * table[Z >> 8] >> 7) + fog\n"
+    "float4 FogPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    float4 cd = gTexture.Load(int3(i.mPos.xy, 0));\n"
+    "    float3 c = floor(cd.rgb * 255.0 + 0.5);\n"
+    "    float z = floor(gDepth.Load(int3(i.mPos.xy, 0)).r * 16777215.0 + 0.5);\n"
+    "    if (z < 65535.0) {\n"
+    "        int k = (int)z >> 8;\n"
+    "        float4 e = gFogTable[k >> 2];\n"
+    "        int j = k & 3;\n"
+    "        float a = j == 0 ? e.x : (j == 1 ? e.y : (j == 2 ? e.z : e.w));\n"
+    "        c = clamp(floor((c - gPassA.rgb) * a / 128.0) + gPassA.rgb, 0.0, 255.0);\n"
+    "    }\n"
+    "    return float4(c / 255.0, cd.a);\n"
+    "}\n"
+    "\n"
+    "// screen tint: A: the MODULATE colour, B: the fill (added)\n"
+    "float4 TintPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    float4 cd = gTexture.Load(int3(i.mPos.xy, 0));\n"
+    "    float3 c = min(floor(floor(cd.rgb * 255.0 + 0.5) * gPassA.rgb / 128.0), 255.0);\n"
+    "    return float4(min(c + gPassB.rgb, 255.0) / 255.0, cd.a);\n"
+    "}\n"
+    "\n"
+    "// a bilinear read of glow level texels (x, y) of a size gPassB.y level kept in an gPassB.x square texture\n"
+    "float3 GlowAt(float2 p)\n"
+    "{\n"
+    "    float2 q = clamp(p, 0.5, gPassB.y - 0.5) / gPassB.x;\n"
+    "    return floor(gGlow.SampleLevel(gSampler, q, 0).rgb * 255.0 + 0.5);\n"
+    "}\n"
+    "\n"
+    "// glow downsample: A: the view rectangle; B.x: the buffer size; C: source scale, min grey, mod\n"
+    "float4 GlowDownPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    float2 p = gPassA.xy + (floor(i.mPos.xy) + 0.5) * gPassA.zw / gPassB.x;\n"
+    "    p = clamp(p, gPassA.xy + 0.5, gPassA.xy + gPassA.zw - 0.5) / float2(640.0, 448.0);\n"
+    "    float3 t = floor(gTexture.SampleLevel(gSampler, p, 0).rgb * 255.0 + 0.5);\n"
+    "    float3 v = min(floor(t * gPassC.x / 128.0), 255.0);\n"
+    "    return float4(clamp(floor((v - gPassC.y) * gPassC.z / 128.0), 0.0, 255.0) / 255.0, 1.0);\n"
+    "}\n"
+    "\n"
+    "// glow blur into the half-size level: B.x texture size, B.y the level read; C.x per-tap colour, C.y jitter\n"
+    "float4 GlowBlurPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    float2 c = floor(i.mPos.xy) * 2.0 + 1.0;\n"
+    "    float2 o[4] = {float2(-1, -1), float2(1, 1), float2(1, -1), float2(-1, 1)};\n"
+    "    float3 acc = 0.0;\n"
+    "    for (int k = 0; k < 4; k++)\n"
+    "        acc = min(acc + min(floor(GlowAt(c + o[k] * gPassC.y) * gPassC.x / 128.0), 255.0), 255.0);\n"
+    "    return float4(acc / 255.0, 1.0);\n"
+    "}\n"
+    "\n"
+    "// glow add: A the view rectangle, B.x texture size, B.y level size; C.x strength, C.y FrameDstScale\n"
+    "float4 GlowAddPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    float4 cd = gTexture.Load(int3(i.mPos.xy, 0));\n"
+    "    float2 p = (floor(i.mPos.xy) - gPassA.xy + 0.5) * gPassB.y / gPassA.zw;\n"
+    "    float3 cs = min(floor(GlowAt(p) * gPassC.x / 128.0), 255.0);\n"
+    "    float3 d = floor(floor(cd.rgb * 255.0 + 0.5) * gPassC.y / 128.0);\n"
+    "    return float4(min(cs + d, 255.0) / 255.0, cd.a);\n"
+    "}\n"
+    "\n"
+    "// a lens-flare depth read: the rectangle (scissor) at the halo's GS depth A.x, GEQUAL, counted by a query\n"
+    "float4 ZSamplePs(sPresentOut i, out float depth : SV_Depth) : SV_Target\n"
+    "{\n"
+    "    depth = gPassA.x;\n"
+    "    return 0.0;\n"
+    "}\n"
+    "\n"
     "float4 PresentPs(sPresentOut i) : SV_Target\n"
     "{\n"
     "    float3 c = floor(gTexture.SampleLevel(gSampler, i.mUv, 0).rgb * 255.0 + 0.5);\n"
@@ -239,6 +325,7 @@ public:
 
     virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK);
     virtual void DestroyTexture(int id);
+    virtual void CreateTarget(int id, int width, int height);
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);
     virtual void EndFrame(const sGfxDrawList& list);
@@ -286,6 +373,31 @@ private:
     void dumpFrame(const sGfxDrawList& list);
     void dumpBackBuffer(const sGfxDrawList& list);
     void present(const sGfxDrawList& list);
+    // the full-screen passes (round S7)
+    enum { kZFrames = 4, kZPerFrame = 96, kZResults = 512, kPassShaders = 6 };
+    /** A depth read's answer, as the software back end keeps them. */
+    struct sZResult {
+        const void* mKey;
+        int mVisible, mTotal;
+    };
+    /** One frame's occlusion queries (the lens flares' depth reads), answered a frame or more later. */
+    struct sZFrame {
+        int mCount;
+        const void* mKeys[kZPerFrame];
+        int mTotals[kZPerFrame];
+        ID3D11Query* mQueries[kZPerFrame];
+    };
+    virtual int ZSampleResult(const void* key, int* visible, int* total);
+    int createPassResources();
+    void runPass(const sGfxDrawList& list, const sGfxPass& pass);
+    void passConstants(const float* a, const float* b, const float* c, const unsigned char* fogTable);
+    void passDraw(int shader, ID3D11RenderTargetView* target, int width, int height, const int* rect);
+    void copyFrame();
+    void glowPass(const sGfxPass& pass);
+    void zSamples(const sGfxDrawList& list);
+    void pollZSamples(int wait);
+    void storeZResult(const void* key, int visible, int total);
+    int glowTargets(int size);
 
     HMODULE mCompilerDll;
     pD3DCompile mCompile;
@@ -371,6 +483,28 @@ private:
     int mStats;
     double mStatsStart, mPresentMs, mPresentMax;
     int mStatsFrames;
+    ID3D11Texture2D* mFrameCopy;                ///< the passes' copy of the frame (t0)
+    ID3D11ShaderResourceView* mFrameCopyTexture;
+    ID3D11ShaderResourceView* mDepthTexture;    ///< the depth buffer read by the depth fog (t2)
+    ID3D11PixelShader* mPassPs[kPassShaders];   ///< FogPs, TintPs, GlowDownPs, GlowBlurPs, GlowAddPs, ZSamplePs
+    ID3D11Buffer* mPassConstants;               ///< cPass
+    ID3D11BlendState* mNoColour;                ///< the depth reads write no colour
+    ID3D11Texture2D* mGlow[2];                  ///< the glow's two buffers, mGlowSize square (RGBA8: C / 255)
+    ID3D11RenderTargetView* mGlowView[2];
+    ID3D11ShaderResourceView* mGlowTexture[2];
+    int mGlowSize;
+    sZFrame mZFrames[kZFrames];                 ///< the depth reads in flight, a ring by frame
+    int mZFrame;                                ///< the ring slot of the newest frame
+    sZResult mZResults[kZResults];
+    int mZNext;
+    /** A render target texture (CreateTarget: the rider shadows); its shader view is mTextures[mId]. */
+    struct sTarget {
+        int mId, mWidth, mHeight;
+        ID3D11RenderTargetView* mView;
+    };
+    enum { kMaxTargets = 16 };
+    sTarget mTargets[kMaxTargets];
+    int mNumTargets;
 };
 
 cGfxD3D11Backend::cGfxD3D11Backend()
@@ -458,6 +592,22 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     memset(mWarnedBlend, 0, sizeof mWarnedBlend);
     mWarnedPresent = 0;
     mNoWindow = 0;
+    mFrameCopy = 0;
+    mFrameCopyTexture = 0;
+    mDepthTexture = 0;
+    memset(mPassPs, 0, sizeof mPassPs);
+    mPassConstants = 0;
+    mNoColour = 0;
+    memset(mGlow, 0, sizeof mGlow);
+    memset(mGlowView, 0, sizeof mGlowView);
+    memset(mGlowTexture, 0, sizeof mGlowTexture);
+    mGlowSize = 0;
+    memset(mZFrames, 0, sizeof mZFrames);
+    mZFrame = 0;
+    memset(mZResults, 0, sizeof mZResults);
+    mZNext = 0;
+    memset(mTargets, 0, sizeof mTargets);
+    mNumTargets = 0;
     const char* stats = getenv("SSX3_GFX_STATS");
     mStats = stats && *stats && *stats != '0';
     mStatsStart = mPresentMs = mPresentMax = 0.0;
@@ -514,6 +664,23 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     Release(mWindowStaging);
     Release(mDumpView);
     Release(mDump);
+    for (int f = 0; f < kZFrames; f++)
+        for (int q = 0; q < kZPerFrame; q++)
+            Release(mZFrames[f].mQueries[q]);
+    for (int k = 0; k < mNumTargets; k++)
+        Release(mTargets[k].mView);
+    for (int k = 0; k < 2; k++) {
+        Release(mGlowTexture[k]);
+        Release(mGlowView[k]);
+        Release(mGlow[k]);
+    }
+    for (int k = 0; k < kPassShaders; k++)
+        Release(mPassPs[k]);
+    Release(mPassConstants);
+    Release(mNoColour);
+    Release(mFrameCopyTexture);
+    Release(mFrameCopy);
+    Release(mDepthTexture);
     Release(mDepthView);
     Release(mFrameTexture);
     Release(mFrameView);
@@ -543,7 +710,7 @@ int cGfxD3D11Backend::Init()
         HostLog("gfx", "D3D11: d3dcompiler_47.dll / D3DCompile not found");
         return 0;
     }
-    return createDevice() && createShaders() && createStates() && createTargets();
+    return createDevice() && createShaders() && createStates() && createTargets() && createPassResources();
 }
 
 /** A hardware device (feature level 10.0 or better: shader model 4), else WARP; SSX3_D3D11_WARP=1 forces WARP. */
@@ -850,12 +1017,29 @@ int cGfxD3D11Backend::createTargets()
         hr = mDevice->CreateShaderResourceView(mFrame, 0, &mFrameTexture);
     if (FAILED(hr))
         return fail("the frame target", hr);
-    ID3D11Texture2D* depth = 0;
-    td.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;     // the stencil byte: sGfxRenderState::mStencil (S6)
-    td.BindFlags = D3D11_BIND_DEPTH_STENCIL;
-    hr = mDevice->CreateTexture2D(&td, 0, &depth);
     if (SUCCEEDED(hr))
-        hr = mDevice->CreateDepthStencilView(depth, 0, &mDepthView);
+        hr = mDevice->CreateTexture2D(&td, 0, &mFrameCopy);          // the full-screen passes' source (S7)
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateShaderResourceView(mFrameCopy, 0, &mFrameCopyTexture);
+    if (FAILED(hr))
+        return fail("the frame copy", hr);
+    ID3D11Texture2D* depth = 0;
+    td.Format = DXGI_FORMAT_R32G8X24_TYPELESS;        // D32 + the stencil byte (S6); the depth fog reads it (S7)
+    td.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
+    hr = mDevice->CreateTexture2D(&td, 0, &depth);
+    D3D11_DEPTH_STENCIL_VIEW_DESC dsv;
+    memset(&dsv, 0, sizeof dsv);
+    dsv.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
+    dsv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateDepthStencilView(depth, &dsv, &mDepthView);
+    D3D11_SHADER_RESOURCE_VIEW_DESC srv;
+    memset(&srv, 0, sizeof srv);
+    srv.Format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+    srv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srv.Texture2D.MipLevels = 1;
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateShaderResourceView(depth, &srv, &mDepthTexture);
     Release(depth);
     if (FAILED(hr))
         return fail("the depth buffer", hr);
@@ -944,6 +1128,53 @@ void cGfxD3D11Backend::DestroyTexture(int id)
         Release(mTextures[id]);
         mTexLevels[id] = 0;
     }
+    for (int k = 0; k < mNumTargets; k++) {
+        if (mTargets[k].mId == id) {
+            Release(mTargets[k].mView);
+            mTargets[k] = mTargets[--mNumTargets];
+            break;
+        }
+    }
+}
+
+/** A render target texture: RGBA8 (C / 255 as the frame), cleared to 0; mTextures[@p id] its shader view. */
+void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
+{
+    if (id < 0 || id >= kGfxMaxTextures)
+        return;
+    DestroyTexture(id);
+    if (mNumTargets >= kMaxTargets)
+        return;
+    D3D11_TEXTURE2D_DESC td;
+    memset(&td, 0, sizeof td);
+    td.Width = (UINT)width;
+    td.Height = (UINT)height;
+    td.MipLevels = td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    ID3D11Texture2D* tex = 0;
+    sTarget& t = mTargets[mNumTargets];
+    memset(&t, 0, sizeof t);
+    HRESULT hr = mDevice->CreateTexture2D(&td, 0, &tex);
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateShaderResourceView(tex, 0, &mTextures[id]);
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateRenderTargetView(tex, 0, &t.mView);
+    Release(tex);
+    if (FAILED(hr)) {
+        Release(mTextures[id]);
+        Release(t.mView);
+        fail("CreateTarget", hr);
+        return;
+    }
+    float zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    mContext->ClearRenderTargetView(t.mView, zero);
+    t.mId = id, t.mWidth = width, t.mHeight = height;
+    mNumTargets++;
+    mTexLevels[id] = 1;
+    mTexLodK[id] = 0.0f;
 }
 
 // ---- the frame --------------------------------------------------------------------------------------------------
@@ -957,6 +1188,7 @@ void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
     clear[3] = list.mClear[3] >= 0x80 ? 1.0f : list.mClear[3] / 128.0f;
     mContext->ClearRenderTargetView(mFrameView, clear);
     mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0.0f, 0);
+    pollZSamples(0);
 }
 
 /**
@@ -1477,6 +1709,315 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
     mPatchDraws++;
 }
 
+// ---- the full-screen passes (round S7; gfxdraw.h sGfxPass, swpasses.cpp for the same steps on the CPU) ----------
+
+/** The pass shaders, their constant buffer, the colourless blend state of the depth reads. @return 1, or 0 */
+int cGfxD3D11Backend::createPassResources()
+{
+    static const char* const kNames[kPassShaders] = {"FogPs", "TintPs", "GlowDownPs", "GlowBlurPs", "GlowAddPs",
+                                                     "ZSamplePs"};
+    for (int k = 0; k < kPassShaders; k++) {
+        ID3DBlob* code = 0;
+        if (!compileShader(kNames[k], "ps_4_0", &code))
+            return 0;
+        HRESULT hr = mDevice->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), 0, &mPassPs[k]);
+        Release(code);
+        if (FAILED(hr))
+            return fail("a pass shader", hr);
+    }
+    D3D11_BUFFER_DESC bd;
+    memset(&bd, 0, sizeof bd);
+    bd.ByteWidth = 16 * (4 + 64);
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    HRESULT hr = mDevice->CreateBuffer(&bd, 0, &mPassConstants);
+    if (FAILED(hr))
+        return fail("the pass constants", hr);
+    D3D11_BLEND_DESC blend;
+    memset(&blend, 0, sizeof blend);
+    blend.RenderTarget[0].SrcBlend = blend.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+    blend.RenderTarget[0].DestBlend = blend.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ZERO;
+    blend.RenderTarget[0].BlendOp = blend.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+    blend.RenderTarget[0].RenderTargetWriteMask = 0;
+    hr = mDevice->CreateBlendState(&blend, &mNoColour);
+    if (FAILED(hr))
+        return fail("the depth reads' blend state", hr);
+    return 1;
+}
+
+/** cPass: A, B, C (4 floats each, or 0) and the fog table (256 alphas, or 0). */
+void cGfxD3D11Backend::passConstants(const float* a, const float* b, const float* c, const unsigned char* fogTable)
+{
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mPassConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+        return;
+    float* f = (float*)m.pData;
+    memset(f, 0, 16 * 4);
+    if (a)
+        memcpy(f, a, 16);
+    if (b)
+        memcpy(f + 4, b, 16);
+    if (c)
+        memcpy(f + 8, c, 16);
+    for (int i = 0; fogTable && i < 256; i++)
+        f[16 + i] = (float)fogTable[i];
+    mContext->Unmap(mPassConstants, 0);
+}
+
+/**
+ * A full-screen triangle through pass shader @p shader into @p target (@p width x @p height, no depth buffer, no
+ * blending), cut to @p rect (x, y, w, h; 0: all of it). The shader resources are the caller's.
+ */
+void cGfxD3D11Backend::passDraw(int shader, ID3D11RenderTargetView* target, int width, int height, const int* rect)
+{
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
+    D3D11_RECT r = {0, 0, width, height};
+    if (rect) {
+        r.left = rect[0] < 0 ? 0 : rect[0];
+        r.top = rect[1] < 0 ? 0 : rect[1];
+        r.right = rect[0] + rect[2] > width ? width : rect[0] + rect[2];
+        r.bottom = rect[1] + rect[3] > height ? height : rect[1] + rect[3];
+        if (r.right <= r.left || r.bottom <= r.top)
+            return;
+    }
+    mContext->OMSetRenderTargets(1, &target, 0);
+    mContext->OMSetBlendState(0, 0, 0xFFFFFFFFu);
+    mContext->OMSetDepthStencilState(0, 0);
+    mContext->RSSetViewports(1, &vp);
+    mContext->RSSetScissorRects(1, &r);
+    mContext->IASetInputLayout(0);
+    mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    mContext->VSSetShader(mPresentVs, 0, 0);
+    mContext->PSSetShader(mPassPs[shader], 0, 0);
+    mContext->PSSetConstantBuffers(5, 1, &mPassConstants);
+    mContext->Draw(3, 0);
+}
+
+/** The frame into mFrameCopy (t0 of the passes that read it). */
+void cGfxD3D11Backend::copyFrame()
+{
+    ID3D11ShaderResourceView* none[4] = {0, 0, 0, 0};
+    mContext->PSSetShaderResources(0, 4, none);
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->CopyResource(mFrameCopy, mFrame);
+    mContext->PSSetShaderResources(0, 1, &mFrameCopyTexture);
+    ID3D11SamplerState* sampler = mSamplers[7];         // clamp, bilinear
+    mContext->PSSetSamplers(0, 1, &sampler);
+}
+
+/** The glow's two buffers at @p size texels square (made again when the size changes). @return 1, or 0 */
+int cGfxD3D11Backend::glowTargets(int size)
+{
+    if (size == mGlowSize && mGlow[0])
+        return 1;
+    for (int k = 0; k < 2; k++) {
+        Release(mGlowTexture[k]);
+        Release(mGlowView[k]);
+        Release(mGlow[k]);
+    }
+    mGlowSize = 0;
+    D3D11_TEXTURE2D_DESC td;
+    memset(&td, 0, sizeof td);
+    td.Width = td.Height = (UINT)size;
+    td.MipLevels = td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    for (int k = 0; k < 2; k++) {
+        HRESULT hr = mDevice->CreateTexture2D(&td, 0, &mGlow[k]);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateRenderTargetView(mGlow[k], 0, &mGlowView[k]);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateShaderResourceView(mGlow[k], 0, &mGlowTexture[k]);
+        if (FAILED(hr))
+            return fail("the glow buffers", hr);
+    }
+    mGlowSize = size;
+    return 1;
+}
+
+/**
+ * Light glow (queueLightGlowPass; swpasses.cpp glowPass): downsample + grey subtract into buffer 0, then per level
+ * an add onto the frame (its strength permitting) and a four-tap blur into the other buffer at half size.
+ */
+void cGfxD3D11Backend::glowPass(const sGfxPass& pass)
+{
+    int n = pass.mGlowSize;
+    if (n < 2 || pass.mRect[2] <= 0 || pass.mRect[3] <= 0 || !glowTargets(n))
+        return;
+    float rect[4] = {(float)pass.mRect[0], (float)pass.mRect[1], (float)pass.mRect[2], (float)pass.mRect[3]};
+    float b[4] = {(float)n, (float)n, 0.0f, 0.0f};
+    float c[4] = {(float)pass.mGlowSrcScale, (float)pass.mGlowMinGrey, (float)pass.mGlowMod, 0.0f};
+    copyFrame();
+    passConstants(rect, b, c, 0);
+    passDraw(2, mGlowView[0], n, n, 0);
+    ID3D11ShaderResourceView* none = 0;
+    int cur = 0, size = n;
+    for (int level = 0; level < 4; level++) {
+        if (pass.mGlowAlpha[level]) {
+            copyFrame();
+            mContext->PSSetShaderResources(3, 1, &mGlowTexture[cur]);
+            float bb[4] = {(float)n, (float)size, 0.0f, 0.0f};
+            float cc[4] = {(float)pass.mGlowAlpha[level], (float)pass.mGlowDstScale, 0.0f, 0.0f};
+            passConstants(rect, bb, cc, 0);
+            passDraw(4, mFrameView, kGfxScreenWidth, kGfxScreenHeight, pass.mRect);
+            mContext->OMSetRenderTargets(0, 0, 0);
+            mContext->PSSetShaderResources(3, 1, &none);
+        }
+        if (level == 3 || size < 2)
+            break;
+        float bb[4] = {(float)n, (float)size, 0.0f, 0.0f};
+        float cc[4] = {(float)pass.mGlowCopy, pass.mGlowJitter, 0.0f, 0.0f};
+        passConstants(rect, bb, cc, 0);
+        mContext->OMSetRenderTargets(0, 0, 0);
+        mContext->PSSetShaderResources(3, 1, &mGlowTexture[cur]);
+        int half[4] = {0, 0, size / 2, size / 2};
+        passDraw(3, mGlowView[cur ^ 1], n, n, half);
+        mContext->OMSetRenderTargets(0, 0, 0);
+        mContext->PSSetShaderResources(3, 1, &none);
+        cur ^= 1;
+        size /= 2;
+    }
+}
+
+/** Runs one full-screen pass on the frame (the caller restores the draw pipeline after). */
+void cGfxD3D11Backend::runPass(const sGfxDrawList& list, const sGfxPass& pass)
+{
+    ID3D11ShaderResourceView* none[4] = {0, 0, 0, 0};
+    if (pass.mKind == kGfxPassDepthFog) {
+        float a[4] = {(float)pass.mFogColour[0], (float)pass.mFogColour[1], (float)pass.mFogColour[2], 0.0f};
+        copyFrame();
+        mContext->PSSetShaderResources(2, 1, &mDepthTexture);
+        passConstants(a, 0, 0, pass.mFogAlpha);
+        passDraw(0, mFrameView, kGfxScreenWidth, kGfxScreenHeight, pass.mRect);
+    } else if (pass.mKind == kGfxPassScreenTint) {
+        float a[4] = {(float)pass.mTintColour[0], (float)pass.mTintColour[1], (float)pass.mTintColour[2], 0.0f};
+        float b[4] = {(float)pass.mTintFill[0], (float)pass.mTintFill[1], (float)pass.mTintFill[2], 0.0f};
+        int strips[4] = {pass.mRect[0], pass.mRect[1], pass.mRect[2] / 32 * 32, pass.mRect[3]};
+        copyFrame();
+        passConstants(a, b, 0, 0);
+        passDraw(1, mFrameView, kGfxScreenWidth, kGfxScreenHeight, strips);
+    } else if (pass.mKind == kGfxPassLightGlow) {
+        glowPass(pass);
+    } else if (pass.mKind == kGfxPassZSamples) {
+        zSamples(list);
+    }
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(0, 4, none);
+}
+
+/**
+ * The lens flares' depth reads: per request an occlusion query over its rectangle at the halo's depth (GEQUAL on
+ * the GS-sense depth, no colour or depth writes); answered by pollZSamples a frame or more later.
+ */
+void cGfxD3D11Backend::zSamples(const sGfxDrawList& list)
+{
+    pollZSamples(0);
+    int next = (mZFrame + 1) % kZFrames;
+    if (mZFrames[next].mCount)
+        pollZSamples(1);                                // the ring caught up: wait for its oldest frame
+    mZFrame = next;
+    sZFrame& fr = mZFrames[mZFrame];
+    fr.mCount = 0;
+    mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+    mContext->OMSetBlendState(mNoColour, 0, 0xFFFFFFFFu);
+    mContext->OMSetDepthStencilState(mDepthStates[kGfxZGEqual][0][0], 0);
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)kGfxScreenWidth, (float)kGfxScreenHeight, 0.0f, 1.0f};
+    mContext->RSSetViewports(1, &vp);
+    mContext->IASetInputLayout(0);
+    mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    mContext->VSSetShader(mPresentVs, 0, 0);
+    mContext->PSSetShader(mPassPs[5], 0, 0);
+    mContext->PSSetConstantBuffers(5, 1, &mPassConstants);
+    for (int s = 0; s < list.mNumZSamples && fr.mCount < kZPerFrame; s++) {
+        const sGfxZSample& q = list.mZSamples[s];
+        D3D11_RECT r = {q.mRect[0] < 0 ? 0 : q.mRect[0], q.mRect[1] < 0 ? 0 : q.mRect[1],
+                        q.mRect[0] + q.mRect[2], q.mRect[1] + q.mRect[3]};
+        r.right = r.right > kGfxScreenWidth ? kGfxScreenWidth : r.right;
+        r.bottom = r.bottom > kGfxScreenHeight ? kGfxScreenHeight : r.bottom;
+        if (r.right <= r.left || r.bottom <= r.top)
+            continue;
+        int k = fr.mCount;
+        if (!fr.mQueries[k]) {
+            D3D11_QUERY_DESC qd = {D3D11_QUERY_OCCLUSION, 0};
+            if (FAILED(mDevice->CreateQuery(&qd, &fr.mQueries[k])))
+                break;
+        }
+        float a[4] = {(float)((double)q.mZ / 16777215.0), 0.0f, 0.0f, 0.0f};
+        passConstants(a, 0, 0, 0);
+        mContext->RSSetScissorRects(1, &r);
+        mContext->Begin(fr.mQueries[k]);
+        mContext->Draw(3, 0);
+        mContext->End(fr.mQueries[k]);
+        fr.mKeys[k] = q.mKey;
+        fr.mTotals[k] = (int)((r.right - r.left) * (r.bottom - r.top));
+        fr.mCount++;
+    }
+}
+
+/** Collects the answered depth reads of every frame but the newest (@p wait: block on the oldest frame's). */
+void cGfxD3D11Backend::pollZSamples(int wait)
+{
+    for (int age = kZFrames - 1; age >= 1; age--) {
+        sZFrame& fr = mZFrames[(mZFrame + kZFrames - age) % kZFrames];
+        int k = 0;
+        while (k < fr.mCount) {
+            UINT64 visible = 0;
+            HRESULT hr;
+            do {
+                hr = mContext->GetData(fr.mQueries[k], &visible, sizeof visible,
+                                       wait ? 0 : D3D11_ASYNC_GETDATA_DONOTFLUSH);
+            } while (hr == S_FALSE && wait && age == kZFrames - 1);
+            if (hr != S_OK)
+                break;
+            storeZResult(fr.mKeys[k], (int)visible, fr.mTotals[k]);
+            k++;
+        }
+        if (k == fr.mCount) {
+            fr.mCount = 0;
+        } else if (k > 0) {                             // keep the unanswered ones, in order
+            for (int i = k; i < fr.mCount; i++) {
+                ID3D11Query* t = fr.mQueries[i - k];
+                fr.mQueries[i - k] = fr.mQueries[i];
+                fr.mQueries[i] = t;
+                fr.mKeys[i - k] = fr.mKeys[i];
+                fr.mTotals[i - k] = fr.mTotals[i];
+            }
+            fr.mCount -= k;
+        }
+    }
+}
+
+/** Keeps the newest answer per key (a ring of kZResults when keys are new). */
+void cGfxD3D11Backend::storeZResult(const void* key, int visible, int total)
+{
+    int slot = -1;
+    for (int k = 0; k < kZResults && slot < 0; k++)
+        if (mZResults[k].mKey == key)
+            slot = k;
+    if (slot < 0) {
+        slot = mZNext;
+        mZNext = (mZNext + 1) % kZResults;
+    }
+    mZResults[slot].mKey = key;
+    mZResults[slot].mVisible = visible;
+    mZResults[slot].mTotal = total;
+}
+
+int cGfxD3D11Backend::ZSampleResult(const void* key, int* visible, int* total)
+{
+    for (int k = 0; k < kZResults; k++) {
+        if (mZResults[k].mKey == key) {
+            *visible = mZResults[k].mVisible;
+            *total = mZResults[k].mTotal;
+            return 1;
+        }
+    }
+    return 0;
+}
+
 void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
 {
     if (list.mNumDraws <= 0)
@@ -1506,6 +2047,14 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     mTerrainLodTexture = -2;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
+        if (draw.mPass >= 0) {
+            runPass(list, list.mPasses[draw.mPass]);
+            mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
+            mContext->RSSetViewports(1, &vp);
+            mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+            mBound = kBoundNone;
+            continue;
+        }
         if (draw.mRecord >= 0) {
             if (mNumTerrainVerts && mTerrainFirst[d] >= 0)
                 drawPatch(list, draw, list.mRecords[draw.mRecord], mTerrainFirst[d]);
@@ -1518,6 +2067,23 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
             continue;
         }
         int count = draw.mNumVertices - draw.mNumVertices % 3;
+        if (draw.mTarget >= 0) {                // a render target's draw (the rider shadows): its own viewport
+            const sTarget* t = 0;
+            for (int k = 0; k < mNumTargets && !t; k++)
+                t = mTargets[k].mId == draw.mTarget ? &mTargets[k] : 0;
+            if (!t || count <= 0)
+                continue;
+            ID3D11ShaderResourceView* none = 0;
+            mContext->PSSetShaderResources(0, 1, &none);
+            D3D11_VIEWPORT tvp = {0.0f, 0.0f, (float)t->mWidth, (float)t->mHeight, 0.0f, 1.0f};
+            mContext->OMSetRenderTargets(1, &t->mView, 0);
+            mContext->RSSetViewports(1, &tvp);
+            bindKind(kBoundTriangles);
+            drawRun(draw, draw.mFirstVertex, count);
+            mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+            mContext->RSSetViewports(1, &vp);
+            continue;
+        }
         if (count <= 0 || !GfxImmediateEnabled())
             continue;
         bindKind(kBoundTriangles);

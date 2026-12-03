@@ -29,6 +29,7 @@
 #include "gfxdraw.h"
 
 struct tPatchRecord;
+struct cHalo;
 
 class cPCGraphicsMan : public cNullGraphicsMan {
 public:
@@ -94,6 +95,19 @@ public:
     virtual void DrawCharModel(const tMdfModelHeader* header, const char* data, float scale, int additive,
                                int cheatCharId);
 
+    // rider shadows (round S7, shadows.cpp): the locked textures as render targets, the terrain's projectors
+    virtual int AddLockedFrameTexture(int width, int height, int texelType);
+    virtual bool RestoreFrameLock();
+    virtual void ShadowClearLockTexture(int texId, const tARGB& clearCol);
+    virtual void SetShadowCharMatrices(const t4Matrix& sproj, const t4Vector& sscale, const t4Vector& strans);
+    virtual void DrawCharShadowModel(const tMdfModelHeader* model, const char* data, const tARGB& shadowCol);
+    virtual void AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
+                                      float intensity, int texId);
+
+    // full-screen passes (round S7, fullscreen.cpp): depth fog, light glow, screen tint, the lens flares' depth test
+    virtual void UpdateFullScreenEffects(int view);
+    virtual void RenderFullScreenEffects(int view);
+    static int ZSampleHook(void* ctx, cHalo* halo, float* visibility);
     /** cPS2GraphicsMan::setTextureFunction: texture @p texId's TEX0.TFX (eGfxTexFunc; MODULATE when added). */
     void SetTextureFunction(int texId, int tfx);
 
@@ -125,6 +139,63 @@ protected:
                                            float yscale, float iwidth, float iheight, const tARGB& colour,
                                            float depth);
     void traceFrame() const;
+    /** One view's full-screen effect settings (cPS2GraphicsMan's per-view entries at 0x5930 .. 0x6CF0). */
+    struct sFxView {
+        float mFogNear, mFogFar;    ///< the depth fog (copyDepthFog): view distances where it starts and is full
+        int mFogMode;               ///< 0 linear, 1 exp, 2 exp2 (cDepthFog_m_Exponent)
+        float mFogDensity;
+        float mFogColour[4];        ///< a, r, g, b (0..1)
+        float mTint[6];             ///< the screen tint (copyScreenTint): colour r, g, b, fill r, g, b
+        float mGlow[7];             ///< the light glow (copyLightGlow): min, mod, copy, src scale, dst scale, tex 2, 3
+        t4Matrix mScreen;           ///< RenderFullScreenEffects: the view's screen matrix (mViewScreenMatrix)
+        int mScissor[4];            ///< ... and its scissor (mViewScissor)
+    };
+    void copyFxSettings(int view);
+    void queuePasses();
+    int fogPass(int view, sGfxPass* pass);
+    int glowPass(int view, sGfxPass* pass);
+    int tintPass(int view, sGfxPass* pass);
+    int zSample(cHalo* halo, float* visibility);
+    sFxView mFxViews[2];
+    int mFxNumViews;                ///< cPS2GraphicsMan::mNumViews: the views the passes run for
+
+    // rider shadows (shadows.cpp)
+    enum { kMaxTargets = 16, kMaxProjectors = 16, kMaxProjectorsPerView = 8, kMaxShadowVerts = 65536 };
+    /** A locked frame texture (AddLockedFrameTexture): a back-end render target. */
+    struct sTarget {
+        int mTexture, mWidth, mHeight;
+    };
+    /** One lock's work on its target this frame: the clear, then the silhouettes (mShadowVerts). */
+    struct sShadowBatch {
+        int mTexture;
+        int mClear;                 ///< ShadowClearLockTexture was called
+        unsigned char mClearColour[4];
+        int mFirst, mCount;         ///< in mShadowVerts
+    };
+    /** AddProjectiveTexture: a texture projected onto the terrain (cPS2GraphicsMan's tProjTexInfo). */
+    struct sProjector {
+        float mClip[4][4];          ///< world -> the projector's clip volume (row vectors): the hit test
+        float mUv[4][4];            ///< world -> texture UV (xy)
+        float mIntensity;
+        int mTexture;
+        int mView;                  ///< the list view it was added in (ClearProjTextures runs per game view)
+    };
+    void queueShadows();
+    const sTarget* target(int texId) const;
+    sShadowBatch* shadowBatch();
+    sTarget mTargets[kMaxTargets];
+    int mNumTargets;
+    sShadowBatch mShadowBatches[kMaxTargets];
+    int mNumShadowBatches;
+    int mShadowOpen;                ///< the batch of the current lock, or -1
+    sGfxVertex* mShadowVerts;       ///< this frame's silhouette triangles, in their target's clip space
+    int mNumShadowVerts;
+    t4Matrix mShadowProj;           ///< SetShadowCharMatrices: world -> the shadow's clip space (row vectors) ...
+    t4Vector mShadowScale;          ///< ... then x scale + trans: GS pixels centred on 2048 (the lock's XYOFFSET)
+    t4Vector mShadowTrans;
+    sProjector mProjectors[kMaxProjectors];
+    int mNumProjectors;
+    int mFxLog;                     ///< SSX3_FX_LOG=N: log the passes' settings every N frames, 0 = off
 
     /** Per-frame 3D counts (SSX3_GFX_STATS). */
     struct s3dStats {

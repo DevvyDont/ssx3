@@ -95,9 +95,17 @@ protected:
 };
 
 /**
+ * Where cNullLensFxMan::sampleZBuffer asks the PC renderer for a halo's depth test (round S7: cPCGraphicsMan::
+ * zSampleHook); it answers as cPS2LensFxMan::sampleZBuffer does, or returns 0 while no answer has come back.
+ */
+typedef int (*tGfxZSampleHook)(void* ctx, cHalo* halo, float* visibility);
+/** Sets the depth-test hook (0: none, every halo unoccluded) and its context. */
+void GfxSetZSampleHook(tGfxZSampleHook hook, void* ctx);
+/**
  * cNullLensFxMan: the lens flare manager. The halos, their processing and drawing are the generic cLensFxMan's; only
- * the depth-buffer test is the platform's. With nothing drawn, every halo is unoccluded.
- * TODO(plat/gfx): the D3D11 renderer tests the halo rectangle against its depth buffer (a query or a readback).
+ * the depth-buffer test is the platform's: the PC renderer's hook (GfxSetZSampleHook), else every halo unoccluded.
+ * The test runs from the frame callback (cLensFxMan_SampleLens), which the PS2's DMA thread calls before the second
+ * DMA phase and the PC renderer calls in DrawFrame (round S7).
  */
 class cNullLensFxMan : public cLensFxMan {
 public:
