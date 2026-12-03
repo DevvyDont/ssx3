@@ -136,8 +136,22 @@ struct RS_BF98 {
     int w3;
     int w4;
 };
-// cGraphicsMan (render/graphicsman.h) as this unit reads it: the draw-state stack top and the effect textures.
-struct Ctx_BF98 { char pad[0xE84]; RS_BF98* top; char pad2[0xF50 - 0xE88]; int _EffectTexMap[86]; };
+// cGraphicsMan (render/graphicsman.h) as this unit reads it: the draw-state stack top and the effect textures. The
+// host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8), which moves every member up 4 bytes: hostVptr
+// stands for it there.
+struct Ctx_BF98 {
+#if !RETAIL_VTABLES
+    void* hostVptr;
+#endif /* RETAIL_VTABLES */
+    char pad[0xE84];
+    RS_BF98* top;
+    char pad2[0xF50 - 0xE88];
+    int _EffectTexMap[86];
+};
+#if !RETAIL_VTABLES
+typedef char check_Ctx_BF98_top[
+    DECOMP_OFFSETOF(Ctx_BF98, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
+#endif /* RETAIL_VTABLES */
 extern Ctx_BF98* GrMan_seg_1DCD10 __asm__("GrMan");
 extern char cFogParticleMan_mSortKey[];
 struct Obj_BF98 { int n; char* vt; };

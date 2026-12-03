@@ -153,7 +153,7 @@ public:
  */
 void cAnimFrame::writeToReplayFrame(cBxReplayFrame* sink)
 {
-    sink->write((const char*)this, 0x40);
+    sink->write((const char*)Seg, 0x40);
 }
 #endif
 //100%
@@ -166,7 +166,7 @@ INCLUDE_ASM("object/instanceman", cAnimFrame_readFromReplayFrame);
  */
 void cAnimFrame::readFromReplayFrame(cBxReplayFrame* sink)
 {
-    sink->read((char*)this, 0x40);
+    sink->read((char*)Seg, 0x40);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -248,7 +248,7 @@ static inline bool inRange_351538(tSegmentRecord* e, float x)
 void cAnimFrame::update(float time)
 {
     tChannelRecord** curves = AnimRecord->m_pChannels;
-    int* cur = (int*)this;
+    int* cur = Seg;
     unsigned int mask = 1;
     float* out = (float*)(&Vals[0]);
     for (int i = 0; i < 16; i++) {
@@ -296,7 +296,7 @@ void cAnimFrame::getDeriv(t4Vector* vel, t4Vector* rotVel, float time)
 {
     float out[16];
     tChannelRecord** curves = AnimRecord->m_pChannels;
-    int* cur = (int*)this;
+    int* cur = Seg;
     int mask = 1;
     float* outRate = out;
     for (int i = 0; i < 16; i++, mask <<= 1, outRate++) {

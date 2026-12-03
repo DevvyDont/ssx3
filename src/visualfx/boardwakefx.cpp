@@ -4176,10 +4176,19 @@ struct sWakeRState {
     int f10;
 };
 
+// The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
+// which moves every member up 4 bytes: hostVptr stands for it there.
 struct sWakeRCtx {
+#if !RETAIL_VTABLES
+    void* hostVptr;
+#endif /* RETAIL_VTABLES */
     char pad[0xE84];
     sWakeRState* top;
 };
+#if !RETAIL_VTABLES
+typedef char check_sWakeRCtx_top[
+    DECOMP_OFFSETOF(sWakeRCtx, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
+#endif /* RETAIL_VTABLES */
 
 extern char* cGraphicsMan_TheGraphicsMan_boardwakefx __asm__("cGraphicsMan_TheGraphicsMan");
 extern sWakeRState sDrawState_s_defaultDrawState;

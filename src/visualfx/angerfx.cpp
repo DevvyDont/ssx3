@@ -4,6 +4,8 @@
 #include "animation/animmodel.h"
 #include "bx/math3d.h"
 #include "camera/camera.h"
+#include "camera/race/racecontroller.h"
+#include "main/gameviewman.h"
 #include "vtable.h"
 #include "visualfx/avalanche.h"
 #include "ai/riderhandler.h"
@@ -139,9 +141,20 @@ struct sAngerSlot_2D4C08 {
 };
 
 struct sAnger_2D4C08 {
-    cRider* rider;                  // 0x0
+    cRider* rider;                  // 0x0 the PS2 virtual-base pointer to the cRider; read it through RIDER_2D4C08
     sAngerSlot_2D4C08* slots;       // 0x4
 };
+
+/**
+ * The shared cRider of an anger indicator: the virtual base of the cAngerFX that @p self views. The PS2 build reads
+ * g++ 2.95's virtual-base pointer as the plain word at 0x0 where it is used, as retail does. Other compilers convert:
+ * clang keeps the virtual-base offset in the vtable and has the vptr at 0x0.
+ */
+#if RETAIL_VTABLES
+#define RIDER_2D4C08(self) ((self)->rider)
+#else
+#define RIDER_2D4C08(self) (&static_cast<cRider&>(*(cAngerFX*)(self)))
+#endif /* RETAIL_VTABLES */
 
 struct sPlayers_2D4C08 {
     int f0;
@@ -186,17 +199,17 @@ static inline sPlayers_2D4C08* players_2D4C08()
  */
 extern "C" void cAngerFX_update(sAnger_2D4C08* self)
 {
-    if (self->rider->isHuman() != 0) {
+    if (RIDER_2D4C08(self)->isHuman() != 0) {
         return;
     }
     for (unsigned int i = 0; i < players_2D4C08()->count; i++) {
         cGame* game = SSXApp->Game;
-        char* other = *(char**)(*(char**)(*(char**)(((sPlayers_2D4C08*)game->ViewMan)->p[i] + 0xA8) + 0x20) + 4);
+        char* other = (char*)game->ViewMan->PlayerCamera[i]->ChaseController->Target->Rider;
         if (other == 0) {
             continue;
         }
         sAngerSlot_2D4C08* st = &self->slots[i];
-        if (self->rider->mIsInNIS != 0) {
+        if (RIDER_2D4C08(self)->mIsInNIS != 0) {
             st->level = 0;
             return;
         }
@@ -207,7 +220,7 @@ extern "C" void cAngerFX_update(sAnger_2D4C08* self)
             return;
         }
         void* aggr = cBEAggressionInterface_getThis();
-        int riderAIIndex = self->rider->getAIIndex();
+        int riderAIIndex = RIDER_2D4C08(self)->getAIIndex();
         int lvl = cBEAggressionInterface_getAggression(aggr, riderAIIndex, ((cRider*)other)->getAIIndex());
         int old = st->anger;
         st->anger = lvl;
@@ -287,7 +300,12 @@ struct sVE_2D5048 {
     void* fn;
 };
 
+// The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
+// which moves every member up 4 bytes: hostVptr stands for it there.
 struct sGfx_2D5048 {
+#if !RETAIL_VTABLES
+    void* hostVptr;
+#endif /* RETAIL_VTABLES */
     char pad0[0xE84];
     sRState_2D5048* top;    // 0xE84
     char pad1[0xFAC - 0xE88];
@@ -295,6 +313,10 @@ struct sGfx_2D5048 {
     char pad2[0x10D8 - 0xFB0];
     sVE_2D5048* vtable;     // 0x10D8
 };
+#if !RETAIL_VTABLES
+typedef char check_sGfx_2D5048_top[
+    DECOMP_OFFSETOF(sGfx_2D5048, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
+#endif /* RETAIL_VTABLES */
 
 struct sViews_2D5048 {
     char pad[0x14];
@@ -445,7 +467,7 @@ static inline void rsSetB_2D5048(sGfx_2D5048* g, int mask, int shift, int v)
  */
 extern "C" void cAngerFX_render(sAnger_2D4C08* self)
 {
-    if (self->rider->isHuman() != 0) {
+    if (RIDER_2D4C08(self)->isHuman() != 0) {
         return;
     }
     float fade = 1.0f;
@@ -454,7 +476,7 @@ extern "C" void cAngerFX_render(sAnger_2D4C08* self)
         return;
     }
     t4Matrix* viewMatrix = (t4Matrix*)GrMan->GetView();
-    t4Matrix* bm = &self->rider->mAnimModel->SkelMatrices[self->rider->mBoneHead];
+    t4Matrix* bm = &RIDER_2D4C08(self)->mAnimModel->SkelMatrices[RIDER_2D4C08(self)->mBoneHead];
     sV4_2D5048 headPos = ((sV4_2D5048*)&bm->row[0])[3];
     sV4_2D5048 viewPos = MatVec_2D5048(viewMatrix, headPos);
     float z = viewPos.z;

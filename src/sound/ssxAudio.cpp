@@ -1512,7 +1512,8 @@ void cSSXAudio::UnAttachAudioBank(unsigned int handle)
         bm.BANKMONITOR_StopBank(id, 0.0f);
     }
     if (mTrackBankLoaded[slot] != 0) {
-        cBankManager_BANK_UnAttach(*(void**)static_cast<cStreamSys*>(this), slot + 8);
+        cBankManager& banks = *static_cast<cStreamSys*>(this);
+        banks.BANK_UnAttach(slot + 8);
         mTrackBankLoaded[slot] = 0;
         mTrackBankLoadedSection[slot] = -1;
     }

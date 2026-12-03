@@ -2323,8 +2323,10 @@ bool cScriptPlayerChannelSpline::Update(float currFrameNum, float frameDelta, in
 //100%
 INCLUDE_ASM("replay/replaycache", __6cInSeqPvT1Uii);
 #ifdef SKIP_ASM
-// PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*).
-void* operator new[](unsigned int size, void* heap) __asm__("operator_new_array__FPv");
+// PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*). The heap is typed:
+// clang takes operator new[](size_t, void*) for the reserved placement form and never calls it, so the host would
+// build the array over the heap object itself.
+void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
 
 
 /**
@@ -2351,7 +2353,7 @@ cInSeq::cInSeq(char* pHeap, unsigned int heapSize, unsigned int count, cInSeqCom
     mpScriptHeap = 0;
     mpScriptUnused = 0;
     tScriptMainNode** slot = &mpScriptHeap;
-    *slot = new (((char*)&mHeap)) tScriptMainNode[count];
+    *slot = new (&mHeap) tScriptMainNode[count];
     for (unsigned int i = 0; i < mMaxScripts; i++) {
         mpScriptHeap[i].index = i;
         mpScriptHeap[i].pNext = &mpScriptHeap[i + 1];
@@ -4194,8 +4196,10 @@ cScriptPlayerMain::~cScriptPlayerMain()
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Init);
 #ifdef SKIP_ASM
-// PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*).
-void* operator new[](unsigned int size, void* heap) __asm__("operator_new_array__FPv");
+// PORT: array new[] with a heap argument; same symbol as the unit's operator_new_array(void*). The heap is typed:
+// clang takes operator new[](size_t, void*) for the reserved placement form and never calls it, so the host would
+// build the array over the heap object itself.
+void* operator new[](unsigned int size, cScriptHeap* heap) __asm__("operator_new_array__FPv");
 
 
 
@@ -4232,7 +4236,7 @@ int cScriptPlayerMain::Init(tInSeqScriptHeader* data, char* owner, int playerId)
     char* entityData = (char*)data + mpSystemHeader->headerSize;
     if (mpSystemHeader->numEntities != 0) {
         cScriptPlayerEntity** slot = &mpEntityPlayers;
-        *slot = new (owner + 8) cScriptPlayerEntity[mpSystemHeader->numEntities];
+        *slot = new (&((cInSeq*)owner)->mHeap) cScriptPlayerEntity[mpSystemHeader->numEntities];
         for (int i = 0; i < mpSystemHeader->numEntities; i++) {
             entityData += mpEntityPlayers[i].Init((tInSeqScriptEntityBlockHeader*)entityData, (int)this);
         }

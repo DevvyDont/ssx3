@@ -1054,7 +1054,12 @@ struct sRsVertUV_EF950 {
 } __attribute__((aligned(16)));
 
 
+// The graphics manager by its retail offsets. The host's cGraphicsMan has its vptr at 0 (g++ 2.95 put it at 0x10D8),
+// which moves every member up 4 bytes: hostVptr stands for it there.
 struct sRsCtx_EF950 {
+#if !RETAIL_VTABLES
+    void* hostVptr;
+#endif /* RETAIL_VTABLES */
     char pad0[0xE84];
     sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
     char pad1[0x1044 - 0xE88];
@@ -1062,6 +1067,10 @@ struct sRsCtx_EF950 {
     int pad1048;
     int tex104C;                // 0x104C
 };
+#if !RETAIL_VTABLES
+typedef char check_sRsCtx_EF950_top[
+    DECOMP_OFFSETOF(sRsCtx_EF950, top) == DECOMP_OFFSETOF(cGraphicsMan, m_pCurrentDrawState) ? 1 : -1];
+#endif /* RETAIL_VTABLES */
 
 
 

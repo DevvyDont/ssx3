@@ -7,6 +7,7 @@
 #include "vtable.h"
 #include "bx/appman.h"
 #include "ai/riderhandler.h"
+#include "animation/animmodel.h"
 #include "render/ps2graphicsman.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -245,7 +246,7 @@ struct sEnt_ABC8 {
 
 
 struct sSparkFx_ABC8 {
-    char* rider;                // 0x00 (cRider*)
+    char* rider;                // 0x00 the PS2 virtual-base pointer to the cRider; read it through RIDER_ABC8
     char pad04[0xC];
     sV4_ABC8 pos;               // 0x10
     cDynamicColourEmitter* emitter; // 0x20
@@ -267,7 +268,6 @@ extern int D_004A3AFC;
 extern char cRenderStateMan_m_state[];
 
 extern "C" void tParticleEmitter_stepContinous(void* self, float val);
-int cRider_getMotionState(void* self) __asm__("cRider_getMotionState__FPv");
 extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* d, void* vel, int alive, float dt);
 extern "C" void tParticleEmitter_setColour(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c, sV4_ABC8* d, float t);
 extern "C" void tParticleEmitter_setVelocity1(void* self, sV4_ABC8* a, sV4_ABC8* b, sV4_ABC8* c, sV4_ABC8* d);
@@ -408,14 +408,38 @@ static inline float RandRange_ABC8(float lo, float range)
     return Rand_ABC8() * range + lo;
 }
 
-static inline sV4_ABC8 BoneRow_ABC8(char* r, int i)
+/**
+ * The shared cRider of a board spark effect: the virtual base of the cBoardSparkFX that @p self views. The PS2 build
+ * reads g++ 2.95's virtual-base pointer as the plain word at 0x00 where it is used (retail reloads it after a VU0 asm
+ * block). Other compilers convert: clang keeps the virtual-base offset in the vtable and has the vptr at 0x00. A
+ * macro, not an inline function: an inline call loads the pointer once, ahead of the asm.
+ */
+#if RETAIL_VTABLES
+#define RIDER_ABC8(self) ((cRider*)(self)->rider)
+#else
+#define RIDER_ABC8(self) (&static_cast<cRider&>(*(cBoardSparkFX*)(self)))
+#endif /* RETAIL_VTABLES */
+
+/**
+ * Row @p i of the rider's board bone matrix (mBoneBoardChild in its model's SkelMatricesScaled).
+ *
+ * @param rider  the rider
+ * @param i      the row (0 front, 2 side)
+ * @return the row
+ */
+static inline sV4_ABC8 BoneRow_ABC8(cRider* rider, int i)
 {
-    return ((sV4_ABC8*)(*(char**)(*(char**)(r + 0x780) + 0x34) + (*(int*)(r + 0x8A4) << 6)))[i];
+    return ((sV4_ABC8*)((char*)rider->mAnimModel->SkelMatricesScaled + (rider->mBoneBoardChild << 6)))[i];
 }
 
-static inline sV4_ABC8 RiderSide_ABC8(char* vrider)
+/**
+ * The rider's side vector: row 0 of mMatrix.
+ *
+ * @param rider  the rider
+ * @return the side vector
+ */
+static inline sV4_ABC8 RiderSide_ABC8(cRider* rider)
 {
-    cRider* rider = (cRider*)vrider;
     return *(sV4_ABC8*)&rider->mMatrix;
 }
 
@@ -433,7 +457,7 @@ static inline sV4_ABC8 RiderSide_ABC8(char* vrider)
 // Board spark FX update: emitter direction/colour from the rider's motion, then the glow and spark points.
 extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
 {
-    cRider* rider = (cRider*)self->rider;
+    cRider* rider = RIDER_ABC8(self);
     float dt = 1.0f / (float)cAppMan_TheAppMan->TimerHz;
     tSurfData* surfaceData = &SSXApp->Game->SurfPropCache->SurfData[rider->mSurfaceType];
     tParticleEmitter_stepContinous(self->gfx, dt);
@@ -445,9 +469,9 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
     self->f70 = 0;
     self->f74 = 0;
     self->f78 = 0;
-    float bspeed = Len_ABC8(*(sV4_ABC8*)(self->rider + 0x1E0));
+    float bspeed = Len_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity);
     bool fastEnough = 277.77777099609375f < bspeed;
-    bool isRailSlide = cRider_getMotionState(self->rider) == MS_Railslide;
+    bool isRailSlide = RIDER_ABC8(self)->getMotionState() == MS_Railslide;
     if (fastEnough) {
         if (surfaceData->GrindingSparks) {
             self->f70 = 1;
@@ -455,16 +479,17 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
                 self->f74 = 1;
             }
         }
-        if ((isRailSlide && surfaceData->GrindingParticles) || *(int*)(self->rider + 0x438) == eST_Wood_Surface) {
+        if ((isRailSlide && surfaceData->GrindingParticles) || RIDER_ABC8(self)->mSurfaceType == eST_Wood_Surface) {
             self->f78 = 1;
         }
     }
-    sV4_ABC8 particlePosition = Add_ABC8(*(sV4_ABC8*)(self->rider + 0x460), Scale_ABC8(*(sV4_ABC8*)(self->rider + 0x1E0), 0.009999999776482582f));
+    sV4_ABC8 particlePosition = Add_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mGroundContactPoint,
+                                         Scale_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity, 0.009999999776482582f));
     self->pos = particlePosition;
     if (self->f78) {
         float maxChance = 0.6000000238418579f;
         sV4_ABC8 groundColour;
-        if (*(int*)(self->rider + 0x438) == eST_Wood_Surface) {
+        if (RIDER_ABC8(self)->mSurfaceType == eST_Wood_Surface) {
             sV4_ABC8 presetColour;
             presetColour.x = 0.21559999883174896f;
             presetColour.y = 0.18000000715255737f;
@@ -473,14 +498,15 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
             groundColour = presetColour;
             maxChance = 0.10000000149011612f;
         } else {
-            cBeing& being = *(cRider*)self->rider;
+            cBeing& being = *RIDER_ABC8(self);
             sCol_ABC8 c = ((sEnt_ABC8*)(cRenderStateMan_m_state + 0x28))[being.getAIIndex()].col;
             groundColour = sV4_ABC8(c.r, c.g, c.b, c.a);
             ScaleTo_ABC8(groundColour, groundColour, 2.0f);
             groundColour.w = 1.0f;
         }
-        sV4_ABC8 sideways = Scale_ABC8(Scale_ABC8(RiderSide_ABC8(self->rider), bspeed), 0.25f);
-        sV4_ABC8 particleVelocity = Sub_ABC8(Add_ABC8(Scale_ABC8(*(sV4_ABC8*)(self->rider + 0x1E0), 1.2000000476837158f), sideways),
+        sV4_ABC8 sideways = Scale_ABC8(Scale_ABC8(RiderSide_ABC8(RIDER_ABC8(self)), bspeed), 0.25f);
+        sV4_ABC8 particleVelocity = Sub_ABC8(Add_ABC8(Scale_ABC8(*(sV4_ABC8*)&RIDER_ABC8(self)->mVelocity,
+                                                                 1.2000000476837158f), sideways),
                                 Scale_ABC8(sideways, Rand_ABC8() * 2.0f));
         float chance = MIN_ABC8(bspeed / 1666.666748046875f * 0.10000000149011612f, maxChance);
         bool active = Rand_ABC8() < chance;
@@ -489,9 +515,9 @@ extern "C" void cBoardSparkFX_update(sSparkFx_ABC8* self)
         cDynamicColourEmitter_update(self->emitter, &particlePosition, 0, 0, 0, 0.01666666753590107f);
     }
     if (self->f70) {
-        cRider* riderObj = (cRider*)self->rider;
-        const sV4_ABC8& side = BoneRow_ABC8(((char*)riderObj), 2);
-        const sV4_ABC8& front = BoneRow_ABC8(((char*)riderObj), 0);
+        cRider* riderObj = RIDER_ABC8(self);
+        const sV4_ABC8& side = BoneRow_ABC8(riderObj, 2);
+        const sV4_ABC8& front = BoneRow_ABC8(riderObj, 0);
         bool uberState = cPowerUpFXToggles_m_SuperUberStateTest != 0 || cPowerUpFXToggles_m_UberStateTest != 0 || 0.0f < riderObj->mUberTimer;
         if (uberState) {
             sV4_ABC8 a, b, c, d;

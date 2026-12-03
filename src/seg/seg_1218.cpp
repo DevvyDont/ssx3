@@ -5561,6 +5561,10 @@ int cComputer::getSpinCmd(tSpinCmd* cmd)
         if (mGrabID == cComputerState::kNoGrab)
             return -1;
     }
+#ifdef HOST
+    // clang compiles flowing off the end of a value-returning function to a trap (ud2); the caller ignores the value
+    return -1;
+#endif /* HOST */
 }
 #endif
 

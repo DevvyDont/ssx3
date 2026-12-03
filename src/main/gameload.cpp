@@ -2278,14 +2278,17 @@ static inline int IsReady_1840(void** o)
     return *o && *(int*)*o;
 }
 
-static inline int Count_1840(char* self)
+
+/** The number of human players in the race (cAI::NumberOfPlayersAllocated). */
+static inline int NumPlayers_1840(cGame* game)
 {
-    return *(int*)(*(char**)(self + 0xC) + 0x7C);
+    return game->AI->NumberOfPlayersAllocated;
 }
 
-static inline char* At_1840(char* self, int i)
+/** Human player @p i's rider (cAI::Players). */
+static inline cPlayer* Player_1840(cGame* game, int i)
 {
-    return *(char**)(*(char**)(self + 0xC) + (i << 2) + 0x40);
+    return game->AI->Players[i];
 }
 
 /**
@@ -2320,8 +2323,8 @@ bool cGame::activatePauseMenu()
         }
     } else {
         int i;
-        for (i = 0; i < Count_1840(((char*)this)); i++) {
-            cPlayer* rider = (cPlayer*)At_1840(((char*)this), i);
+        for (i = 0; i < NumPlayers_1840(this); i++) {
+            cPlayer* rider = Player_1840(this, i);
             if (rider->mIsLocal) {
                 int ctrlId = cBENewPlayerInterface_getRiderCtrlID(bi, i);
                 void** controller = PlayerObj_1840(ctrlId);
@@ -2340,8 +2343,8 @@ bool cGame::activatePauseMenu()
         if (sel < 0) {
             int i;
             sel = 0;
-            for (i = 0; i < Count_1840(((char*)this)); i++) {
-                cPlayer* rider = (cPlayer*)At_1840(((char*)this), i);
+            for (i = 0; i < NumPlayers_1840(this); i++) {
+                cPlayer* rider = Player_1840(this, i);
                 if (rider->mIsLocal) {
                     int ctrlId = cBENewPlayerInterface_getRiderCtrlID(bi, i);
                     if (IsReady_1840(PlayerObj_1840(ctrlId))) {

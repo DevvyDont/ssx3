@@ -2280,6 +2280,10 @@ static inline void QuatMulTo_LP(sVec4XW& a, sVec4XW b)
 static inline sVec4XW operator*=(sVec4XW& a, const sVec4XW& b)
 {
     a = QuatMul_LP(a, b);
+#ifdef HOST
+    // clang compiles flowing off the end of a value-returning function to a trap (ud2); g++ 2.95 just returns
+    return a;
+#endif /* HOST */
 }
 
 static inline float deadzone_LP(float v, float k)
@@ -3337,8 +3341,9 @@ void cRider::updateSplit10()
         }
         else
         {
+            cBeing& being = *this;
             cWScriptMan_doOnCollideScript(cWScriptMan_TheWScriptMan, (char*)&CollideInfo, (char*)&CollideIntersectInfo,
-                    (char*)&VPTR_AT(this, sizeof(cRiderState)));
+                    (char*)&being);
         }
     }
     this->updateTestSurface();
@@ -3577,6 +3582,10 @@ static inline sVec4W AxisAngle_1AA0(const t4Vector& axis, float angle)
 static inline sVec4W Rotate_1AA0(sVec4W& q, const t4Vector& axis, float angle)
 {
     q = QuatMul_1AA0(AxisAngle_1AA0(axis, angle), q);
+#ifdef HOST
+    // clang compiles flowing off the end of a value-returning function to a trap (ud2); g++ 2.95 just returns
+    return q;
+#endif /* HOST */
 }
 
 static inline float Atan2_1AA0(float y, float x)

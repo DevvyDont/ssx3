@@ -1335,6 +1335,10 @@ extern "C" void fSinCos(float* s, float* c, float angle);
 static inline t4Matrix operator*=(t4Matrix& a, const t4Matrix& b)
 {
     Mat4MulInPlaceVolatile(&a, &b);
+#ifdef HOST
+    // clang compiles flowing off the end of a value-returning function to a trap (ud2); g++ 2.95 just returns
+    return a;
+#endif /* HOST */
 }
 
 // Rotate m about axis by angle, keeping its translation.
