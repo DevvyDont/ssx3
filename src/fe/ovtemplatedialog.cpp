@@ -2060,7 +2060,6 @@ extern "C" void cUIStateStack_pop(void* self, int a1);
 extern "C" void cGame_exit(void* game, int toFrontEnd);
 extern "C" void cGame_restart(void* self);
 void cReplay_stopAutoReplay(void* self) __asm__("cReplay_stopAutoReplay__FPv");
-extern "C" void cRider_quitEvent(char* self);
 extern "C" void cGame_setState(void* self, int a, int b, int refresh);
 extern "C" void cGameModeMan_initGameMode(void* self, int mode);
 extern "C" int cBENewRaceInterface_setGameEvent(void* self, int ev);
@@ -2088,11 +2087,7 @@ extern char str_Save_Profile[];
 
 // Same vtable entry; the void/int return only changes v0/v1 choice around the call.
 struct sVV_D5A8 { short delta; short index; void (*fn)(void*); };
-struct sGame_D5A8 { char pad[0xC]; char* f0C; };
-struct sP40_D5A8 { char pad[0x40]; char* f40; };
-struct sP18_D5A8 { char pad[0x18]; char* f18; };
 static inline char* Game_D5A8() { return ((char*)(SSXApp)->Game); }
-static inline char* Rider_D5A8() { return ((sP18_D5A8*)((sP40_D5A8*)((sGame_D5A8*)Game_D5A8())->f0C)->f40)->f18; }
 
 static inline void Play_20D5A8(char* self)
 {
@@ -2233,7 +2228,7 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
             }
             case 5:
                 Pop_20D5A8();
-                cRider_quitEvent(Rider_D5A8());
+                SSXApp->Game->AI->Players[0]->quitEvent();
                 break;
             case 6: {
                 mRemovePDA = 0;
