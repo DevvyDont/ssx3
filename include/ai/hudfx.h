@@ -55,7 +55,7 @@ struct cHUDFX {
     // Methods bound to their retail symbols by asm labels.
     void update() __asm__("cHUDFX_update");
     void copyDispStr(signed char *str) __asm__("cHUDFX_copyDispStr");
-    void set(int id, signed char *displayStr, int decayTime, float fparg0) __asm__("cHUDFX_set");
+    void set(int id, signed char *displayStr, float decayTime, int data) __asm__("cHUDFX_set");
     void set1(int id, int displayInt, float fparg0, int data) __asm__("cHUDFX_set1");
     void setAsync(int fxId, int displayInt, float fparg0, int fxData) __asm__("cHUDFX_setAsync");
     void setAsync1(int fxId, signed char *displayStr, int data, float fparg0) __asm__("cHUDFX_setAsync1");

@@ -1478,7 +1478,19 @@ struct Q_5358 {
 } __attribute__((aligned(16)));
 
 extern "C" void cRider_updateOrientationImplicit(cRider* self);
+// cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
+// of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
+// the copy's address itself.
+#ifdef HOST
+extern "C" void cRider_rotateOrientation_5358p(void* self, Q_5168* dir, float angle)
+    __asm__("cRider_rotateOrientation");
+static inline void cRider_rotateOrientation_5358(void* self, Q_5168 dir, float angle)
+{
+    cRider_rotateOrientation_5358p(self, &dir, angle);
+}
+#else
 extern "C" void cRider_rotateOrientation_5358(void* self, Q_5168 dir, float angle) __asm__("cRider_rotateOrientation");
+#endif /* HOST */
 // PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
 extern "C" void cRider_verifyRailslideModeDEBUG_5358(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
 
@@ -1569,7 +1581,18 @@ struct Q_5640 {
 extern "C" void fSinCos(float* s, float* c, float angle);
 extern "C" void cRiderAnimBase_changeHeadingOffset(void* self, float angle);
 extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend);
+// cRider::rotateOrientation reads its axis through a t4Vector*. The PS2 passes a 16-byte vector by value as the address
+// of a caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes
+// the copy's address itself.
+#ifdef HOST
+extern "C" void cRider_rotateOrientation(void* self, t4Vector* dir, float angle);
+static inline void cRider_rotateOrientation(void* self, t4Vector dir, float angle)
+{
+    cRider_rotateOrientation(self, &dir, angle);
+}
+#else
 extern "C" void cRider_rotateOrientation(void* self, t4Vector dir, float angle);
+#endif /* HOST */
 // PORT: the unit defines cRider_verifyRailslideModeDEBUG with no parameters; this caller passes the rider.
 extern "C" void cRider_verifyRailslideModeDEBUG_p(void* self) __asm__("cRider_verifyRailslideModeDEBUG");
 extern Q_5640 t4vect_Origin_5640 __asm__("t4vect_Origin");
@@ -2426,21 +2449,17 @@ extern "C" void cHUDFX_copyDispStr(cHUDFX*, signed char *);
 /**
  * Starts a HUD effect showing a string.
  *
- * The int and float arguments are named the wrong way round: @p decayTime carries the effect's data and @p
- * fparg0
- * its decay time.
- *
  * @param id  the effect (On Tour eHUDFXID)
  * @param displayStr  the text to show
- * @param decayTime  the effect's data (On Tour int data)
- * @param fparg0  how long the effect lasts (On Tour float decayTime)
+ * @param decayTime  how long the effect lasts (On Tour decayTime)
+ * @param data  the effect's data (On Tour data)
  */
-void cHUDFX::set(int id, signed char *displayStr, int decayTime, float fparg0)
+void cHUDFX::set(int id, signed char *displayStr, float decayTime, int data)
 {
     copyDispStr(displayStr);
     ID = id;
-    MaxDecay = fparg0;
-    Data = decayTime;
+    MaxDecay = decayTime;
+    Data = data;
     CurDecay = 0.0f;
     DisplayInt = 0;
 }

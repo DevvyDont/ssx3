@@ -1230,7 +1230,17 @@ extern "C" void* cPathSys_getTrackPath(void* tree, int id);
 extern "C" float cTrackPath_getFinishLineParam(void* node);
 // NOTE: float before the flags pointer. EABI numbers int and float args separately, so this is the same ABI as
 // the (self, int*, float) definition; this caller's arg-load order needs it (every other landed user is order-neutral).
+// cPath::getPathPos takes (inRange, pathParam); the retail code here sets the float up first, which this order
+// reproduces (on the PS2 it travels in $f12 either way). The host passes the definition's order.
+#ifdef HOST
+t4Vector cPath_getPathPos_A768p(void* path, int* inRange, float t) __asm__("cPath_getPathPos");
+static inline t4Vector cPath_getPathPos_A768(void* path, float t, int* inRange)
+{
+    return cPath_getPathPos_A768p(path, inRange, t);
+}
+#else
 t4Vector cPath_getPathPos_A768(void* path, float t, int* inRange) __asm__("cPath_getPathPos");
+#endif /* HOST */
 void cRider_putAt_A768(cRider* self, t4Vector* pos, t4Vector* dir, float t, int n) __asm__("cRider_putAt");
 // PORT: prototype mismatch. cRider_setControlState/cRider_setMotionState are defined with one param, but callers pass a
 // mode in $a1.

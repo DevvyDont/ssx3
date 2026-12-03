@@ -201,6 +201,7 @@ struct cWorldSound {
     void RemoveInstanceFromGrid(tInstanceAudio* instAudio) __asm__("cWorldSound_RemoveInstanceFromGrid");
     void RemoveInstanceFromOverlapList(tInstanceAudio* pInst) __asm__("cWorldSound_RemoveInstanceFromOverlapList");
     void TriggerWorldAudio(const t4Vector* pos, int k) __asm__("cWorldSound_TriggerWorldAudio");
+    float CalculateVolume(float curve, float ratio) __asm__("cWorldSound_CalculateVolume");
     void TriggerGridAudioNode(const t4Vector& listener, int viewPort, tInstanceAudio* instAudio)
         __asm__("cWorldSound_TriggerGridAudioNode");
     void CalcAudioVolumeBox(tAudioVolume* pAVol, t3Vector& t3min, t3Vector& t3max)

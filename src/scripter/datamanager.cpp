@@ -688,7 +688,8 @@ extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* 
 extern "C" bool cVidEngine_PlayVideo(void* self);
 extern "C" void cVidEngine_UpdateVideo(void* self);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
-extern "C" void cTransitionMan_StartTransition(void* snd, int a1, int h, int h2, int a4, int a5, float t0, float t1, float t2);
+extern "C" void cTransitionMan_StartTransition(void* snd, int initiator, int transitionIn, int transitionOut,
+        float inTime, float holdTime, float outTime, int useScreenGrab, int externalTimePercentage);
 // PORT: real parameter order of cTransitionMan_StartTransition has the floats before the two trailing ints (cf. boardwakefx).
 void cTransitionMan_StartTransition_f(void* snd, int a1, int h, int h2, float t0, float t1, float t2, int a4, int a5) __asm__("cTransitionMan_StartTransition");
 extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int h, int a3, float t);
@@ -1924,7 +1925,8 @@ extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* 
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" void cTransitionMan_EndTransition(void* p);
 extern "C" int cSSXScriptEngine_MakeTransitionObject(void* self, int a1, int a2);
-extern "C" void cTransitionMan_StartTransition(void* snd, int a1, int h, int h2, int a4, int a5, float t0, float t1, float t2);
+extern "C" void cTransitionMan_StartTransition(void* snd, int initiator, int transitionIn, int transitionOut,
+        float inTime, float holdTime, float outTime, int useScreenGrab, int externalTimePercentage);
 extern "C" void cTransitionMan_StartTransitionOut(void* snd, int a1, int h, float t);
 extern "C" void cTransitionMan_StartTransitionScreenGrab(void* snd, int a1, int h, int a3, float t);
 
@@ -1974,7 +1976,10 @@ int tNISList::DoTransitionToNext()
                 }
                 int transitionOut = cSSXScriptEngine_MakeTransitionObject(*(void**)this,
                         transitionInfo->endTransitionType, transitionInfo->endTransitionColour);
-                cTransitionMan_StartTransition(snd, 2, transition, transitionOut, 0, 0, (float)transitionInfo->endFadeToTransitionFrames * 0.01666666753590107f, (float)transitionInfo->endHoldTransitionFrames * 0.01666666753590107f, (float)transitionInfo->endFadeFromTransitionFrames * 0.01666666753590107f);
+                cTransitionMan_StartTransition(snd, 2, transition, transitionOut,
+                        (float)transitionInfo->endFadeToTransitionFrames * 0.01666666753590107f,
+                        (float)transitionInfo->endHoldTransitionFrames * 0.01666666753590107f,
+                        (float)transitionInfo->endFadeFromTransitionFrames * 0.01666666753590107f, 0, 0);
                 mTransitionWaitFrames = transitionInfo->endFadeToTransitionFrames +
                         transitionInfo->endHoldTransitionFrames;
             } else {

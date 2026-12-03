@@ -1117,7 +1117,8 @@ void* cGame_getTransitionMan(void* self, int id) __asm__("cGame_getTransitionMan
 // cTransitionObj's constructor: the white fade is built by hand, as retail fills its colour after the allocation,
 // straight into the constructor's argument (EA's inline tARGB(a, r, g, b), which our tARGB lacks).
 void* cTransitionObj_cTransitionObj(void* self) __asm__("cTransitionObj_cTransitionObj__FPv");
-extern "C" void cTransitionMan_StartTransition(void* self, int a1, int a2, void* a3, float f0, float f1, int a4, int a5, float f2);
+extern "C" void cTransitionMan_StartTransition(void* self, int initiator, int transitionIn, void* transitionOut,
+        float inTime, float holdTime, float outTime, int useScreenGrab, int externalTimePercentage);
 extern void* cFade_TObj_vtbl[];
 
 
@@ -1149,7 +1150,7 @@ void cGFSessionTeleportState::gainFocus(int)
 #else
     ::new (fade) cFade_TObj(colour);
 #endif /* RETAIL_VTABLES */
-    cTransitionMan_StartTransition(transitionMan, 1, 0, fade, 0.0f, 0.0f, 0, 0, one);
+    cTransitionMan_StartTransition(transitionMan, 1, 0, fade, 0.0f, 0.0f, one, 0, 0);
 }
 #endif
 

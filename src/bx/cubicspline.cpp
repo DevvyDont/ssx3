@@ -31,21 +31,18 @@ void cCubicSplineInterpolant::initCommon(int n)
 }
 #endif
 
-extern "C" void cCubicSplineInterpolant_initCommon(void* self);
-
 //99.62%
 INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initAsNatural__FPv);
 #ifdef SKIP_ASM
 /**
- * Prepares a spline interpolant as a natural spline: cCubicSplineInterpolant_initCommon, then clears the type bit (bit
- * 0).
+ * Prepares a spline interpolant as a natural spline: initCommon(@p n), then clears the type bit (bit 0). The spline
+ * camera algorithm builds its interpolants with it.
  *
- * The point count is the second argument, which the C does not declare; it reaches cCubicSplineInterpolant_initCommon
- * untouched in its register. The spline camera algorithm builds its interpolants with it.
+ * @param n  number of points (On Tour numPoints)
  */
-void cCubicSplineInterpolant::initAsNatural()
+void cCubicSplineInterpolant::initAsNatural(int n)
 {
-    cCubicSplineInterpolant_initCommon(this);
+    initCommon(n);
     *(int*)this &= -2;
 }
 #endif
@@ -56,16 +53,16 @@ INCLUDE_ASM("bx/cubicspline", cCubicSplineInterpolant_initAsClamped__FPvff);
 /**
  * Prepares a spline interpolant as a clamped spline with given end slopes.
  *
- * Runs cCubicSplineInterpolant_initCommon (the point count is the undeclared second argument, passed through in its
- * register), sets the type bit (bit 0), and parks @p start in the first segment's fifth float (+0x10 of the data, +0x8)
- * and @p end in +0x4 until cCubicSplineInterpolant_calculateSplines reads them.
+ * Runs initCommon(@p n), sets the type bit (bit 0), and parks @p start in the first segment's fifth float (+0x10 of
+ * the data, +0x8) and @p end in +0x4 until cCubicSplineInterpolant_calculateSplines reads them.
  *
+ * @param n  number of points (On Tour numPoints)
  * @param start  the slope at the first point
  * @param end  the slope at the last point
  */
-void cCubicSplineInterpolant::initAsClamped(float start, float end)
+void cCubicSplineInterpolant::initAsClamped(int n, float start, float end)
 {
-    cCubicSplineInterpolant_initCommon(this);
+    initCommon(n);
     unsigned int flags = *(unsigned int*)this;
     cCSICubicSpline* ptr = CubicSplines;
     flags |= 1;

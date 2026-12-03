@@ -281,7 +281,17 @@ static inline void fSinCos_5778(float angle, float* s, float* c) { fSinCos(s, c,
 #else
 extern "C" void fSinCos_5778(float angle, float* s, float* c) __asm__("fSinCos");
 #endif /* HOST */
+// cDynamicColourEmitter::update takes the frame time last; this call sets it up first. The host passes it last.
+#ifdef HOST
+extern "C" void cDynamicColourEmitter_update(void* em, void* pos, void* vel, void* col, int alive, float dt);
+static inline void cDynamicColourEmitter_update_Data(float dt, void* emitter, sV4_5778* pos, sV4_5778* vel,
+                                                     sV4_5778* col, int on)
+{
+    cDynamicColourEmitter_update(emitter, pos, vel, col, on, dt);
+}
+#else
 extern "C" void cDynamicColourEmitter_update_Data(float dt, void* emitter, sV4_5778* pos, sV4_5778* vel, sV4_5778* col, int on) __asm__("cDynamicColourEmitter_update");
+#endif /* HOST */
 
 // Rotates obj->mat by ANGLE about AXIS, keeping its translation (used on the active node and on the
 // returned frame data, which both keep their matrix in `mat`).
@@ -1560,14 +1570,14 @@ extern int cAvalanche_m_resolved;
  *
  * @param id  avalanche id
  * @param obj  the world instance that falls
- * @param type  the instance's kind, mapped to the node's base type
  * @param life  life in seconds
  * @param fadeIn  fade-in time in seconds
  * @param fadeOut  fade-out time in seconds
  * @param nodeSpeed  speed (scales the emitter time step)
+ * @param type  the instance's kind, mapped to the node's base type
  */
-extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, int type, float life, float fadeIn,
-                                           float fadeOut, float nodeSpeed)
+extern "C" void cAvalanche_addAvalancheNode(int id, tInstanceRecord* obj, float life, float fadeIn, float fadeOut,
+                                           float nodeSpeed, int type)
 {
     tAvalanche* avalanche = cAvalanche_m_avalancheList;
     while (avalanche != 0 && avalanche->m_id != id)

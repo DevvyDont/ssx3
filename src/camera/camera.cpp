@@ -2346,7 +2346,7 @@ void cRelativeChaseAlgorithm::snap(int id)
 //100%
 INCLUDE_ASM("camera/camera", cSplineCamAlgorithm_cSplineCamAlgorithm);
 #ifdef SKIP_ASM
-// PORT: cCubicSplineInterpolant_initAsNatural is declared (void*) but forwards a second argument (the key count) in $a1.
+// cCubicSplineInterpolant::initAsNatural(n) under its C name (its g++ 2.95 symbol says (void*)).
 void cCubicSplineInterpolant_initAsNatural_2(void* spline, int n) __asm__("cCubicSplineInterpolant_initAsNatural__FPv");
 extern "C" void cCubicSplineInterpolant_addPoint(void* spline, float x, float y);
 extern "C" float cCubicSplineInterpolant_evaluate(void* spline, float x);
@@ -4928,7 +4928,8 @@ struct sVec_164878 {
 
 extern sVec_164878 t4vect_ZAxis_v164878 __asm__("t4vect_ZAxis");
 extern int cLookAtChaseAlgorithm_halfPipeSplineActiveFlag;
-// PORT: cCubicSplineInterpolant_initAsClamped takes (spline, knot count, x, y); its mangled name says (void*, float, float).
+// cCubicSplineInterpolant::initAsClamped(n, start, end) under its C name (its g++ 2.95 symbol says
+// (void*, float, float)).
 void cCubicSplineInterpolant_initAsClamped_ivff(void* spline, int n, float x, float y) __asm__("cCubicSplineInterpolant_initAsClamped__FPvff");
 
 // PORT: PS2-only VU0 inline asm (a - b).

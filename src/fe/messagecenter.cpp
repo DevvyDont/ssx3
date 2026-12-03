@@ -332,7 +332,7 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cFEStateRequestLine_updatePlayList_77D0(void* self) __asm__("cFEStateRequestLine_updatePlayList");
 
 extern "C" void cFEStateRequestLine_updateCurrentlyPlaying_77D0(void* self) __asm__("cFEStateRequestLine_updateCurrentlyPlaying");
-extern "C" void cSSXAudio_StartLocationMusic(void* p, int a, int b, int64_t c, int d);
+extern "C" void cSSXAudio_StartLocationMusic(void* p, int startEvent, int skipPeakTheme, int type, int requestLine);
 extern "C" void cMusicSys_PreviewSong(void* list, int idx);
 
 /**

@@ -6682,7 +6682,17 @@ INCLUDE_ASM("ai/control/handplantcontrol", cDangerMan_CalcAppliedDangerLevel);
 
 
 
+// cAvalanche_getAvalancheDataByPosition returns its record and takes the position by value. The PS2 ABI passes both
+// by address (the result's and the position's), which is how this unit calls it; the host calls the by-value form.
+#ifdef HOST
+extern "C" tAvalanchePositionalData cAvalanche_getAvalancheDataByPosition(t3Vector position);
+static inline void cAvalanche_getAvalancheDataByPosition(tAvalanchePositionalData* out, t3Vector* pos)
+{
+    *out = cAvalanche_getAvalancheDataByPosition(*pos);
+}
+#else
 extern "C" void cAvalanche_getAvalancheDataByPosition(tAvalanchePositionalData* out, t3Vector* pos);
+#endif /* HOST */
 
 /**
  * Works out the danger level that applies to rider @p pl: its base level raised by its height band or capped by the

@@ -250,7 +250,7 @@ void cRiderMetrix::resetComboChain()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_addToComboChain);
 #ifdef SKIP_ASM
-extern "C" void cHUDFX_setAsync(void* self, int type, int value, int arg, float f);
+extern "C" void cHUDFX_setAsync(void* self, int type, int value, float f, int arg);
 
 static inline float rmClamp_117638(float v, float lo, float hi)
 {
@@ -291,7 +291,7 @@ void cRiderMetrix::addToComboChain(int points)
             cHUDFX* hudSlot = &hudBank[3];
             if (!rmIsState_117638(hudSlot, 52))
                 curValue = hudBank[3].DisplayInt;
-            cHUDFX_setAsync(hudSlot, 3, curValue, n, 0.0f);
+            cHUDFX_setAsync(hudSlot, 3, curValue, 0.0f, n);
         }
     }
 }
@@ -334,8 +334,17 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_earnComboChain);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 // Same function as cRiderMetrix_addHUDfx1(self, type, value, arg, duration): the float travels in $f12 either way,
-// but the original prototype lists it before arg, which decides the argument evaluation order.
+// but the original prototype lists it before arg, which decides the argument evaluation order. The host passes the
+// arguments in the definition's order.
+#ifdef HOST
+extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
+static inline void cRiderMetrix_addHUDfx1_f(void* self, int type, int value, float duration, int arg)
+{
+    cRiderMetrix_addHUDfx1(self, type, value, arg, duration);
+}
+#else
 extern "C" void cRiderMetrix_addHUDfx1_f(void* self, int type, int value, float duration, int arg) __asm__("cRiderMetrix_addHUDfx1");
+#endif /* HOST */
 extern "C" float cRiderMetrix_evAddCash(void* self, int type, int value);
 
 /**
@@ -805,9 +814,7 @@ static inline bool subStateIs_117FE0(cRiderHandler* s, int st)
     return s->RiderState == st;
 }
 
-// Same function as cHUDFX_setAsync(slot, type, value, arg, f): the float travels in $f12 either way.
-extern "C" void cHUDFX_setAsync(void* self, int type, int value, int arg, float f);
-extern "C" void cHUDFX_setAsync_f(void* slot, int type, int value, float f, int arg) __asm__("cHUDFX_setAsync");
+extern "C" void cHUDFX_setAsync(void* self, int type, int value, float f, int arg);
 
 /**
  * Refreshes the rider's on-screen trick HUD: current trick points, recovery meter and the spin/flip direction
@@ -832,7 +839,7 @@ void cRiderMetrix::updateStaticHUD()
         cSSXAudio_PointsEvent(cAudioInterface_bxAudio(), self->Rider, pts);
     }
     if (self->Rider->getControlState() == CS_Wipeout && !subStateIs_117FE0(((self->Rider)->mRiderHandler), 3))
-        cHUDFX_setAsync_f(&self->HUDfx[11], 11, 0, MinOf(((self->Rider)->mRiderHandler)->RecoverPercent, 1.0f), 0);
+        cHUDFX_setAsync(&self->HUDfx[11], 11, 0, MinOf(((self->Rider)->mRiderHandler)->RecoverPercent, 1.0f), 0);
     else
         self->removeHUDfx(11);
     self->removeHUDfx(0x10);
@@ -876,7 +883,7 @@ void cRiderMetrix::updateStaticHUD()
                     dialPct = approach_117FE0(dialPct, cur, 0.03333333507180214f);
                 }
             }
-            cHUDFX_setAsync_f(&self->HUDfx[13], 13, 0, dialPct, 0);
+            cHUDFX_setAsync(&self->HUDfx[13], 13, 0, dialPct, 0);
         }
         if (self->Rider->getControlState() == CS_Prewind) {
             if (fail != 0)
@@ -933,15 +940,15 @@ void cRiderMetrix::updateStaticHUD()
                 }
                 float w1 = self->Rider->mRiderHandler->getInvertScale();
                 float w2 = self->Rider->mRiderHandler->getOffAxisScale();
-                cHUDFX_setAsync_f(&self->HUDfx[main], main, 0, 1.0f, 0);
+                cHUDFX_setAsync(&self->HUDfx[main], main, 0, 1.0f, 0);
                 if (invertZone1 != kHFX_Null)
-                    cHUDFX_setAsync_f(&self->HUDfx[invertZone1], invertZone1, 0, w1, 1);
+                    cHUDFX_setAsync(&self->HUDfx[invertZone1], invertZone1, 0, w1, 1);
                 if (invertZone2 != kHFX_Null)
-                    cHUDFX_setAsync_f(&self->HUDfx[invertZone2], invertZone2, 0, w1, 1);
+                    cHUDFX_setAsync(&self->HUDfx[invertZone2], invertZone2, 0, w1, 1);
                 if (offAxisZone1 != kHFX_Null)
-                    cHUDFX_setAsync_f(&self->HUDfx[offAxisZone1], offAxisZone1, 0, w2, 2);
+                    cHUDFX_setAsync(&self->HUDfx[offAxisZone1], offAxisZone1, 0, w2, 2);
                 if (offAxisZone2 != kHFX_Null)
-                    cHUDFX_setAsync_f(&self->HUDfx[offAxisZone2], offAxisZone2, 0, w2, 2);
+                    cHUDFX_setAsync(&self->HUDfx[offAxisZone2], offAxisZone2, 0, w2, 2);
                 int prev = 0;
                 if (!slotFree_117FE0(&self->HUDfx[14]))
                     prev = self->HUDfx[14].Data;
@@ -1000,7 +1007,7 @@ void cRiderMetrix::updateStaticHUD()
                         if (kind != prev) {
                             int x = self->getCurTrickStyleSubPoints();
                             int dispPoints = self->CurTrickBonusPoints + x;
-                            cHUDFX_setAsync_f(&self->HUDfx[2], 2, dispPoints, 0.0f, x);
+                            cHUDFX_setAsync(&self->HUDfx[2], 2, dispPoints, 0.0f, x);
                         }
                     }
                 }
@@ -1025,20 +1032,20 @@ void cRiderMetrix::updateStaticHUD()
         actualPct = self->Rider->BoostPowerBar;
     else
         actualPct = approach_117FE0(self->Rider->BoostPowerBar, self->HUDfx[6].CurDecay / self->HUDfx[6].MaxDecay, 0.01666666753590107f);
-    cHUDFX_setAsync_f(&self->HUDfx[5], 5, 0, potentialPct, 0);
-    cHUDFX_setAsync_f(&self->HUDfx[6], 6, 0, actualPct, 0);
+    cHUDFX_setAsync(&self->HUDfx[5], 5, 0, potentialPct, 0);
+    cHUDFX_setAsync(&self->HUDfx[6], 6, 0, actualPct, 0);
     if (self->Rider->mUberLevel == 0) {
         self->removeHUDfx(8);
     } else {
         if (slotFree_117FE0(&self->HUDfx[8]))
-            cHUDFX_setAsync_f(&self->HUDfx[8], 8, 0, 0.0f, 0);
+            cHUDFX_setAsync(&self->HUDfx[8], 8, 0, 0.0f, 0);
         int n = self->Rider->mUberLevel;
         if (n >= 11)
             n = 10;
         int lvl = n - 1;
         float cur = self->HUDfx[8].CurDecay / self->HUDfx[8].MaxDecay;
         float curPct = approach_117FE0(MinOf((float)lvl * 0.1111111119389534f, 1.0f), cur, 0.0066666672937572f);
-        cHUDFX_setAsync(&self->HUDfx[8], 8, 0, lvl, curPct);
+        cHUDFX_setAsync(&self->HUDfx[8], 8, 0, curPct, lvl);
     }
     int uberCount = self->Rider->mUberLevel;
     if (uberCount >= 11)
@@ -1051,12 +1058,12 @@ void cRiderMetrix::updateStaticHUD()
         if (left < k)
             k = left;
         if (slotFree_117FE0(&self->HUDfx[10])) {
-            cHUDFX_setAsync_f(&self->HUDfx[10], 10, 0, 0.0f, 0);
+            cHUDFX_setAsync(&self->HUDfx[10], 10, 0, 0.0f, 0);
             cSSXAudio_StartUberSpin(cAudioInterface_bxAudio(), self->Rider);
         }
         float cur = self->HUDfx[10].CurDecay / self->HUDfx[10].MaxDecay;
         float curPct = approach_117FE0(MinOf((float)k * 0.1111111119389534f, 1.0f), cur, 0.01666666753590107f);
-        cHUDFX_setAsync_f(&self->HUDfx[10], 10, 0, curPct, k);
+        cHUDFX_setAsync(&self->HUDfx[10], 10, 0, curPct, k);
     } else {
         if (!slotFree_117FE0(&self->HUDfx[10]))
             cSSXAudio_EndUberSpin(cAudioInterface_bxAudio(), self->Rider);
@@ -1064,7 +1071,7 @@ void cRiderMetrix::updateStaticHUD()
     }
     if (slotFree_117FE0(&self->HUDfx[9])) {
         if (self->Rider->mUberTimer > 0.0f) {
-            cHUDFX_setAsync_f(&self->HUDfx[9], 9, 0, 0.0f, 0);
+            cHUDFX_setAsync(&self->HUDfx[9], 9, 0, 0.0f, 0);
             cSSXAudio_MaxPowerEvent(cAudioInterface_bxAudio(), self->Rider);
         }
     } else {
@@ -1073,10 +1080,13 @@ void cRiderMetrix::updateStaticHUD()
             self->removeHUDfx(9);
             cSSXAudio_LoseMaxPowerEvent(cAudioInterface_bxAudio(), self->Rider);
         } else {
-            cHUDFX_setAsync_f(&self->HUDfx[9], 9, 0, approach_117FE0(1.0f - self->Rider->mUberTimer * 0.05000000074505806f, cur, 0.01666666753590107f), self->Rider->mUberLevel > 11 ? 11 : self->Rider->mUberLevel);
+            cHUDFX_setAsync(&self->HUDfx[9], 9, 0,
+                            approach_117FE0(1.0f - self->Rider->mUberTimer * 0.05000000074505806f, cur,
+                                            0.01666666753590107f),
+                            self->Rider->mUberLevel > 11 ? 11 : self->Rider->mUberLevel);
         }
     }
-    cHUDFX_setAsync_f(&self->HUDfx[7], 7, self->Totals.TotalPoints, 0.0f, 0);
+    cHUDFX_setAsync(&self->HUDfx[7], 7, self->Totals.TotalPoints, 0.0f, 0);
     cHUDFX* comboSlot = &self->HUDfx[3];
     if (!slotFree_117FE0(comboSlot)) {
         int want = self->ComboPoints;
@@ -1089,7 +1099,7 @@ void cRiderMetrix::updateStaticHUD()
             dispPoints = have + 70;
         else
             dispPoints = want;
-        cHUDFX_setAsync_f(comboSlot, 3, dispPoints, approach_117FE0(1.0f, cur, 0.01666666753590107f), self->NumCombos);
+        cHUDFX_setAsync(comboSlot, 3, dispPoints, approach_117FE0(1.0f, cur, 0.01666666753590107f), self->NumCombos);
         if (self->ComboResetDelay < 0.0f)
             self->HUDfx[3].AdditionalData = 4;
         else
@@ -1104,17 +1114,17 @@ void cRiderMetrix::updateStaticHUD()
             curPct = approach_117FE0(1.0f, self->HUDfx[2].CurDecay / self->HUDfx[2].MaxDecay, 0.01666666753590107f);
         else
             curPct = 0.0f;
-        cHUDFX_setAsync_f(invertZone2, 2, val, curPct, x);
+        cHUDFX_setAsync(invertZone2, 2, val, curPct, x);
     } else if (val > 0) {
-        cHUDFX_setAsync_f(invertZone2, 2, val, 0.0f, x);
+        cHUDFX_setAsync(invertZone2, 2, val, 0.0f, x);
     }
     void* stats = cBE_getInterface_Fv(cBE_getBE(), 11);
     int moneyTotal = cBEEconInterface_getMoney1(stats, self->Rider->getAIIndex());
-    cHUDFX_setAsync_f(&self->HUDfx[25], 25, moneyTotal, 0.0f, 0);
+    cHUDFX_setAsync(&self->HUDfx[25], 25, moneyTotal, 0.0f, 0);
     if (!slotFree_117FE0(&self->HUDfx[4])) {
         int have = self->HUDfx[4].DisplayInt;
         float cur = self->HUDfx[4].CurDecay / self->HUDfx[4].MaxDecay;
-        cHUDFX_setAsync_f(&self->HUDfx[4], 4, have, approach_117FE0(1.0f, cur, 0.01666666753590107f), 0);
+        cHUDFX_setAsync(&self->HUDfx[4], 4, have, approach_117FE0(1.0f, cur, 0.01666666753590107f), 0);
     }
 }
 #endif
@@ -1373,7 +1383,7 @@ float cRiderMetrix::evFrag()
 //100%
 INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evCollectMultiplier);
 #ifdef SKIP_ASM
-extern "C" void cHUDFX_setAsync(void* self, int type, int value, int arg, float f);
+extern "C" void cHUDFX_setAsync(void* self, int type, int value, float f, int arg);
 
 /**
  * Records a collected multiplier and shows it when it beats the best so far.
@@ -1392,7 +1402,7 @@ float cRiderMetrix::evCollectMultiplier(float value)
     {
         if (CurTrickPointMult < value)
         {
-            cHUDFX_setAsync(&hudBank[4], 4, (int)value, 0, 0.0f);
+            cHUDFX_setAsync(&hudBank[4], 4, (int)value, 0.0f, 0);
             CurTrickPointMult = value;
         }
     }

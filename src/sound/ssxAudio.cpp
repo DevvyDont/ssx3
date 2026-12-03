@@ -1271,7 +1271,7 @@ extern "C" void* cRider_getIdentity(void*);
 extern "C" int cBERewardInterface_getPlayList(void* self, int a1, int a2);
 extern "C" int cBERewardInterface_getRadioMode(void* self, int a1, int a2);
 extern "C" void cSSXAudio_SetRadioMode(void* self, int a1);
-extern "C" void cSSXAudio_SetRadioPlayList(void* self, int a1);
+extern "C" void cSSXAudio_SetRadioPlayList(void* self, int64_t key);
 extern "C" int cMusicSys_GetSongTag(void*);
 extern "C" void cSSXAudio_PickRandomSong(void* self);
 extern "C" void cSSXAudio_StartLocationMusic(void* self, int a1, int a2, int a3, int a4);

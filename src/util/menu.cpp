@@ -224,75 +224,63 @@ int cMenuItem::getKey()
 }
 #endif
 
-// PORT: cMenuSys_getLeft is C++ (void*); this caller passes an int handle.
-void* cMenuSys_getLeft(cMenuSys*) __asm__("cMenuSys_getLeft__FPv");
-
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getLeft__FPv);
 #ifdef SKIP_ASM
 /**
  * Returns the menu system's left-direction input value: cMenuSys_getLeft__FPv (cInput_getValue of input 0x3E) on the
- * item's menu's MenuSys. The float comes back in f0; the C return type here is a placeholder.
+ * item's menu's MenuSys.
  *
- * @return cMenuSys_getLeft__FPv's result
+ * @return the axis value
  */
-void* cMenuItem::getLeft()
+float cMenuItem::getLeft()
 {
-    return cMenuSys_getLeft(Menu->MenuSys);
+    return Menu->MenuSys->getLeft();
 }
 #endif
-
-// PORT: cMenuSys_getRight is C++ (void*); this caller passes an int handle.
-void* cMenuSys_getRight(cMenuSys*) __asm__("cMenuSys_getRight__FPv");
 
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getRight__FPv);
 #ifdef SKIP_ASM
 /**
  * Returns the menu system's right-direction input value: cMenuSys_getRight__FPv (cInput_getValue of input 0x3F) on the
- * item's menu's MenuSys. The float comes back in f0; the C return type here is a placeholder.
+ * item's menu's MenuSys.
  *
- * @return cMenuSys_getRight__FPv's result
+ * @return the axis value
  */
-void* cMenuItem::getRight()
+float cMenuItem::getRight()
 {
-    return cMenuSys_getRight(Menu->MenuSys);
+    return Menu->MenuSys->getRight();
 }
 #endif
-
-// PORT: cMenuSys_getUp is C++ (void*); this caller passes an int handle.
-void* cMenuSys_getUp(cMenuSys*) __asm__("cMenuSys_getUp__FPv");
 
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getUp__FPv);
 #ifdef SKIP_ASM
 /**
  * Returns the menu system's up-direction input value: cMenuSys_getUp__FPv (cInput_getValue of input 0x40) on the item's
- * menu's MenuSys. The float comes back in f0; the C return type here is a placeholder.
+ * menu's MenuSys.
  *
- * @return cMenuSys_getUp__FPv's result
+ * @return the axis value
  */
-void* cMenuItem::getUp()
+float cMenuItem::getUp()
 {
-    return cMenuSys_getUp(Menu->MenuSys);
+    return Menu->MenuSys->getUp();
 }
 #endif
-
-// PORT: cMenuSys_getDown is C++ (void*); this caller passes an int handle.
-void* cMenuSys_getDown(cMenuSys*) __asm__("cMenuSys_getDown__FPv");
 
 //100%
 INCLUDE_ASM("util/menu", cMenuItem_getDown__FPv);
 #ifdef SKIP_ASM
 /**
  * Returns the menu system's down-direction input value: cMenuSys_getDown__FPv (cInput_getValue of input 0x41) on the
- * item's menu's MenuSys. The float comes back in f0; the C return type here is a placeholder.
+ * item's menu's MenuSys.
  *
- * @return cMenuSys_getDown__FPv's result
+ * @return the axis value
  */
-void* cMenuItem::getDown()
+float cMenuItem::getDown()
 {
-    return cMenuSys_getDown(Menu->MenuSys);
+    return Menu->MenuSys->getDown();
 }
 #endif
 
@@ -1419,7 +1407,6 @@ INCLUDE_ASM("util/menu", cMenuSys_input);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-float cInput_getValue_f(void* pad, int axis) __asm__("cInput_getValue");
 extern "C" int cUsbKeyboard_readKey(void* kb, int a1, int* key, int* chr);
 extern "C" void cMenuSys_popMenu(cMenuSys* p);
 extern void* Keyboard;
@@ -1448,7 +1435,7 @@ void cMenuSys::input()
     if (!padHasButtons(Input)) {
         return;
     }
-    int menuKey = (int)cInput_getValue_f(Input, 61);
+    int menuKey = (int)Input->getValue(61);
     int* key = &VKey;
     int* chr = &AsciiKey;
     *key = cMenuSys::kNoKey;
@@ -1524,8 +1511,6 @@ int cMenuSys::getAsciiKey()
 }
 #endif
 
-extern "C" void* cInput_getValue(cInput*, int);
-
 //100%
 INCLUDE_ASM("util/menu", cMenuSys_getLeft__FPv);
 #ifdef SKIP_ASM
@@ -1536,9 +1521,9 @@ INCLUDE_ASM("util/menu", cMenuSys_getLeft__FPv);
  *
  * @return the left value
  */
-void* cMenuSys::getLeft()
+float cMenuSys::getLeft()
 {
-    return cInput_getValue(Input, 0x3e);
+    return Input->getValue(0x3e);
 }
 #endif
 
@@ -1552,9 +1537,9 @@ INCLUDE_ASM("util/menu", cMenuSys_getRight__FPv);
  *
  * @return the right value
  */
-void* cMenuSys::getRight()
+float cMenuSys::getRight()
 {
-    return cInput_getValue(Input, 0x3f);
+    return Input->getValue(0x3f);
 }
 #endif
 
@@ -1568,9 +1553,9 @@ INCLUDE_ASM("util/menu", cMenuSys_getUp__FPv);
  *
  * @return the up value
  */
-void* cMenuSys::getUp()
+float cMenuSys::getUp()
 {
-    return cInput_getValue(Input, 0x40);
+    return Input->getValue(0x40);
 }
 #endif
 
@@ -1584,17 +1569,15 @@ INCLUDE_ASM("util/menu", cMenuSys_getDown__FPv);
  *
  * @return the down value
  */
-void* cMenuSys::getDown()
+float cMenuSys::getDown()
 {
-    return cInput_getValue(Input, 65);
+    return Input->getValue(65);
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/menu", cMenuSys_getLeftShift);
 #ifdef SKIP_ASM
-// PORT: cInput_getValue is declared returning void* in this unit; this caller reads a float result ($f0).
-float cInput_getValue_f(cInput*, int) __asm__("cInput_getValue");
 // PORT: the unit declares cMenuSys_getLeftShift as void*(cMenuSys*); the body returns a bool.
 
 /**
@@ -1604,15 +1587,13 @@ float cInput_getValue_f(cInput*, int) __asm__("cInput_getValue");
  */
 bool cMenuSys::getLeftShift()
 {
-    return cInput_getValue_f(Input, 66) != 0.0f;
+    return Input->getValue(66) != 0.0f;
 }
 #endif
 
 //100%
 INCLUDE_ASM("util/menu", cMenuSys_getRightShift);
 #ifdef SKIP_ASM
-// PORT: cInput_getValue is declared returning void* in this unit; this caller reads a float result ($f0).
-float cInput_getValue_f(cInput*, int) __asm__("cInput_getValue");
 // PORT: the unit declares cMenuSys_getRightShift as void*(cMenuSys*); the body returns a bool.
 
 /**
@@ -1622,7 +1603,7 @@ float cInput_getValue_f(cInput*, int) __asm__("cInput_getValue");
  */
 bool cMenuSys::getRightShift()
 {
-    return cInput_getValue_f(Input, 67) != 0.0f;
+    return Input->getValue(67) != 0.0f;
 }
 #endif
 
@@ -2640,11 +2621,6 @@ void cCharMenuItem::zeroValue()
 //100%
 INCLUDE_ASM("util/menu", cCharMenuItem_input);
 #ifdef SKIP_ASM
-// PORT: cMenuItem_getLeft/cMenuItem_getRight return a float (axis value, $f0); the unit declares them void*.
-float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
-float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
-
-
 /**
  * Handles input for a signed-byte item: left and right step the value, faster the longer one direction is held.
  *
@@ -2666,7 +2642,7 @@ int cCharMenuItem::input()
     if (result != 0) {
         return result;
     }
-    float step = cMenuItem_getRight_f(this) - cMenuItem_getLeft_f(this);
+    float step = getRight() - getLeft();
     int dir;
     if (step <= -0.1f || step >= 0.1f) {
         dir = 1;
@@ -2873,11 +2849,6 @@ void cIntMenuItem::zeroValue()
 //100%
 INCLUDE_ASM("util/menu", cIntMenuItem_input);
 #ifdef SKIP_ASM
-// PORT: cMenuItem_getLeft/cMenuItem_getRight return a float (axis value, $f0); the unit declares them void*.
-float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
-float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
-
-
 /**
  * Handles input for an int item: left and right step the value, faster the longer the direction is held.
  *
@@ -2901,7 +2872,7 @@ int cIntMenuItem::input()
     if (result != 0) {
         return result;
     }
-    float side = cMenuItem_getRight_f(this) - cMenuItem_getLeft_f(this);
+    float side = getRight() - getLeft();
     int dir;
     if (side <= -0.1f || side >= 0.1f) {
         dir = 1;
@@ -3047,11 +3018,6 @@ INCLUDE_ASM("util/menu", cFloatMenuItem_input);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 
-// PORT: cMenuItem_getLeft/cMenuItem_getRight return a float (axis value, $f0); the unit declares them void*.
-float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
-
-float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
-
 // (prototype from their definition at line 554)
 void* cMenuItem_getLeftShift_DD78(void* self) __asm__("cMenuItem_getLeftShift__FPv");
 
@@ -3082,7 +3048,7 @@ int cFloatMenuItem::input()
     if (result != 0) {
         return result;
     }
-    float side = cMenuItem_getRight_f(this) - cMenuItem_getLeft_f(this);
+    float side = getRight() - getLeft();
     int dir;
     if (side <= -0.1f || side >= 0.1f) {
         dir = 1;
@@ -3295,7 +3261,7 @@ int cAngleMenuItem::input()
     if (result != 0) {
         return result;
     }
-    float side = cMenuItem_getRight_f(this) - cMenuItem_getLeft_f(this);
+    float side = getRight() - getLeft();
     int dir;
     if (side <= -0.1f || side >= 0.1f) {
         dir = 1;
@@ -3697,7 +3663,7 @@ int cColorMenuItem::input()
     if (result != 0) {
         return result;
     }
-    float side = cMenuItem_getRight_f(this) - cMenuItem_getLeft_f(this);
+    float side = getRight() - getLeft();
     int dir;
     if (side <= -0.1f || side >= 0.1f) {
         dir = 1;
@@ -4785,11 +4751,6 @@ INCLUDE_ASM("util/menu", cGraphMenuItem_input);
 #ifdef SKIP_ASM
 extern "C" int cMenuItem_input(cMenuItem* self);
 extern "C" int cMenuItem_isLocked(cMenuItem* self);
-float cMenuItem_getLeft_f(void* self) __asm__("cMenuItem_getLeft__FPv");
-float cMenuItem_getRight_f(void* self) __asm__("cMenuItem_getRight__FPv");
-// PORT: the unit declares cMenuItem_getUp/cMenuItem_getDown as void*; these callers use the float result.
-float cMenuItem_getUp_f(void* self) __asm__("cMenuItem_getUp__FPv");
-float cMenuItem_getDown_f(void* self) __asm__("cMenuItem_getDown__FPv");
 
 
 /**
@@ -4832,7 +4793,7 @@ int cGraphMenuItem::input()
                 }
             }
             float step = (MaxPoint[0] - MinPoint[0]) / (float)(NumPoints * 2 > 49 ? NumPoints * 2 : 50);
-            float dy = cMenuItem_getUp_f(this) - cMenuItem_getDown_f(this);
+            float dy = getUp() - getDown();
             if (dy != 0.0f && (YLock & (1 << OnPoint)) == 0) {
                 Points[OnPoint].y += dy * (MaxPoint[1] - MinPoint[1]) * 0.008333333767950535f;
                 changed = 1;
@@ -4857,7 +4818,7 @@ int cGraphMenuItem::input()
                     }
                 }
             }
-            float dx = cMenuItem_getRight_f(this) - cMenuItem_getLeft_f(this);
+            float dx = getRight() - getLeft();
             if (dx != 0.0f && (XLock & (1 << OnPoint)) == 0) {
                 Points[OnPoint].x += dx * (MaxPoint[0] - MinPoint[0]) * 0.008333333767950535f;
                 changed = 1;

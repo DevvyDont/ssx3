@@ -549,13 +549,11 @@ static inline void placeWakeHead(tBoardWakeVertex* head, const t4Vector& pos, co
  * mWakeRandomnessSeed)). Row 0's vertex at the head gets @p pos minus 5 * mGroundNormal and the alpha mAlpha * 128,
  * copied to the other rows. @p width goes to the line's mExtraInitalVelocityFactor.
  *
- * cBoardWakeFX_update calls it with an extra forward-vector argument between @p pos and @p width, which this definition
- * does not declare or use.
- *
  * @param pos  the wake position
+ * @param forward  the board's forward vector, which cBoardWakeFX_update passes (not read)
  * @param width  the line's extra initial velocity factor
  */
-void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, float width)
+void cBoardWakeFX::fillCurrentSeg(t4Vector* pos, t4Vector* forward, float width)
 {
     float w = mWakeParams.mSpeed * (perlinNoise(3, mWakeRandomnessSeed) * 0.25f + 1.0f);
     tWakeLine* wakeLine = &mWakeLines[mCurrentWakeLine];
@@ -4710,8 +4708,8 @@ bool cTransitionMan::StartTransition(int initiator, cTransitionObj* transitionIn
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionIn);
 #ifdef SKIP_ASM
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-                                               cTransitionObj* transitionOut, float f0, float f1, int useScreenGrab,
-                                               float* externalTimePercentage, float f2);
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        float* externalTimePercentage);
 
 /**
  * Starts a transition with only an in-object: cTransitionMan_StartTransition with no out-object, no out time and no
@@ -4726,7 +4724,7 @@ extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTrans
  */
 void cTransitionMan::StartTransitionIn(int initiator, cTransitionObj* transitionIn, float inTime, float holdTime)
 {
-    cTransitionMan_StartTransition(this, initiator, transitionIn, 0, inTime, holdTime, 0, 0, 0.0f);
+    cTransitionMan_StartTransition(this, initiator, transitionIn, 0, inTime, holdTime, 0.0f, 0, 0);
 }
 #endif
 
@@ -4735,8 +4733,8 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionOut);
 #ifdef SKIP_ASM
 // PORT: the unit declares cTransitionMan_StartTransition as void; this caller returns its result.
 extern "C" bool cTransitionMan_StartTransition_i(void* self, int initiator, cTransitionObj* transitionIn,
-                                                 cTransitionObj* transitionOut, float f0, float f1, int useScreenGrab,
-                                                 float* externalTimePercentage, float f2)
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        float* externalTimePercentage)
     __asm__("cTransitionMan_StartTransition");
 
 /**
@@ -4753,7 +4751,7 @@ extern "C" bool cTransitionMan_StartTransition_i(void* self, int initiator, cTra
 int cTransitionMan::StartTransitionOut(int initiator, cTransitionObj* transition, float outTime)
 {
     if (mbPlayingTransition == 0) {
-        return cTransitionMan_StartTransition_i(this, initiator, 0, transition, 0.0f, 0.0f, 0, 0, outTime);
+        return cTransitionMan_StartTransition_i(this, initiator, 0, transition, 0.0f, 0.0f, outTime, 0, 0);
     }
     mTransitionOut = transition;
     mfOutTime = outTime;
@@ -4765,8 +4763,8 @@ int cTransitionMan::StartTransitionOut(int initiator, cTransitionObj* transition
 INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_StartTransitionScreenGrab);
 #ifdef SKIP_ASM
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-                                               cTransitionObj* transitionOut, float f0, float f1, int useScreenGrab,
-                                               float* externalTimePercentage, float f2);
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        float* externalTimePercentage);
 
 /**
  * Starts a transition that plays out over a grab of the current screen.
@@ -4782,8 +4780,8 @@ extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTrans
 void cTransitionMan::StartTransitionScreenGrab(int initiator, cTransitionObj* transition, float* externalTimePercentage,
                                                float transitionTime)
 {
-    cTransitionMan_StartTransition(this, initiator, 0, transition, 0.0f, 0.0f, 1, externalTimePercentage,
-            transitionTime);
+    cTransitionMan_StartTransition(this, initiator, 0, transition, 0.0f, 0.0f, transitionTime, 1,
+            externalTimePercentage);
 }
 #endif
 
@@ -5023,8 +5021,8 @@ INCLUDE_ASM("visualfx/boardwakefx", cTransitionMan_OnStartObjectUse);
 
 extern "C" cTransitionObj* cSSXScriptEngine_MakeTransitionObject(void* tbl, int mode, int id);
 extern "C" void cTransitionMan_StartTransition(void* self, int initiator, cTransitionObj* transitionIn,
-                                               cTransitionObj* transitionOut, float f0, float f1, int useScreenGrab,
-                                               float* externalTimePercentage, float f2);
+        cTransitionObj* transitionOut, float inTime, float holdTime, float outTime, int useScreenGrab,
+        float* externalTimePercentage);
 extern "C" void cTransitionMan_StartTransitionScreenGrab(cTransitionMan* self, int initiator,
         cTransitionObj* transition,
                                                          float* externalTimePercentage, float transitionTime);
@@ -5048,8 +5046,8 @@ void cTransitionMan::OnStartObjectUse(int playerID)
                 mInfo.transitionColour);
         cTransitionObj* transitionOut = cSSXScriptEngine_MakeTransitionObject(ScriptEngine, mInfo.transition,
                 mInfo.transitionColour);
-        cTransitionMan_StartTransition(this, 2, transitionIn, transitionOut, mInfo.outTime, mInfo.holdTime, 0, 0,
-                mInfo.inTime);
+        cTransitionMan_StartTransition(this, 2, transitionIn, transitionOut, mInfo.outTime, mInfo.holdTime,
+                mInfo.inTime, 0, 0);
     } else {
         StartTransitionScreenGrab(2, cSSXScriptEngine_MakeTransitionObject(ScriptEngine, 7, mInfo.transitionColour), 0,
                 mInfo.outTime);

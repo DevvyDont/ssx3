@@ -1471,9 +1471,25 @@ struct sNodeAM {
 };
 extern sNodeAM* D_pool_AM[] __asm__("gChanCache");
 extern sNodeAM* D_head_AM[] __asm__("gChanCacheLRU");
+// gGenCacheBucket reads an int count; the retail caller passes its 64-bit chunkChans local (a byte, so the value is
+// the same). The host declares the definition's int.
+#ifdef HOST
+sNodeAM* gGenCacheBucket_AM(int kind, int n) __asm__("gGenCacheBucket");
+#else
 sNodeAM* gGenCacheBucket_AM(int kind, int64_t n) __asm__("gGenCacheBucket");
+#endif /* HOST */
 extern "C" void dcmpInitFrameAccessor(void* dst, void* src, int len);
-extern "C" void dcmpGetFrame(void* node, float t, void* a, int64_t b, void* c);
+// dcmpGetFrame takes (first, count, frameIndex); the retail calls here set the frame index up first and pass the
+// 64-bit channel count, which this declaration keeps. The host passes the definition's order and an int count.
+#ifdef HOST
+extern "C" void dcmpGetFrame(void* node, int first, int count, float frameIndex, float* out);
+static inline void dcmpGetFrame(void* node, float frameIndex, int first, int count, float* out)
+{
+    dcmpGetFrame(node, first, count, frameIndex, out);
+}
+#else
+extern "C" void dcmpGetFrame(void* node, float frameIndex, int first, int64_t count, float* out);
+#endif /* HOST */
 
 /**
  * Decodes one animation frame's channels for a part, through a cache of unpacked channel blocks.
@@ -1491,7 +1507,7 @@ extern "C" void dcmpGetFrame(void* node, float t, void* a, int64_t b, void* c);
  * @param startChan  first channel to decode (On Tour: start)
  * @param numChans  number of channels, clamped to the block's channel count (On Tour: len)
  */
-void cAdfDataSource::getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, int64_t numChans)
+void cAdfDataSource::getFramePartData(float* dest, unsigned int* frame, int part, int startChan, int64_t numChans)
 {
     float findex = *(float*)(frame + 1) * 30.0f;
     sSeqAM* seq = (sSeqAM*)&Anims[frame[0] >> 8];

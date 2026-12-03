@@ -1554,7 +1554,16 @@ INCLUDE_ASM("ai/computer", cRider_flagEventLand);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cRider_flagEventReaction(cRider* self, int mode, float t);
+// cRider::flagEventBoostPowerUp takes (mask, amount); the retail code here sets the amount up first, which this order
+// reproduces (on the PS2 the float travels in $f12 either way). The host passes the definition's order.
+#ifdef HOST
+static inline void cRider_flagEventBoostPowerUp_fi(void* self, float amount, int mask)
+{
+    static_cast<cRider*>(self)->flagEventBoostPowerUp(mask, amount);
+}
+#else
 void cRider_flagEventBoostPowerUp_fi(void*, float, int) __asm__("cRider_flagEventBoostPowerUp");
+#endif /* HOST */
 void cRiderHandler_recordSprayBurst_impl(void* self, void* a, void* b, int c, float x) __asm__("cRiderHandler_recordSprayBurst__FPv");
 extern "C" float cRiderMetrix_evLand(void* self, int stance, int alternate, int style, int flag);
 extern "C" int cBEStatInterface_shouldCelebrateTrick(void* self, int rider, int value);

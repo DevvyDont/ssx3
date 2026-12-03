@@ -1791,14 +1791,13 @@ INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Doppler);
 #ifdef SKIP_ASM
 /**
  * Returns the Doppler pitch factor for a change in distance over a time step.
- * The speed @p delta / @p time is clamped to +-894.08 and mapped to (speed + 8000) / 8000. The object pointer is not used, so
- * the C definition omits it.
+ * The speed @p delta / @p time is clamped to +-894.08 and mapped to (speed + 8000) / 8000.
  *
  * @param delta  change in distance (On Tour Delta)
  * @param time  time step (On Tour Time)
  * @return the pitch factor (1.0 for no motion)
  */
-extern "C" float cBankMonitorInstance_Doppler(float delta, float time)
+float cBankMonitorInstance::Doppler(float delta, float time)
 {
     float speed = delta / time;
     if (speed < -894.0799560546875f) {
@@ -2241,10 +2240,11 @@ extern "C" void cBankMonitorInstance_RestartSound(void*);
  * (cBankMonitorInstance_StopSound, returns false); a silent one within it is restarted
  * (cBankMonitorInstance_RestartSound, returns true).
  *
+ * @param monitor  the instance's bank monitor, which the caller passes (not read)
  * @param radius  the current distance (On Tour Radius)
  * @return true while the sound should play
  */
-bool cBankMonitorInstance::CheckActive(float radius)
+bool cBankMonitorInstance::CheckActive(cBankMonitor* monitor, float radius)
 {
     float th = mRadius;
     if (th == 0.0f) {
@@ -2276,10 +2276,8 @@ extern "C" int cBankMonitorInstance_DonePlaying(cBankMonitorInstance* self);
 extern "C" void cBankMonitorInstance_PosUpdate(cBankMonitorInstance* self, int pos, int a2);
 extern "C" void cBankMonitorInstance_PitchUpdate(cBankMonitorInstance* self, int a1);
 extern "C" void cBankMonitorInstance_VolUpdate(cBankMonitorInstance* self, int a1);
-// PORT: these callees are declared with fewer parameters elsewhere in the unit; the caller passes the extra registers.
+// PORT: Dist2Vol is declared with fewer parameters elsewhere in the unit; the caller passes the extra registers.
 int cBankMonitorInstance_Dist2Vol_4(void* self, int vol, float dist, float range) __asm__("cBankMonitorInstance_Dist2Vol__FPvi");
-float cBankMonitorInstance_Doppler_3(void* self, float a, float b) __asm__("cBankMonitorInstance_Doppler");
-int cBankMonitorInstance_CheckActive_3(void* self, void* bm, float t) __asm__("cBankMonitorInstance_CheckActive");
 
 /**
  * Updates the 3D audio of an instance: Doppler pitch, position and distance volume.
@@ -2319,10 +2317,10 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
     }
     if (bm->mPositionalEnable != 0 && mPosition != 0) {
         float dist = SqrtF(bm->Calc3DPos(this, &pos));
-        if (mExternalVol != 0 || cBankMonitorInstance_CheckActive_3(this, bm, dist) != 0) {
+        if (mExternalVol != 0 || CheckActive(bm, dist) != 0) {
             float prevDist = mLastDist;
             if (prevDist != -1.0f && bm->mDopplerEnable != 0) {
-                time = cBankMonitorInstance_Doppler_3(this, prevDist - dist, time);
+                time = Doppler(prevDist - dist, time);
             } else {
                 time = 1.0f;
             }

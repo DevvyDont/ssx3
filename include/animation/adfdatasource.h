@@ -181,7 +181,7 @@ struct cAdfDataSource {
 
     // Methods bound to their retail symbols by asm labels.
     void populateFromData(tAdfArchive* data) __asm__("cAdfDataSource_populateFromData");
-    void getFramePartData(void* dest, unsigned int* frame, int part, void* startChan, int64_t numChans)
+    void getFramePartData(float* dest, unsigned int* frame, int part, int startChan, int64_t numChans)
         __asm__("cAdfDataSource_getFramePartData");
 
     // Constructors (bound to their retail symbols) / destructor (g++ 2.95 names it _$_<n>cX).

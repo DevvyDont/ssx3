@@ -4343,7 +4343,6 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDFX_configureBuses);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 struct E_82B8 { short s0; short pad; int w4; int w8; };
-extern int SNDFX_flagsToRenderKinds_82B8(int) __asm__("SNDFX_flagsToRenderKinds");
 extern struct E_82B8 *SNDFX_getBus_82B8(int, int) __asm__("SNDFX_getBus");
 extern int SNDDRV_updateFxBus_82B8(int, int) __asm__("SNDDRV_updateFxBus");
 extern void SNDFX_setBusLevel_82B8(int, int) __asm__("SNDFX_setBusLevel");
@@ -4368,7 +4367,7 @@ int SNDFX_configureBuses(int flags, int busLevel, int b, int c, int d) {
     struct E_82B8 *busRec;
 
     if (!(flags & 0x1F8)) flags |= 0x1F8;
-    bits = SNDFX_flagsToRenderKinds_82B8(flags);
+    bits = SNDFX_flagsToRenderKinds(flags);
     base = flags & ~0x1F8;
     while (bits) {
         if (kindBit & bits) {
@@ -20196,7 +20195,6 @@ int transferframes(TIMESTRETCHSTATE* stretcher, int *remaining, int *outCursor) 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", stretchframesneeded);
 #ifdef SKIP_ASM
-extern int determineaction_AEA0(float, int, unsigned char **, float *) __asm__("determineaction");
 /**
  * Returns how many more input frames the time-stretcher needs to produce a number of output frames.
  *
@@ -20227,7 +20225,8 @@ int stretchframesneeded(struct TIMESTRETCHSTATE *stretchState, int n) {
             int lo = stretchState->windowsize;
             if (avail < lo) break;
             shift = 0;
-            if (avail >= stretchState->windowsize * 2) shift = determineaction_AEA0(stretchState->stretchratio, stretchState->windowsize, &pos, &err);
+            if (avail >= stretchState->windowsize * 2)
+                shift = determineaction(stretchState->windowsize, &pos, &err, stretchState->stretchratio);
             if (shift >= 0) { step = stretchState->windowsize; used = step + shift; } else { step = stretchState->windowsize * 2; used = step + shift; }
             tot += step;
             avail -= step;
@@ -20249,8 +20248,6 @@ INCLUDE_ASM("ealib/seg_2B4578", stretch);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
 extern int fADF0_AFD0(void *, int *, int *) __asm__("transferframes");
-extern void fAC88_AFD0(void *, char **, int64_t) __asm__("applyaction");
-extern int64_t fAB28_AFD0(float, int, void *, void *) __asm__("determineaction");
 extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
 
 /**
@@ -20267,7 +20264,7 @@ extern void f51E8_AFD0(void *, void *, int) __asm__("Util_MemCpy");
  */
 int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
     int total = fADF0_AFD0(self, &cnt, (int *)&dst);
-    int64_t shift;
+    int shift;
     if (cnt == 0) return total;
     shift = 0;
     while (cnt > 0) {
@@ -20277,8 +20274,8 @@ int stretch(TIMESTRETCHSTATE* self, int cnt, char *buf, char *dst) {
             break;
         shift = 0;
         if (self->framesleft >= self->windowsize * 2)
-            shift = fAB28_AFD0(self->stretchratio, self->windowsize, &self->psideband, &self->sampleerror);
-        fAC88_AFD0(self, &buf, shift);
+            shift = determineaction(self->windowsize, &self->psideband, &self->sampleerror, self->stretchratio);
+        applyaction(self, &buf, shift);
         total += fADF0_AFD0(self, &cnt, (int *)&dst);
     }
     if (shift > 0) {

@@ -134,10 +134,10 @@ struct cMenuItem {
     void activate(int enable) __asm__("cMenuItem_activate");
     int isLocked() __asm__("cMenuItem_isLocked");
     void lock(int enable) __asm__("cMenuItem_lock");
-    void* getLeft() __asm__("cMenuItem_getLeft__FPv");
-    void* getRight() __asm__("cMenuItem_getRight__FPv");
-    void* getUp() __asm__("cMenuItem_getUp__FPv");
-    void* getDown() __asm__("cMenuItem_getDown__FPv");
+    float getLeft() __asm__("cMenuItem_getLeft__FPv");
+    float getRight() __asm__("cMenuItem_getRight__FPv");
+    float getUp() __asm__("cMenuItem_getUp__FPv");
+    float getDown() __asm__("cMenuItem_getDown__FPv");
     void* getLeftShift() __asm__("cMenuItem_getLeftShift__FPv");
     void* getRightShift() __asm__("cMenuItem_getRightShift__FPv");
     void textRender(tRect* rect, const char* left, const char* center, const char* right, const tARGB* style,

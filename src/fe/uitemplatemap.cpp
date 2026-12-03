@@ -291,10 +291,8 @@ int cBERewardInterface_getTrackMedal(void* self, int player, int charID, int mod
 bool cBENewPlayerInterface_isEventLocked_b(void* iface, int player, int charID, int x) __asm__("cBENewPlayerInterface_isEventLocked");
 
 
-// PORT: the unit declares cUITemplate_MAP_isMapEventCompleted(void*, tMapLocation*, int) further down; the goal is
-// really taken by value
-// (the callee copies it), so this definition binds the by-value form to the symbol. Each kind returns through its
-// own call; g++ merges the two identical tails.
+// The location is taken by value: on the PS2 the caller passes its address and the callee copies it. Each kind
+// returns through its own call; g++ merges the two identical tails.
 /**
  * Tells whether the map location's event has been completed by the current character.
  *
@@ -403,7 +401,6 @@ extern tMapLocation kPeakFreestyleLocations_enus[3][5] __asm__("kPeakFreestyleLo
 extern tMapLocation kPeakFreerideLocations_enus[3][8] __asm__("kPeakFreerideLocations");
 
 extern "C" void cUITemplate_MAP_setWidgetUnHiliteColor_enus(void* self, void* obj, int on) __asm__("cUITemplate_MAP_setWidgetUnHiliteColor");
-extern "C" bool cUITemplate_MAP_isMapEventCompleted(void* self, tMapLocation* loc, int peak);
 extern "C" int cUITemplate_MAP_isMapEventLocked_enus(void* self, int kind, int x) __asm__("cUITemplate_MAP_isMapEventLocked");
 extern "C" int strcmp(const char*, const char*);
 extern "C" const char* cBENewRaceInterface_getLocationName_enus(void* iface, int id) __asm__("cBENewRaceInterface_getLocationName");
@@ -514,7 +511,7 @@ void cUITemplate_MAP::setupMenus()
                 if (mode == cUITemplate_MAP::kMAPEVENT_FREERIDE)
                     goal = kPeakFreerideLocations_enus[peak][j];
                 if (mode == cUITemplate_MAP::kMAPEVENT_RACE || mode == cUITemplate_MAP::kMAPEVENT_FREESTYLE)
-                    self->mbLocationEventCompleted[peak][mode][j] = cUITemplate_MAP_isMapEventCompleted(self, &goal, peak);
+                    self->mbLocationEventCompleted[peak][mode][j] = self->isMapEventCompleted(goal, peak);
                 sprintf(buf, fmt, peak + 1, j);
                 menuObj = (cUIText*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(buf));
                 if (cUITemplate_MAP_mMapStyle < cUITemplate_MAP::kMAPSTYLE_PAUSE_MAP

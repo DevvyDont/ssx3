@@ -122,7 +122,7 @@ INCLUDE_ASM("render/particle", cBaseClass_DynamicEmitter_setupEmitter);
 #ifdef SKIP_ASM
 int BXrand();
 
-extern "C" void tParticleEmitter_init(void* sys, int count, int a2, t4Vector* v, float a, float b, float c);
+extern "C" void tParticleEmitter_init(void* sys, int count, int a2, float a, float b, float c, t4Vector* v);
 extern "C" void tParticleEmitter_setupEmitter(void* sys, void* a1, void* def, void* a3, float f);
 extern t4Matrix t4mat_Identity;
 
@@ -206,8 +206,8 @@ void cBaseClass_DynamicEmitter::setupEmitter(tParticleData* def, float seed)
     force.y = def->ForceY;
     force.z = def->ForceZ;
     force.w = 0.0f;
-    tParticleEmitter_init(&m_emitter, def->NumParticles * m_numSubEmitters, def->NumBlur, &force, life,
-                  def->BlurStep, def->Damp);
+    tParticleEmitter_init(&m_emitter, def->NumParticles * m_numSubEmitters, def->NumBlur, life, def->BlurStep,
+                          def->Damp, &force);
     tParticleEmitter_setupEmitter(&m_emitter, &t4mat_Identity, def, &m_boundBox, seed);
     if (changed) {
         purge(0);
@@ -569,7 +569,6 @@ INCLUDE_ASM("render/particle", cDynamicColourEmitter_update);
 
 
 
-extern "C" void cBaseClass_DynamicEmitter_updateBASE(void* self, int a1, int a2, int a3);
 
 static inline float clamp17C0(float v, float lo, float hi)
 {
@@ -585,15 +584,15 @@ static inline float clamp17C0(float v, float lo, float hi)
  *
  * When @p col is given it becomes the emitter's current colour (+0x1D0), otherwise the stored one is used; its
  * components times 255, clamped to 0..255, are written as RGBA bytes to m_colours (+0x204) at the current sub-emitter
- * index (+0x17C). Then cBaseClass_DynamicEmitter_updateBASE (On Tour updateBASE) gets (self, @p position, @p velocity, @p enable) with the frame time still in
- * $f12: the C declaration omits On Tour's float dt, which every caller passes (1/60 or dt).
+ * index (+0x17C). Then updateBASE gets (@p position, @p velocity, @p enable, @p dt).
  *
  * @param position   the emitter position (const t4Vector*)
  * @param velocity   the emitter velocity (const t4Vector*, may be 0)
  * @param col  the colour (r, g, b, a floats) or 0 to keep the previous one
  * @param enable   nonzero to emit this frame (On Tour: bool enable)
+ * @param dt  the frame time (callers pass 1/60 or their dt)
  */
-void cDynamicColourEmitter::update(int position, int velocity, t4Vector* col, int enable)
+void cDynamicColourEmitter::update(t4Vector* position, t4Vector* velocity, t4Vector* col, int enable, float dt)
 {
     if (col != 0) {
         *(&m_currColour) = *col;
@@ -604,7 +603,7 @@ void cDynamicColourEmitter::update(int position, int velocity, t4Vector* col, in
     m_colours[m_subEmitterId].r = (int)clamp17C0(col->x * 255.0f, 0.0f, 255.0f);
     m_colours[m_subEmitterId].g = (int)clamp17C0(col->y * 255.0f, 0.0f, 255.0f);
     m_colours[m_subEmitterId].b = (int)clamp17C0(col->z * 255.0f, 0.0f, 255.0f);
-    cBaseClass_DynamicEmitter_updateBASE(this, position, velocity, enable);
+    updateBASE(position, velocity, enable, dt);
 }
 #endif
 

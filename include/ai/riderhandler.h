@@ -1235,7 +1235,7 @@ public:
     void reset() __asm__("cBoardWakeFX_reset");
     void update() __asm__("cBoardWakeFX_update");
     void render() __asm__("cBoardWakeFX_render");
-    void fillCurrentSeg(t4Vector* pos, float width) __asm__("cBoardWakeFX_fillCurrentSeg");
+    void fillCurrentSeg(t4Vector* pos, t4Vector* forward, float width) __asm__("cBoardWakeFX_fillCurrentSeg");
     void createSeg() __asm__("cBoardWakeFX_createSeg");
     bool IsWakeActive() __asm__("cBoardWakeFX_IsWakeActive");
 

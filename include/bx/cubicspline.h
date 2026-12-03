@@ -74,9 +74,9 @@ struct cCubicSplineInterpolant {
     void addPoint(float x, float y) __asm__("cCubicSplineInterpolant_addPoint");
     void SpewGraphPoints() __asm__("cCubicSplineInterpolant_SpewGraphPoints");
     void SpewSplineNumbers() __asm__("cCubicSplineInterpolant_SpewSplineNumbers");
-    void initAsNatural() __asm__("cCubicSplineInterpolant_initAsNatural__FPv");
+    void initAsNatural(int n) __asm__("cCubicSplineInterpolant_initAsNatural__FPv");
     float evaluate(float time) __asm__("cCubicSplineInterpolant_evaluate");
-    void initAsClamped(float start, float end) __asm__("cCubicSplineInterpolant_initAsClamped__FPvff");
+    void initAsClamped(int n, float start, float end) __asm__("cCubicSplineInterpolant_initAsClamped__FPvff");
     void purge() __asm__("cCubicSplineInterpolant_purge__FPv");
     void initCommon(int n) __asm__("cCubicSplineInterpolant_initCommon");
     void calculateSplines() __asm__("cCubicSplineInterpolant_calculateSplines");

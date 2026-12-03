@@ -422,7 +422,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", format_double);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern char *fcvt_C068(int, int, int *, int *) __asm__("fcvt");
+extern char *fcvt_C068(double, int, int *, int *) __asm__("fcvt");
 extern int strlen_C068(char *) __asm__("strlen");
 /**
  * Writes a double backwards with @p prec decimals: the digits from fcvt, a '.' before the decimals, zeros where fcvt
@@ -433,7 +433,7 @@ extern int strlen_C068(char *) __asm__("strlen");
  * @param prec  the number of decimals
  * @return the start of the text
  */
-unsigned short *format_double(unsigned short *dst, int val, int prec) {
+unsigned short *format_double(unsigned short *dst, double val, int prec) {
     int exp, sign;
     int i = 0;
     int k = 0;
@@ -462,7 +462,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", output_number);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern unsigned short *f068_C148(unsigned short *, double, int) __asm__("format_double");
 extern unsigned short *f038_C148(unsigned short *, int, int, unsigned short *) __asm__("format_int");
 extern unsigned short *fBFD8_C148(unsigned short *, unsigned int, int, unsigned short *) __asm__("format_uint");
 extern int f608_C148(double) __asm__("dptoli");
@@ -524,11 +523,11 @@ int output_number_impl(unsigned short **pp, double val, int base, unsigned int f
         // the 0x80 / 0x100 / default arms are identical in the release build, but the binary keeps the
         // two tests and three separate call copies (the prototype likely differed in a debug-only detail)
         if (flags & 0x80) {
-            text = f068_C148(text, val, prec);
+            text = format_double(text, val, prec);
         } else if (flags & 0x100) {
-            text = f068_C148(text, val, prec);
+            text = format_double(text, val, prec);
         } else {
-            text = f068_C148(text, val, prec);
+            text = format_double(text, val, prec);
         }
     } else if (flags & 0x20) {
         text = fBFD8_C148(text, f6A0_C148(val), base, digits);

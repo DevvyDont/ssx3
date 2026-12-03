@@ -2035,7 +2035,6 @@ static inline void Basis_7908(const tAudioVolumeEllipse* s, tWtVector3& a, tWtVe
     c = Cross_2B6F40(a, b);
 }
 
-extern "C" float wtCurve_7908(void* self, float curve, float t) __asm__("cWorldSound_CalculateVolume");
 extern "C" void wtSet_7908(void* mgr, void* obj, int i, int c, int id, int flag, float v, const tWtVector3& pos)
     __asm__("cWorldTriggerManager_HandleTrigger");
 extern "C" float func_0031C128(float x);
@@ -2108,7 +2107,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
                                          toListener.z * toListener.z));
             if (dist < sphere->m_fRadius) {
                 wtSet_7908(gWorldTriggerManager, instAudio->mpInstance, i, viewPort, sphere->m_eTrigger, 1,
-                        wtCurve_7908(this, sphere->m_fDecayRate, dist / sphere->m_fRadius), pos);
+                        CalculateVolume(sphere->m_fDecayRate, dist / sphere->m_fRadius), pos);
             }
             break;
         }
@@ -2137,7 +2136,7 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
             dist = ta + tb + tc;
             if (dist < 1.0f) {
                 wtSet_7908(gWorldTriggerManager, instAudio->mpInstance, i, viewPort, ellipse->m_eTrigger, 1,
-                        wtCurve_7908(this, ellipse->m_fDecayRate, dist), pos);
+                        CalculateVolume(ellipse->m_fDecayRate, dist), pos);
             }
             break;
         }
@@ -2150,9 +2149,9 @@ void cWorldSound::TriggerGridAudioNode(const t4Vector& listener, int viewPort, t
                 dir *= 1.0f / dist;
                 float dot = Dot_7908(dir, tWtVector3(coneRec->m_f3dir[0], coneRec->m_f3dir[1], coneRec->m_f3dir[2]));
                 if (dot > coneRec->m_fcoscone) {
-                    volume = wtCurve_7908(this, coneRec->m_fDecayRate, dist / coneRec->m_fRadius);
+                    volume = CalculateVolume(coneRec->m_fDecayRate, dist / coneRec->m_fRadius);
                     float cone = Acos_7908(coneRec->m_fcoscone);
-                    volume *= wtCurve_7908(this, coneRec->m_fDropOff, Acos_7908(dot) / cone);
+                    volume *= CalculateVolume(coneRec->m_fDropOff, Acos_7908(dot) / cone);
                     wtSet_7908(gWorldTriggerManager, instAudio->mpInstance, i, viewPort, coneRec->m_eTrigger, 1,
                             volume, pos);
                 }
@@ -2272,14 +2271,14 @@ INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_CalculateVolume);
  * Maps a distance ratio (0..1) to a volume with decay curve type 0-5; other types give 0.
  *
  * 0: 1 - r^2; 1: 1 - r / (1.5 - r / 2); 2: 1 - r; 3: (1 - r) / (1.5 - (1 - r) / 2); 4: (1 - r)^2; 5: 1 up to 0.7, then
- * (1 - r) x 3.33. The curve arrives as a float. Called by cWorldSound_TriggerGridAudioNode (with the cWorldSound in a0).
+ * (1 - r) x 3.33. The curve arrives as a float. Called by cWorldSound_TriggerGridAudioNode.
  *
  * @param curve  the decay curve type
  * @param ratio  the distance ratio
  * @return the volume
  */
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" float cWorldSound_CalculateVolume(float curve, float ratio)
+float cWorldSound::CalculateVolume(float curve, float ratio)
 {
     switch ((int)curve) {
     case 0:

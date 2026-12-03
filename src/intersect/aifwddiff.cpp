@@ -972,17 +972,17 @@ extern t4Vector t4vect_ZAxis;
  *
  * Called by cWorldSphere_IsBoxInt, cRiderSphereTree_IsBoxCollision and SphereTree_isBoxCollision.
  *
- * @param margin  the sphere's radius (On Tour rad)
  * @param mn  the box minimum (On Tour bMin)
  * @param mx  the box maximum (On Tour bMax)
  * @param point  the sphere's centre (On Tour cen)
  * @param hp  out: the contact point (On Tour ipos)
  * @param nrm  out: the face normal (On Tour inorm)
  * @param outDist  out: the depth, 1e30 when there is none (On Tour param)
+ * @param margin  the sphere's radius (On Tour rad)
  * @return true when a face was found, else false
  */
-extern "C" bool gIsBoxSphereInt(float margin, t4Vector* mn, t4Vector* mx, t4Vector* point, t4Vector* hp, t4Vector* nrm,
-        float* outDist)
+extern "C" bool gIsBoxSphereInt(t4Vector* mn, t4Vector* mx, t4Vector* point, t4Vector* hp, t4Vector* nrm,
+                                float* outDist, float margin)
 {
     *outDist = 1e30f;
     if (mn->y <= point->y && point->y <= mx->y && point->z >= mn->z && point->z <= mx->z) {

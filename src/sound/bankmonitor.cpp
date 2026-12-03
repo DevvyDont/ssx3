@@ -481,7 +481,15 @@ extern "C" int cBankMonitorInstance_IsFree(void*);
 extern "C" void cBankMonitorInstance_Reset(void*);
 // PORT: same ABI as the unit's cBankMonitorInstance_Fade(void*, int, int, float); the float is
 // the 2nd parameter in the original, which orders the argument moves.
+// The host passes the arguments in the definition's order.
+#ifdef HOST
+static inline void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b)
+{
+    cBankMonitorInstance_Fade(voice, a, b, v);
+}
+#else
 void cBankMonitorInstance_Fade_f(void* voice, float v, int a, int b) __asm__("cBankMonitorInstance_Fade");
+#endif /* HOST */
 
 
 /**

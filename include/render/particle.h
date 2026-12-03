@@ -553,7 +553,8 @@ struct cDynamicColourEmitter : cBaseClass_DynamicEmitter {
         __asm__("cDynamicColourEmitter_getSubEmitterPositionVelocityColour1");
     tPackedRGBA getSubEmitterColour(int idx) __asm__("cDynamicColourEmitter_getSubEmitterColour");
     void render(int blend) __asm__("cDynamicColourEmitter_render");
-    void update(int position, int velocity, t4Vector* col, int enable) __asm__("cDynamicColourEmitter_update");
+    void update(t4Vector* position, t4Vector* velocity, t4Vector* col, int enable, float dt)
+        __asm__("cDynamicColourEmitter_update");
 };
 
 CHECK_OFFSET(cDynamicColourEmitter, m_IsAvalanche, 0x200);

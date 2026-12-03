@@ -2107,7 +2107,18 @@ void cSplashManager::AddCrystal(t2Vector* basePos, int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("seg/seg_1F1548", cSplashManager_AddDrop);
 #ifdef SKIP_ASM
+// tDrop_init reads its position through a const t2Vector&. The PS2 passes the by-value t2Vector as the address of a
+// caller-made copy, which is what the definition reads; on the host it travels on the stack, so the host passes the
+// copy by reference itself.
+#ifdef HOST
+extern "C" void tDrop_init_byRef(void* drop, const t2Vector& pos, void* range) __asm__("tDrop_init");
+static inline void tDrop_init(void* drop, t2Vector pos, void* range)
+{
+    tDrop_init_byRef(drop, pos, range);
+}
+#else
 extern "C" void tDrop_init(void *, t2Vector, void *);
+#endif /* HOST */
 extern int cSplashToggles_m_NumDrops;
 
 extern "C" void cSplashManager_AddDrop_37A8(void *arg0, t2Vector *arg1, void *arg2) __asm__("cSplashManager_AddDrop");
@@ -2414,7 +2425,17 @@ void cSplashManager::render()
 INCLUDE_ASM("seg/seg_1F1548", ReportImpact);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
+// cSplashManager::ReportImpactLocal takes (impactPos, speed); the retail code here sets the speed up first, which this
+// order reproduces (on the PS2 the float travels in $f12 either way). The host passes the definition's order.
+#ifdef HOST
+extern "C" void cSplashManager_ReportImpactLocal(void* self, void* impactPos, float speed);
+static inline void cSplashManager_ReportImpactLocal_4118(void* self, float speed, void* impactPos)
+{
+    cSplashManager_ReportImpactLocal(self, impactPos, speed);
+}
+#else
 extern "C" void cSplashManager_ReportImpactLocal_4118(void *, float, void *) __asm__("cSplashManager_ReportImpactLocal");
+#endif /* HOST */
 
 /**
  * Reports a snow impact at a world position to the splash manager of every view.

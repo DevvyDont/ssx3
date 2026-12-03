@@ -33,7 +33,7 @@ extern sFXShape_BD10 gFXShape_BD10[] __asm__("D_004891B0");
  * @param particlesOnly  non-zero to load only the particle shapes (On Tour ParticlesOnly)
  * @return @p loader
  */
-extern "C" int cFXLoader_cFXLoader(int loader, int64_t particlesOnly) {
+extern "C" int cFXLoader_cFXLoader(int loader, int particlesOnly) {
     int files[2];
     int texId;
     SHAPE* shape;

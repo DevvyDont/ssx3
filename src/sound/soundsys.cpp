@@ -6230,7 +6230,18 @@ struct sQDEF0 {
 struct sOutDEF0 {
     sQDEF0 q[2];
 };
+// cAvalanche_getAvalancheDataByPosition returns its record and takes the position by value. The PS2 ABI passes both
+// by address (the result's and the position's), which is how this unit calls it; the host calls the by-value form.
+#ifdef HOST
+extern "C" tAvalanchePositionalData cAvalanche_getAvalancheDataByPosition(t3Vector position);
+static inline void cAvalanche_getAvalancheDataByPosition_c(sOutDEF0* out, t3Vector* in)
+{
+    tAvalanchePositionalData data = cAvalanche_getAvalancheDataByPosition(*in);
+    __builtin_memcpy(out, &data, sizeof(*out));
+}
+#else
 extern "C" void cAvalanche_getAvalancheDataByPosition_c(sOutDEF0* out, t3Vector* in) __asm__("cAvalanche_getAvalancheDataByPosition");
+#endif /* HOST */
 
 /**
  * Starts (reference-counted) or stops the avalanche rumble loop that follows the avalanche near the focus rider.
@@ -6336,7 +6347,15 @@ int cSSXAudio::GetAvalancheVolume(tAvalanchePositionalData* snd_)
 INCLUDE_ASM("sound/soundsys", cSSXAudio_HandleAvalanche);
 #ifdef SKIP_ASM
 extern "C" int cSSXAudio_GetAvalancheVolume(cSSXAudio*, tAvalanchePositionalData*);
+#ifdef HOST
+static inline void cAvalanche_getAvalancheDataByPosition(tAvalanchePositionalData* out, float* pos)
+{
+    t3Vector position = {pos[0], pos[1], pos[2]};
+    *out = cAvalanche_getAvalancheDataByPosition(position);
+}
+#else
 extern "C" void cAvalanche_getAvalancheDataByPosition(void *, float *);
+#endif /* HOST */
 
 
 /**
@@ -9460,7 +9479,12 @@ bool cSSXAudio::SpeakPAPlace(cRider *rider, int flag, int which)
         cBeing& being = *rider;
         cBankMonitor* dst = this;
         int idx = being.getAIIndex();
+#ifdef HOST
+        // The host passes the callback itself: D_004A36E8 holds it in g++ 2.95's member-pointer layout.
+        dst->MONITOR_Create(1000, static_cast<tMonitorCallback>(&cSSXAudio::SpeakPlaceCallback), 0, idx, 0, 0, 0);
+#else
         cMonitor_MONITOR_Create_i(dst, 1000, key->v, 0, idx, 0, 0, 0);
+#endif /* HOST */
         return true;
     }
     if (cSSXAudio_IsPeakChallengeEvent_p(((char*)this)) != 0) {

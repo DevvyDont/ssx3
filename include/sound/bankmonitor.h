@@ -222,7 +222,8 @@ struct cBankMonitorInstance {
     void PitchUpdate(int vol) __asm__("cBankMonitorInstance_PitchUpdate");
     void VolUpdate(int vol) __asm__("cBankMonitorInstance_VolUpdate");
     void StopSound() __asm__("cBankMonitorInstance_StopSound");
-    bool CheckActive(float radius) __asm__("cBankMonitorInstance_CheckActive");
+    bool CheckActive(cBankMonitor* monitor, float radius) __asm__("cBankMonitorInstance_CheckActive");
+    float Doppler(float delta, float time) __asm__("cBankMonitorInstance_Doppler");
     void Fade(int n, int resetMonitor, float duration) __asm__("cBankMonitorInstance_Fade");
 
     // Fade's level that fades the sound out and stops it (name ours). [U] Fade sets mFading for -1 (a stream is

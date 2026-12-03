@@ -1074,7 +1074,6 @@ struct sSmMat_AC20 {
 } __attribute__((aligned(16)));
 
 extern t4Vector t4vect_ZAxis_AC20 __asm__("t4vect_ZAxis");
-extern void cSpline_getPos_AC20(void* out, t4Vector* pos, t4Vector* dir, t4Vector* c, float t) __asm__("cSpline_getPos");
 extern "C" float func_0031C228(float);
 extern "C" void fSinCos(float* s, float* c, float angle);
 
@@ -1241,7 +1240,7 @@ void* cMultiSplineModifier::updateNodes()
         float rx = 0.0f;
         float ry = rx;
         float rz = rx;
-        cSpline_getPos_AC20((char*)&self->Spline, &pt->Pos, &pt->Dir, &pt->DDir, offsets[i]);
+        cSpline_getPos((char*)&self->Spline, offsets[i], &pt->Pos, &pt->Dir, &pt->DDir);
         pt->X2 = pt->Dir.x * pt->Dir.x;
         pt->Y2 = pt->Dir.y * pt->Dir.y;
         if (self->OrientType == kSplineOrient_Heading || self->OrientType == kSplineOrient_HeadingPitch) {

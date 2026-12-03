@@ -68,10 +68,10 @@ struct cMenuSys {
     int getKey() __asm__("cMenuSys_getKey__FPv");
     int getVKey() __asm__("cMenuSys_getVKey__FPv");
     int getAsciiKey() __asm__("cMenuSys_getAsciiKey__FPv");
-    void* getLeft() __asm__("cMenuSys_getLeft__FPv");
-    void* getRight() __asm__("cMenuSys_getRight__FPv");
-    void* getUp() __asm__("cMenuSys_getUp__FPv");
-    void* getDown() __asm__("cMenuSys_getDown__FPv");
+    float getLeft() __asm__("cMenuSys_getLeft__FPv");
+    float getRight() __asm__("cMenuSys_getRight__FPv");
+    float getUp() __asm__("cMenuSys_getUp__FPv");
+    float getDown() __asm__("cMenuSys_getDown__FPv");
     void render() __asm__("cMenuSys_render");
     void pushMenu(cMenu* item) __asm__("cMenuSys_pushMenu");
     void popMenu() __asm__("cMenuSys_popMenu");

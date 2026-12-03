@@ -1930,7 +1930,8 @@ bool cRiderAnim::updateIntoCycle(void* x, cAnimSequence* anim, int intoAnim, flo
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_CRUISE3);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cRiderAnim_update3Cycle_4110(void*, void*, int*, int, int, int, float, float) __asm__("cRiderAnim_update3Cycle");
+extern "C" int cRiderAnim_update3Cycle_4110(void*, void*, int*, int, int, float, float, int)
+    __asm__("cRiderAnim_update3Cycle");
 
 /**
  * Update rule 3 of cRiderAnim_updateRule: a three-way cruise blend.
@@ -1955,12 +1956,12 @@ int cRiderAnim::onUpdateASYNC_CRUISE3(void *sequencer, int *sequence, float delt
         var_f13 = -var_f13;
     }
     if (*sequence == kAID_CruiseCrouchSlow) {
-        return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 17, 0xF, 0x10, deltaTime, var_f13);
+        return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 17, 0xF, deltaTime, var_f13, 0x10);
     }
     if (*sequence == kAID_CruiseAirCrouch) {
-        return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 26, 23, 25, deltaTime, var_f13);
+        return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 26, 23, deltaTime, var_f13, 25);
     }
-    return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 26, 0x18, 25, deltaTime, var_f13);
+    return cRiderAnim_update3Cycle_4110(this, sequencer, sequence, 26, 0x18, deltaTime, var_f13, 25);
 }
 #endif
 
@@ -2010,7 +2011,8 @@ int cRiderAnim::onUpdateASYNC_CRUISE5(void* x, int* anim, float dt)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_RAIL);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cRiderAnim_update3Cycle_4238(void*, void*, int*, int, int, int, float, float) __asm__("cRiderAnim_update3Cycle");
+extern "C" int cRiderAnim_update3Cycle_4238(void*, void*, int*, int, int, float, float, int)
+    __asm__("cRiderAnim_update3Cycle");
 
 /**
  * Update rule 5 of cRiderAnim_updateRule: a three-way rail blend.
@@ -2054,7 +2056,7 @@ void cRiderAnim::onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaT
         var_9 = 67;
         break;
     }
-    cRiderAnim_update3Cycle_4238(this, sequencer, sequence, var_7, var_8, var_9, deltaTime, var_f13);
+    cRiderAnim_update3Cycle_4238(this, sequencer, sequence, var_7, var_8, deltaTime, var_f13, var_9);
 }
 #endif
 
@@ -2062,7 +2064,8 @@ void cRiderAnim::onUpdateASYNC_RAIL(void *sequencer, int *sequence, float deltaT
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_BRAKE);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int cRiderAnim_update3Cycle_42A8(void*, void*, char*, int, int, int, float, float) __asm__("cRiderAnim_update3Cycle");
+extern "C" int cRiderAnim_update3Cycle_42A8(void*, void*, char*, int, int, float, float, int)
+    __asm__("cRiderAnim_update3Cycle");
 
 /**
  * Update rule 6 of cRiderAnim_updateRule: a three-way brake blend.
@@ -2085,7 +2088,7 @@ void cRiderAnim::onUpdateASYNC_BRAKE(void *sequencer, char *sequence, float dt)
     if (temp_3->IsRidingFakie == 0) {
         var_f13 = -var_f13;
     }
-    cRiderAnim_update3Cycle_42A8(this, sequencer, sequence, 36, 33, 34, dt, var_f13);
+    cRiderAnim_update3Cycle_42A8(this, sequencer, sequence, 36, 33, dt, var_f13, 34);
 }
 #endif
 
@@ -2215,20 +2218,19 @@ bool cRiderAnim::onUpdateASYNC_AIR_ADJ(void* x, cAnimSequence* anim, float dt)
 INCLUDE_ASM("seg/seg_1218", cRiderAnim_onUpdateASYNC_AIR_CYC);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void cRiderAnim_updateIntoCycle_45B8(int, int, int, int, int) __asm__("cRiderAnim_updateIntoCycle");
+extern "C" int cRiderAnim_updateIntoCycle_45B8(int, int, int, int, float, int) __asm__("cRiderAnim_updateIntoCycle");
 
 /**
  * Update rule 12 of cRiderAnim_updateRule: plays game animation 137 once, then loops 138 (cRiderAnim_updateIntoCycle).
  *
- * The time step is passed on untouched in its register, and cRiderAnim_updateIntoCycle's result is left in the return register
- * although the C declares none.
- *
  * @param riderAnim  the rider animation object
  * @param sequencer  the sequencer
  * @param sequence  the sequence
+ * @param dt  the time step
+ * @return cRiderAnim_updateIntoCycle's result: 1 when the sequence was expired
  */
-extern "C" void cRiderAnim_onUpdateASYNC_AIR_CYC(int riderAnim, int sequencer, int sequence) {
-    cRiderAnim_updateIntoCycle_45B8(riderAnim, sequencer, sequence, 137, 138);
+extern "C" int cRiderAnim_onUpdateASYNC_AIR_CYC(int riderAnim, int sequencer, int sequence, float dt) {
+    return cRiderAnim_updateIntoCycle_45B8(riderAnim, sequencer, sequence, 137, dt, 138);
 }
 #endif
 
