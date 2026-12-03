@@ -22,3 +22,20 @@ int SNDPLATFORM_restore(void)
 {
     return 0;
 }
+
+/**
+ * SNDPLATFORM_packetplay: starts a packet stream's voices (movie and music streams). On the PS2 it hands them to the
+ * EE software mixer (MIX_playinit / MIX_play) that SNDPLATFORM_init created; the null driver created none, so no
+ * voice starts (BOOT.md crash 33: MIX_playinit on the missing mixer). 0 is what the game's version returns.
+ * TODO(plat/audio): the real module keeps the game's body and creates the mixer in its init.
+ */
+int SNDPLATFORM_packetplay(int pktChan, int idx, int timeMult, int filterAmount, int lowpassCutoff, int highpassCutoff,
+                           void* sampleFormat, void* sampleAttr)
+{
+    static int logged;
+    (void)pktChan, (void)idx, (void)timeMult, (void)filterAmount, (void)lowpassCutoff, (void)highpassCutoff;
+    (void)sampleFormat, (void)sampleAttr;
+    if (!logged++)
+        HostLog("audio", "SNDPLATFORM_packetplay: null driver, the stream's voices stay silent");
+    return 0;
+}

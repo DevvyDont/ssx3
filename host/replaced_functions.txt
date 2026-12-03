@@ -4,3 +4,4 @@
 # SYMBOL                MODULE      REASON
 SNDPLATFORM_init        plat/audio  the snd platform layer starts SNDDRV on the IOP (SIF RPC, IOP heap, SPU2)
 SNDPLATFORM_restore     plat/audio  undoes SNDPLATFORM_init's IOP setup: nothing to undo with the null driver
+SNDPLATFORM_packetplay  plat/audio  starts a packet stream's voices on the EE mixer that SNDPLATFORM_init creates: null driver
