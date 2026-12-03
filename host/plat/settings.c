@@ -37,6 +37,8 @@ static const sSettingDef kDefs[] = {
                                          "%USERPROFILE%\\Documents\\PCSX2\\textures\\SLUS-20772 when it exists"},
     {"textures", "texture_pack_preload", "1", "1: read every replacement at start on a background thread; 0: each on "
                                               "first use"},
+    {"game", "movies", "1", "1: play the movies (the EA and THX logos, the intro, the Previews and reward videos); "
+                            "0: skip them"},
 };
 
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };
