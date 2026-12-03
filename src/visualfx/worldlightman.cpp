@@ -18,6 +18,8 @@
 #include "visualfx/transitionobj.h"
 #include "visualfx/aivisualeffectsman.h"
 #include "visualfx/lensfx.h"
+#include "visualfx/avalanche.h"
+#include "placementnew.h"
 #include "visualfx/cutscenetransitionman.h"
 #include "visualfx/avalanche.h"
 #include "replay/replay.h"
@@ -1177,6 +1179,11 @@ inline void* operator new[](unsigned int, void* p) { return p; }
 extern sWlAvElem vertlist[];
 extern sWlAvElem collisionvertlist[];
 extern sWlFx cAvalanche_m_activeNodes[];
+#if !RETAIL_VTABLES
+// The host's nodes: tActiveAvalancheNode is 0x300 bytes there (sWlFx's 0x2F0 is retail's), in avalanche.cpp's host
+// storage of the label.
+extern tActiveAvalancheNode cAvalanche_m_activeNodesHost[64] __asm__("cAvalanche_m_activeNodes");
+#endif /* !RETAIL_VTABLES */
 // one past the end of cAvalanche_m_activeNodes[64] (the linker names that address cRenderStateMan_m_state)
 extern sWlFx cRenderStateMan_m_state_end[] __asm__("cRenderStateMan_m_state");
 extern sWlRsm cRenderStateMan_m_state[];
@@ -1467,7 +1474,13 @@ void sti_002F6B88(int init, int prio)
             initE(kWPR_Danger, 13);
             new (vertlist) sWlAvElem[2048];
             new (collisionvertlist) sWlAvElem[64];
+#if RETAIL_VTABLES
             new (cAvalanche_m_activeNodes) sWlFx[64];
+#else
+            for (int node = 0; node < 64; node++) {
+                new (&cAvalanche_m_activeNodesHost[node]) tActiveAvalancheNode;
+            }
+#endif /* RETAIL_VTABLES */
             kBeamPulseRate = 6.283186f;
             new (cRenderStateMan_m_state) sWlRsm[8];
             D_004A55B4 = 0;
@@ -1537,6 +1550,7 @@ void sti_002F6B88(int init, int prio)
             D_004FAC70[3] = 0.0f;
             __builtin_memcpy(D_004FAC80, D_004D5840, 16);
         } else {
+#if RETAIL_VTABLES
             if (cAvalanche_m_activeNodes != 0) {
                 sWlFx* avalancheNode = cRenderStateMan_m_state_end;
                 if (cAvalanche_m_activeNodes != cRenderStateMan_m_state_end) {
@@ -1546,6 +1560,11 @@ void sti_002F6B88(int init, int prio)
                     } while (avalancheNode != cAvalanche_m_activeNodes);
                 }
             }
+#else
+            for (int node = 64; node-- > 0;) {
+                cAvalanche_m_activeNodesHost[node].~tActiveAvalancheNode();
+            }
+#endif /* RETAIL_VTABLES */
         }
     }
 }

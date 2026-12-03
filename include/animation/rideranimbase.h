@@ -193,7 +193,12 @@ CHECK_SIZE(tAIAnimPlayAttr, 0x1C);
 
 struct tPose;
 
-struct cRiderAnimBase {
+// cRiderAnimState: the animation state cRiderAnimBase copies into every sequence it starts (On Tour's class
+// cRiderAnimState, whose members open its cRiderAnimBase as they do here; On Tour adds a BlendTimeScale at 0x50 that
+// retail lacks). The replay saves and restores it as one block (cRiderAnim_writeToReplayFrame / readFromReplayFrame,
+// 0x50 bytes). A plain base: g++ 2.95 lays it out first and puts cRiderAnimBase's vptr after Sequencer / AnimModel
+// (0x58), as before; the host puts its vptr first and the base after it.
+struct cRiderAnimState {
     int CurrentAnimID[6];           // 0x000 [O] (cRiderAnimState::CurrentAnimID[6]); [R] reset stores 0x1B6 (no anim)
                                     //       in each; [U] cRiderAnimBase_play stores the started id at [slot],
                                     //       cRiderAnimBase_getCurrentAnimCategory / cRiderAnimBase_getCurrentAnimID read [i]
@@ -209,6 +214,19 @@ struct cRiderAnimBase {
     tPose OrientationOffset;        // 0x030 [P] getOrientationOffset (this + 0x30), setOrientationOffset (sq 0x30,
                                     //       0x40); [O]; [R] reset copies tPose_Identity (the identity pose) into it;
                                     //       [U] cRiderAnimBase_onInput copies it to the sequence (+0x60)
+};
+
+CHECK_OFFSET(cRiderAnimState, CurrentAnimID, 0x00);
+CHECK_OFFSET(cRiderAnimState, IsFlipped, 0x18);
+CHECK_OFFSET(cRiderAnimState, FrameRateFactor, 0x1C);
+CHECK_OFFSET(cRiderAnimState, GraftMask, 0x20);
+CHECK_OFFSET(cRiderAnimState, unk_028, 0x28);
+CHECK_OFFSET(cRiderAnimState, OrientationOffset, 0x30);
+CHECK_SIZE(cRiderAnimState, 0x50);
+
+struct cRiderAnimBase : public cRiderAnimState {
+    // inherited from cRiderAnimState (0x000-0x04F): CurrentAnimID, IsFlipped, FrameRateFactor, GraftMask, unk_028,
+    // OrientationOffset
     cAnimSequencer* Sequencer;      // 0x050 [O] Sequencer; [R] the ctor allocates 0x30 bytes tagged "Sequencers"
                                     //       (6 x 8-byte cAnimSequencer, each cAnimSequencer_init'ed); [P] the preview
                                     //       destructor reads 0x50 too; [U] every method indexes it by slot

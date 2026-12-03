@@ -385,7 +385,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGameState_writeToReplayFrame);
  */
 void cGameState::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 4);
+    obj->write((const char*)&mNextState, 4);
 }
 #endif
 
@@ -403,7 +403,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGameState_readFromReplayFrame);
  */
 void cGameState::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 4);
+    obj->read((char*)&mNextState, 4);
 }
 #endif
 

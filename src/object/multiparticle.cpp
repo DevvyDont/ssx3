@@ -298,7 +298,7 @@ public:
  */
 void cPhysicsModifier::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 4);
+    obj->write((const char*)&Active, 4);
 }
 #endif
 

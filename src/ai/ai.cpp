@@ -1998,7 +1998,7 @@ extern "C" void cRenderStateMan_writeToReplayFrame(void* frame);
  */
 void cAI::writeToReplayFrame(cBxReplayFrame* frame)
 {
-    frame->write((const char*)this, 40);
+    frame->write((const char*)&CurrentAIState, 40);
     for (int i = 0; i < NumberOfPlayersAllocated; i++)
     {
         Players[i]->mRiderHandler->writeToReplayFrame(frame);
@@ -2035,7 +2035,7 @@ struct sVEntryRF { short delta; short index; void (*fn)(void*, void*, int); };
  */
 void cAI::readFromReplayFrame(cBxReplayFrame* frame)
 {
-    frame->read((char*)this, 40);
+    frame->read((char*)&CurrentAIState, 40);
     int state = CurrentAIState;
     cAI_forceAIState((this), PreviousAIState);
     PreviousAIStateHandler = CurrentAIStateHandler;

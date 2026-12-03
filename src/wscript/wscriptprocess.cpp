@@ -650,7 +650,7 @@ extern "C" int cWScriptCache_getScriptBase(void* map, int id);
  */
 void cWScriptProcess::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    stream->write((const char*)this, 0x10);
+    stream->write((const char*)&State, 0x10);
     int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
     int has = Local != 0;
     stream->write((const char*)&has, 4);
@@ -685,7 +685,7 @@ extern "C" void cWScriptTask_readFromReplayFrame(cWScriptTask* a, cBxReplayFrame
  */
 void cWScriptProcess::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    stream->read((char*)this, 0x10);
+    stream->read((char*)&State, 0x10);
     int x = cWScriptCache_getScriptBase(cWorld_m_pTheWorld->m_pWScriptCache, (int)SectionId);
     delete Local;
     Local = 0;
@@ -1093,7 +1093,7 @@ public:
  */
 void cWScriptTask::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 4);
+    obj->write((const char*)&State, 4);
 }
 #endif
 
@@ -1117,7 +1117,7 @@ public:
  */
 void cWScriptTask::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 4);
+    obj->read((char*)&State, 4);
 }
 #endif
 

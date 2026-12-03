@@ -2344,7 +2344,7 @@ void cWScriptMan::writeToReplayFrame(cBxReplayFrame* stream)
     int count;
     int j;
     {
-        stream->write((const char*)this, 652);
+        stream->write((const char*)static_cast<cWScriptManState*>(this), 652);
     }
     {
         int k;
@@ -2423,7 +2423,7 @@ extern "C" void cWScriptMan_readReplayProcessList(cWScriptMan* self, cProcessLis
  */
 void cWScriptMan::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    stream->read((char*)this, 652);
+    stream->read((char*)static_cast<cWScriptManState*>(this), 652);
     {
         int k;
         for (k = 0; k < 1; k++) {

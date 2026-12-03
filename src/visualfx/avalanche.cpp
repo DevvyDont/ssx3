@@ -21,6 +21,15 @@
 #include "camera/camera.h"
 #include "placementnew.h"
 
+#if !RETAIL_VTABLES
+// The 64 active avalanche nodes (cAvalanche_m_activeNodes) in host storage. tActiveAvalancheNode has its own host
+// layout (HOST_OWN_LAYOUT: its cDynamicColourEmitter starts with the host vptr), 0x300 bytes against retail's 0x2F0,
+// so the retail .bss label is 1 KB too small for 64. Raw bytes, so no C++ static constructor runs:
+// worldlightman.cpp's static initializer constructs the nodes and destroys them, as on the PS2.
+__attribute__((aligned(16))) char cAvalanche_m_activeNodesStorage[64 * sizeof(tActiveAvalancheNode)]
+    __asm__("cAvalanche_m_activeNodes");
+#endif /* !RETAIL_VTABLES */
+
 //100%
 INCLUDE_ASM("visualfx/avalanche", tActiveAvalancheNode_getFrameData);
 #ifdef SKIP_ASM

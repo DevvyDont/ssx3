@@ -2862,14 +2862,15 @@ extern "C" void cAnimSequencer_writeToReplayFrame(void*, cBxReplayFrame*);
 /**
  * Writes the rider animation state into a replay frame.
  *
- * Writes the object's first 80 bytes through the stream's write, then each of the 6 sequencers (8 bytes each,
- * array at +0x50) with cAnimSequencer_writeToReplayFrame. cRiderHandler_writeToReplayFrame calls it.
+ * Writes the 0x50-byte cRiderAnimState base through the stream's write, then each of the 6 sequencers (8 bytes each,
+ * array at +0x50) with cAnimSequencer_writeToReplayFrame. The copy starts at the base, not at the object: the host
+ * puts the vptr first. cRiderHandler_writeToReplayFrame calls it.
  *
  * @param stream  the replay frame stream
  */
 void cRiderAnim::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    stream->write((const char*)this, 80);
+    stream->write((const char*)static_cast<cRiderAnimState*>(this), sizeof(cRiderAnimState));
     for (int i = 0; i < 6; i++) {
         cAnimSequencer_writeToReplayFrame(&Sequencer[i], stream);
     }
@@ -2884,15 +2885,15 @@ extern "C" void cAnimSequencer_readFromReplayFrame(void*, cBxReplayFrame*);
 /**
  * Restores the rider animation state from a replay frame.
  *
- * Reads the object's first 80 bytes through the stream's read, then for each of the 6 sequencers (array at
- * +0x50) drops what it plays (cAnimSequencer_expireAll) and reads it (cAnimSequencer_readFromReplayFrame).
+ * Reads the cRiderAnimState base back through the stream's read, then for each of the 6 sequencers (array at +0x50)
+ * drops what it plays (cAnimSequencer_expireAll) and reads it (cAnimSequencer_readFromReplayFrame).
  * cRiderHandler_readFromReplayFrame calls it.
  *
  * @param stream  the replay frame stream
  */
 void cRiderAnim::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    stream->read((char*)this, 80);
+    stream->read((char*)static_cast<cRiderAnimState*>(this), sizeof(cRiderAnimState));
     for (int i = 0; i < 6; i++) {
         cAnimSequencer_expireAll(&Sequencer[i]);
         cAnimSequencer_readFromReplayFrame(&Sequencer[i], stream);
