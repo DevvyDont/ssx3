@@ -3,6 +3,12 @@
 // Weak, so the real module replaces a group by defining the same names.
 // Never compiled by the PS2 build.
 #include "stub.h"
+HOST_STUB("gfx", sceDevVif0Reset)  // libdev: resets VIF0 (sceDevVif0Reset)
+HOST_STUB("gfx", sceDevVu0Reset)   // libdev: resets VU0 (sceDevVu0Reset)
+HOST_STUB("gfx", sceDevVu1Reset)   // libdev: resets VU1 (sceDevVu1Reset)
+HOST_STUB("gfx", sceDmaGetChan)    // sdk-dma
+HOST_STUB("gfx", sceDmaReset)      // sdk-dma
 HOST_STUB("gfx", sceGsGetGParam)   // sdk-graph
 HOST_STUB("gfx", sceGsResetGraph)  // sdk-graph
+HOST_STUB("gfx", sceGsResetPath)   // sdk-graph
 HOST_STUB("gfx", sceGsSyncPath)    // sdk-graph

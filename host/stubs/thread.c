@@ -4,6 +4,7 @@
 // Never compiled by the PS2 build.
 #include "stub.h"
 HOST_STUB("thread", AddDmacHandler)        // kernel
+HOST_STUB("thread", AddDmacHandler2)       // kernel
 HOST_STUB("thread", AddIntcHandler)        // kernel
 HOST_STUB("thread", AddIntcHandler2)       // kernel
 HOST_STUB("thread", ChangeThreadPriority)  // kernel
