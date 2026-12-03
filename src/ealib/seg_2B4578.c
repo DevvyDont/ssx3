@@ -2613,7 +2613,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDBANK_readPatchHeader);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SNDMEMI_free();
-extern int SNDBANKI_valid_6670() __asm__("SNDBANKI_valid");
+extern int SNDBANKI_valid_6670(int bankHandle) __asm__("SNDBANKI_valid");
 extern void SNDI_patchtohdr_6670(struct BANKVER5 *, unsigned char *, SNDSAMPLEFORMAT *, SNDSAMPLEATTR *, int, int)
     __asm__("SNDI_patchtohdr");
 extern unsigned char *SNDBANKI_getppatch_6670(struct BANKVER5 *, int) __asm__("SNDBANKI_getppatch");
@@ -2637,7 +2637,7 @@ int SNDBANK_readPatchHeader(int bankHandle, int patchNum, SNDSAMPLEFORMAT* forma
     unsigned char *patch;
     int i;
     int *chanBuf;
-    if (SNDBANKI_valid_6670() < 0) return -8;
+    if (SNDBANKI_valid_6670(bankHandle) < 0) return -8;
     patch = SNDBANKI_getppatch_6670(sndgs.banklist[bankHandle].phdr, patchNum);
     if (patch == 0) return -8;
     i = 0;
@@ -4560,18 +4560,19 @@ int SNDvol_impl(int soundHandle, int volume) {
 INCLUDE_ASM("ealib/seg_2B4578", SND_getVolume);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern unsigned int SNDVOICEI_get();
+extern int SNDVOICEI_get(int soundHandle);
 
 /**
  * Returns a sound's current volume.
  *
- * The handle passes through in $a0 to SNDVOICEI_get; the result is the integer part of the channel's 16.16 volume
- * (+0x3A). Used by SNDSTRM_getVolume and the game's bank monitor.
+ * Finds the channel with SNDVOICEI_get; the result is the integer part of the channel's 16.16 volume (+0x3A). Used
+ * by SNDSTRM_getVolume and the game's bank monitor.
  *
+ * @param soundHandle  the sound handle
  * @return the volume, or -8 for a dead handle
  */
-short SND_getVolume(void) {
-    int i = (int)SNDVOICEI_get();
+short SND_getVolume(int soundHandle) {
+    int i = SNDVOICEI_get(soundHandle);
     if (i < 0) {
         return -8;
     }
@@ -4600,7 +4601,7 @@ int SND_setDryLevel(int soundHandle, int dryLevel) {
     int setChan;
     int chanIndex;
 
-    chanIndex = SNDVOICEI_get();
+    chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         while (iSNDpatchkey_8700(chanIndex, &setChan) != 0) {
@@ -4680,7 +4681,7 @@ int SNDCTRL_timemult(int soundHandle, int timeMult) {
     int setChan;
     int chanIndex;
 
-    chanIndex = SNDVOICEI_get();
+    chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         while (iSNDpatchkey_8838(chanIndex, &setChan) != 0) {
@@ -4697,7 +4698,7 @@ int SNDCTRL_timemult(int soundHandle, int timeMult) {
 INCLUDE_ASM("ealib/seg_2B4578", SND_setFxLevel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int SNDVOICEI_get_88C8() __asm__("SNDVOICEI_get");
+extern int SNDVOICEI_get_88C8(int soundHandle) __asm__("SNDVOICEI_get");
 extern void SNDI_updateFxSend_88C8(int, int) __asm__("SNDI_updateFxSend");
 extern int iSNDpatchkey_88C8(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_setfxlevel_88C8(int, int) __asm__("SNDPLATFORM_setfxlevel");
@@ -4716,7 +4717,7 @@ extern void SNDPLATFORM_setfxlevel_88C8(int, int) __asm__("SNDPLATFORM_setfxleve
 int SND_setFxLevel(int soundHandle, int busIndex, int fxLevel) {
     int setChan;
     int chanIndex;
-    chanIndex = SNDVOICEI_get_88C8();
+    chanIndex = SNDVOICEI_get_88C8(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         while (iSNDpatchkey_88C8(chanIndex, &setChan) != 0) {
@@ -4747,7 +4748,7 @@ int SND_setLowPass(int soundHandle, int lowPassCutoff) {
     int setVoice;
     int voice;
 
-    voice = SNDVOICEI_get();
+    voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         setVoice = -1;
         while (iSNDpatchkey_8978(voice, &setVoice) != 0) {
@@ -4811,17 +4812,16 @@ void SND_stopAll(void) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDover);
 #ifdef SKIP_ASM
-extern unsigned int SNDVOICEI_get();
+extern int SNDVOICEI_get(int soundHandle);
 
 /**
- * Tells whether a sound has ended (its handle no longer names a live channel).
+ * Tells whether a sound has ended (its handle no longer names a live channel, SNDVOICEI_get).
  *
- * The handle passes through in $a0 to SNDVOICEI_get.
- *
+ * @param soundHandle  the sound handle
  * @return 1 when ended, 0 while playing
  */
-unsigned int SNDover(void) {
-    return SNDVOICEI_get() >> 0x1F;
+unsigned int SNDover(int soundHandle) {
+    return (unsigned int)SNDVOICEI_get(soundHandle) >> 0x1F;
 }
 #endif
 
@@ -4902,7 +4902,7 @@ int SND3dpos(int soundHandle, int azimuth, int elevation) {
     } else if (elevation < -0x4000) {
         elevation = -0x4000;
     }
-    chanIndex = SNDVOICEI_get();
+    chanIndex = SNDVOICEI_get(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         while (iSNDpatchkey(chanIndex, &setChan)) {
@@ -4936,7 +4936,7 @@ int SNDCTRL_filteradd(int soundHandle, SNDFILTERDEF *filterDesc) {
     int setVoice;
     int voice;
 
-    voice = SNDVOICEI_get();
+    voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         setVoice = -1;
         while (iSNDpatchkey_8CC8(voice, &setVoice) != 0) {
@@ -4965,7 +4965,7 @@ int SNDCTRL_filterremove(int soundHandle, int priority) {
     int setVoice;
     int voice;
 
-    voice = SNDVOICEI_get();
+    voice = SNDVOICEI_get(soundHandle);
     if (voice >= 0) {
         setVoice = -1;
         while (iSNDpatchkey_8D30(voice, &setVoice) != 0) {
@@ -5892,13 +5892,13 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDseqvol);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern SNDMIDISTATE sndms_9E48 __asm__("sndms");
-extern int SNDI_midigetseqindex_9E48() __asm__("SNDI_midigetseqindex");
+extern int SNDI_midigetseqindex_9E48(int seqHandle) __asm__("SNDI_midigetseqindex");
 extern void SNDvol(int, unsigned int);
 
 /**
  * Sets a playing sequence's volume immediately, cancelling its fade.
  *
- * The handle passes through in $a0 to SNDI_midigetseqindex. Clears the fade step and, when the volume changes, stores it
+ * Finds the sequence with SNDI_midigetseqindex. Clears the fade step and, when the volume changes, stores it
  * (16.16) and updates every note (channel volume * volume / 128 through SNDvol); a change on a sequence that is
  * not playing fails with -1.
  *
@@ -5908,7 +5908,7 @@ extern void SNDvol(int, unsigned int);
  */
 int SNDseqvol(int seqHandle, int vol) {
     int ret = 0;
-    int idx = SNDI_midigetseqindex_9E48();
+    int idx = SNDI_midigetseqindex_9E48(seqHandle);
     if (idx < 0) {
         return idx;
     }
@@ -7365,7 +7365,7 @@ unsigned int iSNDrandom(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDpitchbend);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int f_A6E8_C6B8() __asm__("SNDVOICEI_get");
+extern int f_A6E8_C6B8(int soundHandle) __asm__("SNDVOICEI_get");
 extern void f_A938_C6B8(int) __asm__("iSNDcalcpitch");
 extern int f_AA00_C6B8(int, int *) __asm__("iSNDpatchkey");
 extern void f_25E0_C6B8(int) __asm__("SNDPLATFORM_setpitch");
@@ -7384,7 +7384,7 @@ extern void f_25E0_C6B8(int) __asm__("SNDPLATFORM_setpitch");
  */
 int SNDpitchbend(int soundHandle, int bend) {
     int setChan;
-    int chanIndex = f_A6E8_C6B8();
+    int chanIndex = f_A6E8_C6B8(soundHandle);
     CHANPUB *channel;
     if (chanIndex >= 0) {
         setChan = -1;
@@ -13889,16 +13889,17 @@ void SNDPLATFORM_download(int playLoc, int srcAddr, int dstAddr, int byteCount) 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDPLATFORM_downloadcomplete);
 #ifdef SKIP_ASM
-extern void SNDDRV_isTransferDone();
+extern int SNDDRV_isTransferDone(int key);
 
 /**
- * Reports whether a sound-memory upload has finished (forwards to SNDDRV_isTransferDone).
+ * Reports whether a sound-memory upload has finished (forwards to SNDDRV_isTransferDone). SNDbankadd polls it until
+ * it is non-zero.
  *
- * Declared without parameters, but the handle the caller passes stays in $a0 for SNDDRV_isTransferDone and its result passes
- * through. SNDbankadd polls it until it is non-zero.
+ * @param key  the upload's key
+ * @return non-zero once the transfer is done
  */
-void SNDPLATFORM_downloadcomplete(void) {
-    SNDDRV_isTransferDone();
+int SNDPLATFORM_downloadcomplete(int key) {
+    return SNDDRV_isTransferDone(key);
 }
 #endif
 
@@ -17319,30 +17320,35 @@ int SNDMIXI_volramp(struct S_7AB0 *mixVoice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_New);
 #ifdef SKIP_ASM
-extern void SNDMEMI_alloc();
+extern void *SNDMEMI_alloc(int size);
 
 /**
- * Allocates memory for the decoder library from the sound heap: passes its arguments to SNDMEMI_alloc.
+ * Allocates memory for the decoder library from the sound heap (SNDMEMI_alloc).
  *
  * MIX_create installs it as the allocator through CODASetNew.
+ *
+ * @param size  the size in bytes
+ * @return the block
  */
-void SNDI_New(void) {
-    SNDMEMI_alloc();
+void *SNDI_New(int size) {
+    return SNDMEMI_alloc(size);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", SNDI_Delete);
 #ifdef SKIP_ASM
-extern void SNDMEMI_free();
+extern void SNDMEMI_free(void *address);
 
 /**
- * Frees decoder library memory: passes its argument to SNDMEMI_free.
+ * Frees decoder library memory (SNDMEMI_free).
  *
  * MIX_create installs it as the deallocator through CODASetDelete.
+ *
+ * @param address  the block
  */
-void SNDI_Delete(void) {
-    SNDMEMI_free();
+void SNDI_Delete(void *address) {
+    SNDMEMI_free(address);
 }
 #endif
 
@@ -17703,7 +17709,7 @@ void MIX_play(int voice) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", MIXI_stop);
 #ifdef SKIP_ASM
-extern void MIX_stop();
+extern void MIX_stop(int idx);
 struct G_8430 { char pad[8]; int (*handler)(int); };
 
 /**
@@ -17714,7 +17720,7 @@ struct G_8430 { char pad[8]; int (*handler)(int); };
  * @param voice  the mixer voice
  */
 void MIXI_stop(int voice) {
-    MIX_stop();
+    MIX_stop(voice);
     ((int (*)(int))sndmix.mc.chanovercallback)(voice);
 }
 #endif
@@ -21588,17 +21594,18 @@ void decodexac_decodeBlocks(void) {
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_new);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int (*CODANew_CEF0[])(void) __asm__("CODANew");
+extern int (*CODANew_CEF0[])(int) __asm__("CODANew");
 /**
  * Allocates memory for an EA-XA decoder through the decoder library's allocator (CODANew, set by CODASetNew); the
  * size is passed on.
  *
  * The decoder inits call it with 168, then construct the decoder with CEAXABLKDecf_CEAXABLKDecf.
  *
+ * @param size  the size in bytes
  * @return the memory
  */
-int CEAXABLKDecf_operator_new(void) {
-    return CODANew_CEF0[0]();
+int CEAXABLKDecf_operator_new(int size) {
+    return CODANew_CEF0[0](size);
 }
 #endif
 
@@ -21606,7 +21613,7 @@ int CEAXABLKDecf_operator_new(void) {
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_delete);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int (*CODADelete_CF18[])(void) __asm__("CODADelete");
+extern int (*CODADelete_CF18[])(int) __asm__("CODADelete");
 int CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete");
 /**
  * Frees an EA-XA decoder through the decoder library's deallocator (CODADelete, set by CODASetDelete).
@@ -21617,7 +21624,7 @@ int CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete
  * @return what the deallocator returns
  */
 int CEAXABLKDecf_operator_delete_CF18(int decoder) {
-    return CODADelete_CF18[0]();
+    return CODADelete_CF18[0](decoder);
 }
 #endif
 
@@ -21791,7 +21798,7 @@ void CEAXABLKDecf_SetState(CEAXABLKDecf *decoder, XAFSTATE *history) {
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_new);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int (*CODANew_D1A8[])(void) __asm__("CODANew");
+extern int (*CODANew_D1A8[])(int) __asm__("CODANew");
 int CMTBLKDecf_operator_new_D1A8(int) __asm__("CMTBLKDecf_operator_new");
 /**
  * Allocates memory for a MicroTalk decoder through the decoder library's allocator (CODANew); the size is passed on.
@@ -21802,7 +21809,7 @@ int CMTBLKDecf_operator_new_D1A8(int) __asm__("CMTBLKDecf_operator_new");
  * @return the memory
  */
 int CMTBLKDecf_operator_new_D1A8(int size) {
-    return CODANew_D1A8[0]();
+    return CODANew_D1A8[0](size);
 }
 #endif
 
@@ -21810,7 +21817,7 @@ int CMTBLKDecf_operator_new_D1A8(int size) {
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_delete);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int (*CODADelete_D1D0[])(void) __asm__("CODADelete");
+extern int (*CODADelete_D1D0[])(int) __asm__("CODADelete");
 int CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
 /**
  * Frees a MicroTalk decoder through the decoder library's deallocator (CODADelete).
@@ -21821,7 +21828,7 @@ int CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
  * @return what the deallocator returns
  */
 int CMTBLKDecf_operator_delete_D1D0(int decoder) {
-    return CODADelete_D1D0[0]();
+    return CODADelete_D1D0[0](decoder);
 }
 #endif
 
@@ -24390,18 +24397,18 @@ void PATHI_skipNextItem(int base, unsigned int limit) {
 //100%
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getVoiceState);
 #ifdef SKIP_ASM
-extern void PATHI_computeVoiceState(int);
-extern int PATHI_findVoice();
+extern int PATHI_computeVoiceState(int voice);
+extern int PATHI_findVoice(unsigned pathId);
 
 /**
- * Computes the play state of a path voice: PATHI_computeVoiceState on the voice PATHI_findVoice finds.
+ * Computes the play state of a path voice: PATHI_computeVoiceState on the voice PATHI_findVoice finds. Only
+ * referenced from the unwind table.
  *
- * Quirk: declared without parameters and void, it hands its caller's first argument (the voice id, still in $a0) to
- * PATHI_findVoice untouched and leaves PATHI_computeVoiceState's result in the return register. Only referenced from the unwind
- * table.
+ * @param pathId  the voice id
+ * @return the voice's play state
  */
-void PATH_getVoiceState(void) {
-    PATHI_computeVoiceState(PATHI_findVoice());
+int PATH_getVoiceState(unsigned pathId) {
+    return PATHI_computeVoiceState(PATHI_findVoice(pathId));
 }
 #endif
 
@@ -24839,15 +24846,14 @@ INCLUDE_ASM("ealib/seg_2B4578", PATH_setVoicePosition);
 /**
  * Sets the play position (+0x24) of the path voice PATHI_findVoice finds to @p value & 0xFFFF.
  *
- * PATHI_findVoice is called without arguments here, so it gets @p mask from $a0. func_002B2140 calls it for 0x11000001,
- * passing its own second argument through.
+ * func_002B2140 calls it for 0x11000001, passing its own second argument through.
  *
- * @param mask  the path id (reaches PATHI_findVoice through the register)
+ * @param mask  the path id
  * @param value  the new position
  * @return 0, or -8 when no voice matches
  */
 int PATH_setVoicePosition(int mask, int value) {
-    char *channel = (char *)PATHI_findVoice();
+    char *channel = (char *)PATHI_findVoice(mask);
     if (channel == 0) {
         return -8;
     }
@@ -25917,15 +25923,15 @@ INCLUDE_ASM("ealib/seg_2B4578", PATH_getVoiceMonitor);
 /**
  * Returns the sound-monitor index (+0x54) of the path voice PATHI_findVoice finds, or -8.
  *
- * Declared without parameters: the caller's id reaches PATHI_findVoice through $a0 (cSongInstance_GetStreamHandle passes 0x11000001,
- * PATH_getPlayingVoiceId its mask).
+ * cSongInstance_GetStreamHandle passes 0x11000001, PATH_getPlayingVoiceId its mask.
  *
+ * @param pathId  the voice id
  * @return the voice's monitor index, or -8 when no voice matches
  */
-int PATH_getVoiceMonitor(void) {
+int PATH_getVoiceMonitor(unsigned pathId) {
     char *temp_2;
 
-    temp_2 = (char *)PATHI_findVoice();
+    temp_2 = (char *)PATHI_findVoice(pathId);
     if (temp_2 == 0) {
         return -8;
     }
@@ -25937,20 +25943,18 @@ int PATH_getVoiceMonitor(void) {
 INCLUDE_ASM("ealib/seg_2B4578", PATH_getPlayerMemSize);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int pathxSND_getPlayerSize_3058() __asm__("pathxSND_getPlayerSize");
+extern int pathxSND_getPlayerSize_3058(int n, int maxChunks) __asm__("pathxSND_getPlayerSize");
 
 /**
  * Returns the memory a path player needs for @p n voices: pathxSND_getPlayerSize's monitor size + 272 + 16 * n, rounded down to
- * 16 and plus 16.
- *
- * pathxSND_getPlayerSize is called without arguments here, so it gets @p n and the caller's second argument through the
- * registers (the music monitor calls PATH_getPlayerMemSize(1, 0) for its "PathfinderOverlay" buffer).
+ * 16 and plus 16 (the music monitor calls PATH_getPlayerMemSize(1, 0) for its "PathfinderOverlay" buffer).
  *
  * @param n  the number of voices
+ * @param maxChunks  the packet-player chunk count, for pathxSND_getPlayerSize
  * @return the size in bytes
  */
-int PATH_getPlayerMemSize(int n) {
-    int size = pathxSND_getPlayerSize_3058() + 272;
+int PATH_getPlayerMemSize(int n, int maxChunks) {
+    int size = pathxSND_getPlayerSize_3058(n, maxChunks) + 272;
     size += n * 0x10;
     return (size / 16) * 16 + 0x10;
 }

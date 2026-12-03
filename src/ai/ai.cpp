@@ -3794,7 +3794,6 @@ INCLUDE_ASM("ai/ai", cWipeoutControl_playWipeoutStuckAnim);
 // kAnimIDInvalid_2 is its own 8-byte config struct (config/symbol_addrs.txt), not D_004A4C00 + 8.
 struct sCfg_E010 { int a; int b; };
 extern sCfg_E010 kAnimIDInvalid_2_E010 __asm__("kAnimIDInvalid_2");
-extern "C" void cRiderAnimBase_getAIAnimFrame(void* buf, void* anim, int id, int a3, float t);
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
 extern int D_004A4C00;
@@ -3998,10 +3997,9 @@ void cWipeoutControl::playWipeoutStuckAnim()
     int anim = kAID_WS_NB_FwdFaceDown;
     if (rider->mUseRootPoseOverride != true)
         anim = kAID_WS_FwdFaceDown;
-    char buf[80];
-    cRiderAnimBase_getAIAnimFrame(buf, rider->mRiderAnim, anim, kAnimIDInvalid_2_E010.a, 0.0f);
+    tAnimBlendFrame frame = rider->mRiderAnim->getAIAnimFrame(anim, kAnimIDInvalid_2_E010.a, 0.0f);
     tPose newPose;
-    func_0030ECD8(&newPose, mAnimModel, buf, 0);
+    func_0030ECD8(&newPose, mAnimModel, &frame, 0);
     cRider* rd = this;
     cAnimModel* trk = rd->mAnimModel;
     t4VectorInit* n = (t4VectorInit*)((rd->mBoneHips << 4) + (int)trk->localPos);

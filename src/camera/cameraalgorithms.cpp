@@ -34,9 +34,15 @@ extern char str_Direction_N_Chase_Camera_Algorithm[], str_Direction_NW_Chase_Cam
 extern char D_0045B510[], D_0045B538[], D_0045B558[], D_0045B578[], str_POST_RACE_1_Chase_Camera_Algorithm[];
 
 
-extern "C" void cCTBoundObjLine_worldPoint1(t4Vector* out, cCTBoundObjLine* line);
-extern "C" void cCTBoundObjLine_worldPoint2(t4Vector* out, cCTBoundObjLine* line);
-extern "C" void cCTSpline_worldPoint(t4Vector* out, cCTSpline* spline, int corner);
+// The vector types cCTBoundObjLine::worldPoint1 / worldPoint2 and cCTSpline::worldPoint return by value
+// (camera/trigger/cameratriggerman: a t4Vector with constructors). Seen from here: t4Vectors that the calls build in
+// place.
+struct sCtmV : t4Vector {
+    sCtmV() {}
+};
+struct t4VectorCtor : t4Vector {
+    t4VectorCtor() {}
+};
 extern "C" cChaseAlgorithm* cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(void* mem, t4Vector* a, t4Vector* b);
 extern "C" cBoundedAlgorithm* cBoundedAlgorithm_cBoundedAlgorithm(void* mem);
 extern "C" cChaseAlgorithm* cSplineCamAlgorithm_cSplineCamAlgorithm(void* mem, t4Vector* a, t4Vector* b, t4Vector* c,
@@ -86,10 +92,8 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
             cCTBoundObj* target = static_cast<cCTActionBoundedCam*>(action)->BoundObj;
             if (target->Type == eCTBoundObjLine) {
                 void* mem = cMemMan_alloc(944, str_SUPERPIPE_Chase_Camera_Algorithm, 0x20000000, 0);
-                t4Vector lineStart;
-                cCTBoundObjLine_worldPoint1(&lineStart, static_cast<cCTBoundObjLine*>(target));
-                t4Vector lineEnd;
-                cCTBoundObjLine_worldPoint2(&lineEnd, static_cast<cCTBoundObjLine*>(target));
+                sCtmV lineStart = static_cast<cCTBoundObjLine*>(target)->worldPoint1();
+                sCtmV lineEnd = static_cast<cCTBoundObjLine*>(target)->worldPoint2();
 #if RETAIL_VTABLES
                 algo = cSUPERPIPEChaseAlgorithm_cSUPERPIPEChaseAlgorithm(mem, &lineStart, &lineEnd);
 #else
@@ -110,14 +114,10 @@ void cChaseCameraController::createChaseAlgorithmBlend(int kind, cCTAction* acti
         cCTActionSpline* splineAction = static_cast<cCTActionSpline*>(action);
         cCTSpline* target = splineAction->Spline;
         void* mem = cMemMan_alloc(976, str_Spline_Camera_Algorithm, 0x20000000, 0);
-        t4Vector point1;
-        cCTSpline_worldPoint(&point1, target, 0);
-        t4Vector point2;
-        cCTSpline_worldPoint(&point2, target, 1);
-        t4Vector point3;
-        cCTSpline_worldPoint(&point3, target, 2);
-        t4Vector point4;
-        cCTSpline_worldPoint(&point4, target, 3);
+        t4VectorCtor point1 = target->worldPoint(0);
+        t4VectorCtor point2 = target->worldPoint(1);
+        t4VectorCtor point3 = target->worldPoint(2);
+        t4VectorCtor point4 = target->worldPoint(3);
 #if RETAIL_VTABLES
         algo = cSplineCamAlgorithm_cSplineCamAlgorithm(mem, &point1, &point2, &point3, &point4,
                           splineAction->Time, splineAction->LeadDistance, splineAction->HeightOffset,

@@ -4431,24 +4431,30 @@ INCLUDE_ASM("ai/rider", cRider_getEventStartPos);
 extern "C" void* cPathSys_getStartpoint(void*, int, int);
 extern char gPaths[];
 
+// A start point's position as a point (w = 1): words 2-4 of the record (tPathStartpoint::Pos). Returning one
+// constructs it in the caller's result.
+struct cRider::tEventStartPos : t4Vector {
+    tEventStartPos(const float* startPoint)
+    {
+        x = startPoint[2];
+        y = startPoint[3];
+        z = startPoint[4];
+        w = 1.0f;
+    }
+};
+
 /**
  * Returns the rider's start position for the event.
  *
  * Looks up start point mAIIndex of type 1 in gPaths (cPathSys_getStartpoint, On Tour cPathSys::getStartpoint) and copies its
  * position (words 2-4) with w = 1.
  *
- * @param out  receives the position (the by-value return)
- * @param rider  the rider (this)
- * @return @p out
+ * @return the start position
  */
-extern "C" float* cRider_getEventStartPos(float* out, cRider* rider)
+cRider::tEventStartPos cRider::getEventStartPos()
 {
-    float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 1, rider->mAIIndex);
-    out[0] = startPoint[2];
-    out[1] = startPoint[3];
-    out[2] = startPoint[4];
-    out[3] = 1.0f;
-    return out;
+    float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 1, mAIIndex);
+    return tEventStartPos(startPoint);
 }
 #endif
 
@@ -5688,7 +5694,8 @@ struct tAnimID {
     tAnimID(int s, int i) { AnimID = i; SourceID = s; }
 };
 
-extern "C" void cRiderAnimBase_getAIAnimFrame(void* buf, void* anim, int id, tAnimID a3, float t);
+// cRiderAnimBase::getAIAnimFrame(anim, clip, time), its clip given as this unit's tAnimID (one 32-bit word).
+extern "C" tAnimBlendFrame cRiderAnimBase_getAIAnimFrame(void* riderAnim, int anim, tAnimID clip, float time);
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
 extern "C" void cRiderAnimBase_changeHeadingOffset(void* self, float heading);
@@ -5999,10 +6006,9 @@ void cRider::DoInSeqAnimUpdate(tSSXFrameActor* pFrameInfo, float currFrame, floa
         ScriptAnimIDToGameAnimInfo(pCurrMainAnim->data.objectID, &animID, &sourceID);
         tAnimID animInfo(sourceID, animID);
         if (pCurrMainAnimCustom->alignBody != 0) {
-            char buf[80];
-            cRiderAnimBase_getAIAnimFrame(buf, mRiderAnim, 432, animInfo, startTime);
+            tAnimBlendFrame frame = cRiderAnimBase_getAIAnimFrame(mRiderAnim, 432, animInfo, startTime);
             tPose animPose;
-            func_0030ECD8(&animPose, mAnimModel, buf, 0);
+            func_0030ECD8(&animPose, mAnimModel, &frame, 0);
             cAnimModel* trk = mAnimModel;
             sVec4* n = (sVec4*)((mBoneHips << 4) + (int)trk->localPos);
             tPose node;

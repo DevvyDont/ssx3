@@ -353,11 +353,6 @@ static inline float widthOr0_2CA4C8(cMenuItem* item, const char* s)
 
 #define MAXF_2CA4C8(a, b) ((a) > (b) ? (a) : (b))
 
-// PORT: the unit's callers declare cMenuItem_textPreRender as (void*, void*, const char*, const char*, void*)
-// returning void; the body returns an sRect by value (hidden return pointer) from (item, left, center, right). Bound
-// by asm label.
-extern "C" tRect cMenuItem_textPreRender_impl(cMenuItem* item, const char* left, const char* center, const char* right)
-    __asm__("cMenuItem_textPreRender");
 
 /**
  * Measures a menu row made of up to three texts (left, centre, right) and returns its rect, by value.
@@ -366,7 +361,7 @@ extern "C" tRect cMenuItem_textPreRender_impl(cMenuItem* item, const char* left,
  * text widths come from cFont_textExtent at the font's current Scale. With all three texts the width is the centre text
  * plus twice the wider of left and right, plus 32; otherwise it is the sum of the given texts, plus 16 when at least
  * two are given. Finally the height grows by 12 and the width becomes max(width, 100) + 32. The x scale ratio Scale.x /
- * BaseScale.x is computed but never used. The unit's callers declare it with a hidden return pointer first.
+ * BaseScale.x is computed but never used.
  *
  * @param left  text drawn at the left edge, or 0
  * @param center  text drawn centred, or 0
@@ -1736,7 +1731,6 @@ int cBoolMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cBoolMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, void*);
 
 
 /**
@@ -1745,25 +1739,19 @@ extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, 
  *
  * Calls cMenuItem_textPreRender (caption, 0, on text) and (caption, 0, off text) and keeps the wider rect.
  *
- * @param ret  where the rect is returned
- * @param item  the on/off item
- * @return @p ret
+ * @return the row's rect
  */
-extern "C" tRect* cBoolMenuItem_preRender(tRect* ret, cBoolMenuItem* item)
+tRect cBoolMenuItem::preRender()
 {
-    if (item->OnText != 0 && item->OffText != 0) {
+    if (OnText != 0 && OffText != 0) {
         tRect trueRect;
         tRect falseRect;
-        tRect measured;
-        cMenuItem_textPreRender(&measured, item, item->Caption, 0, (void*)item->OnText);
-        trueRect = measured;
-        cMenuItem_textPreRender(&measured, item, item->Caption, 0, (void*)item->OffText);
-        falseRect = measured;
-        *ret = (trueRect.W > falseRect.W) ? trueRect : falseRect;
+        trueRect = textPreRender(Caption, 0, OnText);
+        falseRect = textPreRender(Caption, 0, OffText);
+        return (trueRect.W > falseRect.W) ? trueRect : falseRect;
     } else {
-        cMenuItem_textPreRender(ret, item, 0, item->Caption, 0);
+        return textPreRender(0, Caption, 0);
     }
-    return ret;
 }
 #endif
 
@@ -1938,31 +1926,25 @@ done:
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cEnumMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, void*);
 extern char str_Invalid_b[];
 
 /**
  * Measures a list-choice item: the caption on the left with the widest of "Invalid" (str_Invalid_b) and every entry
  * name on the right (cMenuItem_textPreRender for each).
  *
- * @param ret  where the rect is returned
- * @param item  the list-choice item
- * @return @p ret
+ * @return the widest row's rect
  */
-extern "C" tRect* cEnumMenuItem_preRender(tRect* ret, cEnumMenuItem* item)
+tRect cEnumMenuItem::preRender()
 {
     tRect best;
-    tRect measured;
-    cMenuItem_textPreRender(&measured, item, item->Caption, 0, str_Invalid_b);
-    best = measured;
-    for (int i = 0; i < item->NumTags; i++) {
-        cMenuItem_textPreRender(&measured, item, item->Caption, 0, (char*)item->Tags[i].Text);
+    best = textPreRender(Caption, 0, str_Invalid_b);
+    for (int i = 0; i < NumTags; i++) {
+        tRect measured = textPreRender(Caption, 0, Tags[i].Text);
         if (measured.W > best.W) {
             best = measured;
         }
     }
-    *ret = best;
-    return ret;
+    return best;
 }
 #endif
 
@@ -2240,25 +2222,21 @@ int cCommandMenuItem::input()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cCommandMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, void*);
 
 /**
  * Measures a command item: caption on the left with the State text on the right, or the caption alone, centred,
  * without one (cMenuItem_textPreRender).
  *
- * @param ret  where the rect is returned (the hidden return pointer)
- * @param item  the command item
- * @return @p ret
+ * @return the row's rect
  */
-extern "C" tRect* cCommandMenuItem_preRender(tRect* ret, cCommandMenuItem* item)
+tRect cCommandMenuItem::preRender()
 {
-    const char* rightText = item->State;
+    const char* rightText = State;
     if (rightText != 0) {
-        cMenuItem_textPreRender(ret, item, item->Caption, 0, (void*)rightText);
+        return textPreRender(Caption, 0, rightText);
     } else {
-        cMenuItem_textPreRender(ret, item, 0, item->Caption, 0);
+        return textPreRender(0, Caption, 0);
     }
-    return ret;
 }
 #endif
 
@@ -3464,44 +3442,31 @@ int cTextMenuItem::input()
 INCLUDE_ASM("util/menu", cTextMenuItem_preRender);
 #ifdef SKIP_ASM
 extern "C" void* cMenu_getFocusItem(cMenu* self);
-extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, void*);
 extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int strlen(const char* s);
 extern "C" char* strcat(char* dst, const char* src);
 extern char str_underscore[];
 
-struct cTextMenuItem_preRender_sResult {
-    int a;
-    int b;
-    int c;
-    int d;
-};
-
-static inline cTextMenuItem_preRender_sResult cTextMenuItem_preRender_make(void* item, const char* id, char* text)
-{
-    cTextMenuItem_preRender_sResult t;
-    cMenuItem_textPreRender(&t, item, id, 0, text);
-    return t;
-}
-
 /**
  * Measures a text-entry item: its caption on the left and its text on the right, with a trailing "_" (str_underscore) when
  * the item has the focus and the cursor (+0x28) is at the end of the text and below 15 (cMenuItem_textPreRender).
+ * Retail measures into a local and copies it twice: into rowRect, then into the result.
  *
- * @param item  the text-entry item
- * @return the rect
+ * @return the row's rect
  */
-extern "C" cTextMenuItem_preRender_sResult cTextMenuItem_preRender(cTextMenuItem* item)
+tRect cTextMenuItem::preRender()
 {
     char buf[0x20];
-    char* name = item->Text;
-    int focused = item == item->Menu->getFocusItem();
+    char* name = Text;
+    int focused = this == Menu->getFocusItem();
     strcpy(buf, name);
     int len = strlen(name);
-    if (focused && item->CursorPos == len && item->CursorPos < 15) {
+    if (focused && CursorPos == len && CursorPos < 15) {
         strcat(buf, str_underscore);
     }
-    cTextMenuItem_preRender_sResult rowRect = cTextMenuItem_preRender_make(item, item->Caption, buf);
+    tRect rowRect;
+    tRect measured = textPreRender(Caption, 0, buf);
+    rowRect = measured;
     return rowRect;
 }
 #endif
@@ -4368,32 +4333,20 @@ int cRGBTitleMenuItem::canHaveFocus()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cRGBTitleMenuItem_preRender);
 #ifdef SKIP_ASM
-struct cRGBTitleMenuItem_preRender_sRect {
-    float x;
-    float y;
-    float w;
-    float h;
-};
-
 /**
  * Computes a colour title row's rectangle: the title as left text, 36 wider for the swatch and at least 29
  * high.
  *
- * Measures with cMenuItem_textPreRender and returns the tRect by value through @p out.
+ * Measures with cMenuItem_textPreRender and returns the tRect by value.
  *
- * @param out   the hidden result pointer (the tRect to fill)
- * @param item  the colour title item (this)
- * @return @p out
+ * @return the row's rect
  */
-// PORT: returns the rect through the hidden result pointer.
-extern "C" cRGBTitleMenuItem_preRender_sRect* cRGBTitleMenuItem_preRender(cRGBTitleMenuItem_preRender_sRect* out, cRGBTitleMenuItem* item)
+tRect cRGBTitleMenuItem::preRender()
 {
-    cRGBTitleMenuItem_preRender_sRect rect;
-    cMenuItem_textPreRender(&rect, item, item->Caption, 0, 0);
-    rect.w += 36.0f;
-    rect.h = MaxOf(rect.h, 29.0f);
-    *out = rect;
-    return out;
+    tRect rect = textPreRender(Caption, 0, 0);
+    rect.W += 36.0f;
+    rect.H = MaxOf(rect.H, 29.0f);
+    return rect;
 }
 #endif
 
@@ -4547,7 +4500,6 @@ int cVectorTitleMenuItem::canHaveFocus()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("util/menu", cVectorTitleMenuItem_preRender);
 #ifdef SKIP_ASM
-extern "C" void cMenuItem_textPreRender(void*, void*, const char*, const char*, void*);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern "C" double fptodp(float f);
 extern char str_pct_2f_pct_2f_pct_2f[];
@@ -4556,20 +4508,17 @@ extern char str_pct_2f_pct_2f_pct_2f[];
  * Measures a vector title item: its caption on the left and the vector at +0x14 printed with "%.2f, %.2f, %.2f" on the
  * right (cMenuItem_textPreRender).
  *
- * @param ret  where the rect is returned
- * @param item  the vector title item
- * @return @p ret
+ * @return the row's rect
  */
-extern "C" void* cVectorTitleMenuItem_preRender(void* ret, cVectorTitleMenuItem* item)
+tRect cVectorTitleMenuItem::preRender()
 {
     char buf[0x80];
     const char* fmt = str_pct_2f_pct_2f_pct_2f;
-    double x = fptodp(item->Vector->x);
-    double y = fptodp(item->Vector->y);
-    double z = fptodp(item->Vector->z);
+    double x = fptodp(Vector->x);
+    double y = fptodp(Vector->y);
+    double z = fptodp(Vector->z);
     sprintf(buf, fmt, x, y, z);
-    cMenuItem_textPreRender(ret, item, item->Caption, 0, buf);
-    return ret;
+    return textPreRender(Caption, 0, buf);
 }
 #endif
 

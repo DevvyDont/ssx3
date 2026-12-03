@@ -1641,8 +1641,32 @@ extern luno_cLunoVar luno_gLunoNil;
 //100%
 INCLUDE_ASM("luno/lunovm", luno_cLunoVar_operatorPlus);
 #ifdef SKIP_ASM
+// The sum operator+ returns: a value of the given type set through its cast accessor, or a copy (nil). Returning one
+// constructs it in the caller's result.
+struct tLunoSum : luno_cLunoVar {
+    tLunoSum(int type, float value)
+    {
+        Type = type;
+        *(float*)castFloat() = value;
+    }
+    tLunoSum(int type, int value)
+    {
+        Type = type;
+        *(int*)castInt() = value;
+    }
+    tLunoSum(int type, unsigned int index)
+    {
+        Type = type;
+        *(int*)castIndex() = index;
+    }
+    tLunoSum(const luno_cLunoVar& value)
+    {
+        luno_cLunoVar::operator=(value);
+    }
+};
+
 /**
- * Adds two Luno values (cLunoVar operator+), returning the sum by value in @p self.
+ * Adds two Luno values (cLunoVar operator+), returning the sum by value.
  *
  * Same types: floats and ints add, index values (type 3) add as ints; any other same-type pair gives nil. A float plus
  * an int gives a float; an int plus a float gives an int (the float truncated). Mixed types otherwise give nil
@@ -1650,39 +1674,27 @@ INCLUDE_ASM("luno/lunovm", luno_cLunoVar_operatorPlus);
  *
  * @param lhs  the left operand (this)
  * @param rhs  the right operand
- * @return @p self
+ * @return the sum
  */
-extern "C" luno_cLunoVar* luno_cLunoVar_operatorPlus(luno_cLunoVar* self, const luno_cLunoVar& lhs,
-                                                     const luno_cLunoVar& rhs)
+extern "C" tLunoSum luno_cLunoVar_operatorPlus(const luno_cLunoVar& lhs, const luno_cLunoVar& rhs)
 {
     if (rhs.Type == lhs.Type) {
         if (lhs.Type == eLunoVar_Float) {
-            float floatSum = lhs.Data.Float + rhs.Data.Float;
-            self->Type = lhs.Type;
-            *(float*)self->castFloat() = floatSum;
+            return tLunoSum(lhs.Type, lhs.Data.Float + rhs.Data.Float);
         } else if (lhs.Type == eLunoVar_Int) {
-            int i = lhs.Data.Int + rhs.Data.Int;
-            self->Type = lhs.Type;
-            *(int*)self->castInt() = i;
+            return tLunoSum(lhs.Type, lhs.Data.Int + rhs.Data.Int);
         } else if (lhs.Type == eLunoVar_Index) {
-            int i = lhs.Data.Int + rhs.Data.Int;
-            self->Type = lhs.Type;
-            *(int*)self->castIndex() = i;
+            return tLunoSum(lhs.Type, (unsigned int)(lhs.Data.Int + rhs.Data.Int));
         } else {
-            *self = luno_gLunoNil;
+            return tLunoSum(luno_gLunoNil);
         }
     } else if (lhs.Type == eLunoVar_Float && rhs.Type == eLunoVar_Int) {
-        float floatSum = lhs.Data.Float + (float)rhs.Data.Int;
-        self->Type = lhs.Type;
-        *(float*)self->castFloat() = floatSum;
+        return tLunoSum(lhs.Type, lhs.Data.Float + (float)rhs.Data.Int);
     } else if (lhs.Type == eLunoVar_Int && rhs.Type == eLunoVar_Float) {
-        int i = lhs.Data.Int + (int)rhs.Data.Float;
-        self->Type = lhs.Type;
-        *(int*)self->castInt() = i;
+        return tLunoSum(lhs.Type, lhs.Data.Int + (int)rhs.Data.Float);
     } else {
-        *self = luno_gLunoNil;
+        return tLunoSum(luno_gLunoNil);
     }
-    return self;
 }
 #endif
 

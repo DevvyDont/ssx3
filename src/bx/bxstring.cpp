@@ -417,26 +417,23 @@ void cBXString::concatCopy(int len1, const char* src1, int len2, const char* src
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus);
 #ifdef SKIP_ASM
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 
 /**
- * Builds @p self as the concatenation of two strings.
+ * Returns the concatenation of two strings (MFC CString's operator+).
  *
- * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
- * slot.
+ * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
  *
  * @param left  the first string
  * @param right  the second string
- * @return @p self
+ * @return the joined string
  */
 // cBXString(a + b).
-cBXString* cBXString::operatorPlus(cBXString* left, cBXString* right)
+cBXString operator+(const cBXString& left, const cBXString& right)
 {
     cBXString joined;
-    joined.concatCopy(left->getData()->DataLength, left->Str, right->getData()->DataLength, right->Str);
-    cBXString1(&joined);
-    return this;
+    joined.concatCopy(left.getData()->DataLength, left.Str, right.getData()->DataLength, right.Str);
+    return joined;
 }
 #endif
 
@@ -445,33 +442,31 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus1);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 
 /**
- * Builds @p self as a string followed by a C string (null counts as empty).
+ * Returns a string followed by a C string (null counts as empty).
  *
- * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
- * slot. The world, world cache and game loader use it to build file paths.
+ * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
+ * The world, world cache and game loader use it to build file paths.
  *
- * @param bxString  the string
+ * @param left  the string
  * @param str  the C string to append, or null
- * @return @p self
+ * @return the joined string
  */
 // cBXString(a + str).
-cBXString* cBXString::operatorPlus1(cBXString* bxString, const char* str)
+cBXString operator+(const cBXString& left, const char* str)
 {
     cBXString joined;
     // Retail takes the length's address before strlen and reads it after.
-    int* lenp = &bxString->getData()->DataLength;
+    int* lenp = &left.getData()->DataLength;
     int len;
     if (str != 0)
         len = strlen(str);
     else
         len = 0;
-    joined.concatCopy(*lenp, bxString->Str, len, str);
-    cBXString1(&joined);
-    return this;
+    joined.concatCopy(*lenp, left.Str, len, str);
+    return joined;
 }
 #endif
 
@@ -480,21 +475,20 @@ INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus2);
 #ifdef SKIP_ASM
 extern "C" unsigned int strlen(const char* s);
 extern "C" void cBXString_concatCopy(cBXString* self, int len1, const char* s1, int len2, const char* s2);
-extern "C" cBXString* cBXString_cBXString1(cBXString* self, cBXString* other);
 
 /**
- * Builds @p self as a C string (null counts as empty) followed by a string.
+ * Returns a C string (null counts as empty) followed by a string.
  *
- * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
- * slot. The world, world cache and game loader use it to put a directory in front of a name.
+ * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
+ * The world, world cache and game loader use it to put a directory in front of a name.
  *
  * @param str  the C string, or null
- * @param bxString  the string to append
- * @return @p self
+ * @param right  the string to append
+ * @return the joined string
  */
 // cBXString(str + b).
-cBXString* cBXString::operatorPlus2(const char* str, cBXString* bxString)
+cBXString operator+(const char* str, const cBXString& right)
 {
     cBXString joined;
     int len;
@@ -502,9 +496,8 @@ cBXString* cBXString::operatorPlus2(const char* str, cBXString* bxString)
         len = strlen(str);
     else
         len = 0;
-    joined.concatCopy(len, str, bxString->getData()->DataLength, bxString->Str);
-    cBXString1(&joined);
-    return this;
+    joined.concatCopy(len, str, right.getData()->DataLength, right.Str);
+    return joined;
 }
 #endif
 
@@ -512,48 +505,46 @@ cBXString* cBXString::operatorPlus2(const char* str, cBXString* bxString)
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus3);
 #ifdef SKIP_ASM
 /**
- * Builds @p self as a string followed by one character.
+ * Returns a string followed by one character.
  *
- * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
- * slot. Nothing in the C calls it.
+ * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
+ * Nothing in the C calls it.
  *
- * @param bxString  the string
+ * @param left  the string
  * @param ch  the character to append
- * @return @p self
+ * @return the joined string
  */
 // cBXString(a + ch).
-cBXString* cBXString::operatorPlus3(cBXString* bxString, char ch)
+cBXString operator+(const cBXString& left, char ch)
 {
     cBXString joined;
     char charBuf = ch;
-    joined.concatCopy(bxString->getData()->DataLength, bxString->Str, 1, &charBuf);
-    cBXString1(&joined);
-    return this;
+    joined.concatCopy(left.getData()->DataLength, left.Str, 1, &charBuf);
+    return joined;
 }
 #endif
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_operatorPlus4);
 #ifdef SKIP_ASM
 /**
- * Builds @p self as one character followed by a string.
+ * Returns one character followed by a string.
  *
- * cBXString_concatCopy joins the texts into a temporary, @p self is copy-constructed from it (cBXString_cBXString1) and
- * the temporary is destroyed (~cBXString). The result is returned by value: @p self is the caller's result
- * slot. Nothing in the C calls it.
+ * cBXString_concatCopy joins the texts into a local; the result is returned by value, copy-constructed from the
+ * local (cBXString_cBXString1) in the caller's result slot, and the local is destroyed (~cBXString).
+ * Nothing in the C calls it.
  *
  * @param ch  the leading character
- * @param bxString  the string
- * @return @p self
+ * @param right  the string
+ * @return the joined string
  */
 // cBXString(ch + b).
-cBXString* cBXString::operatorPlus4(char ch, cBXString* bxString)
+cBXString operator+(char ch, const cBXString& right)
 {
     cBXString joined;
     char charBuf = ch;
-    joined.concatCopy(1, &charBuf, bxString->getData()->DataLength, bxString->Str);
-    cBXString1(&joined);
-    return this;
+    joined.concatCopy(1, &charBuf, right.getData()->DataLength, right.Str);
+    return joined;
 }
 #endif
 
@@ -1150,44 +1141,38 @@ cBXString cBXString::left(int count) const
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_spanIncluding);
 #ifdef SKIP_ASM
-// PORT: the unit defines cBXString_cBXString5 returning cBXString*; the caller ignores the result.
-void cBXString_cBXString5_v(cBXString* self, cBXString* other, int n) __asm__("cBXString_cBXString5");
 extern "C" int strspn(char* str, int ch);
 
 /**
  * Returns the leading run of a string made of characters from a set (MFC CString::SpanIncluding).
  *
- * Constructs @p self from the first strspn(other->Str, ch) characters of @p other (cBXString_cBXString5).
+ * Returns left(strspn(Str, ch)): the first strspn() characters, built in the caller's result slot
+ * (cBXString_cBXString5).
  *
- * @param other  the source string (On Tour this)
  * @param ch  the character set (On Tour const char* set; declared int here)
- * @return @p self, the result string
+ * @return the leading run
  */
-cBXString* cBXString::spanIncluding(cBXString* other, int ch)
+cBXString cBXString::spanIncluding(int ch) const
 {
-    cBXString_cBXString5_v(this, other, strspn(other->Str, ch));
-    return this;
+    return left(strspn(Str, ch));
 }
 #endif
 //100%
 INCLUDE_ASM("bx/bxstring", cBXString_spanExcluding);
 #ifdef SKIP_ASM
-// PORT: the unit defines cBXString_cBXString5 returning cBXString*; the caller ignores the result.
-void cBXString_cBXString5_v(cBXString* self, cBXString* other, int n) __asm__("cBXString_cBXString5");
 extern "C" int strcspn(char* str, int ch);
 
 /**
  * Returns the leading run of a string that contains no character from a set (MFC CString::SpanExcluding).
  *
- * Constructs @p self from the first strcspn(other->Str, ch) characters of @p other (cBXString_cBXString5).
+ * Returns left(strcspn(Str, ch)): the first strcspn() characters, built in the caller's result slot
+ * (cBXString_cBXString5).
  *
- * @param other  the source string (On Tour this)
  * @param ch  the character set (declared int here)
- * @return @p self, the result string
+ * @return the leading run
  */
-cBXString* cBXString::spanExcluding(cBXString* other, int ch)
+cBXString cBXString::spanExcluding(int ch) const
 {
-    cBXString_cBXString5_v(this, other, strcspn(other->Str, ch));
-    return this;
+    return left(strcspn(Str, ch));
 }
 #endif

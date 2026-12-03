@@ -912,21 +912,14 @@ void cCamera::avoidGround()
 //100%
 INCLUDE_ASM("camera/camera", cRiderCameraTarget_getPosition);
 #ifdef SKIP_ASM
-extern "C" void* cRider_getHipPosition(void* dst, void* self);
-
 /**
- * Returns the camera target's position: the rider's hips.
+ * Returns the camera target's position: the rider's hips (cRider::getHipPosition of Rider).
  *
- * cRider_getHipPosition of the rider at +0x4 of the target.
- *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the position
+ * @return the position
  */
-extern "C" void* cRiderCameraTarget_getPosition(void* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getPosition() const
 {
-    cRider_getHipPosition(result, target->Rider);
-    return result;
+    return Rider->getHipPosition();
 }
 #endif
 
@@ -6289,8 +6282,19 @@ INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_calcPose);
 extern t4Matrix t4mat_Identity_166F90 __asm__("t4mat_Identity");
 extern "C" void fSinCos(float* sout, float* cout, float x);
 
-// tPose_tPose (bx/ps2main) fills *out from the matrix and returns out.
+// tPose_tPose (bx/ps2main) returns the matrix's pose by value: on the PS2 that is this out-pointer form (the result
+// slot in $a0, returned in $v0). On i386 a by-value result is a hidden pointer the callee pops, so the host calls the
+// by-value form through a wrapper.
+#ifdef HOST
+extern "C" tPose tPose_tPose_166F90v(t4Matrix* m) __asm__("tPose_tPose");
+static inline tPose* tPose_tPose_166F90(tPose* out, t4Matrix* m)
+{
+    *out = tPose_tPose_166F90v(m);
+    return out;
+}
+#else
 extern "C" tPose* tPose_tPose_166F90(tPose* out, t4Matrix* m) __asm__("tPose_tPose");
+#endif /* HOST */
 
 static inline void SinCos_166F90(float* s, float* c, float angle)
 {

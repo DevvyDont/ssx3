@@ -686,6 +686,8 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void checkTrackPathEvents(float* pathDistXY, float* pathParam, t4Vector* pathPos)
         __asm__("cRider_checkTrackPathEvents");
     float getVerticalJump() __asm__("cRider_getVerticalJump");
+    struct tEventStartPos;  // a t4Vector (ai/rider.cpp)
+    tEventStartPos getEventStartPos() __asm__("cRider_getEventStartPos");
     int didPop() __asm__("cRider_didPop");
     float getAudioBraking_0_to_1() __asm__("cRider_getAudioBraking_0_to_1");
     float getAudioEdging_0_to_1() __asm__("cRider_getAudioEdging_0_to_1");

@@ -400,20 +400,20 @@ unsigned short *format_uint_BFD8(unsigned short *out, unsigned int n, unsigned i
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", format_int);
 #ifdef SKIP_ASM
-extern void format_uint(int, int);
-
 /**
- * Writes a signed number backwards (its magnitude, through format_uint). Only two arguments are declared; the base
- * and digit table reach format_uint in the untouched argument registers.
+ * Writes a signed number backwards: its magnitude, through format_uint (output_number writes the sign).
  *
  * @param out  the end of the output buffer
  * @param value  the value
+ * @param base  the base
+ * @param digits  the digit characters
+ * @return the start of the digits
  */
-void format_int(int out, int value) {
+unsigned short *format_int(unsigned short *out, int value, unsigned int base, unsigned short *digits) {
     if (value < 0) {
         value = -value;
     }
-    format_uint(out, value);
+    return format_uint_BFD8(out, value, base, digits);
 }
 #endif
 
@@ -1756,7 +1756,7 @@ int FILESYS_addbig(char *name, int memFlags, int priority, int userData) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", iFILE_delbigclosecallback);
 #ifdef SKIP_ASM
-extern void FILESYS_completeop();
+extern int FILESYS_completeop(int);
 extern void iFILESYS_ExecCommand(int);
 
 /**
@@ -1767,7 +1767,7 @@ extern void iFILESYS_ExecCommand(int);
  * @param userData  the remove operation
  */
 void iFILE_delbigclosecallback(int request, int status, int userData) {
-    FILESYS_completeop();
+    FILESYS_completeop(request);
     iFILESYS_ExecCommand(userData);
 }
 #endif
@@ -8328,16 +8328,13 @@ void THREAD_destroy_51A0(THREAD *thread) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", THREAD_remove);
 #ifdef SKIP_ASM
-extern void THREAD_destroy();
-
 /**
- * Destroys a thread through THREAD_destroy.
+ * Destroys a thread through THREAD_destroy. Nothing in the build calls it.
  *
- * Calls THREAD_destroy without loading an argument, so whatever the caller left in the first argument register is passed
- * through (the C declares no parameter). Nothing in the build calls it.
+ * @param thread  the thread record, or -1 for the calling thread
  */
-void THREAD_remove(void) {
-    THREAD_destroy();
+void THREAD_remove(THREAD *thread) {
+    THREAD_destroy_51A0(thread);
 }
 #endif
 
@@ -9397,19 +9394,16 @@ void MEM_move_6188(unsigned char *dst, unsigned char *src, int n) {
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", blockmove);
 #ifdef SKIP_ASM
-extern void MEM_move(int, int);
-
 /**
- * Copies memory with the source first: MEM_move with the two pointers swapped (bcopy order).
- *
- * The byte count is not touched: it passes through in the third argument register to MEM_move (the C declares only two
- * parameters). Nothing in the build calls it.
+ * Copies memory with the source first: MEM_move with the two pointers swapped (bcopy order). Nothing in the build
+ * calls it.
  *
  * @param src  the source
  * @param dst  the destination
+ * @param n    number of bytes
  */
-void blockmove(int src, int dst) {
-    MEM_move(dst, src);
+void blockmove(unsigned char *src, unsigned char *dst, int n) {
+    MEM_move_6188(dst, src, n);
 }
 #endif
 
@@ -10816,7 +10810,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_setRoomPopulation);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void SortList_setValue(int, int, void *);
 extern void *SortList_getValue(int, int);
-extern int HashTable_findInt(int);
+extern int HashTable_findInt(void *table, int key);
 extern void sprintf(void *, int *, int);
 extern int str_pct_d_e_7B00[] __asm__("str_pct_d_e");
 
@@ -10838,7 +10832,7 @@ void LobbyApi_setRoomPopulation(void *lobby, int roomId, int population) {
 
     temp_4 = (*(int *)((char*)(lobby) + (0x310)));
     if (temp_4 != 0) {
-        temp_2 = HashTable_findInt(temp_4);
+        temp_2 = HashTable_findInt((void *)temp_4, roomId);
         if (temp_2 != 0) {
             temp_2_2 = SortList_getValue((*(int *)((char*)(lobby) + (0x314))), temp_2);
             if ((temp_2_2 != 0) && (population != (*(int *)((char*)(temp_2_2) + (0x10))))) {
@@ -11229,7 +11223,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", LobbyApi_connect);
 extern void cDirtysock_tag_TagFieldDupl_8260(void *, int, void *) __asm__("cDirtysock_tag_TagFieldDupl");
 extern void LobbyApi_debugPrintf_8260(void *, int *, int, int) __asm__("LobbyApi_debugPrintf");
 extern int LobbyApi_queueRequest_8260(void *, int, int, int) __asm__("LobbyApi_queueRequest");
-extern void LobbyApi_dropRequests_8260() __asm__("LobbyApi_dropRequests");
+extern void LobbyApi_dropRequests_8260(void *lobby) __asm__("LobbyApi_dropRequests");
 extern void LobbyApi_resetServerPing_8260(void *) __asm__("LobbyApi_resetServerPing");
 extern void NetSession_connect_8260(int, int, int) __asm__("NetSession_connect");
 extern void NetSession_disconnect_8260(int) __asm__("NetSession_disconnect");
@@ -11268,7 +11262,7 @@ int LobbyApi_connect(struct S_8260 *lobby, int serverAddr, int serverPort, int c
     char buf[0x100];
     lobby->mAddress = serverAddr;
     lobby->mPort = serverPort;
-    LobbyApi_dropRequests_8260();
+    LobbyApi_dropRequests_8260(lobby);
     lobby->mPendingSnapshots = 0;
     LobbyApi_resetServerPing_8260(lobby);
     if (LobbyApi_queueRequest_8260(lobby, 'skey', callback, context) == 0) {

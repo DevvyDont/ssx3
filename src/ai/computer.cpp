@@ -1640,7 +1640,6 @@ void cRider::flagEventLand(int isPipe, int rsm, int pressMode, tIntersectInfo* e
 //100%
 INCLUDE_ASM("ai/computer", cRider_flagEventWipeout);
 #ifdef SKIP_ASM
-extern "C" void cRiderAnimBase_getAIAnimFrame(void* buf, void* anim, int id, int a3, float t);
 extern "C" void func_0030ECD8(void* xf, void* model, void* buf, int a3);
 extern "C" void cRiderAnimBase_changeOrientationOffset(void* self, void* xf);
 extern "C" void cRiderAnimBase_changeHeadingOffset(void* self, float a);
@@ -1925,10 +1924,9 @@ void cRider::flagEventWipeout(int anim, int isPunch, int surf, tCollideInfo* evt
     mSlewed[8].cur = 0.0f;
     mSlewed[8].rate = 0.0f;
     PressMode = kPM_None;
-    char buf[80];
-    cRiderAnimBase_getAIAnimFrame(buf, mRiderAnim, anim, kAnimIDInvalid_2.a, mSlewed[0].target);
+    tAnimBlendFrame frame = mRiderAnim->getAIAnimFrame(anim, kAnimIDInvalid_2.a, mSlewed[0].target);
     sXf_EB30 animPose;
-    func_0030ECD8(&animPose, mAnimModel, buf, 0);
+    func_0030ECD8(&animPose, mAnimModel, &frame, 0);
     cAnimModel* trk = mAnimModel;
     sQuat_EB30* n = (sQuat_EB30*)((mBoneHips << 4) + (int)trk->localPos);
     sXf_EB30 node;

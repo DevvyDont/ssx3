@@ -742,7 +742,6 @@ INCLUDE_ASM("fe/ovstatemap", cOVState_MAP_setupPlayerIndicator);
 struct cList;
 struct cListNode;
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
-extern "C" void cBEMissionInterface_getPictureDBRecord(tBEPictureDB* out, void* iface, int id);
 extern "C" void* cUIThing_cUIThing(void* self, void* parent, int a2);
 extern "C" void tAttrIcon_tAttrIcon1(void* p);
 extern "C" void cUIIcon_setTextureByHashValue(void* obj, int hash);
@@ -769,13 +768,12 @@ static inline float Absf_96A8(float v)
 void cOVState_MAP::setupPlayerIndicator()
 {
     cOVState_MAP* self = this;
-    void* ifMap = cBE_getInterface_Fv(cBE_getBE(), 10);
+    cBEMissionInterface* ifMap = static_cast<cBEMissionInterface*>(cBE_getInterface_Fv(cBE_getBE(), 10));
     void* ifGame = cBE_getInterface_Fv(cBE_getBE(), 0);
     t3Vector mapPos = self->mpMap->mPosition;
     cRider* rider = SSXApp->Game->AI->Riders[0];
     t4Vector pp = *rider->getPosition();
-    tBEPictureDB bounds;
-    cBEMissionInterface_getPictureDBRecord(&bounds, ifMap, *cBENewRaceInterface_getLocation(ifGame));
+    tBEPictureDB bounds = ifMap->getPictureDBRecord(*cBENewRaceInterface_getLocation(ifGame));
     float fx = Absf_96A8((pp.x - bounds.world_topleft_x) / (bounds.world_bottomright_x - bounds.world_topleft_x));
     int px = (int)(fx * 356.0f);
     float fy = Absf_96A8((pp.y - bounds.world_topleft_y) / (bounds.world_bottomright_y - bounds.world_topleft_y));
@@ -860,7 +858,7 @@ static inline void setThingPosition(cUIThing* thing, const t3Vector& pos)
 void cOVState_MAP::setupLocalSessionList()
 {
     cOVState_MAP* self = this;
-    void* ifMap = cBE_getInterface_Fv(cBE_getBE(), 10);
+    cBEMissionInterface* ifMap = static_cast<cBEMissionInterface*>(cBE_getInterface_Fv(cBE_getBE(), 10));
     void* ifGame = cBE_getInterface_Fv(cBE_getBE(), 0);
     self->mSessionPointsOnPic =
         cBEMissionInterface_getNumberSessionsOnTrack(ifMap, *cBENewRaceInterface_getLocation(ifGame));
@@ -869,8 +867,7 @@ void cOVState_MAP::setupLocalSessionList()
         if (cPathSys_isStartpoint(gPaths, 2, i + 1) != 0) {
         const tPathStartpoint* sp = cPathSys_getStartpoint(gPaths, 2, i + 1);
         t3Vector spPos = sp->Pos;
-        tBEPictureDB pictureRecord;
-        cBEMissionInterface_getPictureDBRecord(&pictureRecord, ifMap, *cBENewRaceInterface_getLocation(ifGame));
+        tBEPictureDB pictureRecord = ifMap->getPictureDBRecord(*cBENewRaceInterface_getLocation(ifGame));
         unsigned int sessionPoint_x;
         {
             float across = Absf_96A8((spPos.x - pictureRecord.world_topleft_x)

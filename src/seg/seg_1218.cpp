@@ -131,11 +131,6 @@ float cComputer::calcTurn(t4Vector* target)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_calculateTargetPos);
 #ifdef SKIP_ASM
-
-
-// PORT: the unit later declares cComputer_calculateTargetPos with the out-pointer spelled out; same symbol, by-value return here
-t4Vector cComputer_calculateTargetPos_0610(char* self) __asm__("cComputer_calculateTargetPos");
-
 /**
  * Returns the point the computer rider steers towards.
  *
@@ -161,7 +156,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_followPathCruise);
 // EA's cruise logic table ([O] cComputer::mCruiseLogic, member-function pointers like cruiseLogic).
 extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4];
 
-extern "C" void cComputer_calculateTargetPos_0680(t4Vector*, void*) __asm__("cComputer_calculateTargetPos");
 extern "C" float cComputer_calcTurn_0680(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" int cComputer_checkForSpeedZone_0680(void*, float*, int*) __asm__("cComputer_checkForSpeedZone");
 extern "C" int cComputer_checkForBoardPress_0680(void*, int*) __asm__("cComputer_checkForBoardPress");
@@ -188,12 +182,11 @@ extern "C" int cComputer_checkForTargets_0680(char* self, int* out) __asm__("cCo
  */
 void cComputer::followPathCruise(tCruiseCmd* cruiseCmd)
 {
-    t4Vector targetPos;
+    t4Vector targetPos = calculateTargetPos();
     int x;
     int y;
     int below, toPipe, toRail, isSpin, isFlip;
     int z;
-    cComputer_calculateTargetPos_0680(&targetPos, this);
     cruiseCmd->CruiseTurn = (int)(cComputer_calcTurn_0680(this, &targetPos) * 31.0f);
     if (cComputer_checkForSpeedZone_0680(this, &mDesiredSpeed, &x)) {
         float sp = mDesiredSpeed;
@@ -256,7 +249,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_jumpSetupCruise);
 
 extern "C" int cComputer_checkForJumpEvent(cComputer* self, float* speed, int* below, int* o3, int* o4, int* o5, int* o6);
 extern "C" void cComputer_setupPrewindState_09E0(char*, int, int, int, int) __asm__("cComputer_setupPrewindState");
-extern "C" void cComputer_calculateTargetPos_09E0(t4Vector*, void*) __asm__("cComputer_calculateTargetPos");
 extern "C" float cComputer_calcTurn_09E0(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" void cComputer_followPathCruise(void*, void*);
 extern "C" void cComputer_setupRecklessCrouch(cComputer*, void*);
@@ -281,8 +273,7 @@ void cComputer::jumpSetupCruise(tCruiseCmd* cmd)
         cComputer_followPathCruise(((char*)this), cmd);
         return;
     }
-    t4Vector targetPos;
-    cComputer_calculateTargetPos_09E0(&targetPos, ((char*)this));
+    t4Vector targetPos = calculateTargetPos();
     float steer = cComputer_calcTurn_09E0(((char*)this), &targetPos);
     cmd->CruiseTurn = (int)(steer * 31.0f);
     cRider* rider = this;
@@ -309,7 +300,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_attackTargetCruise);
 
 // cComputer from mDesiredSpeed on, the way retail reads mTargetID (0x80 past &mDesiredSpeed; probably EA's
 // cComputerState base, which the flat ai/computer.h does not model).
-extern "C" void cComputer_calculateTargetPos_0B90(t4Vector*, void*) __asm__("cComputer_calculateTargetPos");
 extern "C" float cComputer_calcTurn_0B90(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" void cComputer_setupRecklessCrouch_0B90(void*, void*) __asm__("cComputer_setupRecklessCrouch");
 extern "C" void cComputer_setupCrouch_0B90(void*, void*) __asm__("cComputer_setupCrouch");
@@ -362,8 +352,7 @@ void cComputer::attackTargetCruise(tCruiseCmd* cmd)
     float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer;
     if (absAng > behindAng) {
-        t4Vector pathPos;
-        cComputer_calculateTargetPos_0B90(&pathPos, ((char*)this));
+        t4Vector pathPos = calculateTargetPos();
         steer = cComputer_calcTurn_0B90(((char*)this), &pathPos);
         if (Rec_0B90(this)->mDistance > 200.0f && hisSpd < mySpd)
             cmd->CruiseBrake = 0x1F;
@@ -406,7 +395,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_avoidTargetCruise);
 
 // cComputer from mDesiredSpeed on, the way retail reads mTargetID (0x80 past &mDesiredSpeed; probably EA's
 // cComputerState base, which the flat ai/computer.h does not model).
-extern "C" void cComputer_calculateTargetPos_0F88(t4Vector*, void*) __asm__("cComputer_calculateTargetPos");
 extern "C" float cComputer_calcTurn_0F88(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" void cComputer_setupRecklessCrouch_0F88(void*, void*) __asm__("cComputer_setupRecklessCrouch");
 extern "C" void cComputer_setupCrouch_0F88(void*, void*) __asm__("cComputer_setupCrouch");
@@ -443,7 +431,6 @@ static inline sRiderPair* Rec_0F88(cComputer* self)
  */
 void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
 {
-    t4Vector targetPos;
     int below, toPipe, toRail, isSpin, isFlip;
     int z;
     cComputerState* ctl = (cComputerState*)(&mDesiredSpeed);
@@ -455,7 +442,7 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
     float hisSpd = Vec4Length(*tgt->getVelocity());
     float steer = 0.0f;
     if (AbsF(ang) > 1.5707964897155762f) {
-        cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
+        t4Vector targetPos = calculateTargetPos();
         steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
         if (mySpd < hisSpd)
             cComputer_setupRecklessCrouch_0F88(((char*)this), cmd);
@@ -472,13 +459,13 @@ void cComputer::avoidTargetCruise(tCruiseCmd* cmd)
                 lim += 3.1415927410125732f;
         }
         if (AbsF(ang) > lim || mySpd <= hisSpd) {
-            cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
+            t4Vector targetPos = calculateTargetPos();
             steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
             cComputer_setupCrouch_0F88(((char*)this), cmd);
         } else if (tgt->isComputer()) {
             if (tgt->AIPath == AIPath)
                 cRider_checkAIPathSwitch((char*)static_cast<cRider*>(this), 0);
-            cComputer_calculateTargetPos_0F88(&targetPos, ((char*)this));
+            t4Vector targetPos = calculateTargetPos();
             steer = cComputer_calcTurn_0F88(((char*)this), &targetPos);
             cComputer_setupCrouch_0F88(((char*)this), cmd);
         }
@@ -5345,7 +5332,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_getBoardPressCmd);
 #ifdef SKIP_ASM
 
 extern "C" int cComputer_checkForBoardPress(cComputer*, int*);
-extern "C" void cComputer_calculateTargetPos(t4Vector*, void*);
 extern "C" float cComputer_calcTurn(void*, t4Vector*);
 
 static inline float clamp_AD78(float v, float lo, float hi)
@@ -5371,8 +5357,7 @@ void cComputer::getBoardPressCmd(tBoardPressCmd* cmd)
     if (flag)
         pressDir = -1.0f;
     {
-        t4Vector targetPos;
-        cComputer_calculateTargetPos(&targetPos, ((char*)this));
+        t4Vector targetPos = calculateTargetPos();
         cmd->CruiseTurn = (int)(cComputer_calcTurn(((char*)this), &targetPos) * 31.0f);
     }
     if (pressMarkerFound) {
@@ -5598,7 +5583,6 @@ INCLUDE_ASM("seg/seg_1218", cComputer_getNaturalAirCmd);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 
 int AIrand();
-extern "C" void cComputer_calculateTargetPos_B590(t4Vector*, void*) __asm__("cComputer_calculateTargetPos");
 extern "C" float cComputer_calcTurn_B590(void*, t4Vector*) __asm__("cComputer_calcTurn");
 
 /**
@@ -5645,8 +5629,7 @@ void cComputer::getNaturalAirCmd(tNaturalAirCmd* cmd)
         mFlipAxis = 0.0f;
     }
     if (airTimeLeft < 0.5f && mFlipAxis == 0.0f && mSpinAxis == 0.0f) {
-        t4Vector targetPos;
-        cComputer_calculateTargetPos_B590(&targetPos, ((char*)this));
+        t4Vector targetPos = calculateTargetPos();
         cmd->CruiseTurn = (int)(-cComputer_calcTurn_B590(((char*)this), &targetPos) * 31.0f);
         mGrabID = cComputerState::kNoGrab;
     }

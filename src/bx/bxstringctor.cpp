@@ -2309,33 +2309,37 @@ extern "C" float cPath_intersectPath1(cPath* self, const sBXVec4_A638& cursor, s
 INCLUDE_ASM("bx/bxstringctor", cPath_getPathHeading);
 #ifdef SKIP_ASM
 
+// A path segment's direction as a vector (x, y, z, 0). Returning one constructs it in the caller's result.
+struct cPath::tPathHeading : tPathNode {
+    tPathHeading(const tPathNode& segment)
+    {
+        Dir[0] = segment.Dir[0];
+        Dir[1] = segment.Dir[1];
+        Dir[2] = segment.Dir[2];
+        Len = 0.0f;
+    }
+};
+
 /**
  * Returns the direction of the path at a given position along it.
  *
  * Subtracts segment lengths (+0xC of each 16-byte segment at +0x18) until @p pathParam falls inside one, or the last segment is
  * reached, and returns that segment's direction (x, y, z, 0).
  *
- * @param out  receives the direction (the hidden return value)
  * @param pathParam  the position along the path (On Tour param)
- * @return @p out
+ * @return the direction
  */
-extern "C" tPathNode* cPath_getPathHeading(tPathNode* out, cPath* self, float pathParam)
+cPath::tPathHeading cPath::getPathHeading(float pathParam)
 {
     int i = 0;
     for (;;) {
-        tPathNode* segment = &(self->Nodes)[i];
-        if (i == self->NumNodes - 1 || pathParam <= segment->Len) {
-            out->Dir[0] = segment->Dir[0];
-            out->Dir[1] = segment->Dir[1];
-            out->Dir[2] = segment->Dir[2];
-            out->Len = 0.0f;
-            goto done;
+        tPathNode* segment = &Nodes[i];
+        if (i == NumNodes - 1 || pathParam <= segment->Len) {
+            return tPathHeading(*segment);
         }
         pathParam -= segment->Len;
         i++;
     }
-done:
-    return out;
 }
 #endif
 

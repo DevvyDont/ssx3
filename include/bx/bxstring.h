@@ -75,6 +75,8 @@ struct cBXString {
     // result object is the retail functions' first argument, this the second).
     cBXString left(int count) const __asm__("cBXString_cBXString5");
     cBXString right(int count) const __asm__("cBXString_right");
+    cBXString spanIncluding(int ch) const __asm__("cBXString_spanIncluding");
+    cBXString spanExcluding(int ch) const __asm__("cBXString_spanExcluding");
 #endif
 
     // Methods bound to their retail symbols by asm labels.
@@ -111,16 +113,9 @@ struct cBXString {
     cBXString* operatorE2(char ch) __asm__("cBXString_operatorE2");
     cBXString* mid(cBXString* other, int start) __asm__("cBXString_mid");
     cBXString* mid1(cBXString* other, int start, int count) __asm__("cBXString_mid1");
-    cBXString* spanIncluding(cBXString* other, int ch) __asm__("cBXString_spanIncluding");
-    cBXString* spanExcluding(cBXString* other, int ch) __asm__("cBXString_spanExcluding");
     void vprintf(const char* fmt, va_list args) __asm__("cBXString_vprintf");
     void trimRight() __asm__("cBXString_trimRight");
     void trimLeft() __asm__("cBXString_trimLeft");
-    cBXString* operatorPlus(cBXString* left, cBXString* right) __asm__("cBXString_operatorPlus");
-    cBXString* operatorPlus1(cBXString* bxString, const char* str) __asm__("cBXString_operatorPlus1");
-    cBXString* operatorPlus2(const char* str, cBXString* bxString) __asm__("cBXString_operatorPlus2");
-    cBXString* operatorPlus3(cBXString* bxString, char ch) __asm__("cBXString_operatorPlus3");
-    cBXString* operatorPlus4(char ch, cBXString* bxString) __asm__("cBXString_operatorPlus4");
     cBXString* operatorPlusE(char ch) __asm__("cBXString_operatorPlusE");
     cBXString* operatorPlusE1(cBXString* other) __asm__("cBXString_operatorPlusE1");
 };
