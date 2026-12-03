@@ -2031,15 +2031,6 @@ void cOVStateHUD1P::renderTrickLevel(char* obj, int n, int x, t2Vector* pos, t2V
 //100%
 INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderFinishMessage);
 #ifdef SKIP_ASM
-struct Obj_F660 {
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual int getAIIndex();
-};
 extern int cGameModeMan_uiFinalScores[];
 extern char str_pct_02d_pct_02d_pct_02d_b[];
 extern char str_pct_d_j[];
@@ -2107,8 +2098,8 @@ void cOVStateHUD1P::renderFinishMessage(int elems, int* rider, int x, int flag)
     if (flag == 0) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         signed char gameMode = cBENewRaceInterface_newRace.cGameMode;
-        Obj_F660* being = (Obj_F660*)(&VPTR_AT(panelRider, sizeof(cRiderState)));
-        int k = being->getAIIndex();
+        cBeing& being = *panelRider;
+        int k = being.getAIIndex();
         int val = cGameModeMan_uiFinalScores[k];
         if (gameMode == kGAMEMODE_RACE || gameMode == kGAMEMODE_TIMECHALLENGE) {
             int t = (int)((float)val * 0.01666666753590107f);
@@ -2140,15 +2131,6 @@ INCLUDE_ASM("fe/all_in_one_fe", cOVStateHUD1P_renderCollectibles);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct V2_F9B0 { float x, y; };
 struct V4_F9B0 { float x, y, z, w; };
-struct Obj_F9B0 {
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual int getAIIndex();
-};
 extern float cSinCosTable_gSinCosTable[];
 extern V4_F9B0 cOVStateHUD1P_collectibleFlashColour;
 extern char str_pct_d_pct_d_b[];
@@ -2232,8 +2214,8 @@ void cOVStateHUD1P::renderCollectibles(char* obj, cRider* rider, int x, float an
         tx2->Scale.x = tx2->BaseScale.x * sc.x;
         tx2->Scale.y = tx2->BaseScale.y * sc.y;
         *(V4_F9B0*)&mpHUDFont->Color[0] = col;
-        Obj_F9B0* being = (Obj_F9B0*)(&VPTR_AT(rider, sizeof(cRiderState)));
-        sprintf(buf, str_pct_d_pct_d_b, cBEMissionInterface_getCurrentCollectForSection(iface, being->getAIIndex(), id), cBEMissionInterface_getTotalCollectForSection(iface, id));
+        sprintf(buf, str_pct_d_pct_d_b, cBEMissionInterface_getCurrentCollectForSection(iface, rider->getAIIndex(), id),
+                cBEMissionInterface_getTotalCollectForSection(iface, id));
         cFont_text((char*)mpHUDFont, drawPos.x, drawPos.y, buf);
         tx = (cFont*)((char*)mpHUDFont);
         tx->Scale.x = tx->BaseScale.x * scale.x;

@@ -7,6 +7,7 @@
 #include "fe/festateload.h"
 #include "ui/uithing.h"
 #include "main/ssxapp.h"
+#include "fe/festatetransition.h"
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
@@ -126,47 +127,6 @@ extern int cFEStateNet_fePath;
 static inline int IsQuick1867A8() { return cFEStateNet_fePath == 1; }
 extern char str_TransitionOut[];
 
-class cMgr1867A8 {
-public:
-    int f0;
-    // vptr at 0x4
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void* getNextState(void* owner, int id);
-    virtual void* getPrevState(void* owner, int id);
-};
-
-class cFEVObj_1867A8 {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual int v24(int a, int b);
-};
-
 static inline void PlayIntro1867A8(void* vself)
 {
     cFEStateEventSelect* self = (cFEStateEventSelect*)vself;
@@ -180,9 +140,10 @@ static inline void Opened1867A8(void* vself, void* item)
 {
     cFEStateEventSelect* self = (cFEStateEventSelect*)vself;
     if (item != 0) {
-        cFEVObj_1867A8* c = *(cFEVObj_1867A8**)((char*)self->mpEngine->mpCustom + 0x10);
+        // The FE engine's custom interface is the cFECustom that cRealFE creates
+        cFEStateTransition* c = static_cast<cFECustom*>(self->mpEngine->mpCustom)->mpTransitionState;
         if (c != 0) {
-            c->v24(1, 0);
+            c->handleEvent(1, 0);
         }
         PlayIntro1867A8(self);
         cUIStateStack_push(&self->mpEngine->mStateStack, item);
@@ -210,7 +171,7 @@ void cFEStateEventSelect::onWidgetEvent(cUIThing* obj, unsigned int msg)
                 PlayIntro1867A8(this);
                 cUIStateStack_pop(&mpEngine->mStateStack, 1);
             } else {
-                cMgr1867A8* feCustom = *(cMgr1867A8**)mpEngine;
+                cUICustomInterface* feCustom = mpEngine->mpCustom;
                 Opened1867A8(this, feCustom->getNextState(this, obj->mMiscData));
             }
         }
@@ -220,7 +181,7 @@ void cFEStateEventSelect::onWidgetEvent(cUIThing* obj, unsigned int msg)
                 PlayIntro1867A8(this);
                 cUIStateStack_pop(&mpEngine->mStateStack, 1);
             } else {
-                cMgr1867A8* feCustom = *(cMgr1867A8**)mpEngine;
+                cUICustomInterface* feCustom = mpEngine->mpCustom;
                 Opened1867A8(this, feCustom->getPrevState(this, obj->mMiscData));
             }
         }

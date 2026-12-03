@@ -7055,15 +7055,23 @@ void cOVState_MESSAGECENTER::showMessageCounts()
     unsigned short buf[0x38];
     if (mpTotalMessagesLabel != 0) {
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
         unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_OVRCMNTotalMsg));
+#else
+        unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_OVRCMNTotalMsg));
+#endif /* RETAIL_VTABLES */
         sprintf1(buf, fmt, getMessageCount_noarg());
         cUIText_setUnicodeString(mpTotalMessagesLabel, buf);
     }
     if (mpUnreadMessagesLabel != 0) {
         cFELocale* locale = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
         unsigned short* fmt = vt[4].fn(vthis(locale, vt[4]), GetHashValue32(str_kT_OVRCMNUnread));
+#else
+        unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_OVRCMNUnread));
+#endif /* RETAIL_VTABLES */
         sprintf1(buf, fmt, countUnreadMessages());
         cUIText_setUnicodeString(mpUnreadMessagesLabel, buf);
     }
@@ -7649,9 +7657,13 @@ void cOVState_ViewPopup::fillMessage()
         if (groupEntry->type == kMessageGroupFAQ) {
             unsigned short buf[0x18];
             cFELocale* mgr = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt =
                 (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
             unsigned short* fmt = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_MSGFAQNumber));
+#else
+            unsigned short* fmt = mgr->getStringByHash(GetHashValue32(str_kT_MSGFAQNumber));
+#endif /* RETAIL_VTABLES */
             sprintf1(buf, fmt, getMessagePositionInCategory(miMessage));
             cUIText_setUnicodeString(mpNumber, buf);
         } else {
@@ -8025,20 +8037,32 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
     switch (event) {
     case 1: {
         cFELocale* object = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, object);
         fmt = vt[4].fn(vthis(object, vt[4]), GetHashValue32(str_kT_cmnSlopeCaps));
+#else
+        fmt = object->getStringByHash(GetHashValue32(str_kT_cmnSlopeCaps));
+#endif /* RETAIL_VTABLES */
         break;
     }
     case 2: {
         cFELocale* object = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, object);
         fmt = vt[4].fn(vthis(object, vt[4]), GetHashValue32(str_kT_cmnBigAirCaps));
+#else
+        fmt = object->getStringByHash(GetHashValue32(str_kT_cmnBigAirCaps));
+#endif /* RETAIL_VTABLES */
         break;
     }
     case 3: {
         cFELocale* object = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, object);
         fmt = vt[4].fn(vthis(object, vt[4]), GetHashValue32(str_kT_cmnPipeCaps));
+#else
+        fmt = object->getStringByHash(GetHashValue32(str_kT_cmnPipeCaps));
+#endif /* RETAIL_VTABLES */
         break;
     }
     }
@@ -8431,12 +8455,16 @@ extern char str_platinum[];
 extern char str_overlayOptpct_d[];
 extern char str_kT_OVRCMNFinalRound[];
 
-// EA's 3-float vector (prototype name, as in fe/fepopup).
+// The localised string for @p name (FELocale's getStringByHash).
 static inline unsigned short* Loc1E6718(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -9030,20 +9058,6 @@ extern char str_bronze[];
 extern char str_placepct_d[];
 extern char str_3D_Ov[];
 
-class cUIObj_7BB0 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-};
-
 /**
  * Builds the race finish overlay (overlay 12, vtable cOVState_RACE_FINISHOV_vtbl, entry 4 onCreateScreen).
  *
@@ -9082,12 +9096,12 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     cUIState_hideObjSafe(this, str_secondrun);
     cUIState_hideObjSafe(this, str_thirdrun);
     cUIState_hideObjSafe(this, str_finalrun);
-    cUIObj_7BB0* screenWidget = (cUIObj_7BB0*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pointstotal));
+    cUIThing* screenWidget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pointstotal));
     cUIText_setAsciiString((cUIText*)screenWidget, formatMinutesSeconds(fptoui(cGameModeMan::uiFinalScores[pl] * 0.01666666753590107f)));
     int i;
     for (i = 1; i < 7; i++) {
         sprintf(buf, str_placepct_d, i);
-        screenWidget = (cUIObj_7BB0*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
+        screenWidget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
         screenWidget->setVisible(0);
         if (i == sel + 1) {
             screenWidget->setVisible(1);
@@ -9119,7 +9133,7 @@ void cOVState_RACE_FINISHOV::onCreateScreen()
     } else {
         cUIState_hideObjSafe(this, str_bronze);
     }
-    screenWidget = (cUIObj_7BB0*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_new_record));
+    screenWidget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_new_record));
     int vis = 0;
     if (iface8->mNewTrackHighScoreIndex[0] >= 0 || iface8->mNewTrackHighScoreIndex[1] >= 0) {
         vis = 1;
@@ -9359,8 +9373,12 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
     }
     screenWidget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_pointstotal));
     cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, loc);
     strcpy1(fmt, vt[4].fn(vthis(loc, vt[4]), GetHashValue32(str_kT_OVRCMNPointstotal)));
+#else
+    strcpy1(fmt, loc->getStringByHash(GetHashValue32(str_kT_OVRCMNPointstotal)));
+#endif /* RETAIL_VTABLES */
     sprintf1(text, fmt, cGameModeMan::uiFinalScores[pl]);
     cUIText_setUnicodeString(screenWidget, text);
     screenWidget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_new_record));
@@ -9511,7 +9529,7 @@ void cUIText_setAsciiString(cUIText* text, const char* str) __asm__("cUIText_set
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 extern "C" int fptoui(float f);
 extern "C" char* formatMinutesSeconds(int v);
-extern "C" void* getPeakChallengeEventName(int v);
+extern "C" unsigned short* getPeakChallengeEventName(int kind);
 extern "C" void cUIText_setUnicodeString(void* text, void* p);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 extern int cGameModeMan_iRanking[];

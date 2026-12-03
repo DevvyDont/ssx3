@@ -75,32 +75,6 @@ extern char str_kT_CREDITS088[];
 extern char str_kT_CREDITS147[];
 extern char str_kT_CREDITS148[];
 
-class cUIObjK185BA0 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int a);
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual int getSize(float* pos);
-    virtual void setSize(float* pos);
-};
-
 /**
  * Loads the credits text into the "TextScroll" widget, then gives the state focus.
  *
@@ -112,17 +86,19 @@ public:
  */
 void cFEStateCredits::onGainFocus(cUIState* pPrevState)
 {
-    cUIObjK185BA0* textScroll = (cUIObjK185BA0*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll));
-    mpTextScroll = (cUITextScroll*)textScroll;
+    // "TextScroll" is the credits' text scroll (cUITextScroll_addUnicodeStringByID below)
+    cUITextScroll* textScroll =
+        static_cast<cUITextScroll*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll)));
+    mpTextScroll = textScroll;
     if (textScroll != 0)
     {
-        float pos[4];
+        t3Vector size;
         char buf[0x20];
         int i;
-        textScroll->getSize(pos);
-        pos[0] = 600.0f;
-        ((cUIObjK185BA0*)mpTextScroll)->setSize(pos);
-        ((cUIObjK185BA0*)mpTextScroll)->setVisible(0);
+        textScroll->getSize(&size);
+        size.x = 600.0f;
+        mpTextScroll->setSize(size);
+        mpTextScroll->setVisible(0);
         for (i = 0; i < 7; i++)
         {
             sprintf(buf, str_kT_CREDITSpct_03d, i);

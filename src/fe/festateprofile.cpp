@@ -734,13 +734,17 @@ extern char str_kT_MEMPlayerName_b[];
 extern char str_Keyboard[];
 extern char str_kT_KEYUserName[];
 
-static inline void* GetText_K18FD90(char* key)
+static inline unsigned short* GetText_K18FD90(char* key)
 {
     cFELocale* db = SSXApp->FELocale;
+#if RETAIL_VTABLES
     // slot 4: getStringByHash (the virtual call through cFELocale* adds an addiu for &vt[4])
     sVEntry<unsigned short*(void*, unsigned int)>* vt =
         (sVEntry<unsigned short*(void*, unsigned int)>*)VPTR_OF(cUILocaleInterface, db);
     return vt[4].fn(vthis(db, vt[4]), GetHashValue32(key));
+#else
+    return db->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 /**

@@ -184,8 +184,12 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
     cBE_getInterface_Fv(cBE_getBE(), 4);
     if (w->mMiscData == 0 && bToNextState == 0) {
         cFELocale* mgr = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
         unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_CMNSaveProgress));
+#else
+        unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_CMNSaveProgress));
+#endif /* RETAIL_VTABLES */
         void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
 #if RETAIL_VTABLES
         void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
@@ -199,8 +203,12 @@ void cFEStateLodge::onWidgetEvent(cUIThing* w, unsigned int event)
     int k = w->mMiscData;
     if (k == cFEStateLodge::kPathQuit && bToNextState == 0) {
         cFELocale* mgr = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
         unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_OVRCMNQuitTitlePrompt));
+#else
+        unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_OVRCMNQuitTitlePrompt));
+#endif /* RETAIL_VTABLES */
         void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
 #if RETAIL_VTABLES
         void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);
@@ -311,8 +319,12 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
         switch (mPathToSaveProfile) {
         case cFEStateLodge::kPathSaveProgress: {
             bToNextState = 1;
+#if RETAIL_VTABLES
             sVEntry<void(void*, void*, int)>* vt = (sVEntry<void(void*, void*, int)>*)VPTR_OF(cListNode, this);
             vt[19].fn(vthis(this, vt[19]), cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_option_0)), 5);
+#else
+            onWidgetEvent(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_option_0)), cUIState::kONNEXT);
+#endif /* RETAIL_VTABLES */
             break;
         }
         case cFEStateLodge::kPathSaveBeforeQuit: {
@@ -367,9 +379,13 @@ void cFEStateLodge::onPopupEvent(cUIState* msg, unsigned int id)
         }
         case cFEStateLodge::kPathQuit: {
             cFELocale* mgr = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt =
                 (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, mgr);
             unsigned short* text = vt[4].fn(vthis(mgr, vt[4]), GetHashValue32(str_kT_CMNSaveBeforeQuit));
+#else
+            unsigned short* text = mgr->getStringByHash(GetHashValue32(str_kT_CMNSaveBeforeQuit));
+#endif /* RETAIL_VTABLES */
             void* mem = cMemMan_alloc(3068, str_cFEPopupConfirm_b, 0x100, 0);
 #if RETAIL_VTABLES
             void* newState = cFEPopupConfirm_cFEPopupConfirm(mem, mpEngine, ((char*)this), text, 0, 0, 0, 0, 0);

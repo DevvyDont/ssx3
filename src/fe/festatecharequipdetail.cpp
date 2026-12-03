@@ -544,8 +544,12 @@ extern char str_points[];
 // keeps the rows' addresses differently (loop induction variables) from retail.
 static inline void hideRow_FE(cUIThing* row)
 {
+#if RETAIL_VTABLES
     sVEntry<void(void*, int)>* vt = (sVEntry<void(void*, int)>*)VPTR_OF(cListNode, row);
     vt[9].fn(vthis(row, vt[9]), 0);
+#else
+    row->setVisible(0);
+#endif /* RETAIL_VTABLES */
 }
 
 static inline bool inStore_FE(cFEStateCharEquip* state)

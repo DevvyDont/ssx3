@@ -696,10 +696,14 @@ void cFEStateUberTrick::onWidgetEvent(cUIThing* item, unsigned int msg)
                 cBE_getInterface_Fv(cBE_getBE(), 0);
                 if (cBEBAGTInterface_isUberOffered(pi, mUserNum, ai, bi) && !cBEBAGTInterface_isUberForSale(pi, mUserNum, ai, bi)) {
                     cBEBAGTInterface_setSuperUberVar(pi, mUserNum, ai, bi);
+#if RETAIL_VTABLES
                     // submit (slot 1) by hand, through an int-returning slot: the void virtual call allocates
                     // other registers
                     sVEntry<int(void*)>* vt = (sVEntry<int(void*)>*)VPTR_OF(cBEInterface, pi);
                     vt[1].fn(vthis(pi, vt[1]));
+#else
+                    pi->submit();
+#endif /* RETAIL_VTABLES */
                     cFEStateUberTrick_updateTrickMenu(((char*)this));
                 } else if (cBENewRaceInterface_newRace.cGamePath != 0) {
                     PlaySound_185268(this, 4);

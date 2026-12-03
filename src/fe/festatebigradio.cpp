@@ -71,23 +71,8 @@ extern char str_x_nml_player2[];
 
 struct sStr2_2DB0 { char c[2]; };
 
-class cUIObj_2DB0 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-};
 
-
-
-static inline void* find_2DB0(cFEStateBraggingRights* self, char* name)
+static inline cUIThing* find_2DB0(cFEStateBraggingRights* self, char* name)
 {
     return cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(name));
 }
@@ -201,14 +186,14 @@ void cFEStateBraggingRights::onCreateScreen()
             }
         }
     }
-    cUIObj_2DB0* onGroupWidget = (cUIObj_2DB0*)find_2DB0(this, str_ongroup);
+    cUIThing* onGroupWidget = find_2DB0(this, str_ongroup);
     if (onGroupWidget != 0) {
         if (isNet_2DB0()) {
             onGroupWidget->setVisible(1);
-            cUIObj_2DB0* hiddenWidget = (cUIObj_2DB0*)find_2DB0(this, str_x_continue2);
+            cUIThing* hiddenWidget = find_2DB0(this, str_x_continue2);
             if (hiddenWidget != 0)
                 hiddenWidget->setVisible(0);
-            cUIObj_2DB0* player2Widget = (cUIObj_2DB0*)find_2DB0(this, str_nml_player2);
+            cUIThing* player2Widget = find_2DB0(this, str_nml_player2);
             if (player2Widget != 0)
                 player2Widget->setVisible(0);
         } else {
@@ -216,10 +201,10 @@ void cFEStateBraggingRights::onCreateScreen()
         }
     }
     if (isNet_2DB0()) {
-        cUIObj_2DB0* hiddenWidget = (cUIObj_2DB0*)find_2DB0(this, str_fegroup);
+        cUIThing* hiddenWidget = find_2DB0(this, str_fegroup);
         if (hiddenWidget != 0)
             hiddenWidget->setVisible(0);
-        cUIObj_2DB0* player2Widget = (cUIObj_2DB0*)find_2DB0(this, str_x_nml_player2);
+        cUIThing* player2Widget = find_2DB0(this, str_x_nml_player2);
         if (player2Widget != 0)
             player2Widget->setVisible(0);
     }

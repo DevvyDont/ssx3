@@ -82,57 +82,7 @@ extern char str_kT_MEMOVNotFormattedPS2[];
 extern "C" void cMCOverlayManager_getDeviceNumberString(void* mp, void* out, int a2);
 extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 
-class cUIObjK186C98 {
-public:
-    char pad_0x000[0x4];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual int v04(int hash);
-};
-
-class cFEMemCardStateK186C98 {
-public:
-    char pad_0x000[0x8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    // [R] cFEMemCard_vtbl slot 36: cFEMemCard_getPopup (fe/fememcard.h cFEMemCard::getPopup)
-    virtual void getPopup(void* buf, int a, int b, int c, int d, int e);
-};
-extern cFEMemCardStateK186C98* cFEStateMemCard_mInstance_K186C98 __asm__("cFEStateMemCard_mInstance");
+extern cFEStateMemCard* cFEStateMemCard_mInstance_K186C98 __asm__("cFEStateMemCard_mInstance");
 
 
 struct sLocalK186C98 {
@@ -163,8 +113,8 @@ extern "C" void cFEStateMemCard_callbackConfirmFormat(void)
     unsigned short* formatText = locale->getStringByHash(GetHashValue32(str_kT_MEMOVNotFormattedPS2));
 #endif /* RETAIL_VTABLES */
     sprintf1(buf, formatText, &loc);
-    cFEMemCardStateK186C98* st = cFEStateMemCard_mInstance_K186C98;
-    *(int*)((char*)st + 0x19C) = 4;
+    cFEStateMemCard* st = cFEStateMemCard_mInstance_K186C98;
+    st->mPopupType = 4;
     st->getPopup(buf, 1, 1, 0, 0, 0);
 }
 #endif
@@ -366,53 +316,8 @@ extern "C" void cFEStateMemCard_callbackLoadReady(void)
 INCLUDE_ASM("fe/fememcard", cFEStateMemCard_callbackFileNotFound);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-class cFEMemCardStateK187148 {
-public:
-    char pad_0x000[0x8];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void cancel();      // [R] cFEMemCard_vtbl slot 41: cFEMemCard_cancel (fe/fememcard.h cFEMemCard::cancel)
-};
-// Typed view of cFEStateMemCard_mInstance (other functions in this unit declare it as void*).
-extern cFEMemCardStateK187148* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCard_mInstance");
+// cFEStateMemCard_mInstance typed (other functions in this unit declare it as void*).
+extern cFEStateMemCard* cFEStateMemCard_mInstance_K187148 __asm__("cFEStateMemCard_mInstance");
 
 /**
  * Handles a missing file on the memory-card state: cancels the card operation and marks the screen done.
@@ -424,7 +329,7 @@ extern cFEMemCardStateK187148* cFEStateMemCard_mInstance_K187148 __asm__("cFESta
 extern "C" void cFEStateMemCard_callbackFileNotFound(void)
 {
     cFEStateMemCard_mInstance_K187148->cancel();
-    *(int*)((char*)cFEStateMemCard_mInstance_K187148 + 0x1C0) = 6;
+    cFEStateMemCard_mInstance_K187148->mState = 6;
 }
 #endif
 
@@ -460,12 +365,6 @@ void cMCOverlayManager_selectDevice(void* mp, int a) __asm__("cMCOverlayManager_
 extern "C" void cMCOverlayManager_setSelectedDevice(void* mp);
 extern "C" void cMCOverlayManager_readSetFileType(void* mp, int mode);
 
-class cMoviePlayerK1871A8 {
-public:
-    char pad_0x000[0x748];
-    virtual void SetState(int);
-};
-
 /**
  * Starts the memory-card state's file checks on the first device once the cards are checked.
  *
@@ -477,10 +376,10 @@ public:
  */
 extern "C" void cFEStateMemCard_callbackCardsChecked(void)
 {
-    cMoviePlayerK1871A8* mp = (cMoviePlayerK1871A8*)cSSXApp_getMCManager(SSXApp);
+    cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
     cMCOverlayManager_selectDevice(mp, 0);
     cMCOverlayManager_setSelectedDevice(mp);
-    mp->SetState(54);
+    mp->SetState(kMCOverlay_InitFileCheckDevice);
     cFEStateMemCard_mStage = 0;
     cFEStateMemCard_mInstance_K1871A8->mMissingSavedFileTypeFlags = -1;
     cFEStateMemCard_mInstance_K1871A8->mFreespaceCheckDone = 0;

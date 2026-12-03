@@ -612,38 +612,16 @@ void* cUIPair::traverseRecurse(cListOperator* pOperator)
 //100%
 INCLUDE_ASM("ui/uimenu", cUIPair_updateLocale);
 #ifdef SKIP_ASM
-class cUIPair_updateLocale_cVirt {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void updateLocale();
-};
-
 /**
  * Refreshes the localized text of both widgets of a pair.
  */
 void cUIPair::updateLocale()
 {
-    cUIPair_updateLocale_cVirt* entry = (cUIPair_updateLocale_cVirt*)mpEntry;
+    cUIThing* entry = mpEntry;
     if (entry != 0) {
         entry->updateLocale();
     }
-    cUIPair_updateLocale_cVirt* widget = (cUIPair_updateLocale_cVirt*)mpWidget;
+    cUIThing* widget = mpWidget;
     if (widget != 0) {
         widget->updateLocale();
     }
@@ -772,31 +750,6 @@ INCLUDE_ASM("ui/uimenu", cUIPair_update);
 #ifdef SKIP_ASM
 extern "C" void cUIThing_update(void* self, unsigned short ev);
 
-class cUIPair_update_cVirt {
-public:
-    char pad[0x8];
-    // vptr at 0x8; slot N at vtable offset N*8
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void update(unsigned short);
-};
-
 /**
  * Updates the pair's animation for a frame, then both of its widgets.
  *
@@ -805,11 +758,11 @@ public:
 void cUIPair::update(unsigned short ev)
 {
     cUIThing_update(this, ev);
-    cUIPair_update_cVirt* entry = (cUIPair_update_cVirt*)mpEntry;
+    cUIThing* entry = mpEntry;
     if (entry != 0) {
         entry->update(ev);
     }
-    cUIPair_update_cVirt* widget = (cUIPair_update_cVirt*)mpWidget;
+    cUIThing* widget = mpWidget;
     if (widget != 0) {
         widget->update(ev);
     }

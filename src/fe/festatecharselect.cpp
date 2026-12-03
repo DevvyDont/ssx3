@@ -369,54 +369,11 @@ extern signed char cFEStateCharSelect_characterOrder[];
 extern char str_FEOptions[];
 extern char str_cFEStateProfileLoad[];
 
-class cWidgetBase_17E8 {
-public:
-    int pad0[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void setVisible(int on);
-};
-
-class cWidget_17E8 : public cWidgetBase_17E8 {
-public:
-    char padC[0xC];
-    int id;                         // 0x18
-};
-typedef cWidget_17E8 sObj_17E8;
-
-class cIface_17E8 {
-public:
-    int pad0[3];
-    virtual void commit();
-};
-typedef cIface_17E8 sIface_17E8;
-
-class cStateFactory_17E8 {
-public:
-    int pad0;
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void* onSelect(void* owner, int id);
-    virtual void* onBack(void* owner, int id);
-};
-
-
 static inline char* riderSlot_17E8(cFEStateCharSelect* self)
 {
     return (char*)cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, self->mUserNum);
 }
 
-static inline void refresh_17E8(sIface_17E8* iface)
-{
-    iface->commit();
-}
 
 /**
  * Handles character-select events: picking or highlighting a character, back, options and profile load.
@@ -427,13 +384,13 @@ static inline void refresh_17E8(sIface_17E8* iface)
  * stores the choice; kONLOSEFOCUS hides the name. kONPREV pushes the previous state; kONOPTION opens "FEOptions"
  * (state bits 0x100); kONMISC opens "cFEStateProfileLoad" for this controller.
  *
- * @param pWidget  the widget, viewed as widget (ignored when 0); its id (+0x18) is the character index
+ * @param pWidget  the widget (ignored when 0); its miscellaneous data (mMiscData) is the character index
  * @param event  the widget event
  */
 // Character select: widget event handler.
 void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
 {
-    sObj_17E8* widget = (sObj_17E8*)pWidget;
+    cUIThing* widget = pWidget;
     if (widget == 0)
         return;
     switch (event) {
@@ -444,16 +401,16 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         feRider->mCustomized = 0;
         int rider = mUserNum;
         int player = mCurrentCtrl;
-        int ch = cFEStateCharSelect_characterOrder[widget->id];
+        int ch = cFEStateCharSelect_characterOrder[widget->mMiscData];
         int board = mCheatCharID;
-        sIface_17E8* iface = (sIface_17E8*)cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setPlayerCtrlID(iface, rider, player);
         cBENewPlayerInterface_setPlayerCharID(iface, rider, ch);
         cBENewPlayerInterface_setPlayerCheatCharID(iface, rider, board);
-        refresh_17E8(iface);
+        iface->submit();
         unsigned char mask = on << mCurrentCtrl;
         cFECustom_setPlayerCtrlMask(*(void**)(char*)mpEngine, mUserNum, mask);
-        cUIState* st = (cUIState*)(*(cStateFactory_17E8**)(char*)mpEngine)->onSelect((this), widget->id);
+        cUIState* st = mpEngine->mpCustom->getNextState(this, widget->mMiscData);
         if (((void*)st) != 0)
             mpEngine->mStateStack.push(st);
         cFERider_setVisible(riderSlot_17E8((this)), 0);
@@ -461,7 +418,7 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         break;
     }
     case cUIState::kONPREV: {
-        cUIState* st = (cUIState*)(*(cStateFactory_17E8**)(char*)mpEngine)->onBack((this), widget->id);
+        cUIState* st = mpEngine->mpCustom->getPrevState(this, widget->mMiscData);
         if (((void*)st) != 0) {
             mpEngine->mStateStack.push(st);
             cFERider_setVisible(riderSlot_17E8((this)), 0);
@@ -471,16 +428,16 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     }
     case cUIState::kONGAINFOCUS: {
         widget->setVisible(1);
-        cFEStateCharSelect_updateWidget((this), mUserNum, cFEStateCharSelect_characterOrder[widget->id]);
+        cFEStateCharSelect_updateWidget((this), mUserNum, cFEStateCharSelect_characterOrder[widget->mMiscData]);
         int rider = mUserNum;
         int player = mCurrentCtrl;
-        int ch = cFEStateCharSelect_characterOrder[widget->id];
+        int ch = cFEStateCharSelect_characterOrder[widget->mMiscData];
         int board = mCheatCharID;
-        sIface_17E8* iface = (sIface_17E8*)cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setPlayerCtrlID(iface, rider, player);
         cBENewPlayerInterface_setPlayerCharID(iface, rider, ch);
         cBENewPlayerInterface_setPlayerCheatCharID(iface, rider, board);
-        refresh_17E8(iface);
+        iface->submit();
         break;
     }
     case cUIState::kONLOSEFOCUS:
@@ -490,9 +447,9 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     case cUIState::kONSELECT:
         break;
     case cUIState::kONOPTION: {
-        sIface_17E8* iface = (sIface_17E8*)cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
-        refresh_17E8(iface);
+        iface->submit();
 #if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateOptions_cFEStateOptions1(cMemMan_alloc(84, str_FEOptions, 0x100, 0), (char*)mpEngine, 1);
 #else
@@ -505,9 +462,9 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         break;
     }
     case cUIState::kONMISC: {
-        sIface_17E8* iface = (sIface_17E8*)cBE_getInterface_Fv(cBE_getBE(), 1);
+        cBENewPlayerInterface* iface = (cBENewPlayerInterface*)cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setPlayerCtrlID(iface, mUserNum, mCurrentCtrl);
-        refresh_17E8(iface);
+        iface->submit();
 #if RETAIL_VTABLES
         cUIState* st = (cUIState*)cFEStateProfileLoad_cFEStateProfileLoad(cMemMan_alloc(640, str_cFEStateProfileLoad,
                 0x100, 0), (char*)mpEngine, 2, 1 << mCurrentCtrl);

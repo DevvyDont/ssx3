@@ -1157,11 +1157,15 @@ void cFEStateRewardGalleryBase::updatePageNumber()
         return;
     cUILocaleInterface* locale = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (locale != 0) {
+#if RETAIL_VTABLES
         // getStringByHash (slot 4), called by hand
         sVEntry<unsigned short*(void*, int)>* vt =
             (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, locale);
         void* thisp = vthis(locale, vt[4]);
         unsigned short* fmt = vt[4].fn(thisp, GetHashValue32(str_kT_OVRCMNPageOf));
+#else
+        unsigned short* fmt = locale->getStringByHash(GetHashValue32(str_kT_OVRCMNPageOf));
+#endif /* RETAIL_VTABLES */
         if (fmt != 0) {
             unsigned short buf[100];
             int per = mMaxRewardRows;
