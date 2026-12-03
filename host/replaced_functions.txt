@@ -1,0 +1,6 @@
+# Game functions that host/ replaces at a platform seam (notes/port/PLATFORM.md, principle 3). tools/port/host_build.py
+# weakens exactly these in the game objects, so host/'s definitions win at link time; any other collision between
+# host/ and the game stays a duplicate-symbol error.
+# SYMBOL                MODULE      REASON
+SNDPLATFORM_init        plat/audio  the snd platform layer starts SNDDRV on the IOP (SIF RPC, IOP heap, SPU2)
+SNDPLATFORM_restore     plat/audio  undoes SNDPLATFORM_init's IOP setup: nothing to undo with the null driver
