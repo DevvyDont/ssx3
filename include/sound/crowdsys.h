@@ -182,6 +182,7 @@ struct cCrowdSys : cMidiSys {
     void RemoveAllObjects() __asm__("cCrowdSys_RemoveAllObjects");
     void LoopPitchCallback(cBankMonitorInstance* obj, float dt) __asm__("cCrowdSys_LoopPitchCallback");
     int GetCurrentCheer(int i) __asm__("cCrowdSys_GetCurrentCheer");
+    void OpenObjectOpts() __asm__("cCrowdSys_OpenObjectOpts");
 };
 
 CHECK_OFFSET(tCrowdEventData, mNumEventData, 0x00);

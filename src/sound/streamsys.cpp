@@ -1437,16 +1437,6 @@ INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Update);
 extern "C" int cBankMonitorInstance_IsFree(cBankMonitorInstance* self);
 extern "C" void cBankMonitorInstance_Update3D(cBankMonitorInstance* voice, cBankMonitor* bm, float v);
 
-class cStrmCbOwner {
-public:
-    virtual void dummy();
-};
-
-struct sStrmVoiceCb {
-    char pad[0xA8];
-    void (cStrmCbOwner::*cb)(void* voice, float v);
-};
-
 /**
  * Updates one bank-monitor instance for a frame.
  *
@@ -1460,9 +1450,8 @@ struct sStrmVoiceCb {
 void cBankMonitorInstance::Update(cController* controller, float time)
 {
     if (IsFree() == 0 && time > 0.0f) {
-        sStrmVoiceCb* sv = (sStrmVoiceCb*)this;
-        if (sv->cb) {
-            (((cStrmCbOwner*)controller)->*(sv->cb))(this, time);
+        if (mCallback) {
+            (controller->*mCallback)(this, time);
         }
         this->Update3D(controller, time);
     }
@@ -1496,36 +1485,21 @@ void cController::BANKMONITOR_Update(float time)
 //100%
 INCLUDE_ASM("sound/streamsys", cMonitorInstance_Update);
 #ifdef SKIP_ASM
-extern "C" void cMonitorInstance_Reset(void* e);
-
-class cStrmTickOwner {
-public:
-    virtual void dummy();
-};
-
-struct sStrmTick {
-    int active;
-    int period;
-    int count;
-    int (cStrmTickOwner::*cb)(sStrmTick* e);
-};
-
 /**
  * Updates one monitor instance by 10 ms: when active and its count drops below 5, calls its callback on the controller
  * (pointer to member); a nonzero result resets the instance (cMonitorInstance_Reset), else the count is re-armed by the
  * period.
  *
- * @param entry  the monitor instance
+ * @param monitor  the controller whose member the callback is
  */
-extern "C" void cMonitorInstance_Update(void* entry, cController* self)
+void cMonitorInstance::Update(cController* monitor)
 {
-    sStrmTick* tick = (sStrmTick*)entry;
-    if (tick->active) {
-        if ((tick->count -= 10) < 5) {
-            if ((((cStrmTickOwner*)self)->*(tick->cb))(tick)) {
-                cMonitorInstance_Reset(tick);
+    if (mEnabled) {
+        if ((mCountdown -= 10) < 5) {
+            if ((monitor->*mCallback)(this)) {
+                Reset();
             } else {
-                tick->count += tick->period;
+                mCountdown += mCountReset;
             }
         }
     }
@@ -1536,7 +1510,6 @@ extern "C" void cMonitorInstance_Update(void* entry, cController* self)
 INCLUDE_ASM("sound/streamsys", cController_MONITOR_Update);
 #ifdef SKIP_ASM
 extern "C" void cMonitor_MONITOR_Update(void* bm);
-extern "C" void cMonitorInstance_Update(void* e, cController* self);
 
 /**
  * Updates the monitors unless paused: cMonitor_MONITOR_Update and then each of the 48 monitor instances
@@ -1551,8 +1524,7 @@ void cController::MONITOR_Update()
     if (bankManager->mPaused == 0) {
         cMonitor_MONITOR_Update(&bm);
         for (int i = 0; i < 48; i++) {
-            cMonitorInstance_Update(&mMonitorInstance[i],
-                                    this);
+            mMonitorInstance[i].Update(this);
         }
     }
 }

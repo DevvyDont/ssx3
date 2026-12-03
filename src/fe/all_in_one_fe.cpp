@@ -1306,7 +1306,8 @@ extern "C" void cOVStateHUD1P_renderQuad(void* self, void* pos, void* size, void
 extern "C" void cOVStateHUD1P_renderWipeoutMeter(float fill, float alpha, cOVStateHUD1P* self, char* elems, sGaugeBar* bar, int idx,
                               int icon, float* scale)
 {
-    int alt = cBENewPlayerInterface_getControllerMapping(cBE_getInterface_Fv(cBE_getBE(), 1), ((sHudRoot_D9A0*)self)->players[idx].rider);
+    int alt = cBENewPlayerInterface_getControllerMapping(cBE_getInterface_Fv(cBE_getBE(), 1),
+                                                         self->mRiderInfo[idx].rider);
     t2Vector elemPos;
     t2Vector sc;
     sVtxPos colourOrSize;     // icon colour first, then reused for the bar size
@@ -1566,8 +1567,7 @@ void cOVStateHUD1P::renderRank(char* obj, int* rider, int x)
     cOVStateHUD1P_renderBitmap(((char*)this), *(int*)((char*)tex + off4), &drawPos, &size2, &scale, &col);
     signed char n = panelRider->RaceRanking < 4 ? panelRider->RaceRanking : 3;
     suffixPos = drawPos;
-    int off5 = n * 4;
-    int tx = *(int*)(((char*)this) + off5 + 0x45C);
+    int tx = (int)mpNumOrdinal[n];
     suffixPos.x += size2.x;
     cOVStateHUD1P_renderBitmap(((char*)this), tx, &suffixPos, &size1, &scale, &col);
     if (((float*)rider)[19] >= 0.0f) {

@@ -3960,14 +3960,23 @@ struct sLensHaloBanks3130 {
 // Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
 extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 {
+#if RETAIL_VTABLES
     sLens3130* self = (sLens3130*)selfp;
     if (self->mbLocked == 0) {
+#else
+    if (selfp->mbLocked == 0) {
+#endif /* RETAIL_VTABLES */
         // Double-buffered state with a bank dimension of one: bank 0 is current, the previous bank is !bufferId.
         int bufferId = 0;
         if (cLensFxMan_mbDrawSun != 0) {
+#if RETAIL_VTABLES
             for (int viewIdx = 0; viewIdx < self->viewCount; viewIdx++) {
                 int prev = !bufferId;
                 if (self->suns[bufferId][viewIdx].active != 0) {
+#else
+            for (int viewIdx = 0; viewIdx < selfp->mNumViews; viewIdx++) {
+                if (selfp->mSunHalo[bufferId][viewIdx].mbRequestZSample != 0) {
+#endif /* RETAIL_VTABLES */
                     float visibility = 0;
 #if RETAIL_VTABLES
                     sVE3130* vEntry = &self->vt[4];
@@ -3975,17 +3984,30 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 #else
                     if (selfp->sampleZBuffer(&selfp->mSunHalo[bufferId][viewIdx], &visibility)) {
 #endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
                         self->suns[bufferId][viewIdx].vis = visibility;
                     } else {
                         self->suns[bufferId][viewIdx].vis = ((sSun3130 (*)[2])&((cLensFxMan*)self)->mSunHalo[0])[prev][viewIdx].vis;
                     }
+#else
+                        selfp->mSunHalo[bufferId][viewIdx].mfOcclude = visibility;
+                    }
+                    // Retail's else copies the previous bank's value from past the one-bank array (the PORT note
+                    // above); with no previous bank the host keeps the last value.
+#endif /* RETAIL_VTABLES */
                 }
             }
         }
+#if RETAIL_VTABLES
         for (int viewIdx = 0; viewIdx < self->viewCount; viewIdx++) {
             int prev = !bufferId;
             for (int i = 0; i < self->haloCount[bufferId][viewIdx]; i++) {
                 if (self->halos[bufferId][viewIdx][i].active != 0) {
+#else
+        for (int viewIdx = 0; viewIdx < selfp->mNumViews; viewIdx++) {
+            for (int i = 0; i < selfp->mNumHalo[bufferId][viewIdx]; i++) {
+                if (selfp->mLightHalo[bufferId][viewIdx][i].mbRequestZSample != 0) {
+#endif /* RETAIL_VTABLES */
                     float visibility = 0;
 #if RETAIL_VTABLES
                     sVE3130* vEntry = &self->vt[4];
@@ -3993,10 +4015,16 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 #else
                     if (selfp->sampleZBuffer(&selfp->mLightHalo[bufferId][viewIdx][i], &visibility)) {
 #endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
                         self->halos[bufferId][viewIdx][i].light->vis[viewIdx] = visibility;
                     } else {
                         self->halos[bufferId][viewIdx][i].light->vis[viewIdx] = ((sLensHaloBanks3130*)self)->halos[prev][viewIdx][i].light->vis[viewIdx];
                     }
+#else
+                        selfp->mLightHalo[bufferId][viewIdx][i].mpHalo->m_fOcclude[viewIdx] = visibility;
+                    }
+                    // As for the sun: retail's previous-bank read has no host counterpart; the host keeps the value.
+#endif /* RETAIL_VTABLES */
                 }
             }
         }
@@ -4089,7 +4117,11 @@ extern "C" void cSunHalo_Render(void* dst, void* src, int i);
  */
 extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
 {
+#if RETAIL_VTABLES
     sBW3478Fx* self = (sBW3478Fx*)selfv;
+#else
+    // the host reads the manager through selfv's members below
+#endif /* RETAIL_VTABLES */
     // The wake arrays have a leading bank dimension of one, indexed through a variable:
     // cLensFxMan_SampleLens keeps it as a zeroed register multiplied by 0x6000 at run time.
     int bank = 0;
@@ -4105,11 +4137,19 @@ extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
 #else
     selfv->beginDrawFrame();
 #endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     for (int n = 0; n < self->cnt[bank][i]; n++) {
         if (self->strip[bank][i][n].mbOnScreen != 0) {
             cLightHalo_Render(&self->strip[bank][i][n], i);
         }
     }
+#else
+    for (int n = 0; n < selfv->mNumHalo[bank][i]; n++) {
+        if (selfv->mLightHalo[bank][i][n].mbOnScreen != 0) {
+            selfv->mLightHalo[bank][i][n].Render(i);
+        }
+    }
+#endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
     self->endDrawFrame();
 #else

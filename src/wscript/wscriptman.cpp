@@ -692,11 +692,12 @@ void cWScriptMan::doOnCollideScript(tCollideInfo* collideInfo, tIntersectInfo* i
                 ret.Type = eLunoVar_Nil;
                 ret.Data.Int = 0;
                 luno_cLunoVM_cLunoVM(&call);
-                cWScriptProcess* process = (cWScriptProcess*)CurrentTask;
-                if (((char*)process) != 0)
-                    process = (cWScriptProcess*)(process->EventScriptCode[2]);
+                cWScriptTask* task = CurrentTask;
+                cWScriptProcess* process;
+                if (task != 0)
+                    process = task->Process;
                 else
-                    process = (cWScriptProcess*)CurrentProcess;
+                    process = CurrentProcess;
                 luno_cLunoTable* table = process->Local;
                 if (table != 0) {
                     luno_cLunoVM_run(&call, &scriptFunc, table, &ret);

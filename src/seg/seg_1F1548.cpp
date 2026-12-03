@@ -882,6 +882,7 @@ static inline t4Vector bonePos_1A08(char* model, int i)
  * turned by the bone; cBaseClass_DynamicEmitter_updateBASE runs with dt 1/60 either way (no velocity and enable 0 when
  * not emitting).
  */
+#if RETAIL_VTABLES
 extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
 {
     if (self->mBonesLookedUp == 0)
@@ -894,6 +895,24 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
     nrm.z = 1.0f;
     nrm.w = 1.0f;
     if (self->mRider != 0) {
+#else
+/**
+ * The host form of the update above: it reads the effect through cAttachedEmitterFX's members, where the PS2 side
+ * reads it through its retail layout view sFxMgr_1A08.
+ */
+extern "C" void cAttachedEmitterFX_update(cAttachedEmitterFX* self)
+{
+    if (self->mBonesLookedUp == 0)
+        self->lookUpBones();
+    t4Vector vel = t4vect_Zero;
+    self->mDisableSnowTrailSpray = 0;
+    t4Vector nrm;
+    nrm.x = 0.0f;
+    nrm.y = 0.0f;
+    nrm.z = 1.0f;
+    nrm.w = 1.0f;
+    if (self->mRider != 0) {
+#endif /* RETAIL_VTABLES */
 #if RETAIL_VTABLES
         char* sub = self->mRider + 0x6C0;
         sFxVE_1A08* vt = *(sFxVE_1A08**)sub;
@@ -904,6 +923,7 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
         nrm = self->mRider->mGroundNormal;
 #endif /* RETAIL_VTABLES */
     }
+#if RETAIL_VTABLES
     float speed = len_1A08(vel);
     for (int i = 0; i < 10; i++) {
         int emit = 0;
@@ -984,6 +1004,90 @@ extern "C" void cAttachedEmitterFX_update(sFxMgr_1A08* self)
         }
     }
 }
+#else
+    float speed = len_1A08(vel);
+    for (int i = 0; i < 10; i++) {
+        int emit = 0;
+        if (self->mEmitters[i] == 0)
+            continue;
+        // createEmitter builds every slot as a cAttachedDynamicEmitter.
+        cAttachedDynamicEmitter* emitter = static_cast<cAttachedDynamicEmitter*>(self->mEmitters[i]);
+        tAttachedEmitterTypeData* typeData = static_cast<tAttachedEmitterTypeData*>(emitter->mTypeData);
+        if (emitter->mStopped == 0 && typeData->minSpeed * 27.77777862548828f <= speed
+            && speed <= typeData->maxSpeed * 27.77777862548828f)
+            emit = 1;
+        if (typeData->chance < 0.99f && typeData->chance < randf_1150())
+            emit = 0;
+        if (typeData->pulse < 0.99f) {
+            emitter->mPhase += typeData->pulseRate * 0.01666666753590107f;
+            if (emitter->mPhase >= 4.0f)
+                emitter->mPhase -= 4.0f;
+            if (typeData->pulse < (perlinNoise(3, emitter->mPhase) + 1.0f) * 0.5f)
+                emit = 0;
+        }
+        const t4Matrix* bone = &self->mModel->SkelMatrices[self->mBoneIndices[emitter->mBoneIndex]];
+        t4Vector pos = bone->row[3];
+        {
+            float ox = typeData->offX;
+            float oy = typeData->offY;
+            float oz = typeData->offZ;
+            t4Vector off;
+            off.x = ox;
+            off.y = oy;
+            off.z = oz;
+            off.w = 1.0f;
+            int which = emitter->mBoneIndex;
+            float side;
+            if (which == 25) {
+                self->mDisableSnowTrailSpray = 1;
+                float rx = randRange_1150(-85.0f, 85.0f);
+                float rz = randRange_1150(-14.0f, 14.0f);
+                off.x = ox + rx;
+                off.z = oz + rz;
+            } else if (which == 23) {
+                side = 75.0f;
+                off.x = ox + side;
+            } else if (which == 24) {
+                side = 75.0f;
+                off.x = ox - side;
+            }
+            off.x *= self->mModel->ScaleVect.x;
+            off.y *= self->mModel->ScaleVect.y;
+            off.z *= self->mModel->ScaleVect.z;
+            if (off.x != 0.0f || off.y != 0.0f || off.z != 0.0f) {
+                t4Matrix boneMatrix;
+                CopyMat_1150(&boneMatrix, bone);
+                boneMatrix.row[3] = t4vect_Zero;
+                off = Mat4MulVec(&boneMatrix, off);
+                addEq_1A08(pos, off);
+            }
+        }
+        if (emit) {
+            t4Vector emitVel = add_1A08(add_1A08(scale_1A08(vel, typeData->velScale),
+                                                 scale_1A08(nrm, typeData->nrmScale)),
+                                        scale_1A08(scale_1A08(nrm, typeData->nrmSpeedScale), speed));
+            if (typeData->dirX != 0.0f || typeData->dirY != 0.0f || typeData->dirZ != 0.0f) {
+                t4Matrix boneMatrix;
+                CopyMat_1150(&boneMatrix, bone);
+                boneMatrix.row[3] = t4vect_Zero;
+                float dx = typeData->dirX;
+                float dy = typeData->dirY;
+                float dz = typeData->dirZ;
+                t4Vector dir;
+                dir.x = dx;
+                dir.y = dy;
+                dir.z = dz;
+                dir.w = 1.0f;
+                dir = Mat4MulVec(&boneMatrix, dir);
+                addEq_1A08(emitVel, dir);
+            }
+            cBaseClass_DynamicEmitter_updateBASE(emitter, &pos, &emitVel, 1, 0.01666666753590107f);
+        } else {
+            cBaseClass_DynamicEmitter_updateBASE(emitter, &pos, 0, 0, 0.01666666753590107f);
+        }
+    }
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%

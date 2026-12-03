@@ -114,6 +114,7 @@ struct cMonitorInstance {
     void CountReset(int periodMs) __asm__("cMonitorInstance_CountReset__FPvi");
     void Disable() __asm__("cMonitorInstance_Disable__FPv");
     void Enable() __asm__("cMonitorInstance_Enable__FPv");
+    void Update(cController* monitor) __asm__("cMonitorInstance_Update");
 
     // Constructor (bound to its retail symbol) / destructor (g++ 2.95 names it _$_<n>cX).
     cMonitorInstance() __asm__("cMonitorInstance_cMonitorInstance__FPv");

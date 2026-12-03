@@ -269,27 +269,6 @@ struct sInMat_FED8 {
     t4Vector r[4];
 };
 
-struct sInPart_FED8 {
-    int parent;
-    int pad4;
-    int pad8;
-    sInMat_FED8* mat;   // 0xC
-};
-
-struct sInModel_FED8 {
-    int pad0;
-    int m_iNumMeshes;       // 0x4
-    sInPart_FED8* parts;    // 0x8
-};
-
-struct sInInst_FED8 {
-    char pad_0x00[0xC];
-    cInstanceNode* other;   // 0xC tInstanceRecord::m_pActiveNode
-    sInMat_FED8 world;      // 0x10
-    char pad_0x50[0x30];
-    sInModel_FED8* pModel;  // 0x80
-    float scale;            // 0x84
-};
 
 
 // PORT: PS2-only VU0 inline asm (4x4 matrix copy through VU0 registers).
@@ -403,45 +382,45 @@ static inline void mulScaled_FED8(sInMat_FED8* dst, const sInMat_FED8* local, co
  *
  * If the instance has an active node (m_pActiveNode) that has animation matrices (hasAnimMats), mesh @p mesh's matrix
  * comes straight from its getAnimMat. Otherwise the base is the node's getRootTransform or the record's own matrix
- * (+0x10). For mesh >= 0 the mesh's local matrix (model +0x80: parts +0x8, matrix +0xC) is multiplied by each
- * parent's (parent index +0x0, until tMeshHeirarchyRecord::kNoParent), every translation row scaled by the instance
- * scale (+0x84), and finally by the base; mesh kNoParent gives the base itself.
+ * (m_fmTransform). For mesh >= 0 the mesh's local matrix (m_Model's m_MeshHeirarchy[mesh].m_pMeshMatrix) is multiplied
+ * by each parent's (m_iParentID, until tMeshHeirarchyRecord::kNoParent), every translation row scaled by the instance
+ * scale (m_fScale), and finally by the base; mesh kNoParent gives the base itself.
  *
  * @param self  the instance record (static: On Tour inst)
  * @param mesh  the mesh index, or tMeshHeirarchyRecord::kNoParent for the instance's root
  * @param out   receives the matrix (On Tour mat)
  */
 // Builds the world matrix of mesh `mesh` by walking its parent chain.
-extern "C" void cInstanceNode_buildMeshMat(sInInst_FED8* self, int mesh, sInMat_FED8* out)
+extern "C" void cInstanceNode_buildMeshMat(tInstanceRecord* self, int mesh, sInMat_FED8* out)
 {
-    const sInMat_FED8* base = &self->world;
-    sInModel_FED8* pModel = self->pModel;
-    cInstanceNode* instNode = self->other;
+    const sInMat_FED8* base = (const sInMat_FED8*)&self->m_fmTransform;
+    tModelRecord* pModel = self->m_Model;
+    cInstanceNode* instNode = self->m_pActiveNode;
     if (instNode != 0) {
         if (mesh != tMeshHeirarchyRecord::kNoParent && instNode->hasAnimMats()) {
-            vu0CopyMat_FED8(out, (const sInMat_FED8*)self->other->getAnimMat(mesh));
+            vu0CopyMat_FED8(out, (const sInMat_FED8*)self->m_pActiveNode->getAnimMat(mesh));
             return;
         }
-        base = (const sInMat_FED8*)self->other->getRootTransform();
+        base = (const sInMat_FED8*)self->m_pActiveNode->getRootTransform();
     }
-    sInPart_FED8* parts = pModel->parts;
+    tMeshHeirarchyRecord* parts = pModel->m_MeshHeirarchy;
     if (mesh >= 0) {
-        float k = self->scale;
+        float k = self->m_fScale;
         t4Vector scaleVec;
         scaleVec.x = k;
         scaleVec.y = k;
         scaleVec.z = k;
         scaleVec.w = 1.0f;
-        vu0CopyMat_FED8(out, parts[mesh].mat);
+        vu0CopyMat_FED8(out, (const sInMat_FED8*)parts[mesh].m_pMeshMatrix);
         {
             t4Vector scaledPos;
             t4Vector translation = out->r[3];
             mulv_FED8(scaledPos, translation, scaleVec);
             out->r[3] = scaledPos;
         }
-        for (mesh = parts[mesh].parent; mesh != tMeshHeirarchyRecord::kNoParent; mesh = parts[mesh].parent) {
+        for (mesh = parts[mesh].m_iParentID; mesh != tMeshHeirarchyRecord::kNoParent; mesh = parts[mesh].m_iParentID) {
             sInMat_FED8 chained;
-            mulScaled_FED8(&chained, parts[mesh].mat, scaleVec, out);
+            mulScaled_FED8(&chained, (const sInMat_FED8*)parts[mesh].m_pMeshMatrix, scaleVec, out);
             vu0CopyMat_FED8(out, &chained);
         }
         mulLeft_FED8(out, base);

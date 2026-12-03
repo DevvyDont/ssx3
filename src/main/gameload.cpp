@@ -536,10 +536,15 @@ extern "C" void cGame_load(cGame* self)
 #if RETAIL_VTABLES
     sStateGL* st = (sStateGL*)cOVStateHUD1P_cOVStateHUD1P(operator new(3224, str_cOVStateHUD1P, 0, 0), (sUIGL*)self->UI, 0);
 #else
-    sStateGL* st = (sStateGL*)new (str_cOVStateHUD1P, 0, 0) cOVStateHUD1P(self->UI);
+    cOVStateHUD1P* hudState = new (str_cOVStateHUD1P, 0, 0) cOVStateHUD1P(self->UI);
 #endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
     st->mode = 5;
     cUIStateStack_pushExplicit(((sUIGL*)self->UI)->stack, st);
+#else
+    hudState->mAttrBits.mMode = 5;
+    cUIStateStack_pushExplicit(((sUIGL*)self->UI)->stack, hudState);
+#endif /* RETAIL_VTABLES */
     self->mPreloadingState = 0;
     self->mPrevState = 0;
     self->mCurrentState = 0;

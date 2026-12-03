@@ -45,6 +45,8 @@ struct cMidiSys : cBankSys {
 
     // Methods bound to their retail symbols by asm labels.
     int EchoCallback(cMonitorInstance* obj) __asm__("cMidiSys_EchoCallback");
+    void OpenMidiOpts(int bankIndex, int midiData) __asm__("cMidiSys_OpenMidiOpts");   // MIDI_Begin
+    int PlayMidi() __asm__("cMidiSys_PlayMidi");                                      // MIDI_End
 };
 
 CHECK_OFFSET(tMidiBank, mBank, 0x0);

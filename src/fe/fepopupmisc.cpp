@@ -8151,8 +8151,8 @@ void cOVState_HEAT_STANDINGS::onCreateScreen()
         }
         if (flag) {
             sprintf(name, str_help_current0pct_d, last);
-            cFELocale* object = (cFELocale*)((cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name)));
-            cUIText_setUnicodeStringByID(((cUIText*)object), GetHashValue32(str_kT_CMNHELPEarnedEnoughPoints));
+            cUIText* object = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name));
+            cUIText_setUnicodeStringByID(object, GetHashValue32(str_kT_CMNHELPEarnedEnoughPoints));
         }
     }
     {

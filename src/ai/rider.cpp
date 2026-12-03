@@ -4164,20 +4164,34 @@ extern "C" void drawEmptyHud2DPass(void)
         (*(t2Vector*)&debugFont->Scale[0]) = (*(t2Vector*)&debugFont->BaseScale[0]);
         GrMan->PushViewport();
         GrMan->PushView();
+#if RETAIL_VTABLES
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         ((cGraphicsMan_2680*)ps2GraphicsMan)->stateTop[1] = ((cGraphicsMan_2680*)ps2GraphicsMan)->stateTop[0];
         ((cGraphicsMan_2680*)ps2GraphicsMan)->stateTop++;
         *((cGraphicsMan_2680*)GrMan)->stateTop = sDrawState_s_defaultDrawState;
+#else
+        GrMan->PushDrawState();
+        GrMan->SetDefaultDrawState();
+#endif /* RETAIL_VTABLES */
         *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
         GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
         GrMan->SetView1(t4mat_Identity);
+#if RETAIL_VTABLES
         ((cGraphicsMan_2680*)GrMan)->stateTop->f8_5 = 24;
         ((cGraphicsMan_2680*)GrMan)->stateTop->f4_2 = 5;
+#else
+        GrMan->SetDrawLayer(24);
+        GrMan->SetBlendMode(5, 0);
+#endif /* RETAIL_VTABLES */
         (*(t2Vector*)&debugFont->ShadowOffset[0]) = t2Vector(2.0f, 2.0f);
         *(sV2v_2680*)&(*(t2Vector*)&debugFont->ShadowOffset[0]) = sV2v_2680(0.0f, 0.0f);
         GrMan->PopView();
         GrMan->PopViewport();
+#if RETAIL_VTABLES
         ((cGraphicsMan_2680*)GrMan)->stateTop--;
+#else
+        GrMan->PopDrawState();
+#endif /* RETAIL_VTABLES */
         int framePad[4]; // frame +16 (see FAKEMATCH above)
     }
 }
