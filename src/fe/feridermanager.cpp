@@ -1519,11 +1519,15 @@ extern "C" void cFERider_render(cFERider* rider);
 /**
  * Renders the front end's shown riders.
  *
- * Sets the graphics manager's words +0x24 to 46, +0x84 to 47 and +0x10A8 to its +0x1008, then renders each rider whose
- * shown flag (+0xCC8) is set (cFERider_render).
+ * Sets the graphics manager's front-end textures (cGraphicsMan members: viewport 6's specular texture id to 46 and
+ * rim texture id to 47, the specular texture mSpecTexID to effect texture 46), then renders each rider whose
+ * mVisible is set (cFERider_render).
  */
 void cFERiderManager::render()
 {
+#if RETAIL_VTABLES
+    // The same stores by the retail offsets: one byte pointer for the graphics manager and the riders gives retail's
+    // register allocation (the member form swaps two registers). The host's cGraphicsMan members sit 4 bytes later.
     char* riderBase = (char*)GrMan;
     *(int*)(riderBase + 0x24) = 46;
     *(int*)(riderBase + 0x84) = 47;
@@ -1533,6 +1537,17 @@ void cFERiderManager::render()
         if (*(int*)(riderBase + 0xCC8) != 0)
             ((cFERider*)riderBase)->render();
     }
+#else
+    cGraphicsMan* gfx = GrMan;
+    gfx->m_SpecularTextureId[6] = 46;
+    gfx->m_RimTextureId[6] = 47;
+    gfx->mSpecTexID = gfx->_EffectTexMap[46];
+    for (int i = 0; i < 2; i++) {
+        cFERider* rider = &mHumans[i];
+        if (rider->mVisible != 0)
+            rider->render();
+    }
+#endif /* RETAIL_VTABLES */
 }
 #endif
 

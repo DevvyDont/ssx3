@@ -9567,8 +9567,8 @@ struct sSndRiderList3860 {
  * Needs PA speech audible and no replay. In the multiplayer game path the second human is used when it ranks ahead
  * (cGameModeMan_iRanking[1] < cGameModeMan_iRanking[0]), else rider 0. When request 8391 (identity 11) is queued, the speech hook SPCH_postRequestHook
  * gets its packed id, the language bit, that rider's character bit (cSSXAudio_GetRiderSubjectBit, from the cAI's rider list at +0x28)
- * and a place value: 8 outside the multiplayer path when the reward interface's +0x14 is 0, else 1, 2 or 4 for rank 0,
- * 1 or 2 and 0 for any other rank. cSSXAudio_PlayScriptSpeechEvent calls it (event 7).
+ * and a place value: 8 outside the multiplayer path when the reward interface's mLastEventMedal is 0, else 1, 2 or 4
+ * for rank 0, 1 or 2 and 0 for any other rank. cSSXAudio_PlayScriptSpeechEvent calls it (event 7).
  */
 // FAKEMATCH: FM_OPAQUE(lst) after `lst = cAudioInterface_getAI() + 0x28` (keeps combine from folding +0x28 into the
 // lw offset; retail computes addiu 0x28 / addu / lw 0); plain form 96.86%.
@@ -9589,8 +9589,8 @@ extern "C" void cSSXAudio_SpeakPAResult(cSSXAudio* self)
     sSndRiderList3860* lst = (sSndRiderList3860*)((char*)cAudioInterface_getAI() + 0x28);
     FM_OPAQUE(lst);
     int riderBit = cSSXAudio_GetRiderSubjectBit_i(self, lst->r[n]);
-    char* iface = (char*)cBE_getInterface_Fv(cBE_getBE(), 13);
-    if (newRaceBytes[0x49] != 2 && *(int*)(iface + 0x14) == 0) {
+    cBERewardInterface* reward = static_cast<cBERewardInterface*>(cBE_getInterface_Fv(cBE_getBE(), kInt_Reward));
+    if (newRaceBytes[0x49] != 2 && reward->mLastEventMedal == 0) {
         n = 8;
     } else {
         n = cGameModeMan_iRanking[n];

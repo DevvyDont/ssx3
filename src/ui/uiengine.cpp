@@ -1450,6 +1450,22 @@ INCLUDE_ASM("ui/uiengine", cUIListBox_updateLocale);
 extern "C" void cUIListBox_setUnicodePrivate(cUIListBox* self, unsigned char idx, unsigned short* str);
 
 /**
+ * The locale interface's mTextBox flag (tAttrLocale, its byte at 0x3). The PS2 reads it as bit 26 of the word at
+ * 0x0, as g++ 2.95 widens the bit-field; the host has the vptr there and reads the member.
+ *
+ * @param loc  the locale interface
+ * @return 1 when the flag is set, else 0
+ */
+static inline int localeTextBox(cUILocaleInterface* loc)
+{
+#if RETAIL_VTABLES
+    return (*(int*)loc >> 26) & 1;
+#else
+    return loc->mAttrLocale.mTextBox;
+#endif /* RETAIL_VTABLES */
+}
+
+/**
  * Re-reads every entry's localised text after a language change.
  *
  * For each entry with a string id (mStringID), looks the text up in the engine's locale (getStringByHash, slot 4) and
@@ -1519,7 +1535,7 @@ static inline void setLayer_9F00(cUIListBox* self)
  *
  * Returns when the box has no font or no entries. Uses the font at mScale, mStaticColour when both mStatic and
  * mUseStaticColour are set (else mColour) and, with mShadow, mShadowColour (its first component from mColour.A) at
- * offset (2, 2). When the locale's bit 26 is set (a debug outline), also draws mSize as a red outline, or as a
+ * offset (2, 2). When the locale's mTextBox flag is set (a debug outline), also draws mSize as a red outline, or as a
  * translucent red box when the text is wider than mSize.x.
  *
  * @param x  the parent's x offset
@@ -1567,11 +1583,11 @@ void cUIListBox::render2D(float x, float y)
         cUIThing_applyPivot((this), &position, &size);
         cFont_text1(font, position.x, position.y, str);
     }
-    char* loc = (char*)mpScreen->mpState->mpEngine->mpLocaleInterface;
+    cUILocaleInterface* loc = mpScreen->mpState->mpEngine->mpLocaleInterface;
     if (loc == 0) {
         return;
     }
-    if ((*(int*)loc >> 26) & 1) {
+    if (localeTextBox(loc)) {
         sV3_9F00 position = *(sV3_9F00*)&mPosition;
         position.x += x;
         position.y += y;

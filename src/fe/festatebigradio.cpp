@@ -668,14 +668,14 @@ static inline int isOn00193CF8()
 int cFEStateBraggingRights::onWidgetMenu(cUIMenu* ctrl, unsigned int msg, unsigned int)
 {
     int found = 0;
-    void** item;
-    void** menuSlot = (void**)(&mMenuCtrl[0]);
-    if (*menuSlot == ((void*)ctrl)) {
-        item = menuSlot;
+    cBraggingRightsMenu* item;
+    cBraggingRightsMenu* first = &mMenuCtrl[0];
+    if (first->mpPlayerMenu == ctrl) {
+        item = first;
         found = 1;
     } else {
-        item = (void**)(&mMenuCtrl[1]);
-        if (*item != ((void*)ctrl)) item = 0;
+        item = &mMenuCtrl[1];
+        if (item->mpPlayerMenu != ctrl) item = 0;
     }
     switch (msg) {
     case cUIMenu::kONOPTION: case cUIMenu::kONMISC:

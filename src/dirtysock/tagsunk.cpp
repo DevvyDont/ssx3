@@ -7173,17 +7173,16 @@ static inline void post_3BA8(LobbyMan* self, online_Event* msg)
  */
 void cGameConnMan::shutdown(int reason)
 {
-    int* self = (int*)this;
-    if (self[0] != 0 && cCommSystem_isChannelOpen(cCommSystem_mCommSystem, self[1]) != 0)
+    if (mState != 0 && cCommSystem_isChannelOpen(cCommSystem_mCommSystem, mChannel) != 0)
     {
-        cCommSystem_closeChannel(cCommSystem_mCommSystem, self[1]);
+        cCommSystem_closeChannel(cCommSystem_mCommSystem, mChannel);
         ((cVoipMan*)VoipMan)->turnVoiceOff();
         ((cVoipMan*)VoipMan)->disconnect();
     }
     if (cSetupMan_mSetupMan != 0)
         cSetupMan_destroyInstance();
     LobbyMan_mLobbyMan->leaveGame(0);
-    self[0] = 0;
+    mState = 0;
     if (reason == 1) {
         LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
         online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(268);

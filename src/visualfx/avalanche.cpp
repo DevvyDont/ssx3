@@ -261,14 +261,16 @@ struct sAvAct_5778 {
     float m_emitterAlphaScale;  // 0xB4
     char padB8[0xC0 - 0xB8];
     sV4_5778 curColour;         // 0xC0
-    char emitter[0x12C];        // 0xD0
-    float emitterCr0W;          // 0x1FC m_emitter.m_emitter.Cr0.w (emitter + 0x20 + 0x10C, render/particle.h)
-    char pad200[0x2E0 - 0x200];
+    // tActiveAvalancheNode::m_emitter itself: the host's cDynamicColourEmitter is polymorphic (vptrs at 0, 0x10 bytes
+    // more), so the fields after it sit where the host's node has them, not at the retail offsets in these comments.
+    cDynamicColourEmitter emitter; // 0xD0
     sAvData_5778* data;         // 0x2E0
     sAvAct_5778* next;          // 0x2E4
     int f2E8;                   // 0x2E8
     int emitting;               // 0x2EC
 };
+// The view is tActiveAvalancheNode with its own vector types: the same size in every build.
+typedef char check_sAvAct_5778_size[sizeof(sAvAct_5778) == sizeof(tActiveAvalancheNode) ? 1 : -1];
 
 struct tFrameData_5778 {
     sV4_5778 pos;               // 0x0
@@ -415,8 +417,9 @@ extern "C" tFrameData_5778 tActiveAvalancheNode_getFrameData(sAvAct_5778* self, 
                                                              (unsigned char)self->data->frames[(i + 1) * kAvFrameSize_5778 + kAvCol_5778 + 2] * blend) * (1.0f / 128.0f),
                                                             self->m_emitterAlphaScale),
                                                    cAvalanche_m_PatchColourScale2);
-                        self->emitterCr0W = self->m_emitterAlphaScale;
-                        cDynamicColourEmitter_update_Data(1.0f / 60.0f, self->emitter, &pos, &t4vect_Zero_5778, &col, ft < self->data->length);
+                        self->emitter.m_emitter.Cr0.w = self->m_emitterAlphaScale;
+                        cDynamicColourEmitter_update_Data(1.0f / 60.0f, &self->emitter, &pos, &t4vect_Zero_5778, &col,
+                                                          ft < self->data->length);
                     }
                 }
                 vAddEq_5778(self->pos, sV4_5778(self->data->frames[self->frame * kAvFrameSize_5778 + kAvVel_5778] * 2.0f,
@@ -883,11 +886,6 @@ struct sAvData_7EF8 {
     sAvSound_7EF8 sounds[1];    // 0x110
 };
 
-struct sAvNode_7EF8 {
-    char pad_0x000[0x2E4];
-    sAvNode_7EF8* next;     // 0x2E4
-};
-
 
 struct sAvEnd_7EF8 {};  // empty trailing member of the defaults record; its value-init copies a byte through a stack temp
 
@@ -951,7 +949,7 @@ void tActiveAvalanche::update()
     bool alive = false;
     m_currTime += cAvalanche_m_UpdateTimeStep;
     int i = 0;
-    for (sAvNode_7EF8* n = ((sAvNode_7EF8*)m_activeNodeList); n != 0; n = n->next, i++) {
+    for (tActiveAvalancheNode* n = m_activeNodeList; n != 0; n = n->m_next, i++) {
         bool ok = tActiveAvalancheNode_update_7EF8(n, m_currTime);
         alive = ok | alive;
         if (!ok) {

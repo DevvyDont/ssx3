@@ -53,14 +53,30 @@ struct sLayerBits_05E8 {
 
 
 /**
+ * The locale interface's mTextNumChar flag (tAttrLocale, its byte at 0x3). The PS2 reads it as bit 27 of the word at
+ * 0x0, as g++ 2.95 widens the bit-field; the host has the vptr there and reads the member.
+ *
+ * @param loc  the locale interface
+ * @return 1 when the flag is set, else 0
+ */
+static inline int localeTextNumChar(cUILocaleInterface* loc)
+{
+#if RETAIL_VTABLES
+    return (*(int*)loc >> 27) & 1;
+#else
+    return loc->mAttrLocale.mTextNumChar;
+#endif /* RETAIL_VTABLES */
+}
+
+/**
  * Draws a text object's lines at its position plus an offset.
  *
  * Refreshes the string through updateLocale (slot 16) when there is none or the cached bit is clear. Picks
  * the static colour (static thing with use-static-colour set), the disabled colour (disabled thing with
  * use-disabled-colour set) or the normal colour, and adds a drop shadow when the shadow bit is set. Each line
  * is measured, placed by cUIThing_applyPivot and drawn 3 pixels below the last; with ellipses on and several lines,
- * only the first line is drawn, followed by "...". When a flag word reached through the screen's engine has
- * bit 27 set (probably a debug option), every line is replaced by a row of 'W's as wide as the object.
+ * only the first line is drawn, followed by "...". When the engine's locale interface has mTextNumChar set (the
+ * kDisplayNumChar display mode), every line is replaced by a row of 'W's as wide as the object.
  *
  * @param x  horizontal offset added to the object's position
  * @param y  vertical offset added to the object's position
@@ -70,8 +86,8 @@ void cUIText::render2D(float x, float y)
     if (mpString == 0 || !mAttr.isCached()) {
         updateLocale();
     }
-    int* ov = (int*)mpScreen->mpState->mpEngine->mpLocaleInterface;
-    if (ov != 0 && ((*ov >> 27) & 1)) {
+    cUILocaleInterface* ov = mpScreen->mpState->mpEngine->mpLocaleInterface;
+    if (ov != 0 && localeTextNumChar(ov)) {
         cFont* font = (cFont*)cUIText_getFont(this);
         if (font == 0) {
             return;
@@ -121,7 +137,7 @@ void cUIText::render2D(float x, float y)
         } else {
             str = mpString;
         }
-        if (ov != 0 && ((*ov >> 27) & 1)) {
+        if (ov != 0 && localeTextNumChar(ov)) {
             str = cUIText_render2D_widthTestText;
         }
         if (mAttrText.isEllipses() && mNumLines >= 2) {

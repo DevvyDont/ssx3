@@ -401,12 +401,13 @@ extern "C" int* tMissionMenuQueue_getNextEntry(void* list);
 /**
  * Takes the Big Challenge failed overlay's mission: the next entry of the mission menu queue.
  *
- * Stores the first word of tMissionMenuQueue_getNextEntry(cWScriptMan_TheWScriptMan + 0x1C4) as the mission id (+0x9C).
- * Unlike cOVState_BIGCHALLENGE_START_getChallengeData it does not check for an empty queue (likely bug if the queue can be empty: a null dereference).
+ * Stores the first word of tMissionMenuQueue_getNextEntry(&cWScriptMan_TheWScriptMan->MissionMenuQueue, 0x1C4) as the
+ * mission id (+0x9C). Unlike cOVState_BIGCHALLENGE_START_getChallengeData it does not check for an empty queue (likely
+ * bug if the queue can be empty: a null dereference).
  */
 void cOVState_BIGCHALLENGE_FAIL::getChallengeData()
 {
-    mMissionId = *tMissionMenuQueue_getNextEntry((char*)cWScriptMan_TheWScriptMan + 0x1C4);
+    mMissionId = *tMissionMenuQueue_getNextEntry(&((cWScriptMan*)cWScriptMan_TheWScriptMan)->MissionMenuQueue);
 }
 #endif
 
