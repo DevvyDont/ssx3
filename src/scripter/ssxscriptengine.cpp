@@ -5494,62 +5494,11 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_HandleMusicEvent(void* self, int id, int a2);
 extern "C" void cSSXAudio_PlayScriptSpeechEvent(void* self, int id);
 extern "C" void cBankMonitor_BANKMONITOR_StopHandle(void* bank, int id, int a, float f);
-void cScriptObjEvent_ScriptSoundIDToGameSoundInfo(void* self, int a1, void* a2, void* a3)
-    __asm__("cScriptObjEvent_ScriptSoundIDToGameSoundInfo__FPviT0T0");
-extern "C" int cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
-extern "C" int cBankSys_SFX_End(void* self);
-extern "C" void* memset(void* dst, int c, int n);
 extern void* cWScriptMan_TheWScriptMan;
 extern int cRenderStateMan_m_indoor;
 // The "no link" hash: a const global with a dynamic initializer (set by the scripter's static init).
 extern const int kNoScriptHashID; // const with a dynamic initializer: set once by __sti__all_in_one_scripter_cpp (=
                              //       GetHashValue32(str_NoScript))
-
-struct sWtEnt_08E8 {
-    signed char b0;
-    char pad1[3];
-    int f4[5];
-};
-
-struct sWtPair_08E8 {
-    int a;
-    int b;
-};
-
-struct sWtV16_08E8 {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-};
-
-struct sWtSub_08E8 {
-    int f0;
-    sWtEnt_08E8 cfg;         // 0x04
-    volatile int cur;        // 0x1C
-    sWtEnt_08E8* ents;       // 0x20
-    int arr24[4];            // 0x24
-    int* p34;                // 0x34
-    int* p38;                // 0x38
-    int* p3C;                // 0x3C
-    sWtPair_08E8 arr40[4];   // 0x40
-    int* p60;                // 0x60
-    int* p64;                // 0x64
-    int* p68;                // 0x68
-    int* p6C;                // 0x6C
-    sWtV16_08E8* p70;        // 0x70
-    int* p74;                // 0x74
-    int* p78;                // 0x78
-    int* p7C;                // 0x7C
-    int* p80;                // 0x80
-    int* p84;                // 0x84
-};
-
-struct sWtTrack_08E8 {
-    char pad0[0x1D8];
-    sWtSub_08E8 sub;         // 0x1D8
-};
-
 
 struct sSfxEnt_08E8 {
     int id;                  // 0x0
@@ -5568,26 +5517,6 @@ struct sSeCmd_08E8 {
 };
 
 
-struct sSePair_08E8 {
-    int a;
-    int b;
-};
-
-struct sSeSound_08E8 {
-    int id;
-    int count;
-    int target;
-};
-
-struct sSeEngine_08E8 {
-    char pad_0x0[0x1C];
-    sSePair_08E8 pairs[(0xBC - 0x1C) / 8];   // 0x1C
-    sSeSound_08E8 sounds[4];    // 0xBC
-    int pairCount;              // 0xEC
-    int mHasTriggeredSpeechEvents;             // 0xF0
-    int mCheckForStopOnSpeechEnd;             // 0xF4
-};
-
 #define MIN_08E8(a, b) ((a) < (b) ? (a) : (b))
 #define MAX_08E8(a, b) ((a) < (b) ? (b) : (a))
 
@@ -5599,11 +5528,12 @@ struct sSeEngine_08E8 {
  * transport section (cSSXScriptEngine_GetTransportWorldSectionID) when the script header's first byte
  * (GetSSXScriptHeader on the entity's player) is set, else the section of the BE new-race location
  * (cSectionMan_getWorldSectionIDFromBELocationID). Then: - each world script event runs with
- * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once per
- * (hash, section) in the abort list (+0x1C, count +0xEC); - event bit 8 clears and bit 4 sets the render-state flag
- * cRenderStateMan_m_indoor; - each music event (kMusicEventID_None skipped) goes to cSSXAudio_HandleMusicEvent on the audio
- * interface; each speech event goes to cSSXAudio_PlayScriptSpeechEvent and sets +0xF0, except kSpeechEventID_None (skipped) and
- * kSpeechEventID_StopOnSpeechEnd, which sets +0xF4 (stop on speech end); - bit 2: every sound slot holding a handle
+ * cWScriptMan_runFunc(section, event ID); its abort-script hash, unless kNoScriptHashID (no script), is recorded once
+ * per (hash, section) in mAbortWorldScripts (count mNumAbortWorldScripts); - event bit 8 clears and bit 4 sets the
+ * render-state flag cRenderStateMan_m_indoor; - each music event (kMusicEventID_None skipped) goes to
+ * cSSXAudio_HandleMusicEvent on the audio interface; each speech event goes to cSSXAudio_PlayScriptSpeechEvent and sets
+ * mHasTriggeredSpeechEvents, except kSpeechEventID_None (skipped) and kSpeechEventID_StopOnSpeechEnd, which sets
+ * mCheckForStopOnSpeechEnd; - bit 2: every sound slot holding a handle
  * gets its end flag set, then the slots of the frame's sounds clear it; - bit 1: walks the frame's sound list until a
  * sound whose start frame is before @p when; a sound whose slot (track index) is free, or holds a different sound
  * (stopped first), is started: bank and index from cScriptObjEvent_ScriptSoundIDToGameSoundInfo, a new SFX record on
@@ -5617,7 +5547,7 @@ struct sSeEngine_08E8 {
  * @param when  the current frame
  * @param flags  the event bits
  */
-extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPlayerEntity* obj, int entityType, float when, int flags)
+void cScriptObjEvent::OnInSeqKeyEvent(cScriptPlayerEntity* obj, int entityType, float when, int flags)
 {
     tSSXFrameGameEvent info;
     GetSSXGameEventFrame(obj, &info);
@@ -5637,16 +5567,16 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
         if (id != kNoScriptHashID) {
             int found = 0;
             int j;
-            for (j = 0; j < self->pairCount; j++) {
-                if (id == self->pairs[j].a && owner == self->pairs[j].b) {
+            for (j = 0; j < mNumAbortWorldScripts; j++) {
+                if (id == mAbortWorldScripts[j].hashID && owner == mAbortWorldScripts[j].worldSectionID) {
                     found = 1;
                     break;
                 }
             }
             if (!found) {
-                self->pairs[self->pairCount].a = id;
-                self->pairs[self->pairCount].b = owner;
-                self->pairCount++;
+                mAbortWorldScripts[mNumAbortWorldScripts].hashID = id;
+                mAbortWorldScripts[mNumAbortWorldScripts].worldSectionID = owner;
+                mNumAbortWorldScripts++;
             }
         }
     }
@@ -5669,21 +5599,21 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
         int id = audioEvent->id;
         if (id != tSpeechEvent::kSpeechEventID_None) {
             if (id == tSpeechEvent::kSpeechEventID_StopOnSpeechEnd) {
-                self->mCheckForStopOnSpeechEnd = 1;
+                mCheckForStopOnSpeechEnd = 1;
             } else {
                 cSSXAudio_PlayScriptSpeechEvent(snd, id);
-                self->mHasTriggeredSpeechEvents = 1;
+                mHasTriggeredSpeechEvents = 1;
             }
         }
     }
     if (flags & 2) {
         for (i = 0; i < 4; i++) {
-            if (self->sounds[i].id >= 0) {
-                self->sounds[i].count = 1;
+            if (mSounds[i].soundHandle >= 0) {
+                mSounds[i].endSound = 1;
             }
         }
         for (sSfxEnt_08E8* soundEntry = ((sSfxEnt_08E8*)info.pSoundList); soundEntry != 0; soundEntry = soundEntry->next) {
-            self->sounds[soundEntry->slot].count = 0;
+            mSounds[soundEntry->slot].endSound = 0;
         }
     }
     if (flags & 1) {
@@ -5692,60 +5622,65 @@ extern "C" void cScriptObjEvent_OnInSeqKeyEvent(sSeEngine_08E8* self, cScriptPla
                 break;
             int slot = soundEntry->slot;
             int play = 1;
-            if (self->sounds[slot].id >= 0) {
+            if (mSounds[slot].soundHandle >= 0) {
                 play = 0;
-                if (self->sounds[slot].target != soundEntry->id) {
-                    snd->BANKMONITOR_StopHandle(self->sounds[slot].id, 1, 0.0f);
+                if (mSounds[slot].soundID != soundEntry->id) {
+                    snd->BANKMONITOR_StopHandle(mSounds[slot].soundHandle, 1, 0.0f);
                     play = 1;
                 }
             }
             if (play) {
                 int gameSoundIndex, type;
-                cScriptObjEvent_ScriptSoundIDToGameSoundInfo(self, soundEntry->id, &gameSoundIndex, &type);
+                ScriptSoundIDToGameSoundInfo(soundEntry->id, &gameSoundIndex, &type);
                 int tp = type;
                 int ar = gameSoundIndex;
-                sWtTrack_08E8* pushSystem = (*(sWtTrack_08E8**)snd);
-                sWtSub_08E8* sb = &pushSystem->sub;
-                pushSystem->sub.cur++;
-                sb->ents[pushSystem->sub.cur] = sb->cfg;
-                pushSystem->sub.arr24[pushSystem->sub.cur] = 0;
-                sb->p34[pushSystem->sub.cur] = 0;
-                sb->p38[pushSystem->sub.cur] = sb->ents[pushSystem->sub.cur].b0;
-                sb->p3C[pushSystem->sub.cur] = 0;
-                memset((char*)sb + pushSystem->sub.cur * 8 + 0x40, 0, 8);
-                sb->p60[pushSystem->sub.cur] = 0;
-                sb->p64[pushSystem->sub.cur] = 0;
-                sb->p68[pushSystem->sub.cur] = 0;
-                sb->p6C[pushSystem->sub.cur] = 0;
-                sb->p70[pushSystem->sub.cur].f4 = 0;
-                sb->p70[pushSystem->sub.cur].f0 = 100;
-                sb->p70[pushSystem->sub.cur].f8 = 90;
-                sb->p70[pushSystem->sub.cur].fC = 50;
-                sb->p74[pushSystem->sub.cur] = 0;
-                sb->p80[pushSystem->sub.cur] = 0;
-                sb->p84[pushSystem->sub.cur] = 0;
-                sb->p78[pushSystem->sub.cur] = 0x7F;
-                sb->p7C[pushSystem->sub.cur] = 1;
-                snd->mBank[(*(sWtTrack_08E8**)snd)->sub.cur] = tp;
-                snd->mPatch[(*(sWtTrack_08E8**)snd)->sub.cur] = ar;
+                // The inlined cBankSys::SFX_Begin(tp, ar): push a play-option level with the defaults.
+                cBankSys& bankSys = *snd;
+                cBankManager& pushManager = bankSys;
+                cBankMonitor& pushOpts = pushManager;
+                pushManager.mInst++;
+                pushOpts.mCurrent[pushManager.mInst] = pushManager.mDefault;
+                pushManager.mPosition[pushManager.mInst] = 0;
+                pushOpts.mPosStatic[pushManager.mInst] = 0;
+                pushOpts.mBaseVol[pushManager.mInst] = pushOpts.mCurrent[pushManager.mInst].vol;
+                pushOpts.mVolControl[pushManager.mInst] = 0;
+                pushOpts.mCallback[pushManager.mInst] = 0;
+                pushOpts.mPtr[pushManager.mInst] = 0;
+                pushOpts.mViewport[pushManager.mInst] = 0;
+                pushOpts.mVanish[pushManager.mInst] = 0;
+                pushOpts.mRadius[pushManager.mInst] = 0;
+                pushOpts.mDelay[pushManager.mInst].mCount = 0;
+                pushOpts.mDelay[pushManager.mInst].mTime = 100;
+                pushOpts.mDelay[pushManager.mInst].mFeedback = 90;
+                pushOpts.mDelay[pushManager.mInst].mLevel = 50;
+                pushOpts.mExternalVol[pushManager.mInst] = 0;
+                pushOpts.mTwoPlayerPan[pushManager.mInst] = 0;
+                pushOpts.mTwoPlayerSide[pushManager.mInst] = 0;
+                pushOpts.mMapToMaxVol[pushManager.mInst] = 0x7F;
+                pushOpts.mCloseOnEnd[pushManager.mInst] = 1;
+                snd->mBank[snd->cBankSys::mInst] = tp;
+                snd->mPatch[snd->cBankSys::mInst] = ar;
                 {
-                    sWtTrack_08E8* volumeSystem = *(*(sWtTrack_08E8***)((char*)snd + 0x118));
-                    sWtSub_08E8* s2 = &volumeSystem->sub;
-                    s2->p38[volumeSystem->sub.cur] = *soundEntry->vol;
-                    s2->ents[volumeSystem->sub.cur].b0 = MAX_08E8(MIN_08E8(s2->p38[s2->cur], 0x7F), 0);
+                    // OPTS_Vol through cSSXAudio's cStreamSys (the same shared cBankManager).
+                    cStreamSys& volumeStream = *snd;
+                    cBankManager& volManager = volumeStream;
+                    cBankMonitor& volOpts = volManager;
+                    volOpts.mBaseVol[volManager.mInst] = *soundEntry->vol;
+                    volOpts.mCurrent[volManager.mInst].vol =
+                        MAX_08E8(MIN_08E8(volOpts.mBaseVol[volOpts.mInst], 0x7F), 0);
                 }
                 {
-                    sWtTrack_08E8** pt = (*(sWtTrack_08E8***)((char*)snd + 0x118));
-                    int volumeSetting = cSSXAudio_GetCurrAppliedVolumePtr(snd, 4, 0);
-                    (*pt)->sub.p3C[(*pt)->sub.cur] = volumeSetting;
+                    cStreamSys& controlStream = *snd;
+                    float* volumeSetting = snd->GetCurrAppliedVolumePtr(4, 0);
+                    controlStream.mVolControl[controlStream.mInst] = volumeSetting;
                 }
                 {
-                    sWtTrack_08E8* resetSystem = *(*(sWtTrack_08E8***)((char*)snd + 0x118));
-                    resetSystem->sub.p64[resetSystem->sub.cur] = 0;
+                    cStreamSys& viewportStream = *snd;
+                    viewportStream.mViewport[viewportStream.mInst] = 0;
                 }
-                self->sounds[slot].id = cBankSys_SFX_End(snd);
-                self->sounds[slot].target = soundEntry->id;
-                self->sounds[slot].count = 0;
+                mSounds[slot].soundHandle = snd->SFX_End();
+                mSounds[slot].soundID = soundEntry->id;
+                mSounds[slot].endSound = 0;
             }
         }
     }

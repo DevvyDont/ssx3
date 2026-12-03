@@ -1960,6 +1960,7 @@ struct sSnd4170Sys {
     sSnd4170Mgr** p118;      // 0x118
 };
 
+#if RETAIL_VTABLES
 static inline int snd4170Add(void* vself, void* obj, int a, int b, int c, int flag)
 {
     sSnd4170Sys* self = (sSnd4170Sys*)vself;
@@ -2009,6 +2010,51 @@ static inline int snd4170Add(void* vself, void* obj, int a, int b, int c, int fl
     }
     return cBankSys_SFX_End((cBankSys*)self);
 }
+#else
+// The host form: the inlined SFX_Begin through cSSXAudio's cBankSys, then the play-option setters through its
+// cStreamSys (both reach the one shared cBankManager).
+static inline int snd4170Add(cSSXAudio* self, cRider* rider, int bankNum, int patchNum, int volume, int twoPlayer)
+{
+    cBankSys& bankSys = *self;
+    cBankManager& m = bankSys;
+    cBankMonitor& s = m;
+    m.mInst++;
+    s.mCurrent[m.mInst] = m.mDefault;
+    m.mPosition[m.mInst] = 0;
+    s.mPosStatic[m.mInst] = 0;
+    s.mBaseVol[m.mInst] = s.mCurrent[m.mInst].vol;
+    s.mVolControl[m.mInst] = 0;
+    s.mCallback[m.mInst] = 0;
+    s.mPtr[m.mInst] = 0;
+    s.mViewport[m.mInst] = 0;
+    s.mVanish[m.mInst] = 0;
+    s.mRadius[m.mInst] = 0;
+    s.mDelay[m.mInst].mCount = 0;
+    s.mDelay[m.mInst].mTime = 100;
+    s.mDelay[m.mInst].mFeedback = 90;
+    s.mDelay[m.mInst].mLevel = 50;
+    s.mExternalVol[m.mInst] = 0;
+    s.mTwoPlayerPan[m.mInst] = 0;
+    s.mTwoPlayerSide[m.mInst] = 0;
+    s.mMapToMaxVol[m.mInst] = 0x7F;
+    s.mCloseOnEnd[m.mInst] = 1;
+    self->mBank[self->cBankSys::mInst] = bankNum;
+    self->mPatch[self->cBankSys::mInst] = patchNum;
+    cStreamSys& streamSys = *self;
+    cBankManager& opts = streamSys;
+    opts.mBaseVol[opts.mInst] = volume;
+    int baseVol = opts.mBaseVol[opts.mInst];
+    opts.mCurrent[opts.mInst].vol = baseVol < 0 ? 0 : (baseVol < 0x7F ? baseVol : 0x7F);
+    opts.mVolControl[opts.mInst] = self->GetCurrAppliedVolumePtr(6, 0);
+    opts.mPosition[opts.mInst] = &rider->mPosition;
+    opts.mViewport[opts.mInst] = cSSXAudio_GetClosestCamera1(self, rider);
+    if (twoPlayer) {
+        opts.mTwoPlayerPan[opts.mInst] = 1;
+        opts.mTwoPlayerSide[opts.mInst] = rider->mViewIndex;
+    }
+    return self->SFX_End();
+}
+#endif /* RETAIL_VTABLES */
 
 static inline int clampVol_4170(int v, int lo, int hi)
 {

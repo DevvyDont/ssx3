@@ -673,9 +673,15 @@ extern "C" void cDangerMan_Update(cDangerMan* self)
 {
     if (((sNode_13A8*)self->mpActiveList)) {
         int zoneCheckAIIndex = self->mRiderIndexDangerZoneCheck;
+#if RETAIL_VTABLES
         if (!(zoneCheckAIIndex < ((sRiders_13A8*)self->mpAI)->getNumRiders()))
             zoneCheckAIIndex = 0;
         cRider* pRider = ((sRiders_13A8*)self->mpAI)->getRider(zoneCheckAIIndex);
+#else
+        if (!(zoneCheckAIIndex < self->mpAI->NumberOfRidersAllocated))
+            zoneCheckAIIndex = 0;
+        cRider* pRider = self->mpAI->Riders[zoneCheckAIIndex];
+#endif /* RETAIL_VTABLES */
         char* sub = (char*)&VPTR_AT(pRider, sizeof(cRiderState));
         tRiderDangerTrack* pCurrentRiderTrack = &((&self->mRiderDangerTrack[0]))[zoneCheckAIIndex];
         sNode_13A8* pCurrDangerZone = ((sNode_13A8*)self->mpActiveList);
@@ -746,7 +752,11 @@ extern "C" void cDangerMan_Update(cDangerMan* self)
             }
         }
     }
+#if RETAIL_VTABLES
     for (int i = 0; i < ((sRiders_13A8*)self->mpAI)->count; i++) {
+#else
+    for (int i = 0; i < self->mpAI->NumberOfRidersAllocated; i++) {
+#endif /* RETAIL_VTABLES */
     }
 }
 #endif

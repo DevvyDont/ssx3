@@ -1863,7 +1863,7 @@ void cFEStateNetMessenger::rebuildNameList()
         }
     }
     if (((void*)self->mpScreen) != 0) {
-        cUIMenu* list = (cUIMenu*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_playerMenu));
+        cUIMenu* list = static_cast<cUIMenu*>(self->mpScreen->getObjectByHashName(GetHashValue32(str_playerMenu)));
         int n = self->mNames.mpFinish - self->mNames.mpStart;
         if (list->mScrollItemNum != n) {
             cUIMenu_setScrollableMenu(list, n);
@@ -2257,8 +2257,8 @@ void cFEStateNetMessenger::redrawList()
         row++;
         first++;
     }
-    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(((void*)self->mpScreen), GetHashValue32(str_playerMenu));
-    if (((cUIText*)menu) != 0) {
+    cUIMenu* menu = static_cast<cUIMenu*>(self->mpScreen->getObjectByHashName(GetHashValue32(str_playerMenu)));
+    if (menu != 0) {
         if (menu->mScrollItemNum != Size_001A6978(self)) {
             cUIMenu_setScrollableMenu(menu, Size_001A6978(self));
             if (Size_001A6978(self) == 0) {
@@ -2840,8 +2840,8 @@ void cFEStateReadMessagePopup::onCreateScreen()
     if (screen != 0) {
         cUIScreen_playFrame(screen, 0, 0);
     }
-    cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen,
-            GetHashValue32(str_AgreementSlider));
+    cUIScrollBar* scrollBar = static_cast<cUIScrollBar*>(mpScreen->getObjectByHashName(
+            GetHashValue32(str_AgreementSlider)));
     scrollBar->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
     void* upArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow));
     void* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow));
@@ -2850,8 +2850,8 @@ void cFEStateReadMessagePopup::onCreateScreen()
     *(void**)(float*)&scrollBar->mpDownArrow = downArrow;
     *(void**)(float*)&scrollBar->mpHideOnEmpty = sliderOutline;
     scrollBar->meHideState = 2;
-    cUITextScroll* textScroll = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen,
-            GetHashValue32(str_textScrollChat));
+    cUITextScroll* textScroll = static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(
+            GetHashValue32(str_textScrollChat)));
     if (((char*)textScroll) != 0) {
         textScroll->mAttrTextScroll.mMode = 1;
         cUITextScroll_setInputMap(textScroll, 1);
@@ -3258,8 +3258,9 @@ void cFEStateReadMessagePopup::redrawConversation()
         cUIText_setUnicodeString(text, buf);
         text->setVisible(1);
     }
-    cUITextScroll* list = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_textScrollChat));
-    if (((cUIText*)list) == 0) {
+    cUITextScroll* list = static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(
+            GetHashValue32(str_textScrollChat)));
+    if (list == 0) {
         return;
     }
     unsigned short count = list->mLineSize;
@@ -7998,8 +7999,8 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 1);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 0);
         item->setVisible(1);
-        ((cUIListBox*)item)->setUseStaticColour(1);
-        mpLBRankedGame = (cUIListBox*)item;
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        mpLBRankedGame = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, str_ListBoxCPURiders)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNHUDNone), 0);
         cUIListBox_addEntryByAsciiString(item, str_1_c, 1);
@@ -8007,27 +8008,27 @@ void cFEStateChallengePopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByAsciiString(item, str_3, 3);
         cUIListBox_addEntryByAsciiString(item, str_4, 4);
         item->setVisible(1);
-        ((cUIListBox*)item)->setUseStaticColour(1);
-        mpLBCPURiders = (cUIListBox*)item;
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        mpLBCPURiders = static_cast<cUIListBox*>(pWidget);
         cUIListBox_setCurrentEntryByIndex(item, cFEStateChallengePopup_raceSetup_E128[4]);
     } else if (IsHash1AE128(item->mHashName, str_ListBoxPowerUps)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 1);
         item->setVisible(1);
-        ((cUIListBox*)item)->setUseStaticColour(1);
-        mpLBPowerUps = (cUIListBox*)item;
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        mpLBPowerUps = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, str_ListBoxMultipliers)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 1);
         item->setVisible(1);
-        ((cUIListBox*)item)->setUseStaticColour(1);
-        mpLBMultipliers = (cUIListBox*)item;
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        mpLBMultipliers = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, str_ListBoxPointicons)) {
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNYes), 0);
         cUIListBox_addEntryByStringID(item, GetHashValue32(str_kT_CMNNo), 1);
         item->setVisible(1);
-        ((cUIListBox*)item)->setUseStaticColour(1);
-        mpLBPointIcons = (cUIListBox*)item;
+        static_cast<cUIListBox*>(pWidget)->setUseStaticColour(1);
+        mpLBPointIcons = static_cast<cUIListBox*>(pWidget);
     } else if (IsHash1AE128(item->mHashName, str_MenuChallenge)) {
         item->mAttr.mWrap = true;
     }
@@ -9655,8 +9656,8 @@ void cFEStateChallengeReceivedPopup::setAccepted()
         if (widget != 0) {
             widget->setFocus(1);
         }
-        cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_MenuChallenge));
-        if (((cUIText*)menu) != 0) {
+        cUIMenu* menu = static_cast<cUIMenu*>(mpScreen->getObjectByHashName(GetHashValue32(str_MenuChallenge)));
+        if (menu != 0) {
             cUIMenu_setSelectedByIndex(menu, 1);
         }
         widget = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_staticTextSetchallenge));
@@ -9912,7 +9913,7 @@ static inline int IsHash_001B10F8(int id, char* name) { return id == GetHashValu
 void cFEStateOnlineCharacterSelect::onWidgetCreate(cUIThing* pWidget)
 {
     cUIText* text = (cUIText*)pWidget;
-    cUIListBox* box = (cUIListBox*)text;
+    cUIListBox* box = static_cast<cUIListBox*>(pWidget);
     if (IsHash_001B10F8(text->mHashName, str_LBChallengerSelect)) {
         text->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
         int i;
@@ -10451,7 +10452,7 @@ void cFEStateOnlineCharacterSelect::setRiderStatsPanel(int index, int opponentSi
         name1[0] = '0' + i;
         cUIThing* valueText = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name1));
         name2[0] = '0' + i;
-        cUIProgress* attrBar = (cUIProgress*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(name2));
+        cUIProgress* attrBar = static_cast<cUIProgress*>(mpScreen->getObjectByHashName(GetHashValue32(name2)));
         if (valueText != 0 && ((void*)attrBar) != 0) {
             int attrValue = stats[i];
             int displayValue = attrValue / 5;
@@ -10767,7 +10768,7 @@ void cFEStateChatRoom::refreshPlayerList(int reselect)
     }
     int n = LobbyMan_getNumUsers(LobbyMan_mLobbyMan);
     highlightRow(-1, 0);
-    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_PlayerListMenu));
+    cUIMenu* menu = static_cast<cUIMenu*>(mpScreen->getObjectByHashName(GetHashValue32(str_PlayerListMenu)));
     if (menu->mScrollItemNum != n) {
         cUIMenu_setScrollableMenu(menu, n);
     }
@@ -15677,7 +15678,7 @@ void cFEStateCreateStep1::onWidgetCreate(cUIThing* pWidget)
             text->setStatic(1);
         }
     } else if (IsHash1B8AA0(text->mHashName, str_LBInformYesNo) || IsHash1B8AA0(text->mHashName, str_LBShareInfoYesNo)) {
-        this->fillYesNoListBox((cUIListBox*)text, 1);
+        this->fillYesNoListBox(static_cast<cUIListBox*>(pWidget), 1);
     } else if (IsHash1B8AA0(text->mHashName, str_StaticContinue)) {
         if (mbEditAccount != 0) {
             text->setUseStaticColour(1);
@@ -19654,6 +19655,7 @@ struct sState_BDCA0 {
 // Byte-identical and behaves like the plain form; replace it when an honest spelling matches.
 extern "C" int cFEStateLobbyMenu_onWidgetPair(cFEStateLobbyMenu* self_, int id, int msg)
 {
+#if RETAIL_VTABLES
     sState_BDCA0* self = (sState_BDCA0*)self_;
     do {
         if (msg != 1) {
@@ -19671,6 +19673,11 @@ extern "C" int cFEStateLobbyMenu_onWidgetPair(cFEStateLobbyMenu* self_, int id, 
         }
     } while (0);
     return 257;
+#else
+    // Every path answers 0x101; the PS2 side's only other effect is the dead read of the matching channel list's
+    // mNumEntries (mpChannelPair[i] == id selects mpChannelList[i]).
+    return 257;
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -20226,7 +20233,7 @@ void cFEStateNetCreateRoomPopup::onWidgetCreate(cUIThing* pWidget)
         cUIListBox_addEntryByStringID(text, GetHashValue32(str_kT_POPUP232Elite), 0);
         cUIListBox_addEntryByStringID(text, GetHashValue32(str_kT_POPUP232Voice), 3);
         cBXString_operatorE1(&mszChannelName, cFEStateLobbyMenu_beginnerChannelName);
-        mpLBChannelName = (cUIListBox*)text;
+        mpLBChannelName = static_cast<cUIListBox*>(pWidget);
     } else if (id == GetHashValue32(str_EnterRoomName)) {
         text->setAsciiString(str_empty_d);
         mpTextRoomName = text;
@@ -20778,7 +20785,7 @@ void cFEStateLogin::onAccountMemPopupEvent(cUIState* popup, int kind)
                 onWidgetCreate(widget);
             }
         }
-        cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu0000));
+        cUIMenu* menu = static_cast<cUIMenu*>(mpScreen->getObjectByHashName(GetHashValue32(str_Menu0000)));
         if (((void*)menu)) {
             cUIThing* item = menu->mpSelected;
             if (item && item->mAttr.isStatic()) {
@@ -21622,7 +21629,7 @@ void cFEStateOnlineAgreement::onCreateScreen()
         cUIScreen_playFrame(screen, 0, 0);
         this->buildTOSLines();
     }
-    cUIMenu* menu = (cUIMenu*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgreementMenu));
+    cUIMenu* menu = static_cast<cUIMenu*>(mpScreen->getObjectByHashName(GetHashValue32(str_AgreementMenu)));
     if (menu != 0) {
         menu->mAttrMenu.mDisableDirSound = 1;
     }
@@ -21772,7 +21779,8 @@ extern char str_AgTextScroll[];
 void cFEStateOnlineAgreement::onUpdate()
 {
     if (miNextTOSLine < miNumTOSLines && mpTOSLines != 0) {
-        cUITextScroll* text = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgTextScroll));
+        cUITextScroll* text = static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(
+                GetHashValue32(str_AgTextScroll)));
         if (text != 0) {
             cUITextScroll_addUnicodeStringByID(text, mpTOSLines[(miNextTOSLine)++]);
         }
@@ -21828,8 +21836,8 @@ extern char str_bot_arrow[];
 bool cFEStateOnlineAgreement::onGainTransition(int)
 {
     publishPresence();
-    cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen,
-            GetHashValue32(str_AgreementSlider));
+    cUIScrollBar* scrollBar = static_cast<cUIScrollBar*>(mpScreen->getObjectByHashName(
+            GetHashValue32(str_AgreementSlider)));
     cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow));
     cUIText* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow));
     cUIText* sliderOutline = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_slideroutline2));
@@ -21851,7 +21859,7 @@ bool cFEStateOnlineAgreement::onGainTransition(int)
         strcpy(scrollBar->mszDownAnimation, str_bot_arrow);
     }
     scrollBar->mpHideOnEmpty = (cUIThing*)sliderOutline;
-    cUITextScroll* x = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_AgTextScroll));
+    cUITextScroll* x = static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(GetHashValue32(str_AgTextScroll)));
     x->mpScrollBar = (cUIThing*)scrollBar;
     cUITextScroll_setInputMap(x, 1);
     x->setFocus(1);
@@ -23647,9 +23655,9 @@ void cFEStateStats::fillResultRows()
     int secondStat;
     if (mpScreen != 0) {
         int n = LobbyMan_getNumRankRows(LobbyMan_mLobbyMan);
-        cUIText* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ResultsMenu));
-        if (((char*)obj) != 0) {
-            if (((cUIMenu*)obj)->mScrollItemNum != n) {
+        cUIMenu* obj = static_cast<cUIMenu*>(mpScreen->getObjectByHashName(GetHashValue32(str_ResultsMenu)));
+        if (obj != 0) {
+            if (obj->mScrollItemNum != n) {
                 cUIMenu_setScrollableMenu(obj, n);
                 if (n == 0) {
                     cUIMenu_setScrollableMenu(obj, 1);
@@ -24728,7 +24736,8 @@ extern char str_bot_arrow[];
 bool cFEStateNetNews::onGainTransition(int on)
 {
     if (on) {
-        cUIScrollBar* scrollBar = (cUIScrollBar*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_NewsSlider));
+        cUIScrollBar* scrollBar = static_cast<cUIScrollBar*>(mpScreen->getObjectByHashName(
+                GetHashValue32(str_NewsSlider)));
         cUIText* uiText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatUpArrow));
         cUIText* downArrow = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_ChatDownArrow));
         cUIText* hideOnEmpty = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_slideroutline2));
@@ -24746,7 +24755,7 @@ bool cFEStateNetNews::onGainTransition(int on)
         }
         scrollBar->mpHideOnEmpty = (cUIThing*)hideOnEmpty;
         cUITextScroll* textScroll =
-                (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll_News));
+                static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(GetHashValue32(str_TextScroll_News)));
         textScroll->mpScrollBar = scrollBar;
         textScroll->setFocus(1);
         if (scrollBar) {
@@ -24866,7 +24875,8 @@ extern char str_TextScroll_News[];
 int cFEStateNetNews::onNetEvent(int msg, void* data)
 {
     if (msg == kNetEvent_News) {
-        cUITextScroll* text = (cUITextScroll*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_TextScroll_News));
+        cUITextScroll* text = static_cast<cUITextScroll*>(mpScreen->getObjectByHashName(
+                GetHashValue32(str_TextScroll_News)));
         if (text != 0) {
             cBXString newsStr(((online_NewsEvent*)data)->mText);
             int pos;

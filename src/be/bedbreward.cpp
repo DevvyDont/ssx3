@@ -1812,14 +1812,13 @@ int cBEScoreInterface::isNewTrackHighScore()
 INCLUDE_ASM("be/bedbreward", cBEScoreInterface_GetRiderNewTrackHighScoreIndex);
 #ifdef SKIP_ASM
 /**
- * Returns the new track high-score index of profile @p profileIndex: the word at +0x18 + @p profileIndex * 4.
+ * Returns the new track high-score index of profile @p profileIndex (mNewTrackHighScoreIndex).
  *
- * @param scoreInterface  the score interface
  * @param profileIndex  the profile, 0 or 1
  * @return the high-score table index, or -1 when the profile set none
  */
-extern "C" int cBEScoreInterface_GetRiderNewTrackHighScoreIndex(int scoreInterface, int profileIndex) {
-    return (*(int *)(((char*)(scoreInterface) + (profileIndex << 2)) + (0x18)));
+int cBEScoreInterface::GetRiderNewTrackHighScoreIndex(int profileIndex) {
+    return mNewTrackHighScoreIndex[profileIndex];
 }
 #endif
 //100%

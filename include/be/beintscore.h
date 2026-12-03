@@ -100,6 +100,7 @@ struct cBEScoreInterface : public cBEInterface {
     cBEScoreInterface() __asm__("cBEScoreInterface_cBEScoreInterface");
     int isNewPersonalHighScore() __asm__("cBEScoreInterface_isNewPersonalHighScore");
     int isNewTrackHighScore() __asm__("cBEScoreInterface_isNewTrackHighScore");
+    int GetRiderNewTrackHighScoreIndex(int profileIndex) __asm__("cBEScoreInterface_GetRiderNewTrackHighScoreIndex");
     int convertRankToMedal(int rank) __asm__("cBEScoreInterface_convertRankToMedal");
     void processEventRiderStats(int rider, tRiderStats* stats, unsigned int score)
         __asm__("cBEScoreInterface_processEventRiderStats");
