@@ -45,7 +45,7 @@ struct cBESaveInterface : public cBEInterface {
     void* generateSaveProfile(int idx) __asm__("cBESaveInterface_generateSaveProfile");
     bool loadSaveGame(char* buf) __asm__("cBESaveInterface_loadSaveGame");
     bool loadSaveProfile(char* buf, int idx) __asm__("cBESaveInterface_loadSaveProfile");
-    int getSaveGameSize() __asm__("cBESaveInterface_getSaveGameSize__FPv");
+    static int getSaveGameSize() __asm__("cBESaveInterface_getSaveGameSize__FPv");
     virtual void submit() __asm__("cBESaveInterface_submit__FPv");
     virtual void discard() __asm__("cBESaveInterface_discard__FPv");
 };

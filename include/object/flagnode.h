@@ -45,7 +45,7 @@ struct cFlagNode : public cInstanceNode {
     cFlagNode(int bucket, cBxReplayFrame* stream) __asm__("cFlagNode_cFlagNode");
     virtual ~cFlagNode();   // g++'s own symbol _$_9cFlagNode (the retail label renamed)
     virtual void render() __asm__("cFlagNode_render__FPv");
-    virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cFlagNode_writeToReplayFrame__FPv");
+    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cFlagNode_writeToReplayFrame__FPv");
 };
 
 CHECK_SIZE(cFlagNode, 0x1C);

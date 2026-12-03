@@ -1511,10 +1511,6 @@ INCLUDE_ASM("object/movenode", cMoveNode_writeToReplayFrame);
 extern "C" void cInstanceNode_writeToReplayFrame(void* self, void* stream);
 extern "C" void tModifierBlock_writeToReplayFrame(void* block, void* stream);
 
-// PORT: the unit declares cMoveNode_writeToReplayFrame as `void* (void*)` for its callers; the body writes
-// to the stream in a1, so the 2-arg body is bound by asm label.
-void cMoveNode_writeToReplayFrame_2(void* self, cBxReplayFrame* stream) __asm__("cMoveNode_writeToReplayFrame");
-
 /**
  * Writes a moving node to a replay frame: the instance-node part, debounce, fade, transfer flag and its
  * modifiers.
@@ -1693,17 +1689,17 @@ cObjectNode::cObjectNode(int bucket, cBxReplayFrame* stream) : cMoveNode(bucket,
 }
 #endif
 
-extern "C" void* cMoveNode_writeToReplayFrame(void* self);
-
 //99.29%
 INCLUDE_ASM("object/movenode", cObjectNode_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Writes an object node to a replay frame by forwarding to cMoveNode_writeToReplayFrame.
+ * Writes an object node to a replay frame by forwarding to cMoveNode::writeToReplayFrame.
+ *
+ * @param stream  the replay frame stream
  */
-void cObjectNode::writeToReplayFrame(cBxReplayFrame*)
+void cObjectNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cMoveNode_writeToReplayFrame(this);
+    cMoveNode::writeToReplayFrame(stream);
 }
 #endif
 
@@ -2275,10 +2271,12 @@ INCLUDE_ASM("object/movenode", cParticleNode_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
  * Writes the particle node to the replay frame using the cMoveNode implementation.
+ *
+ * @param stream  the replay frame stream
  */
-void cParticleNode::writeToReplayFrame(cBxReplayFrame*)
+void cParticleNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cMoveNode_writeToReplayFrame(this);
+    cMoveNode::writeToReplayFrame(stream);
 }
 #endif
 

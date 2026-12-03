@@ -979,7 +979,6 @@ void cBECharProfileDB::setBoltBought(int id, int on)
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_setBoltVisible);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_1C90() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
 
@@ -1079,7 +1078,6 @@ bool cBECharProfileDB::setBoltVisible(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_applyBoltRules);
 #ifdef SKIP_ASM
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_1EF0() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" bool cBECharProfileDB_setBoltVisible(cBECharProfileDB* self, int id, int on);
 
@@ -1161,7 +1159,7 @@ bool cBECharProfileDB::applyBoltRules(int id, int on)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_reapplyBoltRules);
 #ifdef SKIP_ASM
-void* cBEBoltInterface_getBoltDB(void* self) __asm__("cBEBoltInterface_getBoltDB__FPv");
+void* cBEBoltInterface_getBoltDB() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" bool cBECharProfileDB_applyBoltRules(cBECharProfileDB* self, int id, int on);
 
 
@@ -1182,7 +1180,7 @@ static inline tBEProfileBolt* getItem_001520E8(cBECharProfileDB* self, int id)
  */
 bool cBECharProfileDB::reapplyBoltRules(int* changed)
 {
-    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB(this);
+    cBEBoltDB* db = (cBEBoltDB*)cBEBoltInterface_getBoltDB();
     int n = db->getNumCharBolts(mCharacterID);
     tBEBoltDef* def = db->getCharBolts(mCharacterID);
     *changed = 0;
@@ -1205,7 +1203,6 @@ bool cBECharProfileDB::reapplyBoltRules(int* changed)
 //100%
 INCLUDE_ASM("be/beintecon", cBECharProfileDB_showDefaultBolts);
 #ifdef SKIP_ASM
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" bool cBECharProfileDB_setBoltVisible(cBECharProfileDB* self, int id, int on);
 

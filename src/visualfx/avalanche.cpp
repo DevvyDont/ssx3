@@ -1915,7 +1915,7 @@ extern int cAvalanche_m_resolved;
 /**
  * Deletes all avalanches and nodes and frees the loaded avalanche data.
  *
- * Also clears the node table and its count and the resolved flag. self is unused (On Tour: a static method).
+ * Also clears the node table and its count and the resolved flag. A static method (as in On Tour).
  */
 void cAvalanche::reset()
 {
@@ -2114,7 +2114,7 @@ extern int cAvalanche_m_badCookie;
  */
 extern "C" void cAvalanche_resolve(void* data)
 {
-    ((cAvalanche*)data)->reset();
+    cAvalanche::reset();
     if (cAvalanche_m_filedata != 0 && cAvalanche_m_fileDataDeleteable != 0) {
         cMemMan_free(cAvalanche_m_filedata);
     }

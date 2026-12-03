@@ -415,19 +415,17 @@ void cDeadFadeNode::render()
 }
 #endif
 
-extern "C" void* cInstanceNode_writeToReplayFrame(void* self);
-
 //100%
 INCLUDE_ASM("object/deadfadenode", cDeadFadeNode_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Writes the dead-fade node's replay data using the base cInstanceNode_writeToReplayFrame().
+ * Writes the dead-fade node's replay data using the base cInstanceNode::writeToReplayFrame().
  *
- * The replay stream is not passed on explicitly; it reaches the base function unchanged in its register.
+ * @param stream  the replay frame stream
  */
-void cDeadFadeNode::writeToReplayFrame(cBxReplayFrame*)
+void cDeadFadeNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this);
+    cInstanceNode::writeToReplayFrame(stream);
 }
 #endif
 
@@ -475,13 +473,15 @@ cHideNode::cHideNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(bucket,
 INCLUDE_ASM("object/deadfadenode", cHideNode_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Writes the node to a replay frame by forwarding to cInstanceNode_writeToReplayFrame.
+ * Writes the node to a replay frame by forwarding to cInstanceNode::writeToReplayFrame.
  *
  * It fills the writeToReplayFrame slot (word 25) of the hide node vtable cHideNode_vtbl.
+ *
+ * @param stream  the replay frame stream
  */
-void cHideNode::writeToReplayFrame(cBxReplayFrame*)
+void cHideNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this);
+    cInstanceNode::writeToReplayFrame(stream);
 }
 #endif
 
@@ -529,13 +529,15 @@ cRestoreNode::cRestoreNode(int bucket, cBxReplayFrame* stream) : cInstanceNode(b
 INCLUDE_ASM("object/deadfadenode", cRestoreNode_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Writes the node to a replay frame by forwarding to cInstanceNode_writeToReplayFrame.
+ * Writes the node to a replay frame by forwarding to cInstanceNode::writeToReplayFrame.
  *
  * It fills the writeToReplayFrame slot (word 25) of the restore node vtable cRestoreNode_vtbl.
+ *
+ * @param stream  the replay frame stream
  */
-void cRestoreNode::writeToReplayFrame(cBxReplayFrame*)
+void cRestoreNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this);
+    cInstanceNode::writeToReplayFrame(stream);
 }
 #endif
 

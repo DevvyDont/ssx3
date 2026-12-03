@@ -1732,21 +1732,22 @@ extern "C" int pathxSND_play(int idx, int holdTime, int fileName, unsigned int k
 //100%
 INCLUDE_ASM("sound/bankmonitor", pathxSND_releaseHold);
 #ifdef SKIP_ASM
-extern "C" void SNDSTRM_modifyhold(int requestHandle);
+extern "C" int SNDSTRM_modifyhold(int requestHandle, int holdTime);
 
 /**
- * Releases the newest queued request of a stream player slot (SNDSTRM_modifyhold on request 0's handle).
+ * Sets the hold of the newest queued request of a stream player slot (SNDSTRM_modifyhold on request 0's handle).
  *
- * Nothing for a bank player. Declared with one parameter, but the hold time passes through in the second argument
- * register (the Pathfinder library, PATHI_serviceVoices, calls it with (slot, 0), which starts playback).
+ * Nothing for a bank player. The Pathfinder library (PATHI_serviceVoices) calls it with (slot, 0), which starts
+ * playback.
  *
  * @param i  the player-slot index
+ * @param holdTime  the new hold (ms; 0 releases it)
  */
-extern "C" void pathxSND_releaseHold(int i)
+extern "C" void pathxSND_releaseHold(int i, int holdTime)
 {
     tPathPlayer* player = pathxSND_players[i];
     if (player->mIsBankPlayer == 0) {
-        SNDSTRM_modifyhold(player->mRequests[0].mHandle);
+        SNDSTRM_modifyhold(player->mRequests[0].mHandle, holdTime);
     }
 }
 #endif
@@ -3808,17 +3809,16 @@ int cSpeechSys::GetStreamId(int i)
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSpeechSys_ReleaseHoldCallback);
 #ifdef SKIP_ASM
-extern "C" void cStreamSys_STREAM_ReleaseHoldCallback(cStreamSys* streamSys);
-
 /**
- * Ends a speech monitor callback: calls cStreamSys_STREAM_ReleaseHoldCallback on the speech system's cStreamSys (the instance stays in a1).
+ * Ends a speech monitor callback: cStreamSys::STREAM_ReleaseHoldCallback on the speech system's cStreamSys. Called by
+ * cSpeechSys_ApplyVolumeCallback.
  *
- * Called as (cSpeechSys*, cMonitorInstance*) by cSpeechSys_ApplyVolumeCallback; returns cStreamSys_STREAM_ReleaseHoldCallback's value in v0.
- *
+ * @param msg  the monitor instance
+ * @return STREAM_ReleaseHoldCallback's result
  */
-void cSpeechSys::ReleaseHoldCallback()
+int cSpeechSys::ReleaseHoldCallback(cMonitorInstance* msg)
 {
-    cStreamSys_STREAM_ReleaseHoldCallback(static_cast<cStreamSys*>(this));
+    return static_cast<cStreamSys*>(this)->STREAM_ReleaseHoldCallback(msg);
 }
 #endif
 //100% - objdiff report; single-function view differs only in a relocation name
@@ -4535,35 +4535,36 @@ void cSongInstance::SendMusicEvent(int musicEvent, int force)
 }
 #endif
 
-extern "C" void PATH_setVolume(unsigned int);
+extern "C" int PATH_setVolume(unsigned int mask, int val);
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", cSongInstance_SetVolume);
 #ifdef SKIP_ASM
 /**
- * Calls PATH_setVolume for the main path stream (0x11000001), passing the caller's second argument through.
+ * Sets the volume of the main path stream (0x11000001) with PATH_setVolume. cMusicSys_SetVolume calls it with a
+ * volume such as 127.
  *
- * The C declaration has no parameters; cMusicSys_SetVolume reaches it with its value (the callers pass a volume such as 127)
- * still in the second argument register.
+ * @param volume  the volume (0..0x7F)
  */
-extern "C" void cSongInstance_SetVolume()
+void cSongInstance::SetVolume(int volume)
 {
-    PATH_setVolume(0x11000001U);
+    PATH_setVolume(0x11000001U, volume);
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", func_002B2140);
 #ifdef SKIP_ASM
-extern "C" void PATH_setVoicePosition(int);
+extern "C" int PATH_setVoicePosition(int mask, int value);
 
 /**
- * Calls PATH_setVoicePosition for the main path stream (0x11000001), passing the caller's second argument through.
+ * Sets the play position of the main path stream (0x11000001) with PATH_setVoicePosition. Called by func_002B3C60.
  *
- * The C declaration has no parameters; func_002B3C60 reaches it with its value still in the second argument register.
+ * @param song  the song instance (unused)
+ * @param position  the new position
  */
-extern "C" void func_002B2140(void) {
-    PATH_setVoicePosition(0x11000001);
+extern "C" void func_002B2140(cSongInstance* song, int position) {
+    PATH_setVoicePosition(0x11000001, position);
 }
 #endif
 

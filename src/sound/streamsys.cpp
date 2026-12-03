@@ -1738,8 +1738,7 @@ float cBankMonitorInstance::DistSq(float* posA, float* posB)
 //100%
 INCLUDE_ASM("sound/streamsys", ExpScale);
 #ifdef SKIP_ASM
-// PORT: the unit declares ExpScale as void*(int); the body takes (int, float, float).
-int ExpScale_impl(int vol, float dist, float range) __asm__("ExpScale");
+int ExpScale(int vol, float dist, float range) __asm__("ExpScale");
 
 /**
  * Attenuates a volume by distance with a squared fall-off.
@@ -1752,7 +1751,7 @@ int ExpScale_impl(int vol, float dist, float range) __asm__("ExpScale");
  * @param range  the distance at which the sound vanishes (On Tour Vanish)
  * @return the attenuated volume
  */
-int ExpScale_impl(int vol, float dist, float range)
+int ExpScale(int vol, float dist, float range)
 {
     dist = dist - 0.5f;
     if (dist < 0.0f) {
@@ -1767,22 +1766,20 @@ int ExpScale_impl(int vol, float dist, float range)
 }
 #endif
 
-extern "C" void* ExpScale(int);
-
 //99.29%
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_Dist2Vol__FPvi);
 #ifdef SKIP_ASM
 /**
  * Converts a distance to a volume for this instance (forwards to ExpScale).
  *
- * The C declaration shows only the volume; the distance and vanish range pass through in $f12/$f13.
- *
  * @param vol  the full volume (On Tour Vol)
+ * @param dist  the distance (On Tour Dist)
+ * @param range  the distance at which the sound vanishes (On Tour Vanish)
  * @return the attenuated volume
  */
-void* cBankMonitorInstance::Dist2Vol(int vol)
+int cBankMonitorInstance::Dist2Vol(int vol, float dist, float range)
 {
-    return ExpScale(vol);
+    return ExpScale(vol, dist, range);
 }
 #endif
 
@@ -2231,7 +2228,7 @@ extern "C" void cBankMonitorInstance_RestartSound_impl(void* vself, sSndPlayOpts
 INCLUDE_ASM("sound/streamsys", cBankMonitorInstance_CheckActive);
 #ifdef SKIP_ASM
 extern "C" void cBankMonitorInstance_StopSound(cBankMonitorInstance*);
-extern "C" void cBankMonitorInstance_RestartSound(void*);
+extern "C" void cBankMonitorInstance_RestartSound(void* self, cBankMonitor* monitor);
 
 /**
  * Starts or stops an instance's sound as it crosses its audible distance.
@@ -2240,7 +2237,7 @@ extern "C" void cBankMonitorInstance_RestartSound(void*);
  * (cBankMonitorInstance_StopSound, returns false); a silent one within it is restarted
  * (cBankMonitorInstance_RestartSound, returns true).
  *
- * @param monitor  the instance's bank monitor, which the caller passes (not read)
+ * @param monitor  the instance's bank monitor, whose play options RestartSound uses
  * @param radius  the current distance (On Tour Radius)
  * @return true while the sound should play
  */
@@ -2258,7 +2255,7 @@ bool cBankMonitorInstance::CheckActive(cBankMonitor* monitor, float radius)
         return true;
     }
     if (radius < th) {
-        cBankMonitorInstance_RestartSound(this);
+        cBankMonitorInstance_RestartSound(this, monitor);
         return true;
     }
     return false;
@@ -2276,8 +2273,6 @@ extern "C" int cBankMonitorInstance_DonePlaying(cBankMonitorInstance* self);
 extern "C" void cBankMonitorInstance_PosUpdate(cBankMonitorInstance* self, int pos, int a2);
 extern "C" void cBankMonitorInstance_PitchUpdate(cBankMonitorInstance* self, int a1);
 extern "C" void cBankMonitorInstance_VolUpdate(cBankMonitorInstance* self, int a1);
-// PORT: Dist2Vol is declared with fewer parameters elsewhere in the unit; the caller passes the extra registers.
-int cBankMonitorInstance_Dist2Vol_4(void* self, int vol, float dist, float range) __asm__("cBankMonitorInstance_Dist2Vol__FPvi");
 
 /**
  * Updates the 3D audio of an instance: Doppler pitch, position and distance volume.
@@ -2331,9 +2326,9 @@ void cBankMonitorInstance::Update3D(cBankMonitor* bm, float time)
             } else {
                 float range = mVanish;
                 if (range == 0.0f) {
-                    vol = cBankMonitorInstance_Dist2Vol_4(this, mBaseVol, dist, 30.0f);
+                    vol = Dist2Vol(mBaseVol, dist, 30.0f);
                 } else {
-                    vol = cBankMonitorInstance_Dist2Vol_4(this, mBaseVol, dist, range);
+                    vol = Dist2Vol(mBaseVol, dist, range);
                 }
                 int maxVol = mMapToMaxVol;
                 if (maxVol != kSNDMaxVol) {

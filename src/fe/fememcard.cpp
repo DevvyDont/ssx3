@@ -800,7 +800,6 @@ INCLUDE_ASM("fe/fememcard", cFEStateMemCard_startSettingsRead);
 extern char str_at_loadanim[];
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBESaveInterface_getSaveGameSize__FPv ignores its argument; this caller passes none.
 int cBESaveInterface_getSaveGameSize_K187920() __asm__("cBESaveInterface_getSaveGameSize__FPv");
 extern "C" void cMCOverlayManager_readSetSize(void* mp, int a);
 extern "C" void* cUIAnimationBank_getAnimationByHashName(void* bank, int hash);

@@ -79,7 +79,6 @@ extern "C" int cBERewardInterface_buyTradingCard(void* iface, int a, int i, int 
 extern "C" int cBERewardInterface_buyConceptArt(void* iface, int a, int i, int j, int b);
 extern "C" int cBERewardInterface_buyVideo(void* iface, int a, int i, int j, int b);
 extern "C" int cBERewardInterface_buyToy(void* iface, int a, int i, int j, int b);
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" char* cBEBoltDB_getCharBolts(void* db, int type);
 int cBEBoltDB_getNumCharBolts(void* db, int type) __asm__("cBEBoltDB_getNumCharBolts__FPvi");

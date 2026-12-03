@@ -1797,7 +1797,6 @@ bool cFEStateCharEquip::isStoreCategoryEmpty(int library, cBECharProfileDB* db, 
 //100%
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_buildItemList);
 #ifdef SKIP_ASM
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void qsort_B180(void* base, int n, int size, int (*cmp)(const void*, const void*)) __asm__("qsort");
 extern "C" int compareEquipItems(const void* a, const void* b);
@@ -2227,7 +2226,6 @@ void cFEStateCharEquip::updateBankWidget()
 INCLUDE_ASM("fe/festatecharequipdetail", cFEStateCharEquip_updateHeading);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
 extern int kBolt_None;

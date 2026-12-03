@@ -29,7 +29,6 @@ extern "C" void cBucketMan_purgeBucket(void* mgr, int bucket);
 extern "C" void cWorld_resetMap(void* world);
 void cReplayFramePtr_readRewind(cReplayFramePtr* p) __asm__("cReplayFramePtr_readRewind__FP15cReplayFramePtr");
 void AIsetseed(void* buf);
-// PORT: cWorldPainterMan_reset__FPv is called without loading $a0 here.
 void cWorldPainterMan_reset_0() __asm__("cWorldPainterMan_reset__FPv");
 extern "C" void* cBE_getBE();
 extern "C" void cBE_readFromReplayFrame(void* be, void* stream);

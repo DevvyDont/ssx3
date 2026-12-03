@@ -941,7 +941,6 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_buyBolt);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBEBoltInterface_getBoltDB__FPv ignores its argument; callers pass none.
 cBEBoltDB* cBEBoltInterface_getBoltDB_0() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(cBEBoltDB* self, int g, int key);
 extern "C" void cBECharProfileDB_setBoltBought(void* prof, int idx, int on);
@@ -1282,8 +1281,8 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_getBoltDB__FPv);
 /**
  * Returns the bolt (equipment item) database, cBELibrary_boltDB.
  *
- * Its 0x38-byte bolt definitions are grouped by character (cBEBoltDB_getNumCharBolts count, cBEBoltDB_getCharBolts first). The argument is
- * not read.
+ * Its 0x38-byte bolt definitions are grouped by character (cBEBoltDB_getNumCharBolts count, cBEBoltDB_getCharBolts
+ * first).
  *
  * @return the bolt database
  */

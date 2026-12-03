@@ -777,6 +777,9 @@ struct cSSXAudio : cController {
     void HardGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_HardGlideProgram");
     void SoftGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_SoftGlideProgram");
     void RailGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_RailGlideProgram");
+    void AIHardGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_AIHardGlideProgram");
+    void AISoftGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_AISoftGlideProgram");
+    void AIRailGlideProgram(cRider* rider, int* volume, int* pitch) __asm__("cSSXAudio_AIRailGlideProgram");
     void RiderCollision(cRider* rider, cRider* opponent) __asm__("cSSXAudio_RiderCollision");
     void TurboOff(cRider* obj) __asm__("cSSXAudio_TurboOff");
     void Update(float dt) __asm__("cSSXAudio_Update");

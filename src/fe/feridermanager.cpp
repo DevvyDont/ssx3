@@ -70,7 +70,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_queueLoadExtraTextures);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
@@ -819,7 +818,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_updateAnimModelParts);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
@@ -944,7 +942,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_releasePartTextures);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
@@ -1016,7 +1013,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_loadTextures);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltDB_getCharBolts(void* db, int g);
 int cBEBoltDB_getNumCharBolts(void* db, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
@@ -1150,7 +1146,6 @@ int cFERider::isDoneLoadingTextures()
 //100%
 INCLUDE_ASM("fe/feridermanager", cFERider_loadModels);
 #ifdef SKIP_ASM
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);
 extern "C" int cBoltFileIndexManager_getModelPartFile(void* self, int a1, int a2);
@@ -1225,7 +1220,6 @@ INCLUDE_ASM("fe/feridermanager", cFERider_isDoneLoadingModels);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind); bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getCharProfile(void* self, int a1, int a2);
 extern "C" int cBEBoltDB_findBoltIndex(void* self, int g, int key);

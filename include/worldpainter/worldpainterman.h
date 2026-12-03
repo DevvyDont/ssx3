@@ -103,7 +103,7 @@ struct cWorldPainterMan {
     void load1(int sectionId, tWPHeader* wpData) __asm__("cWorldPainterMan_load1");
     void render1(cQuadTree* tree, tQuadTreeNode* node, tBxVertex* verts, t4Vector* lo, t4Vector* hi)
         __asm__("cWorldPainterMan_render1");
-    void reset() __asm__("cWorldPainterMan_reset__FPv");
+    static void reset() __asm__("cWorldPainterMan_reset__FPv");
     tWorldPainterQuery* getQuery(const tWorldPainterRegionType& type)
         __asm__("cWorldPainterMan_getQuery__FPvP19cWorldPainterManArg");
 

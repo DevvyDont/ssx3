@@ -1191,19 +1191,17 @@ cFlagNode::~cFlagNode()
 }
 #endif
 
-extern "C" void* cInstanceNode_writeToReplayFrame(void* self);
-
 //100%
 INCLUDE_ASM("object/flexrailnode", cFlagNode_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Writes the flag node's replay data using the base cInstanceNode_writeToReplayFrame().
+ * Writes the flag node's replay data using the base cInstanceNode::writeToReplayFrame().
  *
- * The replay stream is not passed on explicitly; it reaches the base function unchanged in its register.
+ * @param stream  the replay frame stream
  */
-void cFlagNode::writeToReplayFrame(cBxReplayFrame*)
+void cFlagNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cInstanceNode_writeToReplayFrame(this);
+    cInstanceNode::writeToReplayFrame(stream);
 }
 #endif
 

@@ -1436,8 +1436,7 @@ unsigned int BXrand();
 unsigned char cScriptPlayerEntity_GetType(void* self) __asm__("cScriptPlayerEntity_GetType__FPv");
 int cScriptPlayerEntity_GetNumVariations(void* self) __asm__("cScriptPlayerEntity_GetNumVariations__FPv");
 tSSXHeaderActor* GetSSXActorHeader(void* pPlayer);
-// PORT: GetSSXActorHeader1 forwards (self, index) to cScriptPlayerEntity_GetHeader; the unit declares it with one arg.
-void* GetSSXActorHeader1_9A70(void* self, int i) __asm__("GetSSXActorHeader1__FPv");
+void* GetSSXActorHeader1(void* pPlayer, int variationIndex) __asm__("GetSSXActorHeader1__FPv");
 // PORT: callers elsewhere declare cSSXScriptEngine_BuildCharacterBitRoleArray with two args; it takes the three player
 // slots too.
 extern "C" void cSSXScriptEngine_BuildCharacterBitRoleArray_9A70(void* self, int* flags, int p0, int p1, int p2) __asm__("cSSXScriptEngine_BuildCharacterBitRoleArray");
@@ -1483,7 +1482,7 @@ void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* script, int idx, void* p
                 int numCands = 0;
                 int k;
                 for (k = 0; k < cnt; k++) {
-                    tSSXHeaderActor* opt = (tSSXHeaderActor*)GetSSXActorHeader1_9A70(ev, k);
+                    tSSXHeaderActor* opt = (tSSXHeaderActor*)GetSSXActorHeader1(ev, k);
                     int slot = kRoleToFilterEnumMappingTable[opt->role];
                     if (slot >= 0) {
                         if (opt->character == 0 || (opt->character & flags[slot]) != 0)
@@ -3385,39 +3384,40 @@ tSSXHeaderCameraManual* GetSSXCameraManualHeader(void* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManualHeader1);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
+extern "C" void* cScriptPlayerEntity_GetHeader(void* self, int variationIndex);
 
 /**
- * Returns the custom header of variation n of a camera script entity's script: cScriptPlayerEntity_GetHeader, with the
- * variation index passing through in the second argument register (the C declares only the entity).
+ * Returns the custom header of variation @p variationIndex of a camera script entity's script
+ * (cScriptPlayerEntity_GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
+ * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-extern "C" void* GetSSXCameraManualHeader1(void* pPlayer)
+extern "C" void* GetSSXCameraManualHeader1(void* pPlayer, int variationIndex)
 {
-    return cScriptPlayerEntity_GetHeader(pPlayer);
+    return cScriptPlayerEntity_GetHeader(pPlayer, variationIndex);
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManualHeader2);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetHeader1(int, int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the custom header of variation @p variationIndex of entity @p entityIndex in camera script data
- * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData (the data and index pass through
- * in the argument registers) and reads the header with cScriptPlayerEntity_GetHeader1.
- *
- * The C declares no return value; cScriptPlayerEntity_GetHeader1's result is left in the return register.
+ * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData and reads the header with
+ * cScriptPlayerEntity_GetHeader1.
  *
  * @param pScriptData  the raw script data
  * @param entityIndex  the entity index
  * @param variationIndex  the variation index
+ * @return the header, or 0 when the variation has none
  */
-extern "C" void GetSSXCameraManualHeader2(void* pScriptData, void* entityIndex, int variationIndex) {
-    cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(), variationIndex);
+extern "C" void* GetSSXCameraManualHeader2(char* pScriptData, int entityIndex, int variationIndex) {
+    return cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(pScriptData, entityIndex),
+                                          variationIndex);
 }
 #endif
 
@@ -3468,39 +3468,40 @@ tSSXHeaderCameraTarget* GetSSXCameraTargetHeader(void* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraTargetHeader1);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
+extern "C" void* cScriptPlayerEntity_GetHeader(void* self, int variationIndex);
 
 /**
- * Returns the custom header of variation n of a camera script entity's script: cScriptPlayerEntity_GetHeader, with the
- * variation index passing through in the second argument register (the C declares only the entity).
+ * Returns the custom header of variation @p variationIndex of a camera script entity's script
+ * (cScriptPlayerEntity_GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
+ * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-extern "C" void* GetSSXCameraTargetHeader1(void* pPlayer)
+extern "C" void* GetSSXCameraTargetHeader1(void* pPlayer, int variationIndex)
 {
-    return cScriptPlayerEntity_GetHeader(pPlayer);
+    return cScriptPlayerEntity_GetHeader(pPlayer, variationIndex);
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraTargetHeader2);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetHeader1(int, int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the custom header of variation @p variationIndex of entity @p entityIndex in camera script data
- * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData (the data and index pass through
- * in the argument registers) and reads the header with cScriptPlayerEntity_GetHeader1.
- *
- * The C declares no return value; cScriptPlayerEntity_GetHeader1's result is left in the return register.
+ * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData and reads the header with
+ * cScriptPlayerEntity_GetHeader1.
  *
  * @param pScriptData  the raw script data
  * @param entityIndex  the entity index
  * @param variationIndex  the variation index
+ * @return the header, or 0 when the variation has none
  */
-extern "C" void GetSSXCameraTargetHeader2(void* pScriptData, void* entityIndex, int variationIndex) {
-    cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(), variationIndex);
+extern "C" void* GetSSXCameraTargetHeader2(char* pScriptData, int entityIndex, int variationIndex) {
+    return cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(pScriptData, entityIndex),
+                                          variationIndex);
 }
 #endif
 
@@ -3551,39 +3552,40 @@ tSSXHeaderCameraSubject* GetSSXCameraSubjectHeader(void* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraSubjectHeader1);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
+extern "C" void* cScriptPlayerEntity_GetHeader(void* self, int variationIndex);
 
 /**
- * Returns the custom header of variation n of a camera script entity's script: cScriptPlayerEntity_GetHeader, with the
- * variation index passing through in the second argument register (the C declares only the entity).
+ * Returns the custom header of variation @p variationIndex of a camera script entity's script
+ * (cScriptPlayerEntity_GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
+ * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-extern "C" void* GetSSXCameraSubjectHeader1(void* pPlayer)
+extern "C" void* GetSSXCameraSubjectHeader1(void* pPlayer, int variationIndex)
 {
-    return cScriptPlayerEntity_GetHeader(pPlayer);
+    return cScriptPlayerEntity_GetHeader(pPlayer, variationIndex);
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraSubjectHeader2);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetHeader1(int, int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the custom header of variation @p variationIndex of entity @p entityIndex in camera script data
- * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData (the data and index pass through
- * in the argument registers) and reads the header with cScriptPlayerEntity_GetHeader1.
- *
- * The C declares no return value; cScriptPlayerEntity_GetHeader1's result is left in the return register.
+ * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData and reads the header with
+ * cScriptPlayerEntity_GetHeader1.
  *
  * @param pScriptData  the raw script data
  * @param entityIndex  the entity index
  * @param variationIndex  the variation index
+ * @return the header, or 0 when the variation has none
  */
-extern "C" void GetSSXCameraSubjectHeader2(void* pScriptData, void* entityIndex, int variationIndex) {
-    cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(), variationIndex);
+extern "C" void* GetSSXCameraSubjectHeader2(char* pScriptData, int entityIndex, int variationIndex) {
+    return cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(pScriptData, entityIndex),
+                                          variationIndex);
 }
 #endif
 
@@ -3633,39 +3635,40 @@ tSSXHeaderCameraAlgorithmic* GetSSXCameraAlgorithmicHeader(void* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraAlgorithmicHeader1);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
+extern "C" void* cScriptPlayerEntity_GetHeader(void* self, int variationIndex);
 
 /**
- * Returns the custom header of variation n of a camera script entity's script: cScriptPlayerEntity_GetHeader, with the
- * variation index passing through in the second argument register (the C declares only the entity).
+ * Returns the custom header of variation @p variationIndex of a camera script entity's script
+ * (cScriptPlayerEntity_GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
+ * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-extern "C" void* GetSSXCameraAlgorithmicHeader1(void* pPlayer)
+extern "C" void* GetSSXCameraAlgorithmicHeader1(void* pPlayer, int variationIndex)
 {
-    return cScriptPlayerEntity_GetHeader(pPlayer);
+    return cScriptPlayerEntity_GetHeader(pPlayer, variationIndex);
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraAlgorithmicHeader2);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetHeader1(int, int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the custom header of variation @p variationIndex of entity @p entityIndex in camera script data
- * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData (the data and index pass through
- * in the argument registers) and reads the header with cScriptPlayerEntity_GetHeader1.
- *
- * The C declares no return value; cScriptPlayerEntity_GetHeader1's result is left in the return register.
+ * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData and reads the header with
+ * cScriptPlayerEntity_GetHeader1.
  *
  * @param pScriptData  the raw script data
  * @param entityIndex  the entity index
  * @param variationIndex  the variation index
+ * @return the header, or 0 when the variation has none
  */
-extern "C" void GetSSXCameraAlgorithmicHeader2(void* pScriptData, void* entityIndex, int variationIndex) {
-    cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(), variationIndex);
+extern "C" void* GetSSXCameraAlgorithmicHeader2(char* pScriptData, int entityIndex, int variationIndex) {
+    return cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(pScriptData, entityIndex),
+                                          variationIndex);
 }
 #endif
 
@@ -3714,39 +3717,40 @@ tSSXHeaderCameraManager* GetSSXCameraManagerHeader(void* pPlayer)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManagerHeader1);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
+extern "C" void* cScriptPlayerEntity_GetHeader(void* self, int variationIndex);
 
 /**
- * Returns the custom header of variation n of a camera script entity's script: cScriptPlayerEntity_GetHeader, with the
- * variation index passing through in the second argument register (the C declares only the entity).
+ * Returns the custom header of variation @p variationIndex of a camera script entity's script
+ * (cScriptPlayerEntity_GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
+ * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-extern "C" void* GetSSXCameraManagerHeader1(void* pPlayer)
+extern "C" void* GetSSXCameraManagerHeader1(void* pPlayer, int variationIndex)
 {
-    return cScriptPlayerEntity_GetHeader(pPlayer);
+    return cScriptPlayerEntity_GetHeader(pPlayer, variationIndex);
 }
 #endif
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXCameraManagerHeader2);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetHeader1(int, int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the custom header of variation @p variationIndex of entity @p entityIndex in camera script data
- * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData (the data and index pass through
- * in the argument registers) and reads the header with cScriptPlayerEntity_GetHeader1.
- *
- * The C declares no return value; cScriptPlayerEntity_GetHeader1's result is left in the return register.
+ * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData and reads the header with
+ * cScriptPlayerEntity_GetHeader1.
  *
  * @param pScriptData  the raw script data
  * @param entityIndex  the entity index
  * @param variationIndex  the variation index
+ * @return the header, or 0 when the variation has none
  */
-extern "C" void GetSSXCameraManagerHeader2(void* pScriptData, void* entityIndex, int variationIndex) {
-    cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(), variationIndex);
+extern "C" void* GetSSXCameraManagerHeader2(char* pScriptData, int entityIndex, int variationIndex) {
+    return cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(pScriptData, entityIndex),
+                                          variationIndex);
 }
 #endif
 
@@ -3786,44 +3790,45 @@ tSSXHeaderActor* GetSSXActorHeader(void* pPlayer)
 }
 #endif
 
-extern "C" void* cScriptPlayerEntity_GetHeader(void* self);
+extern "C" void* cScriptPlayerEntity_GetHeader(void* self, int variationIndex);
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXActorHeader1__FPv);
 #ifdef SKIP_ASM
-void* GetSSXActorHeader1(void* pPlayer) __asm__("GetSSXActorHeader1__FPv");
+void* GetSSXActorHeader1(void* pPlayer, int variationIndex) __asm__("GetSSXActorHeader1__FPv");
 /**
- * Returns the custom header of variation n of an actor script entity's script: cScriptPlayerEntity_GetHeader, with the
- * variation index passing through in the second argument register (the C declares only the entity).
+ * Returns the custom header of variation @p variationIndex of an actor script entity's script
+ * (cScriptPlayerEntity_GetHeader).
  *
  * @param pPlayer  the script entity player (a cScriptPlayerEntity)
+ * @param variationIndex  the variation index
  * @return the header, or 0 when the variation has none
  */
-void* GetSSXActorHeader1(void* pPlayer)
+void* GetSSXActorHeader1(void* pPlayer, int variationIndex)
 {
-    return cScriptPlayerEntity_GetHeader(pPlayer);
+    return cScriptPlayerEntity_GetHeader(pPlayer, variationIndex);
 }
 #endif
 
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", GetSSXActorHeader2);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetHeader1(int, int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" void* cScriptPlayerEntity_GetHeader1(char* base, int idx);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the custom header of variation @p variationIndex of entity @p entityIndex in actor script data
- * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData (the data and index pass through
- * in the argument registers) and reads the header with cScriptPlayerEntity_GetHeader1.
- *
- * The C declares no return value; cScriptPlayerEntity_GetHeader1's result is left in the return register.
+ * @p pScriptData: finds the entity's block with cScriptPlayerMain_GetEntityScriptData and reads the header with
+ * cScriptPlayerEntity_GetHeader1.
  *
  * @param pScriptData  the raw script data
  * @param entityIndex  the entity index
  * @param variationIndex  the variation index
+ * @return the header, or 0 when the variation has none
  */
-extern "C" void GetSSXActorHeader2(void* pScriptData, void* entityIndex, int variationIndex) {
-    cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(), variationIndex);
+extern "C" void* GetSSXActorHeader2(char* pScriptData, int entityIndex, int variationIndex) {
+    return cScriptPlayerEntity_GetHeader1(cScriptPlayerMain_GetEntityScriptData(pScriptData, entityIndex),
+                                          variationIndex);
 }
 #endif
 

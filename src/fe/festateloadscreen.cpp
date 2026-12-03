@@ -374,10 +374,6 @@ extern "C" void cGameState_preloadNextState(void) {
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGameState_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: the unit declares cGameState_writeToReplayFrame as `void* (void*)`; the body also uses $a1 (obj).
-// Bound by asm label.
-void cGameState_writeToReplayFrame_2(void* self, cBxReplayFrame* obj) __asm__("cGameState_writeToReplayFrame");
-
 /**
  * Saves the base game-state data into a replay frame: the state's first word.
  *
@@ -397,10 +393,6 @@ void cGameState::writeToReplayFrame(cBxReplayFrame* obj)
 //100%
 INCLUDE_ASM("fe/festateloadscreen", cGameState_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: the unit declares cGameState_readFromReplayFrame as `void* (void*)`; the body also uses $a1 (obj).
-// Bound by asm label.
-void cGameState_readFromReplayFrame_2(void* self, cBxReplayFrame* obj) __asm__("cGameState_readFromReplayFrame");
-
 /**
  * Restores the base game-state data from a replay frame: the state's first word.
  *
@@ -444,41 +436,33 @@ void cGFEndState::loseFocus()
 }
 #endif
 
-extern "C" void* cGameState_writeToReplayFrame(void* self);
-
 //99.29%
 INCLUDE_ASM("fe/festateloadscreen", cGFEndState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the end game-flow state into a replay frame: only the base game-state part.
+ * Saves the end game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFEndState::writeToReplayFrame()
+void cGFEndState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
-
-extern "C" void* cGameState_readFromReplayFrame(void* self);
 
 //99.29%
 INCLUDE_ASM("fe/festateloadscreen", cGFEndState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the end game-flow state from a replay frame: only the base game-state part.
+ * Restores the end game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFEndState::readFromReplayFrame()
+void cGFEndState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -486,16 +470,14 @@ void* cGFEndState::readFromReplayFrame()
 INCLUDE_ASM("fe/festateloadscreen", cGFEndWaitState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the end-wait game-flow state into a replay frame: only the base game-state part.
+ * Saves the end-wait game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFEndWaitState::writeToReplayFrame()
+void cGFEndWaitState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -503,16 +485,14 @@ void* cGFEndWaitState::writeToReplayFrame()
 INCLUDE_ASM("fe/festateloadscreen", cGFEndWaitState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the end-wait game-flow state from a replay frame: only the base game-state part.
+ * Restores the end-wait game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFEndWaitState::readFromReplayFrame()
+void cGFEndWaitState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -745,7 +725,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_writeToReplayFrame);
  */
 void cGFFinishlineState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_writeToReplayFrame_2(this, stream);
+    cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&mSubState, 4);
     stream->write((const char*)&mShowEventResultsDelay, 4);
 }
@@ -764,7 +744,7 @@ INCLUDE_ASM("fe/festateloadscreen", cGFFinishlineState_readFromReplayFrame);
  */
 void cGFFinishlineState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_readFromReplayFrame_2(this, stream);
+    cGameState::readFromReplayFrame(stream);
     stream->read((char*)&mSubState, 4);
     stream->read((char*)&mShowEventResultsDelay, 4);
 }
@@ -1127,9 +1107,6 @@ void cGFEventStartState::ReadyEvent()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: the unit declares cGameState_writeToReplayFrame as `void* (void*)`; the body also uses $a1 (obj).
-void cGameState_writeToReplayFrame_2(void* self, cBxReplayFrame* obj) __asm__("cGameState_writeToReplayFrame");
-
 /**
  * Event-start state: saves its replay data.
  *
@@ -1140,7 +1117,7 @@ void cGameState_writeToReplayFrame_2(void* self, cBxReplayFrame* obj) __asm__("c
  */
 void cGFEventStartState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_writeToReplayFrame_2(this, stream);
+    cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&mPurgeCPURiders, 4);
     stream->write((const char*)&mHasTransitionNIS, 4);
     stream->write((const char*)&mSubState, 4);
@@ -1151,9 +1128,6 @@ void cGFEventStartState::writeToReplayFrame(cBxReplayFrame* stream)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/festateloadscreen", cGFEventStartState_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: the unit declares cGameState_readFromReplayFrame as `void* (void*)`; the body also uses $a1 (obj).
-void cGameState_readFromReplayFrame_2(void* self, cBxReplayFrame* obj) __asm__("cGameState_readFromReplayFrame");
-
 /**
  * Event-start state: restores its replay data.
  *
@@ -1164,7 +1138,7 @@ void cGameState_readFromReplayFrame_2(void* self, cBxReplayFrame* obj) __asm__("
  */
 void cGFEventStartState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_readFromReplayFrame_2(this, stream);
+    cGameState::readFromReplayFrame(stream);
     stream->read((char*)&mPurgeCPURiders, 4);
     stream->read((char*)&mHasTransitionNIS, 4);
     stream->read((char*)&mSubState, 4);

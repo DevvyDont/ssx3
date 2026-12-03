@@ -348,7 +348,7 @@ struct LobbyMan {
     char* getRoomName() __asm__("LobbyMan_getRoomName");
     void createRoom(int namePrefix, int nameSuffix, const char* password) __asm__("LobbyMan_createRoom");
     void pingPlayer(const char* key, int def) __asm__("LobbyMan_pingPlayer");
-    void pingUser() __asm__("LobbyMan_pingUser");
+    void pingUser(int userIndex) __asm__("LobbyMan_pingUser");
     void reportAbuse(const char* name) __asm__("LobbyMan_reportAbuse");
     void requestNews(int value) __asm__("LobbyMan_requestNews");
     void requestRankRows(int start, int range, int prevSlot) __asm__("LobbyMan_requestRankRows");
@@ -358,11 +358,11 @@ struct LobbyMan {
     void handlePlayerInfoReply(LobbyApiMsgT* msg) __asm__("LobbyMan_handlePlayerInfoReply");
     void startQuickMatch(const void* data, int matchType) __asm__("LobbyMan_startQuickMatch");
     void cancelQuickMatch() __asm__("LobbyMan_cancelQuickMatch");
-    char* getRoomNameAt() __asm__("LobbyMan_getRoomNameAt");
-    int isRoomLocked() __asm__("LobbyMan_isRoomLocked");
+    char* getRoomNameAt(int roomIndex) __asm__("LobbyMan_getRoomNameAt");
+    int isRoomLocked(int roomIndex) __asm__("LobbyMan_isRoomLocked");
     int getNumUsers() __asm__("LobbyMan_getNumUsers");
     char* getUserName(int idx, int* outFlag) __asm__("LobbyMan_getUserName");
-    int getUserFlag() __asm__("LobbyMan_getUserFlag");
+    int getUserFlag(int userIndex) __asm__("LobbyMan_getUserFlag");
     unsigned int getNumRankRows() __asm__("LobbyMan_getNumRankRows");
     void* getRankRow(int rowIndex, int* outA, int* outB) __asm__("LobbyMan_getRankRow");
     bool isInRoom() __asm__("LobbyMan_isInRoom");

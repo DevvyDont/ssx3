@@ -109,6 +109,7 @@ struct cSongInstance {
     void Resume() __asm__("cSongInstance_Resume");
     void SendMusicEvent(int musicEvent, int force) __asm__("cSongInstance_SendMusicEvent");
     void SetLowPass(int lowPass) __asm__("cSongInstance_SetLowPass");
+    void SetVolume(int volume) __asm__("cSongInstance_SetVolume");
     void Update(int force) __asm__("cSongInstance_Update");
     void SetOverlayLevel(signed char levelPercent) __asm__("cSongInstance_SetOverlayLevel");
     void FadeOut(float fadeSeconds) __asm__("cSongInstance_FadeOut");

@@ -2867,7 +2867,6 @@ const char* cRiderHandler::_getControlStateName()
 //100%
 INCLUDE_ASM("ai/computer", cRiderHandler_resetRiderFX);
 #ifdef SKIP_ASM
-// PORT: cWorldPainterMan_reset is defined with an unused self param; this caller passes none.
 void cWorldPainterMan_reset_noarg() __asm__("cWorldPainterMan_reset__FPv");
 
 

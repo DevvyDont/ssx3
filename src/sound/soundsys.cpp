@@ -1724,46 +1724,49 @@ void cSSXAudio::RailGlideProgram(cRider* rider, int* volume, int* pitch)
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AIHardGlideProgram);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_HardGlideProgram();
-
 /**
- * Runs the type-0 glide program cSSXAudio_HardGlideProgram for a computer rider, passing its arguments through.
+ * Runs the type-0 glide program (HardGlideProgram) for a computer rider. cSSXAudio_AIGlideProgram calls it for program
+ * type 0.
  *
- * Declared without parameters, it calls cSSXAudio_HardGlideProgram with the argument registers it was given;
- * cSSXAudio_AIGlideProgram calls it as (this, rider, volume, bend) for program type 0.
+ * @param rider  the rider
+ * @param volume  receives the volume
+ * @param pitch  receives the pitch bend
  */
-extern "C" void cSSXAudio_AIHardGlideProgram(void) {
-    cSSXAudio_HardGlideProgram();
+void cSSXAudio::AIHardGlideProgram(cRider* rider, int* volume, int* pitch)
+{
+    HardGlideProgram(rider, volume, pitch);
 }
 #endif
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AISoftGlideProgram);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SoftGlideProgram();
-
 /**
- * Runs the type-1 glide program cSSXAudio_SoftGlideProgram for a computer rider, passing its arguments through.
+ * Runs the type-1 glide program (SoftGlideProgram) for a computer rider. cSSXAudio_AIGlideProgram calls it for program
+ * type 1.
  *
- * Declared without parameters, it calls cSSXAudio_SoftGlideProgram with the argument registers it was given;
- * cSSXAudio_AIGlideProgram calls it as (this, rider, volume, bend) for program type 1.
+ * @param rider  the rider
+ * @param volume  receives the volume
+ * @param pitch  receives the pitch bend
  */
-extern "C" void cSSXAudio_AISoftGlideProgram(void) {
-    cSSXAudio_SoftGlideProgram();
+void cSSXAudio::AISoftGlideProgram(cRider* rider, int* volume, int* pitch)
+{
+    SoftGlideProgram(rider, volume, pitch);
 }
 #endif
 //100%
 INCLUDE_ASM("sound/soundsys", cSSXAudio_AIRailGlideProgram);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_RailGlideProgram();
-
 /**
- * Runs the type-2 glide program cSSXAudio_RailGlideProgram for a computer rider, passing its arguments through.
+ * Runs the type-2 glide program (RailGlideProgram) for a computer rider. cSSXAudio_AIGlideProgram calls it for program
+ * type 2.
  *
- * Declared without parameters, it calls cSSXAudio_RailGlideProgram with the argument registers it was given;
- * cSSXAudio_AIGlideProgram calls it as (this, rider, volume, bend) for program type 2.
+ * @param rider  the rider
+ * @param volume  receives the volume
+ * @param pitch  receives the pitch bend
  */
-extern "C" void cSSXAudio_AIRailGlideProgram(void) {
-    cSSXAudio_RailGlideProgram();
+void cSSXAudio::AIRailGlideProgram(cRider* rider, int* volume, int* pitch)
+{
+    RailGlideProgram(rider, volume, pitch);
 }
 #endif
 //100%

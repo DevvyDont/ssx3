@@ -3145,13 +3145,13 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDSTRMI_parsechunk);
    field names are their offsets. */
 extern struct SNDSTREAMCHANNEL *sndss_7080[32] __asm__("sndss");
 extern void SNDSTRMI_parsedata_7080(struct SNDSTREAMCHANNEL *, int *) __asm__("SNDSTRMI_parsedata");
-extern void SNDSTRMI_parseheader_7080(int) __asm__("SNDSTRMI_parseheader");
+extern int SNDSTRMI_parseheader_7080(int streamSlot, int *chunk) __asm__("SNDSTRMI_parseheader");
 extern void STREAM_release_7080(int, int *) __asm__("STREAM_release");
 
 /**
  * Dispatches one stream chunk by its tag.
  *
- * "SCDl" goes to SNDSTRMI_parsedata, "SCHl" to SNDSTRMI_parseheader (the chunk passes through in $a1); anything else goes back to
+ * "SCDl" goes to SNDSTRMI_parsedata, "SCHl" to SNDSTRMI_parseheader; anything else goes back to
  * the file queue. Called by SNDSTRMI_service.
  *
  * @param streamSlot  the stream slot
@@ -3165,7 +3165,7 @@ int SNDSTRMI_parsechunk(int streamSlot, int *chunk) {
         SNDSTRMI_parsedata_7080(stream, chunk);
         readMore = 1;
     } else if (*chunk == kSNDCHUNK_SCHl) {
-        SNDSTRMI_parseheader_7080(streamSlot);
+        SNDSTRMI_parseheader_7080(streamSlot, chunk);
         readMore = 0;
     } else {
         STREAM_release_7080(stream->streamhandle, chunk);
@@ -3943,7 +3943,7 @@ void SNDSTRM_createFromFileStream(int streamHandle, int playOpts, int maxRequest
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setVolume);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setVolume(void) __asm__("SNDSTRMI_getstreamptr");
+SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setVolume(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SNDvol_SNDSTRM_setVolume(int, int) __asm__("SNDvol");
 
 /**
@@ -3959,7 +3959,7 @@ void SNDvol_SNDSTRM_setVolume(int, int) __asm__("SNDvol");
 int SNDSTRM_setVolume(int streamHandle, int volume) {
     SNDSTREAMCHANNEL* stream;
 
-    stream = SNDSTRMI_getstreamptr_SNDSTRM_setVolume();
+    stream = SNDSTRMI_getstreamptr_SNDSTRM_setVolume(streamHandle);
     if (stream == 0) {
         return -8;
         do { } while (0);
@@ -4109,7 +4109,7 @@ int SNDSTRM_pitchmult(int streamHandle, int pitchMult) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setDryLevel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setDryLevel(void) __asm__("SNDSTRMI_getstreamptr");
+SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setDryLevel(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SND_setDryLevel_SNDSTRM_setDryLevel(int, int) __asm__("SND_setDryLevel");
 
 /**
@@ -4124,7 +4124,7 @@ void SND_setDryLevel_SNDSTRM_setDryLevel(int, int) __asm__("SND_setDryLevel");
 int SNDSTRM_setDryLevel(int streamHandle, int dryLevel) {
     SNDSTREAMCHANNEL* stream;
 
-    stream = SNDSTRMI_getstreamptr_SNDSTRM_setDryLevel();
+    stream = SNDSTRMI_getstreamptr_SNDSTRM_setDryLevel(streamHandle);
     if (stream == 0) {
         return -8;
         do { } while (0);
@@ -4170,7 +4170,7 @@ int SNDSTRM_setFxLevel(int streamHandle, int busIndex, int fxLevel) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setLowPass);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setLowPass(void) __asm__("SNDSTRMI_getstreamptr");
+SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_setLowPass(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SND_setLowPass_SNDSTRM_setLowPass(int, int) __asm__("SND_setLowPass");
 
 /**
@@ -4186,7 +4186,7 @@ void SND_setLowPass_SNDSTRM_setLowPass(int, int) __asm__("SND_setLowPass");
 int SNDSTRM_setLowPass(int streamHandle, int lowPassCutoff) {
     SNDSTREAMCHANNEL* stream;
 
-    stream = SNDSTRMI_getstreamptr_SNDSTRM_setLowPass();
+    stream = SNDSTRMI_getstreamptr_SNDSTRM_setLowPass(streamHandle);
     if (stream == 0) {
         return -8;
         do { } while (0);
@@ -4201,7 +4201,7 @@ int SNDSTRM_setLowPass(int streamHandle, int lowPassCutoff) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_timemult);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_timemult(void) __asm__("SNDSTRMI_getstreamptr");
+SNDSTREAMCHANNEL *SNDSTRMI_getstreamptr_SNDSTRM_timemult(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void SNDCTRL_timemult_SNDSTRM_timemult(int, int) __asm__("SNDCTRL_timemult");
 
 /**
@@ -4217,7 +4217,7 @@ void SNDCTRL_timemult_SNDSTRM_timemult(int, int) __asm__("SNDCTRL_timemult");
 int SNDSTRM_timemult(int streamHandle, int timeMult) {
     SNDSTREAMCHANNEL* stream;
 
-    stream = SNDSTRMI_getstreamptr_SNDSTRM_timemult();
+    stream = SNDSTRMI_getstreamptr_SNDSTRM_timemult(streamHandle);
     if (stream == 0) {
         return -8;
         do { } while (0);
@@ -4232,7 +4232,7 @@ int SNDSTRM_timemult(int streamHandle, int timeMult) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_setgreedylevel);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int *SNDSTRMI_getstreamptr_8120(void) __asm__("SNDSTRMI_getstreamptr");
+int *SNDSTRMI_getstreamptr_8120(int streamHandle) __asm__("SNDSTRMI_getstreamptr");
 void STREAM_setgreedylevel_8120(int, int) __asm__("STREAM_setgreedylevel");
 
 /**
@@ -4247,7 +4247,7 @@ void STREAM_setgreedylevel_8120(int, int) __asm__("STREAM_setgreedylevel");
 int SNDSTRM_setgreedylevel(int streamHandle, int greedyLevel) {
     int *temp_2;
 
-    temp_2 = SNDSTRMI_getstreamptr_8120();
+    temp_2 = SNDSTRMI_getstreamptr_8120(streamHandle);
     if (temp_2 == 0) {
         return -8;
     }
@@ -4475,13 +4475,13 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDautovol);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern int iSNDpatchkey_8530(int, int *) __asm__("iSNDpatchkey");
-extern int SNDVOICEI_get_8530(void) __asm__("SNDVOICEI_get");
+extern int SNDVOICEI_get_8530(int soundHandle) __asm__("SNDVOICEI_get");
 struct G_8530 { char pad[0x1F0]; char *tab; };
 
 /**
  * Fades a sound's volume to a target over a number of 100 Hz ticks.
  *
- * Resolves the handle (passed through in $a0) with SNDVOICEI_get and, for every channel of its patch-key group
+ * Resolves the handle with SNDVOICEI_get and, for every channel of its patch-key group
  * (iSNDpatchkey), sets the fade target (+0x34) and the per-tick step (+0x30) from the current volume (+0x38); the 100
  * Hz server SNDSYSI_100hzserver then moves the volume. A time of 0 or less counts as 1.
  *
@@ -4491,7 +4491,7 @@ struct G_8530 { char pad[0x1F0]; char *tab; };
  * @return the channel index, or -8 for a dead handle
  */
 int SNDautovol(int soundHandle, int n, int targetVol) {
-    int chanIndex = SNDVOICEI_get_8530();
+    int chanIndex = SNDVOICEI_get_8530(soundHandle);
     int setChan;
     if (chanIndex >= 0) {
         if (n <= 0) n = 1;
@@ -4512,7 +4512,7 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDvol);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
-extern int SNDVOICEI_get_85F0(void) __asm__("SNDVOICEI_get");
+extern int SNDVOICEI_get_85F0(int soundHandle) __asm__("SNDVOICEI_get");
 extern int iSNDpatchkey_85F0(int, int *) __asm__("iSNDpatchkey");
 extern void func_003BA7B0_85F0(int) __asm__("func_003BA7B0");
 extern void SNDDRV_applyVolume_85F0(int) __asm__("SNDDRV_applyVolume");
@@ -4539,7 +4539,7 @@ int SNDvol_impl(int soundHandle, int volume) {
     int chanIndex;
     struct CHANPUB *channel;
 
-    chanIndex = SNDVOICEI_get_85F0();
+    chanIndex = SNDVOICEI_get_85F0(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         while (iSNDpatchkey_85F0(chanIndex, &setChan) != 0) {
@@ -4618,7 +4618,7 @@ int SND_setDryLevel(int soundHandle, int dryLevel) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDpitchmult);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int SNDVOICEI_get_8790(void) __asm__("SNDVOICEI_get");
+extern int SNDVOICEI_get_8790(int soundHandle) __asm__("SNDVOICEI_get");
 extern void iSNDcalcpitch_8790(int, int) __asm__("iSNDcalcpitch");
 extern int iSNDpatchkey_8790(int, int *) __asm__("iSNDpatchkey");
 extern void SNDPLATFORM_setpitch_8790(int) __asm__("SNDPLATFORM_setpitch");
@@ -4640,7 +4640,7 @@ int SNDpitchmult_8790(int soundHandle, int pitchMult) {
     CHANPUB *channel;
     SNDGLOBALSTATE *sndState;
     int i;
-    chanIndex = SNDVOICEI_get_8790();
+    chanIndex = SNDVOICEI_get_8790(soundHandle);
     if (chanIndex >= 0) {
         setChan = -1;
         sndState = &sndgs;
@@ -4763,24 +4763,25 @@ int SND_setLowPass(int soundHandle, int lowPassCutoff) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDstop);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-int SNDVOICEI_get_89E0(void) __asm__("SNDVOICEI_get");
+int SNDVOICEI_get_89E0(int soundHandle) __asm__("SNDVOICEI_get");
 int iSNDpatchkey_89E0(int, int *) __asm__("iSNDpatchkey");
 void SNDPLATFORM_stop_89E0(int) __asm__("SNDPLATFORM_stop");
 
 /**
  * Stops a sound: every voice of its patch-key group.
  *
- * The handle passes through in $a0 to SNDVOICEI_get; each grouped channel (iSNDpatchkey) is stopped with
- * SNDPLATFORM_stop. Used by the 100 Hz server when a fade drops below 0, by the bank remover, the voice allocator when
- * stealing, and the MIDI code.
+ * Resolves the handle with SNDVOICEI_get; each grouped channel (iSNDpatchkey) is stopped with SNDPLATFORM_stop.
+ * Used by the 100 Hz server when a fade drops below 0, by the bank remover, the voice allocator when stealing, and the
+ * MIDI code.
  *
+ * @param soundHandle  the sound handle
  * @return the channel index, or -8 for a dead handle
  */
-int SNDstop(void) {
+int SNDstop(int soundHandle) {
     int setVoice;
     int temp_2;
 
-    temp_2 = SNDVOICEI_get_89E0();
+    temp_2 = SNDVOICEI_get_89E0(soundHandle);
     if (temp_2 >= 0) {
         setVoice = -1;
         while (iSNDpatchkey_89E0(temp_2, &setVoice) != 0) {
@@ -4835,21 +4836,22 @@ INCLUDE_ASM("ealib/seg_2B4578", SNDtimeremaining);
    their offsets). Some fields are also reached through their own splat symbols (declared below), which the
    functions that address them directly must keep using. */
 extern int iSNDpatchkey_8AD8(int, int *) __asm__("iSNDpatchkey");
-extern int SNDVOICEI_get_8AD8(void) __asm__("SNDVOICEI_get");
+extern int SNDVOICEI_get_8AD8(int soundHandle) __asm__("SNDVOICEI_get");
 extern int SNDPLATFORM_getcurframe_8AD8(int) __asm__("SNDPLATFORM_getcurframe");
 /**
  * Returns how long a sound still plays, in 1/100 s.
  *
- * For each grouped channel of the handle (passed through in $a0): a looping channel (sustain end +0x18 > 0) counts as
+ * For each grouped channel of the handle: a looping channel (sustain end +0x18 > 0) counts as
  * -7; otherwise (frames +0x14 - current frame from SNDPLATFORM_getcurframe) * 100 / sample rate (+0x20), scaled by 4096 / pitch
  * (+0x8A) and 4096 / time multiplier (+0x6A), or 0x7FFFFFFF when the pitch is 0x10 or less. The largest value wins.
  * Used by the game's bank monitor.
  *
+ * @param soundHandle  the sound handle
  * @return the remaining time, -7 when looping or unknown, or -8 for a dead handle
  */
-int SNDtimeremaining(void) {
+int SNDtimeremaining(int soundHandle) {
     int best = -7;
-    int chanIndex = SNDVOICEI_get_8AD8();
+    int chanIndex = SNDVOICEI_get_8AD8(soundHandle);
     int setChan;
     if (chanIndex >= 0) {
         setChan = -1;
@@ -5980,22 +5982,23 @@ int SNDseqautovol(int seqHandle, int fadeTicks, int targetVol) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDseqstatus);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-signed char SNDI_midigetseqindex_9FC8(void) __asm__("SNDI_midigetseqindex");
+signed char SNDI_midigetseqindex_9FC8(int seqHandle) __asm__("SNDI_midigetseqindex");
 extern SNDMIDISTATE sndms_A120 __asm__("sndms");
 
 /**
  * Returns a sequence's status.
  *
- * The handle passes through in $a0 to SNDI_midigetseqindex. The state byte (status): 3 playing, 5 paused, 2 stopped; a
+ * Finds the sequence with SNDI_midigetseqindex. The state byte (status): 3 playing, 5 paused, 2 stopped; a
  * playing sequence with a fade step set reports 6.
  *
+ * @param seqHandle  the sequence handle
  * @return the status, or -8 for an invalid handle
  */
-signed char SNDseqstatus(void) {
+signed char SNDseqstatus(int seqHandle) {
     signed char var_5;
     SNDSEQINSTANCE *temp_2;
 
-    var_5 = SNDI_midigetseqindex_9FC8();
+    var_5 = SNDI_midigetseqindex_9FC8(seqHandle);
     if (var_5 >= 0) {
         temp_2 = &sndms_A120.ssi[var_5];
         var_5 = temp_2->status;
@@ -16953,23 +16956,24 @@ void SNDPKTPLAYI_flushcallbackdata(void) {
 INCLUDE_ASM("ealib/seg_2B4578", SNDrelease);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int fA6E8_7138(void) __asm__("SNDVOICEI_get");
+extern int fA6E8_7138(int soundHandle) __asm__("SNDVOICEI_get");
 extern int fAA00_7138(int, int *) __asm__("iSNDpatchkey");
 extern void f2440_7138(int) __asm__("SNDPLATFORM_stop");
 
 /**
  * Releases a sound: moves each of its voices into the release part of its volume envelope.
  *
- * Looks the sound up (SNDVOICEI_get, same argument) and walks its voices with iSNDpatchkey. A voice whose release
+ * Looks the sound up (SNDVOICEI_get) and walks its voices with iSNDpatchkey. A voice whose release
  * segment (releaseenvelope) is negative is stopped (SNDPLATFORM_stop); otherwise, if it has not reached that segment
  * yet (curenvelope), it jumps there: the segment's duration goes to envduration and the slope from the current level
  * (envvol) to the segment's target to envpertick. Called by SNDI_midiparsenoteoff.
  *
+ * @param soundHandle  the sound handle
  * @return the voice found, or a negative value when the sound is gone
  */
-int SNDrelease(void) {
+int SNDrelease(int soundHandle) {
     int setVoice;
-    int voice = fA6E8_7138();
+    int voice = fA6E8_7138(soundHandle);
     if (voice >= 0) {
         SNDGLOBALSTATE *sndGlobals;
         setVoice = -1;
@@ -24135,7 +24139,7 @@ int SFILTER_createECHO(ECHOSTATE* effect) {
 INCLUDE_ASM("ealib/seg_2B4578", SFILTER_modifyECHO);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern void f_F958_F9D8(void) __asm__("SFILTER_echorestore");
+extern void f_F958_F9D8(ECHOSTATE *effect) __asm__("SFILTER_echorestore");
 extern int f_FB38_F9D8(int, int) __asm__("SNDI_findmult16");
 extern char *f_5C60_F9D8(int) __asm__("SNDMEMI_alloc");
 extern void f_6210_F9D8(char *, int, int) __asm__("memset");
@@ -24163,7 +24167,7 @@ void SFILTER_modifyECHO(ECHOSTATE* effect, int *params) {
     gain = params[0] >> 1;
     rate = params[1] >> 8;
     delayMs = params[2] >> 8;
-    f_F958_F9D8();
+    f_F958_F9D8(effect);
     temp_f0 = (float) gain * 0.007874016f;
     effect->fblevels = temp_f0;
     effect->fbneglevels = -temp_f0;

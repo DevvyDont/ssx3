@@ -350,7 +350,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 int cBELibrary_getCharacterID(int);
 extern "C" int cBELibrary_getCheatCharacterID(int);
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(void* self, int i);
@@ -5212,7 +5211,6 @@ void func_002A1BD0(void* p);
 extern "C" void cAnimModel_disablePart(void* model, int i, int channel);
 extern "C" void cAnimModel_enablePart(void* model, int i, int channel);
 tSSXHeaderActor* GetSSXActorHeader(void* self);
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" void* cBEBoltInterface_getRiderCharProfile(void* iface, int id);
 int cBEBoltDB_getNumCharBolts(void* tbl, int g) __asm__("cBEBoltDB_getNumCharBolts__FPvi");

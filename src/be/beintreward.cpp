@@ -283,7 +283,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedPeakBolt);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 struct sBELibTables;
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(sBELibTables* self, int i);
@@ -408,7 +407,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_getRandomUnownedAwardBolt);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 struct sBELibTables;
-// PORT: cBEBoltInterface_getBoltDB is declared (void*) but never reads its argument; called here with none
 void* cBEBoltInterface_getBoltDB_noarg() __asm__("cBEBoltInterface_getBoltDB__FPv");
 int cBEBoltDB_getNumCharBolts(void* self, int i) __asm__("cBEBoltDB_getNumCharBolts__FPvi");
 extern "C" void* cBEBoltDB_getCharBolts(sBELibTables* self, int i);
@@ -832,7 +830,6 @@ int cBERewardInterface::getNumOwnedRewards(int profileIndex, int characterId, in
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedPosters);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern "C" int cBERewardInterface_countOwnedRewards(cBERewardInterface* self, int count, signed char* bits);
 
@@ -858,7 +855,6 @@ int cBERewardInterface::getNumOwnedPosters(int profileIndex, int characterId)
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedTradingCards);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern "C" int cBERewardInterface_countOwnedRewards(cBERewardInterface* self, int count, signed char* bits);
 
@@ -884,7 +880,6 @@ int cBERewardInterface::getNumOwnedTradingCards(int profileIndex, int characterI
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedConceptArts);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern "C" int cBERewardInterface_countOwnedRewards(cBERewardInterface* self, int count, signed char* bits);
 
@@ -910,7 +905,6 @@ int cBERewardInterface::getNumOwnedConceptArts(int profileIndex, int characterId
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedToys);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern "C" int cBERewardInterface_countOwnedRewards(cBERewardInterface* self, int count, signed char* bits);
 
@@ -935,7 +929,6 @@ int cBERewardInterface::getNumOwnedToys(int profileIndex, int characterId)
 INCLUDE_ASM("be/beintreward", cBERewardInterface_getNumOwnedVideos);
 #ifdef SKIP_ASM
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern "C" int cBERewardInterface_countOwnedRewards(cBERewardInterface* self, int count, signed char* bits);
 
@@ -1468,7 +1461,6 @@ extern "C" int cBERewardInterface_getNumOwnedPosters(cBERewardInterface* self, i
 int cBERewardInterface_getTotalNumPosters(void* self);
 extern "C" void cBERewardInterface_buyCheatChar(cBERewardInterface* self, int a1, int a2, int a3, int a4);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
@@ -1520,7 +1512,6 @@ extern "C" int cBERewardInterface_getNumOwnedTradingCards(cBERewardInterface* se
 int cBERewardInterface_getTotalNumTradingCards(void* self);
 extern "C" void cBERewardInterface_buyCheatChar(cBERewardInterface* self, int a1, int a2, int a3, int a4);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
@@ -1572,7 +1563,6 @@ extern "C" int cBERewardInterface_getNumOwnedConceptArts(cBERewardInterface* sel
 int cBERewardInterface_getTotalNumConceptArts(void* self);
 extern "C" void cBERewardInterface_buyCheatChar(cBERewardInterface* self, int a1, int a2, int a3, int a4);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
@@ -1624,7 +1614,6 @@ extern "C" int cBERewardInterface_getNumOwnedToys(cBERewardInterface* self, int 
 int cBERewardInterface_getTotalNumToys(void* self);
 extern "C" void cBERewardInterface_buyCheatChar(cBERewardInterface* self, int a1, int a2, int a3, int a4);
 extern cBECharProfileDB cBELibrary_profileLib[][10];
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 
 
@@ -1669,7 +1658,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_buyVideo);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 extern "C" void cBERewardInterface_markRewardOwned(cBERewardInterface* self, int bit, char* bits);
@@ -1750,7 +1738,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_buyCheatChar);
 extern "C" void* cBE_getBE();
 // PORT: cBE_getInterface__Fv is called with (be, kind) here; bind the 2-arg form to that symbol.
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: the unit declares cBERewardInterface_getDB(void*), but it takes no args (returns &cBELibrary_rewardDB).
 cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB");
 extern cBECharProfileDB cBELibrary_profileLib[][10];
 extern "C" void cBERewardInterface_markRewardOwned(cBERewardInterface* self, int bit, char* bits);

@@ -945,7 +945,6 @@ INCLUDE_ASM("fe/festatetrophyroom", cFEMemCard_initFEMemCard);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
-// PORT: cBESaveInterface_getSaveGameSize__FPv ignores its argument; this caller passes none.
 int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
 extern "C" int cBESaveInterface_getSaveProfileSize();
 // PORT: cMCOverlayManager_writeSetSize__FPv really takes a second argument.
@@ -1377,7 +1376,6 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int cBE_getDataSize(void* be);
-// PORT: cBESaveInterface_getSaveGameSize__FPv ignores its argument; this caller passes none.
 int cBESaveInterface_getSaveGameSize_r() __asm__("cBESaveInterface_getSaveGameSize__FPv");
 extern "C" int cBESaveInterface_getSaveProfileSize();
 extern "C" void cMCOverlayManager_readFile(void* self, int a, char* b, int c);

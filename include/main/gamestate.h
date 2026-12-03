@@ -258,8 +258,8 @@ struct cGFPreEventState : public cGameState {
     virtual void update() __asm__("cGFPreEventState_update");
     virtual void loseFocus() __asm__("cGFPreEventState_loseFocus");
     void ResetGameState() __asm__("cGFPreEventState_ResetGameState");
-    void* writeToReplayFrame() __asm__("cGFPreEventState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFPreEventState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFPreEventState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFPreEventState_readFromReplayFrame__FPv");
 };
 
 CHECK_SIZE(cGFPreEventState, 0x10);
@@ -285,8 +285,8 @@ struct cGFGateState : public cGameState {
     virtual void gainFocus(int startupFlag) __asm__("cGFGateState_gainFocus");
     void runScript(int hashID) __asm__("cGFGateState_runScript");
     virtual void update() __asm__("cGFGateState_update");
-    void* writeToReplayFrame() __asm__("cGFGateState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFGateState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFGateState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFGateState_readFromReplayFrame__FPv");
 };
 
 CHECK_SIZE(cGFGateState, 0x10);
@@ -307,8 +307,8 @@ struct cGFRidingState : public cGameState {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFRidingState();   // g++'s own symbol _$_14cGFRidingState (the retail label renamed)
     cGFRidingState() __asm__("cGFRidingState_cGFRidingState");
-    void* writeToReplayFrame() __asm__("cGFRidingState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFRidingState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFRidingState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFRidingState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void gainFocus(int startupFlag) __asm__("cGFRidingState_gainFocus");
 };
@@ -370,8 +370,8 @@ struct cGFEndState : public cGameState {
     virtual ~cGFEndState();   // g++'s own symbol _$_11cGFEndState (the retail label renamed)
     cGFEndState() __asm__("cGFEndState_cGFEndState");
     virtual void loseFocus() __asm__("cGFEndState_loseFocus__FPv");
-    void* writeToReplayFrame() __asm__("cGFEndState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFEndState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFEndState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFEndState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void gainFocus(int startupFlag) __asm__("cGFEndState_gainFocus");
 };
@@ -399,8 +399,8 @@ struct cGFPostEventState : public cGameState {
     cGFPostEventState() __asm__("cGFPostEventState_cGFPostEventState");
     virtual void gainFocus(int startupFlag) __asm__("cGFPostEventState_gainFocus");
     virtual void update() __asm__("cGFPostEventState_update");
-    void* writeToReplayFrame() __asm__("cGFPostEventState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFPostEventState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFPostEventState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFPostEventState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void loseFocus() __asm__("cGFPostEventState_loseFocus");
 };
@@ -428,8 +428,8 @@ struct cGFEndWaitState : public cGameState {
 #endif /* !RETAIL_VTABLES */
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFEndWaitState();   // g++'s own symbol _$_15cGFEndWaitState (the retail label renamed)
-    void* writeToReplayFrame() __asm__("cGFEndWaitState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFEndWaitState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFEndWaitState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFEndWaitState_readFromReplayFrame__FPv");
 };
 
 CHECK_SIZE(cGFEndWaitState, 0x10);
@@ -451,8 +451,8 @@ struct cGFTransportWaitState : public cGameState {
     // Methods bound to their retail symbols by asm labels.
     virtual ~cGFTransportWaitState();   // g++'s own symbol _$_21cGFTransportWaitState (the retail label renamed)
     cGFTransportWaitState() __asm__("cGFTransportWaitState_cGFTransportWaitState");
-    void* writeToReplayFrame() __asm__("cGFTransportWaitState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFTransportWaitState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFTransportWaitState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFTransportWaitState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void loseFocus() __asm__("cGFTransportWaitState_loseFocus");
 };
@@ -489,8 +489,8 @@ struct cGFSectionLoadState : public cGameState {
     virtual void gainFocus(int startupFlag) __asm__("cGFSectionLoadState_gainFocus");
     virtual void update() __asm__("cGFSectionLoadState_update");
     virtual void loseFocus() __asm__("cGFSectionLoadState_loseFocus__FPv");
-    void* writeToReplayFrame() __asm__("cGFSectionLoadState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFSectionLoadState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFSectionLoadState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFSectionLoadState_readFromReplayFrame__FPv");
 };
 
 CHECK_OFFSET(cGFSectionLoadState, mSubState, 0x10);
@@ -514,8 +514,8 @@ struct cGFPodiumState : public cGameState {
     virtual ~cGFPodiumState();   // g++'s own symbol _$_14cGFPodiumState (the retail label renamed)
     cGFPodiumState() __asm__("cGFPodiumState_cGFPodiumState");
     virtual void update() __asm__("cGFPodiumState_update");
-    void* writeToReplayFrame() __asm__("cGFPodiumState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFPodiumState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFPodiumState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFPodiumState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void gainFocus(int startupFlag) __asm__("cGFPodiumState_gainFocus");
     virtual void loseFocus() __asm__("cGFPodiumState_loseFocus");
@@ -647,8 +647,8 @@ struct cGFSessionTeleportState : public cGameState {
     virtual ~cGFSessionTeleportState();   // g++'s own symbol _$_23cGFSessionTeleportState (the retail label renamed)
     cGFSessionTeleportState() __asm__("cGFSessionTeleportState_cGFSessionTeleportState");
     virtual void gainFocus(int startupFlag) __asm__("cGFSessionTeleportState_gainFocus");
-    void* writeToReplayFrame() __asm__("cGFSessionTeleportState_writeToReplayFrame__FPv");
-    void* readFromReplayFrame() __asm__("cGFSessionTeleportState_readFromReplayFrame__FPv");
+    void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cGFSessionTeleportState_writeToReplayFrame__FPv");
+    void readFromReplayFrame(cBxReplayFrame* stream) __asm__("cGFSessionTeleportState_readFromReplayFrame__FPv");
     // Overrides of base-class virtuals: the functions retail's vtable holds in their slots.
     virtual void update() __asm__("cGFSessionTeleportState_update");
 };

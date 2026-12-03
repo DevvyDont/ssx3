@@ -2514,14 +2514,12 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_peekRoom);
 #ifdef SKIP_ASM
 extern char str_empty_i[];
 extern char str_NAME[];
-extern "C" void* LobbyMan_getRoomNameAt(LobbyMan* self);
 
 /**
  * Sends a 'peek' request for a room in the room list, or with an empty name.
  *
- * Does nothing when mState is 0. NAME is the name of room @p idx (LobbyMan_getRoomNameAt(), which gets @p idx through the second
- * argument register its C declaration omits) or "" for kRoomIndex_None; the request goes straight to LobbyApi_sendCommand()
- * with no callback, no state change and no timeout.
+ * Does nothing when mState is 0. NAME is the name of room @p idx (getRoomNameAt()) or "" for kRoomIndex_None; the
+ * request goes straight to LobbyApi_sendCommand() with no callback, no state change and no timeout.
  *
  * @param idx  index into the room list, or LobbyMan::kRoomIndex_None
  */
@@ -2533,7 +2531,7 @@ void LobbyMan::peekRoom(int idx)
         const char* name;
         buf[0] = 0;
         if (idx != LobbyMan::kRoomIndex_None) {
-            name = (const char*)getRoomNameAt();
+            name = getRoomNameAt(idx);
         } else {
             name = str_empty_i;
         }
@@ -2547,14 +2545,12 @@ void LobbyMan::peekRoom(int idx)
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_joinRoomAt);
 #ifdef SKIP_ASM
 extern char str_empty_i[];
-extern "C" void* LobbyMan_getRoomNameAt(LobbyMan* self);
 extern "C" void LobbyMan_joinRoom(LobbyMan* self, const char* name, const char* password);
 
 /**
  * Joins a room from the room list (or the room with an empty name for kRoomIndex_None) with an optional password.
  *
- * Takes the name of room @p idx from LobbyMan_getRoomNameAt() (which gets @p idx through the second argument register) and
- * passes it to LobbyMan_joinRoom().
+ * Takes the name of room @p idx from getRoomNameAt() and passes it to LobbyMan_joinRoom().
  *
  * @param idx  index into the room list, or LobbyMan::kRoomIndex_None
  * @param password   the room password, or 0
@@ -2563,7 +2559,7 @@ void LobbyMan::joinRoomAt(int idx, const char* password)
 {
     const char* name;
     if (idx != LobbyMan::kRoomIndex_None) {
-        name = getRoomNameAt();
+        name = getRoomNameAt(idx);
     } else {
         name = str_empty_i;
     }
@@ -2789,20 +2785,21 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_pingUser);
 extern "C" int LobbyMan_getConfigValue(LobbyMan* self, const char* key, int def);
 extern "C" void LobbyMan_LobbyFunctor_onPingReceived_invoke(void* self, void* a1, int a2);
 extern "C" int LobbyApi_ping(void* p, const char* key, int value, int timeout, void* cb, void* user);
-extern "C" void* SortList_getAt(void*);
+extern "C" void* SortList_getAt(void* list, int i);
 
 /**
  * Pings a player from the room's user list.
  *
- * Does nothing when mState is 0. Takes the user-list entry from SortList_getAt() on mpUserList; its index is whatever
- * the caller left in the second argument register (the C declaration omits that parameter). When the entry exists it
+ * Does nothing when mState is 0. Takes entry @p userIndex of mpUserList (SortList_getAt()). When the entry exists it
  * pings its name (entry + 0x8) at the address from its word +0x30 (or the config override, LobbyMan_getConfigValue()) with
  * LobbyApi_ping(), timeout 5000 and callback thunk LobbyMan_LobbyFunctor_onPingReceived_invoke.
+ *
+ * @param userIndex  the player's index in mpUserList
  */
-void LobbyMan::pingUser()
+void LobbyMan::pingUser(int userIndex)
 {
     if (*(int*)this != 0) {
-        char* userEntry = (char*)SortList_getAt(mpUserList);
+        char* userEntry = (char*)SortList_getAt(mpUserList, userIndex);
         if (userEntry != 0) {
             const char* key = userEntry + 8;
             LobbyApi_ping(mpLobbyApi, key, getConfigValue(key, *(int*)(userEntry + 0x30)), 5000,
@@ -3507,30 +3504,30 @@ int LobbyMan::getnumrooms()
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_getRoomNameAt);
 #ifdef SKIP_ASM
-extern "C" void* SortList_getAt(void*);
+extern "C" void* SortList_getAt(void* list, int i);
 
 /**
  * Returns the name of a room in the room list.
  *
- * The room index is whatever the caller left in the second argument register (the C declaration omits it); it is passed
- * on to SortList_getAt() on mpRoomList and the name is the entry + 0x1C. Likely bug: there is no null check, so an index
- * out of range returns (char*)0x1C.
+ * Looks entry @p roomIndex of mpRoomList up with SortList_getAt(); the name is the entry + 0x1C. Likely bug: there is
+ * no null check, so an index out of range returns (char*)0x1C.
  *
+ * @param roomIndex  index into the room list
  * @return the room's name, or 0 when mState is 0
  */
-char* LobbyMan::getRoomNameAt()
+char* LobbyMan::getRoomNameAt(int roomIndex)
 {
     if (mState == 0) {
         return 0;
     }
-    return (char*)SortList_getAt(mpRoomList) + 0x1C;
+    return (char*)SortList_getAt(mpRoomList, roomIndex) + 0x1C;
 }
 #endif
 
 //100%
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_isRoomLocked);
 #ifdef SKIP_ASM
-extern "C" void* SortList_getAt(void*);
+extern "C" void* SortList_getAt(void* list, int i);
 
 static inline short getFlags(void* p)
 {
@@ -3540,18 +3537,18 @@ static inline short getFlags(void* p)
 /**
  * Tells whether a room in the room list is locked (bit 0 of its halfword at +0xA).
  *
- * The room index is whatever the caller left in the second argument register (the C declaration omits it); it is passed
- * on to SortList_getAt() on mpRoomList. The lobby menu shows the result as the room's lock. Likely bug: there is no null
- * check on the entry.
+ * Looks entry @p roomIndex of mpRoomList up with SortList_getAt(). The lobby menu shows the result as the room's lock.
+ * Likely bug: there is no null check on the entry.
  *
+ * @param roomIndex  index into the room list
  * @return 1 when the room's bit is set, otherwise 0 (also when mState is 0)
  */
-int LobbyMan::isRoomLocked()
+int LobbyMan::isRoomLocked(int roomIndex)
 {
     if (*(int*)this == 0) {
         return 0;
     }
-    return getFlags(SortList_getAt(mpRoomList)) & 1;
+    return getFlags(SortList_getAt(mpRoomList, roomIndex)) & 1;
 }
 #endif
 
@@ -3610,18 +3607,18 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_getUserFlag);
 /**
  * Returns bit 21 of a user-list entry's word +0x4 (the flag LobbyMan_getUserName() reports).
  *
- * The entry index is whatever the caller left in the second argument register (the C declaration omits it); it is
- * passed on to SortList_getAt() on mpUserList.
+ * Looks entry @p userIndex of mpUserList up with SortList_getAt().
  *
+ * @param userIndex  index into the user list
  * @return the bit, or 0 when mState is 0 or there is no such entry
  */
-int LobbyMan::getUserFlag()
+int LobbyMan::getUserFlag(int userIndex)
 {
     void* userEntry;
     if (*(int*)this == 0) {
         return 0;
     }
-    userEntry = SortList_getAt(mpUserList);
+    userEntry = SortList_getAt(mpUserList, userIndex);
     if (userEntry != 0) {
         return (*(int*)((char*)userEntry + 0x4) >> 21) & 1;
     }
@@ -3633,7 +3630,7 @@ int LobbyMan::getUserFlag()
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_getUserInfo);
 #ifdef SKIP_ASM
 extern char str_l[];
-extern "C" void* SortList_getAt(void*);
+extern "C" void* SortList_getAt(void* list, int i);
 extern "C" int atoi(const char* s);
 extern "C" int cDirtysock_tag_TagFieldGetStructure(const char* tag, void* data, int len, const char* fmt);
 
@@ -3653,7 +3650,7 @@ struct sDsPeerK2 {
  * with the "l*" template and stores item 2 at +0x4, items 2 + 3 + 4 at +0x8 and item 6 at +0xC. Without an entry +0x0
  * and +0x10 are 0 and the stats come from decoding a null record.
  *
- * @param userIndex   index into mpUserList (also passed on to SortList_getAt() through the second argument register)
+ * @param userIndex   index into mpUserList
  * @param out  receives the five words
  */
 void LobbyMan::getUserInfo(int userIndex, tLobbyStats* out)
@@ -3661,7 +3658,7 @@ void LobbyMan::getUserInfo(int userIndex, tLobbyStats* out)
     if (mState != 0) {
         int st[16];
         const char* rec;
-        sDsPeerK2* userEntry = (sDsPeerK2*)SortList_getAt(mpUserList);
+        sDsPeerK2* userEntry = (sDsPeerK2*)SortList_getAt(mpUserList, userIndex);
         if (userEntry != 0 && userEntry->record != 0) {
             rec = userEntry->record;
             out->mRank = userEntry->rank;
@@ -3750,7 +3747,7 @@ unsigned int LobbyMan::getNumRankRows()
 INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_getRankRow);
 #ifdef SKIP_ASM
 extern char str_l[];
-extern "C" void* SortList_getAt(void*);
+extern "C" void* SortList_getAt(void* list, int i);
 extern "C" int cDirtysock_tag_TagFieldGetStructure(const char* tag, void* data, int len, const char* fmt);
 
 struct sDsSlotSessK2b {
@@ -3768,7 +3765,7 @@ struct sDsSlotSessK2b {
  * template into two ints, stores the second in @p outB and, for slots other than 0, the first in @p outA; slot 0 gets
  * the entry's first word instead. Nothing is written when the row is missing.
  *
- * @param rowIndex    row index (passed on to SortList_getAt() through the second argument register)
+ * @param rowIndex    row index
  * @param outA  receives the row's first value
  * @param outB  receives the row's second value
  * @return the row entry, or 0 when it is missing or mState is 0
@@ -3777,7 +3774,7 @@ void* LobbyMan::getRankRow(int rowIndex, int* outA, int* outB)
 {
     if (mState == 0)
         return 0;
-    char* rankEntry = (char*)SortList_getAt(mRankSnapshot[mRankSlot]);
+    char* rankEntry = (char*)SortList_getAt(mRankSnapshot[mRankSlot], rowIndex);
     if (rankEntry != 0) {
         int st[2];
         cDirtysock_tag_TagFieldGetStructure(rankEntry + 0x28, st, 8, str_l);

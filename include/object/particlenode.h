@@ -44,7 +44,7 @@ struct cParticleNode : public cMoveNode {
 
     // Methods bound to their retail symbols by asm labels.
     virtual void update() __asm__("cParticleNode_update");
-    virtual void writeToReplayFrame(cBxReplayFrame*) __asm__("cParticleNode_writeToReplayFrame__FPv");
+    virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cParticleNode_writeToReplayFrame__FPv");
 };
 
 CHECK_SIZE(cParticleNode, 0x2C);

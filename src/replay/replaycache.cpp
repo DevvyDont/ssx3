@@ -2675,59 +2675,70 @@ void* cInSeq::GetPlayer(int playerID)
 //100%
 INCLUDE_ASM("replay/replaycache", cInSeq_GetScriptDataProjectID);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_GetProjectID();
+extern "C" int cScriptPlayerMain_GetProjectID(tInSeqScriptHeader* scriptHeader);
 
 /**
- * Returns the project id of an InSeq script by forwarding the script data to cScriptPlayerMain_GetProjectID (header word +0x4).
+ * Returns the project id of an InSeq script by forwarding the script data to cScriptPlayerMain_GetProjectID (header
+ * word +0x4). No retail caller was found.
  *
- * Declared without arguments: the script data pointer passes through in $a0. No retail caller was found.
+ * @param scriptData  the script data
+ * @return its projectID
  */
-extern "C" void cInSeq_GetScriptDataProjectID(void) {
-    cScriptPlayerMain_GetProjectID();
+extern "C" int cInSeq_GetScriptDataProjectID(tInSeqScriptHeader* scriptData) {
+    return cScriptPlayerMain_GetProjectID(scriptData);
 }
 #endif
 //100%
 INCLUDE_ASM("replay/replaycache", cInSeq_GetScriptDataSize);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_GetDataSize();
+extern "C" int cScriptPlayerMain_GetDataSize(tInSeqScriptHeader* scriptHeader);
 
 /**
- * Returns the size of an InSeq script by forwarding the script data to cScriptPlayerMain_GetDataSize (header word +0x8).
+ * Returns the size of an InSeq script by forwarding the script data to cScriptPlayerMain_GetDataSize (header word
+ * +0x8). No retail caller was found.
  *
- * Declared without arguments: the script data pointer passes through in $a0. No retail caller was found.
+ * @param scriptData  the script data
+ * @return its size in bytes
  */
-extern "C" void cInSeq_GetScriptDataSize(void) {
-    cScriptPlayerMain_GetDataSize();
+extern "C" int cInSeq_GetScriptDataSize(tInSeqScriptHeader* scriptData) {
+    return cScriptPlayerMain_GetDataSize(scriptData);
 }
 #endif
 //100%
 INCLUDE_ASM("replay/replaycache", cInSeq_GetScriptDataNumEntities);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerMain_GetNumEntities();
+extern "C" unsigned char cScriptPlayerMain_GetNumEntities(tInSeqScriptHeader* scriptHeader);
 
 /**
- * Returns the entity count of an InSeq script by forwarding the script data to cScriptPlayerMain_GetNumEntities (header byte +0x1).
+ * Returns the entity count of an InSeq script by forwarding the script data to cScriptPlayerMain_GetNumEntities
+ * (header byte +0x1). No retail caller was found.
  *
- * Declared without arguments: the script data pointer passes through in $a0. No retail caller was found.
+ * @param scriptData  the script data
+ * @return its numEntities
  */
-extern "C" void cInSeq_GetScriptDataNumEntities(void) {
-    cScriptPlayerMain_GetNumEntities();
+extern "C" unsigned char cInSeq_GetScriptDataNumEntities(tInSeqScriptHeader* scriptData) {
+    return cScriptPlayerMain_GetNumEntities(scriptData);
 }
 #endif
 //100%
 INCLUDE_ASM("replay/replaycache", cInSeq_GetScriptDataNumEntityVariations);
 #ifdef SKIP_ASM
-extern "C" void cScriptPlayerEntity_GetNumVariations1(int);
-extern "C" int cScriptPlayerMain_GetEntityScriptData();
+extern "C" int cScriptPlayerEntity_GetNumVariations1(tInSeqScriptEntityBlockHeader* blockHeader);
+extern "C" char* cScriptPlayerMain_GetEntityScriptData(char* scriptData, int count);
 
 /**
  * Returns the number of variations of one entity of an InSeq script.
  *
- * Declared without arguments: the script data and entity index pass through in $a0/$a1 to cScriptPlayerMain_GetEntityScriptData, which finds
- * the entity's block; cScriptPlayerEntity_GetNumVariations1 reads its numVariations. No retail caller was found.
+ * cScriptPlayerMain_GetEntityScriptData finds the entity's block; cScriptPlayerEntity_GetNumVariations1 reads its
+ * numVariations. No retail caller was found.
+ *
+ * @param scriptData  the script data
+ * @param entityIndex  the entity index
+ * @return the entity's number of variations
  */
-extern "C" void cInSeq_GetScriptDataNumEntityVariations(void) {
-    cScriptPlayerEntity_GetNumVariations1(cScriptPlayerMain_GetEntityScriptData());
+extern "C" int cInSeq_GetScriptDataNumEntityVariations(char* scriptData, int entityIndex) {
+    char* entityBlock = cScriptPlayerMain_GetEntityScriptData(scriptData, entityIndex);
+    return cScriptPlayerEntity_GetNumVariations1((tInSeqScriptEntityBlockHeader*)entityBlock);
 }
 #endif
 

@@ -180,41 +180,33 @@ void cGFGateState::update()
 }
 #endif
 
-extern "C" void* cGameState_writeToReplayFrame(void* self);
-
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the gate game-flow state into a replay frame: only the base game-state part.
+ * Saves the gate game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFGateState::writeToReplayFrame()
+void cGFGateState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
-
-extern "C" void* cGameState_readFromReplayFrame(void* self);
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the gate game-flow state from a replay frame: only the base game-state part.
+ * Restores the gate game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFGateState::readFromReplayFrame()
+void cGFGateState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -260,16 +252,14 @@ void cGFRidingState::gainFocus(int)
 INCLUDE_ASM("main/gamestate", cGFRidingState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the riding game-flow state into a replay frame: only the base game-state part.
+ * Saves the riding game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFRidingState::writeToReplayFrame()
+void cGFRidingState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -277,16 +267,14 @@ void* cGFRidingState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFRidingState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the riding game-flow state from a replay frame: only the base game-state part.
+ * Restores the riding game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFRidingState::readFromReplayFrame()
+void cGFRidingState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -823,9 +811,6 @@ void cGFTrackStartState::loseFocus()
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cGameState_writeToReplayFrame also reads $a1 (the stream); bound with its real arity.
-void* cGameState_writeToReplayFrame_2(void* self, void* obj) __asm__("cGameState_writeToReplayFrame");
-
 /**
  * Track-start state: saves its replay data.
  *
@@ -836,7 +821,7 @@ void* cGameState_writeToReplayFrame_2(void* self, void* obj) __asm__("cGameState
  */
 void cGFTrackStartState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_writeToReplayFrame_2(this, stream);
+    cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&mPreLoadState, 4);
     stream->write((const char*)&mPlayFirstTimeBCVideo, 4);
     stream->write((const char*)&mPreLoadTicks, 4);
@@ -846,9 +831,6 @@ void cGFTrackStartState::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFTrackStartState_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cGameState_readFromReplayFrame also reads $a1 (the stream); bound with its real arity.
-void* cGameState_readFromReplayFrame_2(void* self, void* obj) __asm__("cGameState_readFromReplayFrame");
-
 /**
  * Track-start state: restores its replay data.
  *
@@ -859,7 +841,7 @@ void* cGameState_readFromReplayFrame_2(void* self, void* obj) __asm__("cGameStat
  */
 void cGFTrackStartState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_readFromReplayFrame_2(this, stream);
+    cGameState::readFromReplayFrame(stream);
     stream->read((char*)&mPreLoadState, 4);
     stream->read((char*)&mPlayFirstTimeBCVideo, 4);
     stream->read((char*)&mPreLoadTicks, 4);
@@ -1062,9 +1044,6 @@ void cGFNextHeatState::loseFocus()
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cGameState_writeToReplayFrame also reads $a1 (the stream); bound with its real arity.
-void* cGameState_writeToReplayFrame_2(void* self, void* obj) __asm__("cGameState_writeToReplayFrame");
-
 /**
  * Next-heat state: saves its replay data.
  *
@@ -1075,7 +1054,7 @@ void* cGameState_writeToReplayFrame_2(void* self, void* obj) __asm__("cGameState
  */
 void cGFNextHeatState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_writeToReplayFrame_2(this, stream);
+    cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&CurrentNextHeatState, 4);
     stream->write((const char*)&WaitTicks, 4);
     stream->write((const char*)&PlayTransport, 4);
@@ -1085,9 +1064,6 @@ void cGFNextHeatState::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFNextHeatState_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cGameState_readFromReplayFrame also reads $a1 (the stream); bound with its real arity.
-void* cGameState_readFromReplayFrame_2(void* self, void* obj) __asm__("cGameState_readFromReplayFrame");
-
 /**
  * Next-heat state: restores its replay data.
  *
@@ -1098,7 +1074,7 @@ void* cGameState_readFromReplayFrame_2(void* self, void* obj) __asm__("cGameStat
  */
 void cGFNextHeatState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_readFromReplayFrame_2(this, stream);
+    cGameState::readFromReplayFrame(stream);
     stream->read((char*)&CurrentNextHeatState, 4);
     stream->read((char*)&WaitTicks, 4);
     stream->read((char*)&PlayTransport, 4);
@@ -1175,16 +1151,14 @@ void cGFSessionTeleportState::update()
 INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the session-teleport game-flow state into a replay frame: only the base game-state part.
+ * Saves the session-teleport game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFSessionTeleportState::writeToReplayFrame()
+void cGFSessionTeleportState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -1192,16 +1166,14 @@ void* cGFSessionTeleportState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFSessionTeleportState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the session-teleport game-flow state from a replay frame: only the base game-state part.
+ * Restores the session-teleport game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFSessionTeleportState::readFromReplayFrame()
+void cGFSessionTeleportState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -1455,9 +1427,6 @@ void cGFUserSelectState::update()
 //100%
 INCLUDE_ASM("main/gamestate", cGFUserSelectState_writeToReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cGameState_writeToReplayFrame also reads $a1 (the stream); bound with its real arity.
-void* cGameState_writeToReplayFrame_2(void* self, void* obj) __asm__("cGameState_writeToReplayFrame");
-
 /**
  * User-select state: saves its replay data.
  *
@@ -1468,7 +1437,7 @@ void* cGameState_writeToReplayFrame_2(void* self, void* obj) __asm__("cGameState
  */
 void cGFUserSelectState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_writeToReplayFrame_2(this, stream);
+    cGameState::writeToReplayFrame(stream);
     stream->write((const char*)&mCurrState, 4);
     stream->write((const char*)&mMode, 4);
     stream->write((const char*)&mOverlayDone, 4);
@@ -1479,9 +1448,6 @@ void cGFUserSelectState::writeToReplayFrame(cBxReplayFrame* stream)
 //100%
 INCLUDE_ASM("main/gamestate", cGFUserSelectState_readFromReplayFrame);
 #ifdef SKIP_ASM
-// PORT: cGameState_readFromReplayFrame also reads $a1 (the stream); bound with its real arity.
-void* cGameState_readFromReplayFrame_2(void* self, void* obj) __asm__("cGameState_readFromReplayFrame");
-
 /**
  * User-select state: restores its replay data.
  *
@@ -1492,7 +1458,7 @@ void* cGameState_readFromReplayFrame_2(void* self, void* obj) __asm__("cGameStat
  */
 void cGFUserSelectState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    cGameState_readFromReplayFrame_2(this, stream);
+    cGameState::readFromReplayFrame(stream);
     stream->read((char*)&mCurrState, 4);
     stream->read((char*)&mMode, 4);
     stream->read((char*)&mOverlayDone, 4);
@@ -1643,16 +1609,14 @@ void cGFSectionLoadState::loseFocus()
 INCLUDE_ASM("main/gamestate", cGFSectionLoadState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the section-load game-flow state into a replay frame: only the base game-state part.
+ * Saves the section-load game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFSectionLoadState::writeToReplayFrame()
+void cGFSectionLoadState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -1660,16 +1624,14 @@ void* cGFSectionLoadState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFSectionLoadState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the section-load game-flow state from a replay frame: only the base game-state part.
+ * Restores the section-load game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFSectionLoadState::readFromReplayFrame()
+void cGFSectionLoadState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -1693,16 +1655,14 @@ void cGFTransportWaitState::loseFocus()
 INCLUDE_ASM("main/gamestate", cGFTransportWaitState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the transport-wait game-flow state into a replay frame: only the base game-state part.
+ * Saves the transport-wait game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFTransportWaitState::writeToReplayFrame()
+void cGFTransportWaitState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -1710,16 +1670,14 @@ void* cGFTransportWaitState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFTransportWaitState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the transport-wait game-flow state from a replay frame: only the base game-state part.
+ * Restores the transport-wait game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFTransportWaitState::readFromReplayFrame()
+void cGFTransportWaitState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -1855,16 +1813,14 @@ void cGFPreEventState::ResetGameState()
 INCLUDE_ASM("main/gamestate", cGFPreEventState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the pre-event game-flow state into a replay frame: only the base game-state part.
+ * Saves the pre-event game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFPreEventState::writeToReplayFrame()
+void cGFPreEventState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -1872,16 +1828,14 @@ void* cGFPreEventState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFPreEventState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the pre-event game-flow state from a replay frame: only the base game-state part.
+ * Restores the pre-event game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFPreEventState::readFromReplayFrame()
+void cGFPreEventState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -1967,16 +1921,14 @@ void cGFPostEventState::loseFocus()
 INCLUDE_ASM("main/gamestate", cGFPostEventState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the post-event game-flow state into a replay frame: only the base game-state part.
+ * Saves the post-event game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFPostEventState::writeToReplayFrame()
+void cGFPostEventState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -1984,16 +1936,14 @@ void* cGFPostEventState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFPostEventState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the post-event game-flow state from a replay frame: only the base game-state part.
+ * Restores the post-event game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFPostEventState::readFromReplayFrame()
+void cGFPostEventState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 
@@ -2055,16 +2005,14 @@ void cGFPodiumState::loseFocus()
 INCLUDE_ASM("main/gamestate", cGFPodiumState_writeToReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Saves the podium game-flow state into a replay frame: only the base game-state part.
+ * Saves the podium game-flow state into a replay frame: only the base game-state part
+ * (cGameState::writeToReplayFrame).
  *
- * Calls cGameState_writeToReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_writeToReplayFrame's result, passed through (On Tour's writeToReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFPodiumState::writeToReplayFrame()
+void cGFPodiumState::writeToReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_writeToReplayFrame(this);
+    cGameState::writeToReplayFrame(stream);
 }
 #endif
 
@@ -2072,16 +2020,14 @@ void* cGFPodiumState::writeToReplayFrame()
 INCLUDE_ASM("main/gamestate", cGFPodiumState_readFromReplayFrame__FPv);
 #ifdef SKIP_ASM
 /**
- * Restores the podium game-flow state from a replay frame: only the base game-state part.
+ * Restores the podium game-flow state from a replay frame: only the base game-state part
+ * (cGameState::readFromReplayFrame).
  *
- * Calls cGameState_readFromReplayFrame; the replay frame stream passes through in the second argument register, which
- * this declaration does not name.
- *
- * @return cGameState_readFromReplayFrame's result, passed through (On Tour's readFromReplayFrame returns nothing)
+ * @param stream  the replay frame stream (On Tour cReplayFramePtr)
  */
-void* cGFPodiumState::readFromReplayFrame()
+void cGFPodiumState::readFromReplayFrame(cBxReplayFrame* stream)
 {
-    return cGameState_readFromReplayFrame(this);
+    cGameState::readFromReplayFrame(stream);
 }
 #endif
 

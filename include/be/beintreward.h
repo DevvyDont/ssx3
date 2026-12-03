@@ -198,7 +198,7 @@ struct cBERewardInterface : public cBEInterface {
     void setBit(int bit, unsigned char* bits) __asm__("cBERewardInterface_setBit");
     int getTrackPeakID(int locationID) __asm__("cBERewardInterface_getTrackPeakID");
     int getTrackTrophyID(int eventID, int locationID) __asm__("cBERewardInterface_getTrackTrophyID");
-    cBERewardDB* getDB() __asm__("cBERewardInterface_getDB");
+    static cBERewardDB* getDB() __asm__("cBERewardInterface_getDB");
     bool isBetterMedal(int oldMedal, int newMedal) __asm__("cBERewardInterface_isBetterMedal__FPvii");
     int getTotalNumPosters() __asm__("cBERewardInterface_getTotalNumPosters__FPv");
     int getTotalNumTradingCards() __asm__("cBERewardInterface_getTotalNumTradingCards__FPv");

@@ -99,7 +99,7 @@ struct cSpeechSys : virtual cStreamSys {
     void PurgeInstance(int i) __asm__("cSpeechSys_PurgeInstance");
     int IsPlaying(int i) __asm__("cSpeechSys_IsPlaying");
     int GetStreamId(int i) __asm__("cSpeechSys_GetStreamId");
-    void ReleaseHoldCallback() __asm__("cSpeechSys_ReleaseHoldCallback");
+    int ReleaseHoldCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ReleaseHoldCallback");
     int ApplyVolumeCallback(cMonitorInstance* msg) __asm__("cSpeechSys_ApplyVolumeCallback");
     int PollStreamCallback(cMonitorInstance* msg) __asm__("cSpeechSys_PollStreamCallback");
     bool AddRequest(int instIndex, int requestId, cRider* object, int identity, void (*callback)(int), int refresh,

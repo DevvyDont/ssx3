@@ -229,7 +229,7 @@ struct cBankMonitorInstance {
     // Fade's level that fades the sound out and stops it (name ours). [U] Fade sets mFading for -1 (a stream is
     // purged) and clamps any other level to 0..127; cBankMonitor's BANKMONITOR_FadeOut / StopHandle pass it.
     enum { kFadeStop = -1 };
-    void* Dist2Vol(int vol) __asm__("cBankMonitorInstance_Dist2Vol__FPvi");
+    int Dist2Vol(int vol, float dist, float range) __asm__("cBankMonitorInstance_Dist2Vol__FPvi");
     void Update3D(cBankMonitor* bm, float time) __asm__("cBankMonitorInstance_Update3D");
     void SetLastDistance(cBankMonitor* Monitor) __asm__("cBankMonitorInstance_SetLastDistance");
     void Pause() __asm__("cBankMonitorInstance_Pause");
