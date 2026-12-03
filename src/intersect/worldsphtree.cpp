@@ -5103,7 +5103,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_cAnimObjectNode);
  */
 cAnimObjectNode::cAnimObjectNode(int bucket, cBxReplayFrame* stream) : cAnimNode(bucket, stream)
 {
-    stream->read((char*)this, sizeof(cAnimObjectNodeState));
+    stream->read((char*)static_cast<cAnimObjectNodeState*>(this), sizeof(cAnimObjectNodeState));
     Flags |= 1;
 }
 #endif
@@ -5409,7 +5409,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimObjectNode_writeToReplayFrame);
 void cAnimObjectNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
     cAnimNode::writeToReplayFrame(stream);
-    stream->write((const char*)this, sizeof(cAnimObjectNodeState));
+    stream->write((const char*)static_cast<cAnimObjectNodeState*>(this), sizeof(cAnimObjectNodeState));
 }
 #endif
 
@@ -5503,7 +5503,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_cAnimTeeterNode);
  */
 cAnimTeeterNode::cAnimTeeterNode(int bucket, cBxReplayFrame* stream) : cAnimNode(bucket, stream)
 {
-    stream->read((char*)this, sizeof(cAnimTeeterNodeState));
+    stream->read((char*)static_cast<cAnimTeeterNodeState*>(this), sizeof(cAnimTeeterNodeState));
     Flags |= 1;
 }
 #endif
@@ -5743,7 +5743,7 @@ INCLUDE_ASM("intersect/worldsphtree", cAnimTeeterNode_writeToReplayFrame);
 void cAnimTeeterNode::writeToReplayFrame(cBxReplayFrame* stream)
 {
     cAnimNode::writeToReplayFrame(stream);
-    stream->write((const char*)this, sizeof(cAnimTeeterNodeState));
+    stream->write((const char*)static_cast<cAnimTeeterNodeState*>(this), sizeof(cAnimTeeterNodeState));
 }
 #endif
 

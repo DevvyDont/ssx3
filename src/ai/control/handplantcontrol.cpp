@@ -735,7 +735,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_writeToReplayFrame);
  */
 void cHandplantMotion::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 160);
+    obj->write((const char*)static_cast<cHandplantMotionState*>(this), 160);
 }
 #endif
 
@@ -752,7 +752,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_readFromReplayFrame)
  */
 void cHandplantMotion::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 160);
+    obj->read((char*)static_cast<cHandplantMotionState*>(this), 160);
 }
 #endif
 
@@ -1294,7 +1294,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_writeToReplayFrame);
  */
 void cAirMotion::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x4);
+    obj->write((const char*)static_cast<cAirMotionState*>(this), 0x4);
 }
 #endif
 
@@ -1311,7 +1311,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAirMotion_readFromReplayFrame);
  */
 void cAirMotion::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x4);
+    obj->read((char*)static_cast<cAirMotionState*>(this), 0x4);
 }
 #endif
 
@@ -1894,7 +1894,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_writeToReplayFrame);
  */
 void cRailslideMotion::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 80);
+    obj->write((const char*)static_cast<cRailslideMotionState*>(this), 80);
 }
 #endif
 
@@ -1911,7 +1911,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cRailslideMotion_readFromReplayFrame)
  */
 void cRailslideMotion::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 80);
+    obj->read((char*)static_cast<cRailslideMotionState*>(this), 80);
 }
 #endif
 
@@ -3062,7 +3062,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_writeToReplayFrame);
  */
 void cGroundMotion::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x18);
+    obj->write((const char*)static_cast<cGroundMotionState*>(this), 0x18);
 }
 #endif
 
@@ -3079,7 +3079,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cGroundMotion_readFromReplayFrame);
  */
 void cGroundMotion::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x18);
+    obj->read((char*)static_cast<cGroundMotionState*>(this), 0x18);
 }
 #endif
 

@@ -1625,7 +1625,7 @@ cAnimNode::cAnimNode(int bucket, cBxReplayFrame* data) : cMoveNode(bucket, data)
     // The element type has an empty constructor (tAnimMat, cAnimNode_cAnimNode); the array new keeps its loop.
     *slot = new (str_AnimMats, 0x20000000, 0) tAnimMat[node->Instance->m_Model->m_iNumMeshes];
     setAnimMeshCache();
-    data->read((char*)this, sizeof(cAnimNodeState));
+    data->read((char*)static_cast<cAnimNodeState*>(this), sizeof(cAnimNodeState));
     data->read((char*)&skippedWord, 4);
     cAnimNode::cacheFrame();
 }
@@ -1939,7 +1939,7 @@ void cAnimNode::writeToReplayFrame(cBxReplayFrame* data)
 {
     int dummy;
     cMoveNode::writeToReplayFrame(data);
-    data->write((const char*)this, sizeof(cAnimNodeState));
+    data->write((const char*)static_cast<cAnimNodeState*>(this), sizeof(cAnimNodeState));
     data->write((const char*)&dummy, 4);
 }
 #endif

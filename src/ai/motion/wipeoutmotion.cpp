@@ -983,7 +983,7 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_writeToReplayFrame);
  */
 void cWipeoutMotion::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x40);
+    obj->write((const char*)static_cast<cWipeoutMotionState*>(this), 0x40);
 }
 #endif
 
@@ -1001,7 +1001,7 @@ INCLUDE_ASM("ai/motion/wipeoutmotion", cWipeoutMotion_readFromReplayFrame);
  */
 void cWipeoutMotion::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x40);
+    obj->read((char*)static_cast<cWipeoutMotionState*>(this), 0x40);
 }
 #endif
 

@@ -2577,7 +2577,7 @@ INCLUDE_ASM("ai/ai", cGateControl_writeToReplayFrame);
  */
 void cGateControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 20);
+    obj->write((const char*)static_cast<cGateControlState*>(this), 20);
 }
 #endif
 
@@ -2592,7 +2592,7 @@ INCLUDE_ASM("ai/ai", cGateControl_readFromReplayFrame);
  */
 void cGateControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 20);
+    obj->read((char*)static_cast<cGateControlState*>(this), 20);
 }
 #endif
 
@@ -2758,7 +2758,7 @@ INCLUDE_ASM("ai/ai", cFinishLineControl_writeToReplayFrame);
  */
 void cFinishLineControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x4);
+    obj->write((const char*)static_cast<cFinishLineControlState*>(this), 0x4);
 }
 #endif
 
@@ -2773,7 +2773,7 @@ INCLUDE_ASM("ai/ai", cFinishLineControl_readFromReplayFrame);
  */
 void cFinishLineControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x4);
+    obj->read((char*)static_cast<cFinishLineControlState*>(this), 0x4);
 }
 #endif
 
@@ -4148,7 +4148,7 @@ INCLUDE_ASM("ai/ai", cWipeoutControl_writeToReplayFrame);
  */
 void cWipeoutControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x80);
+    obj->write((const char*)static_cast<cWipeoutControlState*>(this), 0x80);
 }
 #endif
 
@@ -4166,7 +4166,7 @@ INCLUDE_ASM("ai/ai", cWipeoutControl_readFromReplayFrame);
  */
 void cWipeoutControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x80);
+    obj->read((char*)static_cast<cWipeoutControlState*>(this), 0x80);
 }
 #endif
 
@@ -4730,7 +4730,7 @@ INCLUDE_ASM("ai/ai", cResetControl_writeToReplayFrame);
  */
 void cResetControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x8);
+    obj->write((const char*)static_cast<cResetControlState*>(this), 0x8);
 }
 #endif
 
@@ -4747,7 +4747,7 @@ INCLUDE_ASM("ai/ai", cResetControl_readFromReplayFrame);
  */
 void cResetControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x8);
+    obj->read((char*)static_cast<cResetControlState*>(this), 0x8);
 }
 #endif
 
@@ -4978,7 +4978,7 @@ INCLUDE_ASM("ai/ai", cNaturalAirControl_writeToReplayFrame);
  */
 void cNaturalAirControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 20);
+    obj->write((const char*)static_cast<cNaturalAirControlState*>(this), 20);
 }
 #endif
 
@@ -4995,7 +4995,7 @@ INCLUDE_ASM("ai/ai", cNaturalAirControl_readFromReplayFrame);
  */
 void cNaturalAirControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 20);
+    obj->read((char*)static_cast<cNaturalAirControlState*>(this), 20);
 }
 #endif
 
@@ -6044,7 +6044,7 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_writeToReplayFrame);
  */
 void cBoardPressControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 20);
+    obj->write((const char*)static_cast<cBoardPressControlState*>(this), 20);
 }
 #endif
 
@@ -6061,7 +6061,7 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_readFromReplayFrame);
  */
 void cBoardPressControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 20);
+    obj->read((char*)static_cast<cBoardPressControlState*>(this), 20);
 }
 #endif
 
@@ -6726,7 +6726,7 @@ INCLUDE_ASM("ai/ai", cRailslideControl_writeToReplayFrame);
  */
 void cRailslideControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x8);
+    obj->write((const char*)static_cast<cRailslideControlState*>(this), 0x8);
 }
 #endif
 
@@ -6743,7 +6743,7 @@ INCLUDE_ASM("ai/ai", cRailslideControl_readFromReplayFrame);
  */
 void cRailslideControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x8);
+    obj->read((char*)static_cast<cRailslideControlState*>(this), 0x8);
 }
 #endif
 
@@ -7098,7 +7098,7 @@ INCLUDE_ASM("ai/ai", cHandplantControl_writeToReplayFrame);
  */
 void cHandplantControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 20);
+    obj->write((const char*)static_cast<cHandplantControlState*>(this), 20);
 }
 #endif
 
@@ -7115,7 +7115,7 @@ INCLUDE_ASM("ai/ai", cHandplantControl_readFromReplayFrame);
  */
 void cHandplantControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 20);
+    obj->read((char*)static_cast<cHandplantControlState*>(this), 20);
 }
 #endif
 
@@ -8839,7 +8839,7 @@ INCLUDE_ASM("ai/ai", cSpinControl_writeToReplayFrame);
  */
 void cSpinControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 88);
+    obj->write((const char*)static_cast<cSpinControlState*>(this), 88);
 }
 #endif
 
@@ -8856,7 +8856,7 @@ INCLUDE_ASM("ai/ai", cSpinControl_readFromReplayFrame);
  */
 void cSpinControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 88);
+    obj->read((char*)static_cast<cSpinControlState*>(this), 88);
 }
 #endif
 
@@ -9050,7 +9050,7 @@ INCLUDE_ASM("ai/ai", cUberGrindControl_writeToReplayFrame);
  */
 void cUberGrindControl::writeToReplayFrame(cBxReplayFrame* obj)
 {
-    obj->write((const char*)this, 0x8);
+    obj->write((const char*)static_cast<cUberGrindControlState*>(this), 0x8);
 }
 #endif
 
@@ -9067,7 +9067,7 @@ INCLUDE_ASM("ai/ai", cUberGrindControl_readFromReplayFrame);
  */
 void cUberGrindControl::readFromReplayFrame(cBxReplayFrame* obj)
 {
-    obj->read((char*)this, 0x8);
+    obj->read((char*)static_cast<cUberGrindControlState*>(this), 0x8);
 }
 #endif
 

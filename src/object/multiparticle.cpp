@@ -832,7 +832,7 @@ struct sParticle_8DB0 {
 cAnimComboNode::cAnimComboNode(int bucket, cBxReplayFrame* stream) : cAnimObjectNode(bucket, stream)
 {
     sParticle_8DB0** pp = (sParticle_8DB0**)(&ComboXform);
-    stream->read((char*)this, sizeof(cAnimComboNodeState));
+    stream->read((char*)static_cast<cAnimComboNodeState*>(this), sizeof(cAnimComboNodeState));
     *pp = new (str_ComboXform, 0x20000000, 0) sParticle_8DB0[NumAnimMeshes];
     setComboXform();
 }
@@ -1026,7 +1026,7 @@ INCLUDE_ASM("object/multiparticle", cAnimComboNode_writeToReplayFrame);
 void cAnimComboNode::writeToReplayFrame(cBxReplayFrame* obj)
 {
     cAnimObjectNode::writeToReplayFrame(obj);
-    obj->write((const char*)this, sizeof(cAnimComboNodeState));
+    obj->write((const char*)static_cast<cAnimComboNodeState*>(this), sizeof(cAnimComboNodeState));
 }
 #endif
 
