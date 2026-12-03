@@ -3,8 +3,9 @@
 //
 // Rasterizes a frame's sGfxDrawList the way the GS draws it: integer sample points, the texture function, alpha test
 // with AFAIL, Z test / mask, the ALPHA blend equation with COLCLAMP, bilinear or nearest sampling with CLAMP / REPEAT,
-// the scissor. With SSX3_FRAME_DIR=dir set, every SSX3_FRAME_EVERY-th frame (default 1) is rasterized and written to
-// dir/frame_NNNNNN.png; other frames cost nothing. The images come from the user's disc: scratch only, never in git.
+// the scissor; 3D records only as wireframes (SSX3_GFX_BOXES=1: opaque lines, no Z). With SSX3_FRAME_DIR=dir set,
+// every SSX3_FRAME_EVERY-th frame (default 1) is rasterized and written to dir/frame_NNNNNN.png; other frames cost
+// nothing. The images come from the user's disc: scratch only, never in git.
 #ifndef HOST_GFX_SWBACKEND_H
 #define HOST_GFX_SWBACKEND_H
 
@@ -36,6 +37,7 @@ private:
     };
 
     void drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1, const sGfxVertex* v2);
+    void drawLine(const sGfxRenderState& st, const sGfxVertex& a, const sGfxVertex& b);
     void rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b, const sScreenVertex& c);
     void sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, int out[4]) const;
     void shadePixel(const sGfxRenderState& st, int x, int y, float z, const int colour[4]);

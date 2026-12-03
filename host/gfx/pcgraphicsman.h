@@ -12,12 +12,19 @@
 // The back end: D3D11 in the game window on Windows (d3d11backend.h), the software rasterizer elsewhere or with
 // SSX3_GFX=software (swbackend.h).
 // Slots drawn so far (2D, P4a): RenderTriStrip, RenderIndexedTriList, DrawSprite, DrawRotatedSprite, DrawString3D(1).
-// Models, particles, snow, trails, grid meshes and render targets stay null (P7).
+// 3D records (round S1; notes/port/RENDERER3D.md): RenderModel culls as the PS2 does (ClipBoundBox against the net
+// matrix, the guard-band retest) and records the instance; the patch manager's AddPatch records each queued patch.
+// Each record carries the view it was drawn in (world -> clip) and the draw state the PS2 would sort it by; the back
+// ends draw no geometry yet, only wireframes with SSX3_GFX_BOXES=1. SSX3_GFX_STATS=N logs the culled / drawn counts
+// every N 3D frames; a dumped frame (SSX3_FRAME_DIR) gets DIR/frame_NNNNNN.txt with its views and records.
+// Characters, particles, snow, trails, grid meshes and render targets stay null (P7).
 #ifndef HOST_GFX_PCGRAPHICSMAN_H
 #define HOST_GFX_PCGRAPHICSMAN_H
 
 #include "nullgraphicsman.h"
 #include "gfxdraw.h"
+
+struct tPatchRecord;
 
 class cPCGraphicsMan : public cNullGraphicsMan {
 public:
@@ -56,8 +63,21 @@ public:
     virtual void DrawString3D1(cFont& font, float x, float y, const unsigned short* str, float xscale, float yscale,
                                float iwidth, float iheight, const tARGB& colour, float depth);
 
+    // 3D records
+    virtual void RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
+                             const t4Matrix& bmat, float opacity, const t4Matrix* animMats, const t4Matrix* texMat,
+                             int flags);
+    virtual void RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                             int renderFlags);
+
     /** cPS2GraphicsMan::setTextureFunction: texture @p texId's TEX0.TFX (eGfxTexFunc; MODULATE when added). */
     void SetTextureFunction(int texId, int tfx);
+
+    /** The patch hook (nullfactories.h): records a patch the patch manager queued (@p list >= 0) or counts a drop. */
+    virtual int ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat);
+    virtual int GetOutCode(const t4Vector& point);
+    static void PatchHook(void* ctx, const tPatchRecord* patch, const unsigned char* edgeLods,
+                          const int* textureIds, int clip, int list);
 
 protected:
     /** A sprite corner (GS SPRITE vertex): screen pixels, GS depth, UV. */
@@ -76,6 +96,38 @@ protected:
                                            float depth);
     void traceFrame() const;
 
+    /** Per-frame 3D counts (SSX3_GFX_STATS). */
+    struct s3dStats {
+        int mFrames;                ///< frames with a RenderModel or AddPatch call (3D frames)
+        int mModelCalls;            ///< RenderModel calls
+        int mModelSkipped;          ///< returned before the cull: meshes disabled or opacity 0
+        int mModelOutside;          ///< culled: GM_CLIPCODE_OUTSIDE against the net matrix
+        int mModelCrossing;         ///< drawn, crossing the view (of which mModelGuard cross the guard band)
+        int mModelGuard;
+        int mModelInside;           ///< drawn, inside the view (or not tested: flags 0x400)
+        int mPatches[4];            ///< AddPatch: queued 4 x 4, 6 x 6, 8 x 8, mixed
+        int mPatchDropped;          ///< AddPatch: dropped by a full queue
+        int mPatchCrossing;         ///< AddPatch with clip 1 (from the frustum's crossing list)
+        int mClip[3];               ///< ClipBoundBox results from every caller: inside, outside, crossing
+        int mOutCodeCalls, mOutCodeOff; ///< GetOutCode calls, and how many were off screen (a non-zero code)
+    };
+    /** What a dumped frame's camera file says about one 3D view. */
+    struct sFrameCamera {
+        t4Matrix mView;             ///< world -> camera (the game's SetView1 matrix)
+        tRect mWindow;
+        float mFov, mMinZ, mMaxZ, mZBias;
+        int mOrthographic;
+        t4Matrix mNet, mScreenWorld, mGuard; ///< the derived matrices, for checks against the PS2 formulas
+        sProjection mProj;
+    };
+
+    int recordView();
+    sGfxRecord* addRecord(const unsigned int* words);
+    void sortWords(unsigned int program, unsigned int* words);
+    void patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list);
+    void endFrameStats();
+    void writeFrameFile() const;
+
     sGfxDrawList mList;             ///< this frame's draws (host heap)
     cGfxBackend* mBackend;
     const char* mBackendName;       ///< "D3D11" or "software" (SSX3_GFX)
@@ -85,6 +137,12 @@ protected:
     int mFrameScissors[kMaxFrameScissors][4];
     int mNumFrameScissors;
     int mTraceFrame;                ///< SSX3_GFX_TRACE: the frame whose draw list is logged, else -1
+    s3dStats mStats;                ///< since the last SSX3_GFX_STATS line
+    int mStatsEvery;                ///< SSX3_GFX_STATS: 3D frames per line, 0 = off
+    int mFrameHas3D;                ///< a RenderModel or AddPatch call this frame
+    sFrameCamera mFrameCameras[kMaxFrameViews];  ///< per entry of mList.mViews (the first kMaxFrameViews)
+    const char* mFrameDir;          ///< SSX3_FRAME_DIR: camera / record files beside the dumped frames
+    int mFrameEvery;                ///< SSX3_FRAME_EVERY
 };
 
 #endif /* HOST_GFX_PCGRAPHICSMAN_H */

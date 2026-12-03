@@ -15,16 +15,38 @@ void GfxDrawListReset(sGfxDrawList* list)
 {
     list->mNumVertices = 0;
     list->mNumDraws = 0;
+    list->mNumRecords = 0;
+    list->mNumViews = 0;
 }
 
 void GfxDrawListFree(sGfxDrawList* list)
 {
     free(list->mVertices);
     free(list->mDraws);
+    free(list->mRecords);
+    free(list->mViews);
     list->mVertices = 0;
     list->mDraws = 0;
-    list->mMaxVertices = list->mMaxDraws = 0;
+    list->mRecords = 0;
+    list->mViews = 0;
+    list->mMaxVertices = list->mMaxDraws = list->mMaxRecords = list->mMaxViews = 0;
     GfxDrawListReset(list);
+}
+
+/** Grows @p *array (of @p size-byte items, @p *max of them) to hold @p need. @return 0 when out of memory */
+static int Grow(void** array, int* max, int need, int first, size_t size)
+{
+    if (need <= *max)
+        return 1;
+    int n = *max ? *max : first;
+    while (n < need)
+        n *= 2;
+    void* p = realloc(*array, size * n);
+    if (!p)
+        return 0;
+    *array = p;
+    *max = n;
+    return 1;
 }
 
 sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int numVertices,
@@ -52,11 +74,129 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mState = state;
     d->mFirstVertex = list->mNumVertices;
     d->mNumVertices = numVertices;
+    d->mRecord = -1;
     memcpy(d->mSortState, sortState, sizeof d->mSortState);
     d->mSortView = sortView;
     sGfxVertex* v = list->mVertices + list->mNumVertices;
     list->mNumVertices += numVertices;
     return v;
+}
+
+sGfxRecord* GfxDrawListAddRecord(sGfxDrawList* list, const sGfxRenderState& state, const unsigned int* sortState,
+                                 int sortView)
+{
+    if (!Grow((void**)&list->mRecords, &list->mMaxRecords, list->mNumRecords + 1, 256, sizeof(sGfxRecord)))
+        return 0;
+    if (!GfxDrawListAdd(list, state, 0, sortState, sortView))
+        return 0;
+    sGfxDraw* d = &list->mDraws[list->mNumDraws - 1];
+    d->mRecord = list->mNumRecords;
+    sGfxRecord* r = &list->mRecords[list->mNumRecords++];
+    memset(r, 0, sizeof *r);
+    return r;
+}
+
+int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4])
+{
+    for (int i = list->mNumViews - 1; i >= 0; i--)
+        if (!memcmp(list->mViews[i].mClip, clip, sizeof list->mViews[i].mClip))
+            return i;
+    if (!Grow((void**)&list->mViews, &list->mMaxViews, list->mNumViews + 1, 16, sizeof(sGfxView)))
+        return -1;
+    memcpy(list->mViews[list->mNumViews].mClip, clip, sizeof list->mViews[0].mClip);
+    return list->mNumViews++;
+}
+
+int GfxBoxesEnabled()
+{
+    static int sBoxes = -1;
+    if (sBoxes < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_BOXES");
+        sBoxes = v && *v != '0';
+    }
+    return sBoxes;
+}
+
+/** World point (@p x, @p y, @p z) through view @p m into a line vertex of colour @p rgb. */
+static void WirePoint(sGfxVertex* v, const float m[4][4], float x, float y, float z, unsigned int rgb)
+{
+    v->mX = m[0][0] * x + m[1][0] * y + m[2][0] * z + m[3][0];
+    v->mY = m[0][1] * x + m[1][1] * y + m[2][1] * z + m[3][1];
+    v->mZ = m[0][2] * x + m[1][2] * y + m[2][2] * z + m[3][2];
+    v->mW = m[0][3] * x + m[1][3] * y + m[2][3] * z + m[3][3];
+    v->mU = v->mV = 0.0f;
+    v->mR = (unsigned char)(rgb >> 16), v->mG = (unsigned char)(rgb >> 8), v->mB = (unsigned char)rgb;
+    v->mA = 0x80;
+}
+
+/** P(s, t) of a patch's power-basis vectors (TERRAIN.md §3): coeff[4a + k] multiplies s^(3-k) t^(3-a). */
+static void PatchPoint(const sGfxRecord& rec, float s, float t, float* p)
+{
+    float bs[4] = {s * s * s, s * s, s, 1.0f}, bt[4] = {t * t * t, t * t, t, 1.0f};
+    for (int e = 0; e < 3; e++) {
+        float sum = 0.0f;
+        for (int a = 0; a < 4; a++) {
+            float row = 0.0f;
+            for (int k = 0; k < 4; k++)
+                row += rec.mCoeff[4 * a + k][e] * bs[k];
+            sum += row * bt[a];
+        }
+        p[e] = sum;
+    }
+}
+
+int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVertex* out)
+{
+    if (rec.mView < 0 || rec.mView >= list.mNumViews)
+        return 0;
+    const float(*m)[4] = list.mViews[rec.mView].mClip;
+    int n = 0;
+    if (rec.mKind == kGfxRecordModel) {
+        // mClip: the view test (0 inside, 2 crossing: GMClipCodes); flags 0x20: crossing the guard band too
+        unsigned int rgb = rec.mClip == 0 ? 0x40FF40u : ((rec.mFlags & 0x20) ? 0xFF8020u : 0xFFFF40u);
+        const float* lo = rec.mMin;
+        const float* hi = rec.mMax;
+        for (int i = 0; i < 12; i++) {
+            // edge i: axis i / 4, the other two axes from the bits of i % 4
+            int axis = i / 4, b0 = i & 1, b1 = (i >> 1) & 1;
+            float a[3], b[3];
+            for (int e = 0; e < 3; e++) {
+                int bit = e == axis ? 0 : (e == (axis + 1) % 3 ? b0 : b1);
+                a[e] = bit ? hi[e] : lo[e];
+                b[e] = e == axis ? hi[e] : a[e];
+            }
+            WirePoint(&out[n++], m, a[0], a[1], a[2], rgb);
+            WirePoint(&out[n++], m, b[0], b[1], b[2], rgb);
+        }
+        return n;
+    }
+    if (rec.mKind != kGfxRecordPatch)
+        return 0;
+    const unsigned char* l = rec.mEdgeLods;
+    unsigned int rgb = 0xFF60FFu;                               // mixed
+    if (l[0] == l[1] && l[0] == l[2] && l[0] == l[3])
+        rgb = l[0] == 8 ? 0xFF6050u : (l[0] == 6 ? 0x50FF60u : 0x6080FFu);
+    enum { kSegments = 8 };
+    // the four edges (s = 0, s = 1, t = 0, t = 1) and the iso-lines s = 1/2, t = 1/2
+    static const float kFixed[6] = {0.0f, 1.0f, 0.0f, 1.0f, 0.5f, 0.5f};
+    for (int c = 0; c < 6; c++) {
+        int fixS = c == 0 || c == 1 || c == 4;
+        unsigned int col = c < 4 ? rgb : ((rgb >> 1) & 0x7F7F7Fu);
+        float prev[3];
+        for (int k = 0; k <= kSegments; k++) {
+            float u = (float)k / kSegments, p[3];
+            if (fixS)
+                PatchPoint(rec, kFixed[c], u, p);
+            else
+                PatchPoint(rec, u, kFixed[c], p);
+            if (k > 0) {
+                WirePoint(&out[n++], m, prev[0], prev[1], prev[2], col);
+                WirePoint(&out[n++], m, p[0], p[1], p[2], col);
+            }
+            prev[0] = p[0], prev[1] = p[1], prev[2] = p[2];
+        }
+    }
+    return n;
 }
 
 unsigned int GfxPs2SortKey(const unsigned int* s)
@@ -120,54 +260,84 @@ unsigned int GfxPs2SortKey(const unsigned int* s)
     return (layerRank << 26) | (alphaRank << 16) | (programRank << 13) | (texBits << 3);
 }
 
+/** qsort order of unsigned 64-bit keys, ascending. */
+static int CompareU64(const void* a, const void* b)
+{
+    unsigned long long x = *(const unsigned long long*)a, y = *(const unsigned long long*)b;
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+/** A hash of a draw's bucket identity (its view and draw-state words). */
+static unsigned int BucketHash(const sGfxDraw& d)
+{
+    unsigned int h = 2166136261u ^ (unsigned int)d.mSortView;
+    for (int i = 0; i < 5; i++)
+        h = (h ^ d.mSortState[i]) * 16777619u;
+    return h ^ (h >> 15);
+}
+
 void GfxDrawListSortLikePs2(sGfxDrawList* list)
 {
     int n = list->mNumDraws;
     if (n < 2)
         return;
-    // buckets in creation order: the first draw of each, its key; bucket[i] for every draw
-    int* bucketOf = (int*)malloc(sizeof(int) * n);
+    // buckets in creation order: the first draw of each, its key; the draws of a bucket chained in list order
+    int slots = 64;
+    while (slots < 2 * n)
+        slots *= 2;
+    int* table = (int*)malloc(sizeof(int) * slots);         // bucket index per hash slot, -1 empty
     int* firstDraw = (int*)malloc(sizeof(int) * n);
+    int* lastDraw = (int*)malloc(sizeof(int) * n);
+    int* nextDraw = (int*)malloc(sizeof(int) * n);
     unsigned int* key = (unsigned int*)malloc(sizeof(unsigned int) * n);
     int* order = (int*)malloc(sizeof(int) * n);
     sGfxDraw* sorted = (sGfxDraw*)malloc(sizeof(sGfxDraw) * n);
-    if (!bucketOf || !firstDraw || !key || !order || !sorted) {
-        free(bucketOf), free(firstDraw), free(key), free(order), free(sorted);
+    if (!table || !firstDraw || !lastDraw || !nextDraw || !key || !order || !sorted) {
+        free(table), free(firstDraw), free(lastDraw), free(nextDraw), free(key), free(order), free(sorted);
         return;
     }
+    memset(table, 0xFF, sizeof(int) * slots);
     int buckets = 0;
     for (int i = 0; i < n; i++) {
         const sGfxDraw& d = list->mDraws[i];
-        int b = 0;
-        for (; b < buckets; b++) {
+        nextDraw[i] = -1;
+        unsigned int h = BucketHash(d) & (unsigned int)(slots - 1);
+        int b;
+        for (;; h = (h + 1) & (unsigned int)(slots - 1)) {
+            b = table[h];
+            if (b < 0)
+                break;
             const sGfxDraw& f = list->mDraws[firstDraw[b]];
             if (f.mSortView == d.mSortView && !memcmp(f.mSortState, d.mSortState, sizeof d.mSortState))
                 break;
         }
-        if (b == buckets) {
-            firstDraw[buckets] = i;
-            key[buckets] = GfxPs2SortKey(d.mSortState);
-            order[buckets] = buckets;
-            buckets++;
+        if (b < 0) {
+            b = buckets++;
+            table[h] = b;
+            firstDraw[b] = lastDraw[b] = i;
+            key[b] = GfxPs2SortKey(d.mSortState);
+            order[b] = b;
+        } else {
+            nextDraw[lastDraw[b]] = i;
+            lastDraw[b] = i;
         }
-        bucketOf[i] = b;
     }
     // stable: decreasing key, ties in creation order (the retail radix sort on the complemented key)
-    for (int i = 1; i < buckets; i++) {
-        int b = order[i], j = i;
-        while (j > 0 && key[order[j - 1]] < key[b]) {
-            order[j] = order[j - 1];
-            j--;
-        }
-        order[j] = b;
+    unsigned long long* pairs = (unsigned long long*)malloc(sizeof(unsigned long long) * buckets);
+    if (pairs) {
+        for (int b = 0; b < buckets; b++)
+            pairs[b] = (unsigned long long)~key[b] << 32 | (unsigned int)b;
+        qsort(pairs, (size_t)buckets, sizeof pairs[0], CompareU64);
+        for (int b = 0; b < buckets; b++)
+            order[b] = (int)(unsigned int)pairs[b];
+        free(pairs);
     }
     int m = 0;
     for (int k = 0; k < buckets; k++)
-        for (int i = firstDraw[order[k]]; i < n; i++)
-            if (bucketOf[i] == order[k])
-                sorted[m++] = list->mDraws[i];
+        for (int i = firstDraw[order[k]]; i >= 0; i = nextDraw[i])
+            sorted[m++] = list->mDraws[i];
     memcpy(list->mDraws, sorted, sizeof(sGfxDraw) * n);
-    free(bucketOf), free(firstDraw), free(key), free(order), free(sorted);
+    free(table), free(firstDraw), free(lastDraw), free(nextDraw), free(key), free(order), free(sorted);
 }
 
 // ---- cGfxTeeBackend ---------------------------------------------------------------------------------------------

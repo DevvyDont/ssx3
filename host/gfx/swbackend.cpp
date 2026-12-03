@@ -81,6 +81,15 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
         return;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
+        if (draw.mRecord >= 0) {
+            if (GfxBoxesEnabled()) {
+                sGfxVertex wire[kGfxMaxWireVertices];
+                int n = GfxRecordWireframe(list, list.mRecords[draw.mRecord], wire);
+                for (int i = 0; i + 1 < n; i += 2)
+                    drawLine(draw.mState, wire[i], wire[i + 1]);
+            }
+            continue;
+        }
         const sGfxVertex* v = list.mVertices + draw.mFirstVertex;
         for (int i = 0; i + 2 < draw.mNumVertices; i += 3)
             drawTriangle(draw.mState, v + i, v + i + 1, v + i + 2);
@@ -398,4 +407,68 @@ void cGfxSoftwareBackend::shadePixel(const sGfxRenderState& st, int x, int y, fl
         fb[3] = (unsigned char)(colour[3] > 255 ? 255 : colour[3]);
     if (writeZ)
         mDepth[i] = z;
+}
+
+// ---- lines ------------------------------------------------------------------------------------------------------
+
+/**
+ * A wireframe line (3D records, SSX3_GFX_BOXES): clipped to the near side (z >= 0, as triangles), projected (pixel i
+ * sampled at i), clipped to the scissor and stepped one pixel along its longer axis; opaque, the vertex colour, alpha
+ * 0x80, no Z test or write.
+ */
+void cGfxSoftwareBackend::drawLine(const sGfxRenderState& st, const sGfxVertex& a, const sGfxVertex& b)
+{
+    sGfxVertex p = a, q = b;
+    if (p.mZ < 0.0f && q.mZ < 0.0f)
+        return;
+    if (p.mZ < 0.0f)
+        p = Lerp(p, q, p.mZ / (p.mZ - q.mZ));
+    else if (q.mZ < 0.0f)
+        q = Lerp(q, p, q.mZ / (q.mZ - p.mZ));
+    if (p.mW <= 1e-6f || q.mW <= 1e-6f)
+        return;
+    float x0 = (p.mX / p.mW + 1.0f) * (kGfxScreenWidth * 0.5f), y0 = (1.0f - p.mY / p.mW) * (kGfxScreenHeight * 0.5f);
+    float x1 = (q.mX / q.mW + 1.0f) * (kGfxScreenWidth * 0.5f), y1 = (1.0f - q.mY / q.mW) * (kGfxScreenHeight * 0.5f);
+    // Liang-Barsky against the scissor's sample points
+    float lo[2] = {(float)st.mScissor[0] - 0.5f, (float)st.mScissor[1] - 0.5f};
+    float hi[2] = {(float)st.mScissor[2] + 0.49f, (float)st.mScissor[3] + 0.49f};
+    float t0 = 0.0f, t1 = 1.0f, d[2] = {x1 - x0, y1 - y0}, o[2] = {x0, y0};
+    for (int axis = 0; axis < 2; axis++) {
+        float num[2] = {o[axis] - lo[axis], hi[axis] - o[axis]};
+        float den[2] = {-d[axis], d[axis]};
+        for (int side = 0; side < 2; side++) {
+            if (den[side] == 0.0f) {
+                if (num[side] < 0.0f)
+                    return;
+                continue;
+            }
+            float t = num[side] / den[side];
+            if (den[side] < 0.0f) {
+                if (t > t1)
+                    return;
+                if (t > t0)
+                    t0 = t;
+            } else {
+                if (t < t0)
+                    return;
+                if (t < t1)
+                    t1 = t;
+            }
+        }
+    }
+    float sx = x0 + d[0] * t0, sy = y0 + d[1] * t0, ex = x0 + d[0] * t1, ey = y0 + d[1] * t1;
+    float len = fabsf(ex - sx) > fabsf(ey - sy) ? fabsf(ex - sx) : fabsf(ey - sy);
+    int steps = (int)ceilf(len);
+    if (steps > 4 * (kGfxScreenWidth + kGfxScreenHeight))
+        steps = 4 * (kGfxScreenWidth + kGfxScreenHeight);
+    for (int k = 0; k <= steps; k++) {
+        float t = steps ? (float)k / (float)steps : 0.0f;
+        int x = (int)floorf(sx + (ex - sx) * t + 0.5f), y = (int)floorf(sy + (ey - sy) * t + 0.5f);
+        if (x < st.mScissor[0] || x > st.mScissor[2] || y < st.mScissor[1] || y > st.mScissor[3])
+            continue;
+        if (x < 0 || x >= kGfxScreenWidth || y < 0 || y >= kGfxScreenHeight)
+            continue;
+        unsigned char* px = mFrame + 4 * (y * kGfxScreenWidth + x);
+        px[0] = p.mR, px[1] = p.mG, px[2] = p.mB, px[3] = 0x80;
+    }
 }

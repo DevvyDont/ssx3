@@ -2,19 +2,27 @@
 
 #include <string.h>
 
-#include "pcgraphicsman.h"
 #include "swbackend.h"
 #include "d3d11backend.h"
 #include "texdecode.h"
 #include "../plat/hostlog.h"
 
+#include <stdio.h>
+
+#include "pcgraphicsman.h"
+#include "nullfactories.h"
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "placementnew.h"
 #include "render/font.h"
+#include "world/instancerecord.h"
+#include "world/worldrecords.h"
+#include "world/patchrecord.h"
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+extern int cRenderToggles_m_DisableMeshes;
 
 // ---- the factory ------------------------------------------------------------------------------------------------
 
@@ -205,10 +213,25 @@ cPCGraphicsMan::cPCGraphicsMan()
         for (const char* c = trace; *c >= '0' && *c <= '9'; c++)
             mTraceFrame = mTraceFrame * 10 + (*c - '0');
     }
+    memset(&mStats, 0, sizeof mStats);
+    const char* stats = GfxGetEnv("SSX3_GFX_STATS");
+    mStatsEvery = 0;
+    for (const char* c = stats; c && *c >= '0' && *c <= '9'; c++)
+        mStatsEvery = mStatsEvery * 10 + (*c - '0');
+    mFrameHas3D = 0;
+    mFrameDir = GfxGetEnv("SSX3_FRAME_DIR");
+    const char* every = GfxGetEnv("SSX3_FRAME_EVERY");
+    mFrameEvery = 0;
+    for (const char* c = every; c && *c >= '0' && *c <= '9'; c++)
+        mFrameEvery = mFrameEvery * 10 + (*c - '0');
+    if (mFrameEvery < 1)
+        mFrameEvery = 1;
+    GfxSetPatchHook(PatchHook, this);
 }
 
 cPCGraphicsMan::~cPCGraphicsMan()
 {
+    GfxSetPatchHook(0, 0);
     delete mBackend;
     GfxDrawListFree(&mList);
 }
@@ -599,6 +622,343 @@ void cPCGraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigned
     drawString(font, x, y, str, xscale, yscale, iwidth, iheight, colour, depth);
 }
 
+// ---- 3D records -------------------------------------------------------------------------------------------------
+
+/**
+ * The current 3D view in the draw list (interned): world -> this list's clip space, from the PS2's own projection.
+ * The net matrix gives GL-style clip coordinates c; cPS2GraphicsMan::projectToScreen takes them to GS pixels as
+ * mScreenScale * c / w + mScreenOffset (the VU path: x at the window centre + 2047.5, half a pixel left of the screen
+ * matrix's 2048), and GetScreenCoord's screen origin is (2048 - 320, 2048 - 224). So list x / w = (GS x - 1728) / 320
+ * - 1, y / w = 1 - (GS y - 1824) / 224 and z / w = 1 - GS Z / (2^24 - 1): linear in c, one matrix after the net one.
+ * A new view's camera goes into mFrameCameras for the frame file. @return the view index, or -1
+ */
+int cPCGraphicsMan::recordView()
+{
+    updateMatrices();
+    const sProjection& pr = mViewport.mProj;
+    const float halfW = kGfxScreenWidth * 0.5f, halfH = kGfxScreenHeight * 0.5f;
+    const float originX = 2048.0f - halfW, originY = 2048.0f - halfH;
+    float k[4][4];
+    memset(k, 0, sizeof k);
+    k[0][0] = pr.mScreenScale.x / halfW;
+    k[3][0] = (pr.mScreenOffset.x - originX) / halfW - 1.0f;
+    k[1][1] = -pr.mScreenScale.y / halfH;
+    k[3][1] = 1.0f - (pr.mScreenOffset.y - originY) / halfH;
+    k[2][2] = -pr.mScreenScale.z / (float)kZRange;
+    k[3][2] = 1.0f - pr.mScreenOffset.z / (float)kZRange;
+    k[3][3] = 1.0f;
+    float clip[4][4];
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& n = mNetMatrix.row[i];
+        float row[4] = {n.x, n.y, n.z, n.w};
+        for (int j = 0; j < 4; j++)
+            clip[i][j] = row[0] * k[0][j] + row[1] * k[1][j] + row[2] * k[2][j] + row[3] * k[3][j];
+    }
+    int before = mList.mNumViews;
+    int view = GfxDrawListAddView(&mList, clip);
+    if (view >= 0 && view == before && view < kMaxFrameViews) {
+        sFrameCamera& cam = mFrameCameras[view];
+        cam.mView = mViewStack[mViewDepth];
+        cam.mWindow = mViewport.mWindow;
+        cam.mFov = mViewport.mFov;
+        cam.mMinZ = mViewport.mMinZ;
+        cam.mMaxZ = mViewport.mMaxZ;
+        cam.mZBias = mViewport.mZBias;
+        cam.mOrthographic = mViewport.mOrthographic;
+        cam.mNet = mNetMatrix;
+        cam.mScreenWorld = mScreenWorld;
+        cam.mGuard = mGuardBandMatrix;
+        cam.mProj = pr;
+    }
+    return view;
+}
+
+/**
+ * The draw-state words a 3D record is sorted by: the game's current draw state (layer, blend, alpha sort, textures)
+ * with this viewport's scissor index in word 2 and VU program @p program in word 0 bits 6-9 (3: models, chain 3; 1 /
+ * 2: uniform / mixed patches, chains 1 / 2), as the PS2's defer record would carry it.
+ */
+void cPCGraphicsMan::sortWords(unsigned int program, unsigned int* words)
+{
+    sDrawState* ds = m_pCurrentDrawState;
+    ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x1Fu) | (unsigned int)(scissorIndex() & 0x1F);
+    memcpy(words, ds->m_bitGroups, sizeof ds->m_bitGroups);
+    memcpy(&words[4], &ds->m_textureState, sizeof words[4]);
+    words[0] = (words[0] & ~0x3C0u) | (program << 6);
+}
+
+/** Appends a record sorted by @p words, in the current view; its wireframe state is opaque with no Z test or write. */
+sGfxRecord* cPCGraphicsMan::addRecord(const unsigned int* words)
+{
+    int view = recordView();
+    if (view < 0)
+        return 0;
+    sGfxRenderState st;
+    memset(&st, 0, sizeof st);
+    st.mTexture = -1;
+    st.mZFunc = kGfxZAlways;
+    const int* sc = mViewport.mScissor;
+    st.mScissor[0] = (short)sc[0];
+    st.mScissor[1] = (short)sc[1];
+    st.mScissor[2] = (short)(sc[0] + sc[2] - 1);
+    st.mScissor[3] = (short)(sc[1] + sc[3] - 1);
+    sGfxRecord* r = GfxDrawListAddRecord(&mList, st, words, viewIndex(screenWorld()));
+    if (r)
+        r->mView = view;
+    return r;
+}
+
+/**
+ * RenderModel (cPS2GraphicsMan_RenderModel's entry, tools/.harness/results_host draft): nothing with the mesh render
+ * toggle set or opacity 0; unless @p flags has 0x400 the instance box is clipped (ClipBoundBox, slot 93) against the
+ * net matrix: outside returns, crossing is retested against the guard band and sets flags 0x20 unless inside it. The
+ * record keeps the instance, @p bmat, the box and the clip result; it is sorted as a chain-3 record of the current draw
+ * state, in layer 7 with Z writes off and depth-sorted by the object's distance (CalcSortZ) for model flag 8, depth-
+ * sorted for opacity below 1. TODO(S3): per mesh context: textures, the material's blend and sort state, the
+ * translucent double draw, the mesh hierarchy.
+ */
+void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
+                                 const t4Matrix& bmat, float opacity, const t4Matrix* animMats,
+                                 const t4Matrix* texMat, int flags)
+{
+    GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
+    (void)material, (void)animMats, (void)texMat;
+    mStats.mModelCalls++;
+    mFrameHas3D = 1;
+    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance) {
+        mStats.mModelSkipped++;
+        return;
+    }
+    updateMatrices();
+    t4Vector lo, hi;
+    lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;
+    hi.x = instance->m_fvMax.m[0], hi.y = instance->m_fvMax.m[1], hi.z = instance->m_fvMax.m[2], hi.w = 1.0f;
+    int clip = GM_CLIPCODE_INSIDE;
+    if (!(flags & 0x400)) {
+        clip = ClipBoundBox(lo, hi, mNetMatrix);
+        if (clip == GM_CLIPCODE_OUTSIDE) {
+            mStats.mModelOutside++;
+            return;
+        }
+        if (clip == GM_CLIPCODE_CROSSING && ClipBoundBox(lo, hi, mGuardBandMatrix) != GM_CLIPCODE_INSIDE)
+            flags |= 0x20;
+    }
+    if (clip == GM_CLIPCODE_CROSSING)
+        mStats.mModelCrossing++, mStats.mModelGuard += (flags & 0x20) != 0;
+    else
+        mStats.mModelInside++;
+    unsigned int words[5];
+    sortWords(3, words);
+    words[3] &= 0xC0000000u;
+    const tModelRecord* model = instance->m_Model;
+    int flag8 = model && (model->unk_010 & 8);
+    if (flag8) {
+        words[2] = (words[2] & ~0x3E0u) | 0xE0u;            // layer 7
+        words[1] = (words[1] & 0xFFBFFFFFu) | 0x400000u;    // Z mask
+    }
+    if (flag8 || opacity < 1.0f) {
+        // the draft's SetDepthState_RM: alpha-sort mode 2 keyed by Depth_RM of the object's position
+        const t4Vector& p = bmat.row[3];
+        const t4Matrix& n = mNetMatrix;
+        float w = n.row[0].w * p.x + n.row[1].w * p.y + n.row[2].w * p.z + n.row[3].w * p.w;
+        const t4Vector& sz = mViewport.mProj.mSortZScale;
+        float depth = w * sz.w;
+        depth = depth < 0.0f ? 0.0f : (depth > sz.x ? sz.x : depth);
+        unsigned int key = (unsigned int)(int)depth & 0xFFFFu;
+        words[1] = (words[1] & ~3u) | 2u;
+        words[2] = (words[2] & 0xE00003FFu) | ((key << 10) & 0x1FFFFC00u);
+        words[1] = (words[1] & 0xFE7FFFFFu) | 0x800000u;
+        words[1] = (words[1] & 0xFFCFFFFFu) | 0x300000u;
+        words[1] = (words[1] & 0xFFF00FFFu) | 0x14000u;
+    }
+    sGfxRecord* r = addRecord(words);
+    if (!r)
+        return;
+    r->mKind = kGfxRecordModel;
+    r->mSource = instance;
+    r->mId = instance->m_RID;
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& v = bmat.row[i];
+        r->mWorld[i][0] = v.x, r->mWorld[i][1] = v.y, r->mWorld[i][2] = v.z, r->mWorld[i][3] = v.w;
+    }
+    for (int e = 0; e < 3; e++)
+        r->mMin[e] = instance->m_fvMin.m[e], r->mMax[e] = instance->m_fvMax.m[e];
+    r->mClip = clip;
+    r->mFlags = flags;
+    r->mOpacity = opacity;
+}
+
+/** The 4-argument RenderModel: the base body forwards to the 7-argument slot (the PS2 class does not override it). */
+void cPCGraphicsMan::RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                                 int renderFlags)
+{
+    cNullGraphicsMan::RenderModel(obj, animMats, texMat, renderFlags);
+}
+
+/** ClipBoundBox (slot 93): cNullGraphicsMan's PS2 test, its results counted for SSX3_GFX_STATS. */
+int cPCGraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
+{
+    int r = cNullGraphicsMan::ClipBoundBox(minp, maxp, mat);
+    if (r >= 0 && r < 3)
+        mStats.mClip[r]++;
+    return r;
+}
+
+/** GetOutCode (slot 91): cNullGraphicsMan's PS2 test, counted for SSX3_GFX_STATS. */
+int cPCGraphicsMan::GetOutCode(const t4Vector& point)
+{
+    int r = cNullGraphicsMan::GetOutCode(point);
+    mStats.mOutCodeCalls++;
+    mStats.mOutCodeOff += r != 0;
+    return r;
+}
+
+/** cNullBezierMan's AddPatch hook (GfxSetPatchHook): forwards to @p ctx's patchAdded. */
+void cPCGraphicsMan::PatchHook(void* ctx, const tPatchRecord* patch, const unsigned char* edgeLods,
+                               const int* textureIds, int clip, int list)
+{
+    (void)textureIds;
+    ((cPCGraphicsMan*)ctx)->patchAdded(patch, edgeLods, clip, list);
+}
+
+/**
+ * A patch the patch manager queued (@p list 0-3) becomes a record: its box, coefficient vectors, edge sizes,
+ * corner and lightmap UVs and textures (what S2's cD3D11BezierMan needs to build and draw its grid), sorted as the
+ * PS2's DrawPatches defers it (chain 1 for a uniform patch, chain 2 for a mixed one; the base image and light page
+ * as the textures; the layer the game set, 2). A dropped patch (@p list -1) is counted.
+ */
+void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list)
+{
+    mFrameHas3D = 1;
+    if (list < 0) {
+        mStats.mPatchDropped++;
+        return;
+    }
+    mStats.mPatches[list]++;
+    mStats.mPatchCrossing += clip != 0;
+    unsigned int words[5];
+    sortWords(list == 3 ? 2u : 1u, words);
+    words[4] = (unsigned int)(unsigned short)patch->m_sTextures[0] | (unsigned int)patch->m_sTextures[1] << 16;
+    sGfxRecord* r = addRecord(words);
+    if (!r)
+        return;
+    r->mKind = kGfxRecordPatch;
+    r->mSource = patch;
+    r->mId = patch->m_RID;
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            r->mWorld[i][j] = i == j ? 1.0f : 0.0f;
+    for (int e = 0; e < 3; e++)
+        r->mMin[e] = patch->m_fvMin.m[e], r->mMax[e] = patch->m_fvMax.m[e];
+    r->mClip = clip;
+    r->mFlags = patch->m_iFlags;
+    r->mOpacity = 1.0f;
+    for (int i = 0; i < 4; i++)
+        r->mEdgeLods[i] = edgeLods[i];
+    for (int i = 0; i < 3; i++)
+        r->mTextures[i] = patch->m_sTextures[i];
+    const float(*blocks[4])[4] = {patch->m_fBm0, patch->m_fBm1, patch->m_fBm2, patch->m_fBm3};
+    for (int a = 0; a < 4; a++)
+        for (int k = 0; k < 4; k++)
+            for (int e = 0; e < 3; e++)
+                r->mCoeff[4 * a + k][e] = blocks[a][k][e];
+    for (int c = 0; c < 4; c++)
+        r->mUV[c][0] = patch->m_fUV0[c >> 1][2 * (c & 1)], r->mUV[c][1] = patch->m_fUV0[c >> 1][2 * (c & 1) + 1];
+    for (int i = 0; i < 4; i++)
+        r->mMapScale[i] = patch->m_fMapScale[i];
+    r->mQueue = list;
+}
+
+/** SSX3_GFX_STATS: every mStatsEvery 3D frames, the mean RenderModel / AddPatch counts per frame. */
+void cPCGraphicsMan::endFrameStats()
+{
+    if (!mFrameHas3D)
+        return;
+    mFrameHas3D = 0;
+    if (!mStatsEvery) {
+        memset(&mStats, 0, sizeof mStats);
+        return;
+    }
+    if (++mStats.mFrames < mStatsEvery)
+        return;
+    const s3dStats& t = mStats;
+    float f = 1.0f / (float)t.mFrames;
+    int drawn = t.mModelCrossing + t.mModelInside;
+    int patches = t.mPatches[0] + t.mPatches[1] + t.mPatches[2] + t.mPatches[3];
+    HostLog("gfx", "3D frame %d (%d frames): RenderModel %.1f: %.1f drawn (%.1f inside, %.1f crossing, %.1f of them the"
+            " guard band), %.1f culled, %.1f skipped; AddPatch %.1f: %.1f 4x4, %.1f 6x6, %.1f 8x8, %.1f mixed, %.1f"
+            " crossing, %.1f dropped", mFrameCount, t.mFrames, t.mModelCalls * f, drawn * f, t.mModelInside * f,
+            t.mModelCrossing * f, t.mModelGuard * f, t.mModelOutside * f, t.mModelSkipped * f,
+            (patches + t.mPatchDropped) * f, t.mPatches[0] * f, t.mPatches[1] * f, t.mPatches[2] * f,
+            t.mPatches[3] * f, t.mPatchCrossing * f, t.mPatchDropped * f);
+    HostLog("gfx", "3D frame %d: ClipBoundBox (every caller) %.1f inside, %.1f outside, %.1f crossing; GetOutCode %.1f,"
+            " %.1f off screen", mFrameCount, t.mClip[0] * f, t.mClip[1] * f, t.mClip[2] * f, t.mOutCodeCalls * f,
+            t.mOutCodeOff * f);
+    memset(&mStats, 0, sizeof mStats);
+}
+
+/** Writes "%g" floats of matrix @p m (row by row) to @p f. */
+static void WriteMatrix(FILE* f, const char* name, const float* m)
+{
+    fprintf(f, "%s", name);
+    for (int i = 0; i < 16; i++)
+        fprintf(f, " %.9g", m[i]);
+    fprintf(f, "\n");
+}
+
+/**
+ * The dumped frame's 3D views and records, DIR/frame_NNNNNN.txt (SSX3_FRAME_DIR): per view the game's view matrix
+ * (world -> camera), window, FOV, near / far, Z bias and the list's clip matrix; per record its kind, view, RID,
+ * clip, flags, box and position (models) or edge sizes and textures (patches).
+ */
+void cPCGraphicsMan::writeFrameFile() const
+{
+    char path[1024];
+    snprintf(path, sizeof path, "%s/frame_%06d.txt", mFrameDir, mList.mFrame);
+    FILE* f = fopen(path, "w");
+    if (!f)
+        return;
+    fprintf(f, "frame %d views %d records %d\n", mList.mFrame, mList.mNumViews, mList.mNumRecords);
+    fprintf(f, "tv %d %.9g %.9g\n", mTVDisplayFormat.mDisplayFormat, mTVDisplayFormat.mfXAspectAdjust,
+            mTVDisplayFormat.mfYAspectAdjust);
+    for (int v = 0; v < mList.mNumViews && v < kMaxFrameViews; v++) {
+        const sFrameCamera& c = mFrameCameras[v];
+        fprintf(f, "view %d window %g %g %g %g fov %.9g near %.9g far %.9g zbias %.9g ortho %d\n", v, c.mWindow.X,
+                c.mWindow.Y, c.mWindow.W, c.mWindow.H, c.mFov, c.mMinZ, c.mMaxZ, c.mZBias, c.mOrthographic);
+        const sProjection& p = c.mProj;
+        WriteMatrix(f, "  camera", &c.mView.row[0].x);
+        WriteMatrix(f, "  net", &c.mNet.row[0].x);
+        WriteMatrix(f, "  screenworld", &c.mScreenWorld.row[0].x);
+        WriteMatrix(f, "  guardband", &c.mGuard.row[0].x);
+        WriteMatrix(f, "  screenmatrix", &p.mScreenMatrix.row[0].x);
+        WriteMatrix(f, "  viewproj", &p.mViewProj.row[0].x);
+        WriteMatrix(f, "  guardview", &p.mGuardView.row[0].x);
+        const t4Vector* vec[6] = {&p.mClipMin, &p.mClipMax, &p.mScreenScale, &p.mScreenOffset, &p.mGuardScale,
+                                  &p.mGuardOffset};
+        fprintf(f, "  vectors");
+        for (int i = 0; i < 6; i++)
+            fprintf(f, " %.9g %.9g %.9g %.9g", vec[i]->x, vec[i]->y, vec[i]->z, vec[i]->w);
+        fprintf(f, "\n");
+        WriteMatrix(f, "  clip", &mList.mViews[v].mClip[0][0]);
+    }
+    for (int i = 0; i < mList.mNumDraws; i++) {
+        const sGfxDraw& d = mList.mDraws[i];
+        if (d.mRecord < 0)
+            continue;
+        const sGfxRecord& r = mList.mRecords[d.mRecord];
+        fprintf(f, "%s view %d rid %08x clip %d flags %x key %08x box %.9g %.9g %.9g %.9g %.9g %.9g",
+                r.mKind == kGfxRecordModel ? "model" : "patch", r.mView, r.mId, r.mClip, r.mFlags,
+                GfxPs2SortKey(d.mSortState), r.mMin[0], r.mMin[1], r.mMin[2], r.mMax[0], r.mMax[1], r.mMax[2]);
+        if (r.mKind == kGfxRecordModel)
+            fprintf(f, " pos %.9g %.9g %.9g opacity %g\n", r.mWorld[3][0], r.mWorld[3][1], r.mWorld[3][2],
+                    r.mOpacity);
+        else
+            fprintf(f, " lods %d %d %d %d tex %d %d %d\n", r.mEdgeLods[0], r.mEdgeLods[1], r.mEdgeLods[2],
+                    r.mEdgeLods[3], r.mTextures[0], r.mTextures[1], r.mTextures[2]);
+    }
+    fclose(f);
+}
+
 // ---- the frame --------------------------------------------------------------------------------------------------
 
 /** Logs the sorted draw list (SSX3_GFX_TRACE=frame). */
@@ -610,6 +970,13 @@ void cPCGraphicsMan::traceFrame() const
         const sGfxDraw& d = mList.mDraws[i];
         const sGfxRenderState& s = d.mState;
         const unsigned int* w = d.mSortState;
+        if (d.mRecord >= 0) {
+            const sGfxRecord& r = mList.mRecords[d.mRecord];
+            HostLog("gfx", " %3d key %08x st %08x %08x %08x %08x view %d %s rid %08x view3d %d clip %d", i,
+                    GfxPs2SortKey(w), w[0], w[1], w[2], w[3], d.mSortView,
+                    r.mKind == kGfxRecordModel ? "model" : "patch", r.mId, r.mView, r.mClip);
+            continue;
+        }
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
         for (int k = 0; k < d.mNumVertices; k++) {
             const sGfxVertex& v = mList.mVertices[d.mFirstVertex + k];
@@ -640,6 +1007,9 @@ void cPCGraphicsMan::DrawFrame()
     DisplayScale(mList.mPresent);
     if (mList.mFrame == mTraceFrame)
         traceFrame();
+    if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)
+        writeFrameFile();
+    endFrameStats();
     mBackend->BeginFrame(mList);
     mBackend->Draw(mList);
     mBackend->EndFrame(mList);

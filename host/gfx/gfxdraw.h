@@ -72,14 +72,50 @@ struct sGfxRenderState {
     short mScissor[4];          ///< SCISSOR: x0, y0, x1, y1, inclusive pixels
 };
 
-/** A run of triangles (a list: 3 vertices each) with one state. */
+/** A run of triangles (a list: 3 vertices each) with one state, or one 3D record (mRecord >= 0, no vertices). */
 struct sGfxDraw {
     sGfxRenderState mState;
     int mFirstVertex;
     int mNumVertices;
+    int mRecord;                ///< -1: immediate triangles; else the index of its sGfxRecord in the list
     // the front end's bookkeeping (back ends ignore it): what cPS2DeferManager buckets and sorts the draw by
     unsigned int mSortState[5]; ///< the game's sDrawState words (scissor index in word 2's low 5 bits; textures)
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
+};
+
+/** What a 3D record holds (round S1: records only, no geometry yet). */
+enum eGfxRecordKind {
+    kGfxRecordModel = 1,        ///< cGraphicsMan::RenderModel: a world model instance
+    kGfxRecordPatch = 2         ///< cBezierMan::AddPatch: a terrain patch
+};
+
+/** A 3D view of the frame: world -> clip in this list's convention (row vectors, p' = p M). */
+struct sGfxView {
+    float mClip[4][4];
+};
+
+/**
+ * A 3D record: what a 3D slot was asked to draw, the view it was drawn in and the game data a back end will need.
+ * The draw that carries it (sGfxDraw::mRecord) is sorted like any other. Round S1 draws no geometry: with
+ * SSX3_GFX_BOXES=1 a back end draws each record's wireframe (GfxRecordWireframe), else nothing.
+ */
+struct sGfxRecord {
+    int mKind;                  ///< eGfxRecordKind
+    int mView;                  ///< index into sGfxDrawList::mViews
+    const void* mSource;        ///< the game's record (tInstanceRecord / tPatchRecord): an id for logs only
+    unsigned int mId;           ///< its resource id (m_RID)
+    float mWorld[4][4];         ///< object -> world (models: RenderModel's BMat; patches: identity)
+    float mMin[3];              ///< the world-space box the game culls with (m_fvMin / m_fvMax)
+    float mMax[3];
+    int mClip;                  ///< models: the GMClipCode (after the guard-band retest); patches: AddPatch's clip
+    int mFlags;                 ///< models: RenderModel's flags (0x20: VU clipping); patches: tPatchRecord m_iFlags
+    float mOpacity;             ///< models: RenderModel's opacity
+    unsigned char mEdgeLods[4]; ///< patches: AddPatch's edge grid sizes (4, 6, 8) for edges 01, 23, 02, 13
+    short mTextures[3];         ///< patches: base image, light page, shine (m_sTextures)
+    float mCoeff[16][3];        ///< patches: the 16 power-basis vectors m_fBm0..3 (notes/port/TERRAIN.md §3)
+    float mUV[4][2];            ///< patches: the corner UVs (m_fUV0: first row left, right; last row left, right)
+    float mMapScale[4];         ///< patches: the lightmap-UV rectangle (m_fMapScale: origin u, v; size u, v)
+    int mQueue;                 ///< patches: the PS2 queue it went to (0: 4 x 4, 1: 6 x 6, 2: 8 x 8, 3: mixed)
 };
 
 /**
@@ -95,9 +131,19 @@ struct sGfxDrawList {
     sGfxDraw* mDraws;
     int mNumDraws;
     int mMaxDraws;
+    sGfxRecord* mRecords;       ///< the 3D records the draws refer to
+    int mNumRecords;
+    int mMaxRecords;
+    sGfxView* mViews;           ///< the 3D views the records refer to
+    int mNumViews;
+    int mMaxViews;
     unsigned char mClear[4];    ///< R, G, B, A
     unsigned char mPresent[3];  ///< the display copy's R, G, B multiplier, GS units (128 = 1.0; up to 255)
     int mFrame;                 ///< frames ended before this one
+};
+
+enum {
+    kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record
 };
 
 /** The environment variable @p name, or 0 when unset or empty (no system headers in the game-header units). */
@@ -115,6 +161,27 @@ void GfxDrawListFree(sGfxDrawList* list);
  */
 sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int numVertices,
                            const unsigned int* sortState, int sortView);
+
+/**
+ * Appends a 3D record drawn with @p state (the back end's state for its wireframe), sorted by @p sortState / @p
+ * sortView like a triangle draw. @return the record to fill (mKind and the rest zeroed), or 0 when out of memory
+ */
+sGfxRecord* GfxDrawListAddRecord(sGfxDrawList* list, const sGfxRenderState& state, const unsigned int* sortState,
+                                 int sortView);
+
+/** The frame's index of 3D view @p clip (equal matrices share one), or -1 when out of memory. */
+int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4]);
+
+/** SSX3_GFX_BOXES: 1 when the back ends draw the 3D records' wireframes (read once). */
+int GfxBoxesEnabled();
+
+/**
+ * The wireframe of record @p rec as a line list (2 vertices per segment) in clip space, at most kGfxMaxWireVertices:
+ * a model's box (12 edges; green inside the view, yellow crossing it, orange crossing the guard band), a patch's
+ * outline and its two middle iso-lines (half bright) evaluated on the surface (red: an 8 x 8 grid, green 6 x 6, blue
+ * 4 x 4, magenta mixed; terrain_convert.py WIRE_PATCH reads these back). @return the number of vertices written
+ */
+int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVertex* out);
 
 /**
  * Puts the draws in the order the PS2 sends them (cPS2DeferManager_bucketRecords / sortItems): draws with the same

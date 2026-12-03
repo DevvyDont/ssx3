@@ -17,9 +17,11 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "placementnew.h"
+#include "vu0prog.h"                    // Vu0ClipBox: the VU0 box-clip program cPS2GraphicsMan::ClipBoundBox runs
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+extern "C" void fSinCos(float* s, float* c, float angle);      // bx/ps2main.cpp: the game's own sine / cosine
 extern sDrawState gDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
 // ---- the factory ------------------------------------------------------------------------------------------------
@@ -69,6 +71,11 @@ cNullGraphicsMan::cNullGraphicsMan()
     mViewport.mScreen.row[0].x = mViewport.mScreen.row[1].y = 1.0f;     // until a projection is set: pixels
     mViewport.mScreen.row[2].z = -1.0f;
     mViewport.mScreen.row[3].z = mViewport.mScreen.row[3].w = 1.0f;
+    memset(&mScreenWorld, 0, sizeof mScreenWorld);
+    memset(&mWorld, 0, sizeof mWorld);
+    memset(&mGuardBandMatrix, 0, sizeof mGuardBandMatrix);
+    memset(&mNetMatrix, 0, sizeof mNetMatrix);
+    mMatricesValid = 0;
     setTVFormat(GM_FULLSCREEN);
     resetViewport();
 }
@@ -291,11 +298,30 @@ void cNullGraphicsMan::PopViewport()
     if (mViewportDepth <= 0)
         HostFatal("gfx", "PopViewport: stack empty");
     mViewport = mViewportStack[--mViewportDepth];
+    invalidateMatrices();
 }
 
+/**
+ * cPS2GraphicsMan::SetViewportWindow keeps the window inside the TV format's safe band (formats 0-2): the top at least
+ * mfTVYOffset * 448 and the height at most mfTVYScale * 448. (It also ignores @p applyScreenOffset; the host applies
+ * it, which makes no difference while the screen offset is 0, as it is in retail.)
+ */
 void cNullGraphicsMan::SetViewportWindow(float x, float y, float w, float h, int applyScreenOffset)
 {
     GFX_SLOT("SetViewportWindow", "%g, %g, %g, %g, %d", x, y, w, h, applyScreenOffset);
+    int df = mTVDisplayFormat.mDisplayFormat;
+    if (df >= 0 && df < 3) {
+        float top = mTVDisplayFormat.mfTVYOffset * (float)kScreenHeight;
+        float maxh = mTVDisplayFormat.mfTVYScale * (float)kScreenHeight;
+        if (y < top || h > maxh) {
+            static int sLogged;
+            if (!sLogged++)
+                HostLog("gfx", "SetViewportWindow(%g, %g, %g, %g): kept inside the TV band as the PS2 does", x, y,
+                        w, h);
+            y = y < top ? top : y;
+            h = h > maxh ? maxh : h;
+        }
+    }
     mViewport.mWindow.X = applyScreenOffset ? x + m_screenOffset[0] : x;
     mViewport.mWindow.Y = applyScreenOffset ? y + m_screenOffset[1] : y;
     mViewport.mWindow.W = w;
@@ -303,14 +329,11 @@ void cNullGraphicsMan::SetViewportWindow(float x, float y, float w, float h, int
     setScissor(mViewport.mWindow.X, mViewport.mWindow.Y, w, h);
 }
 
+/** cPS2GraphicsMan::SetViewportWindow1: the rectangle through SetViewportWindow (slot 23). */
 void cNullGraphicsMan::SetViewportWindow1(const tRect& rect, int applyScreenOffset)
 {
     GFX_SLOT("SetViewportWindow1", "%g, %g, %g, %g, %d", rect.X, rect.Y, rect.W, rect.H, applyScreenOffset);
-    mViewport.mWindow.X = applyScreenOffset ? rect.X + m_screenOffset[0] : rect.X;
-    mViewport.mWindow.Y = applyScreenOffset ? rect.Y + m_screenOffset[1] : rect.Y;
-    mViewport.mWindow.W = rect.W;
-    mViewport.mWindow.H = rect.H;
-    setScissor(mViewport.mWindow.X, mViewport.mWindow.Y, rect.W, rect.H);
+    SetViewportWindow(rect.X, rect.Y, rect.W, rect.H, applyScreenOffset);
 }
 
 void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
@@ -341,6 +364,136 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
     m.row[2].w = 1.0f;
     m.row[3].z = -maxz * zA;
     setScissor(win.X, win.Y, win.W, win.H);
+    setPerspectiveProjection(fov, minz, maxz);
+}
+
+/** The 4-float vector (@p x, @p y, @p z, @p w). */
+static t4Vector Vec4(float x, float y, float z, float w)
+{
+    t4Vector v;
+    v.x = x, v.y = y, v.z = z, v.w = w;
+    return v;
+}
+
+/** The PS2's depth constants: the 24-bit Z range and half of it, less the GS's 280 units (kGS_PSMZ24). */
+static const float kZScale = 16777215.0f;
+static const float kZLo = -8388467.5f;
+static const float kZHi = 8388467.5f;
+
+/**
+ * cPS2GraphicsMan::SetViewportPerspective's matrices (render/particle.cpp), formula for formula: the GS screen
+ * matrix and its bounds, the GL-style mViewProj, the screen scale / offset, the guard-band mView with its scale /
+ * offset and the sort constants. The window is the current one; the depth bias is the viewport's.
+ */
+void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zFar)
+{
+    sProjection& pr = mViewport.mProj;
+    float x = mViewport.mWindow.X, y = mViewport.mWindow.Y, w = mViewport.mWindow.W, h = mViewport.mWindow.H;
+    pr.mPerspFar = zFar;
+    pr.mPerspFov = fov;
+    float aspect = (float)kScreenHeight * 1.3333334f / (float)kScreenWidth;
+    float sinFov, cosFov;
+    fSinCos(&sinFov, &cosFov, fov);
+    float sx = (w * 0.5f) / (sinFov / cosFov);
+    float sy = sx * aspect;
+    int df = mTVDisplayFormat.mDisplayFormat;
+    if (df >= 0 && df < 3) {
+        sx *= mTVDisplayFormat.mfXAspectAdjust;
+        sy *= mTVDisplayFormat.mfYAspectAdjust;
+    }
+    float offX = 32768.0f - (float)(kScreenWidth * 8);
+    float offY = 32768.0f - (float)(kScreenHeight * 8);
+    float zA = (-kZScale * zNear) / (zFar - zNear);
+    float zB = -zFar * zA + mViewport.mZBias;
+    t4Matrix& sm = pr.mScreenMatrix;
+    sm.row[0] = Vec4(sx * 16.0f, 0.0f, 0.0f, 0.0f);
+    sm.row[1] = Vec4(0.0f, -sy * 16.0f, 0.0f, 0.0f);
+    sm.row[2] = Vec4((w * 0.5f + x) * 16.0f + offX, (h * 0.5f + y) * 16.0f + offY, zA, 1.0f);
+    sm.row[3] = Vec4(0.0f, 0.0f, zB, 0.0f);
+    pr.mClipMin = Vec4(x * 16.0f + offX, y * 16.0f + offY, zA * zNear + zB, 1.0f / zNear);
+    pr.mClipMax = Vec4((x + w) * 16.0f + offX, (y + h) * 16.0f + offY, zA * zFar + zB, 1.0f / zFar);
+    float aspect2 = aspect * (w / h);
+    float px = 1.0f / __builtin_tanf(fov);
+    float py = 1.0f / __builtin_tanf(fov) * aspect2;
+    if (df >= 0 && df < 3) {
+        px *= mTVDisplayFormat.mfXAspectAdjust;
+        py *= mTVDisplayFormat.mfYAspectAdjust;
+    }
+    float sw = (float)kScreenWidth;
+    float cx = (w * 0.5f - sw * 0.5f) + x;
+    float sh = (float)kScreenHeight;
+    float cy = (h * 0.5f - sh * 0.5f) + y;
+    float zz = (zFar + zNear) / (zFar - zNear);
+    float zw = -(2.0f * zFar * zNear) / (zFar - zNear);
+    pr.mViewProj.row[0] = Vec4(px, 0.0f, 0.0f, 0.0f);
+    pr.mViewProj.row[1] = Vec4(0.0f, py, 0.0f, 0.0f);
+    pr.mViewProj.row[2] = Vec4(0.0f, 0.0f, zz, 1.0f);
+    pr.mViewProj.row[3] = Vec4(0.0f, 0.0f, zw, 0.0f);
+    pr.mScreenScale = Vec4(w * 0.5f, -(h * 0.5f), kZLo, 0.0f);
+    pr.mScreenOffset = Vec4(cx + 2047.5f, cy + 2047.5f, kZHi + mViewport.mZBias, 0.0f);
+    float gw = 2048.0f - 2.0f * __builtin_fabsf(cx);
+    float gh = 2048.0f - 2.0f * __builtin_fabsf(cy);
+    pr.mGuardView.row[0] = Vec4((w / gw) * px, 0.0f, 0.0f, 0.0f);
+    pr.mGuardView.row[1] = Vec4(0.0f, (h / gh) * py, 0.0f, 0.0f);
+    pr.mGuardView.row[2] = Vec4(0.0f, 0.0f, zz, 1.0f);
+    pr.mGuardView.row[3] = Vec4(0.0f, 0.0f, zw, 0.0f);
+    pr.mGuardScale = Vec4(gw * 0.5f, -(gh * 0.5f), kZLo, 0.0f);
+    pr.mGuardOffset = Vec4(cx + 2047.5f, cy + 2047.5f, kZHi + mViewport.mZBias, 0.0f);
+    pr.mSortZFar = 40000.0f;
+    pr.mSortZScale = Vec4(1023.0f, 0.0f, 0.0f, 1023.0f / 40000.0f);
+    invalidateMatrices();
+}
+
+/**
+ * cPS2GraphicsMan::SetViewportOrthographic's matrices: the box (@p cx, @p cy, @p fx x @p fy) onto the window, depth
+ * from @p zNear (Z) to @p zFar (0), y down; mPerspFar / mPerspFov are left as they were.
+ */
+void cNullGraphicsMan::setOrthographicProjection(float cx, float cy, float fx, float fy, float zNear, float zFar)
+{
+    sProjection& pr = mViewport.mProj;
+    float x = mViewport.mWindow.X, y = mViewport.mWindow.Y, w = mViewport.mWindow.W, h = mViewport.mWindow.H;
+    float offX = 32768.0f - (float)(kScreenWidth * 8);
+    float offY = 32768.0f - (float)(kScreenHeight * 8);
+    float sx = w / fx * 16.0f;
+    float sy = h / fy * 16.0f;
+    float zA = -kZScale / (zFar - zNear);
+    float zB = -zFar * zA;
+    t4Matrix& sm = pr.mScreenMatrix;
+    sm.row[0] = Vec4(sx, 0.0f, 0.0f, 0.0f);
+    sm.row[1] = Vec4(0.0f, sy, 0.0f, 0.0f);
+    sm.row[2] = Vec4(0.0f, 0.0f, zA, 0.0f);
+    sm.row[3] = Vec4(x * 16.0f - sx * cx + offX, y * 16.0f - sy * cy + offY, zB, 1.0f);
+    pr.mClipMin = Vec4(x * 16.0f + offX, y * 16.0f + offY, zA * zNear + zB, 1.0f);
+    pr.mClipMax = Vec4((x + w) * 16.0f + offX, (y + h) * 16.0f + offY, zA * zFar + zB, 1.0f);
+    float px = 2.0f / fx;
+    float py = 2.0f / fy;
+    float sw = (float)kScreenWidth;
+    float ox = (w * 0.5f - sw * 0.5f) + x;
+    float sh = (float)kScreenHeight;
+    float oy = (h * 0.5f - sh * 0.5f) + y;
+    float zz = 2.0f / (zFar - zNear);
+    float zw = -(zFar + zNear) / (zFar - zNear);
+    pr.mViewProj.row[0] = Vec4(px, 0.0f, 0.0f, 0.0f);
+    pr.mViewProj.row[1] = Vec4(0.0f, py, 0.0f, 0.0f);
+    pr.mViewProj.row[2] = Vec4(0.0f, 0.0f, zz, 0.0f);
+    pr.mViewProj.row[3] = Vec4(-1.0f, -1.0f, zw, 1.0f);
+    pr.mScreenScale = Vec4(w * 0.5f, h * 0.5f, kZLo, 0.0f);
+    float tx = (ox + 2047.5f) - cx * w / fx;
+    float ty = (oy + 2047.5f) - cy * h / fy;
+    pr.mScreenOffset = Vec4(tx, ty, kZHi, 0.0f);
+    float gw = 2048.0f - 2.0f * __builtin_fabsf(ox);
+    float gh = 2048.0f - 2.0f * __builtin_fabsf(oy);
+    float gx = w / gw;
+    float gy = h / gh;
+    pr.mGuardView.row[0] = Vec4(gx * px, 0.0f, 0.0f, 0.0f);
+    pr.mGuardView.row[1] = Vec4(0.0f, gy * py, 0.0f, 0.0f);
+    pr.mGuardView.row[2] = Vec4(0.0f, 0.0f, zz, 0.0f);
+    pr.mGuardView.row[3] = Vec4(-gx, -gy, zw, 1.0f);
+    pr.mGuardScale = Vec4(gw * 0.5f, gh * 0.5f, kZLo, 0.0f);
+    pr.mGuardOffset = Vec4(tx, ty, kZHi, 0.0f);
+    pr.mSortZFar = 40000.0f;
+    pr.mSortZScale = Vec4(1023.0f, 0.0f, 0.0f, 1023.0f / 40000.0f);
+    invalidateMatrices();
 }
 
 /** The box (@p x, @p y, @p w, @p h) maps onto the current window; @p adjustForSafeZone / @p scaleForFE unused. */
@@ -367,12 +520,48 @@ void cNullGraphicsMan::SetViewportOrthographic(float x, float y, float w, float 
     m.row[3].z = -maxz * zA;
     m.row[3].w = 1.0f;
     setScissor(win.X, win.Y, win.W, win.H);
+    setOrthographicProjection(x, y, w, h, minz, maxz);
 }
 
+/** p * m, row vectors, summed as VU0's accumulator does: ((r0 x + r1 y) + r2 z) + r3 w. */
+static t4Vector ApplyRow(const t4Matrix& m, const t4Vector& p)
+{
+    t4Vector r;
+    r.x = m.row[0].x * p.x + m.row[1].x * p.y + m.row[2].x * p.z + m.row[3].x * p.w;
+    r.y = m.row[0].y * p.x + m.row[1].y * p.y + m.row[2].y * p.z + m.row[3].y * p.w;
+    r.z = m.row[0].z * p.x + m.row[1].z * p.y + m.row[2].z * p.z + m.row[3].z * p.w;
+    r.w = m.row[0].w * p.x + m.row[1].w * p.y + m.row[2].w * p.z + m.row[3].w * p.w;
+    return r;
+}
+
+/**
+ * SetViewportZBias (cPS2GraphicsMan's, DepthOffset7278): the bias is the screen-depth difference between @p wpos and
+ * @p wpos moved @p worldBias along the camera's forward axis (0 unless both lie inside the depth range); a new value
+ * goes into the viewport and the screen / guard-band z offsets (the screen matrix takes it at the next
+ * SetViewportPerspective).
+ */
 void cNullGraphicsMan::SetViewportZBias(float worldBias, const t4Vector& wpos)
 {
     GFX_SLOT("SetViewportZBias", "%g, (%g, %g, %g)", worldBias, wpos.x, wpos.y, wpos.z);
-    mViewport.mZBias = worldBias;
+    updateMatrices();
+    float depthOffset = 0.0f;
+    if (worldBias != 0.0f) {
+        const t4Matrix& view = mViewStack[mViewDepth];
+        t4Vector moved = Vec4(view.row[0].z * worldBias, view.row[1].z * worldBias, view.row[2].z * worldBias, 0.0f);
+        moved = Vec4(wpos.x + moved.x, wpos.y + moved.y, wpos.z + moved.z, wpos.w + moved.w);
+        t4Vector a = ApplyRow(mNetMatrix, wpos);
+        t4Vector c = ApplyRow(mNetMatrix, moved);
+        float za = a.z / a.w;
+        float zc = c.z / c.w;
+        if (-1.0f <= za && za <= 1.0f && -1.0f <= zc && zc <= 1.0f)
+            depthOffset = mViewport.mProj.mScreenScale.z * (zc - za);
+    }
+    if (depthOffset != mViewport.mZBias) {
+        mViewport.mZBias = depthOffset;
+        mViewport.mProj.mScreenOffset.z = kZHi + depthOffset;
+        mViewport.mProj.mGuardOffset.z = kZHi + mViewport.mZBias;
+        invalidateMatrices();
+    }
 }
 
 tRect cNullGraphicsMan::GetViewportWindow()
@@ -411,6 +600,7 @@ void cNullGraphicsMan::PopView()
     if (mViewDepth <= 0)
         HostFatal("gfx", "PopView: stack empty");
     mViewDepth--;
+    invalidateMatrices();
 }
 
 // m = m * b in the PS2's row convention (vu0.h Mat4MulInPlace: row i of the result is m applied to b's row i).
@@ -484,12 +674,14 @@ void cNullGraphicsMan::SetView(float pitch, float heading, float roll, const t4V
     neg.z = -pos.z;
     neg.w = pos.w;
     TranslateLocal(view, neg);
+    invalidateMatrices();
 }
 
 void cNullGraphicsMan::SetView1(const t4Matrix& m)
 {
     GFX_SLOT("SetView1", "(%g, %g, %g)", m.row[3].x, m.row[3].y, m.row[3].z);
     mViewStack[mViewDepth] = m;
+    invalidateMatrices();
 }
 
 const t4Matrix* cNullGraphicsMan::GetView()
@@ -502,60 +694,125 @@ void cNullGraphicsMan::AppendView(const t4Matrix& m)
 {
     GFX_SLOT("AppendView", "(%g, %g, %g)", m.row[3].x, m.row[3].y, m.row[3].z);
     MulInPlace(&mViewStack[mViewDepth], m);
+    invalidateMatrices();
 }
 
 void cNullGraphicsMan::IdentityView()
 {
     GFX_SLOT("IdentityView", " ");
     Identity(&mViewStack[mViewDepth]);
+    invalidateMatrices();
 }
 
 void cNullGraphicsMan::TranslateView(const t4Vector& pos)
 {
     GFX_SLOT("TranslateView", "(%g, %g, %g, %g)", pos.x, pos.y, pos.z, pos.w);
     TranslateLocal(&mViewStack[mViewDepth], pos);
+    invalidateMatrices();
 }
 
 void cNullGraphicsMan::RotateView(float angle, const t4Vector& axis)
 {
     GFX_SLOT("RotateView", "%g, (%g, %g, %g)", angle, axis.x, axis.y, axis.z);
     RotateInPlace(&mViewStack[mViewDepth], axis.x, axis.y, axis.z, angle);
+    invalidateMatrices();
 }
 
 /**
- * GetNetMatrix (PS2: view x projection x screen, rebuilt by computeMatrices): the view alone, with no projection.
- * TODO(plat/gfx): the D3D11 renderer returns its view-projection; the in-game frustum culling reads it.
+ * cPS2GraphicsMan::computeMatrices: mScreenWorld = view x mScreenMatrix, mWorld = the view, mGuardBandMatrix = view x
+ * mView (the guard band), mNetMatrix = view x mViewProj (row vectors: the left matrix applies first).
  */
+void cNullGraphicsMan::computeMatrices()
+{
+    mMatricesValid = 1;
+    const t4Matrix& view = mViewStack[mViewDepth];
+    const sProjection& pr = mViewport.mProj;
+    for (int i = 0; i < 4; i++) {
+        mScreenWorld.row[i] = ApplyRow(pr.mScreenMatrix, view.row[i]);
+        mGuardBandMatrix.row[i] = ApplyRow(pr.mGuardView, view.row[i]);
+        mNetMatrix.row[i] = ApplyRow(pr.mViewProj, view.row[i]);
+    }
+    mWorld = view;
+}
+
+/** GetNetMatrix: the current view times the GL-style projection (cPS2GraphicsMan::mNetMatrix); frustum culling. */
 t4Matrix cNullGraphicsMan::GetNetMatrix()
 {
     GFX_SLOT("GetNetMatrix", " ");
-    return mViewStack[mViewDepth];
+    updateMatrices();
+    return mNetMatrix;
 }
 
-/** GetOutCode (PS2: the point against the clip volume): inside. TODO(plat/gfx): the D3D11 projection. */
+/**
+ * GetOutCode (cPS2GraphicsMan's): @p point through mScreenWorld, x and y divided by w, against the window's GS bounds:
+ * 2 / 1 left / right of it, 8 / 4 above / below; with w >= 0, 0x20 nearer than the near plane and 0x10 beyond the far
+ * one (z undivided); behind the eye the code is xor'd with 0x2F.
+ */
 int cNullGraphicsMan::GetOutCode(const t4Vector& point)
 {
     GFX_SLOT("GetOutCode", "(%g, %g, %g)", point.x, point.y, point.z);
-    return 0;
+    updateMatrices();
+    const sProjection& pr = mViewport.mProj;
+    t4Vector s = ApplyRow(mScreenWorld, point);
+    int code = 0;
+    float w = 1.0f / s.w;
+    float x = s.x * w, y = s.y * w;
+    if (x < pr.mClipMin.x)
+        code |= 2;
+    if (pr.mClipMax.x < x)
+        code |= 1;
+    if (y < pr.mClipMin.y)
+        code |= 8;
+    if (pr.mClipMax.y < y)
+        code |= 4;
+    if (w < 0.0f) {
+        code ^= 0x2F;
+    } else {
+        if (pr.mClipMin.z < s.z)
+            code |= 0x20;
+        if (s.z < pr.mClipMax.z)
+            code |= 0x10;
+    }
+    return code;
 }
 
-/** GetScreenCoord (PS2: the point projected to screen pixels): the screen centre. TODO(plat/gfx): the projection. */
+/**
+ * GetScreenCoord (cPS2GraphicsMan's, with projectToScreen): @p point through mNetMatrix, divided by w, through the
+ * screen scale and offset into the GS's space; x and y less the screen's origin there (2048 - 320, 2048 - 224),
+ * truncated to whole pixels; z the GS depth clamped to 0 .. 2^24 - 1, truncated; w 0.
+ */
 t4Vector cNullGraphicsMan::GetScreenCoord(const t4Vector& point)
 {
     GFX_SLOT("GetScreenCoord", "(%g, %g, %g)", point.x, point.y, point.z);
+    updateMatrices();
+    const sProjection& pr = mViewport.mProj;
+    t4Vector c = ApplyRow(mNetMatrix, point);
+    float q = 1.0f / c.w;
     t4Vector r;
-    r.x = kScreenWidth * 0.5f;
-    r.y = kScreenHeight * 0.5f;
-    r.z = 0.0f;
-    r.w = 1.0f;
+    r.x = pr.mScreenScale.x * (c.x * q) + pr.mScreenOffset.x;
+    r.y = pr.mScreenScale.y * (c.y * q) + pr.mScreenOffset.y;
+    r.z = pr.mScreenScale.z * (c.z * q) + pr.mScreenOffset.z;
+    r.w = pr.mScreenScale.w * (c.w * q) + pr.mScreenOffset.w;
+    r.x = (float)(int)(r.x - (2048.0f - (float)((unsigned int)kScreenWidth >> 1)));
+    r.y = (float)(int)(r.y - (2048.0f - (float)((unsigned int)kScreenHeight >> 1)));
+    int z = (int)r.z;
+    r.z = (float)(z < 0 ? 0 : (z > kZRange ? kZRange : z));
     return r;
 }
 
-/** ClipBoundBox (PS2: the VU0 clip program): GM_CLIPCODE_INSIDE, so nothing the game decides to draw is culled. */
+/**
+ * ClipBoundBox (cPS2GraphicsMan's: VU0 program 0x570, Vu0ClipBox): the box's eight corners through @p mat (the
+ * caller's: GetNetMatrix, or an object matrix times it) against |w|: GM_CLIPCODE_OUTSIDE when every corner is
+ * outside one same plane, GM_CLIPCODE_CROSSING when some corner is outside, else GM_CLIPCODE_INSIDE.
+ */
 int cNullGraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
 {
     GFX_SLOT("ClipBoundBox", "(%g, %g, %g)-(%g, %g, %g)", minp.x, minp.y, minp.z, maxp.x, maxp.y, maxp.z);
-    (void)mat;
+    Vu0BoxClipCodes codes = Vu0ClipBox(mat, minp, maxp);
+    if (codes.everyCorner != 0)
+        return GM_CLIPCODE_OUTSIDE;
+    if (codes.anyCorner != 0)
+        return GM_CLIPCODE_CROSSING;
     return GM_CLIPCODE_INSIDE;
 }
 

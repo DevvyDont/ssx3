@@ -41,8 +41,21 @@
 #include "gfxslots.h"
 
 /**
+ * Where cNullBezierMan reports the patches it is given (the PC renderer's 3D records, round S1): @p list is the PS2
+ * queue the patch went to (0: 4 x 4, 1: 6 x 6, 2: 8 x 8, 3: mixed), or -1 when that queue was full and the PS2 would
+ * have dropped it.
+ */
+typedef void (*tGfxPatchHook)(void* ctx, const tPatchRecord* patch, const unsigned char* edgeLods,
+                              const int* textureIds, int clip, int list);
+
+/** Sets the patch hook (0: none) and its context. */
+void GfxSetPatchHook(tGfxPatchHook hook, void* ctx);
+
+/**
  * cNullBezierMan: the terrain patch manager with no patch cache. The LOD distances, the light-map start and the
- * render switches are kept (the world code sets and reads them); patches are accepted and dropped.
+ * render switches are kept (the world code sets and reads them). AddPatch queues as cPS2BezierMan::AddPatch does
+ * (uniform 4 x 4 / 6 x 6 / 8 x 8 lists of 900 / 220 / 50, a mixed list of 75, until ClearPatches) and reports each
+ * patch to the patch hook; nothing is cached or drawn here.
  * TODO(plat/gfx): the D3D11 renderer's Bezier terrain (PLATFORM.md plat/gfx step 5) tessellates the added patches.
  */
 class cNullBezierMan : public cBezierMan {
@@ -75,6 +88,7 @@ protected:
     int mWireMode;
     int mLightMaps;
     int mShadows;
+    int mNumQueued[4];      ///< patches queued since ClearPatches: 4 x 4, 6 x 6, 8 x 8, mixed (the PS2's counts)
 };
 
 /**

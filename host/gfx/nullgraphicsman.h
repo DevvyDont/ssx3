@@ -281,6 +281,28 @@ protected:
         int mNextFree;              ///< the non-bind free list (cTextureMan's m_pNonBindFreeTexInfo order)
     };
 
+    /**
+     * cPS2GraphicsMan's projection state in its own units, computed by the PS2's formulas (render/particle.cpp:
+     * SetViewportPerspective, SetViewportOrthographic, SetViewportZBias). The GS screen is its 4096-pixel space in
+     * 1/16 pixels with the 640 x 448 screen at (2048 - 320, 2048 - 224); depth is 24-bit Z (2^24 - 1 at the near
+     * plane, 0 at the far one: reversed). Pushed and popped with the viewport, as PushViewport / PopViewport do.
+     */
+    struct sProjection {
+        t4Matrix mScreenMatrix;     ///< view -> GS screen: x, y in 1/16 pixels and z the GS depth, all times w
+        t4Vector mClipMin;          ///< GetOutCode's bounds: the window's GS x, y, z at the near plane, w 1 / near
+        t4Vector mClipMax;          ///< ... x, y + the window size, z at the far plane, w 1 / far
+        t4Matrix mViewProj;         ///< view -> clip, GL style (x, y, z within +-w; w = view z)
+        t4Vector mScreenScale;      ///< clip / w -> GS pixels: (w / 2, -h / 2, -Z / 2), times ...
+        t4Vector mScreenOffset;     ///< ... plus (the window centre + 2047.5, Z / 2 + the Z bias)
+        t4Matrix mGuardView;        ///< cPS2GraphicsMan::mView: mViewProj with +-1 at the GS's 2048-pixel window
+        t4Vector mGuardScale;       ///< guard clip / w -> GS pixels
+        t4Vector mGuardOffset;
+        float mPerspFar;            ///< the last SetViewportPerspective's far plane and FOV
+        float mPerspFov;
+        float mSortZFar;            ///< 40000
+        t4Vector mSortZScale;       ///< (1023, 0, 0, 1023 / 40000): CalcSortZ's clamp and scale of w
+    };
+
     /** One viewport state (cPS2GraphicsMan::sViewportStack's game-visible part). */
     struct sViewport {
         tRect mWindow;              ///< SetViewportWindow's x, y, w, h (screen offset applied when asked)
@@ -293,9 +315,24 @@ protected:
          *  around 2048): row vectors; x / w, y / w in pixels, z / w the GS depth sense (1 near .. 0 far). */
         t4Matrix mScreen;
         int mScissor[4];            ///< x, y, w, h: the window clipped to the screen (setClippedScissor)
+        sProjection mProj;          ///< the PS2's projection matrices (GetNetMatrix, GetOutCode, GetScreenCoord)
+    };
+
+    enum {
+        kZRange = 16777215          ///< 2^24 - 1: the PS2's Z buffer is PSMZ24 (mCurrentZBFormat 0x31)
     };
 
     void resetViewport();
+    void setPerspectiveProjection(float fov, float zNear, float zFar);
+    void setOrthographicProjection(float cx, float cy, float fx, float fy, float zNear, float zFar);
+    void computeMatrices();
+    /** cPS2GraphicsMan::updateNetMat: the derived matrices, recomputed when a view or projection changed. */
+    void updateMatrices()
+    {
+        if (!mMatricesValid)
+            computeMatrices();
+    }
+    void invalidateMatrices() { mMatricesValid = 0; }
     void setScissor(float x, float y, float w, float h);
     void setTVFormat(int df);
     int newTextureId(int bindId);
@@ -319,6 +356,12 @@ protected:
     int mViewportDepth;
     t4Matrix mViewStack[kViewStackDepth];   ///< [mViewDepth] is the current view (cPS2GraphicsMan::mCurrentView)
     int mViewDepth;
+    // computeMatrices' products (cPS2GraphicsMan's members of the same names), valid while mMatricesValid
+    t4Matrix mScreenWorld;          ///< view * mScreenMatrix (GetOutCode)
+    t4Matrix mWorld;                ///< the view they were computed from
+    t4Matrix mGuardBandMatrix;      ///< view * mGuardView (RenderModel's retest)
+    t4Matrix mNetMatrix;            ///< view * mViewProj (GetNetMatrix, GetScreenCoord, RenderModel's cull)
+    int mMatricesValid;
     tIrradianceInfo mIrradiance;
     void* mLightMats;
     void* mLensFxCallback;

@@ -185,7 +185,9 @@ private:
     int createTargets();
     void resizeSwapChain(int width, int height);
     ID3D11BlendState* blendState(const sGfxRenderState& st, unsigned int writeMask);
-    void drawRun(const sGfxDraw& draw);
+    void drawRun(const sGfxDraw& draw, int first, int count);
+    int growBuffer(ID3D11Buffer** buffer, int* capacity, int need, const char* what);
+    void buildWireframes(const sGfxDrawList& list);
     void finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
                    const sGfxDrawList& list);
     void dumpFrame(const sGfxDrawList& list);
@@ -216,6 +218,13 @@ private:
     ID3D11PixelShader* mPresentPs;
     ID3D11Buffer* mVertexBuffer;
     int mVertexCapacity;
+    ID3D11Buffer* mLineBuffer;                  ///< the 3D records' wireframes (SSX3_GFX_BOXES): a line list
+    int mLineCapacity;
+    sGfxVertex* mLines;                         ///< this frame's wireframe vertices (CPU side)
+    int mNumLines, mMaxLines;
+    int* mLineFirst;                            ///< per draw: its first wireframe vertex, and how many
+    int* mLineCount;
+    int mMaxLineDraws;
     ID3D11Buffer* mDrawConstants;
     ID3D11Buffer* mPresentConstants;
     ID3D11RasterizerState* mRaster;
@@ -263,6 +272,12 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mPresentPs = 0;
     mVertexBuffer = 0;
     mVertexCapacity = 0;
+    mLineBuffer = 0;
+    mLineCapacity = 0;
+    mLines = 0;
+    mNumLines = mMaxLines = 0;
+    mLineFirst = mLineCount = 0;
+    mMaxLineDraws = 0;
     mDrawConstants = 0;
     mPresentConstants = 0;
     mRaster = 0;
@@ -307,6 +322,10 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     Release(mPresentConstants);
     Release(mDrawConstants);
     Release(mVertexBuffer);
+    Release(mLineBuffer);
+    free(mLines);
+    free(mLineFirst);
+    free(mLineCount);
     Release(mPresentPs);
     Release(mPresentVs);
     Release(mLayout);
@@ -773,10 +792,10 @@ static void SourceTerm(const sGfxRenderState& st, int* kind, int* sign)
  * second time with the test inverted: FB_ONLY without the Z write, ZB_ONLY with only the Z write, RGB_ONLY with only
  * RGB (sw's shadePixel).
  */
-void cGfxD3D11Backend::drawRun(const sGfxDraw& draw)
+/** Draws @p count vertices from @p first of the bound buffer and topology with @p draw's state. */
+void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count)
 {
     const sGfxRenderState& st = draw.mState;
-    int count = draw.mNumVertices - draw.mNumVertices % 3;
     int x0 = st.mScissor[0] < 0 ? 0 : st.mScissor[0];
     int y0 = st.mScissor[1] < 0 ? 0 : st.mScissor[1];
     int x1 = st.mScissor[2] >= kGfxScreenWidth ? kGfxScreenWidth - 1 : st.mScissor[2];
@@ -833,52 +852,124 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw)
         mContext->Unmap(mDrawConstants, 0);
         mContext->OMSetBlendState(blendState(st, mask), factor, 0xFFFFFFFFu);
         mContext->OMSetDepthStencilState(mDepthStates[zfunc][zwrite], 0);
-        mContext->Draw((UINT)count, (UINT)draw.mFirstVertex);
+        mContext->Draw((UINT)count, (UINT)first);
     }
+}
+
+/** Makes @p *buffer a dynamic vertex buffer of at least @p need vertices. @return 0 on failure */
+int cGfxD3D11Backend::growBuffer(ID3D11Buffer** buffer, int* capacity, int need, const char* what)
+{
+    if (need <= *capacity && *buffer)
+        return 1;
+    int n = *capacity ? *capacity : 16384;
+    while (n < need)
+        n *= 2;
+    Release(*buffer);
+    *capacity = 0;
+    D3D11_BUFFER_DESC bd;
+    memset(&bd, 0, sizeof bd);
+    bd.ByteWidth = (UINT)(n * sizeof(sGfxVertex));
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    HRESULT hr = mDevice->CreateBuffer(&bd, 0, buffer);
+    if (FAILED(hr))
+        return fail(what, hr);
+    *capacity = n;
+    return 1;
+}
+
+/**
+ * SSX3_GFX_BOXES: the wireframe of every 3D record (GfxRecordWireframe, shared with the software back end) into
+ * mLines, with each draw's range in mLineFirst / mLineCount (0 vertices for triangle draws), then into mLineBuffer.
+ */
+void cGfxD3D11Backend::buildWireframes(const sGfxDrawList& list)
+{
+    mNumLines = 0;
+    if (list.mNumDraws > mMaxLineDraws) {
+        int n = list.mNumDraws * 2;
+        int* first = (int*)realloc(mLineFirst, sizeof(int) * n);
+        if (first)
+            mLineFirst = first;
+        int* count = (int*)realloc(mLineCount, sizeof(int) * n);
+        if (count)
+            mLineCount = count;
+        if (!first || !count)
+            return;
+        mMaxLineDraws = n;
+    }
+    for (int d = 0; d < list.mNumDraws; d++) {
+        const sGfxDraw& draw = list.mDraws[d];
+        mLineFirst[d] = mNumLines;
+        mLineCount[d] = 0;
+        if (draw.mRecord < 0 || !GfxBoxesEnabled())
+            continue;
+        if (mNumLines + kGfxMaxWireVertices > mMaxLines) {
+            int n = mMaxLines ? mMaxLines * 2 : 65536;
+            sGfxVertex* v = (sGfxVertex*)realloc(mLines, sizeof(sGfxVertex) * n);
+            if (!v)
+                return;
+            mLines = v;
+            mMaxLines = n;
+        }
+        mLineCount[d] = GfxRecordWireframe(list, list.mRecords[draw.mRecord], mLines + mNumLines);
+        mNumLines += mLineCount[d];
+    }
+    if (!mNumLines || !growBuffer(&mLineBuffer, &mLineCapacity, mNumLines, "the wireframe buffer")) {
+        mNumLines = 0;
+        return;
+    }
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mLineBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+        mNumLines = 0;
+        return;
+    }
+    memcpy(m.pData, mLines, (size_t)mNumLines * sizeof(sGfxVertex));
+    mContext->Unmap(mLineBuffer, 0);
 }
 
 void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
 {
-    if (list.mNumVertices <= 0 || list.mNumDraws <= 0)
+    if (list.mNumDraws <= 0)
         return;
-    if (list.mNumVertices > mVertexCapacity) {
-        int capacity = mVertexCapacity ? mVertexCapacity : 16384;
-        while (capacity < list.mNumVertices)
-            capacity *= 2;
-        Release(mVertexBuffer);
-        mVertexCapacity = 0;
-        D3D11_BUFFER_DESC bd;
-        memset(&bd, 0, sizeof bd);
-        bd.ByteWidth = (UINT)(capacity * sizeof(sGfxVertex));
-        bd.Usage = D3D11_USAGE_DYNAMIC;
-        bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-        bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-        HRESULT hr = mDevice->CreateBuffer(&bd, 0, &mVertexBuffer);
-        if (FAILED(hr)) {
-            fail("the vertex buffer", hr);
+    if (list.mNumVertices > 0) {
+        if (!growBuffer(&mVertexBuffer, &mVertexCapacity, list.mNumVertices, "the vertex buffer"))
             return;
-        }
-        mVertexCapacity = capacity;
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (FAILED(mContext->Map(mVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+            return;
+        memcpy(m.pData, list.mVertices, (size_t)list.mNumVertices * sizeof(sGfxVertex));
+        mContext->Unmap(mVertexBuffer, 0);
     }
-    D3D11_MAPPED_SUBRESOURCE m;
-    if (FAILED(mContext->Map(mVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
-        return;
-    memcpy(m.pData, list.mVertices, (size_t)list.mNumVertices * sizeof(sGfxVertex));
-    mContext->Unmap(mVertexBuffer, 0);
+    buildWireframes(list);
 
     UINT stride = sizeof(sGfxVertex), offset = 0;
     D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)kGfxScreenWidth, (float)kGfxScreenHeight, 0.0f, 1.0f};
     mContext->IASetInputLayout(mLayout);
-    mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    mContext->IASetVertexBuffers(0, 1, &mVertexBuffer, &stride, &offset);
     mContext->VSSetShader(mDrawVs, 0, 0);
     mContext->PSSetShader(mDrawPs, 0, 0);
     mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
     mContext->RSSetState(mRaster);
     mContext->RSSetViewports(1, &vp);
     mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
-    for (int d = 0; d < list.mNumDraws; d++)
-        drawRun(list.mDraws[d]);
+    int lines = -1;                                 // the bound kind: 0 triangles, 1 wireframe lines
+    for (int d = 0; d < list.mNumDraws; d++) {
+        const sGfxDraw& draw = list.mDraws[d];
+        int isLine = draw.mRecord >= 0;
+        if (isLine && !mNumLines)
+            continue;
+        int first = isLine ? mLineFirst[d] : draw.mFirstVertex;
+        int count = isLine ? mLineCount[d] : draw.mNumVertices - draw.mNumVertices % 3;
+        if (count <= 0)
+            continue;
+        if (isLine != lines) {
+            lines = isLine;
+            mContext->IASetPrimitiveTopology(isLine ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST
+                                                    : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            mContext->IASetVertexBuffers(0, 1, isLine ? &mLineBuffer : &mVertexBuffer, &stride, &offset);
+        }
+        drawRun(draw, first, count);
+    }
 }
 
 /** The frame through the display multiplier into @p target at (x, y, width, height); @p point: 1:1 sampling. */

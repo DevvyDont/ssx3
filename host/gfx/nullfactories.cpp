@@ -22,9 +22,19 @@ void* cBezierMan_construct()
     return new (mem) cNullBezierMan;
 }
 
+static tGfxPatchHook sPatchHook;
+static void* sPatchHookCtx;
+
+void GfxSetPatchHook(tGfxPatchHook hook, void* ctx)
+{
+    sPatchHook = hook;
+    sPatchHookCtx = ctx;
+}
+
 cNullBezierMan::cNullBezierMan()
     : mNearLOD(3000.0f), mFarLOD(15000.0f), mLmapStart(0), mWireMode(1), mLightMaps(1), mShadows(1)
 {
+    mNumQueued[0] = mNumQueued[1] = mNumQueued[2] = mNumQueued[3] = 0;
 }
 
 cNullBezierMan::~cNullBezierMan()
@@ -112,9 +122,11 @@ int cNullBezierMan::IsShadowsEnabled()
     return mShadows;
 }
 
+/** ClearPatches: the queues start again (the PS2 empties its four patch lists). */
 void cNullBezierMan::ClearPatches()
 {
     GFX_SLOT("cBezierMan::ClearPatches", " ");
+    mNumQueued[0] = mNumQueued[1] = mNumQueued[2] = mNumQueued[3] = 0;
 }
 
 void cNullBezierMan::DrawPatches()
@@ -122,18 +134,50 @@ void cNullBezierMan::DrawPatches()
     GFX_SLOT("cBezierMan::DrawPatches", " ");
 }
 
+extern int cRenderToggles_m_DisablePatches;
+
+/** The 4-argument AddPatch (cPS2BezierMan's): the 5-argument one, unless the patch render toggle is set. */
 void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
 {
     GFX_SLOT("cBezierMan::AddPatch", "%p, %d", (void*)patch, clip);
-    (void)edgeLods, (void)textureIds;
+    if (cRenderToggles_m_DisablePatches == 0)
+        AddPatch(patch, edgeLods, textureIds, clip, 0);
 }
 
-/** The lit AddPatch: the PS2 class overrides it too (the base body would call itself). */
+/**
+ * The 5-argument AddPatch (cPS2BezierMan's queues): four equal edge sizes go to that uniform list (4 x 4: 900,
+ * 6 x 6: 220, 8 x 8: 50), anything else to the mixed list (75); a full list drops the patch. Each patch goes to the
+ * patch hook with its list (-1: dropped).
+ */
 void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip,
                               tLightMats* lightMats)
 {
     GFX_SLOT("cBezierMan::AddPatch(lit)", "%p, %d, %p", (void*)patch, clip, (void*)lightMats);
-    (void)edgeLods, (void)textureIds;
+    static const int kCaps[4] = {900, 220, 50, 75};
+    int list;
+    if (edgeLods[0] == edgeLods[2] && edgeLods[1] == edgeLods[3] && edgeLods[0] == edgeLods[1]) {
+        switch (edgeLods[0]) {
+        case 4:
+            list = 0;
+            break;
+        case 6:
+            list = 1;
+            break;
+        case 8:
+            list = 2;
+            break;
+        default:
+            return;                 // the PS2 queues no other size
+        }
+    } else {
+        list = 3;
+    }
+    if (mNumQueued[list] < kCaps[list])
+        mNumQueued[list]++;
+    else
+        list = -1;
+    if (sPatchHook)
+        sPatchHook(sPatchHookCtx, patch, edgeLods, textureIds, clip, list);
 }
 
 // ---- cLensFxMan -------------------------------------------------------------------------------------------------
