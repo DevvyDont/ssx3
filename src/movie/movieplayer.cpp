@@ -3543,7 +3543,18 @@ extern "C" int cMCOverlayManager_getDeviceState(void* self);
  */
 int cMCOverlayManager::updateDeviceStateMonitor()
 {
+#ifdef HOST
+    // The definition returns its 4-byte flags record, which i386 passes back through a hidden pointer; retail reads
+    // the record's word from $v0.
+    union {
+        sMovieFlags_1B20 flags;
+        int word;
+    } got;
+    got.flags = cMCOverlayManager_getDeviceState_s(this);
+    int newState = got.word;
+#else
     int newState = cMCOverlayManager_getDeviceState(this);
+#endif /* HOST */
     int changed = mCurrDeviceStateLast != newState;
     if (mCurrDeviceStateAck == 0 || changed) {
         mCurrDeviceStateLast = newState;
@@ -3768,26 +3779,6 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GatherDeviceInfo1);
 #ifdef SKIP_ASM
 extern "C" void MEM_fill(void* p, int c, int n);
 
-struct sSlot_20C8
-{
-    int a;
-    int b;
-    int c;
-    int d;
-    int e;
-    int f;
-    char name[200];
-};
-
-struct sMP_20C8
-{
-    char pad0[0x344];
-    sSlot_20C8 slots[1];
-    int f424;
-    int f428;
-    int cur;
-};
-
 // PORT: the unit declares cMCOverlayManager_GatherDeviceInfo1 as returning void*, but it returns nothing; bind the void body by asm label.
 extern "C" void cMCOverlayManager_GatherDeviceInfo1_v(void* self, int i) __asm__("cMCOverlayManager_GatherDeviceInfo1");
 
@@ -3803,20 +3794,19 @@ extern "C" void cMCOverlayManager_GatherDeviceInfo1_v(void* self, int i) __asm__
  */
 void cMCOverlayManager::GatherDeviceInfo1(int i)
 {
-    sMP_20C8* me = (sMP_20C8*)this;
-    me->slots[i].a = 1;
+    mDevices[i].bValid = 1;
     char* bb = (char*)&mDevices[0].bFormatted;
     int* pb = (int*)(bb + i * 0xE0);
     char* bc = (char*)&mDevices[0].bCorrectEncoding;
     int* pc = (int*)(bc + i * 0xE0);
     *pb = 1;
     *pc = 1;
-    char* name = me->slots[i].name;
-    me->slots[i].d = 1;
+    char* name = (char*)mDevices[i].szName;
+    mDevices[i].bPluggedIn = 1;
     MEM_fill(name, 0, 200);
     if (mpMemCard->IsInvalid(i) || mpMemCard->IsDamaged(i) || mpMemCard->IsWrongDevice1(i))
     {
-        me->slots[i].a = 0;
+        mDevices[i].bValid = 0;
         return;
     }
     if (!mpMemCard->IsFormatted1(i))
@@ -3829,8 +3819,8 @@ void cMCOverlayManager::GatherDeviceInfo1(int i)
         *pc = 0;
         return;
     }
-    if (i == me->cur)
-        me->slots[me->cur].e = mpMemCard->GetFreeSpace();
+    if (i == mCurrCheckDevice)
+        mDevices[mCurrCheckDevice].iFreeSpace = mpMemCard->GetFreeSpace();
     mpMemCard->GetDeviceName(i, (unsigned short*)name, 100);
 }
 #endif

@@ -2634,12 +2634,11 @@ struct sGs_1FC0 {
 
 extern sGs_1FC0 sDrawState_s_defaultDrawState_1FC0 __asm__("sDrawState_s_defaultDrawState");
 
-// cGraphicsMan's draw-state stack top (m_pCurrentDrawState, 0xE84) seen through the unit's bitfield view.
-class cGfx_1FC0 {
-public:
-    char pad[0xE84];
-    sGs_1FC0* stateTop;
-};
+// GrMan's current draw state by bit field.
+static inline sGs_1FC0* drawStateBits(cPS2GraphicsMan* graphicsMan)
+{
+    return (sGs_1FC0*)graphicsMan->m_pCurrentDrawState;
+}
 
 struct sVE_1FC0 {
     short delta;
@@ -2661,16 +2660,16 @@ extern cSSXApp* SSXApp_1FC0 __asm__("SSXApp");
 void cLoadIndicator::render()
 {
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    ((cGfx_1FC0*)ps2GraphicsMan)->stateTop[1] = ((cGfx_1FC0*)ps2GraphicsMan)->stateTop[0];
-    ((cGfx_1FC0*)ps2GraphicsMan)->stateTop++;
+    ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
+    ps2GraphicsMan->m_pCurrentDrawState++;
     GrMan->PushViewport();
     GrMan->PushView();
-    *((cGfx_1FC0*)GrMan)->stateTop = sDrawState_s_defaultDrawState_1FC0;
-    ((cGfx_1FC0*)GrMan)->stateTop->f4_23 = 2;
-    ((cGfx_1FC0*)GrMan)->stateTop->f4_20 = 0;
-    ((cGfx_1FC0*)GrMan)->stateTop->f4_12 = 20;
-    ((cGfx_1FC0*)GrMan)->stateTop->f4_2 = 5;
-    ((cGfx_1FC0*)GrMan)->stateTop->f8_5 = 0x1F;
+    *drawStateBits(GrMan) = sDrawState_s_defaultDrawState_1FC0;
+    drawStateBits(GrMan)->f4_23 = 2;
+    drawStateBits(GrMan)->f4_20 = 0;
+    drawStateBits(GrMan)->f4_12 = 20;
+    drawStateBits(GrMan)->f4_2 = 5;
+    drawStateBits(GrMan)->f8_5 = 0x1F;
     GrMan->SetView1(t4mat_Identity);
     {
 #if RETAIL_VTABLES
@@ -2700,7 +2699,7 @@ void cLoadIndicator::render()
     GrMan->DrawSprite(pos, size, uv0, uv1, colour);
     GrMan->PopView();
     GrMan->PopViewport();
-    ((cGfx_1FC0*)GrMan)->stateTop--;
+    GrMan->m_pCurrentDrawState--;
 }
 #endif
 

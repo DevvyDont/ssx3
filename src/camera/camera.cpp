@@ -957,17 +957,13 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getVelocity);
 /**
  * Returns the rider's velocity.
  *
- * Calls virtual slot 2 (getVelocity) of the rider's cBeing part (+0x6C0) and copies the result.
+ * Calls virtual slot 2 (getVelocity) of the rider's cBeing part (+0x6C0) and returns a copy of the result.
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the velocity
+ * @return the velocity
  */
-extern "C" void* cRiderCameraTarget_getVelocity(void* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getVelocity() const
 {
-    cRider* rider = target->Rider;
-    *(t4Vector*)result = *rider->getVelocity();
-    return result;
+    return *Rider->getVelocity();
 }
 #endif
 
@@ -2752,7 +2748,7 @@ void cIdleChaseAlgorithm::update()
     t4Vector eyeToTarget = Vec4Sub(*camTargetPos, *eyePos);
     float len = Vec4Length(eyeToTarget);
     if (0.0f < len) {
-        *(float*)this = MinOf(531.6604614257812f / len, 1.0f) * 0.7853981852531433f;
+        View = MinOf(531.6604614257812f / len, 1.0f) * 0.7853981852531433f;
     }
 }
 #endif
@@ -4239,7 +4235,7 @@ void cLookAtChaseAlgorithm::updateFOVWithSpeed(cChaseSetup* obj, float fOVSpeedS
     else if (mode != 0)
         smoothness = 0.9990000128746033f;
     LastViewScalar = smoothness * LastViewScalar + (1.0f - smoothness) * x;
-    *(float*)this = defaultViewScalar * 0.7853981852531433f * LastViewScalar;
+    View = defaultViewScalar * 0.7853981852531433f * LastViewScalar;
     cLookAtChaseAlgorithm_verify(this);
 }
 #endif
@@ -7061,13 +7057,13 @@ int cCameraAlgorithm::getType()
 INCLUDE_ASM("camera/camera", cCameraController_getType);
 #ifdef SKIP_ASM
 /**
- * Returns a camera controller's Type (its first word).
+ * Returns the camera controller's Type.
  *
- * @param controller  the controller
  * @return the type (an eCamControllerType)
  */
-extern "C" int cCameraController_getType(int *controller) {
-    return *controller;
+int cCameraController::getType()
+{
+    return Type;
 }
 #endif
 //100%
@@ -7248,13 +7244,13 @@ void cSimpleCamera::update()
 INCLUDE_ASM("camera/camera", cSimpleCamera_getFOV);
 #ifdef SKIP_ASM
 /**
- * Returns the camera's field of view (View, its first float).
+ * Returns the camera's field of view (View).
  *
- * @param camera  the camera (a cSimpleCamera)
  * @return the field of view (radians)
  */
-extern "C" float cSimpleCamera_getFOV(float *camera) {
-    return *camera;
+float cSimpleCamera::getFOV()
+{
+    return View;
 }
 #endif
 //100%
@@ -7382,13 +7378,13 @@ void cSimpleCamera::setPose(tPose* pose)
 INCLUDE_ASM("camera/camera", cSimpleCamera_setFOV);
 #ifdef SKIP_ASM
 /**
- * Sets the field of view (View, the camera's first float).
+ * Sets the camera's field of view (View).
  *
- * @param camera  the camera (a cSimpleCamera)
- * @param fparg0  the new field of view (radians)
+ * @param fov  the new field of view (radians)
  */
-extern "C" void cSimpleCamera_setFOV(float *camera, float fparg0) {
-    *camera = fparg0;
+void cSimpleCamera::setFOV(float fov)
+{
+    View = fov;
 }
 #endif
 //100%

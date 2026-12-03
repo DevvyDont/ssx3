@@ -5,6 +5,7 @@
 #include "fe/screenkeyboard.h"
 #include "ui/uiscreen.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
 #include "fe/festatecharselect.h"
 
 //100%

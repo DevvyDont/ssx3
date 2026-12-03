@@ -13,6 +13,7 @@
 #include "ai/ai.h"
 #include "world/worldcache.h"
 #include "ui/uistate.h"
+#include "ui/uitext.h"
 #include "sound/ssxaudio.h"
 #include "main/gameviewman.h"
 #include "bx/appman.h"

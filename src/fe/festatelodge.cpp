@@ -10,6 +10,7 @@
 #include "ui/uistate.h"
 #include "ui/uithing.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
 #include "fe/festatelodgeriderdetail.h"
 #include "fe/festatelodge.h"
 #include "fe/festatebuyattrib.h"

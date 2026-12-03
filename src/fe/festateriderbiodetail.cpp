@@ -4,6 +4,8 @@
 #include "be/beintplayer.h"
 #include "ui/uithing.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
+#include "ui/uilistbox.h"
 #include "fe/festateruleselect.h"
 #include "fe/festateriderbio.h"
 
@@ -351,7 +353,8 @@ void cFEStateRiderBio::onWidgetEvent(cUIThing* item, unsigned int msg)
         break;
     }
     case cUIState::kONCHANGE:
-        mScreen = *(unsigned char*)((char*)item + 0x319);
+        // kONCHANGE comes from the screen's list box
+        mScreen = static_cast<cUIListBox*>(item)->mCurrentEntry;
         setupBioScreen();
         break;
     }

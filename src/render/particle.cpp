@@ -311,7 +311,7 @@ void cBaseClass_DynamicEmitter::setTime(float duration)
         tParticleEmitter_setTime(&m_emitter, 0.0f);
         return;
     }
-    *(float*)this = duration;
+    Duration = duration;
     tParticleEmitter_setTime(&m_emitter, duration);
 }
 #endif
@@ -3161,6 +3161,7 @@ struct sPartVec4i {
  * @param out  the rectangle to fill (the hidden struct-return pointer)
  * @return @p out
  */
+#if RETAIL_VTABLES
 extern "C" sPartVec4i* cPS2GraphicsMan_GetViewportWindow(sPartVec4i* out, cPS2GraphicsMan* self)
 {
     int i = self->mViewportDepth;
@@ -3175,6 +3176,22 @@ extern "C" sPartVec4i* cPS2GraphicsMan_GetViewportWindow(sPartVec4i* out, cPS2Gr
     out->w = (float)w;
     return out;
 }
+#else
+/**
+ * Returns the current viewport's window rectangle, each edge truncated toward zero (the host build's member form: a
+ * tRect by value, as cGraphicsMan's slot 28 declares it).
+ */
+tRect cPS2GraphicsMan::GetViewportWindow()
+{
+    float* window = mViewportStack[mViewportDepth].mWindow;
+    tRect rect;
+    rect.X = (float)(int)window[0];
+    rect.Y = (float)(int)window[1];
+    rect.W = (float)(int)window[2];
+    rect.H = (float)(int)window[3];
+    return rect;
+}
+#endif /* RETAIL_VTABLES */
 #endif
 
 //100%
@@ -3280,12 +3297,19 @@ void cPS2GraphicsMan::SetViewportPerspective(float fov, float zNear, float zFar)
     viewEntry->mProjParams[0] = zNear;
     viewEntry->mProjParams[1] = zFar;
     viewEntry->mProjParams[2] = fov;
+#if RETAIL_VTABLES
     // PORT: int-arithmetic view address (as in cPS2GraphicsMan_GetViewportFOV); the typed views[i] reads score 94-95%.
     char* viewBase = (char*)this + mViewportDepth * 0x230;
     float x = *(float*)(viewBase + 0x6D20);
     float y = *(float*)(viewBase + 0x6D24);
     float w = *(float*)(viewBase + 0x6D28);
     float viewHeight = *(float*)(viewBase + 0x6D2C);
+#else
+    float x = viewEntry->mWindow[0];
+    float y = viewEntry->mWindow[1];
+    float w = viewEntry->mWindow[2];
+    float viewHeight = viewEntry->mWindow[3];
+#endif /* RETAIL_VTABLES */
     float zlo, zhi, zscale;
     if (mCurrentZBFormat == kGS_PSMZ24) {
         zscale = 16777215.0f;
@@ -3592,12 +3616,19 @@ void cPS2GraphicsMan::SetViewportOrthographic(float cx, float cy, float fx, floa
     viewEntry->mProjectionType = 1;
     viewEntry->mProjParams[0] = zNear;
     viewEntry->mProjParams[1] = zFar;
+#if RETAIL_VTABLES
     // PORT: int-arithmetic view address, as in the perspective sibling cPS2GraphicsMan_SetViewportPerspective.
     char* viewBase = (char*)this + mViewportDepth * 0x230;
     float x = *(float*)(viewBase + 0x6D20);
     float y = *(float*)(viewBase + 0x6D24);
     float w = *(float*)(viewBase + 0x6D28);
     float viewHeight = *(float*)(viewBase + 0x6D2C);
+#else
+    float x = viewEntry->mWindow[0];
+    float y = viewEntry->mWindow[1];
+    float w = viewEntry->mWindow[2];
+    float viewHeight = viewEntry->mWindow[3];
+#endif /* RETAIL_VTABLES */
     float zscale;
     ZScale7458(this, zscale);
     float offX = 32768.0f - (float)(GetScreenWidth() * 8);

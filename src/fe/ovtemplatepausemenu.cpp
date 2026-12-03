@@ -11,6 +11,7 @@
 #include "util/locale.h"
 #include "ui/uiscreen.h"
 #include "ui/uimenu.h"
+#include "ui/uitext.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -428,13 +429,13 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         cUISoundInterface* snd = &gUISoundNull;
         if (mpEngine->mpSound != 0)
             snd = mpEngine->mpSound;
-        cUIText* text = (cUIText*)cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_Menu_b));
+        cUIMenu* menu = static_cast<cUIMenu*>(cUIScreen_getObjectByHashName(mpPauseScreen, GetHashValue32(str_Menu_b)));
         if (mPauseOptionUnlocked[pWidget->mMiscData] == 0) {
             snd->playSound(4);
             return;
         }
         snd->playSound(6);
-        cOVTemplate_PauseMenu_mSelectedMenuIndex = *((unsigned char*)text + 0x95);
+        cOVTemplate_PauseMenu_mSelectedMenuIndex = menu->mScrollItemCurrent;
         int frame = mpPauseScreen->getFrameByLabel(GetHashValue32(str_trans_out));
         cUIScreen_playFrame(mpPauseScreen, frame, 1);
         mScreenExiting = 1;

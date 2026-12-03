@@ -1991,32 +1991,16 @@ extern float cScreenTint_m_greenColour_f __asm__("cScreenTint_m_greenColour");
 extern float cScreenTint_m_blueColour_f __asm__("cScreenTint_m_blueColour");
 extern int cScreenTint_m_blendMode_i __asm__("cScreenTint_m_blendMode");
 
-class cGfx_0F20 {
-public:
-    char pad[0xE84];
-    sGs_0F20* stateTop;
-    char padE88[0x10D8 - 0xE88];
-    void PushState() { stateTop[1] = stateTop[0]; stateTop++; }
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual unsigned int v9(); virtual unsigned int v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void PushViewport(); virtual void PopViewport(); virtual void v22(float, float, float, float, int);
-    virtual void v23(); virtual void v24(); virtual void SetViewportOrthographic(float, float, float, float, float, float, int, int);
-    virtual void v26(); virtual void v27(); virtual void v28(); virtual void v29();
-    virtual void PushView(); virtual void PopView(); virtual void v32(); virtual void v33(char*);
-    virtual void v34(); virtual void v35(); virtual void IdentityView(); virtual void v37();
-    virtual void v38(); virtual void v39(); virtual void v40(); virtual void v41();
-    virtual void v42(); virtual void v43(); virtual void v44(); virtual void v45();
-    virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
-    virtual void v50(); virtual void v51(); virtual void v52(); virtual void v53();
-    virtual void v54(); virtual void v55(); virtual void v56(); virtual void v57();
-    virtual void v58(); virtual void v59(); virtual void v60(); virtual void v61();
-    virtual void v62(); virtual void v63(); virtual void v64(); virtual void v65();
-    virtual void v66(); virtual void v67(); virtual void v68(); virtual void v69();
-    virtual void RenderTriStrip(int, tBxVertex*, int);
-};
+// A graphics manager's current draw state by bit field, and a push of a copy of it (its draw-state stack).
+static inline sGs_0F20* drawState_0F20(cPS2GraphicsMan* graphicsMan)
+{
+    return (sGs_0F20*)graphicsMan->m_pCurrentDrawState;
+}
+static inline void pushDrawState_0F20(cPS2GraphicsMan* graphicsMan)
+{
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
+}
 
 /**
  * Draws the lightning flash as a full-screen quad when lightning is enabled and the flash brightness is non-zero.
@@ -2038,7 +2022,7 @@ void cScreenTint::render()
     }
     if (flag) {
         cPS2GraphicsMan* ps2GraphicsMan = cGraphicsMan_TheGraphicsMan;
-        ((cGfx_0F20*)ps2GraphicsMan)->PushState();
+        pushDrawState_0F20(ps2GraphicsMan);
         ps2GraphicsMan->PushViewport();
         ps2GraphicsMan->PushView();
         ps2GraphicsMan->IdentityView();
@@ -2055,14 +2039,14 @@ void cScreenTint::render()
             }
         }
         ps2GraphicsMan->SetViewportOrthographic(quadLeft, 0.0f, quadWidth, 480.0f, 0.0f, 1.0f, 0, 0);
-        *((cGfx_0F20*)ps2GraphicsMan)->stateTop = sDrawState_s_defaultDrawState_0F20;
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop->f8_5 = 5;
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop->SetF22(1);
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop->f4_23 = 2;
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop->f4_20 = 0;
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop->f4_12 = 20;
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop->SetF2(cScreenTint_m_blendMode_i);
-        *(short*)((char*)((cGfx_0F20*)ps2GraphicsMan)->stateTop + 0x10) = -1;
+        *drawState_0F20(ps2GraphicsMan) = sDrawState_s_defaultDrawState_0F20;
+        drawState_0F20(ps2GraphicsMan)->f8_5 = 5;
+        drawState_0F20(ps2GraphicsMan)->SetF22(1);
+        drawState_0F20(ps2GraphicsMan)->f4_23 = 2;
+        drawState_0F20(ps2GraphicsMan)->f4_20 = 0;
+        drawState_0F20(ps2GraphicsMan)->f4_12 = 20;
+        drawState_0F20(ps2GraphicsMan)->SetF2(cScreenTint_m_blendMode_i);
+        *ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
         tBxVertex verts[4];
         t4Vector corner;
         corner.x = quadLeft;
@@ -2099,7 +2083,7 @@ void cScreenTint::render()
         }
         ps2GraphicsMan->PopView();
         ps2GraphicsMan->PopViewport();
-        ((cGfx_0F20*)ps2GraphicsMan)->stateTop--;
+        ps2GraphicsMan->m_pCurrentDrawState--;
     }
 }
 #endif

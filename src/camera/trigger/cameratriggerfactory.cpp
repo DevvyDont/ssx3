@@ -274,7 +274,7 @@ extern "C" int get_t3Vector_n(void* reader, void* dst) __asm__("get_t3Vector");
 extern "C" int get_cCTActionBoundedCam(void* reader, cCTActionBoundedCam* obj)
 {
     int n;
-    *(int*)obj = 1;
+    obj->Type = 1;
     n = get_float(reader, &obj->BlendTime);
     n += get_float(reader, &obj->IdealDist);
     n += get_float(reader, &obj->FieldOfView);
@@ -305,7 +305,7 @@ extern "C" int get_uint(void* reader, void* dst);
  */
 extern "C" int get_cCTActionSwitchCam(void* reader, cCTActionSwitchCam* dst)
 {
-    *(int*)dst = 0;
+    dst->Type = 0;
     int n = get_float(reader, &dst->BlendTime);
     return n + get_uint(reader, &dst->SwitchType);
 }
@@ -325,7 +325,7 @@ INCLUDE_ASM("camera/trigger/cameratriggerfactory", get_cCTActionSpline);
  */
 extern "C" int get_cCTActionSpline(void* reader, cCTActionSpline* dst)
 {
-    *(int*)dst = 2;
+    dst->Type = 2;
     int n = get_float(reader, &dst->BlendTime);
     n += get_float(reader, &dst->FieldOfView);
     n += get_float(reader, &dst->LeadDistance);
@@ -1236,12 +1236,6 @@ static inline t4Vector vu0MulVec2_28F8(const sMtx_28F8* m, const t4Vector& v)
 #endif /* EE_INLINE_ASM */
 }
 
-struct sXform_28F8 {
-    sVec3_28F8 pos;     // 0x0
-    float rot[3];       // 0xC
-    sVec3_28F8 size;    // 0x18
-};
-
 // Multiply by a rotation of `angle` about the unit axis `a` (Rodrigues).
 #define ROT_28F8(R, a, angle) \
     { \
@@ -1282,39 +1276,38 @@ extern t4Vector D_004C5480[3];      // static local: the three box axes
 /**
  * Tells whether a world point lies inside a box trigger volume.
  *
- * Starts from t4mat_Identity, multiplies in a rotation about t4vect_XAxis by -pitch (rot[1], +0x10) and one about
- * t4vect_ZAxis by -heading (rot[0], +0xC), then a translation by -position, and maps @p pt into the box's space (w
- * forced to 1). The point is inside when, on each of the three axes (a static table D_004C5480 filled once with the X,
- * Y and Z axes, guarded by cCTVolumeBox_containsPoint_initFlag), it lies between -size and +size (the scale at +0x18 is a half-extent).
+ * Starts from t4mat_Identity, multiplies in a rotation about t4vect_XAxis by -Pitch and one about t4vect_ZAxis by
+ * -Heading, then a translation by -Pos, and maps @p pt into the box's space (w forced to 1). The point is inside when,
+ * on each of the three axes (a static table D_004C5480 filled once with the X, Y and Z axes, guarded by
+ * cCTVolumeBox_containsPoint_initFlag), it lies between -Scale and +Scale (Scale is a half-extent).
  *
- * Unlike the ellipse test (cCTVolumeEllipse_containsPoint) and the box bound object's limiter (cCTBoundObjBox_limitPoint), the roll (+0x14) is
- * ignored. Slot 7 of the box volume vtable cCTVolumeBox_vtbl.
+ * Unlike the ellipse test (cCTVolumeEllipse_containsPoint) and the box bound object's limiter
+ * (cCTBoundObjBox_limitPoint), Roll is ignored. Slot 7 of the box volume vtable cCTVolumeBox_vtbl.
  *
- * @param t  the box volume (this): position, heading/pitch/roll and half-extents
  * @param pt  the world point to test
  * @return true when the point is inside the box, else false
  */
 // cCTVolumeBox: is pt inside the (rotated) box?
-extern "C" bool cCTVolumeBox_containsPoint(const sXform_28F8* t, const t4Vector* pt)
+bool cCTVolumeBox::containsPoint(t4Vector* pt)
 {
     sMtx_28F8 toLocal = (const sMtx_28F8&)t4mat_Identity_28F8;
     {
         sMtx_28F8* toLocalPtr = &toLocal;
         sMtx_28F8 R;
-        ROT_28F8(R, &t4vect_XAxis.x, -t->rot[1]);
+        ROT_28F8(R, &t4vect_XAxis.x, -Pitch);
         *toLocalPtr *= R;
     }
     {
         sMtx_28F8* toLocalPtr = &toLocal;
         sMtx_28F8 R;
-        ROT_28F8(R, &t4vect_ZAxis_28F8.x, -t->rot[0]);
+        ROT_28F8(R, &t4vect_ZAxis_28F8.x, -Heading);
         *toLocalPtr *= R;
     }
-    vu0MulVecRow3_28F8(&toLocal, sVec4_28F8(sVec3_28F8(-t->pos.x, -t->pos.y, -t->pos.z), 1.0f));
+    vu0MulVecRow3_28F8(&toLocal, sVec4_28F8(sVec3_28F8(-Pos.x, -Pos.y, -Pos.z), 1.0f));
     t4Vector localPt = vu0MulVec2_28F8(&toLocal, *pt);
     localPt.w = 1.0f;
-    t4Vector dmin = Vec4Sub(localPt, sVec4_28F8(sVec3_28F8(-t->size.x, -t->size.y, -t->size.z), 1.0f));
-    t4Vector dmax = Vec4Sub(localPt, sVec4_28F8(t->size.x, t->size.y, t->size.z, 1.0f));
+    t4Vector dmin = Vec4Sub(localPt, sVec4_28F8(sVec3_28F8(-Scale.x, -Scale.y, -Scale.z), 1.0f));
+    t4Vector dmax = Vec4Sub(localPt, sVec4_28F8(Scale.x, Scale.y, Scale.z, 1.0f));
     if (cCTVolumeBox_containsPoint_initFlag == 0) {
         D_004C5480[0] = t4vect_XAxis;
         D_004C5480[1] = t4vect_YAxis_28F8;
@@ -4361,7 +4354,7 @@ void cSPOKEChaseAlgorithm::update()
             0.29420721530914307f,
                   0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
                   0.6000000238418579f);
-    *(float*)this = 0.7853981852531433f;
+    View = 0.7853981852531433f;
     t4Vector scratchVec = Vec4Sub(CamTargetPos, Position);
     float len = Vec4Length(scratchVec);
     float distFrac;
@@ -4575,7 +4568,7 @@ void cSUPERPIPEChaseAlgorithm::update()
             0.29420721530914307f,
                   0.8513929843902588f, 0.8500000238418579f, 0.9700000286102295f, 0.10000000149011612f,
                   0.6000000238418579f);
-    *(float*)this = 0.7853981852531433f;
+    View = 0.7853981852531433f;
     Position = getIdealPosition();
     CamTargetPos = getIdealTargetPos();
     t4Vector look = Vec4Sub(CamTargetPos, Position);

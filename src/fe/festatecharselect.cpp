@@ -16,6 +16,7 @@
 #include "ui/uithing.h"
 #include "be/beintnewrace.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
 #include "fe/festatecharselect.h"
 #include "main/ssxapp.h"
 #if !RETAIL_VTABLES

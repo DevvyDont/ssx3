@@ -14,6 +14,7 @@
 #include "be/beintnewrace.h"
 #include "fe/festatecredits.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
 #include "fe/festateubertrick.h"
 #include "main/ssxapp.h"
 #if !RETAIL_VTABLES

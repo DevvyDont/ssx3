@@ -13,6 +13,7 @@
 #include "be/beintnewrace.h"
 #include "main/ssxapp.h"
 #include "ui/uimenu.h"
+#include "ui/uitext.h"
 #include "placementnew.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions

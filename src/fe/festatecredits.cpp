@@ -8,6 +8,7 @@
 #include "fe/festate.h"
 #include "fe/festateload.h"
 #include "ui/uitextscroll.h"
+#include "ui/uiicon.h"
 #include "ui/uiinput.h"
 #include "ui/uistate.h"
 #include "ui/uithing.h"

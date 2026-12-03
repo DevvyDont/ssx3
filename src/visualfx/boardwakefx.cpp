@@ -4008,7 +4008,7 @@ extern "C" void cLensFxMan_SampleLens(cLensFxMan* selfp)
 INCLUDE_ASM("visualfx/boardwakefx", cLensFxMan_ProcessLens);
 #ifdef SKIP_ASM
 extern "C" void cLightHalo_Process(cLightHalo* part, tViewInfo* viewInfo);
-extern "C" void cSunHalo_Process(void* emit, void* owner, int idx);
+extern "C" void cSunHalo_Process(void* emit, tViewInfo* viewInfo, int idx);
 
 /**
  * Prepares one view's halos: stores the view's rectangle, matrix and projection values, then processes the sun and each
@@ -4034,7 +4034,7 @@ void cLensFxMan::ProcessLens(int idx)
         ctx->GetViewportPerspective(self->mViewInfo.mFOV, self->mViewInfo.mZNear, self->mViewInfo.mZFar);
     }
     cSunHalo* suns = self->mSunHalo[0];
-    cSunHalo_Process(&suns[idx], self, idx);
+    cSunHalo_Process(&suns[idx], &self->mViewInfo, idx);
     if (i < self->mNumHalo[0][idx]) {
         cLightHalo (*viewHalos)[256] = self->mLightHalo[0];
         cLightHalo* halo = viewHalos[idx];
@@ -4094,7 +4094,11 @@ extern "C" void cLensFxMan_DrawLens(cLensFxMan* selfv, int i)
     // cLensFxMan_SampleLens keeps it as a zeroed register multiplied by 0x6000 at run time.
     int bank = 0;
     if (cLensFxMan_mbDrawSun != 0) {
+#if RETAIL_VTABLES
         cSunHalo_Render(&self->blk[bank][i], self, i);
+#else
+        selfv->mSunHalo[bank][i].Render(&selfv->mViewInfo, i);
+#endif /* RETAIL_VTABLES */
     }
 #if RETAIL_VTABLES
     self->beginDrawFrame();

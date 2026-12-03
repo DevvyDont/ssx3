@@ -9,6 +9,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ui/uiscreen.h"
+#include "ui/uitext.h"
 
 //100%
 INCLUDE_ASM("fe/ovstatereplay", cOVState_REPLAY_onWidgetCreate);

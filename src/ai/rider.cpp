@@ -4329,7 +4329,8 @@ static inline sV4_2898 BonePos_2898(cRider* rider, int i) { return *(sV4_2898*)(
 
 static inline void* Tex_2898(sObj_2898* o) { return o->f170; }
 
-static inline sRS_2898*& top_2898(void* g) { return *(sRS_2898**)((char*)g + 0xE84); }
+// Word @p i of a graphics manager's current draw state (sDrawState::m_bitGroups).
+static inline unsigned int& drawWord_2898(cPS2GraphicsMan* g, int i) { return g->m_pCurrentDrawState->m_bitGroups[i]; }
 
 /**
  * Renders the rider's projected shadow texture once per frame, and draws the shadow.
@@ -4345,8 +4346,8 @@ void cRider::RenderShadow()
     if (mShadowRendered == 0) {
         mShadowRendered = 1;
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-        top_2898(ps2GraphicsMan)[1] = top_2898(ps2GraphicsMan)[0];
-        top_2898(ps2GraphicsMan)++;
+        ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
+        ps2GraphicsMan->m_pCurrentDrawState++;
         t3Vector center;
         {
             sV4_2898 midpoint = Scale_2898(Add_2898(BonePos_2898(this, LeftLeg.FootSkelIndex), BonePos_2898(this,
@@ -4370,12 +4371,12 @@ void cRider::RenderShadow()
         func_00374D00(Shadow_2898(this), &center, &objUp, &cRider_RenderShadow_lnorm, Model_2898(this)->SkelMatrices,
                 0);
         cPS2GraphicsMan* grManPushView = GrMan;
-        top_2898(grManPushView)->f8 = (top_2898(grManPushView)->f8 & ~0x3E0) | 0x20;
-        top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & 0xFE7FFFFF) | 0x1000000;
-        top_2898(grManPushView)->f4 = top_2898(grManPushView)->f4 & 0xFFCFFFFF;
-        top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & 0xFFF00FFF) | 0x14000;
-        top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & 0xFFBFFFFF) | 0x400000;
-        top_2898(grManPushView)->f4 = (top_2898(grManPushView)->f4 & ~0x7C) | 4;
+        drawWord_2898(grManPushView, 2) = ((int)drawWord_2898(grManPushView, 2) & ~0x3E0) | 0x20;
+        drawWord_2898(grManPushView, 1) = (drawWord_2898(grManPushView, 1) & 0xFE7FFFFF) | 0x1000000;
+        drawWord_2898(grManPushView, 1) = drawWord_2898(grManPushView, 1) & 0xFFCFFFFF;
+        drawWord_2898(grManPushView, 1) = (drawWord_2898(grManPushView, 1) & 0xFFF00FFF) | 0x14000;
+        drawWord_2898(grManPushView, 1) = (drawWord_2898(grManPushView, 1) & 0xFFBFFFFF) | 0x400000;
+        drawWord_2898(grManPushView, 1) = ((int)drawWord_2898(grManPushView, 1) & ~0x7C) | 4;
         grManPushView->PushView();
 #if RETAIL_VTABLES
         cPS2GraphicsMan* grManLockTex = GrMan;
@@ -4418,7 +4419,7 @@ void cRider::RenderShadow()
         cPS2GraphicsMan* grManPopView = GrMan;
         grManPopView->PopView();
         cPS2GraphicsMan* grManPopState = GrMan;
-        top_2898(grManPopState)--;
+        grManPopState->m_pCurrentDrawState--;
     }
     cPlayerShadow_AddShadow(Shadow_2898(this));
 }

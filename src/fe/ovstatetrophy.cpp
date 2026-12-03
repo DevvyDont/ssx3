@@ -297,35 +297,13 @@ struct sVert_EDA0 {
     sVert_EDA0() {}
 };
 
-class cGfx_EDA0 {
-public:
-    char pad[0xE84];
-    sGs_EDA0* stateTop;
-    char padE88[0x10D8 - 0xE88];
-    void PushState() { stateTop[1] = stateTop[0]; stateTop++; }
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23();
-    virtual void v24(); virtual void v25(); virtual void v26(); virtual void v27();
-    virtual void v28(); virtual void v29();
-    virtual void PushView();
-    virtual void PopView();
-    virtual void v32();
-    virtual void SetView(void*);
-    virtual void v34(); virtual void v35(); virtual void v36(); virtual void v37();
-    virtual void v38(); virtual void v39(); virtual void v40(); virtual void v41();
-    virtual void v42(); virtual void v43(); virtual void v44(); virtual void v45();
-    virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
-    virtual void v50(); virtual void v51(); virtual void v52(); virtual void v53();
-    virtual void v54(); virtual void v55(); virtual void v56(); virtual void v57();
-    virtual void v58(); virtual void v59(); virtual void v60(); virtual void v61();
-    virtual void v62(); virtual void v63(); virtual void v64(); virtual void v65();
-    virtual void v66(); virtual void v67(); virtual void v68(); virtual void v69();
-    virtual void RenderTriStrip(int n, sVert_EDA0* v, int flags);
-};
+// GrMan's current draw state by bit field, and a push of a copy of it (cGraphicsMan's draw-state stack).
+static inline sGs_EDA0* drawState_EDA0() { return (sGs_EDA0*)GrMan->m_pCurrentDrawState; }
+static inline void pushDrawState_EDA0(cPS2GraphicsMan* graphicsMan)
+{
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
+}
 extern sGs_EDA0 sDrawState_s_defaultDrawState_EDA0 __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix t4mat_Identity;
 
@@ -488,12 +466,12 @@ void cHUDRadar::renderTracker(cRider* rider)
         verts[i].q = 1.0f;
     }
     GrMan->PushView();
-    ((cGfx_EDA0*)GrMan)->PushState();
-    *((cGfx_EDA0*)GrMan)->stateTop = sDrawState_s_defaultDrawState_EDA0;
-    ((cGfx_EDA0*)GrMan)->stateTop->f4_23 = 2;
-    ((cGfx_EDA0*)GrMan)->stateTop->f4_20 = 0;
-    ((cGfx_EDA0*)GrMan)->stateTop->f4_12 = 20;
-    ((cGfx_EDA0*)GrMan)->stateTop->f4_2 = 5;
+    pushDrawState_EDA0(GrMan);
+    *drawState_EDA0() = sDrawState_s_defaultDrawState_EDA0;
+    drawState_EDA0()->f4_23 = 2;
+    drawState_EDA0()->f4_20 = 0;
+    drawState_EDA0()->f4_12 = 20;
+    drawState_EDA0()->f4_2 = 5;
     GrMan->SetView1(t4mat_Identity);
 
     float lo = myDist - 5000.0f;
@@ -524,7 +502,7 @@ void cHUDRadar::renderTracker(cRider* rider)
     D_004A2764_EDA0->SetScale(0.666700005531311f, 0.666700005531311f);
     D_004A2764_EDA0->color2 = cHUDRadar_renderTracker_shadowColour;
     D_004A2764_EDA0->scale = D_004A4EC0;
-    ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(10);
+    drawState_EDA0()->SetPrim(10);
     cFont_centertext(D_004A2764_EDA0, unk_000[0], unk_000[1], buf);
     D_004A2764_EDA0->SetScale(1.0f, 1.0f);
 
@@ -574,8 +552,8 @@ void cHUDRadar::renderTracker(cRider* rider)
         corner.z = 0.0f;
         corner.w = 1.0f;
         verts[3].pos = corner;
-        ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(10);
-        *(short*)((char*)((cGfx_EDA0*)GrMan)->stateTop + 0x10) = atex->GetHandle();
+        drawState_EDA0()->SetPrim(10);
+        *GrMan->m_pCurrentDrawState->m_textureState.m_texid = atex->GetHandle();
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
     }
 
@@ -615,8 +593,8 @@ void cHUDRadar::renderTracker(cRider* rider)
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[3].pos = corner;
-    ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(9);
-    *(short*)((char*)((cGfx_EDA0*)GrMan)->stateTop + 0x10) = tex->GetHandle();
+    drawState_EDA0()->SetPrim(9);
+    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = tex->GetHandle();
     GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
 
     float markY = barTop + (barBottom - barTop) * frac;
@@ -645,8 +623,8 @@ void cHUDRadar::renderTracker(cRider* rider)
         verts[i].g = 0;
         verts[i].b = 0;
     }
-    ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(10);
-    *(short*)((char*)((cGfx_EDA0*)GrMan)->stateTop + 0x10) = -1;
+    drawState_EDA0()->SetPrim(10);
+    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = -1;
     GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
     for (int i = 0; i < 4; i++) {
         verts[i].r = 0x80;
@@ -725,8 +703,8 @@ void cHUDRadar::renderTracker(cRider* rider)
         corner.z = 0.0f;
         corner.w = 1.0f;
         verts[3].pos = corner;
-        ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(prim);
-        *(short*)((char*)((cGfx_EDA0*)GrMan)->stateTop + 0x10) = iconTexture->GetHandle();
+        drawState_EDA0()->SetPrim(prim);
+        *GrMan->m_pCurrentDrawState->m_textureState.m_texid = iconTexture->GetHandle();
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
     }
 
@@ -792,12 +770,12 @@ void cHUDRadar::renderTracker(cRider* rider)
             corner.z = 0.0f;
             corner.w = 1.0f;
             verts[3].pos = corner;
-            ((cGfx_EDA0*)GrMan)->stateTop->SetPrim(11);
-            *(short*)((char*)((cGfx_EDA0*)GrMan)->stateTop + 0x10) = iconTexture->GetHandle();
+            drawState_EDA0()->SetPrim(11);
+            *GrMan->m_pCurrentDrawState->m_textureState.m_texid = iconTexture->GetHandle();
             GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
         }
     }
-    ((cGfx_EDA0*)GrMan)->stateTop--;
+    GrMan->m_pCurrentDrawState--;
     GrMan->PopView();
     unk_034 = me;
 }
@@ -840,35 +818,13 @@ struct sVert_FB40 {
     sVert_FB40() {}
 };
 
-class cGfx_FB40 {
-public:
-    char pad[0xE84];
-    sGs_FB40* stateTop;
-    char padE88[0x10D8 - 0xE88];
-    void PushState() { stateTop[1] = stateTop[0]; stateTop++; }
-    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3();
-    virtual void v4(); virtual void v5(); virtual void v6(); virtual void v7();
-    virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
-    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15();
-    virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
-    virtual void v20(); virtual void v21(); virtual void v22(); virtual void v23();
-    virtual void v24(); virtual void v25(); virtual void v26(); virtual void v27();
-    virtual void v28(); virtual void v29();
-    virtual void PushView();
-    virtual void PopView();
-    virtual void v32();
-    virtual void SetView(void*);
-    virtual void v34(); virtual void v35(); virtual void v36(); virtual void v37();
-    virtual void v38(); virtual void v39(); virtual void v40(); virtual void v41();
-    virtual void v42(); virtual void v43(); virtual void v44(); virtual void v45();
-    virtual void v46(); virtual void v47(); virtual void v48(); virtual void v49();
-    virtual void v50(); virtual void v51(); virtual void v52(); virtual void v53();
-    virtual void v54(); virtual void v55(); virtual void v56(); virtual void v57();
-    virtual void v58(); virtual void v59(); virtual void v60(); virtual void v61();
-    virtual void v62(); virtual void v63(); virtual void v64(); virtual void v65();
-    virtual void v66(); virtual void v67(); virtual void v68(); virtual void v69();
-    virtual void RenderTriStrip(int n, sVert_FB40* v, int flags);
-};
+// GrMan's current draw state by bit field, and a push of a copy of it (cGraphicsMan's draw-state stack).
+static inline sGs_FB40* drawState_FB40() { return (sGs_FB40*)GrMan->m_pCurrentDrawState; }
+static inline void pushDrawState_FB40(cPS2GraphicsMan* graphicsMan)
+{
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
+}
 extern sGs_FB40 sDrawState_s_defaultDrawState_FB40 __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix t4mat_Identity;
 
@@ -982,12 +938,12 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     if (right == 0)
         x += unk_020.W;
     GrMan->PushView();
-    ((cGfx_FB40*)GrMan)->PushState();
-    *((cGfx_FB40*)GrMan)->stateTop = sDrawState_s_defaultDrawState_FB40;
-    ((cGfx_FB40*)GrMan)->stateTop->f4_23 = 2;
-    ((cGfx_FB40*)GrMan)->stateTop->f4_20 = 0;
-    ((cGfx_FB40*)GrMan)->stateTop->f4_12 = 20;
-    ((cGfx_FB40*)GrMan)->stateTop->f4_2 = 5;
+    pushDrawState_FB40(GrMan);
+    *drawState_FB40() = sDrawState_s_defaultDrawState_FB40;
+    drawState_FB40()->f4_23 = 2;
+    drawState_FB40()->f4_20 = 0;
+    drawState_FB40()->f4_12 = 20;
+    drawState_FB40()->f4_2 = 5;
     GrMan->SetView1(t4mat_Identity);
 
     sTex_FB40* tex = cHUDRadar_textureTable_FB40[0].tex;
@@ -1024,8 +980,8 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     corner.z = 0.0f;
     corner.w = 1.0f;
     verts[3].pos = corner;
-    ((cGfx_FB40*)GrMan)->stateTop->SetPrim(9);
-    *(short*)((char*)((cGfx_FB40*)GrMan)->stateTop + 0x10) = tex->GetHandle();
+    drawState_FB40()->SetPrim(9);
+    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = tex->GetHandle();
     GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
 
     float topFade = top + 60.0f;
@@ -1125,8 +1081,8 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
             corner.w = 1.0f;
             verts[3].pos = corner;
         }
-        ((cGfx_FB40*)GrMan)->stateTop->SetPrim(prim);
-        *(short*)((char*)((cGfx_FB40*)GrMan)->stateTop + 0x10) = iconTexture->GetHandle();
+        drawState_FB40()->SetPrim(prim);
+        *GrMan->m_pCurrentDrawState->m_textureState.m_texid = iconTexture->GetHandle();
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
     }
 
@@ -1225,12 +1181,12 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
                 corner.w = 1.0f;
                 verts[3].pos = corner;
             }
-            ((cGfx_FB40*)GrMan)->stateTop->SetPrim(11);
-            *(short*)((char*)((cGfx_FB40*)GrMan)->stateTop + 0x10) = iconTexture->GetHandle();
+            drawState_FB40()->SetPrim(11);
+            *GrMan->m_pCurrentDrawState->m_textureState.m_texid = iconTexture->GetHandle();
             GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
         }
     }
-    ((cGfx_FB40*)GrMan)->stateTop--;
+    GrMan->m_pCurrentDrawState--;
     GrMan->PopView();
     unk_034 = me;
 }

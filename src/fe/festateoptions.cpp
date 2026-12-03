@@ -874,14 +874,15 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
             Refresh_189980((this));
             cSSXAudio_OpenSpeechLanguage(cAudioInterface_bxAudio(), 1);
         }
+        // the language-slot widgets are list boxes (their names come from the list box name table)
         if (((signed char*)&mLanguageSlot)[1] >= 0 && Is_189980(widget->mHashName,
                 cFEStateOptionsGame_listBoxNameTable[((signed char*)&mLanguageSlot)[1]])) {
-            bool on = *(unsigned char*)(((char*)widget) + 0x319);
+            bool on = static_cast<cUIListBox*>(widget)->mCurrentEntry;
             cBEOptionInterface_mOption_189980.iUseMetricUnits = on;
         }
         if (((signed char*)&mLanguageSlot)[2] >= 0 && Is_189980(widget->mHashName,
                 cFEStateOptionsGame_listBoxNameTable[((signed char*)&mLanguageSlot)[2]])) {
-            cBEOptionInterface_mOption_189980.iUseWidescreen = *(unsigned char*)(((char*)widget) + 0x319);
+            cBEOptionInterface_mOption_189980.iUseWidescreen = static_cast<cUIListBox*>(widget)->mCurrentEntry;
         }
         SSXApp->activateBEOptions();
         cFEStateOptions_gameChangedFlag = 1;
@@ -1307,18 +1308,19 @@ void cFEStateOptionsSound::onWidgetEvent(cUIThing* widget, unsigned int event)
             cBEOptionInterface_mOption_18A8D0.output = cUIListBox_getCurrentEntryData(((char*)widget));
             setSoundMode(cUIListBox_getCurrentEntryData(((char*)widget)));
         }
+        // the "Nsl" widgets are the volume sliders
         else if (Is_18A8D0(widget->mHashName, str_2sl)) {
-            unsigned char vol = *(unsigned char*)(((char*)widget) + 0x74);
+            unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.sfxVol = vol;
             cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().sfxVol);
         }
         else if (Is_18A8D0(widget->mHashName, str_3sl)) {
-            unsigned char vol = *(unsigned char*)(((char*)widget) + 0x74);
+            unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.speechVol = vol;
             cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().speechVol);
         }
         else if (Is_18A8D0(widget->mHashName, str_4sl)) {
-            unsigned char vol = *(unsigned char*)(((char*)widget) + 0x74);
+            unsigned char vol = (unsigned char)static_cast<cUISlider*>(widget)->mValue;
             cBEOptionInterface_mOption_18A8D0.musicVol = vol;
             cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_18A8D0().musicVol);
         }

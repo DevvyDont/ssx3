@@ -208,6 +208,7 @@ struct cAI {
     void initComputerRiders() __asm__("cAI_initComputerRiders");
     void initComputerActors() __asm__("cAI_initComputerActors");
     int isAILoadedAndReady() __asm__("cAI_isAILoadedAndReady");
+    bool hasRaceStarted() __asm__("cAI_hasRaceStarted");
     bool isRaceFinished() __asm__("cAI_isRaceFinished");
     void swaploadPathFile(int filename) __asm__("cAI_swaploadPathFile");
     bool swaploadInjectedPathFile(int uiSectionID, int mode, int data) __asm__("cAI_swaploadInjectedPathFile");

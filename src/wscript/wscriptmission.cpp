@@ -3,6 +3,8 @@
 #include "be/beinterface.h"
 #include "be/beintbagt.h"
 #include "ui/uithing.h"
+#include "ui/uitext.h"
+#include "ui/uiicon.h"
 #include "vtable.h"
 #include "fe/festateubertrick.h"
 
@@ -64,14 +66,15 @@ static inline char* getObj_3DE0(void* screen, char* name)
     return (char*)cUIScreen_getObjectByHashName(screen, GetHashValue32(name));
 }
 
-// colours a gate tab and gives it its colour as the highlight
-static inline void setHighlight_3DE0(char* o, int c)
+// colours a gate tab (a cUIIcon) and gives it its colour as the highlight: the icon shows texture element c
+static inline void setHighlight_3DE0(cUIThing* thing, int c)
 {
-    *(int*)(o + 0x78) = -1;
-    *(int*)(o + 0x7C) = c;
+    cUIIcon* icon = static_cast<cUIIcon*>(thing);
+    icon->mTextureID = -1;
+    icon->mpTextureElem = (const cTextureElement*)c;
 }
 
-static inline void setTab_3DE0(char* t, int c)
+static inline void setTab_3DE0(cUIThing* t, int c)
 {
     fitThingToTexture(t, c, 0.8f);
     setHighlight_3DE0(t, c);
@@ -141,11 +144,11 @@ void cFEStateUberTrick::updateTrickMenu()
             if (((char*)uiObj) != 0) {
                 uiObj->setVisible(1);
                 if (cBEBAGTInterface_isUberForSale(iface, mUserNum, slot, j))
-                    setHighlight_3DE0(((char*)uiObj), (int)mpDollarSign);
+                    setHighlight_3DE0(uiObj, (int)mpDollarSign);
                 else if (cur == j)
-                    setHighlight_3DE0(((char*)uiObj), (int)mpCheckmark);
+                    setHighlight_3DE0(uiObj, (int)mpCheckmark);
                 else
-                    setHighlight_3DE0(((char*)uiObj), (int)mpCheckbox);
+                    setHighlight_3DE0(uiObj, (int)mpCheckbox);
             }
             shown++;
         }
@@ -181,11 +184,11 @@ void cFEStateUberTrick::updateTrickMenu()
     }
     float gap = 10.0f;
     cUIThing* instBtn0 = (cUIThing*)getObj_3DE0(screen, str_InstBtn0);
-    setTab_3DE0(((char*)instBtn0), ca);
+    setTab_3DE0(instBtn0, ca);
     cUIThing* instBtn1 = (cUIThing*)getObj_3DE0(screen, str_InstBtn1);
-    setTab_3DE0(((char*)instBtn1), cb);
+    setTab_3DE0(instBtn1, cb);
     cUIThing* instBtn2 = (cUIThing*)getObj_3DE0(screen, str_InstBtn2);
-    setTab_3DE0(((char*)instBtn2), iconSquare);
+    setTab_3DE0(instBtn2, iconSquare);
     char* w0 = getObj_3DE0(screen, str_inst0);
     cUIThing* w1 = (cUIThing*)getObj_3DE0(screen, str_inst1);
     char* w2 = getObj_3DE0(screen, str_inst2);
@@ -212,7 +215,7 @@ void cFEStateUberTrick::updateTrickMenu()
     float x = instPos0.x + textSize0.x;
     btnPos0.x = x;
     btnPos1.x = x;
-    if (*(int*)((char*)instBtn1 + 0x7C) != 0) {
+    if (static_cast<cUIIcon*>(instBtn1)->mpTextureElem != 0) {
         btnSize1.x += gap;
         btnPos1.x = x + (btnSize0.x + gap);
     } else {

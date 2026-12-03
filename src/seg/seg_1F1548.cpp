@@ -1168,53 +1168,46 @@ extern char str_head_b[];
 extern char str_board_childg_b[];
 
 
-struct sObj_22C8 {
-    int ready;
-    int h[26];
-    char pad[0x94 - 0x6C];
-    void* model;
-};
-
 /**
  * Looks up the 26 attach-point bone indices of an attached-emitter FX object's model and marks them found.
  *
  * Indices 0-21 come from model part 0 with cAnimModel_getBoneSkelIndex: head, neck, upper/middle/lower spine, hips,
  * then the left arm (clavicle, bicep, bicep twist, forearm, hand), the right arm, the left leg (thigh, shin, foot) and
  * the right leg. Indices 22-25 are all "board_childg" in part 1 (the board); the update offsets 23 and 24 along x and
- * spreads 25 at random. Sets the found flag (+0x0) to 1; cAttachedEmitterFX_update calls it on demand.
+ * spreads 25 at random. Sets mBonesLookedUp; cAttachedEmitterFX_update calls it on demand.
  */
-extern "C" void cAttachedEmitterFX_lookUpBones(sObj_22C8* self)
+void cAttachedEmitterFX::lookUpBones()
 {
-    self->h[0] = cAnimModel_getBoneSkelIndex(self->model, 0, str_head_b);
-    self->h[1] = cAnimModel_getBoneSkelIndex(self->model, 0, str_neck);
-    self->h[2] = cAnimModel_getBoneSkelIndex(self->model, 0, str_upperspine);
-    self->h[3] = cAnimModel_getBoneSkelIndex(self->model, 0, str_middlespine);
-    self->h[4] = cAnimModel_getBoneSkelIndex(self->model, 0, str_lowerspine);
-    self->h[5] = cAnimModel_getBoneSkelIndex(self->model, 0, str_hips_b);
-    self->h[6] = cAnimModel_getBoneSkelIndex(self->model, 0, str_clavicleleft);
-    self->h[7] = cAnimModel_getBoneSkelIndex(self->model, 0, str_bicepleft);
-    self->h[8] = cAnimModel_getBoneSkelIndex(self->model, 0, str_biceptwistleft);
-    self->h[9] = cAnimModel_getBoneSkelIndex(self->model, 0, str_forearmleft_b);
-    self->h[10] = cAnimModel_getBoneSkelIndex(self->model, 0, str_handleft_b);
-    self->h[11] = cAnimModel_getBoneSkelIndex(self->model, 0, str_clavicleright);
-    self->h[12] = cAnimModel_getBoneSkelIndex(self->model, 0, str_bicepright);
-    self->h[13] = cAnimModel_getBoneSkelIndex(self->model, 0, str_biceptwistright);
-    self->h[14] = cAnimModel_getBoneSkelIndex(self->model, 0, str_forearmright_b);
-    self->h[15] = cAnimModel_getBoneSkelIndex(self->model, 0, str_handright_b);
-    self->h[16] = cAnimModel_getBoneSkelIndex(self->model, 0, str_thighleft_b);
-    self->h[17] = cAnimModel_getBoneSkelIndex(self->model, 0, str_shinleft_b);
-    self->h[18] = cAnimModel_getBoneSkelIndex(self->model, 0, str_footleft_b);
-    self->h[19] = cAnimModel_getBoneSkelIndex(self->model, 0, str_thighright_b);
-    self->h[20] = cAnimModel_getBoneSkelIndex(self->model, 0, str_shinright_b);
-    self->h[21] = cAnimModel_getBoneSkelIndex(self->model, 0, str_footright_b);
-    self->h[22] = cAnimModel_getBoneSkelIndex(self->model, 1, str_board_childg_b);
-    self->h[23] = cAnimModel_getBoneSkelIndex(self->model, 1, str_board_childg_b);
-    self->h[24] = cAnimModel_getBoneSkelIndex(self->model, 1, str_board_childg_b);
-    self->h[25] = cAnimModel_getBoneSkelIndex(self->model, 1, str_board_childg_b);
+    mBoneIndices[0] = cAnimModel_getBoneSkelIndex(mModel, 0, str_head_b);
+    mBoneIndices[1] = cAnimModel_getBoneSkelIndex(mModel, 0, str_neck);
+    mBoneIndices[2] = cAnimModel_getBoneSkelIndex(mModel, 0, str_upperspine);
+    mBoneIndices[3] = cAnimModel_getBoneSkelIndex(mModel, 0, str_middlespine);
+    mBoneIndices[4] = cAnimModel_getBoneSkelIndex(mModel, 0, str_lowerspine);
+    mBoneIndices[5] = cAnimModel_getBoneSkelIndex(mModel, 0, str_hips_b);
+    mBoneIndices[6] = cAnimModel_getBoneSkelIndex(mModel, 0, str_clavicleleft);
+    mBoneIndices[7] = cAnimModel_getBoneSkelIndex(mModel, 0, str_bicepleft);
+    mBoneIndices[8] = cAnimModel_getBoneSkelIndex(mModel, 0, str_biceptwistleft);
+    mBoneIndices[9] = cAnimModel_getBoneSkelIndex(mModel, 0, str_forearmleft_b);
+    mBoneIndices[10] = cAnimModel_getBoneSkelIndex(mModel, 0, str_handleft_b);
+    mBoneIndices[11] = cAnimModel_getBoneSkelIndex(mModel, 0, str_clavicleright);
+    mBoneIndices[12] = cAnimModel_getBoneSkelIndex(mModel, 0, str_bicepright);
+    mBoneIndices[13] = cAnimModel_getBoneSkelIndex(mModel, 0, str_biceptwistright);
+    mBoneIndices[14] = cAnimModel_getBoneSkelIndex(mModel, 0, str_forearmright_b);
+    mBoneIndices[15] = cAnimModel_getBoneSkelIndex(mModel, 0, str_handright_b);
+    mBoneIndices[16] = cAnimModel_getBoneSkelIndex(mModel, 0, str_thighleft_b);
+    mBoneIndices[17] = cAnimModel_getBoneSkelIndex(mModel, 0, str_shinleft_b);
+    mBoneIndices[18] = cAnimModel_getBoneSkelIndex(mModel, 0, str_footleft_b);
+    mBoneIndices[19] = cAnimModel_getBoneSkelIndex(mModel, 0, str_thighright_b);
+    mBoneIndices[20] = cAnimModel_getBoneSkelIndex(mModel, 0, str_shinright_b);
+    mBoneIndices[21] = cAnimModel_getBoneSkelIndex(mModel, 0, str_footright_b);
+    mBoneIndices[22] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
+    mBoneIndices[23] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
+    mBoneIndices[24] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
+    mBoneIndices[25] = cAnimModel_getBoneSkelIndex(mModel, 1, str_board_childg_b);
     for (int i = 0; i < 26; i++) {
         // NOTE: empty in retail (likely a compiled-out per-handle assert)
     }
-    self->ready = 1;
+    mBonesLookedUp = 1;
 }
 #endif
 

@@ -68,6 +68,7 @@ struct cCameraController {
     virtual void update() __asm__("cCameraController_update__FPv");         // 2
     virtual void snap(int subjectID) __asm__("cCameraController_snap");     // 3
     virtual void snapCurrent() __asm__("cCameraController_snapCurrent");    // 4
+    int getType() __asm__("cCameraController_getType");
     int getBlendType() __asm__("cCameraController_getBlendType");
     cCameraAlgoList* getAlgorithmList() __asm__("cCameraController_getAlgorithmList");
     void* clearAlgorithms() __asm__("cCameraController_clearAlgorithms__FPv");

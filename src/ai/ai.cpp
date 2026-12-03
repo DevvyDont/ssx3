@@ -788,18 +788,6 @@ void cBENewRaceInterface_assignPlayer(void*, int, int) __asm__("cBENewRaceInterf
 extern char str_ComputerRider[];
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 
-struct sAiObjCR
-{
-    char pad0[0x10];
-    int IsAIReadyToRace;
-    char pad14[0x14];
-    cRider* mRiders[8];
-    char* mObjs[12];
-    int mCount;
-    char pad7C[4];
-    int mNumComputers;
-};
-
 /**
  * Creates the computer riders still missing up to newRace.iNumberAI and marks the AI ready to race.
  *
@@ -811,16 +799,15 @@ struct sAiObjCR
  */
 void cAI::initComputerRiders()
 {
-    sAiObjCR* self = (sAiObjCR*)this;
     cBEInterface* rm = cBE_getInterface_Fv(cBE_getBE(), 0);
     cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
-    int n = cBENewRaceInterface_newRace.iNumberAI - self->mNumComputers;
-    int idx = self->mCount;
+    int n = cBENewRaceInterface_newRace.iNumberAI - NumberOfComputersAllocated;
+    int idx = NumberOfRidersAllocated;
     for (int i = 0; i < n; i++)
     {
         int ch = cBENewPlayerInterface_getRiderCharID(iface, idx);
         cComputer* obj = new (str_ComputerRider, 0x80000000, 0) cComputer(0);
-        cRider** slot = &self->mRiders[idx];
+        cRider** slot = &Riders[idx];
         cRider* rider = obj;
         *slot = rider;
         rider->mAIIndex = idx;
@@ -833,16 +820,16 @@ void cAI::initComputerRiders()
         obj->addRiderMetrix();
         cComputer_setAttributeLevels(obj);
         cComputer_updateRiderDifficulty(obj);
-        ((cAI*)self)->applyComputerRulesCustom((cComputer*)obj);
+        applyComputerRulesCustom(obj);
         cBENewRaceInterface_assignPlayer(rm, idx, idx);
-        self->mObjs[self->mNumComputers] = ((char*)obj);
-        self->mNumComputers++;
+        Computers[NumberOfComputersAllocated] = obj;
+        NumberOfComputersAllocated++;
         idx++;
     }
     rm->submit();
     iface->submit();
-    self->mCount = idx;
-    self->IsAIReadyToRace = 1;
+    NumberOfRidersAllocated = idx;
+    IsAIReadyToRace = 1;
 }
 #endif
 
@@ -952,15 +939,15 @@ int cAI::isRiderCharacterRanked(int idx)
 INCLUDE_ASM("ai/ai", cAI_hasRaceStarted);
 #ifdef SKIP_ASM
 /**
- * Returns whether the AI's CurrentAIState (the first word of @p aiMan) is AIS_Race.
+ * Returns whether the AI's CurrentAIState is AIS_Race.
  *
  * Nothing in the source calls it.
  *
- * @param aiMan  the cAI
  * @return true while racing, else false
  */
-extern "C" bool cAI_hasRaceStarted(int *aiMan) {
-    return *aiMan == AIS_Race;
+bool cAI::hasRaceStarted()
+{
+    return CurrentAIState == AIS_Race;
 }
 #endif
 
@@ -1528,23 +1515,6 @@ int cAI::isReadyToPurgeMissionRiders()
 INCLUDE_ASM("ai/ai", cAI_purgeComputerRiders);
 #ifdef SKIP_ASM
 
-struct sAiMission
-{
-    char pad0[0x14];
-    int ComputerRidersActive;
-    char pad18[0x30];
-    void* mListA[5];
-    void* mListB[5];
-    void* mListC[2];
-    int mTotal;
-    int pad7C;
-    int mCountA;
-    int mCountB;
-    int mCountC;
-    int ComputerActorsActive;
-    int MissionRidersActive;
-};
-
 /**
  * Deletes the computer riders and drops them from the rider counts.
  *
@@ -1555,16 +1525,15 @@ struct sAiMission
  */
 void cAI::purgeComputerRiders()
 {
-    sAiMission* self = (sAiMission*)this;
-    for (int i = 0; i < self->mCountA; i++)
+    for (int i = 0; i < NumberOfComputersAllocated; i++)
     {
-        cComputer* computer = (cComputer*)self->mListA[i];
+        cComputer* computer = Computers[i];
         delete computer;
-        self->mListA[i] = 0;
+        Computers[i] = 0;
     }
-    self->mTotal -= self->mCountA;
-    self->mCountA = 0;
-    self->ComputerRidersActive = 0;
+    NumberOfRidersAllocated -= NumberOfComputersAllocated;
+    NumberOfComputersAllocated = 0;
+    ComputerRidersActive = 0;
 }
 #endif
 
@@ -1581,16 +1550,15 @@ INCLUDE_ASM("ai/ai", cAI_purgeComputerActors);
  */
 void cAI::purgeComputerActors()
 {
-    sAiMission* self = (sAiMission*)this;
-    for (int i = 0; i < self->mCountB; i++)
+    for (int i = 0; i < NumberOfActorsAllocated; i++)
     {
-        cComputer* actor = (cComputer*)self->mListB[i];
+        cComputer* actor = Actors[i];
         delete actor;
-        self->mListB[i] = 0;
+        Actors[i] = 0;
     }
-    self->mTotal -= self->mCountB;
-    self->mCountB = 0;
-    self->ComputerActorsActive = 0;
+    NumberOfRidersAllocated -= NumberOfActorsAllocated;
+    NumberOfActorsAllocated = 0;
+    ComputerActorsActive = 0;
 }
 #endif
 
@@ -1607,16 +1575,15 @@ INCLUDE_ASM("ai/ai", cAI_purgeMissionRiders);
  */
 void cAI::purgeMissionRiders()
 {
-    sAiMission* self = (sAiMission*)this;
-    for (int i = 0; i < self->mCountC; i++)
+    for (int i = 0; i < NumberOfMissionRidersLoaded; i++)
     {
-        cMissionRider* missionRider = (cMissionRider*)self->mListC[i];
+        cMissionRider* missionRider = MissionRiders[i];
         delete missionRider;
-        self->mListC[i] = 0;
+        MissionRiders[i] = 0;
     }
-    self->mTotal -= self->mCountC;
-    self->mCountC = 0;
-    self->MissionRidersActive = 0;
+    NumberOfRidersAllocated -= NumberOfMissionRidersLoaded;
+    NumberOfMissionRidersLoaded = 0;
+    MissionRidersActive = 0;
 }
 #endif
 
@@ -2264,14 +2231,14 @@ void cGateControl::gainFocus()
     cRiderAnim* anim = rider->mRiderAnim;
     anim->OrientationOffset.P = t4vect_Origin_12BE20;
     anim->OrientationOffset.Q = AxisAngle_12BE20(t4vect_ZAxis_12BE20, -fakieAngle);
-    if (*(int*)this == cGateControl::kGS_Sit)
+    if (GateState == cGateControl::kGS_Sit)
     {
         cRiderAnimBase_play(mRiderAnim, kAID_SitCycle, 0, -1.0f);
     }
     else
     {
         cRiderAnimBase_play(mRiderAnim, kAID_GateRock, 0, -1.0f);
-        *(int*)this = cGateControl::kGS_GateRock;
+        GateState = cGateControl::kGS_GateRock;
     }
     GateAnticipate = 0.0f;
     HeldAtExtremeSec = 0.0f;
@@ -2300,7 +2267,7 @@ extern "C" void cGateControl_doGateLaunch(cGateControl* self, tGateCmd* cmd);
 void cGateControl::update(tGateCmd* cmd)
 {
     setupBoostWarp(0, 0);
-    switch (*(int*)this)
+    switch (GateState)
     {
     case kGS_GateRock:
         this->doGateRock(cmd);
@@ -2333,7 +2300,7 @@ int cGateControl::isLaunchAllowed()
 {
     int allowed = 0;
     cAI* gameAi = SSXApp->Game->AI;
-    if (*(int*)gameAi == AIS_Race)
+    if (gameAi->CurrentAIState == AIS_Race)
     {
         allowed = mStartHandicap <= (int)(gameAi->EventTimerTick * 0.01666666753590107f);
     }
@@ -2380,7 +2347,7 @@ void cGateControl::doSit(tGateCmd* cmd)
     if (cmd->Anticipate * 0.032258063554763794f > 0.0f)
     {
         cRiderAnimBase_play_i(mRiderAnim, 2, 0, -1.0f);
-        *(int*)this = 3;
+        GateState = 3;
     }
 }
 #endif
@@ -2458,7 +2425,7 @@ void cGateControl::doGetupFromSit(tGateCmd* cmd)
         {
             cRider_setControlState_impl(static_cast<cRider*>(this), CS_Cruise);
         }
-        *(int*)this = cGateControl::kGS_GateRock;
+        GateState = cGateControl::kGS_GateRock;
     }
 }
 #endif
@@ -2537,7 +2504,7 @@ void cGateControl::doGateRock(tGateCmd* cmd)
     if (z < 555.5555419921875f)
         z = 555.5555419921875f;
     CurThrustMax = z;
-    *(int*)this = 1;
+    GateState = 1;
 }
 #endif
 
@@ -3212,7 +3179,7 @@ void cWipeoutControl::updateGround()
     if (aiIsOne_12D160((char*)static_cast<cRider*>(this)) && speed < 27.77777862548828f)
     {
         playWipeoutStuckAnim();
-        *(int*)this = cWipeoutControl::kRS_Stuck;
+        RiderState = cWipeoutControl::kRS_Stuck;
         cSSXAudio_WipeoutSlideEnd(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
         cSSXAudio_WipeoutTumbleEnd(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
         return;
@@ -3237,7 +3204,7 @@ void cWipeoutControl::updateGround()
             else if (speed < 277.77777099609375f)
             {
                 playWipeoutStuckAnim();
-                *(int*)this = cWipeoutControl::kRS_Stuck;
+                RiderState = cWipeoutControl::kRS_Stuck;
             }
         }
         else
@@ -3246,7 +3213,7 @@ void cWipeoutControl::updateGround()
             if (cRiderAnimBase_getCurrentAnimCategory(mRiderAnim, 2) == kANCAT_WTumble)
                 cSSXAudio_PlayGrunt(cAudioInterface_bxAudio(), (char*)static_cast<cRider*>(this), 1, 0);
             playWipeoutGroundRecoverAnim();
-            *(int*)this = cWipeoutControl::kRS_Recover;
+            RiderState = cWipeoutControl::kRS_Recover;
         }
         cSSXAudio_WipeoutSlideEnd(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
         cSSXAudio_WipeoutTumbleEnd(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
@@ -3254,7 +3221,7 @@ void cWipeoutControl::updateGround()
     else if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Air)
     {
         playWipeoutAirAnim();
-        *(int*)this = cWipeoutControl::kRS_Air;
+        RiderState = cWipeoutControl::kRS_Air;
         cSSXAudio_WipeoutSlideEnd(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
         cSSXAudio_WipeoutTumbleEnd(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
     }
@@ -3330,7 +3297,7 @@ void cWipeoutControl::updateAir()
                 t4Vector normalVel = Vec4ScaleNoClobber(*(&rider2->mGroundNormal),
                     Vec4Dot(*(&rider2->mGroundNormal), *(&rider2->mVelocity)));
                 *(&rider2->mVelocity) = normalVel;
-                *(int*)this = cWipeoutControl::kRS_Stuck;
+                RiderState = cWipeoutControl::kRS_Stuck;
             }
             else
             {
@@ -3350,7 +3317,7 @@ void cWipeoutControl::updateAir()
                             animDuration * framePercent);
                     cSSXAudio_WipeoutTumbleStart(cAudioInterface_bxAudio(), this);
                 }
-                *(int*)this = cWipeoutControl::kRS_Ground;
+                RiderState = cWipeoutControl::kRS_Ground;
             }
             cSSXAudio_WipeoutHit(cAudioInterface_bxAudio(), static_cast<cRider*>(this));
         }
@@ -3370,7 +3337,7 @@ void cWipeoutControl::updateAir()
             {
                 cRider_flagEventWipeoutRecover((char*)static_cast<cRider*>(this), fast);
                 playWipeoutAirRecoverAnim();
-                *(int*)this = cWipeoutControl::kRS_Recover;
+                RiderState = cWipeoutControl::kRS_Recover;
             }
             else
             {
@@ -3381,7 +3348,7 @@ void cWipeoutControl::updateAir()
         else if (mRiderHandler->WipeoutMotionState == cWipeoutMotion::kWMS_Ground)
         {
             playWipeoutGroundAnim();
-            *(int*)this = cWipeoutControl::kRS_Ground;
+            RiderState = cWipeoutControl::kRS_Ground;
         }
         else if (cRiderAnimBase_isCurrentAnimEndFlag(mRiderAnim, 2) != 0)
         {
@@ -3506,7 +3473,7 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
 // Maps the rider's layer-2 animation to its base (or alternate) variant and replays it.
 void cWipeoutControl::playWipeoutHitTransitionAnim()
 {
-    bool isAir = *(int*)this == kRS_Air;
+    bool isAir = RiderState == kRS_Air;
     int cur = mRiderAnim->getCurrentAnimID(2);
     int next = cur;
     switch (cur) {
@@ -4591,7 +4558,7 @@ static inline float aiAtan2_12F118(float y, float x)
  */
 float cPrewindControl::getFlipSpinInputAng(int* out)
 {
-    cRider* obj = (cRider*)(*(char**)this);
+    cRider* obj = static_cast<cRider*>(this);
     float y = obj->mSlewed[16].cur;
     float x = obj->mSlewed[15].cur;
     if (AbsF(y) < 0.1f) y = 0.0f;
@@ -4720,7 +4687,7 @@ void cResetControl::update(tResetCmd* cmd)
             range = 1000.0f;
         cRider_putAt_12F398(static_cast<cRider*>(this), &PathPos, (t4Vector*)&dir, range, kAID_AirCycle);
         cleanupAfterPutAt(1);
-        if (*(int*)this != 0)
+        if (IsAutoReset != 0)
             flagEventBoostPowerUp(1, cRiderMetrix_evReset(mMetrix, 0));
         else
             flagEventBoostPowerUp(1, cRiderMetrix_evReset(mMetrix, 1));
@@ -5045,7 +5012,7 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_gainFocus__FPv);
  */
 void cBoardPressControl::gainFocus()
 {
-    *(int*)this = 0;
+    State = 0;
     JumpHeldSec = 0.0f;
     BalanceSec = 0.0f;
     OffBalanceSec = 0.0f;
@@ -5129,7 +5096,7 @@ void cBoardPressControl::update(tBoardPressCmd* in)
     }
     checkForReaction();
     checkForProximityAction();
-    switch (*(int*)this)
+    switch (State)
     {
     case kBP_Into:
         this->handleIntoState(in);
@@ -5252,7 +5219,7 @@ bool cBoardPressControl::checkAirMotion()
         cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
     }
     int anim = mRiderAnim->getCurrentAnimID(2);
-    if (*(int*)this == cBoardPressControl::kBP_IntoAir)
+    if (State == cBoardPressControl::kBP_IntoAir)
     {
         int ok = 0;
         if (anim == kAID_TailPivotL || anim == kAID_TailPivotR)
@@ -5288,7 +5255,7 @@ bool cBoardPressControl::checkAirMotion()
     }
     if (anim == kAID_TailPivotL || anim == kAID_TailPivotR || anim == kAID_NosePivotL || anim == kAID_NosePivotR)
     {
-        *(int*)this = cBoardPressControl::kBP_IntoAir;
+        State = cBoardPressControl::kBP_IntoAir;
     }
     else
     {
@@ -5331,7 +5298,7 @@ void cBoardPressControl::handleIntoState(tBoardPressCmd* in)
         cRider* rider = this;
         rider->mSlewed[10].target = 0.0f;
         rider->mSlewed[10].rate = rider->mTimeScale * 2.0f * 0.01666666753590107f;
-        *(int*)this = cBoardPressControl::kBP_Exit;
+        State = cBoardPressControl::kBP_Exit;
         cRider* rider2 = this;
         if (rider2->PressMode == kPM_Tail)
         {
@@ -5353,7 +5320,7 @@ void cBoardPressControl::handleIntoState(tBoardPressCmd* in)
     if (rider3->mSlewed[10].cur == 1.0f)
     {
         flagEventBoostPowerUp(1, cRiderMetrix_evPressStart(rider3->mMetrix, rider3->PressMode));
-        *(int*)this = cBoardPressControl::kBP_Balance;
+        State = cBoardPressControl::kBP_Balance;
         cRider* rider4 = this;
         if (rider4->PressMode == kPM_Tail)
         {
@@ -5415,7 +5382,7 @@ void cBoardPressControl::handleBalanceState(tBoardPressCmd* cmd)
         {
             cRiderAnimBase_play(rider2->mRiderAnim, kAID_NoseOutof, 0, -1.0f);
         }
-        *(int*)this = cBoardPressControl::kBP_Exit;
+        State = cBoardPressControl::kBP_Exit;
     }
 }
 #endif
@@ -5430,7 +5397,7 @@ INCLUDE_ASM("ai/ai", cBoardPressControl_handleIntoAirState__FPv);
  */
 void cBoardPressControl::handleIntoAirState()
 {
-    *(int*)this = 1;
+    State = 1;
 }
 #endif
 
@@ -5480,7 +5447,7 @@ void cBoardPressControl::handleExitState(tBoardPressCmd* in)
             cRider* rider2 = this;
             rider2->mSlewed[10].target = 1.0f;
             rider2->mSlewed[10].rate = rider2->mTimeScale * 2.0f * 0.01666666753590107f;
-            *(int*)this = cBoardPressControl::kBP_Into;
+            State = cBoardPressControl::kBP_Into;
         }
         return;
     }
@@ -6365,9 +6332,9 @@ void cRider_setControlState_impl(void* self, int v) __asm__("cRider_setControlSt
  */
 bool cCruiseControl::checkAirMotion()
 {
-    if (cRider_getMotionState(*(void**)this) == MS_Air)
+    if (cRider_getMotionState(static_cast<cRider*>(this)) == MS_Air)
     {
-        cRider_setControlState_impl(*(void**)this, CS_NaturalAir);
+        cRider_setControlState_impl(static_cast<cRider*>(this), CS_NaturalAir);
         return true;
     }
     return false;
@@ -6560,7 +6527,7 @@ static inline void flip_2060(cRailslideControl* self, int f)
 void cRailslideControl::chooseRailSpin(int dir)
 {
     if (dir != 0) {
-        *(float*)this -= 1.5707964897155762f;
+        RSpinAngle -= 1.5707964897155762f;
         switch (RailslideMode) {
     case kRSM_Riding:
         setRot_2060((char*)mRiderAnim, -1.5707963705062866f);
@@ -6586,7 +6553,7 @@ void cRailslideControl::chooseRailSpin(int dir)
         break;
         }
     } else {
-        *(float*)this += 1.5707964897155762f;
+        RSpinAngle += 1.5707964897155762f;
         switch (RailslideMode) {
     case kRSM_Riding:
         setRot_2060((char*)mRiderAnim, 1.5707963705062866f);
@@ -6613,7 +6580,7 @@ void cRailslideControl::chooseRailSpin(int dir)
         }
     }
     cRider_flagEventBoostPowerUp(((char*)static_cast<cRider*>(this)), 1, cRiderMetrix_evRailSpin_2060(mMetrix,
-            RailslideMode, *(float*)this));
+            RailslideMode, RSpinAngle));
     cRider_verifyRailslideModeDEBUG(((char*)static_cast<cRider*>(this)));
 }
 #endif
@@ -6814,7 +6781,7 @@ void cHandplantControl::gainFocus()
     cRider* rider3 = this;
     float enterAnimSec = cRiderAnimBase_getAIAnimDuration(
         (char*)rider3->mRiderAnim, kHandplantAnim[rider3->HandplantMode][HandplantType].TypeAnim);
-    mRiderAnim->FrameRateFactor = enterAnimSec / *(float*)this;
+    mRiderAnim->FrameRateFactor = enterAnimSec / EnterSec;
     playHandplantAnim(HandplantMode, HandplantType);
     mRiderAnim->FrameRateFactor = 1.0f;
     CurBalance = 0.0f;
@@ -7231,11 +7198,11 @@ void cSpinControl::gainFocus()
         float animRate = (spinAttrib * 0.5002591609954834f + 1.0f) * MaxOf(rider3->mFlipRate, rider3->mSpinRate) *
                          0.14284929633140564f;
         cRiderAnimBase_getCurrentAnimSequence(rider3->mRiderAnim, 2)->TimeScale = animRate;
-        *(int*)this = 1;
+        AirAdjState = 1;
     }
     else
     {
-        *(int*)this = 0;
+        AirAdjState = 0;
         SpinState = 3;
     }
 }
@@ -8937,7 +8904,7 @@ void cUberGrindControl::gainFocus()
     cRider_flagEventBoostPowerUp(static_cast<cRider*>(this), 1, mMetrix->evUberGrindStart(grind->GrindName,
             RailslideMode));
     RailslideMode = kRSM_FS;
-    *(int*)this = cUberGrindControl::kGS_Locked;
+    GrindState = cUberGrindControl::kGS_Locked;
     cRider_verifyRailslideModeDEBUG(static_cast<cRider*>(this));
     cRiderAnimBase_blendOutAll(mRiderAnim, 1, k);
     cRiderAnimBase_blendOutAll(mRiderAnim, 0, k);
@@ -9116,7 +9083,7 @@ INCLUDE_ASM("ai/ai", cStaticMotion_step);
  */
 void cStaticMotion::step()
 {
-    cRider_updateOrientationImplicit(*(void**)this);
+    cRider_updateOrientationImplicit(static_cast<cRider*>(this));
 }
 #endif
 

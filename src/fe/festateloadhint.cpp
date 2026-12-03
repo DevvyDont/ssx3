@@ -21,6 +21,7 @@
 // below; the PS2 build calls the constructors by their C names.
 #include "fe/festatememcard.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 #endif /* !RETAIL_VTABLES */
 
@@ -1373,7 +1374,7 @@ extern char str_results_best_combo[];
 // splat names it, so copy from the symbol with the literal's length and rodata alignment.
 extern char str_pct_02_0f_pct_02_0f_d[] __attribute__((aligned(8)));
 
-static inline int wHash_7AB0(char* w) { return *(int*)(w + 0x38); }
+static inline int wHash_7AB0(cUIThing* w) { return w->mHashName; }
 
 struct sVEnt_7AB0 { short delta; short index; void* (*fn)(void*, int); };
 
@@ -1395,10 +1396,10 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
     tRiderStats* st = (tRiderStats*)cBEScoreInterface_getPlayerLastCompletedEventStats(iface8, cBENewPlayerInterface_getHumanRider(iface1, 0));
     unsigned short text[0x18];
     unsigned short fmtw[0x20];
-    if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_rider)) {
+    if (wHash_7AB0(widget) == GetHashValue32(str_results_rider)) {
         strcpy3(text, cBECharacterInterface_getShortName(iface2, cBENewPlayerInterface_getHumanRider(iface1, 0)));
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_ranking)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_ranking)) {
 #if RETAIL_VTABLES
         cFELocale* locale = SSXApp->FELocale;
         sVEnt_7AB0* vt = (sVEnt_7AB0*)VPTR_OF(cUILocaleInterface, locale);
@@ -1408,27 +1409,27 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
 #endif /* RETAIL_VTABLES */
         sprintf1(text, fmtw, cBEStatInterface_getStatLevel(iface3, cBENewPlayerInterface_getHumanRider(iface1, 0)));
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_knockdown)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_knockdown)) {
         strcpy3(fmtw, str_pct_d_g);
         sprintf1(text, fmtw, st->NumFrags);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_wipeouts)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_wipeouts)) {
         strcpy3(fmtw, str_pct_d_g);
         sprintf1(text, fmtw, st->NumWipeouts);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_ubertricks)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_ubertricks)) {
         strcpy3(fmtw, str_pct_d_g);
         sprintf1(text, fmtw, st->NumUberTricks);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_ubergrinds)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_ubergrinds)) {
         strcpy3(fmtw, str_pct_d_g);
         sprintf1(text, fmtw, st->NumUberGrindTricks);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_handplants)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_handplants)) {
         strcpy3(fmtw, str_pct_d_g);
         sprintf1(text, fmtw, st->NumHandplants);
         cUIText_setUnicodeString(widget, (char*)text);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_grabtime)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_grabtime)) {
         int totalSeconds = (int)st->GrabTime;
         int min = totalSeconds / 60;
         int sec = totalSeconds % 60;
@@ -1437,7 +1438,7 @@ void cFELoadState::widgetCreateQP(cUIThing* widget)
         __builtin_memcpy(fmt, str_pct_02_0f_pct_02_0f_d, sizeof("%02.0f:%02.0f"));
         sprintf(buf, fmt, fptodp((float)min), fptodp((float)sec));
         cUIText_setAsciiString((cUIText*)widget, buf);
-    } else if (wHash_7AB0(((char*)widget)) == GetHashValue32(str_results_best_combo)) {
+    } else if (wHash_7AB0(widget) == GetHashValue32(str_results_best_combo)) {
         strcpy3(fmtw, str_pct_d_g);
         sprintf1(text, fmtw, st->LongestCombo);
         cUIText_setUnicodeString(widget, (char*)text);

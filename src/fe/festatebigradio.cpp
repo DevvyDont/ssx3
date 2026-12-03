@@ -14,6 +14,7 @@
 #include "online/lobbyman.h"
 #include "fe/festatenet.h"
 #include "ui/uiscreen.h"
+#include "ui/uitext.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -416,17 +417,17 @@ static inline int Is_193650(int id, char* s) { return id == GetHashValue32(s); }
 void cFEStateBraggingRights::onWidgetCreate(cUIThing* pWidget)
 {
     if (Is_193650(pWidget->mHashName, str_1Menu)) {
-        *(void**)&mMenuCtrl[0] = 0;
+        mMenuCtrl[0].mpPlayerMenu = 0;
         pWidget->setFocus(1);
-        *(void**)&mMenuCtrl[0] = pWidget;
+        mMenuCtrl[0].mpPlayerMenu = static_cast<cUIMenu*>(pWidget);
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-        *(int*)(((char*)pWidget) + 0x90) |= 1;
+        *(int*)&static_cast<cUIMenu*>(pWidget)->mAttrMenu |= 1;
     } else if (Is_193650(pWidget->mHashName, str_2Menu)) {
-        *(void**)&mMenuCtrl[1] = 0;
+        mMenuCtrl[1].mpPlayerMenu = 0;
         pWidget->setFocus(1);
-        *(void**)&mMenuCtrl[1] = pWidget;
+        mMenuCtrl[1].mpPlayerMenu = static_cast<cUIMenu*>(pWidget);
         pWidget->mAttr.mOrientation = cUIThing::kORIENTATION_VERTICAL;
-        *(int*)(((char*)pWidget) + 0x90) |= 1;
+        *(int*)&static_cast<cUIMenu*>(pWidget)->mAttrMenu |= 1;
     } else if (Is_193650(pWidget->mHashName, str_Player1_title) || Is_193650(pWidget->mHashName, str_Player1_name)) {
         void* newPlayer = cBE_getInterface_Fv(cBE_getBE(), 1);
         void* character = cBE_getInterface_Fv(cBE_getBE(), 2);
@@ -754,11 +755,12 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 extern char str_wait_1[];
 extern char str_wait_2[];
 
-static inline int get6F8_4080(void* p) { return *(int*)((char*)p + 0x6F8); }
+// The first panel's lock flag (an inline read; the direct member read schedules differently).
+static inline int firstPanelConfirmed(cFEStateBraggingRights* state) { return state->mMenuCtrl[0].mbConfirmed; }
 /**
  * Plays the bragging-rights screen's "wait 1" or "wait 2" label when exactly one of the two panels is locked.
  *
- * "wait 1" when the first panel's flag (+0x6F8) is set and the second's (+0x72C) clear, "wait 2" the other way round;
+ * "wait 1" when the first panel's mbConfirmed is set and the second's clear, "wait 2" the other way round;
  * nothing when both or neither are locked.
  */
 void cFEStateBraggingRights::updateConfirmedState()
@@ -768,7 +770,7 @@ void cFEStateBraggingRights::updateConfirmedState()
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
-    } else if (get6F8_4080(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
+    } else if (firstPanelConfirmed(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_2));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);

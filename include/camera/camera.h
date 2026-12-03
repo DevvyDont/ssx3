@@ -183,6 +183,8 @@ struct cSimpleCamera {
     // 2: [O] init(float v, float nearPlane, float farPlane, int riderIndex); the view index arrives in $a1
     virtual void init(float view, float nearPlane, float farPlane, int riderIndex) __asm__("cSimpleCamera_init");
     virtual void update() __asm__("cSimpleCamera_update__FPv");             // 3
+    float getFOV() __asm__("cSimpleCamera_getFOV");
+    void setFOV(float fov) __asm__("cSimpleCamera_setFOV");
     float getNear() __asm__("cSimpleCamera_getNear");
     float getFar() __asm__("cSimpleCamera_getFar");
     void setPosition(const t4Vector* position) __asm__("cSimpleCamera_setPosition");
