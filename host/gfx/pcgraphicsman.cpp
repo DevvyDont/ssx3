@@ -13,6 +13,7 @@
 #include "nullfactories.h"
 #include "bezierman.h"
 #include "modelcache.h"
+#include "charcache.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -21,10 +22,14 @@
 #include "world/instancerecord.h"
 #include "world/worldrecords.h"
 #include "world/patchrecord.h"
+#include "render/irradiance.h"
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern int cRenderToggles_m_DisableMeshes;
+extern int cRenderToggles_m_DisablePlayerStrips;
+extern int cRenderToggles_m_DisableCharacterSpecular;
+extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject);
 extern sDrawState gPcDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
 // ---- the factory ------------------------------------------------------------------------------------------------
@@ -225,6 +230,7 @@ cPCGraphicsMan::cPCGraphicsMan()
     mPresetsBuilt = 0;
     mTexUploads = mTexChains = mTexNoChain = 0;
     memset(mTexLodK, 0, sizeof mTexLodK);
+    mCharStamp = 0;
     mFrameDir = GfxGetEnv("SSX3_FRAME_DIR");
     const char* every = GfxGetEnv("SSX3_FRAME_EVERY");
     mFrameEvery = 0;
@@ -860,7 +866,8 @@ void cPCGraphicsMan::setDepth(int z)
  * Queues mesh context @p c of @p mesh as one draw record: sorted by draw-state words @p words (a preset's or the
  * current state's; this viewport's scissor index goes into word 2, the context's textures into word 4, VU program
  * 3), drawn with the GS state they give (StateFromDrawState) through object matrix @p object in the current view,
- * coloured by @p colours (per vertex) or white (0x80). @p uvMode / @p texMat: pass-1 texgen (mode 2 only).
+ * coloured by @p colours (4 bytes per vertex of the context) or white (0x80). @p uvMode / @p texMat: pass-1 texgen
+ * (mode 2 only).
  * @return 1 when queued
  */
 int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh* mesh, int c, const t4Matrix& object,
@@ -901,7 +908,7 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
     r->mMeshIndices = mesh->mIndices + ctx.mFirstIndex;
     r->mNumMeshVertices = ctx.mNumVertices;
     r->mNumMeshIndices = ctx.mNumIndices;
-    r->mColours = colours ? colours + 4 * ctx.mFirstVertex : 0;
+    r->mColours = colours;
     r->mColour[0] = r->mColour[1] = r->mColour[2] = r->mColour[3] = 0x80;
     if (uvMode == 2) {
         // VU1.md §5 mode 2: (u, v)' = T0.xy u + T1.xy v + (T2 + T3).xy (qw 10-13: the texture matrix)
@@ -973,9 +980,9 @@ void cPCGraphicsMan::addModelBox(const tInstanceRecord* instance, const t4Matrix
  *     depth-sorted in a pushed state); one record, or below full opacity two (a depth-only pass, then the blend with
  *     FIX = opacity x 128).
  * The current draw state is left as the PS2 leaves it (word 0's program and blend bits, word 1's state, textures).
- * Unlit instances take their own prelit colours (the model cache); lit ones (none streamed) are drawn white for now
- * (TODO(S5): the irradiance quadratic, VU1.md §5). Pass 2 (split contexts, reflection matrices, texgen modes 4 / 8 /
- * 0x10) is not drawn yet (TODO(S5)); the S1 box record stays for the logs.
+ * Unlit instances take their own prelit colours (the model cache); real-time lit ones (instance flag 0x4000) the
+ * irradiance quadratic of getRealTimeLights' set (litColours, VU1.md §5). Pass 2 (split contexts, reflection
+ * matrices, texgen modes 4 / 8 / 0x10) is not drawn yet (TODO(S5)); the S1 box record stays for the logs.
  */
 void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
                                  const t4Matrix& bmat, float opacity, const t4Matrix* animMats,
@@ -1011,9 +1018,18 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     const tModelRecord* model = instance->m_Model;
     if (!model || !material)
         return;
+    const t4Vector* lights = 0;
     if (instance->m_iFlags & 0x4000) {
         flags |= 1;
         mStats.mModelLit++;
+        static int sRtLights = -1;
+        if (sRtLights < 0) {
+            const char* e = GfxGetEnv("SSX3_GFX_RTLIGHTS");
+            sRtLights = !e || *e != '0';
+        }
+        // SSX3_GFX_RTLIGHTS=0: no light query (the instances draw white, as before round S4)
+        const cIrradiance* rt = sRtLights ? getRealTimeLights((tInstanceRecord*)instance) : 0;
+        lights = rt ? rt->mVectors : 0;
     }
     cPCModelCache& cache = cPCModelCache::Get();
     const sGfxModelMesh* mesh = cache.Mesh(model);
@@ -1194,7 +1210,11 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
             int uvMode = ctxFlags & 0x1E;
             if (uvMode && uvMode != 2)
                 mStats.mTexgenOther++;
-            const unsigned char* col = (ctxFlags & 1) ? 0 : rgba;
+            const unsigned char* col;
+            if (ctxFlags & 1)
+                col = litColours(mesh, first + j, world, lights);
+            else
+                col = rgba ? rgba + 4 * mesh->mContexts[first + j].mFirstVertex : 0;
             if (opacity == 1.0f) {
                 addMeshRecord(preset >= 0 ? presetWords(preset) : w, mesh, first + j, object, col, uvMode, texMat);
             } else {
@@ -1219,6 +1239,378 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     }
     if (flag8)
         m_pCurrentDrawState = ds - 1;
+}
+
+// ---- the irradiance quadratic and characters (round S4) ------------------------------------------------------------
+
+namespace {
+
+/**
+ * The VU1 programs' lighting (chain 3 lit models, VU1.md §5; chain 6, §6): with m the vertex normal through the
+ * normal rows (not renormalised) and L the ten light vectors already scaled (x128 / x255), each lane of
+ * L0 + L1 m.x² + L2 m.y² + L3 m.z² + L4 m.x m.y + L5 m.z m.x + L6 m.y m.z + L7 m.x + L8 m.y + L9 m.z in the
+ * programs' accumulation order, clamped to 0 .. 255 and truncated (MAX / MINI I, FTOI0) into @p out (R, G, B, A).
+ */
+void Quadratic(const t4Vector* l, float mx, float my, float mz, unsigned char* out)
+{
+    float sx = mx * mx, sy = my * my, sz = mz * mz;
+    float yz = my * mz, zx = mz * mx, xy = mx * my;
+    for (int c = 0; c < 4; c++) {
+        float v = (&l[0].x)[c];
+        v += (&l[1].x)[c] * sx;
+        v += (&l[2].x)[c] * sy;
+        v += (&l[3].x)[c] * sz;
+        v += (&l[4].x)[c] * xy;
+        v += (&l[5].x)[c] * zx;
+        v += (&l[6].x)[c] * yz;
+        v += (&l[7].x)[c] * mx;
+        v += (&l[8].x)[c] * my;
+        v += (&l[9].x)[c] * mz;
+        v = v > 0.0f ? v : 0.0f;
+        v = v < 255.0f ? v : 255.0f;
+        out[c] = (unsigned char)(int)v;
+    }
+}
+
+/** Sets the @p width-bit field at @p shift of draw-state word @p w to @p v (DrawCharModel's SetField). */
+void SetField(unsigned int* w, int shift, int width, int v)
+{
+    unsigned int mask = ((1u << width) - 1u) << shift;
+    *w = (*w & ~mask) | (((unsigned int)v << shift) & mask);
+}
+
+/** A 32-bit word of game data at @p p + @p off. */
+unsigned int Rd32(const void* p, int off)
+{
+    unsigned int v;
+    memcpy(&v, (const char*)p + off, 4);
+    return v;
+}
+
+/** A 16-bit word of game data at @p p + @p off. */
+short Rd16(const void* p, int off)
+{
+    short v;
+    memcpy(&v, (const char*)p + off, 2);
+    return v;
+}
+
+} // namespace
+
+/**
+ * A real-time lit context's vertex colours (chain 3, flags bit 0; VU1.md §5): the light set @p lights (cIrradiance,
+ * ten vectors, uploaded as is) with x, y, z x 128 and w 128 for L0 / 0 for the rest, as the pass-1 setup scales them;
+ * the normal through the rows of @p normalMatrix (RenderModel's unscaled mesh matrix, TOPS+9..11). @return 4 bytes per
+ * vertex of context @p c in the frame arena, or 0 (white) without lights
+ */
+const unsigned char* cPCGraphicsMan::litColours(const sGfxModelMesh* mesh, int c, const t4Matrix& normalMatrix,
+                                                const t4Vector* lights)
+{
+    const sGfxModelContext& ctx = mesh->mContexts[c];
+    if (!lights || ctx.mNumVertices <= 0)
+        return 0;
+    unsigned char* out = (unsigned char*)GfxFrameAlloc(4 * ctx.mNumVertices);
+    if (!out)
+        return 0;
+    t4Vector l[10];
+    for (int i = 0; i < 10; i++) {
+        l[i].x = lights[i].x * 128.0f, l[i].y = lights[i].y * 128.0f, l[i].z = lights[i].z * 128.0f;
+        l[i].w = i == 0 ? 128.0f : 0.0f;
+    }
+    const t4Vector& n0 = normalMatrix.row[0];
+    const t4Vector& n1 = normalMatrix.row[1];
+    const t4Vector& n2 = normalMatrix.row[2];
+    const sGfxModelVertex* v = mesh->mVertices + ctx.mFirstVertex;
+    for (int i = 0; i < ctx.mNumVertices; i++) {
+        float mx = n0.x * v[i].mNx + n1.x * v[i].mNy + n2.x * v[i].mNz;
+        float my = n0.y * v[i].mNx + n1.y * v[i].mNy + n2.y * v[i].mNz;
+        float mz = n0.z * v[i].mNx + n1.z * v[i].mNy + n2.z * v[i].mNz;
+        Quadratic(l, mx, my, mz, out + 4 * i);
+    }
+    return out;
+}
+
+/**
+ * Queues chunk @p chunk of the character part @p mesh as one record in the current view and draw state (program 6,
+ * the chunk's textures): the main pass (@p envPass 0: context 1, the chunk's triangles) or the environment pass (1:
+ * context 2, VU1.md §6 program 0xB58: the spec texture m_texid[1], ALPHA_2 from word 1 bits 7-11 with FIX from word
+ * 0 bits 20-27, CLAMP_2 from word 0 bits 4-5, the same tests; the batches the chain re-draws). @p vertices / @p
+ * colours: the part's skinned vertices (world space) and lit colours. @return 1 when queued
+ */
+int cPCGraphicsMan::addCharRecord(const sGfxCharMesh* mesh, int chunk, int envPass, const sGfxModelVertex* vertices,
+                                  const unsigned char* colours)
+{
+    const sGfxCharChunk& ch = mesh->mChunks[chunk];
+    int numIndices = envPass ? ch.mNumEnvIndices : ch.mNumIndices;
+    if (numIndices <= 0 || ch.mNumVertices <= 0)
+        return 0;
+    unsigned int w[5];
+    sDrawState* ds = m_pCurrentDrawState;
+    memcpy(w, ds->m_bitGroups, 4 * sizeof(unsigned int));
+    w[2] = (w[2] & ~0x1Fu) | (unsigned int)(scissorIndex() & 0x1F);
+    memcpy(&w[4], &ds->m_textureState, sizeof w[4]);
+    int view = recordView();
+    if (view < 0)
+        return 0;
+    sGfxRenderState st;
+    StateFromDrawState(w, mTexFunc, &st);
+    if (envPass) {
+        int tex2 = (short)(w[4] >> 16);
+        st.mTexture = (short)(tex2 >= 0 ? tex2 : -1);
+        st.mTexFunc = tex2 >= 0 && tex2 < kMaxTextures ? mTexFunc[tex2] : kGfxTfxModulate;
+        long long alpha = AlphaRegister((w[1] >> 7) & 0x1F, (w[0] >> 20) & 0xFF);
+        if (alpha >= 0) {
+            st.mBlendA = (unsigned char)(alpha & 3);
+            st.mBlendB = (unsigned char)((alpha >> 2) & 3);
+            st.mBlendC = (unsigned char)((alpha >> 4) & 3);
+            st.mBlendD = (unsigned char)((alpha >> 6) & 3);
+            st.mBlendFix = (unsigned char)(alpha >> 32);
+        }
+        int clamp = (w[0] >> 4) & 3;
+        st.mClampU = clamp == 3 || clamp == 2;
+        st.mClampV = clamp == 3 || clamp == 1;
+    }
+    st.mPerspective = 1;
+    st.mMipmap = 1;
+    const int* sc = mViewport.mScissor;
+    st.mScissor[0] = (short)sc[0];
+    st.mScissor[1] = (short)sc[1];
+    st.mScissor[2] = (short)(sc[0] + sc[2] - 1);
+    st.mScissor[3] = (short)(sc[1] + sc[3] - 1);
+    sGfxRecord* r = GfxDrawListAddRecord(&mList, st, w, viewIndex(screenWorld()));
+    if (!r)
+        return 0;
+    r->mKind = kGfxRecordMesh;
+    r->mView = view;
+    r->mSource = mesh->mHeader;
+    r->mId = (unsigned int)chunk;
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            r->mWorld[i][j] = i == j ? 1.0f : 0.0f;
+    r->mMeshVertices = vertices + ch.mFirstVertex;
+    r->mMeshIndices = mesh->mIndices + (envPass ? ch.mFirstEnvIndex : ch.mFirstIndex);
+    r->mNumMeshVertices = ch.mNumVertices;
+    r->mNumMeshIndices = numIndices;
+    r->mColours = colours + 4 * ch.mFirstVertex;
+    r->mColour[0] = r->mColour[1] = r->mColour[2] = r->mColour[3] = 0x80;
+    r->mCharPass = envPass ? 2 : 1;
+    if (envPass) {
+        mStats.mCharEnvRecords++;
+    } else {
+        mStats.mCharRecords++;
+        mStats.mCharTriangles += numIndices / 3;
+    }
+    return 1;
+}
+
+/**
+ * SSX3_CHAR_LIGHT_DUMP=path (SSX3_CHAR_LIGHT_DUMP_SKIP=k: after k DrawCharModel calls): the lighting check's input,
+ * text, for 64 calls: per call the ten scaled light vectors @p l and the camera, then per vertex (every 7th) its bind
+ * normal, its normal bone's palette rows 0-2, and what the host made of it (world normal, @p colours, @p env UV).
+ */
+void cPCGraphicsMan::charLightDump(const sGfxCharMesh* mesh, const t4Vector* l, const sGfxModelVertex* skinned,
+                                   const unsigned char* colours, const sGfxModelVertex* env)
+{
+    static int sState = -1, sCalls, sSkip;
+    static FILE* sFile;
+    if (sState < 0) {
+        const char* path = GfxGetEnv("SSX3_CHAR_LIGHT_DUMP");
+        const char* skip = GfxGetEnv("SSX3_CHAR_LIGHT_DUMP_SKIP");
+        sSkip = 0;
+        for (const char* c = skip; c && *c >= '0' && *c <= '9'; c++)
+            sSkip = sSkip * 10 + (*c - '0');
+        sFile = path ? fopen(path, "w") : 0;
+        sState = sFile ? 1 : 0;
+    }
+    if (!sState || sCalls++ < sSkip)
+        return;
+    if (sCalls > sSkip + 64) {
+        fclose(sFile);
+        sState = 0;
+        return;
+    }
+    fprintf(sFile, "call %.16s\nlights", (const char*)mesh->mHeader);
+    for (int i = 0; i < 10; i++)
+        fprintf(sFile, " %a %a %a %a", l[i].x, l[i].y, l[i].z, l[i].w);
+    const t4Matrix& cam = mViewStack[mViewDepth];
+    fprintf(sFile, "\ncamera");
+    for (int i = 0; i < 16; i++)
+        fprintf(sFile, " %a", (&cam.row[0].x)[i]);
+    fprintf(sFile, "\n");
+    for (int i = 0; i < mesh->mNumVertices; i += 7) {
+        const sGfxCharVertex& v = mesh->mVertices[i];
+        const t4Matrix& r = mPalette[v.mNormalBone < kMaxPalette ? v.mNormalBone : 0];
+        fprintf(sFile, "v %a %a %a", v.mNx, v.mNy, v.mNz);
+        for (int k = 0; k < 3; k++)
+            fprintf(sFile, " %a %a %a %a", r.row[k].x, r.row[k].y, r.row[k].z, r.row[k].w);
+        fprintf(sFile, " %a %a %a %d %d %d %d %a %a\n", skinned[i].mNx, skinned[i].mNy, skinned[i].mNz,
+                colours[4 * i], colours[4 * i + 1], colours[4 * i + 2], colours[4 * i + 3], env[i].mU, env[i].mV);
+    }
+    fflush(sFile);
+}
+
+/** ResolveCharModel: the PS2 renderer's relocation (cNullGraphicsMan), then the part's conversion (charcache.h). */
+void cPCGraphicsMan::ResolveCharModel(tMdfModelHeader* inModel, char* modelData, int* partBoneOffset,
+                                      int& numBlendedMats, tMdfBlendedMatrix* blendedMats, float* morphWeights)
+{
+    cNullGraphicsMan::ResolveCharModel(inModel, modelData, partBoneOffset, numBlendedMats, blendedMats,
+                                       morphWeights);
+    if (inModel && GfxCharsEnabled())
+        cPCCharCache::Get().Resolved(inModel, modelData);
+}
+
+/** PurgeCharModel (a cAnimModel is destroyed): its parts' meshes are freed at the end of the frame. */
+void cPCGraphicsMan::PurgeCharModel(tMdfModelHeader* model)
+{
+    cNullGraphicsMan::PurgeCharModel(model);
+    if (model)
+        cPCCharCache::Get().Purged(model);
+}
+
+/** PurgeCharModels (cGame::purge): every converted part retires. */
+void cPCGraphicsMan::PurgeCharModels()
+{
+    cNullGraphicsMan::PurgeCharModels();
+    cPCCharCache::Get().PurgedAll();
+}
+
+/**
+ * DrawCharModel (slot 99; cPS2GraphicsMan_DrawCharModel, render/particle.cpp, matched C): its draw-state edits on a
+ * pushed state (InitCharMatrices' program 6 and word 3, the spec texture of the first chunk's env slot as m_texid[1],
+ * CLAMP_2, the depth key from the first blended matrix; per chunk TFX HIGHLIGHT2, its texture, the opaque or
+ * alpha-blended state, or @p additive's) with the VU1 work done here (VU1.md §6): every vertex of the part skinned on
+ * the CPU by its blended matrix from GenerateBlendedMatrices (position B p, normal m = R n with R the same matrix's
+ * rows 0-2, before the camera), lit by the irradiance quadratic with SetIrradiance's ten vectors x 255 in all four
+ * lanes (0x1150), and given the environment pass's UV ((m E).xy + 0.5, E rows 0-2 of the camera x the texture-bias
+ * matrix: writeVu1ProgramSetup type 6). Each drawn chunk becomes a record, plus one for its environment batches
+ * unless ALPHA_2 leaves the frame as it is (mode 3: the specular toggle). @p scale and @p cheatCharId are unused, as
+ * on the PS2. The skinning is on the CPU so both back ends draw the same vertices through the model path.
+ */
+void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* data, float scale, int additive,
+                                   int cheatCharId)
+{
+    GFX_SLOT("DrawCharModel", "%p, %d", (const void*)header, additive);
+    (void)scale, (void)cheatCharId;
+    double t0 = mStatsEvery ? GfxNowMs() : 0.0;
+    mStats.mCharCalls++;
+    mFrameHas3D = 1;
+    if (cRenderToggles_m_DisablePlayerStrips != 0 || !header || !data || !GfxCharsEnabled())
+        return;
+    sDrawState* ds = m_pCurrentDrawState;
+    ds[1] = ds[0];
+    m_pCurrentDrawState = ++ds;
+    unsigned int* w = ds->m_bitGroups;
+    // InitCharMatrices: program 6; word 3 the lighting packet's address (a per-call stamp: the PS2's differ per call)
+    SetField(&w[0], 6, 4, 6);
+    w[3] = (w[3] & 0xC0000000u) | (++mCharStamp & 0x3FFFFFFFu);
+    updateMatrices();
+    const unsigned char* chunks = (const unsigned char*)data + Rd32(header, 0x20);
+    int numChunks = Rd16(header, 0x48);
+    const t4Matrix* bones = mPalette;
+    int envSlot = Rd16(chunks, 8);
+    ds->m_textureState.m_texid[1] = (short)(envSlot >= 0 && envSlot < 10 ? mCharSpecTexID[envSlot] : -1);
+    SetField(&w[0], 4, 2, 3);
+    int z = depthKey(bones[0].row[3]) + 0x10;
+    z = z < 0x400 ? z : 0x400;
+    int specular = cRenderToggles_m_DisableCharacterSpecular == 0 ? 0x11 : 3;
+    if (additive) {
+        SetField(&w[0], 20, 8, 0);
+        SetField(&w[1], 2, 5, 7);
+        SetField(&w[1], 7, 5, specular);
+        SetField(&w[1], 0, 2, 2);
+        SetField(&w[2], 10, 19, z);
+        SetField(&w[1], 23, 2, 1);
+        SetField(&w[1], 20, 2, 0);
+        SetField(&w[1], 12, 8, 20);
+    }
+    const sGfxCharMesh* mesh = cPCCharCache::Get().Mesh(header, data);
+    sGfxModelVertex* skinned = 0;
+    sGfxModelVertex* envSkinned = 0;
+    unsigned char* colours = 0;
+    if (mesh && mesh->mNumVertices > 0) {
+        int n = mesh->mNumVertices;
+        skinned = (sGfxModelVertex*)GfxFrameAlloc(n * (int)sizeof(sGfxModelVertex));
+        envSkinned = (sGfxModelVertex*)GfxFrameAlloc(n * (int)sizeof(sGfxModelVertex));
+        colours = (unsigned char*)GfxFrameAlloc(4 * n);
+    }
+    if (skinned && envSkinned && colours) {
+        if (mesh->mMaxPalette > mPaletteSize)
+            mStats.mCharShortPalette++;
+        t4Vector l[10];
+        for (int i = 0; i < 10; i++) {
+            const t4Vector& v = mIrradiance.mVectors[i];
+            l[i].x = v.x * 255.0f, l[i].y = v.y * 255.0f, l[i].z = v.z * 255.0f, l[i].w = v.w * 255.0f;
+        }
+        // E: rows 0-2 of (camera x bias), the bias (0.5, -0.5) scale + (0.5, 0.5, 1, 1) row 3 (writeVu1ProgramSetup)
+        const t4Matrix& cam = mViewStack[mViewDepth];
+        float e[3][2];
+        for (int i = 0; i < 3; i++) {
+            const t4Vector& v = cam.row[i];
+            e[i][0] = 0.5f * v.x + 0.5f * v.w;
+            e[i][1] = -0.5f * v.y + 0.5f * v.w;
+        }
+        const sGfxCharVertex* src = mesh->mVertices;
+        for (int i = 0; i < mesh->mNumVertices; i++) {
+            const sGfxCharVertex& s = src[i];
+            const t4Matrix& b = bones[s.mBone < kMaxPalette ? s.mBone : 0];
+            const t4Matrix& r = bones[s.mNormalBone < kMaxPalette ? s.mNormalBone : 0];
+            sGfxModelVertex& o = skinned[i];
+            o.mX = b.row[0].x * s.mX + b.row[1].x * s.mY + b.row[2].x * s.mZ + b.row[3].x;
+            o.mY = b.row[0].y * s.mX + b.row[1].y * s.mY + b.row[2].y * s.mZ + b.row[3].y;
+            o.mZ = b.row[0].z * s.mX + b.row[1].z * s.mY + b.row[2].z * s.mZ + b.row[3].z;
+            o.mNx = r.row[0].x * s.mNx + r.row[1].x * s.mNy + r.row[2].x * s.mNz;
+            o.mNy = r.row[0].y * s.mNx + r.row[1].y * s.mNy + r.row[2].y * s.mNz;
+            o.mNz = r.row[0].z * s.mNx + r.row[1].z * s.mNy + r.row[2].z * s.mNz;
+            o.mU = s.mU, o.mV = s.mV;
+            Quadratic(l, o.mNx, o.mNy, o.mNz, colours + 4 * i);
+            envSkinned[i] = o;
+            envSkinned[i].mU = o.mNx * e[0][0] + o.mNy * e[1][0] + o.mNz * e[2][0] + 0.5f;
+            envSkinned[i].mV = o.mNx * e[0][1] + o.mNy * e[1][1] + o.mNz * e[2][1] + 0.5f;
+        }
+        mStats.mCharVertices += mesh->mNumVertices;
+        charLightDump(mesh, l, skinned, colours, envSkinned);
+    } else {
+        mStats.mCharNoMesh++;
+        mesh = 0;
+    }
+    for (int c = 0; c < numChunks; c++) {
+        const unsigned char* chunk = chunks + 0x14 * c;
+        unsigned int flags = Rd32(chunk, 0);
+        int tex = (int)Rd32(chunk, 4);
+        SetTextureFunction(tex, kGfxTfxHighlight2);
+        ds->m_textureState.m_texid[0] = (short)tex;
+        if (!additive) {
+            if (flags & 0x8000) {
+                SetField(&w[1], 2, 5, 5);
+                SetField(&w[0], 20, 8, (unsigned char)Rd16(chunk, 0xA));
+                SetField(&w[1], 7, 5, 0xC);
+                SetField(&w[1], 0, 2, 2);
+                SetField(&w[2], 10, 19, z);
+                SetField(&w[1], 23, 2, 1);
+                SetField(&w[1], 20, 2, 3);
+                SetField(&w[1], 12, 8, 92);
+            } else {
+                SetField(&w[1], 2, 5, 1);
+                SetField(&w[0], 20, 8, 0);
+                SetField(&w[1], 7, 5, specular);
+                SetField(&w[1], 0, 2, 0);
+                SetField(&w[2], 10, 19, 0);
+                SetField(&w[1], 23, 2, 1);
+                SetField(&w[1], 20, 2, 0);
+                SetField(&w[1], 12, 8, 20);
+            }
+        }
+        if (mesh && c < mesh->mNumChunks && (flags & 0x101)) {
+            addCharRecord(mesh, c, 0, skinned, colours);
+            if (((w[1] >> 7) & 0x1F) != 3)
+                addCharRecord(mesh, c, 1, envSkinned, colours);
+        }
+    }
+    m_pCurrentDrawState = ds - 1;
+    SetField(&m_pCurrentDrawState->m_bitGroups[0], 6, 4, 0);
+    SetField(&m_pCurrentDrawState->m_bitGroups[3], 0, 30, 0);
+    if (mStatsEvery)
+        mStats.mCharMs += GfxNowMs() - t0;
 }
 
 /**
@@ -1276,12 +1668,34 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* obj, const t4Matrix* ani
     cNullGraphicsMan::RenderModel(obj, animMats, texMat, renderFlags);
 }
 
+namespace {
+/** SSX3_FRAME_CLIPBOXES=1: the frame's ClipBoundBox boxes (world space for cRider::renderClip), for the frame file. */
+struct sClipBoxLog {
+    float mMin[3], mMax[3];
+    int mResult;
+};
+enum { kMaxClipBoxLog = 2048 };
+sClipBoxLog gClipBoxLog[kMaxClipBoxLog];
+int gNumClipBoxLog;
+int gClipBoxLogOn = -1;
+} // namespace
+
 /** ClipBoundBox (slot 93): cNullGraphicsMan's PS2 test, its results counted for SSX3_GFX_STATS. */
 int cPCGraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
 {
     int r = cNullGraphicsMan::ClipBoundBox(minp, maxp, mat);
     if (r >= 0 && r < 3)
         mStats.mClip[r]++;
+    if (gClipBoxLogOn < 0) {
+        const char* e = GfxGetEnv("SSX3_FRAME_CLIPBOXES");
+        gClipBoxLogOn = mFrameDir && e && *e != '0';
+    }
+    if (gClipBoxLogOn && gNumClipBoxLog < kMaxClipBoxLog) {
+        sClipBoxLog& b = gClipBoxLog[gNumClipBoxLog++];
+        b.mMin[0] = minp.x, b.mMin[1] = minp.y, b.mMin[2] = minp.z;
+        b.mMax[0] = maxp.x, b.mMax[1] = maxp.y, b.mMax[2] = maxp.z;
+        b.mResult = r;
+    }
     return r;
 }
 
@@ -1407,7 +1821,7 @@ void cPCGraphicsMan::endFrameStats()
                 mFrameCount, c.mLive, c.mPeak, c.mBuilt, c.mLate, c.mStale, c.mFreed, c.mUnknown, c.mWelded,
                 (double)c.mWeldMax, c.mWeldPoints);
     }
-    HostLog("gfx", "3D frame %d: meshes %.1f records, %.1f triangles; %.1f lit (white), %.1f without colours, %.1f"
+    HostLog("gfx", "3D frame %d: meshes %.1f records, %.1f triangles; %.1f lit, %.1f without colours, %.1f"
             " without a mesh, %.1f other texgen; GetMeshQuad %d (%d failed)", mFrameCount, t.mMeshRecords * f,
             t.mMeshTriangles * f, t.mModelLit * f, t.mModelNoColours * f, t.mModelNoMesh * f, t.mTexgenOther * f,
             t.mMeshQuads, t.mMeshQuadsFailed);
@@ -1418,6 +1832,13 @@ void cPCGraphicsMan::endFrameStats()
             m.mLiveVertices, m.mModelsBuilt, m.mModelsLate, m.mModelsStale, m.mModelsFreed, m.mModelsUnknown,
             m.mBadBatches, m.mLiveColours, m.mPeakColours, m.mColoursBuilt, m.mColoursLate, m.mColoursStale,
             m.mColoursFreed, m.mColoursUnknown, m.mColourMismatch);
+    const cPCCharCache::sStats& cs = cPCCharCache::Get().Stats();
+    HostLog("gfx", "3D frame %d: characters %.1f DrawCharModel (%.1f without a mesh, %.1f short of palette, %.3f ms):"
+            " %.1f records, %.1f environment, %.1f vertices, %.1f triangles; parts %d cached (peak %d, %d vertices):"
+            " %d converted at resolve, %d at a draw (%d stale), %d freed, %d purged without one", mFrameCount,
+            t.mCharCalls * f, t.mCharNoMesh * f, t.mCharShortPalette * f, t.mCharMs * f, t.mCharRecords * f,
+            t.mCharEnvRecords * f, t.mCharVertices * f, t.mCharTriangles * f, cs.mLive, cs.mPeak, cs.mLiveVertices,
+            cs.mBuilt, cs.mLate, cs.mStale, cs.mFreed, cs.mUnknown);
     HostLog("gfx", "3D frame %d: textures uploaded %d: %d with the PS2's mip levels, %d mipmapped without (padded or"
             " undecodable: level 0 only)", mFrameCount, mTexUploads, mTexChains, mTexNoChain);
     memset(&mStats, 0, sizeof mStats);
@@ -1467,6 +1888,11 @@ void cPCGraphicsMan::writeFrameFile() const
         fprintf(f, "\n");
         WriteMatrix(f, "  clip", &mList.mViews[v].mClip[0][0]);
     }
+    for (int i = 0; i < gNumClipBoxLog; i++) {
+        const sClipBoxLog& b = gClipBoxLog[i];
+        fprintf(f, "clipbox %d %.7g %.7g %.7g %.7g %.7g %.7g\n", b.mResult, b.mMin[0], b.mMin[1], b.mMin[2], b.mMax[0],
+                b.mMax[1], b.mMax[2]);
+    }
     static int meshVerts = -1;
     if (meshVerts < 0) {
         const char* e = GfxGetEnv("SSX3_FRAME_MESHVERTS");
@@ -1477,6 +1903,28 @@ void cPCGraphicsMan::writeFrameFile() const
         if (d.mRecord < 0)
             continue;
         const sGfxRecord& r = mList.mRecords[d.mRecord];
+        if (r.mKind == kGfxRecordMesh && r.mCharPass) {
+            // a character chunk (vertices already in world space): its part, pass, counts and world box
+            float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+            for (int k = 0; k < r.mNumMeshVertices; k++) {
+                const float* p = &r.mMeshVertices[k].mX;
+                for (int e = 0; e < 3; e++)
+                    lo[e] = p[e] < lo[e] ? p[e] : lo[e], hi[e] = p[e] > hi[e] ? p[e] : hi[e];
+            }
+            fprintf(f, "char view %d part %.16s %p chunk %u pass %d key %08x tex %d state %08x %08x %08x verts %d tris"
+                    " %d box %.7g %.7g %.7g %.7g %.7g %.7g\n", r.mView, (const char*)r.mSource, r.mSource, r.mId,
+                    r.mCharPass, GfxPs2SortKey(d.mSortState), d.mState.mTexture, d.mSortState[0], d.mSortState[1],
+                    d.mSortState[2], r.mNumMeshVertices, r.mNumMeshIndices / 3, lo[0], lo[1], lo[2], hi[0], hi[1],
+                    hi[2]);
+            if (meshVerts && r.mCharPass == 1) {
+                fprintf(f, "mv");
+                for (int k = 0; k < r.mNumMeshVertices; k++)
+                    fprintf(f, " %.7g %.7g %.7g", r.mMeshVertices[k].mX, r.mMeshVertices[k].mY,
+                            r.mMeshVertices[k].mZ);
+                fprintf(f, "\n");
+            }
+            continue;
+        }
         if (r.mKind == kGfxRecordMesh) {
             fprintf(f, "mesh view %d rid %08x key %08x tex %d state %08x %08x %08x tris %d obj", r.mView, r.mId,
                     GfxPs2SortKey(d.mSortState), d.mState.mTexture, d.mSortState[0], d.mSortState[1],
@@ -1572,6 +2020,9 @@ void cPCGraphicsMan::DrawFrame()
     if (cPCBezierMan::Active())
         cPCBezierMan::Active()->EndFrame();     // the grids unresolved during the frame: no record points at them now
     cPCModelCache::Get().EndFrame();            // likewise the meshes and colours
+    cPCCharCache::Get().EndFrame();             // and the purged character parts
+    gNumClipBoxLog = 0;
+    GfxFrameArenaReset();                       // the skinned vertices and lit colours
     GfxDrawListReset(&mList);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;

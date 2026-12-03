@@ -167,6 +167,7 @@ struct sGfxRecord {
     unsigned char mColour[4];
     int mUvMode;                ///< pass-1 texgen (RenderModel flags bits 1-4; VU1.md §5): 0 none, 2 the UV matrix
     float mUvMatrix[3][2];      ///< mode 2: (u, v)' = u * row 0 + v * row 1 + row 2
+    int mCharPass;              ///< characters (DrawCharModel, skinned in world space): 1 main, 2 environment; else 0
 };
 
 /**

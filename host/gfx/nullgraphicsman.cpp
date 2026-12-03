@@ -17,6 +17,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "placementnew.h"
+#include "charcache.h"                 // GfxBlendDump, GfxCharsEnabled
 #include "vu0prog.h"                    // Vu0ClipBox: the VU0 box-clip program cPS2GraphicsMan::ClipBoundBox runs
 #pragma clang diagnostic pop
 
@@ -56,6 +57,9 @@ cNullGraphicsMan::cNullGraphicsMan()
     mDisplayFilter.mBrightness = 1.0f;
     memset(&mIrradiance, 0, sizeof mIrradiance);
     mLightMats = 0;
+    static t4Matrix sPalette[kMaxPalette];  // one renderer per run
+    mPalette = sPalette;
+    mPaletteSize = 0;
     mLensFxCallback = 0;
     mLensFxParam = 0;
     mViewportDepth = 0;
@@ -1331,12 +1335,32 @@ void cNullGraphicsMan::RemapModelMaterialId(tMdfModelHeader* model, char* modelD
     cGraphicsMan::RemapModelMaterialId(model, modelData, name, id);
 }
 
-/** ResolveCharModel (PS2: rebases the model's blended-matrix ids for VU1). TODO(plat/gfx): the D3D11 skinning. */
+// The PS2 renderer's own bodies of slots 109 / 111 (render/particle.cpp, matched C; the host compiles their C
+// branches). Neither reads its renderer's members beyond the base class's (GetTextureID / AddBlendedMatrix) and, for
+// GenerateBlendedMatrices with a destination, none at all.
+extern "C" void cPS2GraphicsMan_ResolveCharModel(cGraphicsMan* self, tMdfModelHeader* inModel, char* modelData,
+                                                 int* partBoneOffset, int& numBlendedMats,
+                                                 tMdfBlendedMatrix* blendedMats, float* morphWeights);
+extern "C" void cPS2GraphicsMan_GenerateBlendedMatrices(cGraphicsMan* self, const t4Matrix* matList,
+                                                        int* partBoneOffsets, const tMdfBlendedMatrix* table, int n,
+                                                        t4Matrix* blendedMatList);
+
+/**
+ * ResolveCharModel (slot 109): the PS2 renderer's (cPS2GraphicsMan_ResolveCharModel: relocates the part's tables,
+ * resolves the chunk textures by name, registers its blended matrices and shares them through @p blendedMats /
+ * @p numBlendedMats, remaps the matrix lists to the shared ids). The game reads the results (cAnimModel's blend
+ * tables), so the null renderer runs it too; cPCGraphicsMan then converts the part.
+ */
 void cNullGraphicsMan::ResolveCharModel(tMdfModelHeader* inModel, char* modelData, int* partBoneOffset,
                                         int& numBlendedMats, tMdfBlendedMatrix* blendedMats, float* morphWeights)
 {
     GFX_SLOT("ResolveCharModel", "%p, %d", (void*)inModel, numBlendedMats);
-    cGraphicsMan::ResolveCharModel(inModel, modelData, partBoneOffset, numBlendedMats, blendedMats, morphWeights);
+    if (!GfxCharsEnabled()) {
+        cGraphicsMan::ResolveCharModel(inModel, modelData, partBoneOffset, numBlendedMats, blendedMats, morphWeights);
+        return;
+    }
+    cPS2GraphicsMan_ResolveCharModel(this, inModel, modelData, partBoneOffset, numBlendedMats, blendedMats,
+                                     morphWeights);
 }
 
 void cNullGraphicsMan::InitCharModelPart(tMdfModelHeader* header, int numMats, tMdfBlendedMatrix* blendMats,
@@ -1346,12 +1370,35 @@ void cNullGraphicsMan::InitCharModelPart(tMdfModelHeader* header, int numMats, t
     (void)blendMats, (void)mats;
 }
 
+/**
+ * GenerateBlendedMatrices (slot 111): the PS2 renderer's (cPS2GraphicsMan_GenerateBlendedMatrices, its C branch: each
+ * entry of @p translationTable is the weighted sum of its bone matrices from @p matList, weights / 100). With no
+ * @p blendedMatList the PS2 writes its scratchpad, which DrawCharModel then uploads per matrix list: here mPalette.
+ */
 void cNullGraphicsMan::GenerateBlendedMatrices(const t4Matrix* matList, int* partBoneOffsets,
                                                const tMdfBlendedMatrix* translationTable, int numMatrices,
                                                t4Matrix* blendedMatList)
 {
     GFX_SLOT("GenerateBlendedMatrices", "%d", numMatrices);
-    (void)matList, (void)partBoneOffsets, (void)translationTable, (void)blendedMatList;
+    t4Matrix* out = blendedMatList;
+    if (!out) {
+        // the PS2 writes the scratchpad, which DrawCharModel / DrawCharShadowModel read; its 16 KB hold 256
+        if (!mPalette || numMatrices > kMaxPalette) {
+            static int sWarned;
+            if (!sWarned++)
+                HostLog("gfx", "GenerateBlendedMatrices: %d matrices (the scratchpad holds %d): clamped", numMatrices,
+                        (int)kMaxPalette);
+            if (!mPalette)
+                return;
+            numMatrices = kMaxPalette;
+        }
+        out = mPalette;
+        mPaletteSize = numMatrices;
+    }
+    if (numMatrices > 0) {
+        cPS2GraphicsMan_GenerateBlendedMatrices(this, matList, partBoneOffsets, translationTable, numMatrices, out);
+        GfxBlendDump(matList, translationTable, numMatrices, out);
+    }
 }
 
 void cNullGraphicsMan::PurgeCharModel(tMdfModelHeader* model)

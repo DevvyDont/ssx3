@@ -19,7 +19,9 @@
 // pass); models draw no geometry yet. SSX3_GFX_BOXES adds wireframes, SSX3_GFX_TERRAIN=0 / SSX3_GFX_2D=0 leave out the
 // terrain / the immediate draws (gfxdraw.h). SSX3_GFX_STATS=N logs the culled / drawn counts and the grid cache every
 // N 3D frames; a dumped frame (SSX3_FRAME_DIR) gets DIR/frame_NNNNNN.txt with its views and records.
-// Characters, particles, snow, trails, grid meshes and render targets stay null (P7).
+// Characters (round S4): MPF parts converted at ResolveCharModel (charcache.h), skinned on the CPU at DrawCharModel
+// with the GenerateBlendedMatrices palette, lit by the irradiance quadratic, plus the environment pass. Particles,
+// snow, trails, grid meshes, shadows and render targets stay null (P7).
 #ifndef HOST_GFX_PCGRAPHICSMAN_H
 #define HOST_GFX_PCGRAPHICSMAN_H
 
@@ -74,6 +76,14 @@ public:
     void quadTest(const tInstanceRecord* instance);
     virtual void GetMeshQuad(const tInstanceRecord* instance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb);
 
+    // characters (round S4)
+    virtual void ResolveCharModel(tMdfModelHeader* inModel, char* modelData, int* partBoneOffset,
+                                  int& numBlendedMats, tMdfBlendedMatrix* blendedMats, float* morphWeights);
+    virtual void PurgeCharModel(tMdfModelHeader* model);
+    virtual void PurgeCharModels();
+    virtual void DrawCharModel(const tMdfModelHeader* header, const char* data, float scale, int additive,
+                               int cheatCharId);
+
     /** cPS2GraphicsMan::setTextureFunction: texture @p texId's TEX0.TFX (eGfxTexFunc; MODULATE when added). */
     void SetTextureFunction(int texId, int tfx);
 
@@ -114,13 +124,19 @@ protected:
         int mPatchCrossing;         ///< AddPatch with clip 1 (from the frustum's crossing list)
         int mClip[3];               ///< ClipBoundBox results from every caller: inside, outside, crossing
         int mOutCodeCalls, mOutCodeOff; ///< GetOutCode calls, and how many were off screen (a non-zero code)
-        int mModelLit;              ///< drawn instances flagged real-time lit (0x4000; drawn white: TODO(S5))
+        int mModelLit;              ///< drawn instances flagged real-time lit (0x4000: the irradiance quadratic)
         int mModelNoMesh;           ///< RenderModel calls whose model could not be converted
         int mModelNoColours;        ///< drawn without prelit colours (no DMA data, or the chains did not match)
         int mMeshRecords;           ///< mesh context draws queued (both passes of a translucent one)
         int mMeshTriangles;
         int mTexgenOther;           ///< contexts with a pass-1 texgen mode other than 0 / 2 (drawn with their UVs)
         int mMeshQuads, mMeshQuadsFailed;   ///< GetMeshQuad calls, and those without a converted mesh
+        int mCharCalls;             ///< DrawCharModel calls
+        int mCharNoMesh;            ///< calls whose part could not be converted
+        int mCharRecords, mCharEnvRecords;  ///< chunk records queued: main pass, environment pass
+        int mCharVertices, mCharTriangles;  ///< skinned vertices, main-pass triangles
+        int mCharShortPalette;      ///< calls whose part uses palette entries the last GenerateBlendedMatrices left out
+        double mCharMs;             ///< DrawCharModel's CPU time (skinning, lighting, records)
     };
     /** What a dumped frame's camera file says about one 3D view. */
     struct sFrameCamera {
@@ -139,6 +155,13 @@ protected:
     void setDepth(int z);
     int addMeshRecord(const unsigned int* words, const struct sGfxModelMesh* mesh, int c, const t4Matrix& object,
                       const unsigned char* colours, int uvMode, const t4Matrix* texMat);
+    const unsigned char* litColours(const struct sGfxModelMesh* mesh, int c, const t4Matrix& normalMatrix,
+                                    const t4Vector* lights);
+    void charLightDump(const struct sGfxCharMesh* mesh, const t4Vector* l, const sGfxModelVertex* skinned,
+                       const unsigned char* colours, const sGfxModelVertex* env);
+    int addCharRecord(const struct sGfxCharMesh* mesh, int chunk, int envPass, const sGfxModelVertex* vertices,
+                      const unsigned char* colours);
+
     void addModelBox(const tInstanceRecord* instance, const t4Matrix& bmat, float opacity, int clip, int flags);
     void sortWords(unsigned int program, unsigned int* words);
     void patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list);
@@ -164,6 +187,7 @@ protected:
     int mPresetsBuilt;
     float mTexLodK[kMaxTextures];               ///< per texture: the GS LOD bias K / 16 (AddTexture's centerx rule)
     int mTexUploads, mTexChains, mTexNoChain;   ///< textures uploaded; with PS2 mip levels; mipmapped, level 0 only
+    unsigned int mCharStamp;        ///< DrawCharModel calls: draw-state word 3 (the PS2's lighting packet address)
 };
 
 #endif /* HOST_GFX_PCGRAPHICSMAN_H */

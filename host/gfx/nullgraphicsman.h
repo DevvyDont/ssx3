@@ -245,6 +245,12 @@ public:
     virtual void PurgeCharModel(tMdfModelHeader* model);
     virtual void PurgeCharModels();
 
+    enum { kMaxPalette = 256 };     ///< blended matrices: the PS2 writes them to the 16 KB scratchpad (256 x 64 bytes)
+    /** The last GenerateBlendedMatrices output with no destination (the PS2's scratchpad), kMaxPalette entries. */
+    const t4Matrix* Palette() const { return mPalette; }
+    /** How many entries that call wrote (the rest keep older values, as the scratchpad does). */
+    int PaletteSize() const { return mPaletteSize; }
+
     /**
      * The PS2 display copy's state (cPS2GraphicsMan::mFilterEnabled .. mScreenBrightness), set by the host's
      * definitions of cPS2GraphicsMan::EnableFilter .. setScreenFade (host/replaced_functions.txt) so the game's
@@ -364,6 +370,8 @@ protected:
     int mMatricesValid;
     tIrradianceInfo mIrradiance;
     void* mLightMats;
+    t4Matrix* mPalette;             ///< kMaxPalette blended matrices (a static array): DrawCharModel's bones
+    int mPaletteSize;
     void* mLensFxCallback;
     void* mLensFxParam;
 };
