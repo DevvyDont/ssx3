@@ -16,6 +16,7 @@
 #include "charcache.h"
 #include "../plat/hostlog.h"
 #include "render/particle.h"
+#include "visualfx/snowbox.h"
 
 extern int cRenderToggles_m_DisableStaticEmitters;     // the debug menu's "Disable Static Emitters"
 extern int cRenderToggles_m_DisableDynamicEmitters;    // ... "Disable Dynamic Emitters"
@@ -394,4 +395,182 @@ void cPCGraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter* 
     if (cRenderToggles_m_DisableDynamicEmitters != 0 || !emitter)
         return;
     dynamicParticles(emitter, kPtDynamicColour);
+}
+
+/*
+ * The snow box (chain 5, round S9; VU1.md §10). cSnowFall::render pushes a draw state (layer 7, alpha mode 5 or the
+ * test's additive 7, effect texture 8) and calls cSnowBox::render per box, which fills a tSnowBoxData: the box ->
+ * view matrix (the box matrix times the view's rotation; the camera sits at the box origin), the unit cell
+ * [min, min + 1] the flakes wrap into (it starts at the camera direction x 0.6 - 0.5), the cell offset (minus 1.5),
+ * the colour (R, G, B, A x 128), the count, three seeds, the flake size and the box scale. The PS2 sends that with
+ * the box matrix times mViewProj; the chain's constants are the screen scale / offset and (viewProj[0], [5]).
+ *
+ * Both programs: per axis, one random stream (RINIT from the value, RNEXT: [1, 2)), seeded from the three seeds;
+ * position = offset + r, then + 1 where it is below min, then - 1 where it is not below max (each axis apart);
+ * through the matrix; a GS sprite of half-size flakeSize x (viewProj[0], viewProj[5]) x screen scale / w around the
+ * centre: ST (0, 0) at centre + half, ST (1, 1) at centre - half, the flat colour, Z of the centre.
+ * - 0x0 (flakes): a flake whose centre fails CLIPW (|x|, |y|, |z| <= |w|) is dropped; no size clamp.
+ * - 0x408 (fluffs): no clip test. Alpha fades with d = clip z / box scale: the full alpha up to d = 0.8, then
+ *   x clamp(1 - 3.33 (d - 0.8), 0, 1). A fade-in branch (x clamp(3.33 d, 0, 1)) is taken only when d <= the
+ *   fluff's z - max.z (a register the wrap test reuses), which leaves it to fluffs at or behind the eye.
+ *   [G] 0.8: the I register the same pair's LOI replaces is read as the old value (0.8, not 0.3).
+ */
+namespace {
+
+/** One box: the PS2 constants in host terms and the sprite output. */
+struct sSnowSink {
+    t4Matrix mClip;                 ///< box -> clip (mViewProj, x, y, z within +-w)
+    t4Matrix mScreen;               ///< box -> pixels x w, GS depth x w (mViewport.mScreen)
+    float mHalfX, mHalfY;           ///< flakeSize x the screen focal lengths: qw 2 x qw 0, signed
+    sGfxVertex* mOut;
+    int mUsed, mMax;
+
+    /** One sprite at box position @p p, alpha @p a (GS units), colour @p rgb. */
+    void emit(const float* p, const unsigned char* rgb, int a)
+    {
+        const t4Matrix& m = mScreen;
+        float sx = m.row[0].x * p[0] + m.row[1].x * p[1] + m.row[2].x * p[2] + m.row[3].x;
+        float sy = m.row[0].y * p[0] + m.row[1].y * p[1] + m.row[2].y * p[2] + m.row[3].y;
+        float sz = m.row[0].z * p[0] + m.row[1].z * p[1] + m.row[2].z * p[2] + m.row[3].z;
+        float sw = m.row[0].w * p[0] + m.row[1].w * p[1] + m.row[2].w * p[2] + m.row[3].w;
+        if (sw <= 0.0f || mUsed + 6 > mMax)
+            return;
+        // The GS's 4096-pixel space: a centre beyond it would wrap on the PS2 (the fluffs are not clipped).
+        float px = sx / sw, py = sy / sw;
+        if (px < 320.0f - 2048.0f || px > 320.0f + 2048.0f || py < 224.0f - 2048.0f || py > 224.0f + 2048.0f)
+            return;
+        // corner A = centre + half (ST 0, 0), corner B = centre - half (ST 1, 1); half = (mHalfX, mHalfY) / w
+        float ax = sx + mHalfX, ay = sy + mHalfY, bx = sx - mHalfX, by = sy - mHalfY;
+        float cx[4] = {ax, bx, ax, bx}, cy[4] = {ay, ay, by, by};
+        float cu[4] = {0.0f, 1.0f, 0.0f, 1.0f}, cv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+        static const int kOrder[6] = {0, 1, 2, 1, 3, 2};
+        for (int i = 0; i < 6; i++) {
+            int k = kOrder[i];
+            sGfxVertex* v = &mOut[mUsed++];
+            v->mX = cx[k] / (kGfxScreenWidth * 0.5f) - sw;
+            v->mY = sw - cy[k] / (kGfxScreenHeight * 0.5f);
+            v->mZ = sw - sz;
+            v->mW = sw;
+            v->mU = cu[k], v->mV = cv[k];
+            v->mR = rgb[0], v->mG = rgb[1], v->mB = rgb[2], v->mA = (unsigned char)a;
+        }
+    }
+};
+
+/** VU1's ITOF-free RINIT from an integer register's bits, then RNEXT. */
+static float SeedStream(int seed)
+{
+    sVuRandom r;
+    r.mR = 0x3F800000u | ((unsigned int)seed & 0x7FFFFFu);
+    return r.next();
+}
+
+/** The flakes' and fluffs' wrap of @p v (offset + r) into the cell: @return v - max.z after the min wrap (z only). */
+static float WrapCell(float* v, const float* mn, const float* mx)
+{
+    for (int k = 0; k < 3; k++)
+        if (v[k] - mn[k] < 0.0f)
+            v[k] += 1.0f;
+    float t = v[2] - mx[2];
+    for (int k = 0; k < 3; k++)
+        if (!(v[k] - mx[k] < 0.0f))
+            v[k] -= 1.0f;
+    return t;
+}
+
+}  // namespace
+
+/** Chain 5 (both programs) for one box; @p fluffs 0: 0x0 (flakes), 1: 0x408 (fluffs). */
+void cPCGraphicsMan::snowBox(const tSnowBoxData& box, int fluffs)
+{
+    double t0 = GfxNowMs();
+    sDrawState* ds = m_pCurrentDrawState;
+    ds->m_bitGroups[0] = (ds->m_bitGroups[0] & ~0x3C0u) | 0x140u;
+    ds->m_bitGroups[3] &= 0xC0000000u;
+    ds->m_bitGroups[1] = (ds->m_bitGroups[1] & ~3u) | 2u;
+    ds->m_bitGroups[2] &= 0xE00003FFu;
+    updateMatrices();
+    int n = box.mNumFlakes;
+    if (n > 0 && GfxEffectsEnabled()) {
+        int maxVerts = (n < 100000 ? n : 100000) * 6;
+        sSnowSink sink;
+        const t4Matrix& b = box.mSnowBoxToWorldMatrix;
+        for (int i = 0; i < 4; i++) {
+            const t4Vector& r = b.row[i];
+            const t4Matrix& vp = mViewport.mProj.mViewProj;
+            const t4Matrix& sc = mViewport.mScreen;
+            for (int c = 0; c < 4; c++) {
+                (&sink.mClip.row[i].x)[c] = r.x * (&vp.row[0].x)[c] + r.y * (&vp.row[1].x)[c] +
+                                            r.z * (&vp.row[2].x)[c] + r.w * (&vp.row[3].x)[c];
+                (&sink.mScreen.row[i].x)[c] = r.x * (&sc.row[0].x)[c] + r.y * (&sc.row[1].x)[c] +
+                                              r.z * (&sc.row[2].x)[c] + r.w * (&sc.row[3].x)[c];
+            }
+        }
+        sink.mHalfX = box.mFlakeSize * mViewport.mScreen.row[0].x;
+        sink.mHalfY = box.mFlakeSize * mViewport.mScreen.row[1].y;
+        sink.mOut = addDraw(maxVerts, !mViewport.mOrthographic);
+        sink.mUsed = 0, sink.mMax = sink.mOut ? maxVerts : 0;
+        const float* col = &box.mColour.A;          // the quadword cSnowBox::render stores: R, G, B, A x 128
+        unsigned char rgb[3] = {(unsigned char)(int)col[0], (unsigned char)(int)col[1], (unsigned char)(int)col[2]};
+        float alpha = col[3];
+        float mn[3] = {box.mMinX, box.mMinY, box.mMinZ}, mx[3] = {box.mMaxX, box.mMaxY, box.mMaxZ};
+        const float* off = &box.mParticleOffset.x;
+        float r[3] = {SeedStream(box.mRandSeed), SeedStream(box.mRandSeed2), SeedStream(box.mRandSeed3)};
+        float invScale = 1.0f / box.mBoxScale;
+        int drawn = 0;
+        for (int i = 0; i < n; i++) {
+            for (int k = 0; k < 3; k++)
+                NextStream(&r[k]);
+            float p[3] = {r[0] + off[0], r[1] + off[1], r[2] + off[2]};
+            float t = WrapCell(p, mn, mx);
+            const t4Matrix& m = sink.mClip;
+            float cz = m.row[0].z * p[0] + m.row[1].z * p[1] + m.row[2].z * p[2] + m.row[3].z;
+            int a = (int)alpha;
+            if (!fluffs) {
+                float cx = m.row[0].x * p[0] + m.row[1].x * p[1] + m.row[2].x * p[2] + m.row[3].x;
+                float cy = m.row[0].y * p[0] + m.row[1].y * p[1] + m.row[2].y * p[2] + m.row[3].y;
+                float cw = m.row[0].w * p[0] + m.row[1].w * p[1] + m.row[2].w * p[2] + m.row[3].w;
+                float aw = cw < 0.0f ? -cw : cw;
+                if (cx > aw || cx < -aw || cy > aw || cy < -aw || cz > aw || cz < -aw)
+                    continue;
+            } else {
+                float d = cz * invScale, f;
+                if (!(t - d < 0.0f))
+                    f = d * 3.33f;
+                else if (0.8f - d < 0.0f)
+                    f = 1.0f - (d - 0.8f) * 3.33f;
+                else
+                    f = 1.0f;
+                f = f < 1.0f ? f : 1.0f;
+                f = f > 0.0f ? f : 0.0f;
+                a = (int)(alpha * f);
+            }
+            int before = sink.mUsed;
+            sink.emit(p, rgb, a);
+            drawn += sink.mUsed != before;
+        }
+        finishParticles(sink.mOut ? maxVerts : 0, sink.mUsed);
+        mStats.mEmitters[3]++;
+        mStats.mParticles += n;
+        mStats.mParticleQuads += drawn;
+    }
+    ds->m_bitGroups[1] &= ~3u;
+    ds->m_bitGroups[2] &= 0xE00003FFu;
+    ds->m_bitGroups[0] &= ~0x3C0u;
+    ds->m_bitGroups[3] &= 0xC0000000u;
+    mStats.mEffectMs += GfxNowMs() - t0;
+}
+
+/** RenderSnowBoxFlakes (slot 85): chain 5's 0x0 (snowBox). */
+void cPCGraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& box)
+{
+    GFX_SLOT("RenderSnowBoxFlakes", "%p", (const void*)&box);
+    snowBox(box, 0);
+}
+
+/** RenderSnowBoxFluffs (slot 86): chain 5's 0x408 (snowBox). */
+void cPCGraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& box)
+{
+    GFX_SLOT("RenderSnowBoxFluffs", "%p", (const void*)&box);
+    snowBox(box, 1);
 }

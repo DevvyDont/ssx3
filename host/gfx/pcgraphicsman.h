@@ -66,6 +66,12 @@ public:
     virtual void RenderParticleEmitter(const tParticleEmitter& emitter);
     virtual void RenderDynamicParticleEmitter(const cDynamicEmitter* emitter);
     virtual void RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter);
+    // round S9: the snow box (chain 5, particles.cpp) and GS lines (lines.cpp)
+    virtual void RenderSnowBoxFlakes(const tSnowBoxData& snowBox);
+    virtual void RenderSnowBoxFluffs(const tSnowBoxData& snowBox);
+    using cNullGraphicsMan::RenderLineStrip;
+    virtual void RenderLineStrip(int numVerts, const tBxVertex* verts, int isStatic);
+    virtual void RenderSpline(const t4Matrix& bezMat, const tARGB& col, int numPoints);
     virtual cGridMesh* CreateGridMesh(int width, int height, int memtype);
     void renderGridMesh(const float* pos, const float* uv, const unsigned char* rgba, int width, int height,
                         const t4Matrix* meshMatrix, int texId, const t4Matrix* texMatrix);
@@ -138,6 +144,8 @@ protected:
                     const sGfxRenderState& st, int farZ);
     void dynamicParticles(const void* emitter, int kind);
     void finishParticles(int reserved, int used);
+    void snowBox(const tSnowBoxData& box, int fluffs);
+    int addLines(const void* verts, int n, int flat, int noBlend);
     void addSprite(const sCorner& c0, const sCorner& c1, unsigned int rgba);
     template <class tChar> void drawString(cFont& font, float x, float y, const tChar* str, float xscale,
                                            float yscale, float iwidth, float iheight, const tARGB& colour,

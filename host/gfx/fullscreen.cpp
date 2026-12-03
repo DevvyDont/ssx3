@@ -37,6 +37,12 @@ extern float cLightGlow_m_PS2FrameSrcScale, cLightGlow_m_PS2FrameDstScale;
 extern float cLightGlow_m_PS2IntensityTex0, cLightGlow_m_PS2IntensityTex1;
 extern float cLightGlow_m_PS2IntensityTex2, cLightGlow_m_PS2IntensityTex3;
 extern float cLightGlow_m_PS2JitterTex;
+extern int cSnowfallToggles_m_EnableTest;          // round S9: the snowfall debug test (SSX3_SNOW_TEST)
+extern float cSnowfallToggles_m_TestSnowIntensity, cSnowfallToggles_m_SnowFluffItensity;
+extern float cSnowfallToggles_m_TestFlakeSize;
+extern "C" float cRenderStateMan_SnowIntensity(int i);
+extern "C" float cRenderStateMan_SnowFluffItensity(int i);
+extern "C" float cRenderStateMan_FlakeSize(int i);
 
 namespace {
 
@@ -99,6 +105,28 @@ void cPCGraphicsMan::UpdateFullScreenEffects(int view)
     cNullGraphicsMan::UpdateFullScreenEffects(view);
     if (view >= 0 && view < 2)
         copyFxSettings(view);
+    // debug: "flakes[,fluffs[,size]]" turns on the snowfall menu's test with these ratios (flakes x 500, fluffs x 6
+    // per box) and flake size, in place of the world painter's (cSnowFall::update reads them each frame)
+    if (const char* t = GfxGetEnv("SSX3_SNOW_TEST")) {
+        float v[3] = {0.0f, 0.0f, cSnowfallToggles_m_TestFlakeSize};
+        for (int k = 0; k < 3 && t && *t; k++) {
+            float x = 0.0f, scale = 0.0f;     // a plain decimal (stdlib.h's sys/types.h clashes with common.h)
+            for (; (*t >= '0' && *t <= '9') || *t == '.'; t++) {
+                if (*t == '.')
+                    scale = 1.0f;
+                else if (scale > 0.0f)
+                    x += (float)(*t - '0') * (scale *= 0.1f);
+                else
+                    x = x * 10.0f + (float)(*t - '0');
+            }
+            v[k] = x;
+            t = *t == ',' ? t + 1 : 0;
+        }
+        cSnowfallToggles_m_EnableTest = 1;
+        cSnowfallToggles_m_TestSnowIntensity = v[0];
+        cSnowfallToggles_m_SnowFluffItensity = v[1];
+        cSnowfallToggles_m_TestFlakeSize = v[2];
+    }
 }
 
 /**
@@ -269,6 +297,10 @@ void cPCGraphicsMan::queuePasses()
                 cLightGlow_m_OverrideWP, cLightGlow_m_PS2CaptureSize, v.mGlow[0], cLightGlow_m_PS2ModIntensity,
                 v.mGlow[2], v.mGlow[3], v.mGlow[4], cLightGlow_m_PS2IntensityTex0, cLightGlow_m_PS2IntensityTex1,
                 v.mGlow[5], v.mGlow[6], cLightGlow_m_PS2JitterTex, mList.mNumZSamples);
+        if (mFxNumViews > 0)        // the world painter's queries exist once a race renders views
+            HostLog("gfx", "fx frame %d: snow %.3f fluff %.3f size %.3f test %d: %d boxes, %d sprites", mList.mFrame,
+                cRenderStateMan_SnowIntensity(6), cRenderStateMan_SnowFluffItensity(6), cRenderStateMan_FlakeSize(6),
+                cSnowfallToggles_m_EnableTest, mStats.mEmitters[3], mStats.mParticleQuads);
     }
 }
 
