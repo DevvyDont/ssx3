@@ -229,6 +229,16 @@ void* func_0041610C(void* dst, const void* src, unsigned int n)
 
 // ---- libgcc2 (src/seg/seg_2FE810.c) --------------------------------------------------------------------------------
 
+/**
+ * crt0's frame-info constructor (retail func_001001D0 + 8, the last __CTOR_LIST__ entry, so the first one __main
+ * runs): it registers crt_ehFrameTable with g++ 2.95's unwinder. The host C runtime registers the host's own unwind
+ * tables and hostdata drops crt_ehFrameTable, so there is nothing to do. gen_hostdata points the entry here
+ * (HOST_CODE_WORDS); without it the entry is the raw retail address.
+ */
+void crt0_registerEhFrames(void)
+{
+}
+
 typedef void (*CtorFn)(void);
 
 /**
