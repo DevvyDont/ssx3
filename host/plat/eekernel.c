@@ -7,12 +7,14 @@
 // own thread code (cPS2ExecutionMan's timer and loader threads, CDVD_readerThread, RealCore THREAD_ / MUTEX_ /
 // SYNCTASK_, ...) runs unchanged.
 //
-// Interrupts are virtual: the vblank (INTC 2 and 3) at 59.94 Hz from the host clock, and the kernel alarms
-// (SetAlarm, in H-sync ticks). They are delivered only at scheduling points: on entry to every kernel call, and while
-// every thread waits (the idle loop sleeps until the next one is due). Handlers run on the calling thread's host
-// stack with the kernel locked; their i* calls (iSignalSema, iWakeupThread, ...) change state, and the switch to a
-// thread they made ready happens when the handlers are done. DMAC handlers are kept but never called: the host has no
-// DMA. Interrupts the code masks with `di` (PlatDisableInterrupts) wait until the next scheduling point after `ei`.
+// Interrupts are virtual: the vblank (INTC 2 and 3) at 59.94 Hz from the host clock, the timer compare matches
+// (INTC 9-12, eedevices.c), the kernel alarms (SetAlarm, in H-sync ticks), and device completions (DMAC handlers per
+// channel, CD reads). They are delivered only at scheduling points: on entry to every kernel call, and while every
+// thread waits (the idle loop sleeps until the next one is due). Handlers run on the calling thread's host stack with
+// the kernel locked; their i* calls (iSignalSema, iWakeupThread, ...) change state, and the switch to a thread they
+// made ready happens when the handlers are done. EnableDmac / DisableDmac set the channel's D_STAT mask bit, as
+// Sony's do. Interrupts the code masks with `di` (PlatDisableInterrupts) wait until the next scheduling point after
+// `ei`.
 //
 // Kept simple on purpose (TODO plat/thread): no preemption of a thread that runs without making kernel calls (a busy
 // wait on a flag an interrupt sets would spin forever: none seen yet), no thread attributes or options, and wait
@@ -22,6 +24,7 @@
 #define _GNU_SOURCE
 
 #include "eekernel.h"
+#include "hwmap.h"
 #include "hostlog.h"
 
 #include <pthread.h>
@@ -213,6 +216,12 @@ static void CallHandlers(EeHandler* table, int cause)
  * PS2 reports it later from an interrupt, after the caller has recorded that the command is in flight. So the
  * completion is queued and runs as an interrupt at the next scheduling point.
  */
+void HostDmacInterrupt(int channel)
+{
+    CallHandlers(gDmac, channel);
+    HwDmacAcknowledge(channel);
+}
+
 #define MAX_SOFT 16
 static struct { void (*fn)(int); int arg; } gSoft[MAX_SOFT];
 static int gSoftCount;
@@ -245,6 +254,7 @@ static void DeliverSoft(void)
 static void Deliver(void)
 {
     uint64_t now;
+    unsigned int due;
     int i;
 
     if (gInHandler || gMaskedByDi)
@@ -261,6 +271,10 @@ static void Deliver(void)
         if (gIntcMask & (1u << 3))
             CallHandlers(gIntc, 3);
     }
+    due = HwTimersDue(now);
+    for (i = 0; i < 4; i++)
+        if ((due & (1u << i)) && (gIntcMask & (1u << (9 + i))))
+            CallHandlers(gIntc, 9 + i);
     for (i = 0; i < MAX_ALARMS; i++) {
         EeAlarm* a = &gAlarms[i];
         if (a->used && now >= a->due) {
@@ -277,6 +291,8 @@ static uint64_t NextDue(void)
 {
     uint64_t due = gSoftCount > 0 ? 0 : gNextVblank;
     int i;
+    if (HwTimersNextDue() < due)
+        due = HwTimersNextDue();
     for (i = 0; i < MAX_ALARMS; i++)
         if (gAlarms[i].used && gAlarms[i].due < due)
             due = gAlarms[i].due;
@@ -293,7 +309,9 @@ static EeThread* Pick(void)
     int i;
     for (i = 1; i < MAX_THREADS; i++) {
         EeThread* t = &gThreads[i];
-        if (Ready(t) && (!best || t->priority < best->priority || (t->priority == best->priority && t->seq < best->seq)))
+        if (!Ready(t))
+            continue;
+        if (!best || t->priority < best->priority || (t->priority == best->priority && t->seq < best->seq))
             best = t;
     }
     return best;
@@ -326,6 +344,10 @@ static int AnySource(void)
             return 1;
     for (i = 0; i < MAX_HANDLERS; i++)
         if (gIntc[i].used && (gIntc[i].cause == 2 || gIntc[i].cause == 3) && (gIntcMask & (1u << gIntc[i].cause)))
+            return 1;
+    for (i = 0; i < MAX_HANDLERS; i++)
+        if (gIntc[i].used && gIntc[i].cause >= 9 && gIntc[i].cause <= 12 && (gIntcMask & (1u << gIntc[i].cause))
+            && HwTimersNextDue() != UINT64_MAX)
             return 1;
     return 0;
 }
@@ -971,16 +993,21 @@ int DisableIntc(int cause)
     return r;
 }
 
+/** EnableDmac(channel): sets the channel's D_STAT.CIM (eedevices.c); returns 1 if it changed, else 0. */
 int EnableDmac(int channel)
 {
-    (void)channel;
-    return 0;
+    EeThread* self = KEnter();
+    int r = !HwDmacEnable(channel, 1);
+    KLeave(self);
+    return r;
 }
 
 int DisableDmac(int channel)
 {
-    (void)channel;
-    return 0;
+    EeThread* self = KEnter();
+    int r = HwDmacEnable(channel, 0);
+    KLeave(self);
+    return r;
 }
 
 // ---- di / ei (plat/eesystem.h) -----------------------------------------------------------------------------------

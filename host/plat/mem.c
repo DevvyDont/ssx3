@@ -5,13 +5,23 @@
 // EndOfHeap(); here it is one host mapping of ARENA_SIZE bytes, and systemInit takes its start from PlatHeapStart()
 // (include/plat/eemem.h, under HOST). The data cache calls are no-ops: host caches are coherent and nothing does DMA.
 //
+// The EE's uncached (0x20000000 + address) and uncached-accelerated (0x30000000 + address) views of main memory: the
+// renderer writes packets through `pointer | 0x30000000` (font.cpp, graphicsman.cpp) and some code reads through
+// `(pointer & 0x0FFFFFFF) | 0x20000000`. So the game's memory, the arena and the executable's writable data (.data /
+// .bss), is a shared mapping that also appears at +0x20000000 and +0x30000000 (BOOT.md, crash 15). Host thread stacks
+// and libraries sit at 0xF0000000 and above, where OR-ing those bits changes nothing. The C library's brk heap and
+// the executable's read-only data have no mirror (none needed yet).
+//
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
 
 #include "hostlog.h"
 
+#include <link.h>
 #include <stddef.h>
+#include <string.h>
 #include <sys/mman.h>
+#include <unistd.h>
 
 // The PS2 has 32 MB, of which the game's arena gets about 24. The host's polymorphic objects are a little larger
 // than the EE's (clang's vptr placement), and a debugging margin costs nothing, so the arena is 64 MB.
@@ -21,20 +31,88 @@
 // 32-bit process, would be negative. 128 MB is above the executable and the C library's brk heap, and far below the
 // shared libraries.
 #define ARENA_BASE 0x08000000u
+#define PAGE 4096u
+
+static const unsigned int kMirrors[2] = { 0x20000000u, 0x30000000u };
 
 static char* gArena;
 
+/** Maps @p fd's first @p size bytes at @p addr and at both mirrors (all fixed; fatal if a place is taken). */
+static void MapWithMirrors(int fd, unsigned int addr, unsigned int size, int replace, const char* what)
+{
+    int i;
+    for (i = -1; i < 2; i++) {
+        unsigned int at = i < 0 ? addr : addr + kMirrors[i];
+        void* want = (void*)(unsigned long)at;
+        int fixed = i < 0 && replace ? MAP_FIXED : MAP_FIXED_NOREPLACE;
+        if (mmap(want, size, PROT_READ | PROT_WRITE, MAP_SHARED | fixed, fd, 0) != want)
+            HostFatal("mem", "cannot map %s (%u KB) at %p", what, size >> 10, want);
+    }
+}
+
+static int NewRam(const char* name, unsigned int size)
+{
+    int fd = memfd_create(name, MFD_CLOEXEC);
+    if (fd < 0 || ftruncate(fd, size) != 0)
+        HostFatal("mem", "memfd_create / ftruncate %s (%u KB) failed", name, size >> 10);
+    return fd;
+}
+
+/** The executable's writable LOAD segments past its RELRO part: .data and .bss (the first object is the program). */
+static int FindData(struct dl_phdr_info* info, size_t size, void* out)
+{
+    unsigned int* range = out;
+    unsigned int relroEnd = 0, lo = ~0u, hi = 0;
+    int i;
+    (void)size;
+    for (i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr)* ph = &info->dlpi_phdr[i];
+        if (ph->p_type == PT_GNU_RELRO)
+            relroEnd = (unsigned int)(info->dlpi_addr + ph->p_vaddr + ph->p_memsz);
+    }
+    for (i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr)* ph = &info->dlpi_phdr[i];
+        unsigned int a = (unsigned int)(info->dlpi_addr + ph->p_vaddr), b = a + (unsigned int)ph->p_memsz;
+        if (ph->p_type != PT_LOAD || !(ph->p_flags & PF_W) || b <= relroEnd)
+            continue;
+        if (a < relroEnd)
+            a = relroEnd;
+        if (a < lo)
+            lo = a;
+        if (b > hi)
+            hi = b;
+    }
+    range[0] = lo & ~(PAGE - 1);
+    range[1] = (hi + PAGE - 1) & ~(PAGE - 1);
+    return 1;
+}
+
+/**
+ * Before the game's constructors (priority 102, after hwmap.c's windows): the arena, and the executable's .data /
+ * .bss moved onto a shared mapping (contents copied, then mapped over themselves) so both can have mirrors.
+ */
+__attribute__((constructor(102))) static void MemMapRam(void)
+{
+    unsigned int data[2] = { 0, 0 };
+    int fd = NewRam("ee-arena", ARENA_SIZE);
+    MapWithMirrors(fd, ARENA_BASE, ARENA_SIZE, 0, "the game arena");
+    close(fd);
+    gArena = (char*)(unsigned long)ARENA_BASE;
+
+    dl_iterate_phdr(FindData, data);
+    if (data[1] <= data[0] || data[1] >= kMirrors[0])
+        HostFatal("mem", "unexpected writable segments %#x..%#x", data[0], data[1]);
+    fd = NewRam("ee-data", data[1] - data[0]);
+    if (pwrite(fd, (void*)(unsigned long)data[0], data[1] - data[0], 0) != (ssize_t)(data[1] - data[0]))
+        HostFatal("mem", "copying .data / .bss failed");
+    MapWithMirrors(fd, data[0], data[1] - data[0], 1, ".data / .bss");
+    close(fd);
+    HostLog("mem", "game arena %p (%u MB) and .data / .bss %#x..%#x, mirrored at +0x20000000 and +0x30000000",
+            gArena, ARENA_SIZE >> 20, data[0], data[1]);
+}
+
 static char* Arena(void)
 {
-    if (!gArena) {
-        void* want = (void*)(unsigned long)ARENA_BASE;
-        void* p = mmap(want, ARENA_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE,
-                       -1, 0);
-        if (p != want)
-            HostFatal("mem", "cannot map the %u MB game arena at %p", ARENA_SIZE >> 20, want);
-        gArena = p;
-        HostLog("mem", "game arena %p..%p (%u MB)", p, (void*)(gArena + ARENA_SIZE), ARENA_SIZE >> 20);
-    }
     return gArena;
 }
 

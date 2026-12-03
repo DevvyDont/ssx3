@@ -12,6 +12,9 @@ extern "C" {
  */
 void HostRaiseInterrupt(void (*fn)(int), int arg);
 
+/** Runs DMAC channel @p channel's handlers and acknowledges it (eedevices.c queues it on a completion). */
+void HostDmacInterrupt(int channel);
+
 /** The number of vblanks delivered so far. */
 unsigned long long HostVblankCount(void);
 

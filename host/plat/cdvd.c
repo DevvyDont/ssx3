@@ -91,9 +91,12 @@ int sceCdRead(unsigned int lsn, unsigned int sectors, void* buf, void* mode)
     ssize_t got;
     (void)mode;
     got = pread(Iso(), buf, want, (off_t)lsn * SECTOR);
+    if (getenv("SSX3_TRACE_CD"))
+        HostLog("cdvd", "read %u at %d -> %p (from %p)", sectors, (int)lsn, buf, __builtin_return_address(0));
     gError = got == (ssize_t)want ? 0 : 0x32;   // SCECdErREAD
     if (gError)
-        HostLog("cdvd", "read of %u sectors at %u: %s", sectors, lsn, got < 0 ? strerror(errno) : "short");
+        HostLog("cdvd", "read of %u sectors at LSN %d (called from %p): %s", sectors, (int)lsn,
+                __builtin_return_address(0), got < 0 ? strerror(errno) : "short");
     if (gCallback)
         HostRaiseInterrupt(gCallback, SCECD_FUNC_READ);
     return 1;
