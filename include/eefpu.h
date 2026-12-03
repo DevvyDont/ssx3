@@ -158,4 +158,15 @@ static inline float DivF(float a, float b)
     return a / b;
 }
 
+/**
+ * DivF where the PS2 object must not move: the PS2 build expands to the plain `(a) / (b)` expression, so its code
+ * is the original division's; the host calls DivF. An inline call evaluates a macro argument once, which can move
+ * the PS2 register allocation (the speed-boost trail in visualfx/boardwakefx.cpp).
+ */
+#ifdef HOST
+#define DIVF_EXPR(a, b) DivF((a), (b))
+#else
+#define DIVF_EXPR(a, b) ((a) / (b))
+#endif /* HOST */
+
 #endif /* EEFPU_H */

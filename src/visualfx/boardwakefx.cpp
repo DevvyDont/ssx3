@@ -6445,9 +6445,10 @@ void cSpeedBoostFX::UpdateSpeedBoostTrail()
             float nosePosDist = Vec4Dot(nosePosOff, n);
             float tailNegDist = Vec4Dot(tailNegOff, n);
             float tailPosDist = Vec4Dot(tailPosOff, n);
-            float invMaxD = 1.0f / WAKE_MAX_E6C08(AbsF(noseNegDist),
-                                                  WAKE_MAX_E6C08(AbsF(nosePosDist),
-                                                                 WAKE_MAX_E6C08(AbsF(tailNegDist), AbsF(tailPosDist))));
+            float invMaxD = DIVF_EXPR(1.0f, WAKE_MAX_E6C08(AbsF(noseNegDist),
+                                                           WAKE_MAX_E6C08(AbsF(nosePosDist),
+                                                                          WAKE_MAX_E6C08(AbsF(tailNegDist),
+                                                                                         AbsF(tailPosDist)))));
             float noseNegNorm = noseNegDist * invMaxD;
             float nosePosNorm = nosePosDist * invMaxD;
             float tailNegNorm = tailNegDist * invMaxD;
@@ -6627,7 +6628,7 @@ void cSpeedBoostFX::render()
         tBxVertex right[42];
         int n = 0;
         int vertIdx = 0;
-        float k = 1.0f / (float)((mStreamBufLen - 1) * (mStreamBufLen - 1));
+        float k = DIVF_EXPR(1.0f, (float)((mStreamBufLen - 1) * (mStreamBufLen - 1)));
         t4VectorCtor offs = scale_7A10(bonePos_7A10(this), 0.7f);
         tARGB col;
         col.A = 1.0f;
@@ -6681,7 +6682,7 @@ void cSpeedBoostFX::render()
         int vertIdx = 0;
         for (j = 0; j < mSpeedBoostTrailNumSegs; j++) {
             acc += mSpeedBoostTrail[j].mLength;
-            float trailFrac = acc / len;
+            float trailFrac = DIVF_EXPR(acc, len);
             float vv = mVOffset + trailFrac;
             float al = wakeClampE058(mAlpha * (1.0f - trailFrac), 0.0f, 1.0f);
             tARGB vertColour;
