@@ -263,8 +263,6 @@ void cMoveNode::addEffectModifier(void* effect)
 //100%
 INCLUDE_ASM("object/movenode", cMoveNode_addRailModifier);
 #ifdef SKIP_ASM
-extern "C" void cRailLink_add(void* list, void* item);
-
 /**
  * Adds a rail modifier to the node's rail list, creating the modifier block if needed.
  *
@@ -275,7 +273,7 @@ void cMoveNode::addRailModifier(cRailModifier* item)
     if (((void*)ModifierBlock) == 0) {
         addModifierBlock();
     }
-    cRailLink_add(&ModifierBlock->Rail, item);
+    ModifierBlock->Rail.add(item);
 }
 #endif
 

@@ -104,9 +104,6 @@ struct sSndVtSlot {
     short index;
     void* fn;
 };
-struct sBmQuad {
-    int w[4];
-} __attribute__((aligned(16)));
 
 // One entry of cSndPlayOpts' option stack (mCurrent[], 0x18 bytes); byte 0 seeds mBaseVol.
 struct sSndOptsRec {
@@ -114,107 +111,26 @@ struct sSndOptsRec {
     char pad1[3];
     int f4[5];
 };
-
-// One cSndPlayOpts mDelay[] entry (reset to 100 / 0 / 90 / 50 on every push).
-struct sSndOptsDelay {
-    int f0;
-    int f4;
-    int f8;
-    int fC;
-};
-
-// cSndPlayOpts (prototype class, as in sound/soundsys): the play-option stack; push = cur++ and copy def into
-// ch[cur] (ch = mCurrent, vals = mBaseVol). From mPosStatic on the fields carry cSndPlayOpts's member names at the
-// same offsets (sound/bankmonitor.h).
-struct sSndPlayOptsView {
-    char* vbase;               // 0x00 virtual-base pointer
-    sSndOptsRec def;           // 0x04
-    volatile int cur;          // 0x1C
-    sSndOptsRec* ch;           // 0x20
-    sBmQuad* tgt[4];           // 0x24
-    int* mPosStatic;           // 0x34
-    int* vals;                 // 0x38
-    int* mVolControl;          // 0x3C
-    sSndCallback callbacks[4]; // 0x40
-    int* mPtr;                 // 0x60
-    int* mViewport;            // 0x64
-    float* mVanish;            // 0x68
-    float* mRadius;            // 0x6C
-    sSndOptsDelay* mDelay;     // 0x70
-    int* mExternalVol;         // 0x74
-    int* mMapToMaxVol;         // 0x78
-    int* mCloseOnEnd;          // 0x7C
-    int* mTwoPlayerPan;        // 0x80
-    int* mTwoPlayerSide;       // 0x84
-};
 #endif
 
 //100%
 INCLUDE_ASM("sound/bankmonitor", cBankMonitor_BANKMONITOR_Create);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" void* __20cBankMonitorInstance(void* self);
-
-// One of a bank monitor's 64 voices (0xC0 bytes): a cBankMonitorInstance. The fields from mCloseStateLocked on carry
-// that class's member names at the same offsets (sound/bankmonitor.h; mVolControl is a float* there).
-struct sBmVoice {
-    int kind;               // 0x00 (1 / 2: which sound system plays it)
-    int id;                 // 0x04
-    int valid;              // 0x08
-    int handle;             // 0x0C
-    char pad10[0x58 - 0x10];
-    int mCloseStateLocked;  // 0x58
-    float value;            // 0x5C
-    int mVolControl;        // 0x60
-    int vol;                // 0x64
-    sBmQuad* tgt;           // 0x68
-    int f6C;                // 0x6C
-    sBmQuad tgtCopy;        // 0x70
-    int mPtr;               // 0x80
-    int mViewport;          // 0x84
-    float mVanish;          // 0x88
-    float mRadius;          // 0x8C
-    float mVolMultiplier;   // 0x90
-    int mExternalVol;       // 0x94
-    int mMapToMaxVol;       // 0x98
-    int mCloseOnEnd;        // 0x9C
-    int mTwoPlayerPan;      // 0xA0
-    int mTwoPlayerSide;     // 0xA4
-    sSndCallback callback;  // 0xA8
-    char padB0[0xC0 - 0xB0];
-    sBmVoice() { __20cBankMonitorInstance(this); }
-    void operator delete[](void* p, unsigned int size);
-};
-
-// sBankMonitorView: a sound player (cSndPlayOpts part at 0x0, player part up to 0x8DC) plus 64 voices;
-// virtual base at 0x8F0.
-struct sBankMonitorView : public sSndPlayOptsView {  // this unit's model of cBankMonitor (sound/bankmonitor.h)
-    char pad88[0x8D8 - 0x88];
-    void** vtbl;            // 0x8D8
-    volatile int busy;      // 0x8DC
-    int mDopplerEnable;     // 0x8E0
-    int mPositionalEnable;  // 0x8E4
-    int mBankMonitorPaused; // 0x8E8
-    sBmVoice* voices;       // 0x8EC
-    char vb[0x4];           // 0x8F0
-};
-extern "C" void cBankMonitorInstance_Reset(void*);
 extern "C" void bxLogPrint(const char* fmt, ...);
-extern "C" int cBankMonitor_FindFreeInstance(cBankMonitor* self, int n);
-extern "C" void cBankMonitorInstance_SetLastDistance(void* voice, void* mon);
 extern "C" void SNDstop(int h);
 extern "C" int SNDseqstop(int h);
 extern char str_WARNING_Out_of_BankMonitor_instances[];
 
 // cSndPlayOpts::OPTS_GetCallback (prototype name; out-of-line copy in bx is cSndPlayOpts_OPTS_GetCallback)
-static inline sSndCallback OPTS_GetCallback_Create(sBankMonitorView* s)
+static inline tSndCallback OPTS_GetCallback_Create(cBankMonitor* monitor)
 {
-    return s->callbacks[s->cur];
+    return monitor->mCallback[monitor->mInst];
 }
 
-static inline void setCallback_Create(sBmVoice* v, sSndCallback k)
+static inline void setCallback_Create(cBankMonitorInstance* instance, tSndCallback callback)
 {
-    v->callback = k;
+    instance->mCallback = callback;
 }
 
 /**
@@ -223,46 +139,46 @@ static inline void setCallback_Create(sBmVoice* v, sSndCallback k)
  * The voice is reset (cBankMonitorInstance_Reset) and gets the handle, kind and volume, plus the current option slot's
  * target position, callback and other settings; the target is copied into the voice when the options ask for that. With
  * no free voice it logs "Out of BankMonitor instances" and releases the handle with SNDstop() (MONITOR_BANK) or
- * SNDseqstop() (MONITOR_MIDI). The busy counter (+0x8DC) is raised for the duration.
+ * SNDseqstop() (MONITOR_MIDI). The re-entry counter mReEntry is raised for the duration.
  *
  * @param id    the sound handle; negative marks the voice invalid
  * @param vol   the volume to store
  * @param kind  the kind of sound, 1 or 2 (which release call is used on failure)
  * @return the voice, or 0 when no voice was free
  */
-extern "C" sBmVoice* cBankMonitor_BANKMONITOR_Create(sBankMonitorView* self, int id, int vol, int kind)
+cBankMonitorInstance* cBankMonitor::BANKMONITOR_Create(int id, int vol, int kind)
 {
-    sBmVoice* instance = 0;
-    self->busy++;
-    int idx = ((cBankMonitor*)self)->FindFreeInstance(self->busy);
+    cBankMonitorInstance* instance = 0;
+    mReEntry++;
+    int idx = FindFreeInstance(mReEntry);
     if (idx >= 0) {
-        instance = &self->voices[idx];
-        cBankMonitorInstance_Reset(instance);
-        instance->kind = kind;
-        instance->id = id;
-        instance->mVolControl = self->mVolControl[self->cur];
-        instance->vol = vol;
-        instance->tgt = self->tgt[self->cur];
-        setCallback_Create(instance, OPTS_GetCallback_Create(self));
-        instance->mPtr = self->mPtr[self->cur];
-        instance->mViewport = self->mViewport[self->cur];
-        if (self->mPosStatic[self->cur] != 0) {
-            instance->tgtCopy = *instance->tgt;
-            instance->tgt = &instance->tgtCopy;
+        instance = &mBankMonitorInstance[idx];
+        instance->Reset();
+        instance->mMonitorType = kind;
+        instance->mHandle = id;
+        instance->mVolControl = mVolControl[mInst];
+        instance->mBaseVol = vol;
+        instance->mPosition = mPosition[mInst];
+        setCallback_Create(instance, OPTS_GetCallback_Create(this));
+        instance->mPtr = mPtr[mInst];
+        instance->mViewport = mViewport[mInst];
+        if (mPosStatic[mInst] != 0) {
+            instance->mConstPos = *instance->mPosition;
+            instance->mPosition = &instance->mConstPos;
         }
-        instance->mVanish = self->mVanish[self->cur];
-        instance->mRadius = self->mRadius[self->cur];
-        instance->mExternalVol = self->mExternalVol[self->cur];
-        instance->mMapToMaxVol = self->mMapToMaxVol[self->cur];
-        int closeOnEnd = self->mCloseOnEnd[self->cur];
+        instance->mVanish = mVanish[mInst];
+        instance->mRadius = mRadius[mInst];
+        instance->mExternalVol = mExternalVol[mInst];
+        instance->mMapToMaxVol = mMapToMaxVol[mInst];
+        int closeOnEnd = mCloseOnEnd[mInst];
         if (instance->mCloseStateLocked == 0)
             instance->mCloseOnEnd = closeOnEnd;
         instance->mVolMultiplier = -1.0f;
-        instance->mTwoPlayerPan = self->mTwoPlayerPan[self->cur];
-        instance->mTwoPlayerSide = self->mTwoPlayerSide[self->cur];
-        if (self->tgt[self->cur] != 0)
-            cBankMonitorInstance_SetLastDistance(instance, self);
-        instance->valid = id >= 0;
+        instance->mTwoPlayerPan = mTwoPlayerPan[mInst];
+        instance->mTwoPlayerSide = mTwoPlayerSide[mInst];
+        if (mPosition[mInst] != 0)
+            instance->SetLastDistance(this);
+        instance->mActive = id >= 0;
     } else {
         bxLogPrint(str_WARNING_Out_of_BankMonitor_instances);
         switch (kind) {
@@ -274,7 +190,7 @@ extern "C" sBmVoice* cBankMonitor_BANKMONITOR_Create(sBankMonitorView* self, int
             break;
         }
     }
-    self->busy--;
+    mReEntry--;
     return instance;
 }
 #endif
@@ -4241,7 +4157,11 @@ extern "C" int cMusicSys_OpenStream(SNDPLAYOPTS* entry, int n, int maxChunks, ch
     st.mPosStatic[mg.mInst] = 0;
     st.mBaseVol[mg.mInst] = st.mCurrent[mg.mInst].vol;
     st.mVolControl[mg.mInst] = 0;
+#if RETAIL_VTABLES
     memset((char*)&st + mg.mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&st.mCallback[mg.mInst], 0, sizeof(tSndCallback));
+#endif /* RETAIL_VTABLES */
     st.mPtr[mg.mInst] = 0;
     st.mViewport[mg.mInst] = 0;
     st.mVanish[mg.mInst] = 0;
@@ -5624,7 +5544,11 @@ void cMusicSys::PlaySong(const char* songName, int bankIndex, float* volumeContr
     playOpts.mPosStatic[bankManager.mInst] = 0;
     playOpts.mBaseVol[bankManager.mInst] = playOpts.mCurrent[bankManager.mInst].vol;
     playOpts.mVolControl[bankManager.mInst] = 0;
+#if RETAIL_VTABLES
     memset((char*)&playOpts + bankManager.mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&playOpts.mCallback[bankManager.mInst], 0, sizeof(tSndCallback));
+#endif /* RETAIL_VTABLES */
     playOpts.mPtr[bankManager.mInst] = 0;
     playOpts.mViewport[bankManager.mInst] = 0;
     playOpts.mVanish[bankManager.mInst] = 0;

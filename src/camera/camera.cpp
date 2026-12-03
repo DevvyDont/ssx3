@@ -5296,10 +5296,8 @@ static inline float Smooth_164878(float t)
 #define MAX_164878(a, b) ((b) <= (a) ? (a) : (b))
 
 
-#define S_164878 ((char*)this)
-#define I_164878 ((char*)info)
-#define V_164878(off) (*(sVec_164878*)(S_164878 + (off)))
-#define F_164878(off) (*(float*)(S_164878 + (off)))
+// A t4Vector member seen as the unit's VU0 vector type (the same 16 bytes).
+#define V_164878(member) (*(sVec_164878*)&(member))
 /**
  * Swings the eye around the rider through a half-pipe air (DoingHalfPipeCam) and blends it back afterwards.
  *
@@ -5326,18 +5324,18 @@ static inline float Smooth_164878(float t)
 void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
 {
     cLookAtChaseAlgorithm_halfPipeSplineActiveFlag = 0;
-    sVec_164878 off0 = Sub_164878(V_164878(0x20), V_164878(0x40));
-    sVec_164878 eye0 = V_164878(0x40);
+    sVec_164878 off0 = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
+    sVec_164878 eye0 = V_164878(Position);
     if (DoingHalfPipeCam != 0) {
         if (HalfPipeCamInitialized == 0) {
-            F_164878(556) += 0.01666666753590107f;
+            HalfPipeInitWait += 0.01666666753590107f;
             if (Target->isAirPredictorDone()) {
-                V_164878(272) = Sub_164878(V_164878(0x20), V_164878(0x40));
-                float dist = Length_164878(V_164878(272));
-                float* dur = &F_164878(560);
-                *dur = MAX_164878(Target->getTotalAirTime() - F_164878(556), 2.299999952316284f);
-                F_164878(572) = blendOut;
-                F_164878(564) = 0.0f;
+                V_164878(HalfPipeInboundLook) = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
+                float dist = Length_164878(V_164878(HalfPipeInboundLook));
+                float* dur = &HalfPipeTimeToLand;
+                *dur = MAX_164878(Target->getTotalAirTime() - HalfPipeInitWait, 2.299999952316284f);
+                HalfPipeBlendOutTimeLeft = blendOut;
+                HalfPipeTimeInAir = 0.0f;
                 const sVec_164878& up = (const sVec_164878&)Target->getHalfPipeNormal();
                 sVec_164878 side = Cross_164878(t4vect_ZAxis_v164878, up);
                 Normalize_164878(side);
@@ -5345,34 +5343,37 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                     ScaleEq_164878(side, -1.0f);
                 }
                 ScaleEq_164878(side, dist / Length_164878(side));
-                V_164878(288) = Sub_164878(V_164878(272), Scale_164878(Project_164878(V_164878(272), up), 2.0f));
-                V_164878(288).z = -V_164878(288).z;
-                if (Dot_164878(V_164878(288), V_164878(288)) <= 0.0f) {
-                    V_164878(288) = side;
+                V_164878(HalfPipeExitLook) = Sub_164878(V_164878(HalfPipeInboundLook),
+                                                        Scale_164878(Project_164878(V_164878(HalfPipeInboundLook), up),
+                                                                     2.0f));
+                V_164878(HalfPipeExitLook).z = -V_164878(HalfPipeExitLook).z;
+                if (Dot_164878(V_164878(HalfPipeExitLook), V_164878(HalfPipeExitLook)) <= 0.0f) {
+                    V_164878(HalfPipeExitLook) = side;
                 }
-                ScaleEq_164878(V_164878(288), 0.800000011920929f);
-                AddEq_164878(V_164878(288), Scale_164878(side, 0.20000000298023224f));
-                ScaleEq_164878(V_164878(288), dist / Length_164878(V_164878(288)));
-                V_164878(336) = Project_164878(V_164878(288), up);
-                sVec_164878 lat = Sub_164878(V_164878(288), V_164878(336));
+                ScaleEq_164878(V_164878(HalfPipeExitLook), 0.800000011920929f);
+                AddEq_164878(V_164878(HalfPipeExitLook), Scale_164878(side, 0.20000000298023224f));
+                ScaleEq_164878(V_164878(HalfPipeExitLook), dist / Length_164878(V_164878(HalfPipeExitLook)));
+                V_164878(HalfPipeFullOut) = Project_164878(V_164878(HalfPipeExitLook), up);
+                sVec_164878 lat = Sub_164878(V_164878(HalfPipeExitLook), V_164878(HalfPipeFullOut));
                 if (Dot_164878(lat, lat) < 40000.0f) {
                     lat.z = 0.0f;
                     float length = Length_164878(lat);
                     if (1.0f < length) {
                         ScaleEq_164878(lat, 200.0f / length);
-                        AddEq_164878(V_164878(288), lat);
-                        SubEq_164878(V_164878(288), Scale_164878(t4vect_ZAxis_v164878, 100.0f));
+                        AddEq_164878(V_164878(HalfPipeExitLook), lat);
+                        SubEq_164878(V_164878(HalfPipeExitLook), Scale_164878(t4vect_ZAxis_v164878, 100.0f));
                     }
                 }
-                V_164878(304) = Cross_164878(V_164878(272), V_164878(288));
-                Normalize_164878(V_164878(304));
+                V_164878(HalfPipeRotator) = Cross_164878(V_164878(HalfPipeInboundLook), V_164878(HalfPipeExitLook));
+                Normalize_164878(V_164878(HalfPipeRotator));
                 float ang;
-                float len = Dot_164878(V_164878(272), V_164878(272)) * Dot_164878(V_164878(288), V_164878(288));
+                float len = Dot_164878(V_164878(HalfPipeInboundLook), V_164878(HalfPipeInboundLook)) *
+                            Dot_164878(V_164878(HalfPipeExitLook), V_164878(HalfPipeExitLook));
                 len = SqrtF(len);
                 if (len < 0.0010000000474974513f) {
                     ang = 0.0f;
                 } else {
-                    float cosAngle = Dot_164878(V_164878(272), V_164878(288)) / len;
+                    float cosAngle = Dot_164878(V_164878(HalfPipeInboundLook), V_164878(HalfPipeExitLook)) / len;
                     if (-1.0f <= cosAngle) {
                         cosAngle = MinOf(cosAngle, 1.0f);
                     } else {
@@ -5380,8 +5381,8 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
                     }
                     ang = 1.5707963705062866f - func_0031C128(cosAngle);
                 }
-                F_164878(568) = ang;
-                void* spl = S_164878 + 0x334;
+                HalfPipeRotatorAngle = ang;
+                void* spl = &HalfPipeAngleSpline;
                 cCubicSplineInterpolant_initAsClamped_ivff(spl, 9, 0.0f, 0.0f);
                 cCubicSplineInterpolant_addPoint(spl, 0.0f, 0.0f);
                 cCubicSplineInterpolant_addPoint(spl, 0.125f, 0.0639725923538208f);
@@ -5396,63 +5397,68 @@ void cLookAtChaseAlgorithm::updateHalfPipeCam(cChaseSetup* info, float blendOut)
             }
         }
         if (HalfPipeCamInitialized != 0) {
-            F_164878(564) += 0.01666666753590107f;
-            if (F_164878(564) < F_164878(560)) {
-                float timeFraction = F_164878(564) / F_164878(560);
+            HalfPipeTimeInAir += 0.01666666753590107f;
+            if (HalfPipeTimeInAir < HalfPipeTimeToLand) {
+                float timeFraction = HalfPipeTimeInAir / HalfPipeTimeToLand;
                 cLookAtChaseAlgorithm_halfPipeSplineActiveFlag = 1;
                 cLookAtChaseAlgorithm_curHalfPipeAngleSpline = &HalfPipeAngleSpline;
-                float fraction = cCubicSplineInterpolant_evaluate(S_164878 + 0x334, timeFraction);
+                float fraction = cCubicSplineInterpolant_evaluate(&HalfPipeAngleSpline, timeFraction);
                 float sn, cs;
-                fSinCos(&sn, &cs, fraction * F_164878(568) * 0.5f);
-                sQuat_164878 rotation = Quat_164878(sn * V_164878(304).x, sn * V_164878(304).y, sn * V_164878(304).z, cs);
-                V_164878(320) = RotQ_164878(rotation, V_164878(272));
-                V_164878(352) = Scale_164878(V_164878(336), fraction);
+                fSinCos(&sn, &cs, fraction * HalfPipeRotatorAngle * 0.5f);
+                sQuat_164878 rotation = Quat_164878(sn * V_164878(HalfPipeRotator).x, sn * V_164878(HalfPipeRotator).y,
+                                                    sn * V_164878(HalfPipeRotator).z, cs);
+                V_164878(HalfPipeNewLook) = RotQ_164878(rotation, V_164878(HalfPipeInboundLook));
+                V_164878(HalfPipeOut) = Scale_164878(V_164878(HalfPipeFullOut), fraction);
             }
-            float k = MaxOf(MinOf(F_164878(564) / (F_164878(560) * 0.30000001192092896f), 1.0f), 0.0f);
+            float k = MaxOf(MinOf(HalfPipeTimeInAir / (HalfPipeTimeToLand * 0.30000001192092896f), 1.0f), 0.0f);
             k = Smooth_164878(k);
-            V_164878(0x20) = Add_164878(Scale_164878(V_164878(0x20), 1.0f - k), Scale_164878(*(sVec_164878*)&info->TPos, k));
-            V_164878(0x40) = Add_164878(Sub_164878(V_164878(0x20), V_164878(320)), V_164878(352));
+            V_164878(CamTargetPos) = Add_164878(Scale_164878(V_164878(CamTargetPos), 1.0f - k),
+                                                Scale_164878(*(sVec_164878*)&info->TPos, k));
+            V_164878(Position) = Add_164878(Sub_164878(V_164878(CamTargetPos), V_164878(HalfPipeNewLook)),
+                                            V_164878(HalfPipeOut));
         }
-    } else if (0.0f < F_164878(572)) {
-        float bt = MaxOf(F_164878(572) - 0.01666666753590107f, 0.0f);
+    } else if (0.0f < HalfPipeBlendOutTimeLeft) {
+        float bt = MaxOf(HalfPipeBlendOutTimeLeft - 0.01666666753590107f, 0.0f);
         float fraction = bt / blendOut;
-        F_164878(572) = bt;
+        HalfPipeBlendOutTimeLeft = bt;
         fraction = Smooth_164878(fraction);
-        sVec_164878 eye = V_164878(0x20);
-        V_164878(0x20) = Add_164878(Scale_164878(V_164878(0x20), 1.0f - fraction), Scale_164878(*(sVec_164878*)&info->TPos, fraction));
-        V_164878(0x40) = Add_164878(Scale_164878(V_164878(0x40), 1.0f - fraction),
-                                    Scale_164878(Add_164878(Sub_164878(*(sVec_164878*)&info->TPos, V_164878(320)), V_164878(352)), fraction));
-        V_164878(368) = Sub_164878(V_164878(0x20), V_164878(0x40));
-        V_164878(0x180) = Sub_164878(V_164878(0x20), eye);
-        F_164878(580) = F_164878(576) = F_164878(572);
+        sVec_164878 eye = V_164878(CamTargetPos);
+        V_164878(CamTargetPos) = Add_164878(Scale_164878(V_164878(CamTargetPos), 1.0f - fraction),
+                                            Scale_164878(*(sVec_164878*)&info->TPos, fraction));
+        V_164878(Position) = Add_164878(Scale_164878(V_164878(Position), 1.0f - fraction),
+                                    Scale_164878(Add_164878(Sub_164878(*(sVec_164878*)&info->TPos,
+                                                                       V_164878(HalfPipeNewLook)),
+                                                            V_164878(HalfPipeOut)),
+                                                 fraction));
+        V_164878(HalfPipeBlendOutLastLook) = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
+        V_164878(HalfPipeBlendOutLastTargetDelta) = Sub_164878(V_164878(CamTargetPos), eye);
+        HalfPipeCrossBlendFullTime = HalfPipeCrossBlendTime = HalfPipeBlendOutTimeLeft;
     }
-    if (DoingHalfPipeCam != 0 && 0.0f < F_164878(576) && 0.0f < F_164878(580)) {
-        float bt = MaxOf(F_164878(576) - 0.01666666753590107f, 0.0f);
-        float fraction = bt / F_164878(580);
-        F_164878(576) = bt;
+    if (DoingHalfPipeCam != 0 && 0.0f < HalfPipeCrossBlendTime && 0.0f < HalfPipeCrossBlendFullTime) {
+        float bt = MaxOf(HalfPipeCrossBlendTime - 0.01666666753590107f, 0.0f);
+        float fraction = bt / HalfPipeCrossBlendFullTime;
+        HalfPipeCrossBlendTime = bt;
         fraction = Smooth_164878(fraction);
-        sVec_164878 look = Sub_164878(V_164878(0x20), V_164878(0x40));
-        sVec_164878 dd = Add_164878(Scale_164878(V_164878(368), fraction), Scale_164878(look, 1.0f - fraction));
-        AddEq_164878(V_164878(0x20), Scale_164878(V_164878(0x180), fraction));
-        V_164878(0x40) = Sub_164878(V_164878(0x20), dd);
+        sVec_164878 look = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
+        sVec_164878 dd = Add_164878(Scale_164878(V_164878(HalfPipeBlendOutLastLook), fraction),
+                                    Scale_164878(look, 1.0f - fraction));
+        AddEq_164878(V_164878(CamTargetPos), Scale_164878(V_164878(HalfPipeBlendOutLastTargetDelta), fraction));
+        V_164878(Position) = Sub_164878(V_164878(CamTargetPos), dd);
     }
-    sVec_164878 cur = Sub_164878(V_164878(0x20), V_164878(0x40));
+    sVec_164878 cur = Sub_164878(V_164878(CamTargetPos), V_164878(Position));
     float lmin = Length_164878(off0) * 0.6000000238418579f;
     float length = Length_164878(cur);
     if (length < lmin) {
         if (1.0f < length) {
             ScaleEq_164878(cur, lmin / length);
-            V_164878(0x40) = Sub_164878(V_164878(0x20), cur);
+            V_164878(Position) = Sub_164878(V_164878(CamTargetPos), cur);
         } else {
-            V_164878(0x40) = eye0;
+            V_164878(Position) = eye0;
         }
     }
     cLookAtChaseAlgorithm_verify(this);
 }
-#undef S_164878
-#undef I_164878
 #undef V_164878
-#undef F_164878
 #endif
 
 //100%

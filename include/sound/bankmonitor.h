@@ -469,6 +469,7 @@ struct cBankMonitor : cMonitor {
     int BANKMONITOR_DopplerEnabled() __asm__("cBankMonitor_BANKMONITOR_DopplerEnabled");
     int BANKMONITOR_PositionalEnabled() __asm__("cBankMonitor_BANKMONITOR_PositionalEnabled");
     int FindFreeInstance(int n) __asm__("cBankMonitor_FindFreeInstance");
+    cBankMonitorInstance* BANKMONITOR_Create(int id, int vol, int kind) __asm__("cBankMonitor_BANKMONITOR_Create");
     void BANKMONITOR_Pause() __asm__("cBankMonitor_BANKMONITOR_Pause");
     void BANKMONITOR_Resume() __asm__("cBankMonitor_BANKMONITOR_Resume");
     void BANKMONITOR_FadeOut(int idx, int type, float FadeTime) __asm__("cBankMonitor_BANKMONITOR_FadeOut");

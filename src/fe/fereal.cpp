@@ -1565,18 +1565,6 @@ struct sFeGs {
 
 extern sFeGs sDrawState_s_defaultDrawState;
 
-struct sFeVE {
-    short delta;
-    short index;
-    void* fn;
-};
-
-struct sFeWorld {
-    char pad_0x0[0xE84];
-    sFeGs* top;                     // 0xE84
-    char pad_0xE88[0x10D8 - 0xE88];
-    sFeVE* vt;                      // 0x10D8
-};
 
 
 struct sFeVert {
@@ -1586,7 +1574,9 @@ struct sFeVert {
     sFeVert() {}
 };
 
-static inline sFeWorld* feW() { return (sFeWorld*)GrMan; }
+// A graphics manager's current draw state (cGraphicsMan::m_pCurrentDrawState, the top of its stack) by the unit's
+// bit-field view of sDrawState.
+static inline sFeGs* feDrawState(cPS2GraphicsMan* graphicsMan) { return (sFeGs*)graphicsMan->m_pCurrentDrawState; }
 
 /**
  * Draws the front end: a black backdrop while a movie is queued, otherwise the 3D scene and the UI.
@@ -1626,9 +1616,9 @@ bool cRealFE::render()
         GrMan->PushViewport();
         GrMan->PushView();
         {
-            sFeWorld* w = feW();
-            w->top[1] = w->top[0];
-            w->top++;
+            cPS2GraphicsMan* graphicsMan = GrMan;
+            feDrawState(graphicsMan)[1] = feDrawState(graphicsMan)[0];
+            graphicsMan->m_pCurrentDrawState++;
         }
         {
             cPS2GraphicsMan* ps2GraphicsMan = GrMan;
@@ -1638,7 +1628,7 @@ bool cRealFE::render()
             cPS2GraphicsMan* ps2GraphicsMan = GrMan;
             ps2GraphicsMan->SetView1(t4mat_Identity);
         }
-        feW()->top->setAlpha(9);
+        feDrawState(GrMan)->setAlpha(9);
         sFeVert verts[4];
         for (int i = 0; i < 4; i++) {
             verts[i].a = 0x80;
@@ -1675,7 +1665,7 @@ bool cRealFE::render()
         }
         GrMan->PopViewport();
         GrMan->PopView();
-        feW()->top--;
+        GrMan->m_pCurrentDrawState--;
         GrMan->DrawFrame();
         return true;
     }
@@ -1690,20 +1680,20 @@ bool cRealFE::render()
         ps2GraphicsMan->SetView1(mCamera.CamMat);
     }
     {
-        sFeWorld* w = feW();
-        w->top[1] = w->top[0];
-        w->top++;
+        cPS2GraphicsMan* graphicsMan = GrMan;
+        feDrawState(graphicsMan)[1] = feDrawState(graphicsMan)[0];
+        graphicsMan->m_pCurrentDrawState++;
     }
-    *feW()->top = sDrawState_s_defaultDrawState;
-    feW()->top->setG22(0);
-    feW()->top->setG23(1);
-    feW()->top->setG20(3);
-    feW()->top->setG12(13);
-    feW()->top->setAlpha(21);
-    feW()->top->setG2(5);
+    *feDrawState(GrMan) = sDrawState_s_defaultDrawState;
+    feDrawState(GrMan)->setG22(0);
+    feDrawState(GrMan)->setG23(1);
+    feDrawState(GrMan)->setG20(3);
+    feDrawState(GrMan)->setG12(13);
+    feDrawState(GrMan)->setAlpha(21);
+    feDrawState(GrMan)->setG2(5);
     cUIEngine_render3D(mpUI);
     cFERiderManager_render(&mRiderManager);
-    feW()->top--;
+    GrMan->m_pCurrentDrawState--;
     GrMan->PopView();
     GrMan->PopViewport();
     cUIEngine_render2D(mpUI);

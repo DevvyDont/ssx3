@@ -1709,8 +1709,8 @@ void cScreenPopup::changePivot(cUIThing* obj, unsigned char state, float fOffset
     tAttrThing* pivotBits = &obj->mAttr;
     if (pivotBits->mPivot == state)
         return;
-    t2Vector size;
-    obj->getSize((t3Vector*)&size);
+    t3Vector size;    // getSize writes a whole t3Vector
+    obj->getSize(&size);
     t3Vector pos = obj->mPosition;
     pivotBits->mPivot = state;
     if (fOffset == 0.0f)
@@ -2100,8 +2100,8 @@ void cScreenPopup::getMessageLineWrapSize2(cUIText* text, const unsigned short* 
     unsigned short* buf = new (str_UITEXTTEMP, 0x100, 0) unsigned short[n + 1];
     USTR_copy(buf, str);
     t3Vector textScale;
-    t2Vector size;
-    text->getSize((t3Vector*)&size);
+    t3Vector size;    // getSize writes a whole t3Vector
+    text->getSize(&size);
     textScale = text->mScale;
     while (i < n) {
         if (buf[i] == gUSTRBackSlash1 && buf[i + 1] == gUSTRBackSlash1) {
@@ -2293,8 +2293,8 @@ void cScreenPopup::getTextBoxWrapSize1(cUIText* text, const unsigned short* str,
     unsigned short* buf = new (str_UITEXTTEMP, 0x100, 0) unsigned short[n + 1];
     USTR_copy(buf, str);
     t3Vector textScale;
-    t2Vector size;
-    text->getSize((t3Vector*)&size);
+    t3Vector size;    // getSize writes a whole t3Vector
+    text->getSize(&size);
     textScale = text->mScale;
     while (i < n) {
         if (buf[i] == gUSTRBackSlash1 && buf[i + 1] == gUSTRBackSlash1) {
@@ -2804,7 +2804,6 @@ INCLUDE_ASM("fe/fepopup", cScreenPopup_checkAndFixTextEntry);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 struct cUIText;
-struct sVec2_A6A0 { float x, y; };
 extern "C" void* cUIText_getFont(void* self);
 extern "C" float cFont_textExtent(void* self, const char* str, void* out, int n, float sx, float sy);
 extern "C" char* strcat(char* dst, const char* src);
@@ -2835,10 +2834,10 @@ void cScreenPopup::checkAndFixTextEntry(cUIText* text, const char* str)
 {
     int fixed = 0;
     t3Vector scale = text->mScale;
-    sVec2_A6A0 size;
+    t3Vector size;    // getSize writes a whole t3Vector
     float ext[4];
     float dots[4];
-    text->getSize((t3Vector*)&size);
+    text->getSize(&size);
     cFont* font = (cFont*)cUIText_getFont(text);
     float sx = font->BaseScale.x * scale.x;
     float sy = font->BaseScale.y * scale.y;

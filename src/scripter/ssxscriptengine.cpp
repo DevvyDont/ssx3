@@ -3132,23 +3132,11 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_BuildCharacterBitRoleAr
 extern "C" int cRider_getIdentity(void* self);
 extern int kCharacterMappingTable[];
 
-struct sRiderObj_BDB8 {
-    char pad_0x0[0x18];
-    void* rider;                    // 0x18
-};
-
-struct sRiderSet_BDB8 {
-    char pad_0x0[0x28];
-    void* players[6];               // 0x28
-    sRiderObj_BDB8* groupA[2];      // 0x40
-    sRiderObj_BDB8* groupB[5];      // 0x48
-    sRiderObj_BDB8* groupC[5];      // 0x5C
-    char pad_0x70[0x8];
-    int numPlayers;                 // 0x78
-    int numA;                       // 0x7C
-    int numB;                       // 0x80
-    int numC;                       // 0x84
-};
+// The rider a player or computer drives: its cRider virtual base (a reference conversion, so no null test).
+static inline cRider* handlerRider(cRiderHandler& handler)
+{
+    return &static_cast<cRider&>(handler);
+}
 
 // PORT: callers pass only (self, flags); the three player slots arrive in a2..a4.
 
@@ -3157,9 +3145,10 @@ struct sRiderSet_BDB8 {
  *
  * Riders come from the game's AI rider set (SSXApp->Game->AI); a rider's bit is
  * kCharacterMappingTable[cRider_getIdentity(rider)]. Slots 0-2 take the riders at @p mainCharAIIndex, @p
- * supportChar0AIIndex and @p supportChar1AIIndex of the list at +0x28 (skipped when negative); slots 3-4 the first two
- * of the list at +0x40 (count +0x7C); 5-9 the list at +0x48 (count +0x80); 10-14 the list at +0x5C (count +0x84); 15-20
- * the list at +0x28 in order (count +0x78). The last three lists hold objects whose rider is at +0x18.
+ * supportChar0AIIndex and @p supportChar1AIIndex of Riders (skipped when negative); slots 3-4 the first two Players
+ * (NumberOfPlayersAllocated); 5-9 the Computers (NumberOfComputersAllocated); 10-14 the Actors
+ * (NumberOfActorsAllocated); 15-20 Riders in order (NumberOfRidersAllocated). Players, computers and actors are rider
+ * handlers: their rider is the cRider virtual base.
  *
  * @param flags  receives 21 character bits
  * @param mainCharAIIndex  the main character's AI index
@@ -3170,45 +3159,48 @@ struct sRiderSet_BDB8 {
 void cSSXScriptEngine::BuildCharacterBitRoleArray(int* flags, int mainCharAIIndex, int supportChar0AIIndex,
                                                   int supportChar1AIIndex)
 {
-    sRiderSet_BDB8* set = (sRiderSet_BDB8*)SSXApp->Game->AI;
-    int numA = set->numA;
-    int numB = set->numB;
+    cAI* ai = SSXApp->Game->AI;
+    int numPlayers = ai->NumberOfPlayersAllocated;
+    int numComputers = ai->NumberOfComputersAllocated;
     int i;
     for (i = 0; i < keSSXSubject_Num; i++) {
         flags[i] = 0;
         switch (i) {
         case keSSXSubject_MainChar:
             if (mainCharAIIndex >= 0)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->players[mainCharAIIndex])];
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(ai->Riders[mainCharAIIndex])];
             break;
         case keSSXSubject_SupportChar0:
             if (supportChar0AIIndex >= 0)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->players[supportChar0AIIndex])];
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(ai->Riders[supportChar0AIIndex])];
             break;
         case keSSXSubject_SupportChar1:
             if (supportChar1AIIndex >= 0)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->players[supportChar1AIIndex])];
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(ai->Riders[supportChar1AIIndex])];
             break;
         case keSSXSubject_Player0:
         case keSSXSubject_Player1:
-            if (i - keSSXSubject_Player0 < numA)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->groupA[i - keSSXSubject_Player0]->rider)];
+            if (i - keSSXSubject_Player0 < numPlayers)
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(
+                    handlerRider(*ai->Players[i - keSSXSubject_Player0]))];
             break;
         case keSSXSubject_Computer0:
         case keSSXSubject_Computer1:
         case keSSXSubject_Computer2:
         case keSSXSubject_Computer3:
         case keSSXSubject_Computer4:
-            if (i - keSSXSubject_Computer0 < numB)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->groupB[i - keSSXSubject_Computer0]->rider)];
+            if (i - keSSXSubject_Computer0 < numComputers)
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(
+                    handlerRider(*ai->Computers[i - keSSXSubject_Computer0]))];
             break;
         case keSSXSubject_Actor0:
         case keSSXSubject_Actor1:
         case keSSXSubject_Actor2:
         case keSSXSubject_Actor3:
         case keSSXSubject_Actor4:
-            if (i - keSSXSubject_Actor0 < set->numC)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->groupC[i - keSSXSubject_Actor0]->rider)];
+            if (i - keSSXSubject_Actor0 < ai->NumberOfActorsAllocated)
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(
+                    handlerRider(*ai->Actors[i - keSSXSubject_Actor0]))];
             break;
         case keSSXSubject_Rider0:
         case keSSXSubject_Rider1:
@@ -3216,8 +3208,8 @@ void cSSXScriptEngine::BuildCharacterBitRoleArray(int* flags, int mainCharAIInde
         case keSSXSubject_Rider3:
         case keSSXSubject_Rider4:
         case keSSXSubject_Rider5:
-            if (i - keSSXSubject_Rider0 < set->numPlayers)
-                flags[i] = kCharacterMappingTable[cRider_getIdentity(set->players[i - keSSXSubject_Rider0])];
+            if (i - keSSXSubject_Rider0 < ai->NumberOfRidersAllocated)
+                flags[i] = kCharacterMappingTable[cRider_getIdentity(ai->Riders[i - keSSXSubject_Rider0])];
             break;
         default:
             break;
@@ -4248,7 +4240,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptDatabaseObject_AddEntity);
 #ifdef SKIP_ASM
 /**
  * Registers a script entity of object @p idx in the first free of the 30 entity records and gives the entity that
- * record's index as its database ID (+0x4).
+ * record's index as its database ID (mDBID).
  *
  * Likely bug: with all 30 records taken nothing is stored and 30 is returned, leaving the entity's ID unchanged.
  *
@@ -4261,6 +4253,7 @@ int cScriptDatabaseObject::AddEntity(int idx, void* item)
 {
     int i;
     for (i = 0; i < 30; i++) {
+#if RETAIL_VTABLES
         int off = i * 20 + 80;
         if (*(void**)((char*)this + off) == 0) {
             *(int*)((char*)this + off + 4) = idx;
@@ -4268,6 +4261,15 @@ int cScriptDatabaseObject::AddEntity(int idx, void* item)
             ((int*)item)[1] = i;
             break;
         }
+#else
+        if (mEntityDatabase[i].pEntity == 0) {
+            cScriptEntity* entity = static_cast<cScriptEntity*>(item);
+            mEntityDatabase[i].objID = idx;
+            mEntityDatabase[i].pEntity = entity;
+            entity->mDBID = i;
+            break;
+        }
+#endif /* RETAIL_VTABLES */
     }
     return i;
 }
@@ -6341,55 +6343,30 @@ void cScriptObjCameraManager::ResetScriptManagementVars()
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCameraManager_SetupCameraObject);
 #ifdef SKIP_ASM
-extern "C" void cScriptObjCamera_SetCameraEntity(cScriptObjCamera* self, void* anim);
-int cScriptEntity_IsPlaying(void* self) __asm__("cScriptEntity_IsPlaying__FPv");
-
-struct sSseAnim1AC8 {
-    char pad_0x0[0xC];
-    int id;                 // 0xC
-    char pad_0x10[0x4];
-};
-
-struct sSseRig1AC8 {
-    char pad_0x0[0x8];
-    int busy;               // 0x8
-    char pad_0xC[0x8];
-    sSseAnim1AC8* cur;      // 0x14
-};
-
-struct sSseEngine1AC8 {
-    char pad_0x0[0x1C];
-    sSseAnim1AC8 anims[9];  // 0x1C
-    char pad_0xD0[0x0];
-    sSseRig1AC8* rigs[2];   // 0xD0
-    char pad_0xD8[0x4];
-    int chans[1];           // 0xDC
-};
-
 /**
  * Points the camera of track @p ch at the playing entity camera of subtype @p anim, or releases the track for
  * kCameraSubType_None.
  *
- * A track without a camera (+0xDC holds -1) takes the first camera object (+0xD0) not in use (+0x8); with none free, or
- * for kCameraSubType_None, nothing happens. kCameraSubType_None unbinds the camera's entity
- * (cScriptObjCamera_SetCameraEntity with 0) and frees the track. Otherwise, unless the camera already shows that
- * subtype (its entity's +0xC), the first of the 9 entity cameras (+0x1C) that is playing (cScriptEntity_IsPlaying) with
- * subtype @p anim is bound (cScriptObjCamera_SetCameraEntity); when none is, the track stays as it was.
+ * A track without a camera (mAttachedCameraObject holds -1) takes the first camera object (mpCameraObjects) not in use
+ * (mInUse); with none free, or for kCameraSubType_None, nothing happens. kCameraSubType_None unbinds the camera's
+ * entity (cScriptObjCamera_SetCameraEntity with 0) and frees the track. Otherwise, unless the camera already shows that
+ * subtype (its entity's mSubType), the first of the 9 entity cameras (mEntityCameras) that is playing
+ * (cScriptEntity_IsPlaying) with subtype @p anim is bound (cScriptObjCamera_SetCameraEntity); when none is, the track
+ * stays as it was.
  *
  * @param ch  the track index (0 or 1)
  * @param anim  the camera subtype, or kCameraSubType_None
  */
 void cScriptObjCameraManager::SetupCameraObject(int ch, int anim)
 {
-    sSseEngine1AC8* self = (sSseEngine1AC8*)this;
-    int slot = self->chans[ch];
+    int slot = mAttachedCameraObject[ch];
     if (slot < 0) {
         if (anim == kCameraSubType_None) {
             return;
         }
         for (int i = 0; i < 2; i++) {
-            sSseRig1AC8* camera = self->rigs[i];
-            if (camera != 0 && camera->busy <= 0) {
+            cScriptObjCamera* camera = mpCameraObjects[i];
+            if (camera != 0 && camera->mInUse <= 0) {
                 slot = i;
                 break;
             }
@@ -6399,24 +6376,24 @@ void cScriptObjCameraManager::SetupCameraObject(int ch, int anim)
         }
     }
     if (anim == kCameraSubType_None) {
-        ((cScriptObjCamera*)self->rigs[slot])->SetCameraEntity(0);
-        self->chans[ch] = -1;
+        mpCameraObjects[slot]->SetCameraEntity(0);
+        mAttachedCameraObject[ch] = -1;
         return;
     }
-    sSseAnim1AC8* cur = self->rigs[slot]->cur;
-    if (cur == 0 || cur->id != anim) {
+    cScriptEntityCamera* cur = mpCameraObjects[slot]->mpCameraEntity;
+    if (cur == 0 || cur->mSubType != anim) {
         int j = 0;
-        for (sSseAnim1AC8* cameraEntity = self->anims; ; cameraEntity++, j++) {
+        for (cScriptEntityCamera* cameraEntity = mEntityCameras; ; cameraEntity++, j++) {
             if (j >= 9) {
                 return;
             }
-            if (cScriptEntity_IsPlaying(cameraEntity) != 0 && cameraEntity->id == anim) {
-                ((cScriptObjCamera*)self->rigs[slot])->SetCameraEntity(cameraEntity);
+            if (cameraEntity->IsPlaying() && cameraEntity->mSubType == anim) {
+                mpCameraObjects[slot]->SetCameraEntity(cameraEntity);
                 break;
             }
         }
     }
-    self->chans[ch] = slot;
+    mAttachedCameraObject[ch] = slot;
 }
 #endif
 

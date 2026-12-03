@@ -595,9 +595,9 @@ extern "C" void cMCOverlayManager_UpdateInitFileCheckDevice(cMCOverlayManager* s
 extern "C" void cMCOverlayManager_UpdateInitFileCheck(cMCOverlayManager* self);
 
 
-static inline bool isState_23D660(char* s, int k)
+static inline bool isState_23D660(cMCOverlayManager* manager, int state)
 {
-    return *(int*)(s + 0x130) == k;
+    return manager->mState == state;
 }
 
 /**
@@ -629,11 +629,11 @@ void cMCOverlayManager::managerDeviceSelectUpdate()
     memCard = mpMemCard;
     if (memCard->IsBusy() == 0) {
         SetAction(kMCOVAction_LoadSave);
-        int ok = !(isState_23D660(((char*)this), kMCOverlay_InitCardsCheck)
-                   || isState_23D660(((char*)this), kMCOverlay_InitCardsCheckDone)
-                   || isState_23D660(((char*)this), kMCOverlay_InitFileCheck)
-                   || isState_23D660(((char*)this), kMCOverlay_InitFileCheckDone)
-                   || isState_23D660(((char*)this), kMCOverlay_InitFileCheckDevice));
+        int ok = !(isState_23D660(this, kMCOverlay_InitCardsCheck)
+                   || isState_23D660(this, kMCOverlay_InitCardsCheckDone)
+                   || isState_23D660(this, kMCOverlay_InitFileCheck)
+                   || isState_23D660(this, kMCOverlay_InitFileCheckDone)
+                   || isState_23D660(this, kMCOverlay_InitFileCheckDevice));
         if (ok) {
             SetState(kMCOverlay_CheckCards);
         }
@@ -2322,8 +2322,6 @@ extern "C" void cMCOverlayManager_InitiateFileCheck(cMCOverlayManager* self);
 extern "C" void cMCOverlayManager_RecheckCard(cMCOverlayManager* self);
 
 
-#define S_02D0 ((char*)this)
-#define CB_02D0(off) (*(int (**)())(S_02D0 + (off)))()
 
 /**
  * Runs the load screen (state Load, 29): reacts to card status changes and starts a load or a delete.
@@ -2340,14 +2338,14 @@ void cMCOverlayManager::UpdateLoad()
     if (mCheckCard)
         return;
     int quit = 0;
-    if (mSave || mDelete || CB_02D0(0x78))
+    if (mSave || mDelete || callbackIsLoadPressed())
         quit = 1;
     int held = mCurrDeviceStateLast;
     int ready = updateDeviceStateMonitor();
-    if (!CB_02D0(0x78) && ready) {
+    if (!callbackIsLoadPressed() && ready) {
 
         if (mCurrDeviceStateLast & 8) {
-            if (mPollForNoCard || CB_02D0(0x78) || CB_02D0(104) || quit) {
+            if (mPollForNoCard || callbackIsLoadPressed() || callbackIsDeletePressed() || quit) {
                 TriggerPollNoCardError();
                 return;
             }
@@ -2388,7 +2386,7 @@ void cMCOverlayManager::UpdateLoad()
     (callbackLoadReady)();
     if ((mState ^ 0x1D) != 0)
         return;
-    if (CB_02D0(0x78)) {
+    if (callbackIsLoadPressed()) {
         if (mLoadOk) {
             SetState(0x1F);
             return;
@@ -2406,18 +2404,16 @@ void cMCOverlayManager::UpdateLoad()
         SetState(37);
         return;
     }
-    if (CB_02D0(104)) {
+    if (callbackIsDeletePressed()) {
         if (!mDeleteOk)
             return;
         mpMemCard->GetTitleString(mFileCursor, mActiveTitleString);
         SetState(0x18);
         return;
     }
-    if (CB_02D0(108))
+    if (callbackIsCancelPressed())
         SetState(1);
 }
-#undef CB_02D0
-#undef S_02D0
 #endif
 
 //100%
@@ -3144,12 +3140,12 @@ public:
 
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
 
-static inline int nextChapter_241400(char* self, int i)
+static inline int nextChapter_241400(cMCOverlayManager* manager, int i)
 {
-    if (i < *(int*)(self + 0x424) - 1) {
+    if (i < manager->mMaxDevices - 1) {
         return i + 1;
     }
-    if (*(int*)(self + 0x100) != 0) {
+    if (manager->mWrapItems != 0) {
         return 0;
     }
     return i;
@@ -3170,7 +3166,7 @@ void cMCOverlayManager::OnHighlightNextDevice()
     if (mMaxDevices == kMaxDevicesUnknown) {
         return;
     }
-    while (i = nextChapter_241400(((char*)this), i), mpMemCard->IsAvailable(i) == 0) {
+    while (i = nextChapter_241400(this, i), mpMemCard->IsAvailable(i) == 0) {
         if (i == mMaxDevices - 1 || mWrapItems != 0) {
             if (i == mSelectedDevice) {
                 break;
@@ -3199,13 +3195,13 @@ INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_OnHighlightPrevDevice);
 #ifdef SKIP_ASM
 extern "C" void cMCOverlayManager_setSelectedDevice(cMCOverlayManager* self);
 
-static inline int prevChapter_241540(char* self, int i)
+static inline int prevChapter_241540(cMCOverlayManager* manager, int i)
 {
     if (i > 0) {
         return i - 1;
     }
-    if (*(int*)(self + 0x100) != 0) {
-        return *(int*)(self + 0x424) - 1;
+    if (manager->mWrapItems != 0) {
+        return manager->mMaxDevices - 1;
     }
     return i;
 }
@@ -3225,7 +3221,7 @@ void cMCOverlayManager::OnHighlightPrevDevice()
     if (mMaxDevices == kMaxDevicesUnknown) {
         return;
     }
-    while (i = prevChapter_241540(((char*)this), i), mpMemCard->IsAvailable(i) == 0) {
+    while (i = prevChapter_241540(this, i), mpMemCard->IsAvailable(i) == 0) {
         if (i == 0 || mWrapItems != 0) {
             if (i == mSelectedDevice) {
                 break;
@@ -3447,13 +3443,14 @@ extern "C" void strcpy3(void*, void*);
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_getProductCode);
 #ifdef SKIP_ASM
 /**
- * Writes the game's product code "BASLUS-20772" (str_BASLUS_20772), widened to 16 bits (strcpy3), into @p self.
+ * Writes the game's product code "BASLUS-20772" (str_BASLUS_20772), widened to 16 bits (strcpy3), into @p buffer.
  *
- * Callers pass a buffer size as well, which is ignored.
+ * @param buffer  the destination
+ * @param size  the buffer's size (ignored)
  */
-void cMCOverlayManager::getProductCode()
+void cMCOverlayManager::getProductCode(char* buffer, int size)
 {
-    strcpy3(this, &str_BASLUS_20772);
+    strcpy3(buffer, &str_BASLUS_20772);
 }
 #endif
 

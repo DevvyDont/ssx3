@@ -6352,54 +6352,10 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_TakeScreenGrab);
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
 
-
-// One 0x80-byte entry of the graphics manager's draw ring (ring at 0x18F0): its render state, packet buffer, link
-// and sort key.
-
-
-// The graphics manager draw ring (cPS2GraphicsMan + 0x18F0): entry count, then the 0x80-byte entries from 0x80.
-
-
-
 extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
 extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern int SPRMan;
 typedef int cQuad128_CC98 __attribute__((mode(TI)));
-
-struct sPtTex_CC98 {
-    char pad_0x0[0x28];
-    int size;                       // 0x28
-};
-
-struct sPtTexTbl_CC98 {
-    int pad[2];
-    sPtTex_CC98* entries[1];        // 0x8
-};
-
-struct sPtGfxB_CC98 {
-    char pad_0x0[0xE84];
-    sPtRenderState* top;                // 0xE84
-    char pad_0xE88[0xF44 - 0xE88];
-    int mSkipNextPageFlip;          // 0xF44 cGraphicsMan::mSkipNextPageFlip
-    char pad_0xF48[0x18F0 - 0xF48];
-    cPS2DeferManager* ring;    // 0x18F0
-    sPtTexTbl_CC98* tbl;            // 0x18F4
-    char pad_0x18F8[0x5900 - 0x18F8];
-    unsigned short vx;              // 0x5900
-    unsigned short vy;              // 0x5902
-    unsigned short vw;              // 0x5904
-    unsigned short vh;              // 0x5906
-    char pad_0x5908[0x5A00 - 0x5908];
-    unsigned int bufAddr;           // 0x5A00
-    char pad_0x5A04[0x5A54 - 0x5A04];
-    int mDisplayWidth;              // 0x5A54 (cPS2GraphicsMan's names at these offsets)
-    int mDisplayHeight;             // 0x5A58
-    int mDisplayBufferWidth;        // 0x5A5C
-    char pad_0x5A60[0x5A80 - 0x5A60];
-    unsigned int mCurrentZBufferPage;   // 0x5A80
-    char pad_0x5A84[4];
-    int mDisplayBufferAddress;      // 0x5A88
-};
 
 /**
  * Copies the current frame buffer into a screen-grab texture.
@@ -6408,20 +6364,20 @@ struct sPtGfxB_CC98 {
  * points FRAME at that texture and draws the display buffer into it as a textured sprite, then restores the scissor and
  * queues the packet on the render ring.
  *
- * @param obj  the screen-grab handle (word 1: the texture id)
+ * @param screenGrabHandle  the screen grab (its mTextureId names the texture)
  */
-extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
+void cPS2GraphicsMan::TakeScreenGrab(const tScreenGrabHandle& screenGrabHandle)
 {
-    self->top[1] = *self->top;
-    self->top++;
-    sPtTex_CC98* tex = self->tbl->entries[obj[1]];
-    self->top->m_bitGroups[0] &= ~0x3C0;
-    self->top->m_bitGroups[3] &= 0xC0000000;
-    unsigned int buf = self->bufAddr;
-    int sz = tex->size / 32;
-    int dispBlock = self->mDisplayBufferAddress << 5;
-    int dispBufferWidth = self->mDisplayBufferWidth;
-    unsigned int zbufPage = self->mCurrentZBufferPage;
+    m_pCurrentDrawState[1] = *m_pCurrentDrawState;
+    m_pCurrentDrawState++;
+    tTexInfo* tex = mTexMan->m_pTexInfo[screenGrabHandle.mTextureId].pTexInfo;
+    m_pCurrentDrawState->m_bitGroups[0] = (int)m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0;
+    m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
+    unsigned int buf = mVifCursor;
+    int textureBlock = tex->mTexAddr / 32;
+    int dispBlock = mDisplayBufferAddress << 5;
+    int dispBufferWidth = mDisplayBufferWidth;
+    unsigned int zbufPage = mCurrentZBufferPage;
     ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
     *(cQuad128_CC98*)packet = 0x10000013;
     packet[2] = 0;
@@ -6429,7 +6385,7 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
     packet += 4;
     packet[0] = 0x1000000000008011UL;
     packet[1] = 0xE;
-    packet[2] = (int64_t)sz | 0x40000;
+    packet[2] = (int64_t)textureBlock | 0x40000;
     packet[3] = 76;
     packet[4] = (ulong)(zbufPage | 0x1000000) | 0x100000000UL;
     packet[5] = 78;
@@ -6454,8 +6410,8 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
     packet[22] = ((ulong)one.i << 32) | 0x80808080UL;
     packet[23] = 1;
     packet += 24;
-    int dispHeight = self->mDisplayHeight;
-    int dispWidth = self->mDisplayWidth;
+    int dispHeight = mDisplayHeight;
+    int dispWidth = mDisplayWidth;
     packet[0] = 0x80008;
     packet[1] = 3;
     packet[2] = 0xffff00000000UL;
@@ -6467,28 +6423,28 @@ extern "C" void cPS2GraphicsMan_TakeScreenGrab(sPtGfxB_CC98* self, int* obj)
     packet += 8;
     packet[0] = 0;
     packet[1] = 0x3f;
-    packet[2] = (ulong)self->vx | (ulong)(self->vx + (self->vw - 1)) << 16 | (ulong)self->vy << 32 |
-                (ulong)(self->vy + (self->vh - 1)) << 48;
+    packet[2] = (ulong)mScissor[0] | (ulong)(mScissor[0] + (mScissor[2] - 1)) << 16 | (ulong)mScissor[1] << 32 |
+                (ulong)(mScissor[1] + (mScissor[3] - 1)) << 48;
     packet[3] = 0x40;
     packet += 4;
     unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
-    self->bufAddr = next;
-    cPS2DeferManager* ring = self->ring;
-    sPtRenderState* rs = self->top;
+    mVifCursor = next;
+    cPS2DeferManager* ring = mpDeferMan;
+    sDrawState* rs = m_pCurrentDrawState;
     if (ring->mNumSubmitDMA < 2600) {
-        rs->m_bitGroups[2] = (rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
+        rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
         int key = ring->mActiveViewIndex;
-        sPtRingEnt* ringEntry = (sPtRingEnt*)((ring->mNumSubmitDMA++ << 7)
+        tDeferSubmit* ringEntry = (tDeferSubmit*)((ring->mNumSubmitDMA++ << 7)
             + ((unsigned int)ring->mSubmits | 0x30000000));
-        ringEntry->rs = *rs;
-        ringEntry->buf = buf;
-        ringEntry->next = next;
-        ringEntry->key = key;
-        ringEntry->flag = 0;
+        ringEntry->mDrawState = *rs;
+        ringEntry->mPacket = buf;
+        ringEntry->mTail = next;
+        ringEntry->mViewIndex = key;
+        ringEntry->mContinuation = 0;
     }
-    self->mSkipNextPageFlip = 1;
-    self->bufAddr += 0x10;
-    self->top--;
+    mSkipNextPageFlip = 1;
+    mVifCursor += 0x10;
+    m_pCurrentDrawState--;
 }
 #endif
 
@@ -7510,33 +7466,13 @@ void cPS2GraphicsMan::GetMeshQuad(const tInstanceRecord* obj, int idx, t3Vector*
 INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderParticleEmitter);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-struct sPtRS_0518 {
-    int m_bitGroups[4];             // 0x00 [O] sDrawState::m_bitGroups (the draw state's bit words); [U] word 0
-                                    //      bits 6..9 = layer, word 2 bits 0..4 = key
-    short tex;
-    short pad;
-};
-
 struct sPtEnt_0518 {
-    sPtRS_0518 rs;                  // 0x00
+    sDrawState rs;                  // 0x00
     unsigned int buf;               // 0x14
     unsigned int next;              // 0x18
     short key;                      // 0x1C
     short flag;                     // 0x1E
     char pad_0x20[0x60];
-};
-
-
-
-struct sPtGfx_0518 {
-    char pad_0x0[0xE84];
-    sPtRS_0518* top;                // 0xE84
-    char pad_0xE88[0x18F0 - 0xE88];
-    cPS2DeferManager* ring;             // 0x18F0
-    char pad_0x18F4[0x5A00 - 0x18F4];
-    unsigned int bufAddr;           // 0x5A00
-    char pad_0x5A04[0x6B90 - 0x5A04];
-    int texReady;                   // 0x6B90
 };
 
 extern int cRenderToggles_m_DisableStaticEmitters;
@@ -7564,39 +7500,39 @@ static inline void CopyQuads_0518(ulong** pp, const void* srcp, int n)
  * tParticleEmitter) into a packet followed by a VIF call of the microprogram, queues it on the render ring and pops the
  * state.
  *
- * @param obj  the particle emitter (tParticleEmitter)
+ * @param emitter  the particle emitter
  */
-extern "C" void cPS2GraphicsMan_RenderParticleEmitter(sPtGfx_0518* self, t4Vector* obj)
+void cPS2GraphicsMan::RenderParticleEmitter(const tParticleEmitter& emitter)
 {
     if (cRenderToggles_m_DisableStaticEmitters != 0)
         return;
-    self->top[1] = *self->top;
-    self->top++;
-    self->top->m_bitGroups[0] = (self->top->m_bitGroups[0] & ~0x3C0) | 0x100;
-    self->top->m_bitGroups[3] &= 0xC0000000;
-    self->top->m_bitGroups[1] = (self->top->m_bitGroups[1] & ~3) | 2;
-    self->top->m_bitGroups[2] &= 0xE00003FF;
-    self->top->m_bitGroups[2] = (self->top->m_bitGroups[2] & ~0x3E0) | 0xE0;
-    unsigned int buf = self->bufAddr;
+    m_pCurrentDrawState[1] = *m_pCurrentDrawState;
+    m_pCurrentDrawState++;
+    m_pCurrentDrawState->m_bitGroups[0] = ((int)m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0) | 0x100;
+    m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
+    m_pCurrentDrawState->m_bitGroups[1] = ((int)m_pCurrentDrawState->m_bitGroups[1] & ~3) | 2;
+    m_pCurrentDrawState->m_bitGroups[2] &= 0xE00003FF;
+    m_pCurrentDrawState->m_bitGroups[2] = ((int)m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0xE0;
+    unsigned int buf = mVifCursor;
     ulong* packet = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
     packet[0] = 0x10000017;
     packet[1] = 0;
     packet[2] = 0;
     packet[3] = (ulong)55339 << 47;
     packet += 4;
-    CopyQuads_0518(&packet, obj, 21);
+    CopyQuads_0518(&packet, &emitter, 21);
     packet[0] = (ulong)(((unsigned int)D_0 >> 3) | 0x14000000) << 32;
     packet[1] = (ulong)34816 << 45;
     packet += 2;
-    self->bufAddr = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
-    if (self->texReady == 0) {
-        ((cPS2GraphicsMan*)self)->computeMatrices();
+    mVifCursor = cPS2ScratchPad_flushBufferTo(SPRMan, packet, 4);
+    if (mMatricesValid == 0) {
+        computeMatrices();
     }
-    cPS2DeferManager* ring = self->ring;
-    unsigned int next = self->bufAddr;
-    sPtRS_0518* rs = self->top;
+    cPS2DeferManager* ring = mpDeferMan;
+    unsigned int next = mVifCursor;
+    sDrawState* rs = m_pCurrentDrawState;
     if (ring->mNumSubmitDMA < 2600) {
-        rs->m_bitGroups[2] = (rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
+        rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
         int key = ring->mActiveViewIndex;
         sPtEnt_0518* ringEntry = (sPtEnt_0518*)((ring->mNumSubmitDMA++ << 7) + ((unsigned int)((sPtEnt_0518*)&ring->mSubmits[0]) | 0x30000000));
         ringEntry->rs = *rs;
@@ -7605,8 +7541,8 @@ extern "C" void cPS2GraphicsMan_RenderParticleEmitter(sPtGfx_0518* self, t4Vecto
         ringEntry->key = key;
         ringEntry->flag = 0;
     }
-    self->bufAddr += 0x10;
-    self->top--;
+    mVifCursor += 0x10;
+    m_pCurrentDrawState--;
 }
 #endif
 
@@ -7772,30 +7708,6 @@ INCLUDE_ASM("render/particle", cPS2GraphicsMan_RenderDynamicParticleEmitter1);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
 #include "bx/math3d.h"
-// One 0x80-byte entry of the graphics manager's draw ring (ring at 0x18F0): its render state, packet buffer, link
-// and sort key.
-// The graphics manager draw ring (cPS2GraphicsMan + 0x18F0): entry count, then the 0x80-byte entries from 0x80.
-// 4x4 float matrix (POD, 16-byte aligned).
-struct sPtMatrix {
-    float m[4][4];
-} __attribute__((aligned(16)));
-
-// 4x4 float matrix with an empty ctor and a VU0 copy ctor (copies go through vf1..vf4).
-struct sPtMatrixV {
-    float m[4][4];
-    sPtMatrixV() {}
-    sPtMatrixV(const sPtMatrixV& s)
-    {
-        Mat4CopyVolatile(this, &s);
-    }
-} __attribute__((aligned(16)));
-
-// One 128-bit GIF / DMA packet quadword (four unsigned words, 16-byte aligned).
-struct sPtVtVP {
-    short delta;
-    short index;
-    void (*fn)(void*, void*);
-};
 
 struct sPtSegHdr {
     int seg;
@@ -7809,51 +7721,6 @@ extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void MEM_fill(void* dst, int c, int n);
 extern int SPRMan;
 extern int cRenderToggles_m_DisableDynamicEmitters;
-struct sPS2GfxView_0CE0 {  // PORT: a view of cPS2GraphicsMan (render/ps2graphicsman.h); the typed members schedule cPS2GraphicsMan_RenderDynamicParticleEmitter1 differently
-    char pad_0x0[0xE84];
-    sPtRenderState* top;            // 0xE84
-    char pad_0xE88[0xF50 - 0xE88];
-    int texIds[(0x10D8 - 0xF50) / 4];   // 0xF50
-    sPtVtVP* vtable;                // 0x10D8
-    char pad_0x10DC[0x18F0 - 0x10DC];
-    cPS2DeferManager* ring;         // 0x18F0
-    void* texset;                   // 0x18F4
-    char pad_0x18F8[0x5860 - 0x18F8];
-    sPtMatrixV m5860;               // 0x5860
-    char pad_0x58A0[0x5900 - 0x58A0];
-    unsigned short scX;             // 0x5900
-    unsigned short scY;             // 0x5902
-    unsigned short scW;             // 0x5904
-    unsigned short scH;             // 0x5906
-    char pad_0x5908[0x5A00 - 0x5908];
-    unsigned int bufAddr;           // 0x5A00
-    char pad_0x5A04[0x5A28 - 0x5A04];
-    unsigned int pendBuf;           // 0x5A28
-    ulong* pend;                    // 0x5A2C
-    unsigned int width;             // 0x5A30
-    unsigned int height;            // 0x5A34
-    char pad_0x5A38[0x4];
-    unsigned int psm;               // 0x5A3C
-    char pad_0x5A40[0x5A50 - 0x5A40];
-    unsigned int fbw;               // 0x5A50
-    char pad_0x5A54[0x5A84 - 0x5A54];
-    unsigned int fbp;               // 0x5A84
-    char pad_0x5A88[0x6AF0 - 0x5A88];
-    float f6AF0;                    // 0x6AF0
-    char pad_0x6AF4[0x6B04 - 0x6AF4];
-    float f6B04;                    // 0x6B04
-    char pad_0x6B08[0x6B30 - 0x6B08];
-    sPtMatrix m6B30;                // 0x6B30
-    float xmin;                     // 0x6B70
-    float ymin;                     // 0x6B74
-    float zmin;                     // 0x6B78
-    float wmin;                     // 0x6B7C
-    float xmax;                     // 0x6B80
-    float ymax;                     // 0x6B84
-    float zmax;                     // 0x6B88
-    float wmax;                     // 0x6B8C
-    int texReady;                   // 0x6B90
-};
 // Copies n packet quadwords to *pp and advances it.
 static inline void CopyQuads(ulong** pp, const void* srcp, int n)
 {
@@ -7869,26 +7736,6 @@ static inline int wrapIndex(int i, int start, int m)
 {
     return (i + start) % m;
 }
-
-struct sCol_0CE0 {
-    char b[4];
-    sCol_0CE0() {}
-};
-
-struct sTrail_0CE0 {
-    char pad_0x0[0x20];
-    sGifQuad q[0x15];             // 0x20
-    float scale;                    // 0x170 (unused here)
-    char pad_0x174[4];
-    int count;                      // 0x178
-    int head;                       // 0x17C
-    char pad_0x180[0x20];
-    sGifQuad* posA;               // 0x1A0
-    sGifQuad* posB;               // 0x1A4
-    char pad_0x1A8[0x200 - 0x1A8];
-    int alt;                        // 0x200
-    sCol_0CE0* cols;                // 0x204
-};
 
 extern char D_A00[];
 extern char D_F10[];
@@ -7910,39 +7757,39 @@ extern char D_F10[];
  * @param obj  the emitter (cDynamicColourEmitter layout)
  */
 // PORT: uncached (0x30000000) pointers and VU microprogram addresses held in int; 64-bit GS words are `ulong`.
-extern "C" void cPS2GraphicsMan_RenderDynamicParticleEmitter1(sPS2GfxView_0CE0* self, sTrail_0CE0* obj)
+void cPS2GraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter* obj)
 {
     if (cRenderToggles_m_DisableDynamicEmitters != 0)
         return;
-    self->top->m_bitGroups[0] = (self->top->m_bitGroups[0] & ~0x3C0) | 0x100;
-    self->top->m_bitGroups[3] &= 0xC0000000;
-    if (self->texReady == 0) {
-        ((cPS2GraphicsMan*)self)->computeMatrices();
+    m_pCurrentDrawState->m_bitGroups[0] = ((int)m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0) | 0x100;
+    m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
+    if (mMatricesValid == 0) {
+        computeMatrices();
     }
-    int n = obj->count;
+    int n = obj->m_numSubEmitters;
     sPtSegHdr hdr;
     int done = 0;
-    hdr.step = ((cDynamicColourEmitter*)obj)->m_emitter.NumParticles / n;
+    hdr.step = obj->m_emitter.NumParticles / n;
     hdr.fstep = (float)hdr.step;
     int nb = n / 43 + 1;
-    unsigned int prog = (unsigned int)(obj->alt != 0 ? D_F10 : D_A00) >> 3;
+    unsigned int prog = (unsigned int)(obj->m_IsAvalanche != 0 ? D_F10 : D_A00) >> 3;
     for (int i = 0; i < nb; i++) {
-        unsigned int buf = self->bufAddr;
+        unsigned int buf = mVifCursor;
         ulong* writePtr = cPS2ScratchPad_claimBuffer(SPRMan, buf, -1, 0);
         writePtr[0] = 0x1000007C;
         writePtr[1] = 0;
         writePtr[2] = 0;
         writePtr[3] = (ulong)55517 << 47;
-        hdr.v = hdr.fstep * (float)(i * 43) * ((cDynamicColourEmitter*)obj)->m_emitter.TimeStep;
-        int seg = obj->count - done;
+        hdr.v = hdr.fstep * (float)(i * 43) * obj->m_emitter.TimeStep;
+        int seg = obj->m_numSubEmitters - done;
         if (seg >= 44)
             seg = 43;
         hdr.seg = seg;
         writePtr += 4;
-        CopyQuads(&writePtr, obj->q, 21);
+        CopyQuads(&writePtr, &obj->m_emitter, 21);
         CopyQuads(&writePtr, &hdr, 1);
-        int wrap = obj->head + 1;
-        int ringSize = obj->count;
+        int wrap = obj->m_subEmitterId + 1;
+        int ringSize = obj->m_numSubEmitters;
         int firstIndex = (done + wrap) % ringSize;
         done += hdr.seg;
         int over = firstIndex + hdr.seg - ringSize;
@@ -7952,61 +7799,61 @@ extern "C" void cPS2GraphicsMan_RenderDynamicParticleEmitter1(sPS2GfxView_0CE0* 
         if (ringSize - firstIndex < first)
             first = ringSize - firstIndex;
         int skipQuads = 43 - first - over;
-        sGifQuad* lastA;
-        sGifQuad* lastB;
-        sCol_0CE0* lastC;
+        t4Vector* lastA;
+        t4Vector* lastB;
+        tPackedRGBA* lastC;
         if (done < ringSize) {
             int lastIndex = wrapIndex(done, wrap, ringSize);
-            lastA = obj->posA + lastIndex;
-            lastB = obj->posB + lastIndex;
-            lastC = obj->cols + lastIndex;
+            lastA = obj->m_positions + lastIndex;
+            lastB = obj->m_velocities + lastIndex;
+            lastC = obj->m_colours + lastIndex;
         } else {
             int lastIndex = wrapIndex(done - 1, wrap, ringSize);
-            lastA = obj->posA + lastIndex;
-            lastB = obj->posB + lastIndex;
-            lastC = obj->cols + lastIndex;
+            lastA = obj->m_positions + lastIndex;
+            lastB = obj->m_velocities + lastIndex;
+            lastC = obj->m_colours + lastIndex;
         }
-        CopyQuads(&writePtr, obj->posA + firstIndex, first);
+        CopyQuads(&writePtr, obj->m_positions + firstIndex, first);
         if (over > 0)
-            CopyQuads(&writePtr, obj->posA, over);
+            CopyQuads(&writePtr, obj->m_positions, over);
         CopyQuads(&writePtr, lastA, 1);
         writePtr = (ulong*)((sGifQuad*)writePtr + skipQuads);
-        CopyQuads(&writePtr, obj->posB + firstIndex, first);
+        CopyQuads(&writePtr, obj->m_velocities + firstIndex, first);
         if (over > 0)
-            CopyQuads(&writePtr, obj->posB, over);
+            CopyQuads(&writePtr, obj->m_velocities, over);
         CopyQuads(&writePtr, lastB, 1);
         writePtr = (ulong*)((sGifQuad*)writePtr + skipQuads);
         writePtr[0] = 0;
         writePtr[1] = (ulong)0x6E2CC06E << 32;
         writePtr += 2;
-        sCol_0CE0 cols[44];
-        MEM_copy(cols, obj->cols + firstIndex, first * 4);
+        tPackedRGBA cols[44];
+        MEM_copy(cols, obj->m_colours + firstIndex, first * 4);
         if (over > 0)
-            MEM_copy(cols + first, obj->cols, over * 4);
+            MEM_copy(cols + first, obj->m_colours, over * 4);
         cols[first + over] = *lastC;
         CopyQuads(&writePtr, cols, 11);
         writePtr[0] = (ulong)(prog | 0x14000000) << 32;
         writePtr[1] = (ulong)34816 << 45;
         writePtr += 2;
         unsigned int next = cPS2ScratchPad_flushBufferTo(SPRMan, writePtr, 4);
-        self->bufAddr = next;
-        cPS2DeferManager* ring = self->ring;
-        sPtRenderState* rs = self->top;
+        mVifCursor = next;
+        cPS2DeferManager* ring = mpDeferMan;
+        sDrawState* rs = m_pCurrentDrawState;
         if (ring->mNumSubmitDMA < 2600) {
-            rs->m_bitGroups[2] = (rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
+            rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
             int key = ring->mActiveViewIndex;
-            sPtRingEnt* deferEntry = (sPtRingEnt*)((ring->mNumSubmitDMA++ << 7) + ((unsigned int)ring->mSubmits
+            tDeferSubmit* deferEntry = (tDeferSubmit*)((ring->mNumSubmitDMA++ << 7) + ((unsigned int)ring->mSubmits
                     | 0x30000000));
-            deferEntry->rs = *rs;
-            deferEntry->buf = buf;
-            deferEntry->next = next;
-            deferEntry->key = key;
-            deferEntry->flag = 0;
+            deferEntry->mDrawState = *rs;
+            deferEntry->mPacket = buf;
+            deferEntry->mTail = next;
+            deferEntry->mViewIndex = key;
+            deferEntry->mContinuation = 0;
         }
-        self->bufAddr += 0x10;
+        mVifCursor += 0x10;
     }
-    self->top->m_bitGroups[0] &= ~0x3C0;
-    self->top->m_bitGroups[3] &= 0xC0000000;
+    m_pCurrentDrawState->m_bitGroups[0] = (int)m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0;
+    m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
 }
 #endif
 
@@ -10002,69 +9849,47 @@ void cPS2GridMesh::Update(t2Vector* uvs)
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_Update2);
 #ifdef SKIP_ASM
-extern "C" void cPS2GridMesh_storePosition(cPS2GridMesh* self, short* out, int i, t3Vector* v);
-extern "C" void cPS2GridMesh_storeColour(cPS2GridMesh* self, unsigned short* buf, int idx, const float* c);
-
-
-
-struct sPartStrip5530 {
-    int field_0x0;
-    short* pos;                 // 0x4
-    int field_0x8;
-    unsigned short* col;        // 0xC
-};
-
-struct sPartGrid5530 {
-    char pad_0x0[0x190];
-    unsigned short cols;            // 0x190
-    char pad_0x192[0x1A0 - 0x192];
-    int sel;                        // 0x1A0
-    int dirty;                      // 0x1A4
-    char pad_0x1A8[0x1B4 - 0x1A8];
-    sPartStrip5530* strips[2];      // 0x1B4
-    int rows;                       // 0x1BC
-};
-
 /**
  * Updates the mesh's vertex positions and colours: writes them into the strips of the buffer not in use and marks the
  * mesh updated.
  *
- * For each strip i, picked as in cPS2GridMesh_Update, stores the colour (cPS2GridMesh_storeColour, 16-bit) and position (cPS2GridMesh_storePosition)
- * of row i and row i + 1 alternately. Sets the updated flag +0x1A4. Slot 5 of the grid-mesh vtable cPS2GridMesh_vtbl.
+ * For each strip i, picked as in cPS2GridMesh_Update, stores the colour (cPS2GridMesh_storeColour, 16-bit) and position
+ * (cPS2GridMesh_storePosition) of row i and row i + 1 alternately. Sets the updated flag m_bUpdate. Slot 5 of the
+ * grid-mesh vtable cPS2GridMesh_vtbl.
  *
  * @param pos  the grid positions, row by row (x, y, z floats)
  * @param col  the grid colours, row by row (a, r, g, b floats, 0..1)
  */
-extern "C" void cPS2GridMesh_Update2(sPartGrid5530* self, t3Vector* pos, tARGB* col)
+void cPS2GridMesh::Update(t3Vector* pos, tARGB* col)
 {
-    int back = self->sel == 0;
-    for (int i = 0; i < self->rows; i++) {
-        sPartStrip5530* strip = &self->strips[back][i];
-        int n = self->cols;
+    int back = mScreenBuffer == 0;
+    for (int i = 0; i < m_iNumStrip; i++) {
+        tGridMeshStrip* strip = &mStripTable[back][i];
+        int n = m_iWidth;
         int rowStart = i * n;
         int nextRowStart = rowStart + n;
         int k = 0;
         int j = 0;
-        if (j < self->cols) {
+        if (j < m_iWidth) {
             t3Vector* nextPos = &pos[nextRowStart];
             t3Vector* curPos = &pos[rowStart];
             tARGB* nextCol = (tARGB*)((nextRowStart << 4) + (int)col);  // PORT: pointer in int
             tARGB* curCol = (tARGB*)((rowStart << 4) + (int)col);  // PORT: pointer in int
             do {
-                ((cPS2GridMesh*)self)->storeColour(strip->col, k, ((float*)&curCol->A));
-                ((cPS2GridMesh*)self)->storePosition(strip->pos, k, (t3Vector*)curPos);
-                ((cPS2GridMesh*)self)->storeColour(strip->col, k + 1, ((float*)&nextCol->A));
-                ((cPS2GridMesh*)self)->storePosition(strip->pos, k + 1, (t3Vector*)nextPos);
+                this->storeColour(strip->mColours, k, ((float*)&curCol->A));
+                this->storePosition(strip->mPositions, k, (t3Vector*)curPos);
+                this->storeColour(strip->mColours, k + 1, ((float*)&nextCol->A));
+                this->storePosition(strip->mPositions, k + 1, (t3Vector*)nextPos);
                 k += 2;
                 curPos++;
                 curCol++;
                 nextPos++;
                 nextCol++;
                 j++;
-            } while (j < self->cols);
+            } while (j < m_iWidth);
         }
     }
-    self->dirty = 1;
+    m_bUpdate = 1;
 }
 #endif
 
@@ -10248,33 +10073,6 @@ void cPS2GridMesh::Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord
 //100%
 INCLUDE_ASM("render/particle", cPS2GridMesh_Render1);
 #ifdef SKIP_ASM
-struct sPtRS_5C10 {
-    int m_bitGroups[4];             // 0x00 [O] sDrawState::m_bitGroups (the draw state's bit words); [U] word 0
-                                    //      bits 6..9 = layer, word 2 bits 0..4 = key
-    short tex;
-    short pad;
-};
-
-struct sPtEnt_5C10 {
-    sPtRS_5C10 rs;                  // 0x00
-    unsigned int buf;               // 0x14
-    unsigned int next;              // 0x18
-    short key;                      // 0x1C
-    short flag;                     // 0x1E
-    char pad_0x20[0x60];
-};
-
-struct sPtGfx_5C10 {
-    char pad_0x0[0xE84];
-    sPtRS_5C10* top;                // 0xE84
-    char pad_0xE88[0x18F0 - 0xE88];
-    cPS2DeferManager* ring;         // 0x18F0
-    char pad_0x18F4[0x5A00 - 0x18F4];
-    unsigned int bufAddr;           // 0x5A00
-    char pad_0x5A04[0x6B90 - 0x5A04];
-    int texReady;                   // 0x6B90
-};
-
 struct sMat_5C10 {
     float m[4][4];
     sMat_5C10() {}
@@ -10284,18 +10082,6 @@ struct sMat_5C10 {
     }
 } __attribute__((aligned(16)));
 
-
-struct sBez_5C10 {
-    char pad_0x0[0x194];
-    float scale;                    // 0x194
-    char pad_0x198[0x8];
-    int buf;                        // 0x1A0
-    int flip;                       // 0x1A4
-    char pad_0x1A8[0x4];
-    unsigned int tags[2];           // 0x1AC
-    char pad_0x1B4[0x1C4 - 0x1B4];
-    sPtGfx_5C10* gfx;               // 0x1C4
-};
 
 // PORT: PS2-only VU0 inline asm (scale the rows of a 4x4 matrix by a vector).
 static inline sMat_5C10 ScaleMat_5C10(const sMat_5C10& m, const t4Vector& v)
@@ -10348,40 +10134,45 @@ extern int SPRMan;
 extern "C" ulong* cPS2ScratchPad_claimBuffer(int dma, unsigned int buf, int a2, int a3);
 extern "C" unsigned int cPS2ScratchPad_flushBufferTo(int dma, ulong* p, int a2);
 extern "C" void cPS2GraphicsMan_computeMatrices(cPS2GraphicsMan* self);
-extern "C" void vif_appendObjectConstants_5C10(sPtGfx_5C10* gfx, sMat_5C10* m, sMat_5C10* hdr, t4Vector* scale, int flag, int a5, int prim, char** pp) __asm__("vif_appendObjectConstants");
+extern "C" void vif_appendObjectConstants_5C10(cPS2GraphicsMan* gfx, sMat_5C10* m, sMat_5C10* hdr, t4Vector* scale,
+                                               const t4Matrix* texMatrix, int a5, int prim, char** pp)
+    __asm__("vif_appendObjectConstants");
 
 /**
- * Draws the mesh with texture @p tex: queues a call of its current vertex buffer on the defer manager.
+ * Draws the mesh with texture @p texId: queues a call of its current vertex buffer on the defer manager.
  *
- * When the mesh was updated since the last draw (+0x1A4) it clears the flag and swaps the buffer index (+0x1A0).
- * Recomputes the matrices (cPS2GraphicsMan_computeMatrices) when mMatricesValid is 0. Sets the current draw state's (m_pCurrentDrawState)
- * bits 6-9 of word 0 to 3, clears the low 30 bits of word +0xC and sets its texture to @p tex. Opens a packet at
- * mVifCursor (cPS2ScratchPad_claimBuffer on SPRMan) and writes vif_appendObjectConstants's VU constants: *@p mat scaled by the mesh range
- * (+0x194) in x, y and z, the unscaled matrix, @p flag as the extra matrix, and flags 34 when @p flag is set else 32;
- * then a DMA call to the current buffer (+0x1AC or +0x1B0). Closes the packet (cPS2ScratchPad_flushBufferTo), adds a 0x80-byte defer
- * manager entry as lineStripPacket_close does (when fewer than 2600) and moves mVifCursor past it. Slot 8 of the grid-mesh
- * vtable cPS2GridMesh_vtbl.
+ * When the mesh was updated since the last draw (m_bUpdate) it clears the flag and swaps the buffer index
+ * (mScreenBuffer). Recomputes the matrices (cPS2GraphicsMan_computeMatrices) when mMatricesValid is 0. Sets the current
+ * draw state's (m_pCurrentDrawState) bits 6-9 of word 0 to 3, clears the low 30 bits of word +0xC and sets its texture
+ * to @p texId. Opens a packet at mVifCursor (cPS2ScratchPad_claimBuffer on SPRMan) and writes
+ * vif_appendObjectConstants's VU constants: *@p meshMatrix scaled by the mesh range (mScale) in x, y and z, the
+ * unscaled matrix, @p texMatrix as the extra matrix, and flags 34 when @p texMatrix is set else 32; then a DMA call to
+ * the current buffer (mPacketBuffer[mScreenBuffer]). Closes the packet (cPS2ScratchPad_flushBufferTo), adds a 0x80-byte
+ * defer manager entry as lineStripPacket_close does (when fewer than 2600) and moves mVifCursor past it. Slot 8 of the
+ * grid-mesh vtable cPS2GridMesh_vtbl.
  *
- * @param mat  the object matrix
- * @param tex  the texture id
- * @param flag  a texture matrix (sent to the VU), or 0
+ * @param meshMatrix  the object matrix
+ * @param texId  the texture id
+ * @param texMatrix  a texture matrix (sent to the VU), or 0
  */
 // PORT: uncached (0x30000000) pointers held in int; 64-bit GS words are `ulong`.
-extern "C" void cPS2GridMesh_Render1(sBez_5C10* self, sMat_5C10* mat, int tex, int flag)
+void cPS2GridMesh::Render(const t4Matrix* meshMatrix, int texId, const t4Matrix* texMatrix)
 {
-    if (self->flip) {
-        self->flip = 0;
-        self->buf = (self->buf + 1) & 1;
+    const sMat_5C10* mat = (const sMat_5C10*)meshMatrix;
+    if (m_bUpdate) {
+        m_bUpdate = 0;
+        mScreenBuffer = (mScreenBuffer + 1) & 1;
     }
-    if (self->gfx->texReady == 0) {
-        ((cPS2GraphicsMan*)self->gfx)->computeMatrices();
+    if (m_pGfxMan->mMatricesValid == 0) {
+        m_pGfxMan->computeMatrices();
     }
-    self->gfx->top->m_bitGroups[0] = (self->gfx->top->m_bitGroups[0] & ~0x3C0) | 0xC0;
-    self->gfx->top->m_bitGroups[3] &= 0xC0000000;
-    self->gfx->top->tex = tex;
-    unsigned int addr = self->gfx->bufAddr;
+    m_pGfxMan->m_pCurrentDrawState->m_bitGroups[0] =
+        ((int)m_pGfxMan->m_pCurrentDrawState->m_bitGroups[0] & ~0x3C0) | 0xC0;
+    m_pGfxMan->m_pCurrentDrawState->m_bitGroups[3] &= 0xC0000000;
+    m_pGfxMan->m_pCurrentDrawState->m_textureState.m_texid[0] = texId;
+    unsigned int addr = m_pGfxMan->mVifCursor;
     sMat_5C10 baseMatrix = *mat;
-    float meshRange = self->scale;
+    float meshRange = mScale;
     t4Vector sc;
     sc.x = meshRange;
     sc.y = meshRange;
@@ -10389,26 +10180,27 @@ extern "C" void cPS2GridMesh_Render1(sBez_5C10* self, sMat_5C10* mat, int tex, i
     sc.w = 1.0f;
     sMat_5C10 scaledMatrix = ScaleMat_5C10(*mat, sc);
     char* packetCursor = (char*)cPS2ScratchPad_claimBuffer(SPRMan, addr, -1, 0);
-    vif_appendObjectConstants_5C10(self->gfx, &scaledMatrix, &baseMatrix, &sc, flag, 0, flag ? 34 : 0x20, &packetCursor);
-    *(ulong*)packetCursor = ((ulong)self->tags[self->buf] << 32) | 0x50000000;
+    vif_appendObjectConstants_5C10(m_pGfxMan, &scaledMatrix, &baseMatrix, &sc, texMatrix, 0, texMatrix ? 34 : 0x20,
+                                   &packetCursor);
+    *(ulong*)packetCursor = ((ulong)(unsigned int)mPacketBuffer[mScreenBuffer] << 32) | 0x50000000;
     *(ulong*)(packetCursor + 8) = 0;
     packetCursor += 0x10;
     addr = cPS2ScratchPad_flushBufferTo(SPRMan, (ulong*)packetCursor, 4);
-    cPS2DeferManager* ring = self->gfx->ring;
-    sPtRS_5C10* rs = self->gfx->top;
-    unsigned int cur = self->gfx->bufAddr;
+    cPS2DeferManager* ring = m_pGfxMan->mpDeferMan;
+    sDrawState* rs = m_pGfxMan->m_pCurrentDrawState;
+    unsigned int cur = m_pGfxMan->mVifCursor;
     if (ring->mNumSubmitDMA < 2600) {
-        rs->m_bitGroups[2] = (rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
+        rs->m_bitGroups[2] = ((int)rs->m_bitGroups[2] & ~0x1F) | (ring->mActivePortIndex & 0x1F);
         int key = ring->mActiveViewIndex;
-        sPtEnt_5C10* deferEntry = (sPtEnt_5C10*)((ring->mNumSubmitDMA++ << 7)
+        tDeferSubmit* deferEntry = (tDeferSubmit*)((ring->mNumSubmitDMA++ << 7)
             + ((unsigned int)ring->mSubmits | 0x30000000));
-        deferEntry->rs = *rs;
-        deferEntry->buf = cur;
-        deferEntry->next = addr;
-        deferEntry->key = key;
-        deferEntry->flag = 0;
+        deferEntry->mDrawState = *rs;
+        deferEntry->mPacket = cur;
+        deferEntry->mTail = addr;
+        deferEntry->mViewIndex = key;
+        deferEntry->mContinuation = 0;
     }
-    self->gfx->bufAddr = addr + 0x10;
+    m_pGfxMan->mVifCursor = addr + 0x10;
 }
 #endif
 

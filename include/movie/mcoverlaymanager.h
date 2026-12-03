@@ -352,7 +352,8 @@ struct cMCOverlayManager {
     void GetDeviceTotalString(int idx, unsigned short* dst) __asm__("cMCOverlayManager_GetDeviceTotalString");
     void GetDeviceFreeString(int i, void* out) __asm__("cMCOverlayManager_GetDeviceFreeString");
     int GetFreeSpace(int device) __asm__("cMCOverlayManager_GetFreeSpace");
-    void getProductCode() __asm__("cMCOverlayManager_getProductCode");
+    // Not a method on the object: it writes the product code into a caller's buffer (the callers pass a size too).
+    static void getProductCode(char* buffer, int size) __asm__("cMCOverlayManager_getProductCode");
     int getMaxDevicesSupported() __asm__("cMCOverlayManager_getMaxDevicesSupported");
     int updateDeviceStateMonitor() __asm__("cMCOverlayManager_updateDeviceStateMonitor");
     void getFileName(int mode, void* buf) __asm__("cMCOverlayManager_getFileName");

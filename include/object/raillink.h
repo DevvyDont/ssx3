@@ -27,6 +27,8 @@ struct cRailLink {
     virtual ~cRailLink();                                       // 1  ([R] cRailLink_vtbl; types [O])
     virtual void writeToReplayFrame(cBxReplayFrame* data) __asm__("cRailLink_writeToReplayFrame__FPv");      // 2
     void add(cRailLink* node) __asm__("cRailLink_add");
+    void append(cRailLink* other) __asm__("cRailLink_append");
+    void unlink() __asm__("cRailLink_unlink");
 };
 
 CHECK_OFFSET(cRailLink, Next, 0x00);

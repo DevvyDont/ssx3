@@ -4156,11 +4156,11 @@ extern "C" void cRailLink__cRailLink(cRailLink* self, int flags)
 }
 #else
 /**
- * Destroys a rail link: unlinks it from its list (cRailLink_unlink joins its neighbours and clears its links).
+ * Destroys a rail link: unlinks it from its list (unlink joins its neighbours and clears its links).
  */
 cRailLink::~cRailLink()
 {
-    cRailLink_unlink(this);
+    unlink();
 }
 #endif /* RETAIL_VTABLES */
 #endif

@@ -1380,40 +1380,35 @@ INCLUDE_ASM("object/splinemodifier", cRailLink_add);
  */
 void cRailLink::add(cRailLink* node)
 {
-    cRailLink* head = (cRailLink*)(*(void**)this);
-    if (((void*)head) != 0) {
-        head->Prev = (cRailLink*)((void*)node);
+    cRailLink* head = Next;
+    if (head != 0) {
+        head->Prev = node;
     }
-    node->Prev = (cRailLink*)((void*)this);
-    *(void**)node = *(void**)this;
-    *(void**)this = ((void*)node);
+    node->Prev = this;
+    node->Next = Next;
+    Next = node;
 }
 #endif
 
 //100%
 INCLUDE_ASM("object/splinemodifier", cRailLink_append);
 #ifdef SKIP_ASM
-struct sSplineLink {
-    sSplineLink* next; // 0x0
-    sSplineLink* prev; // 0x4
-};
-
 /**
- * Appends a rail link to the end of the chain another link belongs to.
+ * Appends a rail link to the end of the chain this link belongs to.
  *
- * Follows next links from @p link to the last node and attaches @p other after it, clearing other->next.
+ * Follows the Next links from this link to the last node and attaches @p other after it, clearing other->Next.
  *
- * @param link   any link in the chain
  * @param other  link to append
  */
-extern "C" void cRailLink_append(sSplineLink* link, sSplineLink* other)
+void cRailLink::append(cRailLink* other)
 {
-    while (link->next != 0) {
-        link = link->next;
+    cRailLink* link = this;
+    while (link->Next != 0) {
+        link = link->Next;
     }
-    other->next = 0;
-    other->prev = link;
-    link->next = other;
+    other->Next = 0;
+    other->Prev = link;
+    link->Next = other;
 }
 #endif
 
@@ -1421,23 +1416,21 @@ extern "C" void cRailLink_append(sSplineLink* link, sSplineLink* other)
 INCLUDE_ASM("object/splinemodifier", cRailLink_unlink);
 #ifdef SKIP_ASM
 /**
- * Removes a link from its rail list.
+ * Removes this link from its rail list.
  *
- * Points the next link's prev at this link's prev and the previous link's next at this link's next (each only when
+ * Points the next link's Prev at this link's Prev and the previous link's Next at this link's Next (each only when
  * present), then clears both of this link's pointers. The twin of cEffectLink_unlink for effect links.
- *
- * @param link  the link to remove
  */
-extern "C" void cRailLink_unlink(sSplineLink* link)
+void cRailLink::unlink()
 {
-    if (link->next != 0) {
-        link->next->prev = link->prev;
+    if (Next != 0) {
+        Next->Prev = Prev;
     }
-    if (link->prev != 0) {
-        link->prev->next = link->next;
+    if (Prev != 0) {
+        Prev->Next = Next;
     }
-    link->next = 0;
-    link->prev = 0;
+    Next = 0;
+    Prev = 0;
 }
 #endif
 
@@ -2008,6 +2001,10 @@ struct sSmRef_BD70 {
 };
 
 #if RETAIL_VTABLES
+// cRailLink::unlink under its C name, for the hand-written destructor below.
+struct sSplineLink;
+extern "C" void cRailLink_unlink(sSplineLink* link);
+
 /**
  * Destroys a rail modifier: takes its rail-space node out of the Nash octree, re-inserts the spline's segments and
  * unlinks the rail.
