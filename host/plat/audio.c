@@ -16,17 +16,21 @@
 //   null, WAV, SDL3).
 // - The SPU2 voices (render kind 8: the FE's menu sounds) play on a software SPU2 (spu2.c) at its own 48 kHz, from
 //   the RAM image the banks were downloaded into, driven as SNDDRV.IRX's SNDIOP_updatevoices drives them (RunVoices).
-//   Its reverb takes libsd's presets, read at start from LIBSD.IRX on the user's disc (LoadReverbPresets). The output
-//   is 48 kHz like the PS2's: the EE mixer's PCM (36 kHz) is resampled up to it (Upsample), as the IOP does.
-//   TODO(plat/audio): the IOP-CPU voices (render kind 0x100; reported ended at once); DTS output (spdif mode 2) is
-//   not supported.
+//   Its reverb takes libsd's presets, read at start from LIBSD.IRX on the user's disc (LoadReverbPresets).
+// - The IOP-CPU voices (render kind 0x100: the board's sounds on surfaces above 3) play on iopcpu.c, SNDDRV.IRX's
+//   software mixer, at 24 kHz, driven as its SNDIOP_updateiopvoices drives them (RunIopVoices).
+// - The output is 48 kHz like the PS2's: the EE mixer's PCM (36 kHz) and the IOP-CPU mix (24 kHz) are resampled up
+//   to it (Upsample), as the IOP does. TODO(plat/audio): DTS output (spdif mode 2) is not supported; the IOP-CPU
+//   voices' effect (RPC 2) is not modelled (SSX 3 sends none).
 // SNDPLATFORM_download / _downloadcomplete copy bank data at once: kind 8 into an SPU2 RAM image (gSpuRam), kind
-// 0x100 into the IOP heap block (host memory).
+// 0x100 into IOP RAM (plat/iop's image: the address is an IOP heap address).
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _FILE_OFFSET_BITS 64        // the disc image passes 2 GB (LoadReverbPresets reads it)
 #include "audioout.h"
 #include "hostlog.h"
+#include "iop.h"
+#include "iopcpu.h"
 #include "spu2.h"
 
 // The game's declarations (sndgs, MIXCONFIG), seen as the game's host units see them (host_compile.py: -DSKIP_ASM
@@ -226,7 +230,7 @@ static long long gFirstSound = -1;      // the first buffer that was not silent
 static int gOutFrames;                  // frames per buffer at the output rate (SPU2_RATE)
 static short gOut[MAX_FRAMES * 2];      // interleaved stereo for the sink
 static int gAcc[MAX_FRAMES * 2];        // the mix: the EE mixer's PCM (upsampled) plus the SPU2 voices
-static int gSoloScratch[MAX_FRAMES * 2];    // where the voices go when SSX3_AUDIO_SOLO=ee leaves them out
+static int gSoloScratch[MAX_FRAMES * 2];    // where an engine SSX3_AUDIO_SOLO leaves out renders to
 static int gSpu2 = -1;                  // the SPU2 voice engine is on (SSX3_SPU2=0: null; -1: not read yet)
 static int gVoiceKey[SPU2_VOICES];      // the key each SPU2 voice was last keyed with (the driver's shadow)
 static short gVoicePitch[SPU2_VOICES];  // the pitch and gain bytes last written (the driver's shadows)
@@ -240,12 +244,27 @@ static int gReverbMode;                 // the mode the reverb runs (the driver'
 static int gReverbChanging;             // a new mode waits for the return volume to reach 0
 static int gEvolNow[2];                 // the return volume now (ramped toward the block's levels)
 static int gForceReverb = -2;           // SSX3_AUDIO_REVERB=mode: every voice wet, that mode (-1: off; -2: not read)
-static float gRsKernel[RS_PHASES][RS_TAPS];         // the upsampler's windowed-sinc taps per phase
-static int gRsL, gRsM;                  // output / input rate ratio, reduced (36 kHz: 4 / 3; 48 kHz: 1 / 1)
-static float gRsHist[2][RS_TAPS + MAX_FRAMES];      // the input's last RS_TAPS samples, then this buffer's
+/** A polyphase upsampler to SPU2_RATE (UpsampleInit): the EE mixer's PCM, and the IOP-CPU voices' 24 kHz mix. */
+typedef struct Upsampler {
+    float kernel[RS_PHASES][RS_TAPS];   // the windowed-sinc taps per phase
+    int l, m;                           // output / input rate ratio, reduced (36 kHz: 4 / 3; 24 kHz: 2 / 1)
+    float hist[2][RS_TAPS + MAX_FRAMES];    // the input's last RS_TAPS samples, then this buffer's
+} Upsampler;
+static Upsampler gUpEe, gUpIop;         // the EE mixer's PCM; the IOP-CPU mix
+static int gIopFrames;                  // the IOP-CPU mix's frames per buffer (256 at 24 kHz)
+static int gIopMix[MAX_FRAMES * 2];     // the IOP-CPU voices at 24 kHz, interleaved left / right
+static short gIopPcm[2][MAX_FRAMES];    // ... clamped and planar for the upsampler (left, right)
+static int gIopKey[IOPCPU_VOICES];      // the key each IOP-CPU voice was last keyed with (the driver's shadow)
+static short gIopPitch[IOPCPU_VOICES];  // the pitch, gain and send bytes last seen (the driver's shadows)
+static signed char gIopVol[IOPCPU_VOICES][IOPCPU_CHANNELS];
+static signed char gIopSend[IOPCPU_VOICES];
+static int gIopActive[IOPCPU_VOICES];   // keyed and not seen ended (SNDDRV.IRX's per-voice flag)
+static int gIopQuality = -1;            // the resample quality last set
+static unsigned long long gIopOnAt[IOPCPU_VOICES];  // the buffer it was keyed in (the log)
+static int gIopSendLogged;              // an effect send was logged once
 static unsigned int gReplyAddr[SPU2_VOICES];        // the address last replied (the log)
 static unsigned long long gVoiceOnAt[SPU2_VOICES];  // the buffer it was keyed in (the log)
-static int gSolo = -1;                  // SSX3_AUDIO_SOLO: 1 only the EE mixer, 2 only the SPU2 voices (0: both)
+static int gSolo = -1;                  // SSX3_AUDIO_SOLO: 1 only the EE mixer, 2 the SPU2 voices, 3 the IOP-CPU ones
 static int gLogVoices = -1;             // SSX3_AUDIO_LOG=1: log each voice start (-1: not read yet)
 static int gPrevSpuKey[48], gPrevIopKey[16];
 static char gPrevMixStatus[64];
@@ -568,8 +587,7 @@ static int SpuVolume(signed char b)
  * - a cleared key keys the voice off.
  * Then the voices render into @p acc, and the reply echoes each key with its voice's address: the key's address on
  * the tick it was keyed, else 0 once the voice reads the safe loop (it has ended), else where it reads.
- * Without the engine (SSX3_SPU2=0) every keyed voice is reported ended at once. The IOP-CPU voices (render kind 0x100)
- * have no engine yet: reported ended at once (position -1).
+ * Without the engine (SSX3_SPU2=0) every keyed voice is reported ended at once.
  */
 static void RunVoices(const struct VoiceBlock* vb, int* acc, int frames)
 {
@@ -645,17 +663,112 @@ static void RunVoices(const struct VoiceBlock* vb, int* acc, int frames)
         SNDDRV_state.replyIn.spu[i].key = key;
         SNDDRV_state.replyIn.spu[i].addr = (int)addr;
     }
-    for (i = 0; i < 16; i++) {
-        SNDDRV_state.replyIn.iop[i].key = vb->iop[i].key;
-        SNDDRV_state.replyIn.iop[i].pos = vb->iop[i].key ? -1 : 0;
+}
+
+/**
+ * The IOP-CPU sample at IOP address @p addr (its 16-byte header, then the data), or NULL when the header or the data
+ * it describes is not inside IOP RAM.
+ */
+static const unsigned char* IopSample(unsigned int addr)
+{
+    const unsigned char* h = IopRamPtr(addr, 16);
+    int frames = h ? *(const int*)(h + 12) : 0;
+    unsigned int bytes = !h ? 0 : h[1] == 8 ? 2u * frames : h[1] == 9 ? (unsigned int)frames : (frames + 27u) / 28 * 15;
+
+    if (!h || frames < 0 || !IopRamPtr(addr, 16 + bytes))
+        return NULL;
+    return h;
+}
+
+/**
+ * SNDDRV.IRX's part for the IOP-CPU voices, once per buffer, as its SNDIOP_updateiopvoices does it, then their mix:
+ * - a new resample quality (the block's +0x13) is set; each voice's key is echoed in the reply;
+ * - a changed pitch is set, and changed gain bytes set every channel's gain (b * 258, or b << 8 when negative), on a
+ *   voice that plays;
+ * - a new key stops the voice if it plays, then starts it on the sample at the key's IOP address (MIX_playinit,
+ *   MIX_setpitch, the gains, MIX_play) with its position 0. A cleared key stops the voice: position -1;
+ * - a voice that plays reports its position (MIX_getframe).
+ * Then the voices render at 24 kHz into @p mix (@p frames frames, interleaved left / right). A voice whose one-shot
+ * sample ran out frees itself as SNDIOP_mixvoicefree does: position -1.
+ */
+static void RunIopVoices(const struct VoiceBlock* vb, int* mix, int frames)
+{
+    const struct SNDSYSSET* set = &sndgs.sso.set;
+    int channels = set->outputchannels + set->outputlfe, i, c;
+
+    if (vb->iopResampleQuality != gIopQuality) {
+        gIopQuality = vb->iopResampleQuality;
+        IopCpuSetQuality(gIopQuality);
+        HostLog("audio", "IOP-CPU voices: resample quality %d (%s)", gIopQuality, gIopQuality >= 25 ? "linear" :
+                "nearest");
+    }
+    if (channels > IOPCPU_CHANNELS)
+        channels = IOPCPU_CHANNELS;
+    for (i = 0; i < set->voicesiopcpu && i < IOPCPU_VOICES; i++) {
+        const struct IopVoiceCmd* cmd = &vb->iop[i];
+        int changed = 0;
+
+        SNDDRV_state.replyIn.iop[i].key = cmd->key;
+        if (cmd->pitch != gIopPitch[i]) {
+            gIopPitch[i] = cmd->pitch;
+            if (gIopActive[i])
+                IopCpuSetPitch(i, (unsigned short)cmd->pitch);
+        }
+        for (c = 0; c < channels; c++) {
+            changed |= cmd->vol[c] != gIopVol[i][c];
+            gIopVol[i][c] = cmd->vol[c];
+        }
+        if (changed && gIopActive[i])
+            for (c = 0; c < channels; c++)
+                IopCpuSetGain(i, c, SpuVolume(gIopVol[i][c]));
+        if (cmd->fxsend[0] != gIopSend[i]) {
+            gIopSend[i] = cmd->fxsend[0];
+            if (gIopSend[i] && !gIopSendLogged++)
+                HostLog("audio", "IOP-CPU voice %d: effect send %d: no IOP effect (RPC 2) here, dry only", i,
+                        gIopSend[i]);
+        }
+        if (cmd->key != gIopKey[i]) {
+            gIopKey[i] = cmd->key;
+            if (gIopActive[i])
+                IopCpuStop(i);
+            gIopActive[i] = 0;
+            if ((unsigned int)cmd->key & 0x7FFFFF) {
+                const unsigned char* sample = IopSample((unsigned int)cmd->key & 0x7FFFFF);
+                for (c = 0; c < channels; c++)
+                    IopCpuSetGain(i, c, SpuVolume(gIopVol[i][c]));
+                IopCpuSetPitch(i, (unsigned short)cmd->pitch);
+                gIopActive[i] = sample && IopCpuKeyOn(i, sample);
+                gIopOnAt[i] = gSent;
+                if (gLogVoices > 0 && gIopActive[i])
+                    HostLog("audio", "%7.2f s IOP-CPU voice %d: sample at IOP 0x%06x: format %d, %d frames, sustain "
+                            "%d..%d", (double)gSent * gOutFrames / SPU2_RATE, i, (unsigned int)cmd->key & 0x7FFFFF,
+                            sample[1], *(const int*)(sample + 12), *(const int*)(sample + 4),
+                            *(const int*)(sample + 8));
+                SNDDRV_state.replyIn.iop[i].pos = 0;
+            } else {
+                SNDDRV_state.replyIn.iop[i].pos = -1;
+            }
+        }
+        if (gIopActive[i])
+            SNDDRV_state.replyIn.iop[i].pos = IopCpuPosition(i) > 0 ? IopCpuPosition(i) : 0;
+    }
+    IopCpuRender(mix, frames);
+    for (i = 0; i < set->voicesiopcpu && i < IOPCPU_VOICES; i++) {
+        if (gIopActive[i] && IopCpuPosition(i) < 0) {
+            gIopActive[i] = 0;
+            SNDDRV_state.replyIn.iop[i].pos = -1;
+            if (gLogVoices > 0)
+                HostLog("audio", "%7.2f s IOP-CPU voice %d: ended after %llu buffers",
+                        (double)gSent * gOutFrames / SPU2_RATE, i, gSent - gIopOnAt[i] + 1);
+        }
     }
 }
 
 /**
- * Sets up the EE PCM's upsampler from @p rate (24 / 36 / 48 kHz) to SPU2_RATE: a polyphase windowed sinc (Blackman,
- * RS_TAPS taps per phase, cut off at 0.45 of the input rate), one phase per output position between input samples.
+ * Sets up @p u from @p rate (24 / 36 / 48 kHz) to SPU2_RATE: a polyphase windowed sinc (Blackman, RS_TAPS taps per
+ * phase, cut off at 0.45 of the input rate), one phase per output position between input samples.
  */
-static void UpsampleInit(int rate)
+static void UpsampleInit(Upsampler* u, int rate)
 {
     int a = SPU2_RATE, b = rate, p, k;
 
@@ -664,45 +777,46 @@ static void UpsampleInit(int rate)
         a = b;
         b = t;
     }
-    gRsL = SPU2_RATE / a;
-    gRsM = rate / a;
-    if (gRsL > RS_PHASES)
+    u->l = SPU2_RATE / a;
+    u->m = rate / a;
+    if (u->l > RS_PHASES)
         HostFatal("audio", "output rate %d: the upsampler takes 24 / 36 / 48 kHz", rate);
-    for (p = 0; p < gRsL; p++) {
+    for (p = 0; p < u->l; p++) {
         double sum = 0;
         for (k = 0; k < RS_TAPS; k++) {
-            double d = k + 1 - RS_TAPS / 2 - (double)p / gRsL, x = 0.9 * d, h = d / (RS_TAPS / 2);
+            double d = k + 1 - RS_TAPS / 2 - (double)p / u->l, x = 0.9 * d, h = d / (RS_TAPS / 2);
             double w = fabs(h) < 1 ? 0.42 + 0.5 * cos(PI * h) + 0.08 * cos(2 * PI * h) : 0;
-            gRsKernel[p][k] = (float)((x == 0 ? 1 : sin(PI * x) / (PI * x)) * w);
-            sum += gRsKernel[p][k];
+            u->kernel[p][k] = (float)((x == 0 ? 1 : sin(PI * x) / (PI * x)) * w);
+            sum += u->kernel[p][k];
         }
         for (k = 0; k < RS_TAPS; k++)
-            gRsKernel[p][k] = (float)(gRsKernel[p][k] / sum);
+            u->kernel[p][k] = (float)(u->kernel[p][k] / sum);
     }
-    memset(gRsHist, 0, sizeof gRsHist);
+    memset(u->hist, 0, sizeof u->hist);
 }
 
 /**
- * The EE mixer's PCM (@p l / @p r, @p frames frames at the game's rate) up to SPU2_RATE into @p acc (gOutFrames
- * frames), as the IOP resamples it for the SPU2; it lags by RS_TAPS / 2 input samples.
+ * Upsamples @p l / @p r (@p frames frames at @p u's input rate) to SPU2_RATE and adds the result into @p acc
+ * (gOutFrames frames, interleaved), as the IOP resamples the EE's PCM and its own mix for the SPU2; it lags by
+ * RS_TAPS / 2 input samples.
  */
-static void Upsample(const short* l, const short* r, int frames, int* acc)
+static void Upsample(Upsampler* u, const short* l, const short* r, int frames, int* acc)
 {
     int c, n, k;
 
     for (c = 0; c < 2; c++) {
-        float* h = gRsHist[c];
+        float* h = u->hist[c];
         const short* in = c ? r : l;
         for (n = 0; n < frames; n++)
             h[RS_TAPS + n] = in[n];
         for (n = 0; n < gOutFrames; n++) {
-            int base = n * gRsM / gRsL, p = n * gRsM % gRsL;
-            const float* w = gRsKernel[p];
+            int base = n * u->m / u->l, p = n * u->m % u->l;
+            const float* w = u->kernel[p];
             const float* x = &h[base + 1];
             float s = 0;
             for (k = 0; k < RS_TAPS; k++)
                 s += w[k] * x[k];
-            acc[2 * n + c] = (int)lrintf(s);
+            acc[2 * n + c] += (int)lrintf(s);
         }
         memmove(h, h + frames, RS_TAPS * sizeof *h);
     }
@@ -762,14 +876,20 @@ static void IopReceive(void)
     LogVoiceStarts(SNDDRV_state.voiceBlock);
     if (gSolo < 0) {
         const char* solo = getenv("SSX3_AUDIO_SOLO");
-        gSolo = !solo ? 0 : !strcmp(solo, "ee") ? 1 : !strcmp(solo, "spu2") ? 2 : 0;
+        gSolo = !solo ? 0 : !strcmp(solo, "ee") ? 1 : !strcmp(solo, "spu2") ? 2 : !strcmp(solo, "iop") ? 3 : 0;
     }
-    Upsample(l, r, SNDDRV_state.frameLength, gAcc);
-    if (gSolo == 2)
-        memset(gAcc, 0, sizeof gAcc);
-    if (gSolo == 1)
-        memset(gSoloScratch, 0, sizeof gSoloScratch);
-    RunVoices(SNDDRV_state.voiceBlock, gSolo == 1 ? gSoloScratch : gAcc, frames);
+    memset(gAcc, 0, sizeof gAcc);
+    memset(gSoloScratch, 0, sizeof gSoloScratch);
+    Upsample(&gUpEe, l, r, SNDDRV_state.frameLength, gSolo && gSolo != 1 ? gSoloScratch : gAcc);
+    memset(gIopMix, 0, sizeof gIopMix);
+    RunIopVoices(SNDDRV_state.voiceBlock, gIopMix, gIopFrames);
+    for (i = 0; i < gIopFrames; i++) {
+        gIopPcm[0][i] = (short)(gIopMix[2 * i] > 32767 ? 32767 : gIopMix[2 * i] < -32768 ? -32768 : gIopMix[2 * i]);
+        gIopPcm[1][i] = (short)(gIopMix[2 * i + 1] > 32767 ? 32767 : gIopMix[2 * i + 1] < -32768 ? -32768
+                                : gIopMix[2 * i + 1]);
+    }
+    Upsample(&gUpIop, gIopPcm[0], gIopPcm[1], gIopFrames, gSolo && gSolo != 3 ? gSoloScratch : gAcc);
+    RunVoices(SNDDRV_state.voiceBlock, gSolo && gSolo != 2 ? gSoloScratch : gAcc, frames);
     for (i = 0; i < 2 * frames; i++) {
         int v = gAcc[i] > 32767 ? 32767 : gAcc[i] < -32768 ? -32768 : gAcc[i];
         gOut[i] = (short)v;
@@ -792,14 +912,15 @@ static void IopReceive(void)
 }
 
 /**
- * sceSifSetDma(descriptors, count): an EE-to-IOP SIF DMA. The only transfer the host's IOP takes is the sound driver's
- * per-tick command buffer (SNDDRV_thread); it is "received" at once and returns a transfer id. Any other transfer has
- * no IOP behind it yet and stops the run with its name (the stub's behaviour).
+ * plat/iop's sceSifSetDma hands every transfer here first. The sound driver's per-tick command buffer (SNDDRV_thread's
+ * descriptor D_0050C800) is "received" at once by the stand-in IOP (IopReceive): 1. Any other transfer: 0.
  */
-unsigned int sceSifSetDma(void* descriptors, int count)
+int AudioSifDma(const void* descriptors)
 {
-    if (descriptors != (void*)D_0050C800 || !SNDDRV_state.started)
-        HostFatal("iop", "sceSifSetDma(%p, %d): no IOP module takes this transfer", descriptors, count);
+    if (descriptors != (const void*)D_0050C800)
+        return 0;
+    if (!SNDDRV_state.started)
+        HostFatal("audio", "the sound driver's SIF DMA before SNDPLATFORM_init");
     IopReceive();
     return 1;
 }
@@ -807,13 +928,13 @@ unsigned int sceSifSetDma(void* descriptors, int count)
 /**
  * SNDDRV_callIopRpc(function, data, size): a SIF RPC call to SNDDRV.IRX. Function 0 (start, the init's 20-byte
  * parameters) and 1 (stop) belong to the real init / restore, which the host replaces; function 2 carries the IOP-CPU
- * voices' effect (SNDDRV_setupIopEffect: "FX" off, or a custom effect's data), which has no engine yet, so the call
- * is logged and dropped instead of reaching the SIF RPC stub.
+ * voices' effect (SNDDRV_setupIopEffect: "FX" off, or a custom effect's data), which is not modelled (SSX 3 never
+ * calls it in the FE or a race), so the call is logged and dropped instead of reaching the SIF RPC stub.
  */
 void SNDDRV_callIopRpc(int rpcFunction, void* sendData, int sendSize)
 {
     (void)sendData;
-    HostLog("audio", "SNDDRV_callIopRpc(%d, %d bytes): no IOP effect engine yet; dropped", rpcFunction, sendSize);
+    HostLog("audio", "SNDDRV_callIopRpc(%d, %d bytes): no IOP effect engine; dropped", rpcFunction, sendSize);
 }
 
 /**
@@ -837,15 +958,17 @@ int SNDPLATFORM_init(void)
     SNDDRV_state.scratchSave = 0;
     SNDSYS_entercritical();
     SNDDRV_state.segments = SNDMEMI_alloc(set->maxbanks * 4);
+    if (set->outputspdifmode & 2) {     // cPS2SoundManager::SetMode(3): DTS, 4 channels, 24 SPU2 voices
+        HostLog("audio", "SNDPLATFORM_init: DTS output (spdif mode %d, %d channels) is not supported: PCM stereo "
+                "instead", set->outputspdifmode, set->outputchannels + set->outputlfe);
+        set->outputspdifmode = 1;
+        set->outputchannels = 2;
+        set->outputlfe = 0;
+    }
     SNDDRV_state.frameLength = rate == 24000 ? 0x100 : rate == 36000 ? 0x180 : 0x200;
     SNDDRV_buildIopCommandBuffer();     // the real init passes the output rate, which the builder reads from sndgs
     UseCachedCommandBuffer();
     SNDDRV_state.voiceBlock->dryMask = 0xFFFFFFFFFFFFull;
-    if (set->outputspdifmode & 2) {
-        HostLog("audio", "SNDPLATFORM_init: DTS output (spdif mode %d) is not supported: PCM stereo instead",
-                set->outputspdifmode);
-        set->outputspdifmode = 1;
-    }
     SNDDRV_setSpuReverbLevels(0, 8);
     SNDDRV_state.voiceBlock->iopResampleQuality = set->iopcpuresamplequality;
     SNDDRV_state.low = SPU_FIRST_UNIT;
@@ -897,7 +1020,9 @@ int SNDPLATFORM_init(void)
     SNDI_setDefaultSpeakerLayouts();
 
     gOutFrames = SNDDRV_state.frameLength * SPU2_RATE / rate;  // 512: a buffer is 512 SPU2 samples at any rate
-    UpsampleInit(rate);
+    UpsampleInit(&gUpEe, rate);
+    gIopFrames = SNDDRV_state.frameLength * IOPCPU_RATE / rate;    // 256: the IOP mixes 24 kHz for the same span
+    UpsampleInit(&gUpIop, IOPCPU_RATE);
     AudioOutOpen(SPU2_RATE, 2);
     gBufferNs = 1000000000ull * (uint64_t)SNDDRV_state.frameLength / (uint64_t)rate;
     gClock0 = NowNs();
@@ -906,7 +1031,7 @@ int SNDPLATFORM_init(void)
     gTickOn = 1;
     SetAlarm(1, TickAlarm, NULL);
     HostLog("audio", "SNDPLATFORM_init: %d Hz (output %d Hz), %d frames per buffer, %d output channels, voices %d EE "
-            "mixer / %d IOP-CPU (null) / %d SPU2, fast RAM save %d, update tick %s", rate, SPU2_RATE,
+            "mixer / %d IOP-CPU / %d SPU2, fast RAM save %d, update tick %s", rate, SPU2_RATE,
             SNDDRV_state.frameLength, set->outputchannels + set->outputlfe, set->voicesmaincpu, set->voicesiopcpu,
             set->voicesspu, SNDDRV_state.scratchSave, SNDDRV_state.vblankHandler >= 0 ? "vblank" : "per buffer");
     return 0;
@@ -947,7 +1072,7 @@ int SNDPLATFORM_restore(void)
 /**
  * SNDPLATFORM_download: uploads sample data to sound memory; returns the transfer's handle. The real one queues it
  * for the driver thread (SNDDRV_queueUpload); here the copy is done at once: kind 8 into the SPU2 RAM image (the
- * destination is an SPU2 address), kind 0x100 into the IOP heap block (host memory, the destination is a pointer).
+ * destination is an SPU2 address), kind 0x100 into IOP RAM (an IOP heap address, plat/iop's image).
  */
 int SNDPLATFORM_download(int playLoc, int srcAddr, int dstAddr, int byteCount)
 {
@@ -959,7 +1084,13 @@ int SNDPLATFORM_download(int playLoc, int srcAddr, int dstAddr, int byteCount)
         }
         memcpy(gSpuRam + dstAddr, (const void*)srcAddr, (size_t)byteCount);
     } else {
-        memcpy((void*)dstAddr, (const void*)srcAddr, (size_t)byteCount);
+        void* dst = byteCount >= 0 ? IopRamPtr((unsigned int)dstAddr, (unsigned int)byteCount) : NULL;
+        if (!dst) {
+            HostLog("audio", "SNDPLATFORM_download: IOP range 0x%x + 0x%x is outside its RAM; dropped",
+                    dstAddr, byteCount);
+            return 1;
+        }
+        memcpy(dst, (const void*)srcAddr, (size_t)byteCount);
     }
     return 1;
 }
