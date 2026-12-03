@@ -1455,10 +1455,10 @@ cWorldSound::~cWorldSound()
 //100%
 INCLUDE_ASM("sound/icepick/worldtriggermanager", cWorldSound_InitWorldAudioFile);
 #ifdef SKIP_ASM
-extern "C" void func_002B6B50(void*);
+extern "C" void func_002B6B50(void* self, int icePickData);
 
 /**
- * Registers a loaded world audio file: calls func_002B6B50 when a1 is set; returns 1.
+ * Registers a loaded world audio file: passes it to func_002B6B50 when @p icePickData is set; returns 1.
  *
  * The world view calls it with the file data and its resource id when a world audio file loads.
  *
@@ -1468,7 +1468,7 @@ extern "C" void func_002B6B50(void*);
 int cWorldSound::InitWorldAudioFile(int icePickData)
 {
     if (icePickData != 0) {
-        func_002B6B50(this);
+        func_002B6B50(this, icePickData);
     }
     return 1;
 }

@@ -7236,7 +7236,7 @@ cScreenTint::~cScreenTint()
 }
 #endif
 
-extern "C" void* __sti__all_in_one_render_cpp(int, int);
+extern "C" void __sti__all_in_one_render_cpp(int, int);
 
 //100%
 INCLUDE_ASM("render/font", cScreenTint_Enable);
@@ -8152,16 +8152,14 @@ INCLUDE_ASM("render/font", func_003970F8__FPv);
  * Runs the render unit's static initialisers: __sti__all_in_one_render_cpp(1, 0xffff).
  *
  * Listed in the global constructor table __CTOR_LIST__ (count 0x27, then one function per unit); @p self is ignored.
- *
- * @return whatever __sti__all_in_one_render_cpp returns
  */
-void* func_003970F8(void* self)
+void func_003970F8(void* self)
 {
-    return __sti__all_in_one_render_cpp(1, 0xffff);
+    __sti__all_in_one_render_cpp(1, 0xffff);
 }
 #endif
 
-extern "C" void* __sti__all_in_one_render_cpp(int, int);
+extern "C" void __sti__all_in_one_render_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("render/font", func_00397118__FPv);
@@ -8170,12 +8168,10 @@ INCLUDE_ASM("render/font", func_00397118__FPv);
  * Runs the render unit's static destructors: __sti__all_in_one_render_cpp(0, 0xffff).
  *
  * Listed in the global destructor table that starts at D_0043CEE0 (count 0xD); @p self is ignored.
- *
- * @return whatever __sti__all_in_one_render_cpp returns
  */
-void* func_00397118(void* self)
+void func_00397118(void* self)
 {
-    return __sti__all_in_one_render_cpp(0, 0xffff);
+    __sti__all_in_one_render_cpp(0, 0xffff);
 }
 #endif
 

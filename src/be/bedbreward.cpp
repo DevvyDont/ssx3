@@ -1974,7 +1974,7 @@ void cBEPostRaceState::purgeState()
 }
 #endif
 
-extern "C" void* __sti__all_in_one_be_cpp(int, int);
+extern "C" void __sti__all_in_one_be_cpp(int, int);
 
 //100%
 INCLUDE_ASM("be/bedbreward", cBEPostRaceState_cBEPostRaceState);
@@ -1993,16 +1993,14 @@ INCLUDE_ASM("be/bedbreward", be_runStaticConstructors__FPv);
 /**
  * Runs the unit's static initializer: __sti__all_in_one_be_cpp(1, 0xFFFF) (an entry of the global constructor list
  * __CTOR_LIST__).
- *
- * @return what __sti__all_in_one_be_cpp leaves in the return register (unused)
  */
-void* be_runStaticConstructors(void* self)
+void be_runStaticConstructors(void* self)
 {
-    return __sti__all_in_one_be_cpp(1, 0xffff);
+    __sti__all_in_one_be_cpp(1, 0xffff);
 }
 #endif
 
-extern "C" void* __sti__all_in_one_be_cpp(int, int);
+extern "C" void __sti__all_in_one_be_cpp(int, int);
 
 //99.38%
 INCLUDE_ASM("be/bedbreward", be_runStaticDestructors__FPv);
@@ -2010,12 +2008,10 @@ INCLUDE_ASM("be/bedbreward", be_runStaticDestructors__FPv);
 /**
  * Runs the unit's static destructors: __sti__all_in_one_be_cpp(0, 0xFFFF) (an entry of the global destructor list
  * D_0043CEE4).
- *
- * @return what __sti__all_in_one_be_cpp leaves in the return register (unused)
  */
-void* be_runStaticDestructors(void* self)
+void be_runStaticDestructors(void* self)
 {
-    return __sti__all_in_one_be_cpp(0, 0xffff);
+    __sti__all_in_one_be_cpp(0, 0xffff);
 }
 #endif
 

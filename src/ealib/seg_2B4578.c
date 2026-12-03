@@ -18346,11 +18346,11 @@ INCLUDE_ASM("ealib/seg_2B4578", SFILTER_destroy);
  * @return 0
  */
 int SFILTER_destroy(SFILTERNODE* node) {
-    int (*temp_2)();
+    void (*temp_2)(void*);
 
-    temp_2 = (int (*)())node->restorefn;
+    temp_2 = node->restorefn;
     if (temp_2 != 0) {
-        temp_2();
+        temp_2(node);
     }
     return 0;
 }
@@ -21620,18 +21620,17 @@ int CEAXABLKDecf_operator_new(int size) {
 INCLUDE_ASM("ealib/seg_2B4578", CEAXABLKDecf_operator_delete);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int (*CODADelete_CF18[])(int) __asm__("CODADelete");
-int CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete");
+extern void (*CODADelete_CF18[])(int) __asm__("CODADelete");
+void CEAXABLKDecf_operator_delete_CF18(int) __asm__("CEAXABLKDecf_operator_delete");
 /**
  * Frees an EA-XA decoder through the decoder library's deallocator (CODADelete, set by CODASetDelete).
  *
  * Called by the EA-XA release functions.
  *
  * @param decoder  the decoder
- * @return what the deallocator returns
  */
-int CEAXABLKDecf_operator_delete_CF18(int decoder) {
-    return CODADelete_CF18[0](decoder);
+void CEAXABLKDecf_operator_delete_CF18(int decoder) {
+    CODADelete_CF18[0](decoder);
 }
 #endif
 
@@ -21824,18 +21823,17 @@ int CMTBLKDecf_operator_new_D1A8(int size) {
 INCLUDE_ASM("ealib/seg_2B4578", CMTBLKDecf_operator_delete);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern int (*CODADelete_D1D0[])(int) __asm__("CODADelete");
-int CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
+extern void (*CODADelete_D1D0[])(int) __asm__("CODADelete");
+void CMTBLKDecf_operator_delete_D1D0(int) __asm__("CMTBLKDecf_operator_delete");
 /**
  * Frees a MicroTalk decoder through the decoder library's deallocator (CODADelete).
  *
  * Called by the MicroTalk release functions.
  *
  * @param decoder  the decoder
- * @return what the deallocator returns
  */
-int CMTBLKDecf_operator_delete_D1D0(int decoder) {
-    return CODADelete_D1D0[0](decoder);
+void CMTBLKDecf_operator_delete_D1D0(int decoder) {
+    CODADelete_D1D0[0](decoder);
 }
 #endif
 

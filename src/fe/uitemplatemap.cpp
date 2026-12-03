@@ -2970,7 +2970,7 @@ void cOVState_TRANSPORT::onDestroyScreen()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("fe/uitemplatemap", cOVState_TRANSPORT_onWidgetEvent);
 #ifdef SKIP_ASM
-extern "C" int cUITemplate_MAP_onWidgetEvent(void* p);
+extern "C" int cUITemplate_MAP_onWidgetEvent(void* tmpl, void* obj, int msg);
 // PORT: returns int (value unused here); the int return type keeps the target's register choice after the call.
 extern "C" int cUIStateStack_pop_85B8(void* self, int a1) __asm__("cUIStateStack_pop");
 
@@ -2979,12 +2979,15 @@ extern "C" int cUIStateStack_pop_85B8(void* self, int a1) __asm__("cUIStateStack
  * closes the overlay.
  *
  * Then pops one state from mpEngine's state stack (cUIStateStack_pop, On Tour cUIStateStack::pop) and sets mode 7 plus the
- * pending-delete bit in mAttrState (bits 8-13 = 7, bit 7 set). As declared the template call only gets the template
- * (+0x9C); the widget and event reach it in the argument registers.
+ * pending-delete bit in mAttrState (bits 8-13 = 7, bit 7 set). The template call gets the template (+0x9C) and the
+ * widget and event, passed on.
+ *
+ * @param pWidget  the widget the event came from
+ * @param Event  the event
  */
-void cOVState_TRANSPORT::onWidgetEvent(cUIThing*, unsigned int)
+void cOVState_TRANSPORT::onWidgetEvent(cUIThing* pWidget, unsigned int Event)
 {
-    if (cUITemplate_MAP_onWidgetEvent(&mMap) == 1) {
+    if (cUITemplate_MAP_onWidgetEvent(&mMap, pWidget, Event) == 1) {
         cUIStateStack_pop_85B8(&mpEngine->mStateStack, 1);
         mAttrState = (mAttrState & ~0x3F00) | 0x780;
     }

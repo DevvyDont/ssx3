@@ -3111,9 +3111,10 @@ INCLUDE_ASM("seg/seg_1F1548", getRealTimeLights);
  * force flag). cPS2GraphicsMan_RenderModel calls it.
  *
  * @param litObject  the object being lit
+ * @return the lights (cWorldLightMan_getRealTimeLights)
  */
-extern "C" void getRealTimeLights(tInstanceRecord* litObject) {
-    SSXApp->Game->WorldLightMan->getRealTimeLights(litObject, ((int) (litObject->m_iFlags) >> 0xC) & 1);
+extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject) {
+    return SSXApp->Game->WorldLightMan->getRealTimeLights(litObject, ((int) (litObject->m_iFlags) >> 0xC) & 1);
 }
 #endif
 
