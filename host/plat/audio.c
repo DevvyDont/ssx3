@@ -14,13 +14,17 @@
 //   IopReceive takes the voice block (the SPU2 / IOP-CPU voices' key, pitch and volume), answers with the 576-byte
 //   reply the next tick reads, mixes the SPU2 voices into the PCM and sends it to the output sink (audioout.c:
 //   null, WAV, SDL3).
-// - The SPU2 voices (render kind 8: the FE's menu sounds) play on a software SPU2 (spu2.c) from the RAM image the
-//   banks were downloaded into. TODO(plat/audio): the IOP-CPU voices (render kind 0x100; reported ended at once), the
-//   SPU2 reverb (the fx mask), the SPU2's ADSR; DTS output (spdif mode 2) is not supported.
+// - The SPU2 voices (render kind 8: the FE's menu sounds) play on a software SPU2 (spu2.c) at its own 48 kHz, from
+//   the RAM image the banks were downloaded into, driven as SNDDRV.IRX's SNDIOP_updatevoices drives them (RunVoices).
+//   Its reverb takes libsd's presets, read at start from LIBSD.IRX on the user's disc (LoadReverbPresets). The output
+//   is 48 kHz like the PS2's: the EE mixer's PCM (36 kHz) is resampled up to it (Upsample), as the IOP does.
+//   TODO(plat/audio): the IOP-CPU voices (render kind 0x100; reported ended at once); DTS output (spdif mode 2) is
+//   not supported.
 // SNDPLATFORM_download / _downloadcomplete copy bank data at once: kind 8 into an SPU2 RAM image (gSpuRam), kind
 // 0x100 into the IOP heap block (host memory).
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
+#define _FILE_OFFSET_BITS 64        // the disc image passes 2 GB (LoadReverbPresets reads it)
 #include "audioout.h"
 #include "hostlog.h"
 #include "spu2.h"
@@ -35,10 +39,13 @@
 #include "ealib/sfilter.h"
 #pragma clang diagnostic pop
 
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/types.h>
 #include <time.h>
 
 void SNDDRV_buildIopCommandBuffer(void);
@@ -58,6 +65,7 @@ void SNDSYS_leavecritical(void);
 void* sceSifAllocIopHeap(unsigned int size);
 extern char D_0050C800[];           // the SIF DMA descriptor of the command buffer, SNDDRV_thread's per-tick send
 extern unsigned int D_00515D24;     // the mixer's share of the fast RAM (scratchpad), MIX_create
+extern int SNDDRV_reverbWorkSizeTable[10];  // bytes of SPU2 RAM the reverb modes take (both cores' work areas)
 
 // The EE kernel (plat/eekernel.c; Sony's eekernel.h records, the fields used here).
 typedef struct ThreadParam {
@@ -192,7 +200,15 @@ extern struct SndDrvState SNDDRV_state;
 
 #define SNDDRV_PRIORITY 6               // the real init's thread priority (above main 100, the CD reader 12)
 #define HSYNC_NS 63556ull               // an EE alarm tick (plat/eekernel.c)
-#define MAX_FRAMES 0x200                // the longest buffer (48 kHz)
+#define MAX_FRAMES 0x200                // one buffer at 48 kHz (the output rate), whatever the game's rate
+#define SAFE_LOOP 0x5000                // the driver's silent self-looping blocks, below the banks (SPU_FIRST_UNIT)
+#define SAFE_LOOP_END 0x5040            // a voice reading below this has ended (SNDIOP_updatevoices' reply)
+#define VOICE_ADSR1 0x000F              // SNDDRV.IRX's envelope for every key-on: the fastest linear attack, sustain
+#define VOICE_ADSR2 0x0005              // level 0xF held at the top, a linear release of 64 samples (1.3 ms)
+#define EVOL_STEP 2048                  // the reverb return volume's ramp per tick (SNDIOP_checkspueffect)
+#define RS_TAPS 32                      // the EE PCM upsampler's taps per phase (Upsample)
+#define RS_PHASES 4                     // its phases: 48 kHz / gcd(48 kHz, 36 kHz)
+#define PI 3.14159265358979323846
 #define LATE_NS 100000000ull            // a tick this late resynchronises the clock instead of catching up
 
 static int gThread;                     // SNDDRV_thread's id (0: none)
@@ -207,11 +223,27 @@ static unsigned long long gLow;         // requests made because the device ran 
 static unsigned long long gDry;         // alarms that found the device's queue empty: an underrun (SDL)
 static unsigned long long gSent;        // buffers received in all (the log)
 static long long gFirstSound = -1;      // the first buffer that was not silent
+static int gOutFrames;                  // frames per buffer at the output rate (SPU2_RATE)
 static short gOut[MAX_FRAMES * 2];      // interleaved stereo for the sink
-static int gAcc[MAX_FRAMES * 2];        // the mix: the EE mixer's PCM plus the SPU2 voices
+static int gAcc[MAX_FRAMES * 2];        // the mix: the EE mixer's PCM (upsampled) plus the SPU2 voices
 static int gSoloScratch[MAX_FRAMES * 2];    // where the voices go when SSX3_AUDIO_SOLO=ee leaves them out
 static int gSpu2 = -1;                  // the SPU2 voice engine is on (SSX3_SPU2=0: null; -1: not read yet)
-static int gVoiceKey[SPU2_VOICES];      // the key each SPU2 voice was last keyed with
+static int gVoiceKey[SPU2_VOICES];      // the key each SPU2 voice was last keyed with (the driver's shadow)
+static short gVoicePitch[SPU2_VOICES];  // the pitch and gain bytes last written (the driver's shadows)
+static signed char gVoiceVol[SPU2_VOICES][2];
+static uint64_t gDryMask, gWetMask;     // the dry / wet switches last written
+static int gMixSet;                     // they have been written once
+static int gReverbOk = -1;              // the presets were found on the disc (-1: not looked yet)
+static short gReverbRegs[10][SPU2_REVERB_REGS];     // libsd's preset per reverb mode, from LIBSD.IRX
+static unsigned int gReverbWords[10];   // each mode's work area in 16-bit words
+static int gReverbMode;                 // the mode the reverb runs (the driver's shadow)
+static int gReverbChanging;             // a new mode waits for the return volume to reach 0
+static int gEvolNow[2];                 // the return volume now (ramped toward the block's levels)
+static int gForceReverb = -2;           // SSX3_AUDIO_REVERB=mode: every voice wet, that mode (-1: off; -2: not read)
+static float gRsKernel[RS_PHASES][RS_TAPS];         // the upsampler's windowed-sinc taps per phase
+static int gRsL, gRsM;                  // output / input rate ratio, reduced (36 kHz: 4 / 3; 48 kHz: 1 / 1)
+static float gRsHist[2][RS_TAPS + MAX_FRAMES];      // the input's last RS_TAPS samples, then this buffer's
+static unsigned int gReplyAddr[SPU2_VOICES];        // the address last replied (the log)
 static unsigned long long gVoiceOnAt[SPU2_VOICES];  // the buffer it was keyed in (the log)
 static int gSolo = -1;                  // SSX3_AUDIO_SOLO: 1 only the EE mixer, 2 only the SPU2 voices (0: both)
 static int gLogVoices = -1;             // SSX3_AUDIO_LOG=1: log each voice start (-1: not read yet)
@@ -262,7 +294,7 @@ static uint64_t NowNs(void)
 static void TickAlarm(int id, unsigned short ticks, void* arg)
 {
     uint64_t now = NowNs(), due;
-    int queued = AudioOutQueued(), frames = SNDDRV_state.frameLength;
+    int queued = AudioOutQueued(), frames = gOutFrames;
     struct { int pad[3]; int value; int mode; } command;    // the SIF command packet SNDDRV_handleSifCommand reads
 
     (void)id;
@@ -294,55 +326,385 @@ static void TickAlarm(int id, unsigned short ticks, void* arg)
     iSetAlarm(due > now + HSYNC_NS ? (unsigned short)((due - now) / HSYNC_NS) : gRequested ? 16 : 1, TickAlarm, arg);
 }
 
+/** Reads @p size bytes at byte @p offset of the disc image @p f; 0 on success. */
+static int ReadIso(FILE* f, unsigned char* buf, unsigned int size, unsigned long long offset)
+{
+    return fseeko(f, (off_t)offset, SEEK_SET) != 0 || fread(buf, 1, size, f) != size;
+}
+
 /**
- * SNDDRV.IRX's part for the voices, once per buffer: the SPU2 voices follow the block (a new key keys the voice on
- * at the key's address, a cleared key keys it off; pitch and the dry gains every tick) and render into @p acc, and
- * the reply echoes each key with the voice's address, 0 once it has ended, so the next tick's SNDDRV_getEndedVoices
- * frees it. Without the engine (SSX3_SPU2=0) every keyed voice is reported ended at once. The IOP-CPU voices (render
- * kind 0x100) have no engine yet: reported ended at once (position -1).
+ * Reads the file at ISO 9660 path @p path ("DIR/DIR/NAME", no version) from the user's disc image (SSX3_ISO); returns
+ * a malloc'ed copy and its size in @p size, or NULL with @p why set.
+ */
+static unsigned char* ReadDiscFile(const char* path, unsigned int* size, const char** why)
+{
+    const char* iso = getenv("SSX3_ISO");
+    FILE* f = iso ? fopen(iso, "rb") : NULL;
+    unsigned char pvd[2048], *dir = NULL, *data = NULL;
+    unsigned int lsn, len;
+
+    *why = "the disc image (SSX3_ISO) does not open";
+    if (!f)
+        return NULL;
+    *why = "no ISO 9660 volume";
+    if (ReadIso(f, pvd, sizeof pvd, 16ull * 2048) || memcmp(pvd + 1, "CD001", 5))
+        goto done;
+    lsn = pvd[156 + 2] | pvd[156 + 3] << 8 | pvd[156 + 4] << 16 | (unsigned int)pvd[156 + 5] << 24;
+    len = pvd[156 + 10] | pvd[156 + 11] << 8 | pvd[156 + 12] << 16 | (unsigned int)pvd[156 + 13] << 24;
+    while (*path) {
+        const char* end = strchr(path, '/');
+        size_t n = end ? (size_t)(end - path) : strlen(path);
+        unsigned int at = 0, found = 0;
+
+        *why = "a directory does not read";
+        free(dir);
+        dir = len && len < (1u << 20) ? malloc(len) : NULL;
+        if (!dir || ReadIso(f, dir, len, (unsigned long long)lsn * 2048))
+            goto done;
+        while (at + 33 < len && !found) {
+            unsigned int rec = dir[at], nameLen = rec ? dir[at + 32] : 0;
+            if (!rec) {                 // records never cross a sector: on to the next one
+                at = (at / 2048 + 1) * 2048;
+                continue;
+            }
+            if (nameLen >= n && !memcmp(dir + at + 33, path, n) && (nameLen == n || dir[at + 33 + n] == ';')) {
+                lsn = dir[at + 2] | dir[at + 3] << 8 | dir[at + 4] << 16 | (unsigned int)dir[at + 5] << 24;
+                len = dir[at + 10] | dir[at + 11] << 8 | dir[at + 12] << 16 | (unsigned int)dir[at + 13] << 24;
+                found = 1;
+            }
+            at += rec;
+        }
+        *why = "not on the disc";
+        if (!found)
+            goto done;
+        path += n + (end ? 1 : 0);
+    }
+    *why = "does not read";
+    data = len && len < (1u << 20) ? malloc(len) : NULL;
+    if (data && ReadIso(f, data, len, (unsigned long long)lsn * 2048)) {
+        free(data);
+        data = NULL;
+    }
+    *size = len;
+done:
+    free(dir);
+    fclose(f);
+    return data;
+}
+
+/** Little-endian 16 / 32-bit reads. */
+static unsigned int Le16(const unsigned char* p)
+{
+    return p[0] | p[1] << 8;
+}
+static unsigned int Le32(const unsigned char* p)
+{
+    return p[0] | p[1] << 8 | p[2] << 16 | (unsigned int)p[3] << 24;
+}
+
+/**
+ * Whether @p p (inside @p end) holds libsd's reverb table: 10 work-area sizes (words, in 8-byte units), then 10
+ * records of 0x44 bytes, one per mode: a register mask word (0: all), then the 32 registers in preset order. Mode 0
+ * has no input volume; modes 1..9 take the input at 0x8000 (vLIN / vRIN), have every address register inside their
+ * work area, and their sizes match the EE driver's own table (SNDDRV_reverbWorkSizeTable: the size in bytes, plus
+ * 0x20000 for the second core's area from mode 1 on).
+ */
+static int IsReverbTable(const unsigned char* p, const unsigned char* end)
+{
+    static const unsigned char addrRegs[] = { 0, 1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+                                              26, 27, 28, 29 };
+    int m, i;
+
+    if (p + 40 + 10 * 0x44 > end)
+        return 0;
+    for (m = 0; m < 10; m++) {
+        const unsigned char* rec = p + 40 + m * 0x44;
+        unsigned int size = Le32(p + 4 * m);
+        if (Le32(rec) != 0 || size * 8 + (m ? 0x20000u : 0) != (unsigned int)SNDDRV_reverbWorkSizeTable[m])
+            return 0;
+        if (Le16(rec + 4 + 2 * 30) != (m ? 0x8000u : 0) || Le16(rec + 4 + 2 * 31) != (m ? 0x8000u : 0))
+            return 0;
+        for (i = 0; m && i < (int)sizeof addrRegs; i++)
+            if (Le16(rec + 4 + 2 * addrRegs[i]) >= size)
+                return 0;
+    }
+    return 1;
+}
+
+/**
+ * The SPU2 reverb's presets: SNDDRV.IRX sets the reverb with libsd's sceSdSetEffectAttr, whose per-mode register
+ * table lives in LIBSD.IRX (not in the ELF). It is read here from the user's disc at start, found by its shape in
+ * the module's .data (IsReverbTable; LIBSD.IRX of SLUS_207.72 holds it at .data + 0x38). Anything else turns the
+ * reverb off, logged.
+ */
+static void LoadReverbPresets(void)
+{
+    const char* why = NULL;
+    unsigned int size = 0, i, found = 0;
+    unsigned char* irx = ReadDiscFile("DATA/MODULES/LIBSD.IRX", &size, &why);
+    const unsigned char *data = NULL, *dataEnd = NULL, *p, *at = NULL;
+
+    gReverbOk = 0;
+    if (irx && size > 0x34 && !memcmp(irx, "\177ELF", 4)) {
+        unsigned int shoff = Le32(irx + 0x20), shentsize = Le16(irx + 0x2E), shnum = Le16(irx + 0x30);
+        unsigned int shstr = Le16(irx + 0x32), strOff = 0, strLen = 0;
+        why = "no .data section";
+        if (shoff + shnum * shentsize <= size && shstr < shnum) {
+            strOff = Le32(irx + shoff + shstr * shentsize + 16);
+            strLen = Le32(irx + shoff + shstr * shentsize + 20);
+        }
+        for (i = 0; strOff + strLen <= size && strLen && i < shnum; i++) {
+            const unsigned char* sh = irx + shoff + i * shentsize;
+            unsigned int name = Le32(sh), off = Le32(sh + 16), len = Le32(sh + 20);
+            if (off + len <= size && name + 6 <= strLen && !memcmp(irx + strOff + name, ".data", 6))
+                data = irx + off, dataEnd = irx + off + len, why = "no reverb table in its .data";
+        }
+    } else if (irx) {
+        why = "not an IOP module";
+    }
+    for (p = data; p && p + 40 <= dataEnd; p += 4)
+        if (IsReverbTable(p, dataEnd))
+            found++, at = p;
+    if (found == 1) {
+        for (i = 0; i < 10; i++) {
+            unsigned int r;
+            gReverbWords[i] = Le32(at + 4 * i) * 4;
+            for (r = 0; r < SPU2_REVERB_REGS; r++)
+                gReverbRegs[i][r] = (short)Le16(at + 40 + i * 0x44 + 4 + 2 * r);
+        }
+        gReverbOk = 1;
+        HostLog("audio", "SPU2 reverb: libsd's presets from the disc's LIBSD.IRX (.data + 0x%x)",
+                (unsigned int)(at - data));
+    } else {
+        HostLog("audio", "SPU2 reverb: off: LIBSD.IRX %s", found > 1 ? "has more than one reverb table" : why);
+    }
+    free(irx);
+}
+
+/**
+ * Applies reverb mode @p mode to both cores as SNDDRV.IRX does through libsd's sceSdSetEffectAttr: the mode's preset
+ * and work area (cleared); echo (7) and delay (8) instead rewrite only the delay-dependent registers from @p delay
+ * and vWALL from @p feedback (libsd writes just those, the mask 0x0C011C80; the others keep their values).
+ */
+static void ApplyReverbMode(int mode, int delay, int feedback)
+{
+    short regs[SPU2_REVERB_REGS];
+    unsigned int mask = 0;
+    int c, d;
+
+    if (mode < 0 || mode > 9)
+        return;
+    memcpy(regs, gReverbRegs[mode], sizeof regs);
+    if (mode == 7 || mode == 8) {
+        d = (delay + 1) << 5;
+        regs[10] = (short)((d << 1) - regs[0]);     // mLSAME = (delay + 1) * 64 - dAPF1
+        regs[11] = (short)(d - regs[1]);            // mRSAME = (delay + 1) * 32 - dAPF2
+        regs[16] = (short)(regs[17] + d);           // dLSAME = dRSAME + (delay + 1) * 32
+        regs[12] = (short)(regs[13] + d);           // mLCOMB1 = mRCOMB1 + ...
+        regs[26] = (short)(regs[28] + d);           // mLAPF1 = mLAPF2 + ...
+        regs[27] = (short)(regs[29] + d);           // mRAPF1 = mRAPF2 + ...
+        regs[7] = (short)(feedback * 258);          // vWALL
+        mask = 0x0C011C80;
+    }
+    for (c = 0; c < 2; c++)
+        Spu2SetReverb(c, regs, mask, gReverbWords[mode], 1);
+}
+
+/** Moves @p now toward @p target by at most @p step. */
+static int Toward(int now, int target, int step)
+{
+    return now < target ? (now + step < target ? now + step : target) : (now - step > target ? now - step : target);
+}
+
+/**
+ * The reverb's part of a tick (SNDIOP_checkspueffect): the return volume follows the block's levels by 2048 a tick;
+ * a new mode first takes it down to 0, then the mode is applied (its work area cleared) and the volume comes back.
+ */
+static void UpdateReverb(const struct VoiceBlock* vb)
+{
+    int mode = (signed char)vb->reverbMode, level[2] = { vb->reverbVol[0], vb->reverbVol[1] };
+
+    if (gReverbOk < 0)
+        LoadReverbPresets();
+    if (gForceReverb >= 0) {
+        mode = gForceReverb;
+        level[0] = level[1] = 0x4000;
+    }
+    if (!gReverbOk)
+        return;
+    if (mode != gReverbMode) {
+        gReverbMode = mode;
+        gReverbChanging = 1;
+    }
+    if (gReverbChanging) {
+        gEvolNow[0] = Toward(gEvolNow[0], 0, EVOL_STEP);
+        gEvolNow[1] = Toward(gEvolNow[1], 0, EVOL_STEP);
+        if (!gEvolNow[0] && !gEvolNow[1]) {
+            ApplyReverbMode(mode, (signed char)vb->reverbDepth, (signed char)vb->reverbDelay);
+            gReverbChanging = 0;
+            if (gLogVoices > 0)
+                HostLog("audio", "SPU2 reverb mode %d (delay %d, feedback %d)", mode, (signed char)vb->reverbDepth,
+                        (signed char)vb->reverbDelay);
+        }
+    } else {
+        gEvolNow[0] = Toward(gEvolNow[0], level[0], EVOL_STEP);
+        gEvolNow[1] = Toward(gEvolNow[1], level[1], EVOL_STEP);
+    }
+    Spu2SetReverbVolume(gEvolNow[0], gEvolNow[1]);
+}
+
+/** A gain byte (SNDDRV_applyVolume's speakerGain * volume * 127) as the SPU2 volume the driver writes for it. */
+static int SpuVolume(signed char b)
+{
+    return b >= 0 ? b * 258 : b * 256;      // the register's 15-bit field: b * 129, or (b << 7) & 0x7F80; times 2
+}
+
+/**
+ * SNDDRV.IRX's part for the SPU2 voices, once per buffer, as its SNDIOP_updatevoices does it:
+ * - the dry / wet masks set the voices' routing when they change; a changed pitch or gain byte is written (a gain
+ *   change ramps over the buffer, as the driver's volume sweep takes about a tick);
+ * - a new key keys the voice on: start address the key's, loop address the safe loop, the driver's fixed ADSR, the
+ *   gains at once. A voice still sounding (envelope above 0) is keyed off instead and keyed on next tick;
+ * - a cleared key keys the voice off.
+ * Then the voices render into @p acc, and the reply echoes each key with its voice's address: the key's address on
+ * the tick it was keyed, else 0 once the voice reads the safe loop (it has ended), else where it reads.
+ * Without the engine (SSX3_SPU2=0) every keyed voice is reported ended at once. The IOP-CPU voices (render kind 0x100)
+ * have no engine yet: reported ended at once (position -1).
  */
 static void RunVoices(const struct VoiceBlock* vb, int* acc, int frames)
 {
-    int i;
+    int keyed[SPU2_VOICES], i;
 
     if (gSpu2 < 0) {
         gSpu2 = !getenv("SSX3_SPU2") || atoi(getenv("SSX3_SPU2")) != 0;
         if (gSpu2)
             Spu2Init(gSpuRam, SPU_RAM_SIZE);
         HostLog("audio", "SPU2 voices: %s", gSpu2 ? "software SPU2 (spu2.c)" : "null (SSX3_SPU2=0: ended at once)");
+        gForceReverb = getenv("SSX3_AUDIO_REVERB") ? atoi(getenv("SSX3_AUDIO_REVERB")) : -1;
+        if (gForceReverb > 9)
+            gForceReverb = -1;
+        if (gForceReverb >= 0)
+            HostLog("audio", "SSX3_AUDIO_REVERB: every SPU2 voice sent to reverb mode %d", gForceReverb);
     }
-    for (i = 0; i < SPU2_VOICES; i++) {
-        int key = vb->spu[i].key, dry = (int)(vb->dryMask >> i) & 1;
-        if (gSpu2) {
-            if (key) {
-                // the gain bytes: +6 is speaker 1's (left), +7 speaker 0's (right); AUDIO.md, "Channel order"
-                Spu2SetPitch(i, (unsigned short)vb->spu[i].pitch);
-                Spu2SetVolume(i, dry ? vb->spu[i].vol[0] / 127.0f : 0.0f, dry ? vb->spu[i].vol[1] / 127.0f : 0.0f);
-            }
-            if (key != gVoiceKey[i]) {
-                if (key)
-                    Spu2KeyOn(i, (unsigned int)key & 0x7FFFFF);
-                else
-                    Spu2KeyOff(i);
-            }
-        }
-        gVoiceKey[i] = key;
+    if (gSpu2 && (!gMixSet || vb->dryMask != gDryMask || (gForceReverb >= 0 ? ~0ull : vb->fxMask) != gWetMask)) {
+        gMixSet = 1;
+        gDryMask = vb->dryMask;
+        gWetMask = gForceReverb >= 0 ? ~0ull : vb->fxMask;
+        for (i = 0; i < SPU2_VOICES; i++)
+            Spu2SetMix(i, (int)(gDryMask >> i) & 1, (int)(gWetMask >> i) & 1);
     }
     if (gSpu2)
-        Spu2Render(acc, frames, sndgs.sso.set.outputrate);
+        UpdateReverb(vb);
     for (i = 0; i < SPU2_VOICES; i++) {
-        int key = vb->spu[i].key, addr = gSpu2 && key ? (int)Spu2Address(i) : 0;
+        const struct SpuVoiceCmd* c = &vb->spu[i];
+        unsigned int addr = (unsigned int)c->key & 0x7FFFFF;
+
+        keyed[i] = 0;
+        if (!gSpu2) {
+            gVoiceKey[i] = c->key;
+            continue;
+        }
+        if (c->pitch != gVoicePitch[i]) {
+            Spu2SetPitch(i, (unsigned short)c->pitch);
+            gVoicePitch[i] = c->pitch;
+        }
+        if (c->vol[0] != gVoiceVol[i][0] || c->vol[1] != gVoiceVol[i][1]) {
+            // +6 is speaker 1's gain (left), +7 speaker 0's (right); AUDIO.md, "Channel order"
+            Spu2SetVolume(i, SpuVolume(c->vol[0]), SpuVolume(c->vol[1]), 1);
+            gVoiceVol[i][0] = c->vol[0];
+            gVoiceVol[i][1] = c->vol[1];
+        }
+        if (c->key == gVoiceKey[i])
+            continue;
+        if (!addr) {
+            Spu2KeyOff(i);
+            gVoiceKey[i] = 0;
+        } else if (Spu2Envelope(i)) {
+            Spu2KeyOff(i);              // still sounding: off now, on next tick (the key stays unseen)
+            keyed[i] = 1;
+        } else {
+            Spu2SetAdsr(i, VOICE_ADSR1, VOICE_ADSR2);
+            Spu2SetVolume(i, SpuVolume(c->vol[0]), SpuVolume(c->vol[1]), 0);
+            Spu2KeyOn(i, addr, SAFE_LOOP);
+            gVoiceKey[i] = c->key;
+            keyed[i] = 1;
+        }
+    }
+    if (gSpu2)
+        Spu2Render(acc, frames);
+    for (i = 0; i < SPU2_VOICES; i++) {
+        int key = vb->spu[i].key;
+        unsigned int nax = gSpu2 ? Spu2Address(i) : 0;
+        unsigned int addr = keyed[i] ? (unsigned int)key & 0x7FFFFF : nax < SAFE_LOOP_END ? 0 : nax;
         if (key && key != SNDDRV_state.replyIn.spu[i].key)
             gVoiceOnAt[i] = gSent;
-        if (gLogVoices > 0 && key && !addr && SNDDRV_state.replyIn.spu[i].addr)
-            HostLog("audio", "%7.2f s SPU2 voice %d: ended after %llu buffers", (double)gSent * frames /
-                    sndgs.sso.set.outputrate, i, gSent - gVoiceOnAt[i] + 1);
+        if (gLogVoices > 0 && key && !addr && gReplyAddr[i])
+            HostLog("audio", "%7.2f s SPU2 voice %d: ended after %llu buffers", (double)gSent * frames / SPU2_RATE,
+                    i, gSent - gVoiceOnAt[i] + 1);
+        gReplyAddr[i] = key ? addr : 0;
         SNDDRV_state.replyIn.spu[i].key = key;
-        SNDDRV_state.replyIn.spu[i].addr = addr;
+        SNDDRV_state.replyIn.spu[i].addr = (int)addr;
     }
     for (i = 0; i < 16; i++) {
         SNDDRV_state.replyIn.iop[i].key = vb->iop[i].key;
         SNDDRV_state.replyIn.iop[i].pos = vb->iop[i].key ? -1 : 0;
+    }
+}
+
+/**
+ * Sets up the EE PCM's upsampler from @p rate (24 / 36 / 48 kHz) to SPU2_RATE: a polyphase windowed sinc (Blackman,
+ * RS_TAPS taps per phase, cut off at 0.45 of the input rate), one phase per output position between input samples.
+ */
+static void UpsampleInit(int rate)
+{
+    int a = SPU2_RATE, b = rate, p, k;
+
+    while (b) {
+        int t = a % b;
+        a = b;
+        b = t;
+    }
+    gRsL = SPU2_RATE / a;
+    gRsM = rate / a;
+    if (gRsL > RS_PHASES)
+        HostFatal("audio", "output rate %d: the upsampler takes 24 / 36 / 48 kHz", rate);
+    for (p = 0; p < gRsL; p++) {
+        double sum = 0;
+        for (k = 0; k < RS_TAPS; k++) {
+            double d = k + 1 - RS_TAPS / 2 - (double)p / gRsL, x = 0.9 * d, h = d / (RS_TAPS / 2);
+            double w = fabs(h) < 1 ? 0.42 + 0.5 * cos(PI * h) + 0.08 * cos(2 * PI * h) : 0;
+            gRsKernel[p][k] = (float)((x == 0 ? 1 : sin(PI * x) / (PI * x)) * w);
+            sum += gRsKernel[p][k];
+        }
+        for (k = 0; k < RS_TAPS; k++)
+            gRsKernel[p][k] = (float)(gRsKernel[p][k] / sum);
+    }
+    memset(gRsHist, 0, sizeof gRsHist);
+}
+
+/**
+ * The EE mixer's PCM (@p l / @p r, @p frames frames at the game's rate) up to SPU2_RATE into @p acc (gOutFrames
+ * frames), as the IOP resamples it for the SPU2; it lags by RS_TAPS / 2 input samples.
+ */
+static void Upsample(const short* l, const short* r, int frames, int* acc)
+{
+    int c, n, k;
+
+    for (c = 0; c < 2; c++) {
+        float* h = gRsHist[c];
+        const short* in = c ? r : l;
+        for (n = 0; n < frames; n++)
+            h[RS_TAPS + n] = in[n];
+        for (n = 0; n < gOutFrames; n++) {
+            int base = n * gRsM / gRsL, p = n * gRsM % gRsL;
+            const float* w = gRsKernel[p];
+            const float* x = &h[base + 1];
+            float s = 0;
+            for (k = 0; k < RS_TAPS; k++)
+                s += w[k] * x[k];
+            acc[2 * n + c] = (int)lrintf(s);
+        }
+        memmove(h, h + frames, RS_TAPS * sizeof *h);
     }
 }
 
@@ -392,22 +754,19 @@ static void LogVoiceStarts(const struct VoiceBlock* vb)
  */
 static void IopReceive(void)
 {
-    int frames = SNDDRV_state.frameLength, i, loud = 0;
+    int frames = gOutFrames, i, loud = 0;
     const short* r = SNDDRV_state.pcm[0];
     const short* l = SNDDRV_state.pcm[1] ? SNDDRV_state.pcm[1] : r;
     uint64_t turn = gRequested ? NowNs() - gRequestedAt : 0;
 
-    if (frames > MAX_FRAMES)
-        frames = MAX_FRAMES;
     LogVoiceStarts(SNDDRV_state.voiceBlock);
     if (gSolo < 0) {
         const char* solo = getenv("SSX3_AUDIO_SOLO");
         gSolo = !solo ? 0 : !strcmp(solo, "ee") ? 1 : !strcmp(solo, "spu2") ? 2 : 0;
     }
-    for (i = 0; i < frames; i++) {
-        gAcc[2 * i] = gSolo == 2 ? 0 : l[i];
-        gAcc[2 * i + 1] = gSolo == 2 ? 0 : r[i];
-    }
+    Upsample(l, r, SNDDRV_state.frameLength, gAcc);
+    if (gSolo == 2)
+        memset(gAcc, 0, sizeof gAcc);
     if (gSolo == 1)
         memset(gSoloScratch, 0, sizeof gSoloScratch);
     RunVoices(SNDDRV_state.voiceBlock, gSolo == 1 ? gSoloScratch : gAcc, frames);
@@ -419,8 +778,7 @@ static void IopReceive(void)
     AudioOutWrite(gOut, frames);
     if (loud && gFirstSound < 0) {
         gFirstSound = (long long)gSent;
-        HostLog("audio", "first sound in buffer %llu (%.2f s of output)", gSent,
-                (double)gSent * frames / sndgs.sso.set.outputrate);
+        HostLog("audio", "first sound in buffer %llu (%.2f s of output)", gSent, (double)gSent * frames / SPU2_RATE);
     }
     gSent++;
     gBuffers++;
@@ -428,7 +786,7 @@ static void IopReceive(void)
     gTurnSum += turn;
     if (turn > gTurnMax)
         gTurnMax = turn;
-    if (gSent % 2812 == 0)              // every 30 s of output at 36 kHz
+    if (gSent % 2812 == 0)              // every 30 s of output (93.75 buffers a second)
         HostLog("audio", "%llu buffers; request to receipt: mean %.2f ms, max %.2f ms; device: %llu early (low), "
                 "%llu underrun checks", gSent, gTurnSum / 1e6 / (double)gSent, gTurnMax / 1e6, gLow, gDry);
 }
@@ -474,6 +832,8 @@ int SNDPLATFORM_init(void)
 
     if (!gSpuRam)
         gSpuRam = calloc(1, SPU_RAM_SIZE);
+    for (i = 0; i < SAFE_LOOP_END - SAFE_LOOP; i += 16)
+        gSpuRam[SAFE_LOOP + i + 1] = 7;     // the driver's safe loop: silent blocks, loop start + end + repeat
     SNDDRV_state.scratchSave = 0;
     SNDSYS_entercritical();
     SNDDRV_state.segments = SNDMEMI_alloc(set->maxbanks * 4);
@@ -536,15 +896,17 @@ int SNDPLATFORM_init(void)
     SNDDRV_state.started = 1;
     SNDI_setDefaultSpeakerLayouts();
 
-    AudioOutOpen(rate, 2);
+    gOutFrames = SNDDRV_state.frameLength * SPU2_RATE / rate;  // 512: a buffer is 512 SPU2 samples at any rate
+    UpsampleInit(rate);
+    AudioOutOpen(SPU2_RATE, 2);
     gBufferNs = 1000000000ull * (uint64_t)SNDDRV_state.frameLength / (uint64_t)rate;
     gClock0 = NowNs();
     gBuffers = 0;
     gRequested = 0;
     gTickOn = 1;
     SetAlarm(1, TickAlarm, NULL);
-    HostLog("audio", "SNDPLATFORM_init: %d Hz, %d frames per buffer, %d output channels, voices %d EE mixer / %d "
-            "IOP-CPU (null) / %d SPU2, fast RAM save %d, update tick %s", rate,
+    HostLog("audio", "SNDPLATFORM_init: %d Hz (output %d Hz), %d frames per buffer, %d output channels, voices %d EE "
+            "mixer / %d IOP-CPU (null) / %d SPU2, fast RAM save %d, update tick %s", rate, SPU2_RATE,
             SNDDRV_state.frameLength, set->outputchannels + set->outputlfe, set->voicesmaincpu, set->voicesiopcpu,
             set->voicesspu, SNDDRV_state.scratchSave, SNDDRV_state.vblankHandler >= 0 ? "vblank" : "per buffer");
     return 0;
