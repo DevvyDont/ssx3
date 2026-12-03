@@ -22,7 +22,7 @@
 // Windows (notes/port/WIN32.md): the same layer on a vectored exception handler (an access violation, then
 // EXCEPTION_SINGLE_STEP after the trap flag), the windows from VirtualAlloc, and the counts at exit or on the SSX3_CTL
 // control file (eekernel.c). The handler also emulates the EE mirrors of memory Windows cannot alias (mem.c,
-// HwMirrorRange): the image's .data / .bss and the host stacks.
+// HwMirrorRange): the image's .data / .bss, the game arena (a section of the image) and the host stacks.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
@@ -379,13 +379,13 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
 #else /* _WIN32 */
 
 // ---- Windows: the EE mirrors of memory that cannot be aliased ------------------------------------------------------
-// The arena's mirrors are real views of one section (mem.c). The image's .data / .bss and the host thread stacks
-// cannot be mapped twice, so their mirrors (address | 0x20000000 or | 0x30000000) sit in ranges mem.c reserves
-// (HwMirrorRange) and are emulated: a fault on a mirror page commits it, copies the real page in, single-steps the
-// instruction there, copies the bytes it changed back, and closes the page again. Counted per page.
+// The image's pages (.data / .bss, and the game arena: mem.c's .arena section) and the host thread stacks cannot be
+// mapped twice, so their mirrors (address | 0x20000000 or | 0x30000000) sit in ranges mem.c reserves (HwMirrorRange)
+// and are emulated: a fault on a mirror page commits it, copies the real page in, single-steps the instruction there,
+// copies the bytes it changed back, and closes the page again. Counted per page (up to MAX_MIRROR_PAGES pages).
 
 #define MAX_MIRROR_RANGES 8
-#define MAX_MIRROR_PAGES 256
+#define MAX_MIRROR_PAGES 4096
 
 static unsigned int gMirLo[MAX_MIRROR_RANGES], gMirHi[MAX_MIRROR_RANGES];
 static int gMirCount;
