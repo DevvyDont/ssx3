@@ -927,15 +927,11 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getRotation);
  *
  * Copies the 16 bytes at +0x120 of the rider (+0x4 of the target).
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the rotation
+ * @return the rotation
  */
-extern "C" t4Vector* cRiderCameraTarget_getRotation(t4Vector* result, cRiderCameraTarget* target)
+tQuaternion cRiderCameraTarget::getRotation() const
 {
-    cRider* rider = target->Rider;
-    *result = rider->mRotation;
-    return result;
+    return reinterpret_cast<const tQuaternion&>(Rider->mRotation);
 }
 #endif
 
@@ -964,15 +960,11 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getFront);
  *
  * Copies the 16 bytes at +0x1B0 of the rider, the front row of its orientation matrix (side +0x1A0, up +0x1C0).
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the front vector
+ * @return the front vector
  */
-extern "C" t4Vector* cRiderCameraTarget_getFront(t4Vector* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getFront() const
 {
-    cRider* rider = target->Rider;
-    *result = rider->mMatrix.row[1];
-    return result;
+    return Rider->mMatrix.row[1];
 }
 #endif
 
@@ -984,15 +976,11 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getSide);
  *
  * Copies the 16 bytes at +0x1A0 of the rider.
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the side vector
+ * @return the side vector
  */
-extern "C" t4Vector* cRiderCameraTarget_getSide(t4Vector* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getSide() const
 {
-    cRider* rider = target->Rider;
-    *result = rider->mMatrix.row[0];
-    return result;
+    return Rider->mMatrix.row[0];
 }
 #endif
 
@@ -1004,15 +992,11 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getUp);
  *
  * Copies the 16 bytes at +0x1C0 of the rider.
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the up vector
+ * @return the up vector
  */
-extern "C" t4Vector* cRiderCameraTarget_getUp(t4Vector* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getUp() const
 {
-    cRider* rider = target->Rider;
-    *result = rider->mMatrix.row[2];
-    return result;
+    return Rider->mMatrix.row[2];
 }
 #endif
 
@@ -1040,15 +1024,11 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getNormal);
  *
  * Copies the 16 bytes at +0x370 of the rider; the last ground normal follows at +0x380.
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the normal
+ * @return the normal
  */
-extern "C" t4Vector* cRiderCameraTarget_getNormal(t4Vector* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getNormal() const
 {
-    cRider* rider = target->Rider;
-    *result = rider->mGroundNormal;
-    return result;
+    return Rider->mGroundNormal;
 }
 #endif
 
@@ -1060,15 +1040,11 @@ INCLUDE_ASM("camera/camera", cRiderCameraTarget_getLastGroundNormal);
  *
  * Copies the 16 bytes at +0x380 of the rider.
  *
- * @param result  the hidden result buffer
- * @param target  the camera target (this)
- * @return @p result, holding the normal
+ * @return the normal
  */
-extern "C" t4Vector* cRiderCameraTarget_getLastGroundNormal(t4Vector* result, cRiderCameraTarget* target)
+t4Vector cRiderCameraTarget::getLastGroundNormal() const
 {
-    cRider* rider = target->Rider;
-    *result = rider->LastGroundNormal;
-    return result;
+    return Rider->LastGroundNormal;
 }
 #endif
 

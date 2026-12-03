@@ -771,7 +771,7 @@ extern "C" void cAirPredictor_startLaunchIntoAir(void* self, void* a, void* b, f
  */
 void cAirMotion::gainFocus(int state)
 {
-    *(int*)this = state == MS_Handplant;
+    IsLandVelAlign = state == MS_Handplant;
     cRider* rider = this;
     cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, &rider->mPosition, &rider->mVelocity, 3333.33349609375f);
 }
@@ -855,7 +855,7 @@ void cAirMotion::step()
             cRider* rider4 = this;
             cAirPredictor* ap4 = rider4->mAirPredictor;
             char* tgt = (char*)&ap4->GuessLandNormal;
-            if (ap4->GuessLandNormal.z < 0.30000001192092896f || *(int*)this != 0) {
+            if (ap4->GuessLandNormal.z < 0.30000001192092896f || IsLandVelAlign != 0) {
                 t4Vector frontAlign = ap4->GuessLandVelocity;
                 if (Vec4DotSecondByValue(frontAlign, rider4->mMatrix.row[1]) < 0.0f) {
                     Vec4ScaleInPlaceSplitNoClobber(frontAlign, -1.0f);

@@ -1,4 +1,5 @@
 #include "common.h"
+#include "camera/trigger/cameratriggeractions.h"
 
 //100%
 INCLUDE_ASM("seg/seg_6D428", readTrigger);
@@ -73,9 +74,9 @@ extern "C" int readBoundObj(void* reader, void** out) {
 INCLUDE_ASM("seg/seg_6D428", readAction);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" int get_camaction(int, char**, int);
-extern "C" void get_camspline(int, char*);
-extern "C" int readBoundObj_C510(int, char*, int) __asm__("readBoundObj");
+extern "C" int get_camaction(int, cCTAction**, int);
+extern "C" void get_camspline(int, cCTSpline**);
+extern "C" int readBoundObj_C510(int, cCTBoundObj**, int) __asm__("readBoundObj");
 
 /**
  * Reads one camera trigger action, including its bound object or spline.
@@ -89,16 +90,16 @@ extern "C" int readBoundObj_C510(int, char*, int) __asm__("readBoundObj");
  * @return 0 on success, readBoundObj()'s error code 5, or 6 when get_camaction() returns 0 (it always counts
  *         the 4-byte type word, so 6 looks unreachable)
  */
-extern "C" int readAction(int cursor, char** actionOut, int cookie) {
+extern "C" int readAction(int cursor, cCTAction** actionOut, int cookie) {
     if (get_camaction(cursor, actionOut, cookie) == 0) {
         return 6;
     }
-    char* action = *actionOut;
-    if (*(int*)action == 1) {
-        return readBoundObj_C510(cursor, action + 8, cookie);
+    cCTAction* action = *actionOut;
+    if (action->Type == eCTActionBoundedCam) {
+        return readBoundObj_C510(cursor, &static_cast<cCTActionBoundedCam*>(action)->BoundObj, cookie);
     }
-    if (*(int*)action == 2) {
-        get_camspline(cursor, action + 8);
+    if (action->Type == eCTActionSpline) {
+        get_camspline(cursor, &static_cast<cCTActionSpline*>(action)->Spline);
         return 0;
     }
     return 0;

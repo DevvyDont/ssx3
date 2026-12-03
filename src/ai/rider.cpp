@@ -417,8 +417,8 @@ INCLUDE_ASM("ai/rider", cRider_addPartModelsToLoadList);
 #ifdef SKIP_ASM
 extern "C" int strcmp(const void* a, const void* b);
 extern "C" char* strcpy(char* dst, const char* src);
-void* compareLoadListNames(void* self);
-extern "C" void qsort(void* base, int n, int size, void* (*cmp)(void*));
+int compareLoadListNames(const void* a, const void* b) __asm__("compareLoadListNames__FPv");
+extern "C" void qsort(void* base, int n, int size, int (*cmp)(const void*, const void*));
 
 
 
@@ -467,8 +467,8 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" int strcmp(const void* a, const void* b);
 extern "C" char* strcpy(char* dst, const char* src);
-void* compareLoadListNames(void* self);
-extern "C" void qsort(void* base, int n, int size, void* (*cmp)(void*));
+int compareLoadListNames(const void* a, const void* b) __asm__("compareLoadListNames__FPv");
+extern "C" void qsort(void* base, int n, int size, int (*cmp)(const void*, const void*));
 extern "C" int cBEBoltInterface_getCharacterID(int c);
 extern "C" int cBELibrary_getCheatCharacterID(int c);
 extern "C" int cBEBoltInterface_getProfileIndex(int c);

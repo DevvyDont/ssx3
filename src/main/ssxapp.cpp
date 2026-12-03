@@ -1001,6 +1001,9 @@ extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
 void cSSXApp::startFELoad()
 {
     cFEPopupConfirm_mUsePreFE = 0;
+#ifdef HOST
+    { extern const char* GfxGetEnv(const char* name); if (GfxGetEnv("SSX3_DEBUGFE")) UseRealFE = 0; }
+#endif /* HOST */
     if (UseRealFE != 0) {
 #if RETAIL_VTABLES
         cRealFE* frontEnd = cRealFE_cRealFE(cMemMan_alloc(0xB5AE0, str_FEModule, 0, 0));

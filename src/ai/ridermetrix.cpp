@@ -2854,7 +2854,7 @@ void cRider::updateTerminalVelocity()
 }
 #endif
 
-extern "C" void* strcasecmp(void* self);
+extern "C" int strcasecmp(const char* a, const char* b);
 
 //100%
 INCLUDE_ASM("ai/ridermetrix", compareLoadListNames__FPv);
@@ -2862,13 +2862,17 @@ INCLUDE_ASM("ai/ridermetrix", compareLoadListNames__FPv);
 /**
  * Compares two load-list names without case: forwards to strcasecmp.
  *
- * The sort comparator cRider_addPartModelsToLoadList and cRider_addPartTexturesToLoadList pass to qsort; the second string arrives in a1.
+ * The sort comparator cRider_addPartModelsToLoadList and cRider_addPartTexturesToLoadList pass to qsort. Its g++ 2.95
+ * symbol says one parameter (void*), but qsort passes two and retail forwards both registers; bound by asm label.
  *
+ * @param firstEntry   the first load-list entry (its FileName at offset 0)
+ * @param secondEntry  the second
  * @return strcasecmp's result
  */
-void* compareLoadListNames(void* self)
+int compareLoadListNames(const void* firstEntry, const void* secondEntry) __asm__("compareLoadListNames__FPv");
+int compareLoadListNames(const void* firstEntry, const void* secondEntry)
 {
-    return strcasecmp(self);
+    return strcasecmp((const char*)firstEntry, (const char*)secondEntry);
 }
 #endif
 

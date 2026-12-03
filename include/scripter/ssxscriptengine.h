@@ -554,7 +554,8 @@ enum eNISStartSituation {
 };
 
 struct tSSXScriptBankInfo {
-    void* dataBankHandle; // 0x0 [O]; [R] cDataManager attach handle (SyncLoadScriptBank); [U] detached by PurgeScriptBank
+    // 0x0 [O]; [R] cDataManager's attach handle (SyncLoadScriptBank); [U] detached by PurgeScriptBank
+    tDataInstanceInfo* dataBankHandle;
     int dataIdentifier;   // 0x4 [O]; [R] the bank's key (SyncLoadScriptBank, cSSXScriptEngine_AsyncLoadScriptBank); Clear sets -1
     void* asyncHandle;    // 0x8 [O] (int in On Tour); [U] async file, compared with the completed file
                           //     (ProcessAsyncLoadScriptBankComplete), ASYNCFILE_cancel/release

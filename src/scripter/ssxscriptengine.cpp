@@ -111,13 +111,11 @@ void cSSXScriptEngine::Load()
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Purge);
 #ifdef SKIP_ASM
 void cMemMan_free(void*);
-extern "C" void cDataManager_DetachAll(void* self);
 extern "C" void cSSXScriptEngine_ForceEndScriptsAll(cSSXScriptEngine* self);
 extern "C" void cSSXScriptEngine_PurgeTrack(cSSXScriptEngine* self);
 extern "C" void cSSXScriptEngine_PurgeScriptBank(cSSXScriptEngine* self, int idx);
 extern "C" void cSSXScriptEngine_ClearNISPlayListState(cSSXScriptEngine* self);
 extern "C" void cBXScriptEngine_ReleaseRequestAll(void* self);
-extern "C" void cVidEngine_ResetVideoEngine(void* p);
 extern "C" void cRenderStateMan_setInNIS(int);
 
 
@@ -145,8 +143,8 @@ void cSSXScriptEngine::Purge()
     for (int i = 0; i < 10; i++) {
         PurgeScriptBank(i);
     }
-    cDataManager_DetachAll(((char*)&mMaxDataInstances));
-    cVidEngine_ResetVideoEngine(((char*)&mpPlayer));
+    DetachAll();
+    ResetVideoEngine();
     delete[] mpNISLists;
     if (mpSetupInfoHeap != 0) {
         cMemMan_free(mpSetupInfoHeap);
@@ -197,7 +195,6 @@ struct sSsxScriptRider;
 struct sScrObj05B8;
 extern "C" void tNISList_Update(void* r);
 extern "C" void cBXScriptEngine_Update(void* self);
-extern "C" void cVidEngine_UpdateVideo(void* snd);
 extern "C" void cScriptObjCameraManager_Update(cScriptObjCameraManager* slot);
 extern "C" void cScriptObjEvent_Update(cScriptObjEvent* self);
 extern "C" int tNISList_IsSkipAllowed(tNISList* r);
@@ -231,7 +228,7 @@ void cSSXScriptEngine::Update()
     for (int i = 0; i < 2; i++)
         tNISList_Update(&mpIdleLists[i]);
     cBXScriptEngine_Update(this);
-    cVidEngine_UpdateVideo(((char*)&mpPlayer));
+    UpdateVideo();
     for (int i = 0; i < 2; i++)
         mObjectCameraManager[i].Update();
     mObjectEvent.Update();
@@ -2503,7 +2500,6 @@ int* cSSXScriptEngine::GetScriptFromCategory(int cat, int mainCharAIIndex, int s
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_SyncLoadScriptBank);
 #ifdef SKIP_ASM
 void tSSXScriptBankInfo_Clear(void* slot);
-extern "C" void* cDataManager_AttachData(void* self, const char* name, int* data, int size);
 extern "C" int BXFILE_size(const char* name);
 extern "C" int* FILE_loadz(const char* name, int flags);
 extern "C" int FILE_loadatz(const char* name, int* buf, int a2);
@@ -2549,7 +2545,7 @@ void cSSXScriptEngine::SyncLoadScriptBank(int i, const char* name, int flags, in
         return;
     }
     mCurrAttachingBankNum = i;
-    bankInfo->dataBankHandle = cDataManager_AttachData(&mMaxDataInstances, name, data, size);
+    bankInfo->dataBankHandle = AttachData(name, data, size);
     mCurrAttachingBankNum = 10;
     bankInfo->dynamicMem = 1;
     if (buf != 0) {
@@ -2602,7 +2598,6 @@ extern "C" void ASYNCFILE_cancel(void* file);
 extern "C" int ASYNCFILE_release(void* file, int a, int b);
 void tSSXScriptBankInfo_Clear(void* slot);
 void cMemMan_free(void*);
-extern "C" void* cDataManager_DetachData(void* self, int key);
 
 /**
  * Empties a script bank: detaches its data (freeing it if the engine owns it) or cancels its pending load.
@@ -2612,9 +2607,9 @@ extern "C" void* cDataManager_DetachData(void* self, int key);
 void cSSXScriptEngine::PurgeScriptBank(int i)
 {
     tSSXScriptBankInfo* slot = &mScriptDataBanks[i];
-    int key = *(int*)slot;
-    if (key != 0) {
-        void* bankData = cDataManager_DetachData((char*)&mMaxDataInstances, key);
+    tDataInstanceInfo* handle = slot->dataBankHandle;
+    if (handle != 0) {
+        void* bankData = DetachData(handle);
         if (slot->dynamicMem != 0 && bankData != 0) {
             cMemMan_free(bankData);
         }
@@ -2722,7 +2717,6 @@ INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_ProcessAsyncLoadScriptB
 extern "C" int ASYNCFILE_release_out(void* file, int** data, int* size) __asm__("ASYNCFILE_release");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 void tSSXScriptBankInfo_Clear(void* slot);
-extern "C" void* cDataManager_AttachData(void* self, const char* name, int* data, int size);
 extern const char str_asyncpct_08d[];
 
 /**
@@ -2751,8 +2745,7 @@ void cSSXScriptEngine::ProcessAsyncLoadScriptBankComplete(void* file)
             sprintf(buf, str_asyncpct_08d, ssxScriptBankInfo->dataIdentifier);
             ssxScriptBankInfo->asyncHandle = 0;
             mCurrAttachingBankNum = i;
-            ssxScriptBankInfo->dataBankHandle = cDataManager_AttachData((char*)&mMaxDataInstances, buf,
-                    loaded.data, loaded.size);
+            ssxScriptBankInfo->dataBankHandle = AttachData(buf, loaded.data, loaded.size);
             mCurrAttachingBankNum = 10;
             return;
         }

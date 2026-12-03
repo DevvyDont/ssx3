@@ -428,7 +428,6 @@ extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cSSXScriptEngine_SelectScriptFromCategory(void* eng, int a1, int a2, int a3, int a4);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
-extern "C" int cVidEngine_IsVideoOnLastFrame(void* self);
 extern "C" bool cCircularBuffer_AddToTail(void* list, void* cmd);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
@@ -490,7 +489,7 @@ bool tNISList::AddByScriptCategory(int scriptCategory, int controlBits, int look
             ok = cBXScriptEngine_GetRequestPlayerByReqHandle(mpNISEngine,
                 cCircularBuffer_operatorIndex(list, 0)->scriptHandle)->mPlayState == keScriptPlayState_PlayEnding;
         } else {
-            ok = cVidEngine_IsVideoOnLastFrame(&mpNISEngine->mpPlayer);
+            ok = mpNISEngine->IsVideoOnLastFrame();
         }
         if (ok) {
             WaitOnPendingNextScript();
@@ -508,7 +507,6 @@ extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_WaitOnPendingNextScript(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
-extern "C" int cVidEngine_IsVideoOnLastFrame(void* self);
 extern "C" bool cCircularBuffer_AddToTail(void* list, void* cmd);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
@@ -553,7 +551,7 @@ bool tNISList::AddByScriptIndex(int scriptIndex, int controlBits, int aiCharInde
                 ok = cBXScriptEngine_GetRequestPlayerByReqHandle(mpNISEngine,
                     cCircularBuffer_operatorIndex(list, 0)->scriptHandle)->mPlayState == keScriptPlayState_PlayEnding;
             } else {
-                ok = cVidEngine_IsVideoOnLastFrame(&mpNISEngine->mpPlayer);
+                ok = mpNISEngine->IsVideoOnLastFrame();
             }
             if (ok) {
                 WaitOnPendingNextScript();
@@ -685,8 +683,6 @@ int cSSXScriptEngine_PlayRequestScript_i(void* self, int val, int key, int b, in
 extern "C" int cSSXScriptEngine_MakeTransitionObject(void* self, int a1, int a2);
 extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
 extern "C" cScriptPlayerMain* cBXScriptEngine_GetRequestPlayerByReqHandle(void* self, int a1);
-extern "C" bool cVidEngine_PlayVideo(void* self);
-extern "C" void cVidEngine_UpdateVideo(void* self);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" void cTransitionMan_StartTransition(void* snd, int initiator, int transitionIn, int transitionOut,
         float inTime, float holdTime, float outTime, int useScreenGrab, int externalTimePercentage);
@@ -801,9 +797,9 @@ int tNISList::Play(int fade, int notify)
         if (mIsCutSceneHandler != 0) {
             cCutSceneTransitionMan_ForceToCutSceneMode(SSXApp->Game->CutSceneTransitionMan);
         }
-        cVidEngine_PlayVideo(&mpNISEngine->mpPlayer);
+        mpNISEngine->PlayVideo();
         if (notify) {
-            cVidEngine_UpdateVideo(&mpNISEngine->mpPlayer);
+            mpNISEngine->UpdateVideo();
         }
     }
     return mState;
@@ -840,7 +836,6 @@ extern "C" int tNISList_DoTransitionToNext_r(void* self) __asm__("tNISList_DoTra
 extern "C" void tNISList_DoPause(void*, int, int);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
-extern "C" void cVidEngine_ResetVideoEngine(void* p);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 // The unit declares cCircularBuffer_GetNumEntries as returning void*, but it returns the list's count.
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
@@ -897,7 +892,7 @@ int tNISList::SkipForward(int delta, int force)
         if (IsVideo(it) == 0) {
             cBXScriptEngine_ReleaseRequest((char*)mpNISEngine, it->scriptHandle);
         } else if (it->scriptHandle != 0) {
-            cVidEngine_ResetVideoEngine(&mpNISEngine->mpPlayer);
+            mpNISEngine->ResetVideoEngine();
         }
         it->scriptHandle = -1;
         mNextPendingScriptIndex = -1;
@@ -1186,8 +1181,6 @@ extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
 extern "C" int cBXScriptEngine_IsRequestPlaybackEnding(void* self, int a1);
-extern "C" bool cVidEngine_PlayVideo(void* self);
-extern "C" int cVidEngine_IsVideoOnLastFrame(void* self);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" void cTransitionMan_EndTransition(void* p);
 
@@ -1238,7 +1231,7 @@ void tNISList::Update()
                 if (IsVideo(item) == 0) {
                     cBXScriptEngine_ResumeScript(*(void**)this, item->scriptHandle);
                 } else {
-                    cVidEngine_PlayVideo(&mpNISEngine->mpPlayer);
+                    mpNISEngine->PlayVideo();
                 }
             }
         }
@@ -1283,7 +1276,7 @@ void tNISList::Update()
             || cBXScriptEngine_IsRequestPlaybackEnding(*(void**)this, item->scriptHandle) != 0) {
             done = 1;
         }
-    } else if (cVidEngine_IsVideoOnLastFrame(&mpNISEngine->mpPlayer) != 0) {
+    } else if (mpNISEngine->IsVideoOnLastFrame() != 0) {
         tNISList_DoTransitionToNext(((char*)this));
         done = 1;
     }
@@ -1300,7 +1293,6 @@ extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_PlayNextScriptOnAvailable(tNISList* self);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
-extern "C" void cVidEngine_ResetVideoEngine(void* p);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 
 /**
@@ -1339,7 +1331,7 @@ void tNISList::DoSkip()
             cBXScriptEngine_ReleaseRequest(*(void**)this, pendingEntry->scriptHandle);
             pendingEntry->scriptHandle = -1;
         } else if (pendingEntry->scriptHandle >= 0) {
-            cVidEngine_ResetVideoEngine(&mpNISEngine->mpPlayer);
+            mpNISEngine->ResetVideoEngine();
         }
         mNextPendingScriptIndex = idx;
     }
@@ -1657,7 +1649,6 @@ INCLUDE_ASM("scripter/datamanager", tNISList_SetupNextScript);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cSSXScriptEngine_RequestScriptByCategory(void* self, int category, int a, int b, int c);
 extern "C" int cSSXScriptEngine_RequestScriptByIndex(void* self, int key, int a, int b, int c);
-extern "C" bool cVidEngine_ReadyVideo(void** self, const char* file);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 int cCircularBuffer_GetNumEntries_count(void* list) __asm__("cCircularBuffer_GetNumEntries");
 
@@ -1695,7 +1686,7 @@ int tNISList::SetupNextScript(int index, int skipFlagged)
         } else {
             if (mpNISEngine->mpPlayer == 0) {
                 const tVideoDB* videoEntry = GetVideoDBRecord(currEntry);
-                if (cVidEngine_ReadyVideo((void**)&mpNISEngine->mpPlayer, videoEntry->pFileName) != 0)
+                if (mpNISEngine->ReadyVideo(videoEntry->pFileName) != 0)
                     currEntry->scriptHandle = 0;
             }
             return i;
@@ -1710,8 +1701,6 @@ INCLUDE_ASM("scripter/datamanager", tNISList_RemoveFromHead);
 #ifdef SKIP_ASM
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
-extern "C" void cVidEngine_ResetVideoEngine(void* p);
-extern "C" int cVidEngine_IsVideoOnLastFrame(void* self);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" int cCircularBuffer_IsEmpty(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
@@ -1744,7 +1733,7 @@ void tNISList::RemoveFromHead(int n)
                 if (mpNISEngine->mIsPlaying != 0) {
                     const tVideoDB* ent = GetVideoDBRecord(&cmd);
                     int snd;
-                    if (cVidEngine_IsVideoOnLastFrame(&mpNISEngine->mpPlayer) != 0) {
+                    if (mpNISEngine->IsVideoOnLastFrame() != 0) {
                         snd = ent->musicEventEnd;
                     } else {
                         snd = ent->musicEventSkip;
@@ -1755,7 +1744,7 @@ void tNISList::RemoveFromHead(int n)
                         soundMan->SetMusicState(snd);
                     }
                 }
-                cVidEngine_ResetVideoEngine(&mpNISEngine->mpPlayer);
+                mpNISEngine->ResetVideoEngine();
             }
         }
         mList.RemoveFromHead(0);
@@ -1856,7 +1845,6 @@ extern "C" int tNISList_SetupNextScript(tNISList* self, int index, int a2);
 extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cSSXScriptEngine_PlayRequestScript(void* self, int val, int key, int b, int c);
-extern "C" bool cVidEngine_PlayVideo(void* self);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" float cTransitionMan_GetTransitionTimeLeft(void* self);
 extern "C" void cCutSceneTransitionMan_EndCutScene(void* self, float t);
@@ -1889,7 +1877,7 @@ void tNISList::PlayNextScript()
                     (cmd->controlBits >> 3) & 1);
             mpNISEngine->ForcePlayUpdate(cmd->scriptHandle);
         } else {
-            cVidEngine_PlayVideo(&mpNISEngine->mpPlayer);
+            mpNISEngine->PlayVideo();
         }
         if (mInScriptTransition != 0) {
             mIsStartTransition = 1;
@@ -2022,7 +2010,6 @@ extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" void cBXScriptEngine_PauseScript(void* self, int a1);
 extern "C" void cBXScriptEngine_ResumeScript(void* self, int a1);
 extern "C" int cBXScriptEngine_GetRequestState(void* self, int a1);
-extern "C" void cVidEngine_PauseVideo(void* self, int on);
 extern "C" tNISListEntry* cCircularBuffer_operatorIndex(void* list, int i);
 extern "C" void cTransitionMan_PauseTransition(void* p, int on);
 extern "C" void cCutSceneTransitionMan_Pause(void* p, int on);
@@ -2087,7 +2074,7 @@ void tNISList::DoPause(int on, int hard)
                 cBXScriptEngine_PauseScript(((char*)mpNISEngine), it->scriptHandle);
             }
         } else {
-            cVidEngine_PauseVideo(&mpNISEngine->mpPlayer, 1);
+            mpNISEngine->PauseVideo(1);
         }
         if (mIsCutSceneHandler) {
             cCutSceneTransitionMan_Pause(SSXApp->Game->CutSceneTransitionMan, 1);
@@ -2104,7 +2091,7 @@ void tNISList::DoPause(int on, int hard)
                 cBXScriptEngine_ResumeScript(((char*)mpNISEngine), it->scriptHandle);
             }
         } else {
-            cVidEngine_PauseVideo(&mpNISEngine->mpPlayer, 0);
+            mpNISEngine->PauseVideo(0);
         }
         if (mIsCutSceneHandler) {
             cCutSceneTransitionMan_Pause(SSXApp->Game->CutSceneTransitionMan, 0);
