@@ -1,0 +1,55 @@
+// Host platform layer: plat/window, the game window (notes/port/PORT_LAYER.md P3). Never compiled by the PS2 build.
+//
+// One SDL3 window, opened by the D3D11 back end (host/gfx/d3d11backend.cpp) on the game's main thread at its first
+// present, so no window sits unpumped through the boot; that thread then owns it: SDL's event pump runs there, once
+// per game frame (the back end's EndFrame, after the present). A new longest gap between pumps from 0.25 s on is
+// logged, and the longest at exit (Windows marks a window "Not responding" after about 5 s without one: long loads).
+// The window is resizable; the PS2's 640 x 448 frame is shown at the TV's 4:3 aspect, scaled to fit and letterboxed
+// (PlatWindowPictureRect). Closing the window exits the process. Input (keyboard, gamepads) comes in round P5; the
+// pump handles close, resize and focus only.
+//
+// SSX3_HIDDEN=1 keeps the window hidden (automated runs: frames are checked through SSX3_FRAME_DIR, not on screen).
+// SSX3_WINDOW=WxH sets the initial size (default 960 x 720); SSX3_WINDOW_RESIZE=N:WxH resizes the window at the N-th
+// pump (frame), a test of the resize path without a screen.
+// Windows only: on other hosts every function is a stub (PlatWindowOpen returns 0) and SDL is not needed.
+#ifndef HOST_PLAT_WINDOW_H
+#define HOST_PLAT_WINDOW_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * Initialises SDL's video subsystem on the calling thread (it becomes SDL's main thread; no window yet).
+ * @return 1, or 0 when SDL cannot start (the caller falls back to a headless back end)
+ */
+int PlatWindowInit(void);
+
+/**
+ * Opens the game window on the calling thread, which must be the one that called PlatWindowInit.
+ * @return 1, or 0 when the window cannot be created
+ */
+int PlatWindowOpen(void);
+
+/** The open window's native handle (an HWND), or 0. */
+void* PlatWindowNativeHandle(void);
+
+/** The window's drawable size in pixels (0 x 0 when no window is open or it is minimized). */
+void PlatWindowPixelSize(int* width, int* height);
+
+/**
+ * Handles the window's pending events: a close request exits the process (exit(0): the atexit reports run), resize
+ * and focus changes are noted (the back end reads the size each frame). Only the thread that opened the window pumps;
+ * calls from another thread return at once.
+ */
+void PlatWindowPump(void);
+
+/**
+ * The rectangle the 4:3 picture fills in a drawable of @p width x @p height pixels: as large as fits, centred, the
+ * rest left for black bars. @p rect receives x, y, width, height.
+ */
+void PlatWindowPictureRect(int width, int height, int rect[4]);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* HOST_PLAT_WINDOW_H */

@@ -4,6 +4,7 @@
 
 #include "pcgraphicsman.h"
 #include "swbackend.h"
+#include "d3d11backend.h"
 #include "texdecode.h"
 #include "../plat/hostlog.h"
 
@@ -160,13 +161,43 @@ static void ToClip(sGfxVertex* v, float sx, float sy, float sz, float sw)
 
 // ---- construction -----------------------------------------------------------------------------------------------
 
+/**
+ * The back end SSX3_GFX names: d3d11 (the default on Windows: the game window) or software (the default elsewhere:
+ * headless, frames only with SSX3_FRAME_DIR). D3D11 falls back to software when it cannot start. @p name receives
+ * the one made, for the log.
+ */
+static cGfxBackend* CreateBackend(const char** name)
+{
+    const char* which = GfxGetEnv("SSX3_GFX");
+#ifdef _WIN32
+    if (!which)
+        which = "d3d11";
+#endif
+    if (which && !strcmp(which, "d3d11")) {
+        cGfxBackend* b = GfxCreateD3D11Backend();
+        if (b && GfxGetEnv("SSX3_FRAME_DIR_SW")) {
+            *name = "D3D11 + software (SSX3_FRAME_DIR_SW)";
+            return new cGfxTeeBackend(b, new cGfxSoftwareBackend("SSX3_FRAME_DIR_SW"));
+        }
+        if (b) {
+            *name = "D3D11";
+            return b;
+        }
+        HostLog("gfx", "the D3D11 back end cannot start: software back end");
+    } else if (which && strcmp(which, "software")) {
+        HostLog("gfx", "SSX3_GFX=%s: unknown (null, software, d3d11): software back end", which);
+    }
+    *name = "software";
+    return new cGfxSoftwareBackend;
+}
+
 cPCGraphicsMan::cPCGraphicsMan()
 {
     memset(&mList, 0, sizeof mList);
     memset(mTexFunc, kGfxTfxModulate, sizeof mTexFunc);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;
-    mBackend = new cGfxSoftwareBackend;
+    mBackend = CreateBackend(&mBackendName);
     const char* trace = GfxGetEnv("SSX3_GFX_TRACE");
     mTraceFrame = -1;
     if (trace) {
@@ -185,8 +216,8 @@ cPCGraphicsMan::~cPCGraphicsMan()
 void cPCGraphicsMan::Init()
 {
     GFX_SLOT("Init", " ");
-    HostLog("gfx", "PC renderer: %dx%d, software back end (frames dumped with SSX3_FRAME_DIR, every SSX3_FRAME_EVERY)",
-            kScreenWidth, kScreenHeight);
+    HostLog("gfx", "PC renderer: %dx%d, %s back end (frames dumped with SSX3_FRAME_DIR, every SSX3_FRAME_EVERY)",
+            kScreenWidth, kScreenHeight, mBackendName);
 }
 
 // ---- textures ---------------------------------------------------------------------------------------------------

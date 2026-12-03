@@ -126,7 +126,7 @@ void GfxDrawListSortLikePs2(sGfxDrawList* list);
 /** sDrawState_makeSortKey (object/railmodifier.cpp): the PS2 sends buckets in decreasing key order. */
 unsigned int GfxPs2SortKey(const unsigned int* drawState);
 
-/** A renderer back end: the software rasterizer (swbackend.h); the D3D11 one later. */
+/** A renderer back end: the software rasterizer (swbackend.h) or D3D11 in the game window (d3d11backend.h). */
 class cGfxBackend {
 public:
     virtual ~cGfxBackend() {}
@@ -138,6 +138,26 @@ public:
     virtual void BeginFrame(const sGfxDrawList& list) = 0;
     virtual void Draw(const sGfxDrawList& list) = 0;
     virtual void EndFrame(const sGfxDrawList& list) = 0;
+};
+
+/**
+ * Two back ends fed the same calls, the first one first (it owns the window): with SSX3_FRAME_DIR_SW=dir, the D3D11
+ * back end's frames are also rasterized by the software one into dir, from the very same draw lists (the game's
+ * animation follows the vblanks each frame took, so two runs' frame N differ). Owns both.
+ */
+class cGfxTeeBackend : public cGfxBackend {
+public:
+    cGfxTeeBackend(cGfxBackend* first, cGfxBackend* second) : mFirst(first), mSecond(second) {}
+    virtual ~cGfxTeeBackend();
+    virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba);
+    virtual void DestroyTexture(int id);
+    virtual void BeginFrame(const sGfxDrawList& list);
+    virtual void Draw(const sGfxDrawList& list);
+    virtual void EndFrame(const sGfxDrawList& list);
+
+private:
+    cGfxBackend* mFirst;
+    cGfxBackend* mSecond;
 };
 
 #endif /* HOST_GFX_GFXDRAW_H */

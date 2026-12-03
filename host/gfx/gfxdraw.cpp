@@ -169,3 +169,41 @@ void GfxDrawListSortLikePs2(sGfxDrawList* list)
     memcpy(list->mDraws, sorted, sizeof(sGfxDraw) * n);
     free(bucketOf), free(firstDraw), free(key), free(order), free(sorted);
 }
+
+// ---- cGfxTeeBackend ---------------------------------------------------------------------------------------------
+
+cGfxTeeBackend::~cGfxTeeBackend()
+{
+    delete mFirst;
+    delete mSecond;
+}
+
+void cGfxTeeBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba)
+{
+    mFirst->CreateTexture(id, width, height, rgba);
+    mSecond->CreateTexture(id, width, height, rgba);
+}
+
+void cGfxTeeBackend::DestroyTexture(int id)
+{
+    mFirst->DestroyTexture(id);
+    mSecond->DestroyTexture(id);
+}
+
+void cGfxTeeBackend::BeginFrame(const sGfxDrawList& list)
+{
+    mFirst->BeginFrame(list);
+    mSecond->BeginFrame(list);
+}
+
+void cGfxTeeBackend::Draw(const sGfxDrawList& list)
+{
+    mFirst->Draw(list);
+    mSecond->Draw(list);
+}
+
+void cGfxTeeBackend::EndFrame(const sGfxDrawList& list)
+{
+    mFirst->EndFrame(list);
+    mSecond->EndFrame(list);
+}

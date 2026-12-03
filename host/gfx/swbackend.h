@@ -12,7 +12,8 @@
 
 class cGfxSoftwareBackend : public cGfxBackend {
 public:
-    cGfxSoftwareBackend();
+    /** @p dirVariable: the environment variable naming the dump directory (SSX3_FRAME_DIR; the tee's own). */
+    explicit cGfxSoftwareBackend(const char* dirVariable = "SSX3_FRAME_DIR");
     virtual ~cGfxSoftwareBackend();
     virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba);
     virtual void DestroyTexture(int id);
@@ -42,7 +43,7 @@ private:
     sTexture mTextures[kGfxMaxTextures];
     unsigned char* mFrame;          ///< kGfxScreenWidth x kGfxScreenHeight RGBA
     float* mDepth;                  ///< GS-sense Z (1 near, 0 far, cleared to 0)
-    const char* mDir;               ///< SSX3_FRAME_DIR, or 0
+    const char* mDir;               ///< the dump directory (SSX3_FRAME_DIR), or 0
     int mEvery;                     ///< SSX3_FRAME_EVERY
     int mActive;                    ///< rasterizing the current frame
     int mDumped;                    ///< frames written

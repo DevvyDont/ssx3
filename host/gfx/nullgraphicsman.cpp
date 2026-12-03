@@ -195,7 +195,7 @@ void cNullGraphicsMan::FlushRenderer()
 /**
  * DrawFrame ends the frame. Like the PS2's: the viewport back to the whole screen, the frame lock released, the
  * current draw state back to the default; the frame counter (PS2: counted per displayed frame) advances.
- * TODO(plat/gfx): the D3D11 renderer presents here.
+ * (The PC renderer draws and presents its frame first: cPCGraphicsMan::DrawFrame.)
  */
 void cNullGraphicsMan::DrawFrame()
 {

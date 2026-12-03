@@ -9,6 +9,8 @@
 //     cPS2GraphicsMan::computeMatrices), packs colours like its GS packets, and records the render state that
 //     cPS2DeferManager_writeStateChange would give the GS (gsPacket_addAlpha / addTest / addClamp / addZBuf);
 //   - DrawFrame sorts the frame into the PS2's order (GfxDrawListSortLikePs2) and has the back end draw it.
+// The back end: D3D11 in the game window on Windows (d3d11backend.h), the software rasterizer elsewhere or with
+// SSX3_GFX=software (swbackend.h).
 // Slots drawn so far (2D, P4a): RenderTriStrip, RenderIndexedTriList, DrawSprite, DrawRotatedSprite, DrawString3D(1).
 // Models, particles, snow, trails, grid meshes and render targets stay null (P7).
 #ifndef HOST_GFX_PCGRAPHICSMAN_H
@@ -76,6 +78,7 @@ protected:
 
     sGfxDrawList mList;             ///< this frame's draws (host heap)
     cGfxBackend* mBackend;
+    const char* mBackendName;       ///< "D3D11" or "software" (SSX3_GFX)
     unsigned char mTexFunc[kMaxTextures];
     t4Matrix mFrameViews[kMaxFrameViews];
     int mNumFrameViews;

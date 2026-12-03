@@ -1,5 +1,6 @@
 // Host platform layer: plat/gfx, the software back end (see swbackend.h).
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,14 +8,14 @@
 #include "swbackend.h"
 #include "framedump.h"
 
-cGfxSoftwareBackend::cGfxSoftwareBackend()
+cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
 {
     memset(mTextures, 0, sizeof mTextures);
     mFrame = 0;
     mDepth = 0;
     mActive = 0;
     mDumped = 0;
-    mDir = getenv("SSX3_FRAME_DIR");
+    mDir = getenv(dirVariable);
     if (mDir && !*mDir)
         mDir = 0;
     const char* every = getenv("SSX3_FRAME_EVERY");
@@ -126,6 +127,15 @@ static sGfxVertex Lerp(const sGfxVertex& a, const sGfxVertex& b, float t)
     return r;
 }
 
+/**
+ * A screen position as the GS takes it: XYZ2 holds 12.4 fixed point, so vertices sit on a 1/16-pixel grid (rounded
+ * to the nearest here: the float transform's error must not move an edge that lies on a pixel's sample point).
+ */
+static float GsSnap(float pixels)
+{
+    return floorf(pixels * 16.0f + 0.5f) * (1.0f / 16.0f);
+}
+
 /** Clips the triangle to z >= 0 and w > 0 (the near side), projects it and rasterizes the pieces. */
 void cGfxSoftwareBackend::drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1,
                                        const sGfxVertex* v2)
@@ -153,8 +163,8 @@ void cGfxSoftwareBackend::drawTriangle(const sGfxRenderState& st, const sGfxVert
     sScreenVertex s[8];
     for (int i = 0; i < n; i++) {
         float q = 1.0f / in[i].mW;
-        s[i].mX = (in[i].mX * q + 1.0f) * (kGfxScreenWidth * 0.5f);
-        s[i].mY = (1.0f - in[i].mY * q) * (kGfxScreenHeight * 0.5f);
+        s[i].mX = GsSnap((in[i].mX * q + 1.0f) * (kGfxScreenWidth * 0.5f));
+        s[i].mY = GsSnap((1.0f - in[i].mY * q) * (kGfxScreenHeight * 0.5f));
         s[i].mZ = 1.0f - in[i].mZ * q;
         if (st.mPerspective) {
             s[i].mQ = q, s[i].mS = in[i].mU * q, s[i].mT = in[i].mV * q;
@@ -222,16 +232,17 @@ void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVert
         x1 = kGfxScreenWidth - 1;
     if (y1 > kGfxScreenHeight - 1)
         y1 = kGfxScreenHeight - 1;
-    // top-left rule: a sample exactly on an edge belongs to the triangle only for a top or a left edge
+    // top-left rule: a sample exactly on an edge belongs to the triangle only for a top or a left edge. With the
+    // winding positive (clockwise on the y-down screen) a left edge runs up and a top edge runs right
     const float* e0a = p1;
     const float* e0b = p2;
     const float* e1a = p2;
     const float* e1b = p0;
     const float* e2a = p0;
     const float* e2b = p1;
-    bool tl0 = (e0a[1] == e0b[1] && e0b[0] < e0a[0]) || e0b[1] < e0a[1];
-    bool tl1 = (e1a[1] == e1b[1] && e1b[0] < e1a[0]) || e1b[1] < e1a[1];
-    bool tl2 = (e2a[1] == e2b[1] && e2b[0] < e2a[0]) || e2b[1] < e2a[1];
+    bool tl0 = (e0a[1] == e0b[1] && e0b[0] > e0a[0]) || e0b[1] < e0a[1];
+    bool tl1 = (e1a[1] == e1b[1] && e1b[0] > e1a[0]) || e1b[1] < e1a[1];
+    bool tl2 = (e2a[1] == e2b[1] && e2b[0] > e2a[0]) || e2b[1] < e2a[1];
     const sTexture* tex = 0;
     if (st.mTexture >= 0 && st.mTexture < kGfxMaxTextures && mTextures[st.mTexture].mTexels)
         tex = &mTextures[st.mTexture];
