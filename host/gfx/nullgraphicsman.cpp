@@ -872,6 +872,18 @@ void cNullGraphicsMan::setTexture(int id, const char* data, const char* name, un
         strncpy(t.mName, name, sizeof t.mName);
 }
 
+/** unpack (ealib): expands a refpack stream at @p src into @p dst; returns the unpacked size. */
+extern "C" unsigned int unpack(void* src, void* dst);
+
+/** The palette of a PAL4 / PAL8 SHAPE record: the next record's data, as cPS2GraphicsMan::AddTexture reads it. */
+static const char* shapePalette(const SHAPEIMAGE* src)
+{
+    const SHAPEIMAGE* pal = src->next ? (const SHAPEIMAGE*)((const char*)src + src->next) : 0;
+    if (!pal)
+        return 0;
+    return (pal->flags & 0x1000) ? (const char*)pal + pal->dataoffset : (const char*)&pal->dataoffset;
+}
+
 /** AddTexture: the SHAPE record's texels, palette and format, as cPS2GraphicsMan::AddTexture reads them. */
 int cNullGraphicsMan::AddTexture(const SHAPE* shape, const char* name, int lockType, int copyMem, int bindId)
 {
@@ -885,9 +897,7 @@ int cNullGraphicsMan::AddTexture(const SHAPE* shape, const char* name, int lockT
         fmt = src->type == kSHAPE_PAL4 ? (swizzled ? GM_TEXEL_INDEX4S : GM_TEXEL_INDEX4)
                                        : (swizzled ? GM_TEXEL_INDEX8S : GM_TEXEL_INDEX8);
         clutType = 1;
-        const SHAPEIMAGE* pal = src->next ? (const SHAPEIMAGE*)((const char*)src + src->next) : 0;
-        if (pal)
-            clut = (pal->flags & 0x1000) ? (const char*)pal + pal->dataoffset : (const char*)&pal->dataoffset;
+        clut = shapePalette(src);
     } else if (src->type == kSHAPE_RGB15) {
         fmt = GM_TEXEL_ARGB1555;
     }
@@ -908,14 +918,47 @@ int cNullGraphicsMan::AddTexture1(const char* data, const char* name, unsigned i
     return id;
 }
 
+/**
+ * SetNewTextureData: texture @p texId takes another SHAPE record's texels, format and palette, as
+ * cPS2GraphicsMan::SetNewTextureData (render/particle.cpp) does through SetNewTextureData1. The format and palette
+ * come from @p shape's type and its next record (PAL4 / PAL8: the next record's data); the texels from its data, or,
+ * when the bytes after the header start a refpack stream (kREFPACK_TYPE kREFPACK_MAGIC and a 24-bit size), from an
+ * unpacked copy the texture owns. The FE's character select and gear screens swap a rider's outfit textures this
+ * way: replacing only the texels drew the new rider's indices through the old rider's palette.
+ */
 void cNullGraphicsMan::SetNewTextureData(int texId, const SHAPE* shape, int copyMem)
 {
     GFX_SLOT("SetNewTextureData", "%d, %p, %d", texId, (const void*)shape, copyMem);
     if (!validTexture(texId))
         return;
     const SHAPEIMAGE* src = (const SHAPEIMAGE*)shape;
-    mTextures[texId].mData = (src->flags & 0x1000) ? (const char*)src + src->dataoffset
-                                                   : (const char*)&src->dataoffset;
+    int fmt = GM_TEXEL_ARGB8888, clutType = 0;
+    const char* clut = 0;
+    if (src->type == kSHAPE_PAL4 || src->type == kSHAPE_PAL8) {
+        bool swizzled = (src->flags & 0x2000) != 0;
+        fmt = src->type == kSHAPE_PAL4 ? (swizzled ? GM_TEXEL_INDEX4S : GM_TEXEL_INDEX4)
+                                       : (swizzled ? GM_TEXEL_INDEX8S : GM_TEXEL_INDEX8);
+        clutType = 1;
+        clut = shapePalette(src);
+    } else if (src->type == kSHAPE_RGB15) {
+        fmt = GM_TEXEL_ARGB1555;
+    }
+    const unsigned char* b = (const unsigned char*)src;
+    char* unpacked = 0;
+    const SHAPEIMAGE* img = src;
+    if (b[16] == kREFPACK_TYPE && b[17] == kREFPACK_MAGIC) {
+        unsigned int size = ((unsigned int)b[18] << 16 | (unsigned int)b[19] << 8 | b[20]) + 0x10;
+        unpacked = new char[size];
+        memcpy(unpacked, src, 0x10);
+        unpack((void*)&src->dataoffset, unpacked + 0x10);
+        unpacked[0] &= 0x7F;
+        img = (const SHAPEIMAGE*)unpacked;
+    }
+    const char* data = (img->flags & 0x1000) ? (const char*)img + img->dataoffset : (const char*)&img->dataoffset;
+    char* old = mTextures[texId].mOwned;
+    setTexture(texId, data, 0, src->width, src->height, (unsigned int)src->flags >> 28, fmt, clutType, clut);
+    mTextures[texId].mOwned = unpacked;
+    delete[] old;
 }
 
 void cNullGraphicsMan::SetNewTextureData1(int texId, const char* data, unsigned int width, unsigned int height,
@@ -938,6 +981,7 @@ void cNullGraphicsMan::freeTexture(int id)
 {
     if (!validTexture(id))
         return;
+    delete[] mTextures[id].mOwned;
     memset(&mTextures[id], 0, sizeof mTextures[id]);
     if (id >= kFirstNonBindTexture) {
         mTextures[id].mNextFree = mNonBindFreeHead;

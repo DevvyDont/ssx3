@@ -285,6 +285,7 @@ protected:
         signed char mUsed;
         char mName[8];
         int mNextFree;              ///< the non-bind free list (cTextureMan's m_pNonBindFreeTexInfo order)
+        char* mOwned;               ///< an unpacked copy of a packed shape's texels (SetNewTextureData), freed with it
     };
 
     /**
