@@ -5191,7 +5191,7 @@ int loadfileatom(int priority, int *loadArgs) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_load);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void FILESYS_atomic_1900(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
+void *FILESYS_atomic_1900(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadfileatom_18C8(void) __asm__("loadfileatom");
 extern int sync_priority_18C8[] __asm__("sync_priority");
 
@@ -5199,21 +5199,20 @@ extern int sync_priority_18C8[] __asm__("sync_priority");
  * Loads a whole file into newly allocated memory, synchronously.
  *
  * Runs loadfileatom through FILESYS_atomic() at sync_priority: it opens the file, allocates its size through
- * the file-system allocator hook (with @p flags as the allocation flags) and reads it. The C is declared void,
- * but the asm leaves FILESYS_atomic's result, the buffer or 0, in the return register, and callers use it.
- * FILE_loadz() differs only in the 0 it stores in the argument block's fourth word, which loadfileatom
- * does not read.
+ * the file-system allocator hook (with @p flags as the allocation flags) and reads it. FILE_loadz() differs only
+ * in the 0 it stores in the argument block's fourth word, which loadfileatom does not read.
  *
  * @param name  file name
  * @param flags  allocation flags for the buffer
+ * @return FILESYS_atomic's result: the buffer, or 0
  */
-void FILE_load(int name, int flags) {
+void *FILE_load(int name, int flags) {
     int buf[8];
 
     buf[0] = name;
     buf[3] = 1;
     buf[4] = flags;
-    FILESYS_atomic_1900(loadfileatom_18C8, 0, sync_priority_18C8[0], buf);
+    return FILESYS_atomic_1900(loadfileatom_18C8, 0, sync_priority_18C8[0], buf);
 }
 #endif
 
@@ -5221,7 +5220,7 @@ void FILE_load(int name, int flags) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadz);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void FILESYS_atomic_1908(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
+void *FILESYS_atomic_1908(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadfileatom_1908(void) __asm__("loadfileatom");
 extern int sync_priority_1908[] __asm__("sync_priority");
 
@@ -5229,19 +5228,19 @@ extern int sync_priority_1908[] __asm__("sync_priority");
  * Loads a whole file into newly allocated memory, synchronously; the variant of FILE_load().
  *
  * Same call as FILE_load() (loadfileatom through FILESYS_atomic() at sync_priority) except that the argument
- * block's fourth word is 0 instead of 1. The C is declared void, but the buffer (or 0) is left in the return
- * register and callers use it.
+ * block's fourth word is 0 instead of 1.
  *
  * @param name  file name
  * @param flags  allocation flags for the buffer
+ * @return FILESYS_atomic's result: the buffer, or 0
  */
-void FILE_loadz(int name, int flags) {
+void *FILE_loadz(int name, int flags) {
     int buf[8];
 
     buf[0] = name;
     buf[3] = 0;
     buf[4] = flags;
-    FILESYS_atomic_1908(loadfileatom_1908, 0, sync_priority_1908[0], buf);
+    return FILESYS_atomic_1908(loadfileatom_1908, 0, sync_priority_1908[0], buf);
 }
 #endif
 
@@ -5422,15 +5421,16 @@ extern int FILESYS_atomic_1BB8(void (*)(void), int, int, void *) __asm__("FILESY
  * @param name  the file name
  * @param address  where to load it
  * @param maxsize  the maximum number of bytes
+ * @return FILESYS_atomic's result (loadfileatatom's)
  */
-void FILE_loadatz(int name, int address, int maxsize) {
+int FILE_loadatz(int name, int address, int maxsize) {
     S_1BB8 req;
     req.a = name;
     req.b = address;
     req.c = maxsize;
     req.d = 0;
     req.e = 0;
-    FILESYS_atomic_1BB8(f_1BB8_cb, 0, sync_priority_1BB8[0], &req);
+    return FILESYS_atomic_1BB8(f_1BB8_cb, 0, sync_priority_1BB8[0], &req);
 }
 #endif
 
@@ -5596,24 +5596,24 @@ int loadbigheaderatom(int priority, int *loadArgs) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadbigheader);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-void FILESYS_atomic_1EC8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
+void *FILESYS_atomic_1EC8(void (*)(void), int, int, void *) __asm__("FILESYS_atomic");
 void loadbigheaderatom_1EC8(void) __asm__("loadbigheaderatom");
 extern int sync_priority_1EC8[] __asm__("sync_priority");
 
 /**
- * Loads a BIG archive's header through FILESYS_atomic (loadbigheaderatom, sync priority), fourth word 1. Declared void; the
- * header is left in the return register.
+ * Loads a BIG archive's header through FILESYS_atomic (loadbigheaderatom, sync priority), fourth word 1.
  *
  * @param fileName  the archive path
  * @param memFlags  the allocation flags
+ * @return FILESYS_atomic's result: the header, or 0
  */
-void FILE_loadbigheader(int fileName, int memFlags) {
+void *FILE_loadbigheader(int fileName, int memFlags) {
     int buf[8];
 
     buf[0] = fileName;
     buf[2] = memFlags;
     buf[3] = 1;
-    FILESYS_atomic_1EC8(loadbigheaderatom_1EC8, 0, sync_priority_1EC8[0], buf);
+    return FILESYS_atomic_1EC8(loadbigheaderatom_1EC8, 0, sync_priority_1EC8[0], buf);
 }
 #endif
 
@@ -5854,15 +5854,15 @@ int FILE_loadpackz_impl(int name, int size) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadpack);
 #ifdef SKIP_ASM
-extern void FILE_loadpackz();
-
 /**
- * Loads a file and unpacks it if compressed (the public entry point); forwards to FILE_loadpackz.
+ * Loads a file and unpacks it if compressed (the public entry point); returns FILE_loadpackz().
  *
- * Declared without parameters: the name and flags pass through in $4 and $5.
+ * @param name  the file name
+ * @param flags  allocation flags
+ * @return the data, or null on failure
  */
-void FILE_loadpack(void) {
-    FILE_loadpackz();
+int FILE_loadpack(int name, int flags) {
+    return FILE_loadpackz_impl(name, flags);
 }
 #endif
 
@@ -5942,15 +5942,16 @@ int FILE_loadpackatz_pkz(int name, int dst, int max) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2DCAE8", FILE_loadpackat);
 #ifdef SKIP_ASM
-extern void FILE_loadpackatz();
-
 /**
- * Thin wrapper that calls FILE_loadpackatz().
+ * Loads a file into a caller's buffer, unpacking it when compressed: a thin wrapper that returns FILE_loadpackatz().
  *
- * Declared without parameters: the caller's arguments reach FILE_loadpackatz() unchanged in their registers.
+ * @param name  file name
+ * @param dst   destination buffer
+ * @param max   maximum number of bytes to copy, or 0 or less for no limit
+ * @return the number of bytes copied, or 0 if loading or unpacking failed
  */
-void FILE_loadpackat(void) {
-    FILE_loadpackatz();
+int FILE_loadpackat(int name, int dst, int max) {
+    return FILE_loadpackatz_pkz(name, dst, max);
 }
 #endif
 
@@ -6703,7 +6704,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readexec);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern void sceLseek(int, int, int);
+extern int sceLseek(int, int, int);
 extern int FILEDEV_lasthandle_33B0 __asm__("FILEDEV_lasthandle");
 extern int FILEDEV_lastReadEnd_33B0 __asm__("FILEDEV_lastReadEnd");
 extern int sceRead_33B0(int, int, int) __asm__("sceRead");
@@ -6763,23 +6764,26 @@ int FILEDEV_write(int handle, int buffer, int offset, int size) {
 INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_getsize);
 #ifdef SKIP_ASM
 extern int CDVD_readFileEntry(int, char *, int *, int *);
-extern void sceLseek(int, int, int);
+extern int sceLseek(int, int, int);
 
 /**
  * Returns the size of an open file: a disc file's from the CD file table (CDVD_readFileEntry), a host file's by seeking to
- * its end. Declared void; the size is left in the return register.
+ * its end.
  *
  * @param handle  the device handle
+ * @return the size in bytes
  */
-void FILEDEV_getsize(int handle) {
+int FILEDEV_getsize(int handle) {
     int temp_4;
+    int size;
 
     temp_4 = handle & 0xFFFFFF;
     if ((handle >> 0x18) == 1) {
-        CDVD_readFileEntry(temp_4, 0, 0, 0);
-        return;
+        size = CDVD_readFileEntry(temp_4, 0, 0, 0);
+    } else {
+        size = sceLseek(temp_4, 0, 2);
     }
-    sceLseek(temp_4, 0, 2);
+    return size;
 }
 #endif
 

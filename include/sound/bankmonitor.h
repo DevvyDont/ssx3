@@ -423,7 +423,7 @@ struct cMonitor : cSndPlayOpts {
     void MONITOR_Destroy(int idx) __asm__("cMonitor_MONITOR_Destroy");
     void MONITOR_DestroyAll() __asm__("cMonitor_MONITOR_DestroyAll");
     void MONITOR_DestroyAll1(tMonitorCallback callback) __asm__("cMonitor_MONITOR_DestroyAll1");
-    void* MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
+    void MONITOR_BeginMonitoring() __asm__("cMonitor_MONITOR_BeginMonitoring__FPv");
 };
 
 struct cBankMonitor : cMonitor {

@@ -42,7 +42,7 @@ extern "C" void cMemMan_initialize(unsigned int base, unsigned int size)
 //100%
 INCLUDE_ASM("bx/memblockman", cMemMan_internalAlloc);
 #ifdef SKIP_ASM
-extern "C" void* cMemBlockMan_alloc(unsigned int size);
+extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align);
 extern "C" void MEM_clear(void* p, unsigned int n);
 extern char TheDynamicMemMan[];
 // PORT: cDynamicMemMan_allocAlign__FPv / cDynamicMemMan_allocAlignHdr__FPv take (heap, align, size); the defining unit declares 1 arg.
@@ -66,7 +66,7 @@ extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, in
 {
     void* block;
     if (top == 0 && size != 0 && size <= 0x200) {
-        block = cMemBlockMan_alloc(size);
+        block = cMemBlockMan_alloc(size, align);
     } else {
         if (align <= 15)
             align = 16;
@@ -310,8 +310,6 @@ extern void* cMemBlockMan_m_container256;
 extern void* cMemBlockMan_m_container512;
 extern int cMemBlockMan_m_initialized;
 
-// PORT: binds the real 2-arg body; the unit declares a 1-arg prototype used by callers
-extern "C" void* cMemBlockMan_alloc_impl(unsigned int size, unsigned int align) __asm__("cMemBlockMan_alloc");
 /**
  * Allocates a small block from the fixed-size block pools, or from the heap when they cannot serve it.
  *
@@ -324,7 +322,7 @@ extern "C" void* cMemBlockMan_alloc_impl(unsigned int size, unsigned int align) 
  * @param align  the alignment
  * @return the block
  */
-extern "C" void* cMemBlockMan_alloc_impl(unsigned int size, unsigned int align)
+extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align)
 {
     size = size > align ? size : align;
     if (cMemBlockMan_m_initialized) {

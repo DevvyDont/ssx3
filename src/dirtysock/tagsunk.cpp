@@ -5032,14 +5032,21 @@ INCLUDE_ASM("dirtysock/tagsunk", BuddyMan_isLoggedIn);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern "C" int64_t f_261460(void* p) __asm__("BuddyMan_isLoggedIn");
+// BuddyMan_isLoggedIn's result: retail computes the flag in a 64-bit register (li / movz; an int or bool result
+// changes that), the host returns the int its callers read.
+#ifdef HOST
+typedef int tLoggedInFlag;
+#else
+typedef int64_t tLoggedInFlag;
+#endif /* HOST */
+extern "C" tLoggedInFlag f_261460(void* p) __asm__("BuddyMan_isLoggedIn");
 /**
  * Tells whether the buddy manager is connected and logged in.
  *
  * @param buddyMan  the buddy manager
  * @return 1 when mpBuddyApi is set, mState is not 1 (connecting) and mbLoggedIn is set, otherwise 0
  */
-extern "C" int64_t f_261460(void* buddyMan)
+extern "C" tLoggedInFlag f_261460(void* buddyMan)
 {
     BuddyMan* buddyBytes = (BuddyMan*)buddyMan;
     return buddyBytes->mpBuddyApi != 0 && (buddyBytes->mState ^ 1) != 0 && buddyBytes->mbLoggedIn != 0;

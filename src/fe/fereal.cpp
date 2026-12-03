@@ -1532,7 +1532,8 @@ extern "C" void cMoviePlayer_asyncRender(void* h, int a1);
 extern "C" void cUIEngine_render3D(void* ui);
 extern "C" void cFERiderManager_render(void* p);
 extern "C" void cUIEngine_render2D(void* ui);
-extern "C" void cSSXAudio_Update(void* snd, int a1, float t);
+// The retail callers also pass a flag in the next integer register; cSSXAudio::Update does not read it.
+extern "C" void cSSXAudio_Update(void* snd, float t, int a1);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern int cRealFE_mMovieList;
 extern t4Matrix t4mat_Identity;
@@ -1707,7 +1708,7 @@ bool cRealFE::render()
     GrMan->PopViewport();
     cUIEngine_render2D(mpUI);
     GrMan->DrawFrame();
-    cSSXAudio_Update(cAudioInterface_bxAudio(), 0, 0.019999999552965164f);
+    cSSXAudio_Update(cAudioInterface_bxAudio(), 0.019999999552965164f, 0);
     return true;
 }
 #endif

@@ -363,8 +363,8 @@ struct t4VectorXYZW : t4Vector {
     t4VectorXYZW(float ax, float ay, float az, float aw) { x = ax; y = ay; z = az; w = aw; }
 };
 
-// PORT: tQuaternion_tQuaternion returns the quaternion by value (hidden result pointer).
-extern "C" t4VectorXYZW tQuaternion_tQuaternion_v(t4Matrix* mat) __asm__("tQuaternion_tQuaternion");
+// tQuaternion_tQuaternion (below) fills the quaternion it is given and returns it.
+extern "C" t4Vector* tQuaternion_fromMatrix(t4Vector* quat, t4Matrix* mat) __asm__("tQuaternion_tQuaternion");
 
 /**
  * Splits a rigid transform matrix into a pose: its translation row and its rotation quaternion.
@@ -380,7 +380,9 @@ extern "C" t4VectorXYZW tQuaternion_tQuaternion_v(t4Matrix* mat) __asm__("tQuate
 extern "C" tPose* tPose_tPose(tPose* out, t4Matrix* mat)
 {
     out->P = t4VectorXYZW(mat->row[3].x, mat->row[3].y, mat->row[3].z, mat->row[3].w);
-    out->Q = tQuaternion_tQuaternion_v(mat);
+    t4Vector quat;
+    tQuaternion_fromMatrix(&quat, mat);
+    out->Q = quat;
     return out;
 }
 #endif

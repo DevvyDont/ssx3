@@ -494,7 +494,14 @@ extern "C" void cUIEngine_render2D(void* p);
 extern "C" void cBXLoadIndicator_Render(void* p);
 extern "C" int cMenuSys_isActive(void* p);
 extern "C" void cMenuSys_render(void* p);
+// The retail callers also pass a flag in the integer register after self; cSSXAudio::Update(float dt) does not read
+// it. The host passes the frame time where the definition reads it.
+#ifdef HOST
+extern "C" void cSSXAudio_Update(void* self, float dt);
+static inline void cSSXAudio_Update(void* self, int flag, float dt) { cSSXAudio_Update(self, dt); }
+#else
 extern "C" void cSSXAudio_Update(void* self, int a, float dt);
+#endif /* HOST */
 extern "C" void cWorldTriggerManager_Update(void* p);
 
 /**

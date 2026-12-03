@@ -87,8 +87,6 @@ extern "C" void* cBankManager_cBankManager(void* self, int embedded, int count, 
 extern "C" void* cStreamSys_cStreamSys(void* self, int inchrg, int banks, int count, int heap);
 extern "C" char* cController_cController(char* self, int embedded, int a2, int a3, int heap);
 extern "C" void* operator_new__FUi(unsigned int size, const char* tag, int flags, int d);
-// PORT: cSSXAudio_SetCurrVolume's real parameter order is (self, int, float).
-void cSSXAudio_SetCurrVolume_4C68(void*, int, float) __asm__("cSSXAudio_SetCurrVolume");
 extern "C" void cSSXAudio_SetPreset(cSSXAudio* self, int mode);
 extern "C" void cSSXAudio_ReadPlayListNames(cSSXAudio* self);
 extern "C" void cSSXAudio_SelectPlayList(cSSXAudio* self, const char* name);
@@ -285,7 +283,7 @@ extern "C" char* cSSXAudio_cSSXAudio(cSSXAudio* self, int inchrg, int maxBanks, 
         A_4C68->m6394[i] = 1.0f;
         A_4C68->m63E4[i] = 1.0f;
     }
-    cSSXAudio_SetCurrVolume_4C68(self, 0, 0.9090909361839294f);
+    self->SetCurrVolume(0, 0.9090909361839294f);
     self->mPreset = 0;
     self->SetPreset(0);
     self->ReadPlayListNames();
@@ -402,7 +400,7 @@ cSSXAudio::cSSXAudio(int maxBanks, int maxStreams, int audioMode)
         mDuckLevel[i] = 1.0f;
         mMixLevel[i] = 1.0f;
     }
-    SetCurrVolume(10.0f / 11.0f, 0);
+    SetCurrVolume(0, 10.0f / 11.0f);
     mPreset = 0;
     SetPreset(0);
     ReadPlayListNames();
@@ -1786,7 +1784,6 @@ void cSSXAudio::StartEventWithNoStartGate()
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_Volume2Float);
 #ifdef SKIP_ASM
-// PORT: real arity is (self, n); the unit declares cSSXAudio_Volume2Float(void*) for its callers.
 static inline float clamp_73D8(float f, float lo, float hi)
 {
     if (f >= lo) {
@@ -1810,24 +1807,22 @@ float cSSXAudio::Volume2Float(int n)
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplyMusicVolume);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_Volume2Float(void*);
-// PORT: cSSXAudio_SetCurrVolume's real parameter order is (self, int, float); the unit declares (self, float, int).
-void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVolume");
 
 /**
- * Applies the music volume setting (0..11, passed on in $a1 to cSSXAudio_Volume2Float) to the Music, Ambient and DJ controls.
+ * Applies the music volume setting (0..11, converted by Volume2Float()) to the Music, Ambient and DJ controls.
  *
  * Sets controls 1 and 8 to the level, and control 2 too when DJ speech is on (mDJSpeech) and unk_608C is not 2. The
- * options screens, the pause options, the memory-card load and cSSXApp_initload call it. The setting is not a declared
- * parameter: it stays in $a1 for cSSXAudio_Volume2Float.
+ * options screens, the pause options, the memory-card load and cSSXApp_initload call it.
+ *
+ * @param setting  the music volume setting, 0..11
  */
-void cSSXAudio::ApplyMusicVolume()
+void cSSXAudio::ApplyMusicVolume(int setting)
 {
-    float level = cSSXAudio_Volume2Float(this);
-    cSSXAudio_SetCurrVolume_if(this, 1, level);
-    cSSXAudio_SetCurrVolume_if(this, 8, level);
+    float level = Volume2Float(setting);
+    SetCurrVolume(1, level);
+    SetCurrVolume(8, level);
     if (mDJSpeech != 0 && mRadioModeID != kRADIOMODE_MOUNTAIN) {
-        cSSXAudio_SetCurrVolume_if(this, 2, level);
+        SetCurrVolume(2, level);
     }
 }
 #endif
@@ -1835,26 +1830,25 @@ void cSSXAudio::ApplyMusicVolume()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetSFXVolume);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_Volume2Float(void*);
-// PORT: cSSXAudio_SetCurrVolume's real parameter order is (self, int, float); the unit declares (self, float, int).
-void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVolume");
 
 /**
- * Applies the sound-effect volume setting (0..11, passed on in $a1) to the SFX, PA, Board and Collision controls.
+ * Applies the sound-effect volume setting (0..11) to the SFX, PA, Board and Collision controls.
  *
- * Sets controls 5, 3, 6 and 7 to cSSXAudio_Volume2Float's level, and with mArcadeSFX set also 9 and 10 (ArcadeSFX,
- * ArcadeSpeech). The setting is not a declared parameter: it stays in $a1 for cSSXAudio_Volume2Float.
+ * Sets controls 5, 3, 6 and 7 to Volume2Float()'s level, and with mArcadeSFX set also 9 and 10 (ArcadeSFX,
+ * ArcadeSpeech).
+ *
+ * @param setting  the sound-effect volume setting, 0..11
  */
-void cSSXAudio::SetSFXVolume()
+void cSSXAudio::SetSFXVolume(int setting)
 {
-    float level = cSSXAudio_Volume2Float(this);
-    cSSXAudio_SetCurrVolume_if(this, 5, level);
-    cSSXAudio_SetCurrVolume_if(this, 3, level);
-    cSSXAudio_SetCurrVolume_if(this, 6, level);
-    cSSXAudio_SetCurrVolume_if(this, 7, level);
+    float level = Volume2Float(setting);
+    SetCurrVolume(5, level);
+    SetCurrVolume(3, level);
+    SetCurrVolume(6, level);
+    SetCurrVolume(7, level);
     if (mArcadeSFX != 0) {
-        cSSXAudio_SetCurrVolume_if(this, 9, level);
-        cSSXAudio_SetCurrVolume_if(this, 10, level);
+        SetCurrVolume(9, level);
+        SetCurrVolume(10, level);
     }
 }
 #endif
@@ -1862,24 +1856,21 @@ void cSSXAudio::SetSFXVolume()
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_ApplySpeechVolume);
 #ifdef SKIP_ASM
-extern "C" float cSSXAudio_Volume2Float(void*);
-extern "C" void cSSXAudio_SetCurrVolume(cSSXAudio*, float, int);
 
 /**
- * Applies the character speech volume setting (0..11, passed on in $a1) to control 4 (Character).
+ * Applies the character speech volume setting (0..11) to control 4 (Character).
  *
- * The setting is not a declared parameter: it stays in $a1 for cSSXAudio_Volume2Float.
+ * @param setting  the character speech volume setting, 0..11
  */
-void cSSXAudio::ApplySpeechVolume()
+void cSSXAudio::ApplySpeechVolume(int setting)
 {
-    SetCurrVolume(cSSXAudio_Volume2Float(this), 4);
+    SetCurrVolume(4, Volume2Float(setting));
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetDJSpeech);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SetCurrVolume(cSSXAudio*, float, int);
 extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 
 /**
@@ -1894,10 +1885,10 @@ extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 void cSSXAudio::SetDJSpeech(int on)
 {
     if (on != 0 && mRadioModeID != kRADIOMODE_MOUNTAIN && mRadioModeID != kRADIOMODE_PLAYLIST) {
-        SetCurrVolume(GetCurrSetVolume(1), 2);
+        SetCurrVolume(2, GetCurrSetVolume(1));
         mDJSpeech = 1;
     } else {
-        SetCurrVolume(0.0f, 2);
+        SetCurrVolume(2, 0.0f);
         mDJSpeech = 0;
     }
 }
@@ -1906,7 +1897,6 @@ void cSSXAudio::SetDJSpeech(int on)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetArcadeSFX);
 #ifdef SKIP_ASM
-extern "C" void cSSXAudio_SetCurrVolume(cSSXAudio*, float, int);
 extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 
 /**
@@ -1919,11 +1909,11 @@ extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 void cSSXAudio::SetArcadeSFX(int on)
 {
     if (on != 0) {
-        SetCurrVolume(GetCurrSetVolume(5), 9);
-        SetCurrVolume(GetCurrSetVolume(5), 10);
+        SetCurrVolume(9, GetCurrSetVolume(5));
+        SetCurrVolume(10, GetCurrSetVolume(5));
     } else {
-        SetCurrVolume(0.0f, 9);
-        SetCurrVolume(0.0f, 10);
+        SetCurrVolume(9, 0.0f);
+        SetCurrVolume(10, 0.0f);
     }
     mArcadeSFX = on;
 }
@@ -2016,10 +2006,10 @@ extern "C" void SNDmastervol(signed char vol);
  * levels at +0x636C. Quirk: control 1 calls cMusicSys_UpdateSong twice, the first time before the new gain is computed.
  *
  * @param self_  the audio system (this)
- * @param volume      the new level, 0..1 (On Tour v)
  * @param ch     the volume control (On Tour eVolumeControl volumeControl)
+ * @param volume      the new level, 0..1 (On Tour v)
  */
-void cSSXAudio::SetCurrVolume(float volume, int ch)
+void cSSXAudio::SetCurrVolume(int ch, float volume)
 {
     cSSXAudio* self = this;
     volume = MaxOf(MinOf(volume, 1.0f), 0.0f);
@@ -2173,8 +2163,6 @@ float* cSSXAudio::GetCurrSetVolumePtr(int idx)
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_IncCurrVolume);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_SetCurrVolume's real parameter order is (self, int, float); the unit declares (self, float, int).
-void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVolume");
 
 /**
  * Raises one volume control by one step (1/11) through SetCurrVolume (cSSXAudio_SetCurrVolume).
@@ -2184,14 +2172,12 @@ void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVol
  */
 void cSSXAudio::IncCurrVolume(int idx)
 {
-    cSSXAudio_SetCurrVolume_if(((char*)this), idx, mSoundVolume[idx].setVolume + 0.09090909361839294f);
+    SetCurrVolume(idx, mSoundVolume[idx].setVolume + 0.09090909361839294f);
 }
 #endif
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_DecCurrVolume);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_SetCurrVolume's real parameter order is (self, int, float); the unit declares (self, float, int).
-void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVolume");
 
 /**
  * Lowers one volume control by one step (1/11) through SetCurrVolume (cSSXAudio_SetCurrVolume).
@@ -2201,7 +2187,7 @@ void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVol
  */
 void cSSXAudio::DecCurrVolume(int idx)
 {
-    cSSXAudio_SetCurrVolume_if(((char*)this), idx, mSoundVolume[idx].setVolume - 0.09090909361839294f);
+    SetCurrVolume(idx, mSoundVolume[idx].setVolume - 0.09090909361839294f);
 }
 #endif
 
@@ -2975,7 +2961,6 @@ extern float gEliseScaling;
 extern float gRocoScaling;
 extern float gPsymonScaling;
 extern float gDeiterScaling;
-extern "C" void cSSXAudio_SetCurrVolume(cSSXAudio*, float, int);
 extern "C" float cSSXAudio_GetCurrSetVolume(cSSXAudio* self, int a1);
 
 /**
@@ -3031,25 +3016,23 @@ void cSSXAudio::InitSoundLevels(int mode)
         gPsymonScaling = 1.0f;
         gDeiterScaling = 0.949999988079071f;
     }
-    SetCurrVolume(GetCurrSetVolume(0), 0);
-    SetCurrVolume(GetCurrSetVolume(1), 1);
-    SetCurrVolume(GetCurrSetVolume(2), 2);
-    SetCurrVolume(GetCurrSetVolume(3), 3);
-    SetCurrVolume(GetCurrSetVolume(4), 4);
-    SetCurrVolume(GetCurrSetVolume(5), 5);
-    SetCurrVolume(GetCurrSetVolume(6), 6);
-    SetCurrVolume(GetCurrSetVolume(7), 7);
-    SetCurrVolume(GetCurrSetVolume(8), 8);
-    SetCurrVolume(GetCurrSetVolume(9), 9);
-    SetCurrVolume(GetCurrSetVolume(10), 10);
+    SetCurrVolume(0, GetCurrSetVolume(0));
+    SetCurrVolume(1, GetCurrSetVolume(1));
+    SetCurrVolume(2, GetCurrSetVolume(2));
+    SetCurrVolume(3, GetCurrSetVolume(3));
+    SetCurrVolume(4, GetCurrSetVolume(4));
+    SetCurrVolume(5, GetCurrSetVolume(5));
+    SetCurrVolume(6, GetCurrSetVolume(6));
+    SetCurrVolume(7, GetCurrSetVolume(7));
+    SetCurrVolume(8, GetCurrSetVolume(8));
+    SetCurrVolume(9, GetCurrSetVolume(9));
+    SetCurrVolume(10, GetCurrSetVolume(10));
 }
 #endif
 
 //100%
 INCLUDE_ASM("sound/ssxAudio", cSSXAudio_SetPreset);
 #ifdef SKIP_ASM
-// PORT: cSSXAudio_SetCurrVolume's real parameter order is (self, int, float); the unit declares (self, float, int).
-void cSSXAudio_SetCurrVolume_if(void*, int, float) __asm__("cSSXAudio_SetCurrVolume");
 
 /**
  * Applies a sound preset: stores it in mPreset and sets the ten volume controls and the arcade sounds for it.
@@ -3066,81 +3049,81 @@ void cSSXAudio::SetPreset(int mode)
     mPreset = mode;
     switch (mode) {
     case kSOUNDPRESET_All:
-        cSSXAudio_SetCurrVolume_if(this, 1, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 5, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 2, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 3, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 4, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 6, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 7, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 8, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 9, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 10, 0.9090909361839294f);
+        SetCurrVolume(1, 0.9090909361839294f);
+        SetCurrVolume(5, 0.9090909361839294f);
+        SetCurrVolume(2, 0.9090909361839294f);
+        SetCurrVolume(3, 0.9090909361839294f);
+        SetCurrVolume(4, 0.9090909361839294f);
+        SetCurrVolume(6, 0.9090909361839294f);
+        SetCurrVolume(7, 0.9090909361839294f);
+        SetCurrVolume(8, 0.9090909361839294f);
+        SetCurrVolume(9, 0.9090909361839294f);
+        SetCurrVolume(10, 0.9090909361839294f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_NoSpeech:
-        cSSXAudio_SetCurrVolume_if(this, 1, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 5, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 2, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 3, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 4, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 6, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 7, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 8, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 9, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 10, 0.0f);
+        SetCurrVolume(1, 0.9090909361839294f);
+        SetCurrVolume(5, 0.9090909361839294f);
+        SetCurrVolume(2, 0.0f);
+        SetCurrVolume(3, 0.0f);
+        SetCurrVolume(4, 0.0f);
+        SetCurrVolume(6, 0.9090909361839294f);
+        SetCurrVolume(7, 0.9090909361839294f);
+        SetCurrVolume(8, 0.9090909361839294f);
+        SetCurrVolume(9, 0.0f);
+        SetCurrVolume(10, 0.0f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_NoMusic:
-        cSSXAudio_SetCurrVolume_if(this, 1, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 5, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 2, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 3, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 4, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 6, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 7, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 8, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 9, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 10, 0.9090909361839294f);
+        SetCurrVolume(1, 0.0f);
+        SetCurrVolume(5, 0.9090909361839294f);
+        SetCurrVolume(2, 0.9090909361839294f);
+        SetCurrVolume(3, 0.9090909361839294f);
+        SetCurrVolume(4, 0.9090909361839294f);
+        SetCurrVolume(6, 0.9090909361839294f);
+        SetCurrVolume(7, 0.9090909361839294f);
+        SetCurrVolume(8, 0.9090909361839294f);
+        SetCurrVolume(9, 0.9090909361839294f);
+        SetCurrVolume(10, 0.9090909361839294f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_EffectsOnly:
-        cSSXAudio_SetCurrVolume_if(this, 1, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 5, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 2, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 3, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 4, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 6, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 7, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 8, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 9, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 10, 0.0f);
+        SetCurrVolume(1, 0.0f);
+        SetCurrVolume(5, 0.9090909361839294f);
+        SetCurrVolume(2, 0.0f);
+        SetCurrVolume(3, 0.0f);
+        SetCurrVolume(4, 0.0f);
+        SetCurrVolume(6, 0.9090909361839294f);
+        SetCurrVolume(7, 0.9090909361839294f);
+        SetCurrVolume(8, 0.9090909361839294f);
+        SetCurrVolume(9, 0.0f);
+        SetCurrVolume(10, 0.0f);
         SetArcadeSFX(1);
         break;
     case kSOUNDPRESET_MusicOnly:
-        cSSXAudio_SetCurrVolume_if(this, 1, 0.9090909361839294f);
-        cSSXAudio_SetCurrVolume_if(this, 5, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 2, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 3, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 4, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 6, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 7, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 8, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 9, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 10, 0.0f);
+        SetCurrVolume(1, 0.9090909361839294f);
+        SetCurrVolume(5, 0.0f);
+        SetCurrVolume(2, 0.0f);
+        SetCurrVolume(3, 0.0f);
+        SetCurrVolume(4, 0.0f);
+        SetCurrVolume(6, 0.0f);
+        SetCurrVolume(7, 0.0f);
+        SetCurrVolume(8, 0.0f);
+        SetCurrVolume(9, 0.0f);
+        SetCurrVolume(10, 0.0f);
         SetArcadeSFX(0);
         break;
     case kSOUNDPRESET_Silent:
-        cSSXAudio_SetCurrVolume_if(this, 1, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 5, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 2, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 3, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 4, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 6, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 7, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 8, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 9, 0.0f);
-        cSSXAudio_SetCurrVolume_if(this, 10, 0.0f);
+        SetCurrVolume(1, 0.0f);
+        SetCurrVolume(5, 0.0f);
+        SetCurrVolume(2, 0.0f);
+        SetCurrVolume(3, 0.0f);
+        SetCurrVolume(4, 0.0f);
+        SetCurrVolume(6, 0.0f);
+        SetCurrVolume(7, 0.0f);
+        SetCurrVolume(8, 0.0f);
+        SetCurrVolume(9, 0.0f);
+        SetCurrVolume(10, 0.0f);
         SetArcadeSFX(0);
         break;
     }

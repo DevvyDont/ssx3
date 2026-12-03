@@ -289,18 +289,16 @@ int cExecutionMan_checkHalt(void* self, int flag);
 //100%
 INCLUDE_ASM("bx/appman", cAppMan_halt);
 #ifdef SKIP_ASM
-extern "C" void cExecutionMan_halt(cExecutionMan*);
-
 /**
- * Halts through the execution manager: calls cExecutionMan_halt on the app manager's execution manager (+0x8).
+ * Halts through the execution manager: passes the halt callback and its data to cExecutionMan::halt() on the app
+ * manager's execution manager (+0x8). Nothing in the C calls it.
  *
- * The second and third argument registers (the halt callback and its data) pass through unchanged, though the C
- * declares only the app manager. Nothing in the C calls it.
- *
+ * @param callback  the halt callback
+ * @param data  the data passed to it
  */
-void cAppMan::halt()
+void cAppMan::halt(void (*callback)(void*), void* data)
 {
-    cExecutionMan_halt(ExecutionMan);
+    ExecutionMan->halt(callback, data);
 }
 #endif
 

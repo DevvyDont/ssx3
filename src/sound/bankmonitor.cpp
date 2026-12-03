@@ -923,7 +923,7 @@ cMonitor::~cMonitor()
 #endif
 
 extern "C" void cMonitor_Tick100Hz();
-extern "C" void* SNDSYS_add100hzclient(void (*client)());
+extern "C" void SNDSYS_add100hzclient(void (*client)());
 
 //98.75%
 INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_BeginMonitoring__FPv);
@@ -933,12 +933,10 @@ INCLUDE_ASM("sound/bankmonitor", cMonitor_MONITOR_BeginMonitoring__FPv);
  *
  * cMonitor_Tick100Hz forwards to gMonitor's first virtual method; SNDSYS_add100hzclient (On Tour SNDSYS_add100hzclient) adds it to
  * the sound library's 100 Hz client list when the library's enable flag is set. The object pointer is not used.
- *
- * @return no meaningful value (SNDSYS_add100hzclient returns nothing)
  */
-void* cMonitor::MONITOR_BeginMonitoring()
+void cMonitor::MONITOR_BeginMonitoring()
 {
-    return SNDSYS_add100hzclient(cMonitor_Tick100Hz);
+    SNDSYS_add100hzclient(cMonitor_Tick100Hz);
 }
 #endif
 

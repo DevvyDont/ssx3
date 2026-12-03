@@ -2157,7 +2157,7 @@ TMemContainer512::TMemContainer512()
 }
 #endif
 
-extern "C" void* cMemBlockMan_alloc(int size);
+extern "C" void* cMemBlockMan_alloc(unsigned int size, unsigned int align);
 
 //100%
 INCLUDE_ASM("bx/cubicspline", TMemContainer8_alloc__FPv);
@@ -2168,9 +2168,10 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer8_alloc__FPv);
  * Pops the head of the free list at +0x800; when the pool is empty it falls back to cMemBlockMan_alloc(12). Nothing in
  * the C calls it.
  *
+ * @param align  the alignment, passed to the fallback
  * @return the block
  */
-void* TMemContainer8::alloc()
+void* TMemContainer8::alloc(unsigned int align)
 {
     void* node = m_freeList;
     if (node != 0) {
@@ -2178,7 +2179,7 @@ void* TMemContainer8::alloc()
         m_freeList = (TMemBlock8*)next;
         return node;
     }
-    return cMemBlockMan_alloc(0xC);
+    return cMemBlockMan_alloc(0xC, align);
 }
 #endif
 
@@ -2191,9 +2192,10 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer16_alloc__FPv);
  * Pops the head of the free list at +0x2000; when the pool is empty it falls back to cMemBlockMan_alloc(20). Nothing in
  * the C calls it.
  *
+ * @param align  the alignment, passed to the fallback
  * @return the block
  */
-void* TMemContainer16::alloc()
+void* TMemContainer16::alloc(unsigned int align)
 {
     void* node = m_freeList;
     if (node != 0) {
@@ -2201,7 +2203,7 @@ void* TMemContainer16::alloc()
         m_freeList = (TMemBlock16*)next;
         return node;
     }
-    return cMemBlockMan_alloc(20);
+    return cMemBlockMan_alloc(20, align);
 }
 #endif
 
@@ -2214,9 +2216,10 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer32_alloc__FPv);
  * Pops the head of the free list at +0x6000; when the pool is empty it falls back to cMemBlockMan_alloc(36). Nothing in
  * the C calls it.
  *
+ * @param align  the alignment, passed to the fallback
  * @return the block
  */
-void* TMemContainer32::alloc()
+void* TMemContainer32::alloc(unsigned int align)
 {
     void* node = m_freeList;
     if (node != 0) {
@@ -2224,7 +2227,7 @@ void* TMemContainer32::alloc()
         m_freeList = (TMemBlock32*)next;
         return node;
     }
-    return cMemBlockMan_alloc(36);
+    return cMemBlockMan_alloc(36, align);
 }
 #endif
 
@@ -2244,14 +2247,15 @@ static inline void* popFreeNode(void** head)
  * Pops the head of the free list at +0x32000; when the pool is empty it falls back to cMemBlockMan_alloc(68). Nothing
  * in the C calls it.
  *
+ * @param align  the alignment, passed to the fallback
  * @return the block
  */
-void* TMemContainer64::alloc()
+void* TMemContainer64::alloc(unsigned int align)
 {
     if (m_freeList != 0) {
         return popFreeNode((void**)(&m_freeList));
     }
-    return cMemBlockMan_alloc(68);
+    return cMemBlockMan_alloc(68, align);
 }
 #endif
 
@@ -2264,14 +2268,15 @@ INCLUDE_ASM("bx/cubicspline", TMemContainer128_alloc__FPv);
  * Pops the head of the free list at +0x25800; when the pool is empty it falls back to cMemBlockMan_alloc(132). Nothing
  * in the C calls it.
  *
+ * @param align  the alignment, passed to the fallback
  * @return the block
  */
-void* TMemContainer128::alloc()
+void* TMemContainer128::alloc(unsigned int align)
 {
     if (m_freeList != 0) {
         return popFreeNode((void**)(&m_freeList));
     }
-    return cMemBlockMan_alloc(132);
+    return cMemBlockMan_alloc(132, align);
 }
 #endif
 

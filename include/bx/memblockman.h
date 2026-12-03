@@ -42,7 +42,7 @@ struct TMemContainer8 {
     TMemBlock8* m_freeList;         // 0x800 [O]; [R] ctor: block 0; [U] alloc pops, free pushes (lw/sw 0x800)
 
     // Methods bound to their retail symbols by asm labels.
-    void* alloc() __asm__("TMemContainer8_alloc__FPv");
+    void* alloc(unsigned int align) __asm__("TMemContainer8_alloc__FPv");
     void free(void** node) __asm__("TMemContainer8_free__FPvPPv");
     TMemContainer8() __asm__("TMemContainer8_TMemContainer8__FPv");
 };
@@ -67,7 +67,7 @@ struct TMemContainer16 {
     TMemBlock16* m_freeList;        // 0x2000 [O]; [R] ctor: block 0; [U] alloc / free (lw/sw 0x2000)
 
     // Methods bound to their retail symbols by asm labels.
-    void* alloc() __asm__("TMemContainer16_alloc__FPv");
+    void* alloc(unsigned int align) __asm__("TMemContainer16_alloc__FPv");
     void free(void** node) __asm__("TMemContainer16_free__FPvPPv");
     TMemContainer16() __asm__("TMemContainer16_TMemContainer16__FPv");
 };
@@ -92,7 +92,7 @@ struct TMemContainer32 {
     TMemBlock32* m_freeList;        // 0x6000 [O]; [R] ctor: block 0; [U] alloc / free (lw/sw 0x6000)
 
     // Methods bound to their retail symbols by asm labels.
-    void* alloc() __asm__("TMemContainer32_alloc__FPv");
+    void* alloc(unsigned int align) __asm__("TMemContainer32_alloc__FPv");
     void free(void** node) __asm__("TMemContainer32_free__FPvPPv");
     TMemContainer32() __asm__("TMemContainer32_TMemContainer32__FPv");
 };
@@ -117,7 +117,7 @@ struct TMemContainer64 {
     TMemBlock64* m_freeList;        // 0x32000 [O]; [R] ctor: block 0; [U] alloc / free (lui 0x3 + 0x2000)
 
     // Methods bound to their retail symbols by asm labels.
-    void* alloc() __asm__("TMemContainer64_alloc__FPv");
+    void* alloc(unsigned int align) __asm__("TMemContainer64_alloc__FPv");
     void free(void** node) __asm__("TMemContainer64_free__FPvPPv");
     TMemContainer64() __asm__("TMemContainer64_TMemContainer64__FPv");
 };
@@ -142,7 +142,7 @@ struct TMemContainer128 {
     TMemBlock128* m_freeList;       // 0x25800 [O]; [R] ctor: block 0; [U] alloc / free
 
     // Methods bound to their retail symbols by asm labels.
-    void* alloc() __asm__("TMemContainer128_alloc__FPv");
+    void* alloc(unsigned int align) __asm__("TMemContainer128_alloc__FPv");
     void free(void** node) __asm__("TMemContainer128_free__FPvPPv");
     TMemContainer128() __asm__("TMemContainer128_TMemContainer128__FPv");
 };

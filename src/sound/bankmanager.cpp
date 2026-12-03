@@ -1778,7 +1778,6 @@ extern "C" void cSSXAudio_StartLocationMusic(cSSXAudio* self, int a1, int a2, in
 extern "C" void cSSXAudio_PickRandomSong(cSSXAudio* self);
 extern "C" bool cSSXAudio_IsMusicRadioMode(cSSXAudio* self);
 extern "C" int cSSXAudio_GetLocationPeakBit(void* self, int id);
-extern "C" int cSSXAudio_IsBackCountryLocation(void* self);
 extern "C" void cMusicSys_SetVolume(void* self, int a1);
 extern "C" void cMusicSys_SetSongTag(void* self, int a1);
 extern char str_Peak1_b[];
@@ -1856,7 +1855,7 @@ void cSSXAudio::HandleMusicRequest()
         if (IsMusicRadioMode()) {
             id = mTransportTrack;
             if (id != kMAX_LOCATIONS) {
-                if (cSSXAudio_IsBackCountryLocation(this)) {
+                if (IsBackCountryLocation(id)) {
                     PickRandomSong();
                     StartLocationMusic(36, 1, kPEAKBIT_FromLocation, 0);
                 } else {
@@ -2035,8 +2034,6 @@ INCLUDE_ASM("sound/bankmanager", cSSXAudio_HandleMusicEvent);
 extern char str_pktrans[];
 extern "C" int cSSXAudio_IsAtHub(void* self);
 extern "C" int cSSXAudio_IsInBackCountry(void* self);
-// PORT: cSSXAudio_IsBackCountryLocation takes (self, id); the unit declares it with one parameter (cSSXAudio_HandleMusicRequest).
-extern "C" int cSSXAudio_IsBackCountryLocation_id(void* self, int id) __asm__("cSSXAudio_IsBackCountryLocation");
 extern "C" int cSSXAudio_IsFreeride(void* self);
 extern "C" int cSSXAudio_IsRaceEvent(void* self);
 extern "C" int cSSXAudio_IsSlopestyleEvent(void* self);
@@ -2178,7 +2175,7 @@ void cSSXAudio::HandleMusicEvent(int id, int transportCall)
                     }
                 }
                 if (mTransportTrack == kMAX_LOCATIONS
-                    || cSSXAudio_IsBackCountryLocation_id(((char*)this), mTransportTrack) == 0
+                    || IsBackCountryLocation(mTransportTrack) == 0
                     || mFirstTimeOnTrack[mTransportTrack] != true) {
                     if (flag && mTransportTrack != kMAX_LOCATIONS) {
                         PickRandomSong();

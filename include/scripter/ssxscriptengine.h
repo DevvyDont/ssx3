@@ -670,7 +670,7 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     void Init() __asm__("cSSXScriptEngine_Init__FPv");
     void DeInit() __asm__("cSSXScriptEngine_DeInit__FPv");
     void UpdateLoad() __asm__("cSSXScriptEngine_UpdateLoad");
-    void* Render() __asm__("cSSXScriptEngine_Render__FPv");
+    void Render() __asm__("cSSXScriptEngine_Render__FPv");
     void Restart() __asm__("cSSXScriptEngine_Restart");
     void AttachAnchorDataTable(int key, unsigned int* val) __asm__("cSSXScriptEngine_AttachAnchorDataTable");
     void DetachAnchorDataTable(int key) __asm__("cSSXScriptEngine_DetachAnchorDataTable");

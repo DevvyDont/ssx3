@@ -85,19 +85,21 @@ extern "C" void* cMemMan_alloc(int size, const char* name, unsigned int type, in
 //100%
 INCLUDE_ASM("bx/memman", operator_new__FUi);
 #ifdef SKIP_ASM
-// PORT: the target calls the 4-arg cMemMan_alloc with only $a0 set (a1..a3 left as-is).
-void* cMemMan_alloc1(unsigned int size) __asm__("cMemMan_alloc");
-
-void* operator_new(unsigned int size) __asm__("operator_new__FUi");
+// The game's tagged operator new: its callers pass (size, name, type, headersize) and all four reach cMemMan_alloc
+// unchanged (the retail symbol's mangling records only the size).
+void* operator_new(unsigned int size, const char* name, unsigned int type, int headersize) __asm__("operator_new__FUi");
 /**
  * Allocates memory for operator new through the memory manager.
  *
  * @param size  number of bytes to allocate
- * @return the block from cMemMan_alloc1()
+ * @param name  allocation name
+ * @param type  allocation flags (see cMemMan_alloc())
+ * @param headersize  passed on as cMemMan_alloc()'s fourth argument
+ * @return the block from cMemMan_alloc()
  */
-void* operator_new(unsigned int size)
+void* operator_new(unsigned int size, const char* name, unsigned int type, int headersize)
 {
-    return cMemMan_alloc1(size);
+    return cMemMan_alloc(size, name, type, headersize);
 }
 #endif
 

@@ -1369,8 +1369,8 @@ extern "C" void initOnline()
 INCLUDE_ASM("main/ssxapp", __11cCrowdMan2d);
 #ifdef SKIP_ASM
 extern "C" void cCrowdMan2d_resetSlots(cCrowdMan2d* self);
-// PORT: the ctor's mangled name says int; it receives the allocated block (pointer in int)
-void* cCrowdRender2D_cCrowdRender2D(int mem);
+// The ctor's retail name mangles an int parameter; it receives the allocated block.
+void* cCrowdRender2D_cCrowdRender2D(void* mem) __asm__("cCrowdRender2D_cCrowdRender2D__Fi");
 void* cCrowdRender2D_constructCrowdAnim2D(void* r);
 extern char str_cCrowdRender2D[];
 extern int TheCrowdMan2d;
@@ -1425,7 +1425,7 @@ cCrowdMan2d::cCrowdMan2d()
     new ((char*)&mMarker[0]) sCrowdRest_229180[40];
     // PORT: the singleton pointer is held in an int global
     TheCrowdMan2d = (int)this;
-    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D((int)cMemMan_alloc(0x10, str_cCrowdRender2D, 0x20000000, 0));
+    mpRender = (cCrowdRender2D*)cCrowdRender2D_cCrowdRender2D(cMemMan_alloc(0x10, str_cCrowdRender2D, 0x20000000, 0));
     char* anim = (char*)cCrowdRender2D_constructCrowdAnim2D(mpRender);
     mpAnim = (cCrowdAnim2D*)anim;
     cCrowdMan2d_sharedPose_229180[0].f0 = AnimCount_229180(anim);

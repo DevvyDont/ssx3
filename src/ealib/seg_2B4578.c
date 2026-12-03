@@ -204,15 +204,15 @@ char *SHAPE_locatez_3900(SHAPEFILE *shpfile, int name) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SHAPE_locate);
 #ifdef SKIP_ASM
-extern void SHAPE_locatez();
-
 /**
- * Thin wrapper that calls SHAPE_locatez().
+ * Finds a shape in a shape file by name: a thin wrapper that returns SHAPE_locatez().
  *
- * Declared without parameters: the caller's arguments reach SHAPE_locatez() unchanged in their registers.
+ * @param shpfile  the shape file
+ * @param name  the name to find (const char*, passed as int)
+ * @return the shape, or 0 when not found
  */
-void SHAPE_locate(void) {
-    SHAPE_locatez();
+char *SHAPE_locate(SHAPEFILE *shpfile, int name) {
+    return SHAPE_locatez_3900(shpfile, name);
 }
 #endif
 

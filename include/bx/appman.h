@@ -93,7 +93,7 @@ struct cAppMan {
     void lockThirtyFps(int value) __asm__("cAppMan_lockThirtyFps");
     int run(cExecutionMan* exec, int ac, char** av) __asm__("cAppMan_run");
     void setNextModule(cAppModule* next) __asm__("cAppMan_setNextModule__FP7cAppManUi");   // [O] signature
-    void halt() __asm__("cAppMan_halt");
+    void halt(void (*callback)(void*), void* data) __asm__("cAppMan_halt");
 };
 
 CHECK_OFFSET(cAppMan, ActiveModule, 0x000);

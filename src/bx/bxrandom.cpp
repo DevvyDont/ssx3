@@ -25,13 +25,13 @@ INCLUDE_ASM("bx/bxrandom", BXrand__Fv);
 #ifdef SKIP_ASM
 
 /**
- * Advances the game's main pseudo-random generator (BXrandom) through cBxPseudoRng_NextInt().
+ * Draws the next number from the game's main pseudo-random generator (BXrandom) through cBxPseudoRng_NextInt().
  *
- * The new value is left in the return register although the C declaration returns void.
+ * @return the next pseudo-random value
  */
-void BXrand()
+unsigned int BXrand()
 {
-    cBxPseudoRng_NextInt((uint*)BXrandom);
+    return cBxPseudoRng_NextInt((uint*)BXrandom);
 }
 #endif
 

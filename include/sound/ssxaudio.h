@@ -719,11 +719,11 @@ struct cSSXAudio : cController {
     void PartialRestart() __asm__("cSSXAudio_PartialRestart");
     void ResetAudioVariables() __asm__("cSSXAudio_ResetAudioVariables");
     void StartEventWithNoStartGate() __asm__("cSSXAudio_StartEventWithNoStartGate");
-    void SetSFXVolume() __asm__("cSSXAudio_SetSFXVolume");
+    void SetSFXVolume(int setting) __asm__("cSSXAudio_SetSFXVolume");
     void SetDJSpeech(int on) __asm__("cSSXAudio_SetDJSpeech");
     void SetArcadeSFX(int on) __asm__("cSSXAudio_SetArcadeSFX");
     int GetSFXVolume() __asm__("cSSXAudio_GetSFXVolume");
-    void SetCurrVolume(float volume, int ch) __asm__("cSSXAudio_SetCurrVolume");
+    void SetCurrVolume(int ch, float volume) __asm__("cSSXAudio_SetCurrVolume");
     float GetCurrSetVolume(int volumeIndex) __asm__("cSSXAudio_GetCurrSetVolume");
     float GetCurrAppliedVolume(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolume");
     float* GetCurrAppliedVolumePtr(int volumeIndex, int charIndex) __asm__("cSSXAudio_GetCurrAppliedVolumePtr");
@@ -931,8 +931,8 @@ struct cSSXAudio : cController {
     int EndScriptedDJLineCallback() __asm__("cSSXAudio_EndScriptedDJLineCallback");
     void ScheduleDJOpening() __asm__("cSSXAudio_ScheduleDJOpening");
     void StopSpeechForPkTrans() __asm__("cSSXAudio_StopSpeechForPkTrans");
-    void ApplyMusicVolume() __asm__("cSSXAudio_ApplyMusicVolume");
-    void ApplySpeechVolume() __asm__("cSSXAudio_ApplySpeechVolume");
+    void ApplyMusicVolume(int setting) __asm__("cSSXAudio_ApplyMusicVolume");
+    void ApplySpeechVolume(int setting) __asm__("cSSXAudio_ApplySpeechVolume");
     int GetMusicVolumeSetting() __asm__("cSSXAudio_GetMusicVolumeSetting");
     int GetSpeechVolumeSetting() __asm__("cSSXAudio_GetSpeechVolumeSetting");
     void ReadPlayListNames() __asm__("cSSXAudio_ReadPlayListNames");

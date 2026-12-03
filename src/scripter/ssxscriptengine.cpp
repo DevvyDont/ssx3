@@ -300,20 +300,16 @@ void cSSXScriptEngine::UpdateLoad()
 }
 #endif
 
-extern "C" void* cVidEngine_RenderVideo(void*);
-
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Render__FPv);
 #ifdef SKIP_ASM
 /**
- * Draws the script engine's video: calls cVidEngine_RenderVideo on its cVidEngine part (+0x500). cGame_render calls it
- * each frame.
- *
- * @return cVidEngine_RenderVideo's return register
+ * Draws the script engine's video: calls cVidEngine::RenderVideo() on its cVidEngine part (+0x500). cGame_render calls
+ * it each frame.
  */
-void* cSSXScriptEngine::Render()
+void cSSXScriptEngine::Render()
 {
-    return cVidEngine_RenderVideo(&mpPlayer);
+    RenderVideo();
 }
 #endif
 

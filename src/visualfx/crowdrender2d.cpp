@@ -12,15 +12,14 @@
 INCLUDE_ASM("visualfx/crowdrender2d", cCrowdRender2D_cCrowdRender2D__Fi);
 #ifdef SKIP_ASM
 /**
- * Constructs the 2D crowd renderer by calling cCrowdRender2D_init().
+ * Constructs the 2D crowd renderer by calling cCrowdRender2D_init() on it.
  *
- * @param param_1  the object being constructed; it is still in the first argument register when
- *                 cCrowdRender2D_init() is called
- * @return @p param_1
+ * @param block  the allocated block being constructed
+ * @return @p block
  */
-int cCrowdRender2D_cCrowdRender2D(int param_1) {
-	cCrowdRender2D_init();
-	return param_1;
+int* cCrowdRender2D_cCrowdRender2D(int* block) {
+	cCrowdRender2D_init(block);
+	return block;
 }
 #endif
 
@@ -71,17 +70,15 @@ extern "C" int FILE_load(const char* name, int flags);
 extern "C" SHAPE* SHAPE_locate(int file, const char* name);
 extern "C" int MEM_free(int file);
 
-// PORT: the unit declares this as void(); defined under an asm label with its real type
-extern "C" void cCrowdRender2D_init_impl(int* self) __asm__("cCrowdRender2D_init__Fv");
 /**
  * Loads the 2D crowd textures ("data/textures/crwd.ssh") and registers every frame of the crowd animations.
  *
  * Each frame's shape is looked up and registered with the graphics manager's AddTexture (slot 46). The first shape's
- * size and format byte are stored at +0x4..+0xC. The unit declares this function without its parameter.
+ * size and format byte are stored at +0x4..+0xC.
  *
  * @param self  the crowd renderer
  */
-extern "C" void cCrowdRender2D_init_impl(int* self)
+void cCrowdRender2D_init(int* self)
 {
     int i;
     self[0] = FILE_load(str_data_textures_crwd_ssh, 0x5000000);
