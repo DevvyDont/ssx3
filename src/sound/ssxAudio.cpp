@@ -3326,11 +3326,12 @@ void cSSXAudio_HandleStreamChunk_2(void* self, void* msg) __asm__("cSSXAudio_Han
  * Sound-driver user-data callback: passes a stream header's chunk (type kSNDUSERDATA_StreamHeader) to the audio system
  * (cSSXAudio_HandleStreamChunk on gSSXAudio).
  *
- * @param msg  the user chunk (SNDUSERDATACBINFO; its first word is the type)
+ * @param msg  the user-data message (SNDUSERDATAMSG, ealib/snd.h; SNDSYS_adduserdataclient takes a void* client)
  */
 extern "C" void cSSXAudio_HandleUserChunk(void* msg)
 {
-    if (*(int*)msg == kSNDUSERDATA_StreamHeader) {
+    const SNDUSERDATAMSG* userData = (const SNDUSERDATAMSG*)msg;
+    if (userData->type == kSNDUSERDATA_StreamHeader) {
         cSSXAudio_HandleStreamChunk_2((char*)gSSXAudio, msg);
     }
 }
