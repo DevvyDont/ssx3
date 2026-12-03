@@ -6,6 +6,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "plat/eesystem.h"
+#include "eekernel.h"
 
 #include <signal.h>
 #include <stdint.h>
@@ -25,17 +26,16 @@ void PlatSyncMemory(void)
 #define EE_CLOCK_HZ 294912000u
 
 /**
- * `mfc0 $9`: the EE cycle counter, emulated from the host's monotonic clock scaled to 294.912 MHz. It wraps at
+ * `mfc0 $9`: the EE cycle counter, emulated from the EE clock (HostEeNowNs) scaled to 294.912 MHz. It wraps at
  * 32 bits like COP0 Count (about every 14.6 s), so callers that subtract two readings keep working.
  */
 unsigned int PlatCycleCount(void)
 {
-    struct timespec ts;
+    uint64_t ns = HostEeNowNs();            // the EE clock (SSX3_SPEED scales it with the vblank)
     uint64_t cycles;
 
-    clock_gettime(CLOCK_MONOTONIC, &ts);
     // 294,912,000 / 10^9 = 4608 / 15625 exactly; splitting seconds and nanoseconds keeps the product in 64 bits
-    cycles = (uint64_t)ts.tv_sec * EE_CLOCK_HZ + (uint64_t)ts.tv_nsec * 4608u / 15625u;
+    cycles = ns / 1000000000ull * EE_CLOCK_HZ + ns % 1000000000ull * 4608u / 15625u;
     return (unsigned int)cycles;
 }
 

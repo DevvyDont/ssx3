@@ -31,6 +31,8 @@
 #include <signal.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdio.h>
+#include <stdlib.h>      // getenv, atoi (SSX3_SPEED)
 #include <time.h>
 #ifdef _WIN32
 #include <stdio.h>
@@ -128,11 +130,48 @@ static __thread int tSelf;                 // this host thread's EE thread id
 #define VBLANK_NS 16683333ull                // 1001 / 60000 s (NTSC field rate 59.94 Hz)
 #define HSYNC_NS 63556ull                    // 1 / 15734.26 s (NTSC line rate)
 
-static uint64_t NowNs(void)
+static unsigned int gClockSpeed;            // SSX3_SPEED, read on the first clock reading (0 = not read yet)
+static uint64_t gClockEpoch;                // the host time of that reading: the scaled clock starts there
+
+/**
+ * SSX3_SPEED=N runs the EE clock N times faster than real time (2..16; unset, 1 or anything else: real time). The
+ * vblank, the alarms and the timers then come N times as often, so a frame-locked game runs N times faster while
+ * the host keeps up (the null renderer and SSX3_AUDIO=null; the pad script counts pad frames, so it is unaffected).
+ * A debug option for soaks and sweeps: off by default.
+ */
+unsigned int HostClockSpeed(void)
+{
+    if (gClockSpeed == 0) {
+        const char* s = getenv("SSX3_SPEED");
+        int n = s ? atoi(s) : 1;
+        gClockSpeed = n >= 2 && n <= 16 ? (unsigned int)n : 1;
+        if (gClockSpeed > 1)
+            fprintf(stderr, "[clock] SSX3_SPEED: the EE clock runs %u times faster than real time\n", gClockSpeed);
+    }
+    return gClockSpeed;
+}
+
+/** The host's monotonic clock in ns. */
+static uint64_t HostNs(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+unsigned long long HostEeNowNs(void)
+{
+    uint64_t now = HostNs();
+    if (gClockEpoch == 0) {
+        HostClockSpeed();
+        gClockEpoch = now;
+    }
+    return gClockEpoch + (now - gClockEpoch) * HostClockSpeed();
+}
+
+static uint64_t NowNs(void)
+{
+    return HostEeNowNs();
 }
 
 static void KernelInit(void)
@@ -448,7 +487,8 @@ static void Reschedule(EeThread* self)
         if (!next) {
             uint64_t due = NextDue(), now = NowNs();
             if (due > now) {
-                struct timespec ts = { (time_t)((due - now) / 1000000000ull), (long)((due - now) % 1000000000ull) };
+                uint64_t wait = (due - now) / HostClockSpeed();     // EE ns -> host ns
+                struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
                 nanosleep(&ts, NULL);        // idle: every EE thread waits (the kernel lock stays held: no one runs)
             }
             if (gMaskedByDi)

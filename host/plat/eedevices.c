@@ -172,11 +172,10 @@ static EeTimer gTimers[4] = {
     { 0x10001000u, 0, 0, 0, 0, UINT64_MAX }, { 0x10001800u, 0, 0, 0, 0, UINT64_MAX },
 };
 
+/** The EE clock (eekernel.c: SSX3_SPEED scales it). */
 static uint64_t NowNs(void)
 {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    return HostEeNowNs();
 }
 
 /** Counts per second: BUSCLK (147.456 MHz), BUSCLK / 16, BUSCLK / 256, or the NTSC H-blank. */
