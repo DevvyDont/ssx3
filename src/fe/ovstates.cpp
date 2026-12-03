@@ -7,6 +7,7 @@
 #include "sound/ssxaudio.h"
 #include "ui/uistate.h"
 #include "ui/uithing.h"
+#include "ui/uitext.h"
 #include "ui/uiengine.h"
 #include "fe/festatetitle.h"
 #include "fe/festatemainmenu.h"
@@ -297,36 +298,6 @@ extern char str_3multi_play[];
 extern char str_5online[];
 
 
-class cUIObj_194BF0 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-    virtual void v10();
-    virtual void setColor(const tARGB& c);
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void setUseStaticColour(int v);
-};
-
 /**
  * Greys out Multi Play without two controllers and Online without online support, every frame.
  *
@@ -335,16 +306,17 @@ public:
  */
 void cFEStateMainMenu::onPreRender2D()
 {
-    cUIObj_194BF0* obj = (cUIObj_194BF0*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_3multi_play));
+    // "3multi play" is the menu's text item (cUIText's setUseStaticColour)
+    cUIText* obj = static_cast<cUIText*>(cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_3multi_play)));
     if (obj != 0) {
         if (mNumOfCtrl < 2) {
             DisableTextWidget(obj);
         } else if ((*(unsigned char*)((char*)this + 0x1D) & 0x3F) == 5) {
             obj->setUseStaticColour(0);
             obj->setStatic(0);
-            tARGB color = *(tARGB*)((char*)obj + 0x1C);
+            tARGB color = obj->mColour;
             color.A = 1.0f;
-            obj->setColor(color);
+            obj->setColour(color);
         }
     }
     if (EnableOnline == 0) {

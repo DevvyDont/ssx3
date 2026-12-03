@@ -333,18 +333,6 @@ extern t4Matrix t4mat_Identity;
 struct t4Vector;
 struct t4Matrix;
 struct tInstanceRecord;
-class cBeing_EDA0 {
-public:
-    virtual ~cBeing_EDA0();
-    virtual const t4Vector* getVelocity() const;
-    virtual int isIntersecting(tInstanceRecord* rec) const;
-    virtual void applyBoost(const t4Vector& impulse);
-    virtual const t4Vector* getPosition() const;
-    virtual const t4Matrix* getTransform() const;
-    virtual int getAIIndex() const;
-    virtual bool isHuman() const;
-};
-
 struct sTex_EDA0 {
     int handle;     // 0x00
     char pad4[8];
@@ -421,13 +409,6 @@ extern int cHUDRadar_showRadarFlag;
 extern char* cHUDRadar_markerTable;
 
 // The race (SSXApp->0x84->0xC; as in seg/seg_1FBE38): rider objects at 0x28, rider count at 0x78.
-struct sRace_EDA0 {
-    char pad[0x28];
-    char* riders[6];    // 0x28
-    char* players[12];  // 0x40
-    char pad70[0x8];
-    int count;          // 0x78
-};
 static inline float limitStep_EDA0(float v, float prev, float lim)
 {
     float dd = v - prev;
@@ -478,11 +459,11 @@ void cHUDRadar::renderTracker(cRider* rider)
     sRadarHeader* course = cHUDRadar_mpRadarHeader;
     if (course == 0)
         return;
-    int me = ((cBeing_EDA0*)(&VPTR_AT(rider, sizeof(cRiderState))))->getAIIndex();
-    sRace_EDA0* race = (sRace_EDA0*)SSXApp->Game->AI;
+    int me = rider->getAIIndex();
+    cAI* race = SSXApp->Game->AI;
     float myDist = cHUDRadar_riderSlots[me].mDistance;
     float myPos = cHUDRadar_riderSlots[me].mLateralPos;
-    int n = race->count;
+    int n = race->NumberOfRidersAllocated;
     for (int i = 0; i < 6; i++) {
         if (unk_034 != me)
             cHUDRadar_riderSlots[i].mRelLateralValid = 0;
@@ -688,8 +669,8 @@ void cHUDRadar::renderTracker(cRider* rider)
         int icon = 1;
         if (me != i) {
             x -= cHUDRadar_riderSlots[i].mRelLateralPos * 0.0050000004f;
-            char* otherRider = race->riders[i];
-            if (((cBeing_EDA0*)(otherRider + 0x6C0))->isHuman()) {
+            cRider* otherRider = race->Riders[i];
+            if (otherRider->isHuman()) {
                 prim = 13;
                 icon = 3;
             } else {
@@ -895,18 +876,6 @@ extern t4Matrix t4mat_Identity;
 struct t4Vector;
 struct t4Matrix;
 struct tInstanceRecord;
-class cBeing_FB40 {
-public:
-    virtual ~cBeing_FB40();
-    virtual const t4Vector* getVelocity() const;
-    virtual int isIntersecting(tInstanceRecord* rec) const;
-    virtual void applyBoost(const t4Vector& impulse);
-    virtual const t4Vector* getPosition() const;
-    virtual const t4Matrix* getTransform() const;
-    virtual int getAIIndex() const;
-    virtual bool isHuman() const;
-};
-
 struct sTex_FB40 {
     int handle;     // 0x00
     char pad4[8];
@@ -942,14 +911,6 @@ extern int cHUDRadar_showRadarFlag;
 extern char* cHUDRadar_markerTable;
 
 // The race (SSXApp->0x84->0xC; as in seg/seg_1FBE38): rider objects at 0x28, rider count at 0x78.
-struct sRace_FB40 {
-    char pad[0x28];
-    char* riders[6];    // 0x28
-    char* players[12];  // 0x40
-    char pad70[0x8];
-    int count;          // 0x78
-};
-
 static inline float limitStep_FB40(float v, float prev, float lim)
 {
     float dd = v - prev;
@@ -989,11 +950,11 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
     sRadarHeader* course = cHUDRadar_mpRadarHeader;
     if (course == 0)
         return;
-    int me = ((cBeing_FB40*)(&VPTR_AT(rider, sizeof(cRiderState))))->getAIIndex();
-    sRace_FB40* race = (sRace_FB40*)SSXApp->Game->AI;
+    int me = rider->getAIIndex();
+    cAI* race = SSXApp->Game->AI;
     float myDist = cHUDRadar_riderSlots[me].mDistance;
     float myPos = cHUDRadar_riderSlots[me].mLateralPos;
-    int n = race->count;
+    int n = race->NumberOfRidersAllocated;
     for (int i = 0; i < 6; i++) {
         if (unk_034 != me)
             cHUDRadar_riderSlots[i].mRelLateralValid = 0;
@@ -1079,8 +1040,8 @@ void cHUDRadar::renderSplitTracker(cRider* rider, int right)
         int icon = 8;
         float y = bottom - (d - lo) * unk_030;
         if (me != i) {
-            char* otherRider = race->riders[i];
-            if (((cBeing_FB40*)(otherRider + 0x6C0))->isHuman()) {
+            cRider* otherRider = race->Riders[i];
+            if (otherRider->isHuman()) {
                 prim = 13;
                 icon = 10;
             } else {

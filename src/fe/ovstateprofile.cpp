@@ -441,11 +441,16 @@ extern char str_Keyboard_b[];
 extern char str_kT_KEYUserName_b[];
 
 // The localised string for @p key: FELocale's getStringByHash (slot 4) by hand, its slot read before the key is hashed.
-static inline void* GetText_K211BC8(char* key)
+static inline unsigned short* GetText_K211BC8(char* key)
 {
     cFELocale* db = SSXApp->FELocale;
-    sVEntry<void*(void*, int)>* vt = (sVEntry<void*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
+#if RETAIL_VTABLES
+    sVEntry<unsigned short*(void*, int)>* vt =
+        (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
     return vt[4].fn(vthis(db, vt[4]), GetHashValue32(key));
+#else
+    return db->getStringByHash(GetHashValue32(key));
+#endif /* RETAIL_VTABLES */
 }
 
 /**

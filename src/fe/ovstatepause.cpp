@@ -132,36 +132,6 @@ static inline sOptions_PO Cfg_PO()
 
 extern tARGB gStaticColour_PO __asm__("gStaticColour");
 
-class cUIObj_PO {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void setUseStaticColour(int v);
-};
-
 struct sVE_PO {
     short delta;
     short index;
@@ -172,12 +142,16 @@ struct sVE_PO {
 static inline unsigned short* getString_PO(char* name)
 {
     cFELocale* loc = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVE_PO* vt = (sVE_PO*)VPTR_OF(cUILocaleInterface, loc);
     void* thisp = vthis(loc, vt[4]);
     return vt[4].fn(thisp, GetHashValue32(name));
+#else
+    return loc->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
-static inline void* find_PO(cUIState* self, char* name)
+static inline cUIThing* find_PO(cUIState* self, char* name)
 {
     return cUIScreen_getObjectByHashName(self->mpScreen, GetHashValue32(name));
 }
@@ -315,16 +289,17 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_PO().iUseArcadeSFX != 0);
         }
     }
-    cUIObj_PO* eaTalkPair = (cUIObj_PO*)find_PO(this, str_EATalkPair);
+    cUIThing* eaTalkPair = find_PO(this, str_EATalkPair);
     if (eaTalkPair != 0) {
         eaTalkPair->setVisible(0);
         eaTalkPair->setStatic(1);
     }
     cBE_getInterface_Fv(SSXApp->BE, 7);
     if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
-        cUIObj_PO* talkPair = (cUIObj_PO*)find_PO(this, str_EATalkPair);
-        cUIObj_PO* talkItem = (cUIObj_PO*)find_PO(this, str_EATalk);
-        cUIObj_PO* talkSlider = (cUIObj_PO*)find_PO(this, str_EATalksl);
+        cUIThing* talkPair = find_PO(this, str_EATalkPair);
+        cUIThing* talkItem = find_PO(this, str_EATalk);
+        // "EATalksl" is the chat volume slider, like the screen's other "<n>sl" widgets
+        cUISlider* talkSlider = static_cast<cUISlider*>(find_PO(this, str_EATalksl));
         if (talkPair != 0 && talkItem != 0 && talkSlider != 0) {
             talkPair->setVisible(1);
             talkPair->setStatic(0);
@@ -332,11 +307,11 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             talkItem->setStatic(0);
             talkSlider->setVisible(1);
             talkSlider->setStatic(0);
-            ((cUISlider*)talkSlider)->mNumValues = 10;
+            talkSlider->mNumValues = 10;
             int level;
             int max;
             cVoipMan_getVoiceLevel(VoipMan, &level, &max);
-            ((cUISlider*)talkSlider)->mValue = level / 10;
+            talkSlider->mValue = level / 10;
             if (level < 10) {
                 cVoipMan_turnVoiceOff(VoipMan);
             } else {
@@ -344,10 +319,11 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             }
         }
     } else {
-        cUIObj_PO* eaTalk = (cUIObj_PO*)find_PO(this, str_EATalk);
+        // "EATalk" is the chat item's text (cUIText's static colour and setUseStaticColour)
+        cUIText* eaTalk = static_cast<cUIText*>(find_PO(this, str_EATalk));
         if (eaTalk != 0) {
             eaTalk->setUseStaticColour(1);
-            ((cUIText*)eaTalk)->mStaticColour = gStaticColour_PO;
+            eaTalk->mStaticColour = gStaticColour_PO;
             eaTalk->setStatic(1);
             eaTalk->setVisible(0);
         }
@@ -875,20 +851,6 @@ extern char str_Text_CancelGame[];
 extern char str_Menu_b[];
 extern "C" void cUIMenu_setSelectedByIndex(void* menu, int index);
 
-class cUIObj_1FAFF8 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void setFocus(int v);
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-};
-
 /**
  * Shows or hides the online-error overlay's "Cancel game" option.
  *
@@ -900,12 +862,11 @@ public:
  */
 void cOVState_PAUSE_ONLINE_ERROR::enableCancelButton(bool on)
 {
-    cUIObj_1FAFF8* cancelText = (cUIObj_1FAFF8*)cUIScreen_getObjectByHashName(mpScreen,
-            GetHashValue32(str_Text_CancelGame));
+    cUIThing* cancelText = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Text_CancelGame));
     cancelText->setVisible(on);
     cancelText->setStatic(!on);
     if (on) {
-        cUIObj_1FAFF8* menuWidget = (cUIObj_1FAFF8*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu_b));
+        cUIThing* menuWidget = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_Menu_b));
         menuWidget->setFocus(1);
         cUIMenu_setSelectedByIndex(menuWidget, 1);
     }
@@ -1209,9 +1170,13 @@ extern char str_riderpct_d[];
 static inline unsigned short* lookupString_1FB6B8(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, g);
     void* t = vthis(g, vt[4]);
     return vt[4].fn(t, GetHashValue32(name));
+#else
+    return g->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -1498,9 +1463,13 @@ extern char str_topScore[];
 static inline unsigned short* lookupString_1FBD20(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, g);
     void* t = vthis(g, vt[4]);
     return vt[4].fn(t, GetHashValue32(name));
+#else
+    return g->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline void* getObj_1FBD20(cUIState* self, char* name)
@@ -1820,9 +1789,13 @@ struct sVE_1FC878 { short delta; short index; unsigned short* (*fn)(void*, int);
 static inline unsigned short* lookupString_1FC878(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVE_1FC878* vt = (sVE_1FC878*)VPTR_OF(cUILocaleInterface, g);
     void* t = vthis(g, vt[4]);
     return vt[4].fn(t, GetHashValue32(name));
+#else
+    return g->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline int getField_1FC878(signed char* g, int off)
@@ -2113,14 +2086,18 @@ extern char str_kT_EventAllPeakRace_b[];
 extern char str_kT_EventPk1Jam_b[];
 extern char str_kT_EventPk2Jam_b[];
 extern char str_kT_EventAllPeakJam_b[];
-struct sVEnt_1FD190 { short delta; short index; int (*fn)(void*, int); };
+struct sVEnt_1FD190 { short delta; short index; unsigned short* (*fn)(void*, int); };
 
 // Looks up a localized string by the hash of its key (SSXApp->FELocale's virtual slot 4).
-static inline int sendHash_1FD190(char* name)
+static inline unsigned short* sendHash_1FD190(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEnt_1FD190* vt = (sVEnt_1FD190*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 /**
  * Returns the localized name of a peak challenge event.
@@ -2131,9 +2108,9 @@ static inline int sendHash_1FD190(char* name)
  * cOVState_TOPTIMES_onCreateScreen and cOVState_CHALLENGE_PREEVENT_onGainTransition use it.
  *
  * @param id  the event id, kGAMEEVENT_TIME_PEAK1 to kGAMEEVENT_POINTS_PEAK3 (cBENewRaceInterface_newRace's cGameEvent)
- * @return the 16-bit string (as an int), or 0 for any other id
+ * @return the 16-bit string, or 0 for any other id
  */
-extern "C" int getPeakChallengeEventName(int id)
+extern "C" unsigned short* getPeakChallengeEventName(int id)
 {
     switch (id) {
     case kGAMEEVENT_TIME_PEAK1: return sendHash_1FD190(str_kT_EventPk1Race_b);
@@ -2221,9 +2198,13 @@ struct sVE_1FD320 { short delta; short index; unsigned short* (*fn)(void*, int);
 static inline unsigned short* lookupString_1FD320(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVE_1FD320* vt = (sVE_1FD320*)VPTR_OF(cUILocaleInterface, g);
     void* t = vthis(g, vt[4]);
     return vt[4].fn(t, GetHashValue32(name));
+#else
+    return g->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 static inline int getField_1FD320(signed char* g, int off)
@@ -2299,7 +2280,7 @@ bool cOVState_CHALLENGE_PREEVENT::onGainTransition(int firstTime)
         case kGAMEEVENT_POINTS_PEAK1:
         case kGAMEEVENT_POINTS_PEAK2:
         case kGAMEEVENT_POINTS_PEAK3:
-            cUIText_setUnicodeString(widget, (unsigned short*)getPeakChallengeEventName(mode));
+            cUIText_setUnicodeString(widget, getPeakChallengeEventName(mode));
             break;
         }
         cUIText* statusA = (cUIText*)getObj_1FD320(this, str_obj1);
@@ -2585,67 +2566,10 @@ void cOVState_SAVEREPLAY::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEREPLAY_displayStatus);
 #ifdef SKIP_ASM
-class cState_DF40 {
-public:
-    int pad[2];
-    virtual int v01();
-    virtual int v02();
-    virtual int v03();
-    virtual int v04();
-    virtual int v05();
-    virtual int v06();
-    virtual int v07();
-    virtual int v08();
-    virtual int v09();
-    virtual int v10();
-    virtual int v11();
-    virtual int v12();
-    virtual int v13();
-    virtual int v14();
-    virtual int v15();
-    virtual int v16();
-    virtual int v17();
-    virtual int v18();
-    virtual int v19();
-    virtual int v20();
-    virtual int v21();
-    virtual int v22();
-    virtual int v23();
-    virtual int v24();
-    virtual int v25();
-    virtual int v26();
-    virtual int v27();
-    virtual int v28();
-    virtual int v29();
-    virtual int v30();
-    virtual int v31();
-    virtual int v32();
-    virtual int v33();
-    virtual int v34();
-    virtual void triggerDisplayState(int);
-    virtual int v36();
-    virtual int v37();
-    virtual int v38();
-    virtual int v39();
-    virtual int v40();
-    virtual int v41();
-    virtual int displayFileOK();
-    virtual void setMenuHighlight();
-};
-
 struct sVE_DF40 {
     short delta;
     short index;
     unsigned short* (*fn)(void*, int);
-};
-
-class cG_DF40 {
-public:
-    int pad;
-    virtual int v01();
-    virtual int v02();
-    virtual int v03();
-    virtual void v04(int);
 };
 
 extern "C" void cFEMemCard_callbackDisplayNoCards();
@@ -2689,16 +2613,16 @@ void cOVState_SAVEREPLAY::displayStatus()
     unsigned short buf[800];
     char name[0x40];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
-    if (((cState_DF40*)this)->displayFileOK()) {
+    if (displayFileOK()) {
         if (!mp->mpMemCard->IsAvailable1()) {
             cFEMemCard_callbackDisplayNoCards();
         } else if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {
-            ((cState_DF40*)this)->triggerDisplayState(cFEMemCard::kDISPLAY_ON);
+            triggerDisplayState(cFEMemCard::kDISPLAY_ON);
         }
     }
-    if (((cState_DF40*)this)->displayFileOK()) {
+    if (displayFileOK()) {
         int sel = 0;
-        ((cState_DF40*)this)->setMenuHighlight();
+        setMenuHighlight();
         cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
         cUIText_setUnicodeStringWrap(getObj_DF40(this, str_Memory_card_info), buf);
         cUIText* widget = getObj_DF40(this, str_1percentage_b);
@@ -2706,9 +2630,13 @@ void cOVState_SAVEREPLAY::displayStatus()
         cUIText_setUnicodeString(widget, buf);
         widget->setVisible(0);
         cFELocale* localeObj = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVE_DF40* vt = (sVE_DF40*)VPTR_OF(cUILocaleInterface, localeObj);
         void* localeThis = vthis(localeObj, vt[4]);
         vt[4].fn(localeThis, GetHashValue32(str_kT_MEMEmpty_b));
+#else
+        localeObj->getStringByHash(GetHashValue32(str_kT_MEMEmpty_b));
+#endif /* RETAIL_VTABLES */
         for (int i = 1; i < 5; i++) {
             sprintf(name, str_pct_dmemory_card_b, i);
             widget = getObj_DF40(this, name);
@@ -2737,12 +2665,12 @@ void cOVState_SAVEREPLAY::displayStatus()
                 widget->setStatic(1);
             }
         }
-        if (cFEMemCard_checkNextAvailableDevice(((cState_DF40*)this), mp, mp->mSelectedDevice, 1)
+        if (cFEMemCard_checkNextAvailableDevice(this, mp, mp->mSelectedDevice, 1)
             == cFEMemCard::kNoNextDevice)
             getObj_DF40(this, str_arrw_left_b)->setVisible(0);
         else
             getObj_DF40(this, str_arrw_left_b)->setVisible(1);
-        if (cFEMemCard_checkNextAvailableDevice(((cState_DF40*)this), mp, mp->mSelectedDevice, 0)
+        if (cFEMemCard_checkNextAvailableDevice(this, mp, mp->mSelectedDevice, 0)
             == cFEMemCard::kNoNextDevice)
             getObj_DF40(this, str_arrw_right_b)->setVisible(0);
         else
@@ -3100,67 +3028,10 @@ void cOVState_SAVEOPTIONS::updateDone()
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_displayStatus);
 #ifdef SKIP_ASM
-class cState_ECA0 {
-public:
-    int pad[2];
-    virtual int v01();
-    virtual int v02();
-    virtual int v03();
-    virtual int v04();
-    virtual int v05();
-    virtual int v06();
-    virtual int v07();
-    virtual int v08();
-    virtual int v09();
-    virtual int v10();
-    virtual int v11();
-    virtual int v12();
-    virtual int v13();
-    virtual int v14();
-    virtual int v15();
-    virtual int v16();
-    virtual int v17();
-    virtual int v18();
-    virtual int v19();
-    virtual int v20();
-    virtual int v21();
-    virtual int v22();
-    virtual int v23();
-    virtual int v24();
-    virtual int v25();
-    virtual int v26();
-    virtual int v27();
-    virtual int v28();
-    virtual int v29();
-    virtual int v30();
-    virtual int v31();
-    virtual int v32();
-    virtual int v33();
-    virtual int v34();
-    virtual void triggerDisplayState(int);
-    virtual int v36();
-    virtual int v37();
-    virtual int v38();
-    virtual int v39();
-    virtual int v40();
-    virtual int v41();
-    virtual int displayFileOK();
-    virtual void setMenuHighlight();
-};
-
 struct sVE_ECA0 {
     short delta;
     short index;
     unsigned short* (*fn)(void*, int);
-};
-
-class cG_ECA0 {
-public:
-    int pad;
-    virtual int v01();
-    virtual int v02();
-    virtual int v03();
-    virtual void v04(int);
 };
 
 extern "C" void cFEMemCard_callbackDisplayNoCards();
@@ -3199,15 +3070,15 @@ void cOVState_SAVEOPTIONS::displayStatus()
     unsigned short buf[800];
     char name[0x40];
     cMCOverlayManager* mp = (cMCOverlayManager*)cSSXApp_getMCManager(SSXApp);
-    if (((cState_ECA0*)this)->displayFileOK()) {
+    if (displayFileOK()) {
         if (!mp->mpMemCard->IsAvailable1()) {
             cFEMemCard_callbackDisplayNoCards();
         } else if (mScreenStatus != cFEMemCard::kDISPLAY_ON) {
-            ((cState_ECA0*)this)->triggerDisplayState(cFEMemCard::kDISPLAY_ON);
+            triggerDisplayState(cFEMemCard::kDISPLAY_ON);
         }
     }
-    if (((cState_ECA0*)this)->displayFileOK()) {
-        ((cState_ECA0*)this)->setMenuHighlight();
+    if (displayFileOK()) {
+        setMenuHighlight();
         cMCOverlayManager_GetDeviceDisplayString(mp, mp->mSelectedDevice, buf, 800);
         cUIText_setUnicodeStringWrap(getObj_ECA0(this, str_Memory_card_info), buf);
         cUIText* widget = getObj_ECA0(this, str_1percentage_b);
@@ -3215,9 +3086,13 @@ void cOVState_SAVEOPTIONS::displayStatus()
         cUIText_setUnicodeString(widget, buf);
         widget->setVisible(0);
         cFELocale* localeObj = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVE_ECA0* vt = (sVE_ECA0*)VPTR_OF(cUILocaleInterface, localeObj);
         void* localeThis = vthis(localeObj, vt[4]);
         vt[4].fn(localeThis, GetHashValue32(str_kT_MEMEmpty_b));
+#else
+        localeObj->getStringByHash(GetHashValue32(str_kT_MEMEmpty_b));
+#endif /* RETAIL_VTABLES */
         sprintf(name, str_pct_dmemory_card_b, 1);
         widget = getObj_ECA0(this, name);
         mp->mpMemCard->GetTitleString(0, (unsigned short*)&mTitle);
@@ -3238,12 +3113,12 @@ void cOVState_SAVEOPTIONS::displayStatus()
             widget->setUseStaticColour(1);
             widget->setStatic(1);
         }
-        if (cFEMemCard_checkNextAvailableDevice(((cState_ECA0*)this), mp, mp->mSelectedDevice, 1)
+        if (cFEMemCard_checkNextAvailableDevice(this, mp, mp->mSelectedDevice, 1)
             == cFEMemCard::kNoNextDevice)
             getObj_ECA0(this, str_arrw_left_b)->setVisible(0);
         else
             getObj_ECA0(this, str_arrw_left_b)->setVisible(1);
-        if (cFEMemCard_checkNextAvailableDevice(((cState_ECA0*)this), mp, mp->mSelectedDevice, 0)
+        if (cFEMemCard_checkNextAvailableDevice(this, mp, mp->mSelectedDevice, 0)
             == cFEMemCard::kNoNextDevice)
             getObj_ECA0(this, str_arrw_right_b)->setVisible(0);
         else
@@ -3657,7 +3532,7 @@ extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" int cBENewPlayerInterface_getHumanRider(void* iface, int idx);
 extern "C" char* cBECharacterInterface_getShortName(void* iface, int id);
-extern "C" int getPeakChallengeEventName(int id);
+extern "C" unsigned short* getPeakChallengeEventName(int id);
 extern "C" void strcpy1(unsigned short* dst, unsigned short* src);
 extern "C" void strcpy3(unsigned short* dst, char* src);
 extern "C" int sprintf2(unsigned short* buf, unsigned short* fmt, ...);
@@ -3681,9 +3556,13 @@ struct sVE_1FFF78 { short delta; short index; unsigned short* (*fn)(void*, int);
 static inline unsigned short* lookupString_1FFF78(char* name)
 {
     cFELocale* g = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVE_1FFF78* vt = (sVE_1FFF78*)VPTR_OF(cUILocaleInterface, g);
     void* t = vthis(g, vt[4]);
     return vt[4].fn(t, GetHashValue32(name));
+#else
+    return g->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -3712,7 +3591,7 @@ bool cOVState_REWARDS::onGainTransition(int)
         int kind = cBENewRaceInterface_newRace.cGameEvent;
         switch (kind) {
         case kGAMEEVENT_TIME_PEAK1 ... kGAMEEVENT_POINTS_PEAK3:
-            strcpy1(result, (unsigned short*)getPeakChallengeEventName(kind));
+            strcpy1(result, getPeakChallengeEventName(kind));
             break;
         case kGAMEEVENT_RIVALPOINTS:
             strcpy3(fmt, str_pct_S_Jam);

@@ -544,12 +544,12 @@ extern "C" int cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" char* cBEScoreInterface_getCurrentHighScore(void* iface, int i);
 extern "C" char* cBEScoreInterface_getCurrentHighScoreCharacter(void* iface, int i);
 extern "C" char* cBEScoreInterface_getCurrentHighScoreName(void* iface, int i);
-extern "C" int getPeakChallengeEventName();
+extern "C" unsigned short* getPeakChallengeEventName(int kind);
 extern "C" char* formatMinutesSeconds(char* s);
 extern "C" void cOVState_onCreateScreen(void* self);
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cSSXAudio_MenuSound(void* p, int id);
-extern "C" void strcpy1(void* str, int a1);
+extern "C" void strcpy1(void* str, const unsigned short* src);
 extern "C" void strcpy3(void* str, const char* s);
 // PORT: sprintf1 is a varargs formatter (dst, fmt, ...)
 extern "C" void sprintf1_1F7958(void* dst, void* fmt, ...) __asm__("sprintf1");
@@ -582,14 +582,18 @@ extern char str_pct_d_j[];
 struct sVEntry_1F7958 {
     short delta;
     short index;
-    int (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
-static inline int Loc1F7958(char* name)
+static inline unsigned short* Loc1F7958(char* name)
 {
     cFELocale* obj = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry_1F7958* vt = (sVEntry_1F7958*)VPTR_OF(cUILocaleInterface, obj);
     return vt[4].fn(vthis(obj, vt[4]), GetHashValue32(name));
+#else
+    return obj->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**
@@ -599,7 +603,7 @@ static inline int Loc1F7958(char* name)
  * and helptext01, other modes points, top5scores and helptext02; ngca, xba and ps2x are shown, and both help
  * texts hidden while cOVStateManager_mMiscData is set. Rows 1-5 get name0N / with0N / time0N from the score interface (8),
  * the time formatted by formatMinutesSeconds or the points as "%d". Plays UI event 0xE.
- * getPeakChallengeEventName() is declared without parameters here; retail relies on $a0 still holding the event kind.
+ * getPeakChallengeEventName gets the event kind (retail's call finds it already in $a0).
  */
 void cOVState_TOPTIMES::onCreateScreen()
 {
@@ -628,14 +632,14 @@ void cOVState_TOPTIMES::onCreateScreen()
     int mode = cBENewRaceInterface_newRace.cGameMode;
     switch (ev) {
     case kGAMEEVENT_TIME_PEAK1 ... kGAMEEVENT_POINTS_PEAK3:
-        strcpy1(wtext, getPeakChallengeEventName());
+        strcpy1(wtext, getPeakChallengeEventName(ev));
         break;
     case kGAMEEVENT_RIVALPOINTS:
         strcpy3(wfmt, str_pct_S_Jam);
         sprintf1_1F7958(wtext, wfmt, cBENewRaceInterface_getLocationName1(race));
         break;
     default: {
-        int name = 0;
+        unsigned short* name = 0;
         switch (mode) {
         case kGAMEMODE_RACE:
         case kGAMEMODE_TIMECHALLENGE:

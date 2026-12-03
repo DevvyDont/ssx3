@@ -5,6 +5,7 @@
 #include "fe/uitemplatemap.h"
 #include "be/beintnewrace.h"
 #include "fe/ovstaterewardslist.h"
+#include "ui/uithing.h"
 
 //100%
 INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onCreateScreen);
@@ -33,49 +34,26 @@ void cOVStateRewardsList::onCreateScreen()
 //100%
 INCLUDE_ASM("fe/ovstaterewardslist", cOVStateRewardsList_onWidgetEvent);
 #ifdef SKIP_ASM
-
-struct sColor_200288 {
-    float r, g, b, a;
-    sColor_200288(float r_, float g_, float b_, float a_) : r(r_), g(g_), b(b_), a(a_) {}
-};
-
-class cUIObj_200288 {
-public:
-    int pad[2];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void setStatic(int v);
-    virtual void setVisible(int v);
-    virtual void v10();
-    virtual int setColor(const sColor_200288& c);
-};
-
-
 /**
  * Handles the rewards list's select and back events by pushing the state the custom interface returns.
  *
  * kONNEXT colours the item and asks the custom interface's slot 4 (getNextState) for item id 1 only; the
  * result is pushed even when it is 0. kONPREV pushes the slot-5 result for the item's id when there is one.
  *
- * @param pWidget  the widget (ignored when 0); its miscellaneous data (+0x18) is the id
+ * @param pWidget  the widget (ignored when 0); its miscellaneous data (mMiscData) is the id
  * @param msg  the widget event
  */
 void cOVStateRewardsList::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
 {
-    cUIObj_200288* item = (cUIObj_200288*)pWidget;
+    cUIThing* item = pWidget;
     if (item == 0) {
         return;
     }
     switch (msg) {
     case cUIState::kONNEXT: {
-        item->setColor(sColor_200288(1.0f, 1.0f, 0.0f, 0.0f));
+        item->setColour(tARGB(1.0f, 1.0f, 0.0f, 0.0f));
         cUIState* nextState = 0;
-        if (*(int*)((char*)item + 0x18) == 1) {
+        if (item->mMiscData == 1) {
             cUICustomInterface* obj = mpEngine->mpCustom;
             nextState = obj->getNextState((cUIState*)this, 1);
         }
@@ -84,7 +62,7 @@ void cOVStateRewardsList::onWidgetEvent(cUIThing* pWidget, unsigned int msg)
     }
     case cUIState::kONPREV: {
         cUICustomInterface* obj = mpEngine->mpCustom;
-        cUIState* nextState = obj->getPrevState((cUIState*)this, *(int*)((char*)item + 0x18));
+        cUIState* nextState = obj->getPrevState((cUIState*)this, item->mMiscData);
         if (nextState != 0) {
             mpEngine->mStateStack.push(nextState);
         }

@@ -102,8 +102,12 @@ void cFEStateRequestLine::onWidgetCreate(cUIThing* w)
         show_6F98(w, 0);
     } else if (hash == GetHashValue32(str_song_list)) {
         cFELocale* db = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
         unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongsInList));
+#else
+        unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_OVRCMNSongsInList));
+#endif /* RETAIL_VTABLES */
         int len = USTR_length(fmt) + 5;
         unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
         sprintf1(buf, fmt, countBits_6F98(mPlaylist));
@@ -647,8 +651,12 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
         if (strlen(name) != 0) {
             self->mpCurSongTitle->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
             unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_16NowPlaying));
+#else
+            unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_16NowPlaying));
+#endif /* RETAIL_VTABLES */
             int len = USTR_length(fmt) + strlen(name) + 1;
             unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
@@ -663,8 +671,12 @@ void cFEStateRequestLine::updateCurrentlyPlaying()
         if (strlen(artist) != 0) {
             self->mpCurSongArtist->setVisible(1);
             cFELocale* db = SSXApp->FELocale;
+#if RETAIL_VTABLES
             sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
             unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_16Artist));
+#else
+            unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_16Artist));
+#endif /* RETAIL_VTABLES */
             int len = USTR_length(fmt) + strlen(artist) + 1;
             unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_cFEStateRequestLine, 0x100, 0);
             // PORT: the format argument is a string pointer passed through an int parameter
@@ -707,8 +719,12 @@ void cFEStateRequestLine::updatePlayListCounter()
 {
     cFEStateRequestLine* self = this;
     cFELocale* db = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
     unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongsInList));
+#else
+    unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_OVRCMNSongsInList));
+#endif /* RETAIL_VTABLES */
     unsigned short* buf = (unsigned short*)operator_new_tag((USTR_length(fmt) + 5) * 2, str_disconnected_from_serverErrorString, 0x100, 0);
     int n = 0;
     int j;
@@ -798,34 +814,12 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 struct cUIText;
 void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
-int cFEStateRequestLine_getSongCost_UBT(void* self, int idx) __asm__("cFEStateRequestLine_getSongCost__FPv");
 extern char str_sp[];
 extern char str_kT_BTNRemSong[];
 extern char str_kT_BTNAddSong[];
 extern char str_kT_16BuyMusicTracks[];
 
-class cUIObj_UBT {
-public:
-    int pad[2];
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04(); virtual void v05();
-    virtual void v06(); virtual void v07(); virtual void v08();
-    virtual void setVisible(int on);
-};
-
 // cFEStateRequestLine (fe/festatebigradio.h) under its [O] member names.
-struct sReqLine_UBT {
-    char pad_0x0[0x158];
-    ulong mPlaylist;                        // 0x158
-    ulong mOwnedSong;                       // 0x160
-    int mMoney;                             // 0x168
-    int mInStore;                           // 0x16C
-    char pad_0x170[0x1F4 - 0x170];
-    cUIObj_UBT* mpSelectButtonText;         // 0x1F4
-    cUIObj_UBT* mpSelectButtonIcon;         // 0x1F8
-    cUIObj_UBT* mpPreviewButtonText;        // 0x1FC
-    cUIObj_UBT* mpPreviewButtonIcon;        // 0x200
-};
-
 // Release-build assert: expands to an empty do { } while (0). The empty loop still leaves loop notes in the
 // RTL, which is what keeps the done-mask copy scheduled where the target has it.
 #define ASSERT_UBT(cond) do { } while (0)
@@ -835,7 +829,7 @@ static inline int isSet_UBT(ulong m, int i)
     return (m >> i) & 1;
 }
 
-static inline int countSel_UBT(sReqLine_UBT* self)
+static inline int countSel_UBT(cFEStateRequestLine* self)
 {
     int n = 0;
     for (int i = 0; i < 64; i++) {
@@ -852,54 +846,52 @@ static inline int countSel_UBT(sReqLine_UBT* self)
  * is "kT_16BuyMusicTracks" if mMoney is at least the 5000 price or fewer than 6 songs are owned. In a game
  * (SSXApp->Game set), the preview buttons hide for songs that are not owned.
  *
- * @param requestLine    the request line state (this)
  * @param idx  the song index (bit number in the masks)
  */
 // Updates the action button label of the selected request line and shows or hides the buttons.
 void cFEStateRequestLine::updateButtonsText(int idx)
 {
-    sReqLine_UBT* self = (sReqLine_UBT*)this;
-    if (self->mpSelectButtonText != 0) {
+    if (mpSelectButtonText != 0) {
         int shown = 0;
-        cUIText_setAsciiString((cUIText*)self->mpSelectButtonText, str_sp);
-        self->mpSelectButtonText->setVisible(0);
-        self->mpSelectButtonIcon->setVisible(0);
-        int on = (self->mOwnedSong >> idx) & 1;
+        cUIText_setAsciiString(mpSelectButtonText, str_sp);
+        mpSelectButtonText->setVisible(0);
+        mpSelectButtonIcon->setVisible(0);
+        int on = (mOwnedSong >> idx) & 1;
         if (on) {
-            ulong rest = self->mPlaylist;
+            ulong rest = mPlaylist;
             ASSERT_UBT(idx < 64);
             rest &= ~((ulong)1 << idx);
             int only = rest == 0;
             if (!only) {
-                if (isSet_UBT(self->mPlaylist, idx)) {
+                if (isSet_UBT(mPlaylist, idx)) {
                     shown = 1;
-                    cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText, GetHashValue32(str_kT_BTNRemSong));
+                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32(str_kT_BTNRemSong));
                 } else {
                     shown = 1;
-                    cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
+                    cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
                 }
-            } else if (!isSet_UBT(self->mPlaylist, idx)) {
+            } else if (!isSet_UBT(mPlaylist, idx)) {
                 shown = 1;
-                cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
+                cUIText_setUnicodeStringByID(mpSelectButtonText, GetHashValue32(str_kT_BTNAddSong));
             }
-        } else if (self->mInStore != 0) {
-            if (self->mMoney >= cFEStateRequestLine_getSongCost_UBT(self, idx) || countSel_UBT(self) < 6) {
+        } else if (mInStore != 0) {
+            if (mMoney >= getSongCost(idx) || countSel_UBT(this) < 6) {
                 shown = 1;
-                cUIText_setUnicodeStringByID((cUIText*)self->mpSelectButtonText,
+                cUIText_setUnicodeStringByID(mpSelectButtonText,
                                              GetHashValue32(str_kT_16BuyMusicTracks));
             }
         }
         if (shown) {
-            self->mpSelectButtonText->setVisible(1);
-            self->mpSelectButtonIcon->setVisible(1);
+            mpSelectButtonText->setVisible(1);
+            mpSelectButtonIcon->setVisible(1);
         }
     }
-    if ((int)SSXApp->Game != 0 && !isSet_UBT(self->mOwnedSong, idx)) {
-        self->mpPreviewButtonText->setVisible(0);
-        self->mpPreviewButtonIcon->setVisible(0);
+    if ((int)SSXApp->Game != 0 && !isSet_UBT(mOwnedSong, idx)) {
+        mpPreviewButtonText->setVisible(0);
+        mpPreviewButtonIcon->setVisible(0);
     } else {
-        self->mpPreviewButtonText->setVisible(1);
-        self->mpPreviewButtonIcon->setVisible(1);
+        mpPreviewButtonText->setVisible(1);
+        mpPreviewButtonIcon->setVisible(1);
     }
 }
 #endif
@@ -985,8 +977,12 @@ void cFEStateRequestLine::updateHilightedSongInfo(int idx)
     cFEStateRequestLine* self = this;
     if (self->mpArtist != 0) {
         cFELocale* db = SSXApp->FELocale;
+#if RETAIL_VTABLES
         sVEntry<unsigned short*(void*, int)>* vt = (sVEntry<unsigned short*(void*, int)>*)VPTR_OF(cUILocaleInterface, db);
         unsigned short* fmt = vt[4].fn(vthis(db, vt[4]), GetHashValue32(str_kT_OVRCMNSongBy));
+#else
+        unsigned short* fmt = db->getStringByHash(GetHashValue32(str_kT_OVRCMNSongBy));
+#endif /* RETAIL_VTABLES */
         char* name = (char*)self->getSongArtist(idx);
         int len = USTR_length(fmt) + strlen(name) + 1;
         unsigned short* buf = (unsigned short*)operator_new_tag(len * 2, str_disconnected_from_serverErrorString, 0x100, 0);

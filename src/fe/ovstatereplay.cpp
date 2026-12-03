@@ -4,6 +4,7 @@
 #include "ui/uimenu.h"
 #include "ui/uithing.h"
 #include "fe/ovstatereplay.h"
+#include "ui/uiinput.h"
 #include "fe/ovstate.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
@@ -106,31 +107,6 @@ extern char str_TransitionOut_b[];
 
 extern cUISoundInterface gUISoundNull;
 
-class cPad_20DF38 {
-public:
-    int f0;
-    unsigned char port;     // 0x4
-    // vptr at 0x8
-    virtual void v01();
-    virtual void v02();
-    virtual int isStart();
-    virtual void v04();
-    virtual int isNext();
-    virtual int isPrevious();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual int isUp();
-    virtual int isDown();
-};
-
 struct sMgr_20DF38 {
     char pad0[0x84];
     char* game;             // 0x84
@@ -155,26 +131,26 @@ static inline char* replay_20DF38() { return *(char**)(SSXApp_20DF38->game + 0x2
  * replay (+0xB4, copied from cReplay Loaded at create) Up on row 1 and Down on row 2 are swallowed, so the
  * hidden Save item is never reached.
  *
- * @param basePInput  the UI input (pad port at +0x4)
+ * @param basePInput  the UI input (its pad number mPadNum)
  * @return true when handled here, false while the menu is open (the menu handles it), else cReplay_updateInput()'s result
  */
 bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
 {
-    cPad_20DF38* pInput = (cPad_20DF38*)basePInput;
+    cUIInput* pInput = basePInput;
     cUISoundInterface* snd = &gUISoundNull;
     if (mpEngine->mpSound != 0)
         snd = mpEngine->mpSound;
-    if (pInput->port != *(int*)(replay_20DF38() + 0x28)) {
+    if (pInput->mPadNum != *(int*)(replay_20DF38() + 0x28)) {
         return true;
     }
-    if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->port], 202)) {
+    if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->mPadNum], 202)) {
         if (mBottom_y == mMaxBottom_y || mBottom_ydiff == 4) {
             snd->playSound(2);
         }
         mBottom_ydiff = -4;
         return true;
     }
-    if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->port], 203)) {
+    if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->mPadNum], 203)) {
         if (mBottom_y == mMinBottom_y || mBottom_ydiff == -4) {
             snd->playSound(2);
         }
@@ -232,7 +208,7 @@ bool cOVState_REPLAY::onInputBegin(cUIInput* basePInput)
         *(int*)&obj->mAttrMenu |= 8;
         return true;
     }
-    if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->port], 204)) {
+    if (mShowPopupMenu == 0 && cInput_getState(SSXApp_20DF38->pads[pInput->mPadNum], 204)) {
         snd->playSound(6);
         mTimeLineHidden ^= 1;
         if (mTimeLineHidden != 0) {
