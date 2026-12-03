@@ -454,6 +454,15 @@ static inline void Set2_C830(cGfx_C830* g, int mask, int shift, int v)
     g->stateTop->m_bitGroups[2] = (((int)g->stateTop->m_bitGroups[2]) & ~mask) | ((v << shift) & mask);
 }
 
+#if !RETAIL_VTABLES
+// Host: sets a bit field of word @p word of GrMan's current draw state, through cGraphicsMan's own member.
+static inline void setDrawStateBits(cPS2GraphicsMan* graphicsMan, int word, int mask, int shift, int value)
+{
+    sDrawState* state = graphicsMan->m_pCurrentDrawState;
+    state->m_bitGroups[word] = (state->m_bitGroups[word] & ~mask) | ((value << shift) & mask);
+}
+#endif /* !RETAIL_VTABLES */
+
 struct sVE_C830 {
     short delta;
     short index;
@@ -535,6 +544,7 @@ extern "C" void cGame_renderVideo(cGame* self)
         GrMan->SetViewportPerspective(cam->View, cam->Near, cam->Far);
         GrMan->SetView1(cam->CamMat);
 #endif /* RETAIL_VTABLES */
+#if RETAIL_VTABLES
         *(short*)((char*)((cGfx_C830*)GrMan)->stateTop + 0x12) = ((cGfx_C830*)GrMan)->GetLayer();
         cPS2GraphicsMan* ps2GraphicsMan = GrMan;
         Set1_C830((cGfx_C830*)ps2GraphicsMan, 0xF80, 7, 7);
@@ -543,6 +553,16 @@ extern "C" void cGame_renderVideo(cGame* self)
         SetBits_C830(&(*(int*)&((cGfx_C830*)ps2GraphicsMan)->stateTop->m_bitGroups[1]), 0x300000, 0x300000);
         Set1_C830((cGfx_C830*)ps2GraphicsMan, 0xFF000, 12, 13);
         Set2_C830((cGfx_C830*)ps2GraphicsMan, 0x3E0, 5, 4);
+#else
+        GrMan->m_pCurrentDrawState->m_textureState.m_texid[1] = GrMan->_EffectTexMap[GrMan->m_SpecularTextureId[6]];
+        cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+        setDrawStateBits(ps2GraphicsMan, 1, 0xF80, 7, 7);
+        ps2GraphicsMan->m_pCurrentDrawState->m_bitGroups[0] |= 0x30;
+        setDrawStateBits(ps2GraphicsMan, 1, 0x1800000, 23, 1);
+        ps2GraphicsMan->m_pCurrentDrawState->m_bitGroups[1] |= 0x300000;
+        setDrawStateBits(ps2GraphicsMan, 1, 0xFF000, 12, 13);
+        setDrawStateBits(ps2GraphicsMan, 2, 0x3E0, 5, 4);
+#endif /* RETAIL_VTABLES */
         cBucketMan_renderBucket(gBucketMan, 3);
         i++;
     } while (i < ((sViews_C830*)self->ViewMan)->count);
@@ -562,8 +582,13 @@ extern "C" void cGame_renderVideo(cGame* self)
     GrMan->SetView1(t4mat_Identity);
 #endif /* RETAIL_VTABLES */
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+#if RETAIL_VTABLES
     Set2_C830((cGfx_C830*)ps2GraphicsMan, 0x3E0, 5, 0x18);
     Set1_C830((cGfx_C830*)ps2GraphicsMan, 0x7C, 2, 5);
+#else
+    setDrawStateBits(ps2GraphicsMan, 2, 0x3E0, 5, 24);
+    setDrawStateBits(ps2GraphicsMan, 1, 0x7C, 2, 5);
+#endif /* RETAIL_VTABLES */
     ((sFont_C830*)self->DebugFont)->SetScale(0.8f, 0.8f);
     ((sFont_C830*)self->DebugFont)->scale = sV2_C830(2.0f, 2.0f);
     ((sFont_C830*)self->DebugFont)->color = sVec4_C830(1.0f, 0.8f, 0.8f, 0.0f);

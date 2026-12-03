@@ -2384,6 +2384,12 @@ public:
 };
 
 
+// GrMan's current draw state by bit field.
+static inline sGs_31E0* drawStateBits(cPS2GraphicsMan* graphicsMan)
+{
+    return (sGs_31E0*)graphicsMan->m_pCurrentDrawState;
+}
+
 // A view of cFont (render/font.h): its members under cFont's [O] names, with the view's own vector types.
 struct sFont_001F31E0 {
     char pad0[0x14];
@@ -2408,7 +2414,7 @@ struct sFont_001F31E0 {
  * full-screen viewport window (cPS2GraphicsMan_SetViewportWindow with the screen width and height) and cPS2GraphicsMan_SetViewportOrthographic (0, 0, 640, 480, ...).
  * mpLoadText is drawn with mpFont at 0.7 scale in colour (1, 1, 1, 0) (tARGB: opaque yellow) with a black shadow offset
  * by (3, 3), right-aligned at x 620 and vertically centred on y 445, with layer 31 in the draw state. Then an icon
- * sprite (texture: GrMan's word +0x1068) is drawn with cPS2GraphicsMan_DrawSprite 17 px left of the text at y 445, 18
+ * sprite (GrMan's effect texture 70) is drawn with cPS2GraphicsMan_DrawSprite 17 px left of the text at y 445, 18
  * high and |mAnimFrame - 1| * 18 wide, so it flips as mAnimFrame runs from 0 to 2, and everything is popped again. The
  * font keeps the 0.7 Scale and a (2, 2) shadow offset afterwards. cGame_render and cGame_renderVideo call it.
  */
@@ -2426,15 +2432,15 @@ void cBXLoadIndicator::Render()
         flipScale = -flipScale;
     }
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    ((cGfx_31E0*)ps2GraphicsMan)->stateTop[1] = ((cGfx_31E0*)ps2GraphicsMan)->stateTop[0];
-    ((cGfx_31E0*)ps2GraphicsMan)->stateTop++;
+    ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
+    ps2GraphicsMan->m_pCurrentDrawState++;
     GrMan->PushViewport();
     GrMan->PushView();
-    *((cGfx_31E0*)GrMan)->stateTop = sDrawState_s_defaultDrawState_31E0;
-    ((cGfx_31E0*)GrMan)->stateTop->f4_23 = 2;
-    ((cGfx_31E0*)GrMan)->stateTop->f4_20 = 0;
-    ((cGfx_31E0*)GrMan)->stateTop->f4_12 = 20;
-    ((cGfx_31E0*)GrMan)->stateTop->f4_2 = 5;
+    *drawStateBits(GrMan) = sDrawState_s_defaultDrawState_31E0;
+    drawStateBits(GrMan)->f4_23 = 2;
+    drawStateBits(GrMan)->f4_20 = 0;
+    drawStateBits(GrMan)->f4_12 = 20;
+    drawStateBits(GrMan)->f4_2 = 5;
     GrMan->SetView1(t4mat_Identity);
 #if RETAIL_VTABLES
     {
@@ -2456,7 +2462,7 @@ void cBXLoadIndicator::Render()
     sVec4_31E0 pos(620.0f - w,
             445.0f - (float)((sFont_001F31E0*)mpFont)->MaxCharHeight * ((sFont_001F31E0*)mpFont)->BaseScale.y * 0.35f,
             0.0f, 1.0f);
-    ((cGfx_31E0*)GrMan)->stateTop->f8_5 = 0x1F;
+    drawStateBits(GrMan)->f8_5 = 0x1F;
     cFont_text1(((sFont_001F31E0*)mpFont), pos.x, pos.y, ((const unsigned short*)mpLoadText));
     ((sFont_001F31E0*)mpFont)->ShadowOffset = sV2_31E0(2.0f, 2.0f);
     pos.x = pos.x - 17.0f;
@@ -2466,7 +2472,7 @@ void cBXLoadIndicator::Render()
     sV2_31E0 uv1(1.0f, 1.0f);
     size.x = flipScale * 18.0f;
     size.y = 18.0f;
-    *(short*)((char*)((cGfx_31E0*)GrMan)->stateTop + 0x10) = ((cGfx_31E0*)GrMan)->GetF1068();
+    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = GrMan->getEffectTexMap(70);
 #if RETAIL_VTABLES
     ((cGfx_31E0*)GrMan)->DrawSprite(pos, size, uv0, uv1, sCol_31E0(1.0f, 1.0f, 1.0f, 1.0f));
 #else
@@ -2479,7 +2485,7 @@ void cBXLoadIndicator::Render()
 #endif /* RETAIL_VTABLES */
     GrMan->PopView();
     GrMan->PopViewport();
-    ((cGfx_31E0*)GrMan)->stateTop--;
+    GrMan->m_pCurrentDrawState--;
 }
 #endif
 

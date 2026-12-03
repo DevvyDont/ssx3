@@ -37,22 +37,11 @@ struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
 
-struct cUIStateStack_pushPopup_sState {
-    char pad0[0x1C];
-    unsigned int mIsPopup : 1;
-    unsigned int mHasPopup : 2;
-    unsigned int mVisible : 1;
-    unsigned int mFirstTime : 1;
-    unsigned int mEnabled : 1;
-    unsigned int rest : 26;
-    cUIStateStack_pushPopup_sState* parent;   // 0x20
-};
-
 // A state gets covered by a newly pushed one: it is no longer on top and sits one level deeper.
-static inline void cUIStateStack_pushPopup_cover(cUIStateStack_pushPopup_sState* st)
+static inline void coverState(cUIState* state)
 {
-    st->mEnabled = 0;
-    st->mHasPopup = st->mHasPopup + 1;
+    state->mAttrBits.mEnabled = 0;
+    state->mAttrBits.mHasPopup = state->mAttrBits.mHasPopup + 1;
 }
 
 /**
@@ -65,19 +54,18 @@ static inline void cUIStateStack_pushPopup_cover(cUIStateStack_pushPopup_sState*
  */
 void cUIStateStack::pushPopup(cUIState* pPushState)
 {
-    cUIStateStack_pushPopup_sState* st = (cUIStateStack_pushPopup_sState*)pPushState;
-    cUIStateStack_pushPopup_sState* top = st->parent;
+    cUIState* top = pPushState->mpParentState;
     if (top != 0) {
-        cUIStateStack_pushPopup_cover(top);
+        coverState(top);
     } else {
-        top = (cUIStateStack_pushPopup_sState*)mStack.first();
+        top = (cUIState*)mStack.first();
         if (top != 0) {
-            cUIStateStack_pushPopup_cover(top);
+            coverState(top);
         }
     }
-    st->mIsPopup = 1;
-    st->mEnabled = 1;
-    mStack.addToFront((cListNode*)st);
+    pPushState->mAttrBits.mIsPopup = 1;
+    pPushState->mAttrBits.mEnabled = 1;
+    mStack.addToFront(pPushState);
 }
 #endif
 
@@ -86,20 +74,7 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_pushSpecial);
 #ifdef SKIP_ASM
 struct cListNode;
 
-// The state's tAttrState word (+0x1C) as int bit-fields, under tAttrState's [O] names.
-struct cUIStateStack_sState {
-    char pad0[0x1C];
-    unsigned int mIsPopup : 1;
-    unsigned int mHasPopup : 2;
-    unsigned int mVisible : 1;
-    unsigned int mFirstTime : 1;
-    unsigned int mEnabled : 1;
-    unsigned int mExplicit : 1;
-    unsigned int mPendingDelete : 1;
-    unsigned int mMode : 6;
-};
-
-static inline int cUIStateStack_stateId(cUIStateStack_sState* s) { return s->mMode; }
+static inline int stateMode(cUIState* state) { return state->mAttrBits.mMode; }
 
 
 /**
@@ -116,19 +91,18 @@ static inline int cUIStateStack_stateId(cUIStateStack_sState* s) { return s->mMo
  */
 void cUIStateStack::pushSpecial(cUIState* pPushState, int bEnable, int bDestroyCurrent)
 {
-    cUIStateStack_sState* st = (cUIStateStack_sState*)pPushState;
-    cUIStateStack_sState* cur = (cUIStateStack_sState*)getCurrentState();
+    cUIState* cur = (cUIState*)getCurrentState();
     if (cur != 0) {
-        if (((*(int*)((char*)cur + 0x1C) >> 5) & 1) && cUIStateStack_stateId(cur) == cUIState::kUPDATE) {
-            cur->mMode = cUIState::kLOSEFOCUS;
-            cur->mPendingDelete = bDestroyCurrent;
+        if (((cur->mAttrState >> 5) & 1) && stateMode(cur) == cUIState::kUPDATE) {
+            cur->mAttrBits.mMode = cUIState::kLOSEFOCUS;
+            cur->mAttrBits.mPendingDelete = bDestroyCurrent;
         }
     } else {
         bEnable = 1;
-        st->mMode = cUIState::kPENDINGCREATE;
+        pPushState->mAttrBits.mMode = cUIState::kPENDINGCREATE;
     }
-    mStack.addToFront((cListNode*)st);
-    st->mEnabled = bEnable;
+    mStack.addToFront(pPushState);
+    pPushState->mAttrBits.mEnabled = bEnable;
 }
 #endif
 
@@ -139,20 +113,6 @@ struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
 
-// The state's tAttrState word (+0x1C) as int bit-fields, under tAttrState's [O] names.
-struct cUIStateStack_push_sState {
-    char pad0[0x1C];
-    unsigned int mIsPopup : 1;
-    unsigned int mHasPopup : 2;
-    unsigned int mVisible : 1;
-    unsigned int mFirstTime : 1;
-    unsigned int mEnabled : 1;
-    unsigned int mExplicit : 1;
-    unsigned int mPendingDelete : 1;
-    unsigned int mMode : 6;
-};
-
-static inline int cUIStateStack_push_stateId(cUIStateStack_push_sState* s) { return s->mMode; }
 
 /**
  * Pushes a state onto the front of the stack, retiring the state on top.
@@ -165,25 +125,24 @@ static inline int cUIStateStack_push_stateId(cUIStateStack_push_sState* s) { ret
  */
 void cUIStateStack::push(cUIState* pPushState)
 {
-    cUIStateStack_push_sState* st = (cUIStateStack_push_sState*)pPushState;
     int covered = 0;
-    cUIStateStack_push_sState* top = (cUIStateStack_push_sState*)mStack.first();
+    cUIState* top = (cUIState*)mStack.first();
     if (top != 0) {
-        int attrBits = *(int*)((char*)top + 0x1C);
-        if (((attrBits >> 5) & 1) && ((attrBits >> 6) & 1) == 0 && cUIStateStack_push_stateId(top) < 6) {
+        int attrBits = top->mAttrState;
+        if (((attrBits >> 5) & 1) && ((attrBits >> 6) & 1) == 0 && stateMode(top) < 6) {
             covered = 1;
-            top->mMode = 6;
-            top->mPendingDelete = 1;
+            top->mAttrBits.mMode = 6;
+            top->mAttrBits.mPendingDelete = 1;
         }
     }
     if (covered) {
-        st->mMode = 1;
-        st->mEnabled = 0;
+        pPushState->mAttrBits.mMode = 1;
+        pPushState->mAttrBits.mEnabled = 0;
     } else {
-        st->mMode = 2;
-        st->mEnabled = 1;
+        pPushState->mAttrBits.mMode = 2;
+        pPushState->mAttrBits.mEnabled = 1;
     }
-    mStack.addToFront((cListNode*)st);
+    mStack.addToFront(pPushState);
 }
 #endif
 
@@ -194,25 +153,8 @@ struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 struct cListNode;
 
-struct cUIStateStack_pushCheck_sState {
-    char pad0[0x4];
-    cUIStateStack_pushCheck_sState* next;     // 0x4
-    char pad8[0x1C - 0x8];
-    unsigned int mIsPopup : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int mVisible : 1;
-    unsigned int mFirstTime : 1;
-    unsigned int mEnabled : 1;
-    unsigned int mExplicit : 1;
-    unsigned int mPendingDelete : 1;
-    unsigned int id : 6;
-    unsigned int mPushCheck : 1;
-};
-
-static inline void setB7_F4C0(cUIStateStack_pushCheck_sState* s, int v) { s->mPendingDelete = v; }
-static inline void setB14_F4C0(cUIStateStack_pushCheck_sState* s, int v) { s->mPushCheck = v; }
-static inline int cUIStateStack_pushCheck_stateId(cUIStateStack_pushCheck_sState* s) { return s->id; }
+static inline void setPendingDelete(cUIState* state, int v) { state->mAttrBits.mPendingDelete = v; }
+static inline void setPushCheck(cUIState* state, int v) { state->mAttrBits.mPushCheck = v; }
 
 // Release-build assert: expands to an empty do { } while (0); the leftover loop notes shape register
 // allocation of the pinned-state loop the way the target has it.
@@ -230,40 +172,39 @@ static inline int cUIStateStack_pushCheck_stateId(cUIStateStack_pushCheck_sState
  */
 void cUIStateStack::pushCheck(cUIState* pPushState)
 {
-    cUIStateStack_pushCheck_sState* st = (cUIStateStack_pushCheck_sState*)pPushState;
     int covered = 0;
     int skipped = 0;
-    cUIStateStack_pushCheck_sState* top = (cUIStateStack_pushCheck_sState*)mStack.first();
+    cUIState* top = (cUIState*)mStack.first();
     if (top != 0) {
-        while (top->mIsPopup) {
+        while (top->mAttrBits.mIsPopup) {
             ASSERT_F4C0(top != 0);
-            if (top->id < 6) {
-                top->id = 7;
-                ASSERT_F4C0(top->id == 7);
-                setB7_F4C0(top, 1);
+            if (top->mAttrBits.mMode < 6) {
+                top->mAttrBits.mMode = 7;
+                ASSERT_F4C0(top->mAttrBits.mMode == 7);
+                setPendingDelete(top, 1);
             }
-            setB14_F4C0(top, 1);
-            top = top->next;
+            setPushCheck(top, 1);
+            top = (cUIState*)top->mpNext;
             skipped = 1;
         }
-        // the whole flag word: the node is a cUIState (same layout), its bits cUIState::mAttrState
-        int stateFlags = ((cUIState*)top)->mAttrState;
+        // the whole flag word, cUIState::mAttrState
+        int stateFlags = top->mAttrState;
         if (skipped || ((stateFlags >> 5) & 1)) {
-            if (((stateFlags >> 6) & 1) == 0 && cUIStateStack_pushCheck_stateId(top) < 6) {
+            if (((stateFlags >> 6) & 1) == 0 && stateMode(top) < 6) {
                 covered = 1;
-                top->id = 6;
-                top->mPendingDelete = 1;
+                top->mAttrBits.mMode = 6;
+                top->mAttrBits.mPendingDelete = 1;
             }
         }
     }
     if (covered) {
-        st->id = 1;
-        st->mEnabled = 0;
+        pPushState->mAttrBits.mMode = 1;
+        pPushState->mAttrBits.mEnabled = 0;
     } else {
-        st->id = 2;
-        st->mEnabled = 1;
+        pPushState->mAttrBits.mMode = 2;
+        pPushState->mAttrBits.mEnabled = 1;
     }
-    mStack.addToFront((cListNode*)st);
+    mStack.addToFront(pPushState);
 }
 #endif
 
@@ -273,21 +214,7 @@ INCLUDE_ASM("ui/uistatestack", cUIStateStack_popToFloor);
 struct cList;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 
-struct cUIStateStack_popToFloor_node {
-    char pad0[0x4];
-    cUIStateStack_popToFloor_node* next; // 0x4
-    char pad8[0x1C - 0x8];
-    unsigned int mIsPopup : 1;
-    unsigned int b1 : 5;
-    unsigned int mExplicit : 1;
-    unsigned int mPendingDelete : 1;
-    unsigned int id : 6;
-    unsigned int mPushCheck : 1;
-    unsigned int mPopFloor : 1;
-};
-
-static inline void cUIStateStack_popToFloor_setId(cUIStateStack_popToFloor_node* n, int v) { n->id = v; }
-static inline void cUIStateStack_popToFloor_setB7(cUIStateStack_popToFloor_node* n, int v) { n->mPendingDelete = v; }
+static inline void setMode(cUIState* state, int mode) { state->mAttrBits.mMode = mode; }
 
 /**
  * Closes the popups on top of a state stack down to a pop floor; returns the state where it stopped.
@@ -298,20 +225,20 @@ static inline void cUIStateStack_popToFloor_setB7(cUIStateStack_popToFloor_node*
  * @param list  the state stack (its main list)
  * @return the first non-popup or pop-floor state, or null
  */
-extern "C" cUIStateStack_popToFloor_node* cUIStateStack_popToFloor(cUIStateStack* list)
+extern "C" cUIState* cUIStateStack_popToFloor(cUIStateStack* list)
 {
-    cUIStateStack_popToFloor_node* n = (cUIStateStack_popToFloor_node*)cList_first(((cList*)list));
+    cUIState* n = (cUIState*)cList_first(((cList*)list));
     if (n != 0) {
-        while (n->mIsPopup) {
-            // mPopFloor read as the whole word: the node is a cUIState (same layout), its bits cUIState::mAttrState
-            if ((((cUIState*)n)->mAttrState >> 15) & 1) {
+        while (n->mAttrBits.mIsPopup) {
+            // mPopFloor read as the whole word, cUIState::mAttrState
+            if ((n->mAttrState >> 15) & 1) {
                 break;
             }
-            if (n->id < 6) {
-                cUIStateStack_popToFloor_setId(n, 7);
-                cUIStateStack_popToFloor_setB7(n, 1);
+            if (n->mAttrBits.mMode < 6) {
+                setMode(n, 7);
+                setPendingDelete(n, 1);
             }
-            n = n->next;
+            n = (cUIState*)n->mpNext;
         }
         return n;
     }
@@ -464,21 +391,7 @@ struct cListNode;
 void* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
-struct cUIStateStack_purgeNormalStates_node {
-    char pad0[0x4];
-    cUIStateStack_purgeNormalStates_node* next; // 0x4
-    char pad8[0x1C - 0x8];
-    unsigned int b0 : 1;
-    unsigned int b1 : 4;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int id : 6;
-};
-
-static inline void cUIStateStack_purgeNormalStates_setId(cUIStateStack_purgeNormalStates_node* n, int v) { n->id = v; }
-static inline void cUIStateStack_purgeNormalStates_setB7(cUIStateStack_purgeNormalStates_node* n, int v) { n->b7 = v; }
-static inline void cUIStateStack_purgeNormalStates_setB5(cUIStateStack_purgeNormalStates_node* n, int v) { n->b5 = v; }
+static inline void setEnabled(cUIState* state, int v) { state->mAttrBits.mEnabled = v; }
 
 /**
  * Marks every state on a UI state list for removal.
@@ -489,13 +402,13 @@ static inline void cUIStateStack_purgeNormalStates_setB5(cUIStateStack_purgeNorm
  */
 void cUIStateStack::purgeNormalStates()
 {
-    cUIStateStack_purgeNormalStates_node* n = (cUIStateStack_purgeNormalStates_node*)cList_first(((cList*)this));
+    cUIState* n = (cUIState*)cList_first(((cList*)this));
     if (n != 0) {
-        while (!cListNode_isSentinel((cListNode*)n)) {
-            cUIStateStack_purgeNormalStates_node* next = n->next;
-            cUIStateStack_purgeNormalStates_setId(n, 7);
-            cUIStateStack_purgeNormalStates_setB7(n, 1);
-            cUIStateStack_purgeNormalStates_setB5(n, 1);
+        while (!cListNode_isSentinel(n)) {
+            cUIState* next = (cUIState*)n->mpNext;
+            setMode(n, 7);
+            setPendingDelete(n, 1);
+            setEnabled(n, 1);
             n = next;
         }
     }
@@ -880,14 +793,10 @@ void cUIThing::setUIData(tUIBaseObject* pObj)
 //100%
 INCLUDE_ASM("ui/uistatestack", cUIThing_applyPivot);
 #ifdef SKIP_ASM
-struct sUIAlignFlags14 {
-    unsigned int lo : 13;
-    unsigned int align : 6;
-};
-
-static inline unsigned int getUIAlign(void* self)
+// The thing's pivot bits (tAttrThing::mPivot), read through an inline call as retail's register use has it.
+static inline unsigned int pivotOf(cUIThing* thing)
 {
-    return ((sUIAlignFlags14*)((char*)self + 0x14))->align;
+    return thing->mAttr.mPivot;
 }
 
 /**
@@ -901,17 +810,17 @@ static inline unsigned int getUIAlign(void* self)
  */
 void cUIThing::applyPivot(t3Vector* pos, const t3Vector* size)
 {
-    unsigned int align = getUIAlign(this);
-    if ((align & 1) == 0) {
-        if (align & 4) {
+    unsigned int align = pivotOf(this);
+    if ((align & kPivotTop) == 0) {
+        if (align & kPivotBottom) {
             float height = size->y;
             pos->y -= height;
         } else {
             pos->y -= size->y * 0.5f;
         }
     }
-    if ((align & 8) == 0) {
-        if (align & 0x20) {
+    if ((align & kPivotLeft) == 0) {
+        if (align & kPivotRight) {
             pos->x -= size->x;
         } else {
             pos->x -= size->x * 0.5f;

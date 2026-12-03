@@ -802,55 +802,16 @@ struct cMenu_preRender_sRS {
     int f10;
 };
 
-class cMenu_preRender_cCtx {
-public:
-    char pad0[0xE84];
-    cMenu_preRender_sRS* top;
-    char pad1[0x10D8 - 0xE88];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void PushViewport();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void SetViewportOrthographic(int a, int b, float x, float y, float w, float h, float zn, float zf);
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void PushView();
-    virtual void v32();
-    virtual void v33();
-    virtual void SetView1(void* p);
-};
 
-// Typed view of the render context (the unit declares GrMan with another class later).
 extern t4Matrix t4mat_Identity;
 
-static inline void cMenu_preRender_setF8_5(cMenu_preRender_sRS* rs, int v) { rs->f8_5 = v; }
-static inline void cMenu_preRender_setF4_23(cMenu_preRender_sRS* rs, int v) { rs->f4_23 = v; }
-static inline void cMenu_preRender_setF4_20(cMenu_preRender_sRS* rs, int v) { rs->f4_20 = v; }
-static inline void cMenu_preRender_setF4_12(cMenu_preRender_sRS* rs, int v) { rs->f4_12 = v; }
-static inline void cMenu_preRender_setF4_2(cMenu_preRender_sRS* rs, int v) { rs->f4_2 = v; }
+// The bit fields of a draw state (cMenu_preRender_sRS's view of sDrawState's words).
+static inline cMenu_preRender_sRS* preRenderBits(sDrawState* state) { return (cMenu_preRender_sRS*)state; }
+static inline void preRenderSetF8_5(sDrawState* state, int v) { preRenderBits(state)->f8_5 = v; }
+static inline void preRenderSetF4_23(sDrawState* state, int v) { preRenderBits(state)->f4_23 = v; }
+static inline void preRenderSetF4_20(sDrawState* state, int v) { preRenderBits(state)->f4_20 = v; }
+static inline void preRenderSetF4_12(sDrawState* state, int v) { preRenderBits(state)->f4_12 = v; }
+static inline void preRenderSetF4_2(sDrawState* state, int v) { preRenderBits(state)->f4_2 = v; }
 
 /**
  * Sets up the 2D state for drawing a menu: pushes a draw state, the viewport and the view, then a 640x480 screen.
@@ -864,15 +825,15 @@ static inline void cMenu_preRender_setF4_2(cMenu_preRender_sRS* rs, int v) { rs-
 extern "C" void cMenu_preRender()
 {
     cPS2GraphicsMan* ctx = GrMan;
-    ((cMenu_preRender_cCtx*)ctx)->top[1] = ((cMenu_preRender_cCtx*)ctx)->top[0];
-    ((cMenu_preRender_cCtx*)ctx)->top++;
+    ctx->m_pCurrentDrawState[1] = ctx->m_pCurrentDrawState[0];
+    ctx->m_pCurrentDrawState++;
     GrMan->PushViewport();
     GrMan->PushView();
-    cMenu_preRender_setF8_5(((cMenu_preRender_cCtx*)GrMan)->top, 17);
-    cMenu_preRender_setF4_23(((cMenu_preRender_cCtx*)GrMan)->top, 2);
-    cMenu_preRender_setF4_20(((cMenu_preRender_cCtx*)GrMan)->top, 3);
-    cMenu_preRender_setF4_12(((cMenu_preRender_cCtx*)GrMan)->top, 20);
-    cMenu_preRender_setF4_2(((cMenu_preRender_cCtx*)GrMan)->top, 5);
+    preRenderSetF8_5(GrMan->m_pCurrentDrawState, 17);
+    preRenderSetF4_23(GrMan->m_pCurrentDrawState, 2);
+    preRenderSetF4_20(GrMan->m_pCurrentDrawState, 3);
+    preRenderSetF4_12(GrMan->m_pCurrentDrawState, 20);
+    preRenderSetF4_2(GrMan->m_pCurrentDrawState, 5);
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
     GrMan->SetView1(t4mat_Identity);
 }
@@ -937,12 +898,12 @@ extern "C" void drawTexturedScreenQuad(tBxVertex* quadVerts, float* screenRect, 
 INCLUDE_ASM("util/menu", cMenu_drawBox);
 #ifdef SKIP_ASM
 // The 5-bit field at bits 5-9 of the draw state's third bit word (m_bitGroups[2]).
-static inline int cMenu_drawBox_getF8_5(sDrawState* state)
+static inline int drawBoxGetF8_5(sDrawState* state)
 {
     return (state->m_bitGroups[2] & 0x3E0) >> 5;
 }
 
-static inline void cMenu_drawBox_setF8_5(sDrawState* state, int v)
+static inline void drawBoxSetF8_5(sDrawState* state, int v)
 {
     if (v < 0) v = 0;
     state->m_bitGroups[2] = ((int)state->m_bitGroups[2] & ~0x3E0) | ((v << 5) & 0x3E0);
@@ -971,8 +932,8 @@ void cMenu::drawBox(tRect* rect, const tARGB* col)
         quadVerts[i].b = (int)(col->B * 128.0f);
         quadVerts[i].one = 1.0f;
     }
-    int old = cMenu_drawBox_getF8_5(GrMan->m_pCurrentDrawState);
-    cMenu_drawBox_setF8_5(GrMan->m_pCurrentDrawState, old - 2);
+    int old = drawBoxGetF8_5(GrMan->m_pCurrentDrawState);
+    drawBoxSetF8_5(GrMan->m_pCurrentDrawState, old - 2);
     GrMan->m_pCurrentDrawState->m_bitGroups[1] =
         ((int)GrMan->m_pCurrentDrawState->m_bitGroups[1] & ~0x7C) | (5 << 2);
     int id = MenuSys->BoxTexture;
@@ -1012,7 +973,7 @@ void cMenu::drawBox(tRect* rect, const tARGB* col)
     pieceRect[0] = left; pieceRect[1] = top; pieceRect[2] = w; pieceRect[3] = innerHeight;
     pieceUv[0] = 0.25f; pieceUv[1] = 0.25f; pieceUv[2] = 0.5f; pieceUv[3] = 0.5f;
     drawTexturedScreenQuad(quadVerts, pieceRect, pieceUv);
-    cMenu_drawBox_setF8_5(GrMan->m_pCurrentDrawState, old);
+    drawBoxSetF8_5(GrMan->m_pCurrentDrawState, old);
 }
 #endif
 
@@ -1248,7 +1209,7 @@ extern "C" int cMenu_compareSortItems(const void*, const void*);
 void cMenu::sortItems(int (*cmp)(int, int))
 {
     cMenu_sortCompareFunc = cmp;
-    qsort(&Items[0], *(int*)this, 4, cMenu_compareSortItems);
+    qsort(&Items[0], NumItems, 4, cMenu_compareSortItems);
     cMenu_sortCompareFunc = 0;
     checkFocus();
 }
@@ -3568,7 +3529,7 @@ extern "C" cTextMenuItem_preRender_sResult cTextMenuItem_preRender(cTextMenuItem
 {
     char buf[0x20];
     char* name = item->Text;
-    int focused = ((void*)item) == ((cMenu*)(*(void**)item))->getFocusItem();
+    int focused = item == item->Menu->getFocusItem();
     strcpy(buf, name);
     int len = strlen(name);
     if (focused && item->CursorPos == len && item->CursorPos < 15) {
@@ -5011,85 +4972,6 @@ struct sColor {
 };
 
 // The render context (D_004A289C_0EF8): render-state stack top at 0xE84, vtable pointer at 0x10D8.
-class cRenderCtx {
-public:
-    char pad0[0xE84];
-    sDrawState* top;            // 0xE84 cGraphicsMan::m_pCurrentDrawState
-    char pad1[0x10D8 - 0xE88];
-    virtual void v01();
-    virtual void v02();
-    virtual void v03();
-    virtual void v04();
-    virtual void v05();
-    virtual void v06();
-    virtual void v07();
-    virtual void v08();
-    virtual void v09();
-    virtual void v10();
-    virtual void v11();
-    virtual void v12();
-    virtual void v13();
-    virtual void v14();
-    virtual void v15();
-    virtual void v16();
-    virtual void v17();
-    virtual void v18();
-    virtual void v19();
-    virtual void v20();
-    virtual void v21();
-    virtual void v22();
-    virtual void v23();
-    virtual void v24();
-    virtual void v25();
-    virtual void v26();
-    virtual void v27();
-    virtual void v28();
-    virtual void v29();
-    virtual void v30();
-    virtual void v31();
-    virtual void v32();
-    virtual void v33();
-    virtual void v34();
-    virtual void v35();
-    virtual void v36();
-    virtual void v37();
-    virtual void v38();
-    virtual void v39();
-    virtual void v40();
-    virtual void v41();
-    virtual void v42();
-    virtual void v43();
-    virtual void v44();
-    virtual void v45();
-    virtual void v46();
-    virtual void v47();
-    virtual void v48();
-    virtual void v49();
-    virtual void v50();
-    virtual void v51();
-    virtual void v52();
-    virtual void v53();
-    virtual void v54();
-    virtual void v55();
-    virtual void v56();
-    virtual void v57();
-    virtual void v58();
-    virtual void v59();
-    virtual void v60();
-    virtual void v61();
-    virtual void v62();
-    virtual void v63();
-    virtual void v64();
-    virtual void v65();
-    virtual void v66();
-    virtual void v67();
-    virtual void v68();
-    virtual void v69();
-    virtual void v70();
-    virtual void v71(int n, void* verts, int flags);
-    virtual void v72();
-    virtual void RenderLineStrip(int n, void* verts, int flags);
-};
 
 
 // 16-byte vector for the menu's vertices (built with the constructor or with Set).
@@ -5209,7 +5091,7 @@ void cGraphMenuItem::render(tRect* rect)
     gr.h = graphHeight;
     gr.y = rect->Y + (rect->H - graphHeight) * 0.5f;
     gr.x = rect->X + rect->W - 16.0f - gr.w;
-    int old = GetDepth_D0EF8(((cRenderCtx*)GrMan)->top);
+    int old = GetDepth_D0EF8(GrMan->m_pCurrentDrawState);
     sVtxF quadVerts[4];
     int i;
     for (i = 0; i < 4; i++) {
@@ -5233,7 +5115,7 @@ void cGraphMenuItem::render(tRect* rect)
     float ox = gr.x - MinPoint[0] * sx;
     float oy = gr.y - MaxPoint[1] * sy;
     if ((MinPoint[1] >= 0.0f) != (MaxPoint[1] > 0.0f)) {
-        SetDepth_D0EF8(((cRenderCtx*)GrMan)->top, old, 1);
+        SetDepth_D0EF8(GrMan->m_pCurrentDrawState, old, 1);
         for (i = 0; i < 2; i++) {
             quadVerts[i].a = (int)(kBoxSelectedColor.A * 128.0f);
             quadVerts[i].r = (int)(kBoxSelectedColor.R * 128.0f);
@@ -5253,7 +5135,7 @@ void cGraphMenuItem::render(tRect* rect)
         *(sVec4*)quadVerts[1].pos = vertexPos;
         cGraphicsMan_TheGraphicsMan->RenderLineStrip(2, (const tBxVertex*)quadVerts, 0);
     }
-    SetDepth_D0EF8(((cRenderCtx*)GrMan)->top, old, 2);
+    SetDepth_D0EF8(GrMan->m_pCurrentDrawState, old, 2);
     for (i = 0; i < 2; i++) {
         quadVerts[i].a = (int)(kGraphLineColor.a * 128.0f);
         quadVerts[i].r = (int)(kGraphLineColor.r * 128.0f);
@@ -5279,7 +5161,7 @@ void cGraphMenuItem::render(tRect* rect)
         cGraphicsMan_TheGraphicsMan->RenderLineStrip(2, (const tBxVertex*)quadVerts, 0);
     }
     if (IsEditMode) {
-        SetDepth_D0EF8(((cRenderCtx*)GrMan)->top, old, 3);
+        SetDepth_D0EF8(GrMan->m_pCurrentDrawState, old, 3);
         for (i = 0; i < 4; i++) {
             quadVerts[i].a = (int)(kGraphCursorColor.a * 128.0f);
             quadVerts[i].r = (int)(kGraphCursorColor.r * 128.0f);
@@ -5301,8 +5183,8 @@ void cGraphMenuItem::render(tRect* rect)
         drawTexturedScreenQuad_0EF8((tBxVertex*)quadVerts, markerRect, tt);
     }
     // Restore the depth the item started with.
-    ((cRenderCtx*)GrMan)->top->m_bitGroups[2] =
-        ((int)((cRenderCtx*)GrMan)->top->m_bitGroups[2] & ~0x3E0) | ((old << 5) & 0x3E0);
+    GrMan->m_pCurrentDrawState->m_bitGroups[2] =
+        ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | ((old << 5) & 0x3E0);
 }
 #endif
 

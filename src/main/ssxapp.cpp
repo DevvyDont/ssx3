@@ -2059,58 +2059,31 @@ struct sV4_229BA8 {
 
 extern sDrawState sDrawState_s_defaultDrawState_229BA8 __asm__("sDrawState_s_defaultDrawState");
 
-class cGfx_229BA8 {
-public:
-    char pad_0x0[0xE84];
-    sDrawState* top;         // 0xE84
-    char pad_0xE88[0xF50 - 0xE88];
-    int tbl[(0x10D8 - 0xF50) / 4];  // 0xF50
-    // vptr at 0x10D8; slot N at vtable offset N*8
-    virtual void v01(); virtual void v02(); virtual void v03(); virtual void v04();
-    virtual void v05(); virtual void v06(); virtual void v07(); virtual void v08();
-    virtual void v09(); virtual void v10(); virtual void v11(); virtual void v12();
-    virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16();
-    virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
-    virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24();
-    virtual void v25(); virtual void v26(); virtual void v27(); virtual void v28();
-    virtual void v29(); virtual void v30(); virtual void v31(); virtual void v32();
-    virtual void v33(); virtual void v34(); virtual void v35(); virtual void v36();
-    virtual void v37(); virtual void v38(); virtual void v39(); virtual void v40();
-    virtual void v41(); virtual void v42(); virtual void v43(); virtual void v44();
-    virtual void v45(); virtual void v46(); virtual void v47(); virtual void v48();
-    virtual void v49(); virtual void v50(); virtual void v51(); virtual void v52();
-    virtual void v53(); virtual void v54(); virtual void v55(); virtual void v56();
-    virtual void v57(); virtual void v58(); virtual void v59(); virtual void v60();
-    virtual void v61(); virtual void v62(); virtual void v63(); virtual void v64();
-    virtual void v65(); virtual void v66(); virtual void v67(); virtual void v68();
-    virtual void v69(); virtual void v70(); virtual void v71(); virtual void v72();
-    virtual void v73(); virtual void v74(); virtual void v75(); virtual void v76();
-    virtual void v77();
-    virtual void DrawSprite(const sV4_229BA8* pos, const sV2_229BA8* size, const sV2_229BA8* uv0,
-                     const sV2_229BA8* uv1, const sV4_229BA8* col);
-};
 
-static inline int GetTexId_229BA8(cGfx_229BA8* g, int i)
+static inline int GetTexId_229BA8(cPS2GraphicsMan* g, int i)
 {
-    return g->tbl[i + 0x33];
+    return g->_EffectTexMap[i + 0x33];
 }
 
-static inline void set0_229BA8(cGfx_229BA8* g, int mask, int shift, int v)
+static inline void set0_229BA8(cPS2GraphicsMan* g, int mask, int shift, int v)
 {
-    g->top->m_bitGroups[0] = (((int)g->top->m_bitGroups[0]) & ~mask) | ((v << shift) & mask);
+    sDrawState* state = g->m_pCurrentDrawState;
+    state->m_bitGroups[0] = (((int)state->m_bitGroups[0]) & ~mask) | ((v << shift) & mask);
 }
 
-static inline void set1_229BA8(cGfx_229BA8* g, int mask, int shift, int v)
+static inline void set1_229BA8(cPS2GraphicsMan* g, int mask, int shift, int v)
 {
-    g->top->m_bitGroups[1] = (((int)g->top->m_bitGroups[1]) & ~mask) | ((v << shift) & mask);
+    sDrawState* state = g->m_pCurrentDrawState;
+    state->m_bitGroups[1] = (((int)state->m_bitGroups[1]) & ~mask) | ((v << shift) & mask);
 }
 
 // Full-mask field set (value == mask), as main/game's draw-state code writes it.
 static inline void SetBits_229BA8(int* p, int mask, int bits) { *p = (*p & ~mask) | bits; }
 
-static inline void set2_229BA8(cGfx_229BA8* g, int mask, int shift, int v)
+static inline void set2_229BA8(cPS2GraphicsMan* g, int mask, int shift, int v)
 {
-    g->top->m_bitGroups[2] = (((int)g->top->m_bitGroups[2]) & ~mask) | ((v << shift) & mask);
+    sDrawState* state = g->m_pCurrentDrawState;
+    state->m_bitGroups[2] = (((int)state->m_bitGroups[2]) & ~mask) | ((v << shift) & mask);
 }
 
 
@@ -2139,25 +2112,25 @@ void cCrowdMan2d::renderMarkers()
         if (markerList[i].mLife > 0) {
             if (!pushed) {
                 pushed = 1;
-                ((cGfx_229BA8*)ps2GraphicsMan)->top[1] = ((cGfx_229BA8*)ps2GraphicsMan)->top[0];
-                ((cGfx_229BA8*)ps2GraphicsMan)->top++;
-                *((cGfx_229BA8*)ps2GraphicsMan)->top = sDrawState_s_defaultDrawState_229BA8;
-                ((cGfx_229BA8*)ps2GraphicsMan)->top->m_textureState.m_texid[0] = GetTexId_229BA8((cGfx_229BA8*)ps2GraphicsMan, 14);
-                set0_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0xC, 2, 3);
-                SetBits_229BA8(&(*(int*)&((cGfx_229BA8*)ps2GraphicsMan)->top->m_bitGroups[1]), 0x400000, 0x400000);
-                set1_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0x1800000, 23, 0);
-                set1_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0x300000, 20, 0);
-                set1_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0xFF000, 12, 20);
-                set1_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0x3, 0, 1);
-                set2_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0x1FFFFC00, 10, 0);
-                set2_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0x3E0, 5, 4);
-                set1_229BA8((cGfx_229BA8*)ps2GraphicsMan, 0x7C, 2, 7);
+                ps2GraphicsMan->m_pCurrentDrawState[1] = ps2GraphicsMan->m_pCurrentDrawState[0];
+                ps2GraphicsMan->m_pCurrentDrawState++;
+                *ps2GraphicsMan->m_pCurrentDrawState = sDrawState_s_defaultDrawState_229BA8;
+                ps2GraphicsMan->m_pCurrentDrawState->m_textureState.m_texid[0] = GetTexId_229BA8(ps2GraphicsMan, 14);
+                set0_229BA8(ps2GraphicsMan, 0xC, 2, 3);
+                SetBits_229BA8(&(*(int*)&ps2GraphicsMan->m_pCurrentDrawState->m_bitGroups[1]), 0x400000, 0x400000);
+                set1_229BA8(ps2GraphicsMan, 0x1800000, 23, 0);
+                set1_229BA8(ps2GraphicsMan, 0x300000, 20, 0);
+                set1_229BA8(ps2GraphicsMan, 0xFF000, 12, 20);
+                set1_229BA8(ps2GraphicsMan, 0x3, 0, 1);
+                set2_229BA8(ps2GraphicsMan, 0x1FFFFC00, 10, 0);
+                set2_229BA8(ps2GraphicsMan, 0x3E0, 5, 4);
+                set1_229BA8(ps2GraphicsMan, 0x7C, 2, 7);
             }
             ps2GraphicsMan->DrawSprite(*(const t4Vector*)&(*(sV4_229BA8*)&((&self->mMarker[0]))[i].mPos), *(const t2Vector*)&size, *(const t2Vector*)&uv0, *(const t2Vector*)&uv1, *(const tARGB*)&col);
         }
     }
     if (pushed) {
-        ((cGfx_229BA8*)ps2GraphicsMan)->top--;
+        ps2GraphicsMan->m_pCurrentDrawState--;
     }
 }
 #endif
@@ -3345,11 +3318,6 @@ struct sVEView_22B008 {
     void (*fn)(void*, float, float, float, float, int);
 };
 
-struct sRenderTarget_22B008 {
-    char pad_0x0[0x6490];
-    unsigned int views;         // 0x6490
-};
-
 struct sWorld_22B008 {
     char data[0x81D0];
 } __attribute__((aligned(16)));
@@ -3511,7 +3479,7 @@ bool cGame::render()
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->mSpecTexID = ps2GraphicsMan->_EffectTexMap[ps2GraphicsMan->m_SpecularTextureId[6]];
     ps2GraphicsMan->mPatchSpecTexID = ps2GraphicsMan->_EffectTexMap[ps2GraphicsMan->m_PatchSpecularTextureId[6]];
-    ((sRenderTarget_22B008*)LensFxMan)->views = ((sViewMan_22B008*)ViewMan)->views;
+    LensFxMan->mNumViews = ((sViewMan_22B008*)ViewMan)->views;
     ps2GraphicsMan->cGraphicsMan::mNumViews = ((sViewMan_22B008*)ViewMan)->views;
     sWorld_22B008* world = 0;
     for (unsigned int i = 0; i < ((sViewMan_22B008*)ViewMan)->views; i++) {

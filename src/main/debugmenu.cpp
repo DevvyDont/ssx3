@@ -1909,10 +1909,12 @@ INCLUDE_ASM("main/debugmenu", cDepthFogMenu__cDepthFogMenu);
 extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
-static inline void dtorSubMenuItem_24DC68(void* p)
+// Tears down an embedded cExpandMenuItem (an ARGB colour row) as its inline destructor does: its expand sub-menu,
+// then the row itself (flags 2 each: nothing is freed).
+static inline void destroyExpandItem(cExpandMenuItem* item)
 {
-    cMenu__cMenu((char*)p + 0x18, 2);
-    cMenuItem__cMenuItem(p, 2);
+    cMenu__cMenu(&item->ExpandMenu, 2);
+    cMenuItem__cMenuItem(item, 2);
 }
 
 /**
@@ -1935,7 +1937,7 @@ extern "C" void cDepthFogMenu__cDepthFogMenu(cDepthFogMenu* self, int flags)
     cMenuItem__cMenuItem(&self->ColourItem.Green, 2);
     cMenuItem__cMenuItem(&self->ColourItem.Red, 2);
     cMenuItem__cMenuItem(&self->ColourItem.Alpha, 2);
-    dtorSubMenuItem_24DC68(&self->ColourItem);
+    destroyExpandItem(&self->ColourItem);
     cMenuItem__cMenuItem(&self->XBoxDensityScaleItem, 2);
     cMenuItem__cMenuItem(&self->DensityItem, 2);
     cMenuItem__cMenuItem(&self->ExponentItem, 2);
@@ -2102,11 +2104,6 @@ extern "C" void cPowerUpFXTogglesMenu__cPowerUpFXTogglesMenu(cPowerUpFXTogglesMe
 //100%
 INCLUDE_ASM("main/debugmenu", cSnowfallTogglesMenu__cSnowfallTogglesMenu);
 #ifdef SKIP_ASM
-static inline void dtorSubMenuItem_24E200(void* p)
-{
-    cMenu__cMenu((char*)p + 0x18, 2);
-    cMenuItem__cMenuItem(p, 2);
-}
 
 /**
  * Destroys the "Snowfall Toggles" debug menu: its 14 embedded menu items in reverse order, then the cMenu base.
@@ -2129,13 +2126,13 @@ extern "C" void cSnowfallTogglesMenu__cSnowfallTogglesMenu(cSnowfallTogglesMenu*
     cMenuItem__cMenuItem(&self->SnowFluffColourItem.Green, 2);
     cMenuItem__cMenuItem(&self->SnowFluffColourItem.Red, 2);
     cMenuItem__cMenuItem(&self->SnowFluffColourItem.Alpha, 2);
-    dtorSubMenuItem_24E200(&self->SnowFluffColourItem);
+    destroyExpandItem(&self->SnowFluffColourItem);
     cMenuItem__cMenuItem(&self->SnowFlakeColourItem.TitleItem, 2);
     cMenuItem__cMenuItem(&self->SnowFlakeColourItem.Blue, 2);
     cMenuItem__cMenuItem(&self->SnowFlakeColourItem.Green, 2);
     cMenuItem__cMenuItem(&self->SnowFlakeColourItem.Red, 2);
     cMenuItem__cMenuItem(&self->SnowFlakeColourItem.Alpha, 2);
-    dtorSubMenuItem_24E200(&self->SnowFlakeColourItem);
+    destroyExpandItem(&self->SnowFlakeColourItem);
     cMenuItem__cMenuItem(&self->SnowFluffWindIntensityItem, 2);
     cMenuItem__cMenuItem(&self->SnowFluffItensityItem, 2);
     cMenuItem__cMenuItem(&self->SnowGravityMultiplierItem, 2);
@@ -2157,11 +2154,6 @@ INCLUDE_ASM("main/debugmenu", cSplashTogglesMenu__cSplashTogglesMenu);
 extern "C" void cMenuItem__cMenuItem(void* p, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* self, int flags) __asm__("_$_5cMenu");
 
-static inline void dtorSubMenuItem_24E388(void* p)
-{
-    cMenu__cMenu((char*)p + 0x18, 2);
-    cMenuItem__cMenuItem(p, 2);
-}
 
 /**
  * Destroys the "Camera Splash Menu" debug menu: its 58 embedded menu items in reverse order, then the cMenu
@@ -2184,13 +2176,13 @@ extern "C" void cSplashTogglesMenu__cSplashTogglesMenu(cSplashTogglesMenu* self,
     cMenuItem__cMenuItem(&self->CrystalTintMaxItem.Green, 2);
     cMenuItem__cMenuItem(&self->CrystalTintMaxItem.Red, 2);
     cMenuItem__cMenuItem(&self->CrystalTintMaxItem.Alpha, 2);
-    dtorSubMenuItem_24E388(&self->CrystalTintMaxItem);
+    destroyExpandItem(&self->CrystalTintMaxItem);
     cMenuItem__cMenuItem(&self->CrystalTintMinItem.TitleItem, 2);
     cMenuItem__cMenuItem(&self->CrystalTintMinItem.Blue, 2);
     cMenuItem__cMenuItem(&self->CrystalTintMinItem.Green, 2);
     cMenuItem__cMenuItem(&self->CrystalTintMinItem.Red, 2);
     cMenuItem__cMenuItem(&self->CrystalTintMinItem.Alpha, 2);
-    dtorSubMenuItem_24E388(&self->CrystalTintMinItem);
+    destroyExpandItem(&self->CrystalTintMinItem);
     cMenuItem__cMenuItem(&self->CrystalMaxRotationChangeItem, 2);
     cMenuItem__cMenuItem(&self->CrystalMaxVelocityItem, 2);
     cMenuItem__cMenuItem(&self->CrystalMaxPushOffSpeedItem, 2);
@@ -2215,13 +2207,13 @@ extern "C" void cSplashTogglesMenu__cSplashTogglesMenu(cSplashTogglesMenu* self,
     cMenuItem__cMenuItem(&self->DropTintMaxItem.Green, 2);
     cMenuItem__cMenuItem(&self->DropTintMaxItem.Red, 2);
     cMenuItem__cMenuItem(&self->DropTintMaxItem.Alpha, 2);
-    dtorSubMenuItem_24E388(&self->DropTintMaxItem);
+    destroyExpandItem(&self->DropTintMaxItem);
     cMenuItem__cMenuItem(&self->DropTintMinItem.TitleItem, 2);
     cMenuItem__cMenuItem(&self->DropTintMinItem.Blue, 2);
     cMenuItem__cMenuItem(&self->DropTintMinItem.Green, 2);
     cMenuItem__cMenuItem(&self->DropTintMinItem.Red, 2);
     cMenuItem__cMenuItem(&self->DropTintMinItem.Alpha, 2);
-    dtorSubMenuItem_24E388(&self->DropTintMinItem);
+    destroyExpandItem(&self->DropTintMinItem);
     cMenuItem__cMenuItem(&self->DropMaxRotationChangeItem, 2);
     cMenuItem__cMenuItem(&self->DropMaxVelocityUsageItem, 2);
     cMenuItem__cMenuItem(&self->DropMinVelocityUsageItem, 2);

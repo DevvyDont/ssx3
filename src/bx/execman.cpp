@@ -206,15 +206,15 @@ void cAppMan::setAIUpdatesPerRender(int value)
 INCLUDE_ASM("bx/execman", cAppMan_getActiveModule);
 #ifdef SKIP_ASM
 /**
- * Returns the active module (+0x0).
+ * Returns the active module (ActiveModule).
  *
  * Nothing in the C calls it.
  *
- * @param appMan  the application manager
  * @return the active module
  */
-extern "C" int cAppMan_getActiveModule(int *appMan) {
-    return *appMan;
+cAppModule* cAppMan::getActiveModule()
+{
+    return ActiveModule;
 }
 #endif
 //100%

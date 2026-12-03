@@ -83,6 +83,7 @@ struct cAppMan {
     float getFrameRate() __asm__("cAppMan_getFrameRate");
     int getTick() __asm__("cAppMan_getTick");
     int getTimerTick() __asm__("cAppMan_getTimerTick");
+    cAppModule* getActiveModule() __asm__("cAppMan_getActiveModule");
     int getAIUpdatesPerRender() __asm__("cAppMan_getAIUpdatesPerRender");
     void setAIUpdatesPerRender(int value) __asm__("cAppMan_setAIUpdatesPerRender");
     void wakeup() __asm__("cAppMan_wakeup");
