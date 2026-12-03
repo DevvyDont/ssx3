@@ -290,6 +290,9 @@ struct cWScriptMan : public cWScriptManState {
     cWScriptProcess* addProcess1(int sectionId, const tWScriptMissionData* data, int key, int front)
         __asm__("cWScriptMan_addProcess1");
     void remProcess(int id) __asm__("cWScriptMan_remProcess");
+    int getBeing() __asm__("cWScriptMan_getBeing");
+    void setBeing(int being) __asm__("cWScriptMan_setBeing");
+    int checkGate(unsigned int id0, unsigned int id1, unsigned int id2) __asm__("cWScriptMan_checkGate");
     void removeProcess(cWScriptProcess* node) __asm__("cWScriptMan_removeProcess");
     void processStart(cWScriptProcess* node) __asm__("cWScriptMan_processStart");
     void processEnd(cWScriptProcess* node) __asm__("cWScriptMan_processEnd");

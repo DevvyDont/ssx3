@@ -130,7 +130,7 @@ extern "C" void cMoviePlayer_asyncUpdate(void* self);
  */
 void cVidEngine::UpdateVideo()
 {
-    void* player = *(void**)this;
+    void* player = mpPlayer;
     if (player != 0 && mIsPlaying != 0 && mNumPause == 0) {
         cMoviePlayer_asyncUpdate(player);
         mFrameUpdated = 1;

@@ -5159,7 +5159,7 @@ bool cAnimObjectNode::updateNode()
             Delay -= 1;
         } else {
             FrameStart = CurrTime;
-            switch (*(short*)this) {
+            switch (AnimType) {
             case cAnimObjectNode::kAnimType_Oscillate:
                 updateOscillate();
                 break;
@@ -5391,7 +5391,7 @@ void cAnimObjectNode::signal(int msg, float msgValue)
             CurrTime = msgValue;
         }
     } else if (msg == cAnimObjectNode::kAnimSignal_PlayOnce) {
-        *(short*)this = cAnimObjectNode::kAnimType_Once;
+        AnimType = cAnimObjectNode::kAnimType_Once;
     } else {
         cMoveNode::signal(msg, msgValue);
     }

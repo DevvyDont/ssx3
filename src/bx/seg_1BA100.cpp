@@ -44,13 +44,13 @@ extern "C" void bxLogPrint(const char *fmt, ...) {
 INCLUDE_ASM("bx/seg_1BA100", cSoundSys_GetSoundManager);
 #ifdef SKIP_ASM
 /**
- * Returns the first word of a cSoundSys, its sound manager pointer (pManager).
+ * Returns a cSoundSys's sound manager (pManager, its first word).
  *
- * @param soundSys  the cSoundSys
  * @return pManager
  */
-extern "C" int cSoundSys_GetSoundManager(int *soundSys) {
-    return *soundSys;
+cSoundManager* cSoundSys::GetSoundManager()
+{
+    return pManager;
 }
 #endif
 

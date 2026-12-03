@@ -58,11 +58,11 @@ void cWipeoutMotion::gainFocus(int prev)
         t4Vector normalPart = Vec4ScaleVolatile(*n, normalSpeed);
         t4Vector* velocity = (t4Vector*)(&mVelocity);
         Vec4SubOutNoClobberVolatile(*velocity, *velocity, normalPart);
-        *(int*)this = 0;
+        WipeoutMotionState = kWMS_Ground;
     }
     else
     {
-        *(int*)this = 1;
+        WipeoutMotionState = kWMS_Air;
         cAirPredictor_startLaunchIntoAir(rider->mAirPredictor, pos, &rider->mVelocity, 3333.33349609375f);
     }
     ForceNaturalAir = 0;
@@ -92,7 +92,7 @@ void cWipeoutMotion::throwItem(t4Vector* initVel, t4Vector* initAngVel, tPose* i
     mUseRootPoseOverride = 1;
     BoardAngVelocity = *initAngVel;
     BoardVelocity = *initVel;
-    if (*(int*)this == 0)
+    if (WipeoutMotionState == kWMS_Ground)
     {
         t4Vector* n = (t4Vector*)(&mGroundNormal);
         float normalSpeed = Vec4DotGprVolatile(*n, *initVel);
@@ -121,7 +121,7 @@ void cWipeoutMotion::throwRider(t4Vector* initVel, t4Vector* initAngVel)
 {
     RiderAngVelocity = *initAngVel;
     mVelocity = *initVel;
-    if (*(int*)this == 0)
+    if (WipeoutMotionState == kWMS_Ground)
     {
         t4Vector* n = (t4Vector*)(&mGroundNormal);
         float normalSpeed = Vec4DotGprVolatile(*n, *initVel);
@@ -654,7 +654,7 @@ void cWipeoutMotion::resolveAirMotion()
             {
                 cRider_moveFromCollision(static_cast<cRider*>(this), Vec4Scale(hitB.Inorm, -pen));
             }
-            *(int*)this = 0;
+            WipeoutMotionState = kWMS_Ground;
         }
         else
         {
@@ -911,7 +911,7 @@ void cWipeoutMotion::resolveGroundMotion()
     checkOpponentCollisions();
     if (ForceNaturalAir != 0) {
         ForceNaturalAir = 0;
-        *(int*)this = 1;
+        WipeoutMotionState = kWMS_Air;
     }
     if (Vec4Length(mVelocity) < 50.0f)
         mVelocity = t4vect_Zero_138640;

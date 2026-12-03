@@ -2548,19 +2548,18 @@ static inline t4Vector pos_BFC0(void* p)
  * Checks the current rider against a gate: returns 1 when it went through, 0 while it is near, -1 when it missed.
  *
  * Resolves the three instance IDs (-1 for none) through the world cache (cWorld_m_pTheWorld). The rider is the AI rider
- * at index @p who[0]; its cBeing part's isIntersecting says whether it passed the gate instance @p id1 (1). Otherwise
+ * at index Being; its cBeing part's isIntersecting says whether it passed the gate instance @p id1 (1). Otherwise
  * the rider's position (getPosition) is compared with the instance positions (+0x40): its distance to the previous gate
  * must not exceed 1.1 times the previous-to-gate distance (without one, its distance to the gate 1.5 times the
  * gate-to-next distance), and its distance to the gate must not exceed 1.1 times the gate-to-next distance (without a
  * next, 1.5 times the previous-to-gate distance). Within either limit gives 0, else -1.
  *
- * @param who  the world script manager (its first word is the current being)
  * @param id0  the previous gate's instance ID, or -1
  * @param id1  the gate's instance ID
  * @param id2  the next gate's instance ID, or -1
  * @return 1 passed, 0 still near, -1 missed
  */
-extern "C" int cWScriptMan_checkGate(int* who, unsigned int id0, unsigned int id1, unsigned int id2)
+int cWScriptMan::checkGate(unsigned int id0, unsigned int id1, unsigned int id2)
 {
     void* prevInst = 0;
     void* inst = 0;
@@ -2577,7 +2576,7 @@ extern "C" int cWScriptMan_checkGate(int* who, unsigned int id0, unsigned int id
         void* found = lookup_BFC0(id2);
         nextInst = found;
     }
-    cBeing& being = *SSXApp->Game->AI->Riders[*who];
+    cBeing& being = *SSXApp->Game->AI->Riders[Being];
     if (being.isIntersecting((tInstanceRecord*)inst)) {
         return 1;
     }
@@ -3610,11 +3609,11 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_getBeing);
 /**
  * Returns the script manager's current being (On Tour Being, +0x0), the index of the rider scripts act on.
  *
- * @param wscriptMan  the script manager
  * @return the being index
  */
-extern "C" int cWScriptMan_getBeing(int *wscriptMan) {
-    return *wscriptMan;
+int cWScriptMan::getBeing()
+{
+    return Being;
 }
 #endif
 //100%
@@ -3761,11 +3760,11 @@ INCLUDE_ASM("wscript/wscriptman", cWScriptMan_setBeing);
 /**
  * Sets the script manager's current being (On Tour Being, +0x0) to @p being.
  *
- * @param wscriptMan  the script manager
  * @param being  the being (rider) index
  */
-extern "C" void cWScriptMan_setBeing(int *wscriptMan, int being) {
-    *wscriptMan = being;
+void cWScriptMan::setBeing(int being)
+{
+    Being = being;
 }
 #endif
 //100%
@@ -3788,12 +3787,11 @@ bool cWScriptProcess::isProcessEvent(unsigned int eventId)
 INCLUDE_ASM("wscript/wscriptman", cWScriptProcess_clearState);
 #ifdef SKIP_ASM
 /**
- * Clears a script process's state word (+0x0) to 0.
- *
- * @param process  the process
+ * Clears a script process's state word (State, +0x0) to 0 (kTaskState_Init).
  */
-extern "C" void cWScriptProcess_clearState(int *process) {
-    *process = 0;
+void cWScriptProcess::clearState()
+{
+    State = kTaskState_Init;
 }
 #endif
 //100%
@@ -3975,14 +3973,13 @@ int cWScriptTask::getTaskId()
 INCLUDE_ASM("wscript/wscriptman", cWScriptTask_abortTask);
 #ifdef SKIP_ASM
 /**
- * Marks a script task aborted: sets its state word (+0x0) to 3.
+ * Marks a script task aborted: sets its state word (State, +0x0) to kTaskState_End (3).
  *
  * cWScriptProcess_gotoTask does the same to the task it leaves.
- *
- * @param task  the task
  */
-extern "C" void cWScriptTask_abortTask(int *task) {
-    *task = 3;
+void cWScriptTask::abortTask()
+{
+    State = kTaskState_End;
 }
 #endif
 //100%

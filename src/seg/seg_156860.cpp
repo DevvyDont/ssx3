@@ -2141,7 +2141,7 @@ void cGameComm::checkActive()
                 cSSXApp* appObj = SSXApp;
                 int n = ++mStallThreshold;
                 ++mWaitingTimer;
-                unsigned int st = *(int*)appObj->Game->AI - 4;
+                unsigned int st = appObj->Game->AI->CurrentAIState - 4;
                 if (st < 2) {
                     if (n >= 10) mStallTimer += 1.0f;
                     if (mStallThreshold == 10) ++mStallCount;
@@ -3192,8 +3192,8 @@ void cGameComm::updateMessageDisplay()
     case 0:
         if (mPauseMenu[0] == 0) {
             if (mPauseMenu[1] != 0) {
-                int kind = *(int*)SSXApp->Game->AI;
-                if (kind == 4 || kind == 5 || !gcNoNISPlaying_8CB0()) {
+                int kind = SSXApp->Game->AI->CurrentAIState;
+                if (kind == AIS_Countdown || kind == AIS_Race || !gcNoNISPlaying_8CB0()) {
                     item->handleEvent(0xE, buf);
                     mMessageDisplay = 1;
                 }
@@ -3262,7 +3262,7 @@ static inline int& RingAt_8F20(cGameComm* r, int frame)
 void cGameComm::updateSyncPacket(int frame, int value)
 {
     cGame* gs = SSXApp->Game;
-    int st = *(int*)gs->AI;
+    int st = gs->AI->CurrentAIState;
     if (st != AIS_Race) {
         if (st != AIS_PreRace) return;
         if (gs->mCurrentStateID != st) return;

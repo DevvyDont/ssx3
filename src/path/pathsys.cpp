@@ -689,11 +689,11 @@ INCLUDE_ASM("path/pathsys", cPath_getNumEvents);
 /**
  * Returns a path's event count (+0x0, On Tour NumEvents).
  *
- * @param path  the path
  * @return the number of events
  */
-extern "C" int cPath_getNumEvents(int *path) {
-    return *path;
+int cPath::getNumEvents()
+{
+    return NumEvents;
 }
 #endif
 

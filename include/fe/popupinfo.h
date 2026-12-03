@@ -128,6 +128,8 @@ struct cPopupInfo {
     cPopupInfo() __asm__("cPopupInfo_cPopupInfo");
     virtual ~cPopupInfo();          // 1 (_$_10cPopupInfo)
     void clear() __asm__("cPopupInfo_clear");
+    void setPopupType(int popupType) __asm__("cPopupInfo_setPopupType");
+    int getPopupType() __asm__("cPopupInfo_getPopupType");
     tPopupElement* getPopupOptionNames(int iEntryNum) __asm__("cPopupInfo_getPopupOptionNames");
     void clearPopupConfirmation(int iEntryNum) __asm__("cPopupInfo_clearPopupConfirmation");
     tConfirmElement* getPopupConfirmation(int iEntryNum) __asm__("cPopupInfo_getPopupConfirmation");

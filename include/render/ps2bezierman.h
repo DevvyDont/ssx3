@@ -25,7 +25,7 @@
 // A real C++ class (`#pragma interface`; the equate after the class binds g++'s vtable name to the retail table; the
 // constructor stays C, see render/ps2bezierman). Members: [O] On Tour's cBezierMan / cPSPBezierMan (mNearLODcm, mFarLODcm and the four enable flags, which
 // are bools there and words here), [R] Init (cPS2BezierMan_Init), [U] the accessors and the patch-queue functions. The
-// patch cache at 0x10 and the tail from 0x5364 (used by DrawPatches) are not laid out yet.
+// patch cache at 0x10 is cBezierCache; the tail from 0x5364 is DrawPatches' deferred-patch list.
 
 #include "layout.h"
 #include "vtable.h"
@@ -74,6 +74,22 @@ CHECK_OFFSET(tBezierMixedPatchEntry, mpPatch, 0x00);
 CHECK_OFFSET(tBezierMixedPatchEntry, mEdgeLods, 0x10);
 CHECK_SIZE(tBezierMixedPatchEntry, 0x14);
 
+// One patch whose draw cPS2BezierMan_emitUniformPatch deferred (0x10; names ours): it needs no extra pass, so
+// DrawPatches draws it later in a run of the same textures. [U] cPS2BezierMan_emitUniformPatch appends it (no bounds
+// check); cPS2BezierMan_DrawPatches reads the two texture ids as one word to group the runs.
+struct tBezierDeferredPatch {
+    short mTextures[2];              // 0x0 [U] the patch record's m_sTextures[0] / [1]
+    int mLod;                        // 0x4 [U] the list's ePatchLod (indexes str_at_HP)
+    unsigned int mVifAddr;           // 0x8 [U] the cached packet's VIF address (mVifCachePos[mLod] + sub * 256)
+    tBezierPatchEntry* mpEntry;      // 0xC [U] the queued entry (DrawPatches reads its mClip)
+};
+
+CHECK_OFFSET(tBezierDeferredPatch, mTextures, 0x0);
+CHECK_OFFSET(tBezierDeferredPatch, mLod, 0x4);
+CHECK_OFFSET(tBezierDeferredPatch, mVifAddr, 0x8);
+CHECK_OFFSET(tBezierDeferredPatch, mpEntry, 0xC);
+CHECK_SIZE(tBezierDeferredPatch, 0x10);
+
 struct tPatchRecord;
 
 struct cPS2BezierMan : cBezierMan {
@@ -93,7 +109,19 @@ struct cPS2BezierMan : cBezierMan {
     int mShadowsEnabled;             // 0x0350 [O] bool (a word); [R] Init = 1; [U] slots 12 / 15
     int mLmapStart;                  // 0x0354 [U] SetLmapStart (slot 9, cPS2BezierMan_SetLmapStart); [R] Init = 0
     float unk_0358;                  // 0x0358 [R] Init = 8.0
-    char unk_035C[0xE4];             // 0x035C (no retail access found in these methods)
+    char unk_035C[0x4];              // 0x035C (no retail access found)
+    t4Matrix mShineMatrix;           // 0x0360 (name ours) [U] DrawPatches: cPS2BezierMan_shineBaseMatrix times the
+                                     //        camera-position rotation; cPS2BezierMan_addShinePass uploads it
+    char unk_03A0[0x40];             // 0x03A0 (no retail access found)
+    t4Matrix mSparkleMatrix;         // 0x03E0 (name ours) [U] DrawPatches: identity rotated about X, Y and Z by
+                                     //        the camera position (cDetailSystem_m_SpinScale); addSnowSparklePass
+                                     //        uploads it
+    t4Vector mSparkleColour;         // 0x0420 (name ours) [U] DrawPatches = 128 each; addSnowSparklePass uploads it and
+                                     //        the next quadword (the sizes and the count)
+    float mSparkleSize;              // 0x0430 (name ours) [U] DrawPatches = cDetailSystem_m_PS2SparkleSize
+    float mSparkleMinSize;           // 0x0434 (name ours) [U] DrawPatches = cDetailSystem_m_PS2MinSparkleSize
+    float mSparkleMaxSize;           // 0x0438 (name ours) [U] DrawPatches = cDetailSystem_m_PS2MaxSparkleSize
+    int mSparkleCount;               // 0x043C (name ours) [U] addSnowSparklePass: the patch's sparkle count
     void* mVifCache[3];              // 0x0440 [R] Init: new(0x38400, "4x4VifCache"), new(0xDC00, "6x6VifCache"),
                                      //        new(0x8C00, "8x8VifCache"); [U] Purge frees them
     void* mVifCachePos[3];           // 0x044C [R] Init copies mVifCache; [U] cPS2BezierMan_GetVifCache returns mVifCachePos[i] + (n << 8)
@@ -105,7 +133,11 @@ struct cPS2BezierMan : cBezierMan {
     tBezierPatchEntry m8x8Patches[50];    // 0x4A64 [U] cPS2BezierMan_queuePatch (lod 8)
     int mNumMixedPatches;            // 0x4D84 [U] ClearPatches = 0; cPS2BezierMan_queuePatch appends (limit 75)
     tBezierMixedPatchEntry mMixedPatches[75]; // 0x4D88 [U] cPS2BezierMan_queuePatch (edges differ)
-    char unk_5364[0x492C];           // 0x5364 [U] DrawPatches cPS2BezierMan_DrawPatches (sw 0x5364, ...); not laid out
+    int mNumDeferredPatches;         // 0x5364 (name ours) [U] DrawPatches = 0, then draws them; emitUniformPatch
+                                     //        appends
+    tBezierDeferredPatch mDeferredPatches[1170]; // 0x5368 (name ours) [U] emitUniformPatch / DrawPatches; room for the
+                                     //        three uniform lists (900 + 220 + 50)
+    char unk_9C88[0x8];              // 0x9C88 (no retail access found)
 
     cPS2BezierMan() __asm__("cPS2BezierMan_cPS2BezierMan__FPv");
 
@@ -141,6 +173,10 @@ struct cPS2BezierMan : cBezierMan {
     void testProjectiveTextureHits(void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
     void addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle)
         __asm__("cPS2BezierMan_addProjectorPasses");
+    void emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch, unsigned int* handle)
+        __asm__("cPS2BezierMan_emitUniformPatch");
+    void emitMixedPatch(int sub, tBezierMixedPatchEntry* patch, const unsigned char* edgeLods, unsigned int* handle)
+        __asm__("cPS2BezierMan_emitMixedPatch");
     void addSnowSparklePass(void* obj, tBezierPatchEntry* patch, unsigned int* handle)
         __asm__("cPS2BezierMan_addSnowSparklePass");
     void drawSnowSparkles(unsigned int* packetHandle) __asm__("cPS2BezierMan_drawSnowSparkles");
@@ -159,6 +195,14 @@ CHECK_OFFSET(cPS2BezierMan, mShadowsEnabled, 0x0350);
 CHECK_OFFSET(cPS2BezierMan, mLmapStart, 0x0354);
 CHECK_OFFSET(cPS2BezierMan, unk_0358, 0x0358);
 CHECK_OFFSET(cPS2BezierMan, unk_035C, 0x035C);
+CHECK_OFFSET(cPS2BezierMan, mShineMatrix, 0x0360);
+CHECK_OFFSET(cPS2BezierMan, unk_03A0, 0x03A0);
+CHECK_OFFSET(cPS2BezierMan, mSparkleMatrix, 0x03E0);
+CHECK_OFFSET(cPS2BezierMan, mSparkleColour, 0x0420);
+CHECK_OFFSET(cPS2BezierMan, mSparkleSize, 0x0430);
+CHECK_OFFSET(cPS2BezierMan, mSparkleMinSize, 0x0434);
+CHECK_OFFSET(cPS2BezierMan, mSparkleMaxSize, 0x0438);
+CHECK_OFFSET(cPS2BezierMan, mSparkleCount, 0x043C);
 CHECK_OFFSET(cPS2BezierMan, mVifCache, 0x0440);
 CHECK_OFFSET(cPS2BezierMan, mVifCachePos, 0x044C);
 CHECK_OFFSET(cPS2BezierMan, mNum4x4Patches, 0x0458);
@@ -169,7 +213,9 @@ CHECK_OFFSET(cPS2BezierMan, mNum8x8Patches, 0x4A60);
 CHECK_OFFSET(cPS2BezierMan, m8x8Patches, 0x4A64);
 CHECK_OFFSET(cPS2BezierMan, mNumMixedPatches, 0x4D84);
 CHECK_OFFSET(cPS2BezierMan, mMixedPatches, 0x4D88);
-CHECK_OFFSET(cPS2BezierMan, unk_5364, 0x5364);
+CHECK_OFFSET(cPS2BezierMan, mNumDeferredPatches, 0x5364);
+CHECK_OFFSET(cPS2BezierMan, mDeferredPatches, 0x5368);
+CHECK_OFFSET(cPS2BezierMan, unk_9C88, 0x9C88);
 CHECK_SIZE(cPS2BezierMan, 0x9C90);
 RETAIL_VTABLE_ALIAS("_vt$13cPS2BezierMan", "cPS2BezierMan_vtbl")
 

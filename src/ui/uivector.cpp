@@ -684,11 +684,11 @@ INCLUDE_ASM("ui/uivector", cListNode_prev);
 /**
  * Returns the list node's previous node (mpPrev).
  *
- * @param node  the cListNode
  * @return mpPrev
  */
-extern "C" int cListNode_prev(int *node) {
-    return *node;
+cListNode* cListNode::prev()
+{
+    return mpPrev;
 }
 #endif
 //100%
@@ -710,11 +710,11 @@ INCLUDE_ASM("ui/uivector", cListNode_setPrev);
 /**
  * Sets the list node's previous node (mpPrev) to @p prev.
  *
- * @param node  the cListNode
  * @param prev  the new previous node
  */
-extern "C" void cListNode_setPrev(int *node, int prev) {
-    *node = prev;
+void cListNode::setPrev(cListNode* prev)
+{
+    mpPrev = prev;
 }
 #endif
 //100%
@@ -2905,7 +2905,7 @@ INCLUDE_ASM("ui/uivector", cUIState_getMode);
  */
 int cUIState::getMode()
 {
-    return (*(unsigned char *)((char*)(this) + (0x1D))) & 0x3F;
+    return ((unsigned char*)&mAttrState)[1] & 0x3F; // byte 1 of the little-endian word: bits 8-15
 }
 #endif
 //100%

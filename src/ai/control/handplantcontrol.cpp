@@ -5417,7 +5417,7 @@ INCLUDE_ASM("ai/control/handplantcontrol", cWipeoutMotion_getWipeoutMotionState)
  */
 int cWipeoutMotion::getWipeoutMotionState()
 {
-    return *((int*)this);
+    return WipeoutMotionState;
 }
 #endif
 //100%
@@ -6564,11 +6564,11 @@ INCLUDE_ASM("ai/control/handplantcontrol", cAI_getAIState);
 /**
  * Returns the AI's CurrentAIState.
  *
- * @param aiMan  the cAI
- * @return CurrentAIState
+ * @return CurrentAIState, a tAIState
  */
-extern "C" int cAI_getAIState(int *aiMan) {
-    return *aiMan;
+int cAI::getAIState()
+{
+    return CurrentAIState;
 }
 #endif
 //100%

@@ -1705,7 +1705,6 @@ struct cPS2ChunkResolve_resolveModel_sLib {
     cPS2ChunkResolve_resolveModel_sTab** tables;
 };
 
-extern "C" int cPS2ChunkResolve_resolveModelDma(cPS2ChunkResolve* self, cList* a1);
 
 static inline unsigned int cPS2ChunkResolve_resolveModel_lookup(cPS2ChunkResolve* self, unsigned int id)
 {
@@ -1742,7 +1741,7 @@ int cPS2ChunkResolve::resolveModel(tModelRecord* pModel)
         *entry = (tMaterialRecord*)cPS2ChunkResolve_resolveModel_lookup(this, (unsigned int)*entry);
     }
     resolveModelHeirarchy(pModel);
-    this->resolveModelDma((cList*)pModel);
+    this->resolveModelDma(pModel);
     return 1;
 }
 #endif
@@ -1753,18 +1752,19 @@ INCLUDE_ASM("world/worldview", cPS2ChunkResolve_resolveModelDma);
 extern "C" void cPS2ChunkResolve_fixupModelMeshes(void* self, void* a1);
 
 /**
- * Turns a streamed model's DMA data offset (+0x24) into a pointer and fixes up its mesh packets (cPS2ChunkResolve_fixupModelMeshes).
+ * Turns a streamed model's DMA data offset (m_pDmaData, +0x24) into a pointer and fixes up its mesh packets
+ * (cPS2ChunkResolve_fixupModelMeshes).
  *
  * Called by cPS2ChunkResolve_resolveModel.
  *
- * @param list  the tModelRecord
+ * @param model  the model record
  * @return 1
  */
 // PORT: adds a pointer to an int field (offset -> pointer fixup); not 64-bit safe.
-int cPS2ChunkResolve::resolveModelDma(cList* list)
+int cPS2ChunkResolve::resolveModelDma(tModelRecord* model)
 {
-    *(int*)((char*)list + 0x24) += (int)list;
-    cPS2ChunkResolve_fixupModelMeshes(this, list);
+    *(int*)&model->m_pDmaData += (int)model;
+    cPS2ChunkResolve_fixupModelMeshes(this, model);
     return 1;
 }
 #endif
@@ -1858,7 +1858,6 @@ extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* self, char* obj, ch
  */
 extern "C" int cPS2ChunkResolve_patchSubMeshChain_impl(void* vself, char* obj, char* ctx, int index)
 {
-    tModelRecord* self = (tModelRecord*)vself;
     int done = 0;
     int first = 1;
     int split = 0;

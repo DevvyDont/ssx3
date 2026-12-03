@@ -71,6 +71,7 @@ public:
     float getProximity(float* point) __asm__("cPath_getProximity");
     float getLength() __asm__("cPath_getLength");
     bool isPathInBox(float* lo, float* hi) __asm__("cPath_isPathInBox");
+    int getNumEvents() __asm__("cPath_getNumEvents");
     tPathEventNode* getAllEvents() __asm__("cPath_getAllEvents");
     t4Vector getPathPos(int* inRange, float pathParam) __asm__("cPath_getPathPos");
     struct tPathHeading;  // a tPathNode (bx/bxstringctor.cpp)

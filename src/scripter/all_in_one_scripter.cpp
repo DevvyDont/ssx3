@@ -167,11 +167,11 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cScriptObject_GetObjectType);
 /**
  * Returns the object type, the first word (+0x0) of a script object (On Tour's cScriptObject::mObjType).
  *
- * @param scriptObject  the script object
  * @return its object type
  */
-extern "C" int cScriptObject_GetObjectType(int *scriptObject) {
-    return *scriptObject;
+int cScriptObject::GetObjectType()
+{
+    return mObjType;
 }
 #endif
 
@@ -571,11 +571,11 @@ INCLUDE_ASM("scripter/all_in_one_scripter", cVidEngine_IsVideoEngineBusy);
  * Returns whether the video engine has a movie player (mpPlayer, +0x0 of the cVidEngine part, set by
  * cVidEngine_ReadyVideo).
  *
- * @param vidEngine  the cVidEngine part of the script engine
  * @return true if mpPlayer is set
  */
-extern "C" bool cVidEngine_IsVideoEngineBusy(int *vidEngine) {
-    return *vidEngine != 0;
+bool cVidEngine::IsVideoEngineBusy()
+{
+    return mpPlayer != 0;
 }
 #endif
 

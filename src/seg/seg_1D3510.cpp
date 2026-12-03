@@ -721,11 +721,11 @@ INCLUDE_ASM("seg/seg_1D3510", cMenuItem_getMenu);
 /**
  * Returns the menu a menu item belongs to (Menu, +0; cMenu_addItem fills it).
  *
- * @param menuItem  the menu item
  * @return the menu
  */
-extern "C" int cMenuItem_getMenu(int *menuItem) {
-    return *menuItem;
+cMenu* cMenuItem::getMenu()
+{
+    return Menu;
 }
 #endif
 
@@ -750,11 +750,11 @@ INCLUDE_ASM("seg/seg_1D3510", cMenu_getNumItems);
 /**
  * Returns the number of items in a menu (NumItems, +0).
  *
- * @param menu  the menu
  * @return NumItems
  */
-extern "C" int cMenu_getNumItems(int *menu) {
-    return *menu;
+int cMenu::getNumItems()
+{
+    return NumItems;
 }
 #endif
 

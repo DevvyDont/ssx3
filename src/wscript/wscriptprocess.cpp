@@ -481,7 +481,7 @@ extern "C" void cWScriptProcess_end(cWScriptProcess* self);
  */
 void cWScriptProcess::processEnd()
 {
-    *(int*)this = 3;
+    State = kTaskState_End;
     void* script = ProcessScriptCode[2];
     if (script != 0) {
         cWScriptMan_runScriptCode(Manager, this, script);
@@ -503,7 +503,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptProcess_end);
  */
 void cWScriptProcess::end()
 {
-    *(int*)this = 3;
+    State = kTaskState_End;
     Manager->processEnd(this);
     delete Local;
     Local = 0;
@@ -799,7 +799,7 @@ INCLUDE_ASM("wscript/wscriptprocess", cWScriptTask_dispatchTaskEvent);
 void cWScriptTask::dispatchTaskEvent(const struct tWScriptEvent& vmsg)
 {
     unsigned short* msg = (unsigned short*)&vmsg;
-    if (*(int*)this != kTaskState_Update) {
+    if (State != kTaskState_Update) {
         return;
     }
     switch (*msg) {
@@ -1030,8 +1030,8 @@ extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
  */
 void cWScriptTask::taskStart()
 {
-    if (*(int*)this != kTaskState_Start) {
-        *(int*)this = kTaskState_Start;
+    if (State != kTaskState_Start) {
+        State = kTaskState_Start;
         void* script = TaskScriptCode[0];
         if (script != 0) {
             cWScriptMan_runScriptCode1(Process->Manager, this, script);
@@ -1069,8 +1069,8 @@ extern "C" void cWScriptMan_runScriptCode1(void* man, void* proc, void* script);
  */
 void cWScriptTask::taskEnd()
 {
-    if (*(int*)this != kTaskState_End) {
-        *(int*)this = kTaskState_End;
+    if (State != kTaskState_End) {
+        State = kTaskState_End;
         void* script = TaskScriptCode[2];
         if (script != 0) {
             cWScriptMan_runScriptCode1(Process->Manager, this, script);

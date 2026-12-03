@@ -2869,11 +2869,11 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_setPopupType);
 /**
  * Sets a popup description's type, meType (+0x0).
  *
- * @param popupInfo  the popup description (cPopupInfo)
- * @param popupType  the type: -1 entry box, 0 no buttons, 1..5 options
+ * @param popupType  the type, an ePopupType: -1 entry box, 0 no buttons, 1..5 options
  */
-extern "C" void cPopupInfo_setPopupType(int *popupInfo, int popupType) {
-    *popupInfo = popupType;
+void cPopupInfo::setPopupType(int popupType)
+{
+    meType = popupType;
 }
 #endif
 
@@ -2883,11 +2883,11 @@ INCLUDE_ASM("main/all_in_one_main", cPopupInfo_getPopupType);
 /**
  * Returns a popup description's type, meType (+0x0).
  *
- * @param popupInfo  the popup description (cPopupInfo)
- * @return the popup type
+ * @return the popup type, an ePopupType
  */
-extern "C" int cPopupInfo_getPopupType(int *popupInfo) {
-    return *popupInfo;
+int cPopupInfo::getPopupType()
+{
+    return meType;
 }
 #endif
 

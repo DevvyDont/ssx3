@@ -3126,7 +3126,7 @@ int cCommChannel::channelOpen()
 {
     int one = 1;
     mError = 0;
-    *(int*)this = one;
+    mChannelOpen = one;
     return one;
 }
 #endif
@@ -3139,8 +3139,8 @@ INCLUDE_ASM("mem/memstd", cCommChannel_channelClose);
  */
 void cCommChannel::channelClose()
 {
-    if (*(int*)this != 0) {
-        *(int*)this = 0;
+    if (mChannelOpen != 0) {
+        mChannelOpen = 0;
         mError = 0;
     }
 }

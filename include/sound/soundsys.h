@@ -47,6 +47,7 @@ struct cSoundSys {
 
     // Methods bound to their retail symbols by asm labels; the virtuals in cSoundSys_vtbl's slot order.
     cSoundSys(int audioMode) __asm__("cSoundSys_cSoundSys");
+    cSoundManager* GetSoundManager() __asm__("cSoundSys_GetSoundManager");
     virtual ~cSoundSys();                                           // 1 (_$_9cSoundSys)
     virtual int SetMode(int mode) __asm__("cSoundSys_SetMode");     // 2
 };

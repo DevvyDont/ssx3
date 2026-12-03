@@ -129,32 +129,12 @@ cUIStateStack::~cUIStateStack()
 //100%
 INCLUDE_ASM("ui/uistate", cUIStateStack_enableState);
 #ifdef SKIP_ASM
-struct cUIStateStack_enableState_sFlags {
-    unsigned int b0 : 1;
-    unsigned int b1 : 1;
-    unsigned int b2 : 1;
-    unsigned int b3 : 1;
-    unsigned int b4 : 1;
-    unsigned int b5 : 1;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int id : 6;
-};
-
-struct cUIStateStack_enableState_node {
-    char pad0[0x4];
-    cUIStateStack_enableState_node* next; // 0x4
-    char pad8[0x1C - 0x8];
-    union {
-        int flags; // 0x1C
-        cUIStateStack_enableState_sFlags bits;
-    };
-};
-
-static inline void cUIStateStack_enableState_setB3(cUIStateStack_enableState_node* n, int v) { n->bits.b3 = v; }
-static inline void cUIStateStack_enableState_setB5(cUIStateStack_enableState_node* n, int v) { n->bits.b5 = v; }
-static inline void cUIStateStack_enableState_setId(cUIStateStack_enableState_node* n, int v) { n->bits.id = v; }
-static inline void cUIStateStack_enableState_setB4(cUIStateStack_enableState_node* n, int v) { n->bits.b4 = v; }
+// One attribute bit or field of a state (cUIState::mAttrBits), set through a call as retail's code does.
+static inline void setStateVisible(cUIState* state, int visible) { state->mAttrBits.mVisible = visible; }
+static inline void setStateEnabled(cUIState* state, int enabled) { state->mAttrBits.mEnabled = enabled; }
+static inline void setStateMode(cUIState* state, int mode) { state->mAttrBits.mMode = mode; }
+static inline void setStateFirstTime(cUIState* state, int firstTime) { state->mAttrBits.mFirstTime = firstTime; }
+static inline void setStatePendingDelete(cUIState* state, int pending) { state->mAttrBits.mPendingDelete = pending; }
 
 /**
  * Enables the first non-explicit state of mode @p id on a state stack: sets it visible, enabled and first-time, mode
@@ -168,18 +148,18 @@ static inline void cUIStateStack_enableState_setB4(cUIStateStack_enableState_nod
  */
 bool cUIStateStack::enableState(signed char id)
 {
-    cUIStateStack_enableState_node* n = (cUIStateStack_enableState_node*)cList_first(((cList*)this));
-    if (n != 0) {
+    cUIState* state = (cUIState*)mStack.first();
+    if (state != 0) {
         do {
-            if ((((unsigned int)n->flags >> 8) & 0x3F) == id && ((n->flags >> 6) & 1) == 0) {
-                cUIStateStack_enableState_setB3(n, 1);
-                cUIStateStack_enableState_setB5(n, 1);
-                cUIStateStack_enableState_setId(n, cUIState::kPENDINGCREATE);
-                cUIStateStack_enableState_setB4(n, 1);
+            if ((((unsigned int)state->mAttrState >> 8) & 0x3F) == id && ((state->mAttrState >> 6) & 1) == 0) {
+                setStateVisible(state, 1);
+                setStateEnabled(state, 1);
+                setStateMode(state, cUIState::kPENDINGCREATE);
+                setStateFirstTime(state, 1);
                 return true;
             }
-            n = n->next;
-        } while (!cListNode_isSentinel((cListNode*)n));
+            state = (cUIState*)state->mpNext;
+        } while (!cListNode_isSentinel(state));
     }
     return false;
 }
@@ -193,13 +173,6 @@ struct cListNode;
 cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
-struct cUIStateStack_checkForState_node {
-    char pad0[0x4];
-    cUIStateStack_checkForState_node* next; // 0x4
-    char pad8[0x1C - 0x8];
-    int flags; // 0x1C
-};
-
 /**
  * Returns whether a state stack holds a non-explicit state of mode @p id.
  *
@@ -210,14 +183,14 @@ struct cUIStateStack_checkForState_node {
  */
 bool cUIStateStack::checkForState(signed char id)
 {
-    cUIStateStack_checkForState_node* n = (cUIStateStack_checkForState_node*)cList_first(((cList*)this));
-    if (n != 0) {
+    cUIState* state = (cUIState*)mStack.first();
+    if (state != 0) {
         do {
-            if ((((unsigned int)n->flags >> 8) & 0x3F) == id && ((n->flags >> 6) & 1) == 0) {
+            if ((((unsigned int)state->mAttrState >> 8) & 0x3F) == id && ((state->mAttrState >> 6) & 1) == 0) {
                 return true;
             }
-            n = n->next;
-        } while (!cListNode_isSentinel((cListNode*)n));
+            state = (cUIState*)state->mpNext;
+        } while (!cListNode_isSentinel(state));
     }
     return false;
 }
@@ -424,7 +397,7 @@ void cUIStateStack::update()
     cListNode* n = mExplicitStack.first();
     if (n != 0) {
         do {
-            if ((*(int*)((char*)n + 0x1C) >> 5) & 1) {
+            if ((((cUIState*)n)->mAttrState >> 5) & 1) {
                 ((cUIState*)n)->onUpdate();
             }
             cUIState_updateScreens(n);
@@ -441,42 +414,28 @@ struct cList;
 struct cListNode;
 cListNode* cList_first(cList*) __asm__("cList_first__FP5cList");
 
-struct cUIStateStack_pop_node {
-    char pad0[0x4];
-    cUIStateStack_pop_node* next; // 0x4
-    char pad8[0x1C - 0x8];
-    unsigned int b0 : 6;
-    unsigned int b6 : 1;
-    unsigned int b7 : 1;
-    unsigned int id : 6;
-};
-
-static inline void cUIStateStack_pop_setId(cUIStateStack_pop_node* n, int v) { n->id = v; }
-static inline void cUIStateStack_pop_setB7(cUIStateStack_pop_node* n, int v) { n->b7 = v; }
-
 /**
- * Closes the top @p count states of a state stack: sets each to mode 6 (losing) and pending delete.
+ * Closes the top @p count states of a state stack: sets each to mode 6 (kLOSETRANSITION) and pending delete.
  *
  * Popups and front-end states call it with 1 to close themselves; the states then leave through cUIStateStack_updateLoop.
  *
- * @param list  the state stack (its main list)
  * @param count  how many states to close
  * @return the state below the closed ones, or null
  */
-extern "C" cUIStateStack_pop_node* cUIStateStack_pop(cUIStateStack* list, int count)
+cUIState* cUIStateStack::pop(int count)
 {
-    cUIStateStack_pop_node* n = (cUIStateStack_pop_node*)cList_first(((cList*)list));
+    cUIState* state = (cUIState*)mStack.first();
     int i;
     for (i = 0; i < count; i++) {
-        if (n == 0) {
+        if (state == 0) {
             goto done;
         }
-        cUIStateStack_pop_setId(n, 6);
-        cUIStateStack_pop_setB7(n, 1);
-        n = n->next;
+        setStateMode(state, cUIState::kLOSETRANSITION);
+        setStatePendingDelete(state, 1);
+        state = (cUIState*)state->mpNext;
     }
 done:
-    return n;
+    return state;
 }
 #endif
 

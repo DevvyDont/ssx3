@@ -61,6 +61,8 @@ public:
         __asm__("cListNode_traverseRecurse");     // 3 cListNode_traverseRecurse
 
     // Methods bound to their retail symbols by asm labels.
+    cListNode* prev() __asm__("cListNode_prev");
+    void setPrev(cListNode* prev) __asm__("cListNode_setPrev");
     cListNode* next() __asm__("cListNode_next");
     void setNext(cListNode* next) __asm__("cListNode_setNext");
     void destroyListNode() __asm__("cListNode_destroyListNode");

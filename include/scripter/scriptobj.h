@@ -77,6 +77,7 @@ struct cScriptObject {
     virtual cScriptEntity* GetScriptEntity(int index) = 0;                      // 7
     void InitScriptObject() __asm__("cScriptObject_InitScriptObject");
     void DeInitScriptObject() __asm__("cScriptObject_DeInitScriptObject");
+    int GetObjectType() __asm__("cScriptObject_GetObjectType");
     int GetObjectID() __asm__("cScriptObject_GetObjectID");
     bool IsInUse() __asm__("cScriptObject_IsInUse");
 };

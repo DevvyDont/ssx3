@@ -25,6 +25,7 @@ struct cUIStateStack {
     void render2D() __asm__("cUIStateStack_render2D");
     int updateLoop() __asm__("cUIStateStack_updateLoop");
     void update() __asm__("cUIStateStack_update");
+    cUIState* pop(int count) __asm__("cUIStateStack_pop");
     void pop1(cUIState* node) __asm__("cUIStateStack_pop1");
     void pushExplicit(cUIState* state) __asm__("cUIStateStack_pushExplicit");
     void push(cUIState* pPushState) __asm__("cUIStateStack_push");

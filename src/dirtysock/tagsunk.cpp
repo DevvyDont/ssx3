@@ -6936,7 +6936,7 @@ void cConnMan::connect()
         timeout = cConnMan_dialupConnectTimeout;
     }
     mTimeout = timeout;
-    *(int*)this = 1;
+    mState = 1;
 }
 #endif
 
@@ -6963,12 +6963,12 @@ static inline bool isState_36F0(int st)
  * not exist), then disconnects it (BuddyMan_disconnect()) and the lobby (LobbyMan_disconnect). Unless mNetConnState is 1 (idle) it
  * also calls cCommSystem_netConnDisconnect (netConnDisconnect), posts an online::Event of type 278 (tag
  * "NetErrorEvent", vtable online_NetErrorEvent_vtbl, @p val at +0x8) to LobbyMan's mEventList when @p val is non-zero,
- * and sets the connection manager's state to 0. Quirk: it may create and reconnect BuddyMan only to disconnect it.
+ * and sets the connection manager's state (mState) to 0. Quirk: it may create and reconnect BuddyMan only to
+ * disconnect it. The connection manager is cRealFE + 0xB5AB0 (lobbyman_getConnMan returns it).
  *
- * @param out  the connection manager's state word (cRealFE + 0xB5AB0, from lobbyman_getConnMan)
- * @param val  error code for the event (mNetConnError, or 0x2D3F3F3F '-???' on a timeout), or 0 for none
+ * @param errorCode  error code for the event (mNetConnError, or 0x2D3F3F3F '-???' on a timeout), or 0 for none
  */
-extern "C" void cConnMan_disconnect(int* out, int val)
+void cConnMan::disconnect(int errorCode)
 {
     if (BuddyMan_mBuddyMan == 0)
         BuddyMan_createInstance();
@@ -6980,13 +6980,13 @@ extern "C" void cConnMan_disconnect(int* out, int val)
     LobbyMan_mLobbyMan->disconnect();
     if (!isState_36F0(1)) {
         cCommSystem_netConnDisconnect(cCommSystem_mCommSystem);
-        if (val != 0) {
+        if (errorCode != 0) {
             LobbyMan* lobbyMan = LobbyMan_mLobbyMan;
-            online_NetErrorEvent* errorEvent = new (str_NetErrorEvent, 0x20000000, 0) online_NetErrorEvent(val);
+            online_NetErrorEvent* errorEvent = new (str_NetErrorEvent, 0x20000000, 0) online_NetErrorEvent(errorCode);
             online_Event* mp = errorEvent;
             EventList_insert(((tEventListNode*)lobbyMan->mEventList.mpHead), mp);
         }
-        *out = 0;
+        mState = 0;
     }
 }
 #endif
@@ -7000,7 +7000,6 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 extern "C" int LobbyApi_sendCommand(void* p, int tag, void* cb, int a3, void* user);
 extern char str_NetEvent[];
 extern char str_StlBlock_b[];
-extern "C" void cConnMan_disconnect(int* out, int val);
 
 static inline bool isState_3828(int st)
 {
@@ -7035,18 +7034,18 @@ void cConnMan::update()
             online_Event* netEvent = new (str_NetEvent, 0x20000000, 0) online_Event(261);
             post_3828(lobbyMan, netEvent);
         } else if (isState_3828(6)) {
-            cConnMan_disconnect((int*)this, cCommSystem_mCommSystem->mNetConnError);
+            disconnect(cCommSystem_mCommSystem->mNetConnError);
         } else {
             int expired = mTimeout < 0.0f;
             if (expired)
-                cConnMan_disconnect((int*)this, 0x2D3F3F3F);
+                disconnect(0x2D3F3F3F);
             else
                 mTimeout -= SSXApp->TimerPeriod;
         }
         break;
     case 2:
         if (isState_3828(6))
-            cConnMan_disconnect((int*)this, cCommSystem_mCommSystem->mNetConnError);
+            disconnect(cCommSystem_mCommSystem->mNetConnError);
         break;
     }
 }
@@ -10593,11 +10592,11 @@ INCLUDE_ASM("dirtysock/tagsunk", cCommChannel_isChannelOpen);
 /**
  * Tells whether a comm channel is open: returns mChannelOpen (+0x0).
  *
- * @param channel  the cCommChannel
  * @return mChannelOpen
  */
-extern "C" int cCommChannel_isChannelOpen(int *channel) {
-    return *channel;
+int cCommChannel::isChannelOpen()
+{
+    return mChannelOpen;
 }
 #endif
 //100%

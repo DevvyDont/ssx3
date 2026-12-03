@@ -51,6 +51,7 @@ struct cVidEngine {
     virtual ~cVidEngine();   // 1 (cVidEngine_vtbl's only slot)
 
     // Methods bound to their retail symbols by asm labels.
+    bool IsVideoEngineBusy() __asm__("cVidEngine_IsVideoEngineBusy");
     int IsVideoEnginePlaying() __asm__("cVidEngine_IsVideoEnginePlaying");
     void ResetVideoEngine() __asm__("cVidEngine_ResetVideoEngine");
     bool ReadyVideo(const char* pVideoFileName) __asm__("cVidEngine_ReadyVideo");

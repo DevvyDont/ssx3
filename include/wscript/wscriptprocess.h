@@ -76,6 +76,7 @@ struct cWScriptTask {
     luno_cLunoTable* getLocalTable() __asm__("cWScriptTask_getLocalTable");
     void initTask(cWScriptProcess* process, tWScriptTaskData* data) __asm__("cWScriptTask_initTask");
     int getTaskId() __asm__("cWScriptTask_getTaskId");
+    void abortTask() __asm__("cWScriptTask_abortTask");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cWScriptTask_readFromReplayFrame");
 };
@@ -132,6 +133,7 @@ struct cWScriptProcess {
     virtual void eventOnEvent3() __asm__("cWScriptProcess_eventOnEvent3");      // 16
     void update() __asm__("cWScriptProcess_update");
     void endTask() __asm__("cWScriptProcess_endTask");
+    void clearState() __asm__("cWScriptProcess_clearState");
     cWScriptProcess* getNext() __asm__("cWScriptProcess_getNext");
     void setNext(cWScriptProcess* nextProcess) __asm__("cWScriptProcess_setNext");
     int getSectionId() __asm__("cWScriptProcess_getSectionId");

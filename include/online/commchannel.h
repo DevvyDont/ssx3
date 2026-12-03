@@ -44,6 +44,7 @@ struct cCommChannel {
     void setError() __asm__("cCommChannel_setError");
     int getError() __asm__("cCommChannel_getError");
     int channelOpen() __asm__("cCommChannel_channelOpen__FPv");
+    int isChannelOpen() __asm__("cCommChannel_isChannelOpen");
 #if !RETAIL_VTABLES
     // Host build: the constructor; the PS2 build keeps retail's cCommChannel_cCommChannel__FPv as a C function.
     cCommChannel();

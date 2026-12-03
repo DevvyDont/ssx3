@@ -54,6 +54,7 @@ struct cMenu {
 
     // Methods bound to their retail symbols by asm labels.
     cMenuItem* getItem(int itemIndex) __asm__("cMenu_getItem");
+    int getNumItems() __asm__("cMenu_getNumItems");
     void addItem(cMenuItem* item, int index) __asm__("cMenu_addItem");
     void remItem(int index) __asm__("cMenu_remItem");
     cMenuSys* getMenuSys() __asm__("cMenu_getMenuSys");
@@ -124,6 +125,7 @@ struct cMenuItem {
     virtual void zeroValue() __asm__("cMenuItem_zeroValue");
 
     // Methods bound to their retail symbols by asm labels.
+    cMenu* getMenu() __asm__("cMenuItem_getMenu");
     void setID(int itemId) __asm__("cMenuItem_setID");
     int getID() __asm__("cMenuItem_getID");
     int getKey() __asm__("cMenuItem_getKey");

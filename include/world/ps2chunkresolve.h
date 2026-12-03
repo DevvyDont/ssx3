@@ -56,7 +56,7 @@ struct cPS2ChunkResolve : cChunkResolve {
 
     // Methods bound to their retail symbols by asm labels.
     void purge() __asm__("cPS2ChunkResolve_purge__FPv");
-    int resolveModelDma(cList* list) __asm__("cPS2ChunkResolve_resolveModelDma");
+    int resolveModelDma(tModelRecord* model) __asm__("cPS2ChunkResolve_resolveModelDma");
     int fixupModelMeshes(tModelRecord* list) __asm__("cPS2ChunkResolve_fixupModelMeshes");
     int fixupMesh(void* vitem, void* list) __asm__("cPS2ChunkResolve_fixupMesh");
     int resolveInstanceDma(tInstanceRecord* instance) __asm__("cPS2ChunkResolve_resolveInstanceDma");

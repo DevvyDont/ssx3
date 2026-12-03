@@ -44,6 +44,7 @@ struct cConnMan {
     cConnMan() __asm__("cConnMan_cConnMan__FPv");
     virtual ~cConnMan();            // 1 (_$_8cConnMan)
     void connect() __asm__("cConnMan_connect");
+    void disconnect(int errorCode) __asm__("cConnMan_disconnect");
     void update() __asm__("cConnMan_update");
 };
 RETAIL_VTABLE_ALIAS("_vt$8cConnMan", "cConnMan_vtbl")

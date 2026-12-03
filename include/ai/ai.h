@@ -266,6 +266,7 @@ struct cAI {
     int getPodiumActor(int index) __asm__("cAI_getPodiumActor");
     int getEndOfRaceTimer() __asm__("cAI_getEndOfRaceTimer");
     cFocusMan* getFocusMan() __asm__("cAI_getFocusMan");
+    int getAIState() __asm__("cAI_getAIState");
     void setAIState(int state) __asm__("cAI_setAIState");
     void AIStateUpdate() __asm__("cAI_AIStateUpdate");
     void* resolveRace() __asm__("cAI_resolveRace__FPv");

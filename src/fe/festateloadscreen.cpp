@@ -349,7 +349,7 @@ extern "C" void cGame_setState(void* self, int a, int b, int refresh);
  */
 void cGameState::gotoNextState()
 {
-    int nextState = *(int*)this;
+    int nextState = mNextState;
     if (nextState != 0) {
         cGame_setState(cGameState_mpGame, nextState, mStartupFlag, 0);
     }
@@ -643,7 +643,7 @@ void cGFFinishlineState::update()
         cSSXScriptEngine_AppendEndEventSequence(ScriptEngine);
         cSSXScriptEngine_ReadyNISList(ScriptEngine, 0);
         if (cSSXScriptEngine_GetNISListLength(ScriptEngine, 0) > 0) {
-            *(int*)this = 0xC;
+            mNextState = kGFSM_Podium;
         }
         sRace_233CD8* rc2 = &(*(sRace_233CD8*)&cBENewRaceInterface_newRace);
         if (rc2->mode48 == 0) {
