@@ -213,8 +213,6 @@ void cCamera::setCurrentController(int mode)
 }
 #endif
 
-extern "C" void* cLookAtChaseAlgorithm_snapCurrent(cLookAtChaseAlgorithm*);
-
 //100%
 INCLUDE_ASM("camera/camera", cCamera_snapResultAlgorithm__FPv);
 #ifdef SKIP_ASM
@@ -222,12 +220,10 @@ INCLUDE_ASM("camera/camera", cCamera_snapResultAlgorithm__FPv);
  * Snaps the camera's blended result straight to where it should be, skipping the transition.
  *
  * cLookAtChaseAlgorithm_snapCurrent on the result algorithm embedded at +0xC0.
- *
- * @return cLookAtChaseAlgorithm_snapCurrent's result
  */
-void* cCamera::snapResultAlgorithm()
+void cCamera::snapResultAlgorithm()
 {
-    return cLookAtChaseAlgorithm_snapCurrent((cLookAtChaseAlgorithm*)(&ResultAlgorithm));
+    ResultAlgorithm.snapCurrent();
 }
 #endif
 
@@ -3223,10 +3219,10 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_Restart);
  *
  * @return whatever cChaseCameraController_createChaseAlgorithmCut returns (callers ignore it)
  */
-void* cChaseCameraController::switchCamera_Restart()
+void cChaseCameraController::switchCamera_Restart()
 {
     switchCamera_SoftReset();
-    return createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
+    createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
 }
 #endif
 
@@ -3293,12 +3289,10 @@ INCLUDE_ASM("camera/camera", cChaseCameraController_switchCamera_EndPostRace__FP
  * Switches the chase camera back to the player's chosen algorithm with a cut.
  *
  * Calls cChaseCameraController_createChaseAlgorithmCut with CamSwitchRecord.PlayerChoiceType and no trigger action.
- *
- * @return cChaseCameraController_createChaseAlgorithmCut's result (declared void*)
  */
-void* cChaseCameraController::switchCamera_EndPostRace()
+void cChaseCameraController::switchCamera_EndPostRace()
 {
-    return createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
+    createChaseAlgorithmCut(CamSwitchRecord.PlayerChoiceType, 0);
 }
 #endif
 
@@ -5957,13 +5951,11 @@ extern "C" void* cLookAtChaseAlgorithm_verify(void* self);
 INCLUDE_ASM("camera/camera", cLookAtChaseAlgorithm_updateDebugCam__FPv);
 #ifdef SKIP_ASM
 /**
- * On Tour's updateDebugCam, reduced to the eye sanity check: calls cLookAtChaseAlgorithm_verify and returns its result.
- *
- * @return cLookAtChaseAlgorithm_verify's result (the function is really void; declared void*)
+ * On Tour's updateDebugCam, reduced to the eye sanity check: calls cLookAtChaseAlgorithm_verify.
  */
-void* cLookAtChaseAlgorithm::updateDebugCam()
+void cLookAtChaseAlgorithm::updateDebugCam()
 {
-    return cLookAtChaseAlgorithm_verify(this);
+    verify();
 }
 #endif
 

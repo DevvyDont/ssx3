@@ -2132,11 +2132,10 @@ INCLUDE_ASM("dirtysock/tagsunk", LobbyMan_selectPersonaAt__FPvi);
  * Selects one of the account's personas by index: passes mPersonas[@p personaIndex] to LobbyMan_selectPersona().
  *
  * @param personaIndex  index into mPersonas (0..3); not range-checked
- * @return no meaningful value (LobbyMan_selectPersona() returns nothing)
  */
-void* LobbyMan::selectPersonaAt(int personaIndex)
+void LobbyMan::selectPersonaAt(int personaIndex)
 {
-    return LobbyMan_selectPersona(this, (mPersonas + personaIndex)->Str);
+    selectPersona((mPersonas + personaIndex)->Str);
 }
 #endif
 

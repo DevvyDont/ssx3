@@ -387,7 +387,7 @@ public:
     void gainFocus() __asm__("cHandplantMotion_gainFocus");
     void init(float dur, tIntersectInfo* hit) __asm__("cHandplantMotion_init"); // [O] init(float enterSec, ti)
     void loseFocus() __asm__("cHandplantMotion_loseFocus");
-    void* resolve() __asm__("cHandplantMotion_resolve__FPv");
+    void resolve() __asm__("cHandplantMotion_resolve__FPv");
     void writeToReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantMotion_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* obj) __asm__("cHandplantMotion_readFromReplayFrame");
     bool calcExitVel() __asm__("cHandplantMotion_calcExitVel");

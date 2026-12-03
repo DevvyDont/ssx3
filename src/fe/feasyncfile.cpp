@@ -10905,7 +10905,7 @@ extern "C" char* strcpy(char* dst, const char* src);
 extern "C" int LobbyMan_getNumUsers(void* self);
 extern "C" void LobbyMan_getUserInfo(void* self, int idx, void* info);
 // PORT: sprintf2 is a varargs formatter (buf, fmt, ...); the unit declares a 4-arg view later
-extern "C" int sprintf2_v(char* buf, const char* fmt, ...) __asm__("sprintf2");
+extern "C" void sprintf2_v(char* buf, const char* fmt, ...) __asm__("sprintf2");
 extern "C" void cUIText_setUnicodeString(cUIText* text, char* str);
 // PORT: SN soft-float float->double helper called by name
 extern "C" double fptodp(float f);
@@ -14246,8 +14246,6 @@ void cFEStateNetAccountMem::onCreateScreen()
 }
 #endif
 
-extern "C" void* cFEStateNetAccountMem_copyToAccountData(cFEStateNetAccountMem*);
-
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_clearAccount__FPv);
 #ifdef SKIP_ASM
@@ -14255,15 +14253,13 @@ INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_clearAccount__FPv);
  * Clears mszUserName and mszPassword and copies the empty names into the saved-account buffer.
  *
  * Runs after the account was deleted from the card (cFEStateNetAccountMem_updateDeleteStep); the copy is cFEStateNetAccountMem_copyToAccountData.
- *
- * @return the value left by cFEStateNetAccountMem_copyToAccountData
  */
-void* cFEStateNetAccountMem::clearAccount()
+void cFEStateNetAccountMem::clearAccount()
 {
     int zero = 0;
     mszUserName[0] = (signed char)zero;
     mszPassword[0] = (signed char)zero;
-    return copyToAccountData();
+    copyToAccountData();
 }
 #endif
 
@@ -14271,8 +14267,6 @@ void* cFEStateNetAccountMem::clearAccount()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_setStep);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
-// PORT: the unit declares cFEStateNetAccountMem_copyToAccountData as returning void*; the result is unused here
-extern "C" void cFEStateNetAccountMem_copyToAccountData_v(void* self) __asm__("cFEStateNetAccountMem_copyToAccountData");
 extern "C" void cFEStateNetAccountMem_showErrorPopup(char* self, unsigned int msg);
 extern "C" int cSharedLoginMan_getCardFreeSpace(void* p);
 extern "C" void cSharedLoginMan_clearCardChanged(void* p);
@@ -14373,7 +14367,7 @@ void cFEStateNetAccountMem::setStep(int state)
         break;
     }
     case 8: {
-        cFEStateNetAccountMem_copyToAccountData_v(this);
+        copyToAccountData();
         mbCardBusy = 1;
         if (mbCardError != 0) {
             setStep(9);
@@ -14421,7 +14415,7 @@ void cFEStateNetAccountMem::setStep(int state)
         }
         mbCardBusy = 1;
         unsigned short* text = mustrText;
-        cFEStateNetAccountMem_copyToAccountData_v(this);
+        copyToAccountData();
         cSharedLoginMan_requestCreateAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVSaveSavingPS2NGC), buf);
         showPopup(0, 0, 0, 0, 0, text);
@@ -14467,7 +14461,7 @@ void cFEStateNetAccountMem::setStep(int state)
         break;
     }
     case 23:
-        cFEStateNetAccountMem_copyToAccountData_v(this);
+        copyToAccountData();
     case 3:
     case 9:
     case 15:
@@ -14500,7 +14494,7 @@ void cFEStateNetAccountMem::setStep(int state)
     case 27: {
         mbCardBusy = 1;
         unsigned short* text = mustrText;
-        cFEStateNetAccountMem_copyToAccountData_v(this);
+        copyToAccountData();
         cSharedLoginMan_requestCreateAccount(SharedLoginMan);
         sprintf1_1B70D0(text, Loc1B70D0(str_kT_MEMOVSaveSavingPS2NGC), buf);
         showPopup(0, 0, 0, 0, 0, text);
@@ -14581,33 +14575,29 @@ void cFEStateNetAccountMem::showPopup(int popupId, int defaultSel, int firstButt
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_copyToAccountData);
 #ifdef SKIP_ASM
 extern "C" void sharedlogin_setAccountName(void*);
-extern "C" void* sharedlogin_setAccountPassword(void*);
+extern "C" void sharedlogin_setAccountPassword(void*);
 
 /**
  * Copies mszUserName and mszPassword into the saved-account buffer AccountData (sharedlogin_setAccountName, sharedlogin_setAccountPassword).
- *
- * @return the value left by sharedlogin_setAccountPassword, which returns nothing (strcpy's result there: the password field)
  */
-void* cFEStateNetAccountMem::copyToAccountData()
+void cFEStateNetAccountMem::copyToAccountData()
 {
     sharedlogin_setAccountName((char*)&mszUserName);
-    return sharedlogin_setAccountPassword((char*)&mszPassword);
+    sharedlogin_setAccountPassword((char*)&mszPassword);
 }
 #endif
 
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateCheckCardStep__FPv);
 #ifdef SKIP_ASM
 /**
  * Moves the account memory-card popup to step 2 (wait for the card read): cFEStateNetAccountMem_setStep(self, 2).
- *
- * @return the value left by cFEStateNetAccountMem_setStep, which returns nothing
  */
-void* cFEStateNetAccountMem::updateCheckCardStep()
+void cFEStateNetAccountMem::updateCheckCardStep()
 {
-    return cFEStateNetAccountMem_setStep(this, 2);
+    cFEStateNetAccountMem_setStep(this, 2);
 }
 #endif
 
@@ -14615,7 +14605,7 @@ void* cFEStateNetAccountMem::updateCheckCardStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateLoadReadStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 static inline bool IsMode_001B77C8(int m)
 {
@@ -14646,7 +14636,7 @@ void cFEStateNetAccountMem::updateLoadReadStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateSaveReadStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 extern "C" int cSharedLoginMan_isCardUnformatted(void* p);
 
 static inline bool IsMode_001B7820(int m)
@@ -14685,7 +14675,7 @@ void cFEStateNetAccountMem::updateSaveReadStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateSaveStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 static inline bool IsMode_001B78F0(int m)
 {
@@ -14709,7 +14699,7 @@ void cFEStateNetAccountMem::updateSaveStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateMode2ReadStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 extern "C" int cSharedLoginMan_isCardUnformatted(void* p);
 
 static inline bool IsMode_001B7938(int m)
@@ -14747,7 +14737,7 @@ void cFEStateNetAccountMem::updateMode2ReadStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateFormatStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 static inline bool IsMode_001B7A08(int m)
 {
@@ -14772,7 +14762,7 @@ void cFEStateNetAccountMem::updateFormatStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateCreateSaveStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 static inline bool IsMode_001B7A50(int m)
 {
@@ -14795,7 +14785,7 @@ void cFEStateNetAccountMem::updateCreateSaveStep()
 //100%
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateDeleteReadStep);
 #ifdef SKIP_ASM
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 extern "C" int cSharedLoginMan_isCardUnformatted(void* p);
 extern "C" int strcmp(const char* a, const char* b);
 extern int* SharedLoginMan;
@@ -14856,7 +14846,7 @@ void cFEStateNetAccountMem::updateDeleteReadStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateDeleteStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 void* cFEStateNetAccountMem_clearAccount(void* self);
 
 static inline bool IsMode_001B7BC0(int m)
@@ -14885,7 +14875,7 @@ void cFEStateNetAccountMem::updateDeleteStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateRemoveDamagedStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 static inline bool IsMode_001B7C28(int m)
 {
@@ -14912,7 +14902,7 @@ void cFEStateNetAccountMem::updateRemoveDamagedStep()
 INCLUDE_ASM("fe/feasyncfile", cFEStateNetAccountMem_updateRecreateSaveStep);
 #ifdef SKIP_ASM
 extern int* SharedLoginMan;
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 
 static inline bool IsMode_001B7C70(int m)
 {
@@ -14940,7 +14930,7 @@ extern int* SharedLoginMan;
 extern "C" void cSharedLoginMan_update(void* self);
 extern "C" int cSharedLoginMan_hasCardChanged(void* self);
 extern "C" void cSharedLoginMan_recheckCard(void* self);
-extern "C" void* cFEStateNetAccountMem_setStep(void*, int);
+extern "C" void cFEStateNetAccountMem_setStep(void*, int);
 void* cFEStateNetAccountMem_updateCheckCardStep(void* self);
 extern "C" void cFEStateNetAccountMem_updateLoadReadStep(cFEStateNetAccountMem* self);
 extern "C" void cFEStateNetAccountMem_updateSaveReadStep(cFEStateNetAccountMem* self);

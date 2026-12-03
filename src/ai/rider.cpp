@@ -803,7 +803,7 @@ extern "C" void cRiderAnimBase_play(void* self, int anim, int flags, float blend
 extern "C" void cRiderAnimBase_setupAnimation(void* anim, int a1);
 extern "C" void cRider_updateAnimation(cRider* self, float value);
 extern "C" void cRider_updateSkeleton(void* self);
-extern "C" void* cAnimModel_buildSkelMatrices(void* obj);
+extern "C" void cAnimModel_buildSkelMatrices(void* obj);
 extern "C" void cRider_updateBoundBox(cRider* self, int a1);
 extern "C" void cOverlapList_geteverything(void*, void*);
 extern "C" void cRider_updateActiveLights(cRider*);
@@ -3200,7 +3200,7 @@ void cRider::updateSplit4()
 }
 #endif
 
-extern "C" void* cRiderHandler_stepMotion(void* obj);
+extern "C" void cRiderHandler_stepMotion(void* obj);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit5__FPv);
@@ -3209,12 +3209,10 @@ INCLUDE_ASM("ai/rider", cRider_updateSplit5__FPv);
  * Steps the rider's motion: cRiderHandler_stepMotion on mRiderHandler.
  *
  * cAI_update calls it for every rider.
- *
- * @return cRiderHandler_stepMotion's result
  */
-void* cRider::updateSplit5()
+void cRider::updateSplit5()
 {
-    return cRiderHandler_stepMotion(mRiderHandler);
+    cRiderHandler_stepMotion(mRiderHandler);
 }
 #endif
 
@@ -3289,7 +3287,7 @@ void cRider::updateSplit8()
 }
 #endif
 
-extern "C" void* cAnimModel_buildSkelMatrices(void* obj);
+extern "C" void cAnimModel_buildSkelMatrices(void* obj);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_updateSplit9__FPv);
@@ -3298,12 +3296,10 @@ INCLUDE_ASM("ai/rider", cRider_updateSplit9__FPv);
  * Ninth slice of the rider's per-frame update: builds the skeleton matrices.
  *
  * cAnimModel_buildSkelMatrices(mAnimModel). cAI_update runs each updateSplitN over all riders in turn.
- *
- * @return cAnimModel_buildSkelMatrices's value (On Tour's updateSplit9 returns void)
  */
-void* cRider::updateSplit9()
+void cRider::updateSplit9()
 {
-    return cAnimModel_buildSkelMatrices(mAnimModel);
+    cAnimModel_buildSkelMatrices(mAnimModel);
 }
 #endif
 
@@ -4039,7 +4035,7 @@ void cRider::renderShadow()
 }
 #endif
 
-extern "C" void* cAttachedEmitterFX_render(void* obj);
+extern "C" void cAttachedEmitterFX_render(void* obj);
 
 //100%
 INCLUDE_ASM("ai/rider", cRider_renderFX);
@@ -4063,12 +4059,10 @@ INCLUDE_ASM("ai/rider", cRider_renderAttachedEmitterFX__FPv);
  * Renders the rider's attached emitter FX: cAttachedEmitterFX_render on mAttachedEmitterFX.
  *
  * cAI_render calls it for every rider last.
- *
- * @return cAttachedEmitterFX_render's result
  */
-void* cRider::renderAttachedEmitterFX()
+void cRider::renderAttachedEmitterFX()
 {
-    return cAttachedEmitterFX_render(mAttachedEmitterFX);
+    cAttachedEmitterFX_render(mAttachedEmitterFX);
 }
 #endif
 

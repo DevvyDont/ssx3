@@ -61,7 +61,7 @@ struct tCrowdBlock3d {
     tModelRecord* mpModel;          // 0x1F0 [R] reset clears it; [U] buildAnimation: the crowd instance's m_Model
 
     // Methods bound to their retail symbols by asm labels.
-    void* destroy() __asm__("tCrowdBlock3d_destroy__FPv");
+    void destroy() __asm__("tCrowdBlock3d_destroy__FPv");
     void reset() __asm__("tCrowdBlock3d_reset");
     void setModel(int modelId) __asm__("tCrowdBlock3d_setModel");
     void render() __asm__("tCrowdBlock3d_render");

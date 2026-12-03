@@ -140,7 +140,7 @@ struct RCMP_AV_PLAYER {
     int SetVol(int volume) __asm__("RCMP_AV_PLAYER_SetVol");
     unsigned int SyncedAudioTime() __asm__("RCMP_AV_PLAYER_SyncedAudioTime");
     void getVideoChunk(RCMP_DECODER* decoder, RCMP_CHUNK** out) __asm__("RCMP_AV_PLAYER_getVideoChunk");
-    void* releaseVideoChunk(RCMP_CHUNK* chunk) __asm__("RCMP_AV_PLAYER_releaseVideoChunk");
+    void releaseVideoChunk(RCMP_CHUNK* chunk) __asm__("RCMP_AV_PLAYER_releaseVideoChunk");
 };
 
 CHECK_OFFSET(RCMP_AV_PLAYER, mpAudio, 0x00);

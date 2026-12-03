@@ -71,7 +71,7 @@ struct cCameraController {
     int getType() __asm__("cCameraController_getType");
     int getBlendType() __asm__("cCameraController_getBlendType");
     cCameraAlgoList* getAlgorithmList() __asm__("cCameraController_getAlgorithmList");
-    void* clearAlgorithms() __asm__("cCameraController_clearAlgorithms__FPv");
+    void clearAlgorithms() __asm__("cCameraController_clearAlgorithms__FPv");
 };
 
 CHECK_OFFSET(cCameraController, Type, 0x00);

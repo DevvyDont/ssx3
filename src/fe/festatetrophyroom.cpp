@@ -1283,7 +1283,7 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 extern "C" void cBESaveInterface_releaseReplayBuffer(void* iface);
 extern "C" void* cSSXApp_getMCManager(void* app);
 extern "C" int cBE_getDataSize(void* be);
-void* cBE_readFromData(void* self, int a1) __asm__("cBE_readFromData__FPvi");
+void cBE_readFromData(void* self, int a1) __asm__("cBE_readFromData__FPvi");
 extern "C" void cMCOverlayManager_ReadData(void* self, char* a, int n);
 extern "C" int MEM_crc16(void* buf, int size, int seed);
 extern "C" void* memcpy(void*, const void*, unsigned int);

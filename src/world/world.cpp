@@ -163,7 +163,7 @@ void cWorld::resetMap()
 }
 #endif
 
-extern "C" void* cWorldCache_update(int);
+extern "C" void cWorldCache_update(int);
 
 //100%
 INCLUDE_ASM("world/world", cWorld_update__FPv);
@@ -172,12 +172,10 @@ INCLUDE_ASM("world/world", cWorld_update__FPv);
  * Runs the world's per-frame streaming update.
  *
  * Calls cWorldCache_update on the cache at +0x0 and returns its result.
- *
- * @return cWorldCache_update's result
  */
-void* cWorld::update()
+void cWorld::update()
 {
-    return cWorldCache_update(*(int*)this);
+    cWorldCache_update(*(int*)this);
 }
 #endif
 

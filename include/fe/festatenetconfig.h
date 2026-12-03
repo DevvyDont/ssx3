@@ -211,12 +211,12 @@ struct cFEStateNetAccountMem : public cFEBlankPopup {
     virtual void onUpdate() __asm__("cFEStateNetAccountMem_onUpdate");
     virtual void onPopupEvent(cUIState* w, unsigned int msg) __asm__("cFEStateNetAccountMem_onPopupEvent");
     virtual bool onLoseTransition() __asm__("cFEStateNetAccountMem_onLoseTransition__FPv");
-    void* clearAccount() __asm__("cFEStateNetAccountMem_clearAccount__FPv");
+    void clearAccount() __asm__("cFEStateNetAccountMem_clearAccount__FPv");
     void setStep(int state) __asm__("cFEStateNetAccountMem_setStep");
     void showPopup(int popupId, int defaultSel, int firstButton, int secondButton, const unsigned short* titleText,
             const unsigned short* bodyText) __asm__("cFEStateNetAccountMem_showPopup");
-    void* copyToAccountData() __asm__("cFEStateNetAccountMem_copyToAccountData");
-    void* updateCheckCardStep() __asm__("cFEStateNetAccountMem_updateCheckCardStep__FPv");
+    void copyToAccountData() __asm__("cFEStateNetAccountMem_copyToAccountData");
+    void updateCheckCardStep() __asm__("cFEStateNetAccountMem_updateCheckCardStep__FPv");
     void updateLoadReadStep() __asm__("cFEStateNetAccountMem_updateLoadReadStep");
     void updateSaveReadStep() __asm__("cFEStateNetAccountMem_updateSaveReadStep");
     void updateSaveStep() __asm__("cFEStateNetAccountMem_updateSaveStep");

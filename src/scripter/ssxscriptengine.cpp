@@ -896,16 +896,17 @@ int cSSXScriptEngine::GetNISListPlayState(int i)
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_GetNISListLength);
 #ifdef SKIP_ASM
-void tNISList_GetLength(void*);
+int tNISList_GetLength(void*);
 
 /**
- * Queries the number of entries in a NIS list (tNISList_GetLength); On Tour returns it, this declaration is void.
+ * Returns the number of entries in a NIS list (tNISList_GetLength).
  *
  * @param i  NIS list (eNISList)
+ * @return the entry count
  */
-void cSSXScriptEngine::GetNISListLength(int i)
+int cSSXScriptEngine::GetNISListLength(int i)
 {
-    tNISList_GetLength(&mpNISLists[i]);
+    return tNISList_GetLength(&mpNISLists[i]);
 }
 #endif
 
@@ -4586,7 +4587,7 @@ INCLUDE_ASM("scripter/ssxscriptengine", cScriptObjCamera_OnEndObjectUse);
 #ifdef SKIP_ASM
 extern "C" void cScriptCameraController_removeCamera(void* self, void* algo);
 extern "C" void cCamera_setCurrentController(void* self, int mode);
-extern "C" void* cChaseCameraController_switchCamera_Restart(void* self);
+extern "C" void cChaseCameraController_switchCamera_Restart(void* self);
 
 /**
  * Releases a script camera when its sequence stops using it, returning the view's camera to the chase camera when

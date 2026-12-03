@@ -96,7 +96,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_pct[];
 extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" int sprintf2(char* buf, const char* fmt, ...);
+extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 
 /**
@@ -192,7 +192,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_pct[];
 extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" int sprintf2(char* buf, const char* fmt, ...);
+extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 
 /**
@@ -293,7 +293,7 @@ int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern char str_pct[];
 extern char str_pct_3dpct_pct[];
 extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
-extern "C" int sprintf2(char* buf, const char* fmt, ...);
+extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, char* text);
 
 /**

@@ -81,7 +81,7 @@ struct cScriptPlayerMain {
     // Methods bound to their retail symbols by asm labels.
     void DeInit() __asm__("cScriptPlayerMain_DeInit");
     void SetPlaySpeed(float val) __asm__("cScriptPlayerMain_SetPlaySpeed__FPvf");
-    void* Play() __asm__("cScriptPlayerMain_Play__FPv");
+    void Play() __asm__("cScriptPlayerMain_Play__FPv");
     void SetLoop(int loopScript) __asm__("cScriptPlayerMain_SetLoop");
     void Preview(cInSeqComm* pPreviewCommInterface) __asm__("cScriptPlayerMain_Preview");
     void GoToFrame(int frameNum) __asm__("cScriptPlayerMain_GoToFrame");

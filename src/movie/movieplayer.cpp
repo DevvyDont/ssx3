@@ -3706,19 +3706,17 @@ void cMCOverlayManager::GetMessage(void* out)
 }
 #endif
 
-extern "C" void* cMCOverlayManager_GatherDeviceInfo1(void*, int);
+extern "C" void cMCOverlayManager_GatherDeviceInfo1(void*, int);
 
 //100%
 INCLUDE_ASM("movie/movieplayer", cMCOverlayManager_GatherDeviceInfo__FPv);
 #ifdef SKIP_ASM
 /**
  * Refreshes the info record of the device being checked (mCurrCheckDevice) through GatherDeviceInfo1().
- *
- * @return no meaningful value (cMCOverlayManager_GatherDeviceInfo1 returns nothing)
  */
-void* cMCOverlayManager::GatherDeviceInfo()
+void cMCOverlayManager::GatherDeviceInfo()
 {
-    return cMCOverlayManager_GatherDeviceInfo1(this, mCurrCheckDevice);
+    cMCOverlayManager_GatherDeviceInfo1(this, mCurrCheckDevice);
 }
 #endif
 

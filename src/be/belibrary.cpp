@@ -944,8 +944,8 @@ cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface_
 cBEBoltDB* cBEBoltInterface_getBoltDB_0() __asm__("cBEBoltInterface_getBoltDB__FPv");
 extern "C" int cBEBoltDB_findBoltIndex(cBEBoltDB* self, int g, int key);
 extern "C" void cBECharProfileDB_setBoltBought(void* prof, int idx, int on);
-extern "C" void cBEEconInterface_reduceMoney(void* iface, int a, int b, int v);
-extern "C" void cBEEconInterface_getMoney(void* iface, int a, int b);
+extern "C" int cBEEconInterface_reduceMoney(void* iface, int a, int b, int v);
+extern "C" int cBEEconInterface_getMoney(void* iface, int a, int b);
 
 static inline tBEBoltDef* entry_14B560(cBEBoltDB* t, int i)
 {
@@ -973,8 +973,9 @@ static inline int scale10_14B560(int v)
  * @param characterId  character ID
  * @param key  the bolt id
  * @param flag  non-zero to charge the price
+ * @return the character's money afterwards (cBEEconInterface_reduceMoney or cBEEconInterface_getMoney)
  */
-void cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int flag)
+int cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int flag)
 {
     void* iface = cBE_getInterface_Fv(cBE_getBE(), 11);
     char* charRecord = (char*)&cBELibrary_profileLib[profileIndex][characterId];
@@ -989,9 +990,9 @@ void cBEBoltInterface::buyBolt(int profileIndex, int characterId, int key, int f
     cBEBoltDB* boltDB = cBEBoltInterface_getBoltDB_0();
     boltDef = entry_14B560(boltDB, boltDB->findBoltIndex(characterId, key));
     if (flag) {
-        cBEEconInterface_reduceMoney(iface, profileIndex, characterId, scale10_14B560(boltDef->price));
+        return cBEEconInterface_reduceMoney(iface, profileIndex, characterId, scale10_14B560(boltDef->price));
     } else {
-        cBEEconInterface_getMoney(iface, profileIndex, characterId);
+        return cBEEconInterface_getMoney(iface, profileIndex, characterId);
     }
 }
 #endif
@@ -1256,8 +1257,6 @@ void* cBEBoltInterface::loadBoltDB()
 }
 #endif
 
-extern "C" void* cBEBoltDB_refreshVisibleBolts(void*);
-
 //100%
 INCLUDE_ASM("be/belibrary", cBEBoltInterface_refreshVisibleBolts__FPv);
 #ifdef SKIP_ASM
@@ -1266,12 +1265,10 @@ INCLUDE_ASM("be/belibrary", cBEBoltInterface_refreshVisibleBolts__FPv);
  * cBELibrary_boltDB).
  *
  * Called from the game loader (gameload).
- *
- * @return no meaningful value (cBEBoltDB_refreshVisibleBolts returns nothing)
  */
-void* cBEBoltInterface::refreshVisibleBolts()
+void cBEBoltInterface::refreshVisibleBolts()
 {
-    return cBEBoltDB_refreshVisibleBolts(&cBELibrary_boltDB);
+    cBELibrary_boltDB.refreshVisibleBolts();
 }
 #endif
 

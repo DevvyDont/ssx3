@@ -1272,7 +1272,7 @@ extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" char* cAudioInterface_getAI();
 extern "C" void* cRider_getIdentity(void*);
-extern "C" int cBERewardInterface_getPlayList(void* self, int a1, int a2);
+extern "C" int64_t cBERewardInterface_getPlayList(void* self, int a1, int a2);
 extern "C" int cBERewardInterface_getRadioMode(void* self, int a1, int a2);
 extern "C" void cSSXAudio_SetRadioMode(void* self, int a1);
 extern "C" void cSSXAudio_SetRadioPlayList(void* self, int64_t key);
@@ -1311,7 +1311,7 @@ void cSSXAudio::InGameInit()
     void* be = cBE_getInterface_Fv(cBE_getBE(), 13);
     cAI* ai = (cAI*)cAudioInterface_getAI();
     void* rider = cRider_getIdentity(ai->Riders[0]);
-    int radioPlaylist = cBERewardInterface_getPlayList(be, 0, (int)rider);
+    int64_t radioPlaylist = cBERewardInterface_getPlayList(be, 0, (int)rider);
     cSSXAudio_SetRadioMode(((char*)this), cBERewardInterface_getRadioMode(be, 0, (int)rider));
     cSSXAudio_SetRadioPlayList(((char*)this), radioPlaylist);
     cMusicSys* musicSys = this;

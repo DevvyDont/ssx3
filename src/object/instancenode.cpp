@@ -191,7 +191,7 @@ void cInstanceNode::loseFocus()
 }
 #endif
 
-extern "C" void* cObjectInterface_runCollideScript(int, int, int);
+extern "C" void cObjectInterface_runCollideScript(int, int, int);
 
 //100%
 INCLUDE_ASM("object/instancenode", cInstanceNode_runCollideScript__FPviii);
@@ -205,11 +205,10 @@ INCLUDE_ASM("object/instancenode", cInstanceNode_runCollideScript__FPviii);
  * @param collideInfo  the collision info (On Tour const tCollideInfo* tc)
  * @param intersectInfo  the intersection info (On Tour const tIntersectInfo* ti)
  * @param pBeing  the being that collided (On Tour cBeing* pBeing)
- * @return cObjectInterface_runCollideScript's result (On Tour's version returns nothing)
  */
-void* cInstanceNode::runCollideScript(int collideInfo, int intersectInfo, int pBeing)
+void cInstanceNode::runCollideScript(int collideInfo, int intersectInfo, int pBeing)
 {
-    return cObjectInterface_runCollideScript(collideInfo, intersectInfo, pBeing);
+    cObjectInterface_runCollideScript(collideInfo, intersectInfo, pBeing);
 }
 #endif
 

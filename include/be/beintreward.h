@@ -143,15 +143,15 @@ struct cBERewardInterface : public cBEInterface {
     int isCheatCharOwned(int profileIndex, int characterId, int bit) __asm__("cBERewardInterface_isCheatCharOwned");
     int buyReward(int profileIndex, int characterId, int kind, int bit, int give)
         __asm__("cBERewardInterface_buyReward");
-    void buyPoster(int profileIndex, int characterId, int bit, int give) __asm__("cBERewardInterface_buyPoster");
-    void buyTradingCard(int profileIndex, int characterId, int bit, int give)
+    int buyPoster(int profileIndex, int characterId, int bit, int give) __asm__("cBERewardInterface_buyPoster");
+    int buyTradingCard(int profileIndex, int characterId, int bit, int give)
         __asm__("cBERewardInterface_buyTradingCard");
-    void buyConceptArt(int profileIndex, int characterId, int bit, int give)
+    int buyConceptArt(int profileIndex, int characterId, int bit, int give)
         __asm__("cBERewardInterface_buyConceptArt");
-    void buyToy(int profileIndex, int characterId, int bit, int give) __asm__("cBERewardInterface_buyToy");
-    void buyVideo(int profile, int characterId, int idx, int award) __asm__("cBERewardInterface_buyVideo");
-    void buySong(int profile, int characterId, int bit, int award) __asm__("cBERewardInterface_buySong");
-    void buyCheatChar(int profile, int characterId, int idx, int award) __asm__("cBERewardInterface_buyCheatChar");
+    int buyToy(int profileIndex, int characterId, int bit, int give) __asm__("cBERewardInterface_buyToy");
+    int buyVideo(int profile, int characterId, int idx, int award) __asm__("cBERewardInterface_buyVideo");
+    int buySong(int profile, int characterId, int bit, int award) __asm__("cBERewardInterface_buySong");
+    int buyCheatChar(int profile, int characterId, int idx, int award) __asm__("cBERewardInterface_buyCheatChar");
     int getRadioMode(int profileIndex, int characterId) __asm__("cBERewardInterface_getRadioMode");
     int64_t getOwnedSongList(int profileIndex, int characterId) __asm__("cBERewardInterface_getOwnedSongList");
     int64_t getPlayList(int profileIndex, int characterId) __asm__("cBERewardInterface_getPlayList");

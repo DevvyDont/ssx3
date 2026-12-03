@@ -478,7 +478,7 @@ struct cLookAtChaseAlgorithm : public cChaseAlgorithm {
     void updateViewCam(cChaseSetup* setup, float side, float back, float up, float ease)
         __asm__("cLookAtChaseAlgorithm_updateViewCam");
     void updateRailCam(cChaseSetup* src, float rise, float smoothness) __asm__("cLookAtChaseAlgorithm_updateRailCam");
-    void* updateDebugCam() __asm__("cLookAtChaseAlgorithm_updateDebugCam__FPv");
+    void updateDebugCam() __asm__("cLookAtChaseAlgorithm_updateDebugCam__FPv");
     void calcPitchHeading() __asm__("cLookAtChaseAlgorithm_calcPitchHeading");
     void calcLookVectorFromPitchAndHeading(t4Vector* out)
         __asm__("cLookAtChaseAlgorithm_calcLookVectorFromPitchAndHeading");

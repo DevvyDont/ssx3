@@ -810,7 +810,7 @@ int tNISList::Play(int fade, int notify)
 }
 #endif
 
-extern "C" void* tNISList_DoPause(void*, int, int);
+extern "C" void tNISList_DoPause(void*, int, int);
 
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_Pause__FPvi);
@@ -819,11 +819,10 @@ INCLUDE_ASM("scripter/datamanager", tNISList_Pause__FPvi);
  * Pauses or resumes a NIS list: tNISList_DoPause(this, @p pauseList, 0).
  *
  * @param pauseList  nonzero to pause, 0 to resume
- * @return tNISList_DoPause's return register (it returns nothing)
  */
-void* tNISList::Pause(int pauseList)
+void tNISList::Pause(int pauseList)
 {
-    return tNISList_DoPause(this, pauseList, 0);
+    tNISList_DoPause(this, pauseList, 0);
 }
 #endif
 
@@ -838,7 +837,7 @@ extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
 extern "C" void tNISList_PlayNextScriptOnAvailable(tNISList* self);
 // The unit declares tNISList_DoTransitionToNext as void; it returns whether it handled the update.
 extern "C" int tNISList_DoTransitionToNext_r(void* self) __asm__("tNISList_DoTransitionToNext");
-extern "C" void* tNISList_DoPause(void*, int, int);
+extern "C" void tNISList_DoPause(void*, int, int);
 extern "C" bool tNISList_IsVideo(tNISList* self, void* a1);
 extern "C" int cBXScriptEngine_ReleaseRequest(void* self, int id);
 extern "C" void cVidEngine_ResetVideoEngine(void* p);
@@ -931,7 +930,7 @@ extern "C" void cTransitionMan_EndTransition(void* p);
 extern "C" void cCutSceneTransitionMan_ForceToRegularMode(void* p);
 extern "C" cUIState* cUIStateStack_findState(void* table, int hash);
 extern "C" void tNISList_RemoveFromHead(tNISList* self, int index);
-extern "C" void* tNISList_DoPause(void*, int, int);
+extern "C" void tNISList_DoPause(void*, int, int);
 
 
 /**
@@ -1159,8 +1158,6 @@ int tNISList::GetPlayState()
 }
 #endif
 
-extern "C" void* cCircularBuffer_GetNumEntries(void*);
-
 //100%
 INCLUDE_ASM("scripter/datamanager", tNISList_GetLength__FPv);
 #ifdef SKIP_ASM
@@ -1169,11 +1166,11 @@ INCLUDE_ASM("scripter/datamanager", tNISList_GetLength__FPv);
  *
  * @return the entry count
  */
-void* tNISList_GetLength(void* vvself)
+int tNISList_GetLength(void* vvself)
 {
     tNISList* vself = (tNISList*)vvself;
     tNISList* self = (tNISList*)vself;
-    return cCircularBuffer_GetNumEntries(&self->mList.mBuffer[0]);
+    return self->mList.GetNumEntries();
 }
 #endif
 

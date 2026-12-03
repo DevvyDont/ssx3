@@ -119,7 +119,7 @@ struct cInstanceNode : public cSortObjNode {
     void makeThisDead() __asm__("cInstanceNode_makeThisDead");
     tInstanceRecord* getInstance() __asm__("cInstanceNode_getInstance");
     virtual void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cInstanceNode_writeToReplayFrame");
-    void* runCollideScript(int collideInfo, int intersectInfo, int pBeing)
+    void runCollideScript(int collideInfo, int intersectInfo, int pBeing)
         __asm__("cInstanceNode_runCollideScript__FPviii");
     virtual unsigned int getSectionId() __asm__("cInstanceNode_getSectionId__FPv");
     virtual void update() __asm__("cInstanceNode_update");

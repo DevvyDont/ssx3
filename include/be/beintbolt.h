@@ -68,12 +68,12 @@ struct cBEBoltInterface : public cBEInterface {
     int getBoltsWithFlags(int profileIndex, int characterId, unsigned int mask, tBEProfileBolt* out)
         __asm__("cBEBoltInterface_getBoltsWithFlags");
     int getUsedEquipPoints(int profileIndex, int characterId) __asm__("cBEBoltInterface_getUsedEquipPoints");
-    void buyBolt(int profileIndex, int characterId, int key, int flag) __asm__("cBEBoltInterface_buyBolt");
+    int buyBolt(int profileIndex, int characterId, int key, int flag) __asm__("cBEBoltInterface_buyBolt");
     char* getBigIconFileName(unsigned int x) __asm__("cBEBoltInterface_getBigIconFileName");
     int getVisibleModelFiles(int profile, int ch, char* out) __asm__("cBEBoltInterface_getVisibleModelFiles");
     int getRiderVisibleModelFiles(int rider, char* out) __asm__("cBEBoltInterface_getRiderVisibleModelFiles");
     void* loadBoltDB() __asm__("cBEBoltInterface_loadBoltDB__FPv");
-    void* refreshVisibleBolts() __asm__("cBEBoltInterface_refreshVisibleBolts__FPv");
+    void refreshVisibleBolts() __asm__("cBEBoltInterface_refreshVisibleBolts__FPv");
     bool buildBoltModelFileName(int profileIndex, int characterId, tBEBoltDef* boltDef, char* out)
         __asm__("cBEBoltInterface_buildBoltModelFileName");
     int buildRiderBoltModelFileName(int rider, tBEBoltDef* def, char* out)

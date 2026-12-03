@@ -79,8 +79,8 @@ struct cMultiParticleMan {
 
     // Methods bound to their retail symbols by asm labels.
     void addParticle(int i, void* pdata, int numInst) __asm__("cMultiParticleMan_addParticle");
-    void* addInst(int particleIndex, int instId) __asm__("cMultiParticleMan_addInst__FPvii");
-    void* remInst(int particleIndex, int instId) __asm__("cMultiParticleMan_remInst__FPvii");
+    void addInst(int particleIndex, int instId) __asm__("cMultiParticleMan_addInst__FPvii");
+    void remInst(int particleIndex, int instId) __asm__("cMultiParticleMan_remInst__FPvii");
     void reset() __asm__("cMultiParticleMan_reset");
     void unloadSection(void* sectionId) __asm__("cMultiParticleMan_unloadSection");
     void update() __asm__("cMultiParticleMan_update");

@@ -112,8 +112,6 @@ void cCameraController::snapCurrent()
 }
 #endif
 
-extern "C" void* cCameraAlgoList_removeAll(cCameraAlgoList* list);
-
 //100%
 INCLUDE_ASM("camera/cameracontroller", cCameraController_clearAlgorithms__FPv);
 #ifdef SKIP_ASM
@@ -122,12 +120,10 @@ INCLUDE_ASM("camera/cameracontroller", cCameraController_clearAlgorithms__FPv);
  * Removes every algorithm from the controller's algorithm list, deleting the ones the list owns.
  *
  * Calls cCameraAlgoList_removeAll on the list that AlgorithmList (+0x8) points to.
- *
- * @return no meaningful value (cCameraAlgoList_removeAll returns nothing)
  */
-void* cCameraController::clearAlgorithms()
+void cCameraController::clearAlgorithms()
 {
-    return cCameraAlgoList_removeAll(AlgorithmList);
+    AlgorithmList->removeAll();
 }
 #endif
 
@@ -326,8 +322,6 @@ int cChaseCameraController::shouldDoExtraGroundTest()
 //100%
 INCLUDE_ASM("camera/cameracontroller", cChaseCameraController_createChaseAlgorithmCut);
 #ifdef SKIP_ASM
-extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, cCTAction*, float);
-
 /**
  * Switches the chase camera to an algorithm type with an immediate cut (no blend).
  *
@@ -336,11 +330,10 @@ extern "C" void* cChaseCameraController_createChaseAlgorithmBlend(void*, int, cC
  *
  * @param type    the camera algorithm type (On Tour eCamAlgoType)
  * @param action  the camera-trigger action that asked for the switch, if any (On Tour cCTAction*)
- * @return no meaningful value (cChaseCameraController_createChaseAlgorithmBlend returns nothing)
  */
-void* cChaseCameraController::createChaseAlgorithmCut(int type, cCTAction* action)
+void cChaseCameraController::createChaseAlgorithmCut(int type, cCTAction* action)
 {
-    return cChaseCameraController_createChaseAlgorithmBlend(this, type, action, 1.0f);
+    createChaseAlgorithmBlend(type, action, 1.0f);
 }
 #endif
 

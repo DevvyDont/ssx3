@@ -1184,8 +1184,7 @@ extern int cAvalanche_m_resolved;
 extern int cAvalanche_m_badCookie;
 extern int cAvalanche_m_Load;
 extern char str_sav[];
-// PORT: the read call returns syncblockio's result (bytes read); the ealib unit declares it void.
-extern "C" int FILESYS_readsync_i(int fd, int off, void* data, int size, int prio) __asm__("FILESYS_readsync");
+extern "C" int FILESYS_readsync(int fd, int off, void* data, int size, int prio);
 extern "C" void cAvalanche_end(void);
 extern "C" void cAvalanche_resolveDataPointers(void);
 
@@ -1210,7 +1209,7 @@ extern "C" void cAvalanche_LoadData(void)
             cMemMan_free(cAvalanche_m_filedata);
         }
         int* hdr = (int*)operator_new_tag(8, buf, 0, 0);
-        FILESYS_readsync_i(fd, 0, hdr, 8, 100);
+        FILESYS_readsync(fd, 0, hdr, 8, 100);
         if (hdr[0] != cAvalanche::kFileMagic) {
             if (hdr != 0) {
                 cMemMan_free(hdr);
@@ -1225,7 +1224,7 @@ extern "C" void cAvalanche_LoadData(void)
             void* data = operator_new_tag(size, buf, 0, 0);
             cAvalanche_m_fileDataDeleteable = 1;
             cAvalanche_m_filedata = data;
-            FILESYS_readsync_i(fd, 0, data, size + 8, 100);
+            FILESYS_readsync(fd, 0, data, size + 8, 100);
             FILESYS_closesync(fd, 100);
             cAvalanche_m_badCookie = 0;
         }

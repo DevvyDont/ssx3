@@ -1009,7 +1009,7 @@ void* cReplay::purgeSave()
 }
 #endif
 
-extern "C" void* cReplay_reset(void* self);
+extern "C" void cReplay_reset(void* self);
 
 //100%
 INCLUDE_ASM("replay/replaycache", cReplay_initLoad__FPv);
@@ -1018,12 +1018,10 @@ INCLUDE_ASM("replay/replaycache", cReplay_initLoad__FPv);
  * Prepares the replay system for loading a saved replay: resets it.
  *
  * Tail call to cReplay_reset. cGame_load calls it, then cReplay_purgeLoad.
- *
- * @return cReplay_reset's result as this unit declares it
  */
-void* cReplay::initLoad()
+void cReplay::initLoad()
 {
-    return cReplay_reset(this);
+    cReplay_reset(this);
 }
 #endif
 
@@ -2127,22 +2125,20 @@ void cScriptMemOp::operator delete(void* userBlock)
 }
 #endif
 
-extern "C" void* operator_delete1(void* self);
+extern "C" void operator_delete1(void* self);
 
 //99.29%
 INCLUDE_ASM("replay/replaycache", operator_delete_array__FPv);
 #ifdef SKIP_ASM
-void* operator_delete_array(void* self) __asm__("operator_delete_array__FPv");
+void operator_delete_array(void* self) __asm__("operator_delete_array__FPv");
 /**
  * Frees script heap memory by forwarding to operator_delete1.
  *
  * cScriptPlayerMain_DeInit frees its entity player array (allocated with operator_new_array) through it.
- *
- * @return operator_delete1's (meaningless) result
  */
-void* operator_delete_array(void* self)
+void operator_delete_array(void* self)
 {
-    return operator_delete1(self);
+    operator_delete1(self);
 }
 #endif
 
@@ -2513,7 +2509,6 @@ void cInSeq::Preview(int playerID, cInSeqComm* pPreviewCommInterface)
 //100%
 INCLUDE_ASM("replay/replaycache", cInSeq_Play);
 #ifdef SKIP_ASM
-extern "C" void* cScriptPlayerMain_Play1(void*, int);
 extern "C" void* cInSeq_GetPlayer(cInSeq* self, int a1);
 
 /**
@@ -2521,11 +2516,10 @@ extern "C" void* cInSeq_GetPlayer(cInSeq* self, int a1);
  *
  * @param playerID  the script player
  * @param loopScript  nonzero to loop the script
- * @return cScriptPlayerMain_Play1's result (On Tour's Play returns void)
  */
-void* cInSeq::Play(int playerID, int loopScript)
+void cInSeq::Play(int playerID, int loopScript)
 {
-    return cScriptPlayerMain_Play1(GetPlayer(playerID), loopScript);
+    ((cScriptPlayerMain*)GetPlayer(playerID))->Play1(loopScript);
 }
 #endif
 
@@ -4306,8 +4300,6 @@ void cScriptPlayerMain::SetPlaySpeed(float val)
 }
 #endif
 
-extern "C" void* cScriptPlayerMain_Play1(void*, int);
-
 //100%
 INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Play__FPv);
 #ifdef SKIP_ASM
@@ -4315,12 +4307,10 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_Play__FPv);
  * Starts the script player with its current loop setting: calls cScriptPlayerMain_Play1 with mLoopScript.
  *
  * cScriptPlayerMain_UpdateFrame calls it to restart a looping script.
- *
- * @return cScriptPlayerMain_Play1's (meaningless) result
  */
-void* cScriptPlayerMain::Play()
+void cScriptPlayerMain::Play()
 {
-    return cScriptPlayerMain_Play1(this, mLoopScript);
+    Play1(mLoopScript);
 }
 #endif
 
@@ -4504,7 +4494,7 @@ INCLUDE_ASM("replay/replaycache", cScriptPlayerMain_UpdateFrame);
 #ifdef SKIP_ASM
 extern "C" int cScriptPlayerMain_GetScriptLength(cScriptPlayerMain* self);
 extern "C" void cScriptPlayerMain_Stop(cScriptPlayerMain* p);
-void* cScriptPlayerMain_Play(void* self);
+void cScriptPlayerMain_Play(void* self);
 extern "C" void cScriptPlayerMain_DoUpdateFrame(void* self);
 extern "C" void cScriptPlayerMain_Pause(cScriptPlayerMain* self);
 

@@ -139,7 +139,7 @@ INCLUDE_ASM("seg/seg_CF758", setChallengeStats);
 int cBEEconInterface_getTotalMoneyEarned(void* econ, int a, int b)
     __asm__("cBEEconInterface_getTotalMoneyEarned__FPvii");
 extern "C" const char* getDollarString_price(int price) __asm__("getDollarString");
-extern "C" int sprintf2(void* buf, const char* fmt, ...);
+extern "C" void sprintf2(void* buf, const char* fmt, ...);
 extern "C" int sprintf(char* buf, const char* fmt, ...);
 // PORT: SN soft-float float->double helper called by name
 extern "C" double fptodp(float f);

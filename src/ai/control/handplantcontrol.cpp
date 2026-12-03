@@ -573,20 +573,17 @@ void cHandplantMotion::step()
 }
 #endif
 
-extern "C" void* cRider_updateBoundBox(cRider* rider, int a1);
+extern "C" void cRider_updateBoundBox(cRider* rider, int a1);
 
 //100%
 INCLUDE_ASM("ai/control/handplantcontrol", cHandplantMotion_resolve__FPv);
 #ifdef SKIP_ASM
 /**
  * Resolves the handplant motion: only refreshes the rider's bounds with cRider_updateBoundBox(rider, 0).
- *
- * @return cRider_updateBoundBox()'s result, declared void* here; no meaningful value (On Tour's resolve
- *         returns nothing)
  */
-void* cHandplantMotion::resolve()
+void cHandplantMotion::resolve()
 {
-    return cRider_updateBoundBox(this, 0);
+    cRider_updateBoundBox(this, 0);
 }
 #endif
 

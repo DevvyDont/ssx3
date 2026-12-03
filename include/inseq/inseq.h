@@ -63,7 +63,7 @@ struct cInSeq {
     void RecyclePlayer(int playerID) __asm__("cInSeq_RecyclePlayer");
     void RecycleAll() __asm__("cInSeq_RecycleAll");
     void Preview(int playerID, cInSeqComm* pPreviewCommInterface) __asm__("cInSeq_Preview");
-    void* Play(int playerID, int loopScript) __asm__("cInSeq_Play");
+    void Play(int playerID, int loopScript) __asm__("cInSeq_Play");
     void PlayAll(int loopScript) __asm__("cInSeq_PlayAll");
     void Stop(int playerID) __asm__("cInSeq_Stop");
     void StopAll() __asm__("cInSeq_StopAll");

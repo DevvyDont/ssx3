@@ -119,23 +119,26 @@ extern "C" void cMemMan_internalFree(void* block)
 INCLUDE_ASM("bx/memblockman", cMemMan_internalBlockSize);
 #ifdef SKIP_ASM
 extern "C" int cMemBlockMan_blockSize(void* self);
-void cDynamicMemMan_dlmalloc_usable_size(void* list, void* item) __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
+unsigned int cDynamicMemMan_dlmalloc_usable_size(void* list, void* item)
+    __asm__("cDynamicMemMan_dlmalloc_usable_size__FPvT0");
 extern char TheDynamicMemMan[];
 
 /**
  * Returns the usable size of a block: its pool's block size, or for a heap block its usable size in the dynamic heap.
  *
  * cMemBlockMan_blockSize gives 8 to 512 for an address inside one of the cMemBlockMan pools; otherwise cDynamicMemMan_dlmalloc_usable_size measures
- * the chunk in TheDynamicMemMan. The C declares it void, but the size is left in the return register: blockSize
- * returns it under the cMemMan mutex and cMemMan_internalResizeBlock uses it for the old block.
+ * the chunk in TheDynamicMemMan. blockSize returns it under the cMemMan mutex and cMemMan_internalResizeBlock uses it
+ * for the old block.
  *
- * @return the block size (declared void)
+ * @return the block size
  */
-extern "C" void cMemMan_internalBlockSize(void* self)
+extern "C" unsigned int cMemMan_internalBlockSize(void* self)
 {
-    if (cMemBlockMan_blockSize(self) == 0) {
-        cDynamicMemMan_dlmalloc_usable_size(TheDynamicMemMan, self);
+    unsigned int size = cMemBlockMan_blockSize(self);
+    if (size == 0) {
+        size = cDynamicMemMan_dlmalloc_usable_size(TheDynamicMemMan, self);
     }
+    return size;
 }
 #endif
 
@@ -149,13 +152,11 @@ extern void* cMemMan_m_mutex[16];
 extern char str_resizeBlock[];
 // PORT: operator_new__FUi takes (size, tag, flags, align) here.
 void* operator_new_K2(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
-// PORT: cMemMan_internalBlockSize returns the block size; the unit declares it void.
-extern "C" unsigned int cMemMan_internalBlockSize_K2(void* p) __asm__("cMemMan_internalBlockSize");
 
 static inline unsigned int cMemMan_blockSizeK2(void* p)
 {
     MUTEX_lock(cMemMan_m_mutex);
-    unsigned int n = cMemMan_internalBlockSize_K2(p);
+    unsigned int n = cMemMan_internalBlockSize(p);
     MUTEX_unlock(cMemMan_m_mutex);
     return n;
 }

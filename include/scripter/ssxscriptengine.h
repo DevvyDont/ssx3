@@ -705,7 +705,7 @@ struct cSSXScriptEngine : cBXScriptEngine, cVidEngine, cDataManager {
     int GetNISListScriptIndex(int nisList, int listIndex) __asm__("cSSXScriptEngine_GetNISListScriptIndex");
     int GetNISListState(int i) __asm__("cSSXScriptEngine_GetNISListState");
     int GetNISListPlayState(int i) __asm__("cSSXScriptEngine_GetNISListPlayState");
-    void GetNISListLength(int i) __asm__("cSSXScriptEngine_GetNISListLength");
+    int GetNISListLength(int i) __asm__("cSSXScriptEngine_GetNISListLength");
     void IsNISListNextScriptReady(int nisList) __asm__("cSSXScriptEngine_IsNISListNextScriptReady");
     int IsActiveNISInTransition() __asm__("cSSXScriptEngine_IsActiveNISInTransition");
     int IsActiveNISSkippable() __asm__("cSSXScriptEngine_IsActiveNISSkippable");

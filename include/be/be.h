@@ -45,7 +45,7 @@ struct cBE {
     void writeToReplayFrame(cBxReplayFrame* stream) __asm__("cBE_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* data) __asm__("cBE_readFromReplayFrame");
     void writeToData(char* buf) __asm__("cBE_writeToData");
-    void* readFromData(int data) __asm__("cBE_readFromData__FPvi");
+    void readFromData(int data) __asm__("cBE_readFromData__FPvi");
 };
 
 CHECK_OFFSET(cBE, BoardType, 0x0);

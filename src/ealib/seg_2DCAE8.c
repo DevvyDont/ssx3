@@ -2572,7 +2572,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_readsync);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void FILESYS_read_EC60(void) __asm__("FILESYS_read");
-extern void syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
+extern int syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
 
 /**
  * Reads from a file synchronously.
@@ -2584,9 +2584,10 @@ extern void syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("s
  * @param buffer  the destination buffer
  * @param bytes  the number of bytes
  * @param priority  queue priority
+ * @return the number of bytes transferred (syncblockio)
  */
-void FILESYS_readsync(int filehandle, int offset, int buffer, int bytes, int priority) {
-    syncblockio_EC60(filehandle, offset, buffer, bytes, priority, FILESYS_read_EC60);
+int FILESYS_readsync(int filehandle, int offset, int buffer, int bytes, int priority) {
+    return syncblockio_EC60(filehandle, offset, buffer, bytes, priority, FILESYS_read_EC60);
 }
 #endif
 
@@ -2595,7 +2596,7 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILESYS_writesync);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 extern void FILESYS_write_EC80(void) __asm__("FILESYS_write");
-extern void syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
+extern int syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("syncblockio");
 
 /**
  * Writes to a file synchronously.
@@ -2607,9 +2608,10 @@ extern void syncblockio_EC60(int, int, int, int, int, void (*)(void)) __asm__("s
  * @param buffer  the source buffer
  * @param bytes  the number of bytes
  * @param priority  queue priority
+ * @return the number of bytes transferred (syncblockio)
  */
-void FILESYS_writesync(int filehandle, int offset, int buffer, int bytes, int priority) {
-    syncblockio_EC60(filehandle, offset, buffer, bytes, priority, FILESYS_write_EC80);
+int FILESYS_writesync(int filehandle, int offset, int buffer, int bytes, int priority) {
+    return syncblockio_EC60(filehandle, offset, buffer, bytes, priority, FILESYS_write_EC80);
 }
 #endif
 
@@ -5346,7 +5348,6 @@ INCLUDE_ASM("ealib/seg_2DCAE8", loadfileatatom);
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From candidtheartist's fork (github.com/candidtheartist/ssx3), via its pull request to this repository.
 extern int FILESYS_opensync_1AD0(int, int, int, int *) __asm__("FILESYS_opensync");
-extern int FILESYS_readsync_1AD0(int, int, int, int, int) __asm__("FILESYS_readsync");
 extern void FILESYS_closesync_1AD0(int, int) __asm__("FILESYS_closesync");
 typedef struct { int h; int s; int n; } B_1AD0;
 
@@ -5365,7 +5366,7 @@ int loadfileatatom_impl(int priority, B_1AD0 *loadReq) {
     int n = loadReq->n;
     if (n <= 0) n = 0x7FFFFFFF;
     if (FILESYS_opensync_1AD0(loadReq->h, 1, priority, &file)) {
-        n = FILESYS_readsync_1AD0(file, 0, loadReq->s, n, priority - 1);
+        n = FILESYS_readsync(file, 0, loadReq->s, n, priority - 1);
         FILESYS_closesync_1AD0(file, priority - 1);
         return n;
     }

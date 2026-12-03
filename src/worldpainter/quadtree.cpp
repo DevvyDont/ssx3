@@ -671,22 +671,22 @@ extern "C" unsigned short* strcat1(unsigned short* dst, unsigned short* src)
 //100%
 INCLUDE_ASM("worldpainter/quadtree", sprintf1);
 #ifdef SKIP_ASM
-extern "C" int USTR_vsprintf(unsigned short* dst, const unsigned short* fmt, va_list ap);
+extern "C" void USTR_vsprintf(unsigned short* dst, const unsigned short* fmt, va_list ap);
 
 /**
  * Formats a 16-bit-character string, like sprintf(), through USTR_vsprintf().
  *
+ * Retail leaves USTR_vsprintf's dst+1 in $v0; no caller reads it.
+ *
  * @param dst  destination buffer of 16-bit characters
  * @param fmt  16-bit format string, followed by its arguments
- * @return the value USTR_vsprintf() returns
  */
-extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...)
+extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...)
 {
     va_list ap;
     va_start(ap, fmt);
-    int written = USTR_vsprintf(dst, fmt, ap);
+    USTR_vsprintf(dst, fmt, ap);
     va_end(ap);
-    return written;
 }
 #endif
 
@@ -701,11 +701,12 @@ extern "C" int strlen(const char* s);
  * Copies @p fmt character by character into a 1024-entry wide buffer, then formats it into @p dst with the variable
  * arguments through USTR_vsprintf.
  *
+ * Retail leaves USTR_vsprintf's dst+1 in $v0; no caller reads it.
+ *
  * @param dst  the wide string to write (On Tour s)
  * @param fmt  printf-style format, 8-bit characters
- * @return USTR_vsprintf's result
  */
-extern "C" int usprintf(unsigned short* dst, const char* fmt, ...)
+extern "C" void usprintf(unsigned short* dst, const char* fmt, ...)
 {
     va_list ap;
     unsigned short buf[0x400];
@@ -719,9 +720,8 @@ extern "C" int usprintf(unsigned short* dst, const char* fmt, ...)
     }
     *bufPos = 0;
     va_start(ap, fmt);
-    int written = USTR_vsprintf(dst, buf, ap);
+    USTR_vsprintf(dst, buf, ap);
     va_end(ap);
-    return written;
 }
 #endif
 
@@ -735,11 +735,12 @@ extern "C" int strlen(const char* s);
  *
  * Widens @p fmt into a 1024-character buffer, then formats the variable arguments with USTR_vsprintf().
  *
+ * Retail leaves USTR_vsprintf's dst+1 in $v0; no caller reads it.
+ *
  * @param dst  the 16-bit destination string
  * @param fmt  the 8-bit format string
- * @return USTR_vsprintf()'s result
  */
-extern "C" int sprintf2(unsigned short* dst, const char* fmt, ...)
+extern "C" void sprintf2(unsigned short* dst, const char* fmt, ...)
 {
     va_list ap;
     unsigned short buf[0x400];
@@ -753,9 +754,8 @@ extern "C" int sprintf2(unsigned short* dst, const char* fmt, ...)
     }
     *bufPos = 0;
     va_start(ap, fmt);
-    int written = USTR_vsprintf(dst, buf, ap);
+    USTR_vsprintf(dst, buf, ap);
     va_end(ap);
-    return written;
 }
 #endif
 
@@ -2725,7 +2725,7 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetStatus);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
-extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
+extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 extern char str_sp_d[];
 extern char str_kT_MEMFreePS2[];
 
@@ -3461,7 +3461,7 @@ INCLUDE_ASM("worldpainter/quadtree", cPS2MemCard_GetDeviceName);
 #ifdef SKIP_ASM
 int GetHashValue32(const char*) __asm__("GetHashValue32__FPc");
 extern "C" unsigned short* strcpy3(unsigned short* dst, char* src);
-extern "C" int sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
+extern "C" void sprintf1(unsigned short* dst, const unsigned short* fmt, ...);
 // PORT: void view of sprintf1 (defined returning int); this caller treats it as void.
 extern "C" void sprintf1_v(unsigned short* dst, const unsigned short* fmt, ...) __asm__("sprintf1");
 extern char str_pct_d_i[];

@@ -827,11 +827,11 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void updateSplit2() __asm__("cRider_updateSplit2");
     void updateSplit3() __asm__("cRider_updateSplit3");
     void updateSplit4() __asm__("cRider_updateSplit4");
-    void* updateSplit5() __asm__("cRider_updateSplit5__FPv");
+    void updateSplit5() __asm__("cRider_updateSplit5__FPv");
     void updateSplit6() __asm__("cRider_updateSplit6");
     void updateSplit7() __asm__("cRider_updateSplit7");
     void updateSplit8() __asm__("cRider_updateSplit8");
-    void* updateSplit9() __asm__("cRider_updateSplit9__FPv");
+    void updateSplit9() __asm__("cRider_updateSplit9__FPv");
     void updateSplit10() __asm__("cRider_updateSplit10");
     void updateSplit11() __asm__("cRider_updateSplit11");
     void updateSplit12() __asm__("cRider_updateSplit12");
@@ -925,7 +925,7 @@ struct cRider : public cRiderState, public cBeing, public cScriptObjRider {
     void updateLookAnims() __asm__("cRider_updateLookAnims");
     void updateHandlerFX() __asm__("cRider_updateHandlerFX");
     void updateLOD() __asm__("cRider_updateLOD");
-    void* renderAttachedEmitterFX() __asm__("cRider_renderAttachedEmitterFX__FPv");
+    void renderAttachedEmitterFX() __asm__("cRider_renderAttachedEmitterFX__FPv");
     t4Vector GetNISEndPosition() __asm__("cRider_GetNISEndPosition");
 };
 

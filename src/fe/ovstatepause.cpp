@@ -1148,7 +1148,7 @@ extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
 extern "C" char* formatMinutesSeconds(void* p);
 extern "C" unsigned short* strcpy3_BD20(unsigned short* dst, char* src) __asm__("strcpy3");
 extern "C" int sprintf(char* buf, const char* fmt, ...);
-extern "C" int sprintf2(unsigned short* buf, unsigned short* fmt, ...);
+extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, unsigned short* s);
 void cUIText_setUnicodeStringByID(cUIText* text, int id) __asm__("cUIText_setUnicodeStringByID__FP7cUITexti");
 void cUIText_setAsciiString(cUIText* text, const char* s) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
@@ -1409,7 +1409,7 @@ extern char str_pct_d_j[];
 extern "C" void cOVTemplate_Simple_onCreateScreen(void* self);
 extern "C" char* cBENewRaceInterface_getLocationName1(void* iface);
 extern "C" unsigned short* strcpy3_BD20(unsigned short* dst, char* src) __asm__("strcpy3");
-extern "C" int sprintf2(unsigned short* buf, unsigned short* fmt, ...);
+extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 extern "C" int cGameModeMan_getHeatScore(void* stats, int id, int kind);
 extern "C" char* cBECharacterInterface_getShortNameByCharacter(void* iface, int id, int a2);
@@ -1751,7 +1751,7 @@ extern "C" char* cBECharacterInterface_getShortName(void* iface, int id);
 extern "C" void* cBEScoreInterface_getCurrentHighScore(void* iface, int idx);
 extern "C" char* formatMinutesSeconds(void* p);
 extern "C" void strcpy3(unsigned short* dst, char* src);
-extern "C" int sprintf2(unsigned short* buf, unsigned short* fmt, ...);
+extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, unsigned short* s);
 extern "C" char* strcpy(char* dst, const char* src);
@@ -2521,7 +2521,7 @@ extern int cPauseState_Flags;
 extern int cPauseState_Stack[];
 extern int cPauseState_FlagsTable[];
 void cReplay_purgeSave(void* self) __asm__("cReplay_purgeSave__FPv");
-extern "C" void* cFEMemCard_onDestroyScreen(void* self);
+extern "C" void cFEMemCard_onDestroyScreen(void* self);
 extern "C" void cReplay_startReplay(void* self, void* a1, int a2, int a3);
 
 /**
@@ -2990,19 +2990,17 @@ void cOVState_SAVEOPTIONS::onCreateScreen()
 }
 #endif
 
-extern "C" void* cFEMemCard_onDestroyScreen(void* self);
+extern "C" void cFEMemCard_onDestroyScreen(void* self);
 
 //100%
 INCLUDE_ASM("fe/ovstatepause", cOVState_SAVEOPTIONS_onDestroyScreen__FPv);
 #ifdef SKIP_ASM
 /**
  * Tears down the save-records overlay: runs cFEMemCard_onDestroyScreen.
- *
- * @return what cFEMemCard_onDestroyScreen returns (declared void* here)
  */
-void* cOVState::SAVEOPTIONS_onDestroyScreen()
+void cOVState::SAVEOPTIONS_onDestroyScreen()
 {
-    return cFEMemCard_onDestroyScreen(this);
+    cFEMemCard_onDestroyScreen(this);
 }
 #endif
 
@@ -3536,9 +3534,7 @@ extern "C" char* cBECharacterInterface_getShortName(void* iface, int id);
 extern "C" unsigned short* getPeakChallengeEventName(int id);
 extern "C" void strcpy1(unsigned short* dst, unsigned short* src);
 extern "C" void strcpy3(unsigned short* dst, char* src);
-extern "C" int sprintf2(unsigned short* buf, unsigned short* fmt, ...);
-// Called for its side effect here; the unit declares it int-returning.
-void sprintf2_void(unsigned short* buf, unsigned short* fmt, ...) __asm__("sprintf2");
+extern "C" void sprintf2(unsigned short* buf, unsigned short* fmt, ...);
 extern "C" void sprintf1(unsigned short* dst, unsigned short* fmt, ...);
 extern "C" void cUIText_setUnicodeString(void* obj, unsigned short* s);
 extern char str_pct_S_Jam[];
@@ -3624,7 +3620,7 @@ bool cOVState_REWARDS::onGainTransition(int)
                 result);
         int id = cBENewPlayerInterface_getHumanRider(player, 0);
         void* obj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_1text));
-        sprintf2_void(name, str_pct_S_b, cBECharacterInterface_getShortName(board, id));
+        sprintf2(name, str_pct_S_b, cBECharacterInterface_getShortName(board, id));
         unsigned short* text = lookupString_1FFF78(str_kT_OVRCMNCongratUser);
         sprintf1(reward, text, name);
         cUIText_setUnicodeString(obj, reward);

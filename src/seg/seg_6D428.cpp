@@ -12,22 +12,26 @@ extern "C" int readAction_C428(int, void*, int) __asm__("readAction");
  * Reads one camera trigger from a trigger-list buffer.
  *
  * Reads two uints into the trigger's first two words, then its volume (offset 8) with readVolume() and, while
- * each step returns 0, two actions (offsets 0xC and 0x10) with readAction(). Declared void, but the first
- * nonzero step result (4 or 5 or 6) or the last readAction() result is left as the return value, and the caller
- * cCameraTriggerList_loadFromBuffer() treats it as an error code.
+ * each step returns 0, two actions (offsets 0xC and 0x10) with readAction(). The caller
+ * cCameraTriggerList_loadFromBuffer() treats the result as an error code.
  *
  * @param cursor  pointer to the buffer's read cursor
  * @param trigger  pointer to the trigger being filled
  * @param cookie  the trigger list's format version (7), passed to each step
+ * @return 0, or the first nonzero step result (4, 5 or 6)
  */
-extern "C" void readTrigger(int cursor, char **trigger, int cookie) {
+extern "C" int readTrigger(int cursor, char **trigger, int cookie) {
+    int status;
     get_uint(cursor, *trigger);
     get_uint(cursor, *trigger + 4);
-    if (readVolume_C428(cursor, *trigger + 8, cookie) == 0) {
-        if (readAction_C428(cursor, *trigger + 0xC, cookie) == 0) {
-            readAction_C428(cursor, *trigger + 0x10, cookie);
+    status = readVolume_C428(cursor, *trigger + 8, cookie);
+    if (status == 0) {
+        status = readAction_C428(cursor, *trigger + 0xC, cookie);
+        if (status == 0) {
+            status = readAction_C428(cursor, *trigger + 0x10, cookie);
         }
     }
+    return status;
 }
 #endif
 

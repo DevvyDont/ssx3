@@ -267,7 +267,7 @@ struct cCamera : public cSimpleCamera {
         CAMERA_CONTROLLER_SCRIPT = 3, NUM_CAMERA_CONTROLLERS = 4
     };
     void setCurrentController(int mode) __asm__("cCamera_setCurrentController");
-    void* snapResultAlgorithm() __asm__("cCamera_snapResultAlgorithm__FPv");
+    void snapResultAlgorithm() __asm__("cCamera_snapResultAlgorithm__FPv");
     void shakeCamera(int type, float amount, float dist) __asm__("cCamera_shakeCamera");
     void applyCameraShake() __asm__("cCamera_applyCameraShake");
     void updateStreamFocus() __asm__("cCamera_updateStreamFocus");

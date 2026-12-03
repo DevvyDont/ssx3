@@ -191,7 +191,7 @@ struct cTextureMan {
     void rearrangeMipLevels(tTexInfo* tex) __asm__("cTextureMan_rearrangeMipLevels");
     void init() __asm__("cTextureMan_init");
     void freeAllHeapBlocks() __asm__("cTextureMan_freeAllHeapBlocks");
-    void* initTempHeap(int start, int size) __asm__("cTextureMan_initTempHeap__FPvii");
+    void initTempHeap(int start, int size) __asm__("cTextureMan_initTempHeap__FPvii");
     void purgeAll() __asm__("cTextureMan_purgeAll");
     int allocLockedPages(int size) __asm__("cTextureMan_allocLockedPages");
     void unlockTexture(int i) __asm__("cTextureMan_unlockTexture");

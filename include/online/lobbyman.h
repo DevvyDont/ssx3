@@ -336,7 +336,7 @@ struct LobbyMan {
     void requestLostPassword(const char* value) __asm__("LobbyMan_requestLostPassword");
     void authenticate() __asm__("LobbyMan_authenticate");
     void cancelAuthentication() __asm__("LobbyMan_cancelAuthentication");
-    void* selectPersonaAt(int personaIndex) __asm__("LobbyMan_selectPersonaAt__FPvi");
+    void selectPersonaAt(int personaIndex) __asm__("LobbyMan_selectPersonaAt__FPvi");
     void selectPersona(const char* name) __asm__("LobbyMan_selectPersona");
     void requestStats() __asm__("LobbyMan_requestStats");
     void handleStatsReply(LobbyApiMsgT* msg) __asm__("LobbyMan_handleStatsReply");

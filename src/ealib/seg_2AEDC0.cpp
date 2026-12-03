@@ -371,7 +371,7 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_GetFirstFrame);
 // The decoder's get-data function (an RCMP_GetDataFn), under its retail (void*, void*) symbol.
 void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP_CHUNK** out)
     __asm__("RCMP_avGetDataCallback__FPvT0");
-void* RCMP_avReleaseDataCallback(void* self, void* a1, int a2);
+void RCMP_avReleaseDataCallback(void* self, void* a1, int a2);
 extern "C" RCMP_AV_AUDIO* RCMP_AV_AUDIO_AV_AUDIO(RCMP_AV_AUDIO* self, int a1, int a2);
 extern "C" int RCMP_AV_AUDIO_StartSound(RCMP_AV_AUDIO* self);
 extern "C" void STREAM_setpriority(int h, int a, int b);
@@ -724,7 +724,7 @@ extern "C" void SYNCTASK_run(int a);
 extern "C" bool RCMP_isMpegChunkTag(int v);
 void* RCMP_CHUNK_CHUNK(void* self);
 extern "C" PS2_SONY_CODEC_INTERNAL* RCMP_createSonyCodec();
-extern "C" void* STREAM_release(int handle, void* chunk);
+extern "C" void STREAM_release(int handle, void* chunk);
 extern "C" int STREAM_isendofstream(int handle);
 
 static inline unsigned int le32_AEAD0(unsigned char* p)
@@ -825,7 +825,7 @@ void RCMP_avGetDataCallback(RCMP_DECODER* decoder, RCMP_STREAMER* streamer, RCMP
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_AV_PLAYER_releaseVideoChunk);
 #ifdef SKIP_ASM
-extern "C" void* STREAM_release(int handle, void* chunk);
+extern "C" void STREAM_release(int handle, void* chunk);
 
 /**
  * Releases a video chunk: returns its block to the stream and frees the CHUNK.
@@ -834,19 +834,17 @@ extern "C" void* STREAM_release(int handle, void* chunk);
  * with the RCMP free function (RCMP_rcmp_sys.FreeMemFunc). Likely bug: it reads the CHUNK before checking it for null.
  *
  * @param chunk  the CHUNK
- * @return the free function's result
  */
-void* RCMP_AV_PLAYER::releaseVideoChunk(RCMP_CHUNK* chunk)
+void RCMP_AV_PLAYER::releaseVideoChunk(RCMP_CHUNK* chunk)
 {
-    void* lastResult = STREAM_release(mVideoStream, chunk->m_UserChunkData);
+    STREAM_release(mVideoStream, chunk->m_UserChunkData);
     if (chunk != 0) {
-        lastResult = RCMP_rcmp_sys.FreeMemFunc(chunk);
+        RCMP_rcmp_sys.FreeMemFunc(chunk);
     }
-    return lastResult;
 }
 #endif
 
-extern "C" void* RCMP_AV_PLAYER_releaseVideoChunk(RCMP_AV_PLAYER*, RCMP_CHUNK*);
+extern "C" void RCMP_AV_PLAYER_releaseVideoChunk(RCMP_AV_PLAYER*, RCMP_CHUNK*);
 
 //99.38%
 INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avReleaseDataCallback__FPvT0i);
@@ -858,13 +856,12 @@ INCLUDE_ASM("ealib/seg_2AEDC0", RCMP_avReleaseDataCallback__FPvT0i);
  *
  * @param context  the streamer: address of the player pointer
  * @param chunk  the CHUNK to release
- * @return RCMP_AV_PLAYER_releaseVideoChunk's result
  */
-void* RCMP_avReleaseDataCallback(void* self, void* context, int chunk)
+void RCMP_avReleaseDataCallback(void* self, void* context, int chunk)
 {
     // ORIGINAL-PTR: the retail symbol RCMP_avReleaseDataCallback__FPvT0i mangles the chunk parameter as int, so the original
     // converted it back to the CHUNK pointer too
-    return ((RCMP_AV_PLAYER*)((RCMP_STREAMER*)context)->m_Streamer)->releaseVideoChunk((RCMP_CHUNK*)chunk);
+    ((RCMP_AV_PLAYER*)((RCMP_STREAMER*)context)->m_Streamer)->releaseVideoChunk((RCMP_CHUNK*)chunk);
 }
 #endif
 
@@ -3633,39 +3630,36 @@ struct SHAPE_bpctobpp_sKey {
 };
 
 extern "C" char SHAPE_type(int key);
-extern "C" void SHAPE_depth(SHAPE_bpctobpp_sKey* k);
+extern "C" unsigned char SHAPE_depth(SHAPE_bpctobpp_sKey* k);
 
 /**
  * Converts a bits-per-component format code to its bits per pixel.
  *
  * Maps @p key to a shape type with SHAPE_type() (codes such as 4, 8, 15, 16, 555, 1555, 32 and 8888, decimal)
- * and looks the type up with SHAPE_depth(). A @p key of 0 is treated as 32. Declared void here, but
- * SHAPE_depth()'s result is still in the return register when it returns.
+ * and looks the type up with SHAPE_depth(). A @p key of 0 is treated as 32.
  *
  * @param key  format code, or 0 for 32
+ * @return the bits per pixel (SHAPE_depth)
  */
-extern "C" void SHAPE_bpctobpp(int key)
+extern "C" int SHAPE_bpctobpp(int key)
 {
     SHAPE_bpctobpp_sKey k;
     if (key == 0) {
         key = 0x20;
     }
     k.c = SHAPE_type(key);
-    SHAPE_depth(&k);
+    return SHAPE_depth(&k);
 }
 #endif
 
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_imagesize);
 #ifdef SKIP_ASM
-// PORT: the unit declares SHAPE_bpctobpp `void`, but it returns SHAPE_depth's result
-// (the format's bits per pixel); bound via asm label.
-extern "C" int SHAPE_bpctobpp_bits(int fmt) __asm__("SHAPE_bpctobpp");
 
 /**
  * Computes the bytes needed for a texture's pixels, including its mipmap levels.
  *
- * The bits per pixel come from SHAPE_bpctobpp_bits(fmt) (16 when it returns 15). Each level halves the size
+ * The bits per pixel come from SHAPE_bpctobpp(fmt) (16 when it returns 15). Each level halves the size
  * (down to 1x1, where it stops), rows round up to whole bytes, and each level after the first starts 16-byte
  * aligned.
  *
@@ -3678,7 +3672,7 @@ extern "C" int SHAPE_bpctobpp_bits(int fmt) __asm__("SHAPE_bpctobpp");
 extern "C" int SHAPE_imagesize(int w, int height, int fmt, int maxLevel)
 {
     int total = 0;
-    int bppBits = SHAPE_bpctobpp_bits(fmt);
+    int bppBits = SHAPE_bpctobpp(fmt);
     int bpp = 0x10;
     if (bppBits != 0xF) bpp = bppBits;
     if (w < 1 || w > 0x10000 || height < 1) return 0;
@@ -3724,8 +3718,6 @@ extern "C" int GetNumberOfColours(int bpp)
 //100%
 INCLUDE_ASM("ealib/seg_2AEDC0", SHAPE_createsize);
 #ifdef SKIP_ASM
-// PORT: the unit declares SHAPE_bpctobpp `void`, but it returns the format's bits per pixel.
-extern "C" int SHAPE_bpctobpp_bits(int fmt) __asm__("SHAPE_bpctobpp");
 extern "C" int SHAPE_imagesize(int w, int h, int fmt, int maxLevel);
 
 /**
@@ -3746,7 +3738,7 @@ extern "C" int SHAPE_imagesize(int w, int h, int fmt, int maxLevel);
  */
 extern "C" int SHAPE_createsize(int w, int height, int fmt, int clut, int maxLevel, int extra1, int extra2)
 {
-    int bppBits = SHAPE_bpctobpp_bits(fmt);
+    int bppBits = SHAPE_bpctobpp(fmt);
     int size = SHAPE_imagesize(w, height, fmt, maxLevel);
     size += 0x10;
     if (bppBits < 9 && clut != 0) {

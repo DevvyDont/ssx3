@@ -137,7 +137,7 @@ extern "C" void cTextureMan_PurgeBindTexIDs(void)
 }
 #endif
 
-extern "C" void* vramHeap_init(void*, int, int, void*);
+extern "C" void vramHeap_init(void*, int, int, void*);
 
 //100%
 INCLUDE_ASM("render/ps2graphicsman", cTextureMan_initTempHeap__FPvii);
@@ -152,11 +152,10 @@ INCLUDE_ASM("render/ps2graphicsman", cTextureMan_initTempHeap__FPvii);
  *
  * @param start  the first address of the heap, in 32-bit words
  * @param size  the heap size, in 32-bit words
- * @return nothing meaningful: vramHeap_init returns nothing, though the definition is declared void*
  */
-void* cTextureMan::initTempHeap(int start, int size)
+void cTextureMan::initTempHeap(int start, int size)
 {
-    return vramHeap_init(mTempHeap, start, size, &m_pTexInfo[0]);
+    vramHeap_init(mTempHeap, start, size, &m_pTexInfo[0]);
 }
 #endif
 

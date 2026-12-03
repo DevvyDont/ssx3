@@ -120,7 +120,7 @@ struct cCameraTriggerMan {
     void loadTriggersIfNotStreaming() __asm__("cCameraTriggerMan_loadTriggersIfNotStreaming__FPv");
     void unresolve() __asm__("cCameraTriggerMan_unresolve__FPv");
     void setInGameTriggers() __asm__("cCameraTriggerMan_setInGameTriggers__FPv");
-    void* setReplayTriggers() __asm__("cCameraTriggerMan_setReplayTriggers__FPv");
+    void setReplayTriggers() __asm__("cCameraTriggerMan_setReplayTriggers__FPv");
     void checkCollisions(cRider* rider) __asm__("cCameraTriggerMan_checkCollisions");
     void resolve(void* rid, void* stream) __asm__("cCameraTriggerMan_resolve");
 

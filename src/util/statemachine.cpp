@@ -5,7 +5,7 @@
 //100%
 INCLUDE_ASM("util/statemachine", cConsoleConfig_setTimeString);
 #ifdef SKIP_ASM
-extern "C" int sprintf2(char* buf, const char* fmt, ...);
+extern "C" void sprintf2(char* buf, const char* fmt, ...);
 extern "C" void strncpy1(char* dst, const char* src, int size);
 extern char str_pct_02d_pct_02d_pct_02d_c[];
 extern char str_pct_02d_pct_02d_pct_02d_AM[];

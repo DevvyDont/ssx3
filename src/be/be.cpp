@@ -246,7 +246,7 @@ void cBE::writeToData(char* buf)
 }
 #endif
 
-extern "C" void* cBELibrary_readFromData(int);
+extern "C" void cBELibrary_readFromData(int);
 
 //100%
 INCLUDE_ASM("be/be", cBE_readFromData__FPvi);
@@ -257,11 +257,10 @@ INCLUDE_ASM("be/be", cBE_readFromData__FPvi);
  * Tail-calls cBELibrary_readFromData (On Tour cBELibrary::readFromData) with @p data.
  *
  * @param data  the save buffer (On Tour data)
- * @return cBELibrary_readFromData's result (On Tour returns nothing)
  */
-void* cBE::readFromData(int data)
+void cBE::readFromData(int data)
 {
-    return cBELibrary_readFromData(data);
+    cBELibrary_readFromData(data);
 }
 #endif
 

@@ -1062,12 +1062,10 @@ INCLUDE_ASM("object/debouncenode", tCrowdBlock3d_destroy__FPv);
 #ifdef SKIP_ASM
 /**
  * Destroys one crowd block by freeing its animation data (tCrowdBlock3d_freeAnimation).
- *
- * @return nothing meaningful: it forwards tCrowdBlock3d_freeAnimation, which returns no value
  */
-void* tCrowdBlock3d::destroy()
+void tCrowdBlock3d::destroy()
 {
-    return tCrowdBlock3d_freeAnimation(this);
+    tCrowdBlock3d_freeAnimation(this);
 }
 #endif
 

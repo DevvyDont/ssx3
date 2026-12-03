@@ -1076,7 +1076,7 @@ extern int SignalSema(int);
 extern int NetLib_completeReplies(void);
 extern int GetThreadId(void);
 extern void func_0041605C(char *, char *, int);
-extern int SyncDCache(int, int);
+extern void SyncDCache(int, int);
 extern int sceSifSetDma(sceSifDmaData *, int);
 extern int NetTick(void);
 extern void sceSifSendCmd(int, void *, int, int, int, int);
@@ -1452,15 +1452,14 @@ int NetTick(void) {
 INCLUDE_ASM("seg/seg_2F41F8", NetLib_writeBackRange);
 #ifdef SKIP_ASM
 // From peak3project's fork (github.com/peak3project/ssx3).
-extern int SyncDCache(int, int);
+extern void SyncDCache(int, int);
 /**
  * Writes a memory range back from the data cache (SyncDCache over @p start .. @p start + @p size).
  *
  * @param start  first address
  * @param size  byte count
- * @return SyncDCache's result
  */
-int NetLib_writeBackRange(int start, int size) { return SyncDCache(start, start + size); }
+void NetLib_writeBackRange(int start, int size) { SyncDCache(start, start + size); }
 #endif
 
 //100%
@@ -1815,7 +1814,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_create);
 extern char NetSession_createService[];
 extern void *RpcAlloc(int);
 extern void *f6210h(void *, int, int) __asm__("memset");
-extern int f5478_SyncDCache(void *, void *) __asm__("SyncDCache");
+extern void f5478_SyncDCache(void *, void *) __asm__("SyncDCache");
 extern void FlushCache(int);
 extern void RpcFree(void *);
 extern int NetLib_resolveService(char *, int, int);
@@ -1884,7 +1883,7 @@ INCLUDE_ASM("seg/seg_2F41F8", NetSession_connect);
 extern char NetSession_connectService[];
 extern int NetLib_resolveService(char *, int, int);
 extern int f5638_4C68(char *, int, int, int, struct sSessAddr *, int, int, int, int, int) __asm__("NetLib_callService");
-extern int f5638_SyncDCache(void *, void *) __asm__("SyncDCache");
+extern void f5638_SyncDCache(void *, void *) __asm__("SyncDCache");
 /* the address block's peer as a BSD sockaddr_in; sin_zero (8 bytes) is cleared as two words */
 typedef struct { unsigned short family; unsigned short port; int addr; int sin_zero0; int sin_zero1; } SA5638;
 /**

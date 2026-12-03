@@ -7521,19 +7521,17 @@ void cOVState_ViewPopup::onCreateScreen()
 }
 #endif
 
-extern "C" void* cUIState_onUpdate(void* self);
+extern "C" void cUIState_onUpdate(void* self);
 
 //100%
 INCLUDE_ASM("fe/fepopupmisc", cOVState_ViewPopup_onUpdate__FPv);
 #ifdef SKIP_ASM
 /**
  * Runs one frame of the message view popup: only the cUIState update (cUIState_onUpdate).
- *
- * @return cUIState_onUpdate()'s result (not meaningful; declared void* by the unit)
  */
-void* cOVState::ViewPopup_onUpdate()
+void cOVState::ViewPopup_onUpdate()
 {
-    return cUIState_onUpdate(this);
+    cUIState_onUpdate(this);
 }
 #endif
 

@@ -89,7 +89,7 @@ struct cGameModeMan {
     void restartHeat() __asm__("cGameModeMan_restartHeat");
     int restorePreviousHeat() __asm__("cGameModeMan_restorePreviousHeat__FPv");
     void raceFinish(int idx, int pRiderStats) __asm__("cGameModeMan_raceFinish");
-    void riderCheckpointHit(int iRider, int iSecsAdded) __asm__("cGameModeMan_riderCheckpointHit");
+    bool riderCheckpointHit(int iRider, int iSecsAdded) __asm__("cGameModeMan_riderCheckpointHit");
     void riderGateHit(int iRider, int iGateID) __asm__("cGameModeMan_riderGateHit");
     unsigned int getHeatScore(int iRider, int iHeat) __asm__("cGameModeMan_getHeatScore");
     void writeToReplayFrame(cBxReplayFrame* data) __asm__("cGameModeMan_writeToReplayFrame");

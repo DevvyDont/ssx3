@@ -361,7 +361,7 @@ struct cMCOverlayManager {
     void getFileName(int mode, void* buf) __asm__("cMCOverlayManager_getFileName");
     void getDeviceNumberString(void* dst, int n) __asm__("cMCOverlayManager_getDeviceNumberString");
     void GetMessage(void* out) __asm__("cMCOverlayManager_GetMessage");
-    void* GatherDeviceInfo() __asm__("cMCOverlayManager_GatherDeviceInfo__FPv");
+    void GatherDeviceInfo() __asm__("cMCOverlayManager_GatherDeviceInfo__FPv");
     void InitiateFileCheck() __asm__("cMCOverlayManager_InitiateFileCheck");
     void RecheckCard() __asm__("cMCOverlayManager_RecheckCard");
     void CallbackMemcard() __asm__("cMCOverlayManager_CallbackMemcard__FPv");

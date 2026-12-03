@@ -2011,7 +2011,7 @@ cMagnetModifier::cMagnetModifier(cBxReplayFrame* stream)
 INCLUDE_ASM("object/movenode", cMagnetModifier_update);
 #ifdef SKIP_ASM
 extern "C" float cObjectInterface_getUpdateTime();
-extern "C" void* cObjectInterface_getPosition(int id);
+extern "C" t4Vector* cObjectInterface_getPosition(int id);
 
 
 struct sMnMover_3573F8 {
@@ -2038,7 +2038,7 @@ void cMagnetModifier::update()
         return;
     }
     Time += cObjectInterface_getUpdateTime();
-    t4Vector delta = Vec4SubNoClobber(*(t4Vector*)cObjectInterface_getPosition(Being), *(&Offset));
+    t4Vector delta = Vec4SubNoClobber(*cObjectInterface_getPosition(Being), *(&Offset));
     float len = Vec4Length(delta);
     if (len < 50.0f) {
         AllowCollide = true;
@@ -2343,7 +2343,7 @@ void cMultiParticleMan::addParticle(int i, void* pdata, int numInst)
 }
 #endif
 
-extern "C" void* cMultiParticle_addInst(cMultiParticle* particle, int instId);
+extern "C" void cMultiParticle_addInst(cMultiParticle* particle, int instId);
 
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_addInst__FPvii);
@@ -2353,15 +2353,14 @@ INCLUDE_ASM("object/movenode", cMultiParticleMan_addInst__FPvii);
  *
  * @param particleIndex  system index (0-3)
  * @param instId  instance id to add
- * @return whatever cMultiParticle_addInst leaves (callers ignore it)
  */
-void* cMultiParticleMan::addInst(int particleIndex, int instId)
+void cMultiParticleMan::addInst(int particleIndex, int instId)
 {
-    return cMultiParticle_addInst(Particles[particleIndex], instId);
+    cMultiParticle_addInst(Particles[particleIndex], instId);
 }
 #endif
 
-extern "C" void* cMultiParticle_remInst(cMultiParticle* particle, int instId);
+extern "C" void cMultiParticle_remInst(cMultiParticle* particle, int instId);
 
 //100%
 INCLUDE_ASM("object/movenode", cMultiParticleMan_remInst__FPvii);
@@ -2372,11 +2371,10 @@ INCLUDE_ASM("object/movenode", cMultiParticleMan_remInst__FPvii);
  *
  * @param particleIndex  system index (0-3)
  * @param instId  instance id to remove
- * @return whatever cMultiParticle_remInst leaves (callers ignore it)
  */
-void* cMultiParticleMan::remInst(int particleIndex, int instId)
+void cMultiParticleMan::remInst(int particleIndex, int instId)
 {
-    return cMultiParticle_remInst(Particles[particleIndex], instId);
+    cMultiParticle_remInst(Particles[particleIndex], instId);
 }
 #endif
 

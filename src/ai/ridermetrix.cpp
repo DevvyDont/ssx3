@@ -1415,7 +1415,7 @@ INCLUDE_ASM("ai/ridermetrix", cRiderMetrix_evCheckpoint);
 #ifdef SKIP_ASM
 extern "C" cSSXAudio* cAudioInterface_bxAudio();
 extern "C" void cRiderMetrix_addHUDfx1(void* self, int type, int value, int arg, float duration);
-extern "C" int cGameModeMan_riderCheckpointHit(void* mgr, int id, int a2);
+extern "C" bool cGameModeMan_riderCheckpointHit(void* mgr, int id, int a2);
 extern "C" void cSSXAudio_SpeakArcadeCheckpoint(void* snd, void* rider, int a2);
 
 

@@ -953,8 +953,9 @@ struct sBezVec4_CA08 {
  * cPS2BezierMan_emitMixedPatch read it through an int-returning alias and pass it to cPS2BezierMan_addProjectorPasses.
  *
  * @param obj  the patch record (a scratchpad copy)
+ * @return cPS2GraphicsMan_CheckProjectiveTexturesHits's result for the patch's bounding box
  */
-void cPS2BezierMan::testProjectiveTextureHits(void* obj)
+unsigned int cPS2BezierMan::testProjectiveTextureHits(void* obj)
 {
     tPatchRecord* objData = (tPatchRecord*)obj;
     sBezVec4_CA08 boxMin;
@@ -967,7 +968,7 @@ void cPS2BezierMan::testProjectiveTextureHits(void* obj)
     boxMax.y = objData->m_fvMax.m[1];
     boxMax.z = objData->m_fvMax.m[2];
     boxMax.w = 1.0f;
-    cPS2GraphicsMan_CheckProjectiveTexturesHits(cGraphicsMan_TheGraphicsMan_bezierman, &boxMin, &boxMax);
+    return cPS2GraphicsMan_CheckProjectiveTexturesHits(cGraphicsMan_TheGraphicsMan_bezierman, &boxMin, &boxMax);
 }
 #endif
 
@@ -997,7 +998,6 @@ extern sGfx_CA70* cGraphicsMan_TheGraphicsMan_CA70 __asm__("cGraphicsMan_TheGrap
 extern int cRenderToggles_m_DisablePatchReflection;
 extern int cRenderToggles_m_DisablePatchShadow;
 extern char* str_at_HP[];
-extern "C" int cPS2BezierMan_testProjectiveTextureHits_i(void* self, void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
 extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
 extern "C" void cPS2BezierMan_addShinePass(void* self, sBezierCacheRecord* cacheEntry, void* obj, int kind, void* tbl,
                                            void* patch, unsigned int* handle);
@@ -1039,7 +1039,7 @@ void cPS2BezierMan::emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch
     }
     int res = 0;
     if (kind == kPatchLod_8x8)
-        res = cPS2BezierMan_testProjectiveTextureHits_i(this, patchCopy);
+        res = testProjectiveTextureHits(patchCopy);
     int doB = res != 0;
     if (doB) {
         if (cRenderToggles_m_DisablePatchShadow != 0)
@@ -1140,7 +1140,6 @@ struct sTex_CE20 {
     int pad;
 };
 extern sTex_CE20 cPS2BezierMan_mixedPatchProgramTable[];
-extern "C" int cPS2BezierMan_testProjectiveTextureHits_i(void* self, void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
 extern "C" void* scratchpad_loadSpareArea(void* obj, int a1, int a2);
 extern "C" void cPS2BezierMan_addShinePass(void* self, sBezierCacheRecord* cacheEntry, void* obj, int kind, void* tbl,
                                            void* patch, unsigned int* handle);
@@ -1176,7 +1175,7 @@ void cPS2BezierMan::emitMixedPatch(int sub, tBezierMixedPatchEntry* patch, const
         if (cRenderToggles_m_DisablePatchReflection != 0)
             doA = 0;
     }
-    int res = cPS2BezierMan_testProjectiveTextureHits_i(this, patchCopy);
+    int res = testProjectiveTextureHits(patchCopy);
     int doB = res != 0;
     if (cRenderToggles_m_DisablePatchShadow != 0)
         doB = 0;

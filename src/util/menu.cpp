@@ -5187,22 +5187,21 @@ extern "C" float perlinNoise(int n, float x)
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_runCollideScript);
 #ifdef SKIP_ASM
-extern "C" int cWScriptMan_doOnCollideScript(void* self, int a, int b, int c);
+extern "C" void cWScriptMan_doOnCollideScript(void* self, int a, int b, int c);
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
  * Runs a world object's collision script through the world script manager.
  *
- * Calls cWScriptMan_doOnCollideScript on cWScriptMan_TheWScriptMan with the three arguments and returns its result.
+ * Calls cWScriptMan_doOnCollideScript on cWScriptMan_TheWScriptMan with the three arguments.
  *
  * @param collideInfo  collision info (On Tour tc)
  * @param intersectInfo  intersection info (On Tour ti)
  * @param pBeing  the being that collided (On Tour pBeing)
- * @return cWScriptMan_doOnCollideScript's result
  */
-extern "C" int cObjectInterface_runCollideScript(int collideInfo, int intersectInfo, int pBeing)
+extern "C" void cObjectInterface_runCollideScript(int collideInfo, int intersectInfo, int pBeing)
 {
-    return cWScriptMan_doOnCollideScript(cWScriptMan_TheWScriptMan, collideInfo, intersectInfo, pBeing);
+    cWScriptMan_doOnCollideScript(cWScriptMan_TheWScriptMan, collideInfo, intersectInfo, pBeing);
 }
 #endif
 
@@ -5293,7 +5292,7 @@ extern "C" void cObjectInterface_runScript(int scriptId, int inst) {
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_runFrameUpdateScript);
 #ifdef SKIP_ASM
-extern "C" int cWScriptMan_doOnFrameUpdateScript(void* self, int id);
+extern "C" void cWScriptMan_doOnFrameUpdateScript(void* self, int id);
 extern void* cWScriptMan_TheWScriptMan;
 
 /**
@@ -5302,11 +5301,10 @@ extern void* cWScriptMan_TheWScriptMan;
  * cAnimNode's update passes its Instance.
  *
  * @param id  the instance record
- * @return the script manager's result
  */
-extern "C" int cObjectInterface_runFrameUpdateScript(int id)
+extern "C" void cObjectInterface_runFrameUpdateScript(int id)
 {
-    return cWScriptMan_doOnFrameUpdateScript(cWScriptMan_TheWScriptMan, id);
+    cWScriptMan_doOnFrameUpdateScript(cWScriptMan_TheWScriptMan, id);
 }
 #endif
 
@@ -5372,15 +5370,15 @@ INCLUDE_ASM("util/menu", cObjectInterface_getPosition);
  * Returns rider @p i's position: calls cBeing::getPosition (slot 5) on the cBeing base (+0x6C0) of
  * SSXApp->Game->AI->Riders[@p i].
  *
- * Declared void here; cMoveNode reads the result as a pointer to a 4-float position. Unlike
- * cObjectInterface_getBeing it does not check for an empty rider slot.
+ * Unlike cObjectInterface_getBeing it does not check for an empty rider slot.
  *
  * @param i  rider index
+ * @return the rider's position
  */
-extern "C" void cObjectInterface_getPosition(int i)
+extern "C" t4Vector* cObjectInterface_getPosition(int i)
 {
     cBeing& being = *SSXApp->Game->AI->Riders[i];
-    being.getPosition();
+    return being.getPosition();
 }
 #endif
 
@@ -5439,7 +5437,7 @@ extern "C" void* cObjectInterface_getNash()
 //100%
 INCLUDE_ASM("util/menu", cObjectInterface_addToFocusBox);
 #ifdef SKIP_ASM
-extern "C" int cFocusMan_addfocusinstance(void* self, int a);
+extern "C" void cFocusMan_addfocusinstance(void* self, int a);
 
 /**
  * Hands instance record @p instanceRecord to the AI's focus manager (cFocusMan_addfocusinstance on SSXApp->Game->AI->FocusMan), which marks it
@@ -5448,11 +5446,10 @@ extern "C" int cFocusMan_addfocusinstance(void* self, int a);
  * cInstanceNode's constructor calls it for records without that bit, except types 6, 0x10 and 22.
  *
  * @param instanceRecord  the instance record
- * @return cFocusMan_addfocusinstance's result
  */
-extern "C" int cObjectInterface_addToFocusBox(int instanceRecord)
+extern "C" void cObjectInterface_addToFocusBox(int instanceRecord)
 {
-    return cFocusMan_addfocusinstance(SSXApp->Game->AI->FocusMan, instanceRecord);
+    cFocusMan_addfocusinstance(SSXApp->Game->AI->FocusMan, instanceRecord);
 }
 #endif
 

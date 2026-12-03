@@ -339,7 +339,7 @@ struct cReplay {
     void updateCameraSelect() __asm__("cReplay_updateCameraSelect");
     void beginMarkInstantReplay(const tRiderStats* stats) __asm__("cReplay_beginMarkInstantReplay__FPv");
     void* purgeSave() __asm__("cReplay_purgeSave__FPv");
-    void* initLoad() __asm__("cReplay_initLoad__FPv");
+    void initLoad() __asm__("cReplay_initLoad__FPv");
     void purgeLoad() __asm__("cReplay_purgeLoad__FPv");
     cReplayFrame* compareHighlights(int i, cReplayFrame* best, int positive) __asm__("cReplay_compareHighlights");
     bool updateInput(int debug) __asm__("cReplay_updateInput");

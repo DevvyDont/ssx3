@@ -170,7 +170,7 @@ struct cPS2BezierMan : cBezierMan {
     t4Vector* GetBezST() __asm__("cPS2BezierMan_GetBezST");
     t4Vector* GetBezdST() __asm__("cPS2BezierMan_GetBezdST");
     void buildVifCachePacket(int type, int idx) __asm__("cPS2BezierMan_buildVifCachePacket");
-    void testProjectiveTextureHits(void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
+    unsigned int testProjectiveTextureHits(void* obj) __asm__("cPS2BezierMan_testProjectiveTextureHits");
     void addProjectorPasses(int kind, void* tbl, void* patch, int mask, unsigned int* handle)
         __asm__("cPS2BezierMan_addProjectorPasses");
     void emitUniformPatch(int kind, int sub, tBezierPatchEntry* patch, unsigned int* handle)

@@ -271,7 +271,7 @@ struct cAI {
     void setAIState(int state) __asm__("cAI_setAIState");
     void AIStateUpdate() __asm__("cAI_AIStateUpdate");
     void* resolveRace() __asm__("cAI_resolveRace__FPv");
-    void* InitGroupAI() __asm__("cAI_InitGroupAI__FPv");
+    void InitGroupAI() __asm__("cAI_InitGroupAI__FPv");
     void RefreshGroupAI() __asm__("cAI_RefreshGroupAI");
     void forceAIState(int state) __asm__("cAI_forceAIState");
     int isRiderCharacterRanked(int idx) __asm__("cAI_isRiderCharacterRanked");

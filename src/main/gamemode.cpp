@@ -440,11 +440,12 @@ extern cGameModeHandler* cGameModeMan_aHandler[];
  *
  * @param iRider  the rider
  * @param iSecsAdded  the seconds the checkpoint adds
+ * @return the handler's result; cRiderMetrix::evCheckpoint shows the time-bonus effect when it is true
  */
-void cGameModeMan::riderCheckpointHit(int iRider, int iSecsAdded)
+bool cGameModeMan::riderCheckpointHit(int iRider, int iSecsAdded)
 {
     cGameModeHandler* obj = cGameModeMan_aHandler[iCurrModeHandler];
-    obj->riderCheckpointHit(iRider, iSecsAdded);
+    return obj->riderCheckpointHit(iRider, iSecsAdded);
 }
 #endif
 

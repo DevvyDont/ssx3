@@ -1412,13 +1412,6 @@ INCLUDE_ASM("be/beintreward", cBERewardInterface_buyReward);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
 // From peak3project's fork (github.com/peak3project/ssx3).
-// The award handlers are declared void elsewhere in this unit; their results are returned here.
-int cBERewardInterface_buyPoster_r(void* self, int a1, int a2, int bit, int give) __asm__("cBERewardInterface_buyPoster");
-int cBERewardInterface_buyTradingCard_r(void* self, int a1, int a2, int bit, int give) __asm__("cBERewardInterface_buyTradingCard");
-int cBERewardInterface_buyConceptArt_r(void* self, int a1, int a2, int bit, int give) __asm__("cBERewardInterface_buyConceptArt");
-int cBERewardInterface_buyVideo_r(void* self, int a1, int a2, int bit, int give) __asm__("cBERewardInterface_buyVideo");
-int cBERewardInterface_buyToy_r(void* self, int a1, int a2, int bit, int give) __asm__("cBERewardInterface_buyToy");
-int cBERewardInterface_buyCheatChar_r(void* self, int a1, int a2, int bit, int give) __asm__("cBERewardInterface_buyCheatChar");
 
 /**
  * Gives the character reward @p bit of one kind, optionally charging its price.
@@ -1437,12 +1430,12 @@ int cBERewardInterface_buyCheatChar_r(void* self, int a1, int a2, int bit, int g
 int cBERewardInterface::buyReward(int profileIndex, int characterId, int kind, int bit, int give)
 {
     switch (kind) {
-    case kRewardPoster: return cBERewardInterface_buyPoster_r(this, profileIndex, characterId, bit, give);
-    case kRewardCard: return cBERewardInterface_buyTradingCard_r(this, profileIndex, characterId, bit, give);
-    case kRewardArt: return cBERewardInterface_buyConceptArt_r(this, profileIndex, characterId, bit, give);
-    case kRewardVideo: return cBERewardInterface_buyVideo_r(this, profileIndex, characterId, bit, give);
-    case kRewardToy: return cBERewardInterface_buyToy_r(this, profileIndex, characterId, bit, give);
-    case kRewardCheatChar: return cBERewardInterface_buyCheatChar_r(this, profileIndex, characterId, bit + 10, give);
+    case kRewardPoster: return buyPoster(profileIndex, characterId, bit, give);
+    case kRewardCard: return buyTradingCard(profileIndex, characterId, bit, give);
+    case kRewardArt: return buyConceptArt(profileIndex, characterId, bit, give);
+    case kRewardVideo: return buyVideo(profileIndex, characterId, bit, give);
+    case kRewardToy: return buyToy(profileIndex, characterId, bit, give);
+    case kRewardCheatChar: return buyCheatChar(profileIndex, characterId, bit + 10, give);
     }
     return 0;
 }
@@ -1478,8 +1471,9 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  * @param characterId  character ID (On Tour iCharacterID)
  * @param bit  poster index (On Tour rewardIndex)
  * @param give  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-void cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, int give)
 {
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1495,7 +1489,7 @@ void cBERewardInterface::buyPoster(int profileIndex, int characterId, int bit, i
     {
         buyCheatChar(profileIndex, characterId, 20, 0);
     }
-    cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
 }
 #endif
 
@@ -1529,8 +1523,9 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  * @param characterId  character ID (On Tour iCharacterID)
  * @param bit  trading card index (On Tour rewardIndex)
  * @param give  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-void cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int bit, int give)
 {
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1546,7 +1541,7 @@ void cBERewardInterface::buyTradingCard(int profileIndex, int characterId, int b
     {
         buyCheatChar(profileIndex, characterId, 17, 0);
     }
-    cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
 }
 #endif
 
@@ -1580,8 +1575,9 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  * @param characterId  character ID (On Tour iCharacterID)
  * @param bit  concept art index (On Tour rewardIndex)
  * @param give  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-void cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bit, int give)
 {
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1597,7 +1593,7 @@ void cBERewardInterface::buyConceptArt(int profileIndex, int characterId, int bi
     {
         buyCheatChar(profileIndex, characterId, 22, 0);
     }
-    cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
 }
 #endif
 
@@ -1631,8 +1627,9 @@ cBERewardDB* cBERewardInterface_getDB_noargs() __asm__("cBERewardInterface_getDB
  * @param characterId  character ID (On Tour iCharacterID)
  * @param bit  toy index (On Tour rewardIndex)
  * @param give  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-void cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int give)
+int cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int give)
 {
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profileIndex][characterId];
@@ -1648,7 +1645,7 @@ void cBERewardInterface::buyToy(int profileIndex, int characterId, int bit, int 
     {
         buyCheatChar(profileIndex, characterId, 19, 0);
     }
-    cBEEconInterface_getMoney(econ, profileIndex, characterId);
+    return cBEEconInterface_getMoney(econ, profileIndex, characterId);
 }
 #endif
 
@@ -1677,8 +1674,9 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
  * @param characterId  character ID (On Tour iCharacterID)
  * @param idx  video index (On Tour rewardIndex)
  * @param award  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-void cBERewardInterface::buyVideo(int profile, int characterId, int idx, int award)
+int cBERewardInterface::buyVideo(int profile, int characterId, int idx, int award)
 {
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
@@ -1691,7 +1689,7 @@ void cBERewardInterface::buyVideo(int profile, int characterId, int idx, int awa
             amount *= 10;
         cBEEconInterface_reduceMoney(econ, profile, characterId, amount);
     }
-    cBEEconInterface_getMoney(econ, profile, characterId);
+    return cBEEconInterface_getMoney(econ, profile, characterId);
 }
 #endif
 
@@ -1717,9 +1715,10 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
  * @param characterId  character ID (On Tour iCharacterID)
  * @param bit  song index (On Tour songIndex)
  * @param award  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
 // PORT: 64-bit ulong bit set (sd/ld).
-void cBERewardInterface::buySong(int profile, int characterId, int bit, int award)
+int cBERewardInterface::buySong(int profile, int characterId, int bit, int award)
 {
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
     cBECharProfileDB* charRecord = &cBELibrary_profileLib[profile][characterId];
@@ -1728,7 +1727,7 @@ void cBERewardInterface::buySong(int profile, int characterId, int bit, int awar
     {
         cBEEconInterface_reduceMoney(econ, profile, characterId, 5000);
     }
-    cBEEconInterface_getMoney(econ, profile, characterId);
+    return cBEEconInterface_getMoney(econ, profile, characterId);
 }
 #endif
 
@@ -1757,8 +1756,9 @@ extern "C" int cBEEconInterface_reduceMoney(void* self, int a, int b, int amount
  * @param characterId  character ID (On Tour iCharacterID)
  * @param idx  cheat character id, 10 and up (On Tour cheatCharID)
  * @param award  non-zero to charge the price (On Tour payForIt)
+ * @return the character's money afterwards (cBEEconInterface_getMoney)
  */
-void cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int award)
+int cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int award)
 {
     idx -= 10;
     void* econ = cBE_getInterface_Fv(cBE_getBE(), 11);
@@ -1772,7 +1772,7 @@ void cBERewardInterface::buyCheatChar(int profile, int characterId, int idx, int
             amount *= 10;
         cBEEconInterface_reduceMoney(econ, profile, characterId, amount);
     }
-    cBEEconInterface_getMoney(econ, profile, characterId);
+    return cBEEconInterface_getMoney(econ, profile, characterId);
 }
 #endif
 

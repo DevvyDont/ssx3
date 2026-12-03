@@ -100,8 +100,8 @@ struct cOVState : public cUIState {
     virtual void onDestroyScreen() __asm__("cOVState_onDestroyScreen");
     virtual void onUpdate() __asm__("cOVState_onUpdate");
     void MAP_onWidgetCreate() __asm__("cOVState_MAP_onWidgetCreate__FPv");
-    void* SAVEOPTIONS_onDestroyScreen() __asm__("cOVState_SAVEOPTIONS_onDestroyScreen__FPv");
-    void* ViewPopup_onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
+    void SAVEOPTIONS_onDestroyScreen() __asm__("cOVState_SAVEOPTIONS_onDestroyScreen__FPv");
+    void ViewPopup_onUpdate() __asm__("cOVState_ViewPopup_onUpdate__FPv");
     virtual void onRender2D() __asm__("cOVState_onRender2D__FPv");
     virtual void onWidgetEvent(cUIThing* pWidget, unsigned int Event) __asm__("cOVState_onWidgetEvent");
 };

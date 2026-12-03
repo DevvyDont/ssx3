@@ -476,7 +476,7 @@ extern "C" void cCameraTriggerMan_setTriggers_impl(void* vself, int mask)
 }
 #endif
 
-extern "C" void* cCameraTriggerMan_setTriggers(void* self, int type);
+extern "C" void cCameraTriggerMan_setTriggers(void* self, int type);
 
 //100%
 INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setInGameTriggers__FPv);
@@ -501,12 +501,10 @@ INCLUDE_ASM("camera/trigger/cameratriggerman", cCameraTriggerMan_setReplayTrigge
  *
  * Calls cCameraTriggerMan_setTriggers(self, 1): every trigger whose mode mask has bit 0 set is registered in
  * SSXApp->Game->BXNash (if it is not already) and every other registered trigger is removed from it.
- *
- * @return no meaningful value (cCameraTriggerMan_setTriggers returns nothing)
  */
-void* cCameraTriggerMan::setReplayTriggers()
+void cCameraTriggerMan::setReplayTriggers()
 {
-    return cCameraTriggerMan_setTriggers(this, 1);
+    cCameraTriggerMan_setTriggers(this, 1);
 }
 #endif
 

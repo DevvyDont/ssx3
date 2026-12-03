@@ -2077,7 +2077,7 @@ void cRider::flagEventAddCollectible(int peakID, int money)
 }
 #endif
 
-extern "C" void* cAI_RefreshGroupAI(void* self);
+extern "C" void cAI_RefreshGroupAI(void* self);
 
 //100%
 INCLUDE_ASM("ai/computer", cAI_InitGroupAI__FPv);
@@ -2086,12 +2086,10 @@ INCLUDE_ASM("ai/computer", cAI_InitGroupAI__FPv);
  * Initialises the group AI: just calls cAI_RefreshGroupAI.
  *
  * Called from cAI_commonInit.
- *
- * @return cAI_RefreshGroupAI's result
  */
-void* cAI::InitGroupAI()
+void cAI::InitGroupAI()
 {
-    return cAI_RefreshGroupAI(this);
+    cAI_RefreshGroupAI(this);
 }
 #endif
 
