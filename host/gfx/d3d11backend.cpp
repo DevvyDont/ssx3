@@ -356,7 +356,8 @@ private:
     ID3D11Buffer* mPresentConstants;
     ID3D11RasterizerState* mRaster;
     ID3D11SamplerState* mSamplers[8];           ///< bit 0: clamp U, bit 1: clamp V, bit 2: bilinear
-    ID3D11DepthStencilState* mDepthStates[4][2];///< eGfxZFunc (no Z test: Always), Z write
+    ID3D11DepthStencilState* mDepthStates[4][2][3]; ///< eGfxZFunc (no Z test: Always), Z write, stencil mode:
+                                                    ///< 0 off, 1 kGfxStencilWrite (REPLACE), 2 kGfxStencilTest
     unsigned int mBlendKeys[kMaxBlendStates];
     ID3D11BlendState* mBlendStates[kMaxBlendStates];
     int mNumBlendStates;
@@ -473,7 +474,8 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
         Release(mBlendStates[i]);
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 2; j++)
-            Release(mDepthStates[i][j]);
+            for (int k = 0; k < 3; k++)
+                Release(mDepthStates[i][j][k]);
     for (int i = 0; i < 8; i++)
         Release(mSamplers[i]);
     Release(mBlank);
@@ -747,14 +749,23 @@ int cGfxD3D11Backend::createStates()
                                                     D3D11_COMPARISON_GREATER_EQUAL, D3D11_COMPARISON_GREATER};
     for (int f = 0; f < 4; f++) {
         for (int w = 0; w < 2; w++) {
-            D3D11_DEPTH_STENCIL_DESC dd;
-            memset(&dd, 0, sizeof dd);
-            dd.DepthEnable = TRUE;          // a draw without the Z test still writes Z when ZMSK allows (as sw)
-            dd.DepthWriteMask = w ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
-            dd.DepthFunc = kZFunc[f];
-            hr = mDevice->CreateDepthStencilState(&dd, &mDepthStates[f][w]);
-            if (FAILED(hr))
-                return fail("CreateDepthStencilState", hr);
+            for (int sm = 0; sm < 3; sm++) {
+                D3D11_DEPTH_STENCIL_DESC dd;
+                memset(&dd, 0, sizeof dd);
+                dd.DepthEnable = TRUE;      // a draw without the Z test still writes Z when ZMSK allows (as sw)
+                dd.DepthWriteMask = w ? D3D11_DEPTH_WRITE_MASK_ALL : D3D11_DEPTH_WRITE_MASK_ZERO;
+                dd.DepthFunc = kZFunc[f];
+                dd.StencilEnable = sm != 0;
+                dd.StencilReadMask = dd.StencilWriteMask = 0xFF;
+                D3D11_DEPTH_STENCILOP_DESC op;
+                op.StencilFailOp = op.StencilDepthFailOp = D3D11_STENCIL_OP_KEEP;
+                op.StencilPassOp = sm == 1 ? D3D11_STENCIL_OP_REPLACE : D3D11_STENCIL_OP_KEEP;
+                op.StencilFunc = sm == 2 ? D3D11_COMPARISON_EQUAL : D3D11_COMPARISON_ALWAYS;
+                dd.FrontFace = dd.BackFace = op;
+                hr = mDevice->CreateDepthStencilState(&dd, &mDepthStates[f][w][sm]);
+                if (FAILED(hr))
+                    return fail("CreateDepthStencilState", hr);
+            }
         }
     }
     D3D11_BUFFER_DESC bd;
@@ -840,7 +851,7 @@ int cGfxD3D11Backend::createTargets()
     if (FAILED(hr))
         return fail("the frame target", hr);
     ID3D11Texture2D* depth = 0;
-    td.Format = DXGI_FORMAT_D32_FLOAT;
+    td.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;     // the stencil byte: sGfxRenderState::mStencil (S6)
     td.BindFlags = D3D11_BIND_DEPTH_STENCIL;
     hr = mDevice->CreateTexture2D(&td, 0, &depth);
     if (SUCCEEDED(hr))
@@ -945,7 +956,7 @@ void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
         clear[i] = list.mClear[i] / 255.0f;
     clear[3] = list.mClear[3] >= 0x80 ? 1.0f : list.mClear[3] / 128.0f;
     mContext->ClearRenderTargetView(mFrameView, clear);
-    mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_DEPTH, 0.0f, 0);
+    mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0.0f, 0);
 }
 
 /**
@@ -1072,6 +1083,11 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
     int zfunc = st.mZTest ? (st.mZFunc & 3) : kGfxZAlways;
     for (int pass = 0; pass < passes; pass++) {
         unsigned int mask = D3D11_COLOR_WRITE_ENABLE_ALL;
+        if (st.mWriteMask & kGfxWriteNoRgb)
+            mask &= ~(unsigned int)(D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN
+                                    | D3D11_COLOR_WRITE_ENABLE_BLUE);
+        if (st.mWriteMask & kGfxWriteNoAlpha)
+            mask &= ~(unsigned int)D3D11_COLOR_WRITE_ENABLE_ALPHA;
         int zwrite = st.mZWrite != 0;
         if (pass == 1) {
             if (st.mAlphaFail == kGfxAFailFbOnly)
@@ -1111,7 +1127,8 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
         k->mLod[3] = 0.0f;
         mContext->Unmap(mDrawConstants, 0);
         mContext->OMSetBlendState(blendState(st, mask), factor, 0xFFFFFFFFu);
-        mContext->OMSetDepthStencilState(mDepthStates[zfunc][zwrite], 0);
+        int sm = (st.mStencil & kGfxStencilTest) ? 2 : ((st.mStencil & kGfxStencilWrite) ? 1 : 0);
+        mContext->OMSetDepthStencilState(mDepthStates[zfunc][zwrite][sm], st.mStencilRef);
         if (indexed)
             mContext->DrawIndexed((UINT)count, (UINT)first, baseVertex);
         else
@@ -1455,7 +1472,7 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
     memset(&opaque, 0, sizeof opaque);
     float factor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     mContext->OMSetBlendState(blendState(opaque, D3D11_COLOR_WRITE_ENABLE_ALL), factor, 0xFFFFFFFFu);
-    mContext->OMSetDepthStencilState(mDepthStates[kGfxZGEqual][rec.mZWrite != 0], 0);
+    mContext->OMSetDepthStencilState(mDepthStates[kGfxZGEqual][rec.mZWrite != 0][0], 0);
     mContext->DrawIndexed(kGfxPatchIndices, 0, first);
     mPatchDraws++;
 }
@@ -1504,6 +1521,8 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         if (count <= 0 || !GfxImmediateEnabled())
             continue;
         bindKind(kBoundTriangles);
+        if (draw.mState.mStencil & kGfxStencilClear)
+            mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_STENCIL, 0.0f, 0);
         drawRun(draw, draw.mFirstVertex, count);
     }
     if (mStats) {

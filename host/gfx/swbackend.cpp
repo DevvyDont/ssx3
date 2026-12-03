@@ -13,6 +13,7 @@ cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
     memset(mTextures, 0, sizeof mTextures);
     mFrame = 0;
     mDepth = 0;
+    mStencil = 0;
     mActive = 0;
     mDumped = 0;
     mDir = getenv(dirVariable);
@@ -25,7 +26,8 @@ cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
     if (mDir) {
         mFrame = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * 4);
         mDepth = (float*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight * sizeof(float));
-        if (!mFrame || !mDepth)
+        mStencil = (unsigned char*)malloc((size_t)kGfxScreenWidth * kGfxScreenHeight);
+        if (!mFrame || !mDepth || !mStencil)
             mDir = 0;
     }
 }
@@ -36,6 +38,7 @@ cGfxSoftwareBackend::~cGfxSoftwareBackend()
         free(mTextures[i].mTexels);
     free(mFrame);
     free(mDepth);
+    free(mStencil);
 }
 
 void cGfxSoftwareBackend::CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels,
@@ -80,6 +83,7 @@ void cGfxSoftwareBackend::BeginFrame(const sGfxDrawList& list)
         p[0] = list.mClear[0], p[1] = list.mClear[1], p[2] = list.mClear[2], p[3] = list.mClear[3];
         mDepth[i] = 0.0f;
     }
+    memset(mStencil, 0, (size_t)kGfxScreenWidth * kGfxScreenHeight);
 }
 
 void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
@@ -104,6 +108,8 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
         }
         if (!GfxImmediateEnabled())
             continue;
+        if (draw.mState.mStencil & kGfxStencilClear)
+            memset(mStencil, 0, (size_t)kGfxScreenWidth * kGfxScreenHeight);
         const sGfxVertex* v = list.mVertices + draw.mFirstVertex;
         for (int i = 0; i + 2 < draw.mNumVertices; i += 3)
             drawTriangle(draw.mState, v + i, v + i + 1, v + i + 2);
@@ -566,6 +572,8 @@ void cGfxSoftwareBackend::shadePixel(const sGfxRenderState& st, int x, int y, fl
             break;
         }
     }
+    if ((st.mStencil & kGfxStencilTest) && mStencil[i] != st.mStencilRef)
+        return;
     if (st.mZTest) {
         float zb = mDepth[i];
         bool pass = st.mZFunc == kGfxZAlways || (st.mZFunc == kGfxZGEqual && z >= zb)
@@ -573,6 +581,10 @@ void cGfxSoftwareBackend::shadePixel(const sGfxRenderState& st, int x, int y, fl
         if (!pass)
             return;
     }
+    if (st.mStencil & kGfxStencilWrite)
+        mStencil[i] = st.mStencilRef;
+    writeRgb = writeRgb && !(st.mWriteMask & kGfxWriteNoRgb);
+    writeA = writeA && !(st.mWriteMask & kGfxWriteNoAlpha);
     if (writeRgb) {
         int out[3];
         for (int k = 0; k < 3; k++) {

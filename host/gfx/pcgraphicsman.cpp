@@ -14,6 +14,7 @@
 #include "bezierman.h"
 #include "modelcache.h"
 #include "charcache.h"
+#include "framedump.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -290,6 +291,16 @@ void cPCGraphicsMan::uploadTexture(int id)
         mBackend->DestroyTexture(id);
         return;
     }
+    static const char* sTexDump = GfxGetEnv("SSX3_TEX_DUMP");   // debug: every upload as DIR/tex_ID_NAME.png
+    if (sTexDump) {
+        char path[512], name[9];
+        int n = 0;
+        for (; n < 8 && t.mName[n] > ' ' && t.mName[n] < 127 && t.mName[n] != '/' && t.mName[n] != '\\'; n++)
+            name[n] = t.mName[n];
+        name[n] = 0;
+        snprintf(path, sizeof path, "%s/tex_%04d_%s.png", sTexDump, id, name);
+        GfxWritePng(path, pw, ph, rgba, pw * 4, 0);
+    }
     int levels = 1;
     unsigned char* chain = 0;
     if (t.mMipmaps > 0 && pw == t.mWidth && ph == t.mHeight)
@@ -424,6 +435,16 @@ sGfxVertex* cPCGraphicsMan::addDraw(int numVertices, int perspective)
     unsigned int words[5];
     memcpy(words, ds->m_bitGroups, sizeof ds->m_bitGroups);
     memcpy(&words[4], &ds->m_textureState, sizeof words[4]);
+    return GfxDrawListAdd(&mList, stateFor(perspective), numVertices, words, viewIndex(screenWorld()));
+}
+
+/** The GS state an immediate draw queued now would get (addDraw): the current draw state and the viewport scissor. */
+sGfxRenderState cPCGraphicsMan::stateFor(int perspective)
+{
+    sDrawState* ds = m_pCurrentDrawState;
+    unsigned int words[5];
+    memcpy(words, ds->m_bitGroups, sizeof ds->m_bitGroups);
+    memcpy(&words[4], &ds->m_textureState, sizeof words[4]);
     sGfxRenderState st;
     StateFromDrawState(words, mTexFunc, &st);
     st.mPerspective = (unsigned char)perspective;
@@ -432,7 +453,7 @@ sGfxVertex* cPCGraphicsMan::addDraw(int numVertices, int perspective)
     st.mScissor[1] = (short)sc[1];
     st.mScissor[2] = (short)(sc[0] + sc[2] - 1);
     st.mScissor[3] = (short)(sc[1] + sc[3] - 1);
-    return GfxDrawListAdd(&mList, st, numVertices, words, viewIndex(screenWorld()));
+    return st;
 }
 
 /** A GS SPRITE between two corners (screen pixels), flat colour @p rgba, as two triangles. */
@@ -456,9 +477,41 @@ void cPCGraphicsMan::addSprite(const sCorner& c0, const sCorner& c1, unsigned in
 // ---- drawing ----------------------------------------------------------------------------------------------------
 
 /**
- * RenderTriStrip (cPS2GraphicsMan::RenderTriStrip): VU1 program 3 transforms each vertex by the view and the screen
- * matrix; the GS gets RGBAQ from the vertex's colour words (low byte each) and ST / Q = (u, v) / one. The draw state's
- * program bits are 3 while the record is queued, and cleared after.
+ * Chain 3's tri-strip kernel (0x12B0 / 0x12B8; RENDERER3D.md "S6 results") on @p numVerts strip vertices: each one
+ * through the view and the screen matrix, RGBAQ from its colour words (low byte each), ST / Q = (u, v) / one. Queued
+ * with the current draw state (program bits 3); @return the draw (its state may be adjusted), or 0.
+ */
+sGfxDraw* cPCGraphicsMan::addStrip(const tBxVertex* src, int numVerts)
+{
+    if (numVerts < 3)
+        return 0;
+    sDrawState* ds = m_pCurrentDrawState;
+    unsigned int w0 = ds->m_bitGroups[0], w3 = ds->m_bitGroups[3];
+    ds->m_bitGroups[0] = (w0 & ~0x3C0u) | 0xC0u;
+    ds->m_bitGroups[3] &= 0xC0000000u;
+    t4Matrix m = screenWorld();
+    sGfxVertex* out = addDraw((numVerts - 2) * 3, !mViewport.mOrthographic);
+    ds->m_bitGroups[0] = w0, ds->m_bitGroups[3] = w3;
+    if (!out)
+        return 0;
+    for (int i = 0; i + 2 < numVerts; i++)
+        for (int k = 0; k < 3; k++) {
+            const tBxVertex& s = src[i + k];
+            t4Vector p = Apply(m, s.p.x, s.p.y, s.p.z, s.p.w);
+            sGfxVertex* v = out++;
+            ToClip(v, p.x, p.y, p.z, p.w);
+            float q = s.one != 0.0f ? 1.0f / s.one : 1.0f;
+            v->mU = s.u * q;
+            v->mV = s.v * q;
+            v->mR = (unsigned char)s.r, v->mG = (unsigned char)s.g, v->mB = (unsigned char)s.b;
+            v->mA = (unsigned char)s.a;
+        }
+    return &mList.mDraws[mList.mNumDraws - 1];
+}
+
+/**
+ * RenderTriStrip (cPS2GraphicsMan::RenderTriStrip): the tri-strip kernel (addStrip). The draw state's program bits
+ * are 3 while the record is queued, and cleared after.
  */
 void cPCGraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int isStatic)
 {
@@ -466,24 +519,7 @@ void cPCGraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int isStatic)
     if (numVerts < 3)
         return;
     sDrawState* ds = m_pCurrentDrawState;
-    ds->m_bitGroups[0] = (ds->m_bitGroups[0] & ~0x3C0u) | 0xC0u;
-    ds->m_bitGroups[3] &= 0xC0000000u;
-    t4Matrix m = screenWorld();
-    sGfxVertex* out = addDraw((numVerts - 2) * 3, !mViewport.mOrthographic);
-    if (out) {
-        for (int i = 0; i + 2 < numVerts; i++)
-            for (int k = 0; k < 3; k++) {
-                const tBxVertex& s = src[i + k];
-                t4Vector p = Apply(m, s.p.x, s.p.y, s.p.z, s.p.w);
-                sGfxVertex* v = out++;
-                ToClip(v, p.x, p.y, p.z, p.w);
-                float q = s.one != 0.0f ? 1.0f / s.one : 1.0f;
-                v->mU = s.u * q;
-                v->mV = s.v * q;
-                v->mR = (unsigned char)s.r, v->mG = (unsigned char)s.g, v->mB = (unsigned char)s.b;
-                v->mA = (unsigned char)s.a;
-            }
-    }
+    addStrip(src, numVerts);
     ds->m_bitGroups[0] &= ~0x3C0u;
     ds->m_bitGroups[3] &= 0xC0000000u;
 }
@@ -1839,6 +1875,12 @@ void cPCGraphicsMan::endFrameStats()
             t.mCharCalls * f, t.mCharNoMesh * f, t.mCharShortPalette * f, t.mCharMs * f, t.mCharRecords * f,
             t.mCharEnvRecords * f, t.mCharVertices * f, t.mCharTriangles * f, cs.mLive, cs.mPeak, cs.mLiveVertices,
             cs.mBuilt, cs.mLate, cs.mStale, cs.mFreed, cs.mUnknown);
+    HostLog("gfx", "3D frame %d: effects (%.3f ms): trails %.1f (%.1f triangles), wakes %.1f (%.1f triangles),"
+            " emitters %.1f static / %.1f dynamic / %.1f colour / %.1f snow, %.1f particles (%.1f quads), grid meshes"
+            " %.1f (%.1f triangles), line strips %.1f", mFrameCount, t.mEffectMs * f, t.mTrails * f,
+            t.mTrailTris * f, t.mWakes * f, t.mWakeTris * f, t.mEmitters[0] * f, t.mEmitters[1] * f,
+            t.mEmitters[2] * f, t.mEmitters[3] * f, t.mParticles * f, t.mParticleQuads * f, t.mGridMeshes * f,
+            t.mGridTris * f, t.mLineStrips * f);
     HostLog("gfx", "3D frame %d: textures uploaded %d: %d with the PS2's mip levels, %d mipmapped without (padded or"
             " undecodable: level 0 only)", mFrameCount, mTexUploads, mTexChains, mTexNoChain);
     memset(&mStats, 0, sizeof mStats);

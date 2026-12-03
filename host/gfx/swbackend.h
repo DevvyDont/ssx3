@@ -66,6 +66,7 @@ private:
     sTexture mTextures[kGfxMaxTextures];
     unsigned char* mFrame;          ///< kGfxScreenWidth x kGfxScreenHeight RGBA
     float* mDepth;                  ///< GS-sense Z (1 near, 0 far, cleared to 0)
+    unsigned char* mStencil;        ///< the mask plane (sGfxRenderState::mStencil), cleared to 0
     const char* mDir;               ///< the dump directory (SSX3_FRAME_DIR), or 0
     int mEvery;                     ///< SSX3_FRAME_EVERY
     int mActive;                    ///< rasterizing the current frame

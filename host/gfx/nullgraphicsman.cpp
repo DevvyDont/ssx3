@@ -1002,11 +1002,67 @@ int cNullGraphicsMan::GetTextureHeight(int texId)
     return validTexture(texId) ? PowerOfTwo(mTextures[texId].mHeight) : 0;
 }
 
-/** GetTexel (PS2: reads VRAM back): opaque white. TODO(plat/gfx): a CPU texel lookup in the converted texture. */
+/**
+ * GetTexel (slot 58; cPS2GraphicsMan_GetTexel, draft results_host/cPS2GraphicsMan_GetTexel.cpp, TEXTURES.md §6): the
+ * retail CPU read of a texture's stored texels, which the lens-FX patch sampler uses for the riders' render-state
+ * colours (the board trails' colour, the rider tint). The fractional @p u, @p v times the power-of-two size; the 2 x 2
+ * footprint at +-0.5, clamped; ARGB8888 read directly, INDEX8S / INDEX4S through the GS-swizzled address arithmetic
+ * and the CSM1 CLUT (32-bit entries); other formats read 0x7FFFFFFF as retail's initial value; bilinear, / 255.
+ * @p filter is unused (retail overwrites it). A missing texture gives A 1, R 1, G 0, B 1.
+ */
 tARGB cNullGraphicsMan::GetTexel(unsigned int texId, float u, float v, int filter)
 {
     GFX_SLOT("GetTexel", "%u, %g, %g, %d", texId, u, v, filter);
-    return tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+    if (!validTexture((int)texId))
+        return tARGB(1.0f, 1.0f, 0.0f, 1.0f);
+    const sTexture& t = mTextures[texId];
+    const unsigned char* texels = (const unsigned char*)t.mData;
+    int w = PowerOfTwo(t.mWidth), h = PowerOfTwo(t.mHeight);
+    u -= (float)(int)u;
+    v -= (float)(int)v;
+    u *= (float)w;
+    v *= (float)h;
+    float e[4] = {u - 0.5f, u + 0.5f, v - 0.5f, v + 0.5f};
+    int c[4];
+    for (int i = 0; i < 4; i++) {
+        float lim = (float)(i < 2 ? w : h);
+        e[i] = e[i] < 0.0f ? 0.0f : (lim < e[i] ? lim : e[i]);
+        int k = (int)e[i], hi = i < 2 ? w : h;
+        c[i] = k < 0 ? 0 : (hi < k ? hi : k);
+    }
+    float texel[4][4];                          // B, G, R, A per footprint corner
+    for (int i = 0; i < 4; i++) {
+        int x = c[i >> 1], y = c[(i & 1) + 2];
+        int col = 0x7FFFFFFF;
+        if (texels && t.mFormat == GM_TEXEL_ARGB8888) {
+            memcpy(&col, texels + (y * w + x) * 4, 4);
+        } else if (texels && t.mClut && t.mFormat == GM_TEXEL_INDEX8S) {
+            int row = ((y >> 6) << 5) + (((y & 0x3C) >> 1) + (y & 1));
+            int column = ((x >> 7) << 6) + (((x & 0x70) >> 1) + ((x & 7) ^ ((y & 2) << 1) ^ (y & 4)));
+            int bit = (((row * w) / 2 + column) << 5) + (((x & 8) << 1) + ((y & 2) << 2));
+            int b = texels[bit >> 3];
+            int index = (b & 7) | ((b & 8) << 1) | ((b & 0x10) >> 1) | (b & 0xE0);
+            memcpy(&col, t.mClut + index * 4, 4);
+        } else if (texels && t.mClut && t.mFormat == GM_TEXEL_INDEX4S) {
+            int row = ((y >> 7) << 5) + ((((x & 0x60) >> 2) + ((y & 0xC) >> 1)) + (y & 1));
+            int column = ((x >> 7) << 6) + (((y & 0x70) >> 1) + ((x & 7) ^ ((y & 2) << 1) ^ (y & 4)));
+            int bit = (((row * w) / 2 + column) << 5) + ((x & 0x18) + ((y & 2) << 1));
+            int b = texels[bit >> 3];
+            int index = (bit & 4) ? b >> 4 : b & 0xF;
+            memcpy(&col, t.mClut + index * 4, 4);
+        }
+        texel[i][3] = (float)((col >> 24) & 0xFF);
+        texel[i][0] = (float)((col >> 16) & 0xFF);
+        texel[i][1] = (float)((col >> 8) & 0xFF);
+        texel[i][2] = (float)(col & 0xFF);
+    }
+    float fu = e[0] - (float)(int)e[0], fv = e[2] - (float)(int)e[2];
+    float wt[4] = {(1.0f - fu) * (1.0f - fv), (1.0f - fu) * fv, fu * (1.0f - fv), fu * fv};
+    float r[4];
+    for (int k = 0; k < 4; k++)
+        r[k] = texel[0][k] * wt[0] + texel[1][k] * wt[1] + texel[2][k] * wt[2] + texel[3][k] * wt[3];
+    float k = 1.0f / 255.0f;
+    return tARGB(r[3] * k, r[2] * k, r[1] * k, r[0] * k);
 }
 
 /** CreateScreenGrabTexture: a texture id for the grab (the FE transitions test it), no memory. */

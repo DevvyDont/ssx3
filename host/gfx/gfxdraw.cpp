@@ -145,6 +145,16 @@ int GfxModelsEnabled()
     return sModels;
 }
 
+int GfxEffectsEnabled()
+{
+    static int sEffects = -1;
+    if (sEffects < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_EFFECTS");
+        sEffects = !v || *v != '0';
+    }
+    return sEffects;
+}
+
 int GfxMipsEnabled()
 {
     static int sMips = -1;

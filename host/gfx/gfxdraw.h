@@ -71,7 +71,19 @@ struct sGfxRenderState {
     unsigned char mPerspective; ///< 1: interpolate UV perspective-correct (w varies), else affine
     unsigned char mMipmap;      ///< 1: sample the texture's mip chain at the GS LOD of the pixel's w (3D draws)
     short mScissor[4];          ///< SCISSOR: x0, y0, x1, y1, inclusive pixels
+    // round S6 (the board trails' destination-alpha passes, RENDERER3D.md "S6 results"): 0 everywhere else
+    unsigned char mWriteMask;   ///< eGfxWriteMask: FRAME.FBMSK channels not written
+    unsigned char mStencil;     ///< eGfxStencil: the mask plane standing in for the GS's destination alpha bit 7
+    unsigned char mStencilRef;  ///< the value kGfxStencilTest compares with and kGfxStencilWrite stores
 };
+/** sGfxRenderState::mWriteMask bits. */
+enum eGfxWriteMask { kGfxWriteNoRgb = 1, kGfxWriteNoAlpha = 2 };
+/**
+ * sGfxRenderState::mStencil: a per-pixel byte beside the depth buffer, 0 after kGfxStencilClear (and at frame start).
+ * kGfxStencilWrite stores mStencilRef where a pixel passes every test (GS FBA_1 = 1); kGfxStencilTest draws only
+ * where the byte equals mStencilRef (GS TEST.DATE). The GS keeps this bit in the frame's alpha; the PC keeps it apart.
+ */
+enum eGfxStencil { kGfxStencilOff = 0, kGfxStencilWrite = 1, kGfxStencilTest = 2, kGfxStencilClear = 4 };
 
 /** A run of triangles (a list: 3 vertices each) with one state, or one 3D record (mRecord >= 0, no vertices). */
 struct sGfxDraw {
@@ -238,6 +250,8 @@ int GfxTerrainEnabled();
 
 /** SSX3_GFX_MODELS: 1 (the default) when the back ends draw the model meshes; 0 draws none (read once). */
 int GfxModelsEnabled();
+/** SSX3_GFX_EFFECTS=0: no trails, wake, particles, snow or grid meshes (round S6). */
+int GfxEffectsEnabled();
 
 /**
  * SSX3_GFX_MIPS: 1 (the default) when 3D draws use the textures' mip levels (the GS LOD); 0 samples level 0 only, as

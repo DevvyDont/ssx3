@@ -56,6 +56,16 @@ public:
 
     // drawing
     virtual void RenderTriStrip(int numVerts, tBxVertex* src, int isStatic);
+    // effects (round S6: ribbons.cpp, particles.cpp, gridmesh.cpp)
+    virtual void RenderMultipleBoardTrails(BoardTrailInfoT* trails, int numTrails);
+    virtual void RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex, int numIndices,
+                                 int stripLength, float alphaMultiplier, float alphaDelta);
+    virtual void RenderParticleEmitter(const tParticleEmitter& emitter);
+    virtual void RenderDynamicParticleEmitter(const cDynamicEmitter* emitter);
+    virtual void RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter);
+    virtual cGridMesh* CreateGridMesh(int width, int height, int memtype);
+    void renderGridMesh(const float* pos, const float* uv, const unsigned char* rgba, int width, int height,
+                        const t4Matrix* meshMatrix, int texId, const t4Matrix* texMatrix);
     virtual void RenderIndexedTriList(int numTris, int numVerts, const unsigned char* indices, const t3Vector* p,
                                       const t2Vector* uv, const tARGB* colour, const t3Vector& offset);
     virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1,
@@ -103,7 +113,13 @@ protected:
     t4Matrix screenWorld() const;
     int viewIndex(const t4Matrix& screenWorld);
     int scissorIndex();
+    sGfxRenderState stateFor(int perspective);
     sGfxVertex* addDraw(int numVertices, int perspective);
+    sGfxDraw* addStrip(const tBxVertex* src, int numVerts);
+    int trailRibbon(tBxVertex** rings, int start, int count, int ia, int ib, float fa, float fb,
+                    const sGfxRenderState& st, int farZ);
+    void dynamicParticles(const void* emitter, int kind);
+    void finishParticles(int reserved, int used);
     void addSprite(const sCorner& c0, const sCorner& c1, unsigned int rgba);
     template <class tChar> void drawString(cFont& font, float x, float y, const tChar* str, float xscale,
                                            float yscale, float iwidth, float iheight, const tARGB& colour,
@@ -137,6 +153,13 @@ protected:
         int mCharVertices, mCharTriangles;  ///< skinned vertices, main-pass triangles
         int mCharShortPalette;      ///< calls whose part uses palette entries the last GenerateBlendedMatrices left out
         double mCharMs;             ///< DrawCharModel's CPU time (skinning, lighting, records)
+        int mTrails, mTrailTris;    ///< board trails drawn (once per RenderMultipleBoardTrails), their triangles
+        int mWakes, mWakeTris;      ///< RenderBoardWake calls drawn, their triangles
+        int mEmitters[4];           ///< particle slots drawn: static, dynamic, dynamic colour, snow box
+        int mParticles, mParticleQuads; ///< particles generated, quads queued (blur copies included)
+        int mGridMeshes, mGridTris; ///< cPCGridMesh renders, their triangles
+        int mLineStrips;            ///< RenderLineStrip calls drawn (splines, debug lines)
+        double mEffectMs;           ///< the effect slots' CPU time
     };
     /** What a dumped frame's camera file says about one 3D view. */
     struct sFrameCamera {
