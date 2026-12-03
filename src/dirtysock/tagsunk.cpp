@@ -5389,7 +5389,7 @@ static inline void sTagVec_00261A28_remove(char* self, char* name)
 {
     for (unsigned int i = 0; i < (unsigned int)((*(int*)(self + 0xB0) - *(int*)(self + 0xAC)) >> 2); i++) {
         void* e = ((BuddyMan*)self)->getMessage(i);
-        if (e != 0 && strcmp(*(void**)e, name) == 0) {
+        if (e != 0 && strcmp(((cPrivateMessage*)e)->mSender.Str, name) == 0) {
             ((BuddyMan*)self)->removeMessageAt(i);
             return;
         }
@@ -6187,9 +6187,9 @@ int BuddyMan::countMessagesFrom(int idx)
     int count = 0;
     unsigned int i;
     for (i = 0; i < sDsListK2_size(this); i++) {
-        void** message = (void**)getMessage(i);
+        cPrivateMessage* message = (cPrivateMessage*)getMessage(i);
         if (message != 0) {
-            if (strcmp(*message, key) == 0)
+            if (strcmp(message->mSender.Str, key) == 0)
                 count++;
         }
     }
@@ -6466,8 +6466,8 @@ void BuddyMan::removeTempEntry(int idx)
     {
         for (int i = getNumMessages() - 1; i >= 0; i--)
         {
-            void** message = (void**)getMessage(i);
-            if (message != 0 && strcasecmp(*message, nameStr.Str) == 0)
+            cPrivateMessage* message = (cPrivateMessage*)getMessage(i);
+            if (message != 0 && strcasecmp(message->mSender.Str, nameStr.Str) == 0)
                 removeMessageAt(i);
         }
     }
