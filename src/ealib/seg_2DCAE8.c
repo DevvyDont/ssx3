@@ -6208,14 +6208,19 @@ char *BIG_locateentryz_LOC(char *base, char *name, int idx, int *out1, int *out2
 //100%
 INCLUDE_ASM("ealib/seg_2DCAE8", BIG_locateentry);
 #ifdef SKIP_ASM
-extern void BIG_locateentryz();
-
 /**
- * Looks up a BIG archive entry by name or number: passes its five arguments (archive, name, number, offset out, size
- * out) straight to BIG_locateentryz and returns its result (the entry name, or 0). Declared void(void).
+ * Looks up a BIG archive entry by name or number: passes its five arguments straight to BIG_locateentryz (retail
+ * leaves them in $a0-$t0) and returns its result.
+ *
+ * @param base  the big-file header
+ * @param name  the entry name, or 0 to look up by @p idx
+ * @param idx  the entry index when @p name is 0
+ * @param out1  receives the entry's offset, or 0
+ * @param out2  receives the entry's size, or 0
+ * @return the entry's name in the directory, or 0 when not found
  */
-void BIG_locateentry(void) {
-    BIG_locateentryz();
+char *BIG_locateentry(char *base, char *name, int idx, int *out1, int *out2) {
+    return BIG_locateentryz_LOC(base, name, idx, out1, out2);
 }
 #endif
 
@@ -6672,12 +6677,12 @@ INCLUDE_ASM("ealib/seg_2DCAE8", FILEDEV_readreq);
 // From peak3project's fork (github.com/peak3project/ssx3).
 struct S_3350 { int a, b, c, d, e; };
 extern volatile struct S_3350 gHarddriveReadRequest_3350 __asm__("gHarddriveReadRequest");
-extern int func_003E4648(int);
+extern int func_003E4648(int fileIndex, int buffer, int fileOffset, int byteCount);
 
 /**
- * Starts a read on a device handle. A disc read goes to func_003E4648 (the other arguments pass through in their
- * registers) and its result is returned. A host read is only recorded (gHarddriveReadRequest) for the sync task FILEDEV_readexec,
- * which does it and completes the command; returns 1.
+ * Starts a read on a device handle. A disc read goes to func_003E4648 with the same buffer, offset and count (retail
+ * leaves them in $a1-$a3) and its result is returned. A host read is only recorded (gHarddriveReadRequest) for the
+ * sync task FILEDEV_readexec, which does it and completes the command; returns 1.
  *
  * @param fsHandle  the device handle
  * @param buffer  the destination
@@ -6688,7 +6693,7 @@ extern int func_003E4648(int);
 int FILEDEV_readreq(int fsHandle, int buffer, int fileOffset, int byteCount) {
     int lo = fsHandle & 0xFFFFFF;
     if ((fsHandle >> 24) == 1) {
-        return func_003E4648(lo);
+        return func_003E4648(lo, buffer, fileOffset, byteCount);
     }
     gHarddriveReadRequest_3350.a = 1;
     gHarddriveReadRequest_3350.b = lo;

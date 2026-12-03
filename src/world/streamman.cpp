@@ -306,7 +306,7 @@ void cStreamMan::update()
 }
 #endif
 
-extern "C" void* unpack(int);
+extern "C" void* unpack(int src, int dst);
 
 //100%
 INCLUDE_ASM("world/streamman", cStreamMan_decompressChunk__FPviii);
@@ -324,7 +324,7 @@ INCLUDE_ASM("world/streamman", cStreamMan_decompressChunk__FPviii);
  */
 void* cStreamMan::decompressChunk(int dst, int srcSize, int src)
 {
-    return unpack(src);
+    return unpack(src, dst);
 }
 #endif
 

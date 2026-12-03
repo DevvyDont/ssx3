@@ -1131,16 +1131,17 @@ int f_4740(unsigned char *src, unsigned char *dst) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", unpack);
 #ifdef SKIP_ASM
-extern void unpackz();
-
 /**
  * Unpacks compressed data (the public entry point); forwards to unpackz.
  *
- * Declared without parameters: the source and destination pointers pass through in $4 and $5 untouched, and
- * unpackz's unpacked size is returned.
+ * Retail leaves the source and destination pointers in $4 and $5 for the tail call.
+ *
+ * @param src  the packed data
+ * @param dst  the destination
+ * @return unpackz's unpacked size
  */
-void unpack(void) {
-    unpackz();
+int unpack(unsigned char *src, unsigned char *dst) {
+    return f_4740(src, dst);
 }
 #endif
 
@@ -1183,15 +1184,14 @@ int f_4818(unsigned char *src) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", unpacksize);
 #ifdef SKIP_ASM
-extern void unpacksizez();
-
 /**
- * Returns the unpacked size of compressed data (forwards to unpacksizez).
+ * Returns the unpacked size of compressed data (forwards to unpacksizez). Nothing in the code or data calls it.
  *
- * The source pointer passes through in $a0 although the declaration takes none. Nothing in the code or data calls it.
+ * @param src  the packed data (retail leaves it in $a0 for the tail call)
+ * @return the unpacked size in bytes, or 0
  */
-void unpacksize(void) {
-    unpacksizez();
+int unpacksize(unsigned char *src) {
+    return f_4818(src);
 }
 #endif
 
@@ -3707,21 +3707,23 @@ int SNDSTRM_overheadtap_7AC8(int maxRequests, int maxChunks) {
 //100% - objdiff report; single-function view differs only in a relocation name
 INCLUDE_ASM("ealib/seg_2B4578", SNDSTRM_overhead);
 #ifdef SKIP_ASM
-extern int SNDSTRM_overheadtap();
+extern int SNDSTRM_overheadtap(int maxRequests, int maxChunks);
 extern int STREAM_overhead(int, int, int);
 
 /**
  * Returns the memory a stream with its own file queue needs.
  *
- * SNDSTRM_overheadtap (arguments passed through in registers) plus STREAM_overhead(maxRequests + 2, 1, 1).
+ * SNDSTRM_overheadtap(maxRequests, maxChunks) (retail passes both through in $a0 / $a1) plus
+ * STREAM_overhead(maxRequests + 2, 1, 1).
  *
  * @param maxRequests  maximum queued requests
+ * @param maxChunks  maximum chunks (the packet player's)
  * @return bytes needed
  */
-int SNDSTRM_overhead(int maxRequests) {
+int SNDSTRM_overhead(int maxRequests, int maxChunks) {
     int overhead;
 
-    overhead = SNDSTRM_overheadtap();
+    overhead = SNDSTRM_overheadtap(maxRequests, maxChunks);
     return overhead + STREAM_overhead(maxRequests + 2, 1, 1);
 }
 #endif

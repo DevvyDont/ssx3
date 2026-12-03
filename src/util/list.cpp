@@ -148,10 +148,8 @@ INCLUDE_ASM("util/list", cList_last);
  */
 int * cList::last()
 {
-    int *temp_2;
-
-    temp_2 = (*(int**)&mEnd);
-    return ((*temp_2 ^ (int) temp_2) == 0) ? 0 : temp_2;
+    cListNode* tail = mEnd.mpPrev;
+    return (((int)tail->mpPrev ^ (int)tail) == 0) ? 0 : (int*)tail;
 }
 #endif
 
@@ -251,11 +249,11 @@ INCLUDE_ASM("util/list", cList_clear__FPv);
  */
 void cList::clear()
 {
-    void* sentinel = (char*)&mEnd;
-    mStart.mpNext = (cListNode*)sentinel;
-    *(void**)&mEnd = ((void*)this);
-    mEnd.mpNext = (cListNode*)sentinel;
-    *(void**)this = ((void*)this);
+    cListNode* sentinel = &mEnd;
+    mStart.mpNext = sentinel;
+    mEnd.mpPrev = &mStart;
+    mEnd.mpNext = sentinel;
+    mStart.mpPrev = &mStart;
 }
 #endif
 
