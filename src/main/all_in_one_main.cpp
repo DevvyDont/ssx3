@@ -2063,7 +2063,6 @@ extern "C" void AccountMenu__AccountMenu(AccountMenu* self, int flags)
 INCLUDE_ASM("main/all_in_one_main", DeletePersonaMenu__DeletePersonaMenu);
 #ifdef SKIP_ASM
 struct VEnt { short delta; short idx; void (*fn)(void*, int); };
-struct VTab { int a; int b; VEnt dtor; };
 extern "C" void cMenuItem__cMenuItem(void* item, int flags) __asm__("_$_9cMenuItem");
 extern "C" void cMenu__cMenu(void* menu, int flags) __asm__("_$_5cMenu");
 
@@ -2083,7 +2082,11 @@ extern "C" void DeletePersonaMenu__DeletePersonaMenu(DeletePersonaMenu* self, in
         cCommandMenuItem *elem = end;
         while (((&self->mPersonaItems[0])) != elem) {
             elem--;
-            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
+#if RETAIL_VTABLES
+            ((VEnt*)VPTR_OF(cMenuItem, elem))[1].fn(vthis(elem, ((VEnt*)VPTR_OF(cMenuItem, elem))[1]), 0);
+#else
+            elem->~cCommandMenuItem();
+#endif /* RETAIL_VTABLES */
         }
     }
     cMenuItem__cMenuItem(&self->mSpaceItem, 2);
@@ -2206,7 +2209,11 @@ extern "C" void LobbyMenu__LobbyMenu(LobbyMenu* self, int flags) {
         cCommandMenuItem *elem = end;
         while (((&self->mRoomItems[0])) != elem) {
             elem--;
-            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
+#if RETAIL_VTABLES
+            ((VEnt*)VPTR_OF(cMenuItem, elem))[1].fn(vthis(elem, ((VEnt*)VPTR_OF(cMenuItem, elem))[1]), 0);
+#else
+            elem->~cCommandMenuItem();
+#endif /* RETAIL_VTABLES */
         }
     }
     cMenuItem__cMenuItem(&self->mSpaceItem, 2);
@@ -2234,7 +2241,11 @@ extern "C" void RoomMenu__RoomMenu(RoomMenu* self, int flags) {
         cCommandMenuItem *elem = ((&self->mUserItems[0])) + 24;
         while (((&self->mUserItems[0])) != elem) {
             elem--;
-            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
+#if RETAIL_VTABLES
+            ((VEnt*)VPTR_OF(cMenuItem, elem))[1].fn(vthis(elem, ((VEnt*)VPTR_OF(cMenuItem, elem))[1]), 0);
+#else
+            elem->~cCommandMenuItem();
+#endif /* RETAIL_VTABLES */
         }
     }
     cMenuItem__cMenuItem(&self->mSpaceItem, 2);
@@ -2261,7 +2272,11 @@ extern "C" void ChatMenu__ChatMenu(ChatMenu* self, int flags) {
         cCommandMenuItem *elem = ((&self->mMessageItems[0])) + 14;
         while (((&self->mMessageItems[0])) != elem) {
             elem--;
-            ((VTab*)VPTR_OF(cMenuItem, elem))->dtor.fn(vthis(elem, ((VTab*)VPTR_OF(cMenuItem, elem))->dtor), 0);
+#if RETAIL_VTABLES
+            ((VEnt*)VPTR_OF(cMenuItem, elem))[1].fn(vthis(elem, ((VEnt*)VPTR_OF(cMenuItem, elem))[1]), 0);
+#else
+            elem->~cCommandMenuItem();
+#endif /* RETAIL_VTABLES */
         }
     }
     cMenuItem__cMenuItem(&self->mEnterChatItem, 2);

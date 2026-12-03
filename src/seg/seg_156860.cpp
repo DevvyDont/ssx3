@@ -3129,7 +3129,7 @@ INCLUDE_ASM("seg/seg_156860", cGameComm_updateMessageDisplay);
 #ifdef SKIP_ASM
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern "C" cUIState* cUIStateStack_findState(void* mgr, int hash);
-extern "C" void strcpy1(char* dst, const char* src);
+extern "C" void strcpy1(char* dst, const unsigned short* src);
 extern char str_hud_d[];
 extern char str_kT_POPUPCMNOtherPauseMenu[];
 extern char str_kT_OVRCMNWaitPlayer_b[];
@@ -3137,7 +3137,7 @@ extern char str_kT_OVRCMNWaitPlayer_b[];
 struct sVEntS_8CB0 {
     short delta;
     short index;
-    const char* (*fn)(void*, int);
+    unsigned short* (*fn)(void*, int);
 };
 
 // Whether no NIS cut-scene list is playing: mPlayingNISList is 2 when none is (the engine's constructor sets 2,
@@ -3147,12 +3147,16 @@ static inline int gcNoNISPlaying_8CB0()
     return ScriptEngine->mPlayingNISList == 2;
 }
 
-// Looks up the string table entry for `name` (vtable slot 4 of the global string table at SSXApp+0x8C).
-static inline const char* gcString_8CB0(char* name)
+// The localised string for `name` (FELocale's getStringByHash, slot 4).
+static inline unsigned short* gcString_8CB0(char* name)
 {
     cFELocale* tbl = SSXApp->FELocale;
+#if RETAIL_VTABLES
     sVEntS_8CB0* vt = (sVEntS_8CB0*)VPTR_OF(cUILocaleInterface, tbl);
     return vt[4].fn(vthis(tbl, vt[4]), GetHashValue32(name));
+#else
+    return tbl->getStringByHash(GetHashValue32(name));
+#endif /* RETAIL_VTABLES */
 }
 
 /**

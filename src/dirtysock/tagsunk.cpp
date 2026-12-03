@@ -756,9 +756,13 @@ void LobbyMan::onplaymsg(LobbyApiMsgT* msg)
             tBERuleOptionDB* cfg = &cBERules_mRules;
             cfg->MyRules.Flags |= 0x1C0;
             cBENewRaceInterface_setNumberAI(ri, 0);
+#if RETAIL_VTABLES
             // slot 1: submit
             sVEntryA1D0* vt = (sVEntryA1D0*)VPTR_OF(cBEInterface, ri);
             vt[1].fn(vthis(ri, vt[1]));
+#else
+            ri->submit();
+#endif /* RETAIL_VTABLES */
         }
     }
     int type = 239;

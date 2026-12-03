@@ -1949,12 +1949,16 @@ void cDebugFE::gainFocus()
     cGraphicsMan_UploadTextures((char*)GrMan);
     cDepthFog_m_Enable = 0;
     cPS2GraphicsMan* graphicsMan = GrMan;
+#if RETAIL_VTABLES
     // SetScreenClearColour (slot 15) by hand, its vptr and slot words read through plain pointers: retail's loads may
     // alias the cDepthFog_m_Enable store, so GrMan is loaded after it (member loads would let the load move up).
     sVEntry<void(void*, const tRGB&)>* vt = *(sVEntry<void(void*, const tRGB&)>**)&VPTR_OF(cGraphicsMan, graphicsMan);
     short* delta = &vt[15].delta;
     void (**fn)(void*, const tRGB&) = &vt[15].fn;
     (*fn)(vthis(graphicsMan, *delta), tRGBInit(0.0f, 0.0f, 0.0f));
+#else
+    graphicsMan->SetScreenClearColour(tRGBInit(0.0f, 0.0f, 0.0f));
+#endif /* RETAIL_VTABLES */
 }
 #endif
 
@@ -2095,12 +2099,17 @@ static inline void setC5_17FBF0(sRS_17FBF0* r, int v) { r->c5 = v; }
 bool cDebugFE::render()
 {
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+#if RETAIL_VTABLES
     sVEntry<void>* vt = (sVEntry<void>*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
     if (!((FnI_17FBF0)vt[17].fn)((char*)ps2GraphicsMan + vt[17].delta)) {
+#else
+    if (!ps2GraphicsMan->IsRenderReady()) {
+#endif /* RETAIL_VTABLES */
         return false;
     }
     if (cFadeScreen_drawFade(((char*)this)) == 0) {
         cPS2GraphicsMan* graphicsMan1 = GrMan;
+#if RETAIL_VTABLES
         sVEntry<void>* vt1 = (sVEntry<void>*)VPTR_OF(cGraphicsMan, graphicsMan1);
         char* this1 = (char*)graphicsMan1 + vt1[15].delta;
         sVec4_17FBF0 pos;
@@ -2117,6 +2126,14 @@ bool cDebugFE::render()
         cPS2GraphicsMan* graphicsMan3 = GrMan;
         sVEntry<void>* vt3 = (sVEntry<void>*)VPTR_OF(cGraphicsMan, graphicsMan3);
         ((FnP_17FBF0)vt3[34].fn)((char*)graphicsMan3 + vt3[34].delta, &t4mat_Identity);
+#else
+        tRGB clearColour = {0.0f, 0.0f, 0.0f};
+        graphicsMan1->SetScreenClearColour(clearColour);
+        cPS2GraphicsMan* graphicsMan2 = GrMan;
+        graphicsMan2->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, -1.0f, 1.0f, 0, 0);
+        cPS2GraphicsMan* graphicsMan3 = GrMan;
+        graphicsMan3->SetView1(t4mat_Identity);
+#endif /* RETAIL_VTABLES */
         cPS2GraphicsMan* graphicsMan4 = GrMan;
         setB23_17FBF0(rs_17FBF0((char*)graphicsMan4), 2);
         setB20_17FBF0(rs_17FBF0((char*)graphicsMan4), 3);
@@ -2128,8 +2145,12 @@ bool cDebugFE::render()
         ActiveScreen->draw();
     }
     cPS2GraphicsMan* graphicsMan5 = GrMan;
+#if RETAIL_VTABLES
     sVEntry<void>* vt5 = (sVEntry<void>*)VPTR_OF(cGraphicsMan, graphicsMan5);
     ((FnV_17FBF0)vt5[20].fn)((char*)graphicsMan5 + vt5[20].delta);
+#else
+    graphicsMan5->DrawFrame();
+#endif /* RETAIL_VTABLES */
     return true;
 }
 #endif
