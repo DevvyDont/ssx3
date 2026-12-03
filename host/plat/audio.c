@@ -225,6 +225,8 @@ static uint64_t gRequestedAt;           // when (host ns)
 static uint64_t gTurnSum, gTurnMax;     // request -> received: the thread's latency plus its tick (the log)
 static unsigned long long gLow;         // requests made because the device ran low (SDL)
 static unsigned long long gDry;         // alarms that found the device's queue empty: an underrun (SDL)
+static unsigned long long gFullEe;      // EE mixer PCM samples at full scale since the last 30 s report (the log)
+static unsigned long long gFullOut;     // output samples at full scale since then (the log)
 static unsigned long long gSent;        // buffers received in all (the log)
 static long long gFirstSound = -1;      // the first buffer that was not silent
 static int gOutFrames;                  // frames per buffer at the output rate (SPU2_RATE)
@@ -862,6 +864,20 @@ static void LogVoiceStarts(const struct VoiceBlock* vb)
 }
 
 /**
+ * Counts the samples of @p pcm (@p n of them) at full scale, -32768 or 32767. The EE mixer's PCM is clamped there by
+ * the game's own float-to-16-bit stage (SFILTER_ft16), as on a PS2: AUDIO.md, "The race mix's clipping".
+ */
+static unsigned FullScale(const short* pcm, int n)
+{
+    unsigned count = 0;
+    int i;
+
+    for (i = 0; i < n; i++)
+        count += pcm[i] == 32767 || pcm[i] == -32768;
+    return count;
+}
+
+/**
  * The IOP's side of one tick: the command buffer SNDDRV_thread has just sent. Answers the voice block and hands the
  * PCM blocks to the sink as left / right. Block i is speaker i of the speaker layout, and the stereo layout's
  * speaker 0 is the right one (AUDIO.md, "Channel order"): block 1 is left, block 0 right.
@@ -874,6 +890,7 @@ static void IopReceive(void)
     uint64_t turn = gRequested ? NowNs() - gRequestedAt : 0;
 
     LogVoiceStarts(SNDDRV_state.voiceBlock);
+    gFullEe += FullScale(r, SNDDRV_state.frameLength) + (l != r ? FullScale(l, SNDDRV_state.frameLength) : 0);
     if (gSolo < 0) {
         const char* solo = getenv("SSX3_AUDIO_SOLO");
         gSolo = !solo ? 0 : !strcmp(solo, "ee") ? 1 : !strcmp(solo, "spu2") ? 2 : !strcmp(solo, "iop") ? 3 : 0;
@@ -895,6 +912,7 @@ static void IopReceive(void)
         gOut[i] = (short)v;
         loud |= v;
     }
+    gFullOut += FullScale(gOut, 2 * frames);
     AudioOutWrite(gOut, frames);
     if (loud && gFirstSound < 0) {
         gFirstSound = (long long)gSent;
@@ -906,9 +924,14 @@ static void IopReceive(void)
     gTurnSum += turn;
     if (turn > gTurnMax)
         gTurnMax = turn;
-    if (gSent % 2812 == 0)              // every 30 s of output (93.75 buffers a second)
+    if (gSent % 2812 == 0) {            // every 30 s of output (93.75 buffers a second)
         HostLog("audio", "%llu buffers; request to receipt: mean %.2f ms, max %.2f ms; device: %llu early (low), "
                 "%llu underrun checks", gSent, gTurnSum / 1e6 / (double)gSent, gTurnMax / 1e6, gLow, gDry);
+        if (gFullEe || gFullOut)
+            HostLog("audio", "full scale in the last 30 s: %llu samples of the EE mixer's PCM (the game's own clamp, "
+                    "as on a PS2), %llu of the output", gFullEe, gFullOut);
+        gFullEe = gFullOut = 0;
+    }
 }
 
 /**
