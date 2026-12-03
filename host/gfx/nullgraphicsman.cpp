@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "nullgraphicsman.h"
+#include "gfxdraw.h"                    // GfxDisplayAspect
 #include "../plat/hostlog.h"
 
 #pragma clang diagnostic push
@@ -48,6 +49,8 @@ cNullGraphicsMan::cNullGraphicsMan()
     mTextureMemType = 0;
     mLockedTexture = -1;
     mFrameCount = 0;
+    mHorPlus = 1.0f;
+    mRaceViews = 0;
     mDisplayMode = 0;
     mDTV = 0;
     mClearColour.R = mClearColour.G = mClearColour.B = 0.0f;
@@ -215,6 +218,9 @@ void cNullGraphicsMan::DrawFrame()
     mLockedTexture = -1;
     *m_pCurrentDrawState = gDefaultDrawState;
     mFrameCount++;
+    float aspect = GfxDisplayAspect();
+    mHorPlus = mRaceViews && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
+    mRaceViews = 0;
 }
 
 /** The PS2's GM_FULLSCREEN / GM_WIDESCREEN (letterbox) / GM_ANIMORPHIC values (cPS2GraphicsMan_SetTVDisplayFormat). */
@@ -357,6 +363,7 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
         sx *= mTVDisplayFormat.mfXAspectAdjust;
         sy *= mTVDisplayFormat.mfYAspectAdjust;
     }
+    sx *= horPlus();
     float zA = -minz / (maxz - minz);       // GS depth / its range: 1 at minz, 0 at maxz
     t4Matrix& m = mViewport.mScreen;
     memset(&m, 0, sizeof m);
@@ -369,6 +376,19 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
     m.row[3].z = -maxz * zA;
     setScissor(win.X, win.Y, win.W, win.H);
     setPerspectiveProjection(fov, minz, maxz);
+}
+
+/**
+ * Round S8: the Hor+ factor on a perspective projection's horizontal scale (mHorPlus), less the game's anamorphic
+ * 0.75 when GM_ANIMORPHIC set it (the picture's real shape replaces the TV's).
+ */
+float cNullGraphicsMan::horPlus() const
+{
+    if (mHorPlus == 1.0f)
+        return 1.0f;
+    if (mTVDisplayFormat.mDisplayFormat == GM_ANIMORPHIC && mTVDisplayFormat.mfXAspectAdjust > 0.0f)
+        return mHorPlus / mTVDisplayFormat.mfXAspectAdjust;
+    return mHorPlus;
 }
 
 /** The 4-float vector (@p x, @p y, @p z, @p w). */
@@ -405,6 +425,7 @@ void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zF
         sx *= mTVDisplayFormat.mfXAspectAdjust;
         sy *= mTVDisplayFormat.mfYAspectAdjust;
     }
+    sx *= horPlus();
     float offX = 32768.0f - (float)(kScreenWidth * 8);
     float offY = 32768.0f - (float)(kScreenHeight * 8);
     float zA = (-kZScale * zNear) / (zFar - zNear);
@@ -423,6 +444,7 @@ void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zF
         px *= mTVDisplayFormat.mfXAspectAdjust;
         py *= mTVDisplayFormat.mfYAspectAdjust;
     }
+    px *= horPlus();
     float sw = (float)kScreenWidth;
     float cx = (w * 0.5f - sw * 0.5f) + x;
     float sh = (float)kScreenHeight;

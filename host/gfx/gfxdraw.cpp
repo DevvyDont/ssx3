@@ -6,6 +6,18 @@
 
 #include "gfxdraw.h"
 
+static float sDisplayAspect = 4.0f / 3.0f;
+
+float GfxDisplayAspect()
+{
+    return sDisplayAspect;
+}
+
+void GfxSetDisplayAspect(float aspect)
+{
+    sDisplayAspect = aspect > 0.1f ? aspect : 4.0f / 3.0f;
+}
+
 const char* GfxGetEnv(const char* name)
 {
     const char* v = getenv(name);
@@ -85,6 +97,7 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mRecord = -1;
     d->mPass = -1;
     d->mTarget = -1;
+    d->mOverlay = 0;
     memcpy(d->mSortState, sortState, sizeof d->mSortState);
     d->mSortView = sortView;
     sGfxVertex* v = list->mVertices + list->mNumVertices;

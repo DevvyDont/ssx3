@@ -96,6 +96,16 @@ struct sGfxDraw {
     // the front end's bookkeeping (back ends ignore it): what cPS2DeferManager buckets and sorts the draw by
     unsigned int mSortState[5]; ///< the game's sDrawState words (scissor index in word 2's low 5 bits; textures)
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
+    unsigned char mOverlay;     ///< round S8: eGfxOverlay (the 2D layers, 9 and up: HUD, text, movies)
+};
+/** sGfxDraw::mOverlay: how a 2D-layer draw sits on a picture wider than 4:3 (cPCGraphicsMan::classifyOverlay). */
+enum eGfxOverlay {
+    kGfxOverlayNone = 0,        ///< a 3D layer: the 3D space
+    kGfxOverlayCentre = 1,      ///< the 4:3 layout, centred
+    kGfxOverlayLeft = 2,        ///< an element in the left third: may anchor to the picture's left edge
+    kGfxOverlayRight = 3,       ///< ... the right third: to the right edge
+    kGfxOverlayFull = 4,        ///< as wide as the screen (fades, flashes, movies): across the picture
+    kGfxOverlayPending = 5      ///< (classifying)
 };
 
 /** What a 3D record holds (round S1: records; round S2: patches are filled; round S3: model meshes are drawn). */
@@ -256,12 +266,23 @@ struct sGfxDrawList {
     unsigned char mClear[4];    ///< R, G, B, A
     unsigned char mPresent[3];  ///< the display copy's R, G, B multiplier, GS units (128 = 1.0; up to 255)
     int mFrame;                 ///< frames ended before this one
+    /**
+     * Round S8: 1 when the frame's 3D was projected for a picture wider than 4:3 (Hor+: GfxDisplayAspect, races
+     * only), so the 3D layers span the whole picture and the 2D ones (mOverlay) keep a 4:3 area; 0: all 4:3.
+     */
+    int mWide;
 };
 
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record
 };
 
+/**
+ * Round S8: the shape of the picture the back end shows (width / height; 4/3 unless a back end with a window says
+ * otherwise, from the settings aspect / widescreen and the window). The front end projects races for it (Hor+).
+ */
+float GfxDisplayAspect();
+void GfxSetDisplayAspect(float aspect);
 /** The environment variable @p name, or 0 when unset or empty (no system headers in the game-header units). */
 const char* GfxGetEnv(const char* name);
 
@@ -417,6 +438,17 @@ public:
      * @p id draw into and others sample like any texture (round S7: the rider shadows). By default a blank texture.
      */
     virtual void CreateTarget(int id, int width, int height);
+    /**
+     * Texture @p id made from a texture pack's replacement file (@p dds: a DDS, else a PNG; @p size bytes) in place of
+     * the converted texture of @p gsWidth x @p gsHeight (the GS size the UVs are normalised to; the file may be any
+     * size) and LOD bias @p lodK. @return 1, or 0 when the back end cannot (the caller uploads the converted one)
+     */
+    virtual int CreateReplacement(int id, const unsigned char* file, unsigned int size, int dds, int gsWidth,
+                                  int gsHeight, float lodK)
+    {
+        (void)id, (void)file, (void)size, (void)dds, (void)gsWidth, (void)gsHeight, (void)lodK;
+        return 0;
+    }
 };
 
 /**

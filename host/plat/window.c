@@ -1,14 +1,18 @@
 // Host platform layer: plat/window, the game window (see window.h). Never compiled by the PS2 build.
 #include "window.h"
 
-/** The 4:3 picture: x / y scaled from the larger of the two fits, centred (width * 3 vs height * 4). */
-void PlatWindowPictureRect(int width, int height, int rect[4])
+/** The picture: the larger of the two fits, centred. */
+void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 {
     int w = width, h = height;
-    if (w * 3 > h * 4)
-        w = h * 4 / 3;              // wider than 4:3: bars left and right
+    if (aspect <= 0.0f || height <= 0)
+        aspect = height > 0 ? (float)width / (float)height : 4.0f / 3.0f;
+    if ((float)w > (float)h * aspect + 0.5f)
+        w = (int)((float)h * aspect + 0.5f);    // wider than the picture: bars left and right
     else
-        h = w * 3 / 4;              // taller: bars top and bottom
+        h = (int)((float)w / aspect + 0.5f);    // taller: bars top and bottom
+    w = w > width ? width : w;
+    h = h > height ? height : h;
     rect[0] = (width - w) / 2;
     rect[1] = (height - h) / 2;
     rect[2] = w;
@@ -19,6 +23,7 @@ void PlatWindowPictureRect(int width, int height, int rect[4])
 
 #include "hostlog.h"
 #include "input.h"
+#include "settings.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -26,8 +31,8 @@ void PlatWindowPictureRect(int width, int height, int rect[4])
 #include <SDL3/SDL.h>
 
 enum {
-    kWindowWidth = 960,             ///< the initial size: 1.5 x the 640 x 480 4:3 picture
-    kWindowHeight = 720
+    kWindowWidth = 1920,            ///< the initial size when the settings give none
+    kWindowHeight = 1080
 };
 
 static SDL_Window* gWindow;
@@ -36,6 +41,7 @@ static int gHidden;
 static int gPumps;                  // PlatWindowPump calls (frames) so far
 static int gResizeAt = -1;          // SSX3_WINDOW_RESIZE: the pump that resizes the window, and to what
 static int gResizeWidth, gResizeHeight;
+static int gFullscreenAt = -1;      // SSX3_WINDOW_FULLSCREEN: the pump that toggles fullscreen
 static int gVideo;                  // SDL video is initialised
 static Uint64 gLastPump, gMaxGap;   // SDL_GetTicksNS of the last pump (or the window's creation); the longest gap
 
@@ -78,6 +84,10 @@ int PlatWindowOpen(void)
     gHidden = hidden && *hidden && *hidden != '0';
     if (gHidden)
         flags |= SDL_WINDOW_HIDDEN;
+    width = PlatSettingInt("window_width", kWindowWidth);
+    height = PlatSettingInt("window_height", kWindowHeight);
+    if (width < 64 || height < 64)
+        width = kWindowWidth, height = kWindowHeight;
     if (getenv("SSX3_WINDOW") && !ParseSize(getenv("SSX3_WINDOW"), &width, &height)) {
         HostLog("window", "SSX3_WINDOW=%s: not WxH", getenv("SSX3_WINDOW"));
         width = kWindowWidth, height = kWindowHeight;
@@ -87,8 +97,22 @@ int PlatWindowOpen(void)
         HostLog("window", "SSX3_WINDOW_RESIZE=%s: not FRAME:WxH", resize);
         gResizeAt = -1;
     }
+    if (getenv("SSX3_WINDOW_FULLSCREEN"))
+        gFullscreenAt = atoi(getenv("SSX3_WINDOW_FULLSCREEN"));
     if (!PlatWindowInit())
         return 0;
+    if (!getenv("SSX3_WINDOW")) {       // the settings' size, made to fit the desktop (keeping its shape)
+        SDL_Rect usable;
+        if (SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &usable) && usable.w > 0 && usable.h > 0) {
+            int maxW = usable.w * 9 / 10, maxH = usable.h * 9 / 10;
+            if (width > maxW || height > maxH) {
+                float k = (float)maxW / width < (float)maxH / height ? (float)maxW / width : (float)maxH / height;
+                width = (int)(width * k), height = (int)(height * k);
+            }
+        }
+    }
+    if (PlatSettingInt("fullscreen", 0))
+        flags |= SDL_WINDOW_FULLSCREEN;     // borderless desktop fullscreen (no display mode is set)
     gWindow = SDL_CreateWindow("SSX 3", width, height, flags);
     if (!gWindow) {
         HostLog("window", "SDL_CreateWindow failed: %s", SDL_GetError());
@@ -117,6 +141,16 @@ void PlatWindowPixelSize(int* width, int* height)
         SDL_GetWindowSizeInPixels(gWindow, width, height);
 }
 
+/** Alt+Enter: borderless (desktop) fullscreen on or off; the back end follows the new drawable size. */
+static void ToggleFullscreen(void)
+{
+    int on = !(SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN);
+    if (!SDL_SetWindowFullscreen(gWindow, on))
+        HostLog("window", "fullscreen %s failed: %s", on ? "on" : "off", SDL_GetError());
+    else
+        HostLog("window", "fullscreen %s", on ? "on" : "off");
+}
+
 void PlatWindowPump(void)
 {
     SDL_Event e;
@@ -131,11 +165,18 @@ void PlatWindowPump(void)
                     gPumps);
     }
     gLastPump = now;
+    if (gPumps == gFullscreenAt)
+        ToggleFullscreen();
     if (gPumps++ == gResizeAt) {
         HostLog("window", "SSX3_WINDOW_RESIZE: %dx%d", gResizeWidth, gResizeHeight);
         SDL_SetWindowSize(gWindow, gResizeWidth, gResizeHeight);
     }
     while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)
+            && (e.key.mod & SDL_KMOD_ALT)) {
+            ToggleFullscreen();             // Alt+Enter: the game does not see it
+            continue;
+        }
         if (PlatInputSdlEvent(&e))
             continue;
         switch (e.type) {

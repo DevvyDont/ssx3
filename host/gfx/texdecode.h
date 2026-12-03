@@ -59,6 +59,27 @@ unsigned char* GfxDecodeTexture(const sGfxTexSource* src, int* pow2Width, int* p
  */
 unsigned char* GfxDecodeMipChain(const sGfxTexSource* src, const unsigned char* level0, int* levels);
 
+/**
+ * GS local-memory address of pixel (@p x, @p y) in a buffer @p bw x 64 pixels wide at base 0 (texdecode.cpp's model):
+ * @p bpp 32 (PSMCT32) gives a word address, 8 (PSMT8) a byte address, 4 (PSMT4) a nibble address.
+ */
+int GfxGsAddress(int bpp, int x, int y, int bw);
+
+/** The bits per texel of eGfxTexelFormat @p format (32, 24, 16, 8, 4), or 0. */
+int GfxTexelBits(int format);
+
+/** The stored bytes of mip level @p level of @p src (each level at least 256 bytes: cTextureMan_buildPixelUpload). */
+const unsigned char* GfxLevelData(const sGfxTexSource* src, int level);
+
+/** The PSMCT32 image a swizzled (INDEX8S / INDEX4S) level is uploaded as: its width and height (TEXTURES.md §4). */
+void GfxSwizzledUploadSize(const sGfxTexSource* src, int level, int* upw, int* uph);
+
+/**
+ * The indices of paletted level @p level of @p src, row-major ((w >> level) x (h >> level) bytes, malloc'd: free()
+ * it), through the GS model for the swizzled formats. @return 0 for other formats or an aliasing layout
+ */
+unsigned char* GfxLevelIndices(const sGfxTexSource* src, int level);
+
 /** Frees a GfxDecodeTexture image. */
 void GfxFreeTexture(unsigned char* texels);
 

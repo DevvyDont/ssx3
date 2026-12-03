@@ -109,6 +109,7 @@ void cPCGraphicsMan::UpdateFullScreenEffects(int view)
 void cPCGraphicsMan::RenderFullScreenEffects(int view)
 {
     cNullGraphicsMan::RenderFullScreenEffects(view);
+    mRaceViews = 1;                             // round S8: cGame::render's frame (the next one may go Hor+)
     if (view >= 0 && view < 2) {
         updateMatrices();
         mFxViews[view].mScreen = mViewport.mProj.mScreenMatrix;

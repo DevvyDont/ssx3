@@ -5,6 +5,7 @@
 #include "swbackend.h"
 #include "d3d11backend.h"
 #include "texdecode.h"
+#include "texpack.h"
 #include "../plat/hostlog.h"
 
 #include <stdio.h>
@@ -230,6 +231,8 @@ cPCGraphicsMan::cPCGraphicsMan()
     mFrameHas3D = 0;
     mPresetsBuilt = 0;
     mTexUploads = mTexChains = mTexNoChain = 0;
+    mTexReplaced = 0;
+    mTexReplacedBytes = 0.0;
     memset(mTexLodK, 0, sizeof mTexLodK);
     mCharStamp = 0;
     mFrameDir = GfxGetEnv("SSX3_FRAME_DIR");
@@ -324,9 +327,57 @@ void cPCGraphicsMan::uploadTexture(int id)
     mTexUploads++;
     mTexChains += levels > 1;
     mTexNoChain += t.mMipmaps > 0 && levels <= 1;
-    mBackend->CreateTexture(id, pw, ph, chain ? chain : rgba, levels, levels > 1 ? mTexLodK[id] : 0.0f);
+    if (!replaceTexture(id, src, pw, ph, levels > 1 ? mTexLodK[id] : 0.0f))
+        mBackend->CreateTexture(id, pw, ph, chain ? chain : rgba, levels, levels > 1 ? mTexLodK[id] : 0.0f);
     GfxFreeTexture(chain);
     GfxFreeTexture(rgba);
+}
+
+/**
+ * The texture pack (texpack.h): texture @p id's PCSX2 name; when the pack has a replacement for it, the back end makes
+ * the texture from that file instead (@p pw x @p ph: the GS size the game's UVs are normalised to; @p lodK its LOD
+ * bias). SSX3_TEXPACK_LOG=file lists every name computed (the base level's, and with mips every level's) and whether
+ * the pack and the dumps\ folder beside it hold it. @return 1 when the replacement was made
+ */
+int cPCGraphicsMan::replaceTexture(int id, const sGfxTexSource& src, int pw, int ph, float lodK)
+{
+    static const char* sLogPath = GfxGetEnv("SSX3_TEXPACK_LOG");
+    static FILE* sLog;
+    if (!GfxTexPackEnabled() && !sLogPath)
+        return 0;
+    sGfxTexName name, all;
+    if (!GfxTexPackName(&src, 1, &name))
+        return 0;
+    int hasAll = src.mMipmaps > 0 && GfxTexPackName(&src, src.mMipmaps + 1, &all);
+    int found = GfxTexPackFind(name);
+    if (!found && hasAll && GfxTexPackFind(all))
+        name = all, found = 1;
+    if (sLogPath) {
+        if (!sLog)
+            sLog = fopen(sLogPath, "w");
+        if (sLog) {
+            char a[64], b[64];
+            GfxTexPackFormat(name, a, sizeof a);
+            b[0] = 0;
+            if (hasAll)
+                GfxTexPackFormat(all, b, sizeof b);
+            fprintf(sLog, "%d %d %dx%d %d %s %s %d %.8s\n", id, src.mFormat, src.mWidth, src.mHeight, src.mMipmaps, a,
+                    hasAll ? b : "-", found, mTextures[id].mName);
+            fflush(sLog);
+        }
+    }
+    if (!found)
+        return 0;
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    int dds = 0;
+    if (!GfxTexPackLoad(name, &data, &size, &dds))
+        return 0;
+    int ok = mBackend->CreateReplacement(id, data, size, dds, pw, ph, lodK);
+    GfxFreeTexture(data);                       // free()
+    mTexReplaced += ok;
+    mTexReplacedBytes += ok ? size : 0;
+    return ok;
 }
 
 /** The GS LOD bias of a texture with @p mipmaps levels (cTextureMan_AddTexture: K -185 with mips, 0 without), / 16. */
@@ -1901,7 +1952,8 @@ void cPCGraphicsMan::endFrameStats()
             t.mEmitters[2] * f, t.mEmitters[3] * f, t.mParticles * f, t.mParticleQuads * f, t.mGridMeshes * f,
             t.mGridTris * f, t.mLineStrips * f);
     HostLog("gfx", "3D frame %d: textures uploaded %d: %d with the PS2's mip levels, %d mipmapped without (padded or"
-            " undecodable: level 0 only)", mFrameCount, mTexUploads, mTexChains, mTexNoChain);
+            " undecodable: level 0 only); %d from the texture pack (%.1f MB of files)", mFrameCount, mTexUploads,
+            mTexChains, mTexNoChain, mTexReplaced, mTexReplacedBytes / 1048576.0);
     memset(&mStats, 0, sizeof mStats);
 }
 
@@ -2063,12 +2115,70 @@ void cPCGraphicsMan::traceFrame() const
 }
 
 /**
+ * Round S8: sGfxDraw::mOverlay for each draw, in the order the game submitted them (before the sort). Draws of layer
+ * 9 and up are the 2D overlay (HUD, text, movies). Consecutive overlay draws with one texture that touch or nearly
+ * touch (a string's glyphs, a meter's pieces) form one element; an element wholly in the left third of the 640-wide
+ * screen is anchored left, wholly in the right third right, one as wide as the screen (fades, flashes, movies) is
+ * stretched, the rest stay centred. The back end places them by its hud setting.
+ */
+void cPCGraphicsMan::classifyOverlay()
+{
+    int first = -1;                             // the current element's first draw
+    float ex0 = 0.0f, ey0 = 0.0f, ex1 = 0.0f, ey1 = 0.0f;
+    short texture = -2;
+    for (int i = 0; i <= mList.mNumDraws; i++) {
+        sGfxDraw* d = i < mList.mNumDraws ? &mList.mDraws[i] : 0;
+        int overlay = d && d->mPass < 0 && d->mRecord < 0 && d->mTarget < 0 && d->mNumVertices > 0
+                      && ((d->mSortState[2] & 0x3E0u) >> 5) >= 9;
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        if (d)
+            d->mOverlay = kGfxOverlayNone;
+        if (overlay) {
+            for (int k = 0; k < d->mNumVertices; k++) {
+                const sGfxVertex& v = mList.mVertices[d->mFirstVertex + k];
+                float w = v.mW > 1e-6f ? v.mW : 1e-6f;
+                float px = (v.mX / w + 1.0f) * (kGfxScreenWidth * 0.5f);
+                float py = (1.0f - v.mY / w) * (kGfxScreenHeight * 0.5f);
+                x0 = px < x0 ? px : x0, x1 = px > x1 ? px : x1, y0 = py < y0 ? py : y0, y1 = py > y1 ? py : y1;
+            }
+        }
+        float reach = (ey1 - ey0) > 8.0f ? (ey1 - ey0) : 8.0f;
+        int joins = overlay && first >= 0 && d->mState.mTexture == texture && x0 <= ex1 + reach && x1 >= ex0 - reach
+                    && y0 <= ey1 + 2.0f && y1 >= ey0 - 2.0f;
+        if (!joins && first >= 0) {             // close the element: classify its draws
+            unsigned char c = kGfxOverlayCentre;
+            if (ex0 <= 0.5f && ex1 >= kGfxScreenWidth - 0.5f)
+                c = kGfxOverlayFull;
+            else if (ex1 <= kGfxScreenWidth / 3.0f)
+                c = kGfxOverlayLeft;
+            else if (ex0 >= kGfxScreenWidth * 2.0f / 3.0f)
+                c = kGfxOverlayRight;
+            for (int k = first; k < i; k++)
+                if (mList.mDraws[k].mOverlay == kGfxOverlayPending)
+                    mList.mDraws[k].mOverlay = c;
+            first = -1;
+        }
+        if (!overlay)
+            continue;
+        d->mOverlay = kGfxOverlayPending;
+        if (first < 0) {
+            first = i;
+            ex0 = x0, ey0 = y0, ex1 = x1, ey1 = y1;
+            texture = d->mState.mTexture;
+        } else {
+            ex0 = x0 < ex0 ? x0 : ex0, ey0 = y0 < ey0 ? y0 : ey0, ex1 = x1 > ex1 ? x1 : ex1, ey1 = y1 > ey1 ? y1 : ey1;
+        }
+    }
+}
+
+/**
  * DrawFrame: the frame's draws go to the back end in the PS2's order, cleared to the screen clear colour (the PS2
  * clears with mClearColour, alpha 0x80) and shown through the display copy's colour multiplier (DisplayScale); then
  * the null renderer's end of frame (viewport, frame lock, draw state, the frame counter).
  */
 void cPCGraphicsMan::DrawFrame()
 {
+    classifyOverlay();
     GfxDrawListSortLikePs2(&mList);
     mList.mFrame = mFrameCount;
     mList.mClear[0] = (unsigned char)(unsigned int)(mClearColour.R * 255.0f);
@@ -2078,6 +2188,7 @@ void cPCGraphicsMan::DrawFrame()
     DisplayScale(mList.mPresent);
     queueShadows();                             // the rider shadows' targets and terrain projectors (shadows.cpp)
     queuePasses();                              // the full-screen passes at the layer splits (fullscreen.cpp)
+    mList.mWide = mHorPlus != 1.0f;             // round S8: projected Hor+ (nullgraphicsman.h)
     if (mList.mFrame == mTraceFrame)
         traceFrame();
     if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)

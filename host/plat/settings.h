@@ -1,0 +1,29 @@
+// Host platform layer: plat/settings, the PC port's settings file (notes/port/SETTINGS.md). Never compiled by the PS2
+// build.
+//
+// One INI file, settings.ini in the save folder (SaveFsRoot: %APPDATA%\SSX3 on Windows, SSX3_SAVE_DIR when set), or the
+// file SSX3_SETTINGS names. The first run writes it with every key at its default and a comment per key. Sections are
+// for the reader only (every key is unique). Each key can be overridden by an environment variable: SSX3_ and the key
+// in upper case (SSX3_MSAA=1 for msaa). Read once, on first use, by any thread.
+#ifndef HOST_PLAT_SETTINGS_H
+#define HOST_PLAT_SETTINGS_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * The value of setting @p key: the environment's SSX3_<KEY>, else the file's, else the built-in default (the keys are
+ * listed in settings.c and SETTINGS.md). @return the text (never 0; "" for an empty value); unknown keys give ""
+ */
+const char* PlatSetting(const char* key);
+
+/** PlatSetting as an integer; @p fallback when the value is empty or not a number. */
+int PlatSettingInt(const char* key, int fallback);
+
+/** The settings file's path (after the first PlatSetting call; "" when it could not be placed). */
+const char* PlatSettingsPath(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* HOST_PLAT_SETTINGS_H */

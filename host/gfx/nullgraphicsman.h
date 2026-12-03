@@ -333,6 +333,7 @@ protected:
     void setPerspectiveProjection(float fov, float zNear, float zFar);
     void setOrthographicProjection(float cx, float cy, float fx, float fy, float zNear, float zFar);
     void computeMatrices();
+    float horPlus() const;
     /** cPS2GraphicsMan::updateNetMat: the derived matrices, recomputed when a view or projection changed. */
     void updateMatrices()
     {
@@ -353,6 +354,14 @@ protected:
     int mTextureMemType;
     int mLockedTexture;             ///< LockFrameToTexture's target until RestoreFrameLock, else -1
     int mFrameCount;                ///< frames ended by DrawFrame (getCurrentFrameCount)
+    /**
+     * Round S8 (Hor+ widescreen): the factor on the perspective projections' horizontal scale this frame, (4/3) /
+     * GfxDisplayAspect() when the last frame rendered a race (mRaceViews: cGame::render's RenderFullScreenEffects)
+     * and the picture is wider than 4:3, else 1. The game's GM_ANIMORPHIC 0.75 gives way to it. Culling follows:
+     * ClipBoundBox and cGame::render's octree box both come from mNetMatrix.
+     */
+    float mHorPlus;
+    int mRaceViews;
     int mDisplayMode;
     int mDTV;
     tTVDisplayFormat mTVDisplayFormat;

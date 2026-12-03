@@ -4,15 +4,18 @@
 // present, so no window sits unpumped through the boot; that thread then owns it: SDL's event pump runs there, once
 // per game frame (the back end's EndFrame, after the present). A new longest gap between pumps from 0.25 s on is
 // logged, and the longest at exit (Windows marks a window "Not responding" after about 5 s without one: long loads).
-// The window is resizable; the PS2's 640 x 448 frame is shown at the TV's 4:3 aspect, scaled to fit and letterboxed
-// (PlatWindowPictureRect). Closing the window exits the process. The pump also feeds plat/input (input.h): SDL's
+// The window is resizable; the back end shows its picture at the aspect the settings give (PlatWindowPictureRect: 4:3,
+// 16:9 or the window's own), scaled to fit with black bars. Alt+Enter toggles borderless fullscreen (SDL's desktop
+// fullscreen), as the setting fullscreen = 1 does at start (round S8; plat/settings.h). Closing the window exits the
+// process. The pump also feeds plat/input (input.h): SDL's
 // gamepad subsystem starts with the video one, gamepad and key events go to PlatInputSdlEvent, and after the events
 // PlatInputSdlUpdate reads the pads and the keyboard (so input needs the D3D11 back end's window on Windows; the
 // script, SSX3_PAD_SCRIPT, needs neither).
 //
 // SSX3_HIDDEN=1 keeps the window hidden (automated runs: frames are checked through SSX3_FRAME_DIR, not on screen).
-// SSX3_WINDOW=WxH sets the initial size (default 960 x 720); SSX3_WINDOW_RESIZE=N:WxH resizes the window at the N-th
-// pump (frame), a test of the resize path without a screen.
+// The initial size is the settings' window_width x window_height (1920 x 1080), made to fit the desktop;
+// SSX3_WINDOW=WxH overrides it. SSX3_WINDOW_RESIZE=N:WxH resizes the window at the N-th pump (frame) and
+// SSX3_WINDOW_FULLSCREEN=N toggles fullscreen there: tests of those paths without a screen.
 // Windows only: on other hosts every function is a stub (PlatWindowOpen returns 0) and SDL is not needed.
 #ifndef HOST_PLAT_WINDOW_H
 #define HOST_PLAT_WINDOW_H
@@ -46,10 +49,10 @@ void PlatWindowPixelSize(int* width, int* height);
 void PlatWindowPump(void);
 
 /**
- * The rectangle the 4:3 picture fills in a drawable of @p width x @p height pixels: as large as fits, centred, the
- * rest left for black bars. @p rect receives x, y, width, height.
+ * The rectangle a picture of aspect @p aspect (width / height; 0: the drawable's own) fills in a drawable of @p width x
+ * @p height pixels: as large as fits, centred, the rest left for black bars. @p rect receives x, y, width, height.
  */
-void PlatWindowPictureRect(int width, int height, int rect[4]);
+void PlatWindowPictureRect(int width, int height, float aspect, int rect[4]);
 
 #ifdef __cplusplus
 }

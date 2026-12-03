@@ -28,6 +28,8 @@
 #include "nullgraphicsman.h"
 #include "gfxdraw.h"
 
+struct sGfxTexSource;
+
 struct tPatchRecord;
 struct cHalo;
 
@@ -124,6 +126,8 @@ protected:
     };
 
     void uploadTexture(int id);
+    int replaceTexture(int id, const sGfxTexSource& src, int pw, int ph, float lodK);
+    void classifyOverlay();
     t4Matrix screenWorld() const;
     int viewIndex(const t4Matrix& screenWorld);
     int scissorIndex();
@@ -281,6 +285,8 @@ protected:
     int mPresetsBuilt;
     float mTexLodK[kMaxTextures];               ///< per texture: the GS LOD bias K / 16 (AddTexture's centerx rule)
     int mTexUploads, mTexChains, mTexNoChain;   ///< textures uploaded; with PS2 mip levels; mipmapped, level 0 only
+    int mTexReplaced;                           ///< of those, made from the texture pack (texpack.h)
+    double mTexReplacedBytes;                   ///< and the replacement files' bytes
     unsigned int mCharStamp;        ///< DrawCharModel calls: draw-state word 3 (the PS2's lighting packet address)
 };
 

@@ -212,6 +212,70 @@ static int ClutIndex8(int i)
     return (i & 0xE7) | ((i & 0x08) << 1) | ((i & 0x10) >> 1);
 }
 
+int GfxGsAddress(int bpp, int x, int y, int bw)
+{
+    InitTables();
+    return bpp == 32 ? Addr32(x, y, bw) : (bpp == 8 ? Addr8(x, y, bw) : Addr4(x, y, bw));
+}
+
+const unsigned char* GfxLevelData(const sGfxTexSource* src, int level)
+{
+    int bpp = Bpp(src->mFormat), w = src->mWidth, h = src->mHeight;
+    const unsigned char* data = src->mTexels;
+    for (int lv = 0; lv < level; lv++) {        // cTextureMan_buildPixelUpload: each level at least 0x100 bytes
+        int size = (w >> lv) * (h >> lv) * bpp / 8;
+        data += size < 256 ? 256 : size;
+    }
+    return data;
+}
+
+int GfxTexelBits(int format)
+{
+    return Bpp(format);
+}
+
+void GfxSwizzledUploadSize(const sGfxTexSource* src, int level, int* upw, int* uph)
+{
+    int w = src->mWidth, h = src->mHeight;
+    if (Bpp(src->mFormat) == 8)
+        *upw = (w >> 1) >> level, *uph = (h >> 1) >> level;
+    else if (w == h)
+        *upw = (w >> 1) >> level, *uph = (h >> 2) >> level;
+    else
+        *upw = (w >> 2) >> level, *uph = (h >> 1) >> level;
+    *upw = *upw < 1 ? 1 : *upw;
+    *uph = *uph < 1 ? 1 : *uph;
+}
+
+unsigned char* GfxLevelIndices(const sGfxTexSource* src, int level)
+{
+    InitTables();
+    int bpp = Bpp(src->mFormat);
+    int lw = src->mWidth >> level, lh = src->mHeight >> level;
+    if ((bpp != 8 && bpp != 4) || !src->mTexels || lw < 1 || lh < 1)
+        return 0;
+    const unsigned char* data = GfxLevelData(src, level);
+    unsigned char* idx = (unsigned char*)malloc((size_t)lw * lh);
+    if (!idx)
+        return 0;
+    int ok = 1;
+    if (src->mFormat == kGfxTexIndex8S || src->mFormat == kGfxTexIndex4S) {
+        int upw, uph;
+        GfxSwizzledUploadSize(src, level, &upw, &uph);
+        ok = Unswizzle(data, lw, lh, bpp, upw, uph, idx);
+    } else if (bpp == 8) {
+        memcpy(idx, data, (size_t)lw * lh);
+    } else {
+        for (int i = 0; i < lw * lh; i++)
+            idx[i] = (unsigned char)((data[i >> 1] >> ((i & 1) * 4)) & 0xF);
+    }
+    if (!ok) {
+        free(idx);
+        return 0;
+    }
+    return idx;
+}
+
 int GfxDecodeTexels(const sGfxTexSource* src, int level, unsigned char* out, int outStride)
 {
     InitTables();
@@ -219,11 +283,7 @@ int GfxDecodeTexels(const sGfxTexSource* src, int level, unsigned char* out, int
     int w = src->mWidth, h = src->mHeight;
     if (!bpp || !src->mTexels || w <= 0 || h <= 0 || level < 0)
         return 0;
-    const unsigned char* data = src->mTexels;
-    for (int lv = 0; lv < level; lv++) {        // cTextureMan_buildPixelUpload: each level at least 0x100 bytes
-        int size = (w >> lv) * (h >> lv) * bpp / 8;
-        data += size < 256 ? 256 : size;
-    }
+    const unsigned char* data = GfxLevelData(src, level);
     int lw = w >> level, lh = h >> level;
     if (lw < 1 || lh < 1)
         return 0;
@@ -250,25 +310,8 @@ int GfxDecodeTexels(const sGfxTexSource* src, int level, unsigned char* out, int
     }
 
     // Paletted: the indices (linear, or through the GS model), then the CLUT.
-    unsigned char* idx = (unsigned char*)malloc((size_t)lw * lh);
-    if (!idx)
-        return 0;
-    int ok = 1;
-    if (src->mFormat == kGfxTexIndex8S || src->mFormat == kGfxTexIndex4S) {
-        int upw, uph;
-        if (bpp == 8)
-            upw = (w >> 1) >> level, uph = (h >> 1) >> level;
-        else if (w == h)
-            upw = (w >> 1) >> level, uph = (h >> 2) >> level;
-        else
-            upw = (w >> 2) >> level, uph = (h >> 1) >> level;
-        ok = Unswizzle(data, lw, lh, bpp, upw < 1 ? 1 : upw, uph < 1 ? 1 : uph, idx);
-    } else if (bpp == 8) {
-        memcpy(idx, data, (size_t)lw * lh);
-    } else {
-        for (int i = 0; i < lw * lh; i++)
-            idx[i] = (unsigned char)((data[i >> 1] >> ((i & 1) * 4)) & 0xF);
-    }
+    unsigned char* idx = GfxLevelIndices(src, level);
+    int ok = idx != 0;
     if (ok) {
         static const unsigned char kNoClut[4] = {0, 0, 0, 0};
         for (int y = 0; y < lh; y++) {

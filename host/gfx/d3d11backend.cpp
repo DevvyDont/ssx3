@@ -24,7 +24,10 @@ cGfxBackend* GfxCreateD3D11Backend()
 
 #include "framedump.h"
 #include "../plat/hostlog.h"
+#include "../plat/settings.h"
 #include "../plat/window.h"
+
+#include <math.h>
 
 /** The vertex layout below reads sGfxVertex in place. */
 typedef char tGfxVertexIs28Bytes[sizeof(sGfxVertex) == 28 ? 1 : -1];
@@ -45,6 +48,7 @@ static const char kShaderSource[] =
     "cbuffer cPresent : register(b1)\n"
     "{\n"
     "    float4 gScale;    // the display copy's RGB multiplier / 128\n"
+    "    float4 gUvRect;   // the frame's picture: UV origin and size (round S8)\n"
     "};\n"
     "cbuffer cTerrain : register(b2)\n"
     "{\n"
@@ -66,10 +70,30 @@ static const char kShaderSource[] =
     "    float4 gPassD;\n"
     "    float4 gFogTable[64]; // depth fog: the alpha per GS Z >> 8, four to an entry\n"
     "};\n"
+    "cbuffer cSpace : register(b6)\n"
+    "{\n"
+    "    float4 gSpaceA;   // the draw's space (round S8): x, y half its logical size; z, w device pixels per unit\n"
+    "    float4 gSpaceB;   // x, y its origin in the target (device pixels); z, w 2 / the target's size\n"
+    "    float4 gSpaceC;   // x, y (A.zw - 1) / 2: the attribute shift; z the GS LOD's resolution shift\n"
+    "};\n"
+
     "Texture2D gTexture : register(t0);\n"
     "Texture2D gLightPage : register(t1);\n"
     "Texture2D gDepth : register(t2);\n"
     "Texture2D gGlow : register(t3);\n"
+    "#ifdef MSAA\n"
+    "// round S8: the multisampled frame copy and depth, read per sample (the pass runs once per sample)\n"
+    "Texture2DMS<float4> gFrameMs : register(t4);\n"
+    "Texture2DMS<float4> gDepthMs : register(t5);\n"
+    "#define PASS_IN sPresentOut i, uint s : SV_SampleIndex\n"
+    "#define FRAME_AT(p) gFrameMs.Load(int2(p), s)\n"
+    "#define DEPTH_AT(p) gDepthMs.Load(int2(p), s).r\n"
+    "#else\n"
+    "#define PASS_IN sPresentOut i\n"
+    "#define FRAME_AT(p) gTexture.Load(int3(p, 0))\n"
+    "#define DEPTH_AT(p) gDepth.Load(int3(p, 0)).r\n"
+    "#endif\n"
+
     "SamplerState gSampler : register(s0);\n"
     "SamplerState gLightSampler : register(s1);\n"
     "\n"
@@ -82,17 +106,23 @@ static const char kShaderSource[] =
     "    float mW : TEXCOORD2;            // clip w (the GS LOD: log2(1 / Q))\n"
     "};\n"
     "\n"
-    "// as the software back end: the GS's 1/16-pixel vertex grid (XYZ2 is 12.4 fixed point); and the GS\n"
-    "// samples pixel (i, j) at (i, j), D3D at (i + 0.5, j + 0.5): the picture moves half a pixel. Depth is\n"
-    "// reversed: 1 - z / w, the GS's Z sense (1 near, 0 far), so the GS's GEQUAL is GREATER_EQUAL (and float\n"
-    "// depth keeps its precision far out)\n"
+    "// as the software back end: the GS's 1/16-pixel vertex grid (XYZ2 is 12.4 fixed point), here 1/16 of a\n"
+    "// device pixel of the draw's space (cSpace: the list's 640 x 448 clip space onto the target at N device\n"
+    "// pixels per unit, round S8); and the GS samples pixel (i, j) at (i, j), D3D at (i + 0.5, j + 0.5): the\n"
+    "// picture moves half a device pixel (DrawPs moves the attributes back the rest of half a GS pixel). Depth is\n"
+    "// reversed: 1 - z / w, the GS's Z sense (1 near, 0 far), so the GS's GEQUAL is GREATER_EQUAL (and float depth\n"
+    "// keeps its precision far out)\n"
     "float4 GsPosition(float4 p)\n"
     "{\n"
     "    float4 o = p;\n"
+    "    float2 n = gSpaceA.xy * gSpaceA.zw;\n"
     "    if (p.w > 0.0) {\n"
-    "        float2 s = float2(p.x / p.w + 1.0, 1.0 - p.y / p.w) * float2(320.0, 224.0);\n"
-    "        s = floor(s * 16.0 + 0.5) / 16.0 + 0.5;\n"
-    "        o.xy = float2(s.x / 320.0 - 1.0, 1.0 - s.y / 224.0) * p.w;\n"
+    "        float2 s = float2(p.x / p.w + 1.0, 1.0 - p.y / p.w) * n;\n"
+    "        s = floor(s * 16.0 + 0.5) / 16.0 + 0.5 + gSpaceB.xy;\n"
+    "        o.xy = float2(s.x * gSpaceB.z - 1.0, 1.0 - s.y * gSpaceB.w) * p.w;\n"
+    "    } else {\n"
+    "        o.x = p.x * n.x * gSpaceB.z + p.w * ((n.x + gSpaceB.x + 0.5) * gSpaceB.z - 1.0);\n"
+    "        o.y = p.y * n.y * gSpaceB.w + p.w * (1.0 - (n.y + gSpaceB.y + 0.5) * gSpaceB.w);\n"
     "    }\n"
     "    o.z = p.w - p.z;\n"
     "    return o;\n"
@@ -128,7 +158,7 @@ static const char kShaderSource[] =
     "// the GS LOD (TEX1 LCM 0, L 0): log2(1 / Q) + K, clamped to the mip levels (GfxMipLevel)\n"
     "float MipLevel(float w, float k, float top)\n"
     "{\n"
-    "    return w > 0.0 ? clamp(log2(w) + k, 0.0, top) : 0.0;\n"
+    "    return w > 0.0 ? clamp(log2(w) + k - gSpaceC.z, 0.0, top) : 0.0;\n"
     "}\n"
     "\n"
     "bool AlphaPasses(int func, float a, float ref)\n"
@@ -148,8 +178,15 @@ static const char kShaderSource[] =
     "    float4 c = floor(i.mColour + 0.001);\n"
     "    if (gTfx.y > 0.5) {\n"
     "        float2 uv = gTfx.z > 0.5 ? i.mUvPersp : i.mUvAffine;\n"
-    "        float lod = gLod.z > 0.5 ? MipLevel(i.mW, gLod.x, gLod.y) : 0.0;\n"
-    "        float4 t = floor(gTexture.SampleLevel(gSampler, uv, lod) * 255.0 + 0.5);\n"
+    "        uv -= ddx(uv) * gSpaceC.x + ddy(uv) * gSpaceC.y;   // at the GS pixel's own sample point\n"
+    "        float4 t;\n"
+    "        if (gLod.z > 1.5)\n"
+    "            t = gTexture.Sample(gSampler, uv);           // the hardware's LOD (anisotropic)\n"
+    "        else\n"
+    "            t = gTexture.SampleLevel(gSampler, uv,\n"
+    "                                     gLod.z > 0.5 ? MipLevel(i.mW, gLod.x + gLod.w, gLod.y) : 0.0);\n"
+    "        t = floor(t * 255.0 + 0.5);\n"
+
     "        int tfx = (int)gTfx.x;\n"
     "        if (tfx == 1) {\n"
     "            c = t;\n"
@@ -198,8 +235,13 @@ static const char kShaderSource[] =
     "\n"
     "float4 TerrainPs(sTerrainOut i) : SV_Target\n"
     "{\n"
-    "    float lod = MipLevel(i.mW, gBaseLod.x, gBaseLod.y);\n"
-    "    float4 base = floor(gTexture.SampleLevel(gSampler, i.mUv, lod) * 255.0 + 0.5);\n"
+    "    float4 b;\n"
+    "    if (gBaseLod.z > 1.5)\n"
+    "        b = gTexture.Sample(gSampler, i.mUv);\n"
+    "    else\n"
+    "        b = gTexture.SampleLevel(gSampler, i.mUv, MipLevel(i.mW, gBaseLod.x + gBaseLod.w, gBaseLod.y));\n"
+    "    float4 base = floor(b * 255.0 + 0.5);\n"
+
     "    float4 lm = floor(gLightPage.SampleLevel(gLightSampler, i.mLightUv, 0) * 255.0 + 0.5);\n"
     "    float3 c = min(floor(max(base.rgb - lm.rgb, 0.0) * lm.a / 128.0), 255.0);\n"
     "    return float4(c / 255.0, lm.a / 128.0);\n"
@@ -224,11 +266,11 @@ static const char kShaderSource[] =
     "}\n"
     "\n"
     "// depth fog: A: the fog colour; where the GS Z < 0xFFFF, ((C - fog) * table[Z >> 8] >> 7) + fog\n"
-    "float4 FogPs(sPresentOut i) : SV_Target\n"
+    "float4 FogPs(PASS_IN) : SV_Target\n"
     "{\n"
-    "    float4 cd = gTexture.Load(int3(i.mPos.xy, 0));\n"
+    "    float4 cd = FRAME_AT(i.mPos.xy);\n"
     "    float3 c = floor(cd.rgb * 255.0 + 0.5);\n"
-    "    float z = floor(gDepth.Load(int3(i.mPos.xy, 0)).r * 16777215.0 + 0.5);\n"
+    "    float z = floor(DEPTH_AT(i.mPos.xy) * 16777215.0 + 0.5);\n"
     "    if (z < 65535.0) {\n"
     "        int k = (int)z >> 8;\n"
     "        float4 e = gFogTable[k >> 2];\n"
@@ -240,9 +282,9 @@ static const char kShaderSource[] =
     "}\n"
     "\n"
     "// screen tint: A: the MODULATE colour, B: the fill (added)\n"
-    "float4 TintPs(sPresentOut i) : SV_Target\n"
+    "float4 TintPs(PASS_IN) : SV_Target\n"
     "{\n"
-    "    float4 cd = gTexture.Load(int3(i.mPos.xy, 0));\n"
+    "    float4 cd = FRAME_AT(i.mPos.xy);\n"
     "    float3 c = min(floor(floor(cd.rgb * 255.0 + 0.5) * gPassA.rgb / 128.0), 255.0);\n"
     "    return float4(min(c + gPassB.rgb, 255.0) / 255.0, cd.a);\n"
     "}\n"
@@ -254,11 +296,12 @@ static const char kShaderSource[] =
     "    return floor(gGlow.SampleLevel(gSampler, q, 0).rgb * 255.0 + 0.5);\n"
     "}\n"
     "\n"
-    "// glow downsample: A: the view rectangle; B.x: the buffer size; C: source scale, min grey, mod\n"
+    "// glow downsample: A: the view rectangle (device pixels); B.x: the buffer size; C: source scale, min grey,\n"
+    "// mod; D.xy: 1 / the frame's size\n"
     "float4 GlowDownPs(sPresentOut i) : SV_Target\n"
     "{\n"
     "    float2 p = gPassA.xy + (floor(i.mPos.xy) + 0.5) * gPassA.zw / gPassB.x;\n"
-    "    p = clamp(p, gPassA.xy + 0.5, gPassA.xy + gPassA.zw - 0.5) / float2(640.0, 448.0);\n"
+    "    p = clamp(p, gPassA.xy + 0.5, gPassA.xy + gPassA.zw - 0.5) * gPassD.xy;\n"
     "    float3 t = floor(gTexture.SampleLevel(gSampler, p, 0).rgb * 255.0 + 0.5);\n"
     "    float3 v = min(floor(t * gPassC.x / 128.0), 255.0);\n"
     "    return float4(clamp(floor((v - gPassC.y) * gPassC.z / 128.0), 0.0, 255.0) / 255.0, 1.0);\n"
@@ -276,9 +319,9 @@ static const char kShaderSource[] =
     "}\n"
     "\n"
     "// glow add: A the view rectangle, B.x texture size, B.y level size; C.x strength, C.y FrameDstScale\n"
-    "float4 GlowAddPs(sPresentOut i) : SV_Target\n"
+    "float4 GlowAddPs(PASS_IN) : SV_Target\n"
     "{\n"
-    "    float4 cd = gTexture.Load(int3(i.mPos.xy, 0));\n"
+    "    float4 cd = FRAME_AT(i.mPos.xy);\n"
     "    float2 p = (floor(i.mPos.xy) - gPassA.xy + 0.5) * gPassB.y / gPassA.zw;\n"
     "    float3 cs = min(floor(GlowAt(p) * gPassC.x / 128.0), 255.0);\n"
     "    float3 d = floor(floor(cd.rgb * 255.0 + 0.5) * gPassC.y / 128.0);\n"
@@ -294,7 +337,7 @@ static const char kShaderSource[] =
     "\n"
     "float4 PresentPs(sPresentOut i) : SV_Target\n"
     "{\n"
-    "    float3 c = floor(gTexture.SampleLevel(gSampler, i.mUv, 0).rgb * 255.0 + 0.5);\n"
+    "    float3 c = floor(gTexture.SampleLevel(gSampler, gUvRect.xy + i.mUv * gUvRect.zw, 0).rgb * 255.0 + 0.5);\n"
     "    return float4(min(floor(c * gScale.rgb), 255.0) / 255.0, 1.0);\n"
     "}\n";
 
@@ -326,6 +369,8 @@ public:
     virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK);
     virtual void DestroyTexture(int id);
     virtual void CreateTarget(int id, int width, int height);
+    virtual int CreateReplacement(int id, const unsigned char* file, unsigned int size, int dds, int gsWidth,
+                                  int gsHeight, float lodK);
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);
     virtual void EndFrame(const sGfxDrawList& list);
@@ -354,7 +399,7 @@ private:
     int fail(const char* what, HRESULT hr);
     int createDevice();
     int createSwapChain();
-    int compileShader(const char* entry, const char* profile, ID3DBlob** code);
+    int compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa = 0);
     int createShaders();
     int createStates();
     int createTargets();
@@ -370,6 +415,21 @@ private:
     void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int first);
     void finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
                    const sGfxDrawList& list);
+    // round S8: resolution independence, the picture's spaces, MSAA, filtering (notes/port/SETTINGS.md)
+    /**
+     * How the list's 640 x 448 clip space lands in a render target: half its logical size, device pixels per logical
+     * one, and its origin in the target (device pixels).
+     */
+    struct sSpace {
+        float mHalfW, mHalfH, mNx, mNy, mX, mY;
+    };
+    void readSettings();
+    void layout(const sGfxDrawList& list);
+    int resizeFrame(int width, int height, int samples);
+    void releaseFrame();
+    void setSpace(const sSpace& space, int targetWidth, int targetHeight, float lodShift);
+    void spaceRect(int x0, int y0, int x1, int y1, D3D11_RECT* out);
+    ID3D11ShaderResourceView* resolvedFrame();
     void dumpFrame(const sGfxDrawList& list);
     void dumpBackBuffer(const sGfxDrawList& list);
     void present(const sGfxDrawList& list);
@@ -384,7 +444,8 @@ private:
     struct sZFrame {
         int mCount;
         const void* mKeys[kZPerFrame];
-        int mTotals[kZPerFrame];
+        int mTotals[kZPerFrame];               ///< the samples the query read (device pixels x samples)
+        int mLogical[kZPerFrame];              ///< the rectangle's area in GS pixels (what the game is answered in)
         ID3D11Query* mQueries[kZPerFrame];
     };
     virtual int ZSampleResult(const void* key, int* visible, int* total);
@@ -392,7 +453,7 @@ private:
     void runPass(const sGfxDrawList& list, const sGfxPass& pass);
     void passConstants(const float* a, const float* b, const float* c, const unsigned char* fogTable);
     void passDraw(int shader, ID3D11RenderTargetView* target, int width, int height, const int* rect);
-    void copyFrame();
+    void copyFrame(int sampled = 0);
     void glowPass(const sGfxPass& pass);
     void zSamples(const sGfxDrawList& list);
     void pollZSamples(int wait);
@@ -467,7 +528,8 @@ private:
     ID3D11Buffer* mDrawConstants;
     ID3D11Buffer* mPresentConstants;
     ID3D11RasterizerState* mRaster;
-    ID3D11SamplerState* mSamplers[8];           ///< bit 0: clamp U, bit 1: clamp V, bit 2: bilinear
+    ID3D11SamplerState* mSamplers[16];          ///< bit 0: clamp U, bit 1: clamp V, bit 2: bilinear, bit 3:
+                                                ///< anisotropic (with bit 2; mAniso)
     ID3D11DepthStencilState* mDepthStates[4][2][3]; ///< eGfxZFunc (no Z test: Always), Z write, stencil mode:
                                                     ///< 0 off, 1 kGfxStencilWrite (REPLACE), 2 kGfxStencilTest
     unsigned int mBlendKeys[kMaxBlendStates];
@@ -499,12 +561,33 @@ private:
     int mZNext;
     /** A render target texture (CreateTarget: the rider shadows); its shader view is mTextures[mId]. */
     struct sTarget {
-        int mId, mWidth, mHeight;
+        int mId, mWidth, mHeight;               ///< the game's size (the texture is mScale times it)
+        int mScale;
         ID3D11RenderTargetView* mView;
     };
     enum { kMaxTargets = 16 };
     sTarget mTargets[kMaxTargets];
     int mNumTargets;
+    // round S8
+    int mFrameW, mFrameH;                       ///< the frame target's size (device pixels)
+    int mSamples;                               ///< its MSAA sample count (1: none)
+    int mWantSamples, mAniso, mVsync, mShadowScale, mRenderScale, mWidescreen;
+    enum { kHudCentre = 0, kHudAnchor = 1, kHudStretch = 2 };
+    int mHud;                                   ///< the hud setting: 43, anchor, stretch
+    float mAspect;                              ///< the setting: the picture's aspect, or 0 (the window's)
+    float mPictureAspect;                       ///< this frame's picture aspect
+    int mInitWidth, mInitHeight;                ///< the window's size before it opens (and with no window)
+    int mActive[4];                             ///< this frame's picture in the frame target (x, y, w, h)
+    sSpace mScene, mOverlay, mSpace;            ///< the 3D layers' space, the 2D layers' one, the bound one
+    sSpace mOverlayLeft, mOverlayRight;         ///< hud=anchor: the 2D layout against the left / right edge
+    int mSpaceTargetW, mSpaceTargetH;
+    float mSpaceLod;
+    ID3D11Buffer* mSpaceConstants;              ///< cSpace (b6)
+    ID3D11Texture2D* mResolved;                 ///< MSAA: the frame resolved (the final pass, the glow's source)
+    ID3D11ShaderResourceView* mResolvedTexture;
+    ID3D11PixelShader* mPassPsMs[kPassShaders]; ///< MSAA: the per-sample fog, tint and glow add (others 0)
+    float mTexLevelOffset[kGfxMaxTextures];     ///< per texture: log2(its width / the GS width) (replacements)
+    unsigned char mTexHardwareLod[kGfxMaxTextures]; ///< per texture: 3D draws take the hardware's LOD
 };
 
 cGfxD3D11Backend::cGfxD3D11Backend()
@@ -608,6 +691,27 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mZNext = 0;
     memset(mTargets, 0, sizeof mTargets);
     mNumTargets = 0;
+    mFrameW = mFrameH = 0;
+    mSamples = 1;
+    mWantSamples = 1, mAniso = 1, mVsync = 1, mShadowScale = 1, mRenderScale = 1, mWidescreen = 0;
+    mHud = kHudCentre;
+    mAspect = 0.0f;
+    mPictureAspect = 4.0f / 3.0f;
+    mInitWidth = kGfxScreenWidth, mInitHeight = kGfxScreenHeight;
+    memset(mActive, 0, sizeof mActive);
+    memset(&mScene, 0, sizeof mScene);
+    memset(&mOverlay, 0, sizeof mOverlay);
+    memset(&mOverlayLeft, 0, sizeof mOverlayLeft);
+    memset(&mOverlayRight, 0, sizeof mOverlayRight);
+    memset(&mSpace, 0, sizeof mSpace);
+    mSpaceTargetW = mSpaceTargetH = 0;
+    mSpaceLod = 0.0f;
+    mSpaceConstants = 0;
+    mResolved = 0;
+    mResolvedTexture = 0;
+    memset(mPassPsMs, 0, sizeof mPassPsMs);
+    memset(mTexLevelOffset, 0, sizeof mTexLevelOffset);
+    memset(mTexHardwareLod, 0, sizeof mTexHardwareLod);
     const char* stats = getenv("SSX3_GFX_STATS");
     mStats = stats && *stats && *stats != '0';
     mStatsStart = mPresentMs = mPresentMax = 0.0;
@@ -626,7 +730,7 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
         for (int j = 0; j < 2; j++)
             for (int k = 0; k < 3; k++)
                 Release(mDepthStates[i][j][k]);
-    for (int i = 0; i < 8; i++)
+    for (int i = 0; i < 16; i++)
         Release(mSamplers[i]);
     Release(mBlank);
     Release(mNeutralLight);
@@ -674,8 +778,13 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
         Release(mGlowView[k]);
         Release(mGlow[k]);
     }
-    for (int k = 0; k < kPassShaders; k++)
+    for (int k = 0; k < kPassShaders; k++) {
         Release(mPassPs[k]);
+        Release(mPassPsMs[k]);
+    }
+    Release(mSpaceConstants);
+    Release(mResolvedTexture);
+    Release(mResolved);
     Release(mPassConstants);
     Release(mNoColour);
     Release(mFrameCopyTexture);
@@ -710,6 +819,7 @@ int cGfxD3D11Backend::Init()
         HostLog("gfx", "D3D11: d3dcompiler_47.dll / D3DCompile not found");
         return 0;
     }
+    readSettings();
     return createDevice() && createShaders() && createStates() && createTargets() && createPassResources();
 }
 
@@ -807,11 +917,12 @@ int cGfxD3D11Backend::createSwapChain()
     return 1;
 }
 
-int cGfxD3D11Backend::compileShader(const char* entry, const char* profile, ID3DBlob** code)
+int cGfxD3D11Backend::compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa)
 {
     ID3DBlob* errors = 0;
-    HRESULT hr = mCompile(kShaderSource, sizeof kShaderSource - 1, "ssx3_gfx.hlsl", 0, 0, entry, profile,
-                          D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, code, &errors);
+    static const D3D_SHADER_MACRO kMsaa[] = {{"MSAA", "1"}, {0, 0}};
+    HRESULT hr = mCompile(kShaderSource, sizeof kShaderSource - 1, "ssx3_gfx.hlsl", msaa ? kMsaa : 0, 0, entry,
+                          profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, code, &errors);
     if (FAILED(hr)) {
         HostLog("gfx", "D3D11: compiling %s failed (0x%08lx): %.600s", entry, (unsigned long)hr,
                 errors ? (const char*)errors->GetBufferPointer() : "");
@@ -898,10 +1009,14 @@ int cGfxD3D11Backend::createStates()
     HRESULT hr = mDevice->CreateRasterizerState(&rd, &mRaster);
     if (FAILED(hr))
         return fail("CreateRasterizerState", hr);
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 16; i++) {
         D3D11_SAMPLER_DESC sd;
         memset(&sd, 0, sizeof sd);
         sd.Filter = (i & 4) ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_MIP_POINT;
+        if ((i & 12) == 12 && mAniso > 1) {
+            sd.Filter = D3D11_FILTER_ANISOTROPIC;
+            sd.MaxAnisotropy = (UINT)mAniso;
+        }
         sd.AddressU = (i & 1) ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
         sd.AddressV = (i & 2) ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
         sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
@@ -943,7 +1058,7 @@ int cGfxD3D11Backend::createStates()
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
     hr = mDevice->CreateBuffer(&bd, 0, &mDrawConstants);
     if (SUCCEEDED(hr)) {
-        bd.ByteWidth = 16;
+        bd.ByteWidth = 32;
         hr = mDevice->CreateBuffer(&bd, 0, &mPresentConstants);
     }
     if (SUCCEEDED(hr)) {
@@ -998,31 +1113,67 @@ int cGfxD3D11Backend::createStates()
 }
 
 /** The frame (render target + texture), its depth buffer, and the dump target with its CPU copy. */
+/** The frame targets at the settings' first size (layout() resizes them per frame as the window asks). */
 int cGfxD3D11Backend::createTargets()
 {
+    return resizeFrame(kGfxScreenWidth, kGfxScreenHeight, 1);
+}
+
+void cGfxD3D11Backend::releaseFrame()
+{
+    Release(mFrameTexture);
+    Release(mFrameView);
+    Release(mFrame);
+    Release(mFrameCopyTexture);
+    Release(mFrameCopy);
+    Release(mDepthTexture);
+    Release(mDepthView);
+    Release(mResolvedTexture);
+    Release(mResolved);
+    Release(mDumpStaging);
+    Release(mDumpView);
+    Release(mDump);
+}
+
+/**
+ * The frame target (RGBA16: the GS frame buffer, alpha = A / 128), its copy for the passes, the depth buffer (D32 +
+ * the stencil byte; the fog reads it), with @p samples MSAA samples (then also the resolved frame), and the dump
+ * target, all @p width x @p height (round S8: the window's size or a multiple of the PS2's). @return 1, or 0
+ */
+int cGfxD3D11Backend::resizeFrame(int width, int height, int samples)
+{
+    releaseFrame();
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mFrameW = mFrameH = 0;
     D3D11_TEXTURE2D_DESC td;
     memset(&td, 0, sizeof td);
-    td.Width = kGfxScreenWidth;
-    td.Height = kGfxScreenHeight;
+    td.Width = (UINT)width;
+    td.Height = (UINT)height;
     td.MipLevels = td.ArraySize = 1;
-    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    td.SampleDesc.Count = 1;
+    td.Format = DXGI_FORMAT_R16G16B16A16_UNORM;
+    td.SampleDesc.Count = (UINT)samples;
     td.Usage = D3D11_USAGE_DEFAULT;
     td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-    td.Format = DXGI_FORMAT_R16G16B16A16_UNORM;
     HRESULT hr = mDevice->CreateTexture2D(&td, 0, &mFrame);
     if (SUCCEEDED(hr))
         hr = mDevice->CreateRenderTargetView(mFrame, 0, &mFrameView);
     if (SUCCEEDED(hr))
         hr = mDevice->CreateShaderResourceView(mFrame, 0, &mFrameTexture);
-    if (FAILED(hr))
-        return fail("the frame target", hr);
     if (SUCCEEDED(hr))
         hr = mDevice->CreateTexture2D(&td, 0, &mFrameCopy);          // the full-screen passes' source (S7)
     if (SUCCEEDED(hr))
         hr = mDevice->CreateShaderResourceView(mFrameCopy, 0, &mFrameCopyTexture);
     if (FAILED(hr))
-        return fail("the frame copy", hr);
+        return fail("the frame target", hr);
+    if (samples > 1) {
+        td.SampleDesc.Count = 1;
+        hr = mDevice->CreateTexture2D(&td, 0, &mResolved);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateShaderResourceView(mResolved, 0, &mResolvedTexture);
+        if (FAILED(hr))
+            return fail("the resolved frame", hr);
+        td.SampleDesc.Count = (UINT)samples;
+    }
     ID3D11Texture2D* depth = 0;
     td.Format = DXGI_FORMAT_R32G8X24_TYPELESS;        // D32 + the stencil byte (S6); the depth fog reads it (S7)
     td.BindFlags = D3D11_BIND_DEPTH_STENCIL | D3D11_BIND_SHADER_RESOURCE;
@@ -1030,22 +1181,27 @@ int cGfxD3D11Backend::createTargets()
     D3D11_DEPTH_STENCIL_VIEW_DESC dsv;
     memset(&dsv, 0, sizeof dsv);
     dsv.Format = DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
-    dsv.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+    dsv.ViewDimension = samples > 1 ? D3D11_DSV_DIMENSION_TEXTURE2DMS : D3D11_DSV_DIMENSION_TEXTURE2D;
     if (SUCCEEDED(hr))
         hr = mDevice->CreateDepthStencilView(depth, &dsv, &mDepthView);
     D3D11_SHADER_RESOURCE_VIEW_DESC srv;
     memset(&srv, 0, sizeof srv);
     srv.Format = DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
-    srv.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+    srv.ViewDimension = samples > 1 ? D3D11_SRV_DIMENSION_TEXTURE2DMS : D3D11_SRV_DIMENSION_TEXTURE2D;
     srv.Texture2D.MipLevels = 1;
     if (SUCCEEDED(hr))
         hr = mDevice->CreateShaderResourceView(depth, &srv, &mDepthTexture);
     Release(depth);
     if (FAILED(hr))
         return fail("the depth buffer", hr);
+    mFrameW = width, mFrameH = height, mSamples = samples;
+    float clear[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+    mContext->ClearRenderTargetView(mFrameView, clear);
+    HostLog("gfx", "D3D11: frame %dx%d, %dx MSAA, anisotropy %d", width, height, samples, mAniso);
     if (!mDumpDir)
         return 1;
     td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    td.SampleDesc.Count = 1;
     td.BindFlags = D3D11_BIND_RENDER_TARGET;
     hr = mDevice->CreateTexture2D(&td, 0, &mDump);
     if (SUCCEEDED(hr))
@@ -1058,6 +1214,151 @@ int cGfxD3D11Backend::createTargets()
     if (FAILED(hr))
         return fail("the dump target", hr);
     return 1;
+}
+
+/** "W:H" or a number -> the aspect; "auto" or anything else -> 0 (the window's). */
+static float ParseAspect(const char* v)
+{
+    float a = 0.0f, b = 0.0f;
+    if (sscanf(v, "%f:%f", &a, &b) == 2 && a > 0.0f && b > 0.0f)
+        return a / b;
+    if (sscanf(v, "%f", &a) == 1 && a > 0.5f && a < 5.0f)
+        return a;
+    return 0.0f;
+}
+
+/** The display / quality settings (plat/settings.h; SETTINGS.md), read once at start. */
+void cGfxD3D11Backend::readSettings()
+{
+    mRenderScale = PlatSettingInt("render_scale", 0);
+    mRenderScale = mRenderScale < 0 ? 0 : (mRenderScale > 8 ? 8 : mRenderScale);
+    mAspect = ParseAspect(PlatSetting("aspect"));
+    mWidescreen = PlatSettingInt("widescreen", 1) != 0;
+    const char* hud = PlatSetting("hud");
+    mHud = !strcmp(hud, "stretch") ? kHudStretch : (!strcmp(hud, "43") ? kHudCentre : kHudAnchor);
+    mVsync = PlatSettingInt("vsync", 1) != 0;
+    mWantSamples = PlatSettingInt("msaa", 4);
+    mWantSamples = mWantSamples >= 8 ? 8 : (mWantSamples >= 4 ? 4 : (mWantSamples >= 2 ? 2 : 1));
+    mAniso = PlatSettingInt("anisotropy", 16);
+    mAniso = mAniso < 1 ? 1 : (mAniso > 16 ? 16 : mAniso);
+    mShadowScale = PlatSettingInt("shadow_scale", 4);
+    mShadowScale = mShadowScale < 1 ? 1 : (mShadowScale > 4 ? 4 : mShadowScale);
+    mInitWidth = PlatSettingInt("window_width", 1920);
+    mInitHeight = PlatSettingInt("window_height", 1080);
+    const char* w = getenv("SSX3_WINDOW");
+    if (w)
+        sscanf(w, "%dx%d", &mInitWidth, &mInitHeight);
+    if (mInitWidth < 64 || mInitHeight < 64)
+        mInitWidth = 1920, mInitHeight = 1080;
+}
+
+/**
+ * This frame's layout (round S8): the picture (the window's aspect, or the setting's, 4:3 without widescreen) fitted
+ * to the window; the frame target at the picture's size (render_scale 0) or at N x 448 rows; and the two spaces the
+ * list's 640 x 448 clip space is drawn in. A frame the front end projected wide (sGfxDrawList::mWide: a race, Hor+)
+ * spreads its 3D layers over the whole picture and centres its 2D layers' 4:3 (or stretches them: hud=stretch); any
+ * other frame (the FE, movies) is 4:3 in the middle, pillarboxed. The front end learns the aspect for the next frame.
+ */
+void cGfxD3D11Backend::layout(const sGfxDrawList& list)
+{
+    int ww = 0, wh = 0;
+    if (mSwapChain)
+        PlatWindowPixelSize(&ww, &wh);
+    if (ww <= 0 || wh <= 0)
+        ww = mBackWidth > 0 ? mBackWidth : mInitWidth, wh = mBackHeight > 0 ? mBackHeight : mInitHeight;
+    float aspect = mAspect > 0.0f ? mAspect : (float)ww / (float)wh;
+    if (!mWidescreen || aspect < 4.0f / 3.0f)
+        aspect = 4.0f / 3.0f;                       // narrower windows keep 4:3 and get bars above and below
+    int pic[4];
+    PlatWindowPictureRect(ww, wh, aspect, pic);
+    int fw = pic[2], fh = pic[3];
+    if (mRenderScale > 0) {
+        fh = kGfxScreenHeight * mRenderScale;
+        fw = (int)(kGfxScreenWidth * mRenderScale * aspect * 0.75f + 0.5f);
+    }
+    fw = fw < 16 ? 16 : (fw > 16384 ? 16384 : fw);
+    fh = fh < 16 ? 16 : (fh > 16384 ? 16384 : fh);
+    int samples = mWantSamples;
+    while (samples > 1) {
+        UINT q1 = 0, q2 = 0;
+        if (mPassPsMs[0] && SUCCEEDED(mDevice->CheckMultisampleQualityLevels(DXGI_FORMAT_R16G16B16A16_UNORM,
+                                                                             (UINT)samples, &q1))
+            && SUCCEEDED(mDevice->CheckMultisampleQualityLevels(DXGI_FORMAT_D32_FLOAT_S8X24_UINT, (UINT)samples, &q2))
+            && q1 && q2)
+            break;
+        samples >>= 1;
+    }
+    if ((fw != mFrameW || fh != mFrameH || samples != mSamples) && !resizeFrame(fw, fh, samples))
+        resizeFrame(kGfxScreenWidth, kGfxScreenHeight, 1);
+    fw = mFrameW, fh = mFrameH;
+    mPictureAspect = aspect;
+    int w43 = (int)((float)fw * (4.0f / 3.0f) / aspect + 0.5f);
+    w43 = w43 > fw ? fw : w43;
+    int ox = (fw - w43) / 2;
+    sSpace centre = {kGfxScreenWidth * 0.5f, kGfxScreenHeight * 0.5f, w43 / (float)kGfxScreenWidth,
+                     fh / (float)kGfxScreenHeight, (float)ox, 0.0f};
+    sSpace full = {kGfxScreenWidth * 0.5f, kGfxScreenHeight * 0.5f, fw / (float)kGfxScreenWidth,
+                   fh / (float)kGfxScreenHeight, 0.0f, 0.0f};
+    mScene = list.mWide ? full : centre;
+    mOverlay = centre;
+    mOverlayLeft = centre, mOverlayRight = centre;
+    if (list.mWide) {
+        mOverlayLeft.mX = 0.0f;
+        mOverlayRight.mX = (float)(fw - w43);
+    }
+    mActive[0] = list.mWide ? 0 : ox;
+    mActive[1] = 0;
+    mActive[2] = list.mWide ? fw : w43;
+    mActive[3] = fh;
+    GfxSetDisplayAspect(aspect);
+}
+
+/** Binds @p space (cSpace) for draws into a @p targetWidth x @p targetHeight target; @p lodShift: the GS LOD's. */
+void cGfxD3D11Backend::setSpace(const sSpace& space, int targetWidth, int targetHeight, float lodShift)
+{
+    if (!memcmp(&space, &mSpace, sizeof space) && targetWidth == mSpaceTargetW && targetHeight == mSpaceTargetH
+        && lodShift == mSpaceLod)
+        return;
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mSpaceConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+        return;
+    float* k = (float*)m.pData;
+    k[0] = space.mHalfW, k[1] = space.mHalfH, k[2] = space.mNx, k[3] = space.mNy;
+    k[4] = space.mX, k[5] = space.mY, k[6] = 2.0f / targetWidth, k[7] = 2.0f / targetHeight;
+    k[8] = (space.mNx - 1.0f) * 0.5f, k[9] = (space.mNy - 1.0f) * 0.5f, k[10] = lodShift, k[11] = 0.0f;
+    mContext->Unmap(mSpaceConstants, 0);
+    mSpace = space;
+    mSpaceTargetW = targetWidth, mSpaceTargetH = targetHeight;
+    mSpaceLod = lodShift;
+    mContext->VSSetConstantBuffers(6, 1, &mSpaceConstants);
+    mContext->PSSetConstantBuffers(6, 1, &mSpaceConstants);
+}
+
+/**
+ * The device rectangle of the GS pixels @p x0..@p x1, @p y0..@p y1 (inclusive) in the bound space: GS pixel i covers
+ * the device pixels whose sample point GsPosition maps into [i, i + 1), clipped to the target.
+ */
+void cGfxD3D11Backend::spaceRect(int x0, int y0, int x1, int y1, D3D11_RECT* out)
+{
+    const sSpace& sp = mSpace;
+    out->left = (LONG)(sp.mX + ceilf(sp.mNx * x0 - 0.001f));
+    out->top = (LONG)(sp.mY + ceilf(sp.mNy * y0 - 0.001f));
+    out->right = (LONG)(sp.mX + ceilf(sp.mNx * (x1 + 1) - 0.001f));
+    out->bottom = (LONG)(sp.mY + ceilf(sp.mNy * (y1 + 1) - 0.001f));
+    out->left = out->left < 0 ? 0 : out->left;
+    out->top = out->top < 0 ? 0 : out->top;
+    out->right = out->right > mSpaceTargetW ? mSpaceTargetW : out->right;
+    out->bottom = out->bottom > mSpaceTargetH ? mSpaceTargetH : out->bottom;
+}
+
+/** The frame as one sample per pixel: the frame itself, or (MSAA) resolved into mResolved. */
+ID3D11ShaderResourceView* cGfxD3D11Backend::resolvedFrame()
+{
+    if (mSamples <= 1)
+        return mFrameTexture;
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->ResolveSubresource(mResolved, 0, mFrame, 0, DXGI_FORMAT_R16G16B16A16_UNORM);
+    return mResolvedTexture;
 }
 
 void cGfxD3D11Backend::resizeSwapChain(int width, int height)
@@ -1120,6 +1421,103 @@ void cGfxD3D11Backend::CreateTexture(int id, int width, int height, const unsign
         fail("CreateTexture2D", hr);
     mTexLevels[id] = levels;
     mTexLodK[id] = lodK;
+    mTexLevelOffset[id] = 0.0f;
+    mTexHardwareLod[id] = 0;
+}
+
+/** DXGI formats a replacement DDS may hold: bytes per 4 x 4 block (block-compressed) or per texel, and which. */
+static int DdsFormat(unsigned int format, int* bytes, int* blocks)
+{
+    switch (format) {
+    case 71: case 72: case 80: case 81:                     // BC1, BC4 (UNORM / SRGB / SNORM)
+        *bytes = 8, *blocks = 1;
+        return 1;
+    case 74: case 75: case 77: case 78: case 83: case 84: case 95: case 96: case 98: case 99:   // BC2, 3, 5, 6H, 7
+        *bytes = 16, *blocks = 1;
+        return 1;
+    case 28: case 29: case 87: case 91:                     // RGBA8, BGRA8 (UNORM / SRGB)
+        *bytes = 4, *blocks = 0;
+        return 1;
+    }
+    return 0;
+}
+
+/**
+ * A texture pack's DDS (DX10 header, or the legacy DXT1 / DXT3 / DXT5 four-CCs) as texture @p id with its stored
+ * mips; 3D draws sample it with the hardware's LOD (any size: the UVs are normalised), 2D ones its top level.
+ */
+int cGfxD3D11Backend::CreateReplacement(int id, const unsigned char* file, unsigned int size, int dds, int gsWidth,
+                                        int gsHeight, float lodK)
+{
+    (void)gsHeight, (void)lodK;
+    if (!dds || id < 0 || id >= kGfxMaxTextures || size < 128 || memcmp(file, "DDS ", 4))
+        return 0;
+    unsigned int h = (unsigned int)file[12] | (file[13] << 8) | (file[14] << 16) | ((unsigned int)file[15] << 24);
+    unsigned int w = (unsigned int)file[16] | (file[17] << 8) | (file[18] << 16) | ((unsigned int)file[19] << 24);
+    unsigned int mips = (unsigned int)file[28] | (file[29] << 8);
+    const unsigned char* cc = file + 84;
+    unsigned int format = 0, offset = 128;
+    if (!memcmp(cc, "DX10", 4) && size >= 148) {
+        format = (unsigned int)file[128] | (file[129] << 8);
+        offset = 148;
+    } else if (!memcmp(cc, "DXT1", 4)) {
+        format = 71;
+    } else if (!memcmp(cc, "DXT3", 4)) {
+        format = 74;
+    } else if (!memcmp(cc, "DXT5", 4)) {
+        format = 77;
+    }
+    int bytes, blocks;
+    if (!DdsFormat(format, &bytes, &blocks) || !w || !h || w > 16384 || h > 16384) {
+        static int sWarned;
+        if (!sWarned++)
+            HostLog("gfx", "D3D11: a replacement DDS of DXGI format %u is not supported", format);
+        return 0;
+    }
+    if (blocks && ((w & 3) || (h & 3)))
+        return 0;
+    mips = mips < 1 ? 1 : (mips > 16 ? 16 : mips);
+    D3D11_SUBRESOURCE_DATA init[16];
+    unsigned int at = offset, levels = 0;
+    for (unsigned int k = 0; k < mips; k++) {
+        unsigned int lw = w >> k ? w >> k : 1, lh = h >> k ? h >> k : 1;
+        unsigned int pitch = blocks ? ((lw + 3) / 4) * bytes : lw * bytes;
+        unsigned int rows = blocks ? (lh + 3) / 4 : lh;
+        if (at + pitch * rows > size)
+            break;
+        init[k].pSysMem = file + at;
+        init[k].SysMemPitch = pitch;
+        init[k].SysMemSlicePitch = 0;
+        at += pitch * rows;
+        levels++;
+    }
+    if (!levels)
+        return 0;
+    DestroyTexture(id);
+    D3D11_TEXTURE2D_DESC td;
+    memset(&td, 0, sizeof td);
+    td.Width = w;
+    td.Height = h;
+    td.MipLevels = levels;
+    td.ArraySize = 1;
+    td.Format = (DXGI_FORMAT)format;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_IMMUTABLE;
+    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    ID3D11Texture2D* tex = 0;
+    HRESULT hr = mDevice->CreateTexture2D(&td, init, &tex);
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateShaderResourceView(tex, 0, &mTextures[id]);
+    Release(tex);
+    if (FAILED(hr)) {
+        fail("CreateTexture2D (replacement)", hr);
+        return 0;
+    }
+    mTexLevels[id] = (int)levels;
+    mTexLodK[id] = 0.0f;
+    mTexLevelOffset[id] = gsWidth > 0 ? log2f((float)w / (float)gsWidth) : 0.0f;
+    mTexHardwareLod[id] = 1;
+    return 1;
 }
 
 void cGfxD3D11Backend::DestroyTexture(int id)
@@ -1127,6 +1525,8 @@ void cGfxD3D11Backend::DestroyTexture(int id)
     if (id >= 0 && id < kGfxMaxTextures) {
         Release(mTextures[id]);
         mTexLevels[id] = 0;
+        mTexLevelOffset[id] = 0.0f;
+        mTexHardwareLod[id] = 0;
     }
     for (int k = 0; k < mNumTargets; k++) {
         if (mTargets[k].mId == id) {
@@ -1137,7 +1537,10 @@ void cGfxD3D11Backend::DestroyTexture(int id)
     }
 }
 
-/** A render target texture: RGBA8 (C / 255 as the frame), cleared to 0; mTextures[@p id] its shader view. */
+/**
+ * A render target texture: RGBA8 (C / 255 as the frame), cleared to 0; mTextures[@p id] its shader view. Made
+ * shadow_scale times the game's size (round S8; its draws keep the game's coordinates through their space).
+ */
 void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
 {
     if (id < 0 || id >= kGfxMaxTextures)
@@ -1145,10 +1548,13 @@ void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
     DestroyTexture(id);
     if (mNumTargets >= kMaxTargets)
         return;
+    int scale = mShadowScale;
+    while (scale > 1 && (width * scale > 4096 || height * scale > 4096))
+        scale--;
     D3D11_TEXTURE2D_DESC td;
     memset(&td, 0, sizeof td);
-    td.Width = (UINT)width;
-    td.Height = (UINT)height;
+    td.Width = (UINT)(width * scale);
+    td.Height = (UINT)(height * scale);
     td.MipLevels = td.ArraySize = 1;
     td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     td.SampleDesc.Count = 1;
@@ -1171,7 +1577,7 @@ void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
     }
     float zero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
     mContext->ClearRenderTargetView(t.mView, zero);
-    t.mId = id, t.mWidth = width, t.mHeight = height;
+    t.mId = id, t.mWidth = width, t.mHeight = height, t.mScale = scale;
     mNumTargets++;
     mTexLevels[id] = 1;
     mTexLodK[id] = 0.0f;
@@ -1182,6 +1588,7 @@ void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
 /** Cleared like flipDisplayBuffers' clear strips: the clear colour with alpha 0x80 (1.0 here), Z far (0). */
 void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
 {
+    layout(list);
     float clear[4];
     for (int i = 0; i < 3; i++)
         clear[i] = list.mClear[i] / 255.0f;
@@ -1296,17 +1703,24 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
     const sGfxRenderState& st = draw.mState;
     int x0 = st.mScissor[0] < 0 ? 0 : st.mScissor[0];
     int y0 = st.mScissor[1] < 0 ? 0 : st.mScissor[1];
-    int x1 = st.mScissor[2] >= kGfxScreenWidth ? kGfxScreenWidth - 1 : st.mScissor[2];
-    int y1 = st.mScissor[3] >= kGfxScreenHeight ? kGfxScreenHeight - 1 : st.mScissor[3];
+    int x1 = st.mScissor[2] >= (int)(mSpace.mHalfW * 2.0f) ? (int)(mSpace.mHalfW * 2.0f) - 1 : st.mScissor[2];
+    int y1 = st.mScissor[3] >= (int)(mSpace.mHalfH * 2.0f) ? (int)(mSpace.mHalfH * 2.0f) - 1 : st.mScissor[3];
     if (count <= 0 || x1 < x0 || y1 < y0)
         return;
-    D3D11_RECT scissor = {x0, y0, x1 + 1, y1 + 1};
+    D3D11_RECT scissor;
+    spaceRect(x0, y0, x1, y1, &scissor);
+    if (scissor.right <= scissor.left || scissor.bottom <= scissor.top)
+        return;
     mContext->RSSetScissorRects(1, &scissor);
     ID3D11ShaderResourceView* tex = mBlank;
     if (st.mTexture >= 0 && st.mTexture < kGfxMaxTextures && mTextures[st.mTexture])
         tex = mTextures[st.mTexture];
     mContext->PSSetShaderResources(0, 1, &tex);
-    ID3D11SamplerState* sampler = mSamplers[(st.mClampU ? 1 : 0) | (st.mClampV ? 2 : 0) | (st.mBilinear ? 4 : 0)];
+    int levels = st.mTexture >= 0 && st.mTexture < kGfxMaxTextures ? mTexLevels[st.mTexture] : 0;
+    int mipped = st.mMipmap && levels > 1 && GfxMipsEnabled();
+    int hardware = mipped && (mAniso > 1 || mTexHardwareLod[st.mTexture]);
+    ID3D11SamplerState* sampler = mSamplers[(st.mClampU ? 1 : 0) | (st.mClampV ? 2 : 0) | (st.mBilinear ? 4 : 0)
+                                            | (hardware && st.mBilinear ? 8 : 0)];
     mContext->PSSetSamplers(0, 1, &sampler);
     float fix = st.mBlendFix >= 0x80 ? 1.0f : st.mBlendFix / 128.0f;
     float factor[4] = {fix, fix, fix, fix};
@@ -1352,11 +1766,10 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
         k->mBlend[1] = (float)sign;
         k->mBlend[2] = fix;
         k->mBlend[3] = 0.0f;
-        int levels = st.mTexture >= 0 && st.mTexture < kGfxMaxTextures ? mTexLevels[st.mTexture] : 0;
         k->mLod[0] = levels > 1 ? mTexLodK[st.mTexture] : 0.0f;
         k->mLod[1] = levels > 1 ? (float)(levels - 1) : 0.0f;
-        k->mLod[2] = st.mMipmap && levels > 1 && GfxMipsEnabled() ? 1.0f : 0.0f;
-        k->mLod[3] = 0.0f;
+        k->mLod[2] = hardware ? 2.0f : (mipped ? 1.0f : 0.0f);
+        k->mLod[3] = levels > 1 ? mTexLevelOffset[st.mTexture] : 0.0f;
         mContext->Unmap(mDrawConstants, 0);
         mContext->OMSetBlendState(blendState(st, mask), factor, 0xFFFFFFFFu);
         int sm = (st.mStencil & kGfxStencilTest) ? 2 : ((st.mStencil & kGfxStencilWrite) ? 1 : 0);
@@ -1666,6 +2079,10 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
     int y1 = st.mScissor[3] >= kGfxScreenHeight ? kGfxScreenHeight - 1 : st.mScissor[3];
     if (x1 < x0 || y1 < y0 || rec.mView < 0 || rec.mView >= list.mNumViews)
         return;
+    D3D11_RECT scissor;
+    spaceRect(x0, y0, x1, y1, &scissor);
+    if (scissor.right <= scissor.left || scissor.bottom <= scissor.top)
+        return;
     bindKind(kBoundTerrain);
     if (rec.mView != mTerrainView) {
         D3D11_MAPPED_SUBRESOURCE m;
@@ -1675,7 +2092,6 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
         mContext->Unmap(mTerrainConstants, 0);
         mTerrainView = rec.mView;
     }
-    D3D11_RECT scissor = {x0, y0, x1 + 1, y1 + 1};
     mContext->RSSetScissorRects(1, &scissor);
     int base = rec.mTextures[0], light = rec.mTextures[1];
     ID3D11ShaderResourceView* tex[2] = {mBlank, mNeutralLight};
@@ -1692,13 +2108,15 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
             int levels = lodTexture >= 0 && GfxMipsEnabled() ? mTexLevels[lodTexture] : 1;
             k[0] = levels > 1 ? mTexLodK[lodTexture] : 0.0f;
             k[1] = levels > 1 ? (float)(levels - 1) : 0.0f;
-            k[2] = k[3] = 0.0f;
+            k[2] = levels > 1 && (mAniso > 1 || mTexHardwareLod[lodTexture]) ? 2.0f : 1.0f;
+            k[3] = levels > 1 ? mTexLevelOffset[lodTexture] : 0.0f;
             mContext->Unmap(mTerrainLod, 0);
             mTerrainLodTexture = lodTexture;
         }
     }
     ID3D11SamplerState* samplers[2] = {
-        mSamplers[((rec.mFlags & 0x80000) ? 1 : 0) | ((rec.mFlags & 0x100000) ? 2 : 0) | 4], mSamplers[1 | 2 | 4]};
+        mSamplers[((rec.mFlags & 0x80000) ? 1 : 0) | ((rec.mFlags & 0x100000) ? 2 : 0) | 4 | (mAniso > 1 ? 8 : 0)],
+        mSamplers[1 | 2 | 4]};
     mContext->PSSetSamplers(0, 2, samplers);
     sGfxRenderState opaque;
     memset(&opaque, 0, sizeof opaque);
@@ -1724,9 +2142,23 @@ int cGfxD3D11Backend::createPassResources()
         Release(code);
         if (FAILED(hr))
             return fail("a pass shader", hr);
+        if (mDevice->GetFeatureLevel() < D3D_FEATURE_LEVEL_11_0 || (k != 0 && k != 1 && k != 4))
+            continue;                               // per-sample variants of the passes that read the frame's pixels
+        if (!compileShader(kNames[k], "ps_5_0", &code, 1))
+            return 0;
+        hr = mDevice->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), 0, &mPassPsMs[k]);
+        Release(code);
+        if (FAILED(hr))
+            return fail("a pass shader (MSAA)", hr);
     }
     D3D11_BUFFER_DESC bd;
     memset(&bd, 0, sizeof bd);
+    bd.ByteWidth = 16 * 4;
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    if (FAILED(mDevice->CreateBuffer(&bd, 0, &mSpaceConstants)))
+        return fail("the space constants", E_FAIL);
     bd.ByteWidth = 16 * (4 + 64);
     bd.Usage = D3D11_USAGE_DYNAMIC;
     bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
@@ -1760,6 +2192,7 @@ void cGfxD3D11Backend::passConstants(const float* a, const float* b, const float
         memcpy(f + 4, b, 16);
     if (c)
         memcpy(f + 8, c, 16);
+    f[12] = 1.0f / (float)mFrameW, f[13] = 1.0f / (float)mFrameH;     // D: the frame's texel size (round S8)
     for (int i = 0; fogTable && i < 256; i++)
         f[16 + i] = (float)fogTable[i];
     mContext->Unmap(mPassConstants, 0);
@@ -1789,19 +2222,30 @@ void cGfxD3D11Backend::passDraw(int shader, ID3D11RenderTargetView* target, int 
     mContext->IASetInputLayout(0);
     mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     mContext->VSSetShader(mPresentVs, 0, 0);
-    mContext->PSSetShader(mPassPs[shader], 0, 0);
+    mContext->PSSetShader(mSamples > 1 && target == mFrameView && mPassPsMs[shader] ? mPassPsMs[shader]
+                                                                                   : mPassPs[shader], 0, 0);
     mContext->PSSetConstantBuffers(5, 1, &mPassConstants);
     mContext->Draw(3, 0);
 }
 
-/** The frame into mFrameCopy (t0 of the passes that read it). */
-void cGfxD3D11Backend::copyFrame()
+/**
+ * The frame into mFrameCopy for the passes that read it: t0, or with MSAA t4 (per sample; the depth then at t5).
+ * @p sampled: a pass that filters the frame (the glow's downsample) gets it resolved at t0 instead.
+ */
+void cGfxD3D11Backend::copyFrame(int sampled)
 {
-    ID3D11ShaderResourceView* none[4] = {0, 0, 0, 0};
-    mContext->PSSetShaderResources(0, 4, none);
+    ID3D11ShaderResourceView* none[6] = {0, 0, 0, 0, 0, 0};
+    mContext->PSSetShaderResources(0, 6, none);
     mContext->OMSetRenderTargets(0, 0, 0);
-    mContext->CopyResource(mFrameCopy, mFrame);
-    mContext->PSSetShaderResources(0, 1, &mFrameCopyTexture);
+    if (mSamples > 1 && sampled) {
+        ID3D11ShaderResourceView* frame = resolvedFrame();
+        mContext->PSSetShaderResources(0, 1, &frame);
+    } else {
+        mContext->CopyResource(mFrameCopy, mFrame);
+        mContext->PSSetShaderResources(mSamples > 1 ? 4 : 0, 1, &mFrameCopyTexture);
+        if (mSamples > 1)
+            mContext->PSSetShaderResources(5, 1, &mDepthTexture);
+    }
     ID3D11SamplerState* sampler = mSamplers[7];         // clamp, bilinear
     mContext->PSSetSamplers(0, 1, &sampler);
 }
@@ -1847,10 +2291,15 @@ void cGfxD3D11Backend::glowPass(const sGfxPass& pass)
     int n = pass.mGlowSize;
     if (n < 2 || pass.mRect[2] <= 0 || pass.mRect[3] <= 0 || !glowTargets(n))
         return;
-    float rect[4] = {(float)pass.mRect[0], (float)pass.mRect[1], (float)pass.mRect[2], (float)pass.mRect[3]};
+    D3D11_RECT dr;
+    spaceRect(pass.mRect[0], pass.mRect[1], pass.mRect[0] + pass.mRect[2] - 1, pass.mRect[1] + pass.mRect[3] - 1, &dr);
+    if (dr.right <= dr.left || dr.bottom <= dr.top)
+        return;
+    int device[4] = {(int)dr.left, (int)dr.top, (int)(dr.right - dr.left), (int)(dr.bottom - dr.top)};
+    float rect[4] = {(float)device[0], (float)device[1], (float)device[2], (float)device[3]};
     float b[4] = {(float)n, (float)n, 0.0f, 0.0f};
     float c[4] = {(float)pass.mGlowSrcScale, (float)pass.mGlowMinGrey, (float)pass.mGlowMod, 0.0f};
-    copyFrame();
+    copyFrame(1);
     passConstants(rect, b, c, 0);
     passDraw(2, mGlowView[0], n, n, 0);
     ID3D11ShaderResourceView* none = 0;
@@ -1862,7 +2311,7 @@ void cGfxD3D11Backend::glowPass(const sGfxPass& pass)
             float bb[4] = {(float)n, (float)size, 0.0f, 0.0f};
             float cc[4] = {(float)pass.mGlowAlpha[level], (float)pass.mGlowDstScale, 0.0f, 0.0f};
             passConstants(rect, bb, cc, 0);
-            passDraw(4, mFrameView, kGfxScreenWidth, kGfxScreenHeight, pass.mRect);
+            passDraw(4, mFrameView, mFrameW, mFrameH, device);
             mContext->OMSetRenderTargets(0, 0, 0);
             mContext->PSSetShaderResources(3, 1, &none);
         }
@@ -1882,30 +2331,42 @@ void cGfxD3D11Backend::glowPass(const sGfxPass& pass)
     }
 }
 
-/** Runs one full-screen pass on the frame (the caller restores the draw pipeline after). */
+/**
+ * Runs one full-screen pass on the frame (the caller restores the draw pipeline after), over the device pixels of
+ * the pass's GS rectangle in the 3D layers' space.
+ */
 void cGfxD3D11Backend::runPass(const sGfxDrawList& list, const sGfxPass& pass)
 {
-    ID3D11ShaderResourceView* none[4] = {0, 0, 0, 0};
+    ID3D11ShaderResourceView* none[6] = {0, 0, 0, 0, 0, 0};
+    float sceneLod = mSpaceLod;
+    setSpace(mScene, mFrameW, mFrameH, sceneLod);
+    D3D11_RECT dr;
+    spaceRect(pass.mRect[0], pass.mRect[1], pass.mRect[0] + pass.mRect[2] - 1, pass.mRect[1] + pass.mRect[3] - 1, &dr);
+    int device[4] = {(int)dr.left, (int)dr.top, (int)(dr.right - dr.left), (int)(dr.bottom - dr.top)};
     if (pass.mKind == kGfxPassDepthFog) {
         float a[4] = {(float)pass.mFogColour[0], (float)pass.mFogColour[1], (float)pass.mFogColour[2], 0.0f};
         copyFrame();
-        mContext->PSSetShaderResources(2, 1, &mDepthTexture);
+        if (mSamples <= 1)
+            mContext->PSSetShaderResources(2, 1, &mDepthTexture);
         passConstants(a, 0, 0, pass.mFogAlpha);
-        passDraw(0, mFrameView, kGfxScreenWidth, kGfxScreenHeight, pass.mRect);
+        passDraw(0, mFrameView, mFrameW, mFrameH, device);
     } else if (pass.mKind == kGfxPassScreenTint) {
         float a[4] = {(float)pass.mTintColour[0], (float)pass.mTintColour[1], (float)pass.mTintColour[2], 0.0f};
         float b[4] = {(float)pass.mTintFill[0], (float)pass.mTintFill[1], (float)pass.mTintFill[2], 0.0f};
-        int strips[4] = {pass.mRect[0], pass.mRect[1], pass.mRect[2] / 32 * 32, pass.mRect[3]};
+        D3D11_RECT sr;                              // the PS2 tints whole 32-pixel strips
+        spaceRect(pass.mRect[0], pass.mRect[1], pass.mRect[0] + pass.mRect[2] / 32 * 32 - 1,
+                  pass.mRect[1] + pass.mRect[3] - 1, &sr);
+        int strips[4] = {(int)sr.left, (int)sr.top, (int)(sr.right - sr.left), (int)(sr.bottom - sr.top)};
         copyFrame();
         passConstants(a, b, 0, 0);
-        passDraw(1, mFrameView, kGfxScreenWidth, kGfxScreenHeight, strips);
+        passDraw(1, mFrameView, mFrameW, mFrameH, strips);
     } else if (pass.mKind == kGfxPassLightGlow) {
         glowPass(pass);
     } else if (pass.mKind == kGfxPassZSamples) {
         zSamples(list);
     }
     mContext->OMSetRenderTargets(0, 0, 0);
-    mContext->PSSetShaderResources(0, 4, none);
+    mContext->PSSetShaderResources(0, 6, none);
 }
 
 /**
@@ -1924,7 +2385,7 @@ void cGfxD3D11Backend::zSamples(const sGfxDrawList& list)
     mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
     mContext->OMSetBlendState(mNoColour, 0, 0xFFFFFFFFu);
     mContext->OMSetDepthStencilState(mDepthStates[kGfxZGEqual][0][0], 0);
-    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)kGfxScreenWidth, (float)kGfxScreenHeight, 0.0f, 1.0f};
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)mFrameW, (float)mFrameH, 0.0f, 1.0f};
     mContext->RSSetViewports(1, &vp);
     mContext->IASetInputLayout(0);
     mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
@@ -1933,10 +2394,14 @@ void cGfxD3D11Backend::zSamples(const sGfxDrawList& list)
     mContext->PSSetConstantBuffers(5, 1, &mPassConstants);
     for (int s = 0; s < list.mNumZSamples && fr.mCount < kZPerFrame; s++) {
         const sGfxZSample& q = list.mZSamples[s];
-        D3D11_RECT r = {q.mRect[0] < 0 ? 0 : q.mRect[0], q.mRect[1] < 0 ? 0 : q.mRect[1],
-                        q.mRect[0] + q.mRect[2], q.mRect[1] + q.mRect[3]};
-        r.right = r.right > kGfxScreenWidth ? kGfxScreenWidth : r.right;
-        r.bottom = r.bottom > kGfxScreenHeight ? kGfxScreenHeight : r.bottom;
+        int lx0 = q.mRect[0] < 0 ? 0 : q.mRect[0], ly0 = q.mRect[1] < 0 ? 0 : q.mRect[1];
+        int lx1 = q.mRect[0] + q.mRect[2], ly1 = q.mRect[1] + q.mRect[3];
+        lx1 = lx1 > kGfxScreenWidth ? kGfxScreenWidth : lx1;
+        ly1 = ly1 > kGfxScreenHeight ? kGfxScreenHeight : ly1;
+        if (lx1 <= lx0 || ly1 <= ly0)
+            continue;
+        D3D11_RECT r;                               // the GS pixels' device pixels (round S8)
+        spaceRect(lx0, ly0, lx1 - 1, ly1 - 1, &r);
         if (r.right <= r.left || r.bottom <= r.top)
             continue;
         int k = fr.mCount;
@@ -1952,7 +2417,8 @@ void cGfxD3D11Backend::zSamples(const sGfxDrawList& list)
         mContext->Draw(3, 0);
         mContext->End(fr.mQueries[k]);
         fr.mKeys[k] = q.mKey;
-        fr.mTotals[k] = (int)((r.right - r.left) * (r.bottom - r.top));
+        fr.mTotals[k] = (int)((r.right - r.left) * (r.bottom - r.top)) * mSamples;
+        fr.mLogical[k] = (lx1 - lx0) * (ly1 - ly0);
         fr.mCount++;
     }
 }
@@ -1972,7 +2438,10 @@ void cGfxD3D11Backend::pollZSamples(int wait)
             } while (hr == S_FALSE && wait && age == kZFrames - 1);
             if (hr != S_OK)
                 break;
-            storeZResult(fr.mKeys[k], (int)visible, fr.mTotals[k]);
+            // in GS pixels, as the game counts them: the samples passed scaled by the rectangle's two areas
+            int logical = fr.mTotals[k] > 0 ? (int)((visible * (UINT64)fr.mLogical[k] + fr.mTotals[k] / 2)
+                                                    / (UINT64)fr.mTotals[k]) : 0;
+            storeZResult(fr.mKeys[k], logical, fr.mLogical[k]);
             k++;
         }
         if (k == fr.mCount) {
@@ -1984,6 +2453,7 @@ void cGfxD3D11Backend::pollZSamples(int wait)
                 fr.mQueries[i] = t;
                 fr.mKeys[i - k] = fr.mKeys[i];
                 fr.mTotals[i - k] = fr.mTotals[i];
+                fr.mLogical[i - k] = fr.mLogical[i];
             }
             fr.mCount -= k;
         }
@@ -2037,7 +2507,10 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     buildTerrain(list);
     buildModels(list);
 
-    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)kGfxScreenWidth, (float)kGfxScreenHeight, 0.0f, 1.0f};
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)mFrameW, (float)mFrameH, 0.0f, 1.0f};
+    float sceneLod = mAniso > 1 ? 0.0f : log2f(mScene.mNx < mScene.mNy ? mScene.mNx : mScene.mNy);
+    memset(&mSpace, 0, sizeof mSpace);                  // cSpace is bound again below
+    mSpaceTargetW = 0;
     mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
     mContext->RSSetState(mRaster);
     mContext->RSSetViewports(1, &vp);
@@ -2056,6 +2529,7 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
             continue;
         }
         if (draw.mRecord >= 0) {
+            setSpace(mScene, mFrameW, mFrameH, sceneLod);
             if (mNumTerrainVerts && mTerrainFirst[d] >= 0)
                 drawPatch(list, draw, list.mRecords[draw.mRecord], mTerrainFirst[d]);
             if (mNumModelVerts && mModelFirst[2 * d] >= 0)
@@ -2075,7 +2549,10 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
                 continue;
             ID3D11ShaderResourceView* none = 0;
             mContext->PSSetShaderResources(0, 1, &none);
-            D3D11_VIEWPORT tvp = {0.0f, 0.0f, (float)t->mWidth, (float)t->mHeight, 0.0f, 1.0f};
+            int tw = t->mWidth * t->mScale, th = t->mHeight * t->mScale;
+            D3D11_VIEWPORT tvp = {0.0f, 0.0f, (float)tw, (float)th, 0.0f, 1.0f};
+            sSpace ts = {t->mWidth * 0.5f, t->mHeight * 0.5f, (float)t->mScale, (float)t->mScale, 0.0f, 0.0f};
+            setSpace(ts, tw, th, 0.0f);
             mContext->OMSetRenderTargets(1, &t->mView, 0);
             mContext->RSSetViewports(1, &tvp);
             bindKind(kBoundTriangles);
@@ -2087,6 +2564,16 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         if (count <= 0 || !GfxImmediateEnabled())
             continue;
         bindKind(kBoundTriangles);
+        if (draw.mOverlay == kGfxOverlayNone)
+            setSpace(mScene, mFrameW, mFrameH, sceneLod);
+        else if (draw.mOverlay == kGfxOverlayFull || mHud == kHudStretch)
+            setSpace(mScene, mFrameW, mFrameH, 0.0f);
+        else if (mHud == kHudAnchor && draw.mOverlay == kGfxOverlayLeft)
+            setSpace(mOverlayLeft, mFrameW, mFrameH, 0.0f);
+        else if (mHud == kHudAnchor && draw.mOverlay == kGfxOverlayRight)
+            setSpace(mOverlayRight, mFrameW, mFrameH, 0.0f);
+        else
+            setSpace(mOverlay, mFrameW, mFrameH, 0.0f);
         if (draw.mState.mStencil & kGfxStencilClear)
             mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_STENCIL, 0.0f, 0);
         drawRun(draw, draw.mFirstVertex, count);
@@ -2099,10 +2586,14 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     }
 }
 
-/** The frame through the display multiplier into @p target at (x, y, width, height); @p point: 1:1 sampling. */
+/**
+ * The frame's picture (mActive) through the display multiplier into @p target at (x, y, width, height); @p point:
+ * 1:1 sampling.
+ */
 void cGfxD3D11Backend::finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
                                  const sGfxDrawList& list)
 {
+    ID3D11ShaderResourceView* frame = resolvedFrame();
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(mContext->Map(mPresentConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
         return;
@@ -2110,6 +2601,8 @@ void cGfxD3D11Backend::finalPass(ID3D11RenderTargetView* target, int x, int y, i
     for (int i = 0; i < 3; i++)
         scale[i] = list.mPresent[i] / 128.0f;
     scale[3] = 1.0f;
+    scale[4] = mActive[0] / (float)mFrameW, scale[5] = mActive[1] / (float)mFrameH;
+    scale[6] = mActive[2] / (float)mFrameW, scale[7] = mActive[3] / (float)mFrameH;
     mContext->Unmap(mPresentConstants, 0);
     D3D11_VIEWPORT vp = {(float)x, (float)y, (float)width, (float)height, 0.0f, 1.0f};
     D3D11_RECT all = {x, y, x + width, y + height};
@@ -2126,23 +2619,28 @@ void cGfxD3D11Backend::finalPass(ID3D11RenderTargetView* target, int x, int y, i
     mContext->VSSetShader(mPresentVs, 0, 0);
     mContext->PSSetShader(mPresentPs, 0, 0);
     mContext->PSSetConstantBuffers(1, 1, &mPresentConstants);
-    mContext->PSSetShaderResources(0, 1, &mFrameTexture);
+    mContext->PSSetShaderResources(0, 1, &frame);
     mContext->PSSetSamplers(0, 1, &sampler);
     mContext->Draw(3, 0);
     mContext->PSSetShaderResources(0, 1, &none);         // the frame is a render target again next frame
 }
 
-/** SSX3_FRAME_DIR: the frame after the display multiplier, read back -> DIR/frame_NNNNNN.png (as the sw back end). */
+/**
+ * SSX3_FRAME_DIR: the frame's picture after the display multiplier, read back -> DIR/frame_NNNNNN.png (as the sw
+ * back end; at the frame target's size: 640 x 448 with render_scale 1 and a 4:3 picture).
+ */
 void cGfxD3D11Backend::dumpFrame(const sGfxDrawList& list)
 {
-    finalPass(mDumpView, 0, 0, kGfxScreenWidth, kGfxScreenHeight, 1, list);
+    if (!mDump)
+        return;
+    finalPass(mDumpView, 0, 0, mActive[2], mActive[3], 1, list);
     mContext->CopyResource(mDumpStaging, mDump);
     D3D11_MAPPED_SUBRESOURCE m;
     if (FAILED(mContext->Map(mDumpStaging, 0, D3D11_MAP_READ, 0, &m)))
         return;
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%06d.png", mDumpDir, list.mFrame);
-    if (!GfxWritePng(path, kGfxScreenWidth, kGfxScreenHeight, (const unsigned char*)m.pData, (int)m.RowPitch, 1))
+    if (!GfxWritePng(path, mActive[2], mActive[3], (const unsigned char*)m.pData, (int)m.RowPitch, 1))
         HostLog("gfx", "cannot write %s", path);
     mContext->Unmap(mDumpStaging, 0);
 }
@@ -2204,13 +2702,15 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
         return;
     static const float kBlack[4] = {0.0f, 0.0f, 0.0f, 1.0f};
     mContext->ClearRenderTargetView(mBackBufferView, kBlack);
-    int r[4];
-    PlatWindowPictureRect(mBackWidth, mBackHeight, r);
-    finalPass(mBackBufferView, r[0], r[1], r[2], r[3], r[2] == kGfxScreenWidth && r[3] == kGfxScreenHeight, list);
+    int r[4];                               // the picture in the window, then the frame's active part of it
+    PlatWindowPictureRect(mBackWidth, mBackHeight, mPictureAspect, r);
+    int x = r[0] + (int)((float)r[2] * mActive[0] / mFrameW + 0.5f);
+    int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
+    finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);
     if (mDumpDir && mDumpWindow && list.mFrame % mDumpEvery == 0)
         dumpBackBuffer(list);
     double t0 = mStats ? NowMs() : 0.0;
-    HRESULT hr = mSwapChain->Present(1, 0);        // vsync: shown at the display's next refresh
+    HRESULT hr = mSwapChain->Present(mVsync ? 1 : 0, 0);   // vsync: shown at the display's next refresh
     if (FAILED(hr) && !mWarnedPresent) {
         mWarnedPresent = 1;
         fail("Present", hr);
