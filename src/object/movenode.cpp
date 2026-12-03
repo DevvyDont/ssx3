@@ -2542,13 +2542,6 @@ struct sQuad_7DD8 {
     }
 } __attribute__((aligned(16)));
 
-struct sPartDesc_7DD8 {
-    char pad_0x000[0xC0];
-    float pos[3];           // 0xC0
-    char pad_0x0cc[0x94];
-    sQuad_7DD8 a;           // 0x160
-    sQuad_7DD8 b;           // 0x170
-};
 
 
 extern char str_Particle_b[];
@@ -2574,10 +2567,10 @@ cMultiParticle::cMultiParticle(void* particleData, int maxInst)
     self->Particle = buf;
     MEM_copy(buf, particleData, 216);
     cMultiParticle_setupMultiParticle(self);
-    sPartDesc_7DD8* emitterDesc = ((sPartDesc_7DD8*)self->Emitter);
-    *(sQuad_7DD8*)&self->BoundBox = emitterDesc->a;
-    *(sQuad_7DD8*)&self->BoundBox.MaxPoint = emitterDesc->b;
-    *(sQuad_7DD8*)&self->Offset = sQuad_7DD8(emitterDesc->pos[0], emitterDesc->pos[1], emitterDesc->pos[2], 0.0f);
+    cStaticEmitter* emitter = self->Emitter;
+    *(sQuad_7DD8*)&self->BoundBox = *(sQuad_7DD8*)&emitter->BoundBox.MinPoint;
+    *(sQuad_7DD8*)&self->BoundBox.MaxPoint = *(sQuad_7DD8*)&emitter->BoundBox.MaxPoint;
+    *(sQuad_7DD8*)&self->Offset = sQuad_7DD8(emitter->Emitter.X0.x, emitter->Emitter.X0.y, emitter->Emitter.X0.z, 0.0f);
 }
 #endif
 
@@ -2611,7 +2604,7 @@ cMultiParticle* cMultiParticle::cMultiParticle1(cBxReplayFrame* stream)
     self->Particle = buf;
     read_357E80(stream, buf, 216);
     cMultiParticle_setupMultiParticle(self);
-    cStaticEmitter_readFromReplayFrame(((sPartDesc_7DD8*)self->Emitter), stream);
+    self->Emitter->readFromReplayFrame(stream);
     read_357E80(stream, (sQuad_7DD8*)&self->Offset, 0x10);
     read_357E80(stream, ab, 0x20);
     if (self->NumInst > 0) {

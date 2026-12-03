@@ -311,7 +311,12 @@ void cFEStateMainMenu::onPreRender2D()
     if (obj != 0) {
         if (mNumOfCtrl < 2) {
             DisableTextWidget(obj);
+#if RETAIL_VTABLES
+        // the inline getMode reads the mode byte (lbu 0x1D); the word view's field reads the whole word
         } else if ((*(unsigned char*)((char*)this + 0x1D) & 0x3F) == 5) {
+#else
+        } else if (mAttrBits.mMode == kUPDATE) {
+#endif /* RETAIL_VTABLES */
             obj->setUseStaticColour(0);
             obj->setStatic(0);
             tARGB color = obj->mColour;

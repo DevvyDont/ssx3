@@ -781,12 +781,16 @@ static inline void* findElem_9AD0(char* engine, char* name)
 }
 static inline int findFont_9AD0(void* bank, char* name) { return cUIFontInterface_getFontByHashName(bank, GetHashValue32(name)); }
 
+#if RETAIL_VTABLES
 struct sRace_9AD0 {
     char pad0[0x40];
     char* riders[15];       // 0x40
     int numRiders;          // 0x7C
 };
 static inline sRace_9AD0* getRace_9AD0() { return (sRace_9AD0*)SSXApp->Game->AI; }
+#else
+// The host reads the race's players through cAI's members (onCreateScreen).
+#endif /* RETAIL_VTABLES */
 
 // Segment count of a vertical bar: one 23-pixel segment per 23 pixels of height d above the base (rounded).
 static inline void calcBarSegments_9AD0(int& n, float d)

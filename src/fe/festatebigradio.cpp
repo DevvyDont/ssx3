@@ -278,9 +278,32 @@ extern char str_11[];
 
 struct sStr3_3338 { char c[3]; };
 
-// A panel's mMenuCtrl[i].mbConfirmed, read as the word at 0x6F8 from this + i * 0x34: written as the member path,
-// g++ keeps this + 0x6F8 in a register of its own (one more saved register than retail).
+// A panel's mMenuCtrl[i].mbConfirmed and mpPlayerMenu. The PS2 build reads them as the words at 0x6F8 / 0x6D0 from
+// this + i * 0x34: written as the member paths, g++ keeps this + 0x6F8 in a register of its own (one more saved
+// register than retail).
+#if RETAIL_VTABLES
 static inline int get6F8_3338(void* p) { return *(int*)((char*)p + 0x6F8); }
+#else
+// The host reads mMenuCtrl[i] through the class (below).
+#endif /* RETAIL_VTABLES */
+
+static inline int isConfirmed_3338(cFEStateBraggingRights* self, int i)
+{
+#if RETAIL_VTABLES
+    return get6F8_3338((char*)self + i * 0x34);
+#else
+    return self->mMenuCtrl[i].mbConfirmed;
+#endif /* RETAIL_VTABLES */
+}
+
+static inline void* playerMenu_3338(cFEStateBraggingRights* self, int i)
+{
+#if RETAIL_VTABLES
+    return *(void**)((char*)self + i * 0x34 + 0x6D0);
+#else
+    return self->mMenuCtrl[i].mpPlayerMenu;
+#endif /* RETAIL_VTABLES */
+}
 
 /**
  * Feeds each player's controller to their bragging-rights panel and handles unlocking a locked panel.
@@ -307,10 +330,10 @@ void cFEStateBraggingRights::onUpdate()
             panelIdx = i;
         }
         obj->setPadNum((unsigned char)id);
-        if (obj->keyPressed() != 0 && get6F8_3338((char*)this + panelIdx * 0x34) == 0) {
+        if (obj->keyPressed() != 0 && isConfirmed_3338(this, panelIdx) == 0) {
             mMenuCtrl[panelIdx].mpPlayerMenu->onInput(obj);
         } else {
-            if (obj->isPrevious() != 0 && get6F8_3338((char*)this + panelIdx * 0x34) != 0) {
+            if (obj->isPrevious() != 0 && isConfirmed_3338(this, panelIdx) != 0) {
                 char label[5];  // "11", "21" for the second panel
                 *(struct sStr3_3338*)label = *(struct sStr3_3338*)str_11;
                 memset_3338(label + 3, 0, 2);
@@ -318,7 +341,7 @@ void cFEStateBraggingRights::onUpdate()
                 cBraggingRightsMenu_setEnableItem_2DB0(&((&mMenuCtrl[0]))[panelIdx], mpScreen);
                 if (panelIdx != 0)
                     label[0] = '2';
-                cUIMenu_setSelectedByIndex_3338(*(void**)((char*)this + panelIdx * 0x34 + 0x6D0), 0);
+                cUIMenu_setSelectedByIndex_3338(playerMenu_3338(this, panelIdx), 0);
                 int frame = mpScreen->getFrameByLabel(GetHashValue32(label));
                 if (frame != cUIScreen::kNoFrame)
                     cUIScreen_playFrame(mpScreen, frame, 1);
@@ -349,7 +372,16 @@ static inline int isOn00193568()
     return cFEStateNet_fePath == cFEStateNet::kFEPathOnline;
 }
 
-static inline int get6F8_3568(void* p) { return *(int*)((char*)p + 0x6F8); }
+// mMenuCtrl[0].mbConfirmed read again: the PS2 build reads the word at 0x6F8 (the member read lets g++ reuse the
+// first test's load, which retail does not).
+static inline int isFirstConfirmed_3568(cFEStateBraggingRights* self)
+{
+#if RETAIL_VTABLES
+    return *(int*)((char*)self + 0x6F8);
+#else
+    return self->mMenuCtrl[0].mbConfirmed;
+#endif /* RETAIL_VTABLES */
+}
 
 /**
  * Gives the bragging-rights screen the focus: plays a "wait" label and recolours the panels.
@@ -372,7 +404,7 @@ void cFEStateBraggingRights::onGainFocus(cUIState* pPrevState)
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);
         }
-    } else if (get6F8_3568(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
+    } else if (isFirstConfirmed_3568(this) == 0 && mMenuCtrl[1].mbConfirmed != 0) {
         int frame = mpScreen->getFrameByLabel(GetHashValue32(str_wait_2));
         if (frame != cUIScreen::kNoFrame) {
             cUIScreen_playFrame(mpScreen, frame, 1);

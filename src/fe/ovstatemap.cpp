@@ -823,23 +823,26 @@ void* operator new(unsigned int size, const char* tag, unsigned int flags, int d
 // The inlined cUIIcon ctor: cUIThing(screen, 0), cUIIcon_vtbl, the tAttrIcon ctor, no texture. Still a view: only
 // a new-expression of a type with an inline ctor reproduces retail's allocation (an inline helper or the open-coded
 // stores allocate registers differently), and cUIIcon itself cannot take a ctor (it would store the vptrs of
-// cUIThing and _vt$7cUIIcon).
+// cUIThing and _vt$7cUIIcon). The host's block holds a cUIIcon built by its own constructor.
+#if RETAIL_VTABLES
 struct cUIIcon_9970 {
     char d[sizeof(cUIIcon)];
     cUIIcon_9970(cUIScreen* screen)
     {
-#if RETAIL_VTABLES
         cUIIcon* icon = (cUIIcon*)this;  // same layout: the block being constructed is the cUIIcon
         cUIThing_cUIThing(icon, screen, 0);
         VPTR_OF(cListNode, icon) = cUIIcon_vtbl;
         tAttrIcon_tAttrIcon1(&icon->mAttrIcon);
         icon->mTextureID = -1;
         icon->mpTextureElem = 0;
-#else
-        new (this) cUIIcon(screen, 0);
-#endif /* RETAIL_VTABLES */
     }
 };
+#else
+struct cUIIcon_9970 {
+    cUIIcon icon;   // at 0: the use sites take the block as the cUIIcon
+    cUIIcon_9970(cUIScreen* screen) : icon(screen, 0) {}
+};
+#endif /* RETAIL_VTABLES */
 
 // cUIThing::setPosition(const t3Vector&), inlined (On Tour; retail stores mPosition in place).
 static inline void setThingPosition(cUIThing* thing, const t3Vector& pos)

@@ -788,7 +788,11 @@ void cStreamSys::STREAM_Create(int streamIndex, float* volControl, int memType, 
     st.mPosStatic[bankMgr->mInst] = 0;
     st.mBaseVol[bankMgr->mInst] = st.mCurrent[bankMgr->mInst].vol;
     st.mVolControl[bankMgr->mInst] = 0;
+#if RETAIL_VTABLES
     memset((char*)&st + bankMgr->mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&st.mCallback[bankMgr->mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
     st.mPtr[bankMgr->mInst] = 0;
     st.mViewport[bankMgr->mInst] = 0;
     st.mVanish[bankMgr->mInst] = 0;

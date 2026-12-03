@@ -848,7 +848,11 @@ static inline void bmPush_C430(cSSXAudio* audio, int kind, int data)
     st.mPosStatic[m.mInst] = 0;
     st.mBaseVol[m.mInst] = st.mCurrent[m.mInst].vol;
     st.mVolControl[m.mInst] = 0;
+#if RETAIL_VTABLES
     memset((char*)&st + m.mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&st.mCallback[m.mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
     st.mPtr[m.mInst] = 0;
     st.mViewport[m.mInst] = 0;
     st.mVanish[m.mInst] = 0;
@@ -2702,7 +2706,11 @@ static inline void bmPush_F768(cSSXAudio* audio, int kind)
     st.mPosStatic[m.mInst] = 0;
     st.mBaseVol[m.mInst] = st.mCurrent[m.mInst].vol;
     st.mVolControl[m.mInst] = 0;
+#if RETAIL_VTABLES
     memset((char*)&st + m.mInst * 8 + 0x40, 0, 8);
+#else
+    memset(&st.mCallback[m.mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
     st.mPtr[m.mInst] = 0;
     st.mViewport[m.mInst] = 0;
     st.mVanish[m.mInst] = 0;

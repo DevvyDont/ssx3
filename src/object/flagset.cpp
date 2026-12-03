@@ -344,28 +344,6 @@ inline sFsV3_CM& operator+=(sFsV3_CM& a, const sFsV3_CM& b)
     return a;
 }
 
-struct sFlagElem_BCA0 {
-    signed char mBaseSideHeld;      // 0x0 (tFlagState's [O] names)
-    signed char mOppositeSideHeld;  // 0x1
-    signed char mPerpSideHeld;      // 0x2
-    char pad3[0x11];
-    float amp[4];           // 0x14 (0x1C/0x20: windX/windY in cFlagSet_CreateMesh)
-    float freqX;            // 0x24
-    float freqY;            // 0x28
-    float freqZ0;           // 0x2C
-    float freqZ1;           // 0x30
-    sFsV3_CM a;             // 0x34
-    sFsV3_CM b;             // 0x40
-    float blend;            // 0x4C
-    char pad50[0x14];
-    int cols;               // 0x64
-    int rows;               // 0x68
-    float colScale;         // 0x6C
-    float rowScale;         // 0x70
-    sFsV3_CM* verts;        // 0x74
-    float phase[4];         // 0x78
-};
-
 /**
  * Computes the animated cloth vertices of a flag set into out.
  *
@@ -386,24 +364,24 @@ struct sFlagElem_BCA0 {
 // cFlagSet::updateGrid(t3Vector* verts) (SSX On Tour symbols). Animates the flag mesh: waves along the columns, then per-vertex ripples, into out[cols * rows].
 void cFlagSet::updateGrid(t3Vector* vout)
 {
-    sFlagElem_BCA0* self = (sFlagElem_BCA0*)this;
     sFsV3_CM* out = (sFsV3_CM*)vout;
-    int bothHeld = self->mBaseSideHeld != 0 && self->mOppositeSideHeld != 0;
-    int neitherHeld = self->mBaseSideHeld == 0 && self->mOppositeSideHeld == 0;
-    float windRatio = self->blend + cObjectInterface_getFlagManager()->mCurrentWindFactor * (1.0f - self->blend);
+    int bothHeld = mFlagData.mBaseSideHeld != 0 && mFlagData.mOppositeSideHeld != 0;
+    int neitherHeld = mFlagData.mBaseSideHeld == 0 && mFlagData.mOppositeSideHeld == 0;
+    float windRatio = mFlagData.mMinWindFactor
+        + cObjectInterface_getFlagManager()->mCurrentWindFactor * (1.0f - mFlagData.mMinWindFactor);
     float aTime[4];
     float mag[4];
     int i;
     for (i = 0; i < 4; i++) {
-        aTime[i] = self->phase[i] * -6.2831854820251465f;
-        mag[i] = self->amp[i] * windRatio;
+        aTime[i] = mFlagTime[i] * -6.2831854820251465f;
+        mag[i] = mFlagData.mMagnitude[i] * windRatio;
     }
     sFsV3_CM horizontalOffset[10];
     float fi = 0.0f;
     float accX = 0.0f;
     float accY = 0.0f;
-    for (i = 0; i < self->cols; i++) {
-        float iRatioMultiplier = fi / self->colScale;
+    for (i = 0; i < mFlagVertsHorizontal; i++) {
+        float iRatioMultiplier = fi / mfFlagVertsHorizontalMinusOne;
         float iRatio = iRatioMultiplier;
         int idx = i;
         if (neitherHeld) {
@@ -412,57 +390,62 @@ void cFlagSet::updateGrid(t3Vector* vout)
             if (iRatioMultiplier > 0.5f) {
                 iRatioMultiplier = 1.0f - iRatioMultiplier;
             }
-        } else if (self->mOppositeSideHeld == true) {
-            idx = self->cols - i - 1;
+        } else if (mFlagData.mOppositeSideHeld == true) {
+            idx = mFlagVertsHorizontal - i - 1;
         }
         float colAngle = iRatio * 6.2831854820251465f;
-        int n = (int)((aTime[0] + colAngle * self->freqX) * 81.4873275756836f) & 0x1FF;
+        int n = (int)((aTime[0] + colAngle * mFlagData.mFrequency[0]) * 81.4873275756836f) & 0x1FF;
         float waveSin = cSinCosTable_gSinCosTable[n];
         float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
         if (!bothHeld) {
             accX += mag[0] * iRatioMultiplier * waveCos;
         }
         horizontalOffset[idx] = sFsV3_CM(mag[0] * iRatioMultiplier * waveSin, accX, 0.0f);
-        n = (int)((aTime[1] + colAngle * self->freqY) * 81.4873275756836f) & 0x1FF;
+        n = (int)((aTime[1] + colAngle * mFlagData.mFrequency[1]) * 81.4873275756836f) & 0x1FF;
         waveSin = cSinCosTable_gSinCosTable[n];
         waveCos = cSinCosTable_gSinCosTable[n + 0x80];
         if (!bothHeld) {
             accY += mag[1] * iRatioMultiplier * waveCos;
         }
         horizontalOffset[idx] += sFsV3_CM(mag[1] * iRatioMultiplier * waveSin, accY, 0.0f);
-        sFsV3_CM highWindMovement(self->b.x * iRatioMultiplier * windRatio, self->b.y * iRatioMultiplier * windRatio, self->b.z * iRatioMultiplier * windRatio);
-        sFsV3_CM lowWindMovement(self->a.x * iRatioMultiplier * (1.0f - windRatio), self->a.y * iRatioMultiplier * (1.0f - windRatio), self->a.z * iRatioMultiplier * (1.0f - windRatio));
+        sFsV3_CM highWindMovement(mFlagData.mHighWindMovement[0] * iRatioMultiplier * windRatio,
+                                  mFlagData.mHighWindMovement[1] * iRatioMultiplier * windRatio,
+                                  mFlagData.mHighWindMovement[2] * iRatioMultiplier * windRatio);
+        sFsV3_CM lowWindMovement(mFlagData.mLowWindMovement[0] * iRatioMultiplier * (1.0f - windRatio),
+                                 mFlagData.mLowWindMovement[1] * iRatioMultiplier * (1.0f - windRatio),
+                                 mFlagData.mLowWindMovement[2] * iRatioMultiplier * (1.0f - windRatio));
         horizontalOffset[idx] += highWindMovement + lowWindMovement;
         fi += 1.0f;
     }
     int vertexIndex = 0;
     float fj = 0.0f;
     int j;
-    for (j = 0; j < self->rows; j++) {
+    for (j = 0; j < mFlagVertsVertical; j++) {
         float fi = 0.0f;
         int i;
-        for (i = 0; i < self->cols; i++, fi += 1.0f) {
-            float iRatioMultiplier = fi / self->colScale;
-            float jRatio = fj / self->rowScale;
+        for (i = 0; i < mFlagVertsHorizontal; i++, fi += 1.0f) {
+            float iRatioMultiplier = fi / mfFlagVertsHorizontalMinusOne;
+            float jRatio = fj / mfFlagVertsVerticalMinusOne;
             float iRatio = iRatioMultiplier;
             if (bothHeld) {
                 if (iRatioMultiplier > 0.5f) {
                     iRatioMultiplier = 1.0f - iRatioMultiplier;
                 }
-            } else if (self->mOppositeSideHeld == true) {
+            } else if (mFlagData.mOppositeSideHeld == true) {
                 iRatioMultiplier = 1.0f - iRatioMultiplier;
                 iRatio = iRatioMultiplier;
             } else if (neitherHeld) {
                 iRatioMultiplier = 1.0f;
             }
-            if (self->mPerpSideHeld && jRatio == 0.0f) {
-                out[vertexIndex] = self->verts[vertexIndex];
+            if (mFlagData.mPerpSideHeld && jRatio == 0.0f) {
+                out[vertexIndex] = ((sFsV3_CM*)mVerts)[vertexIndex];
             } else {
-                out[vertexIndex] = self->verts[vertexIndex] + horizontalOffset[i];
+                out[vertexIndex] = ((sFsV3_CM*)mVerts)[vertexIndex] + horizontalOffset[i];
                 if (iRatio > 0.0f && mag[2] > 0.01f) {
                     float tRatio = (iRatio + jRatio) * 0.5f;
                     float tRatioMultiplier = (iRatioMultiplier + jRatio) * 0.5f;
-                    int n = (int)((aTime[2] + tRatio * (self->freqZ0 * 6.2831854820251465f)) * 81.4873275756836f) & 0x1FF;
+                    int n = (int)((aTime[2] + tRatio * (mFlagData.mFrequency[2] * 6.2831854820251465f))
+                                  * 81.4873275756836f) & 0x1FF;
                     float waveSin = cSinCosTable_gSinCosTable[n];
                     float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
                     out[vertexIndex] += sFsV3_CM(mag[2] * iRatioMultiplier * waveSin, mag[2] * tRatioMultiplier * waveCos, mag[2] * jRatio * waveSin);
@@ -470,7 +453,8 @@ void cFlagSet::updateGrid(t3Vector* vout)
                 if (iRatio > 0.0f && mag[3] > 0.01f) {
                     float tRatio = (iRatio + jRatio) * 0.5f;
                     float tRatioMultiplier = (iRatioMultiplier + jRatio) * 0.5f;
-                    int n = (int)((aTime[3] + tRatio * (self->freqZ1 * 6.2831854820251465f)) * 81.4873275756836f) & 0x1FF;
+                    int n = (int)((aTime[3] + tRatio * (mFlagData.mFrequency[3] * 6.2831854820251465f))
+                                  * 81.4873275756836f) & 0x1FF;
                     float waveSin = cSinCosTable_gSinCosTable[n];
                     float waveCos = cSinCosTable_gSinCosTable[n + 0x80];
                     out[vertexIndex] += sFsV3_CM(mag[3] * iRatioMultiplier * waveSin, mag[3] * tRatioMultiplier * waveCos, mag[3] * (1.0f - jRatio) * waveSin);
@@ -587,8 +571,6 @@ struct sFlagSet_C548 {
     cFlagSet elems[15]; // 0x20
 };
 
-extern "C" int cFlagSet_SameKind(void* self, void* data, void* ctx);
-extern "C" void cFlagSet_AddFlag(void* self, void* data, void* ctx);
 
 /**
  * Adds a flag instance to the flag manager, grouping it with flags of the same kind.
@@ -600,20 +582,20 @@ extern "C" void cFlagSet_AddFlag(void* self, void* data, void* ctx);
  * @param node  instance record of the flag
  * @param desc  converted flag data (tFlagState, 0x58 bytes)
  */
-void cFlagManager::AddFlag(cFlagNode* node, void* desc)
+void cFlagManager::AddFlag(tInstanceRecord* node, tFlagState* desc)
 {
     int i;
     cFlagSet* existing;
     for (i = 0, existing = ((&mFlagSets[0])); i < 15; i++, existing++) {
-        if (existing->mCurrentNumInstances != 0 && cFlagSet_SameKind(existing, desc, node) != 0) {
-            cFlagSet_AddFlag(existing, desc, node);
+        if (existing->mCurrentNumInstances != 0 && existing->SameKind(desc, node)) {
+            existing->AddFlag(desc, node);
             return;
         }
     }
     cFlagSet* freeElem = ((&mFlagSets[0]));
     for (int j = 0; j < 15; j++, freeElem++) {
         if (freeElem->mCurrentNumInstances == 0) {
-            cFlagSet_AddFlag(freeElem, desc, node);
+            freeElem->AddFlag(desc, node);
             return;
         }
     }
@@ -1926,8 +1908,12 @@ void cAnimNode::cacheFrame()
     int i;
     if (AnimFrames != 0) {
         for (i = 0; i < NumAnimMeshes; i++) {
+#if RETAIL_VTABLES
             // PORT: pointer arithmetic done in int (gives the target's offset-first addu).
             cMeshAnimFrame* animFrame = (cMeshAnimFrame*)(i * 0xD0 + (int)AnimFrames);
+#else
+            cMeshAnimFrame* animFrame = &AnimFrames[i];
+#endif /* RETAIL_VTABLES */
             animFrame->update(CacheTime);
         }
     }

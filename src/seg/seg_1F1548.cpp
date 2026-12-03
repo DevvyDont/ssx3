@@ -1930,13 +1930,11 @@ public:
     virtual void DrawX(float, const sPos_3418&, const t3Vector&, const t2Vector&, const t2Vector&, const sV4_3418&, int);
 };
 
-struct sWorld_3418 {
-    char pad[0xE84];
-    char* fE84;
-    char pad2[0x105C - 0xE88];
-    int f105C;
-    int GetFB() { return f105C; }
-};
+// The crystal's texture: effect texture map entry 67 (cGraphicsMan::_EffectTexMap, 0x105C), read as a word.
+static inline int crystalTexture_3418(cPS2GraphicsMan* graphicsMan)
+{
+    return graphicsMan->_EffectTexMap[67];
+}
 
 struct sEm_3418 {
     int f0, f4;
@@ -1979,7 +1977,7 @@ void tCrystal::render(const t2Vector* off)
     sV4_3418 col = *(sV4_3418*)&mColour[0];
     fade = 1.0f - fade * fade;
     col.x *= fade;
-    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = ((sWorld_3418*)GrMan)->GetFB();
+    *GrMan->m_pCurrentDrawState->m_textureState.m_texid = crystalTexture_3418(GrMan);
 #if RETAIL_VTABLES
     ((cGfx_3418*)cGraphicsMan_TheGraphicsMan)->DrawX(
         (mRotation + mAge / mDeath * mRotationChangeOverLifetime) * 0.01745329424738884f,

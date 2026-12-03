@@ -2663,7 +2663,6 @@ extern "C" int cMenuSys_isActive(void* p);
 extern "C" void cOVStateManager_triggerOverlay(int id);
 extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void cSSXAudio_PlayIconSound(void* snd, int a, int b, float f);
-extern "C" void cWScriptMan_doMissionCmd(void* mgr, int a, int b, int c);
 extern "C" void cUIEngine_update(void* p);
 extern "C" void cSSXAudio_StopRiderLoops(void* snd);
 extern "C" void cMenuSys_input(void* p);
@@ -2677,7 +2676,7 @@ extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" void cPlaybackMan_update(void* p);
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern void* PadCache;
-extern void* cWScriptMan_TheWScriptMan;
+extern cWScriptMan* cWScriptMan_TheWScriptMan;     // [O] cWScriptMan::TheWScriptMan
 // Pending script pause request; 0xFFFFFFFF = none (the store is lui/ori, so the global is unsigned).
 extern unsigned int cOVState_MESSAGECENTER_openRequest_4B48 __asm__("cOVState_MESSAGECENTER_openRequest");
 extern int cPauseState_FlagsTable[];
@@ -2688,14 +2687,6 @@ extern char str_90bc_fail_b[];
 extern "C" tMissionMenuQueueEntry* tMissionMenuQueue_getEntry(tMissionMenuQueue* self);
 extern "C" tMissionMenuQueueEntry* tMissionMenuQueue_getNextEntry(tMissionMenuQueue* self);
 
-// The script manager (cWScriptMan_TheWScriptMan); hasMessage / popMessage are inline here
-// (out-of-line copies: cWScriptMan_isMenuQueueReady, cWScriptMan_popMenuQueueEntry).
-struct sScript_4B48 {
-    char pad0[0x1C4];
-    tMissionMenuQueue queue;              // 0x1C4
-    bool hasMessage() { return queue.Current != queue.Next; }
-    tMissionMenuQueueEntry* popMessage() { return tMissionMenuQueue_getNextEntry(&queue); }
-};
 
 struct sStateStack_4B48 {
     void* top;
@@ -2740,9 +2731,10 @@ bool cGame::updateUI()
 {
     cOVStateManager_update();
     if (cMenuSys_isActive(((void*)MenuSys)) == 0) {
-        sScript_4B48* sm = ((sScript_4B48*)WScriptMan);
-        tMissionMenuQueue* msgQueue = &sm->queue;
-        if (sm->hasMessage()) {
+        cWScriptMan* sm = WScriptMan;
+        tMissionMenuQueue* msgQueue = &sm->MissionMenuQueue;
+        // cWScriptMan::isMenuQueueReady, inline here
+        if (sm->MissionMenuQueue.Current != sm->MissionMenuQueue.Next) {
             tMissionMenuQueueEntry* msg = tMissionMenuQueue_getEntry(msgQueue);
             if (msg->Cmd == kMissionCmd_MenuStart) {
                 cOVStateManager_triggerOverlay(29);
@@ -2752,8 +2744,7 @@ bool cGame::updateUI()
                 return false;
             }
             if (msg->Cmd == kMissionCmd_MenuFail) {
-                cWScriptMan_doMissionCmd(((sScript_4B48*)WScriptMan), ((int)msg->MissionId), kMissionCmd_Fail,
-                                         msg->Being);
+                WScriptMan->doMissionCmd(msg->MissionId, kMissionCmd_Fail, msg->Being);
                 if (cUIStateStack_findState(&(*(sStateStack_4B48*)&UI->mStateStack),
                         GetHashValue32(str_90bc_fail_b)) == 0) {
                     cOVStateManager_triggerOverlay(0x1E);
@@ -2761,7 +2752,7 @@ bool cGame::updateUI()
                     cPauseState_Flags = cPauseState_FlagsTable[3];
                     cUIEngine_update(UI);
                 } else {
-                    ((sScript_4B48*)cWScriptMan_TheWScriptMan)->popMessage();
+                    cWScriptMan_TheWScriptMan->MissionMenuQueue.getNextEntry();   // popMenuQueueEntry, inline
                 }
                 return false;
             }

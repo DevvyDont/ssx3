@@ -119,9 +119,15 @@ extern "C" unsigned char cUIMenu_getPrev(void* self);
 extern "C" bool cUIMenu_onInputChangeItem(cUIMenu* self, unsigned char old);
 
 
-static inline int bit_B000(char* p, int off, int bit)
+// tAttrMenu::mDisableDirSound. The PS2 build reads it as bit 3 of the word at 0x90 (lw, as EA's inline
+// isDisableDirSound does); the 1-byte bit-field reads with lbu.
+static inline int disableDirSound_B000(cUIMenu* menu)
 {
-    return (*(int*)(p + off) >> bit) & 1;
+#if RETAIL_VTABLES
+    return (*(int*)((char*)menu + 144) >> 3) & 1;
+#else
+    return menu->mAttrMenu.mDisableDirSound;
+#endif /* RETAIL_VTABLES */
 }
 
 static inline void playEvent_B000(cUIThing* thing, int which)
@@ -153,10 +159,10 @@ bool cUIMenu::onInput(const cUIInput* in)
         return false;
     }
     cUIThing* cur = mpSelected;
-    if (!bit_B000(((char*)this), 20, 4)) {
+    if (!mAttr.isFocused()) {
         return false;
     }
-    if (bit_B000(((char*)cur), 20, 3) && !bit_B000(((char*)cur), 20, 5)) {
+    if (cur->mAttr.isEnabled() && !cur->mAttr.isStatic()) {
         if (cur->onInput(in) != 0) {
             return true;
         }
@@ -180,7 +186,7 @@ bool cUIMenu::onInput(const cUIInput* in)
         }
         mScrollItemCurrent = cUIMenu_getNext(((char*)this));
         int moved = onInputChangeItem(old);
-        if (!bit_B000(((char*)this), 144, 3)) {
+        if (!disableDirSound_B000(this)) {
             if (moved) {
                 result = 1;
             } else {
@@ -203,7 +209,7 @@ bool cUIMenu::onInput(const cUIInput* in)
         }
         mScrollItemCurrent = cUIMenu_getPrev(((char*)this));
         int moved = onInputChangeItem(old);
-        if (!bit_B000(((char*)this), 144, 3)) {
+        if (!disableDirSound_B000(this)) {
             if (moved) {
                 result = 1;
             } else {

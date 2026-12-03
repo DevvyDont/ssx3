@@ -239,7 +239,7 @@ struct cFlagManager : public cObjNode {
 
     // Methods bound to their retail symbols by asm labels.
     cFlagManager(int bucket) __asm__("cFlagManager_cFlagManager");
-    void AddFlag(cFlagNode* node, void* desc) __asm__("cFlagManager_AddFlag");
+    void AddFlag(tInstanceRecord* node, tFlagState* desc) __asm__("cFlagManager_AddFlag");
     void RemoveFlag(tInstanceRecord* instRecord) __asm__("cFlagManager_RemoveFlag");
     float GetWindFactor() __asm__("cFlagManager_GetWindFactor");
     virtual ~cFlagManager();   // g++'s own symbol _$_12cFlagManager (the retail label renamed)

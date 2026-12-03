@@ -453,7 +453,7 @@ int cFEStateRuleSelect::onWidgetMenu(cUIMenu* pMenu, unsigned int type, unsigned
         int play = 0;
         cUIThing* arrowLeft = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrw_left));
         cUIThing* arrowRight = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_arrw_right));
-        int locked = *(signed char*)(((char*)this) + sel + 0x51) < 1;
+        int locked = mcRuleConflictRefTable[sel] < 1;
         cUIText* textHelp = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_rule_help));
         if (locked && textHelp) {
             textHelp->setUnicodeStringByID(GetHashValue32(cFEStateRuleSelect_ruleHelpTextIDs[sel]));

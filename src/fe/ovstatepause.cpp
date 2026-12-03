@@ -120,10 +120,11 @@ struct sOptionsU_PO {
 // PORT: cBEOptionInterface_mOption is viewed with different types across the program; view bound by asm label
 extern sOptions_PO cBEOptionInterface_mOption_PO __asm__("cBEOptionInterface_mOption");
 
-struct cBEOptionInterface_PO {
-    // PORT: reinterprets the settings global with unsigned flag bits
-    sOptionsU_PO getOptions() { return *(sOptionsU_PO*)&cBEOptionInterface_mOption_PO; }
-};
+// PORT: reinterprets the settings global with unsigned flag bits (the options interface's inline getOptions)
+static inline sOptionsU_PO Options_PO()
+{
+    return *(sOptionsU_PO*)&cBEOptionInterface_mOption_PO;
+}
 
 static inline sOptions_PO Cfg_PO()
 {
@@ -199,14 +200,14 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUIScreen_playFrame(screen, 0, 0);
     }
     cOVState_onCreateScreen(this);
-    cBEOptionInterface_PO* iface = (cBEOptionInterface_PO*)cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
     {
         void* w = find_PO(this, str_0lb);
         if (w != 0) {
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNHUDFull), 0);
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNHUDMinimal), 1);
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNHUDNone_b), 2);
-            if (cUIListBox_getEntryByData(w, iface->getOptions().iHUDDetail, &sel))
+            if (cUIListBox_getEntryByData(w, Options_PO().iHUDDetail, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
         }
     }
@@ -247,7 +248,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUISlider* w = (cUISlider*)find_PO(this, str_4sl_b);
         if (w != 0) {
             w->mNumValues = 12;
-            w->mValue = iface->getOptions().iRadioBigVolume;
+            w->mValue = Options_PO().iRadioBigVolume;
             cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_PO().iRadioBigVolume);
         }
     }
@@ -255,7 +256,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUISlider* w = (cUISlider*)find_PO(this, str_5sl);
         if (w != 0) {
             w->mNumValues = 12;
-            w->mValue = iface->getOptions().iSFXVolume;
+            w->mValue = Options_PO().iSFXVolume;
             cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_PO().iSFXVolume);
         }
     }
@@ -263,7 +264,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
         cUISlider* w = (cUISlider*)find_PO(this, str_6sl);
         if (w != 0) {
             w->mNumValues = 12;
-            w->mValue = iface->getOptions().iCharVolume;
+            w->mValue = Options_PO().iCharVolume;
             cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_PO().iCharVolume);
         }
     }
@@ -273,7 +274,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNOff_b), 0);
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNOn_b), 1);
             unsigned char sel2;
-            if (cUIListBox_getEntryByData(w, iface->getOptions().iUseDJSpeech, &sel2))
+            if (cUIListBox_getEntryByData(w, Options_PO().iUseDJSpeech, &sel2))
                 cUIListBox_setCurrentEntryByIndex(w, sel2);
             cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), Cfg_PO().iUseDJSpeech != 0);
         }
@@ -284,7 +285,7 @@ void cOVState_PAUSE_OPTIONS::onCreateScreen()
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNOff_b), 0);
             cUIListBox_addEntryByStringID(w, GetHashValue32(str_kT_CMNOn_b), 1);
             unsigned char sel3;
-            if (cUIListBox_getEntryByData(w, iface->getOptions().iUseArcadeSFX, &sel3))
+            if (cUIListBox_getEntryByData(w, Options_PO().iUseArcadeSFX, &sel3))
                 cUIListBox_setCurrentEntryByIndex(w, sel3);
             cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_PO().iUseArcadeSFX != 0);
         }

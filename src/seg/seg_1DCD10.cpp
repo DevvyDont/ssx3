@@ -115,8 +115,8 @@ cFogParticleMan::cFogParticleMan()
 INCLUDE_ASM("seg/seg_1DCD10", cFogParticleMan_render);
 #ifdef SKIP_ASM
 // PORT: PS2-only inline asm; needs a C fallback off-PS2.
-extern "C" void qsort_BF98(void* base, int n, int size, int (*cmp)(void*, void*)) __asm__("qsort");
-extern "C" int cFogParticleMan__FogSortFuc(void* arg0, void* arg1);
+extern "C" void qsort_BF98(void* base, int n, int size, int (*cmp)(tFogSortKey*, tFogSortKey*)) __asm__("qsort");
+extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs);
 struct RS_BF98 {
     unsigned int w0_lo : 2;
     unsigned int a : 2;
@@ -204,14 +204,12 @@ INCLUDE_ASM("seg/seg_1DCD10", cFogParticleMan__FogSortFuc);
  * @param rhs  the second key
  * @return 1 when @p lhs is nearer, -1 when it is farther, 0 when equal
  */
-extern "C" int cFogParticleMan__FogSortFuc(void *lhs, void *rhs) {
-    int temp_3;
-    int temp_4;
-
-    temp_4 = (*(int *)((char*)(lhs) + (4)));
-    temp_3 = (*(int *)((char*)(rhs) + (4)));
-    if (temp_4 >= temp_3) {
-        return (temp_3 >= temp_4) ? 0 : -1;
+extern "C" int cFogParticleMan__FogSortFuc(tFogSortKey* lhs, tFogSortKey* rhs)
+{
+    int lhsZ = lhs->miZ;
+    int rhsZ = rhs->miZ;
+    if (lhsZ >= rhsZ) {
+        return (rhsZ >= lhsZ) ? 0 : -1;
     }
     return 1;
 }

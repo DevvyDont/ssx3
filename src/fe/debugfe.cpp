@@ -1771,9 +1771,9 @@ struct sCol_17F500 {
 // The quad routine takes its corners and colour by reference (pointers on the EE).
 void c2DRender_drawRect4_r(void* self, const t2Vector& p0, const t2Vector& p1, const sCol_17F500& c, float z) __asm__("c2DRender_drawRect4");
 
-static inline void set1_17F500(char* m, unsigned int mask, int shift, unsigned int v)
+static inline void set1_17F500(cPS2GraphicsMan* m, unsigned int mask, int shift, unsigned int v)
 {
-    sDrawState* top = *(sDrawState**)(m + 0xE84);
+    sDrawState* top = m->m_pCurrentDrawState;
     top->m_bitGroups[1] = (top->m_bitGroups[1] & ~mask) | ((v << shift) & mask);
 }
 
@@ -1795,11 +1795,11 @@ void cHeartBeat::draw(int tex)
 {
     cHeartBeat* self = this;
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-    set1_17F500((char*)ps2GraphicsMan, 0x1800000, 23, 2);
-    set1_17F500((char*)ps2GraphicsMan, 0x300000, 20, 3);
-    set1_17F500((char*)ps2GraphicsMan, 0xFF000, 12, 13);
-    set1_17F500((char*)ps2GraphicsMan, 0x7C, 2, 5);
-    set1_17F500((char*)ps2GraphicsMan, 0x400000, 22, 1);
+    set1_17F500(ps2GraphicsMan, 0x1800000, 23, 2);
+    set1_17F500(ps2GraphicsMan, 0x300000, 20, 3);
+    set1_17F500(ps2GraphicsMan, 0xFF000, 12, 13);
+    set1_17F500(ps2GraphicsMan, 0x7C, 2, 5);
+    set1_17F500(ps2GraphicsMan, 0x400000, 22, 1);
     t2Vector size(6.0f, 6.0f);
     (ps2GraphicsMan->m_pCurrentDrawState)->m_textureState.m_texid[0] = tex;
     for (int i = 1; i < 64; i++) {
@@ -2077,7 +2077,7 @@ struct sRS_17FBF0 {
     unsigned int chi : 22;
 };
 
-static inline sRS_17FBF0* rs_17FBF0(char* m) { return *(sRS_17FBF0**)(m + 0xE84); }
+static inline sRS_17FBF0* rs_17FBF0(cPS2GraphicsMan* m) { return (sRS_17FBF0*)m->m_pCurrentDrawState; }
 static inline void setB23_17FBF0(sRS_17FBF0* r, int v) { r->b23 = v; }
 static inline void setB20_17FBF0(sRS_17FBF0* r, int v) { r->b20 = v; }
 static inline void setB12_17FBF0(sRS_17FBF0* r, int v) { r->b12 = v; }
@@ -2135,13 +2135,13 @@ bool cDebugFE::render()
         graphicsMan3->SetView1(t4mat_Identity);
 #endif /* RETAIL_VTABLES */
         cPS2GraphicsMan* graphicsMan4 = GrMan;
-        setB23_17FBF0(rs_17FBF0((char*)graphicsMan4), 2);
-        setB20_17FBF0(rs_17FBF0((char*)graphicsMan4), 3);
-        setB12_17FBF0(rs_17FBF0((char*)graphicsMan4), 13);
-        setB2_17FBF0(rs_17FBF0((char*)graphicsMan4), 5);
-        setB22_17FBF0(rs_17FBF0((char*)graphicsMan4), 1);
+        setB23_17FBF0(rs_17FBF0(graphicsMan4), 2);
+        setB20_17FBF0(rs_17FBF0(graphicsMan4), 3);
+        setB12_17FBF0(rs_17FBF0(graphicsMan4), 13);
+        setB2_17FBF0(rs_17FBF0(graphicsMan4), 5);
+        setB22_17FBF0(rs_17FBF0(graphicsMan4), 1);
         HeartBeat.draw(ParticleTID);
-        setC5_17FBF0(rs_17FBF0((char*)GrMan), 9);
+        setC5_17FBF0(rs_17FBF0(GrMan), 9);
         ActiveScreen->draw();
     }
     cPS2GraphicsMan* graphicsMan5 = GrMan;

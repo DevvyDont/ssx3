@@ -131,7 +131,7 @@ extern "C" void* MEM_fill(void* dst, int value, int size);
  */
 void cAnimFrame::init()
 {
-    MEM_fill(this, 0, 0x40);
+    MEM_fill(&Seg[0], 0, 0x40);
     MEM_fill(&Vals[0], 0, 0x40);
     AnimRecord = 0;
 }

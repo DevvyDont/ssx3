@@ -3698,10 +3698,10 @@ struct sFontState50C0 {
  * @param other  the entry to copy
  * @return @p self
  */
-extern "C" sFontState50C0* cPS2GraphicsMan_sViewportStack_operatorE(cPS2GraphicsMan* self, const sFontState50C0* other)
+extern "C" sFontState50C0* cPS2GraphicsMan_sViewportStack_operatorE(sFontState50C0* self, const sFontState50C0* other)
 {
-    *((sFontState50C0*)self) = *other;
-    return ((sFontState50C0*)self);
+    *self = *other;
+    return self;
 }
 #endif
 

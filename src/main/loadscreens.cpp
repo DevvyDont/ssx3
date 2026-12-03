@@ -104,12 +104,8 @@ struct sRS_AE00 {
     short pad12;
 };
 
-struct sCtx_AE00 {
-    char pad[0xE84];
-    sRS_AE00* top;              // 0xE84
-};
-
-static inline sCtx_AE00* ctx_AE00() { return (sCtx_AE00*)GrMan; }
+// GrMan's current draw state (cGraphicsMan::m_pCurrentDrawState), by the bits this function sets.
+static inline sRS_AE00* drawState_AE00() { return (sRS_AE00*)GrMan->m_pCurrentDrawState; }
 
 static inline void setAlpha_AE00(sRS_AE00* rs, int v) { rs->alpha = v; }
 static inline void setBlend_AE00(sRS_AE00* rs, int v) { rs->blend = v; }
@@ -120,11 +116,11 @@ static inline int imageOf_AE00(cBackgroundMan* m) { return m->mpiImageTID[m->miA
 
 static inline void setState_AE00()
 {
-    setAlpha_AE00(ctx_AE00()->top, 9);
-    setBlend_AE00(ctx_AE00()->top, 1);
-    setTest_AE00(ctx_AE00()->top, 3);
-    setFunc_AE00(ctx_AE00()->top, 0xD);
-    setMode_AE00(ctx_AE00()->top, 5);
+    setAlpha_AE00(drawState_AE00(), 9);
+    setBlend_AE00(drawState_AE00(), 1);
+    setTest_AE00(drawState_AE00(), 3);
+    setFunc_AE00(drawState_AE00(), 0xD);
+    setMode_AE00(drawState_AE00(), 5);
 }
 
 /**
@@ -144,9 +140,9 @@ void cBackgroundMan::renderImage()
     }
     GrMan->PushViewport();
     GrMan->PushView();
-    sCtx_AE00* graphicsMan = ctx_AE00();
-    graphicsMan->top[1] = graphicsMan->top[0];
-    graphicsMan->top++;
+    cPS2GraphicsMan* graphicsMan = GrMan;
+    graphicsMan->m_pCurrentDrawState[1] = graphicsMan->m_pCurrentDrawState[0];
+    graphicsMan->m_pCurrentDrawState++;
     setState_AE00();
     GrMan->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 0, 0);
     GrMan->SetView1(t4mat_Identity);
@@ -188,10 +184,10 @@ void cBackgroundMan::renderImage()
     verts[2].v = 1.0f;
     verts[3].u = 1.0f;
     verts[3].v = 1.0f;
-    setAlpha_AE00(ctx_AE00()->top, 0x18);
-    *(short*)((char*)ctx_AE00()->top + 0x10) = imageOf_AE00((this));
+    setAlpha_AE00(drawState_AE00(), 0x18);
+    *(short*)((char*)drawState_AE00() + 0x10) = imageOf_AE00((this));
     GrMan->RenderTriStrip(4, verts, 0);
-    ctx_AE00()->top--;
+    GrMan->m_pCurrentDrawState--;
     GrMan->PopView();
     GrMan->PopViewport();
 }
@@ -352,7 +348,7 @@ cDebugMenuScreen::cDebugMenuScreen()
     cBENewPlayerInterface_setPlayerCharID(iface1, 0, 2);
     CurrentMap = cBENewPlayerInterface_getControllerMapping(iface1, 0);
     void* snd = cAudioInterface_bxAudio();
-    cSSXAudio_SelectPlayList(snd, (char*)cAudioInterface_bxAudio() + (CurrentPlaylist * 0x14 + 0x60A4));
+    cSSXAudio_SelectPlayList(snd, cAudioInterface_bxAudio()->mPlayListName[CurrentPlaylist]);
     iface1->submit();
     iface0->submit();
 }
@@ -465,7 +461,7 @@ static inline int numSongs_B4E0()
 static inline void playSong_B4E0(cDebugMenuScreen* self)
 {
     void* snd = cAudioInterface_bxAudio();
-    cSSXAudio_SelectPlayList(snd, (char*)cAudioInterface_bxAudio() + (self->CurrentPlaylist * 0x14 + 0x60A4));
+    cSSXAudio_SelectPlayList(snd, cAudioInterface_bxAudio()->mPlayListName[self->CurrentPlaylist]);
 }
 
 static inline int bgCount_B4E0(cBackgroundMan* bg)

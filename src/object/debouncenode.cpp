@@ -1238,7 +1238,12 @@ extern "C" void tCrowdBlock3d_buildAnimation_impl(sDbOwner_43A8* self)
         }
     }
     for (i = 0; i < self->nActive; i++) {
+#if RETAIL_VTABLES
+        // the offset first (i * 0xD0), as retail adds it; &meshes[i] adds the base first
         cMeshAnimFrame* frame = (cMeshAnimFrame*)(i * 0xD0 + (int)self->meshes);
+#else
+        cMeshAnimFrame* frame = &self->meshes[i];
+#endif /* RETAIL_VTABLES */
         frame->update(self->time);
     }
     tCrowdBlock3d_buildPartMatrices_43A8(self);

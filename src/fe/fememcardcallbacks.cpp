@@ -311,7 +311,6 @@ extern "C" void cFEMemCard_callbackConfirmSaveFailed(void)
     sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVSaveFailed)), name);
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
-    sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 0, 0, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
@@ -460,7 +459,6 @@ extern "C" void cFEMemCard_callbackFileCorrupt(void)
     sprintf1(buf, locale->getStringByHash(GetHashValue32(str_kT_MEMOVGameCorruptPS2)), name);
 #endif /* RETAIL_VTABLES */
     cFEMemCard* fe = cFEMemCard_mInstance;
-    sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 0, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
@@ -847,7 +845,6 @@ extern "C" void cFEMemCard_callbackConfirmSaveTooBig(void)
     int n = mp->mpMemCard->SpaceRequired1();
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
-    sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 3, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
@@ -904,7 +901,6 @@ extern "C" void cFEMemCard_callbackConfirmNoFreeBlocks(void)
     int n = mp->mpMemCard->SpaceRequired1();
     sprintf1(buf, fmt, name, n);
     cFEMemCard* fe = cFEMemCard_mInstance;
-    sVEntry<void(void*, ...)>* vt = (sVEntry<void(void*, ...)>*)VPTR_OF(cListNode, fe);
     fe->getPopup(buf, 1, 0, 3, 1, 0);
     cFEPopupConfirm* popup = cFEMemCard_mInstance->mStatusPopup;
 #if RETAIL_VTABLES
@@ -2255,7 +2251,7 @@ void cFEMemCard::onLoseFocus(cUIState*)
 //100%
 INCLUDE_ASM("fe/fememcardcallbacks", cFEMemCard_displayFileOK);
 #ifdef SKIP_ASM
-static inline bool IsModeK1D9880(char* mp, int m) { return *(int*)(mp + 0x130) == m; }
+static inline bool IsModeK1D9880(cMCOverlayManager* mp, int m) { return mp->mState == m; }
 
 /**
  * Reports whether the memory-card screen may show the file display now.
@@ -2275,7 +2271,7 @@ bool cFEMemCard::displayFileOK()
     int st = mState;
     if (st != cFEMemCard::kSTART && st != cFEMemCard::kDONE && mp->mCheckAllowed != 0 && mp->mGetDir == 0
         && mp->mpMemCard->IsBusy() == 0) {
-        if (!IsModeK1D9880(((char*)mp), kMCOverlay_ReadingCard) && !IsModeK1D9880(((char*)mp), kMCOverlay_Done)) {
+        if (!IsModeK1D9880(mp, kMCOverlay_ReadingCard) && !IsModeK1D9880(mp, kMCOverlay_Done)) {
             if (mp->mpMemCard->IsFileInfoValid() != 0) {
                 allowed = one;
             }

@@ -1077,8 +1077,13 @@ void cUIScreen::update()
             void* next = n->mpNext;
             if (n->mLastFrameNumber != n->mCurrentFrameNumber) {
                 this->playFrameByThread(n);
+#if RETAIL_VTABLES
+                // the flag byte (0x13) read as a signed byte; mIsActive's word read keeps one more register
                 int flags = *(signed char*)((char*)n + 0x13);
                 if ((flags & 1) == 0) {
+#else
+                if (n->mIsActive == 0) {
+#endif /* RETAIL_VTABLES */
                     cListNode_removeFromList(n);
                     delete n;
                 }

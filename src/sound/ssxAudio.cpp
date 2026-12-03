@@ -606,7 +606,11 @@ static inline void pushPlayOptsLevel(cBankManager* bankMgr)
     playOpts.mPosStatic[bankMgr->mInst] = 0;
     playOpts.mBaseVol[bankMgr->mInst] = playOpts.mCurrent[bankMgr->mInst].vol;
     playOpts.mVolControl[bankMgr->mInst] = 0;
+#if RETAIL_VTABLES
     memset((char*)&playOpts + bankMgr->mInst * 8 + 0x40, 0, 8); // mCallback[mInst] (retail's add order)
+#else
+    memset(&playOpts.mCallback[bankMgr->mInst], 0, 8);
+#endif /* RETAIL_VTABLES */
     playOpts.mPtr[bankMgr->mInst] = 0;
     playOpts.mViewport[bankMgr->mInst] = 0;
     playOpts.mVanish[bankMgr->mInst] = 0.0f;

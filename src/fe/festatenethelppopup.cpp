@@ -353,11 +353,6 @@ void cFEStateNetHelpPopup::clear()
 //100%
 INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_setOption__FPviii);
 #ifdef SKIP_ASM
-struct sNetHelpPopup_DA510 {
-    char pad[0x68];
-    int a[7];
-    int b[7];
-};
 
 /**
  * Sets option row @p optionNum of the help popup: its text id (table at +0x68) and its button icon (table at +0x84).
@@ -368,9 +363,8 @@ struct sNetHelpPopup_DA510 {
  */
 void cFEStateNetHelpPopup::setOption(int optionNum, int textId, int iconIndex)
 {
-    sNetHelpPopup_DA510* popup = (sNetHelpPopup_DA510*)this;
-    popup->a[optionNum] = textId;
-    popup->b[optionNum] = iconIndex;
+    muiOptions[optionNum] = textId;
+    meObject[optionNum] = iconIndex;
 }
 #endif
 
@@ -403,7 +397,7 @@ INCLUDE_ASM("fe/festatenethelppopup", cFEStateNetHelpPopup_setDescription__FPvii
  */
 void cFEStateNetHelpPopup::setDescription(int descriptionNum, int description)
 {
-    *(int*)((char*)this + (descriptionNum << 2) + 0x58) = description;
+    muiDescription[descriptionNum] = description;
 }
 #endif
 

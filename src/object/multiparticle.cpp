@@ -385,6 +385,9 @@ INCLUDE_ASM("object/multiparticle", cRailManNode_unloadSection);
 extern void* cRailManNode_ActiveNode;
 extern "C" void cRailManNode_enableRail(cRailManNode* self, int idx);
 
+#if RETAIL_VTABLES
+// The manager by its RailInfo words: the word test adds the index first (i * 4 + manager), as retail does, and the
+// section byte is read apart from it (RailInfo[i] for both shares one address).
 struct sMpSlot_8700 {
     unsigned char kind;
     unsigned char pad[3];
@@ -394,6 +397,9 @@ struct sMpMgr_8700 {
     char pad[0x18];
     sMpSlot_8700 slots[128];
 };
+#else
+extern cRailManNode* cRailManNode_ActiveNode_8700 __asm__("cRailManNode_ActiveNode");   // typed
+#endif /* RETAIL_VTABLES */
 
 /**
  * Re-enables every disabled rail of a world section and frees its slot.
@@ -408,11 +414,19 @@ extern "C" void cRailManNode_unloadSection(int kind)
     int i;
     if (cRailManNode_ActiveNode != 0) {
         for (i = 0; i < 0x80; i++) {
+#if RETAIL_VTABLES
             sMpMgr_8700* railMan = (sMpMgr_8700*)cRailManNode_ActiveNode;
             if (((unsigned int*)((char*)railMan + 0x18))[i] != tResourceID::kInvalidRID
                 && railMan->slots[i].kind == kind) {
                 ((cRailManNode*)railMan)->enableRail(i);
             }
+#else
+            cRailManNode* railMan = cRailManNode_ActiveNode_8700;
+            if (railMan->RailInfo[i].RailRID != tResourceID::Invalid()
+                && railMan->RailInfo[i].RailRID.m_bfRID.m_uiSectionID == kind) {
+                railMan->enableRail(i);
+            }
+#endif /* RETAIL_VTABLES */
         }
     }
 }

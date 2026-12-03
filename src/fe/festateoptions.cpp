@@ -457,24 +457,13 @@ extern char* cFEStateOptionsGame_listBoxNameTable[];
 extern char* cFEStateOptionsGame_helpTextIdTable[];
 extern char* cFEStateOptionsGame_helpWidgetNameTable[];
 
-// cBEOptionInterface_mOption's first word (field names from On Tour's tBEOptionDB bitfields).
-struct sGameCfg_188F28 {
-    unsigned int pad0 : 19;
-    unsigned int iUseMetricUnits : 1;       // bit 19: MPH (0) / KPH (1)
-    unsigned int iUseWidescreen : 2;           // bits 20-21: off / 16:9 / anamorphic
-    unsigned int iLanguage : 3;          // bits 22-24 (FELocale's language)
-    unsigned int pad25 : 7;
-    signed char f4;
-    signed char f5;                 // 0x5
-    signed char f6;                 // 0x6
-    char pad7[0x288 - 7];
-};
-// PORT: cBEOptionInterface_mOption is viewed with different types across the unit; view bound by asm label
-extern sGameCfg_188F28 cBEOptionInterface_mOption_188F28 __asm__("cBEOptionInterface_mOption");
+extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
 
-struct sOptionIface_188F28 {
-    sGameCfg_188F28 getOptions() { return cBEOptionInterface_mOption_188F28; }
-};
+// The option block as the options interface's inline getOptions returns it (a copy of the static mOption).
+static inline tBEOptionDB Cfg_188F28()
+{
+    return cBEOptionInterface_mOption;
+}
 
 static inline void* find_188F28(cFEStateOptionsGame* self, char** names, int i)
 {
@@ -503,7 +492,7 @@ void cFEStateOptionsGame::onCreateScreen()
     mpScreen = (cUIScreen*)screen;
     if (screen != 0)
         cUIScreen_playFrame(screen, 0, 0);
-    sOptionIface_188F28* iface = (sOptionIface_188F28*)cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
     ((signed char*)&mLanguageSlot)[0] = -1;
     ((signed char*)&mLanguageSlot)[1] = 1;
     ((signed char*)&mLanguageSlot)[2] = 2;
@@ -522,7 +511,7 @@ void cFEStateOptionsGame::onCreateScreen()
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_LANGGerman), 2);
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_LANGSpanish), 3);
             unsigned char sel;
-            if (cUIListBox_getEntryByData(w, iface->getOptions().iLanguage, &sel))
+            if (cUIListBox_getEntryByData(w, Cfg_188F28().iLanguage, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
         }
         {
@@ -541,7 +530,7 @@ void cFEStateOptionsGame::onCreateScreen()
         if (w != 0) {
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNMPH), 0);
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNKPH), 0);
-            cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iUseMetricUnits);
+            cUIListBox_setCurrentEntryByIndex(w, Cfg_188F28().iUseMetricUnits);
         }
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 1);
@@ -560,7 +549,7 @@ void cFEStateOptionsGame::onCreateScreen()
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_19Widescreen169), 0);
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_19WidescreenAnimorphic), 0);
-            cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iUseWidescreen);
+            cUIListBox_setCurrentEntryByIndex(w, Cfg_188F28().iUseWidescreen);
         }
         {
             cUIText* label = (cUIText*)find_188F28((this), cFEStateOptionsGame_labelWidgetNameTable, 2);
@@ -902,11 +891,6 @@ extern "C" void cUIListBox_setCurrentEntryByIndex(void* self, int v);
 extern "C" int cUIListBox_getCurrentEntryData(void* self);
 extern char* cFEStateOptionsGame_listBoxNameTable[];
 
-extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
-
-struct sOptionIface_189D60 {
-    tBEOptionDB getOptions() { return cBEOptionInterface_mOption; }
-};
 
 struct sVE_189D60a {
     short delta;
@@ -919,6 +903,14 @@ struct sVE_189D60c {
     void (*fn)(void*, int, int);
 };
 
+
+extern tBEOptionDB cBEOptionInterface_mOption; // [O] cBEOptionInterface::mOption (be/beintoption.h)
+
+// The option block as the options interface's inline getOptions returns it (a copy of the static mOption).
+static inline tBEOptionDB Cfg_189D60()
+{
+    return cBEOptionInterface_mOption;
+}
 
 static inline void* find_189D60(cFEStateOptionsGame* self, int i)
 {
@@ -942,11 +934,11 @@ static inline void* find_189D60(cFEStateOptionsGame* self, int i)
 void cFEStateOptionsGame::updateWidget()
 {
     cFEStateOptionsGame* self = this;
-    sOptionIface_189D60* iface = (sOptionIface_189D60*)cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
     if (((signed char*)&self->mLanguageSlot)[0] >= 0) {
         void* w = find_189D60(self, 0);
         if (w != 0) {
-            cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iLanguage);
+            cUIListBox_setCurrentEntryByIndex(w, Cfg_189D60().iLanguage);
             cFELocale* locale = SSXApp->FELocale;
 #if RETAIL_VTABLES
             sVEntry<void(void*, char)>* vt = (sVEntry<void(void*, char)>*)VPTR_OF(cUILocaleInterface, locale);
@@ -967,21 +959,21 @@ void cFEStateOptionsGame::updateWidget()
     if (((signed char*)&self->mLanguageSlot)[1] >= 0) {
         void* w = find_189D60(self, 1);
         if (w != 0)
-            cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iUseMetricUnits);
+            cUIListBox_setCurrentEntryByIndex(w, Cfg_189D60().iUseMetricUnits);
     }
     if (((signed char*)&self->mLanguageSlot)[2] >= 0) {
         void* w = find_189D60(self, 2);
         if (w != 0)
-            cUIListBox_setCurrentEntryByIndex(w, iface->getOptions().iUseWidescreen);
+            cUIListBox_setCurrentEntryByIndex(w, Cfg_189D60().iUseWidescreen);
     }
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
 #if RETAIL_VTABLES
     sVE_189D60c* vt = (sVE_189D60c*)VPTR_OF(cGraphicsMan, ps2GraphicsMan);
     char* thisp = (char*)ps2GraphicsMan + vt[12].delta;
     void (**pf)(void*, int, int) = &vt[12].fn;
-    (*pf)(thisp, iface->getOptions().iHzDelta, iface->getOptions().iVtDelta);
+    (*pf)(thisp, Cfg_189D60().iHzDelta, Cfg_189D60().iVtDelta);
 #else
-    ps2GraphicsMan->SetScreenOffset(iface->getOptions().iHzDelta, iface->getOptions().iVtDelta);
+    ps2GraphicsMan->SetScreenOffset(Cfg_189D60().iHzDelta, Cfg_189D60().iVtDelta);
 #endif /* RETAIL_VTABLES */
     SSXApp->activateBEOptions();
 }
@@ -1389,7 +1381,12 @@ struct sSndCfg_18B380 {
 // PORT: cBEOptionInterface_mOption is viewed with different types across the unit; view bound by asm label
 extern sSndCfg_18B380 cBEOptionInterface_mOption_18B380 __asm__("cBEOptionInterface_mOption");
 
-// The options interface's view of the same settings word (unsigned flags).
+static inline sSndCfg_18B380 Cfg_18B380()
+{
+    return cBEOptionInterface_mOption_18B380;
+}
+
+// The same settings word with unsigned flag bits, as the options interface's inline getOptions returns it.
 struct sSndOpts_18B380 {
     unsigned int sfxVol : 4;        // bits 0-3
     unsigned int musicVol : 4;      // bits 4-7
@@ -1403,14 +1400,10 @@ struct sSndOpts_18B380 {
     char rest[0x288 - 4];
 };
 
-struct sOptionIface_18B380 {
-    // PORT: reinterprets the settings global with unsigned flag bits
-    sSndOpts_18B380 getOptions() { return *(sSndOpts_18B380*)&cBEOptionInterface_mOption_18B380; }
-};
-
-static inline sSndCfg_18B380 Cfg_18B380()
+// PORT: reinterprets the settings global with unsigned flag bits (cBEOptionInterface::getOptions)
+static inline sSndOpts_18B380 Opts_18B380()
 {
-    return cBEOptionInterface_mOption_18B380;
+    return *(sSndOpts_18B380*)&cBEOptionInterface_mOption_18B380;
 }
 
 
@@ -1433,7 +1426,7 @@ static inline void* Find_18B380(cFEStateOptionsSound* self, char* name)
 void cFEStateOptionsSound::updateWidget()
 {
     cFEStateOptionsSound* self = this;
-    sOptionIface_18B380* iface = (sOptionIface_18B380*)cBE_getInterface_Fv(cBE_getBE(), 4);
+    cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
     {
     char* w = (char*)Find_18B380(self, str_1lb);
     if (w != 0) {
@@ -1451,7 +1444,7 @@ void cFEStateOptionsSound::updateWidget()
     char* w = (char*)Find_18B380(self, str_2sl);
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
-        *(int*)(w + 0x74) = iface->getOptions().sfxVol;
+        *(int*)(w + 0x74) = Opts_18B380().sfxVol;
         cSSXAudio_ApplyMusicVolume(cAudioInterface_bxAudio(), Cfg_18B380().sfxVol);
     }
     }
@@ -1459,7 +1452,7 @@ void cFEStateOptionsSound::updateWidget()
     char* w = (char*)Find_18B380(self, str_3sl);
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
-        *(int*)(w + 0x74) = iface->getOptions().speechVol;
+        *(int*)(w + 0x74) = Opts_18B380().speechVol;
         cSSXAudio_SetSFXVolume(cAudioInterface_bxAudio(), Cfg_18B380().speechVol);
     }
     }
@@ -1467,7 +1460,7 @@ void cFEStateOptionsSound::updateWidget()
     char* w = (char*)Find_18B380(self, str_4sl);
     if (w != 0) {
         *(int*)(w + 0x78) = 12;
-        *(int*)(w + 0x74) = iface->getOptions().musicVol;
+        *(int*)(w + 0x74) = Opts_18B380().musicVol;
         cSSXAudio_ApplySpeechVolume(cAudioInterface_bxAudio(), Cfg_18B380().musicVol);
     }
     }
@@ -1478,7 +1471,7 @@ void cFEStateOptionsSound::updateWidget()
         cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
         cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
         unsigned char sel;
-        if (cUIListBox_getEntryByData(w, iface->getOptions().iUseDJSpeech, &sel))
+        if (cUIListBox_getEntryByData(w, Opts_18B380().iUseDJSpeech, &sel))
             cUIListBox_setCurrentEntryByIndex(w, sel);
         cSSXAudio_SetDJSpeech(cAudioInterface_bxAudio(), Cfg_18B380().iUseDJSpeech != 0);
     }
@@ -1490,7 +1483,7 @@ void cFEStateOptionsSound::updateWidget()
         cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
         cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
         unsigned char sel;
-        if (cUIListBox_getEntryByData(w, iface->getOptions().iUseArcadeSFX, &sel))
+        if (cUIListBox_getEntryByData(w, Opts_18B380().iUseArcadeSFX, &sel))
             cUIListBox_setCurrentEntryByIndex(w, sel);
         cSSXAudio_SetArcadeSFX(cAudioInterface_bxAudio(), Cfg_18B380().iUseArcadeSFX != 0);
     }
@@ -1503,7 +1496,7 @@ void cFEStateOptionsSound::updateWidget()
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOff), 0);
             cUIListBox_addEntryByStringID_i(w, GetHashValue32(str_kT_CMNOn), 1);
             unsigned char sel;
-            if (cUIListBox_getEntryByData(w, iface->getOptions().iUseVOIP, &sel))
+            if (cUIListBox_getEntryByData(w, Opts_18B380().iUseVOIP, &sel))
                 cUIListBox_setCurrentEntryByIndex(w, sel);
         }
     }

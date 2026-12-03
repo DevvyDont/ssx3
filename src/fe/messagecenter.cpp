@@ -1171,9 +1171,11 @@ struct sOptions_8AF0 {
 };
 extern sOptions_8AF0 cBEOptionInterface_mOption_8AF0 __asm__("cBEOptionInterface_mOption");
 
-struct cBEOptionInterface_8AF0 {
-    sOptions_8AF0 getOptions() { return cBEOptionInterface_mOption_8AF0; }
-};
+// The option block as the options interface's inline getOptions returns it (a copy of the static mOption).
+static inline sOptions_8AF0 Options_8AF0()
+{
+    return cBEOptionInterface_mOption_8AF0;
+}
 
 /**
  * Formats a money amount with the currency sign and thousands separator chosen in the options.
@@ -1190,7 +1192,8 @@ extern "C" const char* getDollarString(int amount)
     int prefix = 1;
     char sep = ' ';
     char n;
-    switch (((cBEOptionInterface_8AF0*)cBE_getInterface_Fv(cBE_getBE(), 4))->getOptions().moneyFormat) {
+    cBE_getInterface_Fv(cBE_getBE(), 4);    // the options interface (its getOptions reads the static block)
+    switch (Options_8AF0().moneyFormat) {
     case 0:
         sep = ',';
         break;
