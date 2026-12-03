@@ -1,0 +1,1068 @@
+// Host platform layer: plat/gfx, the null renderer (see nullgraphicsman.h).
+//
+// Each slot is one of three kinds:
+//   - state the game reads back, kept for real: the display mode and TV format, the screen offset, the view and
+//     viewport stacks (the view math is the PS2 class's: render/font.cpp's SetView / RotateView), texture ids, sizes
+//     and the described texels, the frame counter, the irradiance and light matrices;
+//   - a slot the PS2 class leaves to cGraphicsMan: the game's base body runs (cGraphicsMan::X);
+//   - drawing and GS / VU work: nothing. TODO(plat/gfx) marks what the D3D11 renderer fills in.
+// Every slot counts its calls (GFX_SLOT); SSX3_GFX_LOG=1 logs each one's first call and prints the counts at the end.
+
+
+#include <string.h>
+
+#include "nullgraphicsman.h"
+#include "../plat/hostlog.h"
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "placementnew.h"
+#pragma clang diagnostic pop
+
+extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+extern sDrawState gDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
+
+// ---- the factory ------------------------------------------------------------------------------------------------
+
+/**
+ * cGraphicsMan_construct (replaced, host/replaced_functions.txt): on the PS2 it allocates 0x75E0 bytes tagged
+ * "PS2GraphicsMan" and constructs a cPS2GraphicsMan. The host constructs the null renderer in the game's arena; the
+ * base constructor publishes it in cGraphicsMan_TheGraphicsMan, and cSSXApp::init stores it in GrMan and calls Init.
+ */
+extern "C" void* cGraphicsMan_construct(void)
+{
+    void* mem = cMemMan_alloc((int)sizeof(cNullGraphicsMan), "NullGraphicsMan", 0, 0);
+    return new (mem) cNullGraphicsMan;
+}
+
+// ---- construction and display -----------------------------------------------------------------------------------
+
+cNullGraphicsMan::cNullGraphicsMan()
+{
+    memset(mTextures, 0, sizeof mTextures);
+    for (int i = kFirstNonBindTexture; i < kMaxTextures; i++)
+        mTextures[i].mNextFree = i + 1;
+    mNonBindFreeHead = kFirstNonBindTexture;
+    mTextureMemType = 0;
+    mLockedTexture = -1;
+    mFrameCount = 0;
+    mDisplayMode = 0;
+    mDTV = 0;
+    mClearColour.R = mClearColour.G = mClearColour.B = 0.0f;
+    memset(&mIrradiance, 0, sizeof mIrradiance);
+    mLightMats = 0;
+    mLensFxCallback = 0;
+    mLensFxParam = 0;
+    mViewportDepth = 0;
+    mViewDepth = 0;
+    memset(mViewStack, 0, sizeof mViewStack);
+    for (int i = 0; i < 4; i++)
+        mViewStack[0].row[i].x = mViewStack[0].row[i].y = mViewStack[0].row[i].z = mViewStack[0].row[i].w = 0.0f;
+    mViewStack[0].row[0].x = mViewStack[0].row[1].y = mViewStack[0].row[2].z = mViewStack[0].row[3].w = 1.0f;
+    memset(&mViewport, 0, sizeof mViewport);
+    mViewport.mFov = 1.0f;
+    mViewport.mMinZ = 1.0f;
+    mViewport.mMaxZ = 1000.0f;
+    setTVFormat(GM_FULLSCREEN);
+    resetViewport();
+}
+
+cNullGraphicsMan::~cNullGraphicsMan()
+{
+}
+
+/** Init (PS2: the kick thread, interrupt handlers, VU programs, VRAM heaps, the display mode): nothing to start. */
+void cNullGraphicsMan::Init()
+{
+    GFX_SLOT("Init", " ");
+    HostLog("gfx", "null renderer: %dx%d, nothing is drawn (cNullGraphicsMan at the cGraphicsMan_construct seam)",
+            kScreenWidth, kScreenHeight);
+}
+
+void cNullGraphicsMan::Purge()
+{
+    GFX_SLOT("Purge", " ");
+}
+
+/** The one display mode: 640 x 448 (the PS2 build's NTSC field-mode frame buffer). */
+bool cNullGraphicsMan::SetDisplayMode1(int idx)
+{
+    GFX_SLOT("SetDisplayMode1", "%d", idx);
+    if (idx != 0)
+        return false;
+    mDisplayMode = idx;
+    return true;
+}
+
+int cNullGraphicsMan::GetDisplayMode1()
+{
+    GFX_SLOT("GetDisplayMode1", " ");
+    return mDisplayMode;
+}
+
+const char* cNullGraphicsMan::GetDisplayModeName(int mode)
+{
+    GFX_SLOT("GetDisplayModeName", "%d", mode);
+    return "640x448 (null)";
+}
+
+int cNullGraphicsMan::GetNumDisplayModes()
+{
+    GFX_SLOT("GetNumDisplayModes", " ");
+    return 1;
+}
+
+void cNullGraphicsMan::SetDTV(bool enable)
+{
+    GFX_SLOT("SetDTV", "%d", (int)enable);
+    mDTV = enable;
+}
+
+bool cNullGraphicsMan::GetDTV()
+{
+    GFX_SLOT("GetDTV", " ");
+    return mDTV != 0;
+}
+
+unsigned int cNullGraphicsMan::GetScreenWidth()
+{
+    GFX_SLOT("GetScreenWidth", " ");
+    return kScreenWidth;
+}
+
+unsigned int cNullGraphicsMan::GetScreenHeight()
+{
+    GFX_SLOT("GetScreenHeight", " ");
+    return kScreenHeight;
+}
+
+void cNullGraphicsMan::SetScreenOffset(int xoffset, int yoffset)
+{
+    GFX_SLOT("SetScreenOffset", "%d, %d", xoffset, yoffset);
+    cGraphicsMan::SetScreenOffset(xoffset, yoffset);
+}
+
+int cNullGraphicsMan::GetScreenXOffset()
+{
+    GFX_SLOT("GetScreenXOffset", " ");
+    return cGraphicsMan::GetScreenXOffset();
+}
+
+int cNullGraphicsMan::GetScreenYOffset()
+{
+    GFX_SLOT("GetScreenYOffset", " ");
+    return cGraphicsMan::GetScreenYOffset();
+}
+
+void cNullGraphicsMan::SetScreenClearColour(const tRGB& col)
+{
+    GFX_SLOT("SetScreenClearColour", "%g, %g, %g", col.R, col.G, col.B);
+    mClearColour = col;
+}
+
+void cNullGraphicsMan::SetAIUpdatesPerRender(int aiUpdatesPerRender)
+{
+    GFX_SLOT("SetAIUpdatesPerRender", "%d", aiUpdatesPerRender);
+    cGraphicsMan::SetAIUpdatesPerRender(aiUpdatesPerRender);
+}
+
+/** IsRenderReady (PS2: a packet build buffer is free): always. Frame pacing is the execution manager's vblank wait. */
+bool cNullGraphicsMan::IsRenderReady()
+{
+    GFX_SLOT("IsRenderReady", " ");
+    return true;
+}
+
+/** IsRenderIdle (PS2: the DMA kick thread has sent every queued frame): nothing is ever queued. */
+bool cNullGraphicsMan::IsRenderIdle()
+{
+    GFX_SLOT("IsRenderIdle", " ");
+    return true;
+}
+
+void cNullGraphicsMan::FlushRenderer()
+{
+    GFX_SLOT("FlushRenderer", " ");
+    cGraphicsMan::FlushRenderer();
+}
+
+/**
+ * DrawFrame ends the frame. Like the PS2's: the viewport back to the whole screen, the frame lock released, the
+ * current draw state back to the default; the frame counter (PS2: counted per displayed frame) advances.
+ * TODO(plat/gfx): the D3D11 renderer presents here.
+ */
+void cNullGraphicsMan::DrawFrame()
+{
+    GFX_SLOT("DrawFrame", " ");
+    resetViewport();
+    mLockedTexture = -1;
+    *m_pCurrentDrawState = gDefaultDrawState;
+    mFrameCount++;
+}
+
+/** The PS2's GM_FULLSCREEN / GM_WIDESCREEN (letterbox) / GM_ANIMORPHIC values (cPS2GraphicsMan_SetTVDisplayFormat). */
+void cNullGraphicsMan::SetTVDisplayFormat(int df)
+{
+    GFX_SLOT("SetTVDisplayFormat", "%d", df);
+    setTVFormat(df);
+}
+
+void cNullGraphicsMan::setTVFormat(int df)
+{
+    mTVDisplayFormat.mDisplayFormat = df;
+    switch (df) {
+    case GM_FULLSCREEN:
+        mTVDisplayFormat.mfTVYOffset = 0.0f;
+        mTVDisplayFormat.mfTVYScale = 1.0f;
+        mTVDisplayFormat.mfXAspectAdjust = 1.0f;
+        mTVDisplayFormat.mfYAspectAdjust = 1.0f;
+        break;
+    case GM_WIDESCREEN:
+        mTVDisplayFormat.mfTVYOffset = 0.125f;
+        mTVDisplayFormat.mfTVYScale = 0.75f;
+        mTVDisplayFormat.mfXAspectAdjust = 0.75f;
+        mTVDisplayFormat.mfYAspectAdjust = 0.75f;
+        break;
+    case GM_ANIMORPHIC:
+        mTVDisplayFormat.mfXAspectAdjust = 0.75f;
+        mTVDisplayFormat.mfTVYOffset = 0.0f;
+        mTVDisplayFormat.mfTVYScale = 1.0f;
+        mTVDisplayFormat.mfYAspectAdjust = 1.0f;
+        break;
+    }
+}
+
+void cNullGraphicsMan::SetTVDisplayFormat1(const tTVDisplayFormat& tvdf)
+{
+    GFX_SLOT("SetTVDisplayFormat1", "%d", tvdf.mDisplayFormat);
+    mTVDisplayFormat = tvdf;
+}
+
+const tTVDisplayFormat* cNullGraphicsMan::GetTVDisplayFormat()
+{
+    GFX_SLOT("GetTVDisplayFormat", " ");
+    return &mTVDisplayFormat;
+}
+
+// ---- viewport and view ------------------------------------------------------------------------------------------
+
+/** The whole screen, the screen offset applied (DrawFrame's ResetViewport: SetViewportWindow1(0, 0, w, h, 1)). */
+void cNullGraphicsMan::resetViewport()
+{
+    mViewport.mWindow.X = m_screenOffset[0];
+    mViewport.mWindow.Y = m_screenOffset[1];
+    mViewport.mWindow.W = (float)kScreenWidth;
+    mViewport.mWindow.H = (float)kScreenHeight;
+}
+
+void cNullGraphicsMan::PushViewport()
+{
+    GFX_SLOT("PushViewport", "depth %d", mViewportDepth);
+    if (mViewportDepth >= kViewportStackDepth)
+        HostFatal("gfx", "PushViewport: stack full (%d)", kViewportStackDepth);
+    mViewportStack[mViewportDepth++] = mViewport;
+}
+
+void cNullGraphicsMan::PopViewport()
+{
+    GFX_SLOT("PopViewport", "depth %d", mViewportDepth);
+    if (mViewportDepth <= 0)
+        HostFatal("gfx", "PopViewport: stack empty");
+    mViewport = mViewportStack[--mViewportDepth];
+}
+
+void cNullGraphicsMan::SetViewportWindow(float x, float y, float w, float h, int applyScreenOffset)
+{
+    GFX_SLOT("SetViewportWindow", "%g, %g, %g, %g, %d", x, y, w, h, applyScreenOffset);
+    mViewport.mWindow.X = applyScreenOffset ? x + m_screenOffset[0] : x;
+    mViewport.mWindow.Y = applyScreenOffset ? y + m_screenOffset[1] : y;
+    mViewport.mWindow.W = w;
+    mViewport.mWindow.H = h;
+}
+
+void cNullGraphicsMan::SetViewportWindow1(const tRect& rect, int applyScreenOffset)
+{
+    GFX_SLOT("SetViewportWindow1", "%g, %g, %g, %g, %d", rect.X, rect.Y, rect.W, rect.H, applyScreenOffset);
+    mViewport.mWindow.X = applyScreenOffset ? rect.X + m_screenOffset[0] : rect.X;
+    mViewport.mWindow.Y = applyScreenOffset ? rect.Y + m_screenOffset[1] : rect.Y;
+    mViewport.mWindow.W = rect.W;
+    mViewport.mWindow.H = rect.H;
+}
+
+void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
+{
+    GFX_SLOT("SetViewportPerspective", "%g, %g, %g", fov, minz, maxz);
+    mViewport.mFov = fov;
+    mViewport.mMinZ = minz;
+    mViewport.mMaxZ = maxz;
+    mViewport.mOrthographic = 0;
+}
+
+/** TODO(plat/gfx): the D3D11 renderer derives the orthographic projection (and the FE safe-zone scale) here. */
+void cNullGraphicsMan::SetViewportOrthographic(float x, float y, float w, float h, float minz, float maxz,
+                                               int adjustForSafeZone, int scaleForFE)
+{
+    GFX_SLOT("SetViewportOrthographic", "%g, %g, %g, %g, %g, %g, %d, %d", x, y, w, h, minz, maxz, adjustForSafeZone,
+             scaleForFE);
+    mViewport.mMinZ = minz;
+    mViewport.mMaxZ = maxz;
+    mViewport.mOrthographic = 1;
+}
+
+void cNullGraphicsMan::SetViewportZBias(float worldBias, const t4Vector& wpos)
+{
+    GFX_SLOT("SetViewportZBias", "%g, (%g, %g, %g)", worldBias, wpos.x, wpos.y, wpos.z);
+    mViewport.mZBias = worldBias;
+}
+
+tRect cNullGraphicsMan::GetViewportWindow()
+{
+    GFX_SLOT("GetViewportWindow", " ");
+    return mViewport.mWindow;
+}
+
+float cNullGraphicsMan::GetViewportFOV()
+{
+    GFX_SLOT("GetViewportFOV", " ");
+    return mViewport.mFov;
+}
+
+void cNullGraphicsMan::GetViewportPerspective(float& fov, float& minz, float& maxz)
+{
+    GFX_SLOT("GetViewportPerspective", " ");
+    fov = mViewport.mFov;
+    minz = mViewport.mMinZ;
+    maxz = mViewport.mMaxZ;
+}
+
+/** PushView copies the current view one level up (cPS2GraphicsMan_PushView). */
+void cNullGraphicsMan::PushView()
+{
+    GFX_SLOT("PushView", "depth %d", mViewDepth);
+    if (mViewDepth + 1 >= kViewStackDepth)
+        HostFatal("gfx", "PushView: stack full (%d)", kViewStackDepth);
+    mViewStack[mViewDepth + 1] = mViewStack[mViewDepth];
+    mViewDepth++;
+}
+
+void cNullGraphicsMan::PopView()
+{
+    GFX_SLOT("PopView", "depth %d", mViewDepth);
+    if (mViewDepth <= 0)
+        HostFatal("gfx", "PopView: stack empty");
+    mViewDepth--;
+}
+
+// m = m * b in the PS2's row convention (vu0.h Mat4MulInPlace: row i of the result is m applied to b's row i).
+static void MulInPlace(t4Matrix* m, const t4Matrix& b)
+{
+    t4Matrix r;
+    for (int i = 0; i < 4; i++) {
+        const t4Vector& v = b.row[i];
+        r.row[i].x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+        r.row[i].y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+        r.row[i].z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+        r.row[i].w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    }
+    *m = r;
+}
+
+// m = m * (a rotation of angle radians about axis): render/font.cpp's Rotate_5750 / cPS2GraphicsMan::RotateView.
+static void RotateInPlace(t4Matrix* m, float x, float y, float z, float angle)
+{
+    float s = __builtin_sinf(angle), c = __builtin_cosf(angle), t = 1.0f - c;   // libm (<math.h> would bring glibc's ulong)
+    t4Matrix r;
+    r.row[0].x = t * x * x + c;
+    r.row[1].x = t * x * y + s * z;
+    r.row[2].x = t * x * z - s * y;
+    r.row[0].y = t * y * x - s * z;
+    r.row[1].y = t * y * y + c;
+    r.row[2].y = t * y * z + s * x;
+    r.row[0].z = t * z * x + s * y;
+    r.row[1].z = t * z * y - s * x;
+    r.row[2].z = t * z * z + c;
+    r.row[3].x = r.row[3].y = r.row[3].z = 0.0f;
+    r.row[0].w = r.row[1].w = r.row[2].w = 0.0f;
+    r.row[3].w = 1.0f;
+    MulInPlace(m, r);
+}
+
+// m's position row becomes m applied to v (vu0.h Mat4TranslateLocal).
+static void TranslateLocal(t4Matrix* m, const t4Vector& v)
+{
+    t4Vector p;
+    p.x = m->row[0].x * v.x + m->row[1].x * v.y + m->row[2].x * v.z + m->row[3].x * v.w;
+    p.y = m->row[0].y * v.x + m->row[1].y * v.y + m->row[2].y * v.z + m->row[3].y * v.w;
+    p.z = m->row[0].z * v.x + m->row[1].z * v.y + m->row[2].z * v.z + m->row[3].z * v.w;
+    p.w = m->row[0].w * v.x + m->row[1].w * v.y + m->row[2].w * v.z + m->row[3].w * v.w;
+    m->row[3] = p;
+}
+
+static void Identity(t4Matrix* m)
+{
+    memset(m, 0, sizeof *m);
+    m->row[0].x = m->row[1].y = m->row[2].z = m->row[3].w = 1.0f;
+}
+
+/** SetView: a camera at @p pos with the PS2's euler order (render/font.cpp cPS2GraphicsMan::SetView). */
+void cNullGraphicsMan::SetView(float pitch, float heading, float roll, const t4Vector& pos)
+{
+    GFX_SLOT("SetView", "%g, %g, %g, (%g, %g, %g)", pitch, heading, roll, pos.x, pos.y, pos.z);
+    t4Matrix* view = &mViewStack[mViewDepth];
+    Identity(view);
+    view->row[1].y = 0.0f;
+    view->row[2].y = 1.0f;
+    view->row[1].z = 1.0f;
+    view->row[2].z = 0.0f;
+    RotateInPlace(view, 1.0f, 0.0f, 0.0f, -pitch);
+    RotateInPlace(view, 0.0f, 0.0f, 1.0f, -heading);
+    RotateInPlace(view, 0.0f, 1.0f, 0.0f, -roll);
+    t4Vector neg;
+    neg.x = -pos.x;
+    neg.y = -pos.y;
+    neg.z = -pos.z;
+    neg.w = pos.w;
+    TranslateLocal(view, neg);
+}
+
+void cNullGraphicsMan::SetView1(const t4Matrix& m)
+{
+    GFX_SLOT("SetView1", "(%g, %g, %g)", m.row[3].x, m.row[3].y, m.row[3].z);
+    mViewStack[mViewDepth] = m;
+}
+
+const t4Matrix* cNullGraphicsMan::GetView()
+{
+    GFX_SLOT("GetView", " ");
+    return &mViewStack[mViewDepth];
+}
+
+void cNullGraphicsMan::AppendView(const t4Matrix& m)
+{
+    GFX_SLOT("AppendView", "(%g, %g, %g)", m.row[3].x, m.row[3].y, m.row[3].z);
+    MulInPlace(&mViewStack[mViewDepth], m);
+}
+
+void cNullGraphicsMan::IdentityView()
+{
+    GFX_SLOT("IdentityView", " ");
+    Identity(&mViewStack[mViewDepth]);
+}
+
+void cNullGraphicsMan::TranslateView(const t4Vector& pos)
+{
+    GFX_SLOT("TranslateView", "(%g, %g, %g, %g)", pos.x, pos.y, pos.z, pos.w);
+    TranslateLocal(&mViewStack[mViewDepth], pos);
+}
+
+void cNullGraphicsMan::RotateView(float angle, const t4Vector& axis)
+{
+    GFX_SLOT("RotateView", "%g, (%g, %g, %g)", angle, axis.x, axis.y, axis.z);
+    RotateInPlace(&mViewStack[mViewDepth], axis.x, axis.y, axis.z, angle);
+}
+
+/**
+ * GetNetMatrix (PS2: view x projection x screen, rebuilt by computeMatrices): the view alone, with no projection.
+ * TODO(plat/gfx): the D3D11 renderer returns its view-projection; the in-game frustum culling reads it.
+ */
+t4Matrix cNullGraphicsMan::GetNetMatrix()
+{
+    GFX_SLOT("GetNetMatrix", " ");
+    return mViewStack[mViewDepth];
+}
+
+/** GetOutCode (PS2: the point against the clip volume): inside. TODO(plat/gfx): the D3D11 projection. */
+int cNullGraphicsMan::GetOutCode(const t4Vector& point)
+{
+    GFX_SLOT("GetOutCode", "(%g, %g, %g)", point.x, point.y, point.z);
+    return 0;
+}
+
+/** GetScreenCoord (PS2: the point projected to screen pixels): the screen centre. TODO(plat/gfx): the projection. */
+t4Vector cNullGraphicsMan::GetScreenCoord(const t4Vector& point)
+{
+    GFX_SLOT("GetScreenCoord", "(%g, %g, %g)", point.x, point.y, point.z);
+    t4Vector r;
+    r.x = kScreenWidth * 0.5f;
+    r.y = kScreenHeight * 0.5f;
+    r.z = 0.0f;
+    r.w = 1.0f;
+    return r;
+}
+
+/** ClipBoundBox (PS2: the VU0 clip program): GM_CLIPCODE_INSIDE, so nothing the game decides to draw is culled. */
+int cNullGraphicsMan::ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat)
+{
+    GFX_SLOT("ClipBoundBox", "(%g, %g, %g)-(%g, %g, %g)", minp.x, minp.y, minp.z, maxp.x, maxp.y, maxp.z);
+    (void)mat;
+    return GM_CLIPCODE_INSIDE;
+}
+
+void cNullGraphicsMan::DeformMeshMatrix(t4Matrix& mat)
+{
+    GFX_SLOT("DeformMeshMatrix", " ");
+    cGraphicsMan::DeformMeshMatrix(mat);
+}
+
+// ---- textures ---------------------------------------------------------------------------------------------------
+
+void cNullGraphicsMan::InitTextures(int memtype)
+{
+    GFX_SLOT("InitTextures", "0x%x", memtype);
+    mTextureMemType = memtype;
+}
+
+void cNullGraphicsMan::SetTextureMemType(int memType)
+{
+    GFX_SLOT("SetTextureMemType", "0x%x", memType);
+    mTextureMemType = memType;
+}
+
+/** A bind id is the caller's; otherwise the head of the non-bind free list (cTextureMan_AddTexture's order). */
+int cNullGraphicsMan::newTextureId(int bindId)
+{
+    if (bindId >= 0) {
+        if (bindId >= kFirstNonBindTexture)
+            HostFatal("gfx", "AddTexture: bind id %d past the bind range", bindId);
+        return bindId;
+    }
+    int id = mNonBindFreeHead;
+    if (id >= kMaxTextures)
+        HostFatal("gfx", "AddTexture: all %d non-bind texture ids are in use", kMaxTextures - kFirstNonBindTexture);
+    mNonBindFreeHead = mTextures[id].mNextFree;
+    return id;
+}
+
+void cNullGraphicsMan::setTexture(int id, const char* data, const char* name, unsigned int width,
+                                  unsigned int height, unsigned int mipmaps, int texelType, int clutType,
+                                  const char* clut)
+{
+    sTexture& t = mTextures[id];
+    t.mData = data;
+    t.mClut = clut;
+    t.mWidth = (unsigned short)width;
+    t.mHeight = (unsigned short)height;
+    t.mFormat = (signed char)texelType;
+    t.mClutFormat = (signed char)clutType;
+    t.mMipmaps = (signed char)mipmaps;
+    t.mUsed = 1;
+    if (name)
+        strncpy(t.mName, name, sizeof t.mName);
+}
+
+/** AddTexture: the SHAPE record's texels, palette and format, as cPS2GraphicsMan::AddTexture reads them. */
+int cNullGraphicsMan::AddTexture(const SHAPE* shape, const char* name, int lockType, int copyMem, int bindId)
+{
+    GFX_SLOT("AddTexture", "%p, \"%.8s\", %d, %d, %d", (const void*)shape, name ? name : "", lockType, copyMem,
+             bindId);
+    const SHAPEIMAGE* src = (const SHAPEIMAGE*)shape;
+    int fmt = GM_TEXEL_ARGB8888, clutType = 0;
+    const char* clut = 0;
+    if (src->type == kSHAPE_PAL4 || src->type == kSHAPE_PAL8) {
+        bool swizzled = (src->flags & 0x2000) != 0;
+        fmt = src->type == kSHAPE_PAL4 ? (swizzled ? GM_TEXEL_INDEX4S : GM_TEXEL_INDEX4)
+                                       : (swizzled ? GM_TEXEL_INDEX8S : GM_TEXEL_INDEX8);
+        clutType = 1;
+        const SHAPEIMAGE* pal = src->next ? (const SHAPEIMAGE*)((const char*)src + src->next) : 0;
+        if (pal)
+            clut = (pal->flags & 0x1000) ? (const char*)pal + pal->dataoffset : (const char*)&pal->dataoffset;
+    } else if (src->type == kSHAPE_RGB15) {
+        fmt = GM_TEXEL_ARGB1555;
+    }
+    const char* data = (src->flags & 0x1000) ? (const char*)src + src->dataoffset : (const char*)&src->dataoffset;
+    int id = newTextureId(bindId);
+    setTexture(id, data, name, src->width, src->height, (unsigned int)src->flags >> 28, fmt, clutType, clut);
+    return id;
+}
+
+int cNullGraphicsMan::AddTexture1(const char* data, const char* name, unsigned int width, unsigned int height,
+                                  unsigned int mipmaps, int texelType, int clutType, const char* clut, int lockType,
+                                  int copyMem, int bindId)
+{
+    GFX_SLOT("AddTexture1", "\"%.8s\", %ux%u, %u mips, format %d, clut %d, %d, %d, %d", name ? name : "", width,
+             height, mipmaps, texelType, clutType, lockType, copyMem, bindId);
+    int id = newTextureId(bindId);
+    setTexture(id, data, name, width, height, mipmaps, texelType, clutType, clut);
+    return id;
+}
+
+void cNullGraphicsMan::SetNewTextureData(int texId, const SHAPE* shape, int copyMem)
+{
+    GFX_SLOT("SetNewTextureData", "%d, %p, %d", texId, (const void*)shape, copyMem);
+    if (!validTexture(texId))
+        return;
+    const SHAPEIMAGE* src = (const SHAPEIMAGE*)shape;
+    mTextures[texId].mData = (src->flags & 0x1000) ? (const char*)src + src->dataoffset
+                                                   : (const char*)&src->dataoffset;
+}
+
+void cNullGraphicsMan::SetNewTextureData1(int texId, const char* data, unsigned int width, unsigned int height,
+                                          unsigned int mipmaps, int texelType, int clutType, const char* clut,
+                                          int copyMem)
+{
+    GFX_SLOT("SetNewTextureData1", "%d, %ux%u, format %d, %d", texId, width, height, texelType, copyMem);
+    if (validTexture(texId))
+        setTexture(texId, data, 0, width, height, mipmaps, texelType, clutType, clut);
+}
+
+/** RemoveTexture: the id is free again (a non-bind id goes back to the head of the free list). */
+void cNullGraphicsMan::RemoveTexture(int texId)
+{
+    GFX_SLOT("RemoveTexture", "%d", texId);
+    freeTexture(texId);
+}
+
+void cNullGraphicsMan::freeTexture(int id)
+{
+    if (!validTexture(id))
+        return;
+    memset(&mTextures[id], 0, sizeof mTextures[id]);
+    if (id >= kFirstNonBindTexture) {
+        mTextures[id].mNextFree = mNonBindFreeHead;
+        mNonBindFreeHead = id;
+    }
+}
+
+/** IsValidTexture: like the PS2's, a negative id (no texture) is valid; else the id must be in use. */
+bool cNullGraphicsMan::IsValidTexture(int texId)
+{
+    GFX_SLOT("IsValidTexture", "%d", texId);
+    return texId < 0 || validTexture(texId);
+}
+
+/** AddLockedFrameTexture: a render-target texture id. TODO(plat/gfx): the D3D11 render target. */
+int cNullGraphicsMan::AddLockedFrameTexture(int width, int height, int texelType)
+{
+    GFX_SLOT("AddLockedFrameTexture", "%dx%d, format %d", width, height, texelType);
+    int id = newTextureId(-1);
+    setTexture(id, 0, "frame", width, height, 0, texelType, 0, 0);
+    return id;
+}
+
+bool cNullGraphicsMan::LockFrameToTexture(int texId, int safeZone)
+{
+    GFX_SLOT("LockFrameToTexture", "%d, %d", texId, safeZone);
+    mLockedTexture = texId;
+    return true;
+}
+
+bool cNullGraphicsMan::RestoreFrameLock()
+{
+    GFX_SLOT("RestoreFrameLock", " ");
+    mLockedTexture = -1;
+    return true;
+}
+
+void cNullGraphicsMan::ShadowClearLockTexture(int texId, const tARGB& clearCol)
+{
+    GFX_SLOT("ShadowClearLockTexture", "%d", texId);
+    (void)clearCol;
+}
+
+// The size the GS sees: the next power of two (TEX0.TW / TH), as cPS2GraphicsMan_GetTextureWidth returns it.
+static int PowerOfTwo(unsigned int n)
+{
+    int p = 1;
+    while ((unsigned int)p < n)
+        p <<= 1;
+    return p;
+}
+
+int cNullGraphicsMan::GetTextureWidth(int texId)
+{
+    GFX_SLOT("GetTextureWidth", "%d", texId);
+    return validTexture(texId) ? PowerOfTwo(mTextures[texId].mWidth) : 0;
+}
+
+int cNullGraphicsMan::GetTextureHeight(int texId)
+{
+    GFX_SLOT("GetTextureHeight", "%d", texId);
+    return validTexture(texId) ? PowerOfTwo(mTextures[texId].mHeight) : 0;
+}
+
+/** GetTexel (PS2: reads VRAM back): opaque white. TODO(plat/gfx): a CPU texel lookup in the converted texture. */
+tARGB cNullGraphicsMan::GetTexel(unsigned int texId, float u, float v, int filter)
+{
+    GFX_SLOT("GetTexel", "%u, %g, %g, %d", texId, u, v, filter);
+    return tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+}
+
+/** CreateScreenGrabTexture: a texture id for the grab (the FE transitions test it), no memory. */
+void cNullGraphicsMan::CreateScreenGrabTexture(tScreenGrabHandle& handle, unsigned int width, unsigned int height)
+{
+    GFX_SLOT("CreateScreenGrabTexture", "%ux%u", width, height);
+    handle.mMemory = 0;
+    handle.mTextureId = newTextureId(-1);
+    setTexture(handle.mTextureId, 0, "grab", width, height, 0, GM_TEXEL_ARGB8888, 0, 0);
+}
+
+void cNullGraphicsMan::RemoveScreenGrabTexture(tScreenGrabHandle& handle)
+{
+    GFX_SLOT("RemoveScreenGrabTexture", "%d", handle.mTextureId);
+    if (handle.mTextureId != tScreenGrabHandle::kNoScreenGrab)
+        freeTexture(handle.mTextureId);
+    handle.mTextureId = tScreenGrabHandle::kNoScreenGrab;
+    handle.mMemory = 0;
+}
+
+/** TakeScreenGrab: TODO(plat/gfx): copy the back buffer into the grab texture. */
+void cNullGraphicsMan::TakeScreenGrab(const tScreenGrabHandle& handle)
+{
+    GFX_SLOT("TakeScreenGrab", "%d", handle.mTextureId);
+}
+
+void cNullGraphicsMan::PlatformPurgeTextures()
+{
+    GFX_SLOT("PlatformPurgeTextures", " ");
+}
+
+/** PlatformUploadTextures (PS2: VRAM upload of the added textures). TODO(plat/gfx): convert and create them. */
+void cNullGraphicsMan::PlatformUploadTextures()
+{
+    GFX_SLOT("PlatformUploadTextures", " ");
+}
+
+// ---- render state -----------------------------------------------------------------------------------------------
+
+void cNullGraphicsMan::SetActiveDrawState(const sDrawState& drawState)
+{
+    GFX_SLOT("SetActiveDrawState", "0x%x", drawState.m_bitGroups[0]);
+    cGraphicsMan::SetActiveDrawState(drawState);
+}
+
+void cNullGraphicsMan::ForceActiveDrawState(const sDrawState& drawState)
+{
+    GFX_SLOT("ForceActiveDrawState", "0x%x", drawState.m_bitGroups[0]);
+    cGraphicsMan::ForceActiveDrawState(drawState);
+}
+
+const sDrawState* cNullGraphicsMan::ActiveDrawState()
+{
+    GFX_SLOT("ActiveDrawState", " ");
+    return cGraphicsMan::ActiveDrawState();
+}
+
+void cNullGraphicsMan::SetActiveTexture(int texId, unsigned int contextId)
+{
+    GFX_SLOT("SetActiveTexture", "%d, %u", texId, contextId);
+    cGraphicsMan::SetActiveTexture(texId, contextId);
+}
+
+void cNullGraphicsMan::ClearProjTextures()
+{
+    GFX_SLOT("ClearProjTextures", " ");
+}
+
+void cNullGraphicsMan::AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
+                                            float intensity, int texId)
+{
+    GFX_SLOT("AddProjectiveTexture", "(%g, %g, %g), %g, %d", pos.x, pos.y, pos.z, intensity, texId);
+    (void)clipMat, (void)projMat;
+}
+
+void cNullGraphicsMan::SetLightMats(void* lightMats)
+{
+    GFX_SLOT("SetLightMats", "%p", lightMats);
+    mLightMats = lightMats;
+}
+
+void cNullGraphicsMan::SetIrradiance(const tIrradianceInfo& irradiance, int ignored)
+{
+    GFX_SLOT("SetIrradiance", "%d", ignored);
+    mIrradiance = irradiance;
+}
+
+void* cNullGraphicsMan::GetIrradiance()
+{
+    GFX_SLOT("GetIrradiance", " ");
+    return &mIrradiance;
+}
+
+void cNullGraphicsMan::SetShinyBoarder(int state)
+{
+    GFX_SLOT("SetShinyBoarder", "%d", state);
+}
+
+/** SetLensFXCallBack: kept; the PS2 renderer calls it while drawing the frame, the null renderer draws none. */
+void cNullGraphicsMan::SetLensFXCallBack(void* callback, void* param)
+{
+    GFX_SLOT("SetLensFXCallBack", "%p, %p", callback, param);
+    mLensFxCallback = callback;
+    mLensFxParam = param;
+}
+
+// ---- drawing: nothing (TODO(plat/gfx): the D3D11 renderer) ------------------------------------------------------
+
+void cNullGraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int isStatic)
+{
+    GFX_SLOT("RenderTriStrip", "%d, %p, %d", numVerts, (void*)src, isStatic);
+}
+
+void cNullGraphicsMan::RenderIndexedTriList(int numTris, int numVerts, const unsigned char* indices,
+                                            const t3Vector* p, const t2Vector* uv, const tARGB* colour,
+                                            const t3Vector& offset)
+{
+    GFX_SLOT("RenderIndexedTriList", "%d, %d", numTris, numVerts);
+    (void)indices, (void)p, (void)uv, (void)colour, (void)offset;
+}
+
+void cNullGraphicsMan::RenderLineStrip(int numVerts, const tBxVertex* verts, int isStatic)
+{
+    GFX_SLOT("RenderLineStrip", "%d, %p, %d", numVerts, (const void*)verts, isStatic);
+}
+
+void cNullGraphicsMan::RenderLineStrip(int numVerts, char* packedOffsets, float scale)
+{
+    GFX_SLOT("RenderLineStrip(packed)", "%d, %p, %g", numVerts, (void*)packedOffsets, scale);
+}
+
+void cNullGraphicsMan::RenderSpline(const t4Matrix& bezMat, const tARGB& col, int numPoints)
+{
+    GFX_SLOT("RenderSpline", "%d", numPoints);
+    (void)bezMat, (void)col;
+}
+
+cGridMesh* cNullGraphicsMan::CreateGridMesh(int width, int height, int memtype)
+{
+    GFX_SLOT("CreateGridMesh", "%d, %d, 0x%x", width, height, memtype);
+    void* mem = cMemMan_alloc((int)sizeof(cNullGridMesh), "NullGridMesh", (unsigned int)memtype, 0);
+    return new (mem) cNullGridMesh(width, height);
+}
+
+void cNullGraphicsMan::DeleteGridMesh(cGridMesh* mesh)
+{
+    GFX_SLOT("DeleteGridMesh", "%p", (void*)mesh);
+    cGraphicsMan::DeleteGridMesh(mesh);
+}
+
+void cNullGraphicsMan::DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
+                                  const t2Vector& uv1, const tARGB& colour)
+{
+    GFX_SLOT("DrawSprite", "(%g, %g, %g), (%g, %g)", pos.x, pos.y, pos.z, halfSize.x, halfSize.y);
+    (void)uv0, (void)uv1, (void)colour;
+}
+
+void cNullGraphicsMan::DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
+                                         const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass)
+{
+    GFX_SLOT("DrawRotatedSprite", "(%g, %g, %g), %g, %d", pos.x, pos.y, pos.z, rotationRads, numPass);
+    (void)halfSize, (void)uv0, (void)uv1, (void)colour;
+}
+
+void cNullGraphicsMan::DrawString3D(cFont& font, float x, float y, const char* str, float xscale, float yscale,
+                                    float iwidth, float iheight, const tARGB& colour, float depth)
+{
+    GFX_SLOT("DrawString3D", "%g, %g, \"%.40s\", %g, %g", x, y, str ? str : "", xscale, yscale);
+    (void)font, (void)iwidth, (void)iheight, (void)colour, (void)depth;
+}
+
+void cNullGraphicsMan::DrawString3D1(cFont& font, float x, float y, const unsigned short* str, float xscale,
+                                     float yscale, float iwidth, float iheight, const tARGB& colour, float depth)
+{
+    GFX_SLOT("DrawString3D1", "%g, %g, %g, %g", x, y, xscale, yscale);
+    (void)font, (void)str, (void)iwidth, (void)iheight, (void)colour, (void)depth;
+}
+
+void cNullGraphicsMan::RenderParticleEmitter(const tParticleEmitter& emitter)
+{
+    GFX_SLOT("RenderParticleEmitter", "%p", (const void*)&emitter);
+}
+
+void cNullGraphicsMan::RenderDynamicParticleEmitter(const cDynamicEmitter* emitter)
+{
+    GFX_SLOT("RenderDynamicParticleEmitter", "%p", (const void*)emitter);
+}
+
+void cNullGraphicsMan::RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter)
+{
+    GFX_SLOT("RenderDynamicParticleEmitter1", "%p", (const void*)emitter);
+}
+
+void cNullGraphicsMan::RenderSnowBoxFlakes(const tSnowBoxData& snowBox)
+{
+    GFX_SLOT("RenderSnowBoxFlakes", "%p", (const void*)&snowBox);
+}
+
+void cNullGraphicsMan::RenderSnowBoxFluffs(const tSnowBoxData& snowBox)
+{
+    GFX_SLOT("RenderSnowBoxFluffs", "%p", (const void*)&snowBox);
+}
+
+void cNullGraphicsMan::DrawSphere(t4Vector* pos, float* col, float radius, int segs)
+{
+    GFX_SLOT("DrawSphere", "%g, %d", radius, segs);
+    (void)pos, (void)col;
+}
+
+void cNullGraphicsMan::RenderBoardTrail(const t3Vector& l2wOffset, void* verts, unsigned short* topIndices,
+                                        int numTopIndices, unsigned short* troughIndices, int numTroughIndices,
+                                        unsigned short* sliceIndices, int numSliceIndices)
+{
+    GFX_SLOT("RenderBoardTrail", "%d, %d, %d", numTopIndices, numTroughIndices, numSliceIndices);
+    cGraphicsMan::RenderBoardTrail(l2wOffset, verts, topIndices, numTopIndices, troughIndices, numTroughIndices,
+                                   sliceIndices, numSliceIndices);
+}
+
+void cNullGraphicsMan::RenderMultipleBoardTrails(BoardTrailInfoT* trails, int numTrails)
+{
+    GFX_SLOT("RenderMultipleBoardTrails", "%d", numTrails);
+    (void)trails;
+}
+
+void cNullGraphicsMan::RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex,
+                                       int numIndices, int stripLength, float alphaMultiplier, float alphaDelta)
+{
+    GFX_SLOT("RenderBoardWake", "%d, %d, %d, %d", numSegmentsWide, startIndex, numIndices, stripLength);
+    (void)verts, (void)alphaMultiplier, (void)alphaDelta;
+}
+
+void cNullGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
+                                   const t4Matrix& bmat, float opacity, const t4Matrix* animMats,
+                                   const t4Matrix* texMat, int flags)
+{
+    GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
+    (void)material, (void)bmat, (void)animMats, (void)texMat;
+}
+
+/** The 4-argument RenderModel: the base body forwards to the 7-argument slot (the PS2 class does not override it). */
+void cNullGraphicsMan::RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                                   int renderFlags)
+{
+    GFX_SLOT("RenderModel(instance)", "%p, 0x%x", (const void*)obj, renderFlags);
+    cGraphicsMan::RenderModel(obj, animMats, texMat, renderFlags);
+}
+
+/** GetMeshQuad (PS2: reads a mesh's first quad out of its VIF packet). TODO(plat/gfx): from the converted mesh. */
+void cNullGraphicsMan::GetMeshQuad(const tInstanceRecord* instance, int mesh, t3Vector* vert, t2Vector* uv,
+                                   tARGB* rgb)
+{
+    GFX_SLOT("GetMeshQuad", "%p, %d", (const void*)instance, mesh);
+    (void)vert, (void)uv, (void)rgb;
+}
+
+void cNullGraphicsMan::UpdateFullScreenEffects(int view)
+{
+    GFX_SLOT("UpdateFullScreenEffects", "%d", view);
+}
+
+void cNullGraphicsMan::RenderFullScreenEffects(int view)
+{
+    GFX_SLOT("RenderFullScreenEffects", "%d", view);
+}
+
+// ---- models and streamed data -----------------------------------------------------------------------------------
+
+void cNullGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* data, float scale, int additive,
+                                     int cheatCharId)
+{
+    GFX_SLOT("DrawCharModel", "%p, %g, %d, %d", (const void*)header, scale, additive, cheatCharId);
+    (void)data;
+}
+
+void cNullGraphicsMan::DrawCharShadowModel(const tMdfModelHeader* model, const char* data, const tARGB& shadowCol)
+{
+    GFX_SLOT("DrawCharShadowModel", "%p", (const void*)model);
+    (void)data, (void)shadowCol;
+}
+
+void cNullGraphicsMan::SetShadowCharMatrices(const t4Matrix& sproj, const t4Vector& sscale, const t4Vector& strans)
+{
+    GFX_SLOT("SetShadowCharMatrices", " ");
+    (void)sproj, (void)sscale, (void)strans;
+}
+
+void cNullGraphicsMan::SectionLoaded(int sectionId)
+{
+    GFX_SLOT("SectionLoaded", "%d", sectionId);
+    cGraphicsMan::SectionLoaded(sectionId);
+}
+
+void cNullGraphicsMan::InitGlobalBuffer(void* globalBuffer, const tResourceID* rid)
+{
+    GFX_SLOT("InitGlobalBuffer", "%p", globalBuffer);
+    cGraphicsMan::InitGlobalBuffer(globalBuffer, rid);
+}
+
+void cNullGraphicsMan::PurgeGlobalBuffer(const tResourceID* rid)
+{
+    GFX_SLOT("PurgeGlobalBuffer", "%p", (const void*)rid);
+    cGraphicsMan::PurgeGlobalBuffer(rid);
+}
+
+void cNullGraphicsMan::InitGlobalRGBBuffer(void* globalBuffer, const tResourceID* rid)
+{
+    GFX_SLOT("InitGlobalRGBBuffer", "%p", globalBuffer);
+    cGraphicsMan::InitGlobalRGBBuffer(globalBuffer, rid);
+}
+
+void cNullGraphicsMan::PurgeGlobalRGBBuffer(const tResourceID* rid)
+{
+    GFX_SLOT("PurgeGlobalRGBBuffer", "%p", (const void*)rid);
+    cGraphicsMan::PurgeGlobalRGBBuffer(rid);
+}
+
+void cNullGraphicsMan::PurgeMeshData()
+{
+    GFX_SLOT("PurgeMeshData", " ");
+    cGraphicsMan::PurgeMeshData();
+}
+
+void cNullGraphicsMan::RemapModelMaterialId(tMdfModelHeader* model, char* modelData, char* name, int id)
+{
+    GFX_SLOT("RemapModelMaterialId", "%p, \"%.16s\", %d", (void*)model, name ? name : "", id);
+    cGraphicsMan::RemapModelMaterialId(model, modelData, name, id);
+}
+
+/** ResolveCharModel (PS2: rebases the model's blended-matrix ids for VU1). TODO(plat/gfx): the D3D11 skinning. */
+void cNullGraphicsMan::ResolveCharModel(tMdfModelHeader* inModel, char* modelData, int* partBoneOffset,
+                                        int& numBlendedMats, tMdfBlendedMatrix* blendedMats, float* morphWeights)
+{
+    GFX_SLOT("ResolveCharModel", "%p, %d", (void*)inModel, numBlendedMats);
+    cGraphicsMan::ResolveCharModel(inModel, modelData, partBoneOffset, numBlendedMats, blendedMats, morphWeights);
+}
+
+void cNullGraphicsMan::InitCharModelPart(tMdfModelHeader* header, int numMats, tMdfBlendedMatrix* blendMats,
+                                         const t4Matrix* mats)
+{
+    GFX_SLOT("InitCharModelPart", "%p, %d", (void*)header, numMats);
+    (void)blendMats, (void)mats;
+}
+
+void cNullGraphicsMan::GenerateBlendedMatrices(const t4Matrix* matList, int* partBoneOffsets,
+                                               const tMdfBlendedMatrix* translationTable, int numMatrices,
+                                               t4Matrix* blendedMatList)
+{
+    GFX_SLOT("GenerateBlendedMatrices", "%d", numMatrices);
+    (void)matList, (void)partBoneOffsets, (void)translationTable, (void)blendedMatList;
+}
+
+void cNullGraphicsMan::PurgeCharModel(tMdfModelHeader* model)
+{
+    GFX_SLOT("PurgeCharModel", "%p", (void*)model);
+    cGraphicsMan::PurgeCharModel(model);
+}
+
+void cNullGraphicsMan::PurgeCharModels()
+{
+    GFX_SLOT("PurgeCharModels", " ");
+    cGraphicsMan::PurgeCharModels();
+}
+
+// ---- frame ------------------------------------------------------------------------------------------------------
+
+/** getCurrentFrameCount: the frames DrawFrame ended (the AI compares it with each rider's last drawn frame). */
+int cNullGraphicsMan::getCurrentFrameCount()
+{
+    GFX_SLOT("getCurrentFrameCount", " ");
+    return mFrameCount;
+}
+
+void cNullGraphicsMan::update()
+{
+    GFX_SLOT("update", " ");
+}
+
+void cNullGraphicsMan::loadexecpurge()
+{
+    GFX_SLOT("loadexecpurge", " ");
+}

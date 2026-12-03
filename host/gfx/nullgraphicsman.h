@@ -1,0 +1,295 @@
+// Host platform layer: plat/gfx, the null renderer (notes/port/PLATFORM.md plat/gfx; notes/port/PORT_LAYER.md P2).
+//
+// cNullGraphicsMan replaces cPS2GraphicsMan at EA's factory seam (cGraphicsMan_construct, host/replaced_functions.txt):
+// game code reaches the renderer through cGraphicsMan's virtual slots (real virtual calls on the host:
+// notes/port/VTABLES_HOST.md), so a class that implements every slot without touching the GS / GIF / VIF / DMA takes
+// the PS2 renderer's place. It keeps the state the game reads back (screen size, display mode and TV format, view and
+// viewport stacks, texture ids and sizes, the frame counter) and draws nothing. The D3D11 renderer (round P3 and
+// later) derives from it and overrides the drawing slots; the state here is what it starts from.
+//
+// The game's declarations are seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
+// The PS2 build never compiles host/ (configure.py globs only src/ and asm/).
+#ifndef HOST_GFX_NULLGRAPHICSMAN_H
+#define HOST_GFX_NULLGRAPHICSMAN_H
+
+#ifndef SKIP_ASM
+#define SKIP_ASM 1
+#endif
+#ifndef HOST
+#define HOST 1
+#endif
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "render/graphicsman.h"
+#include "render/ps2graphicsman.h"      // tTVDisplayFormat, GMDisplayFormat (the PS2 class itself is not used)
+#include "render/ps2gridmesh.h"
+#include "render/irradiance.h"
+#include "ealib/shape.h"
+#include "visualfx/transitionman.h"
+#include "render/2drender.h"
+#include "render/playerlights.h"
+#include "ui/uithing.h"
+#include "bx/math3d.h"
+#pragma clang diagnostic pop
+
+#include "gfxslots.h"
+
+// ---- the null grid mesh -----------------------------------------------------------------------------------------
+
+/**
+ * cNullGridMesh: the null twin of cPS2GridMesh (flags, flexible bridges), made by cNullGraphicsMan::CreateGridMesh.
+ * The PS2 mesh builds VIF / GIF strips from the vertices it is given; this one keeps nothing and draws nothing.
+ * TODO(plat/gfx): the D3D11 renderer's grid mesh keeps the vertices in a dynamic vertex buffer.
+ */
+class cNullGridMesh : public cGridMesh {
+public:
+    cNullGridMesh(int width, int height) : mWidth(width), mHeight(height) {}
+    virtual ~cNullGridMesh() {}
+    virtual int IsOk() { return 1; }
+    virtual void Update(t3Vector* verts) { (void)verts; }
+    virtual void Update(t2Vector* uvs) { (void)uvs; }
+    virtual void Update(t3Vector* verts, tARGB* colours) { (void)verts, (void)colours; }
+    virtual void Update(float* verts, float* colors, float* uvs) { (void)verts, (void)colors, (void)uvs; }
+    virtual void Render(const t4Matrix* meshMatrix, const tMaterialBlockRecord* materialBlock, const t4Matrix* texMatrix)
+    {
+        (void)meshMatrix, (void)materialBlock, (void)texMatrix;
+    }
+    virtual void Render(const t4Matrix* meshMatrix, int texId, const t4Matrix* texMatrix)
+    {
+        (void)meshMatrix, (void)texId, (void)texMatrix;
+    }
+
+protected:
+    int mWidth;     ///< vertices per row
+    int mHeight;    ///< rows
+};
+
+// ---- the null renderer ------------------------------------------------------------------------------------------
+
+/**
+ * cNullGraphicsMan: every cGraphicsMan slot, no output. Slots the PS2 class leaves to the base (the screen offset,
+ * the active draw state, DeformMeshMatrix, the global buffers ...) run the game's base bodies.
+ */
+class cNullGraphicsMan : public cGraphicsMan {
+public:
+    enum {
+        kScreenWidth = 640,             ///< the PS2 frame buffer (NTSC, field mode): the FE lays out on 640 x 448
+        kScreenHeight = 448,
+        kMaxTextures = 2000,            ///< cTextureMan's id space (kMaxTextures)
+        kFirstNonBindTexture = 1500,    ///< ids below are chosen by the caller (bind ids), above allocated
+        kViewStackDepth = 16,
+        kViewportStackDepth = 8,
+    };
+
+    cNullGraphicsMan();
+    virtual ~cNullGraphicsMan();
+
+    // display
+    virtual void Init();
+    virtual void Purge();
+    virtual bool SetDisplayMode1(int idx);
+    virtual int GetDisplayMode1();
+    virtual const char* GetDisplayModeName(int mode);
+    virtual int GetNumDisplayModes();
+    virtual void SetDTV(bool enable);
+    virtual bool GetDTV();
+    virtual unsigned int GetScreenWidth();
+    virtual unsigned int GetScreenHeight();
+    virtual void SetScreenOffset(int xoffset, int yoffset);
+    virtual int GetScreenXOffset();
+    virtual int GetScreenYOffset();
+    virtual void SetScreenClearColour(const tRGB& col);
+    virtual void SetAIUpdatesPerRender(int aiUpdatesPerRender);
+    virtual bool IsRenderReady();
+    virtual bool IsRenderIdle();
+    virtual void FlushRenderer();
+    virtual void DrawFrame();
+    virtual void SetTVDisplayFormat(int df);
+    virtual void SetTVDisplayFormat1(const tTVDisplayFormat& tvdf);
+    virtual const tTVDisplayFormat* GetTVDisplayFormat();
+
+    // viewport and view
+    virtual void PushViewport();
+    virtual void PopViewport();
+    virtual void SetViewportWindow(float x, float y, float w, float h, int applyScreenOffset);
+    virtual void SetViewportWindow1(const tRect& rect, int applyScreenOffset);
+    virtual void SetViewportPerspective(float fov, float minz, float maxz);
+    virtual void SetViewportOrthographic(float x, float y, float w, float h, float minz, float maxz,
+                                         int adjustForSafeZone, int scaleForFE);
+    virtual void SetViewportZBias(float worldBias, const t4Vector& wpos);
+    virtual tRect GetViewportWindow();
+    virtual float GetViewportFOV();
+    virtual void GetViewportPerspective(float& fov, float& minz, float& maxz);
+    virtual void PushView();
+    virtual void PopView();
+    virtual void SetView(float pitch, float heading, float roll, const t4Vector& pos);
+    virtual void SetView1(const t4Matrix& m);
+    virtual const t4Matrix* GetView();
+    virtual void AppendView(const t4Matrix& m);
+    virtual void IdentityView();
+    virtual void TranslateView(const t4Vector& pos);
+    virtual void RotateView(float angle, const t4Vector& axis);
+    virtual t4Matrix GetNetMatrix();
+    virtual int GetOutCode(const t4Vector& point);
+    virtual t4Vector GetScreenCoord(const t4Vector& point);
+    virtual int ClipBoundBox(const t4Vector& minp, const t4Vector& maxp, const t4Matrix& mat);
+    virtual void DeformMeshMatrix(t4Matrix& mat);
+
+    // textures
+    virtual void InitTextures(int memtype);
+    virtual void SetTextureMemType(int memType);
+    virtual int AddTexture(const SHAPE* shape, const char* name, int lockType, int copyMem, int bindId);
+    virtual int AddTexture1(const char* data, const char* name, unsigned int width, unsigned int height,
+                            unsigned int mipmaps, int texelType, int clutType, const char* clut, int lockType,
+                            int copyMem, int bindId);
+    virtual void SetNewTextureData(int texId, const SHAPE* shape, int copyMem);
+    virtual void SetNewTextureData1(int texId, const char* data, unsigned int width, unsigned int height,
+                                    unsigned int mipmaps, int texelType, int clutType, const char* clut, int copyMem);
+    virtual void RemoveTexture(int texId);
+    virtual bool IsValidTexture(int texId);
+    virtual int AddLockedFrameTexture(int width, int height, int texelType);
+    virtual bool LockFrameToTexture(int texId, int safeZone);
+    virtual bool RestoreFrameLock();
+    virtual void ShadowClearLockTexture(int texId, const tARGB& clearCol);
+    virtual int GetTextureWidth(int texId);
+    virtual int GetTextureHeight(int texId);
+    virtual tARGB GetTexel(unsigned int texId, float u, float v, int filter);
+    virtual void CreateScreenGrabTexture(tScreenGrabHandle& handle, unsigned int width, unsigned int height);
+    virtual void RemoveScreenGrabTexture(tScreenGrabHandle& handle);
+    virtual void TakeScreenGrab(const tScreenGrabHandle& handle);
+    virtual void PlatformPurgeTextures();
+    virtual void PlatformUploadTextures();
+
+    // render state
+    virtual void SetActiveDrawState(const sDrawState& drawState);
+    virtual void ForceActiveDrawState(const sDrawState& drawState);
+    virtual const sDrawState* ActiveDrawState();
+    virtual void SetActiveTexture(int texId, unsigned int contextId);
+    virtual void ClearProjTextures();
+    virtual void AddProjectiveTexture(const t4Vector& pos, const t4Matrix& clipMat, const t4Matrix& projMat,
+                                      float intensity, int texId);
+    virtual void SetLightMats(void* lightMats);
+    virtual void SetIrradiance(const tIrradianceInfo& irradiance, int ignored);
+    virtual void* GetIrradiance();
+    virtual void SetShinyBoarder(int state);
+    virtual void SetLensFXCallBack(void* callback, void* param);
+
+    // drawing
+    virtual void RenderTriStrip(int numVerts, tBxVertex* src, int isStatic);
+    virtual void RenderIndexedTriList(int numTris, int numVerts, const unsigned char* indices, const t3Vector* p,
+                                      const t2Vector* uv, const tARGB* colour, const t3Vector& offset);
+    virtual void RenderLineStrip(int numVerts, const tBxVertex* verts, int isStatic);
+    virtual void RenderLineStrip(int numVerts, char* packedOffsets, float scale);
+    virtual void RenderSpline(const t4Matrix& bezMat, const tARGB& col, int numPoints);
+    virtual cGridMesh* CreateGridMesh(int width, int height, int memtype);
+    virtual void DeleteGridMesh(cGridMesh* mesh);
+    virtual void DrawSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0, const t2Vector& uv1,
+                            const tARGB& colour);
+    virtual void DrawRotatedSprite(const t4Vector& pos, const t2Vector& halfSize, const t2Vector& uv0,
+                                   const t2Vector& uv1, const tARGB& colour, float rotationRads, int numPass);
+    virtual void DrawString3D(cFont& font, float x, float y, const char* str, float xscale, float yscale,
+                              float iwidth, float iheight, const tARGB& colour, float depth);
+    virtual void DrawString3D1(cFont& font, float x, float y, const unsigned short* str, float xscale, float yscale,
+                               float iwidth, float iheight, const tARGB& colour, float depth);
+    virtual void RenderParticleEmitter(const tParticleEmitter& emitter);
+    virtual void RenderDynamicParticleEmitter(const cDynamicEmitter* emitter);
+    virtual void RenderDynamicParticleEmitter1(const cDynamicColourEmitter* emitter);
+    virtual void RenderSnowBoxFlakes(const tSnowBoxData& snowBox);
+    virtual void RenderSnowBoxFluffs(const tSnowBoxData& snowBox);
+    virtual void DrawSphere(t4Vector* pos, float* col, float radius, int segs);
+    virtual void RenderBoardTrail(const t3Vector& l2wOffset, void* verts, unsigned short* topIndices,
+                                  int numTopIndices, unsigned short* troughIndices, int numTroughIndices,
+                                  unsigned short* sliceIndices, int numSliceIndices);
+    virtual void RenderMultipleBoardTrails(BoardTrailInfoT* trails, int numTrails);
+    virtual void RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWide, int startIndex, int numIndices,
+                                 int stripLength, float alphaMultiplier, float alphaDelta);
+    virtual void RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
+                             const t4Matrix& bmat, float opacity, const t4Matrix* animMats, const t4Matrix* texMat,
+                             int flags);
+    virtual void RenderModel(const tInstanceRecord* obj, const t4Matrix* animMats, const t4Matrix* texMat,
+                             int renderFlags);
+    virtual void GetMeshQuad(const tInstanceRecord* instance, int mesh, t3Vector* vert, t2Vector* uv, tARGB* rgb);
+    virtual void UpdateFullScreenEffects(int view);
+    virtual void RenderFullScreenEffects(int view);
+
+    // models and streamed data
+    virtual void DrawCharModel(const tMdfModelHeader* header, const char* data, float scale, int additive,
+                               int cheatCharId);
+    virtual void DrawCharShadowModel(const tMdfModelHeader* model, const char* data, const tARGB& shadowCol);
+    virtual void SetShadowCharMatrices(const t4Matrix& sproj, const t4Vector& sscale, const t4Vector& strans);
+    virtual void SectionLoaded(int sectionId);
+    virtual void InitGlobalBuffer(void* globalBuffer, const tResourceID* rid);
+    virtual void PurgeGlobalBuffer(const tResourceID* rid);
+    virtual void InitGlobalRGBBuffer(void* globalBuffer, const tResourceID* rid);
+    virtual void PurgeGlobalRGBBuffer(const tResourceID* rid);
+    virtual void PurgeMeshData();
+    virtual void RemapModelMaterialId(tMdfModelHeader* model, char* modelData, char* name, int id);
+    virtual void ResolveCharModel(tMdfModelHeader* inModel, char* modelData, int* partBoneOffset,
+                                  int& numBlendedMats, tMdfBlendedMatrix* blendedMats, float* morphWeights);
+    virtual void InitCharModelPart(tMdfModelHeader* header, int numMats, tMdfBlendedMatrix* blendMats,
+                                   const t4Matrix* mats);
+    virtual void GenerateBlendedMatrices(const t4Matrix* matList, int* partBoneOffsets,
+                                         const tMdfBlendedMatrix* translationTable, int numMatrices,
+                                         t4Matrix* blendedMatList);
+    virtual void PurgeCharModel(tMdfModelHeader* model);
+    virtual void PurgeCharModels();
+
+    // frame
+    virtual int getCurrentFrameCount();
+    virtual void update();
+    virtual void loadexecpurge();
+
+protected:
+    /** A texture as the game described it (the D3D11 renderer converts it at upload). */
+    struct sTexture {
+        const char* mData;          ///< texels (the game's memory: a SHAPE file or a copy it owns)
+        const char* mClut;          ///< palette (INDEX4 / INDEX8 formats), else 0
+        unsigned short mWidth;      ///< texels, as given (GetTextureWidth rounds up to a power of two like TEX0.TW)
+        unsigned short mHeight;
+        signed char mFormat;        ///< eGMTexelFormat
+        signed char mClutFormat;
+        signed char mMipmaps;
+        signed char mUsed;
+        char mName[8];
+        int mNextFree;              ///< the non-bind free list (cTextureMan's m_pNonBindFreeTexInfo order)
+    };
+
+    /** One viewport state (cPS2GraphicsMan::sViewportStack's game-visible part). */
+    struct sViewport {
+        tRect mWindow;              ///< SetViewportWindow's x, y, w, h (screen offset applied when asked)
+        float mFov;                 ///< SetViewportPerspective
+        float mMinZ;
+        float mMaxZ;
+        float mZBias;               ///< SetViewportZBias
+        int mOrthographic;          ///< 1 after SetViewportOrthographic, 0 after SetViewportPerspective
+    };
+
+    void resetViewport();
+    void setTVFormat(int df);
+    int newTextureId(int bindId);
+    void freeTexture(int id);
+    void setTexture(int id, const char* data, const char* name, unsigned int width, unsigned int height,
+                    unsigned int mipmaps, int texelType, int clutType, const char* clut);
+    bool validTexture(int id) const { return id >= 0 && id < kMaxTextures && mTextures[id].mUsed; }
+
+    sTexture mTextures[kMaxTextures];
+    int mNonBindFreeHead;           ///< first free non-bind id; kMaxTextures when none is left
+    int mTextureMemType;
+    int mLockedTexture;             ///< LockFrameToTexture's target until RestoreFrameLock, else -1
+    int mFrameCount;                ///< frames ended by DrawFrame (getCurrentFrameCount)
+    int mDisplayMode;
+    int mDTV;
+    tTVDisplayFormat mTVDisplayFormat;
+    tRGB mClearColour;
+    sViewport mViewport;
+    sViewport mViewportStack[kViewportStackDepth];
+    int mViewportDepth;
+    t4Matrix mViewStack[kViewStackDepth];   ///< [mViewDepth] is the current view (cPS2GraphicsMan::mCurrentView)
+    int mViewDepth;
+    tIrradianceInfo mIrradiance;
+    void* mLightMats;
+    void* mLensFxCallback;
+    void* mLensFxParam;
+};
+
+#endif /* HOST_GFX_NULLGRAPHICSMAN_H */

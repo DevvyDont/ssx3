@@ -1,0 +1,156 @@
+// Host platform layer: plat/gfx, the null twins of the other renderer factories (see nullfactories.h).
+// Never compiled by the PS2 build.
+#include "nullfactories.h"
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "placementnew.h"
+#pragma clang diagnostic pop
+
+extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+
+// ---- cBezierMan -------------------------------------------------------------------------------------------------
+
+/**
+ * cBezierMan_construct (replaced: _Z20cBezierMan_constructv, host/replaced_functions.txt): on the PS2 it allocates
+ * 0x9C90 bytes tagged "PS2BezierMan" and constructs a cPS2BezierMan. The base constructor publishes the object in
+ * cBezierMan_TheBezierMan; cSSXApp::init ignores the result.
+ */
+void* cBezierMan_construct()
+{
+    void* mem = cMemMan_alloc((int)sizeof(cNullBezierMan), "NullBezierMan", 0, 0);
+    return new (mem) cNullBezierMan;
+}
+
+cNullBezierMan::cNullBezierMan()
+    : mNearLOD(3000.0f), mFarLOD(15000.0f), mLmapStart(0), mWireMode(1), mLightMaps(1), mShadows(1)
+{
+}
+
+cNullBezierMan::~cNullBezierMan()
+{
+}
+
+/** Init (PS2: the patch cache, three VIF packet caches, the UV grids): the PS2's switches and LOD distances. */
+void cNullBezierMan::Init()
+{
+    GFX_SLOT("cBezierMan::Init", " ");
+    mWireMode = mLightMaps = mShadows = 1;
+    mLmapStart = 0;
+    mNearLOD = 3000.0f;
+    mFarLOD = 15000.0f;
+}
+
+void cNullBezierMan::Purge()
+{
+    GFX_SLOT("cBezierMan::Purge", " ");
+}
+
+void cNullBezierMan::SetNearLOD(float nearLOD)
+{
+    GFX_SLOT("cBezierMan::SetNearLOD", "%g", nearLOD);
+    mNearLOD = nearLOD;
+}
+
+void cNullBezierMan::SetFarLOD(float farLOD)
+{
+    GFX_SLOT("cBezierMan::SetFarLOD", "%g", farLOD);
+    mFarLOD = farLOD;
+}
+
+float cNullBezierMan::GetNearLOD()
+{
+    GFX_SLOT("cBezierMan::GetNearLOD", " ");
+    return mNearLOD;
+}
+
+float cNullBezierMan::GetFarLOD()
+{
+    GFX_SLOT("cBezierMan::GetFarLOD", " ");
+    return mFarLOD;
+}
+
+void cNullBezierMan::SetLmapStart(int lmapStart)
+{
+    GFX_SLOT("cBezierMan::SetLmapStart", "%d", lmapStart);
+    mLmapStart = lmapStart;
+}
+
+void cNullBezierMan::EnableWireMode(int enable)
+{
+    GFX_SLOT("cBezierMan::EnableWireMode", "%d", enable);
+    mWireMode = enable;
+}
+
+void cNullBezierMan::EnableLightMaps(int enable)
+{
+    GFX_SLOT("cBezierMan::EnableLightMaps", "%d", enable);
+    mLightMaps = enable;
+}
+
+void cNullBezierMan::EnableShadows(int enable)
+{
+    GFX_SLOT("cBezierMan::EnableShadows", "%d", enable);
+    mShadows = enable;
+}
+
+int cNullBezierMan::IsWireModeEnabled()
+{
+    GFX_SLOT("cBezierMan::IsWireModeEnabled", " ");
+    return mWireMode;
+}
+
+int cNullBezierMan::IsLightMapsEnabled()
+{
+    GFX_SLOT("cBezierMan::IsLightMapsEnabled", " ");
+    return mLightMaps;
+}
+
+int cNullBezierMan::IsShadowsEnabled()
+{
+    GFX_SLOT("cBezierMan::IsShadowsEnabled", " ");
+    return mShadows;
+}
+
+void cNullBezierMan::ClearPatches()
+{
+    GFX_SLOT("cBezierMan::ClearPatches", " ");
+}
+
+void cNullBezierMan::DrawPatches()
+{
+    GFX_SLOT("cBezierMan::DrawPatches", " ");
+}
+
+void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip)
+{
+    GFX_SLOT("cBezierMan::AddPatch", "%p, %d", (void*)patch, clip);
+    (void)edgeLods, (void)textureIds;
+}
+
+/** The lit AddPatch: the PS2 class overrides it too (the base body would call itself). */
+void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip,
+                              tLightMats* lightMats)
+{
+    GFX_SLOT("cBezierMan::AddPatch(lit)", "%p, %d, %p", (void*)patch, clip, (void*)lightMats);
+    (void)edgeLods, (void)textureIds;
+}
+
+// ---- cLensFxMan -------------------------------------------------------------------------------------------------
+
+/**
+ * cLensFxMan_construct (replaced: _Z20cLensFxMan_constructv): on the PS2 a cPS2LensFxMan tagged "LensFX" (cGame_load).
+ */
+cLensFxMan* cLensFxMan_construct()
+{
+    void* mem = cMemMan_alloc((int)sizeof(cNullLensFxMan), "NullLensFX", 0, 0);
+    return new (mem) cNullLensFxMan;
+}
+
+/** sampleZBuffer (PS2: the halo's depth samples read back from the GS): fully visible; 1 like the PS2's. */
+int cNullLensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
+{
+    GFX_SLOT("cLensFxMan::sampleZBuffer", "%p", (void*)halo);
+    *visibility = 1.0f;
+    return 1;
+}
