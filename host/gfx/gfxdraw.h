@@ -83,10 +83,34 @@ struct sGfxDraw {
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
 };
 
-/** What a 3D record holds (round S1: records only, no geometry yet). */
+/** What a 3D record holds (round S1: records; round S2: patches are filled). */
 enum eGfxRecordKind {
     kGfxRecordModel = 1,        ///< cGraphicsMan::RenderModel: a world model instance
     kGfxRecordPatch = 2         ///< cBezierMan::AddPatch: a terrain patch
+};
+
+enum {
+    kGfxPatchGrid = 8,          ///< a terrain patch's grid size (the PS2's best LOD; RENDERER3D.md §3.2)
+    kGfxPatchVertices = kGfxPatchGrid * kGfxPatchGrid,
+    kGfxPatchIndices = (kGfxPatchGrid - 1) * (kGfxPatchGrid - 1) * 6
+};
+
+/** A terrain grid vertex: world position, base-texture UV, lightmap UV (notes/port/TERRAIN.md §3). */
+struct sGfxTerrainVertex {
+    float mX, mY, mZ;
+    float mU, mV;
+    float mLu, mLv;
+};
+
+/**
+ * A terrain patch's kGfxPatchGrid x kGfxPatchGrid grid, evaluated once from its record (bezierman.h: at resolve).
+ * Vertex i * N + j is P(s_i, t_j): rows step s, columns step t, as the PS2's cache grids. Every patch uses the same N,
+ * so neighbours share their edge vertices and need no stitching.
+ */
+struct sGfxPatchGrid {
+    unsigned int mId;           ///< the patch's resource id (m_RID)
+    const void* mSource;        ///< the tPatchRecord it was built from (the cache checks it is still the same)
+    sGfxTerrainVertex mVertices[kGfxPatchVertices];
 };
 
 /** A 3D view of the frame: world -> clip in this list's convention (row vectors, p' = p M). */
@@ -96,8 +120,10 @@ struct sGfxView {
 
 /**
  * A 3D record: what a 3D slot was asked to draw, the view it was drawn in and the game data a back end will need.
- * The draw that carries it (sGfxDraw::mRecord) is sorted like any other. Round S1 draws no geometry: with
- * SSX3_GFX_BOXES=1 a back end draws each record's wireframe (GfxRecordWireframe), else nothing.
+ * The draw that carries it (sGfxDraw::mRecord) is sorted like any other. A patch with a grid is filled (the terrain
+ * pass: GfxTerrainShade, Z test GEQUAL, mZWrite, base CLAMP from mFlags 0x180000, the scissor of the draw's state);
+ * models draw no geometry yet (S3). With SSX3_GFX_BOXES a back end also draws the records' wireframes
+ * (GfxRecordWireframe) over them, opaque with no Z test.
  */
 struct sGfxRecord {
     int mKind;                  ///< eGfxRecordKind
@@ -116,6 +142,8 @@ struct sGfxRecord {
     float mUV[4][2];            ///< patches: the corner UVs (m_fUV0: first row left, right; last row left, right)
     float mMapScale[4];         ///< patches: the lightmap-UV rectangle (m_fMapScale: origin u, v; size u, v)
     int mQueue;                 ///< patches: the PS2 queue it went to (0: 4 x 4, 1: 6 x 6, 2: 8 x 8, 3: mixed)
+    const sGfxPatchGrid* mGrid; ///< patches: the evaluated grid (kept until the frame is drawn), or 0
+    int mZWrite;                ///< patches: Z writes on (the inherited draw state's ZMSK clear: TERRAIN.md §6)
 };
 
 /**
@@ -172,11 +200,40 @@ sGfxRecord* GfxDrawListAddRecord(sGfxDrawList* list, const sGfxRenderState& stat
 /** The frame's index of 3D view @p clip (equal matrices share one), or -1 when out of memory. */
 int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4]);
 
-/** SSX3_GFX_BOXES: 1 when the back ends draw the 3D records' wireframes (read once). */
-int GfxBoxesEnabled();
+/** The wireframes GfxBoxesEnabled selects: model boxes, patch lines. */
+enum { kGfxBoxesModels = 1, kGfxBoxesPatches = 2 };
 
 /**
- * The wireframe of record @p rec as a line list (2 vertices per segment) in clip space, at most kGfxMaxWireVertices:
+ * SSX3_GFX_BOXES: which 3D records the back ends draw as wireframes (read once): 1 both (kGfxBoxesModels |
+ * kGfxBoxesPatches), "models" the model boxes, "patches" the patch lines; unset or 0 none.
+ */
+int GfxBoxesEnabled();
+
+/** SSX3_GFX_TERRAIN: 1 (the default) when the back ends fill the terrain patches; 0 draws none (read once). */
+int GfxTerrainEnabled();
+
+/**
+ * SSX3_GFX_2D: 1 (the default) when the back ends draw the immediate triangle draws (2D, HUD, text); 0 leaves only
+ * the 3D records, so the terrain can be judged alone against terrain_convert.py (read once).
+ */
+int GfxImmediateEnabled();
+
+/**
+ * The index list of one patch grid (kGfxPatchIndices entries into its kGfxPatchVertices): two triangles per cell,
+ * split on the (r + 1, c) - (r, c + 1) diagonal as chain 1's strips and the collision grid (TERRAIN.md §5, §7).
+ */
+const unsigned short* GfxPatchGridIndices();
+
+/**
+ * The terrain's one-pass colour (RENDERER3D.md §3.2) from the base texel @p base and the light-page texel @p lm (GS
+ * bytes, alpha 0x80 = 1.0): the PS2's lightmap pass, ALPHA_2 mode 8 on the base pass's frame colour, Cv = ((Cd - Cs)
+ * * As >> 7) clamped to 0..255, and the frame alpha it leaves (As). @p out: R, G, B, A.
+ */
+void GfxTerrainShade(const int base[4], const int lm[4], int out[4]);
+
+/**
+ * The wireframe of record @p rec as a line list (2 vertices per segment) in clip space, at most kGfxMaxWireVertices
+ * (0 when GfxBoxesEnabled leaves out its kind):
  * a model's box (12 edges; green inside the view, yellow crossing it, orange crossing the guard band), a patch's
  * outline and its two middle iso-lines (half bright) evaluated on the surface (red: an 8 x 8 grid, green 6 x 6, blue
  * 4 x 4, magenta mixed; terrain_convert.py WIRE_PATCH reads these back). @return the number of vertices written

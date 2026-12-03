@@ -11,16 +11,7 @@ extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, in
 
 // ---- cBezierMan -------------------------------------------------------------------------------------------------
 
-/**
- * cBezierMan_construct (replaced: _Z20cBezierMan_constructv, host/replaced_functions.txt): on the PS2 it allocates
- * 0x9C90 bytes tagged "PS2BezierMan" and constructs a cPS2BezierMan. The base constructor publishes the object in
- * cBezierMan_TheBezierMan; cSSXApp::init ignores the result.
- */
-void* cBezierMan_construct()
-{
-    void* mem = cMemMan_alloc((int)sizeof(cNullBezierMan), "NullBezierMan", 0, 0);
-    return new (mem) cNullBezierMan;
-}
+// cBezierMan_construct (the factory) is in bezierman.cpp: it makes cPCBezierMan, or this class with SSX3_GFX=null.
 
 static tGfxPatchHook sPatchHook;
 static void* sPatchHookCtx;

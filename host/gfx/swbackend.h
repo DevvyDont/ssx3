@@ -3,7 +3,9 @@
 //
 // Rasterizes a frame's sGfxDrawList the way the GS draws it: integer sample points, the texture function, alpha test
 // with AFAIL, Z test / mask, the ALPHA blend equation with COLCLAMP, bilinear or nearest sampling with CLAMP / REPEAT,
-// the scissor; 3D records only as wireframes (SSX3_GFX_BOXES=1: opaque lines, no Z). With SSX3_FRAME_DIR=dir set,
+// the scissor. 3D records: terrain patches filled from their grids with the one-pass terrain colour (GfxTerrainShade,
+// as the D3D11 back end's TerrainPs), models not yet; SSX3_GFX_BOXES adds wireframes (opaque lines, no Z). With
+// SSX3_FRAME_DIR=dir set,
 // every SSX3_FRAME_EVERY-th frame (default 1) is rasterized and written to dir/frame_NNNNNN.png; other frames cost
 // nothing. The images come from the user's disc: scratch only, never in git.
 #ifndef HOST_GFX_SWBACKEND_H
@@ -36,9 +38,24 @@ private:
         float mR, mG, mB, mA;
     };
 
+    /** A terrain clip-space vertex: position, base UV, lightmap UV. */
+    struct sTerrainClipVertex {
+        float mX, mY, mZ, mW;
+        float mU, mV, mLu, mLv;
+    };
+    /** What rasterize needs for a terrain triangle: the two textures (0: missing) and the light page's sampler. */
+    struct sTerrainPass {
+        const sTexture* mBase;
+        const sTexture* mLight;
+        sGfxRenderState mLightState;    ///< CLAMP both, bilinear (CLAMP_2)
+    };
     void drawTriangle(const sGfxRenderState& st, const sGfxVertex* v0, const sGfxVertex* v1, const sGfxVertex* v2);
+    void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec);
+    void drawTerrainTriangle(const sGfxRenderState& st, const sTerrainPass& pass, const sTerrainClipVertex* v0,
+                             const sTerrainClipVertex* v1, const sTerrainClipVertex* v2);
     void drawLine(const sGfxRenderState& st, const sGfxVertex& a, const sGfxVertex& b);
-    void rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b, const sScreenVertex& c);
+    void rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b, const sScreenVertex& c,
+                   const sTerrainPass* terrain = 0);
     void sample(const sTexture& tex, const sGfxRenderState& st, float u, float v, int out[4]) const;
     void shadePixel(const sGfxRenderState& st, int x, int y, float z, const int colour[4]);
 

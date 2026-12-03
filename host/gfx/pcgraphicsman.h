@@ -14,9 +14,11 @@
 // Slots drawn so far (2D, P4a): RenderTriStrip, RenderIndexedTriList, DrawSprite, DrawRotatedSprite, DrawString3D(1).
 // 3D records (round S1; notes/port/RENDERER3D.md): RenderModel culls as the PS2 does (ClipBoundBox against the net
 // matrix, the guard-band retest) and records the instance; the patch manager's AddPatch records each queued patch.
-// Each record carries the view it was drawn in (world -> clip) and the draw state the PS2 would sort it by; the back
-// ends draw no geometry yet, only wireframes with SSX3_GFX_BOXES=1. SSX3_GFX_STATS=N logs the culled / drawn counts
-// every N 3D frames; a dumped frame (SSX3_FRAME_DIR) gets DIR/frame_NNNNNN.txt with its views and records.
+// Each record carries the view it was drawn in (world -> clip) and the draw state the PS2 would sort it by. Round S2:
+// a patch record also carries its grid (cPCBezierMan, bezierman.h) and the back ends fill it (base x lightmap in one
+// pass); models draw no geometry yet. SSX3_GFX_BOXES adds wireframes, SSX3_GFX_TERRAIN=0 / SSX3_GFX_2D=0 leave out the
+// terrain / the immediate draws (gfxdraw.h). SSX3_GFX_STATS=N logs the culled / drawn counts and the grid cache every
+// N 3D frames; a dumped frame (SSX3_FRAME_DIR) gets DIR/frame_NNNNNN.txt with its views and records.
 // Characters, particles, snow, trails, grid meshes and render targets stay null (P7).
 #ifndef HOST_GFX_PCGRAPHICSMAN_H
 #define HOST_GFX_PCGRAPHICSMAN_H

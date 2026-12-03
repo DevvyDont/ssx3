@@ -3,7 +3,8 @@
 //
 // EA's factories pick the platform subclass of each generic renderer class. Per factory, on the host:
 //   cGraphicsMan_construct      cPS2GraphicsMan   -> cNullGraphicsMan (nullgraphicsman.h)
-//   cBezierMan_construct        cPS2BezierMan     -> cNullBezierMan: its Init allocates three VIF packet caches
+//   cBezierMan_construct        cPS2BezierMan     -> cPCBezierMan (bezierman.h; cNullBezierMan with SSX3_GFX=null):
+//                               its Init allocates three VIF packet caches
 //                               (300 KB) and its drawing builds VIF / GIF packets in the uncached mirror, on the
 //                               scratchpad and through cPS2GraphicsMan's own defer manager (mpDeferMan,
 //                               computeMatrices), which the null renderer does not have
@@ -12,10 +13,12 @@
 //   cLightMan_construct         cPS2LightMan      kept: the light array, the dynamic lights and the channel masks are
 //                               plain memory (render/font.cpp, render/lightman.cpp); no register, scratchpad or
 //                               cPS2GraphicsMan member is touched
-//   cChunkResolve_construct     cPS2ChunkResolve  kept: the pointer fixups of streamed models, instances and patches
+//   cChunkResolve_construct     cPS2ChunkResolve  -> cPCChunkResolve (chunkresolve.h), which runs the PS2 class and
+//                               then tells the renderer: the pointer fixups of streamed models, instances and patches
 //                               are memory work the game's collision and world code read; the model DMA packets it
 //                               patches in place stay in memory (the D3D11 renderer converts them); textures go to
-//                               the renderer through cGraphicsMan's AddTexture / RemoveTexture slots
+//                               the renderer through cGraphicsMan's AddTexture / RemoveTexture slots; patches go to
+//                               cPCBezierMan (their grids)
 //   CreateGridMesh (virtual)    cPS2GridMesh      -> cNullGridMesh (nullgraphicsman.h)
 //   (cGame_load's own new)      cPS2FogParticleMan -> cNullFogParticleMan through cFogParticleMan_construct (no retail
 //                               factory: a HOST branch in main/gameload.cpp calls it); the PS2 class draws the fog
@@ -56,7 +59,7 @@ void GfxSetPatchHook(tGfxPatchHook hook, void* ctx);
  * render switches are kept (the world code sets and reads them). AddPatch queues as cPS2BezierMan::AddPatch does
  * (uniform 4 x 4 / 6 x 6 / 8 x 8 lists of 900 / 220 / 50, a mixed list of 75, until ClearPatches) and reports each
  * patch to the patch hook; nothing is cached or drawn here.
- * TODO(plat/gfx): the D3D11 renderer's Bezier terrain (PLATFORM.md plat/gfx step 5) tessellates the added patches.
+ * The PC renderer's subclass, cPCBezierMan (bezierman.h), keeps the patches' grids.
  */
 class cNullBezierMan : public cBezierMan {
 public:

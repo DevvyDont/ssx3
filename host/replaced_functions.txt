@@ -16,7 +16,8 @@ RCMP_AV_PLAYER__AV_PLAYER     plat/movie  destroys the decoder, audio, clock and
 SSX_VD_create                 plat/movie  the PS2 video driver (GS texture tiles; On Tour: SSX_VD_PSP_ONE_TEXTURE): null
 cPadDevice_construct          plat/input  cPS2PadDevice per port (libpad): cPCPadDevice per player (SDL3, keys, script)
 cGraphicsMan_construct        plat/gfx    cPS2GraphicsMan (GS / GIF / VIF / DMA, VU1, the kick thread): cNullGraphicsMan
-_Z20cBezierMan_constructv     plat/gfx    cPS2BezierMan (VIF caches, scratchpad, the PS2 defer manager): cNullBezierMan
+_Z20cBezierMan_constructv     plat/gfx    cPS2BezierMan (VIF caches, scratchpad, the PS2 defer manager): cPCBezierMan
+cChunkResolve_construct       plat/gfx    cPS2ChunkResolve: cPCChunkResolve runs it, then converts for the renderer
 _Z20cLensFxMan_constructv     plat/gfx    cPS2LensFxMan (sampleZBuffer reads GS depth over the GIF): cNullLensFxMan
 cPS2GraphicsMan_EnableFilter        plat/gfx  the display copy's state: kept in cNullGraphicsMan (GrMan's real class)
 cPS2GraphicsMan_DisableFilter       plat/gfx  the display copy's state: kept in cNullGraphicsMan

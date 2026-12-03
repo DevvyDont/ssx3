@@ -82,6 +82,9 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
         if (draw.mRecord >= 0) {
+            const sGfxRecord& rec = list.mRecords[draw.mRecord];
+            if (rec.mKind == kGfxRecordPatch && rec.mGrid && GfxTerrainEnabled())
+                drawPatch(list, draw, rec);
             if (GfxBoxesEnabled()) {
                 sGfxVertex wire[kGfxMaxWireVertices];
                 int n = GfxRecordWireframe(list, list.mRecords[draw.mRecord], wire);
@@ -90,6 +93,8 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
             }
             continue;
         }
+        if (!GfxImmediateEnabled())
+            continue;
         const sGfxVertex* v = list.mVertices + draw.mFirstVertex;
         for (int i = 0; i + 2 < draw.mNumVertices; i += 3)
             drawTriangle(draw.mState, v + i, v + i + 1, v + i + 2);
@@ -186,6 +191,101 @@ void cGfxSoftwareBackend::drawTriangle(const sGfxRenderState& st, const sGfxVert
         rasterize(st, s[0], s[i], s[i + 1]);
 }
 
+// ---- terrain ----------------------------------------------------------------------------------------------------
+
+/**
+ * A terrain patch (round S2): its grid through the record's view, every cell's two triangles (GfxPatchGridIndices)
+ * filled with the one-pass terrain colour. Opaque, ZTST GEQUAL, Z writes as rec.mZWrite, base CLAMP from flags
+ * 0x180000, the light page clamped, both bilinear (level 0), the draw's scissor; both windings.
+ */
+void cGfxSoftwareBackend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec)
+{
+    if (rec.mView < 0 || rec.mView >= list.mNumViews)
+        return;
+    const float(*m)[4] = list.mViews[rec.mView].mClip;
+    sGfxRenderState st;
+    memset(&st, 0, sizeof st);
+    st.mTexture = rec.mTextures[0];
+    st.mZTest = 1;
+    st.mZFunc = kGfxZGEqual;
+    st.mZWrite = (unsigned char)(rec.mZWrite != 0);
+    st.mClampU = (rec.mFlags & 0x80000) != 0;
+    st.mClampV = (rec.mFlags & 0x100000) != 0;
+    st.mBilinear = 1;
+    st.mPerspective = 1;
+    memcpy(st.mScissor, draw.mState.mScissor, sizeof st.mScissor);
+    sTerrainPass pass;
+    memset(&pass, 0, sizeof pass);
+    int base = rec.mTextures[0], light = rec.mTextures[1];
+    if (base >= 0 && base < kGfxMaxTextures && mTextures[base].mTexels)
+        pass.mBase = &mTextures[base];
+    if (light >= 0 && light < kGfxMaxTextures && mTextures[light].mTexels)
+        pass.mLight = &mTextures[light];
+    pass.mLightState = st;
+    pass.mLightState.mClampU = pass.mLightState.mClampV = 1;
+    sTerrainClipVertex cv[kGfxPatchVertices];
+    for (int i = 0; i < kGfxPatchVertices; i++) {
+        const sGfxTerrainVertex& v = rec.mGrid->mVertices[i];
+        float c[4];
+        for (int j = 0; j < 4; j++)
+            c[j] = v.mX * m[0][j] + v.mY * m[1][j] + v.mZ * m[2][j] + m[3][j];
+        cv[i].mX = c[0], cv[i].mY = c[1], cv[i].mZ = c[2], cv[i].mW = c[3];
+        cv[i].mU = v.mU, cv[i].mV = v.mV, cv[i].mLu = v.mLu, cv[i].mLv = v.mLv;
+    }
+    const unsigned short* idx = GfxPatchGridIndices();
+    for (int k = 0; k < kGfxPatchIndices; k += 3)
+        drawTerrainTriangle(st, pass, &cv[idx[k]], &cv[idx[k + 1]], &cv[idx[k + 2]]);
+}
+
+/** Clips a terrain triangle to the near side as drawTriangle does, projects it and rasterizes the pieces. */
+void cGfxSoftwareBackend::drawTerrainTriangle(const sGfxRenderState& st, const sTerrainPass& pass,
+                                              const sTerrainClipVertex* v0, const sTerrainClipVertex* v1,
+                                              const sTerrainClipVertex* v2)
+{
+    if (v0->mZ < 0.0f && v1->mZ < 0.0f && v2->mZ < 0.0f)
+        return;
+    if (v0->mZ > v0->mW && v1->mZ > v1->mW && v2->mZ > v2->mW)
+        return;                                 // beyond the far plane (as D3D11's depth clip)
+    sTerrainClipVertex in[8], out[8];
+    int n = 3;
+    in[0] = *v0, in[1] = *v1, in[2] = *v2;
+    for (int plane = 0; plane < 2; plane++) {
+        int m = 0;
+        for (int i = 0; i < n; i++) {
+            const sTerrainClipVertex& a = in[i];
+            const sTerrainClipVertex& b = in[(i + 1) % n];
+            float da = plane == 0 ? a.mZ : a.mW - 1e-5f;
+            float db = plane == 0 ? b.mZ : b.mW - 1e-5f;
+            if (da >= 0.0f)
+                out[m++] = a;
+            if ((da >= 0.0f) != (db >= 0.0f)) {
+                float t = da / (da - db);
+                const float* pa = &a.mX;
+                const float* pb = &b.mX;
+                float* po = &out[m].mX;
+                for (int e = 0; e < 8; e++)
+                    po[e] = pa[e] + (pb[e] - pa[e]) * t;
+                m++;
+            }
+        }
+        n = m;
+        if (n < 3)
+            return;
+        memcpy(in, out, sizeof(sTerrainClipVertex) * n);
+    }
+    sScreenVertex s[8];
+    for (int i = 0; i < n; i++) {
+        float q = 1.0f / in[i].mW;
+        s[i].mX = GsSnap((in[i].mX * q + 1.0f) * (kGfxScreenWidth * 0.5f));
+        s[i].mY = GsSnap((1.0f - in[i].mY * q) * (kGfxScreenHeight * 0.5f));
+        s[i].mZ = 1.0f - in[i].mZ * q;
+        s[i].mQ = q, s[i].mS = in[i].mU * q, s[i].mT = in[i].mV * q;
+        s[i].mR = in[i].mLu * q, s[i].mG = in[i].mLv * q, s[i].mB = s[i].mA = 0.0f;
+    }
+    for (int i = 1; i + 1 < n; i++)
+        rasterize(st, s[0], s[i], s[i + 1], &pass);
+}
+
 static float Edge(const float* a, const float* b, float px, float py)
 {
     return (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]);
@@ -203,9 +303,12 @@ static int CeilI(float f)
     return (float)i < f ? i + 1 : i;
 }
 
-/** Scan-converts one screen-space triangle: integer sample points, the top-left rule, attributes linear in screen. */
+/**
+ * Scan-converts one screen-space triangle: integer sample points, the top-left rule, attributes linear in screen.
+ * With @p terrain the pixel is the terrain's (S / T / Q: the base UV, R / G over Q: the lightmap UV, GfxTerrainShade).
+ */
 void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVertex& a, const sScreenVertex& b,
-                                    const sScreenVertex& c)
+                                    const sScreenVertex& c, const sTerrainPass* terrain)
 {
     float pa[2] = {a.mX, a.mY}, pb[2] = {b.mX, b.mY}, pc[2] = {c.mX, c.mY};
     float area = Edge(pa, pb, pc[0], pc[1]);
@@ -268,6 +371,21 @@ void cGfxSoftwareBackend::rasterize(const sGfxRenderState& st, const sScreenVert
             w0 *= inv, w1 *= inv, w2 *= inv;
             float z = w0 * v0->mZ + w1 * v1->mZ + w2 * v2->mZ;
             int col[4];
+            if (terrain) {
+                float q = w0 * v0->mQ + w1 * v1->mQ + w2 * v2->mQ;
+                float s = (w0 * v0->mS + w1 * v1->mS + w2 * v2->mS) / q;
+                float tt = (w0 * v0->mT + w1 * v1->mT + w2 * v2->mT) / q;
+                float lu = (w0 * v0->mR + w1 * v1->mR + w2 * v2->mR) / q;
+                float lv = (w0 * v0->mG + w1 * v1->mG + w2 * v2->mG) / q;
+                int base[4] = {0, 0, 0, 0x80}, lm[4] = {0, 0, 0, 0x80};
+                if (terrain->mBase)
+                    sample(*terrain->mBase, st, s, tt, base);
+                if (terrain->mLight)
+                    sample(*terrain->mLight, terrain->mLightState, lu, lv, lm);
+                GfxTerrainShade(base, lm, col);
+                shadePixel(st, x, y, z, col);
+                continue;
+            }
             col[0] = (int)(w0 * v0->mR + w1 * v1->mR + w2 * v2->mR);
             col[1] = (int)(w0 * v0->mG + w1 * v1->mG + w2 * v2->mG);
             col[2] = (int)(w0 * v0->mB + w1 * v1->mB + w2 * v2->mB);

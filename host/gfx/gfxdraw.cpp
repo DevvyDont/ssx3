@@ -112,9 +112,66 @@ int GfxBoxesEnabled()
     static int sBoxes = -1;
     if (sBoxes < 0) {
         const char* v = GfxGetEnv("SSX3_GFX_BOXES");
-        sBoxes = v && *v != '0';
+        if (!v || *v == '0')
+            sBoxes = 0;
+        else if (!strcmp(v, "models"))
+            sBoxes = kGfxBoxesModels;
+        else if (!strcmp(v, "patches"))
+            sBoxes = kGfxBoxesPatches;
+        else
+            sBoxes = kGfxBoxesModels | kGfxBoxesPatches;
     }
     return sBoxes;
+}
+
+int GfxTerrainEnabled()
+{
+    static int sTerrain = -1;
+    if (sTerrain < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_TERRAIN");
+        sTerrain = !v || *v != '0';
+    }
+    return sTerrain;
+}
+
+int GfxImmediateEnabled()
+{
+    static int sImmediate = -1;
+    if (sImmediate < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_2D");
+        sImmediate = !v || *v != '0';
+    }
+    return sImmediate;
+}
+
+const unsigned short* GfxPatchGridIndices()
+{
+    static unsigned short sIndices[kGfxPatchIndices];
+    static int sBuilt;
+    if (!sBuilt) {
+        const int n = kGfxPatchGrid;
+        int k = 0;
+        for (int r = 0; r + 1 < n; r++) {
+            for (int c = 0; c + 1 < n; c++) {
+                // chain 1's strip (r, c) (r + 1, c) (r, c + 1) (r + 1, c + 1): two triangles per cell
+                unsigned short a = (unsigned short)(r * n + c), b = (unsigned short)((r + 1) * n + c);
+                sIndices[k++] = a, sIndices[k++] = b, sIndices[k++] = (unsigned short)(a + 1);
+                sIndices[k++] = b, sIndices[k++] = (unsigned short)(b + 1), sIndices[k++] = (unsigned short)(a + 1);
+            }
+        }
+        sBuilt = 1;
+    }
+    return sIndices;
+}
+
+void GfxTerrainShade(const int base[4], const int lm[4], int out[4])
+{
+    for (int k = 0; k < 3; k++) {
+        int d = base[k] - lm[k];                        // a negative difference ends at 0 (COLCLAMP)
+        int v = d > 0 ? (d * lm[3]) >> 7 : 0;
+        out[k] = v > 255 ? 255 : v;
+    }
+    out[3] = lm[3];
 }
 
 /** World point (@p x, @p y, @p z) through view @p m into a line vertex of colour @p rgb. */
@@ -148,6 +205,8 @@ static void PatchPoint(const sGfxRecord& rec, float s, float t, float* p)
 int GfxRecordWireframe(const sGfxDrawList& list, const sGfxRecord& rec, sGfxVertex* out)
 {
     if (rec.mView < 0 || rec.mView >= list.mNumViews)
+        return 0;
+    if (!(GfxBoxesEnabled() & (rec.mKind == kGfxRecordModel ? kGfxBoxesModels : kGfxBoxesPatches)))
         return 0;
     const float(*m)[4] = list.mViews[rec.mView].mClip;
     int n = 0;

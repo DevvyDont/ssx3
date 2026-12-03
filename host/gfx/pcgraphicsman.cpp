@@ -11,6 +11,7 @@
 
 #include "pcgraphicsman.h"
 #include "nullfactories.h"
+#include "bezierman.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -823,9 +824,11 @@ void cPCGraphicsMan::PatchHook(void* ctx, const tPatchRecord* patch, const unsig
 
 /**
  * A patch the patch manager queued (@p list 0-3) becomes a record: its box, coefficient vectors, edge sizes,
- * corner and lightmap UVs and textures (what S2's cD3D11BezierMan needs to build and draw its grid), sorted as the
- * PS2's DrawPatches defers it (chain 1 for a uniform patch, chain 2 for a mixed one; the base image and light page
- * as the textures; the layer the game set, 2). A dropped patch (@p list -1) is counted.
+ * corner and lightmap UVs, textures and its grid (cPCBezierMan), sorted as the PS2's DrawPatches draws it: chain 1
+ * for a uniform patch, chain 2 for a mixed one; the base image and light page as the textures; the state DrawPatches
+ * pushes over the game's (layer 2, opaque, ZTST GEQUAL, AREF 0x14, the lightmap blend 8, CLAMP_2 both) with the base
+ * CLAMP from flags 0x180000 (emitUniformPatch). ZMSK stays the game's (TERRAIN.md §10): the record's mZWrite. A
+ * dropped patch (@p list -1) is counted.
  */
 void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list)
 {
@@ -838,6 +841,27 @@ void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* 
     mStats.mPatchCrossing += clip != 0;
     unsigned int words[5];
     sortWords(list == 3 ? 2u : 1u, words);
+    // Render_B370 (cPS2BezierMan::DrawPatches) on the pushed state, then emitUniformPatch's clamp bits
+    words[0] = (words[0] & ~0x3Cu) | 0x30u;
+    switch (patch->m_iFlags & 0x180000) {
+    case 0x80000:
+        words[0] |= 8;
+        break;
+    case 0x100000:
+        words[0] |= 4;
+        break;
+    case 0x180000:
+        words[0] |= 0xC;
+        break;
+    }
+    words[1] &= ~3u;
+    words[1] = (words[1] & 0xFE7FFFFFu) | 0x800000u;
+    words[1] &= 0xFFCFFFFFu;
+    words[1] = (words[1] & 0xFFF00FFFu) | 0x14000u;
+    words[1] = (words[1] & ~0x7Cu) | 4u;
+    words[1] = (words[1] & ~0xF80u) | 0x400u;
+    words[2] = (words[2] & ~0x3E0u) | 0x40u;
+    words[2] &= 0xE00003FFu;
     words[4] = (unsigned int)(unsigned short)patch->m_sTextures[0] | (unsigned int)patch->m_sTextures[1] << 16;
     sGfxRecord* r = addRecord(words);
     if (!r)
@@ -867,6 +891,8 @@ void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* 
     for (int i = 0; i < 4; i++)
         r->mMapScale[i] = patch->m_fMapScale[i];
     r->mQueue = list;
+    r->mGrid = cPCBezierMan::Active() ? cPCBezierMan::Active()->Grid(patch) : 0;
+    r->mZWrite = ((words[1] >> 22) & 1) == 0;
 }
 
 /** SSX3_GFX_STATS: every mStatsEvery 3D frames, the mean RenderModel / AddPatch counts per frame. */
@@ -894,6 +920,13 @@ void cPCGraphicsMan::endFrameStats()
     HostLog("gfx", "3D frame %d: ClipBoundBox (every caller) %.1f inside, %.1f outside, %.1f crossing; GetOutCode %.1f,"
             " %.1f off screen", mFrameCount, t.mClip[0] * f, t.mClip[1] * f, t.mClip[2] * f, t.mOutCodeCalls * f,
             t.mOutCodeOff * f);
+    if (cPCBezierMan::Active()) {
+        const cPCBezierMan::sCacheStats& c = cPCBezierMan::Active()->CacheStats();
+        HostLog("gfx", "3D frame %d: patch grids %d cached (peak %d): %d built at resolve, %d at AddPatch (%d stale),"
+                " %d freed, %d unresolved without one; welded %d boundary vertices (max %.3f cm), %d shared points",
+                mFrameCount, c.mLive, c.mPeak, c.mBuilt, c.mLate, c.mStale, c.mFreed, c.mUnknown, c.mWelded,
+                (double)c.mWeldMax, c.mWeldPoints);
+    }
     memset(&mStats, 0, sizeof mStats);
 }
 
@@ -953,8 +986,9 @@ void cPCGraphicsMan::writeFrameFile() const
             fprintf(f, " pos %.9g %.9g %.9g opacity %g\n", r.mWorld[3][0], r.mWorld[3][1], r.mWorld[3][2],
                     r.mOpacity);
         else
-            fprintf(f, " lods %d %d %d %d tex %d %d %d\n", r.mEdgeLods[0], r.mEdgeLods[1], r.mEdgeLods[2],
-                    r.mEdgeLods[3], r.mTextures[0], r.mTextures[1], r.mTextures[2]);
+            fprintf(f, " lods %d %d %d %d tex %d %d %d state %08x %08x %08x grid %d\n", r.mEdgeLods[0],
+                    r.mEdgeLods[1], r.mEdgeLods[2], r.mEdgeLods[3], r.mTextures[0], r.mTextures[1], r.mTextures[2],
+                    d.mSortState[0], d.mSortState[1], d.mSortState[2], r.mGrid != 0);
     }
     fclose(f);
 }
@@ -1013,6 +1047,8 @@ void cPCGraphicsMan::DrawFrame()
     mBackend->BeginFrame(mList);
     mBackend->Draw(mList);
     mBackend->EndFrame(mList);
+    if (cPCBezierMan::Active())
+        cPCBezierMan::Active()->EndFrame();     // the grids unresolved during the frame: no record points at them now
     GfxDrawListReset(&mList);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;

@@ -45,8 +45,14 @@ static const char kShaderSource[] =
     "{\n"
     "    float4 gScale;    // the display copy's RGB multiplier / 128\n"
     "};\n"
+    "cbuffer cTerrain : register(b2)\n"
+    "{\n"
+    "    row_major float4x4 gClip;   // world -> the list's clip space (sGfxView)\n"
+    "};\n"
     "Texture2D gTexture : register(t0);\n"
+    "Texture2D gLightPage : register(t1);\n"
     "SamplerState gSampler : register(s0);\n"
+    "SamplerState gLightSampler : register(s1);\n"
     "\n"
     "struct sDrawIn { float4 mPos : POSITION; float2 mUv : TEXCOORD0; float4 mColour : COLOR0; };\n"
     "struct sDrawOut {\n"
@@ -56,17 +62,26 @@ static const char kShaderSource[] =
     "    noperspective float4 mColour : COLOR0;\n"
     "};\n"
     "\n"
+    "// as the software back end: the GS's 1/16-pixel vertex grid (XYZ2 is 12.4 fixed point); and the GS\n"
+    "// samples pixel (i, j) at (i, j), D3D at (i + 0.5, j + 0.5): the picture moves half a pixel. Depth is\n"
+    "// reversed: 1 - z / w, the GS's Z sense (1 near, 0 far), so the GS's GEQUAL is GREATER_EQUAL (and float\n"
+    "// depth keeps its precision far out)\n"
+    "float4 GsPosition(float4 p)\n"
+    "{\n"
+    "    float4 o = p;\n"
+    "    if (p.w > 0.0) {\n"
+    "        float2 s = float2(p.x / p.w + 1.0, 1.0 - p.y / p.w) * float2(320.0, 224.0);\n"
+    "        s = floor(s * 16.0 + 0.5) / 16.0 + 0.5;\n"
+    "        o.xy = float2(s.x / 320.0 - 1.0, 1.0 - s.y / 224.0) * p.w;\n"
+    "    }\n"
+    "    o.z = p.w - p.z;\n"
+    "    return o;\n"
+    "}\n"
+    "\n"
     "sDrawOut DrawVs(sDrawIn v)\n"
     "{\n"
     "    sDrawOut o;\n"
-    "    // as the software back end: the GS's 1/16-pixel vertex grid (XYZ2 is 12.4 fixed point); and the GS samples\n"
-    "    // pixel (i, j) at (i, j), D3D at (i + 0.5, j + 0.5): the picture moves half a pixel\n"
-    "    o.mPos = v.mPos;\n"
-    "    if (v.mPos.w > 0.0) {\n"
-    "        float2 s = float2(v.mPos.x / v.mPos.w + 1.0, 1.0 - v.mPos.y / v.mPos.w) * float2(320.0, 224.0);\n"
-    "        s = floor(s * 16.0 + 0.5) / 16.0 + 0.5;\n"
-    "        o.mPos.xy = float2(s.x / 320.0 - 1.0, 1.0 - s.y / 224.0) * v.mPos.w;\n"
-    "    }\n"
+    "    o.mPos = GsPosition(v.mPos);\n"
     "    o.mUvPersp = v.mUv;\n"
     "    o.mUvAffine = v.mUv;\n"
     "    o.mColour = round(v.mColour * 255.0);\n"
@@ -113,6 +128,29 @@ static const char kShaderSource[] =
     "    if (k != 0 && f > 0.0)\n"
     "        rgb = saturate(rgb - gBlend.y * (0.499 / 255.0) / f);\n"
     "    return float4(rgb, c.a / 128.0);\n"
+    "}\n"
+    "\n"
+    "// the terrain (round S2, RENDERER3D.md §3.2): a patch grid in one pass, the PS2's base pass then its\n"
+    "// lightmap pass (ALPHA_2 mode 8 on the base pass's colour: Cv = ((Cd - Cs) * As >> 7), COLCLAMP), as\n"
+    "// GfxTerrainShade\n"
+    "struct sTerrainIn { float3 mPos : POSITION; float2 mUv : TEXCOORD0; float2 mLightUv : TEXCOORD1; };\n"
+    "struct sTerrainOut { float4 mPos : SV_Position; float2 mUv : TEXCOORD0; float2 mLightUv : TEXCOORD1; };\n"
+    "\n"
+    "sTerrainOut TerrainVs(sTerrainIn v)\n"
+    "{\n"
+    "    sTerrainOut o;\n"
+    "    o.mPos = GsPosition(mul(float4(v.mPos, 1.0), gClip));\n"
+    "    o.mUv = v.mUv;\n"
+    "    o.mLightUv = v.mLightUv;\n"
+    "    return o;\n"
+    "}\n"
+    "\n"
+    "float4 TerrainPs(sTerrainOut i) : SV_Target\n"
+    "{\n"
+    "    float4 base = floor(gTexture.SampleLevel(gSampler, i.mUv, 0) * 255.0 + 0.5);\n"
+    "    float4 lm = floor(gLightPage.SampleLevel(gLightSampler, i.mLightUv, 0) * 255.0 + 0.5);\n"
+    "    float3 c = min(floor(max(base.rgb - lm.rgb, 0.0) * lm.a / 128.0), 255.0);\n"
+    "    return float4(c / 255.0, lm.a / 128.0);\n"
     "}\n"
     "\n"
     "struct sPresentOut { float4 mPos : SV_Position; float2 mUv : TEXCOORD0; };\n"
@@ -169,6 +207,8 @@ private:
         kSwapBuffers = 2,
         kStatsFrames = 600
     };
+    /** What the input assembler and shaders are set up for. */
+    enum { kBoundNone = -1, kBoundTriangles = 0, kBoundLines = 1, kBoundTerrain = 2 };
     /** cDraw in the shader. */
     struct sDrawConstants {
         float mTfx[4];
@@ -186,8 +226,11 @@ private:
     void resizeSwapChain(int width, int height);
     ID3D11BlendState* blendState(const sGfxRenderState& st, unsigned int writeMask);
     void drawRun(const sGfxDraw& draw, int first, int count);
-    int growBuffer(ID3D11Buffer** buffer, int* capacity, int need, const char* what);
+    int growBuffer(ID3D11Buffer** buffer, int* capacity, int need, int stride, const char* what);
     void buildWireframes(const sGfxDrawList& list);
+    void buildTerrain(const sGfxDrawList& list);
+    void bindKind(int kind);
+    void drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int first);
     void finalPass(ID3D11RenderTargetView* target, int x, int y, int width, int height, int point,
                    const sGfxDrawList& list);
     void dumpFrame(const sGfxDrawList& list);
@@ -204,7 +247,7 @@ private:
     ID3D11Texture2D* mFrame;                    ///< the GS frame buffer: 640 x 448 RGBA16 (alpha = A / 128)
     ID3D11RenderTargetView* mFrameView;
     ID3D11ShaderResourceView* mFrameTexture;
-    ID3D11DepthStencilView* mDepthView;         ///< D32: z / w (the GS's 1 - Z), cleared to 1 (far)
+    ID3D11DepthStencilView* mDepthView;         ///< D32: 1 - z / w (the GS's Z sense, reversed), cleared to 0 (far)
     ID3D11Texture2D* mDump;                     ///< 640 x 448 after the display multiplier, for SSX3_FRAME_DIR
     ID3D11RenderTargetView* mDumpView;
     ID3D11Texture2D* mDumpStaging;
@@ -216,6 +259,22 @@ private:
     ID3D11InputLayout* mLayout;
     ID3D11VertexShader* mPresentVs;
     ID3D11PixelShader* mPresentPs;
+    ID3D11VertexShader* mTerrainVs;
+    ID3D11PixelShader* mTerrainPs;
+    ID3D11InputLayout* mTerrainLayout;
+    ID3D11Buffer* mTerrainBuffer;               ///< this frame's patch grids (sGfxTerrainVertex), one after another
+    int mTerrainCapacity;
+    sGfxTerrainVertex* mTerrainVerts;           ///< the same, CPU side
+    int mNumTerrainVerts, mMaxTerrainVerts;
+    int* mTerrainFirst;                         ///< per draw: its patch grid's first vertex, or -1
+    int mMaxTerrainDraws;
+    ID3D11Buffer* mPatchIndices;                ///< GfxPatchGridIndices (immutable)
+    ID3D11Buffer* mTerrainConstants;            ///< cTerrain: the view
+    int mTerrainView;                           ///< the view index cTerrain holds this frame, or -1
+    int mBound;                                 ///< the pipeline bound: kBound*
+    ID3D11ShaderResourceView* mNeutralLight;    ///< a missing light page: (0, 0, 0, 0x80), the base unchanged
+    double mDrawMs, mDrawMax;                   ///< Draw's CPU time (SSX3_GFX_STATS)
+    int mPatchDraws;                            ///< patches filled since the last stats line
     ID3D11Buffer* mVertexBuffer;
     int mVertexCapacity;
     ID3D11Buffer* mLineBuffer;                  ///< the 3D records' wireframes (SSX3_GFX_BOXES): a line list
@@ -270,6 +329,22 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mLayout = 0;
     mPresentVs = 0;
     mPresentPs = 0;
+    mTerrainVs = 0;
+    mTerrainPs = 0;
+    mTerrainLayout = 0;
+    mTerrainBuffer = 0;
+    mTerrainCapacity = 0;
+    mTerrainVerts = 0;
+    mNumTerrainVerts = mMaxTerrainVerts = 0;
+    mTerrainFirst = 0;
+    mMaxTerrainDraws = 0;
+    mPatchIndices = 0;
+    mTerrainConstants = 0;
+    mTerrainView = -1;
+    mBound = kBoundNone;
+    mNeutralLight = 0;
+    mDrawMs = mDrawMax = 0.0;
+    mPatchDraws = 0;
     mVertexBuffer = 0;
     mVertexCapacity = 0;
     mLineBuffer = 0;
@@ -318,6 +393,15 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     for (int i = 0; i < 8; i++)
         Release(mSamplers[i]);
     Release(mBlank);
+    Release(mNeutralLight);
+    Release(mTerrainConstants);
+    Release(mPatchIndices);
+    Release(mTerrainBuffer);
+    free(mTerrainVerts);
+    free(mTerrainFirst);
+    Release(mTerrainLayout);
+    Release(mTerrainPs);
+    Release(mTerrainVs);
     Release(mRaster);
     Release(mPresentConstants);
     Release(mDrawConstants);
@@ -482,8 +566,11 @@ int cGfxD3D11Backend::createShaders()
     ID3DBlob* ps = 0;
     ID3DBlob* pvs = 0;
     ID3DBlob* pps = 0;
+    ID3DBlob* tvs = 0;
+    ID3DBlob* tps = 0;
     int ok = compileShader("DrawVs", "vs_4_0", &vs) && compileShader("DrawPs", "ps_4_0", &ps)
-             && compileShader("PresentVs", "vs_4_0", &pvs) && compileShader("PresentPs", "ps_4_0", &pps);
+             && compileShader("PresentVs", "vs_4_0", &pvs) && compileShader("PresentPs", "ps_4_0", &pps)
+             && compileShader("TerrainVs", "vs_4_0", &tvs) && compileShader("TerrainPs", "ps_4_0", &tps);
     HRESULT hr = S_OK;
     if (ok) {
         static const D3D11_INPUT_ELEMENT_DESC kLayout[] = {
@@ -500,6 +587,18 @@ int cGfxD3D11Backend::createShaders()
             hr = mDevice->CreateVertexShader(pvs->GetBufferPointer(), pvs->GetBufferSize(), 0, &mPresentVs);
         if (SUCCEEDED(hr))
             hr = mDevice->CreatePixelShader(pps->GetBufferPointer(), pps->GetBufferSize(), 0, &mPresentPs);
+        static const D3D11_INPUT_ELEMENT_DESC kTerrainLayout[] = {
+            {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
+            {"TEXCOORD", 1, DXGI_FORMAT_R32G32_FLOAT, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        };
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateVertexShader(tvs->GetBufferPointer(), tvs->GetBufferSize(), 0, &mTerrainVs);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreatePixelShader(tps->GetBufferPointer(), tps->GetBufferSize(), 0, &mTerrainPs);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateInputLayout(kTerrainLayout, 3, tvs->GetBufferPointer(), tvs->GetBufferSize(),
+                                            &mTerrainLayout);
         if (FAILED(hr))
             ok = fail("creating the shaders", hr);
     }
@@ -507,6 +606,8 @@ int cGfxD3D11Backend::createShaders()
     Release(ps);
     Release(pvs);
     Release(pps);
+    Release(tvs);
+    Release(tps);
     return ok;
 }
 
@@ -535,9 +636,9 @@ int cGfxD3D11Backend::createStates()
         if (FAILED(hr))
             return fail("CreateSamplerState", hr);
     }
-    // GS ZTST on 1 - z / w: NEVER, ALWAYS, GEQUAL, GREATER -> on z / w: NEVER, ALWAYS, LESS_EQUAL, LESS
+    // GS ZTST NEVER, ALWAYS, GEQUAL, GREATER on the depth GsPosition writes, 1 - z / w (the GS's sense: reversed Z)
     static const D3D11_COMPARISON_FUNC kZFunc[4] = {D3D11_COMPARISON_NEVER, D3D11_COMPARISON_ALWAYS,
-                                                    D3D11_COMPARISON_LESS_EQUAL, D3D11_COMPARISON_LESS};
+                                                    D3D11_COMPARISON_GREATER_EQUAL, D3D11_COMPARISON_GREATER};
     for (int f = 0; f < 4; f++) {
         for (int w = 0; w < 2; w++) {
             D3D11_DEPTH_STENCIL_DESC dd;
@@ -561,8 +662,21 @@ int cGfxD3D11Backend::createStates()
         bd.ByteWidth = 16;
         hr = mDevice->CreateBuffer(&bd, 0, &mPresentConstants);
     }
+    if (SUCCEEDED(hr)) {
+        bd.ByteWidth = 64;
+        hr = mDevice->CreateBuffer(&bd, 0, &mTerrainConstants);
+    }
     if (FAILED(hr))
         return fail("the constant buffers", hr);
+    D3D11_BUFFER_DESC ib;
+    memset(&ib, 0, sizeof ib);
+    ib.ByteWidth = kGfxPatchIndices * sizeof(unsigned short);
+    ib.Usage = D3D11_USAGE_IMMUTABLE;
+    ib.BindFlags = D3D11_BIND_INDEX_BUFFER;
+    D3D11_SUBRESOURCE_DATA indices = {GfxPatchGridIndices(), 0, 0};
+    hr = mDevice->CreateBuffer(&ib, &indices, &mPatchIndices);
+    if (FAILED(hr))
+        return fail("the patch index buffer", hr);
     static const unsigned int kZero = 0;
     D3D11_TEXTURE2D_DESC td;
     memset(&td, 0, sizeof td);
@@ -578,8 +692,16 @@ int cGfxD3D11Backend::createStates()
     if (SUCCEEDED(hr))
         hr = mDevice->CreateShaderResourceView(blank, 0, &mBlank);
     Release(blank);
+    static const unsigned char kNeutral[4] = {0, 0, 0, 0x80};
+    D3D11_SUBRESOURCE_DATA neutral = {kNeutral, 4, 0};
+    ID3D11Texture2D* light = 0;
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateTexture2D(&td, &neutral, &light);
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateShaderResourceView(light, 0, &mNeutralLight);
+    Release(light);
     if (FAILED(hr))
-        return fail("the blank texture", hr);
+        return fail("the blank textures", hr);
     return 1;
 }
 
@@ -682,7 +804,7 @@ void cGfxD3D11Backend::DestroyTexture(int id)
 
 // ---- the frame --------------------------------------------------------------------------------------------------
 
-/** Cleared like flipDisplayBuffers' clear strips: the clear colour with alpha 0x80 (1.0 here), Z far. */
+/** Cleared like flipDisplayBuffers' clear strips: the clear colour with alpha 0x80 (1.0 here), Z far (0). */
 void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
 {
     float clear[4];
@@ -690,7 +812,7 @@ void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
         clear[i] = list.mClear[i] / 255.0f;
     clear[3] = list.mClear[3] >= 0x80 ? 1.0f : list.mClear[3] / 128.0f;
     mContext->ClearRenderTargetView(mFrameView, clear);
-    mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_DEPTH, 1.0f, 0);
+    mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_DEPTH, 0.0f, 0);
 }
 
 /**
@@ -856,8 +978,8 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count)
     }
 }
 
-/** Makes @p *buffer a dynamic vertex buffer of at least @p need vertices. @return 0 on failure */
-int cGfxD3D11Backend::growBuffer(ID3D11Buffer** buffer, int* capacity, int need, const char* what)
+/** Makes @p *buffer a dynamic vertex buffer of at least @p need vertices of @p stride bytes. @return 0 on failure */
+int cGfxD3D11Backend::growBuffer(ID3D11Buffer** buffer, int* capacity, int need, int stride, const char* what)
 {
     if (need <= *capacity && *buffer)
         return 1;
@@ -868,7 +990,7 @@ int cGfxD3D11Backend::growBuffer(ID3D11Buffer** buffer, int* capacity, int need,
     *capacity = 0;
     D3D11_BUFFER_DESC bd;
     memset(&bd, 0, sizeof bd);
-    bd.ByteWidth = (UINT)(n * sizeof(sGfxVertex));
+    bd.ByteWidth = (UINT)(n * stride);
     bd.Usage = D3D11_USAGE_DYNAMIC;
     bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
     bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
@@ -915,7 +1037,8 @@ void cGfxD3D11Backend::buildWireframes(const sGfxDrawList& list)
         mLineCount[d] = GfxRecordWireframe(list, list.mRecords[draw.mRecord], mLines + mNumLines);
         mNumLines += mLineCount[d];
     }
-    if (!mNumLines || !growBuffer(&mLineBuffer, &mLineCapacity, mNumLines, "the wireframe buffer")) {
+    if (!mNumLines
+        || !growBuffer(&mLineBuffer, &mLineCapacity, mNumLines, (int)sizeof(sGfxVertex), "the wireframe buffer")) {
         mNumLines = 0;
         return;
     }
@@ -928,12 +1051,137 @@ void cGfxD3D11Backend::buildWireframes(const sGfxDrawList& list)
     mContext->Unmap(mLineBuffer, 0);
 }
 
+/**
+ * The frame's patch grids (records with a grid, GfxTerrainEnabled) one after another into mTerrainVerts, each draw's
+ * first vertex in mTerrainFirst (-1: none), then into mTerrainBuffer.
+ */
+void cGfxD3D11Backend::buildTerrain(const sGfxDrawList& list)
+{
+    mNumTerrainVerts = 0;
+    if (list.mNumDraws > mMaxTerrainDraws) {
+        int n = list.mNumDraws * 2;
+        int* first = (int*)realloc(mTerrainFirst, sizeof(int) * n);
+        if (!first)
+            return;
+        mTerrainFirst = first;
+        mMaxTerrainDraws = n;
+    }
+    int terrain = GfxTerrainEnabled();
+    for (int d = 0; d < list.mNumDraws; d++) {
+        const sGfxDraw& draw = list.mDraws[d];
+        mTerrainFirst[d] = -1;
+        if (draw.mRecord < 0 || !terrain)
+            continue;
+        const sGfxRecord& rec = list.mRecords[draw.mRecord];
+        if (rec.mKind != kGfxRecordPatch || !rec.mGrid)
+            continue;
+        if (mNumTerrainVerts + kGfxPatchVertices > mMaxTerrainVerts) {
+            int n = mMaxTerrainVerts ? mMaxTerrainVerts * 2 : 64 * 1024;
+            sGfxTerrainVertex* v = (sGfxTerrainVertex*)realloc(mTerrainVerts, sizeof(sGfxTerrainVertex) * n);
+            if (!v)
+                break;
+            mTerrainVerts = v;
+            mMaxTerrainVerts = n;
+        }
+        mTerrainFirst[d] = mNumTerrainVerts;
+        memcpy(mTerrainVerts + mNumTerrainVerts, rec.mGrid->mVertices, sizeof rec.mGrid->mVertices);
+        mNumTerrainVerts += kGfxPatchVertices;
+    }
+    if (!mNumTerrainVerts)
+        return;
+    if (!growBuffer(&mTerrainBuffer, &mTerrainCapacity, mNumTerrainVerts, (int)sizeof(sGfxTerrainVertex),
+                    "the terrain buffer")) {
+        mNumTerrainVerts = 0;
+        return;
+    }
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mTerrainBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+        mNumTerrainVerts = 0;
+        return;
+    }
+    memcpy(m.pData, mTerrainVerts, (size_t)mNumTerrainVerts * sizeof(sGfxTerrainVertex));
+    mContext->Unmap(mTerrainBuffer, 0);
+}
+
+/** Sets the input assembler and shaders up for @p kind (kBound*), unless they already are. */
+void cGfxD3D11Backend::bindKind(int kind)
+{
+    if (kind == mBound)
+        return;
+    mBound = kind;
+    UINT offset = 0;
+    if (kind == kBoundTerrain) {
+        UINT stride = sizeof(sGfxTerrainVertex);
+        mContext->IASetInputLayout(mTerrainLayout);
+        mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        mContext->IASetVertexBuffers(0, 1, &mTerrainBuffer, &stride, &offset);
+        mContext->IASetIndexBuffer(mPatchIndices, DXGI_FORMAT_R16_UINT, 0);
+        mContext->VSSetShader(mTerrainVs, 0, 0);
+        mContext->VSSetConstantBuffers(2, 1, &mTerrainConstants);
+        mContext->PSSetShader(mTerrainPs, 0, 0);
+        return;
+    }
+    UINT stride = sizeof(sGfxVertex);
+    mContext->IASetInputLayout(mLayout);
+    mContext->IASetPrimitiveTopology(kind == kBoundLines ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST
+                                                         : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    mContext->IASetVertexBuffers(0, 1, kind == kBoundLines ? &mLineBuffer : &mVertexBuffer, &stride, &offset);
+    mContext->VSSetShader(mDrawVs, 0, 0);
+    mContext->PSSetShader(mDrawPs, 0, 0);
+}
+
+/**
+ * Patch record @p rec's grid (at @p first in mTerrainBuffer) through TerrainVs / TerrainPs: the record's view, the base
+ * image (CLAMP from flags 0x180000) and the light page (clamped), both bilinear; opaque, GEQUAL, Z writes as
+ * rec.mZWrite, the draw's scissor, both windings (as the software back end's drawPatch).
+ */
+void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw, const sGfxRecord& rec, int first)
+{
+    const sGfxRenderState& st = draw.mState;
+    int x0 = st.mScissor[0] < 0 ? 0 : st.mScissor[0];
+    int y0 = st.mScissor[1] < 0 ? 0 : st.mScissor[1];
+    int x1 = st.mScissor[2] >= kGfxScreenWidth ? kGfxScreenWidth - 1 : st.mScissor[2];
+    int y1 = st.mScissor[3] >= kGfxScreenHeight ? kGfxScreenHeight - 1 : st.mScissor[3];
+    if (x1 < x0 || y1 < y0 || rec.mView < 0 || rec.mView >= list.mNumViews)
+        return;
+    bindKind(kBoundTerrain);
+    if (rec.mView != mTerrainView) {
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (FAILED(mContext->Map(mTerrainConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+            return;
+        memcpy(m.pData, list.mViews[rec.mView].mClip, 64);
+        mContext->Unmap(mTerrainConstants, 0);
+        mTerrainView = rec.mView;
+    }
+    D3D11_RECT scissor = {x0, y0, x1 + 1, y1 + 1};
+    mContext->RSSetScissorRects(1, &scissor);
+    int base = rec.mTextures[0], light = rec.mTextures[1];
+    ID3D11ShaderResourceView* tex[2] = {mBlank, mNeutralLight};
+    if (base >= 0 && base < kGfxMaxTextures && mTextures[base])
+        tex[0] = mTextures[base];
+    if (light >= 0 && light < kGfxMaxTextures && mTextures[light])
+        tex[1] = mTextures[light];
+    mContext->PSSetShaderResources(0, 2, tex);
+    ID3D11SamplerState* samplers[2] = {
+        mSamplers[((rec.mFlags & 0x80000) ? 1 : 0) | ((rec.mFlags & 0x100000) ? 2 : 0) | 4], mSamplers[1 | 2 | 4]};
+    mContext->PSSetSamplers(0, 2, samplers);
+    sGfxRenderState opaque;
+    memset(&opaque, 0, sizeof opaque);
+    float factor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+    mContext->OMSetBlendState(blendState(opaque, D3D11_COLOR_WRITE_ENABLE_ALL), factor, 0xFFFFFFFFu);
+    mContext->OMSetDepthStencilState(mDepthStates[kGfxZGEqual][rec.mZWrite != 0], 0);
+    mContext->DrawIndexed(kGfxPatchIndices, 0, first);
+    mPatchDraws++;
+}
+
 void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
 {
     if (list.mNumDraws <= 0)
         return;
+    double start = mStats ? NowMs() : 0.0;
     if (list.mNumVertices > 0) {
-        if (!growBuffer(&mVertexBuffer, &mVertexCapacity, list.mNumVertices, "the vertex buffer"))
+        if (!growBuffer(&mVertexBuffer, &mVertexCapacity, list.mNumVertices, (int)sizeof(sGfxVertex),
+                        "the vertex buffer"))
             return;
         D3D11_MAPPED_SUBRESOURCE m;
         if (FAILED(mContext->Map(mVertexBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
@@ -942,33 +1190,37 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         mContext->Unmap(mVertexBuffer, 0);
     }
     buildWireframes(list);
+    buildTerrain(list);
 
-    UINT stride = sizeof(sGfxVertex), offset = 0;
     D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)kGfxScreenWidth, (float)kGfxScreenHeight, 0.0f, 1.0f};
-    mContext->IASetInputLayout(mLayout);
-    mContext->VSSetShader(mDrawVs, 0, 0);
-    mContext->PSSetShader(mDrawPs, 0, 0);
     mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
     mContext->RSSetState(mRaster);
     mContext->RSSetViewports(1, &vp);
     mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
-    int lines = -1;                                 // the bound kind: 0 triangles, 1 wireframe lines
+    mBound = kBoundNone;
+    mTerrainView = -1;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
-        int isLine = draw.mRecord >= 0;
-        if (isLine && !mNumLines)
+        if (draw.mRecord >= 0) {
+            if (mNumTerrainVerts && mTerrainFirst[d] >= 0)
+                drawPatch(list, draw, list.mRecords[draw.mRecord], mTerrainFirst[d]);
+            if (mNumLines && mLineCount[d] > 0) {
+                bindKind(kBoundLines);
+                drawRun(draw, mLineFirst[d], mLineCount[d]);
+            }
             continue;
-        int first = isLine ? mLineFirst[d] : draw.mFirstVertex;
-        int count = isLine ? mLineCount[d] : draw.mNumVertices - draw.mNumVertices % 3;
-        if (count <= 0)
-            continue;
-        if (isLine != lines) {
-            lines = isLine;
-            mContext->IASetPrimitiveTopology(isLine ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST
-                                                    : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            mContext->IASetVertexBuffers(0, 1, isLine ? &mLineBuffer : &mVertexBuffer, &stride, &offset);
         }
-        drawRun(draw, first, count);
+        int count = draw.mNumVertices - draw.mNumVertices % 3;
+        if (count <= 0 || !GfxImmediateEnabled())
+            continue;
+        bindKind(kBoundTriangles);
+        drawRun(draw, draw.mFirstVertex, count);
+    }
+    if (mStats) {
+        double ms = NowMs() - start;
+        mDrawMs += ms;
+        if (ms > mDrawMax)
+            mDrawMax = ms;
     }
 }
 
@@ -1108,11 +1360,15 @@ void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
     if (mStatsFrames == 0)
         mStatsStart = now;
     if (++mStatsFrames > kStatsFrames) {
-        HostLog("gfx", "D3D11: frame %d: %.2f frames/s, Present %.2f ms mean, %.2f ms max", list.mFrame,
-                (mStatsFrames - 1) * 1000.0 / (now - mStatsStart), mPresentMs / (mStatsFrames - 1), mPresentMax);
+        int n = mStatsFrames - 1;
+        HostLog("gfx", "D3D11: frame %d: %.2f frames/s, Present %.2f ms mean, %.2f ms max; Draw (CPU) %.2f ms mean,"
+                " %.2f ms max; %.1f patches filled per frame", list.mFrame, n * 1000.0 / (now - mStatsStart),
+                mPresentMs / n, mPresentMax, mDrawMs / n, mDrawMax, (double)mPatchDraws / n);
         mStatsFrames = 1;
         mStatsStart = now;
         mPresentMs = mPresentMax = 0.0;
+        mDrawMs = mDrawMax = 0.0;
+        mPatchDraws = 0;
     }
 }
 

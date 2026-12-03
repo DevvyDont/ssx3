@@ -8,7 +8,10 @@
 // (cPS2ExecutionMan::wait), so on a 60 Hz display Present seldom waits. The GS semantics follow the software back end
 // (swbackend.cpp):
 //   - vertices: on the GS's 1/16-pixel grid and shifted by half a pixel (the GS samples pixel (i, j) at (i, j), D3D
-//     at the centre); depth z / w with the GS's tests mirrored (GEQUAL on 1 - z / w is LESS_EQUAL on z / w);
+//     at the centre); depth is 1 - z / w, the GS's own sense (1 near, 0 far: reversed Z in D32_FLOAT, cleared to 0),
+//     so the GS's tests map directly (GEQUAL is GREATER_EQUAL);
+//   - terrain patches (round S2): their grids in one dynamic buffer per frame, one DrawIndexed each through
+//     TerrainVs / TerrainPs (base x lightmap, GfxTerrainShade's maths), the record's view in a constant buffer;
 //   - the pixel shader does the texture function (TFX, 0x80 = 1.0, integer >> 7 steps) and the alpha test with the
 //     GS's AFAIL modes: a draw whose failing pixels still write something is drawn twice, the second time with the
 //     test inverted and the AFAIL write masks;
