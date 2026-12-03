@@ -19,21 +19,7 @@ void PlatSyncMemory(void)
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
 }
 
-// TODO(plat/thread): interrupts. PLATFORM.md item 3 (risk 3, "EE threading semantics") replaces the EE's interrupts
-// with "virtual INTC" events (vblank at 59.94 Hz, the timer) that the EE-thread scheduler (host fibers, or OS
-// threads holding one "EE baton") delivers only at its scheduling points. Then `di` / `ei` become a mask on that
-// delivery, nesting as on the EE (a handler runs with interrupts disabled and ends with `ei`). Until that scheduler
-// exists nothing delivers interrupts, so both are no-ops.
-
-/** `ei`: enables interrupts again. A no-op until the virtual INTC exists (see the TODO above). */
-void PlatEnableInterrupts(void)
-{
-}
-
-/** `di`: disables interrupts. A no-op until the virtual INTC exists (see the TODO above). */
-void PlatDisableInterrupts(void)
-{
-}
+// `ei` / `di` (PlatEnableInterrupts / PlatDisableInterrupts) are in eekernel.c: they mask the virtual INTC's delivery.
 
 /** The EE clock: COP0 Count runs at the CPU clock, 294.912 MHz. */
 #define EE_CLOCK_HZ 294912000u

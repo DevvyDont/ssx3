@@ -1,0 +1,19 @@
+// Host platform layer: the boot log (stderr). Never compiled by the PS2 build.
+#ifndef HOST_PLAT_HOSTLOG_H
+#define HOST_PLAT_HOSTLOG_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Prints "[module] message\n" to stderr (printf format), unless SSX3_HOST_QUIET is set in the environment. */
+void HostLog(const char* module, const char* fmt, ...) __attribute__((format(printf, 2, 3)));
+
+/** Prints "[module] FATAL: message", then aborts: a platform piece reached a case it does not implement yet. */
+void HostFatal(const char* module, const char* fmt, ...) __attribute__((format(printf, 2, 3), noreturn));
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* HOST_PLAT_HOSTLOG_H */

@@ -1,0 +1,1006 @@
+// Host platform layer: plat/thread, the EE kernel's threads, semaphores, alarms and interrupt handlers.
+//
+// Model (notes/port/PLATFORM.md, plat/thread and risk 3): each EE thread is a host thread, and exactly one of them
+// runs at a time: the one holding the "EE baton". The scheduler is the EE kernel's: strict priority (a lower number
+// runs first), first come first served within a priority, a running thread is preempted only when a thread of a
+// higher priority becomes ready, and RotateThreadReadyQueue is the only way to yield to an equal one. So the game's
+// own thread code (cPS2ExecutionMan's timer and loader threads, CDVD_readerThread, RealCore THREAD_ / MUTEX_ /
+// SYNCTASK_, ...) runs unchanged.
+//
+// Interrupts are virtual: the vblank (INTC 2 and 3) at 59.94 Hz from the host clock, and the kernel alarms
+// (SetAlarm, in H-sync ticks). They are delivered only at scheduling points: on entry to every kernel call, and while
+// every thread waits (the idle loop sleeps until the next one is due). Handlers run on the calling thread's host
+// stack with the kernel locked; their i* calls (iSignalSema, iWakeupThread, ...) change state, and the switch to a
+// thread they made ready happens when the handlers are done. DMAC handlers are kept but never called: the host has no
+// DMA. Interrupts the code masks with `di` (PlatDisableInterrupts) wait until the next scheduling point after `ei`.
+//
+// Kept simple on purpose (TODO plat/thread): no preemption of a thread that runs without making kernel calls (a busy
+// wait on a flag an interrupt sets would spin forever: none seen yet), no thread attributes or options, and wait
+// queues are FIFO (the EE's default; priority-ordered semaphores are not used).
+//
+// The PS2 build never compiles this file (configure.py globs only src/ and asm/).
+#define _GNU_SOURCE
+
+#include "eekernel.h"
+#include "hostlog.h"
+
+#include <pthread.h>
+#include <stdint.h>
+#include <string.h>
+#include <time.h>
+
+// ---- the kernel's parameter records (Sony's eekernel.h layout; the game fills them) ----------------------------
+
+typedef struct ThreadParam {
+    int status;
+    void (*entry)(void*);
+    void* stack;
+    int stackSize;
+    void* gpReg;
+    int initPriority;
+    int currentPriority;
+    unsigned int attr;
+    unsigned int option;
+    int waitType;
+    int waitId;
+    int wakeupCount;
+} ThreadParam;
+
+typedef struct SemaParam {
+    int currentCount;
+    int maxCount;
+    int initCount;
+    int numWaitThreads;
+    unsigned int attr;
+    unsigned int option;
+} SemaParam;
+
+// Thread states as ReferThreadStatus reports them (THS_*).
+enum { THS_RUN = 1, THS_READY = 2, THS_WAIT = 4, THS_SUSPEND = 8, THS_DORMANT = 0x10 };
+// What a waiting thread waits for (ThreadParam.waitType).
+enum { WAIT_NONE = 0, WAIT_SLEEP = 1, WAIT_SEMA = 2 };
+
+#define MAX_THREADS 64
+#define MAX_SEMAS 256
+#define MAX_ALARMS 64
+#define MAX_HANDLERS 32
+#define HOST_STACK_MIN (1024 * 1024)   // host frames (-O0) are larger than the EE's: never less than 1 MB
+#define MAIN_THREAD_PRIORITY 1         // the EE main thread's priority before THREAD_init sets 100
+
+typedef struct EeThread {
+    int used;
+    int state;                 // THS_*: THS_RUN only for the baton holder
+    int suspended;             // SuspendThread on top of the state
+    int priority, initPriority;
+    void (*entry)(void*);
+    void* arg;
+    ThreadParam param;         // what CreateThread was given (ReferThreadStatus reports it)
+    int waitType, waitId, wakeupCount;
+    uint64_t seq;              // order within a priority: smaller runs first
+    int killed;                // terminated while blocked: its host thread leaves at once
+    int hasHost;               // a host thread exists for the current start
+    pthread_cond_t cv;
+} EeThread;
+
+typedef struct EeSema {
+    int used, count, maxCount, waiters;
+} EeSema;
+
+typedef struct EeAlarm {
+    int used;
+    uint64_t due;              // host ns
+    unsigned short ticks;
+    void (*handler)(int, unsigned short, void*);
+    void* arg;
+} EeAlarm;
+
+typedef struct EeHandler {
+    int used, cause, version;  // version 1: int h(int cause); 2: int h(int cause, void* arg, void* addr)
+    void* fn;
+    void* arg;
+    uint64_t order;
+} EeHandler;
+
+static pthread_mutex_t gK;
+static EeThread gThreads[MAX_THREADS];     // index = thread id; 0 is TH_SELF, never used
+static EeSema gSemas[MAX_SEMAS];
+static EeAlarm gAlarms[MAX_ALARMS];
+static EeHandler gIntc[MAX_HANDLERS], gDmac[MAX_HANDLERS];
+static unsigned int gIntcMask = ~0u;       // INTC causes enabled (all until DisableIntc)
+static int gRunning;                       // the baton holder's id (0: not set up yet)
+static uint64_t gSeq, gHandlerOrder;
+static int gInHandler;                     // delivering interrupts
+static int gMaskedByDi;                    // PlatDisableInterrupts ... PlatEnableInterrupts
+static uint64_t gNextVblank;
+static uint64_t gVblankCount;
+static __thread int tSelf;                 // this host thread's EE thread id
+
+#define VBLANK_NS 16683333ull                // 1001 / 60000 s (NTSC field rate 59.94 Hz)
+#define HSYNC_NS 63556ull                    // 1 / 15734.26 s (NTSC line rate)
+
+static uint64_t NowNs(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+static void KernelInit(void)
+{
+    pthread_mutexattr_t a;
+    pthread_mutexattr_init(&a);
+    pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);   // handlers call kernel functions with it held
+    pthread_mutex_init(&gK, &a);
+}
+
+/** Locks the kernel; the first call makes the calling host thread (main) EE thread 1. */
+static EeThread* KLock(void)
+{
+    static pthread_once_t once = PTHREAD_ONCE_INIT;
+    pthread_once(&once, KernelInit);
+    pthread_mutex_lock(&gK);
+    if (gRunning == 0) {
+        EeThread* t = &gThreads[1];
+        t->used = 1;
+        t->state = THS_RUN;
+        t->priority = t->initPriority = MAIN_THREAD_PRIORITY;
+        t->seq = ++gSeq;
+        t->hasHost = 1;
+        pthread_cond_init(&t->cv, NULL);
+        tSelf = 1;
+        gRunning = 1;
+        gNextVblank = NowNs() + VBLANK_NS;
+        HostLog("thread", "EE kernel: main is thread 1 (priority %d)", MAIN_THREAD_PRIORITY);
+    }
+    if (tSelf != gRunning)
+        HostFatal("thread", "host thread of EE thread %d entered the kernel without the baton (%d has it)", tSelf,
+                  gRunning);
+    return &gThreads[tSelf];
+}
+
+static void KUnlock(void)
+{
+    pthread_mutex_unlock(&gK);
+}
+
+static EeThread* ThreadAt(int id)
+{
+    if (id == 0)
+        id = tSelf;
+    if (id <= 0 || id >= MAX_THREADS || !gThreads[id].used)
+        return NULL;
+    return &gThreads[id];
+}
+
+static int Ready(EeThread* t)
+{
+    return t->used && !t->suspended && (t->state == THS_READY || t->state == THS_RUN);
+}
+
+static void MakeReady(EeThread* t)
+{
+    t->state = THS_READY;
+    t->waitType = WAIT_NONE;
+    t->waitId = 0;
+    t->seq = ++gSeq;           // to the back of its priority
+}
+
+// ---- interrupts ------------------------------------------------------------------------------------------------
+
+static void CallHandlers(EeHandler* table, int cause)
+{
+    uint64_t done = 0;
+    for (;;) {   // in the order they were added (AddIntcHandler's `next` is ignored)
+        EeHandler* best = NULL;
+        int i;
+        for (i = 0; i < MAX_HANDLERS; i++) {
+            EeHandler* h = &table[i];
+            if (h->used && h->cause == cause && h->order > done && (!best || h->order < best->order))
+                best = h;
+        }
+        if (!best)
+            return;
+        done = best->order;
+        if (best->version == 1)
+            ((int (*)(int))best->fn)(cause);
+        else
+            ((int (*)(int, void*, void*))best->fn)(cause, best->arg, NULL);
+    }
+}
+
+/**
+ * Device completions (plat/fs's CD reads): the host does the work at once, inside the call that starts it, but the
+ * PS2 reports it later from an interrupt, after the caller has recorded that the command is in flight. So the
+ * completion is queued and runs as an interrupt at the next scheduling point.
+ */
+#define MAX_SOFT 16
+static struct { void (*fn)(int); int arg; } gSoft[MAX_SOFT];
+static int gSoftCount;
+
+void HostRaiseInterrupt(void (*fn)(int), int arg)
+{
+    KLock();
+    if (gSoftCount == MAX_SOFT)
+        HostFatal("thread", "more than %d device completions pending", MAX_SOFT);
+    gSoft[gSoftCount].fn = fn;
+    gSoft[gSoftCount].arg = arg;
+    gSoftCount++;
+    KUnlock();
+}
+
+static void DeliverSoft(void)
+{
+    while (gSoftCount > 0) {
+        void (*fn)(int) = gSoft[0].fn;
+        int arg = gSoft[0].arg;
+        int i;
+        for (i = 1; i < gSoftCount; i++)
+            gSoft[i - 1] = gSoft[i];
+        gSoftCount--;
+        fn(arg);
+    }
+}
+
+/** Runs the interrupts that are due: vblank (INTC 2 then 3) once per field missed, then the alarms that expired. */
+static void Deliver(void)
+{
+    uint64_t now;
+    int i;
+
+    if (gInHandler || gMaskedByDi)
+        return;
+    gInHandler = 1;
+    now = NowNs();
+    if (now >= gNextVblank) {
+        gNextVblank += VBLANK_NS;
+        if (gNextVblank <= now)          // fell far behind (a breakpoint, a long load): don't replay every field
+            gNextVblank = now + VBLANK_NS;
+        gVblankCount++;
+        if (gIntcMask & (1u << 2))
+            CallHandlers(gIntc, 2);
+        if (gIntcMask & (1u << 3))
+            CallHandlers(gIntc, 3);
+    }
+    for (i = 0; i < MAX_ALARMS; i++) {
+        EeAlarm* a = &gAlarms[i];
+        if (a->used && now >= a->due) {
+            a->used = 0;
+            a->handler(i, a->ticks, a->arg);
+        }
+    }
+    DeliverSoft();
+    gInHandler = 0;
+}
+
+/** The host time of the next interrupt. */
+static uint64_t NextDue(void)
+{
+    uint64_t due = gSoftCount > 0 ? 0 : gNextVblank;
+    int i;
+    for (i = 0; i < MAX_ALARMS; i++)
+        if (gAlarms[i].used && gAlarms[i].due < due)
+            due = gAlarms[i].due;
+    return due;
+}
+
+// ---- the scheduler ---------------------------------------------------------------------------------------------
+
+static void* HostThreadMain(void* p);
+
+static EeThread* Pick(void)
+{
+    EeThread* best = NULL;
+    int i;
+    for (i = 1; i < MAX_THREADS; i++) {
+        EeThread* t = &gThreads[i];
+        if (Ready(t) && (!best || t->priority < best->priority || (t->priority == best->priority && t->seq < best->seq)))
+            best = t;
+    }
+    return best;
+}
+
+static void StartHost(EeThread* t)
+{
+    pthread_attr_t a;
+    pthread_t th;
+    size_t size = (size_t)t->param.stackSize * 16;
+    if (size < HOST_STACK_MIN)
+        size = HOST_STACK_MIN;
+    pthread_attr_init(&a);
+    pthread_attr_setstacksize(&a, size);
+    pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    t->hasHost = 1;
+    if (pthread_create(&th, &a, HostThreadMain, (void*)(intptr_t)(t - gThreads)))
+        HostFatal("thread", "pthread_create failed for EE thread %d", (int)(t - gThreads));
+    pthread_attr_destroy(&a);
+}
+
+/** Whether an interrupt can still come: a pending alarm, or a vblank (INTC 2 / 3) handler that is enabled. */
+static int AnySource(void)
+{
+    int i;
+    if (gSoftCount > 0)
+        return 1;
+    for (i = 0; i < MAX_ALARMS; i++)
+        if (gAlarms[i].used)
+            return 1;
+    for (i = 0; i < MAX_HANDLERS; i++)
+        if (gIntc[i].used && (gIntc[i].cause == 2 || gIntc[i].cause == 3) && (gIntcMask & (1u << gIntc[i].cause)))
+            return 1;
+    return 0;
+}
+
+static void DumpThreads(void)
+{
+    int i;
+    for (i = 1; i < MAX_THREADS; i++) {
+        EeThread* t = &gThreads[i];
+        if (t->used)
+            HostLog("thread", "  thread %d: state 0x%X%s priority %d wait %d/%d entry %p", i, t->state,
+                    t->suspended ? " suspended" : "", t->priority, t->waitType, t->waitId, (void*)t->entry);
+    }
+}
+
+/**
+ * Hands the baton to the thread that should run, and returns once the caller holds it again. The caller must be the
+ * baton holder with the kernel locked once. With no thread ready it waits for the next interrupt and delivers it.
+ * A caller that is no longer runnable at all (dormant or killed) does not wait: it returns with the baton passed on.
+ */
+static void Reschedule(EeThread* self)
+{
+    if (gInHandler)
+        return;                              // a handler's i* call: the switch happens after the handlers
+    for (;;) {
+        EeThread* next = Pick();
+        if (!next) {
+            uint64_t due = NextDue(), now = NowNs();
+            if (due > now) {
+                struct timespec ts = { (time_t)((due - now) / 1000000000ull), (long)((due - now) % 1000000000ull) };
+                nanosleep(&ts, NULL);        // idle: every EE thread waits (the kernel lock stays held: no one runs)
+            }
+            if (gMaskedByDi)
+                HostFatal("thread", "every EE thread waits with interrupts disabled (di)");
+            Deliver();
+            if (!Pick() && !AnySource()) {
+                DumpThreads();
+                HostFatal("thread", "deadlock: every EE thread waits, and no alarm or vblank handler can wake one");
+            }
+            continue;
+        }
+        if (next == self) {
+            self->state = THS_RUN;
+            gRunning = (int)(self - gThreads);
+            return;
+        }
+        if (self->state == THS_RUN)
+            self->state = THS_READY;         // preempted: keeps its place (seq) at the front of its priority
+        next->state = THS_RUN;
+        gRunning = (int)(next - gThreads);
+        if (!next->hasHost)
+            StartHost(next);
+        else
+            pthread_cond_signal(&next->cv);
+        if (self->state == THS_DORMANT || !self->used || self->killed)
+            return;
+        while (gRunning != (int)(self - gThreads) && !self->killed)
+            pthread_cond_wait(&self->cv, &gK);
+        if (self->killed) {
+            self->killed = 0;
+            self->hasHost = 0;
+            pthread_mutex_unlock(&gK);
+            pthread_exit(NULL);
+        }
+        self->state = THS_RUN;
+        return;
+    }
+}
+
+static void* HostThreadMain(void* p)
+{
+    int id = (int)(intptr_t)p;
+    EeThread* t = &gThreads[id];
+
+    pthread_mutex_lock(&gK);
+    tSelf = id;
+    while (gRunning != id)
+        pthread_cond_wait(&t->cv, &gK);
+    pthread_mutex_unlock(&gK);
+    t->entry(t->arg);
+    // the entry returned: ExitThread
+    KLock();
+    t->state = THS_DORMANT;
+    t->hasHost = 0;
+    Reschedule(t);
+    pthread_mutex_unlock(&gK);
+    return NULL;
+}
+
+/** Kernel call entry: lock, deliver due interrupts. */
+static EeThread* KEnter(void)
+{
+    EeThread* self = KLock();
+    Deliver();
+    return self;
+}
+
+/** Kernel call exit: switch if another thread should run, unlock. */
+static void KLeave(EeThread* self)
+{
+    Reschedule(self);
+    KUnlock();
+}
+
+// ---- threads ---------------------------------------------------------------------------------------------------
+
+int CreateThread(ThreadParam* p)
+{
+    EeThread* self = KEnter();
+    int i;
+    for (i = 2; i < MAX_THREADS && gThreads[i].used; i++) {
+    }
+    if (i == MAX_THREADS)
+        HostFatal("thread", "CreateThread: more than %d threads", MAX_THREADS - 1);
+    EeThread* t = &gThreads[i];
+    memset(t, 0, sizeof *t);
+    t->used = 1;
+    t->state = THS_DORMANT;
+    t->param = *p;
+    t->entry = p->entry;
+    t->priority = t->initPriority = p->initPriority;
+    pthread_cond_init(&t->cv, NULL);
+    HostLog("thread", "CreateThread %d: entry %p priority %d stack 0x%X", i, (void*)p->entry, p->initPriority,
+            p->stackSize);
+    KLeave(self);
+    return i;
+}
+
+int StartThread(int id, void* arg)
+{
+    EeThread* self = KEnter();
+    EeThread* t = ThreadAt(id);
+    if (!t || t->state != THS_DORMANT) {
+        KLeave(self);
+        return -1;
+    }
+    t->arg = arg;
+    t->priority = t->initPriority;
+    t->wakeupCount = 0;
+    MakeReady(t);
+    KLeave(self);
+    return id;
+}
+
+void ExitThread(void)
+{
+    EeThread* self = KEnter();
+    self->state = THS_DORMANT;
+    self->hasHost = 0;
+    Reschedule(self);
+    KUnlock();
+    pthread_exit(NULL);
+}
+
+void ExitDeleteThread(void)
+{
+    EeThread* self = KEnter();
+    self->state = THS_DORMANT;
+    self->used = 0;
+    self->hasHost = 0;
+    Reschedule(self);
+    KUnlock();
+    pthread_exit(NULL);
+}
+
+static int Terminate(int id)
+{
+    EeThread* t = ThreadAt(id);
+    if (!t || t == &gThreads[tSelf])
+        return -1;
+    if (t->hasHost && t->state != THS_DORMANT) {
+        t->killed = 1;                         // its host thread waits for the baton: wake it to leave
+        pthread_cond_signal(&t->cv);
+    }
+    t->hasHost = 0;
+    t->state = THS_DORMANT;
+    t->suspended = 0;
+    t->waitType = WAIT_NONE;
+    return id;
+}
+
+int TerminateThread(int id)
+{
+    EeThread* self = KEnter();
+    int r = Terminate(id);
+    KLeave(self);
+    return r;
+}
+
+int iTerminateThread(int id)
+{
+    KLock();
+    int r = Terminate(id);
+    KUnlock();
+    return r;
+}
+
+int DeleteThread(int id)
+{
+    EeThread* self = KEnter();
+    EeThread* t = ThreadAt(id);
+    int r = -1;
+    if (t && t->state == THS_DORMANT && t != self) {
+        t->used = 0;
+        r = id;
+    }
+    KLeave(self);
+    return r;
+}
+
+int GetThreadId(void)
+{
+    KLock();
+    int id = tSelf;
+    KUnlock();
+    return id;
+}
+
+static int ChangePriority(int id, int priority)
+{
+    EeThread* t = ThreadAt(id);
+    if (!t)
+        return -1;
+    int old = t->priority;
+    t->priority = priority;
+    if (t->state == THS_READY)
+        t->seq = ++gSeq;                       // re-queued at the back of its new priority
+    return old;
+}
+
+int ChangeThreadPriority(int id, int priority)
+{
+    EeThread* self = KEnter();
+    int r = ChangePriority(id, priority);
+    KLeave(self);
+    return r;
+}
+
+int iChangeThreadPriority(int id, int priority)
+{
+    KLock();
+    int r = ChangePriority(id, priority);
+    KUnlock();
+    return r;
+}
+
+static int Rotate(int priority)
+{
+    EeThread* first = NULL;
+    int i;
+    for (i = 1; i < MAX_THREADS; i++) {
+        EeThread* t = &gThreads[i];
+        if (Ready(t) && t->priority == priority && (!first || t->seq < first->seq))
+            first = t;
+    }
+    if (first)
+        first->seq = ++gSeq;                   // the head of that priority goes to its back
+    return priority;
+}
+
+int RotateThreadReadyQueue(int priority)
+{
+    EeThread* self = KEnter();
+    int r = Rotate(priority);
+    KLeave(self);
+    return r;
+}
+
+int iRotateThreadReadyQueue(int priority)
+{
+    KLock();
+    int r = Rotate(priority);
+    KUnlock();
+    return r;
+}
+
+static int ReferStatus(int id, ThreadParam* info)
+{
+    EeThread* t = ThreadAt(id);
+    if (!t)
+        return -1;
+    if (info) {
+        *info = t->param;
+        info->status = t->state | (t->suspended ? THS_SUSPEND : 0);
+        info->entry = t->entry;
+        info->initPriority = t->initPriority;
+        info->currentPriority = t->priority;
+        info->waitType = t->waitType;
+        info->waitId = t->waitId;
+        info->wakeupCount = t->wakeupCount;
+    }
+    return t->state | (t->suspended ? THS_SUSPEND : 0);
+}
+
+int ReferThreadStatus(int id, ThreadParam* info)
+{
+    EeThread* self = KEnter();
+    int r = ReferStatus(id, info);
+    KLeave(self);
+    return r;
+}
+
+int iReferThreadStatus(int id, ThreadParam* info)
+{
+    KLock();
+    int r = ReferStatus(id, info);
+    KUnlock();
+    return r;
+}
+
+int SleepThread(void)
+{
+    EeThread* self = KEnter();
+    if (self->wakeupCount > 0) {
+        self->wakeupCount--;
+    } else {
+        self->state = THS_WAIT;
+        self->waitType = WAIT_SLEEP;
+    }
+    KLeave(self);
+    return tSelf;
+}
+
+static int Wakeup(int id)
+{
+    EeThread* t = ThreadAt(id);
+    if (!t || t->state == THS_DORMANT)
+        return -1;
+    if (t->state == THS_WAIT && t->waitType == WAIT_SLEEP)
+        MakeReady(t);
+    else
+        t->wakeupCount++;
+    return id;
+}
+
+int WakeupThread(int id)
+{
+    EeThread* self = KEnter();
+    int r = Wakeup(id);
+    KLeave(self);
+    return r;
+}
+
+int iWakeupThread(int id)
+{
+    KLock();
+    int r = Wakeup(id);
+    KUnlock();
+    return r;
+}
+
+int SuspendThread(int id)
+{
+    EeThread* self = KEnter();
+    EeThread* t = ThreadAt(id);
+    int r = -1;
+    if (t && t->state != THS_DORMANT) {
+        t->suspended = 1;
+        r = id;
+    }
+    KLeave(self);
+    return r;
+}
+
+int ResumeThread(int id)
+{
+    EeThread* self = KEnter();
+    EeThread* t = ThreadAt(id);
+    int r = -1;
+    if (t && t->suspended) {
+        t->suspended = 0;
+        if (t->state == THS_READY)
+            t->seq = ++gSeq;
+        r = id;
+    }
+    KLeave(self);
+    return r;
+}
+
+// ---- semaphores ------------------------------------------------------------------------------------------------
+
+int CreateSema(SemaParam* p)
+{
+    EeThread* self = KEnter();
+    int i;
+    for (i = 1; i < MAX_SEMAS && gSemas[i].used; i++) {
+    }
+    if (i == MAX_SEMAS)
+        HostFatal("thread", "CreateSema: more than %d semaphores", MAX_SEMAS - 1);
+    gSemas[i].used = 1;
+    gSemas[i].count = p->initCount;
+    gSemas[i].maxCount = p->maxCount;
+    gSemas[i].waiters = 0;
+    KLeave(self);
+    return i;
+}
+
+int DeleteSema(int id)
+{
+    EeThread* self = KEnter();
+    int r = -1;
+    if (id > 0 && id < MAX_SEMAS && gSemas[id].used) {
+        int i;
+        for (i = 1; i < MAX_THREADS; i++) {    // waiters are released (the EE returns an error to them)
+            EeThread* t = &gThreads[i];
+            if (t->used && t->state == THS_WAIT && t->waitType == WAIT_SEMA && t->waitId == id)
+                MakeReady(t);
+        }
+        gSemas[id].used = 0;
+        r = id;
+    }
+    KLeave(self);
+    return r;
+}
+
+static int Signal(int id)
+{
+    EeThread* first = NULL;
+    int i;
+    if (id <= 0 || id >= MAX_SEMAS || !gSemas[id].used)
+        return -1;
+    for (i = 1; i < MAX_THREADS; i++) {        // FIFO: the waiter that has waited longest
+        EeThread* t = &gThreads[i];
+        if (t->used && t->state == THS_WAIT && t->waitType == WAIT_SEMA && t->waitId == id &&
+            (!first || t->seq < first->seq))
+            first = t;
+    }
+    if (first) {
+        gSemas[id].waiters--;
+        MakeReady(first);
+    } else if (gSemas[id].maxCount <= 0 || gSemas[id].count < gSemas[id].maxCount) {
+        gSemas[id].count++;
+    }
+    return id;
+}
+
+int SignalSema(int id)
+{
+    EeThread* self = KEnter();
+    int r = Signal(id);
+    KLeave(self);
+    return r;
+}
+
+int iSignalSema(int id)
+{
+    KLock();
+    int r = Signal(id);
+    KUnlock();
+    return r;
+}
+
+int WaitSema(int id)
+{
+    EeThread* self = KEnter();
+    if (id <= 0 || id >= MAX_SEMAS || !gSemas[id].used) {
+        KLeave(self);
+        return -1;
+    }
+    if (gSemas[id].count > 0) {
+        gSemas[id].count--;
+    } else {
+        if (gInHandler)
+            HostFatal("thread", "WaitSema(%d) inside an interrupt handler", id);
+        self->state = THS_WAIT;
+        self->waitType = WAIT_SEMA;
+        self->waitId = id;
+        self->seq = ++gSeq;                    // FIFO order among the waiters
+        gSemas[id].waiters++;
+    }
+    KLeave(self);
+    return id;
+}
+
+int PollSema(int id)
+{
+    EeThread* self = KEnter();
+    int r = -1;
+    if (id > 0 && id < MAX_SEMAS && gSemas[id].used && gSemas[id].count > 0) {
+        gSemas[id].count--;
+        r = id;
+    }
+    KLeave(self);
+    return r;
+}
+
+int iPollSema(int id)
+{
+    KLock();
+    int r = -1;
+    if (id > 0 && id < MAX_SEMAS && gSemas[id].used && gSemas[id].count > 0) {
+        gSemas[id].count--;
+        r = id;
+    }
+    KUnlock();
+    return r;
+}
+
+// ---- alarms ----------------------------------------------------------------------------------------------------
+
+static int AddAlarm(unsigned short ticks, void (*handler)(int, unsigned short, void*), void* arg)
+{
+    int i;
+    for (i = 0; i < MAX_ALARMS && gAlarms[i].used; i++) {
+    }
+    if (i == MAX_ALARMS)
+        return -1;
+    gAlarms[i].used = 1;
+    gAlarms[i].ticks = ticks;
+    gAlarms[i].due = NowNs() + (uint64_t)ticks * HSYNC_NS;
+    gAlarms[i].handler = handler;
+    gAlarms[i].arg = arg;
+    return i;
+}
+
+/** SetAlarm(ticks, handler, arg): calls handler(id, ticks, arg) as an interrupt after @p ticks H-syncs. */
+int SetAlarm(unsigned short ticks, void (*handler)(int, unsigned short, void*), void* arg)
+{
+    EeThread* self = KEnter();
+    int r = AddAlarm(ticks, handler, arg);
+    KLeave(self);
+    return r;
+}
+
+int iSetAlarm(unsigned short ticks, void (*handler)(int, unsigned short, void*), void* arg)
+{
+    KLock();
+    int r = AddAlarm(ticks, handler, arg);
+    KUnlock();
+    return r;
+}
+
+int ReleaseAlarm(int id)
+{
+    EeThread* self = KEnter();
+    int r = -1;
+    if (id >= 0 && id < MAX_ALARMS && gAlarms[id].used) {
+        gAlarms[id].used = 0;
+        r = id;
+    }
+    KLeave(self);
+    return r;
+}
+
+// ---- interrupt handlers ----------------------------------------------------------------------------------------
+
+static int AddHandler(EeHandler* table, int cause, int version, void* fn, void* arg)
+{
+    int i;
+    for (i = 0; i < MAX_HANDLERS && table[i].used; i++) {
+    }
+    if (i == MAX_HANDLERS)
+        return -1;
+    table[i].used = 1;
+    table[i].cause = cause;
+    table[i].version = version;
+    table[i].fn = fn;
+    table[i].arg = arg;
+    table[i].order = ++gHandlerOrder;
+    return i + 1;
+}
+
+static int RemoveHandler(EeHandler* table, int cause, int id)
+{
+    if (id < 1 || id > MAX_HANDLERS || !table[id - 1].used || table[id - 1].cause != cause)
+        return -1;
+    table[id - 1].used = 0;
+    return id;
+}
+
+int AddIntcHandler(int cause, int (*handler)(int), int next)
+{
+    EeThread* self = KEnter();
+    (void)next;
+    int r = AddHandler(gIntc, cause, 1, (void*)handler, NULL);
+    HostLog("thread", "AddIntcHandler(%d, %p) -> %d", cause, (void*)handler, r);
+    KLeave(self);
+    return r;
+}
+
+int AddIntcHandler2(int cause, int (*handler)(int, void*, void*), int next, void* arg)
+{
+    EeThread* self = KEnter();
+    (void)next;
+    int r = AddHandler(gIntc, cause, 2, (void*)handler, arg);
+    HostLog("thread", "AddIntcHandler2(%d, %p, arg %p) -> %d", cause, (void*)handler, arg, r);
+    KLeave(self);
+    return r;
+}
+
+int RemoveIntcHandler(int cause, int id)
+{
+    EeThread* self = KEnter();
+    int r = RemoveHandler(gIntc, cause, id);
+    KLeave(self);
+    return r;
+}
+
+int AddDmacHandler(int channel, int (*handler)(int), int next)
+{
+    EeThread* self = KEnter();
+    (void)next;
+    int r = AddHandler(gDmac, channel, 1, (void*)handler, NULL);
+    HostLog("thread", "AddDmacHandler(%d, %p) -> %d (never called: no DMA on the host)", channel, (void*)handler, r);
+    KLeave(self);
+    return r;
+}
+
+int AddDmacHandler2(int channel, int (*handler)(int, void*, void*), int next, void* arg)
+{
+    EeThread* self = KEnter();
+    (void)next;
+    int r = AddHandler(gDmac, channel, 2, (void*)handler, arg);
+    HostLog("thread", "AddDmacHandler2(%d, %p) -> %d (never called: no DMA on the host)", channel, (void*)handler, r);
+    KLeave(self);
+    return r;
+}
+
+int RemoveDmacHandler(int channel, int id)
+{
+    EeThread* self = KEnter();
+    int r = RemoveHandler(gDmac, channel, id);
+    KLeave(self);
+    return r;
+}
+
+/** EnableIntc(cause): returns 1 if it changed the mask, else 0. */
+int EnableIntc(int cause)
+{
+    EeThread* self = KEnter();
+    int r = !(gIntcMask & (1u << cause));
+    gIntcMask |= 1u << cause;
+    KLeave(self);
+    return r;
+}
+
+int DisableIntc(int cause)
+{
+    EeThread* self = KEnter();
+    int r = !!(gIntcMask & (1u << cause));
+    gIntcMask &= ~(1u << cause);
+    KLeave(self);
+    return r;
+}
+
+int EnableDmac(int channel)
+{
+    (void)channel;
+    return 0;
+}
+
+int DisableDmac(int channel)
+{
+    (void)channel;
+    return 0;
+}
+
+// ---- di / ei (plat/eesystem.h) -----------------------------------------------------------------------------------
+
+/** `di`: masks interrupt delivery until PlatEnableInterrupts. Inside a handler interrupts are masked anyway. */
+void PlatDisableInterrupts(void)
+{
+    if (!gInHandler)
+        gMaskedByDi = 1;
+}
+
+/** `ei`: unmasks delivery; what came due meanwhile is delivered at the next kernel call. */
+void PlatEnableInterrupts(void)
+{
+    if (!gInHandler)
+        gMaskedByDi = 0;
+}
+
+/** The number of vblanks delivered so far (for the boot log). */
+unsigned long long HostVblankCount(void)
+{
+    return gVblankCount;
+}
