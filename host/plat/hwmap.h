@@ -33,6 +33,11 @@ void HwWrite32(unsigned int addr, uint32_t value);
 /** Prints the trapped reads and writes per register to stderr (also at exit and on SIGUSR1 / SIGTERM / SIGINT). */
 void HwDumpCounts(void);
 
+#ifdef _WIN32
+/** Windows: [lo, hi) is reserved EE-mirror space over memory Windows cannot alias; accesses there are emulated. */
+void HwMirrorRange(unsigned int lo, unsigned int hi);
+#endif
+
 // ---- eedevices.c: what the EE kernel (eekernel.c) asks of the devices ----
 
 /** Installs the register behaviours (called once by hwmap.c after mapping the windows). */

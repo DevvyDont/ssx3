@@ -6,11 +6,11 @@
 
 // An empty table (a .text table on the PS2): every label at one address.
 __asm__(
-    ".section .rodata\n"
+    HOST_ASM_RODATA
     ".p2align 2\n"
-    ".weak DirtyDnas_importTable\n"
-    "DirtyDnas_importTable:\n"
-    ".weak DirtyDnas_importTableEnd\n"
-    "DirtyDnas_importTableEnd:\n"
+    ".weak " HOST_ASM_NAME(DirtyDnas_importTable) "\n"
+    HOST_ASM_NAME(DirtyDnas_importTable) ":\n"
+    ".weak " HOST_ASM_NAME(DirtyDnas_importTableEnd) "\n"
+    HOST_ASM_NAME(DirtyDnas_importTableEnd) ":\n"
     ".long 0\n"
-    ".previous\n");
+    HOST_ASM_PREVIOUS);

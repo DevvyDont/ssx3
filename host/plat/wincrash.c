@@ -1,0 +1,293 @@
+// Host platform layer, Windows only: process setup and the crash report (notes/port/WIN32.md).
+//
+// The Linux host reports crashes with an LD_PRELOAD handler (BOOT.md, scratch boot/segv3.so); Windows has no
+// preload, so the image reports its own: an unhandled exception (after hwmap.c's vectored handler declined it) prints
+// the exception, the registers and an EBP-chain backtrace of the return addresses inside the image to stderr, then
+// the trap counts, and the process ends with the exception's code. Symbolize the addresses with
+// `llvm-symbolizer --obj=ssx3_host.exe` (DWARF in the image). No error dialogs: the run is headless.
+//
+// Also: 1 ms timer resolution for the EE kernel's sleeps (the default 15.6 ms tick would stretch the vblank waits),
+// and a sampling profiler for stalls (the Linux scratch prof.so's twin): SSX3_PROF=START,SECONDS samples every thread
+// of the process each millisecond from START for SECONDS (SuspendThread + GetThreadContext: EIP and two EBP frames
+// in the image), then prints the 20 commonest stacks per thread to stderr. And entry breakpoints for tracing:
+// SSX3_BREAK=ADDR[,ADDR...] (hex, from llvm-nm) puts an int3 on each address and logs each hit (the first 40 per
+// address) with the return address and the first four stack words (cdecl: `this` first); a vectored handler steps
+// over the original byte and re-arms it. SSX3_PEEK=ADDR adds the eight words at ADDR to each hit's line.
+//
+// The PS2 build never compiles this file (configure.py globs only src/ and asm/); on Linux it is empty.
+#ifdef _WIN32
+
+#include "hwmap.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include <timeapi.h>
+#include <tlhelp32.h>
+
+static unsigned int gImageLo, gImageHi;     // the image's .text
+
+static void Say(const char* s)
+{
+    DWORD n;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, (DWORD)strlen(s), &n, NULL);
+}
+
+static int InImage(unsigned int a)
+{
+    return a >= gImageLo && a < gImageHi;
+}
+
+static int Readable(unsigned int a)
+{
+    MEMORY_BASIC_INFORMATION mi;
+    return a && VirtualQuery((void*)(unsigned long)a, &mi, sizeof mi) && mi.State == MEM_COMMIT &&
+           !(mi.Protect & (PAGE_NOACCESS | PAGE_GUARD));
+}
+
+static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
+{
+    EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    CONTEXT* cx = ep->ContextRecord;
+    char line[160];
+    unsigned int fp = (unsigned int)cx->Ebp, sp = (unsigned int)cx->Esp;
+    int n;
+
+    snprintf(line, sizeof line, "[crash] exception 0x%08lX at 0x%08lX", (unsigned long)er->ExceptionCode,
+             (unsigned long)cx->Eip);
+    Say(line);
+    if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2) {
+        snprintf(line, sizeof line, " (%s 0x%08lX)", er->ExceptionInformation[0] == 1 ? "write" :
+                 er->ExceptionInformation[0] == 8 ? "execute" : "read", (unsigned long)er->ExceptionInformation[1]);
+        Say(line);
+    }
+    snprintf(line, sizeof line, "\n[crash] eax %08lX ebx %08lX ecx %08lX edx %08lX esi %08lX edi %08lX ebp %08lX "
+             "esp %08lX\n[crash] backtrace (EBP chain):", (unsigned long)cx->Eax, (unsigned long)cx->Ebx,
+             (unsigned long)cx->Ecx, (unsigned long)cx->Edx, (unsigned long)cx->Esi, (unsigned long)cx->Edi,
+             (unsigned long)cx->Ebp, (unsigned long)cx->Esp);
+    Say(line);
+    snprintf(line, sizeof line, " 0x%08lX", (unsigned long)cx->Eip);
+    Say(line);
+    for (n = 0; n < 48 && Readable(fp) && Readable(fp + 4); n++) {
+        unsigned int ret = ((unsigned int*)(unsigned long)fp)[1], next = ((unsigned int*)(unsigned long)fp)[0];
+        if (!InImage(ret))
+            break;
+        snprintf(line, sizeof line, " 0x%08X", ret);
+        Say(line);
+        if (next <= fp)
+            break;
+        fp = next;
+    }
+    Say("\n[crash] image return addresses on the stack:");
+    for (n = 0; n < 256 && Readable(sp); n++, sp += 4) {
+        unsigned int w = *(unsigned int*)(unsigned long)sp;
+        if (InImage(w)) {
+            snprintf(line, sizeof line, " 0x%08X", w);
+            Say(line);
+        }
+    }
+    Say("\n");
+    HwDumpCounts();
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+
+#define PROF_SLOTS 4096
+
+typedef struct ProfRow {
+    unsigned int tid, pc[3], n;
+} ProfRow;
+
+static ProfRow gProf[PROF_SLOTS];
+
+static void ProfAdd(unsigned int tid, const unsigned int* pc)
+{
+    unsigned int h = (tid * 31u + pc[0] * 7u + pc[1] * 3u + pc[2]) % PROF_SLOTS, k;
+    for (k = 0; k < PROF_SLOTS; k++, h = (h + 1) % PROF_SLOTS) {
+        ProfRow* r = &gProf[h];
+        if (!r->n) {
+            r->tid = tid;
+            memcpy(r->pc, pc, sizeof r->pc);
+        }
+        if (r->tid == tid && !memcmp(r->pc, pc, sizeof r->pc)) {
+            r->n++;
+            return;
+        }
+    }
+}
+
+static void ProfSample(DWORD self)
+{
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    THREADENTRY32 te;
+    te.dwSize = sizeof te;
+    if (snap == INVALID_HANDLE_VALUE)
+        return;
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+        HANDLE th;
+        CONTEXT cx;
+        unsigned int pc[3] = { 0, 0, 0 }, fp;
+        int i;
+        if (te.th32OwnerProcessID != GetCurrentProcessId() || te.th32ThreadID == self)
+            continue;
+        th = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT, FALSE, te.th32ThreadID);
+        if (!th)
+            continue;
+        if (SuspendThread(th) != (DWORD)-1) {
+            cx.ContextFlags = CONTEXT_CONTROL;
+            if (GetThreadContext(th, &cx)) {
+                pc[0] = (unsigned int)cx.Eip;
+                fp = (unsigned int)cx.Ebp;
+                for (i = 1; i < 3 && Readable(fp) && Readable(fp + 4); i++) {
+                    pc[i] = ((unsigned int*)(unsigned long)fp)[1];
+                    fp = ((unsigned int*)(unsigned long)fp)[0];
+                }
+                ProfAdd(te.th32ThreadID, pc);
+            }
+            ResumeThread(th);
+        }
+        CloseHandle(th);
+    }
+    CloseHandle(snap);
+}
+
+static int ProfCmp(const void* a, const void* b)
+{
+    const ProfRow* x = a;
+    const ProfRow* y = b;
+    return x->tid != y->tid ? (x->tid < y->tid ? -1 : 1) : (int)y->n - (int)x->n;
+}
+
+static DWORD WINAPI ProfThread(void* arg)
+{
+    const char* spec = arg;
+    unsigned int start = (unsigned int)atoi(spec), secs = 5, i, shown = 0, last = 0;
+    const char* c = strchr(spec, ',');
+    char line[160];
+    DWORD self = GetCurrentThreadId(), until;
+    if (c)
+        secs = (unsigned int)atoi(c + 1);
+    Sleep(start * 1000);
+    until = GetTickCount() + secs * 1000;
+    while ((int)(until - GetTickCount()) > 0) {
+        ProfSample(self);
+        Sleep(1);
+    }
+    qsort(gProf, PROF_SLOTS, sizeof gProf[0], ProfCmp);
+    Say("[prof] samples per thread and stack (EIP < caller < caller):\n");
+    for (i = 0; i < PROF_SLOTS; i++) {
+        if (!gProf[i].n)
+            continue;
+        if (gProf[i].tid != last) {
+            last = gProf[i].tid;
+            shown = 0;
+        }
+        if (shown++ >= 20)
+            continue;
+        snprintf(line, sizeof line, "[prof] tid %5u %6u  0x%08X < 0x%08X < 0x%08X\n", gProf[i].tid, gProf[i].n,
+                 gProf[i].pc[0], gProf[i].pc[1], gProf[i].pc[2]);
+        Say(line);
+    }
+    return 0;
+}
+
+#define MAX_BREAKS 16
+
+typedef struct Break {
+    unsigned char* at;
+    unsigned char orig;
+    unsigned int hits;
+} Break;
+
+static Break gBreaks[MAX_BREAKS];
+static int gNumBreaks;
+static __thread Break* tRearm;      // the breakpoint this thread is stepping over
+static unsigned int gPeek;          // SSX3_PEEK
+
+static void Poke(unsigned char* at, unsigned char v)
+{
+    DWORD old;
+    VirtualProtect(at, 1, PAGE_EXECUTE_READWRITE, &old);
+    *at = v;
+    VirtualProtect(at, 1, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), at, 1);
+}
+
+static LONG WINAPI OnBreak(EXCEPTION_POINTERS* ep)
+{
+    CONTEXT* cx = ep->ContextRecord;
+    DWORD code = ep->ExceptionRecord->ExceptionCode;
+    int i;
+    if (code == EXCEPTION_SINGLE_STEP && tRearm) {
+        Poke(tRearm->at, 0xCC);
+        tRearm = NULL;
+        cx->EFlags &= ~0x100u;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (code != EXCEPTION_BREAKPOINT)
+        return EXCEPTION_CONTINUE_SEARCH;
+    for (i = 0; i < gNumBreaks; i++) {
+        Break* b = &gBreaks[i];
+        if ((unsigned long)b->at != cx->Eip)
+            continue;
+        if (b->hits++ < 40) {
+            const unsigned int* sp = (const unsigned int*)(unsigned long)cx->Esp;
+            char line[160];
+            snprintf(line, sizeof line, "[bp] 0x%08lX hit %u from 0x%08X: %08X %08X %08X %08X\n",
+                     (unsigned long)cx->Eip, b->hits, sp[0], sp[1], sp[2], sp[3], sp[4]);
+            Say(line);
+            if (gPeek && Readable(gPeek)) {
+                const unsigned int* w = (const unsigned int*)(unsigned long)gPeek;
+                snprintf(line, sizeof line, "[bp]   at 0x%08X: %08X %08X %08X %08X %08X %08X %08X %08X\n", gPeek,
+                         w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
+                Say(line);
+            }
+        }
+        Poke(b->at, b->orig);
+        tRearm = b;
+        cx->EFlags |= 0x100u;       // trap flag: one instruction, then OnBreak re-arms
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void SetBreaks(const char* list)
+{
+    while (*list && gNumBreaks < MAX_BREAKS) {
+        char* end;
+        unsigned long a = strtoul(list, &end, 16);
+        if (end == list)
+            break;
+        if (InImage((unsigned int)a)) {
+            gBreaks[gNumBreaks].at = (unsigned char*)a;
+            gBreaks[gNumBreaks].orig = *(unsigned char*)a;
+            Poke((unsigned char*)a, 0xCC);
+            gNumBreaks++;
+        }
+        list = *end == ',' ? end + 1 : end;
+    }
+    if (getenv("SSX3_PEEK"))
+        gPeek = (unsigned int)strtoul(getenv("SSX3_PEEK"), NULL, 16);
+    if (gNumBreaks)
+        AddVectoredExceptionHandler(1, OnBreak);
+}
+
+__attribute__((constructor(101))) static void WinSetup(void)
+{
+    unsigned char* base = (unsigned char*)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
+    gImageLo = (unsigned int)(unsigned long)base + nt->OptionalHeader.BaseOfCode;
+    gImageHi = gImageLo + nt->OptionalHeader.SizeOfCode;
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    SetUnhandledExceptionFilter(OnCrash);
+    timeBeginPeriod(1);
+    if (getenv("SSX3_BREAK"))
+        SetBreaks(getenv("SSX3_BREAK"));
+    if (getenv("SSX3_PROF"))
+        CloseHandle(CreateThread(NULL, 0, ProfThread, (void*)getenv("SSX3_PROF"), 0, NULL));
+}
+
+#else
+typedef int HostWinCrashUnused;     // Linux: nothing here
+#endif

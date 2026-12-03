@@ -48,7 +48,11 @@ void PlatBreak(int code)
 {
     fprintf(stderr, "PlatBreak(0x%X): EE break trap\n", (unsigned int)code);
     fflush(stderr);
+#ifdef SIGTRAP
     raise(SIGTRAP);
+#else
+    __builtin_debugtrap();          // Windows: a breakpoint exception (a debugger stops; otherwise the crash report)
+#endif
     abort();
 }
 

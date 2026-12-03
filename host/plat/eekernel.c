@@ -32,6 +32,11 @@
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>      // usleep (no windows.h here: it declares Win32 CreateThread / Sleep...)
+#endif
 
 // ---- the kernel's parameter records (Sony's eekernel.h layout; the game fills them) ----------------------------
 
@@ -367,6 +372,7 @@ static void NoteWaitFrom(EeThread* t, void* a, void* b, void* c)
 static void DumpThreads(void)
 {
     int i;
+    HostLog("thread", "EE threads at vblank %llu:", (unsigned long long)gVblankCount);
     for (i = 1; i < MAX_THREADS; i++) {
         EeThread* t = &gThreads[i];
         if (t->used)
@@ -384,10 +390,49 @@ static void OnDumpSignal(int sig)
     DumpThreads();
 }
 
+#ifndef _WIN32
 __attribute__((constructor(102))) static void InstallDumpSignal(void)
 {
     signal(SIGUSR2, OnDumpSignal);
 }
+#else
+// Windows has no SIGUSR1 / SIGUSR2 / SIGTERM to send a running process: SSX3_CTL names a control file, polled twice a
+// second. "dump" prints the EE thread table and the trap counts (USR2 + USR1), "exit" exits through exit(), so the
+// atexit dumps run (TERM).
+// The file is deleted once read.
+static void* CtlThread(void* arg)
+{
+    const char* path = arg;
+    for (;;) {
+        char cmd[16] = { 0 };
+        FILE* f;
+        usleep(500000);
+        f = fopen(path, "r");
+        if (!f)
+            continue;
+        if (!fgets(cmd, sizeof cmd, f))
+            cmd[0] = 0;
+        fclose(f);
+        remove(path);
+        if (strncmp(cmd, "dump", 4) == 0) {
+            OnDumpSignal(0);
+            HwDumpCounts();
+        } else if (strncmp(cmd, "exit", 4) == 0) {
+            HostLog("thread", "SSX3_CTL: exit");
+            exit(0);                // the atexit dumps (trap counts, gfx slots) run
+        }
+    }
+    return NULL;
+}
+
+__attribute__((constructor(102))) static void InstallDumpSignal(void)
+{
+    const char* ctl = getenv("SSX3_CTL");
+    pthread_t th;
+    if (ctl && *ctl && pthread_create(&th, NULL, CtlThread, (void*)ctl) == 0)
+        pthread_detach(th);
+}
+#endif
 
 /**
  * Hands the baton to the thread that should run, and returns once the caller holds it again. The caller must be the

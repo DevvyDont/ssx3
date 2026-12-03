@@ -12,16 +12,26 @@
 // and libraries sit at 0xF0000000 and above, where OR-ing those bits changes nothing. The C library's brk heap and
 // the executable's read-only data have no mirror (none needed yet).
 //
+// Windows (notes/port/WIN32.md): the arena is a pagefile-backed section mapped three times (MapViewOfFileEx), the
+// same aliasing. The image's .data / .bss cannot be remapped (they belong to the image's own section view), and the
+// host thread stacks sit low too, so the rest of 0x20000000-0x3FFFFFFF is reserved and hwmap.c emulates an access
+// there on the real page (HwMirrorRange).
+//
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
 
 #include "hostlog.h"
+#include "hwmap.h"
 
-#include <link.h>
 #include <stddef.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <link.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
 
 // The PS2 has 32 MB, of which the game's arena gets about 24. The host's polymorphic objects are a little larger
 // than the EE's (clang's vptr placement), and a debugging margin costs nothing, so the arena is 64 MB.
@@ -36,6 +46,84 @@
 static const unsigned int kMirrors[2] = { 0x20000000u, 0x30000000u };
 
 static char* gArena;
+
+#ifdef _WIN32
+
+/** Reserves the free parts of [lo, hi) as emulated mirror space (hwmap.c). */
+static void ReserveMirrors(unsigned int lo, unsigned int hi)
+{
+    unsigned int at = lo;
+    while (at < hi) {
+        MEMORY_BASIC_INFORMATION mi;
+        unsigned int end;
+        if (!VirtualQuery((void*)(unsigned long)at, &mi, sizeof mi))
+            break;
+        end = (unsigned int)(unsigned long)mi.BaseAddress + (unsigned int)mi.RegionSize;
+        if (end > hi || end <= at)
+            end = hi;
+        if (mi.State == MEM_FREE) {
+            if (VirtualAlloc((void*)(unsigned long)at, end - at, MEM_RESERVE, PAGE_NOACCESS))
+                HwMirrorRange(at, end);
+            else
+                HostLog("mem", "cannot reserve mirror space %#x..%#x", at, end);
+        } else {
+            HostLog("mem", "mirror space %#x..%#x is in use (state %#lx): not emulated", at, end,
+                    (unsigned long)mi.State);
+        }
+        at = end;
+    }
+}
+
+/** The image's writable sections (.data, .bss, ...) -> [lo, hi), for the log. */
+static void ImageData(unsigned int* lo, unsigned int* hi)
+{
+    unsigned char* base = (unsigned char*)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
+    IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    unsigned int i;
+    *lo = ~0u;
+    *hi = 0;
+    for (i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++) {
+        unsigned int a = (unsigned int)(unsigned long)base + sec->VirtualAddress, b = a + sec->Misc.VirtualSize;
+        if (!(sec->Characteristics & IMAGE_SCN_MEM_WRITE))
+            continue;
+        if (a < *lo)
+            *lo = a;
+        if (b > *hi)
+            *hi = b;
+    }
+}
+
+/**
+ * Before the game's constructors (priority 102, after hwmap.c's windows): the arena as one section with two more
+ * views at the mirrors, then the rest of the mirror space reserved for emulation.
+ */
+__attribute__((constructor(102))) static void MemMapRam(void)
+{
+    HANDLE sec = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0, ARENA_SIZE, NULL);
+    unsigned int lo, hi;
+    int i;
+    if (!sec)
+        HostFatal("mem", "CreateFileMapping (%u MB) failed: error %lu", ARENA_SIZE >> 20,
+                  (unsigned long)GetLastError());
+    for (i = -1; i < 2; i++) {
+        unsigned int at = i < 0 ? ARENA_BASE : ARENA_BASE + kMirrors[i];
+        void* want = (void*)(unsigned long)at;
+        if (MapViewOfFileEx(sec, FILE_MAP_ALL_ACCESS, 0, 0, ARENA_SIZE, want) != want)
+            HostFatal("mem", "cannot map the game arena (%u MB) at %p: error %lu", ARENA_SIZE >> 20, want,
+                      (unsigned long)GetLastError());
+    }
+    gArena = (char*)(unsigned long)ARENA_BASE;
+    for (i = 0; i < 2; i++) {
+        ReserveMirrors(kMirrors[i], kMirrors[i] + ARENA_BASE);
+        ReserveMirrors(kMirrors[i] + ARENA_BASE + ARENA_SIZE, kMirrors[i] + 0x10000000u);
+    }
+    ImageData(&lo, &hi);
+    HostLog("mem", "game arena %p (%u MB), mirrored at +0x20000000 and +0x30000000; .data / .bss %#x..%#x: mirrors "
+            "emulated", gArena, ARENA_SIZE >> 20, lo, hi);
+}
+
+#else
 
 /** Maps @p fd's first @p size bytes at @p addr and at both mirrors (all fixed; fatal if a place is taken). */
 static void MapWithMirrors(int fd, unsigned int addr, unsigned int size, int replace, const char* what)
@@ -110,6 +198,8 @@ __attribute__((constructor(102))) static void MemMapRam(void)
     HostLog("mem", "game arena %p (%u MB) and .data / .bss %#x..%#x, mirrored at +0x20000000 and +0x30000000",
             gArena, ARENA_SIZE >> 20, data[0], data[1]);
 }
+
+#endif /* _WIN32 */
 
 static char* Arena(void)
 {

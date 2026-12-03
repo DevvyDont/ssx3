@@ -11,7 +11,9 @@
 
 static sGfxSlot* gSlots;            // the slots called so far, in first-call order
 static int gSlotLog = -1;           // SSX3_GFX_LOG: -1 not read yet
+#ifndef _WIN32
 static struct sigaction gOldTerm, gOldInt, gOldUsr1;
+#endif
 
 static char* Dec(char* p, unsigned int v)
 {
@@ -47,6 +49,7 @@ static void GfxDumpSlots(void)
     }
 }
 
+#ifndef _WIN32
 static void Chain(struct sigaction* old, int sig, siginfo_t* si, void* uc)
 {
     if (old->sa_flags & SA_SIGINFO) {
@@ -65,12 +68,15 @@ static void OnSignal(int sig, siginfo_t* si, void* uc)
     Chain(sig == SIGTERM ? &gOldTerm : sig == SIGINT ? &gOldInt : &gOldUsr1, sig, si, uc);
 }
 
+#endif
+
 static int SlotLogOn(void)
 {
     if (gSlotLog < 0) {
         const char* env = getenv("SSX3_GFX_LOG");
         gSlotLog = env && *env && *env != '0';
         if (gSlotLog) {
+#ifndef _WIN32
             struct sigaction sa;
             memset(&sa, 0, sizeof sa);
             sa.sa_sigaction = OnSignal;
@@ -78,7 +84,8 @@ static int SlotLogOn(void)
             sigaction(SIGTERM, &sa, &gOldTerm);     // before hwmap's trap table (installed earlier, chained)
             sigaction(SIGINT, &sa, &gOldInt);
             sigaction(SIGUSR1, &sa, &gOldUsr1);
-            atexit(GfxDumpSlots);
+#endif
+            atexit(GfxDumpSlots);           // Windows: at exit only (SSX3_CTL "exit" ends the run through exit())
         }
     }
     return gSlotLog;

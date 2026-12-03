@@ -19,6 +19,11 @@
 // the host still touches. Faults outside the trapped pages go to the previous handler (a crash reporter, or the
 // default action); they are never swallowed.
 //
+// Windows (notes/port/WIN32.md): the same layer on a vectored exception handler (an access violation, then
+// EXCEPTION_SINGLE_STEP after the trap flag), the windows from VirtualAlloc, and the counts at exit or on the SSX3_CTL
+// control file (eekernel.c). The handler also emulates the EE mirrors of memory Windows cannot alias (mem.c,
+// HwMirrorRange): the image's .data / .bss and the host stacks.
+//
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
 
@@ -29,10 +34,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <ucontext.h>
 #include <unistd.h>
+#endif
 
 /** One fixed EE address window. */
 typedef struct HwWindow {
@@ -68,7 +77,11 @@ typedef struct HwTrap {
 
 static HwTrap gTraps[MAX_TRAPPED];
 static int gTrapCount;
+#ifndef _WIN32
 static struct sigaction gOldSegv, gOldTrap, gOldTerm, gOldInt, gOldAbrt;
+#else
+static void MirrorDump(void);
+#endif
 
 // The access being single-stepped on this thread (at most two pages: an unaligned access can cross).
 static __thread HwTrap* tStep[2];
@@ -87,12 +100,22 @@ static HwTrap* TrapFor(unsigned int addr)
 
 static void Protect(HwTrap* t)
 {
+#ifdef _WIN32
+    DWORD old;
+    VirtualProtect((void*)(unsigned long)t->page, PAGE, t->reads ? PAGE_NOACCESS : PAGE_READONLY, &old);
+#else
     mprotect((void*)(unsigned long)t->page, PAGE, t->reads ? PROT_NONE : PROT_READ);
+#endif
 }
 
 static void Unprotect(HwTrap* t)
 {
+#ifdef _WIN32
+    DWORD old;
+    VirtualProtect((void*)(unsigned long)t->page, PAGE, PAGE_READWRITE, &old);
+#else
     mprotect((void*)(unsigned long)t->page, PAGE, PROT_READ | PROT_WRITE);
+#endif
 }
 
 void HwTrapPage(unsigned int page, int reads, HwPrepare prepare, HwWritten written)
@@ -148,7 +171,12 @@ void HwWrite32(unsigned int addr, uint32_t value)
 
 static void Out(const char* s)
 {
+#ifdef _WIN32
+    DWORD n;
+    WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, (DWORD)strlen(s), &n, NULL);
+#else
     syscall(SYS_write, 2, s, strlen(s));
+#endif
 }
 
 static char* Hex(char* p, unsigned int v, int digits)
@@ -204,11 +232,61 @@ void HwDumpCounts(void)
             Out(line);
         }
     }
+#ifdef _WIN32
+    MirrorDump();
+#endif
     __sync_lock_release(&busy);
 }
 
 // ---- the fault / single-step handlers ----------------------------------------------------------------------------
 
+/**
+ * A fault at @p addr: when it is on a trapped page (and not one this instruction already steps), counts it, opens the
+ * page, runs the prepare hook and arms the single step -> 1; else 0 (not ours).
+ */
+static int TrapFault(unsigned int addr, int write, unsigned int pc)
+{
+    HwTrap* t = TrapFor(addr);
+    int slot = tStep[0] ? 1 : 0;
+
+    if (!t || t == tStep[0] || (slot == 1 && tStep[1]))
+        return 0;
+    if (write)
+        t->writeCount[(addr - t->page) / 4]++;
+    else
+        t->readCount[(addr - t->page) / 4]++;
+    if (!t->firstPc[(addr - t->page) / 4])
+        t->firstPc[(addr - t->page) / 4] = pc;
+    Unprotect(t);
+    tStep[slot] = t;
+    if (t->prepare)
+        t->prepare(t->page);
+    memcpy(tBefore[slot], (void*)(unsigned long)t->page, PAGE);
+    tStepWrite[slot] = write;
+    tStepAddr[slot] = addr;
+    return 1;
+}
+
+/** After the single step: the written hooks, and the pages closed again -> 0 when no step was armed (not ours). */
+static int TrapStepDone(void)
+{
+    int slot;
+
+    if (!tStep[0])
+        return 0;
+    for (slot = 0; slot < 2; slot++) {
+        HwTrap* t = tStep[slot];
+        if (!t)
+            continue;
+        if (t->written && tStepWrite[slot])
+            t->written(tStepAddr[slot], tBefore[slot]);
+        Protect(t);
+        tStep[slot] = NULL;
+    }
+    return 1;
+}
+
+#ifndef _WIN32
 static void Chain(struct sigaction* old, int sig, siginfo_t* si, void* uc)
 {
     if ((old->sa_flags & SA_SIGINFO) && old->sa_sigaction) {
@@ -230,50 +308,26 @@ static void OnSegv(int sig, siginfo_t* si, void* ucv)
 {
     ucontext_t* uc = ucv;
     unsigned int addr = (unsigned int)(unsigned long)si->si_addr;
-    HwTrap* t = TrapFor(addr);
     int write = (uc->uc_mcontext.gregs[REG_ERR] & PF_WRITE) != 0;
-    int slot = tStep[0] ? 1 : 0;
 
-    if (!t || t == tStep[0] || (slot == 1 && tStep[1])) {
+    if (!TrapFault(addr, write, (unsigned int)uc->uc_mcontext.gregs[REG_EIP])) {
         HwDumpCounts();
         Chain(&gOldSegv, sig, si, ucv);
         return;
     }
-    if (write)
-        t->writeCount[(addr - t->page) / 4]++;
-    else
-        t->readCount[(addr - t->page) / 4]++;
-    if (!t->firstPc[(addr - t->page) / 4])
-        t->firstPc[(addr - t->page) / 4] = (unsigned int)uc->uc_mcontext.gregs[REG_EIP];
-    Unprotect(t);
-    tStep[slot] = t;
-    if (t->prepare)
-        t->prepare(t->page);
-    memcpy(tBefore[slot], (void*)(unsigned long)t->page, PAGE);
-    tStepWrite[slot] = write;
-    tStepAddr[slot] = addr;
     uc->uc_mcontext.gregs[REG_EFL] |= EFLAGS_TF;
 }
 
 static void OnTrap(int sig, siginfo_t* si, void* ucv)
 {
     ucontext_t* uc = ucv;
-    int slot;
 
     if (!tStep[0]) {
         Chain(&gOldTrap, sig, si, ucv);
         return;
     }
     uc->uc_mcontext.gregs[REG_EFL] &= ~EFLAGS_TF;
-    for (slot = 0; slot < 2; slot++) {
-        HwTrap* t = tStep[slot];
-        if (!t)
-            continue;
-        if (t->written && tStepWrite[slot])
-            t->written(tStepAddr[slot], tBefore[slot]);
-        Protect(t);
-        tStep[slot] = NULL;
-    }
+    TrapStepDone();
 }
 
 static void OnEnd(int sig, siginfo_t* si, void* uc)
@@ -321,3 +375,159 @@ __attribute__((constructor(101))) static void HwMapWindows(void)
     atexit(HwDumpCounts);
     EeDevicesInstall();
 }
+
+#else /* _WIN32 */
+
+// ---- Windows: the EE mirrors of memory that cannot be aliased ------------------------------------------------------
+// The arena's mirrors are real views of one section (mem.c). The image's .data / .bss and the host thread stacks
+// cannot be mapped twice, so their mirrors (address | 0x20000000 or | 0x30000000) sit in ranges mem.c reserves
+// (HwMirrorRange) and are emulated: a fault on a mirror page commits it, copies the real page in, single-steps the
+// instruction there, copies the bytes it changed back, and closes the page again. Counted per page.
+
+#define MAX_MIRROR_RANGES 8
+#define MAX_MIRROR_PAGES 256
+
+static unsigned int gMirLo[MAX_MIRROR_RANGES], gMirHi[MAX_MIRROR_RANGES];
+static int gMirCount;
+static unsigned int gMirPage[MAX_MIRROR_PAGES], gMirReads[MAX_MIRROR_PAGES], gMirWrites[MAX_MIRROR_PAGES];
+static unsigned int gMirPc[MAX_MIRROR_PAGES];
+static volatile LONG gMirSeen;
+
+static __thread unsigned int tMir[2];                 // the mirror pages this instruction steps (0: none)
+static __thread unsigned char tMirBefore[2][PAGE];
+
+void HwMirrorRange(unsigned int lo, unsigned int hi)
+{
+    if (gMirCount < MAX_MIRROR_RANGES) {
+        gMirLo[gMirCount] = lo;
+        gMirHi[gMirCount++] = hi;
+    }
+}
+
+static void MirrorCount(unsigned int page, int write, unsigned int pc)
+{
+    unsigned int k, h = (page >> 12) % MAX_MIRROR_PAGES;
+    for (k = 0; k < MAX_MIRROR_PAGES; k++, h = (h + 1) % MAX_MIRROR_PAGES) {
+        if (gMirPage[h] == page || (!gMirPage[h] && InterlockedCompareExchange((volatile LONG*)&gMirPage[h],
+                                                                                (LONG)page, 0) == 0)) {
+            if (gMirPage[h] != page)
+                continue;
+            if (write)
+                gMirWrites[h]++;
+            else
+                gMirReads[h]++;
+            if (!gMirPc[h])
+                gMirPc[h] = pc;
+            return;
+        }
+    }
+}
+
+/** A fault at @p addr in a reserved mirror range whose real page is readable: arm the emulation -> 1. */
+static int MirrorFault(unsigned int addr, int write, unsigned int pc)
+{
+    unsigned int page = addr & ~(PAGE - 1), real = page & ~0x30000000u;
+    MEMORY_BASIC_INFORMATION mi;
+    int i, slot = tMir[0] ? 1 : 0;
+
+    for (i = 0; i < gMirCount && !(addr >= gMirLo[i] && addr < gMirHi[i]); i++)
+        ;
+    if (i == gMirCount || page == tMir[0] || (slot == 1 && tMir[1]))
+        return 0;
+    if (!VirtualQuery((void*)(unsigned long)real, &mi, sizeof mi) || mi.State != MEM_COMMIT ||
+        (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || !mi.Protect)
+        return 0;
+    if (!VirtualAlloc((void*)(unsigned long)page, PAGE, MEM_COMMIT, PAGE_READWRITE))
+        return 0;
+    memcpy((void*)(unsigned long)page, (void*)(unsigned long)real, PAGE);
+    memcpy(tMirBefore[slot], (void*)(unsigned long)page, PAGE);
+    tMir[slot] = page;
+    if (!InterlockedExchange(&gMirSeen, 1)) {
+        char line[112];
+        snprintf(line, sizeof line, "[hw] first EE mirror access to unaliased memory: 0x%08X at 0x%08X "
+                 "(emulated; counts at exit)\n", addr, pc);
+        Out(line);
+    }
+    MirrorCount(page, write, pc);
+    return 1;
+}
+
+static int MirrorStepDone(void)
+{
+    int slot, any = 0;
+    for (slot = 0; slot < 2; slot++) {
+        unsigned char* m = (unsigned char*)(unsigned long)tMir[slot];
+        unsigned char* r;
+        unsigned int k;
+        DWORD old;
+        if (!m)
+            continue;
+        r = (unsigned char*)((unsigned long)tMir[slot] & ~0x30000000ul);
+        for (k = 0; k < PAGE; k++)
+            if (m[k] != tMirBefore[slot][k])
+                r[k] = m[k];
+        VirtualProtect(m, PAGE, PAGE_NOACCESS, &old);
+        tMir[slot] = 0;
+        any = 1;
+    }
+    return any;
+}
+
+static void MirrorDump(void)
+{
+    unsigned int h;
+    char line[96];
+    for (h = 0; h < MAX_MIRROR_PAGES; h++) {
+        if (!gMirPage[h])
+            continue;
+        snprintf(line, sizeof line, "[hw]   mirror page 0x%08X %u / %u at 0x%08X\n", gMirPage[h], gMirReads[h],
+                 gMirWrites[h], gMirPc[h]);
+        Out(line);
+    }
+}
+
+static LONG CALLBACK HwVeh(EXCEPTION_POINTERS* ep)
+{
+    EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    CONTEXT* cx = ep->ContextRecord;
+
+    if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && er->NumberParameters >= 2) {
+        unsigned int addr = (unsigned int)er->ExceptionInformation[1];
+        int write = er->ExceptionInformation[0] == 1;
+        if (TrapFault(addr, write, (unsigned int)cx->Eip) || MirrorFault(addr, write, (unsigned int)cx->Eip)) {
+            cx->EFlags |= EFLAGS_TF;
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    if (er->ExceptionCode == EXCEPTION_SINGLE_STEP && (tStep[0] || tMir[0])) {
+        cx->EFlags &= ~EFLAGS_TF;
+        TrapStepDone();
+        MirrorStepDone();
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+/** Windows: the windows from VirtualAlloc at their PS2 addresses, the handler first in the vectored chain. */
+__attribute__((constructor(101))) static void HwMapWindows(void)
+{
+    unsigned int i;
+
+    for (i = 0; i < sizeof kHwWindows / sizeof kHwWindows[0]; i++) {
+        const HwWindow* w = &kHwWindows[i];
+        void* want = (void*)(unsigned long)w->base;
+        void* got = VirtualAlloc(want, w->size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+        if (got != want) {
+            fprintf(stderr, "hwmap: cannot map %s at 0x%08X (+0x%X): error %lu\n", w->what, w->base, w->size,
+                    (unsigned long)GetLastError());
+            fflush(stderr);
+            abort();
+        }
+    }
+    AddVectoredExceptionHandler(1, HwVeh);
+    atexit(HwDumpCounts);
+    EeDevicesInstall();
+}
+
+#endif /* _WIN32 */

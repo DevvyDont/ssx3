@@ -13,4 +13,18 @@ void HostStubAbort(const char* module, const char* name) __attribute__((noreturn
     __attribute__((weak)) void name(void); \
     void name(void) { HostStubAbort(module, #name); }
 
+/* Top-level asm: the assembler's name of C symbol n (i686 COFF prefixes '_'), the read-only data section, the
+   return to the previous section (COFF has no .previous; the compiler sets its own section per function), and
+   a weak absolute symbol n = v. */
+#ifdef _WIN32
+#define HOST_ASM_NAME(n) "_" #n
+#define HOST_ASM_RODATA ".section .rdata,\"dr\"\n"
+#define HOST_ASM_PREVIOUS ".text\n"
+#else
+#define HOST_ASM_NAME(n) #n
+#define HOST_ASM_RODATA ".section .rodata\n"
+#define HOST_ASM_PREVIOUS ".previous\n"
+#endif
+#define HOST_ASM_ABS(n, v) ".weak " HOST_ASM_NAME(n) "\n.set " HOST_ASM_NAME(n) ", " #v "\n"
+
 #endif /* HOST_STUB_H */

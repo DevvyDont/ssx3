@@ -245,8 +245,32 @@ typedef void (*CtorFn)(void);
  * The retail constructor table (asm data, emitted from the user's ELF into hostdata): word 0 is the count (or -1 for
  * a null-terminated list), then one `__sti__` / `func_X__FPv` static initializer per unit. The entries' argument is
  * not read, so calling them with none is safe.
+ *
+ * Windows: `__CTOR_LIST__` is the MinGW linker's own list (clang's constructors: host/'s and the game units' C++
+ * initializers), which the C runtime's __main walks; this __main replaces that one, so it walks both, the linker's
+ * first (on Linux .init_array runs those before main). The retail table is `ee_CTOR_LIST__` there
+ * (host_win32.coff_asm renames it).
  */
+#ifdef _WIN32
 extern CtorFn __CTOR_LIST__[];
+extern CtorFn ee_CTOR_LIST__[];
+#else
+extern CtorFn __CTOR_LIST__[];
+#define ee_CTOR_LIST__ __CTOR_LIST__
+#endif
+
+/** Runs a libgcc-style constructor list: last entry to first; word 0 is the count or -1 (null-terminated). */
+static void RunCtorList(CtorFn* list)
+{
+    unsigned long count = (unsigned long)list[0];
+    unsigned long i;
+
+    if (count == (unsigned long)-1)
+        for (count = 0; list[count + 1] != 0; count++)
+            ;
+    for (i = count; i >= 1; i--)
+        list[i]();
+}
 
 /**
  * __main: runs the game's static constructors once, as libgcc2's __main / __do_global_ctors do on the PS2: last
@@ -256,16 +280,12 @@ extern CtorFn __CTOR_LIST__[];
 void __main(void)
 {
     static int initialized;
-    unsigned long count;
-    unsigned long i;
 
     if (initialized)
         return;
     initialized = 1;
-    count = (unsigned long)__CTOR_LIST__[0];
-    if (count == (unsigned long)-1)
-        for (count = 0; __CTOR_LIST__[count + 1] != 0; count++)
-            ;
-    for (i = count; i >= 1; i--)
-        __CTOR_LIST__[i]();
+#ifdef _WIN32
+    RunCtorList(__CTOR_LIST__);
+#endif
+    RunCtorList(ee_CTOR_LIST__);
 }

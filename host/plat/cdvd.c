@@ -10,6 +10,9 @@
 #define _GNU_SOURCE
 #define _FILE_OFFSET_BITS 64    // a DVD image passes 2 GB: i386's default 32-bit off_t made the movies' reads EINVAL
 
+#ifdef _WIN32
+#define _POSIX_THREAD_SAFE_FUNCTIONS 200112L   // mingw time.h: gmtime_r / localtime_r
+#endif
 #include "eekernel.h"
 #include "hostlog.h"
 
@@ -19,29 +22,68 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <unistd.h>
+#endif
 
 #define SECTOR 2048
 #define SCECD_FUNC_READ 1          // the callback's argument for a finished read
 #define SCECD_COMPLETE 2           // sceCdDiskReady: ready
 #define SCECD_PS2DVD 0x14          // sceCdGetDiskType: a PS2 DVD
 
+#ifdef _WIN32
+static HANDLE gIso = INVALID_HANDLE_VALUE;
+#else
 static int gIso = -1;
+#endif
 static void (*gCallback)(int);
 static int gError;
 
-static int Iso(void)
+/** Opens the image once (the path in SSX3_ISO; from WSL, WSLENV=SSX3_ISO/p passes it translated). */
+static void Iso(void)
 {
-    if (gIso < 0) {
-        const char* path = getenv("SSX3_ISO");
-        if (!path || !*path)
-            HostFatal("cdvd", "set SSX3_ISO to the path of your own SSX 3 (NTSC-U) disc image");
-        gIso = open(path, O_RDONLY | O_CLOEXEC);
-        if (gIso < 0)
-            HostFatal("cdvd", "cannot open %s: %s", path, strerror(errno));
-        HostLog("cdvd", "disc image %s", path);
-    }
-    return gIso;
+    const char* path;
+#ifdef _WIN32
+    if (gIso != INVALID_HANDLE_VALUE)
+        return;
+#else
+    if (gIso >= 0)
+        return;
+#endif
+    path = getenv("SSX3_ISO");
+    if (!path || !*path)
+        HostFatal("cdvd", "set SSX3_ISO to the path of your own SSX 3 (NTSC-U) disc image");
+#ifdef _WIN32
+    gIso = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (gIso == INVALID_HANDLE_VALUE)
+        HostFatal("cdvd", "cannot open %s: error %lu", path, (unsigned long)GetLastError());
+#else
+    gIso = open(path, O_RDONLY | O_CLOEXEC);
+    if (gIso < 0)
+        HostFatal("cdvd", "cannot open %s: %s", path, strerror(errno));
+#endif
+    HostLog("cdvd", "disc image %s", path);
+}
+
+/** Reads @p size bytes at byte @p offset of the image (positional: the reader thread and the trace share it). */
+static long ReadAt(void* buf, unsigned int size, unsigned long long offset)
+{
+#ifdef _WIN32
+    OVERLAPPED ov;
+    DWORD got = 0;
+    Iso();
+    memset(&ov, 0, sizeof ov);
+    ov.Offset = (DWORD)offset;
+    ov.OffsetHigh = (DWORD)(offset >> 32);
+    if (!ReadFile(gIso, buf, size, &got, &ov))
+        return -1;
+    return (long)got;
+#else
+    Iso();
+    return (long)pread(gIso, buf, size, (off_t)offset);
+#endif
 }
 
 // SSX3_TRACE_CD: a trace of the disc reads, each named by the ISO 9660 file that holds it (1: every read; 2: a read
@@ -66,7 +108,7 @@ static void TraceWalk(unsigned int lsn, unsigned int size, const char* dir, int 
     unsigned char* buf = malloc(size);
     unsigned int at = 0;
 
-    if (!buf || pread(Iso(), buf, size, (off_t)lsn * SECTOR) != (ssize_t)size || depth > 8) {
+    if (!buf || ReadAt(buf, size, (unsigned long long)lsn * SECTOR) != (long)size || depth > 8) {
         free(buf);
         return;
     }
@@ -105,7 +147,7 @@ static const char* TraceName(unsigned int lsn, unsigned int* offset)
     if (!walked) {
         unsigned char pvd[SECTOR];
         walked = 1;
-        if (pread(Iso(), pvd, SECTOR, 16 * SECTOR) == SECTOR && memcmp(pvd + 1, "CD001", 5) == 0)
+        if (ReadAt(pvd, SECTOR, 16ull * SECTOR) == SECTOR && memcmp(pvd + 1, "CD001", 5) == 0)
             TraceWalk(Le32(pvd + 156 + 2), Le32(pvd + 156 + 10), "", 0);
         HostLog("cdvd", "trace: %d files on the disc", gTraceCount);
     }
@@ -182,11 +224,11 @@ int sceCdGetToc(unsigned char* toc)
 int sceCdRead(unsigned int lsn, unsigned int sectors, void* buf, void* mode)
 {
     size_t want = (size_t)sectors * SECTOR;
-    ssize_t got;
+    long got;
     (void)mode;
-    got = pread(Iso(), buf, want, (off_t)lsn * SECTOR);
+    got = ReadAt(buf, want, (unsigned long long)lsn * SECTOR);
     TraceRead(lsn, sectors, buf, __builtin_return_address(0));
-    gError = got == (ssize_t)want ? 0 : 0x32;   // SCECdErREAD
+    gError = got == (long)want ? 0 : 0x32;   // SCECdErREAD
     if (gError)
         HostLog("cdvd", "read of %u sectors at LSN %d (called from %p): %s", sectors, (int)lsn,
                 __builtin_return_address(0), got < 0 ? strerror(errno) : "short");

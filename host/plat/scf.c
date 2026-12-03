@@ -10,7 +10,14 @@
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
 
+#ifdef _WIN32
+#define _POSIX_THREAD_SAFE_FUNCTIONS 200112L   // mingw time.h: gmtime_r / localtime_r
+#endif
 #include <time.h>
+
+#ifdef _WIN32
+#define timegm _mkgmtime     // the UCRT's name for it
+#endif
 
 enum { SCF_SPDIF_OFF = 1, SCF_LANG_ENGLISH = 1, SCF_DATE_MMDDYYYY = 1, SCF_TIME_12HOUR = 1 };
 
