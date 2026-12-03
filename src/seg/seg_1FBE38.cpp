@@ -2914,7 +2914,12 @@ static inline char *refToPtr_EE98(unsigned i) { return (char*)(i << 2); }
 static inline char *conv_EE98(unsigned i) { if (i == 0) return 0; return refToPtr_EE98(i); }
 extern "C" int checkActiveNode(void*, int, void*);
 extern "C" void* cMemMan_alloc(int, void*, int, int);
-struct V4_EE98 { float x, y, z, w; V4_EE98(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {} };
+// A t4Vector built in place, with its 16-byte alignment: cDynamicParticleModifier copies the offset as one quadword
+// (lq on the PS2, an aligned SSE load on the host, which faults on a misaligned stack slot).
+struct V4_EE98 {
+    float x, y, z, w;
+    V4_EE98(float a, float b, float c, float d) : x(a), y(b), z(c), w(d) {}
+} __attribute__((aligned(16)));
 extern "C" void cMoveNode_addDynamicParticle_EE98(void*, void*, int, V4_EE98*) __asm__("cMoveNode_addDynamicParticle");
 void operator_delete(int*);
 extern char str_AddDynamicParticleData_EE98[] __asm__("str_AddDynamicParticleData");

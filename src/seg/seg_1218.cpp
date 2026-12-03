@@ -154,7 +154,16 @@ INCLUDE_ASM("seg/seg_1218", cComputer_followPathCruise);
 #ifdef SKIP_ASM
 
 // EA's cruise logic table ([O] cComputer::mCruiseLogic, member-function pointers like cruiseLogic).
+#if RETAIL_VTABLES
 extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4];
+#else
+// The retail table holds g++ 2.95 member pointers ({delta, index, pfn}: tComputerCruiseLogic); a host member pointer
+// has its compiler's layout, so the host builds the table from the four functions instead of taking the retail data.
+extern "C" cComputer::tCruiseLogicFn cComputer_mCruiseLogic[4] = {
+    &cComputer::jumpSetupCruise, &cComputer::followPathCruise, &cComputer::avoidTargetCruise,
+    &cComputer::attackTargetCruise,
+};
+#endif /* RETAIL_VTABLES */
 
 extern "C" float cComputer_calcTurn_0680(void*, t4Vector*) __asm__("cComputer_calcTurn");
 extern "C" int cComputer_checkForSpeedZone_0680(void*, float*, int*) __asm__("cComputer_checkForSpeedZone");
@@ -4424,22 +4433,6 @@ extern "C" int AITick();
 extern "C" void* cBE_getBE();
 cBEInterface* cBE_getInterface_C258(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cRider_moveFromCollision_m2537(void* rider, const t4Vector& v) __asm__("cRider_moveFromCollision");
-// The race (seg/seg_1FBE38 layout): riders by being index at 0x28.
-struct cRider_1218;
-struct sRace_7888 {
-    char pad_0x0[0x28];
-    cRider_1218* riders[1];     // 0x28
-};
-struct sGame_7888 {
-    char pad_0x0[0xC];
-    sRace_7888* race;           // 0xC
-};
-// The game singleton (SSXApp).
-struct sApp_7888 {
-    char pad_0x0[0x84];
-    sGame_7888* game;           // 0x84
-};
-extern sApp_7888* SSXApp_7888 __asm__("SSXApp");
 // Rider-rider collisions: for every other active rider, push the two apart when their sphere trees touch
 // (and exchange momentum along the contact), then shove the other rider when this one runs into it.
 
@@ -4471,7 +4464,7 @@ void cRider::checkOpponentCollisions()
     for (int i = 0; i < 6; i++) {
         if (!mRelations[i].mValid)
             continue;
-        cRider* other = (cRider*)SSXApp_7888->game->race->riders[i];
+        cRider* other = SSXApp->Game->AI->Riders[i];
         if (other->mIsActor != 0)
             continue;
         sRiderPair* orec = &other->mRelations[mAIIndex];
@@ -5105,8 +5098,6 @@ extern "C" void MEM_fill(void* dst, int value, int size);
 extern "C" float cComputer_setupWarp(void* self);
 extern "C" void cRider_updateTimeWarp(void* self, float v);
 int cRider_getControlState_A768(void*) __asm__("cRider_getControlState__FPv");
-// cComputer_getCruiseCmd's own self is still a view class (it calls the cruise logic pointer-to-member).
-extern "C" void cComputer_getCruiseCmd_A768(cComputer* self, tCruiseCmd* cmd) __asm__("cComputer_getCruiseCmd");
 extern "C" void cComputer_getPrewindCmd(cComputer* self, tPrewindCmd* cmd);
 extern "C" void cComputer_getGateCmd(cComputer* self, tGateCmd* cmd);
 extern "C" void cComputer_getNaturalAirCmd(cComputer* self, tNaturalAirCmd* cmd);
@@ -5133,7 +5124,7 @@ void cComputer::getControlCmd(tControlCmd* _cmd)
     int state = cRider_getControlState_A768(static_cast<cRider*>(this));
     switch (state) {
     case CS_Cruise:
-        cComputer_getCruiseCmd_A768(this, &_cmd->CruiseCmd);
+        getCruiseCmd(&_cmd->CruiseCmd);
         break;
     case CS_Prewind:
         getPrewindCmd(&_cmd->PrewindCmd);
@@ -5216,18 +5207,6 @@ void cComputer::readFromReplayFrame(cBxReplayFrame* data)
 //100%
 INCLUDE_ASM("seg/seg_1218", cComputer_getCruiseCmd);
 #ifdef SKIP_ASM
-class cObj_A960;
-typedef void (cObj_A960::*Fn_A960)(tCruiseCmd*);
-
-class cObj_A960 {
-public:
-    virtual void v0();
-    char pad[0xE20];
-    int mToRail;                // 0xE20 cComputer's cComputerState::mToRail (ai/computer.h)
-    char padE24[0xF44 - 0xE24];
-    Fn_A960 state;
-};
-
 extern "C" int cComputer_checkForReset(void*);
 extern "C" int cComputer_checkForBlock(void*);
 extern "C" int cComputer_checkForPunching(void*, int*);
@@ -5242,21 +5221,21 @@ extern "C" int cComputer_checkForPunching(void*, int*);
  *
  * @param cruiseCmd  the cruise command
  */
-extern "C" void cComputer_getCruiseCmd(cObj_A960* self, tCruiseCmd* cruiseCmd)
+void cComputer::getCruiseCmd(tCruiseCmd* cruiseCmd)
 {
     int punchRight;
-    cruiseCmd->Reset = cComputer_checkForReset(self);
-    self->mToRail = 0;
-    if (cComputer_checkForPunching(self, &punchRight)) {
+    cruiseCmd->Reset = cComputer_checkForReset(this);
+    mToRail = 0;
+    if (cComputer_checkForPunching(this, &punchRight)) {
         if (punchRight)
             cruiseCmd->AttackRight = 1;
         else
             cruiseCmd->AttackLeft = 1;
-    } else if (cComputer_checkForBlock(self)) {
+    } else if (cComputer_checkForBlock(this)) {
         cruiseCmd->AttackRight = 1;
         cruiseCmd->AttackLeft = 1;
     }
-    (self->*(self->state))(cruiseCmd);
+    (this->*cruiseLogic)(cruiseCmd);
 }
 #endif
 

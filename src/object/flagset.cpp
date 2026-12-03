@@ -486,8 +486,10 @@ struct sFlagSetVEntryC2E0b {
 /**
  * Writes a flag set to a replay frame.
  *
- * Writes the 0x60-byte set state (flag data, model id, instance count) through the stream's write slot (vtable entry
- * 1), then each instance in mInstances (+0x94, count +0x5C) through the instance-write slot (vtable entry 5).
+ * Writes the first 0x60 bytes of the tFlagSetState base (flag data, model id, instance count) through the stream's
+ * write slot (vtable entry 1), then each instance in mInstances (+0x94, count +0x5C) through the instance-write slot
+ * (vtable entry 5). The copy starts at the base, not at the object: the host puts cFlagSet's vptr first, so a copy
+ * from `this` would miss mCurrentNumInstances and the read would loop over the live count.
  *
  * @param stream  replay stream to write to
  */
@@ -495,7 +497,7 @@ void cFlagSet::writeToReplayFrame(cBxReplayFrame* stream)
 {
     int i;
     cFlagSet* self = this;
-    stream->write((const char*)self, 0x60);
+    stream->write((const char*)static_cast<tFlagSetState*>(self), 0x60);
     for (i = 0; i < self->mCurrentNumInstances; i++) {
         stream->writeReplayInstance(self->mInstances[i]);
     }
@@ -512,9 +514,9 @@ extern "C" void cFlagSet_CreateMesh(cFlagSet* self, tInstanceRecord* item);
 /**
  * Reads a flag set back from a replay frame.
  *
- * Reads the 0x60-byte set state through the stream's read slot (vtable entry 2), then each instance pointer through
- * vtable entry 3 into mInstances (+0x94), and rebuilds the cloth mesh from the first instance (cFlagSet_CreateMesh)
- * when the set is not empty.
+ * Reads the 0x60 bytes of the tFlagSetState base back through the stream's read slot (vtable entry 2), then each
+ * instance pointer through vtable entry 3 into mInstances (+0x94), and rebuilds the cloth mesh from the first instance
+ * (cFlagSet_CreateMesh) when the set is not empty.
  *
  * @param stream  replay stream to read from
  */
@@ -522,7 +524,7 @@ void cFlagSet::readFromReplayFrame(cBxReplayFrame* stream)
 {
     int i;
     cFlagSet* self = this;
-    stream->read((char*)self, 0x60);
+    stream->read((char*)static_cast<tFlagSetState*>(self), 0x60);
     for (i = 0; i < self->mCurrentNumInstances; i++) {
         self->mInstances[i] = stream->readReplayInstance();
     }

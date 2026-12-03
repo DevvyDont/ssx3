@@ -271,16 +271,16 @@ extern "C" int* tMissionMenuQueue_getNextEntry(void* list);
  * Picks the mission the Big Challenge start overlay offers: the next entry of the mission menu queue, or the local
  * mission when the queue is empty.
  *
- * Reads the queue at cWScriptMan_TheWScriptMan + 0x1C4 with tMissionMenuQueue_getNextEntry; its entry's first word, or
- * else the local mission id at +0x2A0, is stored as the overlay's mission id (+0x9C).
+ * Reads the world-script manager's MissionMenuQueue with tMissionMenuQueue_getNextEntry; its entry's first word, or
+ * else the manager's LocalMissionId, is stored as the overlay's mission id (+0x9C).
  */
 void cOVState_BIGCHALLENGE_START::getChallengeData()
 {
-    int* queueEntry = tMissionMenuQueue_getNextEntry((char*)cWScriptMan_TheWScriptMan + 0x1C4);
+    int* queueEntry = tMissionMenuQueue_getNextEntry(&((cWScriptMan*)cWScriptMan_TheWScriptMan)->MissionMenuQueue);
     if (queueEntry != 0) {
         mMissionId = *queueEntry;
     } else {
-        mMissionId = *(int*)((char*)cWScriptMan_TheWScriptMan + 0x2A0);
+        mMissionId = ((cWScriptMan*)cWScriptMan_TheWScriptMan)->LocalMissionId;
     }
 }
 #endif

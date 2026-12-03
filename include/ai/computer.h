@@ -215,6 +215,7 @@ public:
     void setCruiseLogic(int idx) __asm__("cComputer_setCruiseLogic");
     float calcTilt(const t4Vector* direction) __asm__("cComputer_calcTilt");
     void jumpSetupCruise(tCruiseCmd* cmd) __asm__("cComputer_jumpSetupCruise");
+    void getCruiseCmd(tCruiseCmd* cruiseCmd) __asm__("cComputer_getCruiseCmd");
     void getPrewindCmd(tPrewindCmd* cmd) __asm__("cComputer_getPrewindCmd");
     void getBoardPressCmd(tBoardPressCmd* cmd) __asm__("cComputer_getBoardPressCmd");
     void getRailslideCmd(tRailslideCmd* cmd) __asm__("cComputer_getRailslideCmd");
