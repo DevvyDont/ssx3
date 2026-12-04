@@ -1,0 +1,50 @@
+# pc/: PC-only features
+
+Online play, more in-depth options and other features the PS2 game never had live here. Every one is reachable only
+behind a setting or a game mode. **Classic**, the PS2's behaviour, is always available, and it is what you get with
+every pc/ feature off.
+
+## The layers of the fork
+
+- `src/`, `include/`: the matching decomp. The PS2 build stays byte-identical forever. PC concessions are
+  portability only (layout dual forms, `#ifdef HOST` fixes), never behaviour.
+- `host/`: the platform layer (renderer, input, audio, saves, settings, pacer): it does what the PS2 hardware and
+  SDK did, the way the game expects. `host/drafts/` holds the C of the functions src/ still keeps as asm (host build
+  only; its README).
+- `pc/`: PC-only features and behaviour changes. Each is behind a setting or a game mode; off = classic.
+
+The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_build.py, both targets) compiles
+`pc/*.c` / `*.cpp` with host/'s flags, as platform objects (`pc_<path>.o`).
+
+## How pc/ changes behaviour, in order of preference
+
+1. **The game's own seams.** New code at the game's factories, state tables and script hooks, as host/ does for
+   the platform (a factory that builds a PC class, a new state in a state table, a script command). No change to
+   src/.
+2. **Named hook points in src/.** `PC_HOOK(name, args...);` (include/pc_hook.h). On the PS2 it is `((void)0)`, and
+   the objects stay byte-identical (tools/full_check.sh proves it). On the PC it calls `PcHook_<name>(args...)` in
+   pc/hooks.cpp, the dispatcher. The arguments must have no side effects, since the PS2 never evaluates them. Every
+   hook is listed in one registry, pc/hooks.tsv (name, src site, purpose, setting). Its `PC_HOOK_DECL` goes in
+   include/pc_hook.h and its definition in pc/hooks.cpp. pc/hooks.cpp's header has the steps.
+3. **Whole-function overrides.** host/replaced_functions.txt lists the function, and a pc/ (or host/) definition
+   replaces the game's at link time (host_build weakens the game's). Each row carries a hash of the decomp's
+   original (tools/port/override_check.py; its docstring says what is hashed). When the original changes (a better
+   draft, a match, a readability round), the gate fails until the override is re-reviewed against the new original
+   and `override_check.py --update` accepts it.
+
+## Settings and save data
+
+- **Settings:** keys in the PC port's `settings.ini` (host/plat/settings.c, `PlatSetting` / `PlatSettingInt`,
+  `SSX3_<KEY>` environment overrides), one prefix per feature (`online_...`), documented in
+  notes/port/SETTINGS.md. A feature's default is off (classic) unless the user decides otherwise.
+- **Save data:** PC-only data goes in its own file in the save folder (`%APPDATA%\SSX3` on Windows, `SSX3_SAVE_DIR`
+  when set): `pc/<feature>.*`. The game's own saves (the `mc0` folder memory card, notes/port/SAVE.md) keep the
+  PS2 format and never hold pc/ data.
+
+## Gates (tools/full_check.sh)
+
+- `override_check`: the overrides' originals are unchanged, and the hook registry agrees with include/pc_hook.h,
+  pc/hooks.cpp and the `PC_HOOK` uses in src/.
+- `classic_check`: classic determinism. A scripted race on the Linux host, with the clock fixed, must log the same
+  rider positions at every tick as the reference.
+- The PS2 checks (objdiff, elf_check): a hook placed in src/ changes no object.

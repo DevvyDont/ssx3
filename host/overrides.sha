@@ -1,0 +1,26 @@
+# The decomp originals of the functions host/replaced_functions.txt replaces, hashed by
+# tools/port/override_check.py (its docstring says what is hashed). A changed original fails tools/full_check.sh until
+# the override is re-reviewed against it and `tools/port/override_check.py --update` rewrites this file.
+# SYMBOL                              HASH          KIND      SOURCE
+SNDPLATFORM_init                      5e8924adf6b1  skip_asm  src/ealib/seg_2B4578.c
+SNDPLATFORM_restore                   75043bbd2df5  skip_asm  src/ealib/seg_2B4578.c
+SNDPLATFORM_download                  66e23004529d  skip_asm  src/ealib/seg_2B4578.c
+SNDPLATFORM_downloadcomplete          13d5fd36493e  skip_asm  src/ealib/seg_2B4578.c
+SNDDRV_callIopRpc                     0ea5c28d798c  skip_asm  src/ealib/seg_2B4578.c
+RCMP_createSonyCodec                  c273f9ab4d70  skip_asm  src/ealib/seg_2AEDC0.cpp
+SSX_VD_create                         d56e28e2a765  skip_asm  src/mem/memstd.cpp
+cPadDevice_construct                  b9c7b5a956ec  skip_asm  src/input/inputparse.cpp
+cGraphicsMan_construct                672eb7cd0e89  skip_asm  src/render/particle.cpp
+_Z20cBezierMan_constructv             74fc85a6288f  skip_asm  src/render/bezierman.cpp
+cChunkResolve_construct               80cabf8dbe22  skip_asm  src/world/worldview.cpp
+_Z20cLensFxMan_constructv             7964d363ecc1  skip_asm  src/visualfx/lensfx.cpp
+cPS2GraphicsMan_EnableFilter          f944e03cb76b  skip_asm  src/render/font.cpp
+cPS2GraphicsMan_DisableFilter         93d6d0638175  skip_asm  src/render/font.cpp
+cPS2GraphicsMan_SetScreenBrightness   f1cc95d1034a  skip_asm  src/render/font.cpp
+cPS2GraphicsMan_GetScreenBrightness   ecb9d1afced9  skip_asm  src/render/font.cpp
+cPS2GraphicsMan_setBrightnessColour   ac0374f9e91f  skip_asm  src/render/particle.cpp
+cPS2GraphicsMan_getBrightnessColour   ea0426efd924  skip_asm  src/render/particle.cpp
+cPS2GraphicsMan_setScreenFade         8065f18c9d6f  skip_asm  src/render/particle.cpp
+cPS2GraphicsMan_getScreenFade         3ae9d0fb1ab4  skip_asm  src/render/particle.cpp
+cUIStateStack_render2D                f6895679c845  skip_asm  src/ui/uistate.cpp
+cUIGroup_render2D                     31c53b2d7f68  skip_asm  src/ui/uiengine.cpp
