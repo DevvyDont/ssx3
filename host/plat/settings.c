@@ -36,6 +36,9 @@ static const sSettingDef kDefs[] = {
     {"display", "brightness", "50", "0 to 100: the picture's brightness (a gamma curve); 50: the PS2's"},
     {"display", "widescreen", "1", "1: the 3D fills a wide picture with a wider view (Hor+), races and menus; race: "
                                    "races only; 0: 4:3, pillarboxed (movies always play 4:3)"},
+    {"display", "cutscene_letterbox", "auto", "cut scenes (race and event intros): 0 = the gameplay's picture; 1 = "
+                                              "the PS2's letterbox (bars, the picture squashed to 0.84 of its "
+                                              "height); auto = 1 only with widescreen = 0"},
     {"display", "ui", "native", "the 2D (HUD, menus, text) over a wide picture: native = its own shape at the "
                                 "picture's height, the HUD's edge widgets at the edges, the rest centred; 43 = the 4:3 "
                                 "layout centred; stretch = stretched across (as PCSX2's widescreen patches)"},

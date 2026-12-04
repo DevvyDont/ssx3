@@ -330,7 +330,7 @@ protected:
     };
 
     void resetViewport();
-    void setPerspectiveProjection(float fov, float zNear, float zFar);
+    void setPerspectiveProjection(float fov, float zNear, float zFar, float fovK);
     void setOrthographicProjection(float cx, float cy, float fx, float fy, float zNear, float zFar);
     void computeMatrices();
     float horPlus() const;
@@ -343,6 +343,7 @@ protected:
     void invalidateMatrices() { mMatricesValid = 0; }
     void setScissor(float x, float y, float w, float h);
     void setTVFormat(int df);
+    void applyTVFormat();
     int newTextureId(int bindId);
     void freeTexture(int id);
     void setTexture(int id, const char* data, const char* name, unsigned int width, unsigned int height,
@@ -361,12 +362,18 @@ protected:
      * ClipBoundBox and cGame::render's octree box both come from mNetMatrix.
      */
     float mHorPlus;
-    /** Round O2: the last frame rendered a race (mRaceViews): this frame's perspective views take the fov setting. */
-    int mFovRace;
-    int mRaceViews;
+    int mRaceViews;                 ///< this frame rendered a race (RenderFullScreenEffects): Hor+, the pacer
     int mDisplayMode;
     int mDTV;
-    tTVDisplayFormat mTVDisplayFormat;
+    tTVDisplayFormat mTVDisplayFormat;      ///< the format in effect (applyTVFormat); the game reads it back
+    /** Round W1: the format of the last SetTVDisplayFormat (the game's options, the video engine): the regular one. */
+    tTVDisplayFormat mTVRegular;
+    /**
+     * Round W1: the last SetTVDisplayFormat1 request (only cCutSceneTransitionMan makes them: its cut-scene format,
+     * the blend, the regular one back), in effect when PcCutSceneLetterbox() and mTVCutSceneSet.
+     */
+    tTVDisplayFormat mTVCutScene;
+    int mTVCutSceneSet;                     ///< round W1: a SetTVDisplayFormat1 request stands (until setTVFormat)
     tRGB mClearColour;
     sDisplayFilter mDisplayFilter;
     sViewport mViewport;

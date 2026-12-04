@@ -27,8 +27,14 @@
 /** Round O2: the game's pause flags (cPauseState_FlagsTable[the pause state]): 0 while nothing is paused. */
 extern int cPauseState_Flags;
 
-/** Round O2: pc/fov.cpp, the fov setting: the factor on a race view's projection scale (1: the PS2's view). */
+/**
+ * Round O2: pc/fov.cpp, the fov setting: the factor on a perspective projection's scale, 1 (the PS2's view) unless
+ * the projection is the player's riding camera (round W1: decided per call, from the game's camera state).
+ */
 extern "C" float PcFovScale(float halfFov);
+
+/** Round W1: pc/cutscene.cpp, cutscene_letterbox: 1 shows the game's cut-scene TV format, 0 keeps the regular one. */
+extern "C" int PcCutSceneLetterbox(void);
 
 extern int cMoviePlayer_m_isPlaying;    // round S10: a movie plays (movie/movieplayer: startPlay / purge)
 #pragma clang diagnostic pop
@@ -61,7 +67,6 @@ cNullGraphicsMan::cNullGraphicsMan()
     mLockedTexture = -1;
     mFrameCount = 0;
     mHorPlus = 1.0f;
-    mFovRace = 0;
     mRaceViews = 0;
     mDisplayMode = 0;
     mDTV = 0;
@@ -95,6 +100,8 @@ cNullGraphicsMan::cNullGraphicsMan()
     memset(&mGuardBandMatrix, 0, sizeof mGuardBandMatrix);
     memset(&mNetMatrix, 0, sizeof mNetMatrix);
     mMatricesValid = 0;
+    memset(&mTVDisplayFormat, 0, sizeof mTVDisplayFormat);
+    mTVCutSceneSet = 0;
     setTVFormat(GM_FULLSCREEN);
     resetViewport();
 }
@@ -230,6 +237,7 @@ void cNullGraphicsMan::DrawFrame()
     mLockedTexture = -1;
     *m_pCurrentDrawState = gDefaultDrawState;
     mFrameCount++;
+    applyTVFormat();                        // round W1: a cutscene_letterbox change applies from the next frame
     float aspect = GfxDisplayAspect();
     // Round S10: menus too (widescreen=1), while no movie plays (movies are 4:3); widescreen=race: races only.
     static int sWideMenus = -1;
@@ -238,7 +246,6 @@ void cNullGraphicsMan::DrawFrame()
         sGen = PlatSettingsGeneration(), sWideMenus = strcmp(PlatSetting("widescreen"), "race") != 0;
     int wide = mRaceViews || (sWideMenus && cMoviePlayer_m_isPlaying <= 0);
     mHorPlus = wide && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
-    mFovRace = mRaceViews != 0;             // round O2: the next frame's race views take the fov setting
     GfxPaceSetGameplay(mRaceViews && cPauseState_Flags == 0);  // round O2: fps in a race, else menu_fps too
     mRaceViews = 0;
     PlatConsoleFrame();                     // the dev console's commands, between frames (round C1; plat/console.h)
@@ -251,35 +258,60 @@ void cNullGraphicsMan::SetTVDisplayFormat(int df)
     setTVFormat(df);
 }
 
+/**
+ * SetTVDisplayFormat's values on the format in effect (other values of @p df change only mDisplayFormat, as on the
+ * PS2). Round W1: they are the regular format (mTVRegular), and they end any cut-scene request.
+ */
 void cNullGraphicsMan::setTVFormat(int df)
 {
-    mTVDisplayFormat.mDisplayFormat = df;
+    tTVDisplayFormat f = mTVDisplayFormat;
+    f.mDisplayFormat = df;
     switch (df) {
     case GM_FULLSCREEN:
-        mTVDisplayFormat.mfTVYOffset = 0.0f;
-        mTVDisplayFormat.mfTVYScale = 1.0f;
-        mTVDisplayFormat.mfXAspectAdjust = 1.0f;
-        mTVDisplayFormat.mfYAspectAdjust = 1.0f;
+        f.mfTVYOffset = 0.0f;
+        f.mfTVYScale = 1.0f;
+        f.mfXAspectAdjust = 1.0f;
+        f.mfYAspectAdjust = 1.0f;
         break;
     case GM_WIDESCREEN:
-        mTVDisplayFormat.mfTVYOffset = 0.125f;
-        mTVDisplayFormat.mfTVYScale = 0.75f;
-        mTVDisplayFormat.mfXAspectAdjust = 0.75f;
-        mTVDisplayFormat.mfYAspectAdjust = 0.75f;
+        f.mfTVYOffset = 0.125f;
+        f.mfTVYScale = 0.75f;
+        f.mfXAspectAdjust = 0.75f;
+        f.mfYAspectAdjust = 0.75f;
         break;
     case GM_ANIMORPHIC:
-        mTVDisplayFormat.mfXAspectAdjust = 0.75f;
-        mTVDisplayFormat.mfTVYOffset = 0.0f;
-        mTVDisplayFormat.mfTVYScale = 1.0f;
-        mTVDisplayFormat.mfYAspectAdjust = 1.0f;
+        f.mfXAspectAdjust = 0.75f;
+        f.mfTVYOffset = 0.0f;
+        f.mfTVYScale = 1.0f;
+        f.mfYAspectAdjust = 1.0f;
         break;
     }
+    mTVRegular = f;
+    mTVCutSceneSet = 0;
+    applyTVFormat();
 }
 
+/**
+ * The PS2's copy of a whole format. Only cCutSceneTransitionMan calls it (ForceToCutSceneMode, its blend in update,
+ * ForceToRegularMode): round W1 keeps the request in mTVCutScene and shows it only with cutscene_letterbox.
+ */
 void cNullGraphicsMan::SetTVDisplayFormat1(const tTVDisplayFormat& tvdf)
 {
     GFX_SLOT("SetTVDisplayFormat1", "%d", tvdf.mDisplayFormat);
-    mTVDisplayFormat = tvdf;
+    mTVCutScene = tvdf;
+    mTVCutSceneSet = 1;
+    applyTVFormat();
+}
+
+/**
+ * Round W1: the TV format in effect (mTVDisplayFormat): the last SetTVDisplayFormat1 request while one stands and
+ * PcCutSceneLetterbox() (pc/cutscene.cpp: the game's cut-scene letterbox and squash, the PS2's), else the regular
+ * format, so cut scenes keep the gameplay's picture. The game reads back the format in effect (GetTVDisplayFormat):
+ * the cut-scene manager's next regular copy, the HUD's letterbox scaling and the transitions' band agree with it.
+ */
+void cNullGraphicsMan::applyTVFormat()
+{
+    mTVDisplayFormat = mTVCutSceneSet && PcCutSceneLetterbox() ? mTVCutScene : mTVRegular;
 }
 
 const tTVDisplayFormat* cNullGraphicsMan::GetTVDisplayFormat()
@@ -386,8 +418,9 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
     }
     sx *= horPlus();
     // round J2: the fov setting as setPerspectiveProjection takes it (the records' matrices), so the immediate draws
-    // (screenWorld: board trails, the wake, ribbons, particles, sprites, lines) stay on the scene they belong to
-    float fovK = mFovRace ? PcFovScale(fov) : 1.0f;
+    // (screenWorld: board trails, the wake, ribbons, particles, sprites, lines) stay on the scene they belong to;
+    // round W1: one factor per call, from the camera the game projects now (pc/fov.cpp: riding cameras only)
+    float fovK = PcFovScale(fov);
     sx *= fovK;
     sy *= fovK;
     float zA = -minz / (maxz - minz);       // GS depth / its range: 1 at minz, 0 at maxz
@@ -401,7 +434,7 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
     m.row[2].w = 1.0f;
     m.row[3].z = -maxz * zA;
     setScissor(win.X, win.Y, win.W, win.H);
-    setPerspectiveProjection(fov, minz, maxz);
+    setPerspectiveProjection(fov, minz, maxz, fovK);
 }
 
 /**
@@ -433,9 +466,10 @@ static const float kZHi = 8388467.5f;
 /**
  * cPS2GraphicsMan::SetViewportPerspective's matrices (render/particle.cpp), formula for formula: the GS screen
  * matrix and its bounds, the GL-style mViewProj, the screen scale / offset, the guard-band mView with its scale /
- * offset and the sort constants. The window is the current one; the depth bias is the viewport's.
+ * offset and the sort constants. The window is the current one; the depth bias is the viewport's. @p fovK is the fov
+ * setting's factor on both scales (PcFovScale; 1: the PS2's view), the one SetViewportPerspective's mScreen took.
  */
-void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zFar)
+void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zFar, float fovK)
 {
     sProjection& pr = mViewport.mProj;
     float x = mViewport.mWindow.X, y = mViewport.mWindow.Y, w = mViewport.mWindow.W, h = mViewport.mWindow.H;
@@ -452,7 +486,6 @@ void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zF
         sy *= mTVDisplayFormat.mfYAspectAdjust;
     }
     sx *= horPlus();
-    float fovK = mFovRace ? PcFovScale(fov) : 1.0f;    // round O2: pc/fov.cpp (1: the PS2's view)
     sx *= fovK;
     sy *= fovK;
     float offX = 32768.0f - (float)(kScreenWidth * 8);
