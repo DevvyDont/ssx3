@@ -8,8 +8,8 @@
 //
 // Row "0" is the tab row (Display, Quality, Frame Rate, Interface; L1 / R1 switch tabs from any row), rows "1".."a"
 // are the tab's settings. A value list box holds a window of up to three choices (the previous, the current, the
-// next), so a slider or a long list of display modes fits its 32 entries: left / right selects a neighbour, the
-// setting changes at once (round O2's PlatGfxSet, host/plat/gfxsettings.h: applied and written to settings.ini) and
+// next), so a slider or a long list of display modes fits its 32 entries: left / right selects a neighbour (a list
+// wraps around at its ends, a slider stops there), the setting changes at once (round O2's PlatGfxSet, host/plat/gfxsettings.h: applied and written to settings.ini) and
 // the rows are rebuilt (a change can grey out other rows or change their choices). Display rows (PlatGfxIsDisplayRow)
 // ask "Keep these settings?" in the game's yes / no popup and revert after 15 s without a yes.
 //
@@ -184,6 +184,26 @@ bool IsHud(const sRow& row)
 bool IsActive(const sRow& row)
 {
     return IsHud(row) || PlatGfxRowActive(row.key);
+}
+
+/** Whether @p row is a slider (PlatGfxRange: field of view, brightness), which stops at its ends; lists wrap. */
+bool IsSlider(const sRow& row)
+{
+    int lo, hi, step;
+    return !IsHud(row) && PlatGfxRange(row.key, &lo, &hi, &step);
+}
+
+/**
+ * The choice @p delta steps from @p current of @p n: a list wraps around (left on the first choice is the last), a
+ * slider (@p wrap 0) does not. @return its index, or -1 past a slider's end
+ */
+int Step(int current, int delta, int n, bool wrap)
+{
+    if (n <= 0)
+        return -1;
+    if (wrap)
+        return ((current + delta) % n + n) % n;
+    return current + delta >= 0 && current + delta < n ? current + delta : -1;
 }
 
 /** The choices of @p row in menu order and the current one's index (@p current). @return the count */
@@ -428,12 +448,23 @@ void cPCStateGraphicsOptions::fillRow(int i, const sRow* row)
     static sPlatChoice choices[kPlatChoicesMax];
     int current;
     int n = Choices(*row, choices, &current);
-    int first = current > 0 ? current - 1 : 0;
-    int last = current + 1 < n ? current + 1 : n - 1;
-    for (int c = first; c <= last; c++)
-        AddChoice(box, *row, choices[c], c - current);
+    // The list box holds the previous choice (data -1), the current one (0) and the next (+1). It wraps at its ends,
+    // so on a list the previous and next are the wrapped neighbours (two choices: the other one, once); on a slider
+    // the box does not wrap and an end has no neighbour that side.
+    bool wrap = !IsSlider(*row);
+    int prev = Step(current, -1, n, wrap), next = Step(current, 1, n, wrap);
+    int index = 0;
+    if (prev >= 0 && prev != current) {
+        AddChoice(box, *row, choices[prev], -1);
+        index = 1;
+    }
     if (n > 0)
-        box->setCurrentEntryByIndex(current - first);
+        AddChoice(box, *row, choices[current], 0);
+    if (next >= 0 && next != current && next != prev)
+        AddChoice(box, *row, choices[next], 1);
+    if (n > 0)
+        box->setCurrentEntryByIndex(index);
+    box->setWrapping(wrap);
     SetActive(pair, text, box, IsActive(*row));
 }
 
@@ -475,8 +506,8 @@ void cPCStateGraphicsOptions::change(int row, int delta)
     static sPlatChoice choices[kPlatChoicesMax];
     int current;
     int n = Choices(r, choices, &current);
-    int next = current + delta;
-    if (next < 0 || next >= n)
+    int next = Step(current, delta, n, !IsSlider(r));
+    if (next < 0 || next == current)
         return;
     HostLog("pc", "graphics options: %s = %s", r.key, choices[next].value);
     if (IsHud(r)) {
