@@ -17,6 +17,7 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_2.h>
+#include <dxgi1_5.h>
 #include <d3dcompiler.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -379,11 +380,14 @@ public:
     virtual void BeginFrame(const sGfxDrawList& list);
     virtual void Draw(const sGfxDrawList& list);
     virtual void EndFrame(const sGfxDrawList& list);
+    virtual int DisplayPaced();
+    virtual int WaitDisplay(unsigned long long untilNs);
 
 private:
     enum {
         kMaxBlendStates = 64,
         kSwapBuffers = 2,
+        kSwapBuffersPaced = 3,                  ///< fps not native: one on screen, one queued, one drawn into
         kStatsFrames = 600
     };
     /** What the input assembler and shaders are set up for. */
@@ -553,6 +557,13 @@ private:
     int wantDump(int frame) const;
     unsigned char mWarnedBlend[81];             ///< blend equations already reported as approximate (A, B, C, D)
     int mWarnedPresent;
+    // round R2 (FRAMERATE.md 8): the swap chain's flags (again at each ResizeBuffers), vsync = 0's tearing, and with
+    // vsync and fps not native the frame-latency waitable object (a semaphore: one count per picture the display can
+    // take) and whether this picture took its count already (WaitDisplay)
+    UINT mSwapFlags;
+    int mTearing;
+    HANDLE mLatencyWait;
+    int mSlotHeld;
     int mNoWindow;                              ///< the window or its swap chain failed: frames are only dumped
     int mStats;
     double mStatsStart, mPresentMs, mPresentMax;
@@ -700,6 +711,10 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     }
     memset(mWarnedBlend, 0, sizeof mWarnedBlend);
     mWarnedPresent = 0;
+    mSwapFlags = 0;
+    mTearing = 0;
+    mLatencyWait = 0;
+    mSlotHeld = 0;
     mNoWindow = 0;
     mFrameCopy = 0;
     mFrameCopyTexture = 0;
@@ -823,6 +838,8 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     Release(mFrameView);
     Release(mFrame);
     Release(mBackBufferView);
+    if (mLatencyWait)
+        CloseHandle(mLatencyWait);
     Release(mSwapChain);
     Release(mContext);
     Release(mDevice);
@@ -884,7 +901,24 @@ int cGfxD3D11Backend::createDevice()
     return 1;
 }
 
-/** A flip-model swap chain on the SDL window's HWND (FLIP_DISCARD, else FLIP_SEQUENTIAL), RGBA8, frame latency 1. */
+/** Round R2: 1 when DXGI can present with tearing (IDXGIFactory5, Windows 10 1607 and later; variable refresh). */
+static int TearingSupported(IDXGIFactory2* factory)
+{
+    IDXGIFactory5* f5 = 0;
+    BOOL allow = FALSE;
+    if (FAILED(factory->QueryInterface(__uuidof(IDXGIFactory5), (void**)&f5)))
+        return 0;
+    if (FAILED(f5->CheckFeatureSupport(DXGI_FEATURE_PRESENT_ALLOW_TEARING, &allow, sizeof allow)))
+        allow = FALSE;
+    f5->Release();
+    return allow != FALSE;
+}
+
+/**
+ * A flip-model swap chain on the SDL window's HWND (FLIP_DISCARD, else FLIP_SEQUENTIAL), RGBA8, frame latency 1.
+ * Round R2: vsync = 0 allows tearing when DXGI can; fps not native has 3 buffers (a picture never waits for the one
+ * on screen), and with vsync a frame-latency waitable object the pacer waits on (WaitDisplay).
+ */
 int cGfxD3D11Backend::createSwapChain()
 {
     HWND hwnd = (HWND)PlatWindowNativeHandle();
@@ -915,18 +949,35 @@ int cGfxD3D11Backend::createSwapChain()
     sd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     sd.SampleDesc.Count = 1;
     sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    sd.BufferCount = kSwapBuffers;
+    sd.BufferCount = GfxPaceKeep() ? kSwapBuffersPaced : kSwapBuffers;
     sd.Scaling = DXGI_SCALING_STRETCH;
     sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     sd.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+    mTearing = !mVsync && TearingSupported(factory);
+    sd.Flags = (mTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0)
+               | (mVsync && GfxPaceKeep() ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0);
     hr = factory->CreateSwapChainForHwnd(mDevice, hwnd, &sd, 0, 0, &mSwapChain);
     if (FAILED(hr)) {
         sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;          // before Windows 10
         hr = factory->CreateSwapChainForHwnd(mDevice, hwnd, &sd, 0, 0, &mSwapChain);
     }
+    if (FAILED(hr) && sd.Flags) {
+        sd.Flags = 0;                                               // Windows 8: neither flag
+        mTearing = 0;
+        hr = factory->CreateSwapChainForHwnd(mDevice, hwnd, &sd, 0, 0, &mSwapChain);
+    }
     if (SUCCEEDED(hr)) {
         factory->MakeWindowAssociation(hwnd, DXGI_MWA_NO_ALT_ENTER);
-        dxgi->SetMaximumFrameLatency(1);
+        IDXGISwapChain2* sc2 = 0;
+        if ((sd.Flags & DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT)
+            && SUCCEEDED(mSwapChain->QueryInterface(__uuidof(IDXGISwapChain2), (void**)&sc2))) {
+            sc2->SetMaximumFrameLatency(1);
+            mLatencyWait = sc2->GetFrameLatencyWaitableObject();
+            sc2->Release();
+        } else {
+            dxgi->SetMaximumFrameLatency(1);
+        }
+        mSwapFlags = sd.Flags;
     }
     Release(factory);
     Release(adapter);
@@ -940,8 +991,10 @@ int cGfxD3D11Backend::createSwapChain()
     Release(back);
     if (FAILED(hr))
         return fail("the back buffer's view", hr);
-    HostLog("gfx", "D3D11: swap chain %dx%d, %s, vsync", mBackWidth, mBackHeight,
-            sd.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD ? "flip discard" : "flip sequential");
+    HostLog("gfx", "D3D11: swap chain %dx%d, %s, %u buffers, %s", mBackWidth, mBackHeight,
+            sd.SwapEffect == DXGI_SWAP_EFFECT_FLIP_DISCARD ? "flip discard" : "flip sequential", sd.BufferCount,
+            mLatencyWait ? "vsync, waitable (the pacer waits for each refresh)" : mVsync ? "vsync"
+            : mTearing ? "no vsync, tearing allowed" : "no vsync (no tearing support: the compositor drops pictures)");
     return 1;
 }
 
@@ -1408,7 +1461,7 @@ void cGfxD3D11Backend::resizeSwapChain(int width, int height)
 {
     Release(mBackBufferView);
     mContext->OMSetRenderTargets(0, 0, 0);
-    HRESULT hr = mSwapChain->ResizeBuffers(0, (UINT)width, (UINT)height, DXGI_FORMAT_UNKNOWN, 0);
+    HRESULT hr = mSwapChain->ResizeBuffers(0, (UINT)width, (UINT)height, DXGI_FORMAT_UNKNOWN, mSwapFlags);
     ID3D11Texture2D* back = 0;
     if (SUCCEEDED(hr))
         hr = mSwapChain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back);
@@ -2741,6 +2794,9 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
             return;
         if (!PlatWindowOpen() || !createSwapChain()) {
             HostLog("gfx", "D3D11: no window: frames are only drawn (and dumped with SSX3_FRAME_DIR)");
+            if (mLatencyWait)
+                CloseHandle(mLatencyWait);
+            mLatencyWait = 0;
             Release(mSwapChain);
             mNoWindow = 1;
             return;
@@ -2767,10 +2823,16 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     if (mDumpDir && mDumpWindow && wantDump(list.mFrame))
         dumpBackBuffer(list);
     double t0 = mStats ? NowMs() : 0.0;
-    // vsync: shown at the display's next refresh. Round F1: with the settings' fps paced, the pacer keeps to the
-    // display's rate itself and never waits here (flip discard: the newest picture at each refresh, no tearing)
+    // vsync: shown at the display's next refresh. Round R2: with the settings' fps paced, the pacer waited for the
+    // display (the waitable object), so this Present does not block; without the object the pacer keeps to the
+    // refresh rate by its clock and Present never waits (flip discard: the newest picture at each refresh). vsync = 0:
+    // shown at once, tearing allowed when DXGI can (else the compositor shows the newest at each refresh)
+    if (mLatencyWait && !mSlotHeld)         // a picture the pacer did not wait for (the tick's own, a dump's): wait
+        mSlotHeld = WaitForSingleObject(mLatencyWait, 100) == WAIT_OBJECT_0;
+    UINT sync = mVsync && (mLatencyWait || !GfxPaceKeep()) ? 1 : 0;
     unsigned long long swap0 = HostMonotonicNs();
-    HRESULT hr = mSwapChain->Present(mVsync && !GfxPaceKeep() ? 1 : 0, 0);
+    HRESULT hr = mSwapChain->Present(sync, mTearing ? DXGI_PRESENT_ALLOW_TEARING : 0);
+    mSlotHeld = 0;
     PlatPerfPresented(list.mFrame, HostMonotonicNs() - swap0);  // round P1: a picture, and the time Present took
     if (FAILED(hr) && !mWarnedPresent) {
         mWarnedPresent = 1;
@@ -2782,6 +2844,19 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
         if (ms > mPresentMax)
             mPresentMax = ms;
     }
+}
+
+int cGfxD3D11Backend::DisplayPaced()
+{
+    return mLatencyWait != 0;
+}
+
+int cGfxD3D11Backend::WaitDisplay(unsigned long long untilNs)
+{
+    if (!mLatencyWait || mSlotHeld)
+        return 1;
+    mSlotHeld = HostWaitHandleNs(mLatencyWait, untilNs);
+    return mSlotHeld;
 }
 
 /** Round S10: 1 when frame @p frame is dumped (SSX3_FRAME_EVERY, or a SSX3_FRAME_RANGES step). */

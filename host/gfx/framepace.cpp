@@ -18,7 +18,7 @@ namespace {
 
 enum {
     kMaxTicksBetween = 4,           ///< a longer gap between two kept ticks (a hitch, a load): no interpolation
-    kMinIntervalNs = 1000000,       ///< fps = uncapped: at most one picture per ms (no busy loop without a display)
+    kMinIntervalNs = 200000,        ///< fps = uncapped: at most 5000 pictures a second (no loop of empty pictures)
     kMaxCostNs = 4000000,           ///< the most one picture counts in the cost estimate (frame dumps take longer)
     kOtherQuiet = 2                 ///< no picture within ~2 ms (2 << 20 ns) of another thread's back-end call
 };
@@ -205,8 +205,11 @@ public:
 
     /** The presenter's next picture time (sHostPresenter::next). */
     unsigned long long NextNs() const;
-    /** Draws and presents one picture now, when it can be done by @p deadlineNs (sHostPresenter::present). */
-    int Present(unsigned long long deadlineNs);
+    /**
+     * Draws and presents one picture now, when it can be done by @p deadlineNs, waiting for the display until
+     * @p untilNs at most; @p mayRunLate: see sHostPresenter::present.
+     */
+    int Present(unsigned long long untilNs, unsigned long long deadlineNs, int mayRunLate);
     /** GfxPaceDrop. */
     void Drop();
 
@@ -231,6 +234,8 @@ private:
     void match();
     void draw(float alpha);
     void log(const sGfxDrawList& list, int pictures);
+    unsigned long long intervalNs() const;
+    void scheduleNext(unsigned long long startNs);
 
     cGfxBackend* mReal;
     pthread_mutex_t mMutex;
@@ -252,6 +257,7 @@ private:
     unsigned char* mUsed;           ///< the older tick's records already matched
     int mMaxUsed;
     unsigned long long mLastPresentNs;
+    unsigned long long mDueNs;      ///< round R2: when the next picture is due (the cadence of intervalNs)
     unsigned long long mCostNs;     ///< what a picture takes (draw and present), a running estimate
     int mLogSkipped;                ///< pictures not drawn: no time before the tick
     int mSubFrame;                  ///< pictures since the newer tick came
@@ -268,7 +274,7 @@ cGfxPaceBackend* gPacer;
 cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     : mReal(real), mNewer(0), mHave(0), mTicksBetween(1), mRecords(0), mNumRecords(0), mMaxRecords(0), mViews(0),
       mNumViews(0), mMaxViews(0), mOut(0), mNumOut(0), mMaxOut(0), mHash(0), mHashSize(0), mUsed(0), mMaxUsed(0),
-      mLastPresentNs(0), mCostNs(1000000), mLogSkipped(0), mSubFrame(0), mLogTicks(0), mLogPictures(0),
+      mLastPresentNs(0), mDueNs(0), mCostNs(1000000), mLogSkipped(0), mSubFrame(0), mLogTicks(0), mLogPictures(0),
       mLogMin(1 << 30), mLogMax(0), mLogSnapViews(0),
       mLogLerpViews(0), mLogWorlds(0), mLogChars(0), mLogDropped(0), mLogMaxGapNs(0), mLogStartNs(0),
       mLogCopyBytes(0.0), mTrace(0)
@@ -531,18 +537,21 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
     // tick's own, at once
     if (now >= mLastPresentNs + gIntervalNs && (idlePictures == 0 || mHave < 2)) {
         mLastPresentNs = now;
+        scheduleNext(now);
         draw(1.0f);
         if (mTrace)
             fprintf(mTrace, "P %llu %d %d 1.000\n", now, list.mFrame, mSubFrame);
     }
 }
 
-unsigned long long cGfxPaceBackend::NextNs() const
+/**
+ * Round R2: the least time between two pictures: the settings' fps, and with vsync the display's refresh period
+ * unless the back end waits for the display itself (DisplayPaced: a waitable swap chain).
+ */
+unsigned long long cGfxPaceBackend::intervalNs() const
 {
-    if (mHave == 0)
-        return 0;
     unsigned long long interval = gIntervalNs;
-    float hz = gVsync ? PlatWindowRefreshRate() : 0.0f;
+    float hz = gVsync && !mReal->DisplayPaced() ? PlatWindowRefreshRate() : 0.0f;
     static float sLoggedHz;
     if (hz != sLoggedHz) {
         sLoggedHz = hz;
@@ -550,10 +559,28 @@ unsigned long long cGfxPaceBackend::NextNs() const
     }
     if (hz > 1.0f && (unsigned long long)(1e9f / hz) > interval)
         interval = (unsigned long long)(1e9f / hz);        // vsync: the display's rate at most
-    return mLastPresentNs + interval;
+    return interval;
 }
 
-int cGfxPaceBackend::Present(unsigned long long deadlineNs)
+/**
+ * Round R2: the next picture's time after one that started at @p startNs: one interval after the last due time, so a
+ * picture that starts late (a sleep's overshoot, the game's tick) does not push every later one back. After a hitch
+ * of more than an interval, a new cadence from @p startNs: no burst of pictures to catch up.
+ */
+void cGfxPaceBackend::scheduleNext(unsigned long long startNs)
+{
+    unsigned long long interval = intervalNs();
+    mDueNs = mDueNs + interval > startNs ? mDueNs + interval : startNs + interval;
+}
+
+unsigned long long cGfxPaceBackend::NextNs() const
+{
+    if (mHave == 0)
+        return 0;
+    return mDueNs ? mDueNs : 1;     // (1: the first picture is due at once)
+}
+
+int cGfxPaceBackend::Present(unsigned long long untilNs, unsigned long long deadlineNs, int mayRunLate)
 {
     if (mHave == 0)
         return 0;
@@ -564,10 +591,31 @@ int cGfxPaceBackend::Present(unsigned long long deadlineNs)
         return 0;                   // another thread waits for the back end, or uses it now (see Lock)
     if (mStripFrame >= 0 && t.mList.mFrame >= mStripFrame && t.mList.mFrame < mStripFrame + 3)
         return 0;                   // SSX3_PACE_STRIP: only the strip's pictures for these ticks
-    if (now + mCostNs + mCostNs / 4 > deadlineNs) {
+    // the latest a picture may start, so that it ends by the deadline by the cost estimate (else it would hold the
+    // game's next tick back). Round R2: with vsync, a waitable swap chain and a cap above the display's rate (every
+    // refresh wants a picture), when @p mayRunLate (main waits for the baton: the vblank and its pad sample come on
+    // time from another thread), until the deadline itself: main's tick then starts up to a picture late, where a
+    // skipped picture would leave the last one on screen for a second refresh. Below the display's rate (fps = 120 at
+    // 240 Hz) the picture is skipped and the next one comes right after the tick: the cadence keeps that phase
+    int paced = mReal->DisplayPaced();
+    float hz = paced && mayRunLate ? PlatWindowRefreshRate() : 0.0f;
+    int runLate = hz > 1.0f && (double)intervalNs() * hz < 1e9;
+    unsigned long long need = mCostNs + mCostNs / 4;
+    unsigned long long last = runLate ? deadlineNs : deadlineNs > need ? deadlineNs - need : 0;
+    if (now > last) {
         mLogSkipped++;
         mCostNs -= mCostNs / 32;    // (an estimate raised by one slow picture, a frame dump, comes back down)
-        return 0;                   // it would hold the game's next tick back
+        return 0;
+    }
+    if (paced) {                    // round R2: wait for the display's next refresh, until the latest start at most
+        int ready = mReal->WaitDisplay(untilNs < last ? untilNs : last);
+        unsigned long long waited = HostMonotonicNs() - now;
+        PlatPerfDisplayWait(waited);
+        now += waited;
+        if (!ready || now > last) {
+            mLogSkipped++;
+            return 0;
+        }
     }
     float alpha = 1.0f;
     if (mHave == 2 && mTicksBetween <= kMaxTicksBetween) {
@@ -578,6 +626,7 @@ int cGfxPaceBackend::Present(unsigned long long deadlineNs)
     if (mLastPresentNs && now - mLastPresentNs > mLogMaxGapNs)
         mLogMaxGapNs = now - mLastPresentNs;
     mLastPresentNs = now;
+    scheduleNext(now);
     PlatPerfPresenterBegin();       // round P1: a picture in main's wait counts as main's work (CPU TIME)
     draw(alpha);
     PlatPerfPresenterEnd();
@@ -636,10 +685,10 @@ unsigned long long PresenterNext()
     return gPacer ? gPacer->NextNs() : 0;
 }
 
-/** sHostPresenter::present: one picture by @p deadlineNs; 1 when one was presented. */
-int PresenterPresent(unsigned long long deadlineNs)
+/** sHostPresenter::present: one picture by @p deadlineNs (see there); 1 when one was presented. */
+int PresenterPresent(unsigned long long untilNs, unsigned long long deadlineNs, int mayRunLate)
 {
-    return gPacer ? gPacer->Present(deadlineNs) : 0;
+    return gPacer ? gPacer->Present(untilNs, deadlineNs, mayRunLate) : 0;
 }
 
 int (*gTickSema)();                 ///< GfxPaceWrap's: the main loop's tick semaphore

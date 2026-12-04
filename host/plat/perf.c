@@ -5,6 +5,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "console.h"
 #include "eekernel.h"
@@ -38,6 +39,7 @@ typedef struct {
     unsigned long long startNs, mainWait0;
     int pictures, gameFrames;
     unsigned long long swapRunNs, swapPresenterNs, presenterNs;
+    unsigned long long displayNs;   ///< round R2: the pacer's waits for the display (PlatPerfDisplayWait)
     unsigned long long gpuNs;
     int gpuCount;
     double latencyMs;               ///< sum of present - sample
@@ -67,6 +69,7 @@ static sPlatPerfView gView;
 static float gPing = -1.0f;
 static unsigned long long gNextLogNs;
 static double gLogEventMs[2];       // since the last log line: event-to-first-present sums ([0] SDL, [1] script)
+static double gLogCpuSec, gLogCpuWallSec;  // round R2: the process's CPU time and the wall time at the last log line
 static int gLogEventCount[2];
 
 static const struct {
@@ -107,7 +110,10 @@ static void Init(void)
         return;
     gInit = 1;
     gOverlay = PlatSettingInt("perf_overlay", 0) != 0;
-    gItems = ParseItems(PlatSetting("perf_overlay_items"));
+    e = PlatSetting("perf_overlay_items");
+    if (!strcmp(e, "fps,cpu,tick,gpu,latency"))
+        e = "fps,frametime,cpu,tick,gpu,latency";   // round R2: round P1's default, untouched: the new default
+    gItems = ParseItems(e);
     e = getenv("SSX3_PERF_LOG");
     gLogEvery = e ? atoi(e) : 0;
     gPaced = strcmp(PlatSetting("fps"), "native") != 0;
@@ -144,6 +150,15 @@ unsigned int PlatPerfView(sPlatPerfView* view)
     *view = gView;
     view->pingMs = gPing;
     return gView.serial;
+}
+
+/** Round R2: the CPU time of the whole process (every thread) in s, or < 0 when the system cannot tell. */
+static double ProcessCpuSec(void)
+{
+    struct timespec ts;
+    if (clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &ts) != 0)
+        return -1.0;
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
 /** Starts a new window at @p now. */
@@ -197,6 +212,16 @@ static void EndWindow(unsigned long long now)
                 gLogEventCount[0] ? gLogEventMs[0] / gLogEventCount[0] : -1.0, gLogEventCount[0],
                 gLogEventCount[1] ? gLogEventMs[1] / gLogEventCount[1] : -1.0, gLogEventCount[1],
                 waitNs * 100.0 / wallNs, (double)w->overlayNs / 1e6 / w->pictures);
+        {
+            double cpu = ProcessCpuSec(), wall = (double)now / 1e9;
+            HostLog("perf", "present: Present() %.3f ms + display wait %.3f ms per picture; process CPU %.2f cores "
+                    "(CPU time / wall time since the last line)",
+                    (double)(w->swapRunNs + w->swapPresenterNs) / 1e6 / w->pictures,
+                    (double)w->displayNs / 1e6 / w->pictures,
+                    gLogCpuWallSec > 0.0 && cpu >= 0.0 ? (cpu - gLogCpuSec) / (wall - gLogCpuWallSec) : -1.0);
+            gLogCpuSec = cpu;
+            gLogCpuWallSec = wall;
+        }
         {
             static unsigned int sDirect, sWoken, sMissed;
             static unsigned long long sPumpNs, sDelayNs;
@@ -292,6 +317,11 @@ void PlatPerfGameFrame(int frame)
     }
     pthread_mutex_unlock(&gLock);
     r->sampleNs = gLastSampleNs;
+}
+
+void PlatPerfDisplayWait(unsigned long long ns)
+{
+    gWin.displayNs += ns;
 }
 
 void PlatPerfPresenterBegin(void)

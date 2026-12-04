@@ -73,6 +73,8 @@ void PlatPerfPresented(int frame, unsigned long long swapNs);
 void PlatPerfGpuTime(unsigned long long ns);
 /** The game handed the back end its frame @p frame (cPCGraphicsMan::DrawFrame): one game frame. Main thread. */
 void PlatPerfGameFrame(int frame);
+/** Round R2: the pacer waited @p ns for the display to take a picture (vsync with a waitable swap chain). */
+void PlatPerfDisplayWait(unsigned long long ns);
 /** The pacer draws a picture in main's wait (cGfxPaceBackend::Present): its time counts as main's work. */
 void PlatPerfPresenterBegin(void);
 /** End of PlatPerfPresenterBegin's picture. */

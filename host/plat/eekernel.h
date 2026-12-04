@@ -39,6 +39,20 @@ unsigned int HostClockSpeed(void);
 /** The host's monotonic clock in ns (not scaled by SSX3_SPEED). */
 unsigned long long HostMonotonicNs(void);
 
+/**
+ * Round R2 (plat/hostsleep.c): sleeps @p ns of host time, precisely: on Windows a high-resolution waitable timer and
+ * a spin of at most 0.3 ms at the end (Windows' own timed waits end up to a millisecond late); elsewhere nanosleep.
+ */
+void HostSleepNs(unsigned long long ns);
+
+#ifdef _WIN32
+/**
+ * Round R2: waits for the Windows handle @p handle (a HANDLE) until host time @p untilNs (HostMonotonicNs), with
+ * HostSleepNs's timer. @return 1 when it was signalled (and so taken, for a semaphore), 0 at @p untilNs
+ */
+int HostWaitHandleNs(void* handle, unsigned long long untilNs);
+#endif
+
 /** The host time (HostMonotonicNs) the last vblank was delivered at. */
 unsigned long long HostLastVblankNs(void);
 
@@ -76,10 +90,13 @@ typedef struct {
     /** The host time (HostMonotonicNs) the next picture is wanted at, or 0: none (nothing to show). */
     unsigned long long (*next)(void);
     /**
-     * Presents one picture when it expects to be done by host time @p deadlineNs (the next vblank or alarm: a picture
-     * must not hold the game's tick back). @return 1 when it presented, 0 when it did not (no time)
+     * Presents one picture when it expects to be done by host time @p deadlineNs (the next vblank: a picture must not
+     * hold the game's tick back), waiting for the display (vsync) at most until @p untilNs (<= deadlineNs; round R2:
+     * the next alarm, which a picture under way may delay, by its cost). Round R2: @p mayRunLate, main waits for the
+     * baton (another thread delivers the vblank): with vsync, a picture whose display refresh has come may start
+     * until @p deadlineNs and so delay main's tick by its cost. @return 1 when it presented, 0 when not
      */
-    int (*present)(unsigned long long deadlineNs);
+    int (*present)(unsigned long long untilNs, unsigned long long deadlineNs, int mayRunLate);
     /**
      * The semaphore main waits on between two ticks (cAppMan_mainLoop's ExecutionMan->wait(): cPS2ExecutionMan's
      * mSyncSema, which the timer thread signals once per tick), or 0 while it is not known: no pictures then.

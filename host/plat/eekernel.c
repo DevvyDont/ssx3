@@ -321,13 +321,17 @@ static void PumpBeforeVblank(void)
         MainPumps();
         return;
     }
-    if (!m->used || m->state == THS_RUN || gMainPresenting)
-        return;                     // main runs (its frame end pumps) or draws a picture (which pumps)
+    if (!m->used || m->state == THS_RUN)
+        return;                     // main runs (its frame end pumps)
+    t0 = HostNs();
+    until = t0 + kPumpWaitNs;
+    // round R2: main may be in the pacer's present (a picture that runs past this vblank with vsync, FRAMERATE.md 8,
+    // or its wait for the display): wait for it to come back, then ask for the pump as usual
+    while (gMainPresenting && HostNs() < until)
+        TimedWait(&gPumpCv, until);
     serial = gPumpSerial;
     gPumpWanted = 1;
     pthread_cond_signal(&m->cv);
-    t0 = HostNs();
-    until = t0 + kPumpWaitNs;
     while (gPumpSerial == serial && HostNs() < until)
         TimedWait(&gPumpCv, until);
     gPumpDelayNs += HostNs() - t0;
@@ -349,7 +353,6 @@ static void MainResumes(uint64_t fromNs)
 // ---- round F1: the presenter of in-between pictures (notes/port/FRAMERATE.md) --------------------------------------
 
 static const sHostPresenter* gPresenter;    // gfx/framepace.cpp's, when settings fps is not native
-static pthread_cond_t gIdleCv;              // an idle thread other than main waits on it, the lock released
 
 void HostSetPresenter(const sHostPresenter* presenter)
 {
@@ -384,11 +387,10 @@ static uint64_t EeToHostNs(uint64_t ee)
     return gClockEpoch + (ee - gClockEpoch) / HostClockSpeed();
 }
 
-/** Round F1: sleeps @p ns nanoseconds of host time (the lock is not touched). */
+/** Round F1: sleeps @p ns nanoseconds of host time (the lock is not touched); precisely since round R2. */
 static void SleepNs(uint64_t ns)
 {
-    struct timespec ts = { (time_t)(ns / 1000000000ull), (long)(ns % 1000000000ull) };
-    nanosleep(&ts, NULL);
+    HostSleepNs(ns);
 }
 
 static void KernelInit(void)
@@ -397,7 +399,6 @@ static void KernelInit(void)
     pthread_mutexattr_init(&a);
     pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);   // handlers call kernel functions with it held
     pthread_mutex_init(&gK, &a);
-    pthread_cond_init(&gIdleCv, NULL);
     pthread_cond_init(&gPumpCv, NULL);
 }
 
@@ -584,7 +585,9 @@ static void* HostThreadMain(void* p);
  */
 static void IdleWait(uint64_t waitNs)
 {
-    uint64_t end = HostNs() + waitNs;
+    // round R2: a picture must be done by the next vblank (the game's tick), but may run past an alarm (the sound
+    // driver's, ~100 a second): the alarm comes after it, at most a picture late (~1 ms; the sound has 2 buffers)
+    uint64_t end = HostNs() + waitNs, vblank = EeToHostNs(gNextVblank);
     static int sLog = -1;
     static uint64_t sHist[2][5], sNextLog;
     if (sLog < 0)
@@ -605,8 +608,12 @@ static void IdleWait(uint64_t waitNs)
         }
     }
     if (tSelf != 1) {
-        while (HostNs() < end)
-            TimedWait(&gIdleCv, end);
+        uint64_t now;
+        while ((now = HostNs()) < end) {        // round R2: a precise sleep (a timed wait ends up to a ms late)
+            pthread_mutex_unlock(&gK);
+            SleepNs(end - now);
+            pthread_mutex_lock(&gK);
+        }
         return;
     }
     for (;;) {
@@ -622,7 +629,7 @@ static void IdleWait(uint64_t waitNs)
             SleepNs(at - now);
             continue;
         }
-        if (!gPresenter->present(end)) {            // no time for a picture before the tick
+        if (!gPresenter->present(end, vblank, 0)) {     // no time for a picture before the tick
             now = HostNs();
             if (now < end)
                 SleepNs(end - now);
@@ -872,11 +879,10 @@ static void Reschedule(EeThread* self)
                 __atomic_add_fetch(&gLsProgress, 1u, __ATOMIC_RELAXED);
             } else if (due > now) {
                 uint64_t wait = (due - now) / HostClockSpeed();     // EE ns -> host ns
-                struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
                 if (gPresenter && (self != &gThreads[1] || MainWaitsForTick()))
                     IdleWait(wait);          // round F1: main presents meanwhile
                 else
-                    nanosleep(&ts, NULL);    // idle: every EE thread waits (the kernel lock stays held: no one runs)
+                    SleepNs(wait);           // idle: every EE thread waits (the kernel lock stays held: no one runs)
             }
             if (gMaskedByDi)
                 HostFatal("thread", "every EE thread waits with interrupts disabled (di)");
@@ -921,15 +927,24 @@ static void Reschedule(EeThread* self)
                     int presented;
                     gMainPresenting = 1;
                     pthread_mutex_unlock(&gK);
-                    presented = gPresenter->present(vblank);
+                    presented = gPresenter->present(vblank, vblank, 1);
                     pthread_mutex_lock(&gK);
                     gMainPresenting = 0;
-                    if (!presented && gRunning != (int)(self - gThreads))
+                    pthread_cond_broadcast(&gPumpCv);   // round R2: a vblank may wait for this picture's pump
+                    if (!presented && gRunning != (int)(self - gThreads) && !gPumpWanted)
                         TimedWait(&self->cv, vblank > now + 1000000u ? vblank : now + 1000000u);
                     continue;
                 }
                 if (at) {
-                    TimedWait(&self->cv, at);
+                    // round R2: a precise sleep, the lock released, until the picture or the vblank (a timed wait
+                    // ends up to a millisecond late on Windows). Nothing wakes main before the vblank: its tick and
+                    // the vblank's input pump (gPumpWanted) both come with it
+                    uint64_t until = EeToHostNs(gNextVblank);
+                    until = at < until ? at : until;
+                    pthread_mutex_unlock(&gK);
+                    if (until > now)
+                        SleepNs(until - now);
+                    pthread_mutex_lock(&gK);
                     continue;
                 }
             }

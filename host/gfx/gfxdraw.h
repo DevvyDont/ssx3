@@ -520,6 +520,20 @@ public:
         (void)id, (void)file, (void)size, (void)dds, (void)gsWidth, (void)gsHeight, (void)lodK;
         return 0;
     }
+    /**
+     * Round R2: 1 when the back end paces pictures to the display itself (vsync with a frame-latency waitable swap
+     * chain): the pacer then waits for it (WaitDisplay) instead of keeping to the refresh rate by its own clock.
+     */
+    virtual int DisplayPaced() { return 0; }
+    /**
+     * Round R2: waits until the display can take a picture without Present blocking, or until host time @p untilNs
+     * (HostMonotonicNs). @return 1 when it can (the back end keeps that until its next Present), 0 at @p untilNs
+     */
+    virtual int WaitDisplay(unsigned long long untilNs)
+    {
+        (void)untilNs;
+        return 1;
+    }
 };
 
 /**
@@ -538,6 +552,8 @@ public:
     virtual void EndFrame(const sGfxDrawList& list);
     virtual int ZSampleResult(const void* key, int* visible, int* total);
     virtual void CreateTarget(int id, int width, int height);
+    virtual int DisplayPaced() { return mFirst->DisplayPaced(); }
+    virtual int WaitDisplay(unsigned long long untilNs) { return mFirst->WaitDisplay(untilNs); }
 
 private:
     cGfxBackend* mFirst;
