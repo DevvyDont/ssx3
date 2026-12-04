@@ -60,6 +60,10 @@ PC_HOOK_DECL_INT(locale_text, (int lang, unsigned int key, unsigned short** text
  * follows the device (pc/title.cpp, setting title_any_input). */
 struct cFEStateTitle;
 PC_HOOK_DECL(title_update, (struct cFEStateTitle* state));
+/* cKeyboardPopup::onUpdate, every logic step the game's on-screen keyboard updates: the PC keyboard types into its box
+ * (pc/textentry.cpp, host/plat/textinput.c; setting keyboard_typing). */
+struct cKeyboardPopup;
+PC_HOOK_DECL(keyboard_update, (struct cKeyboardPopup* kb));
 
 #else /* the PS2 build */
 

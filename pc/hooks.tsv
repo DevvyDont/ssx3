@@ -6,3 +6,4 @@ options_game_select	src/fe/festateoptions.cpp:cFEStateOptionsGame::onWidgetEvent
 game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or lifted	ps2_30fps_lock
 locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save data, the title's prompt)	pc_text
 title_update	src/fe/ovstates.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input
+keyboard_update	src/fe/fepopup.cpp:cKeyboardPopup::onUpdate	the keyboard types into the on-screen keyboard	keyboard_typing

@@ -27,6 +27,7 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 #include "hostlog.h"
 #include "input.h"
 #include "settings.h"
+#include "textinput.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -432,6 +433,7 @@ void PlatWindowPump(void)
         SDL_SetWindowSize(gWindow, gResizeWidth, gResizeHeight);
     }
     PlatConsolePump(gWindow);
+    PlatTextPump(gWindow);              // round K4: its script, SDL's text input on while the game's keyboard is up
     PumpEvents();
 }
 
@@ -452,6 +454,8 @@ static void PumpEvents(void)
             ToggleFullscreen();             // Alt+Enter: the game does not see it
             continue;
         }
+        if (PlatTextSdlEvent(&e))
+            continue;                   // round K4: text typed into the game's on-screen keyboard (plat/textinput)
         if (PlatConsoleSdlEvent(&e, gWindow))
             continue;                   // the console's toggle, and every key while it is open (plat/console)
         PlatAnyInputSdlEvent(&e);       // round T1: a key or a left click for the title (plat/anyinput)

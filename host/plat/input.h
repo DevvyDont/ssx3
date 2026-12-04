@@ -28,6 +28,8 @@
 //     stick, TFGH = right stick, I J K L = Triangle Square Cross Circle, Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
 //     Enter = Start, Tab = Select; while no binding has them, Space = Cross, keypad Enter = Start and Esc /
 //     Backspace = Triangle (the menus' back).
+//     Round K4: while the game's on-screen keyboard is up, the keyboard types into it instead (plat/textinput): no
+//     key reaches the pad, a key held then stays idle until it is released, and Esc holds Triangle (Previous).
 //   - The script, SSX3_PAD_SCRIPT (any host; no SDL): inputs held over ranges of pad frames, deterministic. A pad
 //     frame is one cacheInput tick (one vblank sample, the game's 60 Hz logic step: each preUpdate takes one sample
 //     from the ring in order); frame 0 is player 1's first sample. Syntax (notes/port/INPUT.md):
@@ -103,7 +105,9 @@ int PlatInputFaceLabel(int device, int face);
 
 /**
  * The keys bound to value @p value (0..23, the 24 values above: a button, or a stick's half-axis) on the keyboard,
- * as SDL scancodes, primary first. @return how many (at most @p max)
+ * as SDL scancodes, primary first. Round K4: while the keyboard types into the game's on-screen keyboard, Cross,
+ * Triangle, L1 and R1 give the keys that do their job there: Enter, Esc, Shift, Caps Lock. @return how many (at most
+ * @p max)
  */
 int PlatInputKeysFor(int value, int* keys, int max);
 

@@ -109,6 +109,8 @@ static const sSettingDef kDefs[] = {
                                          "themes, the keyboard's Dark)"},
     {"input", "title_any_input", "1", "1: any key, gamepad button or left click continues the title; 0: Start or "
                                       "Cross only (the PS2's)"},
+    {"input", "keyboard_typing", "1", "1: while the game's on-screen keyboard is up (a name, a cheat code), the "
+                                      "keyboard types into its box; 0: the keyboard stays a pad there (the PS2's)"},
     {"keys", "key_select", "Tab",
      "round K2 (the Controls page): the key for each PS2 button, d-pad direction and stick half-axis (SDL key names; "
      "INPUT.md \"Bindings\"); Space, keypad Enter, Esc and Backspace also act while no key_ setting names them"},

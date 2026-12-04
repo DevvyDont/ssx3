@@ -128,17 +128,4 @@ int scePadSetActDirect(int port, int slot, const unsigned char* data)
     return PAD_CALL_OK;
 }
 
-// ---- libusbkb ------------------------------------------------------------------------------------------------------
-
-/**
- * sceUsbKbInit(maxConnect): fails (-1, as when the keyboard driver's RPC server can't be bound), so kbReader_init
- * reports no USB keyboard and the game runs without one. The keyboard plays as a pad instead (plat/input).
- * TODO(plat/input): text input for cUsbKeyboard (online chat and account forms, the debug menus); no offline FE
- * screen found reads typed keys. Plan in notes/port/INPUT.md: libusbkb here over plat/window's SDL key events (SDL
- * scancodes are the USB HID usages sceUsbKbRead returns), so kbReader_* and cUsbKeyboard run unchanged.
- */
-int sceUsbKbInit(int* maxConnect)
-{
-    *maxConnect = 0;
-    return -1;
-}
+// libusbkb (the USB keyboard) is plat/textinput.c (round K4).

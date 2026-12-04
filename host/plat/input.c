@@ -12,6 +12,7 @@
 #include "hostlog.h"
 #include "perf.h"
 #include "settings.h"
+#include "textinput.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -516,6 +517,8 @@ int PlatInputSample(int player, float* values, int maxValues)
         memset(&st, 0, sizeof st);
     StateToValues(&st, v);
     PlatAnyInputSample(player, v, kPlatInputValues, gCapState != kCapIdle);  // round T1: the title's any input
+    if (player == KeyboardPlayer())
+        PlatTextPadSample(v, kPlatInputValues);     // round K4: Esc on the game's keyboard is Previous (Triangle)
     n = maxValues < kPlatInputValues ? maxValues : kPlatInputValues;
     memcpy(values, v, n * sizeof *values);
     return n;
@@ -610,6 +613,7 @@ static const struct {
 
 static sPad gPads[kMaxPads];
 static unsigned char gKeyDown[SDL_SCANCODE_COUNT];     // from the key events (all up when the focus goes)
+static unsigned char gKeyHeldBack[SDL_SCANCODE_COUNT];  // round K4: down while typing; no pad input until released
 static int gSdl;                    // the gamepad subsystem is up
 static int gKeyboardPlayer;         // SSX3_KEYBOARD: 0 / 1 (player 1, the default) / 2, as 0 / 1 / 2
 static float gDeadZone = 0.25f;     // SSX3_PAD_DEADZONE: the sticks' radial dead zone (0..0.9)
@@ -729,11 +733,35 @@ static int ValueTarget(int value, unsigned* button, int* axis, float* dir)
     return 1;
 }
 
+/**
+ * Round K4: while the keyboard types into the game's on-screen keyboard, the key that does a PS2 button's job there,
+ * for the prompts (Enter: Done, Esc: Previous; Shift and Caps Lock type the case the on-screen L1 / R1 pick), or 0.
+ */
+static int TypingKey(int value)
+{
+    switch (value) {
+    case 8:
+        return SDL_SCANCODE_ESCAPE;         // Triangle
+    case 10:
+        return SDL_SCANCODE_RETURN;         // Cross
+    case 12:
+        return SDL_SCANCODE_LSHIFT;         // L1
+    case 13:
+        return SDL_SCANCODE_CAPSLOCK;       // R1
+    default:
+        return 0;
+    }
+}
+
 int PlatInputKeysFor(int value, int* keys, int max)
 {
     unsigned button;
     int axis = 0, k, n = 0;
     float dir = 0.0f;
+    if (max > 0 && TypingKey(value) && PlatTextEntryActive()) {
+        keys[0] = TypingKey(value);
+        return 1;
+    }
     if (!ValueTarget(value, &button, &axis, &dir))
         return 0;
     SDL_LockSpinlock(&gLock);
@@ -1009,8 +1037,11 @@ int PlatInputSdlEvent(const void* sdlEvent)
         return 1;
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:
-        if (e->key.scancode > SDL_SCANCODE_UNKNOWN && e->key.scancode < SDL_SCANCODE_COUNT)
+        if (e->key.scancode > SDL_SCANCODE_UNKNOWN && e->key.scancode < SDL_SCANCODE_COUNT) {
             gKeyDown[e->key.scancode] = e->type == SDL_EVENT_KEY_DOWN;
+            if (e->type == SDL_EVENT_KEY_UP)
+                gKeyHeldBack[e->key.scancode] = 0;
+        }
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && gKeyboardPlayer)
             NoteDevice(KeyboardPlayer(), kPlatDeviceKeyboard);
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat)
@@ -1032,6 +1063,7 @@ int PlatInputSdlEvent(const void* sdlEvent)
     }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         memset(gKeyDown, 0, sizeof gKeyDown);
+        memset(gKeyHeldBack, 0, sizeof gKeyHeldBack);
         return 0;                   // plat/window logs it
     default:
         return 0;
@@ -1041,6 +1073,7 @@ int PlatInputSdlEvent(const void* sdlEvent)
 void PlatInputReleaseKeys(void)
 {
     memset(gKeyDown, 0, sizeof gKeyDown);
+    memset(gKeyHeldBack, 0, sizeof gKeyHeldBack);
 }
 
 /** A stick pair (SDL's -32768..32767) through the radial dead zone, rescaled so its edge reads 0. */
@@ -1129,7 +1162,7 @@ void PlatInputSdlUpdate(void)
     float act[kPlatInputPlayers][kPlatInputActuators];
     sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]];
     int source[16];
-    int i, k, p, numKeys, down = 0;
+    int i, k, p, numKeys, down = 0, typing = PlatTextEntryActive();
 
     memset(live, 0, sizeof live);
     memset(connected, 0, sizeof connected);
@@ -1146,6 +1179,10 @@ void PlatInputSdlUpdate(void)
         connected[gKeyboardPlayer - 1] = 1;
         for (k = 0; k < numKeys; k++) {
             if (!gKeyDown[keys[k].key])
+                continue;
+            if (typing)
+                gKeyHeldBack[keys[k].key] = 1;  // round K4: the key types into the game's keyboard, not the pad
+            if (gKeyHeldBack[keys[k].key])
                 continue;
             if (keys[k].button)
                 st->buttons |= keys[k].button;

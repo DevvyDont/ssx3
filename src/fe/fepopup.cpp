@@ -24,6 +24,7 @@
 #include "fe/keyboardpopup.h"
 #include "fe/screenpopup.h"
 #include "main/ssxapp.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: placement new (for objects whose memory is allocated ahead) and the game's tagged operator new
 // (cMemMan_alloc) for the new-expressions below; the PS2 build calls the constructors by their C names.
@@ -3426,11 +3427,13 @@ extern "C" void cUIStateStack_pop(void* self, int a1);
  *
  * Runs the base UI-state update cUIState_onUpdate(). When cGameComm exists, its mOverlayTimeout is 0 and a game is
  * running, pops the top state off the UI state stack (cUIStateStack_pop(stack, 1)). When mbCallParentsUpdate is set,
- * also calls the parent state's onUpdate (vtable slot 12).
+ * also calls the parent state's onUpdate (vtable slot 12). The PC port's hook keyboard_update (pc/textentry.cpp) lets
+ * the PC keyboard type into the box; the PS2 typed from a USB keyboard through the same input (onInputBegin).
  */
 void cKeyboardPopup::onUpdate()
 {
     cUIState_onUpdate(this);
+    PC_HOOK(keyboard_update, this);
     if (cGameComm_mGameComm != 0 && cGameComm_mGameComm->mOverlayTimeout == 0 && SSXApp->Game != 0) {
         cUIStateStack_pop(&mpEngine->mStateStack, 1);
     }
