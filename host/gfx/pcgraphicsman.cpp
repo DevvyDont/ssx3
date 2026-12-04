@@ -7,6 +7,7 @@
 #include "framepace.h"
 #include "texdecode.h"
 #include "texpack.h"
+#include "prompts.h"
 #include "../plat/hostlog.h"
 #include "../plat/perf.h"
 
@@ -429,6 +430,7 @@ int cPCGraphicsMan::AddTexture(const SHAPE* shape, const char* name, int lockTyp
         k = k < -0x7FF ? -0x7FF : (k > -135 ? -135 : k);
         mTexLodK[id] = (float)k / 16.0f;
     }
+    GfxPromptNoteTexture(id, shape);
     uploadTexture(id);
     return id;
 }
@@ -441,6 +443,7 @@ int cPCGraphicsMan::AddTexture1(const char* data, const char* name, unsigned int
                                            copyMem, bindId);
     mTexFunc[id] = kGfxTfxModulate;
     mTexLodK[id] = DefaultLodK(mipmaps);
+    GfxPromptNoteTexture(id, 0);
     uploadTexture(id);
     return id;
 }
@@ -448,6 +451,7 @@ int cPCGraphicsMan::AddTexture1(const char* data, const char* name, unsigned int
 void cPCGraphicsMan::SetNewTextureData(int texId, const SHAPE* shape, int copyMem)
 {
     cNullGraphicsMan::SetNewTextureData(texId, shape, copyMem);
+    GfxPromptNoteTexture(texId, shape);
     uploadTexture(texId);
 }
 
@@ -456,6 +460,7 @@ void cPCGraphicsMan::SetNewTextureData1(int texId, const char* data, unsigned in
                                         int copyMem)
 {
     cNullGraphicsMan::SetNewTextureData1(texId, data, width, height, mipmaps, texelType, clutType, clut, copyMem);
+    GfxPromptNoteTexture(texId, 0);
     uploadTexture(texId);
 }
 
@@ -466,6 +471,7 @@ void cPCGraphicsMan::RemoveTexture(int texId)
     for (int k = 0; k < mNumTargets; k++)
         if (mTargets[k].mTexture == texId)
             mTargets[k] = mTargets[--mNumTargets];     // a rider's shadow texture (~cPlayerShadow)
+    GfxPromptForgetTexture(texId);
     cNullGraphicsMan::RemoveTexture(texId);
 }
 
@@ -630,6 +636,11 @@ void cPCGraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int isStatic)
     if (numVerts < 3)
         return;
     sDrawState* ds = m_pCurrentDrawState;
+    if (promptStrip(src, numVerts)) {   // round K1: a button picture, drawn as the player's controller / keys
+        ds->m_bitGroups[0] &= ~0x3C0u;
+        ds->m_bitGroups[3] &= 0xC0000000u;
+        return;
+    }
     sGfxDraw* d = addStrip(src, numVerts);
     if (d && d->mProj >= 0)             // round J1: the strip between ticks, in world space (ribbons.cpp)
         GfxStripTag(&mList, src, numVerts, __builtin_return_address(0));

@@ -83,6 +83,11 @@ static const sSettingDef kDefs[] = {
     {"game", "fov", "0", "the race camera's field of view, degrees wider (-10 to 30) than the PS2's (0)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
+    {"input", "button_prompts", "auto", "the button pictures (help bars, hints, Controller Settings): auto (the "
+                                        "controller or keyboard used last), xbox, ps4, ps5, switch, keyboard, or ps2 "
+                                        "(the game's own; classic = 1 too)"},
+    {"input", "button_theme", "default", "reserved: the prompt icons' theme (default: the icon pack's Default "
+                                         "themes, the keyboard's Dark)"},
 };
 
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };

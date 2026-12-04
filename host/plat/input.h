@@ -38,6 +38,9 @@
 //                 l2 r2 l1 r1 triangle circle cross square) | AXIS=VALUE (lx ly rx ry in -1..1, y < 0 is up;
 //                 l2 r2 in 0..1)
 //     e.g. "1300-1306:8" (round S0's form: Start held for frames 1300..1306), "600-+6:start,+30-+6:down,p2:700:cross".
+//     Round K1 (the button prompts' device): an entry prefixed "kb:" counts as keyboard input, the others as a
+//     gamepad of the type SSX3_PAD_SCRIPT_TYPE names (xbox, ps3, ps4, ps5, switch, gamecube; unset: a DualShock 3),
+//     each from its first frame, e.g. "kb:900-+6:start,1100-+6:cross" with SSX3_PAD_SCRIPT_TYPE=ps5.
 //     A press needs about 4 frames held and 4 released: cInputPad::update ignores changes for 3 updates after one.
 //     SSX3_PAD_LOG=1 logs each frame where the script's inputs change, and every 600th frame.
 // Player 1 always reads as a connected pad (as the Linux host's digital pad did); player 2 only while a gamepad (or
@@ -53,6 +56,48 @@ enum {
     kPlatInputValues = 24,          ///< values per sample (the PS2 device's count)
     kPlatInputActuators = 2         ///< motors per player: 0 the big (variable speed), 1 the small (on / off)
 };
+
+/**
+ * The input devices (round K1: the button prompts show the device last used). kPlatDeviceXbox covers Xbox 360 / One /
+ * Series pads, SDL's standard and unknown mappings and the Steam Deck / Steam Input (SDL reports them as Steam or as a
+ * virtual Xbox pad).
+ */
+enum ePlatDevice {
+    kPlatDeviceNone = 0,
+    kPlatDeviceKeyboard,
+    kPlatDeviceXbox,
+    kPlatDevicePS3,                 ///< a DualShock 3: the PS2's Select / Start
+    kPlatDevicePS4,
+    kPlatDevicePS5,
+    kPlatDeviceSwitch,              ///< Switch Pro, Joy-Cons
+    kPlatDeviceGameCube
+};
+
+/** A face button's label (SDL_GamepadButtonLabel's values). */
+enum ePlatLabel {
+    kPlatLabelA = 1, kPlatLabelB, kPlatLabelX, kPlatLabelY,
+    kPlatLabelCross, kPlatLabelCircle, kPlatLabelSquare, kPlatLabelTriangle
+};
+
+/** The face buttons by position (the PS2's Cross, Circle, Square, Triangle). */
+enum ePlatFace { kPlatFaceSouth, kPlatFaceEast, kPlatFaceWest, kPlatFaceNorth };
+
+/**
+ * The device last used: a key pressed, a gamepad button pressed or a stick / trigger moved past half way (a script
+ * entry's first frame counts too). @p player -1: by any player; 0 / 1: that player's. Before any input: the first
+ * gamepad connected (the player's), else the keyboard when it plays (SSX3_KEYBOARD), else kPlatDeviceNone.
+ * @return an ePlatDevice
+ */
+int PlatInputLastDevice(int player);
+
+/** The label @p device has at face position @p face (ePlatFace; SDL_GetGamepadButtonLabelForType). */
+int PlatInputFaceLabel(int device, int face);
+
+/**
+ * The keys bound to value @p value (0..23, the 24 values above: a button, or a stick's half-axis) on the keyboard,
+ * as SDL scancodes, primary first. @return how many (at most @p max)
+ */
+int PlatInputKeysFor(int value, int* keys, int max);
 
 /**
  * Samples one player (cPCPadDevice::sampleButtons, on the EE thread that runs the vblank tick). Player 0's call also

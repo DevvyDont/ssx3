@@ -146,6 +146,10 @@ protected:
     sGfxVertex* addDraw(int numVertices, int perspective);
     void tagProj(const t4Matrix& screenWorld, int firstDraw);
     sGfxDraw* addStrip(const tBxVertex* src, int numVerts);
+    // Round K1, the button prompts (prompts.cpp): the swap at RenderTriStrip, the families' atlases.
+    int promptStrip(const tBxVertex* src, int numVerts);
+    int promptAtlas(int family);
+    int promptTexture(const char* name, int width, int height, const unsigned char* rgba);
     int trailRibbon(tBxVertex** rings, int start, int count, int ia, int ib, float fa, float fb,
                     const sGfxRenderState& st, int farZ);
     void dynamicParticles(const void* emitter, int kind);

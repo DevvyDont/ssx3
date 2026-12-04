@@ -107,6 +107,7 @@ typedef struct {
     int player;
     int from, to;
     sPadState state;
+    int keyboard;                   ///< round K1: "kb:", keyboard input (else SSX3_PAD_SCRIPT_TYPE's gamepad)
 } sScriptEntry;
 
 static sScriptEntry* gScript;
@@ -115,6 +116,39 @@ static int gScriptPlayers;          // bit p: player p appears in the script
 static int gScriptParsed;
 static int gPadLog;                 // SSX3_PAD_LOG
 static int gFrame = -1;             // the pad frame of the last sample
+static int gScriptDevice;           // round K1: SSX3_PAD_SCRIPT_TYPE's ePlatDevice (kPlatDeviceNone: unset)
+
+// ---- the device last used (round K1: the button prompts) ------------------------------------------------------------
+
+static volatile int gLastDevice[1 + kPlatInputPlayers];    // [0] any player, [1 + p] player p; written by the
+                                                            // window thread (keys, pads) and the EE thread (script)
+static volatile int gFirstPad[1 + kPlatInputPlayers];      // the first gamepad connected (any, per player)
+
+/** Notes input from @p device by @p player (-1: unknown). */
+static void NoteDevice(int player, int device)
+{
+    if (device == kPlatDeviceNone)
+        return;
+    gLastDevice[0] = device;
+    if (player >= 0 && player < kPlatInputPlayers)
+        gLastDevice[1 + player] = device;
+}
+
+static int KeyboardPlayer(void);    // the keyboard's player (0 / 1), or -1: off
+
+int PlatInputLastDevice(int player)
+{
+    int k = player >= 0 && player < kPlatInputPlayers ? 1 + player : 0;
+    if (gLastDevice[k] != kPlatDeviceNone)
+        return gLastDevice[k];
+    if (gFirstPad[k] != kPlatDeviceNone)
+        return gFirstPad[k];
+    if (gScriptDevice != kPlatDeviceNone && (k == 0 || ((gScriptPlayers >> (k - 1)) & 1)))
+        return gScriptDevice;
+    if (KeyboardPlayer() >= 0 && (k == 0 || KeyboardPlayer() == k - 1))
+        return kPlatDeviceKeyboard;
+    return kPlatDeviceNone;
+}
 
 /** A non-negative decimal at @p *s (advanced past it). @return 1, or 0 when there is none */
 static int ParseCount(const char** s, int* v)
@@ -173,6 +207,10 @@ static int ParseEntry(const char** s, int prevTo, sScriptEntry* e)
     const char* p = *s;
     int rel;
     memset(e, 0, sizeof *e);
+    if ((p[0] == 'k' || p[0] == 'K') && (p[1] == 'b' || p[1] == 'B') && p[2] == ':') {
+        e->keyboard = 1;            // round K1
+        p += 3;
+    }
     if (*p == 'p' || *p == 'P') {
         p++;
         if (!ParseCount(&p, &e->player) || e->player < 1 || e->player > kPlatInputPlayers || *p++ != ':')
@@ -212,6 +250,20 @@ static int ParseEntry(const char** s, int prevTo, sScriptEntry* e)
     return 1;
 }
 
+/**
+ * SSX3_PAD_SCRIPT_TYPE's device (round K1): xbox, ps3, ps4, ps5, switch, gamecube; else kPlatDeviceNone (ParseScript
+ * then takes a DualShock 3, so an untyped script's runs show the PS2 pictures as before).
+ */
+static int ScriptDevice(const char* name)
+{
+    static const char* const kNames[] = {"xbox", "ps3", "ps4", "ps5", "switch", "gamecube"};
+    int i;
+    for (i = 0; name && i < (int)(sizeof kNames / sizeof kNames[0]); i++)
+        if (!strcmp(name, kNames[i]))
+            return kPlatDeviceXbox + i;
+    return kPlatDeviceNone;
+}
+
 /** Reads SSX3_PAD_SCRIPT and SSX3_PAD_LOG once (the first sample). A bad entry ends the script there (logged). */
 static void ParseScript(void)
 {
@@ -222,6 +274,9 @@ static void ParseScript(void)
 
     gScriptParsed = 1;
     gPadLog = log && *log && *log != '0';
+    gScriptDevice = ScriptDevice(getenv("SSX3_PAD_SCRIPT_TYPE"));
+    if (gScriptDevice == kPlatDeviceNone && text && *text)
+        gScriptDevice = kPlatDevicePS3;     // an untyped script names the PS2's buttons: the game's own pictures
     while (s && *s) {
         sScriptEntry e;
         const char* at = s;
@@ -242,14 +297,18 @@ static void ParseScript(void)
         HostLog("input", "SSX3_PAD_SCRIPT: %d entries, frames %d..%d", gScriptCount, gScript[0].from, prevTo);
 }
 
-/** The script's inputs for @p player at pad frame @p frame. */
+/** The script's inputs for @p player at pad frame @p frame; an entry's first frame notes its device (round K1). */
 static void ScriptState(int player, int frame, sPadState* st)
 {
+    static const sPadState kRest;
     int i;
     memset(st, 0, sizeof *st);
     for (i = 0; i < gScriptCount; i++)
-        if (gScript[i].player == player && frame >= gScript[i].from && frame <= gScript[i].to)
+        if (gScript[i].player == player && frame >= gScript[i].from && frame <= gScript[i].to) {
             MergeState(st, &gScript[i].state);
+            if (frame == gScript[i].from && memcmp(&gScript[i].state, &kRest, sizeof kRest) != 0)
+                NoteDevice(player, gScript[i].keyboard ? kPlatDeviceKeyboard : gScriptDevice);
+        }
 }
 
 // ---- the live sources (SDL: Windows) -------------------------------------------------------------------------------
@@ -310,6 +369,30 @@ void PlatInputSetActuator(int player, int actuator, float level)
 int PlatInputFrame(void)
 {
     return gFrame;
+}
+
+/** The face labels by position (ePlatFace order), as SDL_GetGamepadButtonLabelForType gives them. */
+static int FaceLabelTable(int device, int face)
+{
+    static const unsigned char kXbox[4] = {kPlatLabelA, kPlatLabelB, kPlatLabelX, kPlatLabelY};
+    static const unsigned char kPlayStation[4] = {kPlatLabelCross, kPlatLabelCircle, kPlatLabelSquare,
+                                                  kPlatLabelTriangle};
+    static const unsigned char kSwitch[4] = {kPlatLabelB, kPlatLabelA, kPlatLabelY, kPlatLabelX};
+    static const unsigned char kGameCube[4] = {kPlatLabelA, kPlatLabelX, kPlatLabelB, kPlatLabelY};
+    if (face < 0 || face > 3)
+        return 0;
+    switch (device) {
+    case kPlatDevicePS3:
+    case kPlatDevicePS4:
+    case kPlatDevicePS5:
+        return kPlayStation[face];
+    case kPlatDeviceSwitch:
+        return kSwitch[face];
+    case kPlatDeviceGameCube:
+        return kGameCube[face];
+    default:
+        return kXbox[face];
+    }
 }
 
 #ifdef _WIN32
@@ -441,6 +524,8 @@ static int FreePlayer(void)
     return -1;
 }
 
+static void NoteFirstPad(int slot);
+
 /** Gives waiting gamepads the free players, oldest first. */
 static void AssignPlayers(void)
 {
@@ -449,9 +534,102 @@ static void AssignPlayers(void)
         if (!gPads[i].id || gPads[i].player >= 0 || (p = FreePlayer()) < 0)
             continue;
         gPads[i].player = p;
+        NoteFirstPad(i);
         SDL_SetGamepadPlayerIndex(gPads[i].pad, p);
         HostLog("input", "gamepad \"%s\" is player %d", SDL_GetGamepadName(gPads[i].pad), p + 1);
     }
+}
+
+/** The ePlatDevice of an open gamepad (round K1). */
+static int PadDevice(SDL_Gamepad* pad)
+{
+    switch (SDL_GetGamepadType(pad)) {
+    case SDL_GAMEPAD_TYPE_PS3:
+        return kPlatDevicePS3;
+    case SDL_GAMEPAD_TYPE_PS4:
+        return kPlatDevicePS4;
+    case SDL_GAMEPAD_TYPE_PS5:
+        return kPlatDevicePS5;
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+    case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+        return kPlatDeviceSwitch;
+    case SDL_GAMEPAD_TYPE_GAMECUBE:
+        return kPlatDeviceGameCube;
+    default:                        // Xbox 360 / One, standard, unknown, Steam (Deck, Steam Input)
+        return kPlatDeviceXbox;
+    }
+}
+
+static int KeyboardPlayer(void)
+{
+    return gKeyboardPlayer - 1;
+}
+
+int PlatInputFaceLabel(int device, int face)
+{
+    static const SDL_GamepadType kType[] = {
+        SDL_GAMEPAD_TYPE_XBOXONE, SDL_GAMEPAD_TYPE_PS3, SDL_GAMEPAD_TYPE_PS4, SDL_GAMEPAD_TYPE_PS5,
+        SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO, SDL_GAMEPAD_TYPE_GAMECUBE};
+    static const SDL_GamepadButton kFace[4] = {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST,
+                                               SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH};
+    int label;
+    if (face < 0 || face > 3)
+        return 0;
+    label = device >= kPlatDeviceXbox && device <= kPlatDeviceGameCube
+                ? (int)SDL_GetGamepadButtonLabelForType(kType[device - kPlatDeviceXbox], kFace[face]) : 0;
+    return label ? label : FaceLabelTable(device, face);
+}
+
+/** Value @p value (0..23) as a keyboard binding's target: a button bit, or an axis and its direction. */
+static int ValueTarget(int value, unsigned* button, int* axis, float* dir)
+{
+    static const signed char kStickAxis[8] = {kAxisRX, kAxisRX, kAxisRY, kAxisRY, kAxisLX, kAxisLX, kAxisLY, kAxisLY};
+    *button = 0;
+    if (value >= 0 && value < 16) {
+        *button = kValueButton[value];
+        return 1;
+    }
+    if (value < 0 || value >= kPlatInputValues)
+        return 0;
+    *axis = kStickAxis[value - 16];
+    *dir = (value & 1) ? 1.0f : -1.0f;      // L R U D: left / up negative
+    return 1;
+}
+
+int PlatInputKeysFor(int value, int* keys, int max)
+{
+    unsigned button;
+    int axis = 0, k, n = 0;
+    float dir = 0.0f;
+    if (!ValueTarget(value, &button, &axis, &dir))
+        return 0;
+    for (k = 0; k < (int)(sizeof kKeyMap / sizeof kKeyMap[0]) && n < max; k++)
+        if (button ? kKeyMap[k].button == button : !kKeyMap[k].button && kKeyMap[k].axis == axis
+                                                       && kKeyMap[k].value == dir)
+            keys[n++] = (int)kKeyMap[k].key;
+    return n;
+}
+
+/** Notes the first gamepad (any, and per player) for PlatInputLastDevice before any input. */
+static void NoteFirstPad(int slot)
+{
+    int dev = PadDevice(gPads[slot].pad), p = gPads[slot].player;
+    if (gFirstPad[0] == kPlatDeviceNone)
+        gFirstPad[0] = dev;
+    if (p >= 0 && p < kPlatInputPlayers && gFirstPad[1 + p] == kPlatDeviceNone)
+        gFirstPad[1 + p] = dev;
+}
+
+/** The open gamepad with SDL id @p id, or -1. */
+static int PadSlot(SDL_JoystickID id)
+{
+    int i;
+    for (i = 0; i < kMaxPads; i++)
+        if (gPads[i].id && gPads[i].id == id)
+            return i;
+    return -1;
 }
 
 static void OpenPad(SDL_JoystickID id)
@@ -478,6 +656,7 @@ static void OpenPad(SDL_JoystickID id)
     HostLog("input", "gamepad connected: \"%s\"%s", SDL_GetGamepadName(gPads[slot].pad),
             SDL_GetBooleanProperty(SDL_GetGamepadProperties(gPads[slot].pad), SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN,
                                    false) ? " (rumble)" : "");
+    NoteFirstPad(slot);
     AssignPlayers();
 }
 
@@ -552,7 +731,17 @@ int PlatInputSdlEvent(const void* sdlEvent)
     case SDL_EVENT_KEY_UP:
         if (e->key.scancode > SDL_SCANCODE_UNKNOWN && e->key.scancode < SDL_SCANCODE_COUNT)
             gKeyDown[e->key.scancode] = e->type == SDL_EVENT_KEY_DOWN;
+        if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && gKeyboardPlayer)
+            NoteDevice(KeyboardPlayer(), kPlatDeviceKeyboard);
         return 1;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
+        int slot = PadSlot(e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? e->gbutton.which : e->gaxis.which);
+        if (slot >= 0 && (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->gaxis.value > 16384
+                          || e->gaxis.value < -16384))
+            NoteDevice(gPads[slot].player, PadDevice(gPads[slot].pad));
+        return 0;
+    }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         memset(gKeyDown, 0, sizeof gKeyDown);
         return 0;                   // plat/window logs it
@@ -686,6 +875,24 @@ void PlatInputSdlUpdate(void)
 
 void PlatInputReleaseKeys(void)
 {
+}
+
+static int KeyboardPlayer(void)
+{
+    return -1;
+}
+
+int PlatInputFaceLabel(int device, int face)
+{
+    return FaceLabelTable(device, face);
+}
+
+int PlatInputKeysFor(int value, int* keys, int max)
+{
+    (void)value;
+    (void)keys;
+    (void)max;
+    return 0;
 }
 
 #endif /* _WIN32 */

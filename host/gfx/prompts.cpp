@@ -1,0 +1,465 @@
+// Host platform layer: plat/gfx, the button prompts (see prompts.h; notes/port/INPUT.md "Button prompts"). Never
+// compiled by the PS2 build.
+
+#include <stdio.h>
+#include <string.h>
+
+#include "prompts.h"
+#include "pcgraphicsman.h"
+#include "render/2drender.h"            // tBxVertex
+#include "../plat/hostlog.h"
+#include "../plat/input.h"
+#include "../plat/window.h"
+
+#ifdef _WIN32
+#include <SDL3/SDL.h>
+#endif
+
+namespace {
+
+/** The elements of the button page that prompts redraw (their names: the .LUI hashes' 4-letter keys). */
+enum eSlot {
+    kSlotTriangle, kSlotSquare, kSlotCross, kSlotCircle,
+    kSlotSelect,                    ///< "btsl": the grey bar
+    kSlotStart,                     ///< "btst": the arrow
+    kSlotLStick,                    ///< "astk"
+    kSlotDpad,                      ///< "dpad"
+    kSlotR1, kSlotL1, kSlotR2, kSlotL2,     ///< the tiles by their pictures ("bsl2" shows L1, "bsl1" L2)
+    kSlotRStick,                    ///< "astR"
+    kSlotPad,                       ///< the DualShock picture (Controller Settings)
+    kSlots
+};
+
+/** The elements' rectangles on the 256 x 256 page (the four LUIs' texture tables: FE, OV, SU, GL). */
+const float kSlotRect[kSlots][4] = {
+    {12.5f, 123.5f, 32.5f, 142.5f}, {34.5f, 123.5f, 54.5f, 142.5f}, {56.5f, 123.5f, 76.5f, 142.5f},
+    {78.5f, 123.5f, 97.5f, 142.5f}, {103.5f, 128.5f, 121.5f, 138.5f}, {125.5f, 127.5f, 144.5f, 140.5f},
+    {4.5f, 156.5f, 40.5f, 192.5f}, {48.5f, 155.5f, 89.5f, 196.5f}, {121.5f, 157.5f, 148.5f, 172.5f},
+    {151.5f, 157.5f, 178.5f, 172.5f}, {121.5f, 174.5f, 148.5f, 189.5f}, {151.5f, 174.5f, 178.5f, 189.5f},
+    {191.5f, 156.5f, 226.5f, 191.5f}, {7.5f, 5.5f, 176.5f, 111.5f}};
+
+/** Each slot's face position (ePlatFace) or atlas cell (prompt_atlas.py's kPadCells), and its 24-value index. */
+const struct {
+    int face;                       ///< ePlatFace, or -1
+    int cell;                       ///< the gamepad atlas cell when face is -1
+    int value;                      ///< the pad value (input.h) the keyboard shows the key of; -1: a composite
+} kSlotIcon[kSlots] = {
+    {kPlatFaceNorth, 0, 8}, {kPlatFaceWest, 0, 11}, {kPlatFaceSouth, 0, 10}, {kPlatFaceEast, 0, 9},
+    {-1, 4, 0}, {-1, 5, 1}, {-1, 6, -1}, {-1, 8, -1}, {-1, 10, 13}, {-1, 9, 12}, {-1, 12, 15}, {-1, 11, 14},
+    {-1, 7, -1}, {-1, -1, -1}};
+
+/** The keyboard composites (the 24 values in an inverted T: up; left, down, right). */
+const int kComposite[3][4] = {{6, 5, 7, 4}, {22, 20, 23, 21}, {18, 16, 19, 17}};  // d-pad, left stick, right stick
+
+/** Where the DualShock picture's buttons are (page texels: centre x, y, and the icon's size there). */
+const float kPadSpot[13][3] = {
+    {148.8f, 58.8f, 13}, {133.8f, 73.8f, 13}, {144.5f, 87.0f, 13}, {158.8f, 73.8f, 13},    // face, as eSlot
+    {75.0f, 67.5f, 12}, {107.5f, 67.5f, 12}, {65.5f, 96.0f, 20}, {35.0f, 72.5f, 26},       // select .. d-pad
+    {147.0f, 17.0f, 11}, {40.0f, 17.0f, 11}, {147.0f, 6.0f, 11}, {40.0f, 6.0f, 11},        // R1 L1 R2 L2
+    {115.5f, 96.0f, 20}};
+
+enum {
+    kLevels = 3,                    ///< each atlas at cells of 128, 64 and 32 pixels
+    kPadCols = 4, kKeyCols = 16,    ///< cells a row (prompt_atlas.py)
+    kMaxCells = 128,
+    kMaxQuads = 32
+};
+
+/** One family's atlas, loaded on first use. */
+struct sAtlas {
+    int tried;
+    int tex[kLevels];               ///< texture ids (cPCGraphicsMan::promptTexture), -1: none
+    int width, height, cell;        ///< level 0's size and cell
+    int numCells;
+    float box[kMaxCells][4];        ///< each cell's drawn part (alpha > 0), in level-0 pixels
+};
+
+sAtlas gAtlas[kGfxPromptFamilies];
+unsigned char gPage[kGfxMaxTextures];          // 1: a button page
+short gKeyCell[512];                            // SDL scancode -> keyboard cell (-1: none)
+int gBlankCell = -1;                            // the keyboard's blank key (any key with no icon)
+const char* const kFamilyName[kGfxPromptFamilies] = {"ps2", "xbox", "ps4", "ps5", "switch", "keyboard"};
+
+/** The shape's long name (its 0x70 attachment), or "". */
+const char* ShapeName(const unsigned char* shape)
+{
+    const unsigned char* p = shape;
+    for (int n = 0; n < 16; n++) {
+        unsigned int w0;
+        memcpy(&w0, p, 4);
+        if ((w0 & 0xFF) == 0x70)
+            return (const char*)p + 4;
+        if (!(w0 >> 8))
+            break;
+        p += w0 >> 8;
+    }
+    return "";
+}
+
+/** The slot whose rectangle the strip's UVs cover (within 0.75 texel), or -1. */
+int MatchSlot(const tBxVertex* v)
+{
+    float u0 = 1e9f, v0 = 1e9f, u1 = -1e9f, v1 = -1e9f;
+    for (int i = 0; i < 4; i++) {
+        float q = v[i].one != 0.0f ? 1.0f / v[i].one : 1.0f;
+        float u = v[i].u * q * 256.0f, t = v[i].v * q * 256.0f;
+        u0 = u < u0 ? u : u0, u1 = u > u1 ? u : u1;
+        v0 = t < v0 ? t : v0, v1 = t > v1 ? t : v1;
+    }
+    for (int s = 0; s < kSlots; s++)
+        if (__builtin_fabsf(u0 - kSlotRect[s][0]) < 0.75f && __builtin_fabsf(v0 - kSlotRect[s][1]) < 0.75f
+            && __builtin_fabsf(u1 - kSlotRect[s][2]) < 0.75f && __builtin_fabsf(v1 - kSlotRect[s][3]) < 0.75f)
+            return s;
+    return -1;
+}
+
+#ifdef _WIN32
+/** Reads pc/assets/prompts/prompts_<family>.png (copied beside the executable) as RGBA8. */
+unsigned char* LoadPng(const char* name, int* w, int* h)
+{
+    char path[1024];
+    const char* base = SDL_GetBasePath();
+    snprintf(path, sizeof path, "%sprompts\\%s", base ? base : "", name);
+    SDL_Surface* s = SDL_LoadPNG(path);
+    if (!s) {
+        HostLog("gfx", "prompts: %s: %s", path, SDL_GetError());
+        return 0;
+    }
+    SDL_Surface* c = SDL_ConvertSurface(s, SDL_PIXELFORMAT_RGBA32);
+    SDL_DestroySurface(s);
+    if (!c)
+        return 0;
+    unsigned char* rgba = new unsigned char[(size_t)c->w * c->h * 4];
+    for (int y = 0; rgba && y < c->h; y++)
+        memcpy(rgba + (size_t)y * c->w * 4, (const unsigned char*)c->pixels + (size_t)y * c->pitch, c->w * 4);
+    *w = c->w, *h = c->h;
+    SDL_DestroySurface(c);
+    return rgba;
+}
+
+/** prompts_keyboard.txt: "<scancode> <cell>" lines. */
+void LoadKeyCells()
+{
+    char path[1024];
+    const char* base = SDL_GetBasePath();
+    snprintf(path, sizeof path, "%sprompts\\prompts_keyboard.txt", base ? base : "");
+    memset(gKeyCell, 0xFF, sizeof gKeyCell);
+    FILE* f = fopen(path, "r");
+    if (!f)
+        return;
+    char line[128];
+    int code, cell;
+    while (fgets(line, sizeof line, f))
+        if (line[0] != '#' && sscanf(line, "%d %d", &code, &cell) == 2 && code >= 0 && code < 512) {
+            if (code == 0)
+                gBlankCell = cell;
+            else
+                gKeyCell[code] = (short)cell;
+        }
+    fclose(f);
+}
+#else
+unsigned char* LoadPng(const char*, int*, int*)
+{
+    return 0;                       // the Linux host has no SDL: the game's own pictures
+}
+
+void LoadKeyCells()
+{
+    memset(gKeyCell, 0xFF, sizeof gKeyCell);
+}
+#endif
+
+/** Halves an RGBA8 image (2 x 2 box, alpha-weighted colour). */
+unsigned char* Half(const unsigned char* src, int w, int h)
+{
+    int hw = w / 2, hh = h / 2;
+    unsigned char* out = new unsigned char[(size_t)hw * hh * 4];
+    for (int y = 0; out && y < hh; y++)
+        for (int x = 0; x < hw; x++) {
+            int c[4] = {0, 0, 0, 0};
+            for (int k = 0; k < 4; k++) {
+                const unsigned char* p = src + ((size_t)(2 * y + (k >> 1)) * w + 2 * x + (k & 1)) * 4;
+                for (int j = 0; j < 3; j++)
+                    c[j] += p[j] * p[3];
+                c[3] += p[3];
+            }
+            unsigned char* o = out + ((size_t)y * hw + x) * 4;
+            for (int j = 0; j < 3; j++)
+                o[j] = (unsigned char)(c[3] ? c[j] / c[3] : 0);
+            o[3] = (unsigned char)((c[3] + 2) / 4);
+        }
+    return out;
+}
+
+/** A pixel's alpha. */
+inline int Alpha(const unsigned char* rgba, int w, int x, int y)
+{
+    return rgba[((size_t)y * w + x) * 4 + 3];
+}
+
+/** The icon's box in a cell of family @p f, on level 0's pixels. */
+const float* CellBox(int f, int cell)
+{
+    return gAtlas[f].box[cell];
+}
+
+/**
+ * The position (x, y, z, w) at page texel (@p u, @p v) of a strip whose first three vertices have page texels @p uv
+ * (an affine map: the game's quads are rectangles of the page, moved, scaled, turned or flipped).
+ */
+void MapUv(const tBxVertex* src, const float uv[3][2], float det, float u, float v, float* pos)
+{
+    float a = uv[1][0] - uv[0][0], b = uv[2][0] - uv[0][0], c = uv[1][1] - uv[0][1], d = uv[2][1] - uv[0][1];
+    float r = u - uv[0][0], s = v - uv[0][1];
+    float ps = (d * r - b * s) / det, pt = (a * s - c * r) / det;
+    const float* p0 = &src[0].p.x;
+    const float* p1 = &src[1].p.x;
+    const float* p2 = &src[2].p.x;
+    for (int i = 0; i < 4; i++)
+        pos[i] = p0[i] + ps * (p1[i] - p0[i]) + pt * (p2[i] - p0[i]);
+}
+
+/** One icon of a prompt: its atlas cell, centre and size in page texels. */
+struct sPromptItem {
+    int cell;
+    float x, y, w, h;
+};
+
+/** Sets an icon item. */
+void SetItem(sPromptItem* it, int cell, float x, float y, float w, float h)
+{
+    it->cell = cell, it->x = x, it->y = y, it->w = w, it->h = h;
+}
+
+/** The fitted box of an icon of aspect @p aspect (w / h) in a box of @p w x @p h around its centre: size scale. */
+void Fit(float aspect, float w, float h, float* fw, float* fh)
+{
+    if (w / h > aspect)
+        *fh = h, *fw = h * aspect;
+    else
+        *fw = w, *fh = w / aspect;
+}
+
+} // namespace
+
+void GfxPromptNoteTexture(int id, const void* shape)
+{
+    if (id < 0 || id >= kGfxMaxTextures)
+        return;
+    gPage[id] = shape && !strcmp(ShapeName((const unsigned char*)shape), "helpbutton_ps2");
+}
+
+void GfxPromptForgetTexture(int id)
+{
+    if (id >= 0 && id < kGfxMaxTextures)
+        gPage[id] = 0;
+}
+
+int GfxPromptIsPage(int id)
+{
+    return id >= 0 && id < kGfxMaxTextures && gPage[id];
+}
+
+/**
+ * Family @p f's atlas: on first use, prompts_<family>.png (and for the keyboard prompts_keyboard.txt) from beside the
+ * executable, made into kLevels textures (cells of 128, 64, 32 pixels: each draw samples the smallest one at least
+ * its size, so a 40-pixel icon at 720p is not a 128-pixel cell minified 3 times). Alpha goes to the PS2's 0x80 = 1.0
+ * (gfxdraw.h). @return 1 when it is there
+ */
+int cPCGraphicsMan::promptAtlas(int f)
+{
+    sAtlas& a = gAtlas[f];
+    if (a.tried)
+        return a.tex[0] >= 0;
+    a.tried = 1;
+    a.tex[0] = a.tex[1] = a.tex[2] = -1;
+    char name[64];
+    snprintf(name, sizeof name, "prompts_%s.png", kFamilyName[f]);
+    int w = 0, h = 0;
+    unsigned char* rgba = LoadPng(name, &w, &h);
+    int cols = f == kGfxPromptKeyboard ? kKeyCols : kPadCols;
+    if (!rgba || w % cols || w / cols < 32) {
+        delete[] rgba;
+        return 0;
+    }
+    if (f == kGfxPromptKeyboard)
+        LoadKeyCells();
+    a.width = w, a.height = h, a.cell = w / cols;
+    a.numCells = cols * (h / a.cell);
+    a.numCells = a.numCells > kMaxCells ? kMaxCells : a.numCells;
+    for (int c = 0; c < a.numCells; c++) {
+        int cx = (c % cols) * a.cell, cy = (c / cols) * a.cell, x0 = a.cell, y0 = a.cell, x1 = -1, y1 = -1;
+        for (int y = 0; y < a.cell; y++)
+            for (int x = 0; x < a.cell; x++)
+                if (Alpha(rgba, w, cx + x, cy + y) > 8) {
+                    x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1;
+                    y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+                }
+        float* b = a.box[c];
+        if (x1 < 0)
+            b[0] = b[1] = 0.0f, b[2] = b[3] = (float)a.cell;
+        else
+            b[0] = (float)x0, b[1] = (float)y0, b[2] = (float)(x1 + 1), b[3] = (float)(y1 + 1);
+        b[0] += cx, b[1] += cy, b[2] += cx, b[3] += cy;
+    }
+    unsigned char* level = rgba;
+    for (int l = 0; l < kLevels && level; l++) {
+        int lw = w >> l, lh = h >> l;
+        for (size_t i = 0; i < (size_t)lw * lh; i++)
+            level[i * 4 + 3] = (unsigned char)((level[i * 4 + 3] * 128 + 127) / 255);
+        a.tex[l] = promptTexture(name, lw, lh, level);
+        for (size_t i = 0; i < (size_t)lw * lh; i++)          // back to 0..255 for the next halving
+            level[i * 4 + 3] = (unsigned char)(level[i * 4 + 3] >= 128 ? 255 : level[i * 4 + 3] * 255 / 128);
+        unsigned char* next = l + 1 < kLevels ? Half(level, lw, lh) : 0;
+        delete[] level;
+        level = next;
+    }
+    delete[] level;
+    HostLog("gfx", "prompts: %s %dx%d, %d cells (textures %d %d %d)", name, w, h, a.numCells, a.tex[0], a.tex[1],
+            a.tex[2]);
+    return a.tex[0] >= 0;
+}
+
+/** A host-owned texture (an id from the game's non-bind range, kept for the run). @return the id */
+int cPCGraphicsMan::promptTexture(const char* name, int w, int h, const unsigned char* rgba)
+{
+    int id = newTextureId(-1);
+    setTexture(id, 0, name, (unsigned int)w, (unsigned int)h, 0, GM_TEXEL_ARGB8888, 0, 0);
+    mTexFunc[id] = kGfxTfxModulate;
+    mTexLodK[id] = 0.0f;
+    mBackend->CreateTexture(id, w, h, rgba, 1, 0.0f);
+    return id;
+}
+
+/**
+ * RenderTriStrip's prompt swap: a 4-vertex strip on a button page whose UVs are one of the button elements is drawn
+ * as the family's icon(s) instead. The icon keeps the element's box: fitted to the icon's own shape, centred, through
+ * the strip's own UV -> position map (so rotation, flips, scale and the vertex colour carry over). The DualShock
+ * picture: family ps4 / ps5 keep it and add their Share / Options and shoulder icons; the others draw only their icons
+ * at its buttons' places, so Controller Settings' lines point at them. @return 1 when the strip was drawn here
+ */
+int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
+{
+    sDrawState* ds = m_pCurrentDrawState;
+    int page = ds->m_textureState.m_texid[0];
+    if (numVerts != 4 || !GfxPromptIsPage(page))
+        return 0;
+    int slot = MatchSlot(src);
+    if (slot < 0)
+        return 0;
+    int device = kPlatDeviceNone;
+    int f = PcPromptFamily(-1, &device);
+    if (f <= kGfxPromptPS2 || f >= kGfxPromptFamilies || !promptAtlas(f))
+        return 0;
+
+    // The strip's affine map: page texels (u, v) -> position, from its first three vertices.
+    float uv[3][2];
+    for (int i = 0; i < 3; i++) {
+        float q = src[i].one != 0.0f ? 1.0f / src[i].one : 1.0f;
+        uv[i][0] = src[i].u * q * 256.0f, uv[i][1] = src[i].v * q * 256.0f;
+    }
+    float det = (uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]);
+    if (__builtin_fabsf(det) < 1e-6f)
+        return 0;
+
+    sPromptItem items[kMaxQuads];          // the icons: cell, centre and size in page texels
+    int n = 0, keepPicture = 0;
+    sAtlas& at = gAtlas[f];
+    int first = slot, last = slot;
+    if (slot == kSlotPad) {
+        keepPicture = f == kGfxPromptPS4 || f == kGfxPromptPS5;
+        first = 0, last = kSlotRStick;
+    }
+    for (int s = first; s <= last && n <= kMaxQuads - 4; s++) {
+        if (keepPicture && s != kSlotSelect && s != kSlotStart && (s < kSlotR1 || s > kSlotL2))
+            continue;
+        float cx, cy, bw, bh;
+        if (slot == kSlotPad) {
+            float k = keepPicture || (s >= kSlotR1 && s <= kSlotL2) ? 1.0f : 1.25f;   // the shoulders: stacked
+            cx = kPadSpot[s][0], cy = kPadSpot[s][1], bw = bh = kPadSpot[s][2] * k;
+        } else {
+            cx = (kSlotRect[s][0] + kSlotRect[s][2]) * 0.5f, cy = (kSlotRect[s][1] + kSlotRect[s][3]) * 0.5f;
+            bw = kSlotRect[s][2] - kSlotRect[s][0], bh = kSlotRect[s][3] - kSlotRect[s][1];
+        }
+        if (f == kGfxPromptKeyboard) {
+            int value = kSlotIcon[s].value, keys[4], cells[4], m = 0;
+            if (value >= 0) {
+                m = 1;
+                cells[0] = PlatInputKeysFor(value, keys, 1) ? gKeyCell[keys[0] & 511] : -1;
+            } else {
+                const int* comp = kComposite[s == kSlotDpad ? 0 : s == kSlotLStick ? 1 : 2];
+                for (m = 0; m < 4; m++)
+                    cells[m] = PlatInputKeysFor(comp[m], keys, 1) ? gKeyCell[keys[0] & 511] : -1;
+            }
+            for (int i = 0; i < m; i++)
+                if (cells[i] < 0 || cells[i] >= at.numCells)
+                    cells[i] = gBlankCell >= 0 && gBlankCell < at.numCells ? gBlankCell : 0;
+            if (m == 1) {
+                const float* box = CellBox(f, cells[0]);
+                float fw, fh;
+                Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, &fw, &fh);
+                SetItem(&items[n++], cells[0], cx, cy, fw, fh);
+            } else {                // three keys wide, two high: up on top; left, down, right below
+                float kw, kh, k = slot == kSlotPad && s != kSlotDpad ? 1.4f : 1.0f;   // the sticks' spots are small
+                Fit(1.5f, bw * k, bh * k, &kw, &kh);
+                kw /= 3.0f, kh /= 2.0f;
+                static const float kAt[4][2] = {{0.0f, -0.5f}, {-1.0f, 0.5f}, {0.0f, 0.5f}, {1.0f, 0.5f}};
+                for (int i = 0; i < 4; i++)
+                    SetItem(&items[n++], cells[i], cx + kAt[i][0] * kw, cy + kAt[i][1] * kh, kw * 0.94f, kh * 0.94f);
+            }
+            continue;
+        }
+        int cell = kSlotIcon[s].cell;
+        if (kSlotIcon[s].face >= 0) {
+            int label = PlatInputFaceLabel(device, kSlotIcon[s].face);
+            cell = label > 0 ? (label - 1) & 3 : 0;
+        }
+        const float* box = CellBox(f, cell);
+        float fw, fh;
+        Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, &fw, &fh);
+        SetItem(&items[n++], cell, cx, cy, fw, fh);
+    }
+
+    // The level: the smallest whose icons are at least the drawn size (window pixels).
+    int level = 0, ww = 0, wh = 0;
+    PlatWindowPixelSize(&ww, &wh);
+    if (wh > 0 && n > 0) {
+        t4Matrix m = screenWorld();
+        float py[2];
+        for (int i = 0; i < 2; i++) {
+            float pos[4];
+            MapUv(src, uv, det, items[0].x, items[0].y + (i ? 0.5f : -0.5f) * items[0].h, pos);
+            float y = m.row[0].y * pos[0] + m.row[1].y * pos[1] + m.row[2].y * pos[2] + m.row[3].y * pos[3];
+            float w = m.row[0].w * pos[0] + m.row[1].w * pos[1] + m.row[2].w * pos[2] + m.row[3].w * pos[3];
+            py[i] = w != 0.0f ? y / w : y;
+        }
+        float drawn = __builtin_fabsf(py[1] - py[0]) * (float)wh / (float)kGfxScreenHeight;
+        const float* box = CellBox(f, items[0].cell);
+        float iconPx = box[3] - box[1];
+        while (level + 1 < kLevels && at.tex[level + 1] >= 0 && iconPx / (float)(2 << level) >= drawn)
+            level++;
+    }
+    int tex = at.tex[level] >= 0 ? at.tex[level] : at.tex[0];
+
+    if (keepPicture)
+        addStrip(src, 4);
+    for (int i = 0; i < n; i++) {
+        const sPromptItem& it = items[i];
+        const float* box = CellBox(f, it.cell);
+        tBxVertex q[4];
+        for (int k = 0; k < 4; k++) {
+            float du = (k & 1) ? 0.5f : -0.5f, dv = (k & 2) ? 0.5f : -0.5f, pos[4];
+            MapUv(src, uv, det, it.x + du * it.w, it.y + dv * it.h, pos);
+            q[k] = src[0];
+            q[k].p.x = pos[0], q[k].p.y = pos[1], q[k].p.z = pos[2], q[k].p.w = pos[3];
+            q[k].u = ((k & 1) ? box[2] : box[0]) / (float)at.width;
+            q[k].v = ((k & 2) ? box[3] : box[1]) / (float)at.height;
+            q[k].one = 1.0f;
+        }
+        ds->m_textureState.m_texid[0] = tex;
+        addStrip(q, 4);
+    }
+    ds->m_textureState.m_texid[0] = page;
+    return 1;
+}
