@@ -78,13 +78,9 @@ static inline t4Vector vu0Normalize_3200(const t4Vector& v)
         : "memory");
     return r;
 #else
-    t4Vector r;
-    float inv = 1.0f / __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w);
-    r.x = v.x * inv;
-    r.y = v.y * inv;
-    r.z = v.z * inv;
-    r.w = v.w * inv;
-    return r;
+    // the same VU0 sequence as vu0.h's Vec4Normalize, whose host form gives the EE's result for a zero vector (vrsqrt
+    // of 0 is +max, so 0, not NaN): simStep's launch from rest stops after one sub-step as on the PS2 (round C2)
+    return Vec4Normalize(v);
 #endif /* EE_INLINE_ASM */
 }
 
