@@ -961,6 +961,8 @@ private:
     sSpace mActiveSpace;                        ///< round S10: the whole picture (screen-wide fills, ui=stretch)
     sSpace mExtend[2];                          ///< round S10, ui_images=extend: the left / right side bar (x 0..640)
     sSpace mOverlayLeft, mOverlayRight;         ///< ui=native: the 2D layout against the left / right edge
+    sSpace mCover;                              ///< round S11: the 2D layout scaled to the picture's width, bottoms met
+    int mScissorWide;                           ///< round S11: drawRun: a full-width scissor covers the whole target
     int mSpaceTargetW, mSpaceTargetH;
     float mSpaceLod;
     ID3D11Buffer* mSpaceConstants;              ///< cSpace (b6)
@@ -1251,6 +1253,8 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     memset(&mActiveSpace, 0, sizeof mActiveSpace);
     memset(mExtend, 0, sizeof mExtend);
     memset(&mOverlayRight, 0, sizeof mOverlayRight);
+    memset(&mCover, 0, sizeof mCover);
+    mScissorWide = 0;
     memset(&mSpace, 0, sizeof mSpace);
     mSpaceTargetW = mSpaceTargetH = 0;
     mSpaceLod = 0.0f;
@@ -2115,6 +2119,9 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
     }
     mOverlay = centre;
     mOverlayLeft = centre, mOverlayRight = centre;
+    mCover = mActiveSpace;                      // round S11: k = the picture's width over its 4:3 width, uniformly
+    mCover.mNy *= mActiveSpace.mNx / centre.mNx;
+    mCover.mY = fh - kGfxScreenHeight * mCover.mNy;
     if (!movie) {
         int safe = mUiAspect > 0.0f ? (int)(fh * mUiAspect + 0.5f) : fw;
         safe = safe > fw ? fw : (safe < w43 ? w43 : safe);
@@ -2614,6 +2621,8 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
         return;
     D3D11_RECT scissor;
     spaceRect(x0, y0, x1, y1, &scissor);
+    if (mScissorWide && x0 == 0 && x1 == (int)(mSpace.mHalfW * 2.0f) - 1)
+        scissor.left = 0, scissor.right = mSpaceTargetW;    // round S11: a spread sprite: the whole picture's width
     if (scissor.right <= scissor.left || scissor.bottom <= scissor.top)
         return;
     mContext->RSSetScissorRects(1, &scissor);
@@ -3534,9 +3543,17 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
             if (bar.mNx <= 0.0f)
                 continue;
             setSpace(bar, mFrameW, mFrameH, 0.0f);
-        } else if (draw.mOverlay == kGfxOverlayFull || mUi == kUiStretch
+        } else if (draw.mOverlay == kGfxOverlayFull || draw.mOverlay == kGfxOverlayStretch || mUi == kUiStretch
                  || (draw.mOverlay == kGfxOverlayImage && mUiImagesStretch))
             setSpace(mActiveSpace, mFrameW, mFrameH, 0.0f);
+        else if (draw.mOverlay == kGfxOverlayCover)     // round S11: stretch spots (stretchspots.cpp)
+            setSpace(mCover, mFrameW, mFrameH, 0.0f);
+        else if (draw.mOverlay == kGfxOverlaySpread) {  // the 4:3 layout moved so the draw's centre is spread
+            sSpace spread = mOverlay;
+            spread.mX = mActiveSpace.mX + draw.mOverlayMix * (mActiveSpace.mNx - mOverlay.mNx) * kGfxScreenWidth;
+            setSpace(spread, mFrameW, mFrameH, 0.0f);
+            mScissorWide = 1;
+        }
         else if (mUi == kUiNative && draw.mOverlayMix > 0.0f && draw.mOverlayTo != draw.mOverlay) {
             sSpace mix = overlaySpace(draw.mOverlay);   // round Q1: a HUD flyout between its start's and end's edges
             mix.mX += (overlaySpace(draw.mOverlayTo).mX - mix.mX) * draw.mOverlayMix;
@@ -3552,6 +3569,7 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         if (mMrt)
             motionConstants(0, 0, -1);          // round A1: immediate draws: the depth's vectors
         drawRun(draw, draw.mFirstVertex, count);
+        mScissorWide = 0;
     }
     if (mStats) {
         double ms = NowMs() - start;

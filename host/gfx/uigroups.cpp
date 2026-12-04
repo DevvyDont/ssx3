@@ -16,6 +16,9 @@
  * Round U1: the race HUD (cOVStateHUD1P) draws itself, with no widgets: its draws also note the HUD element (its
  * layout entry, tHUDDef) whose position the HUD read last (hudmotion.cpp), so each element is one group with a fixed
  * edge.
+ *
+ * Round S11: a widget's tag also carries its screen's hash name (cUIThing::mpScreen's header), the key of the stretch
+ * spots (stretchspots.cpp): the front end's states have no hash names of their own.
  */
 
 // The game's declarations, seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
@@ -28,6 +31,7 @@
 #include "ui/uistate.h"
 #include "ui/uithing.h"
 #include "ui/uigroup.h"
+#include "ui/uiscreen.h"
 #pragma clang diagnostic pop
 
 enum {
@@ -46,9 +50,18 @@ static int sInMotion;           ///< 1 between GfxUiMotionBegin and GfxUiMotionE
 static sGfxUiTag sBeforeMotion; ///< the traversal's position GfxUiMotionEnd goes back to
 
 /** Notes a new traversal position: the next draw interns it. */
-static void SetNow(const void* state, unsigned int stateHash, int isExplicit, const void* thing, unsigned int hash)
+/** Round S11: the hash name of the screen widget @p thing belongs to (its header's first word), or 0. */
+static unsigned int ScreenHash(const cUIThing* thing)
+{
+    const cUIScreen* screen = thing->mpScreen;
+    return screen && screen->mpScreenHeader ? *(const unsigned int*)screen->mpScreenHeader : 0u;
+}
+
+static void SetNow(const void* state, unsigned int stateHash, int isExplicit, const void* thing, unsigned int hash,
+                   unsigned int screenHash)
 {
     sNow.mState = state;
+    sNow.mScreenHash = screenHash;
     sNow.mStateHash = stateHash;
     sNow.mExplicit = isExplicit;
     sNow.mThing = thing;
@@ -80,6 +93,7 @@ int GfxUiMotionBegin(int key, float blend, float dx, float dy)
     sInMotion = 1;
     sNow.mThing = &sMotionKeys[key];
     sNow.mThingHash = 0;
+    sNow.mScreenHash = 0;
     sNow.mMotion.mMotion = 1;
     sNow.mMotion.mBlend = blend, sNow.mMotion.mDx = dx, sNow.mMotion.mDy = dy;
     sNowIndex = -1;
@@ -139,10 +153,10 @@ void cUIStateStack::render2D()
             continue;
         do {
             if ((n->mAttrState >> 3) & 1) {
-                SetNow(n, (unsigned int)n->mHashName, l, 0, 0);
+                SetNow(n, (unsigned int)n->mHashName, l, 0, 0, 0);
                 sGroupDepth = 0;
                 n->onRender2D();
-                SetNow(0, 0, 0, 0, 0);
+                SetNow(0, 0, 0, 0, 0, 0);
             }
             n = (cUIState*)n->mpNext;
         } while (!n->isSentinel());
@@ -165,12 +179,12 @@ void cUIGroup::render2D(float x, float y)
     do {
         if (n->mAttr.isVisible()) {
             if (outer)
-                SetNow(saved.mState, saved.mStateHash, saved.mExplicit, n, (unsigned int)n->mHashName);
+                SetNow(saved.mState, saved.mStateHash, saved.mExplicit, n, (unsigned int)n->mHashName, ScreenHash(n));
             n->render2D(mPosition.x + x, mPosition.y + y);
         }
         n = (cUIThing*)n->mpNext;
     } while (!((cListNode*)n)->isSentinel());
     sGroupDepth--;
     if (outer)
-        SetNow(saved.mState, saved.mStateHash, saved.mExplicit, saved.mThing, saved.mThingHash);
+        SetNow(saved.mState, saved.mStateHash, saved.mExplicit, saved.mThing, saved.mThingHash, saved.mScreenHash);
 }

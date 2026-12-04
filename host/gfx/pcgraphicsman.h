@@ -139,6 +139,7 @@ protected:
     void logOverlay(int numItems);
     void wideParts(int numItems);
     void extendEdges();
+    void stretchSpots();
     t4Matrix screenWorld() const;
     int viewIndex(const t4Matrix& screenWorld);
     int scissorIndex();

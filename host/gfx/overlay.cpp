@@ -185,8 +185,8 @@ void StickyNote(const void* state, const void* thing, int frame, unsigned char c
 const char* ClassName(int c)
 {
     static const char* const kNames[] = {"none", "centre", "left", "right", "cover", "pending", "image", "extend-left",
-                                         "extend-right"};
-    return c >= 0 && c <= 8 ? kNames[c] : "?";
+                                         "extend-right", "stretch", "cover-spot", "spread"};
+    return c >= 0 && c < (int)(sizeof kNames / sizeof kNames[0]) ? kNames[c] : "?";
 }
 
 } // namespace
@@ -310,6 +310,7 @@ void cPCGraphicsMan::classifyOverlay()
         d.mOverlay = rd.mOverlay, d.mOverlayTo = rd.mOverlayTo, d.mOverlayMix = rd.mOverlayMix;
     }
     wideParts(n);
+    stretchSpots();                             // round S11: the user's stretch spots (stretchspots.cpp)
     static int sExtend = -1;                    // ui=native with ui_images=extend
     static unsigned int sGen;                   // round O2: read again when the settings change
     if (sExtend < 0 || sGen != PlatSettingsGeneration()) {
@@ -477,10 +478,12 @@ void cPCGraphicsMan::logOverlay(int numItems)
     HostLog("ui", "frame %d: %d 2D draws", mFrameCount, numItems);
     for (int i = 0; i < mList.mNumDraws; i++) {
         const sGfxDraw& d = mList.mDraws[i];
-        if (d.mOverlay == kGfxOverlayFull || d.mOverlay == kGfxOverlayImage)
-            HostLog("ui", "  wide draw %d %s tex %d %dx%d", i, ClassName(d.mOverlay), d.mState.mTexture,
-                    validTexture(d.mState.mTexture) ? mTextures[d.mState.mTexture].mWidth : 0,
-                    validTexture(d.mState.mTexture) ? mTextures[d.mState.mTexture].mHeight : 0);
+        const sGfxUiTag* t = GfxUiTag(d.mUiTag);
+        if (d.mOverlay == kGfxOverlayFull || d.mOverlay == kGfxOverlayImage || d.mOverlay >= kGfxOverlayStretch)
+            HostLog("ui", "  wide draw %d %s tex %d %dx%d screen %08x thing %08x", i, ClassName(d.mOverlay),
+                    d.mState.mTexture, validTexture(d.mState.mTexture) ? mTextures[d.mState.mTexture].mWidth : 0,
+                    validTexture(d.mState.mTexture) ? mTextures[d.mState.mTexture].mHeight : 0,
+                    t ? t->mScreenHash : 0u, t ? t->mThingHash : 0u);
     }
     for (int a = 0; a < numItems; a++) {
         if (Root(a) != a)
@@ -498,11 +501,11 @@ void cPCGraphicsMan::logOverlay(int numItems)
         if (t && t->mElement.mDef && !t->mMotion.mMotion)
             snprintf(elem, sizeof elem, " elem %s%02x x %.0f", t->mElement.mSplit ? "2p:" : "", t->mElement.mIndex,
                      t->mElement.mX);
-        HostLog("ui", "  group %s state %08x%s thing %08x box %.0f,%.0f-%.0f,%.0f draws %d (%d wide) tex %d%s%s%s",
-                ClassName(d.mOverlay), t ? t->mStateHash : 0u, t && t->mExplicit ? "e" : " ",
-                t ? t->mThingHash : 0u, r.mX0, r.mY0, r.mX1, r.mY1, count, wide, d.mState.mTexture,
-                t && t->mMotion.mMotion ? " flyout to " : "", t && t->mMotion.mMotion ? ClassName(d.mOverlayTo) : "",
-                elem);
+        HostLog("ui", "  group %s state %08x%s screen %08x thing %08x box %.0f,%.0f-%.0f,%.0f draws %d (%d wide) "
+                "tex %d%s%s%s", ClassName(d.mOverlay), t ? t->mStateHash : 0u, t && t->mExplicit ? "e" : " ",
+                t ? t->mScreenHash : 0u, t ? t->mThingHash : 0u, r.mX0, r.mY0, r.mX1, r.mY1, count, wide,
+                d.mState.mTexture, t && t->mMotion.mMotion ? " flyout to " : "",
+                t && t->mMotion.mMotion ? ClassName(d.mOverlayTo) : "", elem);
         if (t && t->mMotion.mMotion)
             HostLog("ui", "    flight %.3f of (%.0f, %.0f), mix %.3f", t->mMotion.mBlend, t->mMotion.mDx,
                     t->mMotion.mDy, d.mOverlayMix);

@@ -99,7 +99,8 @@ struct sGfxDraw {
     unsigned char mOverlay;     ///< round S8: eGfxOverlay (the 2D layers, 9 and up: HUD, text, movies)
     int mUiTag;                 ///< round S10: the game UI piece drawing it (GfxUiTag), -1: none (uigroups.cpp)
     unsigned char mOverlayTo;   ///< round Q1: a HUD flyout's eGfxOverlay at the end of its flight (mOverlay: at its
-    float mOverlayMix;          ///< start); its place between them, 0 .. 1 (the flight's progress; 0: mOverlay only)
+    float mOverlayMix;          ///< start); its place between them, 0 .. 1 (the flight's progress; 0: mOverlay only).
+                                ///< Round S11, kGfxOverlaySpread: the draw's centre x / 640 in the layout
     /**
      * Round FX1 (framepace.cpp; set only with GfxPaceKeep): -1, or the sGfxDrawList::mProjs entry the immediate
      * triangles were projected with (their clip vertices are (world, 1) x that matrix x GfxScreenToClip), so a
@@ -118,7 +119,10 @@ enum eGfxOverlay {
     kGfxOverlayPending = 5,     ///< (classifying)
     kGfxOverlayImage = 6,       ///< round S10: a screen-wide image (a large texture): its 4:3 shape, centred
     kGfxOverlayExtendLeft = 7,  ///< round S10 (ui_images=extend): a backdrop's edge column across the left side bar,
-    kGfxOverlayExtendRight = 8  ///< ... the right one (x 0 .. 640 of the draw spans the bar)
+    kGfxOverlayExtendRight = 8, ///< ... the right one (x 0 .. 640 of the draw spans the bar)
+    kGfxOverlayStretch = 9,     ///< round S11 (ui_stretch, stretchspots.cpp): a spot's part across the picture
+    kGfxOverlayCover = 10,      ///< ... scaled to the picture's width (uniform), its bottom at the picture's bottom
+    kGfxOverlaySpread = 11      ///< ... a sprite at its own size, its centre's x spread across the picture
 };
 
 /** What a 3D record holds (round S1: records; round S2: patches are filled; round S3: model meshes are drawn). */
@@ -393,6 +397,7 @@ struct sGfxUiTag {
     int mExplicit;              ///< 1: a state of the explicit list (the race HUD and the states that live with it)
     const void* mThing;
     unsigned int mThingHash;    ///< cUIThing::mHashName
+    unsigned int mScreenHash;   ///< round S11: the hash name of mThing's cUIScreen (0: none)
     sGfxUiMotion mMotion;       ///< round Q1: a flyout's flight (mMotion.mMotion 0: none)
     sGfxUiElement mElement;     ///< round U1: the race HUD element (mElement.mDef 0: none)
 };
