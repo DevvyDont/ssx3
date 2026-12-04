@@ -1093,9 +1093,10 @@ INCLUDE_ASM("object/instanceman", cMeshAnimNode_update);
 #ifdef SKIP_ASM
 extern "C" void fSinCos(float* s, float* c, float angle);
 
-// t4Vector built from a quaternion's (w, x, y, z), as the rotation step is.
-struct t4VectorWXYZ : public t4Vector {
-    t4VectorWXYZ(float aw, float ax, float ay, float az)
+// t4Vector built from a quaternion's (w, x, y, z), as the rotation step is. Not bx/ps2main.cpp's t4VectorWXYZ
+// (x, y, z, w): one name for both would be one inline constructor in the host program (tools/port/odr_check.py).
+struct t4VectorFromWXYZ : public t4Vector {
+    t4VectorFromWXYZ(float aw, float ax, float ay, float az)
     {
         w = aw;
         x = ax;
@@ -1159,8 +1160,8 @@ void cMeshAnimNode::update()
             float sinHalf, cosHalf;
             fSinCos(&sinHalf, &cosHalf, Angle[i] * 0.5f);
             t4Vector* quat = &Qrot[i];
-            *quat = QMul_352500(*quat, t4VectorWXYZ(cosHalf, sinHalf * Axis[i].x, sinHalf * Axis[i].y,
-                                                    sinHalf * Axis[i].z));
+            *quat = QMul_352500(*quat, t4VectorFromWXYZ(cosHalf, sinHalf * Axis[i].x, sinHalf * Axis[i].y,
+                                                        sinHalf * Axis[i].z));
             Vec4NormalizeInPlace(*quat);
         }
         for (int i = 0; i < skel->m_iNumMeshes; i++) {
