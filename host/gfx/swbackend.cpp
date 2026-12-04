@@ -95,6 +95,8 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
         return;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
+        if (draw.mOverlay == kGfxOverlayExtendLeft || draw.mOverlay == kGfxOverlayExtendRight)
+            continue;                           // ui_images=extend's side bars: this back end draws 4:3 only
         if (draw.mPass >= 0) {
             runPass(list, list.mPasses[draw.mPass]);
             continue;

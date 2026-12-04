@@ -98,6 +98,7 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mPass = -1;
     d->mTarget = -1;
     d->mOverlay = 0;
+    d->mUiTag = GfxUiCurrentTag();
     memcpy(d->mSortState, sortState, sizeof d->mSortState);
     d->mSortView = sortView;
     sGfxVertex* v = list->mVertices + list->mNumVertices;

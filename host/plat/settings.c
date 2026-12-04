@@ -24,13 +24,16 @@ static const sSettingDef kDefs[] = {
     {"display", "render_scale", "0", "0: render at the window's size; 1 to 8: the PS2's 640 x 448 times N, scaled"},
     {"display", "aspect", "auto", "the picture's shape: auto (the window's), 4:3, 16:9, 16:10 or 21:9 (bars fill the "
                                   "rest)"},
-    {"display", "widescreen", "1", "1: races fill a wide picture with a wider view (Hor+); 0: 4:3, pillarboxed"},
-    {"display", "hud", "anchor", "the race HUD over a wide picture: anchor = its corner elements at the picture's "
-                                 "corners (any other overlay up, such as a pause menu or the results, stretches the "
-                                 "2D), 43 = its 4:3 layout centred, stretch = stretched across (as PCSX2's "
-                                 "widescreen patches)"},
-    {"display", "fe", "stretch", "the menus and loading screens over a wide picture: stretch = across the picture, "
-                                 "43 = 4:3 in the middle (movies always play 4:3)"},
+    {"display", "widescreen", "1", "1: the 3D fills a wide picture with a wider view (Hor+), races and menus; race: "
+                                   "races only; 0: 4:3, pillarboxed (movies always play 4:3)"},
+    {"display", "ui", "native", "the 2D (HUD, menus, text) over a wide picture: native = its own shape at the "
+                                "picture's height, the HUD's edge widgets at the edges, the rest centred; 43 = the 4:3 "
+                                "layout centred; stretch = stretched across (as PCSX2's widescreen patches)"},
+    {"display", "ui_width", "2.4", "ui=native: the widest the HUD's edges sit apart, as an aspect (2.4: a 21:9 "
+                                   "monitor's whole width, the middle of a 32:9 one; full = the picture's edges)"},
+    {"display", "ui_images", "centre", "full-screen pictures and backdrops (menus, the MComm frame): centre = their "
+                                       "own shape; extend = their own shape, their edge columns continued across the "
+                                       "sides; stretch = across the picture"},
     {"display", "vsync", "1", "1: wait for the display's refresh (the game paces itself at 59.94 Hz either way)"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8"},
     {"quality", "anisotropy", "16", "1: the PS2's own mip selection (TEX1 K / L); 2 to 16: anisotropic filtering"},
@@ -50,6 +53,17 @@ enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };
 static char sValues[kNumDefs][kMaxValue];   // the file's values (or the defaults)
 static char sPath[1024];
 static int sLoaded;
+
+/** Keys of earlier rounds that a settings file may still hold: read without effect (round S10: hud and fe -> ui). */
+static const char* const kRetired[] = {"hud", "fe"};
+
+static int Retired(const char* key)
+{
+    for (int i = 0; i < (int)(sizeof kRetired / sizeof kRetired[0]); i++)
+        if (!strcmp(kRetired[i], key))
+            return 1;
+    return 0;
+}
 
 static int FindKey(const char* key)
 {
@@ -145,7 +159,10 @@ static void Load(void)
             } else {
                 *eq = 0;
                 int k = FindKey(Trim(l));
-                if (k < 0)
+                if (k < 0 && Retired(Trim(l)))
+                    HostLog("settings", "%s line %d: %s is retired (round S10: see ui), ignored", sPath, line + 1,
+                            Trim(l));
+                else if (k < 0)
                     HostLog("settings", "%s line %d: unknown key %s", sPath, line + 1, Trim(l));
                 else
                     snprintf(sValues[k], kMaxValue, "%s", Trim(eq + 1));

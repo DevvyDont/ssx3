@@ -22,3 +22,5 @@ cPS2GraphicsMan_setBrightnessColour plat/gfx  the display copy's state: kept in 
 cPS2GraphicsMan_getBrightnessColour plat/gfx  the display copy's state: kept in cNullGraphicsMan
 cPS2GraphicsMan_setScreenFade       plat/gfx  the display copy's state: kept in cNullGraphicsMan (cSpeedBoostFX's dtor)
 cPS2GraphicsMan_getScreenFade       plat/gfx  the display copy's state: kept in cNullGraphicsMan
+cUIStateStack_render2D              plat/gfx  the UI state traversal, noting the state each 2D draw comes from (S10)
+cUIGroup_render2D                   plat/gfx  the UI group traversal, noting each draw's top-level widget (S10)

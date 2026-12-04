@@ -15,12 +15,15 @@
 #include "gfxdraw.h"                    // GfxDisplayAspect
 #include "../plat/console.h"
 #include "../plat/hostlog.h"
+#include "../plat/settings.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "placementnew.h"
 #include "charcache.h"                 // GfxBlendDump, GfxCharsEnabled
 #include "vu0prog.h"                    // Vu0ClipBox: the VU0 box-clip program cPS2GraphicsMan::ClipBoundBox runs
+
+extern int cMoviePlayer_m_isPlaying;    // round S10: a movie plays (movie/movieplayer: startPlay / purge)
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -220,7 +223,12 @@ void cNullGraphicsMan::DrawFrame()
     *m_pCurrentDrawState = gDefaultDrawState;
     mFrameCount++;
     float aspect = GfxDisplayAspect();
-    mHorPlus = mRaceViews && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
+    // Round S10: menus too (widescreen=1), while no movie plays (movies are 4:3); widescreen=race: races only.
+    static int sWideMenus = -1;
+    if (sWideMenus < 0)
+        sWideMenus = strcmp(PlatSetting("widescreen"), "race") != 0;
+    int wide = mRaceViews || (sWideMenus && cMoviePlayer_m_isPlaying <= 0);
+    mHorPlus = wide && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
     mRaceViews = 0;
     PlatConsoleFrame();                     // the dev console's commands, between frames (round C1; plat/console.h)
 }

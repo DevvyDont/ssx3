@@ -540,6 +540,8 @@ private:
     ID3D11ShaderResourceView* mBlank;           ///< a textured draw whose texture has no pixels samples 0 (as sw)
     const char* mDumpDir;
     int mDumpEvery;
+    int mDumpRanges[8][3];                      ///< round S10: SSX3_FRAME_RANGES (first, last, step), last 0 = none
+    int wantDump(int frame) const;
     unsigned char mWarnedBlend[81];             ///< blend equations already reported as approximate (A, B, C, D)
     int mWarnedPresent;
     int mNoWindow;                              ///< the window or its swap chain failed: frames are only dumped
@@ -573,16 +575,18 @@ private:
     int mFrameW, mFrameH;                       ///< the frame target's size (device pixels)
     int mSamples;                               ///< its MSAA sample count (1: none)
     int mWantSamples, mAniso, mVsync, mShadowScale, mRenderScale, mWidescreen;
-    enum { kHudCentre = 0, kHudAnchor = 1, kHudStretch = 2 };
-    int mHud;                                   ///< the hud setting: 43, anchor, stretch
-    int mFeStretch;                             ///< round S9: the fe setting: 1 stretch, 0 43
-    int mStretch2D;                             ///< this frame's 2D layers go across the picture (layout)
+    enum { kUiNative = 0, kUiCentre = 1, kUiStretch = 2 };
+    int mUi;                                    ///< round S10: the ui setting: native, 43, stretch
+    int mUiImagesStretch;                       ///< round S10: ui_images=stretch (screen-wide images across)
+    float mUiAspect;                            ///< round S10: ui_width: the widest the 2D's edges sit apart, 0 = all
     float mAspect;                              ///< the setting: the picture's aspect, or 0 (the window's)
     float mPictureAspect;                       ///< this frame's picture aspect
     int mInitWidth, mInitHeight;                ///< the window's size before it opens (and with no window)
     int mActive[4];                             ///< this frame's picture in the frame target (x, y, w, h)
     sSpace mScene, mOverlay, mSpace;            ///< the 3D layers' space, the 2D layers' one, the bound one
-    sSpace mOverlayLeft, mOverlayRight;         ///< hud=anchor: the 2D layout against the left / right edge
+    sSpace mActiveSpace;                        ///< round S10: the whole picture (screen-wide fills, ui=stretch)
+    sSpace mExtend[2];                          ///< round S10, ui_images=extend: the left / right side bar (x 0..640)
+    sSpace mOverlayLeft, mOverlayRight;         ///< ui=native: the 2D layout against the left / right edge
     int mSpaceTargetW, mSpaceTargetH;
     float mSpaceLod;
     ID3D11Buffer* mSpaceConstants;              ///< cSpace (b6)
@@ -675,6 +679,16 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mDumpEvery = every ? atoi(every) : 1;
     if (mDumpEvery < 1)
         mDumpEvery = 1;
+    memset(mDumpRanges, 0, sizeof mDumpRanges);
+    const char* ranges = getenv("SSX3_FRAME_RANGES");     // "a-b/n,c-d/n": also every n-th frame from a to b
+    for (int i = 0; ranges && *ranges && i < 8; i++) {
+        int a = 0, b = 0, n = 1;
+        if (sscanf(ranges, "%d-%d/%d", &a, &b, &n) < 2)
+            break;
+        mDumpRanges[i][0] = a, mDumpRanges[i][1] = b, mDumpRanges[i][2] = n < 1 ? 1 : n;
+        ranges = strchr(ranges, ',');
+        ranges = ranges ? ranges + 1 : 0;
+    }
     memset(mWarnedBlend, 0, sizeof mWarnedBlend);
     mWarnedPresent = 0;
     mNoWindow = 0;
@@ -697,8 +711,7 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mFrameW = mFrameH = 0;
     mSamples = 1;
     mWantSamples = 1, mAniso = 1, mVsync = 1, mShadowScale = 1, mRenderScale = 1, mWidescreen = 0;
-    mHud = kHudCentre;
-    mFeStretch = 0, mStretch2D = 0;
+    mUi = kUiNative, mUiImagesStretch = 0, mUiAspect = 0.0f;
     mAspect = 0.0f;
     mPictureAspect = 4.0f / 3.0f;
     mInitWidth = kGfxScreenWidth, mInitHeight = kGfxScreenHeight;
@@ -706,6 +719,8 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     memset(&mScene, 0, sizeof mScene);
     memset(&mOverlay, 0, sizeof mOverlay);
     memset(&mOverlayLeft, 0, sizeof mOverlayLeft);
+    memset(&mActiveSpace, 0, sizeof mActiveSpace);
+    memset(mExtend, 0, sizeof mExtend);
     memset(&mOverlayRight, 0, sizeof mOverlayRight);
     memset(&mSpace, 0, sizeof mSpace);
     mSpaceTargetW = mSpaceTargetH = 0;
@@ -1237,10 +1252,11 @@ void cGfxD3D11Backend::readSettings()
     mRenderScale = PlatSettingInt("render_scale", 0);
     mRenderScale = mRenderScale < 0 ? 0 : (mRenderScale > 8 ? 8 : mRenderScale);
     mAspect = ParseAspect(PlatSetting("aspect"));
-    mWidescreen = PlatSettingInt("widescreen", 1) != 0;
-    const char* hud = PlatSetting("hud");
-    mHud = !strcmp(hud, "stretch") ? kHudStretch : (!strcmp(hud, "43") ? kHudCentre : kHudAnchor);
-    mFeStretch = strcmp(PlatSetting("fe"), "43") != 0;
+    mWidescreen = strcmp(PlatSetting("widescreen"), "0") != 0;    // 1, or race (round S10: races only)
+    const char* ui = PlatSetting("ui");
+    mUi = !strcmp(ui, "stretch") ? kUiStretch : (!strcmp(ui, "43") ? kUiCentre : kUiNative);
+    mUiImagesStretch = !strcmp(PlatSetting("ui_images"), "stretch");
+    mUiAspect = ParseAspect(PlatSetting("ui_width"));
     mVsync = PlatSettingInt("vsync", 1) != 0;
     mWantSamples = PlatSettingInt("msaa", 4);
     mWantSamples = mWantSamples >= 8 ? 8 : (mWantSamples >= 4 ? 4 : (mWantSamples >= 2 ? 2 : 1));
@@ -1259,13 +1275,13 @@ void cGfxD3D11Backend::readSettings()
 
 /**
  * This frame's layout (round S8): the picture (the window's aspect, or the setting's, 4:3 without widescreen) fitted
- * to the window; the frame target at the picture's size (render_scale 0) or at N x 448 rows; and the two spaces the
- * list's 640 x 448 clip space is drawn in. A frame the front end projected wide (sGfxDrawList::mWide: a race, Hor+)
- * spreads its 3D layers over the whole picture and centres its 2D layers' 4:3 (or stretches them: hud=stretch); any
- * other frame (the FE, movies) is 4:3 in the middle, pillarboxed. The front end learns the aspect for the next frame.
- * Round S9 (sGfxDrawList::mOverlayState): a race frame with an overlay other than the HUD up (pause, results,
- * record times, popups) stretches its 2D layers whatever the hud setting; with fe=stretch, a frame that is not a
- * race and plays no movie (the menus, loading screens) is stretched across the picture whole.
+ * to the window; the frame target at the picture's size (render_scale 0) or at N x 448 rows; and the spaces the
+ * list's 640 x 448 clip space is drawn in. A frame the front end projected wide (sGfxDrawList::mWide: Hor+) spreads
+ * its 3D layers over the whole picture; a frame during which a movie plays is 4:3 in the middle, pillarboxed. The
+ * front end learns the aspect for the next frame.
+ * Round S10: the 2D layers keep their shape in every frame (ui=native): the 4:3 layout at the picture's height,
+ * centred, with mOverlayLeft / mOverlayRight its copies against the edges of the middle ui_width of the picture
+ * (overlay.cpp decides which group goes where); screen-wide fills cover the picture.
  */
 void cGfxD3D11Backend::layout(const sGfxDrawList& list)
 {
@@ -1307,19 +1323,26 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
                      fh / (float)kGfxScreenHeight, (float)ox, 0.0f};
     sSpace full = {kGfxScreenWidth * 0.5f, kGfxScreenHeight * 0.5f, fw / (float)kGfxScreenWidth,
                    fh / (float)kGfxScreenHeight, 0.0f, 0.0f};
-    int stretchFe = !list.mWide && mFeStretch && list.mOverlayState != kGfxOverlayStateMovie;
-    int wide = list.mWide || stretchFe;
+    int movie = list.mOverlayState == kGfxOverlayStateMovie;
+    int wide = list.mWide && !movie;
     mScene = wide ? full : centre;
+    mActiveSpace = movie ? centre : full;
+    for (int side = 0; side < 2; side++) {      // the side bars: their own 640 x 448 (empty for a movie, or at 4:3)
+        mExtend[side] = centre;
+        mExtend[side].mNx = movie ? 0.0f : (side ? fw - ox - w43 : ox) / (float)kGfxScreenWidth;
+        mExtend[side].mX = side ? (float)(ox + w43) : 0.0f;
+    }
     mOverlay = centre;
     mOverlayLeft = centre, mOverlayRight = centre;
-    if (list.mWide) {
-        mOverlayLeft.mX = 0.0f;
-        mOverlayRight.mX = (float)(fw - w43);
+    if (!movie) {
+        int safe = mUiAspect > 0.0f ? (int)(fh * mUiAspect + 0.5f) : fw;
+        safe = safe > fw ? fw : (safe < w43 ? w43 : safe);
+        mOverlayLeft.mX = (float)((fw - safe) / 2);
+        mOverlayRight.mX = (float)((fw - safe) / 2 + safe - w43);
     }
-    mStretch2D = stretchFe || (list.mWide && list.mOverlayState == kGfxOverlayStateOther);
-    mActive[0] = wide ? 0 : ox;
+    mActive[0] = movie ? ox : 0;
     mActive[1] = 0;
-    mActive[2] = wide ? fw : w43;
+    mActive[2] = movie ? w43 : fw;
     mActive[3] = fh;
     GfxSetDisplayAspect(aspect);
 }
@@ -2577,11 +2600,17 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         bindKind(kBoundTriangles);
         if (draw.mOverlay == kGfxOverlayNone)
             setSpace(mScene, mFrameW, mFrameH, sceneLod);
-        else if (draw.mOverlay == kGfxOverlayFull || mHud == kHudStretch || mStretch2D)
-            setSpace(mScene, mFrameW, mFrameH, 0.0f);
-        else if (mHud == kHudAnchor && draw.mOverlay == kGfxOverlayLeft)
+        else if (draw.mOverlay == kGfxOverlayExtendLeft || draw.mOverlay == kGfxOverlayExtendRight) {
+            const sSpace& bar = mExtend[draw.mOverlay == kGfxOverlayExtendRight];
+            if (bar.mNx <= 0.0f)
+                continue;
+            setSpace(bar, mFrameW, mFrameH, 0.0f);
+        } else if (draw.mOverlay == kGfxOverlayFull || mUi == kUiStretch
+                 || (draw.mOverlay == kGfxOverlayImage && mUiImagesStretch))
+            setSpace(mActiveSpace, mFrameW, mFrameH, 0.0f);
+        else if (mUi == kUiNative && draw.mOverlay == kGfxOverlayLeft)
             setSpace(mOverlayLeft, mFrameW, mFrameH, 0.0f);
-        else if (mHud == kHudAnchor && draw.mOverlay == kGfxOverlayRight)
+        else if (mUi == kUiNative && draw.mOverlay == kGfxOverlayRight)
             setSpace(mOverlayRight, mFrameW, mFrameH, 0.0f);
         else
             setSpace(mOverlay, mFrameW, mFrameH, 0.0f);
@@ -2719,7 +2748,7 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
     finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);
     GfxConsoleDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // the dev console (round C1)
-    if (mDumpDir && mDumpWindow && list.mFrame % mDumpEvery == 0)
+    if (mDumpDir && mDumpWindow && wantDump(list.mFrame))
         dumpBackBuffer(list);
     double t0 = mStats ? NowMs() : 0.0;
     HRESULT hr = mSwapChain->Present(mVsync ? 1 : 0, 0);   // vsync: shown at the display's next refresh
@@ -2735,9 +2764,22 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     }
 }
 
+/** Round S10: 1 when frame @p frame is dumped (SSX3_FRAME_EVERY, or a SSX3_FRAME_RANGES step). */
+int cGfxD3D11Backend::wantDump(int frame) const
+{
+    if (frame % mDumpEvery == 0)
+        return 1;
+    for (int i = 0; i < 8 && mDumpRanges[i][1]; i++) {
+        const int* r = mDumpRanges[i];
+        if (frame >= r[0] && frame <= r[1] && (frame - r[0]) % r[2] == 0)
+            return 1;
+    }
+    return 0;
+}
+
 void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
 {
-    if (mDumpDir && list.mFrame % mDumpEvery == 0)
+    if (mDumpDir && wantDump(list.mFrame))
         dumpFrame(list);
     present(list);
     PlatWindowPump();

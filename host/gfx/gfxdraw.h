@@ -97,6 +97,7 @@ struct sGfxDraw {
     unsigned int mSortState[5]; ///< the game's sDrawState words (scissor index in word 2's low 5 bits; textures)
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
     unsigned char mOverlay;     ///< round S8: eGfxOverlay (the 2D layers, 9 and up: HUD, text, movies)
+    int mUiTag;                 ///< round S10: the game UI piece drawing it (GfxUiTag), -1: none (uigroups.cpp)
 };
 /** sGfxDraw::mOverlay: how a 2D-layer draw sits on a picture wider than 4:3 (cPCGraphicsMan::classifyOverlay). */
 enum eGfxOverlay {
@@ -104,8 +105,11 @@ enum eGfxOverlay {
     kGfxOverlayCentre = 1,      ///< the 4:3 layout, centred
     kGfxOverlayLeft = 2,        ///< an element in the left third: may anchor to the picture's left edge
     kGfxOverlayRight = 3,       ///< ... the right third: to the right edge
-    kGfxOverlayFull = 4,        ///< as wide as the screen (fades, flashes, movies): across the picture
-    kGfxOverlayPending = 5      ///< (classifying)
+    kGfxOverlayFull = 4,        ///< a screen-wide fill (fades, dimmers, flashes, bars): across the picture
+    kGfxOverlayPending = 5,     ///< (classifying)
+    kGfxOverlayImage = 6,       ///< round S10: a screen-wide image (a large texture): its 4:3 shape, centred
+    kGfxOverlayExtendLeft = 7,  ///< round S10 (ui_images=extend): a backdrop's edge column across the left side bar,
+    kGfxOverlayExtendRight = 8  ///< ... the right one (x 0 .. 640 of the draw spans the bar)
 };
 
 /** What a 3D record holds (round S1: records; round S2: patches are filled; round S3: model meshes are drawn). */
@@ -267,8 +271,9 @@ struct sGfxDrawList {
     unsigned char mPresent[3];  ///< the display copy's R, G, B multiplier, GS units (128 = 1.0; up to 255)
     int mFrame;                 ///< frames ended before this one
     /**
-     * Round S8: 1 when the frame's 3D was projected for a picture wider than 4:3 (Hor+: GfxDisplayAspect, races
-     * only), so the 3D layers span the whole picture and the 2D ones (mOverlay) keep a 4:3 area; 0: all 4:3.
+     * Round S8: 1 when the frame's 3D was projected for a picture wider than 4:3 (Hor+: GfxDisplayAspect; races, and
+     * since round S10 menus too), so the 3D layers span the whole picture and the 2D ones keep their 4:3 shape
+     * (mOverlay); 0: all 4:3.
      */
     int mWide;
     /** Round S9: eGfxOverlayState, the 2D the game has up this frame (overlaystate.cpp; the back end's layout). */
@@ -277,12 +282,31 @@ struct sGfxDrawList {
 
 /** sGfxDrawList::mOverlayState. */
 enum eGfxOverlayState {
-    kGfxOverlayStateHud = 0,    ///< the race HUD alone, or no game UI: the hud setting places the 2D layers
-    kGfxOverlayStateOther = 1,  ///< another overlay is up (pause, results, record times, popups): stretched
+    kGfxOverlayStateHud = 0,    ///< the race HUD alone, or no game UI
+    kGfxOverlayStateOther = 1,  ///< another overlay is up (pause, results, record times, popups); round S10: for
+                                ///< the log only (the 2D keeps one layout through every state: overlay.cpp)
     kGfxOverlayStateMovie = 2   ///< a movie plays (cMoviePlayer::m_isPlaying): 4:3 in the middle
 };
 /** The game's 2D state now (eGfxOverlayState); @p log: list the UI states to the log. */
 int GfxOverlayState(int log);
+
+/**
+ * Round S10: where in the game's UI traversal a 2D draw was made (uigroups.cpp): the cUIState drawing (0: none) and
+ * the top-level cUIThing (a child of a screen's root group; 0: the state's own drawing, as the race HUD's).
+ */
+struct sGfxUiTag {
+    const void* mState;
+    unsigned int mStateHash;    ///< cUIState::mHashName
+    int mExplicit;              ///< 1: a state of the explicit list (the race HUD and the states that live with it)
+    const void* mThing;
+    unsigned int mThingHash;    ///< cUIThing::mHashName
+};
+/** The index of the UI traversal's position now in this frame's tags, or -1 outside the traversal. */
+int GfxUiCurrentTag();
+/** This frame's tag @p index (sGfxDraw::mUiTag), or 0. */
+const sGfxUiTag* GfxUiTag(int index);
+/** Forgets this frame's tags (after the frame is drawn). */
+void GfxUiFrameReset();
 
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record

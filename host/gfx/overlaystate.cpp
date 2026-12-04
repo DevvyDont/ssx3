@@ -1,6 +1,8 @@
 /**
  * @file overlaystate.cpp
- * Round S9: which 2D the game has up, from its own UI state (for the widescreen layout of the 2D layers).
+ * Round S9: which 2D the game has up, from its own UI state. Round S10: the back end uses only the movie state (a
+ * frame during which a movie plays is 4:3, pillarboxed); the rest is logged (SSX3_FX_LOG). The 2D layout itself is
+ * overlay.cpp's, the same in every state.
  *
  * In a race the game UI (SSXApp->Game->UI, a cUIEngine) keeps its overlays as cUIStates on mStateStack: the race
  * HUD (cOVStateHUD1P / 2P) and, over it, the pause menus, the results and record-time screens, the career's popups

@@ -136,6 +136,9 @@ protected:
     void uploadTexture(int id);
     int replaceTexture(int id, const sGfxTexSource& src, int pw, int ph, float lodK);
     void classifyOverlay();
+    void logOverlay(int numItems);
+    void wideParts(int numItems);
+    void extendEdges();
     t4Matrix screenWorld() const;
     int viewIndex(const t4Matrix& screenWorld);
     int scissorIndex();
@@ -222,6 +225,7 @@ protected:
     sProjector mProjectors[kMaxProjectors];
     int mNumProjectors;
     int mFxLog;                     ///< SSX3_FX_LOG=N: log the passes' settings every N frames, 0 = off
+    int mUiLog;                     ///< SSX3_UI_LOG=N: log the 2D groups every N frames (overlay.cpp), 0 = off
 
     /** Per-frame 3D counts (SSX3_GFX_STATS). */
     struct s3dStats {

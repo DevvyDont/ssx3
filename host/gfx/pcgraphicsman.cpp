@@ -249,6 +249,10 @@ cPCGraphicsMan::cPCGraphicsMan()
     mFxLog = 0;
     for (const char* c = fxLog; c && *c >= '0' && *c <= '9'; c++)
         mFxLog = mFxLog * 10 + (*c - '0');
+    const char* uiLog = GfxGetEnv("SSX3_UI_LOG");
+    mUiLog = 0;
+    for (const char* c = uiLog; c && *c >= '0' && *c <= '9'; c++)
+        mUiLog = mUiLog * 10 + (*c - '0');
     GfxSetZSampleHook(ZSampleHook, this);
     GfxSetFogHooks(FogAddHook, FogRenderHook, this);
     mNumTargets = mNumShadowBatches = mNumProjectors = 0;
@@ -2117,63 +2121,6 @@ void cPCGraphicsMan::traceFrame() const
 }
 
 /**
- * Round S8: sGfxDraw::mOverlay for each draw, in the order the game submitted them (before the sort). Draws of layer
- * 9 and up are the 2D overlay (HUD, text, movies). Consecutive overlay draws with one texture that touch or nearly
- * touch (a string's glyphs, a meter's pieces) form one element; an element wholly in the left third of the 640-wide
- * screen is anchored left, wholly in the right third right, one as wide as the screen (fades, flashes, movies) is
- * stretched, the rest stay centred. The back end places them by its hud setting.
- */
-void cPCGraphicsMan::classifyOverlay()
-{
-    int first = -1;                             // the current element's first draw
-    float ex0 = 0.0f, ey0 = 0.0f, ex1 = 0.0f, ey1 = 0.0f;
-    short texture = -2;
-    for (int i = 0; i <= mList.mNumDraws; i++) {
-        sGfxDraw* d = i < mList.mNumDraws ? &mList.mDraws[i] : 0;
-        int overlay = d && d->mPass < 0 && d->mRecord < 0 && d->mTarget < 0 && d->mNumVertices > 0
-                      && ((d->mSortState[2] & 0x3E0u) >> 5) >= 9;
-        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-        if (d)
-            d->mOverlay = kGfxOverlayNone;
-        if (overlay) {
-            for (int k = 0; k < d->mNumVertices; k++) {
-                const sGfxVertex& v = mList.mVertices[d->mFirstVertex + k];
-                float w = v.mW > 1e-6f ? v.mW : 1e-6f;
-                float px = (v.mX / w + 1.0f) * (kGfxScreenWidth * 0.5f);
-                float py = (1.0f - v.mY / w) * (kGfxScreenHeight * 0.5f);
-                x0 = px < x0 ? px : x0, x1 = px > x1 ? px : x1, y0 = py < y0 ? py : y0, y1 = py > y1 ? py : y1;
-            }
-        }
-        float reach = (ey1 - ey0) > 8.0f ? (ey1 - ey0) : 8.0f;
-        int joins = overlay && first >= 0 && d->mState.mTexture == texture && x0 <= ex1 + reach && x1 >= ex0 - reach
-                    && y0 <= ey1 + 2.0f && y1 >= ey0 - 2.0f;
-        if (!joins && first >= 0) {             // close the element: classify its draws
-            unsigned char c = kGfxOverlayCentre;
-            if (ex0 <= 0.5f && ex1 >= kGfxScreenWidth - 0.5f)
-                c = kGfxOverlayFull;
-            else if (ex1 <= kGfxScreenWidth / 3.0f)
-                c = kGfxOverlayLeft;
-            else if (ex0 >= kGfxScreenWidth * 2.0f / 3.0f)
-                c = kGfxOverlayRight;
-            for (int k = first; k < i; k++)
-                if (mList.mDraws[k].mOverlay == kGfxOverlayPending)
-                    mList.mDraws[k].mOverlay = c;
-            first = -1;
-        }
-        if (!overlay)
-            continue;
-        d->mOverlay = kGfxOverlayPending;
-        if (first < 0) {
-            first = i;
-            ex0 = x0, ey0 = y0, ex1 = x1, ey1 = y1;
-            texture = d->mState.mTexture;
-        } else {
-            ex0 = x0 < ex0 ? x0 : ex0, ey0 = y0 < ey0 ? y0 : ey0, ex1 = x1 > ex1 ? x1 : ex1, ey1 = y1 > ey1 ? y1 : ey1;
-        }
-    }
-}
-
-/**
  * DrawFrame: the frame's draws go to the back end in the PS2's order, cleared to the screen clear colour (the PS2
  * clears with mClearColour, alpha 0x80) and shown through the display copy's colour multiplier (DisplayScale); then
  * the null renderer's end of frame (viewport, frame lock, draw state, the frame counter).
@@ -2206,6 +2153,7 @@ void cPCGraphicsMan::DrawFrame()
     cPCCharCache::Get().EndFrame();             // and the purged character parts
     gNumClipBoxLog = 0;
     GfxFrameArenaReset();                       // the skinned vertices and lit colours
+    GfxUiFrameReset();                          // round S10: the UI tags (uigroups.cpp)
     GfxDrawListReset(&mList);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;

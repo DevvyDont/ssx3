@@ -1,0 +1,126 @@
+/**
+ * @file uigroups.cpp
+ * Round S10: which piece of the game's UI each 2D draw belongs to, for the native (unstretched) 2D layout.
+ *
+ * The game draws its UI from one traversal: cUIEngine::render2D -> cUIStateStack::render2D (each visible cUIState
+ * of mStack, then of mExplicitStack) -> cUIState::onRender2D (each visible cUIScreen's root cUIGroup, or a state's
+ * own drawing: the race HUD) -> cUIGroup::render2D (each visible child cUIThing, recursing through groups). The host
+ * replaces the two traversal functions (host/replaced_functions.txt) with copies of the game's that also note, for
+ * every draw made inside them, the state drawing (and whether it is an explicit one: the HUD and the states that
+ * live with it) and the top-level thing (the child of a screen's root group) the draw comes from. Draws made outside
+ * the traversal (fades, loading screens, movies) have no tag.
+ *
+ * cPCGraphicsMan::classifyOverlay groups the frame's 2D draws by these tags (overlay.cpp's rules) so a widget's
+ * parts (a panel and its text) move as one.
+ */
+
+// The game's declarations, seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
+#define SKIP_ASM 1
+#define HOST 1
+#include "gfxdraw.h"
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "ui/uistatestack.h"
+#include "ui/uistate.h"
+#include "ui/uithing.h"
+#include "ui/uigroup.h"
+#pragma clang diagnostic pop
+
+enum {
+    kMaxUiTags = 1024           ///< distinct (state, thing) pairs in one frame; later ones share the last
+};
+
+static sGfxUiTag sTags[kMaxUiTags];
+static int sNumTags;
+static sGfxUiTag sNow;          ///< the traversal's position now (mState 0: outside it)
+static int sNowIndex = -1;      ///< sNow's index in sTags; -1: not interned yet (or no tag)
+static int sGroupDepth;         ///< cUIGroup::render2D nesting (1: a screen's root group, or a group drawn alone)
+
+/** Notes a new traversal position: the next draw interns it. */
+static void SetNow(const void* state, unsigned int stateHash, int isExplicit, const void* thing, unsigned int hash)
+{
+    sNow.mState = state;
+    sNow.mStateHash = stateHash;
+    sNow.mExplicit = isExplicit;
+    sNow.mThing = thing;
+    sNow.mThingHash = hash;
+    sNowIndex = -1;
+}
+
+int GfxUiCurrentTag()
+{
+    if (!sNow.mState && !sNow.mThing)
+        return -1;
+    if (sNowIndex >= 0)
+        return sNowIndex;
+    for (int i = sNumTags - 1; i >= 0; i--) {
+        const sGfxUiTag& t = sTags[i];
+        if (t.mState == sNow.mState && t.mThing == sNow.mThing && t.mExplicit == sNow.mExplicit)
+            return sNowIndex = i;
+    }
+    if (sNumTags == kMaxUiTags)
+        return sNowIndex = kMaxUiTags - 1;
+    sTags[sNumTags] = sNow;
+    return sNowIndex = sNumTags++;
+}
+
+const sGfxUiTag* GfxUiTag(int index)
+{
+    return index >= 0 && index < sNumTags ? &sTags[index] : 0;
+}
+
+void GfxUiFrameReset()
+{
+    sNumTags = 0;
+    sNowIndex = -1;
+}
+
+/**
+ * Replaces the game's cUIStateStack::render2D (ui/uistate, 100% matched there): the same traversal (the visible
+ * states of the main list, then of the explicit list, each through its slot-15 onRender2D), noting the state each
+ * draw comes from.
+ */
+void cUIStateStack::render2D()
+{
+    cList* lists[2] = {&mStack, &mExplicitStack};
+    for (int l = 0; l < 2; l++) {
+        cUIState* n = (cUIState*)lists[l]->first();
+        if (!n)
+            continue;
+        do {
+            if ((n->mAttrState >> 3) & 1) {
+                SetNow(n, (unsigned int)n->mHashName, l, 0, 0);
+                sGroupDepth = 0;
+                n->onRender2D();
+                SetNow(0, 0, 0, 0, 0);
+            }
+            n = (cUIState*)n->mpNext;
+        } while (!n->isSentinel());
+    }
+}
+
+/**
+ * Replaces the game's cUIGroup::render2D (ui/uiengine, 100% matched there): draws the group's visible children at
+ * the group's position plus (@p x, @p y). The outermost group drawn (a screen's root group) notes each child as the
+ * top-level thing its draws belong to; nested groups keep their top-level thing.
+ */
+void cUIGroup::render2D(float x, float y)
+{
+    cUIThing* n = (cUIThing*)mList.first();
+    if (!n)
+        return;
+    sGfxUiTag saved = sNow;
+    int outer = sGroupDepth == 0;
+    sGroupDepth++;
+    do {
+        if (n->mAttr.isVisible()) {
+            if (outer)
+                SetNow(saved.mState, saved.mStateHash, saved.mExplicit, n, (unsigned int)n->mHashName);
+            n->render2D(mPosition.x + x, mPosition.y + y);
+        }
+        n = (cUIThing*)n->mpNext;
+    } while (!((cListNode*)n)->isSentinel());
+    sGroupDepth--;
+    if (outer)
+        SetNow(saved.mState, saved.mStateHash, saved.mExplicit, saved.mThing, saved.mThingHash);
+}
