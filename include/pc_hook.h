@@ -46,6 +46,9 @@ struct cUIThing;
 /* Game Options' entry "7" (Video Calibration, PS2-only) is the performance overlay's toggle (pc/options.cpp). */
 PC_HOOK_DECL(options_game_screen, (struct cFEStateOptionsGame* state));
 PC_HOOK_DECL_INT(options_game_select, (struct cFEStateOptionsGame* state, struct cUIThing* widget));
+/* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
+ * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
+PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));
 
 #else /* the PS2 build */
 

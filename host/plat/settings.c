@@ -39,6 +39,8 @@ static const sSettingDef kDefs[] = {
                                  "between the ticks too, interpolated, as many as the display takes (vsync) or the "
                                  "PC draws; 10 to 1000: interpolated, at most that many per second. The game logic "
                                  "keeps its 59.94 Hz tick either way"},
+    {"display", "ps2_30fps_lock", "off", "off: 60 pictures per second where the PS2 dropped to 30 (Metro City's "
+                                         "painted heavy areas, split screen); classic: the PS2's 30 there"},
     {"display", "perf_overlay", "0", "1: the performance overlay at the top left (FPS, CPU / GPU time, input latency); "
                                      "the console's `perf on|off` too"},
     {"display", "perf_overlay_items", "fps,cpu,tick,gpu,latency", "the overlay's boxes, any of (drawn in this order): "
@@ -55,6 +57,8 @@ static const sSettingDef kDefs[] = {
     {"game", "movies", "1", "1: play the movies (the EA and THX logos, the intro, the Previews and reward videos); "
                             "0: skip them"},
     {"game", "console", "1", "1: the grave key (left of 1) opens the developer console (CONSOLE.md); 0: off"},
+    {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
+                             "whatever its own key says (tests: the classic gate); 0: each as set"},
 };
 
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };

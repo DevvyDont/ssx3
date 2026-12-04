@@ -1,3 +1,4 @@
 name	site	purpose	setting
 options_game_screen	src/fe/festateoptions.cpp:cFEStateOptionsGame::onCreateScreen	entry 7: overlay label	perf_overlay
 options_game_select	src/fe/festateoptions.cpp:cFEStateOptionsGame::onWidgetEvent	entry 7: toggle, save	perf_overlay
+game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or lifted	ps2_30fps_lock

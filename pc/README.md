@@ -39,7 +39,13 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
 
 - **Settings:** keys in the PC port's `settings.ini` (host/plat/settings.c, `PlatSetting` / `PlatSettingInt`,
   `SSX3_<KEY>` environment overrides), one prefix per feature (`online_...`), documented in
-  notes/port/SETTINGS.md. A feature's default is off (classic) unless the user decides otherwise.
+  notes/port/SETTINGS.md. A feature's default is off (classic) unless the user decides otherwise (round M2's
+  `ps2_30fps_lock` defaults to off, the lock lifted, at the user's request).
+- **Classic, the master switch** (round M2): `classic = 1` (`SSX3_CLASSIC=1`) puts every pc/ feature at its classic
+  value, whatever its own key says. **Every pc/ feature that changes the game must honour it:** read its setting
+  through `PcSettingOr(key, classicValue)` (pc/classic.h), never `PlatSetting` directly. The classic gate sets it, so
+  a feature whose default is not classic needs no change to the gate. Exempt: display-only features with no effect
+  on the game, which stay as set (the performance overlay, pc/options.cpp).
 - **Save data:** PC-only data goes in its own file in the save folder (`%APPDATA%\SSX3` on Windows, `SSX3_SAVE_DIR`
   when set): `pc/<feature>.*`. The game's own saves (the `mc0` folder memory card, notes/port/SAVE.md) keep the
   PS2 format and never hold pc/ data.
@@ -48,7 +54,7 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
 
 - `override_check`: the overrides' originals are unchanged, and the hook registry agrees with include/pc_hook.h,
   pc/hooks.cpp and the `PC_HOOK` uses in src/.
-- `classic_check`: classic determinism. A scripted race on the Linux host, with the clock fixed, must log the same
-  rider positions at every tick as the reference. It runs in lockstep time (`SSX3_LOCKSTEP`, host/plat/eekernel.c),
-  so the race is the same under any CPU load.
+- `classic_check`: classic determinism. A scripted race on the Linux host, with the clock fixed and `SSX3_CLASSIC=1`,
+  must log the same rider positions at every tick as the reference. It runs in lockstep time (`SSX3_LOCKSTEP`,
+  host/plat/eekernel.c), so the race is the same under any CPU load.
 - The PS2 checks (objdiff, elf_check): a hook placed in src/ changes no object.

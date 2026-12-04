@@ -14,4 +14,5 @@
 #define HOST 1
 #include "pc_hook.h"
 
-// The hooks so far are defined with their features: options_game_screen, options_game_select (pc/options.cpp).
+// The hooks so far are defined with their features: options_game_screen, options_game_select (pc/options.cpp);
+// game_lock30fps (pc/framerate.cpp).
