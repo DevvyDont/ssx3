@@ -4,7 +4,8 @@
 // One row of the menu is one name here (the spec's key, or a row made of several keys: resolution, refresh,
 // perf_<item>). For each row: its choices (PlatGfxChoices: value + label, dynamic where the spec says so: display
 // modes, monitors, refresh rates), its effective value (PlatGfxValue), and a change (PlatGfxSet) that applies at once
-// and is written to settings.ini (PlatSettingSet). Sliders (fov, brightness) have a range instead of choices.
+// and is written to settings.ini (PlatSettingSet). Sliders (brightness) have a range instead of choices;
+// the field of view (fov_vertical) is pc/graphicsoptions.cpp's.
 //
 // Display rows (window_mode, resolution, refresh, monitor) can be tried and reverted: PlatGfxDisplayBegin snapshots
 // them, PlatGfxSet then applies the changes but holds their write to settings.ini until PlatGfxDisplayConfirm;
@@ -26,7 +27,7 @@ extern "C" {
 enum {
     kPlatChoiceValueMax = 40,   ///< a choice's value, with its terminating 0
     kPlatChoiceLabelMax = 48,   ///< a choice's label (ASCII, sentence case; the menu shows about 11 characters)
-    kPlatChoicesMax = 64        ///< the most choices a row lists (display modes: the largest first)
+    kPlatChoicesMax = 128       ///< the most choices a row lists (display modes, the field of view's degrees)
 };
 
 /** One choice of a row: the value PlatGfxSet takes and PlatGfxValue returns, and the label the menu shows. */
@@ -52,7 +53,9 @@ int PlatGfxChoiceIndex(const char* row, const sPlatChoice* choices, int n);
 const char* PlatGfxValue(const char* row, char* buf, int size);
 
 /**
- * A slider row's range: fov -10..30 (degrees on the PS2's view, 0 = PS2), brightness 0..100 (50 = PS2).
+ * A slider row's range: brightness 0..100 (50 = PS2). (Round F2: the field of view row, fov_vertical, is the
+ * vertical angle in degrees, or default for the PS2's: PlatGfxValue / PlatGfxSet; pc/graphicsoptions.cpp makes its
+ * choices.)
  * @return 1, or 0 when @p row is not a slider
  */
 int PlatGfxRange(const char* row, int* min, int* max, int* step);

@@ -12,6 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/** Round F2 (pc/fov.cpp): the field of view row's angles. */
+float PcFovVerticalOf(const char* vertical, const char* offset, int* isDefault);
+
 /** A fixed choice: its value and label. */
 typedef struct {
     const char* value;
@@ -383,9 +386,16 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
         v = Get("fps");
         if (!*v || !strcmp(v, "0"))
             v = "native";
-    } else if (!strcmp(row, "fov") || !strcmp(row, "brightness") || !strcmp(row, "render_resolution")) {
-        snprintf(buf, (size_t)size, "%d", GetInt(row, !strcmp(row, "fov") ? 0 : !strcmp(row, "brightness")
-                                                                                    ? 50 : 100));
+    } else if (!strcmp(row, "fov_vertical")) {    // round F2: the vertical angle, or default (see PlatGfxSet)
+        int isDefault;
+        float v = PcFovVerticalOf(Get("fov_vertical"), Get("fov"), &isDefault);
+        if (isDefault)
+            snprintf(buf, (size_t)size, "default");
+        else
+            snprintf(buf, (size_t)size, "%.2f", v);
+        return buf;
+    } else if (!strcmp(row, "brightness") || !strcmp(row, "render_resolution")) {
+        snprintf(buf, (size_t)size, "%d", GetInt(row, !strcmp(row, "brightness") ? 50 : 100));
         return buf;
     } else if (!strcmp(row, "vsync") || !strcmp(row, "frame_smoothing") || !strcmp(row, "texture_pack")
                || !strcmp(row, "intro_movies") || !strcmp(row, "perf_overlay")) {
@@ -481,10 +491,6 @@ int PlatGfxChoiceIndex(const char* row, const sPlatChoice* choices, int n)
 
 int PlatGfxRange(const char* row, int* min, int* max, int* step)
 {
-    if (row && !strcmp(row, "fov")) {
-        *min = -10, *max = 30, *step = 1;
-        return 1;
-    }
     if (row && !strcmp(row, "brightness")) {
         *min = 0, *max = 100, *step = 5;
         return 1;
@@ -581,6 +587,17 @@ int PlatGfxSet(const char* row, const char* value)
     if (!row || !value)
         return 0;
     HostLog("settings", "graphics options: %s = %s", row, value);
+    if (!strcmp(row, "fov_vertical")) {         // round F2: the vertical angle in degrees; default: the PS2's
+        int isDefault;
+        float v = PcFovVerticalOf(value, "0", &isDefault);     // clamped; default (not a number): the PS2's
+        if (isDefault)
+            buf[0] = 0;
+        else
+            snprintf(buf, sizeof buf, "%.2f", v);
+        if (GetInt("fov", 0))
+            Store("fov", "0");                      // the older offset would count while fov_vertical is empty
+        return Store("fov_vertical", buf);
+    }
     if (PlatGfxRange(row, &lo, &hi, &step)) {
         int v = atoi(value);
         v = v < lo ? lo : v > hi ? hi : v;

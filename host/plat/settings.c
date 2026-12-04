@@ -94,7 +94,10 @@ static const sSettingDef kDefs[] = {
                             "0: skip them"},
     {"game", "intro_movies", "1", "1: play the boot movies (the EA and THX logos, the intro); 0: skip just those"},
     {"game", "console", "1", "1: the grave key (left of 1) opens the developer console (CONSOLE.md); 0: off"},
-    {"game", "fov", "0", "the race camera's field of view, degrees wider (-10 to 30) than the PS2's (0)"},
+    {"game", "fov_vertical", "", "the riding camera's vertical field of view in degrees, 36 to 101 (Graphics Options "
+                                 "shows the horizontal one at the picture's shape); empty: the PS2's (70.3)"},
+    {"game", "fov", "0", "older files: degrees added to the PS2's 4:3 horizontal view (-10 to 30), read while "
+                         "fov_vertical is empty; Graphics Options sets it to 0"},
     {"game", "pc_text", "1", "1: PC wording (save data instead of the memory card, the title's \"Press any button\"); "
                             "0: the PS2's text (notes/port/TEXT.md)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "

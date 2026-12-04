@@ -20,6 +20,7 @@
 #include "ui/uilistbox.h"
 #include "ui/uimenu.h"
 #include "ui/uiscreen.h"
+#include "ui/uislider.h"
 #include "ui/uistatestack.h"
 #include "ui/uitext.h"
 #include "ui/uitexturebank.h"
@@ -86,6 +87,23 @@ const tARGB kTabOff(1.0f, 0.15f, 0.03f, 0.02f);
 
 /** The seconds the highlight takes to slide to a new tab (a fixed time: the same at any frame rate). */
 const float kSlideSeconds = 0.12f;
+
+/**
+ * Round F2: the game's slider, as Sound Options draws its volumes ("141advsettings": the cUISlider "2sl" .. "4sl"):
+ * its bar and knob are the FE texture bank's elements, a 160 x 18 bar and an 18 x 15 knob 2 below the bar's top, on
+ * draw layers 11 and 12 (the screen's units, 640 x 480).
+ */
+const int kTexSliderBar = 0x07a2fac2;
+const int kTexSliderKnob = 0x07bbb1e8;
+const float kBarHeight = 18.0f;
+const float kKnobWidth = 18.0f, kKnobHeight = 15.0f, kKnobTop = 2.0f;
+const unsigned kBarLayer = 11, kKnobLayer = 12;
+
+/** A slider row's layout between the value arrows: the gap after the left arrow, the bar's width (it shows a place,
+ *  so it is shorter than Sound Options' 160), and the gap between the bar and the value. */
+const float kBarGap = 4.0f;
+const float kBarWidth = 56.0f;
+const float kValueGap = 6.0f;
 
 /** Choice labels the game has text for (its shared On / Off / Yes / No), so they follow the game's language. */
 struct sGameText {
@@ -380,8 +398,14 @@ cPCStateTabbedMenu::cPCStateTabbedMenu(cUIEngine* engine, int stateId, const cha
     : cFEState(engine), mTitle(title), mLogName(logName), mTabNames(tabs),
       mNumTabs(numTabs < 1 ? 1 : numTabs > kMaxTabs ? kMaxTabs : numTabs), mTab(0), mOffset(0), mTabBar(0),
       mSlideFrom(-1.0f), mSlideFromW(0.0f), mSlideStart(0), mAsking(0), mLeaveAfter(0), mDeferred(0), mMarked(0),
-      mLists(0), mArrowsHidden(false)
+      mLists(0), mArrowsHidden(false), mSliders(0)
 {
+    const sPCTrack none = {0.0f, 0.0f, false};
+    for (int i = 0; i < kScreenRows; i++) {
+        mSlider[i] = 0;
+        mTextTrack[i] = mBoxTrack[i] = none;
+    }
+    mArrowTrack = mColumnTrack = none;
     mHashName = stateId;
     for (int t = 0; t < kMaxTabs; t++) {
         mTabText[t] = 0;
@@ -395,6 +419,16 @@ cPCStateTabbedMenu::cPCStateTabbedMenu(cUIEngine* engine, int stateId, const cha
 bool cPCStateTabbedMenu::rowWraps(int, int)
 {
     return true;
+}
+
+bool cPCStateTabbedMenu::rowSlider(int, int)
+{
+    return false;
+}
+
+float cPCStateTabbedMenu::valueShift()
+{
+    return 0.0f;
 }
 
 bool cPCStateTabbedMenu::rowActive(int, int)
@@ -475,6 +509,7 @@ void cPCStateTabbedMenu::onCreateScreen()
     }
     discard();
     makeStrip();
+    makeSliders();
     cUIMenu* m = menu();
     if (m) {
         m->mAttr.mWrap = true;
@@ -497,6 +532,9 @@ void cPCStateTabbedMenu::fillRow(int i, int row)
     if (!pair || !text || !box)
         return;
     mLists &= ~(1u << i);
+    mSliders &= ~(1u << i);
+    if (mSlider[i])
+        mSlider[i]->setVisible(0);
     if (row < 0 || row >= rowCount(mTab)) {
         pair->setVisible(0);
         pair->setStatic(1);
@@ -516,7 +554,8 @@ void cPCStateTabbedMenu::fillRow(int i, int row)
     // The list box holds the previous choice (data -1), the current one (0) and the next (+1). It wraps at its ends,
     // so on a list the previous and next are the wrapped neighbours (two choices: the other one, once); on a slider
     // the box does not wrap and an end has no neighbour that side.
-    bool wrap = rowWraps(mTab, row);
+    bool slider = rowSlider(mTab, row) && mSlider[i] && n > 1;
+    bool wrap = rowWraps(mTab, row) && !slider;
     int prev = Step(current, -1, n, wrap), next = Step(current, 1, n, wrap);
     int index = 0;
     if (prev >= 0 && prev != current) {
@@ -532,6 +571,12 @@ void cPCStateTabbedMenu::fillRow(int i, int row)
     if (n > 1)
         mLists |= 1u << i;
     box->setWrapping(wrap);
+    if (slider) {                               // placed each frame (layoutColumns)
+        mSliders |= 1u << i;
+        mSlider[i]->mNumValues = n;
+        mSlider[i]->mValue = current;
+        mSlider[i]->setVisible(1);
+    }
     SetActive(pair, text, box, rowActive(mTab, row));
 }
 
@@ -576,7 +621,7 @@ void cPCStateTabbedMenu::change(int row, int delta)
     static sPlatChoice choices[kPlatChoicesMax];
     int current = 0;
     int n = rowChoices(mTab, row, choices, kPlatChoicesMax, &current);
-    int next = Step(current, delta, n, rowWraps(mTab, row));
+    int next = Step(current, delta, n, rowWraps(mTab, row) && !rowSlider(mTab, row));
     if (next < 0 || next == current)
         return;
     log("%s = %s (staged)", rowLabel(mTab, row), choices[next].value);
@@ -759,6 +804,132 @@ int cPCStateTabbedMenu::selectableRow(int from)
     return 0;
 }
 
+/**
+ * Round F2: @p t's x as the screen last set it: the x this page gave it (@p track) stands until the screen's
+ * keyframes move it again (the intro, a row's focus), whose x is then the new base.
+ */
+static float BaseX(cUIThing* t, sPCTrack& track)
+{
+    if (!track.valid || t->mPosition.x != track.set)
+        track.base = t->mPosition.x, track.valid = true;
+    return track.base;
+}
+
+/** Round F2: sets @p t's x to @p x and notes it (BaseX). */
+static void PlaceX(cUIThing* t, sPCTrack& track, float x)
+{
+    t->mPosition.x = track.set = x;
+}
+
+/** The 3-float vector (@p x, @p y, 0). */
+static t3Vector V3(float x, float y)
+{
+    t3Vector v;
+    v.x = x, v.y = y, v.z = 0.0f;
+    return v;
+}
+
+/** An icon of the game's slider (round F2): made from the triangle icon's record, showing @p texture, on @p layer. */
+static cUIIcon* SliderPart(cUIScreen* screen, cUITextureBank& bank, int texture, unsigned layer, const char* name)
+{
+    tUIBaseObject* rec = Record(screen, kTriangleIcon);
+    const cTextureElement* element = bank.getElementByHashname(texture);
+    cUIIcon* icon = rec && element ? (cUIIcon*)screen->createObjectByStruct(rec) : 0;
+    if (!icon)
+        return 0;
+    icon->mHashName = GetHashValue32(name);
+    icon->mpEvents = 0;
+    icon->setElement(element);
+    icon->mAttr.mPivot = kPivotTopLeft;
+    icon->mAttr.mLayer = layer;
+    icon->mColour = tARGB(1.0f, 1.0f, 1.0f, 1.0f);
+    icon->setVisible(1);
+    return icon;
+}
+
+/**
+ * Round F2: a slider for each screen row, built as the screen data builds Sound Options' (cUIScreen::
+ * createObjectByStruct, kUIObj_Slider): a cUISlider owning a bar and a knob icon, which it draws (render2D: the knob
+ * at mValue of mNumValues along the bar). In the screen's root group, placed each frame (layoutColumns); hidden
+ * until a slider row shows on its screen row. The rows' list boxes keep the input, so a slider moves as a list does.
+ */
+void cPCStateTabbedMenu::makeSliders()
+{
+    cUITextureBank& bank = mpEngine->mTextureBank;
+    for (int i = 0; i < kScreenRows; i++) {
+        char name[24];
+        snprintf(name, sizeof name, "pc slider bar %d", i);
+        cUIIcon* bar = SliderPart(mpScreen, bank, kTexSliderBar, kBarLayer, name);
+        snprintf(name, sizeof name, "pc slider knob %d", i);
+        cUIIcon* knob = SliderPart(mpScreen, bank, kTexSliderKnob, kKnobLayer, name);
+        if (!bar || !knob) {
+            delete bar;
+            delete knob;
+            continue;
+        }
+        cUISlider* slider = new ("cUISlider", 0x20000000, 0) cUISlider(mpScreen, 0);
+        snprintf(name, sizeof name, "pc slider %d", i);
+        slider->mHashName = GetHashValue32(name);
+        slider->mAttr.mPivot = kPivotTopLeft;
+        bar->mpParent = knob->mpParent = slider;
+        bar->mPosition = V3(0.0f, 0.0f);
+        bar->mSize = V3(kBarWidth, kBarHeight);
+        knob->mPosition = V3(0.0f, kKnobTop);
+        knob->mSize = V3(kKnobWidth, kKnobHeight);
+        slider->mpObjBackground = bar;
+        slider->mpObjKnob = knob;
+        slider->mNumValues = 2;
+        slider->setVisible(0);
+        mpScreen->rootGroupPushBack(slider);
+        mSlider[i] = slider;
+    }
+}
+
+/**
+ * Round F2, each frame: the value column valueShift() to the left of the screen's (the rows' names, the dashed line
+ * between names and values, the left value arrow; a list row's value stays centred between the arrows), and each
+ * slider row's parts between the arrows: the slider (on the row's fade, dimmed on a greyed-out row), then the value.
+ * The screen's keyframes place these objects (BaseX follows them).
+ */
+void cPCStateTabbedMenu::layoutColumns()
+{
+    float shift = valueShift();
+    cUIThing* left = Find(mpScreen, "arrw_left");
+    cUIThing* right = Find(mpScreen, "arrw_right");
+    cUIThing* column = mpScreen->getObjectByHashName(kColumnLine);
+    if (!left || !right)
+        return;
+    PlaceX(left, mArrowTrack, BaseX(left, mArrowTrack) - shift);
+    if (column)
+        PlaceX(column, mColumnTrack, BaseX(column, mColumnTrack) - shift);
+    for (int i = 0; i < kScreenRows; i++) {
+        cUIThing* pair = Find(mpScreen, RowName(i, ""));
+        cUIThing* text = Find(mpScreen, RowName(i, "t"));
+        cUIThing* box = Find(mpScreen, RowName(i, "b"));
+        if (!pair || !text || !box)
+            continue;
+        PlaceX(text, mTextTrack[i], BaseX(text, mTextTrack[i]) - shift);
+        float boxX = BaseX(box, mBoxTrack[i]) - shift * 0.5f;
+        bool slider = (mSliders >> i) & 1 && mSlider[i];
+        box->mAttr.mPivot = slider ? kPivotTopLeft : kPivotTopCenter;
+        if (!slider) {
+            PlaceX(box, mBoxTrack[i], boxX);
+            continue;
+        }
+        float x = 0.0f, y = 0.0f;               // the row on the screen (the arrows are the screen's own objects)
+        for (cUIThing* p = pair; p; p = p->mpParent)
+            x += p->mPosition.x, y += p->mPosition.y;
+        float bar = left->mPosition.x + left->mSize.x + kBarGap;
+        PlaceX(box, mBoxTrack[i], bar + kBarWidth + kValueGap - x);
+        cUISlider* s = mSlider[i];
+        s->mPosition = V3(bar, y + (pair->mSize.y - kBarHeight) * 0.5f);
+        float grey = pair->mAttr.mStatic ? 0.5f : 1.0f;     // a greyed-out row (SetActive)
+        tARGB colour(text->mColour.A * grey, 1.0f, 1.0f, 1.0f);
+        s->mpObjBackground->mColour = colour;
+        s->mpObjKnob->mColour = colour;
+    }
+}
+
 void cPCStateTabbedMenu::makeStrip()
 {
     for (int t = 0; t < mNumTabs; t++) {
@@ -876,6 +1047,7 @@ void cPCStateTabbedMenu::onPreRender2D()
 {
     cUIState::onPreRender2D();
     layoutStrip();
+    layoutColumns();
     markRows();
     cUIMenu* m = menu();
     int screen = m ? (int)m->mScrollItemCurrent - mOffset : -1;

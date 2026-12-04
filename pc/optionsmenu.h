@@ -15,7 +15,10 @@
 //   - changes are staged: a changed row is drawn in the focus bar's orange; square ("Apply changes" in the button help
 //     while changes are staged, round K2) applies them; back with staged changes asks "Apply changes?" (yes applies
 //     and leaves, no drops them and leaves, back stays); after an apply the page may ask "Keep these settings?";
-//   - cross selects a row that has an action (Controls: rebind, Restore defaults; "Select" in the button help).
+//   - cross selects a row that has an action (Controls: rebind, Restore defaults; "Select" in the button help);
+//   - a slider row (round F2) is drawn with the game's slider, Sound Options' volume bar and knob (cUISlider), its
+//     value beside it; left / right move it one choice, held they repeat, as on any row. A page can move the value
+//     column left to make room for it (valueShift).
 #ifndef PC_OPTIONSMENU_H
 #define PC_OPTIONSMENU_H
 
@@ -28,9 +31,17 @@ struct cUIInput;
 struct cUIListBox;
 struct cUIMenu;
 struct cUIScreen;
+struct cUISlider;
 struct cUIText;
 struct cUIThing;
 struct cUIVector;
+
+/** Round F2: the x of an object the page moves, and the x the screen's keyframes gave it (layoutColumns). */
+struct sPCTrack {
+    float base;                     ///< the screen's x
+    float set;                      ///< the page's
+    bool valid;                     ///< base is known
+};
 
 /** A tabbed page of PC options (see the file comment). */
 struct cPCStateTabbedMenu : public cFEState {
@@ -71,6 +82,16 @@ struct cPCStateTabbedMenu : public cFEState {
     virtual int rowChoices(int tab, int row, sPlatChoice* out, int max, int* current) = 0;
     /** 0 for a slider (stops at its ends); lists wrap around. */
     virtual bool rowWraps(int tab, int row);
+    /**
+     * 1 to draw the row as a slider (round F2): the game's slider bar, its knob at the current choice's place among
+     * the choices (in their order), and the current choice's label beside it. A slider row does not wrap.
+     */
+    virtual bool rowSlider(int tab, int row);
+    /**
+     * How far left (the screen's units) the page's value column starts from 11my_rules' (round F2): the names, the
+     * dashed line between them and the left value arrow move with it. 0: the screen's own.
+     */
+    virtual float valueShift();
     /** 0 greys the row out (it cannot be focused). */
     virtual bool rowActive(int tab, int row);
     /** 1 when the row has a staged change (drawn in the focus bar's orange). */
@@ -114,6 +135,10 @@ struct cPCStateTabbedMenu : public cFEState {
 
   private:
     cUIMenu* menu();
+    /** Makes a slider (the game's bar and knob) for each screen row, hidden until a slider row shows there. */
+    void makeSliders();
+    /** Moves the value column left by valueShift and places the slider rows' parts; each frame. */
+    void layoutColumns();
     /** Fills screen row @p i with the tab's row @p row, or hides it (@p row past the tab's rows). */
     void fillRow(int i, int row);
     /** Fills the visible rows (the tab's rows from the scroll offset). */
@@ -162,6 +187,12 @@ struct cPCStateTabbedMenu : public cFEState {
     unsigned int mMarked;           ///< the screen rows drawn in the staged colours (bit per screen row)
     unsigned int mLists;            ///< the screen rows whose value left / right changes (bit per screen row)
     bool mArrowsHidden;             ///< the value arrows hidden (the focused row's value does not change)
+    cUISlider* mSlider[kScreenRows]; ///< each screen row's slider (round F2; shown on slider rows)
+    unsigned int mSliders;          ///< the screen rows showing a slider (bit per screen row)
+    sPCTrack mArrowTrack;           ///< the left value arrow's x (layoutColumns)
+    sPCTrack mColumnTrack;          ///< the dashed line's between names and values
+    sPCTrack mTextTrack[kScreenRows]; ///< each screen row's name's
+    sPCTrack mBoxTrack[kScreenRows]; ///< each screen row's value list box's
 };
 
 #endif /* PC_OPTIONSMENU_H */
