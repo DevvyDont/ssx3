@@ -282,6 +282,20 @@ __attribute__((constructor(101))) static void WinSetup(void)
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     SetUnhandledExceptionFilter(OnCrash);
     timeBeginPeriod(1);
+    {
+        // round F1: Windows 11 drops the 1 ms timer resolution of a process with no visible window (SSX3_HIDDEN, a
+        // minimized or occluded one): the kernel's vblank waits then round to 15.6 ms, so the 59.94 Hz tick comes in
+        // 15.6 / 31.2 ms steps. Keep the resolution asked for.
+        PROCESS_POWER_THROTTLING_STATE pt;
+        memset(&pt, 0, sizeof pt);
+        pt.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+        pt.ControlMask = PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+        pt.StateMask = 0;
+        typedef BOOL(WINAPI * tSetInfo)(HANDLE, PROCESS_INFORMATION_CLASS, LPVOID, DWORD);
+        tSetInfo setInfo = (tSetInfo)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetProcessInformation");
+        if (setInfo)            // Windows 8 and later
+            setInfo(GetCurrentProcess(), ProcessPowerThrottling, &pt, sizeof pt);
+    }
     if (getenv("SSX3_BREAK"))
         SetBreaks(getenv("SSX3_BREAK"));
     if (getenv("SSX3_PROF"))

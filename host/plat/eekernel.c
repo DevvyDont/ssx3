@@ -126,6 +126,7 @@ static int gInHandler;                     // delivering interrupts
 static int gMaskedByDi;                    // PlatDisableInterrupts ... PlatEnableInterrupts
 static uint64_t gNextVblank;
 static uint64_t gVblankCount;
+static uint64_t gLastVblankHostNs;          // round F1: when the last one was delivered (HostNs)
 static __thread int tSelf;                 // this host thread's EE thread id
 
 #define VBLANK_NS 16683333ull                // 1001 / 60000 s (NTSC field rate 59.94 Hz)
@@ -175,12 +176,73 @@ static uint64_t NowNs(void)
     return HostEeNowNs();
 }
 
+unsigned long long HostMonotonicNs(void)
+{
+    return HostNs();
+}
+
+unsigned long long HostLastVblankNs(void)
+{
+    return gLastVblankHostNs;
+}
+
+unsigned long long HostVblankPeriodNs(void)
+{
+    return VBLANK_NS / HostClockSpeed();
+}
+
+// ---- round F1: the presenter of in-between pictures (notes/port/FRAMERATE.md) --------------------------------------
+
+static const sHostPresenter* gPresenter;    // gfx/framepace.cpp's, when settings fps is not native
+static pthread_cond_t gIdleCv;              // an idle thread other than main waits on it, the lock released
+
+void HostSetPresenter(const sHostPresenter* presenter)
+{
+    gPresenter = presenter;
+}
+
+/** Waits on @p cv (gK held, once) until signalled or host time @p untilNs (HostNs), whichever comes first. */
+static void TimedWait(pthread_cond_t* cv, uint64_t untilNs)
+{
+    struct timespec rt;
+    uint64_t now = HostNs(), rel = untilNs > now ? untilNs - now : 0;
+#ifdef _WIN32
+    // relative: an absolute time would go through the realtime clock, which Windows updates coarsely
+    rt.tv_sec = (time_t)(rel / 1000000000ull);
+    rt.tv_nsec = (long)(rel % 1000000000ull);
+    pthread_cond_timedwait_relative_np(cv, &gK, &rt);
+#else
+    uint64_t abs;
+    clock_gettime(CLOCK_REALTIME, &rt);
+    abs = (uint64_t)rt.tv_sec * 1000000000ull + (uint64_t)rt.tv_nsec + rel;
+    rt.tv_sec = (time_t)(abs / 1000000000ull);
+    rt.tv_nsec = (long)(abs % 1000000000ull);
+    pthread_cond_timedwait(cv, &gK, &rt);
+#endif
+}
+
+/** An EE clock time (NowNs) as host time (HostNs). */
+static uint64_t EeToHostNs(uint64_t ee)
+{
+    if (HostClockSpeed() == 1 || ee <= gClockEpoch)
+        return ee;
+    return gClockEpoch + (ee - gClockEpoch) / HostClockSpeed();
+}
+
+/** Round F1: sleeps @p ns nanoseconds of host time (the lock is not touched). */
+static void SleepNs(uint64_t ns)
+{
+    struct timespec ts = { (time_t)(ns / 1000000000ull), (long)(ns % 1000000000ull) };
+    nanosleep(&ts, NULL);
+}
+
 static void KernelInit(void)
 {
     pthread_mutexattr_t a;
     pthread_mutexattr_init(&a);
     pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);   // handlers call kernel functions with it held
     pthread_mutex_init(&gK, &a);
+    pthread_cond_init(&gIdleCv, NULL);
 }
 
 /** Locks the kernel; the first call makes the calling host thread (main) EE thread 1. */
@@ -313,6 +375,7 @@ static void Deliver(void)
         if (gNextVblank <= now)          // fell far behind (a breakpoint, a long load): don't replay every field
             gNextVblank = now + VBLANK_NS;
         gVblankCount++;
+        gLastVblankHostNs = HostNs();
         if (gIntcMask & (1u << 2))
             CallHandlers(gIntc, 2);
         if (gIntcMask & (1u << 3))
@@ -349,6 +412,60 @@ static uint64_t NextDue(void)
 // ---- the scheduler ---------------------------------------------------------------------------------------------
 
 static void* HostThreadMain(void* p);
+
+/**
+ * Round F1: every EE thread waits for @p waitNs of host time (the next vblank or alarm) with a presenter installed.
+ * Main presents the pictures that fall in the wait itself (the lock held: nothing else can run). Another thread waits
+ * with the lock released, so main can present them meanwhile (Reschedule, waiting for the baton).
+ */
+static void IdleWait(uint64_t waitNs)
+{
+    uint64_t end = HostNs() + waitNs;
+    static int sLog = -1;
+    static uint64_t sHist[2][5], sNextLog;
+    if (sLog < 0)
+        sLog = getenv("SSX3_IDLE_LOG") != NULL;
+    if (sLog) {                     // SSX3_IDLE_LOG: the idle waits' lengths (main, others) every 10 s
+        uint64_t ms = waitNs / 1000000u;
+        sHist[tSelf == 1 ? 0 : 1][ms < 1 ? 0 : ms < 2 ? 1 : ms < 5 ? 2 : ms < 10 ? 3 : 4]++;
+        if (end > sNextLog) {
+            if (sNextLog)
+                HostLog("thread", "idle waits <1, 1-2, 2-5, 5-10, 10+ ms: main %llu %llu %llu %llu %llu, others %llu "
+                        "%llu %llu %llu %llu", (unsigned long long)sHist[0][0], (unsigned long long)sHist[0][1],
+                        (unsigned long long)sHist[0][2], (unsigned long long)sHist[0][3],
+                        (unsigned long long)sHist[0][4], (unsigned long long)sHist[1][0],
+                        (unsigned long long)sHist[1][1], (unsigned long long)sHist[1][2],
+                        (unsigned long long)sHist[1][3], (unsigned long long)sHist[1][4]);
+            memset(sHist, 0, sizeof sHist);
+            sNextLog = end + 10000000000ull;
+        }
+    }
+    if (tSelf != 1) {
+        while (HostNs() < end)
+            TimedWait(&gIdleCv, end);
+        return;
+    }
+    for (;;) {
+        uint64_t now = HostNs(), at;
+        if (now >= end)
+            return;
+        at = gPresenter->next();
+        if (!at || at >= end) {
+            SleepNs(end - now);
+            return;
+        }
+        if (at > now) {
+            SleepNs(at - now);
+            continue;
+        }
+        if (!gPresenter->present(end)) {            // no time for a picture before the tick
+            now = HostNs();
+            if (now < end)
+                SleepNs(end - now);
+            return;
+        }
+    }
+}
 
 static EeThread* Pick(void)
 {
@@ -490,7 +607,10 @@ static void Reschedule(EeThread* self)
             if (due > now) {
                 uint64_t wait = (due - now) / HostClockSpeed();     // EE ns -> host ns
                 struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
-                nanosleep(&ts, NULL);        // idle: every EE thread waits (the kernel lock stays held: no one runs)
+                if (gPresenter)
+                    IdleWait(wait);          // round F1: main presents meanwhile
+                else
+                    nanosleep(&ts, NULL);    // idle: every EE thread waits (the kernel lock stays held: no one runs)
             }
             if (gMaskedByDi)
                 HostFatal("thread", "every EE thread waits with interrupts disabled (di)");
@@ -516,8 +636,28 @@ static void Reschedule(EeThread* self)
             pthread_cond_signal(&next->cv);
         if (self->state == THS_DORMANT || !self->used || self->killed)
             return;
-        while (gRunning != (int)(self - gThreads) && !self->killed)
+        while (gRunning != (int)(self - gThreads) && !self->killed) {
+            if (gPresenter && self == &gThreads[1]) {
+                // round F1: main presents while it waits, the lock released (the other threads run on); a picture
+                // starts only when it can be done by the next vblank, so it never holds main's next tick back
+                uint64_t at = gPresenter->next(), now = HostNs();
+                if (at && at <= now) {
+                    uint64_t vblank = EeToHostNs(gNextVblank);
+                    int presented;
+                    pthread_mutex_unlock(&gK);
+                    presented = gPresenter->present(vblank);
+                    pthread_mutex_lock(&gK);
+                    if (!presented && gRunning != (int)(self - gThreads))
+                        TimedWait(&self->cv, vblank > now + 1000000u ? vblank : now + 1000000u);
+                    continue;
+                }
+                if (at) {
+                    TimedWait(&self->cv, at);
+                    continue;
+                }
+            }
             pthread_cond_wait(&self->cv, &gK);
+        }
         if (self->killed) {
             self->killed = 0;
             self->hasHost = 0;
