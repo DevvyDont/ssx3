@@ -15,6 +15,10 @@
  *   Everything else (menus, the MComm frame, pause, results, dialogs, popups, draws outside the UI) stays centred
  *   as a whole: its layout is the game's.
  * - A widget keeps the edge it was given while it stays on screen (its parts may slide or grow across the line).
+ * - Round Q1: a HUD flyout (a trick's score flying to the total: hudmotion.cpp) is one group whose tag carries its
+ *   flight. Its start and end get their own edges (its box moved back to the start, and on to the end, of its way)
+ *   and the back end moves it between the two by the flight's progress: it leaves the centred score and lands on
+ *   the anchored total, at the game's timing, at any aspect.
  */
 
 #include <string.h>
@@ -174,6 +178,7 @@ void cPCGraphicsMan::classifyOverlay()
     for (int i = 0; i < mList.mNumDraws; i++) {
         sGfxDraw* d = &mList.mDraws[i];
         d->mOverlay = kGfxOverlayNone;
+        d->mOverlayTo = kGfxOverlayNone, d->mOverlayMix = 0.0f;
         if (d->mPass >= 0 || d->mRecord >= 0 || d->mTarget >= 0 || d->mNumVertices <= 0
             || ((d->mSortState[2] & 0x3E0u) >> 5) < 9)
             continue;
@@ -245,8 +250,14 @@ void cPCGraphicsMan::classifyOverlay()
             continue;
         const sItem& r = sItems[a];
         const sGfxUiTag* t = GfxUiTag(mList.mDraws[r.mDraw].mUiTag);
-        unsigned char c = kGfxOverlayCentre;
-        if (AnchorsGroups(t)) {
+        unsigned char c = kGfxOverlayCentre, to = kGfxOverlayCentre;
+        float mix = 0.0f;
+        if (AnchorsGroups(t) && t->mMotion.mMotion) {   // a flyout: its edges at the start and the end of its way
+            const sGfxUiMotion& m = t->mMotion;
+            mix = m.mBlend < 0.0f ? 0.0f : (m.mBlend > 1.0f ? 1.0f : m.mBlend);
+            c = EdgeOf(r.mX0 - mix * m.mDx, r.mX1 - mix * m.mDx);
+            to = EdgeOf(r.mX0 + (1.0f - mix) * m.mDx, r.mX1 + (1.0f - mix) * m.mDx);
+        } else if (AnchorsGroups(t)) {
             c = EdgeOf(r.mX0, r.mX1);
             if (t->mThing) {                    // a HUD widget keeps its edge while it stays up
                 unsigned char was = StickyFind(t->mState, t->mThing, mFrameCount);
@@ -255,10 +266,14 @@ void cPCGraphicsMan::classifyOverlay()
                     StickyNote(t->mState, t->mThing, mFrameCount, c);
             }
         }
-        mList.mDraws[r.mDraw].mOverlay = c;
+        sGfxDraw& rd = mList.mDraws[r.mDraw];
+        rd.mOverlay = c, rd.mOverlayTo = to == c ? 0 : to, rd.mOverlayMix = to == c ? 0.0f : mix;
     }
-    for (int a = 0; a < n; a++)
-        mList.mDraws[sItems[a].mDraw].mOverlay = mList.mDraws[sItems[Root(a)].mDraw].mOverlay;
+    for (int a = 0; a < n; a++) {
+        sGfxDraw& d = mList.mDraws[sItems[a].mDraw];
+        const sGfxDraw& rd = mList.mDraws[sItems[Root(a)].mDraw];
+        d.mOverlay = rd.mOverlay, d.mOverlayTo = rd.mOverlayTo, d.mOverlayMix = rd.mOverlayMix;
+    }
     wideParts(n);
     static int sExtend = -1;                    // ui=native with ui_images=extend
     if (sExtend < 0)
@@ -441,9 +456,13 @@ void cPCGraphicsMan::logOverlay(int numItems)
         const sItem& r = sItems[a];
         const sGfxDraw& d = mList.mDraws[r.mDraw];
         const sGfxUiTag* t = GfxUiTag(d.mUiTag);
-        HostLog("ui", "  group %s state %08x%s thing %08x box %.0f,%.0f-%.0f,%.0f draws %d (%d wide) tex %d",
+        HostLog("ui", "  group %s state %08x%s thing %08x box %.0f,%.0f-%.0f,%.0f draws %d (%d wide) tex %d%s%s",
                 ClassName(d.mOverlay), t ? t->mStateHash : 0u, t && t->mExplicit ? "e" : " ",
-                t ? t->mThingHash : 0u, r.mX0, r.mY0, r.mX1, r.mY1, count, wide, d.mState.mTexture);
+                t ? t->mThingHash : 0u, r.mX0, r.mY0, r.mX1, r.mY1, count, wide, d.mState.mTexture,
+                t && t->mMotion.mMotion ? " flyout to " : "", t && t->mMotion.mMotion ? ClassName(d.mOverlayTo) : "");
+        if (t && t->mMotion.mMotion)
+            HostLog("ui", "    flight %.3f of (%.0f, %.0f), mix %.3f", t->mMotion.mBlend, t->mMotion.mDx,
+                    t->mMotion.mDy, d.mOverlayMix);
         for (int b = a; b < numItems && GfxGetEnv("SSX3_UI_LOG_DRAWS"); b++)    // its draws, in submission order
             if (Root(b) == a)
                 HostLog("ui", "    draw %d box %.0f,%.0f-%.0f,%.0f tex %d%s", sItems[b].mDraw, sItems[b].mDx0,

@@ -9,6 +9,7 @@
 #include "charcache.h"
 #include "framepace.h"
 #include "gfxdraw.h"                     // GfxGetEnv
+#include "../plat/hostlog.h"
 
 namespace {
 
@@ -40,6 +41,8 @@ enum {
     kHdrLists = 0x3C,           ///< the matrix lists (relocated: count, shared blended-matrix ids)
     kHdrNumLists = 0x46,
     kHdrNumChunks = 0x48,
+    kHdrWeights = 0x40,         ///< the morph weights (relocated: cAnimModel's morph channels for this part)
+    kHdrNumTargets = 0x50,      ///< the morph-target count (short)
     kChunkSize = 0x14,          ///< flags, texture, env (short), alpha (short), sub-mesh count, sub-mesh table
     kSubSize = 8,               ///< key table, key count
     kKeySize = 8,               ///< the chain, the morph deltas (both relocated)
@@ -446,6 +449,7 @@ int GfxCharMeshBuild(const tMdfModelHeader* header, const char* data, sGfxCharMe
     mesh->mNumChunks = numChunks;
     sGrow<sGfxCharVertex> vertices;
     sGrow<unsigned short> indices;
+    sGrow<sGfxCharMorphKey> morphKeys;
     int matIdx = 0;
     for (int c = 0; c < numChunks; c++) {
         const unsigned char* chunk = chunks + kChunkSize * c;
@@ -479,7 +483,12 @@ int GfxCharMeshBuild(const tMdfModelHeader* header, const char* data, sGfxCharMe
                             continue;
                         }
                         mesh->mMorphBatches++;
+                        int first = vertices.mCount;
                         vif.draw(0);
+                        const unsigned char* deltas = RdPtr(keys, kKeySize * k + 4);
+                        sGfxCharMorphKey* mk = vertices.mCount > first && deltas ? morphKeys.add(1) : 0;
+                        if (mk)
+                            mk->mFirstVertex = first, mk->mNumVertices = vertices.mCount - first, mk->mDeltas = deltas;
                     }
                 }
             }
@@ -506,6 +515,8 @@ int GfxCharMeshBuild(const tMdfModelHeader* header, const char* data, sGfxCharMe
     mesh->mVertices = vertices.release();
     mesh->mNumIndices = indices.mCount;
     mesh->mIndices = indices.release();
+    mesh->mNumMorphKeys = morphKeys.mCount;
+    mesh->mMorphKeys = morphKeys.release();
     return mesh->mNumVertices > 0;
 }
 
@@ -514,7 +525,101 @@ void GfxCharMeshFree(sGfxCharMesh* mesh)
     free(mesh->mChunks);
     free(mesh->mVertices);
     free(mesh->mIndices);
+    free(mesh->mMorphKeys);
     memset(mesh, 0, sizeof *mesh);
+}
+
+namespace {
+
+/**
+ * The records of one morph target's delta block @p block (MODELS.md §7): a RET tag whose qwc covers STCYCL 1,1, an
+ * UNPACK V4-8 (signed) to TOPS + 0xB5 and MSCAL 0x2 (the morph program, jump-table slot 0x10), which applies them
+ * before the next target's block; a target that moves none of the batch's vertices has a one-qw block with no UNPACK
+ * (and MSCAL 0x8). The first record holds the count in x; each other is (dx, dy, dz, the vertex's offset in the batch:
+ * 3 qw per vertex). @return the delta records' count (*@p records: the first; 0: none), or -1 on an unknown VIF code
+ */
+int MorphRecords(const unsigned char* block, const signed char** records)
+{
+    unsigned int tag = Rd32(block, 0);
+    int words = 2 + 4 * (int)(tag & 0xFFFF);
+    if (((tag >> 28) & 7) != 6)
+        return -1;
+    for (int i = 0; i < words;) {
+        unsigned int code = Rd32(block, 8 + 4 * i);
+        unsigned int cmd = (code >> 24) & 0x7F;
+        if (cmd == 0x00 || cmd == 0x01 || cmd == 0x10 || cmd == 0x11 || cmd == 0x13 || cmd == 0x14) {
+            i++;                                // NOP, STCYCL, FLUSHE, FLUSH, FLUSHA, MSCAL
+            continue;
+        }
+        if ((cmd & 0x60) != 0x60)
+            return -1;
+        int num = (int)((code >> 16) & 0xFF), vn = (int)((cmd >> 2) & 3), vl = (int)(cmd & 3);
+        num = num ? num : 256;
+        int bytes = num * (vn + 1) * (32 >> vl) / 8;
+        if ((cmd & 0x6F) == 0x6E && (code & 0x83FF) == 0x80B5) {
+            const signed char* r = (const signed char*)block + 8 + 4 * (i + 1);
+            int count = r[0];
+            if (count < 0 || count > num - 1 || 8 + 4 * (i + 1) + 4 * (count + 1) > 16 + 16 * (words - 2) / 4)
+                return -1;
+            *records = r + 4;
+            return count;
+        }
+        i += 1 + (bytes + 3) / 4;
+    }
+    return 0;                                   // no records: the target leaves this key's batch alone
+}
+
+} // namespace
+
+const float* GfxCharMorph(const sGfxCharMesh* mesh, const tMdfModelHeader* header)
+{
+    static int sOn = -1, sBad;
+    if (sOn < 0) {
+        const char* e = GfxGetEnv("SSX3_CHAR_MORPH");
+        sOn = !e || *e != '0';
+    }
+    if (!sOn || !mesh || mesh->mNumMorphKeys <= 0 || !header)
+        return 0;
+    int numTargets = Rd16(header, kHdrNumTargets);
+    const float* w = (const float*)RdPtr(header, kHdrWeights);
+    int on = 0;
+    for (int j = 0; w && j < numTargets && !on; j++)
+        on = w[j] > 0.01f;
+    float* out = on ? (float*)GfxFrameAlloc(mesh->mNumVertices * 3 * (int)sizeof(float)) : 0;
+    if (!out)
+        return 0;
+    for (int i = 0; i < mesh->mNumVertices; i++)
+        memcpy(out + 3 * i, &mesh->mVertices[i].mX, 3 * sizeof(float));
+    for (int k = 0; k < mesh->mNumMorphKeys; k++) {
+        const sGfxCharMorphKey& key = mesh->mMorphKeys[k];
+        const unsigned char* block = key.mDeltas;
+        for (int j = 0; j < numTargets; j++, block += 16 * ((Rd32(block, 0) & 0xFFFF) + 1)) {
+            float wj = j == 0 ? (w[0] < 0.0f ? 0.0f : w[0]) : w[j];
+            if (j > 0 ? !(wj > 0.01f) : wj <= 0.0f)
+                continue;
+            const signed char* r = 0;
+            int n = MorphRecords(block, &r);
+            if (n < 0) {
+                if (!sBad++)
+                    HostLog("gfx", "morph: %.16s key %d target %d: not a delta block (tag %08x)", mesh->mName, k, j,
+                            Rd32(block, 0));
+                break;
+            }
+            float f = wj * (12800.0f / 32768.0f);
+            for (int i = 0; i < n; i++, r += 4) {
+                int off = (unsigned char)r[3], v = off / 3;
+                if (off % 3 || v >= key.mNumVertices) {
+                    if (!sBad++)
+                        HostLog("gfx", "morph: %.16s key %d target %d: offset %d outside its %d vertices", mesh->mName,
+                                k, j, off, key.mNumVertices);
+                    continue;
+                }
+                float* p = out + 3 * (key.mFirstVertex + v);
+                p[0] += r[0] * f, p[1] += r[1] * f, p[2] += r[2] * f;
+            }
+        }
+    }
+    return out;
 }
 
 // ---- the cache ----------------------------------------------------------------------------------------------------

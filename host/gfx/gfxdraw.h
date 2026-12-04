@@ -98,6 +98,8 @@ struct sGfxDraw {
     int mSortView;              ///< the view-state index (cPS2DeferManager_findOrAddViewState's)
     unsigned char mOverlay;     ///< round S8: eGfxOverlay (the 2D layers, 9 and up: HUD, text, movies)
     int mUiTag;                 ///< round S10: the game UI piece drawing it (GfxUiTag), -1: none (uigroups.cpp)
+    unsigned char mOverlayTo;   ///< round Q1: a HUD flyout's eGfxOverlay at the end of its flight (mOverlay: at its
+    float mOverlayMix;          ///< start); its place between them, 0 .. 1 (the flight's progress; 0: mOverlay only)
 };
 /** sGfxDraw::mOverlay: how a 2D-layer draw sits on a picture wider than 4:3 (cPCGraphicsMan::classifyOverlay). */
 enum eGfxOverlay {
@@ -307,6 +309,15 @@ const char* GfxSubFrameSuffix(const sGfxDrawList& list);
 int GfxOverlayState(int log);
 
 /**
+ * Round Q1: a HUD flyout's draws (text flying from one HUD element to another: cOVStateHUD1P_renderText1) carry its
+ * flight in their tag: mThing is the flight's key (the draws form one group), mMotion 1, mBlend the game's progress
+ * (0: at the start element, 1: at the end one) and (mDx, mDy) the way from start to end in the 640 x 448 layout.
+ */
+struct sGfxUiMotion {
+    int mMotion;
+    float mBlend, mDx, mDy;
+};
+/**
  * Round S10: where in the game's UI traversal a 2D draw was made (uigroups.cpp): the cUIState drawing (0: none) and
  * the top-level cUIThing (a child of a screen's root group; 0: the state's own drawing, as the race HUD's).
  */
@@ -316,7 +327,16 @@ struct sGfxUiTag {
     int mExplicit;              ///< 1: a state of the explicit list (the race HUD and the states that live with it)
     const void* mThing;
     unsigned int mThingHash;    ///< cUIThing::mHashName
+    sGfxUiMotion mMotion;       ///< round Q1: a flyout's flight (mMotion.mMotion 0: none)
 };
+/**
+ * Round Q1: the draws from now until GfxUiMotionEnd belong to a flyout (hudmotion.cpp) at progress @p blend, its way
+ * from start to end (@p dx, @p dy). @p key: a flight of this frame to join (GfxUiMotionBegin's earlier return), or -1
+ * for a new one. @return the flight's key
+ */
+int GfxUiMotionBegin(int key, float blend, float dx, float dy);
+/** Round Q1: the flyout's draws are done (the traversal's position before GfxUiMotionBegin again). */
+void GfxUiMotionEnd();
 /** The index of the UI traversal's position now in this frame's tags, or -1 outside the traversal. */
 int GfxUiCurrentTag();
 /** This frame's tag @p index (sGfxDraw::mUiTag), or 0. */

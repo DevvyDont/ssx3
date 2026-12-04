@@ -18,8 +18,9 @@
 //   - shadow batches (MSCAL 0x20, chain 6's 0xCB8: the _Shdw parts, which DrawCharShadowModel draws) carry the header
 //     and then V4-32 x n at qw (2 + strips): x, y, z and the vertex's boneAddr as an integer in w (no UV or normal);
 //     their triangles are the chunk's third index list (round S7).
-// Morph deltas (chunk flag 0x100, NIS faces) are not applied: DrawCharModel's morph path ends with MSCAL 0x398, the
-// plain draw, so the PS2 draws the base shape as far as the code shows (VU1.md §6); the chunk keeps the morph flag.
+// Morph chunks (flag 0x100: the faces, the hands' finger poses, the board flex) keep, per key, its batch's vertex range
+// and its targets' delta blocks (sGfxCharMorphKey); GfxCharMorph adds the weighted deltas per draw (round Q1: the PS2
+// draws them: blinks, lip-sync, fists and peace signs; the base shape alone is a neutral face and flat open hands).
 // The cache is keyed by the header's address; PurgeCharModel (cAnimModel's destructor) / PurgeCharModels
 // (cGame::purge) retire entries, freed at the end of the frame (the frame's records point into them). A draw whose
 // header no longer matches its entry (the memory reused) converts it again ("stale").
@@ -46,6 +47,15 @@ struct sGfxCharChunk {
     int mFirstShadowIndex, mNumShadowIndices;   ///< the shadow batches (MSCAL 0x20; their vertices: no UV, normal)
 };
 
+/**
+ * One key of a morph chunk (flag 0x100): its batch's vertices and its morph targets' delta blocks, as DrawCharModel
+ * sends them after the batch (MODELS.md §7).
+ */
+struct sGfxCharMorphKey {
+    int mFirstVertex, mNumVertices;     ///< the batch's vertices in sGfxCharMesh::mVertices
+    const unsigned char* mDeltas;       ///< target 0's block (a RET tag; target j + 1's follows at + (qwc + 1) qw)
+};
+
 /** A converted MPF part. */
 struct sGfxCharMesh {
     const tMdfModelHeader* mHeader;
@@ -61,6 +71,8 @@ struct sGfxCharMesh {
     int mBadBatches;            ///< batches whose arrays did not add up, or whose matrix slot is outside its list
     int mBadChains;             ///< chains with an unknown DMA tag or VIF code
     int mMaxPalette;            ///< 1 + the largest palette entry a vertex uses
+    sGfxCharMorphKey* mMorphKeys;       ///< every morph chunk's keys (round Q1)
+    int mNumMorphKeys;
 };
 
 class cPCCharCache {
@@ -109,6 +121,17 @@ private:
 int GfxCharMeshBuild(const tMdfModelHeader* header, const char* data, sGfxCharMesh* mesh);
 /** Frees what GfxCharMeshBuild allocated for @p mesh and clears it. */
 void GfxCharMeshFree(sGfxCharMesh* mesh);
+/**
+ * Round Q1: DrawCharModel's morph path (chunk flag 0x100) on the CPU. The part's weights are @p header's run-time
+ * pointer at 0x40 (cAnimModel's morph channels, which the animation blend writes every frame) for its 0x50 targets.
+ * As DrawCharModel sends them: nothing unless a weight exceeds 0.01; then target 0 at its weight (0 if negative) and
+ * each other target whose weight exceeds 0.01. Each target's records move one vertex of the key's batch each (the
+ * VU1 morph program, VU1.md §6): position += itof15(delta) x weight x 12800, in bind pose, before skinning.
+ * SSX3_CHAR_MORPH=0 draws the base shapes (the state before round Q1).
+ * @return the part's bind-pose positions with the deltas added (3 floats per vertex of @p mesh, in the frame arena),
+ *         or 0 when no target is on (draw the base shape)
+ */
+const float* GfxCharMorph(const sGfxCharMesh* mesh, const tMdfModelHeader* header);
 
 /**
  * @p bytes (rounded up to 16) of the frame arena: the frame's skinned character vertices and lit colours, valid until

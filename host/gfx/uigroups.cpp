@@ -27,7 +27,8 @@
 #pragma clang diagnostic pop
 
 enum {
-    kMaxUiTags = 1024           ///< distinct (state, thing) pairs in one frame; later ones share the last
+    kMaxUiTags = 1024,          ///< distinct (state, thing) pairs in one frame; later ones share the last
+    kMaxUiMotions = 64          ///< round Q1: flyouts in one frame; later ones share the last
 };
 
 static sGfxUiTag sTags[kMaxUiTags];
@@ -35,6 +36,10 @@ static int sNumTags;
 static sGfxUiTag sNow;          ///< the traversal's position now (mState 0: outside it)
 static int sNowIndex = -1;      ///< sNow's index in sTags; -1: not interned yet (or no tag)
 static int sGroupDepth;         ///< cUIGroup::render2D nesting (1: a screen's root group, or a group drawn alone)
+static char sMotionKeys[kMaxUiMotions];     ///< round Q1: a flyout's key is the address of its byte here
+static int sNumMotions;         ///< this frame's flyouts
+static int sInMotion;           ///< 1 between GfxUiMotionBegin and GfxUiMotionEnd
+static sGfxUiTag sBeforeMotion; ///< the traversal's position GfxUiMotionEnd goes back to
 
 /** Notes a new traversal position: the next draw interns it. */
 static void SetNow(const void* state, unsigned int stateHash, int isExplicit, const void* thing, unsigned int hash)
@@ -44,6 +49,31 @@ static void SetNow(const void* state, unsigned int stateHash, int isExplicit, co
     sNow.mExplicit = isExplicit;
     sNow.mThing = thing;
     sNow.mThingHash = hash;
+    sNow.mMotion.mMotion = 0;
+    sNowIndex = -1;
+}
+
+int GfxUiMotionBegin(int key, float blend, float dx, float dy)
+{
+    if (key < 0 || key >= sNumMotions)
+        key = sNumMotions < kMaxUiMotions ? sNumMotions++ : kMaxUiMotions - 1;
+    if (!sInMotion)
+        sBeforeMotion = sNow;
+    sInMotion = 1;
+    sNow.mThing = &sMotionKeys[key];
+    sNow.mThingHash = 0;
+    sNow.mMotion.mMotion = 1;
+    sNow.mMotion.mBlend = blend, sNow.mMotion.mDx = dx, sNow.mMotion.mDy = dy;
+    sNowIndex = -1;
+    return key;
+}
+
+void GfxUiMotionEnd()
+{
+    if (!sInMotion)
+        return;
+    sNow = sBeforeMotion;
+    sInMotion = 0;
     sNowIndex = -1;
 }
 
@@ -72,6 +102,7 @@ const sGfxUiTag* GfxUiTag(int index)
 void GfxUiFrameReset()
 {
     sNumTags = 0;
+    sNumMotions = 0;
     sNowIndex = -1;
 }
 

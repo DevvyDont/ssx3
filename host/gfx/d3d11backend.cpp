@@ -433,6 +433,11 @@ private:
     int resizeFrame(int width, int height, int samples);
     void releaseFrame();
     void setSpace(const sSpace& space, int targetWidth, int targetHeight, float lodShift);
+    /** Round Q1: the 2D space of eGfxOverlay @p overlay at ui=native: mOverlayLeft / mOverlayRight, else mOverlay. */
+    const sSpace& overlaySpace(int overlay) const
+    {
+        return overlay == kGfxOverlayLeft ? mOverlayLeft : overlay == kGfxOverlayRight ? mOverlayRight : mOverlay;
+    }
     void spaceRect(int x0, int y0, int x1, int y1, D3D11_RECT* out);
     ID3D11ShaderResourceView* resolvedFrame();
     void dumpFrame(const sGfxDrawList& list);
@@ -2613,7 +2618,11 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         } else if (draw.mOverlay == kGfxOverlayFull || mUi == kUiStretch
                  || (draw.mOverlay == kGfxOverlayImage && mUiImagesStretch))
             setSpace(mActiveSpace, mFrameW, mFrameH, 0.0f);
-        else if (mUi == kUiNative && draw.mOverlay == kGfxOverlayLeft)
+        else if (mUi == kUiNative && draw.mOverlayMix > 0.0f && draw.mOverlayTo != draw.mOverlay) {
+            sSpace mix = overlaySpace(draw.mOverlay);   // round Q1: a HUD flyout between its start's and end's edges
+            mix.mX += (overlaySpace(draw.mOverlayTo).mX - mix.mX) * draw.mOverlayMix;
+            setSpace(mix, mFrameW, mFrameH, 0.0f);
+        } else if (mUi == kUiNative && draw.mOverlay == kGfxOverlayLeft)
             setSpace(mOverlayLeft, mFrameW, mFrameH, 0.0f);
         else if (mUi == kUiNative && draw.mOverlay == kGfxOverlayRight)
             setSpace(mOverlayRight, mFrameW, mFrameH, 0.0f);

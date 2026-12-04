@@ -1615,7 +1615,8 @@ void cPCGraphicsMan::PurgeCharModels()
  * lanes (0x1150), and given the environment pass's UV ((m E).xy + 0.5, E rows 0-2 of the camera x the texture-bias
  * matrix: writeVu1ProgramSetup type 6). Each drawn chunk becomes a record, plus one for its environment batches
  * unless ALPHA_2 leaves the frame as it is (mode 3: the specular toggle). @p scale and @p cheatCharId are unused, as
- * on the PS2. The skinning is on the CPU so both back ends draw the same vertices through the model path.
+ * on the PS2. The skinning is on the CPU so both back ends draw the same vertices through the model path. Round Q1:
+ * the morph chunks' positions get their weighted targets first (GfxCharMorph: the morph program, chunk flag 0x100).
  */
 void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* data, float scale, int additive,
                                    int cheatCharId)
@@ -1682,14 +1683,16 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
             e[i][1] = -0.5f * v.y + 0.5f * v.w;
         }
         const sGfxCharVertex* src = mesh->mVertices;
+        const float* morphed = GfxCharMorph(mesh, header);     // round Q1: faces, finger poses (morph chunks)
         for (int i = 0; i < mesh->mNumVertices; i++) {
             const sGfxCharVertex& s = src[i];
+            const float* p = morphed ? morphed + 3 * i : &s.mX;
             const t4Matrix& b = bones[s.mBone < kMaxPalette ? s.mBone : 0];
             const t4Matrix& r = bones[s.mNormalBone < kMaxPalette ? s.mNormalBone : 0];
             sGfxModelVertex& o = skinned[i];
-            o.mX = b.row[0].x * s.mX + b.row[1].x * s.mY + b.row[2].x * s.mZ + b.row[3].x;
-            o.mY = b.row[0].y * s.mX + b.row[1].y * s.mY + b.row[2].y * s.mZ + b.row[3].y;
-            o.mZ = b.row[0].z * s.mX + b.row[1].z * s.mY + b.row[2].z * s.mZ + b.row[3].z;
+            o.mX = b.row[0].x * p[0] + b.row[1].x * p[1] + b.row[2].x * p[2] + b.row[3].x;
+            o.mY = b.row[0].y * p[0] + b.row[1].y * p[1] + b.row[2].y * p[2] + b.row[3].y;
+            o.mZ = b.row[0].z * p[0] + b.row[1].z * p[1] + b.row[2].z * p[2] + b.row[3].z;
             o.mNx = r.row[0].x * s.mNx + r.row[1].x * s.mNy + r.row[2].x * s.mNz;
             o.mNy = r.row[0].y * s.mNx + r.row[1].y * s.mNy + r.row[2].y * s.mNz;
             o.mNz = r.row[0].z * s.mNx + r.row[1].z * s.mNy + r.row[2].z * s.mNz;
