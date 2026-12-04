@@ -639,7 +639,15 @@ int PresenterPresent(unsigned long long deadlineNs)
     return gPacer ? gPacer->Present(deadlineNs) : 0;
 }
 
-const sHostPresenter kPresenter = {PresenterNext, PresenterPresent};
+int (*gTickSema)();                 ///< GfxPaceWrap's: the main loop's tick semaphore
+
+/** sHostPresenter::tickSema: the main loop's tick semaphore (GfxPaceWrap's tickSema), 0 while unknown. */
+int PresenterTickSema()
+{
+    return gTickSema ? gTickSema() : 0;
+}
+
+const sHostPresenter kPresenter = {PresenterNext, PresenterPresent, PresenterTickSema};
 
 } // namespace
 
@@ -655,8 +663,9 @@ void GfxPaceDrop()
         gPacer->Drop();
 }
 
-cGfxBackend* GfxPaceWrap(cGfxBackend* real)
+cGfxBackend* GfxPaceWrap(cGfxBackend* real, int (*tickSema)())
 {
+    gTickSema = tickSema;
     if (!GfxPaceKeep() || !real)
         return real;
     gPacer = new cGfxPaceBackend(real);

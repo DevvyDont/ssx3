@@ -467,6 +467,14 @@ static void IdleWait(uint64_t waitNs)
     }
 }
 
+/** Round F1_05: 1 when main waits for the game's next tick (sHostPresenter::tickSema), so it may present. */
+static int MainWaitsForTick(void)
+{
+    const EeThread* m = &gThreads[1];
+    int sema = gPresenter && gPresenter->tickSema ? gPresenter->tickSema() : 0;
+    return sema > 0 && m->used && m->state == THS_WAIT && m->waitType == WAIT_SEMA && m->waitId == sema;
+}
+
 static EeThread* Pick(void)
 {
     EeThread* best = NULL;
@@ -607,7 +615,7 @@ static void Reschedule(EeThread* self)
             if (due > now) {
                 uint64_t wait = (due - now) / HostClockSpeed();     // EE ns -> host ns
                 struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
-                if (gPresenter)
+                if (gPresenter && (self != &gThreads[1] || MainWaitsForTick()))
                     IdleWait(wait);          // round F1: main presents meanwhile
                 else
                     nanosleep(&ts, NULL);    // idle: every EE thread waits (the kernel lock stays held: no one runs)
@@ -637,9 +645,10 @@ static void Reschedule(EeThread* self)
         if (self->state == THS_DORMANT || !self->used || self->killed)
             return;
         while (gRunning != (int)(self - gThreads) && !self->killed) {
-            if (gPresenter && self == &gThreads[1]) {
-                // round F1: main presents while it waits, the lock released (the other threads run on); a picture
-                // starts only when it can be done by the next vblank, so it never holds main's next tick back
+            if (gPresenter && self == &gThreads[1] && MainWaitsForTick()) {
+                // round F1: main presents while it waits for the next tick, the lock released (the other threads run
+                // on); a picture starts only when it can be done by the next vblank, so it never holds main's next
+                // tick back. Not in the waits inside a tick (F1_05): a load's I/O waits would last a picture longer
                 uint64_t at = gPresenter->next(), now = HostNs();
                 if (at && at <= now) {
                     uint64_t vblank = EeToHostNs(gNextVblank);

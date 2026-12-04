@@ -34,9 +34,16 @@
 #include "be/beintstat.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "bx/appman.h"
+#include "fe/fereal.h"
+#include "input/padcache.h"
+#include "ui/uiengine.h"
+#include "ui/uistate.h"
 #pragma clang diagnostic pop
 #include "hostlog.h"            // round F1: SSX3_TICK_LOG (after the game headers: their typedefs come first)
+#include "input.h"
 extern "C" char* getenv(const char* name);
+extern void* PadCache;          // the game's cPadCache (input/padcache.h)
 
 extern cBECharProfileDB cBELibrary_profileLib[][10];        // [human profile][character] (be/beprofilelib.h)
 extern signed char cCheatFX_m_cheatStateEnterCounts[];      // the code: boosts before each of its 9 jumps
@@ -415,8 +422,56 @@ static void TickLogFrame()
     HostLog("tick", "%s", line);
 }
 
+/** The state id (cUIState::mHashName) of the first state of an FE state list, or -1 when it is empty. */
+static int FirstStateId(cList* list)
+{
+    cListNode* node = list->first();
+    return node && node != &list->mEnd ? ((cUIState*)node)->mHashName : -1;
+}
+
+/**
+ * Round F1: SSX3_SYNC_LOG=1 logs, at frame ends, what decides where a pad script's inputs land. The counters: the
+ * game's update tick (cAppMan::Tick), the pad lines cached (PlatInputFrame: one per vblank) and still unread in the
+ * pad cache, and the lines lost: cached but never updated with (cAppMan_mainLoop flushes the cache when a module
+ * swaps in and after more than MaxUpdateSteps updates in one go; the 30-line ring overwrites unread lines when the
+ * game falls 30 behind). A line is written when the lost count, the module load state or the FE's top states change.
+ */
+static void SyncLogFrame()
+{
+    static int sOn = -1, sLost = -1, sLoad = -1, sTop = -2, sPopup = -2, sStates = -1;
+    if (sOn < 0) {
+        const char* e = getenv("SSX3_SYNC_LOG");
+        sOn = e && *e && *e != '0';
+    }
+    cAppMan* app = cAppMan_TheAppMan;
+    cPadCache* pads = (cPadCache*)PadCache;
+    if (!sOn || !app || !pads)
+        return;
+    int cached = PlatInputFrame() + 1;
+    int unread = (int)((pads->CacheWritePos + 30 - pads->CacheReadPos - 1) % 30);
+    int lost = cached - app->Tick - unread;
+    int load = *(volatile int*)&app->LoadState;
+    int top = -2, popup = -2, states = -1;
+    cFE* fe = SSXApp ? SSXApp->RealFE : 0;
+    if (fe && fe->mpUI) {
+        top = FirstStateId(&fe->mpUI->mStateStack.mStack);
+        popup = FirstStateId(&fe->mpUI->mStateStack.mExplicitStack);
+        states = fe->mpUI->mStateStack.mStack.size();
+    }
+    if (lost == sLost && load == sLoad && top == sTop && popup == sPopup && states == sStates)
+        return;
+    HostLog("sync", "tick %d, pad line %d (%d unread), lost %d (%+d), load state %d, fe top %d (%d states), popup %d",
+            app->Tick, cached, unread, lost, sLost < 0 ? 0 : lost - sLost, load, top, states, popup);
+    sLost = lost;
+    sLoad = load;
+    sTop = top;
+    sPopup = popup;
+    sStates = states;
+}
+
 void PlatCheatsFrame(void)
 {
     SpectralFrame();
     TickLogFrame();
+    SyncLogFrame();
 }

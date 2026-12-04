@@ -26,6 +26,8 @@
 #include "world/worldrecords.h"
 #include "world/patchrecord.h"
 #include "render/irradiance.h"
+#include "bx/appman.h"
+#include "bx/execman.h"
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
@@ -210,13 +212,23 @@ static cGfxBackend* CreateBackend(const char** name)
     return new cGfxSoftwareBackend;
 }
 
+/**
+ * Round F1_05: the semaphore cAppMan_mainLoop waits on between ticks (cPS2ExecutionMan::wait, its mSyncSema), 0
+ * before the execution manager exists. The frame pacer presents its in-between pictures only while main waits on it.
+ */
+static int TickSema()
+{
+    cAppMan* app = cAppMan_TheAppMan;
+    return app && app->ExecutionMan ? static_cast<cPS2ExecutionMan*>(app->ExecutionMan)->mSyncSema : 0;
+}
+
 cPCGraphicsMan::cPCGraphicsMan()
 {
     memset(&mList, 0, sizeof mList);
     memset(mTexFunc, kGfxTfxModulate, sizeof mTexFunc);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;
-    mBackend = GfxPaceWrap(CreateBackend(&mBackendName));  // round F1: the settings' fps (framepace.h)
+    mBackend = GfxPaceWrap(CreateBackend(&mBackendName), TickSema);  // round F1: the settings' fps (framepace.h)
     const char* trace = GfxGetEnv("SSX3_GFX_TRACE");
     mTraceFrame = -1;
     if (trace) {

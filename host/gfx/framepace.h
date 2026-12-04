@@ -21,7 +21,10 @@ int GfxPaceKeep();
 /** Forgets the kept ticks (a cache they point into was freed whole); the pictures resume after two new ticks. */
 void GfxPaceDrop();
 
-/** With GfxPaceKeep, @p real wrapped in the pacer (which owns it), else @p real itself. */
-cGfxBackend* GfxPaceWrap(cGfxBackend* real);
+/**
+ * With GfxPaceKeep, @p real wrapped in the pacer (which owns it), else @p real itself. @p tickSema returns the
+ * semaphore the game's main loop waits on between ticks (sHostPresenter::tickSema): pictures only then.
+ */
+cGfxBackend* GfxPaceWrap(cGfxBackend* real, int (*tickSema)());
 
 #endif /* HOST_GFX_FRAMEPACE_H */
