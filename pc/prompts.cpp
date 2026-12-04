@@ -65,3 +65,13 @@ extern "C" int PcPromptFamily(int player, int* device)
     *device = PlatInputLastDevice(player);
     return DeviceFamily(*device);
 }
+
+/**
+ * Whether family ps2 shows the game's button pictures whole (round P2, notes/port/INPUT.md "Button prompts"): the
+ * .LUI rects stop on the last texel's centre, so the PS2 never drew the pictures' right column and bottom row.
+ * Classic keeps the PS2's cut. @return 1 to draw them whole
+ */
+extern "C" int PcPromptWholePictures(void)
+{
+    return !PcClassic();
+}

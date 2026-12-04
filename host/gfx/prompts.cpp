@@ -242,6 +242,97 @@ void MapUv(const tBxVertex* src, const float uv[3][2], float det, float u, float
         pos[i] = p0[i] + ps * (p1[i] - p0[i]) + pt * (p2[i] - p0[i]);
 }
 
+/** Position @p pos (x, y, z, w) through screenWorld matrix @p m: GS pixels in @p xy. */
+void ToScreen(const t4Matrix& m, const float* pos, float* xy)
+{
+    float x = m.row[0].x * pos[0] + m.row[1].x * pos[1] + m.row[2].x * pos[2] + m.row[3].x * pos[3];
+    float y = m.row[0].y * pos[0] + m.row[1].y * pos[1] + m.row[2].y * pos[2] + m.row[3].y * pos[3];
+    float w = m.row[0].w * pos[0] + m.row[1].w * pos[1] + m.row[2].w * pos[2] + m.row[3].w * pos[3];
+    xy[0] = w != 0.0f ? x / w : x;
+    xy[1] = w != 0.0f ? y / w : y;
+}
+
+/**
+ * The strip's scales at page texel (@p u, @p v) (round P2): @p unit its position units per page texel along u and v
+ * (the game's 640 x 480 UI units, square on the 4:3 picture, where the pictures are round; GS pixels are not), and
+ * @p half the page texels of half a GS pixel right and down. The GS samples pixel (i, j) at (i, j), so a quad from x0
+ * to x1 shows its texture from x0 - 0.5 to x1 - 0.5 (the back ends reproduce it, gfxdraw.h): a box drawn edge to edge
+ * loses its last half pixel at the right and bottom. Moving the quad's region of the map by @p half (positions and
+ * texture alike) shows the whole box, at the place the strip's own texels show.
+ */
+void StripScales(const tBxVertex* src, const float uv[3][2], float det, const t4Matrix& m, float u, float v,
+                 float unit[2], float half[2])
+{
+    float p[3][4], s[3][2];
+    for (int i = 0; i < 3; i++) {
+        MapUv(src, uv, det, u + (i == 1), v + (i == 2), p[i]);
+        ToScreen(m, p[i], s[i]);
+    }
+    for (int i = 0; i < 2; i++) {
+        float dx = p[i + 1][0] - p[0][0], dy = p[i + 1][1] - p[0][1];
+        unit[i] = __builtin_sqrtf(dx * dx + dy * dy);
+    }
+    float ax = s[1][0] - s[0][0], ay = s[1][1] - s[0][1], bx = s[2][0] - s[0][0], by = s[2][1] - s[0][1];
+    float d = ax * by - bx * ay;
+    half[0] = __builtin_fabsf(d) > 1e-9f ? 0.5f * (by - bx) / d : 0.0f;
+    half[1] = __builtin_fabsf(d) > 1e-9f ? 0.5f * (ax - ay) / d : 0.0f;
+}
+
+/** A vertex of strip @p src's map at page texel (@p u, @p v), its colour from vertex 0's. */
+tBxVertex MapVertex(const tBxVertex* src, const float uv[3][2], float det, float u, float v)
+{
+    float pos[4];
+    MapUv(src, uv, det, u, v, pos);
+    tBxVertex r = src[0];
+    r.p.x = pos[0], r.p.y = pos[1], r.p.z = pos[2], r.p.w = pos[3];
+    r.u = u / 256.0f, r.v = v / 256.0f;
+    r.one = 1.0f;
+    return r;
+}
+
+/**
+ * The rest of the picture of button strip @p src (round P2): up to 3 quads (4 vertices each, in @p q) that extend
+ * it, through its own map, to show its picture whole. The elements' rects run from their first texel's centre to
+ * their last one's, so the GS (and the back ends) never show the pictures' last column and row, which hold their
+ * edges (up to alpha 1 on the shoulder tiles). The picture whole is the rect half a texel wider on each side (the
+ * ring beyond is empty on the page) moved by @p half (StripScales); the strip already shows all of it but the far
+ * column and row (the right and bottom on screen), which these quads add beside it. They share its vertices, so
+ * the strip itself is drawn as the game drew it. @return the number of quads
+ */
+int PictureRest(const tBxVertex* src, const float uv[3][2], float det, const float half[2], tBxVertex q[12])
+{
+    float su[4], sv[4];
+    for (int i = 0; i < 4; i++) {
+        float w = src[i].one != 0.0f ? 1.0f / src[i].one : 1.0f;
+        su[i] = src[i].u * w * 256.0f, sv[i] = src[i].v * w * 256.0f;
+    }
+    float u0 = su[0], u1 = su[0], v0 = sv[0], v1 = sv[0];
+    for (int i = 1; i < 4; i++) {
+        u0 = su[i] < u0 ? su[i] : u0, u1 = su[i] > u1 ? su[i] : u1;
+        v0 = sv[i] < v0 ? sv[i] : v0, v1 = sv[i] > v1 ? sv[i] : v1;
+    }
+    if (half[0] == 0.0f || half[1] == 0.0f || u1 - u0 < 1.0f || v1 - v0 < 1.0f)
+        return 0;
+    float nu = half[0] > 0.0f ? u0 : u1, fu = half[0] > 0.0f ? u1 : u0;       // near / far side: the far one is cut
+    float nv = half[1] > 0.0f ? v0 : v1, fv = half[1] > 0.0f ? v1 : v0;
+    float fu2 = fu + (half[0] > 0.0f ? 0.5f : -0.5f) + half[0], fv2 = fv + (half[1] > 0.0f ? 0.5f : -0.5f) + half[1];
+    int a = -1, b = -1, c = -1;     // the strip's vertices at (far u, near v), (far u, far v), (near u, far v)
+    for (int i = 0; i < 4; i++) {
+        a = su[i] == fu && sv[i] == nv ? i : a;
+        b = su[i] == fu && sv[i] == fv ? i : b;
+        c = su[i] == nu && sv[i] == fv ? i : c;
+    }
+    if (a < 0 || b < 0 || c < 0)
+        return 0;
+    tBxVertex d = MapVertex(src, uv, det, fu2, nv), e = MapVertex(src, uv, det, fu2, fv);
+    tBxVertex f = MapVertex(src, uv, det, fu2, fv2), g = MapVertex(src, uv, det, fu, fv2);
+    tBxVertex h = MapVertex(src, uv, det, nu, fv2);
+    const tBxVertex quads[12] = {src[a], d, src[b], e,  src[b], e, g, f,  src[c], src[b], h, g};
+    for (int i = 0; i < 12; i++)
+        q[i] = quads[i];
+    return 3;
+}
+
 /** One icon of a prompt: its atlas cell, centre and size in page texels. */
 struct sPromptItem {
     int cell;
@@ -254,13 +345,17 @@ void SetItem(sPromptItem* it, int cell, float x, float y, float w, float h)
     it->cell = cell, it->x = x, it->y = y, it->w = w, it->h = h;
 }
 
-/** The fitted box of an icon of aspect @p aspect (w / h) in a box of @p w x @p h around its centre: size scale. */
-void Fit(float aspect, float w, float h, float* fw, float* fh)
+/**
+ * The fitted box of an icon of aspect @p aspect (w / h, as shown) in a box of @p w x @p h page texels around its
+ * centre, on a strip of @p unit position units per texel (StripScales: the fit is in the UI's square units).
+ */
+void Fit(float aspect, float w, float h, const float unit[2], float* fw, float* fh)
 {
-    if (w / h > aspect)
-        *fh = h, *fw = h * aspect;
+    float uw = w * unit[0], uh = h * unit[1];
+    if (uw / uh > aspect)
+        *fh = h, *fw = uh * aspect / unit[0];
     else
-        *fw = w, *fh = w / aspect;
+        *fw = w, *fh = uw / aspect / unit[1];
 }
 
 } // namespace
@@ -356,8 +451,10 @@ int cPCGraphicsMan::promptTexture(const char* name, int w, int h, const unsigned
 
 /**
  * RenderTriStrip's prompt swap: a 4-vertex strip on a button page whose UVs are one of the button elements is drawn
- * as the family's icon(s) instead. The icon keeps the element's box: fitted to the icon's own shape, centred, through
- * the strip's own UV -> position map (so rotation, flips, scale and the vertex colour carry over). The DualShock
+ * as the family's icon(s) instead. The icon keeps the element's box (its picture's extent): fitted to the icon's own
+ * shape in the UI's square units, centred, through the strip's own UV -> position map (so rotation, flips, scale and
+ * the vertex colour carry over), half a GS pixel on (StripScales). Family ps2 outside classic draws the game's
+ * picture whole (PictureRest); in classic the strip is left to the caller, as on the PS2. The DualShock
  * picture: family ps4 / ps5 keep it and add their Share / Options and shoulder icons; the others draw only their icons
  * at its buttons' places, so Controller Settings' lines point at them. @return 1 when the strip was drawn here
  */
@@ -372,7 +469,8 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
         return 0;
     int device = kPlatDeviceNone;
     int f = PcPromptFamily(-1, &device);
-    if (f <= kGfxPromptPS2 || f >= kGfxPromptFamilies || !promptAtlas(f))
+    int whole = f == kGfxPromptPS2 && PcPromptWholePictures();     // the game's picture, its last texels too
+    if (!whole && (f <= kGfxPromptPS2 || f >= kGfxPromptFamilies || !promptAtlas(f)))
         return 0;
 
     // The strip's affine map: page texels (u, v) -> position, from its first three vertices.
@@ -384,6 +482,18 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
     float det = (uv[1][0] - uv[0][0]) * (uv[2][1] - uv[0][1]) - (uv[2][0] - uv[0][0]) * (uv[1][1] - uv[0][1]);
     if (__builtin_fabsf(det) < 1e-6f)
         return 0;
+    t4Matrix sw = screenWorld();
+    float unit[2], half[2];
+    StripScales(src, uv, det, sw, kSlotRect[slot][0], kSlotRect[slot][1], unit, half);
+    if (!(unit[0] > 0.0f && unit[1] > 0.0f))
+        return 0;
+    tBxVertex q[12];
+    if (whole) {
+        addStrip(src, 4);
+        for (int i = 0, nq = PictureRest(src, uv, det, half, q); i < nq; i++)
+            addStrip(q + 4 * i, 4);
+        return 1;
+    }
 
     sPromptItem items[kMaxQuads];          // the icons: cell, centre and size in page texels
     int n = 0, keepPicture = 0;
@@ -400,9 +510,9 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
         if (slot == kSlotPad) {
             float k = keepPicture || (s >= kSlotR1 && s <= kSlotL2) ? 1.0f : 1.25f;   // the shoulders: stacked
             cx = kPadSpot[s][0], cy = kPadSpot[s][1], bw = bh = kPadSpot[s][2] * k;
-        } else {
+        } else {            // the picture's extent: the rect ends on its first and last texels' centres
             cx = (kSlotRect[s][0] + kSlotRect[s][2]) * 0.5f, cy = (kSlotRect[s][1] + kSlotRect[s][3]) * 0.5f;
-            bw = kSlotRect[s][2] - kSlotRect[s][0], bh = kSlotRect[s][3] - kSlotRect[s][1];
+            bw = kSlotRect[s][2] - kSlotRect[s][0] + 1.0f, bh = kSlotRect[s][3] - kSlotRect[s][1] + 1.0f;
         }
         if (f == kGfxPromptKeyboard) {
             int value = kSlotIcon[s].value, keys[4], cells[4], m = 0;
@@ -420,11 +530,11 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
             if (m == 1) {
                 const float* box = CellBox(f, cells[0]);
                 float fw, fh;
-                Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, &fw, &fh);
+                Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, unit, &fw, &fh);
                 SetItem(&items[n++], cells[0], cx, cy, fw, fh);
             } else {                // three keys wide, two high: up on top; left, down, right below
                 float kw, kh, k = slot == kSlotPad && s != kSlotDpad ? 1.4f : 1.0f;   // the sticks' spots are small
-                Fit(1.5f, bw * k, bh * k, &kw, &kh);
+                Fit(1.5f, bw * k, bh * k, unit, &kw, &kh);
                 kw /= 3.0f, kh /= 2.0f;
                 static const float kAt[4][2] = {{0.0f, -0.5f}, {-1.0f, 0.5f}, {0.0f, 0.5f}, {1.0f, 0.5f}};
                 for (int i = 0; i < 4; i++)
@@ -435,7 +545,7 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
         int cell = PadCell(s, device);
         const float* box = CellBox(f, cell);
         float fw, fh;
-        Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, &fw, &fh);
+        Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, unit, &fw, &fh);
         SetItem(&items[n++], cell, cx, cy, fw, fh);
     }
 
@@ -460,19 +570,21 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
     }
     int tex = at.tex[level] >= 0 ? at.tex[level] : at.tex[0];
 
-    if (keepPicture)
+    if (keepPicture) {
         addStrip(src, 4);
+        for (int i = 0, nq = PictureRest(src, uv, det, half, q); i < nq; i++)
+            addStrip(q + 4 * i, 4);
+    }
     for (int i = 0; i < n; i++) {
         const sPromptItem& it = items[i];
         const float* box = CellBox(f, it.cell);
-        tBxVertex q[4];
-        for (int k = 0; k < 4; k++) {
+        for (int k = 0; k < 4; k++) {          // the icon's region of the map moved by half: all of it shows
             float du = (k & 1) ? 0.5f : -0.5f, dv = (k & 2) ? 0.5f : -0.5f, pos[4];
-            MapUv(src, uv, det, it.x + du * it.w, it.y + dv * it.h, pos);
+            MapUv(src, uv, det, it.x + du * it.w + half[0], it.y + dv * it.h + half[1], pos);
             q[k] = src[0];
             q[k].p.x = pos[0], q[k].p.y = pos[1], q[k].p.z = pos[2], q[k].p.w = pos[3];
-            q[k].u = ((k & 1) ? box[2] : box[0]) / (float)at.width;
-            q[k].v = ((k & 2) ? box[3] : box[1]) / (float)at.height;
+            q[k].u = (((k & 1) ? box[2] : box[0]) + half[0] * (box[2] - box[0]) / it.w) / (float)at.width;
+            q[k].v = (((k & 2) ? box[3] : box[1]) + half[1] * (box[3] - box[1]) / it.h) / (float)at.height;
             q[k].one = 1.0f;
         }
         ds->m_textureState.m_texid[0] = tex;

@@ -9,7 +9,9 @@
 // (cTextureElement::render, c2DRender::drawRect, drawTextPictLine), so the swap is one choke point there:
 // cPCGraphicsMan::promptStrip redraws a strip whose UVs are one of the elements with the family's icon from
 // pc/assets/prompts (tools/port/prompt_atlas.py), fitted into the element's box. The page texture is not sampled, so
-// the icons win over a texture pack's replacement of it; family ps2 (and classic) draws the game's own.
+// the icons win over a texture pack's replacement of it; family ps2 (and classic) draws the game's own. Round P2:
+// the elements' rects end on their last texel's centre, so the GS never shows the pictures' last column and row;
+// outside classic, ps2 draws them whole, and the icons fill the picture's extent with the GS's half-pixel offset.
 #ifndef HOST_GFX_PROMPTS_H
 #define HOST_GFX_PROMPTS_H
 
@@ -41,6 +43,8 @@ extern "C" {
  * plat/input device whose face labels they follow (ePlatDevice). @return an eGfxPromptFamily
  */
 int PcPromptFamily(int player, int* device);
+/** pc/prompts.cpp: 1 when family ps2 draws the game's pictures whole (their last texel column and row); 0: classic. */
+int PcPromptWholePictures(void);
 #ifdef __cplusplus
 }
 #endif
