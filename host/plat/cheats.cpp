@@ -35,6 +35,8 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #pragma clang diagnostic pop
+#include "hostlog.h"            // round F1: SSX3_TICK_LOG (after the game headers: their typedefs come first)
+extern "C" char* getenv(const char* name);
 
 extern cBECharProfileDB cBELibrary_profileLib[][10];        // [human profile][character] (be/beprofilelib.h)
 extern signed char cCheatFX_m_cheatStateEnterCounts[];      // the code: boosts before each of its 9 jumps
@@ -378,7 +380,43 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
 };
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
+/**
+ * Round F1 (notes/port/FRAMERATE.md): SSX3_TICK_LOG=N logs the race at the first frame end of every N race ticks
+ * (cAI::EventTimerTick, the race clock): the AI tick and each rider's position, speed and motion state, so two runs
+ * (say the settings' fps native and uncapped) can be compared tick by tick.
+ */
+static void TickLogFrame()
+{
+    static int sEvery = -1, sLast = -1;
+    if (sEvery < 0) {               // (no <stdlib.h> here: its int64_t is not the game headers' one)
+        const char* e = getenv("SSX3_TICK_LOG");
+        sEvery = 0;
+        for (; e && *e >= '0' && *e <= '9'; e++)
+            sEvery = sEvery * 10 + (*e - '0');
+    }
+    if (sEvery <= 0 || !PlayerRider())
+        return;
+    cAI* ai = SSXApp->Game->AI;
+    int tick = ai->EventTimerTick;
+    if (tick / sEvery == sLast)
+        return;
+    sLast = tick / sEvery;
+    char line[640];
+    int n = snprintf(line, sizeof line, "race tick %d, AI tick %d:", tick, ai->AITick);
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && n < (int)sizeof line; i++) {
+        cRider* r = ai->Riders[i];
+        if (!r)
+            continue;
+        const t4Vector& p = r->mPosition;
+        const t4Vector& v = r->mVelocity;
+        n += snprintf(line + n, sizeof line - n, " r%d (%.2f %.2f %.2f) v %.2f m%d", i, p.x, p.y, p.z,
+                      __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z), r->getMotionState());
+    }
+    HostLog("tick", "%s", line);
+}
+
 void PlatCheatsFrame(void)
 {
     SpectralFrame();
+    TickLogFrame();
 }

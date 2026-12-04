@@ -24,6 +24,7 @@ cGfxBackend* GfxCreateD3D11Backend()
 
 #include "console.h"
 #include "framedump.h"
+#include "framepace.h"
 #include "../plat/hostlog.h"
 #include "../plat/settings.h"
 #include "../plat/window.h"
@@ -2679,7 +2680,7 @@ void cGfxD3D11Backend::dumpFrame(const sGfxDrawList& list)
     if (FAILED(mContext->Map(mDumpStaging, 0, D3D11_MAP_READ, 0, &m)))
         return;
     char path[1024];
-    snprintf(path, sizeof path, "%s/frame_%06d.png", mDumpDir, list.mFrame);
+    snprintf(path, sizeof path, "%s/frame_%06d%s.png", mDumpDir, list.mFrame, GfxSubFrameSuffix(list));
     if (!GfxWritePng(path, mActive[2], mActive[3], (const unsigned char*)m.pData, (int)m.RowPitch, 1))
         HostLog("gfx", "cannot write %s", path);
     mContext->Unmap(mDumpStaging, 0);
@@ -2713,7 +2714,7 @@ void cGfxD3D11Backend::dumpBackBuffer(const sGfxDrawList& list)
     if (FAILED(mContext->Map(mWindowStaging, 0, D3D11_MAP_READ, 0, &m)))
         return;
     char path[1024];
-    snprintf(path, sizeof path, "%s/window_%06d.png", mDumpDir, list.mFrame);
+    snprintf(path, sizeof path, "%s/window_%06d%s.png", mDumpDir, list.mFrame, GfxSubFrameSuffix(list));
     if (!GfxWritePng(path, mBackWidth, mBackHeight, (const unsigned char*)m.pData, (int)m.RowPitch, 1))
         HostLog("gfx", "cannot write %s", path);
     mContext->Unmap(mWindowStaging, 0);
@@ -2751,7 +2752,9 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     if (mDumpDir && mDumpWindow && wantDump(list.mFrame))
         dumpBackBuffer(list);
     double t0 = mStats ? NowMs() : 0.0;
-    HRESULT hr = mSwapChain->Present(mVsync ? 1 : 0, 0);   // vsync: shown at the display's next refresh
+    // vsync: shown at the display's next refresh. Round F1: with the settings' fps paced, the pacer keeps to the
+    // display's rate itself and never waits here (flip discard: the newest picture at each refresh, no tearing)
+    HRESULT hr = mSwapChain->Present(mVsync && !GfxPaceKeep() ? 1 : 0, 0);
     if (FAILED(hr) && !mWarnedPresent) {
         mWarnedPresent = 1;
         fail("Present", hr);

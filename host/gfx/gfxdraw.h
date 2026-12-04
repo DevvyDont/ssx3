@@ -196,6 +196,11 @@ struct sGfxRecord {
     int mUvMode;                ///< pass-1 texgen (RenderModel flags bits 1-4; VU1.md §5): 0 none, 2 the UV matrix
     float mUvMatrix[3][2];      ///< mode 2: (u, v)' = u * row 0 + v * row 1 + row 2
     int mCharPass;              ///< characters (DrawCharModel, skinned in world space): 1 main, 2 environment; else 0
+    /**
+     * Round F1: what drew the record, so a record can be matched with the same one of the tick before (framepace.cpp):
+     * models and their meshes the tInstanceRecord, characters their model data (DrawCharModel's @c data), else 0.
+     */
+    const void* mOwner;
 };
 
 /**
@@ -278,6 +283,11 @@ struct sGfxDrawList {
     int mWide;
     /** Round S9: eGfxOverlayState, the 2D the game has up this frame (overlaystate.cpp; the back end's layout). */
     int mOverlayState;
+    /**
+     * Round F1 (settings `fps`, framepace.cpp): 0 for the game's own picture of tick mFrame; k >= 1 for the k-th
+     * picture presented after it, interpolated between the ticks before (dumps add it to their file names).
+     */
+    int mSubFrame;
 };
 
 /** sGfxDrawList::mOverlayState. */
@@ -287,6 +297,12 @@ enum eGfxOverlayState {
                                 ///< the log only (the 2D keeps one layout through every state: overlay.cpp)
     kGfxOverlayStateMovie = 2   ///< a movie plays (cMoviePlayer::m_isPlaying): 4:3 in the middle
 };
+/**
+ * Round F1: "" for the game's own picture of a tick, else "_NN" (sGfxDrawList::mSubFrame), for dump file names. The
+ * result lives until the next call.
+ */
+const char* GfxSubFrameSuffix(const sGfxDrawList& list);
+
 /** The game's 2D state now (eGfxOverlayState); @p log: list the UI states to the log. */
 int GfxOverlayState(int log);
 

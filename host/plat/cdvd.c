@@ -275,10 +275,14 @@ static unsigned char Bcd(int v)
 /**
  * sceCdReadClock(clock): the real-time clock as sceCdCLOCK {stat, second, minute, hour, pad, day, month, year}, in
  * BCD. The PS2's RTC keeps Japan time (UTC+9), so this does too; libscf's converters (scf.c) give UTC or local time.
+ * SSX3_CLOCK=N (round F1, a test option): the clock reads N seconds since 1970 (UTC) instead. The game seeds its
+ * random numbers from this clock at boot (ps2main.cpp: BXsrand), so two runs given the same N and the same pad script
+ * play the same race.
  */
 int sceCdReadClock(unsigned char* clock)
 {
-    time_t now = time(NULL) + 9 * 3600;
+    const char* fixed = getenv("SSX3_CLOCK");
+    time_t now = (fixed && *fixed ? (time_t)strtoll(fixed, NULL, 10) : time(NULL)) + 9 * 3600;
     struct tm tm;
     gmtime_r(&now, &tm);
     clock[0] = 0;

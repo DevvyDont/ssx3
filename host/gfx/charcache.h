@@ -98,6 +98,7 @@ private:
 
     sEntry* mEntries[kBuckets];
     sEntry* mRetired;
+    sEntry* mRetiredOld[2];         ///< round F1 (GfxPaceKeep): the last two frames' retired meshes, freed after them
     sStats mStats;
 };
 

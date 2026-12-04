@@ -1,6 +1,7 @@
 // Host platform layer: plat/gfx, the draw list's storage and the PS2 draw order (see gfxdraw.h).
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -22,6 +23,15 @@ const char* GfxGetEnv(const char* name)
 {
     const char* v = getenv(name);
     return v && *v ? v : 0;
+}
+
+const char* GfxSubFrameSuffix(const sGfxDrawList& list)
+{
+    static char sSuffix[16];
+    sSuffix[0] = 0;
+    if (list.mSubFrame > 0)
+        snprintf(sSuffix, sizeof sSuffix, "_%02d", list.mSubFrame);
+    return sSuffix;
 }
 
 void GfxDrawListReset(sGfxDrawList* list)

@@ -35,6 +35,10 @@ static const sSettingDef kDefs[] = {
                                        "own shape; extend = their own shape, their edge columns continued across the "
                                        "sides; stretch = across the picture"},
     {"display", "vsync", "1", "1: wait for the display's refresh (the game paces itself at 59.94 Hz either way)"},
+    {"display", "fps", "native", "native: one picture per game tick (59.94 Hz, as the PS2); uncapped: pictures "
+                                 "between the ticks too, interpolated, as many as the display takes (vsync) or the "
+                                 "PC draws; 10 to 1000: interpolated, at most that many per second. The game logic "
+                                 "keeps its 59.94 Hz tick either way"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8"},
     {"quality", "anisotropy", "16", "1: the PS2's own mip selection (TEX1 K / L); 2 to 16: anisotropic filtering"},
     {"quality", "shadow_scale", "4", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},

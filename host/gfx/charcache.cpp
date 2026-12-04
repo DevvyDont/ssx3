@@ -7,6 +7,7 @@
 #include <time.h>
 
 #include "charcache.h"
+#include "framepace.h"
 #include "gfxdraw.h"                     // GfxGetEnv
 
 namespace {
@@ -524,7 +525,7 @@ cPCCharCache& cPCCharCache::Get()
     return sCache;
 }
 
-cPCCharCache::cPCCharCache() : mRetired(0)
+cPCCharCache::cPCCharCache() : mRetired(0), mRetiredOld()
 {
     memset(mEntries, 0, sizeof mEntries);
     memset(&mStats, 0, sizeof mStats);
@@ -643,6 +644,12 @@ const sGfxCharMesh* cPCCharCache::Mesh(const tMdfModelHeader* header, const char
 
 void cPCCharCache::EndFrame()
 {
+    if (GfxPaceKeep()) {                // round F1: the two ticks the paced pictures show may still use them
+        sEntry* e = mRetiredOld[1];
+        mRetiredOld[1] = mRetiredOld[0];
+        mRetiredOld[0] = mRetired;
+        mRetired = e;
+    }
     while (mRetired) {
         sEntry* e = mRetired;
         mRetired = e->mNext;
@@ -663,13 +670,15 @@ struct sArenaBlock {
     int mPad[2];
 };
 
-sArenaBlock* gArena;
+sArenaBlock* gArenas[3];    ///< round F1: three with GfxPaceKeep (the two ticks shown, the one being built), else one
+int gArenaIndex;
 
 } // namespace
 
 void* GfxFrameAlloc(int bytes)
 {
     bytes = (bytes + 15) & ~15;
+    sArenaBlock*& gArena = gArenas[gArenaIndex];
     sArenaBlock* b = gArena;
     for (; b; b = b->mNext)
         if (b->mSize - b->mUsed >= bytes)
@@ -691,7 +700,9 @@ void* GfxFrameAlloc(int bytes)
 
 void GfxFrameArenaReset()
 {
-    for (sArenaBlock* b = gArena; b; b = b->mNext)
+    if (GfxPaceKeep())
+        gArenaIndex = (gArenaIndex + 1) % 3;
+    for (sArenaBlock* b = gArenas[gArenaIndex]; b; b = b->mNext)
         b->mUsed = 0;
 }
 

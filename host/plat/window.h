@@ -43,6 +43,9 @@ void* PlatWindowNativeHandle(void);
 /** The window's drawable size in pixels (0 x 0 when no window is open or it is minimized). */
 void PlatWindowPixelSize(int* width, int* height);
 
+/** Round F1: the refresh rate (Hz) of the display the window is on, or 0 when unknown (no window). */
+float PlatWindowRefreshRate(void);
+
 /**
  * Handles the window's pending events: a close request exits the process (exit(0): the atexit reports run), resize
  * and focus changes are noted (the back end reads the size each frame). Only the thread that opened the window pumps;

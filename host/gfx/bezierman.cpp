@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "bezierman.h"
+#include "framepace.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -94,6 +95,7 @@ cPCBezierMan::cPCBezierMan()
 {
     mBuckets = (sEntry**)calloc(kBuckets, sizeof(sEntry*));
     mRetiredList = 0;
+    mRetiredOld[0] = mRetiredOld[1] = 0;
     memset(&mCache, 0, sizeof mCache);
     const char* weld = GfxGetEnv("SSX3_GFX_WELD");
     mWeldDistance = weld ? (float)atof(weld) : kDefaultWeld;
@@ -117,6 +119,13 @@ cPCBezierMan::~cPCBezierMan()
         }
     }
     EndFrame();
+    for (int g = 0; g < 2; g++) {
+        while (sEntry* e = mRetiredOld[g]) {
+            mRetiredOld[g] = e->mNext;
+            free(e);
+        }
+    }
+    GfxPaceDrop();                      // round F1: the paced pictures' grids are gone
     free(mBuckets);
     free(mWeldBuckets);
     free(mPoints);
@@ -318,6 +327,12 @@ const sGfxPatchGrid* cPCBezierMan::Grid(const tPatchRecord* patch)
 
 void cPCBezierMan::EndFrame()
 {
+    if (GfxPaceKeep()) {                // round F1: the two ticks the paced pictures show may still use them
+        sEntry* e = mRetiredOld[1];
+        mRetiredOld[1] = mRetiredOld[0];
+        mRetiredOld[0] = mRetiredList;
+        mRetiredList = e;
+    }
     while (sEntry* e = mRetiredList) {
         mRetiredList = e->mNext;
         free(e);

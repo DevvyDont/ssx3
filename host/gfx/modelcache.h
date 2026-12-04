@@ -118,6 +118,8 @@ private:
     sColourEntry* mColours[kBuckets];
     sModelEntry* mRetiredModels;
     sColourEntry* mRetiredColours;
+    sModelEntry* mOldModels[2];     ///< round F1 (GfxPaceKeep): the last two frames' retired entries, freed after them
+    sColourEntry* mOldColours[2];
     sStats mStats;
 };
 

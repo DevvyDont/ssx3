@@ -143,6 +143,15 @@ void PlatWindowPixelSize(int* width, int* height)
 }
 
 /** Alt+Enter: borderless (desktop) fullscreen on or off; the back end follows the new drawable size. */
+float PlatWindowRefreshRate(void)
+{
+    const SDL_DisplayMode* mode;
+    if (!gWindow)
+        return 0.0f;
+    mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(gWindow));
+    return mode ? mode->refresh_rate : 0.0f;
+}
+
 static void ToggleFullscreen(void)
 {
     int on = !(SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN);
@@ -220,6 +229,11 @@ void* PlatWindowNativeHandle(void)
 void PlatWindowPixelSize(int* width, int* height)
 {
     *width = *height = 0;
+}
+
+float PlatWindowRefreshRate(void)
+{
+    return 0.0f;
 }
 
 void PlatWindowPump(void)

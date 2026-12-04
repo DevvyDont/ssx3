@@ -4,6 +4,7 @@
 
 #include "swbackend.h"
 #include "d3d11backend.h"
+#include "framepace.h"
 #include "texdecode.h"
 #include "texpack.h"
 #include "../plat/hostlog.h"
@@ -215,7 +216,7 @@ cPCGraphicsMan::cPCGraphicsMan()
     memset(mTexFunc, kGfxTfxModulate, sizeof mTexFunc);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;
-    mBackend = CreateBackend(&mBackendName);
+    mBackend = GfxPaceWrap(CreateBackend(&mBackendName));  // round F1: the settings' fps (framepace.h)
     const char* trace = GfxGetEnv("SSX3_GFX_TRACE");
     mTraceFrame = -1;
     if (trace) {
@@ -235,6 +236,7 @@ cPCGraphicsMan::cPCGraphicsMan()
     mTexReplacedBytes = 0.0;
     memset(mTexLodK, 0, sizeof mTexLodK);
     mCharStamp = 0;
+    mRecordOwner = 0;
     mFrameDir = GfxGetEnv("SSX3_FRAME_DIR");
     const char* every = GfxGetEnv("SSX3_FRAME_EVERY");
     mFrameEvery = 0;
@@ -1010,6 +1012,7 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
         return 0;
     r->mKind = kGfxRecordMesh;
     r->mView = view;
+    r->mOwner = mRecordOwner;
     r->mSource = mesh->mSource;
     r->mId = mesh->mId;
     for (int i = 0; i < 4; i++) {
@@ -1065,6 +1068,7 @@ void cPCGraphicsMan::addModelBox(const tInstanceRecord* instance, const t4Matrix
         return;
     r->mKind = kGfxRecordModel;
     r->mSource = instance;
+    r->mOwner = instance;
     r->mId = instance->m_RID;
     for (int i = 0; i < 4; i++) {
         const t4Vector& v = bmat.row[i];
@@ -1108,6 +1112,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
         return;
     }
     quadTest(instance);
+    mRecordOwner = instance;            // round F1: the mesh records' owner (framepace.cpp matches them by it)
     updateMatrices();
     t4Vector lo, hi;
     lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;
@@ -1494,6 +1499,7 @@ int cPCGraphicsMan::addCharRecord(const sGfxCharMesh* mesh, int chunk, int envPa
         return 0;
     r->mKind = kGfxRecordMesh;
     r->mView = view;
+    r->mOwner = mRecordOwner;
     r->mSource = mesh->mHeader;
     r->mId = (unsigned int)chunk;
     for (int i = 0; i < 4; i++)
@@ -1608,6 +1614,7 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
     mFrameHas3D = 1;
     if (cRenderToggles_m_DisablePlayerStrips != 0 || !header || !data || !GfxCharsEnabled())
         return;
+    mRecordOwner = data;                // round F1: the character records' owner (one rider's model data)
     sDrawState* ds = m_pCurrentDrawState;
     ds[1] = ds[0];
     m_pCurrentDrawState = ++ds;

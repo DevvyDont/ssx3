@@ -315,6 +315,7 @@ protected:
     int mTexReplaced;                           ///< of those, made from the texture pack (texpack.h)
     double mTexReplacedBytes;                   ///< and the replacement files' bytes
     unsigned int mCharStamp;        ///< DrawCharModel calls: draw-state word 3 (the PS2's lighting packet address)
+    const void* mRecordOwner;       ///< round F1: the instance (RenderModel) or character data (DrawCharModel) drawing
 };
 
 #endif /* HOST_GFX_PCGRAPHICSMAN_H */

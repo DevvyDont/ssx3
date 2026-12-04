@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "modelcache.h"
+#include "framepace.h"
 
 #ifndef SKIP_ASM
 #define SKIP_ASM 1
@@ -333,6 +334,8 @@ cPCModelCache::cPCModelCache()
     memset(mColours, 0, sizeof mColours);
     mRetiredModels = 0;
     mRetiredColours = 0;
+    mOldModels[0] = mOldModels[1] = 0;
+    mOldColours[0] = mOldColours[1] = 0;
     memset(&mStats, 0, sizeof mStats);
 }
 
@@ -613,6 +616,16 @@ const sGfxInstanceColours* cPCModelCache::Colours(const tInstanceRecord* instanc
 
 void cPCModelCache::EndFrame()
 {
+    if (GfxPaceKeep()) {                // round F1: the two ticks the paced pictures show may still use them
+        sModelEntry* m = mOldModels[1];
+        mOldModels[1] = mOldModels[0];
+        mOldModels[0] = mRetiredModels;
+        mRetiredModels = m;
+        sColourEntry* c = mOldColours[1];
+        mOldColours[1] = mOldColours[0];
+        mOldColours[0] = mRetiredColours;
+        mRetiredColours = c;
+    }
     while (sModelEntry* e = mRetiredModels) {
         mRetiredModels = e->mNext;
         free(e);

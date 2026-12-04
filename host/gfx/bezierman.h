@@ -83,6 +83,7 @@ private:
 
     sEntry** mBuckets;              ///< kBuckets chains (host heap: the object itself is in the game's arena)
     sEntry* mRetiredList;           ///< chained through mNext
+    sEntry* mRetiredOld[2];         ///< round F1 (GfxPaceKeep): the last two frames' retired grids, freed after them
     sCacheStats mCache;
     float mWeldDistance;            ///< SSX3_GFX_WELD, cm (0: off)
     int* mWeldBuckets;              ///< kWeldBuckets heads of sPoint chains, -1 empty (host heap)
