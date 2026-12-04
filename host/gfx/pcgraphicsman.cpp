@@ -259,6 +259,8 @@ cPCGraphicsMan::cPCGraphicsMan()
     if (mFrameEvery < 1)
         mFrameEvery = 1;
     GfxSetPatchHook(PatchHook, this);
+    GfxSetPatchDrawHook(PatchDrawHook, this);
+    mNumSparkle8x8 = mNumSparkleMixed = 0;
     memset(mFxViews, 0, sizeof mFxViews);
     mFxNumViews = 0;
     const char* fxLog = GfxGetEnv("SSX3_FX_LOG");
@@ -283,6 +285,7 @@ cPCGraphicsMan::cPCGraphicsMan()
 cPCGraphicsMan::~cPCGraphicsMan()
 {
     GfxSetPatchHook(0, 0);
+    GfxSetPatchDrawHook(0, 0);
     GfxSetZSampleHook(0, 0);
     GfxSetFogHooks(0, 0, 0);
     delete[] mShadowVerts;
@@ -1880,7 +1883,7 @@ void cPCGraphicsMan::PatchHook(void* ctx, const tPatchRecord* patch, const unsig
  * for a uniform patch, chain 2 for a mixed one; the base image and light page as the textures; the state DrawPatches
  * pushes over the game's (layer 2, opaque, ZTST GEQUAL, AREF 0x14, the lightmap blend 8, CLAMP_2 both) with the base
  * CLAMP from flags 0x180000 (emitUniformPatch). ZMSK stays the game's (TERRAIN.md §10): the record's mZWrite. A
- * dropped patch (@p list -1) is counted.
+ * dropped patch (@p list -1) is counted. Round G1: the 8 x 8 and mixed ones are kept for the snow sparkles.
  */
 void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list)
 {
@@ -1891,6 +1894,7 @@ void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* 
     }
     mStats.mPatches[list]++;
     mStats.mPatchCrossing += clip != 0;
+    sparkleQueue(patch, edgeLods, list);
     unsigned int words[5];
     sortWords(list == 3 ? 2u : 1u, words);
     // Render_B370 (cPS2BezierMan::DrawPatches) on the pushed state, then emitUniformPatch's clamp bits

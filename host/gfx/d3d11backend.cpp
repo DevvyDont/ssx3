@@ -211,6 +211,8 @@ static const char kShaderSource[] =
     "    float3 rgb = c.rgb / 255.0;\n"
     "    int k = (int)gBlend.x;\n"
     "    float a = min(c.a / 128.0, 1.0);\n"
+    "    if (k >= 6)  // round G1: Cd x (1 + C), blended as C x Cd + Cd\n"
+    "        return float4(float3(1.0, 1.0, 1.0) * (k == 6 ? a : gBlend.z), c.a / 128.0);\n"
     "    float f = k == 1 ? a : k == 2 ? 1.0 - a : k == 3 ? gBlend.z : k == 4 ? 1.0 - gBlend.z : 1.0;\n"
     "    if (k != 0 && f > 0.0)\n"
     "        rgb = saturate(rgb - gBlend.y * (0.499 / 255.0) / f);\n"
@@ -1699,8 +1701,21 @@ void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
  * The D3D11 blend state of the GS ALPHA equation Cv = ((A - B) * C >> 7) + D (A, B, D: Cs, Cd, 0; C: As, Ad, FIX),
  * written as Cs * fs (op) Cd * fd: each colour's coefficient is a sum of +-C and 1 terms, which D3D11 has as ZERO,
  * ONE, C, INV_C, or -C through (REV_)SUBTRACT. A coefficient of 1 + C has no D3D11 factor: drawn with 1 (reported
- * once). Alpha is not blended: the frame takes the source alpha. Cached by equation and write mask.
+ * once), except Cd x (1 + C) with no Cs term (CdPlusC, round G1: the snow sparkles' Cd x As + Cd), drawn as
+ * C' x Cd + Cd with the shader writing C into the colour (SourceTerm kinds 6 / 7). Alpha is not blended: the frame
+ * takes the source alpha. Cached by equation and write mask.
  */
+/**
+ * Round G1: 1 when @p st blends Cd x (1 + C) + 0 (A = D = Cd, B = 0) with C = As or FIX: the GS modes 10 / 21 (Cd x As
+ * + Cd: the snow sparkles brighten the frame by their alpha). D3D11 has no 1 + C factor, so blendState draws it as
+ * Cs x DEST_COLOR + Cd with the shader's colour C (SourceTerm kind 6: As, 7: FIX). Ad cannot be read: drawn as Cd.
+ */
+static int CdPlusC(const sGfxRenderState& st)
+{
+    return st.mBlend && st.mBlendA == kGfxBlendCd && st.mBlendD == kGfxBlendCd && st.mBlendB == kGfxBlendZero &&
+           (st.mBlendC == kGfxBlendAs || st.mBlendC == kGfxBlendFix);
+}
+
 ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsigned int writeMask)
 {
     unsigned int a = st.mBlendA > 2 ? 2 : st.mBlendA, b = st.mBlendB > 2 ? 2 : st.mBlendB;
@@ -1722,6 +1737,7 @@ ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsign
         static const D3D11_BLEND kInvC[3] = {D3D11_BLEND_INV_SRC_ALPHA, D3D11_BLEND_INV_DEST_ALPHA,
                                              D3D11_BLEND_INV_BLEND_FACTOR};
         // coefficient of Cs (k = 0) and Cd (k = 1): one * 1 + sign * C
+        int cdPlus = CdPlusC(st);
         int one[2], sign[2];
         D3D11_BLEND f[2];
         for (unsigned int k = 0; k < 2; k++) {
@@ -1733,7 +1749,7 @@ ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsign
                 f[k] = one[k] ? D3D11_BLEND_ONE : kC[c];        // 1 + C: no factor (approximated)
             else
                 f[k] = one[k] ? kInvC[c] : kC[c];               // -C: through the blend op below
-            if (sign[k] > 0 && one[k] && !mWarnedBlend[a * 27 + b * 9 + c * 3 + d]) {
+            if (sign[k] > 0 && one[k] && !cdPlus && !mWarnedBlend[a * 27 + b * 9 + c * 3 + d]) {
                 mWarnedBlend[a * 27 + b * 9 + c * 3 + d] = 1;
                 HostLog("gfx", "D3D11: blend A%u B%u C%u D%u has a 1 + C factor: drawn with 1", a, b, c, d);
             }
@@ -1745,6 +1761,8 @@ ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsign
             rt.BlendOp = D3D11_BLEND_OP_REV_SUBTRACT;           // Cd * fd - Cs * C
         else if (sign[1] < 0 && !one[1])
             rt.BlendOp = D3D11_BLEND_OP_SUBTRACT;               // Cs * fs - Cd * C
+        if (cdPlus)
+            rt.SrcBlend = D3D11_BLEND_DEST_COLOR, rt.DestBlend = D3D11_BLEND_ONE;   // C' x Cd + Cd
     }
     ID3D11BlendState* state = 0;
     HRESULT hr = mDevice->CreateBlendState(&bd, &state);
@@ -1764,10 +1782,11 @@ ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsign
 /**
  * How the shader moves Cs so that the final pass's rounding gives the GS's truncation (Cv = ((A - B) * C >> 7) + D):
  * the Cs term of blendState's equation, its factor in @p kind (1 As, 2 1 - As, 3 FIX, 4 1 - FIX, 5 one; 0 none, or
- * Ad, which the shader cannot read) and +1 / -1 in @p sign when the term is added / subtracted. Cs - sign * 0.499 /
- * (255 * factor) lowers the blended result by 0.499 / 255 (while Cs stays in 0 .. 1): round(x - 0.499) is floor(x)
- * unless x's fraction is above 0.999. The frame keeps 16 bits, so a later blend reads the unrounded value (the GS
- * reads the byte): off by less than one byte, either way.
+ * Ad, which the shader cannot read; round G1: 6 / 7, CdPlusC, the shader writes As / FIX as the colour) and +1 /
+ * -1 in @p sign when the term is added / subtracted. Cs - sign * 0.499 / (255 * factor) lowers the blended result by
+ * 0.499 / 255 (while Cs stays in 0 .. 1): round(x - 0.499) is floor(x) unless x's fraction is above 0.999. The frame
+ * keeps 16 bits, so a later blend reads the unrounded value (the GS reads the byte): off by less than one byte,
+ * either way.
  */
 static void SourceTerm(const sGfxRenderState& st, int* kind, int* sign)
 {
@@ -1777,7 +1796,9 @@ static void SourceTerm(const sGfxRenderState& st, int* kind, int* sign)
     unsigned int c = st.mBlendC > 2 ? 2 : st.mBlendC, d = st.mBlendD > 2 ? 2 : st.mBlendD;
     int one = d == kGfxBlendCs, coef = (a == kGfxBlendCs) - (b == kGfxBlendCs);
     *sign = 1;
-    if (!st.mBlend)
+    if (CdPlusC(st))
+        *kind = st.mBlendC == kGfxBlendAs ? 6 : 7;  // round G1: the colour is C (blendState: C x Cd + Cd)
+    else if (!st.mBlend)
         *kind = 0;
     else if (coef == 0 || (coef > 0 && one))
         *kind = one ? 5 : 0;                        // 1 (or 1 + C, drawn with 1)

@@ -293,6 +293,17 @@ protected:
     void addModelBox(const tInstanceRecord* instance, const t4Matrix& bmat, float opacity, int clip, int flags);
     void sortWords(unsigned int program, unsigned int* words);
     void patchAdded(const tPatchRecord* patch, const unsigned char* edgeLods, int clip, int list);
+
+    // round G1: the snow sparkles (sparkles.cpp)
+    enum { kMaxSparkle8x8 = 50, kMaxSparkleMixed = 75 };    ///< the PS2's 8 x 8 and mixed list sizes
+    const tPatchRecord* mSparkle8x8[kMaxSparkle8x8];        ///< the queued 8 x 8 patches, in AddPatch order
+    const tPatchRecord* mSparkleMixed[kMaxSparkleMixed];    ///< the queued mixed patches with an 8 x 8 edge
+    int mNumSparkle8x8, mNumSparkleMixed;
+    static void PatchDrawHook(void* ctx);
+    void sparkleQueue(const tPatchRecord* patch, const unsigned char* edgeLods, int list);
+    void snowSparkles();
+    int sparklePatch(const tPatchRecord* patch, const t4Matrix& sparkle, const t4Matrix& screen, sGfxVertex* out,
+                     int room);
     void endFrameStats();
     void writeFrameFile() const;
 

@@ -22,6 +22,15 @@ void GfxSetPatchHook(tGfxPatchHook hook, void* ctx)
     sPatchHookCtx = ctx;
 }
 
+static tGfxPatchDrawHook sPatchDrawHook;
+static void* sPatchDrawHookCtx;
+
+void GfxSetPatchDrawHook(tGfxPatchDrawHook hook, void* ctx)
+{
+    sPatchDrawHook = hook;
+    sPatchDrawHookCtx = ctx;
+}
+
 cNullBezierMan::cNullBezierMan()
     : mNearLOD(3000.0f), mFarLOD(15000.0f), mLmapStart(0), mWireMode(1), mLightMaps(1), mShadows(1)
 {
@@ -120,9 +129,12 @@ void cNullBezierMan::ClearPatches()
     mNumQueued[0] = mNumQueued[1] = mNumQueued[2] = mNumQueued[3] = 0;
 }
 
+/** DrawPatches: the patches were reported at AddPatch; the DrawPatches hook (round G1) adds the snow sparkles. */
 void cNullBezierMan::DrawPatches()
 {
     GFX_SLOT("cBezierMan::DrawPatches", " ");
+    if (sPatchDrawHook)
+        sPatchDrawHook(sPatchDrawHookCtx);
 }
 
 extern int cRenderToggles_m_DisablePatches;

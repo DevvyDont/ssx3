@@ -55,6 +55,15 @@ typedef void (*tGfxPatchHook)(void* ctx, const tPatchRecord* patch, const unsign
 void GfxSetPatchHook(tGfxPatchHook hook, void* ctx);
 
 /**
+ * Round G1: where cNullBezierMan::DrawPatches reports that the queued patches are drawn. The PS2's DrawPatches ends
+ * with cPS2BezierMan::drawSnowSparkles over its 8 x 8 and mixed lists; the PC renderer's hook does that pass.
+ */
+typedef void (*tGfxPatchDrawHook)(void* ctx);
+
+/** Round G1: sets the DrawPatches hook (0: none) and its context. */
+void GfxSetPatchDrawHook(tGfxPatchDrawHook hook, void* ctx);
+
+/**
  * cNullBezierMan: the terrain patch manager with no patch cache. The LOD distances, the light-map start and the
  * render switches are kept (the world code sets and reads them). AddPatch queues as cPS2BezierMan::AddPatch does
  * (uniform 4 x 4 / 6 x 6 / 8 x 8 lists of 900 / 220 / 50, a mixed list of 75, until ClearPatches) and reports each
