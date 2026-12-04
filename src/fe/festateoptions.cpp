@@ -8,6 +8,7 @@
 #include "input/padcache.h"
 #include "input/ps2pad.h"
 #include "fe/fepopupconfirm.h"
+#include "pc_hook.h"
 #include "ui/uitext.h"
 #include "fe/fepopupvideocalibration.h"
 #include "ui/uilistbox.h"
@@ -562,6 +563,7 @@ void cFEStateOptionsGame::onCreateScreen()
                 label->setUnicodeStringByID(GetHashValue32(cFEStateOptionsGame_helpTextIdTable[2]));
         }
     }
+    PC_HOOK(options_game_screen, this);     // PC: entry "7" becomes the performance overlay's toggle (pc/options.cpp)
 }
 #endif
 
@@ -806,6 +808,8 @@ void cFEStateOptionsGame::onWidgetEvent(cUIThing* widget, unsigned int event)
         break;
     }
     case cUIState::kONNEXT:
+        if (PC_HOOK_HANDLED(options_game_select, this, widget))
+            break;                          // PC: entry "7" toggles the performance overlay (pc/options.cpp)
         if (Is_189980(widget->mHashName, str_6)) {
 #if RETAIL_VTABLES
             char* popup = (char*)operator new(84, str_cFEPopupScreenPos, 0x100, 0);
