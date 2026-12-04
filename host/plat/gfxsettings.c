@@ -2,6 +2,8 @@
 // the PS2 build.
 #include "gfxsettings.h"
 
+#include "../gfx/dlssbridge.h"
+
 #include "hostlog.h"
 #include "settings.h"
 #include "window.h"
@@ -37,7 +39,17 @@ static const sFixed kRenderResolution[] = {{"50", "50%"}, {"67", "67%"}, {"75", 
                                            {"200", "200%"}};
 static const sFixed kMsaa[] = {{"1", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}};
 static const sFixed kAntialiasing[] = {{"off", "Off"},         {"fxaa", "FXAA"},       {"msaa2", "MSAA 2x"},
-                                       {"msaa4", "MSAA 4x"},   {"msaa8", "MSAA 8x"},   {"taa", "TAA"}};
+                                       {"msaa4", "MSAA 4x"},   {"msaa8", "MSAA 8x"},   {"taa", "TAA"},
+                                       {"dlaa", "DLAA"}};
+// round D2 (notes/port/AA.md): upscaling, its quality (DLSS's modes and ratios), sharpening (RCAS), DLSS's preset
+static const sFixed kUpscaling[] = {{"off", "Off"}, {"taa", "TAA"}, {"dlss", "DLSS"}, {"fsr1", "FSR 1"}};
+static const sFixed kUpscalingQuality[] = {{"auto", "Auto"},           {"quality", "Quality"},
+                                           {"balanced", "Balanced"},   {"performance", "Performance"},
+                                           {"ultra", "Ultra Performance"}};
+static const sFixed kSharpening[] = {{"auto", "Auto"}, {"off", "Off"}, {"low", "Low"}, {"medium", "Medium"},
+                                     {"high", "High"}};
+static const sFixed kDlssPreset[] = {{"default", "Recommended"}, {"j", "Preset J"}, {"k", "Preset K"},
+                                     {"l", "Preset L"}, {"m", "Preset M"}};
 static const sFixed kAnisotropy[] = {{"bilinear", "Bilinear"}, {"trilinear", "Trilinear"}, {"2", "Aniso 2x"},
                                      {"4", "Aniso 4x"}, {"8", "Aniso 8x"}, {"16", "Aniso 16x"}};
 static const sFixed kShadow[] = {{"1", "Low (PS2)"}, {"2", "Medium"}, {"3", "High"}, {"4", "Ultra"}};
@@ -62,7 +74,20 @@ static const sFixedRow kFixedRows[] = {
     FIXED("background_fps", kBackground), FIXED("ui", kUi),               FIXED("ui_width", kUiWidth),
     FIXED("ui_images", kUiImages),      FIXED("perf_overlay", kOffOn),    FIXED("intro_movies", kOnOff),
     FIXED("cutscene_letterbox", kCutsceneLetterbox), FIXED("antialiasing", kAntialiasing),
+    FIXED("upscaling", kUpscaling),     FIXED("upscaling_quality", kUpscalingQuality),
+    FIXED("sharpening", kSharpening),   FIXED("dlss_preset", kDlssPreset),
 };
+
+/** Round D2: the new rows' values when settings.ini has none (every older file). */
+static const char* const kDefaults[][2] = {{"upscaling", "off"}, {"upscaling_quality", "auto"},
+                                           {"sharpening", "auto"}, {"dlss_preset", "default"}};
+
+/** Round D2: @p value of row @p row needs DLSS (the helper: host/gfx/dlssbridge). */
+static int NeedsDlss(const char* row, const char* value)
+{
+    return (!strcmp(row, "upscaling") && !strcmp(value, "dlss"))
+           || (!strcmp(row, "antialiasing") && !strcmp(value, "dlaa"));
+}
 enum { kNumFixedRows = sizeof kFixedRows / sizeof kFixedRows[0] };
 
 /** The performance overlay's items as rows perf_<item> (On / Off each: perf_overlay_items). */
@@ -380,6 +405,9 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
             v = "2.4";
     } else if (FixedRow(row)) {
         v = Get(row);
+        for (int i = 0; !v[0] && i < (int)(sizeof kDefaults / sizeof kDefaults[0]); i++)
+            if (!strcmp(row, kDefaults[i][0]))
+                v = kDefaults[i][1];        // round D2
     } else {
         return buf;
     }
@@ -394,8 +422,17 @@ int PlatGfxChoices(const char* row, sPlatChoice* out, int max)
     if (!row || max <= 0)
         return 0;
     if (fixed) {
-        for (int i = 0; i < fixed->count; i++)
-            Add(out, max, &n, fixed->choices[i].value, fixed->choices[i].label);
+        char cur[kPlatChoiceValueMax];
+        PlatGfxValue(row, cur, sizeof cur);
+        for (int i = 0; i < fixed->count; i++) {
+            // round D2: DLSS / DLAA only when the helper says DLSS is available (or is still starting); the current
+            // value stays listed, marked
+            int dlss = NeedsDlss(row, fixed->choices[i].value) ? GfxDlssStatus(0, 0) : 1;
+            if (dlss)
+                Add(out, max, &n, fixed->choices[i].value, fixed->choices[i].label);
+            else if (!strcmp(cur, fixed->choices[i].value))
+                Add(out, max, &n, cur, !strcmp(cur, "dlss") ? "DLSS (unavailable)" : "DLAA (unavailable)");
+        }
         if (!strcmp(row, "menu_fps")) {             // the label says the rate it stands for now
             float hz = 0.0f;
             sPlatDisplayMode d;
@@ -475,7 +512,34 @@ int PlatGfxRowActive(const char* row)
         return strcmp(WindowMode(), "borderless") != 0;
     if (!strcmp(row, "aspect_scaling"))
         return strcmp(Get("aspect"), "auto") != 0 && Get("aspect")[0];
+    if (!strcmp(row, "render_resolution") || !strcmp(row, "antialiasing") || !strcmp(row, "upscaling_quality")
+        || !strcmp(row, "sharpening") || !strcmp(row, "dlss_preset")) {   // round D2: what upscaling takes over
+        char up[16], aa[16];
+        PlatGfxValue("upscaling", up, sizeof up);
+        PlatGfxValue("antialiasing", aa, sizeof aa);
+        int upscaling = strcmp(up, "off") != 0, dlaa = !upscaling && !strcmp(aa, "dlaa");
+        if (!strcmp(row, "render_resolution"))
+            return !upscaling && !dlaa;
+        if (!strcmp(row, "antialiasing"))
+            return !upscaling || !strcmp(up, "fsr1");
+        if (!strcmp(row, "upscaling_quality"))
+            return upscaling;
+        if (!strcmp(row, "sharpening"))
+            return upscaling || dlaa || !strcmp(aa, "taa");
+        return !strcmp(up, "dlss") || dlaa;
+    }
     return 1;
+}
+
+const char* PlatGfxRowNote(const char* row)
+{
+    static char note[96];
+    char why[80];
+    note[0] = 0;
+    if (row && (!strcmp(row, "upscaling") || !strcmp(row, "antialiasing") || !strcmp(row, "dlss_preset"))
+        && GfxDlssStatus(why, sizeof why) == 0)
+        snprintf(note, sizeof note, "DLSS: %s.", why);
+    return note;
 }
 
 /** Sets @p key: applied, and written unless a display change is being tried (then held for the confirm). */

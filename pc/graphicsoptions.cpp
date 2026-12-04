@@ -57,9 +57,15 @@ const sRow kDisplayRows[] = {
     {"brightness", "Brightness", "The picture's brightness. 50 is the PS2's."},
 };
 
-const sRow kQualityRows[] = {
+const sRow kQualityRows[] = {   // round D2: upscaling, its quality, sharpening, the DLSS preset (notes/port/AA.md)
+    {"upscaling", "Upscaling", "The 3D at a lower resolution, rebuilt at the window's. DLSS needs an NVIDIA RTX GPU."},
+    {"upscaling_quality", "Upscaling quality",
+     "Quality 67%, Balanced 58%, Performance 50%, Ultra Performance 33% of the window. Auto: by the window's size."},
     {"render_resolution", "Render resolution", "The 3D view's resolution, in percent of the window. TAA upscales it."},
-    {"antialiasing", "Anti-aliasing", "Smoother edges. FXAA and TAA cost the least; MSAA is the sharpest."},
+    {"antialiasing", "Anti-aliasing",
+     "Smoother edges. FXAA and TAA cost the least; MSAA is the sharpest; DLAA is NVIDIA's AI anti-aliasing."},
+    {"sharpening", "Sharpening", "AMD FidelityFX RCAS after TAA, DLAA or upscaling. Auto: with FSR 1 only."},
+    {"dlss_preset", "DLSS preset", "NVIDIA DLSS's model. Recommended: NVIDIA's choice for each mode."},
     {"anisotropy", "Texture filtering", "Sharper textures at a distance."},
     {"shadow_scale", "Shadow quality", "The shadows' detail. Low is the PS2's."},
     {"texture_pack", "HD texture pack", "The HD texture pack. Applies at the next load."},
@@ -248,7 +254,8 @@ void cPCStateGraphicsOptions::rowHelp(int tab, int row, char* buf, int size)
     const char* label = current >= 0 && current < n ? choices[current].label : "";
     size_t len = strlen(label), k = sizeof kCustom - 1;
     bool custom = len > k && !strcmp(label + len - k, kCustom);
-    snprintf(buf, size, "%s%s", r.help, custom ? " A value set in settings.ini." : "");
+    const char* note = PlatGfxRowNote(r.key);       // round D2: why DLSS / DLAA is not offered
+    snprintf(buf, size, "%s%s%s%s", r.help, custom ? " A value set in settings.ini." : "", note[0] ? " " : "", note);
 }
 
 void cPCStateGraphicsOptions::commit()

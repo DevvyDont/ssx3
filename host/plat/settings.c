@@ -67,8 +67,15 @@ static const sSettingDef kDefs[] = {
     {"display", "perf_overlay_items", "fps,frametime,cpu,tick,gpu,latency",
      "the overlay's boxes, any of (drawn in this order): fps, frametime, cpu, tick (shown when fps is not native), "
      "gpu, latency, tickrate, ping (online)"},
-    {"quality", "antialiasing", "", "off, fxaa, msaa2, msaa4, msaa8 or taa (temporal; with render_resolution under "
-                                    "100 it upscales); empty: msaa says"},
+    {"quality", "antialiasing", "", "off, fxaa, msaa2, msaa4, msaa8, taa (temporal; with render_resolution under "
+                                    "100 it upscales) or dlaa (NVIDIA RTX); empty: msaa says"},
+    {"quality", "upscaling", "off", "round D2: off, taa, dlss (NVIDIA RTX) or fsr1 (AMD FSR 1): the 3D at "
+                                    "upscaling_quality's size, rebuilt at the window's (render_resolution unused)"},
+    {"quality", "upscaling_quality", "auto", "auto (by the window's size), quality (67%), balanced (58%), "
+                                             "performance (50%) or ultra (33%)"},
+    {"quality", "sharpening", "auto", "RCAS after taa, dlaa or upscaling: off, low, medium, high; auto: high with "
+                                      "fsr1, else off"},
+    {"quality", "dlss_preset", "default", "DLSS's model: default (NVIDIA's choice per mode), j, k, l or m"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8 (when antialiasing is "
                              "empty)"},
     {"quality", "anisotropy", "16", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "

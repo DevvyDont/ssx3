@@ -71,6 +71,11 @@ int PlatGfxSet(const char* row, const char* value);
  */
 int PlatGfxRowActive(const char* row);
 
+/**
+ * Round D2: a note the menu adds to row @p row's help line: why DLSS / DLAA is not offered ("DLSS: needs an NVIDIA
+ * RTX GPU.") on the upscaling, antialiasing and dlss_preset rows. @return the note, or "" (a static buffer)
+ */
+const char* PlatGfxRowNote(const char* row);
 /** 1 for the display rows (window_mode, resolution, refresh, monitor): the menu asks "Keep these settings?". */
 int PlatGfxIsDisplayRow(const char* row);
 

@@ -24,8 +24,10 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include <string.h>
 
 #include "console.h"
+#include "dlssbridge.h"
 #include "framedump.h"
 #include "framepace.h"
+#include "fsr1.h"
 #include "perfoverlay.h"
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
@@ -448,6 +450,7 @@ static const char kPostSource[] =
     "Texture2D<float2> gMotionTex : register(t7);   // TAA: the final vectors (MotionPs)\n"
     "Texture2D<float> gReactive : register(t8);     // TAA: the reactive mask\n"
     "Texture2D gHistory : register(t9);             // TAA: the previous output (the output's size)\n"
+    "Texture2D gUpscaled : register(t3);            // round D2: DLSS's picture (the output's size)\n"
     "SamplerState gSampler : register(s0);\n"
     "struct sPresentOut { float4 mPos : SV_Position; float2 mUv : TEXCOORD0; };\n"
     "\n"
@@ -672,6 +675,18 @@ static const char kPostSource[] =
     "float DepthUpPs(sPresentOut i) : SV_Depth\n"
     "{\n"
     "    return gDepth.Load(int3(min(i.mUv * gTaaB.zw, gTaaB.zw - 1.0), 0)).r;\n"
+    "}\n"
+    "\n"
+    "// round D2: the depth for DLSS (R32F, the render size)\n"
+    "float DepthCopyPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    return gDepth.Load(int3(i.mPos.xy, 0)).r;\n"
+    "}\n"
+    "\n"
+    "// round D2: DLSS's picture with the frame's alpha (bilinear): the 2D after the resolve blends with it\n"
+    "float4 DlssOutPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    return float4(gUpscaled.Load(int3(i.mPos.xy, 0)).rgb, gTexture.SampleLevel(gSampler, i.mUv, 0).a);\n"
     "}\n";
 
 /** Releases a COM pointer and clears it. */
@@ -980,7 +995,7 @@ private:
     void postDraw(ID3D11PixelShader* ps, ID3D11RenderTargetView* target, ID3D11DepthStencilView* depth, int width,
                   int height, ID3D11RenderTargetView* target2 = 0);
     void resolvePost(const sGfxDrawList& list);
-    void resolveTaa();
+    void resolveTaa(ID3D11RenderTargetView* dest);
     int mAa;                                    ///< this frame's kAa* (the setting's, unless its targets failed)
     int mAaSetting;                             ///< the antialiasing setting's kAa* (msaa when it is empty)
     int mSplit;                                 ///< 1 after the resolve: the frame's members are the output set
@@ -1080,6 +1095,29 @@ private:
     ID3D11ShaderResourceView* mHistSrv[2];
     int mHistW, mHistH, mHistCur, mHistValid;
     float mTaaWeight;                           ///< the current picture's weight (SSX3_TAA_ALPHA; 0.1)
+    // ---- round D2 (notes/port/AA.md): DLSS / DLAA (through ssx3_dlss.exe), FSR 1, sharpening ----
+    enum { kUpOff = 0, kUpTaa = 1, kUpDlss = 2, kUpFsr1 = 3 };
+    int resolveDlss(ID3D11RenderTargetView* dest);
+    int fsrResources();
+    void fsrPass(ID3D11PixelShader* ps, ID3D11ShaderResourceView* in, int inW, int inH, ID3D11RenderTargetView* out,
+                 int outW, int outH);
+    int mUpscale;                               ///< the upscaling setting's kUp*
+    float mUpRatio;                             ///< upscaling / DLAA: the render size over the output's; 0: none
+    int mDlssQuality;                           ///< NVSDK_NGX_PerfQuality_Value (DLAA 5; -1 auto)
+    int mDlssQualityNow;                        ///< ... this frame's (auto resolved by the output's size)
+    int mDlssPreset;                            ///< NVSDK_NGX_DLSS_Hint_Render_Preset (0: the SDK's default)
+    int mDlssWant;                              ///< DLSS or DLAA chosen (TAA resolves until the helper is ready)
+    int mDlssNow;                               ///< this picture is resolved by DLSS
+    int mFxaaOff;                               ///< FSR 1 with anti-aliasing off: EASU reads the frame itself
+    float mSharpen;                             ///< RCAS's stops after the resolve, or -1 (none)
+    float mJitterSign;                          ///< SSX3_DLSS_JITTER=-1: the jitter's sign for DLSS (test switch)
+    cDlssBridge* mDlss;
+    ID3D11PixelShader* mDepthCopyPs;
+    ID3D11PixelShader* mDlssOutPs;
+    int mFsrReady;                              ///< 0: not tried, 1: EASU / RCAS made, -1: they failed (or no FSR 1)
+    ID3D11PixelShader* mEasuPs;
+    ID3D11PixelShader* mRcasPs;
+    ID3D11Buffer* mFsrConstants;                ///< cFsr (b9)
 };
 
 cGfxD3D11Backend::cGfxD3D11Backend()
@@ -1267,6 +1305,18 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mHistW = mHistH = mHistCur = mHistValid = 0;
     const char* ta = getenv("SSX3_TAA_ALPHA");
     mTaaWeight = ta && atof(ta) > 0.0 && atof(ta) <= 1.0 ? (float)atof(ta) : 0.1f;
+    mUpscale = kUpOff;
+    mUpRatio = 0.0f;
+    mDlssQuality = mDlssQualityNow = 5;
+    mDlssPreset = mDlssWant = mDlssNow = mFxaaOff = 0;
+    mSharpen = -1.0f;
+    const char* js = getenv("SSX3_DLSS_JITTER");
+    mJitterSign = js && !strcmp(js, "-1") ? -1.0f : 1.0f;
+    mDlss = 0;
+    mDepthCopyPs = mDlssOutPs = 0;
+    mFsrReady = 0;
+    mEasuPs = mRcasPs = 0;
+    mFsrConstants = 0;
     const char* tr = getenv("SSX3_TAA_REACTIVE");
     mReactiveWeight = tr && atof(tr) >= 0.0 ? (float)atof(tr) : 1.0f;
     const char* stats = getenv("SSX3_GFX_STATS");
@@ -1349,6 +1399,12 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
     Release(mCopyUpPs);
     Release(mDepthUpPs);
     Release(mTaaConstants);
+    delete mDlss;                               // round D2: ends the helper
+    Release(mDepthCopyPs);
+    Release(mDlssOutPs);
+    Release(mEasuPs);
+    Release(mRcasPs);
+    Release(mFsrConstants);
     releaseMotion();
     historyTargets(0, 0);
     Release(mTaaPs);
@@ -1408,7 +1464,10 @@ int cGfxD3D11Backend::Init()
         return 0;
     }
     readSettings();
-    return createDevice() && createShaders() && createStates() && createTargets() && createPassResources();
+    if (!createDevice())
+        return 0;
+    mDlss = new cDlssBridge(mDevice, mContext);     // round D2: the helper starts when DLSS is chosen or asked about
+    return createShaders() && createStates() && createTargets() && createPassResources();
 }
 
 /** A hardware device (feature level 10.0 or better: shader model 4), else WARP; SSX3_D3D11_WARP=1 forces WARP. */
@@ -1902,6 +1961,23 @@ void cGfxD3D11Backend::readSettings()
         mWantSamples = 1;
     else if (!strncmp(aa, "msaa", 4) && atoi(aa + 4) >= 2)
         mWantSamples = atoi(aa + 4) >= 8 ? 8 : (atoi(aa + 4) >= 4 ? 4 : 2);
+    // round D2: upscaling (off, taa, dlss, fsr1) and DLAA take the anti-aliasing over; FSR 1 keeps off / FXAA
+    const char* up = PlatSetting("upscaling");
+    mUpscale = !strcmp(up, "taa") ? kUpTaa : !strcmp(up, "dlss") ? kUpDlss : !strcmp(up, "fsr1") ? kUpFsr1 : kUpOff;
+    mDlssWant = mUpscale == kUpDlss || (mUpscale == kUpOff && !strcmp(aa, "dlaa"));
+    mFxaaOff = mUpscale == kUpFsr1 && !strcmp(aa, "off");
+    if (mUpscale != kUpOff || mDlssWant)
+        mWantSamples = 1, mAaSetting = mUpscale == kUpFsr1 ? kAaFxaa : kAaTaa;
+    const char* q = PlatSetting("upscaling_quality");   // auto (empty), quality, balanced, performance, ultra
+    mDlssQuality = !strcmp(q, "quality") ? 2 : !strcmp(q, "balanced") ? 1 : !strcmp(q, "performance") ? 0
+                 : !strcmp(q, "ultra") ? 3 : -1;     // NVSDK_NGX_PerfQuality_Value; -1 auto (layout: the size's)
+    if (mUpscale == kUpOff)
+        mDlssQuality = 5;                               // DLAA
+    const char* preset = PlatSetting("dlss_preset");    // default (empty), j, k, l, m
+    mDlssPreset = preset[0] >= 'j' && preset[0] <= 'm' && !preset[1] ? 10 + preset[0] - 'j' : 0;
+    const char* sharp = PlatSetting("sharpening");      // auto (empty), off, low, medium, high: RCAS's stops
+    mSharpen = !strcmp(sharp, "low") ? 1.0f : !strcmp(sharp, "medium") ? 0.5f : !strcmp(sharp, "high") ? 0.2f
+             : !strcmp(sharp, "off") || mUpscale != kUpFsr1 ? -1.0f : 0.2f;     // auto: AMD's 0.2 with FSR 1
     const char* filter = PlatSetting("anisotropy");
     mFilter = strcmp(filter, "bilinear") != 0;                  // trilinear, or the mips of anisotropic filtering
     mAniso = !strcmp(filter, "bilinear") || !strcmp(filter, "trilinear") ? 1 : PlatSettingInt("anisotropy", 16);
@@ -1944,6 +2020,8 @@ void cGfxD3D11Backend::applySettings()
     if (aa != mAaSetting)
         HostLog("gfx", "D3D11: anti-aliasing %s", mAaSetting == kAaFxaa ? "FXAA" : mAaSetting == kAaTaa ? "TAA"
                                                                                                     : "MSAA / off");
+    if (mDlssWant && mDlss)
+        mDlss->Want();                              // round D2: the helper starts now (TAA until it is ready)
 }
 
 /**
@@ -1971,7 +2049,16 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
     int fw = pic[2], fh = pic[3];
     mAa = mAaSetting;                               // round A1: FXAA / TAA draw the 2D at the picture's size
     int ow = fw < 16 ? 16 : (fw > 16384 ? 16384 : fw), oh = fh < 16 ? 16 : (fh > 16384 ? 16384 : fh);
-    if (mRenderPercent != 100) {                    // round O2: render_resolution
+    mUpRatio = 0.0f;                                // round D2: upscaling / DLAA set the render size
+    if (mUpscale != kUpOff || mDlssWant) {
+        int quality = mDlssQuality;
+        if (quality < 0)                            // auto: NVIDIA's table by the output's size
+            quality = ow * oh <= 2560 * 1440 ? 2 : ow * oh <= 3840 * 2160 ? 0 : 3;
+        mDlssQualityNow = quality;
+        mUpRatio = quality == 2 ? 1.0f / 1.5f : quality == 1 ? 0.58f : quality == 0 ? 0.5f
+                 : quality == 3 ? 1.0f / 3.0f : 1.0f;
+        fw = (int)((float)ow * mUpRatio + 0.5f), fh = (int)((float)oh * mUpRatio + 0.5f);
+    } else if (mRenderPercent != 100) {             // round O2: render_resolution
         fw = (int)((float)fw * mRenderPercent / 100.0f + 0.5f);
         fh = (int)((float)fh * mRenderPercent / 100.0f + 0.5f);
     }
@@ -2000,6 +2087,11 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
         mAa = kAaFxaa;
     if (mAa != kAaTaa)
         mHavePrev = mHistValid = 0;                 // TAA starts afresh when it is chosen again
+    if (mDlss)
+        mDlss->Poll();                              // round D2: DLSS when the helper has the feature, else TAA
+    mDlssNow = 0;
+    if (mAa == kAaTaa && mDlssWant && mDlss && mFrameW <= ow && mFrameH <= oh)
+        mDlssNow = mDlss->Prepare(mFrameW, mFrameH, ow, oh, mDlssQualityNow, mDlssPreset);
     if (mAa != kAaClassic)
         fw = mOut.mW, fh = mOut.mH;                 // the spaces at the output's size; the 3D's scaled below
     else if (mOut.mFrame)
@@ -2040,7 +2132,11 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
         mScene.mNx *= sx, mScene.mNy *= sy, mScene.mX *= sx, mScene.mY *= sy;
     }
     if (mAa == kAaTaa) {                            // the jitter: Halton (2, 3), 8 phases (16 when upscaling)
-        unsigned int phases = mFrameW < mOut.mW ? 16u : 8u, n = mTaaPicture++ % phases + 1, k;
+        unsigned int phases = mFrameW < mOut.mW ? 16u : 8u, n, k;
+        float scale = mOut.mW / (float)mFrameW;
+        if (mDlssWant)                              // round D2: DLSS's guide: 8 x the scale squared
+            phases = (unsigned int)(8.0f * scale * scale + 0.999f);
+        n = mTaaPicture++ % phases + 1;
         float x = 0.0f, y = 0.0f, f;
         for (k = n, f = 0.5f; k; k /= 2, f *= 0.5f)
             x += f * (float)(k % 2);
@@ -2049,6 +2145,8 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
         mScene.mJx = mJitterOff ? 0.0f : x - 0.5f;
         mScene.mJy = mJitterOff ? 0.0f : y - 0.5f;
         mScene.mLodBias = log2f(mFrameW / (float)mOut.mW);  // the textures' detail of the output's size
+        if (mDlssWant && mFrameW < mOut.mW)
+            mScene.mLodBias -= 1.0f;                // round D2: DLSS's guide: one level sharper when upscaling
     }
 }
 
@@ -3728,9 +3826,9 @@ int cGfxD3D11Backend::postResources()
     if (mPostReady)
         return mPostReady > 0;
     mPostReady = -1;
-    static const char* const kNames[3] = {"FxaaPs", "CopyUpPs", "DepthUpPs"};
-    ID3D11PixelShader** out[3] = {&mFxaaPs, &mCopyUpPs, &mDepthUpPs};
-    for (int k = 0; k < 3; k++) {
+    static const char* const kNames[5] = {"FxaaPs", "CopyUpPs", "DepthUpPs", "DepthCopyPs", "DlssOutPs"};
+    ID3D11PixelShader** out[5] = {&mFxaaPs, &mCopyUpPs, &mDepthUpPs, &mDepthCopyPs, &mDlssOutPs};
+    for (int k = 0; k < 5; k++) {
         ID3DBlob* code = 0;
         if (!compileShader(kNames[k], "ps_4_0", &code, 0, 0, kPostSource))
             return 0;
@@ -4198,17 +4296,33 @@ void cGfxD3D11Backend::resolvePost(const sGfxDrawList& list)
     ID3D11SamplerState* sampler = mSamplers[7];         // clamp, bilinear
     mContext->PSSetSamplers(0, 1, &sampler);
     int same = mFrameW == mOut.mW && mFrameH == mOut.mH;
+    // round D2: sharpening (RCAS) after TAA / DLSS / DLAA / FSR 1: the resolve writes the output's copy first
+    int sharpen = mSharpen >= 0.0f && (mAa == kAaTaa || mUpscale == kUpFsr1) && fsrResources();
+    ID3D11RenderTargetView* dest = sharpen ? mOut.mFrameCopyView : mOut.mFrameView;
     mContext->PSSetShaderResources(0, 1, &mFrameTexture);
     if (mAa == kAaTaa) {
-        resolveTaa();
+        resolveTaa(dest);
         same = 1;                                       // the output is written
+    } else if (mUpscale == kUpFsr1 && !same && fsrResources()) {    // round D2: FXAA (or not), then FSR 1's EASU
+        ID3D11ShaderResourceView* src = mFrameTexture;
+        if (!mFxaaOff) {
+            postDraw(mFxaaPs, mFrameCopyView, 0, mFrameW, mFrameH);
+            src = mFrameCopyTexture;
+        }
+        mContext->OMSetRenderTargets(0, 0, 0);
+        fsrPass(mEasuPs, src, mFrameW, mFrameH, dest, mOut.mW, mOut.mH);
+        same = 1;
     } else {
-        postDraw(mFxaaPs, same ? mOut.mFrameView : mFrameCopyView, 0, mFrameW, mFrameH);
+        postDraw(mFxaaPs, same ? dest : mFrameCopyView, 0, mFrameW, mFrameH);
     }
     if (!same) {
         mContext->OMSetRenderTargets(0, 0, 0);
         mContext->PSSetShaderResources(0, 1, &mFrameCopyTexture);
-        postDraw(mCopyUpPs, mOut.mFrameView, 0, mOut.mW, mOut.mH);
+        postDraw(mCopyUpPs, dest, 0, mOut.mW, mOut.mH);
+    }
+    if (sharpen) {
+        mContext->OMSetRenderTargets(0, 0, 0);
+        fsrPass(mRcasPs, mOut.mFrameCopyTexture, mOut.mW, mOut.mH, mOut.mFrameView, mOut.mW, mOut.mH);
     }
     mContext->OMSetRenderTargets(0, 0, 0);
     mContext->PSSetShaderResources(0, 1, none);
@@ -4264,7 +4378,7 @@ int cGfxD3D11Backend::historyTargets(int width, int height)
  * temporal inputs, then the output picture: the debug view (SSX3_AA_DEBUG), else TaaPs (the output, and the next
  * history from the previous one).
  */
-void cGfxD3D11Backend::resolveTaa()
+void cGfxD3D11Backend::resolveTaa(ID3D11RenderTargetView* dest)
 {
     mContext->PSSetShaderResources(2, 1, &mDepthTexture);
     mContext->PSSetShaderResources(6, 1, &mMotionSrv[0]);
@@ -4275,12 +4389,17 @@ void cGfxD3D11Backend::resolveTaa()
     t.mRenderW = mFrameW, t.mRenderH = mFrameH, t.mOutW = mOut.mW, t.mOutH = mOut.mH;
     t.mJitterX = mScene.mJx, t.mJitterY = mScene.mJy;
     t.mMotionScaleX = (float)mFrameW, t.mMotionScaleY = (float)mFrameH;
+    if (mDlssNow && !mAaDebug && resolveDlss(dest)) {     // round D2: DLSS / DLAA; TAA starts afresh after it
+        mHistValid = 0;
+        mMrt = 0;
+        return;
+    }
     ID3D11ShaderResourceView* in[4] = {mMotionSrv[0], mMotionSrv[1], mMotionSrv[2], mHistSrv[mHistCur]};
     mContext->PSSetShaderResources(6, 4, in);
     if (mAaDebug) {
-        postDraw(mDebugPs, mOut.mFrameView, 0, mOut.mW, mOut.mH);
+        postDraw(mDebugPs, dest, 0, mOut.mW, mOut.mH);
     } else {                                            // the output and the next history in one pass
-        postDraw(mTaaPs, mOut.mFrameView, 0, mOut.mW, mOut.mH, mHistView[mHistCur ^ 1]);
+        postDraw(mTaaPs, dest, 0, mOut.mW, mOut.mH, mHistView[mHistCur ^ 1]);
         mHistCur ^= 1;
         mHistValid = 1;
     }
@@ -4288,6 +4407,86 @@ void cGfxD3D11Backend::resolveTaa()
     mContext->OMSetRenderTargets(0, 0, 0);
     mContext->PSSetShaderResources(6, 4, none4);
     mMrt = 0;
+}
+
+/**
+ * Round D2: DLSS / DLAA at the resolve (resolveTaa made the temporal inputs; the frame is bound at t0): the depth into
+ * the helper's R32F texture, the inputs to the helper (cDlssBridge::Evaluate), then its picture with the frame's
+ * alpha into @p dest. @return 1, or 0 when the helper failed (DLSS is unavailable from now on: TAA resolves)
+ */
+int cGfxD3D11Backend::resolveDlss(ID3D11RenderTargetView* dest)
+{
+    postDraw(mDepthCopyPs, mDlss->DepthTarget(), 0, mFrameW, mFrameH);
+    mContext->OMSetRenderTargets(0, 0, 0);
+    const sTemporalInputs& t = mTemporal;
+    // DLSS's vectors point from now to before, in render pixels: ours (UV now - before) x -size; the jitter as given
+    ID3D11ShaderResourceView* picture = mDlss->Evaluate(mFrame, mMotionTex[1], mMotionTex[2], mJitterSign * t.mJitterX,
+                                                        mJitterSign * t.mJitterY, -t.mMotionScaleX,
+                                                        -t.mMotionScaleY, t.mReset);
+    if (!picture)
+        return 0;
+    mContext->PSSetShaderResources(3, 1, &picture);
+    postDraw(mDlssOutPs, dest, 0, mOut.mW, mOut.mH);
+    ID3D11ShaderResourceView* none = 0;
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(3, 1, &none);
+    return 1;
+}
+
+/** Round D2: FSR 1's EASU and RCAS (fsr1.cpp) and cFsr, made on first use. @return 1, or 0 (not in this build) */
+int cGfxD3D11Backend::fsrResources()
+{
+    if (mFsrReady)
+        return mFsrReady > 0;
+    mFsrReady = -1;
+    const char* source = GfxFsr1Source();
+    if (!source) {
+        HostLog("gfx", "D3D11: FSR 1 is not in this build (tools/port/fetch_deps.sh): bilinear, no sharpening");
+        return 0;
+    }
+    static const char* const kNames[2] = {"EasuPs", "RcasPs"};
+    ID3D11PixelShader** out[2] = {&mEasuPs, &mRcasPs};
+    for (int k = 0; k < 2; k++) {
+        ID3DBlob* code = 0;
+        if (!compileShader(kNames[k], "ps_5_0", &code, 0, 0, source))
+            return 0;
+        HRESULT hr = mDevice->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), 0, out[k]);
+        Release(code);
+        if (FAILED(hr))
+            return fail("an FSR 1 shader", hr);
+    }
+    D3D11_BUFFER_DESC bd;
+    memset(&bd, 0, sizeof bd);
+    bd.ByteWidth = 80;
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    HRESULT hr = mDevice->CreateBuffer(&bd, 0, &mFsrConstants);
+    if (FAILED(hr))
+        return fail("the FSR 1 constants", hr);
+    mFsrReady = 1;
+    return 1;
+}
+
+/** Round D2: @p ps (EASU or RCAS) from @p in (@p inW x @p inH) into @p out (@p outW x @p outH), cFsr filled. */
+void cGfxD3D11Backend::fsrPass(ID3D11PixelShader* ps, ID3D11ShaderResourceView* in, int inW, int inH,
+                               ID3D11RenderTargetView* out, int outW, int outH)
+{
+    unsigned k[20];
+    GfxFsr1Constants(k, (float)inW, (float)inH, (float)outW, (float)outH, mSharpen, inW, inH);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mFsrConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+        return;
+    memcpy(m.pData, k, sizeof k);
+    mContext->Unmap(mFsrConstants, 0);
+    ID3D11SamplerState* sampler = mSamplers[7];         // clamp, bilinear
+    mContext->PSSetSamplers(0, 1, &sampler);
+    mContext->PSSetConstantBuffers(9, 1, &mFsrConstants);
+    mContext->PSSetShaderResources(0, 1, &in);
+    postDraw(ps, out, 0, outW, outH);
+    ID3D11ShaderResourceView* none = 0;
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(0, 1, &none);
 }
 
 cGfxBackend* GfxCreateD3D11Backend()
