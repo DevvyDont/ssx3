@@ -7,6 +7,8 @@
 // - the attributes: the lodge's cBEEconInterface::buyAttribute writes the profile's statDB (the save) and the stat
 //   interface's working table follows; a race reads the working table on every use (cBEStatInterface::getSpeedAttrib
 //   and the other get*Attrib), so a change shows in the FE and takes effect in a running race at once.
+// - "warp": the game's own teleport, cRider::transport (the Transport menu's rider move), so the motion state, camera,
+//   replay and FX resets are the game's; for reproductions (round C1: the spectral backtrack crash).
 // - "spectral": the in-race cheat code (cCheatFX, a part of every cRiderHandler). The rider's controls send each boost,
 //   jump and handplant press to cCheatFX::setCheatInput; cCheatFX::updateState counts boosts between jumps against
 //   cCheatFX_m_cheatStateEnterCounts (9 steps); once on, cCheatFX::update holds the rider at uber level eUS_UltraUber
@@ -377,6 +379,37 @@ void CmdSpectral(int argc, char** argv)
                      gSpectral.numInputs * 2);
 }
 
+/**
+ * `warp X Y Z`: moves player 1's race rider to (X, Y, Z) with cRider::transport, keeping its heading and speed.
+ * transport heads the rider along the matrix's row 0 (mMatrix's row 1 is the front) and adds its per-rider offset
+ * (200 units ahead for rider 0). With no arguments it prints the position.
+ * The world streams around the new position as it does after a Transport: a warp into a section that is not loaded
+ * falls through until the game's out-of-bounds reset (round C1, notes/port/MODES.md).
+ */
+void CmdWarp(int argc, char** argv)
+{
+    cRider* rider = PlayerRider();
+    float x, y, z;
+    if (!rider) {
+        PlatConsolePrint("warp: no race rider (in a race or free ride only)");
+        return;
+    }
+    if (argc != 4 || sscanf(argv[1], "%f", &x) != 1 || sscanf(argv[2], "%f", &y) != 1
+        || sscanf(argv[3], "%f", &z) != 1) {
+        const t4Vector& p = rider->mPosition;
+        PlatConsolePrint("warp X Y Z: the rider is at %.0f %.0f %.0f", p.x, p.y, p.z);
+        return;
+    }
+    t4Matrix to = rider->mMatrix;
+    to.row[0] = rider->mMatrix.row[1];      // the front: transport's new heading
+    to.row[3].x = x;
+    to.row[3].y = y;
+    to.row[3].z = z;
+    to.row[3].w = 1.0f;
+    rider->transport(&to);
+    PlatConsolePrint("warp: %.0f %.0f %.0f", x, y, z);
+}
+
 } // namespace
 
 const sPlatConsoleCommand kPlatGameCommands[] = {
@@ -384,6 +417,7 @@ const sPlatConsoleCommand kPlatGameCommands[] = {
     {"stats", "[level]", "player 1's character's attributes; with 1-11, sets all seven to it", CmdStats},
     {"maxstats", "[all]", "every attribute 11.0 for player 1's character ('all': every character)", CmdMaxStats},
     {"spectral", "[on|off]", "the cheat code's ultra uber (glowing rider, unlimited boost), in a race", CmdSpectral},
+    {"warp", "X Y Z", "moves player 1's rider to a position (the game's teleport); no arguments: where it is", CmdWarp},
 };
 const int kPlatNumGameCommands = sizeof kPlatGameCommands / sizeof kPlatGameCommands[0];
 
