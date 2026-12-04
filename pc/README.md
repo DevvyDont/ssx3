@@ -49,5 +49,6 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
 - `override_check`: the overrides' originals are unchanged, and the hook registry agrees with include/pc_hook.h,
   pc/hooks.cpp and the `PC_HOOK` uses in src/.
 - `classic_check`: classic determinism. A scripted race on the Linux host, with the clock fixed, must log the same
-  rider positions at every tick as the reference.
+  rider positions at every tick as the reference. It runs in lockstep time (`SSX3_LOCKSTEP`, host/plat/eekernel.c),
+  so the race is the same under any CPU load.
 - The PS2 checks (objdiff, elf_check): a hook placed in src/ changes no object.

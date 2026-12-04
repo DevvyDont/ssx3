@@ -7,7 +7,8 @@
 // own thread code (cPS2ExecutionMan's timer and loader threads, CDVD_readerThread, RealCore THREAD_ / MUTEX_ /
 // SYNCTASK_, ...) runs unchanged.
 //
-// Interrupts are virtual: the vblank (INTC 2 and 3) at 59.94 Hz from the host clock, the timer compare matches
+// Interrupts are virtual: the vblank (INTC 2 and 3) at 59.94 Hz from the host clock (or, with SSX3_LOCKSTEP, from a
+// virtual clock that only the EE threads' own progress advances: round D1, below), the timer compare matches
 // (INTC 9-12, eedevices.c), the kernel alarms (SetAlarm, in H-sync ticks), and device completions (DMAC handlers per
 // channel, CD reads). They are delivered only at scheduling points: on entry to every kernel call, and while every
 // thread waits (the idle loop sleeps until the next one is due). Handlers run on the calling thread's host stack with
@@ -35,6 +36,10 @@
 #include <stdio.h>
 #include <stdlib.h>      // getenv, atoi (SSX3_SPEED)
 #include <time.h>
+#ifndef _WIN32
+#include <execinfo.h>    // backtrace (the lockstep watchdog's report)
+#include <ucontext.h>
+#endif
 #ifdef _WIN32
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,6 +97,7 @@ typedef struct EeThread {
     uint64_t seq;              // order within a priority: smaller runs first
     int killed;                // terminated while blocked: its host thread leaves at once
     int hasHost;               // a host thread exists for the current start
+    pthread_t host;            // that host thread (the lockstep watchdog signals it)
     pthread_cond_t cv;
 } EeThread;
 
@@ -135,6 +141,57 @@ static __thread int tSelf;                 // this host thread's EE thread id
 static unsigned int gClockSpeed;            // SSX3_SPEED, read on the first clock reading (0 = not read yet)
 static uint64_t gClockEpoch;                // the host time of that reading: the scaled clock starts there
 
+// ---- round D1: lockstep time (SSX3_LOCKSTEP; notes/port/HOST_BUILD.md, "The classic gate") --------------------------
+
+#define LOCKSTEP_START_NS 1000000000ull     // the virtual clock's first reading (a fixed value: the cycle counter too)
+#define LOCKSTEP_CALL_NS 1000ull            // what a kernel entry costs in virtual time
+#define LOCKSTEP_READ_NS 250ull             // what a clock reading costs (the cycle counter, a timer or GS register)
+#define LOCKSTEP_WATCHDOG_S 60              // host seconds without virtual time before the watchdog stops the run
+
+static int gLockstep = -1;                  // SSX3_LOCKSTEP: 1 on, 0 off, -1 not read yet
+static uint64_t gVirtualNs;                 // the virtual EE clock (the baton holder alone moves it)
+static unsigned int gLsProgress;            // counts its moves (the watchdog reads it, atomically)
+static unsigned long long gLsCalls, gLsReads, gLsJumps;    // kernel entries, clock readings, idle jumps
+static uint64_t gLsHostStart;               // the host time lockstep started (the progress log's rate)
+static uint64_t HostNs(void);
+static void LockstepStartWatchdog(void);
+
+/**
+ * SSX3_LOCKSTEP=1 (round D1, a test option for scripted runs; off by default): the EE clock is virtual. It stands
+ * still while an EE thread runs, except for a fixed cost per kernel entry (LOCKSTEP_CALL_NS) and per clock reading
+ * (LOCKSTEP_READ_NS, so a thread that polls a timer or a kernel call still sees time pass), and it jumps to the next
+ * interrupt (vblank, timer match, alarm) when every EE thread waits, instead of sleeping. The vblanks, so the pad
+ * lines and the pad script's frames, then fall at the same points of the game's work on any host under any load, and
+ * the run goes as fast as the CPU allows. SSX3_SPEED is ignored. A watchdog stops the run with a report when the
+ * clock does not move for LOCKSTEP_WATCHDOG_S host seconds (a thread spinning on memory alone: interrupts never come).
+ */
+int HostLockstep(void)
+{
+    if (gLockstep < 0) {
+        const char* s = getenv("SSX3_LOCKSTEP");
+        gLockstep = s && *s && strcmp(s, "0") != 0;
+        if (gLockstep) {
+            gVirtualNs = LOCKSTEP_START_NS;
+            gLsHostStart = HostNs();
+            fprintf(stderr, "[clock] SSX3_LOCKSTEP: the EE clock is virtual: it moves with the EE threads' kernel "
+                    "calls and clock readings, and jumps to the next interrupt when they all wait (SSX3_SPEED "
+                    "ignored)\n");
+            LockstepStartWatchdog();
+        }
+    }
+    return gLockstep;
+}
+
+/** Lockstep: the baton holder (or main before the kernel starts) spends @p ns of virtual time, counted in @p what. */
+static void LockstepSpend(uint64_t ns, unsigned long long* what)
+{
+    if (tSelf != gRunning)
+        return;                         // not an EE thread with the baton: its order against the game's is not fixed
+    gVirtualNs += ns;
+    (*what)++;
+    __atomic_add_fetch(&gLsProgress, 1u, __ATOMIC_RELAXED);
+}
+
 /**
  * SSX3_SPEED=N runs the EE clock N times faster than real time (2..16; unset, 1 or anything else: real time). The
  * vblank, the alarms and the timers then come N times as often, so a frame-locked game runs N times faster while
@@ -145,7 +202,7 @@ unsigned int HostClockSpeed(void)
 {
     if (gClockSpeed == 0) {
         const char* s = getenv("SSX3_SPEED");
-        int n = s ? atoi(s) : 1;
+        int n = s && !HostLockstep() ? atoi(s) : 1;     // lockstep: the clock is not the host's (round D1)
         gClockSpeed = n >= 2 && n <= 16 ? (unsigned int)n : 1;
         if (gClockSpeed > 1)
             fprintf(stderr, "[clock] SSX3_SPEED: the EE clock runs %u times faster than real time\n", gClockSpeed);
@@ -161,7 +218,8 @@ static uint64_t HostNs(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
-unsigned long long HostEeNowNs(void)
+/** The scaled host clock (SSX3_SPEED times real time): the EE clock without lockstep. */
+static uint64_t ScaledNs(void)
 {
     uint64_t now = HostNs();
     if (gClockEpoch == 0) {
@@ -171,9 +229,19 @@ unsigned long long HostEeNowNs(void)
     return gClockEpoch + (now - gClockEpoch) * HostClockSpeed();
 }
 
+unsigned long long HostEeNowNs(void)
+{
+    if (HostLockstep()) {
+        LockstepSpend(LOCKSTEP_READ_NS, &gLsReads);
+        return gVirtualNs;
+    }
+    return ScaledNs();
+}
+
+/** The EE clock as the kernel reads it (in lockstep, reading it costs nothing). */
 static uint64_t NowNs(void)
 {
-    return HostEeNowNs();
+    return HostLockstep() ? gVirtualNs : ScaledNs();
 }
 
 unsigned long long HostMonotonicNs(void)
@@ -346,6 +414,7 @@ static EeThread* KLock(void)
         t->priority = t->initPriority = MAIN_THREAD_PRIORITY;
         t->seq = ++gSeq;
         t->hasHost = 1;
+        t->host = pthread_self();
         pthread_cond_init(&t->cv, NULL);
         tSelf = 1;
         gRunning = 1;
@@ -355,6 +424,8 @@ static EeThread* KLock(void)
     if (tSelf != gRunning)
         HostFatal("thread", "host thread of EE thread %d entered the kernel without the baton (%d has it)", tSelf,
                   gRunning);
+    if (gLockstep > 0)
+        LockstepSpend(LOCKSTEP_CALL_NS, &gLsCalls);
     return &gThreads[tSelf];
 }
 
@@ -465,6 +536,10 @@ static void Deliver(void)
             gNextVblank = now + VBLANK_NS;
         gVblankCount++;
         gLastVblankHostNs = HostNs();
+        if (gLockstep > 0 && gVblankCount % 600 == 0)    // round D1: progress (classic_check.sh's stall timeout)
+            HostLog("clock", "lockstep: vblank %llu after %.1f host s; %llu kernel entries, %llu clock readings, %llu "
+                    "idle jumps", (unsigned long long)gVblankCount, (double)(gLastVblankHostNs - gLsHostStart) / 1e9,
+                    gLsCalls, gLsReads, gLsJumps);
         if (gIntcMask & (1u << 2))
             CallHandlers(gIntc, 2);
         if (gIntcMask & (1u << 3))
@@ -644,6 +719,93 @@ static void OnDumpSignal(int sig)
     DumpThreads();
 }
 
+// ---- round D1: the lockstep watchdog -------------------------------------------------------------------------------
+
+static volatile int gLsReported;            // the stalled thread has reported where it is
+
+#ifndef _WIN32
+/** SIGURG on the baton holder's host thread, sent by the watchdog: reports where that thread runs. */
+static void OnStallSignal(int sig, siginfo_t* info, void* context)
+{
+    void* frames[12];
+    char line[320];
+    unsigned long pc = 0;
+    int n = backtrace(frames, 12), len, i;
+    (void)sig;
+    (void)info;
+#if defined(__i386__)
+    pc = (unsigned long)((ucontext_t*)context)->uc_mcontext.gregs[REG_EIP];
+#elif defined(__x86_64__)
+    pc = (unsigned long)((ucontext_t*)context)->uc_mcontext.gregs[REG_RIP];
+#else
+    (void)context;
+#endif
+    len = snprintf(line, sizeof line, "EE thread %d runs at pc 0x%lx; frames", tSelf, pc);
+    for (i = 2; i < n && len < (int)sizeof line - 12; i++)      // 0: this handler, 1: the signal return
+        if ((unsigned long)frames[i] != pc)
+            len += snprintf(line + len, sizeof line - len, " %p", frames[i]);
+    HostLog("lockstep", "%s (addr2line -f -e EXE resolves them)", line);
+    gLsReported = 1;
+}
+#endif
+
+/** The watchdog's verdict: the virtual clock stood still for @p seconds. Reports the running thread and stops. */
+static void LockstepStalled(int seconds)
+{
+    int id = gRunning, i;
+    HostLog("lockstep", "the virtual clock has not moved for %d host s (vblank %llu): EE thread %d runs without a "
+            "kernel call or a clock reading (a spin on memory that only an interrupt would end?)", seconds,
+            (unsigned long long)gVblankCount, id);
+#ifndef _WIN32
+    if (id > 0 && id < MAX_THREADS && gThreads[id].hasHost) {
+        pthread_kill(gThreads[id].host, SIGURG);
+        for (i = 0; i < 20 && !gLsReported; i++)
+            SleepNs(50000000ull);
+    }
+#else
+    (void)i;
+#endif
+    DumpThreads();
+    HostFatal("lockstep", "SSX3_LOCKSTEP: no virtual time for %d host s: stopped", seconds);
+}
+
+/** The watchdog thread: once a host second, whether the virtual clock moved (gLsProgress). */
+static void* LockstepWatchdog(void* arg)
+{
+    unsigned int last = ~0u, still = 0;
+    (void)arg;
+    for (;;) {
+        unsigned int now;
+        SleepNs(1000000000ull);
+        now = __atomic_load_n(&gLsProgress, __ATOMIC_RELAXED);
+        if (now != last) {
+            last = now;
+            still = 0;
+        } else if (++still >= LOCKSTEP_WATCHDOG_S) {
+            LockstepStalled((int)still);
+        }
+    }
+    return NULL;
+}
+
+/** Starts the lockstep watchdog (and, on Linux, the handler of its report signal). */
+static void LockstepStartWatchdog(void)
+{
+    pthread_t th;
+#ifndef _WIN32
+    struct sigaction sa;
+    void* warm[2];
+    backtrace(warm, 2);             // loads the unwinder now, not in the signal handler
+    memset(&sa, 0, sizeof sa);
+    sa.sa_sigaction = OnStallSignal;
+    sa.sa_flags = SA_SIGINFO;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGURG, &sa, NULL);
+#endif
+    if (pthread_create(&th, NULL, LockstepWatchdog, NULL) == 0)
+        pthread_detach(th);
+}
+
 #ifndef _WIN32
 __attribute__((constructor(102))) static void InstallDumpSignal(void)
 {
@@ -704,7 +866,11 @@ static void Reschedule(EeThread* self)
             mainWaitFrom = HostNs();
         if (!next) {
             uint64_t due = NextDue(), now = NowNs();
-            if (due > now) {
+            if (due > now && gLockstep > 0) {
+                gVirtualNs = due;            // round D1: every EE thread waits: time jumps to the next interrupt
+                gLsJumps++;
+                __atomic_add_fetch(&gLsProgress, 1u, __ATOMIC_RELAXED);
+            } else if (due > now) {
                 uint64_t wait = (due - now) / HostClockSpeed();     // EE ns -> host ns
                 struct timespec ts = { (time_t)(wait / 1000000000ull), (long)(wait % 1000000000ull) };
                 if (gPresenter && (self != &gThreads[1] || MainWaitsForTick()))
@@ -788,6 +954,7 @@ static void* HostThreadMain(void* p)
 
     pthread_mutex_lock(&gK);
     tSelf = id;
+    t->host = pthread_self();
     while (gRunning != id)
         pthread_cond_wait(&t->cv, &gK);
     pthread_mutex_unlock(&gK);

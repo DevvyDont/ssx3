@@ -28,6 +28,7 @@
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _FILE_OFFSET_BITS 64        // the disc image passes 2 GB (LoadReverbPresets reads it)
 #include "audioout.h"
+#include "eekernel.h"
 #include "hostlog.h"
 #include "iop.h"
 #include "iopcpu.h"
@@ -298,10 +299,15 @@ static void UseCachedCommandBuffer(void)
         SNDDRV_state.pcm[i] = Cached(SNDDRV_state.pcm[i]);
 }
 
-/** The host clock in ns (CLOCK_MONOTONIC, as plat/eekernel.c's). */
+/**
+ * The host clock in ns (CLOCK_MONOTONIC, as plat/eekernel.c's). With SSX3_LOCKSTEP (round D1), the EE clock instead:
+ * the buffer requests, and so the sound driver's runs, then come at fixed points of the game's work.
+ */
 static uint64_t NowNs(void)
 {
     struct timespec ts;
+    if (HostLockstep())
+        return HostEeNowNs();
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
@@ -315,7 +321,7 @@ static uint64_t NowNs(void)
 static void TickAlarm(int id, unsigned short ticks, void* arg)
 {
     uint64_t now = NowNs(), due;
-    int queued = AudioOutQueued(), frames = gOutFrames;
+    int queued = HostLockstep() ? -1 : AudioOutQueued(), frames = gOutFrames;   // lockstep: no device clock
     struct { int pad[3]; int value; int mode; } command;    // the SIF command packet SNDDRV_handleSifCommand reads
 
     (void)id;

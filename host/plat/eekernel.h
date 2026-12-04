@@ -20,10 +20,18 @@ unsigned long long HostVblankCount(void);
 
 /**
  * The EE clock in ns: the host's monotonic clock, run SSX3_SPEED times faster when that is set (a debug option for
- * soaks and sweeps; see HostClockSpeed). Every virtual time source (vblank, alarms, timers, the cycle counter) reads
- * it, so the game sees a consistent clock.
+ * soaks and sweeps; see HostClockSpeed), or the virtual clock with SSX3_LOCKSTEP (HostLockstep: each reading by an EE
+ * thread then costs a fixed bit of virtual time). Every virtual time source (vblank, alarms, timers, the cycle
+ * counter) reads it, so the game sees a consistent clock.
  */
 unsigned long long HostEeNowNs(void);
+
+/**
+ * Round D1: SSX3_LOCKSTEP=1, a test option for scripted runs (off by default): the EE clock is virtual, moved only by
+ * the EE threads' own progress (a fixed cost per kernel entry and per clock reading, and a jump to the next interrupt
+ * when they all wait), so a run is the same on any host under any load. @return 1 when it is on
+ */
+int HostLockstep(void);
 
 /** SSX3_SPEED: the EE clock's speed-up (1 = real time, the default; 2..16 run the game that many times faster). */
 unsigned int HostClockSpeed(void);
