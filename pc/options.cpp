@@ -5,8 +5,9 @@
 // Controller Settings, HUD Options, Save/Load, Enter Cheat, Credits, DONE) becomes Graphics Options, Game Options,
 // Sound Options, Controller Settings, Save/Load, Enter Cheat, Credits, DONE: entries "2".."4" take the names, help
 // lines and states of the old "1".."3", and entry "1" opens the PC's Graphics Options (pc/graphicsoptions.cpp), whose
-// Interface tab holds HUD Options' setting. Hooks: options_screen (onCreateScreen's end) and options_select
-// (onWidgetEvent's kONNEXT; it returns 1 for entry "1", so the PS2 code is skipped).
+// Interface tab holds HUD Options' setting. Round K2: entry "4" reads "Controls" and opens the PC's Controls page
+// (pc/controls.cpp), which holds Controller Settings' rows. Hooks: options_screen (onCreateScreen's end) and
+// options_select (onWidgetEvent's kONNEXT; it returns 1 for entries "1" and "4", so the PS2 code is skipped).
 //
 // Game Options (cFEStateOptionsGame, "19game_opt") has two entries that open PS2-only popups: "6" Screen Position
 // (the TV's overscan offsets) and "7" Video Calibration. On the PC, entry "7" is "Intro movies: On / Off" (setting
@@ -34,6 +35,7 @@
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 cUIState* PcNewGraphicsOptions(cUIEngine* engine);
+cUIState* PcNewControls(cUIEngine* engine);
 
 namespace {
 
@@ -125,18 +127,28 @@ extern "C" void PcHook_options_screen(struct cFEStateOptions* state)
         first->setAsciiString("Graphics Options");
     if (firstHelp && firstHelp->getType() == kUIText)
         firstHelp->setAsciiString("Modify Graphics options.");
+    cUIText* controls = FindText(Find(screen, "4"), 0);      // round K2: Controller Settings -> Controls
+    cUIText* controlsHelp = (cUIText*)Child(helpGroup, 3);
+    if (controls)
+        controls->setAsciiString("Controls");
+    if (controlsHelp && controlsHelp->getType() == kUIText)
+        controlsHelp->setAsciiString("Change controller and keyboard controls.");
     static int sLogged;
     if (!sLogged++)
         HostLog("pc", "options: the Options list's entry 1 is Graphics Options (%s)",
                 first ? "relabelled" : "not found");
 }
 
-/** The Options list's select (kONNEXT) on @p widget: entry "1" opens Graphics Options. @return 1 for "1" */
+/**
+ * The Options list's select (kONNEXT) on @p widget: entry "1" opens Graphics Options, "4" Controls (round K2).
+ * @return 1 for those
+ */
 extern "C" int PcHook_options_select(struct cFEStateOptions* state, struct cUIThing* widget)
 {
-    if (!widget || widget->mHashName != GetHashValue32("1"))
+    bool graphics = widget && widget->mHashName == GetHashValue32("1");
+    if (!graphics && (!widget || widget->mHashName != GetHashValue32("4")))
         return 0;
-    cUIState* next = PcNewGraphicsOptions(state->mpEngine);
+    cUIState* next = graphics ? PcNewGraphicsOptions(state->mpEngine) : PcNewControls(state->mpEngine);
     if (next)
         state->mpEngine->mStateStack.push(next);
     return 1;

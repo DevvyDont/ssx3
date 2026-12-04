@@ -1,0 +1,458 @@
+// pc/controls.cpp: the PC's Controls page (round K2; notes/port/INPUT.md "The Controls page", OPTIONS.md). Host build
+// only.
+//
+// The Options list's "Controls" (the PS2's Controller Settings, state 31, whose place it takes) opens this page, the
+// PC's tabbed page (pc/optionsmenu.h) with two tabs:
+//   - Controller: Button prompts (setting button_prompts), the PS2 screen's four rows (Vibration 1P / 2P: the player
+//     interface's iUseDualShock; Controller 1P / 2P: its cControlMap, Default = DATA/CONFIG/INPUT.MAP, Pro =
+//     INPUT2.MAP), a row per gamepad button with what it does in a race (the game's names, Controller Settings'; the
+//     labels follow player 1's layout), Restore defaults;
+//   - Keyboard: the same buttons, the left stick's, the d-pad's and the right stick's directions, Restore defaults.
+// A binding row's value is the bound key's or gamepad input's name (the pad's on the family of the prompts or of the
+// gamepad used last). Cross on it asks "Press a key" / "Press a button": the next press binds it (host/plat/input.h:
+// the capture holds every input back, so the press reaches no one); Esc, the row's own input or 5 s cancel; the
+// console's key is refused; an input bound to another row swaps with it. Every change is staged; square applies them
+// (settings.ini [keys] key_* / [pad] pad_*; the game's own rows as the PS2 screen set them, with its changed flag:
+// the Options list then asks to save the options). The bindings map physical inputs to the game's PS2 buttons, so the
+// game is unchanged; they are global (every gamepad, the keyboard).
+#define HOST 1
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "pc_hook.h"
+#include "optionsmenu.h"
+
+#include "be/be.h"
+#include "be/beinterface.h"
+#include "be/beintplayer.h"
+
+#include "../host/plat/eekernel.h"
+#include "../host/plat/input.h"
+#include "../host/plat/settings.h"
+
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+extern int cFEStateOptions_controllerChangedFlag;
+
+cUIState* PcNewControls(cUIEngine* engine);
+
+namespace {
+
+/** The front end's id of the PS2's Controller Settings state (cFECustom::getNextState), which this one replaces. */
+enum { kStateController = 31 };
+
+/** The seconds a capture waits for a press. */
+enum { kCaptureSeconds = 5 };
+
+/** The updates a test buzz lasts when vibration is switched on (the PS2 screen's: 60). */
+enum { kBuzzUpdates = 60 };
+
+/** What a row is. */
+enum eKind { kPromptsRow, kVibration, kPreset, kBind, kRestore };
+
+/**
+ * A row: its kind, its argument (the player for kVibration / kPreset, the PS2 value for kBind: input.h), its name
+ * (ASCII, or "@id" the game's text; on kBind the Default layout's), the Pro layout's name (0: the same) and the help.
+ */
+struct sRow {
+    int kind;
+    int arg;
+    const char* label;
+    const char* pro;
+    const char* help;
+};
+
+/** The buttons' rows, in both tabs: the game's names (Controller Settings' picture, CMNAMER.LOC). */
+#define BUTTON_ROWS                                                                                                   \
+    {kBind, 10, "Jump", 0, "PS2 Cross. In the menus: select."},                                                       \
+    {kBind, 11, "Boost/Tweak", 0, "PS2 Square. In the menus: apply changes here."},                                   \
+    {kBind, 9, "Hand plant", "No function", "PS2 Circle."},                                                           \
+    {kBind, 8, "No function", "Hand plant", "PS2 Triangle. In the menus: back."},                                     \
+    {kBind, 12, "Grab/Punch (left)", 0, "PS2 L1. In the menus: the previous tab."},                                   \
+    {kBind, 13, "Grab/Punch (right)", 0, "PS2 R1. In the menus: the next tab."},                                      \
+    {kBind, 14, "Grab board (left)", 0, "PS2 L2."},                                                                   \
+    {kBind, 15, "Grab board (right)", 0, "PS2 R2."},                                                                  \
+    {kBind, 1, "Pause", 0, "PS2 Start. In the menus: select."},                                                       \
+    {kBind, 0, "Reset", 0, "PS2 Select: back onto the course."},                                                      \
+    {kBind, 2, "Left stick button", 0, "PS2 L3."},                                                                    \
+    {kBind, 3, "Right stick button", 0, "PS2 R3."}
+
+const sRow kControllerRows[] = {
+    {kPromptsRow, 0, "Button prompts", 0, "The button pictures. Auto: the controller or keyboard used last."},
+    {kVibration, 0, "@024dbae0", 0, "Player 1's controller vibration."},
+    {kVibration, 1, "@024dbaf0", 0, "Player 2's controller vibration."},
+    {kPreset, 0, "@0b3cfb00", 0, "Player 1's button layout: Default, or Pro (hand plant on Triangle, the left "
+                                 "stick spins and flips)."},
+    {kPreset, 1, "@0b3cfb10", 0, "Player 2's button layout."},
+    BUTTON_ROWS,
+    {kRestore, 0, "Restore defaults", 0, "Default buttons, vibration on, the Default layouts, prompts Auto."},
+};
+
+const sRow kKeyboardRows[] = {
+    BUTTON_ROWS,
+    {kBind, 20, "Turn left", "Turn/spin left", "PS2 left stick left. In the menus: left."},
+    {kBind, 21, "Turn right", "Turn/spin right", "PS2 left stick right. In the menus: right."},
+    {kBind, 22, "Crouch", "Crouch/flip forward", "PS2 left stick up. In the menus: up."},
+    {kBind, 23, "Brake", "Brake/flip back", "PS2 left stick down. In the menus: down."},
+    {kBind, 5, "Turn/spin left", 0, "PS2 d-pad left."},
+    {kBind, 4, "Turn/spin right", 0, "PS2 d-pad right."},
+    {kBind, 6, "Crouch/flip forward", 0, "PS2 d-pad up."},
+    {kBind, 7, "Brake/flip back", 0, "PS2 d-pad down."},
+    {kBind, 16, "Board press left", 0, "PS2 right stick left."},
+    {kBind, 17, "Board press right", 0, "PS2 right stick right."},
+    {kBind, 18, "Board press up", 0, "PS2 right stick up."},
+    {kBind, 19, "Board press down", 0, "PS2 right stick down."},
+    {kRestore, 0, "Restore defaults", 0, "The default keys."},
+};
+
+#undef BUTTON_ROWS
+
+/** A tab: its rows, and the binding family of its kBind rows. */
+struct sTab {
+    const sRow* rows;
+    int count;
+    int family;
+};
+
+const sTab kTabs[] = {
+    {kControllerRows, (int)(sizeof kControllerRows / sizeof kControllerRows[0]), kPlatBindPad},
+    {kKeyboardRows, (int)(sizeof kKeyboardRows / sizeof kKeyboardRows[0]), kPlatBindKeys},
+};
+const char* const kTabNames[] = {"Controller", "Keyboard"};
+enum { kTabCount = sizeof kTabs / sizeof kTabs[0] };
+
+/** button_prompts' choices (SETTINGS.md), with the device whose names the Controller tab shows for each. */
+const struct {
+    const char* value;
+    const char* label;
+    int device;
+} kPrompts[] = {{"auto", "Auto", kPlatDeviceNone}, {"xbox", "Xbox", kPlatDeviceXbox},
+                {"ps4", "PS4", kPlatDevicePS4},    {"ps5", "PS5", kPlatDevicePS5},
+                {"switch", "Switch", kPlatDeviceSwitch}, {"keyboard", "Keyboard", kPlatDeviceNone},
+                {"ps2", "PS2", kPlatDevicePS3}};
+enum { kNumPrompts = sizeof kPrompts / sizeof kPrompts[0] };
+
+/** The player interface (back-end interface 1), whose rows the PS2 screen set. */
+cBENewPlayerInterface* Players()
+{
+    return (cBENewPlayerInterface*)cBE::getBE()->getInterface(kInt_Newplayer);
+}
+
+/** The PS2 values a family binds (the pad: not the d-pad or the sticks). */
+bool Binds(int family, int value)
+{
+    return PlatInputBindKey(family, value) != 0;
+}
+
+} // namespace
+
+/** The Controls page. Its id is Controller Settings' (31), so its way back is the Options list. */
+struct cPCStateControls : public cPCStateTabbedMenu {
+    explicit cPCStateControls(cUIEngine* engine)
+        : cPCStateTabbedMenu(engine, kStateController, "Controls", "controls", kTabNames, kTabCount), mNumStaged(0),
+          mCapturing(0), mCaptureRow(0), mCaptureStart(0)
+    {
+        mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
+        mBuzz[0] = mBuzz[1] = 0;
+    }
+
+    virtual void onUpdate();
+
+  protected:
+    virtual int rowCount(int tab) { return kTabs[tab].count; }
+    virtual const char* rowLabel(int tab, int row);
+    virtual int rowChoices(int tab, int row, sPlatChoice* out, int max, int* current);
+    virtual bool rowStaged(int tab, int row);
+    virtual void changeRow(int tab, int row, const sPlatChoice& to);
+    virtual bool rowSelectable(int tab, int row);
+    virtual void selectRow(int tab, int row);
+    virtual void rowHelp(int tab, int row, char* buf, int size);
+    virtual bool pending() { return mNumStaged > 0 || mVibration[0] >= 0 || mVibration[1] >= 0 || mPreset[0] >= 0
+                                    || mPreset[1] >= 0; }
+    virtual void commit();
+    virtual void discard();
+    virtual void submit() { Players()->submit(); }
+    virtual bool busy() { return mCapturing != 0; }
+
+  private:
+    enum { kMaxStaged = 48, kKeyMax = 24, kValueMax = 48 };
+    /** Setting @p key: its staged value, else the setting's. */
+    const char* get(const char* key);
+    /** Stages @p key = @p value (a value equal to the setting's drops the key's staged change). */
+    void stage(const char* key, const char* value);
+    /** Player @p p's vibration (1 on) and layout (0 Default, 1 Pro), staged or the game's. */
+    int vibration(int p) { return mVibration[p] >= 0 ? mVibration[p] : Players()->getUseDualShock(p) != 0; }
+    int preset(int p) { return mPreset[p] >= 0 ? mPreset[p] : Players()->getControllerMapping(p) != 0; }
+    /** The device whose names the Controller tab shows: the prompts' family, else the gamepad used last, else Xbox. */
+    int padDevice();
+    /** Binds row @p row of tab @p tab to @p binding (a capture's SDL name), swapping with a row that had it. */
+    void bind(int tab, int row, const char* binding);
+    /** Restore defaults on tab @p tab (staged). */
+    void restore(int tab);
+
+    struct {
+        char key[kKeyMax];
+        char value[kValueMax];
+    } mStaged[kMaxStaged];
+    int mNumStaged;
+    int mVibration[2];              ///< the staged vibration per player (1 / 0), -1: none
+    int mPreset[2];                 ///< the staged layout per player (0 / 1), -1: none
+    int mBuzz[2];                   ///< updates left of a player's test buzz
+    int mCapturing;                 ///< a capture runs for row mCaptureRow of the shown tab
+    int mCaptureRow;
+    unsigned long long mCaptureStart;   ///< HostMonotonicNs at its start
+};
+
+const char* cPCStateControls::get(const char* key)
+{
+    for (int i = 0; i < mNumStaged; i++)
+        if (!strcmp(mStaged[i].key, key))
+            return mStaged[i].value;
+    return PlatSetting(key);
+}
+
+void cPCStateControls::stage(const char* key, const char* value)
+{
+    int i = 0;
+    while (i < mNumStaged && strcmp(mStaged[i].key, key))
+        i++;
+    if (!strcasecmp(PlatSetting(key), value)) {
+        if (i < mNumStaged)
+            mStaged[i] = mStaged[--mNumStaged];
+        return;
+    }
+    if (i == mNumStaged && mNumStaged == kMaxStaged)
+        return;
+    if (i == mNumStaged)
+        mNumStaged++;
+    snprintf(mStaged[i].key, sizeof mStaged[i].key, "%s", key);
+    snprintf(mStaged[i].value, sizeof mStaged[i].value, "%s", value);
+}
+
+int cPCStateControls::padDevice()
+{
+    const char* v = get("button_prompts");
+    for (int i = 0; i < kNumPrompts; i++)
+        if (!strcmp(v, kPrompts[i].value) && kPrompts[i].device != kPlatDeviceNone)
+            return kPrompts[i].device;
+    int device = PlatInputPadDevice();
+    return device != kPlatDeviceNone ? device : kPlatDeviceXbox;
+}
+
+const char* cPCStateControls::rowLabel(int tab, int row)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    return r.pro && preset(0) ? r.pro : r.label;
+}
+
+int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, int* current)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    int n = 0;
+    *current = 0;
+    if (max < 7)
+        return 0;
+    switch (r.kind) {
+    case kPromptsRow: {
+        const char* v = get("button_prompts");
+        for (; n < kNumPrompts; n++) {
+            snprintf(out[n].value, sizeof out[n].value, "%s", kPrompts[n].value);
+            snprintf(out[n].label, sizeof out[n].label, "%s", kPrompts[n].label);
+            if (!strcmp(v, kPrompts[n].value))
+                *current = n;
+        }
+        return n;
+    }
+    case kVibration:
+    case kPreset: {
+        const char* const labels[2][2] = {{"On", "Off"}, {"@098d2854", "@0896beef"}};   // Default, Pro
+        const int values[2][2] = {{1, 0}, {0, 1}};
+        int k = r.kind == kPreset, now = k ? preset(r.arg) : vibration(r.arg);
+        for (; n < 2; n++) {
+            snprintf(out[n].value, sizeof out[n].value, "%d", values[k][n]);
+            snprintf(out[n].label, sizeof out[n].label, "%s", labels[k][n]);
+            if (values[k][n] == now)
+                *current = n;
+        }
+        return n;
+    }
+    case kBind: {
+        const char* key = PlatInputBindKey(kTabs[tab].family, r.arg);
+        snprintf(out[0].value, sizeof out[0].value, "%s", key ? get(key) : "");
+        if (mCapturing && row == mCaptureRow)
+            snprintf(out[0].label, sizeof out[0].label, "%s",
+                     kTabs[tab].family == kPlatBindKeys ? "Press a key" : "Press a button");
+        else
+            PlatInputBindName(kTabs[tab].family, out[0].value, padDevice(), out[0].label, sizeof out[0].label);
+        return 1;
+    }
+    default:
+        out[0].value[0] = out[0].label[0] = 0;
+        return 1;
+    }
+}
+
+bool cPCStateControls::rowStaged(int tab, int row)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    const char* key = r.kind == kPromptsRow ? "button_prompts" : r.kind == kBind ? PlatInputBindKey(kTabs[tab].family,
+                                                                                                   r.arg) : 0;
+    if (r.kind == kVibration || r.kind == kPreset)
+        return (r.kind == kVibration ? mVibration : mPreset)[r.arg] >= 0;
+    for (int i = 0; key && i < mNumStaged; i++)
+        if (!strcmp(mStaged[i].key, key))
+            return true;
+    return false;
+}
+
+void cPCStateControls::changeRow(int tab, int row, const sPlatChoice& to)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    int v = atoi(to.value);
+    if (r.kind == kPromptsRow)
+        stage("button_prompts", to.value);
+    else if (r.kind == kVibration)
+        mVibration[r.arg] = v == (Players()->getUseDualShock(r.arg) != 0) ? -1 : v;
+    else if (r.kind == kPreset)
+        mPreset[r.arg] = v == (Players()->getControllerMapping(r.arg) != 0) ? -1 : v;
+}
+
+bool cPCStateControls::rowSelectable(int tab, int row)
+{
+    int kind = kTabs[tab].rows[row].kind;
+    return kind == kBind || kind == kRestore;
+}
+
+void cPCStateControls::selectRow(int tab, int row)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    if (r.kind == kRestore) {
+        restore(tab);
+        return;
+    }
+    if (r.kind != kBind)
+        return;
+    mCapturing = 1;
+    mCaptureRow = row;
+    mCaptureStart = HostMonotonicNs();
+    PlatInputCaptureBegin(kTabs[tab].family);
+    log("rebinding %s", r.label);
+}
+
+void cPCStateControls::rowHelp(int tab, int row, char* buf, int size)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    if (mCapturing && row == mCaptureRow)
+        snprintf(buf, size, kTabs[tab].family == kPlatBindKeys
+                                ? "Press a key for %s. Esc cancels."
+                                : "Press a button for %s. Its own button, Esc or 5 seconds cancel.",
+                 rowLabel(tab, row));
+    else
+        snprintf(buf, size, "%s", r.help);
+}
+
+void cPCStateControls::bind(int tab, int row, const char* binding)
+{
+    int family = kTabs[tab].family, value = kTabs[tab].rows[row].arg;
+    const char* key = PlatInputBindKey(family, value);
+    char old[kValueMax];
+    if (!key)
+        return;
+    snprintf(old, sizeof old, "%s", get(key));
+    if (!strcasecmp(old, binding)) {
+        log("%s stays %s", key, old);
+        return;
+    }
+    for (int v = 0; v < kPlatInputValues; v++) {        // the row that had it gets this one's
+        const char* other = PlatInputBindKey(family, v);
+        if (v != value && other && Binds(family, v) && !strcasecmp(get(other), binding)) {
+            log("%s = %s (swapped)", other, old);
+            stage(other, old);
+        }
+    }
+    log("%s = %s (staged)", key, binding);
+    stage(key, binding);
+}
+
+void cPCStateControls::restore(int tab)
+{
+    int family = kTabs[tab].family;
+    for (int v = 0; v < kPlatInputValues; v++)
+        if (Binds(family, v))
+            stage(PlatInputBindKey(family, v), PlatInputBindDefault(family, v));
+    if (family == kPlatBindPad) {
+        stage("button_prompts", "auto");
+        for (int p = 0; p < 2; p++) {
+            mVibration[p] = Players()->getUseDualShock(p) ? -1 : 1;
+            mPreset[p] = Players()->getControllerMapping(p) ? 0 : -1;
+        }
+    }
+    log("defaults staged (%s)", kTabNames[tab]);
+}
+
+void cPCStateControls::commit()
+{
+    for (int i = 0; i < mNumStaged; i++)
+        PlatSettingSet(mStaged[i].key, mStaged[i].value);
+    mNumStaged = 0;
+    cBENewPlayerInterface* players = Players();
+    for (int p = 0; p < 2; p++) {
+        if (mVibration[p] >= 0) {               // as the PS2 screen: the flag, and a test buzz when switched on
+            players->setUseDualShock(p, mVibration[p]);
+            cFEStateOptions_controllerChangedFlag = 1;
+            if (mVibration[p]) {
+                PlatInputSetActuator(p, 0, 1.0f);
+                PlatInputSetActuator(p, 1, 1.0f);
+                mBuzz[p] = kBuzzUpdates;
+            }
+        }
+        if (mPreset[p] >= 0) {
+            players->setControllerMapping(p, mPreset[p]);
+            cFEStateOptions_controllerChangedFlag = 1;
+        }
+        mVibration[p] = mPreset[p] = -1;
+    }
+}
+
+void cPCStateControls::discard()
+{
+    if (mCapturing) {
+        PlatInputCaptureEnd();
+        mCapturing = 0;
+    }
+    mNumStaged = 0;
+    mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
+}
+
+/** The capture (a press binds, a cancel or the time-out does not), and the test buzzes' ends. */
+void cPCStateControls::onUpdate()
+{
+    cPCStateTabbedMenu::onUpdate();
+    for (int p = 0; p < 2; p++)
+        if (mBuzz[p] > 0 && !--mBuzz[p]) {
+            PlatInputSetActuator(p, 0, 0.0f);
+            PlatInputSetActuator(p, 1, 0.0f);
+        }
+    if (!mCapturing)
+        return;
+    char binding[kValueMax];
+    int got = PlatInputCapturePoll(binding, sizeof binding);
+    if (!got && HostMonotonicNs() - mCaptureStart > kCaptureSeconds * 1000000000ull)
+        got = -1;
+    if (!got)
+        return;
+    PlatInputCaptureEnd();
+    mCapturing = 0;
+    if (got > 0)
+        bind(tab(), mCaptureRow, binding);
+    else
+        log("rebinding cancelled");
+    refresh();
+}
+
+/** A new Controls state, for the Options list (pc/options.cpp). */
+cUIState* PcNewControls(cUIEngine* engine)
+{
+    return new ("cPCStateControls", 0, 0) cPCStateControls(engine);
+}

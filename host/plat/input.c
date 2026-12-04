@@ -10,6 +10,7 @@
 #include "eekernel.h"
 #include "hostlog.h"
 #include "perf.h"
+#include "settings.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -108,6 +109,9 @@ typedef struct {
     int from, to;
     sPadState state;
     int keyboard;                   ///< round K1: "kb:", keyboard input (else SSX3_PAD_SCRIPT_TYPE's gamepad)
+    unsigned char keys[4];          ///< round K2: key=NAME items (SDL scancodes), through the bindings
+    int numKeys;
+    unsigned long long pads;        ///< round K2: pad=NAME items, a bit per ePlatPadInput, through the bindings
 } sScriptEntry;
 
 static sScriptEntry* gScript;
@@ -123,6 +127,7 @@ static int gScriptDevice;           // round K1: SSX3_PAD_SCRIPT_TYPE's ePlatDev
 static volatile int gLastDevice[1 + kPlatInputPlayers];    // [0] any player, [1 + p] player p; written by the
                                                             // window thread (keys, pads) and the EE thread (script)
 static volatile int gFirstPad[1 + kPlatInputPlayers];      // the first gamepad connected (any, per player)
+static volatile int gLastPad;                               // round K2: the gamepad used last (PlatInputPadDevice)
 
 /** Notes input from @p device by @p player (-1: unknown). */
 static void NoteDevice(int player, int device)
@@ -130,6 +135,8 @@ static void NoteDevice(int player, int device)
     if (device == kPlatDeviceNone)
         return;
     gLastDevice[0] = device;
+    if (device >= kPlatDeviceXbox)
+        gLastPad = device;
     if (player >= 0 && player < kPlatInputPlayers)
         gLastDevice[1 + player] = device;
 }
@@ -150,6 +157,15 @@ int PlatInputLastDevice(int player)
     return kPlatDeviceNone;
 }
 
+int PlatInputPadDevice(void)
+{
+    if (gLastPad != kPlatDeviceNone)
+        return gLastPad;
+    if (gFirstPad[0] != kPlatDeviceNone)
+        return gFirstPad[0];
+    return gScriptDevice >= kPlatDeviceXbox ? gScriptDevice : kPlatDeviceNone;
+}
+
 /** A non-negative decimal at @p *s (advanced past it). @return 1, or 0 when there is none */
 static int ParseCount(const char** s, int* v)
 {
@@ -162,9 +178,13 @@ static int ParseCount(const char** s, int* v)
     return 1;
 }
 
-/** One INPUT item of @p len characters into @p st. @return 1, or 0 when it is none of the forms in input.h */
-static int ParseInput(const char* item, int len, sPadState* st)
+static int ParseKeyName(const char* name);      // round K2: an SDL scancode name's scancode, or -1
+static int ParsePadName(const char* name);      // round K2: an SDL gamepad name's ePlatPadInput, or -1
+
+/** One INPUT item of @p len characters into @p e. @return 1, or 0 when it is none of the forms in input.h */
+static int ParseInput(const char* item, int len, sScriptEntry* e)
 {
+    sPadState* st = &e->state;
     char tok[32];
     char* end;
     const char* hex;
@@ -188,6 +208,16 @@ static int ParseInput(const char* item, int len, sPadState* st)
             st->buttons |= 1u << i;
             return 1;
         }
+    if (!strncmp(tok, "key=", 4) || !strncmp(tok, "pad=", 4)) {      // round K2: a physical input
+        int code = tok[0] == 'k' ? ParseKeyName(tok + 4) : ParsePadName(tok + 4);
+        if (code < 0 || (tok[0] == 'k' && (e->numKeys >= 4 || code > 255)))
+            return 0;
+        if (tok[0] == 'k')
+            e->keys[e->numKeys++] = (unsigned char)code;
+        else
+            e->pads |= 1ull << code;
+        return 1;
+    }
     for (i = 0; i < kAxes; i++) {
         int n = (int)strlen(kAxisName[i]);
         if (strncmp(tok, kAxisName[i], n) == 0 && tok[n] == '=') {
@@ -237,7 +267,7 @@ static int ParseEntry(const char** s, int prevTo, sScriptEntry* e)
         return 0;
     for (;;) {
         int len = (int)strcspn(p, "+,");
-        if (!ParseInput(p, len, &e->state))
+        if (!ParseInput(p, len, e))
             return 0;
         p += len;
         if (*p != '+')
@@ -297,18 +327,142 @@ static void ParseScript(void)
         HostLog("input", "SSX3_PAD_SCRIPT: %d entries, frames %d..%d", gScriptCount, gScript[0].from, prevTo);
 }
 
-/** The script's inputs for @p player at pad frame @p frame; an entry's first frame notes its device (round K1). */
+// ---- the bindings (round K2: the Controls page) ---------------------------------------------------------------------
+
+/**
+ * The bindings' setting names and defaults, by value (input.h; INPUT.md "Mapping"): key_<name> and its default key,
+ * pad_<name> and its default gamepad input for the 12 values a gamepad binds (0: the d-pad and the sticks, which stay
+ * the pad's own). SDL3's names (SDL_GetScancodeName, SDL_GetGamepadStringForButton / ForAxis).
+ */
+static const struct {
+    const char* name;
+    const char* key;
+    const char* pad;
+} kBind[kPlatInputValues] = {
+    {"select", "Tab", "back"}, {"start", "Return", "start"}, {"l3", "Q", "leftstick"}, {"r3", "E", "rightstick"},
+    {"dpad_right", "Right", 0}, {"dpad_left", "Left", 0}, {"dpad_up", "Up", 0}, {"dpad_down", "Down", 0},
+    {"triangle", "I", "y"}, {"circle", "L", "b"}, {"cross", "K", "a"}, {"square", "J", "x"},
+    {"l1", "U", "leftshoulder"}, {"r1", "O", "rightshoulder"}, {"l2", "Y", "lefttrigger"},
+    {"r2", "P", "righttrigger"}, {"rs_left", "F", 0}, {"rs_right", "H", 0}, {"rs_up", "T", 0}, {"rs_down", "G", 0},
+    {"ls_left", "A", 0}, {"ls_right", "D", 0}, {"ls_up", "W", 0}, {"ls_down", "S", 0}};
+
+const char* PlatInputBindKey(int family, int value)
+{
+    static char names[2][kPlatInputValues][16];
+    if (value < 0 || value >= kPlatInputValues || (family != kPlatBindKeys && family != kPlatBindPad)
+        || (family == kPlatBindPad && !kBind[value].pad))
+        return 0;
+    if (!names[family][value][0])
+        snprintf(names[family][value], sizeof names[family][value], "%s_%s", family == kPlatBindKeys ? "key" : "pad",
+                 kBind[value].name);
+    return names[family][value];
+}
+
+const char* PlatInputBindDefault(int family, int value)
+{
+    if (!PlatInputBindKey(family, value))
+        return 0;
+    return family == kPlatBindKeys ? kBind[value].key : kBind[value].pad;
+}
+
+/** A physical input's state through the bindings: @p keys (scancodes, @p numKeys) and @p pads (ePlatPadInput bits). */
+static void PhysicalState(const unsigned char* keys, int numKeys, unsigned long long pads, sPadState* st);
+
+// ---- rebinding's capture (round K2) --------------------------------------------------------------------------------
+
+enum { kCapIdle, kCapWait, kCapArmed, kCapDone, kCapCancel, kCapGuard };
+enum { kScancodeEscape = 41, kScancodeGrave = 53 };     // SDL scancodes (USB HID usages)
+
+static volatile int gCapState;      // kCap*: set by the EE thread, a press (Armed -> Done / Cancel) by either thread
+static volatile int gCapFamily;     // ePlatBindFamily
+static volatile int gCapInput;      // the press: a scancode, or an ePlatPadInput
+static volatile int gLiveDown;      // the window thread's last update: a key, gamepad button or trigger is down
+static int gScriptDown;             // the script holds an input at this pad frame (EE thread)
+
+/** The SDL name of @p family's input @p input into @p buf (size @p size). @return 1, or 0 when it has none */
+static int InputName(int family, int input, char* buf, int size);
+
+/** A press during a capture: @p family's input @p input (a scancode, or an ePlatPadInput). Either thread. */
+static void CapturePress(int family, int input)
+{
+    if (gCapState != kCapArmed)
+        return;
+    if (family == kPlatBindKeys && input == kScancodeEscape) {
+        __sync_bool_compare_and_swap(&gCapState, kCapArmed, kCapCancel);
+        return;
+    }
+    if (family != gCapFamily || (family == kPlatBindKeys && input == kScancodeGrave)
+        || (family == kPlatBindPad && input >= kPlatPadDpadUp && input <= kPlatPadDpadRight))
+        return;                     // another family's press, the console's key, the d-pad: not bound here
+    gCapInput = input;
+    __sync_bool_compare_and_swap(&gCapState, kCapArmed, kCapDone);
+}
+
+void PlatInputCaptureBegin(int family)
+{
+    gCapFamily = family;
+    gCapState = kCapWait;
+    HostLog("input", "capture: waiting for a %s", family == kPlatBindKeys ? "key" : "gamepad button");
+}
+
+int PlatInputCapturePoll(char* binding, int size)
+{
+    if (gCapState == kCapCancel)
+        return -1;
+    if (gCapState != kCapDone)
+        return 0;
+    if (!InputName(gCapFamily, gCapInput, binding, size)) {
+        __sync_bool_compare_and_swap(&gCapState, kCapDone, kCapArmed);    // no name to store: wait for another
+        return 0;
+    }
+    return 1;
+}
+
+void PlatInputCaptureEnd(void)
+{
+    if (gCapState != kCapIdle)
+        gCapState = kCapGuard;
+}
+
+/** The capture's step at each sample (EE thread): armed once nothing is down; idle again after the release. */
+static void CaptureStep(void)
+{
+    int down = gLiveDown || gScriptDown;
+    if (!down)
+        __sync_bool_compare_and_swap(&gCapState, kCapWait, kCapArmed);
+    if (!down && __sync_bool_compare_and_swap(&gCapState, kCapGuard, kCapIdle))
+        HostLog("input", "capture: released");
+}
+
+/**
+ * The script's inputs for @p player at pad frame @p frame; an entry's first frame notes its device (round K1) and
+ * answers a capture with its physical inputs (round K2).
+ */
 static void ScriptState(int player, int frame, sPadState* st)
 {
     static const sPadState kRest;
-    int i;
+    int i, k;
     memset(st, 0, sizeof *st);
-    for (i = 0; i < gScriptCount; i++)
-        if (gScript[i].player == player && frame >= gScript[i].from && frame <= gScript[i].to) {
-            MergeState(st, &gScript[i].state);
-            if (frame == gScript[i].from && memcmp(&gScript[i].state, &kRest, sizeof kRest) != 0)
-                NoteDevice(player, gScript[i].keyboard ? kPlatDeviceKeyboard : gScriptDevice);
-        }
+    for (i = 0; i < gScriptCount; i++) {
+        const sScriptEntry* e = &gScript[i];
+        sPadState phys;
+        int held;
+        if (e->player != player || frame < e->from || frame > e->to)
+            continue;
+        held = memcmp(&e->state, &kRest, sizeof kRest) != 0 || e->numKeys || e->pads;
+        MergeState(st, &e->state);
+        PhysicalState(e->keys, e->numKeys, e->pads, &phys);
+        MergeState(st, &phys);
+        gScriptDown |= held;
+        if (frame != e->from || !held)
+            continue;
+        NoteDevice(player, e->keyboard ? kPlatDeviceKeyboard : gScriptDevice);
+        for (k = 0; k < e->numKeys; k++)
+            CapturePress(kPlatBindKeys, e->keys[k]);
+        for (k = 0; k < 64; k++)
+            if ((e->pads >> k) & 1)
+                CapturePress(kPlatBindPad, k);
+    }
 }
 
 // ---- the live sources (SDL: Windows) -------------------------------------------------------------------------------
@@ -331,10 +485,13 @@ int PlatInputSample(int player, float* values, int maxValues)
         ParseScript();
     if (player == 0) {
         gFrame++;
+        gScriptDown = 0;
         if (gPadLog && gFrame % 600 == 0)
             HostLog("input", "pad frame %d (vblank %llu)", gFrame, HostVblankCount());
     }
     ScriptState(player, gFrame < 0 ? 0 : gFrame, &st);
+    if (player == 0)
+        CaptureStep();
     if (gPadLog && memcmp(&st, &last[player], sizeof st) != 0) {
         char text[160];
         StateText(&st, text, sizeof text);
@@ -354,6 +511,8 @@ int PlatInputSample(int player, float* values, int maxValues)
     }
     if (!connected)
         return 0;
+    if (gCapState != kCapIdle)          // round K2: a rebinding's capture: the press reaches no one
+        memset(&st, 0, sizeof st);
     StateToValues(&st, v);
     n = maxValues < kPlatInputValues ? maxValues : kPlatInputValues;
     memcpy(values, v, n * sizeof *values);
@@ -425,55 +584,22 @@ typedef struct {
     float value;                    ///< the axis value while the key is down (-1 or 1)
 } sKeyBinding;
 
-/** The default keyboard map (input.h; notes/port/INPUT.md): the left hand steers, the right does the buttons. */
-static const sKeyBinding kKeyMap[] = {
-    {SDL_SCANCODE_UP, kBtnUp, 0, 0.0f},
-    {SDL_SCANCODE_DOWN, kBtnDown, 0, 0.0f},
-    {SDL_SCANCODE_LEFT, kBtnLeft, 0, 0.0f},
-    {SDL_SCANCODE_RIGHT, kBtnRight, 0, 0.0f},
-    {SDL_SCANCODE_W, 0, kAxisLY, -1.0f},
-    {SDL_SCANCODE_S, 0, kAxisLY, 1.0f},
-    {SDL_SCANCODE_A, 0, kAxisLX, -1.0f},
-    {SDL_SCANCODE_D, 0, kAxisLX, 1.0f},
-    {SDL_SCANCODE_T, 0, kAxisRY, -1.0f},
-    {SDL_SCANCODE_G, 0, kAxisRY, 1.0f},
-    {SDL_SCANCODE_F, 0, kAxisRX, -1.0f},
-    {SDL_SCANCODE_H, 0, kAxisRX, 1.0f},
-    {SDL_SCANCODE_I, kBtnTriangle, 0, 0.0f},
-    {SDL_SCANCODE_J, kBtnSquare, 0, 0.0f},
-    {SDL_SCANCODE_K, kBtnCross, 0, 0.0f},
-    {SDL_SCANCODE_L, kBtnCircle, 0, 0.0f},
+/**
+ * The default map's extra keys (input.h; notes/port/INPUT.md "Mapping"): each drives its button while no binding
+ * names it (round K2: the bindings are kBind's, from the settings).
+ */
+static const sKeyBinding kExtraKeys[] = {
     {SDL_SCANCODE_SPACE, kBtnCross, 0, 0.0f},
-    {SDL_SCANCODE_Y, kBtnL2, 0, 0.0f},
-    {SDL_SCANCODE_U, kBtnL1, 0, 0.0f},
-    {SDL_SCANCODE_O, kBtnR1, 0, 0.0f},
-    {SDL_SCANCODE_P, kBtnR2, 0, 0.0f},
-    {SDL_SCANCODE_Q, kBtnL3, 0, 0.0f},
-    {SDL_SCANCODE_E, kBtnR3, 0, 0.0f},
-    {SDL_SCANCODE_RETURN, kBtnStart, 0, 0.0f},
     {SDL_SCANCODE_KP_ENTER, kBtnStart, 0, 0.0f},
-    {SDL_SCANCODE_TAB, kBtnSelect, 0, 0.0f},
     {SDL_SCANCODE_ESCAPE, kBtnTriangle, 0, 0.0f},
     {SDL_SCANCODE_BACKSPACE, kBtnTriangle, 0, 0.0f},
 };
 
-/** The gamepad buttons by position (SDL's south / east / west / north are the PS2's Cross / Circle / Square /
-    Triangle positions). */
+/** The d-pad: the pad's own, not bound (the 12 other buttons are: gPadSource). */
 static const struct {
     SDL_GamepadButton button;
     unsigned bit;
-} kPadMap[] = {
-    {SDL_GAMEPAD_BUTTON_SOUTH, kBtnCross},
-    {SDL_GAMEPAD_BUTTON_EAST, kBtnCircle},
-    {SDL_GAMEPAD_BUTTON_WEST, kBtnSquare},
-    {SDL_GAMEPAD_BUTTON_NORTH, kBtnTriangle},
-    {SDL_GAMEPAD_BUTTON_BACK, kBtnSelect},
-    {SDL_GAMEPAD_BUTTON_TOUCHPAD, kBtnSelect},
-    {SDL_GAMEPAD_BUTTON_START, kBtnStart},
-    {SDL_GAMEPAD_BUTTON_LEFT_STICK, kBtnL3},
-    {SDL_GAMEPAD_BUTTON_RIGHT_STICK, kBtnR3},
-    {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, kBtnL1},
-    {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, kBtnR1},
+} kPadDpad[] = {
     {SDL_GAMEPAD_BUTTON_DPAD_UP, kBtnUp},
     {SDL_GAMEPAD_BUTTON_DPAD_DOWN, kBtnDown},
     {SDL_GAMEPAD_BUTTON_DPAD_LEFT, kBtnLeft},
@@ -492,6 +618,9 @@ static SDL_SpinLock gLock;
 static sPadState gLive[kPlatInputPlayers];
 static int gLiveConnected[kPlatInputPlayers];
 static float gActuator[kPlatInputPlayers][kPlatInputActuators];
+static sKeyBinding gKeyMap[kPlatInputValues + sizeof kExtraKeys / sizeof kExtraKeys[0]];   // round K2: BuildMaps
+static int gNumKeys;
+static int gPadSource[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};   // ePlatPadInput
 
 static int LiveState(int player, sPadState* st)
 {
@@ -605,11 +734,158 @@ int PlatInputKeysFor(int value, int* keys, int max)
     float dir = 0.0f;
     if (!ValueTarget(value, &button, &axis, &dir))
         return 0;
-    for (k = 0; k < (int)(sizeof kKeyMap / sizeof kKeyMap[0]) && n < max; k++)
-        if (button ? kKeyMap[k].button == button : !kKeyMap[k].button && kKeyMap[k].axis == axis
-                                                       && kKeyMap[k].value == dir)
-            keys[n++] = (int)kKeyMap[k].key;
+    SDL_LockSpinlock(&gLock);
+    for (k = 0; k < gNumKeys && n < max; k++)       // the binding first, then a default's extra keys
+        if (button ? gKeyMap[k].button == button : !gKeyMap[k].button && gKeyMap[k].axis == axis
+                                                       && gKeyMap[k].value == dir)
+            keys[n++] = (int)gKeyMap[k].key;
+    SDL_UnlockSpinlock(&gLock);
     return n;
+}
+
+static int ParseKeyName(const char* name)
+{
+    SDL_Scancode sc = name && *name ? SDL_GetScancodeFromName(name) : SDL_SCANCODE_UNKNOWN;
+    return sc > SDL_SCANCODE_UNKNOWN && sc < SDL_SCANCODE_COUNT ? (int)sc : -1;
+}
+
+static int ParsePadName(const char* name)
+{
+    SDL_GamepadButton b;
+    SDL_GamepadAxis a;
+    if (!name || !*name)
+        return -1;
+    b = SDL_GetGamepadButtonFromString(name);
+    if (b > SDL_GAMEPAD_BUTTON_INVALID && b < SDL_GAMEPAD_BUTTON_COUNT)
+        return (int)b;
+    a = SDL_GetGamepadAxisFromString(name);
+    return a == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? kPlatPadLeftTrigger
+           : a == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER ? kPlatPadRightTrigger : -1;
+}
+
+static int InputName(int family, int input, char* buf, int size)
+{
+    const char* name = 0;
+    if (family == kPlatBindKeys && input > SDL_SCANCODE_UNKNOWN && input < SDL_SCANCODE_COUNT)
+        name = SDL_GetScancodeName((SDL_Scancode)input);
+    else if (family == kPlatBindPad && input >= 0 && input < SDL_GAMEPAD_BUTTON_COUNT)
+        name = SDL_GetGamepadStringForButton((SDL_GamepadButton)input);
+    else if (family == kPlatBindPad && (input == kPlatPadLeftTrigger || input == kPlatPadRightTrigger))
+        name = SDL_GetGamepadStringForAxis(input == kPlatPadLeftTrigger ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER
+                                                                        : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    if (!name || !*name)
+        return 0;
+    snprintf(buf, size, "%s", name);
+    return 1;
+}
+
+/** A gamepad input's name on @p device's family: the face buttons by their labels, the others by the family's. */
+static const char* PadInputName(int input, int device)
+{
+    static const char* const kFaceName[] = {"?", "A", "B", "X", "Y", "Cross", "Circle", "Square", "Triangle"};
+    static const struct {
+        int input;
+        const char* name[3];    ///< Xbox (and the others), PlayStation, Switch
+    } kNames[] = {
+        {kPlatPadBack, {"View", "Share", "-"}},          {kPlatPadGuide, {"Guide", "PS", "Home"}},
+        {kPlatPadStart, {"Menu", "Options", "+"}},       {kPlatPadLeftStick, {"LS", "L3", "LS"}},
+        {kPlatPadRightStick, {"RS", "R3", "RS"}},        {kPlatPadLeftShoulder, {"LB", "L1", "L"}},
+        {kPlatPadRightShoulder, {"RB", "R1", "R"}},      {kPlatPadMisc1, {"Share", "Mic", "Capture"}},
+        {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE1, {"P1", "Back R", "SR"}},
+        {SDL_GAMEPAD_BUTTON_LEFT_PADDLE1, {"P3", "Back L", "SL"}},
+        {SDL_GAMEPAD_BUTTON_RIGHT_PADDLE2, {"P2", "Fn R", "SL"}},
+        {SDL_GAMEPAD_BUTTON_LEFT_PADDLE2, {"P4", "Fn L", "SR"}},
+        {kPlatPadTouchpad, {"Touchpad", "Touchpad", "Touchpad"}},
+        {kPlatPadLeftTrigger, {"LT", "L2", "ZL"}},       {kPlatPadRightTrigger, {"RT", "R2", "ZR"}}};
+    int family = device == kPlatDevicePS3 || device == kPlatDevicePS4 || device == kPlatDevicePS5 ? 1
+                 : device == kPlatDeviceSwitch ? 2 : 0;
+    unsigned k;
+    if (input >= kPlatPadSouth && input <= kPlatPadNorth) {
+        int label = PlatInputFaceLabel(device, input);  // ePlatFace is the SDL order: south, east, west, north
+        return kFaceName[label >= 0 && label <= 8 ? label : 0];
+    }
+    if (input == kPlatPadBack && device == kPlatDevicePS3)
+        return "Select";
+    if (input == kPlatPadBack && device == kPlatDevicePS5)
+        return "Create";
+    if (input == kPlatPadStart && device == kPlatDevicePS3)
+        return "Start";
+    for (k = 0; k < sizeof kNames / sizeof kNames[0]; k++)
+        if (kNames[k].input == input)
+            return kNames[k].name[family];
+    return "?";
+}
+
+const char* PlatInputBindName(int family, const char* binding, int device, char* buf, int size)
+{
+    int input = family == kPlatBindKeys ? ParseKeyName(binding) : ParsePadName(binding);
+    const char* name = "?";
+    if (input >= 0 && family == kPlatBindKeys)
+        name = input == SDL_SCANCODE_RETURN ? "Enter" : SDL_GetScancodeName((SDL_Scancode)input);
+    else if (input >= 0)
+        name = PadInputName(input, device);
+    snprintf(buf, size, "%s", name && *name ? name : "?");
+    return buf;
+}
+
+int PlatInputPadSource(int value)
+{
+    return value >= 0 && value < 16 ? gPadSource[value] : -1;
+}
+
+/**
+ * The maps in effect from the settings (input.h): a key per value, then a default's extra keys no binding names; a
+ * gamepad input per button. classic = 1, an empty or unknown name: the default.
+ */
+static void BuildMaps(void)
+{
+    sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]];
+    int pads[16], n = 0, v, k, classic = PlatSettingInt("classic", 0) != 0;
+    static unsigned char bound[SDL_SCANCODE_COUNT];
+    memset(bound, 0, sizeof bound);
+    for (v = 0; v < kPlatInputValues; v++) {
+        const char* text = classic ? "" : PlatSetting(PlatInputBindKey(kPlatBindKeys, v));
+        int sc = ParseKeyName(text), axis = 0;
+        unsigned button;
+        float dir = 0.0f;
+        if (sc < 0) {
+            if (*text)
+                HostLog("input", "%s = %s: no such key; the default (%s)", PlatInputBindKey(kPlatBindKeys, v), text,
+                        kBind[v].key);
+            sc = ParseKeyName(kBind[v].key);
+        }
+        ValueTarget(v, &button, &axis, &dir);
+        keys[n].key = (SDL_Scancode)sc, keys[n].button = button, keys[n].axis = button ? 0 : axis;
+        keys[n++].value = button ? 0.0f : dir;
+        bound[sc] = 1;
+    }
+    for (k = 0; k < (int)(sizeof kExtraKeys / sizeof kExtraKeys[0]); k++)
+        if (!bound[kExtraKeys[k].key])
+            keys[n++] = kExtraKeys[k];
+    for (v = 0; v < 16; v++) {
+        const char* text = kBind[v].pad ? (classic ? "" : PlatSetting(PlatInputBindKey(kPlatBindPad, v))) : 0;
+        pads[v] = text ? ParsePadName(text) : -1;
+        if (text && pads[v] < 0) {
+            if (*text)
+                HostLog("input", "%s = %s: no such gamepad input; the default (%s)",
+                        PlatInputBindKey(kPlatBindPad, v), text, kBind[v].pad);
+            pads[v] = ParsePadName(kBind[v].pad);
+        }
+    }
+    SDL_LockSpinlock(&gLock);
+    memcpy(gKeyMap, keys, n * sizeof keys[0]);
+    gNumKeys = n;
+    memcpy(gPadSource, pads, sizeof pads);
+    SDL_UnlockSpinlock(&gLock);
+}
+
+/** plat/settings' applier: a binding (or classic) changed. */
+static void OnSettingChanged(const char* key, const char* value, void* user)
+{
+    (void)value;
+    (void)user;
+    if (!strncmp(key, "key_", 4) || !strncmp(key, "pad_", 4) || !strcmp(key, "classic"))
+        BuildMaps();
 }
 
 /** Notes the first gamepad (any, and per player) for PlatInputLastDevice before any input. */
@@ -684,6 +960,8 @@ void PlatInputSdlInit(void)
 
     if (gSdl)
         return;
+    BuildMaps();                    // round K2: the bindings, and again at each change
+    PlatSettingsOnChange("", OnSettingChanged, 0);
     gKeyboardPlayer = kb && *kb ? atoi(kb) : 1;
     if (gKeyboardPlayer < 0 || gKeyboardPlayer > kPlatInputPlayers)
         gKeyboardPlayer = 1;
@@ -733,6 +1011,8 @@ int PlatInputSdlEvent(const void* sdlEvent)
             gKeyDown[e->key.scancode] = e->type == SDL_EVENT_KEY_DOWN;
         if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && gKeyboardPlayer)
             NoteDevice(KeyboardPlayer(), kPlatDeviceKeyboard);
+        if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat)
+            CapturePress(kPlatBindKeys, (int)e->key.scancode);
         return 1;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_AXIS_MOTION: {
@@ -740,6 +1020,12 @@ int PlatInputSdlEvent(const void* sdlEvent)
         if (slot >= 0 && (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->gaxis.value > 16384
                           || e->gaxis.value < -16384))
             NoteDevice(gPads[slot].player, PadDevice(gPads[slot].pad));
+        if (e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+            CapturePress(kPlatBindPad, e->gbutton.button);
+        else if (e->gaxis.value > 16384 && (e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER
+                                            || e->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER))
+            CapturePress(kPlatBindPad, e->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER ? kPlatPadLeftTrigger
+                                                                                      : kPlatPadRightTrigger);
         return 0;
     }
     case SDL_EVENT_WINDOW_FOCUS_LOST:
@@ -795,43 +1081,85 @@ static void Rumble(sPad* pad, float big, float small)
     pad->rumbleAt = now;
 }
 
+/** A gamepad input's level (ePlatPadInput): a button 0 / 1, a trigger 0..1 past its dead zone. */
+static float PadLevel(SDL_Gamepad* pad, int input)
+{
+    if (input == kPlatPadLeftTrigger || input == kPlatPadRightTrigger)
+        return ReadTrigger(pad, input == kPlatPadLeftTrigger ? SDL_GAMEPAD_AXIS_LEFT_TRIGGER
+                                                             : SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    return input >= 0 && input < SDL_GAMEPAD_BUTTON_COUNT && SDL_GetGamepadButton(pad, (SDL_GamepadButton)input);
+}
+
+/**
+ * @p pad's buttons through the bindings (gPadSource, copied in @p source) into @p st: a trigger bound to L2 / R2 is
+ * their analog pressure, any other input bound to a button presses it (a trigger past half way); the d-pad is its
+ * own; the touchpad is Select while no binding names it. @return 1 when an input is down (a capture's release)
+ */
+static int PadButtons(SDL_Gamepad* pad, const int* source, sPadState* st)
+{
+    int v, down = 0, touchpadBound = 0;
+    unsigned k;
+    for (k = 0; k < sizeof kPadDpad / sizeof kPadDpad[0]; k++)
+        if (SDL_GetGamepadButton(pad, kPadDpad[k].button))
+            st->buttons |= kPadDpad[k].bit;
+    for (v = 0; v < 16; v++) {
+        float level = source[v] >= 0 ? PadLevel(pad, source[v]) : 0.0f;
+        touchpadBound |= source[v] == kPlatPadTouchpad;
+        if (level <= 0.0f)
+            continue;
+        down = 1;
+        if ((v == 14 || v == 15) && source[v] >= kPlatPadLeftTrigger)
+            st->axis[v == 14 ? kAxisL2 : kAxisR2] = level;
+        else if (source[v] < kPlatPadLeftTrigger || level > 0.5f)
+            st->buttons |= kValueButton[v];
+    }
+    if (!touchpadBound && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_TOUCHPAD))
+        st->buttons |= kBtnSelect;
+    for (k = 0; !down && k < SDL_GAMEPAD_BUTTON_COUNT; k++)
+        down = SDL_GetGamepadButton(pad, (SDL_GamepadButton)k);
+    return down || PadLevel(pad, kPlatPadLeftTrigger) > 0.0f || PadLevel(pad, kPlatPadRightTrigger) > 0.0f;
+}
+
 void PlatInputSdlUpdate(void)
 {
     sPadState live[kPlatInputPlayers];
     int connected[kPlatInputPlayers];
     float act[kPlatInputPlayers][kPlatInputActuators];
-    int i, k, p;
+    sKeyBinding keys[sizeof gKeyMap / sizeof gKeyMap[0]];
+    int source[16];
+    int i, k, p, numKeys, down = 0;
 
     memset(live, 0, sizeof live);
     memset(connected, 0, sizeof connected);
+    SDL_LockSpinlock(&gLock);
+    memcpy(act, gActuator, sizeof act);
+    numKeys = gNumKeys;
+    memcpy(keys, gKeyMap, numKeys * sizeof keys[0]);
+    memcpy(source, gPadSource, sizeof source);
+    SDL_UnlockSpinlock(&gLock);
+    for (k = 0; k < SDL_SCANCODE_COUNT && !down; k++)
+        down = gKeyDown[k];
     if (gKeyboardPlayer) {
         sPadState* st = &live[gKeyboardPlayer - 1];
         connected[gKeyboardPlayer - 1] = 1;
-        for (k = 0; k < (int)(sizeof kKeyMap / sizeof kKeyMap[0]); k++) {
-            if (!gKeyDown[kKeyMap[k].key])
+        for (k = 0; k < numKeys; k++) {
+            if (!gKeyDown[keys[k].key])
                 continue;
-            if (kKeyMap[k].button)
-                st->buttons |= kKeyMap[k].button;
+            if (keys[k].button)
+                st->buttons |= keys[k].button;
             else
-                st->axis[kKeyMap[k].axis] += kKeyMap[k].value;     // opposite keys cancel
+                st->axis[keys[k].axis] += keys[k].value;    // opposite keys cancel
         }
     }
-    SDL_LockSpinlock(&gLock);
-    memcpy(act, gActuator, sizeof act);
-    SDL_UnlockSpinlock(&gLock);
     for (i = 0; gSdl && i < kMaxPads; i++) {
         sPadState st;
         if (!gPads[i].id || (p = gPads[i].player) < 0)
             continue;
         memset(&st, 0, sizeof st);
-        for (k = 0; k < (int)(sizeof kPadMap / sizeof kPadMap[0]); k++)
-            if (SDL_GetGamepadButton(gPads[i].pad, kPadMap[k].button))
-                st.buttons |= kPadMap[k].bit;
+        down |= PadButtons(gPads[i].pad, source, &st);
         ReadStick(gPads[i].pad, SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY, &st.axis[kAxisLX], &st.axis[kAxisLY]);
         ReadStick(gPads[i].pad, SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY, &st.axis[kAxisRX],
                   &st.axis[kAxisRY]);
-        st.axis[kAxisL2] = ReadTrigger(gPads[i].pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
-        st.axis[kAxisR2] = ReadTrigger(gPads[i].pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
         MergeState(&live[p], &st);
         connected[p] = 1;
         Rumble(&gPads[i], act[p][0], act[p][1]);
@@ -840,10 +1168,89 @@ void PlatInputSdlUpdate(void)
     memcpy(gLive, live, sizeof live);
     memcpy(gLiveConnected, connected, sizeof connected);
     SDL_UnlockSpinlock(&gLock);
+    gLiveDown = down;
     PlatPerfInputApplied();             // round P1: the events so far are in the live state now
 }
 
+static void PhysicalState(const unsigned char* keys, int numKeys, unsigned long long pads, sPadState* st)
+{
+    sKeyBinding map[sizeof gKeyMap / sizeof gKeyMap[0]];
+    int source[16], n, i, k, v;
+    memset(st, 0, sizeof *st);
+    if (!numKeys && !pads)
+        return;
+    SDL_LockSpinlock(&gLock);
+    n = gNumKeys;
+    memcpy(map, gKeyMap, n * sizeof map[0]);
+    memcpy(source, gPadSource, sizeof source);
+    SDL_UnlockSpinlock(&gLock);
+    for (i = 0; i < numKeys; i++)
+        for (k = 0; k < n; k++)
+            if (map[k].key == keys[i]) {
+                if (map[k].button)
+                    st->buttons |= map[k].button;
+                else
+                    st->axis[map[k].axis] += map[k].value;
+            }
+    for (v = 0; v < 16; v++)
+        if (source[v] >= 0 && ((pads >> source[v]) & 1)) {
+            if ((v == 14 || v == 15) && source[v] >= kPlatPadLeftTrigger)
+                st->axis[v == 14 ? kAxisL2 : kAxisR2] = 1.0f;
+            else
+                st->buttons |= kValueButton[v];
+        }
+    for (k = 0; k < (int)(sizeof kPadDpad / sizeof kPadDpad[0]); k++)
+        if ((pads >> kPadDpad[k].button) & 1)
+            st->buttons |= kPadDpad[k].bit;
+}
+
 #else /* !_WIN32: the headless host has the script only */
+
+static int ParseKeyName(const char* name)
+{
+    (void)name;
+    return -1;                      // the names are SDL's
+}
+
+static int ParsePadName(const char* name)
+{
+    (void)name;
+    return -1;
+}
+
+static int InputName(int family, int input, char* buf, int size)
+{
+    (void)family;
+    (void)input;
+    (void)buf;
+    (void)size;
+    return 0;
+}
+
+static void PhysicalState(const unsigned char* keys, int numKeys, unsigned long long pads, sPadState* st)
+{
+    (void)keys;
+    (void)numKeys;
+    (void)pads;
+    memset(st, 0, sizeof *st);
+}
+
+const char* PlatInputBindName(int family, const char* binding, int device, char* buf, int size)
+{
+    (void)family;
+    (void)device;
+    snprintf(buf, size, "%s", binding && *binding ? binding : "?");
+    return buf;
+}
+
+int PlatInputPadSource(int value)
+{
+    static const signed char kDefault[16] = {kPlatPadBack, kPlatPadStart, kPlatPadLeftStick, kPlatPadRightStick,
+                                             -1, -1, -1, -1, kPlatPadNorth, kPlatPadEast, kPlatPadSouth, kPlatPadWest,
+                                             kPlatPadLeftShoulder, kPlatPadRightShoulder, kPlatPadLeftTrigger,
+                                             kPlatPadRightTrigger};
+    return value >= 0 && value < 16 ? kDefault[value] : -1;
+}
 
 static int LiveState(int player, sPadState* st)
 {

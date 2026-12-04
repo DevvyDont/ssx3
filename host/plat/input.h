@@ -22,10 +22,12 @@
 //     players 1 and 2 (a later one waits for a free player); rumble through setActuator. Buttons by position, the
 //     PS2 layout: south = Cross, east = Circle, west = Square, north = Triangle (so a Switch pad's B is Cross),
 //     shoulders L1 / R1, triggers L2 / R2 (analog), stick clicks L3 / R3, Back / Share = Select, Start = Start.
-//   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The map is
-//     kKeyMap in input.c and the table in notes/port/INPUT.md: arrows = D-pad, WASD = left stick, TFGH = right stick,
-//     I J K L = Triangle Square Cross Circle (Space = Cross too), Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
-//     Enter = Start, Tab = Select, Esc / Backspace = Triangle (the menus' back).
+//     These are the defaults of settings.ini [pad] pad_* (round K2: the Controls page rebinds the 12 buttons).
+//   - The keyboard (Windows, the focused window): player 1 (SSX3_KEYBOARD=2: player 2, =0: off). The default map
+//     (settings.ini [keys] key_*, round K2: rebindable; notes/port/INPUT.md "Mapping"): arrows = D-pad, WASD = left
+//     stick, TFGH = right stick, I J K L = Triangle Square Cross Circle, Y U O P = L2 L1 R1 R2, Q / E = L3 / R3,
+//     Enter = Start, Tab = Select; while no binding has them, Space = Cross, keypad Enter = Start and Esc /
+//     Backspace = Triangle (the menus' back).
 //   - The script, SSX3_PAD_SCRIPT (any host; no SDL): inputs held over ranges of pad frames, deterministic. A pad
 //     frame is one cacheInput tick (one vblank sample, the game's 60 Hz logic step: each preUpdate takes one sample
 //     from the ring in order); frame 0 is player 1's first sample. Syntax (notes/port/INPUT.md):
@@ -38,6 +40,9 @@
 //                 l2 r2 l1 r1 triangle circle cross square) | AXIS=VALUE (lx ly rx ry in -1..1, y < 0 is up;
 //                 l2 r2 in 0..1)
 //     e.g. "1300-1306:8" (round S0's form: Start held for frames 1300..1306), "600-+6:start,+30-+6:down,p2:700:cross".
+//     Round K2: physical inputs, which go through the bindings (PlatInputBindKey) as a live key or pad does:
+//     key=NAME (an SDL scancode name: key=space, key=j) and pad=NAME (an SDL gamepad name: pad=a, pad=leftshoulder,
+//     pad=lefttrigger); Windows only (the names are SDL's). They also answer a rebinding's capture.
 //     Round K1 (the button prompts' device): an entry prefixed "kb:" counts as keyboard input, the others as a
 //     gamepad of the type SSX3_PAD_SCRIPT_TYPE names (xbox, ps3, ps4, ps5, switch, gamecube; unset: a DualShock 3),
 //     each from its first frame, e.g. "kb:900-+6:start,1100-+6:cross" with SSX3_PAD_SCRIPT_TYPE=ps5.
@@ -90,6 +95,9 @@ enum ePlatFace { kPlatFaceSouth, kPlatFaceEast, kPlatFaceWest, kPlatFaceNorth };
  */
 int PlatInputLastDevice(int player);
 
+/** Round K2: the gamepad used last, else the first connected, else the script's type; kPlatDeviceNone: none. */
+int PlatInputPadDevice(void);
+
 /** The label @p device has at face position @p face (ePlatFace; SDL_GetGamepadButtonLabelForType). */
 int PlatInputFaceLabel(int device, int face);
 
@@ -98,6 +106,54 @@ int PlatInputFaceLabel(int device, int face);
  * as SDL scancodes, primary first. @return how many (at most @p max)
  */
 int PlatInputKeysFor(int value, int* keys, int max);
+
+/**
+ * Round K2 (the Controls page, notes/port/INPUT.md "Bindings"): the two binding families. Keys bind each of the 24
+ * values (the buttons, the d-pad and both sticks' half-axes); a gamepad input binds each of the 12 buttons that are
+ * not the d-pad (values 0..3, 8..15: Select, Start, L3, R3, the face buttons, the shoulders). The bindings are
+ * settings (settings.ini [keys] key_cross = K, [pad] pad_cross = a: SDL3's scancode and gamepad names), read at start
+ * and on every change; classic = 1 uses the defaults. A default's extra keys (Space = Cross, Esc and Backspace =
+ * Triangle, keypad Enter = Start) and the touchpad (Select) work while no binding names them.
+ */
+enum ePlatBindFamily { kPlatBindKeys, kPlatBindPad };
+
+/**
+ * A gamepad input a binding names: SDL3's SDL_GamepadButton values (the face buttons by position, as the PS2 layout
+ * maps them), and the two triggers.
+ */
+enum ePlatPadInput {
+    kPlatPadSouth = 0, kPlatPadEast, kPlatPadWest, kPlatPadNorth, kPlatPadBack, kPlatPadGuide, kPlatPadStart,
+    kPlatPadLeftStick, kPlatPadRightStick, kPlatPadLeftShoulder, kPlatPadRightShoulder,
+    kPlatPadDpadUp, kPlatPadDpadDown, kPlatPadDpadLeft, kPlatPadDpadRight, kPlatPadMisc1,
+    kPlatPadTouchpad = 20, kPlatPadButtons = 26,
+    kPlatPadLeftTrigger = 32, kPlatPadRightTrigger = 33
+};
+
+/** The setting of value @p value's binding in @p family ("key_cross", "pad_l1"), or 0 when it has none. */
+const char* PlatInputBindKey(int family, int value);
+
+/** That binding's default ("K", "a"; SDL names), or 0. */
+const char* PlatInputBindDefault(int family, int value);
+
+/**
+ * The menu's name of @p binding (a setting's value) in @p family: the key's name ("K", "Space", "Enter"), or the
+ * gamepad input's on @p device (ePlatDevice: "A" / "Cross" / "B" for the south button, "LB" / "L1" / "L" ...).
+ * @return @p buf ("?" for a name that is no key or input)
+ */
+const char* PlatInputBindName(int family, const char* binding, int device, char* buf, int size);
+
+/** The gamepad input (ePlatPadInput) bound to value @p value (0..15), or -1. */
+int PlatInputPadSource(int value);
+
+/**
+ * Rebinding's capture. Begin: the players' inputs are held back (the game sees none) until the next press of the
+ * family's kind after everything was released: a key (Esc cancels; the console's grave key is refused), or a gamepad
+ * button or trigger (not the d-pad). Poll: 0 still waiting, 1 a press (@p binding: its SDL name), -1 cancelled. End:
+ * the inputs stay held back until everything is released, so the press reaches no one.
+ */
+void PlatInputCaptureBegin(int family);
+int PlatInputCapturePoll(char* binding, int size);
+void PlatInputCaptureEnd(void);
 
 /**
  * Samples one player (cPCPadDevice::sampleButtons, on the EE thread that runs the vblank tick). Player 0's call also

@@ -48,6 +48,28 @@ const struct {
     {-1, 4, 0}, {-1, 5, 1}, {-1, 6, -1}, {-1, 8, -1}, {-1, 10, 13}, {-1, 9, 12}, {-1, 12, 15}, {-1, 11, 14},
     {-1, 7, -1}, {-1, -1, -1}};
 
+/**
+ * Slot @p s's gamepad atlas cell on @p device: the cell of the input bound to its button (round K2:
+ * PlatInputPadSource; the face buttons by their label on @p device), else the slot's own.
+ */
+int PadCell(int s, int device)
+{
+    static const signed char kInputCell[] = {-1, -1, -1, -1, 4, -1, 5, 6, 7, 9, 10};    // by ePlatPadInput to RB
+    int value = kSlotIcon[s].value, src = value >= 0 ? PlatInputPadSource(value) : -1;
+    int face = src >= kPlatPadSouth && src <= kPlatPadNorth ? src : src < 0 ? kSlotIcon[s].face : -1;
+    if (face >= 0) {
+        int label = PlatInputFaceLabel(device, face);
+        return label > 0 ? (label - 1) & 3 : 0;
+    }
+    if (src == kPlatPadLeftTrigger || src == kPlatPadRightTrigger)
+        return src == kPlatPadLeftTrigger ? 11 : 12;
+    if (src == kPlatPadTouchpad)
+        return 4;
+    if (src > 0 && src < (int)sizeof kInputCell && kInputCell[src] >= 0)
+        return kInputCell[src];
+    return kSlotIcon[s].cell;       // no icon for it (a paddle, Guide): the button's own picture
+}
+
 /** The keyboard composites (the 24 values in an inverted T: up; left, down, right). */
 const int kComposite[3][4] = {{6, 5, 7, 4}, {22, 20, 23, 21}, {18, 16, 19, 17}};  // d-pad, left stick, right stick
 
@@ -410,11 +432,7 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
             }
             continue;
         }
-        int cell = kSlotIcon[s].cell;
-        if (kSlotIcon[s].face >= 0) {
-            int label = PlatInputFaceLabel(device, kSlotIcon[s].face);
-            cell = label > 0 ? (label - 1) & 3 : 0;
-        }
+        int cell = PadCell(s, device);
         const float* box = CellBox(f, cell);
         float fw, fh;
         Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, &fw, &fh);

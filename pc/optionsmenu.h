@@ -1,0 +1,165 @@
+// pc/optionsmenu.h: the PC's tabbed option pages, Graphics Options and Controls (rounds O1, O3, K2;
+// notes/port/OPTIONS.md, INPUT.md "The Controls page"). Host build only.
+//
+// cPCStateTabbedMenu is a front-end state on the screen data of the game's Custom Rules screen ("11my_rules", which
+// cFEStateRuleSelect builds): eleven rows of a name and a value list box with arrows, the help line, the orange focus
+// bar, a scrollable menu whose rows the state can grey out. Every widget, font and sound is the game's; only the texts
+// are the PC's, in this state's own instance of the screen. A page (Graphics Options, Controls) gives the tabs and
+// their rows; the base does the rest:
+//   - the tab strip above the rows (round O3): the L1 / R1 pictures, every tab's name, the active one on a copy of
+//     the focus bar; L1 / R1 switch tabs from any row, and each tab keeps its focused row;
+//   - more rows than the screen's eleven scroll, with the game's own scrolling (setScrollableMenu, kSCROLLUPDATE), as
+//     Custom Rules scrolls its rules;
+//   - a value list box holds a window of up to three choices (the previous, the current, the next), so a slider or a
+//     long list fits its 32 entries: left / right selects a neighbour (a list wraps around, a slider stops);
+//   - changes are staged: a changed row is drawn in the focus bar's orange; square ("Apply changes" in the button help
+//     while changes are staged, round K2) applies them; back with staged changes asks "Apply changes?" (yes applies
+//     and leaves, no drops them and leaves, back stays); after an apply the page may ask "Keep these settings?";
+//   - cross selects a row that has an action (Controls: rebind, Restore defaults; "Select" in the button help).
+#ifndef PC_OPTIONSMENU_H
+#define PC_OPTIONSMENU_H
+
+#include "fe/festate.h"
+
+#include "../host/plat/gfxsettings.h"   // sPlatChoice
+
+struct cUIIcon;
+struct cUIInput;
+struct cUIListBox;
+struct cUIMenu;
+struct cUIScreen;
+struct cUIText;
+struct cUIThing;
+struct cUIVector;
+
+/** A tabbed page of PC options (see the file comment). */
+struct cPCStateTabbedMenu : public cFEState {
+    enum {
+        kScreenRows = 11,           ///< the screen's rows "0" .. "9", "a" (name text "<row>t", list box "<row>b")
+        kMaxTabs = 4
+    };
+
+    /**
+     * @param engine     the UI engine
+     * @param stateId    the front end's id of the PS2 state the page replaces (cFECustom::getPrevState returns to its
+     *                   parent: the Options list)
+     * @param title      the page's title
+     * @param logName    the page's name in the host log
+     * @param tabs       the tabs' names (@p numTabs of them, at most kMaxTabs)
+     */
+    cPCStateTabbedMenu(cUIEngine* engine, int stateId, const char* title, const char* logName,
+                       const char* const* tabs, int numTabs);
+
+    virtual void onCreateScreen();
+    virtual bool onInputBegin(cUIInput* input);
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
+    virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int index);
+    virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    virtual void onPreRender2D();
+    virtual void onUpdate();
+
+  protected:
+    // ---- the page's rows ----
+    /** The number of rows of tab @p tab. */
+    virtual int rowCount(int tab) = 0;
+    /** Row @p row's name: ASCII, or "@xxxxxxxx" for the game's text with that string id (it follows the language). */
+    virtual const char* rowLabel(int tab, int row) = 0;
+    /**
+     * Row @p row's choices in menu order (up to @p max into @p out; a label in the AddLabel forms) and the current
+     * one's index (@p current). @return the count (1: a value that left / right does not change)
+     */
+    virtual int rowChoices(int tab, int row, sPlatChoice* out, int max, int* current) = 0;
+    /** 0 for a slider (stops at its ends); lists wrap around. */
+    virtual bool rowWraps(int tab, int row);
+    /** 0 greys the row out (it cannot be focused). */
+    virtual bool rowActive(int tab, int row);
+    /** 1 when the row has a staged change (drawn in the focus bar's orange). */
+    virtual bool rowStaged(int tab, int row) = 0;
+    /** Stages row @p row = @p to (one of its choices). */
+    virtual void changeRow(int tab, int row, const sPlatChoice& to) = 0;
+    /** 1 when cross does something on the row (selectRow). */
+    virtual bool rowSelectable(int tab, int row);
+    /** Cross on a selectable row. */
+    virtual void selectRow(int tab, int row);
+    /** Row @p row's help line into @p buf (@p size bytes). */
+    virtual void rowHelp(int tab, int row, char* buf, int size) = 0;
+
+    // ---- staging ----
+    /** 1 when changes are staged. */
+    virtual bool pending() = 0;
+    /** Applies the staged changes (and writes them). */
+    virtual void commit() = 0;
+    /** Drops the staged changes. */
+    virtual void discard() = 0;
+    /** The page is left: submits the game's settings it changed (the back-end interfaces, as the PS2 screens did). */
+    virtual void submit() = 0;
+    /** After commit: 1 to ask "Keep these settings?" (onKeep follows). */
+    virtual bool keepPrompt();
+    /** "Keep these settings?" was answered: yes, or no / the time-out. */
+    virtual void onKeep(bool keep);
+    /** 1 while the page takes every input itself (Controls: a rebinding's capture). */
+    virtual bool busy();
+
+    // ---- for the pages ----
+    /** Refills the visible rows, the help line and the button help (after a change of what the rows show). */
+    void refresh();
+    /** The tab shown. */
+    int tab() const { return mTab; }
+    /** The row the menu has focused (the tab's row index). */
+    int focusedRow();
+    /** Logs @p fmt in the page's name. */
+    void log(const char* fmt, ...);
+
+  private:
+    cUIMenu* menu();
+    /** Fills screen row @p i with the tab's row @p row, or hides it (@p row past the tab's rows). */
+    void fillRow(int i, int row);
+    /** Fills the visible rows (the tab's rows from the scroll offset). */
+    void fill();
+    /** Makes the tab strip's objects (the pictures, the names, the highlight). */
+    void makeStrip();
+    /** Lays the strip out over the menu and slides the highlight; each frame, transitions included. */
+    void layoutStrip();
+    /** The first row of the current tab the menu can select from row @p from on (wrapping), or 0. */
+    int selectableRow(int from);
+    /** Applies the staged changes (then "Keep these settings?" when the page asks it). */
+    void apply();
+    /** Leaves for the Options list, as the PS2 pages' back did (@p misc: the back widget's misc data). */
+    void leave(int misc);
+    /** Backs out as the menu's back press does (for a back decided in a popup). */
+    void back();
+    /** The button help: square "Apply changes" while changes are staged, cross "Select" on a selectable row. */
+    void showButtons();
+    /** Draws the rows with a staged change in the staged colours, and the others back in the rows' colours. */
+    void markRows();
+    /** Moves row @p row of the current tab @p delta choices (staged), then refills. */
+    void change(int row, int delta);
+    /** Shows tab @p tab (wrapping) and selects the row it had focused (its first selectable one the first time). */
+    void setTab(int tab);
+    /** The help line of the focused row. */
+    void showHelp();
+
+    const char* mTitle;
+    const char* mLogName;
+    const char* const* mTabNames;
+    int mNumTabs;
+    int mTab;
+    int mOffset;                    ///< the menu's scroll offset: screen row i shows the tab's row mOffset + i
+    int mFocus[kMaxTabs];           ///< each tab's focused row (-1: not shown yet)
+    cUIText* mTabText[kMaxTabs];    ///< the strip's tab names
+    cUIIcon* mShoulder[2];          ///< the L1 and R1 pictures
+    cUIVector* mTabBar;             ///< the active tab's highlight (a copy of the focus bar)
+    float mBox[kMaxTabs][2];        ///< each tab's box: left x and width (the screen's units), from the last layout
+    float mBarAt[2];                ///< the highlight's box now (x, width)
+    float mSlideFrom;               ///< the highlight's x when the slide began (-1: no slide; placed at once)
+    float mSlideFromW;              ///< ... and its width
+    unsigned long long mSlideStart; ///< the slide's start (HostMonotonicNs)
+    int mAsking;                    ///< the popup up: 0 none, 1 "Apply changes?", 2 "Keep these settings?"
+    int mLeaveAfter;                ///< leave once the keep popup is answered (back, then "yes" to apply)
+    int mDeferred;                  ///< what a closing popup asked for, done at the next update
+    unsigned int mMarked;           ///< the screen rows drawn in the staged colours (bit per screen row)
+    unsigned int mLists;            ///< the screen rows whose value left / right changes (bit per screen row)
+    bool mArrowsHidden;             ///< the value arrows hidden (the focused row's value does not change)
+};
+
+#endif /* PC_OPTIONSMENU_H */
