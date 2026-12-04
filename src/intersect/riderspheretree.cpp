@@ -1553,11 +1553,11 @@ extern t4Vector t4vect_Zero;
  * @param cap   (host only) the number of records @p out holds
  * @return the number of hits
  */
+int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out
 #ifdef HOST
-int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap) const
-#else
-int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out) const
+                                   , int cap
 #endif /* HOST */
+                                   ) const
 {
     t4Vector pos;
     t4Vector hn;
