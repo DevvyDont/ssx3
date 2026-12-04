@@ -83,11 +83,32 @@ struct cWorldIntersectType {
     virtual bool IsInBoxTransformed(const t3Vector& bMin, const t3Vector& bMax) const = 0; // 9 ([O] const t3vect&, t3Vector's base there)
 
     // Methods bound to their retail symbols by asm labels.
+    // The callers pass the room left in @p ti as a fourth argument, which retail never reads; the host reads it (the
+    // hit-array guard below).
+#ifdef HOST
+    int IsMeshInt(tPolyModelMesh* mesh, int is2Sided, tIntersectInfo* ti, int cap) const
+        __asm__("cWorldIntersectType_IsMeshInt");
+#else
     int IsMeshInt(tPolyModelMesh* mesh, int is2Sided, tIntersectInfo* ti) const
         __asm__("cWorldIntersectType_IsMeshInt");
+#endif /* HOST */
     bool IsPatchInt(const tPatchRecord* pPatch, tAIFwdDiff* pFwdDiff, t4Vector& ipos, t4Vector& inorm, float& hitParam,
                     t2Vector& uv, tIntHint* hint) const __asm__("cWorldIntersectType_IsPatchInt");
 };
+
+#ifdef HOST
+/**
+ * The host's hit-array guard (round C2, notes/port/MODES.md): the hit writers (IsMeshInt, intersect_instanceIntersect,
+ * the terrain patch writers) write one record per hit with no capacity check, on the PS2 too, so a query with more hits
+ * than its caller's array holds (the 128 of cBXNash::staticObjectIntersect1, the 64 of intersect_instanceIntersect's
+ * own array) writes over the stack. On the host each writer stops at the capacity instead and calls this, which logs
+ * the first time per writer (host/plat/hostlog.c). It never triggers unless the array would overflow.
+ *
+ * @param writer  the writing function's name
+ * @param cap     the capacity reached
+ */
+extern "C" void HostHitArrayFull(const char* writer, int cap);
+#endif /* HOST */
 
 // Where the vptr sits (it follows the class's own data; the size rounds up to 0x60): for the hand-written slot calls
 // that stay (VPTR_AT; VPTR_OF would give 0x5C).

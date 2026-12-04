@@ -12,6 +12,13 @@ void HostLog(const char* module, const char* fmt, ...) __attribute__((format(pri
 /** Prints "[module] FATAL: message", then aborts: a platform piece reached a case it does not implement yet. */
 void HostFatal(const char* module, const char* fmt, ...) __attribute__((format(printf, 2, 3), noreturn));
 
+/**
+ * The hit-array guard (round C2; declared for the game in include/intersect/worldinttypes.h): a world-intersection hit
+ * writer reached its caller's capacity and stopped there, where the PS2 writes past the array. Logs "[guard] ..." the
+ * first time per writer.
+ */
+void HostHitArrayFull(const char* writer, int cap);
+
 #ifdef __cplusplus
 }
 #endif

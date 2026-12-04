@@ -1544,14 +1544,20 @@ extern t4Vector t4vect_Zero;
  * For meshes of fewer than 11 triangles tests each triangle with IsTriInt (one-sided) or Is2SidedTriInt
  * (two-sided), skipping triangles whose normal points along rejectNormal (dot > 0.8) when useRejectNormal is set;
  * larger meshes first test each 10-face box (IsInBoxTransformed). Each hit fills a record in @p out (type 2,
- * position, normal). The hit capacity On Tour passes as num is not declared here.
+ * position, normal). The hit capacity On Tour passes as num is not declared here: retail writes every hit; the host
+ * reads it as @p cap and stops there (the hit-array guard, worldinttypes.h HostHitArrayFull).
  *
  * @param mesh  the polygon mesh
  * @param flag  nonzero for two-sided triangles (On Tour is2Sided)
  * @param out   out: the hit records
+ * @param cap   (host only) the number of records @p out holds
  * @return the number of hits
  */
+#ifdef HOST
+int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out, int cap) const
+#else
 int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInfo* out) const
+#endif /* HOST */
 {
     t4Vector pos;
     t4Vector hn;
@@ -1576,6 +1582,12 @@ int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInf
             if (isHit == 0) {
                 continue;
             }
+#ifdef HOST
+            if (n >= cap) {             // the hit-array guard: retail writes past the caller's array
+                HostHitArrayFull("cWorldIntersectType_IsMeshInt", cap);
+                return n;
+            }
+#endif /* HOST */
             tIntersectInfo* record = &out[n];
             record->Patch = 0;
             record->HitType = 2;
@@ -1623,6 +1635,12 @@ int cWorldIntersectType::IsMeshInt(tPolyModelMesh* mesh, int flag, tIntersectInf
                 if (isHit == 0) {
                     continue;
                 }
+#ifdef HOST
+                if (n >= cap) {             // the hit-array guard: retail writes past the caller's array
+                    HostHitArrayFull("cWorldIntersectType_IsMeshInt", cap);
+                    return n;
+                }
+#endif /* HOST */
                 tIntersectInfo* record = &out[n];
                 record->Patch = 0;
                 record->HitType = 2;

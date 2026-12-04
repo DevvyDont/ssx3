@@ -913,6 +913,12 @@ int cOverlapList::terrainIntersect(cWorldIntersectType* query, tIntersectInfo* h
         if (!cWorldIntersectType_IsPatchInt(query, obj, node, (t4Vector*)&pos, (t4Vector*)&nrm, &dist, (t4Vector*)&uv, hitCache)) {
             continue;
         }
+#ifdef HOST
+        if (n >= cap) {                 // the hit-array guard (worldinttypes.h)
+            HostHitArrayFull("cOverlapList_terrainIntersect", cap);
+            break;
+        }
+#endif /* HOST */
         reset_333EF8(&hits[n]);
         (*(&hits[n].Ipos)) = pos;
         (*(&hits[n].Inorm)) = nrm;
@@ -1614,6 +1620,12 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
         intersectType->UnTransform();
 #endif /* RETAIL_VTABLES */
         for (int j = 0; j < inum; j++) {
+#ifdef HOST
+            if (n >= cap) {             // the hit-array guard: retail writes past the caller's array (worldinttypes.h)
+                HostHitArrayFull("intersect_instanceIntersect", cap);
+                return n;
+            }
+#endif /* HOST */
             ii[j].Inorm = vu0MtxMul_4888(boneMat, ii[j].Inorm);
             buf[n] = ii[j];
             buf[n].Ipos = vu0MtxMul_4888(boneMat, MulVec_4888(buf[n].Ipos, scl));
@@ -2073,6 +2085,12 @@ extern "C" void TerrainCallback_intersectpatch(void* vctx, void* vobj)
     if (!overlap_335960(ctx->intersecttype, obj)) return;
     cAIFwdDiffCache_GetFwdDiff(((void*)ctx->fwddiffcache), obj, &node);
     if (!cWorldIntersectType_IsPatchInt(ctx->intersecttype, obj, node, &pos, &nrm, &dist, &uv, ctx->hint)) return;
+#ifdef HOST
+    if (*ctx->numintersectinfo >= ctx->maxintersectinfo) {  // the hit-array guard (worldinttypes.h)
+        HostHitArrayFull("TerrainCallback_intersectpatch", ctx->maxintersectinfo);
+        return;
+    }
+#endif /* HOST */
     reset_335960(&(ctx->intersectinfo)[*ctx->numintersectinfo]);
     (ctx->intersectinfo)[*ctx->numintersectinfo].Ipos = pos;
     (ctx->intersectinfo)[*ctx->numintersectinfo].Inorm = nrm;

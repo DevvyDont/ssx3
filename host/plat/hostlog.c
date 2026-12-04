@@ -1,4 +1,4 @@
-// Host platform layer: the boot log (hostlog.h). Never compiled by the PS2 build.
+// Host platform layer: the boot log (hostlog.h) and the hit-array guard's report. Never compiled by the PS2 build.
 #include "hostlog.h"
 
 #include <stdarg.h>
@@ -32,4 +32,19 @@ void HostFatal(const char* module, const char* fmt, ...)
     fputc('\n', stderr);
     fflush(stderr);
     abort();
+}
+
+void HostHitArrayFull(const char* writer, int cap)
+{
+    enum { kWriters = 8 };
+    static const char* seen[kWriters];
+    int i;
+
+    for (i = 0; i < kWriters && seen[i]; i++)
+        if (seen[i] == writer)
+            return;
+    if (i < kWriters)
+        seen[i] = writer;
+    HostLog("guard", "%s: the hit array is full (%d records): its later hits are dropped, where the PS2 writes past "
+            "the array (round C2, notes/port/MODES.md); logged once", writer, cap);
 }
