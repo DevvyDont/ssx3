@@ -215,6 +215,11 @@ struct sGfxRecord {
      * pass (shadows.cpp; its owner the shadow's target), whose UVs follow the projector.
      */
     int mPaceVertices;
+    /**
+     * Round J1: 1 when the object sits at its view's eye (the sky: cSkyBox::render draws it at the camera's position)
+     * and @c fps is not native. A back end composes it with GfxAtEyeClip: in double, at the eye of the view itself.
+     */
+    int mAtEye;
 };
 
 /**
@@ -231,7 +236,8 @@ enum eGfxFxKind {
     kGfxFxDynamic = 2,          ///< RenderDynamicParticleEmitter (0x510): the sub-emitter ring at the picture's ages
     kGfxFxDynamicColour = 3,    ///< ... RenderDynamicParticleEmitter1 (0xA00)
     kGfxFxRibbonHead = 4,       ///< a board trail's newest batch: its last strip pair moves from the older tick's
-    kGfxFxSilhouette = 5        ///< a rider's shadow silhouette (its target's clip space): lerped vertex by vertex
+    kGfxFxSilhouette = 5,       ///< a rider's shadow silhouette (its target's clip space): lerped vertex by vertex
+    kGfxFxStrip = 6             ///< round J1: a RenderTriStrip strip in world space (GfxStripEval): its rows paired
 };
 
 /**
@@ -487,11 +493,37 @@ void GfxScreenToClip(float m[4][4]);
 /**
  * Round FX1 (particles.cpp): fx @p b of the newer tick at @p alpha between its older tick's partner @p a and it,
  * projected by @p screenWorld (the picture's), into @p out (at most b.mMaxVertices). @p ticks: the vblanks between
- * the two. @return the vertices written, or -1: not a particle kind, or the pair does not fit (the draw is then
- * drawn as the newer tick's, re-projected)
+ * the two. A strip (kGfxFxStrip, round J1) goes to GfxStripEval. @return the vertices written, or -1: not a
+ * particle kind, or the pair does not fit (the draw is then drawn as the newer tick's, re-projected)
  */
 int GfxFxEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
               int ticks, const float screenWorld[4][4], sGfxVertex* out);
+
+struct tBxVertex;
+
+/**
+ * Round J1 (ribbons.cpp): tags the list's last draw, strip @p src of @p numVerts (RenderTriStrip, world space) from
+ * call site @p key, as a kGfxFxStrip. Its state keeps the strip's world vertices.
+ */
+void GfxStripTag(sGfxDrawList* list, const tBxVertex* src, int numVerts, const void* key);
+
+/**
+ * Round J1: how well strip fx @p b of the newer tick continues the older tick's strip @p a (same call site): the
+ * rows' best alignment (GfxStripEval) and how far they moved; @p maxVertices: the most GfxStripEval writes for the
+ * pair. @return the cost (lower is better), or -1 when @p a cannot be its older self (the heads more than @p maxStep
+ * apart, another layout)
+ */
+float GfxStripPairCost(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB,
+                       float maxStep, int* maxVertices);
+
+/**
+ * Round J1: strip fx @p b at @p alpha after its older tick's partner @p a, projected by @p screenWorld, into @p out
+ * as triangles (at most b.mMaxVertices). The strips are ribbons of rows (vertex pairs, one odd leading vertex), the
+ * newest first. A row keeps its partner across a ring step (the shift with the most rigid motion); new rows grow out
+ * of the older head, retired ones fade at the tail. @return the vertices written, or -1 (drawn as the newer tick's)
+ */
+int GfxStripEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB,
+                 float alpha, const float screenWorld[4][4], sGfxVertex* out);
 
 /** The wireframes GfxBoxesEnabled selects: model boxes, patch lines. */
 enum { kGfxBoxesModels = 1, kGfxBoxesPatches = 2 };
@@ -527,6 +559,15 @@ float GfxMipLevel(float w, int levels, float lodK);
  * times its view's clip matrix), the UV after the record's texgen, its colour.
  */
 void GfxMeshVertex(const sGfxRecord& rec, const float clip[4][4], int i, sGfxVertex* out);
+
+/**
+ * Round J1: the object -> clip matrix of an sGfxRecord::mAtEye record: its object matrix's rows 0-2 times @p view, in
+ * double, and as its translation the eye of @p view (solved from it in double). The game's camera position and the
+ * view's translation are floats near 500,000 (steps of 0.03): composed in float, the sky (150 units round the eye)
+ * moved by up to a pixel at random from one picture to the next, though the camera hardly moved.
+ * @return 0 when @p view has no eye (orthographic): @p out is then the float product, as for any record
+ */
+int GfxAtEyeClip(const float world[4][4], const float view[4][4], float out[4][4]);
 
 /**
  * SSX3_GFX_2D: 1 (the default) when the back ends draw the immediate triangle draws (2D, HUD, text); 0 leaves only

@@ -251,6 +251,7 @@ cPCGraphicsMan::cPCGraphicsMan()
     memset(mTexLodK, 0, sizeof mTexLodK);
     mCharStamp = 0;
     mRecordOwner = 0;
+    mRecordAtEye = 0;
     mFrameDir = GfxGetEnv("SSX3_FRAME_DIR");
     const char* every = GfxGetEnv("SSX3_FRAME_EVERY");
     mFrameEvery = 0;
@@ -629,7 +630,9 @@ void cPCGraphicsMan::RenderTriStrip(int numVerts, tBxVertex* src, int isStatic)
     if (numVerts < 3)
         return;
     sDrawState* ds = m_pCurrentDrawState;
-    addStrip(src, numVerts);
+    sGfxDraw* d = addStrip(src, numVerts);
+    if (d && d->mProj >= 0)             // round J1: the strip between ticks, in world space (ribbons.cpp)
+        GfxStripTag(&mList, src, numVerts, __builtin_return_address(0));
     ds->m_bitGroups[0] &= ~0x3C0u;
     ds->m_bitGroups[3] &= 0xC0000000u;
 }
@@ -1052,6 +1055,7 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
     r->mKind = kGfxRecordMesh;
     r->mView = view;
     r->mOwner = mRecordOwner;
+    r->mAtEye = mRecordAtEye;
     r->mSource = mesh->mSource;
     r->mId = mesh->mId;
     for (int i = 0; i < 4; i++) {
@@ -1152,6 +1156,9 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     }
     quadTest(instance);
     mRecordOwner = instance;            // round F1: the mesh records' owner (framepace.cpp matches them by it)
+    // round J1: flags 0x5420 are cSkyBox::render's alone (the sky, at the camera's position): with fps not native its
+    // meshes are composed at the view's eye (GfxAtEyeClip); native pictures stay as they were
+    mRecordAtEye = flags == 0x5420 && GfxPaceKeep();
     updateMatrices();
     t4Vector lo, hi;
     lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;

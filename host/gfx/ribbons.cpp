@@ -241,3 +241,249 @@ void cPCGraphicsMan::RenderBoardWake(tBoardWakeVertex** verts, int numSegmentsWi
     ds->m_bitGroups[3] &= 0xC0000000u;
     *ds = gRibbonDefaultDrawState;
 }
+
+// ---- round J1: RenderTriStrip ribbons between ticks -------------------------------------------------------------
+//
+// cAirStreamerFX::render (the trail of an airborne board), cSpeedBoostFX::render (the boost ribbons) and
+// cTrickBoostFX::render (the trick boost's board blur) build their strips each tick from a ring of stored rows, moved
+// by the rider's current state: + 0.7 x the hips' position, +- the board's axis x half the width, the head row
+// rewritten; the ring steps every tick or every second one. Re-projected only, a strip stood still in the world for a
+// tick while the rider moved on, then jumped. Here each strip keeps its world vertices; a picture pairs the rows of
+// the two ticks (the shift along the ring with the most rigid motion) and draws them between.
+
+namespace {
+
+enum {
+    kStripMaxVerts = 128,       ///< longer strips are not kept (the effects above send at most 52)
+    kStripMaxShift = 3          ///< the most rows a ring steps in a tick
+};
+
+/** A kept strip: the header, then mNum sStripVertex. */
+struct sStripHead {
+    int mNum;
+    int mClampU, mClampV;       ///< the draw's CLAMP (a V that wraps is lerped forward under REPEAT)
+    int mPad;
+};
+
+/** A kept strip vertex: tBxVertex's world position, its texture coordinates and its colour (GS bytes). */
+struct sStripVertex {
+    float mP[4];
+    float mU, mV, mQ;
+    unsigned char mRgba[4];
+};
+
+/** A kept strip's rows: @c lead (1: an odd leading vertex) and @c rows vertex pairs after it. */
+struct sStripView {
+    const sStripHead* mHead;
+    const sStripVertex* mV;
+    int mLead, mRows;
+};
+
+int StripView(const sGfxFx& f, const unsigned char* data, sStripView* v)
+{
+    if (f.mKind != kGfxFxStrip || f.mSize < (int)sizeof(sStripHead))
+        return 0;
+    v->mHead = (const sStripHead*)data;
+    int n = v->mHead->mNum;
+    if (n < 3 || f.mSize < (int)sizeof(sStripHead) + n * (int)sizeof(sStripVertex))
+        return 0;
+    v->mV = (const sStripVertex*)(data + sizeof(sStripHead));
+    v->mLead = n & 1;
+    v->mRows = (n - v->mLead) / 2;
+    return 1;
+}
+
+/** The middle of row @p r (the side offsets cancel). */
+void RowMid(const sStripView& s, int r, double out[3])
+{
+    const sStripVertex* v = s.mV + s.mLead + 2 * r;
+    for (int k = 0; k < 3; k++)
+        out[k] = 0.5 * ((double)v[0].mP[k] + v[1].mP[k]);
+}
+
+/**
+ * The shift @p *shift (older row i is newer row i + shift) whose rows move most alike, past the older head (it is
+ * rewritten each tick), and their mean motion @p meanD. Near-ties go to the smaller shift. @return the spread (mean
+ * squared deviation from the mean motion), or -1 when no shift has two rows to compare
+ */
+double StripAlign(const sStripView& a, const sStripView& b, int* shift, double meanD[3])
+{
+    double best = -1.0;
+    double costs[kStripMaxShift + 1], means[kStripMaxShift + 1][3];
+    for (int d = 0; d <= kStripMaxShift; d++) {
+        costs[d] = -1.0;
+        int last = a.mRows < b.mRows - d ? a.mRows : b.mRows - d;
+        if (last - 1 < 2)
+            continue;
+        double sum[3] = {0.0, 0.0, 0.0}, sq = 0.0;
+        for (int i = 1; i < last; i++) {
+            double ma[3], mb[3];
+            RowMid(a, i, ma);
+            RowMid(b, i + d, mb);
+            for (int k = 0; k < 3; k++) {
+                double x = mb[k] - ma[k];
+                sum[k] += x, sq += x * x;
+            }
+        }
+        int c = last - 1;
+        double spread = sq / c;
+        for (int k = 0; k < 3; k++)
+            means[d][k] = sum[k] / c, spread -= means[d][k] * means[d][k];
+        costs[d] = spread < 0.0 ? 0.0 : spread;
+        if (best < 0.0 || costs[d] < best)
+            best = costs[d];
+    }
+    if (best < 0.0) {           // too short to tell: the growth, no motion
+        int d = b.mRows - a.mRows;
+        *shift = d < 0 ? 0 : (d > kStripMaxShift ? kStripMaxShift : d);
+        meanD[0] = meanD[1] = meanD[2] = 0.0;
+        return -1.0;
+    }
+    for (int d = 0; d <= kStripMaxShift; d++)
+        if (costs[d] >= 0.0 && costs[d] <= best * 1.25 + 0.01) {
+            *shift = d;
+            memcpy(meanD, means[d], sizeof means[d]);
+            return costs[d];
+        }
+    return -1.0;
+}
+
+/** (x, y, z, w) x @p m, as cPCGraphicsMan::addStrip (Apply, then ToClip), with @p s's texture and colour. */
+void StripOut(sGfxVertex* o, const float p[4], float u, float v, float q, const unsigned char rgba[4],
+              const float m[4][4])
+{
+    float sx = m[0][0] * p[0] + m[1][0] * p[1] + m[2][0] * p[2] + m[3][0] * p[3];
+    float sy = m[0][1] * p[0] + m[1][1] * p[1] + m[2][1] * p[2] + m[3][1] * p[3];
+    float sz = m[0][2] * p[0] + m[1][2] * p[1] + m[2][2] * p[2] + m[3][2] * p[3];
+    float sw = m[0][3] * p[0] + m[1][3] * p[1] + m[2][3] * p[2] + m[3][3] * p[3];
+    o->mX = sx / (kGfxScreenWidth * 0.5f) - sw;
+    o->mY = sw - sy / (kGfxScreenHeight * 0.5f);
+    o->mZ = sw - sz;
+    o->mW = sw;
+    float r = q != 0.0f ? 1.0f / q : 1.0f;
+    o->mU = u * r;
+    o->mV = v * r;
+    o->mR = rgba[0], o->mG = rgba[1], o->mB = rgba[2], o->mA = rgba[3];
+}
+
+/** @p a's texture coordinate as one to lerp toward @p b: a REPEAT coordinate that wrapped is unwrapped. */
+float Unwrap(float a, float b, int clamp)
+{
+    if (b - a > 0.5f)
+        return clamp ? b : a + 1.0f;
+    if (a - b > 0.5f)
+        return clamp ? b : a - 1.0f;
+    return a;
+}
+
+/** Vertex @p va .. @p vb at @p alpha (k = 1 - alpha) into @p o (world), alpha 1 giving @p vb exactly. */
+void StripLerp(sStripVertex* o, const sStripVertex& va, const sStripVertex& vb, float alpha, float k,
+               const sStripHead& h)
+{
+    for (int j = 0; j < 4; j++)
+        o->mP[j] = va.mP[j] * k + vb.mP[j] * alpha;
+    o->mU = Unwrap(va.mU, vb.mU, h.mClampU) * k + vb.mU * alpha;
+    o->mV = Unwrap(va.mV, vb.mV, h.mClampV) * k + vb.mV * alpha;
+    o->mQ = va.mQ * k + vb.mQ * alpha;
+    for (int j = 0; j < 4; j++)
+        o->mRgba[j] = (unsigned char)((float)va.mRgba[j] * k + (float)vb.mRgba[j] * alpha + 0.5f);
+}
+
+}  // namespace
+
+void GfxStripTag(sGfxDrawList* list, const tBxVertex* src, int numVerts, const void* key)
+{
+    if (numVerts < 3 || numVerts > kStripMaxVerts || list->mNumDraws <= 0)
+        return;
+    const sGfxDraw& d = list->mDraws[list->mNumDraws - 1];
+    int size = (int)sizeof(sStripHead) + numVerts * (int)sizeof(sStripVertex);
+    unsigned char* st = GfxDrawListAddFx(list, kGfxFxStrip, key, 0, size, 3 * (numVerts - 2));
+    if (!st)
+        return;
+    sStripHead* h = (sStripHead*)st;
+    h->mNum = numVerts;
+    h->mClampU = d.mState.mClampU, h->mClampV = d.mState.mClampV, h->mPad = 0;
+    sStripVertex* v = (sStripVertex*)(st + sizeof(sStripHead));
+    for (int i = 0; i < numVerts; i++) {
+        const tBxVertex& s = src[i];
+        v[i].mP[0] = s.p.x, v[i].mP[1] = s.p.y, v[i].mP[2] = s.p.z, v[i].mP[3] = s.p.w;
+        v[i].mU = s.u, v[i].mV = s.v, v[i].mQ = s.one;
+        v[i].mRgba[0] = (unsigned char)s.r, v[i].mRgba[1] = (unsigned char)s.g;
+        v[i].mRgba[2] = (unsigned char)s.b, v[i].mRgba[3] = (unsigned char)s.a;
+    }
+}
+
+float GfxStripPairCost(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB,
+                       float maxStep, int* maxVertices)
+{
+    sStripView va, vb;
+    if (!StripView(a, dataA, &va) || !StripView(b, dataB, &vb) || va.mLead != vb.mLead)
+        return -1.0f;
+    *maxVertices = 3 * (va.mHead->mNum + vb.mHead->mNum);
+    double dh = 0.0;
+    for (int k = 0; k < 3; k++) {
+        double x = (double)vb.mV[0].mP[k] - va.mV[0].mP[k];
+        dh += x * x;
+    }
+    if (dh > (double)maxStep * maxStep)
+        return -1.0f;
+    int shift;
+    double meanD[3];
+    double spread = StripAlign(va, vb, &shift, meanD);
+    if (spread < 0.0)
+        return (float)(0.25 * dh);
+    return (float)(spread + 0.25 * (meanD[0] * meanD[0] + meanD[1] * meanD[1] + meanD[2] * meanD[2]));
+}
+
+int GfxStripEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB,
+                 float alpha, const float screenWorld[4][4], sGfxVertex* out)
+{
+    static int sOn = -1;        // SSX3_PACE_STRIPS=0: the strips as the newer tick's, re-projected (round FX1)
+    if (sOn < 0) {
+        const char* e = GfxGetEnv("SSX3_PACE_STRIPS");
+        sOn = !e || *e != '0';
+    }
+    sStripView va, vb;
+    if (!sOn || !StripView(a, dataA, &va) || !StripView(b, dataB, &vb) || va.mLead != vb.mLead || va.mRows < 1
+        || vb.mRows < 1)
+        return -1;
+    if (a.mSize == b.mSize && !memcmp(dataA, dataB, (size_t)b.mSize))
+        return -1;              // the same strip both ticks: B's, re-projected
+    int shift;
+    double meanD[3];
+    StripAlign(va, vb, &shift, meanD);
+    const float k = 1.0f - alpha;
+    const sStripHead& h = *vb.mHead;
+    // the rows newest first: B's rows with their partners (a new row grows out of A's head row), then A's rows that
+    // B no longer has, carried along by the mean motion and fading out
+    sStripVertex rows[2 * kStripMaxVerts + 1];
+    int n = 0;
+    if (vb.mLead)
+        StripLerp(&rows[n++], va.mV[0], vb.mV[0], alpha, k, h);
+    for (int j = 0; j < vb.mRows; j++) {
+        int i = j - shift;
+        i = i < 0 ? 0 : (i >= va.mRows ? va.mRows - 1 : i);
+        for (int e = 0; e < 2; e++)
+            StripLerp(&rows[n++], va.mV[va.mLead + 2 * i + e], vb.mV[vb.mLead + 2 * j + e], alpha, k, h);
+    }
+    for (int i = vb.mRows - shift; alpha < 1.0f && i < va.mRows; i++) {
+        if (i < 1 || n + 2 > 2 * kStripMaxVerts + 1)
+            continue;
+        for (int e = 0; e < 2; e++) {
+            sStripVertex& o = rows[n++];
+            o = va.mV[va.mLead + 2 * i + e];
+            for (int j = 0; j < 3; j++)
+                o.mP[j] = (float)((double)o.mP[j] + meanD[j] * alpha);
+            o.mRgba[3] = (unsigned char)((float)o.mRgba[3] * k + 0.5f);
+        }
+    }
+    if ((n - 2) * 3 > b.mMaxVertices)
+        return -1;
+    int used = 0;
+    for (int s = 0; s + 2 < n; s++)
+        for (int e = 0; e < 3; e++, used++) {
+            const sStripVertex& v = rows[s + e];
+            StripOut(&out[used], v.mP, v.mU, v.mV, v.mQ, v.mRgba, screenWorld);
+        }
+    return used;
+}

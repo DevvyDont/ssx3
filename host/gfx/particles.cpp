@@ -811,6 +811,8 @@ void cPCGraphicsMan::fxDynamic(const void* obj, int kind, const void* colours, f
 int GfxFxEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
               int ticks, const float screenWorld[4][4], sGfxVertex* out)
 {
+    if (b.mKind == kGfxFxStrip)         // round J1: a RenderTriStrip strip (ribbons.cpp)
+        return GfxStripEval(a, dataA, b, dataB, alpha, screenWorld, out);
     const int head = (int)sizeof(sPtFxHead);
     if (b.mKind < kGfxFxParticles || b.mKind > kGfxFxDynamicColour || a.mSize < head || b.mSize < head)
         return -1;

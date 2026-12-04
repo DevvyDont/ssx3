@@ -92,6 +92,12 @@ struct sRecordLerp {
     const sGfxModelVertex* mVertsB;
     int mNumVerts;
     int mOutFirst;                  ///< characters: the first of its vertices in mOut; else -1
+    /**
+     * Round J1: a shadow projector pass (sGfxRecord::mPaceVertices): only its UVs are lerped. Its positions are its
+     * patch's, which the pass must meet exactly (Z test GEQUAL); lerped in float they moved by an ulp now and then,
+     * and the shadow was gone from that picture.
+     */
+    int mUvOnly;
 };
 
 /** One interpolated 3D view of the newer tick. */
@@ -345,6 +351,8 @@ private:
     int mMaxFxDrawA;
     int* mFxDrawB;                  ///< per fx of the newer tick: its draw
     int mMaxFxDrawB;
+    unsigned char* mFxUsed;         ///< round J1: per fx of the older tick: a strip already paired
+    int mMaxFxUsed;
     double (*mInvA)[4][4];          ///< per projection of the older tick: inv(its clip), when mInvAOk
     unsigned char* mInvAOk;
     int mMaxInvA, mMaxInvAOk;
@@ -385,6 +393,7 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     mProjLerps = 0, mNumProjLerps = mMaxProjLerps = 0;
     mProjMap = mFxPair = mFxDrawA = mFxDrawB = 0;
     mMaxProjMap = mMaxFxPair = mMaxFxDrawA = mMaxFxDrawB = 0;
+    mFxUsed = 0, mMaxFxUsed = 0;
     mInvA = 0, mInvAOk = 0, mMaxInvA = mMaxInvAOk = mNumFxPair = 0;
     mPic = 0, mMaxPic = mPicNeed = mPicVertices = 0;
     mSaves = 0, mNumSaves = mMaxSaves = 0;
@@ -419,6 +428,7 @@ cGfxPaceBackend::~cGfxPaceBackend()
     free(mFxPair);
     free(mFxDrawA);
     free(mFxDrawB);
+    free(mFxUsed);
     free(mInvA);
     free(mInvAOk);
     free(mPic);
@@ -543,6 +553,7 @@ void cGfxPaceBackend::match()
         l.mVertsB = rb.mMeshVertices;
         l.mNumVerts = rb.mNumMeshVertices;
         l.mOutFirst = -1;
+        l.mUvOnly = !rb.mCharPass && rb.mPaceVertices;
         if (rb.mCharPass || rb.mPaceVertices) {
             l.mOutFirst = outTotal;
             outTotal += rb.mNumMeshVertices;
@@ -624,8 +635,10 @@ void cGfxPaceBackend::matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, flo
     int extra = 0, pairs = 0;
     if (b.mNumFx > 0 && a.mNumFx > 0 && Reserve((void**)&mFxPair, &mMaxFxPair, b.mNumFx, sizeof(int))
         && Reserve((void**)&mFxDrawA, &mMaxFxDrawA, a.mNumFx, sizeof(int))
-        && Reserve((void**)&mFxDrawB, &mMaxFxDrawB, b.mNumFx, sizeof(int))) {
+        && Reserve((void**)&mFxDrawB, &mMaxFxDrawB, b.mNumFx, sizeof(int))
+        && Reserve((void**)&mFxUsed, &mMaxFxUsed, a.mNumFx, 1)) {
         mNumFxPair = b.mNumFx;
+        memset(mFxUsed, 0, (size_t)a.mNumFx);
         for (int i = 0; i < a.mNumFx; i++)
             mFxDrawA[i] = -1;
         for (int i = 0; i < b.mNumFx; i++)
@@ -638,6 +651,27 @@ void cGfxPaceBackend::matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, flo
                 mFxDrawB[b.mDraws[d].mFx] = d;
         for (int i = 0; i < b.mNumFx; i++) {
             const sGfxFx& f = b.mFx[i];
+            if (f.mKind == kGfxFxStrip) {   // round J1: the older strip of its call site that it continues best
+                int found = -1, most = 0;
+                float best = 0.0f;
+                for (int j = 0; j < a.mNumFx; j++) {
+                    int n = 0;
+                    float c = a.mFx[j].mKind != kGfxFxStrip || a.mFx[j].mKey != f.mKey || mFxUsed[j]
+                                  ? -1.0f
+                                  : GfxStripPairCost(a.mFx[j], a.mFxData + a.mFx[j].mData, f, b.mFxData + f.mData,
+                                                     maxStep, &n);
+                    if (c >= 0.0f && (found < 0 || c < best))
+                        found = j, best = c, most = n;
+                }
+                mFxPair[i] = found;
+                if (found >= 0) {
+                    mFxUsed[found] = 1;
+                    b.mFx[i].mMaxVertices = most;
+                    extra += most;
+                    pairs++;
+                }
+                continue;
+            }
             int nth = 0, found = -1;
             for (int j = 0; j < i; j++)
                 nth += b.mFx[j].mKind == f.mKind && b.mFx[j].mKey == f.mKey;
@@ -729,7 +763,8 @@ void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
         int lp = mProjMap[dr.mProj];
         const float(*now)[4] = lp >= 0 ? mProjLerps[lp].mNow : b.mProjs[dr.mProj].mScreenWorld;
         int paired = dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0;
-        if (lp >= 0 && !(paired && b.mFx[dr.mFx].mKind <= kGfxFxDynamicColour))     // (regenerated below)
+        int regen = paired && (b.mFx[dr.mFx].mKind <= kGfxFxDynamicColour || b.mFx[dr.mFx].mKind == kGfxFxStrip);
+        if (lp >= 0 && !regen)          // (the regenerated ones below)
             for (int v = dr.mFirstVertex; v < dr.mFirstVertex + dr.mNumVertices; v++)
                 Reproject(&mPic[v], b.mVertices[v], mProjLerps[lp].mR);
         if (!paired)
@@ -782,7 +817,41 @@ void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
 void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
 {
     fprintf(mTrace, "F %d %d %.3f", b.mFrame, mSubFrame, alpha);
-    int parts = 0, heads = 0;
+    int parts = 0, heads = 0, strips = 0;
+    // round J1: per call site, the strip whose head is nearest the screen's centre (the player's): strip vertices 0,
+    // 2 and 8 (the head, the next row, row 4)
+    const void* keys[8];
+    int best[8];
+    float bestD[8];
+    for (int d = 0; d < b.mNumDraws; d++) {
+        const sGfxDraw& dr = b.mDraws[d];
+        if (dr.mFx < 0 || dr.mFx >= b.mNumFx || dr.mRecord >= 0 || b.mFx[dr.mFx].mKind != kGfxFxStrip
+            || dr.mNumVertices < 9 || !(b.mVertices[dr.mFirstVertex].mW > 0.0f))
+            continue;
+        const sGfxVertex& h = b.mVertices[dr.mFirstVertex];
+        float x = (h.mX / h.mW + 1.0f) * 320.0f - 320.0f, y = (1.0f - h.mY / h.mW) * 224.0f - 260.0f;
+        int k = 0;
+        while (k < strips && keys[k] != b.mFx[dr.mFx].mKey)
+            k++;
+        if (k == strips) {
+            if (strips == 8)
+                continue;
+            keys[strips++] = b.mFx[dr.mFx].mKey, bestD[k] = 1e30f;
+        }
+        if (x * x + y * y < bestD[k])
+            bestD[k] = x * x + y * y, best[k] = d;
+    }
+    for (int k = 0; k < strips; k++) {
+        const sGfxDraw& dr = b.mDraws[best[k]];
+        fprintf(mTrace, " s%x", (unsigned int)(unsigned long)keys[k] & 0xFFFFF);
+        const int at[3] = {0, 6, 24};
+        for (int e = 0; e < 3; e++) {
+            const sGfxVertex& v = b.mVertices[dr.mFirstVertex + (at[e] < dr.mNumVertices ? at[e] : 0)];
+            fprintf(mTrace, " %.2f %.2f", v.mW > 0.0f ? (v.mX / v.mW + 1.0) * 320.0 : 0.0,
+                    v.mW > 0.0f ? (1.0 - v.mY / v.mW) * 224.0 : 0.0);
+        }
+        fprintf(mTrace, " %d", dr.mNumVertices);
+    }
     for (int d = 0; d < b.mNumDraws && (parts < 3 || heads < 1); d++) {
         const sGfxDraw& dr = b.mDraws[d];
         if (dr.mFx < 0 || dr.mFx >= b.mNumFx || dr.mRecord >= 0)
@@ -818,7 +887,14 @@ void cGfxPaceBackend::draw(float alpha)
         const sRecordLerp& l = mRecords[i];
         if (l.mOutFirst == -2)
             continue;
-        if (l.mOutFirst >= 0) {
+        if (l.mOutFirst >= 0 && l.mUvOnly) {
+            sGfxModelVertex* d = mOut + l.mOutFirst;
+            for (int j = 0; j < l.mNumVerts; j++) {
+                d[j] = l.mVertsB[j];
+                d[j].mU = l.mVertsA[j].mU * k + l.mVertsB[j].mU * alpha;
+                d[j].mV = l.mVertsA[j].mV * k + l.mVertsB[j].mV * alpha;
+            }
+        } else if (l.mOutFirst >= 0) {
             const float* p = &l.mVertsA[0].mX;
             const float* q = &l.mVertsB[0].mX;
             float* d = &mOut[l.mOutFirst].mX;

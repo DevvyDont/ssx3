@@ -363,6 +363,46 @@ float GfxMipLevel(float w, int levels, float lodK)
     return lod < 0.0f ? 0.0f : (lod > top ? top : lod);
 }
 
+int GfxAtEyeClip(const float world[4][4], const float view[4][4], float out[4][4])
+{
+    // the eye e: e x view[0..2][c] = -view[3][c] for the columns c = x, y, w (Cramer's rule, double)
+    static const int kCol[3] = {0, 1, 3};
+    double a[3][3], b[3];
+    for (int r = 0; r < 3; r++) {
+        for (int k = 0; k < 3; k++)
+            a[r][k] = view[k][kCol[r]];
+        b[r] = -(double)view[3][kCol[r]];
+    }
+    double det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                 + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    double scale = fabs(a[2][0]) + fabs(a[2][1]) + fabs(a[2][2]);   // the w column: 0 when orthographic
+    if (!(scale > 1e-12) || !(fabs(det) > 1e-12 * scale)) {
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++)
+                out[i][j] = world[i][0] * view[0][j] + world[i][1] * view[1][j] + world[i][2] * view[2][j]
+                            + world[i][3] * view[3][j];
+        return 0;
+    }
+    double eye[3];
+    for (int k = 0; k < 3; k++) {
+        double t[3][3];
+        memcpy(t, a, sizeof t);
+        for (int r = 0; r < 3; r++)
+            t[r][k] = b[r];
+        eye[k] = (t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1]) - t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0])
+                  + t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0])) / det;
+    }
+    for (int j = 0; j < 4; j++) {
+        for (int i = 0; i < 3; i++)
+            out[i][j] = (float)((double)world[i][0] * view[0][j] + (double)world[i][1] * view[1][j]
+                                + (double)world[i][2] * view[2][j] + (double)world[i][3] * view[3][j]);
+        // row 3: the point (eye, 1) x w, where the object's translation was: x, y and w come out 0, z the depth offset
+        out[3][j] = (float)(world[3][3] * (eye[0] * view[0][j] + eye[1] * view[1][j] + eye[2] * view[2][j]
+                                           + (double)view[3][j]));
+    }
+    return 1;
+}
+
 void GfxMeshVertex(const sGfxRecord& rec, const float clip[4][4], int i, sGfxVertex* out)
 {
     const sGfxModelVertex& v = rec.mMeshVertices[i];

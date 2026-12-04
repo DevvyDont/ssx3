@@ -282,10 +282,13 @@ void cGfxSoftwareBackend::drawMesh(const sGfxDrawList& list, const sGfxDraw& dra
         return;
     const float(*v)[4] = list.mViews[rec.mView].mClip;
     float m[4][4];
-    for (int i = 0; i < 4; i++)
-        for (int j = 0; j < 4; j++)
-            m[i][j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
-                      + rec.mWorld[i][3] * v[3][j];
+    if (rec.mAtEye)                             // round J1: the sky, composed at the view's eye
+        GfxAtEyeClip(rec.mWorld, v, m);
+    else
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++)
+                m[i][j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
+                          + rec.mWorld[i][3] * v[3][j];
     for (int k = 0; k + 2 < rec.mNumMeshIndices; k += 3) {
         sGfxVertex t[3];
         for (int e = 0; e < 3; e++)

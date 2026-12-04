@@ -2135,10 +2135,13 @@ void cGfxD3D11Backend::drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, 
         return;
     const float(*v)[4] = list.mViews[rec.mView].mClip;
     float* o = (float*)m.pData;
-    for (int i = 0; i < 4; i++)
-        for (int j = 0; j < 4; j++)
-            o[4 * i + j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
-                           + rec.mWorld[i][3] * v[3][j];
+    if (rec.mAtEye)                             // round J1: the sky, composed at the view's eye
+        GfxAtEyeClip(rec.mWorld, v, (float(*)[4])o);
+    else
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++)
+                o[4 * i + j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
+                               + rec.mWorld[i][3] * v[3][j];
     mContext->Unmap(mModelConstants, 0);
     drawRun(draw, mModelFirst[2 * d + 1], rec.mNumMeshIndices, 1, mModelFirst[2 * d]);
     mMeshDraws++;
