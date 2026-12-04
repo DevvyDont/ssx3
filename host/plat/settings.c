@@ -18,12 +18,22 @@ typedef struct {
 } sSettingDef;
 
 static const sSettingDef kDefs[] = {
-    {"display", "window_width", "1920", "the window's size at start, in pixels (made to fit the desktop)"},
+    {"display", "window_mode", "borderless", "windowed, borderless (fullscreen at the desktop's mode) or exclusive "
+                                             "(fullscreen at fullscreen_mode: the display mode changes); Alt+Enter "
+                                             "toggles windowed / fullscreen"},
+    {"display", "window_width", "1920", "the window's size (windowed), in pixels (made to fit the desktop)"},
     {"display", "window_height", "1080", ""},
-    {"display", "fullscreen", "0", "1: start in borderless fullscreen; Alt+Enter toggles it"},
-    {"display", "render_scale", "0", "0: render at the window's size; 1 to 8: the PS2's 640 x 448 times N, scaled"},
-    {"display", "aspect", "auto", "the picture's shape: auto (the window's), 4:3, 16:9, 16:10 or 21:9 (bars fill the "
-                                  "rest)"},
+    {"display", "fullscreen_mode", "", "window_mode = exclusive: WxH@HZ (2560x1440@165), WxH (the size's highest "
+                                       "refresh) or empty (the desktop's size at its highest refresh)"},
+    {"display", "monitor", "0", "the monitor the window opens on: 1, 2 ... (0: the primary)"},
+    {"display", "fullscreen", "0", "older files: 1 reads as window_mode = borderless when window_mode is empty"},
+    {"display", "render_resolution", "100", "the 3D's resolution, percent of the picture's size: 50 to 200"},
+    {"display", "render_scale", "0", "older files: 1 to 8: the PS2's 640 x 448 times N (wins over render_resolution); "
+                                     "0: render_resolution"},
+    {"display", "aspect", "auto", "the picture's shape: auto (the window's), 4:3, 16:9, 16:10, 21:9 or 32:9"},
+    {"display", "aspect_scaling", "bars", "a fixed aspect in a window of another shape: bars (black bars fill the "
+                                          "rest) or stretch (the picture stretched to the window, HUD included)"},
+    {"display", "brightness", "50", "0 to 100: the picture's brightness (a gamma curve); 50: the PS2's"},
     {"display", "widescreen", "1", "1: the 3D fills a wide picture with a wider view (Hor+), races and menus; race: "
                                    "races only; 0: 4:3, pillarboxed (movies always play 4:3)"},
     {"display", "ui", "native", "the 2D (HUD, menus, text) over a wide picture: native = its own shape at the "
@@ -31,7 +41,7 @@ static const sSettingDef kDefs[] = {
                                 "layout centred; stretch = stretched across (as PCSX2's widescreen patches)"},
     {"display", "ui_width", "2.4", "ui=native: the widest the HUD's edges sit apart, as an aspect (2.4: a 21:9 "
                                    "monitor's whole width, the middle of a 32:9 one; full = the picture's edges)"},
-    {"display", "ui_images", "centre", "full-screen pictures and backdrops (menus, the MComm frame): centre = their "
+    {"display", "ui_images", "extend", "full-screen pictures and backdrops (menus, the MComm frame): centre = their "
                                        "own shape; extend = their own shape, their edge columns continued across the "
                                        "sides; stretch = across the picture"},
     {"display", "vsync", "1", "1: at most one picture per display refresh, no tearing; 0: no wait, tearing allowed "
@@ -40,6 +50,13 @@ static const sSettingDef kDefs[] = {
                                  "between the ticks too, interpolated, as many as the display takes (vsync) or the "
                                  "PC draws; 10 to 1000: interpolated, at most that many per second. The game logic "
                                  "keeps its 59.94 Hz tick either way"},
+    {"display", "menu_fps", "monitor", "the front end and the pause menu: at most this many pictures a second "
+                                       "(and no more than fps): monitor (the display's refresh), 10 to 1000, or "
+                                       "uncapped"},
+    {"display", "background_fps", "30", "while the window is not focused: at most this many pictures a second (1 to "
+                                        "1000), same (as focused) or uncapped"},
+    {"display", "frame_smoothing", "1", "fps not native: 1: the pictures between the ticks blend the two ticks "
+                                        "(smooth motion); 0: each picture shows the newest tick"},
     {"display", "ps2_30fps_lock", "off", "off: 60 pictures per second where the PS2 dropped to 30 (Metro City's "
                                          "painted heavy areas, split screen); classic: the PS2's 30 there"},
     {"display", "perf_overlay", "0", "1: the performance overlay at the top left (FPS, CPU / GPU time, input latency); "
@@ -48,7 +65,8 @@ static const sSettingDef kDefs[] = {
      "the overlay's boxes, any of (drawn in this order): fps, frametime, cpu, tick (shown when fps is not native), "
      "gpu, latency, tickrate, ping (online)"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8"},
-    {"quality", "anisotropy", "16", "1: the PS2's own mip selection (TEX1 K / L); 2 to 16: anisotropic filtering"},
+    {"quality", "anisotropy", "16", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "
+                                    "older files: 1), or 2 to 16: anisotropic"},
     {"quality", "shadow_scale", "4", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},
     {"textures", "texture_pack", "1", "1: use the PCSX2-format texture pack in texture_pack_dir"},
     {"textures", "texture_pack_dir", "", "a folder holding replacements\\ (PCSX2's layout); empty: "
@@ -59,15 +77,29 @@ static const sSettingDef kDefs[] = {
                             "0: skip them"},
     {"game", "intro_movies", "1", "1: play the boot movies (the EA and THX logos, the intro); 0: skip just those"},
     {"game", "console", "1", "1: the grave key (left of 1) opens the developer console (CONSOLE.md); 0: off"},
+    {"game", "fov", "0", "the race camera's field of view, degrees wider (-10 to 30) than the PS2's (0)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
 };
 
 enum { kNumDefs = sizeof kDefs / sizeof kDefs[0], kMaxValue = 512 };
 
-static char sValues[kNumDefs][kMaxValue];   // the file's values (or the defaults)
+static char sValues[kNumDefs][kMaxValue];   // the file's values (or the defaults); a change made in this run
+static unsigned char sChanged[kNumDefs];    // round O2: changed in this run (PlatSettingApply): wins over SSX3_<KEY>
 static char sPath[1024];
 static int sLoaded;
+static unsigned int sGeneration;            // round O2: changes so far (PlatSettingsGeneration)
+
+/** Round O2: one applier (PlatSettingsOnChange). */
+typedef struct {
+    int key;                                ///< its key's index, or -1 for every key
+    tPlatSettingChanged fn;
+    void* user;
+} sApplier;
+
+enum { kMaxAppliers = 64 };
+static sApplier sAppliers[kMaxAppliers];
+static int sNumAppliers;
 
 /** Keys of earlier rounds that a settings file may still hold: read without effect (round S10: hud and fe -> ui). */
 static const char* const kRetired[] = {"hud", "fe"};
@@ -102,7 +134,7 @@ static char* Trim(char* s)
 /** The first run's file: every key at its default, with its comment. */
 static void WriteDefaults(void)
 {
-    static char text[8192];
+    static char text[12288];
     int n = snprintf(text, sizeof text,
                      "; SSX 3 PC settings (notes/port/SETTINGS.md). Written with the defaults on the first run; edit "
                      "and restart.\n; Any key can be overridden by an environment variable SSX3_<KEY>, e.g. "
@@ -202,7 +234,7 @@ const char* PlatSetting(const char* key)
     for (const char* p = key; *p && n < (int)sizeof env - 1; p++)
         env[n++] = (char)toupper((unsigned char)*p);
     env[n] = 0;
-    const char* e = getenv(env);
+    const char* e = sChanged[k] ? 0 : getenv(env);
     if (e)
         return e;
     return sValues[k];
@@ -281,14 +313,52 @@ static char* SetInText(const char* text, unsigned int size, int k, const char* v
     return out;
 }
 
+int PlatSettingApply(const char* key, const char* value)
+{
+    if (!sLoaded)
+        Load();
+    int k = FindKey(key);
+    if (k < 0 || !value || strlen(value) >= kMaxValue || strchr(value, '\n') || strchr(value, '\r'))
+        return 0;
+    snprintf(sValues[k], kMaxValue, "%s", value);
+    sChanged[k] = 1;
+    sGeneration++;
+    for (int i = 0; i < sNumAppliers; i++)
+        if (sAppliers[i].key < 0 || sAppliers[i].key == k)
+            sAppliers[i].fn(kDefs[k].key, sValues[k], sAppliers[i].user);
+    return 1;
+}
+
+int PlatSettingsOnChange(const char* key, tPlatSettingChanged fn, void* user)
+{
+    int k = key && *key ? FindKey(key) : -1;
+    if (!fn || (key && *key && k < 0) || sNumAppliers >= kMaxAppliers)
+        return 0;
+    sAppliers[sNumAppliers].key = k;
+    sAppliers[sNumAppliers].fn = fn;
+    sAppliers[sNumAppliers].user = user;
+    sNumAppliers++;
+    return 1;
+}
+
+unsigned int PlatSettingsGeneration(void)
+{
+    return sGeneration;
+}
+
+const char* PlatSettingDefault(const char* key)
+{
+    int k = FindKey(key);
+    return k < 0 ? "" : kDefs[k].value;
+}
+
 int PlatSettingSet(const char* key, const char* value)
 {
     if (!sLoaded)
         Load();
     int k = FindKey(key);
-    if (k < 0 || !value || strlen(value) >= kMaxValue || strchr(value, '\n') || !sPath[0])
+    if (!sPath[0] || !PlatSettingApply(key, value))
         return 0;
-    snprintf(sValues[k], kMaxValue, "%s", value);
     unsigned char* data = 0;
     unsigned int size = 0, outSize = 0;
     if (SaveFsReadAll(sPath, &data, &size) != 0) {

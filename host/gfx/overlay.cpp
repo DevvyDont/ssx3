@@ -311,9 +311,12 @@ void cPCGraphicsMan::classifyOverlay()
     }
     wideParts(n);
     static int sExtend = -1;                    // ui=native with ui_images=extend
-    if (sExtend < 0)
+    static unsigned int sGen;                   // round O2: read again when the settings change
+    if (sExtend < 0 || sGen != PlatSettingsGeneration()) {
+        sGen = PlatSettingsGeneration();
         sExtend = !strcmp(PlatSetting("ui_images"), "extend") && strcmp(PlatSetting("ui"), "stretch")
                   && strcmp(PlatSetting("ui"), "43");
+    }
     if (mUiLog > 0 && mFrameCount % mUiLog == 0)
         logOverlay(n);
     if (sExtend)

@@ -52,7 +52,6 @@ static int gInit;
 static int gOverlay;                // perf_overlay / `perf on|off`
 static unsigned int gItems;
 static int gLogEvery;               // SSX3_PERF_LOG=N: a log line every N seconds (0: none)
-static int gPaced;
 static sLine gLines[kLines];
 static unsigned long long gPendingEventNs, gAppliedEventNs;
 static double gEventWaitMs = -1.0;  // the measured wait of an SDL event for its pad sample (EMA; < 0: none seen)
@@ -102,13 +101,25 @@ static unsigned int ParseItems(const char* list)
     return bits;
 }
 
-/** Reads the settings once. */
+/** Round O2: perf_overlay or perf_overlay_items changed (the Graphics Options menu): shown at once. */
+static void SettingChanged(const char* key, const char* value, void* user)
+{
+    (void)user;
+    if (!strcmp(key, "perf_overlay"))
+        gOverlay = atoi(value) != 0;
+    else
+        gItems = ParseItems(value);
+}
+
+/** Reads the settings once; round O2: then follows their changes (SettingChanged). */
 static void Init(void)
 {
     const char* e;
     if (gInit)
         return;
     gInit = 1;
+    PlatSettingsOnChange("perf_overlay", SettingChanged, 0);
+    PlatSettingsOnChange("perf_overlay_items", SettingChanged, 0);
     gOverlay = PlatSettingInt("perf_overlay", 0) != 0;
     e = PlatSetting("perf_overlay_items");
     if (!strcmp(e, "fps,cpu,tick,gpu,latency"))
@@ -116,7 +127,6 @@ static void Init(void)
     gItems = ParseItems(e);
     e = getenv("SSX3_PERF_LOG");
     gLogEvery = e ? atoi(e) : 0;
-    gPaced = strcmp(PlatSetting("fps"), "native") != 0;
     gView.gpuMs = gView.latencyMs = gView.pingMs = -1.0f;
 }
 
@@ -200,7 +210,7 @@ static void EndWindow(unsigned long long now)
     if (w->latencyCount)
         v.latencyMs = (float)(w->latencyMs / w->latencyCount + eventWait);
     v.refreshHz = PlatWindowRefreshRate();
-    v.paced = gPaced;
+    v.paced = strcmp(PlatSetting("fps"), "native") != 0;     // round O2: as it is now
     gView = v;
     if (gLogEvery > 0 && now >= gNextLogNs) {
         gNextLogNs = now + (unsigned long long)gLogEvery * 1000000000ull;

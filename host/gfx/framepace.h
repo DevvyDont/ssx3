@@ -13,17 +13,24 @@
 class cGfxBackend;
 
 /**
- * 1 when the settings' fps is not native: pictures are presented between the ticks. The frame's storage the kept
- * ticks point into (the frame arena, the caches' retired entries) then lives two frames longer.
+ * 1 when pictures are presented between the ticks (the settings' fps not native) or have been earlier in the run
+ * (round O2: fps changes live; once on, the caches keep their storage for the rest of the run). The frame's storage
+ * the kept ticks point into (the frame arena, the caches' retired entries) then lives two frames longer.
  */
 int GfxPaceKeep();
 
+/**
+ * Round O2: the frame just drawn was a race, not paused (cNullGraphicsMan::DrawFrame): the pictures until the next
+ * tick keep to fps; otherwise (the front end, the pause menu, loading) to menu_fps as well.
+ */
+void GfxPaceSetGameplay(int gameplay);
 /** Forgets the kept ticks (a cache they point into was freed whole); the pictures resume after two new ticks. */
 void GfxPaceDrop();
 
 /**
- * With GfxPaceKeep, @p real wrapped in the pacer (which owns it), else @p real itself. @p tickSema returns the
- * semaphore the game's main loop waits on between ticks (sHostPresenter::tickSema): pictures only then.
+ * @p real wrapped in the pacer (which owns it; round O2: always, native or not: native draws each tick at once).
+ * @p tickSema returns the semaphore the game's main loop waits on between ticks (sHostPresenter::tickSema): pictures
+ * only then.
  */
 cGfxBackend* GfxPaceWrap(cGfxBackend* real, int (*tickSema)());
 

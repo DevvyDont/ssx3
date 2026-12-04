@@ -1,6 +1,7 @@
 // Host platform layer: plat/console, the developer console (see console.h; notes/port/CONSOLE.md). Never compiled by
 // the PS2 build.
 #include "console.h"
+#include "gfxsettings.h"
 #include "perf.h"
 
 #include "hostlog.h"
@@ -124,6 +125,9 @@ int PlatConsoleView(sPlatConsoleView* view, int maxLines)
 static void CmdHelp(int argc, char** argv);
 static void CmdClear(int argc, char** argv);
 static void CmdEcho(int argc, char** argv);
+static void CmdSet(int argc, char** argv);
+static void CmdGet(int argc, char** argv);
+static void CmdDisplay(int argc, char** argv);
 
 static const sPlatConsoleCommand kGenericCommands[] = {
     {"help", "[command]", "lists the commands, or shows one command's usage", CmdHelp},
@@ -131,6 +135,11 @@ static const sPlatConsoleCommand kGenericCommands[] = {
     {"echo", "text...", "prints its arguments", CmdEcho},
     {"perf", "[on|off|toggle|items LIST]", "the performance overlay (FPS, CPU / GPU time, latency; TELEMETRY.md); "
                                           "no argument: the current values", PlatPerfCommand},
+    {"set", "KEY VALUE", "round O2: a setting (settings.ini's keys, or a Graphics Options row: resolution, refresh, "
+                         "perf_fps ...), applied at once and saved", CmdSet},
+    {"get", "KEY", "round O2: a setting's value now (and a row's choices)", CmdGet},
+    {"display", "begin|keep|revert", "round O2: try display changes (set window_mode ...), then keep or revert them",
+     CmdDisplay},
 };
 enum { kNumGeneric = sizeof kGenericCommands / sizeof kGenericCommands[0] };
 
@@ -191,6 +200,64 @@ static void CmdEcho(int argc, char** argv)
     for (int i = 1; i < argc && n < (int)sizeof text - 1; i++)
         n += snprintf(text + n, sizeof text - n, i > 1 ? " %s" : "%s", argv[i]);
     PlatConsolePrint("%s", text);
+}
+
+/** `set KEY VALUE`: a Graphics Options row (plat/gfxsettings.h), else a settings.ini key (PlatSettingSet). */
+static void CmdSet(int argc, char** argv)
+{
+    char value[64];
+    if (argc != 3) {
+        PlatConsolePrint("usage: set KEY VALUE");
+        return;
+    }
+    int ok = PlatGfxValue(argv[1], value, sizeof value)[0] ? PlatGfxSet(argv[1], argv[2])
+                                                            : PlatSettingSet(argv[1], argv[2]);
+    PlatConsolePrint(ok ? "%s = %s" : "set: %s does not take %s", argv[1], argv[2]);
+}
+
+/** `get KEY`: the effective value, and a row's choices. */
+static void CmdGet(int argc, char** argv)
+{
+    static sPlatChoice choices[kPlatChoicesMax];
+    char value[64], line[kPlatConsoleCols];
+    if (argc != 2) {
+        PlatConsolePrint("usage: get KEY");
+        return;
+    }
+    if (!PlatGfxValue(argv[1], value, sizeof value)[0]) {
+        PlatConsolePrint("%s = %s", argv[1], PlatSetting(argv[1]));
+        return;
+    }
+    int n = PlatGfxChoices(argv[1], choices, kPlatChoicesMax), at = PlatGfxChoiceIndex(argv[1], choices, n), len = 0;
+    PlatConsolePrint("%s = %s%s", argv[1], value, PlatGfxRowActive(argv[1]) ? "" : " (inactive)");
+    line[0] = 0;
+    for (int i = 0; i < n; i++) {
+        int w = snprintf(line + len, sizeof line - (size_t)len, "%s%s%s=%s", len ? " " : "  ", i == at ? "*" : "",
+                         choices[i].value, choices[i].label);
+        if (len + w >= (int)sizeof line - 1 && len) {
+            PlatConsolePrint("%s", line);
+            len = 0;
+            i--;
+            continue;
+        }
+        len += w;
+        len = len < (int)sizeof line - 1 ? len : (int)sizeof line - 1;
+    }
+    if (len)
+        PlatConsolePrint("%s", line);
+}
+
+/** `display begin|keep|revert`: PlatGfxDisplayBegin / Confirm / Revert (the menu's "Keep these settings?"). */
+static void CmdDisplay(int argc, char** argv)
+{
+    if (argc == 2 && !strcmp(argv[1], "begin"))
+        PlatGfxDisplayBegin();
+    else if (argc == 2 && !strcmp(argv[1], "keep"))
+        PlatGfxDisplayConfirm();
+    else if (argc == 2 && !strcmp(argv[1], "revert"))
+        PlatGfxDisplayRevert();
+    else
+        PlatConsolePrint("usage: display begin|keep|revert");
 }
 
 // ---- running a line (game thread) -----------------------------------------------------------------------------------

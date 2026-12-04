@@ -25,32 +25,81 @@ enum {
 const float kMaxStep = 600.0f;      ///< world units per tick the camera or a record may move and still be interpolated
 const float kMinCosTurn = 0.9f;     ///< the camera may turn up to ~25 degrees per tick and still be interpolated
 
-int gMode = -1;                     ///< -1: not read; 0: native (one picture per tick, no pacer); 1: paced
+int gMode = -1;                     ///< -1: not read; 0: native (one picture per tick); 1: paced (this tick's cap)
+int gKeep;                          ///< round O2: the pacer has been paced this run (GfxPaceKeep: stays 1)
 unsigned long long gIntervalNs;     ///< the least time between two pictures
 int gVsync;                         ///< settings vsync: no more pictures than the display shows (PlatWindowRefreshRate)
+int gSmooth = 1;                    ///< round O2: frame_smoothing: blend the two ticks (0: the newer tick's own)
+int gSkip = 1;                      ///< round O2: native: one picture every gSkip ticks (background_fps under 60)
+int gGameplay = 1;                  ///< round O2: a race, not paused (GfxPaceSetGameplay): fps, else menu_fps
+unsigned int gGen = ~0u;            ///< the settings' generation last read
 
-/** settings `fps` (SSX3_FPS): native (or empty, 0), uncapped, or a picture rate 10..1000. */
+/**
+ * Round O2: a rate setting -> the least time between pictures: native (or empty, 0) 0, uncapped kMinIntervalNs,
+ * 10..1000 that rate, monitor the display's refresh (0 when unknown); else @p bad.
+ */
+unsigned long long RateNs(const char* key, const char* v, unsigned long long bad)
+{
+    if (!v || !*v || !strcmp(v, "native") || !strcmp(v, "0"))
+        return 0;
+    if (!strcmp(v, "uncapped"))
+        return kMinIntervalNs;
+    if (!strcmp(v, "monitor")) {
+        float hz = PlatWindowRefreshRate();
+        return hz > 1.0f ? (unsigned long long)(1e9f / hz) : 0;
+    }
+    if (atoi(v) >= 1 && atoi(v) <= 1000)
+        return 1000000000ull / (unsigned long long)atoi(v);
+    HostLog("pace", "%s = %s: not a rate (native, uncapped, monitor or 10..1000)", key, v);
+    return bad;
+}
+
+/**
+ * The settings `fps` (SSX3_FPS: native, uncapped, or a picture rate 10..1000), and round O2's menu_fps (the front end
+ * and the pause menu: no more than fps), background_fps (the window not focused) and frame_smoothing: this tick's
+ * mode and cap, read again when the settings change and at each tick (the game's state, the focus). A cap at or below
+ * the game's 59.94 Hz is native: one picture per tick (background_fps under it: one every gSkip ticks).
+ */
 void ReadMode()
 {
-    if (gMode >= 0)
-        return;
-    const char* v = PlatSetting("fps");
-    gMode = 0;
-    gVsync = PlatSettingInt("vsync", 1) != 0;
-    if (!v || !*v || !strcmp(v, "native") || !strcmp(v, "0"))
-        return;
-    if (!strcmp(v, "uncapped")) {
-        gMode = 1;
-        gIntervalNs = kMinIntervalNs;
-    } else if (atoi(v) >= 10 && atoi(v) <= 1000) {
-        gMode = 1;
-        gIntervalNs = 1000000000ull / (unsigned long long)atoi(v);
-    } else {
-        HostLog("pace", "fps = %s: not native, uncapped or 10..1000: native", v);
-        return;
+    static unsigned long long sFps, sMenu, sBack;
+    static int sBackSame, sMenuMonitor, sLogged = -1;
+    if (gGen != PlatSettingsGeneration() || gMode < 0) {
+        gGen = PlatSettingsGeneration();
+        sFps = RateNs("fps", PlatSetting("fps"), 0);
+        sMenuMonitor = !strcmp(PlatSetting("menu_fps"), "monitor");
+        sMenu = sMenuMonitor ? 0 : RateNs("menu_fps", PlatSetting("menu_fps"), 0);
+        sBackSame = !strcmp(PlatSetting("background_fps"), "same");
+        sBack = sBackSame ? 0 : RateNs("background_fps", PlatSetting("background_fps"), 0);
+        gVsync = PlatSettingInt("vsync", 1) != 0;
+        gSmooth = PlatSettingInt("frame_smoothing", 1) != 0;
     }
-    HostLog("pace", "fps = %s: pictures between the ticks, interpolated (at most one per %.2f ms)", v,
-            gIntervalNs / 1e6);
+    const unsigned long long tick = 16683333ull;    // the game's tick, 59.94 Hz
+    unsigned long long cap = sFps;
+    if (!gGameplay && cap) {
+        unsigned long long menu = sMenuMonitor ? RateNs("menu_fps", "monitor", 0) : sMenu;
+        cap = !menu ? (sMenuMonitor ? 0 : cap) : (menu > cap ? menu : cap);     // no more than fps
+    }
+    gSkip = 1;
+    if (!PlatWindowFocused() && !sBackSame) {
+        if (sBack == kMinIntervalNs)
+            cap = kMinIntervalNs;
+        else if (sBack >= tick)
+            cap = 0, gSkip = (int)((sBack + tick / 2) / tick);
+        else if (sBack > cap && cap)
+            cap = sBack;
+    }
+    gMode = cap && cap < tick - tick / 64 ? 1 : 0;
+    gIntervalNs = gMode ? cap : 0;
+    int state = gMode ? (int)(1000000000ull / cap) : -gSkip;
+    if (state != sLogged) {
+        sLogged = state;
+        if (gMode)
+            HostLog("pace", "pictures between the ticks, interpolated: at most one per %.2f ms (%s%s)", cap / 1e6,
+                    gGameplay ? "fps" : "menu_fps", PlatWindowFocused() ? "" : ", background_fps");
+        else
+            HostLog("pace", "one picture per tick%s", gSkip > 1 ? " every few ticks (background_fps)" : "");
+    }
 }
 
 /** Grows @p *array to hold @p n items of @p size bytes. @return 0 on no memory */
@@ -381,6 +430,7 @@ private:
 };
 
 cGfxPaceBackend* gPacer;
+extern const sHostPresenter kPresenter;    ///< (below) round O2: set when the pacer first paces
 
 cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     : mReal(real), mNewer(0), mHave(0), mTicksBetween(1), mRecords(0), mNumRecords(0), mMaxRecords(0), mViews(0),
@@ -931,6 +981,26 @@ void cGfxPaceBackend::draw(float alpha)
 void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
 {
     unsigned long long now = HostMonotonicNs();
+    ReadMode();                             // round O2: the settings, the game's state and the focus, live
+    if (gMode == 1 && !gKeep) {
+        gKeep = 1;                          // the caches keep two ticks from now on; the kernel calls the presenter
+        HostSetPresenter(&kPresenter);
+    }
+    if (gMode == 0) {                       // native: this tick's own picture (one every gSkip ticks)
+        if (mHave > 0)
+            Drop();                         // the presenter has nothing to show
+        static unsigned int sTicks;
+        if (gSkip > 1 && sTicks++ % (unsigned int)gSkip) {
+            PlatWindowPump();               // no picture, but the window's events
+            return;
+        }
+        Lock lock(this);
+        mReal->BeginFrame(list);
+        mReal->Draw(list);
+        mReal->EndFrame(list);
+        mLastPresentNs = now;
+        return;
+    }
     int idlePictures = mSubFrame;           // pictures since the last tick
     log(list, idlePictures);
     if (mHave > 0)
@@ -1078,7 +1148,7 @@ int cGfxPaceBackend::Present(unsigned long long untilNs, unsigned long long dead
         }
     }
     float alpha = 1.0f;
-    if (mHave == 2 && mTicksBetween <= kMaxTicksBetween) {
+    if (mHave == 2 && mTicksBetween <= kMaxTicksBetween && gSmooth) {     // (round O2: frame_smoothing)
         double span = (double)HostVblankPeriodNs() * mTicksBetween;
         alpha = (float)((double)(now - t.mSubmitNs) / span);
         alpha = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
@@ -1166,8 +1236,16 @@ const sHostPresenter kPresenter = {PresenterNext, PresenterPresent, PresenterTic
 
 int GfxPaceKeep()
 {
-    ReadMode();
-    return gMode == 1;
+    if (gMode < 0) {
+        ReadMode();
+        gKeep = gMode == 1;
+    }
+    return gKeep;
+}
+
+void GfxPaceSetGameplay(int gameplay)
+{
+    gGameplay = gameplay != 0;
 }
 
 void GfxPaceDrop()
@@ -1179,9 +1257,10 @@ void GfxPaceDrop()
 cGfxBackend* GfxPaceWrap(cGfxBackend* real, int (*tickSema)())
 {
     gTickSema = tickSema;
-    if (!GfxPaceKeep() || !real)
+    if (!real)
         return real;
-    gPacer = new cGfxPaceBackend(real);
-    HostSetPresenter(&kPresenter);
+    gPacer = new cGfxPaceBackend(real);     // round O2: always (fps may change while the game runs)
+    if (GfxPaceKeep())
+        HostSetPresenter(&kPresenter);
     return gPacer;
 }

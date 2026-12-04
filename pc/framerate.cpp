@@ -8,8 +8,9 @@
 // pictures (the 3D, the effects and the HUD) drop to 30.
 //
 // The setting ps2_30fps_lock: `off` (the default) renders every tick there too; `classic` keeps the PS2's lock, as
-// does the master switch `classic = 1` (classic.h). The hook game_lock30fps runs after the PS2's decision and clears
-// it when off. render() only draws: the race is the same tick for tick with the lock on and off (FRAMERATE.md §7).
+// does the master switch `classic = 1` (classic.h); round O2: it changes live. The hook game_lock30fps runs after
+// the PS2's decision and clears it when off. render() only draws: the race is the same tick for tick with the lock
+// on and off (FRAMERATE.md §7).
 #define HOST 1
 #include "pc_hook.h"
 
@@ -17,16 +18,22 @@
 
 #include "../host/plat/hostlog.h"
 #include "../host/plat/input.h"
+#include "../host/plat/settings.h"
 
 #include <string.h>
 
 namespace {
 
-/** ps2_30fps_lock (classic with `classic = 1`), read once: 1 classic (the PS2's lock), 0 off. Others: logged, off. */
+/**
+ * ps2_30fps_lock (classic with `classic = 1`): 1 classic (the PS2's lock), 0 off. Others: logged, off. Round O2: read
+ * again when the settings change (the Graphics Options menu).
+ */
 int Classic()
 {
     static int sClassic = -1;
-    if (sClassic < 0) {
+    static unsigned int sGen;
+    if (sClassic < 0 || sGen != PlatSettingsGeneration()) {
+        sGen = PlatSettingsGeneration();
         const char* value = PcSettingOr("ps2_30fps_lock", "classic");
         sClassic = !strcmp(value, "classic");
         if (!sClassic && strcmp(value, "off"))

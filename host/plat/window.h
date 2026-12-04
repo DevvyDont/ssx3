@@ -5,9 +5,12 @@
 // per game frame (the back end's EndFrame, after the present). A new longest gap between pumps from 0.25 s on is
 // logged, and the longest at exit (Windows marks a window "Not responding" after about 5 s without one: long loads).
 // The window is resizable; the back end shows its picture at the aspect the settings give (PlatWindowPictureRect: 4:3,
-// 16:9 or the window's own), scaled to fit with black bars. Alt+Enter toggles borderless fullscreen (SDL's desktop
-// fullscreen), as the setting fullscreen = 1 does at start (round S8; plat/settings.h). Closing the window exits the
-// process. The pump also feeds plat/input (input.h): SDL's
+// 16:9 or the window's own), scaled to fit with black bars. Round O2: the settings' window_mode: windowed, borderless
+// (SDL's desktop fullscreen) or exclusive (SDL's exclusive fullscreen at fullscreen_mode: the display mode changes;
+// SDL minimizes the window when it loses the focus, and restores the desktop's mode meanwhile), on the settings'
+// monitor; each is applied live when its setting changes (PlatWindowApplySettings). Alt+Enter toggles between
+// windowed and the fullscreen mode last used (borderless unless window_mode is exclusive), for this run only. Closing
+// the window exits the process. The pump also feeds plat/input (input.h): SDL's
 // gamepad subsystem starts with the video one, gamepad and key events go to PlatInputSdlEvent, and after the events
 // PlatInputSdlUpdate reads the pads and the keyboard (so input needs the D3D11 back end's window on Windows; the
 // script, SSX3_PAD_SCRIPT, needs neither).
@@ -16,8 +19,10 @@
 //
 // SSX3_HIDDEN=1 keeps the window hidden (automated runs: frames are checked through SSX3_FRAME_DIR, not on screen).
 // The initial size is the settings' window_width x window_height (1920 x 1080), made to fit the desktop;
-// SSX3_WINDOW=WxH overrides it. SSX3_WINDOW_RESIZE=N:WxH resizes the window at the N-th pump (frame) and
-// SSX3_WINDOW_FULLSCREEN=N toggles fullscreen there: tests of those paths without a screen.
+// SSX3_WINDOW=WxH overrides it. Round O2: SSX3_HIDDEN and SSX3_WINDOW runs are windowed unless SSX3_WINDOW_MODE or a
+// change during the run (the console's `set`) says otherwise; SSX3_WINDOW_FOCUS=N:0 (N:1) reports the focus lost
+// (gained) at the N-th pump, for tests of background_fps. SSX3_WINDOW_RESIZE=N:WxH resizes the window at the N-th
+// pump (frame) and SSX3_WINDOW_FULLSCREEN=N toggles fullscreen there: tests of those paths without a screen.
 // Windows only: on other hosts every function is a stub (PlatWindowOpen returns 0) and SDL is not needed.
 #ifndef HOST_PLAT_WINDOW_H
 #define HOST_PLAT_WINDOW_H
@@ -52,6 +57,39 @@ float PlatWindowRefreshRate(void);
  * calls from another thread return at once.
  */
 void PlatWindowPump(void);
+
+/** Round O2: a display mode: its size in pixels and refresh rate (Hz; 0 when unknown). */
+typedef struct {
+    int w, h;
+    float hz;
+} sPlatDisplayMode;
+
+/** Round O2: the number of monitors (0 without SDL video: no window back end). */
+int PlatWindowDisplayCount(void);
+
+/** Round O2: monitor @p index's name (1-based, SDL's order), or "" for none. */
+const char* PlatWindowDisplayName(int index);
+
+/**
+ * Round O2: monitor @p index's fullscreen display modes (1-based; 0: the window's monitor), up to @p max into @p out:
+ * the largest first, each size's highest refresh first. @return their number
+ */
+int PlatWindowDisplayModes(int index, sPlatDisplayMode* out, int max);
+
+/** Round O2: monitor @p index's desktop mode (1-based; 0: the window's monitor). @return 1, or 0 */
+int PlatWindowDesktopMode(int index, sPlatDisplayMode* out);
+
+/** Round O2: the 1-based index of the monitor the window is on (before it opens: the setting's), or 0. */
+int PlatWindowCurrentDisplay(void);
+
+/** Round O2: 1 while the window has the keyboard focus (hidden windows count as focused, as do hosts without one). */
+int PlatWindowFocused(void);
+
+/**
+ * Round O2: the window as the settings say now (window_mode, window_width / window_height, fullscreen_mode, monitor):
+ * applied by the window's thread at its next pump (their appliers call this). The back end follows the new size.
+ */
+void PlatWindowApplySettings(void);
 
 /**
  * The rectangle a picture of aspect @p aspect (width / height; 0: the drawable's own) fills in a drawable of @p width x

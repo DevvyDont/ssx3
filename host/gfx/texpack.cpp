@@ -378,11 +378,20 @@ static int FindDir()
 
 int GfxTexPackEnabled()
 {
+    static unsigned int sGen = ~0u;
+    static int sOn = -1;
+    if (sGen != PlatSettingsGeneration()) {     // round O2: the setting changes live (the textures loaded after it)
+        sGen = PlatSettingsGeneration();
+        int on = PlatSettingInt("texture_pack", 1) != 0;
+        if (sOn >= 0 && on != sOn)
+            HostLog("texpack", "texture_pack = %d: the textures loaded from now on (the next race or menu load)", on);
+        sOn = on;
+    }
+    if (!sOn)
+        return 0;
     if (sState >= 0)
         return sState;
     sState = 0;
-    if (!PlatSettingInt("texture_pack", 1))
-        return 0;
     if (!FindDir()) {
         if (sDir[0])
             HostLog("texpack", "texture_pack_dir %s: not a folder", sDir);

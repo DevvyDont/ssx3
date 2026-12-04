@@ -27,6 +27,7 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 #include "input.h"
 #include "settings.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -45,6 +46,9 @@ static int gResizeAt = -1;          // SSX3_WINDOW_RESIZE: the pump that resizes
 static int gResizeWidth, gResizeHeight;
 static int gFullscreenAt = -1;      // SSX3_WINDOW_FULLSCREEN: the pump that toggles fullscreen
 static int gVideo;                  // SDL video is initialised
+static volatile int gApplyWanted;   // round O2: the window settings changed (PlatWindowApplySettings)
+static int gFocused = 1;            // round O2: the window has the focus (PlatWindowFocused)
+static int gFocusAt = -1, gFocusTo; // SSX3_WINDOW_FOCUS: the pump that reports the focus lost / gained
 static Uint64 gLastPump, gMaxGap;   // SDL_GetTicksNS of the last pump (or the window's creation); the longest gap
 
 enum { kGapReportMs = 250 };        ///< a new longest gap between pumps is logged from this length on
@@ -62,6 +66,222 @@ static void ReportGap(void)
 }
 
 static void PumpEvents(void);
+
+/** Round O2: the settings' window mode: 0 windowed, 1 borderless, 2 exclusive (older files: fullscreen = 1). */
+static int SettingMode(void)
+{
+    const char* m = PlatSetting("window_mode");
+    if (!strcmp(m, "windowed"))
+        return 0;
+    if (!strcmp(m, "exclusive"))
+        return 2;
+    if (!strcmp(m, "borderless"))
+        return 1;
+    return PlatSettingInt("fullscreen", 0) ? 1 : 0;
+}
+
+/** Round O2: the display of monitor @p index (1-based, SDL's order; else the window's, else the primary). */
+static SDL_DisplayID DisplayAt(int index)
+{
+    int n = 0;
+    SDL_DisplayID id = 0;
+    SDL_DisplayID* ids = gVideo ? SDL_GetDisplays(&n) : 0;
+    if (ids && index >= 1 && index <= n)
+        id = ids[index - 1];
+    SDL_free(ids);
+    if (!id && gWindow)
+        id = SDL_GetDisplayForWindow(gWindow);
+    if (!id && gVideo)
+        id = SDL_GetPrimaryDisplay();
+    return id;
+}
+
+/** Round O2: the settings' monitor (monitor = N), or the window's / the primary. */
+static SDL_DisplayID SettingDisplay(void)
+{
+    int n = 0, i = PlatSettingInt("monitor", 0);
+    SDL_DisplayID* ids = gVideo ? SDL_GetDisplays(&n) : 0;
+    SDL_free(ids);
+    return i >= 1 && i <= n ? DisplayAt(i) : (gWindow ? SDL_GetDisplayForWindow(gWindow) : DisplayAt(0));
+}
+
+/** A mode's size in pixels (SDL gives points and a density). */
+static void ModePixels(const SDL_DisplayMode* m, int* w, int* h)
+{
+    float d = m->pixel_density > 0.0f ? m->pixel_density : 1.0f;
+    *w = (int)(m->w * d + 0.5f);
+    *h = (int)(m->h * d + 0.5f);
+}
+
+/**
+ * Round O2: the exclusive mode fullscreen_mode names on @p display: WxH@HZ (the nearest rate), WxH (its highest) or
+ * empty / not offered (the desktop's size at its highest). @return 1, or 0 when the display offers none
+ */
+static int ExclusiveMode(SDL_DisplayID display, SDL_DisplayMode* out)
+{
+    int w = 0, h = 0, n = 0, best = -1;
+    float hz = 0.0f;
+    const char* v = PlatSetting("fullscreen_mode");
+    SDL_DisplayMode** modes = SDL_GetFullscreenDisplayModes(display, &n);
+    const SDL_DisplayMode* desk = SDL_GetDesktopDisplayMode(display);
+    if (sscanf(v, "%dx%d@%f", &w, &h, &hz) < 2 || w <= 0 || h <= 0) {
+        w = h = 0;
+        if (desk)
+            ModePixels(desk, &w, &h);
+        hz = 0.0f;
+    }
+    for (int pass = 0; pass < 2 && best < 0; pass++) {
+        for (int i = 0; modes && i < n; i++) {
+            int mw, mh;
+            ModePixels(modes[i], &mw, &mh);
+            if (pass == 0 && (mw != w || mh != h))
+                continue;           // pass 1: the size is not offered: the largest mode
+            if (best < 0 || (hz > 0.0f ? fabsf(modes[i]->refresh_rate - hz) < fabsf(modes[best]->refresh_rate - hz)
+                                       : modes[i]->refresh_rate > modes[best]->refresh_rate))
+                best = i;
+            if (pass == 1)
+                break;
+        }
+    }
+    if (best >= 0)
+        *out = *modes[best];
+    SDL_free(modes);
+    return best >= 0;
+}
+
+/**
+ * Round O2: the window as the settings say (window_mode, window_width / window_height, fullscreen_mode, monitor), on
+ * the window's thread. The window leaves fullscreen to move to another monitor.
+ */
+static void ApplyWindow(void)
+{
+    int mode = SettingMode();
+    SDL_DisplayID display = SettingDisplay();
+    SDL_DisplayID now = SDL_GetDisplayForWindow(gWindow);
+    int full = (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN) != 0;
+    gApplyWanted = 0;
+    if (display && now && display != now) {
+        if (full)
+            SDL_SetWindowFullscreen(gWindow, false), SDL_SyncWindow(gWindow);
+        SDL_SetWindowPosition(gWindow, (int)SDL_WINDOWPOS_CENTERED_DISPLAY(display),
+                              (int)SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+        SDL_SyncWindow(gWindow);
+    }
+    if (mode == 0) {
+        int w = PlatSettingInt("window_width", kWindowWidth), h = PlatSettingInt("window_height", kWindowHeight);
+        SDL_Rect usable;
+        if (w < 64 || h < 64)
+            w = kWindowWidth, h = kWindowHeight;
+        if (display && SDL_GetDisplayUsableBounds(display, &usable) && usable.w > 0 && usable.h > 0
+            && (w > usable.w || h > usable.h)) {
+            float k = (float)usable.w / w < (float)usable.h / h ? (float)usable.w / w : (float)usable.h / h;
+            w = (int)(w * k), h = (int)(h * k);
+        }
+        SDL_SetWindowFullscreen(gWindow, false);
+        SDL_SyncWindow(gWindow);
+        SDL_SetWindowSize(gWindow, w, h);
+        SDL_SetWindowPosition(gWindow, (int)SDL_WINDOWPOS_CENTERED_DISPLAY(display),
+                              (int)SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+        HostLog("window", "windowed %dx%d", w, h);
+    } else if (mode == 2) {
+        SDL_DisplayMode m;
+        if (!ExclusiveMode(display, &m)) {
+            HostLog("window", "exclusive fullscreen: the monitor lists no modes: borderless");
+            SDL_SetWindowFullscreenMode(gWindow, NULL);
+        } else if (!SDL_SetWindowFullscreenMode(gWindow, &m)) {
+            HostLog("window", "exclusive fullscreen %dx%d@%.2f failed: %s", m.w, m.h, m.refresh_rate, SDL_GetError());
+        } else {
+            int pw, ph;
+            ModePixels(&m, &pw, &ph);
+            HostLog("window", "exclusive fullscreen %dx%d at %.2f Hz", pw, ph, m.refresh_rate);
+        }
+        SDL_SetWindowFullscreen(gWindow, true);
+    } else {
+        SDL_SetWindowFullscreenMode(gWindow, NULL);  // borderless: the desktop's mode
+        SDL_SetWindowFullscreen(gWindow, true);
+        HostLog("window", "borderless fullscreen");
+    }
+    if (!SDL_SyncWindow(gWindow))
+        HostLog("window", "the window's changes did not complete in time (SDL_SyncWindow)");
+    const SDL_DisplayMode* cur = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(gWindow));
+    int w = 0, h = 0, pw = 0, ph = 0;
+    SDL_GetWindowSizeInPixels(gWindow, &pw, &ph);
+    if (cur)
+        ModePixels(cur, &w, &h);
+    HostLog("window", "now: monitor %d (%s) at %dx%d %.2f Hz, the window %dx%d pixels", PlatWindowCurrentDisplay(),
+            PlatWindowDisplayName(PlatWindowCurrentDisplay()), w, h, cur ? cur->refresh_rate : 0.0f, pw, ph);
+}
+
+void PlatWindowApplySettings(void)
+{
+    gApplyWanted = 1;
+}
+
+/** Round O2: an applier of the window's keys (plat/settings). */
+static void WindowKeyChanged(const char* key, const char* value, void* user)
+{
+    (void)key, (void)value, (void)user;
+    PlatWindowApplySettings();
+}
+
+int PlatWindowDisplayCount(void)
+{
+    int n = 0;
+    SDL_DisplayID* ids = gVideo ? SDL_GetDisplays(&n) : 0;
+    SDL_free(ids);
+    return ids ? n : 0;
+}
+
+const char* PlatWindowDisplayName(int index)
+{
+    const char* name = index >= 1 && index <= PlatWindowDisplayCount() ? SDL_GetDisplayName(DisplayAt(index)) : 0;
+    return name ? name : "";
+}
+
+int PlatWindowDisplayModes(int index, sPlatDisplayMode* out, int max)
+{
+    int n = 0, count = 0;
+    SDL_DisplayMode** modes = gVideo ? SDL_GetFullscreenDisplayModes(DisplayAt(index), &n) : 0;
+    for (int i = 0; modes && i < n && count < max; i++) {
+        sPlatDisplayMode m;
+        ModePixels(modes[i], &m.w, &m.h);
+        m.hz = modes[i]->refresh_rate;
+        int seen = 0;
+        for (int j = 0; j < count && !seen; j++)
+            seen = out[j].w == m.w && out[j].h == m.h && fabsf(out[j].hz - m.hz) < 0.01f;
+        if (!seen)
+            out[count++] = m;
+    }
+    SDL_free(modes);
+    return count;
+}
+
+int PlatWindowDesktopMode(int index, sPlatDisplayMode* out)
+{
+    const SDL_DisplayMode* m = gVideo ? SDL_GetDesktopDisplayMode(DisplayAt(index)) : 0;
+    if (!m)
+        return 0;
+    ModePixels(m, &out->w, &out->h);
+    out->hz = m->refresh_rate;
+    return 1;
+}
+
+int PlatWindowCurrentDisplay(void)
+{
+    int n = 0, at = 0;
+    SDL_DisplayID* ids = gVideo ? SDL_GetDisplays(&n) : 0;
+    SDL_DisplayID id = gWindow ? SDL_GetDisplayForWindow(gWindow) : SettingDisplay();
+    for (int i = 0; ids && i < n; i++)
+        if (ids[i] == id)
+            at = i + 1;
+    SDL_free(ids);
+    return at;
+}
+
+int PlatWindowFocused(void)
+{
+    return gFocused;
+}
 
 int PlatWindowInit(void)
 {
@@ -103,6 +323,12 @@ int PlatWindowOpen(void)
     }
     if (getenv("SSX3_WINDOW_FULLSCREEN"))
         gFullscreenAt = atoi(getenv("SSX3_WINDOW_FULLSCREEN"));
+    if (getenv("SSX3_WINDOW_FOCUS") && sscanf(getenv("SSX3_WINDOW_FOCUS"), "%d:%d", &gFocusAt, &gFocusTo) != 2)
+        gFocusAt = -1;
+    if ((gHidden || getenv("SSX3_WINDOW")) && !getenv("SSX3_WINDOW_MODE") && SettingMode() != 0) {
+        PlatSettingApply("window_mode", "windowed");     // tests: a window of the size asked (this run only)
+        HostLog("window", "window_mode = windowed for this run (SSX3_HIDDEN / SSX3_WINDOW; SSX3_WINDOW_MODE: else)");
+    }
     if (!PlatWindowInit())
         return 0;
     if (!getenv("SSX3_WINDOW")) {       // the settings' size, made to fit the desktop (keeping its shape)
@@ -115,13 +341,18 @@ int PlatWindowOpen(void)
             }
         }
     }
-    if (PlatSettingInt("fullscreen", 0))
-        flags |= SDL_WINDOW_FULLSCREEN;     // borderless desktop fullscreen (no display mode is set)
     gWindow = SDL_CreateWindow("SSX 3", width, height, flags);
     if (!gWindow) {
         HostLog("window", "SDL_CreateWindow failed: %s", SDL_GetError());
         return 0;
     }
+    // round O2: the window mode and monitor as the settings say (windowed: as created), and live from now on
+    if (SettingMode() != 0 || PlatSettingInt("monitor", 0) > 0)
+        ApplyWindow();
+    gFocused = gHidden || (SDL_GetWindowFlags(gWindow) & SDL_WINDOW_INPUT_FOCUS) != 0;
+    static const char* const kKeys[] = {"window_mode", "window_width", "window_height", "fullscreen_mode", "monitor"};
+    for (int i = 0; i < (int)(sizeof kKeys / sizeof kKeys[0]); i++)
+        PlatSettingsOnChange(kKeys[i], WindowKeyChanged, 0);
     gOwner = SDL_GetCurrentThreadID();
     gLastPump = SDL_GetTicksNS();
     const char* vblankPump = getenv("SSX3_VBLANK_PUMP");
@@ -148,7 +379,6 @@ void PlatWindowPixelSize(int* width, int* height)
         SDL_GetWindowSizeInPixels(gWindow, width, height);
 }
 
-/** Alt+Enter: borderless (desktop) fullscreen on or off; the back end follows the new drawable size. */
 float PlatWindowRefreshRate(void)
 {
     const SDL_DisplayMode* mode;
@@ -158,9 +388,18 @@ float PlatWindowRefreshRate(void)
     return mode ? mode->refresh_rate : 0.0f;
 }
 
+/**
+ * Alt+Enter: windowed <-> fullscreen (exclusive when window_mode says so, else borderless), for this run; the back end
+ * follows the new drawable size.
+ */
 static void ToggleFullscreen(void)
 {
     int on = !(SDL_GetWindowFlags(gWindow) & SDL_WINDOW_FULLSCREEN);
+    SDL_DisplayMode m;
+    if (on && SettingMode() == 2 && ExclusiveMode(SDL_GetDisplayForWindow(gWindow), &m))
+        SDL_SetWindowFullscreenMode(gWindow, &m);
+    else if (on)
+        SDL_SetWindowFullscreenMode(gWindow, NULL);
     if (!SDL_SetWindowFullscreen(gWindow, on))
         HostLog("window", "fullscreen %s failed: %s", on ? "on" : "off", SDL_GetError());
     else
@@ -179,6 +418,12 @@ void PlatWindowPump(void)
                     gPumps);
     }
     gLastPump = now;
+    if (gApplyWanted)
+        ApplyWindow();                  // round O2: a window setting changed
+    if (gPumps == gFocusAt) {
+        gFocused = gFocusTo != 0;
+        HostLog("window", "SSX3_WINDOW_FOCUS: focus %s", gFocused ? "gained" : "lost");
+    }
     if (gPumps == gFullscreenAt)
         ToggleFullscreen();
     if (gPumps++ == gResizeAt) {
@@ -219,6 +464,8 @@ static void PumpEvents(void)
         case SDL_EVENT_WINDOW_FOCUS_GAINED:
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             HostLog("window", "focus %s", e.type == SDL_EVENT_WINDOW_FOCUS_GAINED ? "gained" : "lost");
+            if (!gHidden)
+                gFocused = e.type == SDL_EVENT_WINDOW_FOCUS_GAINED;
             break;
         default:
             break;                  // resize: the back end reads PlatWindowPixelSize each frame
@@ -255,6 +502,43 @@ float PlatWindowRefreshRate(void)
 }
 
 void PlatWindowPump(void)
+{
+}
+
+int PlatWindowDisplayCount(void)
+{
+    return 0;
+}
+
+const char* PlatWindowDisplayName(int index)
+{
+    (void)index;
+    return "";
+}
+
+int PlatWindowDisplayModes(int index, sPlatDisplayMode* out, int max)
+{
+    (void)index, (void)out, (void)max;
+    return 0;
+}
+
+int PlatWindowDesktopMode(int index, sPlatDisplayMode* out)
+{
+    (void)index, (void)out;
+    return 0;
+}
+
+int PlatWindowCurrentDisplay(void)
+{
+    return 0;
+}
+
+int PlatWindowFocused(void)
+{
+    return 1;
+}
+
+void PlatWindowApplySettings(void)
 {
 }
 

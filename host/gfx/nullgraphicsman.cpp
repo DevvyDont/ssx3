@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "nullgraphicsman.h"
+#include "framepace.h"                  // GfxPaceSetGameplay
 #include "gfxdraw.h"                    // GfxDisplayAspect
 #include "../plat/console.h"
 #include "../plat/hostlog.h"
@@ -22,6 +23,12 @@
 #include "placementnew.h"
 #include "charcache.h"                 // GfxBlendDump, GfxCharsEnabled
 #include "vu0prog.h"                    // Vu0ClipBox: the VU0 box-clip program cPS2GraphicsMan::ClipBoundBox runs
+
+/** Round O2: the game's pause flags (cPauseState_FlagsTable[the pause state]): 0 while nothing is paused. */
+extern int cPauseState_Flags;
+
+/** Round O2: pc/fov.cpp, the fov setting: the factor on a race view's projection scale (1: the PS2's view). */
+extern "C" float PcFovScale(float halfFov);
 
 extern int cMoviePlayer_m_isPlaying;    // round S10: a movie plays (movie/movieplayer: startPlay / purge)
 #pragma clang diagnostic pop
@@ -54,6 +61,7 @@ cNullGraphicsMan::cNullGraphicsMan()
     mLockedTexture = -1;
     mFrameCount = 0;
     mHorPlus = 1.0f;
+    mFovRace = 0;
     mRaceViews = 0;
     mDisplayMode = 0;
     mDTV = 0;
@@ -225,10 +233,13 @@ void cNullGraphicsMan::DrawFrame()
     float aspect = GfxDisplayAspect();
     // Round S10: menus too (widescreen=1), while no movie plays (movies are 4:3); widescreen=race: races only.
     static int sWideMenus = -1;
-    if (sWideMenus < 0)
-        sWideMenus = strcmp(PlatSetting("widescreen"), "race") != 0;
+    static unsigned int sGen;               // round O2: read again when the settings change
+    if (sWideMenus < 0 || sGen != PlatSettingsGeneration())
+        sGen = PlatSettingsGeneration(), sWideMenus = strcmp(PlatSetting("widescreen"), "race") != 0;
     int wide = mRaceViews || (sWideMenus && cMoviePlayer_m_isPlaying <= 0);
     mHorPlus = wide && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
+    mFovRace = mRaceViews != 0;             // round O2: the next frame's race views take the fov setting
+    GfxPaceSetGameplay(mRaceViews && cPauseState_Flags == 0);  // round O2: fps in a race, else menu_fps too
     mRaceViews = 0;
     PlatConsoleFrame();                     // the dev console's commands, between frames (round C1; plat/console.h)
 }
@@ -436,6 +447,9 @@ void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zF
         sy *= mTVDisplayFormat.mfYAspectAdjust;
     }
     sx *= horPlus();
+    float fovK = mFovRace ? PcFovScale(fov) : 1.0f;    // round O2: pc/fov.cpp (1: the PS2's view)
+    sx *= fovK;
+    sy *= fovK;
     float offX = 32768.0f - (float)(kScreenWidth * 8);
     float offY = 32768.0f - (float)(kScreenHeight * 8);
     float zA = (-kZScale * zNear) / (zFar - zNear);
@@ -455,6 +469,8 @@ void cNullGraphicsMan::setPerspectiveProjection(float fov, float zNear, float zF
         py *= mTVDisplayFormat.mfYAspectAdjust;
     }
     px *= horPlus();
+    px *= fovK;
+    py *= fovK;
     float sw = (float)kScreenWidth;
     float cx = (w * 0.5f - sw * 0.5f) + x;
     float sh = (float)kScreenHeight;

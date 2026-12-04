@@ -41,7 +41,9 @@ void GfxTexPackFormat(const sGfxTexName& name, char* buf, int size);
 
 /**
  * The pack (read once: the settings texture_pack / texture_pack_dir; replacements\ indexed, and with
- * texture_pack_preload the files read once on a background thread so later reads hit the OS cache).
+ * texture_pack_preload the files read once on a background thread so later reads hit the OS cache). Round O2:
+ * texture_pack is followed live: the textures loaded after a change (the next race or menu load) take it; a pack
+ * first turned on during the run is indexed then.
  * @return 1 when a pack with at least one replacement is in use
  */
 int GfxTexPackEnabled();

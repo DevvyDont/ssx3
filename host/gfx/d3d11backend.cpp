@@ -53,7 +53,7 @@ static const char kShaderSource[] =
     "};\n"
     "cbuffer cPresent : register(b1)\n"
     "{\n"
-    "    float4 gScale;    // the display copy's RGB multiplier / 128\n"
+    "    float4 gScale;    // the display copy's RGB multiplier / 128; w: the brightness gamma (1: none)\n"
     "    float4 gUvRect;   // the frame's picture: UV origin and size (round S8)\n"
     "};\n"
     "cbuffer cTerrain : register(b2)\n"
@@ -346,7 +346,10 @@ static const char kShaderSource[] =
     "float4 PresentPs(sPresentOut i) : SV_Target\n"
     "{\n"
     "    float3 c = floor(gTexture.SampleLevel(gSampler, gUvRect.xy + i.mUv * gUvRect.zw, 0).rgb * 255.0 + 0.5);\n"
-    "    return float4(min(floor(c * gScale.rgb), 255.0) / 255.0, 1.0);\n"
+    "    float3 o = min(floor(c * gScale.rgb), 255.0) / 255.0;\n"
+    "    if (gScale.w != 1.0)\n"
+    "        o = pow(o, gScale.w);     // round O2: brightness (the settings' brightness, 50 = 1: the PS2's)\n"
+    "    return float4(o, 1.0);\n"
     "}\n";
 
 /** Releases a COM pointer and clears it. */
@@ -410,6 +413,9 @@ private:
     int fail(const char* what, HRESULT hr);
     int createDevice();
     int createSwapChain();
+    void recreateSwapChain();
+    int createSamplers();
+    void applySettings();
     int compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa = 0);
     int createShaders();
     int createStates();
@@ -597,6 +603,13 @@ private:
     int mFrameW, mFrameH;                       ///< the frame target's size (device pixels)
     int mSamples;                               ///< its MSAA sample count (1: none)
     int mWantSamples, mAniso, mVsync, mShadowScale, mRenderScale, mWidescreen;
+    // round O2: the settings read again when they change (PlatSettingsGeneration: the Graphics Options menu)
+    int mStretch;                               ///< aspect_scaling = stretch: a fixed aspect stretched to the window
+    int mRenderPercent;                         ///< render_resolution: the frame's size, percent of the picture's
+    int mFilter;                                ///< anisotropy = bilinear: 0 (mips by point), else trilinear
+    float mGamma;                               ///< brightness as the final pass's gamma (1: none)
+    unsigned int mSettingsGen;                  ///< the settings' generation readSettings saw
+    int mSwapKeep;                              ///< GfxPaceKeep when the swap chain was made (its flags follow it)
     enum { kUiNative = 0, kUiCentre = 1, kUiStretch = 2 };
     int mUi;                                    ///< round S10: the ui setting: native, 43, stretch
     int mUiImagesStretch;                       ///< round S10: ui_images=stretch (screen-wide images across)
@@ -738,6 +751,8 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mSamples = 1;
     mWantSamples = 1, mAniso = 1, mVsync = 1, mShadowScale = 1, mRenderScale = 1, mWidescreen = 0;
     mUi = kUiNative, mUiImagesStretch = 0, mUiAspect = 0.0f;
+    mStretch = 0, mRenderPercent = 100, mFilter = 0, mGamma = 1.0f;
+    mSettingsGen = 0, mSwapKeep = 0;
     mAspect = 0.0f;
     mPictureAspect = 4.0f / 3.0f;
     mInitWidth = kGfxScreenWidth, mInitHeight = kGfxScreenHeight;
@@ -951,13 +966,14 @@ int cGfxD3D11Backend::createSwapChain()
     sd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     sd.SampleDesc.Count = 1;
     sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-    sd.BufferCount = GfxPaceKeep() ? kSwapBuffersPaced : kSwapBuffers;
+    mSwapKeep = GfxPaceKeep();
+    sd.BufferCount = mSwapKeep ? kSwapBuffersPaced : kSwapBuffers;
     sd.Scaling = DXGI_SCALING_STRETCH;
     sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     sd.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
     mTearing = !mVsync && TearingSupported(factory);
     sd.Flags = (mTearing ? DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING : 0)
-               | (mVsync && GfxPaceKeep() ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0);
+               | (mVsync && mSwapKeep ? DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT : 0);
     hr = factory->CreateSwapChainForHwnd(mDevice, hwnd, &sd, 0, 0, &mSwapChain);
     if (FAILED(hr)) {
         sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL;          // before Windows 10
@@ -1081,6 +1097,34 @@ int cGfxD3D11Backend::createShaders()
 }
 
 /** The fixed states: rasterizer (no culling: the GS draws both windings; scissor on), samplers, depth, buffers. */
+/**
+ * The samplers (mSamplers): bit 0 clamp U, bit 1 clamp V, bit 2 filtered (trilinear; bilinear with mFilter 0: mips by
+ * point), bit 3 anisotropic with bit 2 (mAniso > 1). Round O2: made again when anisotropy changes.
+ */
+int cGfxD3D11Backend::createSamplers()
+{
+    for (int i = 0; i < 16; i++) {
+        Release(mSamplers[i]);
+        D3D11_SAMPLER_DESC sd;
+        memset(&sd, 0, sizeof sd);
+        sd.Filter = !(i & 4) ? D3D11_FILTER_MIN_MAG_MIP_POINT
+                    : mFilter ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_LINEAR_MIP_POINT;
+        if ((i & 12) == 12 && mAniso > 1) {
+            sd.Filter = D3D11_FILTER_ANISOTROPIC;
+            sd.MaxAnisotropy = (UINT)mAniso;
+        }
+        sd.AddressU = (i & 1) ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
+        sd.AddressV = (i & 2) ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
+        sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+        sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
+        sd.MaxLOD = D3D11_FLOAT32_MAX;
+        HRESULT hr = mDevice->CreateSamplerState(&sd, &mSamplers[i]);
+        if (FAILED(hr))
+            return fail("CreateSamplerState", hr);
+    }
+    return 1;
+}
+
 int cGfxD3D11Backend::createStates()
 {
     D3D11_RASTERIZER_DESC rd;
@@ -1092,23 +1136,8 @@ int cGfxD3D11Backend::createStates()
     HRESULT hr = mDevice->CreateRasterizerState(&rd, &mRaster);
     if (FAILED(hr))
         return fail("CreateRasterizerState", hr);
-    for (int i = 0; i < 16; i++) {
-        D3D11_SAMPLER_DESC sd;
-        memset(&sd, 0, sizeof sd);
-        sd.Filter = (i & 4) ? D3D11_FILTER_MIN_MAG_MIP_LINEAR : D3D11_FILTER_MIN_MAG_MIP_POINT;
-        if ((i & 12) == 12 && mAniso > 1) {
-            sd.Filter = D3D11_FILTER_ANISOTROPIC;
-            sd.MaxAnisotropy = (UINT)mAniso;
-        }
-        sd.AddressU = (i & 1) ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
-        sd.AddressV = (i & 2) ? D3D11_TEXTURE_ADDRESS_CLAMP : D3D11_TEXTURE_ADDRESS_WRAP;
-        sd.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
-        sd.ComparisonFunc = D3D11_COMPARISON_NEVER;
-        sd.MaxLOD = D3D11_FLOAT32_MAX;
-        hr = mDevice->CreateSamplerState(&sd, &mSamplers[i]);
-        if (FAILED(hr))
-            return fail("CreateSamplerState", hr);
-    }
+    if (!createSamplers())
+        return 0;
     // GS ZTST NEVER, ALWAYS, GEQUAL, GREATER on the depth GsPosition writes, 1 - z / w (the GS's sense: reversed Z)
     static const D3D11_COMPARISON_FUNC kZFunc[4] = {D3D11_COMPARISON_NEVER, D3D11_COMPARISON_ALWAYS,
                                                     D3D11_COMPARISON_GREATER_EQUAL, D3D11_COMPARISON_GREATER};
@@ -1310,12 +1339,22 @@ static float ParseAspect(const char* v)
     return 0.0f;
 }
 
-/** The display / quality settings (plat/settings.h; SETTINGS.md), read once at start. */
+/**
+ * The display / quality settings (plat/settings.h; SETTINGS.md), read at start and (round O2) again whenever they
+ * change (applySettings).
+ */
 void cGfxD3D11Backend::readSettings()
 {
+    mSettingsGen = PlatSettingsGeneration();
     mRenderScale = PlatSettingInt("render_scale", 0);
     mRenderScale = mRenderScale < 0 ? 0 : (mRenderScale > 8 ? 8 : mRenderScale);
+    mRenderPercent = PlatSettingInt("render_resolution", 100);
+    mRenderPercent = mRenderPercent < 25 ? 25 : (mRenderPercent > 400 ? 400 : mRenderPercent);
     mAspect = ParseAspect(PlatSetting("aspect"));
+    mStretch = !strcmp(PlatSetting("aspect_scaling"), "stretch");
+    int brightness = PlatSettingInt("brightness", 50);
+    brightness = brightness < 0 ? 0 : (brightness > 100 ? 100 : brightness);
+    mGamma = brightness == 50 ? 1.0f : powf(2.0f, (50 - brightness) / 50.0f);     // 0: gamma 2, 100: gamma 0.5
     mWidescreen = strcmp(PlatSetting("widescreen"), "0") != 0;    // 1, or race (round S10: races only)
     const char* ui = PlatSetting("ui");
     mUi = !strcmp(ui, "stretch") ? kUiStretch : (!strcmp(ui, "43") ? kUiCentre : kUiNative);
@@ -1324,7 +1363,9 @@ void cGfxD3D11Backend::readSettings()
     mVsync = PlatSettingInt("vsync", 1) != 0;
     mWantSamples = PlatSettingInt("msaa", 4);
     mWantSamples = mWantSamples >= 8 ? 8 : (mWantSamples >= 4 ? 4 : (mWantSamples >= 2 ? 2 : 1));
-    mAniso = PlatSettingInt("anisotropy", 16);
+    const char* filter = PlatSetting("anisotropy");
+    mFilter = strcmp(filter, "bilinear") != 0;                  // trilinear, or the mips of anisotropic filtering
+    mAniso = !strcmp(filter, "bilinear") || !strcmp(filter, "trilinear") ? 1 : PlatSettingInt("anisotropy", 16);
     mAniso = mAniso < 1 ? 1 : (mAniso > 16 ? 16 : mAniso);
     mShadowScale = PlatSettingInt("shadow_scale", 4);
     mShadowScale = mShadowScale < 1 ? 1 : (mShadowScale > 4 ? 4 : mShadowScale);
@@ -1335,6 +1376,31 @@ void cGfxD3D11Backend::readSettings()
         sscanf(w, "%dx%d", &mInitWidth, &mInitHeight);
     if (mInitWidth < 64 || mInitHeight < 64)
         mInitWidth = 1920, mInitHeight = 1080;
+}
+
+/**
+ * Round O2: the settings changed (the Graphics Options menu, the console's `set`): read again, and what each change
+ * needs made anew: the samplers (anisotropy), the shadow targets (shadow_scale), the swap chain (vsync, or the pacer
+ * starting: its flags). The frame target follows in layout() (render_resolution, msaa, aspect), the rest per frame.
+ */
+void cGfxD3D11Backend::applySettings()
+{
+    int aniso = mAniso, filter = mFilter, shadow = mShadowScale, vsync = mVsync, samples = mWantSamples;
+    readSettings();
+    if ((aniso != mAniso || filter != mFilter) && createSamplers())
+        HostLog("gfx", "D3D11: texture filtering %s", mAniso > 1 ? "anisotropic" : mFilter ? "trilinear" : "bilinear");
+    if (shadow != mShadowScale) {
+        int ids[kMaxTargets][3], n = mNumTargets;
+        for (int k = 0; k < n; k++)
+            ids[k][0] = mTargets[k].mId, ids[k][1] = mTargets[k].mWidth, ids[k][2] = mTargets[k].mHeight;
+        for (int k = 0; k < n; k++)
+            CreateTarget(ids[k][0], ids[k][1], ids[k][2]);  // the game draws them again each frame
+        HostLog("gfx", "D3D11: shadow_scale %d: %d targets made again", mShadowScale, n);
+    }
+    if (mSwapChain && vsync != mVsync)
+        recreateSwapChain();
+    if (samples != mWantSamples)
+        HostLog("gfx", "D3D11: msaa %d (the frame target follows)", mWantSamples);
 }
 
 /**
@@ -1360,6 +1426,10 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
     int pic[4];
     PlatWindowPictureRect(ww, wh, aspect, pic);
     int fw = pic[2], fh = pic[3];
+    if (mRenderPercent != 100) {                    // round O2: render_resolution
+        fw = (int)((float)fw * mRenderPercent / 100.0f + 0.5f);
+        fh = (int)((float)fh * mRenderPercent / 100.0f + 0.5f);
+    }
     if (mRenderScale > 0) {
         fh = kGfxScreenHeight * mRenderScale;
         fw = (int)(kGfxScreenWidth * mRenderScale * aspect * 0.75f + 0.5f);
@@ -1457,6 +1527,28 @@ ID3D11ShaderResourceView* cGfxD3D11Backend::resolvedFrame()
     mContext->OMSetRenderTargets(0, 0, 0);
     mContext->ResolveSubresource(mResolved, 0, mFrame, 0, DXGI_FORMAT_R16G16B16A16_UNORM);
     return mResolvedTexture;
+}
+
+/**
+ * Round O2: the swap chain made again (vsync changed, or the pacer started: the flags DXGI takes only at creation).
+ * The old one is released and the context flushed first (a flip-model window holds one swap chain at a time).
+ */
+void cGfxD3D11Backend::recreateSwapChain()
+{
+    if (mLatencyWait)
+        CloseHandle(mLatencyWait);
+    mLatencyWait = 0;
+    mSlotHeld = 0;
+    Release(mBackBufferView);
+    mContext->OMSetRenderTargets(0, 0, 0);
+    Release(mSwapChain);
+    mContext->Flush();
+    mSwapFlags = 0;
+    if (!createSwapChain()) {
+        HostLog("gfx", "D3D11: the swap chain could not be made again: frames are only drawn");
+        Release(mSwapChain);
+        mNoWindow = 1;
+    }
 }
 
 void cGfxD3D11Backend::resizeSwapChain(int width, int height)
@@ -1687,6 +1779,8 @@ void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
 void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
 {
     GfxPerfGpuBegin(mDevice, mContext);     // round P1: GPU TIME from the picture's first command
+    if (PlatSettingsGeneration() != mSettingsGen)
+        applySettings();                    // round O2: a setting changed
     layout(list);
     float clear[4];
     for (int i = 0; i < 3; i++)
@@ -2731,7 +2825,7 @@ void cGfxD3D11Backend::finalPass(ID3D11RenderTargetView* target, int x, int y, i
     float* scale = (float*)m.pData;
     for (int i = 0; i < 3; i++)
         scale[i] = list.mPresent[i] / 128.0f;
-    scale[3] = 1.0f;
+    scale[3] = mGamma;                                  // round O2: brightness
     scale[4] = mActive[0] / (float)mFrameW, scale[5] = mActive[1] / (float)mFrameH;
     scale[6] = mActive[2] / (float)mFrameW, scale[7] = mActive[3] / (float)mFrameH;
     mContext->Unmap(mPresentConstants, 0);
@@ -2830,6 +2924,10 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     PlatWindowPixelSize(&width, &height);
     if (width <= 0 || height <= 0)
         return;                             // minimized: nothing to show
+    if (GfxPaceKeep() != mSwapKeep)
+        recreateSwapChain();                // round O2: the pacer started (fps): its buffers and waitable object
+    if (!mSwapChain)
+        return;
     if (width != mBackWidth || height != mBackHeight)
         resizeSwapChain(width, height);
     if (!mBackBufferView)
@@ -2838,6 +2936,8 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     mContext->ClearRenderTargetView(mBackBufferView, kBlack);
     int r[4];                               // the picture in the window, then the frame's active part of it
     PlatWindowPictureRect(mBackWidth, mBackHeight, mPictureAspect, r);
+    if (mStretch && mAspect > 0.0f)
+        r[0] = r[1] = 0, r[2] = mBackWidth, r[3] = mBackHeight;  // round O2: aspect_scaling = stretch
     int x = r[0] + (int)((float)r[2] * mActive[0] / mFrameW + 0.5f);
     int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
     finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);

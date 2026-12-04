@@ -361,6 +361,8 @@ protected:
      * ClipBoundBox and cGame::render's octree box both come from mNetMatrix.
      */
     float mHorPlus;
+    /** Round O2: the last frame rendered a race (mRaceViews): this frame's perspective views take the fov setting. */
+    int mFovRace;
     int mRaceViews;
     int mDisplayMode;
     int mDTV;
