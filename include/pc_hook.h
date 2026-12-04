@@ -3,6 +3,10 @@
  * @brief PC_HOOK: named hook points in the decomp (src/) for the PC port's pc/ layer (pc/README.md).
  *
  * `PC_HOOK(name, args...);` marks a place where a PC-only feature may act.
+ * `PC_HOOK_HANDLED(name, args...)` is the expression form, for a place where a PC feature may take over: the literal
+ *    0 in the PS2 build (the arguments dropped unevaluated: `if (PC_HOOK_HANDLED(...)) break;` folds away), and
+ *    `PcHook_<name>(args...) != 0` on the host, whose hook returns int (nonzero: handled, skip the PS2 code). Such a
+ *    hook is declared with PC_HOOK_DECL_INT.
  *  - The PS2 build (HOST not defined): `((void)0)`. The arguments are dropped unevaluated, so the unit compiles to the
  *    same object as without the hook (tools/full_check.sh: objdiff, elf_check byte-identical).
  *  - The host build (-DHOST): a call `PcHook_<name>(args...)` into pc/hooks.cpp, the dispatcher, which runs the
@@ -26,19 +30,27 @@
 
 #ifdef __cplusplus
 #define PC_HOOK_DECL(name, params) extern "C" void PcHook_##name params
+#define PC_HOOK_DECL_INT(name, params) extern "C" int PcHook_##name params
 #else
 #define PC_HOOK_DECL(name, params) extern void PcHook_##name params
+#define PC_HOOK_DECL_INT(name, params) extern int PcHook_##name params
 #endif
 #define PC_HOOK(name, ...) PcHook_##name(__VA_ARGS__)
+#define PC_HOOK_HANDLED(name, ...) (PcHook_##name(__VA_ARGS__) != 0)
 
 /* ---- the registry: one PC_HOOK_DECL per row of pc/hooks.tsv, e.g. ----------------------------------------------
  * struct cRider;
- * PC_HOOK_DECL(race_tick, (struct cRider* rider, int tick));
- * (none yet) */
+ * PC_HOOK_DECL(race_tick, (struct cRider* rider, int tick)); */
+struct cFEStateOptionsGame;
+struct cUIThing;
+/* Game Options' entry "7" (Video Calibration, PS2-only) is the performance overlay's toggle (pc/options.cpp). */
+PC_HOOK_DECL(options_game_screen, (struct cFEStateOptionsGame* state));
+PC_HOOK_DECL_INT(options_game_select, (struct cFEStateOptionsGame* state, struct cUIThing* widget));
 
 #else /* the PS2 build */
 
 #define PC_HOOK(name, ...) ((void)0)
+#define PC_HOOK_HANDLED(name, ...) 0
 
 #endif /* HOST */
 

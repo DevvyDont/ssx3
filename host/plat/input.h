@@ -68,6 +68,13 @@ void PlatInputSetActuator(int player, int actuator, float level);
 int PlatInputFrame(void);
 
 /**
+ * Round P1 (plat/perf): the pad lines the game has taken from its pad cache so far (read by cSSXApp::preUpdate, or
+ * dropped by the main loop's flushes): the lines cached (PlatInputFrame() + 1) minus those still unread; -1 before the
+ * cache exists. Implemented in plat/cheats.cpp (it reads the game's cPadCache).
+ */
+int PlatInputLinesRead(void);
+
+/**
  * SDL side (Windows; plat/window.c calls these on the window thread). PlatInputSdlInit starts SDL's gamepad
  * subsystem after the video one and opens the connected pads; PlatInputSdlEvent takes each polled event (an
  * SDL_Event*; returns 1 when it was an input event); PlatInputSdlUpdate, after the events, reads the pads and the

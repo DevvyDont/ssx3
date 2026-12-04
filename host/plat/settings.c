@@ -39,6 +39,11 @@ static const sSettingDef kDefs[] = {
                                  "between the ticks too, interpolated, as many as the display takes (vsync) or the "
                                  "PC draws; 10 to 1000: interpolated, at most that many per second. The game logic "
                                  "keeps its 59.94 Hz tick either way"},
+    {"display", "perf_overlay", "0", "1: the performance overlay at the top left (FPS, CPU / GPU time, input latency); "
+                                     "the console's `perf on|off` too"},
+    {"display", "perf_overlay_items", "fps,cpu,tick,gpu,latency", "the overlay's boxes, any of (drawn in this order): "
+                                                                  "fps, frametime, cpu, tick (shown when fps is not "
+                                                                  "native), gpu, latency, tickrate, ping (online)"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8"},
     {"quality", "anisotropy", "16", "1: the PS2's own mip selection (TEX1 K / L); 2 to 16: anisotropic filtering"},
     {"quality", "shadow_scale", "4", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},
@@ -203,6 +208,99 @@ int PlatSettingInt(const char* key, int fallback)
     char* end;
     long n = strtol(v, &end, 10);
     return *v && end != v ? (int)n : fallback;
+}
+
+/** The settings file's text with @p key's line set to @p value (malloc'd; *@p size its length), or 0. */
+static char* SetInText(const char* text, unsigned int size, int k, const char* value, unsigned int* outSize)
+{
+    const char* key = kDefs[k].key;
+    size_t cap = size + strlen(key) + strlen(value) + strlen(kDefs[k].section) + 16;
+    char* out = (char*)malloc(cap);
+    const char* end = text + size;
+    size_t insertAt = 0;                // in out: after its section's last key line (when the key is missing)
+    int inSection = 0, done = 0, keyLine;
+    size_t n = 0;
+    if (!out)
+        return 0;
+    for (const char* l = text; l < end;) {
+        const char* nl = memchr(l, '\n', (size_t)(end - l));
+        const char* le = nl ? nl + 1 : end;
+        const char* p = l;
+        while (p < le && (*p == ' ' || *p == '\t'))
+            p++;
+        size_t kl = strlen(key);
+        const char* after = p + kl;
+        while (after < le && (*after == ' ' || *after == '\t'))
+            after++;
+        if (*p == '[') {
+            const char* close = memchr(p, ']', (size_t)(le - p));
+            inSection = close && (size_t)(close - p - 1) == strlen(kDefs[k].section)
+                        && !memcmp(p + 1, kDefs[k].section, (size_t)(close - p - 1));
+        } else if (!done && (size_t)(le - p) > kl && !memcmp(p, key, kl) && after < le && *after == '=') {
+            const char* comment = memchr(after, ';', (size_t)(le - after));     // a comment after the value stays
+            n += (size_t)snprintf(out + n, cap - n, "%.*s= %s", (int)(after - l), l, value);
+            if (comment) {
+                n += (size_t)snprintf(out + n, cap - n, " %.*s", (int)(le - comment), comment);
+            } else if (nl) {
+                out[n++] = '\n';
+            }
+            done = 1;
+            l = le;
+            continue;
+        }
+        keyLine = inSection && *p != '[' && *p != ';' && *p != '#' && p < le && *p != '\n' && *p != '\r';
+        memcpy(out + n, l, (size_t)(le - l));
+        n += (size_t)(le - l);
+        if (keyLine && nl)
+            insertAt = n;               // the section's last key line so far
+        l = le;
+    }
+    if (!done) {                        // not in the file (written by an older version): add it
+        if (insertAt) {
+            size_t at = insertAt, tail = n - at;
+            char line[kMaxValue + 128];
+            int ln = snprintf(line, sizeof line, "%s = %s\n", key, value);
+            if (n + (size_t)ln >= cap || ln < 0)
+                return free(out), (char*)0;
+            memmove(out + at + ln, out + at, tail);
+            memcpy(out + at, line, (size_t)ln);
+            n += (size_t)ln;
+        } else {
+            if (n && out[n - 1] != '\n')
+                out[n++] = '\n';
+            n += (size_t)snprintf(out + n, cap - n, "\n[%s]\n%s = %s\n", kDefs[k].section, key, value);
+        }
+    }
+    *outSize = (unsigned int)n;
+    return out;
+}
+
+int PlatSettingSet(const char* key, const char* value)
+{
+    if (!sLoaded)
+        Load();
+    int k = FindKey(key);
+    if (k < 0 || !value || strlen(value) >= kMaxValue || strchr(value, '\n') || !sPath[0])
+        return 0;
+    snprintf(sValues[k], kMaxValue, "%s", value);
+    unsigned char* data = 0;
+    unsigned int size = 0, outSize = 0;
+    if (SaveFsReadAll(sPath, &data, &size) != 0) {
+        WriteDefaults();
+        if (SaveFsReadAll(sPath, &data, &size) != 0)
+            return 0;
+    }
+    char* out = SetInText((const char*)data, size, k, value, &outSize);
+    free(data);
+    if (!out)
+        return 0;
+    int ok = SaveFsWriteAtomic(sPath, out, outSize) == 0;
+    free(out);
+    if (ok)
+        HostLog("settings", "%s = %s (written to %s)", key, value, sPath);
+    else
+        HostLog("settings", "cannot write %s: %s", sPath, SaveFsError());
+    return ok;
 }
 
 const char* PlatSettingsPath(void)

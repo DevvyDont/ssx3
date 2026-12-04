@@ -8,8 +8,10 @@
 //   2. PC_HOOK_DECL(name, (params)); in include/pc_hook.h's registry;
 //   3. its definition here (extern "C" through the declaration);
 //   4. PC_HOOK(name, args); at the site in src/. The PS2 objects stay identical (tools/full_check.sh).
+// A hook that may take over from the PS2 code returns int: PC_HOOK_DECL_INT, and `if (PC_HOOK_HANDLED(name, args))`
+// at the site (nonzero: handled).
 // tools/port/override_check.py checks that the four agree.
 #define HOST 1
 #include "pc_hook.h"
 
-// (no hooks yet)
+// The hooks so far are defined with their features: options_game_screen, options_game_select (pc/options.cpp).

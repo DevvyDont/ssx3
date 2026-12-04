@@ -1,0 +1,97 @@
+// Host platform layer: plat/perf, the performance telemetry (round P1; notes/port/TELEMETRY.md). Never compiled by the
+// PS2 build.
+//
+// The measurements behind the performance overlay (gfx/perfoverlay) and SSX3_PERF_LOG: pictures per second, the main
+// thread's work per picture and per game frame, the GPU's time per picture, and the input latency. The back ends, the
+// pacer, the kernel and the input module report events here; every 0.5 s the window's values are published as one
+// sPlatPerfView. Each hook is a few clock reads and adds; it runs whether the overlay shows or not.
+//
+// Definitions (TELEMETRY.md has the details):
+//   FPS         pictures presented per second (swap chain Presents; the software back end: its frame ends).
+//   FRAME TIME  the window's wall time / its pictures.
+//   CPU TIME    the main thread's (EE thread 1) busy time / pictures: its running time (not waiting for the tick, a
+//               load, another thread) plus the pacer's pictures drawn in its waits, minus the time inside the swap
+//               chain's Present (the display or a full queue). At fps = native, one picture per tick: the game's
+//               update and render submit.
+//   TICK TIME   the main thread's running time (minus Present) per game frame (cPCGraphicsMan::DrawFrame): the
+//               game's update(s) and render submit of a tick. Equal to CPU TIME at fps = native.
+//   GPU TIME    D3D11 timestamps from a picture's first command (BeginFrame) to its last before Present, read back a
+//               few pictures later; < 0 when there is none (the software back end).
+//   LATENCY     per picture: present - the pad sample time of the newest pad line its tick consumed, plus the mean
+//               wait of an input for that sample, modelled from the window's pumps and samples: an input waits for
+//               the next pump (plat/window's events into plat/input's state), then for the next pad sample (half a
+//               tick when there are no pumps: Linux). SSX3_PERF_LOG also logs measured waits and event-to-present
+//               times of SDL events (their timestamps) and of SSX3_PAD_SCRIPT's changes.
+#ifndef HOST_PLAT_PERF_H
+#define HOST_PLAT_PERF_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** The overlay's boxes (perf_overlay_items), in the order they are drawn. */
+enum {
+    kPlatPerfFps = 1 << 0,
+    kPlatPerfFrameTime = 1 << 1,
+    kPlatPerfCpu = 1 << 2,
+    kPlatPerfTick = 1 << 3,         ///< shown only when fps is not native (else it equals CPU TIME)
+    kPlatPerfGpu = 1 << 4,
+    kPlatPerfLatency = 1 << 5,
+    kPlatPerfTickRate = 1 << 6,
+    kPlatPerfPing = 1 << 7          ///< reserved for the online mode: hidden while there is no value
+};
+
+/** One window's values (negative: not measured, the box shows "--" or is hidden). */
+typedef struct sPlatPerfView {
+    unsigned int serial;            ///< changes with each published window (0: none yet)
+    float fps;                      ///< pictures per second
+    float frameMs;                  ///< mean time between pictures
+    float cpuMs;                    ///< main thread busy time per picture
+    float tickMs;                   ///< main thread running time per game frame
+    float gpuMs;                    ///< GPU time per picture; < 0 none
+    float latencyMs;                ///< input latency estimate; < 0 none yet
+    float tickHz;                   ///< game frames per second
+    float pingMs;                   ///< < 0: hidden
+    float refreshHz;                ///< the display's refresh (0: unknown): the FPS box's threshold
+    int paced;                      ///< fps is not native (pictures between ticks)
+} sPlatPerfView;
+
+/** 1 when the overlay shows (settings perf_overlay, the console's `perf`). */
+int PlatPerfOverlayOn(void);
+/** Shows (1) or hides (0) the overlay. */
+void PlatPerfSetOverlay(int on);
+/** The boxes shown (kPlatPerf* bits; perf_overlay_items). */
+unsigned int PlatPerfItems(void);
+/** 1 when GPU timing is wanted (the overlay or SSX3_PERF_LOG): the D3D11 back end's queries run only then. */
+int PlatPerfWantGpu(void);
+/** Copies the latest window into @p view. @return its serial (0: no window yet) */
+unsigned int PlatPerfView(sPlatPerfView* view);
+
+/** A picture was presented: @p frame is the game frame it shows (sGfxDrawList::mFrame); @p swapNs the time spent
+ *  inside the swap chain's Present. Main thread. Ends the 0.5 s window when it is due. */
+void PlatPerfPresented(int frame, unsigned long long swapNs);
+/** A picture's GPU time (D3D11 timestamps), reported when its queries resolve. */
+void PlatPerfGpuTime(unsigned long long ns);
+/** The game handed the back end its frame @p frame (cPCGraphicsMan::DrawFrame): one game frame. Main thread. */
+void PlatPerfGameFrame(int frame);
+/** The pacer draws a picture in main's wait (cGfxPaceBackend::Present): its time counts as main's work. */
+void PlatPerfPresenterBegin(void);
+/** End of PlatPerfPresenterBegin's picture. */
+void PlatPerfPresenterEnd(void);
+/** An SDL input event (key, gamepad button or axis) stamped @p hostNs (HostMonotonicNs time). Main thread. */
+void PlatPerfInputEvent(unsigned long long hostNs);
+/** The input events so far are in the players' live state (plat/input's update after the window's pump). */
+void PlatPerfInputApplied(void);
+/** The game sampled player 1's pad: pad line @p line (0-based, PlatInputFrame); @p scriptChange: SSX3_PAD_SCRIPT's
+ *  inputs changed at this line (a test input: its event time is the sample). Timer thread. */
+void PlatPerfPadSample(int line, int scriptChange);
+/** What the overlay took to draw one picture (CPU). */
+void PlatPerfOverlayCost(unsigned long long ns);
+/** The PING box's value in ms (the online mode, later); < 0 hides it. */
+void PlatPerfSetPing(float ms);
+/** The console's `perf` command. */
+void PlatPerfCommand(int argc, char** argv);
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* HOST_PLAT_PERF_H */

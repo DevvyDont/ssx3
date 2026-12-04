@@ -38,6 +38,25 @@ unsigned long long HostLastVblankNs(void);
 unsigned long long HostVblankPeriodNs(void);
 
 /**
+ * Round P1 (plat/perf): the host time main (EE thread 1) has spent not running, in ns since the start: waiting for the
+ * game's tick, a load, an alarm or the baton while other EE threads ran (the pacer's pictures in those waits included).
+ */
+unsigned long long HostMainWaitNs(void);
+
+/**
+ * Round P1: @p pump (plat/window's event pump, main's thread) runs before each vblank's handlers, so the timer thread's
+ * pad sample sees the inputs that came since the last pump. When another EE thread delivers the vblank, main is woken
+ * to pump (it must: SDL events belong to the window's thread) and the vblank waits for it (at most 1.5 ms); main
+ * busy with a picture or the game's own work is not asked. 0 removes it.
+ */
+void HostSetInputPump(void (*pump)(void));
+
+/** Round P1: the vblank pumps so far: @p direct (main delivered the vblank), @p woken (main was woken for it),
+ *  @p missed (it did not answer in time), @p pumpNs (their total time), @p delayNs (the vblanks' total wait). */
+void HostInputPumpStats(unsigned int* direct, unsigned int* woken, unsigned int* missed, unsigned long long* pumpNs,
+                        unsigned long long* delayNs);
+
+/**
  * Round F1 (notes/port/FRAMERATE.md): a presenter of in-between pictures (gfx/framepace.cpp). The kernel calls it on
  * the main thread (EE thread 1, the one that owns the window) while main waits for the game's next tick, and only
  * then (round F1_05: not in the waits inside a tick's update or render, a synchronous load's for one, which a picture

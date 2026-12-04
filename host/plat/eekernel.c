@@ -191,6 +191,93 @@ unsigned long long HostVblankPeriodNs(void)
     return VBLANK_NS / HostClockSpeed();
 }
 
+static unsigned long long gMainWaitNs;     // round P1: HostMainWaitNs (written by main only)
+
+unsigned long long HostMainWaitNs(void)
+{
+    return __atomic_load_n(&gMainWaitNs, __ATOMIC_RELAXED);
+}
+
+// ---- round P1: the input pump before each vblank (plat/window; notes/port/TELEMETRY.md) -----------------------------
+
+static void TimedWait(pthread_cond_t* cv, uint64_t untilNs);
+
+static void (*gInputPump)(void);    // HostSetInputPump's
+static int gPumpWanted;             // main is asked to pump (by the thread delivering a vblank)
+static int gMainPresenting;         // main draws a picture with the lock released (it pumps in that picture)
+static unsigned int gPumpSerial;    // pumps main did when asked
+static pthread_cond_t gPumpCv;      // signalled after each of them
+static unsigned int gPumpDirect, gPumpWoken, gPumpMissed;
+static unsigned long long gPumpNs, gPumpDelayNs;
+
+void HostSetInputPump(void (*pump)(void))
+{
+    gInputPump = pump;
+}
+
+void HostInputPumpStats(unsigned int* direct, unsigned int* woken, unsigned int* missed, unsigned long long* pumpNs,
+                        unsigned long long* delayNs)
+{
+    *direct = gPumpDirect;
+    *woken = gPumpWoken;
+    *missed = gPumpMissed;
+    *pumpNs = gPumpNs;
+    *delayNs = gPumpDelayNs;
+}
+
+/** Main pumps the window's events now, the lock released (called with it held, on main's thread). */
+static void MainPumps(void)
+{
+    uint64_t t0 = HostNs();
+    pthread_mutex_unlock(&gK);
+    gInputPump();
+    pthread_mutex_lock(&gK);
+    gPumpNs += HostNs() - t0;
+}
+
+/**
+ * Round P1: in Deliver, before a vblank's handlers (the lock held): the window's events are pumped so the pad sample
+ * that follows sees them. Main pumps itself when it delivers; when another thread delivers while main waits in
+ * Reschedule, main is woken to pump and the vblank waits for it, at most kPumpWaitNs.
+ */
+static void PumpBeforeVblank(void)
+{
+    enum { kPumpWaitNs = 1500000 };
+    EeThread* m = &gThreads[1];
+    uint64_t t0, until;
+    unsigned int serial;
+    if (!gInputPump)
+        return;
+    if (tSelf == 1) {
+        gPumpDirect++;
+        MainPumps();
+        return;
+    }
+    if (!m->used || m->state == THS_RUN || gMainPresenting)
+        return;                     // main runs (its frame end pumps) or draws a picture (which pumps)
+    serial = gPumpSerial;
+    gPumpWanted = 1;
+    pthread_cond_signal(&m->cv);
+    t0 = HostNs();
+    until = t0 + kPumpWaitNs;
+    while (gPumpSerial == serial && HostNs() < until)
+        TimedWait(&gPumpCv, until);
+    gPumpDelayNs += HostNs() - t0;
+    if (gPumpSerial == serial) {
+        gPumpWanted = 0;
+        gPumpMissed++;
+    } else {
+        gPumpWoken++;
+    }
+}
+
+/** Round P1: main runs again after a wait that began at @p fromNs (0: it did not wait). */
+static void MainResumes(uint64_t fromNs)
+{
+    if (fromNs)
+        __atomic_store_n(&gMainWaitNs, gMainWaitNs + (HostNs() - fromNs), __ATOMIC_RELAXED);
+}
+
 // ---- round F1: the presenter of in-between pictures (notes/port/FRAMERATE.md) --------------------------------------
 
 static const sHostPresenter* gPresenter;    // gfx/framepace.cpp's, when settings fps is not native
@@ -243,6 +330,7 @@ static void KernelInit(void)
     pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);   // handlers call kernel functions with it held
     pthread_mutex_init(&gK, &a);
     pthread_cond_init(&gIdleCv, NULL);
+    pthread_cond_init(&gPumpCv, NULL);
 }
 
 /** Locks the kernel; the first call makes the calling host thread (main) EE thread 1. */
@@ -371,6 +459,7 @@ static void Deliver(void)
     gInHandler = 1;
     now = NowNs();
     if (now >= gNextVblank) {
+        PumpBeforeVblank();             // round P1: the inputs since the last pump, for the pad sample (lock dropped)
         gNextVblank += VBLANK_NS;
         if (gNextVblank <= now)          // fell far behind (a breakpoint, a long load): don't replay every field
             gNextVblank = now + VBLANK_NS;
@@ -606,10 +695,13 @@ __attribute__((constructor(102))) static void InstallDumpSignal(void)
  */
 static void Reschedule(EeThread* self)
 {
+    uint64_t mainWaitFrom = 0;              // round P1: when main stopped running (HostMainWaitNs)
     if (gInHandler)
         return;                              // a handler's i* call: the switch happens after the handlers
     for (;;) {
         EeThread* next = Pick();
+        if (next != self && !mainWaitFrom && self == &gThreads[1])
+            mainWaitFrom = HostNs();
         if (!next) {
             uint64_t due = NextDue(), now = NowNs();
             if (due > now) {
@@ -632,6 +724,7 @@ static void Reschedule(EeThread* self)
         if (next == self) {
             self->state = THS_RUN;
             gRunning = (int)(self - gThreads);
+            MainResumes(mainWaitFrom);
             return;
         }
         if (self->state == THS_RUN)
@@ -645,6 +738,13 @@ static void Reschedule(EeThread* self)
         if (self->state == THS_DORMANT || !self->used || self->killed)
             return;
         while (gRunning != (int)(self - gThreads) && !self->killed) {
+            if (gPumpWanted && self == &gThreads[1]) {   // round P1: a vblank waits for main's input pump
+                gPumpWanted = 0;
+                MainPumps();
+                gPumpSerial++;
+                pthread_cond_broadcast(&gPumpCv);
+                continue;
+            }
             if (gPresenter && self == &gThreads[1] && MainWaitsForTick()) {
                 // round F1: main presents while it waits for the next tick, the lock released (the other threads run
                 // on); a picture starts only when it can be done by the next vblank, so it never holds main's next
@@ -653,9 +753,11 @@ static void Reschedule(EeThread* self)
                 if (at && at <= now) {
                     uint64_t vblank = EeToHostNs(gNextVblank);
                     int presented;
+                    gMainPresenting = 1;
                     pthread_mutex_unlock(&gK);
                     presented = gPresenter->present(vblank);
                     pthread_mutex_lock(&gK);
+                    gMainPresenting = 0;
                     if (!presented && gRunning != (int)(self - gThreads))
                         TimedWait(&self->cv, vblank > now + 1000000u ? vblank : now + 1000000u);
                     continue;
@@ -674,6 +776,7 @@ static void Reschedule(EeThread* self)
             pthread_exit(NULL);
         }
         self->state = THS_RUN;
+        MainResumes(mainWaitFrom);
         return;
     }
 }

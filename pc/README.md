@@ -25,7 +25,10 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
    the objects stay byte-identical (tools/full_check.sh proves it). On the PC it calls `PcHook_<name>(args...)` in
    pc/hooks.cpp, the dispatcher. The arguments must have no side effects, since the PS2 never evaluates them. Every
    hook is listed in one registry, pc/hooks.tsv (name, src site, purpose, setting). Its `PC_HOOK_DECL` goes in
-   include/pc_hook.h and its definition in pc/hooks.cpp. pc/hooks.cpp's header has the steps.
+   include/pc_hook.h and its definition in pc/hooks.cpp. pc/hooks.cpp's header has the steps. Where a PC feature
+   may take over from the PS2 code, the expression form `if (PC_HOOK_HANDLED(name, args...)) ...` is the literal 0
+   on the PS2 (the branch folds away) and `PcHook_<name>(args...) != 0` on the PC; its hook is declared with
+   `PC_HOOK_DECL_INT` and returns int (round P1: Game Options' entry "7", pc/options.cpp).
 3. **Whole-function overrides.** host/replaced_functions.txt lists the function, and a pc/ (or host/) definition
    replaces the game's at link time (host_build weakens the game's). Each row carries a hash of the decomp's
    original (tools/port/override_check.py; its docstring says what is hashed). When the original changes (a better

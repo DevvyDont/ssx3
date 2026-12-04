@@ -20,6 +20,14 @@ const char* PlatSetting(const char* key);
 /** PlatSetting as an integer; @p fallback when the value is empty or not a number. */
 int PlatSettingInt(const char* key, int fallback);
 
+/**
+ * Round P1: sets @p key to @p value for this run and in the settings file: that key's line is changed in place (its
+ * comments, the order, other and unknown keys stay; a key the file lacks is added to its section), and the file is
+ * replaced atomically (a temporary file, then a rename: SaveFsWriteAtomic). An environment override still wins at the
+ * next start. Game thread. @return 1, or 0 (an unknown key, a value with a line break, or the file cannot be written)
+ */
+int PlatSettingSet(const char* key, const char* value);
+
 /** The settings file's path (after the first PlatSetting call; "" when it could not be placed). */
 const char* PlatSettingsPath(void);
 

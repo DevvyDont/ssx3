@@ -25,7 +25,10 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include "console.h"
 #include "framedump.h"
 #include "framepace.h"
+#include "perfoverlay.h"
+#include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
+#include "../plat/perf.h"
 #include "../plat/settings.h"
 #include "../plat/window.h"
 
@@ -1623,6 +1626,7 @@ void cGfxD3D11Backend::CreateTarget(int id, int width, int height)
 /** Cleared like flipDisplayBuffers' clear strips: the clear colour with alpha 0x80 (1.0 here), Z far (0). */
 void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
 {
+    GfxPerfGpuBegin(mDevice, mContext);     // round P1: GPU TIME from the picture's first command
     layout(list);
     float clear[4];
     for (int i = 0; i < 3; i++)
@@ -2748,13 +2752,17 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     int x = r[0] + (int)((float)r[2] * mActive[0] / mFrameW + 0.5f);
     int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
     finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);
+    GfxPerfOverlayDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // round P1
     GfxConsoleDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // the dev console (round C1)
+    GfxPerfGpuEnd(mContext);
     if (mDumpDir && mDumpWindow && wantDump(list.mFrame))
         dumpBackBuffer(list);
     double t0 = mStats ? NowMs() : 0.0;
     // vsync: shown at the display's next refresh. Round F1: with the settings' fps paced, the pacer keeps to the
     // display's rate itself and never waits here (flip discard: the newest picture at each refresh, no tearing)
+    unsigned long long swap0 = HostMonotonicNs();
     HRESULT hr = mSwapChain->Present(mVsync && !GfxPaceKeep() ? 1 : 0, 0);
+    PlatPerfPresented(list.mFrame, HostMonotonicNs() - swap0);  // round P1: a picture, and the time Present took
     if (FAILED(hr) && !mWarnedPresent) {
         mWarnedPresent = 1;
         fail("Present", hr);

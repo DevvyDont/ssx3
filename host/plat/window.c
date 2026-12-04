@@ -22,6 +22,7 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 #ifdef _WIN32
 
 #include "console.h"
+#include "eekernel.h"
 #include "hostlog.h"
 #include "input.h"
 #include "settings.h"
@@ -59,6 +60,8 @@ static void ReportGap(void)
 {
     HostLog("window", "longest gap between event pumps: %.3f s over %d pumps", gMaxGap / 1e9, gPumps);
 }
+
+static void PumpEvents(void);
 
 int PlatWindowInit(void)
 {
@@ -121,6 +124,9 @@ int PlatWindowOpen(void)
     }
     gOwner = SDL_GetCurrentThreadID();
     gLastPump = SDL_GetTicksNS();
+    const char* vblankPump = getenv("SSX3_VBLANK_PUMP");
+    if (!vblankPump || *vblankPump != '0')
+        HostSetInputPump(PumpEvents);   // round P1: the events again before each vblank's pad sample (TELEMETRY.md)
     atexit(ReportGap);
     HostLog("window", "SDL %d.%d.%d window %dx%d%s", SDL_VERSIONNUM_MAJOR(SDL_GetVersion()),
             SDL_VERSIONNUM_MINOR(SDL_GetVersion()), SDL_VERSIONNUM_MICRO(SDL_GetVersion()), width, height,
@@ -163,8 +169,6 @@ static void ToggleFullscreen(void)
 
 void PlatWindowPump(void)
 {
-    SDL_Event e;
-
     if (!gWindow || SDL_GetCurrentThreadID() != gOwner)
         return;
     Uint64 now = SDL_GetTicksNS();
@@ -182,6 +186,20 @@ void PlatWindowPump(void)
         SDL_SetWindowSize(gWindow, gResizeWidth, gResizeHeight);
     }
     PlatConsolePump(gWindow);
+    PumpEvents();
+}
+
+/**
+ * The window's events: Alt+Enter, the console's keys, the pads and keyboard (plat/input), closing. PlatWindowPump's
+ * second half; round P1: also the kernel's pump before each vblank (HostSetInputPump), so the pad sample sees the
+ * inputs since the last frame. Main's thread only (the window's).
+ */
+static void PumpEvents(void)
+{
+    SDL_Event e;
+
+    if (!gWindow || SDL_GetCurrentThreadID() != gOwner)
+        return;
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat && (e.key.key == SDLK_RETURN || e.key.key == SDLK_KP_ENTER)
             && (e.key.mod & SDL_KMOD_ALT)) {

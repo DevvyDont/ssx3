@@ -9,6 +9,7 @@
 
 #include "eekernel.h"
 #include "hostlog.h"
+#include "perf.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -282,6 +283,12 @@ int PlatInputSample(int player, float* values, int maxValues)
         last[player] = st;
     }
     connected = player == 0 || ((gScriptPlayers >> player) & 1);
+    if (player == 0) {                  // round P1: the latency's pad sample (and a script input's event time)
+        static sPadState sScript;
+        int change = memcmp(&st, &sScript, sizeof st) != 0;
+        sScript = st;
+        PlatPerfPadSample(gFrame, change);
+    }
     if (LiveState(player, &live)) {
         MergeState(&st, &live);
         connected = 1;
@@ -518,9 +525,22 @@ void PlatInputSdlInit(void)
             gKeyboardPlayer ? (gKeyboardPlayer == 1 ? "player 1" : "player 2") : "off", gDeadZone, gRumbleScale);
 }
 
+/** Round P1: an SDL input event's timestamp (SDL_GetTicksNS time) as HostMonotonicNs time, to plat/perf. */
+static void NoteInputEvent(Uint64 timestamp)
+{
+    Uint64 sdlNow = SDL_GetTicksNS();
+    unsigned long long now = HostMonotonicNs();
+    Uint64 age = timestamp && timestamp <= sdlNow ? sdlNow - timestamp : 0;
+    PlatPerfInputEvent(age < now ? now - age : now);
+}
+
 int PlatInputSdlEvent(const void* sdlEvent)
 {
     const SDL_Event* e = (const SDL_Event*)sdlEvent;
+    if ((e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat) || e->type == SDL_EVENT_KEY_UP
+        || e->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || e->type == SDL_EVENT_GAMEPAD_BUTTON_UP
+        || (e->type == SDL_EVENT_GAMEPAD_AXIS_MOTION && (e->gaxis.value > 8192 || e->gaxis.value < -8192)))
+        NoteInputEvent(e->common.timestamp);
     switch (e->type) {
     case SDL_EVENT_GAMEPAD_ADDED:
         OpenPad(e->gdevice.which);
@@ -631,6 +651,7 @@ void PlatInputSdlUpdate(void)
     memcpy(gLive, live, sizeof live);
     memcpy(gLiveConnected, connected, sizeof connected);
     SDL_UnlockSpinlock(&gLock);
+    PlatPerfInputApplied();             // round P1: the events so far are in the live state now
 }
 
 #else /* !_WIN32: the headless host has the script only */

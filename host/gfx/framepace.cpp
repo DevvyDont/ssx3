@@ -10,6 +10,7 @@
 #include "gfxdraw.h"
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
+#include "../plat/perf.h"
 #include "../plat/settings.h"
 #include "../plat/window.h"
 
@@ -577,7 +578,9 @@ int cGfxPaceBackend::Present(unsigned long long deadlineNs)
     if (mLastPresentNs && now - mLastPresentNs > mLogMaxGapNs)
         mLogMaxGapNs = now - mLastPresentNs;
     mLastPresentNs = now;
+    PlatPerfPresenterBegin();       // round P1: a picture in main's wait counts as main's work (CPU TIME)
     draw(alpha);
+    PlatPerfPresenterEnd();
     unsigned long long cost = HostMonotonicNs() - now;
     cost = cost < kMaxCostNs ? cost : kMaxCostNs;
     mCostNs = cost > mCostNs ? (mCostNs + cost) / 2 : (mCostNs * 15 + cost) / 16;  // rises fast, falls slowly

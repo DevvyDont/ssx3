@@ -469,6 +469,15 @@ static void SyncLogFrame()
     sStates = states;
 }
 
+int PlatInputLinesRead(void)
+{
+    cPadCache* pads = (cPadCache*)PadCache;
+    if (!pads)
+        return -1;
+    int unread = (int)((pads->CacheWritePos + 30 - pads->CacheReadPos - 1) % 30);
+    return PlatInputFrame() + 1 - unread;
+}
+
 void PlatCheatsFrame(void)
 {
     SpectralFrame();

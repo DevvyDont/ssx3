@@ -8,6 +8,8 @@
 #include "swbackend.h"
 #include "console.h"
 #include "framedump.h"
+#include "perfoverlay.h"
+#include "../plat/perf.h"
 
 cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
 {
@@ -131,6 +133,7 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
 
 void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
 {
+    PlatPerfPresented(list.mFrame, 0);      // round P1: the frame's end is this back end's picture
     if (!mActive)
         return;
     if (list.mPresent[0] != 0x80 || list.mPresent[1] != 0x80 || list.mPresent[2] != 0x80) {
@@ -142,6 +145,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
             }
         }
     }
+    GfxPerfOverlayDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // round P1
     GfxConsoleDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // the dev console (C1)
     char path[1024];
     snprintf(path, sizeof path, "%s/frame_%06d%s.png", mDir, list.mFrame, GfxSubFrameSuffix(list));

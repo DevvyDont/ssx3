@@ -239,6 +239,11 @@ int CursorPhase()
 
 } // namespace
 
+const unsigned char* GfxConsoleGlyph(int ch)
+{
+    return ch >= 0x20 && ch <= 0x7E ? kFont[ch - 0x20] : 0;
+}
+
 void GfxConsoleDrawRgba(unsigned char* rgba, int width, int height, int pitch)
 {
     static sPlatConsoleView view;
@@ -251,181 +256,15 @@ void GfxConsoleDrawRgba(unsigned char* rgba, int width, int height, int pitch)
 
 #ifdef _WIN32
 
-#include <windows.h>
-#include <d3d11.h>
-#include <d3dcompiler.h>
+#include "screenpanel.h"
 
 namespace {
 
-const char kShader[] =
-    "Texture2D<float4> gPanel : register(t0);\n"
-    "void vs(uint id : SV_VertexID, out float4 pos : SV_Position)\n"
-    "{\n"
-    "    float2 uv = float2((id << 1) & 2, id & 2);\n"
-    "    pos = float4(uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);\n"
-    "}\n"
-    "float4 ps(float4 pos : SV_Position) : SV_Target\n"
-    "{\n"
-    "    return gPanel.Load(int3(pos.xy, 0));\n"
-    "}\n";
-
-/** The D3D11 resources (made on first use, for one device; the texture follows the panel's size). */
-struct sD3D11 {
-    ID3D11Device* device;
-    ID3D11VertexShader* vs;
-    ID3D11PixelShader* ps;
-    ID3D11BlendState* blend;
-    ID3D11RasterizerState* raster;
-    ID3D11Texture2D* texture;
-    ID3D11ShaderResourceView* view;
-    int texWidth, texHeight;
-    unsigned char* pixels;          ///< the panel on the CPU (texWidth x texHeight RGBA8)
-    sPlatConsoleView last;          ///< what the texture shows (redrawn only when this changes)
-    int lastCursor, valid, failed;
-};
-sD3D11 g;
-
-/** Releases a COM object and clears the pointer. */
-template <class T> void Release(T*& p)
-{
-    if (p)
-        p->Release();
-    p = 0;
-}
-
-/** Shaders and states for @p device. @return 0 (logged once) when one cannot be made */
-int Create(ID3D11Device* device)
-{
-    typedef HRESULT(WINAPI * tCompile)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR, LPCSTR,
-                                       UINT, UINT, ID3DBlob**, ID3DBlob**);
-    HMODULE dll = LoadLibraryA("d3dcompiler_47.dll");
-    tCompile compile = dll ? (tCompile)(void*)GetProcAddress(dll, "D3DCompile") : 0;
-    ID3DBlob *vs = 0, *ps = 0, *errors = 0;
-    int ok = 0;
-    if (compile && SUCCEEDED(compile(kShader, sizeof kShader - 1, "console", 0, 0, "vs", "vs_4_0", 0, 0, &vs, &errors))
-        && SUCCEEDED(compile(kShader, sizeof kShader - 1, "console", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors))
-        && SUCCEEDED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), 0, &g.vs))
-        && SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), 0, &g.ps))) {
-        D3D11_BLEND_DESC bd;
-        memset(&bd, 0, sizeof bd);
-        bd.RenderTarget[0].BlendEnable = TRUE;
-        bd.RenderTarget[0].SrcBlend = D3D11_BLEND_SRC_ALPHA;
-        bd.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
-        bd.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
-        bd.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ZERO;
-        bd.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_ONE;
-        bd.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
-        bd.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
-        D3D11_RASTERIZER_DESC rd;
-        memset(&rd, 0, sizeof rd);
-        rd.FillMode = D3D11_FILL_SOLID;
-        rd.CullMode = D3D11_CULL_NONE;
-        rd.DepthClipEnable = TRUE;
-        ok = SUCCEEDED(device->CreateBlendState(&bd, &g.blend))
-             && SUCCEEDED(device->CreateRasterizerState(&rd, &g.raster));
-    }
-    if (errors)
-        HostLog("console", "D3D11: shader: %.300s", (const char*)errors->GetBufferPointer());
-    Release(vs);
-    Release(ps);
-    Release(errors);
-    if (!ok)
-        HostLog("console", "D3D11: cannot make the console's shaders / states: the console is not drawn");
-    return ok;
-}
-
-/** The panel texture at @p width x @p height (remade when the size changes). */
-int Texture(ID3D11Device* device, int width, int height)
-{
-    if (g.texture && g.texWidth == width && g.texHeight == height)
-        return 1;
-    Release(g.view);
-    Release(g.texture);
-    free(g.pixels);
-    g.pixels = 0;
-    g.valid = 0;
-    D3D11_TEXTURE2D_DESC td;
-    memset(&td, 0, sizeof td);
-    td.Width = (UINT)width;
-    td.Height = (UINT)height;
-    td.MipLevels = td.ArraySize = 1;
-    td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    td.SampleDesc.Count = 1;
-    td.Usage = D3D11_USAGE_DYNAMIC;
-    td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    td.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
-    if (FAILED(device->CreateTexture2D(&td, 0, &g.texture))
-        || FAILED(device->CreateShaderResourceView(g.texture, 0, &g.view))) {
-        Release(g.texture);
-        return 0;
-    }
-    g.pixels = (unsigned char*)malloc((size_t)width * height * 4);
-    g.texWidth = width;
-    g.texHeight = height;
-    return g.pixels != 0;
-}
-
-/** The pipeline state the console's draw changes, saved and put back (the back end may rely on any of it). */
-struct sSavedState {
-    ID3D11RenderTargetView* rtv;
-    ID3D11DepthStencilView* dsv;
-    ID3D11BlendState* blend;
-    FLOAT blendFactor[4];
-    UINT sampleMask;
-    ID3D11DepthStencilState* depth;
-    UINT stencilRef;
-    ID3D11RasterizerState* raster;
-    UINT numViewports, numScissors;
-    D3D11_VIEWPORT viewports[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-    D3D11_RECT scissors[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
-    ID3D11InputLayout* layout;
-    D3D11_PRIMITIVE_TOPOLOGY topology;
-    ID3D11VertexShader* vs;
-    ID3D11PixelShader* ps;
-    ID3D11ShaderResourceView* srv;
-
-    /** Reads the state from @p c (each object it returns is referenced). */
-    void save(ID3D11DeviceContext* c)
-    {
-        c->OMGetRenderTargets(1, &rtv, &dsv);
-        c->OMGetBlendState(&blend, blendFactor, &sampleMask);
-        c->OMGetDepthStencilState(&depth, &stencilRef);
-        c->RSGetState(&raster);
-        numViewports = numScissors = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE;
-        c->RSGetViewports(&numViewports, viewports);
-        c->RSGetScissorRects(&numScissors, scissors);
-        c->IAGetInputLayout(&layout);
-        c->IAGetPrimitiveTopology(&topology);
-        c->VSGetShader(&vs, 0, 0);
-        c->PSGetShader(&ps, 0, 0);
-        c->PSGetShaderResources(0, 1, &srv);
-    }
-
-    /** Puts the saved state back on @p c and drops the references. */
-    void restore(ID3D11DeviceContext* c)
-    {
-        c->OMSetRenderTargets(1, &rtv, dsv);
-        c->OMSetBlendState(blend, blendFactor, sampleMask);
-        c->OMSetDepthStencilState(depth, stencilRef);
-        c->RSSetState(raster);
-        c->RSSetViewports(numViewports, viewports);
-        c->RSSetScissorRects(numScissors, scissors);
-        c->IASetInputLayout(layout);
-        c->IASetPrimitiveTopology(topology);
-        c->VSSetShader(vs, 0, 0);
-        c->PSSetShader(ps, 0, 0);
-        c->PSSetShaderResources(0, 1, &srv);
-        Release(rtv);
-        Release(dsv);
-        Release(blend);
-        Release(depth);
-        Release(raster);
-        Release(layout);
-        Release(vs);
-        Release(ps);
-        Release(srv);
-    }
-};
+cGfxScreenPanel gPanel("console");
+unsigned char* gPixels;             ///< the panel on the CPU (gPixWidth x gPixHeight RGBA8)
+int gPixWidth, gPixHeight;
+sPlatConsoleView gLast;             ///< what gPixels shows (redrawn only when this changes)
+int gLastCursor, gValid;
 
 } // namespace
 
@@ -433,55 +272,35 @@ void GfxConsoleDrawD3D11(ID3D11Device* device, ID3D11DeviceContext* context, ID3
                          int width, int height)
 {
     static sPlatConsoleView view;
-    if (g.failed || !device || !context || !target || width <= 0 || height <= 0)
+    if (!device || !context || !target || width <= 0 || height <= 0)
         return;
     sLayout l = Layout(width, height);
     if (!PlatConsoleView(&view, l.rows)) {
-        g.valid = 0;
+        gValid = 0;
         return;
     }
-    if (g.device != device) {
-        g.device = device;
-        if (!Create(device)) {
-            g.failed = 1;
+    if (l.panelH <= 0)
+        return;
+    if (gPixWidth != width || gPixHeight != l.panelH) {
+        free(gPixels);
+        gPixels = (unsigned char*)malloc((size_t)width * l.panelH * 4);
+        gPixWidth = gPixels ? width : 0;
+        gPixHeight = gPixels ? l.panelH : 0;
+        gValid = 0;
+        if (!gPixels)
             return;
-        }
     }
-    if (l.panelH <= 0 || !Texture(device, width, l.panelH))
-        return;
     int cursor = CursorPhase();
-    if (!g.valid || cursor != g.lastCursor || memcmp(&view, &g.last, sizeof view)) {
-        sTarget t = {g.pixels, width, l.panelH, width * 4, 1};
+    int changed = !gValid || cursor != gLastCursor || memcmp(&view, &gLast, sizeof view);
+    if (changed) {
+        sTarget t = {gPixels, width, l.panelH, width * 4, 1};
         Raster(t, l, view, cursor);
-        D3D11_MAPPED_SUBRESOURCE m;
-        if (FAILED(context->Map(g.texture, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
-            return;
-        for (int y = 0; y < l.panelH; y++)
-            memcpy((unsigned char*)m.pData + (size_t)y * m.RowPitch, g.pixels + (size_t)y * width * 4,
-                   (size_t)width * 4);
-        context->Unmap(g.texture, 0);
-        memcpy(&g.last, &view, sizeof view);
-        g.lastCursor = cursor;
-        g.valid = 1;
+        memcpy(&gLast, &view, sizeof view);
+        gLastCursor = cursor;
+        gValid = 1;
     }
-    sSavedState saved;
-    saved.save(context);
-    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)width, (float)l.panelH, 0.0f, 1.0f};
-    D3D11_RECT all = {0, 0, width, l.panelH};
-    static const FLOAT kNoFactor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    context->OMSetRenderTargets(1, &target, 0);
-    context->OMSetBlendState(g.blend, kNoFactor, 0xFFFFFFFFu);
-    context->OMSetDepthStencilState(0, 0);
-    context->RSSetState(g.raster);
-    context->RSSetViewports(1, &vp);
-    context->RSSetScissorRects(1, &all);
-    context->IASetInputLayout(0);
-    context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    context->VSSetShader(g.vs, 0, 0);
-    context->PSSetShader(g.ps, 0, 0);
-    context->PSSetShaderResources(0, 1, &g.view);
-    context->Draw(3, 0);
-    saved.restore(context);
+    if (!gPanel.draw(device, context, target, gPixels, width, l.panelH, changed))
+        gValid = 0;
 }
 
 #endif /* _WIN32 */

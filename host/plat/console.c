@@ -1,6 +1,7 @@
 // Host platform layer: plat/console, the developer console (see console.h; notes/port/CONSOLE.md). Never compiled by
 // the PS2 build.
 #include "console.h"
+#include "perf.h"
 
 #include "hostlog.h"
 #include "input.h"
@@ -128,6 +129,8 @@ static const sPlatConsoleCommand kGenericCommands[] = {
     {"help", "[command]", "lists the commands, or shows one command's usage", CmdHelp},
     {"clear", "", "clears the console's scrollback", CmdClear},
     {"echo", "text...", "prints its arguments", CmdEcho},
+    {"perf", "[on|off|toggle|items LIST]", "the performance overlay (FPS, CPU / GPU time, latency; TELEMETRY.md); "
+                                          "no argument: the current values", PlatPerfCommand},
 };
 enum { kNumGeneric = sizeof kGenericCommands / sizeof kGenericCommands[0] };
 

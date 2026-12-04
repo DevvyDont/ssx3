@@ -17,6 +17,9 @@
  */
 void GfxConsoleDrawRgba(unsigned char* rgba, int width, int height, int pitch);
 
+/** The console font's glyph of character @p ch (8 rows, bit 0 the leftmost pixel), or 0 outside U+0020..U+007E. */
+const unsigned char* GfxConsoleGlyph(int ch);
+
 #ifdef _WIN32
 struct ID3D11Device;
 struct ID3D11DeviceContext;

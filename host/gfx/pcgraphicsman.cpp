@@ -8,6 +8,7 @@
 #include "texdecode.h"
 #include "texpack.h"
 #include "../plat/hostlog.h"
+#include "../plat/perf.h"
 
 #include <stdio.h>
 
@@ -2163,6 +2164,7 @@ void cPCGraphicsMan::DrawFrame()
     if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)
         writeFrameFile();
     endFrameStats();
+    PlatPerfGameFrame(mList.mFrame);            // round P1: a game frame (TICK TIME; the latency's pad lines)
     mBackend->BeginFrame(mList);
     mBackend->Draw(mList);
     mBackend->EndFrame(mList);
