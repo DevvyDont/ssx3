@@ -84,6 +84,8 @@ static const sSettingDef kDefs[] = {
     {"game", "intro_movies", "1", "1: play the boot movies (the EA and THX logos, the intro); 0: skip just those"},
     {"game", "console", "1", "1: the grave key (left of 1) opens the developer console (CONSOLE.md); 0: off"},
     {"game", "fov", "0", "the race camera's field of view, degrees wider (-10 to 30) than the PS2's (0)"},
+    {"game", "pc_text", "1", "1: PC wording (save data instead of the memory card, the title's \"Press any button\"); "
+                            "0: the PS2's text (notes/port/TEXT.md)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
     {"input", "button_prompts", "auto", "the button pictures (help bars, hints, Controller Settings): auto (the "
@@ -91,6 +93,8 @@ static const sSettingDef kDefs[] = {
                                         "(the game's own; classic = 1 too)"},
     {"input", "button_theme", "default", "reserved: the prompt icons' theme (default: the icon pack's Default "
                                          "themes, the keyboard's Dark)"},
+    {"input", "title_any_input", "1", "1: any key, gamepad button or left click continues the title; 0: Start or "
+                                      "Cross only (the PS2's)"},
     {"keys", "key_select", "Tab",
      "round K2 (the Controls page): the key for each PS2 button, d-pad direction and stick half-axis (SDL key names; "
      "INPUT.md \"Bindings\"); Space, keypad Enter, Esc and Backspace also act while no key_ setting names them"},

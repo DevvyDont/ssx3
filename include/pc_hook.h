@@ -53,6 +53,13 @@ PC_HOOK_DECL_INT(options_game_select, (struct cFEStateOptionsGame* state, struct
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));
+/* cFELocale::getStringByHash: the PC's wording for @p key in language @p lang (pc/text.cpp, setting pc_text); nonzero:
+ * *text is the string to return. */
+PC_HOOK_DECL_INT(locale_text, (int lang, unsigned int key, unsigned short** text));
+/* cFEStateTitle::onUpdate, every frame on the title: any key, gamepad button or left click continues; the prompt
+ * follows the device (pc/title.cpp, setting title_any_input). */
+struct cFEStateTitle;
+PC_HOOK_DECL(title_update, (struct cFEStateTitle* state));
 
 #else /* the PS2 build */
 

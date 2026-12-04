@@ -21,6 +21,7 @@ void PlatWindowPictureRect(int width, int height, float aspect, int rect[4])
 
 #ifdef _WIN32
 
+#include "anyinput.h"
 #include "console.h"
 #include "eekernel.h"
 #include "hostlog.h"
@@ -453,6 +454,7 @@ static void PumpEvents(void)
         }
         if (PlatConsoleSdlEvent(&e, gWindow))
             continue;                   // the console's toggle, and every key while it is open (plat/console)
+        PlatAnyInputSdlEvent(&e);       // round T1: a key or a left click for the title (plat/anyinput)
         if (PlatInputSdlEvent(&e))
             continue;
         switch (e.type) {

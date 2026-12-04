@@ -8,6 +8,7 @@
 #include "fe/festateaudiooptions.h"
 #include "util/locale.h"
 #include "be/beintoption.h"
+#include "pc_hook.h"
 #include "ui/uiengine.h"
 #include "main/ssxapp.h"
 #include "util/localefile.h"
@@ -328,6 +329,8 @@ struct cFELocale_getStringByHash_sLocale {
 /**
  * Returns the front-end string with a given hash.
  *
+ * The PC port's hook locale_text may return its own text first (pc/text.cpp: the PC wording); the PS2 has none.
+ *
  * When the display mode (+0x0) is 0, searches the 20 file entries (+0x8) for loaded files whose language byte equals
  * the current language (+0x1) and returns the first cLocaleFile_getStringByHash hit. Otherwise, or when no file has it, it writes
  * str_sp (a single space) into the 16-bit buffer at +0x5A with sprintf2 and returns that buffer. Locale vtable slot
@@ -339,6 +342,10 @@ struct cFELocale_getStringByHash_sLocale {
 unsigned short* cFELocale::getStringByHash(unsigned int key)
 {
     if (mDisplayMode == 0) {
+        unsigned short* pcText;
+        if (PC_HOOK_HANDLED(locale_text, mLanguage, key, &pcText)) {
+            return pcText;              // the PC's wording (pc/text.cpp); never on the PS2
+        }
         for (signed char i = 0; i < 20; i++) {
             signed char* localeFile = ((signed char*)mpLocaleFile[i]);
             if (localeFile != 0 && *localeFile == mLanguage) {

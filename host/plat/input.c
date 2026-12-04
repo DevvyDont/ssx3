@@ -6,6 +6,7 @@
 // state under a spinlock. The script needs neither SDL nor a window: it is evaluated at sampling time from the pad
 // frame alone.
 #include "input.h"
+#include "anyinput.h"
 
 #include "eekernel.h"
 #include "hostlog.h"
@@ -514,6 +515,7 @@ int PlatInputSample(int player, float* values, int maxValues)
     if (gCapState != kCapIdle)          // round K2: a rebinding's capture: the press reaches no one
         memset(&st, 0, sizeof st);
     StateToValues(&st, v);
+    PlatAnyInputSample(player, v, kPlatInputValues, gCapState != kCapIdle);  // round T1: the title's any input
     n = maxValues < kPlatInputValues ? maxValues : kPlatInputValues;
     memcpy(values, v, n * sizeof *values);
     return n;

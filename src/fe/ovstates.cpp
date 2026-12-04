@@ -18,6 +18,7 @@
 #include "ui/uiinput.h"
 #include "ui/uimenu.h"
 #include "be/beintnewrace.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -107,11 +108,13 @@ static inline int isActive_1948A8(cInputPad* l, int j)
  *
  * After the UI update (cUIState_onUpdate), a held button on either controller's pad (SSXApp->Inputs[i]->Pad) resets
  * the timer (mNumTicksIdle). Past 1800 frames (30 s at 60 Hz) the timer restarts and bit 0x4 of cRealFE_mMovieList
- * is set, which cRealFE_update plays as a skippable movie.
+ * is set, which cRealFE_update plays as a skippable movie. The PC port's hook title_update (pc/title.cpp) lets any
+ * key, gamepad button or left click continue; the PS2 has none.
  */
 void cFEStateTitle::onUpdate()
 {
     cUIState_onUpdate((this));
+    PC_HOOK(title_update, this);
     mNumTicksIdle += 1;
     if (mNumTicksIdle > 1800) {
         mNumTicksIdle = 0;
