@@ -154,8 +154,8 @@ const sRow kDisplayRows[] = {
 };
 
 const sRow kQualityRows[] = {
-    {"render_resolution", "Render resolution", "The 3D view's resolution, in percent of the window."},
-    {"msaa", "Anti-aliasing", "Multisample anti-aliasing: smoother edges."},
+    {"render_resolution", "Render resolution", "The 3D view's resolution, in percent of the window. TAA upscales it."},
+    {"antialiasing", "Anti-aliasing", "Smoother edges. FXAA and TAA cost the least; MSAA is the sharpest."},
     {"anisotropy", "Texture filtering", "Sharper textures at a distance."},
     {"shadow_scale", "Shadow quality", "The shadows' detail. Low is the PS2's."},
     {"texture_pack", "HD texture pack", "The HD texture pack. Applies at the next load."},

@@ -36,6 +36,8 @@ static const sFixed kRenderResolution[] = {{"50", "50%"}, {"67", "67%"}, {"75", 
                                            {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {"175", "175%"},
                                            {"200", "200%"}};
 static const sFixed kMsaa[] = {{"1", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}};
+static const sFixed kAntialiasing[] = {{"off", "Off"},         {"fxaa", "FXAA"},       {"msaa2", "MSAA 2x"},
+                                       {"msaa4", "MSAA 4x"},   {"msaa8", "MSAA 8x"},   {"taa", "TAA"}};
 static const sFixed kAnisotropy[] = {{"bilinear", "Bilinear"}, {"trilinear", "Trilinear"}, {"2", "Aniso 2x"},
                                      {"4", "Aniso 4x"}, {"8", "Aniso 8x"}, {"16", "Aniso 16x"}};
 static const sFixed kShadow[] = {{"1", "Low (PS2)"}, {"2", "Medium"}, {"3", "High"}, {"4", "Ultra"}};
@@ -59,7 +61,7 @@ static const sFixedRow kFixedRows[] = {
     FIXED("vsync", kOnOff),             FIXED("frame_smoothing", kOnOff), FIXED("ps2_30fps_lock", kLock30),
     FIXED("background_fps", kBackground), FIXED("ui", kUi),               FIXED("ui_width", kUiWidth),
     FIXED("ui_images", kUiImages),      FIXED("perf_overlay", kOffOn),    FIXED("intro_movies", kOnOff),
-    FIXED("cutscene_letterbox", kCutsceneLetterbox),
+    FIXED("cutscene_letterbox", kCutsceneLetterbox), FIXED("antialiasing", kAntialiasing),
 };
 enum { kNumFixedRows = sizeof kFixedRows / sizeof kFixedRows[0] };
 
@@ -328,6 +330,15 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
         int s = GetInt("msaa", 4);
         snprintf(buf, (size_t)size, "%d", s >= 8 ? 8 : s >= 4 ? 4 : s >= 2 ? 2 : 1);
         return buf;
+    } else if (!strcmp(row, "antialiasing")) {      // round A1: the key, else msaa's count (older files)
+        v = Get("antialiasing");
+        int known = 0;
+        for (int i = 0; i < (int)(sizeof kAntialiasing / sizeof kAntialiasing[0]); i++)
+            known |= !strcmp(v, kAntialiasing[i].value);
+        if (!known) {
+            int s = GetInt("msaa", 4);
+            v = s >= 8 ? "msaa8" : s >= 4 ? "msaa4" : s >= 2 ? "msaa2" : "off";
+        }
     } else if (!strcmp(row, "anisotropy")) {
         v = Get("anisotropy");
         if (strcmp(v, "bilinear") && strcmp(v, "trilinear")) {
@@ -570,6 +581,10 @@ int PlatGfxSet(const char* row, const char* value)
     }
     if (!FixedRow(row))
         return 0;
+    if (!strcmp(row, "antialiasing") && (!strcmp(value, "off") || !strncmp(value, "msaa", 4)))
+        Store("msaa", value[0] == 'o' ? "1" : value + 4);   // round A1: an older build reads the same MSAA
+    if (!strcmp(row, "msaa"))
+        Store("antialiasing", "");                  // round A1: the console's msaa wins over the newer key
     if (!strcmp(row, "render_resolution") && GetInt("render_scale", 0) > 0)
         Store("render_scale", "0");                 // the older key would win
     if (!strcmp(row, "window_mode") && GetInt("fullscreen", 0))

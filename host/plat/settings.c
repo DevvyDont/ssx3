@@ -67,7 +67,10 @@ static const sSettingDef kDefs[] = {
     {"display", "perf_overlay_items", "fps,frametime,cpu,tick,gpu,latency",
      "the overlay's boxes, any of (drawn in this order): fps, frametime, cpu, tick (shown when fps is not native), "
      "gpu, latency, tickrate, ping (online)"},
-    {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8"},
+    {"quality", "antialiasing", "", "off, fxaa, msaa2, msaa4, msaa8 or taa (temporal; with render_resolution under "
+                                    "100 it upscales); empty: msaa says"},
+    {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8 (when antialiasing is "
+                             "empty)"},
     {"quality", "anisotropy", "16", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "
                                     "older files: 1), or 2 to 16: anisotropic"},
     {"quality", "shadow_scale", "4", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},

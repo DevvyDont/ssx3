@@ -81,7 +81,18 @@ static const char kShaderSource[] =
     "    float4 gSpaceA;   // the draw's space (round S8): x, y half its logical size; z, w device pixels per unit\n"
     "    float4 gSpaceB;   // x, y its origin in the target (device pixels); z, w 2 / the target's size\n"
     "    float4 gSpaceC;   // x, y (A.zw - 1) / 2: the attribute shift; z the GS LOD's resolution shift\n"
+    "    float4 gSpaceD;   // round A1 (TAA): x, y the 3D's jitter (device pixels); z the textures' LOD bias\n"
     "};\n"
+    "#ifdef TAA\n"
+    "cbuffer cMotion : register(b7)\n"
+    "{\n"
+    "    row_major float4x4 gPrevClip; // round A1: the draw's vertex -> clip in the previous picture (records)\n"
+    "    float4 gMotion;   // x: 1 = the draw has motion vectors (records); y: the reactive mask's weight\n"
+    "};\n"
+    "#define SAMPLE_HW(uv) gTexture.SampleBias(gSampler, uv, gSpaceD.z)\n"
+    "#else\n"
+    "#define SAMPLE_HW(uv) gTexture.Sample(gSampler, uv)\n"
+    "#endif\n"
 
     "Texture2D gTexture : register(t0);\n"
     "Texture2D gLightPage : register(t1);\n"
@@ -110,6 +121,10 @@ static const char kShaderSource[] =
     "    noperspective float2 mUvAffine : TEXCOORD1;\n"
     "    noperspective float4 mColour : COLOR0;\n"
     "    float mW : TEXCOORD2;            // clip w (the GS LOD: log2(1 / Q))\n"
+    "#ifdef TAA\n"
+    "    float4 mCur : TEXCOORD3;          // round A1: the clip position now and in the previous picture\n"
+    "    float4 mPrev : TEXCOORD4;\n"
+    "#endif\n"
     "};\n"
     "\n"
     "// as the software back end: the GS's 1/16-pixel vertex grid (XYZ2 is 12.4 fixed point), here 1/16 of a\n"
@@ -130,6 +145,9 @@ static const char kShaderSource[] =
     "        o.x = p.x * n.x * gSpaceB.z + p.w * ((n.x + gSpaceB.x + 0.5) * gSpaceB.z - 1.0);\n"
     "        o.y = p.y * n.y * gSpaceB.w + p.w * (1.0 - (n.y + gSpaceB.y + 0.5) * gSpaceB.w);\n"
     "    }\n"
+    "#ifdef TAA\n"
+    "    o.xy += float2(gSpaceD.x * gSpaceB.z, -gSpaceD.y * gSpaceB.w) * p.w;   // round A1: the jitter\n"
+    "#endif\n"
     "    o.z = p.w - p.z;\n"
     "    return o;\n"
     "}\n"
@@ -142,12 +160,21 @@ static const char kShaderSource[] =
     "    o.mUvAffine = v.mUv;\n"
     "    o.mColour = round(v.mColour * 255.0);\n"
     "    o.mW = v.mPos.w;\n"
+    "#ifdef TAA\n"
+    "    o.mCur = v.mPos;\n"
+    "    o.mPrev = v.mPos;\n"
+    "#endif\n"
     "    return o;\n"
     "}\n"
     "\n"
     "// world model meshes (round S3, RENDERER3D.md §3.1): a record's context through its object x view matrix;\n"
     "// the pixel stage is DrawPs (the GS state of the record's draw)\n"
+    "#ifdef TAA\n"
+    "struct sModelIn { float3 mPos : POSITION; float2 mUv : TEXCOORD0; float4 mColour : COLOR0;\n"
+    "                  float3 mPrevPos : TEXCOORD5; };   // round A1: the vertex in the previous picture\n"
+    "#else\n"
     "struct sModelIn { float3 mPos : POSITION; float2 mUv : TEXCOORD0; float4 mColour : COLOR0; };\n"
+    "#endif\n"
     "\n"
     "sDrawOut ModelVs(sModelIn v)\n"
     "{\n"
@@ -158,6 +185,10 @@ static const char kShaderSource[] =
     "    o.mUvAffine = v.mUv;\n"
     "    o.mColour = round(v.mColour * 255.0);\n"
     "    o.mW = c.w;\n"
+    "#ifdef TAA\n"
+    "    o.mCur = c;\n"
+    "    o.mPrev = mul(float4(v.mPrevPos, 1.0), gPrevClip);\n"
+    "#endif\n"
     "    return o;\n"
     "}\n"
     "\n"
@@ -187,7 +218,7 @@ static const char kShaderSource[] =
     "        uv -= ddx(uv) * gSpaceC.x + ddy(uv) * gSpaceC.y;   // at the GS pixel's own sample point\n"
     "        float4 t;\n"
     "        if (gLod.z > 1.5)\n"
-    "            t = gTexture.Sample(gSampler, uv);           // the hardware's LOD (anisotropic)\n"
+    "            t = SAMPLE_HW(uv);                           // the hardware's LOD (anisotropic)\n"
     "        else\n"
     "            t = gTexture.SampleLevel(gSampler, uv,\n"
     "                                     gLod.z > 0.5 ? MipLevel(i.mW, gLod.x + gLod.w, gLod.y) : 0.0);\n"
@@ -228,6 +259,10 @@ static const char kShaderSource[] =
     "    float2 mUv : TEXCOORD0;\n"
     "    float2 mLightUv : TEXCOORD1;\n"
     "    float mW : TEXCOORD2;\n"
+    "#ifdef TAA\n"
+    "    float4 mCur : TEXCOORD3;\n"
+    "    float4 mPrev : TEXCOORD4;\n"
+    "#endif\n"
     "};\n"
     "\n"
     "sTerrainOut TerrainVs(sTerrainIn v)\n"
@@ -238,6 +273,10 @@ static const char kShaderSource[] =
     "    o.mW = c.w;\n"
     "    o.mUv = v.mUv;\n"
     "    o.mLightUv = v.mLightUv;\n"
+    "#ifdef TAA\n"
+    "    o.mCur = c;\n"
+    "    o.mPrev = mul(float4(v.mPos, 1.0), gPrevClip);\n"
+    "#endif\n"
     "    return o;\n"
     "}\n"
     "\n"
@@ -245,7 +284,7 @@ static const char kShaderSource[] =
     "{\n"
     "    float4 b;\n"
     "    if (gBaseLod.z > 1.5)\n"
-    "        b = gTexture.Sample(gSampler, i.mUv);\n"
+    "        b = SAMPLE_HW(i.mUv);\n"
     "    else\n"
     "        b = gTexture.SampleLevel(gSampler, i.mUv, MipLevel(i.mW, gBaseLod.x + gBaseLod.w, gBaseLod.y));\n"
     "    float4 base = floor(b * 255.0 + 0.5);\n"
@@ -254,6 +293,42 @@ static const char kShaderSource[] =
     "    float3 c = min(floor(max(base.rgb - lm.rgb, 0.0) * lm.a / 128.0), 255.0);\n"
     "    return float4(c / 255.0, lm.a / 128.0);\n"
     "}\n"
+    "\n"
+    "#ifdef TAA\n"
+    "// round A1: the 3D's extra targets: the motion vector (the frame's UV now minus in the previous picture,\n"
+    "// without the jitter; kNoVector: none, the resolve takes the camera's at the depth) and the reactive mask (how\n"
+    "// much a blended draw covers the pixel: the history counts less there)\n"
+    "struct sTaaOut { float4 mColour : SV_Target0; float2 mMotion : SV_Target1; float mReactive : SV_Target2; };\n"
+    "static const float kNoVector = 32768.0;\n"
+    "float2 Motion(float4 cur, float4 prev)\n"
+    "{\n"
+    "    if (gMotion.x < 0.5 || cur.w <= 0.0 || prev.w <= 0.0)\n"
+    "        return float2(kNoVector, 0.0);\n"
+    "    return (cur.xy / cur.w - prev.xy / prev.w) * float2(0.5, -0.5) * gSpaceA.xy * gSpaceA.zw * gSpaceB.zw;\n"
+    "}\n"
+    "\n"
+    "sTaaOut DrawTaaPs(sDrawOut i)\n"
+    "{\n"
+    "    sTaaOut o;\n"
+    "    o.mColour = DrawPs(i);\n"
+    "    o.mMotion = Motion(i.mCur, i.mPrev);\n"
+    "    int k = (int)gBlend.x;\n"
+    "    float a = min(o.mColour.a, 1.0);\n"
+    "    float f = k == 1 || k == 6 ? a : k == 2 ? 1.0 - a : k == 3 || k == 7 ? gBlend.z : k == 4 ? 1.0 - gBlend.z\n"
+    "              : max(o.mColour.r, max(o.mColour.g, o.mColour.b));\n"
+    "    o.mReactive = saturate(f * gMotion.y);\n"
+    "    return o;\n"
+    "}\n"
+    "\n"
+    "sTaaOut TerrainTaaPs(sTerrainOut i)\n"
+    "{\n"
+    "    sTaaOut o;\n"
+    "    o.mColour = TerrainPs(i);\n"
+    "    o.mMotion = Motion(i.mCur, i.mPrev);\n"
+    "    o.mReactive = 0.0;\n"
+    "    return o;\n"
+    "}\n"
+    "#endif\n"
     "\n"
     "struct sPresentOut { float4 mPos : SV_Position; float2 mUv : TEXCOORD0; };\n"
     "\n"
@@ -352,6 +427,253 @@ static const char kShaderSource[] =
     "    return float4(o, 1.0);\n"
     "}\n";
 
+/**
+ * Round A1: the passes at the resolve (notes/port/AA.md), between the 3D (the frame, at the render resolution) and
+ * the output target (the picture's size) the screen-space passes and the 2D draw into. FxaaPs: FXAA 3.11's quality
+ * algorithm (Timothy Lottes' public description, written anew here), luma computed from RGB, preset 29's steps.
+ */
+static const char kPostSource[] =
+    "cbuffer cTaa : register(b8)\n"
+    "{\n"
+    "    row_major float4x4 gReproj;  // TAA: the main view's clip now -> its clip in the previous picture\n"
+    "    float4 gTaaA;     // x, y: device pixels per clip unit (half the 3D's size); z, w: its origin + jitter\n"
+    "    float4 gTaaB;     // x, y: 1 / the frame's (render) size; z, w: the frame's size\n"
+    "    float4 gTaaC;     // TAA: x reset, y, z the jitter (render pixels), w the output / render scale\n"
+    "    float4 gTaaD;     // TAA: x the debug view, y the history's weight, z sharpening, w the reactive weight\n"
+    "    float4 gTaaE;     // x, y: 1 / the output's size; z, w: the output's size\n"
+    "};\n"
+    "Texture2D gTexture : register(t0);\n"
+    "Texture2D gDepth : register(t2);\n"
+    "Texture2D<float2> gMotionRaw : register(t6);   // TAA: the draws' vectors (kNoVector: none)\n"
+    "Texture2D<float2> gMotionTex : register(t7);   // TAA: the final vectors (MotionPs)\n"
+    "Texture2D<float> gReactive : register(t8);     // TAA: the reactive mask\n"
+    "Texture2D gHistory : register(t9);             // TAA: the previous output (the output's size)\n"
+    "SamplerState gSampler : register(s0);\n"
+    "struct sPresentOut { float4 mPos : SV_Position; float2 mUv : TEXCOORD0; };\n"
+    "\n"
+    "float Luma(float3 c)\n"
+    "{\n"
+    "    return dot(c, float3(0.299, 0.587, 0.114));\n"
+    "}\n"
+    "\n"
+    "float LumaAt(float2 p)\n"
+    "{\n"
+    "    return Luma(gTexture.SampleLevel(gSampler, p, 0).rgb);\n"
+    "}\n"
+    "\n"
+    "// FXAA 3.11, quality: the local contrast decides an edge; its direction (horizontal / vertical) from the 3 x 3\n"
+    "// second differences; the edge is walked both ways until its luma leaves the pair's average; the pixel moves\n"
+    "// towards the nearer end by up to half a pixel (and a sub-pixel blend for single-pixel features)\n"
+    "static const float kFxaaSteps[12] = {1.0, 1.5, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 4.0, 8.0};\n"
+    "float4 FxaaPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    const float kSubpix = 0.75, kEdge = 0.166, kEdgeMin = 0.0833;\n"
+    "    float2 rcp = gTaaB.xy;\n"
+    "    float2 pos = i.mPos.xy * rcp;\n"
+    "    float4 m = gTexture.SampleLevel(gSampler, pos, 0);\n"
+    "    float lumaM = Luma(m.rgb);\n"
+    "    float lumaS = LumaAt(pos + float2(0, 1) * rcp), lumaE = LumaAt(pos + float2(1, 0) * rcp);\n"
+    "    float lumaN = LumaAt(pos + float2(0, -1) * rcp), lumaW = LumaAt(pos + float2(-1, 0) * rcp);\n"
+    "    float rangeMax = max(max(max(lumaS, lumaE), max(lumaN, lumaW)), lumaM);\n"
+    "    float rangeMin = min(min(min(lumaS, lumaE), min(lumaN, lumaW)), lumaM);\n"
+    "    float range = rangeMax - rangeMin;\n"
+    "    if (range < max(kEdgeMin, rangeMax * kEdge))\n"
+    "        return m;\n"
+    "    float lumaNW = LumaAt(pos + float2(-1, -1) * rcp), lumaSE = LumaAt(pos + float2(1, 1) * rcp);\n"
+    "    float lumaNE = LumaAt(pos + float2(1, -1) * rcp), lumaSW = LumaAt(pos + float2(-1, 1) * rcp);\n"
+    "    float lumaNS = lumaN + lumaS, lumaWE = lumaW + lumaE;\n"
+    "    float edgeHorz = abs(-2.0 * lumaW + lumaNW + lumaSW) + abs(-2.0 * lumaM + lumaNS) * 2.0\n"
+    "                     + abs(-2.0 * lumaE + lumaNE + lumaSE);\n"
+    "    float edgeVert = abs(-2.0 * lumaS + lumaSW + lumaSE) + abs(-2.0 * lumaM + lumaWE) * 2.0\n"
+    "                     + abs(-2.0 * lumaN + lumaNW + lumaNE);\n"
+    "    bool horzSpan = edgeHorz >= edgeVert;\n"
+    "    float subpixA = (lumaNS + lumaWE) * 2.0 + lumaNW + lumaSW + lumaNE + lumaSE;\n"
+    "    float lengthSign = horzSpan ? rcp.y : rcp.x;\n"
+    "    if (!horzSpan) {\n"
+    "        lumaN = lumaW;\n"
+    "        lumaS = lumaE;\n"
+    "    }\n"
+    "    float subpixB = subpixA / 12.0 - lumaM;\n"
+    "    float gradientN = lumaN - lumaM, gradientS = lumaS - lumaM;\n"
+    "    float lumaNN = lumaN + lumaM, lumaSS = lumaS + lumaM;\n"
+    "    bool pairN = abs(gradientN) >= abs(gradientS);\n"
+    "    float gradient = max(abs(gradientN), abs(gradientS));\n"
+    "    if (pairN)\n"
+    "        lengthSign = -lengthSign;\n"
+    "    float subpixC = saturate(abs(subpixB) / range);\n"
+    "    float2 posB = pos;\n"
+    "    float2 offNP = horzSpan ? float2(rcp.x, 0.0) : float2(0.0, rcp.y);\n"
+    "    if (horzSpan)\n"
+    "        posB.y += lengthSign * 0.5;\n"
+    "    else\n"
+    "        posB.x += lengthSign * 0.5;\n"
+    "    if (!pairN)\n"
+    "        lumaNN = lumaSS;\n"
+    "    float gradientScaled = gradient * 0.25;\n"
+    "    bool lumaMLTZero = lumaM - lumaNN * 0.5 < 0.0;\n"
+    "    float2 posN = posB - offNP * kFxaaSteps[0], posP = posB + offNP * kFxaaSteps[0];\n"
+    "    float lumaEndN = LumaAt(posN) - lumaNN * 0.5, lumaEndP = LumaAt(posP) - lumaNN * 0.5;\n"
+    "    bool doneN = abs(lumaEndN) >= gradientScaled, doneP = abs(lumaEndP) >= gradientScaled;\n"
+    "    [loop] for (int k = 1; k < 12 && !(doneN && doneP); k++) {\n"
+    "        if (!doneN) {\n"
+    "            posN -= offNP * kFxaaSteps[k];\n"
+    "            lumaEndN = LumaAt(posN) - lumaNN * 0.5;\n"
+    "            doneN = abs(lumaEndN) >= gradientScaled;\n"
+    "        }\n"
+    "        if (!doneP) {\n"
+    "            posP += offNP * kFxaaSteps[k];\n"
+    "            lumaEndP = LumaAt(posP) - lumaNN * 0.5;\n"
+    "            doneP = abs(lumaEndP) >= gradientScaled;\n"
+    "        }\n"
+    "    }\n"
+    "    float dstN = horzSpan ? pos.x - posN.x : pos.y - posN.y;\n"
+    "    float dstP = horzSpan ? posP.x - pos.x : posP.y - pos.y;\n"
+    "    bool goodSpanN = (lumaEndN < 0.0) != lumaMLTZero, goodSpanP = (lumaEndP < 0.0) != lumaMLTZero;\n"
+    "    float dst = min(dstN, dstP);\n"
+    "    bool goodSpan = dstN < dstP ? goodSpanN : goodSpanP;\n"
+    "    float pixelOffset = 0.5 - dst / (dstP + dstN);\n"
+    "    float subpixF = (-2.0 * subpixC + 3.0) * subpixC * subpixC;\n"
+    "    float offset = max(goodSpan ? pixelOffset : 0.0, subpixF * subpixF * kSubpix);\n"
+    "    if (horzSpan)\n"
+    "        pos.y += offset * lengthSign;\n"
+    "    else\n"
+    "        pos.x += offset * lengthSign;\n"
+    "    return float4(gTexture.SampleLevel(gSampler, pos, 0).rgb, m.a);\n"
+    "}\n"
+    "\n"
+    "// TAA: the final motion vectors: the draws' own, else (kNoVector: an immediate draw, or nothing drawn) the main\n"
+    "// view's camera motion at the pixel's depth (gReproj: clip now -> clip in the previous picture)\n"
+    "float2 MotionPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    float2 m = gMotionRaw.Load(int3(i.mPos.xy, 0));\n"
+    "    if (m.x < 16384.0)\n"
+    "        return m;\n"
+    "    float d = gDepth.Load(int3(i.mPos.xy, 0)).r;\n"
+    "    float2 ndc = float2((i.mPos.x - 0.5 - gTaaA.z) / gTaaA.x - 1.0, 1.0 - (i.mPos.y - 0.5 - gTaaA.w) / gTaaA.y);\n"
+    "    float4 p = mul(float4(ndc, 1.0 - d, 1.0), gReproj);\n"
+    "    if (p.w <= 0.0)\n"
+    "        return float2(0.0, 0.0);\n"
+    "    return (ndc - p.xy / p.w) * float2(gTaaA.x, -gTaaA.y) * gTaaB.xy;\n"
+    "}\n"
+    "\n"
+    "// SSX3_AA_DEBUG (TAA): D.x 1 = the motion vectors (red, green: 0.5 + x, y / 16 render pixels; blue: from the\n"
+    "// depth), 2 = the reactive mask, 3 = the depth (x 8)\n"
+    "float4 DebugPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    int3 p = int3(min(i.mUv * gTaaB.zw, gTaaB.zw - 1.0), 0);\n"
+    "    if (gTaaD.x < 1.5) {\n"
+    "        float2 m = gMotionTex.Load(p) * gTaaB.zw;\n"
+    "        float raw = gMotionRaw.Load(p).x > 16384.0 ? 0.6 : 0.0;\n"
+    "        return float4(saturate(0.5 + m / 16.0), raw, 1.0);\n"
+    "    }\n"
+    "    if (gTaaD.x < 2.5)\n"
+    "        return float4(gReactive.Load(p).xxx, 1.0);\n"
+    "    return float4(saturate(gDepth.Load(p).rrr * 8.0), 1.0);\n"
+    "}\n"
+    "\n"
+    "// TAA: the previous output at @p uv, Catmull-Rom from five bilinear taps (sharper than one bilinear read)\n"
+    "float3 HistoryAt(float2 uv)\n"
+    "{\n"
+    "    float2 pos = uv * gTaaE.zw, t1 = floor(pos - 0.5) + 0.5, f = pos - t1;\n"
+    "    float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);\n"
+    "    float2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);\n"
+    "    float2 w12 = w1 + w2;\n"
+    "    float2 t0 = (t1 - 1.0) * gTaaE.xy, t3 = (t1 + 2.0) * gTaaE.xy, t12 = (t1 + w2 / w12) * gTaaE.xy;\n"
+    "    float3 c = gHistory.SampleLevel(gSampler, float2(t12.x, t0.y), 0).rgb * (w12.x * w0.y)\n"
+    "               + gHistory.SampleLevel(gSampler, float2(t0.x, t12.y), 0).rgb * (w0.x * w12.y)\n"
+    "               + gHistory.SampleLevel(gSampler, t12, 0).rgb * (w12.x * w12.y)\n"
+    "               + gHistory.SampleLevel(gSampler, float2(t3.x, t12.y), 0).rgb * (w3.x * w12.y)\n"
+    "               + gHistory.SampleLevel(gSampler, float2(t12.x, t3.y), 0).rgb * (w12.x * w3.y);\n"
+    "    float w = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;\n"
+    "    return max(c / w, 0.0);\n"
+    "}\n"
+    "\n"
+    "float3 ToYCoCg(float3 c)\n"
+    "{\n"
+    "    return float3(dot(c, float3(0.25, 0.5, 0.25)), dot(c, float3(0.5, 0.0, -0.5)),\n"
+    "                  dot(c, float3(-0.25, 0.5, -0.25)));\n"
+    "}\n"
+    "\n"
+    "float3 FromYCoCg(float3 c)\n"
+    "{\n"
+    "    return float3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);\n"
+    "}\n"
+    "\n"
+    "struct sTaaResolveOut { float4 mOut : SV_Target0; float4 mHistory : SV_Target1; };\n"
+    "\n"
+    "// TAA (and TAAU: the output larger than the frame): per output pixel, the frame's 3 x 3 texels around where it\n"
+    "// lands in the jittered frame give the current colour (a Gaussian of their distance) and the YCoCg box (mean +-\n"
+    "// sigma) the history is clipped to; the vector of the nearest of them (closest-depth dilation: edges move with\n"
+    "// the front object) finds the history; the history's weight drops with the reactive mask, the distance to the\n"
+    "// nearest texel (upscaling) and speed, and is 0 after a cut or off screen\n"
+    "sTaaResolveOut TaaPs(sPresentOut i)\n"
+    "{\n"
+    "    float2 uv = i.mPos.xy * gTaaE.xy;\n"
+    "    float2 pr = uv * gTaaB.zw + gTaaC.yz;\n"
+    "    int2 c = int2(floor(pr));\n"
+    "    float3 m1 = 0.0, m2 = 0.0, cur = 0.0, lo = 1e9, hi = -1e9;\n"
+    "    float wsum = 0.0, wmax = 0.0, best = -1.0, react = 0.0;\n"
+    "    int2 bp = c;\n"
+    "    [unroll] for (int y = -1; y <= 1; y++) {\n"
+    "        [unroll] for (int x = -1; x <= 1; x++) {\n"
+    "            int2 p = clamp(c + int2(x, y), int2(0, 0), int2(gTaaB.zw) - 1);\n"
+    "            float3 s = ToYCoCg(gTexture.Load(int3(p, 0)).rgb);\n"
+    "            float2 dl = float2(p) + 0.5 - pr;     // render pixels; x gTaaC.w: output pixels\n"
+    "            float w = exp(-2.29 * dot(dl, dl));\n"
+    "            cur += s * w;\n"
+    "            wsum += w;\n"
+    "            wmax = max(wmax, exp(-2.29 * dot(dl, dl) * gTaaC.w * gTaaC.w));\n"
+    "            m1 += s;\n"
+    "            m2 += s * s;\n"
+    "            lo = min(lo, s);\n"
+    "            hi = max(hi, s);\n"
+    "            float d = gDepth.Load(int3(p, 0)).r;\n"
+    "            if (d > best) {\n"
+    "                best = d;\n"
+    "                bp = p;\n"
+    "            }\n"
+    "            react = max(react, gReactive.Load(int3(p, 0)));\n"
+    "        }\n"
+    "    }\n"
+    "    cur /= wsum;\n"
+    "    float3 mean = m1 / 9.0, sigma = sqrt(max(m2 / 9.0 - mean * mean, 0.0));\n"
+    "    float3 bmin = max(lo, mean - sigma * 1.25), bmax = min(hi, mean + sigma * 1.25);\n"
+    "    float2 mv = gMotionTex.Load(int3(bp, 0));\n"
+    "    float2 puv = uv - mv;\n"
+    "    float alpha = gTaaD.y;\n"
+    "    float4 frame = gTexture.Load(int3(clamp(c, int2(0, 0), int2(gTaaB.zw) - 1), 0));\n"
+    "    if (gTaaC.x > 0.5 || any(puv < 0.0) || any(puv > 1.0)) {\n"
+    "        float3 o = FromYCoCg(cur);\n"
+    "        sTaaResolveOut r = {float4(o, frame.a), float4(o, 1.0)};\n"
+    "        return r;\n"
+    "    }\n"
+    "    float3 h = ToYCoCg(HistoryAt(puv));\n"
+    "    float3 centre = (bmin + bmax) * 0.5, ext = max((bmax - bmin) * 0.5, 1e-5);\n"
+    "    float3 dv = (h - centre) / ext;\n"
+    "    float k = max(abs(dv.x), max(abs(dv.y), abs(dv.z)));\n"
+    "    if (k > 1.0)\n"
+    "        h = centre + (h - centre) / k;            // clipped towards the box's centre\n"
+    "    float speed = length(mv * gTaaB.zw);\n"
+    "    alpha = saturate(alpha * (0.5 + 0.5 * wmax) + speed * 0.01);\n"
+    "    alpha = lerp(alpha, 1.0, saturate(react * gTaaD.w));\n"
+    "    float wc = alpha / (1.0 + cur.x), wh = (1.0 - alpha) / (1.0 + h.x);   // luma-weighted (less flicker)\n"
+    "    float3 o = FromYCoCg((cur * wc + h * wh) / (wc + wh));\n"
+    "    sTaaResolveOut r = {float4(saturate(o), frame.a), float4(saturate(o), 1.0)};\n"
+    "    return r;\n"
+    "}\n"
+    "\n"
+    "// the render-resolution picture to the output's size (bilinear)\n"
+    "float4 CopyUpPs(sPresentOut i) : SV_Target\n"
+    "{\n"
+    "    return gTexture.SampleLevel(gSampler, i.mUv, 0);\n"
+    "}\n"
+    "\n"
+    "// the render-resolution depth into the output's depth buffer (nearest), for the draws after the resolve\n"
+    "float DepthUpPs(sPresentOut i) : SV_Depth\n"
+    "{\n"
+    "    return gDepth.Load(int3(min(i.mUv * gTaaB.zw, gTaaB.zw - 1.0), 0)).r;\n"
+    "}\n";
+
 /** Releases a COM pointer and clears it. */
 template <class tInterface> static void Release(tInterface*& p)
 {
@@ -390,7 +712,7 @@ public:
 
 private:
     enum {
-        kMaxBlendStates = 64,
+        kMaxBlendStates = 128,
         kSwapBuffers = 2,
         kSwapBuffersPaced = 3,                  ///< fps not native: one on screen, one queued, one drawn into
         kStatsFrames = 600
@@ -416,12 +738,13 @@ private:
     void recreateSwapChain();
     int createSamplers();
     void applySettings();
-    int compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa = 0);
+    int compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa = 0, int taa = 0,
+                      const char* source = 0);
     int createShaders();
     int createStates();
     int createTargets();
     void resizeSwapChain(int width, int height);
-    ID3D11BlendState* blendState(const sGfxRenderState& st, unsigned int writeMask);
+    ID3D11BlendState* blendState(const sGfxRenderState& st, unsigned int writeMask, unsigned int motion = 0);
     void drawRun(const sGfxDraw& draw, int first, int count, int indexed = 0, int baseVertex = 0);
     int growBuffer(ID3D11Buffer** buffer, int* capacity, int need, int stride, const char* what);
     void buildWireframes(const sGfxDrawList& list);
@@ -439,6 +762,7 @@ private:
      */
     struct sSpace {
         float mHalfW, mHalfH, mNx, mNy, mX, mY;
+        float mJx, mJy, mLodBias;               ///< round A1 (TAA): the 3D's jitter; the textures' LOD bias
     };
     void readSettings();
     void layout(const sGfxDrawList& list);
@@ -630,6 +954,132 @@ private:
     ID3D11PixelShader* mPassPsMs[kPassShaders]; ///< MSAA: the per-sample fog, tint and glow add (others 0)
     float mTexLevelOffset[kGfxMaxTextures];     ///< per texture: log2(its width / the GS width) (replacements)
     unsigned char mTexHardwareLod[kGfxMaxTextures]; ///< per texture: 3D draws take the hardware's LOD
+    // ---- round A1 (notes/port/AA.md): anti-aliasing after the 3D: FXAA, TAA (and its upscaling) ----
+    enum { kAaClassic = 0, kAaFxaa = 1, kAaTaa = 2 };
+    /**
+     * A frame target set: the colour, its copy for the passes (also a render target: FXAA's scratch), the depth
+     * buffer, the dump target, and their size. The output set (mOut) swaps with the frame's members at the resolve.
+     */
+    struct sFrameSet {
+        ID3D11Texture2D* mFrame;
+        ID3D11RenderTargetView* mFrameView;
+        ID3D11ShaderResourceView* mFrameTexture;
+        ID3D11Texture2D* mFrameCopy;
+        ID3D11RenderTargetView* mFrameCopyView;
+        ID3D11ShaderResourceView* mFrameCopyTexture;
+        ID3D11DepthStencilView* mDepthView;
+        ID3D11ShaderResourceView* mDepthTexture;
+        ID3D11Texture2D* mDump;
+        ID3D11RenderTargetView* mDumpView;
+        ID3D11Texture2D* mDumpStaging;
+        int mW, mH;
+    };
+    void swapFrame();
+    int resizeOut(int width, int height);
+    int postResources();
+    void postDraw(ID3D11PixelShader* ps, ID3D11RenderTargetView* target, ID3D11DepthStencilView* depth, int width,
+                  int height, ID3D11RenderTargetView* target2 = 0);
+    void resolvePost(const sGfxDrawList& list);
+    void resolveTaa();
+    int mAa;                                    ///< this frame's kAa* (the setting's, unless its targets failed)
+    int mAaSetting;                             ///< the antialiasing setting's kAa* (msaa when it is empty)
+    int mSplit;                                 ///< 1 after the resolve: the frame's members are the output set
+    sFrameSet mOut;                             ///< the output set (before the resolve), or the frame's (after)
+    ID3D11RenderTargetView* mFrameCopyView;     ///< the frame copy as a render target (FXAA at a smaller size)
+    sSpace mSceneOut;                           ///< the 3D layers' space at the output's size (after the resolve)
+    int mPostReady;                             ///< 0: not tried, 1: the post shaders made, -1: they failed
+    ID3D11PixelShader* mFxaaPs;
+    ID3D11PixelShader* mCopyUpPs;
+    ID3D11PixelShader* mDepthUpPs;
+    ID3D11Buffer* mTaaConstants;                ///< cTaa (b8)
+    // round A1 (TAA): the motion vectors, the jitter, the previous picture (notes/port/AA.md)
+public:
+    /**
+     * What a temporal resolve reads (our TAA now, DLSS / DLAA next): the frame's colour (the render size, jittered),
+     * its depth (1 - z / w: 1 near, 0 far; R32F), the motion vectors (RG16F: the frame's UV now minus in the
+     * previous picture, without the jitter: x mMotionScale gives pixels), the reactive mask (R8: 0..1, how much
+     * blended effects cover the pixel), the jitter (render pixels the 3D was moved by this picture), and whether the
+     * history must start again (a camera cut). Valid from the resolve to the next frame.
+     */
+    struct sTemporalInputs {
+        ID3D11ShaderResourceView* mColour;
+        ID3D11ShaderResourceView* mDepth;
+        ID3D11ShaderResourceView* mMotion;
+        ID3D11ShaderResourceView* mReactive;
+        int mRenderW, mRenderH, mOutW, mOutH;
+        float mJitterX, mJitterY;
+        float mMotionScaleX, mMotionScaleY;
+        int mReset;
+    };
+    const sTemporalInputs& TemporalInputs() const { return mTemporal; }
+
+private:
+    enum { kMotionViews = 16 };
+    /** A mesh record of a picture: its key (the pacer's RecordHash fields), clip matrix, skinned vertices' place. */
+    struct sMotionRecord {
+        unsigned int mHash;
+        int mKind, mCharPass;
+        const void* mOwner;
+        const void* mSource;
+        const void* mIndices;
+        unsigned int mId;
+        float mObjClip[4][4];
+        int mFirst, mCount;                     ///< characters: its vertices in mPos[], else -1, 0
+    };
+    int taaResources();
+    int motionTargets(int width, int height);
+    void releaseMotion();
+    void bindFrame();
+    void motionConstants(const float m[4][4], int vectors, int key);
+    void buildMotion(const sGfxDrawList& list);
+    int mMrt;                                   ///< the 3D's draws also write the motion and reactive targets
+    int mTaaReady;                              ///< 0: not tried, 1: the TAA shaders made, -1: they failed
+    ID3D11Texture2D* mMotionTex[3];             ///< the draws' vectors, the final ones (RG16F), the reactive mask (R8)
+    ID3D11RenderTargetView* mMotionView[3];
+    ID3D11ShaderResourceView* mMotionSrv[3];
+    int mMotionW, mMotionH;
+    ID3D11VertexShader* mDrawTaaVs;
+    ID3D11VertexShader* mModelTaaVs;
+    ID3D11VertexShader* mTerrainTaaVs;
+    ID3D11PixelShader* mDrawTaaPs;
+    ID3D11PixelShader* mTerrainTaaPs;
+    ID3D11PixelShader* mMotionPs;
+    ID3D11PixelShader* mDebugPs;
+    ID3D11InputLayout* mModelTaaLayout;
+    ID3D11Buffer* mMotionConstants;             ///< cMotion (b7)
+    int mMotionKey;                             ///< what cMotion holds: a mesh draw, -10 - a terrain view, -1 none
+    ID3D11Buffer* mModelPrevBuffer;             ///< per model vertex: its position in the previous picture
+    int mModelPrevCapacity;
+    float* mPrevPos;                            ///< ... CPU side (x, y, z)
+    int mMaxPrevPos;
+    float (*mDrawPrev)[4][4];                   ///< per draw (mesh records): the previous picture's clip matrix
+    int mMaxDrawPrev;
+    sMotionRecord* mRecs[2];                    ///< the mesh records of the previous picture and of this one
+    int mNumRecs[2], mMaxRecs[2];
+    float* mPos[2];                             ///< their characters' skinned vertices (x, y, z)
+    int mNumPos[2], mMaxPos[2];
+    int mRecPrev;                               ///< mRecs[mRecPrev] / mPos[mRecPrev]: the previous picture's
+    int* mRecHash;                              ///< the previous picture's records by hash (open addressing)
+    int mRecHashSize;
+    unsigned char* mRecUsed;
+    int mMaxRecUsed;
+    float mPrevViews[kMotionViews][4][4];       ///< the previous picture's views
+    float mPrevOf[kMotionViews][4][4];          ///< this picture's views as they were in the previous one
+    int mNumPrevViews, mPrevMain, mPrevWide, mPrevOverlay, mPrevW, mPrevH, mPrevOutW, mHavePrev;
+    float mReproj[4][4];                        ///< the main view's clip now -> clip before (the depth's vectors)
+    unsigned int mTaaPicture;                   ///< pictures drawn with TAA (the jitter's phase)
+    int mAaDebug;                               ///< SSX3_AA_DEBUG: 0, 1 mv, 2 reactive, 3 depth
+    int mJitterOff;                             ///< SSX3_TAA_JITTER=0
+    float mReactiveWeight;
+    sTemporalInputs mTemporal;
+    // the TAA resolve (round A1_03)
+    int historyTargets(int width, int height);
+    ID3D11PixelShader* mTaaPs;
+    ID3D11Texture2D* mHist[2];                  ///< the TAA history (the output's size, RGBA16F), ping-pong
+    ID3D11RenderTargetView* mHistView[2];
+    ID3D11ShaderResourceView* mHistSrv[2];
+    int mHistW, mHistH, mHistCur, mHistValid;
+    float mTaaWeight;                           ///< the current picture's weight (SSX3_TAA_ALPHA; 0.1)
 };
 
 cGfxD3D11Backend::cGfxD3D11Backend()
@@ -772,6 +1222,53 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     memset(mPassPsMs, 0, sizeof mPassPsMs);
     memset(mTexLevelOffset, 0, sizeof mTexLevelOffset);
     memset(mTexHardwareLod, 0, sizeof mTexHardwareLod);
+    mAa = mAaSetting = kAaClassic;
+    mSplit = 0;
+    memset(&mOut, 0, sizeof mOut);
+    mFrameCopyView = 0;
+    memset(&mSceneOut, 0, sizeof mSceneOut);
+    mPostReady = 0;
+    mFxaaPs = mCopyUpPs = mDepthUpPs = 0;
+    mTaaConstants = 0;
+    mMrt = mTaaReady = 0;
+    memset(mMotionTex, 0, sizeof mMotionTex);
+    memset(mMotionView, 0, sizeof mMotionView);
+    memset(mMotionSrv, 0, sizeof mMotionSrv);
+    mMotionW = mMotionH = 0;
+    mDrawTaaVs = mModelTaaVs = mTerrainTaaVs = 0;
+    mDrawTaaPs = mTerrainTaaPs = mMotionPs = mDebugPs = 0;
+    mModelTaaLayout = 0;
+    mMotionConstants = 0;
+    mMotionKey = -1;
+    mModelPrevBuffer = 0;
+    mModelPrevCapacity = 0;
+    mPrevPos = 0;
+    mMaxPrevPos = 0;
+    mDrawPrev = 0;
+    mMaxDrawPrev = 0;
+    for (int k = 0; k < 2; k++)
+        mRecs[k] = 0, mNumRecs[k] = mMaxRecs[k] = 0, mPos[k] = 0, mNumPos[k] = mMaxPos[k] = 0;
+    mRecPrev = 0;
+    mRecHash = 0;
+    mRecHashSize = 0;
+    mRecUsed = 0;
+    mMaxRecUsed = 0;
+    mNumPrevViews = mPrevMain = mPrevWide = mPrevOverlay = mPrevW = mPrevH = mPrevOutW = mHavePrev = 0;
+    memset(mReproj, 0, sizeof mReproj);
+    mTaaPicture = 0;
+    const char* dbg = getenv("SSX3_AA_DEBUG");
+    mAaDebug = !dbg ? 0 : !strcmp(dbg, "mv") ? 1 : !strcmp(dbg, "reactive") ? 2 : !strcmp(dbg, "depth") ? 3 : 0;
+    const char* jit = getenv("SSX3_TAA_JITTER");
+    mJitterOff = jit && !strcmp(jit, "0");
+    memset(&mTemporal, 0, sizeof mTemporal);
+    mTaaPs = 0;
+    for (int k = 0; k < 2; k++)
+        mHist[k] = 0, mHistView[k] = 0, mHistSrv[k] = 0;
+    mHistW = mHistH = mHistCur = mHistValid = 0;
+    const char* ta = getenv("SSX3_TAA_ALPHA");
+    mTaaWeight = ta && atof(ta) > 0.0 && atof(ta) <= 1.0 ? (float)atof(ta) : 0.1f;
+    const char* tr = getenv("SSX3_TAA_REACTIVE");
+    mReactiveWeight = tr && atof(tr) >= 0.0 ? (float)atof(tr) : 1.0f;
     const char* stats = getenv("SSX3_GFX_STATS");
     mStats = stats && *stats && *stats != '0';
     mStatsStart = mPresentMs = mPresentMax = 0.0;
@@ -843,6 +1340,35 @@ cGfxD3D11Backend::~cGfxD3D11Backend()
         Release(mPassPsMs[k]);
     }
     Release(mSpaceConstants);
+    if (mSplit)
+        swapFrame();
+    swapFrame();                                // round A1: the output set
+    releaseFrame();
+    swapFrame();
+    Release(mFxaaPs);
+    Release(mCopyUpPs);
+    Release(mDepthUpPs);
+    Release(mTaaConstants);
+    releaseMotion();
+    historyTargets(0, 0);
+    Release(mTaaPs);
+    Release(mDrawTaaVs);
+    Release(mModelTaaVs);
+    Release(mTerrainTaaVs);
+    Release(mDrawTaaPs);
+    Release(mTerrainTaaPs);
+    Release(mMotionPs);
+    Release(mDebugPs);
+    Release(mModelTaaLayout);
+    Release(mMotionConstants);
+    Release(mModelPrevBuffer);
+    free(mPrevPos);
+    free(mDrawPrev);
+    for (int k = 0; k < 2; k++)
+        free(mRecs[k]), free(mPos[k]);
+    free(mRecHash);
+    free(mRecUsed);
+    Release(mFrameCopyView);
     Release(mResolvedTexture);
     Release(mResolved);
     Release(mPassConstants);
@@ -1016,12 +1542,16 @@ int cGfxD3D11Backend::createSwapChain()
     return 1;
 }
 
-int cGfxD3D11Backend::compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa)
+/** @p msaa / @p taa: with the MSAA / TAA variants' macro; @p source: kShaderSource, or round A1's kPostSource. */
+int cGfxD3D11Backend::compileShader(const char* entry, const char* profile, ID3DBlob** code, int msaa, int taa,
+                                    const char* source)
 {
     ID3DBlob* errors = 0;
     static const D3D_SHADER_MACRO kMsaa[] = {{"MSAA", "1"}, {0, 0}};
-    HRESULT hr = mCompile(kShaderSource, sizeof kShaderSource - 1, "ssx3_gfx.hlsl", msaa ? kMsaa : 0, 0, entry,
-                          profile, D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, code, &errors);
+    static const D3D_SHADER_MACRO kTaa[] = {{"TAA", "1"}, {0, 0}};
+    const char* src = source ? source : kShaderSource;
+    HRESULT hr = mCompile(src, strlen(src), "ssx3_gfx.hlsl", msaa ? kMsaa : taa ? kTaa : 0, 0, entry, profile,
+                          D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, code, &errors);
     if (FAILED(hr)) {
         HostLog("gfx", "D3D11: compiling %s failed (0x%08lx): %.600s", entry, (unsigned long)hr,
                 errors ? (const char*)errors->GetBufferPointer() : "");
@@ -1237,6 +1767,7 @@ void cGfxD3D11Backend::releaseFrame()
     Release(mFrameView);
     Release(mFrame);
     Release(mFrameCopyTexture);
+    Release(mFrameCopyView);
     Release(mFrameCopy);
     Release(mDepthTexture);
     Release(mDepthView);
@@ -1275,6 +1806,8 @@ int cGfxD3D11Backend::resizeFrame(int width, int height, int samples)
         hr = mDevice->CreateTexture2D(&td, 0, &mFrameCopy);          // the full-screen passes' source (S7)
     if (SUCCEEDED(hr))
         hr = mDevice->CreateShaderResourceView(mFrameCopy, 0, &mFrameCopyTexture);
+    if (SUCCEEDED(hr) && samples == 1)
+        hr = mDevice->CreateRenderTargetView(mFrameCopy, 0, &mFrameCopyView);     // round A1: FXAA's scratch
     if (FAILED(hr))
         return fail("the frame target", hr);
     if (samples > 1) {
@@ -1363,6 +1896,12 @@ void cGfxD3D11Backend::readSettings()
     mVsync = PlatSettingInt("vsync", 1) != 0;
     mWantSamples = PlatSettingInt("msaa", 4);
     mWantSamples = mWantSamples >= 8 ? 8 : (mWantSamples >= 4 ? 4 : (mWantSamples >= 2 ? 2 : 1));
+    const char* aa = PlatSetting("antialiasing");       // round A1: off, fxaa, msaa2/4/8, taa; empty: msaa's count
+    mAaSetting = !strcmp(aa, "fxaa") ? kAaFxaa : !strcmp(aa, "taa") ? kAaTaa : kAaClassic;
+    if (!strcmp(aa, "off") || mAaSetting != kAaClassic)
+        mWantSamples = 1;
+    else if (!strncmp(aa, "msaa", 4) && atoi(aa + 4) >= 2)
+        mWantSamples = atoi(aa + 4) >= 8 ? 8 : (atoi(aa + 4) >= 4 ? 4 : 2);
     const char* filter = PlatSetting("anisotropy");
     mFilter = strcmp(filter, "bilinear") != 0;                  // trilinear, or the mips of anisotropic filtering
     mAniso = !strcmp(filter, "bilinear") || !strcmp(filter, "trilinear") ? 1 : PlatSettingInt("anisotropy", 16);
@@ -1386,6 +1925,7 @@ void cGfxD3D11Backend::readSettings()
 void cGfxD3D11Backend::applySettings()
 {
     int aniso = mAniso, filter = mFilter, shadow = mShadowScale, vsync = mVsync, samples = mWantSamples;
+    int aa = mAaSetting;
     readSettings();
     if ((aniso != mAniso || filter != mFilter) && createSamplers())
         HostLog("gfx", "D3D11: texture filtering %s", mAniso > 1 ? "anisotropic" : mFilter ? "trilinear" : "bilinear");
@@ -1401,6 +1941,9 @@ void cGfxD3D11Backend::applySettings()
         recreateSwapChain();
     if (samples != mWantSamples)
         HostLog("gfx", "D3D11: msaa %d (the frame target follows)", mWantSamples);
+    if (aa != mAaSetting)
+        HostLog("gfx", "D3D11: anti-aliasing %s", mAaSetting == kAaFxaa ? "FXAA" : mAaSetting == kAaTaa ? "TAA"
+                                                                                                    : "MSAA / off");
 }
 
 /**
@@ -1426,6 +1969,8 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
     int pic[4];
     PlatWindowPictureRect(ww, wh, aspect, pic);
     int fw = pic[2], fh = pic[3];
+    mAa = mAaSetting;                               // round A1: FXAA / TAA draw the 2D at the picture's size
+    int ow = fw < 16 ? 16 : (fw > 16384 ? 16384 : fw), oh = fh < 16 ? 16 : (fh > 16384 ? 16384 : fh);
     if (mRenderPercent != 100) {                    // round O2: render_resolution
         fw = (int)((float)fw * mRenderPercent / 100.0f + 0.5f);
         fh = (int)((float)fh * mRenderPercent / 100.0f + 0.5f);
@@ -1449,6 +1994,16 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
     if ((fw != mFrameW || fh != mFrameH || samples != mSamples) && !resizeFrame(fw, fh, samples))
         resizeFrame(kGfxScreenWidth, kGfxScreenHeight, 1);
     fw = mFrameW, fh = mFrameH;
+    if (mAa != kAaClassic && (mSamples != 1 || !postResources() || !resizeOut(ow, oh)))
+        mAa = kAaClassic;                           // drawn as with anti-aliasing off
+    if (mAa == kAaTaa && (!taaResources() || !motionTargets(mFrameW, mFrameH) || !historyTargets(ow, oh)))
+        mAa = kAaFxaa;
+    if (mAa != kAaTaa)
+        mHavePrev = mHistValid = 0;                 // TAA starts afresh when it is chosen again
+    if (mAa != kAaClassic)
+        fw = mOut.mW, fh = mOut.mH;                 // the spaces at the output's size; the 3D's scaled below
+    else if (mOut.mFrame)
+        resizeOut(0, 0);                            // released
     mPictureAspect = aspect;
     int w43 = (int)((float)fw * (4.0f / 3.0f) / aspect + 0.5f);
     w43 = w43 > fw ? fw : w43;
@@ -1479,6 +2034,22 @@ void cGfxD3D11Backend::layout(const sGfxDrawList& list)
     mActive[2] = movie ? w43 : fw;
     mActive[3] = fh;
     GfxSetDisplayAspect(aspect);
+    mSceneOut = mScene;
+    if (mAa != kAaClassic) {                        // round A1: the 3D at the frame's (render) size
+        float sx = mFrameW / (float)mOut.mW, sy = mFrameH / (float)mOut.mH;
+        mScene.mNx *= sx, mScene.mNy *= sy, mScene.mX *= sx, mScene.mY *= sy;
+    }
+    if (mAa == kAaTaa) {                            // the jitter: Halton (2, 3), 8 phases (16 when upscaling)
+        unsigned int phases = mFrameW < mOut.mW ? 16u : 8u, n = mTaaPicture++ % phases + 1, k;
+        float x = 0.0f, y = 0.0f, f;
+        for (k = n, f = 0.5f; k; k /= 2, f *= 0.5f)
+            x += f * (float)(k % 2);
+        for (k = n, f = 1.0f / 3.0f; k; k /= 3, f /= 3.0f)
+            y += f * (float)(k % 3);
+        mScene.mJx = mJitterOff ? 0.0f : x - 0.5f;
+        mScene.mJy = mJitterOff ? 0.0f : y - 0.5f;
+        mScene.mLodBias = log2f(mFrameW / (float)mOut.mW);  // the textures' detail of the output's size
+    }
 }
 
 /** Binds @p space (cSpace) for draws into a @p targetWidth x @p targetHeight target; @p lodShift: the GS LOD's. */
@@ -1494,6 +2065,7 @@ void cGfxD3D11Backend::setSpace(const sSpace& space, int targetWidth, int target
     k[0] = space.mHalfW, k[1] = space.mHalfH, k[2] = space.mNx, k[3] = space.mNy;
     k[4] = space.mX, k[5] = space.mY, k[6] = 2.0f / targetWidth, k[7] = 2.0f / targetHeight;
     k[8] = (space.mNx - 1.0f) * 0.5f, k[9] = (space.mNy - 1.0f) * 0.5f, k[10] = lodShift, k[11] = 0.0f;
+    k[12] = space.mJx, k[13] = space.mJy, k[14] = space.mLodBias, k[15] = 0.0f;   // round A1 (TAA)
     mContext->Unmap(mSpaceConstants, 0);
     mSpace = space;
     mSpaceTargetW = targetWidth, mSpaceTargetH = targetHeight;
@@ -1781,6 +2353,8 @@ void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
     GfxPerfGpuBegin(mDevice, mContext);     // round P1: GPU TIME from the picture's first command
     if (PlatSettingsGeneration() != mSettingsGen)
         applySettings();                    // round O2: a setting changed
+    if (mSplit)
+        swapFrame();                        // round A1: the frame's own targets again
     layout(list);
     float clear[4];
     for (int i = 0; i < 3; i++)
@@ -1788,6 +2362,12 @@ void cGfxD3D11Backend::BeginFrame(const sGfxDrawList& list)
     clear[3] = list.mClear[3] >= 0x80 ? 1.0f : list.mClear[3] / 128.0f;
     mContext->ClearRenderTargetView(mFrameView, clear);
     mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0.0f, 0);
+    mMrt = mAa == kAaTaa;                   // round A1: no vector yet (the depth's), no reactive mark
+    if (mMrt) {
+        static const float kNone[4] = {32768.0f, 0.0f, 0.0f, 0.0f}, kZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        mContext->ClearRenderTargetView(mMotionView[0], kNone);
+        mContext->ClearRenderTargetView(mMotionView[2], kZero);
+    }
     pollZSamples(0);
 }
 
@@ -1810,12 +2390,14 @@ static int CdPlusC(const sGfxRenderState& st)
            (st.mBlendC == kGfxBlendAs || st.mBlendC == kGfxBlendFix);
 }
 
-ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsigned int writeMask)
+ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsigned int writeMask,
+                                               unsigned int motion)
 {
     unsigned int a = st.mBlendA > 2 ? 2 : st.mBlendA, b = st.mBlendB > 2 ? 2 : st.mBlendB;
     unsigned int c = st.mBlendC > 2 ? 2 : st.mBlendC, d = st.mBlendD > 2 ? 2 : st.mBlendD;
     unsigned int key = st.mBlend ? 1u | a << 1 | b << 3 | c << 5 | d << 7 : 0u;
     key |= writeMask << 9;
+    key |= mMrt ? (1u << 15) | motion << 13 : 0u;       // round A1 (TAA): the motion / reactive targets' writes
     for (int i = 0; i < mNumBlendStates; i++)
         if (mBlendKeys[i] == key)
             return mBlendStates[i];
@@ -1823,6 +2405,19 @@ ID3D11BlendState* cGfxD3D11Backend::blendState(const sGfxRenderState& st, unsign
     memset(&bd, 0, sizeof bd);
     D3D11_RENDER_TARGET_BLEND_DESC& rt = bd.RenderTarget[0];
     rt.RenderTargetWriteMask = (UINT8)writeMask;
+    if (mMrt) {         // round A1: @p motion 1: the vectors replaced (RG), the reactive mask cleared (0 x src);
+        bd.IndependentBlendEnable = TRUE;                   // 2: the reactive mask raised (MAX)
+        for (int k = 1; k < 3; k++) {
+            D3D11_RENDER_TARGET_BLEND_DESC& m = bd.RenderTarget[k];
+            m.BlendEnable = k == 2;
+            m.SrcBlend = m.SrcBlendAlpha = k == 2 && motion == 1 ? D3D11_BLEND_ZERO : D3D11_BLEND_ONE;
+            m.DestBlend = m.DestBlendAlpha = k == 2 && motion == 2 ? D3D11_BLEND_ONE : D3D11_BLEND_ZERO;
+            m.BlendOp = m.BlendOpAlpha = k == 2 && motion == 2 ? D3D11_BLEND_OP_MAX : D3D11_BLEND_OP_ADD;
+        }
+        bd.RenderTarget[1].RenderTargetWriteMask = motion == 1 ? D3D11_COLOR_WRITE_ENABLE_RED
+                                                                     | D3D11_COLOR_WRITE_ENABLE_GREEN : 0;
+        bd.RenderTarget[2].RenderTargetWriteMask = motion ? D3D11_COLOR_WRITE_ENABLE_RED : 0;
+    }
     rt.SrcBlend = rt.SrcBlendAlpha = D3D11_BLEND_ONE;
     rt.DestBlend = rt.DestBlendAlpha = D3D11_BLEND_ZERO;
     rt.BlendOp = rt.BlendOpAlpha = D3D11_BLEND_OP_ADD;
@@ -1983,7 +2578,15 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
         k->mLod[2] = hardware ? 2.0f : (mipped ? 1.0f : 0.0f);
         k->mLod[3] = levels > 1 ? mTexLevelOffset[st.mTexture] : 0.0f;
         mContext->Unmap(mDrawConstants, 0);
-        mContext->OMSetBlendState(blendState(st, mask), factor, 0xFFFFFFFFu);
+        // round A1 (TAA): a pixel the draw owns (Z write, or opaque) gets its vector and no reactive mask; a
+        // blended effect (layers 6 to 8: particles, sparkles, spray) tested against Z without writing it raises
+        // the mask; other blends (the terrain's passes, strips and decals: they move with what is under them, a
+        // screen overlay) leave both
+        unsigned int motion = 0;
+        if (mMrt && (mask & 7))
+            motion = zwrite || !st.mBlend ? 1u
+                     : zfunc >= kGfxZGEqual && ((draw.mSortState[2] >> 5) & 31) >= 6 ? 2u : 0u;
+        mContext->OMSetBlendState(blendState(st, mask, motion), factor, 0xFFFFFFFFu);
         int sm = (st.mStencil & kGfxStencilTest) ? 2 : ((st.mStencil & kGfxStencilWrite) ? 1 : 0);
         mContext->OMSetDepthStencilState(mDepthStates[zfunc][zwrite][sm], st.mStencilRef);
         if (indexed)
@@ -2237,6 +2840,8 @@ void cGfxD3D11Backend::drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, 
                 o[4 * i + j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
                                + rec.mWorld[i][3] * v[3][j];
     mContext->Unmap(mModelConstants, 0);
+    if (mMrt)
+        motionConstants(mDrawPrev[d], 1, d);    // round A1: the record in the previous picture (buildMotion)
     drawRun(draw, mModelFirst[2 * d + 1], rec.mNumMeshIndices, 1, mModelFirst[2 * d]);
     mMeshDraws++;
 }
@@ -2254,21 +2859,25 @@ void cGfxD3D11Backend::bindKind(int kind)
         mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         mContext->IASetVertexBuffers(0, 1, &mTerrainBuffer, &stride, &offset);
         mContext->IASetIndexBuffer(mPatchIndices, DXGI_FORMAT_R16_UINT, 0);
-        mContext->VSSetShader(mTerrainVs, 0, 0);
+        mContext->VSSetShader(mMrt ? mTerrainTaaVs : mTerrainVs, 0, 0);
         mContext->VSSetConstantBuffers(2, 1, &mTerrainConstants);
-        mContext->PSSetShader(mTerrainPs, 0, 0);
+        mContext->PSSetShader(mMrt ? mTerrainTaaPs : mTerrainPs, 0, 0);
         mContext->PSSetConstantBuffers(4, 1, &mTerrainLod);
         return;
     }
     if (kind == kBoundModel) {
         UINT stride = sizeof(sModelVertex);
-        mContext->IASetInputLayout(mModelLayout);
+        mContext->IASetInputLayout(mMrt ? mModelTaaLayout : mModelLayout);
         mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
         mContext->IASetVertexBuffers(0, 1, &mModelBuffer, &stride, &offset);
+        if (mMrt) {                             // round A1: stream 1, the vertices in the previous picture
+            UINT prevStride = 12;
+            mContext->IASetVertexBuffers(1, 1, &mModelPrevBuffer, &prevStride, &offset);
+        }
         mContext->IASetIndexBuffer(mModelIndexBuffer, DXGI_FORMAT_R16_UINT, 0);
-        mContext->VSSetShader(mModelVs, 0, 0);
+        mContext->VSSetShader(mMrt ? mModelTaaVs : mModelVs, 0, 0);
         mContext->VSSetConstantBuffers(3, 1, &mModelConstants);
-        mContext->PSSetShader(mDrawPs, 0, 0);
+        mContext->PSSetShader(mMrt ? mDrawTaaPs : mDrawPs, 0, 0);
         return;
     }
     UINT stride = sizeof(sGfxVertex);
@@ -2276,8 +2885,8 @@ void cGfxD3D11Backend::bindKind(int kind)
     mContext->IASetPrimitiveTopology(kind == kBoundLines ? D3D11_PRIMITIVE_TOPOLOGY_LINELIST
                                                          : D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     mContext->IASetVertexBuffers(0, 1, kind == kBoundLines ? &mLineBuffer : &mVertexBuffer, &stride, &offset);
-    mContext->VSSetShader(mDrawVs, 0, 0);
-    mContext->PSSetShader(mDrawPs, 0, 0);
+    mContext->VSSetShader(mMrt ? mDrawTaaVs : mDrawVs, 0, 0);
+    mContext->PSSetShader(mMrt ? mDrawTaaPs : mDrawPs, 0, 0);
 }
 
 /**
@@ -2336,7 +2945,11 @@ void cGfxD3D11Backend::drawPatch(const sGfxDrawList& list, const sGfxDraw& draw,
     sGfxRenderState opaque;
     memset(&opaque, 0, sizeof opaque);
     float factor[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    mContext->OMSetBlendState(blendState(opaque, D3D11_COLOR_WRITE_ENABLE_ALL), factor, 0xFFFFFFFFu);
+    if (mMrt)                                   // round A1: the view as it was in the previous picture
+        motionConstants(rec.mView < kMotionViews ? mPrevOf[rec.mView] : list.mViews[rec.mView].mClip, 1,
+                        -10 - rec.mView);
+    mContext->OMSetBlendState(blendState(opaque, D3D11_COLOR_WRITE_ENABLE_ALL, mMrt ? 1u : 0u), factor,
+                              0xFFFFFFFFu);
     mContext->OMSetDepthStencilState(mDepthStates[kGfxZGEqual][rec.mZWrite != 0][0], 0);
     mContext->DrawIndexed(kGfxPatchIndices, 0, first);
     mPatchDraws++;
@@ -2703,6 +3316,21 @@ int cGfxD3D11Backend::ZSampleResult(const void* key, int* visible, int* total)
     return 0;
 }
 
+/**
+ * Round A1: 1 when @p draw is the first that must come after the resolve: a light glow or screen tint pass (screen
+ * space, on the resolved picture), or a 2D draw (a layer from 9 up, or placed as 2D). The rider shadows' target draws
+ * and the lens flares' depth reads stay before it.
+ */
+static int SplitPoint(const sGfxDrawList& list, const sGfxDraw& draw)
+{
+    if (draw.mPass >= 0)
+        return list.mPasses[draw.mPass].mKind == kGfxPassLightGlow
+               || list.mPasses[draw.mPass].mKind == kGfxPassScreenTint;
+    if (draw.mTarget >= 0)
+        return 0;
+    return draw.mOverlay != kGfxOverlayNone || ((draw.mSortState[2] >> 5) & 31) >= 9;
+}
+
 void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
 {
     if (list.mNumDraws <= 0)
@@ -2721,25 +3349,43 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
     buildWireframes(list);
     buildTerrain(list);
     buildModels(list);
+    if (mMrt) {
+        buildMotion(list);                              // round A1: the previous picture's records and views
+        mMotionKey = -100;
+        mContext->VSSetConstantBuffers(7, 1, &mMotionConstants);
+        mContext->PSSetConstantBuffers(7, 1, &mMotionConstants);
+    }
 
     D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)mFrameW, (float)mFrameH, 0.0f, 1.0f};
-    float sceneLod = mAniso > 1 ? 0.0f : log2f(mScene.mNx < mScene.mNy ? mScene.mNx : mScene.mNy);
+    const sSpace& lodSpace = mAa == kAaTaa ? mSceneOut : mScene;    // round A1: TAA: the output's detail
+    float sceneLod = mAniso > 1 ? 0.0f : log2f(lodSpace.mNx < lodSpace.mNy ? lodSpace.mNx : lodSpace.mNy);
     memset(&mSpace, 0, sizeof mSpace);                  // cSpace is bound again below
     mSpaceTargetW = 0;
     mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
     mContext->RSSetState(mRaster);
     mContext->RSSetViewports(1, &vp);
-    mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+    bindFrame();
     mBound = kBoundNone;
     mTerrainView = -1;
     mTerrainLodTexture = -2;
     for (int d = 0; d < list.mNumDraws; d++) {
         const sGfxDraw& draw = list.mDraws[d];
+        if (mAa != kAaClassic && !mSplit && SplitPoint(list, draw)) {
+            resolvePost(list);                  // round A1: the 3D is done; the rest at the output's size
+            vp.Width = (float)mFrameW, vp.Height = (float)mFrameH;
+            memset(&mSpace, 0, sizeof mSpace);
+            mSpaceTargetW = 0;
+            mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
+            mContext->RSSetState(mRaster);
+            mContext->RSSetViewports(1, &vp);
+            bindFrame();
+            mBound = kBoundNone;
+        }
         if (draw.mPass >= 0) {
             runPass(list, list.mPasses[draw.mPass]);
             mContext->PSSetConstantBuffers(0, 1, &mDrawConstants);
             mContext->RSSetViewports(1, &vp);
-            mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+            bindFrame();
             mBound = kBoundNone;
             continue;
         }
@@ -2751,6 +3397,8 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
                 drawMesh(list, draw, list.mRecords[draw.mRecord], d);
             if (mNumLines && mLineCount[d] > 0) {
                 bindKind(kBoundLines);
+                if (mMrt)
+                    motionConstants(0, 0, -1);
                 drawRun(draw, mLineFirst[d], mLineCount[d]);
             }
             continue;
@@ -2771,8 +3419,10 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
             mContext->OMSetRenderTargets(1, &t->mView, 0);
             mContext->RSSetViewports(1, &tvp);
             bindKind(kBoundTriangles);
+            if (mMrt)
+                motionConstants(0, 0, -1);
             drawRun(draw, draw.mFirstVertex, count);
-            mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+            bindFrame();
             mContext->RSSetViewports(1, &vp);
             continue;
         }
@@ -2801,6 +3451,8 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
             setSpace(mOverlay, mFrameW, mFrameH, 0.0f);
         if (draw.mState.mStencil & kGfxStencilClear)
             mContext->ClearDepthStencilView(mDepthView, D3D11_CLEAR_STENCIL, 0.0f, 0);
+        if (mMrt)
+            motionConstants(0, 0, -1);          // round A1: immediate draws: the depth's vectors
         drawRun(draw, draw.mFirstVertex, count);
     }
     if (mStats) {
@@ -2998,6 +3650,8 @@ int cGfxD3D11Backend::wantDump(int frame) const
 
 void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
 {
+    if (mAa != kAaClassic && !mSplit)
+        resolvePost(list);                  // round A1: a frame without 2D (or without draws)
     if (mDumpDir && wantDump(list.mFrame))
         dumpFrame(list);
     present(list);
@@ -3020,6 +3674,620 @@ void cGfxD3D11Backend::EndFrame(const sGfxDrawList& list)
         mPatchDraws = 0;
         mMeshDraws = 0;
     }
+}
+
+// ---- round A1: anti-aliasing after the 3D (notes/port/AA.md) -------------------------------------------------------
+
+template <class tValue> static void Swap(tValue& a, tValue& b)
+{
+    tValue t = a;
+    a = b;
+    b = t;
+}
+
+/** Swaps the frame's target members with the output set (mOut): before the resolve the frame's, after it mOut's. */
+void cGfxD3D11Backend::swapFrame()
+{
+    Swap(mFrame, mOut.mFrame);
+    Swap(mFrameView, mOut.mFrameView);
+    Swap(mFrameTexture, mOut.mFrameTexture);
+    Swap(mFrameCopy, mOut.mFrameCopy);
+    Swap(mFrameCopyView, mOut.mFrameCopyView);
+    Swap(mFrameCopyTexture, mOut.mFrameCopyTexture);
+    Swap(mDepthView, mOut.mDepthView);
+    Swap(mDepthTexture, mOut.mDepthTexture);
+    Swap(mDump, mOut.mDump);
+    Swap(mDumpView, mOut.mDumpView);
+    Swap(mDumpStaging, mOut.mDumpStaging);
+    Swap(mFrameW, mOut.mW);
+    Swap(mFrameH, mOut.mH);
+    mSplit ^= 1;
+}
+
+/** The output set at @p width x @p height, one sample (0 x 0: released). @return 1, or 0 */
+int cGfxD3D11Backend::resizeOut(int width, int height)
+{
+    if (mOut.mFrame && mOut.mW == width && mOut.mH == height)
+        return 1;
+    int samples = mSamples, split = mSplit;
+    ID3D11Texture2D* resolved = mResolved;          // the frame's (resizeFrame releases them)
+    ID3D11ShaderResourceView* resolvedTexture = mResolvedTexture;
+    mResolved = 0, mResolvedTexture = 0;
+    swapFrame();
+    int ok = width > 0 ? resizeFrame(width, height, 1) : (releaseFrame(), mFrameW = mFrameH = 0, 1);
+    swapFrame();
+    mSplit = split;
+    mSamples = samples;
+    mResolved = resolved, mResolvedTexture = resolvedTexture;
+    return ok;
+}
+
+/** The post shaders and cTaa, made on first use. @return 1, or 0 */
+int cGfxD3D11Backend::postResources()
+{
+    if (mPostReady)
+        return mPostReady > 0;
+    mPostReady = -1;
+    static const char* const kNames[3] = {"FxaaPs", "CopyUpPs", "DepthUpPs"};
+    ID3D11PixelShader** out[3] = {&mFxaaPs, &mCopyUpPs, &mDepthUpPs};
+    for (int k = 0; k < 3; k++) {
+        ID3DBlob* code = 0;
+        if (!compileShader(kNames[k], "ps_4_0", &code, 0, 0, kPostSource))
+            return 0;
+        HRESULT hr = mDevice->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), 0, out[k]);
+        Release(code);
+        if (FAILED(hr))
+            return fail("a post shader", hr);
+    }
+    D3D11_BUFFER_DESC bd;
+    memset(&bd, 0, sizeof bd);
+    bd.ByteWidth = 16 * 10;
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    HRESULT hr = mDevice->CreateBuffer(&bd, 0, &mTaaConstants);
+    if (FAILED(hr))
+        return fail("the TAA constants", hr);
+    mPostReady = 1;
+    return 1;
+}
+
+/**
+ * A full-screen triangle through @p ps into @p target (or none) and @p depth (or none) at @p width x @p height, no
+ * blending (depth: written always, no colour); @p target2: a second target (TAA's history). The shader resources and
+ * cTaa are the caller's.
+ */
+void cGfxD3D11Backend::postDraw(ID3D11PixelShader* ps, ID3D11RenderTargetView* target, ID3D11DepthStencilView* depth,
+                                int width, int height, ID3D11RenderTargetView* target2)
+{
+    D3D11_VIEWPORT vp = {0.0f, 0.0f, (float)width, (float)height, 0.0f, 1.0f};
+    D3D11_RECT r = {0, 0, width, height};
+    ID3D11RenderTargetView* targets[2] = {target, target2};
+    mContext->OMSetRenderTargets(target ? (target2 ? 2 : 1) : 0, target ? targets : 0, depth);
+    mContext->OMSetBlendState(target ? 0 : mNoColour, 0, 0xFFFFFFFFu);
+    mContext->OMSetDepthStencilState(depth ? mDepthStates[kGfxZAlways][1][0] : 0, 0);
+    mContext->RSSetState(mRaster);
+    mContext->RSSetViewports(1, &vp);
+    mContext->RSSetScissorRects(1, &r);
+    mContext->IASetInputLayout(0);
+    mContext->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    mContext->VSSetShader(mPresentVs, 0, 0);
+    mContext->PSSetShader(ps, 0, 0);
+    mContext->PSSetConstantBuffers(8, 1, &mTaaConstants);
+    mContext->Draw(3, 0);
+}
+
+/** Round A1: binds the frame and its depth; with TAA before the resolve also the motion and reactive targets. */
+void cGfxD3D11Backend::bindFrame()
+{
+    if (!mMrt) {
+        mContext->OMSetRenderTargets(1, &mFrameView, mDepthView);
+        return;
+    }
+    ID3D11RenderTargetView* targets[3] = {mFrameView, mMotionView[0], mMotionView[2]};
+    mContext->OMSetRenderTargets(3, targets, mDepthView);
+}
+
+/** The TAA draw variants, their model layout (two streams), cMotion and the motion pass, made on first use. */
+int cGfxD3D11Backend::taaResources()
+{
+    if (mTaaReady)
+        return mTaaReady > 0;
+    mTaaReady = -1;
+    ID3DBlob* vs[3] = {0, 0, 0};
+    ID3DBlob* ps[4] = {0, 0, 0, 0};
+    int ok = compileShader("DrawVs", "vs_4_0", &vs[0], 0, 1) && compileShader("ModelVs", "vs_4_0", &vs[1], 0, 1)
+             && compileShader("TerrainVs", "vs_4_0", &vs[2], 0, 1)
+             && compileShader("DrawTaaPs", "ps_4_0", &ps[0], 0, 1)
+             && compileShader("TerrainTaaPs", "ps_4_0", &ps[1], 0, 1)
+             && compileShader("MotionPs", "ps_4_0", &ps[2], 0, 0, kPostSource)
+             && compileShader("DebugPs", "ps_4_0", &ps[3], 0, 0, kPostSource);
+    ID3DBlob* taa = 0;
+    ok = ok && compileShader("TaaPs", "ps_4_0", &taa, 0, 0, kPostSource);
+    HRESULT hr = ok ? S_OK : E_FAIL;
+    ID3D11VertexShader** vOut[3] = {&mDrawTaaVs, &mModelTaaVs, &mTerrainTaaVs};
+    ID3D11PixelShader** pOut[4] = {&mDrawTaaPs, &mTerrainTaaPs, &mMotionPs, &mDebugPs};
+    for (int k = 0; k < 3 && SUCCEEDED(hr); k++)
+        hr = mDevice->CreateVertexShader(vs[k]->GetBufferPointer(), vs[k]->GetBufferSize(), 0, vOut[k]);
+    for (int k = 0; k < 4 && SUCCEEDED(hr); k++)
+        hr = mDevice->CreatePixelShader(ps[k]->GetBufferPointer(), ps[k]->GetBufferSize(), 0, pOut[k]);
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreatePixelShader(taa->GetBufferPointer(), taa->GetBufferSize(), 0, &mTaaPs);
+    Release(taa);
+    static const D3D11_INPUT_ELEMENT_DESC kModelTaaLayout[] = {
+        {"POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT, 0, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 0, DXGI_FORMAT_R32G32_FLOAT, 0, 12, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"COLOR", 0, DXGI_FORMAT_R8G8B8A8_UNORM, 0, 20, D3D11_INPUT_PER_VERTEX_DATA, 0},
+        {"TEXCOORD", 5, DXGI_FORMAT_R32G32B32_FLOAT, 1, 0, D3D11_INPUT_PER_VERTEX_DATA, 0},
+    };
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateInputLayout(kModelTaaLayout, 4, vs[1]->GetBufferPointer(), vs[1]->GetBufferSize(),
+                                        &mModelTaaLayout);
+    D3D11_BUFFER_DESC bd;
+    memset(&bd, 0, sizeof bd);
+    bd.ByteWidth = 16 * 5;
+    bd.Usage = D3D11_USAGE_DYNAMIC;
+    bd.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+    bd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+    if (SUCCEEDED(hr))
+        hr = mDevice->CreateBuffer(&bd, 0, &mMotionConstants);
+    for (int k = 0; k < 3; k++)
+        Release(vs[k]);
+    for (int k = 0; k < 4; k++)
+        Release(ps[k]);
+    if (FAILED(hr))
+        return ok ? fail("the TAA shaders", hr) : 0;
+    mTaaReady = 1;
+    HostLog("gfx", "D3D11: TAA ready%s", mAaDebug ? " (SSX3_AA_DEBUG)" : "");
+    return 1;
+}
+
+void cGfxD3D11Backend::releaseMotion()
+{
+    for (int k = 0; k < 3; k++) {
+        Release(mMotionSrv[k]);
+        Release(mMotionView[k]);
+        Release(mMotionTex[k]);
+    }
+    mMotionW = mMotionH = 0;
+}
+
+/** The motion targets at the frame's size: the draws' vectors, the final ones (RG16F), the reactive mask (R8). */
+int cGfxD3D11Backend::motionTargets(int width, int height)
+{
+    if (mMotionTex[0] && mMotionW == width && mMotionH == height)
+        return 1;
+    releaseMotion();
+    D3D11_TEXTURE2D_DESC td;
+    memset(&td, 0, sizeof td);
+    td.Width = (UINT)width;
+    td.Height = (UINT)height;
+    td.MipLevels = td.ArraySize = 1;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    HRESULT hr = S_OK;
+    for (int k = 0; k < 3 && SUCCEEDED(hr); k++) {
+        td.Format = k == 2 ? DXGI_FORMAT_R8_UNORM : DXGI_FORMAT_R16G16_FLOAT;
+        hr = mDevice->CreateTexture2D(&td, 0, &mMotionTex[k]);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateRenderTargetView(mMotionTex[k], 0, &mMotionView[k]);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateShaderResourceView(mMotionTex[k], 0, &mMotionSrv[k]);
+    }
+    if (FAILED(hr)) {
+        releaseMotion();
+        return fail("the motion targets", hr);
+    }
+    mMotionW = width, mMotionH = height;
+    return 1;
+}
+
+/** cMotion: @p m (0: identity), the previous picture's clip of the draw's vertices; @p vectors: 1 for records. */
+void cGfxD3D11Backend::motionConstants(const float m[4][4], int vectors, int key)
+{
+    if (key == mMotionKey)
+        return;
+    D3D11_MAPPED_SUBRESOURCE map;
+    if (FAILED(mContext->Map(mMotionConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &map)))
+        return;
+    float* k = (float*)map.pData;
+    static const float kIdentity[4][4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
+    memcpy(k, m ? m : kIdentity, 64);
+    k[16] = (float)vectors, k[17] = mReactiveWeight, k[18] = k[19] = 0.0f;
+    mContext->Unmap(mMotionConstants, 0);
+    mMotionKey = key;
+}
+
+/** A view's eye and forward axis (framepace.cpp's ViewEye: the point every clip x, y, w is 0). @return 0: none */
+static int MotionEye(const float m[4][4], float eye[3], float fwd[3])
+{
+    const int col[3] = {0, 1, 3};
+    double a[3][3], b[3];
+    for (int r = 0; r < 3; r++) {
+        for (int i = 0; i < 3; i++)
+            a[r][i] = m[i][col[r]];
+        b[r] = -m[3][col[r]];
+    }
+    double det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                 + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+    double len = sqrt((double)m[0][3] * m[0][3] + (double)m[1][3] * m[1][3] + (double)m[2][3] * m[2][3]);
+    if (fabs(det) < 1e-12 || len < 1e-12)
+        return 0;
+    for (int k = 0; k < 3; k++) {
+        double t[3][3];
+        memcpy(t, a, sizeof t);
+        for (int r = 0; r < 3; r++)
+            t[r][k] = b[r];
+        eye[k] = (float)((t[0][0] * (t[1][1] * t[2][2] - t[1][2] * t[2][1])
+                          - t[0][1] * (t[1][0] * t[2][2] - t[1][2] * t[2][0])
+                          + t[0][2] * (t[1][0] * t[2][1] - t[1][1] * t[2][0])) / det);
+        fwd[k] = (float)(m[k][3] / len);
+    }
+    return 1;
+}
+
+/** @p out = the inverse of @p m (Gauss-Jordan, partial pivoting). @return 0 when singular */
+static int MotionInvert(const double m[4][4], double out[4][4])
+{
+    double a[4][8];
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 8; j++)
+            a[i][j] = j < 4 ? m[i][j] : (j - 4 == i ? 1.0 : 0.0);
+    for (int c = 0; c < 4; c++) {
+        int p = c;
+        for (int r = c + 1; r < 4; r++)
+            if (fabs(a[r][c]) > fabs(a[p][c]))
+                p = r;
+        if (fabs(a[p][c]) < 1e-30)
+            return 0;
+        for (int j = 0; j < 8; j++) {
+            double t = a[c][j];
+            a[c][j] = a[p][j];
+            a[p][j] = t;
+        }
+        double s = 1.0 / a[c][c];
+        for (int j = 0; j < 8; j++)
+            a[c][j] *= s;
+        for (int r = 0; r < 4; r++) {
+            if (r == c)
+                continue;
+            double k = a[r][c];
+            for (int j = 0; j < 8; j++)
+                a[r][j] -= k * a[c][j];
+        }
+    }
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            out[i][j] = a[i][j + 4];
+    return 1;
+}
+
+/** A mesh record's vertex -> clip matrix in view @p v (drawMesh's: the sky at the view's eye). */
+static void MotionObjClip(const sGfxRecord& rec, const float v[4][4], float o[4][4])
+{
+    if (rec.mAtEye) {
+        GfxAtEyeClip(rec.mWorld, v, o);
+        return;
+    }
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            o[i][j] = rec.mWorld[i][0] * v[0][j] + rec.mWorld[i][1] * v[1][j] + rec.mWorld[i][2] * v[2][j]
+                      + rec.mWorld[i][3] * v[3][j];
+}
+
+/** The pacer's record key (framepace.cpp RecordHash): owner, source, indices, id, kind, pass. */
+static unsigned int MotionHash(const sGfxRecord& r)
+{
+    unsigned int h = 2166136261u;
+    const unsigned int w[6] = {(unsigned int)r.mKind, (unsigned int)(unsigned long)r.mOwner,
+                               (unsigned int)(unsigned long)r.mSource, (unsigned int)(unsigned long)r.mMeshIndices,
+                               r.mId, (unsigned int)r.mCharPass};
+    for (int i = 0; i < 6; i++)
+        h = (h ^ w[i]) * 16777619u;
+    return h ^ (h >> 15);
+}
+
+/**
+ * Round A1 (TAA): this picture against the previous one. The views: a cut (the main view's eye jumped or turned past
+ * the pacer's limits, the views or the picture changed) starts the history again (mTemporal.mReset) and gives no
+ * motion. The mesh records: each matched with the previous picture's of the same key (the k-th to the k-th) gives
+ * its clip matrix then (mDrawPrev; unmatched: its object in the previous view), and a character (skinned on the CPU
+ * in world space) its vertices then (mPrevPos, the stream ModelVs reads; unmatched: as now). Then this picture's
+ * records and views become the previous ones.
+ */
+void cGfxD3D11Backend::buildMotion(const sGfxDrawList& list)
+{
+    int nv = list.mNumViews < kMotionViews ? list.mNumViews : kMotionViews;
+    int count[kMotionViews], main = 0;
+    memset(count, 0, sizeof count);
+    for (int i = 0; i < list.mNumRecords; i++)
+        if (list.mRecords[i].mView >= 0 && list.mRecords[i].mView < nv)
+            count[list.mRecords[i].mView]++;
+    for (int v = 1; v < nv; v++)
+        main = count[v] > count[main] ? v : main;
+    int cut = !mHavePrev || list.mNumViews != mNumPrevViews || main != mPrevMain || list.mWide != mPrevWide
+              || list.mOverlayState != mPrevOverlay || mFrameW != mPrevW || mFrameH != mPrevH || mOut.mW != mPrevOutW;
+    float e0[3], f0[3], e1[3], f1[3];
+    if (!cut && nv > 0 && MotionEye(mPrevViews[main], e0, f0) && MotionEye(list.mViews[main].mClip, e1, f1)) {
+        float dx = e1[0] - e0[0], dy = e1[1] - e0[1], dz = e1[2] - e0[2];
+        cut = dx * dx + dy * dy + dz * dz > 600.0f * 600.0f || f0[0] * f1[0] + f0[1] * f1[1] + f0[2] * f1[2] < 0.9f;
+    }
+    for (int v = 0; v < nv; v++)
+        memcpy(mPrevOf[v], cut ? list.mViews[v].mClip : mPrevViews[v], 64);
+    static int sCutLog;
+    if (cut && mAaDebug && sCutLog++ < 40)
+        HostLog("gfx", "TAA cut at frame %d.%d: have %d views %d/%d main %d/%d wide %d/%d ov %d/%d size %d/%d",
+                list.mFrame, list.mSubFrame, mHavePrev, list.mNumViews, mNumPrevViews, main, mPrevMain, list.mWide,
+                mPrevWide, list.mOverlayState, mPrevOverlay, mFrameW, mPrevW);
+    mTemporal.mReset = cut;
+    // the depth's vectors: the main view's clip now -> clip before
+    memset(mReproj, 0, sizeof mReproj);
+    for (int i = 0; i < 4; i++)
+        mReproj[i][i] = 1.0f;
+    if (nv > 0) {
+        double now[4][4], inv[4][4];
+        for (int i = 0; i < 4; i++)
+            for (int j = 0; j < 4; j++)
+                now[i][j] = list.mViews[main].mClip[i][j];
+        if (MotionInvert(now, inv))
+            for (int i = 0; i < 4; i++)
+                for (int j = 0; j < 4; j++)
+                    mReproj[i][j] = (float)(inv[i][0] * mPrevOf[main][0][j] + inv[i][1] * mPrevOf[main][1][j]
+                                            + inv[i][2] * mPrevOf[main][2][j] + inv[i][3] * mPrevOf[main][3][j]);
+    }
+    // the previous picture's records by key
+    int prev = mRecPrev, cur = prev ^ 1;
+    const sMotionRecord* pr = mRecs[prev];
+    int np = cut ? 0 : mNumRecs[prev];
+    int size = 64;
+    while (size < 2 * np)
+        size *= 2;
+    if (size > mRecHashSize) {
+        int* h = (int*)realloc(mRecHash, sizeof(int) * (size_t)size);
+        if (!h)
+            return;
+        mRecHash = h;
+        mRecHashSize = size;
+    }
+    if (np > mMaxRecUsed) {
+        unsigned char* u = (unsigned char*)realloc(mRecUsed, (size_t)np);
+        if (!u)
+            return;
+        mRecUsed = u;
+        mMaxRecUsed = np;
+    }
+    memset(mRecHash, 0xFF, sizeof(int) * (size_t)size);
+    if (np)
+        memset(mRecUsed, 0, (size_t)np);
+    for (int i = 0; i < np; i++) {
+        unsigned int s = pr[i].mHash & (unsigned int)(size - 1);
+        while (mRecHash[s] >= 0)
+            s = (s + 1) & (unsigned int)(size - 1);
+        mRecHash[s] = i;
+    }
+    if (list.mNumDraws > mMaxDrawPrev) {
+        float(*p)[4][4] = (float(*)[4][4])realloc(mDrawPrev, sizeof(float) * 16 * (size_t)list.mNumDraws);
+        if (!p)
+            return;
+        mDrawPrev = p;
+        mMaxDrawPrev = list.mNumDraws;
+    }
+    if (mNumModelVerts * 3 > mMaxPrevPos) {
+        float* p = (float*)realloc(mPrevPos, sizeof(float) * 3 * (size_t)mNumModelVerts);
+        if (!p)
+            return;
+        mPrevPos = p;
+        mMaxPrevPos = mNumModelVerts * 3;
+    }
+    mNumRecs[cur] = mNumPos[cur] = 0;
+    for (int d = 0; d < list.mNumDraws && mNumModelVerts; d++) {
+        if (mModelFirst[2 * d] < 0)
+            continue;
+        const sGfxRecord& rec = list.mRecords[list.mDraws[d].mRecord];
+        int first = mModelFirst[2 * d], n = rec.mNumMeshVertices;
+        float* stream = mPrevPos + 3 * first;
+        for (int i = 0; i < n; i++)
+            stream[3 * i] = mModelVerts[first + i].mX, stream[3 * i + 1] = mModelVerts[first + i].mY,
+            stream[3 * i + 2] = mModelVerts[first + i].mZ;
+        if (rec.mView < 0 || rec.mView >= list.mNumViews)
+            continue;
+        unsigned int hash = MotionHash(rec);
+        int found = -1;
+        for (unsigned int s = hash & (unsigned int)(size - 1); np && mRecHash[s] >= 0;
+             s = (s + 1) & (unsigned int)(size - 1)) {
+            const sMotionRecord& p = pr[mRecHash[s]];
+            if (!mRecUsed[mRecHash[s]] && p.mHash == hash && p.mKind == rec.mKind && p.mOwner == rec.mOwner
+                && p.mSource == rec.mSource && p.mIndices == rec.mMeshIndices && p.mId == rec.mId
+                && p.mCharPass == rec.mCharPass) {
+                found = mRecHash[s];
+                break;
+            }
+        }
+        float now[4][4];
+        MotionObjClip(rec, list.mViews[rec.mView].mClip, now);
+        if (found >= 0) {
+            mRecUsed[found] = 1;
+            memcpy(mDrawPrev[d], pr[found].mObjClip, 64);
+            if (rec.mCharPass && pr[found].mCount == n)
+                memcpy(stream, mPos[prev] + 3 * pr[found].mFirst, sizeof(float) * 3 * (size_t)n);
+        } else if (rec.mView < nv) {
+            MotionObjClip(rec, mPrevOf[rec.mView], mDrawPrev[d]);
+        } else {
+            memcpy(mDrawPrev[d], now, 64);
+        }
+        if (mNumRecs[cur] >= mMaxRecs[cur]) {
+            int m = mMaxRecs[cur] ? mMaxRecs[cur] * 2 : 1024;
+            sMotionRecord* r = (sMotionRecord*)realloc(mRecs[cur], sizeof(sMotionRecord) * (size_t)m);
+            if (!r)
+                continue;
+            mRecs[cur] = r;
+            mMaxRecs[cur] = m;
+        }
+        sMotionRecord& r = mRecs[cur][mNumRecs[cur]++];
+        r.mHash = hash;
+        r.mKind = rec.mKind, r.mCharPass = rec.mCharPass;
+        r.mOwner = rec.mOwner, r.mSource = rec.mSource, r.mIndices = rec.mMeshIndices, r.mId = rec.mId;
+        memcpy(r.mObjClip, now, 64);
+        r.mFirst = -1, r.mCount = 0;
+        if (!rec.mCharPass)
+            continue;
+        if (mNumPos[cur] + 3 * n > mMaxPos[cur]) {
+            int m = mMaxPos[cur] ? mMaxPos[cur] : 3 * 65536;
+            while (m < mNumPos[cur] + 3 * n)
+                m *= 2;
+            float* p = (float*)realloc(mPos[cur], sizeof(float) * (size_t)m);
+            if (!p)
+                continue;
+            mPos[cur] = p;
+            mMaxPos[cur] = m;
+        }
+        r.mFirst = mNumPos[cur] / 3, r.mCount = n;
+        float* q = mPos[cur] + mNumPos[cur];
+        for (int i = 0; i < n; i++)
+            q[3 * i] = mModelVerts[first + i].mX, q[3 * i + 1] = mModelVerts[first + i].mY,
+            q[3 * i + 2] = mModelVerts[first + i].mZ;
+        mNumPos[cur] += 3 * n;
+    }
+    if (mNumModelVerts) {
+        D3D11_MAPPED_SUBRESOURCE m;
+        if (growBuffer(&mModelPrevBuffer, &mModelPrevCapacity, mNumModelVerts, 12, "the motion stream")
+            && SUCCEEDED(mContext->Map(mModelPrevBuffer, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) {
+            memcpy(m.pData, mPrevPos, sizeof(float) * 3 * (size_t)mNumModelVerts);
+            mContext->Unmap(mModelPrevBuffer, 0);
+        }
+        mBound = kBoundNone;                            // growBuffer may have made the buffer anew
+    }
+    mRecPrev = cur;
+    for (int v = 0; v < nv; v++)
+        memcpy(mPrevViews[v], list.mViews[v].mClip, 64);
+    mNumPrevViews = list.mNumViews;
+    mPrevMain = main, mPrevWide = list.mWide, mPrevOverlay = list.mOverlayState;
+    mPrevW = mFrameW, mPrevH = mFrameH, mPrevOutW = mOut.mW;
+    mHavePrev = 1;
+}
+
+/**
+ * The resolve (round A1): the 3D at the render resolution (the frame) becomes the output target's picture: FXAA
+ * (into the output, or at a smaller render size into the frame copy and then up), the depth copied up (the draws
+ * after it test and write depth), then the output set is swapped in. The passes and draws after it, the final pass
+ * and the dumps use the frame's members as before, now the output's.
+ */
+void cGfxD3D11Backend::resolvePost(const sGfxDrawList& list)
+{
+    (void)list;
+    ID3D11ShaderResourceView* none[9] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(0, 9, none);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (FAILED(mContext->Map(mTaaConstants, 0, D3D11_MAP_WRITE_DISCARD, 0, &m)))
+        return;
+    float* k = (float*)m.pData;
+    memset(k, 0, 16 * 10);
+    k[20] = 1.0f / mFrameW, k[21] = 1.0f / mFrameH, k[22] = (float)mFrameW, k[23] = (float)mFrameH;   // gTaaB
+    k[32] = 1.0f / mOut.mW, k[33] = 1.0f / mOut.mH, k[34] = (float)mOut.mW, k[35] = (float)mOut.mH;   // gTaaE
+    if (mAa == kAaTaa) {                                // round A1: TAA's
+        memcpy(k, mReproj, 64);                         // gReproj
+        k[16] = mScene.mHalfW * mScene.mNx, k[17] = mScene.mHalfH * mScene.mNy;          // gTaaA
+        k[18] = mScene.mX + mScene.mJx, k[19] = mScene.mY + mScene.mJy;
+        k[24] = (float)(mTemporal.mReset || !mHistValid), k[25] = mScene.mJx, k[26] = mScene.mJy;    // gTaaC
+        k[27] = mOut.mW / (float)mFrameW;
+        k[28] = (float)mAaDebug, k[29] = mTaaWeight, k[31] = 0.8f;   // gTaaD: the reactive mask's pull
+    }
+    mContext->Unmap(mTaaConstants, 0);
+    ID3D11SamplerState* sampler = mSamplers[7];         // clamp, bilinear
+    mContext->PSSetSamplers(0, 1, &sampler);
+    int same = mFrameW == mOut.mW && mFrameH == mOut.mH;
+    mContext->PSSetShaderResources(0, 1, &mFrameTexture);
+    if (mAa == kAaTaa) {
+        resolveTaa();
+        same = 1;                                       // the output is written
+    } else {
+        postDraw(mFxaaPs, same ? mOut.mFrameView : mFrameCopyView, 0, mFrameW, mFrameH);
+    }
+    if (!same) {
+        mContext->OMSetRenderTargets(0, 0, 0);
+        mContext->PSSetShaderResources(0, 1, &mFrameCopyTexture);
+        postDraw(mCopyUpPs, mOut.mFrameView, 0, mOut.mW, mOut.mH);
+    }
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(0, 1, none);
+    mContext->ClearDepthStencilView(mOut.mDepthView, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0.0f, 0);
+    mContext->PSSetShaderResources(2, 1, &mDepthTexture);
+    postDraw(mDepthUpPs, 0, mOut.mDepthView, mOut.mW, mOut.mH);
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(2, 1, none);
+    swapFrame();
+    mScene = mSceneOut;
+}
+
+/** The TAA history pair at @p width x @p height (RGBA16F; 0 x 0: released). @return 1, or 0 */
+int cGfxD3D11Backend::historyTargets(int width, int height)
+{
+    if (mHist[0] && mHistW == width && mHistH == height)
+        return 1;
+    for (int k = 0; k < 2; k++) {
+        Release(mHistSrv[k]);
+        Release(mHistView[k]);
+        Release(mHist[k]);
+    }
+    mHistW = mHistH = mHistValid = 0;
+    if (width <= 0)
+        return 1;
+    D3D11_TEXTURE2D_DESC td;
+    memset(&td, 0, sizeof td);
+    td.Width = (UINT)width;
+    td.Height = (UINT)height;
+    td.MipLevels = td.ArraySize = 1;
+    td.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    td.SampleDesc.Count = 1;
+    td.Usage = D3D11_USAGE_DEFAULT;
+    td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+    HRESULT hr = S_OK;
+    for (int k = 0; k < 2 && SUCCEEDED(hr); k++) {
+        hr = mDevice->CreateTexture2D(&td, 0, &mHist[k]);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateRenderTargetView(mHist[k], 0, &mHistView[k]);
+        if (SUCCEEDED(hr))
+            hr = mDevice->CreateShaderResourceView(mHist[k], 0, &mHistSrv[k]);
+    }
+    if (FAILED(hr)) {
+        historyTargets(0, 0);
+        return fail("the TAA history", hr);
+    }
+    mHistW = width, mHistH = height;
+    return 1;
+}
+
+/**
+ * Round A1: TAA at the resolve (resolvePost binds cTaa and the frame at t0): the final motion vectors (MotionPs), the
+ * temporal inputs, then the output picture: the debug view (SSX3_AA_DEBUG), else TaaPs (the output, and the next
+ * history from the previous one).
+ */
+void cGfxD3D11Backend::resolveTaa()
+{
+    mContext->PSSetShaderResources(2, 1, &mDepthTexture);
+    mContext->PSSetShaderResources(6, 1, &mMotionSrv[0]);
+    postDraw(mMotionPs, mMotionView[1], 0, mFrameW, mFrameH);
+    mContext->OMSetRenderTargets(0, 0, 0);
+    sTemporalInputs& t = mTemporal;
+    t.mColour = mFrameTexture, t.mDepth = mDepthTexture, t.mMotion = mMotionSrv[1], t.mReactive = mMotionSrv[2];
+    t.mRenderW = mFrameW, t.mRenderH = mFrameH, t.mOutW = mOut.mW, t.mOutH = mOut.mH;
+    t.mJitterX = mScene.mJx, t.mJitterY = mScene.mJy;
+    t.mMotionScaleX = (float)mFrameW, t.mMotionScaleY = (float)mFrameH;
+    ID3D11ShaderResourceView* in[4] = {mMotionSrv[0], mMotionSrv[1], mMotionSrv[2], mHistSrv[mHistCur]};
+    mContext->PSSetShaderResources(6, 4, in);
+    if (mAaDebug) {
+        postDraw(mDebugPs, mOut.mFrameView, 0, mOut.mW, mOut.mH);
+    } else {                                            // the output and the next history in one pass
+        postDraw(mTaaPs, mOut.mFrameView, 0, mOut.mW, mOut.mH, mHistView[mHistCur ^ 1]);
+        mHistCur ^= 1;
+        mHistValid = 1;
+    }
+    ID3D11ShaderResourceView* none4[4] = {0, 0, 0, 0};
+    mContext->OMSetRenderTargets(0, 0, 0);
+    mContext->PSSetShaderResources(6, 4, none4);
+    mMrt = 0;
 }
 
 cGfxBackend* GfxCreateD3D11Backend()
