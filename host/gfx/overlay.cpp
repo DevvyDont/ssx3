@@ -19,8 +19,13 @@
  *   flight. Its start and end get their own edges (its box moved back to the start, and on to the end, of its way)
  *   and the back end moves it between the two by the flight's progress: it leaves the centred score and lands on
  *   the anchored total, at the game's timing, at any aspect.
+ * - Round U1: the race HUD's draws carry the layout entry (tHUDDef) they are placed from (hudmotion.cpp). An
+ *   element's draws are one group, never merged with others, and its edge comes from the entry's x (ElementEdge),
+ *   not from its box: the same every frame, however the element grows (a combo count of 10 and more), moves or
+ *   passes another (the song widget sliding off over the trick name and the Uber hint).
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #include "pcgraphicsman.h"
@@ -97,6 +102,30 @@ unsigned char EdgeOf(float x0, float x1)
     if (x1 > w * 2.0f / 3.0f && right < left * 0.5f)
         return kGfxOverlayRight;
     return kGfxOverlayCentre;
+}
+
+/**
+ * Round U1: the edge of a HUD element whose layout entry is at x @p x (sGfxUiElement::mX) and whose group box is
+ * @p r: the third of the layout the entry is in (left, centre, right). An entry of the 2P split screen's table drawn
+ * in the other half of the screen is player 2's, mirrored (x -> 640 - x), so its edge is mirrored too.
+ */
+unsigned char ElementEdge(const sGfxUiElement& e, const sItem& r)
+{
+    const float w = (float)kGfxScreenWidth;
+    float x = e.mX;
+    if (e.mSplit && x != w * 0.5f && (x < w * 0.5f) != ((r.mX0 + r.mX1) * 0.5f < w * 0.5f))
+        x = w - x;
+    if (x < w / 3.0f)
+        return kGfxOverlayLeft;
+    if (x > w * 2.0f / 3.0f)
+        return kGfxOverlayRight;
+    return kGfxOverlayCentre;
+}
+
+/** 1 when tag @p t's draws are one group whatever their geometry: a widget's, a flyout's, or a HUD element's. */
+int WholeGroup(const sGfxUiTag* t)
+{
+    return t && (t->mThing || t->mElement.mDef);
 }
 
 /**
@@ -204,14 +233,18 @@ void cPCGraphicsMan::classifyOverlay()
         it.mDraw = i, it.mParent = n, it.mFill = fill;
         n++;
     }
-    // Group: one widget's draws; else consecutive touching draws of one texture (glyphs), then overlapping boxes.
+    // Group: one widget's (or HUD element's) draws; else consecutive touching draws of one texture (glyphs), then
+    // overlapping boxes. A 2P split screen element's draws join on their half of the screen (one per player).
     for (int a = 1; a < n; a++) {
         const sGfxDraw& da = mList.mDraws[sItems[a].mDraw];
         const sGfxDraw& dp = mList.mDraws[sItems[a - 1].mDraw];
         const sGfxUiTag* ta = GfxUiTag(da.mUiTag);
-        if (ta && ta->mThing) {
+        if (WholeGroup(ta)) {
+            int split = !ta->mThing && ta->mElement.mSplit;
+            int right = sItems[a].mDx0 + sItems[a].mDx1 > w;
             for (int b = a - 1; b >= 0; b--)
-                if (mList.mDraws[sItems[b].mDraw].mUiTag == da.mUiTag) {
+                if (mList.mDraws[sItems[b].mDraw].mUiTag == da.mUiTag
+                    && (!split || (sItems[b].mDx0 + sItems[b].mDx1 > w) == right)) {
                     Join(a, b);
                     break;
                 }
@@ -229,13 +262,13 @@ void cPCGraphicsMan::classifyOverlay()
         changed = 0;
         for (int a = 0; a < n; a++) {
             const sGfxUiTag* ta = GfxUiTag(mList.mDraws[sItems[a].mDraw].mUiTag);
-            if (Root(a) != a || (ta && ta->mThing))
+            if (Root(a) != a || WholeGroup(ta))
                 continue;
             for (int b = a + 1; b < n; b++) {
                 if (Root(b) != b)
                     continue;
                 const sGfxUiTag* tb = GfxUiTag(mList.mDraws[sItems[b].mDraw].mUiTag);
-                if ((tb && tb->mThing) || (ta ? ta->mState : 0) != (tb ? tb->mState : 0))
+                if (WholeGroup(tb) || (ta ? ta->mState : 0) != (tb ? tb->mState : 0))
                     continue;
                 if (MostlyOverlap(sItems[a], sItems[b])) {
                     Join(a, b);
@@ -257,6 +290,8 @@ void cPCGraphicsMan::classifyOverlay()
             mix = m.mBlend < 0.0f ? 0.0f : (m.mBlend > 1.0f ? 1.0f : m.mBlend);
             c = EdgeOf(r.mX0 - mix * m.mDx, r.mX1 - mix * m.mDx);
             to = EdgeOf(r.mX0 + (1.0f - mix) * m.mDx, r.mX1 + (1.0f - mix) * m.mDx);
+        } else if (AnchorsGroups(t) && t->mElement.mDef) {    // a HUD element: its layout entry's edge
+            c = ElementEdge(t->mElement, r);
         } else if (AnchorsGroups(t)) {
             c = EdgeOf(r.mX0, r.mX1);
             if (t->mThing) {                    // a HUD widget keeps its edge while it stays up
@@ -456,10 +491,15 @@ void cPCGraphicsMan::logOverlay(int numItems)
         const sItem& r = sItems[a];
         const sGfxDraw& d = mList.mDraws[r.mDraw];
         const sGfxUiTag* t = GfxUiTag(d.mUiTag);
-        HostLog("ui", "  group %s state %08x%s thing %08x box %.0f,%.0f-%.0f,%.0f draws %d (%d wide) tex %d%s%s",
+        char elem[32] = "";
+        if (t && t->mElement.mDef && !t->mMotion.mMotion)
+            snprintf(elem, sizeof elem, " elem %s%02x x %.0f", t->mElement.mSplit ? "2p:" : "", t->mElement.mIndex,
+                     t->mElement.mX);
+        HostLog("ui", "  group %s state %08x%s thing %08x box %.0f,%.0f-%.0f,%.0f draws %d (%d wide) tex %d%s%s%s",
                 ClassName(d.mOverlay), t ? t->mStateHash : 0u, t && t->mExplicit ? "e" : " ",
                 t ? t->mThingHash : 0u, r.mX0, r.mY0, r.mX1, r.mY1, count, wide, d.mState.mTexture,
-                t && t->mMotion.mMotion ? " flyout to " : "", t && t->mMotion.mMotion ? ClassName(d.mOverlayTo) : "");
+                t && t->mMotion.mMotion ? " flyout to " : "", t && t->mMotion.mMotion ? ClassName(d.mOverlayTo) : "",
+                elem);
         if (t && t->mMotion.mMotion)
             HostLog("ui", "    flight %.3f of (%.0f, %.0f), mix %.3f", t->mMotion.mBlend, t->mMotion.mDx,
                     t->mMotion.mDy, d.mOverlayMix);

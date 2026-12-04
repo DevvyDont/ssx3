@@ -12,6 +12,10 @@
  *
  * cPCGraphicsMan::classifyOverlay groups the frame's 2D draws by these tags (overlay.cpp's rules) so a widget's
  * parts (a panel and its text) move as one.
+ *
+ * Round U1: the race HUD (cOVStateHUD1P) draws itself, with no widgets: its draws also note the HUD element (its
+ * layout entry, tHUDDef) whose position the HUD read last (hudmotion.cpp), so each element is one group with a fixed
+ * edge.
  */
 
 // The game's declarations, seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
@@ -50,7 +54,21 @@ static void SetNow(const void* state, unsigned int stateHash, int isExplicit, co
     sNow.mThing = thing;
     sNow.mThingHash = hash;
     sNow.mMotion.mMotion = 0;
+    sNow.mElement.mDef = 0;
     sNowIndex = -1;
+}
+
+void GfxUiHudElementSet(const sGfxUiElement& e)
+{
+    if (sNow.mElement.mDef == e.mDef)
+        return;
+    sNow.mElement = e;
+    sNowIndex = -1;
+}
+
+sGfxUiElement GfxUiHudElementGet()
+{
+    return sNow.mElement;
 }
 
 int GfxUiMotionBegin(int key, float blend, float dx, float dy)
@@ -85,7 +103,8 @@ int GfxUiCurrentTag()
         return sNowIndex;
     for (int i = sNumTags - 1; i >= 0; i--) {
         const sGfxUiTag& t = sTags[i];
-        if (t.mState == sNow.mState && t.mThing == sNow.mThing && t.mExplicit == sNow.mExplicit)
+        if (t.mState == sNow.mState && t.mThing == sNow.mThing && t.mExplicit == sNow.mExplicit
+            && t.mElement.mDef == sNow.mElement.mDef)
             return sNowIndex = i;
     }
     if (sNumTags == kMaxUiTags)

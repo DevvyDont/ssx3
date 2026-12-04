@@ -367,6 +367,17 @@ struct sGfxUiMotion {
     float mBlend, mDx, mDy;
 };
 /**
+ * Round U1: the race HUD element a draw is placed from: the cOVStateHUD1P layout entry (tHUDDef) whose position the
+ * HUD read last (hudmotion.cpp's tHUDDef::getPos). Its x in the 640 x 448 layout decides the element's edge, the
+ * same every frame whatever the element's box does (overlay.cpp).
+ */
+struct sGfxUiElement {
+    const void* mDef;           ///< the tHUDDef (0: none)
+    float mX;                   ///< its x in the layout (tHUDDef::px)
+    int mIndex;                 ///< its index in its table (-1: not in the 1P or 2P table)
+    int mSplit;                 ///< 1: an entry of the 2P split screen's table (player 2 draws it mirrored)
+};
+/**
  * Round S10: where in the game's UI traversal a 2D draw was made (uigroups.cpp): the cUIState drawing (0: none) and
  * the top-level cUIThing (a child of a screen's root group; 0: the state's own drawing, as the race HUD's).
  */
@@ -377,7 +388,12 @@ struct sGfxUiTag {
     const void* mThing;
     unsigned int mThingHash;    ///< cUIThing::mHashName
     sGfxUiMotion mMotion;       ///< round Q1: a flyout's flight (mMotion.mMotion 0: none)
+    sGfxUiElement mElement;     ///< round U1: the race HUD element (mElement.mDef 0: none)
 };
+/** Round U1: the draws from now on are placed from HUD element @p e (until the next, or the next UI position). */
+void GfxUiHudElementSet(const sGfxUiElement& e);
+/** Round U1: the HUD element the draws are placed from now (mDef 0: none). */
+sGfxUiElement GfxUiHudElementGet();
 /**
  * Round Q1: the draws from now until GfxUiMotionEnd belong to a flyout (hudmotion.cpp) at progress @p blend, its way
  * from start to end (@p dx, @p dy). @p key: a flight of this frame to join (GfxUiMotionBegin's earlier return), or -1

@@ -621,6 +621,13 @@ void cNullGraphicsMan::GetViewportPerspective(float& fov, float& minz, float& ma
 }
 
 /** PushView copies the current view one level up (cPS2GraphicsMan_PushView). */
+/**
+ * Round U1: the race HUD element (uigroups.cpp) the draws were placed from at each pushed view. A pushed view is its
+ * own drawing (the HUD's rider tracker, cHUDRadar::renderTracker, inside the HUD's onRender2D): the element the HUD
+ * read last does not carry into it, and comes back with PopView.
+ */
+static sGfxUiElement sViewElements[cNullGraphicsMan::kViewStackDepth];
+
 void cNullGraphicsMan::PushView()
 {
     GFX_SLOT("PushView", "depth %d", mViewDepth);
@@ -628,6 +635,9 @@ void cNullGraphicsMan::PushView()
         HostFatal("gfx", "PushView: stack full (%d)", kViewStackDepth);
     mViewStack[mViewDepth + 1] = mViewStack[mViewDepth];
     mViewDepth++;
+    sGfxUiElement none = {0, 0.0f, -1, 0};
+    sViewElements[mViewDepth] = GfxUiHudElementGet();
+    GfxUiHudElementSet(none);
 }
 
 void cNullGraphicsMan::PopView()
@@ -635,6 +645,7 @@ void cNullGraphicsMan::PopView()
     GFX_SLOT("PopView", "depth %d", mViewDepth);
     if (mViewDepth <= 0)
         HostFatal("gfx", "PopView: stack empty");
+    GfxUiHudElementSet(sViewElements[mViewDepth]);
     mViewDepth--;
     invalidateMatrices();
 }

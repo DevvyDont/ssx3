@@ -11,6 +11,11 @@
  * the start element to the end one. The stars join the text's flight when they are centred on it (the HUD passes
  * the text's box centre). cPCGraphicsMan::classifyOverlay gives the flyout its start's and end's edges, and the back
  * end moves it between them by the progress, so it leaves the score where the score is and lands on the total.
+ *
+ * Round U1: the HUD's other draws are placed from its layout entries (tHUDDef: the 1P and 2P tables), each read
+ * through tHUDDef::getPos before the element is drawn. The host replaces getPos too (a copy of the game's) to note
+ * the entry the draws that follow are placed from (uigroups.cpp GfxUiHudElementSet): each HUD element is one group
+ * with the edge its layout position gives (overlay.cpp), however its box grows, moves or overlaps others.
  */
 
 // The game's declarations, seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
@@ -38,6 +43,8 @@ extern "C" void tHUDDef_getSize(void*, void*, int);
 void tHUDDef_getScale(void*, void*) __asm__("tHUDDef_getScale__FPvT0");
 extern "C" void cOVStateHUD1P_calcElemPos(void*, void*, void*, void*, void*, int, int, int);
 extern "C" void cOVStateHUD1P_renderBitmap(void*, int, void*, void*, void*, void*);
+extern const tHUDDef D_004768B0[];  // the 1P HUD's layout (onRender2D's pHUDDef with one view)
+extern const tHUDDef D_004773F0[];  // the 2P split screen's (player 2's elements mirrored: x -> 640 - x)
 
 namespace {
 
@@ -56,6 +63,10 @@ tARGB Argb(float a, float r, float g, float b)
     return c;
 }
 
+enum {
+    kHudDefs = 80               ///< entries in each layout table (0xB40 bytes apart)
+};
+
 /** |@p a - @p b| below a hundredth of a pixel. */
 int Near(float a, float b)
 {
@@ -63,6 +74,25 @@ int Near(float a, float b)
 }
 
 } // namespace
+
+/**
+ * Replaces the game's tHUDDef::getPos (fe/ovstatehud, 100% matched there): writes the element's layout position
+ * (px, py as floats) into @p outPos, and notes the element as the one the HUD's next draws are placed from.
+ */
+void tHUDDef::getPos(void* outPos)
+{
+    short* in = (short*)this;
+    float* out = (float*)outPos;
+    out[0] = in[0];
+    out[1] = in[1];
+    sGfxUiElement e;                    // host
+    e.mDef = this, e.mX = in[0], e.mIndex = -1, e.mSplit = 0;
+    if (this >= D_004768B0 && this < D_004768B0 + kHudDefs)
+        e.mIndex = (int)(this - D_004768B0);
+    else if (this >= D_004773F0 && this < D_004773F0 + kHudDefs)
+        e.mIndex = (int)(this - D_004773F0), e.mSplit = 1;
+    GfxUiHudElementSet(e);
+}
 
 /**
  * Replaces the game's cOVStateHUD1P::renderText1 (fe/ovstatehud, 100% matched there): the same drawing (text blended
@@ -79,6 +109,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     float esc1[2];
     float pos2[4];
     float esc2[2];
+    sGfxUiElement caller = GfxUiHudElementGet();    // host: the element reads below are the flight's, not the caller's
     float out1[2];
     float out2[2];
     float size1[2];
@@ -165,6 +196,7 @@ void cOVStateHUD1P::renderText1(float blend, cFont* font, tHUDDef* defs, int idx
     sLast.mCx = resPos[0] + w * 0.5f, sLast.mCy = resPos[1] + h * 0.5f;
     cFont_text(font, resPos[0], resPos[1], str);
     GfxUiMotionEnd();
+    GfxUiHudElementSet(caller);
     font->Scale.x = font->BaseScale.x * scale[0];
     font->Scale.y = font->BaseScale.y * scale[1];
 }
