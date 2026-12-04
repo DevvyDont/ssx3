@@ -57,6 +57,7 @@ static const sSettingDef kDefs[] = {
                                               "first use"},
     {"game", "movies", "1", "1: play the movies (the EA and THX logos, the intro, the Previews and reward videos); "
                             "0: skip them"},
+    {"game", "intro_movies", "1", "1: play the boot movies (the EA and THX logos, the intro); 0: skip just those"},
     {"game", "console", "1", "1: the grave key (left of 1) opens the developer console (CONSOLE.md); 0: off"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
                              "whatever its own key says (tests: the classic gate); 0: each as set"},

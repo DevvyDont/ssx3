@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>      // strcasecmp
 #include <time.h>
 // no <stdlib.h>: glibc's sys/types.h `ulong` clashes with include/common.h's (gfx/gfxslots.h); the allocator through
 // the compiler's builtins
@@ -58,6 +59,30 @@ static int MoviesEnabled()
     if (sEnabled < 0)
         sEnabled = PlatSettingInt("movies", 1) != 0;
     return sEnabled;
+}
+
+/**
+ * Whether the movie @p name may play: all movies off (`movies` = 0), or one of the boot sequence's three (the EA and
+ * THX logos, the intro) with `intro_movies` = 0 (SSX3_INTRO_MOVIES), finishes at once.
+ */
+static int MoviePlays(const char* name)
+{
+    static int sIntro = -1;
+    if (!MoviesEnabled())
+        return 0;
+    if (sIntro < 0)
+        sIntro = PlatSettingInt("intro_movies", 1) != 0;
+    if (sIntro)
+        return 1;
+    static const char* const kBoot[] = {"eabig.mpc", "thx.mpc", "intro_dj.mpc"};
+    const char* base = name;
+    for (const char* c = name; *c; c++)
+        if (*c == '\\' || *c == '/')
+            base = c + 1;
+    for (const char* boot : kBoot)
+        if (!strcasecmp(base, boot))
+            return 0;
+    return 1;
 }
 
 /** The movie player a decoder belongs to (RCMP_AV_PLAYER_GetFirstFrame points the CODEC_IDATA's streamer at it). */
@@ -262,8 +287,9 @@ RCMP::DETECTED_USABILITY_ENUM HostMpegCodec::Init(RCMP_DECODER* decoder, RCMP_CH
     unsigned int size = firstChunk && firstChunk->m_DataToDecodeSize > 8 ? firstChunk->m_DataToDecodeSize - 8 : 0;
     // the stream starts with a sequence header: 00 00 01 B3, 12-bit width and height, then the frame-rate code
     int sequence = d && size >= 12 && d[0] == 0 && d[1] == 0 && d[2] == 1 && d[3] == 0xB3;
-    if (!MoviesEnabled() || !sequence) {
-        HostLog("movie", "%s: skipped (%s)", mName, !MoviesEnabled() ? "movies off" : "no MPEG sequence header");
+    if (!MoviePlays(mName) || !sequence) {
+        HostLog("movie", "%s: skipped (%s)", mName, !MoviesEnabled() ? "movies off"
+                : !MoviePlays(mName) ? "intro movies off" : "no MPEG sequence header");
         MutePlayer(decoder);
         return RCMP::USEABLE;                           // a codec without frames: the decoder keeps it
     }
