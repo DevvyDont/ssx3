@@ -5,6 +5,12 @@
 // the exception, the registers and an EBP-chain backtrace of the return addresses inside the image to stderr, then
 // the trap counts, and the process ends with the exception's code. Symbolize the addresses with
 // `llvm-symbolizer --obj=ssx3_host.exe` (DWARF in the image). No error dialogs: the run is headless.
+// Round C2: the report names the build (the fork commit, hostlog.h HostBuildRev) and the executable's path, and a
+// minidump (dbghelp's MiniDumpWriteDump: every thread's stack and registers, the memory their stacks point at, the
+// modules) and a copy of the report go next to the executable, named after it: <exe name>.crash-<date>-<time>.dmp and
+// .txt (SSX3_CRASH_DIR: another folder). play.sh names each build's .exe by its commit and keeps the ones with a crash
+// beside them, so a report and its dump always have their executable: `llvm-symbolizer --obj=<that exe> ADDR`, or
+// `lldb <that exe> --core <dump>` (llvm-mingw's lldb: the stacks with source lines and locals).
 //
 // Also: 1 ms timer resolution for the EE kernel's sleeps (the default 15.6 ms tick would stretch the vblank waits),
 // and a sampling profiler for stalls (the Linux scratch prof.so's twin): SSX3_PROF=START,SECONDS samples every thread
@@ -17,6 +23,7 @@
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/); on Linux it is empty.
 #ifdef _WIN32
 
+#include "hostlog.h"
 #include "hwmap.h"
 
 #include <stdio.h>
@@ -25,13 +32,24 @@
 #include <windows.h>
 #include <timeapi.h>
 #include <tlhelp32.h>
+#include <dbghelp.h>
 
 static unsigned int gImageLo, gImageHi;     // the image's .text
+
+typedef BOOL(WINAPI* tMiniDumpWriteDump)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE, PMINIDUMP_EXCEPTION_INFORMATION,
+                                         PMINIDUMP_USER_STREAM_INFORMATION, PMINIDUMP_CALLBACK_INFORMATION);
+static tMiniDumpWriteDump gWriteDump;       // dbghelp.dll's, loaded at start-up (not in the crash handler)
+static char gExePath[MAX_PATH];             // this executable
+static char gDumpBase[MAX_PATH];            // the dump's path without the "-<date>-<time>.dmp" suffix
+static char gCrashBase[MAX_PATH + 32];      // this crash's: gDumpBase-<date>-<time> (OnCrash)
+static HANDLE gReport = INVALID_HANDLE_VALUE;   // the report's copy (OnCrash)
 
 static void Say(const char* s)
 {
     DWORD n;
     WriteFile(GetStdHandle(STD_ERROR_HANDLE), s, (DWORD)strlen(s), &n, NULL);
+    if (gReport != INVALID_HANDLE_VALUE)
+        WriteFile(gReport, s, (DWORD)strlen(s), &n, NULL);
 }
 
 static int InImage(unsigned int a)
@@ -46,6 +64,81 @@ static int Readable(unsigned int a)
            !(mi.Protect & (PAGE_NOACCESS | PAGE_GUARD));
 }
 
+/** Names this crash's files (gCrashBase: gDumpBase + the local time) and opens the report's copy (gReport). */
+static void OpenReport(void)
+{
+    SYSTEMTIME st;
+    char path[MAX_PATH + 40];
+
+    if (!gDumpBase[0])
+        return;
+    GetLocalTime(&st);
+    snprintf(gCrashBase, sizeof gCrashBase, "%s-%04u%02u%02u-%02u%02u%02u", gDumpBase, st.wYear, st.wMonth, st.wDay,
+             st.wHour, st.wMinute, st.wSecond);
+    snprintf(path, sizeof path, "%s.txt", gCrashBase);
+    gReport = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+}
+
+/** Writes the crash's minidump (gCrashBase.dmp) and names it in the report. */
+static void WriteDump(EXCEPTION_POINTERS* ep)
+{
+    MINIDUMP_EXCEPTION_INFORMATION mei;
+    char path[MAX_PATH + 40];
+    HANDLE f;
+    BOOL ok;
+
+    if (!gWriteDump || !gCrashBase[0]) {
+        Say(gWriteDump ? "[crash] no minidump: no folder for it\n"
+                       : "[crash] no minidump: dbghelp.dll's MiniDumpWriteDump is not available\n");
+        return;
+    }
+    snprintf(path, sizeof path, "%s.dmp", gCrashBase);
+    f = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) {
+        snprintf(path, sizeof path, "[crash] no minidump: cannot create the file (error %lu)\n",
+                 (unsigned long)GetLastError());
+        Say(path);
+        return;
+    }
+    mei.ThreadId = GetCurrentThreadId();
+    mei.ExceptionPointers = ep;
+    mei.ClientPointers = FALSE;
+    // the stacks and what they point at; not the image's data (the game's data from the disc) or the whole arena
+    ok = gWriteDump(GetCurrentProcess(), GetCurrentProcessId(), f, (MINIDUMP_TYPE)(MiniDumpNormal |
+                    MiniDumpWithIndirectlyReferencedMemory | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules),
+                    &mei, NULL, NULL);
+    CloseHandle(f);
+    Say(ok ? "[crash] minidump: " : "[crash] minidump failed: ");
+    Say(path);
+    Say("\n");
+}
+
+/** At start-up: dbghelp's MiniDumpWriteDump, and the dump's folder and name (WriteDump). */
+static void DumpSetup(void)
+{
+    const char* dir = getenv("SSX3_CRASH_DIR");
+    const char* name;
+    char* dot;
+    HMODULE dbghelp = LoadLibraryA("dbghelp.dll");
+
+    if (dbghelp)
+        gWriteDump = (tMiniDumpWriteDump)(void*)GetProcAddress(dbghelp, "MiniDumpWriteDump");
+    if (!GetModuleFileNameA(NULL, gExePath, sizeof gExePath) || GetLastError() == ERROR_INSUFFICIENT_BUFFER) {
+        gExePath[0] = 0;
+        return;
+    }
+    name = strrchr(gExePath, '\\');
+    name = name ? name + 1 : gExePath;
+    if (dir && *dir)
+        snprintf(gDumpBase, sizeof gDumpBase, "%s\\%s", dir, name);
+    else
+        snprintf(gDumpBase, sizeof gDumpBase, "%s", gExePath);
+    dot = strrchr(gDumpBase, '.');
+    if (dot && !strchr(dot, '\\'))
+        *dot = 0;                   // "ssx3_host-<commit>-<sum>" + ".crash-<date>-<time>.dmp"
+    strncat(gDumpBase, ".crash", sizeof gDumpBase - strlen(gDumpBase) - 1);
+}
+
 static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
 {
     EXCEPTION_RECORD* er = ep->ExceptionRecord;
@@ -53,6 +146,8 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
     char line[160];
     unsigned int fp = (unsigned int)cx->Ebp, sp = (unsigned int)cx->Esp;
     int n;
+
+    OpenReport();
 
     snprintf(line, sizeof line, "[crash] exception 0x%08lX at 0x%08lX", (unsigned long)er->ExceptionCode,
              (unsigned long)cx->Eip);
@@ -87,8 +182,16 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
             Say(line);
         }
     }
+    snprintf(line, sizeof line, "\n[crash] build: fork %s, ", HostBuildRev());
+    Say(line);
+    Say(gExePath);
     Say("\n");
     HwDumpCounts();
+    WriteDump(ep);
+    if (gReport != INVALID_HANDLE_VALUE) {
+        CloseHandle(gReport);
+        gReport = INVALID_HANDLE_VALUE;
+    }
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
@@ -280,6 +383,7 @@ __attribute__((constructor(101))) static void WinSetup(void)
     gImageHi = gImageLo + nt->OptionalHeader.SizeOfCode;
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    DumpSetup();
     SetUnhandledExceptionFilter(OnCrash);
     timeBeginPeriod(1);
     {

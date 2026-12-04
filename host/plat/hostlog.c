@@ -1,9 +1,19 @@
-// Host platform layer: the boot log (hostlog.h) and the hit-array guard's report. Never compiled by the PS2 build.
+// Host platform layer: the boot log (hostlog.h), the build's name and the hit-array guard's report. Never compiled
+// by the PS2 build.
 #include "hostlog.h"
 
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#ifndef SSX3_BUILD_REV
+#define SSX3_BUILD_REV "unknown"    // compiled outside tools/port/host_build.py
+#endif
+
+const char* HostBuildRev(void)
+{
+    return SSX3_BUILD_REV;
+}
 
 void HostLog(const char* module, const char* fmt, ...)
 {
@@ -19,6 +29,12 @@ void HostLog(const char* module, const char* fmt, ...)
     vfprintf(stderr, fmt, ap);
     va_end(ap);
     fputc('\n', stderr);
+}
+
+/** The first line of every log: which build this is, for symbolizing a crash report with that build's executable. */
+__attribute__((constructor)) static void HostLogBuild(void)
+{
+    HostLog("build", "fork %s", SSX3_BUILD_REV);
 }
 
 void HostFatal(const char* module, const char* fmt, ...)
