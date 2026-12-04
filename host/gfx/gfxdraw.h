@@ -101,6 +101,9 @@ struct sGfxDraw {
     unsigned char mOverlayTo;   ///< round Q1: a HUD flyout's eGfxOverlay at the end of its flight (mOverlay: at its
     float mOverlayMix;          ///< start); its place between them, 0 .. 1 (the flight's progress; 0: mOverlay only).
                                 ///< Round S11, kGfxOverlaySpread: the draw's centre x / 640 in the layout
+    unsigned int mUiPart;       ///< round S12: the innermost marked widget drawing it (GfxUiMarkParts), 0: none
+    float mWarpX[2];            ///< round S12, kGfxOverlayWarp: two x of the layout (mWarpX[0] < mWarpX[1]) ...
+    unsigned char mWarpEdge[2]; ///< ... and the eGfxWarpEdge each is drawn at; x maps linearly between them
     /**
      * Round FX1 (framepace.cpp; set only with GfxPaceKeep): -1, or the sGfxDrawList::mProjs entry the immediate
      * triangles were projected with (their clip vertices are (world, 1) x that matrix x GfxScreenToClip), so a
@@ -122,7 +125,19 @@ enum eGfxOverlay {
     kGfxOverlayExtendRight = 8, ///< ... the right one (x 0 .. 640 of the draw spans the bar)
     kGfxOverlayStretch = 9,     ///< round S11 (ui_stretch, stretchspots.cpp): a spot's part across the picture
     kGfxOverlayCover = 10,      ///< ... scaled to the picture's width (uniform), its bottom at the picture's bottom
-    kGfxOverlaySpread = 11      ///< ... a sprite at its own size, its centre's x spread across the picture
+    kGfxOverlaySpread = 11,     ///< ... a sprite at its own size, its centre's x spread across the picture
+    kGfxOverlayWarp = 12        ///< round S12: x mapped by two knots of the layout, each at an edge (mWarpX, mWarpEdge)
+};
+/**
+ * Round S12, kGfxOverlayWarp: where a knot of the layout is drawn. A part anchored to an edge has both knots at
+ * that edge (moved whole); a part stretched between an anchored end and a centred one has one of each. Spread: where
+ * the stretched backdrop has the layout's point mOverlayMix * 640 (a sprite keeping its place on the backdrop).
+ */
+enum eGfxWarpEdge {
+    kGfxWarpLeft = 0,           ///< the 4:3 layout against the picture's left edge
+    kGfxWarpCentre = 1,         ///< the 4:3 layout, centred (the native place)
+    kGfxWarpRight = 2,          ///< the 4:3 layout against the picture's right edge
+    kGfxWarpSpread = 3          ///< the 4:3 layout moved as a spread sprite at centre x mOverlayMix * 640 (S11's way)
 };
 
 /** What a 3D record holds (round S1: records; round S2: patches are filled; round S3: model meshes are drawn). */
@@ -419,6 +434,13 @@ int GfxUiCurrentTag();
 const sGfxUiTag* GfxUiTag(int index);
 /** Forgets this frame's tags (after the frame is drawn). */
 void GfxUiFrameReset();
+/**
+ * Round S12: the widgets (hash names) whose draws note their name in sGfxDraw::mUiPart, at any depth of a screen's
+ * tree (the innermost marked one wins): a menu frame nested in a backdrop widget is still found. @p count 0: none.
+ */
+void GfxUiMarkParts(const unsigned int* hashes, int count);
+/** Round S12: the marked widget the traversal is inside now (GfxUiMarkParts), or 0. */
+unsigned int GfxUiCurrentPart();
 
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record

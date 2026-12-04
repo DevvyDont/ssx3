@@ -140,6 +140,9 @@ protected:
     void wideParts(int numItems);
     void extendEdges();
     void stretchSpots();
+    void menuFrame();
+    void placePieces();
+    void sliceDraw(int index, const float* cuts, const unsigned char* edges, int pieces);
     t4Matrix screenWorld() const;
     int viewIndex(const t4Matrix& screenWorld);
     int scissorIndex();

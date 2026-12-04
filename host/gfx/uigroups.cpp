@@ -19,6 +19,10 @@
  *
  * Round S11: a widget's tag also carries its screen's hash name (cUIThing::mpScreen's header), the key of the stretch
  * spots (stretchspots.cpp): the front end's states have no hash names of their own.
+ *
+ * Round S12: a draw also notes the innermost of a few marked widgets (GfxUiMarkParts) it is made in, at any depth
+ * (sGfxDraw::mUiPart, beside the tag, so the grouping by tags is unchanged): the menu frame of spot femenu, which
+ * some screens nest inside their art.
  */
 
 // The game's declarations, seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
@@ -48,6 +52,9 @@ static char sMotionKeys[kMaxUiMotions];     ///< round Q1: a flyout's key is the
 static int sNumMotions;         ///< this frame's flyouts
 static int sInMotion;           ///< 1 between GfxUiMotionBegin and GfxUiMotionEnd
 static sGfxUiTag sBeforeMotion; ///< the traversal's position GfxUiMotionEnd goes back to
+static unsigned int sMarked[16];    ///< round S12: the marked widgets' hash names (GfxUiMarkParts)
+static int sNumMarked;
+static unsigned int sPart;          ///< round S12: the innermost marked widget being drawn now (0: none)
 
 /** Notes a new traversal position: the next draw interns it. */
 /** Round S11: the hash name of the screen widget @p thing belongs to (its header's first word), or 0. */
@@ -127,6 +134,27 @@ int GfxUiCurrentTag()
     return sNowIndex = sNumTags++;
 }
 
+void GfxUiMarkParts(const unsigned int* hashes, int count)
+{
+    sNumMarked = 0;
+    for (int i = 0; i < count && sNumMarked < (int)(sizeof sMarked / sizeof sMarked[0]); i++)
+        sMarked[sNumMarked++] = hashes[i];
+}
+
+unsigned int GfxUiCurrentPart()
+{
+    return sPart;
+}
+
+/** Round S12: @p hash when it names a marked widget (GfxUiMarkParts), else 0. */
+static unsigned int Marked(unsigned int hash)
+{
+    for (int i = 0; i < sNumMarked; i++)
+        if (sMarked[i] == hash)
+            return hash;
+    return 0u;
+}
+
 const sGfxUiTag* GfxUiTag(int index)
 {
     return index >= 0 && index < sNumTags ? &sTags[index] : 0;
@@ -166,7 +194,8 @@ void cUIStateStack::render2D()
 /**
  * Replaces the game's cUIGroup::render2D (ui/uiengine, 100% matched there): draws the group's visible children at
  * the group's position plus (@p x, @p y). The outermost group drawn (a screen's root group) notes each child as the
- * top-level thing its draws belong to; nested groups keep their top-level thing.
+ * top-level thing its draws belong to; nested groups keep their top-level thing. Round S12: a marked child (and its
+ * subtree) is the part its draws note, until a marked widget inside it.
  */
 void cUIGroup::render2D(float x, float y)
 {
@@ -174,16 +203,20 @@ void cUIGroup::render2D(float x, float y)
     if (!n)
         return;
     sGfxUiTag saved = sNow;
+    unsigned int part = sGroupDepth == 0 ? 0u : sPart;
     int outer = sGroupDepth == 0;
     sGroupDepth++;
     do {
         if (n->mAttr.isVisible()) {
             if (outer)
                 SetNow(saved.mState, saved.mStateHash, saved.mExplicit, n, (unsigned int)n->mHashName, ScreenHash(n));
+            unsigned int marked = Marked((unsigned int)n->mHashName);   // round S12: the innermost marked widget
+            sPart = marked ? marked : part;
             n->render2D(mPosition.x + x, mPosition.y + y);
         }
         n = (cUIThing*)n->mpNext;
     } while (!((cListNode*)n)->isSentinel());
+    sPart = part;
     sGroupDepth--;
     if (outer)
         SetNow(saved.mState, saved.mStateHash, saved.mExplicit, saved.mThing, saved.mThingHash, saved.mScreenHash);

@@ -784,6 +784,29 @@ private:
     int resizeFrame(int width, int height, int samples);
     void releaseFrame();
     void setSpace(const sSpace& space, int targetWidth, int targetHeight, float lodShift);
+    /**
+     * Round S12: the 2D space of a kGfxOverlayWarp draw: the 4:3 layout's scale in y; in x the line through its two
+     * knots, each where the layout against its edge (eGfxWarpEdge: the picture's left or right edge, centred, or
+     * spread) puts it. Knots at one edge: that layout moved whole; at 4:3 (every edge the same): mOverlay itself.
+     */
+    sSpace warpSpace(const sGfxDraw& draw) const
+    {
+        const float w = (float)kGfxScreenWidth;
+        float wide = (mActiveSpace.mNx - mOverlay.mNx) * w;    // the picture's width beyond the 4:3 layout's
+        float l = mActiveSpace.mX;
+        float base[4] = {l, mOverlay.mX, l + wide, l + draw.mOverlayMix * wide};   // eGfxWarpEdge's
+        float a = base[draw.mWarpEdge[0] < 4 ? draw.mWarpEdge[0] : 1];
+        float b = base[draw.mWarpEdge[1] < 4 ? draw.mWarpEdge[1] : 1];
+        sSpace s = mOverlay;
+        float xa = draw.mWarpX[0], xb = draw.mWarpX[1];
+        if (a == b || xb - xa < 1e-3f)
+            s.mX = a;
+        else {
+            s.mNx = (b - a) / (xb - xa) + mOverlay.mNx;     // (a + xa nx) .. (b + xb nx) over xa .. xb
+            s.mX = a + xa * (mOverlay.mNx - s.mNx);
+        }
+        return s;
+    }
     /** Round Q1: the 2D space of eGfxOverlay @p overlay at ui=native: mOverlayLeft / mOverlayRight, else mOverlay. */
     const sSpace& overlaySpace(int overlay) const
     {
@@ -3546,7 +3569,10 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
         } else if (draw.mOverlay == kGfxOverlayFull || draw.mOverlay == kGfxOverlayStretch || mUi == kUiStretch
                  || (draw.mOverlay == kGfxOverlayImage && mUiImagesStretch))
             setSpace(mActiveSpace, mFrameW, mFrameH, 0.0f);
-        else if (draw.mOverlay == kGfxOverlayCover)     // round S11: stretch spots (stretchspots.cpp)
+        else if (draw.mOverlay == kGfxOverlayWarp) {    // round S12: a part anchored or stretched between edges
+            setSpace(warpSpace(draw), mFrameW, mFrameH, 0.0f);
+            mScissorWide = 1;
+        } else if (draw.mOverlay == kGfxOverlayCover)   // round S11: stretch spots (stretchspots.cpp)
             setSpace(mCover, mFrameW, mFrameH, 0.0f);
         else if (draw.mOverlay == kGfxOverlaySpread) {  // the 4:3 layout moved so the draw's centre is spread
             sSpace spread = mOverlay;

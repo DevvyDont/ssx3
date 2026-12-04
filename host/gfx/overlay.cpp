@@ -185,7 +185,7 @@ void StickyNote(const void* state, const void* thing, int frame, unsigned char c
 const char* ClassName(int c)
 {
     static const char* const kNames[] = {"none", "centre", "left", "right", "cover", "pending", "image", "extend-left",
-                                         "extend-right", "stretch", "cover-spot", "spread"};
+                                         "extend-right", "stretch", "cover-spot", "spread", "warp"};
     return c >= 0 && c < (int)(sizeof kNames / sizeof kNames[0]) ? kNames[c] : "?";
 }
 
@@ -320,6 +320,7 @@ void cPCGraphicsMan::classifyOverlay()
     }
     if (mUiLog > 0 && mFrameCount % mUiLog == 0)
         logOverlay(n);
+    placePieces();                              // round S12: the menu frame's cut pieces in their places
     if (sExtend)
         extendEdges();
 }
@@ -511,8 +512,9 @@ void cPCGraphicsMan::logOverlay(int numItems)
                     t->mMotion.mDy, d.mOverlayMix);
         for (int b = a; b < numItems && GfxGetEnv("SSX3_UI_LOG_DRAWS"); b++)    // its draws, in submission order
             if (Root(b) == a)
-                HostLog("ui", "    draw %d box %.0f,%.0f-%.0f,%.0f tex %d%s", sItems[b].mDraw, sItems[b].mDx0,
-                        sItems[b].mDy0, sItems[b].mDx1, sItems[b].mDy1, mList.mDraws[sItems[b].mDraw].mState.mTexture,
-                        sItems[b].mFill ? " fill" : "");
+                HostLog("ui", "    draw %d box %.0f,%.0f-%.0f,%.0f tex %d%s part %08x %s", sItems[b].mDraw,
+                        sItems[b].mDx0, sItems[b].mDy0, sItems[b].mDx1, sItems[b].mDy1,
+                        mList.mDraws[sItems[b].mDraw].mState.mTexture, sItems[b].mFill ? " fill" : "",
+                        mList.mDraws[sItems[b].mDraw].mUiPart, ClassName(mList.mDraws[sItems[b].mDraw].mOverlay));
     }
 }

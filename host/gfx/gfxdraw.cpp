@@ -121,6 +121,9 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mOverlayTo = 0;
     d->mOverlayMix = 0.0f;
     d->mUiTag = GfxUiCurrentTag();
+    d->mUiPart = GfxUiCurrentPart();
+    d->mWarpX[0] = d->mWarpX[1] = 0.0f;
+    d->mWarpEdge[0] = d->mWarpEdge[1] = kGfxWarpCentre;
     memcpy(d->mSortState, sortState, sizeof d->mSortState);
     d->mSortView = sortView;
     d->mProj = -1;
