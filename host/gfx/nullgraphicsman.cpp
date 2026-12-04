@@ -385,6 +385,11 @@ void cNullGraphicsMan::SetViewportPerspective(float fov, float minz, float maxz)
         sy *= mTVDisplayFormat.mfYAspectAdjust;
     }
     sx *= horPlus();
+    // round J2: the fov setting as setPerspectiveProjection takes it (the records' matrices), so the immediate draws
+    // (screenWorld: board trails, the wake, ribbons, particles, sprites, lines) stay on the scene they belong to
+    float fovK = mFovRace ? PcFovScale(fov) : 1.0f;
+    sx *= fovK;
+    sy *= fovK;
     float zA = -minz / (maxz - minz);       // GS depth / its range: 1 at minz, 0 at maxz
     t4Matrix& m = mViewport.mScreen;
     memset(&m, 0, sizeof m);
