@@ -107,6 +107,8 @@ struct cPCStateTabbedMenu : public cFEState {
     int tab() const { return mTab; }
     /** The row the menu has focused (the tab's row index). */
     int focusedRow();
+    /** The menu's scroll offset: screen row i ("0".."9", "a") shows the tab's row offset() + i (round K3). */
+    int offset() const { return mOffset; }
     /** Logs @p fmt in the page's name. */
     void log(const char* fmt, ...);
 

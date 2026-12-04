@@ -142,6 +142,9 @@ const char* PlatInputBindDefault(int family, int value);
  */
 const char* PlatInputBindName(int family, const char* binding, int device, char* buf, int size);
 
+/** Round K3: the input @p binding (a setting's value) names in @p family: an SDL scancode or ePlatPadInput, or -1. */
+int PlatInputBindInput(int family, const char* binding);
+
 /** The gamepad input (ePlatPadInput) bound to value @p value (0..15), or -1. */
 int PlatInputPadSource(int value);
 

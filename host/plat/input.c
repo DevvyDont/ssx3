@@ -1305,3 +1305,8 @@ int PlatInputKeysFor(int value, int* keys, int max)
 }
 
 #endif /* _WIN32 */
+
+int PlatInputBindInput(int family, const char* binding)
+{
+    return family == kPlatBindKeys ? ParseKeyName(binding) : ParsePadName(binding);
+}

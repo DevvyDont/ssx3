@@ -75,3 +75,9 @@ extern "C" int PcPromptWholePictures(void)
 {
     return !PcClassic();
 }
+
+/** Round K3: DeviceFamily for the Controls page (its Controller tab's icons follow its own device choice). */
+extern "C" int PcPromptDeviceFamily(int device)
+{
+    return DeviceFamily(device);
+}

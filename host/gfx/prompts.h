@@ -35,6 +35,25 @@ void GfxPromptForgetTexture(int id);
 /** 1 when texture @p id is a button page (the game's helpbutton_ps2). */
 int GfxPromptIsPage(int id);
 
+/**
+ * Round K3 (the Controls page's binding rows; notes/port/INPUT.md "The Controls page"): whether family @p family has
+ * an icon for one physical input. @p input is an SDL scancode for kGfxPromptKeyboard, else a gamepad input
+ * (ePlatPadInput, plat/input.h; the face buttons by their label on @p device, an ePlatDevice). Family ps2 shows the
+ * button page's picture of it, the others their atlas cell. @return 1 when it can be drawn (the PC renderer runs and
+ * the picture or cell is there), 0 when the caller shows the input's name instead (a key with no cell of its own,
+ * Guide, a paddle, the touchpad, the d-pad, a family whose atlas is missing)
+ */
+int GfxPromptHasInput(int family, int device, int input);
+
+/**
+ * Draws that icon (GfxPromptHasInput) in the box @p box (left, top, right, bottom in the current 2D view's units: the
+ * UI's 640 x 480), fitted to its shape and centred, untinted at @p alpha (0..1), on draw layer @p layer (a UI thing's,
+ * cUIThing::getDrawLayer). It goes through RenderTriStrip as a strip of the button page that the swap draws with this
+ * family and input instead of its own choice: family ps2 the game's picture whole (round P2; no larger than the help
+ * bar draws the face buttons), the others the atlas cell at the swap's level and half-pixel move. @return 1 when drawn
+ */
+int GfxPromptDrawInput(int family, int device, int input, const float box[4], float alpha, int layer);
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -43,6 +62,8 @@ extern "C" {
  * plat/input device whose face labels they follow (ePlatDevice). @return an eGfxPromptFamily
  */
 int PcPromptFamily(int player, int* device);
+/** pc/prompts.cpp, round K3: the family the prompts show for input device @p device (ePlatDevice), as auto picks it. */
+int PcPromptDeviceFamily(int device);
 /** pc/prompts.cpp: 1 when family ps2 draws the game's pictures whole (their last texel column and row); 0: classic. */
 int PcPromptWholePictures(void);
 #ifdef __cplusplus

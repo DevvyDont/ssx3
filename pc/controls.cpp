@@ -8,13 +8,15 @@
 //     INPUT2.MAP), a row per gamepad button with what it does in a race (the game's names, Controller Settings'; the
 //     labels follow player 1's layout), Restore defaults;
 //   - Keyboard: the same buttons, the left stick's, the d-pad's and the right stick's directions, Restore defaults.
-// A binding row's value is the bound key's or gamepad input's name (the pad's on the family of the prompts or of the
-// gamepad used last). Cross on it asks "Press a key" / "Press a button": the next press binds it (host/plat/input.h:
-// the capture holds every input back, so the press reaches no one); Esc, the row's own input or 5 s cancel; the
-// console's key is refused; an input bound to another row swaps with it. Every change is staged; square applies them
-// (settings.ini [keys] key_* / [pad] pad_*; the game's own rows as the PS2 screen set them, with its changed flag:
-// the Options list then asks to save the options). The bindings map physical inputs to the game's PS2 buttons, so the
-// game is unchanged; they are global (every gamepad, the keyboard).
+// A binding row's value is the bound key's or gamepad input's icon (round K3: the keyboard atlas's key; on the
+// Controller tab the family of the Button prompts row as staged, Auto and Keyboard the gamepad used last, else Xbox;
+// PS2 the game's own pictures), drawn by the page over the empty value; an input with no icon shows its name. Cross
+// on it asks "Press a key" / "Press a button": the next press binds it (host/plat/input.h: the capture holds every
+// input back, so the press reaches no one); Esc, the row's own input or 5 s cancel; the console's key is refused; an
+// input bound to another row swaps with it. Every change is staged; square applies them (settings.ini [keys] key_* /
+// [pad] pad_*; the game's own rows as the PS2 screen set them, with its changed flag: the Options list then asks to
+// save the options). The bindings map physical inputs to the game's PS2 buttons, so the game is unchanged; they are
+// global (every gamepad, the keyboard).
 #define HOST 1
 #include <stdio.h>
 #include <stdlib.h>
@@ -27,12 +29,17 @@
 #include "be/be.h"
 #include "be/beinterface.h"
 #include "be/beintplayer.h"
+#include "render/font.h"
+#include "ui/uilistbox.h"
+#include "ui/uiscreen.h"
 
+#include "../host/gfx/prompts.h"
 #include "../host/plat/eekernel.h"
 #include "../host/plat/input.h"
 #include "../host/plat/settings.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern int cFEStateOptions_controllerChangedFlag;
 
 cUIState* PcNewControls(cUIEngine* engine);
@@ -47,6 +54,14 @@ enum { kCaptureSeconds = 5 };
 
 /** The updates a test buzz lasts when vibration is switched on (the PS2 screen's: 60). */
 enum { kBuzzUpdates = 60 };
+
+/**
+ * A binding row's icon box (round K3), in the value's text heights (its font's height: 17.4 units on this screen),
+ * centred on the value's text box: as tall as the help bar's icons (18 units; the rows' 20-unit pitch and 19-unit focus
+ * bar leave no room for more), and up to twice as wide (the wide keys: Tab, Space, Shift; the shoulder icons).
+ */
+const float kIconHeight = 1.04f;
+const float kIconWidth = 2.08f;
 
 /** What a row is. */
 enum eKind { kPromptsRow, kVibration, kPreset, kBind, kRestore };
@@ -145,19 +160,29 @@ bool Binds(int family, int value)
     return PlatInputBindKey(family, value) != 0;
 }
 
+/** Screen row @p i's object with @p suffix ("": the row, "b": its value), as pc/optionsmenu.cpp names them, or 0. */
+cUIThing* RowObject(cUIScreen* screen, int i, const char* suffix)
+{
+    char name[8];
+    snprintf(name, sizeof name, "%c%s", i < 10 ? '0' + i : 'a' + i - 10, suffix);
+    return screen ? screen->getObjectByHashName(GetHashValue32(name)) : 0;
+}
+
 } // namespace
 
 /** The Controls page. Its id is Controller Settings' (31), so its way back is the Options list. */
 struct cPCStateControls : public cPCStateTabbedMenu {
     explicit cPCStateControls(cUIEngine* engine)
         : cPCStateTabbedMenu(engine, kStateController, "Controls", "controls", kTabNames, kTabCount), mNumStaged(0),
-          mCapturing(0), mCaptureRow(0), mCaptureStart(0)
+          mCapturing(0), mCaptureRow(0), mCaptureStart(0), mIconFamily(-1), mIconDevice(-1)
     {
         mVibration[0] = mVibration[1] = mPreset[0] = mPreset[1] = -1;
         mBuzz[0] = mBuzz[1] = 0;
     }
 
     virtual void onUpdate();
+    virtual void onPreRender2D();
+    virtual void onRender2D();
 
   protected:
     virtual int rowCount(int tab) { return kTabs[tab].count; }
@@ -190,6 +215,12 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     void bind(int tab, int row, const char* binding);
     /** Restore defaults on tab @p tab (staged). */
     void restore(int tab);
+    /** The icon family of tab @p tab's binding rows (eGfxPromptFamily), and in @p device the device whose labels they
+     *  show: the keyboard's keys, or on the Controller tab padDevice()'s family. */
+    int iconFamily(int tab, int* device);
+    /** 1 when row @p row of tab @p tab shows its binding's icon (@p family, @p device, @p input for
+     *  GfxPromptDrawInput) in place of its name: a binding row, not capturing, its input with an icon. */
+    bool rowIcon(int tab, int row, int* family, int* device, int* input);
 
     struct {
         char key[kKeyMax];
@@ -202,6 +233,8 @@ struct cPCStateControls : public cPCStateTabbedMenu {
     int mCapturing;                 ///< a capture runs for row mCaptureRow of the shown tab
     int mCaptureRow;
     unsigned long long mCaptureStart;   ///< HostMonotonicNs at its start
+    int mIconFamily;                ///< the icon family and device the rows were filled for (-1: not yet)
+    int mIconDevice;
 };
 
 const char* cPCStateControls::get(const char* key)
@@ -280,9 +313,12 @@ int cPCStateControls::rowChoices(int tab, int row, sPlatChoice* out, int max, in
     case kBind: {
         const char* key = PlatInputBindKey(kTabs[tab].family, r.arg);
         snprintf(out[0].value, sizeof out[0].value, "%s", key ? get(key) : "");
+        int family, device, input;
         if (mCapturing && row == mCaptureRow)
             snprintf(out[0].label, sizeof out[0].label, "%s",
                      kTabs[tab].family == kPlatBindKeys ? "Press a key" : "Press a button");
+        else if (rowIcon(tab, row, &family, &device, &input))
+            out[0].label[0] = 0;        // round K3: the value is the icon onRender2D draws there
         else
             PlatInputBindName(kTabs[tab].family, out[0].value, padDevice(), out[0].label, sizeof out[0].label);
         return 1;
@@ -449,6 +485,65 @@ void cPCStateControls::onUpdate()
     else
         log("rebinding cancelled");
     refresh();
+}
+
+int cPCStateControls::iconFamily(int tab, int* device)
+{
+    if (kTabs[tab].family == kPlatBindKeys) {
+        *device = kPlatDeviceKeyboard;
+        return kGfxPromptKeyboard;
+    }
+    *device = padDevice();
+    return PcPromptDeviceFamily(*device);
+}
+
+bool cPCStateControls::rowIcon(int tab, int row, int* family, int* device, int* input)
+{
+    const sRow& r = kTabs[tab].rows[row];
+    const char* key = r.kind == kBind ? PlatInputBindKey(kTabs[tab].family, r.arg) : 0;
+    if (!key || (mCapturing && row == mCaptureRow))
+        return false;
+    *family = iconFamily(tab, device);
+    *input = PlatInputBindInput(kTabs[tab].family, get(key));
+    return *input >= 0 && GfxPromptHasInput(*family, *device, *input);
+}
+
+/** Before the base's marking: the rows are filled again when the icons' family changes (Auto: another gamepad). */
+void cPCStateControls::onPreRender2D()
+{
+    int device, family = iconFamily(tab(), &device);
+    if (family != mIconFamily || device != mIconDevice) {
+        mIconFamily = family, mIconDevice = device;
+        refresh();
+    }
+    cPCStateTabbedMenu::onPreRender2D();
+}
+
+/**
+ * The screen, then each shown binding row's icon over its empty value (round K3): where the value's text would be
+ * (the list box's place and pivot), sized by its text height, at its alpha (the rows' fade) and draw layer, so it
+ * scrolls, fades and sits on the focus bar as the text did; the rows' layout stays the game's at any aspect.
+ */
+void cPCStateControls::onRender2D()
+{
+    cPCStateTabbedMenu::onRender2D();
+    for (int i = 0; mpScreen && i < kScreenRows && offset() + i < rowCount(tab()); i++) {
+        cUIThing* pair = RowObject(mpScreen, i, "");
+        cUIListBox* box = (cUIListBox*)RowObject(mpScreen, i, "b");
+        int family, device, input;
+        if (!pair || !box || !pair->mAttr.isVisible() || !box->mAttr.isVisible()
+            || !rowIcon(tab(), offset() + i, &family, &device, &input))
+            continue;
+        const cFont* font = (const cFont*)box->getFont();
+        float text = font ? box->mScale.y * (float)font->MaxCharHeight * font->BaseScale.y : 0.0f;
+        t3Vector at, size;                      // the value's text box, as cUIListBox::render2D places it
+        box->getAbsPosition(&at);
+        size.x = 0.0f, size.y = text, size.z = 0.0f;
+        box->applyPivot(&at, &size);
+        float cy = at.y + text * 0.5f, hw = text * kIconWidth * 0.5f, hh = text * kIconHeight * 0.5f;
+        const float rect[4] = {at.x - hw, cy - hh, at.x + hw, cy + hh};
+        GfxPromptDrawInput(family, device, input, rect, box->mColour.A, box->getDrawLayer());
+    }
 }
 
 /** A new Controls state, for the Options list (pc/options.cpp). */

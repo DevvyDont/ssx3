@@ -48,13 +48,15 @@ const struct {
     {-1, 4, 0}, {-1, 5, 1}, {-1, 6, -1}, {-1, 8, -1}, {-1, 10, 13}, {-1, 9, 12}, {-1, 12, 15}, {-1, 11, 14},
     {-1, 7, -1}, {-1, -1, -1}};
 
+/** The gamepad atlas cells of the inputs up to RB (ePlatPadInput order), -1: none (the face buttons: by label). */
+const signed char kInputCell[] = {-1, -1, -1, -1, 4, -1, 5, 6, 7, 9, 10};
+
 /**
  * Slot @p s's gamepad atlas cell on @p device: the cell of the input bound to its button (round K2:
  * PlatInputPadSource; the face buttons by their label on @p device), else the slot's own.
  */
 int PadCell(int s, int device)
 {
-    static const signed char kInputCell[] = {-1, -1, -1, -1, 4, -1, 5, 6, 7, 9, 10};    // by ePlatPadInput to RB
     int value = kSlotIcon[s].value, src = value >= 0 ? PlatInputPadSource(value) : -1;
     int face = src >= kPlatPadSouth && src <= kPlatPadNorth ? src : src < 0 ? kSlotIcon[s].face : -1;
     if (face >= 0) {
@@ -98,6 +100,15 @@ struct sAtlas {
 
 sAtlas gAtlas[kGfxPromptFamilies];
 unsigned char gPage[kGfxMaxTextures];          // 1: a button page
+int gAnyPage = -1;                              // round K3: a texture that is a button page, or -1
+cPCGraphicsMan* gMan;                           // round K3: the PC renderer (noted by promptStrip), or 0
+
+/** Round K3: one given input's icon (GfxPromptDrawInput) in place of the swap's own choice for the next strip. */
+struct sForced {
+    int on;
+    int family, device;
+    int cell;                       ///< the atlas cell (not used by family ps2: the strip's own picture)
+} gForced;
 short gKeyCell[512];                            // SDL scancode -> keyboard cell (-1: none)
 int gBlankCell = -1;                            // the keyboard's blank key (any key with no icon)
 const char* const kFamilyName[kGfxPromptFamilies] = {"ps2", "xbox", "ps4", "ps5", "switch", "keyboard"};
@@ -333,6 +344,46 @@ int PictureRest(const tBxVertex* src, const float uv[3][2], float det, const flo
     return 3;
 }
 
+/** Round K3: the button page's picture (eSlot) of gamepad input @p input on @p device, or -1. */
+int InputSlot(int input, int device)
+{
+    static const signed char kFace[4] = {kSlotCross, kSlotCircle, kSlotSquare, kSlotTriangle};   // labels A .. Y
+    static const signed char kSlot[] = {-1, -1, -1, -1, kSlotSelect, -1, kSlotStart, kSlotLStick, kSlotRStick,
+                                        kSlotL1, kSlotR1};   // by ePlatPadInput to RB
+    if (input >= kPlatPadSouth && input <= kPlatPadNorth) {
+        int label = PlatInputFaceLabel(device, input);
+        return label > 0 ? kFace[(label - 1) & 3] : -1;
+    }
+    if (input == kPlatPadLeftTrigger || input == kPlatPadRightTrigger)
+        return input == kPlatPadLeftTrigger ? kSlotL2 : kSlotR2;
+    return input >= 0 && input < (int)sizeof kSlot ? kSlot[input] : -1;
+}
+
+/** Round K3: input @p input's atlas cell in family @p f (loaded) on @p device, or -1 (no icon of its own). */
+int InputCell(int f, int input, int device)
+{
+    int cell = -1;
+    if (f == kGfxPromptKeyboard) {
+        cell = input > 0 && input < 512 ? gKeyCell[input] : -1;
+    } else if (input >= kPlatPadSouth && input <= kPlatPadNorth) {
+        int label = PlatInputFaceLabel(device, input);
+        cell = label > 0 ? (label - 1) & 3 : -1;
+    } else if (input == kPlatPadLeftTrigger || input == kPlatPadRightTrigger) {
+        cell = input == kPlatPadLeftTrigger ? 11 : 12;
+    } else if (input >= 0 && input < (int)sizeof kInputCell) {
+        cell = kInputCell[input];
+    }
+    return cell < gAtlas[f].numCells ? cell : -1;
+}
+
+/** Round K3: notes another button page in gAnyPage (the last one went), or -1. */
+void FindPage()
+{
+    gAnyPage = -1;
+    for (int i = 0; i < kGfxMaxTextures && gAnyPage < 0; i++)
+        gAnyPage = gPage[i] ? i : -1;
+}
+
 /** One icon of a prompt: its atlas cell, centre and size in page texels. */
 struct sPromptItem {
     int cell;
@@ -365,17 +416,74 @@ void GfxPromptNoteTexture(int id, const void* shape)
     if (id < 0 || id >= kGfxMaxTextures)
         return;
     gPage[id] = shape && !strcmp(ShapeName((const unsigned char*)shape), "helpbutton_ps2");
+    if (gPage[id])
+        gAnyPage = id;
+    else if (id == gAnyPage)
+        FindPage();
 }
 
 void GfxPromptForgetTexture(int id)
 {
-    if (id >= 0 && id < kGfxMaxTextures)
-        gPage[id] = 0;
+    if (id < 0 || id >= kGfxMaxTextures)
+        return;
+    gPage[id] = 0;
+    if (id == gAnyPage)
+        FindPage();
 }
 
 int GfxPromptIsPage(int id)
 {
     return id >= 0 && id < kGfxMaxTextures && gPage[id];
+}
+
+int GfxPromptHasInput(int family, int device, int input)
+{
+    if (!gMan || gAnyPage < 0 || family < kGfxPromptPS2 || family >= kGfxPromptFamilies)
+        return 0;
+    if (family == kGfxPromptPS2)
+        return InputSlot(input, device) >= 0;
+    return gMan->promptAtlas(family) && InputCell(family, input, device) >= 0;
+}
+
+int GfxPromptDrawInput(int family, int device, int input, const float box[4], float alpha, int layer)
+{
+    if (!GfxPromptHasInput(family, device, input) || !(box[2] > box[0] && box[3] > box[1]))
+        return 0;
+    // The strip: a picture of the page (family ps2: the input's; the others: Cross's, which the swap replaces with
+    // the forced cell, fitted in its extent), its extent (the rect and half a texel around) on the box.
+    int slot = family == kGfxPromptPS2 ? InputSlot(input, device) : kSlotCross;
+    const float* r = kSlotRect[slot];
+    float tw = r[2] - r[0] + 1.0f, th = r[3] - r[1] + 1.0f, x0 = box[0], y0 = box[1], w = box[2] - x0, h = box[3] - y0;
+    if (family == kGfxPromptPS2) {  // the help bar's scale (its face buttons: 18 x 18 units for 20 x 19 texels) at most
+        float k = 18.0f / 19.0f, pw = tw * 18.0f / 20.0f, ph = th * k, s = h / (20.0f * k);
+        s = pw * s > w ? w / pw : s, s = ph * s > h ? h / ph : s;
+        x0 += (w - pw * s) * 0.5f, y0 += (h - ph * s) * 0.5f, w = pw * s, h = ph * s;
+    }
+    float kx = w / tw, ky = h / th;
+    tBxVertex q[4];
+    memset(q, 0, sizeof q);
+    for (int i = 0; i < 4; i++) {
+        q[i].p.x = x0 + kx * ((i & 1) ? tw - 0.5f : 0.5f);
+        q[i].p.y = y0 + ky * ((i & 2) ? th - 0.5f : 0.5f);
+        q[i].p.w = 1.0f;
+        q[i].u = ((i & 1) ? r[2] : r[0]) / 256.0f;
+        q[i].v = ((i & 2) ? r[3] : r[1]) / 256.0f;
+        q[i].one = 1.0f;
+        q[i].r = q[i].g = q[i].b = 128;
+        q[i].a = (int)((alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha) * 128.0f);
+    }
+    int cell = family == kGfxPromptPS2 ? -1 : InputCell(family, input, device);
+    sDrawState*& ds = gMan->m_pCurrentDrawState;     // as cUIIcon::render2D: a copy of the state, blended, the layer
+    ds[1] = ds[0];
+    ds++;
+    ds->m_textureState.m_texid[0] = gAnyPage;
+    ds->m_bitGroups[0] |= 0xC;
+    ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | (((unsigned)(layer + 9) << 5) & 0x3E0u);
+    gForced.on = 1, gForced.family = family, gForced.device = device, gForced.cell = cell;
+    gMan->RenderTriStrip(4, q, 0);
+    gForced.on = 0;
+    ds--;
+    return 1;
 }
 
 /**
@@ -462,13 +570,14 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
 {
     sDrawState* ds = m_pCurrentDrawState;
     int page = ds->m_textureState.m_texid[0];
+    gMan = this;
     if (numVerts != 4 || !GfxPromptIsPage(page))
         return 0;
     int slot = MatchSlot(src);
     if (slot < 0)
         return 0;
     int device = kPlatDeviceNone;
-    int f = PcPromptFamily(-1, &device);
+    int f = gForced.on ? (device = gForced.device, gForced.family) : PcPromptFamily(-1, &device);
     int whole = f == kGfxPromptPS2 && PcPromptWholePictures();     // the game's picture, its last texels too
     if (!whole && (f <= kGfxPromptPS2 || f >= kGfxPromptFamilies || !promptAtlas(f)))
         return 0;
@@ -514,7 +623,7 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
             cx = (kSlotRect[s][0] + kSlotRect[s][2]) * 0.5f, cy = (kSlotRect[s][1] + kSlotRect[s][3]) * 0.5f;
             bw = kSlotRect[s][2] - kSlotRect[s][0] + 1.0f, bh = kSlotRect[s][3] - kSlotRect[s][1] + 1.0f;
         }
-        if (f == kGfxPromptKeyboard) {
+        if (f == kGfxPromptKeyboard && !gForced.on) {
             int value = kSlotIcon[s].value, keys[4], cells[4], m = 0;
             if (value >= 0) {
                 m = 1;
@@ -542,7 +651,7 @@ int cPCGraphicsMan::promptStrip(const tBxVertex* src, int numVerts)
             }
             continue;
         }
-        int cell = PadCell(s, device);
+        int cell = gForced.on ? gForced.cell : PadCell(s, device);
         const float* box = CellBox(f, cell);
         float fw, fh;
         Fit((box[2] - box[0]) / (box[3] - box[1]), bw, bh, unit, &fw, &fh);

@@ -150,6 +150,7 @@ protected:
     int promptStrip(const tBxVertex* src, int numVerts);
     int promptAtlas(int family);
     int promptTexture(const char* name, int width, int height, const unsigned char* rgba);
+    friend int GfxPromptHasInput(int family, int device, int input);   // round K3: loads the family's atlas
     int trailRibbon(tBxVertex** rings, int start, int count, int ia, int ib, float fa, float fb,
                     const sGfxRenderState& st, int farZ);
     void dynamicParticles(const void* emitter, int kind);
