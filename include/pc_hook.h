@@ -41,9 +41,13 @@
 /* ---- the registry: one PC_HOOK_DECL per row of pc/hooks.tsv, e.g. ----------------------------------------------
  * struct cRider;
  * PC_HOOK_DECL(race_tick, (struct cRider* rider, int tick)); */
+struct cFEStateOptions;
 struct cFEStateOptionsGame;
 struct cUIThing;
-/* Game Options' entry "7" (Video Calibration, PS2-only) is the performance overlay's toggle (pc/options.cpp). */
+/* The Options list: entry "1" is Graphics Options (pc/graphicsoptions.cpp), HUD Options leaves it (pc/options.cpp). */
+PC_HOOK_DECL(options_screen, (struct cFEStateOptions* state));
+PC_HOOK_DECL_INT(options_select, (struct cFEStateOptions* state, struct cUIThing* widget));
+/* Game Options' entry "7" (Video Calibration, PS2-only) is the intro movies' toggle (pc/options.cpp). */
 PC_HOOK_DECL(options_game_screen, (struct cFEStateOptionsGame* state));
 PC_HOOK_DECL_INT(options_game_select, (struct cFEStateOptionsGame* state, struct cUIThing* widget));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting

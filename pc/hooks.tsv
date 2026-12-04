@@ -1,4 +1,6 @@
 name	site	purpose	setting
-options_game_screen	src/fe/festateoptions.cpp:cFEStateOptionsGame::onCreateScreen	entry 7: overlay label	perf_overlay
-options_game_select	src/fe/festateoptions.cpp:cFEStateOptionsGame::onWidgetEvent	entry 7: toggle, save	perf_overlay
+options_screen	src/fe/festateoptions.cpp:cFEStateOptions::onCreateScreen	entry 1: Graphics Options; HUD Options out	-
+options_select	src/fe/festateoptions.cpp:cFEStateOptions::onWidgetEvent	entry 1: open Graphics Options	-
+options_game_screen	src/fe/festateoptions.cpp:cFEStateOptionsGame::onCreateScreen	entry 7: intro movies label	intro_movies
+options_game_select	src/fe/festateoptions.cpp:cFEStateOptionsGame::onWidgetEvent	entry 7: toggle, save	intro_movies
 game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or lifted	ps2_30fps_lock

@@ -26,7 +26,7 @@ typedef struct {
 #define FIXED(row, list) {row, list, (int)(sizeof list / sizeof list[0])}
 
 static const sFixed kWindowMode[] = {{"windowed", "Windowed"}, {"borderless", "Borderless"},
-                                     {"exclusive", "Exclusive fullscreen"}};
+                                     {"exclusive", "Exclusive"}};
 static const sFixed kAspect[] = {{"auto", "Dynamic"}, {"4:3", "4:3"}, {"16:9", "16:9"}, {"16:10", "16:10"},
                                  {"21:9", "21:9"}, {"32:9", "32:9"}};
 static const sFixed kAspectScaling[] = {{"bars", "Black bars"}, {"stretch", "Stretched"}};
@@ -35,14 +35,14 @@ static const sFixed kRenderResolution[] = {{"50", "50%"}, {"67", "67%"}, {"75", 
                                            {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {"175", "175%"},
                                            {"200", "200%"}};
 static const sFixed kMsaa[] = {{"1", "Off"}, {"2", "2x"}, {"4", "4x"}, {"8", "8x"}};
-static const sFixed kAnisotropy[] = {{"bilinear", "Bilinear"}, {"trilinear", "Trilinear"}, {"2", "Anisotropic 2x"},
-                                     {"4", "Anisotropic 4x"}, {"8", "Anisotropic 8x"}, {"16", "Anisotropic 16x"}};
+static const sFixed kAnisotropy[] = {{"bilinear", "Bilinear"}, {"trilinear", "Trilinear"}, {"2", "Aniso 2x"},
+                                     {"4", "Aniso 4x"}, {"8", "Aniso 8x"}, {"16", "Aniso 16x"}};
 static const sFixed kShadow[] = {{"1", "Low (PS2)"}, {"2", "Medium"}, {"3", "High"}, {"4", "Ultra"}};
 static const sFixed kOnOff[] = {{"1", "On"}, {"0", "Off"}};
 static const sFixed kOffOn[] = {{"0", "Off"}, {"1", "On"}};
 static const sFixed kFps[] = {{"native", "60 (PS2)"}, {"120", "120"}, {"144", "144"}, {"165", "165"},
                               {"240", "240"}, {"360", "360"}, {"uncapped", "Unlimited"}};
-static const sFixed kMenuFps[] = {{"monitor", "Monitor refresh"}, {"60", "60"}, {"120", "120"}, {"144", "144"},
+static const sFixed kMenuFps[] = {{"monitor", "Monitor"}, {"60", "60"}, {"120", "120"}, {"144", "144"},
                                   {"uncapped", "Unlimited"}};
 static const sFixed kLock30[] = {{"off", "Removed"}, {"classic", "Classic"}};
 static const sFixed kBackground[] = {{"30", "30"}, {"same", "Same"}, {"uncapped", "Unlimited"}};
@@ -160,13 +160,13 @@ static int ResolutionChoices(sPlatChoice* out, int max)
             if (seen)
                 continue;
             snprintf(v, sizeof v, "%dx%d", modes[i].w, modes[i].h);
-            snprintf(l, sizeof l, "%d x %d", modes[i].w, modes[i].h);
+            snprintf(l, sizeof l, "%dx%d", modes[i].w, modes[i].h);
             Add(out, max, &n, v, l);
         }
     } else if (!strcmp(wm, "borderless")) {
         if (haveDesk) {
             snprintf(v, sizeof v, "%dx%d", desk.w, desk.h);
-            snprintf(l, sizeof l, "%d x %d", desk.w, desk.h);
+            snprintf(l, sizeof l, "%dx%d", desk.w, desk.h);
             Add(out, max, &n, v, l);
         }
     } else {
@@ -174,7 +174,7 @@ static int ResolutionChoices(sPlatChoice* out, int max)
             if (haveDesk && (kWindowSizes[i][0] > desk.w || kWindowSizes[i][1] > desk.h))
                 continue;
             snprintf(v, sizeof v, "%dx%d", kWindowSizes[i][0], kWindowSizes[i][1]);
-            snprintf(l, sizeof l, "%d x %d", kWindowSizes[i][0], kWindowSizes[i][1]);
+            snprintf(l, sizeof l, "%dx%d", kWindowSizes[i][0], kWindowSizes[i][1]);
             Add(out, max, &n, v, l);
         }
     }
@@ -194,9 +194,9 @@ static int RefreshChoices(sPlatChoice* out, int max)
         if (modes[i].w == want.w && modes[i].h == want.h && modes[i].hz > top)
             top = modes[i].hz;
     if (top > 0.0f)
-        snprintf(l, sizeof l, "Monitor max (%.0f Hz)", top);
+        snprintf(l, sizeof l, "Max %.0f Hz", top);
     else
-        snprintf(l, sizeof l, "Monitor max");
+        snprintf(l, sizeof l, "Max");
     Add(out, max, &n, "max", l);
     for (int i = 0; i < count; i++) {
         if (modes[i].w != want.w || modes[i].h != want.h || modes[i].hz <= 0.0f)
@@ -220,7 +220,9 @@ static int MonitorChoices(sPlatChoice* out, int max)
     int n = 0, count = PlatWindowDisplayCount();
     for (int i = 1; i <= count; i++) {
         snprintf(v, sizeof v, "%d", i);
-        snprintf(l, sizeof l, "%d: %.40s", i, PlatWindowDisplayName(i));
+        snprintf(l, sizeof l, "%d: %.8s", i, PlatWindowDisplayName(i));    // the menu shows 11 characters
+        for (size_t e = strlen(l); e > 0 && l[e - 1] == ' '; e--)
+            l[e - 1] = 0;
         Add(out, max, &n, v, l);
     }
     return n;
@@ -350,7 +352,7 @@ int PlatGfxChoices(const char* row, sPlatChoice* out, int max)
             if (PlatWindowDesktopMode(0, &d))
                 hz = d.hz;
             if (hz > 1.0f)
-                snprintf(out[0].label, sizeof out[0].label, "Monitor refresh (%.0f)", hz);
+                snprintf(out[0].label, sizeof out[0].label, "Monitor %.0f", hz);
         }
     } else if (!strcmp(row, "resolution")) {
         n = ResolutionChoices(out, max);

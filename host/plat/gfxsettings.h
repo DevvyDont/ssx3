@@ -20,7 +20,7 @@ extern "C" {
 
 enum {
     kPlatChoiceValueMax = 40,   ///< a choice's value, with its terminating 0
-    kPlatChoiceLabelMax = 48,   ///< a choice's label (ASCII, the menu's sentence case)
+    kPlatChoiceLabelMax = 48,   ///< a choice's label (ASCII, sentence case; the menu shows about 11 characters)
     kPlatChoicesMax = 64        ///< the most choices a row lists (display modes: the largest first)
 };
 

@@ -45,7 +45,8 @@ The PS2 build never compiles `host/` or `pc/`. The host build (tools/port/host_b
   value, whatever its own key says. **Every pc/ feature that changes the game must honour it:** read its setting
   through `PcSettingOr(key, classicValue)` (pc/classic.h), never `PlatSetting` directly. The classic gate sets it, so
   a feature whose default is not classic needs no change to the gate. Exempt: display-only features with no effect
-  on the game, which stay as set (the performance overlay, pc/options.cpp).
+  on the game, which stay as set (the performance overlay and the other display rows of Graphics Options,
+  pc/graphicsoptions.cpp: the menu only sets them; the features read them as they decide).
 - **Save data:** PC-only data goes in its own file in the save folder (`%APPDATA%\SSX3` on Windows, `SSX3_SAVE_DIR`
   when set): `pc/<feature>.*`. The game's own saves (the `mc0` folder memory card, notes/port/SAVE.md) keep the
   PS2 format and never hold pc/ data.

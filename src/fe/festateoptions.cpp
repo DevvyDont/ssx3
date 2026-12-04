@@ -67,6 +67,7 @@ void cFEStateOptions::onCreateScreen()
     }
     mbToSaveOptionScreen = 0;
     mbLetFrameGo = 1;
+    PC_HOOK(options_screen, this);          // PC: entry "1" becomes Graphics Options, HUD Options leaves (pc/options.cpp)
 }
 #endif
 
@@ -167,6 +168,8 @@ void cFEStateOptions::onWidgetEvent(cUIThing* widget, unsigned int event)
 {
     switch (event) {
     case cUIState::kONNEXT:
+        if (PC_HOOK_HANDLED(options_select, this, widget))
+            break;                          // PC: entry "1" opens Graphics Options (pc/options.cpp)
         if (Is_00188980(widget->mHashName, str_6)) {
             void* mem = cMemMan_alloc(1092, str_cKeyboardPopup, 0x100, 0);
 #if RETAIL_VTABLES
