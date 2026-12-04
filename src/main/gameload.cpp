@@ -28,6 +28,7 @@
 #include "sound/icepick/worldtriggermanager.h"
 #include "camera/trigger/cameratriggerman.h"
 #include "main/fadescreen.h"
+#include "pc_hook.h"
 #include "util/menusys.h"
 #include "main/sectionman.h"
 #include "ai/ai.h"
@@ -1589,6 +1590,7 @@ void cGame::update()
     } else {
         cAppMan_TheAppMan->mLock30Fps = cRenderStateMan_SkyBoxRotation(6) > 0.9f;
     }
+    PC_HOOK(game_lock30fps, &cAppMan_TheAppMan->mLock30Fps, ViewMan->m_uiNumView); // PC: pc/framerate.cpp
     if (cGameComm_mGameComm != 0) {
         cGameComm_update(cGameComm_mGameComm);
     }
