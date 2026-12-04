@@ -78,9 +78,9 @@ static const sSettingDef kDefs[] = {
     {"quality", "dlss_preset", "default", "DLSS's model: default (NVIDIA's choice per mode), j, k, l or m"},
     {"quality", "msaa", "4", "multisample anti-aliasing of the 3D scene: 1 (off), 2, 4 or 8 (when antialiasing is "
                              "empty)"},
-    {"quality", "anisotropy", "16", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "
+    {"quality", "anisotropy", "4", "texture filtering: bilinear, trilinear (the PS2's own mip selection, TEX1 K / L; "
                                     "older files: 1), or 2 to 16: anisotropic"},
-    {"quality", "shadow_scale", "4", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},
+    {"quality", "shadow_scale", "3", "rider shadow textures: the PS2's 128 x 128 times N (1 to 4)"},
     {"textures", "texture_pack", "1", "1: use the PCSX2-format texture pack in texture_pack_dir"},
     {"textures", "texture_pack_dir", "", "a folder holding replacements\\ (PCSX2's layout); empty: "
                                          "%USERPROFILE%\\Documents\\PCSX2\\textures\\SLUS-20772 when it exists"},

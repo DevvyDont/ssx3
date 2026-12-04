@@ -1980,9 +1980,9 @@ void cGfxD3D11Backend::readSettings()
              : !strcmp(sharp, "off") || mUpscale != kUpFsr1 ? -1.0f : 0.2f;     // auto: AMD's 0.2 with FSR 1
     const char* filter = PlatSetting("anisotropy");
     mFilter = strcmp(filter, "bilinear") != 0;                  // trilinear, or the mips of anisotropic filtering
-    mAniso = !strcmp(filter, "bilinear") || !strcmp(filter, "trilinear") ? 1 : PlatSettingInt("anisotropy", 16);
+    mAniso = !strcmp(filter, "bilinear") || !strcmp(filter, "trilinear") ? 1 : PlatSettingInt("anisotropy", 4);
     mAniso = mAniso < 1 ? 1 : (mAniso > 16 ? 16 : mAniso);
-    mShadowScale = PlatSettingInt("shadow_scale", 4);
+    mShadowScale = PlatSettingInt("shadow_scale", 3);
     mShadowScale = mShadowScale < 1 ? 1 : (mShadowScale > 4 ? 4 : mShadowScale);
     mInitWidth = PlatSettingInt("window_width", 1920);
     mInitHeight = PlatSettingInt("window_height", 1080);

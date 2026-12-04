@@ -376,7 +376,7 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
             }
         }
     } else if (!strcmp(row, "shadow_scale")) {
-        int s = GetInt("shadow_scale", 4);
+        int s = GetInt("shadow_scale", 3);
         snprintf(buf, (size_t)size, "%d", s < 1 ? 1 : s > 4 ? 4 : s);
         return buf;
     } else if (!strcmp(row, "fps")) {
