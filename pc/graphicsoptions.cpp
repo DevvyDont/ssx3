@@ -6,16 +6,22 @@
 // the game's; only the texts are the PC's. The objects belong to this state's own instance of the screen, so the real
 // Custom Rules screen is untouched.
 //
-// Row "0" is the tab row (Display, Quality, Frame Rate, Interface; L1 / R1 switch tabs from any row), rows "1".."a"
-// are the tab's settings. A value list box holds a window of up to three choices (the previous, the current, the
-// next), so a slider or a long list of display modes fits its 32 entries: left / right selects a neighbour (a list
-// wraps around at its ends, a slider stops there), the setting changes at once (round O2's PlatGfxSet, host/plat/gfxsettings.h: applied and written to settings.ini) and
-// the rows are rebuilt (a change can grey out other rows or change their choices). Display rows (PlatGfxIsDisplayRow)
-// ask "Keep these settings?" in the game's yes / no popup and revert after 15 s without a yes.
+// The tabs (Display, Quality, Frame Rate, Interface) are a strip above the rows, made at runtime from the screen's own
+// objects (round O3): the L1 and R1 button pictures of the game's help bars, every tab's name in the rows' font, the
+// active one on a copy of the focus bar, over the screen's dashed line. L1 / R1 switch tabs from any row; each tab
+// keeps its focused row. Rows "0".."a" are the tab's settings. A value list box holds a window of up to three choices
+// (the previous, the current, the next), so a slider or a long list of display modes fits its 32 entries: left / right
+// selects a neighbour (a list wraps around at its ends, a slider stops there). A change is staged (round O3:
+// PlatGfxStage, host/plat/gfxsettings.h; nothing is applied or written yet), its row is drawn in the focus bar's
+// orange, and the rows are rebuilt from the staged view (a change can grey out other rows or change their choices).
+// Cross ("Apply changes" in the button help while changes are staged) applies them all and writes settings.ini; back
+// with staged changes asks "Apply changes?" (yes applies, no drops them, back stays). When display rows
+// (PlatGfxIsDisplayRow) were applied, "Keep these settings?" follows in the game's yes / no popup and reverts all of
+// them after 15 s without a yes.
 //
 // The Interface tab's first row is the PS2's HUD Options setting, tBEOptionDB::iHUDDetail (Full / Minimal / None),
-// handled as cFEStateOptionsHUD did: the HUD changed flag (the Options list's save prompt) is set, and the option
-// interface is submitted when the screen is left.
+// staged like the others and applied as cFEStateOptionsHUD did: the HUD changed flag (the Options list's save prompt)
+// is set, and the option interface is submitted when the screen is left.
 #define HOST 1
 #include <stdio.h>
 #include <string.h>
@@ -27,13 +33,18 @@
 #include "be/beintoption.h"
 #include "fe/festate.h"
 #include "fe/fepopupoptionreset.h"
+#include "ui/uidata.h"
+#include "ui/uigroup.h"
 #include "ui/uiengine.h"
+#include "ui/uiicon.h"
 #include "ui/uiinput.h"
 #include "ui/uilistbox.h"
 #include "ui/uimenu.h"
 #include "ui/uiscreen.h"
 #include "ui/uistatestack.h"
 #include "ui/uitext.h"
+#include "ui/uitexturebank.h"
+#include "ui/uivector.h"
 
 #include "../host/plat/eekernel.h"
 #include "../host/plat/gfxsettings.h"
@@ -51,7 +62,7 @@ cUIState* PcNewGraphicsOptions(cUIEngine* engine);
 
 namespace {
 
-/** The screen's rows: "0" (the tab row) .. "9", "a"; the value list box "<row>b", the name text "<row>t". */
+/** The screen's rows: "0" .. "9", "a"; the value list box "<row>b", the name text "<row>t". */
 enum { kScreenRows = 11 };
 
 /** The front end's id of the HUD Options state (cFECustom::getNextState / getPrevState), which this one replaces. */
@@ -66,6 +77,58 @@ enum { kKeepSeconds = 15 };
  * "Previous" stay.
  */
 const unsigned int kUnusedButtonHelp[] = {0x069acf73, 0x069acf75, 0x00077698, 0x007769a1};
+
+/** The cross's line of the button help (its text, its icon), shown as "Apply changes" while changes are staged. */
+const unsigned int kApplyText = 0x069acf73;
+const unsigned int kApplyIcon = 0x00077698;
+
+/** The colours of a row with a staged change: the focus bar's orange, and on the focused row (on the bar) pale gold;
+ *  a row without one gets the rows' own back (kTabOff / kTabOn). */
+const tARGB kStagedOff(1.0f, 155.0f / 255.0f, 62.0f / 255.0f, 0.0f);
+const tARGB kStagedOn(1.0f, 1.0f, 0.85f, 0.35f);
+
+/** What a closing popup asks the menu to do once it is gone (a state cannot be pushed while a popup closes). */
+enum { kDoNothing = 0, kDoApply = 1, kDoLeave = 2 };
+
+/** The staged HUD detail (tBEOptionDB::iHUDDetail), -1 when none: the game's own setting, staged by the menu. */
+int gHudStaged = -1;
+
+/** Queries in the staged view (PlatGfxStagedView) while it lives. */
+struct cStagedView {
+    cStagedView() : mWas(PlatGfxStagedView(1)) {}
+    ~cStagedView() { PlatGfxStagedView(mWas); }
+    int mWas;
+};
+
+/**
+ * The tab strip's pieces (round O3). The L1 / R1 pictures are the FE texture bank's elements that the help popup's
+ * "ps2l1" / "ps2r1" icons show ("help_popup", cFEStateNetHelpPopup); the strip's icons are made from the button help's
+ * triangle icon (so they are drawn as the help bar's are) with those elements. The tab names are made from a row's
+ * name text ("0t"), the highlight from the focus bar ("hl", a filled four-vertex cUIVector), whose colours it copies
+ * each frame, so it fades in with it.
+ */
+const int kTexL1 = 0x000699f2;
+const int kTexR1 = 0x00069a51;
+const unsigned int kTriangleIcon = 0x07769b89;
+
+/** The screen's dashed lines, by their hash names (their names are not known): groups of short dash icons, the
+ *  horizontal one over the rows (the strip stands on it) and the vertical one between names and values. */
+const unsigned int kRuleLine = 0x05c5de78;
+const unsigned int kColumnLine = 0x0e75f658;
+
+/** The strip's layout, in the screen's units (640 x 480): the gap between a picture and the first / last tab, a tab's
+ *  padding either side of its name, the space between tabs, and the gap between the strip and the line under it. */
+const float kIconGap = 8.0f;
+const float kTabPad = 8.0f;
+const float kTabSpace = 6.0f;
+const float kStripGap = 4.0f;
+
+/** The tab names' colours: the rows' (11my_rules' keyframes): the focused row's white, the others' dark brown. */
+const tARGB kTabOn(1.0f, 1.0f, 1.0f, 1.0f);
+const tARGB kTabOff(1.0f, 0.15f, 0.03f, 0.02f);
+
+/** The seconds the highlight takes to slide to a new tab (a fixed time: the same at any frame rate). */
+const float kSlideSeconds = 0.12f;
 
 /** The setting row key of the game's own HUD option (tBEOptionDB::iHUDDetail); the others are gfxsettings rows. */
 const char kHudKey[] = "hud";
@@ -86,6 +149,7 @@ const sRow kDisplayRows[] = {
     {"aspect_scaling", "Aspect scaling", "With a fixed aspect ratio: black bars, or stretched."},
     {"fov", "Field of view", "Degrees added to the PS2 camera's field of view."},
     {"widescreen", "Widescreen 3D", "A wide 3D view, in races only, or the PS2's 4:3."},
+    {"cutscene_letterbox", "Cutscene letterbox", "Auto: the PS2's letterbox only with Widescreen 3D off."},
     {"brightness", "Brightness", "The picture's brightness. 50 is the PS2's."},
 };
 
@@ -160,6 +224,69 @@ cUIThing* Find(cUIScreen* screen, const char* name)
     return screen ? screen->getObjectByHashName(GetHashValue32(name)) : 0;
 }
 
+/** The object record named @p name (or with the hash @p hash) in @p screen's own data, or 0. */
+tUIBaseObject* Record(cUIScreen* screen, unsigned int hash)
+{
+    tUIObjectBlock* block = screen ? screen->mpObjectBlock : 0;
+    if (!block)
+        return 0;
+    tUIBaseObject* rec = (tUIBaseObject*)(block + 1);
+    for (unsigned int i = 0; i < block->mNumObjects; i++, rec = (tUIBaseObject*)((char*)rec + rec->mByteSize))
+        if (rec->mHashID == hash)
+            return rec;
+    return 0;
+}
+
+/** A new object of @p screen made from its record @p hash, added to the screen's root group (drawn, updated and
+ *  deleted with the screen's own objects), or 0. Not in the screen's object list: the keyframes never move it. */
+cUIThing* MakeObject(cUIScreen* screen, unsigned int hash, const char* name)
+{
+    tUIBaseObject* rec = Record(screen, hash);
+    cUIThing* thing = rec ? screen->createObjectByStruct(rec) : 0;
+    if (!thing)
+        return 0;
+    thing->mHashName = GetHashValue32(name);
+    thing->mpEvents = 0;                        // no keyframer events of the record's object
+    screen->rootGroupPushBack(thing);
+    return thing;
+}
+
+/** The box of a group's children (@p box: left, top, right, bottom, absolute). @return 0 if it has none */
+int ChildrenBox(cUIThing* group, float* box)
+{
+    cList& list = ((cUIGroup*)group)->mList;
+    int n = 0;
+    for (cUIThing* c = (cUIThing*)list.first(); c && !c->isSentinel(); c = (cUIThing*)c->mpNext, n++) {
+        float l = group->mPosition.x + c->mPosition.x, t = group->mPosition.y + c->mPosition.y;
+        if (!n || l < box[0])
+            box[0] = l;
+        if (!n || t < box[1])
+            box[1] = t;
+        if (!n || l + c->mSize.x > box[2])
+            box[2] = l + c->mSize.x;
+        if (!n || t + c->mSize.y > box[3])
+            box[3] = t + c->mSize.y;
+    }
+    return n;
+}
+
+/** Shortens the top of a vertical dashed line (a group of dashes) so that it starts at @p y (absolute). */
+void ClipLineTop(cUIThing* group, float y)
+{
+    cList& list = ((cUIGroup*)group)->mList;
+    for (cUIThing* c = (cUIThing*)list.first(); c && !c->isSentinel(); c = (cUIThing*)c->mpNext) {
+        float over = y - (group->mPosition.y + c->mPosition.y);
+        if (over <= 0.0f)
+            continue;
+        if (over >= c->mSize.y) {
+            c->setVisible(0);
+            continue;
+        }
+        c->mPosition.y += over;
+        c->mSize.y -= over;
+    }
+}
+
 /** Sets @p text to the ASCII @p str, word-wrapped to the text's width (cUIText::setUnicodeStringWrap). */
 void SetWrapped(cUIText* text, const char* str)
 {
@@ -216,7 +343,7 @@ int Choices(const sRow& row, sPlatChoice* out, int* current)
             snprintf(out[n].value, sizeof out[n].value, "%d", n);
             snprintf(out[n].label, sizeof out[n].label, "%s", kHudNames[n]);
         }
-        *current = cBEOptionInterface_mOption.iHUDDetail % 3;
+        *current = (gHudStaged >= 0 ? gHudStaged : cBEOptionInterface_mOption.iHUDDetail) % 3;
         return n;
     }
     int lo, hi, step;
@@ -296,25 +423,61 @@ void SetActive(cUIThing* pair, cUIText* text, cUIListBox* box, int on)
 }
 
 /**
- * "Keep these settings?": the game's yes / no popup (cFEPopupOptionReset, the screen "111resetopts") with a
- * countdown; after kKeepSeconds without an answer it answers "no" and closes, as its "no" button does.
+ * The game's yes / no popup (cFEPopupOptionReset, the screen "111resetopts": "Would you like to save your Options?")
+ * with the PC's question on its "reset text"; getData(2) is the answer (1 yes, 0 no).
  */
-struct cPCPopupKeepDisplay : public cFEPopupOptionReset {
+struct cPCPopupYesNo : public cFEPopupOptionReset {
+    cPCPopupYesNo(cUIEngine* engine, cUIState* owner) : cFEPopupOptionReset(engine, owner) {}
+
+    /** Shows @p question on the popup. */
+    void ask(const char* question)
+    {
+        cUIText* text = (cUIText*)Find(mpScreen, "reset text");
+        if (text)
+            SetWrapped(text, question);
+    }
+
+    /**
+     * Answers "no" as pressing it does (cUIMenu::onInput's "next" on it): the popup's answer, then the item's select
+     * animation, whose end lets the popup close (cUIState::onLoseTransition waits for it).
+     */
+    void answerNo()
+    {
+        cUIThing* no = Find(mpScreen, "no");
+        cUIMenu* menu = no ? (cUIMenu*)no->mpParent : 0;
+        if (!menu) {
+            mAccept = 0;
+            mpEngine->mStateStack.pop(1);
+            return;
+        }
+        onWidgetEvent(no, cUIState::kONNEXT);
+        if (onWidgetMenu(menu, cUIMenu::kONNEXT, 1) & 0x100) {
+            unsigned short frame = no->getKeyframerEvent(2);
+            if (frame != cUIScreen::kNoFrame)
+                cUIScreen_playFrame(mpScreen, frame, 1);
+        }
+    }
+};
+
+/**
+ * "Keep these settings?" with a countdown; after kKeepSeconds without an answer it answers "no" and closes, as its
+ * "no" button does.
+ */
+struct cPCPopupKeepDisplay : public cPCPopupYesNo {
     cPCPopupKeepDisplay(cUIEngine* engine, cUIState* owner)
-        : cFEPopupOptionReset(engine, owner), mStartNs(HostMonotonicNs()), mShown(-1)
+        : cPCPopupYesNo(engine, owner), mStartNs(HostMonotonicNs()), mShown(-1)
     {
     }
 
-    /** The question with the seconds left, on the popup's "reset text". */
+    /** The question with the seconds left. */
     void showQuestion(int seconds)
     {
-        cUIText* text = (cUIText*)Find(mpScreen, "reset text");
         char buf[64];
-        if (!text || seconds == mShown)
+        if (seconds == mShown)
             return;
         mShown = seconds;
         snprintf(buf, sizeof buf, "Keep these settings? Reverting in %d s.", seconds);
-        SetWrapped(text, buf);
+        ask(buf);
     }
 
     virtual void onCreateScreen()
@@ -338,25 +501,37 @@ struct cPCPopupKeepDisplay : public cFEPopupOptionReset {
         if (mShown == 0)
             return;
         mShown = 0;
-        // What cUIMenu::onInput does for "next" on "no": the popup's answer, then the item's select animation, whose
-        // end lets the popup close (cUIState::onLoseTransition waits for it).
-        cUIThing* no = Find(mpScreen, "no");
-        cUIMenu* menu = no ? (cUIMenu*)no->mpParent : 0;
-        if (!menu) {
-            mAccept = 0;
-            mpEngine->mStateStack.pop(1);
-            return;
-        }
-        onWidgetEvent(no, cUIState::kONNEXT);
-        if (onWidgetMenu(menu, cUIMenu::kONNEXT, 1) & 0x100) {
-            unsigned short frame = no->getKeyframerEvent(2);
-            if (frame != cUIScreen::kNoFrame)
-                cUIScreen_playFrame(mpScreen, frame, 1);
-        }
+        answerNo();
     }
 
     unsigned long long mStartNs;
     int mShown;
+};
+
+/** "Apply changes?" when backing out with staged changes: yes, no, or back (mBack: stay in the menu). */
+struct cPCPopupApply : public cPCPopupYesNo {
+    cPCPopupApply(cUIEngine* engine, cUIState* owner) : cPCPopupYesNo(engine, owner), mBack(0) {}
+
+    virtual void onCreateScreen()
+    {
+        cFEPopupOptionReset::onCreateScreen();
+        ask("Apply changes?");
+    }
+
+    /** Back closes the popup as "no" does, marked as a back (the menu stays). */
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
+    {
+        if (event == cUIState::kONPREV && !mBack) {
+            mBack = 1;
+            if (mpEngine->mpSound)
+                mpEngine->mpSound->playSound(cUISoundInterface::kMenuCancel);
+            answerNo();
+            return;
+        }
+        cFEPopupOptionReset::onWidgetEvent(widget, event);
+    }
+
+    int mBack;
 };
 
 } // namespace
@@ -366,9 +541,18 @@ struct cPCPopupKeepDisplay : public cFEPopupOptionReset {
  * replaces in the Options list, so the front end's way back (cFECustom::getPrevState) is the Options list's.
  */
 struct cPCStateGraphicsOptions : public cFEState {
-    explicit cPCStateGraphicsOptions(cUIEngine* engine) : cFEState(engine), mTab(0)
+    explicit cPCStateGraphicsOptions(cUIEngine* engine)
+        : cFEState(engine), mTab(0), mTabBar(0), mSlideFrom(-1.0f), mSlideFromW(0.0f), mSlideStart(0), mAsking(0),
+          mLeaveAfter(0), mDeferred(0), mMarked(0)
     {
         mHashName = kStateHudOptions;
+        for (int t = 0; t < kTabCount; t++) {
+            mTabText[t] = 0;
+            mFocus[t] = -1;
+            mBox[t][0] = mBox[t][1] = 0.0f;
+        }
+        mShoulder[0] = mShoulder[1] = 0;
+        mBarAt[0] = mBarAt[1] = 0.0f;
     }
 
     virtual void onCreateScreen();
@@ -376,21 +560,55 @@ struct cPCStateGraphicsOptions : public cFEState {
     virtual void onWidgetEvent(cUIThing* widget, unsigned int event);
     virtual int onWidgetMenu(cUIMenu* menu, unsigned int event, unsigned int index);
     virtual void onPopupEvent(cUIState* popup, unsigned int event);
+    virtual void onPreRender2D();
+    virtual void onUpdate();
 
   private:
     cUIMenu* menu() { return (cUIMenu*)Find(mpScreen, "Menu"); }
-    /** Fills screen row @p i (1..) with @p row, or hides it (@p row null). */
+    /** Fills screen row @p i with @p row, or hides it (@p row null). */
     void fillRow(int i, const sRow* row);
-    /** Fills the tab row and the current tab's rows. */
+    /** Fills the current tab's rows. */
     void fill();
+    /** Makes the tab strip's objects (the pictures, the names, the highlight). */
+    void makeStrip();
+    /** Lays the strip out over the menu and slides the highlight; each frame, transitions included. */
+    void layoutStrip();
+    /** The first row of the current tab the menu can select from row @p from on (wrapping), or 0. */
+    int selectableRow(int from);
+    /** 1 when changes are staged (gfxsettings' or the HUD detail). */
+    bool pending();
+    /** Applies the staged changes (then "Keep these settings?" when display rows were among them). */
+    void apply();
+    /** Leaves for the Options list, as HUD Options' back did (@p misc: the back widget's misc data). */
+    void leave(int misc);
+    /** Backs out as the menu's back press does: leave, then the selected row's back animation (the screen's exit,
+     *  which the state's leaving waits for). For a back decided in a popup. */
+    void back();
+    /** The button help's cross line: "Apply changes" while changes are staged, else hidden. */
+    void showApply();
+    /** Draws the rows with a staged change in kStagedOff / kStagedOn, and the others back in the rows' colours. */
+    void markRows();
     /** Moves setting row @p row of the current tab @p delta choices: applies it, then refills. */
     void change(int row, int delta);
-    /** Shows tab @p tab (wrapping); the selection stays on its row when that row can be selected. */
+    /** Shows tab @p tab (wrapping) and selects the row it had focused (its first selectable one the first time). */
     void setTab(int tab);
     /** The help line of the menu's selected row. */
     void showHelp();
 
     int mTab;
+    int mFocus[kTabCount];          ///< each tab's focused row (-1: not shown yet)
+    cUIText* mTabText[kTabCount];   ///< the strip's tab names
+    cUIIcon* mShoulder[2];          ///< the L1 and R1 pictures
+    cUIVector* mTabBar;             ///< the active tab's highlight (a copy of the focus bar)
+    float mBox[kTabCount][2];       ///< each tab's box: left x and width (the screen's units), from the last layout
+    float mBarAt[2];                ///< the highlight's box now (x, width)
+    float mSlideFrom;               ///< the highlight's x when the slide began (-1: no slide; placed at once)
+    float mSlideFromW;              ///< ... and its width
+    unsigned long long mSlideStart; ///< the slide's start (HostMonotonicNs)
+    int mAsking;                    ///< the popup up: 0 none, 1 "Apply changes?", 2 "Keep these settings?"
+    int mLeaveAfter;                ///< leave once the keep popup is answered (back, then "yes" to apply)
+    int mDeferred;                  ///< what a closing popup asked for, done at the next update: kDoApply / kDoLeave
+    unsigned int mMarked;           ///< the rows drawn in the staged colours (bit per screen row)
 };
 
 /** Builds the screen: the Custom Rules layout with the PC's title, the tab row and the first tab. */
@@ -419,14 +637,18 @@ void cPCStateGraphicsOptions::onCreateScreen()
         if (box)
             box->mAttr.mOrientation = cUIThing::kORIENTATION_HORIZONTAL;
     }
+    PlatGfxDiscard();
+    gHudStaged = -1;
+    makeStrip();
     fill();
     cUIMenu* m = menu();
     if (m) {
         m->mAttr.mWrap = true;
         m->setScrollableMenu(kScreenRows);
-        m->setSelectedByIndex(0);
+        m->setSelectedByIndex(selectableRow(0));
     }
     showHelp();
+    showApply();
     HostLog("pc", "graphics options: opened");
 }
 
@@ -472,28 +694,24 @@ void cPCStateGraphicsOptions::fill()
 {
     if (!mpScreen)
         return;
-    cUIText* text = (cUIText*)Find(mpScreen, RowName(0, "t"));
-    cUIListBox* box = (cUIListBox*)Find(mpScreen, RowName(0, "b"));
-    if (text)
-        text->setAsciiString("Tab");
-    if (box) {
-        box->deleteAllEntries();
-        for (int t = 0; t < kTabCount; t++)
-            box->addEntryByAsciiString(kTabs[t].name, t);
-        box->setCurrentEntryByIndex(mTab);
-    }
+    cStagedView view;
     const sTab& tab = kTabs[mTab];
-    for (int i = 1; i < kScreenRows; i++)
-        fillRow(i, i - 1 < tab.count ? &tab.rows[i - 1] : 0);
+    for (int i = 0; i < kScreenRows; i++)
+        fillRow(i, i < tab.count ? &tab.rows[i] : 0);
 }
 
 void cPCStateGraphicsOptions::setTab(int tab)
 {
-    mTab = (tab + kTabCount) % kTabCount;
-    fill();
     cUIMenu* m = menu();
-    if (m && !onWidgetMenu(m, cUIMenu::kISHIGHLIGHTABLE, m->mScrollItemCurrent))
-        m->setSelectedByIndex(0);
+    if (m)
+        mFocus[mTab] = m->mScrollItemCurrent;
+    mTab = (tab + kTabCount) % kTabCount;
+    mSlideFrom = mBarAt[0];                 // the highlight slides from where it is now (mid-slide too)
+    mSlideFromW = mBarAt[1];
+    mSlideStart = HostMonotonicNs();
+    fill();
+    if (m)
+        m->setSelectedByIndex(selectableRow(mFocus[mTab] < 0 ? 0 : mFocus[mTab]));
     showHelp();
 }
 
@@ -505,24 +723,99 @@ void cPCStateGraphicsOptions::change(int row, int delta)
     const sRow& r = tab.rows[row];
     static sPlatChoice choices[kPlatChoicesMax];
     int current;
-    int n = Choices(r, choices, &current);
-    int next = Step(current, delta, n, !IsSlider(r));
-    if (next < 0 || next == current)
-        return;
-    HostLog("pc", "graphics options: %s = %s", r.key, choices[next].value);
-    if (IsHud(r)) {
-        cBEOptionInterface_mOption.iHUDDetail = next;
-        cFEStateOptions_hudChangedFlag = 1;
-    } else if (PlatGfxIsDisplayRow(r.key)) {
-        if (!PlatGfxDisplayPending())
-            PlatGfxDisplayBegin();
-        PlatGfxSet(r.key, choices[next].value);
-        mpEngine->mStateStack.pushPopup(new ("cPCPopupKeepDisplay", 0x100, 0) cPCPopupKeepDisplay(mpEngine, this));
-    } else {
-        PlatGfxSet(r.key, choices[next].value);
+    {
+        cStagedView view;
+        int n = Choices(r, choices, &current);
+        int next = Step(current, delta, n, !IsSlider(r));
+        if (next < 0 || next == current)
+            return;
+        HostLog("pc", "graphics options: %s = %s (staged)", r.key, choices[next].value);
+        if (IsHud(r))
+            gHudStaged = next == (int)(cBEOptionInterface_mOption.iHUDDetail % 3) ? -1 : next;
+        else
+            PlatGfxStage(r.key, choices[next].value);
     }
     fill();
     showHelp();
+    showApply();
+}
+
+bool cPCStateGraphicsOptions::pending()
+{
+    return PlatGfxStagedCount() > 0 || gHudStaged >= 0;
+}
+
+void cPCStateGraphicsOptions::apply()
+{
+    if (gHudStaged >= 0) {
+        cBEOptionInterface_mOption.iHUDDetail = gHudStaged;
+        cFEStateOptions_hudChangedFlag = 1;
+        gHudStaged = -1;
+    }
+    PlatGfxCommit();
+    HostLog("pc", "graphics options: changes applied");
+    fill();
+    showHelp();
+    showApply();
+    if (PlatGfxDisplayPending()) {
+        mAsking = 2;
+        mpEngine->mStateStack.pushPopup(new ("cPCPopupKeepDisplay", 0x100, 0) cPCPopupKeepDisplay(mpEngine, this));
+    } else if (mLeaveAfter) {
+        back();
+    }
+}
+
+void cPCStateGraphicsOptions::leave(int misc)
+{
+    mLeaveAfter = 0;
+    PlatGfxDiscard();
+    gHudStaged = -1;
+    cBE::getBE()->getInterface(kInt_Option)->submit();
+    cUIState* prev = mpEngine->mpCustom->getPrevState(this, misc);
+    if (prev)
+        mpEngine->mStateStack.push(prev);
+}
+
+void cPCStateGraphicsOptions::showApply()
+{
+    cUIText* text = mpScreen ? (cUIText*)mpScreen->getObjectByHashName(kApplyText) : 0;
+    cUIThing* icon = mpScreen ? mpScreen->getObjectByHashName(kApplyIcon) : 0;
+    bool on = pending();
+    if (text) {
+        if (on)
+            text->setAsciiString("Apply changes");
+        text->setVisible(on);
+    }
+    if (icon)
+        icon->setVisible(on);
+}
+
+void cPCStateGraphicsOptions::markRows()
+{
+    cUIMenu* m = menu();
+    const sTab& tab = kTabs[mTab];
+    unsigned int marked = 0;
+    for (int i = 0; pending() && i < kScreenRows && i < tab.count; i++) {   // (nothing staged: no queries)
+        const sRow& r = tab.rows[i];
+        if (IsHud(r) ? gHudStaged >= 0 : PlatGfxRowStaged(r.key))
+            marked |= 1u << i;
+    }
+    for (int i = 0; i < kScreenRows; i++) {
+        unsigned int bit = 1u << i;
+        if (!((marked | mMarked) & bit))
+            continue;                           // never marked: the game's own colours
+        bool focused = m && (int)m->mScrollItemCurrent == i;
+        const tARGB& colour = marked & bit ? (focused ? kStagedOn : kStagedOff) : (focused ? kTabOn : kTabOff);
+        cUIThing* parts[2] = {Find(mpScreen, RowName(i, "t")), Find(mpScreen, RowName(i, "b"))};
+        for (int k = 0; k < 2; k++) {
+            if (!parts[k])
+                continue;
+            float alpha = parts[k]->mColour.A;
+            parts[k]->mColour = colour;
+            parts[k]->mColour.A = alpha;
+        }
+    }
+    mMarked = marked;
 }
 
 void cPCStateGraphicsOptions::showHelp()
@@ -531,12 +824,11 @@ void cPCStateGraphicsOptions::showHelp()
     cUIMenu* m = menu();
     if (!help || !m)
         return;
-    int row = m->mScrollItemCurrent - 1;
+    int row = m->mScrollItemCurrent;
     const sTab& tab = kTabs[mTab];
-    if (row < 0)
-        SetWrapped(help, "Press L1 / R1 to change tabs.");
-    else if (row < tab.count && IsHud(tab.rows[row]))
-        SetWrapped(help, kHudHelp[cBEOptionInterface_mOption.iHUDDetail % 3]);
+    cStagedView view;
+    if (row < tab.count && IsHud(tab.rows[row]))
+        SetWrapped(help, kHudHelp[(gHudStaged >= 0 ? gHudStaged : cBEOptionInterface_mOption.iHUDDetail) % 3]);
     else if (row < tab.count) {
         sPlatChoice choices[kPlatChoicesMax];
         int current = -1;
@@ -548,9 +840,23 @@ void cPCStateGraphicsOptions::showHelp()
     }
 }
 
-/** L1 / R1 switch tabs from any row, with the menu's left-right sound. */
+/**
+ * L1 / R1 switch tabs from any row, with the menu's left-right sound. With staged changes, cross applies them and
+ * back asks "Apply changes?" first.
+ */
 bool cPCStateGraphicsOptions::onInputBegin(cUIInput* input)
 {
+    if ((input->isNext() || input->isPrevious()) && pending()) {
+        if (mpEngine->mpSound)
+            mpEngine->mpSound->playSound(cUISoundInterface::kMenuSelect);
+        if (input->isNext()) {
+            apply();
+        } else {
+            mAsking = 1;
+            mpEngine->mStateStack.pushPopup(new ("cPCPopupApply", 0x100, 0) cPCPopupApply(mpEngine, this));
+        }
+        return true;
+    }
     if (!input->isLShift1() && !input->isRShift1())
         return false;
     setTab(mTab + (input->isRShift1() ? 1 : -1));
@@ -566,26 +872,17 @@ void cPCStateGraphicsOptions::onWidgetEvent(cUIThing* widget, unsigned int event
     switch (event) {
     case cUIState::kONCHANGE: {
         int data = ((cUIListBox*)widget)->getCurrentEntryData();
-        if (widget->mHashName == GetHashValue32(RowName(0, "b"))) {
-            setTab(data);
-            break;
-        }
-        for (int i = 1; i < kScreenRows; i++)
+        for (int i = 0; i < kScreenRows; i++)
             if (widget->mHashName == GetHashValue32(RowName(i, "b")))
-                change(i - 1, data);
+                change(i, data);
         break;
     }
     case cUIState::kONGAINFOCUS:
         showHelp();
         break;
-    case cUIState::kONPREV: {
-        // As HUD Options' back did: submit the option interface, then the front end's previous state.
-        cBE::getBE()->getInterface(kInt_Option)->submit();
-        cUIState* prev = mpEngine->mpCustom->getPrevState(this, widget->mMiscData);
-        if (prev)
-            mpEngine->mStateStack.push(prev);
+    case cUIState::kONPREV:                     // nothing staged (onInputBegin asks first otherwise)
+        leave(widget->mMiscData);
         break;
-    }
     }
 }
 
@@ -597,26 +894,203 @@ int cPCStateGraphicsOptions::onWidgetMenu(cUIMenu* menu, unsigned int event, uns
         return 0x100;
     case cUIMenu::kISHIGHLIGHTABLE: {
         const sTab& tab = kTabs[mTab];
-        int row = (int)index - 1;
-        return row < 0 || (row < tab.count && IsActive(tab.rows[row]));
+        int row = (int)index;
+        cStagedView view;
+        return row < tab.count && IsActive(tab.rows[row]);
     }
     }
     return 0x101;
 }
 
-/** The keep popup closed: a yes keeps the display settings; a no or the timeout reverts them. */
+int cPCStateGraphicsOptions::selectableRow(int from)
+{
+    const sTab& tab = kTabs[mTab];
+    cStagedView view;
+    for (int k = 0; k < tab.count; k++) {
+        int row = (from + k) % tab.count;
+        if (IsActive(tab.rows[row]))
+            return row;
+    }
+    return 0;
+}
+
+void cPCStateGraphicsOptions::makeStrip()
+{
+    for (int t = 0; t < kTabCount; t++) {
+        char name[24];
+        snprintf(name, sizeof name, "pc tab %d", t);
+        mTabText[t] = (cUIText*)MakeObject(mpScreen, GetHashValue32(RowName(0, "t")), name);
+        if (mTabText[t]) {
+            mTabText[t]->setAsciiString(kTabs[t].name);
+            mTabText[t]->mAttr.mPivot = kPivotMiddleCenter;
+        }
+    }
+    // The highlight after the names in the list, but on the focus bar's draw layer, below the text's.
+    mTabBar = (cUIVector*)MakeObject(mpScreen, GetHashValue32("hl"), "pc tab bar");
+    if (mTabBar && mTabBar->mAttrVector.mNumVertices != 4)
+        mTabBar->setVisible(0), mTabBar = 0;
+    cUITextureBank& bank = mpEngine->mTextureBank;
+    const int textures[2] = {kTexL1, kTexR1};
+    for (int i = 0; i < 2; i++) {
+        mShoulder[i] = (cUIIcon*)MakeObject(mpScreen, kTriangleIcon, i ? "pc tab r1" : "pc tab l1");
+        const cTextureElement* element = bank.getElementByHashname(textures[i]);
+        if (mShoulder[i] && element) {
+            mShoulder[i]->setElement(element);
+            mShoulder[i]->mAttr.mPivot = kPivotMiddleCenter;
+        } else if (mShoulder[i]) {
+            mShoulder[i]->setVisible(0);
+        }
+    }
+}
+
+void cPCStateGraphicsOptions::layoutStrip()
+{
+    cUIText* row = (cUIText*)Find(mpScreen, RowName(0, "t"));
+    cUIThing* focusBar = Find(mpScreen, "hl");
+    cUIThing* triangle = mpScreen ? mpScreen->getObjectByHashName(kTriangleIcon) : 0;
+    cUIThing* help = Find(mpScreen, "rule help");
+    cUIThing* rule = mpScreen ? mpScreen->getObjectByHashName(kRuleLine) : 0;
+    cUIThing* column = mpScreen ? mpScreen->getObjectByHashName(kColumnLine) : 0;
+    float line[4];
+    if (!row || !focusBar || !triangle || !help || !rule || !ChildrenBox(rule, line))
+        return;
+    if (column)                             // the column line starts under the strip's line, not across the strip
+        ClipLineTop(column, line[3]);
+    // Widths at the rows' scale (keyframed: known once the screen has run a frame), centred on the line.
+    float width[kTabCount], total = 0.0f;
+    for (int t = 0; t < kTabCount; t++) {
+        width[t] = 0.0f;
+        if (!mTabText[t])
+            continue;
+        mTabText[t]->mScale = row->mScale;
+        t3Vector extent;
+        mTabText[t]->getTextExtent(&extent);
+        width[t] = extent.x + 2.0f * kTabPad;
+        total += width[t] + (t ? kTabSpace : 0.0f);
+    }
+    float icon = triangle->mSize.x;
+    cUIVector* bar = (cUIVector*)focusBar;
+    float height = bar->mAttrVector.mNumVertices >= 3 ? bar->mpVertexPosition[2].y : 20.0f;
+    float centre = (line[0] + line[2]) * 0.5f;
+    float top = line[1] - kStripGap - height;
+    float x = centre - total * 0.5f;
+    float alpha = help->mColour.A;          // the rows' fade in (the screen's keyframes)
+    // The active name turns white as the focus bar appears (its vertex colours are 0..255), as the focused row's does.
+    float on = bar->mAttrVector.mNumVertices ? bar->mpVertexColour[0].A / 255.0f : 1.0f;
+    on = on < 0.0f ? 0.0f : on > 1.0f ? 1.0f : on;
+    for (int t = 0; t < kTabCount; t++) {
+        mBox[t][0] = x;
+        mBox[t][1] = width[t];
+        if (mTabText[t]) {
+            mTabText[t]->mPosition.x = x + width[t] * 0.5f;
+            mTabText[t]->mPosition.y = top + height * 0.5f;
+            float k = t == mTab ? on : 0.0f;
+            mTabText[t]->mColour = tARGB(alpha, kTabOff.R + (kTabOn.R - kTabOff.R) * k,
+                                         kTabOff.G + (kTabOn.G - kTabOff.G) * k,
+                                         kTabOff.B + (kTabOn.B - kTabOff.B) * k);
+        }
+        x += width[t] + kTabSpace;
+    }
+    for (int i = 0; i < 2; i++) {
+        if (!mShoulder[i])
+            continue;
+        mShoulder[i]->mSize = triangle->mSize;
+        mShoulder[i]->mPosition.x = i ? centre + total * 0.5f + kIconGap + icon * 0.5f
+                                      : centre - total * 0.5f - kIconGap - icon * 0.5f;
+        mShoulder[i]->mPosition.y = top + height * 0.5f;
+        mShoulder[i]->mColour.A = alpha;
+    }
+    // The highlight: the active tab's box, sliding there over kSlideSeconds after a switch.
+    float to = mBox[mTab][0], toW = mBox[mTab][1];
+    float f = 1.0f;
+    if (mSlideFrom >= 0.0f && mSlideFromW > 0.0f) {
+        f = (float)((HostMonotonicNs() - mSlideStart) / 1e9) / kSlideSeconds;
+        if (f >= 1.0f)
+            f = 1.0f, mSlideFrom = -1.0f;
+    }
+    float e = 1.0f - (1.0f - f) * (1.0f - f) * (1.0f - f);      // ease out
+    mBarAt[0] = f < 1.0f ? mSlideFrom + (to - mSlideFrom) * e : to;
+    mBarAt[1] = f < 1.0f ? mSlideFromW + (toW - mSlideFromW) * e : toW;
+    if (mTabBar) {
+        mTabBar->mPosition.x = mBarAt[0];
+        mTabBar->mPosition.y = top;
+        const float corner[4][2] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}};
+        for (int v = 0; v < 4; v++) {
+            mTabBar->mpVertexPosition[v].x = corner[v][0] * mBarAt[1];
+            mTabBar->mpVertexPosition[v].y = corner[v][1] * height;
+            mTabBar->mpVertexColour[v] = bar->mpVertexColour[v];
+        }
+    }
+}
+
+/** Each frame, before the screen draws (its transitions included): the strip follows the menu. */
+void cPCStateGraphicsOptions::onPreRender2D()
+{
+    cUIState::onPreRender2D();
+    layoutStrip();
+    markRows();
+}
+
+/**
+ * A popup closed. "Apply changes?": yes applies, then leaves (after "Keep these settings?" when display rows were
+ * applied); no drops the changes and leaves; back stays. "Keep these settings?": a yes keeps the display settings,
+ * a no or the timeout reverts them (then leaves, if that was the way out).
+ */
 void cPCStateGraphicsOptions::onPopupEvent(cUIState* popup, unsigned int event)
 {
     if (event != cUIState::kONPOPUPDESTROY || popup->mHashName != GetHashValue32("111resetopts"))
         return;
-    bool keep = popup->getData(2) != 0;
-    if (keep)
+    int asking = mAsking;
+    bool yes = popup->getData(2) != 0;
+    mAsking = 0;
+    if (asking == 1) {
+        if (((cPCPopupApply*)popup)->mBack) {
+            HostLog("pc", "graphics options: apply prompt backed out of");
+        } else if (yes) {
+            mLeaveAfter = 1;
+            mDeferred = kDoApply;
+        } else {
+            mDeferred = kDoLeave;
+        }
+        return;
+    }
+    if (yes)
         PlatGfxDisplayConfirm();
     else
         PlatGfxDisplayRevert();
-    HostLog("pc", "graphics options: display settings %s", keep ? "kept" : "reverted");
+    HostLog("pc", "graphics options: display settings %s", yes ? "kept" : "reverted");
     fill();
     showHelp();
+    if (mLeaveAfter)
+        mDeferred = kDoLeave;
+}
+
+/** The deferred action of a closed popup (onPopupEvent), once it is gone. */
+void cPCStateGraphicsOptions::onUpdate()
+{
+    cUIState::onUpdate();
+    int what = mDeferred;
+    mDeferred = kDoNothing;
+    if (what == kDoApply)
+        apply();
+    else if (what == kDoLeave)
+        back();
+}
+
+void cPCStateGraphicsOptions::back()
+{
+    cUIMenu* m = menu();
+    cUIThing* item = m ? m->mpSelected : 0;
+    if (!item) {
+        leave(0);
+        return;
+    }
+    onWidgetEvent(item, cUIState::kONPREV);     // as cUIMenu::onInput's back: the state's event, then the animation
+    if (onWidgetMenu(m, cUIMenu::kONPREVIOUS, m->mScrollItemCurrent - m->mScrollItemOffset) & 0x100) {
+        unsigned short frame = item->getKeyframerEvent(3);
+        if (frame != cUIScreen::kNoFrame)
+            cUIScreen_playFrame(mpScreen, frame, 1);
+    }
 }
 
 /** A new Graphics Options state, for the Options list (pc/options.cpp). */

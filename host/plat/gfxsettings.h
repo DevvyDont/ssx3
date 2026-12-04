@@ -10,6 +10,11 @@
 // them, PlatGfxSet then applies the changes but holds their write to settings.ini until PlatGfxDisplayConfirm;
 // PlatGfxDisplayRevert puts the snapshot back (applied, nothing written). The 15 s timer is the menu's.
 //
+// Staging (round O3, the menu's Apply): PlatGfxStage is PlatGfxSet into a staged view (nothing applied or written);
+// PlatGfxValue / Choices / RowActive answer from that view while PlatGfxStagedView is on, so dependent rows follow
+// the staged values; PlatGfxCommit applies and writes them all (the display keys through PlatGfxDisplayBegin, kept
+// or reverted together), PlatGfxDiscard drops them. PlatGfxSet itself (the console's `set`) applies at once as before.
+//
 // Threads: call from the game's main thread (the front end, the console). Changes that touch the window or the GPU
 // are applied by the window's thread at its next frame (the same thread: the D3D11 back end pumps there).
 #ifndef HOST_PLAT_GFXSETTINGS_H
@@ -77,6 +82,22 @@ void PlatGfxDisplayConfirm(void);
 void PlatGfxDisplayRevert(void);
 /** 1 between PlatGfxDisplayBegin and its confirm / revert. */
 int PlatGfxDisplayPending(void);
+
+/** Round O3: stages row @p row = @p value (as PlatGfxSet, in the staged view; a change back is dropped). @return 1 */
+int PlatGfxStage(const char* row, const char* value);
+/** Round O3: 1 = the queries above answer from the staged view, 0 = from the settings. @return the previous state */
+int PlatGfxStagedView(int on);
+/** Round O3: the number of staged keys (each differs from its setting). */
+int PlatGfxStagedCount(void);
+/** Round O3: 1 when row @p row's value in the staged view differs from the settings'. */
+int PlatGfxRowStaged(const char* row);
+/** Round O3: drops every staged change. */
+void PlatGfxDiscard(void);
+/**
+ * Round O3: applies and writes every staged change, then drops them. Display keys among them start a display try
+ * first (PlatGfxDisplayBegin: confirm or revert follows; PlatGfxDisplayPending says so). @return the keys applied
+ */
+int PlatGfxCommit(void);
 
 #ifdef __cplusplus
 }

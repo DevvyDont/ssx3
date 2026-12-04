@@ -31,6 +31,7 @@ static const sFixed kAspect[] = {{"auto", "Dynamic"}, {"4:3", "4:3"}, {"16:9", "
                                  {"21:9", "21:9"}, {"32:9", "32:9"}};
 static const sFixed kAspectScaling[] = {{"bars", "Black bars"}, {"stretch", "Stretched"}};
 static const sFixed kWidescreen[] = {{"1", "On"}, {"race", "Races only"}, {"0", "Off (4:3)"}};
+static const sFixed kCutsceneLetterbox[] = {{"auto", "Auto"}, {"0", "Off"}, {"1", "PS2"}};
 static const sFixed kRenderResolution[] = {{"50", "50%"}, {"67", "67%"}, {"75", "75%"}, {"85", "85%"},
                                            {"100", "100%"}, {"125", "125%"}, {"150", "150%"}, {"175", "175%"},
                                            {"200", "200%"}};
@@ -58,6 +59,7 @@ static const sFixedRow kFixedRows[] = {
     FIXED("vsync", kOnOff),             FIXED("frame_smoothing", kOnOff), FIXED("ps2_30fps_lock", kLock30),
     FIXED("background_fps", kBackground), FIXED("ui", kUi),               FIXED("ui_width", kUiWidth),
     FIXED("ui_images", kUiImages),      FIXED("perf_overlay", kOffOn),    FIXED("intro_movies", kOnOff),
+    FIXED("cutscene_letterbox", kCutsceneLetterbox),
 };
 enum { kNumFixedRows = sizeof kFixedRows / sizeof kFixedRows[0] };
 
@@ -74,6 +76,43 @@ enum { kNumDisplayKeys = sizeof kDisplayKeys / sizeof kDisplayKeys[0], kValueMax
 static int gPending;                                    // a display change is being tried (PlatGfxDisplayBegin)
 static char gSnapshot[kNumDisplayKeys][kValueMax];      // the display keys then
 static unsigned char gHeld[kNumDisplayKeys];            // changed since: written at the confirm
+
+/** Round O3: the staged changes (the menu's Apply): keys and values, set through PlatGfxStage, applied and written
+ *  by PlatGfxCommit. Read through Get / GetInt while the staged view is on, written by Store while staging. */
+enum { kMaxStaged = 32, kKeyMax = 40 };
+typedef struct {
+    char key[kKeyMax];
+    char value[kValueMax];
+} sStaged;
+static sStaged gStaged[kMaxStaged];
+static int gNumStaged;
+static int gStaging;                                    // Store writes the staged view (PlatGfxStage)
+static int gView;                                       // Get / GetInt read the staged view (PlatGfxStagedView)
+
+/** The staged entry of @p key, or 0. */
+static sStaged* Staged(const char* key)
+{
+    for (int i = 0; i < gNumStaged; i++)
+        if (!strcmp(gStaged[i].key, key))
+            return &gStaged[i];
+    return 0;
+}
+
+/** Setting @p key: its staged value in the staged view, else PlatSetting's. */
+static const char* Get(const char* key)
+{
+    sStaged* st = gView ? Staged(key) : 0;
+    return st ? st->value : PlatSetting(key);
+}
+
+/** Get as an integer (as PlatSettingInt: @p fallback when empty or not a number). */
+static int GetInt(const char* key, int fallback)
+{
+    const char* v = Get(key);
+    char* end;
+    long n = strtol(v, &end, 10);
+    return end == v ? fallback : (int)n;
+}
 
 /** Windowed sizes offered (those that fit the monitor), the largest first. */
 static const int kWindowSizes[][2] = {{3840, 2160}, {2560, 1440}, {1920, 1200}, {1920, 1080}, {1680, 1050},
@@ -115,16 +154,16 @@ static void FormatHz(float hz, char* buf, int size)
 /** The window mode in effect: the setting (fullscreen = 1 reads as borderless when it names none). */
 static const char* WindowMode(void)
 {
-    const char* m = PlatSetting("window_mode");
+    const char* m = Get("window_mode");
     if (!strcmp(m, "windowed") || !strcmp(m, "borderless") || !strcmp(m, "exclusive"))
         return m;
-    return PlatSettingInt("fullscreen", 0) ? "borderless" : "windowed";
+    return GetInt("fullscreen", 0) ? "borderless" : "windowed";
 }
 
 /** fullscreen_mode -> @p mode (w, h, hz: 0 = the size's highest); the desktop's size when empty or bad. */
 static void FullscreenMode(sPlatDisplayMode* mode)
 {
-    const char* v = PlatSetting("fullscreen_mode");
+    const char* v = Get("fullscreen_mode");
     float hz = 0.0f;
     memset(mode, 0, sizeof *mode);
     if (sscanf(v, "%dx%d@%f", &mode->w, &mode->h, &hz) >= 2 && mode->w > 0 && mode->h > 0) {
@@ -242,7 +281,7 @@ static int PerfItem(const char* row)
 /** 1 when perf_overlay_items lists @p item. */
 static int PerfHas(const char* item)
 {
-    const char* s = PlatSetting("perf_overlay_items");
+    const char* s = Get("perf_overlay_items");
     size_t len = strlen(item);
     while (*s) {
         size_t n = strcspn(s, ", \t");
@@ -268,7 +307,7 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
         if (!strcmp(wm, "exclusive"))
             FullscreenMode(&m);
         else if (strcmp(wm, "borderless") || !PlatWindowDesktopMode(0, &m))     // borderless: the monitor's size
-            m.w = PlatSettingInt("window_width", 1920), m.h = PlatSettingInt("window_height", 1080);
+            m.w = GetInt("window_width", 1920), m.h = GetInt("window_height", 1080);
         snprintf(buf, (size_t)size, "%dx%d", m.w, m.h);
         return buf;
     } else if (!strcmp(row, "refresh")) {
@@ -280,17 +319,17 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
             snprintf(buf, (size_t)size, "max");
         return buf;
     } else if (!strcmp(row, "monitor")) {
-        int i = PlatSettingInt("monitor", 0);
+        int i = GetInt("monitor", 0);
         if (i < 1 || i > PlatWindowDisplayCount())
             i = PlatWindowCurrentDisplay();
         snprintf(buf, (size_t)size, "%d", i > 0 ? i : 1);
         return buf;
     } else if (!strcmp(row, "msaa")) {
-        int s = PlatSettingInt("msaa", 4);
+        int s = GetInt("msaa", 4);
         snprintf(buf, (size_t)size, "%d", s >= 8 ? 8 : s >= 4 ? 4 : s >= 2 ? 2 : 1);
         return buf;
     } else if (!strcmp(row, "anisotropy")) {
-        v = PlatSetting("anisotropy");
+        v = Get("anisotropy");
         if (strcmp(v, "bilinear") && strcmp(v, "trilinear")) {
             int a = atoi(v);
             if (a <= 1) {
@@ -301,26 +340,26 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
             }
         }
     } else if (!strcmp(row, "shadow_scale")) {
-        int s = PlatSettingInt("shadow_scale", 4);
+        int s = GetInt("shadow_scale", 4);
         snprintf(buf, (size_t)size, "%d", s < 1 ? 1 : s > 4 ? 4 : s);
         return buf;
     } else if (!strcmp(row, "fps")) {
-        v = PlatSetting("fps");
+        v = Get("fps");
         if (!*v || !strcmp(v, "0"))
             v = "native";
     } else if (!strcmp(row, "fov") || !strcmp(row, "brightness") || !strcmp(row, "render_resolution")) {
-        snprintf(buf, (size_t)size, "%d", PlatSettingInt(row, !strcmp(row, "fov") ? 0 : !strcmp(row, "brightness")
+        snprintf(buf, (size_t)size, "%d", GetInt(row, !strcmp(row, "fov") ? 0 : !strcmp(row, "brightness")
                                                                                     ? 50 : 100));
         return buf;
     } else if (!strcmp(row, "vsync") || !strcmp(row, "frame_smoothing") || !strcmp(row, "texture_pack")
                || !strcmp(row, "intro_movies") || !strcmp(row, "perf_overlay")) {
-        snprintf(buf, (size_t)size, "%d", PlatSettingInt(row, strcmp(row, "perf_overlay") ? 1 : 0) != 0);
+        snprintf(buf, (size_t)size, "%d", GetInt(row, strcmp(row, "perf_overlay") ? 1 : 0) != 0);
         return buf;
     } else if (PerfItem(row) >= 0) {
         snprintf(buf, (size_t)size, "%d", PerfHas(kPerfItems[PerfItem(row)]));
         return buf;
     } else if (!strcmp(row, "ui_width")) {
-        v = PlatSetting("ui_width");
+        v = Get("ui_width");
         float a = (float)atof(v);
         if (!strcmp(v, "full") || !strcmp(v, "0"))
             v = "full";
@@ -329,7 +368,7 @@ const char* PlatGfxValue(const char* row, char* buf, int size)
         else if (a > 2.3f && a < 2.45f)
             v = "2.4";
     } else if (FixedRow(row)) {
-        v = PlatSetting(row);
+        v = Get(row);
     } else {
         return buf;
     }
@@ -424,13 +463,22 @@ int PlatGfxRowActive(const char* row)
     if (!strcmp(row, "resolution"))
         return strcmp(WindowMode(), "borderless") != 0;
     if (!strcmp(row, "aspect_scaling"))
-        return strcmp(PlatSetting("aspect"), "auto") != 0 && PlatSetting("aspect")[0];
+        return strcmp(Get("aspect"), "auto") != 0 && Get("aspect")[0];
     return 1;
 }
 
 /** Sets @p key: applied, and written unless a display change is being tried (then held for the confirm). */
 static int Store(const char* key, const char* value)
 {
+    if (gStaging) {                                     // PlatGfxStage: the staged view only
+        sStaged* st = Staged(key);
+        if (!st && gNumStaged < kMaxStaged && strlen(key) < kKeyMax)
+            st = &gStaged[gNumStaged++], snprintf(st->key, sizeof st->key, "%s", key);
+        if (!st)
+            return 0;
+        snprintf(st->value, sizeof st->value, "%s", value);
+        return 1;
+    }
     for (int i = 0; gPending && i < kNumDisplayKeys; i++) {
         if (!strcmp(kDisplayKeys[i], key)) {
             gHeld[i] = 1;
@@ -507,7 +555,7 @@ int PlatGfxSet(const char* row, const char* value)
     if (PerfItem(row) >= 0) {
         const char* item = kPerfItems[PerfItem(row)];
         int on = atoi(value) != 0, n = 0;
-        const char* s = PlatSetting("perf_overlay_items");
+        const char* s = Get("perf_overlay_items");
         buf[0] = 0;
         while (*s) {                                // the list without the item ...
             size_t len = strcspn(s, ", \t");
@@ -522,9 +570,9 @@ int PlatGfxSet(const char* row, const char* value)
     }
     if (!FixedRow(row))
         return 0;
-    if (!strcmp(row, "render_resolution") && PlatSettingInt("render_scale", 0) > 0)
+    if (!strcmp(row, "render_resolution") && GetInt("render_scale", 0) > 0)
         Store("render_scale", "0");                 // the older key would win
-    if (!strcmp(row, "window_mode") && PlatSettingInt("fullscreen", 0))
+    if (!strcmp(row, "window_mode") && GetInt("fullscreen", 0))
         Store("fullscreen", "0");
     return Store(row, value);
 }
@@ -564,4 +612,67 @@ void PlatGfxDisplayRevert(void)
 int PlatGfxDisplayPending(void)
 {
     return gPending;
+}
+
+int PlatGfxStage(const char* row, const char* value)
+{
+    int view = gView, ok;
+    gView = 1;
+    gStaging = 1;
+    ok = PlatGfxSet(row, value);
+    gStaging = 0;
+    gView = view;
+    for (int i = 0; i < gNumStaged; i++) {              // a change back to the setting is no change
+        if (strcmp(gStaged[i].value, PlatSetting(gStaged[i].key)))
+            continue;
+        gStaged[i--] = gStaged[--gNumStaged];
+    }
+    return ok;
+}
+
+int PlatGfxStagedView(int on)
+{
+    int was = gView;
+    gView = on;
+    return was;
+}
+
+int PlatGfxStagedCount(void)
+{
+    return gNumStaged;
+}
+
+int PlatGfxRowStaged(const char* row)
+{
+    char staged[kValueMax], now[kValueMax];
+    int view = gView;
+    gView = 1;
+    PlatGfxValue(row, staged, sizeof staged);
+    gView = 0;
+    PlatGfxValue(row, now, sizeof now);
+    gView = view;
+    return strcmp(staged, now) != 0;
+}
+
+void PlatGfxDiscard(void)
+{
+    if (gNumStaged)
+        HostLog("settings", "graphics options: %d staged changes discarded", gNumStaged);
+    gNumStaged = 0;
+}
+
+int PlatGfxCommit(void)
+{
+    int n = gNumStaged, display = 0;
+    for (int i = 0; i < n; i++)
+        for (int k = 0; k < kNumDisplayKeys; k++)
+            display |= !strcmp(gStaged[i].key, kDisplayKeys[k]);
+    if (display && !gPending)
+        PlatGfxDisplayBegin();                          // the display keys are tried: kept or reverted together
+    gNumStaged = 0;                                     // Store writes the settings from here
+    for (int i = 0; i < n; i++)
+        Store(gStaged[i].key, gStaged[i].value);
+    HostLog("settings", "graphics options: %d staged changes applied%s", n,
+            display ? " (display: keep or revert)" : "");
+    return n;
 }
