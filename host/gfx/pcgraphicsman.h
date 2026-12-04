@@ -144,10 +144,12 @@ protected:
     int scissorIndex();
     sGfxRenderState stateFor(int perspective);
     sGfxVertex* addDraw(int numVertices, int perspective);
+    void tagProj(const t4Matrix& screenWorld, int firstDraw);
     sGfxDraw* addStrip(const tBxVertex* src, int numVerts);
     int trailRibbon(tBxVertex** rings, int start, int count, int ia, int ib, float fa, float fb,
                     const sGfxRenderState& st, int farZ);
     void dynamicParticles(const void* emitter, int kind);
+    void fxDynamic(const void* emitter, int kind, const void* colours, float focalX, float focalY, int maxVertices);
     void finishParticles(int reserved, int used);
     void snowBox(const tSnowBoxData& box, int fluffs);
     /** Round S9: the fog-volume sprites (GfxSetFogHooks; particles.cpp). */
@@ -158,6 +160,7 @@ protected:
     };
     enum { kMaxFogSprites = 256 };  ///< cPS2FogParticleMan's mSprites[256] (retail has no bound check)
     sFogSprite mFogSprites[kMaxFogSprites];
+    t4Matrix mFogScreenWorld;       ///< round FX1: the projection the last fogAdd used (tagProj)
     static void FogAddHook(void* ctx, cFogParticleMan* man, void* instances, int count, int clip);
     static void FogRenderHook(void* ctx, cFogParticleMan* man);
     void fogAdd(cFogParticleMan* man, void* instances, int count);

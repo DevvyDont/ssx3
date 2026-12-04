@@ -100,6 +100,85 @@ struct sViewLerp {
     float mClipA[4][4], mClipB[4][4];
 };
 
+/** Round FX1: one immediate projection of the newer tick that moves (sGfxDraw::mProj). */
+struct sProjLerp {
+    float mA[4][4], mB[4][4];       ///< the two ticks' screen-world matrices (sGfxProj)
+    double mInvB[4][4];             ///< inv(mB x GfxScreenToClip): the newer tick's clip -> world
+    float mNow[4][4];               ///< the picture's screen-world matrix (draw)
+    float mR[4][4];                 ///< the picture's re-projection: inv(clip B) x clip(now)
+};
+
+/** Round FX1: a draw changed for one picture (a regenerated effect), put back after it. */
+struct sDrawSave {
+    int mDraw, mFirst, mNum;
+};
+
+/** @p m x GfxScreenToClip in double: a screen-world matrix's world -> clip. */
+void ClipOf(const float m[4][4], double out[4][4])
+{
+    float t[4][4];
+    GfxScreenToClip(t);
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            out[i][j] = (double)m[i][0] * t[0][j] + (double)m[i][1] * t[1][j] + (double)m[i][2] * t[2][j]
+                        + (double)m[i][3] * t[3][j];
+}
+
+/** The inverse of @p m (Gauss-Jordan, partial pivoting). @return 0 when singular */
+int Invert4(const double m[4][4], double out[4][4])
+{
+    double a[4][8];
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            a[i][j] = m[i][j], a[i][j + 4] = i == j ? 1.0 : 0.0;
+    for (int c = 0; c < 4; c++) {
+        int p = c;
+        for (int r = c + 1; r < 4; r++)
+            if (fabs(a[r][c]) > fabs(a[p][c]))
+                p = r;
+        if (fabs(a[p][c]) < 1e-30)
+            return 0;
+        for (int j = 0; p != c && j < 8; j++) {
+            double x = a[c][j];
+            a[c][j] = a[p][j], a[p][j] = x;
+        }
+        double k = 1.0 / a[c][c];
+        for (int j = 0; j < 8; j++)
+            a[c][j] *= k;
+        for (int r = 0; r < 4; r++) {
+            double f = a[r][c];
+            if (r == c || f == 0.0)
+                continue;
+            for (int j = 0; j < 8; j++)
+                a[r][j] -= f * a[c][j];
+        }
+    }
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            out[i][j] = a[i][j + 4];
+    return 1;
+}
+
+/** @p inv x clip(@p now) (double, then float): a clip-space vertex of one projection to the picture's. */
+void Reprojection(const double inv[4][4], const float now[4][4], float r[4][4])
+{
+    double c[4][4];
+    ClipOf(now, c);
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            r[i][j] = (float)(inv[i][0] * c[0][j] + inv[i][1] * c[1][j] + inv[i][2] * c[2][j] + inv[i][3] * c[3][j]);
+}
+
+/** @p v's position x @p r (row vectors); a vertex at the far plane (z = w: a trail's depth pass) stays there. */
+void Reproject(sGfxVertex* v, const sGfxVertex& s, const float r[4][4])
+{
+    float x = s.mX, y = s.mY, z = s.mZ, w = s.mW;
+    v->mX = x * r[0][0] + y * r[1][0] + z * r[2][0] + w * r[3][0];
+    v->mY = x * r[0][1] + y * r[1][1] + z * r[2][1] + w * r[3][1];
+    v->mW = x * r[0][3] + y * r[1][3] + z * r[2][3] + w * r[3][3];
+    v->mZ = z == w ? v->mW : x * r[0][2] + y * r[1][2] + z * r[2][2] + w * r[3][2];
+}
+
 /** The camera of a view's clip matrix (row vectors): the eye (where x = y = w = 0) and the forward axis (+w). */
 int ViewEye(const float m[4][4], float eye[3], float fwd[3])
 {
@@ -232,6 +311,9 @@ private:
 
     void restoreNewer();
     void match();
+    void matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, float maxStep);
+    void moveImmediate(sGfxDrawList& b, float alpha);
+    void traceFx(const sGfxDrawList& b, float alpha);
     void draw(float alpha);
     void log(const sGfxDrawList& list, int pictures);
     unsigned long long intervalNs() const;
@@ -252,6 +334,27 @@ private:
     int mNumViews, mMaxViews;
     sGfxModelVertex* mOut;          ///< the characters' interpolated vertices
     int mNumOut, mMaxOut;
+    // round FX1: the immediate draws
+    sProjLerp* mProjLerps;          ///< the newer tick's moving projections
+    int mNumProjLerps, mMaxProjLerps;
+    int* mProjMap;                  ///< per projection of the newer tick: its mProjLerps entry, or -1
+    int mMaxProjMap;
+    int* mFxPair;                   ///< per fx of the newer tick: the older tick's partner, or -1
+    int mMaxFxPair;
+    int* mFxDrawA;                  ///< per fx of the older tick: its draw
+    int mMaxFxDrawA;
+    int* mFxDrawB;                  ///< per fx of the newer tick: its draw
+    int mMaxFxDrawB;
+    double (*mInvA)[4][4];          ///< per projection of the older tick: inv(its clip), when mInvAOk
+    unsigned char* mInvAOk;
+    int mMaxInvA, mMaxInvAOk;
+    int mNumFxPair;                 ///< b.mNumFx when mFxPair is this tick's, else 0
+    sGfxVertex* mPic;               ///< the picture's vertices: the newer tick's, moved; regenerated effects after
+    int mMaxPic, mPicNeed;          ///< mPicNeed: 0 when nothing moves (the tick's own vertices are drawn)
+    int mPicVertices;               ///< the newer tick's vertex count while a picture draws from mPic
+    sDrawSave* mSaves;
+    int mNumSaves, mMaxSaves;
+    int mLogProjs, mLogFx;
     int* mHash;                     ///< the older tick's records by RecordHash (open addressing, -1 empty)
     int mHashSize;
     unsigned char* mUsed;           ///< the older tick's records already matched
@@ -279,6 +382,13 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
       mLogLerpViews(0), mLogWorlds(0), mLogChars(0), mLogDropped(0), mLogMaxGapNs(0), mLogStartNs(0),
       mLogCopyBytes(0.0), mTrace(0)
 {
+    mProjLerps = 0, mNumProjLerps = mMaxProjLerps = 0;
+    mProjMap = mFxPair = mFxDrawA = mFxDrawB = 0;
+    mMaxProjMap = mMaxFxPair = mMaxFxDrawA = mMaxFxDrawB = 0;
+    mInvA = 0, mInvAOk = 0, mMaxInvA = mMaxInvAOk = mNumFxPair = 0;
+    mPic = 0, mMaxPic = mPicNeed = mPicVertices = 0;
+    mSaves = 0, mNumSaves = mMaxSaves = 0;
+    mLogProjs = mLogFx = 0;
     memset(mTicks, 0, sizeof mTicks);
     pthread_mutex_init(&mMutex, 0);
     mWaiting = 0;
@@ -304,6 +414,15 @@ cGfxPaceBackend::~cGfxPaceBackend()
     free(mOut);
     free(mHash);
     free(mUsed);
+    free(mProjLerps);
+    free(mProjMap);
+    free(mFxPair);
+    free(mFxDrawA);
+    free(mFxDrawB);
+    free(mInvA);
+    free(mInvAOk);
+    free(mPic);
+    free(mSaves);
     if (mTrace)
         fclose(mTrace);
     delete mReal;
@@ -331,9 +450,15 @@ void cGfxPaceBackend::match()
     const sGfxDrawList& a = mTicks[mNewer ^ 1].mList;
     sGfxDrawList& b = mTicks[mNewer].mList;
     mNumRecords = mNumViews = mNumOut = 0;
+    mNumProjLerps = mPicNeed = 0;
     if (mHave < 2 || mTicksBetween > kMaxTicksBetween)
         return;
     const float maxStep = kMaxStep * (float)mTicksBetween;
+    static int sImmediate = -1;         // SSX3_PACE_FX=0: the immediate draws as the newer tick's (F1's pictures)
+    if (sImmediate < 0)
+        sImmediate = !getenv("SSX3_PACE_FX") || atoi(getenv("SSX3_PACE_FX")) != 0;
+    if (sImmediate)
+        matchImmediate(a, b, maxStep);
     if (a.mNumViews == b.mNumViews && Reserve((void**)&mViews, &mMaxViews, b.mNumViews, sizeof(sViewLerp))) {
         for (int v = 0; v < b.mNumViews; v++) {
             float ea[3], fa[3], eb[3], fb[3];
@@ -393,7 +518,7 @@ void cGfxPaceBackend::match()
             continue;
         mUsed[found] = 1;
         const sGfxRecord& ra = a.mRecords[found];
-        if (rb.mCharPass) {
+        if (rb.mCharPass || rb.mPaceVertices) {
             if (ra.mNumMeshVertices != rb.mNumMeshVertices || rb.mNumMeshVertices <= 0 || !ra.mMeshVertices
                 || !rb.mMeshVertices)
                 continue;
@@ -418,7 +543,7 @@ void cGfxPaceBackend::match()
         l.mVertsB = rb.mMeshVertices;
         l.mNumVerts = rb.mNumMeshVertices;
         l.mOutFirst = -1;
-        if (rb.mCharPass) {
+        if (rb.mCharPass || rb.mPaceVertices) {
             l.mOutFirst = outTotal;
             outTotal += rb.mNumMeshVertices;
             mLogChars++;
@@ -435,6 +560,246 @@ void cGfxPaceBackend::match()
     for (int i = 0; i < mNumRecords; i++)
         if (mRecords[i].mOutFirst >= 0)
             b.mRecords[mRecords[i].mRecord].mMeshVertices = mOut + mRecords[i].mOutFirst;
+}
+
+/** Round FX1: @p v (clip) through @p inv (clip -> world): the world point, @return 0 at infinity. */
+int ToWorld(const sGfxVertex& v, const double inv[4][4], float out[3])
+{
+    double p[4];
+    for (int j = 0; j < 4; j++)
+        p[j] = v.mX * inv[0][j] + v.mY * inv[1][j] + v.mZ * inv[2][j] + v.mW * inv[3][j];
+    if (fabs(p[3]) < 1e-12)
+        return 0;
+    for (int j = 0; j < 3; j++)
+        out[j] = (float)(p[j] / p[3]);
+    return 1;
+}
+
+/**
+ * Round FX1: the immediate draws' part of match. Each projection of the newer tick that moved is paired with the
+ * nearest one of the older tick (a cut snaps, as for the views); each fx with the older tick's of the same kind and
+ * key, in order. The newer tick's vertices are copied once into mPic, which the pictures change.
+ */
+void cGfxPaceBackend::matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, float maxStep)
+{
+    mNumFxPair = 0;
+    if (!Reserve((void**)&mProjMap, &mMaxProjMap, b.mNumProjs, sizeof(int))
+        || !Reserve((void**)&mProjLerps, &mMaxProjLerps, b.mNumProjs, sizeof(sProjLerp))
+        || !Reserve((void**)&mInvA, &mMaxInvA, a.mNumProjs, sizeof(double[4][4]))
+        || !Reserve((void**)&mInvAOk, &mMaxInvAOk, a.mNumProjs, 1))
+        return;
+    if (a.mNumProjs > 0)
+        memset(mInvAOk, 0, (size_t)a.mNumProjs);
+    for (int j = 0; j < b.mNumProjs; j++) {
+        mProjMap[j] = -1;
+        const float(*mb)[4] = b.mProjs[j].mScreenWorld;
+        int best = -1;
+        double bestD = 0.0;
+        for (int i = 0; i < a.mNumProjs; i++) {
+            const float* p = &a.mProjs[i].mScreenWorld[0][0];
+            const float* q = &mb[0][0];
+            double d = 0.0, n = 1e-30;
+            for (int k = 0; k < 16; k++)
+                d += fabs((double)p[k] - q[k]), n += fabs((double)q[k]);
+            if (best < 0 || d / n < bestD)
+                best = i, bestD = d / n;
+        }
+        if (best < 0 || bestD == 0.0)
+            continue;               // the same: drawn as the tick made it
+        const float(*ma)[4] = a.mProjs[best].mScreenWorld;
+        float ea[3], fa[3], eb[3], fb[3];
+        if (!ViewEye(ma, ea, fa) || !ViewEye(mb, eb, fb) || Dist3(ea, eb) > maxStep
+            || fa[0] * fb[0] + fa[1] * fb[1] + fa[2] * fb[2] < kMinCosTurn)
+            continue;               // a cut, or no camera (2D)
+        sProjLerp& l = mProjLerps[mNumProjLerps];
+        double clip[4][4];
+        ClipOf(mb, clip);
+        if (!Invert4(clip, l.mInvB))
+            continue;
+        memcpy(l.mA, ma, sizeof l.mA);
+        memcpy(l.mB, mb, sizeof l.mB);
+        mProjMap[j] = mNumProjLerps++;
+    }
+    mLogProjs += mNumProjLerps;
+    int extra = 0, pairs = 0;
+    if (b.mNumFx > 0 && a.mNumFx > 0 && Reserve((void**)&mFxPair, &mMaxFxPair, b.mNumFx, sizeof(int))
+        && Reserve((void**)&mFxDrawA, &mMaxFxDrawA, a.mNumFx, sizeof(int))
+        && Reserve((void**)&mFxDrawB, &mMaxFxDrawB, b.mNumFx, sizeof(int))) {
+        mNumFxPair = b.mNumFx;
+        for (int i = 0; i < a.mNumFx; i++)
+            mFxDrawA[i] = -1;
+        for (int i = 0; i < b.mNumFx; i++)
+            mFxDrawB[i] = -1;
+        for (int d = 0; d < a.mNumDraws; d++)
+            if (a.mDraws[d].mFx >= 0 && a.mDraws[d].mFx < a.mNumFx)
+                mFxDrawA[a.mDraws[d].mFx] = d;
+        for (int d = 0; d < b.mNumDraws; d++)
+            if (b.mDraws[d].mFx >= 0 && b.mDraws[d].mFx < b.mNumFx)
+                mFxDrawB[b.mDraws[d].mFx] = d;
+        for (int i = 0; i < b.mNumFx; i++) {
+            const sGfxFx& f = b.mFx[i];
+            int nth = 0, found = -1;
+            for (int j = 0; j < i; j++)
+                nth += b.mFx[j].mKind == f.mKind && b.mFx[j].mKey == f.mKey;
+            for (int j = 0; j < a.mNumFx && found < 0; j++)
+                if (a.mFx[j].mKind == f.mKind && a.mFx[j].mKey == f.mKey && nth-- == 0)
+                    found = j;
+            mFxPair[i] = found;
+            if (found < 0)
+                continue;
+            if (f.mKind == kGfxFxSilhouette) {
+                int da = mFxDrawA[found], db = mFxDrawB[i];
+                if (da < 0 || db < 0 || a.mDraws[da].mNumVertices != b.mDraws[db].mNumVertices)
+                    mFxPair[i] = -1;
+                else
+                    pairs++;
+                continue;
+            }
+            if (f.mKind != kGfxFxRibbonHead) {
+                extra += f.mMaxVertices;
+                pairs++;
+                continue;
+            }
+            // a trail's head: both ends in world space, to see that it is the same trail (not a restart)
+            int da = mFxDrawA[found], db = mFxDrawB[i];
+            int pa = da >= 0 ? a.mDraws[da].mProj : -1, pb = db >= 0 ? b.mDraws[db].mProj : -1;
+            mFxPair[i] = -1;
+            if (pa < 0 || pb < 0 || pa >= a.mNumProjs || pb >= b.mNumProjs || a.mDraws[da].mNumVertices < 6
+                || b.mDraws[db].mNumVertices < 6)
+                continue;
+            double ca[4][4], cb[4][4], ib[4][4];
+            if (!mInvAOk[pa]) {
+                ClipOf(a.mProjs[pa].mScreenWorld, ca);
+                mInvAOk[pa] = (unsigned char)Invert4(ca, mInvA[pa]);
+            }
+            ClipOf(b.mProjs[pb].mScreenWorld, cb);
+            float wa[3], wb[3];
+            const sGfxVertex& va = a.mVertices[a.mDraws[da].mFirstVertex + a.mDraws[da].mNumVertices - 1];
+            const sGfxVertex& vb = b.mVertices[b.mDraws[db].mFirstVertex + b.mDraws[db].mNumVertices - 1];
+            if (mInvAOk[pa] && Invert4(cb, ib) && ToWorld(va, mInvA[pa], wa) && ToWorld(vb, ib, wb)
+                && Dist3(wa, wb) <= maxStep) {
+                mFxPair[i] = found;
+                pairs++;
+            }
+        }
+    }
+    mLogFx += pairs;
+    if ((mNumProjLerps == 0 && pairs == 0)
+        || !Reserve((void**)&mPic, &mMaxPic, b.mNumVertices + extra, sizeof(sGfxVertex)))
+        return;
+    if (b.mNumVertices > 0)
+        memcpy(mPic, b.mVertices, sizeof(sGfxVertex) * (size_t)b.mNumVertices);
+    mPicNeed = 1;
+}
+
+/**
+ * Round FX1: the immediate draws of the newer tick at @p alpha: re-projected to the picture's camera, the particle
+ * effects regenerated at the picture's time after their vertices (GfxFxEval), a trail's newest pair moved between the
+ * older tick's and the newer's. The list draws from mPic until draw puts it back.
+ */
+void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
+{
+    const sGfxDrawList& a = mTicks[mNewer ^ 1].mList;
+    const float k = 1.0f - alpha;
+    for (int i = 0; i < mNumProjLerps; i++) {
+        sProjLerp& l = mProjLerps[i];
+        for (int j = 0; j < 16; j++)
+            (&l.mNow[0][0])[j] = (&l.mA[0][0])[j] * k + (&l.mB[0][0])[j] * alpha;
+        Reprojection(l.mInvB, l.mNow, l.mR);
+    }
+    int tail = b.mNumVertices;
+    for (int d = 0; d < b.mNumDraws; d++) {
+        sGfxDraw& dr = b.mDraws[d];
+        if (dr.mRecord >= 0 || dr.mPass >= 0)
+            continue;
+        if (dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0
+            && b.mFx[dr.mFx].mKind == kGfxFxSilhouette) {
+            const sGfxDraw& ad = a.mDraws[mFxDrawA[mFxPair[dr.mFx]]];
+            const sGfxVertex* va = a.mVertices + ad.mFirstVertex;
+            const sGfxVertex* vs = b.mVertices + dr.mFirstVertex;
+            sGfxVertex* vb = mPic + dr.mFirstVertex;
+            for (int v = 0; v < dr.mNumVertices; v++) {
+                vb[v].mX = va[v].mX * k + vs[v].mX * alpha;
+                vb[v].mY = va[v].mY * k + vs[v].mY * alpha;
+            }
+            continue;
+        }
+        if (dr.mProj < 0 || dr.mProj >= b.mNumProjs)
+            continue;
+        int lp = mProjMap[dr.mProj];
+        const float(*now)[4] = lp >= 0 ? mProjLerps[lp].mNow : b.mProjs[dr.mProj].mScreenWorld;
+        int paired = dr.mFx >= 0 && dr.mFx < mNumFxPair && mFxPair[dr.mFx] >= 0;
+        if (lp >= 0 && !(paired && b.mFx[dr.mFx].mKind <= kGfxFxDynamicColour))     // (regenerated below)
+            for (int v = dr.mFirstVertex; v < dr.mFirstVertex + dr.mNumVertices; v++)
+                Reproject(&mPic[v], b.mVertices[v], mProjLerps[lp].mR);
+        if (!paired)
+            continue;
+        const sGfxFx& fb = b.mFx[dr.mFx];
+        const sGfxFx& fa = a.mFx[mFxPair[dr.mFx]];
+        if (fb.mKind == kGfxFxRibbonHead) {
+            const sGfxDraw& ad = a.mDraws[mFxDrawA[mFxPair[dr.mFx]]];
+            float ra[4][4];
+            Reprojection(mInvA[ad.mProj], now, ra);
+            const sGfxVertex* va = a.mVertices + ad.mFirstVertex + ad.mNumVertices;
+            sGfxVertex* vb = mPic + dr.mFirstVertex + dr.mNumVertices;
+            // the strip's last pair: vertex 2n - 2 is at [-4] and [-2] of its triangles, 2n - 1 at [-1]
+            sGfxVertex h[2];
+            Reproject(&h[0], va[-2], ra);
+            Reproject(&h[1], va[-1], ra);
+            for (int s = 0; s < 2; s++) {
+                sGfxVertex& t = vb[s - 2];
+                t.mX = h[s].mX * k + t.mX * alpha, t.mY = h[s].mY * k + t.mY * alpha;
+                t.mZ = h[s].mZ * k + t.mZ * alpha, t.mW = h[s].mW * k + t.mW * alpha;
+            }
+            vb[-4].mX = vb[-2].mX, vb[-4].mY = vb[-2].mY, vb[-4].mZ = vb[-2].mZ, vb[-4].mW = vb[-2].mW;
+            continue;
+        }
+        int n = tail + fb.mMaxVertices <= mMaxPic
+                    && Reserve((void**)&mSaves, &mMaxSaves, mNumSaves + 1, sizeof(sDrawSave))
+                    ? GfxFxEval(fa, a.mFxData + fa.mData, fb, b.mFxData + fb.mData, alpha, mTicksBetween, now,
+                                mPic + tail)
+                    : -1;
+        if (n < 0) {                    // drawn as the newer tick's, re-projected
+            for (int v = dr.mFirstVertex; lp >= 0 && v < dr.mFirstVertex + dr.mNumVertices; v++)
+                Reproject(&mPic[v], b.mVertices[v], mProjLerps[lp].mR);
+            continue;
+        }
+        sDrawSave& sv = mSaves[mNumSaves++];
+        sv.mDraw = d, sv.mFirst = dr.mFirstVertex, sv.mNum = dr.mNumVertices;
+        dr.mFirstVertex = tail;
+        dr.mNumVertices = n;
+        tail += n;
+    }
+    mPicVertices = b.mNumVertices;
+    b.mNumVertices = tail;
+    b.mVertices = mPic;
+}
+
+/**
+ * SSX3_PACE_TRACE: per picture, the first three particle effects' and the first trail head's screen centre (x / w,
+ * y / w averaged over their vertices, GS pixels) and vertex count: `F frame k alpha x y n ...`.
+ */
+void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
+{
+    fprintf(mTrace, "F %d %d %.3f", b.mFrame, mSubFrame, alpha);
+    int parts = 0, heads = 0;
+    for (int d = 0; d < b.mNumDraws && (parts < 3 || heads < 1); d++) {
+        const sGfxDraw& dr = b.mDraws[d];
+        if (dr.mFx < 0 || dr.mFx >= b.mNumFx || dr.mRecord >= 0)
+            continue;
+        int kind = b.mFx[dr.mFx].mKind;
+        if (kind == kGfxFxRibbonHead ? heads++ >= 1 : (kind > kGfxFxDynamicColour || parts++ >= 3))
+            continue;
+        double x = 0.0, y = 0.0;
+        int n = 0;
+        const sGfxVertex* v = b.mVertices + dr.mFirstVertex + (kind == kGfxFxRibbonHead ? dr.mNumVertices - 1 : 0);
+        for (int i = 0; i < (kind == kGfxFxRibbonHead ? 1 : dr.mNumVertices); i++)
+            if (v[i].mW > 0.0f)
+                x += (v[i].mX / v[i].mW + 1.0) * 320.0, y += (1.0 - v[i].mY / v[i].mW) * 224.0, n++;
+        fprintf(mTrace, " %c %.2f %.2f %d", kind == kGfxFxRibbonHead ? 'h' : 'p', n ? x / n : 0.0, n ? y / n : 0.0,
+                dr.mNumVertices);
+    }
+    fprintf(mTrace, "\n");
 }
 
 /** The newer tick's list with its movable parts at @p alpha between the older tick (0) and it (1), drawn. */
@@ -468,10 +833,23 @@ void cGfxPaceBackend::draw(float alpha)
         }
     }
     b.mSubFrame = ++mSubFrame;
+    sGfxVertex* own = b.mVertices;
+    if (mPicNeed)
+        moveImmediate(b, alpha);
+    if (mTrace)
+        traceFx(b, alpha);
     Lock lock(this);
     mReal->BeginFrame(b);
     mReal->Draw(b);
     mReal->EndFrame(b);
+    if (b.mVertices != own)
+        b.mNumVertices = mPicVertices;
+    b.mVertices = own;
+    for (int i = 0; i < mNumSaves; i++) {
+        b.mDraws[mSaves[i].mDraw].mFirstVertex = mSaves[i].mFirst;
+        b.mDraws[mSaves[i].mDraw].mNumVertices = mSaves[i].mNum;
+    }
+    mNumSaves = 0;
 }
 
 void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
@@ -490,13 +868,19 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
              && CopyArray((void**)&d.mViews, &d.mMaxViews, list.mViews, list.mNumViews, sizeof(sGfxView))
              && CopyArray((void**)&d.mPasses, &d.mMaxPasses, list.mPasses, list.mNumPasses, sizeof(sGfxPass))
              && CopyArray((void**)&d.mZSamples, &d.mMaxZSamples, list.mZSamples, list.mNumZSamples,
-                          sizeof(sGfxZSample));
+                          sizeof(sGfxZSample))
+             && CopyArray((void**)&d.mProjs, &d.mMaxProjs, list.mProjs, list.mNumProjs, sizeof(sGfxProj))
+             && CopyArray((void**)&d.mFx, &d.mMaxFx, list.mFx, list.mNumFx, sizeof(sGfxFx))
+             && CopyArray((void**)&d.mFxData, &d.mMaxFxData, list.mFxData, list.mNumFxData, 1);
     d.mNumVertices = list.mNumVertices;
     d.mNumDraws = list.mNumDraws;
     d.mNumRecords = list.mNumRecords;
     d.mNumViews = list.mNumViews;
     d.mNumPasses = list.mNumPasses;
     d.mNumZSamples = list.mNumZSamples;
+    d.mNumProjs = list.mNumProjs;
+    d.mNumFx = list.mNumFx;
+    d.mNumFxData = list.mNumFxData;
     memcpy(d.mClear, list.mClear, sizeof d.mClear);
     memcpy(d.mPresent, list.mPresent, sizeof d.mPresent);
     d.mFrame = list.mFrame;
@@ -664,11 +1048,11 @@ void cGfxPaceBackend::log(const sGfxDrawList& list, int pictures)
         return;
     double sec = (double)(now - mLogStartNs) / 1e9;
     HostLog("pace", "frame %d: %d ticks in %.2f s: %.1f pictures/s, %.2f per tick (%d..%d), longest gap %.2f ms; "
-            "interpolated per tick: %.1f views (%d cuts), %.1f models, %.1f character parts; copy %.0f KB per tick;"
-            " %d drops, %d skipped (no time)", list.mFrame, n, sec, mLogPictures / sec, (double)mLogPictures / n,
-            mLogMin, mLogMax,
-            mLogMaxGapNs / 1e6, (double)mLogLerpViews / n, mLogSnapViews, (double)mLogWorlds / n,
-            (double)mLogChars / n, mLogCopyBytes / 1024.0 / n, mLogDropped, mLogSkipped);
+            "interpolated per tick: %.1f views (%d cuts), %.1f models, %.1f character parts, %.1f immediate "
+            "projections, %.1f effects; copy %.0f KB per tick; %d drops, %d skipped (no time)", list.mFrame, n, sec,
+            mLogPictures / sec, (double)mLogPictures / n, mLogMin, mLogMax, mLogMaxGapNs / 1e6,
+            (double)mLogLerpViews / n, mLogSnapViews, (double)mLogWorlds / n, (double)mLogChars / n,
+            (double)mLogProjs / n, (double)mLogFx / n, mLogCopyBytes / 1024.0 / n, mLogDropped, mLogSkipped);
     mLogTicks = 1;
     mLogStartNs = now;
     mLogPictures = 0;
@@ -676,6 +1060,7 @@ void cGfxPaceBackend::log(const sGfxDrawList& list, int pictures)
     mLogMax = 0;
     mLogMaxGapNs = 0;
     mLogLerpViews = mLogSnapViews = mLogWorlds = mLogChars = mLogDropped = mLogSkipped = 0;
+    mLogProjs = mLogFx = 0;
     mLogCopyBytes = 0.0;
 }
 

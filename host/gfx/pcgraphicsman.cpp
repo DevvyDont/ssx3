@@ -226,6 +226,7 @@ static int TickSema()
 cPCGraphicsMan::cPCGraphicsMan()
 {
     memset(&mList, 0, sizeof mList);
+    memset(&mFogScreenWorld, 0, sizeof mFogScreenWorld);
     memset(mTexFunc, kGfxTfxModulate, sizeof mTexFunc);
     mNumFrameViews = 0;
     mNumFrameScissors = 0;
@@ -529,6 +530,20 @@ sGfxVertex* cPCGraphicsMan::addDraw(int numVertices, int perspective)
     return GfxDrawListAdd(&mList, stateFor(perspective), numVertices, words, viewIndex(screenWorld()));
 }
 
+/**
+ * Round FX1: with GfxPaceKeep (fps not native), tags the draws from @p firstDraw on as projected by @p sw
+ * (sGfxDraw::mProj), so the pacer can re-project them in the pictures between ticks. Orthographic viewports (the
+ * 2D) are left untagged, as is everything at fps native.
+ */
+void cPCGraphicsMan::tagProj(const t4Matrix& sw, int firstDraw)
+{
+    if (mList.mNumDraws <= firstDraw || mViewport.mOrthographic || !GfxPaceKeep())
+        return;
+    int proj = GfxDrawListAddProj(&mList, (const float(*)[4]) & sw.row[0].x);
+    for (int i = firstDraw < 0 ? 0 : firstDraw; i < mList.mNumDraws; i++)
+        mList.mDraws[i].mProj = proj;
+}
+
 /** The GS state an immediate draw queued now would get (addDraw): the current draw state and the viewport scissor. */
 sGfxRenderState cPCGraphicsMan::stateFor(int perspective)
 {
@@ -585,6 +600,7 @@ sGfxDraw* cPCGraphicsMan::addStrip(const tBxVertex* src, int numVerts)
     ds->m_bitGroups[0] = w0, ds->m_bitGroups[3] = w3;
     if (!out)
         return 0;
+    tagProj(m, mList.mNumDraws - 1);
     for (int i = 0; i + 2 < numVerts; i++)
         for (int k = 0; k < 3; k++) {
             const tBxVertex& s = src[i + k];
@@ -641,6 +657,8 @@ void cPCGraphicsMan::RenderIndexedTriList(int numTris, int numVerts, const unsig
     }
     t4Matrix m = screenWorld();
     sGfxVertex* out = n ? addDraw(n, 0) : 0;
+    if (out)
+        tagProj(m, mList.mNumDraws - 1);
     for (int i = 0; out && i < n; i++) {
         int idx = indices[i];
         t4Vector s = Apply(m, p[idx].x + offset.x, p[idx].y + offset.y, p[idx].z + offset.z, 1.0f);
@@ -677,8 +695,10 @@ void cPCGraphicsMan::DrawSprite(const t4Vector& pos, const t2Vector& halfSize, c
     float hy = mViewport.mScreen.row[1].y * halfSize.y * q;
     sCorner lo = {c.x * q - hx, c.y * q - hy, c.z * q, uv0.x, uv0.y};
     sCorner hi = {c.x * q + hx, c.y * q + hy, c.z * q, uv1.x, uv1.y};
+    int first = mList.mNumDraws;
     addSprite(lo, hi, PackRgba((int)(colour.R * 128.0f), (int)(colour.G * 128.0f), (int)(colour.B * 128.0f),
                                (int)(colour.A * 128.0f)));
+    tagProj(screenWorld(), first);
 }
 
 /**
@@ -711,6 +731,7 @@ void cPCGraphicsMan::DrawRotatedSprite(const t4Vector& pos, const t2Vector& half
     if (v) {
         v[0] = quad[0], v[1] = quad[1], v[2] = quad[2];
         v[3] = quad[1], v[4] = quad[3], v[5] = quad[2];
+        tagProj(screenWorld(), mList.mNumDraws - 1);
     }
 }
 
@@ -750,6 +771,7 @@ void cPCGraphicsMan::drawString(cFont& font, float x, float y, const tChar* str,
     unsigned int rgba = PackRgba((int)(colour.R * 204.0f), (int)(colour.G * 204.0f), (int)(colour.B * 204.0f),
                                  (int)(colour.A * 128.0f));
     t4Matrix m = screenWorld();
+    int first = mList.mNumDraws;
     for (; *str; str++) {
         const tGlyph* g = FindGlyph(font, (int)*str);
         if (!g)
@@ -777,6 +799,7 @@ void cPCGraphicsMan::drawString(cFont& font, float x, float y, const tChar* str,
         addSprite(c0, c1, rgba);
         x += g->advance * xscale;
     }
+    tagProj(m, first);              // (not in an orthographic viewport: those corners are the screen's)
 }
 
 void cPCGraphicsMan::DrawString3D(cFont& font, float x, float y, const char* str, float xscale, float yscale,

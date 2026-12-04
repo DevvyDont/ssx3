@@ -100,6 +100,13 @@ struct sGfxDraw {
     int mUiTag;                 ///< round S10: the game UI piece drawing it (GfxUiTag), -1: none (uigroups.cpp)
     unsigned char mOverlayTo;   ///< round Q1: a HUD flyout's eGfxOverlay at the end of its flight (mOverlay: at its
     float mOverlayMix;          ///< start); its place between them, 0 .. 1 (the flight's progress; 0: mOverlay only)
+    /**
+     * Round FX1 (framepace.cpp; set only with GfxPaceKeep): -1, or the sGfxDrawList::mProjs entry the immediate
+     * triangles were projected with (their clip vertices are (world, 1) x that matrix x GfxScreenToClip), so a
+     * picture between two ticks can re-project them; and -1, or the sGfxDrawList::mFx entry of how they move.
+     */
+    int mProj;
+    int mFx;
 };
 /** sGfxDraw::mOverlay: how a 2D-layer draw sits on a picture wider than 4:3 (cPCGraphicsMan::classifyOverlay). */
 enum eGfxOverlay {
@@ -203,6 +210,39 @@ struct sGfxRecord {
      * models and their meshes the tInstanceRecord, characters their model data (DrawCharModel's @c data), else 0.
      */
     const void* mOwner;
+    /**
+     * Round FX1: 1 when the pacer lerps the mesh vertices as a character's though mCharPass is 0: a shadow projector
+     * pass (shadows.cpp; its owner the shadow's target), whose UVs follow the projector.
+     */
+    int mPaceVertices;
+};
+
+/**
+ * Round FX1: an immediate projection, world -> GS pixels x w, GS depth x w, w (cPCGraphicsMan::screenWorld, row
+ * vectors). A vertex's clip coordinates are those through GfxScreenToClip.
+ */
+struct sGfxProj {
+    float mScreenWorld[4][4];
+};
+
+/** Round FX1: sGfxFx::mKind. */
+enum eGfxFxKind {
+    kGfxFxParticles = 1,        ///< RenderParticleEmitter: regenerated at the picture's EndTime (GfxFxEval)
+    kGfxFxDynamic = 2,          ///< RenderDynamicParticleEmitter (0x510): the sub-emitter ring at the picture's ages
+    kGfxFxDynamicColour = 3,    ///< ... RenderDynamicParticleEmitter1 (0xA00)
+    kGfxFxRibbonHead = 4,       ///< a board trail's newest batch: its last strip pair moves from the older tick's
+    kGfxFxSilhouette = 5        ///< a rider's shadow silhouette (its target's clip space): lerped vertex by vertex
+};
+
+/**
+ * Round FX1: how an immediate draw moves between two ticks besides the camera (sGfxDraw::mFx). The pacer pairs the
+ * entries of two ticks by kind, key and order; mData / mSize: the state GfxFxEval reads, in sGfxDrawList::mFxData.
+ */
+struct sGfxFx {
+    int mKind;                  ///< eGfxFxKind
+    const void* mKey;           ///< the emitter; the trail's vertex ring
+    int mData, mSize;           ///< offset and size in mFxData (0 / 0: none)
+    int mMaxVertices;           ///< the most vertices GfxFxEval writes
 };
 
 /**
@@ -274,6 +314,15 @@ struct sGfxDrawList {
     sGfxZSample* mZSamples;     ///< the depth reads of the kGfxPassZSamples pass
     int mNumZSamples;
     int mMaxZSamples;
+    sGfxProj* mProjs;           ///< round FX1: the immediate draws' projections (sGfxDraw::mProj), with GfxPaceKeep
+    int mNumProjs;
+    int mMaxProjs;
+    sGfxFx* mFx;                ///< round FX1: the immediate draws' motion (sGfxDraw::mFx), with GfxPaceKeep
+    int mNumFx;
+    int mMaxFx;
+    unsigned char* mFxData;     ///< their states (sGfxFx::mData)
+    int mNumFxData;
+    int mMaxFxData;
     unsigned char mClear[4];    ///< R, G, B, A
     unsigned char mPresent[3];  ///< the display copy's R, G, B multiplier, GS units (128 = 1.0; up to 255)
     int mFrame;                 ///< frames ended before this one
@@ -404,6 +453,29 @@ enum { kGfxFxFog = 1, kGfxFxGlow = 2, kGfxFxTint = 4, kGfxFxLens = 8, kGfxFxShad
 
 /** The frame's index of 3D view @p clip (equal matrices share one), or -1 when out of memory. */
 int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4]);
+
+/** Round FX1: the frame's index of projection @p screenWorld (equal matrices share one), or -1 when out of memory. */
+int GfxDrawListAddProj(sGfxDrawList* list, const float screenWorld[4][4]);
+
+/**
+ * Round FX1: tags the list's last draw with motion @p kind of @p key, with @p size bytes of state (a copy of @p data
+ * unless 0), writing at most @p maxVertices when evaluated. @return the state in the list (valid until the next
+ * call), or 0 when out of memory (the draw stays untagged)
+ */
+unsigned char* GfxDrawListAddFx(sGfxDrawList* list, int kind, const void* key, const void* data, int size,
+                                int maxVertices);
+
+/** Round FX1: the map from screen coordinates (x, y pixels x w, GS depth x w, w) to clip (ToClip), row vectors. */
+void GfxScreenToClip(float m[4][4]);
+
+/**
+ * Round FX1 (particles.cpp): fx @p b of the newer tick at @p alpha between its older tick's partner @p a and it,
+ * projected by @p screenWorld (the picture's), into @p out (at most b.mMaxVertices). @p ticks: the vblanks between
+ * the two. @return the vertices written, or -1: not a particle kind, or the pair does not fit (the draw is then
+ * drawn as the newer tick's, re-projected)
+ */
+int GfxFxEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
+              int ticks, const float screenWorld[4][4], sGfxVertex* out);
 
 /** The wireframes GfxBoxesEnabled selects: model boxes, patch lines. */
 enum { kGfxBoxesModels = 1, kGfxBoxesPatches = 2 };

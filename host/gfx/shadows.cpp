@@ -14,6 +14,7 @@
 // view, so the same depth: Z test GEQUAL passes where the patch is the front surface).
 #include <string.h>
 
+#include "framepace.h"
 #include "pcgraphicsman.h"
 #include "charcache.h"
 #include "gfxslots.h"
@@ -248,6 +249,8 @@ void cPCGraphicsMan::queueShadows()
             if (v) {
                 memcpy(v, mShadowVerts + b.mFirst, sizeof(sGfxVertex) * (size_t)b.mCount);
                 mList.mDraws[mList.mNumDraws - 1].mTarget = b.mTexture;
+                if (GfxPaceKeep())          // round FX1: the pose between ticks (framepace.cpp)
+                    GfxDrawListAddFx(&mList, kGfxFxSilhouette, t, 0, 0, 0);
             }
         }
     }
@@ -310,6 +313,10 @@ void cPCGraphicsMan::queueShadows()
             r->mNumMeshVertices = kGfxPatchVertices;
             r->mNumMeshIndices = kGfxPatchIndices;
             r->mColour[0] = r->mColour[1] = r->mColour[2] = r->mColour[3] = 0x80;
+            if (GfxPaceKeep()) {            // round FX1: the UVs follow the projector between ticks (framepace.cpp)
+                r->mOwner = target(p.mTexture);
+                r->mPaceVertices = 1;
+            }
             after[placed++] = d;
         }
     }

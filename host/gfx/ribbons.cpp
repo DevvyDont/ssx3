@@ -7,6 +7,7 @@
 // through cPCGraphicsMan::addStrip with the same batching as cPS2GraphicsMan_sendTrailRibbon / sendWakeRibbon.
 #include <string.h>
 
+#include "framepace.h"
 #include "pcgraphicsman.h"
 #include "gfxslots.h"
 #include "charcache.h"
@@ -67,6 +68,9 @@ int cPCGraphicsMan::trailRibbon(tBxVertex** rings, int start, int count, int ia,
         sGfxDraw* d = addStrip(strip, 2 * n);
         if (d) {
             d->mState = st;
+            // round FX1: the last batch ends at the trail's newest pair (renderBoardTrails: the ring's head)
+            if (count == n && GfxPaceKeep())
+                GfxDrawListAddFx(&mList, kGfxFxRibbonHead, rings[ia], 0, 0, 0);
             if (farZ)
                 for (int i = 0; i < d->mNumVertices; i++)
                     mList.mVertices[d->mFirstVertex + i].mZ = mList.mVertices[d->mFirstVertex + i].mW;

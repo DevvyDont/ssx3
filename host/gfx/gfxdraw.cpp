@@ -42,6 +42,9 @@ void GfxDrawListReset(sGfxDrawList* list)
     list->mNumViews = 0;
     list->mNumPasses = 0;
     list->mNumZSamples = 0;
+    list->mNumProjs = 0;
+    list->mNumFx = 0;
+    list->mNumFxData = 0;
 }
 
 void GfxDrawListFree(sGfxDrawList* list)
@@ -52,6 +55,13 @@ void GfxDrawListFree(sGfxDrawList* list)
     free(list->mViews);
     free(list->mPasses);
     free(list->mZSamples);
+    free(list->mProjs);
+    free(list->mFx);
+    free(list->mFxData);
+    list->mProjs = 0;
+    list->mFx = 0;
+    list->mFxData = 0;
+    list->mMaxProjs = list->mMaxFx = list->mMaxFxData = 0;
     list->mPasses = 0;
     list->mZSamples = 0;
     list->mMaxPasses = list->mMaxZSamples = 0;
@@ -113,6 +123,8 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
     d->mUiTag = GfxUiCurrentTag();
     memcpy(d->mSortState, sortState, sizeof d->mSortState);
     d->mSortView = sortView;
+    d->mProj = -1;
+    d->mFx = -1;
     sGfxVertex* v = list->mVertices + list->mNumVertices;
     list->mNumVertices += numVertices;
     return v;
@@ -237,6 +249,52 @@ int GfxDrawListAddView(sGfxDrawList* list, const float clip[4][4])
         return -1;
     memcpy(list->mViews[list->mNumViews].mClip, clip, sizeof list->mViews[0].mClip);
     return list->mNumViews++;
+}
+
+int GfxDrawListAddProj(sGfxDrawList* list, const float screenWorld[4][4])
+{
+    for (int i = list->mNumProjs - 1; i >= 0; i--)
+        if (!memcmp(list->mProjs[i].mScreenWorld, screenWorld, sizeof list->mProjs[i].mScreenWorld))
+            return i;
+    if (!Grow((void**)&list->mProjs, &list->mMaxProjs, list->mNumProjs + 1, 16, sizeof(sGfxProj)))
+        return -1;
+    memcpy(list->mProjs[list->mNumProjs].mScreenWorld, screenWorld, sizeof list->mProjs[0].mScreenWorld);
+    return list->mNumProjs++;
+}
+
+unsigned char* GfxDrawListAddFx(sGfxDrawList* list, int kind, const void* key, const void* data, int size,
+                                int maxVertices)
+{
+    int padded = (size + 15) & ~15;     // each state 16-byte aligned (they hold floats and pointers)
+    if (list->mNumDraws <= 0 || size < 0
+        || !Grow((void**)&list->mFx, &list->mMaxFx, list->mNumFx + 1, 64, sizeof(sGfxFx))
+        || !Grow((void**)&list->mFxData, &list->mMaxFxData, list->mNumFxData + padded, 65536, 1))
+        return 0;
+    sGfxFx& f = list->mFx[list->mNumFx];
+    f.mKind = kind;
+    f.mKey = key;
+    f.mData = list->mNumFxData;
+    f.mSize = size;
+    f.mMaxVertices = maxVertices;
+    unsigned char* state = list->mFxData + list->mNumFxData;
+    if (size > 0 && data)
+        memcpy(state, data, (size_t)size);
+    list->mNumFxData += padded;
+    list->mDraws[list->mNumDraws - 1].mFx = list->mNumFx++;
+    return state;
+}
+
+void GfxScreenToClip(float m[4][4])
+{
+    // ToClip: x' = x / 320 - w, y' = w - y / 224, z' = w - z, w' = w
+    memset(m, 0, sizeof(float) * 16);
+    m[0][0] = 1.0f / (kGfxScreenWidth * 0.5f);
+    m[3][0] = -1.0f;
+    m[1][1] = -1.0f / (kGfxScreenHeight * 0.5f);
+    m[3][1] = 1.0f;
+    m[2][2] = -1.0f;
+    m[3][2] = 1.0f;
+    m[3][3] = 1.0f;
 }
 
 int GfxBoxesEnabled()

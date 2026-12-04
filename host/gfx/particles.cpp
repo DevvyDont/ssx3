@@ -11,6 +11,7 @@
 
 #include <string.h>
 
+#include "framepace.h"
 #include "pcgraphicsman.h"
 #include "gfxslots.h"
 #include "charcache.h"
@@ -139,44 +140,27 @@ struct sPtSink {
     }
 };
 
+/**
+ * Round FX1: the state an fx keeps of a particle draw (sGfxFx, GfxFxEval); a dynamic emitter's is followed by its
+ * ring: mNum positions, mNum velocities (t4Vector) and, for 0xA00, mNum colours (tPackedRGBA).
+ */
+struct sPtFxHead {
+    int mKind;                      ///< ePtKind
+    int mNum, mWrap;                ///< dynamic: m_numSubEmitters, m_subEmitterId + 1 (the newest entry)
+    float mFocalX, mFocalY;         ///< sPtSink's
+    int mPad[3];
+    tParticleEmitter mEmitter;
+};
+
 }  // namespace
 
 /**
- * RenderParticleEmitter (slot 82; cPS2GraphicsMan::RenderParticleEmitter, program 0x0). The PS2 pushes the draw
- * state with program 4, alpha-sort 2, word 2 bits 10-28 cleared and layer 7, queues the emitter and pops. Per
- * particle i (age = EndTime - i TimeStep, newest last; the loop ends after the first negative age): each seed stream
- * steps once; life = Life0 + LifeR r; X = X0 + Xi i + Xr0 r + Xr1 r; V = V0 + Vr0 r + Vr1 r + Vr2 r; alive while
- * age < life: size = Size0 + SizeR r + SizeFinalDelta age / life, colour = C0 + Cr0 r + Ct age + Cr1 r (RGB 0..255),
- * and max(NumBlur, 1) copies at ages a = age, age - BlurStep, ... (>= 0) at X + F a + (F - V) g(a), alpha times
- * 1, 1 - BlurAlpha, ...
+ * RenderParticleEmitter's particles (see there) of @p e into @p sink. Round FX1: shared with GfxFxEval, which runs it
+ * at a picture's EndTime. @return the live particles
  */
-void cPCGraphicsMan::RenderParticleEmitter(const tParticleEmitter& e)
+static int StaticLoop(const tParticleEmitter& e, sPtSink& sink)
 {
-    GFX_SLOT("RenderParticleEmitter", "%p", (const void*)&e);
-    if (cRenderToggles_m_DisableStaticEmitters != 0 || !GfxEffectsEnabled())
-        return;
-    double t0 = GfxNowMs();
-    sDrawState* ds = m_pCurrentDrawState;
-    sDrawState saved = *ds;
-    ds->m_bitGroups[0] = (ds->m_bitGroups[0] & ~0x3C0u) | 0x100u;
-    ds->m_bitGroups[3] &= 0xC0000000u;
-    ds->m_bitGroups[1] = (ds->m_bitGroups[1] & ~3u) | 2u;
-    ds->m_bitGroups[2] &= 0xE00003FFu;
-    ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | 0xE0u;
-
     int blur = e.NumBlur > 1 ? e.NumBlur : 1;
-    int maxVerts = (e.NumParticles > 0 ? e.NumParticles : 1) * blur * 6;
-    if (maxVerts > 600000)
-        maxVerts = 600000;
-    sPtSink sink;
-    sink.mScreenWorld = screenWorld();
-    sink.mFocalX = mViewport.mScreen.row[0].x, sink.mFocalY = mViewport.mScreen.row[1].y;
-    sink.mMaxHalf = 64.0f;
-    sink.mFlip = 0;
-    sink.mU0 = e.UpperUV.x, sink.mV0 = e.UpperUV.y, sink.mU1 = e.LowerUV.x, sink.mV1 = e.LowerUV.y;
-    sink.mOut = addDraw(maxVerts, !mViewport.mOrthographic);
-    sink.mUsed = 0, sink.mMax = sink.mOut ? maxVerts : 0, sink.mClipped = 0;
-
     float sLife = e.SeedLife, sV0 = e.SeedV0, sV1 = e.SeedV1, sV2 = e.SeedV2, sC0 = e.SeedC0, sC1 = e.SeedC1;
     float sX0 = e.SeedX0, sX1 = e.SeedX1, sSize = e.SeedSize;
     float age = e.EndTime;
@@ -219,6 +203,140 @@ void cPCGraphicsMan::RenderParticleEmitter(const tParticleEmitter& e)
         if (age < 0.0f)
             break;
     }
+    return alive;
+}
+
+/**
+ * dynamicParticles' particles (see there): emitter @p e's ring of @p n sub-emitters (@p wrap: m_subEmitterId + 1, the
+ * newest) into @p sink. Round FX1: shared with GfxFxEval, which runs it with every age less @p ageShift (0: the
+ * game's picture), and skips the particles not born yet (age < 0). @return the live particles
+ */
+static int DynamicLoop(const tParticleEmitter& e, int n, int wrap, const t4Vector* positions,
+                       const t4Vector* velocities, const tPackedRGBA* colours, int kind, float ageShift, sPtSink& sink)
+{
+    int step = e.NumParticles / n;
+    float fstep = (float)step;
+    int perSub = step > 1 ? step : 1;
+    int blur = e.NumBlur > 1 ? e.NumBlur : 1;
+    float colHi = kind == kPtDynamicColour ? 128.0f : 255.0f;
+    int alive = 0;
+    for (int g = 0; g < n; g++) {
+        int k = ((g + wrap) % n + n) % n;
+        int k1 = g + 1 < n ? ((g + 1 + wrap) % n + n) % n : k;
+        float age = (float)(g * step) * e.TimeStep - ageShift;
+        const t4Vector& p0 = positions[k];
+        const t4Vector& p1 = positions[k1];
+        const t4Vector& v0 = velocities[k];
+        const t4Vector& v1 = velocities[k1];
+        if (v0.w - 1.0f < 0.0f)
+            continue;
+        float c0[4] = {1.0f, 1.0f, 1.0f, 1.0f}, c1[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        if (colours) {
+            const unsigned char* a = (const unsigned char*)&colours[k];
+            const unsigned char* b = (const unsigned char*)&colours[k1];
+            for (int i = 0; i < 4; i++)
+                c0[i] = a[i] * (1.0f / 255.0f), c1[i] = b[i] * (1.0f / 255.0f);
+        }
+        sVuRandom R;
+        R.init(v0.w);
+        float t = 0.0f;
+        for (int j = 0; j < perSub; j++, age += e.TimeStep, t += 1.0f / fstep) {
+            float r[10];
+            for (int i = 1; i <= 9; i++)
+                r[i] = R.next();
+            float u = 1.0f - t;
+            float life = e.Life0 + e.LifeR * r[9];
+            if (age - life >= 0.0f || (ageShift > 0.0f && age < 0.0f))
+                continue;
+            float X[3] = {p0.x * u + p1.x * t + e.X0.x + e.Xi.x * age + e.Xr0.x * r[1] + e.Xr1.x * r[2],
+                          p0.y * u + p1.y * t + e.X0.y + e.Xi.y * age + e.Xr0.y * r[1] + e.Xr1.y * r[2],
+                          p0.z * u + p1.z * t + e.X0.z + e.Xi.z * age + e.Xr0.z * r[1] + e.Xr1.z * r[2]};
+            float D[3];
+            const float* F = &e.Force.x;
+            const float* W0 = &e.V0.x;
+            const float* Wr0 = &e.Vr0.x;
+            const float* Wr1 = &e.Vr1.x;
+            const float* Wr2 = &e.Vr2.x;
+            const float* q0 = &v0.x;
+            const float* q1 = &v1.x;
+            for (int i = 0; i < 3; i++)
+                D[i] = F[i] - (q0[i] * u + q1[i] * t + W0[i] + Wr0[i] * r[3] + Wr1[i] * r[4] + Wr2[i] * r[5]);
+            const float* C0 = &e.C0.x;
+            const float* Cr0 = &e.Cr0.x;
+            const float* Cr1 = &e.Cr1.x;
+            const float* Ct = &e.Ct.x;
+            float col[4];
+            for (int i = 0; i < 4; i++) {
+                float sub = colours ? c0[i] * u + c1[i] * t : 1.0f;
+                col[i] = C0[i] * sub + Cr0[i] * r[6] + Ct[i] * age + Cr1[i] * r[7];
+            }
+            for (int i = 0; i < 3; i++)
+                col[i] = Clampf(col[i], colHi);
+            float baseA = col[3] < 0.0f ? 0.0f : col[3];
+            float size = e.Size0 + e.SizeR * r[8] + e.SizeFinalDelta * age / life;
+            alive++;
+            float a = age, fade = 1.0f;
+            for (int b = blur; b > 0; b--) {
+                float gd = Damping(a);
+                col[3] = baseA * fade;
+                sink.emit(X[0] + e.Force.x * a + D[0] * gd, X[1] + e.Force.y * a + D[1] * gd,
+                          X[2] + e.Force.z * a + D[2] * gd, size, col);
+                fade -= e.BlurAlpha;
+                a -= e.BlurStep;
+                if (a < 0.0f)
+                    break;
+            }
+        }
+    }
+    return alive;
+}
+
+/**
+ * RenderParticleEmitter (slot 82; cPS2GraphicsMan::RenderParticleEmitter, program 0x0). The PS2 pushes the draw
+ * state with program 4, alpha-sort 2, word 2 bits 10-28 cleared and layer 7, queues the emitter and pops. Per
+ * particle i (age = EndTime - i TimeStep, newest last; the loop ends after the first negative age): each seed stream
+ * steps once; life = Life0 + LifeR r; X = X0 + Xi i + Xr0 r + Xr1 r; V = V0 + Vr0 r + Vr1 r + Vr2 r; alive while
+ * age < life: size = Size0 + SizeR r + SizeFinalDelta age / life, colour = C0 + Cr0 r + Ct age + Cr1 r (RGB 0..255),
+ * and max(NumBlur, 1) copies at ages a = age, age - BlurStep, ... (>= 0) at X + F a + (F - V) g(a), alpha times
+ * 1, 1 - BlurAlpha, ...
+ */
+void cPCGraphicsMan::RenderParticleEmitter(const tParticleEmitter& e)
+{
+    GFX_SLOT("RenderParticleEmitter", "%p", (const void*)&e);
+    if (cRenderToggles_m_DisableStaticEmitters != 0 || !GfxEffectsEnabled())
+        return;
+    double t0 = GfxNowMs();
+    sDrawState* ds = m_pCurrentDrawState;
+    sDrawState saved = *ds;
+    ds->m_bitGroups[0] = (ds->m_bitGroups[0] & ~0x3C0u) | 0x100u;
+    ds->m_bitGroups[3] &= 0xC0000000u;
+    ds->m_bitGroups[1] = (ds->m_bitGroups[1] & ~3u) | 2u;
+    ds->m_bitGroups[2] &= 0xE00003FFu;
+    ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | 0xE0u;
+
+    int blur = e.NumBlur > 1 ? e.NumBlur : 1;
+    int maxVerts = (e.NumParticles > 0 ? e.NumParticles : 1) * blur * 6;
+    if (maxVerts > 600000)
+        maxVerts = 600000;
+    sPtSink sink;
+    sink.mScreenWorld = screenWorld();
+    sink.mFocalX = mViewport.mScreen.row[0].x, sink.mFocalY = mViewport.mScreen.row[1].y;
+    sink.mMaxHalf = 64.0f;
+    sink.mFlip = 0;
+    sink.mU0 = e.UpperUV.x, sink.mV0 = e.UpperUV.y, sink.mU1 = e.LowerUV.x, sink.mV1 = e.LowerUV.y;
+    sink.mOut = addDraw(maxVerts, !mViewport.mOrthographic);
+    sink.mUsed = 0, sink.mMax = sink.mOut ? maxVerts : 0, sink.mClipped = 0;
+    if (sink.mOut)
+        tagProj(sink.mScreenWorld, mList.mNumDraws - 1);
+
+    if (sink.mOut && GfxPaceKeep()) {           // round FX1: what GfxFxEval needs to run it again
+        sPtFxHead h;
+        memset(&h, 0, sizeof h);
+        h.mKind = kPtStatic, h.mFocalX = sink.mFocalX, h.mFocalY = sink.mFocalY;
+        memcpy(&h.mEmitter, &e, sizeof h.mEmitter);
+        GfxDrawListAddFx(&mList, kGfxFxParticles, &e, &h, (int)sizeof h, maxVerts);
+    }
+    int alive = StaticLoop(e, sink);
     finishParticles(sink.mOut ? maxVerts : 0, sink.mUsed);
     mStats.mEmitters[0]++;
     mStats.mParticles += alive;
@@ -265,7 +383,6 @@ void cPCGraphicsMan::dynamicParticles(const void* obj, int kind)
         return;
     double t0 = GfxNowMs();
     int step = e.NumParticles / n;
-    float fstep = (float)step;
     int perSub = step > 1 ? step : 1;
     int blur = e.NumBlur > 1 ? e.NumBlur : 1;
     int maxVerts = n * perSub * blur * 6;
@@ -279,6 +396,8 @@ void cPCGraphicsMan::dynamicParticles(const void* obj, int kind)
     sink.mU0 = e.UpperUV.x, sink.mV0 = e.UpperUV.y, sink.mU1 = e.LowerUV.x, sink.mV1 = e.LowerUV.y;
     sink.mOut = addDraw(maxVerts, !mViewport.mOrthographic);
     sink.mUsed = 0, sink.mMax = sink.mOut ? maxVerts : 0, sink.mClipped = 0;
+    if (sink.mOut)
+        tagProj(sink.mScreenWorld, mList.mNumDraws - 1);
 
     int wrap = de->m_subEmitterId + 1;
     static int sLog = -2;
@@ -303,76 +422,9 @@ void cPCGraphicsMan::dynamicParticles(const void* obj, int kind)
                 de->m_velocities[k].z, de->m_velocities[k].w, c ? c[0] : -1, c ? c[1] : -1, c ? c[2] : -1,
                 c ? c[3] : -1);
     }
-    float colHi = kind == kPtDynamicColour ? 128.0f : 255.0f;
-    int alive = 0;
-    for (int g = 0; g < n; g++) {
-        int k = ((g + wrap) % n + n) % n;
-        int k1 = g + 1 < n ? ((g + 1 + wrap) % n + n) % n : k;
-        float age = (float)(g * step) * e.TimeStep;
-        const t4Vector& p0 = de->m_positions[k];
-        const t4Vector& p1 = de->m_positions[k1];
-        const t4Vector& v0 = de->m_velocities[k];
-        const t4Vector& v1 = de->m_velocities[k1];
-        if (v0.w - 1.0f < 0.0f)
-            continue;
-        float c0[4] = {1.0f, 1.0f, 1.0f, 1.0f}, c1[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-        if (colours) {
-            const unsigned char* a = (const unsigned char*)&colours[k];
-            const unsigned char* b = (const unsigned char*)&colours[k1];
-            for (int i = 0; i < 4; i++)
-                c0[i] = a[i] * (1.0f / 255.0f), c1[i] = b[i] * (1.0f / 255.0f);
-        }
-        sVuRandom R;
-        R.init(v0.w);
-        float t = 0.0f;
-        for (int j = 0; j < perSub; j++, age += e.TimeStep, t += 1.0f / fstep) {
-            float r[10];
-            for (int i = 1; i <= 9; i++)
-                r[i] = R.next();
-            float u = 1.0f - t;
-            float life = e.Life0 + e.LifeR * r[9];
-            if (age - life >= 0.0f)
-                continue;
-            float X[3] = {p0.x * u + p1.x * t + e.X0.x + e.Xi.x * age + e.Xr0.x * r[1] + e.Xr1.x * r[2],
-                          p0.y * u + p1.y * t + e.X0.y + e.Xi.y * age + e.Xr0.y * r[1] + e.Xr1.y * r[2],
-                          p0.z * u + p1.z * t + e.X0.z + e.Xi.z * age + e.Xr0.z * r[1] + e.Xr1.z * r[2]};
-            float D[3];
-            const float* F = &e.Force.x;
-            const float* W0 = &e.V0.x;
-            const float* Wr0 = &e.Vr0.x;
-            const float* Wr1 = &e.Vr1.x;
-            const float* Wr2 = &e.Vr2.x;
-            const float* q0 = &v0.x;
-            const float* q1 = &v1.x;
-            for (int i = 0; i < 3; i++)
-                D[i] = F[i] - (q0[i] * u + q1[i] * t + W0[i] + Wr0[i] * r[3] + Wr1[i] * r[4] + Wr2[i] * r[5]);
-            const float* C0 = &e.C0.x;
-            const float* Cr0 = &e.Cr0.x;
-            const float* Cr1 = &e.Cr1.x;
-            const float* Ct = &e.Ct.x;
-            float col[4];
-            for (int i = 0; i < 4; i++) {
-                float sub = colours ? c0[i] * u + c1[i] * t : 1.0f;
-                col[i] = C0[i] * sub + Cr0[i] * r[6] + Ct[i] * age + Cr1[i] * r[7];
-            }
-            for (int i = 0; i < 3; i++)
-                col[i] = Clampf(col[i], colHi);
-            float baseA = col[3] < 0.0f ? 0.0f : col[3];
-            float size = e.Size0 + e.SizeR * r[8] + e.SizeFinalDelta * age / life;
-            alive++;
-            float a = age, fade = 1.0f;
-            for (int b = blur; b > 0; b--) {
-                float gd = Damping(a);
-                col[3] = baseA * fade;
-                sink.emit(X[0] + e.Force.x * a + D[0] * gd, X[1] + e.Force.y * a + D[1] * gd,
-                          X[2] + e.Force.z * a + D[2] * gd, size, col);
-                fade -= e.BlurAlpha;
-                a -= e.BlurStep;
-                if (a < 0.0f)
-                    break;
-            }
-        }
-    }
+    if (sink.mOut && GfxPaceKeep())
+        fxDynamic(de, kind, colours, sink.mFocalX, sink.mFocalY, maxVerts);
+    int alive = DynamicLoop(e, n, wrap, de->m_positions, de->m_velocities, colours, kind, 0.0f, sink);
     finishParticles(sink.mOut ? maxVerts : 0, sink.mUsed);
     mStats.mEmitters[kind]++;
     mStats.mParticles += alive;
@@ -637,6 +689,7 @@ void cPCGraphicsMan::fogAdd(cFogParticleMan* man, void* instances, int count)
     double t0 = GfxNowMs();
     updateMatrices();
     t4Matrix sw = screenWorld();
+    mFogScreenWorld = sw;
     float fx = mViewport.mScreen.row[0].x, fy = mViewport.mScreen.row[1].y;
     int n = man->miNumSphere;
     for (int i = 0; i < count; i++) {
@@ -699,6 +752,7 @@ void cPCGraphicsMan::fogRender(cFogParticleMan* man)
     sGfxVertex* out = addDraw(n * 6, !mViewport.mOrthographic);
     if (!out)
         return;
+    tagProj(mFogScreenWorld, mList.mNumDraws - 1);
     int used = 0;
     static const int kOrder[6] = {0, 1, 2, 1, 3, 2};
     for (int i = 0; i < n; i++) {
@@ -724,4 +778,101 @@ void cPCGraphicsMan::fogRender(cFogParticleMan* man)
     finishParticles(n * 6, used);
     mStats.mFogSprites += used / 6;
     mStats.mEffectMs += GfxNowMs() - t0;
+}
+
+/** Round FX1: tags the dynamic emitter's draw just queued with its ring (sPtFxHead), for GfxFxEval. */
+void cPCGraphicsMan::fxDynamic(const void* obj, int kind, const void* colours, float focalX, float focalY,
+                               int maxVertices)
+{
+    const cBaseClass_DynamicEmitter* de = (const cBaseClass_DynamicEmitter*)obj;
+    int n = de->m_numSubEmitters;
+    int size = (int)sizeof(sPtFxHead) + n * (int)sizeof(t4Vector) * 2 + (colours ? n * (int)sizeof(tPackedRGBA) : 0);
+    unsigned char* q = GfxDrawListAddFx(&mList, kind == kPtDynamicColour ? kGfxFxDynamicColour : kGfxFxDynamic, obj,
+                                        0, size, maxVertices);
+    if (!q)
+        return;
+    sPtFxHead h;
+    memset(&h, 0, sizeof h);
+    h.mKind = kind, h.mNum = n, h.mWrap = de->m_subEmitterId + 1, h.mFocalX = focalX, h.mFocalY = focalY;
+    memcpy(&h.mEmitter, &de->m_emitter, sizeof h.mEmitter);
+    memcpy(q, &h, sizeof h), q += sizeof h;
+    memcpy(q, de->m_positions, sizeof(t4Vector) * (size_t)n), q += sizeof(t4Vector) * (size_t)n;
+    memcpy(q, de->m_velocities, sizeof(t4Vector) * (size_t)n), q += sizeof(t4Vector) * (size_t)n;
+    if (colours)
+        memcpy(q, colours, sizeof(tPackedRGBA) * (size_t)n);
+}
+
+/**
+ * Round FX1. A static emitter is closed-form in its EndTime: the pair's EndTime (and emitter position X0) at alpha,
+ * the rest the newer tick's; a restart (EndTime back, a different seed or count) does not fit. A dynamic emitter's
+ * ring gains d entries a tick (m_subEmitterId steps down): the newer ring at ages less (1 - alpha) d step TimeStep,
+ * the particles not born yet left out; the newer tick's entry d must be the older tick's newest.
+ */
+int GfxFxEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, const unsigned char* dataB, float alpha,
+              int ticks, const float screenWorld[4][4], sGfxVertex* out)
+{
+    const int head = (int)sizeof(sPtFxHead);
+    if (b.mKind < kGfxFxParticles || b.mKind > kGfxFxDynamicColour || a.mSize < head || b.mSize < head)
+        return -1;
+    sPtFxHead ha, hb;
+    memcpy(&ha, dataA, sizeof ha);
+    memcpy(&hb, dataB, sizeof hb);
+    const tParticleEmitter& ea = ha.mEmitter;
+    tParticleEmitter e = hb.mEmitter;
+    if (ha.mKind != hb.mKind || ea.NumParticles != e.NumParticles || ea.TimeStep != e.TimeStep
+        || ea.NumBlur != e.NumBlur)
+        return -1;
+    sPtSink sink;
+    memcpy(&sink.mScreenWorld, screenWorld, sizeof sink.mScreenWorld);
+    sink.mFocalX = hb.mFocalX, sink.mFocalY = hb.mFocalY;
+    sink.mMaxHalf = hb.mKind == kPtDynamicColour ? 128.0f : 64.0f;
+    sink.mFlip = hb.mKind == kPtStatic ? 0 : 1;
+    sink.mU0 = e.UpperUV.x, sink.mV0 = e.UpperUV.y, sink.mU1 = e.LowerUV.x, sink.mV1 = e.LowerUV.y;
+    sink.mOut = out;
+    sink.mUsed = 0, sink.mMax = b.mMaxVertices, sink.mClipped = 0;
+    static int sLog = -1;
+    if (sLog < 0)
+        sLog = GfxGetEnv("SSX3_FX_LOG") ? 20 : 0;
+    if (hb.mKind == kPtStatic) {
+        float dt = e.EndTime - ea.EndTime;
+        if (sLog > 0 && alpha == 1.0f && sLog--)
+            HostLog("gfx", "fx static %p: EndTime %g -> %g, n %d, step %g", b.mKey, ea.EndTime, e.EndTime,
+                    e.NumParticles, e.TimeStep);
+        if (ea.SeedLife != e.SeedLife || ea.SeedX0 != e.SeedX0 || ea.SeedV0 != e.SeedV0 || !(dt >= 0.0f)
+            || dt > 0.5f * (float)ticks)
+            return -1;
+        e.EndTime = ea.EndTime + dt * alpha;
+        float dx = e.X0.x - ea.X0.x, dy = e.X0.y - ea.X0.y, dz = e.X0.z - ea.X0.z;
+        if (dx * dx + dy * dy + dz * dz <= 360000.0f * (float)(ticks * ticks)) {   // 600 units a tick
+            float k = 1.0f - alpha;
+            e.X0.x = ea.X0.x * k + e.X0.x * alpha;
+            e.X0.y = ea.X0.y * k + e.X0.y * alpha;
+            e.X0.z = ea.X0.z * k + e.X0.z * alpha;
+        }
+        StaticLoop(e, sink);
+        return sink.mUsed;
+    }
+    int n = hb.mNum;
+    int ring = n * (int)sizeof(t4Vector) * 2 + (hb.mKind == kPtDynamicColour ? n * (int)sizeof(tPackedRGBA) : 0);
+    if (n <= 0 || ha.mNum != n || a.mSize < head + ring || b.mSize < head + ring)
+        return -1;
+    const t4Vector* posA = (const t4Vector*)(dataA + head);
+    const t4Vector* velA = posA + n;
+    const t4Vector* posB = (const t4Vector*)(dataB + head);
+    const t4Vector* velB = posB + n;
+    const tPackedRGBA* colB = hb.mKind == kPtDynamicColour ? (const tPackedRGBA*)(velB + n) : 0;
+    int d = ((ha.mWrap - hb.mWrap) % n + n) % n;
+    if (sLog > 0 && alpha == 1.0f && sLog--)
+        HostLog("gfx", "fx dynamic %p: n %d wrap %d -> %d (d %d), np %d, step %g", b.mKey, n, ha.mWrap, hb.mWrap, d,
+                e.NumParticles, e.TimeStep);
+    if (d > 2 * ticks)
+        return -1;
+    if (d > 0) {
+        int kb = (d + hb.mWrap) % n, ka = ha.mWrap % n;
+        if (memcmp(&posB[kb], &posA[ka], sizeof(t4Vector)) || memcmp(&velB[kb], &velA[ka], sizeof(t4Vector)))
+            return -1;
+    }
+    float shift = (1.0f - alpha) * (float)d * (float)(e.NumParticles / n) * e.TimeStep;
+    DynamicLoop(e, n, hb.mWrap, posB, velB, colB, hb.mKind, shift, sink);
+    return sink.mUsed;
 }
