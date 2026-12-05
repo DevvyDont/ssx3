@@ -87,6 +87,10 @@ PC_HOOK_DECL_INT(world_pages, (struct cWorldCache* cache));
  * pools' guard (a section resource bigger than its pool's block stops the game, naming it, instead of running past the
  * block) and their counters (pc/tracks/pools.cpp; notes/tracks/T0.md 8). */
 PC_HOOK_DECL(world_alloc, (struct cWorldCache* cache, int type, unsigned int key, int size, void* data));
+/* cSSXScriptEngine::GetScriptFromCategory's pick and OnStartScript's actor variations: 1 before the cast's BXrand
+ * draws, 0 after them. In a descriptor race they draw from a stream of the race's own (pc/net/race.cpp; notes/online/
+ * RACE.md section 10): the cast poses the riders, and BXrand is the presentation's stream, drawn per view. */
+PC_HOOK_DECL(script_cast, (int on));
 /* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
  * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
 struct cWorldView;

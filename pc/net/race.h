@@ -158,6 +158,13 @@ int PcRaceAiTick(int raceTick);
  */
 void PcRaceSetFrameHook(void (*fn)(struct cGame* game));
 
+/**
+ * From the frame hook, during a race: this frame's update is skipped whole (no tick, no ring point, no game-flow step),
+ * as at the load barrier; its picture is drawn from the state as it is (online N1F: a client waiting for the server
+ * keeps drawing, with its notice, instead of freezing inside the hook). Counted on the race's cost line.
+ */
+void PcRaceSkipFrame(void);
+
 /** pc/hooks.cpp's tick_input, before the rollback's: every human slot's pad from the race's input timeline. */
 struct cGame;
 void PcRaceTickInput(struct cGame* game);

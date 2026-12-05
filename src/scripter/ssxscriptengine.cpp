@@ -1461,6 +1461,7 @@ void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* script, int idx, void* p
         for (j = 0; j < 21; j++)
             all |= flags[j];
     }
+    PC_HOOK(script_cast, 1); // PC: online, the variations draw from the race's own stream (pc/net/race.cpp)
     for (i = 0; i < (script->mpSystemHeader)->numEntities; i++) {
         void* ev = cScriptPlayerMain_GetEntity(script, i);
         if (cScriptPlayerEntity_GetType(ev) == keSSXEntityType_Actor) {
@@ -1495,6 +1496,7 @@ void cSSXScriptEngine::OnStartScript(cScriptPlayerMain* script, int idx, void* p
                 cScriptPlayerEntity_SetEntityVariation(ev, BXrand() % cnt);
         }
     }
+    PC_HOOK(script_cast, 0);
     mpMasterTable[idx].numTimesPlayed++;
 }
 #endif
@@ -2490,7 +2492,9 @@ int* cSSXScriptEngine::GetScriptFromCategory(int cat, int mainCharAIIndex, int s
             }
         }
     }
+    PC_HOOK(script_cast, 1); // PC: online, the cast draws from the race's own stream (pc/net/race.cpp)
     tSSXHiveScriptFilter* chosen = n ? list[BXrand() % n] : 0;
+    PC_HOOK(script_cast, 0);
     if (list)
         cMemMan_free(list);
     return (int*)chosen;

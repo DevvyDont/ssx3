@@ -72,6 +72,8 @@ static int gInPresenter;
 static sWindow gWin;
 static sPlatPerfView gView;
 static float gPing = -1.0f;
+static char gNotice[96];                                        // PlatPerfSetNotice (gLock)
+static unsigned int gNoticeSerial;
 static unsigned long long gNextLogNs;
 static double gLogEventMs[2];       // since the last log line: event-to-first-present sums ([0] SDL, [1] script)
 static double gLogCpuSec, gLogCpuWallSec;  // round R2: the process's CPU time and the wall time at the last log line
@@ -444,6 +446,24 @@ void PlatPerfOverlayCost(unsigned long long ns)
 void PlatPerfSetPing(float ms)
 {
     gPing = ms;
+}
+
+void PlatPerfSetNotice(const char* text)
+{
+    pthread_mutex_lock(&gLock);
+    snprintf(gNotice, sizeof gNotice, "%s", text ? text : "");
+    gNoticeSerial++;
+    pthread_mutex_unlock(&gLock);
+}
+
+unsigned int PlatPerfNotice(char* out, int n)
+{
+    unsigned int serial;
+    pthread_mutex_lock(&gLock);
+    snprintf(out, (size_t)n, "%s", gNotice);
+    serial = gNoticeSerial;
+    pthread_mutex_unlock(&gLock);
+    return serial;
 }
 
 void PlatPerfCommand(int argc, char** argv)

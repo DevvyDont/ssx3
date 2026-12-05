@@ -19,7 +19,9 @@
 // (PcRollbackConfirm) and sets the tick rate (time dilation through the vblank, HostSetVblankRate).
 //
 // Round N1C (DESIGN 4.6): a frame that would predict past the rollback ring's reach, or (catching up, watching) whose
-// tick's frame has not come, holds: the frame hook waits inside, polling, so the frame records and renders nothing.
+// tick's frame has not come, holds: the frame hook waits inside, polling, up to 10 ms; then (round N1F) the frame is
+// skipped (pc/net/race PcRaceSkipFrame: no tick, no ring point) and its picture drawn from the state as it is, with
+// a notice on the performance overlay's row after 0.3 s ("connection lost" when nothing arrives).
 // After a drop the client fast-forwards the server's log (the vblank up to 32 times as often, most pictures dropped)
 // and takes its rider back at the handover's tick. A desync aborts the race (PcRaceAbort), loads it again and
 // fast-forwards. A receive pump thread polls the socket every 2 ms (accurate arrival times, and the keep-alive
@@ -41,6 +43,7 @@
 #include <unistd.h>
 
 #include "../../host/plat/eekernel.h"
+#include "../../host/plat/perf.h"
 #include "race.h"
 #include "rollback.h"
 #include "session.h"
@@ -63,6 +66,9 @@ enum {
     kRollbackDepth = 24,        ///< the rollback ring's depth (the prediction cap, 15, plus late frames)
     kStartLeadMs = 500,         ///< the server announces the start this far ahead
     kHoldMaxMs = 15000,         ///< a hold gives up after this (the session's own time-out ends a dead link)
+    kHoldSliceUs = 10000,       ///< a frame waits this long inside the hook before it is skipped (drawn, no tick)
+    kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
+    kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
     kFastDrawEvery = 16         ///< while fast-forwarding, one picture in this many is drawn
 };
 
@@ -93,6 +99,9 @@ struct Net {
     int catchUpRing;            ///< client: PcRollbackCatchUp is set
     int maxReach;               ///< client: the rollback ring's largest reach this race (PcRollbackRingTicks)
     int wantSlot;               ///< client: SSX3_NET_SLOT (-1: any)
+    uint64_t holdNs;            ///< client: when the hold under way began (0: none)
+    unsigned int holdSkips;     ///< client: frames skipped by the hold under way
+    int notice;                 ///< client: the notice shown (0 none, 1 waiting, 2 connection lost)
     const char* resumePath;
     pthread_mutex_t mu;         ///< recursive: the game's thread and the receive pump
     pthread_t pumpThread;
@@ -364,25 +373,77 @@ void ServerFrame(struct cGame* game, uint64_t now)
     g.lastClosed = t;
 }
 
+/** The on-screen notice of a hold (the performance overlay's notice line): @p kind 0 none, 1 waiting, 2 lost. */
+void Notice(int kind)
+{
+    static const char* const kText[] = {0, "WAITING FOR THE SERVER", "CONNECTION LOST - WAITING FOR THE SERVER"};
+    if (kind == g.notice) {
+        return;
+    }
+    g.notice = kind;
+    PlatPerfSetNotice(kText[kind]);
+}
+
+/** The hold under way ends at @p now (frames came, or it gave up): its time, the notice off. */
+void EndHold(PcNetClient* c, uint64_t now, const char* why)
+{
+    uint32_t ms;
+    if (!g.holdNs) {
+        return;
+    }
+    ms = (uint32_t)((now - g.holdNs) / 1000000ull);
+    c->st.holdMs += ms;
+    if (ms >= kNoticeAfterMs) {
+        fprintf(stderr, "[net] client: held %u ms (%u frames drawn, not simulated) at race tick %d: %s\n", ms,
+                g.holdSkips, PcRaceTick() + 1, why);
+    }
+    g.holdNs = 0;
+    g.holdSkips = 0;
+    Notice(0);
+}
+
 /**
  * Holds the frame that would begin tick @p t while the session says so (the prediction at the ring's reach; catching
- * up or watching, the tick's frame not here yet): waits here, polling and acknowledging, so nothing is simulated,
- * recorded or drawn meanwhile. @return the clock after the hold
+ * up or watching, the tick's frame not here yet). The frame waits here up to kHoldSliceUs, polling and acknowledging;
+ * if the hold goes on, the frame is skipped (pc/net/race PcRaceSkipFrame: no tick, no ring point, its picture drawn
+ * from the state as it is), and the next frame waits again. So the window stays live, and a hold past
+ * kNoticeAfterMs shows a notice ("connection lost" when nothing has arrived for kSilentMs). After kHoldMaxMs it
+ * gives up and the frame runs on.
+ * @param c the client
+ * @param t the tick the frame would begin
+ * @param now the clock; the clock after the wait on return
+ * @return 1 when the frame is skipped
  */
-uint64_t Hold(PcNetClient* c, int t, uint64_t now)
+int Hold(PcNetClient* c, int t, uint64_t* now)
 {
-    uint64_t h0 = now;
-    if (!PcNetClientMustHold(c, t, now)) {
-        return now;
+    uint64_t end = *now + kHoldSliceUs * 1000ull;
+    if (!PcNetClientMustHold(c, t, *now)) {
+        EndHold(c, *now, "frames came");
+        return 0;
     }
-    c->st.holds++;
+    if (!g.holdNs) {
+        g.holdNs = *now;
+        c->st.holds++;
+    }
     do {
         PlatNetSleepUs(500);
-        now = PlatNetNowNs();
-        PcNetClientKeepAlive(c, now);
-    } while (c->state == kNetStarted && now - h0 < (uint64_t)kHoldMaxMs * 1000000ull && PcNetClientMustHold(c, t, now));
-    c->st.holdMs += (uint32_t)((now - h0) / 1000000ull);
-    return now;
+        *now = PlatNetNowNs();
+        PcNetClientKeepAlive(c, *now);
+    } while (c->state == kNetStarted && *now < end && PcNetClientMustHold(c, t, *now));
+    if (c->state != kNetStarted || !PcNetClientMustHold(c, t, *now)) {
+        EndHold(c, *now, "frames came");
+        return 0;
+    }
+    if (*now - g.holdNs >= (uint64_t)kHoldMaxMs * 1000000ull) {
+        EndHold(c, *now, "gave up");
+        return 0;
+    }
+    if (*now - g.holdNs >= (uint64_t)kNoticeAfterMs * 1000000ull) {
+        Notice(*now - c->lastRecvNs >= (uint64_t)kSilentMs * 1000000ull ? 2 : 1);
+    }
+    g.holdSkips++;
+    PcRaceSkipFrame();
+    return 1;
 }
 
 /**
@@ -473,7 +534,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
     t = PcRaceTick() + 1;
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
-        now = Hold(c, t, now);
+        if (Hold(c, t, &now)) {
+            return;                 // skipped: drawn, not simulated; the next frame tries again
+        }
         m = PcNetClientBeginTick(c, t, now);
         if (m >= 0) {
             // the corrected inputs into the race's timeline, then the rollback to m at this frame's update
@@ -658,9 +721,9 @@ extern "C" void PcNetTickEnd(struct cGame* game)
     for (k = 0; k < 2 && g.cli; k++) {
         // every run of the ticks from T until the desync is seen (a state that re-derives the position, a rail's,
         // can undo one move), at most 300 ticks
-        if (g.desync[k] >= 0 && t >= g.desync[k] && t < g.desync[k] + 300 && (int)g.cli->st.desyncs <= k
-            && g.cli->acc.slot < kNetMaxSlots) {
-            PcNetGluePerturb(game, g.cli->acc.slotRider[g.cli->acc.slot]);
+        if (g.desync[k] >= 0 && t >= g.desync[k] && t < g.desync[k] + 300 && (int)g.cli->st.desyncs <= k) {
+            // a spectator (no slot) moves slot 0's rider: its resynchronisation's test (N1F)
+            PcNetGluePerturb(game, g.cli->acc.slotRider[g.cli->acc.slot < kNetMaxSlots ? g.cli->acc.slot : 0]);
             if (!PcRollbackResimulating() && t == g.desync[k]) {
                 fprintf(stderr, "[net] client: SSX3_NET_DESYNC: our rider moved from race tick %d\n", t);
             }

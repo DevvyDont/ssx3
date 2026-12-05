@@ -1218,7 +1218,21 @@ double PcNetClientServerTick(const PcNetClient* c, uint64_t nowNs)
 void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* why)
 {
     int g = (tick / kNetHashEvery) & 15;
-    if (c->resync || c->state != kNetStarted || Own(c) < 0) {
+    if (c->resync || c->state != kNetStarted) {
+        return;
+    }
+    if (Own(c) < 0) {
+        // a spectator (round N1F): no slot for the bot and nothing to report; it reloads and fast-forwards again,
+        // as a player's resynchronisation does, up to kNetSpectatorResyncs times
+        c->st.desyncs++;
+        if (c->st.desyncs > kNetSpectatorResyncs) {
+            fprintf(stderr, "[net] client: %s at tick %d: the spectator has resynchronised %d times: it watches on\n",
+                    why, tick, kNetSpectatorResyncs);
+            return;
+        }
+        c->resync = 1;
+        c->catchUpNs = nowNs;       // "watching ... after N ms" counts from here
+        fprintf(stderr, "[net] client: %s at tick %d: the spectator reloads the race and fast-forwards\n", why, tick);
         return;
     }
     // DESIGN 4.6.3: report the tick and the groups, stop sending inputs (the bot drives), resynchronise

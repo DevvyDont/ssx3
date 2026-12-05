@@ -90,6 +90,11 @@ void PlatPerfPadSample(int line, int scriptChange);
 void PlatPerfOverlayCost(unsigned long long ns);
 /** The PING box's value in ms (the online mode, later); < 0 hides it. */
 void PlatPerfSetPing(float ms);
+/** A short notice shown first in the overlay's row, also while the overlay is off (the online session's "connection
+ *  lost", round N1F); null or "" removes it. Any thread. */
+void PlatPerfSetNotice(const char* text);
+/** Copies the notice into @p out (@p n bytes; "" when none). @return its serial (changes with every new notice) */
+unsigned int PlatPerfNotice(char* out, int n);
 /** The console's `perf` command. */
 void PlatPerfCommand(int argc, char** argv);
 

@@ -14,7 +14,8 @@
 // player's input counts again (the frames' ctrlFrom). A client that rejoins after a crash connects with its slot's
 // resume token; a hash mismatch makes the client report the groups, resynchronise (the caller reloads the race and
 // fast-forwards the log) and hand over the same way; after a second one it only watches. A spectator connects at any
-// time, fast-forwards the log and then runs kNetSpectateLag ticks behind the server, never predicting.
+// time, fast-forwards the log and then runs kNetSpectateLag ticks behind the server, never predicting; a hash mismatch
+// reloads it and fast-forwards again (round N1F).
 #ifndef PC_NET_SESSION_H
 #define PC_NET_SESSION_H
 
@@ -31,6 +32,7 @@ enum {
     kNetMaxSpectators = 2,      ///< spectator connections a server takes besides the human slots
     kNetMaxClients = kNetMaxSlots + kNetMaxSpectators,
     kNetSpectateLag = 180,      ///< ticks a spectator stays behind the server (3 s)
+    kNetSpectatorResyncs = 3,   ///< a spectator's hash mismatches that reload and fast-forward (later ones only log)
     kNetHandoverTicks = 30,     ///< T_r: the caught-up tick + the round trip + this (a half second's notice)
     kNetBulkWindow = 1600,      ///< frames a client that is behind may have in flight beyond its acknowledgement
     kNetBulkPackets = 6,        ///< frame packets the bulk sender adds per call
@@ -294,7 +296,8 @@ void PcNetClientKeepAlive(PcNetClient* c, uint64_t nowNs);
 /**
  * The client's state cannot follow the server's any more (DESIGN 4.6.3): a hash mismatch, or a rollback the ring
  * cannot reach (a long stall). Counts a desync, gives the slot to the server's bot (DESYNC, with the tick's state
- * groups when they are kept) and asks for the resynchronisation (PcNetClientResyncWanted). Once per resync.
+ * groups when they are kept) and asks for the resynchronisation (PcNetClientResyncWanted). Once per resync. A
+ * spectator (no slot) only counts it and asks for the resynchronisation, at most kNetSpectatorResyncs times (N1F).
  * @param tick the first tick known bad (a hash's), or the unreachable rollback's tick
  * @param why  for the log ("a desync", "a rollback past the ring")
  */

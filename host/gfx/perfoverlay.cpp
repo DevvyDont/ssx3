@@ -32,7 +32,7 @@ const sRgba kValue = {242, 247, 255, 255};
 const sRgba kWarn = {255, 206, 110, 255};
 const sRgba kBad = {255, 118, 96, 255};
 
-enum { kMaxBoxes = 8, kText = 24 };
+enum { kMaxBoxes = 9, kText = 48 };
 
 /** One metric's box. */
 struct sBox {
@@ -321,12 +321,36 @@ sRgba Tint(float v, float warnAt, float badAt)
     return v < 0.0f ? kValue : v > badAt ? kBad : v > warnAt ? kWarn : kValue;
 }
 
-/** The boxes for @p v and the items @p items. @return how many */
+/** The notice (PlatPerfSetNotice) as last read: shown first, also while the overlay is off. */
+char gNotice[kText];
+
+/** Reads the notice. @return its serial */
+unsigned int ReadNotice()
+{
+    return PlatPerfNotice(gNotice, sizeof gNotice);
+}
+
+/** 1 when anything is to be drawn: the overlay, or a notice. */
+int Shown()
+{
+    ReadNotice();
+    return PlatPerfOverlayOn() || gNotice[0];
+}
+
+/** The boxes for @p v and the items @p items, after the notice's when there is one. @return how many */
 int Boxes(const sPlatPerfView& v, unsigned int items, sBox* out)
 {
     static int sHadGpu;
     sHadGpu |= v.gpuMs >= 0.0f;
     int n = 0;
+    if (gNotice[0]) {
+        sBox& b = out[n++];
+        b.label[0] = 0;
+        snprintf(b.value, kText, "%s", gNotice);
+        b.unit = "";
+        b.cells = (TextWidth(gNotice) + gFont.digitW - 1) / (gFont.digitW > 0 ? gFont.digitW : 1);
+        b.colour = kWarn;
+    }
     for (unsigned int bit = 1; bit <= kPlatPerfPing && n < kMaxBoxes; bit <<= 1) {
         if (!(items & bit))
             continue;
@@ -421,7 +445,7 @@ void Ink(unsigned char* px, int w, int h, int x0, int x1, sRgba c)
 struct sRow {
     unsigned char* px;              ///< w x h RGBA8 (straight alpha)
     int w, h, cap;
-    unsigned int serial, items;
+    unsigned int serial, items, notice;
     int targetW, targetH;
     int valid;
 };
@@ -433,11 +457,13 @@ int Update(int width, int height)
 {
     sPlatPerfView v;
     unsigned int serial = PlatPerfView(&v);
-    unsigned int items = PlatPerfItems();
-    if (gRow.valid && serial == gRow.serial && items == gRow.items && width == gRow.targetW
+    unsigned int items = PlatPerfOverlayOn() ? PlatPerfItems() : 0;
+    unsigned int notice = ReadNotice();
+    if (gRow.valid && serial == gRow.serial && items == gRow.items && notice == gRow.notice && width == gRow.targetW
         && height == gRow.targetH)
         return 0;
     gRow.valid = 0;
+    gRow.notice = notice;
     gRow.serial = serial;
     gRow.items = items;
     gRow.targetW = width;
@@ -517,7 +543,7 @@ int Update(int width, int height)
 
 void GfxPerfOverlayDrawRgba(unsigned char* rgba, int width, int height, int pitch)
 {
-    if (!PlatPerfOverlayOn() || !rgba)
+    if (!rgba || !Shown())
         return;
     Update(width, height);
     if (!gRow.valid || !gRow.w)
@@ -645,7 +671,7 @@ void GfxPerfGpuEnd(ID3D11DeviceContext* context)
 void GfxPerfOverlayDrawD3D11(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11RenderTargetView* target,
                              int width, int height)
 {
-    if (!PlatPerfOverlayOn() || !device || !context || !target || width <= 0 || height <= 0)
+    if (!device || !context || !target || width <= 0 || height <= 0 || !Shown())
         return;
     unsigned long long t0 = HostMonotonicNs();
     int changed = Update(width, height);

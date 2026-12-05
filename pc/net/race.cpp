@@ -16,6 +16,10 @@
 //  - The input (tick_input): before each simulated tick every human slot's cInputPad is rebuilt from the slot's pad
 //    state of the previous tick and its sample for this tick (cInputPad::update, the game's own edge logic), so a
 //    rider's pad is a function of its samples alone, whichever machine runs it and however its frames fell.
+//  - The scripts' cast (script_cast, round N1F): the game draws the cast of its animation scripts (which pre-race or
+//    in-race script, which actor variation) from BXrand, the presentation's stream, which the views and a reload
+//    draw differently. In a descriptor race those draws come from a stream of the race's own, seeded from the race
+//    seed and rolled back with the game (RACE.md section 3, "BXrand").
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -57,6 +61,7 @@ extern cBERaceDB cBELibrary_raceDB;                     // the submitted race (c
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
 extern int cBENewRaceInterface_bIsBamLocation;
 extern "C" unsigned int AIrandom[6];                    // bx/bxrandom.cpp: the AI's shared generator (cBxPseudoRng)
+extern "C" unsigned int BXrandom[6];                    // bx/bxrandom.cpp: the main (presentation) generator's state
 extern "C" void cBxPseudoRng_Seed(unsigned int* state, unsigned int seed);
 extern "C" unsigned int cBxPseudoRng_NextInt(unsigned int* state);
 extern "C" void GMsrand(unsigned int seed);
@@ -78,14 +83,28 @@ enum {
 
 enum Phase { kIdle, kRequested, kLoading, kBarrier, kRunning };
 
-/** The per-rider AIrand streams: restored with the game by the rollback (one page, PcRaceRollRange). */
+/** The per-rider AIrand streams and the cast's stream: restored with the game by the rollback (one page,
+ *  PcRaceRollRange). */
 struct RollState {
     unsigned int rider[kPcRaceSlots][6];    // cBxPseudoRng states, by the rider's mAIIndex
     int on;                                 // 1 while a descriptor race with per-rider streams is loaded
     int cur;                                // the rider being updated (cAI::update's passes), -1 between them
-    char pad[4096 - kPcRaceSlots * 6 * 4 - 8];
+    unsigned int cast[6];                   // the scripts' cast stream (cBxPseudoRng; script_cast)
+    int castOn;                             // 1 while a descriptor race is loaded (from its race_seed)
+    char pad[4096 - kPcRaceSlots * 6 * 4 - 8 - 6 * 4 - 4];
 } __attribute__((aligned(4096)));
 RollState sRoll;
+
+/** The cast scope (script_cast): nesting depth, and BXrandom's state while the cast stream stands in for it. */
+struct CastScope {
+    int depth;
+    unsigned int saved[6];
+    unsigned int draws;             // cast scopes run on the race's stream this race (the log)
+    int scramble;                   // SSX3_RACE_BX_SCRAMBLE (a test): BXrandom scrambled every frame and tick
+    unsigned int scrambles;
+    int off;                        // SSX3_RACE_CAST=0 (a test's control): the cast draws BXrand as offline
+};
+CastScope sCast;
 
 /** One slot's sample of one tick (the input timeline). */
 struct Tagged {
@@ -117,6 +136,8 @@ struct State {
     int resetTick;                  // the race tick of the first tick after that reset (INT_MAX before it)
     int resetSeen;                  // the AI tick's reset at the countdown has been taken into the offset
     int lastAITick;
+    int skipFrame;                  // PcRaceSkipFrame: this frame's update is skipped
+    unsigned long long skippedFrames;   // frames skipped by PcRaceSkipFrame (the cost line)
     int curTick;                    // PcRaceTick
     int loggedTick;                 // the input log's newest tick
     int races;                      // descriptor races started in this process
@@ -414,8 +435,8 @@ void LogCost()
     for (int i = 0; i < s.nTicks; i++)
         sum += v[i];
     HostLog("race", "cost: %d ticks, the update %.3f ms mean, p50 %.3f, p99 %.3f, max %.3f; %llu frames held at the "
-            "barrier", s.nTicks, sum / 1e6 / s.nTicks, v[s.nTicks / 2] / 1e6, v[s.nTicks * 99 / 100] / 1e6,
-            v[s.nTicks - 1] / 1e6, s.heldFrames);
+            "barrier, %llu drawn while the session waited", s.nTicks, sum / 1e6 / s.nTicks, v[s.nTicks / 2] / 1e6,
+            v[s.nTicks * 99 / 100] / 1e6, v[s.nTicks - 1] / 1e6, s.heldFrames, s.skippedFrames);
     free(v);
 }
 
@@ -436,6 +457,19 @@ void ResetScriptPlays()
     }
     if (played)
         HostLog("race", "the play counts of %d scripts reset", played);
+}
+
+/**
+ * SSX3_RACE_BX_SCRAMBLE=1 (a test, round N1F): BXrandom gets a seed from the clock at the race's seeding, at every
+ * frame's entry and at every tick's input, so every presentation draw differs from any other run's. The state hash
+ * (all groups but rand.bx) must still equal an unscrambled run's: nothing the simulation reads comes from BXrand.
+ */
+void ScrambleBx()
+{
+    if (!sCast.scramble || sCast.depth)
+        return;
+    sCast.scrambles++;
+    BXsrand((unsigned int)HostMonotonicNs() ^ (sCast.scrambles * 0x9E3779B9u));
 }
 
 #ifdef SSX3_DEDICATED
@@ -718,6 +752,11 @@ extern "C" void PcRaceSetFrameHook(void (*fn)(struct cGame* game))
     sFrameHook = fn;
 }
 
+extern "C" void PcRaceSkipFrame(void)
+{
+    s.skipFrame = 1;
+}
+
 extern "C" void PcRaceRollRange(unsigned int* lo, unsigned int* hi)
 {
     *lo = (unsigned int)(size_t)&sRoll;
@@ -824,8 +863,15 @@ extern "C" void PcHook_race_seed(struct cGame* game)
             fclose(f);
         }
     }
-    if (s.phase != kLoading)
+    if (s.phase != kLoading) {
+        sRoll.on = 0;                   // an offline load after a descriptor race: the PS2's streams again
+        sRoll.castOn = 0;
         return;
+    }
+    const char* e = getenv("SSX3_RACE_BX_SCRAMBLE");
+    sCast.scramble = e && atoi(e) != 0;
+    e = getenv("SSX3_RACE_CAST");
+    sCast.off = e && atoi(e) == 0;
     ResetScriptPlays();
     unsigned int st[6];
     cBxPseudoRng_Seed(st, s.desc.seed);
@@ -836,9 +882,42 @@ extern "C" void PcHook_race_seed(struct cGame* game)
     for (int k = 0; k < kPcRaceSlots; k++)
         cBxPseudoRng_Seed(sRoll.rider[k], s.desc.seed ^ (0x9E3779B9u * (unsigned int)(k + 1)));
     sRoll.on = s.desc.riderStreams != 0;
-    BXsrand(s.desc.seed ^ 0xB5297A4Du);    // the load draws it too (the AI riders' gate state): see RACE.md
-    HostLog("race", "seeds: AIRandSeed and BXsrand from 0x%08x, GMsrand(AIrand()), per-rider streams %s", s.desc.seed,
-            sRoll.on ? "on" : "off");
+    BXsrand(s.desc.seed ^ 0xB5297A4Du);    // reproducible presentation from the load on (the cast has its own)
+    cBxPseudoRng_Seed(sRoll.cast, s.desc.seed ^ 0x6A09E667u);
+    sRoll.castOn = !sCast.off;
+    sCast.draws = 0;
+    ScrambleBx();
+    HostLog("race", "seeds: AIRandSeed and BXsrand from 0x%08x, GMsrand(AIrand()), per-rider streams %s, the cast's "
+            "stream %s%s", s.desc.seed, sRoll.on ? "on" : "off", sRoll.castOn ? "on" : "off (SSX3_RACE_CAST=0)",
+            sCast.scramble ? "; BXrandom scrambled (SSX3_RACE_BX_SCRAMBLE)" : "");
+}
+
+/**
+ * script_cast (cSSXScriptEngine::GetScriptFromCategory's pick, OnStartScript's actor variations): with @p on 1 a cast
+ * draw begins, with 0 it ends. The game draws the cast from BXrand, the presentation's stream, which each machine's
+ * view, effects and sounds draw per frame (and a reload draws differently), yet the cast poses the riders and so
+ * reaches the simulation (RACE.md section 3). In a descriptor race the cast's own stream stands in for BXrandom
+ * between the two calls (its state swapped in, and out again); offline, nothing changes.
+ * @param on 1 at the draw's start, 0 at its end
+ */
+extern "C" void PcHook_script_cast(int on)
+{
+    if (!sRoll.castOn)
+        return;
+    if (on) {
+        if (sCast.depth++ == 0) {
+            memcpy(sCast.saved, BXrandom, sizeof sCast.saved);
+            memcpy(BXrandom, sRoll.cast, sizeof sRoll.cast);
+        }
+        return;
+    }
+    if (sCast.depth <= 0 || --sCast.depth > 0)
+        return;
+    memcpy(sRoll.cast, BXrandom, sizeof sRoll.cast);
+    memcpy(BXrandom, sCast.saved, sizeof sCast.saved);
+    if (++sCast.draws <= 20 && !PcRollbackResimulating())
+        HostLog("race", "the scripts' cast ran on the race's stream (%u this race, race tick %d)", sCast.draws,
+                s.phase == kRunning ? s.curTick : -1);
 }
 
 /** race_views (cGame::load's views): a descriptor race has one full-screen view. @return 1 for one view */
@@ -895,9 +974,16 @@ extern "C" int PcHook_race_hold(struct cGame* game)
 {
     if (s.phase == kIdle)
         return 0;
+    s.skipFrame = 0;
     if (sFrameHook)
         sFrameHook(game);
     s.frameNs = HostMonotonicNs();
+    if (!s.finished)
+        ScrambleBx();
+    if (s.skipFrame && s.phase == kRunning && !s.finished) {
+        s.skippedFrames++;                                      // the session waits: drawn, not simulated
+        return 1;
+    }
     if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
         s.phase = kBarrier;
         HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
@@ -936,7 +1022,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
         s.finished = 1;                                         // the flow left the finish line (results, or a restart)
         UnpinProfiles();
-        HostLog("race", "race %d over after race tick %d (game flow %d)", s.races, s.curTick, game->mCurrentStateID);
+        HostLog("race", "race %d over after race tick %d (game flow %d); %u casts on the race's stream%s",
+                s.races, s.curTick, game->mCurrentStateID, sCast.draws, sCast.scramble ? ", BXrandom scrambled" : "");
         if (s.log)
             fflush(s.log);
     }
@@ -983,6 +1070,8 @@ unsigned int AIrand()
 
 extern "C" void PcRaceTickInput(struct cGame* game)
 {
+    if (s.phase >= kLoading && !s.finished)
+        ScrambleBx();
     if (s.phase != kRunning || s.finished || !game || !game->AI || !InRace(game))
         return;
     cAI* ai = game->AI;
