@@ -13,8 +13,10 @@
 //    deeper stack), its result, and the handles of the sounds it started (SNDBANK_play, an inner seam);
 //  - in a re-simulated frame: matched in order against the frame's record (a look-ahead of 8 calls). A matched call
 //    is not run: its recorded result is returned, so the game objects end with the handles, flags and answers they
-//    had, and nothing plays twice. A call with no match (a misprediction changed the game) runs at once: a sound
-//    a corrected tick starts plays late, by the re-simulation's length. Recorded calls the re-simulation did not make
+//    had, and nothing plays twice. A call that drew the game's presentation generator (cSoundSys_SndRand draws
+//    BXrandom) leaves it as its first run did (round N0A3: the particles' draws that follow stay the same). A call
+//    with no match (a misprediction changed the game) runs at once: a sound a corrected tick starts plays late, by
+//    the re-simulation's length. Recorded calls the re-simulation did not make
 //    are undone after the frame: the sounds they started stop (SNDstop). The frame's record becomes the re-simulated
 //    one;
 //  - anywhere else (the front end, the render's cSSXAudio::Update, loading): run, only counted as "inside" for the
@@ -37,6 +39,7 @@
 #undef SEAM
 
 extern "C" int SNDstop(int handle);
+extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
 
 namespace {
 
@@ -70,6 +73,8 @@ struct sCall {
     sPlatSeamResult res;
     int handles[kHandles];          // the sounds it started (SNDBANK_play results)
     int nh;
+    int bxSet;                      // the call drew BXrandom (cSoundSys_SndRand): its state after the call in bx
+    unsigned int bx[6];
 };
 
 /** A frame's calls. */
@@ -88,6 +93,7 @@ struct sSeam {
     sCalls* old;                    // the re-simulated frame's first-run record, or 0
     int resim, cursor;
     sCall* outer;                   // the call in progress at depth 0 (its result and handles go there)
+    unsigned int bxBefore[6];       // BXrandom at the outer call's entry
     unsigned int recorded, replayed, mismatched, undone, stopped, other, testCount;
 };
 
@@ -151,17 +157,21 @@ int Decide(int id, const unsigned int* args, int depth, sPlatSeamResult* replay)
                 Undo(s.old->call[s.cursor++]);
             *Append(&s.fresh) = s.old->call[s.cursor++];
             *replay = s.fresh.call[s.fresh.n - 1].res;
+            if (s.fresh.call[s.fresh.n - 1].bxSet)  // its draws of the presentation generator, as in its first run
+                memcpy(BXrandom, s.fresh.call[s.fresh.n - 1].bx, sizeof BXrandom);
             s.replayed++;
             return kPlatSeamReplay;
         }
         s.mismatched++;
         s.outer = Append(&s.fresh);
         *s.outer = key;
+        memcpy(s.bxBefore, BXrandom, sizeof BXrandom);
         return kPlatSeamReport;
     }
     if (s.rec) {
         s.outer = Append(s.rec);
         Key(s.outer, id, args);
+        memcpy(s.bxBefore, BXrandom, sizeof BXrandom);
         s.recorded++;
         return kPlatSeamReport;
     }
@@ -176,8 +186,13 @@ void Done(int id, const sPlatSeamResult* r)
             s.outer->handles[s.outer->nh++] = (int)r->eax;
         return;
     }
-    if (s.outer)
+    if (s.outer) {
         s.outer->res = *r;
+        if (memcmp(s.bxBefore, BXrandom, sizeof BXrandom)) {
+            s.outer->bxSet = 1;
+            memcpy(s.outer->bx, BXrandom, sizeof BXrandom);
+        }
+    }
     s.outer = 0;
 }
 

@@ -91,6 +91,11 @@ PC_HOOK_DECL_INT(stream_refresh, (struct cWorldView* view));
  * first run did, without the streamer flush (page work); 2 runs it unpaused. A re-simulated frame repeats its first
  * run's decision (pc/net/rollback.cpp; notes/online/ROLLBACK.md). */
 PC_HOOK_DECL(stream_pause, (struct cGame* game, int* forced));
+/* cGameViewMan::updateStreamFocus (from cGame::update and cGame::render): nonzero skips the cameras' stream focus
+ * update; a re-simulated frame keeps the stream foci (the live streamer's) and sets each camera's readiness as its
+ * first run's update or render left it (pc/net/rollback.cpp; notes/online/ROLLBACK.md §9). */
+struct cGameViewMan;
+PC_HOOK_DECL_INT(stream_focus, (struct cGameViewMan* views));
 
 #else /* the PS2 build */
 

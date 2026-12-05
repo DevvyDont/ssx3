@@ -1358,6 +1358,15 @@ int iSignalSema(int id)
     return r;
 }
 
+static void (*gMainWaitHook)(void);         // round N0A3: HostSetMainWaitHook
+static int gMainWaitSema;
+
+void HostSetMainWaitHook(void (*hook)(void), int sema)
+{
+    gMainWaitSema = sema;
+    gMainWaitHook = hook;
+}
+
 int WaitSema(int id)
 {
     EeThread* self = KEnter();
@@ -1365,6 +1374,8 @@ int WaitSema(int id)
         KLeave(self);
         return -1;
     }
+    if (gMainWaitHook && id == gMainWaitSema && self == &gThreads[1])
+        gMainWaitHook();
     if (gSemas[id].count > 0) {
         gSemas[id].count--;
     } else {

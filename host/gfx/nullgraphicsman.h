@@ -281,10 +281,24 @@ public:
      * after the re-simulation.
      */
     void setFrameCount(int count) { mFrameCount = count; }
+    /**
+     * Online rollback (round N0A3): the module renders begun so far (IsRenderReady is the first call of every module's
+     * render). A re-simulated tick runs its render when its first run had one.
+     */
+    static int renderCount() { return sRenderCount; }
+    /**
+     * Online rollback (round N0A3): 1 while a re-simulated tick's render runs. The game's render code runs in full
+     * (its state advances as in the first run); DrawFrame then drops the frame: nothing is drawn, presented, dumped
+     * or counted, and the pacer, the overlay and the console see nothing.
+     */
+    static void setDiscard(int on) { sDiscard = on; }
+    static int discarding() { return sDiscard; }
     virtual void update();
     virtual void loadexecpurge();
 
 protected:
+    static int sRenderCount;        ///< renderCount()
+    static int sDiscard;            ///< setDiscard()
     /** A texture as the game described it (the D3D11 renderer converts it at upload). */
     struct sTexture {
         const char* mData;          ///< texels (the game's memory: a SHAPE file or a copy it owns)

@@ -11,13 +11,20 @@
 //   kept live) still own. Pool blocks have no stand-in in the game heap: with the pool on, the heap's layout differs
 //   from a run without it (every peer of an online race runs with it on).
 //   The pool stays below 64 MB: the world cache keeps addresses as (address >> 2) in 24 bits.
+//   Round N0A3: also the world sound object ("cWorldSound", allocated by cGame's load outside the sound seam; the
+//   seamed cWorldSound_TriggerWorldAudio writes it), which belongs with the sound subsystem outside the set.
+// - The point copy on a worker thread (round N0A3, PlatSetCopyStart / PlatSetCopyWait): pc/net/rollback.cpp starts
+//   it while main waits for its next tick.
 // - Write tracking over several ranges, with a separate reset (Linux soft-dirty; the arena's EE mirrors are read too,
 //   since a write through `address | 0x30000000` dirties the mirror's page, not the base's).
 #define _GNU_SOURCE
 
 #include "arena.h"
+#include "eekernel.h"
 #include "hostlog.h"
 #include "seam.h"
+
+#include <pthread.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -95,12 +102,14 @@ void PlatPresPoolRange(unsigned int* lo, unsigned int* hi)
  * heap it restores (a restore under a running read crashed SNDSTRMI_parsedata in real time). "ASYNCFILE" is the
  * async file layer's request pool (ASYNCFILE_init): its free queue's head and tail are kept live (the file layer's
  * kept range), so its nodes must be too, or a restore loses requests (none left at the second race's load).
+ * Round N0A3: also "File Sys", the file device's own memory (FILESYS_initadr: its operations and handles), which the
+ * file thread writes between frames (the worker copy's check found it).
  */
 static int IsSoundIo(const char* name)
 {
     static const char* const kTags[] = {"Stream", "StreamBuffer", "StreamArray", "PathfinderStream",
                                         "PathfinderOverlay", "CircFIFOBuff", "AsyncSysBuffer", "ASYNCFILEBUF",
-                                        "ASYNCFILE"};
+                                        "ASYNCFILE", "File Sys"};
     unsigned int i;
     for (i = 0; i < sizeof kTags / sizeof kTags[0]; i++)
         if (!strcmp(name, kTags[i]))
@@ -119,7 +128,7 @@ static int IsPresentation(const char* name, unsigned int type)
         return 0;
     return (type == 0x45000000u && !strcmp(name, "BxStream SHAREDMEM")) || !strcmp(name, "cHullPage")
            || !strcmp(name, "cHullPage Entries") || !strcmp(name, "cStreamMan CDBUFFER")
-           || !strcmp(name, "cStreamMan DECOMPRESS") || IsSoundIo(name);
+           || !strcmp(name, "cStreamMan DECOMPRESS") || IsSoundIo(name) || !strcmp(name, "cWorldSound");
 }
 
 void* PlatPresAlloc(int size, const char* name, unsigned int type)
@@ -295,4 +304,75 @@ void PlatPresNotesClear(void)
 {
     gNotes = 0;
     memset(gNoteHash, 0, sizeof gNoteHash);
+}
+
+// ---- round N0A3: the point copy on a worker thread (PlatSetCopyStart) -----------------------------------------------
+
+enum { kCopyRanges = 16 };
+static pthread_mutex_t gCopyMu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t gCopyCv = PTHREAD_COND_INITIALIZER;
+static int gCopyThread;                     // 1 once started
+static int gCopyState;                      // 0 idle, 1 requested, 2 copying
+static char* gCopyDst;
+static unsigned int gCopyRange[kCopyRanges][2];
+static int gCopyN;
+static unsigned long long gCopyNs;          // the last copy's duration (0: taken by PlatSetCopyWait)
+
+/** The worker: copies each request's ranges, then reports and sleeps. */
+static void* CopyMain(void* arg)
+{
+    (void)arg;
+    pthread_mutex_lock(&gCopyMu);
+    for (;;) {
+        while (gCopyState != 1)
+            pthread_cond_wait(&gCopyCv, &gCopyMu);
+        gCopyState = 2;
+        pthread_mutex_unlock(&gCopyMu);
+        unsigned long long t0 = HostMonotonicNs();
+        char* dst = gCopyDst;
+        for (int i = 0; i < gCopyN; i++) {
+            memcpy(dst, (const void*)(unsigned long)gCopyRange[i][0], gCopyRange[i][1] - gCopyRange[i][0]);
+            dst += gCopyRange[i][1] - gCopyRange[i][0];
+        }
+        unsigned long long dt = HostMonotonicNs() - t0;
+        pthread_mutex_lock(&gCopyMu);
+        gCopyNs = dt ? dt : 1;
+        gCopyState = 0;
+        pthread_cond_broadcast(&gCopyCv);
+    }
+    return 0;
+}
+
+void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n)
+{
+    if (n > kCopyRanges)
+        HostFatal("rollset", "PlatSetCopyStart: %d ranges (at most %d)", n, kCopyRanges);
+    pthread_mutex_lock(&gCopyMu);
+    if (!gCopyThread) {
+        pthread_t th;
+        if (pthread_create(&th, 0, CopyMain, 0))
+            HostFatal("rollset", "PlatSetCopyStart: no worker thread");
+        pthread_detach(th);
+        gCopyThread = 1;
+    }
+    while (gCopyState != 0)
+        pthread_cond_wait(&gCopyCv, &gCopyMu);
+    gCopyDst = dst;
+    memcpy(gCopyRange, ranges, (unsigned int)n * sizeof gCopyRange[0]);
+    gCopyN = n;
+    gCopyState = 1;
+    pthread_cond_broadcast(&gCopyCv);
+    pthread_mutex_unlock(&gCopyMu);
+}
+
+unsigned long long PlatSetCopyWait(void)
+{
+    unsigned long long ns;
+    pthread_mutex_lock(&gCopyMu);
+    while (gCopyState != 0)
+        pthread_cond_wait(&gCopyCv, &gCopyMu);
+    ns = gCopyNs;
+    gCopyNs = 0;
+    pthread_mutex_unlock(&gCopyMu);
+    return ns;
 }

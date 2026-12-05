@@ -14,3 +14,4 @@ update_end	src/main/gameload.cpp:cGame::update	a game frame's end: online rollba
 world_pages	src/world/worldcache.cpp:cWorldCache::update	a re-simulated tick skips the hull-page work (RESIDENCY H3)	-
 stream_refresh	src/world/worldcache.cpp:cWorldView::update	a re-simulated tick keeps the stream foci (RESIDENCY H3)	-
 stream_pause	src/main/gameload.cpp:cGame::update	a re-simulated frame repeats its first run's stream pause	-
+stream_focus	src/main/gamerender.cpp:cGameViewMan::updateStreamFocus	a re-simulated frame repeats its first run's stream readiness	-

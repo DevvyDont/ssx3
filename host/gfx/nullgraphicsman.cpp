@@ -207,10 +207,17 @@ void cNullGraphicsMan::SetAIUpdatesPerRender(int aiUpdatesPerRender)
     cGraphicsMan::SetAIUpdatesPerRender(aiUpdatesPerRender);
 }
 
-/** IsRenderReady (PS2: a packet build buffer is free): always. Frame pacing is the execution manager's vblank wait. */
+int cNullGraphicsMan::sRenderCount;
+int cNullGraphicsMan::sDiscard;
+
+/**
+ * IsRenderReady (PS2: a packet build buffer is free): always. Frame pacing is the execution manager's vblank wait.
+ * Counts the renders begun (renderCount: online rollback).
+ */
 bool cNullGraphicsMan::IsRenderReady()
 {
     GFX_SLOT("IsRenderReady", " ");
+    sRenderCount++;
     return true;
 }
 
@@ -248,6 +255,10 @@ void cNullGraphicsMan::DrawFrame()
         sGen = PlatSettingsGeneration(), sWideMenus = strcmp(PlatSetting("widescreen"), "race") != 0;
     int wide = mRaceViews || (sWideMenus && cMoviePlayer_m_isPlaying <= 0);
     mHorPlus = wide && aspect > 1.3334f ? (4.0f / 3.0f) / aspect : 1.0f;
+    if (sDiscard) {                         // a re-simulated tick's (online rollback): no picture follows it
+        mRaceViews = 0;
+        return;
+    }
     GfxPaceSetGameplay(mRaceViews && cPauseState_Flags == 0);  // round O2: fps in a race, else menu_fps too
     mRaceViews = 0;
     PlatConsoleFrame();                     // the dev console's commands, between frames (round C1; plat/console.h)

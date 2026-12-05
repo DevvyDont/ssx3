@@ -141,6 +141,11 @@ void* GfxFrameAlloc(int bytes);
 /** The frame is drawn: the arena's blocks are reused from their start. */
 void GfxFrameArenaReset();
 /**
+ * Online rollback (round N0A3): empties the current frame's arena without turning it (a re-simulated tick's dropped
+ * frame: the kept ticks' arenas stay as they are).
+ */
+void GfxFrameArenaDiscard();
+/**
  * SSX3_GFX_CHARS=0: characters off for bisecting: ResolveCharModel stays the base no-op (no relocation, no blend
  * tables: the game state before round S4) and DrawCharModel draws nothing. @return 1 unless switched off
  */

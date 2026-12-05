@@ -137,6 +137,17 @@ int PlatWrittenPagesIn(const unsigned int (*ranges)[2], int n, unsigned int* pag
  */
 int PlatWrittenPagesReset(void);
 
+/**
+ * Round N0A3: starts copying the @p n ranges [ranges[i][0], ranges[i][1]) of game memory into @p dst, packed in order,
+ * on a worker thread (started at the first call): online rollback's point copy, off the main thread's critical path
+ * (pc/net/rollback.cpp). A copy still running is waited for first.
+ */
+void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n);
+
+/** Waits until the worker's copy (if any) is done. @return its duration on the worker in ns (0: none since the last
+ * call) */
+unsigned long long PlatSetCopyWait(void);
+
 #ifdef __cplusplus
 }
 #endif

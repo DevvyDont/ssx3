@@ -1577,6 +1577,12 @@ extern "C" int func_4888(cWorldIntersectType* intersectType, tInstanceRecord* no
             }
         }
         sWsHit_4888 ii[64];
+#ifdef HOST
+        // online determinism (notes/online/ROLLBACK.md section 7): the triangle tests leave the spline / face / segment /
+        // T / u / v fields unset, and buf[n] = ii[j] passes them on (to the riders' contact cache,
+        // cRider::CollideIntersectInfo): host stack words otherwise
+        __builtin_memset(ii, 0, sizeof ii);
+#endif /* HOST */
         sWsMat_4888 inv = *boneMat;
         InvertOrtho_4888(inv);
         int inum = 0;

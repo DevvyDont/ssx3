@@ -2197,7 +2197,11 @@ void cPCGraphicsMan::traceFrame() const
  */
 void cPCGraphicsMan::DrawFrame()
 {
-    classifyOverlay();
+    // Online rollback (round N0A3; sDiscard): a re-simulated tick's frame is built as any other (the frame's lists
+    // and queues end as they would) and dropped: no overlay classes, dumps, statistics, perf frame or back end, and
+    // the caches' retired entries and the frame arena wait for the next drawn frame (the pacer's kept ticks use them).
+    if (!sDiscard)
+        classifyOverlay();
     GfxDrawListSortLikePs2(&mList);
     mList.mFrame = mFrameCount;
     mList.mClear[0] = (unsigned char)(unsigned int)(mClearColour.R * 255.0f);
@@ -2208,22 +2212,27 @@ void cPCGraphicsMan::DrawFrame()
     queueShadows();                             // the rider shadows' targets and terrain projectors (shadows.cpp)
     queuePasses();                              // the full-screen passes at the layer splits (fullscreen.cpp)
     mList.mWide = mHorPlus != 1.0f;             // round S8: projected Hor+ (nullgraphicsman.h)
-    mList.mOverlayState = GfxOverlayState(mFxLog > 0 && mList.mFrame % mFxLog == 0);  // round S9 (overlaystate.cpp)
-    if (mList.mFrame == mTraceFrame)
-        traceFrame();
-    if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)
-        writeFrameFile();
-    endFrameStats();
-    PlatPerfGameFrame(mList.mFrame);            // round P1: a game frame (TICK TIME; the latency's pad lines)
-    mBackend->BeginFrame(mList);
-    mBackend->Draw(mList);
-    mBackend->EndFrame(mList);
-    if (cPCBezierMan::Active())
-        cPCBezierMan::Active()->EndFrame();     // the grids unresolved during the frame: no record points at them now
-    cPCModelCache::Get().EndFrame();            // likewise the meshes and colours
-    cPCCharCache::Get().EndFrame();             // and the purged character parts
+    if (sDiscard) {
+        mFrameHas3D = 0;                        // (its draws stay counted in the 3D statistics)
+        GfxFrameArenaDiscard();
+    } else {
+        mList.mOverlayState = GfxOverlayState(mFxLog > 0 && mList.mFrame % mFxLog == 0);  // round S9 (overlaystate.cpp)
+        if (mList.mFrame == mTraceFrame)
+            traceFrame();
+        if (mFrameDir && mList.mNumRecords && mList.mFrame % mFrameEvery == 0)
+            writeFrameFile();
+        endFrameStats();
+        PlatPerfGameFrame(mList.mFrame);        // round P1: a game frame (TICK TIME; the latency's pad lines)
+        mBackend->BeginFrame(mList);
+        mBackend->Draw(mList);
+        mBackend->EndFrame(mList);
+        if (cPCBezierMan::Active())
+            cPCBezierMan::Active()->EndFrame(); // the grids unresolved during the frame: no record points at them now
+        cPCModelCache::Get().EndFrame();        // likewise the meshes and colours
+        cPCCharCache::Get().EndFrame();         // and the purged character parts
+        GfxFrameArenaReset();                   // the skinned vertices and lit colours
+    }
     gNumClipBoxLog = 0;
-    GfxFrameArenaReset();                       // the skinned vertices and lit colours
     GfxUiFrameReset();                          // round S10: the UI tags (uigroups.cpp)
     GfxDrawListReset(&mList);
     mNumFrameViews = 0;

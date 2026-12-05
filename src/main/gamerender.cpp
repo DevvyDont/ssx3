@@ -8,6 +8,7 @@
 #include "main/game.h"
 #include "main/gamestate.h"
 #include "main/ssxapp.h"
+#include "pc_hook.h"
 #include "world/world.h"
 #include "world/worldcache.h"
 
@@ -218,6 +219,9 @@ extern "C" void cCamera_updateStreamFocus(void* p);
  */
 void cGameViewMan::updateStreamFocus()
 {
+    if (PC_HOOK_HANDLED(stream_focus, this)) { // PC: a re-simulated frame repeats its first run's (pc/net/rollback.cpp)
+        return;
+    }
     unsigned int i;
     for (i = 0; i < m_uiNumView; i++) {
         cCamera_updateStreamFocus(PlayerCamera[i]);

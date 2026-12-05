@@ -17,8 +17,8 @@
 // The hooks so far are defined with their features: options_screen, options_select, options_game_screen,
 // options_game_select (pc/options.cpp);
 // game_lock30fps (pc/framerate.cpp); locale_text (pc/text.cpp); title_update (pc/title.cpp); keyboard_update
-// (pc/textentry.cpp); update_begin, world_pages, stream_refresh, stream_pause (pc/net/rollback.cpp). Hooks shared by
-// several features dispatch here: tick_input and tick_end.
+// (pc/textentry.cpp); update_begin, world_pages, stream_refresh, stream_pause, stream_focus (pc/net/rollback.cpp).
+// Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/rollback.h"
 #include "net/statehash.h"
 

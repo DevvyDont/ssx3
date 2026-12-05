@@ -811,6 +811,12 @@ void GfxFrameArenaReset()
         b->mUsed = 0;
 }
 
+void GfxFrameArenaDiscard()
+{
+    for (sArenaBlock* b = gArenas[gArenaIndex]; b; b = b->mNext)
+        b->mUsed = 0;
+}
+
 void GfxBlendDump(const void* mats, const void* table, int n, const void* out)
 {
     static int sState = -1, sCalls, sSkip;

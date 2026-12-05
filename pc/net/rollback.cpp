@@ -40,6 +40,16 @@
 // (every Nth first-run frame pauses as a stream stall would: the sync test of paused frames), SSX3_SYNCTEST_BX=scramble
 // (re-simulated frames start from a scrambled BXrandom: the hash must still match, the simulation never reading it).
 //
+// Round N0A3: in copy mode the point is copied on a worker thread while main waits for its next tick (the kernel's
+// main-wait hook, host/plat/eekernel.c HostSetMainWaitHook; host/plat/rollset.c PlatSetCopyStart): the render is done
+// by then, and the entry puts in what the main loop writes after the wait (the pads, cAppMan, the execution manager's
+// waiting flag). SSX3_ROLLBACK_ASYNC=0 copies on main at the entry instead; SSX3_ROLLBACK_ASYNC_CHECK=1 compares each
+// worker copy with the set at the entry (words outside the kept ranges that differ are logged). SSX3_SYNCTEST_DIFF=DIR
+// (a diagnostic) compares the set after each re-simulated frame's update with its first run's at the same point and
+// counts the words each frame's render changes: DIR/words.txt (per word: the count, the first frame, its depth in the
+// re-simulation, the two values, the render's count), DIR/frames.txt (per re-simulated frame, the differing runs),
+// DIR/diff.txt (the words that differ after whole rollbacks) and an arena dump (notes/online/ROLLBACK.md §7).
+//
 // The results gate (round N0F, notes/online/COVERAGE.md): the finish's game-flow change (cRaceHandler::OnUpdate's
 // cGame::setState(kGFSM_Finishline), applied by the next frame's cGame::updateState) is held back while the tick that
 // asked for it is not confirmed, so a predicted finish never starts the results; once confirmed, the frame that
@@ -59,9 +69,12 @@
 #include "ai/ai.h"
 #include "ai/rider.h"
 #include "bx/appman.h"
+#include "bx/execman.h"
+#include "camera/camera.h"
 #include "ealib/snd.h"
 #include "input/inputpad.h"
 #include "main/game.h"
+#include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "render/garbageman.h"
 #include "replay/replay.h"
@@ -101,9 +114,11 @@ extern "C" char systemtasksubs[0x100];
 extern "C" int SYNCTASK_runTick;
 // The sound units' own flags in hostdata (src/sound/ssxSFX.cpp: the long-air whoosh's state).
 extern "C" int cSSXAudio_longAirFlag, cSSXAudio_prevLongAirFlag;
+// EA's speech driver's globals that hostdata places after the file layer's (outside [SNDSYS_getopts_ret, gFileSysOpts))
+extern "C" int SPCHI_initMagic, SPCHI_randomHistoryPos;
 // The file layer's state (ealib: the async file requests, the STREAM and HLA request counters, the CDVD driver with its
 // callback thread's stack): the loader and CDVD threads drive it.
-extern "C" char pFileDeviceMem[], hashcollision[];
+extern "C" char gFileDevice[], hashcollision[];   // gFileDevice: the file device's control block (seg_2DCAE8.c)
 
 namespace {
 
@@ -134,6 +149,11 @@ struct sFrameRec {
     int appTick;                    // cAppMan::Tick (the main loop raised it before the update)
     int timerTick;                  // cAppMan::TimerTick (the vblank interrupt's count)
     int frameCount;                 // the graphics manager's frame counter (DrawFrame)
+    int renders;                    // the renders begun before it (round N0A3: one more at the next frame's: it had
+                                    // one after its update)
+    float fracTick;                 // cAppMan::FracTick (preUpdate's)
+    int ready[2];                   // the cameras' bStreamIsReady at its entry (its render's: at the next entry)
+    int readyUpdate[2];             // and at its update's end (stream_focus)
     int can;                        // cGarbageMan::mCurCan
     unsigned int bx[6];             // BXrandom: the update's presentation draws (crowds, particles) start from it
     unsigned char pads[2][kPadBytes];   // SSXApp->InputPads[0..1] as preUpdate left them
@@ -156,9 +176,10 @@ struct sJournal {
 /** Cost counters over a summary period. */
 struct sCost {
     unsigned long long snapNs, snapMax, restoreNs, restoreMax, resimNs, resimMax, totalNs, totalMax;
+    unsigned long long renderNs;    // the re-simulated frames' renders (round N0A3; in resimNs too)
     unsigned long long findNs, resetNs, bookNs, copyNs;    // a point's parts: find the written pages (pagemap read,
                                                             // or the compare), reset the tracking, bookkeeping, copies
-    unsigned int frames, rollbacks, resimFrames, resimTicks, pages, pagesMax;
+    unsigned int frames, rollbacks, resimFrames, resimTicks, pages, pagesMax, renders;
 };
 
 struct sRollback {
@@ -199,10 +220,34 @@ struct sRollback {
     unsigned char* seen;
     sCost cost, total;
     unsigned int failures, bxDraws, reports, deferred;
+    // round N0A3: copy mode's point copy on a worker thread while main waits for its next tick (SSX3_ROLLBACK_ASYNC)
+    int async;                      // 1: on (the default in copy mode)
+    int resimRender;                // SSX3_ROLLBACK_RENDER (default 1): re-simulated frames run their render too
+    int renderBias;                 // the renders begun by re-simulations (not first runs)
+    int inRender;                   // a re-simulated frame's render runs
+    int asyncCheck;                 // SSX3_ROLLBACK_ASYNC_CHECK=1: each worker copy compared with the set at the entry
+    int asyncPending;               // a worker copy was started for frame asyncFor
+    unsigned int asyncFor;
+    unsigned int asyncRange[kMaxRanges][2];
+    unsigned int asyncUsed, asyncMissed, asyncBad;      // points from a worker copy; points copied on main instead;
+                                                        // words the check found different outside the kept ranges
+    unsigned long long asyncCopyNs;                     // the worker's copy time
     const char* diffDir;            // SSX3_SYNCTEST_DIFF=DIR: the state a re-simulation does not reproduce
     char* diffRef;                  // the set at the newest point, before the restore
     unsigned short* diffCount;      // per word of the set: the rollbacks after which it differed
     unsigned int diffRollbacks;
+    // SSX3_SYNCTEST_DIFF, per frame (round N0A3): each re-simulated frame's update against its first run's
+    char* diffEnd[kRing];           // the first run's set at a frame's update_end (slot f % ring)
+    unsigned int diffEndOf[kRing];  // the frame + 1 whose update_end the slot holds (0: none)
+    unsigned int diffCur;           // the first-run frame + 1 being updated (0: none)
+    unsigned short* diffRender;     // per word: first-run frames whose render (update_end .. next entry) changed it
+    unsigned short* diffResim;      // per word: re-simulated frames whose update ended it unlike its first run
+    unsigned int* diffFirst;        // per word: the first frame + 1 a re-simulated update ended it differently
+    unsigned char* diffDepth;       // per word: that frame's depth in its re-simulation (j - g)
+    unsigned int* diffVal;          // per word: the re-simulated and the first-run value then
+    unsigned char* diffKept;        // per word: 1 inside a kept range (its live value is not the re-simulation's)
+    FILE* diffLog;                  // DIR/frames.txt: per re-simulated frame, the differing words' runs
+    unsigned int diffLogged, diffGroup;
     int gate;                       // the results gate on (SSX3_ROLLBACK_GATE, default 1)
     int gateLag;                    // SSX3_ROLLBACK_GATE_LAG: the confirmed tick is the newest - this (-1: K)
     int confirmed;                  // the newest confirmed AI tick (PcRollbackConfirm, or the lag's stand-in)
@@ -293,6 +338,9 @@ void Init()
     s.testPause = (e = getenv("SSX3_SYNCTEST_PAUSE")) ? atoi(e) : 0;
     s.bxScramble = (e = getenv("SSX3_SYNCTEST_BX")) && !strcmp(e, "scramble");
     s.diffDir = (e = getenv("SSX3_SYNCTEST_DIFF")) && *e ? e : 0;
+    s.async = s.snap == kSnapCopy && !((e = getenv("SSX3_ROLLBACK_ASYNC")) && *e && !atoi(e));
+    s.asyncCheck = (e = getenv("SSX3_ROLLBACK_ASYNC_CHECK")) ? atoi(e) : 0;
+    s.resimRender = !((e = getenv("SSX3_ROLLBACK_RENDER")) && *e && !atoi(e));
     s.gate = (e = getenv("SSX3_ROLLBACK_GATE")) && *e ? atoi(e) : 1;
     s.gateLag = (e = getenv("SSX3_ROLLBACK_GATE_LAG")) && *e ? atoi(e) : -1;
     s.wrong = (e = getenv("SSX3_SYNCTEST_WRONG")) ? atoi(e) : 0;
@@ -301,7 +349,8 @@ void Init()
 
     s.on = 1;
     atexit(AtExit);
-    HostLog("rollback", "on: sync test %d ticks, snapshots %s, from AI state %d", s.depth, SnapName(s.snap), s.from);
+    HostLog("rollback", "on: sync test %d ticks, snapshots %s%s, from AI state %d", s.depth, SnapName(s.snap),
+            s.async ? " (on a worker thread while main waits)" : "", s.from);
 }
 
 /** The rollback set and the kept-live ranges for the race whose world is @p game's (at activation). */
@@ -333,7 +382,8 @@ void BuildRanges(cGame* game)
     AddObject(s.keepA, &s.nkeepA, (const char*)PadCache, 0x2EFC, "pad cache");
     AddObject(s.keepA, &s.nkeepA, &TIMER_ticks, 4, "TIMER_ticks");
     AddObject(s.keepA, &s.nkeepA, &libticks, 4, "libticks");
-    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)pFileDeviceMem,
+    // (round N0A3: from the file device's control block, which the file thread writes, not from pFileDeviceMem)
+    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)gFileDevice,
              (unsigned int)(unsigned long)hashcollision, "file layer");
     // the sound subsystem (pc/net/sndseam.cpp): its heap objects are in the pool; its globals stay live, put back
     // before the re-simulation, which may run a mispredicted sound call against them
@@ -345,6 +395,8 @@ void BuildRanges(cGame* game)
     AddObject(s.keepA, &s.nkeepA, &SYNCTASK_runTick, 4, "sync task tick");
     AddObject(s.keepA, &s.nkeepA, &cSSXAudio_longAirFlag, 4, "sound flags");
     AddObject(s.keepA, &s.nkeepA, &cSSXAudio_prevLongAirFlag, 4, "sound flags");
+    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)&SPCHI_initMagic,
+             (unsigned int)(unsigned long)(&SPCHI_randomHistoryPos + 1), "speech .data");
     if (sndgs.mm && (unsigned int)(unsigned long)sndgs.mm < s.set[0].hi)
         AddObject(s.keepA, &s.nkeepA, (const char*)sndgs.mm, (unsigned int)sndgs.mm->heapsize, "snd heap");
     // kept live across the whole rollback: presentation and sound
@@ -362,11 +414,17 @@ void BuildRanges(cGame* game)
     }
     AddObject(s.keepB, &s.nkeepB, BXrandom, sizeof(unsigned int) * 6, "BXrandom");
     // the riders' surface-sound state, which the sound callbacks of cSSXAudio::Update write in the render
-    // (HandleGlide / HandleAIGlide / HandleCarve: the glide loop restarts when the surface differs from LastSnowType)
-    for (i = 0; i < game->AI->NumberOfRidersAllocated && i < 6; i++)
-        if (const cRider* r = game->AI->Riders[i])
+    // (HandleGlide / HandleAIGlide / HandleCarve: the glide loop restarts when the surface differs from LastSnowType),
+    // and their wipeout sounds' handles, which the seamed wipeout calls store (soundsys.cpp cSSXAudio_WipeoutSlide /
+    // WipeoutTumble / StopWipeoutSlide): a replayed call does not write them again
+    for (i = 0; i < game->AI->NumberOfRidersAllocated && i < 6; i++) {
+        if (const cRider* r = game->AI->Riders[i]) {
             AddRange(s.keepB, &s.nkeepB, kMaxKeep, (unsigned int)(unsigned long)&r->LastMotionType[0],
                      (unsigned int)(unsigned long)(&r->LastSnowType[1] + 1), "rider sound state");
+            AddRange(s.keepB, &s.nkeepB, kMaxKeep, (unsigned int)(unsigned long)&r->mWipeoutSlideHandle,
+                     (unsigned int)(unsigned long)(&r->mWipeoutTumbleHandle + 1), "rider wipeout sounds");
+        }
+    }
     s.keepBytes = 0;
     for (i = 0; i < s.nkeepA; i++)
         s.keepBytes += s.keepA[i].hi - s.keepA[i].lo;
@@ -458,6 +516,98 @@ void DiffCount(const char* ref)
     }
 }
 
+/** SSX3_SYNCTEST_DIFF's per-frame walk: the run of differing words that DiffWord extends (DIR/frames.txt). */
+struct sDiffRuns {
+    unsigned int lo, hi, runs;
+    int len;
+    char line[4096];
+};
+
+/** SSX3_SYNCTEST_DIFF: one differing word (index @p w, address @p a); @p resim null: the render's, else frame j's. */
+void DiffWord(unsigned int w, unsigned int a, unsigned int live, unsigned int ref, sDiffRuns* resim, unsigned int j,
+              unsigned int d)
+{
+    if (s.diffKept[w])
+        return;
+    if (!resim) {
+        if (s.diffRender[w] < 0xFFFF)
+            s.diffRender[w]++;
+        return;
+    }
+    if (s.diffResim[w] < 0xFFFF)
+        s.diffResim[w]++;
+    if (!s.diffFirst[w]) {
+        s.diffFirst[w] = j + 1;
+        s.diffDepth[w] = (unsigned char)(d < 255 ? d : 255);
+        s.diffVal[2 * w] = live;
+        s.diffVal[2 * w + 1] = ref;
+    }
+    if (a == resim->hi) {
+        resim->hi = a + 4;
+        return;
+    }
+    if (resim->hi && resim->len < (int)sizeof resim->line - 40)
+        resim->len += snprintf(resim->line + resim->len, sizeof resim->line - resim->len, " %x-%x", resim->lo,
+                               resim->hi);
+    resim->lo = a;
+    resim->hi = a + 4;
+    resim->runs++;
+}
+
+/** Calls DiffWord for each word of the set that differs from the packed image @p ref; returns their number. */
+unsigned int DiffWalk(const char* ref, sDiffRuns* resim, unsigned int j, unsigned int d)
+{
+    unsigned int w = 0, n = 0;
+    for (int i = 0; i < s.nset; i++) {
+        const char* live = (const char*)(unsigned long)s.set[i].lo;
+        unsigned int len = s.set[i].hi - s.set[i].lo, words = len / 4;
+        for (unsigned int k = 0; k < words; k += 256) {
+            unsigned int m = words - k < 256 ? words - k : 256;
+            if (!memcmp(live + k * 4, ref + k * 4, m * 4))
+                continue;
+            for (unsigned int q = k; q < k + m; q++) {
+                unsigned int a, b;
+                memcpy(&a, live + q * 4, 4);
+                memcpy(&b, ref + q * 4, 4);
+                if (a != b && !s.diffKept[w + q]) {
+                    DiffWord(w + q, s.set[i].lo + q * 4, a, b, resim, j, d);
+                    n++;
+                }
+            }
+        }
+        w += words;
+        ref += len;
+    }
+    return n;
+}
+
+/** SSX3_SYNCTEST_DIFF: the words the render of first-run frame @p f changed (its update_end .. the next entry). */
+void DiffRender(unsigned int f)
+{
+    unsigned int slot = f % s.ring;
+    if (s.diffEndOf[slot] == f + 1)
+        DiffWalk(s.diffEnd[slot], 0, 0, 0);
+}
+
+/** SSX3_SYNCTEST_DIFF: re-simulated frame @p j (depth @p d) against its first run, at its update_end. */
+void DiffResim(unsigned int j, unsigned int d)
+{
+    static sDiffRuns r;
+    unsigned int slot = j % s.ring;
+    if (s.diffEndOf[slot] != j + 1)
+        return;
+    r.lo = r.hi = r.runs = 0;
+    r.len = 0;
+    r.line[0] = 0;
+    unsigned int n = DiffWalk(s.diffEnd[slot], &r, j, d);
+    if (r.hi && r.len < (int)sizeof r.line - 40)
+        r.len += snprintf(r.line + r.len, sizeof r.line - r.len, " %x-%x", r.lo, r.hi);
+    if (n && s.diffLog && s.diffLogged < 200000) {
+        s.diffLogged++;
+        fprintf(s.diffLog, "f %u d %u n %u runs %u:%s\n", j, d, n, r.runs, r.line);
+    }
+}
+
 /** SSX3_SYNCTEST_DIFF: DIR/diff.txt (runs of differing words: lo hi max-count range) and an arena dump. */
 void DiffWrite()
 {
@@ -485,6 +635,25 @@ void DiffWrite()
         w += n;
     }
     fclose(f);
+    // DIR/words.txt: per differing word (a re-simulated update ended it unlike its first run): address, range, the
+    // count, the first frame, its depth, the values then (re-simulated, first run), the render's count
+    snprintf(path, sizeof path, "%s/words.txt", s.diffDir);
+    if ((f = fopen(path, "w")) != 0 && s.diffResim) {
+        w = 0;
+        for (int i = 0; i < s.nset; i++) {
+            unsigned int n = (s.set[i].hi - s.set[i].lo) / 4;
+            for (unsigned int k = 0; k < n; k++)
+                if (s.diffResim[w + k] || s.diffRender[w + k])
+                    fprintf(f, "%#x %d %u %u %u %#x %#x %u\n", s.set[i].lo + k * 4, i, s.diffResim[w + k],
+                            s.diffFirst[w + k] ? s.diffFirst[w + k] - 1 : 0, s.diffDepth[w + k], s.diffVal[2 * (w + k)],
+                            s.diffVal[2 * (w + k) + 1], s.diffRender[w + k]);
+            w += n;
+        }
+        fclose(f);
+    }
+    if (s.diffLog)
+        fclose(s.diffLog);
+    s.diffLog = 0;
     PlatArenaDump(s.diffDir);
 }
 
@@ -608,10 +777,118 @@ void RestorePoint(unsigned int g, unsigned int f)
     WrittenPages();                         // the restore's own writes: the shadow already holds them
 }
 
+/** The offset of address @p a in a packed CopySet image (~0u: outside the set). */
+unsigned int SetOffset(unsigned int a)
+{
+    unsigned int off = 0;
+    for (int i = 0; i < s.nset; i++) {
+        if (a >= s.set[i].lo && a < s.set[i].hi)
+            return off + (a - s.set[i].lo);
+        off += s.set[i].hi - s.set[i].lo;
+    }
+    return ~0u;
+}
+
+/** Copies live [@p lo, @p lo + @p bytes) into the packed image @p dst (a range inside one set range). */
+void PatchCopy(char* dst, const void* lo, unsigned int bytes)
+{
+    unsigned int off = SetOffset((unsigned int)(unsigned long)lo);
+    if (off != ~0u && SetOffset((unsigned int)(unsigned long)lo + bytes - 1) == off + bytes - 1)
+        memcpy(dst + off, lo, bytes);
+}
+
+/** True when address @p a lies in a kept range or a noted one (its value in a point does not matter). */
+bool InKept(unsigned int a)
+{
+    for (int i = 0; i < s.nkeepA; i++)
+        if (a >= s.keepA[i].lo && a < s.keepA[i].hi)
+            return true;
+    for (int i = 0; i < s.nkeepB; i++)
+        if (a >= s.keepB[i].lo && a < s.keepB[i].hi)
+            return true;
+    const unsigned int* addr;
+    const unsigned char* bytes;
+    int n = PlatPresNotes(&addr, &bytes);
+    for (int i = 0; i < n; i++)
+        if (a >= addr[i] && a < addr[i] + bytes[i])
+            return true;
+    return false;
+}
+
+/**
+ * The kernel's main-wait hook (HostSetMainWaitHook; on the main thread, under the kernel lock): main waits for its
+ * next tick, so the frame's render is done and the set already holds the next point's state, but for what the main
+ * loop writes before the next entry (AsyncFinish puts that in). The worker copies the next frame's point meanwhile.
+ */
+void MainWaits()
+{
+    if (!s.active || s.inResim)
+        return;
+    if (s.resimRender)
+        PcSndSeamUpdateEnd();               // the frame's render is done: its sound calls are all recorded
+    if (!s.async || s.asyncPending)
+        return;
+    PlatSetCopyStart(s.copies[s.frame % s.ring], s.asyncRange, s.nset);
+    s.asyncPending = 1;
+    s.asyncFor = s.frame;
+}
+
+/** Waits for a pending worker copy. @return true when it holds frame @p f's point (to be finished) */
+bool AsyncWait(unsigned int f)
+{
+    if (!s.asyncPending)
+        return false;
+    s.asyncCopyNs += PlatSetCopyWait();
+    s.asyncPending = 0;
+    return s.asyncFor == f;
+}
+
+/**
+ * Finishes point @p f from the worker's copy: puts in what the main loop wrote after main's wait (cSSXApp::preUpdate's
+ * pads, cAppMan's tick and timer fields, the execution manager's waiting flag). With SSX3_ROLLBACK_ASYNC_CHECK the
+ * image is compared with the set: a word that differs outside the kept ranges is reported (the copy would restore it
+ * wrong).
+ */
+void AsyncFinish(unsigned int f)
+{
+    char* img = s.copies[f % s.ring];
+    for (int i = 0; i < 2; i++)
+        PatchCopy(img, SSXApp->InputPads[i], kPadBytes);
+    PatchCopy(img, cAppMan_TheAppMan, sizeof *cAppMan_TheAppMan);
+    const cPS2ExecutionMan* em = static_cast<const cPS2ExecutionMan*>(cAppMan_TheAppMan->ExecutionMan);
+    PatchCopy(img, &em->mIsWaiting, sizeof em->mIsWaiting);    // 1 while main waited (the worker copied then)
+    s.asyncUsed++;
+    if (!s.asyncCheck)
+        return;
+    const char* ref = img;
+    for (int r = 0; r < s.nset; r++) {
+        unsigned int len = s.set[r].hi - s.set[r].lo;
+        const char* live = (const char*)(unsigned long)s.set[r].lo;
+        for (unsigned int k = 0; k + 4 <= len; k += 4) {
+            if (!(k & 4095) && k + 4096 <= len && !memcmp(live + k, ref + k, 4096)) {
+                k += 4092;
+                continue;
+            }
+            unsigned int a, b;
+            memcpy(&a, live + k, 4);
+            memcpy(&b, ref + k, 4);
+            if (a == b || InKept(s.set[r].lo + k))
+                continue;
+            if (s.asyncBad++ < 40)
+                HostLog("rollback", "async check: frame %u, %#x: worker copy %#x, at the entry %#x", f,
+                        s.set[r].lo + k, b, a);
+        }
+        ref += len;
+    }
+}
+
 void Deactivate()
 {
+    HostSetMainWaitHook(0, 0);
+    PcSndSeamUpdateEnd();
     s.active = 0;
     s.ai = 0;
+    s.diffCur = 0;
     PlatPresNotesClear();                   // the race's world goes
 }
 
@@ -653,10 +930,57 @@ void Activate(cGame* game, unsigned int f)
         s.diffCount = (unsigned short*)calloc(s.setBytes / 4 + s.nset, sizeof *s.diffCount);
         if (!s.diffRef || !s.diffCount)
             HostFatal("rollback", "out of host memory (SSX3_SYNCTEST_DIFF)");
+        unsigned int words = s.setBytes / 4 + s.nset;
+        free(s.diffRender);
+        free(s.diffResim);
+        free(s.diffFirst);
+        free(s.diffDepth);
+        free(s.diffVal);
+        s.diffRender = (unsigned short*)calloc(words, 2);
+        s.diffResim = (unsigned short*)calloc(words, 2);
+        s.diffFirst = (unsigned int*)calloc(words, 4);
+        s.diffDepth = (unsigned char*)calloc(words, 1);
+        s.diffVal = (unsigned int*)calloc(words, 8);
+        for (unsigned int i = 0; i < s.ring; i++) {
+            free(s.diffEnd[i]);
+            s.diffEnd[i] = (char*)malloc(s.setBytes);
+            s.diffEndOf[i] = 0;
+        }
+        free(s.diffKept);
+        s.diffKept = (unsigned char*)calloc(words, 1);
+        for (int k = 0; k < s.nkeepA + s.nkeepB && s.diffKept; k++) {
+            const sRange& kr = k < s.nkeepA ? s.keepA[k] : s.keepB[k - s.nkeepA];
+            if (kr.lo == (unsigned int)(unsigned long)BXrandom)
+                continue;                   // (each re-simulated frame starts from its first run's: its draws compare)
+            unsigned int w = 0;
+            for (int i = 0; i < s.nset; i++) {
+                unsigned int n = (s.set[i].hi - s.set[i].lo) / 4;
+                for (unsigned int q = 0; q < n; q++)
+                    if (s.set[i].lo + q * 4 + 4 > kr.lo && s.set[i].lo + q * 4 < kr.hi)
+                        s.diffKept[w + q] = 1;
+                w += n;
+            }
+        }
+        if (!s.diffKept || !s.diffRender || !s.diffResim || !s.diffFirst || !s.diffDepth || !s.diffVal
+            || !s.diffEnd[s.ring - 1])
+            HostFatal("rollback", "out of host memory (SSX3_SYNCTEST_DIFF, per frame)");
+        if (!s.diffLog) {
+            char path[512];
+            snprintf(path, sizeof path, "%s/frames.txt", s.diffDir);
+            s.diffLog = fopen(path, "w");
+        }
     }
     s.active = 1;
     s.ai = game->AI;
     s.base = f;
+    for (int i = 0; i < s.nset && s.async; i++) {
+        s.asyncRange[i][0] = s.set[i].lo;
+        s.asyncRange[i][1] = s.set[i].hi;
+    }
+    if ((s.async && s.snap == kSnapCopy) || s.resimRender) {
+        const cPS2ExecutionMan* em = static_cast<const cPS2ExecutionMan*>(cAppMan_TheAppMan->ExecutionMan);
+        HostSetMainWaitHook(MainWaits, em ? em->mSyncSema : 0);
+    }
     HostLog("rollback", "race frames from frame %u (AI tick %d, state %d)", f, game->AI->AITick,
             game->AI->CurrentAIState);
 }
@@ -679,6 +1003,14 @@ bool Eligible(cGame* game)
            && game->mCurrentStateID >= kGFSM_Gate && game->mCurrentStateID <= kGFSM_Finishline;
 }
 
+/** The cameras' stream readiness (cCamera::bStreamIsReady, cGameViewMan::updateStreamFocus) into @p ready. */
+void ReadReady(const cGame* game, int* ready)
+{
+    const cGameViewMan* vm = game->ViewMan;
+    for (int i = 0; i < 2; i++)
+        ready[i] = vm && vm->PlayerCamera[i] ? vm->PlayerCamera[i]->bStreamIsReady : 0;
+}
+
 void Record(cGame* game, unsigned int f)
 {
     sFrameRec& r = Rec(f);
@@ -691,6 +1023,9 @@ void Record(cGame* game, unsigned int f)
     r.appTick = cAppMan_TheAppMan->Tick;
     r.timerTick = cAppMan_TheAppMan->TimerTick;
     r.frameCount = GrMan->getCurrentFrameCount();
+    r.renders = cNullGraphicsMan::renderCount() - s.renderBias;
+    r.fracTick = cAppMan_TheAppMan->FracTick;
+    ReadReady(game, r.ready);
     r.can = cGarbageMan_mCurCan;
     memcpy(r.bx, BXrandom, sizeof r.bx);
     for (int i = 0; i < 2; i++)
@@ -728,6 +1063,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     }
     unsigned long long t0 = Now();
     cAppMan* app = cAppMan_TheAppMan;
+    s.diffGroup = g;
     unsigned int off = Keep(s.keepA, s.nkeepA, 0, 1);
     Keep(s.keepB, s.nkeepB, off, 1);
     KeepNotes(1);
@@ -749,6 +1085,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         s.resimFrame = j;
         s.resimSims = 0;
         app->TimerTick = r.timerTick;
+        app->FracTick = r.fracTick;
         Gfx()->setFrameCount(r.frameCount);
         memcpy(BXrandom, r.bx, sizeof r.bx);             // its presentation draws as in its first run
         if (s.bxScramble)                                   // the test that the simulation never reads BXrand
@@ -759,6 +1096,17 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
                 memcpy(SSXApp->InputPads[i], wrongPads[i], kPadBytes);
         PcSndSeamResimBegin(j);
         game->update();
+        if (s.resimRender && next.renders != r.renders) {   // its first run rendered after the update: so does
+            unsigned long long tr = Now();                  // this one, dropping the frame (notes/online/ROLLBACK.md
+            cNullGraphicsMan::setDiscard(1);                // §9; its sound calls replay as the update's)
+            s.inRender = 1;
+            game->render();
+            s.inRender = 0;
+            cNullGraphicsMan::setDiscard(0);
+            s.renderBias++;
+            s.cost.renderNs += Now() - tr;
+            s.cost.renders++;
+        }
         PcSndSeamResimEnd();
         liveTimer += app->TimerTick - r.timerTick;          // vblanks delivered during the update
         if (s.resimSims != r.sims && !s.inWrong)
@@ -898,6 +1246,8 @@ void AddCost(sCost& a, const sCost& b)
     a.rollbacks += b.rollbacks;
     a.resimFrames += b.resimFrames;
     a.resimTicks += b.resimTicks;
+    a.renders += b.renders;
+    a.renderNs += b.renderNs;
     a.pages += b.pages;
     a.pagesMax = b.pagesMax > a.pagesMax ? b.pagesMax : a.pagesMax;
 }
@@ -920,6 +1270,13 @@ void LogCost(const char* when, const sCost& c)
             c.totalNs / fr / 1e6, c.totalMax / 1e6);
     HostLog("rollback", "  re-simulated frames drawing BXrand %u; pool %u KB (peak %u, %d blocks)", s.bxDraws,
             inUse / 1024, peak / 1024, blocks);
+    if (s.resimRender)
+        HostLog("rollback", "  re-simulated renders: %u (%.3f ms each, frames dropped)", c.renders,
+                c.renders ? c.renderNs / (double)c.renders / 1e6 : 0.0);
+    if (s.async)
+        HostLog("rollback", "  worker copies: %u points (%.3f ms each on the worker), %u copied on main instead; "
+                "async check: %u words", s.asyncUsed, s.asyncUsed ? s.asyncCopyNs / (double)s.asyncUsed / 1e6 : 0.0,
+                s.asyncMissed, s.asyncBad);
 }
 
 void Summary(const char* when)
@@ -958,6 +1315,11 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         GateBegin(game);
         return;
     }
+    PcSndSeamUpdateEnd();                       // the previous frame's sound calls (its render's too) all recorded
+    unsigned long long tw = Now();
+    bool asyncReady = AsyncWait(s.frame);       // (before anything frees or rewrites the copies)
+    tw = Now() - tw;
+    s.diffCur = 0;
     if (!Eligible(game) || (s.active && (game->AI != s.ai || game->AI->AITick < Rec(s.cur).aiTick))) {
         if (s.active)
             Deactivate();
@@ -977,10 +1339,22 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     } else {
         s.rec[(f - 1) % kRing].paused = game->IsStreamPaused;  // the previous frame's stream pause decision
         s.pausedFrames += game->IsStreamPaused != 0;
-        ClosePoint(f);
+        if (asyncReady) {
+            AsyncFinish(f);
+            unsigned long long dt = Now() - t0 + tw;
+            s.cost.copyNs += dt;
+            s.cost.snapNs += dt;
+            s.cost.snapMax = dt > s.cost.snapMax ? dt : s.cost.snapMax;
+        } else {
+            s.asyncMissed += s.async;
+            ClosePoint(f);
+        }
+        if (s.diffDir)
+            DiffRender(f - 1);
     }
     Record(game, f);
     s.cur = f;
+    s.diffCur = s.diffDir ? f + 1 : 0;
     if (!s.confirmedSet)                    // the stand-in: the sync test's window (or the lag) is not confirmed
         s.confirmed = game->AI->AITick - (s.gateLag >= 0 ? s.gateLag : s.depth);
     if (s.depth > 0)
@@ -999,17 +1373,27 @@ extern "C" void PcHook_update_begin(struct cGame* game)
 }
 
 /**
- * The hook update_end (cGame::update's end): the results gate puts a held state back and logs the game-flow changes;
- * a first-run frame's sound calls are all recorded (pc/net/sndseam.cpp; the render's calls that follow are not the
- * frame's).
+ * The hook update_end (cGame::update's end): the results gate puts a held state back and logs the game-flow changes.
+ * SSX3_ROLLBACK_RENDER=0: a first-run frame's sound calls are all recorded (pc/net/sndseam.cpp; the render's calls
+ * that follow are not the frame's); by default the render's are too, up to the main wait (MainWaits) or the next
+ * frame's entry: re-simulated frames run their render.
  * @param game the game module
  */
 extern "C" void PcHook_update_end(struct cGame* game)
 {
     if (s.on > 0 && game && game->AI)
         GateEnd(game);
-    if (!s.inResim)
+    if (s.active && !s.inResim && game)
+        ReadReady(game, Rec(s.cur).readyUpdate);
+    if (!s.inResim && !s.resimRender)       // (with the render re-run: at the main wait, MainWaits)
         PcSndSeamUpdateEnd();
+    if (s.diffDir && s.active && s.inResim) {
+        DiffResim(s.resimFrame, s.resimFrame - s.diffGroup);
+    } else if (s.diffDir && s.active && s.diffCur) {
+        unsigned int slot = (s.diffCur - 1) % s.ring;
+        CopySet(s.diffEnd[slot]);
+        s.diffEndOf[slot] = s.diffCur;
+    }
 }
 
 extern "C" int PcHook_world_pages(struct cWorldCache* cache)
@@ -1022,6 +1406,25 @@ extern "C" int PcHook_stream_refresh(struct cWorldView* view)
 {
     (void)view;
     return s.inResim;
+}
+
+/**
+ * The hook stream_focus (cGameViewMan::updateStreamFocus, from cGame::update and cGame::render): a re-simulated frame
+ * keeps the stream foci (the live streamer's: moving them back to its camera would shrink the streamed distance) and
+ * sets each camera's readiness as its first run's update or render left it, so the render's stream focus check
+ * (cGame::render's cStreamPause::StreamFocusRender) decides as it did then.
+ * @param views the view manager
+ * @return nonzero: skip the cameras' update
+ */
+extern "C" int PcHook_stream_focus(struct cGameViewMan* views)
+{
+    if (!s.inResim)
+        return 0;
+    const int* ready = s.inRender ? Rec(s.resimFrame + 1).ready : Rec(s.resimFrame).readyUpdate;
+    for (unsigned int i = 0; i < views->m_uiNumView && i < 2; i++)
+        if (views->PlayerCamera[i])
+            views->PlayerCamera[i]->bStreamIsReady = ready[i];
+    return 1;
 }
 
 /**

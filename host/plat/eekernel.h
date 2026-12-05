@@ -110,6 +110,13 @@ typedef struct {
 /** Installs @p presenter (0: none; the kernel then waits as before). */
 void HostSetPresenter(const sHostPresenter* presenter);
 
+/**
+ * Round N0A3: @p hook runs whenever the main EE thread calls WaitSema(@p sema), on that thread and under the kernel
+ * lock (it must not call the kernel): online rollback starts its point copy there, in the time main waits for its
+ * next tick (pc/net/rollback.cpp, notes/online/ROLLBACK.md §8). A null @p hook removes it.
+ */
+void HostSetMainWaitHook(void (*hook)(void), int sema);
+
 #ifdef __cplusplus
 }
 #endif
