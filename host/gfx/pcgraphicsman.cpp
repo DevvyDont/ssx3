@@ -1163,7 +1163,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
     mStats.mModelCalls++;
     mFrameHas3D = 1;
-    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance) {
+    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance || GfxLean()) {
         mStats.mModelSkipped++;
         return;
     }
@@ -1672,7 +1672,7 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
     double t0 = mStatsEvery ? GfxNowMs() : 0.0;
     mStats.mCharCalls++;
     mFrameHas3D = 1;
-    if (cRenderToggles_m_DisablePlayerStrips != 0 || !header || !data || !GfxCharsEnabled())
+    if (cRenderToggles_m_DisablePlayerStrips != 0 || !header || !data || !GfxCharsEnabled() || GfxLean())
         return;
     mRecordOwner = data;                // round F1: the character records' owner (one rider's model data)
     sDrawState* ds = m_pCurrentDrawState;
@@ -1894,7 +1894,8 @@ void cPCGraphicsMan::PatchHook(void* ctx, const tPatchRecord* patch, const unsig
                                const int* textureIds, int clip, int list)
 {
     (void)textureIds;
-    ((cPCGraphicsMan*)ctx)->patchAdded(patch, edgeLods, clip, list);
+    if (!GfxLean())                     // (online rollback's lean dropped frames: no terrain records)
+        ((cPCGraphicsMan*)ctx)->patchAdded(patch, edgeLods, clip, list);
 }
 
 /**

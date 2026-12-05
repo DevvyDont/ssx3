@@ -566,8 +566,18 @@ int GfxTerrainEnabled();
 
 /** SSX3_GFX_MODELS: 1 (the default) when the back ends draw the model meshes; 0 draws none (read once). */
 int GfxModelsEnabled();
-/** SSX3_GFX_EFFECTS=0: no trails, wake, particles, snow or grid meshes (round S6). */
+/** SSX3_GFX_EFFECTS=0: no trails, wake, particles, snow or grid meshes (round S6); none while GfxLean. */
 int GfxEffectsEnabled();
+
+/**
+ * Online rollback's lean dropped frames (round N0A4, pc/net/rollback.cpp): while a re-simulated frame's render runs
+ * with GfxSetLean(1), the draw leaves (characters and their shadows, the effects of GfxEffectsEnabled, the world
+ * models) build no geometry and keep their draw-state edits; the game's own render code runs in full.
+ */
+int GfxLean();
+
+/** Sets GfxLean (pc/net/rollback.cpp, around a re-simulated frame's render). */
+void GfxSetLean(int on);
 
 /**
  * SSX3_GFX_MIPS: 1 (the default) when 3D draws use the textures' mip levels (the GS LOD); 0 samples level 0 only, as

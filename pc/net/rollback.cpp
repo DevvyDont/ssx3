@@ -60,6 +60,17 @@
 // value from the frame before the window, as a prediction would), the next frame runs on from that state (a predicted
 // frame), and the rollback after it goes back to the same point with the recorded input; its re-simulated ticks
 // must match their first runs again, and the predicted frame's record takes the corrected hash.
+//
+// Round N0A4 (notes/online/ROLLBACK.md §11): the re-simulated tick's cost. In copy mode the arena's pages stay
+// read-only from a race's first point until their first write (host/plat/rollset.c PlatSetProtectBegin; about 740 of
+// 3,950 pages are written in a race): points copy, and restores put back, only the written pages (a page a point did
+// not copy is put back from its contents before its first write). SSX3_ROLLBACK_SPLIT=0 copies the whole set;
+// SSX3_ROLLBACK_SPLIT_CHECK=N (default 16) checks N read-only pages a frame against their hashes at the race's first
+// point, and the sync test checks all of them at the race's end. A re-simulated frame's dropped render is lean
+// (SSX3_ROLLBACK_LEAN, default 1; host/gfx GfxLean): the game's render code runs, the host's draw leaves build no
+// geometry. Each rollback's parts are timed (the cost lines' "per re-simulated frame"). A session's fast-forward
+// (PcRollbackCatchUp; SSX3_ROLLBACK_CATCHUP=T tests it) takes no points for ticks a rollback at its target could not
+// reach. PcRollbackRequest answers whether the ring can serve the request (kPcRollbackOutOfRing: resynchronise).
 #include <stdio.h>
 #include <string.h>
 
@@ -101,6 +112,8 @@ extern "C" void* realloc(void* p, unsigned int n);
 extern "C" void free(void* p);
 extern "C" void* calloc(unsigned int n, unsigned int size);
 extern "C" int atexit(void (*fn)(void));
+
+void GfxSetLean(int on);                        // host/gfx/gfxdraw.h: the lean dropped frames (round N0A4)
 
 extern void* PadCache;                          // the pad cache (cPadCache, 0x2EFC): the timer interrupt fills it
 extern int cGarbageMan_mCurCan;                 // cGarbageMan::mCurCan: the can the render rotates once a frame
@@ -182,6 +195,10 @@ struct sCost {
     unsigned long long findNs, resetNs, bookNs, copyNs;    // a point's parts: find the written pages (pagemap read,
                                                             // or the compare), reset the tracking, bookkeeping, copies
     unsigned int frames, rollbacks, resimFrames, resimTicks, pages, pagesMax, renders;
+    // round N0A4: a rollback's parts (restoreNs is the restore proper, keepNs the kept ranges' save / put back)
+    unsigned long long keepNs, updateNs, hashNs, seamNs, resimPointNs;
+    unsigned long long splitPages;  // the arena pages copied by points on main (the split)
+    unsigned long long checked, checkNs;    // the static part's check: pages, time
 };
 
 struct sRollback {
@@ -225,6 +242,8 @@ struct sRollback {
     // round N0A3: copy mode's point copy on a worker thread while main waits for its next tick (SSX3_ROLLBACK_ASYNC)
     int async;                      // 1: on (the default in copy mode)
     int resimRender;                // SSX3_ROLLBACK_RENDER (default 1): re-simulated frames run their render too
+    int lean;                       // SSX3_ROLLBACK_LEAN (default 1, round N0A4): their dropped frames build no
+                                    // geometry (host/gfx GfxLean)
     int renderBias;                 // the renders begun by re-simulations (not first runs)
     int inRender;                   // a re-simulated frame's render runs
     int asyncCheck;                 // SSX3_ROLLBACK_ASYNC_CHECK=1: each worker copy compared with the set at the entry
@@ -258,6 +277,18 @@ struct sRollback {
     int held;                       // the state the gate holds back during the current update (0 none)
     int lastState;                  // cGame::mCurrentStateID at the last update's end (the transitions' log)
     unsigned int holds, releases, releasesResim, transitions;
+    // round N0A4: the set's static part (copy mode, SSX3_ROLLBACK_SPLIT, default on): the arena's pages are read-only
+    // until their first write in the race (host/plat/rollset.c PlatSetProtectBegin); points copy and restores put back
+    // only the written ones
+    int split;
+    unsigned int arenaPages, hasWords;
+    unsigned int* dyn;              // per arena page: written since the race's first point
+    char* image;                    // per arena page: its contents before that first write
+    unsigned int* convLog;          // the arena pages in the order of their first writes
+    unsigned int* has[kRing];       // per point: the arena pages it copied (the others: its contents are the image's)
+    unsigned int convStart;         // PlatSetConversions when the worker's copy started
+    unsigned int* pageHash;         // per arena page: its hash at the first point (the static part's check)
+    unsigned int checkPages, checkNext, staticBad;  // SSX3_ROLLBACK_SPLIT_CHECK pages checked a frame (round robin)
     int wrong;                      // SSX3_SYNCTEST_WRONG=N: every Nth rollback re-simulates with a wrong input
     int inWrong;                    // the current re-simulation is the wrong one
     int wrongPending;               // the next rollback is the correction (back to wrongG)
@@ -267,6 +298,9 @@ struct sRollback {
     int request;                    // PcRollbackRequest: the AI tick to roll back to at the next frame (-1 none)
     int inOnline;                   // the current re-simulation is an online correction
     unsigned int onlineRollbacks, onlineFrames, onlineTooDeep;
+    int catchUpUntil;               // PcRollbackCatchUp: no points for ticks a rollback from this tick cannot reach
+    unsigned int catchUpSkipped;    // points not taken (the fast-forward), and the last one's AI tick
+    int catchUpLast;
 };
 
 sRollback s = {-1};
@@ -348,9 +382,13 @@ void Init()
     s.async = s.snap == kSnapCopy && !((e = getenv("SSX3_ROLLBACK_ASYNC")) && *e && !atoi(e));
     s.asyncCheck = (e = getenv("SSX3_ROLLBACK_ASYNC_CHECK")) ? atoi(e) : 0;
     s.resimRender = !((e = getenv("SSX3_ROLLBACK_RENDER")) && *e && !atoi(e));
+    s.lean = !((e = getenv("SSX3_ROLLBACK_LEAN")) && *e && !atoi(e));
     s.gate = (e = getenv("SSX3_ROLLBACK_GATE")) && *e ? atoi(e) : 1;
     s.gateLag = (e = getenv("SSX3_ROLLBACK_GATE_LAG")) && *e ? atoi(e) : -1;
     s.wrong = (e = getenv("SSX3_SYNCTEST_WRONG")) ? atoi(e) : 0;
+    s.split = s.snap == kSnapCopy && !((e = getenv("SSX3_ROLLBACK_SPLIT")) && *e && !atoi(e));
+    s.checkPages = (e = getenv("SSX3_ROLLBACK_SPLIT_CHECK")) && *e ? (unsigned int)atoi(e) : 16;
+    s.catchUpUntil = (e = getenv("SSX3_ROLLBACK_CATCHUP")) && *e ? atoi(e) : 0;
     s.finishTick = -1;
     s.lastState = -1;
 
@@ -675,6 +713,80 @@ void PutSet(const char* src)
     }
 }
 
+/** A word hash of the arena page @p p (the static part's check). */
+unsigned int PageHash(unsigned int p)
+{
+    const unsigned int* w = (const unsigned int*)(unsigned long)(s.set[0].lo + p * kPage);
+    unsigned int h = 2166136261u;
+    for (int i = 0; i < kPage / 4; i++)
+        h = (h ^ w[i]) * 16777619u;
+    return h;
+}
+
+/**
+ * Checks @p n static arena pages (not written in the race: read-only) against their hashes at the race's first
+ * point, round robin; a difference means a write the protection did not see (a restore would not take it back).
+ */
+void StaticCheck(unsigned int n)
+{
+    unsigned long long t0 = Now();
+    for (unsigned int i = 0; i < n && s.split && s.arenaPages; i++) {
+        unsigned int p = s.checkNext++ % s.arenaPages;
+        if (s.dyn[p / 32] & (1u << (p % 32)))
+            continue;
+        s.cost.checked++;
+        if (PageHash(p) != s.pageHash[p] && s.staticBad++ < 20) {
+            HostLog("rollback", "STATIC PAGE CHANGED: %#x (not written through the protection)",
+                    s.set[0].lo + p * kPage);
+            if (s.fatal)
+                HostFatal("rollback", "SSX3_SYNCTEST_FATAL: a static page changed");
+        }
+    }
+    s.cost.checkNs += Now() - t0;
+}
+
+/** Point @p f's copy: the set, or with the split the other ranges and the arena's written pages. */
+void PointCopy(unsigned int f)
+{
+    char* dst = s.copies[f % s.ring];
+    if (!s.split) {
+        CopySet(dst);
+        return;
+    }
+    s.cost.splitPages += PlatSetCopyDynamic(dst, s.set[0].lo, s.set[0].hi, s.dyn, s.has[f % s.ring]);
+    dst += s.set[0].hi - s.set[0].lo;
+    for (int i = 1; i < s.nset; i++) {
+        memcpy(dst, (const void*)(unsigned long)s.set[i].lo, s.set[i].hi - s.set[i].lo);
+        dst += s.set[i].hi - s.set[i].lo;
+    }
+}
+
+/** Puts point @p g back: the set, or with the split the other ranges and the arena's written pages (from the point
+ * when it copied them, else from their contents before their first write, which they had at the point). */
+void PointPut(unsigned int g)
+{
+    const char* src = s.copies[g % s.ring];
+    if (!s.split) {
+        PutSet(src);
+        return;
+    }
+    const unsigned int* has = s.has[g % s.ring];
+    for (unsigned int w = 0; w < s.hasWords; w++) {
+        unsigned int bits = s.dyn[w];
+        while (bits) {
+            unsigned int b = (unsigned int)__builtin_ctz(bits), p = w * 32 + b;
+            bits &= bits - 1;
+            const char* from = (has[w] >> b & 1 ? src : s.image) + (unsigned long)p * kPage;
+            memcpy((void*)(unsigned long)(s.set[0].lo + p * kPage), from, kPage);
+        }
+    }
+    src += s.set[0].hi - s.set[0].lo;
+    for (int i = 1; i < s.nset; i++) {
+        memcpy((void*)(unsigned long)s.set[i].lo, src, s.set[i].hi - s.set[i].lo);
+        src += s.set[i].hi - s.set[i].lo;
+    }
+}
+
 /**
  * The written pages since the last call (journal modes) into s.dirty, the tracking reset for the next call.
  * @param resetAt  if not null, receives the time (Now) between the find and the reset
@@ -722,7 +834,7 @@ void ClosePoint(unsigned int f)
     unsigned long long t0 = Now(), t1 = t0, t2 = t0, t3 = t0;
     unsigned int pages = 0;
     if (s.snap == kSnapCopy) {
-        CopySet(s.copies[f % s.ring]);
+        PointCopy(f);
     } else {
         sJournal& j = s.jr[(f - 1) % kRing];
         unsigned int n = WrittenPages(&t1);
@@ -762,7 +874,7 @@ void ClosePoint(unsigned int f)
 void RestorePoint(unsigned int g, unsigned int f)
 {
     if (s.snap == kSnapCopy) {
-        PutSet(s.copies[g % s.ring]);
+        PointPut(g);
         return;
     }
     memset(s.seen, 0, (s.setPages + 7) / 8);
@@ -825,6 +937,15 @@ bool InKept(unsigned int a)
 }
 
 /**
+ * True while frame entries at AI tick @p aiTick need no point: a fast-forward (PcRollbackCatchUp) to a tick more than
+ * the ring's reach ahead, so no rollback from there could reach them.
+ */
+bool CatchingUp(int aiTick)
+{
+    return s.catchUpUntil > 0 && aiTick < s.catchUpUntil - (int)(s.ring - 2);
+}
+
+/**
  * The kernel's main-wait hook (HostSetMainWaitHook; on the main thread, under the kernel lock): main waits for its
  * next tick, so the frame's render is done and the set already holds the next point's state, but for what the main
  * loop writes before the next entry (AsyncFinish puts that in). The worker copies the next frame's point meanwhile.
@@ -835,9 +956,11 @@ void MainWaits()
         return;
     if (s.resimRender)
         PcSndSeamUpdateEnd();               // the frame's render is done: its sound calls are all recorded
-    if (!s.async || s.asyncPending)
+    if (!s.async || s.asyncPending || CatchingUp(s.ai->AITick))
         return;
-    PlatSetCopyStart(s.copies[s.frame % s.ring], s.asyncRange, s.nset);
+    s.convStart = PlatSetConversions();     // (before the worker reads the bits: later first writes, AsyncFinish)
+    PlatSetCopyStart(s.copies[s.frame % s.ring], s.asyncRange, s.nset, s.split ? s.dyn : 0,
+                     s.split ? s.has[s.frame % s.ring] : 0);
     s.asyncPending = 1;
     s.asyncFor = s.frame;
 }
@@ -861,6 +984,11 @@ bool AsyncWait(unsigned int f)
 void AsyncFinish(unsigned int f)
 {
     char* img = s.copies[f % s.ring];
+    for (unsigned int i = s.convStart, n = s.split ? PlatSetConversions() : 0; i < n; i++) {
+        unsigned int p = s.convLog[i];      // first written after the worker started: maybe after it passed the page
+        memcpy(img + (unsigned long)p * kPage, (const void*)(unsigned long)(s.set[0].lo + p * kPage), kPage);
+        s.has[f % s.ring][p / 32] |= 1u << (p % 32);
+    }
     for (int i = 0; i < 2; i++)
         PatchCopy(img, SSXApp->InputPads[i], kPadBytes);
     PatchCopy(img, cAppMan_TheAppMan, sizeof *cAppMan_TheAppMan);
@@ -874,6 +1002,10 @@ void AsyncFinish(unsigned int f)
         unsigned int len = s.set[r].hi - s.set[r].lo;
         const char* live = (const char*)(unsigned long)s.set[r].lo;
         for (unsigned int k = 0; k + 4 <= len; k += 4) {
+            if (r == 0 && s.split && !(k & 4095) && !(s.has[f % s.ring][k / 4096 / 32] >> (k / 4096 % 32) & 1)) {
+                k += 4092;                  // a page the race has not written (read-only): not in the copy
+                continue;
+            }
             if (!(k & 4095) && k + 4096 <= len && !memcmp(live + k, ref + k, 4096)) {
                 k += 4092;
                 continue;
@@ -893,6 +1025,9 @@ void AsyncFinish(unsigned int f)
 
 void Deactivate()
 {
+    if (s.split && s.depth > 0)
+        StaticCheck(s.arenaPages);          // the sync test: every static page once more at the race's end
+    PlatSetProtectEnd();
     HostSetMainWaitHook(0, 0);
     PcSndSeamUpdateEnd();
     s.active = 0;
@@ -933,6 +1068,36 @@ void Activate(cGame* game, unsigned int f)
     }
     if (s.snap == kSnapCopy)
         CopySet(s.copies[f % s.ring]);
+    if (s.split) {
+        s.arenaPages = (s.set[0].hi - s.set[0].lo) / kPage;
+        s.hasWords = (s.arenaPages + 31) / 32;
+        free(s.dyn);
+        free(s.image);
+        free(s.convLog);
+        free(s.pageHash);
+        s.dyn = (unsigned int*)calloc(s.hasWords, 4);
+        s.image = (char*)malloc((unsigned long)s.arenaPages * kPage);
+        s.convLog = (unsigned int*)malloc(s.arenaPages * 4);
+        s.pageHash = (unsigned int*)malloc(s.arenaPages * 4);
+        for (unsigned int i = 0; i < s.ring; i++) {
+            free(s.has[i]);
+            s.has[i] = (unsigned int*)calloc(s.hasWords, 4);
+        }
+        if (!s.dyn || !s.image || !s.convLog || !s.pageHash || !s.has[s.ring - 1])
+            HostFatal("rollback", "out of host memory (the static part's split)");
+        memset(s.has[f % s.ring], 0xFF, s.hasWords * 4);   // the race's first point: a whole copy
+        unsigned long long th = Now();
+        for (unsigned int p = 0; p < s.arenaPages; p++)
+            s.pageHash[p] = PageHash(p);
+        th = Now() - th;
+        if (PlatSetProtectBegin(s.set[0].lo, s.set[0].hi, s.dyn, s.image, s.convLog)) {
+            HostLog("rollback", "the arena cannot be write-protected: points copy the whole set");
+            s.split = 0;
+        } else {
+            HostLog("rollback", "the static part: %u arena pages read-only until written (hashes %.2f ms)",
+                    s.arenaPages, th / 1e6);
+        }
+    }
     if (s.diffDir) {
         free(s.diffRef);
         free(s.diffCount);
@@ -993,6 +1158,9 @@ void Activate(cGame* game, unsigned int f)
     }
     HostLog("rollback", "race frames from frame %u (AI tick %d, state %d)", f, game->AI->AITick,
             game->AI->CurrentAIState);
+    if (s.onlineDepth)                      // round N0A4: what a correction can reach (PcRollbackRingTicks)
+        HostLog("rollback", "online: the ring holds %u points: rollbacks reach %u frames back (the session's depth "
+                "%d)", s.ring, s.ring - 2, s.onlineDepth);
 }
 
 /**
@@ -1064,6 +1232,22 @@ void Fail(unsigned int g, const char* fmt, int a, int b)
 bool Rollback(cGame* game, unsigned int g, unsigned int f);
 
 /** The online rollback asked for (PcRollbackRequest) at the entry of frame @p f: to the frame of that AI tick. */
+/** The oldest frame a rollback at the entry of frame @p f can go back to (the ring's points, less a margin of 2). */
+unsigned int OldestFrame(unsigned int f)
+{
+    return f - s.base < s.ring - 2 ? s.base : f - (s.ring - 2);
+}
+
+/** Logs an online request the ring cannot serve (round N0A4: with the ring's reach, against the session's depth). */
+void TooDeep(int tick, unsigned int f)
+{
+    s.onlineTooDeep++;
+    if (s.onlineTooDeep <= 10)
+        HostLog("rollback", "online: AI tick %d not in the ring (the newest frame's tick %d, the oldest reachable %d: "
+                "%u points, %u frames back; the session's depth %d): not rolled back", tick, Rec(f - 1).aiTick,
+                Rec(OldestFrame(f)).aiTick, s.ring, f - OldestFrame(f), s.onlineDepth);
+}
+
 void OnlineRollback(cGame* game, unsigned int f)
 {
     int tick = s.request;
@@ -1077,10 +1261,7 @@ void OnlineRollback(cGame* game, unsigned int f)
     }
     // g: the oldest frame at or after the tick (a frame whose tick is the target, or a paused frame just before it)
     if (g == f || Rec(g).aiTick != tick) {
-        s.onlineTooDeep++;
-        if (s.onlineTooDeep <= 10)
-            HostLog("rollback", "online: AI tick %d not in the ring (frame %u's tick %d, oldest %d): not rolled back",
-                    tick, f, Rec(f).aiTick, Rec(s.base).aiTick);
+        TooDeep(tick, f);
         return;
     }
     s.inOnline = 1;
@@ -1102,7 +1283,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         s.deferred++;
         return false;
     }
-    unsigned long long t0 = Now();
+    unsigned long long t0 = Now(), tk;
     cAppMan* app = cAppMan_TheAppMan;
     s.diffGroup = g;
     unsigned int off = Keep(s.keepA, s.nkeepA, 0, 1);
@@ -1112,8 +1293,13 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         CopySet(s.diffRef);
     int liveTimer = app->TimerTick, liveFrames = GrMan->getCurrentFrameCount();
     float liveFrac = app->FracTick;
+    tk = Now();
+    s.cost.keepNs += tk - t0;
     RestorePoint(g, f);
+    unsigned long long tr0 = Now();
     Keep(s.keepA, s.nkeepA, 0, 0);
+    s.cost.keepNs += Now() - tr0;
+    s.cost.restoreNs -= Now() - tr0 + (tk - t0);    // (restoreNs below: the restore proper)
     s.finishTick = Rec(g).finishTick;
     unsigned char wrongPads[2][kPadBytes];
     if (s.inWrong)                          // the prediction: each pad held at its value before the window
@@ -1135,20 +1321,28 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         if (s.inWrong)
             for (int i = 0; i < 2; i++)
                 memcpy(SSXApp->InputPads[i], wrongPads[i], kPadBytes);
+        unsigned long long tu = Now();
         PcSndSeamResimBegin(j);
+        unsigned long long tu1 = Now();
         game->update();
+        s.cost.seamNs += tu1 - tu;
+        s.cost.updateNs += Now() - tu1;
         if (s.resimRender && next.renders != r.renders) {   // its first run rendered after the update: so does
             unsigned long long tr = Now();                  // this one, dropping the frame (notes/online/ROLLBACK.md
             cNullGraphicsMan::setDiscard(1);                // §9; its sound calls replay as the update's)
+            GfxSetLean(s.lean);
             s.inRender = 1;
             game->render();
             s.inRender = 0;
+            GfxSetLean(0);
             cNullGraphicsMan::setDiscard(0);
             s.renderBias++;
             s.cost.renderNs += Now() - tr;
             s.cost.renders++;
         }
+        tu = Now();
         PcSndSeamResimEnd();
+        s.cost.seamNs += Now() - tu;
         liveTimer += app->TimerTick - r.timerTick;          // vblanks delivered during the update
         if (s.resimSims != r.sims && !s.inWrong)
             Fail(g, "the frame simulated %d ticks; its first run %d", s.resimSims, r.sims);
@@ -1159,7 +1353,9 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         for (int i = 0; i < 2; i++)
             memcpy(SSXApp->InputPads[i], next.pads[i], kPadBytes);
         app->Tick = next.appTick;
+        tu = Now();
         ClosePoint(j + 1);
+        s.cost.resimPointNs += Now() - tu;
         Rec(j + 1).finishTick = s.finishTick;   // the point's state as re-simulated
         s.cost.resimFrames++;
         s.cost.resimTicks += r.sims;
@@ -1168,8 +1364,10 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     app->TimerTick = liveTimer;
     app->FracTick = liveFrac;
     Gfx()->setFrameCount(liveFrames);
+    unsigned long long tb = Now();
     Keep(s.keepB, s.nkeepB, off, 0);
     KeepNotes(0);
+    s.cost.keepNs += Now() - tb;
     PlatAudioHold(0);
     if (s.diffDir)
         DiffCount(s.diffRef);
@@ -1293,6 +1491,14 @@ void AddCost(sCost& a, const sCost& b)
     a.resimTicks += b.resimTicks;
     a.renders += b.renders;
     a.renderNs += b.renderNs;
+    a.keepNs += b.keepNs;
+    a.updateNs += b.updateNs;
+    a.hashNs += b.hashNs;
+    a.seamNs += b.seamNs;
+    a.resimPointNs += b.resimPointNs;
+    a.splitPages += b.splitPages;
+    a.checked += b.checked;
+    a.checkNs += b.checkNs;
     a.pages += b.pages;
     a.pagesMax = b.pagesMax > a.pagesMax ? b.pagesMax : a.pagesMax;
 }
@@ -1318,6 +1524,16 @@ void LogCost(const char* when, const sCost& c)
     if (s.resimRender)
         HostLog("rollback", "  re-simulated renders: %u (%.3f ms each, frames dropped)", c.renders,
                 c.renders ? c.renderNs / (double)c.renders / 1e6 : 0.0);
+    double rf = c.resimFrames ? c.resimFrames : 1;
+    HostLog("rollback", "  per re-simulated frame: update %.3f ms (of it the state hash %.3f), render %.3f, point "
+            "%.3f, seam %.3f; per rollback: restore %.3f, kept ranges %.3f", (c.updateNs) / rf / 1e6,
+            c.hashNs / rf / 1e6, c.renderNs / rf / 1e6, c.resimPointNs / rf / 1e6, c.seamNs / rf / 1e6,
+            c.restoreNs / rb / 1e6, c.keepNs / rb / 1e6);
+    if (s.split)
+        HostLog("rollback", "  static part: %u of %u arena pages written in the race (%.1f MB), %.0f a point copied "
+                "(main); static check %llu pages, %u changed, %.3f ms a frame", PlatSetConversions(), s.arenaPages,
+                PlatSetConversions() * 4096.0 / 1048576.0, c.splitPages / points, c.checked,
+                s.staticBad, c.checkNs / fr / 1e6);
     if (s.async)
         HostLog("rollback", "  worker copies: %u points (%.3f ms each on the worker), %u copied on main instead; "
                 "async check: %u words", s.asyncUsed, s.asyncUsed ? s.asyncCopyNs / (double)s.asyncUsed / 1e6 : 0.0,
@@ -1336,6 +1552,9 @@ void Summary(const char* when)
             "wrong predictions: %u rollbacks (%u ticks, %u with another hash, %u predicted frames corrected, %u "
             "corrections not reachable)", s.holds, s.releases, s.releasesResim, s.wrongRollbacks, s.wrongTicks,
             s.wrongDiffer, s.wrongFixed, s.wrongSkipped);
+    if (s.onlineDepth)
+        HostLog("rollback", "online: %u rollbacks (%u frames re-simulated), %u requests out of the ring (%u points, "
+                "%u frames back)", s.onlineRollbacks, s.onlineFrames, s.onlineTooDeep, s.ring, s.ring - 2);
     char seam[300];
     PcSndSeamStats(seam, sizeof seam);
     HostLog("rollback", "%s", seam);
@@ -1384,7 +1603,10 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     } else {
         s.rec[(f - 1) % kRing].paused = game->IsStreamPaused;  // the previous frame's stream pause decision
         s.pausedFrames += game->IsStreamPaused != 0;
-        if (asyncReady) {
+        if (CatchingUp(game->AI->AITick)) {
+            s.catchUpSkipped++;             // (a worker copy that ran anyway is not used)
+            s.catchUpLast = game->AI->AITick;
+        } else if (asyncReady) {
             AsyncFinish(f);
             unsigned long long dt = Now() - t0 + tw;
             s.cost.copyNs += dt;
@@ -1397,7 +1619,18 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         if (s.diffDir)
             DiffRender(f - 1);
     }
+    if (s.split && s.checkPages)
+        StaticCheck(s.checkPages);
     Record(game, f);
+    if (CatchingUp(game->AI->AITick)) {
+        Rec(f).valid = 0;                   // no point: not a rollback's target (nor reached through)
+    } else if (s.catchUpUntil > 0 && game->AI->AITick >= s.catchUpUntil) {
+        if (s.catchUpSkipped)
+            HostLog("rollback", "catch-up to AI tick %d: %u frames took no point (to AI tick %d)", s.catchUpUntil,
+                    s.catchUpSkipped, s.catchUpLast);
+        s.catchUpUntil = 0;
+        s.catchUpSkipped = 0;
+    }
     s.cur = f;
     s.diffCur = s.diffDir ? f + 1 : 0;
     if (!s.confirmedSet)                    // the stand-in: the sync test's window (or the lag) is not confirmed
@@ -1519,7 +1752,10 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
     if (s.finishTick < 0 && game->mPendingStateID == kGFSM_Finishline)
         s.finishTick = game->AI->AITick;    // cRaceHandler::OnUpdate asked for the results in this tick
     unsigned int g[kStateHashGroups];
+    unsigned long long th = Now();
     unsigned long long h = PcStateHash(game->AI, g);
+    if (s.inResim)
+        s.cost.hashNs += Now() - th;
     if (!s.inResim) {
         sFrameRec& r = Rec(s.cur);
         r.sims++;
@@ -1564,14 +1800,35 @@ extern "C" void PcRollbackOnline(int maxDepth)
 {
     s.onlineDepth = maxDepth < 1 ? 1 : maxDepth > kMaxDepth ? kMaxDepth : maxDepth;
     s.request = -1;
+    s.catchUpUntil = 0;
     if (s.on <= 0)
         Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
 }
 
-extern "C" void PcRollbackRequest(int aiTick)
+extern "C" int PcRollbackRequest(int aiTick)
 {
+    if (s.on <= 0 || !s.active || !s.onlineDepth)
+        return kPcRollbackInactive;
+    if (s.frame > s.base && aiTick < Rec(OldestFrame(s.frame)).aiTick) {
+        TooDeep(aiTick, s.frame);           // (the next frame's entry could not reach it either)
+        return kPcRollbackOutOfRing;
+    }
     if (s.request < 0 || aiTick < s.request)
         s.request = aiTick;
+    return kPcRollbackQueued;
+}
+
+extern "C" void PcRollbackCatchUp(int untilAiTick)
+{
+    s.catchUpUntil = untilAiTick > 0 ? untilAiTick : 0;
+    s.catchUpSkipped = 0;
+}
+
+extern "C" int PcRollbackRingTicks(void)
+{
+    if (s.on <= 0 || !s.active || s.frame <= s.base)
+        return 0;
+    return Rec(s.frame - 1).aiTick - Rec(OldestFrame(s.frame)).aiTick;
 }
 
 extern "C" void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep)

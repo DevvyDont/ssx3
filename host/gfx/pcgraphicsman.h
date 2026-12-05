@@ -197,6 +197,7 @@ protected:
     int glowPass(int view, sGfxPass* pass);
     int tintPass(int view, sGfxPass* pass);
     int zSample(cHalo* halo, float* visibility);
+    int zAnswer(const void* key, int* visible, int* total);
     sFxView mFxViews[2];
     int mFxNumViews;                ///< cPS2GraphicsMan::mNumViews: the views the passes run for
 

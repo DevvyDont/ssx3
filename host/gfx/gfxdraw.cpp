@@ -337,6 +337,8 @@ int GfxModelsEnabled()
     return sModels;
 }
 
+static int sLean;                       // GfxSetLean
+
 int GfxEffectsEnabled()
 {
     static int sEffects = -1;
@@ -344,7 +346,17 @@ int GfxEffectsEnabled()
         const char* v = GfxGetEnv("SSX3_GFX_EFFECTS");
         sEffects = !v || *v != '0';
     }
-    return sEffects;
+    return sEffects && !sLean;
+}
+
+int GfxLean()
+{
+    return sLean;
+}
+
+void GfxSetLean(int on)
+{
+    sLean = on;
 }
 
 int GfxMipsEnabled()

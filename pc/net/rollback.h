@@ -39,11 +39,30 @@ void PcRollbackConfirm(int aiTick);
  */
 void PcRollbackOnline(int maxDepth);
 
+/** PcRollbackRequest's answers (round N0A4). */
+enum { kPcRollbackQueued = 0, kPcRollbackOutOfRing = -1, kPcRollbackInactive = -2 };
+
 /**
  * Asks for a rollback to the frame that simulated AI tick @p aiTick, done at the next frame's entry (the earliest
  * of several requests wins); the frames from there to the present are re-simulated.
+ * @return kPcRollbackQueued; kPcRollbackOutOfRing when the ring no longer holds a point that old (more than
+ *         PcRollbackRingTicks() ticks back: nothing is done, the session must resynchronise); kPcRollbackInactive
+ *         when no online race ring runs (PcRollbackOnline not called, or outside a race)
  */
-void PcRollbackRequest(int aiTick);
+int PcRollbackRequest(int aiTick);
+
+/**
+ * A fast-forward (a reconnect's catch-up) to AI tick @p untilAiTick: frames whose tick is more than the ring's reach
+ * (PcRollbackRingTicks at full ring) before it take no point, so they cost only their own update; they cannot be a
+ * rollback's target. The points resume on their own before the target; 0 cancels. Round N0A4.
+ */
+void PcRollbackCatchUp(int untilAiTick);
+
+/**
+ * The AI ticks between the newest frame and the oldest point a rollback can still reach (the ring holds the
+ * session's depth + 10 points, less a margin of 2; paused frames take points without ticks). 0 when no ring runs.
+ */
+int PcRollbackRingTicks(void);
 
 /** Online statistics: rollbacks done, frames re-simulated, requests too deep for the ring. */
 void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep);

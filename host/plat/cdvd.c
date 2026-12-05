@@ -13,6 +13,7 @@
 #ifdef _WIN32
 #define _POSIX_THREAD_SAFE_FUNCTIONS 200112L   // mingw time.h: gmtime_r / localtime_r
 #endif
+#include "arena.h"
 #include "eekernel.h"
 #include "hostlog.h"
 
@@ -226,6 +227,7 @@ int sceCdRead(unsigned int lsn, unsigned int sectors, void* buf, void* mode)
     size_t want = (size_t)sectors * SECTOR;
     long got;
     (void)mode;
+    PlatSetWillWrite(buf, (unsigned int)want);    // online rollback's read-only static pages (host/plat/rollset.c)
     got = ReadAt(buf, want, (unsigned long long)lsn * SECTOR);
     TraceRead(lsn, sectors, buf, __builtin_return_address(0));
     gError = got == (long)want ? 0 : 0x32;   // SCECdErREAD

@@ -310,6 +310,56 @@ int cPCGraphicsMan::ZSampleHook(void* ctx, cHalo* halo, float* visibility)
     return ((cPCGraphicsMan*)ctx)->zSample(halo, visibility);
 }
 
+namespace {
+/**
+ * Online rollback (round N0A4): the depth answers each drawn frame's halos read, by (frame, halo), so a re-simulated
+ * frame's dropped render (sDiscard) reads what its first run read. The back end's newest answer belongs to a later
+ * frame by then, and the lens flares integrate their answers over frames (the D3D11 pictures differed after rollbacks).
+ */
+struct sZAnswer {
+    int mFrame;
+    const void* mKey;
+    int mOk, mVisible, mTotal;
+};
+enum { kZAnswers = 32768 };                 // a power of two: some hundred halos a frame over the ring's frames
+sZAnswer* sZAnswers;
+
+sZAnswer& ZAnswerSlot(int frame, const void* key)
+{
+    unsigned int h = ((unsigned int)frame * 2654435761u) ^ ((unsigned int)(unsigned long)key * 40503u);
+    for (unsigned int k = 0;; k++) {    // linear probing over a few slots, else the home slot is overwritten
+        sZAnswer& a = sZAnswers[(h + k) & (kZAnswers - 1)];
+        if (k == 8 || (a.mFrame == frame && a.mKey == key) || !a.mKey)
+            return k == 8 ? sZAnswers[h & (kZAnswers - 1)] : a;
+    }
+}
+} // namespace
+
+/**
+ * The back end's depth answer for halo @p key (ZSampleResult), recorded by frame in a drawn frame and replayed in a
+ * dropped one (online rollback: the record of its first run; the back end's when there is none).
+ */
+int cPCGraphicsMan::zAnswer(const void* key, int* visible, int* total)
+{
+    if (!sZAnswers)
+        sZAnswers = new sZAnswer[kZAnswers]();     // (the host heap: outside the rollback set)
+    sZAnswer& a = ZAnswerSlot(mFrameCount, key);
+    if (sDiscard && a.mFrame == mFrameCount && a.mKey == key) {
+        *visible = a.mVisible;
+        *total = a.mTotal;
+        return a.mOk;
+    }
+    int ok = mBackend->ZSampleResult(key, visible, total);
+    if (!sDiscard) {
+        a.mFrame = mFrameCount;
+        a.mKey = key;
+        a.mOk = ok;
+        a.mVisible = ok ? *visible : 0;
+        a.mTotal = ok ? *total : 0;
+    }
+    return ok;
+}
+
 /**
  * cPS2LensFxMan::sampleZBuffer on the PC: queues this frame's read of the halo's sample rectangle (mZSRect cut to
  * mZRect, against mZDist) and answers from the newest read of the same halo that has come back (a frame or more
@@ -333,7 +383,7 @@ int cPCGraphicsMan::zSample(cHalo* halo, float* visibility)
     if (s.mRect[2] > 0 && s.mRect[3] > 0)
         GfxDrawListAddZSample(&mList, s);
     int visible = 0, total = 0;
-    if (!mBackend->ZSampleResult(s.mKey, &visible, &total))
+    if (!zAnswer(s.mKey, &visible, &total))
         return 0;
     float area = halo->mZRect.W * halo->mZRect.H;
     float fraction;

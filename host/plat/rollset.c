@@ -17,6 +17,9 @@
 //   it while main waits for its next tick.
 // - Write tracking over several ranges, with a separate reset (Linux soft-dirty; the arena's EE mirrors are read too,
 //   since a write through `address | 0x30000000` dirties the mirror's page, not the base's).
+// - The set's static part (round N0A4, PlatSetProtectBegin): the arena's pages stay read-only (every view) from a
+//   race's first point until their first write, which keeps the page's contents and makes it writable for the rest
+//   of the race (one fault a page, not one a tick). Points copy and restores put back only the written pages.
 #define _GNU_SOURCE
 
 #include "arena.h"
@@ -28,8 +31,12 @@
 
 #include <stdlib.h>
 #include <string.h>
-#ifndef _WIN32
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <fcntl.h>
+#include <signal.h>
+#include <sys/mman.h>
 #include <sys/types.h>
 #include <unistd.h>
 #endif
@@ -316,6 +323,8 @@ static int gCopyState;                      // 0 idle, 1 requested, 2 copying
 static char* gCopyDst;
 static unsigned int gCopyRange[kCopyRanges][2];
 static int gCopyN;
+static const unsigned int* gCopyDyn;        // round N0A4: range 0's written pages (null: copy it whole)
+static unsigned int* gCopyHas;              // and the bitmap of the pages copied
 static unsigned long long gCopyNs;          // the last copy's duration (0: taken by PlatSetCopyWait)
 
 /** The worker: copies each request's ranges, then reports and sleeps. */
@@ -331,7 +340,10 @@ static void* CopyMain(void* arg)
         unsigned long long t0 = HostMonotonicNs();
         char* dst = gCopyDst;
         for (int i = 0; i < gCopyN; i++) {
-            memcpy(dst, (const void*)(unsigned long)gCopyRange[i][0], gCopyRange[i][1] - gCopyRange[i][0]);
+            if (i == 0 && gCopyDyn)
+                PlatSetCopyDynamic(dst, gCopyRange[0][0], gCopyRange[0][1], gCopyDyn, gCopyHas);
+            else
+                memcpy(dst, (const void*)(unsigned long)gCopyRange[i][0], gCopyRange[i][1] - gCopyRange[i][0]);
             dst += gCopyRange[i][1] - gCopyRange[i][0];
         }
         unsigned long long dt = HostMonotonicNs() - t0;
@@ -343,7 +355,7 @@ static void* CopyMain(void* arg)
     return 0;
 }
 
-void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n)
+void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n, const unsigned int* dyn, unsigned int* has)
 {
     if (n > kCopyRanges)
         HostFatal("rollset", "PlatSetCopyStart: %d ranges (at most %d)", n, kCopyRanges);
@@ -358,6 +370,8 @@ void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n)
     while (gCopyState != 0)
         pthread_cond_wait(&gCopyCv, &gCopyMu);
     gCopyDst = dst;
+    gCopyDyn = dyn;
+    gCopyHas = has;
     memcpy(gCopyRange, ranges, (unsigned int)n * sizeof gCopyRange[0]);
     gCopyN = n;
     gCopyState = 1;
@@ -375,4 +389,191 @@ unsigned long long PlatSetCopyWait(void)
     gCopyNs = 0;
     pthread_mutex_unlock(&gCopyMu);
     return ns;
+}
+
+// ---- round N0A4: the set's static part (PlatSetProtectBegin) -------------------------------------------------------
+
+static volatile unsigned int gProtLo, gProtHi;  // the protected range [lo, hi) of the arena (hi 0: off)
+static unsigned int* gProtDyn;              // per page, 1: written since PlatSetProtectBegin (writable again)
+static char* gProtImage;                    // per page: its contents before its first write
+static unsigned int* gProtLog;              // the pages written, in the order of their first writes
+static volatile unsigned int gProtCount;    // their number
+static volatile int gProtLock;
+static int gProtHandler;                    // 1 once the fault handler is installed
+
+/** Makes [@p a, @p a + @p bytes) of the arena read-only or writable again, on every view. @return 0 on success */
+static int ProtectPages(unsigned int a, unsigned int bytes, int writable)
+{
+#ifdef _WIN32
+    DWORD old;                              // (the mirrors are emulated by hwmap.c on the real page: nothing to do)
+    return VirtualProtect((void*)(unsigned long)a, bytes, writable ? PAGE_READWRITE : PAGE_READONLY, &old) ? 0 : -1;
+#else
+    static const unsigned int kViews[3] = {0, 0x20000000u, 0x30000000u};   // the base view and the EE's mirrors
+    int prot = PROT_READ | (writable ? PROT_WRITE : 0), m;
+    for (m = 0; m < 3; m++)
+        if (mprotect((void*)(unsigned long)(a + kViews[m]), bytes, prot))
+            return -1;
+    return 0;
+#endif
+}
+
+/**
+ * The first write to the protected page at @p a (any thread, from the fault handler or PlatSetWillWrite; Linux: with
+ * the other signals blocked): keeps its contents, makes it writable and lists it. @return 1 when the write may go on
+ */
+static int Convert(unsigned int a)
+{
+    unsigned int p = (a - gProtLo) / PAGE, bit = 1u << (p % 32);
+    int ok = 1;
+    while (__atomic_exchange_n(&gProtLock, 1, __ATOMIC_ACQUIRE))
+        ;
+    if (!(__atomic_load_n(&gProtDyn[p / 32], __ATOMIC_RELAXED) & bit)) {
+        memcpy(gProtImage + (unsigned long)p * PAGE, (const void*)(unsigned long)a, PAGE);
+        ok = ProtectPages(a, PAGE, 1) == 0;
+        if (ok) {                           // (the bit before the count: PlatSetConversions' readers rely on it)
+            __atomic_or_fetch(&gProtDyn[p / 32], bit, __ATOMIC_RELEASE);
+            gProtLog[gProtCount] = p;
+            __atomic_store_n(&gProtCount, gProtCount + 1, __ATOMIC_RELEASE);
+        }
+    }
+    __atomic_store_n(&gProtLock, 0, __ATOMIC_RELEASE);
+    return ok;
+}
+
+/** The arena's base-view page of a faulting address @p a (a mirror's too), or 0 when outside the protected range. */
+static unsigned int ProtPage(unsigned int a)
+{
+    unsigned int base = a >= 0x30000000u && a < 0x40000000u ? a - 0x30000000u
+                        : a >= 0x20000000u && a < 0x30000000u ? a - 0x20000000u : a;
+    base &= ~(PAGE - 1);
+    return gProtHi && base >= gProtLo && base < gProtHi ? base : 0;
+}
+
+#ifdef _WIN32
+
+/** The vectored handler (first in the chain): a write to a protected page converts it and runs again. */
+static LONG CALLBACK OnProtFault(EXCEPTION_POINTERS* ep)
+{
+    const EXCEPTION_RECORD* er = ep->ExceptionRecord;
+    unsigned int a;
+    if (er->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || er->NumberParameters < 2 || er->ExceptionInformation[0] != 1)
+        return EXCEPTION_CONTINUE_SEARCH;
+    a = ProtPage((unsigned int)er->ExceptionInformation[1]);
+    return a && Convert(a) ? EXCEPTION_CONTINUE_EXECUTION : EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void InstallProtHandler(void)
+{
+    if (!AddVectoredExceptionHandler(1, OnProtFault))
+        HostFatal("rollset", "AddVectoredExceptionHandler failed");
+}
+
+#else
+
+static struct sigaction gProtOld;
+
+/** SIGSEGV: a write to a protected page converts it and runs again; anything else goes to the previous handler. */
+static void OnProtSegv(int sig, siginfo_t* si, void* uc)
+{
+    unsigned int a = ProtPage((unsigned int)(unsigned long)si->si_addr);
+    if (a && si->si_code == SEGV_ACCERR && Convert(a))
+        return;
+    if ((gProtOld.sa_flags & SA_SIGINFO) && gProtOld.sa_sigaction) {
+        gProtOld.sa_sigaction(sig, si, uc);
+        return;
+    }
+    if (gProtOld.sa_handler != SIG_DFL && gProtOld.sa_handler != SIG_IGN) {
+        gProtOld.sa_handler(sig);
+        return;
+    }
+    signal(sig, SIG_DFL);                   // the default action: the fault re-executes and the process dies
+}
+
+static void InstallProtHandler(void)
+{
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_flags = SA_SIGINFO | SA_NODEFER;
+    sa.sa_sigaction = OnProtSegv;
+    sigfillset(&sa.sa_mask);                // no other handler on this thread while the page lock is held
+    sigdelset(&sa.sa_mask, SIGSEGV);
+    if (sigaction(SIGSEGV, &sa, &gProtOld))
+        HostFatal("rollset", "sigaction(SIGSEGV) failed");
+}
+
+#endif /* _WIN32 */
+
+int PlatSetProtectBegin(unsigned int lo, unsigned int hi, unsigned int* dyn, char* image, unsigned int* log)
+{
+    if ((lo | hi) & (PAGE - 1) || hi <= lo || gProtHi)
+        return -1;
+    if (!gProtHandler) {
+        InstallProtHandler();
+        gProtHandler = 1;
+    }
+    memset(dyn, 0, ((hi - lo) / PAGE + 31) / 32 * 4);
+    gProtDyn = dyn;
+    gProtImage = image;
+    gProtLog = log;
+    gProtCount = 0;
+    gProtLo = lo;
+    __atomic_store_n(&gProtHi, hi, __ATOMIC_RELEASE);
+    if (ProtectPages(lo, hi - lo, 0) == 0)
+        return 0;
+    ProtectPages(lo, hi - lo, 1);
+    gProtHi = 0;
+    return -1;
+}
+
+void PlatSetProtectEnd(void)
+{
+    unsigned int lo = gProtLo, hi = gProtHi;
+    if (!hi)
+        return;
+    if (ProtectPages(lo, hi - lo, 1))
+        HostFatal("rollset", "cannot make the arena %#x..%#x writable again", lo, hi);
+    __atomic_store_n(&gProtHi, 0, __ATOMIC_RELEASE);
+}
+
+unsigned int PlatSetConversions(void)
+{
+    return __atomic_load_n(&gProtCount, __ATOMIC_ACQUIRE);
+}
+
+void PlatSetWillWrite(const void* p, unsigned int bytes)
+{
+    unsigned int a = (unsigned int)(unsigned long)p, end = a + bytes;
+    if (!__atomic_load_n(&gProtHi, __ATOMIC_ACQUIRE) || !bytes)
+        return;
+#ifndef _WIN32
+    sigset_t all, old;
+    sigfillset(&all);
+    pthread_sigmask(SIG_BLOCK, &all, &old);
+#endif
+    for (a &= ~(PAGE - 1); a < end; a += PAGE)
+        if (ProtPage(a))
+            Convert(ProtPage(a));
+#ifndef _WIN32
+    pthread_sigmask(SIG_SETMASK, &old, 0);
+#endif
+}
+
+unsigned int PlatSetCopyDynamic(char* dst, unsigned int lo, unsigned int hi, const unsigned int* dyn,
+                                unsigned int* has)
+{
+    unsigned int np = (hi - lo) / PAGE, n = 0, w;
+    for (w = 0; w < (np + 31) / 32; w++) {
+        unsigned int bits = __atomic_load_n(&dyn[w], __ATOMIC_ACQUIRE), rest = bits;
+        has[w] = bits;
+        while (rest) {
+            unsigned int b = (unsigned int)__builtin_ctz(rest), e = b;
+            while (e < 32 && (rest >> e) & 1)
+                e++;
+            memcpy(dst + (unsigned long)(w * 32 + b) * PAGE, (const void*)(unsigned long)(lo + (w * 32 + b) * PAGE),
+                   (unsigned long)(e - b) * PAGE);
+            n += e - b;
+            rest = e < 32 ? rest & ~((1u << e) - 1) : 0;
+        }
+    }
+    return n;
 }

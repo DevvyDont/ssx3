@@ -147,7 +147,7 @@ void cPCGraphicsMan::SetShadowCharMatrices(const t4Matrix& sproj, const t4Vector
 void cPCGraphicsMan::DrawCharShadowModel(const tMdfModelHeader* header, const char* data, const tARGB& shadowCol)
 {
     cNullGraphicsMan::DrawCharShadowModel(header, data, shadowCol);
-    if (!header || !data || !GfxFxEnabled(kGfxFxShadow) || !GfxCharsEnabled())
+    if (!header || !data || !GfxFxEnabled(kGfxFxShadow) || !GfxCharsEnabled() || GfxLean())
         return;
     sShadowBatch* b = shadowBatch();
     const sTarget* t = target(mLockedTexture);

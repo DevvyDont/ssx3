@@ -140,13 +140,41 @@ int PlatWrittenPagesReset(void);
 /**
  * Round N0A3: starts copying the @p n ranges [ranges[i][0], ranges[i][1]) of game memory into @p dst, packed in order,
  * on a worker thread (started at the first call): online rollback's point copy, off the main thread's critical path
- * (pc/net/rollback.cpp). A copy still running is waited for first.
+ * (pc/net/rollback.cpp). A copy still running is waited for first. Round N0A4: with @p dyn, range 0 (the arena) is
+ * copied as PlatSetCopyDynamic does (its written pages only, listed in @p has).
  */
-void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n);
+void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n, const unsigned int* dyn, unsigned int* has);
 
 /** Waits until the worker's copy (if any) is done. @return its duration on the worker in ns (0: none since the last
  * call) */
 unsigned long long PlatSetCopyWait(void);
+
+/**
+ * Round N0A4, the set's static part: makes the arena range [@p lo, @p hi) (page-aligned) read-only on every view until
+ * each page's first write. That write (any thread) faults once: the page's contents go to @p image (at its offset
+ * from @p lo), it turns writable, its bit is set in @p dyn (one bit a page, cleared here) and its index is appended to
+ * @p log (room for every page). @return 0, or -1 (nothing protected)
+ */
+int PlatSetProtectBegin(unsigned int lo, unsigned int hi, unsigned int* dyn, char* image, unsigned int* log);
+
+/** Ends PlatSetProtectBegin: the whole range writable again. */
+void PlatSetProtectEnd(void);
+
+/** The pages written so far since PlatSetProtectBegin (their log's length; a page's bit is set before it counts). */
+unsigned int PlatSetConversions(void);
+
+/**
+ * The host is about to write [@p p, @p p + @p bytes) from the kernel (a disc read into game memory): pages of it still
+ * protected are converted first, as a fault would (a system call meeting a read-only page fails instead of faulting).
+ */
+void PlatSetWillWrite(const void* p, unsigned int bytes);
+
+/**
+ * Copies the pages of [@p lo, @p hi) whose bit is set in @p dyn to @p dst + (page - lo) and sets exactly those bits
+ * in @p has. @return the pages copied
+ */
+unsigned int PlatSetCopyDynamic(char* dst, unsigned int lo, unsigned int hi, const unsigned int* dyn,
+                                unsigned int* has);
 
 #ifdef __cplusplus
 }
