@@ -92,12 +92,15 @@ void PlatPresPoolRange(unsigned int* lo, unsigned int* hi)
  * True for the sound system's stream and FIFO buffers and the async file buffers: EA's snd library builds its stream
  * channels and their file requests inside them (SNDSTRM_create, STREAM_create), and the sound thread and the file
  * layer's threads fill them, so they belong with the sound and file state a rollback keeps live, not with the game
- * heap it restores (a restore under a running read crashed SNDSTRMI_parsedata in real time).
+ * heap it restores (a restore under a running read crashed SNDSTRMI_parsedata in real time). "ASYNCFILE" is the
+ * async file layer's request pool (ASYNCFILE_init): its free queue's head and tail are kept live (the file layer's
+ * kept range), so its nodes must be too, or a restore loses requests (none left at the second race's load).
  */
 static int IsSoundIo(const char* name)
 {
     static const char* const kTags[] = {"Stream", "StreamBuffer", "StreamArray", "PathfinderStream",
-                                        "PathfinderOverlay", "CircFIFOBuff", "AsyncSysBuffer", "ASYNCFILEBUF"};
+                                        "PathfinderOverlay", "CircFIFOBuff", "AsyncSysBuffer", "ASYNCFILEBUF",
+                                        "ASYNCFILE"};
     unsigned int i;
     for (i = 0; i < sizeof kTags / sizeof kTags[0]; i++)
         if (!strcmp(name, kTags[i]))

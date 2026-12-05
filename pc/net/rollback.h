@@ -24,6 +24,12 @@ int PcRollbackTickEnd(struct cGame* game);
 
 /** True while the rollback re-simulates frames (the sound layer and the page work check it). */
 int PcRollbackResimulating(void);
+/**
+ * The online layer's confirmed tick (round N0F): a finish asked for at or before it may start the results (the results
+ * gate, notes/online/COVERAGE.md); until the first call the sync test's window stands in.
+ * @param aiTick the newest AI tick whose inputs are all final
+ */
+void PcRollbackConfirm(int aiTick);
 
 #ifdef __cplusplus
 }

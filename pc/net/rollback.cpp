@@ -39,6 +39,17 @@
 // the countdown), SSX3_ROLLBACK_LOG=N (the cost summary every N frames, default 600; 0 none), SSX3_SYNCTEST_PAUSE=N
 // (every Nth first-run frame pauses as a stream stall would: the sync test of paused frames), SSX3_SYNCTEST_BX=scramble
 // (re-simulated frames start from a scrambled BXrandom: the hash must still match, the simulation never reading it).
+//
+// The results gate (round N0F, notes/online/COVERAGE.md): the finish's game-flow change (cRaceHandler::OnUpdate's
+// cGame::setState(kGFSM_Finishline), applied by the next frame's cGame::updateState) is held back while the tick that
+// asked for it is not confirmed, so a predicted finish never starts the results; once confirmed, the frame that
+// applies it is the first frame after that tick in every run (a rollback's re-simulation applies it there). On with
+// rollback; SSX3_ROLLBACK_GATE=0 turns it off, SSX3_ROLLBACK_GATE_LAG=N makes the confirmed tick the newest one - N
+// (default: K with the sync test, else 0; the online layer sets it with PcRollbackConfirm). SSX3_SYNCTEST_WRONG=N
+// (the sync test's misprediction stand-in): every Nth rollback re-simulates with a wrong input (each pad held at its
+// value from the frame before the window, as a prediction would), the next frame runs on from that state (a predicted
+// frame), and the rollback after it goes back to the same point with the recorded input; its re-simulated ticks
+// must match their first runs again, and the predicted frame's record takes the corrected hash.
 #include <stdio.h>
 #include <string.h>
 
@@ -53,6 +64,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "render/garbageman.h"
+#include "replay/replay.h"
 #include "render/ps2graphicsman.h"
 #include "world/world.h"
 #include "world/worldcache.h"
@@ -129,6 +141,8 @@ struct sFrameRec {
     int paused;                     // cGame::IsStreamPaused after it (a stream pause), set at the next frame's entry
     unsigned long long hash;        // the state hash at its tick_end
     unsigned int groups[kStateHashGroups];
+    int finishTick;                 // the results gate: the AI tick that asked for kGFSM_Finishline (-1 none), at entry
+    int state;                      // cGame::mCurrentStateID at entry (the transitions' log)
 };
 
 /** A point's journal entry: the pages written during frame j, with their contents at point j. */
@@ -189,6 +203,19 @@ struct sRollback {
     char* diffRef;                  // the set at the newest point, before the restore
     unsigned short* diffCount;      // per word of the set: the rollbacks after which it differed
     unsigned int diffRollbacks;
+    int gate;                       // the results gate on (SSX3_ROLLBACK_GATE, default 1)
+    int gateLag;                    // SSX3_ROLLBACK_GATE_LAG: the confirmed tick is the newest - this (-1: K)
+    int confirmed;                  // the newest confirmed AI tick (PcRollbackConfirm, or the lag's stand-in)
+    int confirmedSet;               // PcRollbackConfirm was called: the lag's stand-in is off
+    int finishTick;                 // the AI tick that asked for kGFSM_Finishline (-1 none); frame records keep it
+    int held;                       // the state the gate holds back during the current update (0 none)
+    int lastState;                  // cGame::mCurrentStateID at the last update's end (the transitions' log)
+    unsigned int holds, releases, releasesResim, transitions;
+    int wrong;                      // SSX3_SYNCTEST_WRONG=N: every Nth rollback re-simulates with a wrong input
+    int inWrong;                    // the current re-simulation is the wrong one
+    int wrongPending;               // the next rollback is the correction (back to wrongG)
+    unsigned int wrongG, wrongF;    // the wrong rollback's first frame, and the frame that ran on from its state
+    unsigned int wrongCount, wrongRollbacks, wrongTicks, wrongDiffer, wrongFixed, wrongSkipped;
 };
 
 sRollback s = {-1};
@@ -266,6 +293,11 @@ void Init()
     s.testPause = (e = getenv("SSX3_SYNCTEST_PAUSE")) ? atoi(e) : 0;
     s.bxScramble = (e = getenv("SSX3_SYNCTEST_BX")) && !strcmp(e, "scramble");
     s.diffDir = (e = getenv("SSX3_SYNCTEST_DIFF")) && *e ? e : 0;
+    s.gate = (e = getenv("SSX3_ROLLBACK_GATE")) && *e ? atoi(e) : 1;
+    s.gateLag = (e = getenv("SSX3_ROLLBACK_GATE_LAG")) && *e ? atoi(e) : -1;
+    s.wrong = (e = getenv("SSX3_SYNCTEST_WRONG")) ? atoi(e) : 0;
+    s.finishTick = -1;
+    s.lastState = -1;
 
     s.on = 1;
     atexit(AtExit);
@@ -629,12 +661,22 @@ void Activate(cGame* game, unsigned int f)
             game->AI->CurrentAIState);
 }
 
-/** True for a frame the rollback takes part in: a race with riders, its AI state from s.from on. */
+/**
+ * True for a frame the rollback takes part in: a race with riders, its AI state from s.from on, and the replay
+ * recording or starting the race (tReplayState kGameRecording, kPreRace .. kStartRace1): the post-race replay (the
+ * playback states, kReplayEnd .. kReplayInit) plays the recorded race again with the same cAI from AI tick 1; it is
+ * presentation, and its AI ticks run backwards against the ring's. The game flow must be in the race: the gate, riding
+ * or the finish line (kGFSM_Gate .. kGFSM_Finishline); PostEvent's results and replay, End and the next heat's
+ * reload are not (a restore there would put back a race the game is tearing down).
+ */
 bool Eligible(cGame* game)
 {
     const cAI* ai = game ? game->AI : 0;
+    int replay = game && game->Replay ? game->Replay->State : kGameRecording;
     return ai && ai->NumberOfRidersAllocated > 0 && ai->Riders[0] && ai->CurrentAIState >= s.from
-           && SSXApp && SSXApp->InputPads[0] && SSXApp->InputPads[1] && game->World;
+           && SSXApp && SSXApp->InputPads[0] && SSXApp->InputPads[1] && game->World
+           && (replay == kGameRecording || (replay >= kPreRace && replay <= kStartRace1))
+           && game->mCurrentStateID >= kGFSM_Gate && game->mCurrentStateID <= kGFSM_Finishline;
 }
 
 void Record(cGame* game, unsigned int f)
@@ -655,6 +697,8 @@ void Record(cGame* game, unsigned int f)
         memcpy(r.pads[i], SSXApp->InputPads[i], kPadBytes);
     r.sims = 0;
     r.hash = 0;
+    r.finishTick = s.finishTick;
+    r.state = game->mCurrentStateID;
 }
 
 /** Logs a sync test failure: the frame, its ticks and what differs. */
@@ -693,6 +737,10 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     float liveFrac = app->FracTick;
     RestorePoint(g, f);
     Keep(s.keepA, s.nkeepA, 0, 0);
+    s.finishTick = Rec(g).finishTick;
+    unsigned char wrongPads[2][kPadBytes];
+    if (s.inWrong)                          // the prediction: each pad held at its value before the window
+        memcpy(wrongPads, Rec(g != s.base ? g - 1 : g).pads, sizeof wrongPads);
     unsigned long long t1 = Now();
     s.inResim = 1;
     for (unsigned int j = g; j < f; j++) {
@@ -706,11 +754,14 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         if (s.bxScramble)                                   // the test that the simulation never reads BXrand
             for (int i = 0; i < 6; i++)
                 BXrandom[i] ^= 0x9E3779B9u * (j + 1 + i);
+        if (s.inWrong)
+            for (int i = 0; i < 2; i++)
+                memcpy(SSXApp->InputPads[i], wrongPads[i], kPadBytes);
         PcSndSeamResimBegin(j);
         game->update();
         PcSndSeamResimEnd();
         liveTimer += app->TimerTick - r.timerTick;          // vblanks delivered during the update
-        if (s.resimSims != r.sims)
+        if (s.resimSims != r.sims && !s.inWrong)
             Fail(g, "the frame simulated %d ticks; its first run %d", s.resimSims, r.sims);
         if (memcmp(r.bx, BXrandom, sizeof r.bx))
             s.bxDraws++;                                    // frames whose update drew BXrand (presentation)
@@ -720,6 +771,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
             memcpy(SSXApp->InputPads[i], next.pads[i], kPadBytes);
         app->Tick = next.appTick;
         ClosePoint(j + 1);
+        Rec(j + 1).finishTick = s.finishTick;   // the point's state as re-simulated
         s.cost.resimFrames++;
         s.cost.resimTicks += r.sims;
     }
@@ -732,7 +784,7 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     PlatAudioHold(0);
     if (s.diffDir)
         DiffCount(s.diffRef);
-    if (game->AI->AITick != Rec(f).aiTick) {
+    if (game->AI->AITick != Rec(f).aiTick && !s.inWrong) {
         s.resimFrame = f;
         Fail(g, "the re-simulation ended on AI tick %d, not %d", game->AI->AITick, Rec(f).aiTick);
     }
@@ -759,7 +811,73 @@ void SyncTest(cGame* game, unsigned int f)
             return;
         need -= r.sims;
     }
+    if (s.wrong > 0 && s.wrongPending) {    // the correction: back to the wrong rollback's point, the recorded input
+        if (Rec(s.wrongG).valid && Rec(s.wrongG).ai == s.ai && f - s.wrongG < s.ring - 2 && s.wrongG >= s.base)
+            g = s.wrongG;
+        else
+            s.wrongSkipped++;
+        if (Rollback(game, g, f)) {
+            s.wrongPending = 0;
+            s.wrongF = 0;
+        }
+        return;
+    }
+    if (s.wrong > 0 && ++s.wrongCount % (unsigned int)s.wrong == 0) {
+        s.inWrong = 1;
+        if (Rollback(game, g, f)) {
+            s.wrongRollbacks++;
+            s.wrongPending = 1;
+            s.wrongG = g;
+            s.wrongF = f;
+        }
+        s.inWrong = 0;
+        return;
+    }
     Rollback(game, g, f);
+}
+
+/**
+ * The results gate at a frame's entry (first run or re-simulation): holds a pending kGFSM_Finishline back for this
+ * update while the tick that asked for it is newer than the confirmed tick. PcHook_update_end puts it back.
+ */
+void GateBegin(cGame* game)
+{
+    s.held = 0;
+    if (!s.gate || !s.active || game->mPendingStateID != kGFSM_Finishline)
+        return;
+    if (s.finishTick < 0)
+        s.finishTick = game->AI->AITick;    // (asked for before the ring started: the newest tick stands in)
+    if (s.finishTick <= s.confirmed) {
+        if (s.inResim)
+            s.releasesResim++;
+        else
+            s.releases++;
+        return;
+    }
+    s.held = game->mPendingStateID;
+    game->mPendingStateID = 0;
+    s.holds += !s.inResim;
+}
+
+/** The results gate at a frame's end: the held state is pending again; the transitions' log. */
+void GateEnd(cGame* game)
+{
+    if (s.held && game->mPendingStateID == 0)
+        game->mPendingStateID = s.held;
+    s.held = 0;
+    if (!s.active)
+        return;
+    int st = game->mCurrentStateID;
+    // a first-run frame: a change from the previous frame; a re-simulated one: a change its first run did not make
+    int was = s.inResim ? Rec(s.resimFrame).state : s.lastState;
+    int firstRun = s.inResim ? Rec(s.resimFrame + 1).state : st;
+    if (st != was && (!s.inResim || st != firstRun) && s.transitions++ < 64)
+        HostLog("rollback", "game state %d -> %d in frame %u%s (AI tick %d, race tick %d, AI state %d; finish asked "
+                "at AI tick %d, confirmed %d)", was, st, s.inResim ? s.resimFrame : s.cur,
+                !s.inResim ? "" : s.inWrong ? " (a wrong re-simulation)" : " (re-simulated; not in its first run)",
+                game->AI->AITick, game->AI->EventTimerTick, game->AI->CurrentAIState, s.finishTick, s.confirmed);
+    if (!s.inResim)
+        s.lastState = st;
 }
 
 void AddCost(sCost& a, const sCost& b)
@@ -812,6 +930,10 @@ void Summary(const char* when)
     HostLog("rollback", "sync test %s: %u failures over %u rollbacks; %u deferred (the sound thread busy); %u "
             "paused first-run frames; sound driver ticks held %u", s.failures ? "FAILED" : "passed", s.failures,
             c.rollbacks, s.deferred, s.pausedFrames, PlatAudioHeldTicks());
+    HostLog("rollback", "results gate: %u first-run frames held, released in %u first-run / %u re-simulated frames; "
+            "wrong predictions: %u rollbacks (%u ticks, %u with another hash, %u predicted frames corrected, %u "
+            "corrections not reachable)", s.holds, s.releases, s.releasesResim, s.wrongRollbacks, s.wrongTicks,
+            s.wrongDiffer, s.wrongFixed, s.wrongSkipped);
     char seam[300];
     PcSndSeamStats(seam, sizeof seam);
     HostLog("rollback", "%s", seam);
@@ -821,19 +943,25 @@ void Summary(const char* when)
 
 /**
  * The hook update_begin (cGame::update's entry; include/pc_hook.h): with rollback on, the frame's record, the point
- * (journal entry or copy) and, with the sync test, the rollback of SSX3_SYNCTEST ticks and their re-simulation. A
- * frame outside a race (or before s.from) ends the ring. Off, or a re-simulated frame: returns at once.
+ * (journal entry or copy), with the sync test the rollback of SSX3_SYNCTEST ticks and their re-simulation, then the
+ * results gate. A frame outside a race (or before s.from), or an AI tick that went back (a restart), ends the ring.
+ * Off: returns at once; a re-simulated frame: the results gate only.
  * @param game the game module about to update
  */
 extern "C" void PcHook_update_begin(struct cGame* game)
 {
     if (s.on < 0)
         Init();
-    if (!s.on || s.inResim)
+    if (!s.on)
         return;
-    if (!Eligible(game) || (s.active && game->AI != s.ai)) {
+    if (s.inResim) {
+        GateBegin(game);
+        return;
+    }
+    if (!Eligible(game) || (s.active && (game->AI != s.ai || game->AI->AITick < Rec(s.cur).aiTick))) {
         if (s.active)
             Deactivate();
+        s.finishTick = -1;
         if (!Eligible(game))
             return;
     }
@@ -853,8 +981,11 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     }
     Record(game, f);
     s.cur = f;
+    if (!s.confirmedSet)                    // the stand-in: the sync test's window (or the lag) is not confirmed
+        s.confirmed = game->AI->AITick - (s.gateLag >= 0 ? s.gateLag : s.depth);
     if (s.depth > 0)
         SyncTest(game, f);
+    GateBegin(game);
     PcSndSeamFrameBegin(f);                 // the first run of frame f: its sound calls are recorded
     unsigned long long dt = Now() - t0;
     s.cost.frames++;
@@ -868,13 +999,15 @@ extern "C" void PcHook_update_begin(struct cGame* game)
 }
 
 /**
- * The hook update_end (cGame::update's end): a first-run frame's sound calls are all recorded (pc/net/sndseam.cpp;
- * the render's calls that follow are not the frame's).
+ * The hook update_end (cGame::update's end): the results gate puts a held state back and logs the game-flow changes;
+ * a first-run frame's sound calls are all recorded (pc/net/sndseam.cpp; the render's calls that follow are not the
+ * frame's).
  * @param game the game module
  */
 extern "C" void PcHook_update_end(struct cGame* game)
 {
-    (void)game;
+    if (s.on > 0 && game && game->AI)
+        GateEnd(game);
     if (!s.inResim)
         PcSndSeamUpdateEnd();
 }
@@ -907,6 +1040,17 @@ extern "C" void PcHook_stream_pause(struct cGame* game, int* forced)
         *forced = 1;
 }
 
+/**
+ * The online layer's confirmed tick: every tick up to @p aiTick has its final inputs (the results gate releases a
+ * finish asked for at or before it). The first call turns the sync test's stand-in off.
+ * @param aiTick the newest confirmed AI tick
+ */
+extern "C" void PcRollbackConfirm(int aiTick)
+{
+    s.confirmed = aiTick;
+    s.confirmedSet = 1;
+}
+
 extern "C" int PcRollbackResimulating(void)
 {
     return s.inResim;
@@ -922,6 +1066,8 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
 {
     if (s.on <= 0 || !s.active || !game || !game->AI)
         return 0;
+    if (s.finishTick < 0 && game->mPendingStateID == kGFSM_Finishline)
+        s.finishTick = game->AI->AITick;    // cRaceHandler::OnUpdate asked for the results in this tick
     unsigned int g[kStateHashGroups];
     unsigned long long h = PcStateHash(game->AI, g);
     if (!s.inResim) {
@@ -931,8 +1077,19 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
         memcpy(r.groups, g, sizeof g);
         return 0;
     }
-    const sFrameRec& r = Rec(s.resimFrame);
+    sFrameRec& r = Rec(s.resimFrame);
     s.resimSims++;
+    if (s.inWrong) {                        // a wrong input: its ticks may differ (counted, not a failure)
+        s.wrongTicks++;
+        s.wrongDiffer += h != r.hash;
+        return 1;
+    }
+    if (s.resimFrame == s.wrongF && s.wrongF) { // the predicted frame ran on from the wrong state: now corrected
+        s.wrongFixed += h != r.hash;
+        r.hash = h;
+        memcpy(r.groups, g, sizeof g);
+        return 1;
+    }
     char diff[400];
     int n = 0;
     for (int i = 0; i < kStateHashGroups; i++)
