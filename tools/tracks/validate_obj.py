@@ -207,6 +207,49 @@ def check_collision(ir, errs):
     return extra
 
 
+def check_winding(ir, info):
+    """IR.md 11.3's winding rule on the closed collision meshes (every edge, by vertex position, in exactly two faces):
+    the outward normal is (c - a) x (b - a), so a mesh's signed volume, the sum of a . (c x b) / 6 over its faces, is
+    positive. A negative one is inside out (round T2C: Tricky's faces copied unwound; the rider passed into a rock and
+    stayed there). Open meshes have no inside and are only counted. A warning, not an error: a mesh may be meant so."""
+    prov = ir.provenance.get("collision") or []
+    closed, bad, opened = 0, [], 0
+    for ci, cm in enumerate(ir.collision.get("models", [])):
+        if cm.get("kind") != "mesh":
+            continue
+        for mi, me in enumerate(cm.get("meshes", [])):
+            pos = [tuple(ir.cvertices[me["first"] + i]) for i in range(me["count"])]
+            ids = {}
+            at = [ids.setdefault(p, len(ids)) for p in pos]
+            faces = [tuple(at[i] for i in f) for f in ir.cfaces[me["faces"]:me["faces"] + me["nfaces"]]]
+            faces = [f for f in faces if len(set(f)) == 3]
+            edges = {}
+            for a, b, c in faces:
+                for x, y in ((a, b), (b, c), (c, a)):
+                    key = (min(x, y), max(x, y))
+                    edges[key] = edges.get(key, 0) + 1
+            if not faces or any(n != 2 for n in edges.values()):
+                opened += 1
+                continue
+            closed += 1
+            p = [None] * len(ids)
+            for v, i in zip(pos, at):
+                p[i] = v
+            vol = 0.0
+            for a, b, c in faces:
+                (ax, ay, az), (bx, by, bz), (cx, cy, cz) = p[a], p[b], p[c]
+                vol += ax * (cy * bz - cz * by) + ay * (cz * bx - cx * bz) + az * (cx * by - cy * bx)
+            if vol < 0:
+                bad.append("model %d mesh %d (%s)" % (ci, mi, prov[ci]["id"] if ci < len(prov) else "?"))
+    if closed or opened:
+        info.append("collision winding: %d closed meshes, %d inside out; %d open meshes not checked" % (
+            closed, len(bad), opened))
+    for b in bad[:10]:
+        info.append("warning: collision mesh inside out (negative volume: faces wound against IR.md 11.3): " + b)
+    if len(bad) > 10:
+        info.append("warning: ... and %d more inside-out collision meshes" % (len(bad) - 10))
+
+
 def check_instances(ir, errs, info, counts):
     nrec = len(ir.collision.get("records", []))
     ncol = len(ir.colors) // 4
@@ -251,7 +294,8 @@ def check_instances(ir, errs, info, counts):
             errs.append("%s: a sky instance has no collision" % e)
         masked += modes != I.MODES_ALL
     if masked:
-        info.append("mode-masked instances: %d (T5)" % masked)
+        info.append("mode-masked instances: %d (a world leaves out those outside its modes: compile.py --modes)"
+                    % masked)
 
 
 def seg_eval(c, u):
@@ -352,6 +396,8 @@ def check_objects(ir, errs, info):
         return
     counts = check_models(ir, errs)
     extra = check_collision(ir, errs)
+    if not errs:
+        check_winding(ir, info)
     if extra:
         info.append("collision records with leftover parts (past the model's count; not read): %d" % extra)
     if counts or not ir.models:

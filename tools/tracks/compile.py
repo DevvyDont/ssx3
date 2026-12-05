@@ -2,8 +2,8 @@
 """Track import T1: the native compiler. A Track IR (notes/tracks/IR.md) -> an SSX 3 world, <NAME>.BIG with
 data/worlds/<name>.sdb and .ssb in retail layout (notes/tracks/FORMAT.md, COMPILER.md).
 
-    python3 -I tools/tracks/compile.py IR_DIR --out MOUNT [--name ENGINE] [--course SECTION] [--sky SECTION]
-            [--report FILE.json] [--no-validate]
+    python3 -I tools/tracks/compile.py IR_DIR --out MOUNT [--name ENGINE] [--modes MODES] [--course SECTION]
+            [--sky SECTION] [--report FILE.json] [--no-validate]
 
 It writes MOUNT/DATA/WORLDS/<NAME>.BIG (two members, as tools/tracks/repack.py's worlds) and prints the budget report,
 the sha256 of the outputs, the sim id and the full id. The world has two sections and the shared table:
@@ -20,6 +20,11 @@ the sha256 of the outputs, the sim id and the full id. The world has two section
 Each section is one BSP node and one hull (its global page). RIDs are dense from 0 per section and type. Pages are
 cut into 0x8000-byte CBXS / CEND chunks of one literal-only RefPack stream each (repack.py's encoder). The same IR
 gives the same bytes on every machine: standard library, no clock, no host maths beyond + - * / sqrt.
+The world serves the event modes MODES (a comma list of freeride, race, freestyle; default the manifest's
+`event.modes`): an instance or a rail is left out unless its `modes` share a bit with them. SSX 3's own way to hide an
+object per event is a world script (HideInstanceFunc, include/object/hidenode.h), which a T2 world does not carry, so
+a track whose objects differ by mode compiles one world per mode under its own name (COMPILER.md 7.6: <ENGINE>_F
+free ride, <ENGINE>_R race, <ENGINE>_S freestyle, which pc/tracks/devtrack.cpp picks by the event's game mode).
 The output is game data when the IR came from a disc: it goes to a gitignored folder or scratch, never into git.
 """
 import argparse
@@ -37,7 +42,8 @@ import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 2    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1)
+COMPILER_VERSION = 3    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+                        # left out by mode)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -233,9 +239,10 @@ def encode_paths(starts, nat):
 
 # ---- layout -------------------------------------------------------------------------------------------------------
 
-def plan(ir, course_name, sky_name):
+def plan(ir, course_name, sky_name, modes=None):
     """The compiled world as data: {sections: [(name, kind, [blocks])], shared: {(type, id): data}, ...} where a
-    block is (type, rid index, data). No bytes of the sdb / ssb yet."""
+    block is (type, rid index, data). No bytes of the sdb / ssb yet. @p modes: the event modes the world serves (names;
+    default the manifest's `event.modes`)."""
     images = [i for i, t in enumerate(ir.textures) if t["role"] == "image"]
     lpages = [i for i, t in enumerate(ir.textures) if t["role"] == "lightmap"]
     img_id = {ti: k for k, ti in enumerate(images)}
@@ -260,7 +267,7 @@ def plan(ir, course_name, sky_name):
     course.append((T_PATH, 0, encode_paths(ir.starts, ir.native.get("markers"))))
     sky_objs = []
     if ir.has_objects() or ir.sky.get("geometry") == "dome":
-        course_objs, sky_objs = emit_objects(ir, course_mats, sky_mats, stats)
+        course_objs, sky_objs = emit_objects(ir, course_mats, sky_mats, stats, mode_mask(ir, modes))
         course += course_objs
     else:
         course.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
@@ -340,15 +347,29 @@ def dome_model(ir):
     return model, verts
 
 
-def emit_objects(ir, course_mats, sky_mats, stats):
+def mode_mask(ir, modes=None):
+    """The event modes a world serves as IR mode bits: @p modes (names), else the manifest's `event.modes`."""
+    want = 0
+    for md in modes if modes is not None else ir.manifest.get("event", {}).get("modes", []):
+        want |= MODE_BITS[md]
+    return want
+
+
+def emit_objects(ir, course_mats, sky_mats, stats, want):
     """T2 (IR 1.1, COMPILER.md 7): the course's models, instances, collide models, splines and world-script block
     (the collide tables and the spline data; no scripts), and the sky's models and instances (or its generated dome).
-    Returns (course blocks, sky blocks); the type-16 block's checksum is filled in by build()."""
+    Instances and rails whose modes share no bit with @p want are left out (COMPILER.md 7.6); every model and
+    collide model stays. Returns (course blocks, sky blocks); the type-16 block's checksum is filled in by build()."""
     nat = ir.native
     mat_rid = ({m: k << 8 for k, m in enumerate(course_mats)}, {m: k << 8 | 1 for k, m in enumerate(sky_mats)})
-    models, verts, instances = list(ir.models), ir.vertices, list(ir.instances)
+    models, verts = list(ir.models), ir.vertices
     nmodels = list(nat.get("models") or [None] * len(models))
-    ninst = list(nat.get("instances") or [None] * len(instances))
+    keep = [k for k, t in enumerate(ir.instances) if t[22] & want]
+    stats["mode_masked"] = sum(1 for t in ir.instances if t[22] != I.MODES_ALL)
+    stats["instances_out"] = len(ir.instances) - len(keep)
+    stats["instances_ir"] = keep
+    instances = [ir.instances[k] for k in keep]
+    ninst = [nat["instances"][k] for k in keep] if nat.get("instances") else [None] * len(keep)
     vert_src = {}
     if ir.sky.get("geometry") == "dome":
         dm, dv = dome_model(ir)
@@ -409,11 +430,7 @@ def emit_objects(ir, course_mats, sky_mats, stats):
                 handles.append(none_rec)
             else:
                 handles.append(t[19])
-    stats["mode_masked"] = sum(1 for t in instances if t[22] != I.MODES_ALL)
     # rails
-    want = 0
-    for md in ir.manifest.get("event", {}).get("modes", []):
-        want |= MODE_BITS[md]
     rail_nat = nat.get("rails") or [None] * len(ir.rails)
     sdata, base, k = [], 0, 0
     stats["rails_out"] = stats["rails_inactive"] = 0
@@ -472,8 +489,8 @@ def pools(blocks, kind):
     return len(used), largest
 
 
-def build(ir, course_name, sky_name):
-    lay = plan(ir, course_name, sky_name)
+def build(ir, course_name, sky_name, modes=None):
+    lay = plan(ir, course_name, sky_name, modes)
     sections = lay["sections"]
     # the world-script blocks carry the header's checksum (+0xC), computed over every other block
     checksum = world_checksum(sections)
@@ -615,6 +632,8 @@ def main():
     ap.add_argument("ir", help="the IR directory")
     ap.add_argument("--out", required=True, help="the mount folder (gitignored or scratch)")
     ap.add_argument("--name", help="the engine name (default: the manifest's)")
+    ap.add_argument("--modes", help="the event modes the world serves, a comma list of freeride, race, freestyle "
+                    "(default: the manifest's event.modes); other instances and rails are left out")
     ap.add_argument("--course", help="the course section's name (default by the event kind: ARA1 / ASS1 / ABA1 / BHP1)")
     ap.add_argument("--sky", help="the sky section's name (default ASKY)")
     ap.add_argument("--report", help="write the budget report and ids here (JSON)")
@@ -630,8 +649,11 @@ def main():
                     print("compile: invalid: %s" % e, file=sys.stderr)
                 return 1
         name = a.name or ir.manifest["engine"]
+        modes = a.modes.split(",") if a.modes else ir.manifest.get("event", {}).get("modes", [])
+        if not modes or any(m not in MODE_BITS for m in modes):
+            raise CompileError("--modes %s: a comma list of %s" % (a.modes, ", ".join(MODE_BITS)))
         course, sky = section_names(ir, a.course, a.sky)
-        sdb, ssb, lay, pages, checksum = build(ir, course, sky)
+        sdb, ssb, lay, pages, checksum = build(ir, course, sky, modes)
     except (I.IRError, CompileError, shape.ShapeError, OSError) as e:
         print("compile: %s" % e, file=sys.stderr)
         return 1
@@ -645,7 +667,11 @@ def main():
                 "full_id": full, "big_sha256": sha(big), "sdb_sha256": sha(sdb), "ssb_sha256": sha(ssb),
                 "checksum": "%08x" % checksum, "engine": name, "row": "%d/%d/-1" % (COURSE_BE[course],
                                                                                  44 + SKIES.index(sky)),
-                "derived_match": lay["stats"], "patches": len(ir.patches)})
+                "modes": sorted(set(modes), key=list(MODE_BITS).index), "patches": len(ir.patches)})
+    imap = lay["stats"].pop("instances_ir", None)
+    rep["derived_match"] = lay["stats"]
+    if imap is not None and len(imap) != len(ir.instances):
+        rep["instances_ir"] = imap      # compiled instance k (course and sky, in order) = IR instance imap[k]
     for s in rep["sections"]:
         print("compile: %-5s %-5s page %9d bytes, %4d chunks, %5d blocks; pool %s: %d of %d blocks, largest %d" % (
             s["name"], s["kind"], s["page_bytes"], s["chunks"], s["blocks"], s["pool"], s["pool_blocks"],
@@ -656,10 +682,11 @@ def main():
         st = lay["stats"]
         nb = {t: sum(1 for _, _, bl in lay["sections"] for b in bl if b[0] == t) for t in (T_MODEL, T_INST, T_SPLINE,
                                                                                           T_COLLIDE)}
-        print("compile: objects: %d models, %d instances (%d mode-masked: all modes until T5), %d collide models, "
-              "%d splines (%d rails left out by mode, %d inactive)" % (
-                  nb[T_MODEL], nb[T_INST], st.get("mode_masked", 0), nb[T_COLLIDE], nb[T_SPLINE],
-                  st.get("rails_out", 0), st.get("rails_inactive", 0)))
+        print("compile: objects (modes %s): %d models, %d instances (%d left out by mode of %d mode-masked), "
+              "%d collide models, %d splines (%d rails left out by mode, %d inactive)" % (
+                  ",".join(rep["modes"]), nb[T_MODEL], nb[T_INST], st.get("instances_out", 0),
+                  st.get("mode_masked", 0), nb[T_COLLIDE], nb[T_SPLINE], st.get("rails_out", 0),
+                  st.get("rails_inactive", 0)))
         if st.get("spheres"):
             print("compile: spheres as meshes: %d spheres in %d bodies" % (st["spheres"], st["bodies"]))
     if ir.native.get("patches"):

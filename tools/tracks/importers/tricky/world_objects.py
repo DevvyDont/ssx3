@@ -93,6 +93,13 @@ def _bake(inst, normals):
     return out
 
 
+def ssx3_face(f):
+    """A Tricky collision face in SSX 3's winding. Tricky stores the outward normal (b - a) x (c - a); SSX 3 derives
+    (c - a) x (b - a) (IR.md 11.3), so the face is re-wound (a, c, b). Copied unchanged, every normal pointed inward
+    and a rider who met a rock passed into it and stayed inside (COMPILER.md 7.5, round T2C)."""
+    return (f[0], f[2], f[1])
+
+
 def _split_cmesh(faces, verts):
     """Greedy split of one SSF mesh into pieces of <= CMESH_MAX vertices: [(vertex list, faces local)]."""
     pieces, cur_v, cur_f, where = [], [], [], {}
@@ -202,7 +209,7 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
             for pv, pf in pcs:
                 meshes.append({"first": n_cv, "count": len(pv), "faces": n_cf, "nfaces": len(pf)})
                 cverts += [tuple(v) for v in pv]
-                cfaces += [tuple(f) for f in pf]
+                cfaces += [ssx3_face(f) for f in pf]
                 n_cv += len(pv)
                 n_cf += len(pf)
         cmodels.append({"kind": "mesh", "meshes": meshes})
@@ -495,6 +502,17 @@ def check(world, claim):
                 ln = math.sqrt(sum(t * t for t in x)) or 1.0
                 rh &= sum(x[k] / ln * n[k] for k in range(3)) > 0.99
     claim(rh, "SSF collision meshes: each stored normal is the unit (b - a) x (c - a)")
+    rw = True
+    for cm in s["meshes"]:
+        for m in cm:
+            for f, n in zip(m["faces"], m["normals"]):
+                a, b, c = (m["verts"][x] for x in ssx3_face(f))
+                u = [c[k] - a[k] for k in range(3)]
+                v = [b[k] - a[k] for k in range(3)]
+                x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+                ln = math.sqrt(sum(t * t for t in x)) or 1.0
+                rw &= sum(x[k] / ln * n[k] for k in range(3)) > 0.99
+    claim(rw, "IR collision faces (re-wound): SSX 3's (c - a) x (b - a) is the stored normal")
     hid = ssf.mode_hidden(s)
     claim(not any(o for _, o in hid.values()), "SSF mode events: only hide (7, 25) and call (21) records")
 

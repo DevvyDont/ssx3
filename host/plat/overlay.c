@@ -361,6 +361,24 @@ int PlatOverlayMountOf(const char* path)
     return f && f->listed ? f->mount : 0;
 }
 
+long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size)
+{
+    char want[PATH_MAX_GAME + 1];
+    OverlayFile* f;
+    snprintf(want, sizeof want, "%s%s", path[0] == '/' ? "" : "/", path);
+    GameName(want);
+    f = FindFile(want);
+    if (!f || !f->listed)
+        return -1;
+    if (size)
+        *size = f->size;
+    if (at >= f->size)
+        return 0;
+    if (n > f->size - at)
+        n = f->size - at;
+    return HostRead(f, buf, n, at);
+}
+
 // ---- the file-access log ----------------------------------------------------------------------------------------
 
 static FILE* LogFile(void)

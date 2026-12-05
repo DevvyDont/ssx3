@@ -36,6 +36,12 @@ const char* PlatOverlayName(unsigned int lsn, unsigned int* offset, int* mount);
  * @return the mount, or 0 when the disc (or nothing) serves it
  */
 int PlatOverlayMountOf(const char* path);
+/**
+ * Reads up to @p n bytes at byte @p at of the mounted file that serves game path @p path (as PlatOverlayMountOf finds
+ * it), for host-side checks: no file-access log line, the game's file table untouched. @p size, when not null, gets
+ * the file's size. @return the bytes read (fewer at the file's end), or -1 when no mount serves it or the read fails
+ */
+long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size);
 
 /** The disc image's size in sectors (host/plat/cdvd.c); the overlay's extents start past it. */
 unsigned int PlatCdImageSectors(void);
