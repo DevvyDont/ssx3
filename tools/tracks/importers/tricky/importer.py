@@ -36,7 +36,7 @@ import surfaces  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 10           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 11           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -44,6 +44,7 @@ IMPORTER_VERSION = 10           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # no early damping and no vertical loss), dead-end AI paths extended past the finish
                                 # (T5B); 9: the sky's clear colour (IR 1.5) and light (255) from SLUS_203.26 (R4);
                                 # 10: mesh reset volumes, LapBoost / TubeEndBoost data, the lap marker (IR 1.6, T5C)
+                                # 11: the PBD's model animations as node anims (anim.py; R2A2A)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {

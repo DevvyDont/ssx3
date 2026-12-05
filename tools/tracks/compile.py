@@ -43,7 +43,7 @@ import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 10   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 11   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -51,7 +51,8 @@ COMPILER_VERSION = 10   # bumped when the output for the same IR changes (2: T2'
                         # stayed 6); 8: IR 1.4's rider rules: patch flag 0x20, the behaviour member's version 3
                         # rules word, T5B; 9: IR 1.5's sky clear colour in the sky member, R4; 10: IR 1.6: the
                         # behaviour member's version 4 (mesh reset volumes, LapBoost / TubeEndBoost data, the lap
-                        # marker), T5C)
+                        # marker), T5C; 11: a hint-free box record under a drawn instance is drawn (InitFlags
+                        # 0x210000), R2A2A)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -565,8 +566,11 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         out[0].append((T_COLLIDE, k, O.encode_collide(c)))
     rec_nat = ncoll.get("records") or [None] * len(ir.collision["records"])
     scripts = ir.manifest.get("event_scripts") == "native"
+    # a box record under a drawn instance is drawn (InitFlags bit 16: the instance's m_iFlags bit 0, without which the
+    # world view never lists it; COMPILER.md 7): retail's box records are hidden triggers, an import's are props too
+    drawn = {t[19] for t in instances if t[17] >= 0 and t[19] >= 0}
     records = [OM.record_from_ir(r, rec_nat[k], r["model"] << 8 if r["model"] >= 0 else OM.NONE,
-                                 per[r["model"]] if r["model"] >= 0 else None, scripts)
+                                 per[r["model"]] if r["model"] >= 0 else None, scripts, k in drawn)
                for k, r in enumerate(ir.collision["records"])]
     handles, none_rec = [], None
     counts = [0, 0]

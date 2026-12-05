@@ -645,10 +645,13 @@ def record_to_ir(r, model_index):
 
 
 INIT_DEFAULT = {"none": 0x10000, "mesh": 0x210000, "box": 0x200000, "spheres": 0x210000}     # [I] ARA1's commonest
+INIT_DRAWN = 0x10000            # InitFlags bit 16 -> the instance's m_iFlags bit 0: drawn (the world view lists an
+                                # instance only with m_iFlags bits 0 and 1 set; FrustumIntersector_AddAllInstances*)
 
 
-def record_from_ir(rec, nat, model_rid, per, script_ok):
-    """The decoded collide record. @p per = how many SSX 3 meshes each IR part became (sphere bodies split)."""
+def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False):
+    """The decoded collide record. @p per = how many SSX 3 meshes each IR part became (sphere bodies split). @p drawn:
+    a drawn instance uses the record, so a hint-free box record gets the drawn bit (retail's are hidden triggers)."""
     nat = nat or {}
     meth = I.COLLIDE_METHODS.index(rec["method"])
     if "surfaces" in nat:
@@ -657,6 +660,7 @@ def record_from_ir(rec, nat, model_rid, per, script_ok):
         surfs = []
         for p, n in zip(rec["parts"], per or [1] * len(rec["parts"])):
             surfs += [[hw(p["bounce"]), hw(p["grip"]), (1 if p["wall"] else 0) | (p["surface"] & 0xFFFF) << 16]] * n
-    return {"method": meth, "init": nat.get("init", INIT_DEFAULT[rec["method"]]),
+    init = INIT_DEFAULT[rec["method"]] | (INIT_DRAWN if drawn else 0)
+    return {"method": meth, "init": nat.get("init", init),
             "script": nat.get("script", NONE) if script_ok else NONE,
             "model": model_rid if meth in (1, 3) else nat.get("model", NONE), "surfaces": surfs}

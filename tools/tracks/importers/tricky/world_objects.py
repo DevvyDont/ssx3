@@ -11,6 +11,7 @@ import re
 import struct
 from collections import Counter
 
+import anim
 import mesh
 import pbd
 import ssf
@@ -316,6 +317,7 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
             sid = "tricky:%s_%s:model:%d" % (up, tag, i) if tag != "PBD" else "tricky:%s.PBD:model:%d" % (up, i)
             mats = [mat_base[tag] + x for x in blocks[i]]
             mir, vs, bn, vw = _model_ir(m, mats, d, md, sid)
+            anim_objects += anim.apply(mir, m)          # the PBD's animation blocks (TRICKY.md 17)
             base = len(verts)
             model_base.append(base)
             for node in mir["nodes"]:
@@ -326,14 +328,10 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
             bake_n.append(bn)
             model_vwm.append(vw)
             nverts.append(len(vs))
-            anim_objects += len(m["anims"])
             prov["models"].append({"id": sid, "src": {"objects": len(m["objects"]), "w_10": m["w_10"],
                                                       "w_14": m["w_14"], "lod_word": sorted(
                                                           set(lod["w_24"] for lod in m["lods"].values()))}})
     sky_model = len(models_ir) - 1
-    if anim_objects:
-        unsupported.append({"source": "tricky:%s.PBD:models:animations" % up,
-                            "what": "%d animated objects (raw blocks kept; drawn at rest): T5" % anim_objects})
 
     # collision models: every SSF model (index = the SSF's), each mesh split to <= 256 vertices
     cmodels, cverts, cfaces, pieces_of, flipped = [], [], [], [], []
@@ -581,9 +579,9 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
     data = {"models": models_ir, "vertices": [(*p, *uv, *nm) for p, uv, nm in verts], "instances": inst_out,
             "colors": bytes(colors), "collision": {"models": cmodels, "records": records}, "cvertices": cverts,
             "cfaces": cfaces, "rails": rails}
-    stats = {"models": len(models_ir), "vertices": len(verts), "instances": n_inst, "colors": len(colors) // 4,
-             "cmodels": len(cmodels), "cvertices": n_cv, "cfaces": n_cf, "split_parts": split,
-             "records": len(records), "octrees": len(s["bodies"]), "body_users": dict(kinds_body),
+    stats = {"models": len(models_ir), "anim_nodes": anim_objects, "vertices": len(verts), "instances": n_inst,
+             "colors": len(colors) // 4, "cmodels": len(cmodels), "cvertices": n_cv, "cfaces": n_cf,
+             "split_parts": split, "records": len(records), "octrees": len(s["bodies"]), "body_users": dict(kinds_body),
              "rails": len(rails), "null_inv": null_inv, "mode_rails": sum(1 for r in rails if r["modes"] != 7),
              "name_mode_rails": name_modes, "materials": len(out.materials), "scaled": dict(scaled),
              "kept_winding_faces": len(flipped), "ride_surfaces": dict(sorted(ride.items()))}
