@@ -704,8 +704,9 @@ static int AnySource(void)
     return 0;
 }
 
-// The callers pass __builtin_return_address(0..2): the frames above a kernel call are the game's, which the host
-// build compiles at -O0 with frame pointers, so the walk is safe there.
+// The callers pass __builtin_return_address(0..2) (WAIT_FROM): the frames above a kernel call are the game's, which
+// the host build compiles at -O0 with frame pointers, so the walk is safe there. An -O2 build (notes/port/O2.md)
+// omits the frame pointers: there the walk would read whatever the callers keep in %ebp, so only the direct caller.
 #pragma clang diagnostic ignored "-Wframe-address"
 static void NoteWaitFrom(EeThread* t, void* a, void* b, void* c)
 {
@@ -713,6 +714,13 @@ static void NoteWaitFrom(EeThread* t, void* a, void* b, void* c)
     t->waitFrom[1] = b;
     t->waitFrom[2] = c;
 }
+
+#ifdef __OPTIMIZE__
+#define WAIT_FROM(t) NoteWaitFrom(t, __builtin_return_address(0), 0, 0)
+#else
+#define WAIT_FROM(t) \
+    NoteWaitFrom(t, __builtin_return_address(0), __builtin_return_address(1), __builtin_return_address(2))
+#endif
 
 static void DumpThreads(void)
 {
@@ -1231,7 +1239,7 @@ int SleepThread(void)
     } else {
         self->state = THS_WAIT;
         self->waitType = WAIT_SLEEP;
-        NoteWaitFrom(self, __builtin_return_address(0), __builtin_return_address(1), __builtin_return_address(2));
+        WAIT_FROM(self);
     }
     KLeave(self);
     return tSelf;
@@ -1392,7 +1400,7 @@ int WaitSema(int id)
         self->state = THS_WAIT;
         self->waitType = WAIT_SEMA;
         self->waitId = id;
-        NoteWaitFrom(self, __builtin_return_address(0), __builtin_return_address(1), __builtin_return_address(2));
+        WAIT_FROM(self);
         self->seq = ++gSeq;                    // FIFO order among the waiters
         gSemas[id].waiters++;
     }

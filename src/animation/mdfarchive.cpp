@@ -215,7 +215,13 @@ void cGameAnimMap::addSource(int kind, cAdfDataSource* list)
     {
         SetKind_00314F30(&handle, kind);
         SetIndex_00314F30(&handle, i);
+#ifdef HOST
+        // -O2 (notes/port/O2.md): this unit defines cGameAnimMap_setMap with a void* value, and the optimiser passes
+        // a by-value record to it as the record's address. The host passes the handle's 32 bits, as the PS2's a2.
+        setMap(list->Anims[i].mHashName, *(void**)&handle);
+#else
         cGameAnimMap_setMap_handle(this, list->Anims[i].mHashName, handle);
+#endif /* HOST */
     }
 }
 #endif

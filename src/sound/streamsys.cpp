@@ -470,7 +470,13 @@ int cStreamInstance_GetStatus_st(void* self, int* out) __asm__("cStreamInstance_
  */
 int cStreamInstance::GetCurrActiveSampleHandle()
 {
+#ifdef HOST
+    // SNDSTRM_status fills a SNDSTREAMSTATUS, 3 words: with 2 the third overwrote the next stack slot (at -O2 a
+    // saved register: notes/port/O2.md)
+    int st[3];
+#else
     int st[2];
+#endif /* HOST */
     cStreamInstance_GetStatus_st(this, st);
     if (st[0] == 0) {
         return -1;
