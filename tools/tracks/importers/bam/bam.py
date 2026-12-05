@@ -27,12 +27,15 @@ sys.path.insert(0, str(HERE.parent.parent))     # tools/tracks (-I leaves the sc
 import ir as I  # noqa: E402
 import objects as O  # noqa: E402
 import objmap as OM  # noqa: E402
+import paths as P  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-VERSION = 2                     # bumped when the importer's output changes (2: T2's objects, IR 1.1)
+VERSION = 3                     # bumped when the importer's output changes (2: T2's objects, IR 1.1; 3: the race
+                                # chunk, IR 1.2: paths, checkpoints, radar and camera hints; the reset patch flag)
 KIND_OF = {"RA": "race", "SS": "slopestyle", "BA": "bigair", "HP": "halfpipe"}
 T_MAT, T_PATCH, T_MODEL, T_INST, T_LIGHT, T_IMAGE, T_LPAGE, T_PATH = 0, 1, 2, 3, 6, 9, 10, 14
+T_CAMERA, T_RADAR = 17, 21
 T_SPLINE, T_COLLIDE, T_WSCRIPT = 8, 12, 16
 OBJECT_TYPES = (T_MODEL, T_INST, T_SPLINE, T_COLLIDE, T_WSCRIPT)
 SKY_TYPES = (T_MODEL, T_INST, T_LIGHT)
@@ -133,7 +136,8 @@ def patch_neutral(d, tex_index, src):
     if tex[1] < 0:
         raise ImportError_("%s: no light page" % src)
     pf = (I.PF_COLLIDE if sflags & 1 else I.PF_NO_COLLISION) | (I.PF_CLAMP_U if flags & 0x80000 else 0) | \
-        (I.PF_CLAMP_V if flags & 0x100000 else 0) | (I.PF_SPARKLE if flags & 0x800000 else 0)
+        (I.PF_CLAMP_V if flags & 0x100000 else 0) | (I.PF_SPARKLE if flags & 0x800000 else 0) | \
+        (I.PF_RESET if sflags & 2 else 0)
     rec = tuple(coef) + tuple(uv) + tuple(lm) + (
         tex_index[(T_IMAGE, tex[0])], tex_index[(T_LPAGE, tex[1])],
         tex_index[(T_IMAGE, tex[2])] if shine else -1, surf, pf, 0)
@@ -231,21 +235,34 @@ def build(args):
                      set(m["texture2"] for m in ir.materials[len(cmats):] if m["texture2"] >= 0))
     blocks, blob = sky_native(sb, ss, {i: i for i in range(len(smats))})
     ir.sky = {"textures": sky_tex, "materials": sky_mats, "geometry": "native" if blocks else "none"}
-    # the start markers: the course's path file (type 14, RID index 0): type 1 = race lanes, type 2 = session points;
-    # type 2 arg 1 is where free ride puts the rider (FORMAT.md 7)
+    # the course's path file (type 14, RID index 0; FORMAT.md 7, 16): the race chunk (IR.md 12) and the start markers:
+    # type 1 = race lanes, type 2 = session points; type 2 arg 1 is where free ride puts the rider. Each start keeps
+    # its AI and track path. The radar (type 21) and the camera file (type 17) go to native/race.json as they are.
     paths = dict(cb.get(T_PATH, []))
-    starts = S.t14_decode(paths.get(0, b"")) or {"starts": []}
-    nat_mark = []
-    for arg, uid, px, py, pz, dx, dy, dz, ai, tp in starts["starts"]:
+    done = (T_MAT, T_PATCH, T_PATH)
+    nat_race = None
+    if paths.get(0):
+        pf = P.decode_paths(paths[0])
+        ir.race, nat_race, start_paths = P.race_from_file(pf)
+        for t, key in ((T_RADAR, "radar"), (T_CAMERA, "camera")):
+            blk = dict(cb.get(t, []))
+            if 0 in blk:
+                nat_race[key] = blk[0].hex()
+                done += (t,)
+        starts = pf["starts"]
+    else:
+        starts, start_paths = [], []
+    for (arg, uid, *pos_dir_bits), (ai, tp) in zip(starts, start_paths):
+        px, py, pz, dx, dy, dz = (P.f32(x) for x in pos_dir_bits[:6])
         typ = S.START_TYPE[uid]
         kind = "lane" if typ == 1 else "freeride" if arg == 1 else "spawn"
         ir.starts.append({"kind": kind, "index": 0 if kind == "freeride" else arg, "pos": [px, py, pz],
-                          "dir": [dx, dy, dz]})
-        nat_mark.append({"ai_path": ai, "track_path": tp})
+                          "dir": [dx, dy, dz], "ai_path": ai, "track_path": tp})
         ir.provenance["starts"].append({"id": "bam:%s:path0:start:%d:%d" % (course, typ, arg),
                                         "src": {"id": "%d:%d" % (typ, arg)}})
-    ir.native = {"patches": nat_patch, "textures": nat_tex, "materials": nat_mat, "markers": nat_mark}
-    done = (T_MAT, T_PATCH, T_PATH)
+    ir.native = {"patches": nat_patch, "textures": nat_tex, "materials": nat_mat}
+    if nat_race is not None:
+        ir.native["race"] = nat_race
     if args.terrain_only:
         if blocks:
             ir.native["sky"] = {"blocks": blocks, "blob": blob}
@@ -271,7 +288,8 @@ def build(args):
         "origin": {"game": "ssx3", "serial": "SLUS_207.72", "ver": ver,
                    "members": [{"path": S.SOURCE, "sha256": hashlib.sha256(big).hexdigest()}]},
         "importer": {"name": "bam", "version": VERSION}, "license": "user-disc-derived",
-        "event": {"kind": kind, "modes": ["freeride"]}, "event_scripts": "none", "peak": 0,
+        "event": {"kind": kind, "modes": ["freeride", "race"] if ir.race is not None and kind == "race" else
+                  ["freeride"]}, "event_scripts": "none", "peak": 0,
         "unsupported": unsupported}
     return ir
 
@@ -441,10 +459,17 @@ def gate(args):
                     struct.pack_into("<IBBhI", e, 0x78, idx << 8 | nss, lock, nss, shull, (model & ~0xFF) | nss)
                 same("sky type %d" % t, bytes(e), comp.get(idx))
 
-    # the start points: the compiled path file's records equal the retail ones (positions and directions)
-    rs = (S.t14_decode(dict(cb.get(T_PATH, [])).get(0, b"")) or {"starts": []})["starts"]
-    ns_ = (S.t14_decode(dict(nb.get((ncs, T_PATH), [])).get(0, b"")) or {"starts": []})["starts"]
-    same("start points", [r[:8] for r in rs], [r[:8] for r in ns_])
+    # the race blocks (IR 1.2): the path file (RID index 0), the radar and the camera file, byte for byte; an IR
+    # without the race chunk compares the start points only (positions and directions)
+    if ir.race is not None:
+        for t, what in ((T_PATH, "path file"), (T_RADAR, "radar"), (T_CAMERA, "camera file")):
+            want = dict(cb.get(t, [])).get(0)
+            if want is not None:
+                same(what, want, dict(nb.get((ncs, t), [])).get(0))
+    else:
+        rs = (S.t14_decode(dict(cb.get(T_PATH, [])).get(0, b"")) or {"starts": []})["starts"]
+        ns_ = (S.t14_decode(dict(nb.get((ncs, T_PATH), [])).get(0, b"")) or {"starts": []})["starts"]
+        same("start points", [r[:8] for r in rs], [r[:8] for r in ns_])
     for what, n in sorted(checked.items()):
         print("gate: %-14s %5d compared, %d differ" % (what, n, bad.count(what)))
     kinds = (T_MAT, T_PATCH) + SKY_TYPES + ((T_SPLINE, T_COLLIDE) if ir.has_objects() else ())
@@ -452,7 +477,8 @@ def gate(args):
     print("gate: compiled blocks of the emitted kinds: %s; shared %d (images %d, light pages %d)" % (
         ", ".join("s%d t%d: %d" % (s, t, n) for (s, t), n in sorted(extra.items())), len(shared), nimg, len(lpg)))
     total = sum(len(v) for k, v in nb.items() if k[1] in kinds) + len(shared)
-    want_total = sum(checked.get(k, 0) for k in checked if k not in ("start points", "wscript tables"))
+    want_total = sum(checked.get(k, 0) for k in checked if k not in ("start points", "wscript tables", "path file",
+                                                                      "radar", "camera file"))
     if total != want_total:
         print("gate: %d compiled blocks of these kinds, %d retail ones" % (total, want_total))
         bad.append("count")

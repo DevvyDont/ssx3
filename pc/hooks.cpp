@@ -27,15 +27,18 @@
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
 extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
+extern "C" void PcTracksTickInput(struct cGame* game);  // pc/tracks/race.cpp
 
 /**
- * tick_input (cGame::update, just before cAI::update): a descriptor race's pads from its input timeline
- * (pc/net/race.cpp, every tick, re-simulated ones too), then the rollback's input check of a re-simulated tick,
- * else the input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
+ * tick_input (cGame::update, just before cAI::update): an imported track's tick (pc/tracks/race.cpp: the dev
+ * autopilot's pad, the reset volumes; every tick, re-simulated ones too), then a descriptor race's pads from its input
+ * timeline (pc/net/race.cpp, every tick, re-simulated ones too), then the rollback's input check of a re-simulated
+ * tick, else the input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
  * @param game the game module whose AI is about to tick
  */
 extern "C" void PcHook_tick_input(struct cGame* game)
 {
+    PcTracksTickInput(game);
     PcRaceTickInput(game);
     if (PcRollbackTickInput(game)) {
         return;

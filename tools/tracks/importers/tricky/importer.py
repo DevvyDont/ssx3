@@ -30,10 +30,11 @@ import mesh  # noqa: E402
 import refpack  # noqa: E402
 import ssf  # noqa: E402
 import ssh  # noqa: E402
+import race  # noqa: E402
 import surfaces  # noqa: E402
 import world_objects  # noqa: E402
 
-IMPORTER_VERSION = 3
+IMPORTER_VERSION = 4            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -175,8 +176,6 @@ def build(world):
     for kind, lane, path, pos, d in [("freeride", 0) + lanes[0][1:]] + [("lane",) + ln for ln in lanes]:
         out.starts.append({"kind": kind, "index": lane, "pos": list(pos), "dir": list(d)})
         out.provenance["starts"].append({"id": "tricky:%s.AIP:path:%d:start" % (up, path), "src": {"id": path}})
-    unsupported.append({"source": "tricky:%s.AIP:paths" % up,
-                        "what": "%d AI paths with events and the race lines (group B): T3" % len(a["paths"])})
 
     out.manifest = {
         "slug": world.info["slug"], "engine": world.info["engine"], "title": world.info["title"],
@@ -184,15 +183,20 @@ def build(world):
                    "members": sorted(world.origin_members, key=lambda m: m["path"])},
         "importer": {"name": "tricky", "version": IMPORTER_VERSION},
         "license": "user-disc-derived",
-        "event": {"kind": world.info["kind"], "modes": ["freeride"]},
+        "event": {"kind": world.info["kind"], "modes": ["freeride", "race"]},
         "event_scripts": "none",
         "peak": world.info["peak"],
         "unsupported": unsupported,
     }
     if not world.revision_known:
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
-    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported,
-                                                 _map_names(world, "INTERNAL INSTANCES"), _map_names(world, "SPLINES"))
+    names = _map_names(world, "INTERNAL INSTANCES")
+    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"))
+    # the race chunk (IR 1.2; TRICKY.md 10): the AI paths, the race lines, the reset objects; the starts' paths
+    data = world.member(".pbd")
+    pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))
+    out.race = race.build(up, a, ssf.decode(world.member(".ssf")), pinst, names, out.starts, unsupported,
+                          out.provenance)
     return out
 
 

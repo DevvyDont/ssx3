@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))    # -I leaves the script's folder out of sys.path
 import ir as I  # noqa: E402
+import paths as P  # noqa: E402
 import validate_obj  # noqa: E402
 
 MAX_COORD = float(1 << 24)      # cm: a patch's points stay within +-167 km
@@ -169,8 +170,93 @@ def check_patches(ir, errs, info):
             errs.append("%s: exactly one of collide / no_collision" % e)
         resets += bool(pf & I.PF_RESET)
     if resets:
-        info.append("reset on %d patches: behaviour not implemented (T3)" % resets)
+        info.append("reset on %d patches (m_sSurfaceFlags 0x02: contact resets the rider)" % resets)
     return lo, hi
+
+
+def _hexes(v, n):
+    if not isinstance(v, list) or len(v) != n or not all(isinstance(x, str) and len(x) == 8 for x in v):
+        return None
+    try:
+        out = [I.hexf(x) for x in v]
+    except (ValueError, I.IRError):
+        return None
+    return out if all(math.isfinite(x) for x in out) else None
+
+
+def check_race(ir, errs, info):
+    """IR 1.2's race chunk (IR.md 12): paths, events, checkpoints, reset volumes, the starts' paths, and what a race
+    needs (6 lanes, a finish, a reset path)."""
+    modes = ir.manifest.get("event", {}).get("modes", [])
+    r = ir.race
+    if r is None:
+        if "race" in modes and getattr(ir, "manifest_raw", {}).get("schema", "").startswith("1.2"):
+            errs.append("race.json: the event offers race but the IR has no race chunk")
+        return
+    for key in ("ai_paths", "track_paths", "checkpoints", "reset_volumes", "rules"):
+        if key not in r:
+            errs.append("race.json: no %s" % key)
+            return
+    finishes, resettable, backwards = 0, 0, 0
+    for kind in ("ai_paths", "track_paths"):
+        for k, p in enumerate(r[kind]):
+            e = "race.json %s %d" % (kind, k)
+            if _hexes(p.get("start"), 3) is None:
+                errs.append("%s: start" % e)
+            for n in p.get("nodes", []):
+                v = _hexes(n, 4)
+                if v is None or v[3] < 0 or abs(math.sqrt(v[0] ** 2 + v[1] ** 2) - 1.0) > 1e-3:
+                    errs.append("%s: a node is not (a unit x / y direction, the rise per cm, length >= 0)" % e)
+                    break
+            for ev in p.get("events", []):
+                if not (isinstance(ev, list) and len(ev) == 4 and ev[0] in P.EVENT_NAMES and isinstance(ev[1], int)
+                        and _hexes(ev[2:], 2) is not None):
+                    errs.append("%s: event %r" % (e, ev))
+                    break
+                a, b = _hexes(ev[2:], 2)
+                backwards += a > b
+                finishes += ev[0] == "finish" and kind == "track_paths"
+            if kind == "ai_paths":
+                if p.get("reset") not in (0, 1) or not isinstance(p.get("weight"), int) or \
+                        not -1 <= p["weight"] <= 100:
+                    errs.append("%s: reset (0 / 1) or weight (-1, 0-100)" % e)
+                resettable += p.get("reset") == 1
+            elif _hexes([p.get("distance_left")], 1) is None or _hexes([p["distance_left"]], 1)[0] < 0:
+                errs.append("%s: distance_left" % e)
+    if len(r["checkpoints"]) > P.MAX_CHECKPOINTS:
+        errs.append("race.json: %d checkpoints (at most %d: cPathSys::CheckpointList)" % (len(r["checkpoints"]),
+                                                                                         P.MAX_CHECKPOINTS))
+    for k, c in enumerate(r["checkpoints"]):
+        d = _hexes([c.get("distance_left")], 1)
+        if d is None or d[0] <= 0 or not isinstance(c.get("time_bonus"), int):
+            errs.append("race.json checkpoint %d: distance_left > 0 (a zero ends the game's list), time_bonus" % k)
+    for k, v in enumerate(r["reset_volumes"]):
+        axes = v.get("axes")
+        if _hexes(v.get("centre"), 3) is None or not isinstance(axes, list) or len(axes) != 3 or \
+                any(_hexes(a, 3) is None for a in axes) or _hexes([v.get("delay")], 1) is None or \
+                not isinstance(v.get("source"), str):
+            errs.append("race.json reset volume %d: centre, axes (3 x 3), delay, source" % k)
+        elif I.hexf(v["delay"]) != 0.0:
+            errs.append("race.json reset volume %d: delay %s (only 0: an immediate reset)" % (k, v["delay"]))
+    for i, s in enumerate(ir.starts):
+        for key, lst in (("ai_path", r["ai_paths"]), ("track_path", r["track_paths"])):
+            if key in s and not (isinstance(s[key], int) and 0 <= s[key] < len(lst)):
+                errs.append("markers.json start %d: %s %r does not resolve" % (i, key, s.get(key)))
+    if "race" in modes:
+        lanes = sorted(s["index"] for s in ir.starts if s["kind"] == "lane")
+        if lanes != list(range(6)):
+            errs.append("race: lanes %s (a race needs lanes 0-5)" % lanes)
+        if not finishes:
+            errs.append("race: no track path has a finish event")
+        if not resettable:
+            errs.append("race: no AI path a rider can be reset onto (reset 1)")
+        if not r["ai_paths"] or not r["track_paths"]:
+            errs.append("race: no AI path or no track path (the load faults without them)")
+    if backwards:
+        info.append("race: %d events end before they start (kept as the source has them)" % backwards)
+    info.append("race: %d AI paths (%d resettable), %d track paths, %d finish events, %d checkpoints, %d reset "
+                "volumes" % (len(r["ai_paths"]), resettable, len(r["track_paths"]), finishes, len(r["checkpoints"]),
+                             len(r["reset_volumes"])))
 
 
 def _src(ir, kind, n):
@@ -279,6 +365,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_markers(ir, errs, lo, hi)
     check_provenance(ir, errs)
     validate_obj.check_objects(ir, errs, info)
+    check_race(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

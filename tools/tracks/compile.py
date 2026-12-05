@@ -38,12 +38,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))    # -I leaves the scri
 import ir as I  # noqa: E402
 import objects as O  # noqa: E402
 import objmap as OM  # noqa: E402
+import paths as P  # noqa: E402
 import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 3    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
-                        # left out by mode)
+COMPILER_VERSION = 4    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+                        # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
+                        # patch flag 0x02)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -53,10 +55,12 @@ KIND_BE = {"race": range(0, 5), "slopestyle": range(5, 8), "bigair": range(8, 11
 SKIES = ("ASKY", "BSKY", "CSKY", "DSKY", "ESKY")
 T_MAT, T_PATCH, T_MODEL, T_INST, T_LIGHT, T_IMAGE, T_LPAGE, T_PATH, T_WSCRIPT = 0, 1, 2, 3, 6, 9, 10, 14, 16
 T_SPLINE, T_COLLIDE = 8, 12
+T_CAMERA, T_RADAR = 17, 21
 WS_HEAD12 = "001000000038000000000000"     # the world-script file's first 12 bytes on the disc (cookie 0x1000, ...)
 MODE_BITS = {"freeride": 1, "race": 2, "freestyle": 4}
 PAGE_ORDER = (9, 10, 0, 6, 7, 2, 3, 4, 5, 1, 8, 12, 11, 13, 15, 17, 20, 14, 16, 18, 21, 22)   # retail's page order
-RENDER_TYPES = (4, 5, 6, 7, 9, 10, 13, 20)      # left out of the sim id (PLAN 6): particles, lights, textures, audio
+RENDER_TYPES = (4, 5, 6, 7, 9, 10, 13, 17, 20, 21)  # left out of the sim id (PLAN 6): particles, lights, textures,
+                                                    # audio, the camera file and the HUD's radar
 COOKIE = b"\x00\x38\x00\x01"                     # tStreamDataHeader::m_cCookie as on the disc
 BIG_TRAILER = b"L231\0\0\0\0"                   # the directory trailer of the disc's bigs
 WSCRIPT_EMPTY = bytes(92)                       # the skies' type-16 block: dropped by its cookie (no world scripts)
@@ -155,10 +159,10 @@ def encode_patch(p, nat, rid, section, hull, img_id, lpg_id, stats):
         stats["corners"] += _bits(ncorn) == _bits(corners)
         stats["near"] += max(abs(x - y) for x, y in zip(nsph + nbox + ncorn, sph + box + corners)) < 1.0
         sph, box, corners = nsph, nbox, ncorn
-        sflags = (sflags & ~1) | (1 if pf & I.PF_COLLIDE else 0)
+        sflags = (sflags & ~3) | (1 if pf & I.PF_COLLIDE else 0) | (2 if pf & I.PF_RESET else 0)
     else:
         head, tail = bytes(8), b"\xff" * 6 + bytes(4)
-        sflags = 0x9 if pf & I.PF_COLLIDE else 0x8
+        sflags = (0x9 if pf & I.PF_COLLIDE else 0x8) | (2 if pf & I.PF_RESET else 0)    # 0x02: contact resets
     out = bytearray(0x1B0)
     out[0:8] = head
     struct.pack_into("<hHi", out, 8, surf, sflags, patch_iflags(p))
@@ -237,6 +241,42 @@ def encode_paths(starts, nat):
         struct.pack("<i", len(recs)) + b"".join(recs)
 
 
+def race_blocks(ir):
+    """The course's race blocks (COMPILER.md 8): the path file (type 14) from the race chunk (IR 1.2; else T1's
+    synthetic one), the radar (type 21: the native one, else built along the track paths from lane 0's to the
+    finish) and the camera file (type 17: native only)."""
+    if ir.race is None:
+        return [(T_PATH, 0, encode_paths(ir.starts, ir.native.get("markers")))]
+    nat = ir.native.get("race") or {}
+    out = [(T_PATH, 0, P.encode_paths(P.path_file(ir.race, ir.starts, nat)))]
+    if "radar" in nat:
+        out.append((T_RADAR, 0, bytes.fromhex(nat["radar"])))
+    elif ir.race["track_paths"]:
+        lane0 = [s for s in ir.starts if s["kind"] == "lane" and s["index"] == 0] or ir.starts
+        chain = P.main_chain(ir.race, lane0[0].get("track_path", 0))
+        out.append((T_RADAR, 0, P.encode_radar(P.build_radar(ir.race, chain))))
+    if "camera" in nat:
+        out.append((T_CAMERA, 0, bytes.fromhex(nat["camera"])))
+    return out
+
+
+BEH_MAGIC, BEH_VERSION = b"PCTB", 1
+
+
+def behaviour_member(ir):
+    """The world's behaviour member, data/worlds/<name>.beh (pc/tracks/race.cpp; COMPILER.md 8), or None when the IR
+    has no reset volumes: "PCTB", u32 version, u32 count, then per volume f32 centre[3] and f32 axis[3][3]."""
+    vols = (ir.race or {}).get("reset_volumes", [])
+    if not vols:
+        return None
+    out = BEH_MAGIC + struct.pack("<II", BEH_VERSION, len(vols))
+    for v in vols:
+        if I.hexf(v["delay"]) != 0.0:
+            raise CompileError("reset volume %s: a delay is not implemented (pc/tracks)" % v["source"])
+        out += struct.pack("<12I", *[int(x, 16) for x in v["centre"] + v["axes"][0] + v["axes"][1] + v["axes"][2]])
+    return out
+
+
 # ---- layout -------------------------------------------------------------------------------------------------------
 
 def plan(ir, course_name, sky_name, modes=None):
@@ -264,7 +304,7 @@ def plan(ir, course_name, sky_name, modes=None):
     for k, p in enumerate(ir.patches):
         course.append((T_PATCH, k, encode_patch(p, np_[k] if np_ else None, k << 8 | 0, 0, 0, img_id, lpg_id,
                                                 stats)))
-    course.append((T_PATH, 0, encode_paths(ir.starts, ir.native.get("markers"))))
+    course += race_blocks(ir)
     sky_objs = []
     if ir.has_objects() or ir.sky.get("geometry") == "dome":
         course_objs, sky_objs = emit_objects(ir, course_mats, sky_mats, stats, mode_mask(ir, modes))
@@ -552,7 +592,7 @@ def world_checksum(sections):
     return struct.unpack("<I", h.digest()[:4])[0]
 
 
-def ids(sections, unsupported):
+def ids(sections, unsupported, beh=None):
     """(sim id, full id) of the compiled world (PLAN 6): sha256 over the decompressed blocks, keyed by section name,
     type and RID, in that order; the sidecar's sim sections (none in schema 1); the manifest's unsupported list; the
     runtime sim-ABI version. The full id adds the render blocks (textures, lights, audio)."""
@@ -571,7 +611,10 @@ def ids(sections, unsupported):
                 continue
             seen.add((sec, t, idx))
             h.update(sec.encode("latin-1").ljust(16, b"\0") + struct.pack("<III", t, idx, len(data)) + data)
-        h.update(struct.pack("<I", 0))      # the sidecar's sim sections: none in schema 1
+        if beh:                             # the behaviour member (IR 1.2's reset volumes), when there is one
+            h.update(struct.pack("<II", 1, len(beh)) + beh)
+        else:
+            h.update(struct.pack("<I", 0))  # no sidecar sim sections: the schema 1 / 1.1 form
         h.update(I.canonical_json(unsupported))
         return h.hexdigest()
     return one(False), one(True)
@@ -660,14 +703,24 @@ def main():
     rep = budget(lay, pages)
     probs = budget_problems(rep)
     low = name.lower()
-    big = R.write_big(BIG_TRAILER, [("data/worlds/%s.sdb" % low, sdb), ("data/worlds/%s.ssb" % low, ssb)])
-    sim, full = ids(lay["sections"], ir.manifest.get("unsupported", []))
+    members = [("data/worlds/%s.sdb" % low, sdb), ("data/worlds/%s.ssb" % low, ssb)]
+    try:
+        beh = behaviour_member(ir)
+    except CompileError as e:
+        print("compile: %s" % e, file=sys.stderr)
+        return 1
+    if beh:
+        members.append(("data/worlds/%s.beh" % low, beh))
+    big = R.write_big(BIG_TRAILER, members)
+    sim, full = ids(lay["sections"], ir.manifest.get("unsupported", []), beh)
     sha = lambda b: hashlib.sha256(b).hexdigest()
     rep.update({"compiler": COMPILER_VERSION, "sim_abi": SIM_ABI, "ir_hash": I.ir_hash(a.ir), "sim_id": sim,
                 "full_id": full, "big_sha256": sha(big), "sdb_sha256": sha(sdb), "ssb_sha256": sha(ssb),
                 "checksum": "%08x" % checksum, "engine": name, "row": "%d/%d/-1" % (COURSE_BE[course],
                                                                                  44 + SKIES.index(sky)),
-                "modes": sorted(set(modes), key=list(MODE_BITS).index), "patches": len(ir.patches)})
+                "modes": sorted(set(modes), key=list(MODE_BITS).index), "patches": len(ir.patches),
+                "reset_volumes": len((ir.race or {}).get("reset_volumes", [])),
+                "beh_sha256": sha(beh) if beh else None})
     imap = lay["stats"].pop("instances_ir", None)
     rep["derived_match"] = lay["stats"]
     if imap is not None and len(imap) != len(ir.instances):

@@ -7,6 +7,8 @@
 extern "C" {
 #endif
 
+struct cGame;
+
 /** The virtual location: EA's debug slot, filled by pc/tracks while an imported track is selected (PLAN.md 2.3). */
 enum { kPcTracksLocation = 22 };
 
@@ -48,6 +50,21 @@ int PcTracksActive(void);
 
 /** The dev selector at the game module's start (hook game_start): enters location 22 for the host event. */
 void PcTracksDevGameStart(void);
+
+/**
+ * Race logic for imported tracks (pc/tracks/race.cpp, round T3A): world @p world's behaviour member (its reset
+ * volumes), read from the big at overlay path @p path once the dev selector picks the world.
+ */
+void PcTracksRaceLoad(const char* world, const char* path);
+
+/** Leaving the track: no reset volumes until the next world is picked (PcTracksLeave). */
+void PcTracksRaceClear(void);
+
+/**
+ * Hook tick_input, each AI tick before cAI::update (pc/hooks.cpp, first): the development autopilot
+ * (SSX3_TRACK_AUTOPILOT=1) and the reset volumes (a rider inside one resets: cRider::checkForReset, eAR_Scripted).
+ */
+void PcTracksTickInput(struct cGame* game);
 
 /** The retail save writes hook track_save guards (its first argument, a literal at each site in src/). */
 enum {

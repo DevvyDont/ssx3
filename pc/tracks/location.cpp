@@ -133,6 +133,7 @@ extern "C" void PcTracksLeave(void)
     if (cBELibrary_raceDB.iLocationIdx == kPcTracksLocation)
         cBELibrary_raceDB.iLocationIdx = s.hostLocation;
     s.active = 0;
+    PcTracksRaceClear();
     HostLog("tracks", "location %d restored (the race's location %d again)", kPcTracksLocation, s.hostLocation);
 }
 

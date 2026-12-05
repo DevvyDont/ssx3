@@ -25,6 +25,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/savefs.h"
+#include "../net/rollback.h"
 #include "pc_hook.h"
 #include "tracks.h"
 
@@ -127,7 +128,8 @@ static int Better(unsigned int a, unsigned int b, int timed)
 /**
  * track_finish (cGameModeMan::raceFinish, after the retail results, for every rider that finishes): while a track
  * holds location 22, a human rider's result becomes a record of the track's own (the retail path skips locations
- * 17 and up, so nothing reaches the retail save).
+ * 17 and up, so nothing reaches the retail save). A tick a rollback re-simulates writes nothing (round T3A: the
+ * sync test re-simulated the finish 4 times and wrote 5 records).
  * @param rider  the rider slot
  * @param score  its final score (uiFinalScores: race ticks when timed, else points)
  */
@@ -135,6 +137,9 @@ extern "C" void PcHook_track_finish(int rider, unsigned int score)
 {
     if (!PcTracksActive() || cBELibrary_raceDB.iLocationIdx != kPcTracksLocation)
         return;
+    if (PcRollbackResimulating())
+        return;                 // a rollback re-simulating the finish: the record was written in the tick's first run
+
     int profile = cBELibrary_getProfileIndex(rider);
     if (profile < 0 || profile >= 2)
         return;

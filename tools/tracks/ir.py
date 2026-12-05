@@ -22,6 +22,7 @@ from pathlib import Path
 
 SCHEMA = "1.0.0"
 SCHEMA_11 = "1.1.0"         # written when any 1.1 chunk (IR.md 11) is present
+SCHEMA_12 = "1.2.0"         # written when the race chunk (IR.md 12) is present
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -57,6 +58,7 @@ BLENDS = ("opaque", "cutout", "translucent")
 EVENT_KINDS = ("race", "slopestyle", "bigair", "halfpipe")
 MODES = ("freeride", "race", "freestyle")
 START_KINDS = ("freeride", "lane", "spawn")
+START_PATHS = ("ai_path", "track_path")     # schema 1.2: a start's paths (race.json indices), optional
 SCRIPTS = ("none", "native", "behaviours")
 
 # file -> (kind, class); "native/..." files take the class of the kind they annotate
@@ -88,6 +90,9 @@ CHUNKS = {
     "native/collision.json": ("native_coll", "sim"),
     "native/rails.json": ("native_rail", "sim"),
     "native/wscript.json": ("native_wscr", "sim"),
+    # schema 1.2
+    "race.json": ("race", "sim"),
+    "native/race.json": ("native_race", "sim"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -205,6 +210,7 @@ class IR:
         self.cvertices = []         # CVERTEX tuples
         self.cfaces = []            # CFACE tuples
         self.rails = []             # rails.json's list
+        self.race = None            # schema 1.2 (IR.md 12): race.json's object, or None (no race data)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -234,8 +240,9 @@ def encode_files(ir):
     files["textures.bin"] = pack_chunk("blob", 1, bytes(blob))
     files["materials.json"] = canonical_json({"materials": ir.materials})
     files["sky.json"] = canonical_json(ir.sky)
-    files["markers.json"] = canonical_json({"starts": [
-        {"kind": s["kind"], "index": s["index"], "pos": fvec(s["pos"]), "dir": fvec(s["dir"])} for s in ir.starts]})
+    files["markers.json"] = canonical_json({"starts": [dict(
+        {"kind": s["kind"], "index": s["index"], "pos": fvec(s["pos"]), "dir": fvec(s["dir"])},
+        **{k: s[k] for k in START_PATHS if k in s}) for s in ir.starts]})
     files["provenance.json"] = canonical_json(ir.provenance)
     nat = ir.native
     if "patches" in nat:
@@ -260,6 +267,10 @@ def encode_files(ir):
         files["cvertices.bin"] = pack_chunk("cvertices", CVERTEX.size, b"".join(CVERTEX.pack(*v) for v in ir.cvertices))
         files["cfaces.bin"] = pack_chunk("cfaces", CFACE.size, b"".join(CFACE.pack(*v) for v in ir.cfaces))
         files["rails.json"] = canonical_json({"rails": ir.rails})
+    if ir.race is not None:
+        files["race.json"] = canonical_json(ir.race)
+    if "race" in nat:
+        files["native/race.json"] = canonical_json(nat["race"])
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -275,7 +286,7 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
+    m["schema"] = SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
     m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
                    for n, b in sorted(files.items())]
     m.setdefault("unsupported", [])
@@ -339,7 +350,9 @@ def read(d, check_canonical=False):
     ir.materials = _load_json(listed["materials.json"], "materials.json")["materials"]
     ir.sky = _load_json(listed["sky.json"], "sky.json")
     for s in _load_json(listed["markers.json"], "markers.json")["starts"]:
-        ir.starts.append({"kind": s["kind"], "index": s["index"], "pos": vecf(s["pos"], 3), "dir": vecf(s["dir"], 3)})
+        st = {"kind": s["kind"], "index": s["index"], "pos": vecf(s["pos"], 3), "dir": vecf(s["dir"], 3)}
+        st.update({k: s[k] for k in START_PATHS if k in s})
+        ir.starts.append(st)
     ir.provenance = _load_json(listed["provenance.json"], "provenance.json")
     if "native/patches.bin" in listed:
         nd = unpack_chunk(listed["native/patches.bin"], "native_patch", NATIVE_PATCH.size)
@@ -362,6 +375,10 @@ def read(d, check_canonical=False):
         ir.colors = unpack_chunk(listed["colors.bin"], "colors", 4)
         ir.cvertices = _records(listed["cvertices.bin"], "cvertices", CVERTEX)
         ir.cfaces = _records(listed["cfaces.bin"], "cfaces", CFACE)
+    if "race.json" in listed:
+        ir.race = _load_json(listed["race.json"], "race.json")
+    if "native/race.json" in listed:
+        ir.native["race"] = _load_json(listed["native/race.json"], "native/race.json")
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:
