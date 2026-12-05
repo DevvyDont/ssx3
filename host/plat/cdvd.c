@@ -5,6 +5,8 @@
 // image is the user's ISO, opened read-only from the path in the SSX3_ISO environment variable; nothing is copied.
 // A read completes inside sceCdRead and its callback (sceCdCallback: CDVD_wakeReader) runs as an interrupt at the next
 // scheduling point (HostRaiseInterrupt), after the caller has marked the read as in flight.
+// Round T0a: sectors from PlatOverlayBase() on are the file overlay's (plat/overlay.c: mounted host files, which the
+// game's file table lists as extents past the image's end); they are read the same way, so they complete alike.
 //
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
@@ -16,6 +18,7 @@
 #include "arena.h"
 #include "eekernel.h"
 #include "hostlog.h"
+#include "overlay.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -26,6 +29,7 @@
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
@@ -87,6 +91,24 @@ static long ReadAt(void* buf, unsigned int size, unsigned long long offset)
 #endif
 }
 
+/** The image's size in sectors (plat/overlay.c starts its extents past it). */
+unsigned int PlatCdImageSectors(void)
+{
+#ifdef _WIN32
+    LARGE_INTEGER size;
+    Iso();
+    if (!GetFileSizeEx(gIso, &size))
+        return 0;
+    return (unsigned int)(size.QuadPart / SECTOR);
+#else
+    struct stat st;
+    Iso();
+    if (fstat(gIso, &st) != 0)
+        return 0;
+    return (unsigned int)(st.st_size / SECTOR);
+#endif
+}
+
 // SSX3_TRACE_CD: a trace of the disc reads, each named by the ISO 9660 file that holds it (1: every read; 2: a read
 // whose file differs from the previous read's). The names come from the image's own directory, walked once.
 #define MAX_TRACE_FILES 4096
@@ -145,6 +167,10 @@ static void TraceWalk(unsigned int lsn, unsigned int size, const char* dir, int 
 static const char* TraceName(unsigned int lsn, unsigned int* offset)
 {
     static int walked;
+    int mount;
+    const char* mounted = PlatOverlayName(lsn, offset, &mount);
+    if (mounted)
+        return mounted;
     if (!walked) {
         unsigned char pvd[SECTOR];
         walked = 1;
@@ -160,6 +186,28 @@ static const char* TraceName(unsigned int lsn, unsigned int* offset)
     }
     *offset = lsn;
     return "(no file)";
+}
+
+/** The file-access log's read line (overlay.h): the file and the sectors, as the trace names them. */
+static void FileLogRead(unsigned int lsn, unsigned int sectors)
+{
+    char path[96];
+    unsigned int offset;
+    int mount = 0;
+    const char* name;
+    if (!PlatFileLogOn())
+        return;
+    name = PlatOverlayName(lsn, &offset, &mount);
+    if (!name)
+        name = TraceName(lsn, &offset);
+    snprintf(path, sizeof path, "%s", name);
+    for (char* p = path; *p; p++)
+        if (*p == '\\')
+            *p = '/';
+    if (mount)
+        PlatFileLog("read %s +%u x%u: mount %d", path, offset, sectors, mount);
+    else
+        PlatFileLog("read %s +%u x%u", path, offset, sectors);
 }
 
 static void TraceRead(unsigned int lsn, unsigned int sectors, void* buf, void* from)
@@ -228,8 +276,12 @@ int sceCdRead(unsigned int lsn, unsigned int sectors, void* buf, void* mode)
     long got;
     (void)mode;
     PlatSetWillWrite(buf, (unsigned int)want);    // online rollback's read-only static pages (host/plat/rollset.c)
-    got = ReadAt(buf, want, (unsigned long long)lsn * SECTOR);
+    if (lsn >= PlatOverlayBase())
+        got = PlatOverlayRead(lsn, sectors, buf);
+    else
+        got = ReadAt(buf, want, (unsigned long long)lsn * SECTOR);
     TraceRead(lsn, sectors, buf, __builtin_return_address(0));
+    FileLogRead(lsn, sectors);
     gError = got == (long)want ? 0 : 0x32;   // SCECdErREAD
     if (gError)
         HostLog("cdvd", "read of %u sectors at LSN %d (called from %p): %s", sectors, (int)lsn,

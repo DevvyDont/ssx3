@@ -1,0 +1,52 @@
+// Host platform layer: plat/fs's file overlay and file-access log (track import T0a, notes/tracks/T0.md). Never
+// compiled by the PS2 build.
+//
+// The overlay: host directories mounted over the disc, in order (SSX3_MOUNTS, else the save folder's mounts.txt).
+// Each mount mirrors the disc's tree (<mount>/DATA/WORLDS/X.BIG is the game's /DATA/WORLDS/X.BIG); a later mount wins
+// over an earlier one and over the disc, and every such overlap is reported in the boot log ("[overlay] ..."). The
+// game's own file table takes the mounted files (include/plat/cdfs.h: PlatOverlayList) as extents past the image's
+// end, and host/plat/cdvd.c serves those sectors from the host files through the same sceCdRead, so reads complete
+// as the disc's do. The game's lookups, existence checks and big-file opens see one disc.
+//
+// The file-access log (SSX3_FILE_LOG=<file>): one line per file-table lookup and per disc read, named by file, with no
+// addresses or times, so two runs of the same input (lockstep) give the same bytes.
+#ifndef HOST_PLAT_OVERLAY_H
+#define HOST_PLAT_OVERLAY_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** The first sector of the overlay's extents, or 0xFFFFFFFF when nothing is mounted. Valid once the disc is listed. */
+unsigned int PlatOverlayBase(void);
+
+/**
+ * Reads @p sectors sectors from overlay sector @p lsn (>= PlatOverlayBase()) into @p buf: a file's bytes, then zeros
+ * to its extent's end. @return the bytes read, or -1 when a sector is outside every extent or a host read fails
+ */
+long PlatOverlayRead(unsigned int lsn, unsigned int sectors, void* buf);
+
+/**
+ * The game path of the overlay file holding sector @p lsn ("/DATA/WORLDS/X.BIG"), and in @p offset the sector's
+ * offset in it and in @p mount its mount (1-based). @return the path, or 0 when no overlay file holds it
+ */
+const char* PlatOverlayName(unsigned int lsn, unsigned int* offset, int* mount);
+
+/**
+ * The mount (1-based) that serves game path @p path, as listed in the file table (a leading '/', any case).
+ * @return the mount, or 0 when the disc (or nothing) serves it
+ */
+int PlatOverlayMountOf(const char* path);
+
+/** The disc image's size in sectors (host/plat/cdvd.c); the overlay's extents start past it. */
+unsigned int PlatCdImageSectors(void);
+
+/** 1 when SSX3_FILE_LOG names a file-access log. */
+int PlatFileLogOn(void);
+
+/** Appends one line (printf format, no newline) to the file-access log, when it is on. */
+void PlatFileLog(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
+
+#ifdef __cplusplus
+}
+#endif
+#endif /* HOST_PLAT_OVERLAY_H */

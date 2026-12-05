@@ -1,6 +1,7 @@
 #include "common.h"
 #include "eeasm.h"
 #include "plat/eesystem.h"
+#include "plat/cdfs.h"
 #include "eevarargs.h"
 #include "ealib/hlafile.h"
 #include "ealib/filesys.h"
@@ -7480,6 +7481,11 @@ unsigned int CDVD_initFileSystem(unsigned int n, void *files) {
             func_003E3758_4040(pvd->root.lba, (pvd->root.size + 0x7FF) >> 11);
         }
     }
+#ifdef HOST
+    // PORT: the host's file overlay adds its mounted files here, as extents past the image's end, within the
+    // table's capacity n (include/plat/cdfs.h, host/plat/overlay.c; no mounts: unchanged).
+    D_00450C6C = PlatOverlayList(D_00450C68, D_00450C6C, n);
+#endif /* HOST */
     if (n < D_00450C6C) {
         ((void (*)(void*))gFileSysOpts.free)(D_00450C68);
         D_00450C68 = 0;
@@ -7601,6 +7607,9 @@ int CDVD_findFileNumber_4508(char *path, int modeFlags, int *out) {
     *bufCursor = 0;
     key = CDVD_hashname_4508(buf, CDVD_state_4508[6]);
     foundEntry = bsearch_4508(&key, CDVD_state_4508[14], CDVD_state_4508[1], FILESYS_cdSettings_4508[1] + 0xC, fi_cmp_4508);
+#ifdef HOST
+    PlatFileLogLookup(buf, foundEntry != 0); // PORT: the host's file-access log (include/plat/cdfs.h)
+#endif /* HOST */
     if (foundEntry == 0) {
         *out = 0;
         return 0;
