@@ -126,7 +126,7 @@ int IsLocal(const cRider* r)
 {
     cGame* g = SSXApp->Game;
     int slot = PcRaceLocalSlot();
-    return slot >= 0 && slot < 2 && r == g->AI->Players[slot];
+    return slot >= 0 && slot < cAI::kMaxPlayers && r == g->AI->Players[slot];
 }
 
 /** Rider @p r's simulated root into @p o (invalid for no rider). */

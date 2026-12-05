@@ -667,7 +667,7 @@ static inline cPadDevice* HudTab_IP(int ch)
 // Creates the human players' riders and hooks them up to their input and HUD slots.
 void cAI::InitPlayers()
 {
-    for (int k = 1; k >= 0; k--)
+    for (int k = kMaxPlayers - 1; k >= 0; k--)
         Players[k] = 0;
     int idx = 0;
     cBEInterface* rm = cBE_getInterface_Fv(cBE_getBE(), 0);
@@ -683,7 +683,9 @@ void cAI::InitPlayers()
         Riders[i]->mAIIndex = idx;
         Riders[i]->mViewIndex = idx;
         int ctrl = cBENewPlayerInterface_getControllerMapping(iface, idx);
-        if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
+        if (PC_HOOK_HANDLED(race_player_input, obj, i, ctrl)) {
+            // PC: a descriptor race's human past the app's two inputs has its own (pc/net/race.cpp)
+        } else if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
             if ((cBENetworkInterface_networkOpt.bIsHost != 0 && i != kGuestPlayer)
                 || (cBENetworkInterface_networkOpt.bIsHost == 0 && i != kHostPlayer)) {
                 cSSXApp* app = SSXApp;

@@ -545,6 +545,9 @@ static inline cAI* replayAI()
  * AI index (cRider::getAIIndex, vtable slot 7). The cReplay event recorders (cReplay_eventJump, _eventLand,
  * _eventWipeout, _eventReset, _eventWScript, _eventChapter) use it to file events per rider.
  *
+ * The replay keeps highlights for two players (cReplay::Highlight[2]). The host's online races seat up to 6 humans
+ * (cAI::Players, notes/online/DESIGN.md section 6): there the players past those two get -1, no highlights.
+ *
  * @param id  the player id to look for
  * @return the rider index, or -1 when no rider has that id
  */
@@ -553,6 +556,11 @@ extern "C" int findPlayerId(int id)
     int i;
     for (i = 0; i < replayAI()->NumberOfPlayersAllocated; i++) {
         if (replayAI()->Players[i]->getAIIndex() == id) {
+#ifdef HOST
+            const cReplay* replay = 0;      // (C++98: no sizeof of a member by name)
+            if (i >= (int)(sizeof replay->Highlight / sizeof replay->Highlight[0]))
+                return -1;                  // past the replay's two players (the host's online races)
+#endif /* HOST */
             return i;
         }
     }

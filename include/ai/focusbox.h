@@ -54,7 +54,17 @@ struct cFocusMan {
     int NumBoxes;                   // 0x000 [O]; [R] 0; [U] addbox appends at it, removebox shifts the boxes down and
                                     //       decrements it; update / write/readFromReplayFrame loop over it
     char unk_004[0xC];              // 0x004 padding (FocusRecord is 16-aligned)
-    FocusRecord Boxes[6];           // 0x010 [O]; [R] six FocusRecord ctors (empty); [U] addbox / removebox / update;
+    // The boxes' room (name ours; On Tour's MaxBoxes): 6 on the PS2, where a race adds one per human and mission
+    // rider (cRider::addFocusBox) and one per script camera in use (cScriptObjCameraManager::OnStartObjectUse): 2 + 1
+    // + 2. addbox has no capacity check. The host's online races seat up to 6 humans (cAI::Players; a 6-human race
+    // had 7 boxes, a 7th overwrote LastUpdateTick on the PS2 layout), so the host form has room for 6 riders and 6
+    // cameras: its own layout (HOST_OWN_LAYOUT below).
+#ifdef HOST
+    enum { kMaxBoxes = 12 };
+#else
+    enum { kMaxBoxes = 6 };
+#endif /* HOST */
+    FocusRecord Boxes[kMaxBoxes];   // 0x010 [O]; [R] six FocusRecord ctors (empty); [U] addbox / removebox / update;
                                     //       writeToReplayFrame / readFromReplayFrame save 0x10 bytes of each
     int LastUpdateTick;             // 0x0D0 [O]; [R] -1; [U] update stores the AI tick (negative = no pass yet); reset /
                                     //       addbox / removebox set -1 to force a pass; saved in the replay frame
@@ -77,6 +87,9 @@ struct cFocusMan {
     void writeToReplayFrame(cBxReplayFrame* data) __asm__("cFocusMan_writeToReplayFrame");
     void readFromReplayFrame(cBxReplayFrame* data) __asm__("cFocusMan_readFromReplayFrame");
 };
+// The PS2 layout; the host's has room for more boxes (kMaxBoxes): a runtime-only struct (allocated by cAI's
+// constructor, its fields written to replay frames one by one), never read from disc or a save.
+HOST_OWN_LAYOUT(cFocusMan);
 CHECK_OFFSET(cFocusMan, NumBoxes, 0x0);
 CHECK_OFFSET(cFocusMan, unk_004, 0x4);
 CHECK_OFFSET(cFocusMan, Boxes, 0x10);

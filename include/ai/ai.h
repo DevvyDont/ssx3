@@ -10,6 +10,7 @@
 //
 // Size 0xD0: [R] the allocation above. The 6-rider cap of the race is the fixed arrays at 0x28..0x74:
 // Riders[6], Players[2], Computers[5], Actors[5], MissionRiders[1] (notes/subsystems/riders-cap.md).
+// The host form has Players[6] (kMaxPlayers, below): online races seat up to 6 humans, one per rider.
 //
 // A real polymorphic class: every field at its retail offset; its virtuals (cAI_vtbl, 8 slots) put the vptr after
 // all its data, at 0xCC, where g++ 2.95 puts it.
@@ -154,7 +155,16 @@ struct cAI {
     // The two human slots in an online race (names ours): [U] cAI_InitPlayers gives the host's player 1 and the
     // guest's player 0 the remote input (cInputSync_createremoteinput), so the host is player 0, the guest player 1.
     enum { kHostPlayer = 0, kGuestPlayer = 1 };
-    cPlayer* Players[2];            // 0x40 [P] getPlayer; [R] InitPlayers
+    // Players[]'s size (name ours): 2 on the PS2. The host's online races seat up to 6 humans (one per rider:
+    // notes/online/DESIGN.md section 6, change 10), so the host form has 6 and the fields after Players move by 16
+    // bytes there. cAI is polymorphic, so its host layout is clang's anyway (include/layout.h): its users reach every
+    // field by name, none by a literal offset (tools/port/offset_check.py), and new cAI allocates sizeof(cAI).
+#ifdef HOST
+    enum { kMaxPlayers = 6 };
+#else
+    enum { kMaxPlayers = 2 };
+#endif /* HOST */
+    cPlayer* Players[kMaxPlayers];  // 0x40 [P] getPlayer; [R] InitPlayers (PS2: 2 entries)
     cComputer* Computers[5];        // 0x48 [P] getComputer; [R] initComputerRiders ("ComputerRider", 0x1A90)
     cComputer* Actors[5];           // 0x5C [P] getActor; [R] initComputerActors
     cMissionRider* MissionRiders[1]; // 0x70 [P] getMissionRider; [R] initMissionRiders
@@ -162,7 +172,7 @@ struct cAI {
     int NumberOfRidersAllocated;    // 0x78 [P] getNumRiders; [U] the init functions' next rider index
     int NumberOfPlayersAllocated;   // 0x7C [P] getNumPlayers
     // NumberOfPlayersAllocated in a one- and a two-player (split-screen) race (names ours): [U] the instant replay
-    // marks only in a one-player race (cReplay_endMarkInstantReplay); Players[] has room for two.
+    // marks only in a one-player race (cReplay_endMarkInstantReplay); Players[] has room for two (the host's for six).
     enum { kOnePlayer = 1, kTwoPlayers = 2 };
     int NumberOfComputersAllocated; // 0x80 [P] getNumComputers; [U] initComputerRiders
     int NumberOfActorsAllocated;    // 0x84 [P] getNumActors; [U] initComputerActors

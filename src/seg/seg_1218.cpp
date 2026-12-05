@@ -1089,12 +1089,19 @@ struct sFocusInst {
 struct sFocusBoxes {
     int NumFocusInstances;              // 0x0
     int pad4[3];
-    sFocusInst inst[6];                 // 0x10
+    sFocusInst inst[cFocusMan::kMaxBoxes]; // 0x10 (6 on the PS2; the host's cFocusMan has room for more)
     int lastTime;                       // 0xD0
     int parity;                         // 0xD4
     int numInstances;                   // 0xD8
     tFocusRec* instances[512];          // 0xDC
 };
+#ifdef HOST
+// The view's members where cFocusMan has them (the host's form, ai/focusbox.h).
+typedef char check_sFocusBoxes_lastTime[__builtin_offsetof(sFocusBoxes, lastTime)
+                                        == __builtin_offsetof(cFocusMan, LastUpdateTick) ? 1 : -1];
+typedef char check_sFocusBoxes_instances[__builtin_offsetof(sFocusBoxes, instances)
+                                         == __builtin_offsetof(cFocusMan, FocusInstances) ? 1 : -1];
+#endif /* HOST */
 
 struct InstanceCompare {
 };
@@ -1198,7 +1205,7 @@ extern "C" void cFocusMan_update(sFocusBoxes* self)
     sFocusList list;
     list.n = 0;
     int moved = 0;
-    sFocusBox boxes[6];
+    sFocusBox boxes[cFocusMan::kMaxBoxes];
     for (int i = 0; i < self->NumFocusInstances; i++) {
         t4Vector focusPos = *self->inst[i].pos;
         boxes[i].min = Vec4SubNoClobber(focusPos, kRiderBoxOffset);

@@ -1953,7 +1953,8 @@ void cGMMPRaceHandler::init()
     gm->iNextLocation = -1;
     gm->iNumberAI = 4;
     cBE_getInterface_Fv(SSXApp->BE, 7);
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
+    // PC: a descriptor race takes the network game's AI count too (pc/net/race.cpp: online N humans + 6 - N AI)
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(race_mp_rules, gm)) {
         cBE_getInterface_Fv(cBE_getBE(), 0);
         cGameModeHandler_pManager->iNumberAI = cBENewRaceInterface_newRace.iNumberAI;
     }
@@ -1984,6 +1985,17 @@ extern "C" int cAI_isRaceFinished(void* race);
 extern "C" int cRider_estimateFinishTick(void* self);
 extern "C" void cGameModeMan_sortTimes(cGameModeMan* self, int n);
 
+// The riders of a multiplayer race: its AI and its two humans. The host's descriptor races seat 1-6 humans (online N2:
+// N humans + 6 - N AI), cAI::NumberOfPlayersAllocated of them; an offline split-screen race has 2 there too.
+static inline int MPRaceRiders(cAI* rc)
+{
+#ifdef HOST
+    return cGameModeHandler_pManager->iNumberAI + rc->NumberOfPlayersAllocated;
+#else
+    return cGameModeHandler_pManager->iNumberAI + 2;
+#endif /* HOST */
+}
+
 /**
  * Records a rider's time in the online race of handler 8 and ranks the riders when the race is over.
  *
@@ -2009,7 +2021,7 @@ void cGMMPRaceHandler::raceFinish(int idx)
         }
     }
     if (cAI_isRaceFinished(rc)) {
-        for (int i = 0; i < cGameModeHandler_pManager->iNumberAI + 2; i++) {
+        for (int i = 0; i < MPRaceRiders(rc); i++) {
             int finished = rc->Riders[i]->mFinishTime >= 0.0f;
             if (!finished && i != idx) {
                 uiTime[i] = cRider_estimateFinishTick(rc->Riders[i]);

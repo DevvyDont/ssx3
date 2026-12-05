@@ -28,6 +28,7 @@
 #define HOST 1
 #include "pc_hook.h"
 #include "ai/ai.h"
+#include "ai/focusbox.h"
 #include "ai/player.h"
 #include "ai/rider.h"
 #include "be/beintnewrace.h"
@@ -76,7 +77,8 @@ namespace {
 enum {
     kRing = 256,                    // ticks of input kept per slot (PcRaceSetInput / PcRaceGetInput)
     kPadRing = 64,                  // ticks of rebuilt pad states per slot (a re-simulated tick's previous one)
-    kHumans = 2,                    // cAI::Players
+    kHumans = cAI::kMaxPlayers,     // cAI::Players: the host's 6 (online N2: a human per rider)
+    kAppInputs = 2,                 // cSSXApp::Inputs, InputPads, InputMaps (cPadDevice_construct's 2 ports)
     kStart = 1,                     // pad value 1: Start (host/plat/input.c StateToValues)
     kOVStatusGotoNext = 1,          // tOVManagerStatus: the overlay manager's "next overlay"
 };
@@ -105,6 +107,24 @@ struct CastScope {
     int off;                        // SSX3_RACE_CAST=0 (a test's control): the cast draws BXrand as offline
 };
 CastScope sCast;
+
+/**
+ * The input of a human past the app's two (slots 2-5 of a descriptor race; race_player_input): a cInput with a pad of
+ * its own. Host memory, outside the game heap: every machine builds the same, and the input feed rebuilds the pad from
+ * the slot's samples at each tick it simulates (re-simulated ones too), so the rollback never needs to restore it.
+ */
+struct SlotInput {
+    cInputPad pad;
+    cInput in;
+    SlotInput() : pad(), in(&pad, 0) {}
+};
+
+/** Slot @p slot's SlotInput (built at the first call: InitPlayers of the first race with that many humans). */
+SlotInput* SlotInputOf(int slot)
+{
+    static SlotInput sIn[kHumans];
+    return &sIn[slot];
+}
 
 /** One slot's sample of one tick (the input timeline). */
 struct Tagged {
@@ -153,6 +173,7 @@ struct State {
     unsigned int* tickNs;
     int nTicks, capTicks;
     unsigned long long heldFrames;
+    int focusMax, boxesMax;         // the most focus instances and boxes at a tick end (cFocusMan: 512 / kMaxBoxes)
 };
 State s;
 
@@ -625,6 +646,11 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
                  kPcRaceSlots, d->intro);
         return 0;
     }
+    if (d->ai < 0 || d->mission < 0 || d->humans + d->mission + d->ai != d->riders) {
+        snprintf(err, errSize, "humans %d + mission %d + ai %d is not riders %d", d->humans, d->mission, d->ai,
+                 d->riders);
+        return 0;
+    }
     return seen > 0;
 }
 
@@ -675,8 +701,8 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     s.loggedTick = -1;
     s.phase = kRequested;
     // the other humans' pads are fed, never read from a device: their ports count as connected; the local human's
-    // rumble goes to this machine's pad (player 1's device)
-    for (int p = 1; p < kHumans; p++)
+    // rumble goes to this machine's pad (player 1's device; slots 2-5 have no pad device, so no rumble)
+    for (int p = 1; p < kAppInputs; p++)
         PlatInputSetConnected(p, p < d->humans);
     PlatInputRouteRumble(s.local);
     HostLog("race", "load: location %d, path %d, mode %d, event %d, %d human%s + %d AI, seed 0x%08x, intro %d, "
@@ -948,7 +974,11 @@ extern "C" void PcHook_race_players(struct cAI* ai)
     if (s.phase != kLoading)
         return;
     // InitPlayers sets NumberOfPlayersAllocated after the hook; Players[] holds its humans (null past them).
-    HostLog("race", "players: view slot %d, the other humans remote", s.view);
+    int humans = 0;
+    for (int k = 0; k < kHumans; k++)
+        humans += ai->Players[k] != 0;
+    HostLog("race", "players: %d human%s, view slot %d, the other humans remote", humans, humans == 1 ? "" : "s",
+            s.view);
     for (int k = 0; k < kHumans; k++) {
         cPlayer* pl = ai->Players[k];
         if (!pl)
@@ -960,6 +990,49 @@ extern "C" void PcHook_race_players(struct cAI* ai)
             pl->mViewIndex = -2;
         }
     }
+}
+
+/**
+ * race_player_input (cAI::InitPlayers, per human, before its input is bound): in a descriptor race the humans past the
+ * app's two inputs (cSSXApp::Inputs, InputPads; slots 2-5) get one of their own here, the same on every machine: a
+ * released pad, the input map @p map, no pad device (no rumble: cPlayer::vibrationUpdate skips a null Pad). Slots 0
+ * and 1 keep the app's, as in the 2003 online game and the 2-human races before N2.
+ * Until race_players gives each human its final view (0 local, -2 remote) such a human has view 1, as slot 1 has: the
+ * game keeps per-view objects for two views (cGame::SplashManager[2], reset by cRiderHandler::resetRiderFX in
+ * cRider::initOnce), and a view >= 0 gets the HUD message bank (cRiderMetrix::linkToRider), so every human's
+ * allocations are the same whichever is local.
+ * @param player the human's cPlayer
+ * @param slot   its slot (its rider index)
+ * @param map    cBENewPlayerInterface::getControllerMapping: the app's input map (0 or 1)
+ * @return 1 when the human has its input from here
+ */
+extern "C" int PcHook_race_player_input(struct cPlayer* player, int slot, int map)
+{
+    if (s.phase != kLoading || slot < kAppInputs || slot >= kHumans)
+        return 0;
+    SlotInput* si = SlotInputOf(slot);
+    memset(&si->pad, 0, sizeof si->pad);
+    si->pad.NumButtons = kPcPadValues;
+    si->in.Pad = &si->pad;
+    si->in.Map = SSXApp->InputMaps[map >= 0 && map < kAppInputs ? map : 0];
+    player->Input = &si->in;
+    player->Pad = 0;
+    player->mViewIndex = kAppInputs - 1;        // view 1 until race_players (see above)
+    return 1;
+}
+
+/**
+ * race_mp_rules (cGMMPRaceHandler::init, the multiplayer race's game mode): a descriptor race takes the AI count of the
+ * back end's race, as the 2003 network game did (newRace.iNumberAI, the descriptor's), not the split screen's 4: the
+ * load's cGFTrackStartState sets the race's AI riders from the game mode's count (online N humans + 6 - N AI; with 2
+ * humans both are 4).
+ * @param gm the game mode manager (unused)
+ * @return 1 in a descriptor race
+ */
+extern "C" int PcHook_race_mp_rules(struct cGameModeMan* gm)
+{
+    (void)gm;
+    return s.phase == kLoading;
 }
 
 /**
@@ -1022,8 +1095,9 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
         s.finished = 1;                                         // the flow left the finish line (results, or a restart)
         UnpinProfiles();
-        HostLog("race", "race %d over after race tick %d (game flow %d); %u casts on the race's stream%s",
-                s.races, s.curTick, game->mCurrentStateID, sCast.draws, sCast.scramble ? ", BXrandom scrambled" : "");
+        HostLog("race", "race %d over after race tick %d (game flow %d); %u casts on the race's stream%s; focus: %d "
+                "boxes, %d instances at most", s.races, s.curTick, game->mCurrentStateID, sCast.draws,
+                sCast.scramble ? ", BXrandom scrambled" : "", s.boxesMax, s.focusMax);
         if (s.log)
             fflush(s.log);
     }
@@ -1122,6 +1196,11 @@ extern "C" void PcRaceTickEnd(struct cGame* game)
 {
     if (s.phase == kIdle || !game || !game->AI)
         return;
+    const cFocusMan* fm = game->AI->FocusMan;
+    if (fm && fm->NumFocusInstances > s.focusMax)
+        s.focusMax = fm->NumFocusInstances;
+    if (fm && fm->NumBoxes > s.boxesMax)
+        s.boxesMax = fm->NumBoxes;
     if (s.phase == kRunning && s.frameNs) {
         if (s.nTicks == s.capTicks) {
             s.capTicks = s.capTicks ? s.capTicks * 2 : 32768;

@@ -380,7 +380,8 @@ INCLUDE_ASM("main/gamestate", cGFTrackStartState_preloadUpdate);
 
 
 // The race (seg/seg_1FBE38 / main/gamemode layout). It is a class with its vtable pointer at 0xCC. The named members
-// are cAI's (ai/ai.h) at the same offsets.
+// are cAI's (ai/ai.h) at the same offsets, on the host too: players[] spans cAI's Players, Computers[5] and Actors[5]
+// (the host's Players has 6 entries, cAI::kMaxPlayers; the checks after the class).
 class cRace {
 public:
     char pad_0x0[0x14];
@@ -388,7 +389,7 @@ public:
     char pad_0x18[0x4];
     int f1C;                    // 0x1C frame counter
     char pad_0x20[0x20];
-    void* players[12];          // 0x40
+    void* players[cAI::kMaxPlayers + 10]; // 0x40
     char pad_0x70[0xC];
     int numPlayers;             // 0x7C
     int NumberOfComputersAllocated; // 0x80
@@ -403,6 +404,13 @@ public:
     virtual void v05(int);
 };
 
+#ifdef HOST
+// The view's members where cAI has them (both are polymorphic: clang's layout, the vptr first).
+typedef char check_cRace_numPlayers[__builtin_offsetof(cRace, numPlayers)
+                                    == __builtin_offsetof(cAI, NumberOfPlayersAllocated) ? 1 : -1];
+typedef char check_cRace_ComputerActorsActive[__builtin_offsetof(cRace, ComputerActorsActive)
+                                              == __builtin_offsetof(cAI, ComputerActorsActive) ? 1 : -1];
+#endif /* HOST */
 
 // The game (cGameState_mpGame_date, also SSXApp_date->game).
 struct sGame {

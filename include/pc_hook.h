@@ -119,6 +119,15 @@ PC_HOOK_DECL(race_camera, (struct cGame* game));
  * 2003 online game did. */
 struct cAI;
 PC_HOOK_DECL(race_players, (struct cAI* ai));
+/* cAI::InitPlayers, per human: nonzero when a descriptor race gave @p player (its slot @p slot, input map @p map) an
+ * input of its own: the humans past the app's two inputs and pads (slots 2-5; online N2). */
+struct cPlayer;
+PC_HOOK_DECL_INT(race_player_input, (struct cPlayer* player, int slot, int map));
+/* cGMMPRaceHandler::init (the multiplayer race's game mode): nonzero when the race takes the network game's AI count,
+ * the back end's (newRace.iNumberAI), instead of the split screen's 4: a descriptor race (online N humans, 6 - N
+ * AI). */
+struct cGameModeMan;
+PC_HOOK_DECL_INT(race_mp_rules, (struct cGameModeMan* gm));
 /* cGame::update's entry: nonzero skips the frame (a descriptor race waiting at its load barrier); also where the
  * pre-race intro ends on its tick. */
 PC_HOOK_DECL_INT(race_hold, (struct cGame* game));

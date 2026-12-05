@@ -18,9 +18,10 @@
 // options_game_select (pc/options.cpp); game_lock30fps (pc/framerate.cpp); locale_text (pc/text.cpp); title_update
 // (pc/title.cpp); keyboard_update (pc/textentry.cpp); update_begin, update_end, world_pages, stream_refresh,
 // stream_pause, stream_focus (pc/net/rollback.cpp); race_fe, race_seed, race_views, race_camera, race_players,
-// race_hold, ai_rider, script_cast (pc/net/race.cpp); game_start, fe_start, track_save, track_anchor, track_pause_menu,
-// track_results_option (pc/tracks/location.cpp); track_finish (pc/tracks/results.cpp); world_alloc
-// (pc/tracks/pools.cpp). Hooks shared by several features dispatch here: tick_input and tick_end.
+// race_player_input, race_mp_rules, race_hold, ai_rider, script_cast (pc/net/race.cpp); game_start, fe_start,
+// track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
+// (pc/tracks/results.cpp); world_alloc (pc/tracks/pools.cpp). Hooks shared by several features dispatch here:
+// tick_input and tick_end.
 #include "net/race.h"
 #include "net/rollback.h"
 #include "net/statehash.h"
