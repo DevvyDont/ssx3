@@ -327,9 +327,17 @@ char* PlatHeapStart(void)
     return Arena();
 }
 
-/** EndOfHeap: the end of the game's arena (the kernel's end of user memory on the PS2). */
+/**
+ * EndOfHeap: the end of the game's arena (the kernel's end of user memory on the PS2). With the presentation pool on
+ * (online rollback, rollset.c) the heap ends where the pool begins.
+ */
 void* EndOfHeap(void)
 {
+    unsigned int lo, hi;
+    if (PlatPresPoolOn()) {
+        PlatPresPoolRange(&lo, &hi);
+        return (char*)(unsigned long)lo;
+    }
     return Arena() + ARENA_SIZE;
 }
 

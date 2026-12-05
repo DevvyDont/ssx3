@@ -222,6 +222,8 @@ static uint64_t gClock0;                // host ns at buffer 0
 static uint64_t gBufferNs;              // one buffer's duration
 static unsigned long long gBuffers;     // buffers the IOP has received since gClock0
 static int gRequested;                  // a request is out (signalled, not yet received)
+static volatile int gHold;              // online rollback re-simulates: no request (PlatAudioHold)
+static unsigned int gHeldTicks;         // driver ticks postponed by holds
 static uint64_t gRequestedAt;           // when (host ns)
 static uint64_t gTurnSum, gTurnMax;     // request -> received: the thread's latency plus its tick (the log)
 static unsigned long long gLow;         // requests made because the device ran low (SDL)
@@ -328,6 +330,11 @@ static void TickAlarm(int id, unsigned short ticks, void* arg)
     (void)ticks;
     if (!gTickOn)
         return;
+    if (gHold) {                        // the rollback re-simulates: look again in about 1 ms
+        gHeldTicks++;
+        iSetAlarm(16, TickAlarm, arg);
+        return;
+    }
     due = gClock0 + gBuffers * gBufferNs;
     if (now > due + LATE_NS) {          // a long stall (a load, a breakpoint): drop the backlog
         gClock0 = now - gBuffers * gBufferNs;
@@ -351,6 +358,19 @@ static void TickAlarm(int id, unsigned short ticks, void* arg)
     }
     // a request the thread has not taken yet (it waits on the sound lock): look again in about 1 ms
     iSetAlarm(due > now + HSYNC_NS ? (unsigned short)((due - now) / HSYNC_NS) : gRequested ? 16 : 1, TickAlarm, arg);
+}
+
+int PlatAudioHold(int hold)
+{
+    if (hold && gRequested)
+        return 0;                       // the thread has a tick to finish (interrupts come only at kernel calls)
+    gHold = hold;
+    return 1;
+}
+
+unsigned int PlatAudioHeldTicks(void)
+{
+    return gHeldTicks;
 }
 
 /** Reads @p size bytes at byte @p offset of the disc image @p f; 0 on success. */

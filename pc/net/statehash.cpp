@@ -283,12 +283,13 @@ extern "C" const char* PcStateHashGroupName(int i)
 }
 
 /**
- * The hook tick_end (cGame::update, after a simulated tick's AI, world script, crowd and particle updates; include/
- * pc_hook.h): with SSX3_STATE_HASH=1, the tick's state hash line; with SSX3_EXIT_TICK=N, the end of the run once the
- * race clock reaches N. Off (and outside a race): returns at once.
+ * The state hash's part of the hook tick_end (cGame::update, after a simulated tick's AI, world script, crowd and
+ * particle updates; include/pc_hook.h, pc/hooks.cpp: never for a re-simulated tick): with SSX3_STATE_HASH=1, the
+ * tick's state hash line; with SSX3_EXIT_TICK=N, the end of the run once the race clock reaches N. Off (and outside a
+ * race): returns at once.
  * @param game the game module that has just simulated a tick
  */
-extern "C" void PcHook_tick_end(struct cGame* game)
+extern "C" void PcStateHashTickEnd(struct cGame* game)
 {
     if (sHash.on < 0)
         Init();

@@ -275,6 +275,12 @@ public:
 
     // frame
     virtual int getCurrentFrameCount();
+    /**
+     * Online rollback (pc/net/rollback.cpp): sets the frame counter DrawFrame advances. A re-simulated tick runs with
+     * the count its first run saw (the AI compares it with each rider's last drawn frame); the live count is put back
+     * after the re-simulation.
+     */
+    void setFrameCount(int count) { mFrameCount = count; }
     virtual void update();
     virtual void loadexecpurge();
 

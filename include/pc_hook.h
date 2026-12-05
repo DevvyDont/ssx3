@@ -73,6 +73,22 @@ PC_HOOK_DECL(tick_input, (struct cGame* game));
  * the AI bucket merged): the state the next tick starts from. Round N0b: the per-tick state hash and the scripted
  * runs' clean stop (pc/net/statehash.cpp, SSX3_STATE_HASH, SSX3_EXIT_TICK); later the rollback's tick boundary. */
 PC_HOOK_DECL(tick_end, (struct cGame* game));
+/* cGame::update's entry, once per game frame (each update after cSSXApp::preUpdate fed the pads): online rollback's
+ * frame boundary (pc/net/rollback.cpp, SSX3_ROLLBACK / SSX3_SYNCTEST): the frame's record, the snapshot, the sync
+ * test's rollback and re-simulation. Off: returns at once. */
+PC_HOOK_DECL(update_begin, (struct cGame* game));
+/* cWorldCache::update, after the world view's update: nonzero skips the hull-page work (updatePages, cStreamMan) in a
+ * re-simulated tick (pc/net/rollback.cpp; notes/online/RESIDENCY.md H3). */
+struct cWorldCache;
+PC_HOOK_DECL_INT(world_pages, (struct cWorldCache* cache));
+/* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
+ * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
+struct cWorldView;
+PC_HOOK_DECL_INT(stream_refresh, (struct cWorldView* view));
+/* cGame::update's stream pause (updatePause_2306B8): *forced stays 0 to let the game decide; 1 pauses the frame as its
+ * first run did, without the streamer flush (page work); 2 runs it unpaused. A re-simulated frame repeats its first
+ * run's decision (pc/net/rollback.cpp; notes/online/ROLLBACK.md). */
+PC_HOOK_DECL(stream_pause, (struct cGame* game, int* forced));
 
 #else /* the PS2 build */
 

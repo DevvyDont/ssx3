@@ -25,11 +25,12 @@ extern "C" void operator_delete__FPi(int* p)
 #include "plat/eemem.h"
 #include "../plat/arena.h"
 
-extern "C" void* EndOfHeap(void);
 
 static bool InGameArena(void* p)
 {
-    unsigned long a = (unsigned long)p, lo = (unsigned long)PlatHeapStart(), hi = (unsigned long)EndOfHeap();
+    unsigned int arenaLo, arenaHi;
+    PlatArenaRange(&arenaLo, &arenaHi);     // the whole arena: the presentation pool's blocks are game blocks too
+    unsigned long a = (unsigned long)p, lo = (unsigned long)PlatHeapStart(), hi = arenaHi;
     for (unsigned long mirror = 0; mirror <= 0x30000000ul; mirror += 0x10000000ul) {
         if (mirror != 0x10000000ul && a >= lo + mirror && a < hi + mirror) {
             return true;

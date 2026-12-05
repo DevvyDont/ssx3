@@ -99,8 +99,16 @@ int cDynamicMemMan_free_2(void* list, void* item) __asm__("cDynamicMemMan_free__
  *
  * @param block  the block to free, or null
  */
+#ifdef HOST
+extern "C" int PlatPresFree(void* block);
+#endif /* HOST */
 extern "C" void cMemMan_internalFree(void* block)
 {
+#ifdef HOST
+    if (PlatPresFree(block)) {  // online rollback: a presentation pool block (host/plat/arena.h)
+        return;
+    }
+#endif /* HOST */
     if (block != 0)
     {
         if (cMemBlockMan_isMemBlock(block) != 0)

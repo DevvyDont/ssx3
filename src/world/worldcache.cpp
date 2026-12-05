@@ -10,6 +10,7 @@
 #include "world/worldcache.h"
 #include "world/patchrecord.h"
 #include "bx/bxstring.h"
+#include "pc_hook.h"
 
 // PORT: cMemMan_alloc called as the game's operator new(size, tag, flags, align).
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
@@ -668,6 +669,9 @@ extern "C" void cStreamMan_update(void* p);
 void cWorldCache::update()
 {
     m_WorldView.update();
+    if (PC_HOOK_HANDLED(world_pages, this)) { // PC: a re-simulated tick skips the page work (pc/net/rollback.cpp)
+        return;
+    }
     updatePages();
     cStreamMan_update((char*)&m_StreamMan);
 }
@@ -1490,6 +1494,9 @@ void cWorldView::update()
             mp_SectionState[i].state = kSection_UnLoading;
             break;
         }
+    }
+    if (PC_HOOK_HANDLED(stream_refresh, this)) { // PC: a re-simulated tick keeps the stream foci (pc/net/rollback.cpp)
+        return;
     }
     for (int j = 0; j < 2; j++)
         refreshStreamFocus(j);

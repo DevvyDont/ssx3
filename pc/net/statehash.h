@@ -22,6 +22,10 @@ enum { kStateHashGroupsPerRider = 9, kStateHashRiders = 6, kStateHashGlobalGroup
  */
 unsigned long long PcStateHash(const struct cAI* ai, unsigned int* groups);
 
+/** pc/hooks.cpp's tick_end: the hash line (SSX3_STATE_HASH) and the scripted stop (SSX3_EXIT_TICK) of a tick. */
+struct cGame;
+void PcStateHashTickEnd(struct cGame* game);
+
 /** The name of group @p i (0 .. kStateHashGroups - 1), e.g. "r2.vel" or "rand.ai". */
 const char* PcStateHashGroupName(int i);
 

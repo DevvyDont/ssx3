@@ -49,6 +49,7 @@ extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
 #ifdef HOST
 extern "C" void PlatAllocFill(void* block, int size, unsigned int type);
+extern "C" void* PlatPresAlloc(int size, const char* name, unsigned int type);
 #endif /* HOST */
 
 /**
@@ -78,6 +79,14 @@ extern "C" void* cMemMan_alloc(int size, const char* name, unsigned int type, in
     alignmask = (alignbits - 1) >> 31;
     align &= alignmask;
     align |= (4 << alignbits) & ~alignmask;
+#ifdef HOST
+    {   // online rollback: the streamed hull pages come from the presentation pool, outside the game heap (arena.h)
+        void* pres = PlatPresAlloc(size, name, type);
+        if (pres != 0) {
+            return pres;
+        }
+    }
+#endif /* HOST */
     MUTEX_lock(cMemMan_m_mutex);
     void* block = cMemMan_internalAlloc(size, align, type, headersize);
     MUTEX_unlock(cMemMan_m_mutex);

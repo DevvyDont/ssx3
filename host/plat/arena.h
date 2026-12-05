@@ -75,6 +75,54 @@ void* PlatHostObjectAlloc(unsigned int size, unsigned int ps2Size, const char* t
  */
 int PlatHostObjectFree(void* object);
 
+/* ---- the rollback set (rollset.c; notes/online/ROLLBACK.md) ---------------------------------------------------- */
+
+/**
+ * The game's own .data / .bss: the ranges between the link's markers (tools/port/host_build.py brackets the game units
+ * and hostdata with GameMarkA..D). Host and pc/ data lie outside them.
+ * @return the number of non-empty ranges written to @p ranges (at most @p max; 4 at most)
+ */
+int PlatGameDataRanges(unsigned int (*ranges)[2], int max);
+
+/**
+ * True when the presentation pool is on (RESIDENCY.md H1): SSX3_PRES_POOL=1, or rollback on (SSX3_ROLLBACK=1 or
+ * SSX3_SYNCTEST=K). Decided at the first call (EndOfHeap's, before the game heap exists) and fixed for the run. Then
+ * the arena's top 16 MB hold the streamed hull pages and EndOfHeap ends below them.
+ */
+int PlatPresPoolOn(void);
+
+/** The presentation pool's range [*lo, *hi) (whether on or not). */
+void PlatPresPoolRange(unsigned int* lo, unsigned int* hi);
+
+/**
+ * cMemMan_alloc's host-only branch: a block from the presentation pool for the allocations H1 moves (hull page images
+ * and light pages, "BxStream SHAREDMEM" of type 0x45000000; "cHullPage"; "cHullPage Entries"), zeroed when bit 31 of
+ * @p type asks for it. Fatal when the pool is full.
+ * @return the block, or 0: not a pool allocation (pool off, or another tag), the game heap serves it
+ */
+void* PlatPresAlloc(int size, const char* name, unsigned int type);
+
+/** cMemMan_internalFree's host-only branch: @return 1 when @p block was a pool block (freed), else 0. */
+int PlatPresFree(void* block);
+
+/** The pool's bytes in use, its peak and its block count (for the log). */
+void PlatPresPoolStats(unsigned int* inUse, unsigned int* peak, int* blocks);
+
+/**
+ * The pages written since the last PlatWrittenPagesReset in each of the @p n ranges [ranges[i][0], ranges[i][1])
+ * (page rounded). Linux: soft-dirty bits of the base view and of the EE mirrors (+0x20000000, +0x30000000).
+ * Windows: not available yet (ROLLBACK_HOST.md §5).
+ * @return the number of pages written to @p pages, or -1 (unavailable, or more than @p max)
+ */
+int PlatWrittenPagesIn(const unsigned int (*ranges)[2], int n, unsigned int* pages, unsigned int max);
+
+/**
+ * Starts a new write-tracking period (Linux: clear_refs 4, which clears the soft-dirty bits of the whole process).
+ * A caller copying the pages PlatWrittenPagesIn listed resets before copying, so a write in between is seen next time.
+ * @return 0, or -1 when tracking is unavailable
+ */
+int PlatWrittenPagesReset(void);
+
 #ifdef __cplusplus
 }
 #endif

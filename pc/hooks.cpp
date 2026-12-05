@@ -17,4 +17,36 @@
 // The hooks so far are defined with their features: options_screen, options_select, options_game_screen,
 // options_game_select (pc/options.cpp);
 // game_lock30fps (pc/framerate.cpp); locale_text (pc/text.cpp); title_update (pc/title.cpp); keyboard_update
-// (pc/textentry.cpp); tick_input (pc/record/inputrecord.cpp); tick_end (pc/net/statehash.cpp).
+// (pc/textentry.cpp); update_begin, world_pages, stream_refresh, stream_pause (pc/net/rollback.cpp). Hooks shared by
+// several features dispatch here: tick_input and tick_end.
+#include "net/rollback.h"
+#include "net/statehash.h"
+
+extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
+
+/**
+ * tick_input (cGame::update, just before cAI::update): the rollback's input check of a re-simulated tick, else the
+ * input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
+ * @param game the game module whose AI is about to tick
+ */
+extern "C" void PcHook_tick_input(struct cGame* game)
+{
+    if (PcRollbackTickInput(game)) {
+        return;
+    }
+    PcInputRecordTick(game);
+}
+
+/**
+ * tick_end (cGame::update, at the end of a simulated tick): the rollback's record or check of the tick's state hash
+ * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
+ * (pc/net/statehash.cpp).
+ * @param game the game module that has just simulated a tick
+ */
+extern "C" void PcHook_tick_end(struct cGame* game)
+{
+    if (PcRollbackTickEnd(game)) {
+        return;
+    }
+    PcStateHashTickEnd(game);
+}

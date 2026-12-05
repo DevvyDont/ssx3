@@ -26,6 +26,19 @@ int AudioOutQueued(void);
 /** Finishes the WAV file (its sizes) and closes the device. Safe to call more than once; also run at exit. */
 void AudioOutClose(void);
 
+/**
+ * Online rollback (pc/net/rollback.cpp): while held, the driver tick's alarm asks for no buffer, so the game's sound
+ * thread (SNDDRV_thread) does not run while the simulation is restored and re-simulated; the sound requests the
+ * re-simulation makes are then dropped with the sound state it puts back (notes/online/ROLLBACK.md). A hold is taken
+ * only while the thread is idle: no driver tick asked for and not yet sent back (it would run on the restored state).
+ * @param hold  1 to hold, 0 to release
+ * @return 1 when done; 0 when a hold could not be taken (a driver tick is out: try again at a later frame)
+ */
+int PlatAudioHold(int hold);
+
+/** The driver ticks postponed by holds so far (for the log). */
+unsigned int PlatAudioHeldTicks(void);
+
 #ifdef __cplusplus
 }
 #endif

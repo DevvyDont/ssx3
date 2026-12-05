@@ -1478,7 +1478,15 @@ static inline int canUpdate_2306B8(cGame* self)
 
 static inline int updatePause_2306B8(cGame* self)
 {
+#ifdef HOST
+    int forced = 0;
+    PC_HOOK(stream_pause, self, &forced); // PC: a re-simulated frame repeats its first run's pause (pc/net/rollback)
+    if (forced != 2
+        && (forced == 1 || cGameViewMan_isStreamReady(((char*)self->ViewMan)) == 0
+            || self->SectionMan->m_bStreamReady == 0)) {
+#else
     if (cGameViewMan_isStreamReady(((char*)self->ViewMan)) == 0 || self->SectionMan->m_bStreamReady == 0) {
+#endif /* HOST */
         self->World->m_pWorldCache->m_StreamMan.m_bLimitBandWidth = 0;
         self->World->update();
         cGameViewMan_updateAll(((char*)self->ViewMan));
@@ -1491,10 +1499,15 @@ static inline int updatePause_2306B8(cGame* self)
         }
         self->IsStreamPaused = 1;
         if (self->m_bFlushStreamer != 0) {
-            cPS2GraphicsMan* ps2GraphicsMan = GrMan;
-            ps2GraphicsMan->FlushRenderer();
-            cGameViewMan_updateStreamFocus(((char*)self->ViewMan));
-            cWorldCache_flushInActivePages(self->World->m_pWorldCache);
+#ifdef HOST
+            if (forced != 1) // a re-simulated pause skips the streamer flush (page work)
+#endif /* HOST */
+            {
+                cPS2GraphicsMan* ps2GraphicsMan = GrMan;
+                ps2GraphicsMan->FlushRenderer();
+                cGameViewMan_updateStreamFocus(((char*)self->ViewMan));
+                cWorldCache_flushInActivePages(self->World->m_pWorldCache);
+            }
             self->m_bFlushStreamer = 0;
         }
         return 0;
@@ -1585,6 +1598,7 @@ static inline int updateState_2306B8(cGame* self)
  */
 void cGame::update()
 {
+    PC_HOOK(update_begin, this); // PC: online rollback's frame boundary: snapshots, the sync test (pc/net/rollback.cpp)
     if (ViewMan->m_uiNumView >= 2) {
         cAppMan_TheAppMan->mLock30Fps = 1;
     } else {

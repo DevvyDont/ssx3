@@ -228,11 +228,12 @@ void Record(const cAI* ai, int players)
 } // namespace
 
 /**
- * The hook tick_input (cGame::update, just before cAI::update; include/pc_hook.h): with input_record on, records the
- * human riders' pads for this tick, starting a file when a race starts (or restarts). Off: returns at once.
+ * The recorder's part of the hook tick_input (cGame::update, just before cAI::update; include/pc_hook.h, pc/hooks.cpp:
+ * never for a re-simulated tick): with input_record on, records the human riders' pads for this tick, starting a file
+ * when a race starts (or restarts). Off: returns at once.
  * @param game the game module whose AI is about to tick
  */
-extern "C" void PcHook_tick_input(struct cGame* game)
+extern "C" void PcInputRecordTick(struct cGame* game)
 {
     if (sOn < 0) {
         sOn = PlatSettingInt("input_record", 0) != 0;
