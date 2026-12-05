@@ -334,8 +334,8 @@ cPCModelCache::cPCModelCache()
     memset(mColours, 0, sizeof mColours);
     mRetiredModels = 0;
     mRetiredColours = 0;
-    mOldModels[0] = mOldModels[1] = 0;
-    mOldColours[0] = mOldColours[1] = 0;
+    mOldModels[0] = mOldModels[1] = mOldModels[2] = 0;
+    mOldColours[0] = mOldColours[1] = mOldColours[2] = 0;
     memset(&mStats, 0, sizeof mStats);
 }
 
@@ -616,23 +616,29 @@ const sGfxInstanceColours* cPCModelCache::Colours(const tInstanceRecord* instanc
 
 void cPCModelCache::EndFrame()
 {
-    if (GfxPaceKeep()) {                // round F1: the two ticks the paced pictures show may still use them
-        sModelEntry* m = mOldModels[1];
-        mOldModels[1] = mOldModels[0];
+    if (int keep = GfxPaceKeepFrames()) {   // round F1: the two ticks the paced pictures show may still use them
+        sModelEntry* m = mOldModels[keep - 1];  // (round R1: three with the render thread)
+        sColourEntry* c = mOldColours[keep - 1];
+        for (int i = keep - 1; i > 0; i--) {
+            mOldModels[i] = mOldModels[i - 1];
+            mOldColours[i] = mOldColours[i - 1];
+        }
         mOldModels[0] = mRetiredModels;
         mRetiredModels = m;
-        sColourEntry* c = mOldColours[1];
-        mOldColours[1] = mOldColours[0];
         mOldColours[0] = mRetiredColours;
         mRetiredColours = c;
     }
+    if (mRetiredModels || mRetiredColours)
+        GfxPaceCheckFree("the model cache's meshes or colours");
     while (sModelEntry* e = mRetiredModels) {
         mRetiredModels = e->mNext;
+        GfxPacePoison(e);
         free(e);
         mStats.mModelsFreed++;
     }
     while (sColourEntry* e = mRetiredColours) {
         mRetiredColours = e->mNext;
+        GfxPacePoison(e);
         free(e);
         mStats.mColoursFreed++;
     }

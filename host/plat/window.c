@@ -374,20 +374,39 @@ void* PlatWindowNativeHandle(void)
     return SDL_GetPointerProperty(SDL_GetWindowProperties(gWindow), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL);
 }
 
+// round R1: what the window's thread last read, for other threads (the render thread: SDL's window calls belong to
+// the window's thread); single words, read relaxed
+static int gCachedWidth, gCachedHeight;
+static float gCachedHz;
+
 void PlatWindowPixelSize(int* width, int* height)
 {
     *width = *height = 0;
+    if (gWindow && gOwner && SDL_GetCurrentThreadID() != gOwner) {
+        *width = __atomic_load_n(&gCachedWidth, __ATOMIC_RELAXED);
+        *height = __atomic_load_n(&gCachedHeight, __ATOMIC_RELAXED);
+        return;
+    }
     if (gWindow && !(SDL_GetWindowFlags(gWindow) & SDL_WINDOW_MINIMIZED))
         SDL_GetWindowSizeInPixels(gWindow, width, height);
+    __atomic_store_n(&gCachedWidth, *width, __ATOMIC_RELAXED);
+    __atomic_store_n(&gCachedHeight, *height, __ATOMIC_RELAXED);
 }
 
 float PlatWindowRefreshRate(void)
 {
     const SDL_DisplayMode* mode;
+    float hz;
     if (!gWindow)
         return 0.0f;
+    if (gOwner && SDL_GetCurrentThreadID() != gOwner) {
+        __atomic_load(&gCachedHz, &hz, __ATOMIC_RELAXED);
+        return hz;
+    }
     mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(gWindow));
-    return mode ? mode->refresh_rate : 0.0f;
+    hz = mode ? mode->refresh_rate : 0.0f;
+    __atomic_store(&gCachedHz, &hz, __ATOMIC_RELAXED);
+    return hz;
 }
 
 /**
@@ -435,6 +454,11 @@ void PlatWindowPump(void)
     PlatConsolePump(gWindow);
     PlatTextPump(gWindow);              // round K4: its script, SDL's text input on while the game's keyboard is up
     PumpEvents();
+    {
+        int w, h;
+        PlatWindowPixelSize(&w, &h);    // round R1: the size and refresh rate for the render thread (cached)
+        PlatWindowRefreshRate();
+    }
 }
 
 /**

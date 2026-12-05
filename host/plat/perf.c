@@ -49,6 +49,9 @@ typedef struct {
 } sWindow;
 
 static pthread_mutex_t gLock = PTHREAD_MUTEX_INITIALIZER;     // gLines, gPending*, gEventWait (the timer thread)
+// round R1: the measuring window (gWin, gFrames, gView): the render thread's pictures (PlatPerfPresented, GpuTime,
+// DisplayWait, PresenterBegin / End) and main's game frames (PlatPerfGameFrame). Taken before gLock
+static pthread_mutex_t gWinLock = PTHREAD_MUTEX_INITIALIZER;
 static int gInit;
 static int gOverlay;                // perf_overlay / `perf on|off`
 static unsigned int gItems;
@@ -164,10 +167,14 @@ int PlatPerfWantGpu(void)
 
 unsigned int PlatPerfView(sPlatPerfView* view)
 {
+    unsigned int serial;
     Init();
+    pthread_mutex_lock(&gWinLock);      // round R1
     *view = gView;
+    serial = gView.serial;
+    pthread_mutex_unlock(&gWinLock);
     view->pingMs = gPing;
-    return gView.serial;
+    return serial;
 }
 
 /** Round R2: the CPU time of the whole process (every thread) in s, or < 0 when the system cannot tell. */
@@ -274,7 +281,8 @@ static sFrameRec* FindFrame(int frame)
     return best;
 }
 
-void PlatPerfPresented(int frame, unsigned long long swapNs)
+/** PlatPerfPresented's work (gWinLock held). */
+static void Presented(int frame, unsigned long long swapNs)
 {
     unsigned long long now = HostMonotonicNs();
     sFrameRec* r;
@@ -282,8 +290,7 @@ void PlatPerfPresented(int frame, unsigned long long swapNs)
     if (!gWin.startNs) {
         ResetWindow(now);
         return;
-    }
-    gWin.pictures++;
+    }    gWin.pictures++;
     if (gTimes && gLastPictureNs)
         fprintf(gTimes, "%d %llu\n", frame, (now - gLastPictureNs) / 1000ull);
     gLastPictureNs = now;
@@ -305,10 +312,19 @@ void PlatPerfPresented(int frame, unsigned long long swapNs)
         EndWindow(now);
 }
 
+void PlatPerfPresented(int frame, unsigned long long swapNs)
+{
+    pthread_mutex_lock(&gWinLock);
+    Presented(frame, swapNs);
+    pthread_mutex_unlock(&gWinLock);
+}
+
 void PlatPerfGpuTime(unsigned long long ns)
 {
+    pthread_mutex_lock(&gWinLock);
     gWin.gpuNs += ns;
     gWin.gpuCount++;
+    pthread_mutex_unlock(&gWinLock);
 }
 
 void PlatPerfGameFrame(int frame)
@@ -316,6 +332,7 @@ void PlatPerfGameFrame(int frame)
     int read = PlatInputLinesRead(), l;
     sFrameRec* r = &gFrames[(unsigned int)frame % kFrames];
     Init();
+    pthread_mutex_lock(&gWinLock);
     gWin.gameFrames++;
     memset(r, 0, sizeof *r);
     r->frame = frame;
@@ -338,11 +355,14 @@ void PlatPerfGameFrame(int frame)
     }
     pthread_mutex_unlock(&gLock);
     r->sampleNs = gLastSampleNs;
+    pthread_mutex_unlock(&gWinLock);
 }
 
 void PlatPerfDisplayWait(unsigned long long ns)
 {
+    pthread_mutex_lock(&gWinLock);
     gWin.displayNs += ns;
+    pthread_mutex_unlock(&gWinLock);
 }
 
 void PlatPerfPresenterBegin(void)
@@ -353,8 +373,10 @@ void PlatPerfPresenterBegin(void)
 
 void PlatPerfPresenterEnd(void)
 {
+    pthread_mutex_lock(&gWinLock);
     gWin.presenterNs += HostMonotonicNs() - gPresenterStartNs;
     gInPresenter = 0;
+    pthread_mutex_unlock(&gWinLock);
 }
 
 void PlatPerfInputEvent(unsigned long long hostNs)
@@ -414,7 +436,9 @@ void PlatPerfPadSample(int line, int scriptChange)
 
 void PlatPerfOverlayCost(unsigned long long ns)
 {
+    pthread_mutex_lock(&gWinLock);
     gWin.overlayNs += ns;
+    pthread_mutex_unlock(&gWinLock);
 }
 
 void PlatPerfSetPing(float ms)

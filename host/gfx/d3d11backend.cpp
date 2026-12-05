@@ -19,6 +19,7 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include <dxgi1_2.h>
 #include <dxgi1_5.h>
 #include <d3dcompiler.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -3418,9 +3419,16 @@ void cGfxD3D11Backend::pollZSamples(int wait)
     }
 }
 
+/**
+ * Round R1: the depth answers' table: written by the picture that read them (the render thread with render_thread =
+ * 1) and read by the game's render on main (ZSampleResult), which so never waits for a picture's back-end lock.
+ */
+static pthread_mutex_t gZLock = PTHREAD_MUTEX_INITIALIZER;
+
 /** Keeps the newest answer per key (a ring of kZResults when keys are new). */
 void cGfxD3D11Backend::storeZResult(const void* key, int visible, int total)
 {
+    pthread_mutex_lock(&gZLock);
     int slot = -1;
     for (int k = 0; k < kZResults && slot < 0; k++)
         if (mZResults[k].mKey == key)
@@ -3432,18 +3440,22 @@ void cGfxD3D11Backend::storeZResult(const void* key, int visible, int total)
     mZResults[slot].mKey = key;
     mZResults[slot].mVisible = visible;
     mZResults[slot].mTotal = total;
+    pthread_mutex_unlock(&gZLock);
 }
 
 int cGfxD3D11Backend::ZSampleResult(const void* key, int* visible, int* total)
 {
-    for (int k = 0; k < kZResults; k++) {
+    int found = 0;
+    pthread_mutex_lock(&gZLock);            // round R1 (storeZResult)
+    for (int k = 0; k < kZResults && !found; k++) {
         if (mZResults[k].mKey == key) {
             *visible = mZResults[k].mVisible;
             *total = mZResults[k].mTotal;
-            return 1;
+            found = 1;
         }
     }
-    return 0;
+    pthread_mutex_unlock(&gZLock);
+    return found;
 }
 
 /**

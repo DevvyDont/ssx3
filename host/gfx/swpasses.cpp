@@ -4,10 +4,17 @@
  * GS steps on the frame bytes, each integer step floored as the GS does ((A - B) * C >> 7, COLCLAMP).
  */
 
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "swbackend.h"
+
+/**
+ * Round R1: the depth answers' table (mZResults): written by the picture that read them (the render thread with
+ * render_thread = 1) and read by the game's render on main (ZSampleResult), which so never waits for a picture.
+ */
+static pthread_mutex_t gZLock = PTHREAD_MUTEX_INITIALIZER;
 
 namespace {
 
@@ -276,6 +283,7 @@ void cGfxSoftwareBackend::zSamples(const sGfxDrawList& list)
             }
         }
         int slot = -1;
+        pthread_mutex_lock(&gZLock);
         for (int k = 0; k < kZResults && slot < 0; k++)
             if (mZResults[k].mKey == q.mKey)
                 slot = k;
@@ -287,17 +295,21 @@ void cGfxSoftwareBackend::zSamples(const sGfxDrawList& list)
         mZResults[slot].mVisible = visible;
         mZResults[slot].mTotal = total;
         mZResults[slot].mFrame = list.mFrame;
+        pthread_mutex_unlock(&gZLock);
     }
 }
 
 int cGfxSoftwareBackend::ZSampleResult(const void* key, int* visible, int* total)
 {
-    for (int k = 0; k < kZResults; k++) {
+    int found = 0;
+    pthread_mutex_lock(&gZLock);            // round R1 (gZLock)
+    for (int k = 0; k < kZResults && !found; k++) {
         if (mZResults[k].mKey == key) {
             *visible = mZResults[k].mVisible;
             *total = mZResults[k].mTotal;
-            return 1;
+            found = 1;
         }
     }
-    return 0;
+    pthread_mutex_unlock(&gZLock);
+    return found;
 }

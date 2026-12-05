@@ -96,7 +96,7 @@ cPCBezierMan::cPCBezierMan()
 {
     mBuckets = (sEntry**)calloc(kBuckets, sizeof(sEntry*));
     mRetiredList = 0;
-    mRetiredOld[0] = mRetiredOld[1] = 0;
+    mRetiredOld[0] = mRetiredOld[1] = mRetiredOld[2] = 0;
     memset(&mCache, 0, sizeof mCache);
     const char* weld = GfxGetEnv("SSX3_GFX_WELD");
     mWeldDistance = weld ? (float)atof(weld) : kDefaultWeld;
@@ -113,6 +113,8 @@ cPCBezierMan::cPCBezierMan()
 
 cPCBezierMan::~cPCBezierMan()
 {
+    GfxPaceDrop();                      // round F1: the paced pictures' grids go (round R1: first: the render
+                                        // thread lets go of them before they are freed)
     for (int b = 0; mBuckets && b < kBuckets; b++) {
         while (sEntry* e = mBuckets[b]) {
             mBuckets[b] = e->mNext;
@@ -120,13 +122,12 @@ cPCBezierMan::~cPCBezierMan()
         }
     }
     EndFrame();
-    for (int g = 0; g < 2; g++) {
+    for (int g = 0; g < 3; g++) {
         while (sEntry* e = mRetiredOld[g]) {
             mRetiredOld[g] = e->mNext;
             free(e);
         }
     }
-    GfxPaceDrop();                      // round F1: the paced pictures' grids are gone
     free(mBuckets);
     free(mWeldBuckets);
     free(mPoints);
@@ -328,14 +329,18 @@ const sGfxPatchGrid* cPCBezierMan::Grid(const tPatchRecord* patch)
 
 void cPCBezierMan::EndFrame()
 {
-    if (GfxPaceKeep()) {                // round F1: the two ticks the paced pictures show may still use them
-        sEntry* e = mRetiredOld[1];
-        mRetiredOld[1] = mRetiredOld[0];
+    if (int keep = GfxPaceKeepFrames()) {   // round F1: the two ticks the paced pictures show may still use them
+        sEntry* e = mRetiredOld[keep - 1];  // (round R1: three with the render thread)
+        for (int i = keep - 1; i > 0; i--)
+            mRetiredOld[i] = mRetiredOld[i - 1];
         mRetiredOld[0] = mRetiredList;
         mRetiredList = e;
     }
+    if (mRetiredList)
+        GfxPaceCheckFree("the Bezier cache's grids");
     while (sEntry* e = mRetiredList) {
         mRetiredList = e->mNext;
+        GfxPacePoison(e);
         free(e);
         mCache.mFreed++;
     }

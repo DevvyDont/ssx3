@@ -1,5 +1,6 @@
 // Host platform layer: plat/gfx, the frame pacer (see framepace.h; notes/port/FRAMERATE.md). Never compiled by the PS2
 // build.
+#include <malloc.h>
 #include <math.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -8,6 +9,7 @@
 
 #include "framepace.h"
 #include "gfxdraw.h"
+#include "xxh3.h"
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
 #include "../plat/perf.h"
@@ -33,6 +35,19 @@ int gSmooth = 1;                    ///< round O2: frame_smoothing: blend the tw
 int gSkip = 1;                      ///< round O2: native: one picture every gSkip ticks (background_fps under 60)
 int gGameplay = 1;                  ///< round O2: a race, not paused (GfxPaceSetGameplay): fps, else menu_fps
 unsigned int gGen = ~0u;            ///< the settings' generation last read
+int gRenderThread = -1;             ///< round R1: settings render_thread (read once; -1: not yet)
+int gRtCheck;                       ///< round R1: SSX3_RT_CHECK=1: the render thread's ownership rules checked
+
+/** Round R1: settings render_thread (SSX3_RENDER_THREAD), read once: pictures drawn by a host thread of its own. */
+int RenderThreadWanted()
+{
+    if (gRenderThread < 0) {
+        gRenderThread = PlatSettingInt("render_thread", 1) != 0;
+        const char* check = getenv("SSX3_RT_CHECK");
+        gRtCheck = check && *check && *check != '0';
+    }
+    return gRenderThread;
+}
 
 /**
  * Round O2: a rate setting -> the least time between pictures: native (or empty, 0) 0, uncapped kMinIntervalNs,
@@ -131,6 +146,11 @@ struct sTick {
     sGfxDrawList mList;
     unsigned long long mSubmitNs;   ///< when DrawFrame handed it over (HostMonotonicNs)
     unsigned long long mVblank;     ///< HostVblankCount then
+    // round R1: what the render thread needs of this tick's pacing (main's values when it was published)
+    unsigned long long mPeriodNs;   ///< HostVblankPeriodNs
+    unsigned long long mIntervalNs; ///< gIntervalNs
+    int mVsync, mSmooth;            ///< gVsync, gSmooth
+    unsigned int mSeq;              ///< the publication's number (mPubSeq)
 };
 
 /** One interpolated record of the newer tick: its object matrix, or its skinned vertices into mOut. */
@@ -320,6 +340,8 @@ public:
     virtual void EndFrame(const sGfxDrawList& list);
     virtual int ZSampleResult(const void* key, int* visible, int* total)
     {
+        if (mThreadOn)              // round R1: the back ends keep their answers under a lock of their own
+            return mReal->ZSampleResult(key, visible, total);
         Lock l(this);
         return mReal->ZSampleResult(key, visible, total);
     }
@@ -346,6 +368,17 @@ public:
     int Present(unsigned long long untilNs, unsigned long long deadlineNs, int mayRunLate);
     /** GfxPaceDrop. */
     void Drop();
+    /** Round R1: the render thread's body (RenderMain). */
+    void RenderLoop();
+    /** Round R1: at exit: stops the render thread after its picture (at most 0.5 s), unless called on it. */
+    void StopThread();
+    /** Round R1: the render thread runs (set once by main, before it starts). */
+    int ThreadOn() const { return mThreadOn; }
+    /**
+     * Round R1, SSX3_RT_CHECK: called where the frame arena or a cache frees what drawn frames point into (after the
+     * newest publication): the render thread must hold no tick older than the one published before it.
+     */
+    void CheckFree(const char* what);
 
 private:
     /**
@@ -373,15 +406,42 @@ private:
     void log(const sGfxDrawList& list, int pictures);
     unsigned long long intervalNs() const;
     void scheduleNext(unsigned long long startNs);
+    int copyTick(sTick& t, const sGfxDrawList& list);
+    // round R1: the render thread (notes/port/RENDERTHREAD.md)
+    int startThread();
+    void publish(const sGfxDrawList& list, unsigned long long now);
+    void take();
+    unsigned long long picture();
+    void dropSync();
+    void checkRender(const char* what) const;
+    void checkPicture();
+    unsigned long long olderHash() const;
 
     cGfxBackend* mReal;
     pthread_mutex_t mMutex;
     int mWaiting;                   ///< threads waiting for mMutex (Lock)
     unsigned int mOtherMs;          ///< when another thread last used the back end (HostMonotonicNs >> 20, ~1 ms)
     int mStripFrame, mStripCount;   ///< SSX3_PACE_STRIP=F:N
-    sTick mTicks[2];
-    int mNewer;                     ///< mTicks[mNewer] is the newer tick, mTicks[mNewer ^ 1] the older
+    sTick mTicks[3];                ///< round R1: three (main copies into the one the render thread cannot hold)
+    int mNewer;                     ///< mTicks[mNewer] is the newer tick, mTicks[mOlder] the older
+    int mOlder;
     int mHave;                      ///< ticks kept since the start or the last Drop (0, 1, 2 = both)
+    // round R1: the render thread and the hand-over (mHand guards mPub*, mTakenSeq, mDropReq, mStop, mStopped,
+    // and the render side's switch of mNewer / mOlder / mHave in take)
+    pthread_t mThread;
+    int mThreadOn;                  ///< the render thread runs (main sets it before the thread starts)
+    pthread_mutex_t mHand;
+    pthread_cond_t mHandCv;
+    int mPubNewer, mPubOlder;       ///< the slots of the latest two publications (-1: none)
+    unsigned int mPubSeq, mTakenSeq;    ///< publications made, and the newest the render thread took
+    int mDropReq, mStop, mStopped;
+    unsigned int mHeldOlderSeq;     ///< the publication number of the render thread's older tick (mHave == 2)
+    unsigned long long mPeriodNs, mTickIntervalNs;  ///< the newer tick's pacing values (render side)
+    int mTickVsync, mTickSmooth;
+    int mOwed;                      ///< the newer tick has had no picture yet: one is drawn even while others upload
+    unsigned long long mOlderHash;  ///< SSX3_RT_CHECK: the older tick's arrays when taken
+    unsigned int mFenceWaits;       ///< main waited for the render thread to take the last tick (count, time)
+    unsigned long long mFenceNs, mFenceMaxNs;
     int mTicksBetween;              ///< vblanks between the two (1; 2 at the game's 30 fps lock)
     sRecordLerp* mRecords;
     int mNumRecords, mMaxRecords;
@@ -433,10 +493,10 @@ cGfxPaceBackend* gPacer;
 extern const sHostPresenter kPresenter;    ///< (below) round O2: set when the pacer first paces
 
 cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
-    : mReal(real), mNewer(0), mHave(0), mTicksBetween(1), mRecords(0), mNumRecords(0), mMaxRecords(0), mViews(0),
-      mNumViews(0), mMaxViews(0), mOut(0), mNumOut(0), mMaxOut(0), mHash(0), mHashSize(0), mUsed(0), mMaxUsed(0),
-      mLastPresentNs(0), mDueNs(0), mCostNs(1000000), mLogSkipped(0), mSubFrame(0), mLogTicks(0), mLogPictures(0),
-      mLogMin(1 << 30), mLogMax(0), mLogSnapViews(0),
+    : mReal(real), mNewer(0), mOlder(1), mHave(0), mTicksBetween(1), mRecords(0), mNumRecords(0), mMaxRecords(0),
+      mViews(0), mNumViews(0), mMaxViews(0), mOut(0), mNumOut(0), mMaxOut(0), mHash(0), mHashSize(0), mUsed(0),
+      mMaxUsed(0), mLastPresentNs(0), mDueNs(0), mCostNs(1000000), mLogSkipped(0), mSubFrame(0), mLogTicks(0),
+      mLogPictures(0), mLogMin(1 << 30), mLogMax(0), mLogSnapViews(0),
       mLogLerpViews(0), mLogWorlds(0), mLogChars(0), mLogDropped(0), mLogMaxGapNs(0), mLogStartNs(0),
       mLogCopyBytes(0.0), mTrace(0)
 {
@@ -450,6 +510,17 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     mLogProjs = mLogFx = 0;
     memset(mTicks, 0, sizeof mTicks);
     pthread_mutex_init(&mMutex, 0);
+    pthread_mutex_init(&mHand, 0);
+    pthread_cond_init(&mHandCv, 0);
+    mThreadOn = 0;
+    mPubNewer = mPubOlder = -1;
+    mPubSeq = mTakenSeq = mHeldOlderSeq = 0;
+    mDropReq = mStop = mStopped = 0;
+    mPeriodNs = mTickIntervalNs = 0;
+    mTickVsync = mTickSmooth = mOwed = 0;
+    mOlderHash = 0;
+    mFenceWaits = 0;
+    mFenceNs = mFenceMaxNs = 0;
     mWaiting = 0;
     mOtherMs = 0;
     mStripFrame = -1;
@@ -466,7 +537,8 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
 
 cGfxPaceBackend::~cGfxPaceBackend()
 {
-    for (int i = 0; i < 2; i++)
+    StopThread();
+    for (int i = 0; i < 3; i++)
         GfxDrawListFree(&mTicks[i].mList);
     free(mRecords);
     free(mViews);
@@ -491,6 +563,7 @@ cGfxPaceBackend::~cGfxPaceBackend()
 /** Puts the newer tick's records and views back as the game made them (before it becomes the older one). */
 void cGfxPaceBackend::restoreNewer()
 {
+    checkRender("restoreNewer");
     sGfxDrawList& b = mTicks[mNewer].mList;
     for (int i = 0; i < mNumRecords; i++) {
         sGfxRecord& r = b.mRecords[mRecords[i].mRecord];
@@ -507,7 +580,8 @@ void cGfxPaceBackend::restoreNewer()
 /** What moves between the two ticks: the views (the camera) and the movable records found in both. */
 void cGfxPaceBackend::match()
 {
-    const sGfxDrawList& a = mTicks[mNewer ^ 1].mList;
+    checkRender("match");
+    const sGfxDrawList& a = mTicks[mOlder].mList;
     sGfxDrawList& b = mTicks[mNewer].mList;
     mNumRecords = mNumViews = mNumOut = 0;
     mNumProjLerps = mPicNeed = 0;
@@ -783,7 +857,7 @@ void cGfxPaceBackend::matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, flo
  */
 void cGfxPaceBackend::moveImmediate(sGfxDrawList& b, float alpha)
 {
-    const sGfxDrawList& a = mTicks[mNewer ^ 1].mList;
+    const sGfxDrawList& a = mTicks[mOlder].mList;
     const float k = 1.0f - alpha;
     for (int i = 0; i < mNumProjLerps; i++) {
         sProjLerp& l = mProjLerps[i];
@@ -924,6 +998,7 @@ void cGfxPaceBackend::traceFx(const sGfxDrawList& b, float alpha)
 /** The newer tick's list with its movable parts at @p alpha between the older tick (0) and it (1), drawn. */
 void cGfxPaceBackend::draw(float alpha)
 {
+    checkRender("draw");
     sGfxDrawList& b = mTicks[mNewer].mList;
     const float k = 1.0f - alpha;
     for (int i = 0; i < mNumViews; i++) {
@@ -978,35 +1053,9 @@ void cGfxPaceBackend::draw(float alpha)
     mNumSaves = 0;
 }
 
-void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
+/** Copies @p list into kept tick @p t (its storage grows as needed). @return 0 when there was no memory for it */
+int cGfxPaceBackend::copyTick(sTick& t, const sGfxDrawList& list)
 {
-    unsigned long long now = HostMonotonicNs();
-    ReadMode();                             // round O2: the settings, the game's state and the focus, live
-    if (gMode == 1 && !gKeep) {
-        gKeep = 1;                          // the caches keep two ticks from now on; the kernel calls the presenter
-        HostSetPresenter(&kPresenter);
-    }
-    if (gMode == 0) {                       // native: this tick's own picture (one every gSkip ticks)
-        if (mHave > 0)
-            Drop();                         // the presenter has nothing to show
-        static unsigned int sTicks;
-        if (gSkip > 1 && sTicks++ % (unsigned int)gSkip) {
-            PlatWindowPump();               // no picture, but the window's events
-            return;
-        }
-        Lock lock(this);
-        mReal->BeginFrame(list);
-        mReal->Draw(list);
-        mReal->EndFrame(list);
-        mLastPresentNs = now;
-        return;
-    }
-    int idlePictures = mSubFrame;           // pictures since the last tick
-    log(list, idlePictures);
-    if (mHave > 0)
-        restoreNewer();
-    mNewer ^= 1;
-    sTick& t = mTicks[mNewer];
     sGfxDrawList& d = t.mList;
     int ok = CopyArray((void**)&d.mVertices, &d.mMaxVertices, list.mVertices, list.mNumVertices, sizeof(sGfxVertex))
              && CopyArray((void**)&d.mDraws, &d.mMaxDraws, list.mDraws, list.mNumDraws, sizeof(sGfxDraw))
@@ -1033,6 +1082,48 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
     d.mWide = list.mWide;
     d.mOverlayState = list.mOverlayState;
     d.mSubFrame = 0;
+    return ok;
+}
+
+void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
+{
+    unsigned long long now = HostMonotonicNs();
+    ReadMode();                             // round O2: the settings, the game's state and the focus, live
+    if (gMode == 1 && !gKeep) {
+        gKeep = 1;                          // the caches keep two ticks from now on; the kernel calls the presenter
+        if (!RenderThreadWanted())          // (round R1: or the render thread draws, once it runs: below)
+            HostSetPresenter(&kPresenter);
+    }
+    if (gMode == 0) {                       // native: this tick's own picture (one every gSkip ticks)
+        if (mThreadOn)
+            dropSync();                     // round R1: the render thread forgets its ticks (it idles)
+        else if (mHave > 0)
+            Drop();                         // the presenter has nothing to show
+        static unsigned int sTicks;
+        if (gSkip > 1 && sTicks++ % (unsigned int)gSkip) {
+            PlatWindowPump();               // no picture, but the window's events
+            return;
+        }
+        Lock lock(this);
+        mReal->BeginFrame(list);
+        mReal->Draw(list);
+        mReal->EndFrame(list);
+        mLastPresentNs = now;
+        return;
+    }
+    if (mThreadOn) {                        // round R1: the render thread draws; main hands the tick over
+        publish(list, now);
+        PlatWindowPump();                   // (the back end's EndFrame runs on the render thread: no pump there)
+        return;
+    }
+    int idlePictures = mSubFrame;           // pictures since the last tick
+    log(list, idlePictures);
+    if (mHave > 0)
+        restoreNewer();
+    mOlder = mNewer;
+    mNewer ^= 1;
+    sTick& t = mTicks[mNewer];
+    int ok = copyTick(t, list);
     mLogCopyBytes += (double)list.mNumVertices * sizeof(sGfxVertex) + (double)list.mNumDraws * sizeof(sGfxDraw)
                      + (double)list.mNumRecords * sizeof(sGfxRecord);
     if (!ok) {
@@ -1045,7 +1136,7 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         return;
     }
     unsigned long long vblank = HostVblankCount();
-    mTicksBetween = mHave > 0 ? (int)(vblank - mTicks[mNewer ^ 1].mVblank) : 1;
+    mTicksBetween = mHave > 0 ? (int)(vblank - mTicks[mOlder].mVblank) : 1;
     if (mTicksBetween < 1)
         mTicksBetween = 1;
     t.mSubmitNs = now;
@@ -1061,17 +1152,19 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         for (int k = 1; k <= mStripCount; k++)      // SSX3_PACE_STRIP=F:N: N pictures at alpha k / N, at once
             draw((float)k / (float)mStripCount);
         mLastPresentNs = HostMonotonicNs();
-        return;
-    }
-    // a picture is due but none came since the last tick (the game never waited: it used the whole tick): this
-    // tick's own, at once
-    if (now >= mLastPresentNs + gIntervalNs && (idlePictures == 0 || mHave < 2)) {
+    } else if (now >= mLastPresentNs + gIntervalNs && (idlePictures == 0 || mHave < 2)) {
+        // a picture is due but none came since the last tick (the game never waited: it used the whole tick): this
+        // tick's own, at once
         mLastPresentNs = now;
         scheduleNext(now);
         draw(1.0f);
         if (mTrace)
             fprintf(mTrace, "P %llu %d %d 1.000\n", now, list.mFrame, mSubFrame);
     }
+    // round R1: render_thread: from the first paced tick that main drew (the window is open: its owner is main),
+    // the render thread draws the pictures
+    if (RenderThreadWanted() && mLastPresentNs && !startThread())
+        HostSetPresenter(&kPresenter);      // (no thread: main presents, as with render_thread = 0)
 }
 
 /**
@@ -1080,8 +1173,8 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
  */
 unsigned long long cGfxPaceBackend::intervalNs() const
 {
-    unsigned long long interval = gIntervalNs;
-    float hz = gVsync && !mReal->DisplayPaced() ? PlatWindowRefreshRate() : 0.0f;
+    unsigned long long interval = mThreadOn ? mTickIntervalNs : gIntervalNs;     // (round R1: the newer tick's)
+    float hz = (mThreadOn ? mTickVsync : gVsync) && !mReal->DisplayPaced() ? PlatWindowRefreshRate() : 0.0f;
     static float sLoggedHz;
     if (hz != sLoggedHz) {
         sLoggedHz = hz;
@@ -1170,10 +1263,334 @@ int cGfxPaceBackend::Present(unsigned long long untilNs, unsigned long long dead
 
 void cGfxPaceBackend::Drop()
 {
+    if (mThreadOn) {                // round R1: the render thread holds the ticks: it lets them go (synchronous)
+        dropSync();
+        return;
+    }
     if (mHave > 0)
         restoreNewer();
     mHave = 0;
     mLogDropped++;
+}
+
+// ---- round R1: the render thread (notes/port/RENDERTHREAD.md) ------------------------------------------------------
+
+/** Round R1: the render thread's entry. */
+void* RenderMain(void* pacer)
+{
+    ((cGfxPaceBackend*)pacer)->RenderLoop();
+    return 0;
+}
+
+/** Round R1: at exit, the render thread stops before the other atexit handlers (the log's) run. */
+void StopAtExit()
+{
+    if (gPacer)
+        gPacer->StopThread();
+}
+
+/** SSX3_RT_CHECK: the render side's state is the render thread's alone once it runs. */
+void cGfxPaceBackend::checkRender(const char* what) const
+{
+    if (gRtCheck && mThreadOn && !pthread_equal(pthread_self(), mThread))
+        HostFatal("pace", "SSX3_RT_CHECK: %s called off the render thread", what);
+}
+
+/** SSX3_RT_CHECK: the older tick's arrays (they are not written while it is held). */
+unsigned long long cGfxPaceBackend::olderHash() const
+{
+    const sGfxDrawList& a = mTicks[mOlder].mList;
+    return GfxXxh3(a.mVertices, (size_t)a.mNumVertices * sizeof(sGfxVertex))
+           ^ GfxXxh3(a.mRecords, (size_t)a.mNumRecords * sizeof(sGfxRecord)) * 3
+           ^ GfxXxh3(a.mDraws, (size_t)a.mNumDraws * sizeof(sGfxDraw)) * 5
+           ^ GfxXxh3(a.mViews, (size_t)a.mNumViews * sizeof(sGfxView)) * 7;
+}
+
+/**
+ * SSX3_RT_CHECK, after each picture: the older tick did not change under it, and no record of the two points at
+ * memory released since (the frame arena and the caches poison what they release: kGfxPoison bytes).
+ */
+void cGfxPaceBackend::checkPicture()
+{
+    if (mHave == 2 && olderHash() != mOlderHash)
+        HostFatal("pace", "SSX3_RT_CHECK: the older tick (frame %d) changed while the render thread held it",
+                  mTicks[mOlder].mList.mFrame);
+    for (int k = 0; k < mHave; k++) {
+        const sGfxDrawList& l = mTicks[k ? mOlder : mNewer].mList;
+        for (int i = 0; i < l.mNumRecords; i++) {
+            const sGfxRecord& r = l.mRecords[i];
+            const void* p[3] = {r.mMeshVertices, r.mColours, r.mGrid};
+            for (int j = 0; j < 3; j++) {
+                unsigned int w;
+                if (!p[j])
+                    continue;
+                memcpy(&w, p[j], sizeof w);
+                if (w == kGfxPoisonWord)
+                    HostFatal("pace", "SSX3_RT_CHECK: frame %d record %d points at released memory (%s)", l.mFrame,
+                              i, j == 0 ? "mesh vertices" : j == 1 ? "colours" : "patch grid");
+            }
+        }
+    }
+}
+
+void cGfxPaceBackend::CheckFree(const char* what)
+{
+    if (!gRtCheck || !mThreadOn)
+        return;
+    pthread_mutex_lock(&mHand);
+    // after publication n, what frames up to n - 3 point into is released: the render thread holds n - 2 or newer
+    int bad = mHave == 2 && mPubSeq >= 3 && mHeldOlderSeq + 2 < mPubSeq;
+    unsigned int held = mHeldOlderSeq, pub = mPubSeq;
+    pthread_mutex_unlock(&mHand);
+    if (bad)
+        HostFatal("pace", "SSX3_RT_CHECK: %s released after publication %u while the render thread holds %u", what,
+                  pub, held);
+}
+
+/**
+ * Starts the render thread (main, at a paced tick's end, after main drew a picture: the window is open and main owns
+ * it). The ticks main kept so far become the render thread's, as if it had taken them. @return 0 when it cannot run
+ */
+int cGfxPaceBackend::startThread()
+{
+    if (mThreadOn)
+        return 1;
+    mPubNewer = mHave > 0 ? mNewer : -1;
+    mPubOlder = mHave == 2 ? mOlder : -1;
+    mPubSeq = mTakenSeq = mHave;
+    mHeldOlderSeq = mHave == 2 ? 1 : 0;
+    mTicks[mNewer].mSeq = mHave;
+    mTicks[mOlder].mSeq = mHave - 1;
+    mPeriodNs = HostVblankPeriodNs();
+    mTickIntervalNs = gIntervalNs;
+    mTickVsync = gVsync;
+    mTickSmooth = gSmooth;
+    if (gRtCheck && mHave == 2)
+        mOlderHash = olderHash();
+    mThreadOn = 1;
+    if (pthread_create(&mThread, 0, RenderMain, this)) {
+        mThreadOn = 0;
+        gRenderThread = 0;
+        HostLog("pace", "render thread: cannot start: main draws the pictures (render_thread = 0)");
+        return 0;
+    }
+    atexit(StopAtExit);
+    HostLog("pace", "render thread: the pictures are drawn off the main thread (render_thread = 1%s)",
+            gRtCheck ? ", SSX3_RT_CHECK" : "");
+    return 1;
+}
+
+void cGfxPaceBackend::StopThread()
+{
+    if (!mThreadOn)
+        return;
+    int self = pthread_equal(pthread_self(), mThread);
+    pthread_mutex_lock(&mHand);
+    mStop = 1;
+    pthread_cond_broadcast(&mHandCv);
+    pthread_mutex_unlock(&mHand);
+    if (self)
+        return;                             // (a fatal error on the render thread itself: no join)
+    unsigned long long until = HostMonotonicNs() + 500000000ull;
+    while (!__atomic_load_n(&mStopped, __ATOMIC_ACQUIRE) && HostMonotonicNs() < until)
+        HostSleepNs(1000000);
+    if (__atomic_load_n(&mStopped, __ATOMIC_ACQUIRE))
+        pthread_join(mThread, 0);
+    else
+        HostLog("pace", "render thread: still drawing 0.5 s after the stop: exiting without it");
+    mThreadOn = 0;
+    HostLog("pace", "render thread: stopped; main waited %u times for it to take a tick (%.2f ms in all, %.2f ms at "
+            "most) in %u ticks", mFenceWaits, mFenceNs / 1e6, mFenceMaxNs / 1e6, mPubSeq);
+}
+
+/**
+ * Main hands tick @p list (submitted at @p now) over: it waits until the render thread took the last one (the fence:
+ * the slot it writes and the memory the frames it frees point into are then out of the render thread's reach), copies
+ * it into the slot outside the latest two publications, and publishes it.
+ */
+void cGfxPaceBackend::publish(const sGfxDrawList& list, unsigned long long now)
+{
+    pthread_mutex_lock(&mHand);
+    if (mTakenSeq != mPubSeq) {
+        unsigned long long t0 = HostMonotonicNs();
+        while (mTakenSeq != mPubSeq && !mStopped)
+            pthread_cond_wait(&mHandCv, &mHand);
+        unsigned long long waited = HostMonotonicNs() - t0;
+        mFenceWaits++;
+        mFenceNs += waited;
+        mFenceMaxNs = waited > mFenceMaxNs ? waited : mFenceMaxNs;
+    }
+    int w = 0;
+    while (w == mPubNewer || w == mPubOlder)
+        w++;
+    if (gRtCheck && mHave > 0 && (w == mNewer || (mHave == 2 && w == mOlder)))
+        HostFatal("pace", "SSX3_RT_CHECK: main would write slot %d, which the render thread holds", w);
+    pthread_mutex_unlock(&mHand);
+    sTick& t = mTicks[w];
+    int ok = copyTick(t, list);
+    t.mSubmitNs = now;
+    t.mVblank = HostVblankCount();
+    t.mPeriodNs = HostVblankPeriodNs();
+    t.mIntervalNs = gIntervalNs;
+    t.mVsync = gVsync;
+    t.mSmooth = gSmooth;
+    if (!ok) {
+        HostLog("pace", "no memory for the frame copy: drawn as is");
+        dropSync();
+        Lock lock(this);
+        mReal->BeginFrame(list);
+        mReal->Draw(list);
+        mReal->EndFrame(list);
+        return;
+    }
+    pthread_mutex_lock(&mHand);
+    t.mSeq = ++mPubSeq;
+    mPubOlder = mPubNewer;
+    mPubNewer = w;
+    pthread_cond_broadcast(&mHandCv);
+    pthread_mutex_unlock(&mHand);
+}
+
+/**
+ * The render thread takes the latest publication (mHand held on entry and on return; released for the matching):
+ * the older tick is the one published before it.
+ */
+void cGfxPaceBackend::take()
+{
+    int newer = mPubNewer, older = mPubOlder;
+    if (mHave > 0)
+        restoreNewer();                     // the old newer tick's own values (it becomes the older one)
+    int pictures = mSubFrame;
+    mNewer = newer;
+    mOlder = older >= 0 ? older : (newer + 1) % 3;
+    mHave = older >= 0 ? 2 : 1;
+    mTakenSeq = mPubSeq;
+    mHeldOlderSeq = mHave == 2 ? mTicks[mOlder].mSeq : mTicks[mNewer].mSeq;
+    pthread_cond_broadcast(&mHandCv);       // (main may wait for this: the fence)
+    pthread_mutex_unlock(&mHand);
+    sTick& t = mTicks[mNewer];
+    log(t.mList, pictures);
+    mLogCopyBytes += (double)t.mList.mNumVertices * sizeof(sGfxVertex) + (double)t.mList.mNumDraws * sizeof(sGfxDraw)
+                     + (double)t.mList.mNumRecords * sizeof(sGfxRecord);
+    mTicksBetween = mHave == 2 ? (int)(t.mVblank - mTicks[mOlder].mVblank) : 1;
+    if (mTicksBetween < 1)
+        mTicksBetween = 1;
+    mPeriodNs = t.mPeriodNs;
+    mTickIntervalNs = t.mIntervalNs;
+    mTickVsync = t.mVsync;
+    mTickSmooth = t.mSmooth;
+    match();
+    if (gRtCheck && mHave == 2)
+        mOlderHash = olderHash();
+    if (mTrace)
+        fprintf(mTrace, "T %llu %d %llu %d %d %d %llu\n", t.mSubmitNs, t.mList.mFrame, t.mVblank, mTicksBetween,
+                mNumViews, mNumRecords, HostLastVblankNs());
+    mSubFrame = 0;
+    mOwed = 1;
+    if (mStripFrame >= 0 && t.mList.mFrame >= mStripFrame && t.mList.mFrame < mStripFrame + 3 && mStripCount > 0) {
+        for (int k = 1; k <= mStripCount; k++)      // SSX3_PACE_STRIP=F:N: N pictures at alpha k / N, at once
+            draw((float)k / (float)mStripCount);
+        mLastPresentNs = HostMonotonicNs();
+        mOwed = 0;
+    }
+    pthread_mutex_lock(&mHand);
+}
+
+/**
+ * The render thread draws and presents one picture when one is due. @return 0 when it drew one, else how long to
+ * wait (ns) before asking again
+ */
+unsigned long long cGfxPaceBackend::picture()
+{
+    unsigned long long now = HostMonotonicNs();
+    const sTick& t = mTicks[mNewer];
+    if (mStripFrame >= 0 && t.mList.mFrame >= mStripFrame && t.mList.mFrame < mStripFrame + 3)
+        return 1000000;                     // SSX3_PACE_STRIP: only the strip's pictures for these ticks
+    unsigned long long due = mDueNs ? mDueNs : now;
+    if (due > now)
+        return due - now;
+    // give way to an EE thread's upload (it would wait a picture for the lock), but draw each new tick once
+    if (!mOwed && (__atomic_load_n(&mWaiting, __ATOMIC_SEQ_CST) > 0
+                   || (unsigned int)(now >> 20) - __atomic_load_n(&mOtherMs, __ATOMIC_RELAXED) < kOtherQuiet)) {
+        mLogSkipped++;
+        return 250000;
+    }
+    if (mReal->DisplayPaced()) {            // vsync with a waitable swap chain: right after a refresh
+        int ready = mReal->WaitDisplay(now + 2000000ull);
+        unsigned long long waited = HostMonotonicNs() - now;
+        PlatPerfDisplayWait(waited);
+        now += waited;
+        if (!ready)
+            return 1;                       // (no refresh within 2 ms: look for a new tick, then wait again)
+    }
+    float alpha = 1.0f;
+    if (mHave == 2 && mTicksBetween <= kMaxTicksBetween && mTickSmooth) {
+        double span = (double)mPeriodNs * mTicksBetween;
+        alpha = (float)((double)(now - t.mSubmitNs) / span);
+        alpha = alpha < 0.0f ? 0.0f : alpha > 1.0f ? 1.0f : alpha;
+    }
+    if (mLastPresentNs && now - mLastPresentNs > mLogMaxGapNs)
+        mLogMaxGapNs = now - mLastPresentNs;
+    mLastPresentNs = now;
+    scheduleNext(now);
+    PlatPerfPresenterBegin();               // the picture's CPU time counts as presenter time (CPU TIME)
+    draw(alpha);
+    PlatPerfPresenterEnd();
+    mOwed = 0;
+    unsigned long long cost = HostMonotonicNs() - now;
+    cost = cost < kMaxCostNs ? cost : kMaxCostNs;
+    mCostNs = cost > mCostNs ? (mCostNs + cost) / 2 : (mCostNs * 15 + cost) / 16;
+    if (mTrace)
+        fprintf(mTrace, "P %llu %d %d %.3f %llu\n", now, t.mList.mFrame, mSubFrame, alpha, cost);
+    if (gRtCheck)
+        checkPicture();
+    return 0;
+}
+
+/** Main: the render thread forgets its ticks (after its picture) and the publications restart; waits for it. */
+void cGfxPaceBackend::dropSync()
+{
+    pthread_mutex_lock(&mHand);
+    mDropReq = 1;
+    pthread_cond_broadcast(&mHandCv);
+    while (mDropReq && !mStopped)
+        pthread_cond_wait(&mHandCv, &mHand);
+    pthread_mutex_unlock(&mHand);
+}
+
+void cGfxPaceBackend::RenderLoop()
+{
+    pthread_mutex_lock(&mHand);
+    while (!mStop) {
+        if (mDropReq) {
+            if (mHave > 0) {
+                restoreNewer();
+                mLogDropped++;
+            }
+            mHave = 0;
+            mPubNewer = mPubOlder = -1;
+            mTakenSeq = mPubSeq;
+            mDropReq = 0;
+            pthread_cond_broadcast(&mHandCv);
+            continue;
+        }
+        if (mTakenSeq != mPubSeq) {
+            take();
+            continue;
+        }
+        if (mHave == 0) {
+            pthread_cond_wait(&mHandCv, &mHand);
+            continue;
+        }
+        pthread_mutex_unlock(&mHand);
+        unsigned long long wait = picture();
+        if (wait)                           // a precise sleep, in steps of at most 1 ms (a new tick is taken soon)
+            HostSleepNs(wait < 1000000ull ? wait : 1000000ull);
+        pthread_mutex_lock(&mHand);
+    }
+    __atomic_store_n(&mStopped, 1, __ATOMIC_RELEASE);
+    pthread_cond_broadcast(&mHandCv);
+    pthread_mutex_unlock(&mHand);
 }
 
 /** SSX3_PACE_LOG=N: every N ticks, the pictures per tick (@p pictures: since the last one) and what moved. */
@@ -1248,6 +1665,34 @@ void GfxPaceSetGameplay(int gameplay)
     gGameplay = gameplay != 0;
 }
 
+int GfxPaceKeepFrames()
+{
+    return !GfxPaceKeep() ? 0 : RenderThreadWanted() ? 3 : 2;
+}
+
+void GfxPaceCheckFree(const char* what)
+{
+    if (gRtCheck && gPacer)
+        gPacer->CheckFree(what);
+}
+
+int GfxPaceChecking()
+{
+    RenderThreadWanted();
+    return gRtCheck;
+}
+
+void GfxPacePoison(void* p)
+{
+    if (!p || !GfxPaceChecking())
+        return;
+#ifdef _WIN32
+    memset(p, kGfxPoisonByte, _msize(p));
+#else
+    memset(p, kGfxPoisonByte, malloc_usable_size(p));
+#endif
+}
+
 void GfxPaceDrop()
 {
     if (gPacer)
@@ -1260,7 +1705,7 @@ cGfxBackend* GfxPaceWrap(cGfxBackend* real, int (*tickSema)())
     if (!real)
         return real;
     gPacer = new cGfxPaceBackend(real);     // round O2: always (fps may change while the game runs)
-    if (GfxPaceKeep())
-        HostSetPresenter(&kPresenter);
+    if (GfxPaceKeep() && !RenderThreadWanted())
+        HostSetPresenter(&kPresenter);      // (round R1: else the render thread, from the first paced tick)
     return gPacer;
 }

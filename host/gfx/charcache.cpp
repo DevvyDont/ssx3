@@ -749,15 +749,23 @@ const sGfxCharMesh* cPCCharCache::Mesh(const tMdfModelHeader* header, const char
 
 void cPCCharCache::EndFrame()
 {
-    if (GfxPaceKeep()) {                // round F1: the two ticks the paced pictures show may still use them
-        sEntry* e = mRetiredOld[1];
-        mRetiredOld[1] = mRetiredOld[0];
+    if (int keep = GfxPaceKeepFrames()) {   // round F1: the two ticks the paced pictures show may still use them
+        sEntry* e = mRetiredOld[keep - 1];  // (round R1: three with the render thread)
+        for (int i = keep - 1; i > 0; i--)
+            mRetiredOld[i] = mRetiredOld[i - 1];
         mRetiredOld[0] = mRetired;
         mRetired = e;
     }
+    if (mRetired)
+        GfxPaceCheckFree("the character cache's parts");
     while (mRetired) {
         sEntry* e = mRetired;
         mRetired = e->mNext;
+        if (GfxPaceChecking()) {
+            GfxPacePoison(e->mMesh.mChunks);
+            GfxPacePoison(e->mMesh.mVertices);
+            GfxPacePoison(e->mMesh.mIndices);
+        }
         GfxCharMeshFree(&e->mMesh);
         free(e);
         mStats.mFreed++;
@@ -775,7 +783,7 @@ struct sArenaBlock {
     int mPad[2];
 };
 
-sArenaBlock* gArenas[3];    ///< round F1: three with GfxPaceKeep (the two ticks shown, the one being built), else one
+sArenaBlock* gArenas[4];    ///< round F1: GfxPaceKeepFrames + 1 (the ticks shown, the one being built), else one
 int gArenaIndex;
 
 } // namespace
@@ -805,8 +813,13 @@ void* GfxFrameAlloc(int bytes)
 
 void GfxFrameArenaReset()
 {
-    if (GfxPaceKeep())
-        gArenaIndex = (gArenaIndex + 1) % 3;
+    if (int keep = GfxPaceKeepFrames())
+        gArenaIndex = (gArenaIndex + 1) % (keep + 1);
+    if (GfxPaceChecking() && gArenas[gArenaIndex]) {    // round R1: SSX3_RT_CHECK
+        GfxPaceCheckFree("the frame arena");
+        for (sArenaBlock* b = gArenas[gArenaIndex]; b; b = b->mNext)
+            memset((void*)(((unsigned long)(b + 1) + 15) & ~15ul), kGfxPoisonByte, (size_t)b->mSize);
+    }
     for (sArenaBlock* b = gArenas[gArenaIndex]; b; b = b->mNext)
         b->mUsed = 0;
 }

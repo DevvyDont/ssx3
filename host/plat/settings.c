@@ -64,6 +64,9 @@ static const sSettingDef kDefs[] = {
                                        "uncapped"},
     {"display", "background_fps", "30", "while the window is not focused: at most this many pictures a second (1 to "
                                         "1000), same (as focused) or uncapped"},
+    {"display", "render_thread", "1", "fps not native: 1: the pictures are drawn by a thread of their own, so they "
+                                      "never wait for the game's tick, a rollback or a load; 0: by the game's main "
+                                      "thread between its ticks (read at start)"},
     {"display", "frame_smoothing", "1", "fps not native: 1: the pictures between the ticks blend the two ticks "
                                         "(smooth motion); 0: each picture shows the newest tick"},
     {"display", "ps2_30fps_lock", "off", "off: 60 pictures per second where the PS2 dropped to 30 (Metro City's "
