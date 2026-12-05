@@ -1604,13 +1604,24 @@ extern "C" void func_002F7A60(void) {
 INCLUDE_ASM("visualfx/worldlightman", tParticleEmitter_tParticleEmitter__FPv);
 #ifdef SKIP_ASM
 /**
- * Constructs a particle emitter; there is nothing to initialise.
+ * Constructs a particle emitter; retail initialises nothing.
  *
  * The cStaticEmitter and cDynamicEmitter constructors build their embedded emitter (+0x10, +0x20) with it, and
  * cBoardSparkFX's a new 336-byte "Board_Spark_Emitter" before tParticleEmitter_randomize.
+ *
+ * Host: SeedX0 starts at -1 (no seed yet). Three first setups pass the new emitter's own SeedX0 as the seed:
+ * cDynamicSprayFX::reinitEmitters from its constructor, cBoardSparkFX's constructor and
+ * cAttachedEmitterFX::createEmitter. setupEmitter randomises a negative seed (nine BXrand draws) and otherwise keeps
+ * it with the other eight seeds unset, so on the PS2 the heap's leftovers decide per emitter. The draws consumed then
+ * move every later BXrand pick: the race's intro NIS (GetScriptFromCategory), on which the race's start depends, and
+ * the song (round N0E2: moving objects out of the heap changed the song that way). -1 is the seed every other fresh
+ * emitter gets (the effect modifiers' setupEmitter(-1), cBoardSparkFX's own randomize).
  */
 tParticleEmitter::tParticleEmitter()
 {
+#ifdef HOST
+    SeedX0 = -1.0f;     // retail leaves it as the heap had it
+#endif /* HOST */
 }
 #endif
 
