@@ -58,7 +58,8 @@ unsigned long long HostLastVblankNs(void);
 
 /**
  * Round N1B, the online client's time dilation (notes/online/SESSION.md): the vblank, so the game's tick, comes
- * @p rate times as often as on NTSC (1.0: 59.94 Hz; clamped to 0.8 .. 1.25). From the next vblank on.
+ * @p rate times as often as on NTSC (1.0: 59.94 Hz; clamped to 0.8 .. 32: above 1.25 only the catch-up's
+ * fast-forward, round N1C, where the frames run back to back). From the next vblank on.
  */
 void HostSetVblankRate(double rate);
 

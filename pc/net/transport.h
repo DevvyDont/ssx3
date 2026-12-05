@@ -10,7 +10,8 @@
 // The network conditioner (SSX3_NET_SIM="lat=MS,jit=MS,loss=PCT[,seed=N]"; off when unset): every datagram sent and
 // every datagram received is delayed by lat / 2 ms plus a uniform 0..jit ms and dropped with probability loss %, each
 // direction independently (so one conditioned process sees lat ms of added round trip, +jit each way, and loss % per
-// direction). Jitter may reorder datagrams, as real paths sometimes do.
+// direction). Jitter may reorder datagrams, as real paths sometimes do. Round N1C: "cut=MS,cutat=TICK" adds a link
+// cut: a client drops every datagram both ways for MS ms from the end of its race tick TICK (a network drop).
 #ifndef PC_NET_TRANSPORT_H
 #define PC_NET_TRANSPORT_H
 
@@ -30,6 +31,8 @@ struct PcNetSimCfg {
     int jitMs;                  ///< added 0..jit ms per datagram and direction
     float lossPct;              ///< dropped per direction, percent
     uint32_t seed;              ///< its random stream (fixed by default: runs repeat)
+    int cutMs;                  ///< a link cut: every datagram both ways dropped for this long (PcNetSimCut starts it)
+    int cutTick;                ///< the race tick whose end starts the cut (the session's client; -1: none)
 };
 
 /**
@@ -73,6 +76,8 @@ struct PcNetTransport {
     int outN, inN;
     uint32_t simDropped[2], simDelayed[2];   ///< per direction (0 out, 1 in): conditioner statistics
     uint32_t badPackets;        ///< wrong magic / too short
+    uint64_t cutUntilNs;        ///< PcNetSimCut: datagrams are dropped until then
+    uint32_t cutDropped;
 };
 
 /**
@@ -89,6 +94,9 @@ int PcNetPeerFind(PcNetTransport* t, const PlatNetAddr* addr, int create);
 
 /** Forgets peer @p i (its slot can be reused). */
 void PcNetPeerDrop(PcNetTransport* t, int i);
+
+/** Starts the configured link cut (sim.cutMs) at @p nowNs: every datagram both ways is dropped meanwhile. */
+void PcNetSimCut(PcNetTransport* t, uint64_t nowNs);
 
 /**
  * Sends @p len bytes of message to peer @p i with a fresh header (through the conditioner when it is on).

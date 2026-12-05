@@ -93,6 +93,12 @@ int PcRaceFormat(const PcRaceDesc* d, char* buf, int size);
  */
 int PcRaceLoad(const PcRaceDesc* d, int localSlot);
 
+/**
+ * Abandons the running race (online N1C, a client's resync after a desync): its next frame goes back to the front end,
+ * where PcRaceLoad loads it again. Nothing happens without a running race.
+ */
+void PcRaceAbort(void);
+
 /** 1 while the race waits at its load barrier (loaded, in its pre-race, not simulating), else 0. */
 int PcRaceAtBarrier(void);
 

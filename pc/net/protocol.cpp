@@ -177,7 +177,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgBye ? t : 0;
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgDesync ? t : 0;
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -196,6 +196,8 @@ int PcNetWriteConnect(PcNetBuf* b, const PcNetClock* c, const PcNetConnectMsg* m
     W32(b, m->dataHash);
     W32(b, m->nonce);
     W8(b, (unsigned int)(uint8_t)m->wantSlot);
+    W8(b, m->flags);
+    W32(b, m->token);
     return Done(b);
 }
 
@@ -206,6 +208,8 @@ int PcNetReadConnect(PcNetBuf* b, PcNetConnectMsg* m)
     m->dataHash = R32(b);
     m->nonce = R32(b);
     m->wantSlot = (int8_t)R8(b);
+    m->flags = (uint8_t)R8(b);
+    m->token = R32(b);
     return b->ok && m->wantSlot >= -1 && m->wantSlot < kNetMaxSlots;
 }
 
@@ -217,6 +221,9 @@ int PcNetWriteAccept(PcNetBuf* b, const PcNetClock* c, const PcNetAcceptMsg* m)
     W32(b, m->raceId);
     W8(b, m->slot);
     W8(b, m->numSlots);
+    W8(b, m->started);
+    W32(b, m->token);
+    W32(b, (uint32_t)m->serverTick);
     for (i = 0; i < m->numSlots; i++) {
         W8(b, m->slotRider[i]);
     }
@@ -232,7 +239,11 @@ int PcNetReadAccept(PcNetBuf* b, PcNetAcceptMsg* m)
     m->raceId = R32(b);
     m->slot = (uint8_t)R8(b);
     m->numSlots = (uint8_t)R8(b);
-    if (!b->ok || m->numSlots < 1 || m->numSlots > kNetMaxSlots || m->slot >= m->numSlots) {
+    m->started = (uint8_t)R8(b);
+    m->token = R32(b);
+    m->serverTick = (int32_t)R32(b);
+    if (!b->ok || m->numSlots < 1 || m->numSlots > kNetMaxSlots || (m->slot >= m->numSlots && m->slot != kNetSpectator)
+        || m->serverTick < -1) {
         return 0;
     }
     for (i = 0; i < m->numSlots; i++) {
@@ -353,6 +364,7 @@ int PcNetWriteFrame(PcNetBuf* b, const PcNetClock* c, PcNetFrameMsg* m)
     W16(b, (uint16_t)m->earlySpread);
     W8(b, m->numSlots);
     W8(b, m->endFlag);
+    W32(b, (uint32_t)m->ctrlFrom);
     W8(b, m->numHashes);
     for (i = 0; i < m->numHashes; i++) {
         W32(b, (uint32_t)m->hashTick[i]);
@@ -391,8 +403,9 @@ int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m)
     m->earlySpread = (int16_t)R16(b);
     m->numSlots = (uint8_t)R8(b);
     m->endFlag = (uint8_t)R8(b);
+    m->ctrlFrom = (int32_t)R32(b);
     m->numHashes = (uint8_t)R8(b);
-    if (!b->ok || m->numSlots < 1 || m->numSlots > kNetMaxSlots || m->numHashes > 2) {
+    if (!b->ok || m->numSlots < 1 || m->numSlots > kNetMaxSlots || m->numHashes > 4 || m->ctrlFrom < kNetCtrlSpectate) {
         return 0;
     }
     for (i = 0; i < m->numHashes; i++) {
@@ -410,6 +423,47 @@ int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m)
             m->frame[i].flags[s] = (uint8_t)R8(b);
             RPad(b, &m->frame[i].pad[s]);
         }
+    }
+    return b->ok;
+}
+
+int PcNetWriteCaughtUp(PcNetBuf* b, const PcNetClock* c, int32_t simTick)
+{
+    WHead(b, kNetMsgCaughtUp, c);
+    W32(b, (uint32_t)simTick);
+    return Done(b);
+}
+
+int PcNetReadCaughtUp(PcNetBuf* b, int32_t* simTick)
+{
+    *simTick = (int32_t)R32(b);
+    return b->ok && *simTick >= 0;
+}
+
+int PcNetWriteDesync(PcNetBuf* b, const PcNetClock* c, const PcNetDesyncMsg* m)
+{
+    int i;
+    WHead(b, kNetMsgDesync, c);
+    W32(b, (uint32_t)m->tick);
+    W64(b, m->mask);
+    W8(b, m->numGroups);
+    for (i = 0; i < m->numGroups; i++) {
+        W32(b, m->groups[i]);
+    }
+    return Done(b);
+}
+
+int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m)
+{
+    int i;
+    m->tick = (int32_t)R32(b);
+    m->mask = R64(b);
+    m->numGroups = (uint8_t)R8(b);
+    if (!b->ok || m->tick < 0 || m->numGroups > kNetMaxGroups) {
+        return 0;
+    }
+    for (i = 0; i < m->numGroups; i++) {
+        m->groups[i] = R32(b);
     }
     return b->ok;
 }

@@ -7,6 +7,14 @@
 // lead margin, kept by nudging their tick rate (time dilation, +/-2%), apply their own input at once, predict the
 // other slots from their last confirmed input, and roll back to the first tick whose confirmed input differs from
 // what they used. Prediction is capped at 15 ticks past the newest confirmed frame (the client slows down instead).
+//
+// Round N1C (DESIGN 4.6): a slot whose client goes silent for 500 ms is driven by the server's input bot (the frames
+// flag it kNetSlotAuto). The player gets it back by a handover: its client catches up on the server's input log (the
+// whole race is kept on both sides), reports "caught up", and the server answers with the tick T_r from which the
+// player's input counts again (the frames' ctrlFrom). A client that rejoins after a crash connects with its slot's
+// resume token; a hash mismatch makes the client report the groups, resynchronise (the caller reloads the race and
+// fast-forwards the log) and hand over the same way; after a second one it only watches. A spectator connects at any
+// time, fast-forwards the log and then runs kNetSpectateLag ticks behind the server, never predicting.
 #ifndef PC_NET_SESSION_H
 #define PC_NET_SESSION_H
 
@@ -16,13 +24,20 @@
 enum {
     kNetRing = 256,             ///< ticks of inputs, frames and hashes kept (a power of two)
     kNetMaxAhead = 60,          ///< the server ignores inputs more than this many ticks past its newest closed tick
-    kNetPredictCap = 15,        ///< ticks a client may run past its newest confirmed frame before it slows down
+    kNetPredictCap = 15,        ///< a fixed prediction cap's default (SSX3_NET_CAP=N; the default is adaptive)
     kNetEarlyWindow = 120,      ///< arrivals in the lead report's spread (2 s)
     kNetEarlyRecent = 15,       ///< arrivals in the lead report's mean (0.25 s)
-    kNetAbsentMs = 500          ///< a started client silent this long is absent (its slot repeats / the bot, later)
+    kNetAbsentMs = 500,         ///< a started client silent this long is absent: the bot drives its slot
+    kNetMaxSpectators = 2,      ///< spectator connections a server takes besides the human slots
+    kNetMaxClients = kNetMaxSlots + kNetMaxSpectators,
+    kNetSpectateLag = 180,      ///< ticks a spectator stays behind the server (3 s)
+    kNetHandoverTicks = 30,     ///< T_r: the caught-up tick + the round trip + this (a half second's notice)
+    kNetBulkWindow = 1600,      ///< frames a client that is behind may have in flight beyond its acknowledgement
+    kNetBulkPackets = 6,        ///< frame packets the bulk sender adds per call
+    kNetCapAdaptive = 0         ///< PcNetClient::capFixed: the adaptive cap, ceil(RTT / tick) + lead + 4, <= 30
 };
 
-/** A server-side input source for an absent slot (DESIGN 4.6.1's bot, a later round): fills @p out for @p tick. */
+/** The server's input bot for an absent slot (DESIGN 4.6.1): fills @p out for @p tick from the server's simulation. */
 typedef void (*PcNetBotFn)(int slot, int tick, PcNetPad* out);
 
 // ---- the server ---------------------------------------------------------------------------------------------------
@@ -37,10 +52,19 @@ struct PcNetServerCfg {
     const PcNetSimCfg* sim;     ///< the conditioner (null: SSX3_NET_SIM)
 };
 
-/** One connected client, as the server sees it. */
+/** One connected client, as the server sees it (a human slot, or a spectator). */
 struct PcNetServerClient {
     int used, peer, ready, started, absent;
-    uint32_t nonce;
+    int spectator;              ///< watches only (no slot, no inputs)
+    uint32_t nonce, token;      ///< token: the slot's resume token
+    int autoMode;               ///< the bot drives the slot (from autoFrom) until handTick
+    int autoFrom, handTick;     ///< the bot's first tick; T_r once the client caught up (-1: none yet)
+    int ctrlFrom;               ///< the first tick of the player's current control (0, or the last handover's T_r)
+    int desyncs, desyncTick;    ///< desyncs reported in this race, the newest one's tick
+    uint64_t desyncMask;
+    int sentTo;                 ///< the bulk sender's newest frame sent (a client behind the server)
+    uint64_t ackNs;             ///< when frameAck last advanced (the bulk sender goes back after a silence)
+    uint32_t botTicks, handovers, rejoins;
     PcNetPad in[kNetRing];      ///< received inputs, by tick
     int inTick[kNetRing];       ///< which tick each entry of in[] holds (-1: none)
     int inputAck;               ///< every input up to this tick is held or moot (closed)
@@ -61,15 +85,22 @@ struct PcNetServerClient {
 struct PcNetServer {
     PcNetTransport tr;
     PcNetServerCfg cfg;
-    PcNetServerClient cl[kNetMaxSlots];
+    PcNetServerClient cl[kNetMaxClients];   ///< the human slots, then the spectators
     int started;                ///< PcNetServerStart was called
     uint64_t startNs;           ///< tick 0's due time
     uint32_t periodNs;
     int lastClosed;             ///< the newest closed tick (-1: none)
     uint64_t lastCloseNs;
-    PcNetFrameRec frame[kNetRing];   ///< closed frames, by tick
+    PcNetFrameRec* log;         ///< every closed frame of the race, by tick (a rejoin or a spectator replays it)
+    int logCap;
     int hashTick[2];            ///< the two newest hashed ticks (-1: none) and their hashes
     uint64_t hash[2];
+    uint64_t* hashLog;          ///< every hash of the race, by tick / kNetHashEvery (hashHave: which are known)
+    unsigned char* hashHave;
+    int hashCap;
+    uint32_t* grpLog;           ///< the group hashes of every hashed tick (desync reports): kNetMaxGroups per tick / 30
+    int grpCap;                 ///< grpLog's capacity in hashed ticks
+    int numGroups;
     int endTick;                ///< the race's end (-1: running)
     PcNetBotFn bot;             ///< null: an absent slot repeats its last input
     uint64_t sendNs;            ///< the time base of the clock block (the server's clock)
@@ -99,8 +130,11 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
 /** Between ticks or after the end: sends each client the frames it still lacks (once a tick period at most). */
 void PcNetServerResend(PcNetServer* s, uint64_t nowNs);
 
-/** The server's state hash after simulating @p tick (sent with the frames; call it every kNetHashEvery ticks). */
-void PcNetServerHash(PcNetServer* s, int tick, uint64_t hash);
+/**
+ * The server's state hash after simulating @p tick (sent with the frames; call it every kNetHashEvery ticks) and its
+ * @p n group hashes (kept for the desync reports; may be null).
+ */
+void PcNetServerHash(PcNetServer* s, int tick, uint64_t hash, const uint32_t* groups, int n);
 
 /** Ends the race at @p tick (the frames say so; the clients stop after it). */
 void PcNetServerEnd(PcNetServer* s, int tick);
@@ -110,6 +144,9 @@ void PcNetServerShutdown(PcNetServer* s);
 
 /** One line of statistics per slot into @p buf. */
 void PcNetServerReport(const PcNetServer* s, char* buf, int cap);
+
+/** The closed frame of tick @p t, or null when it is not closed (or before the log). */
+const PcNetFrameRec* PcNetServerFrame(const PcNetServer* s, int t);
 
 // ---- the client ---------------------------------------------------------------------------------------------------
 
@@ -123,6 +160,13 @@ enum PcNetClientState {
     kNetFailed                  ///< rejected, or the server went silent
 };
 
+/** Who drives the client's own slot. */
+enum PcNetCtrl {
+    kNetCtrlPlayer = 1,         ///< the player, from ctrlFrom on (0 at the start; T_r after a handover)
+    kNetCtrlCatchUp,            ///< the bot (a drop, a rejoin, a desync): the slot is remote; fast-forward, then T_r
+    kNetCtrlWatch               ///< a spectator, or after a second desync: confirmed ticks only, kNetSpectateLag behind
+};
+
 /** The client's statistics. */
 struct PcNetClientStats {
     uint32_t rollbacks, rollbackTicks, rollbackMax;  ///< rollbacks, ticks re-simulated, the deepest
@@ -133,6 +177,10 @@ struct PcNetClientStats {
     uint32_t catchUpTicks;      ///< ticks run at the catch-up rate (more than 2 ticks late: a hitch)
     int firstBadHashTick;
     int predictMax;             ///< the deepest prediction (tick - confirmed)
+    uint32_t holdMs;            ///< time spent holding (no tick: the prediction limit, or a frame not here yet)
+    uint32_t holds, desyncs, handovers;
+    uint32_t catchUpMs;         ///< the newest catch-up: from the loss (or the accept) to "caught up"
+    int catchUpTicks2;          ///< and the ticks it fast-forwarded
 };
 
 /** The client. */
@@ -141,6 +189,8 @@ struct PcNetClient {
     int peer, state, rejectReason;
     uint32_t buildId, dataHash, nonce;
     int wantSlot;
+    uint32_t token;             ///< the resume token to connect with (0: a new player); the accept's afterwards
+    int spectate;               ///< connect as a spectator
     PcNetAcceptMsg acc;         ///< the slot, the slots, the descriptor
     uint64_t lastSendNs, lastRecvNs, openNs, lastPollNs;
     uint32_t offsetUs;          ///< server clock - client clock (us, modulo 2^32), from the fastest recent sample
@@ -154,18 +204,34 @@ struct PcNetClient {
     PcNetPad local[kNetRing];   ///< the local slot's inputs (as sent), by tick
     int localTick[kNetRing];
     int inputAck;               ///< the server holds (or no longer needs) every input up to this tick
-    PcNetFrameRec frame[kNetRing];   ///< confirmed frames, by tick
-    int frameTick[kNetRing];
+    PcNetFrameRec* log;         ///< every confirmed frame, by tick (the whole race: catch-ups replay it)
+    unsigned char* have;        ///< have[t]: frame t is held
+    int logCap;
     int confirmed;              ///< every frame up to this tick is held (-1: none)
+    int ctrl;                   ///< PcNetCtrl
+    int ctrlFrom;               ///< the first tick the player's input drives the own slot (0x7FFFFFFF: the bot's)
+    int lostAt;                 ///< the first tick the bot drove the own slot (-1: none)
+    int caughtUp;               ///< caught up after a loss: reporting it until a ctrlFrom comes
+    uint64_t catchUpNs, lastCaughtNs, lastAckNs, serverTickNs;
+    int catchUpFrom;            ///< the tick the newest catch-up started from
+    int resync;                 ///< a desync: the caller must reload the race and fast-forward (PcNetClientRestart)
+    PcNetDesyncMsg desync;      ///< the newest desync report (resent until the server answers)
+    int desyncSent, desyncAnswered;
+    uint64_t desyncNs;
+    uint32_t grp[16][kNetMaxGroups];   ///< the group hashes of the newest hashed ticks, by tick / 30
+    int grpTick[16], numGroups;
+    int capFixed;               ///< the prediction cap in ticks, or kNetCapAdaptive (the default, N1C)
+    int cap;                    ///< the cap in force (the adaptive one's newest value)
+    int holdDepth;              ///< prediction past this many ticks holds the frame (the rollback ring's reach)
     PcNetPad used[kNetRing][kNetMaxSlots];   ///< what the simulation used, per tick and slot
     unsigned int usedMask[kNetRing];         ///< bit s: used[t][s] is valid for tick usedTick[t]
     int usedTick[kNetRing];
     int pendingRollback;        ///< the first tick whose confirmed input differs from the used one (-1: none)
     uint64_t localHash[kNetRing];
     int localHashTick[kNetRing];
-    int srvHashTick[16];        ///< the server's hashes (a small ring), and whether each was compared
-    uint64_t srvHash[16];
-    int srvHashDone[16];
+    uint64_t* srvHash;          ///< the server's hashes, by tick / kNetHashEvery; srvHashSt: 0 none, 1 held, 2 compared
+    unsigned char* srvHashSt;
+    int srvHashCap, hashNext;   ///< hashNext: the next hash to compare (they are compared in tick order)
     int serverTick, endTick;
     int16_t earlyMean, earlySpread;
     double rate;                ///< the tick rate factor (1 = real time)
@@ -182,6 +248,12 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
 
 /** Receives everything due and resends what the state needs (connect, ready). Call it often while not racing. */
 void PcNetClientPoll(PcNetClient* c, uint64_t nowNs);
+
+/** Before the first poll: rejoin slot @p slot with resume token @p token (a restarted process). */
+void PcNetClientResume(PcNetClient* c, int slot, uint32_t token);
+
+/** Before the first poll: connect as a spectator. */
+void PcNetClientSpectate(PcNetClient* c);
 
 /** The race is loaded: report ready (repeated until the start arrives). */
 void PcNetClientReady(PcNetClient* c);
@@ -207,8 +279,35 @@ void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad);
  */
 int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out);
 
-/** The state hash after simulating @p tick (each run: the first and every re-simulation). */
-void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash);
+/** The state hash after simulating @p tick (each run: the first and every re-simulation) and its @p n groups. */
+void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash, const uint32_t* groups, int n);
+
+/**
+ * Whether the frame that would begin tick @p tick must hold (simulate nothing) for now: the prediction limit
+ * (holdDepth), or, catching up or watching, its frame not here yet. The caller polls and asks again.
+ */
+int PcNetClientMustHold(PcNetClient* c, int tick, uint64_t nowNs);
+
+/** While holding: receives, and sends an acknowledgement (an empty input) every 50 ms. */
+void PcNetClientKeepAlive(PcNetClient* c, uint64_t nowNs);
+
+/**
+ * The client's state cannot follow the server's any more (DESIGN 4.6.3): a hash mismatch, or a rollback the ring
+ * cannot reach (a long stall). Counts a desync, gives the slot to the server's bot (DESYNC, with the tick's state
+ * groups when they are kept) and asks for the resynchronisation (PcNetClientResyncWanted). Once per resync.
+ * @param tick the first tick known bad (a hash's), or the unreachable rollback's tick
+ * @param why  for the log ("a desync", "a rollback past the ring")
+ */
+void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* why);
+
+/** 1 when a desync wants the race reloaded (then PcNetClientRestart once it is loaded again). */
+int PcNetClientResyncWanted(const PcNetClient* c);
+
+/** The race was reloaded for a resync: forgets the simulated ticks, keeps the log and the connection. */
+void PcNetClientRestart(PcNetClient* c);
+
+/** The server's newest tick as estimated now (from the frames' serverTick, the time since and half the round trip). */
+double PcNetClientServerTick(const PcNetClient* c, uint64_t nowNs);
 
 /** The end of tick @p tick's first run: sends the inputs the server lacks; updates the tick rate. */
 void PcNetClientEndTick(PcNetClient* c, int tick, uint64_t nowNs);

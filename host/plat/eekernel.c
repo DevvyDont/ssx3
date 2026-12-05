@@ -258,8 +258,8 @@ unsigned long long HostLastVblankNs(void)
 
 void HostSetVblankRate(double rate)
 {
-    if (rate < 0.8 || rate > 1.25)
-        rate = rate < 0.8 ? 0.8 : 1.25;
+    if (rate < 0.8 || rate > 32.0)
+        rate = rate < 0.8 ? 0.8 : 32.0;
     __atomic_store_n(&gVblankNs, (uint64_t)((double)VBLANK_NS / rate), __ATOMIC_RELAXED);
 }
 

@@ -11,14 +11,18 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 1,    ///< bumped on any format change; a connect with another version is rejected
+    kNetProtocolVersion = 2,    ///< bumped on any format change; a connect with another version is rejected
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1200,       ///< the largest datagram the session sends (below every path MTU)
     kNetMaxDesc = 1024,         ///< the largest race descriptor an accept carries (pc/net/race kPcRaceTextMax)
     kNetMaxRun = 40,            ///< the most inputs or frames one packet carries (the redundancy window)
     kNetHashEvery = 30,         ///< the server's state hash rides in the frames every this many ticks
-    kNetCarryButtons = 16       ///< the buttons whose lost press edges are carried (the digital ones and the triggers)
+    kNetCarryButtons = 16,      ///< the buttons whose lost press edges are carried (the digital ones and the triggers)
+    kNetMaxGroups = 64,         ///< state hash groups a desync report carries (pc/net/statehash: 58)
+    kNetSpectator = 0xFF,       ///< the accept's slot for a spectator (no rider)
+    kNetCtrlBot = -1,           ///< a frame's ctrlFrom: the server's bot drives this client's slot, no handover yet
+    kNetCtrlSpectate = -2       ///< a frame's ctrlFrom: this client only watches (a spectator, or a second desync)
 };
 
 /** Message types (the first byte after the transport header). */
@@ -30,7 +34,9 @@ enum PcNetMsg {
     kNetMsgStart = 5,              ///< server -> client: the race starts at a server time (repeated until inputs come)
     kNetMsgInput = 6,              ///< client -> server: tick-stamped inputs, the unacknowledged run of them
     kNetMsgFrame = 7,              ///< server -> client: closed input frames (all slots), hashes, the lead report
-    kNetMsgBye = 8                 ///< either way: leaving (sent three times)
+    kNetMsgBye = 8,                ///< either way: leaving (sent three times)
+    kNetMsgCaughtUp = 9,           ///< client -> server: caught up after a drop or a resync (repeated until a ctrlFrom)
+    kNetMsgDesync = 10             ///< client -> server: a hash mismatch and its groups; server -> client: the groups
 };
 
 /** Why a connect was refused. */
@@ -39,7 +45,13 @@ enum PcNetRejectReason {
     kNetRejectBuild = 2,        ///< another build id (code or toolchain)
     kNetRejectData = 3,         ///< another simulation data hash
     kNetRejectFull = 4,         ///< every human slot is taken
-    kNetRejectStarted = 5       ///< the race has started (late join is a later round)
+    kNetRejectStarted = 5,      ///< the race has started and the connect has no resume token (and is no spectator)
+    kNetRejectToken = 6         ///< the resume token matches no slot
+};
+
+/** Connect flags. */
+enum {
+    kNetConnSpectate = 1        ///< watch the race: no slot, frames a few seconds late, no prediction
 };
 
 /** A quantised pad sample: each of the 24 values as cInputSync sends it, (unsigned char)(int)(value * 255). */
@@ -58,12 +70,17 @@ struct PcNetClock {
 struct PcNetConnectMsg {
     uint32_t version, buildId, dataHash, nonce;
     int8_t wantSlot;            ///< -1: any free human slot
+    uint8_t flags;              ///< kNetConnSpectate
+    uint32_t token;             ///< 0, or an earlier accept's resume token: rejoin that slot (a crash, a new address)
 };
 
 /** kNetMsgAccept. */
 struct PcNetAcceptMsg {
     uint32_t nonce, raceId;
-    uint8_t slot, numSlots;     ///< the client's human slot (0..numSlots-1: the frame order) and how many there are
+    uint8_t slot, numSlots;     ///< the client's human slot (0..numSlots-1, the frame order; kNetSpectator), how many
+    uint8_t started;            ///< 1: the race is running (a rejoin or a spectator: load, then fast-forward the log)
+    uint32_t token;             ///< the resume token of this slot (a rejoin's connect carries it)
+    int32_t serverTick;         ///< the server's newest closed tick (-1: before the start)
     uint8_t slotRider[kNetMaxSlots];   ///< each human slot's rider index in the race (0..5)
     uint16_t descLen;
     char desc[kNetMaxDesc];     ///< the race descriptor (pc/net/race's text form)
@@ -85,7 +102,8 @@ struct PcNetFrameRec {
 enum {
     kNetSlotLate = 1,           ///< the slot's input had not arrived: the server repeated its last one
     kNetSlotCarried = 2,        ///< a press edge lost in a late input was carried into this tick
-    kNetSlotAbsent = 4          ///< the player is away (no packets for 500 ms): the bot's input (a later round)
+    kNetSlotAbsent = 4,         ///< the player is away (no packets for 500 ms)
+    kNetSlotAuto = 8            ///< the server's bot drove the slot (a drop, a rejoin or a desync: DESIGN 4.6.1)
 };
 
 /** kNetMsgInput: inputs firstTick .. firstTick + count - 1 of the client's slot. */
@@ -104,12 +122,22 @@ struct PcNetFrameMsg {
     int16_t earlyMean;          ///< the client's inputs' arrival: mean earliness of the last 15, 1/256 tick
     int16_t earlySpread;        ///< mean minus the 1st percentile over the last 2 s, 1/256 tick (0x7FFF: no data)
     uint8_t numSlots, endFlag;  ///< endFlag: 1 when the server has ended the race (at serverTick)
+    int32_t ctrlFrom;           ///< the first tick the recipient's input drives its slot (or kNetCtrlBot, -Spectate)
     int32_t firstTick;
     uint8_t count;
     PcNetFrameRec frame[kNetMaxRun];
     uint8_t numHashes;
-    int32_t hashTick[2];
-    uint64_t hash[2];
+    int32_t hashTick[4];        ///< the newest hashes and those of the ticks the frames cover
+    uint64_t hash[4];
+};
+
+/** kNetMsgDesync. Client -> server: the first tick whose hash differed and the client's group hashes at it; server ->
+ *  client: the tick and the mask of the groups that differ from the server's (bit i: group i; numGroups 0). */
+struct PcNetDesyncMsg {
+    int32_t tick;
+    uint64_t mask;
+    uint8_t numGroups;
+    uint32_t groups[kNetMaxGroups];
 };
 
 /** The quantisation cInputSync::compressinput applies: (unsigned char)(int)(v[i] * 255.0f) for each of the 24. */
@@ -145,6 +173,8 @@ int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, uint32_t nonce, int reaso
 int PcNetWriteReady(PcNetBuf* b, const PcNetClock* c);
 int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m);
 int PcNetWriteBye(PcNetBuf* b, const PcNetClock* c, int reason);
+int PcNetWriteCaughtUp(PcNetBuf* b, const PcNetClock* c, int32_t simTick);
+int PcNetWriteDesync(PcNetBuf* b, const PcNetClock* c, const PcNetDesyncMsg* m);
 /** Writes as many of m's inputs as fit (from the first): m->count is lowered to what was written. */
 int PcNetWriteInput(PcNetBuf* b, const PcNetClock* c, PcNetInputMsg* m);
 /** Writes as many of m's frames as fit (from the first): m->count is lowered to what was written. */
@@ -158,6 +188,8 @@ int PcNetReadAccept(PcNetBuf* b, PcNetAcceptMsg* m);
 int PcNetReadReject(PcNetBuf* b, uint32_t* nonce, int* reason);
 int PcNetReadStart(PcNetBuf* b, PcNetStartMsg* m);
 int PcNetReadBye(PcNetBuf* b, int* reason);
+int PcNetReadCaughtUp(PcNetBuf* b, int32_t* simTick);
+int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m);
 int PcNetReadInput(PcNetBuf* b, PcNetInputMsg* m);
 int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m);
 

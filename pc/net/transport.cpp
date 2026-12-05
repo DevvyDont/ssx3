@@ -16,6 +16,7 @@ int PcNetSimParse(const char* s, PcNetSimCfg* out)
     char* tok;
     memset(out, 0, sizeof *out);
     out->seed = 0x5EED1234u;
+    out->cutTick = -1;
     if (!s || !*s) {
         return 0;
     }
@@ -44,6 +45,10 @@ int PcNetSimParse(const char* s, PcNetSimCfg* out)
             out->lossPct = (float)v;
         } else if (!strcmp(tok, "seed")) {
             out->seed = (uint32_t)v;
+        } else if (!strcmp(tok, "cut")) {
+            out->cutMs = (int)v;
+        } else if (!strcmp(tok, "cutat")) {
+            out->cutTick = (int)v;
         } else {
             return -1;
         }
@@ -52,7 +57,7 @@ int PcNetSimParse(const char* s, PcNetSimCfg* out)
     if (out->latMs > 2000 || out->jitMs > 1000 || out->lossPct > 100.0f) {
         return -1;
     }
-    return out->latMs || out->jitMs || out->lossPct > 0.0f;
+    return out->latMs || out->jitMs || out->lossPct > 0.0f || out->cutMs > 0;
 }
 
 /** The conditioner's random stream (xorshift32: host-only, never the game's). */
@@ -67,9 +72,13 @@ static uint32_t Rand(PcNetTransport* t)
 }
 
 /** A datagram's delay through the conditioner in one direction (ns), or ~0 to drop it. */
-static uint64_t SimDelay(PcNetTransport* t, int dir)
+static uint64_t SimDelay(PcNetTransport* t, int dir, uint64_t nowNs)
 {
     uint64_t d;
+    if (nowNs < t->cutUntilNs) {
+        t->cutDropped++;
+        return ~0ull;               // the link is cut (PcNetSimCut)
+    }
     if (t->sim.lossPct > 0.0f && (Rand(t) % 100000u) < (uint32_t)(t->sim.lossPct * 1000.0f)) {
         t->simDropped[dir]++;
         return ~0ull;
@@ -122,11 +131,12 @@ int PcNetTransportOpen(PcNetTransport* t, const PlatNetAddr* bindAddr, const PcN
     }
     if (sim) {
         c = *sim;
-        t->simOn = c.latMs || c.jitMs || c.lossPct > 0.0f;
+        t->simOn = c.latMs || c.jitMs || c.lossPct > 0.0f || c.cutMs > 0;
     } else {
         int r = PcNetSimParse(getenv("SSX3_NET_SIM"), &c);
         if (r < 0) {
-            fprintf(stderr, "[net] SSX3_NET_SIM: malformed (want lat=MS,jit=MS,loss=PCT[,seed=N]); off\n");
+            fprintf(stderr, "[net] SSX3_NET_SIM: malformed (want lat=MS,jit=MS,loss=PCT[,seed=N][,cut=MS,cutat=T]); "
+                    "off\n");
         }
         t->simOn = r > 0;
     }
@@ -135,8 +145,8 @@ int PcNetTransportOpen(PcNetTransport* t, const PlatNetAddr* bindAddr, const PcN
         t->rng = c.seed ? c.seed : 1u;
         t->outQ = (PcNetSimItem*)calloc(kNetSimQueue, sizeof(PcNetSimItem));
         t->inQ = (PcNetSimItem*)calloc(kNetSimQueue, sizeof(PcNetSimItem));
-        fprintf(stderr, "[net] conditioner: +%d ms round trip, jitter 0..%d ms and %.1f%% loss each way\n", c.latMs,
-                c.jitMs, (double)c.lossPct);
+        fprintf(stderr, "[net] conditioner: +%d ms round trip, jitter 0..%d ms and %.1f%% loss each way; cut %d ms at "
+                "tick %d\n", c.latMs, c.jitMs, (double)c.lossPct, c.cutMs, c.cutTick);
     }
     return 0;
 }
@@ -175,6 +185,14 @@ void PcNetPeerDrop(PcNetTransport* t, int i)
 {
     if (i >= 0 && i < kNetMaxPeers) {
         t->peer[i].used = 0;
+    }
+}
+
+void PcNetSimCut(PcNetTransport* t, uint64_t nowNs)
+{
+    if (t->simOn && t->sim.cutMs > 0) {
+        t->cutUntilNs = nowNs + (uint64_t)t->sim.cutMs * 1000000ull;
+        fprintf(stderr, "[net] conditioner: the link is cut for %d ms\n", t->sim.cutMs);
     }
 }
 
@@ -234,7 +252,7 @@ int PcNetSend(PcNetTransport* t, int i, const void* msg, int len, uint64_t nowNs
     if (!t->simOn) {
         return PlatUdpSend(t->sock, &p->addr, d, kNetHeaderBytes + len) < 0 ? -1 : 0;
     }
-    delay = SimDelay(t, 0);
+    delay = SimDelay(t, 0, nowNs);
     if (delay != ~0ull) {
         SimPush(t->outQ, &t->outN, nowNs + delay, &p->addr, d, kNetHeaderBytes + len);
     }
@@ -298,7 +316,7 @@ int PcNetRecv(PcNetTransport* t, uint64_t nowNs, PlatNetAddr* from, int* peer, v
             // drain the socket into the delay line, then deliver what is due
             PlatNetAddr a;
             while ((n = PlatUdpRecv(t->sock, &a, d, sizeof d)) > 0) {
-                uint64_t delay = SimDelay(t, 1);
+                uint64_t delay = SimDelay(t, 1, nowNs);
                 if (delay != ~0ull) {
                     SimPush(t->inQ, &t->inN, nowNs + delay, &a, d, n);
                 }

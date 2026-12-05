@@ -110,6 +110,7 @@ struct State {
     int introEnded;
     int atFinish;                   // the game flow has reached the finish line (Finishline)
     int leaving;                    // cGame_exit called after the race
+    int abort;                      // PcRaceAbort: leave the race at the next frame (online N1C)
     int offset;                     // PcRaceTick = cAI::AITick + offset
     int offsetPre;                  // the offset before the AI tick's reset at the countdown
     int resetTick;                  // the race tick of the first tick after that reset (INT_MAX before it)
@@ -557,6 +558,16 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
 
 // ---- the API --------------------------------------------------------------------------------------------------------
 
+/**
+ * Abandons the running race (online N1C, the client's resync): the next frame goes back to the front end, where
+ * PcRaceLoad can load the race again. Nothing happens without a running race.
+ */
+extern "C" void PcRaceAbort(void)
+{
+    if (s.phase == kRunning && !s.finished)
+        s.abort = 1;
+}
+
 extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
 {
     if (s.phase != kIdle && !s.finished) {
@@ -869,6 +880,14 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.introEnded = 1;
         HostLog("race", "intro skipped: the countdown is next (race tick %d)", s.curTick + 1);
     }
+    if (s.phase == kRunning && s.abort && !s.finished) {
+        s.finished = 1;                                         // PcRaceAbort: the online client's resync
+        s.leaving = 1;
+        UnpinProfiles();
+        HostLog("race", "race %d aborted after race tick %d: back to the front end", s.races, s.curTick);
+        cGame_exit(game, 0);
+        return 0;
+    }
     if (s.phase == kRunning && game->mCurrentStateID == kGFSM_Finishline)
         s.atFinish = 1;
     if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
@@ -878,7 +897,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         if (s.log)
             fflush(s.log);
     }
-    if (s.finished && s.phase == kRunning) {
+    if (s.finished && s.phase == kRunning && !s.abort) {
         if (sRaceList[0] && RequestNextFromList()) {
             HostLog("race", "back to the front end for the next race");
             cGame_exit(game, 0);
@@ -942,8 +961,13 @@ extern "C" void PcRaceTickInput(struct cGame* game)
         }
         smp = SampleFor(slot, tick);
         smp.v[kStart] = 0.0f;                                   // no pause menu in a networked race
-        if (game->mCurrentStateID == kGFSM_Finishline)          // past the finish: neutral, as the 2003 game's
-            memset(&smp, 0, sizeof smp);                        // stopSyncInput (no menu choice from a pad)
+        // Past the line: neutral, as the 2003 game's stopSyncInput (no menu choice from a pad). Keyed to the slot's
+        // rider's own finish (cRider::mFinishTime, simulation state: the same on every machine at this tick), not to
+        // the game flow's Finishline, which the results gate moves per machine and a re-simulated frame can enter
+        // (online N1C: the hashes parted there, found in N1D's races).
+        const cRider* rider = pl;                               // the cRider base
+        if (rider->mFinishTime >= 0.0f)
+            memset(&smp, 0, sizeof smp);
         cInputPad* pad = pl->Input->Pad;
         int prev = (tick - 1) & (kPadRing - 1), cur = tick & (kPadRing - 1);
         if (s.padTick[slot][prev] == tick - 1) {

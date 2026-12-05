@@ -1,32 +1,81 @@
-// pc/net/session.cpp: the online session's server and client state machines (round N1B; notes/online/SESSION.md).
-// Host build only. Single-threaded: the caller polls; every function takes the host clock reading it acts at.
+// pc/net/session.cpp: the online session's server and client state machines (rounds N1B, N1C;
+// notes/online/SESSION.md). Host build only. Single-threaded per object: the caller serialises the calls (the game's
+// adapter holds one lock for its main thread and its receive pump); every function takes the host clock reading it
+// acts at.
 #include "session.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
+namespace {
+
+const int kNever = 0x7FFFFFFF;  ///< a ctrlFrom no tick reaches: the bot drives the own slot
+
 /** The low 32 bits of a clock reading in us (the packets' time stamps). */
-static uint32_t Us(uint64_t ns)
+uint32_t Us(uint64_t ns)
 {
     return (uint32_t)(ns / 1000ull);
 }
 
 /** The ring index of tick @p t. */
-static int R(int t)
+int R(int t)
 {
     return t & (kNetRing - 1);
 }
 
-static int PadEq(const PcNetPad* a, const PcNetPad* b)
+int PadEq(const PcNetPad* a, const PcNetPad* b)
 {
     return !memcmp(a->q, b->q, sizeof a->q);
 }
+
+/**
+ * Grows an array of @p size-byte elements, zero-filled, so that index @p i fits (doubling, from 4,096).
+ * @return 1, or 0 when out of memory (the array is unchanged)
+ */
+int Grow(void** arr, int* cap, int i, size_t size)
+{
+    int n = *cap ? *cap : 4096;
+    void* p;
+    if (i < *cap) {
+        return 1;
+    }
+    while (n <= i) {
+        n *= 2;
+    }
+    p = realloc(*arr, (size_t)n * size);
+    if (!p) {
+        return 0;
+    }
+    memset((char*)p + (size_t)*cap * size, 0, (size_t)(n - *cap) * size);
+    *arr = p;
+    *cap = n;
+    return 1;
+}
+
+/** Grow for an array and its parallel byte array of flags (one capacity). @return 1, or 0 when out of memory */
+int Grow2(void** arr, void** flags, int* cap, int i, size_t size)
+{
+    int c1 = *cap, c2 = *cap;
+    if (i < *cap) {
+        return 1;
+    }
+    if (!Grow(arr, &c1, i, size) || !Grow(flags, &c2, i, 1)) {
+        fprintf(stderr, "[net] out of memory for a log of %d entries\n", i);
+        exit(4);
+    }
+    *cap = c1;
+    return 1;
+}
+
+} // namespace
 
 // ==== the server ====================================================================================================
 
 int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
 {
     char b[24];
+    int i;
     memset(s, 0, sizeof *s);
     s->cfg = *cfg;
     s->lastClosed = -1;
@@ -39,8 +88,10 @@ int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
     return 0;
 }
 
+namespace {
+
 /** The clock block of a packet to client @p c. */
-static PcNetClock SrvClock(const PcNetServerClient* c, uint64_t nowNs)
+PcNetClock SrvClock(const PcNetServerClient* c, uint64_t nowNs)
 {
     PcNetClock k;
     k.sendUs = Us(nowNs);
@@ -50,7 +101,7 @@ static PcNetClock SrvClock(const PcNetServerClient* c, uint64_t nowNs)
 }
 
 /** Sends @p n bytes of @p msg to client @p c. */
-static void SrvSend(PcNetServer* s, PcNetServerClient* c, const unsigned char* msg, int n, uint64_t nowNs)
+void SrvSend(PcNetServer* s, PcNetServerClient* c, const unsigned char* msg, int n, uint64_t nowNs)
 {
     if (n > 0) {
         PcNetSend(&s->tr, c->peer, msg, n, nowNs);
@@ -58,10 +109,10 @@ static void SrvSend(PcNetServer* s, PcNetServerClient* c, const unsigned char* m
 }
 
 /** The client entry of transport peer @p peer (null: none). */
-static PcNetServerClient* ClientOfPeer(PcNetServer* s, int peer)
+PcNetServerClient* ClientOfPeer(PcNetServer* s, int peer)
 {
     int i;
-    for (i = 0; i < s->cfg.numSlots; i++) {
+    for (i = 0; i < kNetMaxClients; i++) {
         if (s->cl[i].used && s->cl[i].peer == peer) {
             return &s->cl[i];
         }
@@ -69,16 +120,89 @@ static PcNetServerClient* ClientOfPeer(PcNetServer* s, int peer)
     return NULL;
 }
 
-static void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs);
+/** The slot (or spectator entry) index of @p c. */
+int SlotOf(const PcNetServer* s, const PcNetServerClient* c)
+{
+    return (int)(c - s->cl);
+}
 
-/** Answers a connect from @p from: an accept (a new slot, or the same one again) or a reject. */
-static void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetConnectMsg* m, uint64_t nowNs)
+/** The bot takes slot @p c over from the next tick to close (a drop, a rejoin, a desync); a pending handover goes. */
+void BotTakes(PcNetServer* s, PcNetServerClient* c, const char* why)
+{
+    c->handTick = -1;
+    c->earlyN = c->earlyPos = 0;            // the lead report starts again with the player's next inputs
+    if (c->spectator || c->autoMode || !s->started) {
+        return;
+    }
+    c->autoMode = 1;
+    c->autoFrom = s->lastClosed + 1;
+    fprintf(stderr, "[net] server: slot %d: %s: the bot drives it from tick %d\n", SlotOf(s, c), why, c->autoFrom);
+}
+
+/** The ctrlFrom the frames tell client @p c (protocol.h). */
+int CtrlFromOf(const PcNetServerClient* c)
+{
+    if (c->spectator || c->desyncs >= 2) {
+        return kNetCtrlSpectate;
+    }
+    if (c->autoMode) {
+        return c->handTick >= 0 ? c->handTick : kNetCtrlBot;
+    }
+    return c->ctrlFrom;
+}
+
+/** Sends client @p c its accept (again: a repeated connect, or a ready before the start, as the keep-alive). */
+void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+{
+    unsigned char buf[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetClock k;
+    PcNetAcceptMsg acc;
+    memset(&acc, 0, sizeof acc);
+    acc.nonce = c->nonce;
+    acc.raceId = s->cfg.raceId;
+    acc.slot = (uint8_t)(c->spectator ? kNetSpectator : SlotOf(s, c));
+    acc.numSlots = (uint8_t)s->cfg.numSlots;
+    acc.started = (uint8_t)(s->started != 0);
+    acc.token = c->token;
+    acc.serverTick = s->lastClosed;
+    memcpy(acc.slotRider, s->cfg.slotRider, sizeof acc.slotRider);
+    acc.descLen = (uint16_t)(s->cfg.desc ? strlen(s->cfg.desc) : 0);
+    if (acc.descLen >= kNetMaxDesc) {
+        acc.descLen = 0;
+    }
+    memcpy(acc.desc, s->cfg.desc, acc.descLen);
+    k = SrvClock(c, nowNs);
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    SrvSend(s, c, buf, PcNetWriteAccept(&b, &k, &acc), nowNs);
+}
+
+/** Resets the per-connection state of entry @p c for a new peer (a first connect, or a rejoin after a crash). */
+void SrvFreshPeer(PcNetServer* s, PcNetServerClient* c, int peer, uint32_t nonce, uint64_t nowNs)
+{
+    if (c->used && c->peer != peer) {
+        PcNetPeerDrop(&s->tr, c->peer);
+    }
+    c->peer = peer;
+    c->nonce = nonce;
+    c->ready = c->started = c->absent = 0;
+    c->frameAck = -1;
+    c->sentTo = -1;
+    c->echoUs = 0;
+    c->echoAtNs = 0;
+    c->earlyN = c->earlyPos = 0;
+    c->lastStartNs = 0;
+    c->ackNs = nowNs;
+}
+
+/** Answers a connect from @p from: an accept (a new slot, a rejoin, a spectator, or a repeat) or a reject. */
+void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetConnectMsg* m, uint64_t nowNs)
 {
     unsigned char buf[kNetMaxPacket];
     PcNetBuf b;
     PcNetClock k = SrvClock(NULL, nowNs);
     PcNetServerClient* c = peer >= 0 ? ClientOfPeer(s, peer) : NULL;
-    int reason = 0, slot = -1, i;
+    int reason = 0, slot = -1, rejoin = 0, i;
     char a[24];
     if (m->version != kNetProtocolVersion) {
         reason = kNetRejectVersion;
@@ -87,7 +211,22 @@ static void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const 
     } else if (m->dataHash != s->cfg.dataHash) {
         reason = kNetRejectData;
     } else if (c) {
-        slot = (int)(c - s->cl);
+        slot = SlotOf(s, c);        // a repeat (a lost accept, or the keep-alive of a loading client)
+    } else if (m->token) {
+        for (i = 0; i < s->cfg.numSlots && slot < 0; i++) {
+            if (s->cl[i].used && s->cl[i].token == m->token && (m->wantSlot < 0 || m->wantSlot == i)) {
+                slot = i;
+                rejoin = 1;
+            }
+        }
+        reason = slot < 0 ? kNetRejectToken : 0;
+    } else if (m->flags & kNetConnSpectate) {
+        for (i = kNetMaxSlots; i < kNetMaxClients && slot < 0; i++) {
+            if (!s->cl[i].used) {
+                slot = i;
+            }
+        }
+        reason = slot < 0 ? kNetRejectFull : 0;
     } else if (s->started) {
         reason = kNetRejectStarted;
     } else {
@@ -114,54 +253,43 @@ static void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const 
         return;
     }
     if (!c) {
-        c = &s->cl[slot];
-        memset(c, 0, sizeof *c);
-        c->peer = PcNetPeerFind(&s->tr, from, 1);
-        if (c->peer < 0) {
+        int p = PcNetPeerFind(&s->tr, from, 1);
+        if (p < 0) {
             return;
         }
-        c->used = 1;
-        c->nonce = m->nonce;
-        c->inputAck = -1;
-        c->frameAck = -1;
-        for (i = 0; i < kNetRing; i++) {
-            c->inTick[i] = c->appliedTick[i] = -1;
+        c = &s->cl[slot];
+        if (rejoin) {
+            SrvFreshPeer(s, c, p, m->nonce, nowNs);
+            c->rejoins++;
+            fprintf(stderr, "[net] server: %s rejoins slot %d (server tick %d)\n", PlatNetAddrStr(from, a), slot,
+                    s->lastClosed);
+            BotTakes(s, c, "a rejoin");   // its new process starts from the race's start: the bot until the handover
+        } else {
+            memset(c, 0, sizeof *c);
+            SrvFreshPeer(s, c, p, m->nonce, nowNs);
+            c->used = 1;
+            c->spectator = slot >= kNetMaxSlots;
+            c->token = (PcNetFnv32(&nowNs, sizeof nowNs, m->nonce ^ (uint32_t)(slot * 0x9E3779B9u)) | 1u);
+            c->inputAck = -1;
+            c->autoFrom = c->handTick = c->desyncTick = -1;
+            for (i = 0; i < kNetRing; i++) {
+                c->inTick[i] = c->appliedTick[i] = -1;
+            }
+            if (c->spectator) {
+                fprintf(stderr, "[net] server: %s watches (spectator %d, server tick %d)\n", PlatNetAddrStr(from, a),
+                        slot - kNetMaxSlots, s->lastClosed);
+            } else {
+                fprintf(stderr, "[net] server: %s is slot %d (rider %d)\n", PlatNetAddrStr(from, a), slot,
+                        s->cfg.slotRider[slot]);
+            }
         }
-        fprintf(stderr, "[net] server: %s is slot %d (rider %d)\n", PlatNetAddrStr(from, a), slot,
-                s->cfg.slotRider[slot]);
     }
     c->lastInNs = nowNs;
     SrvSendAccept(s, c, nowNs);
 }
 
-/** Sends client @p c its accept (again: a repeated connect, or a ready before the start, as the keep-alive). */
-static void SrvSendAccept(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
-{
-    unsigned char buf[kNetMaxPacket];
-    PcNetBuf b;
-    PcNetClock k;
-    int slot = (int)(c - s->cl);
-    {
-        PcNetAcceptMsg acc;
-        memset(&acc, 0, sizeof acc);
-        acc.nonce = c->nonce;
-        acc.raceId = s->cfg.raceId;
-        acc.slot = (uint8_t)slot;
-        acc.numSlots = (uint8_t)s->cfg.numSlots;
-        memcpy(acc.slotRider, s->cfg.slotRider, sizeof acc.slotRider);
-        acc.descLen = (uint16_t)(s->cfg.desc ? strlen(s->cfg.desc) : 0);
-        if (acc.descLen >= kNetMaxDesc) {
-            acc.descLen = 0;
-        }
-        memcpy(acc.desc, s->cfg.desc, acc.descLen);
-        k = SrvClock(c, nowNs);
-        PcNetBufInit(&b, buf, sizeof buf, 0);
-        SrvSend(s, c, buf, PcNetWriteAccept(&b, &k, &acc), nowNs);
-    }
-}
-
 /** Sends client @p c the start (until its inputs show it has begun). */
-static void SrvSendStart(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+void SrvSendStart(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
 {
     unsigned char buf[64];
     PcNetBuf b;
@@ -175,7 +303,7 @@ static void SrvSendStart(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
 }
 
 /** An input of client @p c for tick @p t arrived at @p nowNs. */
-static void SrvInput(PcNetServer* s, PcNetServerClient* c, int t, const PcNetPad* pad, uint64_t nowNs)
+void SrvInput(PcNetServer* s, PcNetServerClient* c, int t, const PcNetPad* pad, uint64_t nowNs)
 {
     int i = R(t);
     if (t > s->lastClosed + kNetMaxAhead) {
@@ -206,7 +334,7 @@ static void SrvInput(PcNetServer* s, PcNetServerClient* c, int t, const PcNetPad
     if (t <= s->lastClosed) {
         // late: its tick is closed. A press the server did not apply is carried into the next open tick (R5).
         c->nLate++;
-        if (c->appliedTick[i] == t) {
+        if (c->appliedTick[i] == t && !c->autoMode) {
             unsigned int lost = PcNetPressMask(pad) & ~PcNetPressMask(&c->applied[i]);
             int b;
             for (b = 0; b < kNetCarryButtons; b++) {
@@ -223,104 +351,8 @@ static void SrvInput(PcNetServer* s, PcNetServerClient* c, int t, const PcNetPad
     }
 }
 
-void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
-{
-    unsigned char msg[kNetMaxPacket];
-    PlatNetAddr from;
-    int peer, n, i;
-    s->sendNs = nowNs;
-    while ((n = PcNetRecv(&s->tr, nowNs, &from, &peer, msg, sizeof msg)) > 0) {
-        PcNetBuf b;
-        PcNetClock k;
-        PcNetServerClient* c;
-        int type;
-        PcNetBufInit(&b, msg, sizeof msg, n);
-        type = PcNetReadHead(&b, &k);
-        if (type == kNetMsgConnect) {
-            PcNetConnectMsg m;
-            if (PcNetReadConnect(&b, &m)) {
-                SrvConnect(s, &from, peer, &m, nowNs);
-            }
-            continue;
-        }
-        c = peer >= 0 ? ClientOfPeer(s, peer) : NULL;
-        if (!c) {
-            continue;               // only connects from strangers
-        }
-        c->lastInNs = nowNs;
-        if (c->absent) {
-            c->absent = 0;
-            fprintf(stderr, "[net] server: slot %d is back\n", (int)(c - s->cl));
-        }
-        if ((int32_t)(k.sendUs - c->echoUs) > 0 || !c->echoAtNs) {
-            c->echoUs = k.sendUs;
-            c->echoAtNs = nowNs;
-        }
-        if (type == kNetMsgReady) {
-            c->ready = 1;
-            if (!s->started) {
-                SrvSendAccept(s, c, nowNs);     // the keep-alive (and a clock sample) while the others load
-            }
-        } else if (type == kNetMsgInput) {
-            static PcNetInputMsg m;
-            if (PcNetReadInput(&b, &m)) {
-                c->started = 1;
-                if (m.frameAck > c->frameAck && m.frameAck <= s->lastClosed) {
-                    c->frameAck = m.frameAck;
-                }
-                for (i = 0; i < m.count; i++) {
-                    SrvInput(s, c, m.firstTick + i, &m.pad[i], nowNs);
-                }
-            }
-        } else if (type == kNetMsgBye) {
-            fprintf(stderr, "[net] server: slot %d said goodbye\n", (int)(c - s->cl));
-            c->absent = 1;
-        }
-    }
-    for (i = 0; i < s->cfg.numSlots; i++) {
-        PcNetServerClient* c = &s->cl[i];
-        if (!c->used) {
-            continue;
-        }
-        if (s->started && !c->started && nowNs - c->lastStartNs > 50000000ull) {
-            SrvSendStart(s, c, nowNs);
-        }
-        if (s->started && !c->absent && nowNs - c->lastInNs > (uint64_t)kNetAbsentMs * 1000000ull) {
-            c->absent = 1;
-            fprintf(stderr, "[net] server: slot %d is absent (silent %d ms)\n", i, kNetAbsentMs);
-        }
-        if (!s->started && nowNs - c->lastInNs > 180000000000ull) {
-            fprintf(stderr, "[net] server: slot %d timed out before the start\n", i);
-            PcNetPeerDrop(&s->tr, c->peer);
-            c->used = 0;
-        }
-    }
-}
-
-int PcNetServerAllReady(const PcNetServer* s)
-{
-    int i;
-    for (i = 0; i < s->cfg.numSlots; i++) {
-        if (!s->cl[i].used || !s->cl[i].ready) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-void PcNetServerStart(PcNetServer* s, uint64_t startNs, uint32_t periodNs)
-{
-    int i;
-    s->started = 1;
-    s->startNs = startNs;
-    s->periodNs = periodNs;
-    for (i = 0; i < s->cfg.numSlots; i++) {
-        s->cl[i].lastStartNs = 0;   // the next poll sends it
-    }
-}
-
 /** The lead report for client @p c: the mean earliness of its newest inputs and their spread (1/256 tick). */
-static void LeadReport(const PcNetServerClient* c, int16_t* mean, int16_t* spread)
+void LeadReport(const PcNetServerClient* c, int16_t* mean, int16_t* spread)
 {
     int i, n = c->earlyN, lo = 0x7FFFFFFF, lo2 = 0x7FFFFFFF;
     long long sumAll = 0, sumRecent = 0;
@@ -352,25 +384,33 @@ static void LeadReport(const PcNetServerClient* c, int16_t* mean, int16_t* sprea
     }
 }
 
-/** Sends client @p c the frames it lacks (oldest first, as many as fit), the hashes and its lead report. */
-static void SrvSendFrames(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+/**
+ * Sends client @p c one frame packet from tick @p first (as many frames as fit), with the hashes of the ticks it covers
+ * and the newest ones, its lead report and its ctrlFrom. @return the frames sent
+ */
+int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
 {
     static PcNetFrameMsg m;
     unsigned char buf[kNetMaxPacket];
     PcNetBuf b;
     PcNetClock k = SrvClock(c, nowNs);
-    int i, first = c->frameAck + 1;
-    if (first < s->lastClosed - kNetRing / 2) {
-        first = s->lastClosed - kNetRing / 2;   // a client that far behind cannot catch up from frames (later round)
-    }
+    int i, h;
     m.inputAck = c->inputAck > s->lastClosed ? c->inputAck : s->lastClosed;
     m.serverTick = s->lastClosed;
     LeadReport(c, &m.earlyMean, &m.earlySpread);
     m.numSlots = (uint8_t)s->cfg.numSlots;
     m.endFlag = s->endTick >= 0 && s->lastClosed >= s->endTick;
+    m.ctrlFrom = CtrlFromOf(c);
     m.numHashes = 0;
+    for (h = (first + kNetHashEvery - 1) / kNetHashEvery; h * kNetHashEvery < first + kNetMaxRun && m.numHashes < 2;
+         h++) {
+        if (h < s->hashCap && s->hashHave[h]) {
+            m.hashTick[m.numHashes] = h * kNetHashEvery;
+            m.hash[m.numHashes++] = s->hashLog[h];
+        }
+    }
     for (i = 0; i < 2; i++) {
-        if (s->hashTick[i] >= 0) {
+        if (s->hashTick[i] >= 0 && (m.numHashes == 0 || s->hashTick[i] != m.hashTick[m.numHashes - 1])) {
             m.hashTick[m.numHashes] = s->hashTick[i];
             m.hash[m.numHashes++] = s->hash[i];
         }
@@ -378,25 +418,249 @@ static void SrvSendFrames(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
     m.firstTick = first;
     m.count = 0;
     for (i = first; i <= s->lastClosed && m.count < kNetMaxRun; i++) {
-        m.frame[m.count++] = s->frame[R(i)];
+        m.frame[m.count++] = s->log[i];
     }
     PcNetBufInit(&b, buf, sizeof buf, 0);
     SrvSend(s, c, buf, PcNetWriteFrame(&b, &k, &m), nowNs);
+    return m.count;
+}
+
+/**
+ * The bulk sender for a client behind the server (a rejoin, a spectator, a client back from a drop): up to
+ * kNetBulkPackets more packets beyond the one that starts at its acknowledgement, at most kNetBulkWindow frames past
+ * it; after 300 ms without progress it sends again from there (a lost packet).
+ */
+void SrvBulk(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+{
+    int from, k;
+    if (c->frameAck >= s->lastClosed - kNetMaxRun) {
+        c->sentTo = c->frameAck;
+        return;
+    }
+    if (nowNs - c->ackNs > 300000000ull) {
+        c->sentTo = c->frameAck + kNetMaxRun;       // no progress: the window again from the acknowledgement
+        c->ackNs = nowNs;
+    }
+    from = c->sentTo + 1 > c->frameAck + 1 + kNetMaxRun ? c->sentTo + 1 : c->frameAck + 1 + kNetMaxRun;
+    for (k = 0; k < kNetBulkPackets && from <= s->lastClosed && from <= c->frameAck + kNetBulkWindow; k++) {
+        int n = SrvSendFrom(s, c, from, nowNs);
+        if (n <= 0) {
+            break;
+        }
+        from += n;
+        c->sentTo = from - 1;
+    }
+}
+
+/** Sends client @p c the frames it lacks: the packet from its acknowledgement, and the bulk sender's when behind. */
+void SrvSendFrames(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
+{
+    SrvSendFrom(s, c, c->frameAck + 1, nowNs);
+    SrvBulk(s, c, nowNs);
+}
+
+/** A desync report from client @p c: its groups against the server's at that tick, the bot, the answer. */
+void SrvDesync(PcNetServer* s, PcNetServerClient* c, const PcNetDesyncMsg* m, uint64_t nowNs)
+{
+    unsigned char buf[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetClock k = SrvClock(c, nowNs);
+    PcNetDesyncMsg r;
+    if (m->tick != c->desyncTick) {
+        int h = m->tick / kNetHashEvery, i;
+        uint64_t mask = 0;
+        if (m->tick % kNetHashEvery == 0 && h < s->hashCap && s->hashHave[h] && h < s->grpCap) {
+            for (i = 0; i < m->numGroups && i < s->numGroups && i < 64; i++) {
+                if (m->groups[i] != s->grpLog[(size_t)h * kNetMaxGroups + i]) {
+                    mask |= 1ull << i;
+                }
+            }
+        }
+        c->desyncTick = m->tick;
+        c->desyncMask = mask;
+        c->desyncs++;
+        fprintf(stderr, "[net] server: slot %d DESYNC %d at tick %d (groups %016llx)%s\n", SlotOf(s, c), c->desyncs,
+                m->tick, (unsigned long long)mask, c->desyncs >= 2 ? ": it watches the rest of the race" : "");
+        BotTakes(s, c, "a desync");
+    }
+    memset(&r, 0, sizeof r);
+    r.tick = c->desyncTick;
+    r.mask = c->desyncMask;
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    SrvSend(s, c, buf, PcNetWriteDesync(&b, &k, &r), nowNs);
+}
+
+/** Client @p c caught up on the log at its tick @p simTick: the handover's tick T_r (DESIGN 4.6.2). */
+void SrvCaughtUp(PcNetServer* s, PcNetServerClient* c, int simTick)
+{
+    int rtt, base;
+    if (c->spectator || !c->autoMode || c->handTick >= 0 || c->desyncs >= 2) {
+        return;
+    }
+    rtt = (int)(s->tr.peer[c->peer].rttMs * 1e6 / (double)s->periodNs) + 1;
+    base = s->lastClosed > simTick ? s->lastClosed : simTick;
+    c->handTick = base + rtt + kNetHandoverTicks;
+    fprintf(stderr, "[net] server: slot %d caught up (its tick %d, server tick %d): the player from tick %d\n",
+            SlotOf(s, c), simTick, s->lastClosed, c->handTick);
+}
+
+} // namespace
+
+void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
+{
+    unsigned char msg[kNetMaxPacket];
+    PlatNetAddr from;
+    int peer, n, i;
+    s->sendNs = nowNs;
+    while ((n = PcNetRecv(&s->tr, nowNs, &from, &peer, msg, sizeof msg)) > 0) {
+        PcNetBuf b;
+        PcNetClock k;
+        PcNetServerClient* c;
+        int type;
+        PcNetBufInit(&b, msg, sizeof msg, n);
+        type = PcNetReadHead(&b, &k);
+        if (type == kNetMsgConnect) {
+            PcNetConnectMsg m;
+            if (PcNetReadConnect(&b, &m)) {
+                SrvConnect(s, &from, peer, &m, nowNs);
+            }
+            c = ClientOfPeer(s, PcNetPeerFind(&s->tr, &from, 0));
+            if (c && ((int32_t)(k.sendUs - c->echoUs) > 0 || !c->echoAtNs)) {
+                c->echoUs = k.sendUs;       // a loading client's keep-alive: a clock sample for its start
+                c->echoAtNs = nowNs;
+            }
+            continue;
+        }
+        c = peer >= 0 ? ClientOfPeer(s, peer) : NULL;
+        if (!c) {
+            continue;               // only connects from strangers
+        }
+        c->lastInNs = nowNs;
+        if (c->absent) {
+            c->absent = 0;
+            fprintf(stderr, "[net] server: slot %d is back%s\n", SlotOf(s, c),
+                    c->autoMode ? " (the bot drives until the handover)" : "");
+        }
+        if ((int32_t)(k.sendUs - c->echoUs) > 0 || !c->echoAtNs) {
+            c->echoUs = k.sendUs;
+            c->echoAtNs = nowNs;
+        }
+        if (type == kNetMsgReady) {
+            c->ready = 1;
+            if (!s->started) {
+                SrvSendAccept(s, c, nowNs);     // the keep-alive (and a clock sample) while the others load
+            }
+        } else if (type == kNetMsgInput) {
+            static PcNetInputMsg m;
+            if (PcNetReadInput(&b, &m)) {
+                c->started = 1;
+                if (m.frameAck > c->frameAck && m.frameAck <= s->lastClosed) {
+                    c->frameAck = m.frameAck;
+                    c->ackNs = nowNs;
+                    if (c->frameAck < s->lastClosed - kNetMaxRun) {
+                        SrvBulk(s, c, nowNs);   // keep a catching-up client's pipe full
+                    }
+                }
+                for (i = 0; i < m.count && !c->spectator; i++) {
+                    SrvInput(s, c, m.firstTick + i, &m.pad[i], nowNs);
+                }
+            }
+        } else if (type == kNetMsgCaughtUp) {
+            int32_t t;
+            if (PcNetReadCaughtUp(&b, &t)) {
+                SrvCaughtUp(s, c, t);
+            }
+        } else if (type == kNetMsgDesync) {
+            static PcNetDesyncMsg m;
+            if (PcNetReadDesync(&b, &m)) {
+                SrvDesync(s, c, &m, nowNs);
+            }
+        } else if (type == kNetMsgBye) {
+            fprintf(stderr, "[net] server: slot %d said goodbye\n", SlotOf(s, c));
+            c->absent = 1;
+            BotTakes(s, c, "a goodbye");
+        }
+    }
+    for (i = 0; i < kNetMaxClients; i++) {
+        PcNetServerClient* c = &s->cl[i];
+        if (!c->used) {
+            continue;
+        }
+        if (s->started && c->ready && !c->started && nowNs - c->lastStartNs > 50000000ull) {
+            SrvSendStart(s, c, nowNs);
+        }
+        if (s->started && !c->absent && nowNs - c->lastInNs > (uint64_t)kNetAbsentMs * 1000000ull) {
+            c->absent = 1;
+            fprintf(stderr, "[net] server: slot %d is absent (silent %d ms)\n", i, kNetAbsentMs);
+            BotTakes(s, c, "absent");
+        }
+        if (!s->started && nowNs - c->lastInNs > 30000000000ull) {
+            // loading clients send keep-alives (pc/net/netgame.cpp's pump): 30 s of silence is a lost client
+            fprintf(stderr, "[net] server: slot %d timed out before the start\n", i);
+            PcNetPeerDrop(&s->tr, c->peer);
+            c->used = 0;
+        }
+    }
+}
+
+int PcNetServerAllReady(const PcNetServer* s)
+{
+    int i;
+    for (i = 0; i < s->cfg.numSlots; i++) {
+        if (!s->cl[i].used || !s->cl[i].ready) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void PcNetServerStart(PcNetServer* s, uint64_t startNs, uint32_t periodNs)
+{
+    int i;
+    s->started = 1;
+    s->startNs = startNs;
+    s->periodNs = periodNs;
+    for (i = 0; i < kNetMaxClients; i++) {
+        s->cl[i].lastStartNs = 0;   // the next poll sends it
+    }
 }
 
 void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, int neutral)
 {
-    PcNetFrameRec* f = &s->frame[R(tick)];
+    PcNetFrameRec* f;
     int i, j;
     PcNetServerPoll(s, nowNs);
+    if (!Grow((void**)&s->log, &s->logCap, tick, sizeof *s->log)) {
+        fprintf(stderr, "[net] server: out of memory for the input log at tick %d\n", tick);
+        exit(4);
+    }
+    f = &s->log[tick];
     memset(f, 0, sizeof *f);
     f->tick = tick;
     for (i = 0; i < s->cfg.numSlots; i++) {
         PcNetServerClient* c = &s->cl[i];
         PcNetPad p;
-        if (c->used && c->inTick[R(tick)] == tick) {
+        if (c->autoMode && c->handTick >= 0 && tick >= c->handTick) {
+            fprintf(stderr, "[net] server: slot %d: the player from tick %d (the bot drove %d ticks from %d)\n", i,
+                    tick, tick - c->autoFrom, c->autoFrom);
+            c->autoMode = 0;
+            c->ctrlFrom = c->handTick;
+            c->handTick = -1;
+            c->handovers++;
+            c->earlyN = c->earlyPos = 0;
+            c->pendingPress = 0;
+        }
+        if (c->used && !c->autoMode && c->inTick[R(tick)] == tick) {
             p = c->in[R(tick)];
             c->last = p;
+        } else if (c->autoMode) {
+            p = c->last;                // the bot's (a server without one repeats the last input)
+            if (s->bot && !neutral) {
+                s->bot(i, tick, &p);
+            }
+            c->last = p;
+            f->flags[i] |= kNetSlotAuto | (c->absent ? kNetSlotAbsent : 0);
+            c->botTicks++;
         } else {
             // missing: the newest input received for an earlier tick (a late one is fresher than the last applied)
             for (j = tick - 1; j >= tick - 32 && j >= 0 && c->used; j--) {
@@ -410,9 +674,6 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
             c->nMissing++;
             if (c->absent || !c->used) {
                 f->flags[i] |= kNetSlotAbsent;
-                if (s->bot) {
-                    s->bot(i, tick, &p);
-                }
             }
         }
         if (neutral) {
@@ -439,7 +700,7 @@ void PcNetServerClose(PcNetServer* s, int tick, uint64_t nowNs, PcNetPad* out, i
     }
     s->lastClosed = tick;
     s->lastCloseNs = nowNs;
-    for (i = 0; i < s->cfg.numSlots; i++) {
+    for (i = 0; i < kNetMaxClients; i++) {
         if (s->cl[i].used && (s->cl[i].started || s->cl[i].ready)) {
             SrvSendFrames(s, &s->cl[i], nowNs);
         }
@@ -450,7 +711,7 @@ void PcNetServerResend(PcNetServer* s, uint64_t nowNs)
 {
     int i;
     PcNetServerPoll(s, nowNs);
-    for (i = 0; i < s->cfg.numSlots; i++) {
+    for (i = 0; i < kNetMaxClients; i++) {
         PcNetServerClient* c = &s->cl[i];
         if (c->used && c->started && c->frameAck < s->lastClosed && nowNs - c->lastResendNs >= s->periodNs) {
             c->lastResendNs = nowNs;
@@ -459,17 +720,33 @@ void PcNetServerResend(PcNetServer* s, uint64_t nowNs)
     }
 }
 
-void PcNetServerHash(PcNetServer* s, int tick, uint64_t hash)
+void PcNetServerHash(PcNetServer* s, int tick, uint64_t hash, const uint32_t* groups, int n)
 {
+    int h = tick / kNetHashEvery;
     s->hashTick[1] = s->hashTick[0];
     s->hash[1] = s->hash[0];
     s->hashTick[0] = tick;
     s->hash[0] = hash;
+    if (tick % kNetHashEvery == 0 && Grow2((void**)&s->hashLog, (void**)&s->hashHave, &s->hashCap, h,
+                                           sizeof *s->hashLog)) {
+        s->hashLog[h] = hash;
+        s->hashHave[h] = 1;
+    }
+    if (groups && n > 0 && tick % kNetHashEvery == 0
+        && Grow((void**)&s->grpLog, &s->grpCap, h, kNetMaxGroups * sizeof *s->grpLog)) {
+        s->numGroups = n < kNetMaxGroups ? n : kNetMaxGroups;
+        memcpy(s->grpLog + (size_t)h * kNetMaxGroups, groups, (size_t)s->numGroups * sizeof *groups);
+    }
 }
 
 void PcNetServerEnd(PcNetServer* s, int tick)
 {
     s->endTick = tick;
+}
+
+const PcNetFrameRec* PcNetServerFrame(const PcNetServer* s, int t)
+{
+    return t >= 0 && t <= s->lastClosed ? &s->log[t] : NULL;
 }
 
 void PcNetServerShutdown(PcNetServer* s)
@@ -478,7 +755,7 @@ void PcNetServerShutdown(PcNetServer* s)
     int i, r;
     uint64_t now = PlatNetNowNs();
     for (r = 0; r < 3; r++) {
-        for (i = 0; i < s->cfg.numSlots; i++) {
+        for (i = 0; i < kNetMaxClients; i++) {
             if (s->cl[i].used) {
                 PcNetBuf b;
                 PcNetClock k = SrvClock(&s->cl[i], now);
@@ -489,21 +766,33 @@ void PcNetServerShutdown(PcNetServer* s)
     }
     PcNetFlush(&s->tr, ~0ull);
     PcNetTransportClose(&s->tr);
+    free(s->log);
+    free(s->hashLog);
+    free(s->hashHave);
+    free(s->grpLog);
+    s->log = NULL;
+    s->hashLog = NULL;
+    s->hashHave = NULL;
 }
 
 void PcNetServerReport(const PcNetServer* s, char* buf, int cap)
 {
     int i, n = 0;
     buf[0] = 0;
-    for (i = 0; i < s->cfg.numSlots && n < cap; i++) {
+    for (i = 0; i < kNetMaxClients && n < cap; i++) {
         const PcNetServerClient* c = &s->cl[i];
         int16_t mean, spread;
+        if (i >= s->cfg.numSlots && !c->used) {
+            continue;
+        }
         LeadReport(c, &mean, &spread);
-        n += snprintf(buf + n, (size_t)(cap - n), "%sslot %d: inputs %u, late %u, missing %u, carried %u, ahead %u, "
-                      "dup %u, rtt %.1f ms, loss out %.1f%%, lead %.2f +%.2f ticks", i ? "; " : "", i, c->nInputs,
-                      c->nLate, c->nMissing, c->nCarried, c->nAhead, c->nDup,
-                      c->used ? s->tr.peer[c->peer].rttMs : -1.0, c->used ? 100.0 * PcNetPeerLoss(&s->tr, c->peer) : 0,
-                      mean / 256.0, spread == 0x7FFF ? 0.0 : spread / 256.0);
+        n += snprintf(buf + n, (size_t)(cap - n), "%s%s %d: inputs %u, late %u, missing %u, carried %u, ahead %u, "
+                      "dup %u, rtt %.1f ms, loss out %.1f%%, lead %.2f +%.2f ticks, bot %u ticks, rejoins %u, "
+                      "handovers %u, desyncs %d", i ? "; " : "", c->spectator ? "spectator" : "slot",
+                      c->spectator ? i - kNetMaxSlots : i, c->nInputs, c->nLate, c->nMissing, c->nCarried, c->nAhead,
+                      c->nDup, c->used ? s->tr.peer[c->peer].rttMs : -1.0,
+                      c->used ? 100.0 * PcNetPeerLoss(&s->tr, c->peer) : 0, mean / 256.0,
+                      spread == 0x7FFF ? 0.0 : spread / 256.0, c->botTicks, c->rejoins, c->handovers, c->desyncs);
     }
 }
 
@@ -541,18 +830,37 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->rttMs = -1.0;
     c->earlySpread = 0x7FFF;
     c->st.firstBadHashTick = -1;
+    c->ctrl = kNetCtrlPlayer;
+    c->ctrlFrom = 0;
+    c->lostAt = -1;
+    c->capFixed = kNetCapAdaptive;      // round N1C: the adaptive cap (notes/online/SESSION.md 8.6)
+    c->cap = kNetPredictCap;
+    c->holdDepth = 22;
     for (i = 0; i < kNetRing; i++) {
-        c->localTick[i] = c->frameTick[i] = c->usedTick[i] = c->localHashTick[i] = -1;
+        c->localTick[i] = c->usedTick[i] = c->localHashTick[i] = -1;
     }
     for (i = 0; i < 16; i++) {
-        c->srvHashTick[i] = -1;
+        c->grpTick[i] = -1;
     }
     fprintf(stderr, "[net] client: connecting to %s\n", PlatNetAddrStr(&srv, a));
     return 0;
 }
 
+void PcNetClientResume(PcNetClient* c, int slot, uint32_t token)
+{
+    c->wantSlot = slot;
+    c->token = token;
+}
+
+void PcNetClientSpectate(PcNetClient* c)
+{
+    c->spectate = 1;
+}
+
+namespace {
+
 /** The client's clock block. */
-static PcNetClock CliClock(uint64_t nowNs)
+PcNetClock CliClock(uint64_t nowNs)
 {
     PcNetClock k;
     k.sendUs = Us(nowNs);
@@ -562,7 +870,7 @@ static PcNetClock CliClock(uint64_t nowNs)
 }
 
 /** A clock sample from a server packet: the round trip and the offset; the fastest of the last 16 is kept. */
-static void CliClockSample(PcNetClient* c, const PcNetClock* k, uint64_t nowNs)
+void CliClockSample(PcNetClient* c, const PcNetClock* k, uint64_t nowNs)
 {
     uint32_t now = Us(nowNs), rtt, best = 0xFFFFFFFFu;
     int i, n;
@@ -589,7 +897,7 @@ static void CliClockSample(PcNetClient* c, const PcNetClock* k, uint64_t nowNs)
 }
 
 /** Sends @p n bytes of message to the server. */
-static void CliSend(PcNetClient* c, const unsigned char* msg, int n, uint64_t nowNs)
+void CliSend(PcNetClient* c, const unsigned char* msg, int n, uint64_t nowNs)
 {
     if (n > 0) {
         PcNetSend(&c->tr, c->peer, msg, n, nowNs);
@@ -597,10 +905,38 @@ static void CliSend(PcNetClient* c, const unsigned char* msg, int n, uint64_t no
     }
 }
 
-/** Takes a frame packet: new frames (checked against what was used), the hashes, the lead report. */
-static void CliFrames(PcNetClient* c, const PcNetFrameMsg* m)
+/** The own slot's index in the frames, or -1 (a spectator). */
+int Own(const PcNetClient* c)
 {
-    int i, s, j;
+    return c->acc.slot < c->acc.numSlots ? c->acc.slot : -1;
+}
+
+/** Frame @p t if held, else null. */
+const PcNetFrameRec* Held(const PcNetClient* c, int t)
+{
+    return t >= 0 && t < c->logCap && c->have[t] ? &c->log[t] : NULL;
+}
+
+/** The bot drives the own slot from tick @p t on (seen in a frame, or a desync): catch up, then the handover. */
+void CliLost(PcNetClient* c, int t, uint64_t nowNs, const char* why)
+{
+    if (c->ctrl == kNetCtrlWatch) {
+        return;
+    }
+    c->ctrl = kNetCtrlCatchUp;
+    c->ctrlFrom = kNever;
+    c->lostAt = t;
+    c->caughtUp = 0;
+    c->catchUpNs = nowNs;
+    c->catchUpFrom = c->simTick;
+    fprintf(stderr, "[net] client: %s: the server's bot drives our rider from tick %d (we are at %d)\n", why, t,
+            c->simTick);
+}
+
+/** Takes a frame packet: new frames (checked against what was used), the hashes, the lead report, ctrlFrom. */
+void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
+{
+    int i, s, j, own = Own(c);
     if (m->numSlots != c->acc.numSlots) {
         return;
     }
@@ -609,6 +945,7 @@ static void CliFrames(PcNetClient* c, const PcNetFrameMsg* m)
     }
     if (m->serverTick > c->serverTick) {
         c->serverTick = m->serverTick;
+        c->serverTickNs = nowNs;
         c->earlyMean = m->earlyMean;
         c->earlySpread = m->earlySpread;
     }
@@ -616,26 +953,42 @@ static void CliFrames(PcNetClient* c, const PcNetFrameMsg* m)
         c->endTick = m->serverTick;
     }
     for (i = 0; i < m->numHashes; i++) {
-        int t = m->hashTick[i], k = (t / kNetHashEvery) & 15;
-        if (c->srvHashTick[k] != t) {
-            c->srvHashTick[k] = t;
-            c->srvHash[k] = m->hash[i];
-            c->srvHashDone[k] = 0;
+        int t = m->hashTick[i], h = t / kNetHashEvery;
+        if (t >= 0 && t % kNetHashEvery == 0 && Grow2((void**)&c->srvHash, (void**)&c->srvHashSt, &c->srvHashCap, h,
+                                                      sizeof *c->srvHash) && !c->srvHashSt[h]) {
+            c->srvHash[h] = m->hash[i];
+            c->srvHashSt[h] = 1;
         }
+    }
+    if (m->ctrlFrom == kNetCtrlSpectate && c->ctrl != kNetCtrlWatch) {
+        c->ctrl = kNetCtrlWatch;
+        c->ctrlFrom = kNever;
+        fprintf(stderr, "[net] client: the server makes us watch the rest of the race\n");
+    } else if (c->ctrl == kNetCtrlCatchUp && c->caughtUp && m->ctrlFrom >= 0 && m->ctrlFrom > c->lostAt) {
+        c->ctrl = kNetCtrlPlayer;
+        c->ctrlFrom = m->ctrlFrom;
+        c->caughtUp = 0;
+        c->st.handovers++;
+        fprintf(stderr, "[net] client: the handover: our input drives our rider again from tick %d (we are at %d)\n",
+                c->ctrlFrom, c->simTick);
     }
     for (i = 0; i < m->count; i++) {
         const PcNetFrameRec* f = &m->frame[i];
         int t = f->tick, r = R(t);
-        if (t <= c->confirmed - kNetRing / 2 || c->frameTick[r] == t) {
+        if (t < 0 || Held(c, t)) {
             continue;
         }
-        c->frame[r] = *f;
-        c->frameTick[r] = t;
-        if (f->flags[c->acc.slot] & kNetSlotLate) {
+        Grow2((void**)&c->log, (void**)&c->have, &c->logCap, t, sizeof *c->log);
+        c->log[t] = *f;
+        c->have[t] = 1;
+        if (own >= 0 && (f->flags[own] & kNetSlotLate)) {
             c->st.lateOwn++;
         }
-        if (f->flags[c->acc.slot] & kNetSlotCarried) {
+        if (own >= 0 && (f->flags[own] & kNetSlotCarried)) {
             c->st.carriedOwn++;
+        }
+        if (own >= 0 && c->ctrl == kNetCtrlPlayer && t >= c->ctrlFrom && (f->flags[own] & kNetSlotAuto)) {
+            CliLost(c, t, nowNs, "the frames say so");
         }
         if (c->usedTick[r] == t) {
             for (s = 0; s < m->numSlots; s++) {
@@ -648,10 +1001,67 @@ static void CliFrames(PcNetClient* c, const PcNetFrameMsg* m)
             }
         }
     }
-    for (j = c->confirmed + 1; c->frameTick[R(j)] == j; j++) {
+    for (j = c->confirmed + 1; Held(c, j); j++) {
         c->confirmed = j;
     }
 }
+
+/** Sends an input packet: the inputs the server lacks from the own control's first tick, or none (an ack). */
+void CliSendInputs(PcNetClient* c, int tick, uint64_t nowNs)
+{
+    static PcNetInputMsg m;
+    unsigned char out[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetClock k = CliClock(nowNs);
+    int t, from = c->inputAck + 1;
+    m.frameAck = c->confirmed;
+    m.simTick = tick;
+    m.count = 0;
+    if (from < tick - kNetMaxAhead) {
+        from = tick - kNetMaxAhead;
+    }
+    if (from < c->ctrlFrom) {
+        from = c->ctrlFrom;
+    }
+    if (from > tick) {
+        from = tick;                // always this tick's, even when late (the server carries a lost press edge, R5)
+    }
+    if (from < 0) {
+        from = 0;
+    }
+    m.firstTick = from;
+    if (c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom) {
+        while (m.firstTick <= tick && c->localTick[R(m.firstTick)] != m.firstTick) {
+            m.firstTick++;          // before the first local input (or lost from the ring)
+        }
+        for (t = m.firstTick; t <= tick && m.count < kNetMaxRun && c->localTick[R(t)] == t; t++) {
+            m.pad[m.count++] = c->local[R(t)];
+        }
+    }
+    PcNetBufInit(&b, out, sizeof out, 0);
+    CliSend(c, out, PcNetWriteInput(&b, &k, &m), nowNs);
+    c->lastAckNs = nowNs;
+}
+
+/** The reports a client repeats until answered: "caught up" (until a ctrlFrom) and a desync (until the groups). */
+void CliResends(PcNetClient* c, uint64_t nowNs)
+{
+    unsigned char out[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetClock k = CliClock(nowNs);
+    if (c->ctrl == kNetCtrlCatchUp && c->caughtUp && nowNs - c->lastCaughtNs > 100000000ull) {
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteCaughtUp(&b, &k, c->simTick), nowNs);
+        c->lastCaughtNs = nowNs;
+    }
+    if (c->desyncSent && !c->desyncAnswered && nowNs - c->desyncNs > 100000000ull) {
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteDesync(&b, &k, &c->desync), nowNs);
+        c->desyncNs = nowNs;
+    }
+}
+
+} // namespace
 
 void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
 {
@@ -682,8 +1092,22 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         if (type == kNetMsgAccept && c->state == kNetConnecting) {
             if (PcNetReadAccept(&b, &c->acc) && c->acc.nonce == c->nonce) {
                 c->state = kNetAccepted;
-                fprintf(stderr, "[net] client: accepted as slot %d of %d (rider %d), descriptor %d bytes\n",
-                        c->acc.slot, c->acc.numSlots, c->acc.slotRider[c->acc.slot], c->acc.descLen);
+                c->token = c->acc.token;
+                if (c->acc.slot == kNetSpectator) {
+                    c->ctrl = kNetCtrlWatch;
+                    c->ctrlFrom = kNever;
+                    c->catchUpNs = nowNs;
+                } else if (c->acc.started) {
+                    c->ctrl = kNetCtrlCatchUp;      // a rejoin: the bot drives until the handover
+                    c->ctrlFrom = kNever;
+                    c->catchUpNs = nowNs;
+                    c->catchUpFrom = 0;
+                }
+                fprintf(stderr, "[net] client: accepted as %s %d of %d (rider %d), descriptor %d bytes, token %08x, "
+                        "server tick %d\n", c->acc.slot == kNetSpectator ? "spectator" : "slot",
+                        c->acc.slot == kNetSpectator ? 0 : c->acc.slot, c->acc.numSlots,
+                        Own(c) >= 0 ? c->acc.slotRider[c->acc.slot] : -1, c->acc.descLen, c->acc.token,
+                        c->acc.serverTick);
             }
         } else if (type == kNetMsgReject && c->state == kNetConnecting) {
             uint32_t nonce;
@@ -699,7 +1123,15 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         } else if (type == kNetMsgFrame && c->state >= kNetAccepted) {
             static PcNetFrameMsg m;
             if (PcNetReadFrame(&b, &m)) {
-                CliFrames(c, &m);
+                CliFrames(c, &m, nowNs);
+            }
+        } else if (type == kNetMsgDesync) {
+            static PcNetDesyncMsg m;
+            if (PcNetReadDesync(&b, &m) && c->desyncSent && m.tick == c->desync.tick && !c->desyncAnswered) {
+                c->desyncAnswered = 1;
+                c->desync.mask = m.mask;
+                fprintf(stderr, "[net] client: the server's answer: tick %d differs in groups %016llx\n", m.tick,
+                        (unsigned long long)m.mask);
             }
         } else if (type == kNetMsgBye) {
             fprintf(stderr, "[net] client: the server said goodbye\n");
@@ -713,6 +1145,9 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         int32_t inUs = (int32_t)(startLocalUs - Us(nowNs));
         int64_t lead = (int64_t)(c->rttMs * 500.0) + 2 * (int64_t)c->start.periodNs / 1000;
         int64_t due = (int64_t)nowNs + ((int64_t)inUs - lead) * 1000;
+        if (c->ctrl != kNetCtrlPlayer) {
+            due = (int64_t)nowNs;   // a rejoin or a spectator: the race is under way, fast-forward from now
+        }
         c->localStartNs = due > 0 ? (uint64_t)due : 1;
         fprintf(stderr, "[net] client: the start in %d ms (server clock offset %d us, rtt %.1f ms, lead %.1f ms)\n",
                 inUs / 1000, (int)c->offsetUs, c->rttMs, lead / 1000.0);
@@ -724,14 +1159,18 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         m.dataHash = c->dataHash;
         m.nonce = c->nonce;
         m.wantSlot = (int8_t)c->wantSlot;
+        m.flags = (uint8_t)(c->spectate ? kNetConnSpectate : 0);
+        m.token = c->token;
         k = CliClock(nowNs);
         PcNetBufInit(&b, out, sizeof out, 0);
         CliSend(c, out, PcNetWriteConnect(&b, &k, &m), nowNs);
-    } else if ((c->state == kNetReady || c->state == kNetAccepted) && nowNs - c->lastSendNs > 100000000ull) {
-        // ready (or, while loading, a keep-alive the server ignores: an empty ready is sent only once loaded)
+    } else if ((c->state == kNetReady || c->state == kNetAccepted || (c->state == kNetStarted && c->simTick < 0))
+               && nowNs - c->lastSendNs > 100000000ull) {
+        // ready (or, while loading, a repeated connect: the keep-alive, answered with the accept); also between the
+        // start's announcement and the first tick, so the server does not count the slot absent meanwhile
         k = CliClock(nowNs);
         PcNetBufInit(&b, out, sizeof out, 0);
-        if (c->state == kNetReady) {
+        if (c->state != kNetAccepted) {
             CliSend(c, out, PcNetWriteReady(&b, &k), nowNs);
         } else {
             PcNetConnectMsg m;
@@ -739,7 +1178,9 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             m.buildId = c->buildId;
             m.dataHash = c->dataHash;
             m.nonce = c->nonce;
-            m.wantSlot = (int8_t)c->acc.slot;
+            m.wantSlot = (int8_t)Own(c);
+            m.flags = (uint8_t)(c->spectate ? kNetConnSpectate : 0);
+            m.token = Own(c) >= 0 ? c->token : 0;
             CliSend(c, out, PcNetWriteConnect(&b, &k, &m), nowNs);
         }
     }
@@ -762,41 +1203,106 @@ int PcNetClientStartDue(PcNetClient* c, uint64_t nowNs)
     return c->state == kNetStarted && c->localStartNs && nowNs >= c->localStartNs;
 }
 
-/** Compares the server's hashes of confirmed, settled ticks with the client's own. */
-static void CliCheckHashes(PcNetClient* c)
+double PcNetClientServerTick(const PcNetClient* c, uint64_t nowNs)
 {
-    int k;
-    for (k = 0; k < 16; k++) {
-        int t = c->srvHashTick[k];
-        if (t < 0 || c->srvHashDone[k] || t > c->confirmed || (c->pendingRollback >= 0 && t >= c->pendingRollback)) {
+    double period = c->start.periodNs ? (double)c->start.periodNs : 16683333.0;
+    double t;
+    if (c->serverTick < 0) {
+        return -1.0;
+    }
+    t = c->serverTick + ((double)nowNs - (double)c->serverTickNs) / period
+        + (c->rttMs > 0 ? c->rttMs * 5e5 : 0) / period;
+    return c->endTick >= 0 && t > c->endTick ? c->endTick : t;
+}
+
+void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* why)
+{
+    int g = (tick / kNetHashEvery) & 15;
+    if (c->resync || c->state != kNetStarted || Own(c) < 0) {
+        return;
+    }
+    // DESIGN 4.6.3: report the tick and the groups, stop sending inputs (the bot drives), resynchronise
+    c->st.desyncs++;
+    c->resync = 1;
+    CliLost(c, tick, nowNs, why);
+    memset(&c->desync, 0, sizeof c->desync);
+    c->desync.tick = tick;
+    if (c->grpTick[g] == tick && tick % kNetHashEvery == 0) {
+        c->desync.numGroups = (uint8_t)c->numGroups;
+        memcpy(c->desync.groups, c->grp[g], (size_t)c->numGroups * sizeof(uint32_t));
+    }
+    c->desyncSent = 1;
+    c->desyncAnswered = 0;
+    c->desyncNs = 0;
+    CliResends(c, nowNs);
+}
+
+namespace {
+
+/** Compares the server's hashes of confirmed, settled ticks with the client's own, in tick order. */
+void CliCheckHashes(PcNetClient* c, uint64_t nowNs)
+{
+    for (;;) {
+        int h = c->hashNext, t = h * kNetHashEvery;
+        if (t >= c->simTick || t > c->confirmed || (c->pendingRollback >= 0 && t >= c->pendingRollback)) {
+            return;                 // not simulated here yet (simTick is the tick about to run), or not final
+        }
+        if (h >= c->srvHashCap || !c->srvHashSt[h]) {
+            if (c->simTick - t < kNetRing / 2) {
+                return;             // the server's hash may still come
+            }
+            c->st.hashMissing++;
+            c->hashNext++;
             continue;
         }
-        if (t >= c->simTick) {
-            continue;               // not simulated here yet (simTick is the tick about to run)
-        }
-        c->srvHashDone[k] = 1;
+        c->srvHashSt[h] = 2;
+        c->hashNext++;
         if (c->localHashTick[R(t)] != t) {
             c->st.hashMissing++;
             continue;
         }
         c->st.hashChecked++;
-        if (c->localHash[R(t)] != c->srvHash[k]) {
-            c->st.hashBad++;
-            if (c->st.firstBadHashTick < 0) {
-                c->st.firstBadHashTick = t;
-            }
-            fprintf(stderr, "[net] client: DESYNC at tick %d: server %016llx, here %016llx\n", t,
-                    (unsigned long long)c->srvHash[k], (unsigned long long)c->localHash[R(t)]);
+        if (c->localHash[R(t)] == c->srvHash[h]) {
+            continue;
         }
+        c->st.hashBad++;
+        if (c->st.firstBadHashTick < 0) {
+            c->st.firstBadHashTick = t;
+        }
+        fprintf(stderr, "[net] client: DESYNC at tick %d: server %016llx, here %016llx\n", t,
+                (unsigned long long)c->srvHash[h], (unsigned long long)c->localHash[R(t)]);
+        PcNetClientLostSync(c, t, nowNs, "a desync");
+        return;
     }
 }
+
+/**
+ * Catching up, at the log's end (the frame of @p tick is not here and every frame the server announced is): from
+ * here the own slot is predicted like a remote one, and "caught up" is reported until the handover's T_r comes.
+ */
+void CliCaughtUp(PcNetClient* c, int tick, uint64_t nowNs)
+{
+    if (c->ctrl != kNetCtrlCatchUp || c->caughtUp || c->resync || Own(c) < 0 || c->confirmed < 0
+        || tick <= c->confirmed || c->serverTick > c->confirmed) {
+        return;
+    }
+    c->caughtUp = 1;
+    c->st.catchUpMs = (uint32_t)((nowNs - c->catchUpNs) / 1000000ull);
+    c->st.catchUpTicks2 = tick - (c->catchUpFrom > 0 ? c->catchUpFrom : 0);
+    c->lastCaughtNs = 0;
+    fprintf(stderr, "[net] client: caught up at tick %d in %u ms (%d ticks from %d; server tick about %.0f)\n", tick,
+            c->st.catchUpMs, c->st.catchUpTicks2, c->catchUpFrom, PcNetClientServerTick(c, nowNs));
+    CliResends(c, nowNs);
+}
+
+} // namespace
 
 int PcNetClientBeginTick(PcNetClient* c, int tick, uint64_t nowNs)
 {
     int m;
     PcNetClientPoll(c, nowNs);
     c->simTick = tick;
-    CliCheckHashes(c);
+    CliCheckHashes(c, nowNs);
     m = c->pendingRollback;
     c->pendingRollback = -1;
     if (m >= tick) {
@@ -811,7 +1317,8 @@ int PcNetClientBeginTick(PcNetClient* c, int tick, uint64_t nowNs)
         }
         c->st.depthHist[d <= 1 ? 0 : d <= 4 ? 1 : d <= 8 ? 2 : d <= 15 ? 3 : 4]++;
     }
-    if (tick - c->confirmed > c->st.predictMax) {
+    CliCaughtUp(c, tick, nowNs);
+    if (c->ctrl != kNetCtrlWatch && tick - c->confirmed > c->st.predictMax && c->ctrl == kNetCtrlPlayer) {
         c->st.predictMax = tick - c->confirmed;
     }
     return m;
@@ -826,13 +1333,14 @@ void PcNetClientLocal(PcNetClient* c, int tick, const PcNetPad* pad)
 int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
 {
     int r = R(tick), conf = 0;
-    if (c->frameTick[r] == tick) {
-        *out = c->frame[r].pad[slot];
+    const PcNetFrameRec* f = Held(c, tick);
+    if (f) {
+        *out = f->pad[slot];
         conf = 1;
-    } else if (slot == c->acc.slot && c->localTick[r] == tick) {
+    } else if (slot == Own(c) && c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom && c->localTick[r] == tick) {
         *out = c->local[r];
-    } else if (c->confirmed >= 0 && c->confirmed > tick - kNetRing / 2) {
-        *out = c->frame[R(c->confirmed)].pad[slot];   // the prediction: the newest confirmed input
+    } else if (c->confirmed >= 0) {
+        *out = c->log[c->confirmed].pad[slot];      // the prediction: the newest confirmed input
     } else {
         memset(out, 0, sizeof *out);
     }
@@ -845,21 +1353,115 @@ int PcNetClientInput(PcNetClient* c, int slot, int tick, PcNetPad* out)
     return conf;
 }
 
-void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash)
+void PcNetClientTickHash(PcNetClient* c, int tick, uint64_t hash, const uint32_t* groups, int n)
 {
     c->localHash[R(tick)] = hash;
     c->localHashTick[R(tick)] = tick;
+    if (groups && n > 0 && tick % kNetHashEvery == 0) {
+        int g = (tick / kNetHashEvery) & 15;
+        c->numGroups = n < kNetMaxGroups ? n : kNetMaxGroups;
+        memcpy(c->grp[g], groups, (size_t)c->numGroups * sizeof *groups);
+        c->grpTick[g] = tick;
+    }
 }
 
-/** The tick rate from the lead report and the prediction depth (DESIGN 4.1: +/-2%, down to -10% past the cap). */
-static double CliRate(PcNetClient* c, int tick)
+int PcNetClientMustHold(PcNetClient* c, int tick, uint64_t nowNs)
 {
+    if (c->state != kNetStarted || c->resync || (c->endTick >= 0 && tick > c->endTick)) {
+        return 0;                   // past the race's end: nothing more to wait for
+    }
+    CliCaughtUp(c, tick, nowNs);
+    if (c->ctrl == kNetCtrlPlayer || (c->ctrl == kNetCtrlCatchUp && c->caughtUp)) {
+        return c->confirmed >= 0 && tick - c->confirmed > c->holdDepth;   // the rollback ring's reach
+    }
+    return !Held(c, tick);          // catching up or watching: confirmed ticks only
+}
+
+void PcNetClientKeepAlive(PcNetClient* c, uint64_t nowNs)
+{
+    PcNetClientPoll(c, nowNs);
+    if (c->state == kNetStarted && nowNs - c->lastAckNs > 50000000ull) {
+        CliSendInputs(c, c->simTick > 0 ? c->simTick : 0, nowNs);
+    }
+    CliResends(c, nowNs);
+}
+
+int PcNetClientResyncWanted(const PcNetClient* c)
+{
+    return c->resync;
+}
+
+void PcNetClientRestart(PcNetClient* c)
+{
+    int i;
+    for (i = 0; i < kNetRing; i++) {
+        c->localTick[i] = c->usedTick[i] = c->localHashTick[i] = -1;
+    }
+    for (i = 0; i < c->srvHashCap; i++) {
+        c->srvHashSt[i] = c->srvHashSt[i] ? 1 : 0;      // compared again on the new run
+    }
+    c->hashNext = 0;
+    c->pendingRollback = -1;
+    c->simTick = -1;
+    c->resync = 0;
+    c->caughtUp = 0;
+    c->catchUpFrom = 0;
+    fprintf(stderr, "[net] client: the race is reloaded: fast-forwarding %d frames\n", c->confirmed + 1);
+}
+
+namespace {
+
+/** The prediction cap in force: the fixed one, or ceil(RTT / tick) + the lead margin + 4, at most 30. */
+int CliCap(PcNetClient* c)
+{
+    double period = c->start.periodNs ? c->start.periodNs / 1e6 : 16.683;
+    int lead, rtt;
+    if (c->capFixed != kNetCapAdaptive) {
+        return c->capFixed;
+    }
+    lead = 1 + (c->earlySpread == 0x7FFF ? 1 : (c->earlySpread + 255) / 256);
+    rtt = c->rttMs > 0 ? (int)(c->rttMs / period + 0.999) : 3;
+    return rtt + lead + 4 > 30 ? 30 : rtt + lead + 4;
+}
+
+/**
+ * The tick rate (DESIGN 4.1: +/-2% for the lead, down to -10% past the cap; the catch-up's fast-forward up to
+ * kNetFastRate; a spectator kNetSpectateLag behind the server).
+ */
+double CliRate(PcNetClient* c, int tick, uint64_t nowNs)
+{
+    const double fast = 32.0;
+    double est = PcNetClientServerTick(c, nowNs), err, d, behind;
     int depth = tick - c->confirmed;
-    double err, d;
-    if (c->confirmed >= 0 && depth > kNetPredictCap) {
+    if (c->ctrl == kNetCtrlWatch) {
+        d = (c->endTick >= 0 ? c->endTick + 1.0 : est - kNetSpectateLag) - tick;
+        if (d > 30) {
+            return d / 8 > fast ? fast : 1 + d / 8;
+        }
+        if (!c->caughtUp) {
+            c->caughtUp = 1;        // (Watch's own use of the flag: the first time at the lag)
+            c->st.catchUpMs = (uint32_t)((nowNs - c->catchUpNs) / 1000000ull);
+            c->st.catchUpTicks2 = (uint32_t)tick;
+            fprintf(stderr, "[net] client: watching %d ticks behind the server from tick %d, after %u ms\n",
+                    kNetSpectateLag, tick, c->st.catchUpMs);
+        }
+        d *= 0.005;
+        return 1.0 + (d > 0.05 ? 0.05 : d < -0.05 ? -0.05 : d);
+    }
+    if (c->ctrl == kNetCtrlCatchUp && !c->caughtUp) {
+        return fast;                // fast-forward through the confirmed frames
+    }
+    c->cap = CliCap(c);
+    if (c->confirmed >= 0 && depth > c->cap) {
         c->st.capTicks++;
-        d = 0.02 * (depth - kNetPredictCap);
+        d = 0.02 * (depth - c->cap);
         return 1.0 - (d > 0.10 ? 0.10 : d);
+    }
+    // far behind (a hitch, a freeze, the end of a catch-up): the estimated server tick + half the round trip + 2
+    behind = est + (c->rttMs > 0 ? c->rttMs * 5e5 / c->start.periodNs : 0) + 2 - tick;
+    if (est >= 0 && behind > 6) {
+        c->st.catchUpTicks++;
+        return 1 + behind / 4 > fast ? fast : 1 + behind / 4;
     }
     if (c->earlySpread == 0x7FFF) {
         return 1.0;
@@ -871,42 +1473,29 @@ static double CliRate(PcNetClient* c, int tick)
     }
     if (err < -2.0) {
         c->st.catchUpTicks++;
-        return 1.20;                // far behind (a hitch): catch up at +20%, its inputs late meanwhile
+        return 1.20;                // behind: catch up at +20%, its inputs late meanwhile
     }
     d = err * 0.01;
     return 1.0 - (d > 0.02 ? 0.02 : d < -0.02 ? -0.02 : d);
 }
 
+} // namespace
+
 void PcNetClientEndTick(PcNetClient* c, int tick, uint64_t nowNs)
 {
-    static PcNetInputMsg m;
-    unsigned char out[kNetMaxPacket];
-    PcNetBuf b;
-    PcNetClock k = CliClock(nowNs);
-    int t;
     if (c->state != kNetStarted) {
         return;
     }
-    m.frameAck = c->confirmed;
-    m.simTick = tick;
-    // the inputs the server lacks; always this tick's, even when late (the server carries a lost press edge, R5)
-    m.firstTick = c->inputAck + 1 > tick - kNetMaxAhead ? c->inputAck + 1 : tick - kNetMaxAhead;
-    if (m.firstTick > tick) {
-        m.firstTick = tick;
+    if (c->ctrl == kNetCtrlPlayer && tick >= c->ctrlFrom) {
+        CliSendInputs(c, tick, nowNs);
+    } else if (nowNs - c->lastAckNs > 5000000ull) {
+        CliSendInputs(c, tick, nowNs);  // catching up or watching: acknowledgements only, at most one per 5 ms
     }
-    if (m.firstTick < 0) {
-        m.firstTick = 0;
+    CliResends(c, nowNs);
+    if (c->tr.simOn && c->tr.sim.cutTick == tick && !c->tr.cutUntilNs) {
+        PcNetSimCut(&c->tr, nowNs);
     }
-    while (m.firstTick <= tick && c->localTick[R(m.firstTick)] != m.firstTick) {
-        m.firstTick++;              // before the first local input (or lost from the ring)
-    }
-    m.count = 0;
-    for (t = m.firstTick; t <= tick && m.count < kNetMaxRun && c->localTick[R(t)] == t; t++) {
-        m.pad[m.count++] = c->local[R(t)];
-    }
-    PcNetBufInit(&b, out, sizeof out, 0);
-    CliSend(c, out, PcNetWriteInput(&b, &k, &m), nowNs);
-    c->rate = CliRate(c, tick);
+    c->rate = CliRate(c, tick, nowNs);
 }
 
 int PcNetClientConfirmed(const PcNetClient* c)
@@ -927,6 +1516,14 @@ void PcNetClientShutdown(PcNetClient* c)
     }
     PcNetFlush(&c->tr, ~0ull);
     PcNetTransportClose(&c->tr);
+    free(c->log);
+    free(c->have);
+    free(c->srvHash);
+    free(c->srvHashSt);
+    c->log = NULL;
+    c->have = NULL;
+    c->srvHash = NULL;
+    c->srvHashSt = NULL;
 }
 
 void PcNetClientReport(const PcNetClient* c, char* buf, int cap)
@@ -934,9 +1531,11 @@ void PcNetClientReport(const PcNetClient* c, char* buf, int cap)
     const PcNetClientStats* s = &c->st;
     snprintf(buf, (size_t)cap, "slot %d: rollbacks %u (ticks %u, mean %.1f, max %u; depth 1 / 2-4 / 5-8 / 9-15 / 16+: "
              "%u / %u / %u / %u / %u), hashes %u checked, %u bad (first %d), %u missing; own late %u, carried %u; "
-             "prediction max %d, capped ticks %u, catch-up ticks %u; rtt %.1f ms, loss out %.1f%%", c->acc.slot,
-             s->rollbacks, s->rollbackTicks, s->rollbacks ? (double)s->rollbackTicks / s->rollbacks : 0.0,
-             s->rollbackMax, s->depthHist[0], s->depthHist[1], s->depthHist[2], s->depthHist[3], s->depthHist[4],
-             s->hashChecked, s->hashBad, s->firstBadHashTick, s->hashMissing, s->lateOwn, s->carriedOwn, s->predictMax,
-             s->capTicks, s->catchUpTicks, c->rttMs, 100.0 * PcNetPeerLoss(&c->tr, c->peer));
+             "prediction max %d, cap %d, capped ticks %u, catch-up ticks %u; holds %u (%u ms), desyncs %u, handovers "
+             "%u, last catch-up %u ms (%d ticks); rtt %.1f ms, loss out %.1f%%", c->acc.slot, s->rollbacks,
+             s->rollbackTicks, s->rollbacks ? (double)s->rollbackTicks / s->rollbacks : 0.0, s->rollbackMax,
+             s->depthHist[0], s->depthHist[1], s->depthHist[2], s->depthHist[3], s->depthHist[4], s->hashChecked,
+             s->hashBad, s->firstBadHashTick, s->hashMissing, s->lateOwn, s->carriedOwn, s->predictMax, c->cap,
+             s->capTicks, s->catchUpTicks, s->holds, s->holdMs, s->desyncs, s->handovers, s->catchUpMs,
+             s->catchUpTicks2, c->rttMs, 100.0 * PcNetPeerLoss(&c->tr, c->peer));
 }

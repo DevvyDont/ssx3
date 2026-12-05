@@ -242,6 +242,18 @@ uint64_t Step(uint64_t state, int tick, const PcNetPad* pads)
     return h;
 }
 
+/** A scenario of the loopback race (Race's spec after the conditioner: "key=value" items). */
+struct Scenario {
+    int hitchMs;                ///< hitch=MS: client 1 stalls MS ms once at the race's middle (its inputs come late)
+    int dropTick, dropMs;       ///< drop=T:MS: client 1's link is cut at its tick T for MS ms (its process runs on)
+    int crashTick, crashMs;     ///< crash=T:MS: client 2 dies at its tick T; a new one rejoins MS ms later (the token)
+    int desync[2];              ///< desync=T1[:T2]: client 1's state is perturbed at those ticks (every run of them)
+    int spectTick;              ///< spect=T: a spectator connects at server tick T
+};
+
+/** The game's rollback ring: a client rolling back further than this would desync (the fake keeps every state). */
+const int kFakeRing = 24;
+
 struct Node {
     PcNetServer srv;
     PcNetClient cli;
@@ -253,11 +265,37 @@ struct Node {
     PcNetPad applied[kMaxTicks][kSlots];   ///< the server: what each tick used
     double rateSum;
     int rateN, rateHi, rateLo;
+    int perturb[2];             ///< ticks whose every run is perturbed while armed (the k-th desync not yet seen)
+    int dead;                   ///< crashed: nothing runs until reviveNs
+    uint64_t reviveNs;
+    int tooDeep, holds;
 };
 
 uint64_t Now(const Node* n)
 {
     return (uint64_t)((int64_t)PlatNetNowNs() + n->skewNs);
+}
+
+/** The fake simulation's step for client node @p n, with its scripted perturbations (a desync test). */
+uint64_t ClientStepState(Node* n, int t, const PcNetPad* pads)
+{
+    uint64_t v = Step(n->before[t], t, pads);
+    int k;
+    for (k = 0; k < 2; k++) {
+        if (n->perturb[k] == t && (int)n->cli.st.desyncs <= k) {
+            v ^= 0xBADull << (8 * k);
+        }
+    }
+    return v;
+}
+
+/** The server's bot (DESIGN 4.6.1) in the fake: a pad from the slot and the tick, the same on every run. */
+void FakeBot(int slot, int tick, PcNetPad* out)
+{
+    uint32_t h = Mix((uint32_t)(slot * 31 + tick / 20));
+    memset(out, 0, sizeof *out);
+    out->q[20 + (h & 3)] = (uint8_t)(h >> 8);
+    out->q[22] = 255;
 }
 
 /** Runs one client tick: the rollback if one is due, then the tick itself. */
@@ -266,23 +304,28 @@ void ClientTick(Node* n)
     PcNetPad pads[kSlots], mine;
     int t = n->tick, m = PcNetClientBeginTick(&n->cli, t, Now(n)), s, u;
     if (m >= 0) {
+        if (t - m > kFakeRing) {
+            n->tooDeep++;
+        }
         for (u = m; u < t; u++) {
             for (s = 0; s < kSlots; s++) {
                 PcNetClientInput(&n->cli, s, u, &pads[s]);
             }
-            n->after[u] = Step(n->before[u], u, pads);
+            n->after[u] = ClientStepState(n, u, pads);
             n->before[u + 1] = n->after[u];
-            PcNetClientTickHash(&n->cli, u, n->after[u]);
+            PcNetClientTickHash(&n->cli, u, n->after[u], (const uint32_t*)&n->after[u], 2);
         }
     }
-    Script(n->cli.acc.slot, t, &mine);
-    PcNetClientLocal(&n->cli, t, &mine);
+    if (n->cli.acc.slot < kSlots) {
+        Script(n->cli.acc.slot, t, &mine);
+        PcNetClientLocal(&n->cli, t, &mine);
+    }
     for (s = 0; s < kSlots; s++) {
         PcNetClientInput(&n->cli, s, t, &pads[s]);
     }
-    n->after[t] = Step(n->before[t], t, pads);
+    n->after[t] = ClientStepState(n, t, pads);
     n->before[t + 1] = n->after[t];
-    PcNetClientTickHash(&n->cli, t, n->after[t]);
+    PcNetClientTickHash(&n->cli, t, n->after[t], (const uint32_t*)&n->after[t], 2);
     PcNetClientEndTick(&n->cli, t, Now(n));
     n->rateSum += n->cli.rate;
     n->rateN++;
@@ -306,7 +349,7 @@ void ServerStep(Node* sv, int ticks)
         sv->after[sv->tick] = Step(sv->before[sv->tick], sv->tick, pads);
         sv->before[sv->tick + 1] = sv->after[sv->tick];
         if (sv->tick % kNetHashEvery == 0) {
-            PcNetServerHash(&sv->srv, sv->tick, sv->after[sv->tick]);
+            PcNetServerHash(&sv->srv, sv->tick, sv->after[sv->tick], (const uint32_t*)&sv->after[sv->tick], 2);
         }
         sv->tick++;
         sv->nextNs += kPeriodNs;
@@ -322,12 +365,15 @@ void ServerStep(Node* sv, int ticks)
 
 /**
  * Client @p idx's part of one loop pass: connect, load (0.5 / 0.8 s), ready, start, then a tick whenever due at its
- * own rate. @p hitchMs > 0 stalls it that long at the race's middle once. @return 1 when it holds every frame of the
- * race and has run past it, 0 while racing, -1 when it failed
+ * own rate (or a hold). @p hitchMs > 0 stalls it that long at the race's middle once. @return 1 when it holds every
+ * frame of the race and has run past it, 0 while racing, -1 when it failed
  */
 int ClientStep(Node* n, int idx, int ticks, int hitchMs, int* hitchDone)
 {
     PcNetClient* c = &n->cli;
+    if (n->dead) {
+        return 0;
+    }
     if (c->state == kNetFailed) {
         return -1;
     }
@@ -343,11 +389,21 @@ int ClientStep(Node* n, int idx, int ticks, int hitchMs, int* hitchDone)
             n->nextNs = Now(n);
         }
     }
+    if (PcNetClientResyncWanted(c)) {
+        PcNetClientRestart(c);          // the fake's reload: back to the race's start, the log fast-forwarded
+        n->tick = 0;
+        n->nextNs = Now(n) + 300000000ull;
+    }
     if (hitchMs && !*hitchDone && n->tick == ticks / 2) {
         *hitchDone = 1;                 // a stall (a hitch): its inputs come late afterwards
         n->nextNs = Now(n) + (uint64_t)hitchMs * 1000000ull;
     }
     if (n->nextNs && Now(n) >= n->nextNs && n->tick < kMaxTicks - 1) {
+        if (c->state == kNetStarted && PcNetClientMustHold(c, n->tick, Now(n))) {
+            PcNetClientKeepAlive(c, Now(n));    // the game blocks its frame hook the same way
+            n->holds++;
+            return c->confirmed >= ticks - 1 && n->tick >= ticks;
+        }
         ClientTick(n);
         n->nextNs += (uint64_t)((double)kPeriodNs / c->rate);
         if (Now(n) > n->nextNs + kPeriodNs) {
@@ -357,22 +413,48 @@ int ClientStep(Node* n, int idx, int ticks, int hitchMs, int* hitchDone)
     return c->confirmed >= ticks - 1 && n->tick > ticks + 1;
 }
 
-/** One race over loopback with the conditioner @p sim on the server (both ways). @return failures */
+/** Parses Race's scenario items from @p spec into @p sc; the conditioner's part is copied to @p simSpec. */
+void ParseScenario(const char* spec, Scenario* sc, char* simSpec, int cap)
+{
+    const char* p = spec;
+    int n = 0;
+    memset(sc, 0, sizeof *sc);
+    sc->dropTick = sc->crashTick = sc->desync[0] = sc->desync[1] = sc->spectTick = -1;
+    simSpec[0] = 0;
+    while (*p) {
+        const char* e = strchr(p, ',');
+        int len = e ? (int)(e - p) : (int)strlen(p);
+        if (!strncmp(p, "hitch=", 6)) {
+            sc->hitchMs = atoi(p + 6);
+        } else if (!strncmp(p, "drop=", 5)) {
+            sscanf(p + 5, "%d:%d", &sc->dropTick, &sc->dropMs);
+        } else if (!strncmp(p, "crash=", 6)) {
+            sscanf(p + 6, "%d:%d", &sc->crashTick, &sc->crashMs);
+        } else if (!strncmp(p, "desync=", 7)) {
+            sscanf(p + 7, "%d:%d", &sc->desync[0], &sc->desync[1]);
+        } else if (!strncmp(p, "spect=", 6)) {
+            sc->spectTick = atoi(p + 6);
+        } else if (n + len + 2 < cap) {
+            n += snprintf(simSpec + n, (size_t)(cap - n), "%s%.*s", n ? "," : "", len, p);
+        }
+        p += len + (e ? 1 : 0);
+    }
+}
+
+/** One race over loopback with the conditioner and the scenario of @p spec (on the server). @return failures */
 int Race(const char* spec, int ticks)
 {
     char simSpec[128];
-    const char* hitch = strstr(spec, "hitch=");
-    int hitchMs = hitch ? atoi(hitch + 6) : 0, hitchDone = 0;
-    Node* node = (Node*)calloc(3, sizeof(Node));   // heap, not .bss: the game image stays small (WIN32.md)
-    PcNetSimCfg sim, none;
+    Scenario sc;
+    int hitchDone = 0;
+    Node* node = (Node*)calloc(4, sizeof(Node));   // heap, not .bss: the game image stays small (WIN32.md)
+    PcNetSimCfg sim, none, drop;
     PcNetServerCfg cfg;
-    char addr[32], line[1024];
-    int i, s, lost = 0, presses = 0, fails0 = gFails;
+    char addr[32], line[1400];
+    int i, s, lost = 0, presses = 0, fails0 = gFails, nodes = 3, crashSlot = -1;
+    uint32_t crashToken = 0;
     uint64_t t0 = PlatNetNowNs(), deadline;
-    snprintf(simSpec, sizeof simSpec, "%.*s", hitch ? (int)(hitch - spec) : (int)strlen(spec), spec);
-    if (hitch && hitch > spec && simSpec[strlen(simSpec) - 1] == ',') {
-        simSpec[strlen(simSpec) - 1] = 0;
-    }
+    ParseScenario(spec, &sc, simSpec, sizeof simSpec);
     memset(&none, 0, sizeof none);
     if (PcNetSimParse(simSpec, &sim) < 0) {
         CHECK(0, "bad conditioner '%s'", simSpec);
@@ -396,15 +478,22 @@ int Race(const char* spec, int ticks)
         CHECK(0, "server open");
         return 1;
     }
+    node[0].srv.bot = FakeBot;
     snprintf(addr, sizeof addr, "127.0.0.1:%d", PlatUdpLocalPort(node[0].srv.tr.sock));
+    drop = none;
+    drop.cutMs = sc.dropMs;
+    drop.cutTick = sc.dropTick;
     for (i = 1; i <= 2; i++) {
         node[i].skewNs = i == 1 ? 3700000000ll : -1234567890ll;
-        if (PcNetClientOpen(&node[i].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0) {
+        if (PcNetClientOpen(&node[i].cli, addr, 0xB1Du, 0xDA7Au, -1, i == 1 && sc.dropMs ? &drop : &none) < 0) {
             CHECK(0, "client open");
             return 1;
         }
     }
-    deadline = t0 + (uint64_t)(ticks + 1800) * kPeriodNs;
+    node[1].perturb[0] = sc.desync[0];
+    node[1].perturb[1] = sc.desync[1];
+    node[2].perturb[0] = node[2].perturb[1] = node[3].perturb[0] = node[3].perturb[1] = -1;
+    deadline = t0 + (uint64_t)(ticks + 2400) * kPeriodNs;
     for (;;) {
         uint64_t real = PlatNetNowNs();
         int done = 1;
@@ -413,8 +502,35 @@ int Race(const char* spec, int ticks)
             break;
         }
         ServerStep(&node[0], ticks);
-        for (i = 1; i <= 2; i++) {
-            int r = ClientStep(&node[i], i, ticks, i == 1 ? hitchMs : 0, &hitchDone);
+        if (sc.spectTick >= 0 && nodes == 3 && node[0].tick >= sc.spectTick) {
+            nodes = 4;                  // a spectator joins
+            node[3].skewNs = 777000000ll;
+            if (PcNetClientOpen(&node[3].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0) {
+                CHECK(0, "spectator open");
+                return 1;
+            }
+            PcNetClientSpectate(&node[3].cli);
+        }
+        if (sc.crashTick >= 0 && !node[2].dead && crashSlot < 0 && node[2].tick >= sc.crashTick) {
+            crashSlot = node[2].cli.acc.slot;      // client 2 dies: no goodbye, its process is gone
+            crashToken = node[2].cli.token;
+            PcNetTransportClose(&node[2].cli.tr);
+            node[2].dead = 1;
+            node[2].reviveNs = Now(&node[2]) + (uint64_t)sc.crashMs * 1000000ull;
+        }
+        if (node[2].dead && Now(&node[2]) >= node[2].reviveNs) {
+            int64_t skew = node[2].skewNs;
+            memset(&node[2], 0, sizeof node[2]);   // a new process: rejoins with the token
+            node[2].skewNs = skew;
+            node[2].perturb[0] = node[2].perturb[1] = -1;
+            if (PcNetClientOpen(&node[2].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0) {
+                CHECK(0, "rejoin open");
+                return 1;
+            }
+            PcNetClientResume(&node[2].cli, crashSlot, crashToken);
+        }
+        for (i = 1; i < nodes; i++) {
+            int r = ClientStep(&node[i], i, ticks, i == 1 ? sc.hitchMs : 0, &hitchDone);
             if (r < 0) {
                 CHECK(0, "client %d failed", i);
                 return 1;
@@ -427,8 +543,8 @@ int Race(const char* spec, int ticks)
         PlatNetSleepUs(200);
     }
     // the end: every final state agrees with the server's, tick for tick; hashes checked; no press lost
-    for (i = 1; i <= 2; i++) {
-        int bad = 0, first = -1, t;
+    for (i = 1; i < nodes; i++) {
+        int bad = 0, first = -1, t, want = sc.desync[0] >= 0 && i == 1 ? 1 + (sc.desync[1] >= 0) : 0;
         for (t = 0; t < ticks; t++) {
             if (node[i].after[t] != node[0].after[t]) {
                 bad++;
@@ -436,22 +552,32 @@ int Race(const char* spec, int ticks)
             }
         }
         CHECK(bad == 0, "client %d: %d ticks differ from the server's (first %d)", i, bad, first);
-        CHECK(node[i].cli.st.hashBad == 0 && (int)node[i].cli.st.hashChecked >= ticks / kNetHashEvery - 2,
+        CHECK(node[i].cli.st.hashBad == (unsigned)want && (int)node[i].cli.st.hashChecked >= ticks / kNetHashEvery - 2,
               "client %d: hashes %u checked, %u bad", i, node[i].cli.st.hashChecked, node[i].cli.st.hashBad);
+        CHECK(node[i].tooDeep == 0, "client %d: %d rollbacks beyond the ring", i, node[i].tooDeep);
+        CHECK(i == 3 || node[i].cli.ctrl == (want == 2 ? kNetCtrlWatch : kNetCtrlPlayer),
+              "client %d ends in control state %d", i, node[i].cli.ctrl);
         PcNetClientReport(&node[i].cli, line, sizeof line);
-        fprintf(stderr, "[selftest]   client %s; rate mean %.4f, %d%% faster, %d%% slower\n", line,
+        fprintf(stderr, "[selftest]   client %d %s; rate mean %.4f, %d%% faster, %d%% slower; holds %d\n", i, line,
                 node[i].rateN ? node[i].rateSum / node[i].rateN : 1.0, node[i].rateN ? 100 * node[i].rateHi /
-                node[i].rateN : 0, node[i].rateN ? 100 * node[i].rateLo / node[i].rateN : 0);
+                node[i].rateN : 0, node[i].rateN ? 100 * node[i].rateLo / node[i].rateN : 0, node[i].holds);
     }
     for (s = 0; s < kSlots; s++) {
         int t, b;
         for (t = 1; t < ticks - 64; t++) {
             PcNetPad now, prev;
+            int autoSeen = 0, u;
+            for (u = t - 64 > 0 ? t - 64 : 0; u < t + 64 && u < ticks; u++) {
+                autoSeen |= PcNetServerFrame(&node[0].srv, u)->flags[s] & (kNetSlotAuto | kNetSlotAbsent);
+            }
+            if (autoSeen) {
+                continue;               // the bot's time: the player's presses are not expected
+            }
             Script(s, t, &now);
             Script(s, t - 1, &prev);
             for (b = 0; b < 6; b += 2) {
                 if (now.q[b] && !prev.q[b]) {
-                    int u, seen = 0;
+                    int seen = 0;
                     presses++;
                     for (u = t; u < t + 64 && !seen; u++) {
                         seen = node[0].applied[u][s].q[b] != 0;
@@ -466,8 +592,10 @@ int Race(const char* spec, int ticks)
     fprintf(stderr, "[selftest]   server %s; presses %d, lost %d\n", line, presses, lost);
     fprintf(stderr, "[selftest] race '%s', %d ticks: %s (%.1f s)\n", spec, ticks, gFails == fails0 ? "OK" : "FAILED",
             (double)(PlatNetNowNs() - t0) / 1e9);
-    for (i = 1; i <= 2; i++) {
-        PcNetClientShutdown(&node[i].cli);
+    for (i = 1; i < nodes; i++) {
+        if (!node[i].dead) {
+            PcNetClientShutdown(&node[i].cli);
+        }
     }
     PcNetServerShutdown(&node[0].srv);
     free(node);
@@ -491,6 +619,7 @@ int Solo(int serve, const char* addr, int ticks)
         return 1;
     }
     Node& n = *np;
+    n.perturb[0] = n.perturb[1] = -1;
     if (serve) {
         memset(&cfg, 0, sizeof cfg);
         if (PlatNetParse(addr, "127.0.0.1", &cfg.bind) < 0) {
@@ -560,7 +689,9 @@ int PcNetSelfTest(int ticks, const char* const* sims)
 {
     static const char* const kDefault[] = { "", "lat=50,jit=10,loss=2", "lat=100,jit=10,loss=2",
                                             "lat=150,jit=10,loss=2", "lat=50,jit=10,loss=2,hitch=300",
-                                            NULL };
+                                            "lat=100,jit=10,loss=2,drop=500:2500",
+                                            "lat=50,jit=10,loss=2,crash=400:1500,spect=700",
+                                            "lat=50,jit=10,loss=2,desync=300:800", "hitch=2000", NULL };
     int i;
     gFails = 0;
     TestQuantise();
