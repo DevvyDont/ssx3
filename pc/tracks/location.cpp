@@ -1,0 +1,182 @@
+// pc/tracks/location.cpp: the virtual location 22 (track import round T0b; notes/tracks/PLAN.md 2.3, LOCATION22.md).
+// Host build only.
+//
+// Location 22 is EA's debug slot: record "Debug Track" / dbg / DBG, a map row of one section (BE 49, named dbg) with no
+// sky and no transport, the free-ride mode. While an imported track is selected, pc/tracks owns all of it:
+//  - the record (cBELibrary_locationDB[22]): fileName = bigfileName = the engine name (fileName: a diagnostic may
+//    name a retail location's event data), locationName = the title, the
+//    short name, peak, type, script id and difficulty; locationID stays 22 (cGame::loadTrack activates the map row by
+//    it);
+//  - the map row (cSectionMan_mLocationMap[22]): the course sections, the sky section and the transport section;
+//  - the mode map entry (cSectionMan_mLocationModeMap[22]): the event's section-manager mode;
+//  - the scripts' anchor section (hook track_anchor; cSSXScriptEngine_locationSectionTable[22] is 49 in retail, read-
+//    only data on the host): the first course section, under which the world registers its script anchors.
+// The section-name binding stays the game's own (cSectionMan's constructor binds each BE section to the world section
+// of the same name; BE 49 "dbg" falls back to world section 0).
+// Entering (hook game_start, cSSXApp::startGameLoad) saves the three, fills them and points the race at 22; leaving
+// (hook fe_start, cSSXApp::startFELoad: the game module ends, or the first front end at boot) restores them and the
+// race's location. Retail locations never see the change; with no track selected nothing here runs.
+#include <string.h>
+
+#define SKIP_ASM 1
+#define HOST 1
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "be/beintnewrace.h"
+#pragma clang diagnostic pop
+
+#include "../../host/plat/hostlog.h"
+#include "pc_hook.h"
+#include "tracks.h"
+
+extern tBELocationDB cBELibrary_locationDB[];   // the 23 location records (0x0043D950)
+extern cBERaceDB cBELibrary_raceDB;             // the submitted race (cBENewRaceInterface::submit)
+
+/** One row of cSectionMan_mLocationMap (On Tour tLocationMap; src/main/game.cpp's views of it). */
+struct PcLocationMapRow {
+    int LocationID;
+    int iNumSection;
+    int iBESkySectionID;        // -1: the default (49, so no sky loads)
+    int iBETransportSectionID;  // -1: none
+    int iBESectionID[6];
+};
+
+/** One entry of cSectionMan_mLocationModeMap (On Tour tLocationModeMap). */
+struct PcLocationModeEntry {
+    int LocationID;
+    int Mode;                   // eSectionManMode
+};
+
+extern PcLocationMapRow cSectionMan_mLocationMap[];
+extern PcLocationModeEntry cSectionMan_mLocationModeMap[];
+
+/** The state of location 22 while a track holds it. */
+static struct {
+    int active;                 // 1 between enter and leave
+    int hostLocation;           // the event's own location, restored into the race on leaving
+    tBELocationDB record;       // location 22's retail record, map row and mode entry, restored on leaving
+    PcLocationMapRow row;
+    PcLocationModeEntry mode;
+    int anchorSection;          // the scripts' "current location" anchor section (hook track_anchor)
+} s;
+
+extern "C" int PcTracksActive(void)
+{
+    return s.active;
+}
+
+/** Copies at most @p n - 1 bytes of @p src into @p dst and ends it (the record's fields are fixed arrays). */
+static void Put(char* dst, const char* src, unsigned int n)
+{
+    unsigned int i = 0;
+    for (; i + 1 < n && src[i]; i++)
+        dst[i] = src[i];
+    for (; i < n; i++)
+        dst[i] = 0;
+}
+
+extern "C" int PcTracksEnter(const PcTrackLocation* t, int hostLocation)
+{
+    if (s.active)
+        PcTracksLeave();
+    if (t->numSections < 1 || t->numSections > 6)
+        return HostLog("tracks", "%s: %d course sections (1-6); not entered", t->engine, t->numSections), 0;
+    tBELocationDB* rec = &cBELibrary_locationDB[kPcTracksLocation];
+    PcLocationMapRow* row = &cSectionMan_mLocationMap[kPcTracksLocation];
+    PcLocationModeEntry* mode = &cSectionMan_mLocationModeMap[kPcTracksLocation];
+    s.record = *rec;
+    s.row = *row;
+    s.mode = *mode;
+    s.anchorSection = t->sections[0];
+    s.hostLocation = hostLocation;
+    s.active = 1;
+
+    Put(rec->fileName, t->file, sizeof rec->fileName);
+    Put(rec->bigfileName, t->engine, sizeof rec->bigfileName);
+    Put(rec->locationName, t->title, sizeof rec->locationName);
+    Put(rec->shortName, t->shortName, sizeof rec->shortName);
+    rec->segmentID = t->peak;
+    rec->type = t->type;
+    rec->scriptID = t->scriptID;
+    rec->difficulty = t->difficulty;
+    row->iNumSection = t->numSections;
+    row->iBESkySectionID = t->sky;
+    row->iBETransportSectionID = t->transport;
+    for (int i = 0; i < 6; i++)
+        row->iBESectionID[i] = i < t->numSections ? t->sections[i] : -1;
+    mode->Mode = t->mode;
+    if (cBENewRaceInterface_newRace.iLocationIdx == hostLocation)
+        cBENewRaceInterface_newRace.iLocationIdx = kPcTracksLocation;
+    if (cBELibrary_raceDB.iLocationIdx == hostLocation)
+        cBELibrary_raceDB.iLocationIdx = kPcTracksLocation;
+    HostLog("tracks", "location %d: %s / %s (\"%s\"), peak %d, type %d, script id %d, difficulty %d, mode %d; "
+            "sections %d [%d %d %d %d %d %d], sky %d, transport %d (the event's location %d)", kPcTracksLocation,
+            rec->bigfileName, rec->fileName, rec->locationName, rec->segmentID, rec->type, rec->scriptID,
+            rec->difficulty, mode->Mode, row->iNumSection,
+            row->iBESectionID[0], row->iBESectionID[1], row->iBESectionID[2], row->iBESectionID[3],
+            row->iBESectionID[4], row->iBESectionID[5], row->iBESkySectionID, row->iBETransportSectionID,
+            hostLocation);
+    return 1;
+}
+
+extern "C" void PcTracksLeave(void)
+{
+    if (!s.active)
+        return;
+    cBELibrary_locationDB[kPcTracksLocation] = s.record;
+    cSectionMan_mLocationMap[kPcTracksLocation] = s.row;
+    cSectionMan_mLocationModeMap[kPcTracksLocation] = s.mode;
+    if (cBENewRaceInterface_newRace.iLocationIdx == kPcTracksLocation)
+        cBENewRaceInterface_newRace.iLocationIdx = s.hostLocation;
+    if (cBELibrary_raceDB.iLocationIdx == kPcTracksLocation)
+        cBELibrary_raceDB.iLocationIdx = s.hostLocation;
+    s.active = 0;
+    HostLog("tracks", "location %d restored (the race's location %d again)", kPcTracksLocation, s.hostLocation);
+}
+
+/**
+ * game_start (cSSXApp::startGameLoad, before the game module is built): a selected track enters location 22 when the
+ * race is at its host event's location (round T0b: the dev selector, pc/tracks/devtrack.cpp).
+ */
+extern "C" void PcHook_game_start(struct cSSXApp* app)
+{
+    (void)app;
+    PcTracksDevGameStart();
+}
+
+/** fe_start (cSSXApp::startFELoad: the front end is built, at boot or after the game module): leave location 22. */
+extern "C" void PcHook_fe_start(struct cSSXApp* app)
+{
+    (void)app;
+    PcTracksLeave();
+}
+
+/**
+ * track_anchor (cSSXScriptEngine_FillOrientationFromObjectOrientationInfo, a script object anchored to "the current
+ * location"): while a track holds location 22, its anchor section is the track's first course section, the BE section
+ * under which the world registers its script anchors (retail's table says 49, "dbg": the same for a one-section world).
+ * @param location  the race's location id
+ * @param section   the anchor section the table gave; replaced for location 22
+ */
+extern "C" void PcHook_track_anchor(int location, int* section)
+{
+    if (s.active && location == kPcTracksLocation)
+        *section = s.anchorSection;
+}
+
+/**
+ * track_save (each retail save write keyed by the race's location that aliases or records location 22, PLAN.md 2.5):
+ * an imported track's results never reach the retail save. The sites (@p site): kPcTrackSaveBests, the score
+ * interface's rider bests (be/beintscore.cpp cBEScoreInterface_processRiderBest), kPcTrackSaveScores its top-5 tables
+ * and score stats (processEventRiderStats), kPcTrackSaveRanking its medals and rewards (processRiderRanking),
+ * kPcTrackSaveVisited the visited bit (main/gamestate.cpp cGFTrackStartState::loseFocus).
+ * @return 1 (skip the write) while a track holds location 22 and @p location is 22, else 0 (the retail write; 22 is
+ * aliased to ARA1 as on the PS2)
+ */
+extern "C" int PcHook_track_save(int site, int location)
+{
+    if (!s.active || location != kPcTracksLocation)
+        return 0;
+    PcTracksNoteSkippedSave(site);
+    return 1;
+}

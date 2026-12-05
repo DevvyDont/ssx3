@@ -15,6 +15,7 @@
 #include "ai/ai.h"
 #include "replay/bxreplayframe.h"
 #include "replay/frameptr.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("main/gamemode", cGameModeMan_getGM);
@@ -424,6 +425,7 @@ void cGameModeMan::raceFinish(int idx, int pRiderStats)
             }
         }
     }
+    PC_HOOK(track_finish, idx, uiFinalScores[idx]); // PC: an imported track's own records (pc/tracks/results.cpp)
 }
 #endif
 

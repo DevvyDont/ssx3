@@ -1,15 +1,64 @@
-// pc/tracks: imported tracks (notes/tracks/PLAN.md). Round T0a: the development track selector. Host build only.
+// pc/tracks: imported tracks (notes/tracks/PLAN.md). Rounds T0a (the development track selector) and T0b (the virtual
+// location 22, results kept out of the retail save). Host build only.
 #ifndef PC_TRACKS_TRACKS_H
 #define PC_TRACKS_TRACKS_H
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+/** The virtual location: EA's debug slot, filled by pc/tracks while an imported track is selected (PLAN.md 2.3). */
+enum { kPcTracksLocation = 22 };
+
+/** What pc/tracks writes into location 22 for one track (PLAN.md 2.3: the record, the map row, the mode map entry). */
+typedef struct PcTrackLocation {
+    char engine[16];        /**< the engine name: bigfileName, the world big (1-15 of [A-Za-z0-9_]) */
+    char file[16];          /**< fileName: the event data's name (scripts, filter table, avalanche, cameras); the
+                                 engine name, or a retail location's name as a diagnostic (SSX3_DEV_TRACK_FILE) */
+    char title[32];         /**< locationName (the loading hints, the pause screen) */
+    char shortName[16];     /**< shortName */
+    int peak;               /**< segmentID: 0-2 (the IRR bank, ambience, the default sky) */
+    int type;               /**< 0 track, 1 hub */
+    int scriptID;           /**< the scripts' location id (-1: none, as the debug track) */
+    int difficulty;         /**< 0-2 */
+    int mode;               /**< eSectionManMode: 1 free ride, 2 race, 3 slopestyle, ... */
+    int numSections;        /**< course sections, 1-6 */
+    int sections[6];        /**< their BE section ids, bound by name to the world's sections (49: "dbg") */
+    int sky;                /**< a SKY-type BE id (44-48) whose name the world's sky section carries; -1: none */
+    int transport;          /**< the transport section (43), or -1 */
+} PcTrackLocation;
+
 /**
- * The file overlay has listed the disc and its mounts (host/plat/overlay.c, at boot): pc/tracks may now point the
- * game's records at mounted worlds (round T0a: SSX3_DEV_TRACK, pc/tracks/devtrack.cpp).
+ * The file overlay has listed the disc and its mounts (host/plat/overlay.c, at boot): pc/tracks may now check that
+ * mounted worlds exist (SSX3_DEV_TRACK, pc/tracks/devtrack.cpp).
  */
 void PcTracksOnFileList(void);
+
+/**
+ * Fills location 22 from @p t (saving its retail record, map row and mode entry) and points the race
+ * (cBENewRaceInterface_newRace, cBELibrary_raceDB) at it when it is at @p hostLocation. @return 1, or 0 (nothing done)
+ */
+int PcTracksEnter(const PcTrackLocation* t, int hostLocation);
+
+/** Restores location 22 and the race's location, if a track holds it. */
+void PcTracksLeave(void);
+
+/** 1 while a track holds location 22. */
+int PcTracksActive(void);
+
+/** The dev selector at the game module's start (hook game_start): enters location 22 for the host event. */
+void PcTracksDevGameStart(void);
+
+/** The retail save writes hook track_save guards (its first argument, a literal at each site in src/). */
+enum {
+    kPcTrackSaveBests = 0,      /**< be/beintscore.cpp cBEScoreInterface_processRiderBest: the rider bests */
+    kPcTrackSaveScores = 1,     /**< processEventRiderStats: the top-5 tables, the score stats */
+    kPcTrackSaveRanking = 2,    /**< processRiderRanking: medals, rewards */
+    kPcTrackSaveVisited = 3,    /**< main/gamestate.cpp cGFTrackStartState::loseFocus: the visited bit */
+    kPcTrackSaveSites = 4
+};
+
+/** A retail save write (@p site, kPcTrackSave*) was skipped for the track in location 22 (counted; logged once). */
+void PcTracksNoteSkippedSave(int site);
 
 #ifdef __cplusplus
 }

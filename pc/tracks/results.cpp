@@ -1,0 +1,182 @@
+// pc/tracks/results.cpp: an imported track's results, kept out of the retail save (track import round T0b; PLAN.md
+// 2.5, notes/tracks/LOCATION22.md). Host build only.
+//
+// The retail save never sees an imported track: hook track_save skips each location-keyed save write for location 22
+// while a track holds it (pc/tracks/location.cpp), and cGameModeMan::raceFinish already skips stats, rankings and
+// rewards for locations 17 and up. The track's own records go to <save folder>/pc/tracks.txt (hook track_finish, at
+// raceFinish): a versioned text file, one line per record, the best five per (slug, ruleset, sim id, event, mode),
+// written whole and atomically (SaveFsWriteAtomic). The slug, ruleset and sim id come with packages (T1, PLAN.md 6);
+// the dev track's are "dev.<engine name>", 0 and 0.
+//
+//   # SSX 3 PC: imported-track records (pc/tracks/results.cpp)
+//   version 1
+//   record <slug> <ruleset> <sim id> <event> <mode> <character> <score> <name>
+// The score is the game's (uiFinalScores): race ticks for timed modes (race, time challenge: lower is better), points
+// otherwise.
+#include <stdio.h>
+#include <string.h>
+
+#define SKIP_ASM 1
+#define HOST 1
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "be/beintnewrace.h"
+#pragma clang diagnostic pop
+
+#include "../../host/plat/hostlog.h"
+#include "../../host/plat/savefs.h"
+#include "pc_hook.h"
+#include "tracks.h"
+
+extern tBELocationDB cBELibrary_locationDB[];
+extern cBERaceDB cBELibrary_raceDB;
+int cBELibrary_getProfileIndex(int index);              // be/belibrary: a rider's profile (0, 1 humans; 2 computers)
+signed char cBELibrary_getCharacterID(int index);
+extern "C" void free(void* p);                         // not <stdlib.h> (common.h's ulong)
+
+enum { kMaxRecords = 512, kKeep = 5 };
+
+/** One record line. */
+struct Record {
+    char slug[64];
+    int ruleset;
+    unsigned int simId;
+    int event, mode, character;
+    unsigned int score;
+    char name[16];
+};
+
+static Record sRec[kMaxRecords];
+static int sNumRec;
+static int sLoaded;
+static unsigned int sSkipped[kPcTrackSaveSites];
+
+static const char* const kSiteName[kPcTrackSaveSites] = {"rider bests", "top-5 tables", "ranking", "visited bit"};
+
+extern "C" void PcTracksNoteSkippedSave(int site)
+{
+    if (site < 0 || site >= kPcTrackSaveSites)
+        return;
+    if (!sSkipped[site]++)
+        HostLog("tracks", "%s for location %d kept out of the retail save", kSiteName[site], kPcTracksLocation);
+}
+
+/** The records file: <save folder>/pc/tracks.txt (in @p path, @p n bytes). */
+static void FilePath(char* path, unsigned int n)
+{
+    snprintf(path, n, "%s/pc/tracks.txt", SaveFsRoot());
+}
+
+/** Reads the records file once (a missing file is no records; lines it does not know are dropped). */
+static void Load(void)
+{
+    char path[512];
+    unsigned char* data = 0;
+    unsigned int size = 0;
+    if (sLoaded)
+        return;
+    sLoaded = 1;
+    FilePath(path, sizeof path);
+    if (SaveFsReadAll(path, &data, &size) != 0 || !data)
+        return;
+    char* p = (char*)data;
+    char* end = p + size;
+    while (p < end && sNumRec < kMaxRecords) {
+        char* nl = (char*)memchr(p, '\n', end - p);
+        char line[256];
+        unsigned int len = (unsigned int)((nl ? nl : end) - p);
+        if (len >= sizeof line)
+            len = sizeof line - 1;
+        memcpy(line, p, len);
+        line[len] = 0;
+        p = nl ? nl + 1 : end;
+        Record r;
+        memset(&r, 0, sizeof r);
+        if (sscanf(line, "record %63s %d %u %d %d %d %u %15s", r.slug, &r.ruleset, &r.simId, &r.event, &r.mode,
+                   &r.character, &r.score, r.name) == 8)
+            sRec[sNumRec++] = r;
+    }
+    free(data);
+}
+
+/** Writes every record (atomically: a crash keeps the old file). */
+static void Save(void)
+{
+    static char text[kMaxRecords * 160 + 128];
+    char path[512], dir[512];
+    int n = snprintf(text, sizeof text, "# SSX 3 PC: imported-track records (pc/tracks/results.cpp)\nversion 1\n");
+    for (int i = 0; i < sNumRec && n < (int)sizeof text; i++) {
+        const Record& r = sRec[i];
+        n += snprintf(text + n, sizeof text - n, "record %s %d %u %d %d %d %u %s\n", r.slug, r.ruleset, r.simId,
+                      r.event, r.mode, r.character, r.score, r.name[0] ? r.name : "-");
+    }
+    snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
+    SaveFsMkdirs(dir);
+    FilePath(path, sizeof path);
+    if (SaveFsWriteAtomic(path, text, (unsigned int)n) != 0)
+        HostLog("tracks", "%s: not written (%s)", path, SaveFsError());
+}
+
+/** 1 when @p a is a better result than @p b in a mode whose lower scores win when @p timed. */
+static int Better(unsigned int a, unsigned int b, int timed)
+{
+    return timed ? a < b : a > b;
+}
+
+/**
+ * track_finish (cGameModeMan::raceFinish, after the retail results, for every rider that finishes): while a track
+ * holds location 22, a human rider's result becomes a record of the track's own (the retail path skips locations
+ * 17 and up, so nothing reaches the retail save).
+ * @param rider  the rider slot
+ * @param score  its final score (uiFinalScores: race ticks when timed, else points)
+ */
+extern "C" void PcHook_track_finish(int rider, unsigned int score)
+{
+    if (!PcTracksActive() || cBELibrary_raceDB.iLocationIdx != kPcTracksLocation)
+        return;
+    int profile = cBELibrary_getProfileIndex(rider);
+    if (profile < 0 || profile >= 2)
+        return;
+    Load();
+    Record r;
+    memset(&r, 0, sizeof r);
+    snprintf(r.slug, sizeof r.slug, "dev.%s", cBELibrary_locationDB[kPcTracksLocation].fileName);
+    r.event = cBELibrary_raceDB.cGameEvent;
+    r.mode = cBELibrary_raceDB.cGameMode;
+    r.character = cBELibrary_getCharacterID(rider);
+    r.score = score;
+    snprintf(r.name, sizeof r.name, "P%d", profile + 1);
+    int timed = r.mode == kGAMEMODE_RACE || r.mode == kGAMEMODE_TIMECHALLENGE;
+    // the same key's records, best first: insert, keep the best kKeep
+    int same[kKeep + 1], ns = 0;
+    for (int i = 0; i < sNumRec; i++) {
+        const Record& o = sRec[i];
+        if (!strcmp(o.slug, r.slug) && o.ruleset == r.ruleset && o.simId == r.simId && o.event == r.event &&
+            o.mode == r.mode && ns < kKeep)
+            same[ns++] = i;
+    }
+    int place = ns;
+    for (int k = 0; k < ns; k++) {
+        if (Better(r.score, sRec[same[k]].score, timed)) {
+            place = k;
+            break;
+        }
+    }
+    if (place >= kKeep) {
+        HostLog("tracks", "%s: rider %d's score %u is not in the best %d", r.slug, rider, score, kKeep);
+        return;
+    }
+    if (ns == kKeep) {                  // drop the worst of the key
+        int drop = same[kKeep - 1];
+        memmove(&sRec[drop], &sRec[drop + 1], (sNumRec - drop - 1) * sizeof(Record));
+        sNumRec--;
+    }
+    if (sNumRec == kMaxRecords) {
+        HostLog("tracks", "%d records: none added", kMaxRecords);
+        return;
+    }
+    sRec[sNumRec++] = r;                // the file keeps insertion order; readers sort by key and score
+    Save();
+    HostLog("tracks", "%s: rider %d (P%d) score %u, place %d of the track's records (pc/tracks.txt)", r.slug, rider,
+            profile + 1, score, place + 1);
+}

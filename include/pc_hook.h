@@ -118,6 +118,19 @@ PC_HOOK_DECL_INT(race_hold, (struct cGame* game));
  * per-rider AIrand streams of a descriptor race (notes/online/DESIGN.md §4.4). */
 struct cRider;
 PC_HOOK_DECL(ai_rider, (struct cRider* rider));
+/* Track import (pc/tracks, notes/tracks/LOCATION22.md). cSSXApp::startGameLoad, before the game module is built: a
+ * selected track enters the virtual location 22. cSSXApp::startFELoad: location 22 is restored. */
+struct cSSXApp;
+PC_HOOK_DECL(game_start, (struct cSSXApp* app));
+PC_HOOK_DECL(fe_start, (struct cSSXApp* app));
+/* Each location-keyed retail save write that aliases or records location 22 (site: 0 rider bests, 1 top-5 tables,
+ * 2 medal and rewards, 3 the visited bit): nonzero skips it while an imported track holds location 22. */
+PC_HOOK_DECL_INT(track_save, (int site, int location));
+/* cGameModeMan::raceFinish, after the retail results: a rider's final score, an imported track's own record. */
+PC_HOOK_DECL(track_finish, (int rider, unsigned int score));
+/* cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: the "current location" anchor section of location
+ * @p location (cSSXScriptEngine_locationSectionTable, read-only data on the host), which pc/tracks may replace. */
+PC_HOOK_DECL(track_anchor, (int location, int* section));
 
 #else /* the PS2 build */
 

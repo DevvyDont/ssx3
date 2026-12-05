@@ -38,6 +38,7 @@
 // by hand).
 #include "placementnew.h"
 #endif /* !RETAIL_VTABLES */
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("main/gamestate", cGFGateState_gainFocus);
@@ -787,7 +788,8 @@ void cGFTrackStartState::loseFocus()
     cReplay_startRace(cGameState_mpGame->Replay);
     mPlayFirstTimeBCVideo = 0;
     cBERaceDB* beRaceDB = &(*(&cBENewRaceInterface_newRace));
-    if (beRaceDB->cGamePath == 0) {
+    // PC: an imported track's visited bit stays out of the save (pc/tracks)
+    if (beRaceDB->cGamePath == 0 && !PC_HOOK_HANDLED(track_save, 3, *cBENewRaceInterface_getLocation(race))) {
         void* player = cBE_getInterface_Fv(cBE_getBE(), 1);
         cBENewPlayerInterface_setFirstTimeOnTrack(player, 0, 0, *cBENewRaceInterface_getLocation(race));
     }

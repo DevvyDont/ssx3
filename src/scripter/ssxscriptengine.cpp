@@ -48,6 +48,7 @@
 #include "ai/computer.h"
 #include "main/gamemode.h"
 #include "placementnew.h"
+#include "pc_hook.h"
 //100%
 INCLUDE_ASM("scripter/ssxscriptengine", cSSXScriptEngine_Load);
 #ifdef SKIP_ASM
@@ -3040,6 +3041,7 @@ extern "C" void cSSXScriptEngine_FillOrientationFromObjectOrientationInfo(cSSXSc
     if (cat == cSSXScriptEngine::kAnchorSection_CurrentLocation) {
         int k = cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0))->locationID;
         cat = cSSXScriptEngine_locationSectionTable[k];
+        PC_HOOK(track_anchor, k, &cat); // PC: an imported track's anchor section (pc/tracks/location.cpp)
     }
     int* tbl = (int*)self->mpAnchorTableDB[cat];
     if (tbl == 0)

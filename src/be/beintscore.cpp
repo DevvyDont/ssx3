@@ -12,6 +12,7 @@
 // build calls the constructors by their C names.
 #include "placementnew.h"
 #endif /* !RETAIL_VTABLES */
+#include "pc_hook.h"
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
 extern "C" void cBEScoreInterface_cBEScoreInterface(void* self);
@@ -199,8 +200,11 @@ void cBEScoreInterface::processEventRiderStats(int rider, tRiderStats* stats, un
     pc = &cBELibrary_profileLib[profile][charID];
     bNewHighScore[profile] = 0;
     mNewTrackHighScoreIndex[profile] = -1;
-    if (event == kLOCATION_DEBUG)
+    if (event == kLOCATION_DEBUG) {
+        if (PC_HOOK_HANDLED(track_save, 1, event)) // PC: imported tracks: not saved (pc/tracks)
+            return;
         event = kLOCATION_ARA1;
+    }
     if (cBELibrary_raceDB_154AB8.cGameMode == kGAMEMODE_RACE
         || cBELibrary_raceDB_154AB8.cGameMode == kGAMEMODE_TIMECHALLENGE) {
         timed = 1;
@@ -294,8 +298,11 @@ void cBEScoreInterface::processRiderRanking(int rider, int result, int score)
     int charID = cBELibrary_getCharacterID(rider);
     int mode = cBENewRaceInterface_newRace.cGameEvent;
     int event = cBELibrary_locationDB[cBELibrary_raceDB.iLocationIdx].id;
-    if (event == kLOCATION_DEBUG)
+    if (event == kLOCATION_DEBUG) {
+        if (PC_HOOK_HANDLED(track_save, 2, event)) // PC: imported tracks: not saved (pc/tracks)
+            return;
         event = kLOCATION_ARA1;
+    }
     int medal = convertRankToMedal(result);
     if (mode == kGAMEEVENT_RIVALTIME || mode == kGAMEEVENT_RIVALPOINTS)
         medal = result == 0 ? kMEDAL_GOLD : kMEDAL_NONE;
@@ -648,8 +655,11 @@ extern "C" void cBEScoreInterface_processRiderBest(int rider, int statsArg, int 
     int event = cBELibrary_locationDB_r155420[rs->iLocationIdx].id;
     int kind = rs->cGameMode;
     int mode = rs->cGameEvent;
-    if (event == kLOCATION_DEBUG)
+    if (event == kLOCATION_DEBUG) {
+        if (PC_HOOK_HANDLED(track_save, 0, event)) // PC: imported tracks: not saved (pc/tracks)
+            return;
         event = kLOCATION_ARA1;
+    }
     sRecord_155420* best = (sRecord_155420*)(&rec->mRiderBest);
     int start = 0;
     if (stats == 0 || mode == kGAMEEVENT_FREERIDE)

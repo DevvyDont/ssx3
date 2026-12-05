@@ -48,6 +48,7 @@
 #include "fe/debugfe.h"
 #include "vu0prog.h"
 #include "placementnew.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("main/ssxapp", cSSXApp_cSSXApp);
@@ -976,6 +977,7 @@ extern char str_GameModule[];
  */
 void cSSXApp::startGameLoad()
 {
+    PC_HOOK(game_start, this); // PC: an imported track enters location 22 (pc/tracks/location.cpp)
 #if RETAIL_VTABLES
     cGame* game = cGame_cGame(cMemMan_alloc(556, str_GameModule, 0, 0));
 #else
@@ -1003,6 +1005,7 @@ extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
  */
 void cSSXApp::startFELoad()
 {
+    PC_HOOK(fe_start, this); // PC: location 22 restored when the game module ends (pc/tracks/location.cpp)
     cFEPopupConfirm_mUsePreFE = 0;
 #ifdef HOST
     {   // the debug front end: SSX3_DEBUGFE, or a descriptor race (SSX3_RACE; a net client, SSX3_CONNECT: pc/net/)

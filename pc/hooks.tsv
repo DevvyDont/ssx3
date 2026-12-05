@@ -22,3 +22,8 @@ race_camera	src/main/gameload.cpp:cGame::load	the view follows the local slot's 
 race_players	src/ai/ai.cpp:cAI::InitPlayers	other machines' humans are remote (mIsLocal 0, mViewIndex -2)	-
 race_hold	src/main/gameload.cpp:cGame::update	a descriptor race's load barrier and its intro's end	-
 ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-
+game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks)	-
+fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
+track_save	src/be/beintscore.cpp:processEventRiderStats, processRiderRanking, processRiderBest; src/main/gamestate.cpp:cGFTrackStartState::loseFocus	an imported track's top-5 tables, medal and rewards, rider bests and visited bit stay out of the retail save	-
+track_finish	src/main/gamemode.cpp:cGameModeMan::raceFinish	an imported track's own records (pc/tracks.txt)	-
+track_anchor	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine_FillOrientationFromObjectOrientationInfo	the scripts' "current location" anchor section of an imported track	-
