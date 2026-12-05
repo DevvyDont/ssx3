@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Self-test of the Tricky decoders on synthetic data only (no game data): python3 -I .../tricky/selftest.py"""
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import aip  # noqa: E402
+import cofb  # noqa: E402
+import pbd  # noqa: E402
+import refpack  # noqa: E402
+import ssh  # noqa: E402
+import surfaces  # noqa: E402
+
+FAILS = []
+
+
+def check(ok, what):
+    if not ok:
+        FAILS.append(what)
+        print("FAIL", what)
+
+
+def t_refpack():
+    # hand-made stream: 4 literals "abcd" (0xE0), 2-byte copy 3 from distance 5 after 1 literal "e",
+    # 3-byte copy 4 from distance 2, 4-byte copy 5 from distance 1 with 2 literals "fg", stop with 1 literal "h"
+    stream = bytes([0x10, 0xFB, 0, 0, 20, 0xE0]) + b"abcd" + bytes([0x01, 4]) + b"e" + bytes([0x80, 0x00, 1])
+    stream += bytes([0xC2, 0, 0, 0]) + b"fg" + bytes([0xFD]) + b"h"
+    want = b"abcd" + b"e" + b"abc" + b"bcbc" + b"fg" + b"ggggg" + b"h"
+    check(refpack.unpack(stream) == want, "refpack: the four command forms")
+    for n in (0, 1, 3, 4, 5, 111, 112, 113, 300):
+        raw = bytes((i * 7 + n) & 0xFF for i in range(n))
+        check(refpack.unpack(refpack.encode_literal(raw)) == raw, "refpack: literal round trip %d" % n)
+    try:
+        refpack.unpack(bytes([0x10, 0xFB, 0, 0, 4, 0x00, 9, 0xFC]))
+        check(False, "refpack: a copy before the start is an error")
+    except refpack.RefPackError:
+        pass
+
+
+def t_cofb():
+    ents = [("data/models/a.pbd", b"x" * 200), ("data/models/a.ssh", b"y" * 3), ("b", b"")]
+    blob = cofb.write(ents)
+    got = cofb.read(blob)
+    check([(n, blob[o:o + s]) for n, o, s in got] == ents, "cofb: write / read")
+    check(all(o % cofb.ALIGN == 0 for _, o, _ in got), "cofb: members 0x80-aligned")
+    check(cofb.write([(n, blob[o:o + s]) for n, o, s in got]) == blob, "cofb: rebuild identical")
+
+
+def t_ssh():
+    pal = bytes(range(256)) * 4
+    shapes = [
+        {"name": "0000", "blocks": [
+            {"type": 2, "w": 4, "h": 2, "cx": 0, "cy": 0, "flags": 0, "data": bytes([0, 1, 2, 3, 255, 4, 5, 6])},
+            {"type": 0x21, "w": 256, "h": 1, "cx": 256, "cy": 0, "flags": 0, "data": pal},
+            {"type": 0x70, "text": ""}]},
+        {"name": "0001", "blocks": [
+            {"type": 5, "w": 2, "h": 2, "cx": 0, "cy": 0, "flags": 0, "data": bytes([10, 20, 30, 0x80] * 4)},
+            {"type": 0x70, "text": "lm"}]},
+    ]
+    blob = ssh.write({"creator": "G278", "shapes": shapes})
+    back = ssh.read(blob)
+    check(back["shapes"] == shapes, "ssh: write / read")
+    check(ssh.write(back) == blob, "ssh: rebuild identical")
+    check(all((off + 16) % 0x80 == 0 for off in (struct.unpack_from("<I", blob, 20 + 8 * i)[0] for i in range(2))),
+          "ssh: pixels 0x80-aligned")
+    p = ssh.palette(back["shapes"][0])
+    check(p[5] == tuple(pal[20:24]), "ssh: palette in index order")
+    w, h, px = ssh.rgba(back["shapes"][1])
+    check((w, h, px[:4]) == (2, 2, bytes([10, 20, 30, 255])), "ssh: rgba alpha 0x80 -> 255")
+    check(ssh.rgba(back["shapes"][1], ps2_alpha=False)[2][3] == 0x80, "ssh: raw alpha kept")
+
+
+def t_pbd():
+    patch = {"lm": (0.0, 0.0625, 0.0625, 0.0625), "uv": [(0.0, 0.0, 1.0, 1.0)] * 4,
+             "coef": [(float(i), -float(i), 0.5 * i, 1.0) for i in range(16)], "box": (0.0,) * 6,
+             "corners": [(1.0, 2.0, 3.0, 1.0)] * 4, "surface": 3, "flags": 0x80000029, "texture": 7, "lightmap": 2,
+             "word_1b4": -1, "word_1b8": 5, "word_1bc": 6}
+    mat = {"texture": 3, "texture_hi": 0xFFFF, "word_04": -1, "f_08": (0.0, 0.0, 0.0), "f_14": 1.0, "word_18": 6,
+           "f_1c": 2.0, "colour": (0.5, 0.5, 0.5), "zero_2c": (0,) * 5, "flags": 0x15008, "flipbook": -1}
+    rec = pbd.encode_patch(patch)
+    check(len(rec) == 0x1C0 and pbd.decode_patch(rec) == patch, "pbd: patch record round trip")
+    check(pbd.decode_patch(rec)["texture"] == 7 and struct.unpack_from("<HH", rec, 0x1B0) == (7, 2),
+          "pbd: texture / light page at +0x1B0")
+    mrec = pbd.encode_material(mat)
+    check(len(mrec) == 0x48 and pbd.decode_material(mrec) == mat, "pbd: material record round trip")
+    counts = {k: 0 for k in pbd.COUNTS}
+    offs = {k: 0 for k in pbd.OFFSETS}
+    counts.update(patches=1, materials=1)
+    offs.update(patches=0x90, materials=0x90 + 0x1C0)
+    data = pbd.encode_header({"counts": counts, "offsets": offs}) + b"\0" * 8 + rec + mrec
+    check(all(pbd.roundtrip(data).values()), "pbd: header / table round trip")
+    check([s[:3] for s in pbd.table_spans(data)] == [("patches", 0x90, 1), ("materials", 0x250, 1)],
+          "pbd: table spans")
+
+
+def t_aip():
+    paths = [{"params": (2, 100, 4, 50, 101, 4, 1), "start": (1.0, 2.0, 3.0), "box": (0.0,) * 6,
+              "points": [(1.0, 0.0, 0.0, 10.0), (0.0, 1.0, 0.0, 5.0)], "events": [(100, 3, 1.0, 2.0)]},
+             {"params": (2, 100, 4, 50, 101, 4, 0), "start": (4.0, 5.0, 6.0), "box": (0.0,) * 6,
+              "points": [(0.0, -1.0, 0.0, 1.0)], "events": []}]
+    a = {"starts": [1, 0], "paths": paths, "group_b": b"\1\0\0\0rest"}
+    blob = aip.encode(a)
+    check(aip.decode(blob) == a, "aip: encode / decode")
+    check(aip.lanes(a) == [(0, 1, (4.0, 5.0, 6.0), (0.0, -1.0, 0.0)), (1, 0, (1.0, 2.0, 3.0), (1.0, 0.0, 0.0))],
+          "aip: lanes in start-list order")
+
+
+def t_surfaces():
+    check(sorted(surfaces.TABLE) == list(range(20)), "surfaces: total over 0-19")
+    check(surfaces.lookup(0, "x")[2] and surfaces.lookup(0, "x")[0] == surfaces.lookup(1, "x")[0],
+          "surfaces: Reset takes standard snow plus the reset flag")
+    check(not surfaces.lookup(17, "x")[1], "surfaces: NoCollision is not collidable")
+    try:
+        surfaces.lookup(20, "x")
+        check(False, "surfaces: 20 is an error")
+    except surfaces.SurfaceError:
+        pass
+
+
+def main():
+    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_surfaces):
+        t()
+    print("selftest: %s" % ("%d failures" % len(FAILS) if FAILS else "ok"))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

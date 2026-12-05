@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Track import T1: the validator for the Track IR, schema 1 (notes/tracks/IR.md 9; PLAN.md 3.4).
+
+    python3 -I tools/tracks/validate.py IR_DIR [--course SECTION] [--sky SECTION]
+
+Checks, in order: the manifest and its chunk table (sha256, sizes, no unlisted file, the canonical form); every
+float finite; references, roles, enums and flags; bounds; the identifiers; the markers; the provenance; then the
+budgets with the D14 limits, from the compiled layout (the compiler's own numbers: tools/tracks/compile.py). Prints
+the errors (exit 1), then the summary lines (`reset` patches, the `unsupported` list) and the budget report.
+Custom tracks get the same checks.
+"""
+import argparse
+import math
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))    # -I leaves the script's folder out of sys.path
+import ir as I  # noqa: E402
+
+MAX_COORD = float(1 << 24)      # cm: a patch's points stay within +-167 km
+MAX_EXTENT = 20000.0            # cm: a patch spans at most 200 m
+MAX_UV = 64.0
+LM_EPS = 1e-6
+START_ABOVE = 5000.0            # cm: a start may sit 50 m above the course's box
+DENY = {"BAM", "DBG", "TRANSP", "A", "B", "C", "D", "E"}       # retail worlds and BE section names (below) are taken
+
+
+def retail_names():
+    import compile as C
+    return DENY | set(C.COURSE_BE) | set(C.SKIES)
+
+
+def check_manifest(m, errs):
+    def need(cond, text):
+        if not cond:
+            errs.append("manifest: " + text)
+    need(re.fullmatch(r"[a-z0-9-]{1,40}", str(m.get("slug", ""))), "slug must be 1-40 of [a-z0-9-]")
+    eng = str(m.get("engine", ""))
+    need(re.fullmatch(r"[A-Za-z0-9_]{1,15}", eng), "engine must be 1-15 of [A-Za-z0-9_]")
+    need(eng.upper() not in retail_names() and not eng.upper().endswith("SKY"),
+         "engine %r is a retail world or section name" % eng)
+    title = m.get("title", "")
+    need(isinstance(title, str) and 1 <= len(title) <= 31 and all(32 <= ord(c) < 127 for c in title),
+         "title must be 1-31 printable ASCII characters")
+    o = m.get("origin", {})
+    need(o.get("game") in ("ssx3", "tricky", "og", "custom"), "origin.game")
+    need(isinstance(o.get("serial"), str) and isinstance(o.get("ver"), str), "origin.serial / origin.ver")
+    mem = o.get("members", [])
+    need(isinstance(mem, list) and all(re.fullmatch(r"[0-9a-f]{64}", str(x.get("sha256", ""))) for x in mem) and
+         mem == sorted(mem, key=lambda x: x.get("path", "")), "origin.members: {path, sha256} sorted by path")
+    imp = m.get("importer", {})
+    need(isinstance(imp.get("name"), str) and isinstance(imp.get("version"), int), "importer {name, version}")
+    need(isinstance(m.get("license"), str) and m.get("license"), "license")
+    ev = m.get("event", {})
+    need(ev.get("kind") in I.EVENT_KINDS, "event.kind must be one of %s" % ", ".join(I.EVENT_KINDS))
+    modes = ev.get("modes", [])
+    need(isinstance(modes, list) and modes and all(x in I.MODES for x in modes) and len(set(modes)) == len(modes),
+         "event.modes")
+    need(m.get("event_scripts") in I.SCRIPTS, "event_scripts")
+    need(isinstance(m.get("peak"), int) and 0 <= m.get("peak", -1) <= 2, "peak 0-2")
+    un = m.get("unsupported", [])
+    need(all(isinstance(u.get("source"), str) and isinstance(u.get("what"), str) for u in un), "unsupported")
+
+
+def check_textures(ir, errs):
+    nt = ir.native.get("textures")
+    if nt is not None and len(nt) != len(ir.textures):
+        errs.append("native/textures.json: %d entries for %d textures" % (len(nt), len(ir.textures)))
+    for i, t in enumerate(ir.textures):
+        w, h, fmt = t["width"], t["height"], t["format"]
+        e = "texture %d" % i
+        if t["role"] not in I.ROLES or fmt not in I.FORMATS:
+            errs.append("%s: role / format" % e)
+            continue
+        if t["role"] == "lightmap" and fmt != "rgba32":
+            errs.append("%s: a lightmap must be rgba32" % e)
+        if not all(isinstance(x, int) and 8 <= x <= 1024 and x & (x - 1) == 0 for x in (w, h)):
+            errs.append("%s: %rx%r is not a power of two in 8-1024" % (e, w, h))
+            continue
+        if not 1 <= len(t["levels"]) <= 7 or (w >> (len(t["levels"]) - 1)) < 1 or (h >> (len(t["levels"]) - 1)) < 1:
+            errs.append("%s: %d mip levels" % (e, len(t["levels"])))
+            continue
+        bpt = 4 if fmt == "rgba32" else 1
+        top = 0
+        for lv, px in enumerate(t["levels"]):
+            if len(px) != (w >> lv) * (h >> lv) * bpt:
+                errs.append("%s: level %d has %d bytes" % (e, lv, len(px)))
+            elif bpt == 1:
+                top = max(top, max(px))
+        if fmt == "rgba32":
+            if t["palette"] is not None:
+                errs.append("%s: an rgba32 texture with a palette" % e)
+        else:
+            n = len(t["palette"] or b"") // 4
+            cap = 16 if fmt == "indexed4" else 256
+            if not 1 <= n <= cap:
+                errs.append("%s: %d palette entries (1-%d)" % (e, n, cap))
+            elif top >= n:
+                errs.append("%s: texel index %d beyond the palette (%d)" % (e, top, n))
+        if t.get("name") is not None and not (isinstance(t["name"], str) and len(t["name"]) <= 31 and
+                                              all(32 <= ord(c) < 127 for c in t["name"])):
+            errs.append("%s: name" % e)
+
+
+def tex_ref(ir, i, role, allow_none, errs, what):
+    if i == -1 and allow_none:
+        return
+    if not isinstance(i, int) or not 0 <= i < len(ir.textures):
+        errs.append("%s: texture %r does not resolve" % (what, i))
+    elif ir.textures[i]["role"] != role:
+        errs.append("%s: texture %d is a %s, not a %s" % (what, i, ir.textures[i]["role"], role))
+
+
+def eval4(c):
+    pts = []
+    for i in range(4):
+        for j in range(4):
+            s, t = i / 3.0, j / 3.0
+            ts, ss = (t * t * t, t * t, t, 1.0), (s * s * s, s * s, s, 1.0)
+            p = [0.0, 0.0, 0.0]
+            for a in range(4):
+                for k in range(4):
+                    wgt = ts[a] * ss[k]
+                    for x in range(3):
+                        p[x] += c[(a * 4 + k) * 3 + x] * wgt
+            pts.append(p)
+    return pts
+
+
+def check_patches(ir, errs, info):
+    lo, hi = [math.inf] * 3, [-math.inf] * 3
+    resets = 0
+    np_ = ir.native.get("patches")
+    if np_ is not None and len(np_) != len(ir.patches):
+        errs.append("native/patches.bin: %d records for %d patches" % (len(np_), len(ir.patches)))
+    if not ir.patches:
+        errs.append("patches: none")
+    for n, p in enumerate(ir.patches):
+        e = "patch %d (%s)" % (n, _src(ir, "patches", n))
+        floats = p[0:60]
+        if not all(math.isfinite(x) for x in floats):
+            errs.append("%s: a float is not finite" % e)
+            continue
+        pts = eval4(p[0:48])
+        if any(abs(x) >= MAX_COORD for q in pts for x in q):
+            errs.append("%s: outside the world bounds (+-2^24 cm)" % e)
+        plo = [min(q[k] for q in pts) for k in range(3)]
+        phi = [max(q[k] for q in pts) for k in range(3)]
+        if max(phi[k] - plo[k] for k in range(3)) > MAX_EXTENT:
+            errs.append("%s: spans more than 200 m" % e)
+        for k in range(3):
+            lo[k], hi[k] = min(lo[k], plo[k]), max(hi[k], phi[k])
+        if any(abs(x) > MAX_UV for x in p[48:56]):
+            errs.append("%s: a corner uv beyond +-64" % e)
+        u0, v0, du, dv = p[56:60]
+        if not all(-LM_EPS <= x <= 1 + LM_EPS for x in (u0, v0, u0 + du, v0 + dv)):
+            errs.append("%s: the lightmap rectangle leaves its page" % e)
+        tex_ref(ir, p[60], "image", False, errs, e)
+        tex_ref(ir, p[61], "lightmap", True, errs, e)
+        tex_ref(ir, p[62], "image", True, errs, e)
+        if not 0 <= p[63] < len(I.SURFACES):
+            errs.append("%s: surface %d not in the IR enum" % (e, p[63]))
+        pf = p[64]
+        if pf & ~I.PATCH_FLAGS or p[65]:
+            errs.append("%s: unknown flag bits 0x%X" % (e, pf & ~I.PATCH_FLAGS))
+        if bool(pf & I.PF_COLLIDE) == bool(pf & I.PF_NO_COLLISION):
+            errs.append("%s: exactly one of collide / no_collision" % e)
+        resets += bool(pf & I.PF_RESET)
+    if resets:
+        info.append("reset on %d patches: behaviour not implemented (T3)" % resets)
+    return lo, hi
+
+
+def _src(ir, kind, n):
+    lst = ir.provenance.get(kind, [])
+    return lst[n]["id"] if n < len(lst) and isinstance(lst[n], dict) else "?"
+
+
+def check_materials(ir, errs):
+    nm = ir.native.get("materials")
+    if nm is not None and len(nm) != len(ir.materials):
+        errs.append("native/materials.json: %d entries for %d materials" % (len(nm), len(ir.materials)))
+    for i, m in enumerate(ir.materials):
+        e = "material %d" % i
+        tex_ref(ir, m.get("texture"), "image", True, errs, e)
+        tex_ref(ir, m.get("texture2"), "image", True, errs, e)
+        if m.get("blend") not in I.BLENDS or not all(isinstance(m.get(k), bool) for k in ("clamp_u", "clamp_v",
+                                                                                       "reflect")):
+            errs.append("%s: blend / clamp / reflect" % e)
+        if m.get("reflect") and m.get("texture2", -1) < 0:
+            errs.append("%s: reflect without texture2" % e)
+
+
+def check_sky(ir, errs):
+    sky = ir.sky
+    tx, mats = sky.get("textures", []), sky.get("materials", [])
+    if tx != sorted(set(tx)):
+        errs.append("sky: textures must be ascending and unique")
+    for t in tx:
+        tex_ref(ir, t, "image", False, errs, "sky")
+    for m in mats:
+        if not isinstance(m, int) or not 0 <= m < len(ir.materials):
+            errs.append("sky: material %r does not resolve" % (m,))
+    if len(set(mats)) != len(mats):
+        errs.append("sky: a material listed twice")
+    if sky.get("geometry") not in ("none", "native"):
+        errs.append("sky: geometry must be none or native")
+    elif sky.get("geometry") == "native" and "sky" not in ir.native:
+        errs.append("sky: geometry native without native/sky.json")
+
+
+def check_markers(ir, errs, lo, hi):
+    kinds = [s["kind"] for s in ir.starts]
+    if kinds.count("freeride") != 1:
+        errs.append("markers: %d freeride starts (exactly one)" % kinds.count("freeride"))
+    seen = set()
+    for n, s in enumerate(ir.starts):
+        e = "start %d" % n
+        if s["kind"] not in I.START_KINDS or not isinstance(s["index"], int) or s["index"] < 0:
+            errs.append("%s: kind / index" % e)
+            continue
+        if s["kind"] == "lane" and s["index"] > 5:
+            errs.append("%s: lane %d (0-5)" % (e, s["index"]))
+        if s["kind"] == "spawn" and s["index"] == 1:
+            errs.append("%s: spawn 1 (SSX 3's session point 1 is free ride's; IR.md 6)" % e)
+        if (s["kind"], s["index"]) in seen:
+            errs.append("%s: %s %d twice" % (e, s["kind"], s["index"]))
+        seen.add((s["kind"], s["index"]))
+        if not any(s["dir"]):
+            errs.append("%s: a zero direction" % e)
+        if math.isfinite(lo[0]) and not all(lo[k] <= s["pos"][k] <= hi[k] + (START_ABOVE if k == 2 else 0)
+                                            for k in range(3)):
+            errs.append("%s: outside the course's box" % e)
+
+
+def check_provenance(ir, errs):
+    need = {"patches": ("surface", "texture", "lightmap", "shine"), "textures": ("id", "format"),
+            "materials": ("id", "flags"), "starts": ("id",)}
+    count = {"patches": len(ir.patches), "textures": len(ir.textures), "materials": len(ir.materials),
+             "starts": len(ir.starts)}
+    for kind, keys in need.items():
+        lst = ir.provenance.get(kind)
+        if not isinstance(lst, list) or len(lst) != count[kind]:
+            errs.append("provenance: %s has %s entries for %d elements" % (kind, len(lst or []), count[kind]))
+            continue
+        for n, ent in enumerate(lst):
+            ok = isinstance(ent, dict) and isinstance(ent.get("id"), str) and isinstance(ent.get("src"), dict) and \
+                all(k in ent["src"] for k in keys) and \
+                all(isinstance(v, (int, str)) and not isinstance(v, bool) for v in ent["src"].values())
+            if not ok:
+                errs.append("provenance: %s %d needs {id, src: {%s}} with ints or strings" % (kind, n, ", ".join(keys)))
+                break
+
+
+def check_budgets(ir, errs, info, course, sky):
+    import compile as C
+    try:
+        cname, sname = C.section_names(ir, course, sky)
+        _, _, lay, pages, _ = C.build(ir, cname, sname)
+    except (C.CompileError, I.IRError, Exception) as e:     # noqa: BLE001  (a layout that fails is an error)
+        errs.append("budget: the layout fails: %s" % e)
+        return None
+    rep = C.budget(lay, pages)
+    for lvl, text in C.budget_problems(rep):
+        (errs if lvl == "error" else info).append("budget: " + text)
+    return rep
+
+
+def validate_ir(ir, d, quiet=False, course=None, sky=None):
+    """[errors] of the IR @p ir (read from directory @p d); prints the summary unless @p quiet."""
+    errs, info = [], []
+    check_manifest(ir.manifest, errs)
+    check_textures(ir, errs)
+    lo, hi = check_patches(ir, errs, info)
+    check_materials(ir, errs)
+    check_sky(ir, errs)
+    check_markers(ir, errs, lo, hi)
+    check_provenance(ir, errs)
+    rep = check_budgets(ir, errs, info, course, sky) if not errs else None
+    if not quiet:
+        for u in ir.manifest.get("unsupported", []):
+            info.append("unsupported: %s: %s" % (u["source"], u["what"]))
+        if rep:
+            for s in rep["sections"]:
+                info.append("budget: %s (%s): page %d bytes, pool %s %d of %d blocks, largest %d" % (
+                    s["name"], s["kind"], s["page_bytes"], s["pool"], s["pool_blocks"], s["pool_blocks_max"],
+                    s["largest"]))
+            info.append("budget: texture ids %d of %d; heap %d bytes" % (rep["texture_ids"], rep["texture_ids_max"],
+                                                                         rep["heap_bytes"]))
+        for line in info:
+            print("validate: " + line)
+    return errs
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("ir", help="the IR directory")
+    ap.add_argument("--course", help="the course section's name (default by the event kind)")
+    ap.add_argument("--sky", help="the sky section's name (default ASKY)")
+    a = ap.parse_args()
+    try:
+        ir = I.read(a.ir, check_canonical=True)
+    except (I.IRError, OSError, KeyError, TypeError, ValueError) as e:
+        print("validate: error: %s" % e)
+        return 1
+    errs = validate_ir(ir, Path(a.ir), course=a.course, sky=a.sky)
+    for e in errs:
+        print("validate: error: %s" % e)
+    print("validate: %s: %s" % (a.ir, "clean" if not errs else "%d error(s)" % len(errs)))
+    return 1 if errs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

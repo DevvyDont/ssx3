@@ -1,0 +1,359 @@
+#!/usr/bin/env python3
+"""Track import T1: the Track IR, schema 1 (notes/tracks/IR.md): read, write, canonicalise, hash.
+
+    python3 -I tools/tracks/ir.py info DIR      the manifest and the element counts
+    python3 -I tools/tracks/ir.py hash DIR      the IR hash (the cache key: sha256 of the canonical manifest)
+    python3 -I tools/tracks/ir.py canon DIR     rewrite DIR in canonical form (JSON numbers -> float32 bits, sorted
+                                                keys, the chunk table recomputed)
+
+An IR directory is a manifest.json and the chunks it lists. Units: centimetres, seconds, radians, Z up; colours with
+the PS2 alpha scale (0x80 = 1.0). Floats are float32: little endian in binary chunks, 8 hex digits of the raw bits in
+JSON. Canonical JSON: sorted keys, separators (",", ":"), ASCII, one trailing newline. Binary chunks: a 32-byte header
+(TIR1, the kind, the record version, the record size, the count) and fixed little-endian records. Standard library
+only; nothing here reads a clock, a path outside the directory, or depends on dict order.
+"""
+import hashlib
+import json
+import math
+import re
+import struct
+import sys
+from pathlib import Path
+
+SCHEMA = "1.0.0"
+MAGIC = b"TIR1"
+CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
+
+# patches.bin: coef C[a][k] xyz (48 f32), corner uvs (8), the lightmap rectangle (4), texture, lightmap, shine (i32),
+# surface (u16), flags (u16), 0 (u32)
+PATCH = struct.Struct("<48f8f4f3iHHI")
+assert PATCH.size == 0x104
+# native/patches.bin: the record's +0x000 bytes, m_sSurfaceFlags, 0, sphere (4), box min / max (6), corners (12),
+# +0x1A6..+0x1AF, 0
+NATIVE_PATCH = struct.Struct("<8sHH4f6f12f10sH")
+assert NATIVE_PATCH.size == 0x70
+
+PF_COLLIDE, PF_CLAMP_U, PF_CLAMP_V, PF_SPARKLE, PF_RESET, PF_NO_COLLISION = 1, 2, 4, 8, 16, 32
+PATCH_FLAGS = PF_COLLIDE | PF_CLAMP_U | PF_CLAMP_V | PF_SPARKLE | PF_RESET | PF_NO_COLLISION
+
+SURFACES = ("snow_packed", "snow_loose", "snow_powder", "snow_deep_powder", "ice", "water", "slush", "rock", "gravel",
+            "wood", "metal", "glass", "sand", "impassable", "black_ice", "grass", "pavement", "concrete",
+            "rock_wipeout")
+FORMATS = ("indexed4", "indexed8", "rgba32")
+ROLES = ("image", "lightmap")
+BLENDS = ("opaque", "cutout", "translucent")
+EVENT_KINDS = ("race", "slopestyle", "bigair", "halfpipe")
+MODES = ("freeride", "race", "freestyle")
+START_KINDS = ("freeride", "lane", "spawn")
+SCRIPTS = ("none", "native", "behaviours")
+
+# file -> (kind, class); "native/..." files take the class of the kind they annotate
+CHUNKS = {
+    "patches.bin": ("patches", "sim"),
+    "textures.json": ("textures", "render"),
+    "textures.bin": ("blob", "render"),
+    "materials.json": ("materials", "render"),
+    "sky.json": ("sky", "render"),
+    "markers.json": ("markers", "sim"),
+    "provenance.json": ("provenance", "meta"),
+    "native/patches.bin": ("native_patch", "sim"),
+    "native/textures.json": ("native_texture", "render"),
+    "native/materials.json": ("native_material", "render"),
+    "native/sky.json": ("native_sky", "render"),
+    "native/sky.bin": ("blob", "render"),
+    "native/markers.json": ("native_marker", "sim"),
+}
+REQUIRED = ("patches.bin", "textures.json", "textures.bin", "materials.json", "sky.json", "markers.json",
+            "provenance.json")
+
+
+class IRError(Exception):
+    pass
+
+
+# ---- floats -----------------------------------------------------------------------------------------------------
+
+def f32(x):
+    """@p x rounded to float32 (once), as a Python float; finite only."""
+    v = struct.unpack("<f", struct.pack("<f", x))[0]
+    if not math.isfinite(v):
+        raise IRError("a float is not finite: %r" % (x,))
+    return v
+
+
+def fhex(x):
+    """A float32 as 8 hex digits of its raw bits (the canonical JSON form)."""
+    return "%08x" % struct.unpack("<I", struct.pack("<f", f32(x)))[0]
+
+
+def hexf(s):
+    """8 hex digits -> the float32's value; a JSON number is accepted and rounded to float32."""
+    if isinstance(s, str):
+        if not re.fullmatch(r"[0-9a-f]{8}", s):
+            raise IRError("not a float32 hex string: %r" % (s,))
+        v = struct.unpack("<f", struct.pack("<I", int(s, 16)))[0]
+        if not math.isfinite(v):
+            raise IRError("a float is not finite: %s" % s)
+        return v
+    if isinstance(s, (int, float)) and not isinstance(s, bool):
+        return f32(s)
+    raise IRError("not a float: %r" % (s,))
+
+
+def fvec(v):
+    return [fhex(x) for x in v]
+
+
+def vecf(v, n):
+    if not isinstance(v, list) or len(v) != n:
+        raise IRError("expected %d floats: %r" % (n, v))
+    return [hexf(x) for x in v]
+
+
+# ---- canonical encodings ------------------------------------------------------------------------------------------
+
+def canonical_json(obj):
+    if _has_float(obj):
+        raise IRError("a JSON float must be canonicalised to hex bits first")
+    return (json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True) + "\n").encode("ascii")
+
+
+def _has_float(o):
+    if isinstance(o, float):
+        return True
+    if isinstance(o, dict):
+        return any(_has_float(v) for v in o.values())
+    if isinstance(o, list):
+        return any(_has_float(v) for v in o)
+    return False
+
+
+def pack_chunk(kind, record_size, records):
+    """A binary chunk: the header, then @p records (bytes, a multiple of @p record_size)."""
+    if record_size <= 0 or len(records) % record_size:
+        raise IRError("%s: %d bytes is not a multiple of %d" % (kind, len(records), record_size))
+    return CHUNK_HDR.pack(MAGIC, kind.encode("ascii"), 1, 0, record_size, len(records) // record_size, 0) + records
+
+
+def unpack_chunk(data, kind, record_size):
+    if len(data) < CHUNK_HDR.size:
+        raise IRError("%s: a chunk shorter than its header" % kind)
+    magic, k, ver, zero, rs, count, z2 = CHUNK_HDR.unpack_from(data, 0)
+    if magic != MAGIC or k.rstrip(b"\0").decode("ascii", "replace") != kind or ver != 1 or zero or z2:
+        raise IRError("%s: bad chunk header" % kind)
+    if rs != record_size or len(data) != CHUNK_HDR.size + rs * count:
+        raise IRError("%s: record size %d / count %d do not match the file (%d bytes)" % (kind, rs, count, len(data)))
+    return data[CHUNK_HDR.size:]
+
+
+def sha256(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+# ---- the in-memory IR ---------------------------------------------------------------------------------------------
+
+class IR:
+    """One track. Lists are in element order (an element's index is its id):
+    patches: tuples in PATCH's field order (coef 48, uv 8, lm 4, texture, lightmap, shine, surface, flags, 0);
+    textures: dicts {role, format, width, height, levels: [bytes], palette: bytes | None, name?};
+    materials: dicts (IR.md 4); sky: dict (5); starts: dicts {kind, index, pos: [3 floats], dir: [3 floats]};
+    provenance: {kind: [source ids]}; native: {file: value} (IR.md 8), raw tuples / dicts / bytes."""
+
+    def __init__(self):
+        self.manifest = {}
+        self.patches = []
+        self.textures = []
+        self.materials = []
+        self.sky = {"textures": [], "materials": [], "geometry": "none"}
+        self.starts = []
+        self.provenance = {"patches": [], "textures": [], "materials": [], "starts": []}
+        self.native = {}
+
+
+def encode_files(ir):
+    """{file name: bytes} of every chunk, canonical."""
+    files = {}
+    files["patches.bin"] = pack_chunk("patches", PATCH.size, b"".join(PATCH.pack(*p) for p in ir.patches))
+    blob, texs = bytearray(), []
+    for t in ir.textures:
+        e = {"role": t["role"], "format": t["format"], "width": t["width"], "height": t["height"]}
+        if t.get("palette") is not None:
+            e["palette"] = {"offset": len(blob), "count": len(t["palette"]) // 4}
+            blob += t["palette"]
+        else:
+            e["palette"] = None
+        e["levels"] = []
+        for lv in t["levels"]:
+            e["levels"].append({"offset": len(blob), "size": len(lv)})
+            blob += lv
+        if t.get("name"):
+            e["name"] = t["name"]
+        texs.append(e)
+    files["textures.json"] = canonical_json({"textures": texs})
+    files["textures.bin"] = pack_chunk("blob", 1, bytes(blob))
+    files["materials.json"] = canonical_json({"materials": ir.materials})
+    files["sky.json"] = canonical_json(ir.sky)
+    files["markers.json"] = canonical_json({"starts": [
+        {"kind": s["kind"], "index": s["index"], "pos": fvec(s["pos"]), "dir": fvec(s["dir"])} for s in ir.starts]})
+    files["provenance.json"] = canonical_json(ir.provenance)
+    nat = ir.native
+    if "patches" in nat:
+        files["native/patches.bin"] = pack_chunk("native_patch", NATIVE_PATCH.size,
+                                                 b"".join(NATIVE_PATCH.pack(*p) for p in nat["patches"]))
+    if "textures" in nat:
+        files["native/textures.json"] = canonical_json({"textures": nat["textures"]})
+    if "materials" in nat:
+        files["native/materials.json"] = canonical_json({"materials": nat["materials"]})
+    if "sky" in nat:
+        files["native/sky.json"] = canonical_json({"blocks": nat["sky"]["blocks"]})
+        files["native/sky.bin"] = pack_chunk("blob", 1, nat["sky"]["blob"])
+    if "markers" in nat:
+        files["native/markers.json"] = canonical_json({"starts": nat["markers"]})
+    return files
+
+
+def write(ir, out):
+    """Writes @p ir into directory @p out (created; files the IR does not have are not touched); returns the IR hash."""
+    out = Path(out)
+    files = encode_files(ir)
+    m = dict(ir.manifest)
+    m["schema"] = SCHEMA
+    m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
+                   for n, b in sorted(files.items())]
+    m.setdefault("unsupported", [])
+    m["unsupported"] = sorted(m["unsupported"], key=lambda u: (u["source"], u["what"]))
+    man = canonical_json(m)
+    for n, b in files.items():
+        p = out / n
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b)
+    (out / "manifest.json").write_bytes(man)
+    return sha256(man)
+
+
+def _load_json(b, what):
+    try:
+        return json.loads(b.decode("ascii"))
+    except (UnicodeDecodeError, ValueError) as e:
+        raise IRError("%s: not ASCII JSON (%s)" % (what, e))
+
+
+def read(d, check_canonical=False):
+    """The IR in directory @p d. Checks the chunk table against the files (sha256, size, no unlisted file). With
+    @p check_canonical, every file must already be in canonical form."""
+    d = Path(d)
+    mb = (d / "manifest.json").read_bytes()
+    m = _load_json(mb, "manifest.json")
+    if not isinstance(m, dict) or not str(m.get("schema", "")).startswith("1."):
+        raise IRError("manifest.json: schema is not 1.x")
+    listed = {}
+    for c in m.get("chunks", []):
+        n = c.get("name")
+        if n not in CHUNKS:
+            raise IRError("manifest.json: unknown chunk %r" % (n,))
+        b = (d / n).read_bytes()
+        if sha256(b) != c.get("sha256") or len(b) != c.get("size"):
+            raise IRError("%s: sha256 or size differs from the manifest" % n)
+        if c.get("kind") != CHUNKS[n][0] or c.get("class") != CHUNKS[n][1]:
+            raise IRError("%s: kind / class differ from schema 1's" % n)
+        listed[n] = b
+    present = sorted(str(p.relative_to(d)).replace("\\", "/") for p in d.rglob("*") if p.is_file())
+    extra = [p for p in present if p != "manifest.json" and p not in listed]
+    if extra:
+        raise IRError("files the manifest does not list: %s" % ", ".join(extra))
+    for n in REQUIRED:
+        if n not in listed:
+            raise IRError("missing chunk %s" % n)
+    ir = IR()
+    ir.manifest = {k: v for k, v in m.items() if k not in ("chunks", "schema")}
+    ir.manifest_raw = m
+    pd = unpack_chunk(listed["patches.bin"], "patches", PATCH.size)
+    ir.patches = [PATCH.unpack_from(pd, i) for i in range(0, len(pd), PATCH.size)]
+    blob = unpack_chunk(listed["textures.bin"], "blob", 1)
+    for e in _load_json(listed["textures.json"], "textures.json")["textures"]:
+        t = {k: e[k] for k in ("role", "format", "width", "height")}
+        pal = e.get("palette")
+        t["palette"] = None if pal is None else _slice(blob, pal["offset"], pal["count"] * 4, "palette")
+        t["levels"] = [_slice(blob, lv["offset"], lv["size"], "level") for lv in e["levels"]]
+        if "name" in e:
+            t["name"] = e["name"]
+        ir.textures.append(t)
+    ir.materials = _load_json(listed["materials.json"], "materials.json")["materials"]
+    ir.sky = _load_json(listed["sky.json"], "sky.json")
+    for s in _load_json(listed["markers.json"], "markers.json")["starts"]:
+        ir.starts.append({"kind": s["kind"], "index": s["index"], "pos": vecf(s["pos"], 3), "dir": vecf(s["dir"], 3)})
+    ir.provenance = _load_json(listed["provenance.json"], "provenance.json")
+    if "native/patches.bin" in listed:
+        nd = unpack_chunk(listed["native/patches.bin"], "native_patch", NATIVE_PATCH.size)
+        ir.native["patches"] = [NATIVE_PATCH.unpack_from(nd, i) for i in range(0, len(nd), NATIVE_PATCH.size)]
+    if "native/textures.json" in listed:
+        ir.native["textures"] = _load_json(listed["native/textures.json"], "native/textures.json")["textures"]
+    if "native/materials.json" in listed:
+        ir.native["materials"] = _load_json(listed["native/materials.json"], "native/materials.json")["materials"]
+    if "native/sky.json" in listed:
+        ir.native["sky"] = {"blocks": _load_json(listed["native/sky.json"], "native/sky.json")["blocks"],
+                            "blob": unpack_chunk(listed.get("native/sky.bin", b""), "blob", 1)}
+    if "native/markers.json" in listed:
+        ir.native["markers"] = _load_json(listed["native/markers.json"], "native/markers.json")["starts"]
+    if check_canonical:
+        files = encode_files(ir)
+        for n, b in listed.items():
+            if files.get(n) != b:
+                raise IRError("%s is not in canonical form" % n)
+        m2 = dict(m)
+        if canonical_json(m2) != mb:
+            raise IRError("manifest.json is not in canonical form")
+    return ir
+
+
+def _slice(blob, off, size, what):
+    if off < 0 or size < 0 or off + size > len(blob):
+        raise IRError("textures.json: a %s outside textures.bin" % what)
+    return bytes(blob[off:off + size])
+
+
+def ir_hash(d):
+    return sha256((Path(d) / "manifest.json").read_bytes())
+
+
+def canon(d):
+    """Rewrites directory @p d canonically: JSON floats (numbers) become float32 bits; the chunk table is recomputed."""
+    d = Path(d)
+    m = _load_json((d / "manifest.json").read_bytes(), "manifest.json")
+    for c in m.get("chunks", []):        # an author's edits: refresh the table before reading
+        if c.get("name") in CHUNKS and (d / c["name"]).is_file():
+            b = (d / c["name"]).read_bytes()
+            c["sha256"], c["size"] = sha256(b), len(b)
+    (d / "manifest.json").write_bytes((json.dumps(m) + "\n").encode("ascii"))
+    ir = read(d)
+    return write(ir, d)
+
+
+def main(argv):
+    if len(argv) != 3 or argv[1] not in ("info", "hash", "canon"):
+        print(__doc__.split("\n\n")[1])
+        return 2
+    cmd, d = argv[1], argv[2]
+    try:
+        if cmd == "hash":
+            print(ir_hash(d))
+        elif cmd == "canon":
+            print(canon(d))
+        else:
+            ir = read(d)
+            m = ir.manifest
+            print("%s (%s, %s): schema %s, importer %s %s" % (m.get("slug"), m.get("engine"), m.get("title"),
+                  ir.manifest_raw.get("schema"), m.get("importer", {}).get("name"),
+                  m.get("importer", {}).get("version")))
+            print("patches %d, textures %d (%d light pages), materials %d, starts %d, sky %s, native %s" % (
+                len(ir.patches), len(ir.textures), sum(t["role"] == "lightmap" for t in ir.textures),
+                len(ir.materials), len(ir.starts), ir.sky.get("geometry"), ",".join(sorted(ir.native)) or "none"))
+            print("unsupported %d; IR hash %s" % (len(m.get("unsupported", [])), ir_hash(d)))
+    except (IRError, OSError, KeyError, TypeError) as e:
+        print("ir: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

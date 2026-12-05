@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+"""Track import T1: the native compiler. A Track IR (notes/tracks/IR.md) -> an SSX 3 world, <NAME>.BIG with
+data/worlds/<name>.sdb and .ssb in retail layout (notes/tracks/FORMAT.md, COMPILER.md).
+
+    python3 -I tools/tracks/compile.py IR_DIR --out MOUNT [--name ENGINE] [--course SECTION] [--sky SECTION]
+            [--report FILE.json] [--no-validate]
+
+It writes MOUNT/DATA/WORLDS/<NAME>.BIG (two members, as tools/tracks/repack.py's worlds) and prints the budget report,
+the sha256 of the outputs, the sim id and the full id. The world has two sections and the shared table:
+  - section 0, the course, named after a retail event section of the event's kind (T0.md 8.3: race ARA1, slopestyle
+    ASS1, big air ABA1, half pipe BHP1), so location 22's row binds its BE id (0, 5, 8, 11: below 22, so
+    cAI::swaploadInjectedPathFile accepts its path file); its global page holds the materials, the patches, the path
+    file (type 14: a synthetic AI and track path, the start points) and an empty world-script block (type 16,
+    the skies' 92 zero bytes);
+  - section 1, the sky (ASKY by default; the 16 KB pool), with the sky's materials and its native model / instance /
+    lights when the IR carries them;
+  - the shared textures (RID section 0xFF): images and light pages numbered from 0 in IR order (bound texture ids:
+    images 0..N-1, light pages N..N+M-1), stored in the global page of every section that uses them, so they stay
+    resident while the sections live (no tree page, nothing streams).
+Each section is one BSP node and one hull (its global page). RIDs are dense from 0 per section and type. Pages are
+cut into 0x8000-byte CBXS / CEND chunks of one literal-only RefPack stream each (repack.py's encoder). The same IR
+gives the same bytes on every machine: standard library, no clock, no host maths beyond + - * / sqrt.
+The output is game data when the IR came from a disc: it goes to a gitignored folder or scratch, never into git.
+"""
+import argparse
+import hashlib
+import math
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))    # -I leaves the script's folder out of sys.path
+import ir as I  # noqa: E402
+import repack as R  # noqa: E402
+import sdb as S  # noqa: E402
+import shape  # noqa: E402
+
+COMPILER_VERSION = 1    # bumped when the output for the same IR changes
+SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
+                        # track registry (T8); until then this number stands for the fork's engine + pc/tracks
+COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
+COURSE_BE = {"ARA1": 0, "BRA2": 1, "CRA3": 2, "DRA4": 3, "ERA5": 4, "ASS1": 5, "DSS2": 6, "ESS3": 7, "ABA1": 8,
+             "CBA2": 9, "EBA3": 10, "BHP1": 11, "CHP2": 12, "EHP3": 13}
+KIND_BE = {"race": range(0, 5), "slopestyle": range(5, 8), "bigair": range(8, 11), "halfpipe": range(11, 14)}
+SKIES = ("ASKY", "BSKY", "CSKY", "DSKY", "ESKY")
+T_MAT, T_PATCH, T_MODEL, T_INST, T_LIGHT, T_IMAGE, T_LPAGE, T_PATH, T_WSCRIPT = 0, 1, 2, 3, 6, 9, 10, 14, 16
+PAGE_ORDER = (9, 10, 0, 6, 7, 2, 3, 4, 5, 1, 8, 12, 11, 13, 15, 17, 20, 14, 16, 18, 21, 22)   # retail's page order
+RENDER_TYPES = (4, 5, 6, 7, 9, 10, 13, 20)      # left out of the sim id (PLAN 6): particles, lights, textures, audio
+COOKIE = b"\x00\x38\x00\x01"                     # tStreamDataHeader::m_cCookie as on the disc
+BIG_TRAILER = b"L231\0\0\0\0"                   # the directory trailer of the disc's bigs
+WSCRIPT_EMPTY = bytes(92)                       # the skies' type-16 block: dropped by its cookie (no world scripts)
+PATH_HEADER = b"iiii"                           # the path file's header word, as ARA1's
+POOL_BLOCK = {"course": 0x20000, "sky": 0x4000}     # cWorldMemoryMan block sizes (FORMAT.md 8)
+POOL_COUNT = {"course": 96, "sky": 8}               # the host's pools (pc/tracks/pools.cpp, D14)
+POOL_WARN = 64
+BIND_IDS = 1500                                     # bound texture ids 0..1499 (FORMAT.md 5, 8)
+HEAP = 48 << 20
+ALIGN = 16                                          # [I] the stream allocation's alignment
+
+
+class CompileError(Exception):
+    pass
+
+
+# ---- the patch record ---------------------------------------------------------------------------------------------
+
+def eval_patch(c, s, t):
+    """P(s, t) in float64 from the IR coefficients (IR.md 2)."""
+    out = [0.0, 0.0, 0.0]
+    ts = (t * t * t, t * t, t, 1.0)
+    ss = (s * s * s, s * s, s, 1.0)
+    for a in range(4):
+        for k in range(4):
+            w = ts[a] * ss[k]
+            base = (a * 4 + k) * 3
+            out[0] += c[base] * w
+            out[1] += c[base + 1] * w
+            out[2] += c[base + 2] * w
+    return out
+
+
+BEZIER = ((0.0, 0.0, 0.0, 1.0), (0.0, 0.0, 1.0 / 3.0, 1.0), (0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0), (1.0, 1.0, 1.0, 1.0))
+
+
+def control_points(c):
+    """The 16 Bezier control points of a patch (float64): a cubic c3 u^3 + c2 u^2 + c1 u + c0 has the control values
+    c0, c0 + c1/3, c0 + 2 c1/3 + c2/3, c0 + c1 + c2 + c3 (BEZIER's rows over (c3, c2, c1, c0)), on t and on s."""
+    out = []
+    for i in range(4):
+        for j in range(4):
+            p = [0.0, 0.0, 0.0]
+            for a in range(4):
+                wa = BEZIER[i][a]
+                if not wa:
+                    continue
+                for k in range(4):
+                    w = wa * BEZIER[j][k]
+                    if w:
+                        base = (a * 4 + k) * 3
+                        p[0] += c[base] * w
+                        p[1] += c[base + 1] * w
+                        p[2] += c[base + 2] * w
+            out.append(p)
+    return out
+
+
+def derived_bounds(c):
+    """(sphere (cx, cy, cz, r), box (min3 + max3), corners (12)) of a patch, as EA's tool made them (checked on ARA1,
+    COMPILER.md): the box of the Bezier control points (it holds the surface: the convex hull property), the sphere
+    about the box's centre through the farthest control point; the corners P(0,0), P(0,1), P(1,0), P(1,1). float64,
+    rounded to float32 once."""
+    pts = control_points(c)
+    lo = [min(p[k] for p in pts) for k in range(3)]
+    hi = [max(p[k] for p in pts) for k in range(3)]
+    f = I.f32
+    box = [f(x) for x in lo + hi]
+    ctr = [(box[k] + box[3 + k]) * 0.5 for k in range(3)]
+    r = math.sqrt(max(sum((p[k] - ctr[k]) ** 2 for k in range(3)) for p in pts))
+    corners = []
+    for s, t in ((0, 0), (0, 1), (1, 0), (1, 1)):
+        corners += eval_patch(c, float(s), float(t))
+    return [f(x) for x in ctr] + [f(r)], box, [f(x) for x in corners]
+
+
+def patch_iflags(p):
+    """m_iFlags from the neutral flags: layers base (1) and lightmap (5), shine (6) with its 0x600000 passes."""
+    shine = p[62] >= 0
+    pf = p[64]
+    v = 0x29 | (0x180 | 0x600000 if shine else 0)
+    v |= (0x80000 if pf & I.PF_CLAMP_U else 0) | (0x100000 if pf & I.PF_CLAMP_V else 0)
+    v |= 0x800000 if pf & I.PF_SPARKLE else 0
+    return v
+
+
+def encode_patch(p, nat, rid, section, hull, img_id, lpg_id, stats):
+    coef, uv, lm = p[0:48], p[48:56], p[56:60]
+    tex, lmap, shine, surf, pf = p[60], p[61], p[62], p[63], p[64]
+    sph, box, corners = derived_bounds(coef)
+    if nat is not None:
+        head, sflags, _, *rest = nat
+        nsph, nbox, ncorn, tail = list(rest[0:4]), list(rest[4:10]), list(rest[10:22]), rest[22]
+        stats["sphere"] += _bits(nsph) == _bits(sph)
+        stats["box"] += _bits(nbox) == _bits(box)
+        stats["corners"] += _bits(ncorn) == _bits(corners)
+        stats["near"] += max(abs(x - y) for x, y in zip(nsph + nbox + ncorn, sph + box + corners)) < 1.0
+        sph, box, corners = nsph, nbox, ncorn
+        sflags = (sflags & ~1) | (1 if pf & I.PF_COLLIDE else 0)
+    else:
+        head, tail = bytes(8), b"\xff" * 6 + bytes(4)
+        sflags = 0x9 if pf & I.PF_COLLIDE else 0x8
+    out = bytearray(0x1B0)
+    out[0:8] = head
+    struct.pack_into("<hHi", out, 8, surf, sflags, patch_iflags(p))
+    struct.pack_into("<4f", out, 0x10, *lm)
+    struct.pack_into("<8f", out, 0x20, *uv)
+    struct.pack_into("<64f", out, 0x40, *[x for i in range(16) for x in coef[3 * i:3 * i + 3] + (1.0,)])
+    struct.pack_into("<4f", out, 0x140, *sph)
+    struct.pack_into("<IBBh", out, 0x150, rid, 0, section, hull)
+    struct.pack_into("<6f", out, 0x158, *box)
+    struct.pack_into("<12f", out, 0x170, *corners)
+    struct.pack_into("<3h", out, 0x1A0, img_id[tex], lpg_id[lmap] if lmap >= 0 else -1,
+                     img_id[shine] if shine >= 0 else -1)
+    out[0x1A6:0x1B0] = tail
+    return bytes(out)
+
+
+def _bits(v):
+    return struct.pack("<%df" % len(v), *v)
+
+
+def material_flags(m):
+    blend = {"opaque": 0, "cutout": 0x20000, "translucent": 0x40000}[m["blend"]]
+    return 0x10001 | blend | (0x80000 if m["clamp_u"] else 0) | (0x100000 if m["clamp_v"] else 0) | \
+        (0x200030 if m["reflect"] else 0)
+
+
+def encode_material(m, nat, img_id):
+    tex0 = img_id[m["texture"]] if m["texture"] >= 0 else -1
+    tex1 = img_id[m["texture2"]] if m["texture2"] >= 0 else -1
+    if nat:
+        return struct.pack("<hhIII", tex0, tex1, nat["word4"], nat["word8"], nat["flags"]) + bytes.fromhex(nat["tail"])
+    return struct.pack("<hhIIIi", tex0, tex1, 0xFFFF, 0, material_flags(m), -1)
+
+
+PATH_LEN = 10000.0      # cm: the synthetic paths' length
+
+
+def one_path(extras, pos, d):
+    """A serialized cPath (cPath_initPath, asm; the layout read on ARA1's file, COMPILER.md): a count of tagged extras
+    (code, size, data), the node and event counts, three vectors (as ARA1's: the start, the end, the start again),
+    the nodes (a direction and a distance along the path, 16 bytes each), no events."""
+    out = struct.pack("<i", len(extras)) + b"".join(struct.pack("<ii", c, len(x)) + x for c, x in extras)
+    end = [pos[k] + d[k] * PATH_LEN for k in range(3)]
+    out += struct.pack("<ii", 2, 0) + struct.pack("<9f", *pos, *end, *pos)
+    return out + struct.pack("<4f", *d, 10.0) + struct.pack("<4f", *d, PATH_LEN)
+
+
+def encode_paths(starts, nat):
+    """A path file (type 14, cPathSys::resolvePaths): the header word; one AI path and one track path, 100 m straight
+    from the free-ride start along its direction (the engine faults while loading with no AI path or no track path:
+    T1A's bisection, COMPILER.md; T3 replaces them with the track's own paths); no checkpoints; the start points
+    (FORMAT.md 7): lane -> type 1 (the file's UID 0), arg = the lane; freeride -> type 2 (UID 1), arg 1; spawn ->
+    type 2, arg = its index; every start on path 0."""
+    fr = [s for s in starts if s["kind"] == "freeride"]
+    if len(fr) != 1:
+        raise CompileError("the path file needs exactly one freeride start")
+    pos, d = list(fr[0]["pos"]), list(fr[0]["dir"])
+    n = math.sqrt(sum(x * x for x in d))
+    if not n:
+        raise CompileError("the freeride start has no direction")
+    d = [I.f32(x / n) for x in d]
+    recs = []
+    for i, s in enumerate(starts):
+        if s["kind"] == "lane":
+            uid, arg = 0, s["index"]
+        elif s["kind"] == "freeride":
+            uid, arg = 1, 1
+        else:
+            if s["index"] == 1:
+                raise CompileError("start %d: a spawn may not take index 1 (free ride's start point on SSX 3)" % i)
+            uid, arg = 1, s["index"]
+        recs.append(struct.pack("<ii6fii", arg, uid, *s["pos"], *s["dir"], 0, 0))
+    ai = one_path([(100, struct.pack("<i", 0)), (101, struct.pack("<i", 1))], pos, d)
+    track = one_path([(0, struct.pack("<f", PATH_LEN))], pos, d)
+    return PATH_HEADER + struct.pack("<i", 1) + ai + struct.pack("<i", 1) + track + struct.pack("<i", 0) + \
+        struct.pack("<i", len(recs)) + b"".join(recs)
+
+
+# ---- layout -------------------------------------------------------------------------------------------------------
+
+def plan(ir, course_name, sky_name):
+    """The compiled world as data: {sections: [(name, kind, [blocks])], shared: {(type, id): data}, ...} where a
+    block is (type, rid index, data). No bytes of the sdb / ssb yet."""
+    images = [i for i, t in enumerate(ir.textures) if t["role"] == "image"]
+    lpages = [i for i, t in enumerate(ir.textures) if t["role"] == "lightmap"]
+    img_id = {ti: k for k, ti in enumerate(images)}
+    lpg_id = {ti: k for k, ti in enumerate(lpages)}
+    nt = ir.native.get("textures")
+    shared = {}
+    for k, ti in enumerate(images):
+        shared[(T_IMAGE, k)] = shape.encode(ir.textures[ti], nt[ti] if nt else None)
+    for k, ti in enumerate(lpages):
+        shared[(T_LPAGE, k)] = shape.encode(ir.textures[ti], nt[ti] if nt else None)
+    stats = {"sphere": 0, "box": 0, "corners": 0, "near": 0}
+    np_ = ir.native.get("patches")
+    sky_mats = list(ir.sky.get("materials", []))
+    course_mats = [i for i in range(len(ir.materials)) if i not in set(sky_mats)]
+    nm = ir.native.get("materials")
+    course, sky = [], []
+    for k, mi in enumerate(course_mats):
+        course.append((T_MAT, k, encode_material(ir.materials[mi], nm[mi] if nm else None, img_id)))
+    for k, p in enumerate(ir.patches):
+        course.append((T_PATCH, k, encode_patch(p, np_[k] if np_ else None, k << 8 | 0, 0, 0, img_id, lpg_id,
+                                                stats)))
+    course.append((T_PATH, 0, encode_paths(ir.starts, ir.native.get("markers"))))
+    course.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
+    for k, mi in enumerate(sky_mats):
+        sky.append((T_MAT, k, encode_material(ir.materials[mi], nm[mi] if nm else None, img_id)))
+    ns = ir.native.get("sky")
+    if ir.sky.get("geometry") == "native" and ns:
+        for b in ns["blocks"]:
+            d = bytearray(ns["blob"][b["offset"]:b["offset"] + b["size"]])
+            if b["type"] == T_MODEL:
+                struct.pack_into("<I", d, 0, b["index"] << 8 | 1)
+                at = struct.unpack_from("<I", d, 0x0C)[0]
+                for j in range(struct.unpack_from("<i", d, at)[0]):
+                    r = struct.unpack_from("<I", d, at + 4 + 4 * j)[0]
+                    struct.pack_into("<I", d, at + 4 + 4 * j, r | 1)
+            elif b["type"] == T_INST:
+                rid, lock, _, _, model = struct.unpack_from("<IBBhI", d, 0x78)
+                struct.pack_into("<IBBhI", d, 0x78, rid | 1, lock, 1, 1, model | 1)
+            sky.append((b["type"], b["index"], bytes(d)))
+    sky.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
+    # which shared textures each page carries: the ones its section draws (unreferenced ones go with the course)
+    sky_tex = set()
+    for mi in sky_mats:
+        for key in ("texture", "texture2"):
+            if ir.materials[mi][key] >= 0:
+                sky_tex.add(ir.materials[mi][key])
+    sky_tex |= set(ir.sky.get("textures", []))
+    course_tex = set(range(len(ir.textures))) - sky_tex
+    for mi in course_mats:
+        for key in ("texture", "texture2"):
+            if ir.materials[mi][key] >= 0:
+                course_tex.add(ir.materials[mi][key])
+    for p in ir.patches:
+        course_tex |= {x for x in (p[60], p[61], p[62]) if x >= 0}
+
+    def shared_of(tset):
+        out = []
+        for ti in sorted(tset):
+            key = (T_IMAGE, img_id[ti]) if ti in img_id else (T_LPAGE, lpg_id[ti])
+            out.append((key[0], key[1], shared[key]))
+        return out
+    return {"sections": [(course_name, "course", course + shared_of(course_tex)),
+                         (sky_name, "sky", sky + shared_of(sky_tex))],
+            "shared": shared, "images": len(images), "lpages": len(lpages), "stats": stats}
+
+
+def page_bytes(section_index, blocks):
+    """A section's decompressed global page: its blocks in retail's type order, RID order within a type."""
+    rank = {t: i for i, t in enumerate(PAGE_ORDER)}
+    out = []
+    for t, idx, data in sorted(blocks, key=lambda b: (rank.get(b[0], 99), b[1])):
+        sec = S.SHARED if t in (T_IMAGE, T_LPAGE) else section_index
+        out.append(S.BLOCK.pack(t | len(data) << 8, idx << 8 | sec) + data)
+    return b"".join(out)
+
+
+def pools(blocks, kind):
+    """cSectionBlockAllocator's blocks for a section's own resources (worldcache.cpp: the MRU block, then the others,
+    first fit with offset + pad + size < the block's size; else a new block). (blocks used, largest resource)."""
+    size = POOL_BLOCK[kind]
+    used, mru, largest = [], None, 0
+    for t, idx, data in blocks:
+        if t in (T_IMAGE, T_LPAGE, T_PATH):         # the shared table and the path files go to the game heap
+            continue
+        n = len(data)
+        largest = max(largest, n)
+        if n == 0:
+            continue
+        order = ([mru] if mru is not None else []) + [b for b in range(len(used)) if b != mru]
+        for b in order:
+            pad = -used[b] % ALIGN
+            if used[b] + pad + n < size:
+                used[b] += pad + n
+                mru = b
+                break
+        else:
+            used.append(n)
+            mru = len(used) - 1
+    return len(used), largest
+
+
+def build(ir, course_name, sky_name):
+    lay = plan(ir, course_name, sky_name)
+    sections = lay["sections"]
+    pages, hulls, ssb = [], [], bytearray()
+    for i, (name, kind, blocks) in enumerate(sections):
+        page = page_bytes(i, blocks)
+        data = R.encode_page(page)
+        hulls.append(S.hull_from_blocks(i, len(ssb), S.parse_blocks(page)))
+        ssb += data
+        pages.append((page, len(data) // S.CHUNK))
+    # the sdb
+    tables = []
+    for i, (name, kind, blocks) in enumerate(sections):
+        t = [0] * S.NUM_TYPES
+        for typ, idx, _ in blocks:
+            if typ not in (T_IMAGE, T_LPAGE):
+                t[typ] = max(t[typ], idx + 1)
+        tables.append(t)
+    shared_t = [0] * S.NUM_TYPES
+    shared_t[T_IMAGE], shared_t[T_LPAGE] = lay["images"], lay["lpages"]
+    checksum = world_checksum(sections)
+    out = bytearray(S.HDR.pack(COOKIE, checksum, len(sections), len(sections), len(hulls), 0, *shared_t))
+    for i, (name, kind, blocks) in enumerate(sections):
+        out += S.SEC.pack(name.encode("ascii").ljust(16, b"\0"), 1, 1, i, i, *tables[i])
+    out += bytes(-len(out) % 16)
+    for i, (name, kind, blocks) in enumerate(sections):
+        lo, hi = course_box(ir) if kind == "course" else ([0.0] * 3, [0.0] * 3)
+        out += S.NODE.pack(*[struct.unpack("<I", struct.pack("<f", x))[0] for x in lo + [1.0] + hi + [1.0]],
+                           *([0] * 12), -1, -1, -1, 0)
+    for h in hulls:
+        out += S.HULL.pack(h["blocks"], h["index"], h["offset"], h["total"], *h["counts"])
+    return bytes(out), bytes(ssb), lay, pages, checksum
+
+
+def course_box(ir):
+    lo, hi = [math.inf] * 3, [-math.inf] * 3
+    np_ = ir.native.get("patches")
+    for k, p in enumerate(ir.patches):
+        box = list(np_[k][7:13]) if np_ else derived_bounds(p[0:48])[1]
+        for j in range(3):
+            lo[j] = min(lo[j], box[j])
+            hi[j] = max(hi[j], box[3 + j])
+    return lo, hi
+
+
+def world_checksum(sections):
+    """The header's m_uiCheckSum (the key type-16 blocks must carry): the first word of the sha256 of the sections'
+    non-script blocks. Deterministic, specific to the world."""
+    h = hashlib.sha256(b"SSX3TRACKKEY\0")
+    for i, (name, kind, blocks) in enumerate(sections):
+        for t, idx, data in blocks:
+            if t != T_WSCRIPT:
+                h.update(struct.pack("<BIII", i, t, idx, len(data)) + data)
+    return struct.unpack("<I", h.digest()[:4])[0]
+
+
+def ids(sections, unsupported):
+    """(sim id, full id) of the compiled world (PLAN 6): sha256 over the decompressed blocks, keyed by section name,
+    type and RID, in that order; the sidecar's sim sections (none in schema 1); the manifest's unsupported list; the
+    runtime sim-ABI version. The full id adds the render blocks (textures, lights, audio)."""
+    def one(render):
+        h = hashlib.sha256(b"SSX3TRACKID\0" + struct.pack("<II", SIM_ABI, 1 if render else 0))
+        rows = []
+        for i, (name, kind, blocks) in enumerate(sections):
+            for t, idx, data in blocks:
+                if t in RENDER_TYPES and not render:
+                    continue
+                sec = name if t not in (T_IMAGE, T_LPAGE) else "\xff"
+                rows.append((sec, t, idx, data))
+        seen = set()
+        for sec, t, idx, data in sorted(rows, key=lambda r: (r[0], r[1], r[2])):
+            if (sec, t, idx) in seen:       # a shared texture stored in two pages counts once
+                continue
+            seen.add((sec, t, idx))
+            h.update(sec.encode("latin-1").ljust(16, b"\0") + struct.pack("<III", t, idx, len(data)) + data)
+        h.update(struct.pack("<I", 0))      # the sidecar's sim sections: none in schema 1
+        h.update(I.canonical_json(unsupported))
+        return h.hexdigest()
+    return one(False), one(True)
+
+
+def budget(lay, pages):
+    """The budget report (PLAN 3.5, T0.md 8.6): per section the page and the pool blocks, the textures, the heap."""
+    rep = {"sections": [], "texture_ids": lay["images"] + lay["lpages"], "texture_ids_max": BIND_IDS}
+    heap = sum(len(d) for d in lay["shared"].values())
+    for (name, kind, blocks), (page, chunks) in zip(lay["sections"], pages):
+        nblk, largest = pools(blocks, kind)
+        heap += sum(len(d) for t, _, d in blocks if t == T_PATH)
+        rep["sections"].append({"name": name, "kind": kind, "page_bytes": len(page), "chunks": chunks,
+                                "blocks": len(blocks), "pool": "%d KB" % (POOL_BLOCK[kind] >> 10),
+                                "pool_blocks": nblk, "pool_blocks_max": POOL_COUNT[kind], "largest": largest,
+                                "largest_max": POOL_BLOCK[kind]})
+    rep["heap_bytes"] = heap
+    rep["heap_max"] = HEAP
+    return rep
+
+
+def budget_problems(rep):
+    """[(level, text)]: level "error" breaks a host limit, "warn" is near one."""
+    out = []
+    for s in rep["sections"]:
+        if s["largest"] >= s["largest_max"]:
+            out.append(("error", "%s: a resource of %d bytes does not fit a %s pool block" % (
+                s["name"], s["largest"], s["pool"])))
+        if s["pool_blocks"] > s["pool_blocks_max"]:
+            out.append(("error", "%s: %d pool blocks of %s, the host has %d" % (
+                s["name"], s["pool_blocks"], s["pool"], s["pool_blocks_max"])))
+        elif s["kind"] == "course" and s["pool_blocks"] > POOL_WARN:
+            out.append(("warn", "%s: %d pool blocks (above %d of the host's 96)" % (
+                s["name"], s["pool_blocks"], POOL_WARN)))
+        if s["blocks"] > 0xFFFF:
+            out.append(("error", "%s: %d blocks in one page (max 65535)" % (s["name"], s["blocks"])))
+    if rep["texture_ids"] > rep["texture_ids_max"]:
+        out.append(("error", "%d bound texture ids (images + light pages), the engine binds %d (D14: raise on the "
+                    "host)" % (rep["texture_ids"], rep["texture_ids_max"])))
+    if rep["heap_bytes"] > rep["heap_max"] // 2:
+        out.append(("warn", "shared textures and path file: %d bytes of the 48 MB heap" % rep["heap_bytes"]))
+    return out
+
+
+def section_names(ir, course, sky):
+    kind = ir.manifest.get("event", {}).get("kind")
+    course = (course or COURSE_OF.get(kind, "")).upper()
+    sky = (sky or SKIES[0]).upper()
+    if course not in COURSE_BE or COURSE_BE[course] not in KIND_BE.get(kind, ()):
+        raise CompileError("the course section %r is not a retail %s section (T0.md 8.3)" % (course, kind))
+    if sky not in SKIES:
+        raise CompileError("the sky section %r is not ASKY .. ESKY" % sky)
+    return course, sky
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("ir", help="the IR directory")
+    ap.add_argument("--out", required=True, help="the mount folder (gitignored or scratch)")
+    ap.add_argument("--name", help="the engine name (default: the manifest's)")
+    ap.add_argument("--course", help="the course section's name (default by the event kind: ARA1 / ASS1 / ABA1 / BHP1)")
+    ap.add_argument("--sky", help="the sky section's name (default ASKY)")
+    ap.add_argument("--report", help="write the budget report and ids here (JSON)")
+    ap.add_argument("--no-validate", action="store_true", help="skip the validator (tests only)")
+    a = ap.parse_args()
+    try:
+        ir = I.read(a.ir, check_canonical=True)
+        if not a.no_validate:
+            import validate
+            errs = validate.validate_ir(ir, Path(a.ir), quiet=True)
+            if errs:
+                for e in errs[:20]:
+                    print("compile: invalid: %s" % e, file=sys.stderr)
+                return 1
+        name = a.name or ir.manifest["engine"]
+        course, sky = section_names(ir, a.course, a.sky)
+        sdb, ssb, lay, pages, checksum = build(ir, course, sky)
+    except (I.IRError, CompileError, shape.ShapeError, OSError) as e:
+        print("compile: %s" % e, file=sys.stderr)
+        return 1
+    rep = budget(lay, pages)
+    probs = budget_problems(rep)
+    low = name.lower()
+    big = R.write_big(BIG_TRAILER, [("data/worlds/%s.sdb" % low, sdb), ("data/worlds/%s.ssb" % low, ssb)])
+    sim, full = ids(lay["sections"], ir.manifest.get("unsupported", []))
+    sha = lambda b: hashlib.sha256(b).hexdigest()
+    rep.update({"compiler": COMPILER_VERSION, "sim_abi": SIM_ABI, "ir_hash": I.ir_hash(a.ir), "sim_id": sim,
+                "full_id": full, "big_sha256": sha(big), "sdb_sha256": sha(sdb), "ssb_sha256": sha(ssb),
+                "checksum": "%08x" % checksum, "engine": name, "row": "%d/%d/-1" % (COURSE_BE[course],
+                                                                                 44 + SKIES.index(sky)),
+                "derived_match": lay["stats"], "patches": len(ir.patches)})
+    for s in rep["sections"]:
+        print("compile: %-5s %-5s page %9d bytes, %4d chunks, %5d blocks; pool %s: %d of %d blocks, largest %d" % (
+            s["name"], s["kind"], s["page_bytes"], s["chunks"], s["blocks"], s["pool"], s["pool_blocks"],
+            s["pool_blocks_max"], s["largest"]))
+    print("compile: texture ids %d of %d (images %d, light pages %d); heap %d bytes" % (
+        rep["texture_ids"], BIND_IDS, lay["images"], lay["lpages"], rep["heap_bytes"]))
+    if ir.native.get("patches"):
+        st = lay["stats"]
+        print("compile: native hints used; derived = retail on %d / %d / %d of %d patches (sphere / box / corners), "
+              "all within 1 cm on %d" % (st["sphere"], st["box"], st["corners"], len(ir.patches), st["near"]))
+    for lvl, text in probs:
+        print("compile: %s: %s" % (lvl, text), file=sys.stderr if lvl == "error" else sys.stdout)
+    if any(lvl == "error" for lvl, _ in probs):
+        return 1
+    dst = Path(a.out) / "DATA" / "WORLDS" / ("%s.BIG" % name.upper())
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(big)
+    print("compile: %s: %d bytes, sha256 %s (sdb %s, ssb %s); location 22 row %s" % (
+        dst, len(big), sha(big)[:16], sha(sdb)[:16], sha(ssb)[:16], rep["row"]))
+    print("compile: sim id %s" % sim)
+    print("compile: full id %s" % full)
+    if a.report:
+        Path(a.report).write_bytes(I.canonical_json(rep))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

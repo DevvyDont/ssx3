@@ -1,0 +1,390 @@
+#!/usr/bin/env python3
+"""Track import T1: SSX Tricky -> the Track IR, terrain kinds (notes/tracks/TRICKY.md, IR.md section 10).
+
+    python3 -I tools/tracks/importers/tricky/importer.py (--iso ISO | --disc DIR) [--world GARI] COMMAND
+        info              the world's members, the PBD tables (offsets, counts, spans), the AIP lanes
+        survey            every world's PBD: the round trips and the surface values in use
+        check             every round trip and claim TRICKY.md makes, on the disc; exits 1 on a failure
+        import -o DIR     write the IR (patches, textures, light pages, the sky's textures, the starts)
+
+The disc is the user's own SSX Tricky (NTSC-U, SLUS_203.26, VER 1.00), read only; members are checked against the
+hashes this importer knows (`--any-revision` lets an unknown one through, named in the manifest). The output is
+game-derived data: write it to the user's cache or a gitignored scratch folder, never to git. Standard library only;
+two runs give byte-identical output.
+"""
+import argparse
+import hashlib
+import struct
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))                 # -I leaves the script's folder out of sys.path
+sys.path.insert(1, str(HERE.parents[1]))      # tools/tracks: ir.py
+import aip  # noqa: E402
+import cofb  # noqa: E402
+import disc as discmod  # noqa: E402
+import pbd  # noqa: E402
+import refpack  # noqa: E402
+import ssh  # noqa: E402
+import surfaces  # noqa: E402
+
+IMPORTER_VERSION = 1
+SERIAL, VER = "SLUS_203.26", "1.00"
+# sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
+KNOWN = {
+    "DATA/MODELS/GARI.BIG": "676276e83e145192e72d432d656ef219dc0a8f3539ff8e5345607fbeedb8f990",
+}
+WORLDS = {
+    "GARI": {"code": "gari", "slug": "tricky-garibaldi", "engine": "TRK_GARI", "title": "Garibaldi",
+             "kind": "race", "peak": 0},
+}
+LM_PAGE = 128           # light page size in texels (TRICKY.md 3.4)
+LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch's edges (TRICKY.md 3.4)
+
+
+class ImportError_(Exception):
+    pass
+
+
+def f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+class World:
+    """The decoded members of one world's COFB archive."""
+
+    def __init__(self, disc, name, any_revision=False):
+        if name not in WORLDS:
+            raise ImportError_("world %s: not supported yet (T1: %s)" % (name, ", ".join(WORLDS)))
+        self.name, self.info = name, WORLDS[name]
+        serial, ver = disc.system_cnf()
+        if (serial, ver) != (SERIAL, VER):
+            raise ImportError_("disc %s VER %s: this importer knows %s VER %s" % (serial, ver, SERIAL, VER))
+        self.serial, self.ver = serial, ver
+        self.path = "DATA/MODELS/%s.BIG" % name
+        self.big = disc.read(self.path)
+        digest = hashlib.sha256(self.big).hexdigest()
+        self.revision_known = KNOWN.get(self.path) == digest
+        if not self.revision_known and not any_revision:
+            raise ImportError_("%s: sha256 %s is an unsupported revision" % (self.path, digest))
+        self.members = [(n.split("/")[-1], refpack.unpack(raw)) for n, raw in cofb.members(self.big).items()]
+        self.files = dict(self.members)
+        self.origin_members = [{"path": self.path, "sha256": digest}]
+
+    def member(self, suffix):
+        name = self.info["code"] + suffix
+        if name not in self.files:
+            raise ImportError_("%s: no member %s" % (self.path, name))
+        return self.files[name]
+
+
+# ---- the IR -------------------------------------------------------------------------------------------------------
+
+def _texture_entry(shape, role):
+    img = ssh.image(shape)
+    if img["type"] == 2:
+        pal = ssh.palette(shape)
+        return {"role": role, "format": "indexed8", "width": img["w"], "height": img["h"], "levels": [img["data"]],
+                "palette": b"".join(bytes(c) for c in pal)}
+    if img["type"] == 5:
+        return {"role": role, "format": "rgba32", "width": img["w"], "height": img["h"], "levels": [img["data"]],
+                "palette": None}
+    raise ImportError_("shape %s: type %d has no IR format" % (shape["name"], img["type"]))
+
+
+def build(world):
+    import ir as irmod
+    code, up = world.info["code"], world.name
+    out = irmod.IR()
+    unsupported = []
+
+    # textures: the world's images, then its light pages, then the sky's images (index order = IR element order)
+    tex_base = {}
+    for member, role, src in (("%s.ssh" % code, "image", "SSH"), ("%s_L.ssh" % code, "lightmap", "L.SSH"),
+                              ("%s_sky.ssh" % code, "image", "SKY.SSH")):
+        shapes = ssh.read(world.member(member[len(code):]))["shapes"]
+        tex_base[member] = len(out.textures)
+        for i, shape in enumerate(shapes):
+            e = _texture_entry(shape, role)
+            if role == "lightmap" and (e["format"] != "rgba32" or e["width"] != LM_PAGE or e["height"] != LM_PAGE):
+                raise ImportError_("tricky:%s_%s:shape:%d: a light page is not %d x %d rgba32"
+                                   % (up, src, i, LM_PAGE, LM_PAGE))
+            e["name"] = "%s:%s" % (member, shape["name"])
+            out.textures.append(e)
+            out.provenance["textures"].append({"id": "tricky:%s_%s:shape:%d" % (up, src, i) if src != "SSH"
+                                               else "tricky:%s.SSH:shape:%d" % (up, i),
+                                               "src": {"id": shape["name"], "format": ssh.image(shape)["type"]}})
+    n_img = len(ssh.read(world.member(".ssh"))["shapes"])
+    n_lm = len(ssh.read(world.member("_L.ssh"))["shapes"])
+
+    # patches
+    data = world.member(".pbd")
+    h = pbd.header(data)
+    for name in ("PF_COLLIDE", "PF_RESET", "PF_NO_COLLISION"):
+        if not hasattr(irmod, name):
+            raise ImportError_("tools/tracks/ir.py has no %s: the IR schema predates the reset flags" % name)
+    inset = LM_INSET / LM_PAGE
+    for i, p in enumerate(pbd.patches(data, h)):
+        sid = "tricky:%s.PBD:patch:%d" % (up, i)
+        surf, collide, reset = surfaces.lookup(p["surface"], sid)
+        if not 0 <= p["texture"] < n_img:
+            raise ImportError_("%s: texture %d of %d" % (sid, p["texture"], n_img))
+        if not 0 <= p["lightmap"] < n_lm:
+            raise ImportError_("%s: light page %d of %d" % (sid, p["lightmap"], n_lm))
+        if any(c[3] != 1.0 for c in p["coef"]) or any(c[2:] != (1.0, 1.0) for c in p["uv"]):
+            raise ImportError_("%s: a coefficient w or a uv z / w is not 1.0" % sid)
+        coef = [v for c in p["coef"] for v in c[:3]]
+        uv = [v for c in p["uv"] for v in c[:2]]
+        u0, v0, du, dv = p["lm"]
+        lm = [f32(u0 + inset), f32(v0 + inset), f32(du - 2 * inset), f32(dv - 2 * inset)]
+        flags = (irmod.PF_COLLIDE if collide else irmod.PF_NO_COLLISION) | (irmod.PF_RESET if reset else 0)
+        out.patches.append(tuple(coef + uv + lm + [tex_base["%s.ssh" % code] + p["texture"],
+                                                   tex_base["%s_L.ssh" % code] + p["lightmap"], -1,
+                                                   surf, flags, 0]))
+        out.provenance["patches"].append({"id": sid, "src": {
+            "surface": p["surface"], "texture": p["texture"], "lightmap": p["lightmap"], "shine": -1,
+            "flags": p["flags"]}})
+    unsupported.append({"source": "tricky:%s.PBD:patch:flags" % up,
+                        "what": "the patch flag word (0x29; bit 31 on surface 18): meaning unknown, kept in "
+                                "provenance only"})
+    for k, o, c, span, rs in pbd.table_spans(data, h):
+        if k != "patches":
+            size = "%d bytes" % span if c is None else "%d entries, %d bytes" % (c, span)
+            unsupported.append({"source": "tricky:%s.PBD:table:%s" % (up, k),
+                                "what": "not imported in T1 (%s): T2 (objects) or later" % size})
+
+    # the sky: textures only (geometry: gari_sky.pbd's model, not converted in schema 1)
+    n_sky = len(ssh.read(world.member("_sky.ssh"))["shapes"])
+    base = tex_base["%s_sky.ssh" % code]
+    out.sky = {"textures": list(range(base, base + n_sky)), "materials": [], "geometry": "none"}
+    sky = pbd.header(world.member("_sky.pbd"))
+    unsupported.append({"source": "tricky:%s_SKY.PBD:models" % up,
+                        "what": "the sky dome (%d model, %d materials): geometry arrives with meshes (IR 1.x)"
+                                % (sky["counts"]["models"], sky["counts"]["materials"])})
+
+    # starts: the AIP's six lanes; free ride starts on lane 0
+    a = aip.decode(world.member(".aip"))
+    lanes = aip.lanes(a)
+    if len(lanes) != 6:
+        raise ImportError_("tricky:%s.AIP: %d start lanes, expected 6" % (up, len(lanes)))
+    for kind, lane, path, pos, d in [("freeride", 0) + lanes[0][1:]] + [("lane",) + ln for ln in lanes]:
+        out.starts.append({"kind": kind, "index": lane, "pos": list(pos), "dir": list(d)})
+        out.provenance["starts"].append({"id": "tricky:%s.AIP:path:%d:start" % (up, path), "src": {"id": path}})
+    unsupported.append({"source": "tricky:%s.AIP:paths" % up,
+                        "what": "%d AI paths with events and the race lines (group B): T3" % len(a["paths"])})
+
+    out.manifest = {
+        "slug": world.info["slug"], "engine": world.info["engine"], "title": world.info["title"],
+        "origin": {"game": "tricky", "serial": world.serial, "ver": world.ver,
+                   "members": sorted(world.origin_members, key=lambda m: m["path"])},
+        "importer": {"name": "tricky", "version": IMPORTER_VERSION},
+        "license": "user-disc-derived",
+        "event": {"kind": world.info["kind"], "modes": ["freeride"]},
+        "event_scripts": "none",
+        "peak": world.info["peak"],
+        "unsupported": unsupported,
+    }
+    if not world.revision_known:
+        unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
+    return out
+
+
+# ---- check: the claims of TRICKY.md, on the disc ------------------------------------------------------------------
+
+def _eval(coef, s, t):
+    r = [0.0, 0.0, 0.0]
+    for a in range(4):
+        for k in range(4):
+            c = t ** (3 - a) * s ** (3 - k)
+            for j in range(3):
+                r[j] += coef[4 * a + k][j] * c
+    return r
+
+
+def check(world):
+    fails = []
+
+    def claim(ok, what):
+        print("%-4s %s" % ("ok" if ok else "FAIL", what))
+        if not ok:
+            fails.append(what)
+
+    big = world.big
+    claim(cofb.write([(n, big[o:o + s]) for n, o, s in cofb.read(big)]) == big, "COFB archive rebuilds byte-identical")
+    for name, raw in cofb.members(big).items():
+        u = refpack.unpack(raw)
+        claim(refpack.unpack(refpack.encode_literal(u)) == u, "RefPack %s: literal encoder round trip" % name)
+    for suf in (".ssh", "_L.ssh", "_sky.ssh"):
+        claim(ssh.roundtrip(world.member(suf)), "SSH %s%s: byte-identical round trip" % (world.info["code"], suf))
+    for suf in (".pbd", "_sky.pbd"):
+        rt = pbd.roundtrip(world.member(suf))
+        claim(all(rt.values()), "PBD %s%s: header, patches, materials round trip %s" % (world.info["code"], suf, rt))
+        d = world.member(suf)
+        spans = pbd.table_spans(d)
+        claim(all(rs is None or c is None or c * rs <= span < c * rs + 16 for _, _, c, span, rs in spans),
+              "PBD %s%s: fixed-size tables fill their spans" % (world.info["code"], suf))
+    for suf in (".aip", ".sop"):
+        d = world.member(suf)
+        claim(aip.encode(aip.decode(d)) == d, "AIP %s%s: byte-identical round trip" % (world.info["code"], suf))
+    data = world.member(".pbd")
+    pats = pbd.patches(data)
+    worst = 0.0
+    for p in pats:
+        for c, (s, t) in enumerate(((0, 0), (0, 1), (1, 0), (1, 1))):
+            e = _eval(p["coef"], s, t)
+            worst = max(worst, max(abs(e[j] - p["corners"][c][j]) for j in range(3)))
+    claim(worst < 0.05, "patch corners = P(0,0), P(0,1), P(1,0), P(1,1) of the power basis (worst %.4f cm)" % worst)
+    claim(all((p["flags"] >> 31) == (p["surface"] == 18) for p in pats), "patch flag bit 31 <=> surface 18")
+    claim(all(p["lm"][2:] == (0.0625, 0.0625) for p in pats), "every lightmap rectangle is 1/16 of its page")
+    # the start lanes lie just above the terrain (shared frame and units)
+    a = aip.decode(world.member(".aip"))
+    for lane, path, st, _ in aip.lanes(a):
+        best = None
+        for p in pats:
+            b = p["box"]
+            if b[0] - 1 <= st[0] <= b[3] + 1 and b[1] - 1 <= st[1] <= b[4] + 1:
+                for u in range(17):
+                    for v in range(17):
+                        q = _eval(p["coef"], u / 16, v / 16)
+                        dxy = (q[0] - st[0]) ** 2 + (q[1] - st[1]) ** 2
+                        if best is None or dxy < best[0]:
+                            best = (dxy, st[2] - q[2])
+        claim(best is not None and best[0] < 150 ** 2 and -20 < best[1] < 100,
+              "lane %d (path %d) starts %.0f cm above the terrain" % (lane, path, best[1] if best else -1))
+    # textures: palettes in index order (TRICKY.md 2); light-page axes and the half-texel inset (3.4)
+    for suf in (".ssh", "_sky.ssh"):
+        shapes = ssh.read(world.member(suf))["shapes"]
+        better = sum(_roughness(sh, False) < _roughness(sh, True) for sh in shapes)
+        claim(better >= 0.9 * len(shapes), "%s%s: index-order palettes smoother on %d of %d images"
+              % (world.info["code"], suf, better, len(shapes)))
+    seams = _lightmap_seams(world, pats)
+    claim(min(seams, key=seams.get) == "s,t inset", "light pages: mean shared-edge difference %s"
+          % ", ".join("%s %.1f" % kv for kv in sorted(seams.items())))
+    return fails
+
+
+def _roughness(shape, swapped):
+    """Summed RGB difference between horizontal neighbours, palette read in index order or with bits 3 / 4 swapped."""
+    img, raw = ssh.image(shape), next(b for b in shape["blocks"] if b["type"] == 0x21)["data"]
+    pal = [raw[4 * ((i & ~0x18) | (i & 8) << 1 | (i & 0x10) >> 1 if swapped else i):][:3] for i in range(256)]
+    w, px, total = img["w"], img["data"], 0
+    for y in range(0, img["h"], 2):
+        for x in range(0, w - 1, 2):
+            a, b = pal[px[y * w + x]], pal[px[y * w + x + 1]]
+            total += abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])
+    return total
+
+
+def _lightmap_seams(world, pats):
+    """Mean RGBA difference of the two patches' bilinear light-page samples along every shared edge, for the axis
+    mappings (s -> u, t -> v; transposed) with and without the half-texel inset."""
+    pages = [ssh.image(sh)["data"] for sh in ssh.read(world.member("_L.ssh"))["shapes"]]
+    key = lambda p: (round(p[0]), round(p[1]), round(p[2]))  # noqa: E731
+    edges = {}
+    for i, p in enumerate(pats):
+        for a, b in ((0, 1), (2, 3), (0, 2), (1, 3)):
+            edges.setdefault(frozenset((key(p["corners"][a]), key(p["corners"][b]))), []).append((i, a, b))
+    st = ((0, 0), (0, 1), (1, 0), (1, 1))
+
+    def sample(p, s, t, swap, inset):
+        u0, v0, du, dv = (x * LM_PAGE for x in p["lm"])
+        fu, fv = (t, s) if swap else (s, t)
+        x = u0 + (0.5 + fu * (du - 1) if inset else fu * du) - 0.5
+        y = v0 + (0.5 + fv * (dv - 1) if inset else fv * dv) - 0.5
+        x0, y0, out = int(x // 1), int(y // 1), [0.0] * 4
+        for dx, dy, wt in ((0, 0, (1 - x % 1) * (1 - y % 1)), (1, 0, x % 1 * (1 - y % 1)),
+                           (0, 1, (1 - x % 1) * (y % 1)), (1, 1, x % 1 * (y % 1))):
+            o = (min(max(y0 + dy, 0), LM_PAGE - 1) * LM_PAGE + min(max(x0 + dx, 0), LM_PAGE - 1)) * 4
+            for q in range(4):
+                out[q] += wt * pages[p["lightmap"]][o + q]
+        return out
+    res = {}
+    for name, swap, inset in (("s,t inset", False, True), ("s,t", False, False), ("t,s inset", True, True)):
+        tot = n = 0
+        for v in edges.values():
+            if len(v) != 2:
+                continue
+            (i, a, b), (j, c, d) = v
+            if key(pats[i]["corners"][a]) != key(pats[j]["corners"][c]):
+                c, d = d, c
+            for k in range(8):
+                f = k / 7
+                si = [st[a][q] * (1 - f) + st[b][q] * f for q in (0, 1)]
+                sj = [st[c][q] * (1 - f) + st[d][q] * f for q in (0, 1)]
+                x, y = sample(pats[i], *si, swap, inset), sample(pats[j], *sj, swap, inset)
+                tot += sum(abs(x[q] - y[q]) for q in range(4))
+                n += 1
+        res[name] = tot / max(n, 1)
+    return res
+
+
+def survey(disc):
+    """Every world on the disc: the PBD round trips and the surface values in use (TRICKY.md 4)."""
+    seen = {}
+    for name in ("ALASKA", "ALOHA", "ELYSIUM", "GARI", "MEGAPLE", "MERQUER", "MESA", "PIPE", "SNOW", "TRICK",
+                 "UNTRACK", "SSXFE"):
+        for member, raw in cofb.members(disc.read("DATA/MODELS/%s.BIG" % name)).items():
+            if member.endswith(".pbd"):
+                d = refpack.unpack(raw)
+                rt = pbd.roundtrip(d)
+                pats = pbd.patches(d)
+                for p in pats:
+                    seen.setdefault(p["surface"], {}).setdefault(name, 0)
+                    seen[p["surface"]][name] += 1
+                print("%-8s %-18s %5d patches  round trip %s" % (name, member.split("/")[-1], len(pats),
+                                                                 "ok" if all(rt.values()) else "FAIL %s" % rt))
+    for s in sorted(seen):
+        where = " ".join("%s %d" % kv for kv in sorted(seen[s].items()))
+        print("surface %2d: %5d  %s" % (s, sum(seen[s].values()), where))
+
+
+def info(world):
+    for name, d in world.members:
+        print("%-16s %8d bytes" % (name, len(d)))
+    data = world.member(".pbd")
+    print("pbd counts:", pbd.header(data)["counts"])
+    for k, o, c, span, rs in pbd.table_spans(data):
+        print("  %-24s 0x%06x n=%-6s %8d bytes  record %s" % (k, o, c, span, hex(rs) if rs else "-"))
+    a = aip.decode(world.member(".aip"))
+    for lane, path, st, d in aip.lanes(a):
+        print("lane %d: path %d at (%.0f, %.0f, %.0f) dir (%.3f, %.3f, %.3f)" % ((lane, path) + st + d))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--iso")
+    src.add_argument("--disc")
+    ap.add_argument("--world", default="GARI")
+    ap.add_argument("--any-revision", action="store_true")
+    ap.add_argument("cmd", choices=("info", "check", "import", "survey"))
+    ap.add_argument("-o", "--out")
+    args = ap.parse_args(argv)
+    disc = discmod.Disc(iso=args.iso) if args.iso else discmod.Disc(root=args.disc)
+    try:
+        if args.cmd == "survey":
+            survey(disc)
+            return 0
+        world = World(disc, args.world.upper(), args.any_revision)
+        if args.cmd == "info":
+            info(world)
+        elif args.cmd == "check":
+            fails = check(world)
+            print("%d failures" % len(fails))
+            return 1 if fails else 0
+        else:
+            if not args.out:
+                ap.error("import needs -o DIR")
+            import ir as irmod
+            h = irmod.write(build(world), args.out)
+            print("IR written to %s, hash %s" % (args.out, h))
+    except (ImportError_, discmod.DiscError, pbd.PbdError, aip.AipError, ssh.SshError, refpack.RefPackError,
+            cofb.CofbError, surfaces.SurfaceError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
