@@ -706,7 +706,8 @@ static int AnySource(void)
 
 // The callers pass __builtin_return_address(0..2) (WAIT_FROM): the frames above a kernel call are the game's, which
 // the host build compiles at -O0 with frame pointers, so the walk is safe there. An -O2 build (notes/port/O2.md)
-// omits the frame pointers: there the walk would read whatever the callers keep in %ebp, so only the direct caller.
+// omits the frame pointers: there the walk would read whatever the callers keep in %ebp, so only the direct caller,
+// unless it keeps them (host_build.py --frame-pointers: every unit -fno-omit-frame-pointer, SSX3_FRAME_POINTERS).
 #pragma clang diagnostic ignored "-Wframe-address"
 static void NoteWaitFrom(EeThread* t, void* a, void* b, void* c)
 {
@@ -715,7 +716,7 @@ static void NoteWaitFrom(EeThread* t, void* a, void* b, void* c)
     t->waitFrom[2] = c;
 }
 
-#ifdef __OPTIMIZE__
+#if defined(__OPTIMIZE__) && !defined(SSX3_FRAME_POINTERS)
 #define WAIT_FROM(t) NoteWaitFrom(t, __builtin_return_address(0), 0, 0)
 #else
 #define WAIT_FROM(t) \
