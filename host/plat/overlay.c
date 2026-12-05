@@ -379,6 +379,18 @@ long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned 
     return HostRead(f, buf, n, at);
 }
 
+const char* PlatOverlayPathAt(int index, int* mount)
+{
+    for (int i = 0; i < gFileCount; i++) {
+        if (!gFiles[i].listed || index-- > 0)
+            continue;
+        if (mount)
+            *mount = gFiles[i].mount;
+        return gFiles[i].path;
+    }
+    return 0;
+}
+
 // ---- the file-access log ----------------------------------------------------------------------------------------
 
 static FILE* LogFile(void)

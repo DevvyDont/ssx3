@@ -50,6 +50,18 @@ PC_HOOK_DECL_INT(options_select, (struct cFEStateOptions* state, struct cUIThing
 /* Game Options' entry "7" (Video Calibration, PS2-only) is the intro movies' toggle (pc/options.cpp). */
 PC_HOOK_DECL(options_game_screen, (struct cFEStateOptionsGame* state));
 PC_HOOK_DECL_INT(options_game_select, (struct cFEStateOptionsGame* state, struct cUIThing* widget));
+/* Select Peak's 4th row, "Track Packs" (pc/fe/trackpacks.cpp, round FE2): the map template's spare "Mountain" row is
+ * shown at style 0 in the offline front end (track_packs_row: cUITemplate_MAP::setupPeakInfo, after it hides the row,
+ * and setupLayout's Select Peak case, after the peak info's help); accepting it opens the Track Packs browser
+ * (track_packs_select, cFEStateEventSelect::onWidgetEvent, before the template: nonzero, handled); after a Track Packs
+ * pick, back from My Rules or Bragging Rights returns to the browser's mode select instead of the map
+ * (track_packs_back: *next, the state getPrevState built, may be replaced). */
+struct cUITemplate_MAP;
+struct cFEStateEventSelect;
+struct cUIState;
+PC_HOOK_DECL(track_packs_row, (struct cUITemplate_MAP* map));
+PC_HOOK_DECL_INT(track_packs_select, (struct cFEStateEventSelect* state, struct cUIThing* widget, unsigned int event));
+PC_HOOK_DECL(track_packs_back, (struct cUIState* state, void** next));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));

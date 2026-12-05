@@ -10,6 +10,7 @@
 #include "util/locale.h"
 #include "ui/uithing.h"
 #include "ui/uiicon.h"
+#include "pc_hook.h"
 #include "ui/uimenu.h"
 #include "ui/uiinput.h"
 #include "ui/uitext.h"
@@ -906,6 +907,7 @@ void cUITemplate_MAP::setupLayout()
             cUIState_showObjSafe(mpUIState, str_pdaxba);
             cUIState_showObjSafe(mpUIState, str_pdangca);
         }
+        PC_HOOK(track_packs_row, this);     // PC: the 4th row, "Track Packs" (pc/fe/trackpacks.cpp)
         break;
     }
     case cUITemplate_MAP::kMAPSTATE_SELECTGOAL: {
@@ -1466,6 +1468,7 @@ void cUITemplate_MAP::setupPeakInfo()
         mountain->setStatic(1);
         mountain->setVisible(0);
     }
+    PC_HOOK(track_packs_row, this);         // PC: the 4th row, "Track Packs", stays (pc/fe/trackpacks.cpp)
     cUIState_hideObjSafe(((void*)self->mpUIState), str_PEAKno);
     cUIState_hideObjSafe(((void*)self->mpUIState), str_pdaPEAKno_back);
     cUIState_hideObjSafe(((void*)self->mpUIState), str_fePEAKno_back);

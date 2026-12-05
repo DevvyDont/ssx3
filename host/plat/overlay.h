@@ -42,6 +42,12 @@ int PlatOverlayMountOf(const char* path);
  * the file's size. @return the bytes read (fewer at the file's end), or -1 when no mount serves it or the read fails
  */
 long PlatOverlayReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size);
+/**
+ * The game path of the overlay's file @p index (0-based, in path order; round FE2: pc/tracks/packs.cpp lists the
+ * tracks' descriptions), with its mount in @p mount when not null. Only files in the game's file table count.
+ * @return the path ("/DATA/WORLDS/X.BIG"), or 0 past the last file
+ */
+const char* PlatOverlayPathAt(int index, int* mount);
 
 /** The disc image's size in sectors (host/plat/cdvd.c); the overlay's extents start past it. */
 unsigned int PlatCdImageSectors(void);

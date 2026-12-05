@@ -15,6 +15,7 @@
 #include "fe/festatenet.h"
 #include "ui/uiscreen.h"
 #include "ui/uitext.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -577,6 +578,7 @@ void cFEStateBraggingRights::onWidgetEvent(cUIThing* w, unsigned int event)
             cFEStateNet_showPopup(((char*)this), popup);
         } else {
             cUIState* nextState = mpEngine->mpCustom->getPrevState(this, w->mMiscData);
+            PC_HOOK(track_packs_back, this, (void**)&nextState);    // PC: back to Track Packs (pc/fe/trackpacks.cpp)
             if (nextState != 0)
                 mpEngine->mStateStack.push(nextState);
             MEM_fill(&cBERules_mRules, 0, 0x20);

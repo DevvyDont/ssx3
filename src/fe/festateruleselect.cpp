@@ -11,6 +11,7 @@
 #include "be/beintnewrace.h"
 #include "ui/uiengine.h"
 #include "fe/festateruleselect.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -367,6 +368,7 @@ void cFEStateRuleSelect::onWidgetEvent(cUIThing* msg, unsigned int type)
     case cUIState::kONPREV: {
         cUICustomInterface* custom = mpEngine->mpCustom;
         void* st = custom->getPrevState((cUIState*)this, msg->mMiscData);
+        PC_HOOK(track_packs_back, this, &st);   // PC: back to the Track Packs browser (pc/fe/trackpacks.cpp)
         if (st) {
             cUIStateStack_push(&mpEngine->mStateStack, st);
         }

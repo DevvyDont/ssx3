@@ -8,6 +8,7 @@
 #include "ui/uithing.h"
 #include "main/ssxapp.h"
 #include "fe/festatetransition.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("fe/festateload", cFEStateEventSelect_onCreateScreen);
@@ -165,6 +166,8 @@ static inline void Opened1867A8(void* vself, void* item)
  */
 void cFEStateEventSelect::onWidgetEvent(cUIThing* obj, unsigned int msg)
 {
+    if (PC_HOOK_HANDLED(track_packs_select, this, obj, msg))
+        return;                             // PC: the "Track Packs" row opens its browser (pc/fe/trackpacks.cpp)
     if (msg == cUIState::kONNEXT) {
         if (cUITemplate_MAP_onWidgetEvent((char*)&mMap, obj, cUIState::kONNEXT) == 1) {
             if (IsQuick1867A8()) {

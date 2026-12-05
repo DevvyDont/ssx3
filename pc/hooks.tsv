@@ -3,6 +3,9 @@ options_screen	src/fe/festateoptions.cpp:cFEStateOptions::onCreateScreen	entry 1
 options_select	src/fe/festateoptions.cpp:cFEStateOptions::onWidgetEvent	entry 1: open Graphics Options	-
 options_game_screen	src/fe/festateoptions.cpp:cFEStateOptionsGame::onCreateScreen	entry 7: intro movies label	intro_movies
 options_game_select	src/fe/festateoptions.cpp:cFEStateOptionsGame::onWidgetEvent	entry 7: toggle, save	intro_movies
+track_packs_row	src/fe/uitemplatemap.cpp:cUITemplate_MAP::setupPeakInfo, setupLayout	Select Peak's 4th row, Track Packs (the spare Mountain row shown at style 0 offline)	-
+track_packs_select	src/fe/festateload.cpp:cFEStateEventSelect::onWidgetEvent	the Track Packs row opens its browser (pc/fe/trackpacks.cpp)	-
+track_packs_back	src/fe/festateruleselect.cpp:cFEStateRuleSelect::onWidgetEvent; src/fe/festatebigradio.cpp:cFEStateBraggingRights::onWidgetEvent	after a Track Packs pick, back returns to the browser's mode select	-
 game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or lifted	ps2_30fps_lock
 locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save data, the title's prompt)	pc_text
 title_update	src/fe/ovstates.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input

@@ -431,6 +431,11 @@ float cPCStateTabbedMenu::valueShift()
     return 0.0f;
 }
 
+float cPCStateTabbedMenu::valueBoxShift()
+{
+    return valueShift() * 0.5f;
+}
+
 bool cPCStateTabbedMenu::rowActive(int, int)
 {
     return true;
@@ -612,6 +617,24 @@ void cPCStateTabbedMenu::setTab(int tab)
         m->setSelectedByIndex(selectableRow(mFocus[mTab] < 0 ? 0 : mFocus[mTab]));    // scrolls to it (kSCROLLUPDATE)
     showHelp();
     showButtons();
+}
+
+void cPCStateTabbedMenu::reopen(int row)
+{
+    cUIMenu* m = menu();
+    if (m)
+        m->setScrollableMenu(rowCount(mTab) > 0 ? rowCount(mTab) : 1);
+    mOffset = 0;
+    fill();
+    if (m)
+        m->setSelectedByIndex(selectableRow(row < 0 ? 0 : row));
+    showHelp();
+    showButtons();
+}
+
+cUIThing* cPCStateTabbedMenu::makeObject(unsigned int from, const char* name)
+{
+    return MakeObject(mpScreen, from, name);
 }
 
 void cPCStateTabbedMenu::change(int row, int delta)
@@ -909,7 +932,7 @@ void cPCStateTabbedMenu::layoutColumns()
         if (!pair || !text || !box)
             continue;
         PlaceX(text, mTextTrack[i], BaseX(text, mTextTrack[i]) - shift);
-        float boxX = BaseX(box, mBoxTrack[i]) - shift * 0.5f;
+        float boxX = BaseX(box, mBoxTrack[i]) - valueBoxShift();
         bool slider = (mSliders >> i) & 1 && mSlider[i];
         box->mAttr.mPivot = slider ? kPivotTopLeft : kPivotTopCenter;
         if (!slider) {

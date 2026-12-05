@@ -92,6 +92,8 @@ struct cPCStateTabbedMenu : public cFEState {
      * dashed line between them and the left value arrow move with it. 0: the screen's own.
      */
     virtual float valueShift();
+    /** How far left the value list boxes move (a page can move them apart from the names); 0.5 x valueShift. */
+    virtual float valueBoxShift();
     /** 0 greys the row out (it cannot be focused). */
     virtual bool rowActive(int tab, int row);
     /** 1 when the row has a staged change (drawn in the focus bar's orange). */
@@ -132,6 +134,21 @@ struct cPCStateTabbedMenu : public cFEState {
     int offset() const { return mOffset; }
     /** Logs @p fmt in the page's name. */
     void log(const char* fmt, ...);
+    /**
+     * Round FE2 (pc/fe/trackpacks.cpp, whose rows change with its step): counts the current tab's rows again, refills
+     * them from the top and focuses row @p row (or the first selectable one after it), as a tab switch does.
+     */
+    void reopen(int row);
+    /**
+     * Shows tab @p tab (wrapping) and selects the row it had focused (its first selectable one the first time). Round
+     * FE2: protected, so a page can open on another tab than the first.
+     */
+    void setTab(int tab);
+    /**
+     * Round FE2: a new object on the page's screen, a copy of the screen's object whose name hashes to @p from (its
+     * record: a text, an icon, a vector), named @p name, drawn after the screen's own objects; 0 when there is none.
+     */
+    cUIThing* makeObject(unsigned int from, const char* name);
 
   private:
     cUIMenu* menu();
@@ -161,8 +178,6 @@ struct cPCStateTabbedMenu : public cFEState {
     void markRows();
     /** Moves row @p row of the current tab @p delta choices (staged), then refills. */
     void change(int row, int delta);
-    /** Shows tab @p tab (wrapping) and selects the row it had focused (its first selectable one the first time). */
-    void setTab(int tab);
     /** The help line of the focused row. */
     void showHelp();
 
