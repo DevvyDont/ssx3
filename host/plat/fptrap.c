@@ -76,6 +76,11 @@ void FpTrapThreadInit(void)
         WriteMxcsr((ReadMxcsr() & ~MXCSR_FLAGS) & ~(gEnable << MXCSR_MASK_SHIFT));
 }
 
+unsigned int FpTrapUnmasked(void)
+{
+    return gEnable << MXCSR_MASK_SHIFT;
+}
+
 /** "IE ZE ..." for the flag bits in @p flags. */
 static void FlagNames(unsigned int flags, char* out, size_t n)
 {

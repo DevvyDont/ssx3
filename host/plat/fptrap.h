@@ -14,6 +14,9 @@ extern "C" {
  */
 void FpTrapThreadInit(void);
 
+/** The MXCSR mask bits SSX3_FPTRAP clears (its unmasked exceptions; 0 when the switch is off): fpguard.c's expected. */
+unsigned int FpTrapUnmasked(void);
+
 #ifdef __cplusplus
 }
 #endif

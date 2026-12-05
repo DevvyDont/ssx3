@@ -28,6 +28,7 @@
 #include "hwmap.h"
 #include "hostlog.h"
 #include "fptrap.h"
+#include "fpguard.h"
 
 #include <pthread.h>
 #include <signal.h>
@@ -897,6 +898,7 @@ static void Reschedule(EeThread* self)
             self->state = THS_RUN;
             gRunning = (int)(self - gThreads);
             MainResumes(mainWaitFrom);
+            FpGuardCheck();                  // round N0E: the FP control state every tick starts with
             return;
         }
         if (self->state == THS_RUN)
@@ -958,6 +960,7 @@ static void Reschedule(EeThread* self)
         }
         self->state = THS_RUN;
         MainResumes(mainWaitFrom);
+        FpGuardCheck();                      // round N0E: a picture presented meanwhile (a driver) may have changed it
         return;
     }
 }
@@ -974,6 +977,7 @@ static void* HostThreadMain(void* p)
         pthread_cond_wait(&t->cv, &gK);
     pthread_mutex_unlock(&gK);
     FpTrapThreadInit();             // SSX3_FPTRAP: MXCSR is per thread
+    FpGuardCheck();                 // round N0E: and its x87 precision (a Windows thread starts with 53 bits)
     t->entry(t->arg);
     // the entry returned: ExitThread
     KLock();
