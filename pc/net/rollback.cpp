@@ -262,6 +262,10 @@ struct sRollback {
     int wrongPending;               // the next rollback is the correction (back to wrongG)
     unsigned int wrongG, wrongF;    // the wrong rollback's first frame, and the frame that ran on from its state
     unsigned int wrongCount, wrongRollbacks, wrongTicks, wrongDiffer, wrongFixed, wrongSkipped;
+    int onlineDepth;                // PcRollbackOnline: the ring's depth for an online client (0: not online)
+    int request;                    // PcRollbackRequest: the AI tick to roll back to at the next frame (-1 none)
+    int inOnline;                   // the current re-simulation is an online correction
+    unsigned int onlineRollbacks, onlineFrames, onlineTooDeep;
 };
 
 sRollback s = {-1};
@@ -324,7 +328,8 @@ void Init()
     s.depth = (e = getenv("SSX3_SYNCTEST")) ? atoi(e) : 0;
     if (s.depth < 0 || s.depth > kMaxDepth)
         HostFatal("rollback", "SSX3_SYNCTEST=%d: 0..%d ticks", s.depth, kMaxDepth);
-    if (s.depth == 0 && !((e = getenv("SSX3_ROLLBACK")) && atoi(e)))
+    s.request = -1;
+    if (s.depth == 0 && !s.onlineDepth && !((e = getenv("SSX3_ROLLBACK")) && atoi(e)))
         return;
     if (!PlatPresPoolOn())
         HostFatal("rollback", "the presentation pool is off (SSX3_PRES_POOL=0): hull pages would be in the game heap");
@@ -902,7 +907,8 @@ void Activate(cGame* game, unsigned int f)
     s.ring = kRing;
     if (s.snap == kSnapCopy) {
         // the frames a K-tick window spans (paused frames add to it); a 32-bit host holds K + 10 full copies
-        s.ring = s.depth + 10 + (s.testPause > 0 ? s.depth / s.testPause + 2 : 0);
+        s.ring = (s.depth > s.onlineDepth ? s.depth : s.onlineDepth) + 10
+                 + (s.testPause > 0 ? s.depth / s.testPause + 2 : 0);
         for (unsigned int i = 0; i < s.ring; i++) {
             free(s.copies[i]);
             s.copies[i] = (char*)malloc(s.setBytes);
@@ -1054,6 +1060,34 @@ void Fail(unsigned int g, const char* fmt, int a, int b)
         HostFatal("rollback", "SSX3_SYNCTEST_FATAL: the sync test failed");
 }
 
+bool Rollback(cGame* game, unsigned int g, unsigned int f);
+
+/** The online rollback asked for (PcRollbackRequest) at the entry of frame @p f: to the frame of that AI tick. */
+void OnlineRollback(cGame* game, unsigned int f)
+{
+    int tick = s.request;
+    unsigned int g = f;
+    s.request = -1;
+    while (g > s.base && f - g < s.ring - 2) {
+        const sFrameRec& r = Rec(g - 1);
+        if (!r.valid || r.ai != s.ai || r.aiTick < tick)
+            break;
+        g--;
+    }
+    // g: the oldest frame at or after the tick (a frame whose tick is the target, or a paused frame just before it)
+    if (g == f || Rec(g).aiTick != tick) {
+        s.onlineTooDeep++;
+        if (s.onlineTooDeep <= 10)
+            HostLog("rollback", "online: AI tick %d not in the ring (frame %u's tick %d, oldest %d): not rolled back",
+                    tick, f, Rec(f).aiTick, Rec(s.base).aiTick);
+        return;
+    }
+    s.inOnline = 1;
+    if (!Rollback(game, g, f))
+        s.request = tick;                   // the sound thread was busy: at the next frame
+    s.inOnline = 0;
+}
+
 /**
  * Rolls back from point @p f to point @p g and re-simulates frames g .. f - 1 with their recorded inputs.
  * @return false when the sound thread is busy (nothing done: the caller tries at a later frame)
@@ -1135,6 +1169,10 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     PlatAudioHold(0);
     if (s.diffDir)
         DiffCount(s.diffRef);
+    if (s.inOnline) {
+        s.onlineRollbacks++;
+        s.onlineFrames += f - g;
+    }
     if (game->AI->AITick != Rec(f).aiTick && !s.inWrong) {
         s.resimFrame = f;
         Fail(g, "the re-simulation ended on AI tick %d, not %d", game->AI->AITick, Rec(f).aiTick);
@@ -1362,6 +1400,8 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         s.confirmed = game->AI->AITick - (s.gateLag >= 0 ? s.gateLag : s.depth);
     if (s.depth > 0)
         SyncTest(game, f);
+    else if (s.request >= 0 && s.onlineDepth)
+        OnlineRollback(game, f);
     GateBegin(game);
     PcSndSeamFrameBegin(f);                 // the first run of frame f: its sound calls are recorded
     unsigned long long dt = Now() - t0;
@@ -1490,8 +1530,10 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
         s.wrongDiffer += h != r.hash;
         return 1;
     }
-    if (s.resimFrame == s.wrongF && s.wrongF) { // the predicted frame ran on from the wrong state: now corrected
-        s.wrongFixed += h != r.hash;
+    if (s.inOnline || (s.resimFrame == s.wrongF && s.wrongF)) {
+        // an online correction (round N1B): the re-simulated tick is the frame's state now; or the predicted frame
+        // that ran on from the wrong state, now corrected
+        s.wrongFixed += !s.inOnline && h != r.hash;
         r.hash = h;
         memcpy(r.groups, g, sizeof g);
         return 1;
@@ -1512,4 +1554,25 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
             HostFatal("rollback", "SSX3_SYNCTEST_FATAL: the sync test failed");
     }
     return 1;
+}
+
+extern "C" void PcRollbackOnline(int maxDepth)
+{
+    s.onlineDepth = maxDepth < 1 ? 1 : maxDepth > kMaxDepth ? kMaxDepth : maxDepth;
+    s.request = -1;
+    if (s.on <= 0)
+        Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
+}
+
+extern "C" void PcRollbackRequest(int aiTick)
+{
+    if (s.request < 0 || aiTick < s.request)
+        s.request = aiTick;
+}
+
+extern "C" void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep)
+{
+    *rollbacks = s.onlineRollbacks;
+    *frames = s.onlineFrames;
+    *tooDeep = s.onlineTooDeep;
 }

@@ -1,0 +1,590 @@
+// pc/net/nettest.cpp: the online session's self-test (round N1B; notes/online/SESSION.md). Host build only.
+//
+// PcNetSelfTest runs the unit tests (quantisation against cInputSync's formulas, the packet codecs and a fuzz of their
+// decoders, the conditioner's loss and delay) and then a loopback race: a server and two clients in this process,
+// over real UDP sockets on 127.0.0.1, each with its own clock (the clients' skewed by seconds), driving a fake
+// simulation (a state folded from every slot's input each tick, with a ring of saved states for rollback) from
+// scripted pads (sticks that wander, short button presses). It checks that every confirmed hash agrees, that the final
+// states agree tick for tick, and that no scripted press is lost. tools/port/net_selftest.sh builds it as its own
+// binary (PC_NET_SELFTEST_MAIN) for Linux and Windows; in the game it is linked but never called.
+#include "session.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+namespace {
+
+enum {
+    kSlots = 2,
+    kPeriodNs = 16683333,       ///< the NTSC vblank (the game's tick)
+    kMaxTicks = 20000
+};
+
+int gFails;
+
+#define CHECK(cond, ...)                                                                                              \
+    do {                                                                                                              \
+        if (!(cond)) {                                                                                                \
+            gFails++;                                                                                                 \
+            fprintf(stderr, "[selftest] FAIL %s:%d: ", __FILE__, __LINE__);                                           \
+            fprintf(stderr, __VA_ARGS__);                                                                             \
+            fprintf(stderr, "\n");                                                                                    \
+        }                                                                                                             \
+    } while (0)
+
+/** A small deterministic random stream (tests only). */
+uint32_t Mix(uint32_t x)
+{
+    x ^= x >> 16;
+    x *= 0x7FEB352Du;
+    x ^= x >> 15;
+    x *= 0x846CA68Bu;
+    x ^= x >> 16;
+    return x;
+}
+
+// ---- unit tests -----------------------------------------------------------------------------------------------------
+
+void TestQuantise(void)
+{
+    float v[kNetButtons], w[kNetButtons];
+    PcNetPad p, q;
+    unsigned char buf[32];
+    int i, k, bad = 0;
+    for (k = 0; k <= 1000; k++) {
+        for (i = 0; i < kNetButtons; i++) {
+            v[i] = (float)((k * 7 + i * 13) % 1001) / 1000.0f;
+        }
+        PcNetQuantise(v, &p);
+        PcNetDecode(&p, w);
+        for (i = 0; i < kNetButtons; i++) {
+            unsigned char e = (unsigned char)(int)(v[i] * 255.0f);
+            float d = e ? e * 0.003921568859368563f : 0.0f;
+            bad += p.q[i] != e || w[i] != d;
+        }
+        PcNetQuantise(w, &q);                   // the decoded sample quantises back to itself (R4: sent == used)
+        bad += !!memcmp(p.q, q.q, sizeof p.q);
+        bad += PcNetPadUnpack(buf, PcNetPadPack(&p, buf), &q) < 0 || memcmp(p.q, q.q, sizeof p.q);
+    }
+    CHECK(bad == 0, "quantise / decode / pack: %d differences", bad);
+}
+
+void TestCodecs(void)
+{
+    static PcNetFrameMsg f, g;
+    static PcNetInputMsg in, in2;
+    unsigned char buf[kNetMaxPacket], junk[kNetMaxPacket];
+    PcNetBuf b;
+    PcNetClock k = { 123456789u, 42u, 7u }, k2;
+    PcNetAcceptMsg a, a2;
+    int i, s, n, t;
+    memset(&a, 0, sizeof a);
+    a.nonce = 99;
+    a.raceId = 5;
+    a.slot = 1;
+    a.numSlots = 2;
+    a.slotRider[1] = 3;
+    strcpy(a.desc, "track=1\nseed=77\n");
+    a.descLen = (uint16_t)strlen(a.desc);
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    n = PcNetWriteAccept(&b, &k, &a);
+    PcNetBufInit(&b, buf, sizeof buf, n);
+    CHECK(PcNetReadHead(&b, &k2) == kNetMsgAccept && PcNetReadAccept(&b, &a2) && a2.slot == 1 && a2.slotRider[1] == 3
+          && !strcmp(a2.desc, a.desc) && k2.sendUs == k.sendUs && k2.holdUs == 7u, "accept round trip");
+    memset(&f, 0, sizeof f);
+    f.inputAck = 10;
+    f.serverTick = 12;
+    f.earlyMean = -300;
+    f.earlySpread = 600;
+    f.numSlots = kSlots;
+    f.numHashes = 2;
+    f.hashTick[0] = 30;
+    f.hash[0] = 0x0123456789ABCDEFull;
+    f.hashTick[1] = 0;
+    f.hash[1] = 1;
+    f.firstTick = 3;
+    f.count = kNetMaxRun;
+    for (i = 0; i < kNetMaxRun; i++) {
+        for (s = 0; s < kSlots; s++) {
+            f.frame[i].flags[s] = (uint8_t)(i & 3);
+            for (t = 0; t < kNetButtons; t++) {
+                f.frame[i].pad[s].q[t] = (Mix((uint32_t)(i * 100 + s * 30 + t)) & 3) ? 0 : (uint8_t)(1 + i + t);
+            }
+        }
+    }
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    n = PcNetWriteFrame(&b, &k, &f);
+    CHECK(n > 0 && n <= kNetMaxPacket && f.count > 0, "frame write: %d bytes, %d frames", n, f.count);
+    PcNetBufInit(&b, buf, sizeof buf, n);
+    CHECK(PcNetReadHead(&b, &k2) == kNetMsgFrame && PcNetReadFrame(&b, &g), "frame read");
+    CHECK(g.count == f.count && g.hash[0] == f.hash[0] && g.earlyMean == -300 && g.frame[2].tick == 5
+          && !memcmp(g.frame[f.count - 1].pad, f.frame[f.count - 1].pad, sizeof(PcNetPad) * kSlots)
+          && g.frame[1].flags[1] == 1, "frame round trip");
+    memset(&in, 0, sizeof in);
+    in.frameAck = -1;
+    in.simTick = 9;
+    in.firstTick = 4;
+    in.count = 6;
+    in.pad[5].q[20] = 200;
+    PcNetBufInit(&b, buf, sizeof buf, 0);
+    n = PcNetWriteInput(&b, &k, &in);
+    PcNetBufInit(&b, buf, sizeof buf, n);
+    CHECK(PcNetReadHead(&b, &k2) == kNetMsgInput && PcNetReadInput(&b, &in2) && in2.count == 6
+          && in2.pad[5].q[20] == 200 && in2.frameAck == -1, "input round trip");
+    // fuzz: every truncation and random corruption must decode cleanly or be refused
+    for (i = 0; i < 20000; i++) {
+        int len = (int)(Mix((uint32_t)i) % (uint32_t)n) + 1;
+        memcpy(junk, buf, (size_t)n);
+        if (i & 1) {
+            junk[Mix((uint32_t)i * 3u) % (uint32_t)len] ^= (unsigned char)(1u << (i % 8));
+        }
+        PcNetBufInit(&b, junk, sizeof junk, len);
+        switch (PcNetReadHead(&b, &k2)) {
+        case kNetMsgInput: PcNetReadInput(&b, &in2); break;
+        case kNetMsgFrame: PcNetReadFrame(&b, &g); break;
+        case kNetMsgAccept: PcNetReadAccept(&b, &a2); break;
+        default: break;
+        }
+    }
+}
+
+void TestConditioner(void)
+{
+    PcNetSimCfg c;
+    PcNetTransport a, z;
+    PlatNetAddr lo, to, from;
+    unsigned char msg[64];
+    int i, n, peer, got = 0, pz;
+    double sumMs = 0, maxMs = 0, minMs = 1e9;
+    CHECK(PcNetSimParse("lat=50,jit=10,loss=2", &c) == 1 && c.latMs == 50 && c.jitMs == 10 && c.lossPct == 2.0f,
+          "parse");
+    CHECK(PcNetSimParse("lat=x", &c) < 0 && PcNetSimParse("", &c) == 0, "parse errors");
+    PcNetSimParse("lat=40,jit=10,loss=5", &c);
+    PlatNetResolve("127.0.0.1", 0, &lo);
+    CHECK(PcNetTransportOpen(&a, &lo, &c) == 0, "open a");
+    c.latMs = 0;
+    c.jitMs = 0;
+    c.lossPct = 0;
+    CHECK(PcNetTransportOpen(&z, &lo, &c) == 0, "open z");
+    PlatNetResolve("127.0.0.1", PlatUdpLocalPort(z.sock), &to);
+    pz = PcNetPeerFind(&a, &to, 1);
+    for (i = 0; i < 1000; i++) {
+        uint64_t now = PlatNetNowNs();
+        memcpy(msg, &now, sizeof now);
+        PcNetSend(&a, pz, msg, sizeof now, now);
+        PlatNetSleepUs(200);
+        while ((n = PcNetRecv(&z, PlatNetNowNs(), &from, &peer, msg, sizeof msg)) > 0) {
+            uint64_t sent;
+            double ms;
+            memcpy(&sent, msg, sizeof sent);
+            ms = (double)(PlatNetNowNs() - sent) / 1e6;
+            sumMs += ms;
+            maxMs = ms > maxMs ? ms : maxMs;
+            minMs = ms < minMs ? ms : minMs;
+            got++;
+        }
+    }
+    for (i = 0; i < 200; i++) {
+        PlatNetSleepUs(500);
+        PcNetFlush(&a, PlatNetNowNs());
+        while ((n = PcNetRecv(&z, PlatNetNowNs(), &from, &peer, msg, sizeof msg)) > 0) {
+            uint64_t sent;
+            double ms;
+            memcpy(&sent, msg, sizeof sent);
+            ms = (double)(PlatNetNowNs() - sent) / 1e6;
+            sumMs += ms;
+            maxMs = ms > maxMs ? ms : maxMs;
+            minMs = ms < minMs ? ms : minMs;
+            got++;
+        }
+    }
+    fprintf(stderr, "[selftest] conditioner lat=40 jit=10 loss=5 one way: %d of 1000 arrived, delay %.1f / %.1f / "
+            "%.1f ms (min / mean / max)\n", got, minMs, got ? sumMs / got : 0.0, maxMs);
+    CHECK(got >= 920 && got <= 975, "loss: %d of 1000 arrived (5%% expected)", got);
+    CHECK(minMs >= 19.9 && maxMs <= 33.0 && sumMs / got > 23.0 && sumMs / got < 28.0, "delay 20 + 0..10 ms");
+    PcNetTransportClose(&a);
+    PcNetTransportClose(&z);
+}
+
+// ---- the loopback race --------------------------------------------------------------------------------------------
+
+/** The scripted pad of slot @p s at tick @p t: wandering sticks, a tuck held for a while, short presses. */
+void Script(int s, int t, PcNetPad* p)
+{
+    int seg = t / 37, i;
+    uint32_t h = Mix((uint32_t)(s * 1000003 + seg));
+    memset(p, 0, sizeof *p);
+    p->q[20 + (h & 3)] = (uint8_t)(64 + (h >> 8) % 192);        // a left stick half-axis
+    if ((h >> 4) & 1) {
+        p->q[12] = 255;                                         // a held button (tuck) for the segment
+    }
+    for (i = 0; i < 3; i++) {
+        // short presses: 1-3 ticks at a pseudo-random point of each 50-tick window
+        uint32_t w = Mix((uint32_t)(s * 7919 + (t / 50) * 31 + i));
+        int start = (t / 50) * 50 + (int)(w % 45), len = 1 + (int)((w >> 8) % 3);
+        if (t >= start && t < start + len) {
+            p->q[i * 2] = 255;
+        }
+    }
+}
+
+/** The fake simulation: a state folded from each tick's pads (any input difference changes every later state). */
+uint64_t Step(uint64_t state, int tick, const PcNetPad* pads)
+{
+    uint64_t h = state ^ (uint64_t)(uint32_t)tick * 0x9E3779B97F4A7C15ull;
+    int s, i;
+    for (s = 0; s < kSlots; s++) {
+        for (i = 0; i < kNetButtons; i++) {
+            h = (h ^ pads[s].q[i]) * 0x100000001B3ull;
+        }
+    }
+    return h;
+}
+
+struct Node {
+    PcNetServer srv;
+    PcNetClient cli;
+    int isServer, tick, loaded;
+    int64_t skewNs;             ///< this node's clock = the host's + skew
+    uint64_t nextNs, loadAtNs;
+    uint64_t before[kMaxTicks + 1];   ///< state before each tick (rollback restores it)
+    uint64_t after[kMaxTicks];        ///< state after each tick (the newest run's)
+    PcNetPad applied[kMaxTicks][kSlots];   ///< the server: what each tick used
+    double rateSum;
+    int rateN, rateHi, rateLo;
+};
+
+uint64_t Now(const Node* n)
+{
+    return (uint64_t)((int64_t)PlatNetNowNs() + n->skewNs);
+}
+
+/** Runs one client tick: the rollback if one is due, then the tick itself. */
+void ClientTick(Node* n)
+{
+    PcNetPad pads[kSlots], mine;
+    int t = n->tick, m = PcNetClientBeginTick(&n->cli, t, Now(n)), s, u;
+    if (m >= 0) {
+        for (u = m; u < t; u++) {
+            for (s = 0; s < kSlots; s++) {
+                PcNetClientInput(&n->cli, s, u, &pads[s]);
+            }
+            n->after[u] = Step(n->before[u], u, pads);
+            n->before[u + 1] = n->after[u];
+            PcNetClientTickHash(&n->cli, u, n->after[u]);
+        }
+    }
+    Script(n->cli.acc.slot, t, &mine);
+    PcNetClientLocal(&n->cli, t, &mine);
+    for (s = 0; s < kSlots; s++) {
+        PcNetClientInput(&n->cli, s, t, &pads[s]);
+    }
+    n->after[t] = Step(n->before[t], t, pads);
+    n->before[t + 1] = n->after[t];
+    PcNetClientTickHash(&n->cli, t, n->after[t]);
+    PcNetClientEndTick(&n->cli, t, Now(n));
+    n->rateSum += n->cli.rate;
+    n->rateN++;
+    n->rateHi += n->cli.rate > 1.0001;
+    n->rateLo += n->cli.rate < 0.9999;
+    n->tick++;
+}
+
+/** The server's part of one loop pass: the start once all are ready, then a tick at each deadline, never waiting. */
+void ServerStep(Node* sv, int ticks)
+{
+    PcNetServerPoll(&sv->srv, Now(sv));
+    if (!sv->srv.started && PcNetServerAllReady(&sv->srv)) {
+        sv->nextNs = Now(sv) + 400000000ull;
+        PcNetServerStart(&sv->srv, sv->nextNs, kPeriodNs);
+    }
+    while (sv->srv.started && sv->tick < ticks && Now(sv) >= sv->nextNs) {
+        PcNetPad pads[kSlots];
+        PcNetServerClose(&sv->srv, sv->tick, Now(sv), pads, 0);
+        memcpy(sv->applied[sv->tick], pads, sizeof pads);
+        sv->after[sv->tick] = Step(sv->before[sv->tick], sv->tick, pads);
+        sv->before[sv->tick + 1] = sv->after[sv->tick];
+        if (sv->tick % kNetHashEvery == 0) {
+            PcNetServerHash(&sv->srv, sv->tick, sv->after[sv->tick]);
+        }
+        sv->tick++;
+        sv->nextNs += kPeriodNs;
+    }
+    if (sv->tick >= ticks && sv->srv.endTick < 0) {
+        PcNetServerEnd(&sv->srv, ticks - 1);
+    }
+    if (sv->tick >= ticks && Now(sv) >= sv->nextNs) {
+        sv->nextNs += kPeriodNs;        // past the end: the frames a client still lacks, once a tick
+        PcNetServerResend(&sv->srv, Now(sv));
+    }
+}
+
+/**
+ * Client @p idx's part of one loop pass: connect, load (0.5 / 0.8 s), ready, start, then a tick whenever due at its
+ * own rate. @p hitchMs > 0 stalls it that long at the race's middle once. @return 1 when it holds every frame of the
+ * race and has run past it, 0 while racing, -1 when it failed
+ */
+int ClientStep(Node* n, int idx, int ticks, int hitchMs, int* hitchDone)
+{
+    PcNetClient* c = &n->cli;
+    if (c->state == kNetFailed) {
+        return -1;
+    }
+    if (c->state < kNetStarted || !n->nextNs) {
+        PcNetClientPoll(c, Now(n));
+        if (c->state == kNetAccepted && !n->loadAtNs) {
+            n->loadAtNs = Now(n) + (uint64_t)(200 + 300 * idx) * 1000000ull;
+        }
+        if (c->state == kNetAccepted && Now(n) >= n->loadAtNs) {
+            PcNetClientReady(c);
+        }
+        if (PcNetClientStartDue(c, Now(n))) {
+            n->nextNs = Now(n);
+        }
+    }
+    if (hitchMs && !*hitchDone && n->tick == ticks / 2) {
+        *hitchDone = 1;                 // a stall (a hitch): its inputs come late afterwards
+        n->nextNs = Now(n) + (uint64_t)hitchMs * 1000000ull;
+    }
+    if (n->nextNs && Now(n) >= n->nextNs && n->tick < kMaxTicks - 1) {
+        ClientTick(n);
+        n->nextNs += (uint64_t)((double)kPeriodNs / c->rate);
+        if (Now(n) > n->nextNs + kPeriodNs) {
+            n->nextNs = Now(n);         // fell behind: no burst of ticks (the host's vblank does the same)
+        }
+    }
+    return c->confirmed >= ticks - 1 && n->tick > ticks + 1;
+}
+
+/** One race over loopback with the conditioner @p sim on the server (both ways). @return failures */
+int Race(const char* spec, int ticks)
+{
+    char simSpec[128];
+    const char* hitch = strstr(spec, "hitch=");
+    int hitchMs = hitch ? atoi(hitch + 6) : 0, hitchDone = 0;
+    Node* node = (Node*)calloc(3, sizeof(Node));   // heap, not .bss: the game image stays small (WIN32.md)
+    PcNetSimCfg sim, none;
+    PcNetServerCfg cfg;
+    char addr[32], line[1024];
+    int i, s, lost = 0, presses = 0, fails0 = gFails;
+    uint64_t t0 = PlatNetNowNs(), deadline;
+    snprintf(simSpec, sizeof simSpec, "%.*s", hitch ? (int)(hitch - spec) : (int)strlen(spec), spec);
+    if (hitch && hitch > spec && simSpec[strlen(simSpec) - 1] == ',') {
+        simSpec[strlen(simSpec) - 1] = 0;
+    }
+    memset(&none, 0, sizeof none);
+    if (PcNetSimParse(simSpec, &sim) < 0) {
+        CHECK(0, "bad conditioner '%s'", simSpec);
+        return 1;
+    }
+    if (!node) {
+        return 1;
+    }
+    memset(&cfg, 0, sizeof cfg);
+    PlatNetResolve("127.0.0.1", 0, &cfg.bind);
+    cfg.numSlots = kSlots;
+    cfg.slotRider[0] = 0;
+    cfg.slotRider[1] = 1;
+    cfg.buildId = 0xB1Du;
+    cfg.dataHash = 0xDA7Au;
+    cfg.raceId = 1;
+    cfg.desc = "selftest race\n";
+    cfg.sim = &sim;
+    node[0].isServer = 1;
+    if (PcNetServerOpen(&node[0].srv, &cfg) < 0) {
+        CHECK(0, "server open");
+        return 1;
+    }
+    snprintf(addr, sizeof addr, "127.0.0.1:%d", PlatUdpLocalPort(node[0].srv.tr.sock));
+    for (i = 1; i <= 2; i++) {
+        node[i].skewNs = i == 1 ? 3700000000ll : -1234567890ll;
+        if (PcNetClientOpen(&node[i].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0) {
+            CHECK(0, "client open");
+            return 1;
+        }
+    }
+    deadline = t0 + (uint64_t)(ticks + 1800) * kPeriodNs;
+    for (;;) {
+        uint64_t real = PlatNetNowNs();
+        int done = 1;
+        if (real > deadline) {
+            CHECK(0, "the race did not finish in time");
+            break;
+        }
+        ServerStep(&node[0], ticks);
+        for (i = 1; i <= 2; i++) {
+            int r = ClientStep(&node[i], i, ticks, i == 1 ? hitchMs : 0, &hitchDone);
+            if (r < 0) {
+                CHECK(0, "client %d failed", i);
+                return 1;
+            }
+            done &= r;
+        }
+        if (done) {
+            break;
+        }
+        PlatNetSleepUs(200);
+    }
+    // the end: every final state agrees with the server's, tick for tick; hashes checked; no press lost
+    for (i = 1; i <= 2; i++) {
+        int bad = 0, first = -1, t;
+        for (t = 0; t < ticks; t++) {
+            if (node[i].after[t] != node[0].after[t]) {
+                bad++;
+                first = first < 0 ? t : first;
+            }
+        }
+        CHECK(bad == 0, "client %d: %d ticks differ from the server's (first %d)", i, bad, first);
+        CHECK(node[i].cli.st.hashBad == 0 && (int)node[i].cli.st.hashChecked >= ticks / kNetHashEvery - 2,
+              "client %d: hashes %u checked, %u bad", i, node[i].cli.st.hashChecked, node[i].cli.st.hashBad);
+        PcNetClientReport(&node[i].cli, line, sizeof line);
+        fprintf(stderr, "[selftest]   client %s; rate mean %.4f, %d%% faster, %d%% slower\n", line,
+                node[i].rateN ? node[i].rateSum / node[i].rateN : 1.0, node[i].rateN ? 100 * node[i].rateHi /
+                node[i].rateN : 0, node[i].rateN ? 100 * node[i].rateLo / node[i].rateN : 0);
+    }
+    for (s = 0; s < kSlots; s++) {
+        int t, b;
+        for (t = 1; t < ticks - 64; t++) {
+            PcNetPad now, prev;
+            Script(s, t, &now);
+            Script(s, t - 1, &prev);
+            for (b = 0; b < 6; b += 2) {
+                if (now.q[b] && !prev.q[b]) {
+                    int u, seen = 0;
+                    presses++;
+                    for (u = t; u < t + 64 && !seen; u++) {
+                        seen = node[0].applied[u][s].q[b] != 0;
+                    }
+                    lost += !seen;
+                }
+            }
+        }
+    }
+    CHECK(lost == 0, "%d of %d scripted presses never reached the server's frames", lost, presses);
+    PcNetServerReport(&node[0].srv, line, sizeof line);
+    fprintf(stderr, "[selftest]   server %s; presses %d, lost %d\n", line, presses, lost);
+    fprintf(stderr, "[selftest] race '%s', %d ticks: %s (%.1f s)\n", spec, ticks, gFails == fails0 ? "OK" : "FAILED",
+            (double)(PlatNetNowNs() - t0) / 1e9);
+    for (i = 1; i <= 2; i++) {
+        PcNetClientShutdown(&node[i].cli);
+    }
+    PcNetServerShutdown(&node[0].srv);
+    free(node);
+    return gFails - fails0;
+}
+
+/**
+ * One process of a race across processes (or machines): the server (@p serve) on @p addr, or a client joining
+ * @p addr. Prints the state every kNetHashEvery ticks and at the end ("[selftest] state T HASH") for comparison.
+ * @return 0 when the race ran to its end
+ */
+int Solo(int serve, const char* addr, int ticks)
+{
+    static Node* np;
+    PcNetServerCfg cfg;
+    char line[1024];
+    int t, hitchDone = 0, r = 0;
+    uint64_t endNs = 0, openNs;
+    np = (Node*)calloc(1, sizeof(Node));
+    if (!np) {
+        return 1;
+    }
+    Node& n = *np;
+    if (serve) {
+        memset(&cfg, 0, sizeof cfg);
+        if (PlatNetParse(addr, "127.0.0.1", &cfg.bind) < 0) {
+            return 1;
+        }
+        cfg.numSlots = kSlots;
+        cfg.slotRider[1] = 1;
+        cfg.buildId = 0xB1Du;
+        cfg.dataHash = 0xDA7Au;
+        cfg.desc = "selftest race\n";
+        if (PcNetServerOpen(&n.srv, &cfg) < 0) {
+            return 1;
+        }
+        openNs = Now(&n);
+        for (;;) {
+            ServerStep(&n, ticks);
+            if (!n.srv.started && Now(&n) - openNs > 60000000000ull) {
+                fprintf(stderr, "[selftest] the server: no start in 60 s\n");
+                return 1;
+            }
+            if (n.tick >= ticks) {
+                int s, all = 1;
+                for (s = 0; s < kSlots; s++) {
+                    all &= n.srv.cl[s].frameAck >= ticks - 1;
+                }
+                endNs = endNs ? endNs : Now(&n);
+                if (all || Now(&n) - endNs > 3000000000ull) {
+                    break;
+                }
+            }
+            PlatNetSleepUs(200);
+        }
+        PcNetServerReport(&n.srv, line, sizeof line);
+        PcNetServerShutdown(&n.srv);
+    } else {
+        if (PcNetClientOpen(&n.cli, addr, 0xB1Du, 0xDA7Au, -1, NULL) < 0) {
+            return 1;
+        }
+        while ((r = ClientStep(&n, 1, ticks, 0, &hitchDone)) == 0) {
+            PlatNetSleepUs(200);
+        }
+        PcNetClientReport(&n.cli, line, sizeof line);
+        PcNetClientShutdown(&n.cli);
+        if (r < 0) {
+            fprintf(stderr, "[selftest] the client failed\n");
+            return 1;
+        }
+    }
+    fprintf(stderr, "[selftest] %s %s\n", serve ? "server" : "client", line);
+    for (t = 0; t < ticks; t += kNetHashEvery) {
+        printf("[selftest] state %d %016llx\n", t, (unsigned long long)n.after[t]);
+    }
+    printf("[selftest] state %d %016llx\n", ticks - 1, (unsigned long long)n.after[ticks - 1]);
+    return 0;
+}
+
+} // namespace
+
+/**
+ * The session's self-test: the unit tests, then a loopback race per conditioner setting.
+ * @param ticks the race length in ticks (0: 1200)
+ * @param sims  conditioner strings (SSX3_NET_SIM's form; "" = none), null-terminated; null: none, then lat 50 / 100 /
+ *              150 ms with 10 ms jitter and 2% loss
+ * @return the number of failed checks
+ */
+int PcNetSelfTest(int ticks, const char* const* sims)
+{
+    static const char* const kDefault[] = { "", "lat=50,jit=10,loss=2", "lat=100,jit=10,loss=2",
+                                            "lat=150,jit=10,loss=2", "lat=50,jit=10,loss=2,hitch=300",
+                                            NULL };
+    int i;
+    gFails = 0;
+    TestQuantise();
+    TestCodecs();
+    TestConditioner();
+    fprintf(stderr, "[selftest] unit tests: %s\n", gFails ? "FAILED" : "OK");
+    for (i = 0; (sims ? sims : kDefault)[i]; i++) {
+        Race((sims ? sims : kDefault)[i], ticks > 0 && ticks < kMaxTicks - 400 ? ticks : 1200);
+    }
+    fprintf(stderr, "[selftest] %s: %d failed checks\n", gFails ? "FAILED" : "PASSED", gFails);
+    return gFails;
+}
+
+#ifdef PC_NET_SELFTEST_MAIN
+/**
+ * The standalone test binary: net_selftest [ticks] [conditioner ...] (all in one process), or one process of a race
+ * across processes: net_selftest --serve [host:]port ticks / net_selftest --join host:port ticks.
+ */
+int main(int argc, char** argv)
+{
+    setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc > 3 && (!strcmp(argv[1], "--serve") || !strcmp(argv[1], "--join"))) {
+        return Solo(!strcmp(argv[1], "--serve"), argv[2], atoi(argv[3]));
+    }
+    return PcNetSelfTest(argc > 1 ? atoi(argv[1]) : 0, argc > 2 ? (const char* const*)argv + 2 : NULL) ? 1 : 0;
+}
+#endif

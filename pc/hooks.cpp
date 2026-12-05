@@ -25,6 +25,7 @@
 #include "net/statehash.h"
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
+extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
 
 /**
  * tick_input (cGame::update, just before cAI::update): a descriptor race's pads from its input timeline
@@ -42,13 +43,15 @@ extern "C" void PcHook_tick_input(struct cGame* game)
 }
 
 /**
- * tick_end (cGame::update, at the end of a simulated tick): the rollback's record or check of the tick's state hash
+ * tick_end (cGame::update, at the end of a simulated tick): the net session's hash and inputs (pc/net/netgame.cpp,
+ * inert offline), the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
  * (pc/net/statehash.cpp), then a descriptor race's pre-race count and end (pc/net/race.cpp).
  * @param game the game module that has just simulated a tick
  */
 extern "C" void PcHook_tick_end(struct cGame* game)
 {
+    PcNetTickEnd(game);
     if (PcRollbackTickEnd(game)) {
         return;
     }

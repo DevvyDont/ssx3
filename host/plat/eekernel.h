@@ -56,7 +56,13 @@ int HostWaitHandleNs(void* handle, unsigned long long untilNs);
 /** The host time (HostMonotonicNs) the last vblank was delivered at. */
 unsigned long long HostLastVblankNs(void);
 
-/** The vblank period in host ns: 1001 / 60000 s, divided by SSX3_SPEED. */
+/**
+ * Round N1B, the online client's time dilation (notes/online/SESSION.md): the vblank, so the game's tick, comes
+ * @p rate times as often as on NTSC (1.0: 59.94 Hz; clamped to 0.8 .. 1.25). From the next vblank on.
+ */
+void HostSetVblankRate(double rate);
+
+/** The vblank period in host ns: 1001 / 60000 s (or the online pacer's, HostSetVblankRate), divided by SSX3_SPEED. */
 unsigned long long HostVblankPeriodNs(void);
 
 /**

@@ -31,6 +31,23 @@ int PcRollbackResimulating(void);
  */
 void PcRollbackConfirm(int aiTick);
 
+/**
+ * Turns rollback on for an online client (round N1B, pc/net/netgame.cpp): the ring holds @p maxDepth ticks plus
+ * margin, no sync test. A re-simulated tick's pads come from the race's input timeline at tick_input (pc/net/race.cpp,
+ * which the session corrects with PcRaceSetInput first), and its state hash becomes the frame's own (no comparison).
+ * Call it before the race's first frame.
+ */
+void PcRollbackOnline(int maxDepth);
+
+/**
+ * Asks for a rollback to the frame that simulated AI tick @p aiTick, done at the next frame's entry (the earliest
+ * of several requests wins); the frames from there to the present are re-simulated.
+ */
+void PcRollbackRequest(int aiTick);
+
+/** Online statistics: rollbacks done, frames re-simulated, requests too deep for the ring. */
+void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep);
+
 #ifdef __cplusplus
 }
 #endif

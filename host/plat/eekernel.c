@@ -139,6 +139,7 @@ static __thread int tSelf;                 // this host thread's EE thread id
 #define VBLANK_NS 16683333ull                // 1001 / 60000 s (NTSC field rate 59.94 Hz)
 #define HSYNC_NS 63556ull                    // 1 / 15734.26 s (NTSC line rate)
 
+static uint64_t gVblankNs = VBLANK_NS;     // the vblank period in EE ns: VBLANK_NS, or the online pacer's (N1B)
 static unsigned int gClockSpeed;            // SSX3_SPEED, read on the first clock reading (0 = not read yet)
 static uint64_t gClockEpoch;                // the host time of that reading: the scaled clock starts there
 
@@ -255,9 +256,16 @@ unsigned long long HostLastVblankNs(void)
     return gLastVblankHostNs;
 }
 
+void HostSetVblankRate(double rate)
+{
+    if (rate < 0.8 || rate > 1.25)
+        rate = rate < 0.8 ? 0.8 : 1.25;
+    __atomic_store_n(&gVblankNs, (uint64_t)((double)VBLANK_NS / rate), __ATOMIC_RELAXED);
+}
+
 unsigned long long HostVblankPeriodNs(void)
 {
-    return VBLANK_NS / HostClockSpeed();
+    return gVblankNs / HostClockSpeed();
 }
 
 static unsigned long long gMainWaitNs;     // round P1: HostMainWaitNs (written by main only)
@@ -533,9 +541,9 @@ static void Deliver(void)
     now = NowNs();
     if (now >= gNextVblank) {
         PumpBeforeVblank();             // round P1: the inputs since the last pump, for the pad sample (lock dropped)
-        gNextVblank += VBLANK_NS;
+        gNextVblank += gVblankNs;
         if (gNextVblank <= now)          // fell far behind (a breakpoint, a long load): don't replay every field
-            gNextVblank = now + VBLANK_NS;
+            gNextVblank = now + gVblankNs;
         gVblankCount++;
         gLastVblankHostNs = HostNs();
         if (gLockstep > 0 && gVblankCount % 600 == 0)    // round D1: progress (classic_check.sh's stall timeout)
