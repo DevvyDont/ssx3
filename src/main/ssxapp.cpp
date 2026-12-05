@@ -3636,6 +3636,7 @@ bool cGame::render()
     }
     ScriptEngine->Render();
     cBXLoadIndicator_Render(((void*)LoadIndicator));
+    PC_HOOK(track_clear_colour, this); // PC: an imported track's sky clear colour (pc/tracks/sky.cpp)
     GrMan->DrawFrame();
     cSSXAudio_Update(gSSXAudio, (float)mUpdateTick * (1.0f / 60.0f), 1);
     cWorldTriggerManager_Update(gWorldTriggerManager);

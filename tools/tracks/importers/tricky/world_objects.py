@@ -25,6 +25,8 @@ CHUNKS_V11 = {"models.json": ("models", "render"), "vertices.bin": ("vertices", 
               "cfaces.bin": ("cfaces", "sim"), "rails.json": ("rails", "sim")}
 MATERIAL_ALPHA = 0x60000        # PBD material flags: 0x20000 / 0x40000 on every texture with alpha (TRICKY.md 9.5)
 NO_TEXTURE = 0xFFFF             # a PBD material's texture word when it has none (TRICKY.md 12)
+SKY_AMBIENT = round(1.992 * 128)  # the sky's vertex colour: Tricky's sky node lights it with an ambient of 1.992
+                                 # (SLUS_203.26 0x1c7a78; x 128 by 0x1ce140), 255 on the 0x80 scale (TRICKY.md 15.2)
 # Tricky's rail surfaces (the SSF spline words) -> the IR enum; provisional (TRICKY.md 9.5)
 RAIL_SURFACE = {13: 10, 12: 9, 5: 4, 1: 0}
 MODE_BITS = {"FreerideMode": 1, "RaceMode": 2, "ShowoffMode": 4}     # IR: bit 0 freeride, 1 race, 2 freestyle
@@ -496,10 +498,12 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
         prov["instances"].append({"id": sid, "src": {"record": col, "flags": rec[3], "next": ins["next"],
                                                      "prev": ins["prev"]}})
         n_inst += 1
-    # the sky: one section-1 instance of the sky model, unlit (0x80)
+    # the sky: one section-1 instance of the sky model, lit as Tricky lights it (TRICKY.md 15.2): its sky node
+    # (0x1c79e8) builds a light matrix (0x1ce140) with no directional light and an ambient of 1.992 (x 128 = 254.976:
+    # 255 on the 0x80 scale) and alpha 1.0 (0x80); the band's top texels x 1.992 meet the world's clear colour
     ident = [1.0 if r == c else 0.0 for r in range(4) for c in range(4)]
     inst_out.append((*ident, 1.0, sky_model, n_col, -1, 1, 0, 7, 0, 0))
-    colors += bytes([0x80] * 4 * nverts[sky_model])
+    colors += bytes([SKY_AMBIENT, SKY_AMBIENT, SKY_AMBIENT, 0x80] * nverts[sky_model])
     prov["instances"].append({"id": "tricky:%s_SKY.PBD:model:0" % up, "src": {"sky": 1}})
     n_inst += 1
     if skipped:

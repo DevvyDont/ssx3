@@ -62,6 +62,11 @@ void PcTracksRaceLoad(const char* world, const char* path);
 
 /** Leaving the track: no reset volumes until the next world is picked (PcTracksLeave). */
 void PcTracksRaceClear(void);
+/**
+ * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
+ * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.
+ */
+void PcTracksSkyLoad(const char* world, const char* path);
 
 /**
  * Hook tick_input, each AI tick before cAI::update (pc/hooks.cpp, first): the development autopilot

@@ -5,6 +5,7 @@
 #include "bx/math3d.h"
 #include "be/beinterface.h"
 #include "object/skybox.h"
+#include "pc_hook.h"
 #include "render/ps2bezierman.h"
 #include "camera/camera.h"
 #include "visualfx/lensfx.h"
@@ -606,6 +607,7 @@ extern "C" void cGame_renderVideo(cGame* self)
     const tRGB black = { 0.0f, 0.0f, 0.0f };
     GrMan->SetScreenClearColour(black);
 #endif /* RETAIL_VTABLES */
+    PC_HOOK(track_clear_colour, self); // PC: an imported track's sky clear colour (pc/tracks/sky.cpp)
     // Storing through a pointer keeps the store ahead of the reload of GrMan.
     int* depthFogEnable = &cDepthFog_m_Enable;
     int saved = *depthFogEnable;

@@ -25,6 +25,7 @@ SCHEMA_11 = "1.1.0"         # written when any 1.1 chunk (IR.md 11) is present
 SCHEMA_12 = "1.2.0"         # written when the race chunk (IR.md 12) is present
 SCHEMA_13 = "1.3.0"         # written when the behaviours chunk (IR.md 13) is present
 SCHEMA_14 = "1.4.0"         # written when the manifest has rider_rules (IR.md 14)
+SCHEMA_15 = "1.5.0"         # written when sky.json has a clear_colour (IR.md 15)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -296,7 +297,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_14 if "rider_rules" in m else SCHEMA_13 if "behaviours.json" in files else \
+    m["schema"] = SCHEMA_15 if "clear_colour" in (ir.sky or {}) else SCHEMA_14 if "rider_rules" in m else \
+        SCHEMA_13 if "behaviours.json" in files else \
         SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
     m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
                    for n, b in sorted(files.items())]

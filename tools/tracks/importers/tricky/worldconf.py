@@ -1,0 +1,176 @@
+"""SSX Tricky's per-world configuration in its executable (round R4; TRICKY.md 15): the frame's clear colour.
+
+Tricky clears the frame to a colour of each world's own before it draws the world, and the sky's model is an open
+band (TRICKY.md 15.1): above it, the player sees that colour. The colour is not in the world's files. The executable
+holds it, in a table its game module fills in code. This module reads it from the user's own SLUS_203.26 (read only;
+the importer's disc), as the game does, with the evidence (addresses in that executable; no code is transcribed):
+
+- 0x257dc0 fills a table of 13 records of 148 bytes, one per world in the order of the world-name table at 0x332f28
+  (28-byte entries, the world's code name at +16: gari, snow, ..., alaska, ssxfe). It is straight-line stores plus one
+  loop, so this module runs it on a fake table with a small interpreter for the 21 instruction kinds it uses.
+- 0x17e148 (the game module's set-up) takes the record of the current world (index at 0x32b390 + 11000, clamped to
+  12) and stores its s32 words +72, +76, +80 divided by 255 at the module's +92 (an RGB of floats).
+- 0x180d08 (the module gaining focus) calls the graphics manager's slot at vtable +104 (0x1e8e20, the screen clear
+  colour: x 255 into +5924) with the module's +92. The frame's clear (0x1e4288) fills the frame with it, alpha 0x80.
+  Leaving the module (0x17ecf4) sets black again, as SSX 3's cGame::loseFocus does.
+
+The executable must be the one revision this module knows (ELF_SHA256); another one gets no colour and an
+`unsupported` entry. Standard library only.
+"""
+import hashlib
+import struct
+
+ELF_PATH = "SLUS_203.26"
+ELF_SHA256 = "494f94e0e4cebf09e282c4747f6426857b770ed0a11dc6568725fe39755bcf66"
+FILLER = 0x257dc0           # the table's filler: a0 = the table
+FILLER_END = 0x259028       # its end (the first instruction after its jr ra)
+RECORDS, RECORD = 13, 148   # 0x17e148 allocates 1,924 bytes = 13 x 148
+CLEAR = 72                  # a record's clear colour: s32 R, G, B (0-255) at +72, +76, +80
+NAMES, NAME_STRIDE, NAME_CODE = 0x332f28, 28, 16
+SITES = {"table": "elf:0x257dc0", "module": "elf:0x17e5f0", "focus": "elf:0x180d08", "setter": "elf:0x1e8e20",
+         "clear": "elf:0x1e4350"}
+EVIDENCE = ("SLUS_203.26: 0x257dc0 fills a 13 x 148-byte world table; 0x17e5f0 copies the world's record +72..+80 "
+            "/ 255 into the game module's +92; 0x180d08 (the module gaining focus) passes it to the graphics "
+            "manager's screen clear colour (0x1e8e20, read by the frame clear at 0x1e4350); 0x17ecf4 sets black "
+            "on leaving (TRICKY.md 15)")
+
+
+class WorldConfError(ValueError):
+    pass
+
+
+class Elf:
+    """A little-endian ELF32 executable's loadable segments, by virtual address."""
+
+    def __init__(self, data):
+        if data[:4] != b"\x7fELF" or data[4] != 1 or data[5] != 1:
+            raise WorldConfError("%s: not a little-endian ELF32 executable" % ELF_PATH)
+        self.data = data
+        phoff, = struct.unpack_from("<I", data, 28)
+        phentsize, phnum = struct.unpack_from("<HH", data, 42)
+        self.segs = []
+        for i in range(phnum):
+            ptype, off, vaddr, _, filesz, _, _, _ = struct.unpack_from("<8I", data, phoff + i * phentsize)
+            if ptype == 1:
+                self.segs.append((vaddr, off, filesz))
+
+    def offset(self, va, n=4):
+        for vaddr, off, size in self.segs:
+            if vaddr <= va and va + n <= vaddr + size:
+                return off + va - vaddr
+        raise WorldConfError("%s: address 0x%x is not in a loaded segment" % (ELF_PATH, va))
+
+    def word(self, va):
+        return struct.unpack_from("<I", self.data, self.offset(va))[0]
+
+    def cstr(self, va):
+        o = self.offset(va, 1)
+        return self.data[o:self.data.index(b"\0", o)].decode("latin-1")
+
+
+def _s16(x):
+    return x - 0x10000 if x & 0x8000 else x
+
+
+def _s32(x):
+    x &= 0xFFFFFFFF
+    return x - (1 << 32) if x & 0x80000000 else x
+
+
+def run_filler(elf, base=0x10000, stack=0x20000):
+    """Runs the filler (0x257dc0) on a zeroed fake table at @p base; returns the table's 13 x 148 bytes. Only the
+    instruction kinds the filler uses are known; any other one, a jump out or a runaway loop raises WorldConfError."""
+    mem = bytearray(stack + 0x1000)
+    gpr, fpr = [0] * 32, [0] * 32
+    gpr[4], gpr[29] = base, stack
+    pc, steps = FILLER, 0
+
+    def addr(w):
+        return (gpr[(w >> 21) & 31] + _s16(w & 0xFFFF)) & 0xFFFFFFFF
+
+    def execute(w):
+        op, rs, rt, rd = w >> 26, (w >> 21) & 31, (w >> 16) & 31, (w >> 11) & 31
+        imm = w & 0xFFFF
+        if op == 0:
+            fn = w & 63
+            if fn == 0:                                     # sll
+                gpr[rd] = _s32(gpr[rt] << ((w >> 6) & 31))
+            elif fn == 0x21:                                # addu
+                gpr[rd] = _s32(gpr[rs] + gpr[rt])
+            elif fn == 0x2D:                                # daddu
+                gpr[rd] = (gpr[rs] + gpr[rt]) & 0xFFFFFFFFFFFFFFFF
+            elif fn == 0x18:                                # mult (R5900: rd = lo)
+                gpr[rd] = _s32(_s32(gpr[rs]) * _s32(gpr[rt]))
+            else:
+                raise WorldConfError("filler: special function 0x%x at 0x%x" % (fn, pc))
+        elif op == 0x09:                                    # addiu
+            gpr[rt] = _s32(gpr[rs] + _s16(imm))
+        elif op == 0x0F:                                    # lui
+            gpr[rt] = _s32(imm << 16)
+        elif op == 0x0D:                                    # ori
+            gpr[rt] = gpr[rs] | imm
+        elif op == 0x0A:                                    # slti
+            gpr[rt] = 1 if _s32(gpr[rs]) < _s16(imm) else 0
+        elif op == 0x11 and rs == 4:                        # mtc1
+            fpr[rd] = gpr[rt] & 0xFFFFFFFF
+        elif op in (0x23, 0x31):                            # lw, lwc1
+            v = struct.unpack_from("<I", mem, addr(w))[0]
+            if op == 0x23:
+                gpr[rt] = _s32(v)
+            else:
+                fpr[rt] = v
+        elif op in (0x2B, 0x39):                            # sw, swc1
+            struct.pack_into("<I", mem, addr(w), (gpr[rt] if op == 0x2B else fpr[rt]) & 0xFFFFFFFF)
+        elif op in (0x37, 0x1B):                            # ld; ldr (its ldl pair at +7 checked below)
+            gpr[rt] = struct.unpack_from("<Q", mem, addr(w))[0]
+        elif op in (0x3F, 0x2D):                            # sd; sdr (its sdl pair checked below)
+            struct.pack_into("<Q", mem, addr(w), gpr[rt] & 0xFFFFFFFFFFFFFFFF)
+        elif op in (0x1A, 0x2C):                            # ldl, sdl: the other half of an 8-byte unaligned pair
+            nxt = elf.word(pc + 4)
+            pair = {0x1A: 0x1B, 0x2C: 0x2D}[op]
+            if nxt >> 26 != pair or (nxt >> 16) & 31 != rt or (nxt >> 21) & 31 != rs or \
+                    _s16(imm) != _s16(nxt & 0xFFFF) + 7:
+                raise WorldConfError("filler: an unpaired unaligned access at 0x%x" % pc)
+        else:
+            raise WorldConfError("filler: instruction 0x%08x at 0x%x" % (w, pc))
+        gpr[0] = 0
+
+    while True:
+        steps += 1
+        if steps > 100000 or not FILLER <= pc < FILLER_END:
+            raise WorldConfError("filler: left its body at 0x%x" % pc)
+        w = elf.word(pc)
+        if w >> 26 == 0 and w & 63 == 8 and (w >> 21) & 31 == 31:     # jr ra: run the delay slot, done
+            execute(elf.word(pc + 4))
+            break
+        if w >> 26 == 0x05:                                            # bne, with its delay slot
+            taken = gpr[(w >> 21) & 31] != gpr[(w >> 16) & 31]
+            target = pc + 4 + (_s16(w & 0xFFFF) << 2)
+            pc += 4
+            execute(elf.word(pc))
+            pc = target if taken else pc + 4
+            continue
+        if w >> 26 in (0x02, 0x03, 0x04, 0x14, 0x15, 0x01) or (w >> 26 == 0 and w & 63 in (8, 9)):
+            raise WorldConfError("filler: an unexpected branch or jump at 0x%x" % pc)
+        execute(w)
+        pc += 4
+    return bytes(mem[base:base + RECORDS * RECORD])
+
+
+def read(disc):
+    """-> ({world code: (r, g, b)}, the executable's sha256) from the disc's SLUS_203.26 (WorldConfError when it is not
+    the known revision or the table does not decode)."""
+    data = disc.read(ELF_PATH)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != ELF_SHA256:
+        raise WorldConfError("%s: sha256 %s is an unsupported revision" % (ELF_PATH, digest))
+    elf = Elf(data)
+    table = run_filler(elf)
+    out = {}
+    for k in range(RECORDS):
+        code = elf.cstr(elf.word(NAMES + k * NAME_STRIDE + NAME_CODE))
+        rgb = struct.unpack_from("<3i", table, k * RECORD + CLEAR)
+        if not all(0 <= c <= 255 for c in rgb):
+            raise WorldConfError("%s: world %s's clear colour %r is out of range" % (ELF_PATH, code, rgb))
+        out[code] = tuple(rgb)
+    return out, digest

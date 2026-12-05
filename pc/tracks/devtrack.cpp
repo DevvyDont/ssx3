@@ -300,6 +300,7 @@ extern "C" void PcTracksDevGameStart(void)
     char path[64];
     snprintf(path, sizeof path, "/DATA/WORLDS/%s.BIG", sDev.loc.engine);
     PcTracksRaceLoad(sDev.loc.engine, path);
+    PcTracksSkyLoad(sDev.loc.engine, path);
     if (!PcTracksEnter(&sDev.loc, kDevHost))
         HostFatal("tracks", "dev track %s: location %d not entered (the line above says why); stopped, not falling "
                   "back to retail Snow Jam", sDev.loc.engine, kPcTracksLocation);

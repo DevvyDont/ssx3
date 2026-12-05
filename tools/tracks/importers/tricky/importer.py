@@ -34,14 +34,15 @@ import race  # noqa: E402
 import behaviours  # noqa: E402
 import surfaces  # noqa: E402
 import world_objects  # noqa: E402
+import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 8            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 9            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
                                 # forces, doors, the lap gate; T5A); 8: the rider rules (IR 1.4: Tricky's take-off,
                                 # no early damping and no vertical loss), dead-end AI paths extended past the finish
-                                # (T5B)
+                                # (T5B); 9: the sky's clear colour (IR 1.5) and light (255) from SLUS_203.26 (R4)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -114,6 +115,7 @@ class World:
         if (serial, ver) != (SERIAL, VER):
             raise ImportError_("disc %s VER %s: this importer knows %s VER %s" % (serial, ver, SERIAL, VER))
         self.serial, self.ver = serial, ver
+        self.disc = disc                    # the executable's world table (the sky's clear colour, worldconf.py)
         self.path = "DATA/MODELS/%s.BIG" % name
         self.big = disc.read(self.path)
         digest = hashlib.sha256(self.big).hexdigest()
@@ -218,6 +220,19 @@ def build(world):
     unsupported.append({"source": "tricky:%s_SKY.PBD:models" % up,
                         "what": "the sky dome (%d model, %d materials): geometry arrives with meshes (IR 1.x)"
                                 % (sky["counts"]["models"], sky["counts"]["materials"])})
+    # the frame's clear colour behind the sky (IR 1.5; TRICKY.md 15): the executable's world table, not the world's
+    # files; Tricky's sky model is an open band, and the player sees this colour above it
+    try:
+        clears, elf_sha = worldconf.read(world.disc)
+    except (worldconf.WorldConfError, discmod.DiscError) as e:
+        unsupported.append({"source": "tricky:%s" % worldconf.ELF_PATH,
+                            "what": "the sky's clear colour: %s (the frame clears to black)" % e})
+    else:
+        out.sky["clear_colour"] = list(clears[code])
+        if all(m["path"] != worldconf.ELF_PATH for m in world.origin_members):
+            world.origin_members.append({"path": worldconf.ELF_PATH, "sha256": elf_sha})
+        out.provenance["sky_clear"] = [{"id": "tricky:%s:%s" % (SERIAL, worldconf.SITES["table"]),
+                                        "src": {"world": code, "evidence": worldconf.EVIDENCE}}]
 
     # starts: the AIP's six lanes; free ride starts on lane 0
     a = aip.decode(world.member(".aip"))

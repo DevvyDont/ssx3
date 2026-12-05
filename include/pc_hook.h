@@ -184,6 +184,9 @@ PC_HOOK_DECL(track_start, (struct cRider* rider, struct t4Vector* pos, struct t4
 PC_HOOK_DECL(track_music_location, (int* location));
 struct cSSXAudio;
 PC_HOOK_DECL(track_music_peak, (struct cSSXAudio* audio, int* peak, int type));
+/* cGame::render and cGame_renderVideo (a scripted scene's frame, after its black clear colour), just before DrawFrame:
+ * an imported track's frame clears to its source game's colour (Tricky's open sky bands; pc/tracks/sky.cpp). */
+PC_HOOK_DECL(track_clear_colour, (struct cGame* game));
 
 #else /* the PS2 build */
 

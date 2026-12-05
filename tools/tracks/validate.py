@@ -300,6 +300,17 @@ def check_sky(ir, errs):
         errs.append("sky: geometry must be none, native, instances or dome (IR.md 5, 11.5)")
     elif sky.get("geometry") == "native" and "sky" not in ir.native:
         errs.append("sky: geometry native without native/sky.json")
+    # schema 1.5 (IR.md 15): the frame's clear colour behind the sky, 3 ints 0-255, with its evidence in provenance
+    if "clear_colour" in sky:
+        c = sky["clear_colour"]
+        if not (isinstance(c, list) and len(c) == 3 and
+                all(isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 255 for v in c)):
+            errs.append("sky: clear_colour must be [r, g, b], ints 0-255 (IR.md 15)")
+        ent = ir.provenance.get("sky_clear")
+        if not (isinstance(ent, list) and len(ent) == 1 and isinstance(ent[0], dict) and
+                isinstance(ent[0].get("id"), str) and isinstance(ent[0].get("src"), dict) and
+                isinstance(ent[0]["src"].get("evidence"), str) and ent[0]["src"]["evidence"]):
+            errs.append("provenance: sky_clear needs one {id, src: {evidence}} for sky.clear_colour (IR.md 15)")
 
 
 def check_markers(ir, errs, lo, hi):

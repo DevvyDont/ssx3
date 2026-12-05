@@ -43,13 +43,13 @@ import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 8    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 9    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
                         # in the behaviour member, version 2: forces, toggles, the lap gate, T5A (listed, the value
                         # stayed 6); 8: IR 1.4's rider rules: patch flag 0x20, the behaviour member's version 3
-                        # rules word, T5B)
+                        # rules word, T5B; 9: IR 1.5's sky clear colour in the sky member, R4)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -298,6 +298,21 @@ def lap_length(race):
     top = max(I.hexf(p["distance_left"]) for p in paths)
     end = min(I.hexf(p["distance_left"]) - ln(p) for p in paths)
     return top - end
+
+
+SKY_MAGIC, SKY_VERSION = b"PCTS", 1
+SKY_MEMBER = struct.Struct("<4sII4B")   # magic, version, flags, the clear colour's r, g, b, 0 (pc/tracks/sky.cpp)
+SKY_CLEAR = 1                           # flags: the frame clears to the colour, not SSX 3's black (IR 1.5)
+
+
+def sky_member(ir):
+    """The world's sky member, data/worlds/<name>.sky (pc/tracks/sky.cpp; COMPILER.md 14), or None when the IR's sky
+    has no clear colour (SSX 3's black stays). Little-endian SKY_MEMBER: "PCTS", version 1, flags (SKY_CLEAR), the
+    colour's r, g, b (0-255) and a zero byte."""
+    c = (ir.sky or {}).get("clear_colour")
+    if c is None:
+        return None
+    return SKY_MEMBER.pack(SKY_MAGIC, SKY_VERSION, SKY_CLEAR, c[0], c[1], c[2], 0)
 
 
 def behaviour_member(ir, handles_of=None):
@@ -713,10 +728,11 @@ def world_checksum(sections):
     return struct.unpack("<I", h.digest()[:4])[0]
 
 
-def ids(sections, unsupported, beh=None):
+def ids(sections, unsupported, beh=None, sky=None):
     """(sim id, full id) of the compiled world (PLAN 6): sha256 over the decompressed blocks, keyed by section name,
     type and RID, in that order; the sidecar's sim sections (none in schema 1); the manifest's unsupported list; the
-    runtime sim-ABI version. The full id adds the render blocks (textures, lights, audio)."""
+    runtime sim-ABI version. The full id adds the render blocks (textures, lights, audio) and the sky member (@p sky,
+    render only; absent, the id is unchanged)."""
     def one(render):
         h = hashlib.sha256(b"SSX3TRACKID\0" + struct.pack("<II", SIM_ABI, 1 if render else 0))
         rows = []
@@ -737,6 +753,8 @@ def ids(sections, unsupported, beh=None):
         else:
             h.update(struct.pack("<I", 0))  # no sidecar sim sections: the schema 1 / 1.1 form
         h.update(I.canonical_json(unsupported))
+        if render and sky:                  # the sky member (IR 1.5's clear colour): render only
+            h.update(struct.pack("<II", 2, len(sky)) + sky)
         return h.hexdigest()
     return one(False), one(True)
 
@@ -832,8 +850,11 @@ def main():
         return 1
     if beh:
         members.append(("data/worlds/%s.beh" % low, beh))
+    sky_m = sky_member(ir)
+    if sky_m:
+        members.append(("data/worlds/%s.sky" % low, sky_m))
     big = R.write_big(BIG_TRAILER, members)
-    sim, full = ids(lay["sections"], ir.manifest.get("unsupported", []), beh)
+    sim, full = ids(lay["sections"], ir.manifest.get("unsupported", []), beh, sky_m)
     sha = lambda b: hashlib.sha256(b).hexdigest()
     rep.update({"compiler": COMPILER_VERSION, "sim_abi": SIM_ABI, "ir_hash": I.ir_hash(a.ir), "sim_id": sim,
                 "full_id": full, "big_sha256": sha(big), "sdb_sha256": sha(sdb), "ssb_sha256": sha(ssb),
@@ -842,7 +863,8 @@ def main():
                 "modes": sorted(set(modes), key=list(MODE_BITS).index), "patches": len(ir.patches),
                 "reset_volumes": len((ir.race or {}).get("reset_volumes", [])),
                 "behaviours": len((ir.behaviours or {}).get("behaviours", [])),
-                "beh_sha256": sha(beh) if beh else None})
+                "beh_sha256": sha(beh) if beh else None,
+                "sky_clear": (ir.sky or {}).get("clear_colour")})
     imap = lay["stats"].pop("instances_ir", None)
     rep["derived_match"] = lay["stats"]
     if imap is not None and len(imap) != len(ir.instances):
