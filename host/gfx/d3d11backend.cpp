@@ -255,7 +255,7 @@ static const char kShaderSource[] =
     "\n"
     "// the terrain (round S2, RENDERER3D.md §3.2): a patch grid in one pass, the PS2's base pass then its\n"
     "// lightmap pass (ALPHA_2 mode 8 on the base pass's colour: Cv = ((Cd - Cs) * As >> 7), COLCLAMP), as\n"
-    "// GfxTerrainShade\n"
+    "// GfxTerrainShade; the frame alpha is the base pass's (round V2: FRAME_2 masks the lightmap pass's)\n"
     "struct sTerrainIn { float3 mPos : POSITION; float2 mUv : TEXCOORD0; float2 mLightUv : TEXCOORD1; };\n"
     "struct sTerrainOut {\n"
     "    float4 mPos : SV_Position;\n"
@@ -294,7 +294,7 @@ static const char kShaderSource[] =
 
     "    float4 lm = floor(gLightPage.SampleLevel(gLightSampler, i.mLightUv, 0) * 255.0 + 0.5);\n"
     "    float3 c = min(floor(max(base.rgb - lm.rgb, 0.0) * lm.a / 128.0), 255.0);\n"
-    "    return float4(c / 255.0, lm.a / 128.0);\n"
+    "    return float4(c / 255.0, base.a / 128.0);\n"
     "}\n"
     "\n"
     "#ifdef TAA\n"

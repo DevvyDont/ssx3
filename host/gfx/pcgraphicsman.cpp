@@ -1058,7 +1058,8 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
     StateFromDrawState(w, mTexFunc, &st);
     if (pass2) {
         // GS context 2 (cPS2DeferManager_writeStateChange; as addCharRecord's environment pass): TEX0_2 = texture 1
-        // with its function, ALPHA_2 = word 1 bits 7-11 with FIX_2 = word 0 bits 20-27, CLAMP_2 = word 0 bits 4-5
+        // with its function, ALPHA_2 = word 1 bits 7-11 with FIX_2 = word 0 bits 20-27, CLAMP_2 = word 0 bits 4-5;
+        // no frame alpha writes (FRAME_2)
         int tex2 = (short)(w[4] >> 16);
         st.mTexture = (short)(tex2 >= 0 ? tex2 : -1);
         st.mTexFunc = tex2 >= 0 && tex2 < kMaxTextures ? mTexFunc[tex2] : kGfxTfxModulate;
@@ -1073,6 +1074,7 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
         int clamp = (w[0] >> 4) & 3;
         st.mClampU = clamp == 3 || clamp == 2;
         st.mClampV = clamp == 3 || clamp == 1;
+        st.mWriteMask |= kGfxWriteNoAlpha;      // round V2: FRAME_2 FBMSK 0xFF000000 (flipDisplayBuffers)
     }
     st.mPerspective = 1;
     st.mMipmap = 1;
@@ -1715,7 +1717,8 @@ const unsigned char* cPCGraphicsMan::litColours(const sGfxModelMesh* mesh, int c
  * Queues chunk @p chunk of the character part @p mesh as one record in the current view and draw state (program 6,
  * the chunk's textures): the main pass (@p envPass 0: context 1, the chunk's triangles) or the environment pass (1:
  * context 2, VU1.md §6 program 0xB58: the spec texture m_texid[1], ALPHA_2 from word 1 bits 7-11 with FIX from word
- * 0 bits 20-27, CLAMP_2 from word 0 bits 4-5, the same tests; the batches the chain re-draws). @p vertices / @p
+ * 0 bits 20-27, CLAMP_2 from word 0 bits 4-5, the same tests, no frame alpha writes (round V2: FRAME_2 FBMSK); the
+ * batches the chain re-draws). @p vertices / @p
  * colours: the part's skinned vertices (world space) and lit colours. @return 1 when queued
  */
 int cPCGraphicsMan::addCharRecord(const sGfxCharMesh* mesh, int chunk, int envPass, const sGfxModelVertex* vertices,
@@ -1750,6 +1753,7 @@ int cPCGraphicsMan::addCharRecord(const sGfxCharMesh* mesh, int chunk, int envPa
         int clamp = (w[0] >> 4) & 3;
         st.mClampU = clamp == 3 || clamp == 2;
         st.mClampV = clamp == 3 || clamp == 1;
+        st.mWriteMask |= kGfxWriteNoAlpha;      // round V2: FRAME_2 FBMSK 0xFF000000 (flipDisplayBuffers)
     }
     st.mPerspective = 1;
     st.mMipmap = 1;

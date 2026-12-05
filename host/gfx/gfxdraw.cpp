@@ -483,7 +483,7 @@ void GfxTerrainShade(const int base[4], const int lm[4], int out[4])
         int v = d > 0 ? (d * lm[3]) >> 7 : 0;
         out[k] = v > 255 ? 255 : v;
     }
-    out[3] = lm[3];
+    out[3] = base[3] > 255 ? 255 : base[3];         // round V2: the base pass's As (FRAME_2 masks alpha)
 }
 
 /** World point (@p x, @p y, @p z) through view @p m into a line vertex of colour @p rgb. */

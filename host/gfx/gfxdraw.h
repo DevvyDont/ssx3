@@ -627,7 +627,9 @@ const unsigned short* GfxPatchGridIndices();
 /**
  * The terrain's one-pass colour (RENDERER3D.md §3.2) from the base texel @p base and the light-page texel @p lm (GS
  * bytes, alpha 0x80 = 1.0): the PS2's lightmap pass, ALPHA_2 mode 8 on the base pass's frame colour, Cv = ((Cd - Cs)
- * * As >> 7) clamped to 0..255, and the frame alpha it leaves (As). @p out: R, G, B, A.
+ * * As >> 7) clamped to 0..255, and the frame alpha the two passes leave: the base pass's As (the base texel's alpha
+ * x the vertex alpha 0x80), since the lightmap pass draws on GS context 2, whose FRAME_2 masks the alpha byte
+ * (FBMSK 0xFF000000, flipDisplayBuffers; round V2: the shine pass reads it as Ad). @p out: R, G, B, A.
  */
 void GfxTerrainShade(const int base[4], const int lm[4], int out[4]);
 

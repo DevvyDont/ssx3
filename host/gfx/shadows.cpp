@@ -343,6 +343,7 @@ void cPCGraphicsMan::queueShadows()
             st.mClampU = st.mClampV = 1;
             st.mBilinear = 1;
             st.mPerspective = 1;
+            st.mWriteMask = kGfxWriteNoAlpha;  // round V2: GS context 2, FRAME_2 FBMSK 0xFF000000 (flipDisplayBuffers)
             memcpy(st.mScissor, draw.mState.mScissor, sizeof st.mScissor);
             sGfxRecord* r = GfxDrawListAddRecord(&mList, st, draw.mSortState, draw.mSortView);
             if (!r)
@@ -384,11 +385,19 @@ void cPCGraphicsMan::queueShadows()
 
 /**
  * Round V1: the shine pass of patch record @p rec (drawn by @p draw), cPS2BezierMan_addShinePass's: a mesh record of
- * its grid in the same view and sort words, so the same depth (Z test GEQUAL), coloured 0x80 as chains 1 / 2 colour
- * every vertex, with uv = (n, 1) x the shine matrix AddPatch kept (n the patch's normal at the grid point), texture 1 =
- * the patch's m_sTextures[2] or mSpecTexID when that is negative, with its function, clamped (word 0 |= 0x30), and
- * ALPHA_2 mode 17 (Cs x Ad + Cd: Ad the frame alpha the lightmap pass left, so the glint fades in baked shade) for
- * flag 0x400000, else mode 2 (Cs + Cd). The PS2 queues it in the draw ring right behind the patch (TERRAIN.md §5-6).
+ * its grid in the same view and sort words, coloured 0x80 as chains 1 / 2 colour every vertex, with uv = (n, 1) x the
+ * shine matrix AddPatch kept (n the patch's normal at the grid point), texture 1 = the patch's m_sTextures[2] or
+ * mSpecTexID when that is negative, with its function, clamped (word 0 |= 0x30), and ALPHA_2 mode 17 (Cs x Ad + Cd)
+ * for flag 0x400000, else mode 2 (Cs + Cd). The PS2 queues the pass in the draw ring right behind the patch
+ * (continuation flag 1: the patch's bucket; TERRAIN.md sections 5-6). Round V2 (the white streaks seen through the
+ * map):
+ *   - the tests are DrawPatches' pushed state's, which addShinePass copies: TEST from the patch's word 1 (ZTST
+ *     GEQUAL, so the same depth as the patch and nothing nearer; ATE ALWAYS, AREF) and ZBUF's ZMSK (bit 22). The
+ *     patch record's own draw state carries none (the back ends draw patches with the terrain's fixed tests), so a copy
+ *     of it drew the shine with no Z test, through everything in front of the patch;
+ *   - GS context 2 never writes the frame alpha (FRAME_2 FBMSK 0xFF000000, flipDisplayBuffers), so Ad is what the
+ *     patch's base pass wrote, the base texel's alpha (GfxTerrainShade): on the shine patches' snow and ice a gloss
+ *     mask (0-81 of 0x80, means 6-19), so the glint shows on the mask's specks only.
  * @return 1 when queued
  */
 int cPCGraphicsMan::shinePass(const sGfxDraw& draw, const sGfxRecord& rec)
@@ -412,7 +421,16 @@ int cPCGraphicsMan::shinePass(const sGfxDraw& draw, const sGfxRecord& rec)
             mv[k].mNx = n[0], mv[k].mNy = n[1], mv[k].mNz = n[2];
         }
     }
-    sGfxRenderState st = draw.mState;          // the patch's tests and scissor
+    sGfxRenderState st = draw.mState;          // the patch's scissor
+    const unsigned int w1 = draw.mSortState[1];  // round V2: gsPacket_addTest / gsPacket_addZBuf of the patch's word 1
+    const unsigned int atest = (w1 >> 20) & 3, ztest = (w1 >> 23) & 3;
+    st.mAlphaTest = 1;
+    st.mAlphaFunc = atest == 2 ? kGfxAlphaLess : (atest == 3 ? kGfxAlphaGreater : kGfxAlphaAlways);
+    st.mAlphaRef = (unsigned char)((w1 >> 12) & 0xFF);
+    st.mAlphaFail = kGfxAFailFbOnly;
+    st.mZTest = 1;
+    st.mZFunc = ztest == 1 ? kGfxZGEqual : (ztest == 0 ? kGfxZGreater : kGfxZAlways);
+    st.mZWrite = ((w1 >> 22) & 1) == 0;
     st.mTexture = (short)tex;
     st.mTexFunc = mTexFunc[tex];
     st.mBlend = 1;
@@ -426,6 +444,7 @@ int cPCGraphicsMan::shinePass(const sGfxDraw& draw, const sGfxRecord& rec)
     st.mBilinear = 1;
     st.mPerspective = 1;
     st.mMipmap = 1;
+    st.mWriteMask |= kGfxWriteNoAlpha;          // round V2: context 2 leaves the frame alpha (FRAME_2 FBMSK)
     sGfxRecord* r = GfxDrawListAddRecord(&mList, st, draw.mSortState, draw.mSortView);
     if (!r)
         return 0;
