@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "pc_hook.h"
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
@@ -995,7 +996,8 @@ void cRider::applyJumpPop(float speedFactor)
     float len = Len_4298(VEL_4298);
     if (TerminalVelocity < len)
         ScaleEq_4298(VEL_4298, TerminalVelocity / len);
-    if (speedFactor >= 0.0f && (mGroundMaterial < 11 || mGroundMaterial > 13)) {
+    if (speedFactor >= 0.0f && (mGroundMaterial < 11 || mGroundMaterial > 13) &&
+        !PC_HOOK_HANDLED(takeoff_damping, this)) {
         float tParam = (float)(AITick() - mRiderHandler->AITickOnGainFocus) * 0.01666666753590107f;
         float k;
         if (tParam <= 0.5388872623443604f) {

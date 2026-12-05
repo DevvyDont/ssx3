@@ -24,6 +24,7 @@ SCHEMA = "1.0.0"
 SCHEMA_11 = "1.1.0"         # written when any 1.1 chunk (IR.md 11) is present
 SCHEMA_12 = "1.2.0"         # written when the race chunk (IR.md 12) is present
 SCHEMA_13 = "1.3.0"         # written when the behaviours chunk (IR.md 13) is present
+SCHEMA_14 = "1.4.0"         # written when the manifest has rider_rules (IR.md 14)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -61,6 +62,9 @@ MODES = ("freeride", "race", "freestyle")
 START_KINDS = ("freeride", "lane", "spawn")
 START_PATHS = ("ai_path", "track_path")     # schema 1.2: a start's paths (race.json indices), optional
 SCRIPTS = ("none", "native", "behaviours")
+# schema 1.4 (IR.md 14): the manifest's rider_rules, the source game's take-off rules where they differ from SSX 3's;
+# each is a bool, SSX 3's rule when absent (true)
+RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss")
 
 # file -> (kind, class); "native/..." files take the class of the kind they annotate
 CHUNKS = {
@@ -292,8 +296,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_13 if "behaviours.json" in files else SCHEMA_12 if "race.json" in files else \
-        SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
+    m["schema"] = SCHEMA_14 if "rider_rules" in m else SCHEMA_13 if "behaviours.json" in files else \
+        SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
     m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
                    for n, b in sorted(files.items())]
     m.setdefault("unsupported", [])

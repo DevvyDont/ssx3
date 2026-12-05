@@ -159,6 +159,19 @@ PC_HOOK_DECL_INT(track_results_option, (int option));
  * left just measured (in and out): an imported track's lap gate adds the laps still to ride (pc/tracks/race.cpp). */
 PC_HOOK_DECL(track_path_init, (struct cRider* rider));
 PC_HOOK_DECL(track_path_dist, (struct cRider* rider, float* distLeft));
+/* cRider::applyJumpPop, before the early take-off damping (x 0.694 within 0.54 s of a landing, off the superpipes):
+ * nonzero skips it for an imported track whose source game has no such damping (rider_rules, pc/tracks/race.cpp). */
+PC_HOOK_DECL_INT(takeoff_damping, (struct cRider* rider));
+/* cRider::initPath, the rider just put at its start lane (@p pos, @p dir; cRider::putAt dropped it to the ground): an
+ * imported track's lane that starts in the air is put back at its own height (pc/tracks/race.cpp). */
+struct t4Vector;
+PC_HOOK_DECL(track_start, (struct cRider* rider, struct t4Vector* pos, struct t4Vector* dir));
+/* cSSXAudio::StartLocationMusic (the hub test) and cSSXAudio::GetSongCategory: the race's location id, which an
+ * imported track's location 22 answers as its host event's location (pc/tracks/location.cpp); and the mountain
+ * radio's peak ambience (@p type: the caller's ePeakBit, kPEAKBIT_FromLocation to take it from the location). */
+PC_HOOK_DECL(track_music_location, (int* location));
+struct cSSXAudio;
+PC_HOOK_DECL(track_music_peak, (struct cSSXAudio* audio, int* peak, int type));
 
 #else /* the PS2 build */
 

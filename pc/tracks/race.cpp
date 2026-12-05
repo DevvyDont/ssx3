@@ -26,7 +26,19 @@
 //      has still to ride; the count is recomputed every tick from the lowest distance left so far (MinDistanceLeft, a
 //      rider field) and the distance just measured, so the race position, the AI's catch-up and the results'
 //      estimates count laps, and the path events (the finish) fire on the last lap only, where the offset is 0.
-// 3. The development autopilot, SSX3_TRACK_AUTOPILOT=1 (a test switch, not a setting; COMPILER.md 8): the local human's
+// 3. Rider rules (round T5B; COMPILER.md 12): the member's version 3 adds a word of the source game's take-off rules.
+//    - kRuleNoTakeoffDamping (manifest rider_rules.early_takeoff_damping false): hook takeoff_damping skips
+//      cRider::applyJumpPop's early take-off damping (x 0.694 within 0.54 s of a landing), which SSX 3 applies off its
+//      superpipes and Tricky never does (RECON_U.md 1.4). The vertical take-off loss is world data instead: the
+//      compiler sets SSX 3's own patch flag 0x20 on every patch of such a world.
+//    - Fixed for the race: the member is read when the world is picked, so prediction and re-simulation agree.
+// 4. Start lanes in the air (round T5B): hook track_start, after cRider::initPath put a rider at its start lane
+//    (cRider::putAt drops it onto the ground below). A lane of an imported track whose stored start lies more than
+//    kAirStart above that ground is put back at its own height (putAt with no drop), as the source game holds its
+//    riders at the lanes during the countdown (Tricky's Alaska: the floating gate, RECON_U.md 2.5). The gate holds it
+//    there (MS_Static) until it opens; the gate launch then finds no ground and leaves in natural air (cGateControl::
+//    doGateLaunch). Placement only: deterministic, at the race's load.
+// 5. The development autopilot, SSX3_TRACK_AUTOPILOT=1 (a test switch, not a setting; COMPILER.md 8): the local human's
 //    pad comes from pc/net's input bot (PcNetGlueBot: the stick toward the AI path ahead, tuck, a jump when slow) in a
 //    descriptor race (SSX3_RACE: the bot's values become the device pad that pc/net/race.cpp samples). Off by default;
 //    it never runs in a retail path.
@@ -93,8 +105,10 @@ enum {
     kMaxForces = 128,       ///< Megaplex 42
     kMaxTriggers = 128,     ///< Megaplex 16
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
-    kBehVersion = 2,        ///< 1 (T3A): reset volumes only, still read
-    kBehHeader = 32,
+    kBehVersion = 3,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; both still read
+    kBehHeader2 = 32,
+    kBehHeader = 36,
+    kRuleNoTakeoffDamping = 1,  ///< the rules word: no early take-off damping (hook takeoff_damping)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
     kForceFlat = 1,
@@ -107,6 +121,12 @@ enum {
     kNoticeTicks = 180      ///< how long a lap call-out stays (3 s)
 };
 const float kHoldDamp = 0.92f;  ///< LapBoost's own velocity damping (TRICKY.md 13.2)
+/**
+ * A start lane more than this (cm) above the ground putAt found starts in the air: SSX 3's own reach of the ground
+ * below a rider, the 100 cm below its position that cGroundMotion::setupGroundVectors probes. A rider standing higher
+ * has no ground in SSX 3's sense, as at the source game's lanes (COMPILER.md 12.3 lists the imported lanes' heights).
+ */
+const float kAirStart = 100.0f;
 
 struct RaceState {
     int count;
@@ -116,6 +136,8 @@ struct RaceState {
     Trigger trigger[kMaxTriggers];
     Target target[kMaxTargets];
     int lapPasses;          ///< 0: no lap gate
+    unsigned int rules;     ///< kRuleNoTakeoffDamping (version 3)
+    int airStarts;          ///< the log only: lanes started in the air since the world was picked
     float lapLength;        ///< cm a lap adds to the distance left
     int resets;             ///< resets the volumes started since the world was picked (the log line)
     int snaps, opened;      ///< the log lines: ZBoost moves, door instances changed
@@ -203,7 +225,8 @@ void ReadBox(const unsigned char* p, ResetVolume& v)
  * f32 axis[3][3], half extents in cm). Version 2: "PCTB", u32 2, u32 counts of the reset volumes, forces, toggle
  * triggers and toggle targets, u32 lap passes, f32 lap length; then the volumes (a box, u32 toggle group); the forces
  * (a box, f32 dir[3], target, rate, u32 flags, f32 zTarget, snap); the triggers (a box, u32 group); the targets (u32
- * handle, group, actions).
+ * handle, group, actions). Version 3: version 2's header and a u32 of rider rules (kRuleNoTakeoffDamping), then the
+ * same records.
  */
 extern "C" void PcTracksRaceLoad(const char* world, const char* path)
 {
@@ -218,24 +241,30 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     static unsigned char buf[kBehHeader + kMaxVolumes * 52 + kMaxForces * 80 + kMaxTriggers * 52 + kMaxTargets * 12];
     unsigned int ver = 0;
     if (len < 12 || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
-        memcmp(buf, "PCTB", 4) != 0 || ((ver = Le32(buf + 4)) != 1 && ver != kBehVersion) ||
-        (ver == kBehVersion && len < kBehHeader))
-        HostFatal("tracks", "%s: %s is not a version-1 or -%d behaviour member: recompile the track "
+        memcmp(buf, "PCTB", 4) != 0 || (ver = Le32(buf + 4)) < 1 || ver > kBehVersion ||
+        (ver == 2 && len < kBehHeader2) || (ver == kBehVersion && len < kBehHeader))
+        HostFatal("tracks", "%s: %s is not a version-1 to -%d behaviour member: recompile the track "
                   "(tools/tracks/compile.py)",
                   world, want, kBehVersion);
-    unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0;
+    unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0;
     float lap = 0.0f;
     const unsigned char* p = buf + 12;
     unsigned int vsize = 48;
-    if (ver == kBehVersion) {
+    if (ver >= 2) {
         vsize = 52;
         nf = Le32(buf + 12);
         nt = Le32(buf + 16);
         ng = Le32(buf + 20);
         passes = Le32(buf + 24);
         lap = LeF(buf + 28);
+        p = buf + kBehHeader2;
+    }
+    if (ver >= 3) {
+        rules = Le32(buf + 32);
         p = buf + kBehHeader;
     }
+    if (rules & ~(unsigned int)kRuleNoTakeoffDamping)
+        HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         (passes && !(lap > 0.0f)) || len != (unsigned int)(p - buf) + vsize * n + 80 * nf + 52 * nt + 12 * ng)
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes in %u bytes", world,
@@ -270,20 +299,22 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     sRace.nTargets = (int)ng;
     sRace.lapPasses = (int)passes;
     sRace.lapLength = lap;
+    sRace.rules = rules;
     HostLog("tracks", "%s: %d reset volume(s), %d force(s), %d toggle trigger(s) for %d instance(s), lap gate %d "
-            "pass(es) of %.0f cm", world, sRace.count, sRace.nForces, sRace.nTriggers, sRace.nTargets,
-            sRace.lapPasses, sRace.lapLength);
+            "pass(es) of %.0f cm, rider rules %#x", world, sRace.count, sRace.nForces, sRace.nTriggers, sRace.nTargets,
+            sRace.lapPasses, sRace.lapLength, sRace.rules);
 }
 
 /** Leaving the track (PcTracksLeave): no volumes until the next world is picked. */
 extern "C" void PcTracksRaceClear(void)
 {
-    if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets)
-        HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d door instance(s) opened this visit",
-                sRace.resets, sRace.snaps, sRace.opened);
+    if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
+        HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d door instance(s) opened, %d lane(s) started "
+                "in the air this visit", sRace.resets, sRace.snaps, sRace.opened, sRace.airStarts);
     sRace.count = sRace.nForces = sRace.nTriggers = sRace.nTargets = sRace.lapPasses = 0;
     sRace.lapLength = 0.0f;
-    sRace.resets = sRace.snaps = sRace.opened = 0;
+    sRace.rules = 0;
+    sRace.resets = sRace.snaps = sRace.opened = sRace.airStarts = 0;
 }
 
 namespace {
@@ -550,5 +581,39 @@ extern "C" void PcTracksTickInput(struct cGame* game)
             }
             break;
         }
+    }
+}
+
+/**
+ * Hook takeoff_damping (cRider::applyJumpPop, before the early take-off damping): an imported track whose source game
+ * has no such damping (the rules word's kRuleNoTakeoffDamping: Tricky, RECON_U.md 1.4) skips it, on every take-off.
+ * @return 1 (skip the damping) while such a track holds location 22, else 0 (SSX 3's rule)
+ */
+extern "C" int PcHook_takeoff_damping(cRider* rider)
+{
+    (void)rider;
+    return PcTracksActive() && (sRace.rules & kRuleNoTakeoffDamping) != 0;
+}
+
+/**
+ * Hook track_start (cRider::initPath, the rider just put at its start lane): while a track holds location 22, a lane
+ * whose start @p pos lies more than kAirStart above the ground putAt dropped the rider to starts at its own height
+ * (cRider::putAt with no drop: upright, the same anim), held by the gate until it opens.
+ * @param rider  the rider just placed
+ * @param pos    the lane's start (moved by the start gate's offset), as initPath passed it to putAt
+ * @param dir    the lane's direction
+ */
+extern "C" void PcHook_track_start(cRider* rider, t4Vector* pos, t4Vector* dir)
+{
+    if (!PcTracksActive() || !rider)
+        return;
+    const float above = pos->z - rider->mPosition.z;
+    const int air = above > kAirStart;
+    if (air)
+        rider->putAt(pos, &dir->x, -1.0f, 5);
+    if (!PcRollbackResimulating()) {
+        sRace.airStarts += air;
+        HostLog("tracks", "rider %d: lane start %.0f cm above the ground%s", rider->mAIIndex, above,
+                air ? ": starts in the air" : "");
     }
 }

@@ -48,6 +48,9 @@ void PcTracksLeave(void);
 /** 1 while a track holds location 22. */
 int PcTracksActive(void);
 
+/** The event's own location while a track holds location 22 (the host event it was entered from), else -1. */
+int PcTracksHostLocation(void);
+
 /** The dev selector at the game module's start (hook game_start): enters location 22 for the host event. */
 void PcTracksDevGameStart(void);
 

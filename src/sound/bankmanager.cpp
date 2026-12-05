@@ -3,6 +3,7 @@
 #include "be/beinterface.h"
 #include "sound/bankmonitor.h"
 #include "vtable.h"
+#include "pc_hook.h"
 #include "sound/ssxaudio.h"
 #include "sound/bankmanager.h"
 #include "sound/songinstance.h"
@@ -1306,6 +1307,7 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
         int peakNumber = type == kPEAKBIT_FromLocation
             ? cSSXAudio_GetLocationPeakBit(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)))
             : type;
+        PC_HOOK(track_music_peak, this, &peakNumber, type);
         if (peakNumber == kPEAKBIT_Peak1) {
             bmLoad_CF98(this, str_Peak1Amb, 8, kSONGTAG_Peak1Amb);
         } else if (peakNumber == kPEAKBIT_Peak2) {
@@ -1321,6 +1323,7 @@ void cSSXAudio::StartLocationMusic(int startEvent, int skipPeakTheme, int type, 
         return;
     }
     tBELocationDB info = *(tBELocationDB*)cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0));
+    PC_HOOK(track_music_location, &info.locationID);
     cMusicSys* mon = this;
     if (info.locationID >= kLOCATION_HUB_A && skipPeakTheme == 0 && requestLine == 0 && cSSXAudio_IsPeakChallengeEvent(this) == 0) {
         int peakNumber = cSSXAudio_GetLocationPeakBit(this, *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cAudioInterface_getBE(), 0)));
@@ -1600,6 +1603,7 @@ extern "C" int cSSXAudio_IsHalfpipeLocation(void* self, int id);
 int cSSXAudio::GetSongCategory()
 {
     int id = *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0));
+    PC_HOOK(track_music_location, &id);
     int result;
     if (cSSXAudio_IsPeakTimeEvent(this)) {
         result = 0;

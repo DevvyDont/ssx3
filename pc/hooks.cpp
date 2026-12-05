@@ -20,7 +20,8 @@
 // stream_pause, stream_focus (pc/net/rollback.cpp); race_fe, race_seed, race_views, race_camera, race_players,
 // race_player_input, race_mp_rules, race_hold, ai_rider, script_cast (pc/net/race.cpp); game_start, fe_start,
 // track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
-// (pc/tracks/results.cpp); track_path_init, track_path_dist (pc/tracks/race.cpp); world_alloc (pc/tracks/pools.cpp).
+// (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start (pc/tracks/race.cpp);
+// track_music_location, track_music_peak (pc/tracks/music.cpp); world_alloc (pc/tracks/pools.cpp).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/race.h"
 #include "net/rollback.h"

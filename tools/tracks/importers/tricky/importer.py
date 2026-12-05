@@ -35,11 +35,13 @@ import behaviours  # noqa: E402
 import surfaces  # noqa: E402
 import world_objects  # noqa: E402
 
-IMPORTER_VERSION = 7            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 8            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
-                                # forces, doors, the lap gate; T5A)
+                                # forces, doors, the lap gate; T5A); 8: the rider rules (IR 1.4: Tricky's take-off,
+                                # no early damping and no vertical loss), dead-end AI paths extended past the finish
+                                # (T5B)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -79,6 +81,18 @@ WORLDS = {
 }
 LM_PAGE = 128           # light page size in texels (TRICKY.md 3.4)
 LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch's edges (TRICKY.md 3.4)
+
+# Tricky's take-off rules where they differ from SSX 3's (IR.md 14; RECON_U.md 1.4, read in SLUS_203.26, the NTSC-U
+# ELF this importer knows): its form of cRider::applyJumpPop returns after the take-off event, so neither of SSX 3's
+# later penalties exists in Tricky, on any course.
+RULE_SITE = "elf:0x1284e0"
+RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False}
+RULE_EVIDENCE = {
+    "early_takeoff_damping": "Tricky's take-off (0x1284e0) has no early take-off damping: SSX 3 scales the velocity "
+                             "by 0.694 within 0.54 s of a landing off its superpipes (RECON_U.md 1.4.1)",
+    "vertical_takeoff_loss": "Tricky's take-off (0x1284e0) has no vertical-wall step: SSX 3 scales a take-off from a "
+                             "vertical wall by 0.8 unless the patch carries flag 0x20, as its superpipes do "
+                             "(RECON_U.md 1.4.1)"}
 
 
 class ImportError_(Exception):
@@ -224,7 +238,10 @@ def build(world):
         "event_scripts": "none",
         "peak": world.info["peak"],
         "unsupported": unsupported,
+        "rider_rules": dict(RIDER_RULES),
     }
+    out.provenance["rider_rules"] = [{"id": "tricky:%s:%s" % (SERIAL, RULE_SITE),
+                                      "src": {"rule": k, "evidence": RULE_EVIDENCE[k]}} for k in sorted(RIDER_RULES)]
     if not world.revision_known:
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
     names = _map_names(world, "INTERNAL INSTANCES")

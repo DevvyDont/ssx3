@@ -46,6 +46,19 @@ SOLID_MARGIN = 100.0        # cm added to a solid reset object's half extents: c
 THIN = 150.0                # cm: the least half extent of a trigger (a 40 x 40 m plane is crossed within a tick)
 
 
+# Dead-end AI paths (round T5B; TRICKY.md 14.3): SSX 3's rules for a computer at its path's end. Within END_MARGIN of
+# the end it looks for another path (cRider::updateAIPath, checkAIPathSwitch: a candidate needs more than END_MARGIN
+# left past its nearest point to the probe, LOOK_AHEAD past the rider); a computer scores only paths within REACH of
+# that probe (cComputer::scorePath); and one more than 10 m off its path for 223 ticks is reset to it
+# (cComputer::checkForReset). A path with no next path that ends before the finish therefore sends its computers
+# back to its end, again and again (the Trick Tutorial: its six paths end 41-52 m short of the line).
+LOOK_AHEAD = 796.0          # cm: the computer's aim point ahead along its path (cRider::calculateAheadDist)
+END_MARGIN = 200.0          # cm: checkAIPathSwitch's window at a path's end
+REACH = 5000.0              # cm: the farthest path cComputer::scorePath accepts from the probe
+RUN_OUT = LOOK_AHEAD + END_MARGIN   # cm past the finish: the aim point and the switch window stay on the path through
+                                    # the line
+
+
 class RaceError(ValueError):
     pass
 
@@ -122,6 +135,7 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
             if best is None or d < best[0]:
                 best = (d, k)
         st["track_path"] = best[1]
+    extend_dead_ends(up, ai, track, prov, unsupported)
     volumes = reset_volumes(up, s, pinst, names, prov, unsupported)
     # a reset volume holding a start position is not a fall-out zone: the riders start in it (Snowdream's
     # Mdl_Trigger_ResetStart around the gate reset every rider every 41 ticks until it left; round T6A)
@@ -134,6 +148,115 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
         prov.get("race_reset_volumes", [])
     volumes = [volumes[k] for k in keep]
     return {"ai_paths": ai, "track_paths": track, "checkpoints": [], "reset_volumes": volumes, "rules": {"laps": 1}}
+
+
+def _verts(p):
+    """A path's vertices (cm) from its IR form: the start, then each node's dir * horizontal length (the rise per cm
+    for z), in float32 as the game's walk sums them (paths.vertices)."""
+    return P.vertices({"start": [P.unhex(x) for x in p["start"]],
+                       "nodes": [[P.unhex(x) for x in n] for n in p["nodes"]]})
+
+
+def _nearest_xy(vs, q):
+    """(the horizontal distance from @p q to the polyline @p vs, the arc length there, the polyline's length, the
+    point, the segment index)."""
+    best, acc = None, 0.0
+    for i in range(len(vs) - 1):
+        a, b = vs[i], vs[i + 1]
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        ln2 = dx * dx + dy * dy
+        u = 0.0 if ln2 == 0 else max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / ln2))
+        pt = [a[k] + (b[k] - a[k]) * u for k in range(3)]
+        d = math.hypot(q[0] - pt[0], q[1] - pt[1])
+        if best is None or d < best[0]:
+            best = (d, acc + u * math.sqrt(ln2), pt, i)
+        acc += math.sqrt(ln2)
+    return best[0], best[1], acc, best[2], best[3]
+
+
+def _node(a, b):
+    """The IR node from vertex @p a to @p b: the unit horizontal direction, the rise per cm, the horizontal length."""
+    ln = math.hypot(b[0] - a[0], b[1] - a[1])
+    return ["%08x" % _bits(x) for x in ((b[0] - a[0]) / ln, (b[1] - a[1]) / ln, (b[2] - a[2]) / ln, ln)]
+
+
+def extend_dead_ends(up, ai, track, prov, unsupported):
+    """Extends each AI path in @p ai that is a dead end by SSX 3's rules (above) and ends before the finish, along the
+    race line it ends by, at its own offset from that line, to RUN_OUT past the finish (the race line's own
+    vertices, then straight on along its last direction). A dead end more than REACH off every race line (a side path)
+    is left alone, to @p unsupported. The race lines and the other paths are not changed."""
+    race = {"track_paths": track}
+    tverts = [_verts(t) for t in track]
+    left0 = [I.hexf(t["distance_left"]) for t in track]
+    averts = [_verts(p) for p in ai]
+    for k, p in enumerate(ai):
+        vs = averts[k]
+        if len(vs) < 2:
+            continue
+        e = vs[-1]
+        last = [I.hexf(x) for x in p["nodes"][-1]]
+        probe = (e[0] + last[0] * LOOK_AHEAD, e[1] + last[1] * LOOK_AHEAD)
+        if any(_nearest_xy(averts[j], probe)[0] <= REACH and
+               _nearest_xy(averts[j], probe)[2] - _nearest_xy(averts[j], probe)[1] > END_MARGIN
+               for j in range(len(ai)) if j != k and len(averts[j]) > 1):
+            continue                # a next path: SSX 3's switch takes it
+        off, t = min((_nearest_xy(tv, e)[0], n) for n, tv in enumerate(tverts) if len(tv) > 1)
+        _, s, _, pt, seg = _nearest_xy(tverts[t], e)
+        left = left0[t] - s
+        if left <= 0.0:
+            continue                # past the finish already
+        if off > REACH:
+            unsupported.append({"source": "tricky:%s.AIP:path:%d" % (up, k), "what": "an AI path with no next path "
+                                "ends %.0f m before the finish, %.0f m off the race line: not extended (TRICKY.md "
+                                "14.3)" % (left / 100.0, off / 100.0)})
+            continue
+        # the side offset at the junction, kept along the race line (its left normal), and the height offset
+        a, b = tverts[t][seg], tverts[t][seg + 1]
+        dl = math.hypot(b[0] - a[0], b[1] - a[1]) or 1.0
+        side = ((e[0] - pt[0]) * -(b[1] - a[1]) + (e[1] - pt[1]) * (b[0] - a[0])) / dl
+        dz = e[2] - pt[2]
+        chain = P.main_chain(race, t)
+        pts, cur = [], e
+        for n in chain:
+            tv = tverts[n]
+            acc = 0.0
+            for i in range(1, len(tv)):
+                acc += math.hypot(tv[i][0] - tv[i - 1][0], tv[i][1] - tv[i - 1][1])
+                lf = left0[n] - acc
+                if n == t and acc <= s + 1.0:
+                    continue        # behind the path's end
+                ux, uy = tv[i][0] - tv[i - 1][0], tv[i][1] - tv[i - 1][1]
+                ul = math.hypot(ux, uy) or 1.0
+                q = [tv[i][0] - uy / ul * side, tv[i][1] + ux / ul * side, tv[i][2] + dz]
+                if lf < -RUN_OUT:   # the last stretch: only up to RUN_OUT past the finish
+                    back = -RUN_OUT - lf
+                    q = [q[0] - ux / ul * back, q[1] - uy / ul * back,
+                         q[2] - (tv[i][2] - tv[i - 1][2]) / ul * back]
+                if math.hypot(q[0] - cur[0], q[1] - cur[1]) >= 1.0:
+                    pts.append((q, lf))
+                    cur = q
+                if lf <= -RUN_OUT:
+                    break
+            else:
+                continue
+            break
+        end_left = pts[-1][1] if pts else left
+        if end_left > -RUN_OUT:     # the race line stops short of RUN_OUT past the finish: straight on
+            tv = tverts[chain[-1]]
+            ux, uy = tv[-1][0] - tv[-2][0], tv[-1][1] - tv[-2][1]
+            ul = math.hypot(ux, uy) or 1.0
+            rise = (tv[-1][2] - tv[-2][2]) / ul
+            more = end_left + RUN_OUT
+            q = [cur[0] + ux / ul * more, cur[1] + uy / ul * more, cur[2] + rise * more]
+            pts.append((q, -RUN_OUT))
+            cur = q
+        prev = e
+        for q, _ in pts:
+            p["nodes"].append(_node(prev, q))
+            prev = q
+        added = sum(I.hexf(n[3]) for n in p["nodes"][len(vs) - 1:])
+        prov["race_ai_paths"][k]["src"] = {"extended_cm": int(round(added)), "reason": "no next path, %.0f m before "
+                                           "the finish (TRICKY.md 14.3)" % (left / 100.0)}
 
 
 def _inside(v, p):

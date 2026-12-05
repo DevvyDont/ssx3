@@ -64,6 +64,10 @@ def check_manifest(m, errs):
     need(isinstance(m.get("peak"), int) and 0 <= m.get("peak", -1) <= 2, "peak 0-2")
     un = m.get("unsupported", [])
     need(all(isinstance(u.get("source"), str) and isinstance(u.get("what"), str) for u in un), "unsupported")
+    if "rider_rules" in m:
+        rr = m["rider_rules"]
+        need(isinstance(rr, dict) and all(k in I.RIDER_RULES and isinstance(v, bool) for k, v in rr.items()),
+             "rider_rules: booleans among %s" % ", ".join(I.RIDER_RULES))
 
 
 def check_textures(ir, errs):
@@ -339,6 +343,15 @@ def check_provenance(ir, errs):
             if not ok:
                 errs.append("provenance: %s %d needs {id, src: {%s}} with ints or strings" % (kind, n, ", ".join(keys)))
                 break
+    # schema 1.4: each rider rule carries its evidence (IR.md 14): {id, src: {rule, evidence}}, one per manifest key
+    rules = ir.manifest.get("rider_rules", {})
+    ent = ir.provenance.get("rider_rules", [])
+    have = sorted(e.get("src", {}).get("rule", "") for e in ent if isinstance(e, dict)) if isinstance(ent, list) else []
+    if rules and (have != sorted(rules) or not all(isinstance(e.get("id"), str) and
+                                                    isinstance(e["src"].get("evidence"), str) and e["src"]["evidence"]
+                                                    for e in ent)):
+        errs.append("provenance: rider_rules needs {id, src: {rule, evidence}} for each of %s" %
+                    ", ".join(sorted(rules)))
 
 
 def check_budgets(ir, errs, info, course, sky):

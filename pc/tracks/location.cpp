@@ -67,6 +67,11 @@ extern "C" int PcTracksActive(void)
     return s.active;
 }
 
+extern "C" int PcTracksHostLocation(void)
+{
+    return s.active ? s.hostLocation : -1;
+}
+
 /** Copies at most @p n - 1 bytes of @p src into @p dst and ends it (the record's fields are fixed arrays). */
 static void Put(char* dst, const char* src, unsigned int n)
 {
