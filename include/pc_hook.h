@@ -83,6 +83,10 @@ PC_HOOK_DECL(update_end, (struct cGame* game));
  * re-simulated tick (pc/net/rollback.cpp; notes/online/RESIDENCY.md H3). */
 struct cWorldCache;
 PC_HOOK_DECL_INT(world_pages, (struct cWorldCache* cache));
+/* cWorldCache::addBxStreamDataTest, once a stream block's memory is taken (@p data; @p key its resource id): the world
+ * pools' guard (a section resource bigger than its pool's block stops the game, naming it, instead of running past the
+ * block) and their counters (pc/tracks/pools.cpp; notes/tracks/T0.md 8). */
+PC_HOOK_DECL(world_alloc, (struct cWorldCache* cache, int type, unsigned int key, int size, void* data));
 /* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
  * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
 struct cWorldView;

@@ -143,6 +143,7 @@ extern "C" void PcTracksLeave(void)
 extern "C" void PcHook_game_start(struct cSSXApp* app)
 {
     (void)app;
+    PcTracksPoolsReset();
     PcTracksDevGameStart();
 }
 
@@ -150,6 +151,7 @@ extern "C" void PcHook_game_start(struct cSSXApp* app)
 extern "C" void PcHook_fe_start(struct cSSXApp* app)
 {
     (void)app;
+    PcTracksPoolsReport();
     PcTracksLeave();
 }
 

@@ -12,14 +12,17 @@
 // mode map entry; and the map row SSX3_DEV_TRACK_ROW:
 //  - "host" (the default): the host location's sections, sky and transport (Snow Jam: BE 0, 37, 40, sky 44, transport
 //    43), the T0b gate's form;
-//  - "dbg": PLAN.md's v1 form, one course section BE 49 (bound to the world's section named dbg, else to world section
-//    0), the host's sky, no transport;
+//  - "dbg": one course section BE 49 (bound to the world's section named dbg, else to world section 0), the host's
+//    sky, no transport. A diagnostic only: BE 49 is 22 or more, so cAI::swaploadInjectedPathFile refuses the
+//    course's path file, the riders find no start point and the load faults (T0.md 8). An imported course binds a
+//    retail event section's BE id instead (0-16, by its name in the world);
 //  - "S1,S2,.../SKY/TRANSPORT": explicit BE ids (1-6 sections; -1 for no sky or no transport), e.g. "0,37,40/44/-1".
 // SSX3_DEV_TRACK_FILE=<name> (a diagnostic): location 22's fileName, so the event data keyed by it (scripts, filter
 // table, avalanche, cameras) is a retail location's (ARA1) while the world stays the dev track's.
 // SSX3_DEV_TRACK_RACES=N (a test switch): only the first N game modules at Snow Jam go through location 22; later
 // ones are retail Snow Jam again (a race after a track's, in the same process: T0.md 7).
 // Round T0a's form (Snow Jam's own record repointed) is gone: the track never touches a retail record.
+// The world's pools are set here too, at boot (PcTracksPoolsInit, pc/tracks/pools.cpp), track or not.
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -110,6 +113,7 @@ extern "C" void PcTracksOnFileList(void)
     PcTrackLocation* t = &sDev.loc;
     char path[64];
 
+    PcTracksPoolsInit();
     if (!name || !*name)
         return;
     if (!IsEngineName(name)) {

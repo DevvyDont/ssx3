@@ -12,6 +12,7 @@ tick_end	src/main/gameload.cpp:cGame::update	the end of each AI tick: the state 
 update_begin	src/main/gameload.cpp:cGame::update	a game frame's entry: online rollback (records, points, the sync test)	-
 update_end	src/main/gameload.cpp:cGame::update	a game frame's end: online rollback closes the frame's sound record	-
 world_pages	src/world/worldcache.cpp:cWorldCache::update	a re-simulated tick skips the hull-page work (RESIDENCY H3)	-
+world_alloc	src/world/worldcache.cpp:cWorldCache::addBxStreamDataTest	the world pools' guard (a section resource bigger than its pool's block stops the game, named) and low-water counters (pc/tracks)	-
 stream_refresh	src/world/worldcache.cpp:cWorldView::update	a re-simulated tick keeps the stream foci (RESIDENCY H3)	-
 stream_pause	src/main/gameload.cpp:cGame::update	a re-simulated frame repeats its first run's stream pause	-
 stream_focus	src/main/gamerender.cpp:cGameViewMan::updateStreamFocus	a re-simulated frame repeats its first run's stream readiness	-

@@ -9,7 +9,9 @@ COMMAND is one of:
     pages [--section NAME]  each hull page: owner, global / tree, chunks, blocks, kinds, sizes
     blocks --section NAME   the blocks of a section's global page (type, RID, size)
     types --section NAME    the per-section tables (types 13, 14, 15, 18, 22) of a section, decoded
-    check                   every claim of FORMAT.md, checked; round trips; exits 1 on a failure
+    check [--subset]        every claim of FORMAT.md, checked; round trips; exits 1 on a failure. --subset: a
+                            repacked world (tools/tracks/repack.py): the shared images and light pages present are a
+                            subset of the header's counts, stub hulls share one empty page
 
 --iso reads /DATA/WORLDS/BAM.BIG from the user's own SSX 3 (NTSC-U) image, read only; --big reads a BIGF file;
 --sdb / --ssb read loose members. Nothing is written: the tool prints. Its output describes game data: keep dumps in
@@ -318,6 +320,14 @@ class World:
         self.sdb = Sdb(sdb)
         self.ssb = Ssb(ssb)
         self._blocks = {}
+        self._at = None
+
+    def hull_page(self, h):
+        """The page hull H names: the page that starts at its stream offset (hull i = page i on the disc; a repack's
+        stub hulls share one empty page). KeyError when no page starts there."""
+        if self._at is None:
+            self._at = {self.ssb.page_offset(p): p for p in range(len(self.ssb.pages))}
+        return self._at[self.sdb.hulls[h]["offset"]]
 
     def blocks(self, pg):
         if pg not in self._blocks:
@@ -452,21 +462,22 @@ def cmd_sections(w, args):
 def cmd_pages(w, args):
     own = w.sdb.owner()
     want = w.section_index(args.section) if args.section else None
-    print("page owner       kind chunks blocks  decoded  kinds (section:type:n)")
-    for pg in range(len(w.ssb.pages)):
-        s, kind = own.get(pg, (-1, "?"))
+    print("hull owner       kind chunks blocks  decoded  kinds (section:type:n)")
+    for h in range(len(w.sdb.hulls)):
+        s, kind = own.get(h, (-1, "?"))
         if want is not None and s != want:
             continue
+        pg = w.hull_page(h)
         a, b = w.ssb.pages[pg]
         bl = w.blocks(pg)
         kinds = collections.Counter(("sh" if r & 0xFF == SHARED else str(r & 0xFF), t) for t, r, o, z in bl)
-        print("%4d %-12s %s %6d %6d %8d  %s" % (pg, w.sdb.name(s), kind, b - a, len(bl), len(w.ssb.page(pg)),
+        print("%4d %-12s %s %6d %6d %8d  %s" % (h, w.sdb.name(s), kind, b - a, len(bl), len(w.ssb.page(pg)),
                                               " ".join("%s:%d:%d" % (k[0], k[1], v) for k, v in sorted(kinds.items()))))
 
 
 def cmd_blocks(w, args):
     s = w.section_index(args.section)
-    pg = w.sdb.sections[s]["global_hull"]
+    pg = w.hull_page(w.sdb.sections[s]["global_hull"])
     for t, rid, o, sz in w.blocks(pg):
         if args.type is None or t == args.type:
             print("%2d %-16s %-10s %8d" % (t, TYPE_NAMES[t], rid_str(rid), sz))
@@ -474,7 +485,7 @@ def cmd_blocks(w, args):
 
 def cmd_types(w, args):
     s = w.section_index(args.section)
-    pg = w.sdb.sections[s]["global_hull"]
+    pg = w.hull_page(w.sdb.sections[s]["global_hull"])
     sec = w.sdb.sections[s]
     for blk in w.blocks(pg):
         t, rid = blk[0], blk[1]
@@ -524,6 +535,7 @@ class Checker:
 def cmd_check(w, args):
     c = Checker()
     s, ssb = w.sdb, w.ssb
+    sub = args.subset
     ns, nn, nh = len(s.sections), len(s.nodes), len(s.hulls)
     # 1. the sdb's layout and round trip
     c(struct.unpack("<H", s.cookie[:2])[0] == COOKIE, "sdb cookie halfword 0x%04X" % COOKIE)
@@ -549,7 +561,18 @@ def cmd_check(w, args):
     c(all(n[3] == n[7] == 0x3F800000 for n in s.nodes), "node box min / max w = 1.0")
     # 3. the stream envelope
     c(ssb.encode() == ssb.raw, "ssb envelope round trip: chunks re-concatenated byte-identical")
-    c(len(ssb.pages) == nh, "one page per hull: %d pages" % len(ssb.pages))
+    try:
+        hp = [w.hull_page(i) for i in range(nh)]
+    except KeyError:
+        hp = None
+    if sub:
+        c(hp is not None and sorted(set(hp)) == list(range(len(ssb.pages))),
+          "subset: every hull starts a page and every page is a hull's (%d pages, %d hulls)" % (len(ssb.pages), nh))
+    else:
+        c(len(ssb.pages) == nh and hp == list(range(nh)), "one page per hull: %d pages" % len(ssb.pages))
+    if hp is None:
+        print("%d check(s) failed" % c.failed)
+        return 1
     c(all(size == CHUNK for o, tag, size in ssb.chunks), "every chunk is 0x%X bytes" % CHUNK)
     maxu, pad_ok, flags = 0, True, collections.Counter()
     for i, (o, tag, size) in enumerate(ssb.chunks):
@@ -562,9 +585,9 @@ def cmd_check(w, args):
     print("     RefPack header bytes: %s" % ", ".join("0x%02X x%d" % kv for kv in sorted(flags.items())))
     # 4. pages, blocks, the hull table regenerated
     blocks = w.all_blocks()
-    rt = all(encode_blocks(ssb.page(pg), blocks[pg]) == ssb.page(pg) for pg in range(nh))
+    rt = all(encode_blocks(ssb.page(pg), blocks[pg]) == ssb.page(pg) for pg in range(len(ssb.pages)))
     c(rt, "block round trip: every page re-encoded from its blocks byte-identical")
-    regen = [hull_from_blocks(i, ssb.page_offset(i), blocks[i]) for i in range(nh)]
+    regen = [hull_from_blocks(i, ssb.page_offset(hp[i]), blocks[hp[i]]) for i in range(nh)]
     for key in ("index", "offset", "blocks", "total", "counts"):
         c(all(regen[i][key] == s.hulls[i][key] for i in range(nh)), "hull field %s regenerated from the ssb" % key)
     c(s.encode(hulls=regen) == s.raw, "sdb rebuilt with the regenerated hull table: byte-identical")
@@ -575,14 +598,20 @@ def cmd_check(w, args):
         for t, rid, o, sz in bl:
             ids[(rid & 0xFF, t)].add(rid >> 8)
             occ[(rid & 0xFF, t)] += 1
-    dense = all(v == set(range(len(v))) for v in ids.values())
-    c(dense, "RID indices are dense from 0 for every (section, type)")
+    dense = all(v == set(range(len(v))) for k, v in ids.items() if not (sub and k[0] == SHARED))
+    c(dense, "RID indices are dense from 0 for every (section, type)" + (" (subset: sections only)" if sub else ""))
     c(all(b < ns or b == SHARED for b, t in ids), "every RID's section byte is a section or 0xFF")
     tables = [[len(ids.get((i, t), ())) for t in range(NUM_TYPES)] for i in range(ns)]
     shared = [len(ids.get((SHARED, t), ())) for t in range(NUM_TYPES)]
     c(all(tables[i] == s.sections[i]["table"] for i in range(ns)), "section m_iTable = distinct RIDs per type")
-    c(shared == s.table, "header m_iTable = distinct shared RIDs per type (images %d, light pages %d)" % (
-        shared[9], shared[10]))
+    if sub:
+        c(all(max(ids.get((SHARED, t), {-1})) < s.table[t] for t in range(NUM_TYPES)),
+          "subset: the shared RIDs present (images %d, light pages %d) are below the header's counts (%d, %d)" % (
+              shared[9], shared[10], s.table[9], s.table[10]))
+        shared = s.table
+    else:
+        c(shared == s.table, "header m_iTable = distinct shared RIDs per type (images %d, light pages %d)" % (
+            shared[9], shared[10]))
     c(s.encode(hulls=regen, tables=tables, shared=shared) == s.raw,
       "sdb rebuilt with regenerated hulls and tables: byte-identical")
     c(all(occ[k] == len(ids[k]) for k in ids if k[0] != SHARED), "a section's own resource is stored once")
@@ -593,27 +622,30 @@ def cmd_check(w, args):
     c(max(max(v) for v in ids.values()) <= 0x7FFF, "RID indices <= 0x7FFF (m_iTable shorts, tPageEntry halfwords)")
     # 6. pages: global pages hold the section, tree pages only shared images / light pages
     glob_ok, tree_ok, both = True, True, []
-    for pg, bl in blocks.items():
-        sec, kind = own[pg]
+    for h in range(nh):
+        bl = blocks[hp[h]]
+        sec, kind = own[h]
         banks = set(r & 0xFF for t, r, o, z in bl)
         if kind == "G":
             glob_ok &= banks <= {sec, SHARED} and all(r & 0xFF == SHARED for t, r, o, z in bl if t in (9, 10))
             if SHARED in banks:
                 both.append(s.name(sec))
         else:
-            tree_ok &= banks == {SHARED} and set(t for t, r, o, z in bl) <= {9, 10}
+            tree_ok &= (banks == {SHARED} or (sub and not bl)) and set(t for t, r, o, z in bl) <= {9, 10}
     c(glob_ok, "a global page holds its own section's blocks (plus shared images in %d: %s)" % (
         len(both), ", ".join(both)))
     c(tree_ok, "a tree page holds only shared images and light pages")
-    c(all(sum(1 for t, r, o, z in blocks[sec["global_hull"]] if t == ty) == n
-          for sec in s.sections for ty, n in ((13, 1), (14, 3), (15, 1), (16, 1), (18, 1), (20, 2), (22, 1))),
-      "every section has 1 x type 13, 3 x 14, 1 x 15, 1 x 16, 1 x 18, 2 x 20, 1 x 22")
+    c(all(sum(1 for t, r, o, z in blocks[hp[sec["global_hull"]]] if t == ty) == n
+          for sec in s.sections for ty, n in ((13, 1), (14, 3), (15, 1), (16, 1), (18, 1), (20, 2), (22, 1))
+          if not (sub and not blocks[hp[sec["global_hull"]]])),
+      "every section has 1 x type 13, 3 x 14, 1 x 15, 1 x 16, 1 x 18, 2 x 20, 1 x 22" + (
+          " (subset: stubbed sections left out)" if sub else ""))
     # 7. the per-section tables: round trips and the claims of FORMAT.md section 6
     rts = collections.Counter()
     t13_ok = t15_ok = t18_ok = t22_ok = t16_ok = True
     empty15 = empty16 = 0
     for i, sec in enumerate(s.sections):
-        pg = sec["global_hull"]
+        pg = hp[sec["global_hull"]]
         for blk in blocks[pg]:
             t = blk[0]
             d = w.block_data(pg, blk)
@@ -670,7 +702,8 @@ def main():
     p.add_argument("--type", type=int)
     p = sub.add_parser("types")
     p.add_argument("--section", required=True)
-    sub.add_parser("check")
+    p = sub.add_parser("check")
+    p.add_argument("--subset", action="store_true", help="a repacked world (tools/tracks/repack.py)")
     args = ap.parse_args()
     if not args.cmd:
         ap.error("need a command")

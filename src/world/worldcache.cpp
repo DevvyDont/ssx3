@@ -1153,6 +1153,7 @@ void* cWorldCache::addBxStreamDataTest(int slot, int type, unsigned int key, int
         data = bxAlloc_8AA8(m_pWorldMemMan, bank, size, 0);
         break;
     }
+    PC_HOOK(world_alloc, this, type, key, size, data); // PC: the pools' guard and counters (pc/tracks/pools.cpp)
     if (data != 0)
         return data;
     release_8AA8(&table->m_pCacheTable[type].m_pDataTag[id]);

@@ -1,6 +1,6 @@
 // pc/tracks: imported tracks (notes/tracks/PLAN.md). Rounds T0a (the development track selector), T0b (the virtual
-// location 22, results kept out of the retail save) and T0b2 (collect pools, the menus that leave the world). Host
-// build only.
+// location 22, results kept out of the retail save), T0b2 (collect pools, the menus that leave the world) and T0c
+// (the world cache's pools). Host build only.
 #ifndef PC_TRACKS_TRACKS_H
 #define PC_TRACKS_TRACKS_H
 #ifdef __cplusplus
@@ -59,6 +59,18 @@ enum {
                                      [location + pool], past the 23 entries for location 22 and pool ids above 0) */
     kPcTrackSaveSites = 5
 };
+
+/**
+ * The world cache's pools (pc/tracks/pools.cpp): at boot, before any world loads, the host's block counts go into
+ * cWorldMemoryMan_m_BlockMemType (D14).
+ */
+void PcTracksPoolsInit(void);
+
+/** Clears the pools' counters (hook game_start: a new game module, a new world). */
+void PcTracksPoolsReset(void);
+
+/** Logs the pools' counters, if a track held location 22 or SSX3_WORLD_POOLS=1 (hook fe_start; at exit). */
+void PcTracksPoolsReport(void);
 
 /** A retail save write (@p site, kPcTrackSave*) was skipped for the track in location 22 (counted; logged once). */
 void PcTracksNoteSkippedSave(int site);
