@@ -39,6 +39,14 @@ void PcRollbackConfirm(int aiTick);
  */
 void PcRollbackOnline(int maxDepth);
 
+/**
+ * The results gate without a ring (round N3C) for a process that simulates the race but rolls nothing back: the
+ * dedicated server and spectators. A pending kGFSM_Finishline is released in the update entered at AI tick
+ * finishTick + 32, as on the clients (whose ring gates it the same way), so every process enters the results at the
+ * same tick; every tick such a process simulates counts as confirmed. Call it before the race's first frame; nothing
+ * happens when a ring runs already (SSX3_ROLLBACK, SSX3_SYNCTEST). SSX3_ROLLBACK_GATE=0 turns it off (a test).
+ */
+void PcRollbackGateOnly(void);
 /** PcRollbackRequest's answers (round N0A4). */
 enum { kPcRollbackQueued = 0, kPcRollbackOutOfRing = -1, kPcRollbackInactive = -2 };
 

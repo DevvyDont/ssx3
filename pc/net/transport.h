@@ -119,6 +119,12 @@ int PcNetTransportSecureServer(PcNetTransport* t, const PcSecServer* cfg);
  */
 int PcNetTransportSecureClient(PcNetTransport* t, const uint8_t* tok);
 
+/**
+ * Whether a secure client's handshake is done (round N3C: the session sends its CONNECT at once then, not at its next
+ * resend). @return 1 once the server's first DATA came, 0 before it or when the transport is not a secure client
+ */
+int PcNetSecureClientDone(const PcNetTransport* t);
+
 /** The connection of peer @p i in a secure transport (its token's slot, flags and ids), or null (plain, no peer). */
 const PcSecPeer* PcNetPeerSec(const PcNetTransport* t, int i);
 

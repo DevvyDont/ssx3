@@ -11,7 +11,8 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 3,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3)
+    kNetProtocolVersion = 4,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+                                ///< N3C: 4, the hashes are chained over every tick since the last check)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes

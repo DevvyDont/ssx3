@@ -197,6 +197,11 @@ int PcNetTransportSecureServer(PcNetTransport* t, const PcSecServer* cfg)
     return 0;
 }
 
+int PcNetSecureClientDone(const PcNetTransport* t)
+{
+    return t->secMode == kNetSecClient && t->secCli && t->secCli->state == kSecCliConnected;
+}
+
 int PcNetTransportSecureClient(PcNetTransport* t, const uint8_t* tok)
 {
     if (!PcSecAvailable()) {

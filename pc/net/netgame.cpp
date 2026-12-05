@@ -109,6 +109,10 @@ struct Net {
     int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[2];
     unsigned int fastFrames;
     unsigned int tooDeep;       ///< client: pc/net/rollback's count of rollbacks past the ring, as last seen
+    uint64_t chainNs[2][2];     ///< the checks' chains (round N3C): ns in the state hash [0] and the folds [1], for
+                                ///< first-run [0] and re-simulated [1] ticks
+    uint64_t chainMax[2];       ///< the slowest tick's ns (hash and folds), first run and re-simulated
+    unsigned int chainN[2];     ///< ticks hashed, first run and re-simulated
     int catchUpRing;            ///< client: PcRollbackCatchUp is set
     int maxReach;               ///< client: the rollback ring's largest reach this race (PcRollbackRingTicks)
     int wantSlot;               ///< client: SSX3_NET_SLOT (-1: any)
@@ -379,6 +383,7 @@ int Open()
         }
         PcSecWipe(&sc, sizeof sc);
         g.srv->bot = Bot;
+        PcRollbackGateOnly();       // round N3C: the results at the clients' tick (finish + 32), without a ring
     } else {
         const char* cap = getenv("SSX3_NET_CAP");
         const char* tf = getenv("SSX3_NET_TOKEN");
@@ -578,26 +583,34 @@ void ClientFrame(struct cGame* game, uint64_t now)
     PcNetClient* c = g.cli;
     PcNetPad p;
     int t, s, u, m;
-    if (c->state == kNetFailed) {
+    // round N3C: the server ended the race (its goodbye) while this client was not racing: a desync's reload at the
+    // race's end, a rejoin still loading. Nothing will start: it leaves, as a failed session does, but exits 0.
+    int ended = c->state == kNetEnded && !g.started;
+    if (c->state == kNetFailed || ended) {
         if (!g.failNs) {
             // round N3A: why, on the screen (the performance overlay's notice) and in the log, for a few seconds
             char why[160];
             size_t i;
             g.failNs = now;
-            PcNetClientFailText(c, why, sizeof why);
+            if (ended) {
+                snprintf(why, sizeof why, "the server has ended the race%s", g.resyncing ? " (we were resynchronising)"
+                         : "");
+            } else {
+                PcNetClientFailText(c, why, sizeof why);
+            }
             for (i = 0; why[i] && i < sizeof g.failText - 1; i++) {
                 g.failText[i] = (char)(why[i] >= 'a' && why[i] <= 'z' ? why[i] - 32 : why[i]);
             }
             g.failText[i] = 0;
             g.notice = -1;
             PlatPerfSetNotice(g.failText);
-            fprintf(stderr, "[net] client: the session failed: %s\n", why);
+            fprintf(stderr, ended ? "[net] client: %s: leaving\n" : "[net] client: the session failed: %s\n", why);
         }
         if (now - g.failNs < (uint64_t)kFailShowMs * 1000000ull && !getenv("SSX3_HIDDEN")) {
             return;
         }
         fprintf(stderr, "[net] client: exiting\n");
-        exit(3);                    // nothing to race against (a later round: back to the front end)
+        exit(ended ? 0 : 3);        // nothing to race against (a later round: back to the front end)
     }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing) {
         // a desync (DESIGN 4.6.3): the race again from its load, then the log fast-forwarded. A reload is a fresh
@@ -625,6 +638,8 @@ void ClientFrame(struct cGame* game, uint64_t now)
             g.numSlots = c->acc.numSlots;
             if (!g.spectate) {
                 PcRollbackOnline(g.ring);
+            } else {
+                PcRollbackGateOnly();   // round N3C: a spectator enters the results at the players' tick
             }
             if (!g.resyncing) {
                 WriteResume(c);
@@ -727,8 +742,18 @@ void Frame(struct cGame* game)
 void AtExit()
 {
     char line[3200];
+    int k;
     pthread_mutex_lock(&g.mu);
     g.quit = 1;
+    for (k = 0; k < 2; k++) {
+        if (g.chainN[k]) {
+            fprintf(stderr, "[net] the checks' chains: %u %s ticks, %.2f us a tick (the state hash %.2f, the folds "
+                    "%.2f), the slowest %.1f us\n", g.chainN[k], k ? "re-simulated" : "first-run",
+                    (double)(g.chainNs[k][0] + g.chainNs[k][1]) / g.chainN[k] / 1e3,
+                    (double)g.chainNs[k][0] / g.chainN[k] / 1e3, (double)g.chainNs[k][1] / g.chainN[k] / 1e3,
+                    (double)g.chainMax[k] / 1e3);
+        }
+    }
     if (g.srv) {
         PcNetServerReport(g.srv, line, sizeof line);
         fprintf(stderr, "[net] server at tick %d: %s\n", g.lastClosed, line);
@@ -832,15 +857,74 @@ void Faults(int t)
     }
 }
 
-/** The tick's state hash with its groups to the session (server or client). */
+/**
+ * The checks' chains (round N3C): every simulated tick's groups, each folded into the chain of its group since the
+ * last check (tick % kNetHashEvery == 1 starts one), kept by tick in a ring larger than any rollback (a re-simulated
+ * tick folds into the chain of the tick before it, re-simulated or not). The session compares the chains at the check
+ * ticks, so a check covers every tick since the one before: a difference of a few ticks between two checks (round
+ * N3B's S-c2, 6 ticks at the results' first frames) is seen at the next check, by group.
+ */
+struct ChainTick {
+    int tick;                       ///< the race tick of the entry (-1: none)
+    int whole;                      ///< 1 when the chain holds every tick since the last check
+    unsigned int g[kStateHashGroups];
+};
+enum { kChainRing = 128 };          // > the deepest rollback (rollback.cpp kMaxDepth, 60) + a check's 30
+ChainTick sChain[kChainRing];
+
+/** Group hash @p v folded into chain @p c (32-bit FNV-1a; 0 stays 0 while the group is 0: an empty rider slot). */
+unsigned int Fold(unsigned int c, unsigned int v)
+{
+    int b;
+    if (c == 0 && v == 0) {
+        return 0;
+    }
+    c = c ? c : 2166136261u;
+    for (b = 0; b < 4; b++, v >>= 8) {
+        c = (c ^ (v & 0xFF)) * 16777619u;
+    }
+    return c ? c : 1;
+}
+
+/**
+ * Tick @p t's state into the checks' chains (every simulated tick from 1 on, re-simulated ones included); at a check
+ * tick the chains and their 64-bit hash (pc/net/statehash.cpp's fold over the groups) go to the session. A client
+ * whose chain misses a tick (none should: a race is simulated from its start, a reload too) sends nothing for that
+ * check, and the session counts it missing.
+ */
 void TickHash(struct cGame* game, int t)
 {
     unsigned int groups[kStateHashGroups];
-    unsigned long long h = PcNetGlueHash(game, groups);
+    ChainTick* e = &sChain[t % kChainRing];
+    const ChainTick* prev = &sChain[(t - 1) % kChainRing];
+    int fresh = t % kNetHashEvery == 1, i, b, k = PcRollbackResimulating() ? 1 : 0;
+    unsigned long long h = 14695981039346656037ull;
+    uint64_t t0 = PlatNetNowNs(), t1, t2;
+    PcNetGlueHash(game, groups);
+    t1 = PlatNetNowNs();
+    e->whole = fresh || (prev->tick == t - 1 && prev->whole);
+    for (i = 0; i < kStateHashGroups; i++) {
+        e->g[i] = Fold(fresh || !e->whole ? 0 : prev->g[i], groups[i]);
+    }
+    e->tick = t;
+    t2 = PlatNetNowNs();
+    g.chainNs[k][0] += t1 - t0;
+    g.chainNs[k][1] += t2 - t1;
+    g.chainN[k]++;
+    g.chainMax[k] = t2 - t0 > g.chainMax[k] ? t2 - t0 : g.chainMax[k];
+    if (t % kNetHashEvery != 0 || !e->whole) {
+        return;
+    }
+    for (i = 0; i < kStateHashGroups; i++) {
+        unsigned int v = e->g[i];
+        for (b = 0; b < 4; b++, v >>= 8) {
+            h = (h ^ (v & 0xFF)) * 1099511628211ull;
+        }
+    }
     if (g.srv) {
-        PcNetServerHash(g.srv, t, h, groups, kStateHashGroups);
+        PcNetServerHash(g.srv, t, h, e->g, kStateHashGroups);
     } else {
-        PcNetClientTickHash(g.cli, t, h, groups, kStateHashGroups);
+        PcNetClientTickHash(g.cli, t, h, e->g, kStateHashGroups);
     }
 }
 
@@ -870,7 +954,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
             }
         }
     }
-    if (t % kNetHashEvery == 0 && t > 0) {
+    if (t > 0) {
         // not tick 0: the countdown's 180 AI ticks all have race tick 0, so its hash depends on when it was taken
         TickHash(game, t);
     }

@@ -1198,10 +1198,11 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                     c->catchUpFrom = 0;
                 }
                 fprintf(stderr, "[net] client: accepted as %s %d of %d (rider %d), descriptor %d bytes, token %08x, "
-                        "server tick %d\n", c->acc.slot == kNetSpectator ? "spectator" : "slot",
+                        "server tick %d, %.1f ms after the first send\n",
+                        c->acc.slot == kNetSpectator ? "spectator" : "slot",
                         c->acc.slot == kNetSpectator ? 0 : c->acc.slot, c->acc.numSlots,
                         Own(c) >= 0 ? c->acc.slotRider[c->acc.slot] : -1, c->acc.descLen, c->acc.token,
-                        c->acc.serverTick);
+                        c->acc.serverTick, (double)(nowNs - c->openNs) / 1e6);
             }
         } else if (type == kNetMsgReject && c->state == kNetConnecting) {
             PcNetRejectMsg rj;
@@ -1249,8 +1250,12 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         fprintf(stderr, "[net] client: the start in %d ms (server clock offset %d us, rtt %.1f ms, lead %.1f ms)\n",
                 inUs / 1000, (int)c->offsetUs, c->rttMs, lead / 1000.0);
     }
-    if (c->state == kNetConnecting && nowNs - c->lastSendNs > 250000000ull) {
+    // round N3C: a secure client's first sealed CONNECT goes as soon as the handshake is done (in the poll that read
+    // the server's first DATA), not at the next 250 ms resend: the handshake took the place of the first CONNECT
+    if (c->state == kNetConnecting
+        && (nowNs - c->lastSendNs > 250000000ull || (!c->connectSecured && PcNetSecureClientDone(&c->tr)))) {
         PcNetConnectMsg m;
+        c->connectSecured = PcNetSecureClientDone(&c->tr);
         m.version = kNetProtocolVersion;
         m.buildId = c->buildId;
         m.dataHash = c->dataHash;

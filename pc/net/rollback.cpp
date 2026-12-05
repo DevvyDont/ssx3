@@ -296,6 +296,8 @@ struct sRollback {
     int lastState;                  // cGame::mCurrentStateID at the last update's end (the transitions' log)
     unsigned int holds, releases, releasesResim, transitions;
     unsigned int gateLate;          // first-run frames at the gate's release tick whose finish tick was not confirmed
+    int gateOnly;                   // PcRollbackGateOnly: the results gate without a ring (the server, spectators)
+    int gateAiTick;                 // gate only: the AI tick of the last frame's entry (-1: outside a race)
     // round N0A4: the set's static part (copy mode, SSX3_ROLLBACK_SPLIT, default on): the arena's pages are read-only
     // until their first write in the race (host/plat/rollset.c PlatSetProtectBegin); points copy and restores put back
     // only the written ones
@@ -1543,7 +1545,7 @@ enum { kGateDelay = 32 };
 void GateBegin(cGame* game)
 {
     s.held = 0;
-    if (!s.gate || !s.active || game->mPendingStateID != kGFSM_Finishline)
+    if (!s.gate || !(s.active || s.gateOnly) || game->mPendingStateID != kGFSM_Finishline)
         return;
     if (s.finishTick < 0)
         s.finishTick = game->AI->AITick;    // (asked for before the ring started: the newest tick stands in)
@@ -1553,6 +1555,9 @@ void GateBegin(cGame* game)
                 s.releasesResim++;
             else
                 s.releases++;
+            if (s.gateOnly)
+                HostLog("rollback", "results gate (no ring): released at AI tick %d (race tick %d; finish asked at AI "
+                        "tick %d, %u frames held)", game->AI->AITick, game->AI->EventTimerTick, s.finishTick, s.holds);
             return;
         }
         if (!s.inResim && s.gateLate++ < 4)
@@ -1570,6 +1575,15 @@ void GateEnd(cGame* game)
     if (s.held && game->mPendingStateID == 0)
         game->mPendingStateID = s.held;
     s.held = 0;
+    if (s.gateOnly && !s.active) {
+        int st = game->mCurrentStateID;
+        if (s.gateAiTick >= 0 && st != s.lastState && s.lastState >= 0 && s.transitions++ < 64)
+            HostLog("rollback", "game state %d -> %d (no ring; AI tick %d, race tick %d, AI state %d; finish asked at "
+                    "AI tick %d)", s.lastState, st, game->AI->AITick, game->AI->EventTimerTick,
+                    game->AI->CurrentAIState, s.finishTick);
+        s.lastState = s.gateAiTick >= 0 ? st : -1;
+        return;
+    }
     if (!s.active)
         return;
     int st = game->mCurrentStateID;
@@ -1583,6 +1597,25 @@ void GateEnd(cGame* game)
                 game->AI->AITick, game->AI->EventTimerTick, game->AI->CurrentAIState, s.finishTick, s.confirmed);
     if (!s.inResim)
         s.lastState = st;
+}
+
+/**
+ * The results gate's frame entry without a ring (PcRollbackGateOnly, round N3C): the finish tick goes with the race
+ * (forgotten outside one, or when the AI tick goes back: a reload), and every simulated tick is confirmed (a server's
+ * inputs are final; a spectator simulates only the server's frames).
+ */
+void GateOnlyBegin(cGame* game)
+{
+    s.held = 0;
+    if (!Eligible(game) || (s.gateAiTick >= 0 && game->AI->AITick < s.gateAiTick)) {
+        s.finishTick = -1;
+        s.gateAiTick = -1;
+        if (!Eligible(game))
+            return;
+    }
+    s.gateAiTick = game->AI->AITick;
+    s.confirmed = game->AI->AITick;
+    GateBegin(game);
 }
 
 void AddCost(sCost& a, const sCost& b)
@@ -1693,8 +1726,11 @@ extern "C" void PcHook_update_begin(struct cGame* game)
 {
     if (s.on < 0)
         Init();
-    if (!s.on)
+    if (!s.on) {
+        if (s.gateOnly)
+            GateOnlyBegin(game);
         return;
+    }
     if (s.inResim) {
         GateBegin(game);
         return;
@@ -1781,7 +1817,7 @@ extern "C" void PcHook_update_begin(struct cGame* game)
  */
 extern "C" void PcHook_update_end(struct cGame* game)
 {
-    if (s.on > 0 && game && game->AI)
+    if ((s.on > 0 || s.gateOnly) && game && game->AI)
         GateEnd(game);
     if (s.active && !s.inResim && game)
         ReadReady(game, Rec(s.cur).readyUpdate);
@@ -1874,6 +1910,9 @@ extern "C" int PcRollbackTickInput(struct cGame* game)
 
 extern "C" int PcRollbackTickEnd(struct cGame* game)
 {
+    if (s.gateOnly && !s.active && game && game->AI && s.gateAiTick >= 0 && s.finishTick < 0
+        && game->mPendingStateID == kGFSM_Finishline)
+        s.finishTick = game->AI->AITick;    // (the gate without a ring: as below)
     if (s.on <= 0 || !s.active || !game || !game->AI)
         return 0;
     if (s.finishTick < 0 && game->mPendingStateID == kGFSM_Finishline)
@@ -1939,6 +1978,23 @@ extern "C" void PcRollbackOnline(int maxDepth)
     s.catchUpUntil = 0;
     if (s.on <= 0)
         Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
+}
+
+extern "C" void PcRollbackGateOnly(void)
+{
+    const char* e;
+    if (s.on < 0)
+        Init();
+    if (s.on > 0 || s.gateOnly)
+        return;                             // (a ring's gate runs already: SSX3_ROLLBACK, SSX3_SYNCTEST)
+    s.gate = (e = getenv("SSX3_ROLLBACK_GATE")) && *e ? atoi(e) : 1;
+    s.from = AIS_Countdown;
+    s.finishTick = -1;
+    s.lastState = -1;
+    s.gateAiTick = -1;
+    s.gateOnly = 1;
+    HostLog("rollback", "the results gate without a ring: the results %d AI ticks after the finish%s", kGateDelay,
+            s.gate ? "" : " (off: SSX3_ROLLBACK_GATE=0)");
 }
 
 extern "C" int PcRollbackRequest(int aiTick)

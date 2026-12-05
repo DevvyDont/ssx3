@@ -199,6 +199,7 @@ struct PcNetClient {
     int spectate;               ///< connect as a spectator
     PcNetAcceptMsg acc;         ///< the slot, the slots, the descriptor
     uint64_t lastSendNs, lastRecvNs, openNs, lastPollNs;
+    int connectSecured;         ///< a CONNECT went out sealed (after the token handshake; round N3C)
     uint32_t offsetUs;          ///< server clock - client clock (us, modulo 2^32), from the fastest recent sample
     int offsetOk;
     uint32_t rttUs[16], offUs[16];   ///< the last 16 clock samples
