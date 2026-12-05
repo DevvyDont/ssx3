@@ -150,8 +150,8 @@ def check_collision(ir, errs):
                 if not isinstance(d, int) or not 0 <= d <= 7 or not isinstance(lv, list) or len(lv) != d + 1:
                     errs.append("%s: depth / levels" % et)
                     continue
-                if t.get("compressed") != 1:
-                    errs.append("%s: compressed must be 1" % et)
+                if t.get("compressed") not in (0, 1):     # 0: the bits are read in place (bxSphereTree::Load)
+                    errs.append("%s: compressed must be 0 or 1" % et)
                 for key, n in (("center", 3), ("mass_center", 3), ("inertia", 9), ("inv_inertia", 9)):
                     fls(t.get(key), n, "%s %s" % (et, key), errs)
                 radii = [fl(x[0], et, errs) for x in lv]

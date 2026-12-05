@@ -210,6 +210,40 @@ def model_from_ir(irm, verts, nat, rid, mat_rids, ir_mats):
     return m, vmaps
 
 
+def carrier_boxes(c, cm):
+    """The model-space box of each mesh (or octree tree) of the decoded collide model @p c (IR collide model @p cm),
+    in the engine's order: the boxes of carrier_model's nodes."""
+    if c["method"] == 3:
+        out = []
+        for t in cm["trees"]:
+            ctr, r = [wf(hw(x)) for x in t["center"]], wf(hw(t["levels"][0][0]))
+            out.append([ctr[j] - r for j in range(3)] + [ctr[j] + r for j in range(3)])
+        return out
+    out = []
+    for me in c["meshes"]:
+        v = [wf(w) for w in me["verts"]]
+        pts = [v[k:k + 3] for k in range(0, len(v), 4)]
+        out.append([min(p[j] for p in pts) for j in range(3)] + [max(p[j] for p in pts) for j in range(3)])
+    return out
+
+
+CARRIER_MARGIN = 25.0       # cm added around each carrier box
+
+
+def carrier_model(rid, boxes):
+    """[verified: intersect_instanceIntersect, src/intersect/worldsphtree.cpp] A collision carrier (round T6A,
+    COMPILER.md 10): the engine tests collide mesh (or tree) k of an instance's record in the space of the k-th node of
+    its model that has a mesh, and only when the query is inside that node mesh's box; parts are named by node index.
+    So an imported instance's collision rides on a model of one identity node per collide mesh, each with an empty mesh
+    (no contexts: nothing drawn) whose box is the collide mesh's (+ CARRIER_MARGIN). Drawn models keep no record."""
+    nodes = []
+    for b in boxes:
+        box = [b[j] - CARRIER_MARGIN for j in range(3)] + [b[3 + j] + CARRIER_MARGIN for j in range(3)]
+        nodes.append({"parent": -1, "matrix": None, "mesh": {"box": [fw(f32(x)) for x in box], "flags": 0, "ctxs": []},
+                      "anim": None, "anim_none": 0})
+    return {"rid": rid, "flags": 0, "anim_time": 0, "scale": [ONE] * 3, "materials": [], "nodes": nodes}
+
+
 def empty_model(rid):
     """A model with one node and nothing to draw (a collision-only instance's, IR.md 11.3)."""
     return {"rid": rid, "flags": 0, "anim_time": 0, "scale": [ONE] * 3, "materials": [],

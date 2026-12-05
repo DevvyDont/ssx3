@@ -14,6 +14,7 @@ from collections import Counter
 import mesh
 import pbd
 import ssf
+import surfaces
 
 VERTEX = struct.Struct("<8f")
 INSTANCE = struct.Struct("<16ffiiiBBBBI")
@@ -23,9 +24,15 @@ CHUNKS_V11 = {"models.json": ("models", "render"), "vertices.bin": ("vertices", 
               "collision.json": ("collision", "sim"), "cvertices.bin": ("cvertices", "sim"),
               "cfaces.bin": ("cfaces", "sim"), "rails.json": ("rails", "sim")}
 MATERIAL_ALPHA = 0x60000        # PBD material flags: 0x20000 / 0x40000 on every texture with alpha (TRICKY.md 9.5)
+NO_TEXTURE = 0xFFFF             # a PBD material's texture word when it has none (TRICKY.md 12)
 # Tricky's rail surfaces (the SSF spline words) -> the IR enum; provisional (TRICKY.md 9.5)
 RAIL_SURFACE = {13: 10, 12: 9, 5: 4, 1: 0}
 MODE_BITS = {"FreerideMode": 1, "RaceMode": 2, "ShowoffMode": 4}     # IR: bit 0 freeride, 1 race, 2 freestyle
+RIDE_UP = 0.7                   # a face whose normal's z is at least this (45 degrees) faces up
+RIDE_SHARE = 0.5                # a collision piece with at least this share of its area facing up is ridden
+RIDE_SURFACE = 0                # ... as snow_packed when nothing in the data names one (retail ARA1: 0 or 9) [I]
+RIDE_PENDING = -2               # (a piece waiting for the rails' vote, ride_surfaces)
+RAIL_NEAR, RAIL_ABOVE = 100.0, 300.0    # cm: a rail point over a piece's world box (+-1 m, and up to 3 m above)
 CMESH_MAX = 256                 # IR: vertices per collision mesh (SSX 3's u8 face indices)
 
 
@@ -38,8 +45,9 @@ def _mul(a, b):
 
 
 def _model_ir(m, mats_global, data, md, sid):
-    """One PBD model -> (IR model, [(pos, uv, normal)] in model order, [model-space normal] for baking)."""
-    nodes, verts, bake_n = [], [], []
+    """One PBD model -> (IR model, [(pos, uv, normal)] in model order, [model-space normal] for baking, [the node's
+    model-space matrix] per vertex)."""
+    nodes, verts, bake_n, vwm = [], [], [], []
     world_m = []
     for k, ob in enumerate(m["objects"]):
         if ob["parent"] >= k:
@@ -64,11 +72,70 @@ def _model_ir(m, mats_global, data, md, sid):
                     strips += st
                     for pos, uv, nm in vs:
                         verts.append((pos, uv, nm))
+                        vwm.append(wm)
                         bake_n.append(tuple(sum(nm[i] * wm[4 * i + c] for i in range(3)) for c in range(3)))
                 parts.append({"material": r["material"], "first": first, "strips": strips})
         nodes.append({"parent": ob["parent"], "matrix": None if local is None else [_h(x) for x in local],
                       "anim": None, "parts": parts})
-    return {"materials": mats_global, "nodes": nodes, "anim_time": _h(0.0)}, verts, bake_n
+    return {"materials": mats_global, "nodes": nodes, "anim_time": _h(0.0)}, verts, bake_n, vwm
+
+
+def _inv3(m):
+    """The inverse of a 3 x 3 matrix (row-major list of 9)."""
+    a, b, c, d, e, f, g, h, i = m
+    det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g)
+    return [(e * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e) / det,
+            (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+            (d * h - e * g) / det, (b * g - a * h) / det, (a * e - b * d) / det]
+
+
+def _affine_inv(m):
+    """The inverse of an affine 4 x 4 row-vector matrix (translation in the last row)."""
+    li = _inv3([m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]])
+    t = [-(m[12] * li[c] + m[13] * li[3 + c] + m[14] * li[6 + c]) for c in range(3)]
+    return [li[0], li[1], li[2], 0.0, li[3], li[4], li[5], 0.0, li[6], li[7], li[8], 0.0, t[0], t[1], t[2], 1.0]
+
+
+def split_scale(matrix):
+    """An instance matrix (row vectors, the scale folded into the rows) -> (the matrix with unit rotation rows, the
+    row lengths). Tricky folds an instance's scale into its rows (TRICKY.md 12); the IR keeps it apart (IR.md 11)."""
+    sc = [math.sqrt(sum(matrix[4 * r + c] ** 2 for c in range(3))) for r in range(3)]
+    if min(sc) <= 0:
+        raise ObjectsError("an instance matrix with a zero row")
+    out = list(matrix)
+    for r in range(3):
+        for c in range(3):
+            out[4 * r + c] = matrix[4 * r + c] / sc[r]
+    return out, sc
+
+
+def uniform(sc):
+    """1 when the three row lengths are one scale (within 1e-3 of the largest), so the IR's uniform scale holds it."""
+    return max(sc) - min(sc) <= 1e-3 * max(sc)
+
+
+def scaled_vertices(verts, vwm, bake_n, sc):
+    """A model's vertices with a non-uniform instance scale @p sc baked in (TRICKY.md 12): a vertex v of a node whose
+    model-space matrix is W becomes v W S W^-1 (so that it lands where v W S does), its normal the inverse transpose,
+    renormalized; the baking normals (model space) take S^-1."""
+    out, bn = [], []
+    s4 = [sc[0], 0.0, 0.0, 0.0, 0.0, sc[1], 0.0, 0.0, 0.0, 0.0, sc[2], 0.0, 0.0, 0.0, 0.0, 1.0]
+    cache = {}
+    for (pos, uv, nm), w in zip(verts, vwm):
+        key = id(w)
+        if key not in cache:
+            a = _mul(_mul(w, s4), _affine_inv(w))
+            cache[key] = (a, _inv3([a[0], a[1], a[2], a[4], a[5], a[6], a[8], a[9], a[10]]))
+        a, ai = cache[key]
+        p = tuple(pos[0] * a[c] + pos[1] * a[4 + c] + pos[2] * a[8 + c] + a[12 + c] for c in range(3))
+        n = [nm[0] * ai[3 * c] + nm[1] * ai[3 * c + 1] + nm[2] * ai[3 * c + 2] for c in range(3)]
+        ln = math.sqrt(sum(x * x for x in n)) or 1.0
+        out.append((p, uv, tuple(x / ln for x in n)))
+    for n in bake_n:
+        n = [n[c] / sc[c] for c in range(3)]
+        ln = math.sqrt(sum(x * x for x in n)) or 1.0
+        bn.append(tuple(x / ln for x in n))
+    return out, bn
 
 
 def _h(x):
@@ -98,6 +165,68 @@ def ssx3_face(f):
     (c - a) x (b - a) (IR.md 11.3), so the face is re-wound (a, c, b). Copied unchanged, every normal pointed inward
     and a rider who met a rock passed into it and stayed inside (COMPILER.md 7.5, round T2C)."""
     return (f[0], f[2], f[1])
+
+
+def oriented_face(f, verts, normal):
+    """A Tricky collision face (vertex indices @p f into @p verts) in SSX 3's winding, oriented by its stored @p normal
+    (round T6A): re-wound (ssx3_face) when the normal is Tricky's (b - a) x (c - a), as on 98 % of faces; kept when
+    it is the opposite (114 faces on Snowdream, 26 on Untracked: flood lights, snow blowers, bridge rails, a tree), so
+    SSX 3's (c - a) x (b - a) is the stored normal either way; a degenerate face is re-wound."""
+    a, b, c = (verts[x] for x in f)
+    u = [b[k] - a[k] for k in range(3)]
+    v = [c[k] - a[k] for k in range(3)]
+    x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+    return tuple(f) if sum(x[k] * normal[k] for k in range(3)) < 0 else ssx3_face(f)
+
+def object_surface(word, sid):
+    """[I] The IR surface of a collision record's surface word (TRICKY.md 12): Tricky's surface numbers, read as on
+    rails (12 wood, 13 metal) where the rail table has the value, else as on patches (surfaces.TABLE)."""
+    return RAIL_SURFACE[word] if word in RAIL_SURFACE else surfaces.lookup(word, sid)[0]
+
+
+def ride_surfaces(records, cmodels, cverts, inst_out, rail_pts, ride):
+    """The surface of each piece left RIDE_PENDING (mostly facing up, its record naming none): the grind rails over
+    the piece's world box (RAIL_NEAR) at the record's instances vote with their surface (a bridge's or a stair's
+    rails); with no rail over any, RIDE_SURFACE (the fallback, counted). Parts are replaced, never edited in place
+    (a scaled variant's record shares its source's)."""
+    users = {}
+    for t in inst_out:
+        users.setdefault(t[19], []).append(t)
+    for k, rec in enumerate(records):
+        if rec["method"] != "mesh" or all(p["surface"] != RIDE_PENDING for p in rec["parts"]):
+            continue
+        votes = Counter()
+        for t in users.get(k, []):
+            m, sc = t[:16], t[16]
+            for p, me in zip(rec["parts"], cmodels[rec["model"]]["meshes"]):
+                if p["surface"] != RIDE_PENDING:
+                    continue
+                w = [[sum(v[i] * sc * m[i * 4 + j] for i in range(3)) + m[12 + j] for j in range(3)]
+                     for v in cverts[me["first"]:me["first"] + me["count"]]]
+                lo = [min(v[j] for v in w) - RAIL_NEAR for j in range(3)]
+                hi = [max(v[j] for v in w) + (RAIL_NEAR, RAIL_NEAR, RAIL_ABOVE)[j] for j in range(3)]
+                got = Counter(sf for q, sf in rail_pts if all(lo[j] <= q[j] <= hi[j] for j in range(3)))
+                if got:
+                    votes[max(got, key=lambda x: (got[x], -x))] += 1
+        sf = max(votes, key=lambda x: (votes[x], -x)) if votes else RIDE_SURFACE
+        n = sum(1 for p in rec["parts"] if p["surface"] == RIDE_PENDING)
+        ride["rails" if votes else "fallback"] += n
+        rec["parts"] = [dict(p, surface=sf) if p["surface"] == RIDE_PENDING else p for p in rec["parts"]]
+
+
+def up_fraction(faces, verts):
+    """The share of a collision piece's area whose SSX 3 normal ((c - a) x (b - a), IR.md 11.3) has z >= RIDE_UP."""
+    tot = up = 0.0
+    for a, b, c in faces:
+        A, B, C = verts[a], verts[b], verts[c]
+        u = [C[i] - A[i] for i in range(3)]
+        v = [B[i] - A[i] for i in range(3)]
+        n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        ln = math.sqrt(sum(x * x for x in n))
+        tot += ln
+        if ln and n[2] / ln >= RIDE_UP:
+            up += ln
+    return up / tot if tot else 0.0
 
 
 def _split_cmesh(faces, verts):
@@ -155,9 +284,13 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
         mat_base[tag] = len(out.materials)
         for i, m in enumerate(pbd.materials(d, hh)):
             sid = "tricky:%s_%s:material:%d" % (up, tag, i) if tag != "PBD" else "tricky:%s.PBD:material:%d" % (up, i)
-            if not 0 <= m["texture"] < ntex:
+            untextured = m["texture"] == NO_TEXTURE
+            if not untextured and not 0 <= m["texture"] < ntex:
                 raise ObjectsError("%s: texture %d of %d" % (sid, m["texture"], ntex))
-            out.materials.append({"texture": tb + m["texture"], "texture2": -1, "clamp_u": False, "clamp_v": False,
+            if untextured:      # one per world on 5 worlds (flags 0x15000; TRICKY.md 12): the IR's "no texture"
+                unsupported.append({"source": sid, "what": "no texture (0xFFFF): texture -1, drawn untextured"})
+            out.materials.append({"texture": -1 if untextured else tb + m["texture"], "texture2": -1,
+                                  "clamp_u": False, "clamp_v": False,
                                   "blend": "cutout" if m["flags"] & MATERIAL_ALPHA else "opaque", "reflect": False})
             prov["materials"].append({"id": sid, "src": {"id": i, "flags": m["flags"], "texture_hi": m["texture_hi"],
                                                          "flipbook": m["flipbook"]}})
@@ -171,7 +304,7 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
                                     % (h["counts"]["texture_flipbooks"], len(flips))})
 
     # models: the course's, then the sky's
-    models_ir, verts, bake_n, nverts = [], [], [], []
+    models_ir, verts, bake_n, nverts, model_vwm, model_base = [], [], [], [], [], []
     anim_objects = 0
     for tag, d, hh in (("PBD", data, h), ("SKY.PBD", sky, hs)):
         ms, _ = pbd.models(d, hh)
@@ -180,14 +313,16 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
         for i, m in enumerate(ms):
             sid = "tricky:%s_%s:model:%d" % (up, tag, i) if tag != "PBD" else "tricky:%s.PBD:model:%d" % (up, i)
             mats = [mat_base[tag] + x for x in blocks[i]]
-            mir, vs, bn = _model_ir(m, mats, d, md, sid)
+            mir, vs, bn, vw = _model_ir(m, mats, d, md, sid)
             base = len(verts)
+            model_base.append(base)
             for node in mir["nodes"]:
                 for p in node["parts"]:
                     p["first"] += base
             models_ir.append(mir)
             verts += vs
             bake_n.append(bn)
+            model_vwm.append(vw)
             nverts.append(len(vs))
             anim_objects += len(m["anims"])
             prov["models"].append({"id": sid, "src": {"objects": len(m["objects"]), "w_10": m["w_10"],
@@ -199,21 +334,27 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
                             "what": "%d animated objects (raw blocks kept; drawn at rest): T5" % anim_objects})
 
     # collision models: every SSF model (index = the SSF's), each mesh split to <= 256 vertices
-    cmodels, cverts, cfaces, pieces_of = [], [], [], []
+    cmodels, cverts, cfaces, pieces_of, flipped = [], [], [], [], []
     n_cv = n_cf = 0
+    up_of = []          # per SSF model, per piece: the share of its area facing up (RIDE_UP)
     for k, cm in enumerate(s["meshes"]):
-        meshes, per_part = [], []
+        meshes, per_part, ups = [], [], []
         for part in cm:
-            pcs = _split_cmesh(part["faces"], [v[:3] for v in part["verts"]])
+            pos = [v[:3] for v in part["verts"]]
+            faces = [oriented_face(f, pos, n) for f, n in zip(part["faces"], part["normals"])]
+            flipped += [1 for f, g in zip(part["faces"], faces) if tuple(f) == g]
+            pcs = _split_cmesh(faces, pos)
             per_part.append(len(pcs))
             for pv, pf in pcs:
                 meshes.append({"first": n_cv, "count": len(pv), "faces": n_cf, "nfaces": len(pf)})
                 cverts += [tuple(v) for v in pv]
-                cfaces += [ssx3_face(f) for f in pf]
+                cfaces += [tuple(f) for f in pf]
+                ups.append(up_fraction(pf, pv))
                 n_cv += len(pv)
                 n_cf += len(pf)
         cmodels.append({"kind": "mesh", "meshes": meshes})
         pieces_of.append(per_part)
+        up_of.append(ups)
         prov["collision"].append({"id": "tricky:%s.SSF:collision:%d" % (up, k), "src": {"parts": len(cm)}})
     split = sum(1 for p in pieces_of for x in p if x > 1)
     # the sphere bodies: SSX 3's packed octree, one IR model per SSF body entry (index = len(meshes) + the SSF's)
@@ -229,17 +370,26 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
 
     # collision records: one per SSF record (index = the SSF's)
     records, kinds_body, kinds_trigger = [], Counter(), Counter()
+    ride = Counter()
     users = {}
     for n, r in enumerate(s["instances"]):
         users.setdefault(r, []).append(n)
 
     def kind(n):
         return re.sub(r"_\d+$", "", names.get(n, "instance %d" % n)) if names else "instance"
-    for k, (bounce, grip, z0, flags, scr, method, model, slots, z1) in enumerate(s["records"]):
+    for k, (bounce, grip, z0, flags, word, method, model, slots, z1) in enumerate(s["records"]):
         part = {"surface": -1, "bounce": _h(bounce), "grip": _h(grip),
                 "wall": bool(flags & ssf.FLAG_SOLID) and bounce > 0}
         if method == ssf.METHOD_MESH and flags & ssf.FLAG_SOLID:
-            parts = [dict(part) for x in pieces_of[model] for _ in range(x)]
+            # a ridden piece needs a surface, or the engine's ground test (cOverlapList::terrainIntersect) skips it
+            # and the rider falls through (Mesablanca's bridge, T6A). The record's surface word names one for its
+            # whole mesh; without it, a piece mostly facing up (a deck, a ramp, a roof) waits for ride_surfaces
+            if word >= 0:
+                sf = object_surface(word, "tricky:%s.SSF:record:%d" % (up, k))
+                parts = [dict(part, surface=sf) for _ in up_of[model]]
+                ride["record"] += len(parts)
+            else:
+                parts = [dict(part, surface=RIDE_PENDING if u >= RIDE_SHARE else -1) for u in up_of[model]]
             records.append({"method": "mesh", "model": model, "parts": parts})
         elif method == ssf.METHOD_BODY and flags & ssf.FLAG_SOLID:
             kinds_body.update(kind(n) for n in users.get(k, []))
@@ -266,6 +416,49 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
         raise ObjectsError("tricky:%s.SSF: %d instance records for %d instances" % (up, len(s["instances"]),
                                                                                     len(pinst)))
     inst_modes = []
+    scaled, variants = Counter(), {}
+
+    def _scaled_variant(model, sc, col, n, sid):
+        """A copy of @p model (and of collision record @p col's mesh) with the non-uniform scale @p sc baked in, made
+        once per (model, scale, record): (the copy's model index, its record index)."""
+        key = (model, sc, col)
+        if key in variants:
+            return variants[key]
+        nonlocal n_cv, n_cf
+        b, cnt = model_base[model], nverts[model]
+        vs, bn = scaled_vertices(verts[b:b + cnt], model_vwm[model][:cnt], bake_n[model], sc)
+        mir = json.loads(json.dumps(models_ir[model]))
+        nb = len(verts)
+        for node in mir["nodes"]:
+            for p in node["parts"]:
+                p["first"] += nb - b
+        verts.extend(vs)
+        models_ir.append(mir)
+        model_base.append(nb)
+        nverts.append(cnt)
+        bake_n.append(bn)
+        model_vwm.append(None)
+        prov["models"].append({"id": "tricky:%s.PBD:model:%d" % (up, model), "src": {"scaled_for": n,
+                                                                                    "scale": [_h(x) for x in sc]}})
+        rec = records[col]
+        if rec["method"] == "mesh":
+            meshes = []
+            for m in cmodels[rec["model"]]["meshes"]:
+                meshes.append({"first": n_cv, "count": m["count"], "faces": n_cf, "nfaces": m["nfaces"]})
+                cverts.extend(tuple(v[c] * sc[c] for c in range(3)) for v in cverts[m["first"]:m["first"] + m["count"]])
+                cfaces.extend(cfaces[m["faces"]:m["faces"] + m["nfaces"]])
+                n_cv += m["count"]
+                n_cf += m["nfaces"]
+            cmodels.append({"kind": "mesh", "meshes": meshes})
+            prov["collision"].append({"id": "tricky:%s.SSF:collision:%d" % (up, rec["model"]),
+                                      "src": {"scaled_for": n, "scale": [_h(x) for x in sc]}})
+            records.append(dict(rec, model=len(cmodels) - 1))
+            col = len(records) - 1
+        elif rec["method"] == "spheres":
+            unsupported.append({"source": sid, "what": "a non-uniform scale on a sphere body: the body unscaled"})
+        variants[key] = (len(models_ir) - 1, col)
+        return variants[key]
+
     for n, ins in enumerate(pinst):
         sid = "tricky:%s.PBD:instance:%d" % (up, n)
         rec = s["records"][s["instances"][n]]
@@ -285,11 +478,21 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
         if ins["model"] != ins["model2"] or not 0 <= ins["model"] < sky_model:
             raise ObjectsError("%s: model %d / %d" % (sid, ins["model"], ins["model2"]))
         cidx = -1
+        mat, scale, model = ins["matrix"], 1.0, ins["model"]
+        rot, sc = split_scale(mat)
+        if any(abs(x - 1.0) > 1e-3 for x in sc):    # a scaled instance (TRICKY.md 12); unit rows stay as stored
+            if uniform(sc):
+                mat, scale = rot, sum(sc) / 3
+                scaled["uniform"] += 1
+            else:
+                mat = rot
+                model, col = _scaled_variant(model, tuple(sc), col, n, sid)
+                scaled["baked"] += 1
         if drawn:
             cidx = n_col
-            colors += _bake(ins, bake_n[ins["model"]])
-            n_col += nverts[ins["model"]]
-        inst_out.append((*ins["matrix"], 1.0, ins["model"] if drawn else -1, cidx, col, 0, 0, modes, 0, 0))
+            colors += _bake(ins, bake_n[model])
+            n_col += nverts[model]
+        inst_out.append((*mat, scale, model if drawn else -1, cidx, col, 0, 0, modes, 0, 0))
         prov["instances"].append({"id": sid, "src": {"record": col, "flags": rec[3], "next": ins["next"],
                                                      "prev": ins["prev"]}})
         n_inst += 1
@@ -309,7 +512,7 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
                             "what": "%d linked instance chains (next / prev words): kept in provenance" % chains})
 
     # rails
-    rails, null_inv, name_modes = [], 0, 0
+    rails, null_inv, name_modes, rail_pts = [], 0, 0, []
     segs = pbd.table(data, "segments", pbd.decode_segment, pbd.SEGMENT.size, h)
     boxes = [(i["box"], inst_modes[n]) for n, i in enumerate(pinst)]
     for k, sp in enumerate(pbd.table(data, "splines", pbd.decode_spline, pbd.SPLINE.size, h)):
@@ -335,11 +538,16 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
             inv = _inv_cm(sg)
             null_inv += inv is None
             coef = [x for r in sg["rows"] for x in r[:3]]
+            if grind:
+                rail_pts += [([((coef[j] * u + coef[3 + j]) * u + coef[6 + j]) * u + coef[9 + j] for j in range(3)],
+                              RAIL_SURFACE[surf]) for u in (i / 10 for i in range(11))]
             out_segs.append({"coef": [_h(x) for x in coef], "length": _h(sg["length"]),
                              "inv": None if inv is None else [_h(x) for x in inv]})
         rails.append({"grind": grind, "handplant": False, "surface": RAIL_SURFACE.get(surf, -1) if grind else -1,
                       "active": True, "modes": modes, "segments": out_segs})
         prov["rails"].append({"id": sid, "src": {"words": [a, b], "surface": surf, "modes_from": source}})
+
+    ride_surfaces(records, cmodels, cverts, inst_out, rail_pts, ride)
 
     # the sky's geometry: the section-1 instance
     out.sky["geometry"] = "instances"
@@ -373,7 +581,8 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
              "cmodels": len(cmodels), "cvertices": n_cv, "cfaces": n_cf, "split_parts": split,
              "records": len(records), "octrees": len(s["bodies"]), "body_users": dict(kinds_body),
              "rails": len(rails), "null_inv": null_inv, "mode_rails": sum(1 for r in rails if r["modes"] != 7),
-             "name_mode_rails": name_modes, "materials": len(out.materials)}
+             "name_mode_rails": name_modes, "materials": len(out.materials), "scaled": dict(scaled),
+             "kept_winding_faces": len(flipped), "ride_surfaces": dict(sorted(ride.items()))}
     return data, stats
 
 
@@ -469,10 +678,10 @@ def check(world, claim):
     ins = pbd.table(d, "instances", pbd.decode_instance, pbd.INSTANCE.size, h)
     claim(all(abs(math.sqrt(sum(i["matrix"][4 * r + c] ** 2 for c in range(3))) - 1) < 1e-3 for i in ins for r in
               range(3)) and all(i["matrix"][3::4] == (0.0, 0.0, 0.0, 1.0) for i in ins),
-          "instances: rotation rows unit length (no scale), last column (0, 0, 0, 1)")
+          "instances: rotation rows unit length (no scale), last column (0, 0, 0, 1)", True)
     claim(all(i["model"] == i["model2"] for i in ins) and all(-1 in (i["next"], i["prev"]) or
                                                               ins[i["next"]]["prev"] == n for n, i in enumerate(ins)),
-          "instances: the model words agree; next / prev form linked chains")
+          "instances: the model words agree; next / prev form linked chains", True)
     segs = pbd.table(d, "segments", pbd.decode_segment, pbd.SEGMENT.size, h)
     worst_m = worst_cm = 0.0
     for sg in segs:
@@ -491,7 +700,7 @@ def check(world, claim):
     s = ssf.decode(raw)
     claim(len(s["instances"]) == len(ins) and len(s["rails"]) == h["counts"]["splines"],
           "SSF: one record word per PBD instance, one rail word per spline")
-    rh = True
+    rh, opposite = True, 0
     for cm in s["meshes"]:
         for m in cm:
             for f, n in zip(m["faces"], m["normals"]):
@@ -499,20 +708,24 @@ def check(world, claim):
                 u = [b[k] - a[k] for k in range(3)]
                 v = [c[k] - a[k] for k in range(3)]
                 x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-                ln = math.sqrt(sum(t * t for t in x)) or 1.0
-                rh &= sum(x[k] / ln * n[k] for k in range(3)) > 0.99
-    claim(rh, "SSF collision meshes: each stored normal is the unit (b - a) x (c - a)")
+                ln = math.sqrt(sum(t * t for t in x))
+                dot = sum(x[k] / ln * n[k] for k in range(3)) if ln > 1e-3 else 1.0
+                rh &= abs(dot) > 0.99
+                opposite += dot < 0
+    claim(rh, "SSF collision meshes: each stored normal is the unit +-(b - a) x (c - a) (the opposite on %d faces)"
+          % opposite)
     rw = True
     for cm in s["meshes"]:
         for m in cm:
+            pos = [v[:3] for v in m["verts"]]
             for f, n in zip(m["faces"], m["normals"]):
-                a, b, c = (m["verts"][x] for x in ssx3_face(f))
+                a, b, c = (m["verts"][x] for x in oriented_face(f, pos, n))
                 u = [c[k] - a[k] for k in range(3)]
                 v = [b[k] - a[k] for k in range(3)]
                 x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-                ln = math.sqrt(sum(t * t for t in x)) or 1.0
-                rw &= sum(x[k] / ln * n[k] for k in range(3)) > 0.99
-    claim(rw, "IR collision faces (re-wound): SSX 3's (c - a) x (b - a) is the stored normal")
+                ln = math.sqrt(sum(t * t for t in x))
+                rw &= ln <= 1e-3 or sum(x[k] / ln * n[k] for k in range(3)) > 0.99
+    claim(rw, "IR collision faces (oriented_face): SSX 3's (c - a) x (b - a) is the stored normal")
     hid = ssf.mode_hidden(s)
     claim(not any(o for _, o in hid.values()), "SSF mode events: only hide (7, 25) and call (21) records")
 

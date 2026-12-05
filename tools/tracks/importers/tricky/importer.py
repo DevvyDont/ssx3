@@ -34,16 +34,46 @@ import race  # noqa: E402
 import surfaces  # noqa: E402
 import world_objects  # noqa: E402
 
-IMPORTER_VERSION = 5            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
-                                # speeds converted, gaps as reset_zone_end (T4A)
+IMPORTER_VERSION = 6            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+                                # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
+                                # materials, instance scales, faces oriented by their stored normals, ridden pieces'
+                                # surfaces, the event modes from the data (T6A)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
+    "DATA/MODELS/ALASKA.BIG": "cd0efbae1050980227b316471002960994bb2cd3b4892b1a2630bc590bb5916b",
+    "DATA/MODELS/ALOHA.BIG": "7fe1ab081f72c76af831ad7cd319162c1163a1cf0f2a700e1a7be75d78298f9c",
+    "DATA/MODELS/ELYSIUM.BIG": "58d409a183da52c03eae98c4a4997d9931e254a3588ec1b4f173888b5a5b9d40",
     "DATA/MODELS/GARI.BIG": "676276e83e145192e72d432d656ef219dc0a8f3539ff8e5345607fbeedb8f990",
+    "DATA/MODELS/MEGAPLE.BIG": "3cd86ccfe1c6206f71525cc9b97aac6fed6eb1c1b3cb974f66a62f48bc08d35c",
+    "DATA/MODELS/MERQUER.BIG": "030dac60276e0a23b8c6568725f4456591378a7b5ccb534416b7fcbb6389b87f",
+    "DATA/MODELS/MESA.BIG": "d9079f318c48a8686035715d0795daf441bc71fd155ff50c5b3b3ef435aa9186",
+    "DATA/MODELS/PIPE.BIG": "54159365c854ee74140c009200b83b166a237055450399d7cfb4c242d3407d1d",
+    "DATA/MODELS/SNOW.BIG": "6fdc21c54a2a504c1ffb38de415b54828a68441dcaa3e1e2fb61f12ac8e06fc1",
+    "DATA/MODELS/TRICK.BIG": "d500991dfff124f8d87feabbe8ffbb648dfa4016b6582b72d3090e798ec11a11",
+    "DATA/MODELS/UNTRACK.BIG": "83eee144d3d9127fc91a93f911e935774986e19e939aa831b4e2c9af44e7cde1",
 }
+# The 11 course worlds (SSXFE, the front end, is not a course). The code is the members' prefix and the engine name
+# TRK_<CODE> (1-15 characters with a _F / _R / _S suffix: pc/tracks/devtrack.cpp); the titles are the executable's
+# course names (TRICKY.md 12). Which event modes a world has comes from its data (event_modes), not from this table.
 WORLDS = {
-    "GARI": {"code": "gari", "slug": "tricky-garibaldi", "engine": "TRK_GARI", "title": "Garibaldi",
-             "kind": "race", "peak": 0},
+    "ALASKA": {"code": "alaska", "slug": "tricky-alaska", "engine": "TRK_ALASKA", "title": "Alaska", "peak": 0},
+    "ALOHA": {"code": "aloha", "slug": "tricky-aloha-ice-jam", "engine": "TRK_ALOHA", "title": "Aloha Ice Jam",
+              "peak": 0},
+    "ELYSIUM": {"code": "elysium", "slug": "tricky-elysium-alps", "engine": "TRK_ELYSIUM", "title": "Elysium Alps",
+                "peak": 0},
+    "GARI": {"code": "gari", "slug": "tricky-garibaldi", "engine": "TRK_GARI", "title": "Garibaldi", "peak": 0},
+    "MEGAPLE": {"code": "megaple", "slug": "tricky-tokyo-megaplex", "engine": "TRK_MEGAPLE", "title": "Tokyo Megaplex",
+                "peak": 0},
+    "MERQUER": {"code": "merquer", "slug": "tricky-merqury-city", "engine": "TRK_MERQUER", "title": "Merqury City",
+                "peak": 0},
+    "MESA": {"code": "mesa", "slug": "tricky-mesablanca", "engine": "TRK_MESA", "title": "Mesablanca", "peak": 0},
+    "PIPE": {"code": "pipe", "slug": "tricky-pipedream", "engine": "TRK_PIPE", "title": "Pipedream", "peak": 0},
+    "SNOW": {"code": "snow", "slug": "tricky-snowdream", "engine": "TRK_SNOW", "title": "Snowdream", "peak": 0},
+    "TRICK": {"code": "trick", "slug": "tricky-trick-tutorial", "engine": "TRK_TRICK", "title": "Trick Tutorial",
+              "peak": 0},
+    "UNTRACK": {"code": "untrack", "slug": "tricky-untracked", "engine": "TRK_UNTRACK", "title": "Untracked",
+                "peak": 0},
 }
 LM_PAGE = 128           # light page size in texels (TRICKY.md 3.4)
 LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch's edges (TRICKY.md 3.4)
@@ -62,7 +92,7 @@ class World:
 
     def __init__(self, disc, name, any_revision=False):
         if name not in WORLDS:
-            raise ImportError_("world %s: not supported yet (T1: %s)" % (name, ", ".join(WORLDS)))
+            raise ImportError_("world %s: not a Tricky course world (%s)" % (name, ", ".join(WORLDS)))
         self.name, self.info = name, WORLDS[name]
         serial, ver = disc.system_cnf()
         if (serial, ver) != (SERIAL, VER):
@@ -79,7 +109,11 @@ class World:
         self.origin_members = [{"path": self.path, "sha256": digest}]
 
     def member(self, suffix):
+        """The member <code><suffix>. The light pages' name keeps at most 6 letters of a longer code (elysiu_L.ssh,
+        megapl_L.ssh, merque_L.ssh, untrac_L.ssh: TRICKY.md 12), so "_L.ssh" also takes <code[:6]>_L.ssh."""
         name = self.info["code"] + suffix
+        if name not in self.files and suffix == "_L.ssh":
+            name = self.info["code"][:6] + suffix
         if name not in self.files:
             raise ImportError_("%s: no member %s" % (self.path, name))
         return self.files[name]
@@ -184,7 +218,7 @@ def build(world):
                    "members": sorted(world.origin_members, key=lambda m: m["path"])},
         "importer": {"name": "tricky", "version": IMPORTER_VERSION},
         "license": "user-disc-derived",
-        "event": {"kind": world.info["kind"], "modes": ["freeride", "race"]},
+        "event": {"kind": "race", "modes": []},             # modes: after the race chunk, below
         "event_scripts": "none",
         "peak": world.info["peak"],
         "unsupported": unsupported,
@@ -198,6 +232,10 @@ def build(world):
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))
     out.race = race.build(up, a, ssf.decode(world.member(".ssf")), pinst, names, out.starts, unsupported,
                           out.provenance)
+    # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
+    # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
+    fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])
+    out.manifest["event"]["modes"] = ["freeride"] + (["race"] if fin else []) + ["freestyle"]
     return out
 
 
@@ -234,9 +272,11 @@ def _eval(coef, s, t):
 def check(world):
     fails = []
 
-    def claim(ok, what):
-        print("%-4s %s" % ("ok" if ok else "FAIL", what))
-        if not ok:
+    def claim(ok, what, note=False):
+        """@p note: a Garibaldi observation that is not an import precondition: on another world it prints "note"
+        (round T6A, TRICKY.md 12), not a failure."""
+        print("%-4s %s" % ("ok" if ok else "note" if note else "FAIL", what))
+        if not ok and not note:
             fails.append(what)
 
     big = world.big
@@ -264,7 +304,7 @@ def check(world):
             e = _eval(p["coef"], s, t)
             worst = max(worst, max(abs(e[j] - p["corners"][c][j]) for j in range(3)))
     claim(worst < 0.05, "patch corners = P(0,0), P(0,1), P(1,0), P(1,1) of the power basis (worst %.4f cm)" % worst)
-    claim(all((p["flags"] >> 31) == (p["surface"] == 18) for p in pats), "patch flag bit 31 <=> surface 18")
+    claim(all((p["flags"] >> 31) == (p["surface"] == 18) for p in pats), "patch flag bit 31 <=> surface 18", True)
     claim(all(p["lm"][2:] == (0.0625, 0.0625) for p in pats), "every lightmap rectangle is 1/16 of its page")
     # the start lanes lie just above the terrain (shared frame and units)
     a = aip.decode(world.member(".aip"))
@@ -280,7 +320,7 @@ def check(world):
                         if best is None or dxy < best[0]:
                             best = (dxy, st[2] - q[2])
         claim(best is not None and best[0] < 150 ** 2 and -20 < best[1] < 100,
-              "lane %d (path %d) starts %.0f cm above the terrain" % (lane, path, best[1] if best else -1))
+              "lane %d (path %d) starts %.0f cm above the terrain" % (lane, path, best[1] if best else -1), True)
     # textures: palettes in index order (TRICKY.md 2); light-page axes and the half-texel inset (3.4)
     for suf in (".ssh", "_sky.ssh"):
         shapes = ssh.read(world.member(suf))["shapes"]

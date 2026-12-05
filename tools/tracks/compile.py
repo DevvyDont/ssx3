@@ -43,9 +43,10 @@ import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 5    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 6    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
-                        # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A)
+                        # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
+                        # collision carrier per collide model for imported instances, T6A)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -407,7 +408,6 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     keep = [k for k, t in enumerate(ir.instances) if t[22] & want]
     stats["mode_masked"] = sum(1 for t in ir.instances if t[22] != I.MODES_ALL)
     stats["instances_out"] = len(ir.instances) - len(keep)
-    stats["instances_ir"] = keep
     instances = [ir.instances[k] for k in keep]
     ninst = [nat["instances"][k] for k in keep] if nat.get("instances") else [None] * len(keep)
     vert_src = {}
@@ -434,7 +434,12 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             m, vmaps = OM.model_from_ir(irm, vert_src.get(mi, verts), nmodels[mi], k << 8 | sec, rids, ir.materials)
             placed[(sec, mi)] = (k << 8 | sec, m, vmaps)
             out[sec].append((T_MODEL, k, O.encode_model(m)))
-    if any(t[17] < 0 for t in instances):           # collision-only instances share an empty model (IR.md 11.3)
+    def carried(k, t):
+        """An imported course instance whose collision rides on a carrier (objmap.carrier_model)."""
+        return t[20] == 0 and ninst[k] is None and t[19] >= 0 and \
+            ir.collision["records"][t[19]]["method"] in ("mesh", "spheres")
+    # collision-only instances not carried share an empty model (IR.md 11.3)
+    if any(t[17] < 0 and not carried(k, t) for k, t in enumerate(instances)):
         k = len(course_set)
         m = OM.empty_model(k << 8)
         placed[(0, -1)] = (k << 8, m, [])
@@ -442,10 +447,11 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     # collide models and records
     ncoll = nat.get("collision") or {}
     cm_nat = ncoll.get("models") or [None] * len(ir.collision["models"])
-    per = []
+    per, coll_dec = [], []
     for k, cm in enumerate(ir.collision["models"]):
         c, p = OM.collide_from_ir(cm, ir.cvertices, ir.cfaces, cm_nat[k], stats)
         per.append(p)
+        coll_dec.append(c)
         out[0].append((T_COLLIDE, k, O.encode_collide(c)))
     rec_nat = ncoll.get("records") or [None] * len(ir.collision["records"])
     scripts = ir.manifest.get("event_scripts") == "native"
@@ -454,22 +460,55 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
                for k, r in enumerate(ir.collision["records"])]
     handles, none_rec = [], None
     counts = [0, 0]
-    for k, t in enumerate(instances):
+    imap = ([], [])
+    # collision carriers (round T6A, COMPILER.md 10; objmap.carrier_model): an imported (hint-free) course instance
+    # with a mesh / sphere / octree record collides through a carrier instance at its place; a drawn one keeps no record
+    carriers, extra = {}, []
+    nmod = len(course_set) + (1 if (0, -1) in placed else 0)
+
+    def carrier(ci):
+        if ci not in carriers:
+            rid = (nmod + len(carriers)) << 8
+            m = OM.carrier_model(rid, OM.carrier_boxes(coll_dec[ci], ir.collision["models"][ci]))
+            carriers[ci] = (rid, m)
+            out[0].append((T_MODEL, rid >> 8, O.encode_model(m)))
+        return carriers[ci]
+
+    def none_handle():
+        nonlocal none_rec
+        if none_rec is None:
+            none_rec = len(records)
+            records.append({"method": 0, "init": OM.INIT_DEFAULT["none"], "script": OM.NONE, "model": OM.NONE,
+                            "surfaces": [[0x7149F2CA, 0, 0xFFFF0000]]})
+        return none_rec
+
+    def emit(t, nat_k, src, carried):
         sec = t[20]
-        rid, m, vmaps = placed[(sec, t[17])]
+        if carried:
+            rid, m = carrier(ir.collision["records"][t[19]]["model"])
+            vmaps = []
+        else:
+            rid, m, vmaps = placed[(sec, t[17])]
         idx = counts[sec]
         counts[sec] += 1
-        i = OM.instance_from_ir(t, ir.colors, ninst[k], m, vmaps, idx << 8 | sec, sec, sec, rid)
+        imap[sec].append(src)
+        i = OM.instance_from_ir(t, ir.colors, nat_k, m, vmaps, idx << 8 | sec, sec, sec, rid)
         out[sec].append((T_INST, idx, O.encode_instance(i, m)))
         if sec == 0:
-            if t[19] < 0:
-                if none_rec is None:
-                    none_rec = len(records)
-                    records.append({"method": 0, "init": OM.INIT_DEFAULT["none"], "script": OM.NONE, "model": OM.NONE,
-                                    "surfaces": [[0x7149F2CA, 0, 0xFFFF0000]]})
-                handles.append(none_rec)
-            else:
-                handles.append(t[19])
+            handles.append(none_handle() if t[19] < 0 else t[19])
+
+    for k, t in enumerate(instances):
+        src = keep[k] if k < len(keep) else -1
+        carry = carried(k, t)
+        if carry and t[17] >= 0:
+            extra.append((t[:17] + (-1, -1) + t[19:], src))
+            t = t[:19] + (-1,) + t[20:]
+        emit(t, ninst[k], src, carry and t[17] < 0)
+    for t, src in extra:
+        emit(t, None, src, True)
+    stats["instances_ir"] = imap[0] + imap[1]
+    stats["carriers"] = len(carriers)
+    stats["carried"] = len(extra)
     # rails
     rail_nat = nat.get("rails") or [None] * len(ir.rails)
     sdata, base, k = [], 0, 0

@@ -67,9 +67,12 @@ def read(data):
 
 
 def _pad_to_shape(out):
-    out += PAD
-    while (len(out) + 16) % 0x80:
-        out.append(0)
+    """The gap before a shape: none when the shape's 16-byte header would already end on a 0x80 boundary (Aloha's
+    light pages, Elysium's and the Trick Tutorial's textures, round T6A), else PAD and zeros up to it."""
+    if (len(out) + 16) % 0x80:
+        out += PAD
+        while (len(out) + 16) % 0x80:
+            out.append(0)
 
 
 def write(ssh):

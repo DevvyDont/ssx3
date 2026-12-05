@@ -69,6 +69,20 @@ def t_ssh():
     w, h, px = ssh.rgba(back["shapes"][1])
     check((w, h, px[:4]) == (2, 2, bytes([10, 20, 30, 255])), "ssh: rgba alpha 0x80 -> 255")
     check(ssh.rgba(back["shapes"][1], ps2_alpha=False)[2][3] == 0x80, "ssh: raw alpha kept")
+    # 12 shapes: the name table ends at 0x70, so the first shape follows it with no gap (round T6A)
+    many = ssh.write({"creator": "G278", "shapes": [dict(shapes[1], name="%04d" % i) for i in range(12)]})
+    check(struct.unpack_from("<I", many, 20)[0] == 0x70 and b"Buy ERTS" not in many[:0x70],
+          "ssh: no pad before an aligned shape")
+
+
+def t_faces():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import world_objects
+    v = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)]
+    check(world_objects.oriented_face((0, 1, 2), v, (0.0, 0.0, 1.0)) == (0, 2, 1), "faces: Tricky's normal: re-wound")
+    check(world_objects.oriented_face((0, 1, 2), v, (0.0, 0.0, -1.0)) == (0, 1, 2), "faces: the opposite: kept")
+    check(world_objects.object_surface(12, "x") == 9 and world_objects.object_surface(9, "x") == surfaces.ROCK,
+          "faces: a record's surface word: 12 wood as on rails, else the patch table")
 
 
 def t_pbd():
@@ -119,7 +133,7 @@ def t_surfaces():
 
 
 def main():
-    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_surfaces):
+    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_surfaces, t_faces):
         t()
     print("selftest: %s" % ("%d failures" % len(FAILS) if FAILS else "ok"))
     return 1 if FAILS else 0

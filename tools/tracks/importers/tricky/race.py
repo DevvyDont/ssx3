@@ -123,7 +123,29 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
                 best = (d, k)
         st["track_path"] = best[1]
     volumes = reset_volumes(up, s, pinst, names, prov)
+    # a reset volume holding a start position is not a fall-out zone: the riders start in it (Snowdream's
+    # Mdl_Trigger_ResetStart around the gate reset every rider every 41 ticks until it left; round T6A)
+    held = [k for k, v in enumerate(volumes) if any(_inside(v, st["pos"]) for st in starts)]
+    for k in held:
+        unsupported.append({"source": volumes[k]["source"], "what": "a reset trigger around the start positions: "
+                            "left out (a rider starts in it; its Tricky rule, likely riding back to the gate, is T5)"})
+    keep = [k for k in range(len(volumes)) if k not in held]
+    prov["race_reset_volumes"] = [prov["race_reset_volumes"][k] for k in keep] if held else \
+        prov.get("race_reset_volumes", [])
+    volumes = [volumes[k] for k in keep]
     return {"ai_paths": ai, "track_paths": track, "checkpoints": [], "reset_volumes": volumes, "rules": {"laps": 1}}
+
+
+def _inside(v, p):
+    """Whether point @p p (cm) lies in the oriented box @p v (reset_volumes' form)."""
+    c = [I.hexf(x) for x in v["centre"]]
+    d = [p[j] - c[j] for j in range(3)]
+    for ax in v["axes"]:
+        a = [I.hexf(x) for x in ax]
+        ln2 = sum(x * x for x in a)
+        if ln2 == 0 or abs(sum(d[j] * a[j] for j in range(3))) > ln2:
+            return False
+    return True
 
 
 def _has_reset(s, rec):

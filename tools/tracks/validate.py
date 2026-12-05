@@ -21,7 +21,8 @@ import paths as P  # noqa: E402
 import validate_obj  # noqa: E402
 
 MAX_COORD = float(1 << 24)      # cm: a patch's points stay within +-167 km
-MAX_EXTENT = 20000.0            # cm: a patch spans at most 200 m
+MAX_EXTENT = 50000.0            # cm: a patch spans at most 500 m (a sanity bound: each record carries its own sphere
+                                # and box; Tricky's largest span 254 m, Elysium: COMPILER.md 10)
 MAX_UV = 64.0
 LM_EPS = 1e-6
 START_ABOVE = 5000.0            # cm: a start may sit 50 m above the course's box
@@ -150,7 +151,7 @@ def check_patches(ir, errs, info):
         plo = [min(q[k] for q in pts) for k in range(3)]
         phi = [max(q[k] for q in pts) for k in range(3)]
         if max(phi[k] - plo[k] for k in range(3)) > MAX_EXTENT:
-            errs.append("%s: spans more than 200 m" % e)
+            errs.append("%s: spans more than %d m" % (e, MAX_EXTENT / 100))
         for k in range(3):
             lo[k], hi[k] = min(lo[k], plo[k]), max(hi[k], phi[k])
         if any(abs(x) > MAX_UV for x in p[48:56]):
