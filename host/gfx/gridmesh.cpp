@@ -94,14 +94,23 @@ private:
 
 }  // namespace
 
-/** CreateGridMesh (slot 76): a cPCGridMesh in one game allocation with memory type @p memtype. */
+int GfxGridMeshBytes(int width, int height)
+{
+    return (((int)sizeof(cPCGridMesh) + 15) & ~15) + width * height * (5 * (int)sizeof(float) + 4);
+}
+
+/**
+ * CreateGridMesh (slot 76): a cPCGridMesh in one game allocation with memory type @p memtype. It stays in the game's
+ * heap (round N0E): all it keeps is the game's vertices and the renderer singleton's address, so a rollback restores
+ * it with the game, as the PS2's cPS2GridMesh.
+ */
 cGridMesh* cPCGraphicsMan::CreateGridMesh(int width, int height, int memtype)
 {
     GFX_SLOT("CreateGridMesh", "%d, %d, 0x%x", width, height, memtype);
     if (width < 1 || height < 1)
         return cNullGraphicsMan::CreateGridMesh(width, height, memtype);
     int head = ((int)sizeof(cPCGridMesh) + 15) & ~15;
-    int bytes = head + width * height * (5 * (int)sizeof(float) + 4);
+    int bytes = GfxGridMeshBytes(width, height);
     char* mem = (char*)cMemMan_alloc(bytes, "PCGridMesh", (unsigned int)memtype, 0);
     if (!mem)
         return 0;

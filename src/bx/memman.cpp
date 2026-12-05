@@ -47,6 +47,9 @@ extern void* cMemMan_m_mutex[16];
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
 extern "C" void* cMemMan_internalAlloc(unsigned int size, unsigned int align, int flags, int top);
+#ifdef HOST
+extern "C" void PlatAllocFill(void* block, int size, unsigned int type);
+#endif /* HOST */
 
 /**
  * Allocates a heap block, choosing its alignment from the allocation type, under the memory manager's mutex.
@@ -78,6 +81,9 @@ extern "C" void* cMemMan_alloc(int size, const char* name, unsigned int type, in
     MUTEX_lock(cMemMan_m_mutex);
     void* block = cMemMan_internalAlloc(size, align, type, headersize);
     MUTEX_unlock(cMemMan_m_mutex);
+#ifdef HOST
+    PlatAllocFill(block, size, type);   // SSX3_ALLOC_FILL, a test option (host/plat/arena.h)
+#endif /* HOST */
     return block;
 }
 #endif

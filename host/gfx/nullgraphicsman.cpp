@@ -40,18 +40,20 @@ extern int cMoviePlayer_m_isPlaying;    // round S10: a movie plays (movie/movie
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+#include "../plat/arena.h"         // PlatHostObjectAlloc (round N0E)
 extern "C" void fSinCos(float* s, float* c, float angle);      // bx/ps2main.cpp: the game's own sine / cosine
 extern sDrawState gDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
 // ---- the factory ------------------------------------------------------------------------------------------------
 
 /**
- * The null renderer in the game's arena (cGraphicsMan_construct, in pcgraphicsman.cpp, makes it with SSX3_GFX=null);
- * the base constructor publishes it in cGraphicsMan_TheGraphicsMan.
+ * The null renderer in the host heap, a 0x75E0-byte stand-in (the PS2's cPS2GraphicsMan) in the game's (round N0E:
+ * PlatHostObjectAlloc); cGraphicsMan_construct, in pcgraphicsman.cpp, makes it with SSX3_GFX=null. The base
+ * constructor publishes it in cGraphicsMan_TheGraphicsMan.
  */
 cGraphicsMan* NullGraphicsManConstruct()
 {
-    void* mem = cMemMan_alloc((int)sizeof(cNullGraphicsMan), "NullGraphicsMan", 0, 0);
+    void* mem = PlatHostObjectAlloc(sizeof(cNullGraphicsMan), 0x75E0, "PS2GraphicsMan", 0);
     return new (mem) cNullGraphicsMan;
 }
 
@@ -1341,10 +1343,15 @@ void cNullGraphicsMan::RenderSpline(const t4Matrix& bezMat, const tARGB& col, in
     (void)bezMat, (void)col;
 }
 
+/**
+ * CreateGridMesh (slot 76): a cNullGridMesh in a game allocation of the PC mesh's size (GfxGridMeshBytes), so the
+ * game's heap is the same with either back end (round N0E: the server's null renderer and the clients' agree).
+ */
 cGridMesh* cNullGraphicsMan::CreateGridMesh(int width, int height, int memtype)
 {
     GFX_SLOT("CreateGridMesh", "%d, %d, 0x%x", width, height, memtype);
-    void* mem = cMemMan_alloc((int)sizeof(cNullGridMesh), "NullGridMesh", (unsigned int)memtype, 0);
+    int bytes = width >= 1 && height >= 1 ? GfxGridMeshBytes(width, height) : (int)sizeof(cNullGridMesh);
+    void* mem = cMemMan_alloc(bytes, "NullGridMesh", (unsigned int)memtype, 0);
     return new (mem) cNullGridMesh(width, height);
 }
 

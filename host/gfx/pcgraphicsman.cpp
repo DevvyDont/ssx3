@@ -33,6 +33,7 @@
 #pragma clang diagnostic pop
 
 extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+#include "../plat/arena.h"         // PlatHostObjectAlloc (round N0E)
 extern int cRenderToggles_m_DisableMeshes;
 extern int cRenderToggles_m_DisablePlayerStrips;
 extern int cRenderToggles_m_DisableCharacterSpecular;
@@ -44,7 +45,8 @@ extern sDrawState gPcDefaultDrawState __asm__("sDrawState_s_defaultDrawState"); 
 /**
  * cGraphicsMan_construct (replaced, host/replaced_functions.txt): on the PS2 it allocates 0x75E0 bytes tagged
  * "PS2GraphicsMan" and constructs a cPS2GraphicsMan. The host constructs the PC renderer (SSX3_GFX=null: the null one)
- * in the game's arena; the base constructor publishes it in cGraphicsMan_TheGraphicsMan, and cSSXApp::init stores it
+ * in the host heap, the game's heap keeping a 0x75E0-byte stand-in (round N0E: PlatHostObjectAlloc, host state out
+ * of the rollback set); the base constructor publishes it in cGraphicsMan_TheGraphicsMan, and cSSXApp::init stores it
  * in GrMan and calls Init.
  */
 extern "C" void* cGraphicsMan_construct(void)
@@ -52,7 +54,7 @@ extern "C" void* cGraphicsMan_construct(void)
     const char* which = GfxGetEnv("SSX3_GFX");
     if (which && !strcmp(which, "null"))
         return NullGraphicsManConstruct();
-    void* mem = cMemMan_alloc((int)sizeof(cPCGraphicsMan), "PCGraphicsMan", 0, 0);
+    void* mem = PlatHostObjectAlloc(sizeof(cPCGraphicsMan), 0x75E0, "PS2GraphicsMan", 0);
     return new (mem) cPCGraphicsMan;
 }
 

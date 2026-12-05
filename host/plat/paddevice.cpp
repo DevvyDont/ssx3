@@ -18,7 +18,7 @@
 #include "hostlog.h"
 #include "input.h"
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+#include "arena.h"                 // PlatHostObjectAlloc (round N0E)
 
 /**
  * cPCPadDevice: one player's controller (input.h): a gamepad, the keyboard and the script merged by input.c into the
@@ -68,7 +68,8 @@ void cPCPadDevice::setActuator(int actuator, float level)
 
 /**
  * cPadDevice_construct (replaced, host/replaced_functions.txt): on the PS2 a cPS2PadDevice per controller port, at
- * most two (cMemMan_alloc(0x180, "PS2Pad", 0x4000000, 0)); here a cPCPadDevice per player, also at most two.
+ * most two (cMemMan_alloc(0x180, "PS2Pad", 0x4000000, 0)); here a cPCPadDevice per player, also at most two, in the
+ * host heap with that block as its stand-in in the game's (round N0E: PlatHostObjectAlloc).
  *
  * @param inputPads  cPadCache::PadDevices
  * @param n          its capacity (4)
@@ -79,7 +80,7 @@ int cPadDevice::construct(cPadDevice** inputPads, int n)
     if (n > kPlatInputPlayers)
         n = kPlatInputPlayers;
     for (int i = 0; i < n; i++) {
-        void* mem = cMemMan_alloc((int)sizeof(cPCPadDevice), "PCPad", 0x4000000, 0);
+        void* mem = PlatHostObjectAlloc(sizeof(cPCPadDevice), 0x180, "PS2Pad", 0x4000000);
         inputPads[i] = new (mem) cPCPadDevice(i);
     }
     HostLog("input", "cPadDevice_construct: %d cPCPadDevice players", n);

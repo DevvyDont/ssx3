@@ -14,15 +14,16 @@
 #include "world/instancerecord.h"
 #pragma clang diagnostic pop
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+#include "../plat/arena.h"         // PlatHostObjectAlloc (round N0E)
 
 /**
  * cChunkResolve_construct (replaced): on the PS2 cMemMan_alloc(0x14, "cPS2ChunkResolve") and a cPS2ChunkResolve;
- * cWorldCache_init calls it and then init.
+ * cWorldCache_init calls it and then init. Here a cPCChunkResolve in the host heap, with a 0x14-byte stand-in in the
+ * game's (round N0E: PlatHostObjectAlloc).
  */
 extern "C" void* cChunkResolve_construct()
 {
-    void* mem = cMemMan_alloc((int)sizeof(cPCChunkResolve), "cPCChunkResolve", 0, 0);
+    void* mem = PlatHostObjectAlloc(sizeof(cPCChunkResolve), 0x14, "cPS2ChunkResolve", 0);
     return new (mem) cPCChunkResolve;
 }
 

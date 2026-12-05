@@ -14,24 +14,25 @@
 #include "world/patchrecord.h"
 #pragma clang diagnostic pop
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+#include "../plat/arena.h"         // PlatHostObjectAlloc (round N0E)
 
 // ---- the factory ------------------------------------------------------------------------------------------------
 
 /**
  * cBezierMan_construct (replaced: _Z20cBezierMan_constructv, host/replaced_functions.txt): on the PS2 it allocates
  * 0x9C90 bytes tagged "PS2BezierMan" and constructs a cPS2BezierMan. The host makes the PC terrain manager, or the
- * null one with SSX3_GFX=null. The base constructor publishes the object in cBezierMan_TheBezierMan; cSSXApp::init
+ * null one with SSX3_GFX=null, in the host heap with a 0x9C90-byte stand-in in the game's (round N0E:
+ * PlatHostObjectAlloc). The base constructor publishes the object in cBezierMan_TheBezierMan; cSSXApp::init
  * ignores the result.
  */
 void* cBezierMan_construct()
 {
     const char* which = GfxGetEnv("SSX3_GFX");
     if (which && !strcmp(which, "null")) {
-        void* mem = cMemMan_alloc((int)sizeof(cNullBezierMan), "NullBezierMan", 0, 0);
+        void* mem = PlatHostObjectAlloc(sizeof(cNullBezierMan), 0x9C90, "PS2BezierMan", 0);
         return new (mem) cNullBezierMan;
     }
-    void* mem = cMemMan_alloc((int)sizeof(cPCBezierMan), "PCBezierMan", 0, 0);
+    void* mem = PlatHostObjectAlloc(sizeof(cPCBezierMan), 0x9C90, "PS2BezierMan", 0);
     return new (mem) cPCBezierMan;
 }
 

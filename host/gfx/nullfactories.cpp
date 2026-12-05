@@ -7,7 +7,7 @@
 #include "placementnew.h"
 #pragma clang diagnostic pop
 
-extern "C" void* cMemMan_alloc(int size, const char* tag, unsigned int flags, int d);
+#include "../plat/arena.h"         // PlatHostObjectAlloc (round N0E)
 
 // ---- cBezierMan -------------------------------------------------------------------------------------------------
 
@@ -186,11 +186,12 @@ void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods
 // ---- cLensFxMan -------------------------------------------------------------------------------------------------
 
 /**
- * cLensFxMan_construct (replaced: _Z20cLensFxMan_constructv): on the PS2 a cPS2LensFxMan tagged "LensFX" (cGame_load).
+ * cLensFxMan_construct (replaced: _Z20cLensFxMan_constructv): on the PS2 a cPS2LensFxMan tagged "LensFX" (cGame_load,
+ * 0x6820 bytes). Here in the host heap with a stand-in of that size in the game's (round N0E: PlatHostObjectAlloc).
  */
 cLensFxMan* cLensFxMan_construct()
 {
-    void* mem = cMemMan_alloc((int)sizeof(cNullLensFxMan), "NullLensFX", 0, 0);
+    void* mem = PlatHostObjectAlloc(sizeof(cNullLensFxMan), 0x6820, "LensFX", 0);
     return new (mem) cNullLensFxMan;
 }
 
@@ -218,9 +219,14 @@ int cNullLensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
 
 // ---- cFogParticleMan --------------------------------------------------------------------------------------------
 
+/**
+ * cFogParticleMan_construct (gameload.cpp's host branch): on the PS2 cGame_load allocates a cPS2FogParticleMan (0x3010
+ * bytes, "cPS2FogParticleMan"). Here the null one in the host heap, with a stand-in of that size in the game's (round
+ * N0E: PlatHostObjectAlloc).
+ */
 cFogParticleMan* cFogParticleMan_construct()
 {
-    void* mem = cMemMan_alloc((int)sizeof(cNullFogParticleMan), "NullFogParticleMan", 0, 0);
+    void* mem = PlatHostObjectAlloc(sizeof(cNullFogParticleMan), 0x3010, "cPS2FogParticleMan", 0);
     return new (mem) cNullFogParticleMan;
 }
 

@@ -20,18 +20,22 @@
 // The PS2 build never compiles this file (configure.py globs only src/ and asm/).
 #define _GNU_SOURCE
 
+#include "arena.h"
 #include "hostlog.h"
 #include "hwmap.h"
 
 #include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
 #else
+#include <fcntl.h>
 #include <link.h>
-#include <stdlib.h>
 #include <sys/mman.h>
 #include <sys/personality.h>
+#include <time.h>
 #include <unistd.h>
 #endif
 
@@ -58,6 +62,14 @@
 static const unsigned int kMirrors[2] = { 0x20000000u, 0x30000000u };
 
 static char* gArena;
+#ifdef _WIN32
+static int gArenaWatched;            // the arena is a MEM_WRITE_WATCH allocation (MemMapRam)
+#endif
+
+static void HeapShift(void);
+
+/** hostobj.cpp: the live PlatHostObjectAlloc objects, one "hostobj ADDRESS SIZE TAG" line each. */
+void PlatHostObjectList(FILE* f);
 
 /**
  * Stops the process when the game's memory lies where the game cannot use it (both hosts, after mapping): the arena
@@ -173,6 +185,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
     HostLog("mem", "game arena %p (%u MB) in the image's .arena section; image %#x..%#x (.data / .bss %#x..%#x), main "
             "stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena, ARENA_SIZE >> 20, imgLo, imgHi,
             lo, hi, (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);
+    HeapShift();
 }
 
 #else
@@ -275,9 +288,33 @@ __attribute__((constructor(102))) static void MemMapRam(void)
     LayoutCheck(data[0], data[1], 0);
     HostLog("mem", "game arena %p (%u MB) and .data / .bss %#x..%#x, mirrored at +0x20000000 and +0x30000000",
             gArena, ARENA_SIZE >> 20, data[0], data[1]);
+    HeapShift();
 }
 
 #endif /* _WIN32 */
+
+/**
+ * SSX3_HEAPSHIFT=KB (tools/port/arena_scan.py's differential scan, round N0E): moves the host's own memory before the
+ * game starts: KB kilobytes of the C library's heap taken (16 blocks, kept) and as much address space reserved, so
+ * every host-heap, mmap and DLL-allocated address of the run differs from a run without it while the game, in
+ * lockstep, does the same. An arena word that differs between the two runs' dumps depends on host memory.
+ */
+static void HeapShift(void)
+{
+    const char* e = getenv("SSX3_HEAPSHIFT");
+    unsigned int kb = e ? (unsigned int)atoi(e) : 0, i;
+    if (!kb)
+        return;
+    for (i = 0; i < 16; i++)
+        if (!malloc(kb * 64u))
+            break;
+#ifdef _WIN32
+    VirtualAlloc(NULL, kb * 1024u, MEM_RESERVE, PAGE_NOACCESS);
+#else
+    mmap(NULL, kb * 1024u, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+#endif
+    HostLog("mem", "SSX3_HEAPSHIFT: the host heap and address space moved by %u KB", kb);
+}
 
 static char* Arena(void)
 {
@@ -320,4 +357,214 @@ void InvalidDCache(void* start, void* end)
 {
     (void)start;
     (void)end;
+}
+
+// ---- the arena for the rollback code (arena.h; notes/online/ROLLBACK_HOST.md) ------------------------------------
+
+// TheDynamicMemMan (include/bx/dynamicmemman.h, cDynamicMemMan): the dlmalloc heap that is the whole arena (systemInit
+// hands it PlatHeapStart() .. EndOfHeap()): MallocState, Heap (the free area's start), CoreTop (its sbrk point),
+// HeapSize. malloc_state's max_sbrked_mem (+0x36C) is the most dlmorecore has handed out at once.
+extern unsigned int TheDynamicMemMan[4];
+#define DMM_STATE 0
+#define DMM_HEAP 1
+#define DMM_CORETOP 2
+#define MSTATE_SBRKED 0x368u
+#define MSTATE_MAX_SBRKED 0x36Cu
+
+void PlatArenaRange(unsigned int* lo, unsigned int* hi)
+{
+    *lo = ARENA_BASE;
+    *hi = ARENA_BASE + ARENA_SIZE;
+}
+
+unsigned int PlatArenaTop(void)
+{
+    unsigned int top = TheDynamicMemMan[DMM_CORETOP];
+    return top ? top : ARENA_BASE;
+}
+
+unsigned int PlatArenaHighWater(void)
+{
+    unsigned int state = TheDynamicMemMan[DMM_STATE], top = PlatArenaTop(), peak;
+    if (!state)
+        return top;
+    // contiguous sbrk from Heap: the core top is Heap + sbrked_mem, so its highest is Heap + max_sbrked_mem
+    peak = TheDynamicMemMan[DMM_HEAP] + *(unsigned int*)(unsigned long)(state + MSTATE_MAX_SBRKED);
+    return peak > top ? peak : top;
+}
+
+void PlatAllocFill(void* block, int size, unsigned int flags)
+{
+    static int fill = -2;               // SSX3_ALLOC_FILL's byte, -1 off, -2 not read yet
+    if (fill == -2) {
+        const char* e = getenv("SSX3_ALLOC_FILL");
+        fill = e && *e ? (int)(strtoul(e, NULL, 16) & 0xFF) : -1;
+        if (fill >= 0)
+            HostLog("mem", "SSX3_ALLOC_FILL: new game-heap blocks and host objects filled with 0x%02x", fill);
+    }
+    if (fill >= 0 && block && size > 0 && !(flags & 0x80000000u))
+        memset(block, fill, (size_t)size);
+}
+
+#ifdef _WIN32
+
+int PlatArenaWrittenPages(unsigned int lo, unsigned int hi, unsigned int* pages, unsigned int max)
+{
+    ULONG_PTR count = max;
+    ULONG granularity;
+    if (!gArenaWatched || lo < ARENA_BASE || hi > ARENA_BASE + ARENA_SIZE || lo >= hi)
+        return -1;
+    if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, (void*)(unsigned long)lo, hi - lo, (PVOID*)pages, &count,
+                      &granularity) != 0)
+        return -1;
+    return (int)count;
+}
+
+#else
+
+int PlatArenaWrittenPages(unsigned int lo, unsigned int hi, unsigned int* pages, unsigned int max)
+{
+    static int sPagemap = -2, sClear = -1;
+    static unsigned long long* sBits;
+    static unsigned int sBitsCap;
+    unsigned int n = 0, i, np;
+    if (lo < ARENA_BASE || hi > ARENA_BASE + ARENA_SIZE || lo >= hi)
+        return -1;
+    if (sPagemap == -2) {
+        sPagemap = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
+        sClear = open("/proc/self/clear_refs", O_WRONLY | O_CLOEXEC);
+        if (sPagemap < 0 || sClear < 0)
+            HostLog("mem", "soft-dirty tracking unavailable (/proc/self/pagemap, clear_refs)");
+    }
+    if (sPagemap < 0 || sClear < 0)
+        return -1;
+    np = (hi - lo) / PAGE;
+    if (np > sBitsCap) {
+        free(sBits);
+        sBits = malloc(np * sizeof *sBits);
+        sBitsCap = sBits ? np : 0;
+        if (!sBits)
+            return -1;
+    }
+    if (pread(sPagemap, sBits, np * sizeof *sBits, (off_t)(lo / PAGE) * 8) != (ssize_t)(np * sizeof *sBits))
+        return -1;
+    for (i = 0; i < np && n < max; i++)
+        if (sBits[i] & (1ull << 55))            // soft-dirty
+            pages[n++] = lo + i * PAGE;
+    if (pwrite(sClear, "4", 1, 0) != 1)
+        return -1;
+    return (int)n;
+}
+
+#endif /* _WIN32 */
+
+/** Writes @p n bytes at @p p to @p path (fatal-free: logs and gives up). */
+static void DumpBytes(const char* path, const void* p, size_t n)
+{
+    FILE* f = fopen(path, "wb");
+    if (!f || fwrite(p, 1, n, f) != n)
+        HostLog("mem", "arena dump: cannot write %s", path);
+    if (f)
+        fclose(f);
+}
+
+void PlatArenaDump(const char* dir)
+{
+    char path[512];
+    unsigned int top = (PlatArenaTop() + PAGE - 1) & ~(PAGE - 1), state = TheDynamicMemMan[DMM_STATE];
+    FILE* f;
+    snprintf(path, sizeof path, "%s/arena.bin", dir);
+    DumpBytes(path, (const void*)(unsigned long)ARENA_BASE, top - ARENA_BASE);
+    snprintf(path, sizeof path, "%s/arena.txt", dir);
+    f = fopen(path, "w");
+    if (!f) {
+        HostLog("mem", "arena dump: cannot write %s", path);
+        return;
+    }
+    fprintf(f, "base %#x\nend %#x\ndumped %#x\nstate %#x\nheap %#x\ncoretop %#x\nhighwater %#x\n", ARENA_BASE,
+            ARENA_BASE + ARENA_SIZE, top, state, TheDynamicMemMan[DMM_HEAP], TheDynamicMemMan[DMM_CORETOP],
+            PlatArenaHighWater());
+    if (state)
+        fprintf(f, "sbrked %#x\nmaxsbrked %#x\n", *(unsigned int*)(unsigned long)(state + MSTATE_SBRKED),
+                *(unsigned int*)(unsigned long)(state + MSTATE_MAX_SBRKED));
+    PlatHostObjectList(f);
+#ifdef _WIN32
+    {
+        unsigned int at = 0x10000;
+        MEMORY_BASIC_INFORMATION mi;
+        while (at < 0xFFFF0000u && VirtualQuery((void*)(unsigned long)at, &mi, sizeof mi)) {
+            unsigned int size = (unsigned int)mi.RegionSize;
+            char name[260] = "";
+            if (mi.State != MEM_FREE) {
+                if (mi.Type == MEM_IMAGE)
+                    GetModuleFileNameA((HMODULE)mi.AllocationBase, name, sizeof name);
+                fprintf(f, "vq %08x %08x %08x state %lx type %lx protect %lx %s\n", at, at + size,
+                        (unsigned int)(unsigned long)mi.AllocationBase, (unsigned long)mi.State,
+                        (unsigned long)mi.Type, (unsigned long)mi.Protect, name);
+            }
+            if (at + size <= at)
+                break;
+            at += size;
+        }
+    }
+#else
+    {
+        FILE* maps = fopen("/proc/self/maps", "r");
+        char line[512];
+        while (maps && fgets(line, sizeof line, maps))
+            fprintf(f, "map %s", line);
+        if (maps)
+            fclose(maps);
+    }
+#endif
+    fclose(f);
+    HostLog("mem", "arena dump: %#x..%#x (core top %#x, high water %#x) to %s", ARENA_BASE, top,
+            TheDynamicMemMan[DMM_CORETOP], PlatArenaHighWater(), dir);
+}
+
+/** A monotonic clock in nanoseconds (the write-tracking measurement). */
+static unsigned long long TrackNs(void)
+{
+#ifdef _WIN32
+    static LARGE_INTEGER sFreq;
+    LARGE_INTEGER now;
+    if (!sFreq.QuadPart)
+        QueryPerformanceFrequency(&sFreq);
+    QueryPerformanceCounter(&now);
+    return (unsigned long long)now.QuadPart * 1000000000ull / (unsigned long long)sFreq.QuadPart;
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (unsigned long long)ts.tv_sec * 1000000000ull + (unsigned long long)ts.tv_nsec;
+#endif
+}
+
+void PlatArenaTrackTick(int tick)
+{
+    static unsigned int* sPages;
+    static unsigned int sCalls, sPagesSum, sPagesMax, sFailed;
+    static unsigned long long sNsSum, sNsMax;
+    unsigned int hi = (PlatArenaHighWater() + PAGE - 1) & ~(PAGE - 1);
+    unsigned long long t0;
+    int n;
+    if (!sPages && !(sPages = malloc((ARENA_SIZE / PAGE) * sizeof *sPages)))
+        return;
+    t0 = TrackNs();
+    n = PlatArenaWrittenPages(ARENA_BASE, hi, sPages, ARENA_SIZE / PAGE);
+    t0 = TrackNs() - t0;
+    if (n < 0) {
+        if (!sFailed++)
+            HostLog("mem", "write tracking: unavailable on this arena");
+        return;
+    }
+    if (sCalls++ == 0)
+        return;                             // the first call only resets
+    sPagesSum += (unsigned int)n;
+    sPagesMax = (unsigned int)n > sPagesMax ? (unsigned int)n : sPagesMax;
+    sNsSum += t0;
+    sNsMax = t0 > sNsMax ? t0 : sNsMax;
+    if ((sCalls - 1) % 600 == 0)
+        HostLog("mem", "write tracking at race tick %d: %u ticks, %.1f pages a tick (max %u) of %u, %.3f ms a tick "
+                "(max %.3f) incl. the reset", tick, sCalls - 1, (double)sPagesSum / (sCalls - 1), sPagesMax,
+                (hi - ARENA_BASE) / PAGE, (double)sNsSum / (sCalls - 1) / 1e6, (double)sNsMax / 1e6);
 }

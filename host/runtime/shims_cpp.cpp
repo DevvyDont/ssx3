@@ -17,11 +17,13 @@ extern "C" void operator_delete__FPi(int* p)
 // operator_delete: cMemMan); clang's deleting destructors call ::operator delete(void*) (_ZdlPv), which would
 // otherwise bind to the host libstdc++'s (glibc free) and abort on a block of the game arena (BOOT.md crash 25).
 // The game allocates only through its own named operator new (operator_new__FUi, ...; nothing calls ::operator
-// new(size_t)), so a block inside the arena or its uncached mirrors goes back to cMemMan and anything else (the host
-// C++ library's own allocations) to the C library.
+// new(size_t)), so a block inside the arena or its uncached mirrors goes back to cMemMan, a host object that stands in
+// for a PS2 object (round N0E: host/plat/arena.h, PlatHostObjectAlloc) to PlatHostObjectFree, and anything else (the
+// host C++ library's own allocations) to the C library.
 #include <stdlib.h>
 
 #include "plat/eemem.h"
+#include "../plat/arena.h"
 
 extern "C" void* EndOfHeap(void);
 
@@ -43,7 +45,7 @@ static void HostDelete(void* p)
     }
     if (InGameArena(p)) {
         operator_delete((int*)p);
-    } else {
+    } else if (!PlatHostObjectFree(p)) {
         free(p);
     }
 }

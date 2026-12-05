@@ -43,6 +43,7 @@
 #include "ui/uistate.h"
 #pragma clang diagnostic pop
 #include "hostlog.h"            // round F1: SSX3_TICK_LOG (after the game headers: their typedefs come first)
+#include "arena.h"              // round N0E: SSX3_ARENA_DUMP, SSX3_WW_TRACE
 #include "input.h"
 extern "C" char* getenv(const char* name);
 extern void* PadCache;          // the game's cPadCache (input/padcache.h)
@@ -456,6 +457,66 @@ static void TickLogFrame()
     HostLog("tick", "%s", line);
 }
 
+/**
+ * Round N0E (notes/online/ROLLBACK_HOST.md), at race frame ends: SSX3_ARENA_DUMP=TICK:DIR dumps the arena once at the
+ * first frame end at race tick TICK or later (PlatArenaDump, for tools/port/arena_scan.py); SSX3_WW_TRACE=1 measures
+ * the arena's write tracking (GetWriteWatch / soft-dirty and its reset) once per frame end (PlatArenaTrackTick).
+ */
+static void ArenaFrame()
+{
+    static int sInit, sDumpTick = -1, sTrace;
+    static const char* sDumpDir;
+    if (!sInit) {
+        sInit = 1;
+        const char* e = getenv("SSX3_ARENA_DUMP");
+        if (e && *e >= '0' && *e <= '9') {
+            for (sDumpTick = 0; *e >= '0' && *e <= '9'; e++)
+                sDumpTick = sDumpTick * 10 + (*e - '0');
+            sDumpDir = *e == ':' ? e + 1 : ".";
+        }
+        e = getenv("SSX3_WW_TRACE");
+        sTrace = e && *e == '1';
+    }
+    if ((sDumpTick < 0 && !sTrace) || !PlayerRider())
+        return;
+    int tick = SSXApp->Game->AI->EventTimerTick;
+    if (sTrace)
+        PlatArenaTrackTick(tick);
+    if (sDumpTick >= 0 && tick >= sDumpTick) {
+        PlatArenaDump(sDumpDir);
+        sDumpTick = -1;
+    }
+}
+
+/**
+ * Round N0E: SSX3_FPGUARD_TEST=TICK plays a DLL that changes the FP control state: at the first race frame end at or
+ * after TICK it sets flush-to-zero and denormals-are-zero in MXCSR and 24-bit precision in the x87 control word on
+ * this EE thread. The guard (fpguard.c) must log it and restore both before the next tick: the race stays identical.
+ */
+static void FpGuardTestFrame()
+{
+    static int sTick = -2;
+    if (sTick == -2) {
+        const char* e = getenv("SSX3_FPGUARD_TEST");
+        sTick = -1;
+        if (e && *e >= '0' && *e <= '9')
+            for (sTick = 0; *e >= '0' && *e <= '9'; e++)
+                sTick = sTick * 10 + (*e - '0');
+    }
+    if (sTick < 0 || !PlayerRider() || SSXApp->Game->AI->EventTimerTick < sTick)
+        return;
+    sTick = -1;
+    unsigned int mx;
+    unsigned short cw;
+    __asm__ __volatile__("stmxcsr %0" : "=m"(mx));
+    __asm__ __volatile__("fnstcw %0" : "=m"(cw));
+    mx |= 0x8040u;                              // FZ, DAZ
+    cw = (unsigned short)(cw & ~0x300u);        // PC 00: 24 bits
+    __asm__ __volatile__("ldmxcsr %0" : : "m"(mx));
+    __asm__ __volatile__("fldcw %0" : : "m"(cw));
+    HostLog("fpguard", "test: MXCSR %#06x, x87 %#06x set on this EE thread", mx, cw);
+}
+
 /** The state id (cUIState::mHashName) of the first state of an FE state list, or -1 when it is empty. */
 static int FirstStateId(cList* list)
 {
@@ -517,4 +578,6 @@ void PlatCheatsFrame(void)
     SpectralFrame();
     TickLogFrame();
     SyncLogFrame();
+    ArenaFrame();
+    FpGuardTestFrame();
 }

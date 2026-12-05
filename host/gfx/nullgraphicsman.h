@@ -47,6 +47,12 @@
 // ---- the null grid mesh -----------------------------------------------------------------------------------------
 
 /**
+ * The game-heap bytes of a @p width x @p height PC grid mesh (gridmesh.cpp: the object, its float grid and colours);
+ * the null back end allocates the same (round N0E).
+ */
+int GfxGridMeshBytes(int width, int height);
+
+/**
  * cNullGridMesh: the null twin of cPS2GridMesh (flags, flexible bridges), made by cNullGraphicsMan::CreateGridMesh.
  * The PS2 mesh builds VIF / GIF strips from the vertices it is given; this one keeps nothing and draws nothing.
  * TODO(plat/gfx): the D3D11 renderer's grid mesh keeps the vertices in a dynamic vertex buffer.
