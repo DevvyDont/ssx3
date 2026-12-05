@@ -91,6 +91,10 @@ extern char TheDynamicMemMan[];
 // PORT: cDynamicMemMan_free__FPv is called with (list, item) here; bind the 2-arg form to that symbol.
 int cDynamicMemMan_free_2(void* list, void* item) __asm__("cDynamicMemMan_free__FPv");
 
+#ifdef HOST
+extern "C" int PlatPresFree(void* block);
+#endif /* HOST */
+
 /**
  * Frees memory from either the block pools or the dynamic heap.
  *
@@ -99,9 +103,6 @@ int cDynamicMemMan_free_2(void* list, void* item) __asm__("cDynamicMemMan_free__
  *
  * @param block  the block to free, or null
  */
-#ifdef HOST
-extern "C" int PlatPresFree(void* block);
-#endif /* HOST */
 extern "C" void cMemMan_internalFree(void* block)
 {
 #ifdef HOST
