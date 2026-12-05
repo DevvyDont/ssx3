@@ -212,6 +212,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
 {
     if (!game)
         return;
+    PcTracksStatsTick(game);
     Autopilot(game);
     cAI* ai = game->AI;
     if (!sRace.count || !ai || !PcTracksActive())

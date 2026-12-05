@@ -18,16 +18,29 @@ import ir as I
 import paths as P
 import ssf
 
-# Tricky AI path event code -> SSX 3 event (IR name), status. Evidence: TRICKY.md 10.2 (argument ranges, spans, the
-# path's height over the terrain in each zone).
-MAP_AI = {-1: ("null", "verified: the same null code, argument 0, as SSX 3's -1"),
-          300: ("fork", "verified: argument 0, a point (span 0), as SSX 3's 300"),
-          101: ("speed_zone", "provisional: arguments 43-120 (SSX 3's speed zones 60-160), on the ground"),
-          100: ("jump", "provisional: arguments 184-471, zones 0.5-3 m above the terrain"),
-          105: ("jump", "provisional: argument 0, the path 50-100 m above the terrain (a gap): a reset lands past it")}
+# Tricky AI path event code -> SSX 3 event (IR name), status, and the argument's conversion (None: as is). Evidence:
+# TRICKY.md 10.2 (argument ranges, spans, the path's height over the terrain in each zone) and 11 (round T4A: what SSX
+# 3's AI reads from each event's argument, and the measured races).
+JUMP_KMH_PER_UNIT = 0.2     # Tricky 100's argument -> km/h: Garibaldi's quartiles become 69 / 80 / 84, retail
+                            # ARA1's jump approach speeds (argument >> 4) are 64 / 77 / 85 (TRICKY.md 11.2)
+
+
+def _jump_arg(arg):
+    """Tricky 100's argument -> SSX 3's jump word (cComputer::checkForJumpEvent: the approach speed in km/h from bit 4
+    up; bits 3-0 the into-pipe, onto-rail, spin and flip flags, left clear: Tricky's argument has no such bits)."""
+    return int(math.floor(arg * JUMP_KMH_PER_UNIT + 0.5)) << 4
+
+
+MAP_AI = {-1: ("null", "verified: the same null code, argument 0, as SSX 3's -1", None),
+          300: ("fork", "verified: argument 0, a point (span 0), as SSX 3's 300", None),
+          101: ("speed_zone", "provisional: arguments 43-120 (SSX 3's speed zones 60-160, km/h), on the ground", None),
+          100: ("jump", "provisional: arguments 184-471, zones 0.5-3 m above the terrain; the argument is a speed, "
+                "converted to SSX 3's approach speed", _jump_arg),
+          105: ("reset_zone_end", "provisional: argument 0, the path 50-100 m above the terrain (a gap): a reset "
+                "inside the span lands at its end (cAIPath_getResetPos); round T4A, it was a jump", None)}
 # Tricky race-line (track path) event code -> SSX 3 event.
-MAP_TRACK = {9: ("finish", "verified: at distance left 0 at the end of the main chain"),
-             300: ("fork", "verified: as in the AI paths")}
+MAP_TRACK = {9: ("finish", "verified: at distance left 0 at the end of the main chain", None),
+             300: ("fork", "verified: as in the AI paths", None)}
 RESET_EFFECT = 13           # the SSF effect record type every reset object carries (TRICKY.md 9.3, 10.3)
 SOLID_MARGIN = 100.0        # cm added to a solid reset object's half extents: contact, not inside
 THIN = 150.0                # cm: the least half extent of a trigger (a 40 x 40 m plane is crossed within a tick)
@@ -68,7 +81,8 @@ def _events(evs, table, src, dropped):
         if code not in table:
             dropped[(src, code)] += 1
             continue
-        out.append([table[code][0], arg, "%08x" % a, "%08x" % b])
+        conv = table[code][2]
+        out.append([table[code][0], conv(arg) if conv else arg, "%08x" % a, "%08x" % b])
     return out
 
 

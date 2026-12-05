@@ -145,6 +145,7 @@ extern "C" void PcHook_game_start(struct cSSXApp* app)
 {
     (void)app;
     PcTracksPoolsReset();
+    PcTracksStatsGameStart();
     PcTracksDevGameStart();
 }
 

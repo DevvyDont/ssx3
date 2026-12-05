@@ -34,7 +34,8 @@ import race  # noqa: E402
 import surfaces  # noqa: E402
 import world_objects  # noqa: E402
 
-IMPORTER_VERSION = 4            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A)
+IMPORTER_VERSION = 5            # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+                                # speeds converted, gaps as reset_zone_end (T4A)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {

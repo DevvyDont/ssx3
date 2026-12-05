@@ -212,6 +212,19 @@ HEADER = 0x69696969         # every path file's header word on the disc ("iiii")
 AI_ATTR_DEFAULT = 46        # cAIPath::populateDataWithDefaults' PathAttributes
 
 
+AI_ATTR_NEVER = 0x20        # the same speed rule (PS_NoPref, bits 4-6) with no difficulty bit (bits 1-3)
+
+
+def ai_attributes(rp):
+    """An IR AI path's PathAttributes when no native hint gives them (COMPILER.md 9.1). cComputer::scorePath reads bit 0
+    (a shortcut), bits 1-3 (hard, medium, easy: a path without its rider's bit scores 0) and the speed rule (bits 4-6;
+    7-9 the speed). A source weight of 0 (Tricky: a path its AI never picks) takes no difficulty bit, so no computer
+    picks it at a fork; it stays a reset path if its flag says so. Every other weight takes the default 46 (all three
+    difficulties, no speed preference): SSX 3 has no fork probability, its occupancy term spreads the riders over the
+    branches instead (TRICKY.md 11.4)."""
+    return AI_ATTR_NEVER if rp.get("weight", -1) == 0 else AI_ATTR_DEFAULT
+
+
 def hexf(bits_):
     return "%08x" % bits_
 
@@ -282,7 +295,7 @@ def path_file(race, starts, native=None):
     arg = lane; freeride -> UID 1 arg 1; spawn -> UID 1 arg = its index), each with its ai_path / track_path (0 when
     absent). @p native: native/race.json (the header word, the AI attributes), else the defaults."""
     native = native or {}
-    attrs = native.get("ai_attributes") or [AI_ATTR_DEFAULT] * len(race["ai_paths"])
+    attrs = native.get("ai_attributes") or [ai_attributes(rp) for rp in race["ai_paths"]]
 
     def one(rp, extras):
         p = {"extras": extras, "start": [unhex(x) for x in rp["start"]],

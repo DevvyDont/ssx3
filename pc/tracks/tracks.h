@@ -66,6 +66,14 @@ void PcTracksRaceClear(void);
  */
 void PcTracksTickInput(struct cGame* game);
 
+/**
+ * Race statistics (pc/tracks/stats.cpp; test switches SSX3_TRACK_RACE_STATS=1 and SSX3_TRACK_AI_DIFFICULTY=0..2):
+ * the difficulty override at each game load (hook game_start), the per-tick counters (hook tick_input, first) and the
+ * race's summaries.
+ */
+void PcTracksStatsGameStart(void);
+void PcTracksStatsTick(struct cGame* game);
+
 /** The retail save writes hook track_save guards (its first argument, a literal at each site in src/). */
 enum {
     kPcTrackSaveBests = 0,      /**< be/beintscore.cpp cBEScoreInterface_processRiderBest: the rider bests */
