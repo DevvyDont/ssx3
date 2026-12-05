@@ -296,10 +296,45 @@ static int ScriptDevice(const char* name)
     return kPlatDeviceNone;
 }
 
-/** Reads SSX3_PAD_SCRIPT and SSX3_PAD_LOG once (the first sample). A bad entry ends the script there (logged). */
+/**
+ * Round N0b: SSX3_PAD_SCRIPT_FILE names a file that holds the script when SSX3_PAD_SCRIPT is unset (a Windows batch
+ * file cannot set a variable longer than about 8,000 characters; the classic route is longer). Line ends are dropped,
+ * so the entries may be split over lines (each line still ends with its entry's comma). -> the text (malloc; never
+ * freed: read once), or 0.
+ */
+static const char* ScriptFromFile(void)
+{
+    const char* path = getenv("SSX3_PAD_SCRIPT_FILE");
+    FILE* f = path && *path ? fopen(path, "rb") : 0;
+    char* text = 0;
+    long n = 0, len = 0;
+    int c;
+    if (!f) {
+        if (path && *path)
+            HostLog("input", "SSX3_PAD_SCRIPT_FILE: cannot read %s", path);
+        return 0;
+    }
+    while ((c = fgetc(f)) != EOF) {
+        if (c == '\r' || c == '\n')
+            continue;
+        if (len + 1 >= n) {
+            n = n ? n * 2 : 4096;
+            text = (char*)realloc(text, n);
+        }
+        text[len++] = (char)c;
+    }
+    fclose(f);
+    if (text)
+        text[len] = 0;
+    return text;
+}
+
+/** Reads SSX3_PAD_SCRIPT (or SSX3_PAD_SCRIPT_FILE) and SSX3_PAD_LOG once (the first sample). A bad entry ends the
+ * script there (logged). */
 static void ParseScript(void)
 {
-    const char* text = getenv("SSX3_PAD_SCRIPT");
+    const char* text = getenv("SSX3_PAD_SCRIPT") && *getenv("SSX3_PAD_SCRIPT") ? getenv("SSX3_PAD_SCRIPT")
+                       : ScriptFromFile();
     const char* log = getenv("SSX3_PAD_LOG");
     const char* s = text;
     int cap = 0, prevTo = -1;
