@@ -172,6 +172,19 @@ int PlatInputSample(int player, float* values, int maxValues);
 /** cPCPadDevice::setActuator: motor @p actuator (0 big, 1 small) of @p player at @p level (0..1). */
 void PlatInputSetActuator(int player, int actuator, float level);
 
+/**
+ * Online N1 (pc/net/race.cpp): port @p player counts as connected (on 1) although no device or script drives it: a
+ * networked race feeds the other machines' humans' pads tick by tick, and the game must not see them unplugged.
+ */
+void PlatInputSetConnected(int player, int on);
+
+/**
+ * Online N1: the port of this machine's human in a networked race (-1: none, the server). When it is not 0, its
+ * rumble goes to player 1's device (the one this machine plays with) and every other port's is dropped; 0 restores
+ * the normal routing (each port to its own player).
+ */
+void PlatInputRouteRumble(int port);
+
 /** The pad frame of the last sample (-1 before the first): for logs and frame-dump correlation. */
 int PlatInputFrame(void);
 

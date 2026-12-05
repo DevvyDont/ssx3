@@ -393,6 +393,7 @@ extern "C" void cGame_load(cGame* self)
     } else {
         GMsrand(BXrand());
     }
+    PC_HOOK(race_seed, self); // PC: a descriptor race's seeds (pc/net/race.cpp)
     {
 #if RETAIL_VTABLES
         cAI* ai = (cAI*)cAI_cAI(operator new(208, str_AI, 0, 0));
@@ -445,7 +446,8 @@ extern "C" void cGame_load(cGame* self)
         cReplay_purgeLoad(self->Replay);
         cBESaveInterface_releaseReplayBuffer(race);
     }
-    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0)
+    // PC: a descriptor race has one view, as the 2003 online game (pc/net/race.cpp)
+    if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(race_views, self))
         self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, str_GameViewMan, 0x20000000, 0), 1);
     else
         self->ViewMan = (cGameViewMan*)cGameViewMan_cGameViewMan(operator new(0x38, str_GameViewMan, 0x20000000, 0), cBENewRaceInterface_newRace.iNumberHumans);
@@ -454,6 +456,7 @@ extern "C" void cGame_load(cGame* self)
         cRider* cam = secondPlayer;
         cCamera_switchChaseControllerTargetRider(self->ViewMan->PlayerCamera[0], cam);
     }
+    PC_HOOK(race_camera, self); // PC: the view follows the local slot's rider (pc/net/race.cpp)
 #if RETAIL_VTABLES
     cMenuSys* hud = (cMenuSys*)__8cMenuSys(operator new(104, str_MenuSys, 0, 0));
 #else
@@ -1598,6 +1601,8 @@ static inline int updateState_2306B8(cGame* self)
  */
 void cGame::update()
 {
+    if (PC_HOOK_HANDLED(race_hold, this)) // PC: a descriptor race's load barrier, its intro's end (pc/net/race.cpp)
+        return;
     PC_HOOK(update_begin, this); // PC: online rollback's frame boundary: snapshots, the sync test (pc/net/rollback.cpp)
     if (ViewMan->m_uiNumView >= 2) {
         cAppMan_TheAppMan->mLock30Fps = 1;

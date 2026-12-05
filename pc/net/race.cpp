@@ -1,0 +1,976 @@
+// pc/net/race.cpp: a race from a descriptor, the same on every machine from its load barrier (online N1, round N1A;
+// notes/online/RACE.md, DESIGN.md §4.4, §5, §6 changes 11-13, COVERAGE.md §5-6). Host build only.
+//
+// Nothing here runs without a descriptor race (SSX3_RACE at boot, or PcRaceLoad): offline play stays classic.
+//  - The load: the debug front end's menu (hook race_fe) writes the descriptor into the back end and starts the game
+//    as its Start does (src/main/loadscreens.cpp); SSX3_RACE boots into the debug front end (src/main/ssxapp.cpp).
+//  - The seeds (race_seed, in cGame::load where the offline game seeds GMsrand(BXrand())): the 2003 online game's own
+//    sequence, AIsetseed(the server's AIRandSeed[6]) then GMsrand(AIrand()), with AIRandSeed from the race seed; plus
+//    the per-rider AIrand streams of DESIGN §4.4 (the override of AIrand below, the rider set by the hook ai_rider).
+//  - The views (race_views, race_camera, race_players): one full-screen view on the local slot's rider, the other
+//    machines' humans remote (mIsLocal 0, mViewIndex -2), as the 2003 online game had it for its guest.
+//  - The load barrier and the intro (race_hold, cGame::update's entry): the game holds every frame once the race has
+//    entered its pre-race (PreEvent) until PcRaceStart; with intro 1 the intro then ends at the release through the
+//    overlay manager's "next overlay" (what the 2003 online game's overlay timeout did), so the countdown starts on
+//    the same tick everywhere.
+//  - The input (tick_input): before each simulated tick every human slot's cInputPad is rebuilt from the slot's pad
+//    state of the previous tick and its sample for this tick (cInputPad::update, the game's own edge logic), so a
+//    rider's pad is a function of its samples alone, whichever machine runs it and however its frames fell.
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#define SKIP_ASM 1
+#define HOST 1
+#include "pc_hook.h"
+#include "ai/ai.h"
+#include "ai/player.h"
+#include "ai/rider.h"
+#include "be/beintnewrace.h"
+#include "be/beintplayer.h"
+#include "be/bedbprofile.h"
+#include "fe/ovstatemanager.h"
+#include "input/input.h"
+#include "input/inputpad.h"
+#include "main/game.h"
+#include "main/gamestate.h"
+#include "main/gameviewman.h"
+#include "main/ssxapp.h"
+#include "replay/replay.h"
+
+#include "../../host/plat/eekernel.h"
+#include "../../host/plat/hostlog.h"
+#include "../../host/plat/input.h"
+#include "race.h"
+#include "rollback.h"
+
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
+extern "C" int setenv(const char* name, const char* value, int overwrite);
+extern "C" int atoi(const char* s);
+extern "C" void* malloc(unsigned int n);
+extern "C" void* realloc(void* p, unsigned int n);
+extern "C" void free(void* p);
+extern "C" void qsort(void* base, unsigned int n, unsigned int size, int (*cmp)(const void*, const void*));
+extern "C" void exit(int code) __attribute__((noreturn));
+extern cBERaceDB cBELibrary_raceDB;                     // the submitted race (cBENewRaceInterface::submit)
+extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
+extern int cBENewRaceInterface_bIsBamLocation;
+extern "C" unsigned int AIrandom[6];                    // bx/bxrandom.cpp: the AI's shared generator (cBxPseudoRng)
+extern "C" void cBxPseudoRng_Seed(unsigned int* state, unsigned int seed);
+extern "C" unsigned int cBxPseudoRng_NextInt(unsigned int* state);
+extern "C" void GMsrand(unsigned int seed);
+void BXsrand(unsigned int seed);                        // bx/bxrandom.cpp: the main (presentation) generator
+void AIsetseed(void* state);                            // bx/bxrandom.cpp: AIrandom = the 0x18 bytes at @p state
+unsigned int AIrand();
+extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rider);
+extern "C" void cGame_exit(void* game, int toFrontEnd);
+
+namespace {
+
+enum {
+    kRing = 256,                    // ticks of input kept per slot (PcRaceSetInput / PcRaceGetInput)
+    kPadRing = 64,                  // ticks of rebuilt pad states per slot (a re-simulated tick's previous one)
+    kHumans = 2,                    // cAI::Players
+    kStart = 1,                     // pad value 1: Start (host/plat/input.c StateToValues)
+    kOVStatusGotoNext = 1,          // tOVManagerStatus: the overlay manager's "next overlay"
+};
+
+enum Phase { kIdle, kRequested, kLoading, kBarrier, kRunning };
+
+/** The per-rider AIrand streams: restored with the game by the rollback (one page, PcRaceRollRange). */
+struct RollState {
+    unsigned int rider[kPcRaceSlots][6];    // cBxPseudoRng states, by the rider's mAIIndex
+    int on;                                 // 1 while a descriptor race with per-rider streams is loaded
+    int cur;                                // the rider being updated (cAI::update's passes), -1 between them
+    char pad[4096 - kPcRaceSlots * 6 * 4 - 8];
+} __attribute__((aligned(4096)));
+RollState sRoll;
+
+/** One slot's sample of one tick (the input timeline). */
+struct Tagged {
+    int tick;                       // -1: empty
+    PcPadSample s;
+};
+
+/** An input file's samples of one slot: (tick, sample) in tick order, each holding until the next. */
+struct FileTrack {
+    int n, cap;
+    int* tick;
+    PcPadSample* s;
+};
+
+struct State {
+    Phase phase;
+    PcRaceDesc desc;
+    int local;                      // the local human's slot, -1 none (the server)
+    int view;                       // the slot whose rider the view follows (the local one, 0 on the server)
+    int autoStart;                  // SSX3_RACE: leave the barrier at once
+    int started;                    // PcRaceStart called
+    int finished;                   // the flow reached the results
+    int introEnded;
+    int atFinish;                   // the game flow has reached the finish line (Finishline)
+    int leaving;                    // cGame_exit called after the race
+    int offset;                     // PcRaceTick = cAI::AITick + offset
+    int offsetPre;                  // the offset before the AI tick's reset at the countdown
+    int resetTick;                  // the race tick of the first tick after that reset (INT_MAX before it)
+    int resetSeen;                  // the AI tick's reset at the countdown has been taken into the offset
+    int lastAITick;
+    int curTick;                    // PcRaceTick
+    int loggedTick;                 // the input log's newest tick
+    int races;                      // descriptor races started in this process
+    Tagged in[kPcRaceSlots][kRing];
+    int padTick[kHumans][kPadRing];
+    cInputPad pads[kHumans][kPadRing];
+    FileTrack file[kPcRaceSlots];   // SSX3_REMOTE_PAD / SSX3_LOCAL_PAD
+    int localFromFile;
+    FILE* log;                      // SSX3_RACE_INPUT_LOG
+    PcPadSample logged[kPcRaceSlots];
+    // the cost (server: the p99 tick time)
+    unsigned long long frameNs;
+    unsigned int* tickNs;
+    int nTicks, capTicks;
+    unsigned long long heldFrames;
+};
+State s;
+
+// SSX3_RACE: a comma-separated list of descriptor files, run one after the other in this process
+char sRaceList[1024];
+// The character profiles (stats, gear, the riders' relations: cBEAggressionInterface) a descriptor race rides with:
+// the boot's on every machine, whatever careers or earlier races changed; the player's own are put back after it.
+// (Raw bytes: cBECharProfileDB has a destructor, which an array of copies would run at exit.)
+enum { kProfileBytes = 3 * 10 * sizeof(cBECharProfileDB) };
+unsigned char sBootProfiles[kProfileBytes];
+unsigned char sOwnProfiles[kProfileBytes];
+int sProfilesPinned;
+
+/** Puts the player's own profiles back after a descriptor race (no-op when none are pinned). */
+void UnpinProfiles()
+{
+    if (!sProfilesPinned)
+        return;
+    memcpy(cBELibrary_profileLib, sOwnProfiles, sizeof sOwnProfiles);
+    sProfilesPinned = 0;
+}
+void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
+int sManual;                                // PcRaceManualStart: SSX3_RACE's races wait for PcRaceStart
+int sRaceNext;                      // the index of the next file in the list
+
+// ---- the descriptor's text form -----------------------------------------------------------------------------------
+
+/** Appends to @p buf at @p n (as snprintf, bounded). */
+int Add(char* buf, int size, int n, const char* fmt, ...) __attribute__((format(printf, 4, 5)));
+int Add(char* buf, int size, int n, const char* fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int k = vsnprintf(buf + (n < size ? n : size), n < size ? size - n : 0, fmt, ap);
+    va_end(ap);
+    return n + (k > 0 ? k : 0);
+}
+
+/** Reads a whole file into a NUL-terminated malloc'd buffer, or 0. */
+char* ReadFile(const char* path)
+{
+    FILE* f = fopen(path, "rb");
+    if (!f)
+        return 0;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char* buf = (char*)malloc(n + 1);
+    if (buf && fread(buf, 1, n, f) != (size_t)n) {
+        free(buf);
+        buf = 0;
+    }
+    if (buf)
+        buf[n] = 0;
+    fclose(f);
+    return buf;
+}
+
+// ---- the input files ------------------------------------------------------------------------------------------------
+
+/** Appends (tick, sample) to @p t. */
+void TrackAdd(FileTrack* t, int tick, const PcPadSample* smp)
+{
+    if (t->n == t->cap) {
+        t->cap = t->cap ? t->cap * 2 : 1024;
+        t->tick = (int*)realloc(t->tick, t->cap * sizeof *t->tick);
+        t->s = (PcPadSample*)realloc(t->s, t->cap * sizeof *t->s);
+    }
+    t->tick[t->n] = tick;
+    t->s[t->n++] = *smp;
+}
+
+/** The sample of track @p t at @p tick (the newest entry at or before it; zeros before the first). */
+PcPadSample TrackAt(const FileTrack* t, int tick)
+{
+    PcPadSample z;
+    memset(&z, 0, sizeof z);
+    int lo = 0, hi = t->n - 1, at = -1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (t->tick[mid] <= tick) {
+            at = mid;
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return at < 0 ? z : t->s[at];
+}
+
+/**
+ * Loads an input file (the input log's format: `TICK SLOT [VALUE=X ...]` lines, each the values that changed from the
+ * slot's previous line; `#` comments) into the tracks of the slots @p want (a bit per slot).
+ */
+int LoadInputFile(const char* path, unsigned int want)
+{
+    char* text = ReadFile(path);
+    if (!text) {
+        HostLog("race", "cannot read the input file %s", path);
+        return 0;
+    }
+    PcPadSample cur[kPcRaceSlots];
+    memset(cur, 0, sizeof cur);
+    int lines = 0;
+    for (char* line = strtok(text, "\n"); line; line = strtok(0, "\n")) {
+        if (line[0] == '#')
+            continue;
+        int tick, slot, used;
+        if (sscanf(line, "%d %d%n", &tick, &slot, &used) != 2 || slot < 0 || slot >= kPcRaceSlots)
+            continue;
+        for (char* p = line + used;;) {
+            int k, m;
+            float v;
+            if (sscanf(p, " %d=%f%n", &k, &v, &m) != 2)
+                break;
+            if (k >= 0 && k < kPcPadValues)
+                cur[slot].v[k] = v;
+            p += m;
+        }
+        if (want & (1u << slot)) {
+            TrackAdd(&s.file[slot], tick, &cur[slot]);
+            lines++;
+        }
+    }
+    free(text);
+    HostLog("race", "input file %s: %d samples", path, lines);
+    return 1;
+}
+
+/** The input log: slot @p slot's sample of tick @p tick, as the values that changed. */
+void LogSample(int tick, int slot, const PcPadSample* smp)
+{
+    char line[kPcPadValues * 24 + 32];
+    int n = snprintf(line, sizeof line, "%d %d", tick, slot);
+    for (int k = 0; k < kPcPadValues; k++)
+        if (memcmp(&smp->v[k], &s.logged[slot].v[k], sizeof smp->v[k]))
+            n = Add(line, sizeof line, n, " %d=%.9g", k, smp->v[k]);
+    s.logged[slot] = *smp;
+    fprintf(s.log, "%s\n", line);
+}
+
+// ---- the race's flow ------------------------------------------------------------------------------------------------
+
+/** Starts the next race of the SSX3_RACE list: 1 when there was one. */
+int RequestNextFromList()
+{
+    const char* p = sRaceList;
+    for (int i = 0; i < sRaceNext && p; i++) {
+        p = strchr(p, ',');
+        p = p ? p + 1 : 0;
+    }
+    if (!p || !*p)
+        return 0;
+    char path[512];
+    int len = (int)strcspn(p, ",");
+    snprintf(path, sizeof path, "%.*s", len, p);
+    sRaceNext++;
+    char* text = ReadFile(path);
+    if (!text)
+        HostFatal("race", "SSX3_RACE: cannot read %s", path);
+    PcRaceDesc d;
+    char err[160];
+    int ok = PcRaceParse(text, &d, err, sizeof err);
+    free(text);
+    if (!ok)
+        HostFatal("race", "SSX3_RACE: %s: %s", path, err);
+    const char* slot = getenv("SSX3_RACE_SLOT");
+    int local = slot ? atoi(slot) : 0;
+    if (getenv("SSX3_DEDICATED"))
+        local = -1;
+    if (!PcRaceLoad(&d, local))
+        HostFatal("race", "SSX3_RACE: %s: not accepted", path);
+    s.autoStart = !sManual;
+    HostLog("race", "SSX3_RACE: %s, local slot %d", path, local);
+    return 1;
+}
+
+/** Reads SSX3_RACE once, at the first front-end frame. */
+void BootOnce()
+{
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    memcpy(sBootProfiles, cBELibrary_profileLib, sizeof sBootProfiles);
+    const char* list = getenv("SSX3_RACE");
+    if (!list || !*list)
+        return;
+    snprintf(sRaceList, sizeof sRaceList, "%s", list);
+    RequestNextFromList();
+}
+
+/**
+ * True while the game flow is the race (pre-race to the finish line) and live: the replay records, or is in its
+ * pre-race or ended states (cGFFinishlineState::gainFocus ends the recording; the riders still ride), not a playback.
+ */
+bool InRace(const cGame* game)
+{
+    int flow = game->mCurrentStateID;
+    int replay = game->Replay ? game->Replay->State : kGameRecording;
+    return flow >= kGFSM_EventStart && flow <= kGFSM_Finishline
+           && (replay == kGameRecording || (replay >= kPreRace && replay <= kReplayEnd));
+}
+
+/**
+ * The race tick of the tick about to run on @p ai (the offset follows the AI tick's reset at the countdown, if it
+ * comes after the release; a re-simulation's earlier AI tick is a rollback, not that reset).
+ */
+int TickOf(const cAI* ai)
+{
+    if (ai->AITick < s.lastAITick && !s.resetSeen && !PcRollbackResimulating()) {   // a rollback is no reset
+        s.offsetPre = s.offset;
+        s.offset = s.curTick + 1 - ai->AITick;
+        s.resetTick = s.curTick + 1;
+        s.resetSeen = 1;
+    }
+    s.lastAITick = ai->AITick;
+    return ai->AITick + s.offset;
+}
+
+/** Slot @p slot's sample of tick @p tick in the timeline, or 0. */
+Tagged* At(int slot, int tick)
+{
+    Tagged* t = &s.in[slot][tick & (kRing - 1)];
+    return t->tick == tick ? t : 0;
+}
+
+/** Slot @p slot's sample for tick @p tick: its own, else the file's, else the newest earlier one (the prediction). */
+PcPadSample SampleFor(int slot, int tick)
+{
+    Tagged* t = At(slot, tick);
+    if (t)
+        return t->s;
+    if (s.file[slot].n)
+        return TrackAt(&s.file[slot], tick);
+    for (int back = 1; back < kRing; back++) {
+        t = At(slot, tick - back);
+        if (t)
+            return t->s;
+    }
+    PcPadSample z;
+    memset(&z, 0, sizeof z);
+    return z;
+}
+
+/** qsort's order of two unsigned ints. */
+int CompareU32(const void* a, const void* b)
+{
+    unsigned int x = *(const unsigned int*)a, y = *(const unsigned int*)b;
+    return x < y ? -1 : x > y;
+}
+
+/** The cost line: the simulation's time per tick (cGame::update's entry to the tick's end), mean, p99 and max. */
+void LogCost()
+{
+    if (!s.nTicks)
+        return;
+    unsigned int* v = (unsigned int*)malloc(s.nTicks * sizeof *v);
+    memcpy(v, s.tickNs, s.nTicks * sizeof *v);
+    qsort(v, s.nTicks, sizeof *v, CompareU32);
+    unsigned long long sum = 0;
+    for (int i = 0; i < s.nTicks; i++)
+        sum += v[i];
+    HostLog("race", "cost: %d ticks, the update %.3f ms mean, p50 %.3f, p99 %.3f, max %.3f; %llu frames held at the "
+            "barrier", s.nTicks, sum / 1e6 / s.nTicks, v[s.nTicks / 2] / 1e6, v[s.nTicks * 99 / 100] / 1e6,
+            v[s.nTicks - 1] / 1e6, s.heldFrames);
+    free(v);
+}
+
+#ifdef SSX3_DEDICATED
+/**
+ * The server target (host_build.py --target server): headless defaults before anything reads them: null graphics,
+ * audio and movies, no window; SSX3_DEDICATED marks the process (no local human, exit at the race's end).
+ */
+__attribute__((constructor)) void ServerDefaults()
+{
+    static const char* const kDefaults[][2] = {{"SSX3_GFX", "null"}, {"SSX3_AUDIO", "null"}, {"SSX3_MOVIES", "0"},
+                                               {"SSX3_INTRO_MOVIES", "0"}, {"SSX3_HIDDEN", "1"},
+                                               {"SSX3_DEDICATED", "1"}};
+    for (unsigned int i = 0; i < sizeof kDefaults / sizeof kDefaults[0]; i++)
+        setenv(kDefaults[i][0], kDefaults[i][1], 0);
+    if (!getenv("SSX3_RACE")) {
+        fprintf(stderr, "ssx3_server: SSX3_RACE=descriptor[,descriptor...] is required\n");
+        exit(2);
+    }
+}
+#endif
+
+} // namespace
+
+// ---- the descriptor -------------------------------------------------------------------------------------------------
+
+extern "C" int PcRaceDescribe(PcRaceDesc* d)
+{
+    memset(d, 0, sizeof *d);
+    const cBERaceDB& r = cBENewRaceInterface_newRace;      // what the load reads (cAI::InitPlayers ...)
+    d->version = kPcRaceDescVersion;
+    d->location = r.iLocationIdx;
+    d->gamePath = r.cGamePath;
+    d->gameMode = r.cGameMode;
+    d->gameEvent = r.cGameEvent;
+    d->difficulty = r.cDifficultyLevel;
+    d->raceTime = r.iRaceTime;
+    d->bamLocation = cBENewRaceInterface_bIsBamLocation;
+    d->humans = r.iNumberHumans;
+    d->mission = r.iNumberMissionRiders;
+    d->ai = r.iNumberAI;
+    d->riders = r.iNumberRiders;
+    for (int i = 0; i < kPcRaceSlots; i++) {
+        d->playerGate[i] = r.playerID[i];
+        d->gatePlayer[i] = r.riderID[i];
+        const cBEPlayerDB& p = cBENewPlayerInterface_tempPlayers[i];    // getRiderCtrlID / getRiderCharID
+        PcRaceSlot& o = d->slot[i];
+        o.controller = p.iControllerID;
+        o.character = p.cCharacterID;
+        o.cheatCharacter = p.cCheatCharacterID;
+        o.controlMap = p.cControlMap;
+        o.flags = ((const unsigned char*)&p)[0x10];
+        o.camera = p.iCamera;
+        o.aux = p.unk_018;
+        memcpy(o.name, p.strUserName, sizeof o.name);
+    }
+    d->seed = 1;
+    d->intro = 1;
+    d->riderStreams = 1;
+    return 1;
+}
+
+extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
+{
+    int n = 0;
+    n = Add(buf, size, n, "# SSX 3 race descriptor (pc/net/race.cpp; notes/online/RACE.md)\nssx3race %d\n", d->version);
+    n = Add(buf, size, n, "location %d\npath %d\nmode %d\nevent %d\ndifficulty %d\nrace_time %d\nbam %d\n", d->location,
+            d->gamePath, d->gameMode, d->gameEvent, d->difficulty, d->raceTime, d->bamLocation);
+    n = Add(buf, size, n, "humans %d\nmission %d\nai %d\nriders %d\n", d->humans, d->mission, d->ai, d->riders);
+    n = Add(buf, size, n, "gates");
+    for (int i = 0; i < kPcRaceSlots; i++)
+        n = Add(buf, size, n, " %d", d->playerGate[i]);
+    n = Add(buf, size, n, "\nplayers");
+    for (int i = 0; i < kPcRaceSlots; i++)
+        n = Add(buf, size, n, " %d", d->gatePlayer[i]);
+    n = Add(buf, size, n, "\nseed 0x%08x\nintro %d\nrider_streams %d\n", d->seed, d->intro, d->riderStreams);
+    for (int i = 0; i < kPcRaceSlots; i++) {
+        const PcRaceSlot& o = d->slot[i];
+        n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
+                o.controller, o.character, o.cheatCharacter, o.controlMap, o.flags & 0xFF, o.camera, o.aux);
+        for (int k = 0; k < (int)sizeof o.name; k++)
+            n = Add(buf, size, n, "%02x", (unsigned char)o.name[k]);
+        n = Add(buf, size, n, "\n");
+    }
+    return n;
+}
+
+extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSize)
+{
+    char dummy[8];
+    if (!err) {
+        err = dummy;
+        errSize = sizeof dummy;
+    }
+    memset(d, 0, sizeof *d);
+    d->intro = 1;
+    d->riderStreams = 1;
+    int line = 0, seen = 0;
+    for (const char* p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0) {
+        line++;
+        char key[32];
+        int used = 0;
+        if (*p == '#' || *p == '\n' || *p == '\r' || sscanf(p, "%31s%n", key, &used) != 1)
+            continue;
+        const char* a = p + used;
+        int ok = 1;
+        unsigned int u;
+        int* const ints[] = {&d->version, &d->location, &d->gamePath, &d->gameMode, &d->gameEvent, &d->difficulty,
+                             &d->raceTime, &d->bamLocation, &d->humans, &d->mission, &d->ai, &d->riders, &d->intro,
+                             &d->riderStreams};
+        const char* const names[] = {"ssx3race", "location", "path", "mode", "event", "difficulty", "race_time", "bam",
+                                     "humans", "mission", "ai", "riders", "intro", "rider_streams"};
+        int k = 0;
+        while (k < (int)(sizeof names / sizeof names[0]) && strcmp(key, names[k]))
+            k++;
+        if (k < (int)(sizeof names / sizeof names[0])) {
+            ok = sscanf(a, "%d", ints[k]) == 1;
+        } else if (!strcmp(key, "seed")) {
+            ok = sscanf(a, "%i", (int*)&u) == 1;
+            d->seed = u;
+        } else if (!strcmp(key, "gates") || !strcmp(key, "players")) {
+            int* v = key[0] == 'g' ? d->playerGate : d->gatePlayer;
+            ok = sscanf(a, "%d %d %d %d %d %d", v, v + 1, v + 2, v + 3, v + 4, v + 5) == 6;
+        } else if (!strcmp(key, "slot")) {
+            int i, m;
+            PcRaceSlot o;
+            char name[32] = "";
+            ok = sscanf(a, "%d ctrl %d char %d cheat %d map %d flags %i camera %d aux %d name %24s%n", &i,
+                        &o.controller, &o.character, &o.cheatCharacter, &o.controlMap, &o.flags, &o.camera, &o.aux,
+                        name, &m) == 9 && i >= 0 && i < kPcRaceSlots && strlen(name) == 2 * sizeof o.name;
+            for (int c = 0; ok && c < (int)sizeof o.name; c++) {
+                unsigned int byte;
+                ok = sscanf(name + 2 * c, "%2x", &byte) == 1;
+                o.name[c] = (char)byte;
+            }
+            if (ok)
+                d->slot[i] = o;
+        } else {
+            snprintf(err, errSize, "line %d: unknown key \"%s\"", line, key);
+            return 0;
+        }
+        if (!ok) {
+            snprintf(err, errSize, "line %d: bad value for \"%s\"", line, key);
+            return 0;
+        }
+        seen++;
+    }
+    if (d->version != kPcRaceDescVersion) {
+        snprintf(err, errSize, "not a version %d descriptor (ssx3race %d)", kPcRaceDescVersion, d->version);
+        return 0;
+    }
+    if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1) {
+        snprintf(err, errSize, "humans %d (1-%d), riders %d (<= %d), intro %d (0 or 1)", d->humans, kHumans, d->riders,
+                 kPcRaceSlots, d->intro);
+        return 0;
+    }
+    return seen > 0;
+}
+
+// ---- the API --------------------------------------------------------------------------------------------------------
+
+extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
+{
+    if (s.phase != kIdle && !s.finished) {
+        HostLog("race", "PcRaceLoad: a race is %s", s.phase == kRunning ? "running" : "loading");
+        return 0;
+    }
+    if (!d || d->humans < 1 || d->humans > kHumans || localSlot < -1 || localSlot >= d->humans)
+        return 0;
+    // the previous race's timeline, pads and cost go; the input files and the log stay for the process
+    FileTrack keep[kPcRaceSlots];
+    memcpy(keep, s.file, sizeof keep);
+    FILE* log = s.log;
+    int localFromFile = s.localFromFile, races = s.races;
+    unsigned int* tickNs = s.tickNs;
+    int capTicks = s.capTicks;
+    memset(&s, 0, sizeof s);
+    memcpy(s.file, keep, sizeof keep);
+    s.log = log;
+    s.localFromFile = localFromFile;
+    s.races = races;
+    s.tickNs = tickNs;
+    s.capTicks = capTicks;
+    for (int i = 0; i < kPcRaceSlots; i++)
+        for (int t = 0; t < kRing; t++)
+            s.in[i][t].tick = -1;
+    for (int i = 0; i < kHumans; i++)
+        for (int t = 0; t < kPadRing; t++)
+            s.padTick[i][t] = -1;
+    s.desc = *d;
+    s.local = localSlot;
+    s.view = localSlot < 0 ? 0 : localSlot;
+    s.curTick = -1;
+    s.loggedTick = -1;
+    s.phase = kRequested;
+    // the other humans' pads are fed, never read from a device: their ports count as connected; the local human's
+    // rumble goes to this machine's pad (player 1's device)
+    for (int p = 1; p < kHumans; p++)
+        PlatInputSetConnected(p, p < d->humans);
+    PlatInputRouteRumble(s.local);
+    HostLog("race", "load: location %d, path %d, mode %d, event %d, %d human%s + %d AI, seed 0x%08x, intro %d, "
+            "rider streams %d, local slot %d", d->location, d->gamePath, d->gameMode, d->gameEvent, d->humans,
+            d->humans == 1 ? "" : "s", d->ai, d->seed, d->intro, d->riderStreams, localSlot);
+    return 1;
+}
+
+extern "C" int PcRaceAtBarrier(void)
+{
+    return s.phase == kBarrier && !s.started;
+}
+
+extern "C" void PcRaceStart(void)
+{
+    if (s.phase >= kRequested)
+        s.started = 1;
+}
+
+extern "C" int PcRaceLocalSlot(void)
+{
+    return s.phase >= kRequested ? s.local : -1;
+}
+
+extern "C" int PcRaceTick(void)
+{
+    return s.phase == kRunning ? s.curTick : -1;
+}
+
+extern "C" int PcRaceActive(void)
+{
+    return s.phase != kIdle;
+}
+
+extern "C" int PcRaceFinished(void)
+{
+    return s.finished;
+}
+
+extern "C" void PcRaceSetInput(int slot, int tick, const PcPadSample* smp)
+{
+    if (slot < 0 || slot >= kPcRaceSlots || tick < 0 || !smp)
+        return;
+    Tagged* t = &s.in[slot][tick & (kRing - 1)];
+    t->tick = tick;
+    t->s = *smp;
+}
+
+extern "C" int PcRaceGetInput(int slot, int tick, PcPadSample* smp)
+{
+    if (slot < 0 || slot >= kPcRaceSlots || tick < 0)
+        return 0;
+    Tagged* t = At(slot, tick);
+    if (t && smp)
+        *smp = t->s;
+    return t != 0;
+}
+
+extern "C" int PcRaceAiTick(int raceTick)
+{
+    if (s.phase != kRunning || raceTick < 0 || raceTick > s.curTick)
+        return -1;
+    return raceTick - (raceTick < s.resetTick ? s.offsetPre : s.offset);
+}
+
+extern "C" void PcRaceManualStart(void)
+{
+    sManual = 1;
+}
+
+extern "C" void PcRaceSetFrameHook(void (*fn)(struct cGame* game))
+{
+    sFrameHook = fn;
+}
+
+extern "C" void PcRaceRollRange(unsigned int* lo, unsigned int* hi)
+{
+    *lo = (unsigned int)(size_t)&sRoll;
+    *hi = *lo + sizeof sRoll;
+}
+
+// ---- the hooks ------------------------------------------------------------------------------------------------------
+
+/**
+ * race_fe (cDebugMenuScreen::update): with a race asked for (SSX3_RACE at the first frame, or PcRaceLoad), writes its
+ * descriptor into the back end (the race and the six rider records, as the menu's submit leaves them) and returns 1:
+ * the menu starts the game as its Start does (a cPreGameLoadScreen).
+ * @param menu the debug menu screen (unused)
+ * @return 1 to start the game, 0 otherwise
+ */
+extern "C" int PcHook_race_fe(struct cDebugMenuScreen* menu)
+{
+    (void)menu;
+    BootOnce();
+    if (sFrameHook)
+        sFrameHook(0);
+    if (s.phase != kRequested)
+        return 0;
+    const PcRaceDesc& d = s.desc;
+    cBERaceDB r;
+    memset(&r, 0, sizeof r);
+    for (int i = 0; i < kPcRaceSlots; i++) {
+        r.playerID[i] = d.playerGate[i];
+        r.riderID[i] = d.gatePlayer[i];
+        cBEPlayerDB p;
+        memset(&p, 0, sizeof p);
+        const PcRaceSlot& o = d.slot[i];
+        memcpy(p.strUserName, o.name, sizeof p.strUserName);
+        p.iControllerID = o.controller;
+        ((unsigned char*)&p)[0x10] = (unsigned char)o.flags;
+        p.cCharacterID = (signed char)o.character;
+        p.cCheatCharacterID = (signed char)o.cheatCharacter;
+        p.cControlMap = (signed char)o.controlMap;
+        p.iCamera = o.camera;
+        p.unk_018 = o.aux;
+        cBENewPlayerInterface_tempPlayers[i] = p;
+        cBELibrary_playerDB[i] = p;
+    }
+    r.iNumberRiders = d.riders;
+    r.iNumberHumans = d.humans;
+    r.iNumberMissionRiders = d.mission;
+    r.iNumberAI = d.ai;
+    r.iLocationIdx = d.location;
+    r.iRaceTime = d.raceTime;
+    r.cGameMode = (signed char)d.gameMode;
+    r.cGamePath = (signed char)d.gamePath;
+    r.cGameEvent = (signed char)d.gameEvent;
+    r.cDifficultyLevel = (signed char)d.difficulty;
+    cBENewRaceInterface_newRace = r;
+    cBELibrary_raceDB = r;
+    cBENewRaceInterface_bIsBamLocation = d.bamLocation;
+    if (!sProfilesPinned) {
+        memcpy(sOwnProfiles, cBELibrary_profileLib, sizeof sOwnProfiles);
+        sProfilesPinned = 1;
+    }
+    memcpy(cBELibrary_profileLib, sBootProfiles, sizeof sBootProfiles);
+    s.phase = kLoading;
+    s.races++;
+    if (!s.log && getenv("SSX3_RACE_INPUT_LOG")) {
+        s.log = fopen(getenv("SSX3_RACE_INPUT_LOG"), "w");
+        if (s.log)
+            fprintf(s.log, "# SSX 3 race input log: TICK SLOT VALUE=X ... (changed values; pc/net/race.cpp)\n");
+    }
+    if (s.races == 1) {         // the input files, once per process (every race of the list uses them)
+        const char* remote = getenv("SSX3_REMOTE_PAD");
+        const char* local = getenv("SSX3_LOCAL_PAD");
+        unsigned int others = (1u << kPcRaceSlots) - 1;
+        if (s.local >= 0)
+            others &= ~(1u << s.local);
+        if (remote && *remote)
+            LoadInputFile(remote, others);
+        if (local && *local && s.local >= 0)
+            s.localFromFile = LoadInputFile(local, 1u << s.local);
+    }
+    if (s.log)
+        fprintf(s.log, "# race %d\n", s.races);
+    HostLog("race", "race %d: the back end holds the descriptor; loading", s.races);
+    return 1;
+}
+
+/**
+ * race_seed (cGame::load, after the offline GMsrand(BXrand())): a descriptor race's streams from its seed, in the
+ * 2003 online game's order (cGameComm::syncGame: AIsetseed(AIRandSeed), GMsrand(AIrand())), AIRandSeed being the
+ * cBxPseudoRng state of the race seed; then the per-rider streams, seeded from (race seed, slot).
+ * @param game the game module being loaded
+ */
+extern "C" void PcHook_race_seed(struct cGame* game)
+{
+    (void)game;
+    const char* dump = getenv("SSX3_RACE_DUMP");        // tests: the descriptor of every race loaded, offline too
+    if (dump && *dump) {
+        PcRaceDesc d;
+        static char text[4096];
+        PcRaceDescribe(&d);
+        PcRaceFormat(&d, text, sizeof text);
+        FILE* f = fopen(dump, "w");
+        if (f) {
+            fputs(text, f);
+            fclose(f);
+        }
+    }
+    if (s.phase != kLoading)
+        return;
+    unsigned int st[6];
+    cBxPseudoRng_Seed(st, s.desc.seed);
+    sRoll.on = 0;
+    sRoll.cur = -1;
+    AIsetseed(st);
+    GMsrand(AIrand());
+    for (int k = 0; k < kPcRaceSlots; k++)
+        cBxPseudoRng_Seed(sRoll.rider[k], s.desc.seed ^ (0x9E3779B9u * (unsigned int)(k + 1)));
+    sRoll.on = s.desc.riderStreams != 0;
+    BXsrand(s.desc.seed ^ 0xB5297A4Du);    // the load draws it too (the AI riders' gate state): see RACE.md
+    HostLog("race", "seeds: AIRandSeed and BXsrand from 0x%08x, GMsrand(AIrand()), per-rider streams %s", s.desc.seed,
+            sRoll.on ? "on" : "off");
+}
+
+/** race_views (cGame::load's views): a descriptor race has one full-screen view. @return 1 for one view */
+extern "C" int PcHook_race_views(struct cGame* game)
+{
+    (void)game;
+    if (s.phase == kLoading)
+        HostLog("race", "views: one");
+    return s.phase == kLoading;
+}
+
+/** race_camera (cGame::load, after the views): the view follows the local slot's rider. */
+extern "C" void PcHook_race_camera(struct cGame* game)
+{
+    if (s.phase != kLoading || s.view <= 0 || !game->AI || !game->AI->Players[s.view])
+        return;
+    cRider* rider = game->AI->Players[s.view];                  // as the 2003 guest did: the cRider base
+    cCamera_switchChaseControllerTargetRider(game->ViewMan->PlayerCamera[0], rider);
+}
+
+/**
+ * race_players (cAI::InitPlayers' end): the humans of the other machines are remote, as the 2003 online game's guest
+ * had them (mIsLocal 0: no pad checks, no local sounds; mViewIndex -2: no view); the local one has view 0.
+ * @param ai the race's AI
+ */
+extern "C" void PcHook_race_players(struct cAI* ai)
+{
+    if (s.phase != kLoading)
+        return;
+    // InitPlayers sets NumberOfPlayersAllocated after the hook; Players[] holds its humans (null past them).
+    HostLog("race", "players: view slot %d, the other humans remote", s.view);
+    for (int k = 0; k < kHumans; k++) {
+        cPlayer* pl = ai->Players[k];
+        if (!pl)
+            continue;
+        if (k == s.view) {
+            pl->mViewIndex = 0;
+        } else {
+            pl->mIsLocal = 0;
+            pl->mViewIndex = -2;
+        }
+    }
+}
+
+/**
+ * race_hold (cGame::update's entry): the load barrier and the intro's end. The barrier is the first frame that starts
+ * in PreEvent: until PcRaceStart, every frame is skipped whole (no simulation, no game-flow step). With desc.intro 1
+ * the intro ends at the release's frame, before any tick of it runs (the overlay manager's "next overlay", as the 2003
+ * online overlay's timeout did): the game runs no AI tick in PreEvent, so a tick index would never come.
+ * After the race: the next race of SSX3_RACE's list (back to the front end), or the server's exit.
+ * @return 1 to skip the frame
+ */
+extern "C" int PcHook_race_hold(struct cGame* game)
+{
+    if (s.phase == kIdle)
+        return 0;
+    if (sFrameHook)
+        sFrameHook(game);
+    s.frameNs = HostMonotonicNs();
+    if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
+        s.phase = kBarrier;
+        HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
+    }
+    if (s.phase == kBarrier) {
+        if (!s.started && !s.autoStart) {
+            s.heldFrames++;
+            return 1;
+        }
+        s.started = 1;
+        s.phase = kRunning;
+        s.offset = s.offsetPre = -game->AI->AITick;
+        s.resetTick = 0x7FFFFFFF;
+        s.lastAITick = game->AI->AITick;
+        HostLog("race", "start: race tick 0 = AI tick %d (%llu frames held)", game->AI->AITick, s.heldFrames);
+    }
+    if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent) {
+        cOVStateManager_mStatus = kOVStatusGotoNext;
+        s.introEnded = 1;
+        HostLog("race", "intro skipped: the countdown is next (race tick %d)", s.curTick + 1);
+    }
+    if (s.phase == kRunning && game->mCurrentStateID == kGFSM_Finishline)
+        s.atFinish = 1;
+    if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
+        s.finished = 1;                                         // the flow left the finish line (results, or a restart)
+        UnpinProfiles();
+        HostLog("race", "race %d over after race tick %d (game flow %d)", s.races, s.curTick, game->mCurrentStateID);
+        if (s.log)
+            fflush(s.log);
+    }
+    if (s.finished && s.phase == kRunning) {
+        if (sRaceList[0] && RequestNextFromList()) {
+            HostLog("race", "back to the front end for the next race");
+            cGame_exit(game, 0);
+        } else if (getenv("SSX3_DEDICATED") || getenv("SSX3_RACE_EXIT")) {
+            LogCost();
+            HostLog("race", "the race is over: exiting");
+            if (s.log)
+                fclose(s.log);
+            exit(0);
+        } else if (!s.leaving) {
+            s.leaving = 1;                                      // the game's own flow would restart the race
+            HostLog("race", "back to the front end (the next PcRaceLoad loads from there)");
+            cGame_exit(game, 0);
+        }
+    }
+    return 0;
+}
+
+/**
+ * ai_rider (cAI::update's passes): the rider being updated, for AIrand's per-rider streams (0 after the passes).
+ * @param rider the rider, or null
+ */
+extern "C" void PcHook_ai_rider(struct cRider* rider)
+{
+    sRoll.cur = rider && sRoll.on ? rider->mAIIndex : -1;
+}
+
+/**
+ * AIrand (bx/bxrandom.cpp; replaced, host/replaced_functions.txt): the AI's generator. In a descriptor race with
+ * per-rider streams, a draw made while rider k is updated comes from rider k's own stream (DESIGN §4.4: one rider's
+ * extra draw no longer shifts the others), any other from the shared AIrandom; otherwise AIrandom, as on the PS2.
+ * @return the next pseudo-random value
+ */
+unsigned int AIrand()
+{
+    if (sRoll.on && sRoll.cur >= 0 && sRoll.cur < kPcRaceSlots)
+        return cBxPseudoRng_NextInt(sRoll.rider[sRoll.cur]);
+    return cBxPseudoRng_NextInt(AIrandom);
+}
+
+extern "C" void PcRaceTickInput(struct cGame* game)
+{
+    if (s.phase != kRunning || s.finished || !game || !game->AI || !InRace(game))
+        return;
+    cAI* ai = game->AI;
+    int tick = TickOf(ai);
+    s.curTick = tick;
+    PcPadSample raw;
+    memset(&raw, 0, sizeof raw);
+    const cInputPad* dev = SSXApp->InputPads[0];                // this machine's pad (player 1's port)
+    for (int k = 0; dev && k < dev->NumButtons && k < kPcPadValues; k++)
+        raw.v[k] = dev->Buttons[k].Value;
+    for (int slot = 0; slot < kHumans && slot < ai->NumberOfPlayersAllocated; slot++) {
+        cPlayer* pl = ai->Players[slot];
+        if (!pl || !pl->Input || !pl->Input->Pad)
+            continue;
+        PcPadSample smp;
+        if (slot == s.local && !At(slot, tick)) {               // the first run of the tick: the pad as it is now
+            smp = s.localFromFile ? TrackAt(&s.file[slot], tick) : raw;
+            PcRaceSetInput(slot, tick, &smp);
+        }
+        smp = SampleFor(slot, tick);
+        smp.v[kStart] = 0.0f;                                   // no pause menu in a networked race
+        if (game->mCurrentStateID == kGFSM_Finishline)          // past the finish: neutral, as the 2003 game's
+            memset(&smp, 0, sizeof smp);                        // stopSyncInput (no menu choice from a pad)
+        cInputPad* pad = pl->Input->Pad;
+        int prev = (tick - 1) & (kPadRing - 1), cur = tick & (kPadRing - 1);
+        if (s.padTick[slot][prev] == tick - 1) {
+            *pad = s.pads[slot][prev];
+        } else {
+            memset(pad, 0, sizeof *pad);                        // the race's first tick: every button released
+            pad->NumButtons = kPcPadValues;
+        }
+        pad->update(kPcPadValues, smp.v);
+        s.pads[slot][cur] = *pad;
+        s.padTick[slot][cur] = tick;
+        if (s.log && tick > s.loggedTick)
+            LogSample(tick, slot, &smp);
+    }
+    if (tick > s.loggedTick)
+        s.loggedTick = tick;
+}
+
+extern "C" void PcRaceTickEnd(struct cGame* game)
+{
+    if (s.phase == kIdle || !game || !game->AI)
+        return;
+    if (s.phase == kRunning && s.frameNs) {
+        if (s.nTicks == s.capTicks) {
+            s.capTicks = s.capTicks ? s.capTicks * 2 : 32768;
+            s.tickNs = (unsigned int*)realloc(s.tickNs, s.capTicks * sizeof *s.tickNs);
+        }
+        s.tickNs[s.nTicks++] = (unsigned int)(HostMonotonicNs() - s.frameNs);
+    }
+}

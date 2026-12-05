@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "common.h"
 #include "fe/debugfe.h"
+#include "pc_hook.h"
 #include "util/menusys.h"
 #include "bx/math3d.h"
 #include "be/beinterface.h"
@@ -487,7 +488,8 @@ static inline int bgCount_B4E0(cBackgroundMan* bg)
  */
 void cDebugMenuScreen::update()
 {
-    if (cInput_getState(SSXApp_b4->input, 101)) {
+    // PC: a race descriptor starts the game as Start does (pc/net/race.cpp)
+    if (cInput_getState(SSXApp_b4->input, 101) || PC_HOOK_HANDLED(race_fe, this)) {
         connectDebugDirectLink(this);
         if (SelectedItem == kRealFEItem) {
             SSXApp_b4->UseRealFE = 1;

@@ -1005,7 +1005,11 @@ void cSSXApp::startFELoad()
 {
     cFEPopupConfirm_mUsePreFE = 0;
 #ifdef HOST
-    { extern const char* GfxGetEnv(const char* name); if (GfxGetEnv("SSX3_DEBUGFE")) UseRealFE = 0; }
+    {   // the debug front end: SSX3_DEBUGFE, or a descriptor race (SSX3_RACE; a net client, SSX3_CONNECT: pc/net/)
+        extern const char* GfxGetEnv(const char* name);
+        if (GfxGetEnv("SSX3_DEBUGFE") || GfxGetEnv("SSX3_RACE") || GfxGetEnv("SSX3_CONNECT"))
+            UseRealFE = 0;
+    }
 #endif /* HOST */
     if (UseRealFE != 0) {
 #if RETAIL_VTABLES

@@ -27,3 +27,4 @@ cUIGroup_render2D                     31c53b2d7f68  skip_asm  src/ui/uiengine.cp
 cOVStateHUD1P_renderText1             aab836244f51  skip_asm  src/fe/ovstatehud.cpp
 cOVStateHUD1P_renderTrickLevel        20b090e26dc2  skip_asm  src/fe/all_in_one_fe.cpp
 tHUDDef_getPos                        9f1059c48eb4  skip_asm  src/fe/ovstatehud.cpp
+_Z6AIrandv                            965be3b9b291  skip_asm  src/bx/bxrandom.cpp

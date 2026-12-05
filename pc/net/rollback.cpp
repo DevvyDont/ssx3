@@ -87,6 +87,7 @@
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
+#include "race.h"
 #include "rollback.h"
 #include "sndseam.h"
 #include "statehash.h"
@@ -369,6 +370,8 @@ void BuildRanges(cGame* game)
         AddRange(s.set, &s.nset, kMaxRanges, data[i][0], data[i][1], "game data");
     AddRange(s.set, &s.nset, kMaxRanges, 0x70000000u, 0x70004000u, "scratchpad");
     AddRange(s.set, &s.nset, kMaxRanges, 0x11000000u, 0x11010000u, "VU memory");
+    PcRaceRollRange(&lo, &hi);              // the per-rider AIrand streams of a descriptor race (pc/net/race.cpp)
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "race streams");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);

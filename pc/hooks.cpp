@@ -17,20 +17,24 @@
 // The hooks so far are defined with their features: options_screen, options_select, options_game_screen,
 // options_game_select (pc/options.cpp);
 // game_lock30fps (pc/framerate.cpp); locale_text (pc/text.cpp); title_update (pc/title.cpp); keyboard_update
-// (pc/textentry.cpp); update_begin, world_pages, stream_refresh, stream_pause, stream_focus (pc/net/rollback.cpp).
-// Hooks shared by several features dispatch here: tick_input and tick_end.
+// (pc/textentry.cpp); update_begin, world_pages, stream_refresh, stream_pause, stream_focus (pc/net/rollback.cpp);
+// race_fe, race_seed, race_views, race_camera, race_players, race_hold, ai_rider (pc/net/race.cpp). Hooks shared by
+// several features dispatch here: tick_input and tick_end.
+#include "net/race.h"
 #include "net/rollback.h"
 #include "net/statehash.h"
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
 
 /**
- * tick_input (cGame::update, just before cAI::update): the rollback's input check of a re-simulated tick, else the
- * input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
+ * tick_input (cGame::update, just before cAI::update): a descriptor race's pads from its input timeline
+ * (pc/net/race.cpp, every tick, re-simulated ones too), then the rollback's input check of a re-simulated tick,
+ * else the input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
  * @param game the game module whose AI is about to tick
  */
 extern "C" void PcHook_tick_input(struct cGame* game)
 {
+    PcRaceTickInput(game);
     if (PcRollbackTickInput(game)) {
         return;
     }
@@ -40,7 +44,7 @@ extern "C" void PcHook_tick_input(struct cGame* game)
 /**
  * tick_end (cGame::update, at the end of a simulated tick): the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
- * (pc/net/statehash.cpp).
+ * (pc/net/statehash.cpp), then a descriptor race's pre-race count and end (pc/net/race.cpp).
  * @param game the game module that has just simulated a tick
  */
 extern "C" void PcHook_tick_end(struct cGame* game)
@@ -49,4 +53,5 @@ extern "C" void PcHook_tick_end(struct cGame* game)
         return;
     }
     PcStateHashTickEnd(game);
+    PcRaceTickEnd(game);
 }

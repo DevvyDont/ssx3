@@ -509,6 +509,20 @@ static void LiveActuator(int player, int actuator, float level);
 
 // ---- the game's side -----------------------------------------------------------------------------------------------
 
+static int gForceConnected[kPlatInputPlayers];   // online N1: ports whose pad the race feeds (PlatInputSetConnected)
+static int gRumblePort = 0;                         // online N1: the port whose rumble reaches player 1's device
+
+void PlatInputSetConnected(int player, int on)
+{
+    if (player >= 0 && player < kPlatInputPlayers)
+        gForceConnected[player] = on != 0;
+}
+
+void PlatInputRouteRumble(int port)
+{
+    gRumblePort = port < 0 ? -1 : port;
+}
+
 int PlatInputSample(int player, float* values, int maxValues)
 {
     static sPadState last[kPlatInputPlayers];
@@ -535,7 +549,7 @@ int PlatInputSample(int player, float* values, int maxValues)
         HostLog("input", "pad frame %d: p%d script %s", gFrame, player + 1, text);
         last[player] = st;
     }
-    connected = player == 0 || ((gScriptPlayers >> player) & 1);
+    connected = player == 0 || ((gScriptPlayers >> player) & 1) || gForceConnected[player];
     if (player == 0) {                  // round P1: the latency's pad sample (and a script input's event time)
         static sPadState sScript;
         int change = memcmp(&st, &sScript, sizeof st) != 0;
@@ -561,6 +575,11 @@ int PlatInputSample(int player, float* values, int maxValues)
 
 void PlatInputSetActuator(int player, int actuator, float level)
 {
+    if (gRumblePort != 0) {             // online N1: the local slot's port rumbles player 1's device, no other
+        if (player != gRumblePort)
+            return;
+        player = 0;
+    }
     if (player >= 0 && player < kPlatInputPlayers && actuator >= 0 && actuator < kPlatInputActuators)
         LiveActuator(player, actuator, level);
 }

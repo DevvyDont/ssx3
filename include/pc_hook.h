@@ -96,6 +96,28 @@ PC_HOOK_DECL(stream_pause, (struct cGame* game, int* forced));
  * first run's update or render left it (pc/net/rollback.cpp; notes/online/ROLLBACK.md §9). */
 struct cGameViewMan;
 PC_HOOK_DECL_INT(stream_focus, (struct cGameViewMan* views));
+/* cDebugMenuScreen::update: nonzero starts the game as the menu's Start does. Online N1 (pc/net/race.cpp): a race
+ * descriptor (SSX3_RACE, PcRaceLoad) is written into the back end and the race loads with no front end. */
+struct cDebugMenuScreen;
+PC_HOOK_DECL_INT(race_fe, (struct cDebugMenuScreen* menu));
+/* cGame::load, after the offline seed (GMsrand(BXrand())): a descriptor race seeds the game's and the AI's random
+ * streams from its race seed as the 2003 online game did (AIsetseed, GMsrand(AIrand())), plus the per-rider streams. */
+PC_HOOK_DECL(race_seed, (struct cGame* game));
+/* cGame::load's views: nonzero gives a descriptor race one full-screen view (the 2003 online game's, for any number of
+ * humans), and race_camera then points it at the local slot's rider. */
+PC_HOOK_DECL_INT(race_views, (struct cGame* game));
+PC_HOOK_DECL(race_camera, (struct cGame* game));
+/* cAI::InitPlayers' end: a descriptor race marks the humans of other machines remote (mIsLocal 0, mViewIndex -2) as the
+ * 2003 online game did. */
+struct cAI;
+PC_HOOK_DECL(race_players, (struct cAI* ai));
+/* cGame::update's entry: nonzero skips the frame (a descriptor race waiting at its load barrier); also where the
+ * pre-race intro ends on its tick. */
+PC_HOOK_DECL_INT(race_hold, (struct cGame* game));
+/* cAI::update, before each rider's part of each pass (and 0 after the passes): the rider being updated, for the
+ * per-rider AIrand streams of a descriptor race (notes/online/DESIGN.md §4.4). */
+struct cRider;
+PC_HOOK_DECL(ai_rider, (struct cRider* rider));
 
 #else /* the PS2 build */
 

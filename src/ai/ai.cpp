@@ -1,6 +1,7 @@
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
+#include "pc_hook.h"
 #include "vu0.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
@@ -344,34 +345,35 @@ void cAI::update()
             }
     }
     if (cPauseState_Flags & 1) {
-        for (i = 0; i < n; i++) cRider_updateSplitPaused(riders[i]);
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplitPaused(riders[i]); }
     } else {
         for (i = 0; i < n; i++) handlers[i] = riders[i]->mRiderHandler;
-        for (i = 0; i < n; i++) cRider_updateSplit1(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit2(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit3(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit4(riders[i]);
-        for (i = 0; i < n; i++) riders[i]->updateSplit5();
-        for (i = 0; i < n; i++) cRider_updateSplit6(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit7(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit8(riders[i]);
-        for (i = 0; i < n; i++) riders[i]->updateSplit9();
-        for (i = 0; i < n; i++) cRider_updateSplit10(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit11(riders[i]);
-        for (i = 0; i < n; i++) cRider_updateSplit12(riders[i]);
-        for (i = 0; i < n; i++) handlers[i]->cBoardWakeFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cBoardSparkFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cBoardTrailFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cSpeedBoostFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cTrickBoostFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cAirStreamerFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cAngerFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cPlayerIndicatorFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cDynamicSprayFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cPunchFX::update();
-        for (i = 0; i < n; i++) handlers[i]->cCheatFX::update();
-        for (i = 0; i < n; i++) cRider_updateSplitMiscFX(riders[i]);
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit1(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit2(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit3(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit4(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); riders[i]->updateSplit5(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit6(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit7(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit8(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); riders[i]->updateSplit9(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit10(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit11(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplit12(riders[i]); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cBoardWakeFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cBoardSparkFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cBoardTrailFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cSpeedBoostFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cTrickBoostFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cAirStreamerFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cAngerFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cPlayerIndicatorFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cDynamicSprayFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cPunchFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); handlers[i]->cCheatFX::update(); }
+        for (i = 0; i < n; i++) { PC_HOOK(ai_rider, riders[i]); cRider_updateSplitMiscFX(riders[i]); }
     }
+    PC_HOOK(ai_rider, 0); // PC: the passes are over (the shared AIrand stream again; pc/net/race.cpp)
     cFocusMan_update(FocusMan);
     cDangerMan_Update(DangerMan);
     AITick++;
@@ -722,6 +724,7 @@ void cAI::InitPlayers()
             Players[1]->mViewIndex = 0;
         }
     }
+    PC_HOOK(race_players, this); // PC: other machines' humans are remote (pc/net/race.cpp)
     rm->submit();
     NumberOfRidersAllocated = idx;
     NumberOfPlayersAllocated = nPlayers;

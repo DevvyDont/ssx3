@@ -15,3 +15,10 @@ world_pages	src/world/worldcache.cpp:cWorldCache::update	a re-simulated tick ski
 stream_refresh	src/world/worldcache.cpp:cWorldView::update	a re-simulated tick keeps the stream foci (RESIDENCY H3)	-
 stream_pause	src/main/gameload.cpp:cGame::update	a re-simulated frame repeats its first run's stream pause	-
 stream_focus	src/main/gamerender.cpp:cGameViewMan::updateStreamFocus	a re-simulated frame repeats its first run's stream readiness	-
+race_fe	src/main/loadscreens.cpp:cDebugMenuScreen::update	a descriptor race starts the game, no front end	-
+race_seed	src/main/gameload.cpp:cGame::load	a descriptor race's random streams from its seed	-
+race_views	src/main/gameload.cpp:cGame::load	a descriptor race has one full-screen view	-
+race_camera	src/main/gameload.cpp:cGame::load	the view follows the local slot's rider	-
+race_players	src/ai/ai.cpp:cAI::InitPlayers	other machines' humans are remote (mIsLocal 0, mViewIndex -2)	-
+race_hold	src/main/gameload.cpp:cGame::update	a descriptor race's load barrier and its intro's end	-
+ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-

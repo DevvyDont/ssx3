@@ -1,0 +1,172 @@
+// pc/net/race.h: a race started from a descriptor, the same on every machine from its load barrier on (online N1,
+// notes/online/RACE.md, DESIGN.md §4.4, §5, §6 changes 11-13). Host build only.
+//
+// The flow (one machine; the net session, round N1B, drives it, or SSX3_RACE at boot):
+//   PcRaceLoad(desc, slot)  the debug front end's next frame writes the descriptor into the back end and loads the
+//                           race with no front end; the race seeds its random streams from the descriptor;
+//   PcRaceAtBarrier() == 1  the load barrier: the race is loaded and has entered its pre-race (PreEvent) and the game
+//                           holds every frame there (no simulation) until
+//   PcRaceStart()           leaves the barrier: tick 0 of the shared numbering (PcRaceTick) is the next simulated tick;
+//                           with desc.intro 1 the intro ends at once (no tick runs in it), the countdown follows;
+//   PcRaceSetInput(...)     every human slot's pad, tick by tick (the local slot's own samples are taken from the pad
+//                           at each tick and can be read back with PcRaceGetInput);
+//   PcRaceFinished() == 1   the race is over: the game flow has left the finish line (Finishline, where every human's
+//                           input is neutral, as the 2003 game's stopSyncInput) for the results.
+#ifndef PC_NET_RACE_H
+#define PC_NET_RACE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum {
+    kPcRaceSlots = 6,           ///< riders in a race (cAI::Riders)
+    kPcPadValues = 24,          ///< values of a pad sample (cInputPad::Buttons, cInputSync_PadSample)
+    kPcRaceDescVersion = 1,     ///< the descriptor format's version
+    kPcRaceTextMax = 1024,      ///< PcRaceFormat's longest text, the NUL included (every field at its widest)
+};
+
+/** One tick of one pad: the 24 values cInputPad::update takes (host/plat/input.c StateToValues' order). */
+typedef struct PcPadSample {
+    float v[kPcPadValues];
+} PcPadSample;
+
+/** One rider slot of a race (the back end's cBEPlayerDB record for it). */
+typedef struct PcRaceSlot {
+    int controller;             ///< cBEPlayerDB::iControllerID: the pad of a human (>= 0), -1 for a computer rider
+    int character;              ///< cCharacterID (eBECharacterID)
+    int cheatCharacter;         ///< cCheatCharacterID (-1 none)
+    int controlMap;             ///< cControlMap: the shipped input map (whitelisted by the server)
+    int flags;                  ///< the record's flag byte (bit 0 human id, 1 dual shock, 2 mission man, 3 help done)
+    int camera;                 ///< iCamera
+    int aux;                    ///< unk_018
+    char name[12];              ///< strUserName (not NUL-terminated when 12 long)
+} PcRaceSlot;
+
+/** A race: what every machine loads (the back end's race and rider records), its seed and its pre-race. */
+typedef struct PcRaceDesc {
+    int version;                ///< kPcRaceDescVersion
+    int location;               ///< cBERaceDB::iLocationIdx (eBELocationID: 0 ARA1 Snow Jam .. 22 debug)
+    int gamePath;               ///< cGamePath (0 world circuit, 1 quick play, 2 multiplayer)
+    int gameMode;               ///< cGameMode (eBEGameMode: 0 race ...)
+    int gameEvent;              ///< cGameEvent
+    int difficulty;             ///< cDifficultyLevel
+    int raceTime;               ///< iRaceTime
+    int bamLocation;            ///< cBENewRaceInterface_bIsBamLocation
+    int humans;                 ///< iNumberHumans: slots 0 .. humans - 1
+    int mission;                ///< iNumberMissionRiders
+    int ai;                     ///< iNumberAI
+    int riders;                 ///< iNumberRiders
+    int playerGate[kPcRaceSlots];   ///< cBERaceDB::playerID (the gate of each player)
+    int gatePlayer[kPcRaceSlots];   ///< cBERaceDB::riderID
+    unsigned int seed;          ///< the race seed: the game's, the AI's and the per-rider random streams
+    int intro;                  ///< 1: the pre-race intro is skipped at the release (online); 0: it plays (tests)
+    int riderStreams;           ///< 1: per-rider AIrand streams (DESIGN §4.4); 0: the one shared stream
+    PcRaceSlot slot[kPcRaceSlots];
+} PcRaceDesc;
+
+/**
+ * Fills @p d from the race the back end holds now (cBENewRaceInterface's newRace and tempPlayers, which the load
+ * reads: the offline selection), with seed 1, intro 1 and per-rider streams on. For tests: SSX3_RACE_DUMP=file
+ * writes the descriptor of every race the game loads.
+ * @return 1
+ */
+int PcRaceDescribe(PcRaceDesc* d);
+
+/**
+ * Parses the text form of a descriptor (RACE.md "The descriptor"). Unknown keys fail.
+ * @param text  the descriptor file's contents
+ * @param d     receives the race
+ * @param err   receives the first error (may be null)
+ * @return 1 on success, 0 on an error
+ */
+int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSize);
+
+/** Writes @p d's text form into @p buf. @return the length it needs (as snprintf). */
+int PcRaceFormat(const PcRaceDesc* d, char* buf, int size);
+
+/**
+ * Asks for the race @p d with the human of slot @p localSlot on this machine (-1: none, the server). The debug front
+ * end's next frame starts the load (the race loads with no front end); PcRaceAtBarrier() then reports the load
+ * barrier. The load runs on the game's own threads, so the call never blocks: a session polls PcRaceAtBarrier.
+ * @return 1 when accepted, 0 when a race is already loading or running, or the descriptor is invalid
+ */
+int PcRaceLoad(const PcRaceDesc* d, int localSlot);
+
+/** 1 while the race waits at its load barrier (loaded, in its pre-race, not simulating), else 0. */
+int PcRaceAtBarrier(void);
+
+/**
+ * The races SSX3_RACE boots wait at their barrier for PcRaceStart (the net session's go) instead of leaving it at
+ * once; call before the first front-end frame (a static constructor). PcRaceLoad's races always wait.
+ */
+void PcRaceManualStart(void);
+
+/** Leaves the load barrier: the next simulated tick is PcRaceTick 0. A call before the barrier takes effect at it. */
+void PcRaceStart(void);
+
+/** The local human's slot (0 .. kPcRaceSlots - 1), -1 for none (the server), or -1 with no descriptor race. */
+int PcRaceLocalSlot(void);
+
+/**
+ * The shared race tick: the tick being simulated (inside the simulation of a tick) or the last one simulated, counted
+ * from the barrier (0: the first tick after PcRaceStart); -1 before it. It follows the game's own clocks (cAI::AITick
+ * and its reset at the countdown), so a re-simulated tick has the same number as its first run.
+ */
+int PcRaceTick(void);
+
+/** 1 from PcRaceLoad until the next race's load, else 0 (no descriptor race: the game is offline, classic). */
+int PcRaceActive(void);
+
+/**
+ * 1 once the race is over: its game flow reached the finish line (Finishline: the finish tick is simulated; from there
+ * every human's input is neutral, so no pad picks a menu choice) and has left it (the results), else 0. The game then
+ * goes back to the front end by itself (Multi Play's own flow would restart the race at the gate); PcRaceLoad can ask
+ * for the next race at once. (SSX3_DEDICATED or SSX3_RACE_EXIT: the process exits instead.)
+ */
+int PcRaceFinished(void);
+
+/**
+ * Sets slot @p slot's pad for race tick @p tick (a remote human's confirmed or predicted input; N1B fills it from
+ * the server's frames). A tick with no sample repeats the slot's newest earlier one (the prediction).
+ */
+void PcRaceSetInput(int slot, int tick, const PcPadSample* s);
+
+/**
+ * Reads slot @p slot's pad of race tick @p tick as the simulation used it (the local slot's own samples, to send).
+ * @return 1 when the tick is known (within the last 256 ticks), else 0
+ */
+int PcRaceGetInput(int slot, int tick, PcPadSample* s);
+
+/**
+ * The AI tick (cAI::AITick before the tick's update) race tick @p raceTick ran at, the countdown's reset of the AI tick
+ * taken into account; -1 for a tick not simulated yet (or before the barrier).
+ */
+int PcRaceAiTick(int raceTick);
+
+/**
+ * Sets a function the race calls once per game frame while a descriptor race is active: at cGame::update's entry
+ * (also while held at the load barrier) and, with game null, at every debug front-end frame (with or without a race
+ * asked for: a client waits there for its descriptor). For the net session's poll
+ * (the barrier's ready / start). @param fn the function, or null
+ */
+void PcRaceSetFrameHook(void (*fn)(struct cGame* game));
+
+/** pc/hooks.cpp's tick_input, before the rollback's: every human slot's pad from the race's input timeline. */
+struct cGame;
+void PcRaceTickInput(struct cGame* game);
+
+/** pc/hooks.cpp's tick_end: the tick's cost (from cGame::update's entry), for the server's p99. */
+void PcRaceTickEnd(struct cGame* game);
+
+/**
+ * The per-rider stream state the rollback must restore with the game (pc/net/rollback.cpp's set): one page-aligned
+ * block. @param lo receives its first byte's address, @p hi the address after its last.
+ */
+void PcRaceRollRange(unsigned int* lo, unsigned int* hi);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // PC_NET_RACE_H
