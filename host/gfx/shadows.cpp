@@ -20,7 +20,49 @@
 #include "gfxslots.h"
 #include "../plat/hostlog.h"
 
+extern int cRenderToggles_m_DisablePatchReflection;     // the debug menu's "Disable Patch Reflection" (the shine)
+
 namespace {
+
+/**
+ * Round V1: the unit normal of patch record @p rec at its grid point (@p i, @p j) as cBezierCache::computePatchNormals
+ * gives it: T1 = dP/ds (the derivative basis (3 s^2, 2 s, 1, 0) down the rows), T2 = dP/dt (along them), n =
+ * normalize(T2 x T1), left as it is when its length is 0. s and t step as GfxEvalPatchGrid's (1 / 7 in float32).
+ */
+void PatchNormal(const sGfxRecord& rec, int i, int j, float n[3])
+{
+    const float step = 0.14285715f;
+    float s = (float)i * step, t = (float)j * step;
+    const float bs[4] = {s * s * s, s * s, s, 1.0f}, ds[4] = {3.0f * s * s, 2.0f * s, 1.0f, 0.0f};
+    const float bt[4] = {t * t * t, t * t, t, 1.0f}, dt[4] = {3.0f * t * t, 2.0f * t, 1.0f, 0.0f};
+    float t1[3], t2[3];
+    for (int e = 0; e < 3; e++) {
+        float a1 = 0.0f, a2 = 0.0f;
+        for (int a = 0; a < 4; a++) {
+            float rd = 0.0f, rb = 0.0f;         // row a of the patch through the derivative / plain basis in s
+            for (int k = 0; k < 4; k++)
+                rd += rec.mCoeff[4 * a + k][e] * ds[k], rb += rec.mCoeff[4 * a + k][e] * bs[k];
+            a1 += rd * bt[a];
+            a2 += rb * dt[a];
+        }
+        t1[e] = a1, t2[e] = a2;
+    }
+    float c[3] = {t2[1] * t1[2] - t2[2] * t1[1], t2[2] * t1[0] - t2[0] * t1[2], t2[0] * t1[1] - t2[1] * t1[0]};
+    float l = __builtin_sqrtf(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+    float k = l != 0.0f ? 1.0f / l : 1.0f;
+    n[0] = c[0] * k, n[1] = c[1] * k, n[2] = c[2] * k;
+}
+
+/** Round V1: the terrain's shine pass, unless SSX3_GFX_SHINE=0 or the debug menu's Disable Patch Reflection. */
+int ShineOn()
+{
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_SHINE");
+        sOn = !v || *v != '0';
+    }
+    return sOn && cRenderToggles_m_DisablePatchReflection == 0;
+}
 
 /** A 32-bit word of game data at @p p + @p off. */
 unsigned int Word(const void* p, int off)
@@ -256,14 +298,21 @@ void cPCGraphicsMan::queueShadows()
     }
     GfxDrawListMoveToFront(&mList, first);
     int n0 = mList.mNumDraws;
-    int* after = mNumProjectors ? (int*)GfxFrameAlloc((int)sizeof(int) * 4 * (n0 + 1)) : 0;
-    int placed = 0, maxPlaced = 4 * (n0 + 1);
+    const int shine = ShineOn();
+    int* after = mNumProjectors || shine ? (int*)GfxFrameAlloc((int)sizeof(int) * 5 * (n0 + 1)) : 0;
+    int placed = 0, maxPlaced = 5 * (n0 + 1), shined = 0;
     for (int d = 0; after && d < n0; d++) {
         if (mList.mDraws[d].mRecord < 0)
             continue;
         sGfxDraw draw = mList.mDraws[d];
         sGfxRecord rec = mList.mRecords[draw.mRecord];
-        if (rec.mKind != kGfxRecordPatch || !rec.mGrid || rec.mQueue < 2)
+        if (rec.mKind != kGfxRecordPatch || !rec.mGrid)
+            continue;
+        if (shine && (rec.mFlags & 0x600000) && placed < maxPlaced && shinePass(draw, rec)) {
+            after[placed++] = d;            // the PS2's ring: the patch, its shine pass, then its projector passes
+            shined++;
+        }
+        if (rec.mQueue < 2)
             continue;
         for (int i = 0; i < mNumProjectors && placed < maxPlaced; i++) {
             const sProjector& p = mProjectors[i];
@@ -323,10 +372,77 @@ void cPCGraphicsMan::queueShadows()
     if (placed)
         GfxDrawListPlaceAfter(&mList, n0, after);
     if (mFxLog > 0 && mList.mFrame % mFxLog == 0)
-        HostLog("gfx", "shadows frame %d: %d targets, %d batches (%d triangles), %d projectors, %d projector passes",
-                mList.mFrame, mNumTargets, mNumShadowBatches, mNumShadowVerts / 3, mNumProjectors, placed);
+        HostLog("gfx", "shadows frame %d: %d targets, %d batches (%d triangles), %d projectors, %d projector passes;"
+                " %d shine passes", mList.mFrame, mNumTargets, mNumShadowBatches, mNumShadowVerts / 3, mNumProjectors,
+                placed - shined, shined);
+    mStats.mShinePasses += shined;
     mNumShadowBatches = 0;
     mShadowOpen = -1;
     mNumShadowVerts = 0;
     mNumProjectors = 0;
+}
+
+/**
+ * Round V1: the shine pass of patch record @p rec (drawn by @p draw), cPS2BezierMan_addShinePass's: a mesh record of
+ * its grid in the same view and sort words, so the same depth (Z test GEQUAL), coloured 0x80 as chains 1 / 2 colour
+ * every vertex, with uv = (n, 1) x the shine matrix AddPatch kept (n the patch's normal at the grid point), texture 1 =
+ * the patch's m_sTextures[2] or mSpecTexID when that is negative, with its function, clamped (word 0 |= 0x30), and
+ * ALPHA_2 mode 17 (Cs x Ad + Cd: Ad the frame alpha the lightmap pass left, so the glint fades in baked shade) for
+ * flag 0x400000, else mode 2 (Cs + Cd). The PS2 queues it in the draw ring right behind the patch (TERRAIN.md §5-6).
+ * @return 1 when queued
+ */
+int cPCGraphicsMan::shinePass(const sGfxDraw& draw, const sGfxRecord& rec)
+{
+    int tex = rec.mTextures[2] >= 0 ? rec.mTextures[2] : mSpecTexID;
+    if (tex < 0 || tex >= kMaxTextures)
+        return 0;
+    sGfxModelVertex* mv = (sGfxModelVertex*)GfxFrameAlloc((int)sizeof(sGfxModelVertex) * kGfxPatchVertices);
+    if (!mv)
+        return 0;
+    for (int i = 0, k = 0; i < kGfxPatchGrid; i++) {
+        for (int j = 0; j < kGfxPatchGrid; j++, k++) {
+            const sGfxTerrainVertex& g = rec.mGrid->mVertices[k];
+            float n[3];
+            PatchNormal(rec, i, j, n);
+            mv[k].mX = g.mX, mv[k].mY = g.mY, mv[k].mZ = g.mZ;
+            mv[k].mU = n[0] * rec.mUvMatrix[0][0] + n[1] * rec.mUvMatrix[1][0] + n[2] * rec.mUvMatrix[2][0]
+                       + rec.mUvMatrix[3][0];
+            mv[k].mV = n[0] * rec.mUvMatrix[0][1] + n[1] * rec.mUvMatrix[1][1] + n[2] * rec.mUvMatrix[2][1]
+                       + rec.mUvMatrix[3][1];
+            mv[k].mNx = n[0], mv[k].mNy = n[1], mv[k].mNz = n[2];
+        }
+    }
+    sGfxRenderState st = draw.mState;          // the patch's tests and scissor
+    st.mTexture = (short)tex;
+    st.mTexFunc = mTexFunc[tex];
+    st.mBlend = 1;
+    if (rec.mFlags & 0x400000) {                // Cs x Ad + Cd
+        st.mBlendA = kGfxBlendCs, st.mBlendB = kGfxBlendZero, st.mBlendC = kGfxBlendAd, st.mBlendD = kGfxBlendCd;
+    } else {                                    // Cs + Cd (FIX 0x80)
+        st.mBlendA = kGfxBlendCs, st.mBlendB = kGfxBlendZero, st.mBlendC = kGfxBlendFix, st.mBlendD = kGfxBlendCd;
+    }
+    st.mBlendFix = 0x80;
+    st.mClampU = st.mClampV = 1;
+    st.mBilinear = 1;
+    st.mPerspective = 1;
+    st.mMipmap = 1;
+    sGfxRecord* r = GfxDrawListAddRecord(&mList, st, draw.mSortState, draw.mSortView);
+    if (!r)
+        return 0;
+    r->mKind = kGfxRecordMesh;
+    r->mView = rec.mView;
+    r->mSource = rec.mSource;
+    r->mId = rec.mId;
+    for (int a = 0; a < 4; a++)
+        for (int c = 0; c < 4; c++)
+            r->mWorld[a][c] = a == c ? 1.0f : 0.0f;
+    memcpy(r->mMin, rec.mMin, sizeof r->mMin);
+    memcpy(r->mMax, rec.mMax, sizeof r->mMax);
+    r->mOpacity = 1.0f;
+    r->mMeshVertices = mv;
+    r->mMeshIndices = GfxPatchGridIndices();
+    r->mNumMeshVertices = kGfxPatchVertices;
+    r->mNumMeshIndices = kGfxPatchIndices;
+    r->mColour[0] = r->mColour[1] = r->mColour[2] = r->mColour[3] = 0x80;
+    return 1;
 }

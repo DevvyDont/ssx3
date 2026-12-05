@@ -223,6 +223,7 @@ protected:
         int mView;                  ///< the list view it was added in (ClearProjTextures runs per game view)
     };
     void queueShadows();
+    int shinePass(const sGfxDraw& draw, const sGfxRecord& rec);
     const sTarget* target(int texId) const;
     sShadowBatch* shadowBatch();
     sTarget mTargets[kMaxTargets];
@@ -260,6 +261,13 @@ protected:
         int mMeshRecords;           ///< mesh context draws queued (both passes of a translucent one)
         int mMeshTriangles;
         int mTexgenOther;           ///< contexts with a pass-1 texgen mode other than 0 / 2 (drawn with their UVs)
+        int mPass2Records;          ///< round V1: pass-2 records of split contexts (context 2, m_texid[1])
+        int mPass2Reflect;          ///< ... of them with the reflection texgen (model flag 2: the normal array)
+        int mPass2Colours;          ///< ... of those, the normal array an unlit instance's colours
+        int mPass2Other;            ///< split contexts with a pass-2 texgen mode other than 0 / 0x100 (not drawn)
+        int mPass2NoTexture;        ///< split contexts without m_texid[1] (not drawn)
+        int mPass2Visible;          ///< pass-2 records whose ALPHA_2 changes the frame (not mode 3, Cd)
+        int mShinePasses;           ///< round V1: the terrain's shine passes (patch flags 0x600000; shadows.cpp)
         int mMeshQuads, mMeshQuadsFailed;   ///< GetMeshQuad calls, and those without a converted mesh
         int mCharCalls;             ///< DrawCharModel calls
         int mCharNoMesh;            ///< calls whose part could not be converted
@@ -291,8 +299,12 @@ protected:
     const unsigned int* presetWords(int k);
     int depthKey(const t4Vector& p);
     void setDepth(int z);
+    /** addMeshRecord's @c pass2 bits (round V1): GS context 2; mode 8 reads the colours as the normal array. */
+    enum { kPass2 = 1, kPass2Colours = 2 };
     int addMeshRecord(const unsigned int* words, const struct sGfxModelMesh* mesh, int c, const t4Matrix& object,
-                      const unsigned char* colours, int uvMode, const t4Matrix* texMat);
+                      const unsigned char* colours, int uvMode, const t4Matrix* texMat, int pass2 = 0);
+    int addMeshPass2(const unsigned int* words, const struct sGfxModelMesh* mesh, int c, const t4Matrix& object,
+                     const unsigned char* colours, int ctxFlags, const t4Matrix* texMat);
     const unsigned char* litColours(const struct sGfxModelMesh* mesh, int c, const t4Matrix& normalMatrix,
                                     const t4Vector* lights);
     void charLightDump(const struct sGfxCharMesh* mesh, const t4Vector* l, const sGfxModelVertex* skinned,

@@ -427,6 +427,18 @@ void GfxMeshVertex(const sGfxRecord& rec, const float clip[4][4], int i, sGfxVer
         const float(*t)[2] = rec.mUvMatrix;
         out->mU = v.mU * t[0][0] + v.mV * t[1][0] + t[2][0];
         out->mV = v.mU * t[0][1] + v.mV * t[1][1] + t[2][1];
+    } else if (rec.mUvMode == 8) {
+        // VU1.md §5 mode 8 / 0x100: (u, v) = T0.xy n.x + T1.xy n.y + T2.xy n.z + T3.xy, n the batch's third array
+        const float(*t)[2] = rec.mUvMatrix;
+        float nx = v.mNx, ny = v.mNy, nz = v.mNz;
+        if (rec.mUvFromColours) {
+            const unsigned char* c = rec.mColours ? rec.mColours + 4 * i : 0;
+            nx = c ? c[0] * (1.0f / 32768.0f) : 0.0f;
+            ny = c ? c[1] * (1.0f / 32768.0f) : 0.0f;
+            nz = c ? c[2] * (1.0f / 32768.0f) : 0.0f;
+        }
+        out->mU = t[0][0] * nx + t[1][0] * ny + t[2][0] * nz + t[3][0];
+        out->mV = t[0][1] * nx + t[1][1] * ny + t[2][1] * nz + t[3][1];
     } else {
         out->mU = v.mU, out->mV = v.mV;
     }

@@ -221,8 +221,14 @@ struct sGfxRecord {
     int mNumMeshIndices;
     const unsigned char* mColours;  ///< per vertex R, G, B, A (GS bytes, 0x80 = 1.0), or 0: mColour for all
     unsigned char mColour[4];
-    int mUvMode;                ///< pass-1 texgen (RenderModel flags bits 1-4; VU1.md §5): 0 none, 2 the UV matrix
-    float mUvMatrix[3][2];      ///< mode 2: (u, v)' = u * row 0 + v * row 1 + row 2
+    int mUvMode;                ///< texgen (VU1.md §5): 0 none, 2 the UV matrix, 8 the normal array (round V1)
+    float mUvMatrix[4][2];      ///< mode 2: (u, v)' = u * row 0 + v * row 1 + row 2; mode 8: n.x row 0 + .. + row 3;
+                                ///< patches with flags 0x600000 (round V1): the shine matrix's x / y columns
+    /**
+     * Round V1, mode 8: 1 when the normal array is mColours' R, G, B read as integers (ITOF15: / 32768), as the VU
+     * reads an unlit instance's third array (its colours, MODELS.md §4); 0: the vertices' normals.
+     */
+    int mUvFromColours;
     int mCharPass;              ///< characters (DrawCharModel, skinned in world space): 1 main, 2 environment; else 0
     /**
      * Round F1: what drew the record, so a record can be matched with the same one of the tick before (framepace.cpp):

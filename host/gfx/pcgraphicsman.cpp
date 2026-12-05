@@ -1035,12 +1035,13 @@ void cPCGraphicsMan::setDepth(int z)
  * Queues mesh context @p c of @p mesh as one draw record: sorted by draw-state words @p words (a preset's or the
  * current state's; this viewport's scissor index goes into word 2, the context's textures into word 4, VU program
  * 3), drawn with the GS state they give (StateFromDrawState) through object matrix @p object in the current view,
- * coloured by @p colours (4 bytes per vertex of the context) or white (0x80). @p uvMode / @p texMat: pass-1 texgen
- * (mode 2 only).
+ * coloured by @p colours (4 bytes per vertex of the context) or white (0x80). @p uvMode / @p texMat: the texgen
+ * (sGfxRecord::mUvMode: 2 the UV matrix, 8 the normal array). @p pass2 (round V1, addMeshPass2): 0 for pass 1;
+ * else kPass2 (GS context 2: m_texid[1], ALPHA_2, CLAMP_2), with kPass2Colours when mode 8 reads the colours.
  * @return 1 when queued
  */
 int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh* mesh, int c, const t4Matrix& object,
-                                  const unsigned char* colours, int uvMode, const t4Matrix* texMat)
+                                  const unsigned char* colours, int uvMode, const t4Matrix* texMat, int pass2)
 {
     const sGfxModelContext& ctx = mesh->mContexts[c];
     if (ctx.mNumIndices <= 0)
@@ -1055,6 +1056,24 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
         return 0;
     sGfxRenderState st;
     StateFromDrawState(w, mTexFunc, &st);
+    if (pass2) {
+        // GS context 2 (cPS2DeferManager_writeStateChange; as addCharRecord's environment pass): TEX0_2 = texture 1
+        // with its function, ALPHA_2 = word 1 bits 7-11 with FIX_2 = word 0 bits 20-27, CLAMP_2 = word 0 bits 4-5
+        int tex2 = (short)(w[4] >> 16);
+        st.mTexture = (short)(tex2 >= 0 ? tex2 : -1);
+        st.mTexFunc = tex2 >= 0 && tex2 < kMaxTextures ? mTexFunc[tex2] : kGfxTfxModulate;
+        long long alpha = AlphaRegister((w[1] >> 7) & 0x1F, (w[0] >> 20) & 0xFF);
+        if (alpha >= 0) {
+            st.mBlendA = (unsigned char)(alpha & 3);
+            st.mBlendB = (unsigned char)((alpha >> 2) & 3);
+            st.mBlendC = (unsigned char)((alpha >> 4) & 3);
+            st.mBlendD = (unsigned char)((alpha >> 6) & 3);
+            st.mBlendFix = (unsigned char)(alpha >> 32);
+        }
+        int clamp = (w[0] >> 4) & 3;
+        st.mClampU = clamp == 3 || clamp == 2;
+        st.mClampV = clamp == 3 || clamp == 1;
+    }
     st.mPerspective = 1;
     st.mMipmap = 1;
     const int* sc = mViewport.mScissor;
@@ -1088,9 +1107,60 @@ int cPCGraphicsMan::addMeshRecord(const unsigned int* words, const sGfxModelMesh
         r->mUvMatrix[0][0] = t.row[0].x, r->mUvMatrix[0][1] = t.row[0].y;
         r->mUvMatrix[1][0] = t.row[1].x, r->mUvMatrix[1][1] = t.row[1].y;
         r->mUvMatrix[2][0] = t.row[2].x + t.row[3].x, r->mUvMatrix[2][1] = t.row[2].y + t.row[3].y;
+    } else if (uvMode == 8) {
+        // VU1.md §5 mode 8 / 0x100: (u, v) = T0.xy n.x + T1.xy n.y + T2.xy n.z + T3.xy
+        const t4Matrix& t = texMat ? *texMat : t4mat_Identity;
+        r->mUvMode = 8;
+        for (int k = 0; k < 4; k++)
+            r->mUvMatrix[k][0] = t.row[k].x, r->mUvMatrix[k][1] = t.row[k].y;
+        r->mUvFromColours = (pass2 & kPass2Colours) != 0;
     }
     mStats.mMeshRecords++;
     mStats.mMeshTriangles += ctx.mNumIndices / 3;
+    return 1;
+}
+
+/**
+ * Round V1: pass 2 of split context @p c (context flags bits 1-2: MODELS.md §2 / §4; VU1.md §5 "Pass 2"), queued
+ * right after its pass 1 under the same words @p words, so it lands in the same defer bucket behind it as the PS2's
+ * second MSCAL of each batch does. It draws the same vertices with pass 1's colours @p colours (the unclipped pass
+ * rewrites only ST; the clipped one takes the third array's colours, the same prelit ones) on GS context 2 (texture
+ * m_texid[1], ALPHA_2, CLAMP_2: addMeshRecord), with the pass-2 texgen of @p ctxFlags bits 6-9:
+ *   - 0: the UV array as pass 1 left it (a pass-1 mode 2 rewrites it in place);
+ *   - 0x100 (model flag 2's reflection): the normal array through the texture matrix @p texMat (the reflection
+ *     matrix). The normal array is the batch's third array: the model's normals on a lit instance's chain (RenderModel
+ *     sends the model's DMA data), an unlit instance's own colours (V4-5, 0 .. 248 per lane) otherwise; the VU reads
+ *     either with ITOF15.
+ * Other modes (0x40 / 0x80 / 0x200, no caller seen) and contexts without texture 1 are counted, not drawn.
+ * @return 1 when queued
+ */
+int cPCGraphicsMan::addMeshPass2(const unsigned int* words, const sGfxModelMesh* mesh, int c, const t4Matrix& object,
+                                 const unsigned char* colours, int ctxFlags, const t4Matrix* texMat)
+{
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* v = GfxGetEnv("SSX3_GFX_PASS2");
+        sOn = !v || *v != '0';
+    }
+    if (!sOn)
+        return 0;
+    int mode2 = ctxFlags & 0x3C0;
+    if (mode2 != 0 && mode2 != 0x100) {
+        mStats.mPass2Other++;
+        return 0;
+    }
+    if (m_pCurrentDrawState->m_textureState.m_texid[1] < 0) {
+        mStats.mPass2NoTexture++;
+        return 0;
+    }
+    int uvMode = mode2 == 0x100 ? 8 : ((ctxFlags & 0x1E) == 2 ? 2 : 0);
+    int pass2 = kPass2 | (uvMode == 8 && !(ctxFlags & 1) ? kPass2Colours : 0);
+    if (!addMeshRecord(words, mesh, c, object, colours, uvMode, texMat, pass2))
+        return 0;
+    mStats.mPass2Records++;
+    mStats.mPass2Reflect += uvMode == 8;
+    mStats.mPass2Colours += (pass2 & kPass2Colours) != 0;
+    mStats.mPass2Visible += ((words[1] >> 7) & 0x1F) != 3;
     return 1;
 }
 
@@ -1148,6 +1218,103 @@ static bool RtLightsOn()
     return sOn != 0;
 }
 
+extern float D_004A4440;                         // DrawPatches' shine turn per world unit of camera motion (-0.0005)
+extern "C" void fSinCos(float* s, float* c, float angle);      // bx/ps2main.cpp: the game's own sine / cosine
+
+namespace {
+
+/**
+ * Round V1: cPS2BezierMan::DrawPatches' shine matrix (Render_B370, TERRAIN.md §6) for the camera of view matrix
+ * @p view: with c the camera's world position (-(t R^T)), ay = 2 pi frac(c.y k / 2 pi) and ax likewise from c.x
+ * (k = D_004A4440), A the rows (1, 0, 0, 0), (0, sin ay, cos ay, 0), (0, -cos ay, sin ay, 0), (0, 0, 0, 1) and B
+ * (sin ax, 0, -cos ax, 0), (0, 1, 0, 0), (cos ax, 0, sin ax, 0), (0, 0, 0, 1): shine = B x A x base, base the bias
+ * matrix __sti__all_in_one_render_cpp gives cPS2BezierMan_shineBaseMatrix (rows (0.5, 0, 0, 0), (0, -0.5, 0, 0), 0,
+ * (0.5, 0.5, 1, 1)). Its x / y columns go to @p out (rows 0-3): the shine pass's uv = (n, 1) x shine.
+ */
+void ShineMatrix(const t4Matrix& view, float out[4][2])
+{
+    float cam[3];
+    for (int e = 0; e < 3; e++) {
+        const float* t = &view.row[3].x;
+        const float* r = &view.row[e].x;
+        cam[e] = -(t[0] * r[0] + t[1] * r[1] + t[2] * r[2]);
+    }
+    float ay = cam[1] * D_004A4440 * 0.15915494f, ax = cam[0] * D_004A4440 * 0.15915494f;
+    ay = (ay - (float)(int)ay) * 6.2831855f;
+    ax = (ax - (float)(int)ax) * 6.2831855f;
+    float s1, c1, s2, c2;
+    fSinCos(&s1, &c1, ay);
+    fSinCos(&s2, &c2, ax);
+    t4Matrix a, b, base, rot, shine;
+    memset(&a, 0, sizeof a);
+    a.row[0].x = 1.0f, a.row[1].y = s1, a.row[1].z = c1, a.row[2].y = -c1, a.row[2].z = s1, a.row[3].w = 1.0f;
+    memset(&b, 0, sizeof b);
+    b.row[0].x = s2, b.row[0].z = -c2, b.row[1].y = 1.0f, b.row[2].x = c2, b.row[2].z = s2, b.row[3].w = 1.0f;
+    memset(&base, 0, sizeof base);
+    base.row[0].x = 0.5f, base.row[1].y = -0.5f;
+    base.row[3].x = 0.5f, base.row[3].y = 0.5f, base.row[3].z = 1.0f, base.row[3].w = 1.0f;
+    MatMul(b, a, &rot);                         // Render_B370's a * b (its operator* applies the right one first)
+    MatMul(rot, base, &shine);                  // ... and shineBaseMatrix * rot
+    for (int k = 0; k < 4; k++)
+        out[k][0] = (&shine.row[k].x)[0], out[k][1] = (&shine.row[k].x)[1];
+}
+
+/** xyz of @p v scaled to unit length (the draft's Norm_RM; w 0), or @p v when it is zero. */
+t4Vector Normalised3(float x, float y, float z)
+{
+    t4Vector r;
+    float l = __builtin_sqrtf(x * x + y * y + z * z);
+    float k = l > 0.0f ? 1.0f / l : 1.0f;
+    r.x = x * k, r.y = y * k, r.z = z * k, r.w = 0.0f;
+    return r;
+}
+
+/**
+ * Round V1, model flag 2 (the draft of cPS2GraphicsMan_RenderModel): @p view turned so that the centre of
+ * @p instance's box lies straight ahead: with e = -(centre x view), a = |(0, e.y, e.z)| and b = |(e.x, 0, e.z)|, the
+ * rotation's rows (b.z, 0, -b.x), (a.y b.x, a.z, a.y b.z), (a.z b.x, -a.y, a.z b.z); the result is view x rotation.
+ */
+t4Matrix ReflectionView(const t4Matrix& view, const tInstanceRecord* instance)
+{
+    float c[3];
+    for (int k = 0; k < 3; k++)
+        c[k] = (instance->m_fvMin.m[k] + instance->m_fvMax.m[k]) * 0.5f;
+    t4Vector vc = Apply(view, c[0], c[1], c[2], 1.0f);
+    t4Vector a = Normalised3(0.0f, -vc.y, -vc.z);
+    t4Vector b = Normalised3(-vc.x, 0.0f, -vc.z);
+    t4Matrix rot;
+    memset(&rot, 0, sizeof rot);
+    rot.row[0].x = b.z, rot.row[0].z = -b.x;
+    rot.row[1].x = a.y * b.x, rot.row[1].y = a.z, rot.row[1].z = a.y * b.z;
+    rot.row[2].x = a.z * b.x, rot.row[2].y = -a.y, rot.row[2].z = a.z * b.z;
+    rot.row[3].w = 1.0f;
+    t4Matrix out;
+    MatMul(view, rot, &out);
+    return out;
+}
+
+/**
+ * Round V1: the reflection texture matrix of one mesh: (@p world x @p reflView with row 3 = (0, 0, 0, 1)) x
+ * D_00504760, the bias matrix __sti__all_in_one_render_cpp builds (rows (0.5, 0, 0, 0), (0, -0.5, 0, 0), 0,
+ * (0.5, 0.5, 1, 1)). Through texgen 0x100 a view-space normal n gives (0.5 n.x + 0.5, 0.5 - 0.5 n.y).
+ */
+t4Matrix ReflectionMatrix(const t4Matrix& world, const t4Matrix& reflView)
+{
+    t4Matrix vw;
+    MatMul(world, reflView, &vw);
+    vw.row[3].x = vw.row[3].y = vw.row[3].z = 0.0f, vw.row[3].w = 1.0f;
+    t4Matrix bias;
+    memset(&bias, 0, sizeof bias);
+    bias.row[0].x = 0.5f;
+    bias.row[1].y = -0.5f;
+    bias.row[3].x = 0.5f, bias.row[3].y = 0.5f, bias.row[3].z = 1.0f, bias.row[3].w = 1.0f;
+    t4Matrix out;
+    MatMul(vw, bias, &out);
+    return out;
+}
+
+} // namespace
+
 /**
  * RenderModel (slot 95; cPS2GraphicsMan_RenderModel, the tools/.harness/results_host draft), its control flow with the
  * DMA replaced by draw records (RENDERER3D.md §3.1, MODELS.md §6):
@@ -1164,8 +1331,9 @@ static bool RtLightsOn()
  *     FIX = opacity x 128).
  * The current draw state is left as the PS2 leaves it (word 0's program and blend bits, word 1's state, textures).
  * Unlit instances take their own prelit colours (the model cache); real-time lit ones (instance flag 0x4000) the
- * irradiance quadratic of getRealTimeLights' set (litColours, VU1.md §5). Pass 2 (split contexts, reflection
- * matrices, texgen modes 4 / 8 / 0x10) is not drawn yet (TODO(S5)); the S1 box record stays for the logs.
+ * irradiance quadratic of getRealTimeLights' set (litColours, VU1.md §5). Split contexts add pass 2 behind each
+ * pass-1 record (round V1, addMeshPass2: texture 1 on GS context 2; model flag 2's reflection matrix and texgen
+ * 0x100). The S1 box record stays for the logs.
  */
 void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMaterialBlockRecord* material,
                                  const t4Matrix& bmat, float opacity, const t4Matrix* animMats,
@@ -1277,6 +1445,13 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
         ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | 0xE0u;
         ds->m_bitGroups[1] = (ds->m_bitGroups[1] & 0xFFBFFFFFu) | 0x400000u;
     }
+    // model flag 2 (round V1; the draft's reflMat): the view turned to face the instance's box centre, then per mesh
+    // T = (world x view, translation cleared) x D_00504760 (rows (.5, 0, 0, 0), (0, -.5, 0, 0), 0, (.5, .5, 1, 1)):
+    // pass 2's normal array -> UV (texgen 0x100) and pass 1's texture matrix for the reflection materials
+    const int reflect = (model->unk_010 & 2) != 0;
+    t4Matrix reflView, refl;
+    if (reflect)
+        reflView = ReflectionView(*GetView(), instance);
     sRmMaterial* const* matList = (sRmMaterial* const*)((const char*)material + 4);
     for (int i = 0; i < numMeshes; i++) {
         const tMeshRecord* m = hier[i].m_Mesh;
@@ -1287,6 +1462,8 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
             MatMul(mats[i], base, &world);
             object = ScaleRows(world, scale);
         }
+        if (reflect)
+            refl = ReflectionMatrix(world, reflView);
         if (numMeshes > 1 && (flags & 0x1020) == 0x1020) {
             t4Matrix clipMat;
             MatMul(world, mNetMatrix, &clipMat);
@@ -1307,6 +1484,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
             ds->m_textureState.m_texid[1] = mat->mTex1;
             unsigned int* w = ds->m_bitGroups;
             int ctxFlags = flags;
+            const t4Matrix* ctxTex = texMat;
             int preset = -1;
             if (cRenderToggles_m_DisableMeshReflection != 0)
                 mflags &= ~0x600000u;
@@ -1385,7 +1563,8 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
                         SetW(&w[1], (int)0xFFCFFFFF, (mflags & 0x660000) == 0x200000 ? 0x300000 : 0);
                         SetW(&w[1], (int)0xFFF00FFF, 0x14000);
                     }
-                    ctxFlags = flags | ((model->unk_010 & 2) ? 0x100 : 0);
+                    ctxFlags = flags | (reflect ? 0x100 : 0);
+                    ctxTex = reflect ? &refl : texMat;
                     break;
                 default:                        // 0x220000 / 0x260000 / 0x620000 / 0x660000 and the rest
                     SetW(&w[1], ~0x7C, 0x14);
@@ -1398,7 +1577,8 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
                     SetW(&w[1], (int)0xFE7FFFFF, 0x800000);
                     SetW(&w[1], (int)0xFFCFFFFF, 0x300000);
                     SetW(&w[1], (int)0xFFF00FFF, 0x14000);
-                    ctxFlags = flags | ((model->unk_010 & 2) ? 0x100 : 0);
+                    ctxFlags = flags | (reflect ? 0x100 : 0);
+                    ctxTex = reflect ? &refl : texMat;
                     break;
                 }
             }
@@ -1411,8 +1591,11 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
                 col = litColours(mesh, first + j, world, lights);
             else
                 col = rgba ? rgba + 4 * mesh->mContexts[first + j].mFirstVertex : 0;
+            const int split = (mesh->mContexts[first + j].mFlags & 6) != 0;
             if (opacity == 1.0f) {
-                addMeshRecord(preset >= 0 ? presetWords(preset) : w, mesh, first + j, object, col, uvMode, texMat);
+                const unsigned int* pw = preset >= 0 ? presetWords(preset) : w;
+                if (addMeshRecord(pw, mesh, first + j, object, col, uvMode, ctxTex) && split)
+                    addMeshPass2(pw, mesh, first + j, object, col, ctxFlags, ctxTex);
             } else {
                 // translucent: a depth pass in a pushed state, then the blended pass with the opacity as FIX
                 ds[1] = ds[0];
@@ -1421,14 +1604,16 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
                 setDepth(depthKey(object.row[3]));
                 SetW(&p[1], ~0x7C, 0xC);
                 SetW(&p[1], ~0xF80, 0x180);
-                addMeshRecord(p, mesh, first + j, object, col, uvMode, texMat);
+                if (addMeshRecord(p, mesh, first + j, object, col, uvMode, ctxTex) && split)
+                    addMeshPass2(p, mesh, first + j, object, col, ctxFlags, ctxTex);
                 ds[1] = ds[0];
                 SetW(&p[1], (int)0xFE7FFFFF, 0x800000);
                 p[1] &= 0xFFCFFFFFu;
                 SetW(&p[1], (int)0xFFF00FFF, 0x14000);
                 SetW(&p[0], (int)0xFFF00FFF, ((int)(opacity * 128.0f) & 0xFF) << 12);
                 SetW(&p[1], ~0x7C, 0x2C);
-                addMeshRecord(p, mesh, first + j, object, col, uvMode, texMat);
+                if (addMeshRecord(p, mesh, first + j, object, col, uvMode, ctxTex) && split)
+                    addMeshPass2(p, mesh, first + j, object, col, ctxFlags, ctxTex);
                 m_pCurrentDrawState = ds;
             }
         }
@@ -1990,6 +2175,8 @@ void cPCGraphicsMan::patchAdded(const tPatchRecord* patch, const unsigned char* 
     r->mQueue = list;
     r->mGrid = cPCBezierMan::Active() ? cPCBezierMan::Active()->Grid(patch) : 0;
     r->mZWrite = ((words[1] >> 22) & 1) == 0;
+    if (patch->m_iFlags & 0x600000)
+        ShineMatrix(*GetView(), r->mUvMatrix);  // round V1: the shine pass's (shadows.cpp, queueShadows)
 }
 
 /** SSX3_GFX_STATS: every mStatsEvery 3D frames, the mean RenderModel / AddPatch counts per frame. */
@@ -2028,6 +2215,10 @@ void cPCGraphicsMan::endFrameStats()
             " without a mesh, %.1f other texgen; GetMeshQuad %d (%d failed)", mFrameCount, t.mMeshRecords * f,
             t.mMeshTriangles * f, t.mModelLit * f, t.mModelNoColours * f, t.mModelNoMesh * f, t.mTexgenOther * f,
             t.mMeshQuads, t.mMeshQuadsFailed);
+    HostLog("gfx", "3D frame %d: pass 2 %.1f records (%.1f reflection, %.1f of them from colours; %.1f change the"
+            " frame), %.1f other texgen, %.1f without texture 1; terrain shine %.1f passes", mFrameCount,
+            t.mPass2Records * f, t.mPass2Reflect * f, t.mPass2Colours * f, t.mPass2Visible * f, t.mPass2Other * f,
+            t.mPass2NoTexture * f, t.mShinePasses * f);
     const cPCModelCache::sStats& m = cPCModelCache::Get().Stats();
     HostLog("gfx", "3D frame %d: models %d cached (peak %d, %d vertices): %d built at resolve, %d at a draw (%d stale),"
             " %d freed, %d unresolved without one, %d bad batches; colours %d cached (peak %d): %d at resolve, %d at a"
