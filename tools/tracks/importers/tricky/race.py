@@ -260,7 +260,8 @@ def extend_dead_ends(up, ai, track, prov, unsupported):
 
 
 def _inside(v, p):
-    """Whether point @p p (cm) lies in the oriented box @p v (reset_volumes' form)."""
+    """Whether point @p p (cm) lies in the oriented box @p v (reset_volumes' form) and, for a mesh volume, within its
+    reach of one of its triangles (pc/tracks/race.cpp's test)."""
     c = [I.hexf(x) for x in v["centre"]]
     d = [p[j] - c[j] for j in range(3)]
     for ax in v["axes"]:
@@ -268,7 +269,48 @@ def _inside(v, p):
         ln2 = sum(x * x for x in a)
         if ln2 == 0 or abs(sum(d[j] * a[j] for j in range(3))) > ln2:
             return False
-    return True
+    if "tris" not in v:
+        return True
+    r2 = I.hexf(v["reach"]) ** 2
+    return any(_tri_dist2(p, [I.hexf(x) for x in t]) <= r2 for t in v["tris"])
+
+
+def _tri_dist2(p, t):
+    """The squared distance from point @p p to triangle @p t (9 floats): the closest point by its Voronoi region."""
+    sub = lambda u, w: [u[0] - w[0], u[1] - w[1], u[2] - w[2]]
+    dot = lambda u, w: u[0] * w[0] + u[1] * w[1] + u[2] * w[2]
+    a, b, c = t[0:3], t[3:6], t[6:9]
+    ab, ac, ap = sub(b, a), sub(c, a), sub(p, a)
+    d1, d2 = dot(ab, ap), dot(ac, ap)
+    if d1 <= 0 and d2 <= 0:
+        q = a
+    else:
+        bp = sub(p, b)
+        d3, d4 = dot(ab, bp), dot(ac, bp)
+        cp = sub(p, c)
+        d5, d6 = dot(ab, cp), dot(ac, cp)
+        vc, vb, va = d1 * d4 - d3 * d2, d5 * d2 - d1 * d6, d3 * d6 - d5 * d4
+        if d3 >= 0 and d4 <= d3:
+            q = b
+        elif d6 >= 0 and d5 <= d6:
+            q = c
+        elif vc <= 0 and d1 >= 0 and d3 <= 0:
+            k = d1 / (d1 - d3)
+            q = [a[j] + k * ab[j] for j in range(3)]
+        elif vb <= 0 and d2 >= 0 and d6 <= 0:
+            k = d2 / (d2 - d6)
+            q = [a[j] + k * ac[j] for j in range(3)]
+        elif va <= 0 and d4 - d3 >= 0 and d5 - d6 >= 0:
+            k = (d4 - d3) / ((d4 - d3) + (d5 - d6))
+            q = [b[j] + k * (c[j] - b[j]) for j in range(3)]
+        else:
+            den = va + vb + vc
+            if den == 0:
+                return min(dot(sub(p, x), sub(p, x)) for x in (a, b, c))
+            v_, w_ = vb / den, vc / den
+            q = [a[j] + ab[j] * v_ + ac[j] * w_ for j in range(3)]
+    e = sub(p, q)
+    return dot(e, e)
 
 
 def _has_reset(s, rec):
@@ -293,9 +335,37 @@ def _animated(s, rec):
                for r in s["effects"][s["slots"][slot][0]])
 
 
+def _mesh_volume(up, n, pieces, m, reach):
+    """A mesh reset volume: the triangles of collision model @p pieces (its mesh pieces) through instance matrix @p m,
+    world space, and the broad-phase box on the matrix's axes (the triangles' extent grown by @p reach)."""
+    rows = [m[0:3], m[4:7], m[8:11]]
+    world = lambda v: [m[12 + j] + sum(v[i] * rows[i][j] for i in range(3)) for j in range(3)]
+    tris = []
+    for mesh in pieces:
+        vs = [world(v) for v in mesh["verts"]]
+        tris += [vs[a] + vs[b] + vs[c] for a, b, c in mesh["faces"]]
+    units = []
+    for i in range(3):
+        norm = math.sqrt(sum(x * x for x in rows[i])) or 1.0
+        units.append([x / norm for x in rows[i]])
+    centre, axes = [0.0, 0.0, 0.0], []
+    for u in units:
+        d = [sum(t[3 * k + j] * u[j] for j in range(3)) for t in tris for k in range(3)]
+        lo, hi = min(d), max(d)
+        centre = [centre[j] + u[j] * (lo + hi) / 2 for j in range(3)]
+        axes.append(["%08x" % _bits(u[j] * ((hi - lo) / 2 + reach)) for j in range(3)])
+    return {"centre": ["%08x" % _bits(x) for x in centre], "axes": axes, "delay": "00000000",
+            "tris": [["%08x" % _bits(x) for x in t] for t in tris], "reach": "%08x" % _bits(reach),
+            "source": "tricky:%s.PBD:instance:%d" % (up, n)}
+
+
 def reset_volumes(up, s, pinst, names, prov, unsupported=None):
     """The objects whose slot set holds the reset effect, as oriented boxes (centre, three half-extent vectors, cm):
-    - a collision mesh: its vertices' box in model space, through the instance's matrix;
+    - a collision mesh (round T5C): its triangles in world space (`tris`, 9 floats each) and `reach`, the distance
+      within which a rider's position touches one (SOLID_MARGIN for a solid object, THIN for a trigger: the port's
+      stand-ins for the rider's sphere, as before); the box is the triangles' extent on the instance's axes grown by
+      the reach, the test's broad phase. Tricky's hit tests the rider against the mesh, not its box: Megaplex's
+      `Mdl_Resetzone_ABC_4000` is a ring with a 10-11 m hole over the lap tube's axis (RECON_MEGAPLEX.md 1.1);
     - otherwise (a sphere body: the rivers): the instance's world box (the PBD's, axis-aligned).
     A solid object resets on contact (half extents + SOLID_MARGIN); a trigger (no solid bit) when inside (a half
     extent at least THIN: Garibaldi's ResetZones are 40 x 40 m planes).
@@ -312,10 +382,11 @@ def reset_volumes(up, s, pinst, names, prov, unsupported=None):
         solid = bool(rec[3] & ssf.FLAG_SOLID)
         m = ins["matrix"]
         if rec[5] == ssf.METHOD_MESH and rec[6] < len(s["meshes"]):
-            vs = [v for mesh in s["meshes"][rec[6]] for v in mesh["verts"]]
-            lo = [min(v[i] for v in vs) for i in range(3)]
-            hi = [max(v[i] for v in vs) for i in range(3)]
-            rows = [m[0:3], m[4:7], m[8:11]]
+            out.append(_mesh_volume(up, n, s["meshes"][rec[6]], m, SOLID_MARGIN if solid else THIN))
+            prov.setdefault("race_reset_volumes", []).append({"id": "tricky:%s.PBD:instance:%d" % (up, n),
+                                                              "src": {"name": names.get(n, ""), "solid": solid,
+                                                                      "tris": len(out[-1]["tris"])}})
+            continue
         else:
             lo, hi = list(ins["box"][0:3]), list(ins["box"][3:6])
             rows = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]

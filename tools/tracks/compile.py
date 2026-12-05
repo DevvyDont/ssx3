@@ -43,13 +43,15 @@ import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 9    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 10   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
                         # in the behaviour member, version 2: forces, toggles, the lap gate, T5A (listed, the value
                         # stayed 6); 8: IR 1.4's rider rules: patch flag 0x20, the behaviour member's version 3
-                        # rules word, T5B; 9: IR 1.5's sky clear colour in the sky member, R4)
+                        # rules word, T5B; 9: IR 1.5's sky clear colour in the sky member, R4; 10: IR 1.6: the
+                        # behaviour member's version 4 (mesh reset volumes, LapBoost / TubeEndBoost data, the lap
+                        # marker), T5C)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -276,11 +278,12 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 3
-BEH_HEADER = struct.Struct("<4s8I")     # magic, version, resets, forces, triggers, targets, lap passes, lap length,
-                                        # rider rules
+BEH_MAGIC, BEH_VERSION = b"PCTB", 4
+BEH_HEADER = struct.Struct("<4s10I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
+                                        # rider rules, lap marker (distance left, cm), triangles
 BEH_RULE_NO_TAKEOFF_DAMPING = 1         # the rules word: no early take-off damping (hook takeoff_damping)
-BEH_FLAT, BEH_SNAP, BEH_HOLD = 1, 2, 4  # a force's flags: no horizontal motion; a target height; held to its axis
+BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
+                                        # Tricky's LapBoost; Tricky's TubeEndBoost
 BEH_HIDE, BEH_NO_COLLISION = 1, 2       # a toggle target's actions
 BEH_NONE = 0xFFFFFFFF                   # a reset volume no toggle turns off
 
@@ -316,13 +319,16 @@ def sky_member(ir):
 
 
 def behaviour_member(ir, handles_of=None):
-    """The world's behaviour member, data/worlds/<name>.beh (pc/tracks/race.cpp; COMPILER.md 8, 11), or None when the
-    IR has no reset volumes and no behaviours. Little-endian: BEH_HEADER, then the reset volumes (12 f32: centre,
-    three half-extent axes, cm; u32 the toggle group whose opening turns it off, or BEH_NONE), the forces (a box, f32
-    dir[3], target cm/s, rate 1/s, u32 flags, f32 target height, snap cm), the toggle triggers (a box, u32 group), the
-    toggle targets (u32 instance handle (index << 8 | section), u32 group, u32 actions). The header's last word is the
-    rider rules (BEH_RULE_*: manifest rider_rules the runtime applies; COMPILER.md 12). @p handles_of: IR instance
-    index -> its compiled handles (the drawn instance and its collision carrier)."""
+    """The world's behaviour member, data/worlds/<name>.beh (pc/tracks/race.cpp; COMPILER.md 8, 11-13), or None when
+    the IR has no reset volumes and no behaviours. Little-endian, version 4: BEH_HEADER (the rider rules: BEH_RULE_*,
+    COMPILER.md 12; the lap marker's distance left, 0 with no lap gate; the triangle count), then the reset volumes
+    (12 f32: centre, three half-extent axes, cm; u32 the toggle group whose opening turns it off, or BEH_NONE; f32 the
+    reach of a mesh volume, 0 for a box; u32 its triangle count), the forces (a box, f32 dir[3], target cm/s, rate
+    1/s, u32 flags, f32 target height, snap cm; then 12 f32: LapBoost's bottom, centre x / y and side x / y, or
+    TubeEndBoost's three exit directions and three speeds, else zeros), the toggle triggers (a box, u32 group), the
+    toggle targets (u32 instance handle (index << 8 | section), u32 group, u32 actions), the triangles (9 f32 each,
+    world cm, in volume order). @p handles_of: IR instance index -> its compiled handles (the drawn instance and its
+    collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
     rules = BEH_RULE_NO_TAKEOFF_DAMPING if ir.manifest.get("rider_rules", {}).get("early_takeoff_damping",
@@ -331,16 +337,22 @@ def behaviour_member(ir, handles_of=None):
         return None
     forces, triggers, targets = b"", b"", b""
     nf = nt = ng = 0
-    passes, lap = 0, 0.0
+    passes, lap, marker = 0, 0.0, 0.0
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
     group, group_of = 0, {}
     for b in beh:
         if b["kind"] == "force":
             flags = (BEH_FLAT if b["flat"] else 0) | (BEH_SNAP if b["z_target"] is not None else 0) | \
-                (BEH_HOLD if b["hold"] else 0)
-            forces += struct.pack("<12I3I2II2I", *(_box_words(b) + [int(x, 16) for x in b["dir"]] +
-                                                [int(b["target"], 16), int(b["rate"], 16), flags,
-                                                 int(b["z_target"] or "0", 16), int(b["snap"], 16)]))
+                (BEH_LAP if b.get("lap") else 0) | (BEH_TUBE_END if b.get("exits") else 0)
+            extra = [0] * 12
+            if b.get("lap"):
+                lp = b["lap"]
+                extra[:5] = [int(x, 16) for x in [lp["bottom"]] + lp["centre"] + lp["side"]]
+            elif b.get("exits"):
+                extra = [int(x, 16) for e in b["exits"] for x in e["dir"]] + [int(e["speed"], 16) for e in b["exits"]]
+            forces += struct.pack("<12I3I2II2I12I", *(_box_words(b) + [int(x, 16) for x in b["dir"]] +
+                                                    [int(b["target"], 16), int(b["rate"], 16), flags,
+                                                     int(b["z_target"] or "0", 16), int(b["snap"], 16)] + extra))
             nf += 1
         elif b["kind"] == "toggle":
             acts = (BEH_HIDE if "hide" in b["actions"] else 0) | (BEH_NO_COLLISION if "no_collision" in b["actions"]
@@ -359,14 +371,20 @@ def behaviour_member(ir, handles_of=None):
             group += 1
         elif b["kind"] == "lap_gate":
             passes, lap = b["passes"], lap_length(ir.race)
-    resets = b""
+            marker = I.hexf(b.get("marker_left", "00000000"))
+    resets, tris = b"", b""
+    ntri = 0
     for v in vols:
         if I.hexf(v["delay"]) != 0.0:
             raise CompileError("reset volume %s: a delay is not implemented (pc/tracks)" % v["source"])
-        resets += struct.pack("<13I", *(_box_words(v) + [group_of.get(v["source"], BEH_NONE)]))
+        vt = v.get("tris", [])
+        resets += struct.pack("<15I", *(_box_words(v) + [group_of.get(v["source"], BEH_NONE),
+                                                        int(v.get("reach", "00000000"), 16), len(vt)]))
+        tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
+        ntri += len(vt)
     out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
-                          rules)
-    return out + resets + forces + triggers + targets
+                          rules, int(I.fhex(marker), 16) if passes else 0, ntri)
+    return out + resets + forces + triggers + targets + tris
 
 
 # ---- layout -------------------------------------------------------------------------------------------------------

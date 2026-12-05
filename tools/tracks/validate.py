@@ -243,6 +243,10 @@ def check_race(ir, errs, info):
             errs.append("race.json reset volume %d: centre, axes (3 x 3), delay, source" % k)
         elif I.hexf(v["delay"]) != 0.0:
             errs.append("race.json reset volume %d: delay %s (only 0: an immediate reset)" % (k, v["delay"]))
+        elif "tris" in v and (not isinstance(v["tris"], list) or not v["tris"] or
+                              any(_hexes(t, 9) is None for t in v["tris"]) or _hexes([v.get("reach")], 1) is None or
+                              not I.hexf(v["reach"]) > 0.0):
+            errs.append("race.json reset volume %d: tris (a list of 9 floats each), reach > 0 (IR 1.6)" % k)
     for i, s in enumerate(ir.starts):
         for key, lst in (("ai_path", r["ai_paths"]), ("track_path", r["track_paths"])):
             if key in s and not (isinstance(s[key], int) and 0 <= s[key] < len(lst)):
@@ -379,6 +383,29 @@ def check_budgets(ir, errs, info, course, sky):
     return rep
 
 
+def _lap_ok(lap):
+    """LapBoost's data (IR 1.6): None, or the box's bottom, its centre's x / y and a unit side axis's x / y."""
+    if lap is None:
+        return True
+    side = _hexes(lap.get("side"), 2) if isinstance(lap, dict) else None
+    return side is not None and _hexes([lap.get("bottom")], 1) is not None and \
+        _hexes(lap.get("centre"), 2) is not None and abs(math.hypot(side[0], side[1]) - 1.0) <= 1e-3
+
+
+def _exits_ok(exits):
+    """TubeEndBoost's exits (IR 1.6): None, or three (a unit dir, a speed >= 0 in cm/s)."""
+    if exits is None:
+        return True
+    if not isinstance(exits, list) or len(exits) != 3:
+        return False
+    for x in exits:
+        d = _hexes(x.get("dir"), 3) if isinstance(x, dict) else None
+        sp = _hexes([x.get("speed")], 1) if isinstance(x, dict) else None
+        if d is None or abs(math.sqrt(sum(c * c for c in d)) - 1.0) > 1e-3 or sp is None or sp[0] < 0:
+            return False
+    return True
+
+
 def _box_ok(v):
     axes = v.get("axes")
     return _hexes(v.get("centre"), 3) is not None and isinstance(axes, list) and len(axes) == 3 and \
@@ -407,10 +434,11 @@ def check_behaviours(ir, errs, info):
             zt = v.get("z_target")
             if not _box_ok(v) or d is None or abs(math.sqrt(sum(x * x for x in d)) - 1.0) > 1e-3 or t is None or \
                     t[0] < 0 or r is None or r[0] <= 0 or sn is None or sn[0] < 0 or \
-                    not isinstance(v.get("flat"), bool) or not isinstance(v.get("hold"), bool) or \
+                    not isinstance(v.get("flat"), bool) or not _lap_ok(v.get("lap")) or \
+                    not _exits_ok(v.get("exits")) or (v.get("lap") and v.get("exits")) or \
                     (zt is not None and _hexes([zt], 1) is None) or not isinstance(v.get("source"), str):
-                errs.append("%s: centre, axes, a unit dir, target >= 0, rate > 0, flat, hold, z_target, snap >= 0, "
-                            "source" % e)
+                errs.append("%s: centre, axes, a unit dir, target >= 0, rate > 0, flat, lap (bottom, centre, a unit "
+                            "side) or exits (3 unit dirs, speeds >= 0) or neither, z_target, snap >= 0, source" % e)
         elif kind == "toggle":
             acts = v.get("actions")
             if not isinstance(acts, list) or not acts or any(a not in ("hide", "no_collision") for a in acts):
@@ -424,6 +452,8 @@ def check_behaviours(ir, errs, info):
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
+            if "marker_left" in v and _hexes([v["marker_left"]], 1) is None:
+                errs.append("%s: marker_left, a float (IR 1.6)" % e)
             if ir.race is None or not ir.race.get("track_paths"):
                 errs.append("%s: a lap gate needs the race chunk's track paths" % e)
         else:

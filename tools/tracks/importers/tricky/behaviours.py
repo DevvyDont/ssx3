@@ -9,12 +9,13 @@ and is described (not transcribed) in TRICKY.md 13.
 - force: the boost nodes (Boost 7, LapBoost 15, ZBoost 18, TubeEndBoost 24). While a rider overlaps the object's box,
   each 60 Hz frame its velocity gains dir * (target - v . dir) * rate / 60 when that gap is positive (cm/s; the
   target is stored in m/s). ZBoost also stops the horizontal motion and, within `snap` cm below its target height,
-  moves the rider to it. LapBoost also holds the rider in its box (`hold`: the horizontal motion damped and pulled
-  to the box's vertical axis; the port's approximation of its centring, TRICKY.md 13.2).
+  moves the rider to it. LapBoost (`lap`: the box's bottom, its centre and the object's x axis) and TubeEndBoost
+  (`exits`: three directions and speeds) carry what their own rules read (round T5C; RECON_MEGAPLEX.md 1.2).
 - toggle: a trigger object whose hit applies an AnimObject node (256) to a door ("door" in its editor name): the door
   is hidden and its collision is turned off (the opening animation itself is not played: TRICKY.md 13.3).
 - lap_gate: a race line holding Tricky's lap code 12 (Megaplex): the finish line counts on the 4th pass only (the
-  game's own counter for that course: the start section and three laps).
+  game's own counter for that course: the start section and three laps). `marker_left`: the lap marker's distance
+  left on its line (cm; Megaplex 3,612, 36 m before the finish), where the counter drops and the lap texts show.
 """
 
 import math
@@ -30,7 +31,6 @@ LAP_PASSES = 4              # the game's counter for a course with the lap marke
 HIT_SLOT = 1                # a slot set's entry for a rider's hit
 FORCE_MARGIN = 150.0        # cm added to a force box: Tricky tests the rider's sphere, the port the rider's position
 THIN = 150.0                # cm: the least half extent of a trigger (as race.THIN)
-TUBE_EXIT = 1               # TubeEndBoost's exit (of 3) the port uses: the rider leaves LapBoost's box high
 
 
 def _bits(x):
@@ -90,7 +90,8 @@ def _unit(v):
 
 
 def _force(kind, r):
-    """A force node's parameters: (dir, target m/s, rate 1/s, flat, z target or None, snap cm)."""
+    """A force node's parameters: (dir, target m/s, rate 1/s, flat, z target or None, snap cm). TubeEndBoost's are its
+    exit 0's (the exits themselves: _exits)."""
     f = lambda o: struct.unpack_from("<f", r, o)[0]
     if kind == 7:
         return [f(28), f(32), f(36)], f(24), f(20), False, None, 0.0
@@ -98,8 +99,30 @@ def _force(kind, r):
         return [f(20), f(24), f(28)], f(16), f(12), False, None, 0.0
     if kind == 18:
         return [f(20), f(24), f(28)], f(16), f(12), True, f(32), f(36)
-    o = 40 + 12 * TUBE_EXIT
-    return [f(o), f(o + 4), f(o + 8)], f(76 + 4 * TUBE_EXIT), f(20), False, None, 0.0
+    return [f(40), f(44), f(48)], f(76), f(20), False, None, 0.0
+
+
+def _exits(r):
+    """TubeEndBoost's three exits (record +40: 3 x f32[3] directions, +76: 3 x f32 speeds in m/s; 0x1418a8 normalises
+    the direction it takes): [{dir (unit, hex), speed (cm/s, hex)}], or None when a direction is zero."""
+    f = lambda o: struct.unpack_from("<f", r, o)[0]
+    out = []
+    for e in range(3):
+        d = _unit([f(40 + 12 * e), f(44 + 12 * e), f(48 + 12 * e)])
+        if d is None:
+            return None
+        out.append({"dir": [_hex(x) for x in d], "speed": _hex(f(76 + 4 * e) * 100.0)})
+    return out
+
+
+def _lap(ins):
+    """LapBoost's own frame (0x140b90 reads the object's world box, node +40 -> +204 .. +224, and its instance matrix's
+    first row): the box's bottom (world z, cm), its centre's x / y, and the matrix's x axis in the horizontal plane
+    (unit), whose side of the centre picks exits 1 / 2. The PBD instance's world box stands for the object's [I]."""
+    b, m = ins["box"], ins["matrix"]
+    side = _unit([m[0], m[1], 0.0]) or [1.0, 0.0, 0.0]
+    return {"bottom": _hex(b[2]), "centre": [_hex((b[0] + b[3]) / 2), _hex((b[1] + b[4]) / 2)],
+            "side": [_hex(side[0]), _hex(side[1])]}
 
 
 def build(up, s, pinst, models, names, lines, unsupported, prov):
@@ -124,11 +147,14 @@ def build(up, s, pinst, models, names, lines, unsupported, prov):
                         continue
                     centre, axes = _box(s, rec, ins, models, FORCE_MARGIN, 0.0)
                     if zt is not None:
-                        centre, axes = _column(centre, axes, zt)
+                        centre, axes = _column(centre, axes, zt, snap)
                     b = {"kind": "force", "centre": centre, "axes": axes, "dir": [_hex(x) for x in d],
-                         "target": _hex(target * 100.0), "rate": _hex(rate), "flat": flat, "hold": kind == 15,
+                         "target": _hex(target * 100.0), "rate": _hex(rate), "flat": flat,
+                         "lap": _lap(ins) if kind == 15 else None, "exits": _exits(r) if kind == 24 else None,
                          "z_target": _hex(zt) if zt is not None else None, "snap": _hex(snap),
                          "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid}
+                    if kind == 24 and b["exits"] is None:
+                        continue
                     out.append(b)
                     prov.setdefault("behaviours", []).append({"id": sid, "src": {
                         "name": names.get(n, ""), "node": FORCE_NODES[kind], "effect": e}})
@@ -150,9 +176,11 @@ def build(up, s, pinst, models, names, lines, unsupported, prov):
                     "triggers": t["triggers"], "source": "tricky:%s.SSF:effect:%d" % (up, t["effect"])})
         prov.setdefault("behaviours", []).append({"id": tid, "src": {"name": names.get(tgt, ""), "node": "AnimObject",
                                                                      "triggers": len(t["triggers"])}})
-    if any(e[0] == LAP_CODE for p in lines for e in p["events"]):
+    marks = [_line_left(p) - struct.unpack("<f", struct.pack("<I", e[2]))[0] for p in lines for e in p["events"]
+             if e[0] == LAP_CODE]
+    if marks:
         src = "tricky:%s.AIP:track-event:%d" % (up, LAP_CODE)
-        out.append({"kind": "lap_gate", "passes": LAP_PASSES, "source": src})
+        out.append({"kind": "lap_gate", "passes": LAP_PASSES, "marker_left": _hex(min(marks)), "source": src})
         unsupported[:] = [u for u in unsupported if u["source"] != src]
     for kind, c in sorted(other.items()):
         unsupported.append({"source": "tricky:%s.SSF:node:%d" % (up, kind),
@@ -162,15 +190,22 @@ def build(up, s, pinst, models, names, lines, unsupported, prov):
     return {"behaviours": out}
 
 
-def _column(centre, axes, z_target):
+def _line_left(p):
+    """A decoded race line's distance left at its start (cm): its first extra (as race.build reads it)."""
+    return struct.unpack("<f", p["extras"][0][1])[0]
+
+
+def _column(centre, axes, z_target, snap):
     """ZBoost's box extended up to its target height (world z): Tricky holds a rider it caught until it reaches the
-    target; the port keeps no per-rider state for that and pushes any rider in the column below the target instead."""
+    target (0x141cd8's catch byte); the port keeps no per-rider state for that and pushes any rider in the column below
+    the target instead. Not when the snap reaches the box's bottom (Megaplex's tube: 4 km): every rider it catches is
+    put at the target on the frame of the catch, so the catch never outlives that frame and the box stays the box."""
     h = lambda x: struct.unpack("<f", struct.pack("<I", int(x, 16)))[0]
     c = [h(x) for x in centre]
     ax = [[h(x) for x in a] for a in axes]
     k = max(range(3), key=lambda i: abs(ax[i][2]))
     u = ax[k] if ax[k][2] > 0 else [-x for x in ax[k]]
-    if u[2] <= 0 or c[2] + u[2] >= z_target:
+    if u[2] <= 0 or c[2] + u[2] >= z_target or z_target - (c[2] - u[2]) <= snap:
         return centre, axes
     scale = (z_target - c[2] + u[2]) / (2 * u[2])
     u2 = [x * scale for x in u]

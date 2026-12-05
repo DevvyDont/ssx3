@@ -53,29 +53,42 @@
 #include "ai/rider.h"
 #include "input/inputpad.h"
 #include "main/game.h"
+#include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "world/instancerecord.h"
 #include "world/world.h"
 #include "world/worldcache.h"
 #include "world/worldview.h"
+#include "fe/ovstatehud.h"
+#include "render/graphicsman.h"
+#include "ui/uistate.h"
+#include "ui/uithing.h"
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
-#include "../../host/plat/perf.h"
 #include "../net/rollback.h"
 #include "tracks.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);   // pc/net/netglue.cpp
+int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
+extern cGraphicsMan* sTrkGrMan __asm__("GrMan");
+extern sDrawState sTrkDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
+extern t4Matrix sTrkIdentity __asm__("t4mat_Identity");
+extern "C" int cRenderToggles_m_DisableHUD;
+extern tHUDDef D_004768B0[];    // the HUD's element tables: one view, split screen (cOVStateHUD1P::onRender2D)
+extern tHUDDef D_004773F0[];
 
 namespace {
 
-/** An oriented box: centre and three half-extent vectors (cm, world space). */
+/** An oriented box: centre and three half-extent vectors (cm, world space); a mesh volume's triangles. */
 struct ResetVolume {
     float centre[3];
     float axis[3][3];
     float axisLen2[3];      ///< axis[k] . axis[k]: the point is inside when |d . axis[k]| <= this for all k
     unsigned int group;     ///< a reset volume: the toggle group whose opening turns it off (a door's), or kNoGroup
+    float reach2;           ///< a mesh volume (version 4): the squared reach of its triangles; 0: the box alone
+    int tri0, ntri;         ///< a mesh volume: its triangles in sTri
 };
 
 /** A force box (a boost node): the box, a unit direction, the target speed along it, the rate, a ZBoost's height. */
@@ -84,9 +97,12 @@ struct Force {
     float dir[3];
     float target;           ///< cm/s along dir
     float rate;             ///< 1/s: the share of the gap closed per second
-    unsigned int flags;     ///< kForceFlat, kForceSnap, kForceHold
+    unsigned int flags;     ///< kForceFlat, kForceSnap, kForceLap, kForceTubeEnd
     float zTarget;          ///< kForceSnap: the height it lifts to (world z, cm)
     float snap;             ///< kForceSnap: within this below zTarget the rider is moved to it (cm)
+    /** kForceLap: the box's bottom (z), centre x / y, side axis x / y; kForceTubeEnd: three exit directions (9) and
+     *  speeds (3, cm/s) */
+    float extra[12];
 };
 
 /** A toggle's trigger box and its group; a toggle target: an instance handle, its group and actions. */
@@ -105,22 +121,34 @@ enum {
     kMaxForces = 128,       ///< Megaplex 42
     kMaxTriggers = 128,     ///< Megaplex 16
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
-    kBehVersion = 3,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; both still read
+    kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
+    kBehVersion = 4,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces
     kBehHeader2 = 32,
-    kBehHeader = 36,
+    kBehHeader3 = 36,
+    kBehHeader = 44,
     kRuleNoTakeoffDamping = 1,  ///< the rules word: no early take-off damping (hook takeoff_damping)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
     kForceFlat = 1,
     kForceSnap = 2,
-    kForceHold = 4,         ///< LapBoost: the horizontal motion damped (kHoldDamp a tick) and pulled to the box's axis
+    kForceLap = 4,          ///< Tricky's LapBoost (0x140b90; version 3's flag 4 was the port's stand-in, read as this)
+    kForceTubeEnd = 8,      ///< Tricky's TubeEndBoost (0x1418a8): the exit LapBoost picked
     kActHide = 1,
     kActNoCollision = 2,
     kInstDrawn = 3,         ///< m_iFlags: both bits set = drawn (cSSXApp's visOk)
     kInstCollides = 0x60,   ///< m_iFlags: a static box (0x20) or an active node (0x40) (terrainIntersect)
-    kNoticeTicks = 180      ///< how long a lap call-out stays (3 s)
+    kLapTextTicks = 150,    ///< how long a lap text stays: Tricky's HUD message 13, 2.5 s (0x155ca0)
+    kLapRing = 256,         ///< LapBoost's per-tick state ring (ticks; deeper than any rollback, checked at load)
+    kExits = 3              ///< TubeEndBoost's exits
 };
-const float kHoldDamp = 0.92f;  ///< LapBoost's own velocity damping (TRICKY.md 13.2)
+/** LapBoost's rules (0x140b90; RECON_MEGAPLEX.md 1.2): its horizontal damping a frame while lifting, the damping of a
+ *  rider in a wipeout (Tricky's motion state 5), its entry radius and its one-time nudge (cm). */
+const float kLapDamp = 0.92f;
+const float kLapWipeoutDamp = 0.95f;
+const float kLapRadius = 1000.0f;
+const float kLapNudge = 20.0f;
+const float kLapNudgeUp = 10.0f;
+const float kLapLowExit = 1000.0f;  ///< exit 0 when the rider is at most this above the box's bottom
 /**
  * A start lane more than this (cm) above the ground putAt found starts in the air: SSX 3's own reach of the ground
  * below a rider, the 100 cm below its position that cGroundMotion::setupGroundVectors probes. A rider standing higher
@@ -128,22 +156,48 @@ const float kHoldDamp = 0.92f;  ///< LapBoost's own velocity damping (TRICKY.md 
  */
 const float kAirStart = 100.0f;
 
+/** LapBoost's per-rider state, Tricky's node +100[k] (lifting) and its exit table (0x31d338, read by TubeEndBoost). */
+struct LapRider {
+    unsigned char lifting;
+    unsigned char exit;
+};
+/**
+ * The state of AI tick `tick` (after its forces): kept per tick so a rollback's re-simulation reads the state of the
+ * tick before the one it replays, as if it were game memory. The AI tick is game memory (restored by the rollback);
+ * an entry of another tick (a race's first tick, a restart) reads as the start state (not lifting, exit 0: Tricky's
+ * table starts at 0 and is written only by LapBoost).
+ */
+struct LapTick {
+    int tick;
+    LapRider rider[6];
+};
+
+/** A lap text on a rider's HUD panel (presentation only): Tricky's text and the AI tick it was posted at. */
+struct LapText {
+    int tick;               ///< 0: none
+    char text[24];
+};
+
 struct RaceState {
     int count;
     ResetVolume vol[kMaxVolumes];
+    int nTris;
+    float tri[kMaxTris][9];
     int nForces, nTriggers, nTargets;
     Force force[kMaxForces];
     Trigger trigger[kMaxTriggers];
     Target target[kMaxTargets];
     int lapPasses;          ///< 0: no lap gate
+    float lapMarker;        ///< the lap marker's distance left on its line (cm; version 4), where the counter drops
     unsigned int rules;     ///< kRuleNoTakeoffDamping (version 3)
     int airStarts;          ///< the log only: lanes started in the air since the world was picked
     float lapLength;        ///< cm a lap adds to the distance left
     int resets;             ///< resets the volumes started since the world was picked (the log line)
     int snaps, opened;      ///< the log lines: ZBoost moves, door instances changed
-    int lapShown[6];        ///< presentation only: the lap count each rider was last logged / called out at
-    int noticeTick;         ///< presentation only: the AI tick the call-out was shown (0: none)
-    char notice[24];
+    int lapShown[6];        ///< presentation only: Tricky's lap counter each rider was last logged at
+    LapText lapText[6];     ///< presentation only: each rider's lap text (its HUD panel shows it)
+    LapTick lapRing[kLapRing];
+    int lapLifts, lapSkips; ///< the log line: LapBoost lifts started, finished riders it let through
     int autopilot;          ///< SSX3_TRACK_AUTOPILOT, read once
     int autopilotRead;
 } sRace;
@@ -156,6 +210,11 @@ unsigned int Be32(const unsigned char* p)
 unsigned int Le32(const unsigned char* p)
 {
     return (unsigned int)p[0] | (unsigned int)p[1] << 8 | (unsigned int)p[2] << 16 | (unsigned int)p[3] << 24;
+}
+
+float AbsF(float x)
+{
+    return x < 0.0f ? -x : x;
 }
 
 float LeF(const unsigned char* p)
@@ -221,12 +280,13 @@ void ReadBox(const unsigned char* p, ResetVolume& v)
 /**
  * Reads world @p world's behaviour member from the big at overlay path @p path (PcTracksDevGameStart, once the world
  * is picked). A world without one has no volumes; a malformed one stops the game (HostFatal), as the selector does.
- * Layout (little-endian; COMPILER.md 8, 11): version 1: "PCTB", u32 1, u32 volume count, the volumes (f32 centre[3],
+ * Layout (little-endian; COMPILER.md 8, 11-13): version 1: "PCTB", u32 1, u32 volume count, the volumes (f32 centre[3],
  * f32 axis[3][3], half extents in cm). Version 2: "PCTB", u32 2, u32 counts of the reset volumes, forces, toggle
  * triggers and toggle targets, u32 lap passes, f32 lap length; then the volumes (a box, u32 toggle group); the forces
  * (a box, f32 dir[3], target, rate, u32 flags, f32 zTarget, snap); the triggers (a box, u32 group); the targets (u32
  * handle, group, actions). Version 3: version 2's header and a u32 of rider rules (kRuleNoTakeoffDamping), then the
- * same records.
+ * same records. Version 4: version 3's header, f32 the lap marker's distance left, u32 the triangle count; a volume
+ * adds f32 its reach and u32 its triangle count, a force 12 f32 (Force::extra); the triangles (9 f32) come last.
  */
 extern "C" void PcTracksRaceLoad(const char* world, const char* path)
 {
@@ -238,18 +298,19 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         HostLog("tracks", "%s: no behaviour member (no reset volumes)", world);
         return;
     }
-    static unsigned char buf[kBehHeader + kMaxVolumes * 52 + kMaxForces * 80 + kMaxTriggers * 52 + kMaxTargets * 12];
+    static unsigned char buf[kBehHeader + kMaxVolumes * 60 + kMaxForces * 128 + kMaxTriggers * 52 + kMaxTargets * 12 +
+                             kMaxTris * 36];
     unsigned int ver = 0;
     if (len < 12 || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
         memcmp(buf, "PCTB", 4) != 0 || (ver = Le32(buf + 4)) < 1 || ver > kBehVersion ||
-        (ver == 2 && len < kBehHeader2) || (ver == kBehVersion && len < kBehHeader))
+        (ver == 2 && len < kBehHeader2) || (ver == 3 && len < kBehHeader3) || (ver == 4 && len < kBehHeader))
         HostFatal("tracks", "%s: %s is not a version-1 to -%d behaviour member: recompile the track "
                   "(tools/tracks/compile.py)",
                   world, want, kBehVersion);
-    unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0;
-    float lap = 0.0f;
+    unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0, ntri = 0;
+    float lap = 0.0f, marker = 0.0f;
     const unsigned char* p = buf + 12;
-    unsigned int vsize = 48;
+    unsigned int vsize = 48, fsize = 80;
     if (ver >= 2) {
         vsize = 52;
         nf = Le32(buf + 12);
@@ -261,19 +322,37 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     if (ver >= 3) {
         rules = Le32(buf + 32);
+        p = buf + kBehHeader3;
+    }
+    if (ver >= 4) {
+        marker = LeF(buf + 36);
+        ntri = Le32(buf + 40);
+        vsize = 60;
+        fsize = 128;
         p = buf + kBehHeader;
     }
     if (rules & ~(unsigned int)kRuleNoTakeoffDamping)
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
-        (passes && !(lap > 0.0f)) || len != (unsigned int)(p - buf) + vsize * n + 80 * nf + 52 * nt + 12 * ng)
-        HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes in %u bytes", world,
-                  want, n, nf, nt, ng, passes, len);
+        ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
+        len != (unsigned int)(p - buf) + vsize * n + fsize * nf + 52 * nt + 12 * ng + 36 * ntri)
+        HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
+                  "bytes", world, want, n, nf, nt, ng, passes, ntri, len);
+    unsigned int tri = 0;
     for (unsigned int i = 0; i < n; i++, p += vsize) {
-        ReadBox(p, sRace.vol[i]);
-        sRace.vol[i].group = vsize == 52 ? Le32(p + 48) : (unsigned int)kNoGroup;
+        ResetVolume& v = sRace.vol[i];
+        ReadBox(p, v);
+        v.group = vsize >= 52 ? Le32(p + 48) : (unsigned int)kNoGroup;
+        float reach = vsize >= 60 ? LeF(p + 52) : 0.0f;
+        unsigned int k = vsize >= 60 ? Le32(p + 56) : 0;
+        if ((k != 0) != (reach > 0.0f) || k > ntri - tri)
+            HostFatal("tracks", "%s: %s: volume %u: %u triangles, reach %g", world, want, i, k, (double)reach);
+        v.reach2 = reach * reach;
+        v.tri0 = (int)tri;
+        v.ntri = (int)k;
+        tri += k;
     }
-    for (unsigned int i = 0; i < nf; i++, p += 80) {
+    for (unsigned int i = 0; i < nf; i++, p += fsize) {
         Force& f = sRace.force[i];
         ReadBox(p, f.box);
         for (int k = 0; k < 3; k++)
@@ -283,6 +362,15 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         f.flags = Le32(p + 68);
         f.zTarget = LeF(p + 72);
         f.snap = LeF(p + 76);
+        for (int k = 0; k < 12; k++)
+            f.extra[k] = fsize > 80 ? LeF(p + 80 + 4 * k) : 0.0f;
+        if (fsize == 80 && (f.flags & kForceLap)) {     // version 3's stand-in flag: LapBoost from its box
+            const ResetVolume& b = f.box;
+            f.extra[0] = b.centre[2] - (AbsF(b.axis[0][2]) + AbsF(b.axis[1][2]) + AbsF(b.axis[2][2]));
+            f.extra[1] = f.box.centre[0];
+            f.extra[2] = f.box.centre[1];
+            f.extra[3] = 1.0f;
+        }
     }
     for (unsigned int i = 0; i < nt; i++, p += 52) {
         ReadBox(p, sRace.trigger[i].box);
@@ -293,28 +381,37 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         sRace.target[i].group = Le32(p + 4);
         sRace.target[i].actions = Le32(p + 8);
     }
+    for (unsigned int i = 0; i < ntri; i++, p += 36)
+        for (int k = 0; k < 9; k++)
+            sRace.tri[i][k] = LeF(p + 4 * k);
     sRace.count = (int)n;
     sRace.nForces = (int)nf;
     sRace.nTriggers = (int)nt;
     sRace.nTargets = (int)ng;
+    sRace.nTris = (int)ntri;
     sRace.lapPasses = (int)passes;
     sRace.lapLength = lap;
+    sRace.lapMarker = marker;
     sRace.rules = rules;
-    HostLog("tracks", "%s: %d reset volume(s), %d force(s), %d toggle trigger(s) for %d instance(s), lap gate %d "
-            "pass(es) of %.0f cm, rider rules %#x", world, sRace.count, sRace.nForces, sRace.nTriggers, sRace.nTargets,
-            sRace.lapPasses, sRace.lapLength, sRace.rules);
+    HostLog("tracks", "%s: %d reset volume(s) (%d triangle(s)), %d force(s), %d toggle trigger(s) for %d instance(s), "
+            "lap gate %d pass(es) of %.0f cm, marker %.0f cm, rider rules %#x", world, sRace.count, sRace.nTris,
+            sRace.nForces, sRace.nTriggers, sRace.nTargets, sRace.lapPasses, sRace.lapLength, sRace.lapMarker,
+            sRace.rules);
 }
 
 /** Leaving the track (PcTracksLeave): no volumes until the next world is picked. */
 extern "C" void PcTracksRaceClear(void)
 {
     if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
-        HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d door instance(s) opened, %d lane(s) started "
-                "in the air this visit", sRace.resets, sRace.snaps, sRace.opened, sRace.airStarts);
-    sRace.count = sRace.nForces = sRace.nTriggers = sRace.nTargets = sRace.lapPasses = 0;
-    sRace.lapLength = 0.0f;
+        HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d LapBoost lift(s), %d finished rider(s) let "
+                "through, %d door instance(s) opened, %d lane(s) started in the air this visit", sRace.resets,
+                sRace.snaps, sRace.lapLifts, sRace.lapSkips, sRace.opened, sRace.airStarts);
+    sRace.count = sRace.nForces = sRace.nTriggers = sRace.nTargets = sRace.lapPasses = sRace.nTris = 0;
+    sRace.lapLength = sRace.lapMarker = 0.0f;
     sRace.rules = 0;
-    sRace.resets = sRace.snaps = sRace.opened = sRace.airStarts = 0;
+    sRace.resets = sRace.snaps = sRace.opened = sRace.airStarts = sRace.lapLifts = sRace.lapSkips = 0;
+    memset(sRace.lapRing, 0, sizeof sRace.lapRing);
+    memset(sRace.lapText, 0, sizeof sRace.lapText);
 }
 
 namespace {
@@ -413,60 +510,235 @@ void Toggles(cGame* game, cAI* ai)
     }
 }
 
-/** The forces on rider @p r (not resetting): each box it is inside acts once a tick, in the box order. */
-void Forces(cRider* r)
+int LapsOn(void);
+
+/**
+ * Tricky's lap counter (rider +276) of rider @p r: the laps still to ride plus one, dropping by one at each pass of
+ * the lap marker. Read from the lowest distance left so far (track_path_dist adds the laps still to ride), a rider
+ * field in the rollback set, as of the last AI tick. @return 0 .. the passes; 0 after the last pass of the marker
+ */
+int TrickyCounter(const cRider* r)
+{
+    const int c = (int)__builtin_floorf((r->MinDistanceLeft - sRace.lapMarker) / sRace.lapLength) + 1;
+    return c < 0 ? 0 : c > sRace.lapPasses ? sRace.lapPasses : c;
+}
+
+/** The squared distance from @p p to triangle @p t (9 floats): the closest point by its Voronoi region (float32). */
+float TriDist2(const float* p, const float* t)
+{
+    const float ab[3] = {t[3] - t[0], t[4] - t[1], t[5] - t[2]};
+    const float ac[3] = {t[6] - t[0], t[7] - t[1], t[8] - t[2]};
+    const float ap[3] = {p[0] - t[0], p[1] - t[1], p[2] - t[2]};
+    const float bp[3] = {p[0] - t[3], p[1] - t[4], p[2] - t[5]};
+    const float cp[3] = {p[0] - t[6], p[1] - t[7], p[2] - t[8]};
+    const float d1 = ab[0] * ap[0] + ab[1] * ap[1] + ab[2] * ap[2], d2 = ac[0] * ap[0] + ac[1] * ap[1] + ac[2] * ap[2];
+    const float d3 = ab[0] * bp[0] + ab[1] * bp[1] + ab[2] * bp[2], d4 = ac[0] * bp[0] + ac[1] * bp[1] + ac[2] * bp[2];
+    const float d5 = ab[0] * cp[0] + ab[1] * cp[1] + ab[2] * cp[2], d6 = ac[0] * cp[0] + ac[1] * cp[1] + ac[2] * cp[2];
+    const float vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4;
+    float q[3];
+    if (d1 <= 0.0f && d2 <= 0.0f) {
+        q[0] = t[0], q[1] = t[1], q[2] = t[2];
+    } else if (d3 >= 0.0f && d4 <= d3) {
+        q[0] = t[3], q[1] = t[4], q[2] = t[5];
+    } else if (d6 >= 0.0f && d5 <= d6) {
+        q[0] = t[6], q[1] = t[7], q[2] = t[8];
+    } else if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
+        const float k = d1 / (d1 - d3);
+        q[0] = t[0] + k * ab[0], q[1] = t[1] + k * ab[1], q[2] = t[2] + k * ab[2];
+    } else if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
+        const float k = d2 / (d2 - d6);
+        q[0] = t[0] + k * ac[0], q[1] = t[1] + k * ac[1], q[2] = t[2] + k * ac[2];
+    } else if (va <= 0.0f && d4 - d3 >= 0.0f && d5 - d6 >= 0.0f) {
+        const float k = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+        q[0] = t[3] + k * (t[6] - t[3]), q[1] = t[4] + k * (t[7] - t[4]), q[2] = t[5] + k * (t[8] - t[5]);
+    } else {
+        const float den = va + vb + vc;
+        if (den == 0.0f) {                  // a degenerate triangle: its nearest corner
+            const float* c[3] = {ap, bp, cp};
+            float best = -1.0f;
+            for (int k = 0; k < 3; k++) {
+                const float e = c[k][0] * c[k][0] + c[k][1] * c[k][1] + c[k][2] * c[k][2];
+                best = best < 0.0f || e < best ? e : best;
+            }
+            return best;
+        }
+        const float v = vb / den, w = vc / den;
+        q[0] = t[0] + ab[0] * v + ac[0] * w, q[1] = t[1] + ab[1] * v + ac[1] * w, q[2] = t[2] + ab[2] * v + ac[2] * w;
+    }
+    const float e[3] = {p[0] - q[0], p[1] - q[1], p[2] - q[2]};
+    return e[0] * e[0] + e[1] * e[1] + e[2] * e[2];
+}
+
+/** Whether position @p p touches reset volume @p v: inside its box and, for a mesh volume, within its reach of one of
+ *  its triangles (Tricky tests the rider against the mesh: RECON_MEGAPLEX.md 1.1). */
+int Touches(const ResetVolume& v, const float* p)
+{
+    if (!Inside(v, p))
+        return 0;
+    if (!v.ntri)
+        return 1;
+    for (int k = 0; k < v.ntri; k++)
+        if (TriDist2(p, sRace.tri[v.tri0 + k]) <= v.reach2)
+            return 1;
+    return 0;
+}
+
+/** LapBoost's state for this tick (@p cur, from the previous tick's entry) and where to store it (@p tick). */
+LapTick* LapState(cAI* ai)
+{
+    const int tick = ai->AITick;
+    LapTick& prev = sRace.lapRing[(unsigned int)(tick - 1) % kLapRing];
+    LapTick& cur = sRace.lapRing[(unsigned int)tick % kLapRing];
+    if (prev.tick == tick - 1 && tick > 0)
+        memcpy(cur.rider, prev.rider, sizeof cur.rider);
+    else
+        memset(cur.rider, 0, sizeof cur.rider);
+    cur.tick = tick;
+    return &cur;
+}
+
+/** cRider::applyBoost with @p imp when it is not zero (it relaunches the air predictor of a rider in the air). */
+void Impulse(cRider* r, t4Vector* imp)
+{
+    if (imp->x != 0.0f || imp->y != 0.0f || imp->z != 0.0f)
+        r->applyBoost(imp);
+}
+
+/**
+ * Tricky's LapBoost (0x140b90; RECON_MEGAPLEX.md 1.2) on rider @p r inside force @p f's box, its state @p st:
+ *  1. the lap gate: Tricky skips a rider whose lap counter is 0 (TrickyCounter: after the last pass of the lap marker,
+ *     10 m before the tube's axis; the finish line lies 26 m past the axis): it rides through to the finish;
+ *  2. until it lifts: the exit for TubeEndBoost, 0 when at most 10 m above the box's bottom, else 1 / 2 by the side
+ *     of the box's centre along the object's x axis;
+ *  3. a rider in a wipeout (Tricky's motion state 5: SSX 3's MS_Wipeout) has its horizontal velocity x 0.95 first;
+ *  4. no lift starts farther than 10 m from the box's vertical axis; the first lifted tick nudges it 20 cm towards the
+ *     axis and 10 cm up;
+ *  5. lifting: the horizontal velocity x 0.92 a tick and the boost rule along dir.
+ * Tricky's motion state 6 (0x105bc0: control state 18, set with the "RaceStarted2" event) has no SSX 3 counterpart
+ * identified: not applied. @return 1 when the position changed (the nudge)
+ */
+int LapBoost(cRider* r, const Force& f, LapRider& st)
+{
+    if (LapsOn() && (sRace.lapMarker > 0.0f ? TrickyCounter(r) == 0 : r->mFinishTime >= 0.0f)) {
+        if (!PcRollbackResimulating() && st.lifting != 2) {
+            sRace.lapSkips++;
+            HostLog("tracks", "rider %d: Tricky's lap counter 0: LapBoost lets it through", r->mAIIndex);
+        }
+        st.lifting = 2;     // the log's mark only: a rider on its last pass is not lifted
+        return 0;
+    }
+    const float dx = f.extra[1] - r->mPosition.x, dy = f.extra[2] - r->mPosition.y;
+    if (!st.lifting)
+        st.exit = (unsigned char)(r->mPosition.z - f.extra[0] <= kLapLowExit ? 0
+                                  : (-dx * f.extra[3] - dy * f.extra[4] < 0.0f ? 1 : 2));
+    t4Vector imp = {0.0f, 0.0f, 0.0f, 0.0f};
+    float vx = r->mVelocity.x, vy = r->mVelocity.y;
+    if (r->getMotionState() == MS_Wipeout) {
+        vx *= kLapWipeoutDamp;
+        vy *= kLapWipeoutDamp;
+    }
+    const float d2 = dx * dx + dy * dy;
+    int moved = 0;
+    if (!st.lifting) {
+        if (d2 > kLapRadius * kLapRadius) {
+            imp.x = vx - r->mVelocity.x;
+            imp.y = vy - r->mVelocity.y;
+            Impulse(r, &imp);
+            return 0;
+        }
+        if (d2 > 0.0f) {
+            const float k = kLapNudge / __builtin_sqrtf(d2);
+            r->mPosition.x += dx * k;
+            r->mPosition.y += dy * k;
+        }
+        r->mPosition.z += kLapNudgeUp;
+        r->mMatrix.row[3].x = r->mPosition.x;
+        r->mMatrix.row[3].y = r->mPosition.y;
+        r->mMatrix.row[3].z = r->mPosition.z;
+        moved = 1;
+        if (!PcRollbackResimulating()) {
+            sRace.lapLifts++;
+            HostLog("tracks", "rider %d: LapBoost lifts it, %.0f cm from the axis, %.0f cm above the bottom: exit %d",
+                    r->mAIIndex, __builtin_sqrtf(d2), r->mPosition.z - kLapNudgeUp - f.extra[0], st.exit);
+        }
+    }
+    st.lifting = 1;
+    vx *= kLapDamp;
+    vy *= kLapDamp;
+    const float gap = f.target - (vx * f.dir[0] + vy * f.dir[1] + r->mVelocity.z * f.dir[2]);
+    imp.x = vx - r->mVelocity.x;
+    imp.y = vy - r->mVelocity.y;
+    if (gap > 0.0f) {
+        const float a = gap * f.rate * (1.0f / 60.0f);
+        imp.x += f.dir[0] * a;
+        imp.y += f.dir[1] * a;
+        imp.z += f.dir[2] * a;
+    }
+    Impulse(r, &imp);
+    return moved;
+}
+
+/**
+ * The forces on rider @p r (not resetting), its LapBoost state @p st: each box it is inside acts once a tick, in the
+ * box order; a rider outside every LapBoost box is not lifting (0x141144).
+ */
+void Forces(cRider* r, LapRider& st)
 {
     const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
+    int inLap = 0;
     for (int k = 0; k < sRace.nForces; k++) {
         const Force& f = sRace.force[k];
         if (!Inside(f.box, p))
             continue;
-        if (f.flags & kForceSnap) {
-            if (r->mPosition.z >= f.zTarget)
-                continue;
-            if (f.zTarget - r->mPosition.z < f.snap) {
-                t4Vector v = r->mVelocity;
-                t4Matrix to = r->mMatrix;
-                to.row[0] = r->mMatrix.row[1];      // the front: transport's heading
-                to.row[3].z = f.zTarget;
-                to.row[3].w = 1.0f;
-                r->transport(&to);
-                t4Vector back = {v.x - r->mVelocity.x, v.y - r->mVelocity.y, v.z - r->mVelocity.z, 0.0f};
-                r->applyBoost(&back);               // a lift, not a stop: the velocity carries on
-                if (!PcRollbackResimulating()) {
-                    sRace.snaps++;
-                    HostLog("tracks", "rider %d: force %d moves it from z %.0f to %.0f", r->mAIIndex, k, p[2],
-                            f.zTarget);
-                }
+        if (f.flags & kForceLap) {
+            inLap = 1;
+            if (LapBoost(r, f, st))
                 return;                             // its position changed: the other boxes act next tick
+            continue;
+        }
+        if ((f.flags & kForceSnap) && r->mPosition.z >= f.zTarget)
+            continue;
+        if ((f.flags & kForceSnap) && f.zTarget - r->mPosition.z < f.snap) {
+            // ZBoost (0x141cd8): z alone is set to the target; x, y, the velocity and the motion state stay, and no
+            // camera is told (the chase camera's own follow catches up). In the air, cRider::applyBoost with no
+            // impulse relaunches the air predictor from the new position, as for any velocity change.
+            r->mPosition.z = f.zTarget;
+            r->mMatrix.row[3].z = f.zTarget;
+            t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
+            r->applyBoost(&none);
+            if (!PcRollbackResimulating()) {
+                sRace.snaps++;
+                HostLog("tracks", "rider %d: force %d moves it from z %.0f to %.0f", r->mAIIndex, k, p[2], f.zTarget);
             }
+            return;                                 // its position changed: the other boxes act next tick
         }
         // the change goes through cRider::applyBoost (the game's own impulse: it relaunches the air predictor of a
         // rider in the air, whose motion a plain velocity write would not change)
         t4Vector v = r->mVelocity;
         t4Vector imp = {0.0f, 0.0f, 0.0f, 0.0f};
+        const float* dir = f.dir;
+        float target = f.target;
+        if (f.flags & kForceTubeEnd) {              // TubeEndBoost (0x1418a8): the exit LapBoost picked
+            const int e = st.exit < kExits ? st.exit : 0;
+            dir = f.extra + 3 * e;
+            target = f.extra[9 + e];
+        }
         if ((f.flags & kForceSnap) && (f.flags & kForceFlat)) {
             imp.x = -v.x;
             imp.y = -v.y;
             v.x = v.y = 0.0f;
-        } else if (f.flags & kForceHold) {
-            float hx = v.x * kHoldDamp + (f.box.centre[0] - p[0]) * f.rate * (1.0f / 60.0f);
-            float hy = v.y * kHoldDamp + (f.box.centre[1] - p[1]) * f.rate * (1.0f / 60.0f);
-            imp.x = hx - v.x;
-            imp.y = hy - v.y;
-            v.x = hx;
-            v.y = hy;
         }
-        float gap = f.target - (v.x * f.dir[0] + v.y * f.dir[1] + v.z * f.dir[2]);
+        float gap = target - (v.x * dir[0] + v.y * dir[1] + v.z * dir[2]);
         if (gap > 0.0f) {
             float a = gap * f.rate * (1.0f / 60.0f);
-            imp.x += f.dir[0] * a;
-            imp.y += f.dir[1] * a;
-            imp.z += f.dir[2] * a;
+            imp.x += dir[0] * a;
+            imp.y += dir[1] * a;
+            imp.z += dir[2] * a;
         }
-        if (imp.x != 0.0f || imp.y != 0.0f || imp.z != 0.0f)
-            r->applyBoost(&imp);
+        Impulse(r, &imp);
     }
+    if (!inLap)
+        st.lifting = 0;
 }
 
 /** Whether the lap gate runs: an imported track's race with a gate. */
@@ -475,37 +747,30 @@ int LapsOn(void)
     return sRace.lapPasses > 1 && PcTracksActive() && cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE;
 }
 
-/** Presentation only: logs rider @p r reaching @p left laps still to ride after this one, and calls it out for player
- *  1 ("3 LAPS TO GO" ... "FINAL LAP", Tricky's own call-outs) through the overlay's notice. */
-void LapCallout(cRider* r, int left)
+/**
+ * Presentation only: Tricky's lap counter of rider @p r is now @p count (it drops by one at each pass of the lap
+ * marker: 0x11a40c). The pass is logged, and when the counter was at least 2 the rider's HUD panel shows Tricky's text
+ * for 2.5 s (0x155ca0, 0x1a58e4: "FINAL LAP" at 2, else "%d LAPS TO GO" with the counter - 1), through the HUD's
+ * pop-out (PcTracksHudRender).
+ */
+void LapCallout(cRider* r, int count)
 {
-    int i = r->mAIIndex;
-    if (i < 0 || i >= 6 || left >= sRace.lapShown[i] || PcRollbackResimulating())
+    const int i = r->mAIIndex;
+    if (i < 0 || i >= 6 || count >= sRace.lapShown[i] || PcRollbackResimulating())
         return;
-    sRace.lapShown[i] = left;
-    HostLog("tracks", "rider %d: lap %d of %d (%.0f cm left)", i, sRace.lapPasses - 1 - left, sRace.lapPasses - 1,
+    const int was = sRace.lapShown[i];
+    sRace.lapShown[i] = count;
+    HostLog("tracks", "rider %d: lap marker, Tricky's counter %d -> %d (%.0f cm left)", i, was, count,
             r->mDistToFinish);
     cGame* game = SSXApp ? SSXApp->Game : 0;
-    if (!game || !game->AI || static_cast<cRider*>(game->AI->Players[0]) != r)
+    if (was != count + 1 || was < 2 || !game || !game->AI)
         return;
-    if (left)
-        snprintf(sRace.notice, sizeof sRace.notice, "%d LAPS TO GO", left + 1);
+    LapText& t = sRace.lapText[i];
+    if (was == 2)
+        snprintf(t.text, sizeof t.text, "FINAL LAP");
     else
-        snprintf(sRace.notice, sizeof sRace.notice, "FINAL LAP");
-    PlatPerfSetNotice(sRace.notice);
-    sRace.noticeTick = game->AI->AITick ? game->AI->AITick : 1;
-}
-
-/** Clears the lap call-out after kNoticeTicks, unless another notice replaced it. */
-void LapNoticeTick(cAI* ai)
-{
-    if (!sRace.noticeTick || PcRollbackResimulating() || ai->AITick - sRace.noticeTick < kNoticeTicks)
-        return;
-    char cur[sizeof sRace.notice];
-    PlatPerfNotice(cur, sizeof cur);
-    if (!strcmp(cur, sRace.notice))
-        PlatPerfSetNotice("");
-    sRace.noticeTick = 0;
+        snprintf(t.text, sizeof t.text, "%d LAPS TO GO", was - 1);
+    t.tick = game->AI->AITick ? game->AI->AITick : 1;
 }
 
 } // namespace
@@ -522,15 +787,19 @@ extern "C" void PcHook_track_path_init(cRider* r)
     float add = (float)(sRace.lapPasses - 1) * sRace.lapLength;
     r->mDistToFinish += add;
     r->MinDistanceLeft += add;
-    if (r->mAIIndex >= 0 && r->mAIIndex < 6)
-        sRace.lapShown[r->mAIIndex] = sRace.lapPasses - 1;
+    if (r->mAIIndex >= 0 && r->mAIIndex < 6) {
+        sRace.lapShown[r->mAIIndex] = sRace.lapPasses;      // Tricky's counter at the start (0x117008)
+        sRace.lapText[r->mAIIndex].tick = 0;
+    }
 }
 
 /**
  * Hook track_path_dist (cRider_checkTrackPathEvents, the distance left just measured on the rider's track path, before
  * it is stored): on a lap track the laps still to ride are added. Their count is the whole number of laps nearest to
  * (MinDistanceLeft - the measured distance) / the lap length, between 0 and passes - 1: the course wraps (the tube's
- * end to the top) where the measured distance jumps by one lap, and the count drops by one there.
+ * end to the top) where the measured distance jumps by one lap, and the count drops by one there. Tricky's own lap
+ * counter is that count, plus one before the lap's marker (the measured distance at least the marker's): it drops at
+ * the marker, which LapCallout shows.
  * @param r the rider
  * @param distLeft the distance left on its track path (cm), in and out
  */
@@ -542,13 +811,14 @@ extern "C" void PcHook_track_path_dist(cRider* r, float* distLeft)
     int left = x > 0.0f ? (int)x : 0;
     if (left > sRace.lapPasses - 1)
         left = sRace.lapPasses - 1;
+    const float measured = *distLeft;
     *distLeft += (float)left * sRace.lapLength;
-    LapCallout(r, left);
+    LapCallout(r, left + (sRace.lapMarker > 0.0f && measured >= sRace.lapMarker ? 1 : 0));
 }
 
 /**
  * Hook tick_input (cGame::update, each AI tick before cAI::update; pc/hooks.cpp runs it first): the autopilot, the
- * lap call-out's end, the toggles, then per rider (in the AI's order) the forces and the reset volumes.
+ * toggles, then per rider (in the AI's order) the forces and the reset volumes.
  */
 extern "C" void PcTracksTickInput(struct cGame* game)
 {
@@ -559,19 +829,21 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     cAI* ai = game->AI;
     if (!ai || !PcTracksActive())
         return;
-    LapNoticeTick(ai);
     Toggles(game, ai);
+    LapTick* lap = sRace.nForces ? LapState(ai) : 0;
+    if (lap && PcRollbackRingTicks() >= kLapRing)
+        HostFatal("tracks", "rollback depth %d ticks: LapBoost's state keeps %d", PcRollbackRingTicks(), kLapRing);
     for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
         cRider* r = ai->Riders[i];
         if (!r || r->getMotionState() == kRiderResetting)
             continue;
-        if (sRace.nForces)
-            Forces(r);
+        if (lap)
+            Forces(r, lap->rider[i]);
         if (r->mFinishTime >= 0.0f)
             continue;
         const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
         for (int k = 0; k < sRace.count; k++) {
-            if (!Inside(sRace.vol[k], p) ||
+            if (!Touches(sRace.vol[k], p) ||
                 (sRace.vol[k].group != (unsigned int)kNoGroup && GroupOpen(game, sRace.vol[k].group)))
                 continue;           // an opened door's reset (Megaplex's pinball doors reset on contact) is off
             if (r->checkForReset(0, eAR_Scripted) && !PcRollbackResimulating()) {
@@ -616,4 +888,73 @@ extern "C" void PcHook_track_start(cRider* rider, t4Vector* pos, t4Vector* dir)
         HostLog("tracks", "rider %d: lane start %.0f cm above the ground%s", rider->mAIIndex, above,
                 air ? ": starts in the air" : "");
     }
+}
+
+/**
+ * Called by host/gfx's cUIStateStack::render2D (the host's traversal, uigroups.cpp) after each state's onRender2D,
+ * while the draws are still noted as that state's (they anchor as the HUD's): after the HUD's ("hud", cOVStateHUD1P),
+ * each of its panels whose rider has a lap text (LapCallout) shows it with the pop-out of the HUD's mission text
+ * (onRender2D's event state 0x3A, "MISSION SUCCESS": HUD element 0x3A, scale 0.4 to 1, the alpha fading over the last
+ * 0.4 of its time), stretched over Tricky's 2.5 s. That state cannot take the text itself: its string is a fixed one
+ * (.rodata 0x46EC18), one state serves both split-screen panels, and the rider metrix's HUD FX 27 starts it. The draw
+ * state is set as onRender2D sets its own (its 640 x 480 view); the text goes through the HUD's renderText, a panel's
+ * index reflecting it as the HUD does player 2's. Presentation only: the lap texts' ages are AI ticks.
+ * @param state  the state just drawn
+ */
+extern "C" void PcTracksHudRender(struct cUIState* state)
+{
+    static int hud;
+    if (!hud)
+        hud = GetHashValue32("hud");
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!state || state->mHashName != hud || !PcTracksActive() || !game || !game->AI || !game->ViewMan ||
+        cRenderToggles_m_DisableHUD || !sTrkGrMan)
+        return;
+    cOVStateHUD1P* h = (cOVStateHUD1P*)state;
+    int any = 0;
+    for (int k = 0; k < 2; k++) {
+        const int a = h->mRiderInfo[k].rider;
+        any |= a >= 0 && a < 6 && sRace.lapText[a].tick != 0;
+    }
+    if (!any)
+        return;
+    tHUDDef* defs = game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0;
+    cGraphicsMan* gm = sTrkGrMan;
+    sDrawState*& top = gm->m_pCurrentDrawState;
+    top[1] = top[0];
+    top++;
+    gm->PushViewport();
+    gm->PushView();
+    *top = sTrkDefaultDrawState;
+    // onRender2D's draw state (its bit-field view of m_bitGroups[1]: 2 at bit 23, 0 at 20, 0x14 at 12, 5 at 2) and
+    // the element's layer (m_bitGroups[2] bits 5-9, as its setDrawLayer)
+    top->m_bitGroups[1] = (top->m_bitGroups[1] & ~(3u << 23 | 3u << 20 | 0xFFu << 12 | 0x1Fu << 2)) |
+                          2u << 23 | 0x14u << 12 | 5u << 2;
+    top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)defs[0x3A].layer << 5) & 0x3E0u);
+    gm->SetView1(sTrkIdentity);
+    gm->SetViewportWindow(0.0f, 0.0f, (float)gm->GetScreenWidth(), (float)gm->GetScreenHeight(), 1);
+    gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
+    for (int k = 0; k < 2; k++) {
+        const int a = h->mRiderInfo[k].rider;
+        if (a < 0 || a >= 6 || !sRace.lapText[a].tick)
+            continue;
+        LapText& t = sRace.lapText[a];
+        const int age = game->AI->AITick - t.tick;
+        if (age >= kLapTextTicks || age < 0) {
+            if (age >= kLapTextTicks)
+                t.tick = 0;
+            continue;
+        }
+        const float u = (float)age / (float)kLapTextTicks;
+        float scale[2] = {u * 0.6f + 0.4f, u * 0.6f + 0.4f};
+        tARGB colour;
+        defs[0x3A].getColour(colour);
+        if (u > 0.6f)
+            colour.A *= 1.0f - (u - 0.6f) * 1.6666666269302368f;
+        h->renderText(h->mpHUDFont, defs, 0x3A, t.text, k, scale, 0, &colour, 0, cOVStateHUD1P::kPivotFromDef,
+                      cOVStateHUD1P::kPivotFromDef);
+    }
+    top--;
+    gm->PopViewport();
+    gm->PopView();
 }

@@ -38,6 +38,8 @@
 #include "ui/uiscreen.h"
 #pragma clang diagnostic pop
 
+extern "C" void PcTracksHudRender(cUIState* state);    // pc/tracks/race.cpp: an imported track's lap texts
+
 enum {
     kMaxUiTags = 1024,          ///< distinct (state, thing) pairs in one frame; later ones share the last
     kMaxUiMotions = 64          ///< round Q1: flyouts in one frame; later ones share the last
@@ -184,6 +186,7 @@ void cUIStateStack::render2D()
                 SetNow(n, (unsigned int)n->mHashName, l, 0, 0, 0);
                 sGroupDepth = 0;
                 n->onRender2D();
+                PcTracksHudRender(n);                       // after the HUD, as its own draws (pc/tracks)
                 SetNow(0, 0, 0, 0, 0, 0);
             }
             n = (cUIState*)n->mpNext;
