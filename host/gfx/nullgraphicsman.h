@@ -424,4 +424,24 @@ protected:
 /** Constructs the null renderer in the game's arena (SSX3_GFX=null; cGraphicsMan_construct is in pcgraphicsman.cpp). */
 cGraphicsMan* NullGraphicsManConstruct();
 
+/** GfxSetDrawXform's kinds: what a draw transform is for, and what its key is. */
+enum eGfxXformKind {
+    kGfxXformBody = 0,  ///< the rider drawn inside a SetViewportZBias bracket; key: the position the bracket passes
+    kGfxXformView = 1   ///< the camera matrix SetView1 loads; key: the matrix's address
+};
+
+/**
+ * The draw transform: fills @p m (row vectors, rigid) and returns 1 when @p key of @p kind has one, else returns 0.
+ */
+typedef int (*tGfxDrawXformFn)(int kind, const void* key, t4Matrix* m);
+
+/**
+ * Round N1D (pc/net/smooth.cpp, notes/online/PLAYTEST.md): a presentation-only rigid transform of what is drawn, set
+ * by online smoothing. A body's transform is post-multiplied into the palette GenerateBlendedMatrices builds (the rider
+ * and its board, both skinned from it); a view's is pre-multiplied into the camera matrix (the whole picture moves
+ * with it). Never in a discarded (re-simulated) render. 0 (the default): nothing changes.
+ * @param fn the transform's source, or 0
+ */
+void GfxSetDrawXform(tGfxDrawXformFn fn);
+
 #endif /* HOST_GFX_NULLGRAPHICSMAN_H */

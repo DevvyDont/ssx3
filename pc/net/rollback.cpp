@@ -89,6 +89,7 @@
 #include "../../host/plat/hostlog.h"
 #include "race.h"
 #include "rollback.h"
+#include "smooth.h"
 #include "sndseam.h"
 #include "statehash.h"
 
@@ -1083,8 +1084,11 @@ void OnlineRollback(cGame* game, unsigned int f)
         return;
     }
     s.inOnline = 1;
+    PcSmoothRollback(game, 0);              // pc/net/smooth.cpp: the riders as drawn before the rollback ...
     if (!Rollback(game, g, f))
         s.request = tick;                   // the sound thread was busy: at the next frame
+    else
+        PcSmoothRollback(game, 1);          // ... and corrected: their visual offsets
     s.inOnline = 0;
 }
 

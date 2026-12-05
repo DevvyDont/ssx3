@@ -210,6 +210,17 @@ void cNullGraphicsMan::SetAIUpdatesPerRender(int aiUpdatesPerRender)
 int cNullGraphicsMan::sRenderCount;
 int cNullGraphicsMan::sDiscard;
 
+// round N1D: GfxSetDrawXform's source, and the body transform of the open SetViewportZBias bracket
+static tGfxDrawXformFn sDrawXform;
+static int sBodyXformOn;
+static t4Matrix sBodyXform;
+
+void GfxSetDrawXform(tGfxDrawXformFn fn)
+{
+    sDrawXform = fn;
+    sBodyXformOn = 0;
+}
+
 /**
  * IsRenderReady (PS2: a packet build buffer is free): always. Frame pacing is the execution manager's vblank wait.
  * Counts the renders begun (renderCount: online rollback).
@@ -646,6 +657,8 @@ static t4Vector ApplyRow(const t4Matrix& m, const t4Vector& p)
 void cNullGraphicsMan::SetViewportZBias(float worldBias, const t4Vector& wpos)
 {
     GFX_SLOT("SetViewportZBias", "%g, (%g, %g, %g)", worldBias, wpos.x, wpos.y, wpos.z);
+    // round N1D: a rider's body bracket (cRider::renderBody passes its position, then the zero vector)
+    sBodyXformOn = sDrawXform && !sDiscard && sDrawXform(kGfxXformBody, &wpos, &sBodyXform);
     updateMatrices();
     float depthOffset = 0.0f;
     if (worldBias != 0.0f) {
@@ -795,6 +808,10 @@ void cNullGraphicsMan::SetView1(const t4Matrix& m)
 {
     GFX_SLOT("SetView1", "(%g, %g, %g)", m.row[3].x, m.row[3].y, m.row[3].z);
     mViewStack[mViewDepth] = m;
+    t4Matrix x;
+    if (sDrawXform && !sDiscard && sDrawXform(kGfxXformView, &m, &x))   // round N1D: the camera follows the
+        for (int r = 0; r < 4; r++)                                     // smoothed rider: x * m
+            mViewStack[mViewDepth].row[r] = ApplyRow(m, x.row[r]);
     invalidateMatrices();
 }
 
@@ -1612,6 +1629,10 @@ void cNullGraphicsMan::GenerateBlendedMatrices(const t4Matrix* matList, int* par
     }
     if (numMatrices > 0) {
         cPS2GraphicsMan_GenerateBlendedMatrices(this, matList, partBoneOffsets, translationTable, numMatrices, out);
+        if (sBodyXformOn && out == mPalette)       // round N1D: the smoothed rider (the palette only, never the
+            for (int i = 0; i < numMatrices; i++)  // game's own blendedMatList)
+                for (int r = 0; r < 4; r++)
+                    out[i].row[r] = ApplyRow(sBodyXform, out[i].row[r]);
         GfxBlendDump(matList, translationTable, numMatrices, out);
     }
 }
