@@ -77,6 +77,8 @@ PC_HOOK_DECL(tick_end, (struct cGame* game));
  * frame boundary (pc/net/rollback.cpp, SSX3_ROLLBACK / SSX3_SYNCTEST): the frame's record, the snapshot, the sync
  * test's rollback and re-simulation. Off: returns at once. */
 PC_HOOK_DECL(update_begin, (struct cGame* game));
+/* cGame::update's end: online rollback closes the first-run frame's sound record (pc/net/sndseam.cpp). */
+PC_HOOK_DECL(update_end, (struct cGame* game));
 /* cWorldCache::update, after the world view's update: nonzero skips the hull-page work (updatePages, cStreamMan) in a
  * re-simulated tick (pc/net/rollback.cpp; notes/online/RESIDENCY.md H3). */
 struct cWorldCache;

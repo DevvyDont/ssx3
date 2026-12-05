@@ -206,11 +206,14 @@ void GfxSetZSampleHook(tGfxZSampleHook hook, void* ctx)
 
 /**
  * sampleZBuffer (PS2: the halo's depth samples read back from the GS): the PC renderer's depth test when it has one
- * (GfxSetZSampleHook), else fully visible and 1 like the PS2's.
+ * (GfxSetZSampleHook), else fully visible and 1 like the PS2's. A light halo's answer goes into its world record
+ * (cLensFxMan_SampleLens: m_fOcclude), presentation state in game memory: noted for online rollback (PlatPresNote).
  */
 int cNullLensFxMan::sampleZBuffer(cHalo* halo, float* visibility)
 {
     GFX_SLOT("cLensFxMan::sampleZBuffer", "%p", (void*)halo);
+    if (halo->mpHalo)
+        PlatPresNote(halo->mpHalo->m_fOcclude, (int)sizeof halo->mpHalo->m_fOcclude);
     if (sZSampleHook)
         return sZSampleHook(sZSampleHookCtx, halo, visibility);
     *visibility = 1.0f;

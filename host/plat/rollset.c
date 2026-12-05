@@ -17,6 +17,7 @@
 
 #include "arena.h"
 #include "hostlog.h"
+#include "seam.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -122,8 +123,8 @@ void* PlatPresAlloc(int size, const char* name, unsigned int type)
 {
     unsigned int need, at;
     int i;
-    if (!PlatPresPoolOn() || !IsPresentation(name, type))
-        return 0;
+    if (!PlatPresPoolOn() || !(IsPresentation(name, type) || PlatSeamDepth() > 0))
+        return 0;                           // (inside a seamed call: the sound subsystem's memory, pc/net/sndseam.cpp)
     need = ((unsigned int)(size > 0 ? size : 1) + POOL_UNIT - 1) & ~(POOL_UNIT - 1);
     if (gBlocks == POOL_MAX_BLOCKS)
         HostFatal("rollset", "presentation pool: more than %d blocks", POOL_MAX_BLOCKS);
@@ -256,3 +257,39 @@ int PlatWrittenPagesIn(const unsigned int (*ranges)[2], int n, unsigned int* pag
 }
 
 #endif /* _WIN32 */
+
+// ---- round N0A2: presentation ranges the render writes in game memory (PlatPresNote) -----------------------------
+
+enum { kNotes = 4096 };                     // a power of two (the hash's mask); a world holds a few hundred halos
+static unsigned int gNoteAddr[kNotes];      // the noted addresses in noting order
+static unsigned char gNoteBytes[kNotes];
+static int gNotes;
+static unsigned short gNoteHash[2 * kNotes];    // open addressing over 2 * kNotes slots: entry index + 1, 0 = free
+
+void PlatPresNote(void* addr, int bytes)
+{
+    unsigned int a = (unsigned int)(unsigned long)addr, h;
+    if (gPoolOn <= 0)
+        return;
+    for (h = (a >> 2) * 2654435761u & (2 * kNotes - 1); gNoteHash[h]; h = (h + 1) & (2 * kNotes - 1))
+        if (gNoteAddr[gNoteHash[h] - 1] == a)
+            return;
+    if (gNotes == kNotes || bytes <= 0 || bytes > 255)
+        HostFatal("rollset", "PlatPresNote: %d bytes at %#x (%d ranges noted, at most %d)", bytes, a, gNotes, kNotes);
+    gNoteAddr[gNotes] = a;
+    gNoteBytes[gNotes++] = (unsigned char)bytes;
+    gNoteHash[h] = (unsigned short)gNotes;
+}
+
+int PlatPresNotes(const unsigned int** addr, const unsigned char** bytes)
+{
+    *addr = gNoteAddr;
+    *bytes = gNoteBytes;
+    return gNotes;
+}
+
+void PlatPresNotesClear(void)
+{
+    gNotes = 0;
+    memset(gNoteHash, 0, sizeof gNoteHash);
+}

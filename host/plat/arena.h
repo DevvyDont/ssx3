@@ -109,6 +109,20 @@ int PlatPresFree(void* block);
 void PlatPresPoolStats(unsigned int* inUse, unsigned int* peak, int* blocks);
 
 /**
+ * Round N0A2: notes @p bytes at @p addr, presentation state the render writes inside the game's memory (the light
+ * halos' occlusion, tHaloRecord::m_fOcclude, in the world data), so online rollback keeps its live value across a
+ * restore (pc/net/rollback.cpp). Once noted, a range stays noted until PlatPresNotesClear. Nothing when the pool is
+ * off (rollback off).
+ */
+void PlatPresNote(void* addr, int bytes);
+
+/** The noted ranges: @p *addr and @p *bytes receive arrays of PlatPresNotes' result entries. @return their number. */
+int PlatPresNotes(const unsigned int** addr, const unsigned char** bytes);
+
+/** Forgets the noted ranges (a race's world goes: online rollback's deactivation). */
+void PlatPresNotesClear(void);
+
+/**
  * The pages written since the last PlatWrittenPagesReset in each of the @p n ranges [ranges[i][0], ranges[i][1])
  * (page rounded). Linux: soft-dirty bits of the base view and of the EE mirrors (+0x20000000, +0x30000000).
  * Windows: not available yet (ROLLBACK_HOST.md §5).

@@ -1109,6 +1109,12 @@ int DeleteThread(int id)
     return r;
 }
 
+/** The calling host thread's EE thread id (0 for a host-only thread), without the kernel lock (host/plat/seam.c). */
+int HostEeThreadSelf(void)
+{
+    return tSelf;
+}
+
 int GetThreadId(void)
 {
     KLock();

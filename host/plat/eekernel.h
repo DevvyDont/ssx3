@@ -65,6 +65,9 @@ unsigned long long HostVblankPeriodNs(void);
  */
 unsigned long long HostMainWaitNs(void);
 
+/** The calling host thread's EE thread id (1: the main thread; 0: a host-only thread), lock-free. */
+int HostEeThreadSelf(void);
+
 /**
  * Round P1: @p pump (plat/window's event pump, main's thread) runs before each vblank's handlers, so the timer thread's
  * pad sample sees the inputs that came since the last pump. When another EE thread delivers the vblank, main is woken

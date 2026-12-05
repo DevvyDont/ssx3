@@ -17,8 +17,8 @@
 //
 // Points are kept as a ring of journal entries (SSX3_ROLLBACK_SNAP=journal, Linux: the soft-dirty pages written in a
 // frame, their contents before it from a shadow copy; =compare: the same journal, the written pages found by comparing
-// with the shadow) or of full copies (=copy, the default on Windows). A restore to point g applies the entries from
-// the newest back to g, each page once (the oldest content wins), or copies point g back.
+// with the shadow) or of full copies (=copy, the default on both hosts since N0A2). A restore to point g applies the
+// entries from the newest back to g, each page once (the oldest content wins), or copies point g back.
 //
 // The re-simulation replays frames, not ticks (DESIGN §4.3.1): for each frame g..now-1 it sets the frame's recorded
 // cAppMan::TimerTick and frame counter (the AI reads it), runs cGame::update (hooks world_pages / stream_refresh skip
@@ -63,6 +63,7 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "rollback.h"
+#include "sndseam.h"
 #include "statehash.h"
 
 // (no <stdlib.h>: its int64_t is not the game headers' one; host/plat/cheats.cpp does the same)
@@ -71,6 +72,7 @@ extern "C" int atoi(const char* s);
 extern "C" void* malloc(unsigned int n);
 extern "C" void* realloc(void* p, unsigned int n);
 extern "C" void free(void* p);
+extern "C" void* calloc(unsigned int n, unsigned int size);
 extern "C" int atexit(void (*fn)(void));
 
 extern void* PadCache;                          // the pad cache (cPadCache, 0x2EFC): the timer interrupt fills it
@@ -78,9 +80,15 @@ extern int cGarbageMan_mCurCan;                 // cGarbageMan::mCurCan: the can
 extern "C" volatile int TIMER_ticks;            // ealib: the EE timer interrupt's counters
 extern "C" volatile int libticks;
 extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)
-// EA's snd library's static state in hostdata (the ELF's order): from its first variable to the next library's.
-extern "C" char sndss[], CODANew[];             // .bss: sndss .. SNDMIXI_fxDesc and its tail; CODANew is the codec's
-extern "C" char SNDSYS_getopts_ret[], bitmask[];  // .data: SNDSYS_getopts_ret .. SNDMIXI_fxOutputSlotTable
+// EA's sound libraries' static state in hostdata (the ELF's order): snd, then Pathfinder (PATHI_) and speech (SPCHI_),
+// up to the file layer's first variable (gFileSysOpts in .data, gFileDevice in .bss).
+extern "C" char sndss[], gFileDevice[];         // .bss: sndss .. the codec's CODANew / CODADelete, PATHI_players
+extern "C" char SNDSYS_getopts_ret[], gFileSysOpts[];   // .data: SNDSYS_getopts_ret .. SPCHI_randomHistory, opcount
+// EA's system tasks (the timer's subscribers: the sound service runs from them) and the synchronous task tick.
+extern "C" char systemtasksubs[0x100];
+extern "C" int SYNCTASK_runTick;
+// The sound units' own flags in hostdata (src/sound/ssxSFX.cpp: the long-air whoosh's state).
+extern "C" int cSSXAudio_longAirFlag, cSSXAudio_prevLongAirFlag;
 // The file layer's state (ealib: the async file requests, the STREAM and HLA request counters, the CDVD driver with its
 // callback thread's stack): the loader and CDVD threads drive it.
 extern "C" char pFileDeviceMem[], hashcollision[];
@@ -92,7 +100,7 @@ enum {
     kMaxDepth = 60,                 // SSX3_SYNCTEST's limit (ticks)
     kRing = 2 * kMaxDepth + 8,      // frame records and points: catch-up and paused frames make more frames than ticks
     kMaxRanges = 12,
-    kMaxKeep = 16,
+    kMaxKeep = 32,
     kPadBytes = 0x2A4,              // sizeof(cInputPad)
     kGroupBx = kStateHashGroupsPerRider * kStateHashRiders + 1,     // "rand.bx" (presentation: not compared)
     kMaxReports = 20,
@@ -165,6 +173,9 @@ struct sRollback {
     sRange keepA[kMaxKeep], keepB[kMaxKeep];
     int nkeepA, nkeepB;
     char* keepBuf;
+    unsigned char* noteBuf;         // the noted presentation ranges' live values during a rollback (KeepNotes)
+    unsigned int noteCap;
+    int notes;
     unsigned int keepBytes;
     sFrameRec rec[kRing];
     char* shadow;                   // journal modes: the set's pages at the newest point
@@ -174,6 +185,10 @@ struct sRollback {
     unsigned char* seen;
     sCost cost, total;
     unsigned int failures, bxDraws, reports, deferred;
+    const char* diffDir;            // SSX3_SYNCTEST_DIFF=DIR: the state a re-simulation does not reproduce
+    char* diffRef;                  // the set at the newest point, before the restore
+    unsigned short* diffCount;      // per word of the set: the rollbacks after which it differed
+    unsigned int diffRollbacks;
 };
 
 sRollback s = {-1};
@@ -219,10 +234,14 @@ template <class T> void AddObject(sRange* list, int* n, const T* p, unsigned int
 
 void Summary(const char* when);
 
+void DiffWrite();
+
 void AtExit()
 {
     if (s.on > 0)
         Summary("at exit");
+    if (s.on > 0 && s.diffDir)
+        DiffWrite();
 }
 
 void Init()
@@ -236,11 +255,9 @@ void Init()
         return;
     if (!PlatPresPoolOn())
         HostFatal("rollback", "the presentation pool is off (SSX3_PRES_POOL=0): hull pages would be in the game heap");
-#ifdef _WIN32
+    // full copies on both hosts (round N0A2, ROLLBACK.md §8: on Linux the journal's clear_refs walk made its frame-time
+    // p99 worse than the copy's); SSX3_ROLLBACK_SNAP=journal / compare for comparisons
     s.snap = kSnapCopy;
-#else
-    s.snap = kSnapJournal;
-#endif
     if ((e = getenv("SSX3_ROLLBACK_SNAP")) && *e)
         s.snap = !strcmp(e, "copy") ? kSnapCopy : !strcmp(e, "compare") ? kSnapCompare : kSnapJournal;
     s.from = (e = getenv("SSX3_SYNCTEST_FROM")) ? atoi(e) : AIS_Countdown;
@@ -248,6 +265,8 @@ void Init()
     s.fatal = (e = getenv("SSX3_SYNCTEST_FATAL")) ? atoi(e) : 0;
     s.testPause = (e = getenv("SSX3_SYNCTEST_PAUSE")) ? atoi(e) : 0;
     s.bxScramble = (e = getenv("SSX3_SYNCTEST_BX")) && !strcmp(e, "scramble");
+    s.diffDir = (e = getenv("SSX3_SYNCTEST_DIFF")) && *e ? e : 0;
+
     s.on = 1;
     atexit(AtExit);
     HostLog("rollback", "on: sync test %d ticks, snapshots %s, from AI state %d", s.depth, SnapName(s.snap), s.from);
@@ -284,6 +303,18 @@ void BuildRanges(cGame* game)
     AddObject(s.keepA, &s.nkeepA, &libticks, 4, "libticks");
     AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)pFileDeviceMem,
              (unsigned int)(unsigned long)hashcollision, "file layer");
+    // the sound subsystem (pc/net/sndseam.cpp): its heap objects are in the pool; its globals stay live, put back
+    // before the re-simulation, which may run a mispredicted sound call against them
+    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)sndss, (unsigned int)(unsigned long)gFileDevice,
+             "snd .bss");
+    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)SNDSYS_getopts_ret,
+             (unsigned int)(unsigned long)gFileSysOpts, "snd .data");
+    AddObject(s.keepA, &s.nkeepA, systemtasksubs, sizeof systemtasksubs, "system tasks");
+    AddObject(s.keepA, &s.nkeepA, &SYNCTASK_runTick, 4, "sync task tick");
+    AddObject(s.keepA, &s.nkeepA, &cSSXAudio_longAirFlag, 4, "sound flags");
+    AddObject(s.keepA, &s.nkeepA, &cSSXAudio_prevLongAirFlag, 4, "sound flags");
+    if (sndgs.mm && (unsigned int)(unsigned long)sndgs.mm < s.set[0].hi)
+        AddObject(s.keepA, &s.nkeepA, (const char*)sndgs.mm, (unsigned int)sndgs.mm->heapsize, "snd heap");
     // kept live across the whole rollback: presentation and sound
     cWorldCache* wc = game->World ? game->World->m_pWorldCache : 0;
     if (wc && wc->m_pSharedCacheTable) {
@@ -298,12 +329,12 @@ void BuildRanges(cGame* game)
         }
     }
     AddObject(s.keepB, &s.nkeepB, BXrandom, sizeof(unsigned int) * 6, "BXrandom");
-    AddRange(s.keepB, &s.nkeepB, kMaxKeep, (unsigned int)(unsigned long)sndss, (unsigned int)(unsigned long)CODANew,
-             "snd .bss");
-    AddRange(s.keepB, &s.nkeepB, kMaxKeep, (unsigned int)(unsigned long)SNDSYS_getopts_ret,
-             (unsigned int)(unsigned long)bitmask, "snd .data");
-    if (sndgs.mm)
-        AddObject(s.keepB, &s.nkeepB, (const char*)sndgs.mm, (unsigned int)sndgs.mm->heapsize, "snd heap");
+    // the riders' surface-sound state, which the sound callbacks of cSSXAudio::Update write in the render
+    // (HandleGlide / HandleAIGlide / HandleCarve: the glide loop restarts when the surface differs from LastSnowType)
+    for (i = 0; i < game->AI->NumberOfRidersAllocated && i < 6; i++)
+        if (const cRider* r = game->AI->Riders[i])
+            AddRange(s.keepB, &s.nkeepB, kMaxKeep, (unsigned int)(unsigned long)&r->LastMotionType[0],
+                     (unsigned int)(unsigned long)(&r->LastSnowType[1] + 1), "rider sound state");
     s.keepBytes = 0;
     for (i = 0; i < s.nkeepA; i++)
         s.keepBytes += s.keepA[i].hi - s.keepA[i].lo;
@@ -331,6 +362,32 @@ unsigned int Keep(const sRange* list, int n, unsigned int off, int save)
     return off;
 }
 
+/**
+ * Saves (@p save) or puts back the presentation ranges the render noted in game memory (host/plat/rollset.c
+ * PlatPresNote: the light halos' occlusion), into / from noteBuf: kept live like keepB.
+ */
+void KeepNotes(int save)
+{
+    const unsigned int* addr;
+    const unsigned char* bytes;
+    int n = PlatPresNotes(&addr, &bytes);
+    if (save && s.noteCap < (unsigned int)n * 255u) {
+        s.noteCap = (unsigned int)n * 255u + 4096u;
+        s.noteBuf = (unsigned char*)realloc(s.noteBuf, s.noteCap);
+        if (!s.noteBuf)
+            HostFatal("rollback", "out of host memory (%u bytes of noted ranges)", s.noteCap);
+    }
+    s.notes = save ? n : s.notes;
+    unsigned int off = 0;
+    for (int i = 0; i < s.notes; i++) {
+        if (save)
+            memcpy(s.noteBuf + off, (const void*)(unsigned long)addr[i], bytes[i]);
+        else
+            memcpy((void*)(unsigned long)addr[i], s.noteBuf + off, bytes[i]);
+        off += bytes[i];
+    }
+}
+
 /** The shadow / bitmap index of page @p page of set range @p r. */
 unsigned int PageIndex(int r, unsigned int page)
 {
@@ -352,6 +409,51 @@ void CopySet(char* dst)
         memcpy(dst, (const void*)(unsigned long)s.set[i].lo, s.set[i].hi - s.set[i].lo);
         dst += s.set[i].hi - s.set[i].lo;
     }
+}
+
+/** SSX3_SYNCTEST_DIFF: counts the set's words that differ from @p ref (a CopySet image) after a re-simulation. */
+void DiffCount(const char* ref)
+{
+    unsigned int w = 0;
+    s.diffRollbacks++;
+    for (int i = 0; i < s.nset; i++) {
+        const unsigned int* live = (const unsigned int*)(unsigned long)s.set[i].lo;
+        unsigned int n = (s.set[i].hi - s.set[i].lo) / 4;
+        for (unsigned int k = 0; k < n; k++, w++, ref += 4)
+            if (live[k] != *(const unsigned int*)ref && s.diffCount[w] < 0xFFFF)
+                s.diffCount[w]++;
+        ref += (s.set[i].hi - s.set[i].lo) & 3;
+    }
+}
+
+/** SSX3_SYNCTEST_DIFF: DIR/diff.txt (runs of differing words: lo hi max-count range) and an arena dump. */
+void DiffWrite()
+{
+    char path[512];
+    snprintf(path, sizeof path, "%s/diff.txt", s.diffDir);
+    FILE* f = fopen(path, "w");
+    if (!f || !s.diffCount)
+        return;
+    fprintf(f, "# rollbacks %u\n", s.diffRollbacks);
+    unsigned int w = 0;
+    for (int i = 0; i < s.nset; i++) {
+        unsigned int n = (s.set[i].hi - s.set[i].lo) / 4, k = 0;
+        while (k < n) {
+            if (!s.diffCount[w + k]) {
+                k++;
+                continue;
+            }
+            unsigned int a = k, mx = 0;
+            while (k < n && s.diffCount[w + k]) {
+                mx = s.diffCount[w + k] > mx ? s.diffCount[w + k] : mx;
+                k++;
+            }
+            fprintf(f, "%#x %#x %u %s\n", s.set[i].lo + a * 4, s.set[i].lo + k * 4, mx, s.set[i].what);
+        }
+        w += n;
+    }
+    fclose(f);
+    PlatArenaDump(s.diffDir);
 }
 
 /** Copies a packed CopySet image back over the set. */
@@ -478,6 +580,7 @@ void Deactivate()
 {
     s.active = 0;
     s.ai = 0;
+    PlatPresNotesClear();                   // the race's world goes
 }
 
 /** Starts the ring at point @p f of the race @p game runs: the set, the shadow (or the first copy). */
@@ -511,6 +614,14 @@ void Activate(cGame* game, unsigned int f)
     }
     if (s.snap == kSnapCopy)
         CopySet(s.copies[f % s.ring]);
+    if (s.diffDir) {
+        free(s.diffRef);
+        free(s.diffCount);
+        s.diffRef = (char*)malloc(s.setBytes);
+        s.diffCount = (unsigned short*)calloc(s.setBytes / 4 + s.nset, sizeof *s.diffCount);
+        if (!s.diffRef || !s.diffCount)
+            HostFatal("rollback", "out of host memory (SSX3_SYNCTEST_DIFF)");
+    }
     s.active = 1;
     s.ai = game->AI;
     s.base = f;
@@ -575,6 +686,9 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     cAppMan* app = cAppMan_TheAppMan;
     unsigned int off = Keep(s.keepA, s.nkeepA, 0, 1);
     Keep(s.keepB, s.nkeepB, off, 1);
+    KeepNotes(1);
+    if (s.diffDir)
+        CopySet(s.diffRef);
     int liveTimer = app->TimerTick, liveFrames = GrMan->getCurrentFrameCount();
     float liveFrac = app->FracTick;
     RestorePoint(g, f);
@@ -591,7 +705,10 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         memcpy(BXrandom, r.bx, sizeof r.bx);             // its presentation draws as in its first run
         if (s.bxScramble)                                   // the test that the simulation never reads BXrand
             for (int i = 0; i < 6; i++)
-                BXrandom[i] ^= 0x9E3779B9u * (j + 1 + i);        game->update();
+                BXrandom[i] ^= 0x9E3779B9u * (j + 1 + i);
+        PcSndSeamResimBegin(j);
+        game->update();
+        PcSndSeamResimEnd();
         liveTimer += app->TimerTick - r.timerTick;          // vblanks delivered during the update
         if (s.resimSims != r.sims)
             Fail(g, "the frame simulated %d ticks; its first run %d", s.resimSims, r.sims);
@@ -611,7 +728,10 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     app->FracTick = liveFrac;
     Gfx()->setFrameCount(liveFrames);
     Keep(s.keepB, s.nkeepB, off, 0);
+    KeepNotes(0);
     PlatAudioHold(0);
+    if (s.diffDir)
+        DiffCount(s.diffRef);
     if (game->AI->AITick != Rec(f).aiTick) {
         s.resimFrame = f;
         Fail(g, "the re-simulation ended on AI tick %d, not %d", game->AI->AITick, Rec(f).aiTick);
@@ -692,6 +812,9 @@ void Summary(const char* when)
     HostLog("rollback", "sync test %s: %u failures over %u rollbacks; %u deferred (the sound thread busy); %u "
             "paused first-run frames; sound driver ticks held %u", s.failures ? "FAILED" : "passed", s.failures,
             c.rollbacks, s.deferred, s.pausedFrames, PlatAudioHeldTicks());
+    char seam[300];
+    PcSndSeamStats(seam, sizeof seam);
+    HostLog("rollback", "%s", seam);
 }
 
 } // namespace
@@ -732,6 +855,7 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     s.cur = f;
     if (s.depth > 0)
         SyncTest(game, f);
+    PcSndSeamFrameBegin(f);                 // the first run of frame f: its sound calls are recorded
     unsigned long long dt = Now() - t0;
     s.cost.frames++;
     s.cost.totalNs += dt;
@@ -741,6 +865,18 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         AddCost(s.total, s.cost);
         memset(&s.cost, 0, sizeof s.cost);
     }
+}
+
+/**
+ * The hook update_end (cGame::update's end): a first-run frame's sound calls are all recorded (pc/net/sndseam.cpp;
+ * the render's calls that follow are not the frame's).
+ * @param game the game module
+ */
+extern "C" void PcHook_update_end(struct cGame* game)
+{
+    (void)game;
+    if (!s.inResim)
+        PcSndSeamUpdateEnd();
 }
 
 extern "C" int PcHook_world_pages(struct cWorldCache* cache)

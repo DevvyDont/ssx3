@@ -1,0 +1,24 @@
+// pc/net/sndseam.h: the sound seam of online rollback (pc/net/sndseam.cpp; notes/online/ROLLBACK.md §6). Host build
+// only.
+#ifndef PC_NET_SNDSEAM_H
+#define PC_NET_SNDSEAM_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+/** True when the seam is installed (rollback on, SSX3_SNDSEAM not 0). */
+int PcSndSeamOn(void);
+/** A first-run frame @p frame starts (cGame::update's entry): its sound calls are recorded from here. */
+void PcSndSeamFrameBegin(unsigned int frame);
+/** cGame::update ended (a first-run frame): its record is closed. */
+void PcSndSeamUpdateEnd(void);
+/** The re-simulation of frame @p frame starts: its sound calls are matched against the frame's record. */
+void PcSndSeamResimBegin(unsigned int frame);
+/** The re-simulation of the frame ended: calls its first run made and this one did not are undone (their sounds
+ * stopped), and the frame's record becomes this run's. */
+void PcSndSeamResimEnd(void);
+/** One summary line of the seam's counts into @p buf (@p n bytes). */
+void PcSndSeamStats(char* buf, int n);
+#ifdef __cplusplus
+}
+#endif
+#endif // PC_NET_SNDSEAM_H

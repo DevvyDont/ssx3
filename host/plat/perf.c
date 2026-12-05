@@ -3,6 +3,7 @@
 #include "perf.h"
 
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -52,6 +53,8 @@ static int gInit;
 static int gOverlay;                // perf_overlay / `perf on|off`
 static unsigned int gItems;
 static int gLogEvery;               // SSX3_PERF_LOG=N: a log line every N seconds (0: none)
+static FILE* gTimes;                // SSX3_PERF_TIMES=file: each picture's game frame and interval (round N0A2)
+static unsigned long long gLastPictureNs;
 static sLine gLines[kLines];
 static unsigned long long gPendingEventNs, gAppliedEventNs;
 static double gEventWaitMs = -1.0;  // the measured wait of an SDL event for its pad sample (EMA; < 0: none seen)
@@ -127,6 +130,11 @@ static void Init(void)
     gItems = ParseItems(e);
     e = getenv("SSX3_PERF_LOG");
     gLogEvery = e ? atoi(e) : 0;
+    // SSX3_PERF_TIMES=file (round N0A2, a measurement option): a line "frame interval-us" a picture, for frame-time
+    // percentiles (online rollback's cost against DESIGN.md §4.2)
+    e = getenv("SSX3_PERF_TIMES");
+    if (e && *e && !(gTimes = fopen(e, "w")))
+        HostLog("perf", "SSX3_PERF_TIMES: cannot write %s", e);
     gView.gpuMs = gView.latencyMs = gView.pingMs = -1.0f;
 }
 
@@ -276,6 +284,9 @@ void PlatPerfPresented(int frame, unsigned long long swapNs)
         return;
     }
     gWin.pictures++;
+    if (gTimes && gLastPictureNs)
+        fprintf(gTimes, "%d %llu\n", frame, (now - gLastPictureNs) / 1000ull);
+    gLastPictureNs = now;
     if (gInPresenter)
         gWin.swapPresenterNs += swapNs;
     else

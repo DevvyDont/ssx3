@@ -1704,6 +1704,7 @@ void cGame::update()
     }
     updateTimedMessages();
     cBXLoadIndicator_Update((char*)LoadIndicator);
+    PC_HOOK(update_end, this); // PC: online rollback's frame end: the frame's sound calls (pc/net/sndseam.cpp)
 }
 #endif
 
