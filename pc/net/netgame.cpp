@@ -35,7 +35,18 @@
 // (the human slot a client asks for: the launcher's; else the server's next free one), and the test
 // faults: SSX3_NET_EXIT_AT=T (a client exits at race tick T without a goodbye: a crash), SSX3_NET_HITCH=T:MS[,T:MS]
 // (the client freezes MS ms at tick T), SSX3_NET_DESYNC=T[,T2] (the client moves its rider from tick T on until the
-// desync is seen).
+// desync is seen), SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the
+// refusal's test).
+//
+// Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
+// the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
+// loudly that it runs plain (LAN / test mode). SSX3_NET_RACE_ID=N (the race id tokens must name; default the
+// descriptor's seed) and SSX3_NET_PUBLIC=ip:port (the address tokens must name; default the bind address, or only the
+// port when bound to 0.0.0.0). A client with SSX3_NET_TOKEN=file connects with that token (to SSX3_CONNECT, else the
+// token's first server). Tools: SSX3_NET_GENKEY=file writes a new key, SSX3_NET_ISSUE="key=FILE,race=N,server=IP:PORT,
+// slot=N|spectate,player=N,expire=S,out=FILE" a token (the backend's stand-in); either exits at once. Both sides hash
+// the simulation's disc data on a thread before connecting or listening (pc/net/datahash.cpp): the connect carries it
+// with the build id, and a mismatch is refused with both values on the client's screen and log.
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +67,7 @@ extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);
 extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
+extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
 
 namespace {
 
@@ -69,7 +81,8 @@ enum {
     kHoldSliceUs = 10000,       ///< a frame waits this long inside the hook before it is skipped (drawn, no tick)
     kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
-    kFastDrawEvery = 16         ///< while fast-forwarding, one picture in this many is drawn
+    kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
+    kFailShowMs = 8000          ///< a refused client shows why this long, then exits
 };
 
 #ifndef SSX3_BUILD_REV
@@ -106,12 +119,67 @@ struct Net {
     pthread_mutex_t mu;         ///< recursive: the game's thread and the receive pump
     pthread_t pumpThread;
     volatile int quit;
+    volatile int hashState;     ///< round N3A: the data hash: 0 not begun, 1 on its thread, 2 done
+    uint32_t dataHash;
+    unsigned long long hashBytes;
+    double hashMs;
+    pthread_t hashThread;
+    uint64_t failNs;            ///< client: when the session failed (the refusal shows, then the process exits)
+    char failText[160];
 } g;
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
 uint32_t BuildId()
 {
+    const char* e = getenv("SSX3_NET_TEST_BUILD");
+    if (g.mode == kClient && e && *e) {
+        return (uint32_t)strtoul(e, NULL, 16);  // the refusal's test
+    }
     return PcNetFnv32(SSX3_BUILD_REV, (int)strlen(SSX3_BUILD_REV), 0);
+}
+
+/** The data hash's thread: the simulation's disc files, once per run (pc/net/datahash.cpp). */
+void* HashThread(void* arg)
+{
+    uint64_t t0 = PlatNetNowNs();
+    const char* e = getenv("SSX3_NET_TEST_DATA");
+    (void)arg;
+    g.dataHash = PcNetDataHash(&g.hashBytes);
+    g.hashMs = (PlatNetNowNs() - t0) / 1e6;
+    fprintf(stderr, "[net] data hash %08x: %.1f MB of simulation data in %.0f ms\n", g.dataHash,
+            g.hashBytes / 1048576.0, g.hashMs);
+    if (g.mode == kClient && e && *e) {
+        g.dataHash = (uint32_t)strtoul(e, NULL, 16);    // the refusal's test
+    }
+    g.hashState = 2;
+    return NULL;
+}
+
+/** Reads SSX3_NET_KEY_FILE into @p sc (the secure server's keys). @return 1 secure, 0 plain, -1 an error */
+int ServerKeys(PcSecServer* sc, const PcNetServerCfg* cfg, uint64_t raceId)
+{
+    const char* kf = getenv("SSX3_NET_KEY_FILE");
+    const char* pub = getenv("SSX3_NET_PUBLIC");
+    char a[24];
+    if (!kf || !*kf) {
+        return 0;
+    }
+    memset(sc, 0, sizeof *sc);
+    if (!PcSecAvailable() || PcSecKeyLoad(kf, sc->key) < 0) {
+        fprintf(stderr, "[net] server: SSX3_NET_KEY_FILE: %s\n", PcSecAvailable() ? "no key there (64 hex digits)"
+                : "this build has no crypto (tools/port/fetch_deps.sh: Monocypher)");
+        return -1;
+    }
+    sc->raceId = raceId;
+    sc->pub = cfg->bind;
+    if (pub && *pub && PlatNetParse(pub, "127.0.0.1", &sc->pub) < 0) {
+        fprintf(stderr, "[net] server: SSX3_NET_PUBLIC: bad address '%s'\n", pub);
+        return -1;
+    }
+    sc->portOnly = sc->pub.ip == 0;
+    fprintf(stderr, "[net] server: race id %llu; tokens must name %s%s\n", (unsigned long long)raceId,
+            PlatNetAddrStr(&sc->pub, a), sc->portOnly ? " (any address: the port only; SSX3_NET_PUBLIC names it)" : "");
+    return 1;
 }
 
 /** The first descriptor of SSX3_RACE's list, as text, into g.desc. @return 1 when read */
@@ -292,22 +360,54 @@ int Open()
         for (i = 0; i < d.humans && i < kNetMaxSlots; i++) {
             cfg.slotRider[i] = (uint8_t)i;
         }
+        const char* rid = getenv("SSX3_NET_RACE_ID");
+        uint64_t raceId = rid && *rid ? strtoull(rid, NULL, 0) : d.seed;
+        PcSecServer sc;
+        int secure;
         cfg.buildId = BuildId();
-        cfg.dataHash = 0;           // the simulation data hash is N3's (DESIGN 5); the build id covers the code
-        cfg.raceId = d.seed;
+        cfg.dataHash = g.dataHash;  // round N3A: the simulation's disc data (pc/net/datahash.cpp)
+        cfg.raceId = (uint32_t)raceId;
         cfg.desc = g.desc;
-        g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
-        if (!g.srv || PcNetServerOpen(g.srv, &cfg) < 0) {
+        if ((secure = ServerKeys(&sc, &cfg, raceId)) < 0) {
             return g.mode = kOff, 0;
         }
+        cfg.sec = secure ? &sc : NULL;
+        g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
+        if (!g.srv || PcNetServerOpen(g.srv, &cfg) < 0) {
+            PcSecWipe(&sc, sizeof sc);
+            return g.mode = kOff, 0;
+        }
+        PcSecWipe(&sc, sizeof sc);
         g.srv->bot = Bot;
     } else {
         const char* cap = getenv("SSX3_NET_CAP");
+        const char* tf = getenv("SSX3_NET_TOKEN");
+        uint8_t tok[kSecTokenBytes];
+        static char addr[32];       // (g.addr points here)
         ReadPadScript();            // here, not in the constructor: the host's memory is set up by now
+        if (tf && *tf) {
+            PcSecToken t;
+            if (!PcSecAvailable() || PcSecTokenLoad(tf, tok) < 0 || PcSecTokenParse(tok, &t) < 0) {
+                fprintf(stderr, "[net] client: SSX3_NET_TOKEN: %s\n", PcSecAvailable() ? "not a connect token"
+                        : "this build has no crypto (tools/port/fetch_deps.sh: Monocypher)");
+                return g.mode = kOff, 0;
+            }
+            if (!g.addr || !*g.addr) {
+                g.addr = PlatNetAddrStr(&t.addr[0], addr);  // the token's first server
+            }
+            if (t.expiry <= PcSecUnixNow()) {
+                fprintf(stderr, "[net] client: the connect token expired %lld s ago: ask for a new one\n",
+                        (long long)(PcSecUnixNow() - t.expiry));
+            }
+            PcSecWipe(&t, sizeof t);
+        }
         g.cli = (PcNetClient*)calloc(1, sizeof(PcNetClient));
-        if (!g.cli || PcNetClientOpen(g.cli, g.addr, BuildId(), 0, g.wantSlot, NULL) < 0) {
+        if (!g.cli || PcNetClientOpen(g.cli, g.addr, BuildId(), g.dataHash, g.wantSlot, NULL) < 0
+            || (tf && *tf && PcNetClientSecure(g.cli, tok) < 0)) {
+            PcSecWipe(tok, sizeof tok);
             return g.mode = kOff, 0;
         }
+        PcSecWipe(tok, sizeof tok);
         if (g.spectate) {
             PcNetClientSpectate(g.cli);
         } else {
@@ -479,7 +579,24 @@ void ClientFrame(struct cGame* game, uint64_t now)
     PcNetPad p;
     int t, s, u, m;
     if (c->state == kNetFailed) {
-        fprintf(stderr, "[net] client: the session failed: exiting\n");
+        if (!g.failNs) {
+            // round N3A: why, on the screen (the performance overlay's notice) and in the log, for a few seconds
+            char why[160];
+            size_t i;
+            g.failNs = now;
+            PcNetClientFailText(c, why, sizeof why);
+            for (i = 0; why[i] && i < sizeof g.failText - 1; i++) {
+                g.failText[i] = (char)(why[i] >= 'a' && why[i] <= 'z' ? why[i] - 32 : why[i]);
+            }
+            g.failText[i] = 0;
+            g.notice = -1;
+            PlatPerfSetNotice(g.failText);
+            fprintf(stderr, "[net] client: the session failed: %s\n", why);
+        }
+        if (now - g.failNs < (uint64_t)kFailShowMs * 1000000ull && !getenv("SSX3_HIDDEN")) {
+            return;
+        }
+        fprintf(stderr, "[net] client: exiting\n");
         exit(3);                    // nothing to race against (a later round: back to the front end)
     }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing) {
@@ -583,6 +700,18 @@ void Frame(struct cGame* game)
     if (g.mode == kOff || PcRollbackResimulating()) {
         return;
     }
+    if (!g.opened && g.hashState != 2) {
+        // round N3A: the data hash first (a thread of its own; the front end and the race's load go on meanwhile)
+        if (g.hashState == 0) {
+            g.hashState = 1;
+            if (pthread_create(&g.hashThread, NULL, HashThread, NULL) != 0) {
+                HashThread(NULL);
+            }
+        }
+        if (g.hashState != 2) {
+            return;
+        }
+    }
     pthread_mutex_lock(&g.mu);
     if (g.opened || Open()) {
         if (g.mode == kServer) {
@@ -597,7 +726,7 @@ void Frame(struct cGame* game)
 /** At exit: the statistics and goodbye. */
 void AtExit()
 {
-    char line[1600];
+    char line[3200];
     pthread_mutex_lock(&g.mu);
     g.quit = 1;
     if (g.srv) {
@@ -645,14 +774,26 @@ __attribute__((constructor)) void Boot()
 {
     const char* sv = getenv("SSX3_SERVER");
     const char* cn = getenv("SSX3_CONNECT");
+    const char* tk = getenv("SSX3_NET_TOKEN");
     const char* lg = getenv("SSX3_NET_LOG");
+    const char* gk = getenv("SSX3_NET_GENKEY");
+    const char* is = getenv("SSX3_NET_ISSUE");
     pthread_mutexattr_t a;
+    if ((gk && *gk) || (is && *is)) {
+        // round N3A's tools: a key, or a token (the backend's stand-in); the game does not start
+        int rc = gk && *gk ? (PcSecKeyGenerate(gk) < 0 ? 1 : 0) : PcSecIssueMain(is);
+        if (gk && *gk) {
+            fprintf(stderr, "[net] %s a key in %s\n", rc ? "could not write" : "wrote", gk);
+        }
+        fflush(stderr);
+        _exit(rc);
+    }
     if (sv && *sv) {
         g.mode = kServer;
         g.addr = sv;
-    } else if (cn && *cn) {
+    } else if ((cn && *cn) || (tk && *tk)) {
         g.mode = kClient;
-        g.addr = cn;
+        g.addr = cn && *cn ? cn : NULL;
     } else {
         return;
     }

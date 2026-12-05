@@ -262,18 +262,22 @@ int PcNetReadAccept(PcNetBuf* b, PcNetAcceptMsg* m)
     return 1;
 }
 
-int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, uint32_t nonce, int reason)
+int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, const PcNetRejectMsg* m)
 {
     WHead(b, kNetMsgReject, c);
-    W32(b, nonce);
-    W8(b, (unsigned int)reason);
+    W32(b, m->nonce);
+    W8(b, (unsigned int)m->reason);
+    W32(b, m->buildId);
+    W32(b, m->dataHash);
     return Done(b);
 }
 
-int PcNetReadReject(PcNetBuf* b, uint32_t* nonce, int* reason)
+int PcNetReadReject(PcNetBuf* b, PcNetRejectMsg* m)
 {
-    *nonce = R32(b);
-    *reason = (int)R8(b);
+    m->nonce = R32(b);
+    m->reason = (int)R8(b);
+    m->buildId = R32(b);
+    m->dataHash = R32(b);
     return b->ok;
 }
 

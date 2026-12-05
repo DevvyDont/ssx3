@@ -295,6 +295,7 @@ struct sRollback {
     int held;                       // the state the gate holds back during the current update (0 none)
     int lastState;                  // cGame::mCurrentStateID at the last update's end (the transitions' log)
     unsigned int holds, releases, releasesResim, transitions;
+    unsigned int gateLate;          // first-run frames at the gate's release tick whose finish tick was not confirmed
     // round N0A4: the set's static part (copy mode, SSX3_ROLLBACK_SPLIT, default on): the arena's pages are read-only
     // until their first write in the race (host/plat/rollset.c PlatSetProtectBegin); points copy and restores put back
     // only the written ones
@@ -1524,8 +1525,20 @@ void SyncTest(cGame* game, unsigned int f)
 }
 
 /**
+ * The results gate's delay (round N3A): a pending kGFSM_Finishline is released in the update entered at AI tick
+ * finishTick + kGateDelay, in a first run and in every re-simulation alike. The prediction cap (session.h: 15 fixed,
+ * or adaptive up to 30) makes the finish tick confirmed before then: at finishTick + 32 the confirmed tick is at least
+ * finishTick + 2 (+ 17 at 15; the sync test's stand-in, K behind: + 32 - K). The rule before it (release once
+ * confirmed >= finishTick) released at a tick that depended on when inputs arrived: a re-simulation with a newer
+ * confirmed tick released earlier than its first run (ROLLBACK.md section 13).
+ */
+enum { kGateDelay = 32 };
+
+/**
  * The results gate at a frame's entry (first run or re-simulation): holds a pending kGFSM_Finishline back for this
- * update while the tick that asked for it is newer than the confirmed tick. PcHook_update_end puts it back.
+ * update until the AI tick reaches finishTick + kGateDelay; simulation state only (the AI tick and the finish tick,
+ * which the frame records keep). PcHook_update_end puts it back. Should the finish tick still be unconfirmed then
+ * (it cannot be under the prediction cap), the state is held on and the frame counted (gateLate).
  */
 void GateBegin(cGame* game)
 {
@@ -1534,12 +1547,17 @@ void GateBegin(cGame* game)
         return;
     if (s.finishTick < 0)
         s.finishTick = game->AI->AITick;    // (asked for before the ring started: the newest tick stands in)
-    if (s.finishTick <= s.confirmed) {
-        if (s.inResim)
-            s.releasesResim++;
-        else
-            s.releases++;
-        return;
+    if (game->AI->AITick - s.finishTick >= kGateDelay) {
+        if (s.finishTick <= s.confirmed) {
+            if (s.inResim)
+                s.releasesResim++;
+            else
+                s.releases++;
+            return;
+        }
+        if (!s.inResim && s.gateLate++ < 4)
+            HostLog("rollback", "results gate: the finish tick %d is not confirmed at AI tick %d (confirmed %d): "
+                    "held on", s.finishTick, game->AI->AITick, s.confirmed);
     }
     s.held = game->mPendingStateID;
     game->mPendingStateID = 0;
@@ -1650,10 +1668,10 @@ void Summary(const char* when)
     HostLog("rollback", "sync test %s: %u failures over %u rollbacks; %u deferred (the sound thread busy); %u "
             "paused first-run frames; sound driver ticks held %u", s.failures ? "FAILED" : "passed", s.failures,
             c.rollbacks, s.deferred, s.pausedFrames, PlatAudioHeldTicks());
-    HostLog("rollback", "results gate: %u first-run frames held, released in %u first-run / %u re-simulated frames; "
-            "wrong predictions: %u rollbacks (%u ticks, %u with another hash, %u predicted frames corrected, %u "
-            "corrections not reachable)", s.holds, s.releases, s.releasesResim, s.wrongRollbacks, s.wrongTicks,
-            s.wrongDiffer, s.wrongFixed, s.wrongSkipped);
+    HostLog("rollback", "results gate: %u first-run frames held, released in %u first-run / %u re-simulated frames "
+            "(%u first-run frames unconfirmed at the release tick); wrong predictions: %u rollbacks (%u ticks, %u "
+            "with another hash, %u predicted frames corrected, %u corrections not reachable)", s.holds, s.releases,
+            s.releasesResim, s.gateLate, s.wrongRollbacks, s.wrongTicks, s.wrongDiffer, s.wrongFixed, s.wrongSkipped);
     if (s.onlineDepth)
         HostLog("rollback", "online: %u rollbacks (%u frames re-simulated), %u requests out of the ring (%u points, "
                 "%u frames back)", s.onlineRollbacks, s.onlineFrames, s.onlineTooDeep, s.ring, s.ring - 2);
@@ -1832,8 +1850,9 @@ extern "C" void PcHook_stream_pause(struct cGame* game, int* forced)
 }
 
 /**
- * The online layer's confirmed tick: every tick up to @p aiTick has its final inputs (the results gate releases a
- * finish asked for at or before it). The first call turns the sync test's stand-in off.
+ * The online layer's confirmed tick: every tick up to @p aiTick has its final inputs (the results gate checks that the
+ * finish tick is at or before it when it releases, kGateDelay ticks after). The first call turns the sync test's
+ * stand-in off.
  * @param aiTick the newest confirmed AI tick
  */
 extern "C" void PcRollbackConfirm(int aiTick)

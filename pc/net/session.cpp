@@ -75,7 +75,6 @@ int Grow2(void** arr, void** flags, int* cap, int i, size_t size)
 int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
 {
     char b[24];
-    int i;
     memset(s, 0, sizeof *s);
     s->cfg = *cfg;
     s->lastClosed = -1;
@@ -84,7 +83,24 @@ int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
     if (cfg->numSlots < 1 || cfg->numSlots > kNetMaxSlots || PcNetTransportOpen(&s->tr, &cfg->bind, cfg->sim) < 0) {
         return -1;
     }
-    fprintf(stderr, "[net] server: listening on %s for %d players\n", PlatNetAddrStr(&cfg->bind, b), cfg->numSlots);
+    if (cfg->sec) {
+        PcSecServer sc = *cfg->sec;
+        int r;
+        sc.numSlots = cfg->numSlots;
+        r = PcNetTransportSecureServer(&s->tr, &sc);
+        PcSecWipe(&sc, sizeof sc);
+        if (r < 0) {
+            PcNetTransportClose(&s->tr);
+            return -1;
+        }
+    }
+    s->cfg.sec = NULL;          // (the transport keeps its own copy of the keys)
+    fprintf(stderr, "[net] server: listening on %s for %d players%s\n", PlatNetAddrStr(&cfg->bind, b), cfg->numSlots,
+            cfg->sec ? ": connect tokens required, every packet sealed" : "");
+    if (!cfg->sec) {
+        fprintf(stderr, "[net] server: *** NO KEY: plain UDP, anyone who knows this address can join (LAN / test "
+                "mode; SSX3_NET_KEY_FILE turns tokens on) ***\n");
+    }
     return 0;
 }
 
@@ -196,14 +212,27 @@ void SrvFreshPeer(PcNetServer* s, PcNetServerClient* c, int peer, uint32_t nonce
 }
 
 /** Answers a connect from @p from: an accept (a new slot, a rejoin, a spectator, or a repeat) or a reject. */
-void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetConnectMsg* m, uint64_t nowNs)
+void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetConnectMsg* m0, uint64_t nowNs)
 {
     unsigned char buf[kNetMaxPacket];
     PcNetBuf b;
     PcNetClock k = SrvClock(NULL, nowNs);
     PcNetServerClient* c = peer >= 0 ? ClientOfPeer(s, peer) : NULL;
+    const PcSecPeer* sec = PcNetPeerSec(&s->tr, peer);
+    PcNetConnectMsg mm = *m0;
+    const PcNetConnectMsg* m = &mm;
     int reason = 0, slot = -1, rejoin = 0, i;
     char a[24];
+    if (sec) {
+        // a secure server (round N3A): the connect token decides the slot (or a spectator's place), never the
+        // message; the token that holds a slot already takes it back (a rejoin: a new process, a new address)
+        mm.flags = (uint8_t)(sec->flags & kSecTokenSpectate ? kNetConnSpectate : 0);
+        mm.wantSlot = (int8_t)(sec->slot == 0xFF ? -1 : sec->slot);
+        mm.token = 0;
+        if (sec->slot < kNetMaxSlots && s->cl[sec->slot].used && s->cl[sec->slot].tokenId == sec->tokenId) {
+            mm.token = s->cl[sec->slot].token;
+        }
+    }
     if (m->version != kNetProtocolVersion) {
         reason = kNetRejectVersion;
     } else if (m->buildId != s->cfg.buildId) {
@@ -241,15 +270,21 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
     }
     if (reason) {
         PlatNetAddr to = *from;
-        int p = PcNetPeerFind(&s->tr, &to, 1);
+        int p = PcNetPeerFind(&s->tr, &to, !s->tr.secMode);
+        PcNetRejectMsg rj;
+        rj.nonce = m->nonce;
+        rj.reason = reason;
+        rj.buildId = s->cfg.buildId;
+        rj.dataHash = s->cfg.dataHash;
         PcNetBufInit(&b, buf, sizeof buf, 0);
         if (p >= 0) {
-            PcNetSend(&s->tr, p, buf, PcNetWriteReject(&b, &k, m->nonce, reason), nowNs);
-            if (!ClientOfPeer(s, p)) {
-                PcNetPeerDrop(&s->tr, p);
+            PcNetSend(&s->tr, p, buf, PcNetWriteReject(&b, &k, &rj), nowNs);
+            if (!ClientOfPeer(s, p) && !s->tr.secMode) {
+                PcNetPeerDrop(&s->tr, p);   // (a secure peer stays a while: its repeats get the refusal again)
             }
         }
-        fprintf(stderr, "[net] server: refused %s (reason %d)\n", PlatNetAddrStr(from, a), reason);
+        fprintf(stderr, "[net] server: refused %s (reason %d%s)\n", PlatNetAddrStr(from, a), reason,
+                reason == kNetRejectBuild ? ": another build" : reason == kNetRejectData ? ": other game data" : "");
         return;
     }
     if (!c) {
@@ -270,6 +305,8 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             c->used = 1;
             c->spectator = slot >= kNetMaxSlots;
             c->token = (PcNetFnv32(&nowNs, sizeof nowNs, m->nonce ^ (uint32_t)(slot * 0x9E3779B9u)) | 1u);
+            c->tokenId = sec ? sec->tokenId : 0;
+            c->playerId = sec ? sec->playerId : 0;
             c->inputAck = -1;
             c->autoFrom = c->handTick = c->desyncTick = -1;
             for (i = 0; i < kNetRing; i++) {
@@ -601,6 +638,12 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             c->used = 0;
         }
     }
+    for (i = 0; i < kNetMaxPeers && s->tr.secMode; i++) {
+        // round N3A: a handshake that never became a client (refused, or gone) frees its peer after 5 s of silence
+        if (s->tr.peer[i].used && !ClientOfPeer(s, i) && nowNs - s->tr.peer[i].lastInNs > 5000000000ull) {
+            PcNetPeerDrop(&s->tr, i);
+        }
+    }
 }
 
 int PcNetServerAllReady(const PcNetServer* s)
@@ -794,6 +837,12 @@ void PcNetServerReport(const PcNetServer* s, char* buf, int cap)
                       c->used ? 100.0 * PcNetPeerLoss(&s->tr, c->peer) : 0, mean / 256.0,
                       spread == 0x7FFF ? 0.0 : spread / 256.0, c->botTicks, c->rejoins, c->handovers, c->desyncs);
     }
+    if (n < cap) {
+        char sec[640];
+        PcSecStatsLine(&s->tr.secSt, sec, sizeof sec);
+        snprintf(buf + n, (size_t)(cap - n), "; %s: %s; bytes %u plain, %u on the wire", s->tr.secMode ? "secure"
+                 : "plain (no key)", s->tr.secMode ? sec : "no tokens", s->tr.plainBytes, s->tr.wireBytes);
+    }
 }
 
 // ==== the client ====================================================================================================
@@ -844,6 +893,44 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     }
     fprintf(stderr, "[net] client: connecting to %s\n", PlatNetAddrStr(&srv, a));
     return 0;
+}
+
+int PcNetClientSecure(PcNetClient* c, const uint8_t* tok)
+{
+    PcSecToken t;
+    uint64_t now = PcSecUnixNow();
+    if (PcSecTokenParse(tok, &t) < 0 || PcNetTransportSecureClient(&c->tr, tok) < 0) {
+        return -1;
+    }
+    fprintf(stderr, "[net] client: connect token for race %llu, %s %d, expires in %lld s\n",
+            (unsigned long long)t.raceId, t.slot == 0xFF ? "spectator" : "slot", t.slot == 0xFF ? 0 : t.slot,
+            (long long)t.expiry - (long long)now);
+    PcSecWipe(&t, sizeof t);
+    return 0;
+}
+
+const char* PcNetClientFailText(const PcNetClient* c, char* buf, int cap)
+{
+    static const char* const kDeny[] = {"", "the connect token expired", "the connect token is for another server",
+                                        "the connect token is for another race", "the token's slot is not in this race",
+                                        "the server is full"};
+    if (c->denied) {
+        snprintf(buf, (size_t)cap, "refused: %s", c->denied < 6 ? kDeny[c->denied] : "the token");
+    } else if (c->rejectReason == kNetRejectBuild) {
+        snprintf(buf, (size_t)cap, "refused: the server runs another build of the game (server %08x, this one %08x)",
+                 c->rej.buildId, c->buildId);
+    } else if (c->rejectReason == kNetRejectData) {
+        snprintf(buf, (size_t)cap, "refused: the server's game data differs from this disc's (server %08x, this one "
+                 "%08x)", c->rej.dataHash, c->dataHash);
+    } else if (c->rejectReason == kNetRejectVersion) {
+        snprintf(buf, (size_t)cap, "refused: another online protocol version");
+    } else if (c->rejectReason) {
+        snprintf(buf, (size_t)cap, "refused: %s", c->rejectReason == kNetRejectFull ? "the race is full"
+                 : c->rejectReason == kNetRejectStarted ? "the race has started" : "no slot for this player");
+    } else {
+        snprintf(buf, (size_t)cap, "no answer from the server%s", c->tr.secMode ? " (the token's server?)" : "");
+    }
+    return buf;
 }
 
 void PcNetClientResume(PcNetClient* c, int slot, uint32_t token)
@@ -1080,6 +1167,13 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         c->lastRecvNs = nowNs;      // not polled for a while (a load): the server's silence counts from now
     }
     c->lastPollNs = nowNs;
+    if (c->tr.secMode && c->tr.secCli->state == kSecCliDenied && !c->denied) {
+        char why[160];
+        c->denied = c->tr.secCli->deny ? c->tr.secCli->deny : 1;
+        c->state = kNetFailed;
+        fprintf(stderr, "[net] client: %s\n", PcNetClientFailText(c, why, sizeof why));
+        return;
+    }
     while ((n = PcNetRecv(&c->tr, nowNs, &from, &peer, msg, sizeof msg)) > 0) {
         int type;
         if (peer != c->peer) {
@@ -1110,10 +1204,13 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                         c->acc.serverTick);
             }
         } else if (type == kNetMsgReject && c->state == kNetConnecting) {
-            uint32_t nonce;
-            if (PcNetReadReject(&b, &nonce, &c->rejectReason) && nonce == c->nonce) {
+            PcNetRejectMsg rj;
+            if (PcNetReadReject(&b, &rj) && rj.nonce == c->nonce) {
+                char why[160];
                 c->state = kNetFailed;
-                fprintf(stderr, "[net] client: refused (reason %d)\n", c->rejectReason);
+                c->rejectReason = rj.reason;
+                c->rej = rj;
+                fprintf(stderr, "[net] client: %s (reason %d)\n", PcNetClientFailText(c, why, sizeof why), rj.reason);
             }
         } else if (type == kNetMsgStart && (c->state == kNetReady || c->state == kNetAccepted)) {
             if (PcNetReadStart(&b, &c->start)) {
@@ -1552,4 +1649,11 @@ void PcNetClientReport(const PcNetClient* c, char* buf, int cap)
              s->hashBad, s->firstBadHashTick, s->hashMissing, s->lateOwn, s->carriedOwn, s->predictMax, c->cap,
              s->capTicks, s->catchUpTicks, s->holds, s->holdMs, s->desyncs, s->handovers, s->catchUpMs,
              s->catchUpTicks2, c->rttMs, 100.0 * PcNetPeerLoss(&c->tr, c->peer));
+    if (c->tr.secMode) {
+        size_t n = strlen(buf);
+        char sec[640];
+        PcSecStatsLine(&c->tr.secSt, sec, sizeof sec);
+        snprintf(buf + n, (size_t)cap - n, "; secure: %s; bytes %u plain, %u on the wire", sec, c->tr.plainBytes,
+                 c->tr.wireBytes);
+    }
 }

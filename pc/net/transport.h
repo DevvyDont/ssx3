@@ -12,17 +12,32 @@
 // direction independently (so one conditioned process sees lat ms of added round trip, +jit each way, and loss % per
 // direction). Jitter may reorder datagrams, as real paths sometimes do. Round N1C: "cut=MS,cutat=TICK" adds a link
 // cut: a client drops every datagram both ways for MS ms from the end of its race tick TICK (a network drop).
+//
+// Round N3A (pc/net/secure.h, notes/online/TOKENS.md): a secure transport seals every datagram (DATA: the header and
+// the message) with its connection's keys and drops what does not open, replays and plain datagrams; the connect
+// token's handshake (request, challenge, response) runs underneath the session's own connect. A secure client sends
+// its handshake in place of the session's messages until the server's first DATA; a secure server creates a peer
+// only for a valid response. The conditioner sees the wire bytes, handshakes included.
 #ifndef PC_NET_TRANSPORT_H
 #define PC_NET_TRANSPORT_H
 
 #include <stdint.h>
 
 #include "../../host/plat/udp.h"
+#include "secure.h"
 
 enum {
     kNetHeaderBytes = 12,
     kNetMaxPeers = 8,           ///< a server's clients (6 humans + spares); a client has one peer, the server
-    kNetSimQueue = 1024         ///< datagrams the conditioner can hold in flight per direction
+    kNetSimQueue = 1024,        ///< datagrams the conditioner can hold in flight per direction
+    kNetWireMax = 1280          ///< the largest datagram on the wire (a message, the header, kSecDataOverhead)
+};
+
+/** The transport's mode (round N3A). */
+enum PcNetSecMode {
+    kNetPlain = 0,              ///< plain UDP (LAN / test mode: anyone who knows the address can connect)
+    kNetSecServer,              ///< connect tokens and sealed datagrams; plain ones dropped
+    kNetSecClient
 };
 
 /** The network conditioner's settings (all 0: off). */
@@ -61,7 +76,7 @@ struct PcNetSimItem {
     uint64_t dueNs;
     PlatNetAddr addr;
     int len;
-    unsigned char data[1200 + kNetHeaderBytes];
+    unsigned char data[kNetWireMax];
 };
 
 /** The transport: a socket, its peers and the conditioner. */
@@ -78,6 +93,12 @@ struct PcNetTransport {
     uint32_t badPackets;        ///< wrong magic / too short
     uint64_t cutUntilNs;        ///< PcNetSimCut: datagrams are dropped until then
     uint32_t cutDropped;
+    int secMode;                ///< PcNetSecMode
+    PcSecServer* secSrv;        ///< kNetSecServer: the keys and the checks
+    PcSecClient* secCli;        ///< kNetSecClient: the token and the handshake
+    PcSecPeer* sec;             ///< kNetMaxPeers connections' keys (secure modes)
+    PcSecStats secSt;
+    uint32_t plainBytes, wireBytes;   ///< bytes of datagrams sent, before and after sealing (the overhead)
 };
 
 /**
@@ -85,6 +106,21 @@ struct PcNetTransport {
  * @return 0, or -1 when the socket cannot be opened
  */
 int PcNetTransportOpen(PcNetTransport* t, const PlatNetAddr* bindAddr, const PcNetSimCfg* sim);
+
+/**
+ * Makes an open transport a secure server (round N3A): tokens must open with @p cfg's key, name its race and its
+ * address. @return 0, or -1 (no crypto in the build)
+ */
+int PcNetTransportSecureServer(PcNetTransport* t, const PcSecServer* cfg);
+
+/**
+ * Makes an open transport a secure client with connect token @p tok (kSecTokenBytes, public form): its handshake
+ * goes to the peer a message is for, in place of the message, until the server's first DATA. @return 0, or -1
+ */
+int PcNetTransportSecureClient(PcNetTransport* t, const uint8_t* tok);
+
+/** The connection of peer @p i in a secure transport (its token's slot, flags and ids), or null (plain, no peer). */
+const PcSecPeer* PcNetPeerSec(const PcNetTransport* t, int i);
 
 /** Closes the socket and frees the conditioner's queues. */
 void PcNetTransportClose(PcNetTransport* t);

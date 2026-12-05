@@ -11,10 +11,11 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 2,    ///< bumped on any format change; a connect with another version is rejected
+    kNetProtocolVersion = 3,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
-    kNetMaxPacket = 1200,       ///< the largest datagram the session sends (below every path MTU)
+    kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
+                                ///< of sealing (round N3A) a datagram stays below 1,200 bytes (every path's MTU)
     kNetMaxDesc = 1024,         ///< the largest race descriptor an accept carries (pc/net/race kPcRaceTextMax)
     kNetMaxRun = 40,            ///< the most inputs or frames one packet carries (the redundancy window)
     kNetHashEvery = 30,         ///< the server's state hash rides in the frames every this many ticks
@@ -86,6 +87,12 @@ struct PcNetAcceptMsg {
     char desc[kNetMaxDesc];     ///< the race descriptor (pc/net/race's text form)
 };
 
+/** kNetMsgReject: why, and the server's build id and data hash (the client's message names both sides). */
+struct PcNetRejectMsg {
+    uint32_t nonce;
+    int reason;                 ///< PcNetRejectReason
+    uint32_t buildId, dataHash; ///< the server's
+};
 /** kNetMsgStart: tick 0 of the race is due at server time startUs; ticks follow every periodNs. */
 struct PcNetStartMsg {
     uint32_t startUs, periodNs;
@@ -169,7 +176,7 @@ void PcNetBufInit(PcNetBuf* b, void* mem, int cap, int len);
 /** Writes the message type, the clock block and the body of each message. @return the bytes written, 0 if too big */
 int PcNetWriteConnect(PcNetBuf* b, const PcNetClock* c, const PcNetConnectMsg* m);
 int PcNetWriteAccept(PcNetBuf* b, const PcNetClock* c, const PcNetAcceptMsg* m);
-int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, uint32_t nonce, int reason);
+int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, const PcNetRejectMsg* m);
 int PcNetWriteReady(PcNetBuf* b, const PcNetClock* c);
 int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m);
 int PcNetWriteBye(PcNetBuf* b, const PcNetClock* c, int reason);
@@ -185,7 +192,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c);
 /** Read a message's body after PcNetReadHead. @return 1 if well-formed */
 int PcNetReadConnect(PcNetBuf* b, PcNetConnectMsg* m);
 int PcNetReadAccept(PcNetBuf* b, PcNetAcceptMsg* m);
-int PcNetReadReject(PcNetBuf* b, uint32_t* nonce, int* reason);
+int PcNetReadReject(PcNetBuf* b, PcNetRejectMsg* m);
 int PcNetReadStart(PcNetBuf* b, PcNetStartMsg* m);
 int PcNetReadBye(PcNetBuf* b, int* reason);
 int PcNetReadCaughtUp(PcNetBuf* b, int32_t* simTick);

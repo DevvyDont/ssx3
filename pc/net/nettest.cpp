@@ -6,7 +6,9 @@
 // simulation (a state folded from every slot's input each tick, with a ring of saved states for rollback) from
 // scripted pads (sticks that wander, short button presses). It checks that every confirmed hash agrees, that the final
 // states agree tick for tick, and that no scripted press is lost. tools/port/net_selftest.sh builds it as its own
-// binary (PC_NET_SELFTEST_MAIN) for Linux and Windows; in the game it is linked but never called.
+// binary (PC_NET_SELFTEST_MAIN) for Linux and Windows; in the game it is linked but never called. Round N3A: the
+// secure layer's tests (pc/net/sectest.cpp), races with connect tokens ("secure" in a race's spec), the fuzz
+// (--fuzz SECONDS) and the backend's stand-ins (--gen-key FILE, --issue-token SPEC).
 #include "session.h"
 
 #include <stdio.h>
@@ -249,7 +251,28 @@ struct Scenario {
     int crashTick, crashMs;     ///< crash=T:MS: client 2 dies at its tick T; a new one rejoins MS ms later (the token)
     int desync[2];              ///< desync=T1[:T2]: client 1's state is perturbed at those ticks (every run of them)
     int spectTick;              ///< spect=T: a spectator connects at server tick T
+    int secure;                 ///< secure: a key, connect tokens and sealed packets (round N3A)
 };
+
+/** Round N3A: a race's secure set-up (secure scenario): the key and each client's token (slots 0, 1, spectator). */
+struct SecureRace {
+    PcSecServer srv;
+    uint8_t tok[3][kSecTokenBytes];
+};
+
+/** Issues a test token for 127.0.0.1:@p port: slot @p slot (-1 spectator), race @p race, valid @p secs. */
+int TestToken(const uint8_t key[kSecKeyBytes], int port, int slot, uint64_t race, int64_t secs, uint8_t* out)
+{
+    PcSecTokenSpec sp;
+    memset(&sp, 0, sizeof sp);
+    sp.playerId = 1000 + (slot < 0 ? 9 : slot);
+    sp.raceId = race;
+    sp.validSeconds = secs;
+    sp.slot = slot;
+    sp.numAddrs = 1;
+    PlatNetResolve("127.0.0.1", port, &sp.addr[0]);
+    return PcSecTokenIssue(key, &sp, out);
+}
 
 /** The game's rollback ring: a client rolling back further than this would desync (the fake keeps every state). */
 const int kFakeRing = 24;
@@ -434,6 +457,8 @@ void ParseScenario(const char* spec, Scenario* sc, char* simSpec, int cap)
             sscanf(p + 7, "%d:%d", &sc->desync[0], &sc->desync[1]);
         } else if (!strncmp(p, "spect=", 6)) {
             sc->spectTick = atoi(p + 6);
+        } else if (len == 6 && !strncmp(p, "secure", 6)) {
+            sc->secure = 1;
         } else if (n + len + 2 < cap) {
             n += snprintf(simSpec + n, (size_t)(cap - n), "%s%.*s", n ? "," : "", len, p);
         }
@@ -454,6 +479,7 @@ int Race(const char* spec, int ticks)
     int i, s, lost = 0, presses = 0, fails0 = gFails, nodes = 3, crashSlot = -1;
     uint32_t crashToken = 0;
     uint64_t t0 = PlatNetNowNs(), deadline;
+    static SecureRace sr;
     ParseScenario(spec, &sc, simSpec, sizeof simSpec);
     memset(&none, 0, sizeof none);
     if (PcNetSimParse(simSpec, &sim) < 0) {
@@ -474,18 +500,36 @@ int Race(const char* spec, int ticks)
     cfg.desc = "selftest race\n";
     cfg.sim = &sim;
     node[0].isServer = 1;
+    if (sc.secure) {
+        // the server's port is known after it opens: its address check takes any address on the port it gets
+        memset(&sr, 0, sizeof sr);
+        if (PcSecRandom(sr.srv.key, kSecKeyBytes) < 0) {
+            CHECK(0, "no random key");
+            return 1;
+        }
+        sr.srv.raceId = cfg.raceId;
+        cfg.sec = &sr.srv;
+    }
     if (PcNetServerOpen(&node[0].srv, &cfg) < 0) {
         CHECK(0, "server open");
         return 1;
     }
     node[0].srv.bot = FakeBot;
     snprintf(addr, sizeof addr, "127.0.0.1:%d", PlatUdpLocalPort(node[0].srv.tr.sock));
+    if (sc.secure) {
+        int port = PlatUdpLocalPort(node[0].srv.tr.sock);
+        PlatNetResolve("127.0.0.1", port, &node[0].srv.tr.secSrv->pub);
+        for (i = 0; i < 3; i++) {
+            CHECK(TestToken(sr.srv.key, port, i < 2 ? i : -1, cfg.raceId, 600, sr.tok[i]) == 0, "token %d", i);
+        }
+    }
     drop = none;
     drop.cutMs = sc.dropMs;
     drop.cutTick = sc.dropTick;
     for (i = 1; i <= 2; i++) {
         node[i].skewNs = i == 1 ? 3700000000ll : -1234567890ll;
-        if (PcNetClientOpen(&node[i].cli, addr, 0xB1Du, 0xDA7Au, -1, i == 1 && sc.dropMs ? &drop : &none) < 0) {
+        if (PcNetClientOpen(&node[i].cli, addr, 0xB1Du, 0xDA7Au, -1, i == 1 && sc.dropMs ? &drop : &none) < 0
+            || (sc.secure && PcNetClientSecure(&node[i].cli, sr.tok[i - 1]) < 0)) {
             CHECK(0, "client open");
             return 1;
         }
@@ -505,7 +549,8 @@ int Race(const char* spec, int ticks)
         if (sc.spectTick >= 0 && nodes == 3 && node[0].tick >= sc.spectTick) {
             nodes = 4;                  // a spectator joins
             node[3].skewNs = 777000000ll;
-            if (PcNetClientOpen(&node[3].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0) {
+            if (PcNetClientOpen(&node[3].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0
+                || (sc.secure && PcNetClientSecure(&node[3].cli, sr.tok[2]) < 0)) {
                 CHECK(0, "spectator open");
                 return 1;
             }
@@ -523,7 +568,8 @@ int Race(const char* spec, int ticks)
             memset(&node[2], 0, sizeof node[2]);   // a new process: rejoins with the token
             node[2].skewNs = skew;
             node[2].perturb[0] = node[2].perturb[1] = -1;
-            if (PcNetClientOpen(&node[2].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0) {
+            if (PcNetClientOpen(&node[2].cli, addr, 0xB1Du, 0xDA7Au, -1, &none) < 0
+                || (sc.secure && PcNetClientSecure(&node[2].cli, sr.tok[1]) < 0)) {   // the same token, a new port
                 CHECK(0, "rejoin open");
                 return 1;
             }
@@ -588,6 +634,12 @@ int Race(const char* spec, int ticks)
         }
     }
     CHECK(lost == 0, "%d of %d scripted presses never reached the server's frames", lost, presses);
+    if (sc.secure) {
+        const PcSecStats* st = &node[0].srv.tr.secSt;
+        CHECK(st->connects >= (unsigned)(nodes - 1) && st->badMac == 0 && st->badToken == 0 && st->plain == 0,
+              "secure race: %u handshakes for %d clients, %u bad MACs, %u bad tokens, %u plain", st->connects,
+              nodes - 1, st->badMac, st->badToken, st->plain);
+    }
     PcNetServerReport(&node[0].srv, line, sizeof line);
     fprintf(stderr, "[selftest]   server %s; presses %d, lost %d\n", line, presses, lost);
     fprintf(stderr, "[selftest] race '%s', %d ticks: %s (%.1f s)\n", spec, ticks, gFails == fails0 ? "OK" : "FAILED",
@@ -678,6 +730,9 @@ int Solo(int serve, const char* addr, int ticks)
 
 } // namespace
 
+int PcSecSelfTest(void);            // pc/net/sectest.cpp
+int PcSecFuzz(int seconds);
+
 /**
  * The session's self-test: the unit tests, then a loopback race per conditioner setting.
  * @param ticks the race length in ticks (0: 1200)
@@ -691,13 +746,16 @@ int PcNetSelfTest(int ticks, const char* const* sims)
                                             "lat=150,jit=10,loss=2", "lat=50,jit=10,loss=2,hitch=300",
                                             "lat=100,jit=10,loss=2,drop=500:2500",
                                             "lat=50,jit=10,loss=2,crash=400:1500,spect=700",
-                                            "lat=50,jit=10,loss=2,desync=300:800", "hitch=2000", NULL };
+                                            "lat=50,jit=10,loss=2,desync=300:800", "hitch=2000", "secure",
+                                            "lat=50,jit=10,loss=2,secure,crash=400:1500,spect=700",
+                                            "lat=100,jit=10,loss=2,secure,drop=500:2500", NULL };
     int i;
     gFails = 0;
     TestQuantise();
     TestCodecs();
     TestConditioner();
     fprintf(stderr, "[selftest] unit tests: %s\n", gFails ? "FAILED" : "OK");
+    gFails += PcSecSelfTest();
     for (i = 0; (sims ? sims : kDefault)[i]; i++) {
         Race((sims ? sims : kDefault)[i], ticks > 0 && ticks < kMaxTicks - 400 ? ticks : 1200);
     }
@@ -708,11 +766,22 @@ int PcNetSelfTest(int ticks, const char* const* sims)
 #ifdef PC_NET_SELFTEST_MAIN
 /**
  * The standalone test binary: net_selftest [ticks] [conditioner ...] (all in one process), or one process of a race
- * across processes: net_selftest --serve [host:]port ticks / net_selftest --join host:port ticks.
+ * across processes: net_selftest --serve [host:]port ticks / net_selftest --join host:port ticks. Round N3A:
+ * --fuzz SECONDS, --gen-key FILE, --issue-token "key=FILE,race=N,server=IP:PORT,slot=N|spectate,player=N,expire=S,
+ * out=FILE" (pc/net/secure.h PcSecIssueMain).
  */
 int main(int argc, char** argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
+    if (argc > 2 && !strcmp(argv[1], "--fuzz")) {
+        return PcSecFuzz(atoi(argv[2])) ? 1 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "--gen-key")) {
+        return PcSecKeyGenerate(argv[2]) < 0 ? 1 : 0;
+    }
+    if (argc > 2 && !strcmp(argv[1], "--issue-token")) {
+        return PcSecIssueMain(argv[2]);
+    }
     if (argc > 3 && (!strcmp(argv[1], "--serve") || !strcmp(argv[1], "--join"))) {
         return Solo(!strcmp(argv[1], "--serve"), argv[2], atoi(argv[3]));
     }

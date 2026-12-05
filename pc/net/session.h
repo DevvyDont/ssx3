@@ -52,6 +52,7 @@ struct PcNetServerCfg {
     uint32_t buildId, dataHash, raceId;
     const char* desc;           ///< the race descriptor sent in the accept (text, < kNetMaxDesc bytes)
     const PcNetSimCfg* sim;     ///< the conditioner (null: SSX3_NET_SIM)
+    const PcSecServer* sec;     ///< round N3A: connect tokens and sealed datagrams (null: plain, LAN / test mode)
 };
 
 /** One connected client, as the server sees it (a human slot, or a spectator). */
@@ -59,6 +60,7 @@ struct PcNetServerClient {
     int used, peer, ready, started, absent;
     int spectator;              ///< watches only (no slot, no inputs)
     uint32_t nonce, token;      ///< token: the slot's resume token
+    uint64_t tokenId, playerId; ///< a secure server's: the connect token that holds the slot (a rejoin shows it again)
     int autoMode;               ///< the bot drives the slot (from autoFrom) until handTick
     int autoFrom, handTick;     ///< the bot's first tick; T_r once the client caught up (-1: none yet)
     int ctrlFrom;               ///< the first tick of the player's current control (0, or the last handover's T_r)
@@ -189,6 +191,8 @@ struct PcNetClientStats {
 struct PcNetClient {
     PcNetTransport tr;
     int peer, state, rejectReason;
+    PcNetRejectMsg rej;         ///< the server's refusal (its build id and data hash)
+    int denied;                 ///< a secure server refused the connect token (PcSecDeny)
     uint32_t buildId, dataHash, nonce;
     int wantSlot;
     uint32_t token;             ///< the resume token to connect with (0: a new player); the accept's afterwards
@@ -247,6 +251,15 @@ struct PcNetClient {
  */
 int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint32_t dataHash, int wantSlot,
                     const PcNetSimCfg* sim);
+
+/**
+ * Before the first poll (round N3A): connect with connect token @p tok (kSecTokenBytes, public form) to a secure
+ * server. @return 0, or -1 (a bad token, or no crypto in the build)
+ */
+int PcNetClientSecure(PcNetClient* c, const uint8_t* tok);
+
+/** Why a failed client failed, for the player (the refusal, the token's denial, a silent server) into @p buf. */
+const char* PcNetClientFailText(const PcNetClient* c, char* buf, int cap);
 
 /** Receives everything due and resends what the state needs (connect, ready). Call it often while not racing. */
 void PcNetClientPoll(PcNetClient* c, uint64_t nowNs);

@@ -153,11 +153,67 @@ int PcNetTransportOpen(PcNetTransport* t, const PlatNetAddr* bindAddr, const PcN
 
 void PcNetTransportClose(PcNetTransport* t)
 {
+    int i;
     PlatUdpClose(t->sock);
     t->sock = -1;
     free(t->outQ);
     free(t->inQ);
     t->outQ = t->inQ = NULL;
+    if (t->sec) {
+        for (i = 0; i < kNetMaxPeers; i++) {
+            PcSecPeerClear(&t->sec[i]);
+        }
+    }
+    if (t->secSrv) {
+        PcSecWipe(t->secSrv, sizeof *t->secSrv);
+    }
+    if (t->secCli) {
+        PcSecWipe(t->secCli, sizeof *t->secCli);
+    }
+    free(t->sec);
+    free(t->secSrv);
+    free(t->secCli);
+    t->sec = NULL;
+    t->secSrv = NULL;
+    t->secCli = NULL;
+    t->secMode = kNetPlain;
+}
+
+int PcNetTransportSecureServer(PcNetTransport* t, const PcSecServer* cfg)
+{
+    if (!PcSecAvailable()) {
+        return -1;
+    }
+    t->sec = (PcSecPeer*)calloc(kNetMaxPeers, sizeof(PcSecPeer));
+    t->secSrv = (PcSecServer*)calloc(1, sizeof(PcSecServer));
+    if (!t->sec || !t->secSrv) {
+        return -1;
+    }
+    *t->secSrv = *cfg;
+    if (PcSecRandom(t->secSrv->chKey, kSecKeyBytes) < 0) {
+        return -1;
+    }
+    t->secMode = kNetSecServer;
+    return 0;
+}
+
+int PcNetTransportSecureClient(PcNetTransport* t, const uint8_t* tok)
+{
+    if (!PcSecAvailable()) {
+        return -1;
+    }
+    t->sec = (PcSecPeer*)calloc(kNetMaxPeers, sizeof(PcSecPeer));
+    t->secCli = (PcSecClient*)calloc(1, sizeof(PcSecClient));
+    if (!t->sec || !t->secCli || PcSecClientInit(t->secCli, tok) < 0) {
+        return -1;
+    }
+    t->secMode = kNetSecClient;
+    return 0;
+}
+
+const PcSecPeer* PcNetPeerSec(const PcNetTransport* t, int i)
+{
+    return t->secMode && i >= 0 && i < kNetMaxPeers && t->sec[i].on ? &t->sec[i] : NULL;
 }
 
 int PcNetPeerFind(PcNetTransport* t, const PlatNetAddr* addr, int create)
@@ -175,6 +231,9 @@ int PcNetPeerFind(PcNetTransport* t, const PlatNetAddr* addr, int create)
         return -1;
     }
     memset(&t->peer[free_], 0, sizeof t->peer[free_]);
+    if (t->sec) {
+        PcSecPeerClear(&t->sec[free_]);
+    }
     t->peer[free_].used = 1;
     t->peer[free_].addr = *addr;
     t->peer[free_].rttMs = -1.0;
@@ -185,6 +244,9 @@ void PcNetPeerDrop(PcNetTransport* t, int i)
 {
     if (i >= 0 && i < kNetMaxPeers) {
         t->peer[i].used = 0;
+        if (t->sec) {
+            PcSecPeerClear(&t->sec[i]);     // its keys go with it
+        }
     }
 }
 
@@ -229,13 +291,38 @@ void PcNetFlush(PcNetTransport* t, uint64_t nowNs)
     }
 }
 
+/** Puts @p len bytes on the wire to @p a (through the conditioner when it is on). @return 0, or -1 */
+static int Wire(PcNetTransport* t, const PlatNetAddr* a, const void* d, int len, uint64_t nowNs)
+{
+    uint64_t delay;
+    t->wireBytes += (uint32_t)len;
+    if (!t->simOn) {
+        return PlatUdpSend(t->sock, a, d, len) < 0 ? -1 : 0;
+    }
+    delay = SimDelay(t, 0, nowNs);
+    if (delay != ~0ull) {
+        SimPush(t->outQ, &t->outN, nowNs + delay, a, d, len);
+    }
+    PcNetFlush(t, nowNs);
+    return 0;
+}
+
 int PcNetSend(PcNetTransport* t, int i, const void* msg, int len, uint64_t nowNs)
 {
-    unsigned char d[kNetHeaderBytes + 1200];
+    unsigned char d[kNetHeaderBytes + 1200], w[kNetWireMax];
     PcNetPeer* p = &t->peer[i];
-    uint64_t delay;
-    if (i < 0 || i >= kNetMaxPeers || !p->used || len > 1200) {
+    if (i < 0 || i >= kNetMaxPeers || !p->used || len > 1200
+        || kNetHeaderBytes + len + kSecDataOverhead > kNetWireMax) {
         return -1;
+    }
+    if (t->secMode == kNetSecClient && t->secCli->state != kSecCliConnected) {
+        // not connected yet: the handshake goes in the message's place (at the session's own resend pace)
+        int n = PcSecClientHandshake(t->secCli, w);
+        t->secCli->lastHandshakeNs = nowNs;
+        return n > 0 ? Wire(t, &p->addr, w, n, nowNs) : -1;
+    }
+    if (t->secMode && !t->sec[i].on) {
+        return -1;                  // (a secure server's peers all have keys: made by a response)
     }
     Put32(d, kMagic);
     Put16(d + 4, p->seqOut);
@@ -249,15 +336,11 @@ int PcNetSend(PcNetTransport* t, int i, const void* msg, int len, uint64_t nowNs
     p->acked[p->seqOut & 255] = 0;
     p->seqOut++;
     p->sent++;
-    if (!t->simOn) {
-        return PlatUdpSend(t->sock, &p->addr, d, kNetHeaderBytes + len) < 0 ? -1 : 0;
+    t->plainBytes += (uint32_t)(kNetHeaderBytes + len);
+    if (t->secMode) {
+        return Wire(t, &p->addr, w, PcSecSeal(&t->sec[i], &t->secSt, d, kNetHeaderBytes + len, w), nowNs);
     }
-    delay = SimDelay(t, 0, nowNs);
-    if (delay != ~0ull) {
-        SimPush(t->outQ, &t->outN, nowNs + delay, &p->addr, d, kNetHeaderBytes + len);
-    }
-    PcNetFlush(t, nowNs);
-    return 0;
+    return Wire(t, &p->addr, d, kNetHeaderBytes + len, nowNs);
 }
 
 /** Marks sequence @p seq to peer @p p acknowledged (the first time: a round-trip sample). */
@@ -305,9 +388,113 @@ static void TakeHeader(PcNetPeer* p, const unsigned char* d, uint64_t nowNs)
     p->lastInNs = nowNs;
 }
 
+/** A secure server's handshake packet from @p from: answers a request, completes a response. */
+static void SecServerHandshake(PcNetTransport* t, const PlatNetAddr* from, const unsigned char* d, int n,
+                               uint64_t nowNs)
+{
+    unsigned char w[kSecChallengeBytes + kSecDeniedBytes];
+    char a[24];
+    if (d[0] == kSecRequest) {
+        PcSecToken tok;
+        uint8_t salt[kSecSaltBytes];
+        int r = PcSecServerRequest(t->secSrv, &t->secSt, d, n, from, &tok, salt);
+        if (r > 0) {
+            t->secSt.denied[r]++;   // a token that opened but does not fit: the client learns why (49 B < 256 B)
+            fprintf(stderr, "[net] server: refused a token from %s (reason %d: %s)\n", PlatNetAddrStr(from, a), r,
+                    r == kSecDenyExpired ? "expired" : r == kSecDenyServer ? "another server"
+                    : r == kSecDenyRace ? "another race" : "a slot the race does not have");
+            Wire(t, from, w, PcSecServerDenied(&tok, r, w), nowNs);
+        } else if (r == 0) {
+            int len = PcSecServerChallenge(t->secSrv, &tok, salt, from, nowNs, w);
+            if (len > 0) {
+                t->secSt.challenges++;
+                Wire(t, from, w, len, nowNs);
+            }
+        }
+        PcSecWipe(&tok, sizeof tok);
+    } else if (d[0] == kSecResponse) {
+        PcSecPeer p;
+        int i;
+        if (PcSecServerResponse(t->secSrv, &t->secSt, d, n, from, nowNs, &p) < 0) {
+            return;
+        }
+        i = PcNetPeerFind(t, from, 0);
+        if (i >= 0 && t->sec[i].on && t->sec[i].tokenId == p.tokenId && !memcmp(t->sec[i].cSalt, p.cSalt, 16)
+            && !memcmp(t->sec[i].sSalt, p.sSalt, 16)) {
+            // a repeated response (our first DATA was lost): the connection stands; confirm again
+        } else {
+            if (i < 0) {
+                i = PcNetPeerFind(t, from, 1);
+            } else {
+                PlatNetAddr keep = *from;   // the same address, a new handshake: a fresh connection
+                PcNetPeerDrop(t, i);
+                i = PcNetPeerFind(t, &keep, 1);
+            }
+            if (i < 0) {
+                t->secSt.denied[kSecDenyFull]++;
+                PcSecWipe(&p, sizeof p);
+                return;
+            }
+            t->sec[i] = p;
+            t->peer[i].lastInNs = nowNs;
+            t->secSt.connects++;
+            fprintf(stderr, "[net] server: %s passed the token handshake (slot %d, player %llu)\n",
+                    PlatNetAddrStr(from, a), t->sec[i].slot == 0xFF ? -1 : t->sec[i].slot,
+                    (unsigned long long)t->sec[i].playerId);
+        }
+        PcSecWipe(&p, sizeof p);
+        Wire(t, from, w, PcSecSeal(&t->sec[i], &t->secSt, w, 0, w), nowNs);   // an empty DATA: connected
+    } else {
+        t->secSt.plain++;
+    }
+}
+
+/**
+ * A datagram on a secure transport: a handshake packet (handled here), or DATA opened into @p d.
+ * @return the plain datagram's length, or 0 (nothing for the caller)
+ */
+static int SecIn(PcNetTransport* t, const PlatNetAddr* from, unsigned char* d, int n, uint64_t nowNs)
+{
+    unsigned char plain[kNetWireMax];
+    int i = PcNetPeerFind(t, from, 0), len;
+    if (n < 1) {
+        t->secSt.plain++;
+        return 0;
+    }
+    if (d[0] != kSecData) {
+        if (t->secMode == kNetSecServer) {
+            SecServerHandshake(t, from, d, n, nowNs);
+        } else if (i < 0 || !PcSecClientTake(t->secCli, &t->sec[i], d, n)) {
+            t->secSt.plain++;
+        } else if (t->secCli->state == kSecCliResponse) {
+            unsigned char w[kSecResponseBytes];
+            Wire(t, from, w, PcSecClientHandshake(t->secCli, w), nowNs);    // answer the challenge at once
+        }
+        return 0;
+    }
+    if (i < 0 || !t->sec[i].on) {
+        t->secSt.unknownAddr++;     // no connection from this address (a spoofed source, or a forgotten peer)
+        return 0;
+    }
+    len = PcSecOpen(&t->sec[i], &t->secSt, d, n, plain);
+    if (len < 0) {
+        return 0;
+    }
+    if (t->secMode == kNetSecClient && t->secCli->state == kSecCliResponse) {
+        t->secCli->state = kSecCliConnected;
+        fprintf(stderr, "[net] client: the token handshake is done\n");
+    }
+    if (len == 0) {
+        t->peer[i].lastInNs = nowNs;
+        return 0;                   // the server's confirmation
+    }
+    memcpy(d, plain, (size_t)len);
+    return len;
+}
+
 int PcNetRecv(PcNetTransport* t, uint64_t nowNs, PlatNetAddr* from, int* peer, void* msg, int cap)
 {
-    unsigned char d[kNetHeaderBytes + 1200 + 16];
+    unsigned char d[kNetWireMax];
     PcNetSimItem it;
     int n;
     PcNetFlush(t, nowNs);
@@ -332,6 +519,9 @@ int PcNetRecv(PcNetTransport* t, uint64_t nowNs, PlatNetAddr* from, int* peer, v
             if (n <= 0) {
                 return 0;
             }
+        }
+        if (t->secMode && (n = SecIn(t, from, d, n, nowNs)) <= 0) {
+            continue;
         }
         if (n < kNetHeaderBytes || Get32(d) != kMagic || n - kNetHeaderBytes > cap) {
             t->badPackets++;
