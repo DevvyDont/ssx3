@@ -1636,6 +1636,7 @@ void cGame::update()
                 if (!(cPauseState_Flags & 2)) {
                     cBucketMan_applyBucket(&gBucketMan, 1);
                 }
+                PC_HOOK(tick_input, this); // PC: the pads as this AI tick reads them (pc/record/inputrecord.cpp)
                 AI->update();
                 if (!(cPauseState_Flags & 0x10)) {
                     cBucketMan_updateBucket(&gBucketMan, 2);

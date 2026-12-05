@@ -270,6 +270,20 @@ int SaveFsRemoveTree(const char* path)
     return SaveFsRmdir(path);
 }
 
+void* SaveFsOpen(const char* path, const char* mode)
+{
+#ifdef _WIN32
+    wchar_t* w = Wide(path);
+    wchar_t* wm = Wide(mode);
+    FILE* f = w && wm ? _wfopen(w, wm) : NULL;
+    free(w);
+    free(wm);
+    return f;
+#else
+    return fopen(path, mode);
+#endif
+}
+
 int SaveFsReadAll(const char* path, unsigned char** data, unsigned int* size)
 {
     SaveFsInfo info;

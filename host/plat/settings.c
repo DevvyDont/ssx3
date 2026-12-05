@@ -104,6 +104,8 @@ static const sSettingDef kDefs[] = {
                             "0: the PS2's text (notes/port/TEXT.md)"},
     {"game", "classic", "0", "1: every PC feature that changes the game at its classic value (the PS2's behaviour), "
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
+    {"game", "input_record", "0", "1: record the riders' pad input at every race tick, a file per race in the save "
+                                  "folder's input_records (notes/online/INPUT_STATS.md); 0: off"},
     {"input", "button_prompts", "auto", "the button pictures (help bars, hints, Controller Settings): auto (the "
                                         "controller or keyboard used last), xbox, ps4, ps5, switch, keyboard, or ps2 "
                                         "(the game's own; classic = 1 too)"},

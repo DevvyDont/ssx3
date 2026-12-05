@@ -50,6 +50,11 @@ int SaveFsRename(const char* from, const char* to);
 /** Deletes @p path and, for a directory, everything in it; returns 0, or -1 when something stayed. */
 int SaveFsRemoveTree(const char* path);
 
+/**
+ * Opens file @p path with fopen's @p mode ("rb", "wb", "ab" ...); the path is UTF-8 on every host (Windows: _wfopen).
+ * Round N0d (pc/record/inputrecord.cpp: a file written in pieces). @return the FILE* (as void*), or 0
+ */
+void* SaveFsOpen(const char* path, const char* mode);
 /** Reads all of file @p path into a malloc'd buffer (*@p data, may be 0 for an empty file); returns 0 or -1. */
 int SaveFsReadAll(const char* path, unsigned char** data, unsigned int* size);
 

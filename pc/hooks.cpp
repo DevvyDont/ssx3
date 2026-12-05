@@ -17,4 +17,4 @@
 // The hooks so far are defined with their features: options_screen, options_select, options_game_screen,
 // options_game_select (pc/options.cpp);
 // game_lock30fps (pc/framerate.cpp); locale_text (pc/text.cpp); title_update (pc/title.cpp); keyboard_update
-// (pc/textentry.cpp).
+// (pc/textentry.cpp); tick_input (pc/record/inputrecord.cpp).
