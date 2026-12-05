@@ -422,11 +422,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
         exit(3);                    // nothing to race against (a later round: back to the front end)
     }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing) {
-        // a desync (DESIGN 4.6.3): the race again from its load, then the log fast-forwarded
-        // A load after a mid-race exit is not a fresh load: AI riders 2 and 3's ground contact parted from the
-        // server's by tick 30 (statehash r2.ground, r3.ground), while a load after a race left in its first ticks
-        // matched. So the race is loaded twice: a scrub race, started and left at its first tick, then the real one.
-        fprintf(stderr, "[net] client: resynchronising: the race is reloaded (twice)\n");
+        // a desync (DESIGN 4.6.3): the race again from its load, then the log fast-forwarded. A reload is a fresh
+        // load (race.cpp's race_seed resets the scripts' play counts, RACE.md section 3): no scrub race since N1E.
+        fprintf(stderr, "[net] client: resynchronising: the race is reloaded\n");
         g.resyncing = 1;
         g.started = 0;
         g.loaded = 0;
@@ -454,17 +452,6 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 WriteResume(c);
             }
             g.loaded = PcRaceLoad(&d, c->acc.slot < kNetMaxSlots ? c->acc.slot : -1);
-        }
-        if (g.resyncing == 1 && g.loaded && game) {
-            // the scrub race: started here and left at once, then the real load (see Resync's note)
-            if (PcRaceAtBarrier()) {
-                PcRaceStart();
-            } else if (PcRaceTick() >= 1) {
-                PcRaceAbort();
-                g.resyncing = 2;
-                g.loaded = 0;
-            }
-            return;
         }
         if (g.loaded && game && PcRaceAtBarrier()) {
             PcNetClientReady(c);

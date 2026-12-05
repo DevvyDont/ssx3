@@ -37,6 +37,7 @@
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "replay/replay.h"
+#include "scripter/ssxscriptengine.h"
 
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
@@ -308,6 +309,24 @@ int RequestNextFromList()
     return 1;
 }
 
+/**
+ * SSX3_RACE_ABORT=T[,T2...] (a test fault): race k of the process (1 = the first) is abandoned after race tick T_k, as
+ * PcRaceAbort does; SSX3_RACE's list then goes on with its next race. 0 or a missing entry: that race runs on.
+ */
+int AbortDue(int race, int tick)
+{
+    static const char* const list = getenv("SSX3_RACE_ABORT");
+    const char* p = list;
+    for (int i = 1; p && *p && i < race; i++) {
+        p = strchr(p, ',');
+        p = p ? p + 1 : 0;
+    }
+    if (!p || !*p)
+        return 0;
+    int at = atoi(p);
+    return at > 0 && tick >= at;
+}
+
 /** Reads SSX3_RACE once, at the first front-end frame. */
 void BootOnce()
 {
@@ -398,6 +417,25 @@ void LogCost()
             "barrier", s.nTicks, sum / 1e6 / s.nTicks, v[s.nTicks / 2] / 1e6, v[s.nTicks * 99 / 100] / 1e6,
             v[s.nTicks - 1] / 1e6, s.heldFrames);
     free(v);
+}
+
+/**
+ * The script master table's play counts back to zero, as a fresh process has them. The game casts a category's
+ * pre-race and in-race scripts from its least-played ones (cSSXScriptEngine::GetScriptFromCategory) and counts every
+ * play (OnStartScript) for the life of the process, so without this the second load in a process picked the other of
+ * two pre-race scripts, posed the riders differently and differed from the first tick on (RACE.md section 3).
+ */
+void ResetScriptPlays()
+{
+    if (!ScriptEngine || !ScriptEngine->mpMasterTableHeader || !ScriptEngine->mpMasterTable)
+        return;
+    int n = ScriptEngine->mpMasterTableHeader->numScripts, played = 0;
+    for (int i = 0; i < n; i++) {
+        played += ScriptEngine->mpMasterTable[i].numTimesPlayed != 0;
+        ScriptEngine->mpMasterTable[i].numTimesPlayed = 0;
+    }
+    if (played)
+        HostLog("race", "the play counts of %d scripts reset", played);
 }
 
 #ifdef SSX3_DEDICATED
@@ -788,6 +826,7 @@ extern "C" void PcHook_race_seed(struct cGame* game)
     }
     if (s.phase != kLoading)
         return;
+    ResetScriptPlays();
     unsigned int st[6];
     cBxPseudoRng_Seed(st, s.desc.seed);
     sRoll.on = 0;
@@ -880,11 +919,15 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.introEnded = 1;
         HostLog("race", "intro skipped: the countdown is next (race tick %d)", s.curTick + 1);
     }
+    if (s.phase == kRunning && !s.abort && !s.finished && AbortDue(s.races, s.curTick))
+        s.abort = 1;                                            // SSX3_RACE_ABORT (a test fault)
     if (s.phase == kRunning && s.abort && !s.finished) {
         s.finished = 1;                                         // PcRaceAbort: the online client's resync
         s.leaving = 1;
         UnpinProfiles();
         HostLog("race", "race %d aborted after race tick %d: back to the front end", s.races, s.curTick);
+        if (sRaceList[0] && RequestNextFromList())
+            HostLog("race", "back to the front end for the next race");
         cGame_exit(game, 0);
         return 0;
     }
