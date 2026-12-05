@@ -10,9 +10,9 @@
 //    thread's stack); cAppMan::TimerTick / FracTick are replayed (below) and then put back;
 //  - across the whole rollback (saved before the restore, put back after the re-simulation): presentation state the
 //    re-simulation must not change, the stream manager and the hull-page table (RESIDENCY H2), the stream foci, the
-//    tags of the streamed images and light pages, BXrandom (each re-simulated frame starts from its first run's value:
-//    its crowd / particle draws repeat), and the sound library's state (EA's snd globals and its heap): the
-//    re-simulation's sound requests go to the restored copy and vanish with it. The stream manager's buffers and the
+//    tags of the streamed images and light pages, and the sound library's state (EA's snd globals and its heap): the
+//    re-simulation's sound requests go to the restored copy and vanish with it. (BXrandom, kept live until round
+//    N0A5, is in the set now: below.) The stream manager's buffers and the
 //    sound system's stream / FIFO buffers come from the presentation pool (host/plat/rollset.c), outside the set.
 //
 // Points are kept as a ring of journal entries (SSX3_ROLLBACK_SNAP=journal, Linux: the soft-dirty pages written in a
@@ -71,6 +71,15 @@
 // geometry. Each rollback's parts are timed (the cost lines' "per re-simulated frame"). A session's fast-forward
 // (PcRollbackCatchUp; SSX3_ROLLBACK_CATCHUP=T tests it) takes no points for ticks a rollback at its target could not
 // reach. PcRollbackRequest answers whether the ring can serve the request (kPcRollbackOutOfRing: resynchronise).
+//
+// Round N0A5 (notes/online/ROLLBACK.md §12): BXrandom, the presentation's generator, is rolled back with the set and
+// re-simulated (the re-simulated renders draw from it as the first runs did), so a correction leaves it as a run
+// without the wrong prediction would have: drawing it in a predicted frame no longer shifts every later draw (a
+// shattered tree's pieces, the particles). Each faithful re-simulated frame must start from its first run's value
+// (counted, "starting from another BXrandom"); SSX3_SYNCTEST_BX=live keeps it live as parts 1-4 did. A re-simulation
+// takes the points of its first two frames after the target, then of every second frame, and its last
+// (SSX3_ROLLBACK_RESIM_POINTS=N, copy mode; 1: all); a point it skipped is stale, and a rollback to it starts a frame
+// earlier. SSX3_SYNCTEST_DIFF leaves wrong re-simulations out and takes a correction's state as the frame's reference.
 #include <stdio.h>
 #include <string.h>
 
@@ -149,6 +158,8 @@ enum {
 };
 
 enum eSnap { kSnapJournal, kSnapCompare, kSnapCopy };
+/** Where BXrandom lives in a rollback (SSX3_SYNCTEST_BX): in the set (round N0A5), or kept live as in parts 1-4. */
+enum eBxMode { kBxSet, kBxLive, kBxScramble };
 
 /** An exact byte range [lo, hi). */
 struct sRange {
@@ -178,6 +189,8 @@ struct sFrameRec {
     unsigned int groups[kStateHashGroups];
     int finishTick;                 // the results gate: the AI tick that asked for kGFSM_Finishline (-1 none), at entry
     int state;                      // cGame::mCurrentStateID at entry (the transitions' log)
+    int stale;                      // its point is an older timeline's: a re-simulation through it took none (round
+                                    // N0A5, SSX3_ROLLBACK_RESIM_POINTS); a rollback to it starts a frame earlier
 };
 
 /** A point's journal entry: the pages written during frame j, with their contents at point j. */
@@ -207,7 +220,7 @@ struct sRollback {
     int snap;                       // eSnap
     int from;                       // the first AI state taking part
     int logEvery, fatal;
-    int bxScramble;                 // SSX3_SYNCTEST_BX=scramble: re-simulated frames start from a different BXrandom
+    int bxMode;                     // eBxMode: BXrandom in the set (default), or kept live (SSX3_SYNCTEST_BX)
     int testPause;                  // SSX3_SYNCTEST_PAUSE=N: every Nth first-run race frame pauses (a stall's stand-in)
     unsigned int pausedFrames;      // first-run frames paused (a stall, or the test's)
     int active;                     // the ring holds points of the current race
@@ -239,11 +252,16 @@ struct sRollback {
     unsigned char* seen;
     sCost cost, total;
     unsigned int failures, bxDraws, reports, deferred;
+    unsigned int bxDiverged;        // re-simulated frames that started from another BXrandom than their first runs
     // round N0A3: copy mode's point copy on a worker thread while main waits for its next tick (SSX3_ROLLBACK_ASYNC)
     int async;                      // 1: on (the default in copy mode)
     int resimRender;                // SSX3_ROLLBACK_RENDER (default 1): re-simulated frames run their render too
     int lean;                       // SSX3_ROLLBACK_LEAN (default 1, round N0A4): their dropped frames build no
                                     // geometry (host/gfx GfxLean)
+    int resimPoints;                // SSX3_ROLLBACK_RESIM_POINTS=N (round N0A5; copy mode): a re-simulation takes the
+                                    // points of its first two frames after the target, of every Nth, and its last
+                                    // (default 2; 1: every one)
+    unsigned int resimSkipped, staleTargets;    // points a re-simulation did not take; rollbacks moved a frame back
     int renderBias;                 // the renders begun by re-simulations (not first runs)
     int inRender;                   // a re-simulated frame's render runs
     int asyncCheck;                 // SSX3_ROLLBACK_ASYNC_CHECK=1: each worker copy compared with the set at the entry
@@ -377,12 +395,14 @@ void Init()
     s.logEvery = (e = getenv("SSX3_ROLLBACK_LOG")) ? atoi(e) : 600;
     s.fatal = (e = getenv("SSX3_SYNCTEST_FATAL")) ? atoi(e) : 0;
     s.testPause = (e = getenv("SSX3_SYNCTEST_PAUSE")) ? atoi(e) : 0;
-    s.bxScramble = (e = getenv("SSX3_SYNCTEST_BX")) && !strcmp(e, "scramble");
+    s.bxMode = !(e = getenv("SSX3_SYNCTEST_BX")) ? kBxSet : !strcmp(e, "scramble") ? kBxScramble
+             : !strcmp(e, "live") ? kBxLive : kBxSet;
     s.diffDir = (e = getenv("SSX3_SYNCTEST_DIFF")) && *e ? e : 0;
     s.async = s.snap == kSnapCopy && !((e = getenv("SSX3_ROLLBACK_ASYNC")) && *e && !atoi(e));
     s.asyncCheck = (e = getenv("SSX3_ROLLBACK_ASYNC_CHECK")) ? atoi(e) : 0;
     s.resimRender = !((e = getenv("SSX3_ROLLBACK_RENDER")) && *e && !atoi(e));
     s.lean = !((e = getenv("SSX3_ROLLBACK_LEAN")) && *e && !atoi(e));
+    s.resimPoints = s.snap != kSnapCopy ? 1 : (e = getenv("SSX3_ROLLBACK_RESIM_POINTS")) && atoi(e) > 0 ? atoi(e) : 2;
     s.gate = (e = getenv("SSX3_ROLLBACK_GATE")) && *e ? atoi(e) : 1;
     s.gateLag = (e = getenv("SSX3_ROLLBACK_GATE_LAG")) && *e ? atoi(e) : -1;
     s.wrong = (e = getenv("SSX3_SYNCTEST_WRONG")) ? atoi(e) : 0;
@@ -459,7 +479,8 @@ void BuildRanges(cGame* game)
             AddObject(s.keepB, &s.nkeepB, t.m_pDataTag, t.m_uiNumTag * sizeof *t.m_pDataTag, "streamed tags");
         }
     }
-    AddObject(s.keepB, &s.nkeepB, BXrandom, sizeof(unsigned int) * 6, "BXrandom");
+    if (s.bxMode != kBxSet)                 // (parts 1-4: kept live, each re-simulated frame from its first run's)
+        AddObject(s.keepB, &s.nkeepB, BXrandom, sizeof(unsigned int) * 6, "BXrandom");
     // the riders' surface-sound state, which the sound callbacks of cSSXAudio::Update write in the render
     // (HandleGlide / HandleAIGlide / HandleCarve: the glide loop restarts when the surface differs from LastSnowType),
     // and their wipeout sounds' handles, which the seamed wipeout calls store (soundsys.cpp cSSXAudio_WipeoutSlide /
@@ -1194,6 +1215,7 @@ void Record(cGame* game, unsigned int f)
     sFrameRec& r = Rec(f);
     const cAI* ai = game->AI;
     r.valid = 1;
+    r.stale = 0;                            // (its point was just taken)
     r.ai = ai;
     r.aiTick = ai->AITick;
     r.raceTick = ai->EventTimerTick;
@@ -1235,7 +1257,26 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f);
 /** The oldest frame a rollback at the entry of frame @p f can go back to (the ring's points, less a margin of 2). */
 unsigned int OldestFrame(unsigned int f)
 {
-    return f - s.base < s.ring - 2 ? s.base : f - (s.ring - 2);
+    unsigned int o = f - s.base < s.ring - 2 ? s.base : f - (s.ring - 2);
+    while (o < f && Rec(o).stale)
+        o++;                                // (round N0A5: a stale point is no start, TargetPoint)
+    return o;
+}
+
+/**
+ * The point a rollback to frame @p g starts from: g, or the newest frame before it whose point is not stale (one
+ * frame back with SSX3_ROLLBACK_RESIM_POINTS=2: no re-simulation skips two points in a row), when that is still in the
+ * ring for a rollback from @p f (as far back as OldestFrame). @return the frame, or ~0u when there is none.
+ */
+unsigned int TargetPoint(unsigned int g, unsigned int f)
+{
+    while (Rec(g).stale) {
+        if (g == s.base || f - (g - 1) > s.ring - 2 || !Rec(g - 1).valid || Rec(g - 1).ai != s.ai)
+            return ~0u;
+        g--;
+        s.staleTargets++;
+    }
+    return g;
 }
 
 /** Logs an online request the ring cannot serve (round N0A4: with the ring's reach, against the session's depth). */
@@ -1260,7 +1301,7 @@ void OnlineRollback(cGame* game, unsigned int f)
         g--;
     }
     // g: the oldest frame at or after the tick (a frame whose tick is the target, or a paused frame just before it)
-    if (g == f || Rec(g).aiTick != tick) {
+    if (g == f || Rec(g).aiTick != tick || (g = TargetPoint(g, f)) == ~0u) {
         TooDeep(tick, f);
         return;
     }
@@ -1271,6 +1312,51 @@ void OnlineRollback(cGame* game, unsigned int f)
     else
         PcSmoothRollback(game, 1);          // ... and corrected: their visual offsets
     s.inOnline = 0;
+}
+
+/**
+ * BXrandom at the start of re-simulated frame @p j. In the set (the default since round N0A5) it is what the restore
+ * and the frames before it left: a faithful re-simulation (its render included) starts each frame from its first run's
+ * value, which is checked (bxDiverged; not in a wrong re-simulation), and a correction (online, or the sync test's
+ * predicted frame) gives the frame's record its corrected value. SSX3_SYNCTEST_BX=live sets each frame's first-run
+ * value (parts 1-4), =scramble a scrambled one (the test that the simulation never reads BXrand).
+ */
+void BxFrameStart(unsigned int j)
+{
+    sFrameRec& r = Rec(j);
+    if (s.bxMode != kBxSet) {
+        memcpy(BXrandom, r.bx, sizeof r.bx);
+        if (s.bxMode == kBxScramble)
+            for (int i = 0; i < 6; i++)
+                BXrandom[i] ^= 0x9E3779B9u * (j + 1 + i);
+        return;
+    }
+    if (s.inWrong)
+        return;
+    if (s.inOnline || (j == s.wrongF && s.wrongF)) {
+        memcpy(r.bx, BXrandom, sizeof r.bx);
+        return;
+    }
+    if (memcmp(r.bx, BXrandom, sizeof r.bx) && s.bxDiverged++ < kMaxReports)
+        HostLog("rollback", "BXrandom diverged: re-simulated frame %u starts from %08x %08x, its first run from "
+                "%08x %08x", j, BXrandom[0], BXrandom[1], r.bx[0], r.bx[1]);
+}
+
+/**
+ * BXrandom at the end of a rollback to frame @p f (in the set): frame f's first run goes on from the re-simulated
+ * value, which its record takes (after a wrong re-simulation, a correction or an online rollback); a faithful
+ * re-simulation must end on the recorded value (checked as BxFrameStart does).
+ */
+void BxRollbackEnd(unsigned int f)
+{
+    if (s.bxMode != kBxSet)
+        return;
+    sFrameRec& r = Rec(f);
+    if (!s.inWrong && !s.inOnline && !s.wrongF && memcmp(r.bx, BXrandom, sizeof r.bx)
+        && s.bxDiverged++ < kMaxReports)
+        HostLog("rollback", "BXrandom diverged: the re-simulation to frame %u ends on %08x %08x, its first run's "
+                "entry %08x %08x", f, BXrandom[0], BXrandom[1], r.bx[0], r.bx[1]);
+    memcpy(r.bx, BXrandom, sizeof r.bx);
 }
 
 /**
@@ -1314,10 +1400,9 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         app->TimerTick = r.timerTick;
         app->FracTick = r.fracTick;
         Gfx()->setFrameCount(r.frameCount);
-        memcpy(BXrandom, r.bx, sizeof r.bx);             // its presentation draws as in its first run
-        if (s.bxScramble)                                   // the test that the simulation never reads BXrand
-            for (int i = 0; i < 6; i++)
-                BXrandom[i] ^= 0x9E3779B9u * (j + 1 + i);
+        BxFrameStart(j);
+        unsigned int bx0[6];
+        memcpy(bx0, BXrandom, sizeof bx0);
         if (s.inWrong)
             for (int i = 0; i < 2; i++)
                 memcpy(SSXApp->InputPads[i], wrongPads[i], kPadBytes);
@@ -1346,15 +1431,23 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         liveTimer += app->TimerTick - r.timerTick;          // vblanks delivered during the update
         if (s.resimSims != r.sims && !s.inWrong)
             Fail(g, "the frame simulated %d ticks; its first run %d", s.resimSims, r.sims);
-        if (memcmp(r.bx, BXrandom, sizeof r.bx))
-            s.bxDraws++;                                    // frames whose update drew BXrand (presentation)
+        if (memcmp(bx0, BXrandom, sizeof bx0))
+            s.bxDraws++;                                    // frames whose update or render drew BXrand
         if (next.can != cGarbageMan_mCurCan)
             cGarbageMan::Update();                          // the frame's render rotated the cans
         for (int i = 0; i < 2; i++)
             memcpy(SSXApp->InputPads[i], next.pads[i], kPadBytes);
         app->Tick = next.appTick;
         tu = Now();
-        ClosePoint(j + 1);
+        // the points of the rollback's next two frames (the likeliest next targets: confirmations move on by a tick
+        // or two a frame), then of every Nth, and the last
+        if (j + 1 == f || j + 1 - g <= 2 || (j + 1 - g) % (unsigned int)s.resimPoints == 0) {
+            ClosePoint(j + 1);
+            Rec(j + 1).stale = 0;
+        } else {
+            Rec(j + 1).stale = 1;
+            s.resimSkipped++;
+        }
         s.cost.resimPointNs += Now() - tu;
         Rec(j + 1).finishTick = s.finishTick;   // the point's state as re-simulated
         s.cost.resimFrames++;
@@ -1364,13 +1457,14 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
     app->TimerTick = liveTimer;
     app->FracTick = liveFrac;
     Gfx()->setFrameCount(liveFrames);
+    BxRollbackEnd(f);
     unsigned long long tb = Now();
     Keep(s.keepB, s.nkeepB, off, 0);
     KeepNotes(0);
     s.cost.keepNs += Now() - tb;
     PlatAudioHold(0);
-    if (s.diffDir)
-        DiffCount(s.diffRef);
+    if (s.diffDir && !s.inWrong && !s.inOnline && !s.wrongF)
+        DiffCount(s.diffRef);               // (a faithful rollback's: a wrong one or a correction changes the set)
     if (s.inOnline) {
         s.onlineRollbacks++;
         s.onlineFrames += f - g;
@@ -1402,6 +1496,8 @@ void SyncTest(cGame* game, unsigned int f)
             return;
         need -= r.sims;
     }
+    if ((g = TargetPoint(g, f)) == ~0u)
+        return;                             // (its point stale, and the frame before it out of the ring)
     if (s.wrong > 0 && s.wrongPending) {    // the correction: back to the wrong rollback's point, the recorded input
         if (Rec(s.wrongG).valid && Rec(s.wrongG).ai == s.ai && f - s.wrongG < s.ring - 2 && s.wrongG >= s.base)
             g = s.wrongG;
@@ -1519,8 +1615,10 @@ void LogCost(const char* when, const sCost& c)
             "included); per frame in all %.3f ms (max %.3f)", c.restoreNs / rb / 1e6, c.restoreMax / 1e6,
             c.resimNs / rb / 1e6, c.resimMax / 1e6, c.resimTicks ? c.resimNs / (double)c.resimTicks / 1e6 : 0.0,
             c.totalNs / fr / 1e6, c.totalMax / 1e6);
-    HostLog("rollback", "  re-simulated frames drawing BXrand %u; pool %u KB (peak %u, %d blocks)", s.bxDraws,
-            inUse / 1024, peak / 1024, blocks);
+    HostLog("rollback", "  re-simulated frames drawing BXrand %u; starting from another BXrandom than their first "
+            "runs %u (%s); pool %u KB (peak %u, %d blocks)", s.bxDraws, s.bxDiverged, s.bxMode == kBxSet ? "in the set"
+            : s.bxMode == kBxLive ? "SSX3_SYNCTEST_BX=live" : "SSX3_SYNCTEST_BX=scramble", inUse / 1024, peak / 1024,
+            blocks);
     if (s.resimRender)
         HostLog("rollback", "  re-simulated renders: %u (%.3f ms each, frames dropped)", c.renders,
                 c.renders ? c.renderNs / (double)c.renders / 1e6 : 0.0);
@@ -1529,6 +1627,10 @@ void LogCost(const char* when, const sCost& c)
             "%.3f, seam %.3f; per rollback: restore %.3f, kept ranges %.3f", (c.updateNs) / rf / 1e6,
             c.hashNs / rf / 1e6, c.renderNs / rf / 1e6, c.resimPointNs / rf / 1e6, c.seamNs / rf / 1e6,
             c.restoreNs / rb / 1e6, c.keepNs / rb / 1e6);
+    if (s.resimPoints > 1)
+        HostLog("rollback", "  re-simulations took every %d%s point: %u not taken (in the race), %u rollbacks started "
+                "a frame earlier (a stale point)", s.resimPoints, s.resimPoints == 2 ? "nd" : "th", s.resimSkipped,
+                s.staleTargets);
     if (s.split)
         HostLog("rollback", "  static part: %u of %u arena pages written in the race (%.1f MB), %.0f a point copied "
                 "(main); static check %llu pages, %u changed, %.3f ms a frame", PlatSetConversions(), s.arenaPages,
@@ -1668,7 +1770,13 @@ extern "C" void PcHook_update_end(struct cGame* game)
     if (!s.inResim && !s.resimRender)       // (with the render re-run: at the main wait, MainWaits)
         PcSndSeamUpdateEnd();
     if (s.diffDir && s.active && s.inResim) {
-        DiffResim(s.resimFrame, s.resimFrame - s.diffGroup);
+        if (s.inOnline || (s.resimFrame == s.wrongF && s.wrongF)) {
+            unsigned int slot = s.resimFrame % s.ring;  // a correction (round N0A5): the frame's corrected state is
+            CopySet(s.diffEnd[slot]);                   // its reference from now on
+            s.diffEndOf[slot] = s.resimFrame + 1;
+        } else if (!s.inWrong) {                        // (a wrong re-simulation is not compared)
+            DiffResim(s.resimFrame, s.resimFrame - s.diffGroup);
+        }
     } else if (s.diffDir && s.active && s.diffCur) {
         unsigned int slot = (s.diffCur - 1) % s.ring;
         CopySet(s.diffEnd[slot]);

@@ -1137,6 +1137,17 @@ void cPCGraphicsMan::addModelBox(const tInstanceRecord* instance, const t4Matrix
     r->mOpacity = opacity;
 }
 
+/** False with SSX3_GFX_RTLIGHTS=0: no real-time light query (the lit instances draw white, as before round S4). */
+static bool RtLightsOn()
+{
+    static int sOn = -1;
+    if (sOn < 0) {
+        const char* e = GfxGetEnv("SSX3_GFX_RTLIGHTS");
+        sOn = !e || *e != '0';
+    }
+    return sOn != 0;
+}
+
 /**
  * RenderModel (slot 95; cPS2GraphicsMan_RenderModel, the tools/.harness/results_host draft), its control flow with the
  * DMA replaced by draw records (RENDERER3D.md §3.1, MODELS.md §6):
@@ -1163,8 +1174,23 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
     mStats.mModelCalls++;
     mFrameHas3D = 1;
-    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance || GfxLean()) {
+    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance) {
         mStats.mModelSkipped++;
+        return;
+    }
+    if (GfxLean()) {
+        // a dropped frame (round N0A5): no geometry, but the real-time lights are still asked for. The game's
+        // cWorldLightMan::getRealTimeLights advances its light cache (LightCacheArray: an LRU of 32 entries), which
+        // later drawn frames read; skipping it left the cache, and so the lit instances' colours, unlike the first run
+        mStats.mModelSkipped++;
+        if (!(instance->m_iFlags & 0x4000) || !instance->m_Model || !material || !RtLightsOn())
+            return;
+        updateMatrices();
+        t4Vector lo, hi;
+        lo.x = instance->m_fvMin.m[0], lo.y = instance->m_fvMin.m[1], lo.z = instance->m_fvMin.m[2], lo.w = 1.0f;
+        hi.x = instance->m_fvMax.m[0], hi.y = instance->m_fvMax.m[1], hi.z = instance->m_fvMax.m[2], hi.w = 1.0f;
+        if ((flags & 0x400) || ClipBoundBox(lo, hi, mNetMatrix) != GM_CLIPCODE_OUTSIDE)
+            getRealTimeLights((tInstanceRecord*)instance);
         return;
     }
     quadTest(instance);
@@ -1198,13 +1224,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     if (instance->m_iFlags & 0x4000) {
         flags |= 1;
         mStats.mModelLit++;
-        static int sRtLights = -1;
-        if (sRtLights < 0) {
-            const char* e = GfxGetEnv("SSX3_GFX_RTLIGHTS");
-            sRtLights = !e || *e != '0';
-        }
-        // SSX3_GFX_RTLIGHTS=0: no light query (the instances draw white, as before round S4)
-        const cIrradiance* rt = sRtLights ? getRealTimeLights((tInstanceRecord*)instance) : 0;
+        const cIrradiance* rt = RtLightsOn() ? getRealTimeLights((tInstanceRecord*)instance) : 0;
         lights = rt ? rt->mVectors : 0;
     }
     cPCModelCache& cache = cPCModelCache::Get();
