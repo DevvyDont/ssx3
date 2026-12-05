@@ -1,0 +1,32 @@
+# host/game_runtime.txt: game functions of the units the host build drops (tools/port/host_link.py DROPPED: the Sony
+# SDK and runtime) that the host build still compiles from the game's own C, so the host runs the PS2's algorithms
+# and not the host C library's (online N0b, notes/online/DETERMINISM.md): the same results on every machine, and the
+# PS2's. tools/port/host_build.py cuts each one's `#ifdef SKIP_ASM` block (its //100% C) out of its unit, in the
+# unit's order and after the unit's preamble, into OUT/hc/tree/src/hostrt/<unit>.c, compiled as a game unit.
+# One per line: SYMBOL UNIT REASON. A change here needs a full rebuild.
+#
+# newlib's libm (fdlibm, float): the game's expf / logf (the input-map VM, lighting, the load timer, camera
+# triggers), tanf (the projection) and fmodf (music beats), with what they call
+expf                seg/seg_2FE810  wrapper (wf_exp.c): the input-map VM (cInputExec_execute), lighting, load timer
+__ieee754_expf      seg/seg_2FE810  e_expf.c
+logf                seg/seg_2FE810  wrapper (wf_log.c): the input-map VM, camera triggers, lighting, prettyFloat
+__ieee754_logf      seg/seg_2FE810  e_logf.c
+tanf                seg/seg_2FE810  s_tanf.c: cPS2GraphicsMan_SetViewportPerspective
+__ieee754_rem_pio2f seg/seg_2FE810  e_rem_pio2f.c (tanf)
+__kernel_rem_pio2f  seg/seg_2FE810  k_rem_pio2f.c (tanf)
+__kernel_tanf       seg/seg_2FE810  k_tanf.c (tanf)
+fmodf               seg/seg_2FE810  wrapper (wf_fmod.c): cSongInstance_GetTimeToNextBeat
+__ieee754_fmodf     seg/seg_2FE810  e_fmodf.c
+log                 seg/seg_2FE810  wrapper (w_log.c): cPS2GraphicsMan_AddTexture's texture LOD
+__ieee754_log       seg/seg_2FE810  e_log.c
+isnan               seg/seg_2FE810  s_isnan.c (log)
+matherr             seg/seg_2FE810  s_matherr.c (the wrappers' error path)
+fabsf               seg/seg_2FE810  sf_fabs.c (rem_pio2f, kernel_tanf)
+finitef             seg/seg_2FE810  sf_finite.c (expf)
+floorf              seg/seg_2FE810  sf_floor.c (kernel_rem_pio2f)
+isnanf              seg/seg_2FE810  sf_isnan.c (logf, fmodf)
+scalbnf             seg/seg_2FE810  sf_scalbn.c (kernel_rem_pio2f)
+copysignf           seg/seg_2FE810  sf_copysign.c (scalbnf)
+# newlib's stdlib: ties order as on the PS2 (cGameModeMan_sortScores / sortTimes, the menus, the bolt lists)
+qsort               seg/seg_316FB8  qsort.c (BSD): 15 game callers
+bsearch             seg/seg_316FB8  bsearch.c: CDVD_findFileNumber, getstringidbyindex
