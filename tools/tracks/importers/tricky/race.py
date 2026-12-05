@@ -122,7 +122,7 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
             if best is None or d < best[0]:
                 best = (d, k)
         st["track_path"] = best[1]
-    volumes = reset_volumes(up, s, pinst, names, prov)
+    volumes = reset_volumes(up, s, pinst, names, prov, unsupported)
     # a reset volume holding a start position is not a fall-out zone: the riders start in it (Snowdream's
     # Mdl_Trigger_ResetStart around the gate reset every rider every 41 ticks until it left; round T6A)
     held = [k for k, v in enumerate(volumes) if any(_inside(v, st["pos"]) for st in starts)]
@@ -158,17 +158,34 @@ def _has_reset(s, rec):
     return False
 
 
-def reset_volumes(up, s, pinst, names, prov):
+ANIM_NODES = (20, 256)      # MeshAnim, AnimObject: an object animated from the world's start (TRICKY.md 13.1)
+
+
+def _animated(s, rec):
+    """Whether the object's start entry (slot 0) runs an animation node: it moves the whole race."""
+    slot = rec[7]
+    if slot == 0xFFFF or slot >= len(s["slots"]) or not s["slots"][slot] or s["slots"][slot][0] < 0:
+        return False
+    return any(struct.unpack_from("<i", r)[0] == 0 and struct.unpack_from("<i", r, 8)[0] in ANIM_NODES
+               for r in s["effects"][s["slots"][slot][0]])
+
+
+def reset_volumes(up, s, pinst, names, prov, unsupported=None):
     """The objects whose slot set holds the reset effect, as oriented boxes (centre, three half-extent vectors, cm):
     - a collision mesh: its vertices' box in model space, through the instance's matrix;
     - otherwise (a sphere body: the rivers): the instance's world box (the PBD's, axis-aligned).
     A solid object resets on contact (half extents + SOLID_MARGIN); a trigger (no solid bit) when inside (a half
-    extent at least THIN: Garibaldi's ResetZones are 40 x 40 m planes)."""
-    out = []
+    extent at least THIN: Garibaldi's ResetZones are 40 x 40 m planes).
+    A reset object animated from the start (a moving hazard: Megaplex's rotating pinball door) is left out, to
+    @p unsupported: without its motion it is a fixed object that resets every rider who touches it, lap after lap."""
+    out, moving = [], []
     for n, ins in enumerate(pinst):
         rec = s["records"][s["instances"][n]]
         if not _has_reset(s, rec) or rec[5] == ssf.METHOD_NONE or not rec[3] & ssf.FLAG_TRIGGER:
             continue                # no collision or no hit report: the effect can never fire (the 4x4 crowds)
+        if _animated(s, rec):
+            moving.append(n)        # a moving hazard (Megaplex's rotating door): its motion is not played (T5A)
+            continue
         solid = bool(rec[3] & ssf.FLAG_SOLID)
         m = ins["matrix"]
         if rec[5] == ssf.METHOD_MESH and rec[6] < len(s["meshes"]):
@@ -192,4 +209,8 @@ def reset_volumes(up, s, pinst, names, prov):
                     "source": "tricky:%s.PBD:instance:%d" % (up, n)})
         prov.setdefault("race_reset_volumes", []).append({"id": "tricky:%s.PBD:instance:%d" % (up, n),
                                                           "src": {"name": names.get(n, ""), "solid": solid}})
+    if moving and unsupported is not None:
+        unsupported.append({"source": "tricky:%s.PBD:instances:%s" % (up, ",".join(str(n) for n in moving)),
+                            "what": "reset objects animated from the start (%s): their motion is not played, their "
+                            "reset left out (TRICKY.md 13.6)" % ", ".join(sorted({names.get(n, "?") for n in moving}))})
     return out

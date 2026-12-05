@@ -32,4 +32,6 @@ track_finish	src/main/gamemode.cpp:cGameModeMan::raceFinish	an imported track's 
 track_anchor	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine_FillOrientationFromObjectOrientationInfo	the scripts' "current location" anchor section of an imported track	-
 track_pause_menu	src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	an imported track's pause menu without Transport and Map	-
 track_results_option	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	an imported track's results without Go To Map and Next Event	-
+track_path_init	src/ai/computer.cpp:cRider::initPath	an imported track's lap gate: the laps after the first in the distance left (pc/tracks)	-
+track_path_dist	src/ai/computer.cpp:cRider_checkTrackPathEvents	an imported track's lap gate: the laps still to ride in the distance left (pc/tracks)	-
 script_cast	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine::GetScriptFromCategory	online: the cast (and OnStartScript's variations) from the race's own stream	-

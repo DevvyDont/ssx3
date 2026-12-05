@@ -1,4 +1,5 @@
 #include "common.h"
+#include "pc_hook.h"
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
@@ -3257,6 +3258,7 @@ void cRider::initPath(int flag)
     if (trackLen < res)
         res = 0.0f;
     mDistToFinish = MinDistanceLeft = trackLen - res;
+    PC_HOOK(track_path_init, this); // PC: an imported track's laps (pc/tracks)
     res = cPath_intersectPath1(AIPath, &mPosition, &PathPos, &PathDistXY, mAIPathHint, 1);
     PrevPathParam = PathParam = res;
     t4Vector pos2 = cPath_getPathPos_112180(AIPath, 0, res + 796.0f);
@@ -3719,6 +3721,7 @@ extern "C" void cRider_checkTrackPathEvents(cRider* vself, float* pathDistXY, fl
     cTrackPath* track = self->TrackPath;
     float cur = self->MinDistanceLeft;
     float distLeft = track->BaseDistanceLeft - trackParam;
+    PC_HOOK(track_path_dist, self, &distLeft); // PC: an imported track's laps (pc/tracks)
     self->mDistToFinish = distLeft;
     if (distLeft < cur)
     {

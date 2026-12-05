@@ -23,6 +23,7 @@ from pathlib import Path
 SCHEMA = "1.0.0"
 SCHEMA_11 = "1.1.0"         # written when any 1.1 chunk (IR.md 11) is present
 SCHEMA_12 = "1.2.0"         # written when the race chunk (IR.md 12) is present
+SCHEMA_13 = "1.3.0"         # written when the behaviours chunk (IR.md 13) is present
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -93,6 +94,8 @@ CHUNKS = {
     # schema 1.2
     "race.json": ("race", "sim"),
     "native/race.json": ("native_race", "sim"),
+    # schema 1.3
+    "behaviours.json": ("behaviours", "sim"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -211,6 +214,7 @@ class IR:
         self.cfaces = []            # CFACE tuples
         self.rails = []             # rails.json's list
         self.race = None            # schema 1.2 (IR.md 12): race.json's object, or None (no race data)
+        self.behaviours = None      # schema 1.3 (IR.md 13): behaviours.json's object, or None (no behaviours)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -271,6 +275,8 @@ def encode_files(ir):
         files["race.json"] = canonical_json(ir.race)
     if "race" in nat:
         files["native/race.json"] = canonical_json(nat["race"])
+    if ir.behaviours is not None:
+        files["behaviours.json"] = canonical_json(ir.behaviours)
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -286,7 +292,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
+    m["schema"] = SCHEMA_13 if "behaviours.json" in files else SCHEMA_12 if "race.json" in files else \
+        SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
     m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
                    for n, b in sorted(files.items())]
     m.setdefault("unsupported", [])
@@ -379,6 +386,8 @@ def read(d, check_canonical=False):
         ir.race = _load_json(listed["race.json"], "race.json")
     if "native/race.json" in listed:
         ir.native["race"] = _load_json(listed["native/race.json"], "native/race.json")
+    if "behaviours.json" in listed:
+        ir.behaviours = _load_json(listed["behaviours.json"], "behaviours.json")
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

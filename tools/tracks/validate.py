@@ -355,6 +355,60 @@ def check_budgets(ir, errs, info, course, sky):
     return rep
 
 
+def _box_ok(v):
+    axes = v.get("axes")
+    return _hexes(v.get("centre"), 3) is not None and isinstance(axes, list) and len(axes) == 3 and \
+        all(_hexes(a, 3) is not None for a in axes)
+
+
+def check_behaviours(ir, errs, info):
+    """IR 1.3's behaviours chunk (IR.md 13): force boxes (a unit direction, target >= 0, rate > 0, a ZBoost's target
+    height and snap), toggles (actions, instances that resolve to IR instances, trigger boxes) and the lap gate (one,
+    passes >= 2, on a race world)."""
+    b = ir.behaviours
+    if b is None:
+        return
+    if not isinstance(b, dict) or not isinstance(b.get("behaviours"), list):
+        errs.append("behaviours.json: no behaviours list")
+        return
+    ids = {e.get("id"): k for k, e in enumerate(ir.provenance.get("instances", [])) if isinstance(e, dict)}
+    count = {}
+    for k, v in enumerate(b["behaviours"]):
+        kind = v.get("kind") if isinstance(v, dict) else None
+        e = "behaviours.json %d (%s)" % (k, kind)
+        count[kind] = count.get(kind, 0) + 1
+        if kind == "force":
+            d = _hexes(v.get("dir"), 3)
+            t, r, sn = (_hexes([v.get(x)], 1) for x in ("target", "rate", "snap"))
+            zt = v.get("z_target")
+            if not _box_ok(v) or d is None or abs(math.sqrt(sum(x * x for x in d)) - 1.0) > 1e-3 or t is None or \
+                    t[0] < 0 or r is None or r[0] <= 0 or sn is None or sn[0] < 0 or \
+                    not isinstance(v.get("flat"), bool) or not isinstance(v.get("hold"), bool) or \
+                    (zt is not None and _hexes([zt], 1) is None) or not isinstance(v.get("source"), str):
+                errs.append("%s: centre, axes, a unit dir, target >= 0, rate > 0, flat, hold, z_target, snap >= 0, "
+                            "source" % e)
+        elif kind == "toggle":
+            acts = v.get("actions")
+            if not isinstance(acts, list) or not acts or any(a not in ("hide", "no_collision") for a in acts):
+                errs.append("%s: actions (hide, no_collision)" % e)
+            if not isinstance(v.get("instances"), list) or not v["instances"] or \
+                    any(i not in ids for i in v["instances"]):
+                errs.append("%s: instances that resolve to IR instances (provenance ids)" % e)
+            if not isinstance(v.get("triggers"), list) or not v["triggers"] or \
+                    any(not isinstance(t, dict) or not _box_ok(t) for t in v["triggers"]):
+                errs.append("%s: trigger boxes" % e)
+        elif kind == "lap_gate":
+            if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
+                errs.append("%s: passes >= 2" % e)
+            if ir.race is None or not ir.race.get("track_paths"):
+                errs.append("%s: a lap gate needs the race chunk's track paths" % e)
+        else:
+            errs.append("%s: unknown kind" % e)
+    if count.get("lap_gate", 0) > 1:
+        errs.append("behaviours.json: %d lap gates (at most 1)" % count["lap_gate"])
+    info.append("behaviours: %s" % ", ".join("%d %s" % (n, k) for k, n in sorted(count.items(), key=str)))
+
+
 def validate_ir(ir, d, quiet=False, course=None, sky=None):
     """[errors] of the IR @p ir (read from directory @p d); prints the summary unless @p quiet."""
     errs, info = [], []
@@ -367,6 +421,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_provenance(ir, errs)
     validate_obj.check_objects(ir, errs, info)
     check_race(ir, errs, info)
+    check_behaviours(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

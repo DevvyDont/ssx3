@@ -46,7 +46,8 @@ import shape  # noqa: E402
 COMPILER_VERSION = 6    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
-                        # collision carrier per collide model for imported instances, T6A)
+                        # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
+                        # in the behaviour member, version 2: forces, toggles, the lap gate, T5A)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -261,21 +262,76 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 1
+BEH_MAGIC, BEH_VERSION = b"PCTB", 2
+BEH_HEADER = struct.Struct("<4s7I")     # magic, version, resets, forces, triggers, targets, lap passes, lap length
+BEH_FLAT, BEH_SNAP, BEH_HOLD = 1, 2, 4  # a force's flags: no horizontal motion; a target height; held to its axis
+BEH_HIDE, BEH_NO_COLLISION = 1, 2       # a toggle target's actions
+BEH_NONE = 0xFFFFFFFF                   # a reset volume no toggle turns off
 
 
-def behaviour_member(ir):
-    """The world's behaviour member, data/worlds/<name>.beh (pc/tracks/race.cpp; COMPILER.md 8), or None when the IR
-    has no reset volumes: "PCTB", u32 version, u32 count, then per volume f32 centre[3] and f32 axis[3][3]."""
+def _box_words(v):
+    return [int(x, 16) for x in v["centre"] + v["axes"][0] + v["axes"][1] + v["axes"][2]]
+
+
+def lap_length(race):
+    """The distance one lap adds (cm): the jump in distance left where the course wraps, from the end of the track
+    path with the least distance left at its end to the start of the one with the most at its start (Megaplex: the
+    end of line 1, in the tube, to the start of line 0, at the top)."""
+    paths = race["track_paths"]
+    ln = lambda p: sum(I.hexf(n[3]) for n in p["nodes"])
+    top = max(I.hexf(p["distance_left"]) for p in paths)
+    end = min(I.hexf(p["distance_left"]) - ln(p) for p in paths)
+    return top - end
+
+
+def behaviour_member(ir, handles_of=None):
+    """The world's behaviour member, data/worlds/<name>.beh (pc/tracks/race.cpp; COMPILER.md 8, 11), or None when the
+    IR has no reset volumes and no behaviours. Little-endian: BEH_HEADER, then the reset volumes (12 f32: centre,
+    three half-extent axes, cm; u32 the toggle group whose opening turns it off, or BEH_NONE), the forces (a box, f32
+    dir[3], target cm/s, rate 1/s, u32 flags, f32 target height, snap cm), the toggle triggers (a box, u32 group), the
+    toggle targets (u32 instance handle (index << 8 | section), u32 group, u32 actions). @p handles_of: IR instance
+    index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
-    if not vols:
+    beh = (ir.behaviours or {}).get("behaviours", [])
+    if not vols and not beh:
         return None
-    out = BEH_MAGIC + struct.pack("<II", BEH_VERSION, len(vols))
+    forces, triggers, targets = b"", b"", b""
+    nf = nt = ng = 0
+    passes, lap = 0, 0.0
+    ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
+    group, group_of = 0, {}
+    for b in beh:
+        if b["kind"] == "force":
+            flags = (BEH_FLAT if b["flat"] else 0) | (BEH_SNAP if b["z_target"] is not None else 0) | \
+                (BEH_HOLD if b["hold"] else 0)
+            forces += struct.pack("<12I3I2II2I", *(_box_words(b) + [int(x, 16) for x in b["dir"]] +
+                                                [int(b["target"], 16), int(b["rate"], 16), flags,
+                                                 int(b["z_target"] or "0", 16), int(b["snap"], 16)]))
+            nf += 1
+        elif b["kind"] == "toggle":
+            acts = (BEH_HIDE if "hide" in b["actions"] else 0) | (BEH_NO_COLLISION if "no_collision" in b["actions"]
+                                                                  else 0)
+            hs = [h for i in b["instances"] for h in (handles_of or {}).get(ids[i], [])]
+            if not hs:
+                continue        # the door is not in this mode's world
+            for t in b["triggers"]:
+                triggers += struct.pack("<12II", *(_box_words(t) + [group]))
+                nt += 1
+            for h in hs:
+                targets += struct.pack("<3I", h, group, acts)
+                ng += 1
+            for i in b["instances"]:
+                group_of[i] = group
+            group += 1
+        elif b["kind"] == "lap_gate":
+            passes, lap = b["passes"], lap_length(ir.race)
+    resets = b""
     for v in vols:
         if I.hexf(v["delay"]) != 0.0:
             raise CompileError("reset volume %s: a delay is not implemented (pc/tracks)" % v["source"])
-        out += struct.pack("<12I", *[int(x, 16) for x in v["centre"] + v["axes"][0] + v["axes"][1] + v["axes"][2]])
-    return out
+        resets += struct.pack("<13I", *(_box_words(v) + [group_of.get(v["source"], BEH_NONE)]))
+    out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0)
+    return out + resets + forces + triggers + targets
 
 
 # ---- layout -------------------------------------------------------------------------------------------------------
@@ -507,6 +563,11 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     for t, src in extra:
         emit(t, None, src, True)
     stats["instances_ir"] = imap[0] + imap[1]
+    stats["handles_ir"] = {}                    # IR instance -> its compiled handles (the behaviour member's toggles)
+    for sec in (0, 1):
+        for idx, src in enumerate(imap[sec]):
+            if src >= 0:
+                stats["handles_ir"].setdefault(src, []).append(idx << 8 | sec)
     stats["carriers"] = len(carriers)
     stats["carried"] = len(extra)
     # rails
@@ -744,7 +805,7 @@ def main():
     low = name.lower()
     members = [("data/worlds/%s.sdb" % low, sdb), ("data/worlds/%s.ssb" % low, ssb)]
     try:
-        beh = behaviour_member(ir)
+        beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
     except CompileError as e:
         print("compile: %s" % e, file=sys.stderr)
         return 1
@@ -759,6 +820,7 @@ def main():
                                                                                  44 + SKIES.index(sky)),
                 "modes": sorted(set(modes), key=list(MODE_BITS).index), "patches": len(ir.patches),
                 "reset_volumes": len((ir.race or {}).get("reset_volumes", [])),
+                "behaviours": len((ir.behaviours or {}).get("behaviours", [])),
                 "beh_sha256": sha(beh) if beh else None})
     imap = lay["stats"].pop("instances_ir", None)
     rep["derived_match"] = lay["stats"]

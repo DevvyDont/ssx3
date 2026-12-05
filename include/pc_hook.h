@@ -155,6 +155,10 @@ PC_HOOK_DECL(track_pause_menu, (int* options, int* count));
 /* cOVState_FINAL_STANDINGS's option buttons: nonzero hides the button of @p option (cOVState_overlayOptionTextIDs:
  * Go To Map, Next Event) for an imported track. */
 PC_HOOK_DECL_INT(track_results_option, (int option));
+/* cRider::initPath, the rider's distance left just set at its start, and cRider_checkTrackPathEvents, the distance
+ * left just measured (in and out): an imported track's lap gate adds the laps still to ride (pc/tracks/race.cpp). */
+PC_HOOK_DECL(track_path_init, (struct cRider* rider));
+PC_HOOK_DECL(track_path_dist, (struct cRider* rider, float* distLeft));
 
 #else /* the PS2 build */
 
