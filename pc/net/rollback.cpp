@@ -1906,6 +1906,15 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
 
 extern "C" void PcRollbackOnline(int maxDepth)
 {
+    // round N1J: without the sound seam a re-simulation re-runs the sound calls against the live library and its
+    // banks stay in the set, which crashed a client in EA's mixer (ROLLBACK.md §6.1); only an explicit SSX3_SNDSEAM=0
+    // (a comparison) may roll back without it
+    const char* e = getenv("SSX3_SNDSEAM");
+    if (!PcSndSeamOn() && !(e && *e && !atoi(e)))
+        HostFatal("rollback", "online rollback without the sound seam (pc/net/sndseam.cpp RollsBack)");
+    if (!PcSndSeamOn() && s.onlineDepth == 0)
+        HostLog("rollback", "SSX3_SNDSEAM=0: online rollback without the sound seam (a comparison: sound calls "
+                "re-run, the banks in the set)");
     s.onlineDepth = maxDepth < 1 ? 1 : maxDepth > kMaxDepth ? kMaxDepth : maxDepth;
     s.request = -1;
     s.catchUpUntil = 0;

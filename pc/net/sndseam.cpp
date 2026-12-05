@@ -196,14 +196,36 @@ void Done(int id, const sPlatSeamResult* r)
     s.outer = 0;
 }
 
-/** Installs the seam before the game runs, when online rollback is on (as host/plat/rollset.c's pool); otherwise the
- * stubs go straight to the functions. */
+/**
+ * True when this process rolls back: SSX3_ROLLBACK, the sync test, or an online client (SSX3_CONNECT without
+ * SSX3_SERVER, as pc/net/netgame.cpp's Boot reads them; that constructor turns rollback on only at the session's
+ * start, and static initialisation runs in no set order between units, so the variables are read here).
+ *
+ * Round N1J: the online client was missing, so it rolled back without the seam. Its sound memory (the banks'
+ * StaticSoundMem) stayed in the set, and every re-simulated frame ran its sound calls again: a looped sound started in
+ * a re-simulated frame played twice, and the copy the game no longer knew outlived its bank. When the next location's
+ * bank was loaded into the same memory, that voice's MicroTalk decoder read the new bytes as a raw-sample patch, wrote
+ * thousands of samples past itself over EA's sound heap, and the mixer thread called a sample as a filter function
+ * (notes/online/ROLLBACK.md §6.1).
+ */
+bool RollsBack()
+{
+    const char* e;
+    if (((e = getenv("SSX3_ROLLBACK")) && atoi(e)) || ((e = getenv("SSX3_SYNCTEST")) && atoi(e) > 0))
+        return true;
+    const char* sv = getenv("SSX3_SERVER");
+    const char* cn = getenv("SSX3_CONNECT");
+    return !(sv && *sv) && cn && *cn;
+}
+
+/** Installs the seam before the game runs, when this process rolls back (RollsBack; as host/plat/rollset.c's pool);
+ * otherwise the stubs go straight to the functions. SSX3_SNDSEAM=0 leaves it out (comparisons only: online rollback
+ * refuses to start without it, pc/net/rollback.cpp). */
 struct sInstall {
     sInstall()
     {
         const char* e;
-        int rollback = ((e = getenv("SSX3_ROLLBACK")) && atoi(e)) || ((e = getenv("SSX3_SYNCTEST")) && atoi(e) > 0);
-        if (!rollback || ((e = getenv("SSX3_SNDSEAM")) && *e && !atoi(e)))
+        if (!RollsBack() || ((e = getenv("SSX3_SNDSEAM")) && *e && !atoi(e)))
             return;
         s.test = (e = getenv("SSX3_SNDSEAM_TEST")) ? atoi(e) : 0;
         void* entries[kFnCount];
