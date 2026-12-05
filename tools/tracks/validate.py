@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))    # -I leaves the script's folder out of sys.path
 import ir as I  # noqa: E402
+import validate_obj  # noqa: E402
 
 MAX_COORD = float(1 << 24)      # cm: a patch's points stay within +-167 km
 MAX_EXTENT = 20000.0            # cm: a patch spans at most 200 m
@@ -204,8 +205,8 @@ def check_sky(ir, errs):
             errs.append("sky: material %r does not resolve" % (m,))
     if len(set(mats)) != len(mats):
         errs.append("sky: a material listed twice")
-    if sky.get("geometry") not in ("none", "native"):
-        errs.append("sky: geometry must be none or native")
+    if sky.get("geometry") not in ("none", "native", "instances", "dome"):
+        errs.append("sky: geometry must be none, native, instances or dome (IR.md 5, 11.5)")
     elif sky.get("geometry") == "native" and "sky" not in ir.native:
         errs.append("sky: geometry native without native/sky.json")
 
@@ -277,6 +278,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_sky(ir, errs)
     check_markers(ir, errs, lo, hi)
     check_provenance(ir, errs)
+    validate_obj.check_objects(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

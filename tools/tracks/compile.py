@@ -31,11 +31,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))    # -I leaves the script's folder out of sys.path
 import ir as I  # noqa: E402
+import objects as O  # noqa: E402
+import objmap as OM  # noqa: E402
 import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-COMPILER_VERSION = 1    # bumped when the output for the same IR changes
+COMPILER_VERSION = 2    # bumped when the output for the same IR changes (2: T2's objects, IR 1.1)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -44,6 +46,9 @@ COURSE_BE = {"ARA1": 0, "BRA2": 1, "CRA3": 2, "DRA4": 3, "ERA5": 4, "ASS1": 5, "
 KIND_BE = {"race": range(0, 5), "slopestyle": range(5, 8), "bigair": range(8, 11), "halfpipe": range(11, 14)}
 SKIES = ("ASKY", "BSKY", "CSKY", "DSKY", "ESKY")
 T_MAT, T_PATCH, T_MODEL, T_INST, T_LIGHT, T_IMAGE, T_LPAGE, T_PATH, T_WSCRIPT = 0, 1, 2, 3, 6, 9, 10, 14, 16
+T_SPLINE, T_COLLIDE = 8, 12
+WS_HEAD12 = "001000000038000000000000"     # the world-script file's first 12 bytes on the disc (cookie 0x1000, ...)
+MODE_BITS = {"freeride": 1, "race": 2, "freestyle": 4}
 PAGE_ORDER = (9, 10, 0, 6, 7, 2, 3, 4, 5, 1, 8, 12, 11, 13, 15, 17, 20, 14, 16, 18, 21, 22)   # retail's page order
 RENDER_TYPES = (4, 5, 6, 7, 9, 10, 13, 20)      # left out of the sim id (PLAN 6): particles, lights, textures, audio
 COOKIE = b"\x00\x38\x00\x01"                     # tStreamDataHeader::m_cCookie as on the disc
@@ -253,7 +258,12 @@ def plan(ir, course_name, sky_name):
         course.append((T_PATCH, k, encode_patch(p, np_[k] if np_ else None, k << 8 | 0, 0, 0, img_id, lpg_id,
                                                 stats)))
     course.append((T_PATH, 0, encode_paths(ir.starts, ir.native.get("markers"))))
-    course.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
+    sky_objs = []
+    if ir.has_objects() or ir.sky.get("geometry") == "dome":
+        course_objs, sky_objs = emit_objects(ir, course_mats, sky_mats, stats)
+        course += course_objs
+    else:
+        course.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
     for k, mi in enumerate(sky_mats):
         sky.append((T_MAT, k, encode_material(ir.materials[mi], nm[mi] if nm else None, img_id)))
     ns = ir.native.get("sky")
@@ -270,6 +280,11 @@ def plan(ir, course_name, sky_name):
                 rid, lock, _, _, model = struct.unpack_from("<IBBhI", d, 0x78)
                 struct.pack_into("<IBBhI", d, 0x78, rid | 1, lock, 1, 1, model | 1)
             sky.append((b["type"], b["index"], bytes(d)))
+    elif ir.sky.get("geometry") in ("instances", "dome"):
+        sky += sky_objs
+        for b in (ns or {}).get("blocks", []):       # the sky's lights stay native (IR.md 8.4)
+            if b["type"] == T_LIGHT:
+                sky.append((T_LIGHT, b["index"], bytes(ns["blob"][b["offset"]:b["offset"] + b["size"]])))
     sky.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
     # which shared textures each page carries: the ones its section draws (unreferenced ones go with the course)
     sky_tex = set()
@@ -295,6 +310,131 @@ def plan(ir, course_name, sky_name):
     return {"sections": [(course_name, "course", course + shared_of(course_tex)),
                          (sky_name, "sky", sky + shared_of(sky_tex))],
             "shared": shared, "images": len(images), "lpages": len(lpages), "stats": stats}
+
+
+def dome_model(ir):
+    """IR.md 11.5: a camera-centred dome for `geometry: dome`, as an IR model (one node, one part: a strip per ring) and
+    its vertices: rings from the zenith down to 10 degrees below the horizon, u = azimuth / 2 pi, v = 0 at the zenith
+    and 1 at the horizon, normals inward."""
+    dm = ir.sky["dome"]
+    r = I.hexf(dm["radius"]) if isinstance(dm["radius"], str) else I.f32(dm["radius"])
+    rings, segs = dm["rings"], dm["segments"]
+    elev = [math.pi / 2 * (1 - k / rings) for k in range(rings + 1)] + [-math.pi / 18]
+    verts, strips = [], []
+    for k in range(len(elev) - 1):
+        n = 0
+        for j in range(segs + 1):
+            az = 2 * math.pi * j / segs
+            for e in (elev[k], elev[k + 1]):
+                p = (r * math.cos(e) * math.cos(az), r * math.cos(e) * math.sin(az), r * math.sin(e))
+                v = 1 - e / (math.pi / 2)
+                verts.append(tuple(I.f32(x) for x in p) + (I.f32(j / segs), I.f32(v)) +
+                             tuple(I.f32(-x / r) for x in p))
+                n += 1
+        strips.append(n)
+    mat = ir.sky["materials"].index(dm["material"])
+    model = {"materials": [dm["material"]], "anim_time": "00000000",
+             "nodes": [{"parent": -1, "matrix": None, "anim": None,
+                        "parts": [{"material": 0, "first": 0, "strips": strips}]}]}
+    del mat
+    return model, verts
+
+
+def emit_objects(ir, course_mats, sky_mats, stats):
+    """T2 (IR 1.1, COMPILER.md 7): the course's models, instances, collide models, splines and world-script block
+    (the collide tables and the spline data; no scripts), and the sky's models and instances (or its generated dome).
+    Returns (course blocks, sky blocks); the type-16 block's checksum is filled in by build()."""
+    nat = ir.native
+    mat_rid = ({m: k << 8 for k, m in enumerate(course_mats)}, {m: k << 8 | 1 for k, m in enumerate(sky_mats)})
+    models, verts, instances = list(ir.models), ir.vertices, list(ir.instances)
+    nmodels = list(nat.get("models") or [None] * len(models))
+    ninst = list(nat.get("instances") or [None] * len(instances))
+    vert_src = {}
+    if ir.sky.get("geometry") == "dome":
+        dm, dv = dome_model(ir)
+        vert_src[len(models)] = dv
+        models.append(dm)
+        nmodels.append(None)
+        instances.append(tuple([1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0]) +
+                         (1.0, len(models) - 1, -1, -1, 1, 0, I.MODES_ALL, 0, 0))
+        ninst.append(None)
+    sky_set = {t[17] for t in instances if t[20] == 1 and t[17] >= 0}
+    course_set = {t[17] for t in instances if t[20] == 0 and t[17] >= 0}
+    course_set |= set(range(len(models))) - sky_set - course_set
+    placed = {}                                     # (section, IR model) -> (rid, decoded, vmaps)
+    out = ([], [])
+    for sec, mset in ((0, course_set), (1, sky_set)):
+        for k, mi in enumerate(sorted(mset)):
+            irm = models[mi]
+            try:
+                rids = [mat_rid[sec][x] for x in irm["materials"]]
+            except KeyError:
+                raise CompileError("model %d: a material outside its section's list (sky: sky.materials)" % mi)
+            m, vmaps = OM.model_from_ir(irm, vert_src.get(mi, verts), nmodels[mi], k << 8 | sec, rids, ir.materials)
+            placed[(sec, mi)] = (k << 8 | sec, m, vmaps)
+            out[sec].append((T_MODEL, k, O.encode_model(m)))
+    if any(t[17] < 0 for t in instances):           # collision-only instances share an empty model (IR.md 11.3)
+        k = len(course_set)
+        m = OM.empty_model(k << 8)
+        placed[(0, -1)] = (k << 8, m, [])
+        out[0].append((T_MODEL, k, O.encode_model(m)))
+    # collide models and records
+    ncoll = nat.get("collision") or {}
+    cm_nat = ncoll.get("models") or [None] * len(ir.collision["models"])
+    per = []
+    for k, cm in enumerate(ir.collision["models"]):
+        c, p = OM.collide_from_ir(cm, ir.cvertices, ir.cfaces, cm_nat[k], stats)
+        per.append(p)
+        out[0].append((T_COLLIDE, k, O.encode_collide(c)))
+    rec_nat = ncoll.get("records") or [None] * len(ir.collision["records"])
+    scripts = ir.manifest.get("event_scripts") == "native"
+    records = [OM.record_from_ir(r, rec_nat[k], r["model"] << 8 if r["model"] >= 0 else OM.NONE,
+                                 per[r["model"]] if r["model"] >= 0 else None, scripts)
+               for k, r in enumerate(ir.collision["records"])]
+    handles, none_rec = [], None
+    counts = [0, 0]
+    for k, t in enumerate(instances):
+        sec = t[20]
+        rid, m, vmaps = placed[(sec, t[17])]
+        idx = counts[sec]
+        counts[sec] += 1
+        i = OM.instance_from_ir(t, ir.colors, ninst[k], m, vmaps, idx << 8 | sec, sec, sec, rid)
+        out[sec].append((T_INST, idx, O.encode_instance(i, m)))
+        if sec == 0:
+            if t[19] < 0:
+                if none_rec is None:
+                    none_rec = len(records)
+                    records.append({"method": 0, "init": OM.INIT_DEFAULT["none"], "script": OM.NONE, "model": OM.NONE,
+                                    "surfaces": [[0x7149F2CA, 0, 0xFFFF0000]]})
+                handles.append(none_rec)
+            else:
+                handles.append(t[19])
+    stats["mode_masked"] = sum(1 for t in instances if t[22] != I.MODES_ALL)
+    # rails
+    want = 0
+    for md in ir.manifest.get("event", {}).get("modes", []):
+        want |= MODE_BITS[md]
+    rail_nat = nat.get("rails") or [None] * len(ir.rails)
+    sdata, base, k = [], 0, 0
+    stats["rails_out"] = stats["rails_inactive"] = 0
+    for r, nr in zip(ir.rails, rail_nat):
+        if not r.get("modes", I.MODES_ALL) & want:
+            stats["rails_out"] += 1
+            continue
+        stats["rails_inactive"] += 0 if r.get("active", True) else 1
+        sp, sd = OM.rail_from_ir(r, nr, k << 8, k, base)
+        out[0].append((T_SPLINE, k, O.encode_spline(sp, k, base)))
+        sdata.append(sd)
+        base += len(sp["segments"])
+        k += 1
+    head = {f: 0 for f in O.WS_FIELDS}
+    h12 = bytes.fromhex((nat.get("wscript") or {}).get("head12", WS_HEAD12))
+    head["cookie"], head["coldfusion"], head["scriptcookie"] = h12[0:4], h12[4:8], h12[8:12]
+    for f in ("global", "inst", "mission", "process", "task", "headers"):
+        head[f] = O.WS_HEAD
+    out[0].append((T_WSCRIPT, 0, O.encode_wscript({"head": head, "scripts": b"", "records": records,
+                                                   "handles": handles, "splines": sdata})))
+    return out
 
 
 def page_bytes(section_index, blocks):
@@ -335,6 +475,14 @@ def pools(blocks, kind):
 def build(ir, course_name, sky_name):
     lay = plan(ir, course_name, sky_name)
     sections = lay["sections"]
+    # the world-script blocks carry the header's checksum (+0xC), computed over every other block
+    checksum = world_checksum(sections)
+    for i, (name, kind, blocks) in enumerate(sections):
+        for j, (t, idx, data) in enumerate(blocks):
+            if t == T_WSCRIPT and data != bytes(len(data)):
+                d = bytearray(data)
+                struct.pack_into("<I", d, 0xC, checksum)
+                blocks[j] = (t, idx, bytes(d))
     pages, hulls, ssb = [], [], bytearray()
     for i, (name, kind, blocks) in enumerate(sections):
         page = page_bytes(i, blocks)
@@ -352,7 +500,6 @@ def build(ir, course_name, sky_name):
         tables.append(t)
     shared_t = [0] * S.NUM_TYPES
     shared_t[T_IMAGE], shared_t[T_LPAGE] = lay["images"], lay["lpages"]
-    checksum = world_checksum(sections)
     out = bytearray(S.HDR.pack(COOKIE, checksum, len(sections), len(sections), len(hulls), 0, *shared_t))
     for i, (name, kind, blocks) in enumerate(sections):
         out += S.SEC.pack(name.encode("ascii").ljust(16, b"\0"), 1, 1, i, i, *tables[i])
@@ -505,6 +652,16 @@ def main():
             s["pool_blocks_max"], s["largest"]))
     print("compile: texture ids %d of %d (images %d, light pages %d); heap %d bytes" % (
         rep["texture_ids"], BIND_IDS, lay["images"], lay["lpages"], rep["heap_bytes"]))
+    if ir.has_objects():
+        st = lay["stats"]
+        nb = {t: sum(1 for _, _, bl in lay["sections"] for b in bl if b[0] == t) for t in (T_MODEL, T_INST, T_SPLINE,
+                                                                                          T_COLLIDE)}
+        print("compile: objects: %d models, %d instances (%d mode-masked: all modes until T5), %d collide models, "
+              "%d splines (%d rails left out by mode, %d inactive)" % (
+                  nb[T_MODEL], nb[T_INST], st.get("mode_masked", 0), nb[T_COLLIDE], nb[T_SPLINE],
+                  st.get("rails_out", 0), st.get("rails_inactive", 0)))
+        if st.get("spheres"):
+            print("compile: spheres as meshes: %d spheres in %d bodies" % (st["spheres"], st["bodies"]))
     if ir.native.get("patches"):
         st = lay["stats"]
         print("compile: native hints used; derived = retail on %d / %d / %d of %d patches (sphere / box / corners), "

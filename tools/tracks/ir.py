@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 SCHEMA = "1.0.0"
+SCHEMA_11 = "1.1.0"         # written when any 1.1 chunk (IR.md 11) is present
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -32,6 +33,17 @@ assert PATCH.size == 0x104
 # +0x1A6..+0x1AF, 0
 NATIVE_PATCH = struct.Struct("<8sHH4f6f12f10sH")
 assert NATIVE_PATCH.size == 0x70
+
+# schema 1.1 (IR.md 11): vertices.bin (pos 3, uv 2, normal 3), instances.bin (matrix 16, scale, model, colors,
+# collision, section, flags, modes, 0, 0), cvertices.bin (pos 3), cfaces.bin (3 vertex indices)
+VERTEX = struct.Struct("<8f")
+INSTANCE = struct.Struct("<16ff3iBBBBI")
+CVERTEX = struct.Struct("<3f")
+CFACE = struct.Struct("<3H")
+assert VERTEX.size == 32 and INSTANCE.size == 0x58
+IF_DEFORM = 1
+MODES_ALL = 7
+COLLIDE_METHODS = ("none", "mesh", "box", "spheres")
 
 PF_COLLIDE, PF_CLAMP_U, PF_CLAMP_V, PF_SPARKLE, PF_RESET, PF_NO_COLLISION = 1, 2, 4, 8, 16, 32
 PATCH_FLAGS = PF_COLLIDE | PF_CLAMP_U | PF_CLAMP_V | PF_SPARKLE | PF_RESET | PF_NO_COLLISION
@@ -62,7 +74,23 @@ CHUNKS = {
     "native/sky.json": ("native_sky", "render"),
     "native/sky.bin": ("blob", "render"),
     "native/markers.json": ("native_marker", "sim"),
+    # schema 1.1
+    "models.json": ("models", "render"),
+    "vertices.bin": ("vertices", "render"),
+    "instances.bin": ("instances", "sim"),
+    "colors.bin": ("colors", "render"),
+    "collision.json": ("collision", "sim"),
+    "cvertices.bin": ("cvertices", "sim"),
+    "cfaces.bin": ("cfaces", "sim"),
+    "rails.json": ("rails", "sim"),
+    "native/models.json": ("native_model", "render"),
+    "native/instances.json": ("native_inst", "sim"),
+    "native/collision.json": ("native_coll", "sim"),
+    "native/rails.json": ("native_rail", "sim"),
+    "native/wscript.json": ("native_wscr", "sim"),
 }
+CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
+             "cfaces.bin", "rails.json")
 REQUIRED = ("patches.bin", "textures.json", "textures.bin", "materials.json", "sky.json", "markers.json",
             "provenance.json")
 
@@ -168,6 +196,19 @@ class IR:
         self.starts = []
         self.provenance = {"patches": [], "textures": [], "materials": [], "starts": []}
         self.native = {}
+        # schema 1.1 (IR.md 11); the JSON kinds as their JSON (floats as hex strings), the binary ones as tuples
+        self.models = []            # models.json's list
+        self.vertices = []          # VERTEX tuples
+        self.instances = []         # INSTANCE tuples
+        self.colors = b""           # RGBA bytes
+        self.collision = {"models": [], "records": []}
+        self.cvertices = []         # CVERTEX tuples
+        self.cfaces = []            # CFACE tuples
+        self.rails = []             # rails.json's list
+
+    def has_objects(self):
+        return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
+                    self.rails)
 
 
 def encode_files(ir):
@@ -209,7 +250,24 @@ def encode_files(ir):
         files["native/sky.bin"] = pack_chunk("blob", 1, nat["sky"]["blob"])
     if "markers" in nat:
         files["native/markers.json"] = canonical_json({"starts": nat["markers"]})
+    if ir.has_objects():
+        files["models.json"] = canonical_json({"models": ir.models})
+        files["vertices.bin"] = pack_chunk("vertices", VERTEX.size, b"".join(VERTEX.pack(*v) for v in ir.vertices))
+        files["instances.bin"] = pack_chunk("instances", INSTANCE.size,
+                                            b"".join(INSTANCE.pack(*v) for v in ir.instances))
+        files["colors.bin"] = pack_chunk("colors", 4, bytes(ir.colors))
+        files["collision.json"] = canonical_json(ir.collision)
+        files["cvertices.bin"] = pack_chunk("cvertices", CVERTEX.size, b"".join(CVERTEX.pack(*v) for v in ir.cvertices))
+        files["cfaces.bin"] = pack_chunk("cfaces", CFACE.size, b"".join(CFACE.pack(*v) for v in ir.cfaces))
+        files["rails.json"] = canonical_json({"rails": ir.rails})
+    for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
+                      ("rails", "rails"), ("wscript", "wscript")):
+        if key in nat and name in NATIVE_11:
+            files["native/%s.json" % name] = canonical_json(nat[key])
     return files
+
+
+NATIVE_11 = ("models", "instances", "collision", "rails", "wscript")
 
 
 def write(ir, out):
@@ -217,7 +275,7 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA
+    m["schema"] = SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
     m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
                    for n, b in sorted(files.items())]
     m.setdefault("unsupported", [])
@@ -295,6 +353,19 @@ def read(d, check_canonical=False):
                             "blob": unpack_chunk(listed.get("native/sky.bin", b""), "blob", 1)}
     if "native/markers.json" in listed:
         ir.native["markers"] = _load_json(listed["native/markers.json"], "native/markers.json")["starts"]
+    if "models.json" in listed:
+        ir.models = _load_json(listed["models.json"], "models.json")["models"]
+        ir.collision = _load_json(listed["collision.json"], "collision.json")
+        ir.rails = _load_json(listed["rails.json"], "rails.json")["rails"]
+        ir.vertices = _records(listed["vertices.bin"], "vertices", VERTEX)
+        ir.instances = _records(listed["instances.bin"], "instances", INSTANCE)
+        ir.colors = unpack_chunk(listed["colors.bin"], "colors", 4)
+        ir.cvertices = _records(listed["cvertices.bin"], "cvertices", CVERTEX)
+        ir.cfaces = _records(listed["cfaces.bin"], "cfaces", CFACE)
+    for name in NATIVE_11:
+        n = "native/%s.json" % name
+        if n in listed:
+            ir.native[name] = _load_json(listed[n], n)
     if check_canonical:
         files = encode_files(ir)
         for n, b in listed.items():
@@ -304,6 +375,11 @@ def read(d, check_canonical=False):
         if canonical_json(m2) != mb:
             raise IRError("manifest.json is not in canonical form")
     return ir
+
+
+def _records(b, kind, st):
+    d = unpack_chunk(b, kind, st.size)
+    return [st.unpack_from(d, i) for i in range(0, len(d), st.size)]
 
 
 def _slice(blob, off, size, what):

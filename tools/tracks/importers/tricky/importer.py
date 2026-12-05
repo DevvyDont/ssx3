@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Track import T1: SSX Tricky -> the Track IR, terrain kinds (notes/tracks/TRICKY.md, IR.md section 10).
+"""Track import T1-T2: SSX Tricky -> the Track IR: terrain (T1), objects (T2) (notes/tracks/TRICKY.md, IR.md 10-11).
 
     python3 -I tools/tracks/importers/tricky/importer.py (--iso ISO | --disc DIR) [--world GARI] COMMAND
         info              the world's members, the PBD tables (offsets, counts, spans), the AIP lanes
         survey            every world's PBD: the round trips and the surface values in use
         check             every round trip and claim TRICKY.md makes, on the disc; exits 1 on a failure
-        import -o DIR     write the IR (patches, textures, light pages, the sky's textures, the starts)
+        import -o DIR     write the IR: patches, textures, light pages, the starts; materials, models, instances,
+                          collision, rails and the sky's geometry (schema 1.1, world_objects.py)
 
 The disc is the user's own SSX Tricky (NTSC-U, SLUS_203.26, VER 1.00), read only; members are checked against the
 hashes this importer knows (`--any-revision` lets an unknown one through, named in the manifest). The output is
@@ -25,11 +26,14 @@ import aip  # noqa: E402
 import cofb  # noqa: E402
 import disc as discmod  # noqa: E402
 import pbd  # noqa: E402
+import mesh  # noqa: E402
 import refpack  # noqa: E402
+import ssf  # noqa: E402
 import ssh  # noqa: E402
 import surfaces  # noqa: E402
+import world_objects  # noqa: E402
 
-IMPORTER_VERSION = 1
+IMPORTER_VERSION = 2
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -187,6 +191,26 @@ def build(world):
     }
     if not world.revision_known:
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
+    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported,
+                                                 _map_names(world, "INTERNAL INSTANCES"), _map_names(world, "SPLINES"))
+    return out
+
+
+def _map_names(world, section):
+    """{index: editor name} of one section of the map member (the editor's text, on the disc). Instance names only
+    label the unsupported lists by kind; spline names are the rails' mode fallback (TRICKY.md 9.5), marked as
+    name-derived in provenance."""
+    text = world.member(".map").decode("latin-1").replace("\r", "")
+    lines = text.split("\n")
+    out = {}
+    for i, line in enumerate(lines):
+        if section + " BEGIN" in line:
+            for ln in lines[i + 3:]:
+                if ln.startswith("###"):
+                    break
+                p = ln.split()
+                if len(p) >= 2 and p[1].isdigit():
+                    out[int(p[1])] = p[0]
     return out
 
 
@@ -261,6 +285,7 @@ def check(world):
     seams = _lightmap_seams(world, pats)
     claim(min(seams, key=seams.get) == "s,t inset", "light pages: mean shared-edge difference %s"
           % ", ".join("%s %.1f" % kv for kv in sorted(seams.items())))
+    world_objects.check(world, claim)
     return fails
 
 
@@ -337,6 +362,7 @@ def survey(disc):
     for s in sorted(seen):
         where = " ".join("%s %d" % kv for kv in sorted(seen[s].items()))
         print("surface %2d: %5d  %s" % (s, sum(seen[s].values()), where))
+    world_objects.survey(disc)
 
 
 def info(world):
@@ -377,10 +403,13 @@ def main(argv=None):
             if not args.out:
                 ap.error("import needs -o DIR")
             import ir as irmod
-            h = irmod.write(build(world), args.out)
+            ir_ = build(world)
+            h = world_objects.write(ir_, args.out)
             print("IR written to %s, hash %s" % (args.out, h))
+            print(" ".join("%s %s" % kv for kv in ir_.v11_stats.items()))
     except (ImportError_, discmod.DiscError, pbd.PbdError, aip.AipError, ssh.SshError, refpack.RefPackError,
-            cofb.CofbError, surfaces.SurfaceError) as e:
+            cofb.CofbError, surfaces.SurfaceError, world_objects.ObjectsError, mesh.MeshError,
+            ssf.SsfError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1
     return 0

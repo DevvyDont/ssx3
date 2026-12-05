@@ -25,12 +25,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))     # tools/tracks (-I leaves the script's folder out of sys.path)
 import ir as I  # noqa: E402
+import objects as O  # noqa: E402
+import objmap as OM  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 
-VERSION = 1                     # bumped when the importer's output changes
+VERSION = 2                     # bumped when the importer's output changes (2: T2's objects, IR 1.1)
 KIND_OF = {"RA": "race", "SS": "slopestyle", "BA": "bigair", "HP": "halfpipe"}
 T_MAT, T_PATCH, T_MODEL, T_INST, T_LIGHT, T_IMAGE, T_LPAGE, T_PATH = 0, 1, 2, 3, 6, 9, 10, 14
+T_SPLINE, T_COLLIDE, T_WSCRIPT = 8, 12, 16
+OBJECT_TYPES = (T_MODEL, T_INST, T_SPLINE, T_COLLIDE, T_WSCRIPT)
 SKY_TYPES = (T_MODEL, T_INST, T_LIGHT)
 
 
@@ -241,17 +245,24 @@ def build(args):
         ir.provenance["starts"].append({"id": "bam:%s:path0:start:%d:%d" % (course, typ, arg),
                                         "src": {"id": "%d:%d" % (typ, arg)}})
     ir.native = {"patches": nat_patch, "textures": nat_tex, "materials": nat_mat, "markers": nat_mark}
-    if blocks:
-        ir.native["sky"] = {"blocks": blocks, "blob": blob}
+    done = (T_MAT, T_PATCH, T_PATH)
+    if args.terrain_only:
+        if blocks:
+            ir.native["sky"] = {"blocks": blocks, "blob": blob}
+    else:
+        import_objects(ir, course, cs, cb, sky_name, ss, sb, len(cmats))
+        done += OBJECT_TYPES
     if args.neutral:        # the shape another game's importer gives: no SSX 3 hints, no native sky geometry
         ir.native = {}
-        ir.sky["geometry"] = "none"
+        if ir.sky["geometry"] == "native":
+            ir.sky["geometry"] = "none"
     counts = {}
     for t, lst in cb.items():
-        if t not in (T_MAT, T_PATCH, T_PATH):
+        if t not in done:
             counts[t] = len(lst)
     unsupported = [{"source": "bam:%s:type:%d" % (course, t),
                     "what": "%d %s block(s) not in schema 1" % (n, S.TYPE_NAMES[t])} for t, n in sorted(counts.items())]
+    unsupported += getattr(ir, "manifest_unsupported", [])
     kind = args.kind or KIND_OF.get(course[1:3])
     if kind not in I.EVENT_KINDS:
         raise ImportError_("--kind: %s is not a race / slopestyle / big air / half pipe section" % course)
@@ -263,6 +274,90 @@ def build(args):
         "event": {"kind": kind, "modes": ["freeride"]}, "event_scripts": "none", "peak": 0,
         "unsupported": unsupported}
     return ir
+
+
+def import_objects(ir, course, cs, cb, sky_name, ss, sb, n_cmats):
+    """T2: the course's models, instances, collision (type 12 + type 16's collide tables) and splines, and the sky's
+    models and instances (section 1), into IR 1.1 (IR.md 11), with native hints; the sky's lights stay native."""
+    def dec(src, t, sec):
+        return {idx << 8 | sec: d for idx, d in src.get(t, [])}
+    course_objs = {t: dec(cb, t, cs) for t in OBJECT_TYPES}
+    sky_objs = {t: dec(sb, t, ss) for t in OBJECT_TYPES}
+    try:
+        cdec = O.decode_section(course_objs)
+        sdec = O.decode_section(sky_objs)
+    except O.CodecError as e:
+        raise ImportError_("%s / %s objects: %s" % (course, sky_name, e))
+    ws = next(iter(cdec[T_WSCRIPT].values()), None)
+    if ws is None:
+        raise ImportError_("%s has no world-script file (type 16)" % course)
+    nat = {"models": [], "instances": [], "collision": {"models": [], "records": []}, "rails": [],
+           "wscript": {"head12": b"".join(ws["head"][k] for k in ("cookie", "coldfusion", "scriptcookie")).hex()}}
+    prov = {"models": [], "instances": [], "collision": [], "collision_records": [], "rails": []}
+    model_index = {}
+    for sec_name, sec, objs, mat_base in ((course, cs, cdec, 0), (sky_name, ss, sdec, n_cmats)):
+        for rid in sorted(objs[T_MODEL]):
+            model_index[(sec, rid >> 8)] = len(ir.models)
+            irm, verts, nm = OM.model_to_ir(objs[T_MODEL][rid], lambda r, b=mat_base: b + (r >> 8), len(ir.vertices))
+            ir.models.append(irm)
+            ir.vertices += verts
+            nat["models"].append(nm)
+            prov["models"].append({"id": "bam:%s:model:%d" % (sec_name, rid >> 8), "src": {"id": rid >> 8}})
+    for rid in sorted(cdec[T_COLLIDE]):
+        cm, cv, cf, nc = OM.collide_to_ir(cdec[T_COLLIDE][rid], len(ir.cvertices), len(ir.cfaces))
+        ir.collision["models"].append(cm)
+        ir.cvertices += cv
+        ir.cfaces += cf
+        nat["collision"]["models"].append(nc)
+        prov["collision"].append({"id": "bam:%s:collide:%d" % (course, rid >> 8),
+                                         "src": {"id": rid >> 8, "method": cdec[T_COLLIDE][rid]["method"]}})
+    for k, r in enumerate(ws["records"]):
+        rec, nr = OM.record_to_ir(r, lambda rid: rid >> 8)
+        ir.collision["records"].append(rec)
+        nat["collision"]["records"].append(nr)
+        prov["collision_records"].append({"id": "bam:%s:wscript:collide:%d" % (course, k),
+                                          "src": {"method": r["method"],     # per surface, as text (IR.md 7)
+                                                  "flags": ",".join("%d" % (x[2] & 0xFFFF) for x in r["surfaces"]),
+                                                  "surface": ",".join("%d" % OM.s16(x[2] >> 16)
+                                                                      for x in r["surfaces"])}})
+    if len(ws["handles"]) != len(cdec[T_INST]):
+        raise ImportError_("%s: %d collide handles for %d instances" % (course, len(ws["handles"]), len(cdec[T_INST])))
+    for sec_name, sec, objs, section in ((course, cs, cdec, 0), (sky_name, ss, sdec, 1)):
+        for k, rid in enumerate(sorted(objs[T_INST])):
+            i = objs[T_INST][rid]
+            mrid = i["head"][OM.H_MODEL]
+            coll = ws["handles"][k] if section == 0 else -1
+            t, rgba, ni = OM.instance_to_ir(i, model_index[(sec, mrid >> 8)], coll, section, len(ir.colors) // 4)
+            ir.instances.append(t)
+            ir.colors += rgba
+            nat["instances"].append(ni)
+            prov["instances"].append({"id": "bam:%s:instance:%d" % (sec_name, rid >> 8),
+                                      "src": {"id": rid >> 8, "model": mrid >> 8, "render_flags": i["head"][36] >> 16}})
+    if len(ws["splines"]) != len(cdec[T_SPLINE]):
+        raise ImportError_("%s: %d spline records for %d splines" % (course, len(ws["splines"]), len(cdec[T_SPLINE])))
+    for k, rid in enumerate(sorted(cdec[T_SPLINE])):
+        rail, nr = OM.rail_to_ir(cdec[T_SPLINE][rid], ws["splines"][k])
+        ir.rails.append(rail)
+        nat["rails"].append(nr)
+        prov["rails"].append({"id": "bam:%s:spline:%d" % (course, rid >> 8),
+                              "src": {"flags": ws["splines"][k][0], "surface": ws["splines"][k][1]}})
+    ir.provenance.update(prov)
+    ir.native.update(nat)
+    # the sky: its models and instances are neutral now; its lights (type 6) stay native (IR.md 8.4)
+    lights = [(idx, d) for idx, d in sb.get(T_LIGHT, [])]
+    if lights:
+        blob, blocks = bytearray(), []
+        for idx, d in lights:
+            blocks.append({"type": T_LIGHT, "index": idx, "offset": len(blob), "size": len(d)})
+            blob += d
+        ir.native["sky"] = {"blocks": blocks, "blob": bytes(blob)}
+    ir.sky["geometry"] = "instances" if sdec[T_INST] else "none"
+    if ws["scripts"] or any(ws["head"][k] for k in ("n_global", "n_inst", "n_mission", "n_process", "n_task",
+                                                      "n_headers")):
+        ir.manifest_unsupported = [{"source": "bam:%s:type:16" % course,
+                                    "what": "the world scripts (%d bytes, %d instance rows, %d missions): "
+                                            "event_scripts none (T3)" % (len(ws["scripts"]), ws["head"]["n_inst"],
+                                                                         ws["head"]["n_mission"])}]
 
 
 FORMAT_CODE = {"indexed4": shape.T_PAL4, "indexed8": shape.T_PAL8, "rgba32": shape.T_RGB32}
@@ -326,38 +421,86 @@ def gate(args):
             t0, t1 = struct.unpack_from("<hh", d, 0)
             struct.pack_into("<hh", e, 0, img[t0] if t0 >= 0 else t0, img[t1] if t1 >= 0 else t1)
             same("material", bytes(e), comp.get(idx))
-    # the sky's model, instance, lights: the section byte (and the instance's hull) re-targeted
-    shull = cw.sdb.sections[nss]["global_hull"]
-    for t in SKY_TYPES:
-        comp = dict(nb.get((nss, t), []))
-        for idx, d in sb.get(t, []):
-            e = bytearray(d)
-            if t == T_MODEL:
-                struct.pack_into("<I", e, 0, idx << 8 | nss)
-                at, rids = model_material_list(d)
-                for k, r in enumerate(rids):
-                    struct.pack_into("<I", e, at + 4 + 4 * k, (r & ~0xFF) | nss)
-            elif t == T_INST:
-                rid, lock, _, _, model = struct.unpack_from("<IBBhI", d, 0x78)
-                struct.pack_into("<IBBhI", e, 0x78, idx << 8 | nss, lock, nss, shull, (model & ~0xFF) | nss)
-            same("sky type %d" % t, bytes(e), comp.get(idx))
+    if ir.has_objects():
+        objects_gate(same, (cb, cs, ncs, cw.sdb.sections[ncs]["global_hull"]),
+                     (sb, ss, nss, cw.sdb.sections[nss]["global_hull"]), nb)
+    else:
+        # the sky's model, instance, lights: the section byte (and the instance's hull) re-targeted
+        shull = cw.sdb.sections[nss]["global_hull"]
+        for t in SKY_TYPES:
+            comp = dict(nb.get((nss, t), []))
+            for idx, d in sb.get(t, []):
+                e = bytearray(d)
+                if t == T_MODEL:
+                    struct.pack_into("<I", e, 0, idx << 8 | nss)
+                    at, rids = model_material_list(d)
+                    for k, r in enumerate(rids):
+                        struct.pack_into("<I", e, at + 4 + 4 * k, (r & ~0xFF) | nss)
+                elif t == T_INST:
+                    rid, lock, _, _, model = struct.unpack_from("<IBBhI", d, 0x78)
+                    struct.pack_into("<IBBhI", e, 0x78, idx << 8 | nss, lock, nss, shull, (model & ~0xFF) | nss)
+                same("sky type %d" % t, bytes(e), comp.get(idx))
+
     # the start points: the compiled path file's records equal the retail ones (positions and directions)
     rs = (S.t14_decode(dict(cb.get(T_PATH, [])).get(0, b"")) or {"starts": []})["starts"]
     ns_ = (S.t14_decode(dict(nb.get((ncs, T_PATH), [])).get(0, b"")) or {"starts": []})["starts"]
     same("start points", [r[:8] for r in rs], [r[:8] for r in ns_])
     for what, n in sorted(checked.items()):
         print("gate: %-14s %5d compared, %d differ" % (what, n, bad.count(what)))
-    extra = {k: len(v) for k, v in nb.items() if k[1] in (T_MAT, T_PATCH) + SKY_TYPES}
+    kinds = (T_MAT, T_PATCH) + SKY_TYPES + ((T_SPLINE, T_COLLIDE) if ir.has_objects() else ())
+    extra = {k: len(v) for k, v in nb.items() if k[1] in kinds}
     print("gate: compiled blocks of the emitted kinds: %s; shared %d (images %d, light pages %d)" % (
         ", ".join("s%d t%d: %d" % (s, t, n) for (s, t), n in sorted(extra.items())), len(shared), nimg, len(lpg)))
-    total = sum(len(v) for k, v in nb.items() if k[1] in (T_MAT, T_PATCH) + SKY_TYPES) + len(shared)
-    want_total = sum(checked.get(k, 0) for k in checked if k != "start points")
+    total = sum(len(v) for k, v in nb.items() if k[1] in kinds) + len(shared)
+    want_total = sum(checked.get(k, 0) for k in checked if k not in ("start points", "wscript tables"))
     if total != want_total:
         print("gate: %d compiled blocks of these kinds, %d retail ones" % (total, want_total))
         bad.append("count")
     print("gate: %s" % ("PASS: every emitted block equals retail's (ids re-targeted)" if not bad
                         else "FAIL: %d difference(s)" % len(bad)))
     return len(bad)
+
+
+def objects_gate(same, course, sky, nb):
+    """T2's part of the gate: the course's models, instances, splines, collide models and type-16 collide tables /
+    spline data, and the sky's models, instances and lights, equal retail's once the ids are re-targeted (RIDs'
+    section bytes, an instance's section and hull; type 16's script ids are -1 with event_scripts none)."""
+    def objs(src, sec):
+        return {t: {idx << 8 | sec: d for idx, d in src.get(t, [])} for t in OBJECT_TYPES}
+
+    def comp(sec):
+        return {t: {idx << 8 | sec: d for idx, d in nb.get((sec, t), [])} for t in OBJECT_TYPES}
+    for (src, s, ns, hull), with_tables in ((course, True), (sky, False)):
+        r = O.decode_section(objs(src, s))
+        craw = comp(ns)
+        for rid, m in r[T_MODEL].items():
+            m = dict(m, rid=(rid & ~0xFF) | ns, materials=[(x & ~0xFF) | ns for x in m["materials"]])
+            same("model", O.encode_model(m), craw[T_MODEL].get((rid & ~0xFF) | ns))
+        for rid, i in r[T_INST].items():
+            h = list(i["head"])
+            m = r[T_MODEL][h[OM.H_MODEL]]
+            h[OM.H_RID] = (rid & ~0xFF) | ns
+            h[OM.H_SMAP] = (hull & 0xFFFF) << 16 | ns << 8 | (h[OM.H_SMAP] & 0xFF)
+            h[OM.H_MODEL] = (h[OM.H_MODEL] & ~0xFF) | ns
+            same("instance", O.encode_instance({"head": h, "colors": i["colors"]}, m),
+                 craw[T_INST].get((rid & ~0xFF) | ns))
+        if not with_tables:
+            comp_l = dict(nb.get((ns, T_LIGHT), []))
+            for idx, d in src.get(T_LIGHT, []):
+                same("sky light", d, comp_l.get(idx))
+            continue
+        base = 0
+        for rid in sorted(r[T_SPLINE]):
+            sp = dict(r[T_SPLINE][rid], rid=(rid & ~0xFF) | ns)
+            same("spline", O.encode_spline(sp, rid >> 8, base), craw[T_SPLINE].get((rid & ~0xFF) | ns))
+            base += len(sp["segments"])
+        for rid, c in r[T_COLLIDE].items():
+            same("collide", O.encode_collide(c), craw[T_COLLIDE].get((rid & ~0xFF) | ns))
+        ws = next(iter(r[T_WSCRIPT].values()))
+        cws = O.decode_wscript(next(iter(craw[T_WSCRIPT].values())))
+        recs = [dict(x, script=OM.NONE, model=(x["model"] & ~0xFF) | ns if x["method"] in (1, 3) else x["model"])
+                for x in ws["records"]]
+        same("wscript tables", (recs, ws["handles"], ws["splines"]), (cws["records"], cws["handles"], cws["splines"]))
 
 
 _SHARED_CACHE = {}
@@ -398,7 +541,9 @@ def main():
         ap.add_argument("--title", default="Snow Jam terrain")
         ap.add_argument("--kind", choices=I.EVENT_KINDS, help="the event kind (default: from the section's name)")
         ap.add_argument("--neutral", action="store_true",
-                        help="write no native/ hints (the compiler derives every SSX 3 field; the sky has no geometry)")
+                        help="write no native/ hints (the compiler derives every SSX 3 field)")
+        ap.add_argument("--terrain-only", action="store_true",
+                        help="T1's kinds only (IR 1.0, the sky as native blocks): no objects")
     a = ap.parse_args(argv)
     if bool(a.iso) == bool(a.big):
         ap.error("need one of --iso, --big")
@@ -413,6 +558,10 @@ def main():
     print("bam: %s: %d patches, %d textures (%d light pages), %d materials, %d starts, sky %s; IR hash %s" % (
         a.out, len(ir.patches), len(ir.textures), sum(t["role"] == "lightmap" for t in ir.textures),
         len(ir.materials), len(ir.starts), ir.sky["geometry"], h))
+    if ir.has_objects():
+        print("bam: %d models (%d vertices), %d instances, %d collision models, %d records, %d rails" % (
+            len(ir.models), len(ir.vertices), len(ir.instances), len(ir.collision["models"]),
+            len(ir.collision["records"]), len(ir.rails)))
     return 0
 
 
