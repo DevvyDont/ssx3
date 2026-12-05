@@ -1649,6 +1649,7 @@ void cGame::update()
                 cCrowdMan3d_update((char*)CrowdMan3d);
                 MultiParticleMan->update();
                 cBucketMan_mergeBucket(&gBucketMan, 1);
+                PC_HOOK(tick_end, this); // PC: the tick's state hash (pc/net/statehash.cpp)
             } else {
                 cBucketMan_updateBucket(&gBucketMan, 5);
                 if (!(cPauseState_Flags & 4)) {

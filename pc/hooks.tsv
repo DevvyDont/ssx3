@@ -8,3 +8,4 @@ locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save 
 title_update	src/fe/ovstates.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input
 keyboard_update	src/fe/fepopup.cpp:cKeyboardPopup::onUpdate	the keyboard types into the on-screen keyboard	keyboard_typing
 tick_input	src/main/gameload.cpp:cGame::update	each AI tick, before cAI::update: the input recorder	input_record
+tick_end	src/main/gameload.cpp:cGame::update	the end of each AI tick: the state hash, the scripted runs' stop	-

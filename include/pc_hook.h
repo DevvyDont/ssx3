@@ -69,6 +69,10 @@ PC_HOOK_DECL(keyboard_update, (struct cKeyboardPopup* kb));
  * (pc/record/inputrecord.cpp, setting input_record); later the online client's input seam (notes/online/DESIGN.md). */
 struct cGame;
 PC_HOOK_DECL(tick_input, (struct cGame* game));
+/* cGame::update, at the end of each simulation tick (after cAI::update, the world script, the crowds and the particles,
+ * the AI bucket merged): the state the next tick starts from. Round N0b: the per-tick state hash and the scripted
+ * runs' clean stop (pc/net/statehash.cpp, SSX3_STATE_HASH, SSX3_EXIT_TICK); later the rollback's tick boundary. */
+PC_HOOK_DECL(tick_end, (struct cGame* game));
 
 #else /* the PS2 build */
 
