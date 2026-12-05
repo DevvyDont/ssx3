@@ -22,6 +22,7 @@
 #include "fe/festateaudiooptions.h"
 #include "fe/festatetrophyroom.h"
 #include "fe/festatenethelppopup.h"
+#include "pc_hook.h"
 #include "fe/festatevideoplayer.h"
 #include "fe/festatebigradio.h"
 #include "fe/festatecharequip.h"
@@ -8742,6 +8743,11 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                             cUIText_setUnicodeStringByID((cUIText*)button, GetHashValue32(str_kT_OVRCMNFinalRound));
                         }
                         button->mMiscData = ids[i];
+                        // PC: an imported track's results have no Go To Map or Next Event (pc/tracks)
+                        if (PC_HOOK_HANDLED(track_results_option, ids[i])) {
+                            button->setVisible(0);
+                            button->setStatic(1);
+                        }
                     } else {
                         button->setVisible(0);
                         button->setStatic(1);

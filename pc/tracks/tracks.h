@@ -1,5 +1,6 @@
-// pc/tracks: imported tracks (notes/tracks/PLAN.md). Rounds T0a (the development track selector) and T0b (the virtual
-// location 22, results kept out of the retail save). Host build only.
+// pc/tracks: imported tracks (notes/tracks/PLAN.md). Rounds T0a (the development track selector), T0b (the virtual
+// location 22, results kept out of the retail save) and T0b2 (collect pools, the menus that leave the world). Host
+// build only.
 #ifndef PC_TRACKS_TRACKS_H
 #define PC_TRACKS_TRACKS_H
 #ifdef __cplusplus
@@ -54,7 +55,9 @@ enum {
     kPcTrackSaveScores = 1,     /**< processEventRiderStats: the top-5 tables, the score stats */
     kPcTrackSaveRanking = 2,    /**< processRiderRanking: medals, rewards */
     kPcTrackSaveVisited = 3,    /**< main/gamestate.cpp cGFTrackStartState::loseFocus: the visited bit */
-    kPcTrackSaveSites = 4
+    kPcTrackSaveCollect = 4,    /**< wscript/wscriptman.cpp cCollectPool::collect: a collect pool's bit (mCollectibles
+                                     [location + pool], past the 23 entries for location 22 and pool ids above 0) */
+    kPcTrackSaveSites = 5
 };
 
 /** A retail save write (@p site, kPcTrackSave*) was skipped for the track in location 22 (counted; logged once). */

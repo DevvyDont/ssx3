@@ -51,7 +51,8 @@ static int sNumRec;
 static int sLoaded;
 static unsigned int sSkipped[kPcTrackSaveSites];
 
-static const char* const kSiteName[kPcTrackSaveSites] = {"rider bests", "top-5 tables", "ranking", "visited bit"};
+static const char* const kSiteName[kPcTrackSaveSites] = {"rider bests", "top-5 tables", "ranking", "visited bit",
+                                                         "collect-pool bits"};
 
 extern "C" void PcTracksNoteSkippedSave(int site)
 {

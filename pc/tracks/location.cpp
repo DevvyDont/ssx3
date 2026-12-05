@@ -16,6 +16,8 @@
 // Entering (hook game_start, cSSXApp::startGameLoad) saves the three, fills them and points the race at 22; leaving
 // (hook fe_start, cSSXApp::startFELoad: the game module ends, or the first front end at boot) restores them and the
 // race's location. Retail locations never see the change; with no track selected nothing here runs.
+// While a track holds location 22, the menus lose the items that move to another location of the world: the pause
+// menu's Transport and Map (hook track_pause_menu), the results' Go To Map and Next Event (hook track_results_option).
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -169,7 +171,9 @@ extern "C" void PcHook_track_anchor(int location, int* section)
  * an imported track's results never reach the retail save. The sites (@p site): kPcTrackSaveBests, the score
  * interface's rider bests (be/beintscore.cpp cBEScoreInterface_processRiderBest), kPcTrackSaveScores its top-5 tables
  * and score stats (processEventRiderStats), kPcTrackSaveRanking its medals and rewards (processRiderRanking),
- * kPcTrackSaveVisited the visited bit (main/gamestate.cpp cGFTrackStartState::loseFocus).
+ * kPcTrackSaveVisited the visited bit (main/gamestate.cpp cGFTrackStartState::loseFocus), kPcTrackSaveCollect a collect
+ * pool's bit (wscript/wscriptman.cpp cCollectPool::collect: mCollectibles[22 + pool] would run past the profile's 23
+ * entries for pool ids above 0).
  * @return 1 (skip the write) while a track holds location 22 and @p location is 22, else 0 (the retail write; 22 is
  * aliased to ARA1 as on the PS2)
  */
@@ -179,4 +183,43 @@ extern "C" int PcHook_track_save(int site, int location)
         return 0;
     PcTracksNoteSkippedSave(site);
     return 1;
+}
+
+/** The pause menu's options that move to another location of the world (cOVTemplate_PauseMenu: Map, Transport). */
+enum { kPauseMap = 10, kPauseTransport = 11 };
+/** The results overlays' options that do (cOVState_overlayOptionTextIDs: Go To Map, Next Event). */
+enum { kResultsGoToMap = 2, kResultsNextEvent = 3 };
+
+/**
+ * track_pause_menu (cOVTemplate_PauseMenu::onCreateScreen, before the rows are labelled): while a track holds location
+ * 22, the menu loses Map and Transport (the free-ride menu's; the race menus have neither). Both lead to the map, whose
+ * choices are other locations of the world: an imported world has none of them (LOCATION22.md 5).
+ * @param options  the menu's option ids (mPauseMenuOptions), compacted in place
+ * @param count    their number (mPauseMenuNumOptions), reduced
+ */
+extern "C" void PcHook_track_pause_menu(int* options, int* count)
+{
+    if (!s.active)
+        return;
+    int n = 0;
+    for (int i = 0; i < *count; i++) {
+        if (options[i] != kPauseMap && options[i] != kPauseTransport)
+            options[n++] = options[i];
+    }
+    if (n != *count)
+        HostLog("tracks", "pause menu: %d of %d options (no Map or Transport at location %d)", n, *count,
+                kPcTracksLocation);
+    *count = n;
+}
+
+/**
+ * track_results_option (cOVState_FINAL_STANDINGS::onGainTransition, each option button): while a track holds location
+ * 22, Go To Map and Next Event are hidden (the button stays in place, hidden and static as the game hides its unused
+ * ones), for the reason above. Restart, Replay, Records and Quit stay.
+ * @param option  the button's option id (cOVState_overlayOptionTextIDs)
+ * @return 1: hide the button
+ */
+extern "C" int PcHook_track_results_option(int option)
+{
+    return s.active && (option == kResultsGoToMap || option == kResultsNextEvent);
 }

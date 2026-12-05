@@ -12,6 +12,7 @@
 #include "ui/uiscreen.h"
 #include "ui/uimenu.h"
 #include "ui/uitext.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -81,6 +82,8 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     }
     cOVStateManager_addPDATemplate();
     cOVState_onCreateScreen(self);
+    // PC: an imported track's pause menu has no Transport or Map (pc/tracks)
+    PC_HOOK(track_pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
     memset(name, 0, 2);
     for (int i = 0; i < 8; i++) {
         name[0] = '0' + i;

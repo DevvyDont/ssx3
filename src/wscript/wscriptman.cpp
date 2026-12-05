@@ -24,6 +24,7 @@
 #include "main/game.h"
 #include "main/ssxapp.h"
 #include "ai/ai.h"
+#include "pc_hook.h"
 #include "ai/rider.h"
 #include "replay/bxreplayframe.h"
 #include "object/instancenode.h"
@@ -2649,6 +2650,9 @@ void cCollectPool::collect(int id)
     int i;
     for (i = 0; i < NumInstIds; i++) {
         if (InstIds[i] == id) {
+            // PC: an imported track's collectibles stay out of the save (pc/tracks)
+            if (PC_HOOK_HANDLED(track_save, 4, cBENewRaceInterface_newRace.iLocationIdx))
+                return;
             cBEMissionInterface_setBit(cBE_getInterface_Fv(cBE_getBE(), 10), 0, i, ((int)PoolId));
             return;
         }

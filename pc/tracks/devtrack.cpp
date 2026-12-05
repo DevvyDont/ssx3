@@ -17,6 +17,8 @@
 //  - "S1,S2,.../SKY/TRANSPORT": explicit BE ids (1-6 sections; -1 for no sky or no transport), e.g. "0,37,40/44/-1".
 // SSX3_DEV_TRACK_FILE=<name> (a diagnostic): location 22's fileName, so the event data keyed by it (scripts, filter
 // table, avalanche, cameras) is a retail location's (ARA1) while the world stays the dev track's.
+// SSX3_DEV_TRACK_RACES=N (a test switch): only the first N game modules at Snow Jam go through location 22; later
+// ones are retail Snow Jam again (a race after a track's, in the same process: T0.md 7).
 // Round T0a's form (Snow Jam's own record repointed) is gone: the track never touches a retail record.
 #include <string.h>
 
@@ -54,6 +56,8 @@ static const int kDevDbgSection = 49;
 /** The dev track, once the boot's file listing found it. */
 static struct {
     int ok;
+    int races;              // SSX3_DEV_TRACK_RACES (0: every one)
+    int taken;              // game modules entered through location 22 so far
     PcTrackLocation loc;
 } sDev;
 
@@ -145,6 +149,8 @@ extern "C" void PcTracksOnFileList(void)
         HostLog("tracks", "SSX3_DEV_TRACK_ROW=%s: not host, dbg or S1,S2,.../SKY/TRANSPORT; off", rowText);
         return;
     }
+    const char* races = getenv("SSX3_DEV_TRACK_RACES");
+    sDev.races = races ? (int)strtol(races, 0, 10) : 0;
     sDev.ok = 1;
     HostLog("tracks", "dev track %s (mount %d): %s's events run through location %d", name, mount, host->fileName,
             kPcTracksLocation);
@@ -152,6 +158,13 @@ extern "C" void PcTracksOnFileList(void)
 
 extern "C" void PcTracksDevGameStart(void)
 {
-    if (sDev.ok && cBENewRaceInterface_newRace.iLocationIdx == kDevHost)
-        PcTracksEnter(&sDev.loc, kDevHost);
+    if (!sDev.ok || cBENewRaceInterface_newRace.iLocationIdx != kDevHost)
+        return;
+    if (sDev.races > 0 && sDev.taken >= sDev.races) {
+        HostLog("tracks", "dev track %s: %d game modules taken (SSX3_DEV_TRACK_RACES); this one is retail",
+                sDev.loc.engine, sDev.taken);
+        return;
+    }
+    if (PcTracksEnter(&sDev.loc, kDevHost))
+        sDev.taken++;
 }

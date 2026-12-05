@@ -124,13 +124,20 @@ struct cSSXApp;
 PC_HOOK_DECL(game_start, (struct cSSXApp* app));
 PC_HOOK_DECL(fe_start, (struct cSSXApp* app));
 /* Each location-keyed retail save write that aliases or records location 22 (site: 0 rider bests, 1 top-5 tables,
- * 2 medal and rewards, 3 the visited bit): nonzero skips it while an imported track holds location 22. */
+ * 2 medal and rewards, 3 the visited bit, 4 a collect pool's bits): nonzero skips it while an imported track holds
+ * location 22. */
 PC_HOOK_DECL_INT(track_save, (int site, int location));
 /* cGameModeMan::raceFinish, after the retail results: a rider's final score, an imported track's own record. */
 PC_HOOK_DECL(track_finish, (int rider, unsigned int score));
 /* cSSXScriptEngine_FillOrientationFromObjectOrientationInfo: the "current location" anchor section of location
  * @p location (cSSXScriptEngine_locationSectionTable, read-only data on the host), which pc/tracks may replace. */
 PC_HOOK_DECL(track_anchor, (int location, int* section));
+/* cOVTemplate_PauseMenu::onCreateScreen, before the rows are labelled: the menu's @p count option ids, which pc/tracks
+ * may shorten (an imported track drops Transport and Map: they move to other locations of the world). */
+PC_HOOK_DECL(track_pause_menu, (int* options, int* count));
+/* cOVState_FINAL_STANDINGS's option buttons: nonzero hides the button of @p option (cOVState_overlayOptionTextIDs:
+ * Go To Map, Next Event) for an imported track. */
+PC_HOOK_DECL_INT(track_results_option, (int option));
 
 #else /* the PS2 build */
 
