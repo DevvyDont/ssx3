@@ -160,6 +160,7 @@ enum {
     kPadBytes = 0x2A4,              // sizeof(cInputPad)
     kGroupBx = kStateHashGroupsPerRider * kStateHashRiders + 1,     // "rand.bx" (presentation: not compared)
     kMaxReports = 20,
+    kMaxSnaps = 8,                  // round N4: SSX3_NET_SNAPS' limit
 };
 
 enum eSnap { kSnapJournal, kSnapCompare, kSnapCopy };
@@ -217,6 +218,22 @@ struct sCost {
     unsigned long long keepNs, updateNs, hashNs, seamNs, resimPointNs;
     unsigned long long splitPages;  // the arena pages copied by points on main (the split)
     unsigned long long checked, checkNs;    // the static part's check: pages, time
+};
+
+/**
+ * Round N4 (notes/online/ROLLBACK.md section 15): a snapshot of the chain, a copy of the lean point of the frame
+ * entered after a race tick whose state hash the server confirmed (the other ranges, then the arena's written pages
+ * convLog[0 .. pts)), and that tick's rebuilt pads (pc/net/race PcRaceSnapGet).
+ */
+struct sSnap {
+    int raceTick;                   // 0: empty (no snapshot is of race tick 0: the countdown's)
+    int aiTick;                     // the AI tick of the frame entered after it (the tick the restore runs next)
+    int finishTick;                 // the results gate's finish tick at that entry
+    unsigned int frame;             // round N4B: the ring's frame it is the entry of (the sound seam's start log)
+    unsigned int pts;               // the arena pages it holds
+    unsigned long long cap;         // its buffer's bytes
+    char* buf;
+    unsigned char pads[kPcRaceSnapBytes];
 };
 
 struct sRollback {
@@ -339,6 +356,12 @@ struct sRollback {
     int catchUpUntil;               // PcRollbackCatchUp: no points for ticks a rollback from this tick cannot reach
     unsigned int catchUpSkipped;    // points not taken (the fast-forward), and the last one's AI tick
     int catchUpLast;
+    // round N4 (ROLLBACK.md section 15): the hash-confirmed snapshot chain of an online client
+    int snapMax;                    // SSX3_NET_SNAPS: snapshots kept (default 3; 0: none, a desync reloads the race)
+    int snapEvery;                  // SSX3_NET_SNAP_EVERY: seconds between them (default 5), in race ticks
+    sSnap snaps[kMaxSnaps];
+    unsigned int snapTaken, snapMissed, snapRestores, snapDropped;
+    unsigned long long snapBytes, snapNs, snapMaxNs;    // the buffers; the copies' time (sum, max)
 };
 
 sRollback s = {-1};
@@ -432,6 +455,9 @@ void Init()
     s.catchUpUntil = (e = getenv("SSX3_ROLLBACK_CATCHUP")) && *e ? atoi(e) : 0;
     s.finishTick = -1;
     s.lastState = -1;
+    s.snapMax = (e = getenv("SSX3_NET_SNAPS")) && *e ? atoi(e) : 3;
+    s.snapMax = s.snapMax < 0 ? 0 : s.snapMax > kMaxSnaps ? kMaxSnaps : s.snapMax;
+    s.snapEvery = 60 * ((e = getenv("SSX3_NET_SNAP_EVERY")) && atoi(e) > 0 ? atoi(e) : 5);
 
     s.on = 1;
     static int atExitSet;                   // (again after PcRollbackOff: once)
@@ -839,10 +865,9 @@ void PackedCopy(unsigned int f)
 
 /** Puts lean point @p g back: the other ranges; each written arena page from the point when it holds it, else from
  * its contents before its first write (written after the point: it had them then). */
-void PackedPut(unsigned int g)
+void PackedPutFrom(const char* src, unsigned int have)
 {
-    unsigned int slot = g % s.ring, n = PlatSetConversions(), have = s.pts[slot];
-    const char* src = s.copies[slot];
+    unsigned int n = PlatSetConversions();
     for (int i = 1; i < s.nset; i++) {
         memcpy((void*)(unsigned long)s.set[i].lo, src, s.set[i].hi - s.set[i].lo);
         src += s.set[i].hi - s.set[i].lo;
@@ -852,6 +877,36 @@ void PackedPut(unsigned int g)
         const char* from = i < have ? src + (unsigned long)i * kPage : s.image + (unsigned long)p * kPage;
         memcpy((void*)(unsigned long)(s.set[0].lo + p * kPage), from, kPage);
     }
+}
+
+/** Puts lean point @p g back (PackedPutFrom). */
+void PackedPut(unsigned int g)
+{
+    PackedPutFrom(s.copies[g % s.ring], s.pts[g % s.ring]);
+}
+
+/** Round N4: forgets the snapshots of race tick @p from on (their buffers stay for the next ones). */
+void SnapDrop(int from, const char* why)
+{
+    unsigned int n = 0;
+    for (int i = 0; i < kMaxSnaps; i++)
+        if (s.snaps[i].raceTick > 0 && s.snaps[i].raceTick >= from) {
+            s.snaps[i].raceTick = 0;
+            n++;
+        }
+    s.snapDropped += n;
+    if (n)
+        HostLog("rollback", "online: %u snapshot%s from race tick %d dropped (%s)", n, n == 1 ? "" : "s", from, why);
+}
+
+/** Round N4: the newest snapshot (0: none). */
+sSnap* SnapNewest()
+{
+    sSnap* best = 0;
+    for (int i = 0; i < kMaxSnaps; i++)
+        if (s.snaps[i].raceTick > 0 && (!best || s.snaps[i].raceTick > best->raceTick))
+            best = &s.snaps[i];
+    return best;
 }
 
 /** Point @p f's copy: the set, or with the split the other ranges and the arena's written pages. */
@@ -1227,6 +1282,7 @@ void Deactivate()
 /** Starts the ring at point @p f of the race @p game runs: the set, the shadow (or the first copy). */
 void Activate(cGame* game, unsigned int f)
 {
+    SnapDrop(0, "a new ring: lean points of another split");    // round N4
     BuildRanges(game);
     s.ring = kRing;
     s.packed = 0;
@@ -1938,6 +1994,10 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     tw = Now() - tw;
     s.diffCur = 0;
     if (!Eligible(game) || (s.active && (game->AI != s.ai || game->AI->AITick < Rec(s.cur).aiTick))) {
+        if (s.active && SnapNewest())       // round N4B: why the snapshots can no longer be used
+            HostLog("rollback", "online: the ring ends at frame %u (game flow %d, replay state %d, AI tick %d): no "
+                    "snapshot restore from here", s.frame, game ? game->mCurrentStateID : -1,
+                    game && game->Replay ? game->Replay->State : -1, game && game->AI ? game->AI->AITick : -1);
         if (s.active)
             Deactivate();
         s.finishTick = -1;
@@ -2197,6 +2257,18 @@ extern "C" void PcRollbackOff(void)
         s.has[i] = 0;
         s.capPages[i] = s.pts[i] = 0;
     }
+    if (s.snapTaken || s.snapMissed)
+        HostLog("rollback", "online snapshots: %u kept (%u missed: no point of that tick), %u restores, %u dropped; "
+                "%.1f MB, copies %.2f ms on average, %.2f at most", s.snapTaken, s.snapMissed, s.snapRestores,
+                s.snapDropped, s.snapBytes / 1048576.0, s.snapTaken ? s.snapNs / 1e6 / s.snapTaken : 0.0,
+                s.snapMaxNs / 1e6);
+    for (int i = 0; i < kMaxSnaps; i++) {   // round N4
+        free(s.snaps[i].buf);
+        memset(&s.snaps[i], 0, sizeof s.snaps[i]);
+    }
+    freed += s.snapBytes;
+    s.snapBytes = s.snapNs = s.snapMaxNs = 0;
+    s.snapTaken = s.snapMissed = s.snapRestores = s.snapDropped = 0;
     free(s.image);
     free(s.dyn);
     free(s.convLog);
@@ -2262,4 +2334,137 @@ extern "C" void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* fra
     *rollbacks = s.onlineRollbacks;
     *frames = s.onlineFrames;
     *tooDeep = s.onlineTooDeep;
+}
+
+extern "C" int PcRollbackSnapKeep(int raceTick, int aiTick)
+{
+    if (s.on <= 0 || !s.active || !s.packed || !s.onlineDepth || s.snapMax <= 0 || s.inResim || raceTick <= 0
+        || aiTick < 0 || s.cur < s.base)
+        return 0;
+    const sSnap* newest = SnapNewest();
+    if (newest && raceTick < newest->raceTick + s.snapEvery)
+        return 0;
+    if (Rec(s.cur).valid && Rec(s.cur).ai == s.ai && Rec(s.cur).aiTick <= aiTick)
+        return -1;                          // round N4B: the frame after it is not entered yet (a watcher's hash)
+    // the point holding the state after aiTick: the oldest frame entered at aiTick + 1 (as a rollback's target)
+    unsigned int g = ~0u;
+    for (unsigned int k = 0; k <= s.cur - s.base && k < s.ring - 2; k++) {
+        const sFrameRec& r = Rec(s.cur - k);
+        if (!r.valid || r.ai != s.ai || r.aiTick <= aiTick)
+            break;
+        if (r.aiTick == aiTick + 1)
+            g = s.cur - k;
+    }
+    if (g == ~0u || Rec(g).stale) {
+        if (s.snapMissed++ < 5)             // (a catch-up's frames take no point; a stale one is an older timeline's)
+            HostLog("rollback", "online: no snapshot of race tick %d: %s (frames %u .. %u, AI ticks %d .. %d)",
+                    raceTick, g == ~0u ? "no point of AI tick + 1 in the ring" : "its point is stale", s.base, s.cur,
+                    Rec(s.cur - (s.cur - s.base < s.ring - 3 ? s.cur - s.base : s.ring - 3)).aiTick, Rec(s.cur).aiTick);
+        return 0;
+    }
+    unsigned long long t0 = Now();
+    unsigned char pads[kPcRaceSnapBytes];
+    if (!PcRaceSnapGet(raceTick, pads, sizeof pads)) {
+        if (s.snapMissed++ < 5)
+            HostLog("rollback", "online: no snapshot of race tick %d: the race no longer holds its pads", raceTick);
+        return 0;
+    }
+    sSnap* p = 0;                           // an empty one, else the oldest
+    for (int i = 0; i < s.snapMax; i++)
+        if (!p || (p->raceTick > 0 && (s.snaps[i].raceTick <= 0 || s.snaps[i].raceTick < p->raceTick)))
+            p = &s.snaps[i];
+    unsigned int slot = g % s.ring;
+    unsigned long long bytes = PackedBytes(s.pts[slot]);
+    if (p->cap < bytes) {
+        unsigned long long cap = bytes + bytes / 4;
+        char* b = (char*)realloc(p->buf, (unsigned int)cap);
+        if (!b) {
+            HostLog("rollback", "online: no host memory for a snapshot of %.1f MB: none kept", bytes / 1048576.0);
+            return 0;
+        }
+        s.snapBytes += cap - p->cap;
+        p->buf = b;
+        p->cap = cap;
+    }
+    memcpy(p->pads, pads, sizeof pads);
+    memcpy(p->buf, s.copies[slot], (unsigned int)bytes);
+    p->raceTick = raceTick;
+    p->aiTick = aiTick + 1;
+    p->finishTick = Rec(g).finishTick;
+    p->frame = g;
+    p->pts = s.pts[slot];
+    unsigned long long dt = Now() - t0;
+    s.snapNs += dt;
+    s.snapMaxNs = dt > s.snapMaxNs ? dt : s.snapMaxNs;
+    if (s.snapTaken++ < 3)
+        HostLog("rollback", "online: the snapshot of race tick %d (its hash the server's): %u arena pages, %.1f MB, "
+                "%.2f ms; %d kept every %d ticks", raceTick, p->pts, bytes / 1048576.0, dt / 1e6, s.snapMax,
+                s.snapEvery);
+    return 1;
+}
+
+extern "C" int PcRollbackSnapRestore(struct cGame* game, int* raceTick)
+{
+    sSnap* p = SnapNewest();
+    if (s.on <= 0 || !s.active || !s.packed || !s.onlineDepth || !p || !game || game->AI != s.ai || s.inResim) {
+        HostLog("rollback", "online: no snapshot restore: %s", !p ? "no snapshot" : !s.active ? "the ring is off"
+                : "not an online ring of this race");
+        return -1;
+    }
+    if (!PcSndSeamCovers(p->frame)) {       // round N4B: the abandoned timeline's sounds are not all known
+        HostLog("rollback", "online: the sound seam's start log no longer reaches the snapshot of race tick %d (frame "
+                "%u): not used", p->raceTick, p->frame);
+        return -1;
+    }
+    if (!PlatAudioHold(1)) {
+        s.deferred++;
+        return 0;                           // the sound thread is busy: at a later frame
+    }
+    unsigned long long t0 = Now();
+    AsyncWait(s.frame);                     // a worker copy of the next point is the old timeline's: not used
+    PcSndSeamUpdateEnd();                   // (the last frame's render calls: recorded with it; this frame's: not)
+    cAppMan* app = cAppMan_TheAppMan;
+    unsigned int off = Keep(s.keepA, s.nkeepA, 0, 1);
+    Keep(s.keepB, s.nkeepB, off, 1);
+    KeepNotes(1);
+    unsigned char pads[2][kPadBytes];       // the frame's pads (preUpdate's) and cAppMan's clocks stay live
+    for (int i = 0; i < 2; i++)
+        memcpy(pads[i], SSXApp->InputPads[i], kPadBytes);
+    int liveTick = app->Tick, liveTimer = app->TimerTick, liveFrames = GrMan->getCurrentFrameCount();
+    float liveFrac = app->FracTick;
+    PackedPutFrom(p->buf, p->pts);
+    Keep(s.keepA, s.nkeepA, 0, 0);
+    Keep(s.keepB, s.nkeepB, off, 0);
+    KeepNotes(0);
+    for (int i = 0; i < 2; i++)
+        memcpy(SSXApp->InputPads[i], pads[i], kPadBytes);
+    app->Tick = liveTick;
+    app->TimerTick = liveTimer;
+    app->FracTick = liveFrac;
+    Gfx()->setFrameCount(liveFrames);
+    PcRaceSnapPut(p->raceTick, p->pads, sizeof p->pads);
+    int stopped = PcSndSeamForget(p->frame);    // round N4B: the sounds the abandoned frames started
+    PcStateHashRestored(p->aiTick);             // (the hash file: the re-run ticks are corrections)
+    PlatAudioHold(0);
+    // the ring: no frame of the abandoned timeline is a target; the next entry takes the first point after it
+    for (unsigned int i = 0; i < kRing; i++)
+        s.rec[i].valid = 0;
+    Rec(s.cur).aiTick = game->AI->AITick;   // (the entry's check: a smaller AI tick is a new race)
+    s.base = s.frame;
+    s.request = -1;
+    s.finishTick = p->finishTick;
+    s.lastState = game->mCurrentStateID;    // (the transitions' log: the snapshot's game flow state)
+    s.snapRestores++;
+    if (game->AI->AITick != p->aiTick)
+        HostLog("rollback", "online: the snapshot's AI tick is %d, not %d", game->AI->AITick, p->aiTick);
+    HostLog("rollback", "online: back to the snapshot of race tick %d (AI tick %d; %u arena pages; game flow state "
+            "%d; %d sounds of the frames after it stopped) in %.2f ms", p->raceTick, p->aiTick, p->pts,
+            game->mCurrentStateID, stopped, (Now() - t0) / 1e6);
+    *raceTick = p->raceTick;
+    return 1;
+}
+
+extern "C" void PcRollbackSnapDrop(int raceTick)
+{
+    SnapDrop(raceTick, "the resynchronisation from it desynchronised again");
 }

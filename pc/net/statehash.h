@@ -28,6 +28,13 @@ void PcStateHashTickEnd(struct cGame* game);
 
 /** pc/net/rollback.cpp: an online correction's re-simulated tick, its hash line again marked "c " (round N3I). */
 void PcStateHashCorrected(struct cGame* game, unsigned long long h, const unsigned int* g);
+/**
+ * Round N4B: a snapshot of the state at AI tick @p aiTick's frame was put back (pc/net/rollback
+ * PcRollbackSnapRestore): the ticks re-run up to the newest one already written are the abandoned timeline's
+ * corrections, so their lines are "c " lines (as PcStateHashCorrected's), and tools/online/compare_runs.py
+ * --corrected takes them in place of the first runs.
+ */
+void PcStateHashRestored(int aiTick);
 
 /** The name of group @p i (0 .. kStateHashGroups - 1), e.g. "r2.vel" or "rand.ai". */
 const char* PcStateHashGroupName(int i);

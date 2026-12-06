@@ -206,6 +206,24 @@ void PcRaceTickPadsBack(void);
  */
 void PcRaceRollRange(unsigned int* lo, unsigned int* hi);
 
+/** Round N4: the bytes PcRaceSnapGet needs (every human slot's rebuilt pad of one tick). */
+enum { kPcRaceSnapBytes = 4096 };
+
+/**
+ * Round N4 (pc/net/rollback.cpp's snapshots): the pads PcRaceTickInput rebuilt for race tick @p tick, every human
+ * slot's (the next tick's pads build on them), into @p buf (@p size: kPcRaceSnapBytes).
+ * The race tick's numbering then (the countdown's AI tick reset seen or not) goes with them.
+ * @return 1, or 0 when the ring no longer holds them
+ */
+int PcRaceSnapGet(int tick, void* buf, int size);
+
+/**
+ * Round N4: a snapshot of the state after race tick @p tick was put back: its pads (@p buf, PcRaceSnapGet's) are the
+ * previous tick's again for the next tick, PcRaceTick() is @p tick until that tick runs, and the race tick's
+ * numbering and whether the game flow had reached the finish line are the snapshot's again.
+ */
+void PcRaceSnapPut(int tick, const void* buf, int size);
+
 #ifdef __cplusplus
 }
 #endif

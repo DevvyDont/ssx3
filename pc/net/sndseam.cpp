@@ -67,6 +67,13 @@ enum {
     kHandles = 4,
     kLookAhead = 8,
     kStackMark = 0x5EA45EA4,        // an argument word that pointed into the caller's stack
+    kStarts = 16384,                // round N4B: the start log's entries (a power of 2)
+};
+
+/** Round N4B: a sound a race frame started (the start log: a snapshot's restore stops the later ones). */
+struct sStart {
+    unsigned int frame;
+    int handle;                     // 0: stopped by a restore
 };
 
 /** One call into the seam, as a frame made it. */
@@ -100,6 +107,12 @@ struct sSeam {
     unsigned int recorded, replayed, mismatched, undone, stopped, other, testCount;
     int presentation;               // PcSndSeamPresentation
     unsigned int presented;
+    unsigned int outerFrame;        // round N4B: the frame of the call in progress (its record's)
+    sStart* starts;                 // round N4B: every handle a recorded call started, by frame (a ring of kStarts,
+                                    // 128 KB: on the heap at the first start)
+    unsigned int nStarts;           // entries written (the ring holds the newest kStarts)
+    unsigned int lostFrame;         // the newest frame of an entry the ring overwrote (+ 1; 0: none)
+    unsigned int forgot, forgotStopped;     // PcSndSeamForget: calls, sounds stopped
 };
 
 sSeam s;
@@ -131,6 +144,16 @@ bool Same(const sCall& a, const sCall& b)
     return a.id == b.id && !memcmp(a.args, b.args, sizeof a.args);
 }
 
+/** Round N4B: the start log's entry of @p handle, among the newest 1024 (a recent frame's), set stopped. */
+void Unlog(int handle)
+{
+    for (unsigned int i = 0; i < 1024 && i < s.nStarts && i < kStarts; i++)
+        if (s.starts[(s.nStarts - 1 - i) & (kStarts - 1)].handle == handle) {
+            s.starts[(s.nStarts - 1 - i) & (kStarts - 1)].handle = 0;
+            return;
+        }
+}
+
 /** Undoes a first-run call the re-simulation did not make: the sounds it started stop. */
 void Undo(const sCall& c)
 {
@@ -138,6 +161,7 @@ void Undo(const sCall& c)
     for (int i = 0; i < c.nh; i++)
         if (c.handles[i] > 0) {
             SNDstop(c.handles[i]);
+            Unlog(c.handles[i]);
             s.stopped++;
         }
 }
@@ -173,12 +197,14 @@ int Decide(int id, const unsigned int* args, int depth, sPlatSeamResult* replay)
         }
         s.mismatched++;
         s.outer = Append(&s.fresh);
+        s.outerFrame = s.fresh.frame;
         *s.outer = key;
         memcpy(s.bxBefore, BXrandom, sizeof BXrandom);
         return kPlatSeamReport;
     }
     if (s.rec) {
         s.outer = Append(s.rec);
+        s.outerFrame = s.rec->frame;
         Key(s.outer, id, args);
         memcpy(s.bxBefore, BXrandom, sizeof BXrandom);
         s.recorded++;
@@ -193,6 +219,15 @@ void Done(int id, const sPlatSeamResult* r)
     if (kFns[id].inner) {
         if (s.outer && s.outer->nh < kHandles)
             s.outer->handles[s.outer->nh++] = (int)r->eax;
+        if (s.outer && (int)r->eax > 0) {   // round N4B: the start log
+            if (!s.starts && !(s.starts = (sStart*)calloc(kStarts, sizeof *s.starts)))
+                HostFatal("sndseam", "out of host memory (the start log)");
+            sStart* e = &s.starts[s.nStarts++ & (kStarts - 1)];
+            if (s.nStarts > kStarts && e->frame + 1 > s.lostFrame)
+                s.lostFrame = e->frame + 1;
+            e->frame = s.outerFrame;
+            e->handle = (int)r->eax;
+        }
         return;
     }
     if (s.outer) {
@@ -298,6 +333,33 @@ extern "C" void PcSndSeamResimEnd(void)
     s.old = 0;
 }
 
+extern "C" int PcSndSeamCovers(unsigned int frame)
+{
+    return s.on && frame >= s.lostFrame;
+}
+
+extern "C" int PcSndSeamForget(unsigned int frame)
+{
+    int n = 0;
+    if (!s.on)
+        return 0;
+    const unsigned int have = s.nStarts < kStarts ? s.nStarts : kStarts;
+    for (unsigned int i = 0; i < have; i++) {
+        sStart* e = &s.starts[(s.nStarts - 1 - i) & (kStarts - 1)];
+        if (e->handle && e->frame >= frame) {
+            SNDstop(e->handle);
+            e->handle = 0;
+            n++;
+        }
+    }
+    for (int i = 0; i < kRing; i++)
+        if (s.ring[i].frame >= frame)
+            s.ring[i].n = 0;                // (their records are an abandoned timeline's: nothing replays them)
+    s.forgot++;
+    s.forgotStopped += n;
+    return n;
+}
+
 extern "C" int PcSndSeamPresentation(int on)
 {
     const int was = s.presentation;
@@ -308,6 +370,7 @@ extern "C" int PcSndSeamPresentation(int on)
 extern "C" void PcSndSeamStats(char* buf, int n)
 {
     snprintf(buf, n, "sound seam %s: %u calls recorded, %u replayed, %u run in a re-simulation (no match), %u undone "
-             "(%u sounds stopped), %u outside race frames, %u presentation", s.on ? "on" : "off", s.recorded,
-             s.replayed, s.mismatched, s.undone, s.stopped, s.other, s.presented);
+             "(%u sounds stopped), %u outside race frames, %u presentation; %u restores (%u sounds stopped)",
+             s.on ? "on" : "off", s.recorded, s.replayed, s.mismatched, s.undone, s.stopped, s.other, s.presented,
+             s.forgot, s.forgotStopped);
 }

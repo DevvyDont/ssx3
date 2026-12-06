@@ -81,6 +81,30 @@ int PcRollbackRingTicks(void);
 
 /** Online statistics: rollbacks done, frames re-simulated, requests too deep for the ring. */
 void PcRollbackOnlineStats(unsigned int* rollbacks, unsigned int* frames, unsigned int* tooDeep);
+/**
+ * Round N4 (notes/online/ROLLBACK.md section 15): the server's state hash of race tick @p raceTick (AI tick @p aiTick)
+ * has matched this client's: when the newest snapshot is SSX3_NET_SNAP_EVERY seconds older (default 5), the ring's
+ * point of the frame entered after that tick is copied into the chain (SSX3_NET_SNAPS of them, default 3; 0: none),
+ * with the tick's rebuilt pads. A snapshot is only ever of a confirmed state the server's hash vouches for.
+ * @return 1 when kept, 0 when not (not due; no point of that tick in the ring, e.g. a catch-up's frames), -1 not
+ *         yet (round N4B: the frame after that tick is not entered yet, as for a watcher, whose hashes are compared
+ *         as soon as it simulates the tick: the caller asks again at the next frame)
+ */
+int PcRollbackSnapKeep(int raceTick, int aiTick);
+/**
+ * Round N4: a desync's resynchronisation without the reload. Called at a frame's entry (pc/net/race's frame hook,
+ * before cGame::update): puts the newest snapshot back, as a rollback's restore does (the kept ranges stay live:
+ * the sound, the streamer, the file layer, the presentation's notes; and the frame's pads and cAppMan's clocks), the
+ * race's pads and tick (PcRaceSnapPut), and empties the ring (no frame before is a target). The frames after it
+ * simulate the ticks from there as first runs (the session's catch-up). Round N4B: the sounds the abandoned frames
+ * started are stopped (pc/net/sndseam PcSndSeamForget); a snapshot older than the seam's start log is not used.
+ * @param raceTick receives the snapshot's race tick (the next tick simulated is the one after it)
+ * @return 1 restored; 0 not now (the sound thread is busy: at a later frame); -1 no snapshot (or no ring): the race
+ *         must be reloaded
+ */
+int PcRollbackSnapRestore(struct cGame* game, int* raceTick);
+/** Round N4: forgets the snapshots of race tick @p raceTick on (a resynchronisation from one desynchronised again). */
+void PcRollbackSnapDrop(int raceTick);
 
 #ifdef __cplusplus
 }

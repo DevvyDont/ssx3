@@ -1751,3 +1751,68 @@ extern "C" void PcRaceTickEnd(struct cGame* game)
         s.tickNs[s.nTicks++] = (unsigned int)(HostMonotonicNs() - s.frameNs);
     }
 }
+
+namespace {
+
+/** Round N4: a tick's rebuilt pads as PcRaceSnapGet keeps them. */
+struct SnapPads {
+    int tick;
+    unsigned int mask;                      // bit slot: pads[slot] is held
+    int atFinish;                           // the game flow had reached the finish line (it is in the snapshot too)
+    int offset, offsetPre, resetTick, resetSeen, lastAITick;   // the race tick's numbering then (TickOf)
+    cInputPad pads[kHumans];
+};
+typedef char SnapPadsFit[sizeof(SnapPads) <= kPcRaceSnapBytes ? 1 : -1];     // (kPcRaceSnapBytes holds them)
+
+} // namespace
+
+extern "C" int PcRaceSnapGet(int tick, void* buf, int size)
+{
+    if (s.phase != kRunning || tick < 0 || size < (int)sizeof(SnapPads))
+        return 0;
+    SnapPads sp;
+    memset(&sp, 0, sizeof sp);
+    sp.tick = tick;
+    sp.atFinish = s.atFinish;
+    sp.offset = s.offset;
+    sp.offsetPre = s.offsetPre;
+    sp.resetTick = s.resetTick;
+    sp.resetSeen = s.resetSeen;
+    sp.lastAITick = s.lastAITick;
+    for (int slot = 0; slot < kHumans; slot++) {
+        int r = tick & (kPadRing - 1);
+        if (s.padTick[slot][r] != tick)
+            continue;                       // (a slot without a player: no pad rebuilt)
+        sp.pads[slot] = s.pads[slot][r];
+        sp.mask |= 1u << slot;
+    }
+    if (!sp.mask)
+        return 0;
+    memcpy(buf, &sp, sizeof sp);
+    return 1;
+}
+
+extern "C" void PcRaceSnapPut(int tick, const void* buf, int size)
+{
+    SnapPads sp;
+    if (s.phase != kRunning || size < (int)sizeof(SnapPads))
+        return;
+    memcpy(&sp, buf, sizeof sp);
+    for (int slot = 0; slot < kHumans; slot++) {
+        int r = tick & (kPadRing - 1);
+        s.padTick[slot][r] = sp.mask >> slot & 1 ? tick : -1;
+        if (sp.mask >> slot & 1)
+            s.pads[slot][r] = sp.pads[slot];
+    }
+    const int wasAtFinish = s.atFinish;
+    s.curTick = tick;
+    s.atFinish = sp.atFinish;
+    s.offset = sp.offset;                   // (the countdown's AI tick reset: before or after the snapshot, as then)
+    s.offsetPre = sp.offsetPre;
+    s.resetTick = sp.resetTick;
+    s.resetSeen = sp.resetSeen;
+    s.lastAITick = sp.lastAITick;
+    HostLog("race", "the state after race tick %d is put back (a snapshot; the game flow at the finish line: %s)", tick,
+            sp.atFinish == wasAtFinish ? (wasAtFinish ? "then and now" : "no") : sp.atFinish ? "then, not now"
+            : "now, not then");
+}

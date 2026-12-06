@@ -873,6 +873,7 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->inputAck = -1;
     c->confirmed = -1;
     c->pendingRollback = -1;
+    c->hashGood = -1;
     c->serverTick = -1;
     c->endTick = -1;
     c->rate = 1.0;
@@ -1379,6 +1380,7 @@ void CliCheckHashes(PcNetClient* c, uint64_t nowNs)
         }
         c->st.hashChecked++;
         if (c->localHash[R(t)] == c->srvHash[h]) {
+            c->hashGood = t;        // round N4: the state after t is the server's (a snapshot of it can be trusted)
             continue;
         }
         c->st.hashBad++;
@@ -1507,22 +1509,33 @@ int PcNetClientResyncWanted(const PcNetClient* c)
     return c->resync;
 }
 
-void PcNetClientRestart(PcNetClient* c)
+void PcNetClientRestartAt(PcNetClient* c, int from)
 {
     int i;
     for (i = 0; i < kNetRing; i++) {
         c->localTick[i] = c->usedTick[i] = c->localHashTick[i] = -1;
     }
-    for (i = 0; i < c->srvHashCap; i++) {
+    for (i = (from + kNetHashEvery - 1) / kNetHashEvery; i < c->srvHashCap; i++) {
         c->srvHashSt[i] = c->srvHashSt[i] ? 1 : 0;      // compared again on the new run
     }
-    c->hashNext = 0;
+    c->hashNext = (from + kNetHashEvery - 1) / kNetHashEvery;
+    c->hashGood = from - 1;
     c->pendingRollback = -1;
-    c->simTick = -1;
+    c->simTick = from - 1;
     c->resync = 0;
     c->caughtUp = 0;
-    c->catchUpFrom = 0;
-    fprintf(stderr, "[net] client: the race is reloaded: fast-forwarding %d frames\n", c->confirmed + 1);
+    c->catchUpFrom = from;
+    if (from > 0) {
+        fprintf(stderr, "[net] client: the state after tick %d is put back: fast-forwarding %d frames\n", from - 1,
+                c->confirmed + 1 - from);
+    } else {
+        fprintf(stderr, "[net] client: the race is reloaded: fast-forwarding %d frames\n", c->confirmed + 1);
+    }
+}
+
+void PcNetClientRestart(PcNetClient* c)
+{
+    PcNetClientRestartAt(c, 0);
 }
 
 namespace {

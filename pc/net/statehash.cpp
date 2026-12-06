@@ -241,8 +241,10 @@ struct sOut {
     int exitTick;               // SSX3_EXIT_TICK, -1: none
     FILE* file;                 // SSX3_STATE_HASH_FILE, else 0: the log
     int lines;
+    int newest;                 // round N4B: the AI tick of the newest first-run line (-1: none)
+    int rerunFrom, rerunUntil;  // PcStateHashRestored: the re-run's AI ticks (rerunUntil -1: none)
 };
-sOut sHash = {-1, -1, 0, 0};
+sOut sHash = {-1, -1, 0, 0, -1, -1, -1};
 
 /** Reads SSX3_STATE_HASH, SSX3_STATE_HASH_FILE and SSX3_EXIT_TICK once; opens the file and writes its header. */
 void Init()
@@ -342,7 +344,11 @@ extern "C" void PcStateHashTickEnd(struct cGame* game)
     if (sHash.on) {
         unsigned int g[kStateHashGroups];
         unsigned long long h = PcStateHash(ai, g);
-        WriteLine("", ai, h, g);
+        if (sHash.rerunUntil >= 0 && (ai->AITick < sHash.rerunFrom || ai->AITick > sHash.rerunUntil))
+            sHash.rerunUntil = -1;  // past the abandoned timeline's newest tick (or a reload: the AI tick went back)
+        if (sHash.rerunUntil < 0)
+            sHash.newest = ai->AITick;
+        WriteLine(sHash.rerunUntil >= 0 ? "c " : "", ai, h, g);
     }
     if (sHash.exitTick >= 0 && ai->EventTimerTick >= sHash.exitTick) {
         HostLog("hash", "SSX3_EXIT_TICK: race tick %d (AI tick %d) reached: exiting", ai->EventTimerTick, ai->AITick);
@@ -362,6 +368,12 @@ extern "C" void PcStateHashTickEnd(struct cGame* game)
  * @param h    the tick's hash (PcStateHash)
  * @param g    its group hashes
  */
+extern "C" void PcStateHashRestored(int aiTick)
+{
+    sHash.rerunFrom = aiTick - 2;
+    sHash.rerunUntil = sHash.newest >= aiTick - 2 ? sHash.newest : -1;
+}
+
 extern "C" void PcStateHashCorrected(struct cGame* game, unsigned long long h, const unsigned int* g)
 {
     if (sHash.on < 0)

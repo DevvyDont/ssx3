@@ -16,6 +16,15 @@ void PcSndSeamResimBegin(unsigned int frame);
 /** The re-simulation of the frame ended: calls its first run made and this one did not are undone (their sounds
  * stopped), and the frame's record becomes this run's. */
 void PcSndSeamResimEnd(void);
+/**
+ * Round N4B: a snapshot of the state at frame @p frame's entry was put back (pc/net/rollback
+ * PcRollbackSnapRestore): every sound a race frame from @p frame on started (the abandoned timeline's) is stopped, as a
+ * re-simulation's undone calls are, so none plays on with no game object knowing it (round N1J's orphaned loop); the
+ * frames re-run start theirs again. @return the sounds stopped
+ */
+int PcSndSeamForget(unsigned int frame);
+/** Round N4B: true when the seam's start log still holds every sound started from frame @p frame on. */
+int PcSndSeamCovers(unsigned int frame);
 /** One summary line of the seam's counts into @p buf (@p n bytes). */
 /**
  * The presentation scope (round R2D): while @p on, the main thread's top-level seam calls run inside the presentation

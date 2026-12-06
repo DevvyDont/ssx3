@@ -239,6 +239,7 @@ struct PcNetClient {
     uint64_t* srvHash;          ///< the server's hashes, by tick / kNetHashEvery; srvHashSt: 0 none, 1 held, 2 compared
     unsigned char* srvHashSt;
     int srvHashCap, hashNext;   ///< hashNext: the next hash to compare (they are compared in tick order)
+    int hashGood;               ///< round N4: the newest tick whose hash matched the server's (-1: none)
     int serverTick, endTick;
     int16_t earlyMean, earlySpread;
     double rate;                ///< the tick rate factor (1 = real time)
@@ -322,6 +323,13 @@ int PcNetClientResyncWanted(const PcNetClient* c);
 
 /** The race was reloaded for a resync: forgets the simulated ticks, keeps the log and the connection. */
 void PcNetClientRestart(PcNetClient* c);
+
+/**
+ * Round N4: a resync without the reload. The state after tick @p from - 1 was put back (a snapshot whose hash the
+ * server confirmed, pc/net/rollback PcRollbackSnapRestore): forgets the ticks simulated since, compares the server's
+ * hashes from @p from on again, and the catch-up runs from there (PcNetClientRestart is this from tick 0).
+ */
+void PcNetClientRestartAt(PcNetClient* c, int from);
 
 /** The server's newest tick as estimated now (from the frames' serverTick, the time since and half the round trip). */
 double PcNetClientServerTick(const PcNetClient* c, uint64_t nowNs);

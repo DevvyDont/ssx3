@@ -34,8 +34,10 @@
 // cap), SSX3_NET_RING=N (the rollback ring's depth, default 24), SSX3_NET_PUMP=0 (no receive pump), SSX3_NET_SLOT=N
 // (the human slot a client asks for: the launcher's; else the server's next free one), and the test
 // faults: SSX3_NET_EXIT_AT=T (a client exits at race tick T without a goodbye: a crash), SSX3_NET_HITCH=T:MS[,T:MS]
-// (the client freezes MS ms at tick T), SSX3_NET_DESYNC=T[,T2] (the client moves its rider from tick T on until the
-// desync is seen), SSX3_NET_PAUSE=T:MS[,T:MS] (round N3E: the player opens the pause menu at tick T for MS ms),
+// (the client freezes MS ms at tick T), SSX3_NET_DESYNC=T[,T2,T3,T4] (the client moves its rider from tick T on until
+// the desync is seen; the Nth tick while the client has seen fewer than N desyncs; round N4B: a tick "f+N" is N ticks
+// after the local rider's finish, its first run's), SSX3_NET_PAUSE=T:MS[,T:MS]
+// (round N3E: the player opens the pause menu at tick T for MS ms),
 // SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test).
 //
 // Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
@@ -118,7 +120,9 @@ struct Net {
     int finished[kNetMaxSlots]; ///< server: each slot's rider crossed the line (logged once)
     int loggedDesync[kNetMaxSlots];
     int resyncing;              ///< client: a desync's reload is under way
-    int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[2];
+    int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[4];
+    int desyncRel[4];           ///< round N4B: SSX3_NET_DESYNC's "f+N" (N; -1: an absolute tick)
+    int localFinish;            ///< client: the race tick its rider was first seen past the line (-1: not yet)
     int pause[4][2], nPause, pauseStep[4];  ///< round N3E: SSX3_NET_PAUSE (tick, ms) and each one's step (0 .. 2)
     uint64_t pauseNs[4];        ///< when each pause's Start went in
     uint64_t netNs;             ///< round N3E: the last network telemetry window's start (0: none yet)
@@ -146,6 +150,10 @@ struct Net {
     unsigned int holdSkips;     ///< client: frames skipped by the hold under way
     int notice;                 ///< client: the notice shown (0 none, 1 waiting, 2 connection lost)
     const char* resumePath;
+    int snapRace;               ///< round N4: the race (PcRaceNumber) the snapshot fields below belong to
+    int snapSeen;               ///< client: the session's hashGood as last seen (a snapshot is due at a new one)
+    int snapPend;               ///< round N4B: that tick, when its snapshot waits for the next frame (-1: none)
+    int snapFrom, snapUntil;    ///< client: the last restore's snapshot tick, and the desync tick it recovered from
     pthread_mutex_t mu;         ///< recursive: the game's thread and the receive pump
     pthread_t pumpThread;
     volatile int quit;
@@ -590,16 +598,21 @@ void PublishNet(PcNetClient* c, uint64_t now)
  * pc/net/notice.cpp over the dimmed picture); once kReconShowFrames pictures have shown it, the game's pictures are
  * dropped (cNullGraphicsMan's discard: the window keeps the last one), so no fast-forward is seen. When the player has
  * the rider again (the handover), or watches, the pictures come back and RECONNECTED pops out once.
+ * Round N4B: a watcher's catch-up is the one to its lag (kNetSpectateLag) after it began watching or resynchronised
+ * (until the session's caughtUp; a notice already up stays through it, as after a restore, before the first tick sets
+ * the catch-up's rate); later fast stretches (a hitch, a machine slower than real time: more than 30 ticks behind)
+ * are a hitch's catch-up as a player's are (no notice; PcNetTickEnd draws one picture in kFastDrawEvery).
  * @param c the client
  * @param now the clock
  */
 void Reconnect(PcNetClient* c, uint64_t now)
 {
     const int fast = c->state == kNetStarted && c->rate > 1.5;
-    const char* why = g.resyncing || PcNetClientResyncWanted(c) ? "a desync: the race is reloaded"
+    const char* why = g.resyncing || PcNetClientResyncWanted(c) ? "a desync"
                       : !g.started ? NULL
                       : c->state == kNetStarted && c->ctrl == kNetCtrlCatchUp ? "the server's bot has our rider"
-                      : fast && c->ctrl == kNetCtrlWatch ? "catching up to watch"
+                      : c->state == kNetStarted && c->ctrl == kNetCtrlWatch && !c->caughtUp && (fast || g.recon == 1)
+                      ? "catching up to watch"
                       : g.notice == 2 ? "the link is lost" : NULL;
     if (why && g.recon != 1) {
         fprintf(stderr, "[net] client: RECONNECTING... (%s) at race tick %d\n", why, PcRaceTick());
@@ -629,6 +642,74 @@ void Reconnect(PcNetClient* c, uint64_t now)
     } else if (g.recon == 1) {
         PcNetGlueDiscard(0);
     }
+}
+
+/** Round N4: the snapshot fields belong to the race loaded now (a new race starts them afresh). */
+void SnapRace()
+{
+    if (PcRaceNumber() != g.snapRace) {
+        g.snapRace = PcRaceNumber();
+        g.snapSeen = g.snapPend = -1;
+        g.snapFrom = g.snapUntil = 0;
+    }
+}
+
+/**
+ * Round N4: after a tick's BeginTick, a new tick whose state hash matched the server's: the rollback keeps a snapshot
+ * of the state after it when one is due (pc/net/rollback PcRollbackSnapKeep).
+ */
+void SnapKeep(PcNetClient* c)
+{
+    SnapRace();
+    if (c->hashGood != g.snapSeen) {
+        g.snapSeen = c->hashGood;
+        g.snapPend = c->hashGood > 0 ? c->hashGood : -1;
+    }
+    if (g.snapPend > 0) {
+        int ai = PcRaceAiTick(g.snapPend);
+        if (ai >= 0 && PcRollbackSnapKeep(g.snapPend, ai) < 0) {
+            return;                 // round N4B: the frame after that tick is not entered yet: at the next frame
+        }
+        g.snapPend = -1;
+    }
+}
+
+/**
+ * Round N4: a desync's resynchronisation from the newest hash-confirmed snapshot (pc/net/rollback
+ * PcRollbackSnapRestore), not a reload: the state after its tick is put back, the session forgets the ticks since
+ * (PcNetClientRestartAt) and the catch-up re-runs them from the confirmed frames, as after a reload but from there. A
+ * desync again before the run passed the one it recovered from drops that snapshot (and newer): the next try takes an
+ * older one, or the reload.
+ * @return 1 when this frame is done with (skipped: restored, the next frame begins the tick after the snapshot's; or
+ *         not yet), 0 to reload
+ */
+int SnapResync(PcNetClient* c, struct cGame* game)
+{
+    int from = -1, r;
+    SnapRace();
+    if (g.snapFrom > 0 && c->desync.tick <= g.snapUntil) {
+        PcRollbackSnapDrop(g.snapFrom);
+    }
+    r = PcRollbackSnapRestore(game, &from);
+    if (r == 0) {
+        PcRaceSkipFrame();          // the sound thread is busy: at the next frame
+        return 1;
+    }
+    if (r < 0) {
+        fprintf(stderr, "[net] client: no snapshot to resynchronise from: the race is reloaded\n");
+        g.snapFrom = g.snapUntil = 0;
+        return 0;
+    }
+    fprintf(stderr, "[net] client: resynchronising from the snapshot of race tick %d (the desync at %d; %d ticks to "
+            "the server's tick %d)\n", from, c->desync.tick, (int)PcNetClientServerTick(c, PlatNetNowNs()) - from,
+            (int)PcNetClientServerTick(c, PlatNetNowNs()));
+    g.snapFrom = from;
+    g.snapUntil = c->desync.tick > g.snapUntil ? c->desync.tick : g.snapUntil;
+    PcNetClientRestartAt(c, from + 1);
+    g.lastBegun = from;             // the frames go on from the tick after it (PcRaceTick is it now)
+    g.maxReach = 0;
+    PcRaceSkipFrame();              // (this frame's inputs were fed for the old tick: the next one begins it)
+    return 1;
 }
 
 /** The on-screen notice of a hold (the performance overlay's notice line): @p kind 0 none, 1 waiting, 2 lost. */
@@ -782,6 +863,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
         PcRaceSkipFrame();          // round N3E: RECONNECTING... is shown before the reload (the picture stays on it)
         return;
     }
+    if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && SnapResync(c, game)) {
+        return;                     // round N4: from a snapshot (the next frame goes on from its tick), or not yet
+    }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing) {
         // a desync (DESIGN 4.6.3): the race again from its load, then the log fast-forwarded. A reload is a fresh
         // load (race.cpp's race_seed resets the scripts' play counts, RACE.md section 3): no scrub race since N1E.
@@ -843,6 +927,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
         m = PcNetClientBeginTick(c, t, now);
+        SnapKeep(c);                // round N4: a snapshot when a new hash matched
         if (m >= 0 && t - m > g.netDepth) {
             g.netDepth = t - m;     // round N3E: the window's deepest rollback (the overlay's network row)
         }
@@ -1008,15 +1093,23 @@ void ClientDone()
 void ReadOptions()
 {
     const char* e;
+    int i;
     g.spectate = (e = getenv("SSX3_NET_SPECTATE")) && atoi(e) > 0;
     g.ring = (e = getenv("SSX3_NET_RING")) && atoi(e) >= 8 ? atoi(e) : kRollbackDepth;
     g.pump = !((e = getenv("SSX3_NET_PUMP")) && !atoi(e));
     g.exitAt = (e = getenv("SSX3_NET_EXIT_AT")) ? atoi(e) : -1;
     g.wantSlot = (e = getenv("SSX3_NET_SLOT")) && *e && atoi(e) >= 0 && atoi(e) < kNetMaxSlots ? atoi(e) : -1;
     g.resumePath = (e = getenv("SSX3_NET_RESUME")) && *e ? e : NULL;
-    g.desync[0] = g.desync[1] = -1;
-    if ((e = getenv("SSX3_NET_DESYNC"))) {
-        sscanf(e, "%d,%d", &g.desync[0], &g.desync[1]);
+    g.desync[0] = g.desync[1] = g.desync[2] = g.desync[3] = -1;
+    g.desyncRel[0] = g.desyncRel[1] = g.desyncRel[2] = g.desyncRel[3] = -1;
+    g.localFinish = -1;
+    e = getenv("SSX3_NET_DESYNC");
+    for (i = 0; e && *e && i < 4; i++, e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
+        if (e[0] == 'f' && e[1] == '+') {
+            g.desyncRel[i] = atoi(e + 2);   // round N4B: after the local rider's finish (PcNetTickEnd)
+        } else {
+            g.desync[i] = atoi(e);
+        }
     }
     for (e = getenv("SSX3_NET_HITCH"); e && *e && g.nHitch < 4; e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
         if (sscanf(e, "%d:%d", &g.hitch[g.nHitch][0], &g.hitch[g.nHitch][1]) == 2) {
@@ -1249,7 +1342,18 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         return;
     }
     pthread_mutex_lock(&g.mu);
-    for (k = 0; k < 2 && g.cli; k++) {
+    if (g.cli && g.localFinish < 0 && !PcRollbackResimulating()
+        && PcNetGlueRiderFinished(game, g.cli->acc.slotRider[g.cli->acc.slot < kNetMaxSlots ? g.cli->acc.slot : 0])) {
+        g.localFinish = t;          // round N4B: SSX3_NET_DESYNC's "f+N" ticks count from here
+        for (k = 0; k < 4; k++) {
+            if (g.desyncRel[k] >= 0 && g.desync[k] < 0) {
+                g.desync[k] = t + g.desyncRel[k];
+                fprintf(stderr, "[net] client: SSX3_NET_DESYNC: our rider finished at race tick %d: the desync f+%d "
+                        "is race tick %d\n", t, g.desyncRel[k], g.desync[k]);
+            }
+        }
+    }
+    for (k = 0; k < 4 && g.cli; k++) {
         // every run of the ticks from T until the desync is seen (a state that re-derives the position, a rail's,
         // can undo one move), at most 300 ticks
         if (g.desync[k] >= 0 && t >= g.desync[k] && t < g.desync[k] + 300 && (int)g.cli->st.desyncs <= k) {
@@ -1346,6 +1450,8 @@ void ResetForHub()
     memset(g.chainMax, 0, sizeof g.chainMax);
     memset(g.chainN, 0, sizeof g.chainN);
     g.catchUpRing = g.maxReach = 0;
+    g.snapRace = g.snapFrom = g.snapUntil = 0;  // round N4
+    g.snapSeen = g.snapPend = -1;
     g.holdNs = 0;
     g.holdSkips = 0;
     g.notice = 0;
