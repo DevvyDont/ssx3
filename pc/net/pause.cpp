@@ -24,13 +24,20 @@
 #include "pc_hook.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "main/game.h"
+#include "main/ssxapp.h"
+#include "../../host/plat/input.h"
 
 extern "C" int PcNetClientRacing(void);                         // pc/net/netgame.cpp
 extern "C" void PcNetClientQuit(const char* why);               // pc/net/netgame.cpp
 extern "C" void PcRaceLeave(const char* why);                   // pc/net/race.cpp
 
+extern "C" int PcRollbackResimulating(void);                    // pc/net/rollback.cpp
 extern "C" int cOVStateManager_pauseOverlayActive(void);
+int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");
 extern void* cOVStateManager_mpPDATemplate;
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
 extern "C" void* cAudioInterface_bxAudio(void);
@@ -47,7 +54,10 @@ enum {
     kOptOptions = 3,
     kOptQuit = 5,
     kOptQuitOnline = 13,
-    kReleaseTicks = 60              ///< after the menu, neutral until the pad is released (at most this long)
+    kReleaseTicks = 60,             ///< after the menu, neutral until the pad is released (at most this long)
+    kUiUp = 114,                    ///< the UI's input states (cFEInput::isUp, isDown: cInput_getState)
+    kUiDown = 115,
+    kMaxMoveLines = 400
 };
 
 const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
@@ -56,6 +66,53 @@ const float kMenuAlpha = 0.9f;      ///< the menu's own screens (the rows, Optio
 int sNeutral;                       ///< the menu had the pad: neutral until every button is released
 int sNeutralTicks;
 int sOpens;                         ///< menus opened this run (logged)
+
+/**
+ * Round N3G: SSX3_PAUSE_LOG=1 logs each frame the open pause menu reads Up or Down (a move: online and offline),
+ * first-run frames only, and a line per menu; SSX3_PAUSE_HOLD=D:H (a test) holds Down on player 1's device for H pad
+ * samples D frames after the menu opens, then Up as long 30 frames later (back to the first row): the d-pad gate of
+ * the user's "insanely sensitive" online pause (notes/online/SESSION.md section 16).
+ */
+struct Moves {
+    int read, log, holdAt, hold;    ///< the options (read once)
+    int lastFrame;                  ///< the pad frame of the last open-menu frame (a gap: another menu)
+    int frames, downs, ups, lines;
+} sMoves;
+
+/** The open menu's frame (cGame::update, the menu open): the log and the test's hold. */
+void MenuFrame(struct cGame* game)
+{
+    Moves& m = sMoves;
+    if (!m.read) {
+        m.read = 1;
+        m.log = getenv("SSX3_PAUSE_LOG") && atoi(getenv("SSX3_PAUSE_LOG")) > 0;
+        if (!getenv("SSX3_PAUSE_HOLD") || sscanf(getenv("SSX3_PAUSE_HOLD"), "%d:%d", &m.holdAt, &m.hold) != 2)
+            m.hold = 0;
+        m.lastFrame = -1000;
+    }
+    if ((!m.log && !m.hold) || PcRollbackResimulating() || !game || !SSXApp)
+        return;
+    int frame = PlatInputFrame();
+    if (frame == m.lastFrame)
+        return;                     // onCreateScreen's call in the frame that opened it
+    if (frame - m.lastFrame > 1) {
+        if (m.log && m.frames)
+            fprintf(stderr, "[pause] menu: %d frames, %d Down, %d Up\n", m.frames, m.downs, m.ups);
+        m.frames = m.downs = m.ups = 0;
+    }
+    m.lastFrame = frame;
+    if (m.hold && m.frames == m.holdAt)
+        PlatInputTestPress(0, 0x0040, m.hold);
+    if (m.hold && m.frames == m.holdAt + m.hold + 30)
+        PlatInputTestPress(0, 0x0010, m.hold);
+    m.frames++;
+    void* in = SSXApp->Inputs[game->PauseOwner == 1 ? 1 : 0];
+    int down = in && cInput_getState(in, kUiDown), up = in && cInput_getState(in, kUiUp);
+    m.downs += down;
+    m.ups += up;
+    if (m.log && (down || up) && m.lines++ < kMaxMoveLines)
+        fprintf(stderr, "[pause] menu frame %d (pad frame %d): %s\n", m.frames - 1, frame, down ? "Down" : "Up");
+}
 
 } // namespace
 
@@ -82,12 +139,13 @@ extern "C" int PcHook_pause_open(struct cGame* game)
 
 /**
  * pause_live (cGame::update, the pause menu open; cOVTemplate_PauseMenu::onCreateScreen, its sound pause): online,
- * nonzero: the frame simulates under the open menu, and the menu does not pause the sound.
+ * nonzero: the frame simulates under the open menu, and the menu does not pause the sound. Round N3G: the menu's
+ * moves log (SSX3_PAUSE_LOG) and its test hold (SSX3_PAUSE_HOLD), online and offline.
  * @param game the game module
  */
 extern "C" int PcHook_pause_live(struct cGame* game)
 {
-    (void)game;
+    MenuFrame(game);
     return PcNetClientRacing();
 }
 

@@ -193,6 +193,13 @@ void PlatInputRouteRumble(int port);
  */
 void PlatInputSetNeutral(int on);
 
+/**
+ * Round N3G: the PS2 buttons player 1 pressed (released, then down) while the samples were held neutral, since the
+ * last call; cleared by it. A button already down when the hold began counts only after a release. Presentation only
+ * (pc/net/race.cpp: the intro's skip, which the game never sees). Any thread.
+ */
+unsigned int PlatInputNeutralPresses(void);
+
 /** The pad frame of the last sample (-1 before the first): for logs and frame-dump correlation. */
 int PlatInputFrame(void);
 

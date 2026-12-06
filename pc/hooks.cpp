@@ -56,7 +56,8 @@ extern "C" void PcHook_tick_input(struct cGame* game)
 }
 
 /**
- * tick_end (cGame::update, at the end of a simulated tick): the net session's hash and inputs (pc/net/netgame.cpp,
+ * tick_end (cGame::update, at the end of a simulated tick): a descriptor race's device pads put back (pc/net/race.cpp,
+ * round N3G), the net session's hash and inputs (pc/net/netgame.cpp,
  * inert offline), the rollback's record or check of the tick's state hash
  * (pc/net/rollback.cpp); for a tick simulated the first time, the state hash line and the scripted stop
  * (pc/net/statehash.cpp), then a descriptor race's pre-race count and end (pc/net/race.cpp).
@@ -64,6 +65,7 @@ extern "C" void PcHook_tick_input(struct cGame* game)
  */
 extern "C" void PcHook_tick_end(struct cGame* game)
 {
+    PcRaceTickPadsBack();
     PcNetTickEnd(game);
     PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only
     if (PcRollbackTickEnd(game)) {

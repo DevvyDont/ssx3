@@ -41,7 +41,7 @@ struct sBox {
     const char* unit;               ///< e.g. " MS" or ""
     int cells;                      ///< the value's field, in digit cells
     sRgba colour;                   ///< the value's
-    int row;                        ///< 0 the performance row, 1 the network row (round N3E: online races only)
+    int row;                        ///< the row it is laid out on (round N3G: one line, wrapped only when full)
 };
 
 // ---- the font: coverage into a mask -------------------------------------------------------------------------------
@@ -340,8 +340,8 @@ int Shown()
     return PlatPerfOverlayOn() || gNotice[0];
 }
 
-/** Round N3E: the network boxes (@p items' kPlatPerfNetItems) of an online race into @p out on row 1. @return how
- *  many */
+/** Round N3E: the network boxes (@p items' kPlatPerfNetItems) of an online race into @p out, after the performance
+ *  boxes on the same line (round N3G: Update lays them out). @return how many */
 int NetBoxes(const sPlatPerfNet& net, unsigned int items, sBox* out, int max)
 {
     int n = 0;
@@ -352,7 +352,7 @@ int NetBoxes(const sPlatPerfNet& net, unsigned int items, sBox* out, int max)
         b.unit = " MS";
         b.cells = 4;
         b.colour = kValue;
-        b.row = 1;
+        b.row = 0;
         switch (bit) {
         case kPlatPerfPing:
             snprintf(b.label, kText, "PING:");
@@ -547,23 +547,43 @@ int Update(int width, int height)
     int pad = (boxH + 1) / 3, gap = boxH >= 16 ? boxH / 8 : 2, edge = boxH >= 24 ? boxH / 12 : 1;
     int space = TextWidth(" ") > 0 ? TextWidth(" ") : boxH / 4;
     sBox boxes[kMaxBoxes];
-    int n = Boxes(v, net, items, boxes), widths[kMaxBoxes], total = 0, rowW[2] = {0, 0}, rows = 1;
+    int n = Boxes(v, net, items, boxes), widths[kMaxBoxes], total = 0, rowW = 0, rows = 1, line = 0;
+    // Round N3G: one line, the network boxes (online) after the performance ones. A line a little too long first
+    // gives up to a third of each box's inner margin; past that, a box that would cross the target's right edge
+    // starts the next line (the user's "a 2nd row only when there is not enough room")
     for (int i = 0; i < n; i++) {
-        widths[i] = edge + pad + TextWidth(boxes[i].label) + space + boxes[i].cells * gFont.digitW
-                    + TextWidth(boxes[i].unit) + pad;
-        int r = boxes[i].row;
-        rowW[r] += widths[i] + (rowW[r] ? gap : 0);
-        rows = r + 1 > rows ? r + 1 : rows;
+        widths[i] = edge + TextWidth(boxes[i].label) + space + boxes[i].cells * gFont.digitW + TextWidth(boxes[i].unit);
+        line += (i ? gap : 0) + widths[i] + 2 * pad;
     }
-    total = rowW[0] > rowW[1] ? rowW[0] : rowW[1];
+    if (n > 0 && line > width) {
+        int tight = pad - (line - width + 2 * n - 1) / (2 * n);
+        if (tight >= pad - pad / 3)
+            pad = tight;
+    }
+    for (int i = 0; i < n; i++) {
+        widths[i] += 2 * pad;
+        if (rowW > 0 && rowW + gap + widths[i] > width) {
+            rows++;
+            rowW = 0;
+        }
+        rowW += (rowW ? gap : 0) + widths[i];
+        boxes[i].row = rows - 1;
+        total = rowW > total ? rowW : total;
+    }
     if (total > width)
         total = width;
+    static int sLogged[3] = {-1, -1, -1};
+    if (n > 0 && (rows != sLogged[0] || n != sLogged[1] || width != sLogged[2])) {
+        sLogged[0] = rows, sLogged[1] = n, sLogged[2] = width;  // a change: the items, the window, online or not
+        HostLog("perf", "overlay: %d box%s on %d line%s, %d of %d px (one line: %d px; margins %d px)", n,
+                n == 1 ? "" : "es", rows, rows == 1 ? "" : "s", total, width, line, pad);
+    }
     if (n == 0 || total <= 0) {
         gRow.w = 0;
         gRow.valid = 1;
         return 1;
     }
-    int rowH = boxH + gap, allH = rows * boxH + (rows - 1) * gap;    // round N3E: the network row under the first
+    int rowH = boxH + gap, allH = rows * boxH + (rows - 1) * gap;    // a wrapped line under the one before
     if (total * allH > gRow.cap) {
         free(gRow.px);
         gRow.cap = total * allH;
@@ -582,10 +602,11 @@ int Update(int width, int height)
         int x0, x1, y0;
         sRgba c;
     } spans[kMaxBoxes * 3];
-    int numSpans = 0, xs[2] = {0, 0};
+    int numSpans = 0, x = 0;
     for (int i = 0; i < n; i++) {
         const sBox& b = boxes[i];
-        int& x = xs[b.row];
+        if (i > 0 && b.row != boxes[i - 1].row)
+            x = 0;
         int y0 = b.row * rowH, capY = y0 + (boxH - gFont.capH + 1) / 2;
         if (x >= total)
             continue;

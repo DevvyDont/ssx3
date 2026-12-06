@@ -513,6 +513,8 @@ static void LiveActuator(int player, int actuator, float level);
 
 static int gForceConnected[kPlatInputPlayers];   // online N1: ports whose pad the race feeds (PlatInputSetConnected)
 static volatile int gNeutral;                     // round N3F: every sample neutral (PlatInputSetNeutral)
+static unsigned int gNeutralDown;                   // round N3G: player 1's buttons down at the last held sample
+static volatile unsigned int gNeutralPresses;       // round N3G: presses since PlatInputNeutralPresses
 static int gRumblePort = 0;                         // online N1: the port whose rumble reaches player 1's device
 
 void PlatInputSetConnected(int player, int on)
@@ -569,6 +571,10 @@ int PlatInputSample(int player, float* values, int maxValues)
     }
     if (!connected)
         return 0;
+    if (gNeutral && player == 0) {      // round N3G: the presses the hold hides, for the presentation
+        __atomic_fetch_or(&gNeutralPresses, st.buttons & ~gNeutralDown, __ATOMIC_RELAXED);
+        gNeutralDown = st.buttons;
+    }
     if (gCapState != kCapIdle || gNeutral)  // round K2: a rebinding's capture; round N3F: an online pre-race
         memset(&st, 0, sizeof st);
     StateToValues(&st, v);
@@ -593,7 +599,14 @@ void PlatInputSetActuator(int player, int actuator, float level)
 
 void PlatInputSetNeutral(int on)
 {
+    if (on && !gNeutral)
+        gNeutralDown = ~0u;             // round N3G: a button down at the hold's start counts after a release
     gNeutral = on != 0;
+}
+
+unsigned int PlatInputNeutralPresses(void)
+{
+    return __atomic_exchange_n(&gNeutralPresses, 0u, __ATOMIC_RELAXED);
 }
 
 int PlatInputFrame(void)

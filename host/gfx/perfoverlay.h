@@ -4,8 +4,10 @@
 // One thin row at the window's top-left corner: a small dark translucent box per metric (FPS, CPU TIME, TICK TIME,
 // GPU TIME, INPUT LATENCY, ...: plat/perf's view, settings perf_overlay_items), a caps label and a right-aligned value
 // in fixed-width digit cells, so the boxes never change size. Sized with the window's height (24 px boxes at 1080) and
-// pixel-snapped. The text is drawn on the CPU, only when the values change (twice a second): with a Windows font
-// (Bahnschrift SemiBold, else Segoe UI Semibold, through GDI) on Windows, the console's 8 x 8 font elsewhere.
+// pixel-snapped. In an online race the network's boxes (PING, LOSS, ...) follow on the same line; a box that would
+// cross the window's right edge starts a second line (round N3G). The text is drawn on the CPU, only when the values
+// change (twice a second): with a Windows font (Bahnschrift SemiBold, else Segoe UI Semibold, through GDI) on
+// Windows, the console's 8 x 8 font elsewhere.
 // - the D3D11 back end draws it in its present after the picture, before the dev console (gfx/screenpanel);
 // - the software back end blends it over its dumped frames.
 // The D3D11 back end's GPU timestamps (GPU TIME) live here too.

@@ -179,6 +179,13 @@ void PcRaceTickInput(struct cGame* game);
 void PcRaceTickEnd(struct cGame* game);
 
 /**
+ * Round N3G: pc/hooks.cpp's tick_end, first (re-simulated ticks too): puts back this machine's device pads
+ * (cSSXApp::InputPads) that PcRaceTickInput rebuilt as a slot's pad for the tick, so the menus (the online pause, the
+ * results) read the device's own presses and repeats, not a fresh press every frame.
+ */
+void PcRaceTickPadsBack(void);
+
+/**
  * The per-rider stream state the rollback must restore with the game (pc/net/rollback.cpp's set): one page-aligned
  * block. @param lo receives its first byte's address, @p hi the address after its last.
  */

@@ -61,6 +61,12 @@
 #include "race.h"
 #include "rollback.h"
 
+extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
+extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks);
+extern "C" void PcPreRaceHeldFrame(struct cGame* game);
+extern "C" void PcPreRaceRelease(void);
+extern "C" void PcPreRaceEnd(void);
+
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int setenv(const char* name, const char* value, int overwrite);
 extern "C" int atoi(const char* s);
@@ -191,6 +197,7 @@ struct State {
     unsigned int* tickNs;
     int nTicks, capTicks;
     unsigned long long heldFrames;
+    unsigned long long barrierNs;   // round N3G: when the barrier was reached (the start's log: the wait)
     int focusMax, boxesMax;         // the most focus instances and boxes at a tick end (cFocusMan: 512 / kMaxBoxes)
     // round N3D: the results after the race (an interactive process), then the menus
     int results;                    // the results are on (from the race's end to the player's choice or time-out)
@@ -235,6 +242,7 @@ void SetPadHold(int on)
 void UnpinProfiles()
 {
     SetPadHold(0);
+    PcPreRaceEnd();
     if (!sProfilesPinned)
         return;
     memcpy(cBELibrary_profileLib, sOwnProfiles, sizeof sOwnProfiles);
@@ -1113,6 +1121,7 @@ extern "C" int PcHook_race_fe(struct cDebugMenuScreen* menu)
     }
     memcpy(cBELibrary_profileLib, sBootProfiles, sizeof sBootProfiles);
     SetPadHold(d.intro);
+    PcPreRaceBegin(d.intro && s.local >= 0);                    // round N3G: the intro's presentation online
     if (const char* test = getenv("SSX3_RACE_STATS_TEST")) {
         // a test fault (round N3F): a career's attributes in this process (every byte of the working table N), and
         // with ",keep" the load keeps them until the barrier sets the riders' rows (the control: the state hash's
@@ -1336,14 +1345,18 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.skippedFrames++;                                      // the session waits: drawn, not simulated
         return 1;
     }
+    if (s.phase == kLoading)
+        PcPreRaceLoadFrame(game, s.preTicks);                   // round N3G: the intro's skip
     if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
         s.phase = kBarrier;
+        s.barrierNs = HostMonotonicNs();
         HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
         ApplyStats(game, "the barrier");
     }
     if (s.phase == kBarrier) {
         if (!s.started && !s.autoStart) {
             s.heldFrames++;
+            PcPreRaceHeldFrame(game);                           // round N3G: the start shown, WAITING FOR PLAYERS
             return 1;
         }
         s.started = 1;
@@ -1351,7 +1364,9 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.offset = s.offsetPre = -game->AI->AITick;
         s.resetTick = 0x7FFFFFFF;
         s.lastAITick = game->AI->AITick;
-        HostLog("race", "start: race tick 0 = AI tick %d (%llu frames held)", game->AI->AITick, s.heldFrames);
+        HostLog("race", "start: race tick 0 = AI tick %d (%llu frames held, %.1f s at the barrier)", game->AI->AITick,
+                s.heldFrames, (HostMonotonicNs() - s.barrierNs) / 1e9);
+        PcPreRaceRelease();
     }
     if (s.phase == kRunning && !s.finished && s.desc.intro)
         SetPadHold(game->mCurrentStateID < kGFSM_Gate);         // live from the countdown on
@@ -1430,6 +1445,30 @@ unsigned int AIrand()
     return cBxPseudoRng_NextInt(AIrandom);
 }
 
+/**
+ * Round N3G: this machine's device pads (cSSXApp::InputPads) as cSSXApp::preUpdate left them, while a tick runs with
+ * them rebuilt as slots' pads. A human slot of ports 0-1 rides the game's own binding (cAI_InitPlayers: Players[k]'s
+ * Input is cSSXApp::Inputs[ctrl], whose pad is the device pad the UI reads too), and PcRaceTickInput rebuilds that
+ * pad from the slot's samples. Kept so, the tick reads exactly what it read before; but left so after the tick, the
+ * next preUpdate took the device's sample against the slot's state: neutral in the pre-race, under the online pause
+ * menu (PcNetPauseNeutral) and past the finish, so a held button was a fresh press (and a repeat) on every frame: the
+ * user's pause menu that "sends an insane amount of down inputs" (PLAYTEST.md section 13).
+ */
+struct DevicePads {
+    int saved;
+    cInputPad pad[kAppInputs];
+} sDevice;
+
+extern "C" void PcRaceTickPadsBack(void)
+{
+    if (!sDevice.saved)
+        return;
+    sDevice.saved = 0;
+    for (int i = 0; i < kAppInputs; i++)
+        if (SSXApp->InputPads[i])
+            *SSXApp->InputPads[i] = sDevice.pad[i];
+}
+
 extern "C" void PcRaceTickInput(struct cGame* game)
 {
     if (s.phase >= kLoading && !s.finished)
@@ -1440,6 +1479,10 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     if (s.phase != kRunning || s.finished || !game || !game->AI || !InRace(game))
         return;
     cAI* ai = game->AI;
+    for (int i = 0; i < kAppInputs; i++)                        // round N3G: put back at the tick's end
+        if (SSXApp->InputPads[i])
+            sDevice.pad[i] = *SSXApp->InputPads[i];
+    sDevice.saved = 1;
     int tick = TickOf(ai);
     s.curTick = tick;
     PcPadSample raw;

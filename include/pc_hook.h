@@ -272,6 +272,13 @@ PC_HOOK_DECL_INT(track_world_sound, (struct cSSXAudio* audio, struct tInstanceRe
  * the sound-RAM allocator stays below; the host moves it to the end of its raised SPU2 RAM (host/plat/audio.c), as its
  * reverb runs in its own buffer (pc/tracks/sounds.cpp; notes/port/AUDIO.md). */
 PC_HOOK_DECL(spu_reverb_area, (short* start));
+/* Round N3G (pc/net/prerace.cpp; notes/online/SESSION.md section 16): an online race's way from the intro to the
+ * countdown. transition_alpha (cTransitionMan::render, the alpha just computed, after its world painter reset): the
+ * alpha drawn (the intro's held fade is not drawn while the start is shown); game_render_top (cGame::render, after the
+ * UI): the skip's fade to black, the barrier's fade in and "WAITING FOR PLAYERS". Offline both do nothing. */
+struct cTransitionMan;
+PC_HOOK_DECL(transition_alpha, (struct cTransitionMan* tm, float* alpha));
+PC_HOOK_DECL(game_render_top, (struct cGame* game));
 
 #else /* the PS2 build */
 

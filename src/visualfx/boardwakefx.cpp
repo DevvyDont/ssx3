@@ -1,5 +1,6 @@
 #include "vtable.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
@@ -5038,6 +5039,7 @@ void cTransitionMan::render()
     if (clamped >= 0.93f) {
         cWorldPainterMan_reset_47E8();
     }
+    PC_HOOK(transition_alpha, this, &clamped); // PC: the online pre-race's start shown (pc/net/prerace.cpp)
     (ctx->m_pCurrentDrawState)[1] = (ctx->m_pCurrentDrawState)[0];
     ctx->m_pCurrentDrawState++;
     ctx->PushViewport();

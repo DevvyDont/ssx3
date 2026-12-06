@@ -58,6 +58,8 @@ const sText kEnglish[] = {
     // round N3E: an online race's recovery (pc/net/notice.cpp; the PC's own texts, no game string behind them)
     {"kT_PCNetReconnecting", 0, "RECONNECTING..."},
     {"kT_PCNetReconnected", 0, "RECONNECTED"},
+    // round N3G: an online race's load barrier (pc/net/prerace.cpp)
+    {"kT_PCNetWaiting", 0, "WAITING FOR PLAYERS"},
 };
 const char kTitleKeyboard[] = "Press any key";
 
