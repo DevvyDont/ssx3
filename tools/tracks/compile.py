@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 39   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 40   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -92,6 +92,8 @@ COMPILER_VERSION = 39   # bumped when the output for the same IR changes (2: T2'
                         # a carrier's nodes at its drawn model's mesh nodes (Tricky's placement: T5F10, COMPILER.md 35)
                         # 39: a box record's one surface on each model node (the balloons' hits: T5F11,
                         # COMPILER.md 36)
+                        # 40: an animated instance's own record in its model's node order, its box over its
+                        # poses (the kickers you rode through: T5F12, COMPILER.md 37)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -804,6 +806,42 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
                     return False
         return True
 
+    node_recs = {}
+
+    def node_record(ri, mi):
+        """The record of an instance that keeps its own collision (own_collision), its surfaces in its model's node
+        order (round T5F12, COMPILER.md 37). The engine pairs collide mesh k with the k-th model node that has a mesh,
+        but reads a part's surface, flags, bounce and grip by the node's own index i (intersect_instanceIntersect's
+        GetPart(record, i) and the hit's Mesh = i; cRider::doObjectCollision's Surfaces[Mesh]). Records list theirs
+        per collide mesh, so a model whose first node is a bare transform (Aloha's kicker and side-to-side barriers)
+        read past them: the next record's header as a surface, no ride surface, a stray wall or report. Returns
+        @p ri when the mesh nodes come first, else a copy with one surface per node (a bare node's never read)."""
+        mesh = [i for i, n in enumerate(models[mi]["nodes"]) if n["parts"]]
+        if mesh == list(range(len(mesh))):
+            return ri
+        if (ri, tuple(mesh)) not in node_recs:
+            r = records[ri]
+            surfs = [list(BARE_SURFACE) for _ in models[mi]["nodes"]]
+            for k, i in enumerate(mesh):
+                surfs[i] = list(r["surfaces"][k])
+            node_recs[(ri, tuple(mesh))] = len(records)
+            records.append(dict(r, surfaces=surfs))
+            stats["node_records"] = stats.get("node_records", 0) + 1
+        return node_recs[(ri, tuple(mesh))]
+
+    poses = {}
+
+    def poses_of(src, mi, m):
+        """A script-animated instance's model poses (OM.anim_poses), so its box holds its animation (round T5F12,
+        COMPILER.md 37: Tricky's instance box does; the broad phase tests an own-collision kicker against it); None
+        for every other instance (the rest box, as before)."""
+        if src not in animated or mi < 0 or len(m["nodes"]) != len(models[mi]["nodes"]):
+            return None
+        if mi not in poses:
+            poses[mi] = OM.anim_poses(models[mi])
+            stats["anim_boxes"] = stats.get("anim_boxes", 0) + (len(poses[mi]) > 0)
+        return poses[mi] or None
+
     def emit(t, nat_k, src, carried, mats=None):
         sec = t[20]
         if carried:
@@ -819,7 +857,8 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
                 drawn_of.setdefault(src, idx)
             if t[19] >= 0:
                 hit_of[src] = idx
-        i = OM.instance_from_ir(t, ir.colors, nat_k, m, vmaps, idx << 8 | sec, sec, sec, rid)
+        i = OM.instance_from_ir(t, ir.colors, nat_k, m, vmaps, idx << 8 | sec, sec, sec, rid,
+                                None if carried else poses_of(src, t[17], m))
         out[sec].append((T_INST, idx, O.encode_instance(i, m)))
         if sec == 0:
             if t[19] >= 0:
@@ -833,6 +872,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         if carry and t[17] >= 0 and src in animated and own_collision(t):
             carry = False
             stats["own_collision"] = stats.get("own_collision", 0) + 1
+            t = t[:19] + (node_record(t[19], t[17]),) + t[20:]
         if carry and t[17] >= 0:
             # the carrier's nodes sit where the drawn model's mesh nodes do (Tricky's placement: COMPILER.md 35.2)
             ci = ir.collision["records"][t[19]]["model"]
@@ -879,6 +919,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
 
 
 OWN_MARGIN = 5.0        # cm: a collide part's box may pass its node's box by this much (own_collision)
+BARE_SURFACE = (0, 0, OM.CONTACT_SURFACE)    # a bare node's entry in node_record (no flags, no ride surface)
 ANIM_CALLS = ("MakeAnimObject", "MakeAnimDelta", "MakeAnimCombo")
 
 
@@ -1261,6 +1302,10 @@ def main():
                   st.get("rails_inactive", 0)))
         if st.get("spheres"):
             print("compile: spheres as meshes: %d spheres in %d bodies" % (st["spheres"], st["bodies"]))
+        if st.get("own_collision"):
+            # round T5F12: animated instances that keep their own record, and the copies made in node order
+            print("compile: own collision: %d animated instances, %d records in node order; %d animated models' "
+                  "boxes hold their poses" % (st["own_collision"], st.get("node_records", 0), st.get("anim_boxes", 0)))
     masked = sum(1 for p in ir.patches if I.patch_modes(p) != I.MODES_ALL)
     if masked:
         print("compile: patches left out by mode: %d (of %d mode-masked)" % (lay["stats"].get("patches_out", 0),

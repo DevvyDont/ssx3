@@ -319,28 +319,76 @@ def mat_mul(a, b):
     return [[sum(a[i][k] * b[k][j] for k in range(4)) for j in range(4)] for i in range(4)]
 
 
-def model_bounds(m, inst_matrix, scale):
+ANIM_STEP = 1.0 / 30.0      # s: the animation frames anim_poses samples (Tricky's and SSX 3's 30 fps frames)
+
+
+def anim_value(ch, rest, tm):
+    """Channel @p ch at time @p tm (IR.md 17: the cubic of the segment holding tm, else the nearest segment's, at tm
+    itself), or @p rest for a channel the node does not animate."""
+    if ch is None:
+        return rest
+    seg = ch[0]
+    for sg in ch:
+        seg = sg
+        if tm <= I.hexf(sg["end"]):
+            break
+    c = [I.hexf(x) for x in seg["coef"]]
+    return ((c[0] * tm + c[1]) * tm + c[2]) * tm + c[3]
+
+
+def anim_matrix(anim, tm):
+    """A node's local matrix at time @p tm, as cMeshAnimFrame::update builds it (src/object/instanceman.cpp): channels
+    0-2 the translation (cm), the X-Y-Z Euler matrix of minus channels 3-5 (degrees), row vectors."""
+    chans = anim["channels"] + [None] * (6 - len(anim["channels"]))
+    rest = [I.hexf(x) for x in anim["translation"]] + [I.hexf(x) for x in anim["rotation"]]
+    v = [anim_value(chans[k], rest[k], tm) for k in range(6)]
+    sx, sy, sz = (math.sin(-v[k] * math.pi / 180.0) for k in (3, 4, 5))
+    cx, cy, cz = (math.cos(-v[k] * math.pi / 180.0) for k in (3, 4, 5))
+    return [[cy * cz, -cy * sz, sy, 0.0],
+            [sx * sy * cz + cx * sz, cx * cz - sx * sy * sz, -sx * cy, 0.0],
+            [sx * sz - cx * sy * cz, cx * sz * sy + sx * cz, cx * cy, 0.0],
+            [v[0], v[1], v[2], 1.0]]
+
+
+def anim_poses(irm):
+    """Round T5F12 (COMPILER.md 37): the IR model @p irm's animated poses, a {node: local matrix} per 30 fps frame
+    from 0 to the animation's end (`anim_time`, else its last segment's end), its segments' ends included; [] when no
+    node is animated. An animation node's matrix replaces the node's own (IR.md 17)."""
+    anims = {k: n["anim"] for k, n in enumerate(irm["nodes"]) if n.get("anim")}
+    if not anims:
+        return []
+    ends = {I.hexf(sg[e]) for a in anims.values() for ch in a["channels"] if ch for sg in ch for e in ("start", "end")}
+    end = I.hexf(irm["anim_time"]) or max(ends | {0.0})
+    times = sorted({k * ANIM_STEP for k in range(int(end / ANIM_STEP) + 1)} | {x for x in ends if 0.0 <= x <= end} |
+                   {end})
+    return [{k: anim_matrix(a, tm) for k, a in anims.items()} for tm in times]
+
+
+def model_bounds(m, inst_matrix, scale, poses=None):
     """[I] an instance's box and sphere from its model's mesh boxes (corners through the node and instance
-    matrices)."""
-    mats = []
-    for node in m["nodes"]:
-        loc = [[wf(node["matrix"][4 * r + c]) for c in range(4)] for r in range(4)] if node["matrix"] else \
-            [[float(r == c) for c in range(4)] for r in range(4)]
-        mats.append(mat_mul(loc, mats[node["parent"]]) if node["parent"] >= 0 else loc)
+    matrices). Round T5F12: with @p poses (anim_poses), the box holds every pose: Tricky's own instance box covers its
+    animation (Aloha's kicker: the PBD box is the union of its poses, TRICKY.md 40), and SSX 3's broad phase tests an
+    instance whose node has no box of its own against it (cOverlapList::terrainIntersect, flags 0x20)."""
     lo, hi = [math.inf] * 3, [-math.inf] * 3
-    for node, mm in zip(m["nodes"], mats):
-        if node["mesh"] is None:
-            continue
-        b = [wf(w) for w in node["mesh"]["box"]]
-        for cx in (b[0], b[3]):
-            for cy in (b[1], b[4]):
-                for cz in (b[2], b[5]):
-                    p = [cx * mm[0][j] + cy * mm[1][j] + cz * mm[2][j] + mm[3][j] for j in range(3)]
-                    w = [scale * p[0], scale * p[1], scale * p[2]]
-                    q = [w[0] * inst_matrix[0][j] + w[1] * inst_matrix[1][j] + w[2] * inst_matrix[2][j] +
-                         inst_matrix[3][j] for j in range(3)]
-                    for j in range(3):
-                        lo[j], hi[j] = min(lo[j], q[j]), max(hi[j], q[j])
+    for pose in poses or [{}]:
+        mats = []
+        for k, node in enumerate(m["nodes"]):
+            loc = pose[k] if k in pose else [[wf(node["matrix"][4 * r + c]) for c in range(4)] for r in range(4)] \
+                if node["matrix"] else [[float(r == c) for c in range(4)] for r in range(4)]
+            mats.append(mat_mul(loc, mats[node["parent"]]) if node["parent"] >= 0 else loc)
+        for node, mm in zip(m["nodes"], mats):
+            if node["mesh"] is None:
+                continue
+            b = [wf(w) for w in node["mesh"]["box"]]
+            for cx in (b[0], b[3]):
+                for cy in (b[1], b[4]):
+                    for cz in (b[2], b[5]):
+                        p = [cx * mm[0][j] + cy * mm[1][j] + cz * mm[2][j] + mm[3][j] for j in range(3)]
+                        w = [scale * p[0], scale * p[1], scale * p[2]]
+                        q = [w[0] * inst_matrix[0][j] + w[1] * inst_matrix[1][j] + w[2] * inst_matrix[2][j] +
+                             inst_matrix[3][j] for j in range(3)]
+                        for j in range(3):
+                            lo[j], hi[j] = min(lo[j], q[j]), max(hi[j], q[j])
     if lo[0] == math.inf:
         lo = hi = [inst_matrix[3][j] for j in range(3)]
     c = [(lo[j] + hi[j]) / 2 for j in range(3)]
@@ -348,15 +396,16 @@ def model_bounds(m, inst_matrix, scale):
     return [fw(f32(x)) for x in c + [r]], [fw(f32(x)) for x in lo + hi]
 
 
-def instance_from_ir(t, colors, nat, m, vmaps, rid, section, hull, model_rid):
-    """The decoded instance (objects.encode_instance's input). @p vmaps are model_from_ir's batch vertex maps."""
+def instance_from_ir(t, colors, nat, m, vmaps, rid, section, hull, model_rid, poses=None):
+    """The decoded instance (objects.encode_instance's input). @p vmaps are model_from_ir's batch vertex maps;
+    @p poses: an animated instance's anim_poses (its box holds them all)."""
     nat = nat or {}
     mat = [[t[4 * r + c] for c in range(4)] for r in range(4)]
     h = [0] * 40
     for k, v in DERIVED_WORDS.items():
         h[k] = v
     h[4:20] = [fw(x) for x in t[0:16]]
-    sph, box = model_bounds(m, mat, t[16]) if "sphere" not in nat or "box" not in nat else (None, None)
+    sph, box = model_bounds(m, mat, t[16], poses) if "sphere" not in nat or "box" not in nat else (None, None)
     h[H_SPHERE:H_SPHERE + 4] = [hw(x) for x in nat["sphere"]] if "sphere" in nat else sph
     h[H_BOX:H_BOX + 6] = [hw(x) for x in nat["box"]] if "box" in nat else box
     h[H_RID] = rid
