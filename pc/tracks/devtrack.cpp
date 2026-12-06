@@ -67,7 +67,7 @@ static const struct {
     char suffix;
     const char* modes;
     const char* what;
-} kDevKinds[] = {{'F', "freeride", "free ride"}, {'R', "race", "race"}, {'S', "freestyle", "freestyle"}};
+} kDevKinds[] = {{'F', "freeride", "free ride"}, {'R', "race", "race"}, {'S', "freestyle", "slopestyle"}};
 enum { kDevKindCount = 3 };
 /** The longest BIGF directory the check reads (the compiler writes 90 bytes, a BAM copy under 0x800). */
 enum { kDevBigDirMax = 0x4000 };
@@ -274,7 +274,7 @@ extern "C" void PcTracksOnFileList(void)
             HostFatal("tracks", "SSX3_DEV_TRACK_RACES=%s: not a count (0 or more)", races);
     }
     sDev.ok = 1;
-    HostLog("tracks", "dev track %s: %s's events run through location %d (free ride %s, race %s, freestyle %s)", name,
+    HostLog("tracks", "dev track %s: %s's events run through location %d (free ride %s, race %s, slopestyle %s)", name,
             host->fileName, kPcTracksLocation, sDev.worlds[0][0] ? sDev.worlds[0] : "-",
             sDev.worlds[1][0] ? sDev.worlds[1] : "-", sDev.worlds[2][0] ? sDev.worlds[2] : "-");
 }

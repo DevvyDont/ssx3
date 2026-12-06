@@ -52,7 +52,7 @@ const int kOnlineRow = 49;
 enum { kAskRetry = 1, kAskInfo, kAskInfoBack, kAskUpdate, kAskJoinAgain, kAskLeave, kAskKick, kAskGone };
 
 const char* const kHubTabs[] = {"Play", "Friends", "Records"};
-const char* const kQmTabs[] = {"Race", "Freestyle"};
+const char* const kQmTabs[] = {"Race", "Slopestyle"};
 const char* const kSearchTabs[] = {"Searching"};
 const char* const kFoundTabs[] = {"Line-up"};
 const char* const kLobbyTabs[] = {"Riders", "Race Settings"};
@@ -372,7 +372,7 @@ struct cPCHubQuick : public cPCHubPage {
             "Start searching for riders.",
         };
         if (tab != 0)
-            snprintf(buf, size, "Freestyle online comes after Race.");
+            snprintf(buf, size, "Slopestyle online comes after Race.");
         else
             snprintf(buf, size, "%s", row < kRows ? kHelp[row] : "");
     }

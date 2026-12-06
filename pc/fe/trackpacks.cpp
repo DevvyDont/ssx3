@@ -730,6 +730,6 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
         cFECustom_setPlayerCtrlMask(ui->mpCustom, 0, (unsigned char)(1 << ctrl));
     ui->mStateStack.push(PcNewTrackPacks(ui, t->pack, index, mode));
     HostLog("pc", "track packs: back to \"%s\"'s modes after its %s (player 1 on controller %d)", t->title,
-            mode == kPcModeFreestyle ? "Freestyle" : "free ride", ctrl);
+            mode == kPcModeFreestyle ? "Slopestyle" : "free ride", ctrl);
     return 1;
 }
