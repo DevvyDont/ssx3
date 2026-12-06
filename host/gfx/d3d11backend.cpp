@@ -2648,6 +2648,7 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
     spaceRect(x0, y0, x1, y1, &scissor);
     if (mScissorWide && x0 == 0 && x1 == (int)(mSpace.mHalfW * 2.0f) - 1)
         scissor.left = 0, scissor.right = mSpaceTargetW;    // round S11: a spread sprite: the whole picture's width
+                                                            // (S12: a warped part; N3L: a mark from the world)
     if (scissor.right <= scissor.left || scissor.bottom <= scissor.top)
         return;
     mContext->RSSetScissorRects(1, &scissor);
@@ -3579,6 +3580,9 @@ void cGfxD3D11Backend::Draw(const sGfxDrawList& list)
             if (bar.mNx <= 0.0f)
                 continue;
             setSpace(bar, mFrameW, mFrameH, 0.0f);
+        } else if (draw.mOverlay == kGfxOverlayWorld) { // round N3L: a mark placed from the 3D world (nametags): the
+            setSpace(mOverlay, mFrameW, mFrameH, 0.0f); // 4:3 layout centred, as the world's points are, in every ui
+            mScissorWide = 1;                           // mode (stretched too), clipped at the picture's edges
         } else if (draw.mOverlay == kGfxOverlayFull || draw.mOverlay == kGfxOverlayStretch || mUi == kUiStretch
                  || (draw.mOverlay == kGfxOverlayImage && mUiImagesStretch))
             setSpace(mActiveSpace, mFrameW, mFrameH, 0.0f);

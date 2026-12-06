@@ -30,6 +30,8 @@
 // ssx3_online.bat's: the descriptor's name fields and "name" lines; P<n> only for a slot without one). They are drawn
 // before the UI's states draw, outside their UI tags (so the native 2D layout keeps them centred, where the world is)
 // and in the HUD's lowest layer, under its elements (kTagLayer). The setting net_nametags (default 1) turns them off.
+// Round N3L: under a tag of their own (host/gfx/uigroups.cpp WorldMarks: kGfxOverlayWorld), so on a picture wider
+// than 4:3 a tag past the 4:3 area's edge is drawn on to the picture's edge, at its own size, not cut at the area's.
 // Round N3K: through the race-prep cut scene too, over every human's figure (the local player's included: the scene
 // shows them all), anchored to the head bone of the skeleton the figure is drawn from (FigureAnchor); none over a
 // figure the scene hides.

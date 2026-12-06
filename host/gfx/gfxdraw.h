@@ -126,7 +126,10 @@ enum eGfxOverlay {
     kGfxOverlayStretch = 9,     ///< round S11 (ui_stretch, stretchspots.cpp): a spot's part across the picture
     kGfxOverlayCover = 10,      ///< ... scaled to the picture's width (uniform), its bottom at the picture's bottom
     kGfxOverlaySpread = 11,     ///< ... a sprite at its own size, its centre's x spread across the picture
-    kGfxOverlayWarp = 12        ///< round S12: x mapped by two knots of the layout, each at an edge (mWarpX, mWarpEdge)
+    kGfxOverlayWarp = 12,       ///< round S12: x mapped by two knots of the layout, each at an edge (mWarpX, mWarpEdge)
+    kGfxOverlayWorld = 13       ///< round N3L: a mark placed from the 3D world (sGfxUiTag::mWorld: the online
+                                ///< nametags): the 4:3 layout centred, at its own size, clipped at the picture's
+                                ///< edges instead of the 4:3 area's
 };
 /**
  * Round S12, kGfxOverlayWarp: where a knot of the layout is drawn. A part anchored to an edge has both knots at
@@ -421,6 +424,8 @@ struct sGfxUiTag {
     unsigned int mScreenHash;   ///< round S11: the hash name of mThing's cUIScreen (0: none)
     sGfxUiMotion mMotion;       ///< round Q1: a flyout's flight (mMotion.mMotion 0: none)
     sGfxUiElement mElement;     ///< round U1: the race HUD element (mElement.mDef 0: none)
+    int mWorld;                 ///< round N3L: 1: marks placed from the 3D world (the online nametags, drawn by
+                                ///< PcNetHudUnder: uigroups.cpp WorldMarks), kGfxOverlayWorld
 };
 /** Round U1: the draws from now on are placed from HUD element @p e (until the next, or the next UI position). */
 void GfxUiHudElementSet(const sGfxUiElement& e);

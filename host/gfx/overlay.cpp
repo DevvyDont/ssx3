@@ -23,6 +23,9 @@
  *   element's draws are one group, never merged with others, and its edge comes from the entry's x (ElementEdge),
  *   not from its box: the same every frame, however the element grows (a combo count of 10 and more), moves or
  *   passes another (the song widget sliding off over the trick name and the Uber hint).
+ * - Round N3L: marks placed from the 3D world (the online nametags, under uigroups.cpp's world tag) form no group and
+ *   take no edge: the 4:3 layout centred, where their world points are (kGfxOverlayWorld), drawn up to the picture's
+ *   edges, as the world is, not cut at the 4:3 area's.
  */
 
 #include <stdio.h>
@@ -185,7 +188,7 @@ void StickyNote(const void* state, const void* thing, int frame, unsigned char c
 const char* ClassName(int c)
 {
     static const char* const kNames[] = {"none", "centre", "left", "right", "cover", "pending", "image", "extend-left",
-                                         "extend-right", "stretch", "cover-spot", "spread", "warp"};
+                                         "extend-right", "stretch", "cover-spot", "spread", "warp", "world"};
     return c >= 0 && c < (int)(sizeof kNames / sizeof kNames[0]) ? kNames[c] : "?";
 }
 
@@ -211,6 +214,11 @@ void cPCGraphicsMan::classifyOverlay()
         if (d->mPass >= 0 || d->mRecord >= 0 || d->mTarget >= 0 || d->mNumVertices <= 0
             || ((d->mSortState[2] & 0x3E0u) >> 5) < 9)
             continue;
+        const sGfxUiTag* tag = GfxUiTag(d->mUiTag);
+        if (tag && tag->mWorld) {               // round N3L: a mark placed from the 3D world: no group, no edge
+            d->mOverlay = kGfxOverlayWorld;
+            continue;
+        }
         float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, u0 = 1e9f, u1 = -1e9f;
         for (int k = 0; k < d->mNumVertices; k++) {
             const sGfxVertex& v = mList.mVertices[d->mFirstVertex + k];

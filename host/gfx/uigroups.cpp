@@ -81,6 +81,7 @@ static void SetNow(const void* state, unsigned int stateHash, int isExplicit, co
     sNow.mThingHash = hash;
     sNow.mMotion.mMotion = 0;
     sNow.mElement.mDef = 0;
+    sNow.mWorld = 0;
     sNowIndex = -1;
 }
 
@@ -174,6 +175,24 @@ void GfxUiFrameReset()
 }
 
 /**
+ * Round N3L: @p state's turn for the marks placed from the 3D world (an online race's nametags: pc/net/spectate.cpp
+ * PcNetHudUnder, once a frame before the first state drawn), under a tag of their own (sGfxUiTag::mWorld) that no
+ * draw of the UI shares: the native 2D layout keeps them in the 4:3 layout, centred, where the world's points are,
+ * and clips them at the picture's edges rather than the 4:3 area's (overlay.cpp, kGfxOverlayWorld). The traversal's
+ * position goes back to what it was.
+ */
+static void WorldMarks(cUIState* state)
+{
+    static char sWorldKey;      ///< the world tag's key (sGfxUiTag::mThing): its address
+    const sGfxUiTag saved = sNow;
+    SetNow(0, 0, 0, &sWorldKey, 0, 0);
+    sNow.mWorld = 1;
+    PcNetHudUnder(state);
+    sNow = saved;
+    sNowIndex = -1;
+}
+
+/**
  * Replaces the game's cUIStateStack::render2D (ui/uistate, 100% matched there): the same traversal (the visible
  * states of the main list, then of the explicit list, each through its slot-15 onRender2D), noting the state each
  * draw comes from.
@@ -187,7 +206,7 @@ void cUIStateStack::render2D()
             continue;
         do {
             if ((n->mAttrState >> 3) & 1) {
-                PcNetHudUnder(n);                           // an online race's nametags, before the HUD's tag
+                WorldMarks(n);                              // an online race's nametags, before the HUD's tag
                 SetNow(n, (unsigned int)n->mHashName, l, 0, 0, 0);
                 sGroupDepth = 0;
                 const float fade = PcNetUiFade(n, (unsigned int)n->mHashName);  // 1 but under an online pause
