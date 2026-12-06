@@ -4609,6 +4609,7 @@ static inline cFade_TObj* initFx_12F230(cFade_TObj* p, const tARGB& col)
  */
 void cResetControl::gainFocus()
 {
+    PC_HOOK(track_reset_begin, static_cast<cRider*>(this)); // PC: an imported track's reset lead (pc/tracks)
     int* flag = (int*)&FadePercent;
     *flag = 0;
     cRiderAnimBase_getCurrentAnimSequence(mRiderAnim, 2)->TimeScale = 0;

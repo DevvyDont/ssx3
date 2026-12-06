@@ -237,6 +237,13 @@ PC_HOOK_DECL(track_path_dist, (struct cRider* rider, float* distLeft));
 /* cRider::applyJumpPop, before the early take-off damping (x 0.694 within 0.54 s of a landing, off the superpipes):
  * nonzero skips it for an imported track whose source game has no such damping (rider_rules, pc/tracks/race.cpp). */
 PC_HOOK_DECL_INT(takeoff_damping, (struct cRider* rider));
+/* cResetControl::gainFocus (a reset begins) and cRider::switchToResetPath (halfway through its fade, before SSX 3's
+ * placement: nonzero, handled): an imported track whose source game resets ahead of the rider takes its own reset
+ * path and point; cRider::checkAIPathSwitch (nonzero, handled): such a track's own path switch (rider_rules,
+ * pc/tracks/aipath.cpp; round R4). */
+PC_HOOK_DECL(track_reset_begin, (struct cRider* rider));
+PC_HOOK_DECL_INT(track_reset_path, (struct cRider* rider));
+PC_HOOK_DECL_INT(track_path_switch, (struct cRider* rider, int keep));
 /* cRider::initPath, the rider just put at its start lane (@p pos, @p dir; cRider::putAt dropped it to the ground): an
  * imported track's lane that starts in the air is put back at its own height (pc/tracks/race.cpp). */
 struct t4Vector;

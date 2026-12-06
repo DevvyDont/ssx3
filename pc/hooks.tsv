@@ -41,6 +41,9 @@ track_results_option	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTran
 track_path_init	src/ai/computer.cpp:cRider::initPath	an imported track's lap gate: the laps after the first in the distance left (pc/tracks)	-
 track_path_dist	src/ai/computer.cpp:cRider_checkTrackPathEvents	an imported track's lap gate: the laps still to ride in the distance left (pc/tracks)	-
 takeoff_damping	src/seg/seg_14B10.cpp:cRider::applyJumpPop	an imported track whose source game has no early take-off damping skips it (rider_rules, pc/tracks)	-
+track_reset_begin	src/ai/ai.cpp:cResetControl::gainFocus	an imported track whose source game resets ahead of the rider keeps the rider's lead (rider_rules, pc/tracks)	-
+track_reset_path	src/ai/computer.cpp:cRider::switchToResetPath	such a track places the reset by its own reset path choice and reset point (rider_rules, pc/tracks)	-
+track_path_switch	src/ai/computer.cpp:cRider::checkAIPathSwitch	such a track switches AI paths by its own score: distance and the path's weight (rider_rules, pc/tracks)	-
 track_start	src/ai/computer.cpp:cRider::initPath	an imported track's lane that starts in the air keeps its height until the gate opens (pc/tracks)	-
 track_music_location	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic, cSSXAudio::GetSongCategory	an imported track's location 22 picks music as its host event's location (pc/tracks)	-
 track_music_peak	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic	the mountain radio's peak ambience of the host event's location (pc/tracks)	-

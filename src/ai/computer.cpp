@@ -3566,6 +3566,8 @@ t4Vector cPath_getPathPos_112A50(void* path, int* inRange, float t) __asm__("cPa
  */
 void cRider::checkAIPathSwitch(int keep)
 {
+    if (PC_HOOK_HANDLED(track_path_switch, this, keep)) // PC: an imported track's own path switch (pc/tracks)
+        return;
     cAIPath* paths[6];
     t4Vector out;
     t4Vector pos;
@@ -3647,6 +3649,8 @@ t4Vector cAIPath_getResetPos_112D58(void* path, float* t) __asm__("cAIPath_getRe
  */
 void cRider::switchToResetPath()
 {
+    if (PC_HOOK_HANDLED(track_reset_path, this)) // PC: an imported track's own reset placement (pc/tracks)
+        return;
     void* paths[6];
     t4Vector pos;
     int n = cPathSys_getNearResetPaths_112D58(gPaths, &mPosition, paths, 6);

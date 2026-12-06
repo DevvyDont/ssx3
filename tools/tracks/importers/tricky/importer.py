@@ -42,7 +42,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 24           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 25           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -71,6 +71,9 @@ IMPORTER_VERSION = 24           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # box, the test (sphere vs box)
                                 # 24: Tricky's flags and jumbotron screens (IR 1.19, R2H): the screens chunk
                                 # (screens.py), the boosts' particle rows with their boxes (`boost`)
+                                # 25: Tricky's jump word decoded (km/h from bit 2, two trick flags); its reset
+                                # placement and path switch ported as rider_rules reset_in_place / path_scoring
+                                # (IR 1.20, R4), held at SSX 3's rules (true) for now (R4B)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -117,14 +120,25 @@ LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch
 # Tricky's take-off rules where they differ from SSX 3's (IR.md 14; RECON_U.md 1.4, read in SLUS_203.26, the NTSC-U
 # ELF this importer knows): its form of cRider::applyJumpPop returns after the take-off event, so neither of SSX 3's
 # later penalties exists in Tricky, on any course.
-RULE_SITE = "elf:0x1284e0"
-RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False}
+RULE_SITE = {"early_takeoff_damping": "elf:0x1284e0", "vertical_takeoff_loss": "elf:0x1284e0",
+             "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830"}
+# reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): with
+# either one on, four computers grind Merqury's corridor paths 27-36 (TRICKY.md 27.6); false once that is understood
+RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False, "reset_in_place": True,
+               "path_scoring": True}
 RULE_EVIDENCE = {
     "early_takeoff_damping": "Tricky's take-off (0x1284e0) has no early take-off damping: SSX 3 scales the velocity "
                              "by 0.694 within 0.54 s of a landing off its superpipes (RECON_U.md 1.4.1)",
     "vertical_takeoff_loss": "Tricky's take-off (0x1284e0) has no vertical-wall step: SSX 3 scales a take-off from a "
                              "vertical wall by 0.8 unless the patch carries flag 0x20, as its superpipes do "
-                             "(RECON_U.md 1.4.1)"}
+                             "(RECON_U.md 1.4.1)",
+    "reset_in_place": "Tricky's reset request (0x118f10) keeps a lead of the rider's speed x 0.8003 s; its "
+                      "switchToResetPath (0x118c08) picks the reset path at the point that far along the rider's AI "
+                      "path, and its getResetPos (0x196758) lands there with no offset, past a jump zone's end when "
+                      "inside one: SSX 3 resets at the rider's own path position + 50 cm (TRICKY.md 27)",
+    "path_scoring": "Tricky's path switch (0x118830) picks the AI path by distance (the probe 800 cm ahead along the "
+                    "velocity, the path's point 800 cm on) less a bonus for a computer by the path's weight (extra "
+                    "100), with no occupancy, difficulty or random term: SSX 3's cComputer::scorePath (TRICKY.md 27)"}
 
 
 class ImportError_(Exception):
@@ -291,7 +305,7 @@ def build(world):
         "unsupported": unsupported,
         "rider_rules": dict(RIDER_RULES),
     }
-    out.provenance["rider_rules"] = [{"id": "tricky:%s:%s" % (SERIAL, RULE_SITE),
+    out.provenance["rider_rules"] = [{"id": "tricky:%s:%s" % (SERIAL, RULE_SITE[k]),
                                       "src": {"rule": k, "evidence": RULE_EVIDENCE[k]}} for k in sorted(RIDER_RULES)]
     if not world.revision_known:
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})

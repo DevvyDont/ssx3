@@ -23,21 +23,23 @@ import ssf
 # Tricky AI path event code -> SSX 3 event (IR name), status, and the argument's conversion (None: as is). Evidence:
 # TRICKY.md 10.2 (argument ranges, spans, the path's height over the terrain in each zone) and 11 (round T4A: what SSX
 # 3's AI reads from each event's argument, and the measured races).
-JUMP_KMH_PER_UNIT = 0.2     # Tricky 100's argument -> km/h: Garibaldi's quartiles become 69 / 80 / 84, retail
-                            # ARA1's jump approach speeds (argument >> 4) are 64 / 77 / 85 (TRICKY.md 11.2)
+JUMP_SPEED_SHIFT = 2        # Tricky 100's argument: km/h from bit 2 up, bits 1-0 two trick flags (0x1392a8, R4)
+JUMP_TRICK_BITS = 3         # bits 1-0: Tricky's setupPrewindState (0x139d58) takes them as SSX 3's takes isSpin, isFlip
 
 
 def _jump_arg(arg):
-    """Tricky 100's argument -> SSX 3's jump word (cComputer::checkForJumpEvent: the approach speed in km/h from bit 4
-    up; bits 3-0 the into-pipe, onto-rail, spin and flip flags, left clear: Tricky's argument has no such bits)."""
-    return int(math.floor(arg * JUMP_KMH_PER_UNIT + 0.5)) << 4
+    """Tricky 100's argument -> SSX 3's jump word. Tricky's checkForJumpEvent (0x1392a8) reads km/h = argument >> 2
+    (x 27.78 to cm/s) and passes bits 1 and 0 to its prewind setup (0x139d58: the chance of a trick off the jump),
+    in the order SSX 3's cComputer::checkForJumpEvent passes its bits 1 (isSpin) and 0 (isFlip) to setupPrewindState.
+    SSX 3's word: the speed from bit 4 up, bits 3-2 toPipe / toRail (Tricky has none: clear), bits 1-0 as Tricky's."""
+    return ((arg >> JUMP_SPEED_SHIFT) << 4) | (arg & JUMP_TRICK_BITS)
 
 
 MAP_AI = {-1: ("null", "verified: the same null code, argument 0, as SSX 3's -1", None),
           300: ("fork", "verified: argument 0, a point (span 0), as SSX 3's 300", None),
           101: ("speed_zone", "provisional: arguments 43-120 (SSX 3's speed zones 60-160, km/h), on the ground", None),
-          100: ("jump", "provisional: arguments 184-471, zones 0.5-3 m above the terrain; the argument is a speed, "
-                "converted to SSX 3's approach speed", _jump_arg),
+          100: ("jump", "verified: Tricky's checkForJumpEvent (0x1392a8) reads km/h from bit 2 up and two trick "
+                "flags (bits 1-0); converted to SSX 3's jump word", _jump_arg),
           105: ("reset_zone_end", "provisional: argument 0, the path 50-100 m above the terrain (a gap): a reset "
                 "inside the span lands at its end (cAIPath_getResetPos); round T4A, it was a jump", None)}
 # Tricky race-line (track path) event code -> SSX 3 event.

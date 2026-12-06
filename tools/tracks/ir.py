@@ -43,9 +43,10 @@ SCHEMA_113 = "1.13.0"        # written when race_freestyle's rules have `medals`
                              # round T5F4)
 SCHEMA_114 = "1.14.0"        # written when a force carries Tricky's test (`test`, `world_box`; IR.md 25, round R2E)
 SCHEMA_119 = "1.19.0"        # written when the screens chunk is present or a particle row is a `boost` with its box
-                             # (IR.md 29, round R2H; 1.18 is round R4B's)
-SCHEMA_117 = "1.17.0"        # written when a pickup carries Tricky's test (`test`, `world_box`; IR.md 28, round R2G;
-                             # 1.16 is round R4's)
+                             # (IR.md 29, round R2H)
+SCHEMA_117 = "1.17.0"        # written when a pickup carries Tricky's test (`test`, `world_box`; IR.md 28, round R2G)
+SCHEMA_120 = "1.20.0"        # written when the manifest's rider_rules has reset_in_place or path_scoring (IR.md 27,
+                             # round R4; 1.16 and 1.18 left unused)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -89,8 +90,10 @@ START_KINDS = ("freeride", "lane", "spawn")
 START_PATHS = ("ai_path", "track_path")     # schema 1.2: a start's paths (race.json indices), optional
 SCRIPTS = ("none", "native", "behaviours")
 # schema 1.4 (IR.md 14): the manifest's rider_rules, the source game's take-off rules where they differ from SSX 3's;
-# each is a bool, SSX 3's rule when absent (true)
-RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss")
+# each is a bool, SSX 3's rule when absent (true); schema 1.20 (IR.md 27, round R4) adds reset_in_place (false: a reset
+# lands ahead along the rider's AI path) and path_scoring (false: the AI path switch scores by distance and the path's
+# weight instead of cComputer::scorePath), both by Tricky's rules
+RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring")
 
 # file -> (kind, class); "native/..." files take the class of the kind they annotate
 CHUNKS = {
@@ -426,7 +429,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_119 if _has_119(ir) else SCHEMA_117 if _has_117(ir) else \
+    m["schema"] = SCHEMA_120 if {"reset_in_place", "path_scoring"} & set(m.get("rider_rules", {})) else \
+        SCHEMA_119 if _has_119(ir) else SCHEMA_117 if _has_117(ir) else \
         SCHEMA_115 if ir.particles is not None else \
         SCHEMA_114 if _has_114(ir) else \
         SCHEMA_113 if _has_113(ir) else SCHEMA_112 if ir.crowds is not None or ir.sound_banks else \

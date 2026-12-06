@@ -35,6 +35,10 @@
 //      cRider::applyJumpPop's early take-off damping (x 0.694 within 0.54 s of a landing), which SSX 3 applies off its
 //      superpipes and Tricky never does (RECON_U.md 1.4). The vertical take-off loss is world data instead: the
 //      compiler sets SSX 3's own patch flag 0x20 on every patch of such a world.
+//    - kRuleResetAhead (manifest rider_rules.reset_in_place false; round R4, TRICKY.md 27): a reset lands ahead along
+//      the rider's AI path by its speed x 0.8 s, by Tricky's reset path choice and reset point (pc/tracks/aipath.cpp).
+//    - kRulePathWeights (manifest rider_rules.path_scoring false; round R4): the AI path switch scores by distance and
+//      the path's weight, Tricky's (pc/tracks/aipath.cpp).
 //    - Fixed for the race: the member is read when the world is picked, so prediction and re-simulation agree.
 // 4. Start lanes in the air (round T5B): hook track_start, after cRider::initPath put a rider at its start lane
 //    (cRider::putAt drops it onto the ground below). A lane of an imported track whose stored start lies more than
@@ -173,6 +177,8 @@ enum {
     kPickupDead = 1,
     kCrackedSize = 16,      ///< a Cracked pane: u32 drawn handle, u32 hit handle, u32 cover handle, f32 strength
     kRuleNoTakeoffDamping = 1,  ///< the rules word: no early take-off damping (hook takeoff_damping)
+    kRuleResetAhead = 2,        ///< the rules word: Tricky's reset placement (hooks track_reset_begin / _path)
+    kRulePathWeights = 4,       ///< the rules word: Tricky's path switch (hook track_path_switch)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
     kForceFlat = 1,
@@ -440,7 +446,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (ver >= 8)
         fsize = kForceSize8;
     const unsigned int psize = ver >= 11 ? kPickupSize11 : kPickupSize;
-    if (rules & ~(unsigned int)kRuleNoTakeoffDamping)
+    if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
@@ -561,6 +567,7 @@ extern "C" void PcTracksRaceClear(void)
 {
     PcTracksHitsClear();
     PcTracksSoundsClear();
+    PcTracksResetClear();
     if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
         HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d wipeout(s) ended by ZBoost, %d LapBoost "
                 "lift(s), %d finished rider(s) let through, %d door instance(s) opened, %d lane(s) started in the air "
@@ -1322,6 +1329,18 @@ extern "C" int PcHook_takeoff_damping(cRider* rider)
 {
     (void)rider;
     return PcTracksActive() && (sRace.rules & kRuleNoTakeoffDamping) != 0;
+}
+
+/** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */
+extern "C" int PcTracksResetAhead(void)
+{
+    return PcTracksActive() && (sRace.rules & kRuleResetAhead) != 0;
+}
+
+/** Whether the picked world takes Tricky's path switch (the rules word's kRulePathWeights; pc/tracks/aipath.cpp). */
+extern "C" int PcTracksPathWeights(void)
+{
+    return PcTracksActive() && (sRace.rules & kRulePathWeights) != 0;
 }
 
 /**

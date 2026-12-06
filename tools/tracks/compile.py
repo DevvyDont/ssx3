@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 24   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 25   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -73,6 +73,8 @@ COMPILER_VERSION = 24   # bumped when the output for the same IR changes (2: T2'
                         # 22: IR 1.17: a pickup's Tricky test and world box (.beh version 11, R2G)
                         # 24: IR 1.19: the .scn member (flags, the jumbotron), the .ptc's version 2 (boost rows'
                         # boxes, R2H)
+                        # 25: IR 1.20: the rules word's BEH_RULE_RESET_AHEAD and BEH_RULE_PATH_WEIGHTS (rider_rules
+                        # reset_in_place / path_scoring false), the AI paths' weights in their attributes, R4
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -295,7 +297,8 @@ def race_blocks(ir):
     if ir.race is None:
         return [(T_PATH, 0, encode_paths(ir.starts, ir.native.get("markers")))]
     nat = ir.native.get("race") or {}
-    out = [(T_PATH, 0, P.encode_paths(P.path_file(ir.race, ir.starts, nat)))]
+    weights = ir.manifest.get("rider_rules", {}).get("path_scoring", True) is False
+    out = [(T_PATH, 0, P.encode_paths(P.path_file(ir.race, ir.starts, nat, weights)))]
     if "radar" in nat:
         out.append((T_RADAR, 0, bytes.fromhex(nat["radar"])))
     elif ir.race["track_paths"]:
@@ -314,6 +317,8 @@ BEH_HEADER = struct.Struct("<4s16I")    # magic, version, resets, forces, trigge
                                         # scores: gold, silver, bronze (points; 0 0 0 none) (v7)
 BEH_PICKUP_DEAD = 1                     # a pickup's flags: its hit makes it dead (hidden, no collision)
 BEH_RULE_NO_TAKEOFF_DAMPING = 1         # the rules word: no early take-off damping (hook takeoff_damping)
+BEH_RULE_RESET_AHEAD = 2                # the rules word: Tricky's reset placement (hooks track_reset_begin / _path)
+BEH_RULE_PATH_WEIGHTS = 4               # the rules word: Tricky's path switch by distance, weight (track_path_switch)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
 BEH_HIDE, BEH_NO_COLLISION, BEH_ANIM = 1, 2, 4    # a toggle target's actions (anim: IR 1.7, a scripted door)
@@ -375,8 +380,10 @@ def behaviour_member(ir, handles_of=None):
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
-    rules = BEH_RULE_NO_TAKEOFF_DAMPING if ir.manifest.get("rider_rules", {}).get("early_takeoff_damping",
-                                                                                  True) is False else 0
+    rr = ir.manifest.get("rider_rules", {})
+    rules = (BEH_RULE_NO_TAKEOFF_DAMPING if rr.get("early_takeoff_damping", True) is False else 0) | \
+        (BEH_RULE_RESET_AHEAD if rr.get("reset_in_place", True) is False else 0) | \
+        (BEH_RULE_PATH_WEIGHTS if rr.get("path_scoring", True) is False else 0)
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
     if not vols and not beh and not rules and not clock and not medals[0]:

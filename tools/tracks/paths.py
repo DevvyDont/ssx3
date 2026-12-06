@@ -213,6 +213,8 @@ AI_ATTR_DEFAULT = 46        # cAIPath::populateDataWithDefaults' PathAttributes
 
 
 AI_ATTR_NEVER = 0x20        # the same speed rule (PS_NoPref, bits 4-6) with no difficulty bit (bits 1-3)
+AI_ATTR_WEIGHT_SHIFT = 16   # bits 16-23: the source's path weight (0-100) for pc/tracks' path switch (rider_rules
+                            # path_scoring false; COMPILER.md 24); cComputer::scorePath masks bits 0-9 only
 
 
 def ai_attributes(rp):
@@ -290,12 +292,16 @@ def derived_box(p):
     return ([bits(min(v[k] for v in vs)) for k in range(3)], [bits(max(v[k] for v in vs)) for k in range(3)])
 
 
-def path_file(race, starts, native=None):
+def path_file(race, starts, native=None, weights=False):
     """The IR race chunk -> a decoded path file (encode_paths' input). @p starts: the IR starts (lane -> type 1 / UID 0,
     arg = lane; freeride -> UID 1 arg 1; spawn -> UID 1 arg = its index), each with its ai_path / track_path (0 when
-    absent). @p native: native/race.json (the header word, the AI attributes), else the defaults."""
+    absent). @p native: native/race.json (the header word, the AI attributes), else the defaults. @p weights: each AI
+    path's source weight (0-100) goes into its attributes' bits 16-23 (AI_ATTR_WEIGHT_SHIFT)."""
     native = native or {}
     attrs = native.get("ai_attributes") or [ai_attributes(rp) for rp in race["ai_paths"]]
+    if weights:
+        attrs = [a | (rp["weight"] << AI_ATTR_WEIGHT_SHIFT if 0 <= rp.get("weight", -1) <= 100 else 0)
+                 for a, rp in zip(attrs, race["ai_paths"])]
 
     def one(rp, extras):
         p = {"extras": extras, "start": [unhex(x) for x in rp["start"]],

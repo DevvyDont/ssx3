@@ -47,6 +47,11 @@ void PcTracksLeave(void);
 
 /** 1 while a track holds location 22. */
 int PcTracksActive(void);
+/** Tricky's AI path rules (round R4, pc/tracks/aipath.cpp): whether the picked world takes its reset placement and its
+ * path switch (the rules word), and the reset leads dropped when the race's behaviours are (PcTracksRaceClear). */
+int PcTracksResetAhead(void);
+int PcTracksPathWeights(void);
+void PcTracksResetClear(void);
 
 /** The event's own location while a track holds location 22 (the host event it was entered from), else -1. */
 int PcTracksHostLocation(void);
