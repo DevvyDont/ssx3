@@ -248,6 +248,10 @@ PC_HOOK_DECL_INT(track_path_switch, (struct cRider* rider, int keep));
  * handled): an imported track whose source game has its own catch-up sets the computer's time scale by that rule
  * (pc/tracks/catchup.cpp; round R4C). */
 PC_HOOK_DECL_INT(track_warp, (struct cRider* rider));
+/* cRailslideMotion::resolve, the sphere mask just set for the object test (outside an uber grind): an imported track
+ * whose source game tests objects on a rail with the terrain test's spheres sets that mask (rider_rules,
+ * pc/tracks/race.cpp; round R4D). */
+PC_HOOK_DECL(track_rail_spheres, (struct cRider* rider));
 /* cRider::initPath, the rider just put at its start lane (@p pos, @p dir; cRider::putAt dropped it to the ground): an
  * imported track's lane that starts in the air is put back at its own height (pc/tracks/race.cpp). */
 struct t4Vector;

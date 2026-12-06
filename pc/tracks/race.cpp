@@ -44,6 +44,10 @@
 //    - kRuleCatchup (manifest catch_up; round R4C, TRICKY.md 29): the computers' time warp by Tricky's rivals,
 //      thresholds and warp instead of SSX 3's rubber band; version 13 adds the course's two values
 //      (pc/tracks/catchup.cpp).
+//    - kRuleRailBoardSpheres (manifest rider_rules.rail_body_spheres false; round R4D, TRICKY.md 30): hook
+//      track_rail_spheres: cRailslideMotion::resolve tests world objects with the rider's sphere mask 3, the board
+//      spheres its terrain test uses, as Tricky's rail step does for both tests (0x10c000), not SSX 3's 22
+//      (version 14).
 //    - Fixed for the race: the member is read when the world is picked, so prediction and re-simulation agree.
 // 4. Start lanes in the air (round T5B): hook track_start, after cRider::initPath put a rider at its start lane
 //    (cRider::putAt drops it onto the ground below). A lane of an imported track whose stored start lies more than
@@ -168,13 +172,14 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 13,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 14,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
                             ///< (R5): the speed and trick boosts as pickups (kPickupSpeed / kPickupTrick), the rules
                             ///< word's kRulePowerUpTopSpeed; 13 (R4C): the catch-up's course values, the rules
-                            ///< word's kRuleCatchup (pc/tracks/catchup.cpp)
+                            ///< word's kRuleCatchup (pc/tracks/catchup.cpp); 14 (R4D): the rules word's
+                            ///< kRuleRailBoardSpheres
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
@@ -194,6 +199,9 @@ enum {
     kRulePowerUpTopSpeed = 8,   ///< the rules word: a speed power-up rides at a full boost's top speed (version 12;
                                 ///< hook track_powerup_speed)
     kRuleCatchup = 16,          ///< the rules word: Tricky's catch-up (hook track_warp; version 13's course values)
+    kRuleRailBoardSpheres = 1 << 17,    ///< the rules word: a railslide's object test with the board spheres (version
+                                        ///< 14; hook track_rail_spheres)
+    kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
     kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
@@ -471,8 +479,9 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         fsize = kForceSize8;
     const unsigned int psize = ver >= 11 ? kPickupSize11 : kPickupSize;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
-                                kRuleCatchup) ||
-        (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)))
+                                kRuleCatchup | kRuleRailBoardSpheres) ||
+        (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
+        (ver < 14 && (rules & kRuleRailBoardSpheres)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
@@ -1445,6 +1454,22 @@ extern "C" void PcHook_track_powerup_speed(cRider* rider, int* boostRow)
 {
     if (PcTracksActive() && (sRace.rules & kRulePowerUpTopSpeed) != 0 && rider->mPowerUpBoostTimer > 0.0f)
         *boostRow = kFullBoostRow;
+}
+
+/**
+ * Hook track_rail_spheres (cRailslideMotion::resolve, the sphere mask just set to 22 for cRider_checkObjectCollisions,
+ * outside an uber grind): Tricky's rail step (0x10b0d0, its tail 0x10c000) sets the rider's sphere mask to 3 for both
+ * its object test (0x125088) and its terrain test (0x126250); SSX 3 tests objects with 22, the body spheres, and the
+ * terrain with 3. A world whose rules word has kRuleRailBoardSpheres (Tricky) takes 3 for the object test too.
+ * @param rider the railsliding rider
+ */
+extern "C" void PcHook_track_rail_spheres(cRider* rider)
+{
+    if (!PcTracksActive() || (sRace.rules & kRuleRailBoardSpheres) == 0 || !rider)
+        return;
+    cRiderSphereTree* tree = rider->mSphereTree;
+    if (tree)
+        tree->sphMask = kRailObjectMask;
 }
 
 /** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */

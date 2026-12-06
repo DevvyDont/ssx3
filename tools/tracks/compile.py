@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 27   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 28   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -79,6 +79,8 @@ COMPILER_VERSION = 27   # bumped when the output for the same IR changes (2: T2'
                         # _TRICK, the rules word's BEH_RULE_POWERUP_TOP_SPEED), the .ptc's version 3 (no boxes), R5
                         # 27: IR 1.22: the manifest's catch_up: the rules word's BEH_RULE_CATCHUP and the behaviour
                         # member's version 13 (the course's early distance and offset), R4C
+                        # 28: IR 1.23: rider_rules rail_body_spheres false: the rules word's
+                        # BEH_RULE_RAIL_BOARD_SPHERES, the behaviour member's version 14, R4D
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -314,7 +316,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 13
+BEH_MAGIC, BEH_VERSION = b"PCTB", 14
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -330,6 +332,8 @@ BEH_RULE_PATH_WEIGHTS = 4               # the rules word: Tricky's path switch b
 BEH_RULE_POWERUP_TOP_SPEED = 8          # the rules word: a speed power-up's top speed is a full boost's (v12;
                                         # track_powerup_speed)
 BEH_RULE_CATCHUP = 16                   # the rules word: Tricky's catch-up (hook track_warp; manifest catch_up; v13)
+BEH_RULE_RAIL_BOARD_SPHERES = 1 << 17   # the rules word: a railslide meets objects with the board spheres (mask 3;
+                                        # hook track_rail_spheres; rider_rules rail_body_spheres false; v14)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
 BEH_HIDE, BEH_NO_COLLISION, BEH_ANIM = 1, 2, 4    # a toggle target's actions (anim: IR 1.7, a scripted door)
@@ -391,7 +395,8 @@ def behaviour_member(ir, handles_of=None):
     (BEH_PICKUP_SPEED, BEH_PICKUP_TRICK: Tricky's speed and trick boosts, the value their time in s) and the rules
     word BEH_RULE_POWERUP_TOP_SPEED (rider_rules powerup_keeps_top_speed false; COMPILER.md 27), version 13: the
     header's catch-up values, f32 the course's early distance and threshold offset (the manifest's catch_up, with the
-    rules word's BEH_RULE_CATCHUP; COMPILER.md 28).
+    rules word's BEH_RULE_CATCHUP; COMPILER.md 28), version 14: the rules word's BEH_RULE_RAIL_BOARD_SPHERES
+    (rider_rules rail_body_spheres false; COMPILER.md 29).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -400,7 +405,8 @@ def behaviour_member(ir, handles_of=None):
         (BEH_RULE_RESET_AHEAD if rr.get("reset_in_place", True) is False else 0) | \
         (BEH_RULE_PATH_WEIGHTS if rr.get("path_scoring", True) is False else 0) | \
         (BEH_RULE_POWERUP_TOP_SPEED if rr.get("powerup_keeps_top_speed", True) is False else 0) | \
-        (BEH_RULE_CATCHUP if ir.manifest.get("catch_up") else 0)
+        (BEH_RULE_CATCHUP if ir.manifest.get("catch_up") else 0) | \
+        (BEH_RULE_RAIL_BOARD_SPHERES if rr.get("rail_body_spheres", True) is False else 0)
     cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]

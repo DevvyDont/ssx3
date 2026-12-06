@@ -1769,6 +1769,7 @@ void cRailslideMotion::resolve()
         rider->mSphereTree->sphMask = tbl.v[rider->mRiderHandler->CurrentGrind];
     } else {
         mSphereTree->sphMask = 22;
+        PC_HOOK(track_rail_spheres, static_cast<cRider*>(this)); // PC: an imported track's rail spheres (pc/tracks)
     }
     cRider_checkObjectCollisions(((char*)static_cast<cRider*>(this)), 0);
     mSphereTree->sphMask = 3;

@@ -42,7 +42,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 27           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 28           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -79,6 +79,8 @@ IMPORTER_VERSION = 27           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # powerup_keeps_top_speed false (Tricky's 0x1179a4)
                                 # 27: Tricky's AI catch-up as the manifest's catch_up (IR 1.22, R4C): the course's
                                 # early distance and threshold offset
+                                # 28: rider_rules rail_body_spheres false (IR 1.23, R4D: Tricky's rail spheres); a
+                                # MeshAnim's start velocity (Merqury's sewer wall breaks: its trigger is emitted)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -137,12 +139,12 @@ LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch
 # later penalties exists in Tricky, on any course.
 RULE_SITE = {"early_takeoff_damping": "elf:0x1284e0", "vertical_takeoff_loss": "elf:0x1284e0",
              "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830",
-             "powerup_keeps_top_speed": "elf:0x1179a4"}
+             "powerup_keeps_top_speed": "elf:0x1179a4", "rail_body_spheres": "elf:0x10c000"}
 # reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): R4B's
-# passive Merqury (TRICKY.md 27.6) and R4C's racing-human gate (TRICKY.md 29.5: with both on, Elysium's human is held
-# in a railslide at a rail's low point; the human slower on four courses); false once the gate holds
+# passive Merqury (TRICKY.md 27.6), R4C's racing-human gate (29.5: Elysium's rail) and R4D's (30.5: Tricky's rail
+# spheres free Elysium, but with both on the human is slower on 6 courses, Elysium among them)
 RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False, "reset_in_place": True,
-               "path_scoring": True, "powerup_keeps_top_speed": False}
+               "path_scoring": True, "powerup_keeps_top_speed": False, "rail_body_spheres": False}
 RULE_EVIDENCE = {
     "early_takeoff_damping": "Tricky's take-off (0x1284e0) has no early take-off damping: SSX 3 scales the velocity "
                              "by 0.694 within 0.54 s of a landing off its superpipes (RECON_U.md 1.4.1)",
@@ -159,7 +161,11 @@ RULE_EVIDENCE = {
     "powerup_keeps_top_speed": "Tricky's rider update (0x1179a4) caps the ground speed at 3347.22 while the speed "
                                "boost's timer (rider +308, record 17) runs, the cap of a boost with the meter above "
                                "2/3: SSX 3's terminal velocity (cRider::updateTerminalVelocity) ignores its power-up "
-                               "timer (TRICKY.md 28)"}
+                               "timer (TRICKY.md 28)",
+    "rail_body_spheres": "Tricky's rail step (0x10b0d0, its tail at 0x10c000) sets the rider's sphere mask (rider "
+                         "+1172: the sphere tree +1136, its mask +36) to 3 for both its object test (0x125088) and "
+                         "its terrain test (0x126250): SSX 3's cRailslideMotion::resolve tests objects with mask 22, "
+                         "the body spheres, and the terrain with 3 (TRICKY.md 30)"}
 
 
 class ImportError_(Exception):
@@ -360,7 +366,8 @@ def build(world):
         return any(nd.get("anim") for nd in m["nodes"]), bool(flips), len(m["materials"]), flips[0] if flips else 0
     cracked = []
     fires = particles.Fires(up, pinst)      # the emitters' fires (IR 1.15; TRICKY.md 24): script carriers first
-    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance, cracked, fires)
+    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance, cracked, fires,
+                                          [i["matrix"] for i in pinst])
     # the behaviours chunk (IR 1.3; TRICKY.md 13): the boost volumes, the doors and their triggers, the lap gate
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
                                       unsupported, out.provenance, scripted, cracked)

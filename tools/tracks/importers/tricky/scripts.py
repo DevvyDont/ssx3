@@ -57,6 +57,7 @@ MESHANIM_TYPE = {0: 0, 1: 1}
 # Tricky's init (0x146f40) spins each mesh at (8 rand + 2) / 60 rad a frame: 2-10 rad/s, mean 6; SSX 3's init spins it
 # at AngVel x rand(0.5, 1) degrees a second, so AngVel 8 rad/s (458.37 deg/s) gives Tricky's mean spin
 MESHANIM_ANGVEL = 458.3662
+MESHANIM_VEL = "meshanim_vel"      # a MakeMeshAnim start velocity, turned by the target's matrix in build
 
 
 def _hex(x):
@@ -166,15 +167,23 @@ def translate(s, e, owner, models=None, start_node=None):
                         ch.fail.append("a short MeshAnim record")
                         continue
                     typ_ = _i(r, 12)
-                    if typ_ not in MESHANIM_TYPE or t > 0 or any(_f(r, o) != 0.0 for o in (24, 28, 32)):
+                    if typ_ not in MESHANIM_TYPE or t > 0:
                         ch.fail.append("a MeshAnim of type %d, start velocity (%g, %g, %g), at %g s"
                                        % (typ_, _f(r, 24), _f(r, 28), _f(r, 32), t))
                         continue
                     ch.twins.add(obj)
-                    ch.calls.append(("MakeMeshAnim", {
-                        "InstId": ref(obj), "Type": MESHANIM_TYPE[typ_], "Drag": _hex(_f(r, 16)),
-                        "Life": _hex(_f(r, 20)), "DisperseX": _hex(_f(r, 36)), "DisperseY": _hex(_f(r, 40)),
-                        "DisperseZ": _hex(_f(r, 44)), "VelScale": _hex(_f(r, 48)), "AngVel": _hex(MESHANIM_ANGVEL)}))
+                    a = {"InstId": ref(obj), "Type": MESHANIM_TYPE[typ_], "Drag": _hex(_f(r, 16)),
+                         "Life": _hex(_f(r, 20)), "DisperseX": _hex(_f(r, 36)), "DisperseY": _hex(_f(r, 40)),
+                         "DisperseZ": _hex(_f(r, 44)), "VelScale": _hex(_f(r, 48)), "AngVel": _hex(MESHANIM_ANGVEL)}
+                    vel = (_f(r, 24), _f(r, 28), _f(r, 32))
+                    if any(v != 0.0 for v in vel):
+                        # a start velocity (TRICKY.md 30.4): Tricky's 0x1466b8 turns it by the target's matrix (rows
+                        # 0-2, as the row vector (x, y, z, 0)) and scales it by VelScale, with no contact term; SSX
+                        # 3's InitVel is the data Vel (world) plus the contact's direction x |speed| x VelScale, so
+                        # the world vector goes in Vel and VelScale becomes 0 (resolved in build: MESHANIM_VEL)
+                        a["Vel"] = (MESHANIM_VEL, obj, vel, _f(r, 48))
+                        a["VelScale"] = _hex(0.0)
+                    ch.calls.append(("MakeMeshAnim", a))
                 elif kind == N_COUNTER:
                     # 0x13b0b8: +12 the count (u16), +16 a lifetime (s; 0 none) -> MakeCounter StartCount
                     if t > 0 or obj != owner or _f(r, 16) != 0.0:
@@ -339,13 +348,15 @@ def twins(s):
     return out
 
 
-def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None):
+def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None, matrices=None):
     """(the scripts chunk or None, {Tricky instance: the animated targets of its emitted hit chain}): @p ir_of:
     Tricky instance -> IR instance (None when not emitted); @p model_info: Tricky instance -> (animated, has a
     flipbook material, material count). Chains that cannot be emitted go to @p unsupported, counted by their first
     reason; @p prov gets one entry per script; @p cracked (a list) gets pc/tracks' Cracked behaviours (IR 1.9: the
     instance, its strength), one per instance whose hit chain makes a Cracked node (TRICKY.md 20.2); @p fires
-    (particles.Fires) numbers the emitters' fires and notes the chains emitted (without it they are left out)."""
+    (particles.Fires) numbers the emitters' fires and notes the chains emitted (without it they are left out); @p
+    matrices: Tricky instance -> its PBD matrix (16 floats, row vectors), for a MeshAnim's start velocity (without it
+    such a chain is left out)."""
     st = start_nodes(s)
     scripts, index, binds, hits = [], {}, {}, {}
     skipped, dropped = {}, {}
@@ -366,6 +377,14 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None)
                 continue
             a = {}
             for k, v in args.items():
+                if k == "Vel" and isinstance(v, tuple) and v[0] == MESHANIM_VEL:
+                    if matrices is None:
+                        return None
+                    _, obj, (x, y, z), scale = v
+                    m = matrices[obj]
+                    for c, name in enumerate(("VelX", "VelY", "VelZ")):
+                        a[name] = _hex((x * m[c] + y * m[4 + c] + z * m[8 + c]) * scale)
+                    continue
                 if k == "InstId":
                     if v == owner:
                         a[k] = "self"

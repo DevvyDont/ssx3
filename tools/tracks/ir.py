@@ -50,6 +50,7 @@ SCHEMA_120 = "1.20.0"        # written when the manifest's rider_rules has reset
 SCHEMA_121 = "1.21.0"        # written when a pickup has an `effect` (a speed or trick boost) or the manifest's
                              # rider_rules has powerup_keeps_top_speed (IR.md 30, round R5)
 SCHEMA_122 = "1.22.0"        # written when the manifest has catch_up (IR.md 31, round R4C)
+SCHEMA_123 = "1.23.0"        # written when the manifest's rider_rules has rail_body_spheres (IR.md 32, round R4D)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -96,9 +97,11 @@ SCRIPTS = ("none", "native", "behaviours")
 # each is a bool, SSX 3's rule when absent (true); schema 1.20 (IR.md 27, round R4) adds reset_in_place (false: a reset
 # lands ahead along the rider's AI path) and path_scoring (false: the AI path switch scores by distance and the path's
 # weight instead of cComputer::scorePath), both by Tricky's rules; schema 1.21 (IR.md 30, round R5) adds
-# powerup_keeps_top_speed (false: while a speed power-up runs the top speed is a full boost's, Tricky's 0x1179a4)
+# powerup_keeps_top_speed (false: while a speed power-up runs the top speed is a full boost's, Tricky's 0x1179a4);
+# schema 1.23 (IR.md 32, round R4D) adds rail_body_spheres (false: a railsliding rider meets world objects with the
+# board spheres of its terrain test, sphere mask 3, Tricky's 0x10c000, not SSX 3's body spheres, mask 22)
 RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring",
-               "powerup_keeps_top_speed")
+               "powerup_keeps_top_speed", "rail_body_spheres")
 PICKUP_EFFECTS = ("trick_multiplier", "speed_boost", "trick_boost")     # a pickup's `effect` (1.21; absent: the first)
 # schema 1.22 (IR.md 31, round R4C): the manifest's catch_up, the source game's own AI catch-up in place of SSX 3's
 # rubber band: {"rule": one of CATCHUP_RULES, "early": f32 hex, "offset": f32 hex} (the course's early distance and
@@ -445,7 +448,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_122 if "catch_up" in m else \
+    m["schema"] = SCHEMA_123 if "rail_body_spheres" in m.get("rider_rules", {}) else \
+        SCHEMA_122 if "catch_up" in m else \
         SCHEMA_121 if _has_121(ir, m) else \
         SCHEMA_120 if {"reset_in_place", "path_scoring"} & set(m.get("rider_rules", {})) else \
         SCHEMA_119 if _has_119(ir) else SCHEMA_117 if _has_117(ir) else \
