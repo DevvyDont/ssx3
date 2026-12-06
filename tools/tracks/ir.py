@@ -38,6 +38,7 @@ SCHEMA_110 = "1.10.0"        # written when race_freestyle.json (Showoff's paths
 SCHEMA_111 = "1.11.0"        # written when the sounds chunk is present (IR.md 22, rounds R2C / R2C2)
 SCHEMA_112 = "1.12.0"        # written when the crowds chunk or the sounds chunk's extra banks are present (IR.md 23,
                              # round R2D)
+SCHEMA_115 = "1.15.0"        # written when the particles chunk is present (IR.md 26, round R2F; 1.14 is R2E's)
 SCHEMA_113 = "1.13.0"        # written when race_freestyle's rules have `medals` (Showoff's medal thresholds; IR.md 24,
                              # round T5F4)
 SCHEMA_114 = "1.14.0"        # written when a force carries Tricky's test (`test`, `world_box`; IR.md 25, round R2E)
@@ -131,6 +132,9 @@ CHUNKS = {
     # schema 1.12
     "sounds_banks.bin": ("blob", "audio"),
     "crowds.json": ("crowds", "render"),
+    # schema 1.15
+    "particles.json": ("particles", "render"),
+    "particles.bin": ("blob", "render"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -258,6 +262,8 @@ class IR:
         self.sound_banks = None     # schema 1.12: sounds_banks.bin (bytes: the crowd and swap banks, sounds.json's
                                     # `banks` gives their offsets), or None
         self.crowds = None          # schema 1.12 (IR.md 23): crowds.json's object, or None
+        self.particles = None       # schema 1.15 (IR.md 26): particles.json's object, or None
+        self.particle_images = None     # schema 1.15: particles.bin's bytes (the images' RGBA8, PS2 alpha)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -331,6 +337,9 @@ def encode_files(ir):
             files["sounds_banks.bin"] = pack_chunk("blob", 1, bytes(ir.sound_banks))
     if ir.crowds is not None:
         files["crowds.json"] = canonical_json(ir.crowds)
+    if ir.particles is not None:
+        files["particles.json"] = canonical_json(ir.particles)
+        files["particles.bin"] = pack_chunk("blob", 1, bytes(ir.particle_images or b""))
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -395,8 +404,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_114 if _has_114(ir) else SCHEMA_113 if _has_113(ir) else \
-        SCHEMA_112 if ir.crowds is not None or ir.sound_banks else \
+    m["schema"] = SCHEMA_115 if ir.particles is not None else SCHEMA_114 if _has_114(ir) else \
+        SCHEMA_113 if _has_113(ir) else SCHEMA_112 if ir.crowds is not None or ir.sound_banks else \
         SCHEMA_111 if ir.sounds is not None else SCHEMA_110 if _has_110(ir) else \
         SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else \
         SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
@@ -510,6 +519,11 @@ def read(d, check_canonical=False):
             ir.sound_banks = unpack_chunk(listed["sounds_banks.bin"], "blob", 1)
     if "crowds.json" in listed:
         ir.crowds = _load_json(listed["crowds.json"], "crowds.json")
+    if "particles.json" in listed:
+        if "particles.bin" not in listed:
+            raise IRError("particles.json without particles.bin")
+        ir.particles = _load_json(listed["particles.json"], "particles.json")
+        ir.particle_images = unpack_chunk(listed["particles.bin"], "blob", 1)
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

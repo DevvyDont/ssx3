@@ -34,13 +34,14 @@ import ssh  # noqa: E402
 import race  # noqa: E402
 import behaviours  # noqa: E402
 import crowds  # noqa: E402
+import particles  # noqa: E402
 import sounds  # noqa: E402
 import surfaces  # noqa: E402
 import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 19           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 20           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -63,6 +64,8 @@ IMPORTER_VERSION = 19           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 18: Showoff's medal thresholds as race_freestyle's rules.medals (IR 1.13, T5F4)
                                 # 19: the forces as Tricky tests them (IR 1.14, R2E): the object's own box or mesh,
                                 # its world box, the test (sphere vs box / mesh, or the world boxes alone)
+                                # 20: Tricky's particle emitters (IR 1.15, R2F): the particles chunk, the scripts'
+                                # emitters as PlayAudio fires
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -312,7 +315,8 @@ def build(world):
         flips = [len(out.materials[x]["flip"]) for x in m["materials"] if "flip" in out.materials[x]]
         return any(nd.get("anim") for nd in m["nodes"]), bool(flips), len(m["materials"]), flips[0] if flips else 0
     cracked = []
-    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance, cracked)
+    fires = particles.Fires(up, pinst)      # the emitters' fires (IR 1.15; TRICKY.md 24): script carriers first
+    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance, cracked, fires)
     # the behaviours chunk (IR 1.3; TRICKY.md 13): the boost volumes, the doors and their triggers, the lap gate
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
                                       unsupported, out.provenance, scripted, cracked)
@@ -320,6 +324,10 @@ def build(world):
     out.sounds, out.sound_bank, out.sound_banks = sounds.build(world, up, sd, data, pbd, unsupported, out.provenance)
     # the crowds chunk (IR 1.12; TRICKY.md 22.6): CROWD.SSH's images, the crowd models' materials, the CrowdBoxes
     out.crowds = crowds.build(world, up, out, sd, data, pbd, scripts, unsupported)
+    # the particles chunk (IR 1.15; TRICKY.md 24): the emitters, their fires, PARTICLE.SSH's images they draw
+    out.particles, out.particle_images = particles.build(
+        world, up, sd, fires, lambda n: "tricky:%s.PBD:instance:%d" % (up, n) if n in ir_of else None,
+        scripts.slot_effect, unsupported, out.provenance)
     # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
     # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])
@@ -628,6 +636,7 @@ def main(argv=None):
             print(" ".join("%s %s" % kv for kv in ir_.v11_stats.items()))
     except (ImportError_, discmod.DiscError, pbd.PbdError, aip.AipError, ssh.SshError, refpack.RefPackError,
             cofb.CofbError, surfaces.SurfaceError, world_objects.ObjectsError, mesh.MeshError,
+            particles.ParticlesError,
             ssf.SsfError, sounds.SoundsError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 1

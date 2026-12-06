@@ -104,6 +104,22 @@ void PcTracksCrowdsTick(struct cGame* game);
 const struct tMaterialBlockRecord* PcTracksCrowdMaterial(const struct tInstanceRecord* inst,
                                                          const struct tMaterialBlockRecord* material);
 /**
+ * Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; notes/tracks/TRICKY.md 24). PcTracksParticlesLoad:
+ * world @p world's .ptc member (from PcTracksSoundsLoad); PcTracksParticlesClear: none; PcTracksParticlesTick (from
+ * PcTracksSoundsTick, presented ticks only): the delayed fires, the emitters' steps; PcTracksParticlesScript (the
+ * world-sound hook): a script's PlayAudio fire, nonzero when @p sound was one; PcTracksParticlesFire: instance
+ * @p handle's rows of @p event (PCTRACKS_PARTICLE_PICKUP: a gem taken, pc/tracks/race.cpp); PcTracksParticlesHits
+ * (hook track_object_hits): a rider's object hits. Presentation only.
+ */
+enum { PCTRACKS_PARTICLE_PICKUP = 1 };
+void PcTracksParticlesLoad(const char* world, const char* path);
+void PcTracksParticlesClear(void);
+void PcTracksParticlesTick(struct cGame* game);
+int PcTracksParticlesScript(struct tInstanceRecord* inst, int sound);
+void PcTracksParticlesFire(unsigned int handle, int event);
+void PcTracksParticlesHits(struct cRider* r, struct tIntersectInfo* hits, int n);
+
+/**
  * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.
  */

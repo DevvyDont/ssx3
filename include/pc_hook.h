@@ -323,6 +323,9 @@ PC_HOOK_DECL(game_render_top, (struct cGame* game));
  * before the views are drawn): the online wait's camera behind the local rider stands in for the camera's own pose
  * and lens for this render (game_render_top puts them back). Offline it does nothing. */
 PC_HOOK_DECL(game_render_views, (struct cGame* game));
+/* Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; notes/tracks/TRICKY.md 24): track_particles_render
+ * (cGame::render, after SSX 3's own particles) draws an imported track's live emitters. */
+PC_HOOK_DECL(track_particles_render, (struct cGame* game));
 
 #else /* the PS2 build */
 

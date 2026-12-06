@@ -749,6 +749,7 @@ void Pickups(cGame* game, cAI* ai)
         if (g.flags & kPickupDead)
             rec->m_iFlags &= ~(kInstDrawn | kInstCollides);
         if (!PcRollbackResimulating()) {
+            PcTracksParticlesFire(g.handle, PCTRACKS_PARTICLE_PICKUP);    // the gem's burst (presentation only)
             sRace.taken++;
             HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g",
                     who->mAIIndex, k, (double)g.value, state, ai->AITick,

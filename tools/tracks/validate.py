@@ -636,6 +636,49 @@ def check_sounds(ir, errs, info):
             len(ems), len(so.get("banks", [])), ", ".join(bk["name"] for bk in so.get("banks", []))))
 
 
+PARTICLE_BLENDS = ("add", "alpha", "darken", "modulate", "subtract", "opaque", "none", "inverse", "brighten")
+PARTICLE_MARK = 0x40000000      # a PlayAudio SoundId with this bit names a fire (IR.md 26)
+
+
+def check_particles(ir, errs, info):
+    """IR 1.15's particles chunk (IR.md 26): images inside particles.bin, emitters of 0xCC parameter bytes with an
+    image and a blend, fires naming an emitter (a target the IR has, or a 16-float matrix), rows on instances the IR
+    has, and every script carrier's fire present."""
+    p = ir.particles
+    if p is None:
+        return
+    blob = ir.particle_images or b""
+    for im in p.get("images", []):
+        if im.get("width", 0) < 1 or im.get("height", 0) < 1 or im.get("size") != 4 * im["width"] * im["height"] or \
+                im.get("offset", -1) < 0 or im["offset"] + im["size"] > len(blob):
+            errs.append("particles.json: image %r" % (im.get("name"),))
+            break
+    ems = p.get("emitters", [])
+    for e in ems:
+        if len(e.get("data", "")) != 2 * 0xCC or not 0 <= e.get("image", -1) < len(p.get("images", [])) or \
+                e.get("blend") not in PARTICLE_BLENDS:
+            errs.append("particles.json: emitter %r" % (e.get("source"),))
+            break
+    ids = {e["id"] for e in ir.provenance.get("instances", [])}
+    fires = p.get("fires", [])
+    for f in fires:
+        if not 0 <= f.get("emitter", -1) < len(ems) or not 0 <= f.get("delay", -1) < 1 << 16 or \
+                ("at" in f and len(f["at"]) != 16) or ("target" in f and f["target"] not in ids):
+            errs.append("particles.json: fire %r" % (f,))
+            break
+    for r in p.get("instances", []):
+        if r.get("instance") not in ids or r.get("event") not in ("start", "pickup", "hit") or \
+                not 0 <= r.get("fire", -1) < len(fires):
+            errs.append("particles.json: instance row %r" % (r,))
+            break
+    carriers = [c[1]["SoundId"] for s in (ir.scripts or {}).get("scripts", []) for c in s["calls"]
+                if c[0] == "PlayAudio" and isinstance(c[1].get("SoundId"), int) and c[1]["SoundId"] & PARTICLE_MARK]
+    if any(not 0 <= (sid & ~PARTICLE_MARK) < len(fires) for sid in carriers):
+        errs.append("scripts.json: a PlayAudio fire beyond particles.json's fires")
+    info.append("particles: %d emitters, %d fires (%d from scripts), %d instance rows, %d images" %
+                (len(ems), len(fires), len(carriers), len(p.get("instances", [])), len(p.get("images", []))))
+
+
 def check_crowds(ir, errs, info):
     """IR 1.12's crowds chunk (IR.md 23): 16 image textures, the 4 x 16 frame table's images, the crowd materials,
     and instances with rows x columns = 16 that the IR has."""
@@ -719,6 +762,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_scripts(ir, errs, info)
     check_sounds(ir, errs, info)
     check_crowds(ir, errs, info)
+    check_particles(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

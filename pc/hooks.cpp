@@ -24,7 +24,8 @@
 // track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
 // (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start (pc/tracks/race.cpp);
 // track_music_location, track_music_peak (pc/tracks/music.cpp); track_world_sound, spu_reverb_area
-// (pc/tracks/sounds.cpp); freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
+// (pc/tracks/sounds.cpp); track_particles_render (pc/tracks/particles.cpp); freeride_hud, freeride_start,
+// freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return
 // (pc/fe/trackpacks.cpp); main_menu_online,
 // main_menu_select (pc/hub/hubpages.cpp); char_setup_event, char_select_event,

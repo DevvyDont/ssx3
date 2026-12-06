@@ -3594,6 +3594,7 @@ bool cGame::render()
         CrowdMan2d->renderMarkers();
         cCrowdMan3d_render(((void*)CrowdMan3d));
         cMultiParticleMan_render(((void*)MultiParticleMan));
+        PC_HOOK(track_particles_render, this); // PC: an imported track's Tricky emitters (pc/tracks/particles.cpp)
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x80;
         AI->render();
         cGame_renderModels(this, world);

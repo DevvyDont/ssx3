@@ -735,6 +735,7 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     unsigned int off = 0, len = 0, boff = 0, blen = 0;
     PcTracksSoundsClear();
     PcTracksCrowdsLoad(world, path);
+    PcTracksParticlesLoad(world, path);
     snprintf(want, sizeof want, "data/worlds/%s.snd", world);
     if (!Member(path, want, &off, &len))
         return;
@@ -819,6 +820,7 @@ extern "C" int PcTracksBigMember(const char* path, const char* want, unsigned in
 extern "C" void PcTracksSoundsClear(void)
 {
     PcTracksCrowdsClear();
+    PcTracksParticlesClear();
     if (sSnd.loaded) {
         cSSXAudio* audio = cAudioInterface_bxAudio();
         if (audio) {
@@ -844,10 +846,13 @@ extern "C" void PcTracksSoundsClear(void)
 
 /**
  * Hook track_world_sound (cSSXAudio::WorldSound, a world script's PlayAudio): on an imported track every world sound
- * is Tricky's (the patch | the frames to wait << 8). @return nonzero (handled) on an imported track.
+ * is Tricky's (the patch | the frames to wait << 8), or a particle fire (the particle member's mark | the fire).
+ * @return nonzero (handled) on an imported track.
  */
 extern "C" int PcHook_track_world_sound(struct cSSXAudio* audio, struct tInstanceRecord* inst, int sound)
 {
+    if (PcTracksParticlesScript(inst, sound))
+        return 1;                               // a particle fire (pc/tracks/particles.cpp), not a sound
     if (!sSnd.loaded)
         return PcTracksActive() ? 1 : 0;        // an imported track without sounds: none of SSX 3's either
     if (!audio || !inst || PcRollbackResimulating())
@@ -888,6 +893,7 @@ extern "C" void PcTracksSoundsTick(struct cGame* game)
         return;
     sSnd.presented++;
     PcTracksCrowdsTick(game);
+    PcTracksParticlesTick(game);
     if (!sSnd.loaded)
         return;
     AmbientTick();

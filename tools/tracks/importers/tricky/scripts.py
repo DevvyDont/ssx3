@@ -19,8 +19,9 @@ functions (tools/tracks/wscript.py CFUNCS), so the compiled world plays them wit
     AnimDelta 2 -> 140;
   - a wait (4) adds to t; an apply (7) runs another effect on another object at t; a hide (25) -> HideInstance;
   - a sound (8) -> PlayAudio: the course bank's patch (sounds.py), plus the frames it waits (t x 60) << 8, which the
-    host plays that much later (pc/tracks/sounds.cpp: SSX 3's scripts have no wait); particles (2) are left out and
-    counted.
+    host plays that much later (pc/tracks/sounds.cpp: SSX 3's scripts have no wait); an emitter (2, particles.py) ->
+    PlayAudio with SoundId particles.MARK | its fire (the emitter and the time t: pc/tracks/particles.cpp); a
+    SplinePath (2, kind 1) is left out and counted.
 - A chain with anything else (a reset, a pickup, a boost, a conditional wait, a timed node other than an animation, a
   node SSX 3 has no script for) is not emitted: it stays with pc/tracks' behaviours or in `unsupported`.
 - A hit-only trigger (drawn bit clear, a box record that reports hits) whose chain is emitted is kept as a hidden
@@ -29,13 +30,14 @@ functions (tools/tracks/wscript.py CFUNCS), so the compiled world plays them wit
 
 import struct
 
+import particles
 import ssf
 
 SLOT_START, SLOT_HIT, SLOT_OUTPUT = 0, 1, 4
 N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 2, 5, 6, 10, 11, 14, 20
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_HIDE = 0, 2, 3, 4, 7, 8, 25
-DROPPED = {R_PARTICLE: "particle"}
+DROPPED = {R_PARTICLE: "spline path"}     # record 2 of kind 1 (particles.SPLINE_PATH); emitters are fires
 SOUND_DELAY_SHIFT = 8                   # PlayAudio SoundId: the patch | the delay in 60 Hz frames << 8 (COMPILER.md 19)
 ANIM_FUNC = {N_ANIM: "MakeAnimObject", N_DELTA: "MakeAnimDelta", N_COMBO: "MakeAnimCombo"}
 # Tricky's signal ids per node type -> SSX 3's (TRICKY.md 18.2: TexFlip 0x1433d8, AnimObject 0x199850, AnimDelta
@@ -232,6 +234,8 @@ def translate(s, e, owner, models=None, start_node=None):
                 else:
                     ch.calls.append(("PlayAudio", {"InstId": ref(obj),
                                                    "SoundId": sid | int(round(t * 60)) << SOUND_DELAY_SHIFT}))
+            elif particles.is_emitter(r):
+                ch.calls.append(("PlayAudio", {"InstId": ref(obj), "SoundId": ("particle", e, r, t)}))
             elif typ in DROPPED:
                 ch.dropped[DROPPED[typ]] = ch.dropped.get(DROPPED[typ], 0) + 1
             else:
@@ -330,19 +334,31 @@ def twins(s):
     return out
 
 
-def build(up, s, ir_of, model_info, unsupported, prov, cracked=None):
+def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None):
     """(the scripts chunk or None, {Tricky instance: the animated targets of its emitted hit chain}): @p ir_of:
     Tricky instance -> IR instance (None when not emitted); @p model_info: Tricky instance -> (animated, has a
     flipbook material, material count). Chains that cannot be emitted go to @p unsupported, counted by their first
     reason; @p prov gets one entry per script; @p cracked (a list) gets pc/tracks' Cracked behaviours (IR 1.9: the
-    instance, its strength), one per instance whose hit chain makes a Cracked node (TRICKY.md 20.2)."""
+    instance, its strength), one per instance whose hit chain makes a Cracked node (TRICKY.md 20.2); @p fires
+    (particles.Fires) numbers the emitters' fires and notes the chains emitted (without it they are left out)."""
     st = start_nodes(s)
     scripts, index, binds, hits = [], {}, {}, {}
     skipped, dropped = {}, {}
 
-    def resolve(ch, owner):
+    def resolve(ch, owner, fire=False):
         out = []
         for func, args in ch.calls:
+            sid = args.get("SoundId")
+            if isinstance(sid, tuple):      # an emitter: the fire on its instance, or at its matrix when left out
+                if not fire:
+                    continue
+                _, e, rec, t = sid
+                obj = args["InstId"]
+                at = None if obj == owner or ir_of(obj) is not None else obj
+                k = fires.fire(rec, e, t, at=at)
+                out.append([func, {"InstId": "self" if at is not None or obj == owner else {"instance": ir_of(obj)},
+                                   "SoundId": particles.MARK | k}])
+                continue
             a = {}
             for k, v in args.items():
                 if k == "InstId":
@@ -371,6 +387,10 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None):
             if body is None:
                 skipped["a target not emitted"] = skipped.get("a target not emitted", 0) + 1
                 continue
+            if fires is not None:
+                body = resolve(ch, n, True)
+            elif any(isinstance(a.get("SoundId"), tuple) for _, a in ch.calls):
+                dropped["particle"] = dropped.get("particle", 0) + 1
             if not body and not ch.counter:
                 continue
             for k, c in ch.dropped.items():
@@ -382,6 +402,8 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None):
                 prov.setdefault("scripts", []).append({"id": "tricky:%s.SSF:effect:%d" % (up, e),
                                                        "src": {"event": event, "slot": slot, "instance": n}})
             binds.setdefault(ir_of(n), {})[event] = index[key]
+            if fires is not None:
+                fires.emitted.add((n, slot))
             if slot == SLOT_HIT:
                 hits[n] = set(ch.anims)
             if event == "expire" and cracked and cracked[-1]["instance"] == "tricky:%s.PBD:instance:%d" % (up, n):

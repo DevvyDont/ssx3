@@ -305,6 +305,7 @@ void Keep(cRider* r, int p, const tIntersectInfo& h, int flatten)
 extern "C" void PcHook_track_object_hits(cRider* r, tIntersectInfo* hits, int n)
 {
     PcTracksSoundsHits(r, hits, n);     // Tricky's hit sounds (pc/tracks/sounds.cpp): presentation only
+    PcTracksParticlesHits(r, hits, n);  // and its hit particles (pc/tracks/particles.cpp)
     if (sHits.cur < 0 || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
         return;
     for (int k = 0; k < n; k++) {

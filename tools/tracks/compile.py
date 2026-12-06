@@ -41,13 +41,14 @@ import ir as I  # noqa: E402
 import objects as O  # noqa: E402
 import objmap as OM  # noqa: E402
 import paths as P  # noqa: E402
+import ptcmember as PTC  # noqa: E402
 import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 19   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 20   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -68,6 +69,8 @@ COMPILER_VERSION = 19   # bumped when the output for the same IR changes (2: T2'
                         # swap banks, the .crw crowds (R2D)
                         # 18: IR 1.13: the behaviour member's version 7, Showoff's medal thresholds (T5F4)
                         # 19: IR 1.14: a force's Tricky test, world box and triangles (.beh version 8, R2E)
+                        # 20: IR 1.15: the .ptc particle member, the scripts' PlayAudio fires (R2F)
+PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -1095,6 +1098,13 @@ def main():
     crw = SND.crowd_member(ir, low, lay["stats"].get("handles_ir"))     # the crowds (round R2D)
     if crw:
         members.append(crw)
+    try:
+        ptc = PTC.member(ir, low, lay["stats"].get("handles_ir"), PTC_MARK)     # the particles (round R2F)
+    except PTC.PtcError as e:
+        print("compile: %s" % e, file=sys.stderr)
+        return 1
+    if ptc:
+        members.append(ptc)
     try:
         beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
     except CompileError as e:
