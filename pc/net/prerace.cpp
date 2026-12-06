@@ -85,6 +85,12 @@ struct State {
     unsigned long long releaseNs;   ///< the barrier's release (0: not yet)
 } s;
 
+/** Round N3J: the transition alpha drawn (PcHook_transition_alpha) and the frame it was drawn in. */
+struct {
+    int frame;
+    float alpha;
+} sFade = {-1, 0.0f};
+
 double MsSince(unsigned long long ns)
 {
     return (double)(HostMonotonicNs() - ns) / 1e6;
@@ -426,6 +432,19 @@ extern "C" void PcHook_transition_alpha(struct cTransitionMan* tm, float* alpha)
     (void)tm;
     if (s.on && alpha && (s.waiting || (s.releaseNs && MsSince(s.releaseNs) < kAfterMs)))
         *alpha = 0.0f;
+    if (alpha && sPreGrMan) {                   // round N3J: what is drawn, for PcNetTransitionAlpha
+        sFade.frame = sPreGrMan->getCurrentFrameCount();
+        sFade.alpha = *alpha;
+    }
+}
+
+/**
+ * Round N3J (pc/net/spectate.cpp's nametags): the alpha of the game's transition drawn this frame (its fades to and
+ * from black, through cTransitionMan::render: layer 8, under the HUD), 0 when none is drawn.
+ */
+extern "C" float PcNetTransitionAlpha(void)
+{
+    return sPreGrMan && sFade.frame == sPreGrMan->getCurrentFrameCount() ? sFade.alpha : 0.0f;
 }
 
 /**

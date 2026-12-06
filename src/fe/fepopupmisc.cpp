@@ -8594,6 +8594,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                     int outfit = raceSetup->iCheatCharacters[idx];
                     uiText->setAsciiString(cBECharacterInterface_getShortNameByCharacter(net, rider, outfit));
                 }
+                PC_HOOK(net_results_name, uiText, idx); // PC: an online race's humans by their names (pc/net/race.cpp)
                 sprintf(buf, str_timePointspct_d, i + 1);
                 uiText = (cUIText*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(buf));
                 if (finished) {

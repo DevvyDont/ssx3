@@ -2,11 +2,12 @@
 // notes/online/RACE.md section 13, PLAYTEST.md section 13). Host build only; nothing runs outside a descriptor race.
 //
 // Spectating. Past the line the local rider gets the game's finish as before (its end-of-race camera, the HUD's finish
-// message). 3 s (180 ticks) later a prompt offers L1 / R1; each press watches the next (R1) or previous (L1) rider
-// still racing, in race order (humans and computers; the first press: R1 the leader, L1 the last). The camera's chase
-// controller follows the watched rider (cCamera::switchChaseControllerTargetRider, then the player's chosen riding
-// camera: switchCamera_EndPostRace), and so do the listener (the game's sounds are heard from the camera) and the
-// world's streamed pages (around the camera: RESIDENCY.md section 4.3, presentation). The HUD's panel shows a watched
+// message). 3 s (180 ticks) later a prompt offers L1 / R1 (round N3J: as the game's button pictures, Buttons); each
+// press watches the next (R1) or previous (L1) rider still racing, in race order (humans and computers; the first
+// press: R1 the leader, L1 the last). The camera's chase controller follows the watched rider
+// (cCamera::switchChaseControllerTargetRider, then the player's chosen riding camera: switchCamera_EndPostRace), and so
+// do the listener (the game's sounds are heard from the camera) and the world's streamed pages (around the camera:
+// RESIDENCY.md section 4.3, presentation). The HUD's panel shows a watched
 // human (cOVStateHUD1P::mRiderInfo[0].rider: its boost meter, place, points, trick texts and the course-progress
 // widget all read the rider by that index); a watched computer leaves the panel the local rider's, as the panel
 // reads the rider's cRiderMetrix and only the players have one. A watched rider that finishes passes the view to the
@@ -22,11 +23,13 @@
 // Nametags. Over every other human of the race (not the local player, not the watched rider), its player's name in the
 // HUD's big stroked text (the mission texts' pop-out element, the font of KNOCKOUT, TIMES UP and MONSTER TRICK), in its
 // player's colour (pc/net/colours.cpp): projected from its head (the drawn rider: pc/net/smooth's offset) through the
-// riding camera as cGame::render projects the world (the HUD's 4:3 layout, centred: Hor+ needs no factor), at
-// 100% to 55% of their size by distance, fading out from 6,000 to 14,000 world units away, none behind the camera
-// and none before the countdown (not over the pre-race's rider close-ups). They are drawn before
-// the HUD state draws, outside its UI tag (so the native 2D layout keeps them centred, where the world is) and in the
-// lowest 2D layer, under the HUD. The setting net_nametags (default 1) turns them off.
+// camera drawn as cGame::render projects the world (the HUD's 4:3 layout, centred: Hor+ needs no factor), at
+// 100% to 55% of their size by distance, fading out from 6,000 to 14,000 world units away, none behind the camera.
+// Round N3J: from the wait at the barrier on (under the game's fades; none in the race-prep cut scene's shots), the
+// stroke in the race time's proportion at every size (Text), and the names the race's (the hub's account names,
+// ssx3_online.bat's: the descriptor's name fields and "name" lines; P<n> only for a slot without one). They are drawn
+// before the UI's states draw, outside their UI tags (so the native 2D layout keeps them centred, where the world is)
+// and in the HUD's lowest layer, under its elements (kTagLayer). The setting net_nametags (default 1) turns them off.
 //
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
@@ -42,12 +45,15 @@
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
 #include "fe/ovstatehud.h"
+#include "fe/textpictline.h"
 #include "input/input.h"
 #include "input/inputpad.h"
 #include "main/game.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
+#include "render/font.h"
 #include "render/graphicsman.h"
+#include "render/ps2graphicsman.h"
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
@@ -67,11 +73,15 @@ int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
 signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 extern "C" int cOVStateManager_pauseOverlayActive(void);
 extern "C" float PcFovScale(float halfFov);              // pc/fov.cpp
+extern "C" float PcNetTransitionAlpha(void);             // pc/net/prerace.cpp: the game's fade drawn this frame
+extern "C" void makeTextPictLineAscii(tTextPictLine* self, char* str, cFont* font, const t2Vector& scale);
+extern "C" void drawTextPictLine(tTextPictLine* self, float* pos, float* scale, tARGB* color, int alignX, int alignY);
 
 extern cGraphicsMan* sSpecGrMan __asm__("GrMan");
 extern sDrawState sSpecDefaultDrawState __asm__("sDrawState_s_defaultDrawState");
 extern t4Matrix sSpecIdentity __asm__("t4mat_Identity");
 extern tHUDDef D_004768B0[];    // the HUD's element table, one view (cOVStateHUD1P::onRender2D)
+extern t2Vector sSpecSkipScale __asm__("D_004A4F58");  // the skip prompt's line scale (cOVStateHUD1P::onCreateScreen)
 
 namespace {
 
@@ -79,7 +89,14 @@ enum {
     kPromptTicks = 180,         ///< the prompt's wait after the local finish (3 s of race ticks)
     kHistory = 256,             ///< choices kept (a rollback reaches back a few dozen ticks)
     kElem = 0x3A,               ///< the HUD's pop-out text element (MISSION SUCCESS; pc/net/notice.cpp)
-    kTagLayer = 9,              ///< the lowest 2D layer: under the HUD's elements
+    kTimeElem = 0x1A,           ///< the race time's element: the stroke's reference (round N3J)
+    kSkipElem = 77,             ///< the skip prompt's element ("Press @skip to skip": renderNISSkipMessage)
+    /// the tags' layer: the HUD's lowest (the race time's), drawn before it: under the HUD's elements. Round N3J: not
+    /// 9, as N3H had it: the stroke is drawn a layer lower, and the native 2D layout takes a draw below layer 9 for
+    /// the world's (stretched to the picture's width, host/gfx/overlay.cpp), not the 4:3 layout centred, so the
+    /// stroke left its text by more the further the tag was from the picture's middle (the user's "depending on the
+    /// camera angle")
+    kTagLayer = 10,
     kValueL1 = 12,              ///< cInputPad values (host/plat/input.c StateToValues)
     kValueR1 = 13,
     kButtonL1 = 1 << 10,        ///< PlatInputTestPress's button bits (input.c kButtonName)
@@ -333,7 +350,16 @@ void Wide(const char* a, unsigned short* w, int n)
     w[i] = 0;
 }
 
-/** Text @p a in the pop-out element's font at (@p x, @p y) of the 640 x 480 layout, centred, its bottom there. */
+/**
+ * Text @p a in the pop-out element's font at (@p x, @p y) of the 640 x 480 layout, centred, its bottom there.
+ *
+ * Round N3J: stroked as the race time is. The HUD font's stroke is its drop shadow: cFont::text1 draws the text first
+ * in black at ShadowOffset, one layer under, and that offset is in layout units, not scaled with the text (the HUD
+ * leaves it at (2, 2): measured). The race time (element 0x1A, scale 1) is drawn at that offset; the pop-out element is
+ * 1.1 and these texts are 0.23 to 0.55 of it, so at (2, 2) their stroke stood off the letters, by 2 to 4 times the
+ * time's proportion (the further the nametag, the smaller its text and the wider the gap). The offset is therefore
+ * scaled for each draw by its text's size over the time's, so every size keeps the time's proportion, and put back.
+ */
 void Text(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const unsigned char rgb[3], float alpha,
           int layer)
 {
@@ -352,17 +378,57 @@ void Text(cOVStateHUD1P* h, const char* a, float x, float y, float scale, const 
     colour.B = rgb[2] / 255.0f;
     colour.A *= alpha;
     float sc[2] = {scale, scale}, at[2] = {x - (float)def[0].px, y - (float)def[0].py};
-    h->renderText2(h->mpHUDFont, def, 0, w, 0, sc, at, &colour, 0, 0, 1);
+    float size[2], time[2];
+    def[0].getScale(size);
+    D_004768B0[kTimeElem].getScale(time);
+    cFont* font = h->mpHUDFont;
+    const t2Vector was = font->ShadowOffset;
+    font->ShadowOffset.x = was.x * (time[0] > 0.0f ? size[0] * scale / time[0] : scale);
+    font->ShadowOffset.y = was.y * (time[1] > 0.0f ? size[1] * scale / time[1] : scale);
+    h->renderText2(font, def, 0, w, 0, sc, at, &colour, 0, 0, 1);
+    font->ShadowOffset = was;
 }
 
-bool RaceShown(cGame*& game, cAI*& ai)
+/**
+ * Round N3J: the spectate buttons as the game shows a button in the race: a text-and-picture line, "@l2 / @r1" (the
+ * HUD's pictures of gTextPictDB: the button page's L1 and R1 tiles), in the skip prompt's font, size, colour, layer
+ * and stroke (cOVStateHUD1P::renderNISSkipMessage: element 77, the FE font with ShadowOffset (2, 2)), centred on
+ * (@p x, @p y). The picture "l2" is the page's element bsl2, which shows L1 (EA's page names its two left tiles the
+ * other way round: host/gfx/prompts.cpp kSlotR1; "l1", bsl1, shows L2, as the game's own UBER TRICK = @l1 hint does).
+ * The host draws a page picture as the device in use shows it (host/gfx/prompts.cpp, notes/port/INPUT.md "Button
+ * prompts"): the pad's own icons, or the keys bound to L1 / R1 on the keyboard.
+ */
+void Buttons(cOVStateHUD1P* h, float x, float y)
+{
+    cFont* font = h->mpFEFont;
+    if (!font)
+        return;
+    tTextPictLine line;
+    char text[] = "@l2 / @r1";
+    makeTextPictLineAscii(&line, text, font, sSpecSkipScale);
+    tHUDDef* e = &D_004768B0[kSkipElem];
+    float scale[2], pos[2] = {x, y};
+    e->getScale(scale);
+    tARGB colour;
+    e->getColour(colour);
+    const t2Vector was = font->ShadowOffset;
+    font->ShadowOffset.x = 2.0f;
+    font->ShadowOffset.y = 2.0f;
+    sDrawState* ds = sSpecGrMan->m_pCurrentDrawState;
+    ds->m_bitGroups[2] = (ds->m_bitGroups[2] & ~0x3E0u) | (((unsigned)e->layer << 5) & 0x3E0u);
+    drawTextPictLine(&line, pos, scale, &colour, 0, 0);
+    font->ShadowOffset = was;
+}
+
+/** A descriptor race on screen with a local rider: from its first tick, or (@p preRace) from its load on. */
+bool RaceShown(cGame*& game, cAI*& ai, bool preRace = false)
 {
     cGame* g = SSXApp ? SSXApp->Game : 0;   // a local, not the out-parameter: its fields read by their class
     cAI* a = g ? g->AI : 0;
     game = g;
     ai = a;
-    return a && sSpecGrMan && PcRaceActive() && PcRaceLocalSlot() >= 0 && PcRaceTick() >= 0 && !PcRaceFinished() &&
-           g->ViewMan && g->ViewMan->m_uiNumView == 1;
+    return a && sSpecGrMan && PcRaceActive() && PcRaceLocalSlot() >= 0 && (preRace || PcRaceTick() >= 0) &&
+           !PcRaceFinished() && g->ViewMan && g->ViewMan->m_uiNumView == 1;
 }
 
 } // namespace
@@ -448,25 +514,33 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
 {
     cGame* game;
     cAI* ai;
-    if (!state || !RaceShown(game, ai))
+    if (!state || !RaceShown(game, ai, true))
         return;
-    if (!s.hudHash)
-        s.hudHash = GetHashValue32("hud");
-    if (state->mHashName != s.hudHash)
+    // Round N3J: once a frame, before the first state drawn (the HUD state is hidden during the wait at the barrier:
+    // the tags draw with its font all the same), so under every state's draws
+    static int sFrame = -1;
+    const int frame = sSpecGrMan->getCurrentFrameCount();
+    if (frame == sFrame)
         return;
+    sFrame = frame;
     static int sOn = -1;
     if (sOn < 0) {
         sOn = PlatSettingInt("net_nametags", 1) != 0;
         HostLog("spectate", "nametags %s (net_nametags)", sOn ? "on" : "off");
     }
-    cOVStateHUD1P* h = (cOVStateHUD1P*)state;
+    cOVStateHUD1P* h = Hud(game);
     cCamera* cam = game->ViewMan->PlayerCamera[0];
-    // From the countdown on: none over the pre-race's rider close-ups (AIS_PreRace)
-    const bool racing = ai->CurrentAIState >= AIS_Countdown && ai->CurrentAIState <= AIS_EndRace;
-    if (!sOn || !racing || !h->mpHUDFont || !cam)
+    // Round N3J: from the intro on (the user: "this is a good time to show off whos who"): the wait at the barrier
+    // (pc/net/prerace.cpp's camera, swapped in for this render), the countdown and the race; under the game's own fades
+    // (its transitions draw in layer 8, under these tags: the tags fade with them). Not over a rider in the race-prep
+    // cut scene (cRider::mIsInNIS): the scene's figures are its animation's, while the rider's mPosition, mMatrix and
+    // RiderRoot stay at its start place all through it (measured), so a tag would float off its rider
+    const bool shown = ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace;
+    const float fade = 1.0f - PcNetTransitionAlpha();
+    if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam)
         return;
     cRider* me = LocalRider(ai);
-    int watched = ChoiceAt(PcRaceTick());
+    int watched = PcRaceTick() >= 0 ? ChoiceAt(PcRaceTick()) : -1;
     const t4Matrix& m = cam->CamMat;            // world -> camera (row vectors): x right, y up, z ahead
     float tanFov = __builtin_tanf(cam->View);
     if (tanFov <= 0.0f)
@@ -474,11 +548,20 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     // cGame::render's projection in the HUD's 4:3 layout (pc/fov's factor; the Hor+ factor left out, as the native
     // 2D layout maps the 4:3 layout centred: the same point of the picture); y from 448 lines to the HUD's 480
     float k = 320.0f / tanFov * PcFovScale(cam->View);
+    // Round N3J: and the TV format's aspect adjustments, as SetViewportPerspective takes them (a cut scene's
+    // letterbox: x 0.75, y 0.63 with cutscene_letterbox = 1; the anamorphic x goes with the Hor+ factor, left out)
+    float kx = k, ky = k;
+    const tTVDisplayFormat* tv = sSpecGrMan->GetTVDisplayFormat();
+    if (tv && tv->mDisplayFormat >= GM_FULLSCREEN && tv->mDisplayFormat <= GM_ANIMORPHIC) {
+        if (tv->mDisplayFormat != GM_ANIMORPHIC)
+            kx *= tv->mfXAspectAdjust;
+        ky *= tv->mfYAspectAdjust;
+    }
     bool begun = false;
     for (int slot = 0; slot < kPcRaceSlots; slot++) {
         cRider* r = ai->Players[slot];
-        if (!r || r == me)
-            continue;
+        if (!r || r == me || r->mIsInNIS)
+            continue;               // round N3J: none in the race-prep cut scene (below)
         int ri = -1;
         for (int j = 0; j < kPcRaceSlots; j++)
             if (ai->Riders[j] == r)
@@ -493,13 +576,13 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
             c[e] = p[0] * (&m.row[0].x)[e] + p[1] * (&m.row[1].x)[e] + p[2] * (&m.row[2].x)[e] + (&m.row[3].x)[e];
         if (c[2] < 100.0f || c[2] > kFar)
             continue;
-        float x = 320.0f + k * c[0] / c[2];
-        float y = (224.0f - k * (448.0f * 1.3333334f / 640.0f) * c[1] / c[2]) * (480.0f / 448.0f);
+        float x = 320.0f + kx * c[0] / c[2];
+        float y = (224.0f - ky * (448.0f * 1.3333334f / 640.0f) * c[1] / c[2]) * (480.0f / 448.0f);
         if (x < -400.0f || x > 1040.0f || y < -40.0f || y > 520.0f)
             continue;
         float near = c[2] < kNear ? 1.0f : kNear / c[2];
         float scale = kTagScale * (near < 0.55f ? 0.55f : near);
-        float alpha = c[2] <= kFadeFrom ? 1.0f : (kFar - c[2]) / (kFar - kFadeFrom);
+        float alpha = (c[2] <= kFadeFrom ? 1.0f : (kFar - c[2]) / (kFar - kFadeFrom)) * fade;
         char label[16];
         Label(ai, ri, label, sizeof label);
         unsigned char rgb[3];
@@ -518,9 +601,11 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
 {
     cGame* game;
     cAI* ai;
-    if (!state || !RaceShown(game, ai) || state->mHashName != s.hudHash || s.finishTick < 0)
+    if (!state || !RaceShown(game, ai) || s.finishTick < 0)
         return;
-    cOVStateHUD1P* h = (cOVStateHUD1P*)state;
+    cOVStateHUD1P* h = Hud(game);
+    if (!h || state != h)
+        return;                                 // drawn over the HUD state only
     cRider* me = LocalRider(ai);
     int tick = PcRaceTick();
     if (!h->mpHUDFont || !me || tick < s.finishTick + kPromptTicks)
@@ -528,7 +613,6 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     int watched = ChoiceAt(tick);
     if (watched < 0 && Next(ai, me, -1, 1) < 0)
         return;                                 // nobody left to watch
-    static const unsigned char kWhite[3] = {255, 255, 255};
     unsigned char rgb[3] = {255, 255, 255};
     char line[48];
     if (watched >= 0) {
@@ -543,6 +627,6 @@ extern "C" void PcNetSpectateRender(struct cUIState* state)
     }
     Begin2D();
     Text(h, line, 320.0f, 402.0f, 0.5f, rgb, 1.0f, -1);
-    Text(h, "L1 / R1", 320.0f, 426.0f, 0.32f, kWhite, 0.9f, -1);
+    Buttons(h, 320.0f, 418.0f);
     End2D();
 }

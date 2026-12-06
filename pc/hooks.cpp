@@ -19,7 +19,8 @@
 // (pc/title.cpp); keyboard_update (pc/textentry.cpp); update_begin, update_end, world_pages, stream_refresh,
 // stream_pause, stream_focus (pc/net/rollback.cpp); race_fe, race_seed, race_views, race_camera, race_players,
 // race_player_input, race_mp_rules, race_hold, ai_rider, script_cast, net_results_menu, net_results_leave,
-// snd_speaker, snd_one_view (pc/net/race.cpp); pause_open, pause_live, pause_menu, pause_quit (pc/net/pause.cpp);
+// net_results_name, snd_speaker, snd_one_view (pc/net/race.cpp); pause_open, pause_live, pause_menu, pause_quit
+// (pc/net/pause.cpp);
 // game_start, fe_start,
 // track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
 // (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start, track_powerup_speed,

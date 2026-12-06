@@ -222,6 +222,11 @@ PC_HOOK_DECL_INT(track_results_option, (int option));
  * online layer has gone back to the menus (cGame_exit, as the network game did) instead of the Quit dialog. */
 PC_HOOK_DECL_INT(net_results_menu, (struct cUIState* state));
 PC_HOOK_DECL_INT(net_results_leave, (int choice));
+/* Round N3J (pc/net/race.cpp; notes/online/SESSION.md section 17): net_results_name (cOVState_FINAL_STANDINGS::
+ * onGainTransition, a row's name just set): in a descriptor race the row of a human (@p rider: its rider index) reads
+ * its player's name, every human's (the game names the first two humans only, the rest by character). */
+struct cUIText;
+PC_HOOK_DECL(net_results_name, (struct cUIText* text, int rider));
 /* Round N3H (pc/net/colours.cpp; notes/online/RACE.md section 14): the course-progress widget's marks of another
  * human in its player's colour (cHUDRadar::renderTracker). @p phase 0: rider @p rider's arrow was drawn from @p verts
  * (drawn again, tinted); 1: its icon is chosen (*icon); 2: its icon was drawn from @p verts (its fill painted). */

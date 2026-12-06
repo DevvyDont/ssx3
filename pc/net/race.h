@@ -76,7 +76,9 @@ typedef struct PcRaceDesc {
 int PcRaceDescribe(PcRaceDesc* d);
 
 /**
- * Parses the text form of a descriptor (RACE.md "The descriptor"). Unknown keys fail.
+ * Parses the text form of a descriptor (RACE.md "The descriptor"). Unknown keys fail. Round N3J: a line
+ * "name <slot> <text>" gives that slot's player name as text (the rest of the line, at most 12 characters; play.sh's
+ * ssx3_online.bat writes them), over the slot line's hex name field.
  * @param text  the descriptor file's contents
  * @param d     receives the race
  * @param err   receives the first error (may be null)

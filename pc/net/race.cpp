@@ -61,6 +61,7 @@
 #include "main/ssxapp.h"
 #include "replay/replay.h"
 #include "ui/uiengine.h"
+#include "ui/uitext.h"
 #include "scripter/ssxscriptengine.h"
 
 #include "../../host/plat/eekernel.h"
@@ -825,6 +826,27 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
     return n;
 }
 
+namespace {
+
+/**
+ * Round N3J: a "name" line's name (the rest of the line, its outer spaces dropped) into @p out, at most @p size - 1
+ * characters: printable ASCII (the game's fonts), anything else read as '?'. @return 1 with a name, 0 for none
+ */
+int ParseName(const char* a, char* out, int size)
+{
+    while (*a == ' ' || *a == '\t')
+        a++;
+    int n = 0;
+    for (; *a && *a != '\n' && *a != '\r' && n < size - 1; a++)
+        out[n++] = *a >= 32 && *a < 127 ? *a : '?';
+    while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '\t'))
+        n--;
+    out[n] = 0;
+    return n > 0;
+}
+
+} // namespace
+
 extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSize)
 {
     char dummy[8];
@@ -837,6 +859,7 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     d->riderStreams = 1;
     d->statsMax = 1;                    // round N3F: a descriptor without the key (older files) gets the default
     int line = 0, seen = 0;
+    char slotNames[kPcRaceSlots][sizeof d->slot[0].name + 1] = {};   // round N3J: "name" lines, after the slots
     for (const char* p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0) {
         line++;
         char key[32];
@@ -876,6 +899,11 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             }
             if (ok)
                 d->slot[i] = o;
+        } else if (!strcmp(key, "name")) {
+            int i, m = 0;
+            ok = sscanf(a, "%d %n", &i, &m) == 1 && m > 0 && i >= 0 && i < kPcRaceSlots;
+            if (ok)
+                ok = ParseName(a + m, slotNames[i], (int)sizeof slotNames[i]);
         } else {
             snprintf(err, errSize, "line %d: unknown key \"%s\"", line, key);
             return 0;
@@ -886,6 +914,9 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         }
         seen++;
     }
+    for (int i = 0; i < kPcRaceSlots; i++)
+        if (slotNames[i][0])
+            memcpy(d->slot[i].name, slotNames[i], sizeof d->slot[i].name);    // 12 long: no NUL, as the game's
     if (d->version != kPcRaceDescVersion) {
         snprintf(err, errSize, "not a version %d descriptor (ssx3race %d)", kPcRaceDescVersion, d->version);
         return 0;
@@ -1093,6 +1124,30 @@ extern "C" int PcHook_net_results_menu(struct cUIState* state)
 {
     (void)state;
     return s.results;
+}
+
+/**
+ * net_results_name (cOVState_FINAL_STANDINGS::onGainTransition, a row's name just set): in a descriptor race a human's
+ * row reads its player's name (the race's: the hub's account name, ssx3_online.bat's), every human's. The game names
+ * the first two humans only (cBENewPlayerInterface::getRiderName: the record's name, else PLAYER 1 / PLAYER 2) and the
+ * rest by their characters. A human without a name keeps the game's text.
+ * @param text  the row's name
+ * @param rider the row's rider (cRider::mAIIndex: cGameModeMan::iCharRank's)
+ */
+extern "C" void PcHook_net_results_name(struct cUIText* text, int rider)
+{
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (s.phase == kIdle || !text || !ai)
+        return;
+    for (int k = 0; k < s.desc.humans && k < kPcRaceSlots; k++) {
+        cRider* r = ai->Players[k];
+        char name[16];
+        if (r && r->mAIIndex == rider && PcRaceSlotName(k, name, sizeof name) && name[0]) {
+            text->setAsciiString(name);
+            HostLog("race", "results: rider %d is P%d, %s", rider, k + 1, name);
+            return;
+        }
+    }
 }
 
 /**

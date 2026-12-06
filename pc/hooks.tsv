@@ -57,6 +57,7 @@ replay_frame_save	src/replay/playbackman.cpp:cReplay::saveFrame	online: a descri
 replay_frame_restore	src/replay/replay.cpp:cReplay::restoreFrame	online: the frame's per-rider AIrand streams back, so the results' replay follows the race; an imported track's Slopestyle gets the frame's time limit back (pc/tracks)	-
 net_results_menu	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: the results' menu is the original network game's (one choice, to the menus; pc/net)	-
 net_results_leave	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoNextOverlay	online: the results' choice 8 leaves the race for the menus, as the original network game's (pc/net)	-
+net_results_name	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: a human's row of the results reads its player's name (the race's; PLAYER n only without one; pc/net)	-
 net_radar	src/fe/ovstatetrophy.cpp:cHUDRadar::renderTracker	online: the course-progress widget draws another human's icon and arrow in its player's colour (P1-P6, pc/net/colours.cpp)	-
 snd_speaker	src/sound/ssxAudio.cpp:cSSXAudio::PlayPositional	online: another machine's human is heard as an AI rider (no two-player side pan; pc/net)	-
 snd_one_view	src/sound/ssxAudio.cpp:cSSXAudio::Calc3DPos	online: one view per machine, so no two-player side pan (pc/net)	-
