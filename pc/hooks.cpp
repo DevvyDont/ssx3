@@ -31,6 +31,7 @@
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/race.h"
 #include "net/rollback.h"
+#include "net/spectate.h"
 #include "net/statehash.h"
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
@@ -48,7 +49,9 @@ extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
 extern "C" void PcHook_tick_input(struct cGame* game)
 {
     PcTracksTickInput(game);
+    PcNetSpectateInput(game);       // this machine's L1 / R1 before the race's pads (pc/net/spectate.cpp)
     PcRaceTickInput(game);
+    PcNetSpectateTick(game);        // the spectate choice by tick: camera and HUD (re-simulated ticks too)
     if (PcRollbackTickInput(game)) {
         return;
     }

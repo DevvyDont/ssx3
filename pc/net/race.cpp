@@ -888,6 +888,29 @@ extern "C" int PcRaceFinished(void)
     return s.finished;
 }
 
+/**
+ * Round N3H (pc/net/spectate.cpp's nametags): the player name of slot @p slot in the descriptor race (its strUserName:
+ * up to 12 characters, NUL-terminated here), empty when the slot has none.
+ * @return 1 for a human slot of the race, else 0
+ */
+extern "C" int PcRaceSlotName(int slot, char* buf, int size)
+{
+    if (size > 0)
+        buf[0] = 0;
+    if (s.phase == kIdle || slot < 0 || slot >= s.desc.humans || slot >= kPcRaceSlots || size <= 0)
+        return 0;
+    int n = 0;
+    for (; n < (int)sizeof s.desc.slot[slot].name && n < size - 1 && s.desc.slot[slot].name[n]; n++)
+        buf[n] = s.desc.slot[slot].name[n];
+    buf[n] = 0;
+    return 1;
+}
+
+extern "C" int PcRaceNumber(void)
+{
+    return s.races;
+}
+
 extern "C" void PcRaceSetInput(int slot, int tick, const PcPadSample* smp)
 {
     if (slot < 0 || slot >= kPcRaceSlots || tick < 0 || !smp)

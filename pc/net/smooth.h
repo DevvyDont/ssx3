@@ -17,6 +17,11 @@ struct cGame;
  * @param phase 0 before, 1 after
  */
 void PcSmoothRollback(struct cGame* game, int phase);
+/**
+ * Round N3H: rider @p rider's drawn offset now (where it is drawn minus where it is simulated: the translation).
+ * @param d receives it (zeros without one) @return 1 when it has one
+ */
+int PcSmoothDrawnOffset(int rider, float d[3]);
 
 #ifdef __cplusplus
 }

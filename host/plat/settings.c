@@ -116,6 +116,8 @@ static const sSettingDef kDefs[] = {
                               "on the PS2 (classic = 1 too)"},
     {"online", "online_ui", "new", "the online hub's screens: new (pc/ui, round UX2) or h1 (round H1's pages; for "
                                    "comparison during the switch-over, UX1.md section 4.4)"},
+    {"online", "net_nametags", "1", "1: an online race shows the other players' names over their riders, in their "
+                                    "colours (round N3H); 0: none"},
     {"online", "online_hub", "fake", "the online hub's back end: fake (in process, scripted: no network; round H1)"},
     {"online", "online_fake", "", "the fake back end's script, comma separated (pc/hub/hubfake.cpp): fill_ai[:S] "
                                   "(quick match finds 2 riders, then AI riders fill at S s), every:S (a rider found "

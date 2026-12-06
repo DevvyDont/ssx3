@@ -190,6 +190,11 @@ PC_HOOK_DECL_INT(track_results_option, (int option));
  * online layer has gone back to the menus (cGame_exit, as the network game did) instead of the Quit dialog. */
 PC_HOOK_DECL_INT(net_results_menu, (struct cUIState* state));
 PC_HOOK_DECL_INT(net_results_leave, (int choice));
+/* Round N3H (pc/net/colours.cpp; notes/online/RACE.md section 14): the course-progress widget's marks of another
+ * human in its player's colour (cHUDRadar::renderTracker). @p phase 0: rider @p rider's arrow was drawn from @p verts
+ * (drawn again, tinted); 1: its icon is chosen (*icon); 2: its icon was drawn from @p verts (its fill painted). */
+struct tBxVertex;
+PC_HOOK_DECL(net_radar, (int phase, int rider, int viewer, int* icon, struct tBxVertex* verts));
 /* Round N3D (pc/net/race.cpp): an online race's sound, one view on each machine. snd_speaker (cSSXAudio::
  * PlayPositional, before the radius): a human with no view on this machine (another machine's) speaks as an AI rider
  * does (*isHuman 0: the 100 m radius, no side pan); snd_one_view (cSSXAudio::Calc3DPos): nonzero, a voice of the

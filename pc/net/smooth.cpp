@@ -44,6 +44,7 @@ extern "C" int atexit(void (*fn)(void));
 #include "../../host/plat/hostlog.h"
 #include "race.h"
 #include "smooth.h"
+#include "spectate.h"
 
 namespace {
 
@@ -260,8 +261,10 @@ int DrawXform(int kind, const void* key, t4Matrix* m)
         if (!cam || key != (const void*)&cam->CamMat)
             return 0;
         Step();                     // once per picture: the local view is loaded before the riders are drawn
+        const int watched = PcNetSpectateWatched();     // round N3H: the view follows the watched rider
         for (int i = 0; i < kRiders; i++) {
-            if (!riders[i] || !IsLocal(riders[i]) || s.off[i].left <= 0)
+            const bool viewed = watched >= 0 ? i == watched : riders[i] && IsLocal(riders[i]);
+            if (!riders[i] || !viewed || s.off[i].left <= 0)
                 continue;
             float d[3], rot[3][3];
             Current(s.off[i], d, rot);
@@ -350,6 +353,20 @@ void Correct(int i, const sRoot& pre, const sRoot& post, int local)
 }  // namespace
 
 /** See smooth.h. */
+/**
+ * Round N3H (pc/net/spectate.cpp's nametags): rider @p rider's drawn offset now (the translation part: where it is
+ * drawn minus where it is simulated). @param d receives it (zeros without one) @return 1 when it has one
+ */
+extern "C" int PcSmoothDrawnOffset(int rider, float d[3])
+{
+    d[0] = d[1] = d[2] = 0.0f;
+    if (rider < 0 || rider >= kRiders || s.ticks <= 0 || s.off[rider].left <= 0)
+        return 0;
+    float rot[3][3];
+    Current(s.off[rider], d, rot);
+    return 1;
+}
+
 extern "C" void PcSmoothRollback(struct cGame* game, int phase)
 {
     (void)game;

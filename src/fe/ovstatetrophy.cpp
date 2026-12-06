@@ -18,6 +18,7 @@
 #include "render/2drender.h"
 #include "ai/rider.h"
 #include "ai/ai.h"
+#include "pc_hook.h"
 #include "fe/hudradar.h"
 #include "fe/ovstatetrophy.h"
 #include "be/beintnetwork.h"
@@ -555,6 +556,7 @@ void cHUDRadar::renderTracker(cRider* rider)
         drawState_EDA0()->SetPrim(10);
         *GrMan->m_pCurrentDrawState->m_textureState.m_texid = atex->GetHandle();
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
+        PC_HOOK(net_radar, 0, i, me, (int*)0, (struct tBxVertex*)verts); // PC: a human's arrow tinted (pc/net)
     }
 
     sTex_EDA0* tex = cHUDRadar_textureTable_EDA0[0].tex;
@@ -656,6 +658,7 @@ void cHUDRadar::renderTracker(cRider* rider)
                 icon = 2;
             }
         }
+        PC_HOOK(net_radar, 1, i, me, &icon, (struct tBxVertex*)0); // PC: a human's icon (pc/net/colours.cpp)
         sIcon_EDA0* iconEntry = &cHUDRadar_textureTable_EDA0[icon];
         sTex_EDA0* iconTexture = iconEntry->tex;
         float hh = iconEntry->h * 0.5f;
@@ -706,6 +709,7 @@ void cHUDRadar::renderTracker(cRider* rider)
         drawState_EDA0()->SetPrim(prim);
         *GrMan->m_pCurrentDrawState->m_textureState.m_texid = iconTexture->GetHandle();
         GrMan->RenderTriStrip(4, (tBxVertex*)verts, 0);
+        PC_HOOK(net_radar, 2, i, me, (int*)0, (struct tBxVertex*)verts); // PC: a human's fill (pc/net)
     }
 
     if (course->mNumMarkers != 0) {

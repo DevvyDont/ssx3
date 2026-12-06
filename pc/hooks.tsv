@@ -46,6 +46,7 @@ track_clear_colour	src/main/ssxapp.cpp:cGame::render; src/main/game.cpp:cGame_re
 script_cast	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine::GetScriptFromCategory	online: the cast (and OnStartScript's variations) from the race's own stream	-
 net_results_menu	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: the results' menu is the original network game's (one choice, to the menus; pc/net)	-
 net_results_leave	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoNextOverlay	online: the results' choice 8 leaves the race for the menus, as the original network game's (pc/net)	-
+net_radar	src/fe/ovstatetrophy.cpp:cHUDRadar::renderTracker	online: the course-progress widget draws another human's icon and arrow in its player's colour (P1-P6, pc/net/colours.cpp)	-
 snd_speaker	src/sound/ssxAudio.cpp:cSSXAudio::PlayPositional	online: another machine's human is heard as an AI rider (no two-player side pan; pc/net)	-
 snd_one_view	src/sound/ssxAudio.cpp:cSSXAudio::Calc3DPos	online: one view per machine, so no two-player side pan (pc/net)	-
 freeride_hud	host/drafts/cOVStateHUD1P_onUpdate.cpp:cOVStateHUD1P::onUpdate	a standalone free ride (Track Packs) shows the points challenge's HUD: points top right, the clock; no collectibles or money (pc/tracks)	-

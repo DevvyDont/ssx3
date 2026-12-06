@@ -40,6 +40,8 @@
 
 extern "C" void PcTracksHudRender(cUIState* state);    // pc/tracks/race.cpp: an imported track's lap texts
 extern "C" void PcNetHudRender(cUIState* state);       // pc/net/notice.cpp: an online race's RECONNECTING...
+extern "C" void PcNetHudUnder(cUIState* state);        // pc/net/spectate.cpp: nametags, under the HUD
+extern "C" void PcNetSpectateRender(cUIState* state);  // pc/net/spectate.cpp: the spectate prompt
 extern "C" float PcNetUiFade(const void* state, unsigned int hash);  // pc/net/pause.cpp: the online pause's fade
 
 enum {
@@ -185,6 +187,7 @@ void cUIStateStack::render2D()
             continue;
         do {
             if ((n->mAttrState >> 3) & 1) {
+                PcNetHudUnder(n);                           // an online race's nametags, before the HUD's tag
                 SetNow(n, (unsigned int)n->mHashName, l, 0, 0, 0);
                 sGroupDepth = 0;
                 const float fade = PcNetUiFade(n, (unsigned int)n->mHashName);  // 1 but under an online pause
@@ -195,6 +198,7 @@ void cUIStateStack::render2D()
                     GfxUiFadeEnd();
                 PcTracksHudRender(n);                       // after the HUD, as its own draws (pc/tracks)
                 PcNetHudRender(n);                          // and an online race's notice (pc/net, round N3E)
+                PcNetSpectateRender(n);                     // and its spectate prompt (pc/net, round N3H)
                 SetNow(0, 0, 0, 0, 0, 0);
             }
             n = (cUIState*)n->mpNext;

@@ -171,6 +171,15 @@ void PcRaceSetFrameHook(void (*fn)(struct cGame* game));
  */
 void PcRaceSkipFrame(void);
 
+/**
+ * Round N3H: slot @p slot's player name (the descriptor's, NUL-terminated, at most @p size - 1 characters; empty
+ * without one). @return 1 for a human slot of the running race, else 0
+ */
+int PcRaceSlotName(int slot, char* buf, int size);
+
+/** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
+int PcRaceNumber(void);
+
 /** pc/hooks.cpp's tick_input, before the rollback's: every human slot's pad from the race's input timeline. */
 struct cGame;
 void PcRaceTickInput(struct cGame* game);
