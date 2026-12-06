@@ -154,6 +154,17 @@ extern "C" void PcHook_game_start(struct cSSXApp* app)
     PcTracksDevGameStart();
 }
 
+/**
+ * game_purge (cGame::purge, before the in-game audio's de-init and purge): an imported track's sound banks are host
+ * memory in bank slots 8 and 9; they are detached here, before InGamePurge's BANK_UnLoad would free them as game heap
+ * (round T5F5: the crash on Quit). Location 22 itself is left at fe_start, as before.
+ */
+extern "C" void PcHook_game_purge(struct cGame* game)
+{
+    (void)game;
+    PcTracksSoundsPurge();
+}
+
 /** fe_start (cSSXApp::startFELoad: the front end is built, at boot or after the game module): leave location 22. */
 extern "C" void PcHook_fe_start(struct cSSXApp* app)
 {

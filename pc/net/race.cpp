@@ -74,6 +74,8 @@ extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks);
 extern "C" void PcPreRaceHeldFrame(struct cGame* game);
 extern "C" void PcPreRaceRelease(void);
 extern "C" void PcPreRaceEnd(void);
+extern "C" void PcFreestyleFrameSave(const void* frame);      // pc/tracks/freestyle.cpp (round T5F5)
+extern "C" void PcFreestyleFrameRestore(const void* frame);
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" int setenv(const char* name, const char* value, int overwrite);
@@ -1443,11 +1445,13 @@ extern "C" void PcHook_script_cast(int on)
 /**
  * replay_frame_save (cReplay::saveFrame, after AIrandom's state is written into the frame): in a descriptor race the
  * per-rider streams and the cast's stream are kept with the frame (round G2), as the frame keeps AIrandom, the
- * stream they stand in for. A frame saved again (its slot reused) replaces its entry.
+ * stream they stand in for. A frame saved again (its slot reused) replaces its entry. Any race: an imported track's
+ * Slopestyle keeps its time limit with the frame (pc/tracks/freestyle.cpp, round T5F5).
  * @param frame the replay frame being saved
  */
 extern "C" void PcHook_replay_frame_save(struct cBxReplayFrame* frame)
 {
+    PcFreestyleFrameSave(frame);       // an imported track's Slopestyle: the time limit with the frame
     if (!sRoll.on && !sRoll.castOn)
         return;
     FrameStreams* e = 0;
@@ -1469,11 +1473,13 @@ extern "C" void PcHook_replay_frame_save(struct cBxReplayFrame* frame)
 /**
  * replay_frame_restore (cReplay::restoreFrame, after AIsetseed put the frame's AIrandom back): the frame's per-rider
  * streams and cast stream back too (round G2), so the results' replay (and a replay's seek) draws what the race drew
- * from that tick on. A frame this process did not save (none in an offline race) restores nothing more.
+ * from that tick on. A frame this process did not save (none in an offline race) restores nothing more. Any race: an
+ * imported track's Slopestyle gets the frame's time limit back (pc/tracks/freestyle.cpp, round T5F5).
  * @param frame the replay frame being restored
  */
 extern "C" void PcHook_replay_frame_restore(struct cBxReplayFrame* frame)
 {
+    PcFreestyleFrameRestore(frame);
     if (!sRoll.on && !sRoll.castOn)
         return;
     for (int k = 0; k < kFrameStreams; k++) {

@@ -21,6 +21,10 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include "be/beintnewrace.h"
+#include "main/game.h"
+#include "main/gamemode.h"
+#include "main/ssxapp.h"
+#include "replay/replay.h"
 #pragma clang diagnostic pop
 
 #include "../../host/plat/hostlog.h"
@@ -129,7 +133,9 @@ static int Better(unsigned int a, unsigned int b, int timed)
  * track_finish (cGameModeMan::raceFinish, after the retail results, for every rider that finishes): while a track
  * holds location 22, a human rider's result becomes a record of the track's own (the retail path skips locations
  * 17 and up, so nothing reaches the retail save). A tick a rollback re-simulates writes nothing (round T3A: the
- * sync test re-simulated the finish 4 times and wrote 5 records).
+ * sync test re-simulated the finish 4 times and wrote 5 records). Round T5F5: a did-not-finish is no result (a
+ * Slopestyle whose clock ran out, a race given up), and the results' replay finishing again writes nothing (retail's
+ * raceFinish keeps no stats while its replay plays, cReplay::State 1-9).
  * @param rider  the rider slot
  * @param score  its final score (uiFinalScores: race ticks when timed, else points)
  */
@@ -140,6 +146,11 @@ extern "C" void PcHook_track_finish(int rider, unsigned int score)
         return;
     if (PcRollbackResimulating())
         return;                 // a rollback re-simulating the finish: the record was written in the tick's first run
+    const int replay = SSXApp && SSXApp->Game && SSXApp->Game->Replay ? SSXApp->Game->Replay->State : 0;
+    if (replay > 0 && replay < 10)
+        return;                 // the results' replay finishing again: retail's raceFinish keeps no stats then either
+    if (cGameModeMan::bDidNotFinish[rider])
+        return (void)HostLog("tracks", "rider %d did not finish: no record", rider);     // no result (round T5F5)
 
     int profile = cBELibrary_getProfileIndex(rider);
     if (profile < 0 || profile >= 2)

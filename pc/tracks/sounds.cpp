@@ -817,6 +817,47 @@ extern "C" int PcTracksBigMember(const char* path, const char* want, unsigned in
     return Member(path, want, off, len);
 }
 
+/**
+ * The game module's teardown (hook game_purge, cGame::purge, before cSSXAudio::InGameDeInit and InGamePurge): stops
+ * this file's voices and detaches its banks while the game's audio is still up. InGamePurge unloads bank slots 0-16
+ * with BANK_UnLoad, and cBankInstance::Unload frees a used slot's image with MEM_free when the slot's mAllocLocation is
+ * keSoundMemLocation_Dynamic (0: what a slot that AllocMem never gave memory holds). The course bank (slot 8) and the
+ * crowd bank (slot 9) are this file's host memory, so that free broke the game heap: the crash on Quit after a sound
+ * had attached them (round T5F5; the user's logs: dlfree from BANK_UnLoad in InGamePurge). Retail's track banks in
+ * those slots are stream data, detached when their world section goes (cSSXAudio::UnAttachAudioBank), before the
+ * purge. The loaded members stay (PcTracksSoundsClear forgets them when location 22 is left); a later sound attaches
+ * the banks again.
+ */
+extern "C" void PcTracksSoundsPurge(void)
+{
+    if (!sSnd.loaded)
+        return;
+    cSSXAudio* audio = cAudioInterface_bxAudio();
+    if (!audio)
+        return;
+    Presentation scope;
+    for (int i = 0; i < sSnd.slots; i++) {
+        if (sSnd.amb[i].used)
+            Stop(audio, sSnd.amb[i].voice, 0.0f);
+        sSnd.amb[i].used = 0;           // no handle outlives the game module (the front end reuses them)
+    }
+    for (int p = 0; p < kCrowdPatches; p++) {
+        Stop(audio, sSnd.crowdVoice[p], 0.0f);
+        sSnd.crowdVoice[p] = -1;
+    }
+    int detached = 0;
+    const int slots[3] = {kSlot, kCrowdSlot, kSwapSlot};
+    const unsigned char* const works[3] = {sWork, sCrowdWork, sSwapWork};
+    cBankManager& bm = *audio;
+    for (int k = 0; k < 3; k++) {
+        const cBankInstance& b = bm.mBank[slots[k]];
+        detached += works[k] && b.mBankStatus == USED && b.mpMainMemData == (const char*)works[k];
+        DetachAt(audio, slots[k], works[k]);
+    }
+    sSnd.swapIn = -1;
+    HostLog("tracks", "sounds: %d bank(s) detached before the game's audio purge", detached);
+}
+
 /** Forgets the sounds and the crowds (a world picked or left): detaches the banks that are still ours. */
 extern "C" void PcTracksSoundsClear(void)
 {

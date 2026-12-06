@@ -923,6 +923,7 @@ void cGame::purge()
     SSXApp->Game = 0;
     delete WorldSound;
     cWorldTriggerManager_Reset(gWorldTriggerManager);
+    PC_HOOK(game_purge, this); // PC: an imported track's sound banks detached before the purge frees them (pc/tracks)
     cSSXAudio_InGameDeInit(gSSXAudio);
     cSSXAudio_InGamePurge(gSSXAudio);
     cSSXScriptEngine_Purge(ScriptEngine);

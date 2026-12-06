@@ -13,13 +13,17 @@
 //    the rider alone. The time limit is Showoff's clock of the track (Tricky's course table, carried by the world's
 //    behaviour member: PcTracksShowoffClock), not location 0's slopestyle limit (a world with no clock would run
 //    untimed, bIsTimedEvent 0; no such course starts slopestyle since round T5F4: below).
-//  - hook freestyle_timeout (cRider::updateFinishTest): SSX 3 makes a rider whose time ran out did-not-finish (score
-//    0); Tricky's clock at 0 runs the finish for every rider (0x1138b0 -> 0x11da40) and the points stand. The run ends
-//    there as a finish.
+//  - The clock at 0: SSX 3's own rule (cRider::updateFinishTest), the user's decision of round T5F5 (FREESTYLE.md 11):
+//    the run is did-not-finish, its score 0 (cGMBigAirHandler::raceFinish), the results show DNF, no medal and no
+//    best or record is kept. (Tricky's clock at 0 runs the finish for every rider, 0x1138b0 -> 0x11da40, and its
+//    points stand: rounds T5F-T5F4 followed that with a hook, freestyle_timeout, now gone.)
 //  - hook freestyle_results_medal (round T5F4, the user's decision 1): the medal by the run's points from Tricky's own
 //    Showoff thresholds (SLUS_203.26's table 0x335370 and Pipedream's constants, carried by the behaviour member,
 //    version 7: PcTracksShowoffMedals), Tricky's rule (0x16baa8: the first of gold, silver, bronze the score
-//    reaches); the track's best medal and best score in <save folder>/pc/freestyle.txt.
+//    reaches); the track's best medal and best score in <save folder>/pc/freestyle.txt. A did-not-finish has none.
+//  - The results' replay (round T5F5): the time limit each replay frame was saved with comes back with the frame
+//    (PcFreestyleFrameSave / PcFreestyleFrameRestore), so the replay's checkpoints add their bonuses to the limit the
+//    run had there, not again to the run's final one, and a run the clock ended ends there in its replay too.
 //  - hook freestyle_preevent (round T5F4): the pre-event screen states the goal (the three thresholds) and the clock
 //    in place of the single event's standings; its record score is the track's best.
 // A course with no Showoff clock (Untracked; the user's decision 2, FREESTYLE.md 3.2) runs SSX 3's Happiness Jam
@@ -48,6 +52,7 @@
 #include "main/gamemode.h"
 #include "main/ssxapp.h"
 #include "path/pathsys.h"
+#include "replay/replay.h"
 #include "ui/uiscreen.h"
 #include "ui/uistate.h"
 #include "ui/uitext.h"
@@ -104,6 +109,8 @@ const char kRuleJam[] = "jam";
  */
 const char kEventLine[] = "track_event";
 const char kSlopestyleCaps[] = "SLOPESTYLE";
+/** The results' help text for a rider outside the medals (cOVState_FINAL_STANDINGS: rank 4 and below, a DNF's). */
+const char kSorryLose[] = "kT_OVRHELPSorryLose";
 
 /**
  * Tricky's Showoff medal (0x16baa8): the first of gold, silver and bronze whose least score @p score reaches (Tricky
@@ -292,6 +299,62 @@ int SimTimeLimit(int location)
 }
 } // namespace
 
+namespace {
+/**
+ * The time limit each replay frame was saved with (round T5F5). cReplay::saveFrame keeps the game's state at a key
+ * frame and cReplay::restoreFrame puts it back for the results' replay, but not cGameModeMan::uiTimeLimit, which the
+ * checkpoints raise (cGMBigAirHandler::riderCheckpointHit): the replay's checkpoints added their bonuses again to the
+ * run's final limit (the user's log: 270 -> 360 -> 450 s), and a run the clock ended ran on in its replay. Keyed by
+ * the frame, as pc/net/race.cpp keeps its streams; a frame saved again replaces its entry.
+ */
+struct FrameLimit {
+    const void* frame;
+    unsigned int limit;
+};
+enum { kFrameLimits = 256 };   ///< more than a replay's frames (cReplay keeps them in a fixed pool)
+FrameLimit sFrameLimit[kFrameLimits];
+int sFrameLimitNext;
+
+/** Whether the game's replay plays (cReplay::State 1-9), the rule cGameModeMan::raceFinish keeps its stats by. */
+int ReplayPlays(void)
+{
+    const cGame* g = SSXApp ? SSXApp->Game : 0;
+    const int st = g && g->Replay ? g->Replay->State : 0;
+    return st > 0 && st < 10;
+}
+} // namespace
+
+extern "C" void PcFreestyleFrameSave(const void* frame)
+{
+    if (!frame || !SSXApp || !SSXApp->GameModeMan || !PcFreestyleStandalone())
+        return;
+    FrameLimit* e = 0;
+    for (int k = 0; k < kFrameLimits && !e; k++)
+        if (sFrameLimit[k].frame == frame)
+            e = &sFrameLimit[k];
+    for (int k = 0; k < kFrameLimits && !e; k++)
+        if (!sFrameLimit[k].frame)
+            e = &sFrameLimit[k];
+    if (!e) {
+        e = &sFrameLimit[sFrameLimitNext];
+        sFrameLimitNext = (sFrameLimitNext + 1) % kFrameLimits;
+    }
+    e->frame = frame;
+    e->limit = SSXApp->GameModeMan->uiTimeLimit;
+}
+
+extern "C" void PcFreestyleFrameRestore(const void* frame)
+{
+    if (!frame || !SSXApp || !SSXApp->GameModeMan || !PcFreestyleStandalone())
+        return;
+    cGameModeMan* gm = SSXApp->GameModeMan;
+    for (int k = 0; k < kFrameLimits; k++)
+        if (sFrameLimit[k].frame == frame) {
+            gm->uiTimeLimit = sFrameLimit[k].limit;
+            return;
+        }
+}
+
 extern "C" int PcFreestyleJam(void)
 {
     if (cBENewRaceInterface_newRace.cGameMode != kGAMEMODE_PNTSCHALLENGE ||
@@ -323,6 +386,8 @@ extern "C" void PcHook_freestyle_rules(struct cGameModeMan* gm)
     const int cs = PcTracksShowoffClock();         // 1/100 s
     gm->iNumberAI = 0;
     gm->iSimAI = 0;
+    memset(sFrameLimit, 0, sizeof sFrameLimit);     // a new run's frames
+    sFrameLimitNext = 0;
     gm->uiTimeLimit = (unsigned int)(cs * 60 / 100);   // AI ticks (60 a second), as getTimeLimit's seconds * 60
     gm->bIsTimedEvent = cs > 0;
     cGameModeMan::uiFinalScores[0] = 0;
@@ -355,22 +420,6 @@ extern "C" void PcHook_freestyle_jam(struct cGameModeMan* gm)
     gm->uiTimeLimit = (unsigned int)(s * 60);
     HostLog("freestyle", "Happiness Jam's rule: characters %d vs %d, %d computer(s), time limit %d s (simDB row %d), "
             "heat %d", gm->iCharacters[0], gm->iCharacters[1], gm->iNumberAI, s, kJamLocation, gm->iHeatNum);
-}
-
-/**
- * Hook freestyle_timeout (cRider::updateFinishTest, the time limit just passed and @p rider marked did-not-finish,
- * before its finish event): in a standalone Freestyle the run ends as Tricky's does when its clock reaches 0, a
- * finish whose points stand (0x1138b0 runs the finish routine 0x11da40 for every rider).
- * @param rider  the rider whose time ran out
- */
-extern "C" void PcHook_freestyle_timeout(struct cRider* rider)
-{
-    if (!rider || !PcFreestyleStandalone())
-        return;
-    rider->mDidNotFinish = 0;
-    if (!PcRollbackResimulating())
-        HostLog("freestyle", "rider %d: time is up at race tick %d: the run ends with its points", rider->mAIIndex,
-                SSXApp && SSXApp->Game && SSXApp->Game->AI ? SSXApp->Game->AI->EventTimerTick : -1);
 }
 
 /**
@@ -427,6 +476,14 @@ extern "C" void PcHook_freestyle_results_medal(struct cUIState* state)
     char* const hide[] = {str_gold, str_silver, str_bronze, str_helptext_b};
     for (unsigned i = 0; i < sizeof hide / sizeof hide[0]; i++)
         cUIState_hideObjSafe(state, hide[i]);
+    if (cGameModeMan::bDidNotFinish[human]) {
+        // SSX 3's single event: a did-not-finish scores 0, its row reads DNF (the screen's own code), it ranks below
+        // the simulated scores, so no medal and the help text for a rider outside the medals; no best is kept
+        SetTextId(state, str_helptext_b, kSorryLose);
+        cUIState_showObjSafe(state, str_helptext_b);
+        HostLog("freestyle", "results: did not finish (the clock ran out): DNF, no medal, no best (SSX 3's rule)");
+        return;
+    }
     unsigned int least[3];
     if (!PcTracksShowoffMedals(least)) {
         HostLog("freestyle", "results: %u points, the rider alone; the world has no medal thresholds", score);
@@ -496,14 +553,21 @@ extern "C" void PcHook_freestyle_preevent(struct cUIState* state)
 extern "C" void PcFreestyleTick(struct cGame* game)
 {
     static unsigned int limit = 0;
+    static int dnf = 0;
     if (!game || !game->AI || !SSXApp || !SSXApp->GameModeMan || !PcFreestyleStandalone() ||
         PcRollbackResimulating())
         return;
     const cGameModeMan* gm = SSXApp->GameModeMan;
     const cRider* r = game->AI->Riders[0];
+    const char* const in = ReplayPlays() ? " (the replay)" : "";
     if (gm->uiTimeLimit != limit && limit != 0 && gm->uiTimeLimit > limit && game->AI->EventTimerTick > 0)
-        HostLog("freestyle", "checkpoint at race tick %d: +%u s, time limit %u s, %d points", game->AI->EventTimerTick,
-                (gm->uiTimeLimit - limit) / 60, gm->uiTimeLimit / 60,
-                r && r->mMetrix ? r->mMetrix->Totals.TotalPoints : -1);
+        HostLog("freestyle", "checkpoint at race tick %d: +%u s, time limit %u s, %d points%s",
+                game->AI->EventTimerTick, (gm->uiTimeLimit - limit) / 60, gm->uiTimeLimit / 60,
+                r && r->mMetrix ? r->mMetrix->Totals.TotalPoints : -1, in);
     limit = gm->uiTimeLimit;
+    const int now = r && r->mDidNotFinish && r->mFinishTime >= 0.0f;
+    if (now && !dnf)
+        HostLog("freestyle", "rider 0: the clock ran out at race tick %d (limit %u s): did not finish, SSX 3's rule%s",
+                game->AI->EventTimerTick, gm->uiTimeLimit / 60, in);
+    dnf = now;
 }

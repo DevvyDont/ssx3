@@ -194,6 +194,10 @@ PC_HOOK_DECL(ai_rider, (struct cRider* rider));
 struct cSSXApp;
 PC_HOOK_DECL(game_start, (struct cSSXApp* app));
 PC_HOOK_DECL(fe_start, (struct cSSXApp* app));
+/* Round T5F5: game_purge (cGame::purge, before the in-game audio's de-init and purge): an imported track's sound
+ * banks live in host memory, attached to bank slots 8 and 9; detached here, so cSSXAudio::InGamePurge's BANK_UnLoad
+ * does not free them as game heap (a slot never allocated reads as keSoundMemLocation_Dynamic). */
+PC_HOOK_DECL(game_purge, (struct cGame* game));
 /* The same place: the boot's character profiles copied at the first front end's start, before the real or the debug
  * front end runs, for every descriptor race of the process (round H2, pc/net/race.cpp). */
 PC_HOOK_DECL(race_boot, (struct cSSXApp* app));
@@ -302,14 +306,12 @@ PC_HOOK_DECL(track_rider_touchdown, (struct cRider* rider, struct tIntersectInfo
 PC_HOOK_DECL(track_rider_collide, (struct cRider* rider));
 /* Round T5F: Freestyle (Tricky's Showoff) as a standalone single event (Track Packs; pc/tracks/freestyle.cpp).
  * freestyle_rules (cGMBigAirHandler::init, at its end): the event is solo (no computer, no simulated score) and its
- * time limit Showoff's clock of the track. freestyle_timeout (cRider::updateFinishTest, the time limit just passed
- * and the rider marked did-not-finish, before its finish event): Tricky's clock ends the run as a finish, its points
- * kept. */
+ * time limit Showoff's clock of the track. When the clock runs out the run is did-not-finish, SSX 3's own rule (round
+ * T5F5, the user's decision; T5F's freestyle_timeout made it a finish). */
 PC_HOOK_DECL(freestyle_rules, (struct cGameModeMan* gm));
 /* Round T5F4: freestyle_jam (cGMRivalPointHandler::init, at its end): a Track Packs Freestyle on a course with no
  * Showoff clock (Untracked) runs SSX 3's Happiness Jam (game mode 6, event 5); its time limit is simDB row 14's. */
 PC_HOOK_DECL(freestyle_jam, (struct cGameModeMan* gm));
-PC_HOOK_DECL(freestyle_timeout, (struct cRider* rider));
 /* freestyle_hud (cOVStateHUD1P::onUpdate, its flags just taken from the event's row): no standings panel (0x10) for
  * one rider. cOVState_FINAL_STANDINGS::onGainTransition: freestyle_results (the rider rows' count just chosen) lists
  * the rider alone; freestyle_results_medal (the medals and the help text just set): no medal, no medal text

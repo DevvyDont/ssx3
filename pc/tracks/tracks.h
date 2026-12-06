@@ -99,6 +99,8 @@ void PcTracksHitsTick(struct cAI* ai);
  */
 void PcTracksSoundsLoad(const char* world, const char* path);
 void PcTracksSoundsClear(void);
+/** The game module's teardown (hook game_purge): the voices stopped, the banks detached (sounds.cpp). */
+void PcTracksSoundsPurge(void);
 void PcTracksSoundsTick(struct cGame* game);
 struct tIntersectInfo;
 void PcTracksSoundsHits(struct cRider* r, struct tIntersectInfo* hits, int n);
@@ -219,6 +221,12 @@ int PcTracksShowoffClock(void);
 int PcTracksShowoffMedals(unsigned int least[3]);
 /** Each AI tick (hook tick_input): the log only, a standalone Freestyle's time limit changes (its checkpoints). */
 void PcFreestyleTick(struct cGame* game);
+/**
+ * The replay frames' time limits (round T5F5; hooks replay_frame_save / replay_frame_restore, from
+ * pc/net/race.cpp): in a standalone Freestyle the limit is kept with each replay frame saved and put back with it.
+ */
+void PcFreestyleFrameSave(const void* frame);
+void PcFreestyleFrameRestore(const void* frame);
 
 #ifdef __cplusplus
 }
