@@ -344,6 +344,7 @@ extern "C" int PcPacksStart(const PcPackTrack* t, int mode)
     char path[64];
     snprintf(path, sizeof path, "/DATA/WORLDS/%s.BIG", loc.engine);
     PcTracksRaceLoad(loc.engine, path);
+    PcTracksSkyLoad(loc.engine, path);  // the sky's clear colour (R4), as the dev selector loads it
     int gameMode = kModes[mode].gameMode, gameEvent = kModes[mode].gameEvent;
     if (mode == kPcModeFreestyle && PcTracksShowoffClock() == 0) {
         // a course with no Showoff clock (Untracked) runs SSX 3's Happiness Jam (round T5F4; FREESTYLE.md 3.2, 7.3)
