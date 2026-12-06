@@ -25,11 +25,14 @@
 // player's colour (pc/net/colours.cpp): projected from its head (the drawn rider: pc/net/smooth's offset) through the
 // camera drawn as cGame::render projects the world (the HUD's 4:3 layout, centred: Hor+ needs no factor), at
 // 100% to 55% of their size by distance, fading out from 6,000 to 14,000 world units away, none behind the camera.
-// Round N3J: from the wait at the barrier on (under the game's fades; none in the race-prep cut scene's shots), the
+// Round N3J: from the wait at the barrier on (under the game's fades; round N3K: from the cut scene before it), the
 // stroke in the race time's proportion at every size (Text), and the names the race's (the hub's account names,
 // ssx3_online.bat's: the descriptor's name fields and "name" lines; P<n> only for a slot without one). They are drawn
 // before the UI's states draw, outside their UI tags (so the native 2D layout keeps them centred, where the world is)
 // and in the HUD's lowest layer, under its elements (kTagLayer). The setting net_nametags (default 1) turns them off.
+// Round N3K: through the race-prep cut scene too, over every human's figure (the local player's included: the scene
+// shows them all), anchored to the head bone of the skeleton the figure is drawn from (FigureAnchor); none over a
+// figure the scene hides.
 //
 // Tests: SSX3_NET_SPECTATE_TEST="T:b[,T:b...]" presses button b (l1, r1) on this machine's pad (PlatInputTestPress)
 // at race tick T, or "f+N:b" N ticks after the local rider's finish; SSX3_NET_SPECTATE_FROM=T lets this machine
@@ -104,6 +107,7 @@ enum {
     kTests = 16,
 };
 const float kHeadUp = 150.0f;   ///< the tag's anchor above the rider's position (world z units; on frames)
+const float kFigureUp = 30.0f;  ///< round N3K: the anchor above a cut-scene figure's head bone (world z units)
 const float kTagScale = 0.42f;  ///< the tag's size at 100%, of the pop-out element's
 const float kNear = 2500.0f, kFar = 14000.0f, kFadeFrom = 6000.0f;
 
@@ -279,6 +283,28 @@ cOVStateHUD1P* Hud(cGame* game)
     if (!s.hudHash)
         s.hudHash = GetHashValue32("hud");
     return game->UI ? (cOVStateHUD1P*)game->UI->mStateStack.findState(s.hudHash) : 0;
+}
+
+/**
+ * Round N3K: where rider @p r's figure is drawn in the race-prep cut scene (cRider::mIsInNIS): its head bone's world
+ * position, kFigureUp above it. The scene's animation poses the figure (cRider_DoInSeqAnimUpdate builds the skeleton
+ * from it: on Snow Jam the head stands about 145 units from the rider's place and 125 up) while the rider's
+ * mPosition, mMatrix and RiderRoot stay at its start place, so the tag reads the skeleton the model is skinned from:
+ * cAnimModel::SkelMatrices[cRider::mBoneHead], row 3 (as cAngerFX_render places its glow over a head). Read only.
+ * @param p receives the anchor (world)
+ * @return false for a figure the scene hides (mHiddenNIS: not drawn) or one without a skeleton
+ */
+bool FigureAnchor(const cRider* r, float p[3])
+{
+    const cAnimModel* model = r->mAnimModel;
+    const int bone = r->mBoneHead;
+    if (r->mHiddenNIS || !model || !model->SkelMatrices || bone < 0 || bone >= model->numBones)
+        return false;
+    const t4Vector* head = &model->SkelMatrices[bone].row[3];
+    p[0] = head->x;
+    p[1] = head->y;
+    p[2] = head->z + kFigureUp;
+    return true;
 }
 
 /**
@@ -532,9 +558,8 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     cCamera* cam = game->ViewMan->PlayerCamera[0];
     // Round N3J: from the intro on (the user: "this is a good time to show off whos who"): the wait at the barrier
     // (pc/net/prerace.cpp's camera, swapped in for this render), the countdown and the race; under the game's own fades
-    // (its transitions draw in layer 8, under these tags: the tags fade with them). Not over a rider in the race-prep
-    // cut scene (cRider::mIsInNIS): the scene's figures are its animation's, while the rider's mPosition, mMatrix and
-    // RiderRoot stay at its start place all through it (measured), so a tag would float off its rider
+    // (its transitions draw in layer 8, under these tags: the tags fade with them). Round N3K: and through the
+    // race-prep cut scene, over the figures as its animation poses them (FigureAnchor)
     const bool shown = ai->CurrentAIState >= AIS_PreRace && ai->CurrentAIState <= AIS_EndRace;
     const float fade = 1.0f - PcNetTransitionAlpha();
     if (!sOn || !shown || fade <= 0.0f || !h || !h->mpHUDFont || !cam)
@@ -560,8 +585,11 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
     bool begun = false;
     for (int slot = 0; slot < kPcRaceSlots; slot++) {
         cRider* r = ai->Players[slot];
-        if (!r || r == me || r->mIsInNIS)
-            continue;               // round N3J: none in the race-prep cut scene (below)
+        // Round N3K: in the race-prep cut scene (cRider::mIsInNIS) every human's figure, the local player's too (the
+        // scene shows them side by side: who is who); from then on every other human's
+        const bool figure = r && r->mIsInNIS;
+        if (!r || (r == me && !figure))
+            continue;
         int ri = -1;
         for (int j = 0; j < kPcRaceSlots; j++)
             if (ai->Riders[j] == r)
@@ -570,7 +598,11 @@ extern "C" void PcNetHudUnder(struct cUIState* state)
             continue;
         float d[3] = {0.0f, 0.0f, 0.0f};
         PcSmoothDrawnOffset(ri, d);
-        float p[3] = {r->mPosition.x + d[0], r->mPosition.y + d[1], r->mPosition.z + d[2] + kHeadUp};
+        float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z + kHeadUp};
+        if (figure && !FigureAnchor(r, p))
+            continue;
+        for (int e = 0; e < 3; e++)
+            p[e] += d[e];
         float c[3];
         for (int e = 0; e < 3; e++)
             c[e] = p[0] * (&m.row[0].x)[e] + p[1] * (&m.row[1].x)[e] + p[2] * (&m.row[2].x)[e] + (&m.row[3].x)[e];
