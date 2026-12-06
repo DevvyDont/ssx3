@@ -79,6 +79,9 @@ static float Clampf(float c, float hi)
     return c < 0.0f ? 0.0f : (hi < c ? hi : c);
 }
 
+/** GfxSetParticleAlphaClamp's flag: 1 while the static emitters drawn are SSX Tricky's (pc/tracks/particles.cpp). */
+static int sClampAlpha;
+
 /** The sprite sink: the screen transform, the size rule and the output vertices of one emitter's draw. */
 struct sPtSink {
     t4Matrix mScreenWorld;          ///< world -> pixels times w (the host's view x screen)
@@ -148,7 +151,8 @@ struct sPtFxHead {
     int mKind;                      ///< ePtKind
     int mNum, mWrap;                ///< dynamic: m_numSubEmitters, m_subEmitterId + 1 (the newest entry)
     float mFocalX, mFocalY;         ///< sPtSink's
-    int mPad[3];
+    int mClampAlpha;                ///< static: GfxSetParticleAlphaClamp's value at the draw
+    int mPad[2];
     tParticleEmitter mEmitter;
 };
 
@@ -156,9 +160,10 @@ struct sPtFxHead {
 
 /**
  * RenderParticleEmitter's particles (see there) of @p e into @p sink. Round FX1: shared with GfxFxEval, which runs it
- * at a picture's EndTime. @return the live particles
+ * at a picture's EndTime. @p clampAlpha (GfxSetParticleAlphaClamp): the alpha clamped to 0..255 as RGB is.
+ * @return the live particles
  */
-static int StaticLoop(const tParticleEmitter& e, sPtSink& sink)
+static int StaticLoop(const tParticleEmitter& e, sPtSink& sink, int clampAlpha)
 {
     int blur = e.NumBlur > 1 ? e.NumBlur : 1;
     float sLife = e.SeedLife, sV0 = e.SeedV0, sV1 = e.SeedV1, sV2 = e.SeedV2, sC0 = e.SeedC0, sC1 = e.SeedC1;
@@ -190,7 +195,7 @@ static int StaticLoop(const tParticleEmitter& e, sPtSink& sink)
             float a = age, fade = 1.0f;
             for (int b = blur; b > 0; b--) {
                 float g = Damping(a);
-                col[3] = baseA * fade;
+                col[3] = clampAlpha ? Clampf(baseA * fade, 255.0f) : baseA * fade;
                 if (sink.emit(X[0] + e.Force.x * a + D[0] * g, X[1] + e.Force.y * a + D[1] * g,
                               X[2] + e.Force.z * a + D[2] * g, size, col))
                     fade -= e.BlurAlpha;        // in the kick path's delay slot: a culled copy keeps the alpha
@@ -332,17 +337,29 @@ void cPCGraphicsMan::RenderParticleEmitter(const tParticleEmitter& e)
     if (sink.mOut && GfxPaceKeep()) {           // round FX1: what GfxFxEval needs to run it again
         sPtFxHead h;
         memset(&h, 0, sizeof h);
-        h.mKind = kPtStatic, h.mFocalX = sink.mFocalX, h.mFocalY = sink.mFocalY;
+        h.mKind = kPtStatic, h.mFocalX = sink.mFocalX, h.mFocalY = sink.mFocalY, h.mClampAlpha = sClampAlpha;
         memcpy(&h.mEmitter, &e, sizeof h.mEmitter);
         GfxDrawListAddFx(&mList, kGfxFxParticles, &e, &h, (int)sizeof h, maxVerts);
     }
-    int alive = StaticLoop(e, sink);
+    int alive = StaticLoop(e, sink, sClampAlpha);
     finishParticles(sink.mOut ? maxVerts : 0, sink.mUsed);
     mStats.mEmitters[0]++;
     mStats.mParticles += alive;
     mStats.mParticleQuads += sink.mUsed / 6;
     *ds = saved;
     mStats.mEffectMs += GfxNowMs() - t0;
+}
+
+/**
+ * Round R2J: while @p on, RenderParticleEmitter (and its pictures' GfxFxEval) clamps each particle's alpha to 0..255,
+ * as SSX Tricky's static particle program does (SLUS_203.26's VU1 code: MAX with 0 and MINI with 255 on all four
+ * channels before FTOI0; TRICKY.md). SSX 3's program clamps RGB only: a negative alpha wraps in the GS's byte (the
+ * colour's spread and fade can take it below 0), which Tricky's emitters reach. Set by pc/tracks/particles.cpp around
+ * its draws; 0 otherwise.
+ */
+void GfxSetParticleAlphaClamp(int on)
+{
+    sClampAlpha = on != 0;
 }
 
 /** Drops the unused tail of the last draw (@p reserved vertices queued, @p used filled), or the draw when empty. */
@@ -851,7 +868,7 @@ int GfxFxEval(const sGfxFx& a, const unsigned char* dataA, const sGfxFx& b, cons
             e.X0.y = ea.X0.y * k + e.X0.y * alpha;
             e.X0.z = ea.X0.z * k + e.X0.z * alpha;
         }
-        StaticLoop(e, sink);
+        StaticLoop(e, sink, hb.mClampAlpha);
         return sink.mUsed;
     }
     int n = hb.mNum;

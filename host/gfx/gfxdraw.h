@@ -588,6 +588,9 @@ int GfxModelsEnabled();
 /** SSX3_GFX_EFFECTS=0: no trails, wake, particles, snow or grid meshes (round S6); none while GfxLean. */
 int GfxEffectsEnabled();
 
+/** Round R2J (host/gfx/particles.cpp): 1 while the static emitters drawn are SSX Tricky's (their alpha clamped). */
+void GfxSetParticleAlphaClamp(int on);
+
 /**
  * Online rollback's lean dropped frames (round N0A4, pc/net/rollback.cpp): while a re-simulated frame's render runs
  * with GfxSetLean(1), the draw leaves (characters and their shadows, the effects of GfxEffectsEnabled, the world

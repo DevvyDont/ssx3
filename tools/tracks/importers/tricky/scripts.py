@@ -49,6 +49,11 @@ SIGNALS = {N_TEXFLIP: {1: 300, 2: 301, 3: 302}, N_ANIM: {1: 100, 4: 101}, N_DELT
 STATE_DEAD = {2: 0, 4: 3, 0: 1}          # Tricky state argument -> SSX 3 MakeDead Type (Dead, Restore, ResetFlags)
 REVERSE = 4                             # AnimObject +40: plays backwards (TRICKY.md 17.2)
 TEXFLIP_MATERIALS = 8                   # SSX 3's cTexFlipModifier holds 8 material records (texflipmodifier.h)
+# UVScroll's mode (record +12; 0x1422e0, TRICKY.md 36.1) -> SSX 3's AddUVScroll Type (cUVScrollModifier::update):
+# Tricky's 2 turns the scroll round each time an on phase ends (the jumbotrons' slats swap ads and swap back), as SSX
+# 3's 2 does; Tricky's 0 scrolls one way, as every SSX 3 type but 2 / 6 does (AddUVScrollFunc's default 5 is kept).
+# Tricky's 1 (turning round with an ease) is on no course: left unsupported
+UVSCROLL_TYPE = {0: None, 2: 2}
 # MeshAnim (0x1466b8; TRICKY.md 20.3): Tricky's type -> SSX 3's MakeMeshAnim Type. Tricky 1 keeps the node and stops
 # drawing at the end of its life (0x147230), SSX 3's 1 does the same (expire leaves any type but 0 / 2); Tricky's other
 # types end with the base end (0x13a980: the flags restored, the node deleted: the twin hidden again), SSX 3's 0 makes
@@ -113,11 +118,14 @@ def translate(s, e, owner, models=None, start_node=None):
                     ch.calls.append(("MakeDebounce", {"InstId": ref(obj), "Time": _hex(_f(r, 12))}))
                 elif kind == N_UVSCROLL:
                     mode, u, v, on, off, dur = _i(r, 12), _f(r, 16), _f(r, 20), _f(r, 24), _f(r, 28), _f(r, 32)
-                    if mode not in (0, 2) or dur != 0 or t > 0:
+                    if mode not in UVSCROLL_TYPE or dur != 0 or t > 0:
                         ch.fail.append("a UVScroll of mode %d, duration %g, at %g s" % (mode, dur, t))
+                    a = {"InstId": ref(obj), "UScroll": _hex(u), "VScroll": _hex(v), "TimeOn": _hex(on),
+                         "TimeOff": _hex(off)}
+                    if UVSCROLL_TYPE.get(mode) is not None:
+                        a["Type"] = UVSCROLL_TYPE[mode]
                     ch.calls.append(("MakeObject", {"InstId": ref(obj)}))
-                    ch.calls.append(("AddUVScroll", {"InstId": ref(obj), "UScroll": _hex(u), "VScroll": _hex(v),
-                                                     "TimeOn": _hex(on), "TimeOff": _hex(off)}))
+                    ch.calls.append(("AddUVScroll", a))
                 elif kind == N_TEXFLIP:
                     start, back, fps, dur, mode = _i(r, 12), _i(r, 16), _f(r, 20), _f(r, 24), _i(r, 28)
                     if t > 0 or mode not in (0, 1, 2):

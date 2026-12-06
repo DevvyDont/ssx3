@@ -9,6 +9,9 @@
 //    with SizeFinal = Size); it steps 1/60 s a frame, a timed one counting its duration (plus the particles' life)
 //    down and ending at 0, an endless one (duration < 0) stepping on while its instance is in the world (0x147e60).
 //  - It draws with no depth write, the particle image the record names and a blend preset (0x1d8bc8).
+//  - Its VU1 program clamps a particle's alpha to 0..255 as it does RGB; SSX 3's leaves the alpha unclamped, so the
+//    port draws Tricky's emitters with GfxSetParticleAlphaClamp (round R2J: Snowdream's darken flare smoke went black
+//    where its colour spread and fade take the alpha below 0).
 // The port runs SSX 3's own static-emitter code (tParticleEmitter init / setupEmitter / step / stepContinous) and
 // draws through the renderer's RenderParticleEmitter, as cStaticEmitter::render1 does, from hook
 // track_particles_render (cGame::render, after SSX 3's own particles). The fires come from the world scripts'
@@ -43,6 +46,8 @@
 #include "../../host/plat/overlay.h"
 #include "../net/rollback.h"
 #include "tracks.h"
+
+void GfxSetParticleAlphaClamp(int on);          // host/gfx/gfxdraw.h: Tricky's alpha clamp (round R2J)
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* malloc(unsigned long size);
@@ -325,7 +330,9 @@ void Draw(cPS2GraphicsMan* gfx, Live& l)
     ds->m_bitGroups[1] = ((int)ds->m_bitGroups[1] & 0xFFF00FFF) | 0x14000;
     ds->m_bitGroups[1] = ((int)ds->m_bitGroups[1] & ~0x7C) | ((layer << 2) & 0x7C);
     *ds->m_textureState.m_texid = sPt.image[img].tex;
+    GfxSetParticleAlphaClamp(1);
     gfx->RenderParticleEmitter(e.Emitter);
+    GfxSetParticleAlphaClamp(0);
     gfx->m_pCurrentDrawState--;
     sPt.drawn++;
 }
