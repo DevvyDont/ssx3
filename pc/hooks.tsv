@@ -34,6 +34,7 @@ game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track 
 fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
 game_purge	src/main/gameload.cpp:cGame::purge	the game module's teardown, before the in-game audio purge: an imported track's sound banks (host memory in slots 8 and 9) are detached, so the purge does not free them as game heap (pc/tracks)	-
 race_boot	src/main/ssxapp.cpp:cSSXApp::startFELoad	the boot's character profiles copied at the first front end's start, for descriptor races (pc/net/race.cpp)	-
+race_save_load	src/be/beintsavefile.cpp:cBESaveInterface::loadSaveGame, loadSaveProfile	the boot's character profiles and rules copied before a save's load (the boot's autoload comes before the first front end's start), for descriptor races (pc/net/race.cpp)	-
 track_save	src/be/beintscore.cpp:processEventRiderStats, processRiderRanking, processRiderBest; src/main/gamestate.cpp:cGFTrackStartState::loseFocus; src/wscript/wscriptman.cpp:cCollectPool::collect	an imported track's top-5 tables, medal and rewards, rider bests, visited bit and collect-pool bits stay out of the retail save	-
 track_finish	src/main/gamemode.cpp:cGameModeMan::raceFinish	an imported track's own records (pc/tracks.txt)	-
 track_anchor	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine_FillOrientationFromObjectOrientationInfo	the scripts' "current location" anchor section of an imported track	-

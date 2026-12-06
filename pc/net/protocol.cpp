@@ -198,6 +198,7 @@ int PcNetWriteConnect(PcNetBuf* b, const PcNetClock* c, const PcNetConnectMsg* m
     W8(b, (unsigned int)(uint8_t)m->wantSlot);
     W8(b, m->flags);
     W32(b, m->token);
+    W32(b, m->tablesHash);
     return Done(b);
 }
 
@@ -210,6 +211,7 @@ int PcNetReadConnect(PcNetBuf* b, PcNetConnectMsg* m)
     m->wantSlot = (int8_t)R8(b);
     m->flags = (uint8_t)R8(b);
     m->token = R32(b);
+    m->tablesHash = R32(b);
     return b->ok && m->wantSlot >= -1 && m->wantSlot < kNetMaxSlots;
 }
 
@@ -269,6 +271,7 @@ int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, const PcNetRejectMsg* m)
     W8(b, (unsigned int)m->reason);
     W32(b, m->buildId);
     W32(b, m->dataHash);
+    W32(b, m->tablesHash);
     return Done(b);
 }
 
@@ -278,6 +281,7 @@ int PcNetReadReject(PcNetBuf* b, PcNetRejectMsg* m)
     m->reason = (int)R8(b);
     m->buildId = R32(b);
     m->dataHash = R32(b);
+    m->tablesHash = R32(b);
     return b->ok;
 }
 

@@ -240,6 +240,8 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
         reason = kNetRejectBuild;
     } else if (m->dataHash != s->cfg.dataHash) {
         reason = kNetRejectData;
+    } else if (m->tablesHash != s->cfg.tablesHash) {
+        reason = kNetRejectTables;  // round N6: a save's career would ride on one machine only (SESSION.md 21)
     } else if (c) {
         slot = SlotOf(s, c);        // a repeat (a lost accept, or the keep-alive of a loading client)
     } else if (m->token) {
@@ -278,6 +280,7 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
         rj.reason = reason;
         rj.buildId = s->cfg.buildId;
         rj.dataHash = s->cfg.dataHash;
+        rj.tablesHash = s->cfg.tablesHash;
         PcNetBufInit(&b, buf, sizeof buf, 0);
         if (p >= 0) {
             PcNetSend(&s->tr, p, buf, PcNetWriteReject(&b, &k, &rj), nowNs);
@@ -286,7 +289,8 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             }
         }
         fprintf(stderr, "[net] server: refused %s (reason %d%s)\n", PlatNetAddrStr(from, a), reason,
-                reason == kNetRejectBuild ? ": another build" : reason == kNetRejectData ? ": other game data" : "");
+                reason == kNetRejectBuild ? ": another build" : reason == kNetRejectData ? ": other game data"
+                : reason == kNetRejectTables ? ": other race tables" : "");
         return;
     }
     if (!c) {
@@ -1002,6 +1006,10 @@ const char* PcNetClientFailText(const PcNetClient* c, char* buf, int cap)
     } else if (c->rejectReason == kNetRejectData) {
         snprintf(buf, (size_t)cap, "refused: the server's game data differs from this disc's (server %08x, this one "
                  "%08x)", c->rej.dataHash, c->dataHash);
+    } else if (c->rejectReason == kNetRejectTables) {
+        snprintf(buf, (size_t)cap, "refused: this game's race tables (the character profiles and rules every online "
+                 "race starts from) differ from the server's (server %08x, this one %08x)", c->rej.tablesHash,
+                 c->tablesHash);
     } else if (c->rejectReason == kNetRejectVersion) {
         snprintf(buf, (size_t)cap, "refused: another online protocol version");
     } else if (c->rejectReason) {
@@ -1358,6 +1366,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
         m.version = kNetProtocolVersion;
         m.buildId = c->buildId;
         m.dataHash = c->dataHash;
+        m.tablesHash = c->tablesHash;
         m.nonce = c->nonce;
         m.wantSlot = (int8_t)c->wantSlot;
         m.flags = (uint8_t)(c->spectate ? kNetConnSpectate : 0);
@@ -1378,6 +1387,7 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             m.version = kNetProtocolVersion;
             m.buildId = c->buildId;
             m.dataHash = c->dataHash;
+            m.tablesHash = c->tablesHash;
             m.nonce = c->nonce;
             m.wantSlot = (int8_t)Own(c);
             m.flags = (uint8_t)(c->spectate ? kNetConnSpectate : 0);

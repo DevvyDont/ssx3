@@ -38,7 +38,8 @@
 // the desync is seen; the Nth tick while the client has seen fewer than N desyncs; round N4B: a tick "f+N" is N ticks
 // after the local rider's finish, its first run's), SSX3_NET_PAUSE=T:MS[,T:MS]
 // (round N3E: the player opens the pause menu at tick T for MS ms),
-// SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test).
+// SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test),
+// SSX3_NET_TEST_TABLES=HEX (round N6: the race tables' hash a client sends, as a save's career would make it).
 //
 // Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
@@ -421,6 +422,7 @@ int Open()
         int secure;
         cfg.buildId = BuildId();
         cfg.dataHash = g.dataHash;  // round N3A: the simulation's disc data (pc/net/datahash.cpp)
+        cfg.tablesHash = PcRaceTablesHash("the server's open");    // round N6: the boot's profiles and rules
         cfg.raceId = (uint32_t)raceId;
         cfg.desc = g.desc;
         if ((secure = ServerKeys(&sc, &cfg, raceId)) < 0) {
@@ -480,6 +482,11 @@ int Open()
             return g.mode = kOff, 0;
         }
         PcSecWipe(tok, sizeof tok);
+        g.cli->tablesHash = PcRaceTablesHash("the connect");    // round N6: the first CONNECT goes at the next poll
+        const char* tt = getenv("SSX3_NET_TEST_TABLES");
+        if (tt && *tt) {
+            g.cli->tablesHash = (uint32_t)strtoul(tt, NULL, 16);    // the refusal's test
+        }
         if (g.spectate) {
             PcNetClientSpectate(g.cli);
         } else {

@@ -50,6 +50,7 @@ struct PcNetServerCfg {
     int numSlots;               ///< human slots (each needs a client before the start)
     uint8_t slotRider[kNetMaxSlots];  ///< each human slot's rider index in the race
     uint32_t buildId, dataHash, raceId;
+    uint32_t tablesHash;        ///< round N6: the race tables (PcRaceTablesHash); a connect with others is refused
     const char* desc;           ///< the race descriptor sent in the accept (text, < kNetMaxDesc bytes)
     const PcNetSimCfg* sim;     ///< the conditioner (null: SSX3_NET_SIM)
     const PcSecServer* sec;     ///< round N3A: connect tokens and sealed datagrams (null: plain, LAN / test mode)
@@ -211,6 +212,7 @@ struct PcNetClient {
     PcNetRejectMsg rej;         ///< the server's refusal (its build id and data hash)
     int denied;                 ///< a secure server refused the connect token (PcSecDeny)
     uint32_t buildId, dataHash, nonce;
+    uint32_t tablesHash;        ///< round N6: this machine's race tables (set after PcNetClientOpen; 0 in the tests)
     int wantSlot;
     uint32_t token;             ///< the resume token to connect with (0: a new player); the accept's afterwards
     int spectate;               ///< connect as a spectator

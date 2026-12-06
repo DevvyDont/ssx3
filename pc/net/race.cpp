@@ -37,6 +37,7 @@
 //    another machine's human speaks as an AI rider does (snd_speaker); split screen is unchanged.
 #include <stdarg.h>
 #include <stdio.h>
+#include <stddef.h>
 #include <string.h>
 
 #define SKIP_ASM 1
@@ -595,17 +596,22 @@ int AbortDue(int race, int tick)
 }
 
 /**
- * The boot's profiles, copied once: at the first front end's start (hook race_boot, cSSXApp::startFELoad, round H2),
- * else at the debug front end's first frame. The start comes before either front end runs, so the real front end
- * (the online hub's races, round H2: a title, a save loaded) and the debug one (the server, the .bat clients) copy the
- * same bytes; the log line's hash shows it.
+ * The boot's profiles, copied once: at the first save's load (hook race_save_load, round N6), else at the first front
+ * end's start (hook race_boot, cSSXApp::startFELoad, round H2), else at the debug front end's first frame. The boot's
+ * autoload (a memory card with a save) loads the options and the first profile before the first front end's start:
+ * round N6's desync at race tick 240 (notes/online/SESSION.md section 21) was a career's profile copied as the boot's,
+ * its character records ridden by an AI rider on one machine only. Copied before any load, every machine holds the
+ * game's own defaults, with or without a save; the log line's hashes show it (PcRaceTablesHash: without the records'
+ * pointers, so machines compare).
  */
+int sBootPinned;                            // 1: PinBootProfiles has copied them
+unsigned int sTablesHash;                   // round N6: PcRaceTablesHash's value, from the copy
+
 void PinBootProfiles(const char* where)
 {
-    static int done;
-    if (done)
+    if (sBootPinned)
         return;
-    done = 1;
+    sBootPinned = 1;
     memcpy(Table(&sBootProfiles), cBELibrary_profileLib, kProfileBytes);
     sBootRules = cBERules_mRules;
     unsigned int h = 2166136261u, hr = 2166136261u;
@@ -613,7 +619,31 @@ void PinBootProfiles(const char* where)
         h = (h ^ sBootProfiles[i]) * 16777619u;
     for (unsigned int i = 0; i < sizeof sBootRules; i++)
         hr = (hr ^ ((const unsigned char*)&sBootRules)[i]) * 16777619u;
-    HostLog("race", "the boot's profiles and rules copied at %s (fnv %08x, rules %08x)", where, h, hr);
+    // round N6: the machines' hash: each record less its bolt map's pointer (a host address), then the rules
+    const unsigned int skip = offsetof(cBECharProfileDB, mpBoltsMap), rec = sizeof(cBECharProfileDB);
+    unsigned int t = 2166136261u;
+    for (unsigned int i = 0; i < kProfileBytes; i++)
+        if (i % rec < skip || i % rec >= skip + sizeof(void*))
+            t = (t ^ sBootProfiles[i]) * 16777619u;
+    for (unsigned int i = 0; i < sizeof sBootRules; i++)
+        t = (t ^ ((const unsigned char*)&sBootRules)[i]) * 16777619u;
+    sTablesHash = t;
+    int own = 0;
+    for (int c = 0; c < 10; c++) {
+        const tBEStatDB& o = cBELibrary_profileLib[0][c].statDB;
+        own += o.cSpeed + o.cAccel + o.cTrick + o.cEdging + o.cSpin + o.cToughness + o.cStability;
+    }
+    HostLog("race", "the boot's profiles and rules copied at %s (fnv %08x, rules %08x; the race tables %08x, "
+            "profile 0's points %d)", where, h, hr, t, own);
+    // round N6's test knob: SSX3_NET_TABLES_DUMP=FILE writes profile 0's ten records as copied, the fixture a test save
+    // is made from (tools/online/save_fixture.py; hub_check.sh --save fixture)
+    const char* dump = getenv("SSX3_NET_TABLES_DUMP");
+    FILE* f = dump && *dump ? fopen(dump, "wb") : NULL;
+    if (f) {
+        const size_t n = 10 * sizeof(cBECharProfileDB);
+        HostLog("race", "the boot's profile 0 written to %s (%s)", dump,
+                fwrite(sBootProfiles, 1, n, f) == n && fclose(f) == 0 ? "ok" : (fclose(f), "failed"));
+    }
 }
 
 /** Reads SSX3_RACE once, at the first front-end frame. */
@@ -1408,6 +1438,22 @@ extern "C" int PcRaceFrontEndSubmit(void)
     Submit();
     HostLog("race", "race %d: the back end holds the descriptor (the front end's start); loading", s.races);
     return 1;
+}
+
+/**
+ * race_save_load (cBESaveInterface::loadSaveGame, loadSaveProfile; round N6): the boot's profiles and rules copied
+ * before the first save's load writes a career into them.
+ */
+extern "C" void PcHook_race_save_load(struct cBESaveInterface* save)
+{
+    (void)save;
+    PinBootProfiles("the first save's load");
+}
+
+extern "C" unsigned int PcRaceTablesHash(const char* where)
+{
+    PinBootProfiles(where);
+    return sTablesHash;
 }
 
 /** race_boot (cSSXApp::startFELoad, every front end's start; round H2): the boot's profiles, at the first. */

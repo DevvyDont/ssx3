@@ -11,9 +11,9 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 5,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 6,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
-                                ///< load progress messages and START's late flag)
+                                ///< load progress messages and START's late flag; N6: 6, the race tables' hash)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
@@ -59,7 +59,8 @@ enum PcNetRejectReason {
     kNetRejectData = 3,         ///< another simulation data hash
     kNetRejectFull = 4,         ///< every human slot is taken
     kNetRejectStarted = 5,      ///< the race has started and the connect has no resume token (and is no spectator)
-    kNetRejectToken = 6         ///< the resume token matches no slot
+    kNetRejectToken = 6,        ///< the resume token matches no slot
+    kNetRejectTables = 7        ///< round N6: other race tables (the boot's profiles and My Rules: PcRaceTablesHash)
 };
 
 /** Connect flags. */
@@ -85,6 +86,7 @@ struct PcNetConnectMsg {
     int8_t wantSlot;            ///< -1: any free human slot
     uint8_t flags;              ///< kNetConnSpectate
     uint32_t token;             ///< 0, or an earlier accept's resume token: rejoin that slot (a crash, a new address)
+    uint32_t tablesHash;        ///< round N6: the race tables this machine's races ride with (PcRaceTablesHash)
 };
 
 /** kNetMsgAccept. */
@@ -104,6 +106,7 @@ struct PcNetRejectMsg {
     uint32_t nonce;
     int reason;                 ///< PcNetRejectReason
     uint32_t buildId, dataHash; ///< the server's
+    uint32_t tablesHash;        ///< round N6: the server's race tables (PcRaceTablesHash)
 };
 /** kNetMsgStart: tick 0 of the race is due at server time startUs; ticks follow every periodNs. */
 struct PcNetStartMsg {

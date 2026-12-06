@@ -4,6 +4,7 @@
 #include "be/beintsavefile.h"
 #include "be/beintplayer.h"
 #include "main/ssxapp.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -300,6 +301,7 @@ cBEInterface* cBENewPlayerInterface_getThis() __asm__("cBENewPlayerInterface_get
  */
 bool cBESaveInterface::loadSaveGame(char* buf)
 {
+    PC_HOOK(race_save_load, this); // PC: the boot's profiles first, for online races (pc/net/race.cpp)
     int size = this->getSaveGameSize() - 4;
     int crc = MEM_crc16(buf, size, 64490);
     int stored = 0;
@@ -360,6 +362,7 @@ extern sCharFlag_2DE0 D_00535B31[];
  */
 bool cBESaveInterface::loadSaveProfile(char* buf, int idx)
 {
+    PC_HOOK(race_save_load, this); // PC: the boot's profiles first, for online races (pc/net/race.cpp)
     int size = cBESaveInterface_getSaveProfileSize() - 4;
     int crc = MEM_crc16(buf, size, 64490);
     int stored = 0;

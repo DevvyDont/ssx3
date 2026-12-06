@@ -201,6 +201,11 @@ PC_HOOK_DECL(game_purge, (struct cGame* game));
 /* The same place: the boot's character profiles copied at the first front end's start, before the real or the debug
  * front end runs, for every descriptor race of the process (round H2, pc/net/race.cpp). */
 PC_HOOK_DECL(race_boot, (struct cSSXApp* app));
+/* A save's load (cBESaveInterface::loadSaveGame, loadSaveProfile): the boot's autoload runs it before the first front
+ * end's start, so the boot's profiles and rules are copied here first, before a save's career reaches them (round N6,
+ * pc/net/race.cpp). */
+struct cBESaveInterface;
+PC_HOOK_DECL(race_save_load, (struct cBESaveInterface* save));
 /* Each location-keyed retail save write that aliases or records location 22 (site: 0 rider bests, 1 top-5 tables,
  * 2 medal and rewards, 3 the visited bit, 4 a collect pool's bits): nonzero skips it while an imported track holds
  * location 22. */

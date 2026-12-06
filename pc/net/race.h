@@ -232,6 +232,14 @@ int PcRaceSnapGet(int tick, void* buf, int size);
  */
 void PcRaceSnapPut(int tick, const void* buf, int size);
 
+/**
+ * Round N6: the hash of the race tables every descriptor race starts from (the boot's character profiles, less each
+ * record's pointer, and My Rules), copied before a save's load (SESSION.md section 21). Two machines whose hashes
+ * differ would race different AI riders: the server refuses the connect (kNetRejectTables). Copies the tables first
+ * when nothing has yet (@p where names the moment in the log).
+ */
+unsigned int PcRaceTablesHash(const char* where);
+
 #ifdef __cplusplus
 }
 #endif
