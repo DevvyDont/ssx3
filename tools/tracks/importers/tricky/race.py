@@ -6,6 +6,8 @@ Sources, all on the user's disc, read only:
   cm, a horizontal length), the events (code, argument, start / end distance)). Group B's header is (1, the byte size
   after these two words, the path count, 0).
 - the SSF's reset effect (effect record type 13, reached from an object's slot set): the objects that reset a rider.
+- Showoff's path file, <world>.sop (round T5F; notes/tracks/FREESTYLE.md): the same format; Tricky loads it in place of
+  the AIP in Showoff (0x25F0B4). Its race lines' time gates (code 11) become SSX 3's path checkpoints (time_gates).
 
 The event codes are Tricky's own. Each is mapped by MAP_AI / MAP_TRACK below; a code with no entry goes to the
 `unsupported` list with its count, never into the IR. The evidence for each row is in TRICKY.md 10.2.
@@ -41,6 +43,13 @@ MAP_AI = {-1: ("null", "verified: the same null code, argument 0, as SSX 3's -1"
 # Tricky race-line (track path) event code -> SSX 3 event.
 MAP_TRACK = {9: ("finish", "verified: at distance left 0 at the end of the main chain", None),
              300: ("fork", "verified: as in the AI paths", None)}
+# Round T5F: Tricky's race-line code 11 (its handler's 12: 0x11a348 -> 0x11e6f8) is a time gate in Showoff: a rider not
+# yet finished adds the argument (seconds) to the clock (TRICKY.md, FREESTYLE.md 1). SSX 3's slopestyle has the same
+# rule in its path checkpoints (cRider_checkTrackPathEvents -> cRiderMetrix::evCheckpoint ->
+# cGMBigAirHandler::riderCheckpointHit: the time limit grows by the bonus), so the gates become checkpoints. In a race
+# (Tricky's modes 2 / 4) the code does something else (0x11f118) and the AIP's gates stay unmapped.
+TIME_GATE = 11
+GATE_SPAN = 500.0           # cm: gates of parallel race lines whose distances left lie this close are one gate
 RESET_EFFECT = 13           # the SSF effect record type every reset object carries (TRICKY.md 9.3, 10.3)
 SOLID_MARGIN = 100.0        # cm added to a solid reset object's half extents: contact, not inside
 THIN = 150.0                # cm: the least half extent of a trigger (a 40 x 40 m plane is crossed within a tick)
@@ -99,10 +108,11 @@ def _events(evs, table, src, dropped):
     return out
 
 
-def build(up, a, s, pinst, names, starts, unsupported, prov):
+def build(up, a, s, pinst, names, starts, unsupported, prov, member="AIP"):
     """The race chunk for world @p up: from the decoded AIP @p a (aip.decode), SSF @p s, PBD instances @p pinst.
     Sets each start's ai_path / track_path (lanes: group A's start list; the track path whose start is nearest).
-    Appends the unmapped event codes to @p unsupported; @p prov gets the provenance ids of the paths and volumes."""
+    Appends the unmapped event codes to @p unsupported; @p prov gets the provenance ids of the paths and volumes.
+    @p member: the path file's kind in the ids ("AIP", or "SOP" for Showoff's: round T5F)."""
     dropped = Counter()
     ai = []
     for k, p in enumerate(a["paths"]):
@@ -112,7 +122,7 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
                    "events": _events([(e[0], e[1], _bits(e[2]), _bits(e[3])) for e in p["events"]], MAP_AI, "ai",
                                      dropped),
                    "reset": reset, "weight": weight})
-        prov.setdefault("race_ai_paths", []).append({"id": "tricky:%s.AIP:path:%d" % (up, k)})
+        prov.setdefault("race_ai_paths", []).append({"id": "tricky:%s.%s:path:%d" % (up, member, k)})
     track = []
     for k, p in enumerate(decode_lines(a["group_b"])):
         if [c for c, _ in p["extras"]] != [P.X_TRACK_BASE] or len(p["extras"][0][1]) != 4:
@@ -120,9 +130,9 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
         track.append({"start": ["%08x" % x for x in p["start"]], "nodes": [["%08x" % x for x in n] for n in p["nodes"]],
                       "events": _events(p["events"], MAP_TRACK, "track", dropped),
                       "distance_left": "%08x" % struct.unpack("<I", p["extras"][0][1])[0]})
-        prov.setdefault("race_track_paths", []).append({"id": "tricky:%s.AIP:line:%d" % (up, k)})
+        prov.setdefault("race_track_paths", []).append({"id": "tricky:%s.%s:line:%d" % (up, member, k)})
     for (where, code), n in sorted(dropped.items()):
-        unsupported.append({"source": "tricky:%s.AIP:%s-event:%d" % (up, where, code),
+        unsupported.append({"source": "tricky:%s.%s:%s-event:%d" % (up, member, where, code),
                             "what": "%d %s path event(s) of Tricky code %d: no SSX 3 mapping (TRICKY.md 10.2)" % (
                                 n, "AI" if where == "ai" else "race-line", code)})
     lane_paths = a["starts"]
@@ -148,6 +158,40 @@ def build(up, a, s, pinst, names, starts, unsupported, prov):
         prov.get("race_reset_volumes", [])
     volumes = [volumes[k] for k in keep]
     return {"ai_paths": ai, "track_paths": track, "checkpoints": [], "reset_volumes": volumes, "rules": {"laps": 1}}
+
+
+def time_gates(lines):
+    """Showoff's time gates (TIME_GATE) on race lines @p lines (decode_lines) as SSX 3's checkpoints, in the game's
+    order (the distance left falling): ([{distance_left (hex f32), time_bonus (s)}], [the gates whose lines' bonuses
+    differ: (distance left, the bonuses)]). A gate is an event at a distance left of its line's base minus its
+    position; the gates of parallel lines within GATE_SPAN are one checkpoint, at their greatest distance left (the
+    first of them a rider reaches), with the largest bonus: SSX 3's checkpoints are per distance, not per line
+    (Megaplex: 150 s on line 0, 120 s on lines 2 and 4, alternative routes from the tube's top)."""
+    gates = []
+    for k, p in enumerate(lines):
+        base = _line_left(p)
+        for code, arg, x, _ in p["events"]:
+            if code == TIME_GATE and arg > 0:
+                gates.append((base - struct.unpack("<f", struct.pack("<I", x))[0], arg, k))
+    gates.sort(key=lambda g: -g[0])
+    groups = []
+    for g in gates:
+        if groups and groups[-1][-1][0] - g[0] <= GATE_SPAN:
+            groups[-1].append(g)
+        else:
+            groups.append([g])
+    out, mixed = [], []
+    for grp in groups:
+        top = max(g[0] for g in grp)
+        out.append({"distance_left": "%08x" % _bits(top), "time_bonus": max(g[1] for g in grp)})
+        if len(set(g[1] for g in grp)) > 1:
+            mixed.append((top, sorted(set(g[1] for g in grp), reverse=True)))
+    return out, mixed
+
+
+def _line_left(p):
+    """A race line's distance left at its start (its extra 0: cTrackPath's base distance), cm."""
+    return struct.unpack("<f", p["extras"][0][1])[0]
 
 
 def _verts(p):

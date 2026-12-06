@@ -35,6 +35,19 @@ EVIDENCE = ("SLUS_203.26: 0x257dc0 fills a 13 x 148-byte world table; 0x17e5f0 c
             "on leaving (TRICKY.md 15)")
 
 
+# Round T5F (notes/tracks/FREESTYLE.md 1): Showoff's clock. The world-name table's word +12 is each course's Showoff
+# time in 1/100 s (Garibaldi 12,000, Alaska 13,500, Untracked and the tutorial 0, the others 9,000). The race manager's
+# set-up (0x113740, vtable 0x364808) stores table[course] +12 / 100 as its clock (+20, seconds) in game modes 3 / 5 and
+# 0 otherwise; its update (0x113820) takes 1/60 s off it each frame in modes 3 / 5 and at 0 runs the finish (0x11da40)
+# for every rider; a race-line event of code 12 (the file's 11) adds its argument in seconds (0x11a348 -> 0x11e6f8).
+CLOCK = 12                  # a name-table entry's Showoff time, 1/100 s
+CLOCK_SITES = {"setup": "elf:0x113784", "update": "elf:0x1138b0", "gate": "elf:0x11e6f8"}
+CLOCK_EVIDENCE = ("SLUS_203.26: 0x113784 stores the world-name table's +12 (0x332f28 + 28 x course) / 100 as the race "
+                  "manager's clock (+20, s) in game modes 3 / 5 (Showoff); 0x1138b0 counts it down by 1/60 a frame and "
+                  "at 0 runs the finish (0x11da40) for every rider; race-line code 12 (the file's 11) adds its "
+                  "argument (0x11e6f8)")
+
+
 class WorldConfError(ValueError):
     pass
 
@@ -173,4 +186,22 @@ def read(disc):
         if not all(0 <= c <= 255 for c in rgb):
             raise WorldConfError("%s: world %s's clear colour %r is out of range" % (ELF_PATH, code, rgb))
         out[code] = tuple(rgb)
+    return out, digest
+
+
+def showoff_clocks(disc):
+    """-> ({world code: Showoff's clock in 1/100 s, 0 for none}, the executable's sha256) from the disc's SLUS_203.26
+    (WorldConfError when it is not the known revision): the world-name table's word +12 (CLOCK_EVIDENCE)."""
+    data = disc.read(ELF_PATH)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != ELF_SHA256:
+        raise WorldConfError("%s: sha256 %s is an unsupported revision" % (ELF_PATH, digest))
+    elf = Elf(data)
+    out = {}
+    for k in range(RECORDS):
+        code = elf.cstr(elf.word(NAMES + k * NAME_STRIDE + NAME_CODE))
+        cs = elf.word(NAMES + k * NAME_STRIDE + CLOCK)
+        if cs > 60000:
+            raise WorldConfError("%s: world %s's Showoff clock %d (1/100 s) is out of range" % (ELF_PATH, code, cs))
+        out[code] = cs
     return out, digest

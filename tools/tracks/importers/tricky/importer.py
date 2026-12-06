@@ -38,7 +38,7 @@ import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 14           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 15           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -52,6 +52,8 @@ IMPORTER_VERSION = 14           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # patch flag bit 31 as the patch's modes (Showoff only), rails in those boxes too
                                 # 14: hit effects (IR 1.9, R2B): MeshAnim, Counter, slot 4 as the expire script,
                                 # hit-only meshes and drawn boxes, the shatter twins hidden, Cracked for pc/tracks
+                                # 15: Showoff (IR 1.10, T5F): the .sop's paths, lanes and time gates (checkpoints)
+                                # and the clock as race_freestyle; the gems' pickups (behaviour `pickup`)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -284,6 +286,8 @@ def build(world):
     data = world.member(".pbd")
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))
     out.race = race.build(up, a, sd, pinst, names, out.starts, unsupported, out.provenance)
+    # Showoff's race chunk (IR 1.10; round T5F, FREESTYLE.md): Tricky loads <world>.sop in place of the AIP in Showoff
+    out.race_freestyle = showoff_race(world, up, sd, pinst, names, unsupported, out.provenance)
     # the scripts chunk (IR 1.7; TRICKY.md 18): the slot effects as SSX 3 world scripts
     ir_of = {}
     for k, p in enumerate(out.provenance["instances"]):
@@ -308,6 +312,51 @@ def build(world):
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])
     out.manifest["event"]["modes"] = ["freeride"] + (["race"] if fin else []) + ["freestyle"]
     return out
+
+
+def showoff_race(world, up, sd, pinst, names, unsupported, prov):
+    """Showoff's race chunk (IR 1.10, race_freestyle.json; round T5F, notes/tracks/FREESTYLE.md 1): Tricky's world
+    loader reads <world>.sop in place of the AIP in game modes 3 / 5 (0x25F0B4, RECON_MODES.md 2), so the freestyle
+    world takes its AI paths, race lines and six lanes (`starts`: the IR starts' form, hex floats, with their paths).
+    Its time gates become checkpoints (race.time_gates), the clock is the executable's (`rules.time_limit`, 1/100 s, 0
+    none: worldconf.showoff_clocks) and a lap marker on its lines is `rules.lap_marker` (its distance left, as the lap
+    gate's `marker_left`). Provenance under freestyle_*; the .sop's unmapped event codes join @p unsupported."""
+    so = aip.decode(world.member(".sop"))
+    lanes = aip.lanes(so)
+    if len(lanes) != 6:
+        raise ImportError_("tricky:%s.SOP: %d start lanes, expected 6" % (up, len(lanes)))
+    starts = [{"kind": "lane", "index": lane, "pos": list(pos), "dir": list(d)} for lane, _, pos, d in lanes]
+    sprov, extra = {}, []
+    r = race.build(up, so, sd, pinst, names, starts, extra, sprov, member="SOP")
+    lines = race.decode_lines(so["group_b"])
+    r["checkpoints"], mixed = race.time_gates(lines)
+    for left, bonus in mixed:
+        unsupported.append({"source": "tricky:%s.SOP:track-event:%d" % (up, race.TIME_GATE), "what": "the time gate "
+                            "at %.0f cm left gives %s s by line; the checkpoint gives %d s (one per distance)" % (
+                                left, " / ".join("%d" % x for x in bonus), bonus[0])})
+    hx = lambda v: ["%08x" % struct.unpack("<I", struct.pack("<f", x))[0] for x in v]
+    r["starts"] = [dict(st, pos=hx(st["pos"]), dir=hx(st["dir"])) for st in starts]
+    try:
+        clocks, _ = worldconf.showoff_clocks(world.disc)
+        r["rules"]["time_limit"] = clocks.get(world.info["code"], 0)
+    except (worldconf.WorldConfError, discmod.DiscError) as e:
+        r["rules"]["time_limit"] = 0
+        unsupported.append({"source": "tricky:%s" % worldconf.ELF_PATH, "what": "Showoff's clock: %s (none)" % e})
+    marks = [race._line_left(p) - struct.unpack("<f", struct.pack("<I", e[2]))[0] for p in lines
+             for e in p["events"] if e[0] == behaviours.LAP_CODE]
+    if marks:
+        r["rules"]["lap_marker"] = "%08x" % struct.unpack("<I", struct.pack("<f", min(marks)))[0]
+    mapped = {"tricky:%s.SOP:track-event:%d" % (up, race.TIME_GATE)}     # the checkpoints
+    if marks:
+        mapped.add("tricky:%s.SOP:track-event:%d" % (up, behaviours.LAP_CODE))
+    unsupported.extend([u for u in extra if u not in unsupported and u["source"] not in mapped])
+    for k, v in sprov.items():
+        prov["freestyle_" + k] = v
+    prov["freestyle_starts"] = [{"id": "tricky:%s.SOP:path:%d:start" % (up, path), "src": {"id": path}}
+                                for _, path, _, _ in lanes]
+    prov["freestyle_clock"] = [{"id": "tricky:%s:%s" % (SERIAL, worldconf.CLOCK_SITES["setup"]),
+                                "src": {"world": world.info["code"], "evidence": worldconf.CLOCK_EVIDENCE}}]
+    return r
 
 
 def _map_names(world, section):

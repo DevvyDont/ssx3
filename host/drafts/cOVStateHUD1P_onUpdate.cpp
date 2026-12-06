@@ -173,6 +173,7 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
     mode = g[0x48];
     PC_HOOK(freeride_hud, &hudEvent, &mode); // PC: a standalone free ride's HUD (pc/tracks/freeride.cpp)
     self->flags = D_00478078[hudEvent] | (self->flags & 0x70000);
+    PC_HOOK(freestyle_hud, &self->flags); // PC: a solo Freestyle has no standings panel (pc/tracks/freestyle.cpp)
     info = SSXApp->GameModeMan;
     if (info->iHeatNum == 2) {
         hasTargets = inRange_A930(mode, 1, 3);

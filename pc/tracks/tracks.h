@@ -137,6 +137,14 @@ int PcFreeRideFinish(int rider, unsigned int* score);
  */
 void PcFreeRideTick(struct cGame* game);
 
+/* Freestyle (Tricky's Showoff) as a standalone single event (round T5F; pc/tracks/freestyle.cpp, FREESTYLE.md). */
+/** 1 while the race is a standalone Freestyle: kGAMEMODE_SLOPESTYLE off the career's path, from a Track Packs pick. */
+int PcFreestyleStandalone(void);
+/** Showoff's clock of the picked world (its behaviour member, version 6): 1/100 s; 0 none (pc/tracks/race.cpp). */
+int PcTracksShowoffClock(void);
+/** Each AI tick (hook tick_input): the log only, a standalone Freestyle's time limit changes (its checkpoints). */
+void PcFreestyleTick(struct cGame* game);
+
 #ifdef __cplusplus
 }
 #endif

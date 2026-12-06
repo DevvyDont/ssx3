@@ -696,9 +696,9 @@ extern "C" void PcHook_track_packs_back(struct cUIState* state, void** next)
 
 /**
  * Hook track_packs_return (cRealFE::loadStartState, the title's case: the front end after a game module): after a
- * Track Packs free ride has ended (Quit from its results or pause menu), the browser opens on that track's modes, Free
- * Ride focused, in place of the title, so the next run is a Cross away; back leads on as from the browser (step 1, then
- * Select Peak). A race from Track Packs leaves to the title as retail's single events do.
+ * Track Packs free ride or Freestyle (round T5F) has ended (Quit from its results or pause menu), the browser opens on
+ * that track's modes, that mode focused, in place of the title, so the next run is a Cross away; back leads on as from
+ * the browser (step 1, then Select Peak). A race from Track Packs leaves to the title as retail's single events do.
  * @param ui  the front end's UI engine
  * @return 1 when the browser was pushed (the title is not), else 0
  */
@@ -706,7 +706,7 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
 {
     int mode = -1;
     const PcPackTrack* t = PcPacksEnded(&mode);
-    if (!t || mode != kPcModeFreeRide || !ui)
+    if (!t || (mode != kPcModeFreeRide && mode != kPcModeFreestyle) || !ui)
         return 0;
     int index = -1;
     for (int i = 0; i < PcPacksCount(t->pack); i++)
@@ -715,6 +715,7 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
     if (index < 0)
         return 0;
     ui->mStateStack.push(PcNewTrackPacks(ui, t->pack, index, mode));
-    HostLog("pc", "track packs: back to \"%s\"'s modes after its free ride", t->title);
+    HostLog("pc", "track packs: back to \"%s\"'s modes after its %s", t->title,
+            mode == kPcModeFreestyle ? "Freestyle" : "free ride");
     return 1;
 }

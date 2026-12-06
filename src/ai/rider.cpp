@@ -6235,6 +6235,7 @@ bool cRider::updateFinishTest()
                 int secs = fptoui((float)gameModeMan->uiTimeLimit * 0.01666666753590107f);
                 if (secs * 60 < eventTicks) {
                     mDidNotFinish = 1;
+                    PC_HOOK(freestyle_timeout, this); // PC: Tricky's clock ends the run as a finish (pc/tracks)
                     doFinishEvent();
                     cSSXAudio_SpeakArcadeResult(cAudioInterface_bxAudio(), this, 2);
                     goto end;

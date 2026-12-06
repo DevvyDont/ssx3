@@ -10,6 +10,7 @@ the errors (exit 1), then the summary lines (`reset` patches, the `unsupported` 
 Custom tracks get the same checks.
 """
 import argparse
+import copy
 import math
 import re
 import sys
@@ -283,6 +284,36 @@ def check_race(ir, errs, info):
                              len(r["reset_volumes"])))
 
 
+def _on_lane0(st, lanes):
+    """IR start @p st (not a lane) with its paths on @p lanes' first (a freestyle world's paths are the SOP's)."""
+    keys = [k for k in ("ai_path", "track_path") if k in st and lanes and k in lanes[0]]
+    return dict(st, **{k: lanes[0][k] for k in keys})
+
+
+def check_race_freestyle(ir, errs, info):
+    """IR 1.10's Showoff race chunk (IR.md 21): race.json's checks (check_race) on its paths with its own six lanes
+    (`starts`), a clock (`rules.time_limit`, 1/100 s, >= 0) and a lap marker."""
+    rf = ir.race_freestyle
+    if rf is None:
+        return
+    starts, rules = rf.get("starts"), rf.get("rules", {})
+    if not isinstance(starts, list) or any(not isinstance(st, dict) or _hexes(st.get("pos"), 3) is None or
+                                           _hexes(st.get("dir"), 3) is None for st in starts):
+        errs.append("race_freestyle.json: starts (the IR starts' form, hex floats)")
+        return
+    if not isinstance(rules.get("time_limit"), int) or rules["time_limit"] < 0:
+        errs.append("race_freestyle.json: rules.time_limit (1/100 s, an int >= 0)")
+    if "lap_marker" in rules and _hexes([rules["lap_marker"]], 1) is None:
+        errs.append("race_freestyle.json: rules.lap_marker")
+    v = copy.copy(ir)
+    v.race = {k: val for k, val in rf.items() if k != "starts"}
+    v.starts = [_on_lane0(st, starts) for st in ir.starts if st["kind"] != "lane"] + starts
+    sub, sinfo = [], []
+    check_race(v, sub, sinfo)
+    errs.extend("race_freestyle: " + e.replace("race.json", "race_freestyle.json") for e in sub)
+    info.extend("freestyle " + i for i in sinfo)
+
+
 def _src(ir, kind, n):
     lst = ir.provenance.get(kind, [])
     return lst[n]["id"] if n < len(lst) and isinstance(lst[n], dict) else "?"
@@ -486,6 +517,15 @@ def check_behaviours(ir, errs, info):
                             "source" % e)
             elif ir.instances[i][19] < 0 or ir.collision["records"][ir.instances[i][19]].get("hits") != "behaviour":
                 errs.append("%s: its instance needs a mesh record with hits 'behaviour' (IR 1.9)" % e)
+        elif kind == "pickup":
+            val = _hexes([v.get("value")], 1)
+            axes = v.get("axes")
+            if val is None or not val[0] > 0 or not isinstance(v.get("dead"), bool) or \
+                    _hexes(v.get("centre"), 3) is None or not isinstance(axes, list) or len(axes) != 3 or \
+                    any(_hexes(a, 3) is None for a in axes) or v.get("instance") not in ids or \
+                    not isinstance(v.get("source"), str):
+                errs.append("%s: value > 0, dead, centre, axes (3 x 3), an instance that resolves, source (IR 1.10)"
+                            % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
@@ -564,6 +604,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_provenance(ir, errs)
     validate_obj.check_objects(ir, errs, info)
     check_race(ir, errs, info)
+    check_race_freestyle(ir, errs, info)
     check_behaviours(ir, errs, info)
     check_scripts(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None

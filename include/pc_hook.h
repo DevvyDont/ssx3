@@ -248,6 +248,20 @@ struct tIntersectInfo;
 PC_HOOK_DECL(track_object_hits, (struct cRider* rider, struct tIntersectInfo* hits, int n));
 PC_HOOK_DECL(track_rider_touchdown, (struct cRider* rider, struct tIntersectInfo* hit));
 PC_HOOK_DECL(track_rider_collide, (struct cRider* rider));
+/* Round T5F: Freestyle (Tricky's Showoff) as a standalone single event (Track Packs; pc/tracks/freestyle.cpp).
+ * freestyle_rules (cGMBigAirHandler::init, at its end): the event is solo (no computer, no simulated score) and its
+ * time limit Showoff's clock of the track. freestyle_timeout (cRider::updateFinishTest, the time limit just passed
+ * and the rider marked did-not-finish, before its finish event): Tricky's clock ends the run as a finish, its points
+ * kept. */
+PC_HOOK_DECL(freestyle_rules, (struct cGameModeMan* gm));
+PC_HOOK_DECL(freestyle_timeout, (struct cRider* rider));
+/* freestyle_hud (cOVStateHUD1P::onUpdate, its flags just taken from the event's row): no standings panel (0x10) for
+ * one rider. cOVState_FINAL_STANDINGS::onGainTransition: freestyle_results (the rider rows' count just chosen) lists
+ * the rider alone; freestyle_results_medal (the medals and the help text just set): no medal, no medal text
+ * (FREESTYLE.md 3: the user's decision). */
+PC_HOOK_DECL(freestyle_hud, (int* flags));
+PC_HOOK_DECL(freestyle_results, (int* count));
+PC_HOOK_DECL(freestyle_results_medal, (struct cUIState* state));
 
 #else /* the PS2 build */
 

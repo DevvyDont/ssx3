@@ -18,6 +18,11 @@ and is described (not transcribed) in TRICKY.md 13.
 - lap_gate: a race line holding Tricky's lap code 12 (Megaplex): the finish line counts on the 4th pass only (the
   game's own counter for that course: the start section and three laps). `marker_left`: the lap marker's distance
   left on its line (cm; Megaplex 3,612, 36 m before the finish), where the counter drops and the lap texts show.
+- pickup (round T5F; notes/tracks/FREESTYLE.md 2): an object whose hit effect holds record 14, Tricky's trick-multiplier
+  gem (0x11e660): `value` the multiplier (2, 3 or 5), `dead` when the chain then makes it dead (a State node of
+  argument 2: hidden, no collision; the gems' chains: the pickup, two particle records, State 2), the box its hit
+  is tested in (FORCE_MARGIN added). In Showoff a rider in the air or on a rail (Tricky's states 1 / 3) raises the
+  current trick's multiplier to the value (0x155cd0: SSX 3's cRider::flagEventTrickMultiplier does the same).
 """
 
 import math
@@ -30,6 +35,8 @@ FORCE_NODES = {7: "Boost", 15: "LapBoost", 18: "ZBoost", 24: "TubeEndBoost"}
 ANIM_OBJECT = 256           # the node an object's animation starts with (TRICKY.md 13.3)
 LAP_CODE = 12               # the race-line event code of the lap marker (TRICKY.md 10.2, 13.4)
 LAP_PASSES = 4              # the game's counter for a course with the lap marker: the start section + 3 laps
+PICKUP_RECORD = 14          # an effect record: a pickup, f32 +8 its multiplier (0x11e660; TRICKY.md 18.1)
+STATE_NODE, STATE_DEAD = 5, 2   # a State node (+12 its argument): 2 makes the object dead (scripts.STATE_DEAD)
 HIT_SLOT = 1                # a slot set's entry for a rider's hit
 FORCE_MARGIN = 150.0        # cm added to a force box: Tricky tests the rider's sphere, the port the rider's position
 THIN = 150.0                # cm: the least half extent of a trigger (as race.THIN)
@@ -84,6 +91,18 @@ def _nodes(s, e):
         if struct.unpack_from("<i", r)[0] == 0 and len(r) >= 12:
             out.append((struct.unpack_from("<i", r, 8)[0], r))
     return out
+
+
+def _pickup(s, e):
+    """Effect @p e's pickup: (its multiplier, whether a State node then makes the object dead), or None."""
+    recs = s["effects"][e]
+    vals = [struct.unpack_from("<f", r, 8)[0] for r in recs
+            if struct.unpack_from("<i", r)[0] == PICKUP_RECORD and len(r) >= 12]
+    if not vals:
+        return None
+    dead = any(k == STATE_NODE and len(r) >= 16 and struct.unpack_from("<i", r, 12)[0] == STATE_DEAD
+               for k, r in _nodes(s, e))
+    return vals[0], dead
 
 
 def _unit(v):
@@ -145,9 +164,18 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
             continue                # no collision or no hit report: its hit effect never runs
         sid = "tricky:%s.PBD:instance:%d" % (up, n)
         for e in _hit_effects(s, rec):
+            pick = _pickup(s, e)
+            if pick is not None and n not in scripted:
+                centre, axes = _box(s, rec, ins, models, FORCE_MARGIN, 0.0)
+                out.append({"kind": "pickup", "value": _hex(pick[0]), "dead": pick[1], "centre": centre,
+                            "axes": axes, "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid})
+                prov.setdefault("behaviours", []).append({"id": sid, "src": {
+                    "name": names.get(n, ""), "node": "pickup", "effect": e}})
             for kind, r in _nodes(s, e):
                 if n in scripted and kind not in FORCE_NODES:
                     continue
+                if pick is not None and kind == STATE_NODE and pick[1]:
+                    continue            # the pickup's own end (`dead`)
                 if kind in FORCE_NODES:
                     d, target, rate, flat, zt, snap = _force(kind, r)
                     d = _unit(d)

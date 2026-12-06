@@ -8561,6 +8561,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
         } else if (players == 2) {
             count = 2;
         }
+        PC_HOOK(freestyle_results, &count); // PC: a solo Freestyle lists its rider alone (pc/tracks/freestyle.cpp)
         int pl0 = cBENewPlayerInterface_getHumanRider(player, 0);
         int pl1;
         int done = 0;
@@ -8721,6 +8722,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                 }
             }
         }
+        PC_HOOK(freestyle_results_medal, this); // PC: a solo Freestyle has no medal (pc/tracks/freestyle.cpp)
         int netIds[1] = { 8 };
         for (int i = 0; i < 5; i++) {
             sprintf(text, str_overlayOptpct_d, i);

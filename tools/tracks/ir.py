@@ -33,6 +33,8 @@ SCHEMA_17 = "1.7.0"         # written when the scripts chunk, a hidden instance,
 SCHEMA_18 = "1.8.0"         # written when a patch has `modes` (IR.md 19); before 1.8 the word is 0 (= every mode)
 SCHEMA_19 = "1.9.0"         # written when a mesh record has `hits`, a hidden instance has no trigger record, a binding
                             # has an `expire` script or a behaviour is `cracked` (IR.md 20)
+SCHEMA_110 = "1.10.0"        # written when race_freestyle.json (Showoff's paths and clock) or a pickup behaviour is
+                            # present (IR.md 21, round T5F)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -111,6 +113,8 @@ CHUNKS = {
     # schema 1.2
     "race.json": ("race", "sim"),
     "native/race.json": ("native_race", "sim"),
+    # schema 1.10
+    "race_freestyle.json": ("race_freestyle", "sim"),
     # schema 1.3
     "behaviours.json": ("behaviours", "sim"),
     # schema 1.7
@@ -233,6 +237,8 @@ class IR:
         self.cfaces = []            # CFACE tuples
         self.rails = []             # rails.json's list
         self.race = None            # schema 1.2 (IR.md 12): race.json's object, or None (no race data)
+        self.race_freestyle = None  # schema 1.10 (IR.md 21): the freestyle world's race chunk (race.json's form plus
+                                    # its lane `starts`), or None (the freestyle world takes race.json)
         self.behaviours = None      # schema 1.3 (IR.md 13): behaviours.json's object, or None (no behaviours)
         self.scripts = None         # schema 1.7 (IR.md 18): scripts.json's object, or None (no world scripts)
 
@@ -295,6 +301,8 @@ def encode_files(ir):
         files["race.json"] = canonical_json(ir.race)
     if "race" in nat:
         files["native/race.json"] = canonical_json(nat["race"])
+    if ir.race_freestyle is not None:
+        files["race_freestyle.json"] = canonical_json(ir.race_freestyle)
     if ir.behaviours is not None:
         files["behaviours.json"] = canonical_json(ir.behaviours)
     if ir.scripts is not None:
@@ -337,6 +345,12 @@ def _has_19(ir):
         any(t[21] & IF_HIDDEN and (t[19] < 0 or not recs[t[19]].get("trigger")) for t in ir.instances)
 
 
+def _has_110(ir):
+    """Whether the IR uses schema 1.10 (IR.md 21): Showoff's race chunk or a pickup behaviour."""
+    return ir.race_freestyle is not None or \
+        any(b.get("kind") == "pickup" for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def patch_modes(p):
     """A patch's event modes (IR.md 19): its `modes`, or every mode for 0 (an IR before 1.8)."""
     return p[65] or MODES_ALL
@@ -347,8 +361,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else SCHEMA_17 if _has_17(ir) else \
-        SCHEMA_16 if _has_16(ir) else \
+    m["schema"] = SCHEMA_110 if _has_110(ir) else SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else \
+        SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
         SCHEMA_15 if "clear_colour" in (ir.sky or {}) else SCHEMA_14 if "rider_rules" in m else \
         SCHEMA_13 if "behaviours.json" in files else \
         SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
@@ -442,6 +456,8 @@ def read(d, check_canonical=False):
         ir.cfaces = _records(listed["cfaces.bin"], "cfaces", CFACE)
     if "race.json" in listed:
         ir.race = _load_json(listed["race.json"], "race.json")
+    if "race_freestyle.json" in listed:
+        ir.race_freestyle = _load_json(listed["race_freestyle.json"], "race_freestyle.json")
     if "native/race.json" in listed:
         ir.native["race"] = _load_json(listed["native/race.json"], "native/race.json")
     if "behaviours.json" in listed:

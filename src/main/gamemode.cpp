@@ -907,6 +907,7 @@ void cGMBigAirHandler::init()
         cGameModeHandler_pManager->sortScores(cGameModeHandler_pManager->iNumberAI + 1);
         break;
     }
+    PC_HOOK(freestyle_rules, cGameModeHandler_pManager); // PC: solo Freestyle, its clock (pc/tracks/freestyle.cpp)
 }
 #endif
 

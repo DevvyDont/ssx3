@@ -55,7 +55,7 @@ const struct {
     int ported;                 // 1: the port runs this kind of event on an imported track (T0.md, T5)
 } kModes[kPcModeCount] = {
     {"race", 'R', kGAMEMODE_RACE, kGAMEEVENT_RACE, "Race", 1},
-    {"freestyle", 'S', kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE, "Freestyle", 0},
+    {"freestyle", 'S', kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE, "Freestyle", 1},
     {"bigair", 'S', kGAMEMODE_BIGAIR, kGAMEEVENT_BIGAIR, "Big Air", 0},
     {"rival", 'R', kGAMEMODE_RACE, kGAMEEVENT_RIVALTIME, "kT_TITLERivalChallenge", 0},
     {"freeride", 'F', kGAMEMODE_FREERIDE, kGAMEEVENT_FREERIDE, "Free Ride", 1},
