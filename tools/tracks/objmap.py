@@ -715,6 +715,11 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False, bones=1, un
         for p, n in zip(rec["parts"], per or [1] * len(rec["parts"])):
             word = (1 if p["wall"] else 0) | rep | (p["surface"] & 0xFFFF) << 16
             surfs += [[hw(p["bounce"]), hw(p["grip"]), word]] * n
+        if rec["method"] == "box" and len(surfs) == 1:
+            # compiler 39: a box's hit takes the surface of its model node's index (intersect_instanceIntersect, as
+            # the trigger's above), so each node gets the one surface: Snowdream's balloons (2 nodes, the mesh in
+            # node 1) read past it and never reported their hits (TRICKY.md 39)
+            surfs *= max(1, bones)
     init = INIT_DEFAULT[rec["method"]] & ~(INIT_DRAWN if undrawn else 0) | (INIT_DRAWN if drawn else 0)
     return {"method": meth, "init": nat.get("init", init),
             "script": nat.get("script", NONE) if script_ok else NONE,

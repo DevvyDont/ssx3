@@ -18,6 +18,8 @@ functions (tools/tracks/wscript.py CFUNCS), so the compiled world plays them wit
   - a signal (3) -> Signal to the current node: TexFlip 1 / 2 / 3 -> 300 / 301 / 302, AnimObject 1 / 4 -> 100 / 101,
     AnimDelta 2 -> 140;
   - a wait (4) adds to t; an apply (7) runs another effect on another object at t; a hide (25) -> HideInstance;
+  - an event (21) runs the SSF event's records from t on (its applies and waits; TRICKY.md 39: the shortcut gates'
+    BreakLogo, Pipedream's BreakWall_), with its own clock: the chain goes on at once;
   - a sound (8) -> PlayAudio: the course bank's patch (sounds.py), plus the frames it waits (t x 60) << 8, which the
     host plays that much later (pc/tracks/sounds.cpp: SSX 3's scripts have no wait); an emitter (2, particles.py) ->
     PlayAudio with SoundId particles.MARK | its fire (the emitter and the time t: pc/tracks/particles.cpp); a
@@ -37,7 +39,7 @@ SLOT_START, SLOT_HIT, SLOT_OUTPUT = 0, 1, 4
 N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 2, 5, 6, 10, 11, 14, 20
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 SCREEN_NODES = {13: "Flag", 23: "Movie"}     # carried by the screens chunk (IR 1.19, round R2H)
-R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_HIDE = 0, 2, 3, 4, 7, 8, 25
+R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_EVENT, R_HIDE = 0, 2, 3, 4, 7, 8, 21, 25
 DROPPED = {R_PARTICLE: "spline path"}     # record 2 of kind 1 (particles.SPLINE_PATH); emitters are fires
 SOUND_DELAY_SHIFT = 8                   # PlayAudio SoundId: the patch | the delay in 60 Hz frames << 8 (COMPILER.md 19)
 ANIM_FUNC = {N_ANIM: "MakeAnimObject", N_DELTA: "MakeAnimDelta", N_COMBO: "MakeAnimCombo"}
@@ -268,6 +270,9 @@ def translate(s, e, owner, models=None, start_node=None):
                     run(te, tgt, t, depth + 1)
             elif typ == R_HIDE and len(r) >= 12:
                 later(t, "HideInstance", {"InstId": ref(_i(r, 8) if _i(r, 8) >= 0 else obj)})
+            elif typ == R_EVENT and len(r) >= 12:
+                if _i(r, 8) >= 0:       # 0x13c448 skips a negative index
+                    event(_i(r, 8), obj, t, depth + 1)
             elif typ == R_SOUND and len(r) >= 12:
                 sid = _i(r, 8)
                 if not 0 <= sid < 1 << SOUND_DELAY_SHIFT:
@@ -283,6 +288,30 @@ def translate(s, e, owner, models=None, start_node=None):
                 ch.fail.append("record %d" % typ)
         ch.calls.extend(tail)
         return t
+
+    def event(k, obj, t, depth):
+        """Record 21 (the effect dispatcher 0x13bfe0, case 0x13c448): a new script node (240 bytes, 0x13bc78, mode 3)
+        on the same object and contact runs event @p k's records (0x260e68: the SSF's event table, 24-byte entries)
+        from now, beside the chain that made it: its waits do not hold the caller's later records."""
+        if not k < len(s["event_records"]) or depth > 8 or ("event", k, obj) in seen:
+            ch.fail.append("event %d: out of range or recursive" % k)
+            return
+        seen.add(("event", k, obj))
+        for r in s["event_records"][k]:
+            typ = _i(r, 0)
+            if typ == R_APPLY and len(r) >= 16:
+                tgt, te = _i(r, 8), _i(r, 12)
+                if not 0 <= tgt < len(s["instances"]):
+                    ch.fail.append("apply to instance %d" % tgt)
+                else:
+                    run(te, tgt, t, depth + 1)
+            elif typ == R_WAIT and len(r) >= 12:
+                t += _f(r, 8)
+            elif typ == R_EVENT and len(r) >= 12:
+                if _i(r, 8) >= 0:
+                    event(_i(r, 8), obj, t, depth + 1)
+            else:
+                ch.fail.append("record %d in event %s" % (typ, s["events"][k][2]))
 
     run(e, owner, 0.0, 0)
     if ch.later and not ch.fail:
@@ -412,19 +441,26 @@ def triggers(s):
 
 
 def reporters(s):
-    """The solid Tricky instances whose hits run their slot-1 chain (a record with the solid and hit bits, a mesh, box
-    or body, whose chain translates): Tricky's rider test reports the hit and stops the rider at once (TRICKY.md 37),
-    so their records keep their walls and surfaces and report hits too (IR 1.30 `report`). Without it SSX 3 never runs
-    their collide scripts (only a surface with flag 2 does, cRider::checkObjectCollisions)."""
+    """{Tricky instance: passes} of the solid instances whose hits run their slot-1 chain (a record with the solid and
+    hit bits, a mesh, box or body, whose chain translates): their records keep their walls and surfaces and report hits
+    too (IR 1.30 `report`). Without it SSX 3 never runs their collide scripts (only a surface with flag 2 does,
+    cRider::checkObjectCollisions). @c passes: the chain makes the instance dead or restoring at once (State 2 / 4 at
+    0 s on itself), whose node constructors clear its solid bit (flags &= ~0xf0: 0x13af38, 0x13aff8); Tricky's rider
+    test runs the hit chain first (0x125088 -> 0x13bd40) and stops the rider only if the object is still solid then
+    (object +232 & 0x80 -> 0x125a00), so such an object never stops a rider (TRICKY.md 39: the balloons)."""
     st = start_nodes(s)
-    out = set()
+    out = {}
     for n in range(len(s["instances"])):
         rec = s["records"][s["instances"][n]]
         if not rec[3] & ssf.FLAG_SOLID or rec[5] == ssf.METHOD_NONE or not hit_reporting(rec):
             continue
         e = slot_effect(s, n, SLOT_HIT)
-        if e >= 0 and s["effects"][e] and not delayed(s, translate(s, e, n, None, st.get), n).fail:
-            out.add(n)
+        if e < 0 or not s["effects"][e]:
+            continue
+        ch = delayed(s, translate(s, e, n, None, st.get), n)
+        if not ch.fail:
+            out[n] = any(f == "MakeDead" and a["InstId"] == n and a["Type"] in (STATE_DEAD[2], STATE_DEAD[4])
+                         for f, a in ch.calls)
     return out
 
 

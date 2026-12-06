@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 38   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 39   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -90,6 +90,8 @@ COMPILER_VERSION = 38   # bumped when the output for the same IR changes (2: T2'
                         # 38: a record's `report` adds surface flag 2 to its walls and ride surfaces (IR 1.30;
                         # T5F9, COMPILER.md 35); an expire script after a collide MakeDebounce on the hit carrier;
                         # a carrier's nodes at its drawn model's mesh nodes (Tricky's placement: T5F10, COMPILER.md 35)
+                        # 39: a box record's one surface on each model node (the balloons' hits: T5F11,
+                        # COMPILER.md 36)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks

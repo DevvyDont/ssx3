@@ -284,13 +284,15 @@ def _inv_cm(seg):
 SHOWOFF_RAIL = re.compile(r"^Spline_RailMetal_?ShowOff_\d+$")    # the name fallback for a rail's modes
 
 
-def build(world, out, tex_base, unsupported, names=None, spline_names=None, triggers=None, twins=(), reporters=()):
+def build(world, out, tex_base, unsupported, names=None, spline_names=None, triggers=None, twins=(), reporters=None):
     """The 1.1 chunks (IR.md 11) of @p world. @p triggers: {Tricky instance: kind} of the hit-only instances kept with
     a record that takes hits (scripts.triggers): "box" a trigger record (IR 1.7), "report" / "contact" a mesh record
     whose surfaces report hits to the collide script / to pc/tracks (IR 1.9: `hits` "script" / "behaviour"); an undrawn
     one is a hidden instance (IR 1.7's flag `hidden`). @p twins: undrawn instances kept hidden with their models (the
-    MeshAnim shatter twins, IR 1.9). @p reporters: the solid instances whose hits run their collide script
-    (scripts.reporters): their records keep walls and surfaces and also report hits (IR 1.30 `report`)."""
+    MeshAnim shatter twins, IR 1.9). @p reporters: {solid instance: passes} of those whose hits run their collide
+    script (scripts.reporters): their records keep walls and surfaces and also report hits (IR 1.30 `report`); a
+    record whose users all pass (their chains clear the solid bit at once) loses its walls (importer 39)."""
+    reporters = reporters or {}
     triggers = triggers or {}
     import ir as irmod
     code, up = world.info["code"], world.name
@@ -415,6 +417,10 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
         # Tricky's solid record with its hit bit (0x20) runs the object's slot-1 chain on a rider's hit as well as
         # stopping it (TRICKY.md 37): SSX 3's surface flag 2 beside the wall bit
         report = {"report": True} if any(n in reporters for n in users.get(k, [])) else {}
+        if users.get(k) and all(reporters.get(n) for n in users[k]):
+            # importer 39: every user's hit chain clears its solid bit at once (scripts.reporters), so Tricky never
+            # stops a rider on it (0x125088): the hit is reported (flag 2) with no wall (Snowdream's balloons)
+            part["wall"] = False
         if method == ssf.METHOD_MESH and flags & ssf.FLAG_SOLID:
             # a ridden piece needs a surface, or the engine's ground test (cOverlapList::terrainIntersect) skips it
             # and the rider falls through (Mesablanca's bridge, T6A). The record's surface word names one for its
