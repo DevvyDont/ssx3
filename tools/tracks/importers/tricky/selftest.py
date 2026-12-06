@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import aip  # noqa: E402
 import cofb  # noqa: E402
+import ltg  # noqa: E402
 import pbd  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
@@ -120,6 +121,27 @@ def t_aip():
           "aip: lanes in start-list order")
 
 
+def t_ltg():
+    def sub(models, lists):
+        full = dict({k: [] for k in ltg.KINDS}, **lists)
+        return {"box": [0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5], "models": models, "lists": full}
+    cell = {"box": [0.0, 0.0, -1.0, 2.0, 2.0, 1.0, 1.0, 1.0, 0.0],
+            "subs": [sub(1, {"patches": [0, 1], "models": [3, 7], "lights_crossing": [2]}), sub(0, {}),
+                     sub(2, {"models": [4, 3], "splines": [5]}), sub(0, {"models": [9], "particle_models": [0]})]}
+    g = {"header": {"box": [0.0, 0.0, -1.0, 4.0, 2.0, 1.0, 2.0, 1.0, 0.0], "cell_size": 2.0, "columns": 2,
+                    "rows": 1, "sub_size": 1.0, "sub_side": 2}, "cells": [None, cell]}
+    blob = ltg.encode(g)
+    check(ltg.decode(blob) == g and ltg.encode(ltg.decode(blob)) == blob, "ltg: encode / decode")
+    check(ltg.split(g) == ({3, 4}, {7, 9}), "ltg: the models parts and the gem tails")
+    bad = bytearray(blob)
+    bad[0] ^= 1
+    try:
+        ltg.decode(bytes(bad))
+        check(False, "ltg: a bad magic is an error")
+    except ltg.LtgError:
+        pass
+
+
 def t_surfaces():
     check(sorted(surfaces.TABLE) == list(range(20)), "surfaces: total over 0-19")
     check(surfaces.lookup(0, "x")[2] and surfaces.lookup(0, "x")[0] == surfaces.lookup(1, "x")[0],
@@ -133,7 +155,7 @@ def t_surfaces():
 
 
 def main():
-    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_surfaces, t_faces):
+    for t in (t_refpack, t_cofb, t_ssh, t_pbd, t_aip, t_ltg, t_surfaces, t_faces):
         t()
     print("selftest: %s" % ("%d failures" % len(FAILS) if FAILS else "ok"))
     return 1 if FAILS else 0

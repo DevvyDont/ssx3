@@ -12,6 +12,7 @@ import struct
 from collections import Counter
 
 import anim
+import ltg
 import mesh
 import pbd
 import ssf
@@ -428,8 +429,11 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
             records.append({"method": "box", "model": -1, "trigger": True,
                             "parts": [{"surface": -1, "bounce": _h(0.0), "grip": _h(0.0), "wall": False}]})
 
-    # instances
+    # instances: the SSF's mode events hide some per mode (section 9.4); the LTG's gem tail is Showoff only (TRICKY.md
+    # section 19: the instances no sub-cell lists in its models part, only after it)
     hidden = ssf.mode_hidden(s)
+    head, tail = ltg.split(ltg.decode(world.member(".ltg")))
+    showoff_only = tail - head
     inst_out, colors, skipped = [], bytearray(), Counter()
     n_inst = n_col = 0
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, h)
@@ -487,6 +491,8 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
         for mode, (hid, other) in hidden.items():
             if n in hid:
                 modes &= ~MODE_BITS[mode]
+        if n in showoff_only:
+            modes &= MODE_BITS["ShowoffMode"]
         inst_modes.append(modes)
         drawn = bool(rec[3] & ssf.FLAG_DRAWN)
         col = s["instances"][n]
@@ -518,8 +524,10 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
             n_col += nverts[model]
         inst_out.append((*mat, scale, model if drawn or trigger else -1, cidx, col, 0,
                          irmod.IF_HIDDEN if trigger else 0, modes, 0, 0))
-        prov["instances"].append({"id": sid, "src": {"record": col, "flags": rec[3], "next": ins["next"],
-                                                     "prev": ins["prev"]}})
+        src = {"record": col, "flags": rec[3], "next": ins["next"], "prev": ins["prev"]}
+        if n in showoff_only:
+            src["modes_from"] = "ltg"
+        prov["instances"].append({"id": sid, "src": src})
         n_inst += 1
     # the sky: one section-1 instance of the sky model, lit as Tricky lights it (TRICKY.md 15.2): its sky node
     # (0x1c79e8) builds a light matrix (0x1ce140) with no directional light and an ambient of 1.992 (x 128 = 254.976:
@@ -598,8 +606,8 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
                         "what": "%d lights: used through each instance's baked light matrices, not imported"
                                 % h["counts"]["lights"]})
     unsupported.append({"source": "tricky:%s.LTG" % up,
-                        "what": "the spatial grid with its mode lists: not read (the SSF's mode events give the "
-                                "modes)"})
+                        "what": "the spatial grid: read for its gem tails only (Showoff-only instances); its cells, "
+                                "lights and particle lists are not imported (SSX 3 builds its own)"})
 
     data = {"models": models_ir, "vertices": [(*p, *uv, *nm) for p, uv, nm in verts], "instances": inst_out,
             "colors": bytes(colors), "collision": {"models": cmodels, "records": records}, "cvertices": cverts,
@@ -608,7 +616,9 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
              "colors": len(colors) // 4, "cmodels": len(cmodels), "cvertices": n_cv, "cfaces": n_cf,
              "split_parts": split, "records": len(records), "octrees": len(s["bodies"]), "body_users": dict(kinds_body),
              "rails": len(rails), "null_inv": null_inv, "mode_rails": sum(1 for r in rails if r["modes"] != 7),
-             "name_mode_rails": name_modes, "materials": len(out.materials), "scaled": dict(scaled),
+             "name_mode_rails": name_modes, "showoff_only": len(showoff_only),
+             "showoff_only_gem_names": sum(1 for n in showoff_only if (names or {}).get(n, "").startswith("Gem_")),
+             "materials": len(out.materials), "scaled": dict(scaled),
              "kept_winding_faces": len(flipped), "ride_surfaces": dict(sorted(ride.items()))}
     return data, stats
 

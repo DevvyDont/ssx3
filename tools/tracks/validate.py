@@ -135,9 +135,18 @@ def eval4(c):
     return pts
 
 
+def _schema(ir):
+    """The manifest's schema as a tuple of ints ((1, 0) when it has none)."""
+    try:
+        return tuple(int(x) for x in str(getattr(ir, "manifest_raw", {}).get("schema", "1.0")).split("."))
+    except ValueError:
+        return (1, 0)
+
+
 def check_patches(ir, errs, info):
     lo, hi = [math.inf] * 3, [-math.inf] * 3
-    resets = 0
+    resets = masked = 0
+    v18 = _schema(ir) >= (1, 8)
     np_ = ir.native.get("patches")
     if np_ is not None and len(np_) != len(ir.patches):
         errs.append("native/patches.bin: %d records for %d patches" % (len(np_), len(ir.patches)))
@@ -169,13 +178,19 @@ def check_patches(ir, errs, info):
         if not 0 <= p[63] < len(I.SURFACES):
             errs.append("%s: surface %d not in the IR enum" % (e, p[63]))
         pf = p[64]
-        if pf & ~I.PATCH_FLAGS or p[65]:
+        if pf & ~I.PATCH_FLAGS:
             errs.append("%s: unknown flag bits 0x%X" % (e, pf & ~I.PATCH_FLAGS))
+        if p[65] > I.MODES_ALL or (p[65] == 0) == v18:      # schema 1.8 (IR.md 19): 1-7; before: 0, every mode
+            errs.append("%s: modes %d (1-7 from schema 1.8, 0 before it)" % (e, p[65]))
+        masked += I.patch_modes(p) != I.MODES_ALL
         if bool(pf & I.PF_COLLIDE) == bool(pf & I.PF_NO_COLLISION):
             errs.append("%s: exactly one of collide / no_collision" % e)
         resets += bool(pf & I.PF_RESET)
     if resets:
         info.append("reset on %d patches (m_sSurfaceFlags 0x02: contact resets the rider)" % resets)
+    if masked:
+        info.append("mode-masked patches: %d (a world leaves out those outside its modes: compile.py --modes)"
+                    % masked)
     return lo, hi
 
 

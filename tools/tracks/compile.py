@@ -21,10 +21,11 @@ Each section is one BSP node and one hull (its global page). RIDs are dense from
 cut into 0x8000-byte CBXS / CEND chunks of one literal-only RefPack stream each (repack.py's encoder). The same IR
 gives the same bytes on every machine: standard library, no clock, no host maths beyond + - * / sqrt.
 The world serves the event modes MODES (a comma list of freeride, race, freestyle; default the manifest's
-`event.modes`): an instance or a rail is left out unless its `modes` share a bit with them. SSX 3's own way to hide an
-object per event is a world script (HideInstanceFunc, include/object/hidenode.h), which a T2 world does not carry, so
-a track whose objects differ by mode compiles one world per mode under its own name (COMPILER.md 7.6: <ENGINE>_F
-free ride, <ENGINE>_R race, <ENGINE>_S freestyle, which pc/tracks/devtrack.cpp picks by the event's game mode).
+`event.modes`): an instance, a rail or a patch (IR 1.8) is left out unless its `modes` share a bit with them. SSX
+3's own way to hide an object per event is a world script (HideInstanceFunc, include/object/hidenode.h), which
+cannot hide a patch (notes/tracks/RECON_MODES.md 8), so a track whose objects differ by mode compiles one world
+per mode under its own name (COMPILER.md 7.6: <ENGINE>_F free ride, <ENGINE>_R race, <ENGINE>_S freestyle, which
+pc/tracks/devtrack.cpp picks by the event's game mode).
 The output is game data when the IR came from a disc: it goes to a gitignored folder or scratch, never into git.
 """
 import argparse
@@ -44,7 +45,7 @@ import sdb as S  # noqa: E402
 import shape  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 12   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 13   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -54,7 +55,8 @@ COMPILER_VERSION = 12   # bumped when the output for the same IR changes (2: T2'
                         # behaviour member's version 4 (mesh reset volumes, LapBoost / TubeEndBoost data, the lap
                         # marker), T5C; 11: a hint-free box record under a drawn instance is drawn (InitFlags
                         # 0x210000), R2A2A; 12: IR 1.7's world scripts in the type-16 file, hidden triggers, material
-                        # flip tables, animated instances carry their own collision, R2A2B)
+                        # flip tables, animated instances carry their own collision, R2A2B; 13: IR 1.8's patch
+                        # modes: a patch outside the world's modes is left out, the rest renumbered, R3)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -424,13 +426,20 @@ def plan(ir, course_name, sky_name, modes=None):
     for k, mi in enumerate(course_mats):
         course.append((T_MAT, k, encode_material(ir.materials[mi], nm[mi] if nm else None, img_id)))
     extra = PATCH_NO_VERTICAL_LOSS if no_vertical_loss(ir) else 0
-    for k, p in enumerate(ir.patches):
-        course.append((T_PATCH, k, encode_patch(p, np_[k] if np_ else None, k << 8 | 0, 0, 0, img_id, lpg_id,
-                                                stats, extra)))
+    # IR 1.8 (IR.md 19): a patch outside the world's modes is left out and the others keep their order; each patch
+    # owns its light-page tile and the textures keep their ids, so nothing else moves
+    want = mode_mask(ir, modes)
+    pkeep = [k for k, p in enumerate(ir.patches) if I.patch_modes(p) & want]
+    for k, pi in enumerate(pkeep):
+        course.append((T_PATCH, k, encode_patch(ir.patches[pi], np_[pi] if np_ else None, k << 8 | 0, 0, 0, img_id,
+                                                lpg_id, stats, extra)))
+    if len(pkeep) != len(ir.patches):
+        stats["patches_out"] = len(ir.patches) - len(pkeep)
+        stats["patches_ir"] = pkeep         # compiled patch k = IR patch pkeep[k]
     course += race_blocks(ir)
     sky_objs = []
     if ir.has_objects() or ir.sky.get("geometry") == "dome":
-        course_objs, sky_objs = emit_objects(ir, course_mats, sky_mats, stats, mode_mask(ir, modes))
+        course_objs, sky_objs = emit_objects(ir, course_mats, sky_mats, stats, want)
         course += course_objs
     else:
         course.append((T_WSCRIPT, 0, WSCRIPT_EMPTY))
@@ -1010,13 +1019,17 @@ def main():
                 "full_id": full, "big_sha256": sha(big), "sdb_sha256": sha(sdb), "ssb_sha256": sha(ssb),
                 "checksum": "%08x" % checksum, "engine": name, "row": "%d/%d/-1" % (COURSE_BE[course],
                                                                                  44 + SKIES.index(sky)),
-                "modes": sorted(set(modes), key=list(MODE_BITS).index), "patches": len(ir.patches),
+                "modes": sorted(set(modes), key=list(MODE_BITS).index),
+                "patches": len(ir.patches) - lay["stats"].get("patches_out", 0),
                 "reset_volumes": len((ir.race or {}).get("reset_volumes", [])),
                 "behaviours": len((ir.behaviours or {}).get("behaviours", [])),
                 "beh_sha256": sha(beh) if beh else None,
                 "sky_clear": (ir.sky or {}).get("clear_colour")})
     imap = lay["stats"].pop("instances_ir", None)
+    pmap = lay["stats"].pop("patches_ir", None)
     rep["derived_match"] = lay["stats"]
+    if pmap is not None:
+        rep["patches_ir"] = pmap        # compiled patch k = IR patch pmap[k] (IR 1.8: some left out by mode)
     if imap is not None and len(imap) != len(ir.instances):
         rep["instances_ir"] = imap      # compiled instance k (course and sky, in order) = IR instance imap[k]
     for s in rep["sections"]:
@@ -1036,6 +1049,10 @@ def main():
                   st.get("rails_inactive", 0)))
         if st.get("spheres"):
             print("compile: spheres as meshes: %d spheres in %d bodies" % (st["spheres"], st["bodies"]))
+    masked = sum(1 for p in ir.patches if I.patch_modes(p) != I.MODES_ALL)
+    if masked:
+        print("compile: patches left out by mode: %d (of %d mode-masked)" % (lay["stats"].get("patches_out", 0),
+                                                                             masked))
     if ir.native.get("patches"):
         st = lay["stats"]
         print("compile: native hints used; derived = retail on %d / %d / %d of %d patches (sphere / box / corners), "

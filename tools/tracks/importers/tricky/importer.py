@@ -25,6 +25,7 @@ sys.path.insert(1, str(HERE.parents[1]))      # tools/tracks: ir.py
 import aip  # noqa: E402
 import cofb  # noqa: E402
 import disc as discmod  # noqa: E402
+import ltg  # noqa: E402
 import pbd  # noqa: E402
 import mesh  # noqa: E402
 import refpack  # noqa: E402
@@ -37,7 +38,7 @@ import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 12           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 13           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -47,6 +48,8 @@ IMPORTER_VERSION = 12           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 10: mesh reset volumes, LapBoost / TubeEndBoost data, the lap marker (IR 1.6, T5C)
                                 # 11: the PBD's model animations as node anims (anim.py; R2A2A); 12: the effect
                                 # chains as world scripts, hidden triggers, material flipbooks (IR 1.7, R2A2B)
+                                # 13: Tricky's per-mode objects (IR 1.8, R3): the LTG's gem tail Showoff only,
+                                # patch flag bit 31 as the patch's modes (Showoff only), rails in those boxes too
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -85,6 +88,9 @@ WORLDS = {
                 "peak": 0},
 }
 LM_PAGE = 128           # light page size in texels (TRICKY.md 3.4)
+PATCH_FLAGS = 0x29      # the patch flag word's low bits: 0x29 on every patch of the 11 courses, meaning unknown
+PATCH_SHOWOFF = 1 << 31  # the patch flag word's bit 31: drawn and solid in Showoff only (TRICKY.md 19; SLUS_203.26's
+                         # patch draw 0x2008f8 and terrain query 0x25aff8 skip it outside game modes 3 / 5)
 LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch's edges (TRICKY.md 3.4)
 
 # Tricky's take-off rules where they differ from SSX 3's (IR.md 14; RECON_U.md 1.4, read in SLUS_203.26, the NTSC-U
@@ -187,6 +193,8 @@ def build(world):
         if not hasattr(irmod, name):
             raise ImportError_("tools/tracks/ir.py has no %s: the IR schema predates the reset flags" % name)
     inset = LM_INSET / LM_PAGE
+    showoff = world_objects.MODE_BITS["ShowoffMode"]
+    odd_flags = 0
     for i, p in enumerate(pbd.patches(data, h)):
         sid = "tricky:%s.PBD:patch:%d" % (up, i)
         surf, collide, reset = surfaces.lookup(p["surface"], sid)
@@ -201,15 +209,18 @@ def build(world):
         u0, v0, du, dv = p["lm"]
         lm = [f32(u0 + inset), f32(v0 + inset), f32(du - 2 * inset), f32(dv - 2 * inset)]
         flags = (irmod.PF_COLLIDE if collide else irmod.PF_NO_COLLISION) | (irmod.PF_RESET if reset else 0)
+        odd_flags += p["flags"] & ~PATCH_SHOWOFF != PATCH_FLAGS
         out.patches.append(tuple(coef + uv + lm + [tex_base["%s.ssh" % code] + p["texture"],
                                                    tex_base["%s_L.ssh" % code] + p["lightmap"], -1,
-                                                   surf, flags, 0]))
+                                                   surf, flags, showoff if p["flags"] & PATCH_SHOWOFF
+                                                   else irmod.MODES_ALL]))
         out.provenance["patches"].append({"id": sid, "src": {
             "surface": p["surface"], "texture": p["texture"], "lightmap": p["lightmap"], "shine": -1,
             "flags": p["flags"]}})
-    unsupported.append({"source": "tricky:%s.PBD:patch:flags" % up,
-                        "what": "the patch flag word (0x29; bit 31 on surface 18): meaning unknown, kept in "
-                                "provenance only"})
+    if odd_flags:
+        unsupported.append({"source": "tricky:%s.PBD:patch:flags" % up,
+                            "what": "%d patch flag words other than 0x%x (bit 31 aside): meaning unknown, kept in "
+                                    "provenance only" % (odd_flags, PATCH_FLAGS)})
     for k, o, c, span, rs in pbd.table_spans(data, h):
         if k != "patches":
             size = "%d bytes" % span if c is None else "%d entries, %d bytes" % (c, span)
@@ -361,7 +372,10 @@ def check(world):
             e = _eval(p["coef"], s, t)
             worst = max(worst, max(abs(e[j] - p["corners"][c][j]) for j in range(3)))
     claim(worst < 0.05, "patch corners = P(0,0), P(0,1), P(1,0), P(1,1) of the power basis (worst %.4f cm)" % worst)
-    claim(all((p["flags"] >> 31) == (p["surface"] == 18) for p in pats), "patch flag bit 31 <=> surface 18", True)
+    b31 = [p["surface"] for p in pats if p["flags"] & PATCH_SHOWOFF]
+    claim(all(p["flags"] & ~PATCH_SHOWOFF == PATCH_FLAGS for p in pats),
+          "patch flag words: 0x%x, with bit 31 (Showoff only) on %d patches of surfaces %s"
+          % (PATCH_FLAGS, len(b31), sorted(set(b31))))
     claim(all(p["lm"][2:] == (0.0625, 0.0625) for p in pats), "every lightmap rectangle is 1/16 of its page")
     # the start lanes lie just above the terrain (shared frame and units)
     a = aip.decode(world.member(".aip"))
@@ -388,7 +402,33 @@ def check(world):
     claim(min(seams, key=seams.get) == "s,t inset", "light pages: mean shared-edge difference %s"
           % ", ".join("%s %.1f" % kv for kv in sorted(seams.items())))
     world_objects.check(world, claim)
+    _check_ltg(world, claim)
     return fails
+
+
+def _check_ltg(world, claim):
+    """The LTG's claims (TRICKY.md 19): the round trip, the lists' ranges, the gem tail."""
+    code, raw = world.info["code"], world.member(".ltg")
+    try:
+        g = ltg.decode(raw)
+    except ltg.LtgError as e:
+        claim(False, "LTG %s.ltg: decodes (%s)" % (code, e))
+        return
+    full = [c for c in g["cells"] if c]
+    claim(ltg.encode(g) == raw, "LTG %s.ltg: byte-identical round trip (%d of %d cells hold lists)"
+          % (code, len(full), len(g["cells"])))
+    n = pbd.header(world.member(".pbd"))["counts"]
+    size = {"patches": n["patches"], "models": n["instances"], "splines": n["segments"], "lights_inside": n["lights"],
+            "lights_crossing": n["lights"], "particle_models": n["particle_instances"]}
+    claim(all(0 <= x < size[k] for c in full for sb in c["subs"] for k in ltg.KINDS for x in sb["lists"][k]),
+          "LTG: list entries index the PBD's patches, instances, segments, lights, particle instances")
+    head, tail = ltg.split(g)
+    claim(not head & tail and head | tail == set(range(n["instances"])),
+          "LTG: the models parts and the gem tails are disjoint and list every PBD instance (%d in the tails)"
+          % len(tail))
+    names = _map_names(world, "INTERNAL INSTANCES")
+    gems = {i for i in range(n["instances"]) if names.get(i, "").startswith("Gem_")}
+    claim(tail == gems, "LTG: the gem tails are the instances named Gem_* (%d)" % len(gems), True)
 
 
 def _roughness(shape, swapped):

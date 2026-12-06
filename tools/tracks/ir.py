@@ -30,11 +30,12 @@ SCHEMA_16 = "1.6.0"         # written when a reset volume has triangles or a for
                             # (IR.md 16)
 SCHEMA_17 = "1.7.0"         # written when the scripts chunk, a hidden instance, a trigger record or a material flip
                             # is present (IR.md 18)
+SCHEMA_18 = "1.8.0"         # written when a patch has `modes` (IR.md 19); before 1.8 the word is 0 (= every mode)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
 # patches.bin: coef C[a][k] xyz (48 f32), corner uvs (8), the lightmap rectangle (4), texture, lightmap, shine (i32),
-# surface (u16), flags (u16), 0 (u32)
+# surface (u16), flags (u16), modes (u32: the u8 modes of schema 1.8 and 3 zero bytes; 0 before 1.8 = every mode)
 PATCH = struct.Struct("<48f8f4f3iHHI")
 assert PATCH.size == 0x104
 # native/patches.bin: the record's +0x000 bytes, m_sSurfaceFlags, 0, sphere (4), box min / max (6), corners (12),
@@ -202,7 +203,7 @@ def sha256(b):
 
 class IR:
     """One track. Lists are in element order (an element's index is its id):
-    patches: tuples in PATCH's field order (coef 48, uv 8, lm 4, texture, lightmap, shine, surface, flags, 0);
+    patches: tuples in PATCH's field order (coef 48, uv 8, lm 4, texture, lightmap, shine, surface, flags, modes);
     textures: dicts {role, format, width, height, levels: [bytes], palette: bytes | None, name?};
     materials: dicts (IR.md 4); sky: dict (5); starts: dicts {kind, index, pos: [3 floats], dir: [3 floats]};
     provenance: {kind: [source ids]}; native: {file: value} (IR.md 8), raw tuples / dicts / bytes."""
@@ -316,12 +317,22 @@ def _has_17(ir):
         any(r.get("trigger") for r in ir.collision["records"]) or any("flip" in m for m in ir.materials)
 
 
+def _has_18(ir):
+    """Whether the IR uses schema 1.8 (IR.md 19): a patch with `modes` (non-zero)."""
+    return any(p[65] for p in ir.patches)
+
+
+def patch_modes(p):
+    """A patch's event modes (IR.md 19): its `modes`, or every mode for 0 (an IR before 1.8)."""
+    return p[65] or MODES_ALL
+
+
 def write(ir, out):
     """Writes @p ir into directory @p out (created; files the IR does not have are not touched); returns the IR hash."""
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
+    m["schema"] = SCHEMA_18 if _has_18(ir) else SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
         SCHEMA_15 if "clear_colour" in (ir.sky or {}) else SCHEMA_14 if "rider_rules" in m else \
         SCHEMA_13 if "behaviours.json" in files else \
         SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
