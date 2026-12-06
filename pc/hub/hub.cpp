@@ -18,6 +18,7 @@
 extern signed char cFEStateCharSelect_characterOrder[];    // character select's order: index -> character id
 void PcHubRaceReady(const PcHubRace& r);                    // pc/hub/hubrace.cpp: a race.ready (the hand-off)
 void PcHubRaceFrame(void);                                  // and its frame (after each pump)
+int PcHubRacesBack(void);                                   // and the races this process came back from
 
 namespace {
 
@@ -200,7 +201,9 @@ int Simple(int kind)
  * SSX3_HUB_TEST (tests only: the hub's gates with hidden clients): comma-separated steps run in order by
  * PcHubUpdate, each through the PcHub calls the pages make, once its condition holds: quick (Quick Match), create
  * (a lobby), join:CODE (retried every 2 s until in a lobby), ready (in a lobby, not racing), start:N (the host: N
- * members, all ready), again (Race Again, once the vote is open). The pages are not driven: they follow the events.
+ * members, all ready), again (Race Again, once the vote is open), raced:N (round H3: N races came back to the front
+ * end), rejoin (Rejoin Race, once the service names a race this account is still in), kick (the host removes
+ * another member), sleep:S (the next step waits S seconds). The pages are not driven: they follow the events.
  */
 struct TestDriver {
     char steps[256];
@@ -252,6 +255,20 @@ void TestStep()
             PcHubLobbyStart();
             done = true;
         }
+    } else if (!strncmp(step, "raced:", 6)) {
+        done = PcHubRacesBack() >= atoi(step + 6);
+    } else if (!strncmp(step, "sleep:", 6)) {
+        gTest.nextTry = PcHubNowMs() + 1000u * (unsigned int)atoi(step + 6);  // round H3: the next step waits
+        done = true;
+    } else if (!strcmp(step, "kick")) {
+        for (int i = 0; i < l.count && !done; i++) {     // round H3: the host removes the first other member
+            if (you && you->host && l.members[i].id > 0 && &l.members[i] != you) {
+                PcHubLobbyKick(l.members[i].id);
+                done = true;
+            }
+        }
+    } else if (!strcmp(step, "rejoin")) {
+        done = PcHubGetMe().known && PcHubGetMe().activeRace > 0 && PcHubRejoin() > 0;
     } else if (!strcmp(step, "again")) {
         if (PcHubGetVote().open) {
             PcHubRaceAgain(true);
@@ -471,6 +488,15 @@ int PcHubRaceAgain(bool yes)
     r.kind = kPcHubReqVote;
     r.flag = yes ? 1 : 0;
     return Send(r);
+}
+
+int PcHubRejoin(void)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqRejoin;
+    r.race = PcHubGetMe().activeRace;
+    return r.race > 0 ? Send(r) : 0;
 }
 
 int PcHubLobbyKick(int member)

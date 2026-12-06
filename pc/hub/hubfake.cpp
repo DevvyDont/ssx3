@@ -398,6 +398,9 @@ struct FakeBackend : public PcHubBackend {
             startLobbyRace();
             break;
         }
+        case kPcHubReqRejoin:
+            at(100, kActReply, 0, &r, kPcHubNotAllowed);    // round H3: the Fake runs no races to rejoin
+            break;
         case kPcHubReqVote:
             if (!voteState.open) {
                 at(100, kActReply, 0, &r, kPcHubNotAllowed);

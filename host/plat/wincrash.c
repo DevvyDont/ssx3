@@ -195,6 +195,20 @@ static LONG WINAPI OnCrash(EXCEPTION_POINTERS* ep)
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+/**
+ * Round H3: a heap corruption (STATUS_HEAP_CORRUPTION, 0xC0000374) is raised by the heap and then ends the process
+ * as a fail-fast: the unhandled-exception filter never sees it. A vectored handler (first in line) does: the same
+ * report and minidump as OnCrash, then the heap's own termination goes on.
+ */
+static LONG WINAPI OnHeapCorruption(EXCEPTION_POINTERS* ep)
+{
+    if (ep->ExceptionRecord->ExceptionCode != 0xC0000374u)
+        return EXCEPTION_CONTINUE_SEARCH;
+    Say("[crash] the heap reports a corruption (0xC0000374): the report and dump, then the heap's termination\n");
+    OnCrash(ep);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 #define PROF_SLOTS 4096
 
 typedef struct ProfRow {
@@ -385,6 +399,7 @@ __attribute__((constructor(101))) static void WinSetup(void)
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
     DumpSetup();
     SetUnhandledExceptionFilter(OnCrash);
+    AddVectoredExceptionHandler(1, OnHeapCorruption);
     timeBeginPeriod(1);
     {
         // round F1: Windows 11 drops the 1 ms timer resolution of a process with no visible window (SSX3_HIDDEN, a

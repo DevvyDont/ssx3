@@ -94,6 +94,32 @@ void TestCodecs(void)
     PcNetBufInit(&b, buf, sizeof buf, n);
     CHECK(PcNetReadHead(&b, &k2) == kNetMsgAccept && PcNetReadAccept(&b, &a2) && a2.slot == 1 && a2.slotRider[1] == 3
           && !strcmp(a2.desc, a.desc) && k2.sendUs == k.sendUs && k2.holdUs == 7u, "accept round trip");
+    {   // round H3: protocol 5's load messages and START's late byte
+        PcNetStartMsg st = {5, 16683333, 1}, st2;
+        PcNetLoadStateMsg ls, ls2;
+        int pct = -1;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteStart(&b, &k, &st);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgStart && PcNetReadStart(&b, &st2) && st2.late == 1, "start's late byte");
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteLoading(&b, &k, 73);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgLoading && PcNetReadLoading(&b, &pct) && pct == 73,
+              "loading round trip");
+        memset(&ls, 0, sizeof ls);
+        ls.numSlots = 3;
+        ls.state[0] = kNetLoadReady;
+        ls.state[1] = 40;
+        ls.state[2] = kNetLoadAuto;
+        ls.deadlineMs = 12345;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteLoadState(&b, &k, &ls);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgLoadState && PcNetReadLoadState(&b, &ls2) && ls2.numSlots == 3
+              && ls2.state[1] == 40 && ls2.state[2] == kNetLoadAuto && ls2.deadlineMs == 12345,
+              "load state round trip");
+    }
     memset(&f, 0, sizeof f);
     f.inputAck = 10;
     f.serverTick = 12;

@@ -78,7 +78,8 @@ enum PcHubRequestKind {
     kPcHubReqLobbySettings,     ///< PATCH /v1/lobbies/{id}/settings (host)
     kPcHubReqLobbyKick,         ///< POST /v1/lobbies/{id}/kick {member} (host)
     kPcHubReqLobbyStart,        ///< POST /v1/lobbies/{id}/start (host; every member ready)
-    kPcHubReqVote               ///< POST /v1/races/{id}/vote {again} (flag 1 / 0): Quick Match's Race Again
+    kPcHubReqVote,              ///< POST /v1/races/{id}/vote {again} (flag 1 / 0): Quick Match's Race Again
+    kPcHubReqRejoin             ///< POST /v1/races/{id}/rejoin (race): the race's race.ready again (round H3)
 };
 
 /** A rider's look: the character and its gear (HUB.md section 5.2's look). */
@@ -133,6 +134,7 @@ struct PcHubMe {
     int id;
     char name[kPcHubNameMax];
     int level, progress;
+    int activeRace;             ///< round H3: a race this account is still in (Rejoin Race), 0 none
 };
 
 enum PcHubQueueState { kPcHubQueueIdle = 0, kPcHubQueueSearching, kPcHubQueueFound };
@@ -253,6 +255,7 @@ struct PcHubRequest {
     char code[kPcHubCodeLen + 1];
     int flag;                   ///< ready: 1 / 0
     int member;                 ///< kick: the member's account id
+    int race;                   ///< rejoin: the race's id (PcHubMe::activeRace)
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -320,6 +323,13 @@ int PcHubLobbyKick(int member);
 int PcHubLobbyStart(void);
 /** Quick Match's Race Again vote: yes or no (kPcHubReqVote). */
 int PcHubRaceAgain(bool yes);
+/** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin). */
+int PcHubRejoin(void);
+/**
+ * Round H3: the newest race hand-off failure (the race server unreachable, a refusal), once: @return 1 with the
+ * reason in @p why (the error popup), else 0.
+ */
+int PcHubTakeRaceFailure(char* why, int size);
 
 // The model (the last state the service sent).
 const PcHubStatus& PcHubGetStatus(void);

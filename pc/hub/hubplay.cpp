@@ -91,6 +91,8 @@ struct cPCHubPlay : public cFEState {
         mHashName = kPageId;
         mCode[0] = 0;
         mDlgTitle[0] = mDlgBody[0] = 0;
+        mShownStatus = kPcHubOk;
+        mRejoinReq = 0;
     }
 
     virtual void onCreateScreen()
@@ -120,6 +122,8 @@ struct cPCHubPlay : public cFEState {
         mFrames++;
         if (mLeaving)
             return;
+        if (!mDialog && PcHubGetStatus().known)
+            statusPopup();          // round H3: a status that changed before this page opened (once per change)
         if (mCodeSheet && !mDialog) {                // the PC keyboard types into the code sheet (plat/textinput)
             sPlatTextEntry entry;
             memset(&entry, 0, sizeof entry);
@@ -257,6 +261,26 @@ struct cPCHubPlay : public cFEState {
         HostLog("hub", "ui: join lobby %s: request %d", mCode, mJoinReq);
     }
 
+    /**
+     * Round H3: HUB.md 2.7's popups for the service's state, once per kind as it changes (the banner stays): the
+     * service unreachable, Update needed (an old build, S16), the game data differs (S17).
+     */
+    void statusPopup()
+    {
+        int e = PcHubGetStatus().error;
+        if (e == mShownStatus)
+            return;
+        mShownStatus = e;
+        if (e == kPcHubUnreachable)
+            error("Can't reach SSX 3 Online", "Check your connection, then choose Try again.");
+        else if (e == kPcHubOldBuild)
+            error("Update needed", "This version of the game is older than SSX 3 Online accepts. Update the game to "
+                  "race online.");
+        else if (e == kPcHubDataMismatch)
+            error("Game data differs", "Your game data (the disc, or a Track Pack's files) is not what SSX 3 Online "
+                  "races with. Quick Match and lobbies are off until it matches.");
+    }
+
     /** Opens the error dialog. */
     void error(const char* title, const char* body)
     {
@@ -269,6 +293,14 @@ struct cPCHubPlay : public cFEState {
 
     void onHubEvent(const PcHubEvent& ev)
     {
+        if (ev.type == kPcHubStatusChanged)
+            statusPopup();
+        if ((ev.type == kPcHubLobbyKicked || ev.type == kPcHubLobbyClosed) && !mDialog) {
+            // round H3: the lobby went while this page shows (UX4's lobby screen has its own popup)
+            error(ev.type == kPcHubLobbyKicked ? "Removed" : "Lobby closed",
+                  ev.text[0] ? ev.text : ev.type == kPcHubLobbyKicked ? "The host removed you from the lobby."
+                                                                     : "The lobby closed.");
+        }
         if (ev.type == kPcHubMatchFound) {
             HostLog("hub", "ui: match found");
             go(PcHubNewMatchFound(mpEngine));
@@ -276,7 +308,11 @@ struct cPCHubPlay : public cFEState {
         }
         if (ev.type != kPcHubReply)
             return;
-        if (ev.request == mStatusReq) {
+        if (ev.request == mRejoinReq && mRejoinReq) {
+            mRejoinReq = 0;
+            if (ev.error)
+                error("Can't rejoin", ev.text[0] ? ev.text : "That race is over.");
+        } else if (ev.request == mStatusReq) {
             mStatusReq = 0;
         } else if (ev.request == mCreateReq || ev.request == mJoinReq) {
             bool joining = ev.request == mJoinReq;
@@ -289,8 +325,13 @@ struct cPCHubPlay : public cFEState {
                       joining && ev.error == kPcHubLobbyNotFound ? "No lobby has that code. Check it and try again."
                                                                 : ev.text);
             }
-        } else if (ev.kind == kPcHubReqQueue && ev.error) {
-            error("Quick Match stopped", ev.text);
+        } else if (ev.kind == kPcHubReqQueue && ev.error && ev.error != kPcHubOldBuild
+                   && ev.error != kPcHubDataMismatch) {
+            error("Quick Match stopped", ev.text);      // round H3: Update / S17 are statusPopup's
+        } else if (ev.kind == kPcHubReqLobbyJoin && ev.error && !mDialog) {
+            // round H3: a join from elsewhere (SSX3_HUB_TEST's join:CODE) refused: the same popup as the code sheet's
+            error("Can't join", ev.error == kPcHubLobbyNotFound ? "No lobby has that code. Check it and try again."
+                                                               : ev.text);
         }
     }
 
@@ -446,6 +487,25 @@ struct cPCHubPlay : public cFEState {
                 }
                 y += 66.0f;
             }
+        }
+        char failWhy[200];
+        if (!mDialog && PcHubTakeRaceFailure(failWhy, sizeof failWhy)) {
+            char body2[320];        // round H3: a Rejoin's hand-off failed (the race server unreachable)
+            snprintf(body2, sizeof body2, "AUTO rides for you meanwhile. Try Rejoin Race again when your connection "
+                     "is back.\n(%s)", failWhy);
+            error("Could not reach the race server", body2);
+        }
+        // round H3: Rejoin Race, while the service says this account is still in a race (S13)
+        if (PcHubGetMe().activeRace > 0 && !PcHubRacing() && !down) {
+            snprintf(body, sizeof body, "Race %d is still on: AUTO rides for you", PcHubGetMe().activeRace);
+            float rh = tile("rj", x, y, w, 0, "Rejoin race", 40.0f, body, kPcUiDefault,
+                            "Back into your race: it loads, catches up, and you take over from AUTO.", &st, in);
+            if (st.activated && !mRejoinReq) {
+                sound(cUISoundInterface::kMenuSelect);
+                mRejoinReq = PcHubRejoin();
+                HostLog("hub", "ui: rejoin race %d: request %d", PcHubGetMe().activeRace, mRejoinReq);
+            }
+            y += rh + 14.0f;
         }
         // Quick Match: the hero tile
         int qmFlags = kPcUiDefault | (down ? kPcUiDisabled : 0);
@@ -1008,6 +1068,8 @@ struct cPCHubPlay : public cFEState {
     int mFrames;
     int mCreateReq, mJoinReq, mStatusReq;
     int mDialog;                    ///< kDlg*: the dialog up
+    int mShownStatus;               ///< round H3: the status error whose popup was shown (statusPopup)
+    int mRejoinReq;                 ///< round H3: the Rejoin Race request under way
     char mDlgTitle[64];
     char mDlgBody[kPcHubTextMax];
     char mCode[kPcHubCodeLen + 1];  ///< the code typed so far (kept when the sheet closes)

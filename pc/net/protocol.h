@@ -11,8 +11,9 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 4,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
-                                ///< N3C: 4, the hashes are chained over every tick since the last check)
+    kNetProtocolVersion = 5,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+                                ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
+                                ///< load progress messages and START's late flag)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
@@ -38,7 +39,17 @@ enum PcNetMsg {
     kNetMsgFrame = 7,              ///< server -> client: closed input frames (all slots), hashes, the lead report
     kNetMsgBye = 8,                ///< either way: leaving (sent three times)
     kNetMsgCaughtUp = 9,           ///< client -> server: caught up after a drop or a resync (repeated until a ctrlFrom)
-    kNetMsgDesync = 10             ///< client -> server: a hash mismatch and its groups; server -> client: the groups
+    kNetMsgDesync = 10,            ///< client -> server: a hash mismatch and its groups; server -> client: the groups
+    kNetMsgLoading = 11,           ///< client -> server: the load's percentage (round H3; every 250 ms while loading)
+    kNetMsgLoadState = 12          ///< server -> client: every slot's load and the deadline (every 250 ms to the start)
+};
+
+/** kNetMsgLoadState's per-slot values besides 0 .. 100 (the percentage loaded). */
+enum {
+    kNetLoadReady = 101,        ///< at the load barrier (READY)
+    kNetLoadAuto = 0xFE,        ///< the race started without it (the deadline): the server's bot rides until it is back
+    kNetLoadNone = 0xFF,        ///< no human there yet (not connected), or an AI rider's slot
+    kNetLoadNoDeadline = 0xFFFF ///< kNetMsgLoadState's deadlineMs: no deadline runs
 };
 
 /** Why a connect was refused. */
@@ -97,6 +108,15 @@ struct PcNetRejectMsg {
 /** kNetMsgStart: tick 0 of the race is due at server time startUs; ticks follow every periodNs. */
 struct PcNetStartMsg {
     uint32_t startUs, periodNs;
+    uint8_t late;               ///< round H3: 1: the race started without this client (the load deadline); its slot is
+                                ///< the bot's from tick 0, and the client catches up as a rejoin does
+};
+
+/** kNetMsgLoadState (round H3): each slot's load (0 .. 100, kNetLoad*), the ms left before the deadline. */
+struct PcNetLoadStateMsg {
+    uint8_t numSlots;
+    uint8_t state[kNetMaxSlots];
+    uint16_t deadlineMs;        ///< kNetLoadNoDeadline: none runs (nobody is waiting yet)
 };
 
 /** One closed frame or one input: a tick and its pads (one for an input, numSlots for a frame). */
@@ -183,6 +203,8 @@ int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m);
 int PcNetWriteBye(PcNetBuf* b, const PcNetClock* c, int reason);
 int PcNetWriteCaughtUp(PcNetBuf* b, const PcNetClock* c, int32_t simTick);
 int PcNetWriteDesync(PcNetBuf* b, const PcNetClock* c, const PcNetDesyncMsg* m);
+int PcNetWriteLoading(PcNetBuf* b, const PcNetClock* c, int percent);
+int PcNetWriteLoadState(PcNetBuf* b, const PcNetClock* c, const PcNetLoadStateMsg* m);
 /** Writes as many of m's inputs as fit (from the first): m->count is lowered to what was written. */
 int PcNetWriteInput(PcNetBuf* b, const PcNetClock* c, PcNetInputMsg* m);
 /** Writes as many of m's frames as fit (from the first): m->count is lowered to what was written. */
@@ -198,6 +220,8 @@ int PcNetReadStart(PcNetBuf* b, PcNetStartMsg* m);
 int PcNetReadBye(PcNetBuf* b, int* reason);
 int PcNetReadCaughtUp(PcNetBuf* b, int32_t* simTick);
 int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m);
+int PcNetReadLoading(PcNetBuf* b, int* percent);
+int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m);
 int PcNetReadInput(PcNetBuf* b, PcNetInputMsg* m);
 int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m);
 

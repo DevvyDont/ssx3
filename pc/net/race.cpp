@@ -49,6 +49,7 @@
 #include "be/beintnewrace.h"
 #include "be/beintplayer.h"
 #include "be/bedbprofile.h"
+#include "be/beintoption.h"
 #include "fe/ovstate.h"
 #include "fe/ovstatemanager.h"
 #include "input/input.h"
@@ -231,6 +232,9 @@ char sRaceList[1024];
 enum { kProfileBytes = 3 * 10 * sizeof(cBECharProfileDB) };
 unsigned char sBootProfiles[kProfileBytes];
 unsigned char sOwnProfiles[kProfileBytes];
+// Round H3: My Rules (cBERules_mRules: the AI's head start and the other race options a save keeps) are pinned with
+// the profiles: the boot's on every machine, the player's own put back after the race (HUB.md 14.7's open item).
+tBERuleOptionDB sBootRules, sOwnRules, sRaceRules, sTickOwnRules;
 // Round N3F: the attributes the race reads are not the profiles' statDB but cBEStatInterface's working copy
 // (currentStat, [3 profiles][10 characters]; cBEStatInterface::discard fills it from the profiles, submit writes it
 // back), which a career or a save in this process leaves as it was: pinned with the profiles.
@@ -272,6 +276,7 @@ void UnpinProfiles()
         return;
     memcpy(cBELibrary_profileLib, sOwnProfiles, sizeof sOwnProfiles);
     memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
+    cBERules_mRules = sOwnRules;
     sProfilesPinned = 0;
 }
 
@@ -282,6 +287,7 @@ void KeepRaceTables()
         return;
     memcpy(sRaceProfiles, cBELibrary_profileLib, sizeof sRaceProfiles);
     memcpy(sRaceStats, cBEStatInterface_currentStat, sizeof sRaceStats);
+    sRaceRules = cBERules_mRules;
     sResultsTables = 1;
 }
 
@@ -294,6 +300,8 @@ void RaceTablesIn()
     memcpy(sTickOwnStats, cBEStatInterface_currentStat, sizeof sTickOwnStats);
     memcpy(cBELibrary_profileLib, sRaceProfiles, sizeof sRaceProfiles);
     memcpy(cBEStatInterface_currentStat, sRaceStats, sizeof sRaceStats);
+    sTickOwnRules = cBERules_mRules;
+    cBERules_mRules = sRaceRules;
     sResultsTablesIn = 1;
 }
 
@@ -304,6 +312,7 @@ void RaceTablesOut()
         return;
     memcpy(cBELibrary_profileLib, sTickOwnProfiles, sizeof sTickOwnProfiles);
     memcpy(cBEStatInterface_currentStat, sTickOwnStats, sizeof sTickOwnStats);
+    cBERules_mRules = sTickOwnRules;
     sResultsTablesIn = 0;
 }
 
@@ -574,10 +583,13 @@ void PinBootProfiles(const char* where)
         return;
     done = 1;
     memcpy(sBootProfiles, cBELibrary_profileLib, sizeof sBootProfiles);
-    unsigned int h = 2166136261u;
+    sBootRules = cBERules_mRules;
+    unsigned int h = 2166136261u, hr = 2166136261u;
     for (unsigned int i = 0; i < sizeof sBootProfiles; i++)
         h = (h ^ sBootProfiles[i]) * 16777619u;
-    HostLog("race", "the boot's profiles copied at %s (fnv %08x)", where, h);
+    for (unsigned int i = 0; i < sizeof sBootRules; i++)
+        hr = (hr ^ ((const unsigned char*)&sBootRules)[i]) * 16777619u;
+    HostLog("race", "the boot's profiles and rules copied at %s (fnv %08x, rules %08x)", where, h, hr);
 }
 
 /** Reads SSX3_RACE once, at the first front-end frame. */
@@ -1131,6 +1143,14 @@ void LogStandings(const cGame* game)
                       cGameModeMan_iRanking[i] + 1, cGameModeMan::uiFinalScores[i],
                       cGameModeMan::bDidNotFinish[i] ? " (did not finish)" : "");
     HostLog("race", "race %d standings (rider: place, final score): %s", s.races, n ? line : "none");
+    // round H3: each rider's character (the AI riders' are the game's pick at the load): the service's results
+    n = 0;
+    for (int i = 0; i < riders && i < kPcRaceSlots && n < (int)sizeof line - 20; i++) {
+        const cRider* r = game->AI->Riders[i];
+        n += snprintf(line + n, sizeof line - n, "%s%d: %d", i ? "; " : "", i,
+                      r ? (int)cBELibrary_getCharacterID(r->mAIIndex) : -1);
+    }
+    HostLog("race", "race %d characters (rider: character): %s", s.races, n ? line : "none");
 }
 
 /**
@@ -1227,9 +1247,11 @@ void Submit()
     if (!sProfilesPinned) {
         memcpy(sOwnProfiles, cBELibrary_profileLib, sizeof sOwnProfiles);
         memcpy(sOwnStats, cBEStatInterface_currentStat, sizeof sOwnStats);
+        sOwnRules = cBERules_mRules;
         sProfilesPinned = 1;
     }
     memcpy(cBELibrary_profileLib, sBootProfiles, sizeof sBootProfiles);
+    cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)
     SetPadHold(d.intro);
     PcPreRaceBegin(d.intro && s.local >= 0);                    // round N3G: the intro's presentation online
     if (const char* test = getenv("SSX3_RACE_STATS_TEST")) {

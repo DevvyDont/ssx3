@@ -53,6 +53,28 @@ void PcNetHubReset(void);
 /** pc/net/race.cpp: writes the requested race's descriptor into the back end from the real front end (1), else 0. */
 int PcRaceFrontEndSubmit(void);
 
+/**
+ * Round H3: the game data's hash (pc/net/datahash: what a race connect is checked against) for the hub's calls
+ * (X-SSX3-Data, TOKENS.md section 5). An armed process starts it on a thread at the first call.
+ * @return 1 with @p hash set once it is done, else 0 (not armed, or still hashing)
+ */
+int PcNetHubDataHash(unsigned int* hash);
+
+/**
+ * Round H3: the loading screen's frame: this client's load percentage (0 .. 100), sent to the race server every
+ * 250 ms by the session's pump (kNetMsgLoading) until the race starts. No-op without a client session.
+ */
+void PcNetLoadProgress(int percent);
+
+/**
+ * Round H3: every slot's load as the race server last said (kNetMsgLoadState: 0 .. 100, kNetLoadReady 101,
+ * kNetLoadAuto 0xFE, kNetLoadNone 0xFF) into @p state[0 .. return - 1].
+ * @param deadlineMs  out: the ms left before the late riders start on AUTO, or -1 when no deadline runs
+ * @param pingMs      out: this client's round trip to the server, or -1
+ * @return the slots (0: nothing heard yet, or no client session)
+ */
+int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs);
+
 #ifdef __cplusplus
 }
 #endif

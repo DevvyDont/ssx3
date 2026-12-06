@@ -860,7 +860,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 // ======== Match found ========
 
 struct cPCHubFoundUi : public cPCHubUiScreen {
-    explicit cPCHubFoundUi(cUIEngine* engine) : cPCHubUiScreen(engine, "match found"), mReady(false) {}
+    explicit cPCHubFoundUi(cUIEngine* engine) : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false)
+    {
+        mFailBody[0] = 0;
+    }
 
   private:
     void opened()
@@ -978,6 +981,23 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiText(cx - 60.0f, cy - 16.0f, 28.0f, PcUiAlpha(kPcUiWhite, in), "Loading in",
                      kPcUiAlignRight | kPcUiBold);
         }
+        char why[200];
+        if (!mFail && PcHubTakeRaceFailure(why, sizeof why)) {
+            // round H3: the hand-off failed (the race server unreachable, a refusal): HUB.md 2.7's popup
+            mFail = true;
+            snprintf(mFailBody, sizeof mFailBody, "AUTO rides for you meanwhile. Choose Rejoin Race on the hub when "
+                     "your connection is back.\n(%s)", why);
+            sound(cUISoundInterface::kMenuError);
+            HostLog("hub", "ui: dialog: Could not reach the race server: %s", why);
+        }
+        if (mFail) {
+            static const char* const kOk[] = {"OK"};
+            if (PcUiDialog("Could not reach the race server", mFailBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
+                mFail = false;
+                go(back());
+            }
+            return;
+        }
         if (PcUiTake(kPcUiBack)) {
             if (!mReady && !m.fromLobby && PcHubGetQueue().state != kPcHubQueueIdle)
                 PcHubQueueCancel();
@@ -992,6 +1012,8 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
     }
 
     bool mReady;
+    bool mFail;                     ///< round H3: the hand-off's failure popup is up
+    char mFailBody[320];
 };
 
 } // namespace

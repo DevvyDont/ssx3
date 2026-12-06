@@ -177,7 +177,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgDesync ? t : 0;
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgLoadState ? t : 0;     // round H3: up to the load messages
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -292,6 +292,7 @@ int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m)
     WHead(b, kNetMsgStart, c);
     W32(b, m->startUs);
     W32(b, m->periodNs);
+    W8(b, m->late);
     return Done(b);
 }
 
@@ -299,6 +300,7 @@ int PcNetReadStart(PcNetBuf* b, PcNetStartMsg* m)
 {
     m->startUs = R32(b);
     m->periodNs = R32(b);
+    m->late = (uint8_t)R8(b);
     return b->ok && m->periodNs >= 1000000u && m->periodNs <= 100000000u;
 }
 
@@ -469,6 +471,45 @@ int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m)
     for (i = 0; i < m->numGroups; i++) {
         m->groups[i] = R32(b);
     }
+    return b->ok;
+}
+
+int PcNetWriteLoading(PcNetBuf* b, const PcNetClock* c, int percent)
+{
+    WHead(b, kNetMsgLoading, c);
+    W8(b, (unsigned int)(percent < 0 ? 0 : percent > 100 ? 100 : percent));
+    return Done(b);
+}
+
+int PcNetReadLoading(PcNetBuf* b, int* percent)
+{
+    *percent = (int)R8(b);
+    return b->ok && *percent <= 100;
+}
+
+int PcNetWriteLoadState(PcNetBuf* b, const PcNetClock* c, const PcNetLoadStateMsg* m)
+{
+    int i;
+    WHead(b, kNetMsgLoadState, c);
+    W8(b, m->numSlots);
+    for (i = 0; i < m->numSlots && i < kNetMaxSlots; i++) {
+        W8(b, m->state[i]);
+    }
+    W16(b, m->deadlineMs);
+    return Done(b);
+}
+
+int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m)
+{
+    int i;
+    m->numSlots = (uint8_t)R8(b);
+    if (!b->ok || m->numSlots > kNetMaxSlots) {
+        return 0;
+    }
+    for (i = 0; i < m->numSlots; i++) {
+        m->state[i] = (uint8_t)R8(b);
+    }
+    m->deadlineMs = (uint16_t)R16(b);
     return b->ok;
 }
 

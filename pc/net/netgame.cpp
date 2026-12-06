@@ -193,8 +193,8 @@ void* HashThread(void* arg)
     g.hashMs = (PlatNetNowNs() - t0) / 1e6;
     fprintf(stderr, "[net] data hash %08x: %.1f MB of simulation data in %.0f ms\n", g.dataHash,
             g.hashBytes / 1048576.0, g.hashMs);
-    if (g.mode == kClient && e && *e) {
-        g.dataHash = (uint32_t)strtoul(e, NULL, 16);    // the refusal's test
+    if ((g.mode == kClient || g.armed) && e && *e) {
+        g.dataHash = (uint32_t)strtoul(e, NULL, 16);    // the refusal's test (round H3: the hub's header too)
     }
     g.hashState = 2;
     return NULL;
@@ -262,7 +262,9 @@ float sPadNow[kNetButtons];     ///< the scripted pad as of the last tick asked
 
 /**
  * Reads SSX3_NET_PAD=file (tests: a scripted client): pc/net/race's input format, "tick slot k=v ...", a value holding
- * until changed (tools: the n1a round's ride2in.py). @return 1 when read
+ * until changed (tools: the n1a round's ride2in.py). Each session's Open reads it afresh (round H3: a hub process
+ * races again; the last race's list went on from its count with no room, past its end into the heap). @return 1 when
+ * read
  */
 int ReadPadScript()
 {
@@ -270,6 +272,10 @@ int ReadPadScript()
     char line[512];
     FILE* f = path && *path ? fopen(path, "r") : 0;
     int cap = 0;
+    free(sPadEv);
+    sPadEv = NULL;
+    sPadCount = sPadNext = 0;
+    memset(sPadNow, 0, sizeof sPadNow);
     if (!f) {
         return 0;
     }
@@ -417,6 +423,12 @@ int Open()
             return g.mode = kOff, 0;
         }
         cfg.sec = secure ? &sc : NULL;
+        {
+            // round H3: SSX3_NET_LOAD_WAIT=ms: the load deadline (the service's races: 20000); unset, the start
+            // waits for every slot (the .bat races and the tests)
+            const char* w = getenv("SSX3_NET_LOAD_WAIT");
+            cfg.loadWaitMs = w && atoi(w) > 0 ? atoi(w) : 0;
+        }
         g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
         if (!g.srv || PcNetServerOpen(g.srv, &cfg) < 0) {
             PcSecWipe(&sc, sizeof sc);
@@ -485,11 +497,13 @@ void ServerFrame(struct cGame* game, uint64_t now)
     int t, i;
     PcNetServerPoll(g.srv, now);
     if (!g.started) {
-        if (game && !g.announced && PcRaceAtBarrier() && PcNetServerAllReady(g.srv)) {
+        int all = PcNetServerAllReady(g.srv);
+        if (game && !g.announced && PcRaceAtBarrier() && (all || PcNetServerLoadDue(g.srv, now))) {
             g.announced = 1;
             g.startNs = now + (uint64_t)kStartLeadMs * 1000000ull;
+            fprintf(stderr, "[net] server: %s: the race starts in %d ms\n", all ? "every player is ready"
+                    : "the load deadline (the late slots start on the bot)", kStartLeadMs);
             PcNetServerStart(g.srv, g.startNs, kPeriodNs);
-            fprintf(stderr, "[net] server: every player is ready: the race starts in %d ms\n", kStartLeadMs);
         }
         if (!g.announced || now < g.startNs) {
             return;
@@ -903,8 +917,8 @@ void ClientFrame(struct cGame* game, uint64_t now)
         if (g.loaded && game && PcRaceAtBarrier()) {
             PcNetClientReady(c);
         }
-        if (!PcNetClientStartDue(c, now) || (g.resyncing && !(g.loaded && game && PcRaceAtBarrier()))) {
-            return;
+        if (!PcNetClientStartDue(c, now) || ((g.resyncing || c->late) && !(g.loaded && game && PcRaceAtBarrier()))) {
+            return;                 // (round H3: a late start, the load deadline's, waits for our own barrier too)
         }
         PcRaceStart();
         g.started = 1;
@@ -1527,4 +1541,54 @@ extern "C" void PcNetHubReset(void)
 {
     g.hubFailed = 0;
     g.hub = 0;
+}
+
+extern "C" int PcNetHubDataHash(unsigned int* hash)
+{
+    if (!g.armed) {
+        return 0;
+    }
+    if (g.hashState == 0) {
+        g.hashState = 1;            // the data hash on its thread now (the hub's calls carry it: TOKENS.md 5)
+        if (pthread_create(&g.hashThread, NULL, HashThread, NULL) != 0) {
+            HashThread(NULL);
+        }
+    }
+    if (g.hashState != 2) {
+        return 0;
+    }
+    *hash = g.dataHash;
+    return 1;
+}
+
+extern "C" void PcNetLoadProgress(int percent)
+{
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && !g.started) {
+        g.cli->loadPct = percent < 0 ? 0 : percent > 100 ? 100 : percent;   // the pump sends it (every 250 ms)
+    }
+    pthread_mutex_unlock(&g.mu);
+}
+
+extern "C" int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs)
+{
+    int n = 0, i;
+    *deadlineMs = -1;
+    *pingMs = -1;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli) {
+        const PcNetClient* c = g.cli;
+        n = c->load.numSlots < maxSlots ? c->load.numSlots : maxSlots;
+        for (i = 0; i < n; i++) {
+            state[i] = c->load.state[i];
+        }
+        if (n && c->load.deadlineMs != kNetLoadNoDeadline) {
+            // the time left as the server said it, less the time since (the screen counts down between messages)
+            uint64_t since = (PlatNetNowNs() - c->loadNs) / 1000000ull;
+            *deadlineMs = since < c->load.deadlineMs ? (int)(c->load.deadlineMs - since) : 0;
+        }
+        *pingMs = c->rttMs >= 0.0 ? (int)(c->rttMs + 0.5) : -1;
+    }
+    pthread_mutex_unlock(&g.mu);
+    return n;
 }

@@ -30,6 +30,9 @@
 #include "../../host/plat/hostlog.h"
 #include "../net/nethub.h"
 
+extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as pc/net/race.cpp)
+extern "C" int atoi(const char* s);
+
 namespace {
 
 enum Step {
@@ -44,6 +47,12 @@ enum { kStartGameState = 23 };  ///< cFECustom::getNextState's case that sets a 
 int gStep;
 PcHubRace gRace;
 int gReturn;                    ///< the next front end's start opens the hub (hub_return)
+int gRacesBack;                 ///< races this process came back from (SSX3_HUB_TEST's raced:N)
+char gFailWhy[200];             ///< round H3: the newest hand-off failure, for the error popup (PcHubTakeRaceFailure)
+bool gFailNew;
+unsigned int gReadyMs;          ///< when race.ready came (SSX3_HUB_TEST_HOLD)
+unsigned int gConnectMs;        ///< round H3: when the connect began, or the data hash was done if later
+const unsigned int kConnectWaitMs = 10000;
 
 /** The game module from the front end: the real front end's custom interface, its case 23 (as Track Packs does). */
 bool StartGameModule()
@@ -64,10 +73,19 @@ bool StartGameModule()
     return true;
 }
 
+/** Tests (round H3): SSX3_HUB_TEST_HOLD=ms holds the connect after race.ready (a slow rider: the AUTO deadline). */
+bool HoldConnect()
+{
+    const char* hold = getenv("SSX3_HUB_TEST_HOLD");
+    return hold && atoi(hold) > 0 && PcHubNowMs() - gReadyMs < (unsigned int)atoi(hold);
+}
+
 /** The hand-off failed: back to idle, the reason in the log. */
 void Fail(const char* why)
 {
     HostLog("hub", "race hand-off: %s; the race goes on without this client (AUTO), the hub stays up", why);
+    snprintf(gFailWhy, sizeof gFailWhy, "%s", why);
+    gFailNew = true;
     PcNetHubReset();
     gStep = kStepIdle;
     memset(&gRace, 0, sizeof gRace);
@@ -87,12 +105,15 @@ void PcHubRaceReady(const PcHubRace& r)
     }
     gRace = r;
     gStep = kStepReady;
+    gReadyMs = PcHubNowMs();
 }
 
 void PcHubRaceFrame(void)
 {
     switch (gStep) {
     case kStepReady:
+        if (HoldConnect())
+            return;
         if (!PcNetHubConnect(gRace.server, gRace.token, gRace.tokenBytes, gRace.slot)) {
             Fail("pc/net refused the session");
             return;
@@ -100,6 +121,7 @@ void PcHubRaceFrame(void)
         memset(gRace.token, 0, sizeof gRace.token);     // pc/net holds it now
         HostLog("hub", "race hand-off: race %d, connecting to %s as slot %d", gRace.raceId, gRace.server, gRace.slot);
         gStep = kStepConnecting;
+        gConnectMs = PcHubNowMs();
         break;
     case kStepConnecting: {
         int st = PcNetHubPoll();
@@ -107,6 +129,15 @@ void PcHubRaceFrame(void)
             char why[200];
             snprintf(why, sizeof why, "the race session failed (%s)", PcNetHubFailText());
             Fail(why);
+            return;
+        }
+        unsigned int hash, now = PcHubNowMs();
+        if (!PcNetHubDataHash(&hash)) {
+            gConnectMs = now;               // the 10 s count from the data hash's end
+        } else if (st == kPcNetHubConnecting && now - gConnectMs > kConnectWaitMs) {
+            // round H3: HUB.md 2.7: no word from the race server in 10 s: UDP blocked, or the server gone. The race
+            // goes on with AUTO; Rejoin Race stays on the hub.
+            Fail("no reply from the race server in 10 s");
             return;
         }
         if (st != kPcNetHubLoad)
@@ -130,6 +161,21 @@ int PcHubRacing(void)
     return gStep != kStepIdle;
 }
 
+int PcHubTakeRaceFailure(char* why, int size)
+{
+    if (!gFailNew)
+        return 0;
+    gFailNew = false;
+    snprintf(why, size, "%s", gFailWhy);
+    return 1;
+}
+
+/** The races this process came back from (hub_return's count; SSX3_HUB_TEST's raced:N). */
+int PcHubRacesBack(void)
+{
+    return gRacesBack;
+}
+
 /**
  * hub_return (cRealFE::loadStartState's title case: the front end after a game module): after a hub race the hub
  * opens in place of the title: the lobby when this client is in one (its post-race state), else the hub's first page
@@ -143,6 +189,7 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
         return 0;
     PcHubUpdate();          // what came in during the race (no hub page pumped it): the results, the lobby, the vote
     gReturn = 0;
+    gRacesBack++;
     gStep = kStepIdle;
     PcNetHubReset();
     // the lobby screen: the lobby's post-race state, or (pc/ui's screens) a quick match's standings and its vote when

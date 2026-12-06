@@ -53,6 +53,8 @@ struct PcNetServerCfg {
     const char* desc;           ///< the race descriptor sent in the accept (text, < kNetMaxDesc bytes)
     const PcNetSimCfg* sim;     ///< the conditioner (null: SSX3_NET_SIM)
     const PcSecServer* sec;     ///< round N3A: connect tokens and sealed datagrams (null: plain, LAN / test mode)
+    int loadWaitMs;             ///< round H3: the load deadline: the race starts this long after the first ready
+                                ///< player, the late ones on the bot (kNetLoadAuto); 0: wait for every slot
 };
 
 /** One connected client, as the server sees it (a human slot, or a spectator). */
@@ -83,6 +85,8 @@ struct PcNetServerClient {
     int early[kNetEarlyWindow]; ///< arrival earliness of the newest inputs, 1/256 tick
     int earlyN, earlyPos;
     uint32_t nInputs, nLate, nMissing, nCarried, nAhead, nDup;   ///< statistics
+    int loadPct;                ///< round H3: the newest kNetMsgLoading (0 .. 100)
+    int late;                   ///< round H3: not ready at the start (the deadline): the bot's from tick 0
 };
 
 /** The server. */
@@ -108,6 +112,8 @@ struct PcNetServer {
     int endTick;                ///< the race's end (-1: running)
     PcNetBotFn bot;             ///< null: an absent slot repeats its last input
     uint64_t sendNs;            ///< the time base of the clock block (the server's clock)
+    uint64_t loadDeadlineNs;    ///< round H3: when the late slots are left to the bot (0: no deadline runs)
+    uint64_t loadSentNs;        ///< the newest kNetMsgLoadState round
 };
 
 /** Opens the server's socket. @return 0, or -1 */
@@ -119,7 +125,11 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs);
 /** True when every human slot has a client that reported ready (at the load barrier). */
 int PcNetServerAllReady(const PcNetServer* s);
 
-/** Announces the start: tick 0 is due at @p startNs (server clock), ticks every @p periodNs. */
+/** Round H3: true once the load deadline has passed (cfg.loadWaitMs after the first ready player). */
+int PcNetServerLoadDue(const PcNetServer* s, uint64_t nowNs);
+
+/** Announces the start: tick 0 is due at @p startNs (server clock), ticks every @p periodNs. A human slot that is not
+ *  ready (the load deadline) starts on the bot (late; round H3). */
 void PcNetServerStart(PcNetServer* s, uint64_t startNs, uint32_t periodNs);
 
 /**
@@ -244,6 +254,11 @@ struct PcNetClient {
     int16_t earlyMean, earlySpread;
     double rate;                ///< the tick rate factor (1 = real time)
     PcNetClientStats st;
+    int loadPct;                ///< round H3: the load's percentage to report (-1: none yet; PcNetClientSetLoad)
+    uint64_t loadSentNs;        ///< the newest kNetMsgLoading
+    PcNetLoadStateMsg load;     ///< the server's newest kNetMsgLoadState (numSlots 0: none yet)
+    uint64_t loadNs;            ///< when it came
+    int late;                   ///< the start said late: this slot is the bot's from tick 0 until the handover
 };
 
 /**

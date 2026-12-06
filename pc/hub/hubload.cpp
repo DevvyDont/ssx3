@@ -16,8 +16,10 @@
 //   - the event on the right: the course picture (COURSPIC's), the track, the mode, the riders (with the AI count) and
 //     the server; the local load as the game counts it ("41% Loading...", cAppMan::LoadTimer), then READY and who
 //     everyone waits for; one bar segment per rider (yours outlined) and "N of 6 ready"; a tip.
-// The other riders' progress needs the race protocol (UX1.md 8.4's kNetMsgLoading / kNetMsgLoadState, round H3):
-// until it feeds PcHubLoadSetSlot their cards say "loading". No simulation effect: nothing here reaches the race.
+// The other riders' progress comes through the race server (round H3, protocol 5: UX1.md 8.4's kNetMsgLoading /
+// kNetMsgLoadState): each frame sends this client's percentage (PcNetLoadProgress) and feeds the server's last word on
+// every slot and the AUTO deadline (PcNetLoadState) to PcHubLoadSetSlot / PcHubLoadSetDeadline. No simulation effect:
+// nothing here reaches the race.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -33,6 +35,7 @@
 #include "hubpage.h"
 #include "hubui.h"
 #include "../classic.h"
+#include "../net/nethub.h"
 #include "../net/race.h"
 #include "../../host/plat/hostlog.h"
 
@@ -58,6 +61,7 @@ struct LoadOverlay {
     int deadlineMs;
     unsigned int readyMs[kPcRaceSlots];     ///< when the card turned ready (its shine), 0: not yet
     bool logged;
+    bool fed;                   ///< the race server's load states have come (round H3)
 } gLoad;
 
 bool On()
@@ -313,6 +317,12 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     if (localPercent < 100) {
         snprintf(big, sizeof big, "%d%%", localPercent);
         snprintf(line, sizeof line, "Loading...");
+        if (gLoad.deadlineMs >= 0) {
+            // round H3: a rider is ready and the server's deadline runs: this slow rider starts on AUTO at 0
+            int sec = (gLoad.deadlineMs + 999) / 1000;
+            snprintf(line, sizeof line, "Loading...  -  AUTO in %d:%02d", sec / 60, sec % 60);
+            lineC = kPcUiAmber;
+        }
     } else {
         snprintf(big, sizeof big, "READY");
         bigC = kPcUiLime;
@@ -396,6 +406,32 @@ void PcHubLoadSetDeadline(int msLeft)
     gLoad.deadlineMs = msLeft;
 }
 
+namespace {
+
+/** Round H3: the local load to the race server, and its word on every slot and the deadline into the cards. */
+void NetFeed()
+{
+    int pct = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
+    PcNetLoadProgress(pct);
+    unsigned char st[kPcRaceSlots];
+    int deadline = -1, ping = -1;
+    int n = PcNetLoadState(st, kPcRaceSlots, &deadline, &ping);
+    for (int i = 0; i < n && i < gLoad.desc.humans; i++) {
+        if (i == gLoad.local)
+            gLoad.ping[i] = ping;           // (its load is the game's own counter)
+        else
+            PcHubLoadSetSlot(i, st[i] == 0xFF ? kPcHubLoadUnknown : st[i], -1);
+    }
+    if (n) {
+        if (!gLoad.fed)
+            HostLog("hub", "loading: the race server's load states arrive (%d slots)", n);
+        gLoad.fed = true;
+        PcHubLoadSetDeadline(deadline);
+    }
+}
+
+} // namespace
+
 /** game_load_pictures (cGameLoadScreen::loadTexture): online, the screen's pictures are not uploaded. */
 extern "C" int PcHook_game_load_pictures(struct cGameLoadScreen* screen)
 {
@@ -413,6 +449,7 @@ extern "C" int PcHook_game_load_2d(struct cGameLoadScreen* screen)
     if (!On() || !PcUiAssetsLoad())
         return 0;
     Open();
+    NetFeed();
     if (!gLoad.logged) {
         gLoad.logged = true;
         HostLog("hub", "loading: pc/ui's loading screen, race %d, %d riders (%d humans), local slot %d", gLoad.race,

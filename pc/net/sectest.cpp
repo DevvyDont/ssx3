@@ -470,7 +470,9 @@ void Decode(const uint8_t* d, int n)
     static PcNetInputMsg in;
     static PcNetFrameMsg fr;
     static PcNetDesyncMsg ds;
+    PcNetLoadStateMsg ls;
     PcNetBuf b;
+    memset(&ls, 0, sizeof ls);
     PcNetClock k;
     PcNetConnectMsg cm;
     PcNetRejectMsg rj;
@@ -488,6 +490,8 @@ void Decode(const uint8_t* d, int n)
     case kNetMsgBye: PcNetReadBye(&b, &r); break;
     case kNetMsgCaughtUp: PcNetReadCaughtUp(&b, &t); break;
     case kNetMsgDesync: PcNetReadDesync(&b, &ds); break;
+    case kNetMsgLoading: PcNetReadLoading(&b, &r); break;
+    case kNetMsgLoadState: PcNetReadLoadState(&b, &ls); break;
     default: break;
     }
 }
@@ -554,7 +558,9 @@ int PcSecFuzz(int seconds)
         static PcNetFrameMsg fr;
         static PcNetDesyncMsg ds;
         PcNetRejectMsg rj = {1, 2, 3, 4};
-        PcNetStartMsg sm = {5, 16683333};
+        PcNetStartMsg sm = {5, 16683333, 0};
+        PcNetLoadStateMsg ls;
+        memset(&ls, 0, sizeof ls);
         acc.descLen = 20;
         memcpy(acc.desc, "ssx3race 1\nlocation 0", 20);
         acc.numSlots = 2;
@@ -577,6 +583,10 @@ int PcSecFuzz(int seconds)
         SEED(PcNetWriteFrame(&b, &k, &fr))
         SEED(PcNetWriteDesync(&b, &k, &ds))
         SEED(PcNetWriteReady(&b, &k))
+        SEED(PcNetWriteLoading(&b, &k, 50))
+        ls.numSlots = 6;
+        ls.deadlineMs = 9000;
+        SEED(PcNetWriteLoadState(&b, &k, &ls))
 #undef SEED
     }
     if (PcSecAvailable()) {

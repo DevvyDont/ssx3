@@ -29,7 +29,14 @@
 #endif
 
 #include "hub.h"
+#include "hubui.h"
+#include "../net/nethub.h"
 #include "../../host/plat/hostlog.h"
+
+namespace {
+unsigned int gDataHash;         ///< round H3: the game data's hash (pc/net/datahash, PcNetHubDataHash) once known
+int gDataKnown;                 ///< set (atomically) once gDataHash holds it; the worker threads read both
+} // namespace
 
 #ifndef SSX3_BUILD_REV
 #define SSX3_BUILD_REV "unknown"
@@ -349,9 +356,11 @@ struct Conn {
     int open(const char* host, int port, const char* method, const char* path, const char* auth, const char* body,
              int recvMs)
     {
-        char headers[512];
+        char headers[512], data[40] = "";
         int blen = body ? (int)strlen(body) : 0;
-        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n%s%s%s%s", SSX3_BUILD_REV,
+        if (__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE))
+            snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
+        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n%s%s%s%s%s", SSX3_BUILD_REV, data,
                  auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
                  body ? "Content-Type: application/json\r\n" : "");
 #ifdef _WIN32
@@ -575,6 +584,12 @@ struct HttpBackend : public PcHubBackend {
     virtual void pump(unsigned int nowMs, PcHubSink& out)
     {
         (void)nowMs;
+        unsigned int dh;
+        if (!gDataKnown && PcNetHubDataHash(&dh)) {
+            gDataHash = dh;                     // round H3: the game data's hash rides on every call from now on
+            __atomic_store_n(&gDataKnown, 1, __ATOMIC_RELEASE);
+            HostLog("hub", "http: the game data's hash %08x goes with each call (X-SSX3-Data)", dh);
+        }
         for (;;) {
             Item it;
             pthread_mutex_lock(&mu);
@@ -611,6 +626,9 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "engine", t->engine, sizeof t->engine);
         d.str(o, "title", t->title, sizeof t->title);
         t->mode = d.num(o, "mode", 0);
+        const char* own = t->pack < 0 ? PcHubLocationName(t->location) : "";
+        if (own && own[0])
+            snprintf(t->title, sizeof t->title, "%s", own);     // round H3: an SSX 3 track's name is the game's own
     }
     void member(const Doc& d, int o, PcHubMember* m)
     {
@@ -660,6 +678,7 @@ struct HttpBackend : public PcHubBackend {
         d.str(o, "name", it.u.me.name, sizeof it.u.me.name);
         it.u.me.level = d.num(o, "level", 0);
         it.u.me.progress = d.num(o, "progress", 0);
+        it.u.me.activeRace = d.num(o, "active_race", 0);
         snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
     }
     void queue(const Doc& d, int o)
@@ -811,7 +830,7 @@ struct HttpBackend : public PcHubBackend {
     }
 
     /** The stand-in sign-in (H5: the device flow): POST /v1/auth/dev {name} -> {access, me}. @return 1 when in */
-    bool signIn()
+    bool signIn(int* failSt = 0, Buf* failReply = 0)
     {
         pthread_mutex_lock(&mu);
         bool in = access[0] != 0;
@@ -819,12 +838,17 @@ struct HttpBackend : public PcHubBackend {
         if (in)
             return true;
         char body[96];
-        Buf reply;
+        Buf own;
+        Buf& reply = failReply ? *failReply : own;  // round H3: a refusal's body goes back to the caller
+        reply.clear();
         snprintf(body, sizeof body, "{\"name\":\"%s\"}", name_);
         int st = call("POST", "/v1/auth/dev", body, &reply);
         Doc d;
-        if (st != 200 || !d.parse(reply.c_str()))
+        if (st != 200 || !d.parse(reply.c_str())) {
+            if (failSt)
+                *failSt = st == 200 ? -1 : st;  // round H3: the refusal's own status (426 Update needed), not -1
             return false;
+        }
         pthread_mutex_lock(&mu);
         d.str(0, "access", access, sizeof access);
         apply(d, 0);
@@ -833,6 +857,7 @@ struct HttpBackend : public PcHubBackend {
         pthread_mutex_unlock(&mu);
         HostLog("hub", "http: signed in to %s:%d as %s (account %d)", host, port, name_[0] ? name_ : "(the service's "
                 "pick)", myId);
+        reply.clear();                      // the caller's call goes in the same buffer
         return access[0] != 0;
     }
 
@@ -859,6 +884,16 @@ struct HttpBackend : public PcHubBackend {
         pthread_mutex_unlock(&mu);
         riders(r.riders, rid, sizeof rid);
         snprintf(body, sizeof body, "{}");
+        if (r.kind == kPcHubReqQueue || r.kind == kPcHubReqLobbyCreate || r.kind == kPcHubReqLobbyJoin) {
+            // round H3: these carry the data hash (TOKENS.md 5): wait for it (the hub's first pump starts it), 30 s
+            for (int i = 0; i < 600 && !__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE); i++) {
+#ifdef _WIN32
+                Sleep(50);
+#else
+                usleep(50000);
+#endif
+            }
+        }
         switch (r.kind) {
         case kPcHubReqStatus: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/status"); break;
         case kPcHubReqMe: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/me"); break;
@@ -901,6 +936,7 @@ struct HttpBackend : public PcHubBackend {
             snprintf(body, sizeof body, "{\"member\":%d}", r.member);
             break;
         case kPcHubReqLobbyStart: snprintf(path, sizeof path, "/v1/lobbies/%d/start", lid); break;
+        case kPcHubReqRejoin: snprintf(path, sizeof path, "/v1/races/%d/rejoin", r.race); break;
         case kPcHubReqVote:
             snprintf(path, sizeof path, "/v1/races/%d/vote", race);
             snprintf(body, sizeof body, "{\"again\":%s}", r.flag ? "true" : "false");
@@ -910,13 +946,17 @@ struct HttpBackend : public PcHubBackend {
             break;
         }
         Buf reply;
-        int st = signIn() ? call(method, path, hasBody ? body : 0, &reply) : -1;
+        int st = -1;
+        if (signIn(&st, &reply))
+            st = call(method, path, hasBody ? body : 0, &reply);
         if (st == 401) {                    // the stub restarted: sign in again, once
             pthread_mutex_lock(&mu);
             access[0] = 0;
             pthread_mutex_unlock(&mu);
             reply.clear();
-            st = signIn() ? call(method, path, hasBody ? body : 0, &reply) : -1;
+            st = -1;
+            if (signIn(&st, &reply))
+                st = call(method, path, hasBody ? body : 0, &reply);
         }
         Doc d;
         bool json = st >= 0 && d.parse(reply.c_str());
@@ -929,10 +969,12 @@ struct HttpBackend : public PcHubBackend {
         if (json)
             d.str(0, "error", word, sizeof word), d.str(0, "message", it.text, sizeof it.text);
         it.error = st >= 200 && st < 300 ? kPcHubOk : ErrorKind(st, word);
-        if (r.kind == kPcHubReqStatus && st < 0) {   // the status row: unreachable
+        if ((r.kind == kPcHubReqStatus && st < 0) || it.error == kPcHubOldBuild || it.error == kPcHubDataMismatch) {
+            // the status row: unreachable; round H3: any call's 426 (Update needed) or data_mismatch (S17) too
             Item& s = push(Item::kStatus);
             s.u.status.known = true;
-            s.u.status.error = kPcHubUnreachable;
+            s.u.status.error = st < 0 ? kPcHubUnreachable : it.error;
+            snprintf(s.u.status.message, sizeof s.u.status.message, "%s", it.text);
         }
         pthread_mutex_unlock(&mu);
     }

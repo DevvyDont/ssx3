@@ -256,8 +256,9 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             }
         }
         reason = slot < 0 ? kNetRejectFull : 0;
-    } else if (s->started) {
-        reason = kNetRejectStarted;
+    } else if (s->started && !(sec && m->wantSlot >= 0 && m->wantSlot < s->cfg.numSlots
+                                 && !s->cl[m->wantSlot].used && s->cl[m->wantSlot].late)) {
+        reason = kNetRejectStarted;     // (round H3: a token's slot left empty at the load deadline may still join)
     } else {
         for (i = 0; i < s->cfg.numSlots && slot < 0; i++) {
             if (!s->cl[i].used && (m->wantSlot < 0 || m->wantSlot == i)) {
@@ -318,6 +319,10 @@ void SrvConnect(PcNetServer* s, const PlatNetAddr* from, int peer, const PcNetCo
             } else {
                 fprintf(stderr, "[net] server: %s is slot %d (rider %d)\n", PlatNetAddrStr(from, a), slot,
                         s->cfg.slotRider[slot]);
+                if (s->started) {
+                    c->late = 1;    // round H3: after the load deadline: the bot keeps the slot until the handover
+                    BotTakes(s, c, "a late join");
+                }
             }
         }
     }
@@ -334,6 +339,7 @@ void SrvSendStart(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
     PcNetStartMsg m;
     m.startUs = Us(s->startNs);
     m.periodNs = s->periodNs;
+    m.late = (uint8_t)(c->late != 0);
     PcNetBufInit(&b, buf, sizeof buf, 0);
     SrvSend(s, c, buf, PcNetWriteStart(&b, &k, &m), nowNs);
     c->lastStartNs = nowNs;
@@ -543,6 +549,37 @@ void SrvCaughtUp(PcNetServer* s, PcNetServerClient* c, int simTick)
 
 } // namespace
 
+/**
+ * Round H3: every slot's load (kNetMsgLoadState: 0 .. 100, READY, AUTO, none) and the deadline's time left, to each
+ * client that is not racing yet (every 250 ms: the loading screens' cards; a late loader's after the start).
+ */
+void SrvSendLoadState(PcNetServer* s, uint64_t nowNs)
+{
+    unsigned char buf[64];
+    PcNetLoadStateMsg m;
+    int i;
+    m.numSlots = (uint8_t)s->cfg.numSlots;
+    for (i = 0; i < s->cfg.numSlots && i < kNetMaxSlots; i++) {
+        const PcNetServerClient* c = &s->cl[i];
+        m.state[i] = (uint8_t)(c->late && !c->started ? kNetLoadAuto : !c->used ? kNetLoadNone
+                               : c->ready || c->started ? kNetLoadReady : c->loadPct);
+    }
+    m.deadlineMs = kNetLoadNoDeadline;
+    if (s->loadDeadlineNs && !s->started) {
+        uint64_t left = s->loadDeadlineNs > nowNs ? (s->loadDeadlineNs - nowNs) / 1000000ull : 0;
+        m.deadlineMs = (uint16_t)(left < kNetLoadNoDeadline ? left : kNetLoadNoDeadline - 1);
+    }
+    for (i = 0; i < kNetMaxClients; i++) {
+        PcNetServerClient* c = &s->cl[i];
+        if (c->used && !c->started) {
+            PcNetBuf b;
+            PcNetClock k = SrvClock(c, nowNs);
+            PcNetBufInit(&b, buf, sizeof buf, 0);
+            SrvSend(s, c, buf, PcNetWriteLoadState(&b, &k, &m), nowNs);
+        }
+    }
+}
+
 void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
 {
     unsigned char msg[kNetMaxPacket];
@@ -584,6 +621,11 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
         }
         if (type == kNetMsgReady) {
             c->ready = 1;
+            if (!s->started && s->cfg.loadWaitMs > 0 && !s->loadDeadlineNs && !c->spectator) {
+                s->loadDeadlineNs = nowNs + (uint64_t)s->cfg.loadWaitMs * 1000000ull;   // round H3: the first ready
+                fprintf(stderr, "[net] server: slot %d is ready first: the others have %d ms\n", SlotOf(s, c),
+                        s->cfg.loadWaitMs);
+            }
             if (!s->started) {
                 SrvSendAccept(s, c, nowNs);     // the keep-alive (and a clock sample) while the others load
             }
@@ -606,6 +648,14 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             int32_t t;
             if (PcNetReadCaughtUp(&b, &t)) {
                 SrvCaughtUp(s, c, t);
+            }
+        } else if (type == kNetMsgLoading) {
+            int pct;
+            if (PcNetReadLoading(&b, &pct)) {
+                if (!c->loadPct && pct && !c->ready) {
+                    fprintf(stderr, "[net] server: slot %d reports its load (%d%%)\n", SlotOf(s, c), pct);
+                }
+                c->loadPct = pct;           // round H3: the loading screens' cards (kNetMsgLoadState)
             }
         } else if (type == kNetMsgDesync) {
             static PcNetDesyncMsg m;
@@ -638,6 +688,10 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             c->used = 0;
         }
     }
+    if (nowNs - s->loadSentNs >= 250000000ull) {
+        s->loadSentNs = nowNs;
+        SrvSendLoadState(s, nowNs);
+    }
     for (i = 0; i < kNetMaxPeers && s->tr.secMode; i++) {
         // round N3A: a handshake that never became a client (refused, or gone) frees its peer after 5 s of silence
         if (s->tr.peer[i].used && !ClientOfPeer(s, i) && nowNs - s->tr.peer[i].lastInNs > 5000000000ull) {
@@ -657,6 +711,11 @@ int PcNetServerAllReady(const PcNetServer* s)
     return 1;
 }
 
+int PcNetServerLoadDue(const PcNetServer* s, uint64_t nowNs)
+{
+    return s->loadDeadlineNs && nowNs >= s->loadDeadlineNs;
+}
+
 void PcNetServerStart(PcNetServer* s, uint64_t startNs, uint32_t periodNs)
 {
     int i;
@@ -665,6 +724,15 @@ void PcNetServerStart(PcNetServer* s, uint64_t startNs, uint32_t periodNs)
     s->periodNs = periodNs;
     for (i = 0; i < kNetMaxClients; i++) {
         s->cl[i].lastStartNs = 0;   // the next poll sends it
+    }
+    for (i = 0; i < s->cfg.numSlots; i++) {
+        PcNetServerClient* c = &s->cl[i];
+        if (!c->ready) {
+            // round H3: the load deadline: the bot rides the slot from tick 0; a loading client gets START with
+            // late set once it is ready and catches up as a rejoin does; a slot with no client yet may still join
+            c->late = 1;
+            BotTakes(s, c, c->used ? "not loaded at the deadline" : "no player at the deadline");
+        }
     }
 }
 
@@ -883,6 +951,7 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->ctrl = kNetCtrlPlayer;
     c->ctrlFrom = 0;
     c->lostAt = -1;
+    c->loadPct = -1;
     c->capFixed = kNetCapAdaptive;      // round N1C: the adaptive cap (notes/online/SESSION.md 8.6)
     c->cap = kNetPredictCap;
     c->holdDepth = 22;
@@ -1218,6 +1287,25 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             if (PcNetReadStart(&b, &c->start)) {
                 c->state = kNetStarted;
                 c->localStartNs = 0;
+                if (c->start.late && c->ctrl == kNetCtrlPlayer) {
+                    // round H3: the race started without us (the load deadline): the bot has our slot from tick 0;
+                    // fast-forward and take it back as a rejoin does
+                    c->late = 1;
+                    c->ctrl = kNetCtrlCatchUp;
+                    c->ctrlFrom = kNever;
+                    c->catchUpNs = nowNs;
+                    c->catchUpFrom = 0;
+                    fprintf(stderr, "[net] client: the race started without us (the load deadline): catching up\n");
+                }
+            }
+        } else if (type == kNetMsgLoadState) {
+            PcNetLoadStateMsg m;
+            if (PcNetReadLoadState(&b, &m)) {
+                if (!c->loadNs) {
+                    fprintf(stderr, "[net] client: the server's load states come (%d slots)\n", m.numSlots);
+                }
+                c->load = m;                // round H3: the loading screen's cards
+                c->loadNs = nowNs;
             }
         } else if (type == kNetMsgFrame && c->state >= kNetAccepted) {
             static PcNetFrameMsg m;
@@ -1286,6 +1374,13 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
             m.token = Own(c) >= 0 ? c->token : 0;
             CliSend(c, out, PcNetWriteConnect(&b, &k, &m), nowNs);
         }
+    }
+    if ((c->state == kNetAccepted || c->state == kNetReady || (c->state == kNetStarted && c->simTick < 0))
+        && c->loadPct >= 0 && nowNs - c->loadSentNs >= 250000000ull) {
+        c->loadSentNs = nowNs;      // round H3: the load's progress for the other riders' loading screens
+        k = CliClock(nowNs);
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteLoading(&b, &k, c->loadPct), nowNs);
     }
     if (c->lastRecvNs ? nowNs - c->lastRecvNs > 10000000000ull : nowNs - c->openNs > 120000000000ull) {
         fprintf(stderr, "[net] client: the server is silent: giving up\n");
