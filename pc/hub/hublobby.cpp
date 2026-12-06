@@ -171,6 +171,10 @@ struct cPCHubUiScreen : public cFEState {
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev))
             onHubEvent(ev);
+        if (!mLeaving && !PcHubRacing() && PcHubNeedsSignIn()) {
+            HostLog("hub", "ui: %s: signed out: the sign-in screen", mLog);   // round H5: expired or revoked
+            go(PcHubNewSignIn(mpEngine));
+        }
     }
 
     virtual bool onInputBegin(cUIInput* input)

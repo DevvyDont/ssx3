@@ -3,9 +3,15 @@
 //
 // The client side of the service's /v1 API (today tools/online/hub_stub.py on loopback, plain HTTP) behind
 // PcHubBackend:
-//   - a worker thread runs the requests in order: REST + JSON (sign-in first: the stand-in POST /v1/auth/dev {name},
-//     H5 replaces it with the device flow); each reply's body may carry any of the model's objects (status, me,
-//     queue, lobby, match, vote), which update the model as events do;
+//   - a worker thread runs the requests in order: REST + JSON; each reply's body may carry any of the model's objects
+//     (status, me, queue, lobby, match, vote), which update the model as events do;
+//   - round H5's sign-in, on the worker: a call that needs the account first renews the session from the refresh
+//     token (POST /v1/auth/refresh: a silent sign-in; rotated, so each answer's new token is stored again, protected:
+//     pc/hub/hubstore.cpp); none stored: the sign-in screen (the device flow: POST /v1/auth/device for a code, then
+//     the client's timer polls /v1/auth/device/token until it is confirmed on the web page); a 401 renews once, and a
+//     refused renewal (expired, revoked) forgets the stored token and signs out with the service's words. The test
+//     setting online_name keeps the stand-in POST /v1/auth/dev {name} instead (no refresh token, no sign-out).
+//     Tokens live here only (never in the model, settings.ini or a log);
 //   - an events thread holds GET /v1/events open (server-sent events, text/event-stream: `event:` and `data:` lines,
 //     a blank line ends one) and turns each event into model updates; it reconnects after a drop and asks for the
 //     status and you again (HUB.md section 5: state is fetched again, not replayed);
@@ -29,6 +35,7 @@
 #endif
 
 #include "hub.h"
+#include "hubstore.h"
 #include "hubui.h"
 #include "../net/nethub.h"
 #include "../../host/plat/hostlog.h"
@@ -356,7 +363,7 @@ struct Conn {
     int open(const char* host, int port, const char* method, const char* path, const char* auth, const char* body,
              int recvMs)
     {
-        char headers[512], data[40] = "";
+        char headers[kPcHubTokenMax + 256], data[40] = "";
         int blen = body ? (int)strlen(body) : 0;
         if (__atomic_load_n(&gDataKnown, __ATOMIC_ACQUIRE))
             snprintf(data, sizeof data, "X-SSX3-Data: %08x\r\n", gDataHash);   // round H3: TOKENS.md 5's check
@@ -366,7 +373,7 @@ struct Conn {
 #ifdef _WIN32
         if (!WinLoad())
             return status = -1;
-        wchar_t wh[64], wm[16], wp[128], wx[512];
+        wchar_t wh[64], wm[16], wp[128], wx[kPcHubTokenMax + 256];
         con = gWin.connect(gWin.session, Wide(host, wh, 64), (INTERNET_PORT)port, 0);
         req = con ? gWin.openRequest(con, Wide(method, wm, 16), Wide(path, wp, 128), NULL, WINHTTP_NO_REFERER,
                                      WINHTTP_DEFAULT_ACCEPT_TYPES, 0) : 0;
@@ -374,7 +381,8 @@ struct Conn {
             return status = -1;
         gWin.setTimeouts(req, 2000, 2000, 5000, recvMs);
         DWORD code = 0, size = sizeof code;
-        if (!gWin.sendRequest(req, Wide(headers, wx, 512), (DWORD)-1L, (LPVOID)body, (DWORD)blen, (DWORD)blen, 0)
+        if (!gWin.sendRequest(req, Wide(headers, wx, kPcHubTokenMax + 256), (DWORD)-1L, (LPVOID)body, (DWORD)blen,
+                              (DWORD)blen, 0)
             || !gWin.receiveResponse(req, NULL)
             || !gWin.queryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
                                   WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX))
@@ -468,7 +476,7 @@ enum { kItemMax = 64, kRequestMax = 32 };
 
 /** What the threads hand to pump(): a reply, or one model update. */
 struct Item {
-    enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote } kind;
+    enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote, kAuth } kind;
     PcHubRequest req;
     int error;
     char text[kPcHubTextMax];
@@ -481,6 +489,7 @@ struct Item {
         PcHubLobby lobby;
         PcHubLastRace results;
         PcHubVote vote;
+        PcHubAuth auth;
         int goneType;
     } u;
     int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
@@ -497,6 +506,8 @@ int ErrorKind(int status, const char* word)
         {"maintenance", kPcHubMaintenance}, {"signed_out", kPcHubSignedOut}, {"banned", kPcHubBanned},
         {"old_build", kPcHubOldBuild},      {"data_mismatch", kPcHubDataMismatch}, {"full", kPcHubLobbyFull},
         {"not_found", kPcHubLobbyNotFound}, {"not_allowed", kPcHubNotAllowed}, {"no_server", kPcHubNoServer},
+        {"name_taken", kPcHubNameTaken},    {"name_invalid", kPcHubNameInvalid}, {"name_reserved", kPcHubNameInvalid},
+        {"expired_token", kPcHubCodeExpired}, {"access_denied", kPcHubDeclined},
     };
     for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
         if (!strcmp(word, kWords[i].word))
@@ -520,14 +531,21 @@ struct HttpBackend : public PcHubBackend {
     Item* items;                    ///< a ring of kItemMax (heap: a few KB each)
     int itemHead, itemCount;
     // the worker's and the events thread's view of the session (under mu)
-    char access[80];
+    char access[kPcHubTokenMax];
+    char refresh[kPcHubTokenMax];   ///< round H5: the refresh token (the stored one; rotated by each renewal)
+    char device[96];                ///< round H5: the device code being confirmed ("": none)
+    char service[80];               ///< "host:port": the stored token's service
+    PcHubAuth authNow;              ///< round H5: the sign-in as last pushed
+    bool dev;                       ///< online_name: the stand-in sign-in (POST /v1/auth/dev)
+    bool nameSet;                   ///< the account has its rider name (the last me)
+    int session;                    ///< bumps when the account signed in changes: an older event stream is dropped
     int myId;
     int lobbyId, ticket, raceId;
     int signIns;
 
     HttpBackend(const char* address, const char* name)
-        : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), myId(0), lobbyId(0),
-          ticket(0), raceId(0), signIns(0)
+        : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
+          session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0)
     {
         snprintf(host, sizeof host, "127.0.0.1");
         const char* colon = address ? strrchr(address, ':') : 0;
@@ -537,10 +555,54 @@ struct HttpBackend : public PcHubBackend {
         if (port <= 0 || port > 65535)
             port = 47800;
         snprintf(name_, sizeof name_, "%s", name ? name : "");
-        access[0] = 0;
+        snprintf(service, sizeof service, "%s:%d", host, port);
+        access[0] = refresh[0] = device[0] = 0;
+        memset(&authNow, 0, sizeof authNow);
+        dev = name_[0] != 0;
+        authNow.dev = dev;
+        // round H5: a stored sign-in renews at the first call (Checking); none: the sign-in screen at once
+        authNow.state = dev || PcHubStoreLoad(service, refresh, sizeof refresh) ? kPcHubAuthChecking
+                                                                                : kPcHubAuthSignedOut;
         items = new Item[kItemMax];
         pthread_mutex_init(&mu, NULL);
         pthread_cond_init(&cv, NULL);
+    }
+
+    virtual void startAuth(PcHubAuth* a)
+    {
+        pthread_mutex_lock(&mu);
+        *a = authNow;
+        pthread_mutex_unlock(&mu);
+    }
+
+    /** Round H5: the sign-in's new state, pushed when it changed (or @p always: new suggestions). Under mu. */
+    void setAuth(int state, int why, const char* text, bool always = false)
+    {
+        static const char* const kStates[] = {"unknown", "checking", "signed out", "starting", "waiting for the code",
+                                              "needs a rider name", "signed in"};
+        text = text ? text : "";
+        if (!always && authNow.state == state && authNow.why == why && !strcmp(authNow.text, text))
+            return;
+        authNow.state = state;
+        authNow.why = why;
+        snprintf(authNow.text, sizeof authNow.text, "%s", text);
+        if (state != kPcHubAuthWaiting)
+            authNow.expiresInMs = 0;
+        Item& it = push(Item::kAuth);
+        it.u.auth = authNow;
+        snprintf(it.text, sizeof it.text, "%s", text);
+        HostLog("hub", "http: sign-in: %s%s%s", kStates[state], text[0] ? ": " : "", text);
+    }
+
+    /** Round H5: signed out: the tokens and the waiting code dropped (and the stored token, @p forget). Under mu. */
+    void signedOut(int why, const char* text)
+    {
+        PcHubWipe(access, sizeof access);
+        PcHubWipe(refresh, sizeof refresh);
+        device[0] = 0;
+        lobbyId = ticket = raceId = 0;
+        session++;
+        setAuth(kPcHubAuthSignedOut, why, text);
     }
 
     virtual const char* name() const { return "http"; }
@@ -576,7 +638,7 @@ struct HttpBackend : public PcHubBackend {
             snprintf(it.text, sizeof it.text, "Too many requests at once.");
         } else {
             requests[(reqHead + reqCount++) % kRequestMax] = r;
-            pthread_cond_signal(&cv);
+            pthread_cond_broadcast(&cv);    // round H5: the events thread waits on cv too (signed out: no access)
         }
         pthread_mutex_unlock(&mu);
     }
@@ -612,6 +674,7 @@ struct HttpBackend : public PcHubBackend {
             case Item::kGone: out.lobbyGone(it.u.goneType, it.text); break;
             case Item::kResults: out.results(it.u.results); break;
             case Item::kVote: out.vote(it.u.vote, it.yesIds, it.yesCount); break;
+            case Item::kAuth: out.auth(it.u.auth); break;
             }
         }
     }
@@ -679,6 +742,8 @@ struct HttpBackend : public PcHubBackend {
         it.u.me.level = d.num(o, "level", 0);
         it.u.me.progress = d.num(o, "progress", 0);
         it.u.me.activeRace = d.num(o, "active_race", 0);
+        it.u.me.nameSet = nameSet = d.num(o, "name_set", 1) != 0;  // round H5 (a stub without it: named)
+        d.str(o, "account", it.u.me.account, sizeof it.u.me.account);
         snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
     }
     void queue(const Doc& d, int o)
@@ -816,12 +881,13 @@ struct HttpBackend : public PcHubBackend {
     /** One call: @return the status (-1 unreachable); @p out the body. */
     int call(const char* method, const char* path, const char* body, Buf* out)
     {
-        char auth[80];
+        char auth[kPcHubTokenMax];
         pthread_mutex_lock(&mu);
         snprintf(auth, sizeof auth, "%s", access);
         pthread_mutex_unlock(&mu);
         Conn c;
         int st = c.open(host, port, method, path, auth, body, 5000);
+        PcHubWipe(auth, sizeof auth);
         char buf[2048];
         int k;
         while (st >= 0 && (k = c.read(buf, sizeof buf)) > 0)
@@ -829,14 +895,51 @@ struct HttpBackend : public PcHubBackend {
         return st;
     }
 
-    /** The stand-in sign-in (H5: the device flow): POST /v1/auth/dev {name} -> {access, me}. @return 1 when in */
+    /**
+     * Round H5: a reply's tokens (access, and a rotated refresh token: stored again) and its objects; then the
+     * sign-in's state from the account's name. @p fresh: a new sign-in (the device flow), not a renewal.
+     */
+    void takeTokens(const Doc& d, bool fresh)
+    {
+        char rt[kPcHubTokenMax];
+        pthread_mutex_lock(&mu);
+        d.str(0, "access", access, sizeof access);
+        d.str(0, "refresh", rt, sizeof rt);
+        if (rt[0])
+            snprintf(refresh, sizeof refresh, "%s", rt);
+        if (fresh)
+            session++, lobbyId = ticket = raceId = 0;
+        apply(d, 0);
+        setAuth(nameSet ? kPcHubAuthSignedIn : kPcHubAuthNeedName, kPcHubWhyNone, "");
+        pthread_cond_broadcast(&cv);
+        pthread_mutex_unlock(&mu);
+        if (rt[0] && !PcHubStoreSave(service, rt))
+            HostLog("hub", "http: the sign-in works for this run only (not stored)");
+        PcHubWipe(rt, sizeof rt);
+    }
+
+    /**
+     * Round H5: the account's session for a call: the access token; else the test name's sign-in, or a renewal from
+     * the refresh token (the silent sign-in). @return 1 when in; else @p failSt the status (401: signed out)
+     */
     bool signIn(int* failSt = 0, Buf* failReply = 0)
     {
         pthread_mutex_lock(&mu);
-        bool in = access[0] != 0;
+        bool in = access[0] != 0, test = dev, have = refresh[0] != 0;
+        int state = authNow.state;
+        if (!in && !test && !have && state != kPcHubAuthStarting && state != kPcHubAuthWaiting)
+            setAuth(kPcHubAuthSignedOut, authNow.why, authNow.text);    // nothing to renew: the sign-in screen
         pthread_mutex_unlock(&mu);
         if (in)
             return true;
+        if (!test) {
+            if (!have) {
+                if (failSt)
+                    *failSt = 401;
+                return false;
+            }
+            return renew(failSt, failReply);
+        }
         char body[96];
         Buf own;
         Buf& reply = failReply ? *failReply : own;  // round H3: a refusal's body goes back to the caller
@@ -853,12 +956,170 @@ struct HttpBackend : public PcHubBackend {
         d.str(0, "access", access, sizeof access);
         apply(d, 0);
         signIns++;
+        setAuth(kPcHubAuthSignedIn, kPcHubWhyNone, "");
         pthread_cond_broadcast(&cv);
         pthread_mutex_unlock(&mu);
         HostLog("hub", "http: signed in to %s:%d as %s (account %d)", host, port, name_[0] ? name_ : "(the service's "
                 "pick)", myId);
         reply.clear();                      // the caller's call goes in the same buffer
         return access[0] != 0;
+    }
+
+    /** Round H5: POST /v1/auth/refresh {refresh}: the silent sign-in, or a 401's renewal. @return 1 when in */
+    bool renew(int* failSt, Buf* failReply)
+    {
+        Buf own;
+        Buf& reply = failReply ? *failReply : own;
+        reply.clear();
+        char* body = (char*)malloc(kPcHubTokenMax + 32);
+        if (!body)
+            return false;
+        pthread_mutex_lock(&mu);
+        snprintf(body, kPcHubTokenMax + 32, "{\"refresh\":\"%s\"}", refresh);
+        pthread_mutex_unlock(&mu);
+        int st = call("POST", "/v1/auth/refresh", body, &reply);
+        PcHubWipe(body, kPcHubTokenMax + 32);
+        free(body);
+        Doc d;
+        bool json = st >= 0 && d.parse(reply.c_str());
+        if (st == 200 && json) {
+            takeTokens(d, false);
+            HostLog("hub", "http: the session renewed (account %d)", myId);
+            reply.clear();
+            return true;
+        }
+        if (failSt)
+            *failSt = st == 200 ? -1 : st;
+        if (st == 400 || st == 401 || st == 403) {  // refused: expired, revoked, or unknown to this service
+            char text[kPcHubTextMax] = "";
+            if (json)
+                d.str(0, "message", text, sizeof text);
+            pthread_mutex_lock(&mu);
+            signedOut(kPcHubWhyEnded, text[0] ? text : "Your sign-in ended. Sign in again.");
+            pthread_mutex_unlock(&mu);
+            PcHubStoreForget();
+            if (failSt)
+                *failSt = 401;
+        }
+        return false;
+    }
+
+    /** Round H5: the device flow's calls and sign-out (no account needed). @p text, @p error: the reply's. */
+    int runAuth(const PcHubRequest& r, char* text, int size)
+    {
+        Buf reply;
+        Doc d;
+        int st = -1, error = kPcHubOk;
+        char body[160], word[32] = "", dc[96];
+        if (r.kind == kPcHubReqSignInCancel) {
+            pthread_mutex_lock(&mu);
+            device[0] = 0;
+            if (authNow.state == kPcHubAuthStarting || authNow.state == kPcHubAuthWaiting)
+                setAuth(kPcHubAuthSignedOut, r.flag ? r.flag : kPcHubWhyCancelled,
+                        r.flag == kPcHubWhyCodeExpired ? "The code expired. Start again for a new one." : "");
+            pthread_mutex_unlock(&mu);
+            return kPcHubOk;
+        }
+        if (r.kind == kPcHubReqSignOut) {
+            char* out = (char*)malloc(kPcHubTokenMax + 32);
+            if (out) {
+                pthread_mutex_lock(&mu);
+                snprintf(out, kPcHubTokenMax + 32, "{\"refresh\":\"%s\"}", refresh);
+                pthread_mutex_unlock(&mu);
+                st = call("POST", "/v1/auth/logout", out, &reply);  // revoked there; forgotten here either way
+                PcHubWipe(out, kPcHubTokenMax + 32);
+                free(out);
+            }
+            pthread_mutex_lock(&mu);
+            signedOut(kPcHubWhyPlayer, "");
+            pthread_mutex_unlock(&mu);
+            PcHubStoreForget();
+            HostLog("hub", "http: signed out (the service said %d)", st);
+            return kPcHubOk;
+        }
+        if (r.kind == kPcHubReqSignIn) {
+            pthread_mutex_lock(&mu);
+            device[0] = 0;
+            authNow.provider = r.flag;
+            authNow.userCode[0] = authNow.verifyUrl[0] = 0;
+            setAuth(kPcHubAuthStarting, kPcHubWhyNone, "");
+            pthread_mutex_unlock(&mu);
+            snprintf(body, sizeof body, "{\"provider\":\"%s\"}", r.flag == kPcHubEmail ? "email" : "discord");
+            st = call("POST", "/v1/auth/device", body, &reply);
+            bool json = st >= 0 && d.parse(reply.c_str());
+            if (json)
+                d.str(0, "error", word, sizeof word), d.str(0, "message", text, size);
+            pthread_mutex_lock(&mu);
+            if (st == 200 && json) {
+                d.str(0, "device_code", device, sizeof device);
+                d.str(0, "user_code", authNow.userCode, sizeof authNow.userCode);
+                d.str(0, "verify_url_complete", authNow.verifyUrl, sizeof authNow.verifyUrl);
+                if (!authNow.verifyUrl[0])
+                    d.str(0, "verify_url", authNow.verifyUrl, sizeof authNow.verifyUrl);
+                int interval = d.num(0, "interval", 5);
+                authNow.intervalMs = 1000 * (interval < 1 ? 1 : interval > 30 ? 30 : interval);
+                authNow.expiresInMs = 1000 * d.num(0, "expires_in", 600);
+                setAuth(kPcHubAuthWaiting, kPcHubWhyNone, "");
+                HostLog("hub", "http: sign-in code %s (%s), %d s", authNow.userCode,
+                        r.flag == kPcHubEmail ? "email" : "Discord", authNow.expiresInMs / 1000);
+            } else {
+                error = st < 0 ? kPcHubUnreachable : ErrorKind(st, word);
+                setAuth(kPcHubAuthSignedOut, kPcHubWhyFailed, text[0] ? text : PcHubErrorText(error));
+            }
+            pthread_mutex_unlock(&mu);
+            return error;
+        }
+        // kPcHubReqSignInPoll: POST /v1/auth/device/token {device_code}
+        pthread_mutex_lock(&mu);
+        snprintf(dc, sizeof dc, "%s", device);
+        pthread_mutex_unlock(&mu);
+        if (!dc[0])
+            return kPcHubOk;
+        snprintf(body, sizeof body, "{\"device_code\":\"%s\"}", dc);
+        st = call("POST", "/v1/auth/device/token", body, &reply);
+        PcHubWipe(body, sizeof body);
+        bool json = st >= 0 && d.parse(reply.c_str());
+        if (json)
+            d.str(0, "error", word, sizeof word), d.str(0, "message", text, size);
+        pthread_mutex_lock(&mu);
+        bool current = !strcmp(device, dc);         // not cancelled meanwhile
+        if (current && st == 200 && json)
+            device[0] = 0;
+        pthread_mutex_unlock(&mu);
+        if (!current)
+            return kPcHubOk;
+        if (st == 200 && json) {
+            takeTokens(d, true);
+            HostLog("hub", "http: signed in to %s (account %d%s)", service, myId, nameSet ? "" : ", no rider name yet");
+            return kPcHubOk;
+        }
+        if (st == 428 || (st >= 0 && !strcmp(word, "authorization_pending")))
+            return kPcHubOk;                        // not yet: the client polls again after the interval
+        if (st < 0)
+            return kPcHubUnreachable;               // the client keeps polling; the screen says so
+        error = ErrorKind(st, word);
+        pthread_mutex_lock(&mu);
+        device[0] = 0;
+        setAuth(kPcHubAuthSignedOut, error == kPcHubCodeExpired ? kPcHubWhyCodeExpired
+                                     : error == kPcHubDeclined ? kPcHubWhyDeclined : kPcHubWhyFailed,
+                text[0] ? text : PcHubErrorText(error));
+        pthread_mutex_unlock(&mu);
+        return error;
+    }
+
+    /** Round H5: a name reply's suggestions (a taken name) into the sign-in's model. Under mu. */
+    void suggestions(const Doc& d)
+    {
+        int arr = d.get(0, "suggestions");
+        if (arr < 0)
+            return;
+        memset(authNow.suggest, 0, sizeof authNow.suggest);
+        for (int i = 0; i < 3; i++) {
+            int c = d.at(arr, i);
+            if (c >= 0 && d.n[c].type == Node::kStr)
+                snprintf(authNow.suggest[i], sizeof authNow.suggest[i], "%s", d.n[c].str);
+        }
+        setAuth(authNow.state, authNow.why, authNow.text, true);
     }
 
     void riders(const PcHubRiders& r, char* out, int size)
@@ -875,6 +1136,18 @@ struct HttpBackend : public PcHubBackend {
 
     void run(const PcHubRequest& r)
     {
+        if (r.kind == kPcHubReqSignIn || r.kind == kPcHubReqSignInPoll || r.kind == kPcHubReqSignInCancel
+            || r.kind == kPcHubReqSignOut) {
+            char text[kPcHubTextMax] = "";
+            int error = runAuth(r, text, sizeof text);      // round H5: the device flow and sign-out
+            pthread_mutex_lock(&mu);
+            Item& it = push(Item::kReply);
+            it.req = r;
+            it.error = error;
+            snprintf(it.text, sizeof it.text, "%s", text);
+            pthread_mutex_unlock(&mu);
+            return;
+        }
         char path[96], body[512], rid[40], set[256];
         const char* method = "POST";
         bool hasBody = true;
@@ -937,6 +1210,15 @@ struct HttpBackend : public PcHubBackend {
             break;
         case kPcHubReqLobbyStart: snprintf(path, sizeof path, "/v1/lobbies/%d/start", lid); break;
         case kPcHubReqRejoin: snprintf(path, sizeof path, "/v1/races/%d/rejoin", r.race); break;
+        case kPcHubReqNameCheck:            // round H5 (names keep to [A-Za-z0-9_-]: PcHubNameValid, nothing to escape)
+            method = "GET", hasBody = false;
+            snprintf(path, sizeof path, "/v1/names/%s", PcHubNameValid(r.name, 0, 0) ? r.name : "-");
+            break;
+        case kPcHubReqSetName:
+            method = "PUT";
+            snprintf(path, sizeof path, "/v1/me/name");
+            snprintf(body, sizeof body, "{\"name\":\"%s\"}", PcHubNameValid(r.name, 0, 0) ? r.name : "-");
+            break;
         case kPcHubReqVote:
             snprintf(path, sizeof path, "/v1/races/%d/vote", race);
             snprintf(body, sizeof body, "{\"again\":%s}", r.flag ? "true" : "false");
@@ -947,11 +1229,14 @@ struct HttpBackend : public PcHubBackend {
         }
         Buf reply;
         int st = -1;
-        if (signIn(&st, &reply))
+        if (r.kind == kPcHubReqStatus)          // round H5: the status needs no account (the sign-in screen's too)
+            st = call(method, path, 0, &reply);
+        else if (signIn(&st, &reply))
             st = call(method, path, hasBody ? body : 0, &reply);
-        if (st == 401) {                    // the stub restarted: sign in again, once
+        if (st == 401 && r.kind != kPcHubReqStatus) {
+            // the access token ran out (or the stub restarted): renew (or the test name signs in again), once
             pthread_mutex_lock(&mu);
-            access[0] = 0;
+            PcHubWipe(access, sizeof access);
             pthread_mutex_unlock(&mu);
             reply.clear();
             st = -1;
@@ -963,6 +1248,10 @@ struct HttpBackend : public PcHubBackend {
         pthread_mutex_lock(&mu);
         if (json && st >= 200 && st < 300)
             apply(d, 0);
+        if (json && (r.kind == kPcHubReqNameCheck || r.kind == kPcHubReqSetName))
+            suggestions(d);                     // round H5: a taken name's three free ones
+        if (r.kind == kPcHubReqSetName && st >= 200 && st < 300 && authNow.state == kPcHubAuthNeedName && nameSet)
+            setAuth(kPcHubAuthSignedIn, kPcHubWhyNone, "");
         Item& it = push(Item::kReply);
         it.req = r;
         char word[32] = "";
@@ -997,14 +1286,27 @@ struct HttpBackend : public PcHubBackend {
 
     // ---- the event stream ----
 
-    void dispatch(const char* type, const Buf& data)
+    /** One event of the stream opened in session @p from. @return 0 when the stream is not this session's any more */
+    bool dispatch(const char* type, const Buf& data, int from)
     {
         Doc d;
         if (!d.parse(data.c_str())) {
             HostLog("hub", "http: event %s: not JSON", type);
-            return;
+            return true;
         }
         pthread_mutex_lock(&mu);
+        if (session != from) {                  // round H5: signed out (or another account) since it opened
+            pthread_mutex_unlock(&mu);
+            return false;
+        }
+        if (!strcmp(type, "auth.revoked")) {    // round H5: the service ended this account's sign-ins
+            char why[kPcHubTextMax];
+            d.str(0, "reason", why, sizeof why);
+            signedOut(kPcHubWhyEnded, why[0] ? why : "You were signed out. Sign in again.");
+            pthread_mutex_unlock(&mu);
+            PcHubStoreForget();
+            return false;
+        }
         if (!strcmp(type, "lobby.closed") || !strcmp(type, "lobby.kicked")) {
             Item& it = push(Item::kGone);
             it.u.goneType = type[6] == 'k' ? kPcHubLobbyKicked : kPcHubLobbyClosed;
@@ -1014,6 +1316,7 @@ struct HttpBackend : public PcHubBackend {
             apply(d, 0);                    // queue.status {queue}, match.found {match}, race.ready {race} ...
         }
         pthread_mutex_unlock(&mu);
+        return true;
     }
 
     static void* EventsMain(void* arg)
@@ -1024,11 +1327,13 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_lock(&b->mu);
             while (!b->access[0])
                 pthread_cond_wait(&b->cv, &b->mu);
-            char auth[80];
+            char auth[kPcHubTokenMax];
             snprintf(auth, sizeof auth, "%s", b->access);
+            int from = b->session;
             pthread_mutex_unlock(&b->mu);
             Conn c;
             int st = c.open(b->host, b->port, "GET", "/v1/events", auth, 0, 30000);
+            PcHubWipe(auth, sizeof auth);
             if (st == 200) {
                 if (drops)
                     HostLog("hub", "http: the event stream is back (drop %d): the status and you again", drops);
@@ -1043,8 +1348,9 @@ struct HttpBackend : public PcHubBackend {
                 Buf line, data;
                 char type[32] = "message", buf[1024];
                 int k;
-                while ((k = c.read(buf, sizeof buf)) > 0) {
-                    for (int i = 0; i < k; i++) {
+                bool mine = true;
+                while (mine && (k = c.read(buf, sizeof buf)) > 0) {
+                    for (int i = 0; i < k && mine; i++) {
                         if (buf[i] != '\n') {
                             if (buf[i] != '\r')
                                 line.add(buf + i, 1);
@@ -1053,7 +1359,7 @@ struct HttpBackend : public PcHubBackend {
                         const char* l = line.c_str();
                         if (!line.len) {            // the event's end
                             if (data.len)
-                                b->dispatch(type, data);
+                                mine = b->dispatch(type, data, from);
                             data.clear();
                             snprintf(type, sizeof type, "message");
                         } else if (!strncmp(l, "event:", 6)) {
@@ -1066,8 +1372,16 @@ struct HttpBackend : public PcHubBackend {
                 }
             } else if (st == 401) {
                 pthread_mutex_lock(&b->mu);
-                b->access[0] = 0;                   // the worker signs in again at the next request
+                bool same = b->session == from;
+                if (same)
+                    PcHubWipe(b->access, sizeof b->access);
                 pthread_mutex_unlock(&b->mu);
+                if (same) {                         // round H5: the worker renews (or signs the test name in) now
+                    PcHubRequest r;
+                    memset(&r, 0, sizeof r);
+                    r.kind = kPcHubReqMe;
+                    b->send(r);
+                }
             }
             c.close();
             drops++;

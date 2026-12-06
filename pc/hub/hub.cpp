@@ -3,12 +3,14 @@
 // One client per process: the back end the setting online_hub names (made at the first call: fake, or round H2's
 // http with online_service and online_name), the model the events update, a queue of events for the pages, the Riders
 // list and the player's hub choices in <save folder>/pc/hub.txt. Round H2: the last race's results and the Race Again
-// vote in the model; PcHubUpdate also drives the race hand-off (pc/hub/hubrace.cpp).
+// vote in the model; PcHubUpdate also drives the race hand-off (pc/hub/hubrace.cpp). Round H5: the sign-in in the model
+// (PcHubAuth), the device code's poll timer and expiry, the rider name's rules, the test driver's sign-in steps.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "hub.h"
+#include "hubstore.h"
 #include "../classic.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
@@ -41,6 +43,10 @@ const char* const kErrors[kPcHubErrorCount] = {
     "No lobby has that code.",
     "Only the host can do that.",
     "No race server is free. Still waiting.",
+    "That name is taken. Try another.",
+    "That name is not allowed. Try another.",
+    "The code expired. Start again for a new one.",
+    "Sign-in was declined.",
 };
 
 /** The client: the model and the event queue (the back end's sink). */
@@ -57,6 +63,13 @@ struct Client : public PcHubSink {
     PcHubRace race_;
     PcHubLastRace last_;
     PcHubVote vote_;
+    PcHubAuth auth_;                ///< round H5: the sign-in
+    bool pollBusy;                  ///< a device-code poll is under way
+    bool expiring;                  ///< the code's expiry was sent (the back end signs out)
+    unsigned int nextPoll;          ///< when the next poll goes (PcHubNowMs)
+    int testReq;                    ///< SSX3_HUB_TEST: the request a step waits for, and its reply's error
+    int testError;
+    bool testReplied;
 
     void add(int type, int request, int kind, int error, const char* text)
     {
@@ -78,6 +91,12 @@ struct Client : public PcHubSink {
     {
         if (error)
             HostLog("hub", "request %d (kind %d): error %d %s", req.id, req.kind, error, text ? text : "");
+        if (req.kind == kPcHubReqSignInPoll) {  // round H5: the next poll after the service's interval
+            pollBusy = false;
+            nextPoll = PcHubNowMs() + (unsigned int)(auth_.intervalMs > 0 ? auth_.intervalMs : 5000);
+        }
+        if (req.id == testReq)
+            testReplied = true, testError = error;
         add(kPcHubReply, req.id, req.kind, error, text && text[0] ? text : PcHubErrorText(error));
     }
     virtual void status(const PcHubStatus& s)
@@ -147,6 +166,23 @@ struct Client : public PcHubSink {
         lobby_ = l;
         add(kPcHubLobbyChanged, 0, 0, 0, l.code);
     }
+    virtual void auth(const PcHubAuth& a)
+    {
+        bool waiting = a.state == kPcHubAuthWaiting && auth_.state != kPcHubAuthWaiting;
+        auth_ = a;
+        if (a.state == kPcHubAuthWaiting && a.expiresInMs > 0)
+            auth_.expiresAt = PcHubNowMs() + (unsigned int)a.expiresInMs;
+        if (waiting) {
+            pollBusy = expiring = false;
+            nextPoll = PcHubNowMs() + (unsigned int)(a.intervalMs > 0 ? a.intervalMs : 5000);
+        }
+        if (a.state == kPcHubAuthSignedOut && !PcHubRacing()) {
+            memset(&me_, 0, sizeof me_);        // another account may sign in next: its own model
+            memset(&queue_, 0, sizeof queue_);
+            memset(&lobby_, 0, sizeof lobby_);
+        }
+        add(kPcHubAuthChanged, 0, 0, 0, a.text);
+    }
     virtual void lobbyGone(int type, const char* why)
     {
         memset(&lobby_, 0, sizeof lobby_);
@@ -174,6 +210,7 @@ Client& Get()
             gClient.backend = PcHubNewFake(script ? script : "");
             HostLog("hub", "back end: %s (script \"%s\")", gClient.backend->name(), script ? script : "");
         }
+        gClient.backend->startAuth(&gClient.auth_);     // round H5: signed out at once when nothing is stored
     }
     return gClient;
 }
@@ -204,6 +241,9 @@ int Simple(int kind)
  * members, all ready), again (Race Again, once the vote is open), raced:N (round H3: N races came back to the front
  * end), rejoin (Rejoin Race, once the service names a race this account is still in), kick (the host removes
  * another member), sleep:S (the next step waits S seconds). The pages are not driven: they follow the events.
+ * Round H5: signin / signin:email (the device flow, once signed out; the stub approves the code: --auto-approve or its
+ * --ctl file), name:NAME (sets the rider name once one is wanted; a refusal is logged and the next step goes on),
+ * signout, signedin (waits for it). Every other step waits until the client is signed in.
  */
 struct TestDriver {
     char steps[256];
@@ -231,9 +271,38 @@ void TestStep()
     snprintf(step, sizeof step, "%.*s", len, gTest.at);
     const PcHubLobby& l = PcHubGetLobby();
     const PcHubMember* you = PcHubLobbyYou();
+    const PcHubAuth& a = PcHubGetAuth();
+    Client& c = Get();
     bool done = false;
+    bool authStep = !strncmp(step, "signin", 6) || !strncmp(step, "name:", 5) || !strcmp(step, "signout")
+                    || !strcmp(step, "signedin") || !strncmp(step, "sleep:", 6) || !strncmp(step, "raced:", 6);
+    if (!authStep && a.state != kPcHubAuthSignedIn)
+        return;                             // round H5: the hub's steps wait for the sign-in
     gTest.nextTry = PcHubNowMs() + 500;
-    if (!strcmp(step, "quick")) {
+    if (!strncmp(step, "signin", 6)) {
+        // round H5: signin[:email]: the device flow from the sign-in screen (the code is approved by the stub)
+        if (a.state == kPcHubAuthSignedOut)
+            PcHubSignIn(!strcmp(step, "signin:email") ? kPcHubEmail : kPcHubDiscord), done = true;
+        done = done || a.state == kPcHubAuthSignedIn || a.state == kPcHubAuthNeedName;
+    } else if (!strncmp(step, "name:", 5)) {
+        // name:NAME: once a name is wanted, set it and wait for the reply (a refusal moves on: the next step can try
+        // another); done at once when the account already has one
+        if (c.testReq && c.testReplied) {
+            HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "set");
+            c.testReq = 0;
+            done = true;
+        } else if (!c.testReq && a.state == kPcHubAuthNeedName) {
+            c.testReplied = false;
+            c.testReq = PcHubSetName(step + 5);
+        } else if (!c.testReq && a.state == kPcHubAuthSignedIn) {
+            done = true;
+        }
+    } else if (!strcmp(step, "signout")) {
+        if (a.state == kPcHubAuthSignedIn)
+            PcHubSignOut(), done = true;
+    } else if (!strcmp(step, "signedin")) {
+        done = a.state == kPcHubAuthSignedIn;
+    } else if (!strcmp(step, "quick")) {
         PcHubQueueStart(PcHubGetQueueChoices());
         done = true;
     } else if (!strcmp(step, "create")) {
@@ -409,6 +478,21 @@ void PcHubUpdate(void)
 {
     Client& c = Get();
     c.backend->pump(PcHubNowMs(), c);
+    if (c.auth_.state == kPcHubAuthWaiting) {
+        // round H5: the code's poll every interval, until it is confirmed, declined, or expires (then dropped)
+        unsigned int now = PcHubNowMs();
+        if ((int)(now - c.auth_.expiresAt) >= 0 && !c.expiring) {
+            c.expiring = true;
+            PcHubRequest r;
+            memset(&r, 0, sizeof r);
+            r.kind = kPcHubReqSignInCancel;
+            r.flag = kPcHubWhyCodeExpired;
+            Send(r);
+        } else if (!c.pollBusy && !c.expiring && (int)(now - c.nextPoll) >= 0) {
+            c.pollBusy = true;
+            Simple(kPcHubReqSignInPoll);
+        }
+    }
     PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
     TestStep();
 }
@@ -516,6 +600,73 @@ const PcHubMatch& PcHubGetMatch(void) { return Get().match_; }
 const PcHubRace& PcHubGetRace(void) { return Get().race_; }
 const PcHubLastRace& PcHubGetLastRace(void) { return Get().last_; }
 const PcHubVote& PcHubGetVote(void) { return Get().vote_; }
+const PcHubAuth& PcHubGetAuth(void) { return Get().auth_; }
+
+int PcHubSignIn(int provider)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqSignIn;
+    r.flag = provider == kPcHubEmail ? kPcHubEmail : kPcHubDiscord;
+    return Send(r);
+}
+
+void PcHubSignInCancel(void)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqSignInCancel;
+    r.flag = kPcHubWhyCancelled;
+    Send(r);
+}
+
+int PcHubOpenSignInPage(void)
+{
+    const PcHubAuth& a = Get().auth_;
+    return a.state == kPcHubAuthWaiting && PcHubStoreOpenUrl(a.verifyUrl);
+}
+
+int PcHubCheckName(const char* name)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqNameCheck;
+    snprintf(r.name, sizeof r.name, "%s", name ? name : "");
+    return Send(r);
+}
+
+int PcHubSetName(const char* name)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqSetName;
+    snprintf(r.name, sizeof r.name, "%s", name ? name : "");
+    return Send(r);
+}
+
+int PcHubSignOut(void)
+{
+    return Simple(kPcHubReqSignOut);
+}
+
+int PcHubNameValid(const char* name, char* why, int size)
+{
+    const char* rule = 0;
+    int n = name ? (int)strlen(name) : 0;
+    if (n < 3 || n > kPcHubNameMax - 1)
+        rule = "Names are 3 to 12 characters.";
+    for (int i = 0; !rule && i < n; i++) {
+        char ch = name[i];
+        bool alnum = (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9');
+        if (!alnum && ch != '-' && ch != '_')
+            rule = "Use letters, digits, - and _ only.";
+        else if (i == 0 && !alnum)
+            rule = "Start with a letter or a digit.";
+    }
+    if (why && size > 0)
+        snprintf(why, size, "%s", rule ? rule : "");
+    return rule == 0;
+}
 
 const PcHubMember* PcHubLobbyYou(void)
 {

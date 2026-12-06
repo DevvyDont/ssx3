@@ -988,6 +988,8 @@ void PcHubGo(cUIState* from, cUIState* next)
 
 cUIState* PcHubNewHub(cUIEngine* engine, int focus)
 {
+    if (PcHubNewUi() && PcHubNeedsSignIn())
+        return PcHubNewSignIn(engine);              // round H5: not signed in (nothing stored, or it ended)
     if (PcHubNewUi())
         return PcHubNewPlay(engine, focus);         // round UX2: the hub on pc/ui (online_ui = new)
     return new ("cPCHubHome", 0, 0) cPCHubHome(engine, focus);

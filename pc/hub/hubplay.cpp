@@ -52,7 +52,7 @@ const int kPageId = 9;
 const char* const kTabs[] = {"Play", "Riders", "Profile"};
 enum { kTabPlay, kTabRiders, kTabProfile, kTabCount };
 /** The dialog up (PcUiDialog). */
-enum { kDlgNone, kDlgLeave, kDlgError };
+enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut };
 /** The code sheet's keys: no 0 O 1 I L (codes read aloud cleanly), then Del. */
 const char kCodeKeys[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const int kCodeKeyCount = (int)sizeof kCodeKeys - 1;
@@ -141,6 +141,11 @@ struct cPCHubPlay : public cFEState {
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev))
             onHubEvent(ev);
+        if (!mLeaving && !PcHubRacing() && PcHubNeedsSignIn()) {
+            // round H5: the silent sign-in failed, the service ended the sign-in, or the player signed out
+            HostLog("hub", "ui: the hub: not signed in: the sign-in screen");
+            go(PcHubNewSignIn(mpEngine));
+        }
     }
 
     /** The game's input as pc/ui's actions (the FE's own mapping: Cross next, Triangle previous ...). */
@@ -804,32 +809,38 @@ struct cPCHubPlay : public cFEState {
         }
     }
 
-    /** The Profile tab: the rider name, the account (sign-in comes with UX5), the level slot, the region. */
+    /** The Profile tab: the rider name, the account (round H5: how it signs in; Sign out), the level, the region. */
     void profile(const PcUiRect& safe, float in)
     {
         const PcHubMe& me = PcHubGetMe();
+        const PcHubAuth& auth = PcHubGetAuth();
+        bool canOut = auth.state == kPcHubAuthSignedIn && !auth.dev;
         float x = safe.x + (1.0f - in) * -60.0f, y = 186.0f, w = safe.w < 720.0f ? safe.w : 720.0f;
         const char* labels[5] = {"Rider name", "Account", "Online level", "Region", "Sign out"};
-        const char* values[5] = {me.known ? me.name : "-", "Not signed in", "Later", "Auto", ""};
-        const char* helps[5] = {"Your name on the name tags and in results. Changing it comes with sign-in.",
-                                "Sign-in (Discord or email) comes in a later update; this build uses the test "
-                                "service.",
+        const char* values[5] = {me.known ? me.name : "-",
+                                 me.known && me.account[0] ? me.account
+                                 : auth.state == kPcHubAuthSignedIn ? "Signed in" : "Signing in", "Later", "Auto", ""};
+        const char* helps[5] = {"Your name on the name tags and in results. It changes once a month (later).",
+                                auth.dev ? "This game signs in with a test name (the setting online_name)."
+                                         : "How you sign in to SSX 3 Online. This PC keeps the sign-in for you.",
                                 "A slot for your level and progress icon: online progression comes with online "
                                 "Conquer the Mountain.",
                                 "Left / right. Auto picks the lowest ping (one region for now).",
-                                "Nothing to sign out of yet."};
+                                canOut ? "This PC forgets your sign-in; you sign in again next time."
+                                       : "A test name (online_name) has nothing to sign out of."};
         const char* ids[5] = {"pn", "pa", "pl", "pr", "ps"};
         PcUiRect r = {x, y, w, 30.0f + 5.0f * 78.0f + 22.0f};
         PcUiPanel(r, in);
         float ry = y + 30.0f;
         for (int i = 0; i < 5; i++) {
             PcUiRect row = {x + 34.0f, ry, w - 68.0f, 70.0f};
-            int flags = (i == 0 ? kPcUiDefault : 0) | (i == 3 ? kPcUiFlip : 0) | (i == 4 ? kPcUiDisabled : 0);
+            int flags = (i == 0 ? kPcUiDefault : 0) | (i == 3 ? kPcUiFlip : 0)
+                        | (i == 4 && !canOut ? kPcUiDisabled : 0);
             PcUiItemState st = PcUiItem(ids[i], row, flags, helps[i]);
-            float a = in * (i == 4 ? 0.45f : 1.0f);
+            float a = in * (i == 4 && !canOut ? 0.45f : 1.0f);
             PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
             PcUiBox(shown, PcUiAlpha(0x10FFFFFFu, a), PcUiAlpha(0x10FFFFFFu, a), false, -20.0f, 0, 0.0f);
-            PcUiFocusBox(shown, st.focus * in, st.shine, i == 4);
+            PcUiFocusBox(shown, st.focus * in, st.shine, i == 4 && !canOut);
             PcUiText(shown.x + 22.0f, shown.y + 22.0f, 26.0f, PcUiAlpha(kPcUiInk, a), labels[i], kPcUiBold);
             float vx = shown.x + shown.w - 22.0f;
             if (i == 3) {
@@ -848,11 +859,11 @@ struct cPCHubPlay : public cFEState {
                 PcUiToast("One region for now: Auto.", kPcUiToneInfo);
             } else if (st.activated && i == 0) {
                 sound(cUISoundInterface::kMenuError);
-                PcUiToast("Changing your name comes with sign-in.", kPcUiToneInfo);
-            } else if (st.activated && i == 1) {
-                sound(cUISoundInterface::kMenuError);
-                PcUiToast("Sign-in comes in a later update.", kPcUiToneInfo);
-            } else if (st.refused || (st.activated && i == 2)) {
+                PcUiToast("Changing your name comes in a later update.", kPcUiToneInfo);
+            } else if (st.activated && i == 4) {
+                mDialog = kDlgSignOut;              // round H5: asks first (UX1.md 2.2: the safe button first)
+                sound(cUISoundInterface::kMenuSelect);
+            } else if (st.refused || (st.activated && (i == 1 || i == 2))) {
                 sound(cUISoundInterface::kMenuError);
             }
             ry += 78.0f;
@@ -956,6 +967,24 @@ struct cPCHubPlay : public cFEState {
                 sound(cUISoundInterface::kMenuSelect);
                 leave();
             }
+        } else if (mDialog == kDlgSignOut) {
+            static const char* const kButtons[2] = {"Stay", "Sign out"};
+            bool searching = PcHubGetQueue().state == kPcHubQueueSearching;
+            int b = PcUiDialog("Sign out?", searching ? "This cancels your search, and this PC forgets your sign-in."
+                                                      : "This PC forgets your sign-in. Your Riders list stays.",
+                               kButtons, 2, 0, kPcUiToneInfo);
+            if (b == 0) {
+                mDialog = kDlgNone;
+                sound(cUISoundInterface::kMenuCancel);
+            } else if (b == 1) {
+                mDialog = kDlgNone;
+                sound(cUISoundInterface::kMenuSelect);
+                if (searching)
+                    PcHubQueueCancel();
+                PcHubSignOut();                     // the sign-in screen follows (onUpdate)
+                PcUiToast("Signed out", kPcUiToneInfo);
+                HostLog("hub", "ui: sign out");
+            }
         } else if (mDialog == kDlgError) {
             static const char* const kOk[1] = {"OK"};
             if (PcUiDialog(mDlgTitle, mDlgBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
@@ -1034,7 +1063,7 @@ struct cPCHubPlay : public cFEState {
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
         if (mDialog) {
-            actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgLeave ? "Stay" : "OK";
+            actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgLeave || mDialog == kDlgSignOut ? "Stay" : "OK";
         } else if (mCodeSheet) {
             actions[n] = kPcUiAlt, labels[n++] = "Delete";
             actions[n] = kPcUiBack, labels[n++] = "Close";

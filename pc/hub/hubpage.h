@@ -139,6 +139,12 @@ int PcHubNewUi(void);
 /** The hub on pc/ui: the frame and the Play tab (@p focus 3: the Riders tab, as PcHubNewHub's). */
 cUIState* PcHubNewPlay(cUIEngine* engine, int focus);
 
+// ---- round H5: sign-in (pc/hub/hubsignin.cpp) ----
+/** The sign-in screen (account, the code to confirm, the rider name); signed in, it opens the hub. */
+cUIState* PcHubNewSignIn(cUIEngine* engine);
+/** 1 when the player has to sign in (or pick a rider name) before the hub: the screens go to PcHubNewSignIn. */
+int PcHubNeedsSignIn(void);
+
 // ---- round UX3: the Riders tab's hand-offs to the game's own screens (pc/hub/hubriders.cpp) ----
 /** Where a Customize returns: H1's Riders menu (as PcHubNewRiders' @p from 0 / 1) or the hub's Riders tab. */
 enum { kPcHubFromRidersMenu = 0, kPcHubFromQuickMatch = 1, kPcHubFromRidersTab = 2 };

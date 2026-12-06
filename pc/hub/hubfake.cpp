@@ -77,7 +77,7 @@ const Fake kFakes[] = {
 };
 const int kNumFakes = sizeof kFakes / sizeof kFakes[0];
 const int kYouId = 1001;
-const char kYouName[] = "Rider1001";    // the rider name comes with sign-in (H5)
+const char kYouName[] = "Rider1001";    // the Fake is signed in as this (sign-in is the Http back end's)
 
 struct FakeBackend : public PcHubBackend {
     // the script
@@ -609,6 +609,8 @@ struct FakeBackend : public PcHubBackend {
                 memset(&m, 0, sizeof m);
                 m.id = kYouId;
                 snprintf(m.name, sizeof m.name, "%s", kYouName);
+                m.nameSet = true;                           // round H5: the Fake is signed in, named
+                snprintf(m.account, sizeof m.account, "Test name");
                 out.me(m);
             }
             out.reply(a.req, a.error ? a.error : error == kPcHubUnreachable ? error : 0, 0);

@@ -15,6 +15,10 @@
 // Round H2's hand-off (pc/hub/hubrace.cpp): a race.ready with a connect token starts pc/net's online race from the
 // front end (PcHubUpdate drives it, so any hub page does); after the race's results the front end reopens on the hub
 // (the lobby, or the hub's first page) instead of the title.
+// Round H5's sign-in (pc/hub/hubsignin.cpp, hubstore.cpp): the device flow (a code shown in the game, confirmed on the
+// service's web page), the rider name, a silent sign-in from the refresh token stored per user (protected: DPAPI on
+// Windows, a 0600 file on Linux), sign-out; an expired or revoked sign-in returns the player to the sign-in screen.
+// The setting online_name stays a test override (the stand-in POST /v1/auth/dev, no device flow).
 //
 // The Riders list (the user's Riders menu, HUB.md section 11): six distinct characters ranked 1-6, each with its
 // look. It is kept in the PC-only save (<save folder>/pc/hub.txt, never the retail save) with the player's other hub
@@ -46,6 +50,10 @@ enum PcHubError {
     kPcHubLobbyNotFound,        ///< no lobby has that code (404)
     kPcHubNotAllowed,           ///< the call needs the host, or the lobby's state forbids it
     kPcHubNoServer,             ///< no race server is free in the region
+    kPcHubNameTaken,            ///< round H5: another account has that rider name (409 name_taken)
+    kPcHubNameInvalid,          ///< round H5: the name breaks the rules or is reserved (400 name_invalid / reserved)
+    kPcHubCodeExpired,          ///< round H5: the sign-in code expired before it was confirmed (410 expired_token)
+    kPcHubDeclined,             ///< round H5: the sign-in was declined on the web page (403 access_denied)
     kPcHubErrorCount
 };
 
@@ -61,7 +69,8 @@ enum PcHubEventType {
     kPcHubLobbyClosed,          ///< lobby.closed: the lobby is gone (text: why)
     kPcHubLobbyKicked,          ///< lobby.kicked: the host removed you
     kPcHubResultsChanged,       ///< race.results: the last race's standings, PcHubGetLastRace()
-    kPcHubVoteChanged           ///< vote.updated / vote.closed: the Race Again vote, PcHubGetVote()
+    kPcHubVoteChanged,          ///< vote.updated / vote.closed: the Race Again vote, PcHubGetVote()
+    kPcHubAuthChanged           ///< round H5: the sign-in's state, PcHubGetAuth() (text: the service's words)
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -79,7 +88,38 @@ enum PcHubRequestKind {
     kPcHubReqLobbyKick,         ///< POST /v1/lobbies/{id}/kick {member} (host)
     kPcHubReqLobbyStart,        ///< POST /v1/lobbies/{id}/start (host; every member ready)
     kPcHubReqVote,              ///< POST /v1/races/{id}/vote {again} (flag 1 / 0): Quick Match's Race Again
-    kPcHubReqRejoin             ///< POST /v1/races/{id}/rejoin (race): the race's race.ready again (round H3)
+    kPcHubReqRejoin,            ///< POST /v1/races/{id}/rejoin (race): the race's race.ready again (round H3)
+    kPcHubReqSignIn,            ///< round H5: POST /v1/auth/device {provider} (flag: PcHubProvider): a code to show
+    kPcHubReqSignInPoll,        ///< POST /v1/auth/device/token {device_code}: confirmed yet? (the client's timer)
+    kPcHubReqSignInCancel,      ///< drops the waiting code (flag: PcHubSignOutWhy); no call
+    kPcHubReqNameCheck,         ///< GET /v1/names/{name} (name): free and allowed?
+    kPcHubReqSetName,           ///< PUT /v1/me/name {name}
+    kPcHubReqSignOut            ///< POST /v1/auth/logout {refresh}; the stored sign-in is forgotten
+};
+
+/** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
+enum PcHubProvider { kPcHubDiscord = 0, kPcHubEmail = 1 };
+
+/** Round H5: the sign-in's states (PcHubAuth::state). */
+enum PcHubAuthState {
+    kPcHubAuthUnknown = 0,      ///< not looked at yet
+    kPcHubAuthChecking,         ///< the stored sign-in is being renewed (silent sign-in), or the test name signs in
+    kPcHubAuthSignedOut,        ///< no sign-in: the sign-in screen (why says why)
+    kPcHubAuthStarting,         ///< a code was asked for
+    kPcHubAuthWaiting,          ///< the code is shown; the client polls the service until it is confirmed
+    kPcHubAuthNeedName,         ///< signed in, but the account has no rider name yet
+    kPcHubAuthSignedIn          ///< signed in with a rider name: the hub
+};
+
+/** Round H5: why the player is signed out (PcHubAuth::why). */
+enum PcHubSignOutWhy {
+    kPcHubWhyNone = 0,          ///< never signed in on this PC (or the stored sign-in was for another service)
+    kPcHubWhyEnded,             ///< the sign-in expired or was revoked: the screen says so (a toast)
+    kPcHubWhyPlayer,            ///< signed out from Profile
+    kPcHubWhyCancelled,         ///< the player cancelled the code
+    kPcHubWhyCodeExpired,       ///< the code expired unconfirmed
+    kPcHubWhyDeclined,          ///< the code was declined on the web page
+    kPcHubWhyFailed             ///< the service refused or could not be reached while asking for a code
 };
 
 /** A rider's look: the character and its gear (HUB.md section 5.2's look). */
@@ -135,6 +175,23 @@ struct PcHubMe {
     char name[kPcHubNameMax];
     int level, progress;
     int activeRace;             ///< round H3: a race this account is still in (Rejoin Race), 0 none
+    bool nameSet;               ///< round H5: the account has its rider name (a new one picks it first)
+    char account[16];           ///< round H5: how it signs in: "Discord", "Email", "Test name" (online_name)
+};
+
+/** Round H5: the sign-in (PcHubGetAuth; kPcHubAuthChanged). The tokens stay in the back end, never here. */
+struct PcHubAuth {
+    int state;                  ///< PcHubAuthState
+    int why;                    ///< PcHubSignOutWhy (signed out)
+    char text[kPcHubTextMax];   ///< the service's words for the last change ("Your sign-in expired.")
+    int provider;               ///< PcHubProvider of the code
+    char userCode[16];          ///< the code to confirm ("BCDF-GHJK")
+    char verifyUrl[96];         ///< the page that confirms it (the code filled in)
+    int expiresInMs;            ///< the code's life (at the event)
+    unsigned int expiresAt;     ///< the client's clock (PcHubNowMs) when it expires
+    int intervalMs;             ///< the poll interval the service asks for
+    bool dev;                   ///< the test name (online_name) signs in: no code, no sign-out
+    char suggest[3][kPcHubNameMax];     ///< free names near the last one the service refused as taken
 };
 
 enum PcHubQueueState { kPcHubQueueIdle = 0, kPcHubQueueSearching, kPcHubQueueFound };
@@ -256,6 +313,7 @@ struct PcHubRequest {
     int flag;                   ///< ready: 1 / 0
     int member;                 ///< kick: the member's account id
     int race;                   ///< rejoin: the race's id (PcHubMe::activeRace)
+    char name[kPcHubNameMax];   ///< round H5: name check / set: the rider name
 };
 
 /** Where a back end puts what it has for the client (main thread, during pump). */
@@ -275,6 +333,8 @@ struct PcHubSink {
     virtual void results(const PcHubLastRace& r) = 0;
     /** vote.updated / vote.closed (round H2); @p yesIds the accounts voting yes (the quick match's riders' again). */
     virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount) = 0;
+    /** Round H5: the sign-in changed (the model's PcHubAuth; the client stamps expiresAt). */
+    virtual void auth(const PcHubAuth& a) = 0;
 };
 
 /** A back end: the Fake (in process) or the Http one (round H2). */
@@ -286,6 +346,15 @@ struct PcHubBackend {
     virtual void send(const PcHubRequest& req) = 0;
     /** Advances to @p nowMs (the client's clock) and gives @p out what is due. Main thread, once a frame. */
     virtual void pump(unsigned int nowMs, PcHubSink& out) = 0;
+    /**
+     * Round H5: the sign-in's state when the client starts, before any call (whether a sign-in is stored): the hub's
+     * entry opens the sign-in screen at once when there is none. The default: signed in (the Fake).
+     */
+    virtual void startAuth(PcHubAuth* a)
+    {
+        a->state = kPcHubAuthSignedIn;
+        a->dev = true;
+    }
 };
 
 /** The Fake back end (pc/hub/hubfake.cpp), scripted by @p script (the setting online_fake). */
@@ -344,6 +413,28 @@ const PcHubVote& PcHubGetVote(void);
 int PcHubRacing(void);
 /** You in the lobby, or 0. */
 const PcHubMember* PcHubLobbyYou(void);
+
+// ---- round H5: sign-in and the rider name ----
+
+/** The sign-in's state. */
+const PcHubAuth& PcHubGetAuth(void);
+/** Asks the service for a code to confirm on the web page (@p provider: PcHubProvider). @return the request id */
+int PcHubSignIn(int provider);
+/** Drops the waiting code: the player cancelled it (the sign-in screen's step 1 again). */
+void PcHubSignInCancel(void);
+/** Opens the code's web page in the system browser (Windows; never in hidden runs). @return 1 when it was asked */
+int PcHubOpenSignInPage(void);
+/** Asks whether @p name is free and allowed (kPcHubReply: kPcHubOk, kPcHubNameTaken, kPcHubNameInvalid). */
+int PcHubCheckName(const char* name);
+/** Sets the account's rider name (kPcHubReply; PcHubMe and the sign-in follow). */
+int PcHubSetName(const char* name);
+/** Signs out: the service revokes the sign-in and this PC forgets it. */
+int PcHubSignOut(void);
+/**
+ * The rider name's rules as the client can check them (3-12 characters: letters, digits, - and _, a letter or digit
+ * first). @return 1 when @p name keeps them, else 0 with the rule in @p why (@p size bytes; may be 0)
+ */
+int PcHubNameValid(const char* name, char* why, int size);
 
 // ---- the Riders list and the player's choices (pc/hub.txt) ----
 
