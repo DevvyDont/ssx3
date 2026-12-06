@@ -44,9 +44,11 @@ extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord
 extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
 extern "C" void PcTracksTickInput(struct cGame* game);  // pc/tracks/race.cpp
 extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
+extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
 
 /**
- * tick_input (cGame::update, just before cAI::update): an imported track's tick (pc/tracks/race.cpp: the dev
+ * tick_input (cGame::update, just before cAI::update): the console's rider changes kept by tick, so the replay makes
+ * them again (host/plat/cheats.cpp, round T5F8), an imported track's tick (pc/tracks/race.cpp: the dev
  * autopilot's pad, the reset volumes; every tick, re-simulated ones too), then a descriptor race's pads from its input
  * timeline (pc/net/race.cpp, every tick, re-simulated ones too), then the rollback's input check of a re-simulated
  * tick, else the input recorder (pc/record/inputrecord.cpp: confirmed ticks only).
@@ -54,6 +56,7 @@ extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
  */
 extern "C" void PcHook_tick_input(struct cGame* game)
 {
+    PlatCheatsTick(PcRollbackResimulating());
     PcTracksTickInput(game);
     PcNetSpectateInput(game);       // this machine's L1 / R1 before the race's pads (pc/net/spectate.cpp)
     PcRaceTickInput(game);

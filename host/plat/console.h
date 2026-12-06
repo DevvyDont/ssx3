@@ -48,6 +48,13 @@ extern const int kPlatNumGameCommands;
  */
 void PlatCheatsFrame(void);
 
+/**
+ * The console's rider changes (plat/cheats.cpp, round T5F8), once per AI tick just before cAI::update (pc/hooks.cpp,
+ * tick_input): a live tick makes the ones asked for since the last tick and keeps them by tick; every tick, a replay's
+ * and a rollback's re-simulated ones (@p resimulated) too, makes the kept ones of its tick again.
+ */
+void PlatCheatsTick(int resimulated);
+
 /** Adds a line (printf format; '\n' splits it) to the scrollback and the log. Any thread. */
 void PlatConsolePrint(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 

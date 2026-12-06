@@ -12,7 +12,7 @@ game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or 
 locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save data, the title's prompt)	pc_text
 title_update	src/fe/ovstates.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input
 keyboard_update	src/fe/fepopup.cpp:cKeyboardPopup::onUpdate	the keyboard types into the on-screen keyboard	keyboard_typing
-tick_input	src/main/gameload.cpp:cGame::update	each AI tick, before cAI::update: an imported track's reset volumes and dev autopilot (pc/tracks), the input recorder	input_record
+tick_input	src/main/gameload.cpp:cGame::update	each AI tick, before cAI::update: the console's rider changes by tick (host/plat/cheats.cpp), an imported track's reset volumes and dev autopilot (pc/tracks), the input recorder	input_record
 tick_end	src/main/gameload.cpp:cGame::update	the end of each AI tick: the state hash, the scripted runs' stop	-
 update_begin	src/main/gameload.cpp:cGame::update	a game frame's entry: online rollback (records, points, the sync test)	-
 update_end	src/main/gameload.cpp:cGame::update	a game frame's end: online rollback closes the frame's sound record	-

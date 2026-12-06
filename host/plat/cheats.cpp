@@ -14,6 +14,13 @@
 //   cCheatFX_m_cheatStateEnterCounts (9 steps); once on, cCheatFX::update holds the rider at uber level eUS_UltraUber
 //   (11) with a full, unlimited boost bar: the rider and board draw additive (cRider::renderBody), the ultra speed
 //   trail (cSpeedBoostFX::update). `spectral` enters that code through setCheatInput, one press per update.
+// - the replay (round T5F8): the race's replay re-rides the race from its recorded control commands (cReplayCache) and
+//   its frames. A change made outside them is lost there: the replay's riders part from the race's, and the commands,
+//   packed per control state, are then read in another state (the user's crash after a race with `spectral`: a spin
+//   command's GrabID out of kGrabDB in cSpinControl::isGrabPlaying). So `spectral`'s presses and `warp` are made at an
+//   AI tick (PlatCheatsTick, just before cAI::update) and kept by tick for the event; the replay (and a rollback's
+//   re-simulation) makes each again at its tick. The attributes are the profile's, not the race's: `stats` /
+//   `maxstats` in a race reach its replay from its start (notes/port/CONSOLE.md).
 //
 // To add a command: write a handler (int argc, char** argv) and add a row to kPlatGameCommands at the end of this file.
 #include "console.h"
@@ -36,6 +43,7 @@
 #include "be/beintstat.h"
 #include "main/game.h"
 #include "main/ssxapp.h"
+#include "replay/replay.h"
 #include "bx/appman.h"
 #include "fe/fereal.h"
 #include "input/padcache.h"
@@ -52,6 +60,32 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];        // [human profile][c
 extern signed char cCheatFX_m_cheatStateEnterCounts[];      // the code: boosts before each of its 9 jumps
 
 namespace {
+
+// ---- the console's rider changes, by AI tick (round T5F8) -----------------------------------------------------------
+
+enum eConsoleOp { kOpCheatReset, kOpCheatInput, kOpWarp };
+
+/** One change: made at AI tick @c tick on rider @c rider (cAI::Riders index). */
+struct sConsoleOp {
+    int tick;
+    short rider;
+    short op;           // eConsoleOp
+    int input;          // kOpCheatInput: the cCheatFX::eCheatInput
+    t4Matrix to;        // kOpWarp: cRider::transport's matrix
+};
+
+enum { kMaxOps = 512, kMaxPending = 8 };
+
+/** The event's changes in tick order, and the ones the console asked for since the last tick. */
+struct sConsoleOps {
+    sConsoleOp op[kMaxOps];
+    int count;
+    sConsoleOp pending[kMaxPending];
+    int numPending;
+    int lastLiveTick;   // the last tick played live (not a replay's or a rollback's): a smaller one is a new timeline
+    int full;           // the log said kMaxOps was reached
+};
+sConsoleOps gOps = {{}, 0, {}, 0, -1, 0};
 
 enum { kHuman = 0, kCharacters = 10, kStatLevelMax = kAttribPointsMax / 5 };
 
@@ -85,6 +119,47 @@ cRider* PlayerRider()
 cCheatFX* CheatOf(cRider* rider)
 {
     return rider->mRiderHandler;
+}
+
+/** Whether the race is being replayed (cReplay's playback states, as pc/tracks/race.cpp reads them). */
+int Replaying()
+{
+    const int st = SSXApp && SSXApp->Game && SSXApp->Game->Replay ? SSXApp->Game->Replay->State : 0;
+    return (st > kGameRecording && st < kPreRace) || st == kReplayEnd || st == kReplayPaused;
+}
+
+/** Asks for a change to @p rider at the next tick (PlatCheatsTick); 0 when kMaxPending are waiting already. */
+int QueueOp(cRider* rider, int op, int input, const t4Matrix* to)
+{
+    if (gOps.numPending >= kMaxPending)
+        return 0;
+    sConsoleOp& o = gOps.pending[gOps.numPending++];
+    memset(&o, 0, sizeof o);
+    o.rider = (short)rider->mAIIndex;
+    o.op = (short)op;
+    o.input = input;
+    if (to)
+        o.to = *to;
+    return 1;
+}
+
+/** Makes change @p o on its rider, if that rider is loaded. */
+void ApplyOp(const sConsoleOp& o)
+{
+    cAI* ai = SSXApp->Game->AI;
+    if (o.rider < 0 || o.rider >= ai->NumberOfRidersAllocated)
+        return;
+    cRider* rider = ai->Riders[o.rider];
+    if (!rider || rider->mLoadStep != cRider::kLoadStepDone || !rider->mRiderHandler)
+        return;
+    if (o.op == kOpCheatReset) {
+        CheatOf(rider)->resetStates();
+    } else if (o.op == kOpCheatInput) {
+        CheatOf(rider)->setCheatInput(o.input);
+    } else {
+        t4Matrix to = o.to;
+        rider->transport(&to);
+    }
 }
 
 /** The stat interface (cBEStatInterface::instance), or 0 before the back end made it. */
@@ -201,13 +276,16 @@ void PrintUber(cRider* rider)
                      rider->mBoostMode, rider->mUberTimer);
 }
 
-/** One frame of the job: sends the next press once cCheatFX::updateState has taken the last one and seen a gap. */
+/**
+ * One frame of the job: asks for the next press (made at the next tick) once cCheatFX::updateState has taken the last
+ * one and seen a gap.
+ */
 void SpectralFrame()
 {
     if (gSpectral.job == kJobNone)
         return;
     cRider* rider = PlayerRider();
-    if (!rider) {
+    if (!rider || Replaying()) {
         PlatConsolePrint("spectral: the race ended before the code was in");
         gSpectral.job = kJobNone;
         return;
@@ -221,7 +299,7 @@ void SpectralFrame()
         return;
     }
     // updateState (once per AI tick) takes the pending input and sets the held bit 0; a tick with no input clears it.
-    if (fx->getInput() != 0 || (st.m_misc & 1))
+    if (gOps.numPending || fx->getInput() != 0 || (st.m_misc & 1))
         return;
     if (gSpectral.job == kJobOn && st.m_state == tCheatState::kCheat_Failed) {
         if (++gSpectral.tries > kMaxTries) {
@@ -229,17 +307,17 @@ void SpectralFrame()
             gSpectral.job = kJobNone;
             return;
         }
-        fx->resetStates();
+        QueueOp(rider, kOpCheatReset, 0, 0);
         BuildCode();
         return;
     }
     if (gSpectral.next < gSpectral.numInputs) {
         int input = gSpectral.inputs[gSpectral.next++];
         if (input == kJumpAndHandplant) {
-            fx->setCheatInput(cCheatFX::kCheatInput_Jump);
-            fx->setCheatInput(cCheatFX::kCheatInput_Handplant);
+            QueueOp(rider, kOpCheatInput, cCheatFX::kCheatInput_Jump, 0);
+            QueueOp(rider, kOpCheatInput, cCheatFX::kCheatInput_Handplant, 0);
         } else {
-            fx->setCheatInput(input);
+            QueueOp(rider, kOpCheatInput, input, 0);
         }
         return;
     }
@@ -354,6 +432,10 @@ void CmdSpectral(int argc, char** argv)
         PlatConsolePrint("spectral: needs a race (the cheat code is entered while riding)");
         return;
     }
+    if (Replaying()) {
+        PlatConsolePrint("spectral: not in a replay (it rides the race as it was ridden)");
+        return;
+    }
     cCheatFX* fx = CheatOf(rider);
     int on = fx->m_cheatState.m_state == tCheatState::kCheat_On;
     if (gSpectral.job != kJobNone) {
@@ -373,7 +455,7 @@ void CmdSpectral(int argc, char** argv)
         PlatConsolePrint("spectral: off: sending jump + handplant");
         return;
     }
-    fx->resetStates();                      // from the start of the code, whatever the player pressed before
+    QueueOp(rider, kOpCheatReset, 0, 0);    // from the start of the code, whatever the player pressed before
     BuildCode();
     gSpectral.job = kJobOn;
     PlatConsolePrint("spectral: entering the cheat code (%d presses: about %d frames)", gSpectral.numInputs,
@@ -395,6 +477,10 @@ void CmdWarp(int argc, char** argv)
         PlatConsolePrint("warp: no race rider (in a race or free ride only)");
         return;
     }
+    if (Replaying()) {
+        PlatConsolePrint("warp: not in a replay (it rides the race as it was ridden)");
+        return;
+    }
     if (argc != 4 || sscanf(argv[1], "%f", &x) != 1 || sscanf(argv[2], "%f", &y) != 1
         || sscanf(argv[3], "%f", &z) != 1) {
         const t4Vector& p = rider->mPosition;
@@ -407,8 +493,11 @@ void CmdWarp(int argc, char** argv)
     to.row[3].y = y;
     to.row[3].z = z;
     to.row[3].w = 1.0f;
-    rider->transport(&to);
-    PlatConsolePrint("warp: %.0f %.0f %.0f", x, y, z);
+    if (!QueueOp(rider, kOpWarp, 0, &to)) {
+        PlatConsolePrint("warp: busy (the last ones are still waiting for a tick)");
+        return;
+    }
+    PlatConsolePrint("warp: %.0f %.0f %.0f (at the next tick)", x, y, z);
 }
 
 } // namespace
@@ -571,6 +660,35 @@ int PlatInputLinesRead(void)
         return -1;
     int unread = (int)((pads->CacheWritePos + 30 - pads->CacheReadPos - 1) % 30);
     return PlatInputFrame() + 1 - unread;
+}
+
+void PlatCheatsTick(int resimulated)
+{
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!game || !game->AI)
+        return;
+    const int tick = game->AI->AITick;
+    if (Replaying()) {
+        gOps.numPending = 0;            // (the commands refuse in a replay)
+    } else if (!resimulated) {
+        if (tick < gOps.lastLiveTick)   // a restart or another event: the changes kept were another race's
+            gOps.count = gOps.full = 0;
+        gOps.lastLiveTick = tick;
+        for (int i = 0; i < gOps.numPending; i++) {
+            if (gOps.count >= kMaxOps) {
+                if (!gOps.full)
+                    PlatConsolePrint("console: %d rider changes in this race: the next ones are not made", kMaxOps);
+                gOps.full = 1;
+                break;
+            }
+            gOps.pending[i].tick = tick;
+            gOps.op[gOps.count++] = gOps.pending[i];
+        }
+        gOps.numPending = 0;
+    }
+    for (int i = 0; i < gOps.count; i++)
+        if (gOps.op[i].tick == tick)
+            ApplyOp(gOps.op[i]);
 }
 
 void PlatCheatsFrame(void)
