@@ -325,6 +325,8 @@ static unsigned int gCopyRange[kCopyRanges][2];
 static int gCopyN;
 static const unsigned int* gCopyDyn;        // round N0A4: range 0's written pages (null: copy it whole)
 static unsigned int* gCopyHas;              // and the bitmap of the pages copied
+static const unsigned int* gCopyLog;        // round N3D: a lean point's arena pages (PlatSetCopyStartPages; null: none)
+static unsigned int gCopyLo, gCopyPages;
 static unsigned long long gCopyNs;          // the last copy's duration (0: taken by PlatSetCopyWait)
 
 /** The worker: copies each request's ranges, then reports and sleeps. */
@@ -346,6 +348,8 @@ static void* CopyMain(void* arg)
                 memcpy(dst, (const void*)(unsigned long)gCopyRange[i][0], gCopyRange[i][1] - gCopyRange[i][0]);
             dst += gCopyRange[i][1] - gCopyRange[i][0];
         }
+        if (gCopyLog)
+            PlatSetCopyPages(dst, gCopyLo, gCopyLog, 0, gCopyPages);
         unsigned long long dt = HostMonotonicNs() - t0;
         pthread_mutex_lock(&gCopyMu);
         gCopyNs = dt ? dt : 1;
@@ -355,7 +359,9 @@ static void* CopyMain(void* arg)
     return 0;
 }
 
-void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n, const unsigned int* dyn, unsigned int* has)
+/** Hands a copy to the worker (started at the first call), once the one before is done. */
+static void CopyRequest(char* dst, const unsigned int (*ranges)[2], int n, const unsigned int* dyn, unsigned int* has,
+                        const unsigned int* log, unsigned int lo, unsigned int pages)
 {
     if (n > kCopyRanges)
         HostFatal("rollset", "PlatSetCopyStart: %d ranges (at most %d)", n, kCopyRanges);
@@ -372,11 +378,25 @@ void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n, const u
     gCopyDst = dst;
     gCopyDyn = dyn;
     gCopyHas = has;
+    gCopyLog = log;
+    gCopyLo = lo;
+    gCopyPages = pages;
     memcpy(gCopyRange, ranges, (unsigned int)n * sizeof gCopyRange[0]);
     gCopyN = n;
     gCopyState = 1;
     pthread_cond_broadcast(&gCopyCv);
     pthread_mutex_unlock(&gCopyMu);
+}
+
+void PlatSetCopyStart(char* dst, const unsigned int (*ranges)[2], int n, const unsigned int* dyn, unsigned int* has)
+{
+    CopyRequest(dst, ranges, n, dyn, has, 0, 0, 0);
+}
+
+void PlatSetCopyStartPages(char* dst, const unsigned int (*ranges)[2], int n, unsigned int lo, const unsigned int* log,
+                           unsigned int pages)
+{
+    CopyRequest(dst, ranges, n, 0, 0, log, lo, pages);
 }
 
 unsigned long long PlatSetCopyWait(void)
@@ -576,4 +596,12 @@ unsigned int PlatSetCopyDynamic(char* dst, unsigned int lo, unsigned int hi, con
         }
     }
     return n;
+}
+
+unsigned int PlatSetCopyPages(char* dst, unsigned int lo, const unsigned int* log, unsigned int from, unsigned int to)
+{
+    unsigned int i;
+    for (i = from; i < to; i++)
+        memcpy(dst + (unsigned long)i * PAGE, (const void*)(unsigned long)(lo + log[i] * PAGE), PAGE);
+    return to > from ? to - from : 0;
 }

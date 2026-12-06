@@ -67,6 +67,9 @@ static int gArenaWatched;            // the arena is a MEM_WRITE_WATCH allocatio
 #endif
 
 static void HeapShift(void);
+#ifdef _WIN32
+static void AddressSoak(void);
+#endif
 
 /** hostobj.cpp: the live PlatHostObjectAlloc objects, one "hostobj ADDRESS SIZE TAG" line each. */
 void PlatHostObjectList(FILE* f);
@@ -186,6 +189,37 @@ __attribute__((constructor(102))) static void MemMapRam(void)
             "stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena, ARENA_SIZE >> 20, imgLo, imgHi,
             lo, hi, (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);
     HeapShift();
+    AddressSoak();
+}
+
+/**
+ * SSX3_ADDR_SOAK=MB (round N3D, a test of the large-address-aware exe; notes/online/ROLLBACK.md section 14): the free
+ * address space below MB megabytes (default 2048) is reserved before the game starts, so the host's later memory (its
+ * heap's new segments, the large blocks, the rollback's points, the graphics driver's, the threads' stacks) lies above
+ * it: pointers past 2 GB, negative as an int, everywhere the host hands one to the game.
+ */
+static void AddressSoak(void)
+{
+    const char* e = getenv("SSX3_ADDR_SOAK");
+    unsigned long long below, a = 0x10000, kept = 0;
+    MEMORY_BASIC_INFORMATION mi;
+    if (!e || !*e)
+        return;
+    below = (unsigned long long)(atoi(e) > 0 ? atoi(e) : 2048) << 20;
+    while (a < below && VirtualQuery((void*)(unsigned long)a, &mi, sizeof mi)) {
+        unsigned long long base = (unsigned long long)(unsigned long)mi.BaseAddress;
+        unsigned long long end = base + mi.RegionSize, lo = (base + 0xFFFF) & ~0xFFFFull;
+        if (end > below)
+            end = below;
+        if (mi.State == MEM_FREE && end > lo
+            && VirtualAlloc((void*)(unsigned long)lo, (SIZE_T)(end - lo), MEM_RESERVE, PAGE_NOACCESS))
+            kept += end - lo;
+        if (base + mi.RegionSize <= a)
+            break;
+        a = base + mi.RegionSize;
+    }
+    HostLog("mem", "SSX3_ADDR_SOAK: %llu MB of free address space below %#llx reserved: the host's later memory lies "
+            "above it", kept >> 20, below);
 }
 
 #else

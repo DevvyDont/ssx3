@@ -80,6 +80,11 @@
 // takes the points of its first two frames after the target, then of every second frame, and its last
 // (SSX3_ROLLBACK_RESIM_POINTS=N, copy mode; 1: all); a point it skipped is stale, and a rollback to it starts a frame
 // earlier. SSX3_SYNCTEST_DIFF leaves wrong re-simulations out and takes a correction's state as the frame's reference.
+// Round N3D (notes/online/ROLLBACK.md section 14): lean points. With the split a point holds the set's other ranges and
+// only the arena pages written since the race's first point (the split's conversion log, in its order); every other
+// arena page is restored from the split's image. A point is ~4 MB, not a full copy's 22.7 MB, so the default ring fits
+// a rendered 32-bit client (SSX3_ROLLBACK_LEAN_POINTS=0: full copies). Each point's buffer grows on demand. An online
+// client turns rollback off at its race's end (PcRollbackOff): the results and the menus are local.
 #include <stdio.h>
 #include <string.h>
 
@@ -224,7 +229,7 @@ struct sRollback {
     int testPause;                  // SSX3_SYNCTEST_PAUSE=N: every Nth first-run race frame pauses (a stall's stand-in)
     unsigned int pausedFrames;      // first-run frames paused (a stall, or the test's)
     int active;                     // the ring holds points of the current race
-    unsigned int ring;              // the points kept: kRing (journal modes), K + 10 full copies (copy mode)
+    unsigned int ring;              // the points kept: kRing (journal modes), K + 10 (copy mode; lean or full copies)
     int inResim;
     unsigned int resimFrame;        // the frame being re-simulated
     int resimSims;
@@ -308,6 +313,18 @@ struct sRollback {
     unsigned int* convLog;          // the arena pages in the order of their first writes
     unsigned int* has[kRing];       // per point: the arena pages it copied (the others: its contents are the image's)
     unsigned int convStart;         // PlatSetConversions when the worker's copy started
+    // round N3D (ROLLBACK.md section 14): lean points. With the split a point holds the set's other ranges, then the
+    // arena's written pages packed in the order of their first writes (convLog), no room for the read-only rest: a
+    // point of Snow Jam's race is about 4 MB, not 22.7. Each point's buffer grows on demand.
+    // SSX3_ROLLBACK_LEAN_POINTS=0 keeps full copies (the arena at its own offsets, as before).
+    int packed;                     // 1: lean points (the split on, SSX3_ROLLBACK_LEAN_POINTS not 0)
+    int packedWanted;               // SSX3_ROLLBACK_LEAN_POINTS (default 1)
+    unsigned int otherBytes;        // a lean point's first part: the set's ranges after the arena, packed
+    unsigned int capPages[kRing];   // a lean point's room for arena pages
+    unsigned int pts[kRing];        // the arena pages a lean point holds: convLog[0 .. pts)
+    unsigned int* ordOf;            // per arena page: its place in convLog (~0u: not written yet)
+    unsigned int ordKnown;          // the convLog entries ordOf covers
+    unsigned long long ringBytes, ringPeak;     // the points' buffers now, and at most (the race's)
     unsigned int* pageHash;         // per arena page: its hash at the first point (the static part's check)
     unsigned int checkPages, checkNext, staticBad;  // SSX3_ROLLBACK_SPLIT_CHECK pages checked a frame (round robin)
     int wrong;                      // SSX3_SYNCTEST_WRONG=N: every Nth rollback re-simulates with a wrong input
@@ -410,13 +427,16 @@ void Init()
     s.gateLag = (e = getenv("SSX3_ROLLBACK_GATE_LAG")) && *e ? atoi(e) : -1;
     s.wrong = (e = getenv("SSX3_SYNCTEST_WRONG")) ? atoi(e) : 0;
     s.split = s.snap == kSnapCopy && !((e = getenv("SSX3_ROLLBACK_SPLIT")) && *e && !atoi(e));
+    s.packedWanted = !((e = getenv("SSX3_ROLLBACK_LEAN_POINTS")) && *e && !atoi(e));
     s.checkPages = (e = getenv("SSX3_ROLLBACK_SPLIT_CHECK")) && *e ? (unsigned int)atoi(e) : 16;
     s.catchUpUntil = (e = getenv("SSX3_ROLLBACK_CATCHUP")) && *e ? atoi(e) : 0;
     s.finishTick = -1;
     s.lastState = -1;
 
     s.on = 1;
-    atexit(AtExit);
+    static int atExitSet;                   // (again after PcRollbackOff: once)
+    if (!atExitSet++)
+        atexit(AtExit);
     HostLog("rollback", "on: sync test %d ticks, snapshots %s%s, from AI state %d", s.depth, SnapName(s.snap),
             s.async ? " (on a worker thread while main waits)" : "", s.from);
 }
@@ -769,10 +789,79 @@ void StaticCheck(unsigned int n)
     s.cost.checkNs += Now() - t0;
 }
 
+/** The arena pages a lean point holds room for, and its bytes. */
+unsigned long long PackedBytes(unsigned int pages)
+{
+    return s.otherBytes + (unsigned long long)pages * kPage;
+}
+
+/**
+ * Round N3D: lean point @p slot's buffer with room for at least @p pages arena pages (what it holds is kept). It grows
+ * by a quarter more, at least 64 pages, so a race's slow growth reallocates each buffer a few times only.
+ */
+char* PackedRoom(unsigned int slot, unsigned int pages)
+{
+    if (pages <= s.capPages[slot] && s.copies[slot])
+        return s.copies[slot];
+    unsigned int cap = pages + pages / 4 + 64;
+    if (cap > s.arenaPages)
+        cap = s.arenaPages > pages ? s.arenaPages : pages;
+    char* p = (char*)realloc(s.copies[slot], (unsigned int)PackedBytes(cap));
+    if (!p)
+        HostFatal("rollback", "out of host memory (a lean point of %u pages; the ring %.1f MB)", cap,
+                  s.ringBytes / 1048576.0);
+    s.ringBytes += PackedBytes(cap) - (s.copies[slot] ? PackedBytes(s.capPages[slot]) : 0);
+    s.ringPeak = s.ringBytes > s.ringPeak ? s.ringBytes : s.ringPeak;
+    s.copies[slot] = p;
+    s.capPages[slot] = cap;
+    return p;
+}
+
+/** ordOf for the arena pages written up to now (convLog's new entries). */
+void SyncOrd()
+{
+    for (unsigned int n = PlatSetConversions(); s.ordKnown < n; s.ordKnown++)
+        s.ordOf[s.convLog[s.ordKnown]] = s.ordKnown;
+}
+
+/** A lean point: the other ranges, then the arena's written pages convLog[0 .. n) (n: up to now). */
+void PackedCopy(unsigned int f)
+{
+    unsigned int slot = f % s.ring, n = PlatSetConversions();
+    char* dst = PackedRoom(slot, n);
+    for (int i = 1; i < s.nset; i++) {
+        memcpy(dst, (const void*)(unsigned long)s.set[i].lo, s.set[i].hi - s.set[i].lo);
+        dst += s.set[i].hi - s.set[i].lo;
+    }
+    s.cost.splitPages += PlatSetCopyPages(dst, s.set[0].lo, s.convLog, 0, n);
+    s.pts[slot] = n;
+}
+
+/** Puts lean point @p g back: the other ranges; each written arena page from the point when it holds it, else from
+ * its contents before its first write (written after the point: it had them then). */
+void PackedPut(unsigned int g)
+{
+    unsigned int slot = g % s.ring, n = PlatSetConversions(), have = s.pts[slot];
+    const char* src = s.copies[slot];
+    for (int i = 1; i < s.nset; i++) {
+        memcpy((void*)(unsigned long)s.set[i].lo, src, s.set[i].hi - s.set[i].lo);
+        src += s.set[i].hi - s.set[i].lo;
+    }
+    for (unsigned int i = 0; i < n; i++) {
+        unsigned int p = s.convLog[i];
+        const char* from = i < have ? src + (unsigned long)i * kPage : s.image + (unsigned long)p * kPage;
+        memcpy((void*)(unsigned long)(s.set[0].lo + p * kPage), from, kPage);
+    }
+}
+
 /** Point @p f's copy: the set, or with the split the other ranges and the arena's written pages. */
 void PointCopy(unsigned int f)
 {
     char* dst = s.copies[f % s.ring];
+    if (s.packed) {
+        PackedCopy(f);
+        return;
+    }
     if (!s.split) {
         CopySet(dst);
         return;
@@ -790,6 +879,10 @@ void PointCopy(unsigned int f)
 void PointPut(unsigned int g)
 {
     const char* src = s.copies[g % s.ring];
+    if (s.packed) {
+        PackedPut(g);
+        return;
+    }
     if (!s.split) {
         PutSet(src);
         return;
@@ -934,9 +1027,41 @@ unsigned int SetOffset(unsigned int a)
     return ~0u;
 }
 
-/** Copies live [@p lo, @p lo + @p bytes) into the packed image @p dst (a range inside one set range). */
-void PatchCopy(char* dst, const void* lo, unsigned int bytes)
+/**
+ * Round N3D: the place of address @p a in lean point @p slot (0: not in it: outside the set, or an arena page the
+ * point does not hold, which still has its contents of then). Bytes from there on to the page's end, or to the range's
+ * end, are contiguous.
+ */
+char* PackedAt(unsigned int slot, unsigned int a)
 {
+    if (a >= s.set[0].lo && a < s.set[0].hi) {
+        SyncOrd();
+        unsigned int ord = s.ordOf[(a - s.set[0].lo) / kPage];
+        return ord < s.pts[slot] ? s.copies[slot] + PackedBytes(ord) + (a & (kPage - 1)) : 0;
+    }
+    unsigned int off = 0;
+    for (int i = 1; i < s.nset; i++) {
+        if (a >= s.set[i].lo && a < s.set[i].hi)
+            return s.copies[slot] + off + (a - s.set[i].lo);
+        off += s.set[i].hi - s.set[i].lo;
+    }
+    return 0;
+}
+
+/** Copies live [@p lo, @p lo + @p bytes) into point @p f's copy (a range inside one set range). */
+void PatchCopy(unsigned int f, const void* lo, unsigned int bytes)
+{
+    char* dst = s.copies[f % s.ring];
+    if (s.packed) {
+        for (unsigned int a = (unsigned int)(unsigned long)lo, end = a + bytes, n; a < end; a += n) {
+            n = kPage - (a & (kPage - 1));
+            n = n < end - a ? n : end - a;
+            char* at = PackedAt(f % s.ring, a);
+            if (at)
+                memcpy(at, (const void*)(unsigned long)a, n);
+        }
+        return;
+    }
     unsigned int off = SetOffset((unsigned int)(unsigned long)lo);
     if (off != ~0u && SetOffset((unsigned int)(unsigned long)lo + bytes - 1) == off + bytes - 1)
         memcpy(dst + off, lo, bytes);
@@ -983,8 +1108,14 @@ void MainWaits()
     if (!s.async || s.asyncPending || CatchingUp(s.ai->AITick))
         return;
     s.convStart = PlatSetConversions();     // (before the worker reads the bits: later first writes, AsyncFinish)
-    PlatSetCopyStart(s.copies[s.frame % s.ring], s.asyncRange, s.nset, s.split ? s.dyn : 0,
-                     s.split ? s.has[s.frame % s.ring] : 0);
+    if (s.packed) {                         // round N3D: the other ranges, then convLog[0 .. convStart)
+        unsigned int slot = s.frame % s.ring;
+        PlatSetCopyStartPages(PackedRoom(slot, s.convStart + 16), s.asyncRange + 1, s.nset - 1, s.set[0].lo,
+                              s.convLog, s.convStart);
+    } else {
+        PlatSetCopyStart(s.copies[s.frame % s.ring], s.asyncRange, s.nset, s.split ? s.dyn : 0,
+                         s.split ? s.has[s.frame % s.ring] : 0);
+    }
     s.asyncPending = 1;
     s.asyncFor = s.frame;
 }
@@ -999,6 +1130,29 @@ bool AsyncWait(unsigned int f)
     return s.asyncFor == f;
 }
 
+/** SSX3_ROLLBACK_ASYNC_CHECK on lean point @p f: the words unlike the set at the entry (kept ranges aside). */
+void AsyncCheckPacked(unsigned int f)
+{
+    unsigned int slot = f % s.ring;
+    for (int r = 0; r < s.nset; r++) {
+        unsigned int len = s.set[r].hi - s.set[r].lo;
+        for (unsigned int k = 0; k + 4 <= len; k += 4) {
+            unsigned int a = s.set[r].lo + k, x, y;
+            const char* at = PackedAt(slot, a);
+            if (!at) {
+                k = r == 0 ? (k | (kPage - 1)) - 3 : k;     // an arena page the point does not hold: read-only
+                continue;
+            }
+            memcpy(&x, (const void*)(unsigned long)a, 4);
+            memcpy(&y, at, 4);
+            if (x == y || InKept(a))
+                continue;
+            if (s.asyncBad++ < 40)
+                HostLog("rollback", "async check: frame %u, %#x: worker copy %#x, at the entry %#x", f, a, y, x);
+        }
+    }
+}
+
 /**
  * Finishes point @p f from the worker's copy: puts in what the main loop wrote after main's wait (cSSXApp::preUpdate's
  * pads, cAppMan's tick and timer fields, the execution manager's waiting flag). With SSX3_ROLLBACK_ASYNC_CHECK the
@@ -1007,20 +1161,30 @@ bool AsyncWait(unsigned int f)
  */
 void AsyncFinish(unsigned int f)
 {
+    if (s.packed) {                         // round N3D: the pages first written since the worker started, after its
+        unsigned int slot = f % s.ring, n = PlatSetConversions();   // (the worker is done: the buffer may move)
+        char* pages = PackedRoom(slot, n) + s.otherBytes;
+        PlatSetCopyPages(pages, s.set[0].lo, s.convLog, s.convStart, n);
+        s.pts[slot] = n;
+    }
     char* img = s.copies[f % s.ring];
-    for (unsigned int i = s.convStart, n = s.split ? PlatSetConversions() : 0; i < n; i++) {
+    for (unsigned int i = s.convStart, n = s.split && !s.packed ? PlatSetConversions() : 0; i < n; i++) {
         unsigned int p = s.convLog[i];      // first written after the worker started: maybe after it passed the page
         memcpy(img + (unsigned long)p * kPage, (const void*)(unsigned long)(s.set[0].lo + p * kPage), kPage);
         s.has[f % s.ring][p / 32] |= 1u << (p % 32);
     }
     for (int i = 0; i < 2; i++)
-        PatchCopy(img, SSXApp->InputPads[i], kPadBytes);
-    PatchCopy(img, cAppMan_TheAppMan, sizeof *cAppMan_TheAppMan);
+        PatchCopy(f, SSXApp->InputPads[i], kPadBytes);
+    PatchCopy(f, cAppMan_TheAppMan, sizeof *cAppMan_TheAppMan);
     const cPS2ExecutionMan* em = static_cast<const cPS2ExecutionMan*>(cAppMan_TheAppMan->ExecutionMan);
-    PatchCopy(img, &em->mIsWaiting, sizeof em->mIsWaiting);    // 1 while main waited (the worker copied then)
+    PatchCopy(f, &em->mIsWaiting, sizeof em->mIsWaiting);      // 1 while main waited (the worker copied then)
     s.asyncUsed++;
     if (!s.asyncCheck)
         return;
+    if (s.packed) {
+        AsyncCheckPacked(f);
+        return;
+    }
     const char* ref = img;
     for (int r = 0; r < s.nset; r++) {
         unsigned int len = s.set[r].hi - s.set[r].lo;
@@ -1065,16 +1229,17 @@ void Activate(cGame* game, unsigned int f)
 {
     BuildRanges(game);
     s.ring = kRing;
+    s.packed = 0;
     if (s.snap == kSnapCopy) {
-        // the frames a K-tick window spans (paused frames add to it); a 32-bit host holds K + 10 full copies
+        // the frames a K-tick window spans (paused frames add to it)
         s.ring = (s.depth > s.onlineDepth ? s.depth : s.onlineDepth) + 10
                  + (s.testPause > 0 ? s.depth / s.testPause + 2 : 0);
-        for (unsigned int i = 0; i < s.ring; i++) {
+        for (unsigned int i = 0; i < kRing; i++) {
             free(s.copies[i]);
-            s.copies[i] = (char*)malloc(s.setBytes);
-            if (!s.copies[i])
-                HostFatal("rollback", "out of host memory (%u full copies of %u bytes)", s.ring, s.setBytes);
+            s.copies[i] = 0;
+            s.capPages[i] = s.pts[i] = 0;
         }
+        s.ringBytes = s.ringPeak = 0;
     } else {
         free(s.shadow);
         free(s.dirty);
@@ -1090,8 +1255,6 @@ void Activate(cGame* game, unsigned int f)
         if (s.snap == kSnapJournal)
             WrittenPages();                 // tracking starts at this point
     }
-    if (s.snap == kSnapCopy)
-        CopySet(s.copies[f % s.ring]);
     if (s.split) {
         s.arenaPages = (s.set[0].hi - s.set[0].lo) / kPage;
         s.hasWords = (s.arenaPages + 31) / 32;
@@ -1120,6 +1283,31 @@ void Activate(cGame* game, unsigned int f)
         } else {
             HostLog("rollback", "the static part: %u arena pages read-only until written (hashes %.2f ms)",
                     s.arenaPages, th / 1e6);
+        }
+    }
+    if (s.snap == kSnapCopy) {
+        // round N3D: lean points with the split (the arena's written pages only: none yet at this first point, whose
+        // arena is the pages' contents before their first writes), else K + 10 full copies (a 32-bit host's room)
+        s.packed = s.split && s.packedWanted;
+        s.otherBytes = s.setBytes - (s.set[0].hi - s.set[0].lo);
+        if (s.packed) {
+            free(s.ordOf);
+            s.ordOf = (unsigned int*)malloc(s.arenaPages * 4);
+            if (!s.ordOf)
+                HostFatal("rollback", "out of host memory (the lean points' page order)");
+            memset(s.ordOf, 0xFF, s.arenaPages * 4);
+            s.ordKnown = 0;
+            for (unsigned int i = 0; i < s.ring; i++)
+                PackedRoom(i, 192);
+            PackedCopy(f);
+        } else {
+            for (unsigned int i = 0; i < s.ring; i++) {
+                s.copies[i] = (char*)malloc(s.setBytes);
+                if (!s.copies[i])
+                    HostFatal("rollback", "out of host memory (%u full copies of %u bytes)", s.ring, s.setBytes);
+            }
+            s.ringBytes = s.ringPeak = (unsigned long long)s.ring * s.setBytes;
+            CopySet(s.copies[f % s.ring]);
         }
     }
     if (s.diffDir) {
@@ -1185,6 +1373,11 @@ void Activate(cGame* game, unsigned int f)
     if (s.onlineDepth)                      // round N0A4: what a correction can reach (PcRollbackRingTicks)
         HostLog("rollback", "online: the ring holds %u points: rollbacks reach %u frames back (the session's depth "
                 "%d)", s.ring, s.ring - 2, s.onlineDepth);
+    if (s.snap == kSnapCopy)                // round N3D
+        HostLog("rollback", "points: %s, %u of them, %.1f MB in all now (%u KB a point and %s; full copies: %.1f "
+                "MB); the first at %p", s.packed ? "lean" : "full copies", s.ring, s.ringBytes / 1048576.0,
+                (s.packed ? s.otherBytes : s.setBytes) / 1024, s.packed ? "the arena's written pages" : "nothing more",
+                (double)s.ring * s.setBytes / 1048576.0, (void*)s.copies[0]);
 }
 
 /**
@@ -1687,6 +1880,9 @@ void LogCost(const char* when, const sCost& c)
                 "(main); static check %llu pages, %u changed, %.3f ms a frame", PlatSetConversions(), s.arenaPages,
                 PlatSetConversions() * 4096.0 / 1048576.0, c.splitPages / points, c.checked,
                 s.staticBad, c.checkNs / fr / 1e6);
+    if (s.packed)                           // round N3D
+        HostLog("rollback", "  lean points: %u, %.1f MB now, %.1f MB at most (full copies: %.1f MB)", s.ring,
+                s.ringBytes / 1048576.0, s.ringPeak / 1048576.0, (double)s.ring * s.setBytes / 1048576.0);
     if (s.async)
         HostLog("rollback", "  worker copies: %u points (%.3f ms each on the worker), %u copied on main instead; "
                 "async check: %u words", s.asyncUsed, s.asyncUsed ? s.asyncCopyNs / (double)s.asyncUsed / 1e6 : 0.0,
@@ -1978,6 +2174,41 @@ extern "C" void PcRollbackOnline(int maxDepth)
     s.catchUpUntil = 0;
     if (s.on <= 0)
         Init();                             // on now even without SSX3_ROLLBACK / SSX3_SYNCTEST
+}
+
+extern "C" void PcRollbackOff(void)
+{
+    const char* e;
+    if (s.on <= 0 || !s.onlineDepth || s.depth > 0 || ((e = getenv("SSX3_ROLLBACK")) && atoi(e)))
+        return;
+    if (s.asyncPending)
+        AsyncWait(s.frame);                 // (a worker copy still writing a point)
+    if (s.active)
+        Deactivate();
+    Summary("the online race's end");
+    unsigned long long freed = s.ringBytes;
+    for (unsigned int i = 0; i < kRing; i++) {
+        free(s.copies[i]);
+        free(s.has[i]);
+        s.copies[i] = 0;
+        s.has[i] = 0;
+        s.capPages[i] = s.pts[i] = 0;
+    }
+    free(s.image);
+    free(s.dyn);
+    free(s.convLog);
+    free(s.pageHash);
+    free(s.ordOf);
+    s.image = 0;
+    s.dyn = s.convLog = s.pageHash = s.ordOf = 0;
+    s.ringBytes = 0;
+    s.on = 0;
+    s.onlineDepth = 0;
+    s.confirmedSet = 0;
+    s.finishTick = -1;
+    s.request = -1;
+    HostLog("rollback", "off: the online race is over (%.1f MB of points freed; a later race is offline)",
+            freed / 1048576.0);
 }
 
 extern "C" void PcRollbackGateOnly(void)

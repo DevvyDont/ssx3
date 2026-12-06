@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "pc_hook.h"
 #include "common.h"
 #include "be/beinterface.h"
 #include "be/beintmission.h"
@@ -1659,6 +1660,8 @@ extern "C" void cOVStateManager_gotoNextOverlay(void)
             cOVStateManager_triggerOverlay(kOVSTATE_TOPTIMES);
             break;
         case 8:
+            if (PC_HOOK_HANDLED(net_results_leave, cOVStateManager_mMiscData)) // PC: online, to the menus (pc/net)
+                break;
             cBE_getInterface_Fv(SSXApp->BE, 7);
             if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
                 if (cGameComm_mGameComm != 0) {

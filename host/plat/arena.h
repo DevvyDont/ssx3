@@ -176,6 +176,20 @@ void PlatSetWillWrite(const void* p, unsigned int bytes);
 unsigned int PlatSetCopyDynamic(char* dst, unsigned int lo, unsigned int hi, const unsigned int* dyn,
                                 unsigned int* has);
 
+/**
+ * Round N3D, online rollback's lean points (pc/net/rollback.cpp): copies the arena pages @p log[@p from .. @p to) (page
+ * indexes from @p lo, as PlatSetProtectBegin's log lists them) to @p dst + i * 4096 for each i, packed in the log's
+ * order. @return the pages copied
+ */
+unsigned int PlatSetCopyPages(char* dst, unsigned int lo, const unsigned int* log, unsigned int from, unsigned int to);
+
+/**
+ * Round N3D: PlatSetCopyStart for a lean point: the @p n ranges whole, packed in order, then the arena pages
+ * @p log[0 .. @p pages) as PlatSetCopyPages copies them, right after the ranges.
+ */
+void PlatSetCopyStartPages(char* dst, const unsigned int (*ranges)[2], int n, unsigned int lo, const unsigned int* log,
+                           unsigned int pages);
+
 #ifdef __cplusplus
 }
 #endif

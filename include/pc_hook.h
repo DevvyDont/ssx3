@@ -167,6 +167,19 @@ PC_HOOK_DECL(track_pause_menu, (int* options, int* count));
 /* cOVState_FINAL_STANDINGS's option buttons: nonzero hides the button of @p option (cOVState_overlayOptionTextIDs:
  * Go To Map, Next Event) for an imported track. */
 PC_HOOK_DECL_INT(track_results_option, (int option));
+/* Round N3D (pc/net/race.cpp; notes/online/RACE.md section 12): an online race's results. net_results_menu
+ * (cOVState_FINAL_STANDINGS::onGainTransition): nonzero gives the results the 2003 network game's menu, its one
+ * choice (8, leave); net_results_leave (cOVStateManager_gotoNextOverlay, the final standings' choice 8): nonzero, the
+ * online layer has gone back to the menus (cGame_exit, as the network game did) instead of the Quit dialog. */
+PC_HOOK_DECL_INT(net_results_menu, (struct cUIState* state));
+PC_HOOK_DECL_INT(net_results_leave, (int choice));
+/* Round N3D (pc/net/race.cpp): an online race's sound, one view on each machine. snd_speaker (cSSXAudio::
+ * PlayPositional, before the radius): a human with no view on this machine (another machine's) speaks as an AI rider
+ * does (*isHuman 0: the 100 m radius, no side pan); snd_one_view (cSSXAudio::Calc3DPos): nonzero, a voice of the
+ * split screen's side pan is placed by its position instead, as in single player. Split screen is unchanged. */
+struct cBankMonitorInstance;
+PC_HOOK_DECL(snd_speaker, (int* isHuman, int viewport));
+PC_HOOK_DECL_INT(snd_one_view, (struct cBankMonitorInstance* source));
 /* cRider::initPath, the rider's distance left just set at its start, and cRider_checkTrackPathEvents, the distance
  * left just measured (in and out): an imported track's lap gate adds the laps still to ride (pc/tracks/race.cpp). */
 PC_HOOK_DECL(track_path_init, (struct cRider* rider));

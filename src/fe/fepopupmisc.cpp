@@ -8727,7 +8727,8 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
             cUIThing* button = (cUIThing*)cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(text));
             if (button != 0) {
                 cBE_getInterface_Fv(SSXApp->BE, 7);
-                if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0) {
+                // PC: an online race's results have the network game's one choice, leave (pc/net/race.cpp)
+                if (cBENetworkInterface_networkOpt.bIsNetworkGame != 0 || PC_HOOK_HANDLED(net_results_menu, this)) {
                     if (i < 1) {
                         cUIText_setUnicodeStringByID((cUIText*)button, GetHashValue32(cOVState_overlayOptionTextIDs[netIds[i]]));
                         button->mMiscData = netIds[i];

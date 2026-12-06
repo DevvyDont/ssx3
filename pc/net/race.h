@@ -127,8 +127,9 @@ int PcRaceActive(void);
 /**
  * 1 once the race is over: its game flow reached the finish line (Finishline: the finish tick is simulated; from there
  * every human's input is neutral, so no pad picks a menu choice) and has left it (the results), else 0. The game then
- * goes back to the front end by itself (Multi Play's own flow would restart the race at the gate); PcRaceLoad can ask
- * for the next race at once. (SSX3_DEDICATED or SSX3_RACE_EXIT: the process exits instead.)
+ * shows its results (round N3D: PostEvent's, the network game's one choice; SSX3_RACE_RESULTS seconds at most, default
+ * 30, 0 none) and goes back to the menus (Multi Play's own flow would restart the race at the gate); PcRaceLoad can ask
+ * for the next race from there. (SSX3_DEDICATED or SSX3_RACE_EXIT: the process exits at the race's end instead.)
  */
 int PcRaceFinished(void);
 

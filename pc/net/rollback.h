@@ -47,6 +47,13 @@ void PcRollbackOnline(int maxDepth);
  * happens when a ring runs already (SSX3_ROLLBACK, SSX3_SYNCTEST). SSX3_ROLLBACK_GATE=0 turns it off (a test).
  */
 void PcRollbackGateOnly(void);
+/**
+ * Round N3D: an online client's race is over (the results follow: no simulation is shared from there on). The ring's
+ * memory goes, and rollback and the results gate are off again, as before PcRollbackOnline: a race the player then
+ * starts from the menus is offline and classic. The cost summary is logged now. Nothing happens when rollback is a
+ * test's (SSX3_ROLLBACK, SSX3_SYNCTEST).
+ */
+void PcRollbackOff(void);
 /** PcRollbackRequest's answers (round N0A4). */
 enum { kPcRollbackQueued = 0, kPcRollbackOutOfRing = -1, kPcRollbackInactive = -2 };
 

@@ -20,6 +20,14 @@
 //    in-race script, which actor variation) from BXrand, the presentation's stream, which the views and a reload
 //    draw differently. In a descriptor race those draws come from a stream of the race's own, seeded from the race
 //    seed and rolled back with the game (RACE.md section 3, "BXrand").
+//  - The results (round N3D, RACE.md section 12): after the race an interactive process shows the game's own results
+//    (PostEvent's overlays over the post-race replay; no simulation is shared from the race's end on) with the 2003
+//    network game's menu (one choice, leave: hooks net_results_menu, net_results_leave), then goes back to the menus
+//    by the player's choice or after SSX3_RACE_RESULTS seconds (default 30; 0: at once, as before). Every process
+//    logs the race's standings at its end (the places and the final scores, simulation state), so the machines'
+//    results can be compared.
+//  - The sound (round N3D): each machine has one view, so the split screen's side pan is off (hook snd_one_view) and
+//    another machine's human speaks as an AI rider does (snd_speaker); split screen is unchanged.
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -34,14 +42,17 @@
 #include "be/beintnewrace.h"
 #include "be/beintplayer.h"
 #include "be/bedbprofile.h"
+#include "fe/ovstate.h"
 #include "fe/ovstatemanager.h"
 #include "input/input.h"
 #include "input/inputpad.h"
 #include "main/game.h"
+#include "main/gamemode.h"
 #include "main/gamestate.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "replay/replay.h"
+#include "ui/uiengine.h"
 #include "scripter/ssxscriptengine.h"
 
 #include "../../host/plat/eekernel.h"
@@ -71,6 +82,7 @@ void AIsetseed(void* state);                            // bx/bxrandom.cpp: AIra
 unsigned int AIrand();
 extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rider);
 extern "C" void cGame_exit(void* game, int toFrontEnd);
+extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
 
 namespace {
 
@@ -174,6 +186,10 @@ struct State {
     int nTicks, capTicks;
     unsigned long long heldFrames;
     int focusMax, boxesMax;         // the most focus instances and boxes at a tick end (cFocusMan: 512 / kMaxBoxes)
+    // round N3D: the results after the race (an interactive process), then the menus
+    int results;                    // the results are on (from the race's end to the player's choice or time-out)
+    unsigned long long resultsNs;   // when they began
+    int resultsOverlay;             // the overlay on top at the last frame (each change is logged)
 };
 State s;
 
@@ -196,6 +212,7 @@ void UnpinProfiles()
     sProfilesPinned = 0;
 }
 void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
+void LeaveToMenus(struct cGame* game, const char* why);
 int sManual;                                // PcRaceManualStart: SSX3_RACE's races wait for PcRaceStart
 int sRaceNext;                      // the index of the next file in the list
 
@@ -778,6 +795,59 @@ extern "C" void PcRaceSetFrameHook(void (*fn)(struct cGame* game))
     sFrameHook = fn;
 }
 
+/**
+ * net_results_menu (cOVState_FINAL_STANDINGS::onGainTransition): a descriptor race's results get the 2003 network
+ * game's menu, its one choice: 8, leave (the race's choices, Restart, Replay, Transport, would run a race no other
+ * machine runs).
+ * @param state the final standings overlay (unused)
+ * @return 1 in a descriptor race's results
+ */
+extern "C" int PcHook_net_results_menu(struct cUIState* state)
+{
+    (void)state;
+    return s.results;
+}
+
+/**
+ * net_results_leave (cOVStateManager_gotoNextOverlay, the final standings' choice 8): in a descriptor race's results,
+ * back to the menus now (no Quit dialog), as the 2003 network game's leave did.
+ * @param choice the choice (8)
+ * @return 1 when handled
+ */
+extern "C" int PcHook_net_results_leave(int choice)
+{
+    (void)choice;
+    if (!s.results || s.leaving || !SSXApp || !SSXApp->Game)
+        return 0;
+    LeaveToMenus(SSXApp->Game, "the player's choice");
+    return 1;
+}
+
+/**
+ * snd_speaker (cSSXAudio::PlayPositional, before the radius): in a descriptor race a human with no view on this
+ * machine (mViewIndex -2: another machine's, race_players) speaks as an AI rider does: the 100 m radius, no side pan.
+ * @param isHuman  the speaker is a human (cleared for another machine's)
+ * @param viewport the speaker's view
+ */
+extern "C" void PcHook_snd_speaker(int* isHuman, int viewport)
+{
+    if (s.phase != kIdle && *isHuman && viewport < 0)
+        *isHuman = 0;
+}
+
+/**
+ * snd_one_view (cSSXAudio::Calc3DPos): a descriptor race has one full-screen view on each machine, so a voice the
+ * split screen would put on its view's side (cSSXAudio::PlayPositional, BeginChatter: Multi Play's humans) is placed
+ * by its position as in single player.
+ * @param source the voice (unused)
+ * @return 1 in a descriptor race
+ */
+extern "C" int PcHook_snd_one_view(struct cBankMonitorInstance* source)
+{
+    (void)source;
+    return s.phase != kIdle;
+}
+
 extern "C" void PcRaceSkipFrame(void)
 {
     s.skipFrame = 1;
@@ -788,6 +858,81 @@ extern "C" void PcRaceRollRange(unsigned int* lo, unsigned int* hi)
     *lo = (unsigned int)(size_t)&sRoll;
     *hi = *lo + sizeof sRoll;
 }
+
+namespace {
+
+/** The results' time-out in seconds (SSX3_RACE_RESULTS; default 30; 0: no results, back to the menus at once). */
+int ResultsSeconds()
+{
+    const char* e = getenv("SSX3_RACE_RESULTS");
+    return e && *e ? atoi(e) : 30;
+}
+
+/** The overlay on top of the game's UI stack (cOVState::mOVID; 0: none). */
+int TopOverlay(const cGame* game)
+{
+    if (!game || !game->UI)
+        return 0;
+    const cOVState* st = (const cOVState*)game->UI->mStateStack.getCurrentState();
+    return st ? st->mOVID : 0;
+}
+
+/** The race's standings at its end (simulation state, the same on every machine): each rider's place and score. */
+void LogStandings(const cGame* game)
+{
+    char line[400];
+    int n = 0, riders = game && game->AI ? game->AI->NumberOfRidersAllocated : 0;
+    for (int i = 0; i < riders && i < kPcRaceSlots && n < (int)sizeof line - 60; i++)
+        n += snprintf(line + n, sizeof line - n, "%s%d: place %d, score %u%s", i ? "; " : "", i,
+                      cGameModeMan_iRanking[i] + 1, cGameModeMan::uiFinalScores[i],
+                      cGameModeMan::bDidNotFinish[i] ? " (did not finish)" : "");
+    HostLog("race", "race %d standings (rider: place, final score): %s", s.races, n ? line : "none");
+}
+
+/**
+ * Back to the menus after a race (the results' end, or at once without them): the game module ends (cGame_exit, as
+ * the 2003 network game's leave did), the race is over for this process (idle: offline play from the menus is
+ * classic), and the input routing is the boot's again. (The online session ended at the race's end.)
+ */
+void LeaveToMenus(struct cGame* game, const char* why)
+{
+    s.leaving = 1;
+    if (s.results)
+        HostLog("race", "back to the menus (%s, %.1f s after the results began)", why,
+                (HostMonotonicNs() - s.resultsNs) / 1e9);
+    else
+        HostLog("race", "back to the menus (%s)", why);
+    s.results = 0;
+    cGame_exit(game, 0);
+    for (int p = 1; p < kAppInputs; p++)
+        PlatInputSetConnected(p, 0);
+    PlatInputRouteRumble(0);
+    s.phase = kIdle;
+}
+
+/** A frame of the results: the overlays shown (logged), and the time-out (not while a save dialog is up). */
+void ResultsFrame(struct cGame* game)
+{
+    unsigned long long now = HostMonotonicNs();
+    if (!s.results) {
+        s.results = 1;
+        s.resultsNs = now;
+        s.resultsOverlay = -1;
+        HostLog("race", "the results: until the player leaves them (the final standings' choice) or %d s",
+                ResultsSeconds());
+    }
+    int ov = TopOverlay(game);
+    if (ov != s.resultsOverlay) {
+        HostLog("race", "the results: overlay %d on top (%.1f s)", ov, (now - s.resultsNs) / 1e9);
+        s.resultsOverlay = ov;
+    }
+    int saving = ov == kOVSTATE_SAVEOPTIONS || ov == kOVSTATE_SAVEPROMPT || ov == kOVSTATE_AUTOSAVE
+                 || ov == kOVSTATE_SAVEREPLAY;
+    if (!saving && now - s.resultsNs >= (unsigned long long)ResultsSeconds() * 1000000000ull)
+        LeaveToMenus(game, "the time-out");
+}
+
+} // namespace
 
 // ---- the hooks ------------------------------------------------------------------------------------------------------
 
@@ -1100,6 +1245,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
                 sCast.scramble ? ", BXrandom scrambled" : "", s.boxesMax, s.focusMax);
         if (s.log)
             fflush(s.log);
+        LogStandings(game);
     }
     if (s.finished && s.phase == kRunning && !s.abort) {
         if (sRaceList[0] && RequestNextFromList()) {
@@ -1111,10 +1257,10 @@ extern "C" int PcHook_race_hold(struct cGame* game)
             if (s.log)
                 fclose(s.log);
             exit(0);
+        } else if (!s.leaving && ResultsSeconds() > 0) {
+            ResultsFrame(game);                                 // round N3D: the results, then the menus
         } else if (!s.leaving) {
-            s.leaving = 1;                                      // the game's own flow would restart the race
-            HostLog("race", "back to the front end (the next PcRaceLoad loads from there)");
-            cGame_exit(game, 0);
+            LeaveToMenus(game, "no results: SSX3_RACE_RESULTS=0");  // (the next PcRaceLoad loads from there)
         }
     }
     return 0;

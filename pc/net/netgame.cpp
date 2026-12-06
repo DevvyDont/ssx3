@@ -55,6 +55,7 @@
 
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/perf.h"
+#include "procmem.h"
 #include "race.h"
 #include "rollback.h"
 #include "session.h"
@@ -709,6 +710,8 @@ void ClientFrame(struct cGame* game, uint64_t now)
     }
 }
 
+void ClientDone();
+
 /** The race's frame hook (pc/net/race PcRaceSetFrameHook): every frame's entry, held frames included. */
 void Frame(struct cGame* game)
 {
@@ -731,6 +734,8 @@ void Frame(struct cGame* game)
     if (g.opened || Open()) {
         if (g.mode == kServer) {
             ServerFrame(game, PlatNetNowNs());
+        } else if (g.started && PcRaceFinished()) {
+            ClientDone();           // round N3D (a race-exit client has exited at its race's end)
         } else {
             ClientFrame(game, PlatNetNowNs());
         }
@@ -738,12 +743,19 @@ void Frame(struct cGame* game)
     pthread_mutex_unlock(&g.mu);
 }
 
-/** At exit: the statistics and goodbye. */
-void AtExit()
+/** Round N3D: the process's memory at @p when (the gates' peak working set per process; pc/net/procmem.c). */
+void PrintMemory(const char* when)
+{
+    char line[256];
+    PcProcMemLine(line, sizeof line);
+    fprintf(stderr, "[net] memory at %s: %s\n", when, line);
+}
+
+/** The statistics and the goodbye (at exit, or a client's at its race's end), under g.mu. */
+void Finish(const char* when)
 {
     char line[3200];
     int k;
-    pthread_mutex_lock(&g.mu);
     g.quit = 1;
     for (k = 0; k < 2; k++) {
         if (g.chainN[k]) {
@@ -770,7 +782,32 @@ void AtExit()
         PcNetClientShutdown(g.cli);
         g.cli = NULL;
     }
+    memset(g.chainN, 0, sizeof g.chainN);
+    PrintMemory(when);
+}
+
+/** At exit: the statistics and goodbye. */
+void AtExit()
+{
+    pthread_mutex_lock(&g.mu);
+    Finish("exit");
     pthread_mutex_unlock(&g.mu);
+}
+
+/**
+ * Round N3D: a client's race is over (the flow has left the finish line for the results). Nothing is shared from here
+ * on: the results are the game's presentation of the race's end, which every machine simulated alike (the checks'
+ * chains cover every tick to there), over a replay of its own, with this machine's pad alone. So the session ends at
+ * once, as at a race-exit client's exit: the statistics, the goodbye; rollback goes off (PcRollbackOff). The game
+ * shows the results, then the menus (pc/net/race.cpp).
+ */
+void ClientDone()
+{
+    fprintf(stderr, "[net] client: the race is over: the session ends (the results and the menus are this machine's)"
+            "\n");
+    Finish("the race's end");
+    g.mode = kOff;
+    PcRollbackOff();
 }
 
 /** Reads the fault and test options (constructor time). */

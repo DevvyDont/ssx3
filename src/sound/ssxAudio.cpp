@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "pc_hook.h"
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
@@ -659,6 +660,7 @@ int cSSXAudio::PlayPositional(int streamIndex, const char* fileName, int fileOff
         return voiceHandle;
     }
     pushPlayOptsLevel(static_cast<cBankManager*>(this));
+    PC_HOOK(snd_speaker, &isHuman, viewport); // PC: online, another machine's human speaks as an AI rider (pc/net)
     if (radius <= 0.0f) {
         if (isHuman != 0) {
             cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(this), 29.997713088989258f,
@@ -791,7 +793,8 @@ float cSSXAudio::Calc3DPos(cBankMonitorInstance* source, SNDPLAYOPTS* outAngles)
         outAngles->azimuth = 0;
         outAngles->elevation = 0;
     } else {
-        if (source->mTwoPlayerPan != 0) {
+        // PC: online (one view of a multi-human race) no split-screen side pan (pc/net/race.cpp)
+        if (source->mTwoPlayerPan != 0 && !PC_HOOK_HANDLED(snd_one_view, source)) {
             if (source->mTwoPlayerSide != 0)
                 outAngles->azimuth = 0x4000;
             else
