@@ -227,18 +227,16 @@ static void AddressSoak(void)
 /**
  * Runs the program again with address-space randomisation off, once, before any constructor (.preinit_array).
  * Randomised, the kernel starts the brk heap up to 32 MB past the executable, inside the arena's place below 64 MB;
- * without it the heap starts right after .bss, and when its growth reaches the arena the C library continues in mmap.
- * Every run then also gets the same addresses (stacks, libraries), as under gdb. SSX3_ASLR=1 keeps randomisation; if
- * the heap then lies in the arena's place, MemMapRam stops with "cannot map the game arena".
+ * without it the heap starts right after .bss. Every run then also gets the same addresses (stacks, libraries), as
+ * under gdb. SSX3_ASLR=1 keeps randomisation; if the heap then lies in the arena's place, MemMapRam stops with "cannot
+ * map the game arena".
  *
- * @param argc  unused
  * @param argv  the program's arguments, passed on
  * @param envp  its environment, passed on
  */
-static void NoRandomize(int argc, char** argv, char** envp)
+static void NoRandomize(char** argv, char** envp)
 {
     int p = personality(0xFFFFFFFFu);
-    (void)argc;
     if (p == -1 || (p & ADDR_NO_RANDOMIZE) || getenv("SSX3_ASLR"))
         return;
     if (personality((unsigned int)p | ADDR_NO_RANDOMIZE) == -1)
@@ -247,7 +245,45 @@ static void NoRandomize(int argc, char** argv, char** envp)
     HostLog("mem", "re-exec without address randomisation failed; continuing randomised");
 }
 
-__attribute__((section(".preinit_array"), used)) static void (*const kNoRandomize)(int, char**, char**) = NoRandomize;
+static int gArenaReserved;          // ReserveArena holds the arena's place (MemMapRam maps over it)
+static unsigned int gStartBrk;      // the C library's brk heap's end then
+
+/**
+ * Holds the arena's place (address space only, no memory) before the libraries' and the game's constructors run, so
+ * the C library's brk heap, which starts right after .bss, can never grow into it: the kernel refuses a brk that
+ * reaches a mapping, and the C library's malloc then continues in mmap, far above 64 MB. Without it every constructor
+ * before MemMapRam allocated from the brk heap, and once the image's end came within about 390 KB of the arena (round
+ * R2E's -O0 build) that heap had reached 0x01000000 before MemMapRam could map the arena ("cannot map the game
+ * arena"; notes/port/BOOT.md, Memory layout).
+ */
+static void ReserveArena(void)
+{
+    void* want = (void*)(unsigned long)ARENA_BASE;
+    void* got;
+    gStartBrk = (unsigned int)(unsigned long)sbrk(0);
+    got = mmap(want, ARENA_SIZE, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
+    if (got == want)
+        gArenaReserved = 1;
+    else if (got != MAP_FAILED)
+        munmap(got, ARENA_SIZE);        // a kernel without MAP_FIXED_NOREPLACE placed it elsewhere
+}
+
+/**
+ * .preinit_array: runs before every constructor, the libraries' included. Address randomisation off (a re-exec), then
+ * the arena's place held.
+ *
+ * @param argc  unused
+ * @param argv  the program's arguments
+ * @param envp  its environment
+ */
+static void PreInit(int argc, char** argv, char** envp)
+{
+    (void)argc;
+    NoRandomize(argv, envp);
+    ReserveArena();
+}
+
+__attribute__((section(".preinit_array"), used)) static void (*const kPreInit)(int, char**, char**) = PreInit;
 
 /** Maps @p fd's first @p size bytes at @p addr and at both mirrors (all fixed; fatal if a place is taken). */
 static void MapWithMirrors(int fd, unsigned int addr, unsigned int size, int replace, const char* what)
@@ -307,7 +343,10 @@ __attribute__((constructor(102))) static void MemMapRam(void)
 {
     unsigned int data[2] = { 0, 0 };
     int fd = NewRam("ee-arena", ARENA_SIZE);
-    MapWithMirrors(fd, ARENA_BASE, ARENA_SIZE, 0, "the game arena");
+    if (!gArenaReserved)
+        HostLog("mem", "the arena's place %#x..%#x was not free before the constructors (the brk heap ended at %#x)",
+                ARENA_BASE, ARENA_BASE + ARENA_SIZE, gStartBrk);
+    MapWithMirrors(fd, ARENA_BASE, ARENA_SIZE, gArenaReserved, "the game arena");
     close(fd);
     gArena = (char*)(unsigned long)ARENA_BASE;
 
@@ -320,8 +359,10 @@ __attribute__((constructor(102))) static void MemMapRam(void)
     MapWithMirrors(fd, data[0], data[1] - data[0], 1, ".data / .bss");
     close(fd);
     LayoutCheck(data[0], data[1], 0);
-    HostLog("mem", "game arena %p (%u MB) and .data / .bss %#x..%#x, mirrored at +0x20000000 and +0x30000000",
-            gArena, ARENA_SIZE >> 20, data[0], data[1]);
+    HostLog("mem", "game arena %p (%u MB) and .data / .bss %#x..%#x, mirrored at +0x20000000 and +0x30000000; "
+            "the image ends %u KB below the arena; brk heap end %#x at start-up, %#x now (then mmap)",
+            gArena, ARENA_SIZE >> 20, data[0], data[1], (ARENA_BASE - data[1]) >> 10, gStartBrk,
+            (unsigned int)(unsigned long)sbrk(0));
     HeapShift();
 }
 
