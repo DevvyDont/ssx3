@@ -491,6 +491,16 @@ int Inside(const ResetVolume& v, const float* p)
     return 1;
 }
 
+/** The autopilot's pad of one AI tick, as its first run drove it (round T5F2). */
+struct AutopilotTick {
+    int tick;               ///< the AI tick it is for (-1: none)
+    int held;               ///< 1 when the autopilot drove the pad in that tick
+    float v[24];            ///< the pad values it wrote (cInputPad order)
+};
+
+const int kAutopilotRing = 256;                 ///< ticks kept (deeper than any rollback: checked each tick)
+AutopilotTick sAutopilotRing[kAutopilotRing];
+
 /**
  * The autopilot: the local human's pad from the input bot, as the device pad (SSX3_TRACK_AUTOPILOT=1). It holds the
  * pad only while the race is live: once the rider has finished (the bot releases it), the race is over (AIS_EndRace,
@@ -505,12 +515,28 @@ void Autopilot(cGame* game)
         const char* e = getenv("SSX3_TRACK_AUTOPILOT");
         sRace.autopilot = e && !strcmp(e, "1");
         sRace.autopilotRead = 1;
+        for (int k = 0; k < kAutopilotRing; k++)
+            sAutopilotRing[k].tick = -1;
         if (sRace.autopilot)
             HostLog("tracks", "SSX3_TRACK_AUTOPILOT: the input bot drives player 1 (a test switch)");
     }
     cInputPad* dev = SSXApp ? SSXApp->InputPads[0] : 0;
     if (!sRace.autopilot || !dev || !game->AI || !game->AI->Players[0])
         return;
+    // The input bot keeps counters of its own (pc/net/netglue.cpp: the server's, which never rolls back), so a
+    // re-simulated tick replays the pad its first run drove, as a recorded human pad is replayed; computed again,
+    // the bot's two-seconds-slow jump fired in another tick of the re-simulation (FREESTYLE.md 6.2).
+    if (PcRollbackRingTicks() >= kAutopilotRing)
+        HostFatal("tracks", "rollback depth %d ticks: the autopilot keeps %d", PcRollbackRingTicks(), kAutopilotRing);
+    const int tick = game->AI->AITick;
+    AutopilotTick& rec = sAutopilotRing[(unsigned int)tick % kAutopilotRing];
+    if (PcRollbackResimulating() && rec.tick == tick) {
+        for (int k = 0; rec.held && k < 24 && k < dev->NumButtons; k++)
+            dev->Buttons[k].Value = rec.v[k];
+        return;
+    }
+    rec.tick = tick;
+    rec.held = 0;
     const int replay = game->Replay ? game->Replay->State : 0;
     float v[24];
     const bool replayed = (replay > 0 && replay < 10) || replay == 13 || replay == 14;
@@ -525,6 +551,9 @@ void Autopilot(cGame* game)
     if (!sRace.autopilotHeld)
         HostLog("tracks", "autopilot: holds the pad from AI tick %d (replay state %d)", game->AI->AITick, replay);
     sRace.autopilotHeld = 1;
+    rec.held = 1;
+    for (int k = 0; k < 24; k++)
+        rec.v[k] = v[k];
     for (int k = 0; k < 24 && k < dev->NumButtons; k++)
         dev->Buttons[k].Value = v[k];
 }
