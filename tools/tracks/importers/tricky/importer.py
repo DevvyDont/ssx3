@@ -38,10 +38,11 @@ import particles  # noqa: E402
 import sounds  # noqa: E402
 import surfaces  # noqa: E402
 import scripts  # noqa: E402
+import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 22           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 24           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -68,6 +69,8 @@ IMPORTER_VERSION = 22           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # emitters as PlayAudio fires
                                 # 22: the pickups as Tricky tests them (IR 1.17, R2G): the gem's own box, its world
                                 # box, the test (sphere vs box)
+                                # 24: Tricky's flags and jumbotron screens (IR 1.19, R2H): the screens chunk
+                                # (screens.py), the boosts' particle rows with their boxes (`boost`)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -327,9 +330,22 @@ def build(world):
     # the crowds chunk (IR 1.12; TRICKY.md 22.6): CROWD.SSH's images, the crowd models' materials, the CrowdBoxes
     out.crowds = crowds.build(world, up, out, sd, data, pbd, scripts, unsupported)
     # the particles chunk (IR 1.15; TRICKY.md 24): the emitters, their fires, PARTICLE.SSH's images they draw
+    pmodels = pbd.models(data)[0]
+
+    def box_of(n):
+        """A box object's collision box and world box for Tricky's static-object test (the gems' test: IR 1.17)."""
+        rec = sd["records"][sd["instances"][n]]
+        if rec[5] != ssf.METHOD_BOX:
+            return None
+        centre, axes = behaviours._box(sd, rec, pinst[n], pmodels, 0.0, 0.0)
+        return {"centre": centre, "axes": axes, "test": "sphere_box",
+                "world_box": [behaviours._hex(x) for x in pinst[n]["box"][0:6]]}
+    iid_of = lambda n: "tricky:%s.PBD:instance:%d" % (up, n) if n in ir_of else None
     out.particles, out.particle_images = particles.build(
-        world, up, sd, fires, lambda n: "tricky:%s.PBD:instance:%d" % (up, n) if n in ir_of else None,
-        scripts.slot_effect, unsupported, out.provenance)
+        world, up, sd, fires, iid_of, scripts.slot_effect, unsupported, out.provenance, box_of)
+    # the screens chunk (IR 1.19; TRICKY.md 26): Tricky's waving flags and the jumbotron's video
+    out.screens, out.screen_frames = screens.build(world, up, sd, data, pinst, iid_of, names, world_objects._bake,
+                                                   unsupported, out.provenance)
     # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
     # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])

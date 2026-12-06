@@ -38,6 +38,10 @@ extern int cRenderToggles_m_DisableMeshes;
 extern int cRenderToggles_m_DisablePlayerStrips;
 extern int cRenderToggles_m_DisableCharacterSpecular;
 extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject);
+extern "C" const tMaterialBlockRecord* PcTracksMovieMaterial(const tInstanceRecord* inst,
+                                                             const tMaterialBlockRecord* material);
+extern "C" const sGfxModelMesh* PcTracksFlagMesh(const tInstanceRecord* inst, const sGfxModelMesh* mesh,
+                                                 t4Matrix* object, const unsigned char** rgba);
 extern "C" const tMaterialBlockRecord* PcTracksCrowdMaterial(const tInstanceRecord* inst,
                                                              const tMaterialBlockRecord* material);
 
@@ -1458,6 +1462,11 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     if (reflect)
         reflView = ReflectionView(*GetView(), instance);
     material = PcTracksCrowdMaterial(instance, material);   // a crowd's animated cells (pc/tracks/crowds.cpp)
+    material = PcTracksMovieMaterial(instance, material);   // a jumbotron screen's video (pc/tracks/screens.cpp)
+    if (const sGfxModelMesh* flag = PcTracksFlagMesh(instance, mesh, &object, &rgba)) {
+        mesh = flag;                                        // a waving flag's grid (pc/tracks/screens.cpp)
+        mats = 0;
+    }
     sRmMaterial* const* matList = (sRmMaterial* const*)((const char*)material + 4);
     for (int i = 0; i < numMeshes; i++) {
         const tMeshRecord* m = hier[i].m_Mesh;

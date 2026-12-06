@@ -670,8 +670,11 @@ def check_particles(ir, errs, info):
             errs.append("particles.json: fire %r" % (f,))
             break
     for r in p.get("instances", []):
-        if r.get("instance") not in ids or r.get("event") not in ("start", "pickup", "hit") or \
-                not 0 <= r.get("fire", -1) < len(fires):
+        box = r.get("box")
+        if r.get("instance") not in ids or r.get("event") not in ("start", "pickup", "hit", "boost") or \
+                not 0 <= r.get("fire", -1) < len(fires) or (r["event"] == "boost") != (box is not None) or \
+                (box is not None and (len(box.get("centre", [])) != 3 or len(box.get("axes", [])) != 3 or
+                                      len(box.get("world_box", [])) != 6 or box.get("test") != "sphere_box")):
             errs.append("particles.json: instance row %r" % (r,))
             break
     carriers = [c[1]["SoundId"] for s in (ir.scripts or {}).get("scripts", []) for c in s["calls"]
@@ -680,6 +683,30 @@ def check_particles(ir, errs, info):
         errs.append("scripts.json: a PlayAudio fire beyond particles.json's fires")
     info.append("particles: %d emitters, %d fires (%d from scripts), %d instance rows, %d images" %
                 (len(ems), len(fires), len(carriers), len(p.get("instances", [])), len(p.get("images", []))))
+
+
+def check_screens(ir, errs, info):
+    """IR 1.19's screens chunk (IR.md 29): flags with an 8 x 2 grid (rows, texture coordinates), a draw matrix and a
+    colour on instances the IR has; movies on instances the IR has, with the video's frames in screens.bin."""
+    c = ir.screens
+    if c is None:
+        return
+    ids = {e["id"] for e in ir.provenance.get("instances", [])}
+    for f in c.get("flags", []):
+        if f.get("instance") not in ids or len(f.get("rows", [])) != 2 or any(len(r) != 24 for r in f["rows"]) or \
+                len(f.get("uvs", [])) != 2 or any(len(r) != 16 for r in f["uvs"]) or len(f.get("matrix", [])) != 16 \
+                or len(f.get("rgba", "")) != 8 or f.get("end") not in (0, 1) or f.get("life", -1) < 0:
+            errs.append("screens.json: flag %r" % (f.get("source"),))
+            break
+    v = c.get("video")
+    if c.get("movies"):
+        if not v or v.get("frames", 0) < 1 or (v.get("width"), v.get("height")) != (128, 64) or \
+                len(ir.screen_frames or b"") != 2 * 128 * 64 * v["frames"] or not 0 < v.get("rate", 0) <= 60:
+            errs.append("screens.json: the video")
+        if any(m.get("instance") not in ids for m in c["movies"]):
+            errs.append("screens.json: a movie on an instance the IR does not have")
+    info.append("screens: %d flags, %d movies, %d video frames" % (len(c.get("flags", [])), len(c.get("movies", [])),
+                                                                    v["frames"] if v else 0))
 
 
 def check_crowds(ir, errs, info):
@@ -766,6 +793,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_sounds(ir, errs, info)
     check_crowds(ir, errs, info)
     check_particles(ir, errs, info)
+    check_screens(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

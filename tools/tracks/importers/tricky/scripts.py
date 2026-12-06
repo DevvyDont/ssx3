@@ -36,6 +36,7 @@ import ssf
 SLOT_START, SLOT_HIT, SLOT_OUTPUT = 0, 1, 4
 N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 2, 5, 6, 10, 11, 14, 20
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
+SCREEN_NODES = {13: "Flag", 23: "Movie"}     # carried by the screens chunk (IR 1.19, round R2H)
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_HIDE = 0, 2, 3, 4, 7, 8, 25
 DROPPED = {R_PARTICLE: "spline path"}     # record 2 of kind 1 (particles.SPLINE_PATH); emitters are fires
 SOUND_DELAY_SHIFT = 8                   # PlayAudio SoundId: the patch | the delay in 60 Hz frames << 8 (COMPILER.md 19)
@@ -205,6 +206,10 @@ def translate(s, e, owner, models=None, start_node=None):
                         ch.fail.append("a State node %d at %g s" % (arg, t))
                     else:
                         ch.calls.append(("MakeDead", {"InstId": ref(obj), "Type": STATE_DEAD[arg]}))
+                elif kind in SCREEN_NODES:
+                    # Flag / Movie: the screens chunk (screens.py; TRICKY.md 26) draws them, not a script
+                    if t > 0 or obj != owner:
+                        ch.fail.append("a %s node on another instance or at %g s" % (SCREEN_NODES[kind], t))
                 else:
                     ch.fail.append("node %d" % kind)
             elif typ == R_SIGNAL and len(r) >= 16:

@@ -97,6 +97,13 @@ const char* const kMedalName[4] = {"gold", "silver", "bronze", "none"};
 /** The rules a track's Freestyle runs: Showoff's (a solo course) or the jam's. */
 const char kRuleShowoff[] = "showoff";
 const char kRuleJam[] = "jam";
+/**
+ * The results' event line ("track_event": SSX 3's "<location> - <event>", kT_cmnSlopeCaps for a Freestyle): a solo
+ * course names Tricky's own event, "SHOWOFF" (its text bank's capitals for the mode, DATA/LANG/AMERICAN.LOC, beside
+ * "Showoff Results"), in the place of SSX 3's "SLOPESTYLE" (round R2H; FREESTYLE.md 5).
+ */
+const char kEventLine[] = "track_event";
+const char kShowoffCaps[] = "SHOWOFF";
 
 /**
  * Tricky's Showoff medal (0x16baa8): the first of gold, silver and bronze whose least score @p score reaches (Tricky
@@ -390,8 +397,9 @@ extern "C" void PcHook_freestyle_results(int* count)
 
 /**
  * Hook freestyle_results_medal (cOVState_FINAL_STANDINGS::onGainTransition, the medal and the help text just set).
- * A solo course: the medal by the run's points from Tricky's Showoff thresholds (MedalByScore; the world's behaviour
- * member, version 7), its icon and SSX 3's own congratulation for it; no medal, no icon and no help text (a world
+ * A solo course: the event line names Tricky's event (kShowoffCaps); the medal by the run's points from Tricky's
+ * Showoff thresholds (MedalByScore; the world's behaviour member, version 7), its icon and SSX 3's own congratulation
+ * for it; no medal, no icon and no help text (a world
  * with no thresholds: none either). The jam: retail's gold for a win, nothing for a loss, kept. Either way the track's
  * best medal and score are kept in pc/freestyle.txt.
  * @param state  the results overlay
@@ -413,6 +421,9 @@ extern "C" void PcHook_freestyle_results_medal(struct cUIState* state)
         RecordBest(t->engine, kRuleJam, medal, score);
         return;
     }
+    char line[64];
+    snprintf(line, sizeof line, "%s - %s", t->title, kShowoffCaps);
+    SetAscii(state, kEventLine, line);
     char* const hide[] = {str_gold, str_silver, str_bronze, str_helptext_b};
     for (unsigned i = 0; i < sizeof hide / sizeof hide[0]; i++)
         cUIState_hideObjSafe(state, hide[i]);

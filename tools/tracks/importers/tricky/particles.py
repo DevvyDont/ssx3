@@ -28,7 +28,9 @@ The port (TRICKY.md 24.3): each emitter becomes an SSX 3 tParticleData (SizeFina
 - in a chain emitted as a world script (scripts.py), a PlayAudio call whose SoundId is MARK | the fire's index (the
   host's world-sound hook hands it to pc/tracks; SSX 3's scripts have no wait, so the delay is the fire's);
 - in a chain that is not a script, an `instances` row: `start` (fired when the world is entered), `pickup` (a gem:
-  pc/tracks/race.cpp's pickup fires it) or `hit` (a rider's object hit on the instance).
+  pc/tracks/race.cpp's pickup fires it), `hit` (a rider's object hit on the instance) or `boost` (a speed or trick
+  boost's hit chain, records 17 / 18: the row carries the boost's box, and pc/tracks/particles.cpp runs Tricky's
+  static-object test on presented ticks; round R2H, TRICKY.md 26.3).
 """
 
 import struct
@@ -38,6 +40,7 @@ import worldconf
 
 SSH_PATH = "DATA/TEXTURES/PARTICLE.SSH"
 PARTICLE_RECORD, R_WAIT, R_APPLY, R_PICKUP = 2, 4, 7, 14
+R_BOOSTS = (17, 18)         # the speed boost (0x11E910) and the trick boost (0x11E930): RECON_MODES.md 4
 EMITTER, SPLINE_PATH, COLLIDE_EMITTER = 0, 1, 2
 DATA_AT, DATA_SIZE = 12, 0xCC           # the record's parameters: SSX 3's tParticleData's first 0xCC bytes
 RECORD_SIZE = DATA_AT + DATA_SIZE       # 216
@@ -50,7 +53,7 @@ PRESET_ALPHA = {0: 0x2A, 1: 0x6A, 2: 0x89, 3: 0x44, 4: 0x46, 5: 0x48, 6: 0x81, 7
 ALPHA_BLEND = {0x48: "add", 0x44: "alpha", 0x46: "darken", 0x89: "modulate", 0x42: "subtract", 0x2A: "opaque",
                0x6A: "none", 0x81: "inverse", 0x49: "brighten"}
 MARK = 0x40000000                       # a PlayAudio SoundId with this bit is a particle fire (pc/tracks)
-EVENTS = ("start", "pickup", "hit")
+EVENTS = ("start", "pickup", "hit", "boost")
 SITES = {"dispatch": "elf:0x13d130", "emitter": "elf:0x147cf8", "setup": "elf:0x1d8490", "update": "elf:0x147e60",
          "draw": "elf:0x1d8bc8", "images": "elf:0x1caef8", "blend": "elf:0x1c03e8"}
 
@@ -137,10 +140,11 @@ def _tables(world):
     return names, blend
 
 
-def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov):
+def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov, box_of=None):
     """The particles chunk (particles.json's object, particles.bin's bytes) or (None, None): @p fires holds the script
     carriers' fires (scripts.build ran), @p ir_id: Tricky instance -> its IR instance id or None, @p slot_effect: (s,
-    n, slot) -> effect."""
+    n, slot) -> effect, @p box_of: Tricky instance -> its collision box for Tricky's test ({centre, axes, world_box,
+    test}) or None (a boost row needs one: IR 1.19)."""
     rows, lost = [], {}
     for n in range(len(s["instances"])):
         iid = ir_id(n)
@@ -157,11 +161,22 @@ def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov):
                 why = "on an instance the IR leaves out" if iid is None else "in an output chain not emitted"
                 lost[why] = lost.get(why, 0) + len(found)
                 continue
+            ev = "pickup" if pickup and event == "hit" else event
+            box = None
+            if ev == "hit" and any(struct.unpack_from("<i", r, 0)[0] in R_BOOSTS for r in s["effects"][e]):
+                # a speed / trick boost (records 17 / 18; TRICKY.md 26.3): its hit is Tricky's static-object test, which
+                # the port's collision never reports for a trigger-only object; the row carries the box for it
+                box = box_of(n) if box_of else None
+                if box is None:
+                    why = "on a boost without a box object"
+                    lost[why] = lost.get(why, 0) + len(found)
+                    continue
+                ev = "boost"
             for obj, eff, rec, t in found:
                 tgt = ir_id(obj)
                 k = fires.fire(rec, eff, t, at=None if obj == n or tgt is not None else obj,
                                target=tgt if obj != n and tgt is not None else None)
-                rows.append({"instance": iid, "event": "pickup" if pickup and event == "hit" else event, "fire": k})
+                rows.append(dict({"instance": iid, "event": ev, "fire": k}, **({"box": box} if box else {})))
     for why, c in sorted(lost.items()):
         unsupported.append({"source": "tricky:%s.SSF:effects" % up,
                             "what": "particles: %d emitter record(s) %s (TRICKY.md 24)" % (c, why)})

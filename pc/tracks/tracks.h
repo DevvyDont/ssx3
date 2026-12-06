@@ -120,6 +120,17 @@ void PcTracksParticlesFire(unsigned int handle, int event);
 void PcTracksParticlesHits(struct cRider* r, struct tIntersectInfo* hits, int n);
 
 /**
+ * Tricky's waving flags and jumbotron screens (pc/tracks/screens.cpp, round R2H; notes/tracks/TRICKY.md 26).
+ * PcTracksScreensLoad: world @p world's .scn member (from PcTracksSoundsLoad); PcTracksScreensClear: none;
+ * PcTracksScreensTick (from PcTracksSoundsTick, presented ticks only): the flags' waves, the video's frame. The
+ * renderer's RenderModel draws a flag's grid (PcTracksFlagMesh) and a screen's video (PcTracksMovieMaterial).
+ * Presentation only.
+ */
+void PcTracksScreensLoad(const char* world, const char* path);
+void PcTracksScreensClear(void);
+void PcTracksScreensTick(struct cGame* game);
+
+/**
  * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.
  */

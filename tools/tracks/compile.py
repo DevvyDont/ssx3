@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 22   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 24   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -71,6 +71,8 @@ COMPILER_VERSION = 22   # bumped when the output for the same IR changes (2: T2'
                         # 19: IR 1.14: a force's Tricky test, world box and triangles (.beh version 8, R2E)
                         # 20: IR 1.15: the .ptc particle member, the scripts' PlayAudio fires (R2F)
                         # 22: IR 1.17: a pickup's Tricky test and world box (.beh version 11, R2G)
+                        # 24: IR 1.19: the .scn member (flags, the jumbotron), the .ptc's version 2 (boost rows'
+                        # boxes, R2H)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -1110,6 +1112,13 @@ def main():
         return 1
     if ptc:
         members.append(ptc)
+    try:
+        scn = PTC.screens_member(ir, low, lay["stats"].get("handles_ir"))     # the flags and screens (round R2H)
+    except PTC.PtcError as e:
+        print("compile: %s" % e, file=sys.stderr)
+        return 1
+    if scn:
+        members.append(scn)
     try:
         beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
     except CompileError as e:

@@ -42,6 +42,8 @@ SCHEMA_115 = "1.15.0"        # written when the particles chunk is present (IR.m
 SCHEMA_113 = "1.13.0"        # written when race_freestyle's rules have `medals` (Showoff's medal thresholds; IR.md 24,
                              # round T5F4)
 SCHEMA_114 = "1.14.0"        # written when a force carries Tricky's test (`test`, `world_box`; IR.md 25, round R2E)
+SCHEMA_119 = "1.19.0"        # written when the screens chunk is present or a particle row is a `boost` with its box
+                             # (IR.md 29, round R2H; 1.18 is round R4B's)
 SCHEMA_117 = "1.17.0"        # written when a pickup carries Tricky's test (`test`, `world_box`; IR.md 28, round R2G;
                              # 1.16 is round R4's)
 MAGIC = b"TIR1"
@@ -137,6 +139,9 @@ CHUNKS = {
     # schema 1.15
     "particles.json": ("particles", "render"),
     "particles.bin": ("blob", "render"),
+    # schema 1.19
+    "screens.json": ("screens", "render"),
+    "screens.bin": ("blob", "render"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -266,6 +271,8 @@ class IR:
         self.crowds = None          # schema 1.12 (IR.md 23): crowds.json's object, or None
         self.particles = None       # schema 1.15 (IR.md 26): particles.json's object, or None
         self.particle_images = None     # schema 1.15: particles.bin's bytes (the images' RGBA8, PS2 alpha)
+        self.screens = None         # schema 1.19 (IR.md 29): screens.json's object (flags, movies, video), or None
+        self.screen_frames = None   # schema 1.19: screens.bin's bytes (the video's frames, RGBA5551)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -342,6 +349,9 @@ def encode_files(ir):
     if ir.particles is not None:
         files["particles.json"] = canonical_json(ir.particles)
         files["particles.bin"] = pack_chunk("blob", 1, bytes(ir.particle_images or b""))
+    if ir.screens is not None:
+        files["screens.json"] = canonical_json(ir.screens)
+        files["screens.bin"] = pack_chunk("blob", 1, bytes(ir.screen_frames or b""))
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -396,6 +406,11 @@ def _has_114(ir):
     return any(b.get("kind") == "force" and "test" in b for b in (ir.behaviours or {}).get("behaviours", []))
 
 
+def _has_119(ir):
+    """Whether the IR uses schema 1.19 (IR.md 29): the screens chunk, or a `boost` particle row (with its box)."""
+    return ir.screens is not None or any(r.get("event") == "boost" for r in (ir.particles or {}).get("instances", []))
+
+
 def _has_117(ir):
     """Whether the IR uses schema 1.17 (IR.md 28): a pickup with Tricky's test (`test`, `world_box`)."""
     return any(b.get("kind") == "pickup" and "test" in b for b in (ir.behaviours or {}).get("behaviours", []))
@@ -411,7 +426,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_117 if _has_117(ir) else SCHEMA_115 if ir.particles is not None else \
+    m["schema"] = SCHEMA_119 if _has_119(ir) else SCHEMA_117 if _has_117(ir) else \
+        SCHEMA_115 if ir.particles is not None else \
         SCHEMA_114 if _has_114(ir) else \
         SCHEMA_113 if _has_113(ir) else SCHEMA_112 if ir.crowds is not None or ir.sound_banks else \
         SCHEMA_111 if ir.sounds is not None else SCHEMA_110 if _has_110(ir) else \
@@ -532,6 +548,11 @@ def read(d, check_canonical=False):
             raise IRError("particles.json without particles.bin")
         ir.particles = _load_json(listed["particles.json"], "particles.json")
         ir.particle_images = unpack_chunk(listed["particles.bin"], "blob", 1)
+    if "screens.json" in listed:
+        if "screens.bin" not in listed:
+            raise IRError("screens.json without screens.bin")
+        ir.screens = _load_json(listed["screens.json"], "screens.json")
+        ir.screen_frames = unpack_chunk(listed["screens.bin"], "blob", 1)
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

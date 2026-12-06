@@ -1,7 +1,8 @@
 """The compiled world's particle member (round R2F; notes/tracks/COMPILER.md 23): data/worlds/<world>.ptc.
 
-Little-endian: "PCTP", u32 version 1, u32 the image count, u32 the emitter count, u32 the fire count, u32 the row
-count, u32 the script carrier's mark (PlayAudio SoundId bit: IR.md 26); then
+Little-endian: "PCTP", u32 version 2 (1: round R2F, no boxes), u32 the image count, u32 the emitter count, u32 the
+fire count, u32 the row count, u32 the script carrier's mark (PlayAudio SoundId bit: IR.md 26), u32 the box count;
+then
 - per image (20 bytes): char[8] the name, u16 width, u16 height, u32 the offset into the pixels, u32 the size;
 - per emitter (0xD8 bytes): an SSX 3 tParticleData (include/render/particle.h): the IR's 0xCC parameter bytes, then
   SizeFinal = Size, NumFlipTextures 0, FlipTextureRate 0; its TextureId is the member's image index and its
@@ -9,14 +10,17 @@ count, u32 the script carrier's mark (PlayAudio SoundId bit: IR.md 26); then
 - per fire (76 bytes): u16 the emitter, u16 the delay (60 Hz frames), u32 the target's compiled handle (0xFFFFFFFF:
   the instance that fires it), u32 1 when a matrix follows the place (0: none), f32[16] the matrix (row vectors);
 - per row (8 bytes, sorted by handle): u32 a compiled handle (every handle of the IR instance), u16 the event (0
-  start, 1 pickup, 2 hit), u16 the fire;
+  start, 1 pickup, 2 hit, 3 boost), u16 the fire;
+- per box (76 bytes, sorted by handle; one per handle with a boost row): u32 the handle, f32 the centre[3], f32 the
+  three half-extent vectors[9], f32 the world box[6] (min, max): Tricky's static-object test (round R2H);
 - the images' pixels: RGBA8 row-major, PS2 alpha (0x80 opaque).
 pc/tracks/particles.cpp reads it; it is render only (no part of the sim id).
 """
 import struct
 
-PTC_VERSION = 1
-HEAD = struct.Struct("<4s6I")
+PTC_VERSION = 2
+HEAD = struct.Struct("<4s7I")
+BOX = struct.Struct("<I18f")
 IMAGE = struct.Struct("<8sHHII")
 FIRE = struct.Struct("<HHII16f")
 ROW = struct.Struct("<IHH")
@@ -24,7 +28,7 @@ ROW = struct.Struct("<IHH")
 # SSX 3's own BlendModes 0-3)
 BLEND = {"opaque": 1, "add": 7, "alpha": 5, "none": 3, "modulate": 4, "darken": 6, "inverse": 8, "subtract": 9,
          "brighten": 10}
-EVENT = {"start": 0, "pickup": 1, "hit": 2}
+EVENT = {"start": 0, "pickup": 1, "hit": 2, "boost": 3}
 SIZE_AT, TEX_AT, BLEND_AT = 0x10, 0xC4, 0xC8
 NO_HANDLE = 0xFFFFFFFF
 
@@ -42,7 +46,7 @@ def member(ir, low, handles_of, mark):
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
     hs = lambda iid: (handles_of or {}).get(ids.get(iid), [])
     f32 = lambda h: struct.unpack("<f", struct.pack("<I", int(h, 16)))[0]
-    out = [HEAD.pack(b"PCTP", PTC_VERSION, len(p["images"]), len(p["emitters"]), len(p["fires"]), 0, mark)]
+    out = [b""]
     for im in p["images"]:
         out.append(IMAGE.pack(im["name"].encode("ascii")[:8], im["width"], im["height"], im["offset"], im["size"]))
     for e in p["emitters"]:
@@ -59,5 +63,56 @@ def member(ir, low, handles_of, mark):
         out.append(FIRE.pack(f["emitter"], f["delay"], tgt[0] if tgt else NO_HANDLE, 1 if "at" in f else 0, *at))
     rows = sorted((hd, EVENT[r["event"]], r["fire"]) for r in p.get("instances", []) for hd in hs(r["instance"]))
     out.extend(ROW.pack(*r) for r in rows)
-    out[0] = HEAD.pack(b"PCTP", PTC_VERSION, len(p["images"]), len(p["emitters"]), len(p["fires"]), len(rows), mark)
+    boxes = sorted({hd: r["box"] for r in p.get("instances", []) if r.get("box") for hd in hs(r["instance"])}.items())
+    out.extend(BOX.pack(hd, *[f32(x) for x in b["centre"] + [c for a in b["axes"] for c in a] + b["world_box"]])
+               for hd, b in boxes)
+    out[0] = HEAD.pack(b"PCTP", PTC_VERSION, len(p["images"]), len(p["emitters"]), len(p["fires"]), len(rows), mark,
+                       len(boxes))
     return ("data/worlds/%s.ptc" % low, b"".join(out) + bytes(ir.particle_images or b""))
+
+
+# ---- the screens member (round R2H; COMPILER.md 26): data/worlds/<world>.scn -----------------------------------------
+# Little-endian: "PCTV", u32 version 1, u32 the flag count, u32 the movie count, u32 the video's frame count, u32 the
+# game frames a video frame shows (60 / the rate), u32 1 when the video loops; then
+# - per flag (412 bytes, sorted by handle; one per compiled handle): u32 the handle, i32 the still end (0: column 0,
+#   1: column 7), i32 the lifetime in 60 Hz frames (0: none), u32 bit 0: the rate is Tricky's random pick, bit 1: the
+#   amplitude is, f32 the rate (cycles a frame), f32 the amplitude (node space), f32 the draw scale's x, u8[4] the
+#   colour (RGBA, 0x80 = 1.0), f32[16] the draw matrix (row vectors, the instance's rows x the draw scale), f32
+#   rows[2][8][3] (node space), f32 uvs[2][8][2];
+# - per movie: u32 a compiled handle (sorted);
+# - the frames: 128 x 64 u16 each (the PS2's RGBA5551 as Tricky's decoder leaves them).
+# pc/tracks/screens.cpp reads it; it is render only (no part of the sim id).
+SCN_VERSION = 1
+SCN_HEAD = struct.Struct("<4s6I")
+SCN_FLAG = struct.Struct("<IiiIfff4s16f48f32f")
+
+
+def screens_member(ir, low, handles_of):
+    """("data/worlds/<low>.scn", bytes) for IR @p ir's screens chunk, or None; @p handles_of: IR instance index -> its
+    compiled handles."""
+    c = ir.screens
+    if not c or not (c.get("flags") or c.get("movies")):
+        return None
+    # an instance outside the world's modes has no handle (as the particle rows): its flag or screen is left out
+    ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
+    hs = lambda iid: (handles_of or {}).get(ids.get(iid), [])
+    f32 = lambda h: struct.unpack("<f", struct.pack("<I", int(h, 16)))[0]
+    flags = []
+    for f in c.get("flags", []):
+        rnd = (1 if f["rate"] is None else 0) | (2 if f["amp"] is None else 0)
+        vals = [f32(x) for x in f["matrix"] + f["rows"][0] + f["rows"][1] + f["uvs"][0] + f["uvs"][1]]
+        for hd in hs(f["instance"]):
+            flags.append((hd, SCN_FLAG.pack(hd, f["end"], f["life"], rnd, f32(f["rate"] or "00000000"),
+                                       f32(f["amp"] or "00000000"), f32(f["draw_x"]), bytes.fromhex(f["rgba"]), *vals)))
+    movies = sorted(hd for m in c.get("movies", []) for hd in hs(m["instance"]))
+    if not flags and not movies:
+        return None
+    v = c.get("video") or {}
+    frames = bytes(ir.screen_frames or b"") if movies else b""
+    n = len(frames) // (2 * 128 * 64)
+    if movies and (not n or not 0 < v.get("rate", 0) <= 60):
+        raise PtcError("screens: movies without a video")
+    head = SCN_HEAD.pack(b"PCTV", SCN_VERSION, len(flags), len(movies), n, 60 // v["rate"] if movies else 0,
+                         1 if v.get("loop") else 0)
+    body = b"".join(b for _, b in sorted(flags)) + b"".join(struct.pack("<I", h) for h in movies)
+    return ("data/worlds/%s.scn" % low, head + body + frames)
