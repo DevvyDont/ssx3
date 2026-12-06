@@ -327,7 +327,7 @@ void cFEStateMainMenu::onPreRender2D()
             obj->setColour(color);
         }
     }
-    if (EnableOnline == 0) {
+    if (EnableOnline == 0 && !PC_HOOK_HANDLED(main_menu_online, this)) {   // PC: live behind `online` (pc/hub)
         void* uiObj = cUIScreen_getObjectByHashName(mpScreen, GetHashValue32(str_5online));
         if (uiObj != 0) {
             DisableTextWidget(uiObj);
@@ -489,6 +489,8 @@ void cFEStateMainMenu::onWidgetEvent(cUIThing* item_, unsigned int type)
         return;
     switch (type) {
     case cUIState::kONNEXT: {
+        if (PC_HOOK_HANDLED(main_menu_select, this, item_))
+            return;                         // PC: the Online row opens the online hub (pc/hub/hubpages.cpp)
         cFEStateNet_setFEPath(0);
         cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 0);
         switch (item_->mMiscData) {

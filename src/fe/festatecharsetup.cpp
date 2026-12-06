@@ -8,6 +8,7 @@
 #include "fe/fereal.h"
 #include "fe/festateriderdetail.h"
 #include "fe/festatecharsetup.h"
+#include "pc_hook.h"
 #include "ui/uiengine.h"
 #include "ui/uithing.h"
 #include "be/beintnewrace.h"
@@ -193,6 +194,8 @@ void cFEStateCharSetup::onWidgetEvent(cUIThing* item, unsigned int event)
 {
     if (((void*)item) == 0)
         return;
+    if (PC_HOOK_HANDLED(char_setup_event, this, item, event))
+        return;                             // PC: back to the Riders menu that opened it (pc/hub/hubriders.cpp)
     switch (event) {
     case cUIState::kONNEXT: {
         cUICustomInterface* factory = (cUICustomInterface*)((char*)mpEngine->mpCustom);

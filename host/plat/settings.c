@@ -109,6 +109,14 @@ static const sSettingDef kDefs[] = {
                              "whatever its own key says (tests: the classic gate); 0: each as set"},
     {"game", "input_record", "0", "1: record the riders' pad input at every race tick, a file per race in the save "
                                   "folder's input_records (notes/online/INPUT_STATS.md); 0: off"},
+    {"online", "online", "0", "1: the main menu's Online row opens the online hub (round H1, pc/hub); 0: greyed, as "
+                              "on the PS2 (classic = 1 too)"},
+    {"online", "online_hub", "fake", "the online hub's back end: fake (in process, scripted: no network; round H1)"},
+    {"online", "online_fake", "", "the fake back end's script, comma separated (pc/hub/hubfake.cpp): fill_ai[:S] "
+                                  "(quick match finds 2 riders, then AI riders fill at S s), every:S (a rider found "
+                                  "every S s), leaver (a lobby member leaves), error:KIND (unreachable, maintenance, "
+                                  "old_build, signed_out, banned, data, full, not_found, not_allowed, no_server, "
+                                  "kicked, closed); empty: quick match finds 5 riders, 2 s apart"},
     {"input", "button_prompts", "auto", "the button pictures (help bars, hints, Controller Settings): auto (the "
                                         "controller or keyboard used last), xbox, ps4, ps5, switch, keyboard, or ps2 "
                                         "(the game's own; classic = 1 too)"},

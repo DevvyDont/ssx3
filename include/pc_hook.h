@@ -67,6 +67,18 @@ PC_HOOK_DECL(track_packs_back, (struct cUIState* state, void** next));
  * (track_packs_return: nonzero, handled; @p ui the front end's UI engine; pc/fe/trackpacks.cpp, round FR1). */
 struct cUIEngine;
 PC_HOOK_DECL_INT(track_packs_return, (struct cUIEngine* ui));
+/* The main menu's fifth row, "Online" (round H1, pc/hub/hubpages.cpp): live while the setting `online` is 1
+ * (main_menu_online, cFEStateMainMenu::onPreRender2D: nonzero, the row is not greyed), and Cross on it opens the
+ * online hub (main_menu_select, cFEStateMainMenu::onWidgetEvent's kONNEXT, before the PS2's paths: nonzero,
+ * handled). */
+struct cFEStateMainMenu;
+PC_HOOK_DECL_INT(main_menu_online, (struct cFEStateMainMenu* state));
+PC_HOOK_DECL_INT(main_menu_select, (struct cFEStateMainMenu* state, struct cUIThing* widget));
+/* Setup Character opened by the online hub's Riders menu (round H1, Customize; pc/hub/hubriders.cpp): its back and
+ * its Continue return to the Riders menu (char_setup_event, cFEStateCharSetup::onWidgetEvent, before the PS2's
+ * events: nonzero, handled); its equip screens stay the game's. */
+struct cFEStateCharSetup;
+PC_HOOK_DECL_INT(char_setup_event, (struct cFEStateCharSetup* state, struct cUIThing* widget, unsigned int event));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));
