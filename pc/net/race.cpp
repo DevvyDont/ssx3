@@ -71,6 +71,10 @@ extern "C" void qsort(void* base, unsigned int n, unsigned int size, int (*cmp)(
 extern "C" void exit(int code) __attribute__((noreturn));
 extern cBERaceDB cBELibrary_raceDB;                     // the submitted race (cBENewRaceInterface::submit)
 extern cBECharProfileDB cBELibrary_profileLib[][10];    // be/belibrary, [3][10]: players 1, 2, the computers
+extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][10]: the attributes a race reads
+extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each character's start and maximum levels
+int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
+signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
 extern int cBENewRaceInterface_bIsBamLocation;
 extern "C" unsigned int AIrandom[6];                    // bx/bxrandom.cpp: the AI's shared generator (cBxPseudoRng)
 extern "C" unsigned int BXrandom[6];                    // bx/bxrandom.cpp: the main (presentation) generator's state
@@ -160,6 +164,8 @@ struct State {
     int started;                    // PcRaceStart called
     int finished;                   // the flow reached the results
     int introEnded;
+    int countdown;                  // round N3F: the countdown's first frame logged (the pre-race's length)
+    int preTicks;                   // round N3F: the pre-race's ticks (AI states 2-3, before the countdown)
     int atFinish;                   // the game flow has reached the finish line (Finishline)
     int leaving;                    // cGame_exit called after the race
     int abort;                      // PcRaceAbort: leave the race at the next frame (online N1C)
@@ -201,16 +207,113 @@ char sRaceList[1024];
 enum { kProfileBytes = 3 * 10 * sizeof(cBECharProfileDB) };
 unsigned char sBootProfiles[kProfileBytes];
 unsigned char sOwnProfiles[kProfileBytes];
+// Round N3F: the attributes the race reads are not the profiles' statDB but cBEStatInterface's working copy
+// (currentStat, [3 profiles][10 characters]; cBEStatInterface::discard fills it from the profiles, submit writes it
+// back), which a career or a save in this process leaves as it was: pinned with the profiles.
+enum { kStatBytes = 3 * 10 * sizeof(tBEStatDB) };
+unsigned char sOwnStats[kStatBytes];
 int sProfilesPinned;
 
-/** Puts the player's own profiles back after a descriptor race (no-op when none are pinned). */
+/**
+ * Round N3F: holds every pad of this machine neutral (PlatInputSetNeutral) from a descriptor race's load through its
+ * pre-race to the countdown (cGFGateState), with desc.intro 1. The pre-race (about 420 ticks of AI states 2-3, the
+ * event's opening, before the load barrier) runs on each machine alone, before the networked ticks: a local press
+ * there (Cross, the PS2's skip) cut it short on that machine, its riders settled less, and the countdown started
+ * from their other ground contacts (the user's r2.ground desync at tick 30; RACE.md section 3). Logs each change.
+ */
+void SetPadHold(int on)
+{
+    static int sOn;
+    if (on == sOn)
+        return;
+    sOn = on;
+    PlatInputSetNeutral(on);
+    HostLog("race", "pads %s", on ? "held neutral (the load and the pre-race)" : "live");
+}
+
+/** Puts the player's own profiles and attributes back after a descriptor race (no-op when none are pinned). */
 void UnpinProfiles()
 {
+    SetPadHold(0);
     if (!sProfilesPinned)
         return;
     memcpy(cBELibrary_profileLib, sOwnProfiles, sizeof sOwnProfiles);
+    memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
     sProfilesPinned = 0;
 }
+
+/** Round N3F: character @p c's row @p to at its maximum levels (tBEStatDefault's cMax*, 5 points a level). */
+void SetMaxStats(tBEStatDB& to, int c)
+{
+    const tBEStatDefault& d = cBELibrary_statDefault[c];
+    to.cSpeed = (signed char)(d.cMaxSpeed * 5);
+    to.cAccel = (signed char)(d.cMaxAccel * 5);
+    to.cTrick = (signed char)(d.cMaxTrick * 5);
+    to.cEdging = (signed char)(d.cMaxEdging * 5);
+    to.cSpin = (signed char)(d.cMaxSpin * 5);
+    to.cToughness = (signed char)(d.cMaxToughness * 5);
+    to.cStability = (signed char)(d.cMaxStability * 5);
+}
+
+/**
+ * Round N3F (notes/online/HUB.md section 13, RACE.md section 3 "The attributes"): the attributes a descriptor race
+ * rides with, the same on every machine whatever career, save or gear this process holds. With @p max (the
+ * descriptor's stats_max, the default) every profile's every character gets its own maximum: tBEStatDefault's cMax*
+ * levels at 5 points each, so each of cBEStatInterface's attribute fractions (level / the character's maximum) is 1.
+ * Otherwise the boot profiles' own (cBEStatInterface::discard of the pinned profiles). Gear adds no attribute in SSX 3
+ * (a bolt's equip points are its polygon budget: cBEBoltInterface::getUsedEquipPoints). Logs the points the
+ * profiles' own tables hold (they differ between saves; the race's do not).
+ */
+void LoadStats(int max)
+{
+    int own[3] = {0, 0, 0};
+    for (int p = 0; p < 3; p++) {
+        for (int c = 0; c < 10; c++) {
+            const tBEStatDB& o = cBELibrary_profileLib[p][c].statDB;
+            own[p] += o.cSpeed + o.cAccel + o.cTrick + o.cEdging + o.cSpin + o.cToughness + o.cStability;
+            if (max)
+                SetMaxStats(cBEStatInterface_currentStat[p][c], c);
+            else
+                cBEStatInterface_currentStat[p][c] = o;
+        }
+    }
+    HostLog("race", "stats: the profiles' own points (0, 1, computers) %d, %d, %d; the race's: %s", own[0], own[1],
+            own[2], max ? "each character's maximum" : "the profiles' own");
+}
+
+/**
+ * Round N3F: at the barrier, before the race's first tick: with stats_max every rider's row of the working table is
+ * its character's maximum again (the load wrote the computers' rows: cComputer::setAttributeLevels, the peak's level
+ * 1, 4 or 7) and no rider keeps a forced attribute level (cRider::mStatsIndex, which the attribute getters take over
+ * the table when positive: the 2003 ranked game's 8, a custom rule's 1). Logs each rider's levels (the machines'
+ * logs compare).
+ */
+void ApplyStats(struct cGame* game, const char* when)
+{
+    char line[512];
+    int n = 0;
+    for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < kPcRaceSlots; i++) {
+        cRider* r = game->AI->Riders[i];
+        if (!r)
+            continue;
+        int p = cBELibrary_getProfileIndex(r->mAIIndex), c = cBELibrary_getCharacterID(r->mAIIndex);
+        tBEStatDB& v = cBEStatInterface_currentStat[p][c];
+        const tBEStatDefault& m = cBELibrary_statDefault[c];
+        if (s.desc.statsMax) {
+            r->mStatsIndex = 0;
+            SetMaxStats(v, c);
+        }
+        n += snprintf(line + n, sizeof line - (size_t)n, "%s r%d c%d i%d %d/%d %d/%d %d/%d %d/%d %d/%d %d/%d %d/%d",
+                      n ? ";" : "", i, c, r->mStatsIndex, v.cSpeed / 5, m.cMaxSpeed, v.cAccel / 5, m.cMaxAccel,
+                      v.cTrick / 5, m.cMaxTrick, v.cEdging / 5, m.cMaxEdging, v.cSpin / 5, m.cMaxSpin,
+                      v.cToughness / 5, m.cMaxToughness, v.cStability / 5, m.cMaxStability);
+        if (n >= (int)sizeof line)
+            n = (int)sizeof line - 1;
+    }
+    HostLog("race", "stats %s (%s): level / maximum (speed accel trick edging spin toughness stability):%s",
+            s.desc.statsMax ? "max" : "the profiles'", when, line);
+}
+
 void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
 void LeaveToMenus(struct cGame* game, const char* why);
 int sManual;                                // PcRaceManualStart: SSX3_RACE's races wait for PcRaceStart
@@ -566,6 +669,7 @@ extern "C" int PcRaceDescribe(PcRaceDesc* d)
     d->seed = 1;
     d->intro = 1;
     d->riderStreams = 1;
+    d->statsMax = 1;
     return 1;
 }
 
@@ -582,7 +686,8 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
     n = Add(buf, size, n, "\nplayers");
     for (int i = 0; i < kPcRaceSlots; i++)
         n = Add(buf, size, n, " %d", d->gatePlayer[i]);
-    n = Add(buf, size, n, "\nseed 0x%08x\nintro %d\nrider_streams %d\n", d->seed, d->intro, d->riderStreams);
+    n = Add(buf, size, n, "\nseed 0x%08x\nintro %d\nrider_streams %d\nstats_max %d\n", d->seed, d->intro,
+            d->riderStreams, d->statsMax);
     for (int i = 0; i < kPcRaceSlots; i++) {
         const PcRaceSlot& o = d->slot[i];
         n = Add(buf, size, n, "slot %d ctrl %d char %d cheat %d map %d flags 0x%02x camera %d aux %d name ", i,
@@ -604,6 +709,7 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     memset(d, 0, sizeof *d);
     d->intro = 1;
     d->riderStreams = 1;
+    d->statsMax = 1;                    // round N3F: a descriptor without the key (older files) gets the default
     int line = 0, seen = 0;
     for (const char* p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0) {
         line++;
@@ -616,9 +722,9 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         unsigned int u;
         int* const ints[] = {&d->version, &d->location, &d->gamePath, &d->gameMode, &d->gameEvent, &d->difficulty,
                              &d->raceTime, &d->bamLocation, &d->humans, &d->mission, &d->ai, &d->riders, &d->intro,
-                             &d->riderStreams};
+                             &d->riderStreams, &d->statsMax};
         const char* const names[] = {"ssx3race", "location", "path", "mode", "event", "difficulty", "race_time", "bam",
-                                     "humans", "mission", "ai", "riders", "intro", "rider_streams"};
+                                     "humans", "mission", "ai", "riders", "intro", "rider_streams", "stats_max"};
         int k = 0;
         while (k < (int)(sizeof names / sizeof names[0]) && strcmp(key, names[k]))
             k++;
@@ -658,9 +764,10 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         snprintf(err, errSize, "not a version %d descriptor (ssx3race %d)", kPcRaceDescVersion, d->version);
         return 0;
     }
-    if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1) {
-        snprintf(err, errSize, "humans %d (1-%d), riders %d (<= %d), intro %d (0 or 1)", d->humans, kHumans, d->riders,
-                 kPcRaceSlots, d->intro);
+    if (d->humans < 1 || d->humans > kHumans || d->riders > kPcRaceSlots || d->intro < 0 || d->intro > 1
+        || d->statsMax < 0 || d->statsMax > 1) {
+        snprintf(err, errSize, "humans %d (1-%d), riders %d (<= %d), intro %d (0 or 1), stats_max %d (0 or 1)",
+                 d->humans, kHumans, d->riders, kPcRaceSlots, d->intro, d->statsMax);
         return 0;
     }
     if (d->ai < 0 || d->mission < 0 || d->humans + d->mission + d->ai != d->riders) {
@@ -921,6 +1028,7 @@ void LeaveToMenus(struct cGame* game, const char* why)
     for (int p = 1; p < kAppInputs; p++)
         PlatInputSetConnected(p, 0);
     PlatInputRouteRumble(0);
+    SetPadHold(0);
     s.phase = kIdle;
 }
 
@@ -1000,9 +1108,21 @@ extern "C" int PcHook_race_fe(struct cDebugMenuScreen* menu)
     cBENewRaceInterface_bIsBamLocation = d.bamLocation;
     if (!sProfilesPinned) {
         memcpy(sOwnProfiles, cBELibrary_profileLib, sizeof sOwnProfiles);
+        memcpy(sOwnStats, cBEStatInterface_currentStat, sizeof sOwnStats);
         sProfilesPinned = 1;
     }
     memcpy(cBELibrary_profileLib, sBootProfiles, sizeof sBootProfiles);
+    SetPadHold(d.intro);
+    if (const char* test = getenv("SSX3_RACE_STATS_TEST")) {
+        // a test fault (round N3F): a career's attributes in this process (every byte of the working table N), and
+        // with ",keep" the load keeps them until the barrier sets the riders' rows (the control: the state hash's
+        // stats groups must tell its first ticks apart)
+        memset(cBEStatInterface_currentStat, atoi(test), sizeof sOwnStats);
+        if (!strstr(test, ",keep"))
+            LoadStats(d.statsMax);
+    } else {
+        LoadStats(d.statsMax);
+    }
     s.phase = kLoading;
     s.races++;
     if (!s.log && getenv("SSX3_RACE_INPUT_LOG")) {
@@ -1219,6 +1339,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
         s.phase = kBarrier;
         HostLog("race", "barrier: in PreEvent, AI tick %d", game->AI->AITick);
+        ApplyStats(game, "the barrier");
     }
     if (s.phase == kBarrier) {
         if (!s.started && !s.autoStart) {
@@ -1231,6 +1352,13 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.resetTick = 0x7FFFFFFF;
         s.lastAITick = game->AI->AITick;
         HostLog("race", "start: race tick 0 = AI tick %d (%llu frames held)", game->AI->AITick, s.heldFrames);
+    }
+    if (s.phase == kRunning && !s.finished && s.desc.intro)
+        SetPadHold(game->mCurrentStateID < kGFSM_Gate);         // live from the countdown on
+    if (s.phase == kRunning && !s.countdown && game->AI && game->mCurrentStateID >= kGFSM_Gate) {
+        s.countdown = 1;                                        // the same on every machine (tools/online's check)
+        HostLog("race", "countdown: after %d ticks of the pre-race", s.preTicks);
+        ApplyStats(game, "the countdown");
     }
     if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent) {
         cOVStateManager_mStatus = kOVStatusGotoNext;
@@ -1306,6 +1434,9 @@ extern "C" void PcRaceTickInput(struct cGame* game)
 {
     if (s.phase >= kLoading && !s.finished)
         ScrambleBx();
+    if (s.phase >= kLoading && !s.countdown && game && game->AI
+        && (game->AI->CurrentAIState == AIS_Freeride || game->AI->CurrentAIState == AIS_PreRace))
+        s.preTicks++;                                           // the pre-race's ticks (the countdown's log)
     if (s.phase != kRunning || s.finished || !game || !game->AI || !InRace(game))
         return;
     cAI* ai = game->AI;
@@ -1313,7 +1444,10 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     s.curTick = tick;
     PcPadSample raw;
     memset(&raw, 0, sizeof raw);
-    const cInputPad* dev = SSXApp->InputPads[0];                // this machine's pad (player 1's port)
+    // Round N3F: until the countdown every human's pad is neutral, whatever a slot's samples hold (this machine's
+    // device is held neutral there: SetPadHold), so the frames between the release and the gate record no press.
+    const bool preRace = s.desc.intro && game->mCurrentStateID < kGFSM_Gate;
+    const cInputPad* dev = preRace ? 0 : SSXApp->InputPads[0];  // this machine's pad (player 1's port)
     for (int k = 0; dev && k < dev->NumButtons && k < kPcPadValues; k++)
         raw.v[k] = dev->Buttons[k].Value;
     for (int slot = 0; slot < kHumans && slot < ai->NumberOfPlayersAllocated; slot++) {
@@ -1326,6 +1460,8 @@ extern "C" void PcRaceTickInput(struct cGame* game)
             PcRaceSetInput(slot, tick, &smp);
         }
         smp = SampleFor(slot, tick);
+        if (preRace)
+            memset(&smp, 0, sizeof smp);                        // the pre-race: neutral (above)
         smp.v[kStart] = 0.0f;                                   // no pause menu in a networked race
         // Past the line: neutral, as the 2003 game's stopSyncInput (no menu choice from a pad). Keyed to the slot's
         // rider's own finish (cRider::mFinishTime, simulation state: the same on every machine at this tick), not to

@@ -21,7 +21,7 @@ enum {
     kNetMaxRun = 40,            ///< the most inputs or frames one packet carries (the redundancy window)
     kNetHashEvery = 30,         ///< the server's state hash rides in the frames every this many ticks
     kNetCarryButtons = 16,      ///< the buttons whose lost press edges are carried (the digital ones and the triggers)
-    kNetMaxGroups = 64,         ///< state hash groups a desync report carries (pc/net/statehash: 58)
+    kNetMaxGroups = 64,         ///< state hash groups a desync report carries (pc/net/statehash: 64)
     kNetSpectator = 0xFF,       ///< the accept's slot for a spectator (no rider)
     kNetCtrlBot = -1,           ///< a frame's ctrlFrom: the server's bot drives this client's slot, no handover yet
     kNetCtrlSpectate = -2       ///< a frame's ctrlFrom: this client only watches (a spectator, or a second desync)

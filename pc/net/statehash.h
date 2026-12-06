@@ -10,7 +10,7 @@ extern "C" {
 struct cAI;
 
 /** The number of named field groups a line carries (the per-rider groups for 6 riders, then the global ones). */
-enum { kStateHashGroupsPerRider = 9, kStateHashRiders = 6, kStateHashGlobalGroups = 4,
+enum { kStateHashGroupsPerRider = 10, kStateHashRiders = 6, kStateHashGlobalGroups = 4,
        kStateHashGroups = kStateHashGroupsPerRider * kStateHashRiders + kStateHashGlobalGroups };
 
 /**

@@ -62,13 +62,15 @@ typedef struct PcRaceDesc {
     unsigned int seed;          ///< the race seed: the game's, the AI's and the per-rider random streams
     int intro;                  ///< 1: the pre-race intro is skipped at the release (online); 0: it plays (tests)
     int riderStreams;           ///< 1: per-rider AIrand streams (DESIGN §4.4); 0: the one shared stream
+    int statsMax;               ///< 1: every rider at its character's maximum attributes (round N3F, HUB.md
+                                ///< section 13; the default); 0: the boot profiles' own (online career, later)
     PcRaceSlot slot[kPcRaceSlots];
 } PcRaceDesc;
 
 /**
  * Fills @p d from the race the back end holds now (cBENewRaceInterface's newRace and tempPlayers, which the load
- * reads: the offline selection), with seed 1, intro 1 and per-rider streams on. For tests: SSX3_RACE_DUMP=file
- * writes the descriptor of every race the game loads.
+ * reads: the offline selection), with seed 1, intro 1, per-rider streams on and maxed stats. For tests:
+ * SSX3_RACE_DUMP=file writes the descriptor of every race the game loads.
  * @return 1
  */
 int PcRaceDescribe(PcRaceDesc* d);

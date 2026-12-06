@@ -5,14 +5,15 @@
 // state. The hash covers the simulation's named numeric fields, never raw memory: the game's structs hold pointers
 // (different on every run), padding and uninitialised host stack words (CollideInfo, NP2). Per rider: position and
 // rotation, the matrices, the velocities, the 19 slewed control channels, the motion state and flags, the timers and
-// boost meter, the ground contact, the course path and ranking, the per-opponent table; then the race clocks and the
-// three random streams, a group each (BXrandom, AIrandom, GMrandom). Each group is a 32-bit FNV-1a over the fields' bit patterns
-// (floats as their IEEE bits: -0 and +0 differ, as they may in later ticks), and the tick's hash a 64-bit FNV-1a over
+// boost meter, the ground contact, the course path and ranking, the per-opponent table, the attributes (round N3F:
+// the inputs of cBEStatInterface's attribute getters); then the race clocks and the three random streams, a group
+// each (BXrandom, AIrandom, GMrandom). Each group is a 32-bit FNV-1a over the fields' bit patterns (floats as their
+// IEEE bits: -0 and +0 differ, as they may in later ticks), and the tick's hash a 64-bit FNV-1a over
 // the groups, so a difference names its group (tools/online/compare_runs.py).
 //
 // The hook tick_end (cGame::update, after a simulated tick's updates; include/pc_hook.h) writes one line per tick
 // when SSX3_STATE_HASH=1: to the file SSX3_STATE_HASH_FILE names (a header line, then the lines), else to the log
-// ("[hash] ..."). A line: AI tick, race tick (cAI::EventTimerTick), AI state, the 64-bit hash, then the 58 group
+// ("[hash] ..."). A line: AI tick, race tick (cAI::EventTimerTick), AI state, the 64-bit hash, then the 64 group
 // hashes (8 hex digits; "0" for a rider slot that is empty). SSX3_EXIT_TICK=N ends the process (exit(0), the
 // atexit reports run) at the end of the first tick whose race tick reaches N: a scripted run's clean stop.
 //
@@ -29,6 +30,7 @@
 #include "ai/ai.h"
 #include "ai/rider.h"
 #include "main/game.h"
+#include "be/bedbprofile.h"
 
 #include "../../host/plat/hostlog.h"
 #include "statehash.h"
@@ -41,6 +43,11 @@ extern "C" void exit(int status);
 extern "C" const unsigned int BXrandom[6];     // bx/bxrandom.cpp: the game's main generator (cBxPseudoRng, 0x18)
 extern "C" const unsigned int AIrandom[6];     // the AI's generator (AIrand, AIrandf)
 extern "C" const unsigned int GMrandom[6];     // main/gamestate.cpp: the game generator networked players share
+extern tBEStatDB cBEStatInterface_currentStat[][10];    // be/beintplayer, [3][10]: the attributes a race reads
+extern tBEStatDefault cBELibrary_statDefault[];         // be/belibrary: each character's start and maximum levels
+int cBELibrary_getProfileIndex(int index);              // be/belibrary: a race rider's profile (2: a computer)
+signed char cBELibrary_getCharacterID(int index);       // be/belibrary: a race rider's character
+int cBENewPlayerInterface_isMissionMan(int index);      // be: a mission rider (its attributes are 0.5)
 
 namespace {
 
@@ -69,7 +76,7 @@ struct sFnv32 {
 };
 
 const char* const kRiderGroups[kStateHashGroupsPerRider] = {
-    "pos", "mat", "vel", "slew", "motion", "timers", "ground", "path", "rel"};
+    "pos", "mat", "vel", "slew", "motion", "timers", "ground", "path", "rel", "stats"};
 const char* const kGlobalGroups[kStateHashGlobalGroups] = {"clock", "rand.bx", "rand.ai", "rand.gm"};
 
 /** Rider @p r's group @p g (kRiderGroups' order). */
@@ -176,6 +183,23 @@ unsigned int RiderGroup(cRider* r, int g)
         h.i(r->PissedAIIndex);
         h.i(r->PissedOffType);
         break;
+    case 9: {   // stats (round N3F): what the attribute getters read (be/beintstat, beintplayer): the rider's
+                // profile and character, their row of the working table, the character's maxima, the forced level
+        int p = cBELibrary_getProfileIndex(r->mAIIndex), c = cBELibrary_getCharacterID(r->mAIIndex);
+        h.i(p);
+        h.i(c);
+        if (p >= 0 && p < 3 && c >= 0 && c < 10) {
+            const signed char* v = &cBEStatInterface_currentStat[p][c].cSpeed;
+            const signed char* m = &cBELibrary_statDefault[c].cMaxSpeed;
+            for (int k = 0; k < kATTRIB_NUM; k++) {
+                h.i(v[k]);
+                h.i(m[k]);
+            }
+        }
+        h.i(r->mStatsIndex);
+        h.i(cBENewPlayerInterface_isMissionMan(r->mAIIndex));
+        break;
+    }
     default:    // rel: the per-opponent table (rider-vs-rider timing)
         for (int i = 0; i < 6; i++) {
             const sRiderPair& p = r->mRelations[i];

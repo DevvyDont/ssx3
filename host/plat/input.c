@@ -512,6 +512,7 @@ static void LiveActuator(int player, int actuator, float level);
 // ---- the game's side -----------------------------------------------------------------------------------------------
 
 static int gForceConnected[kPlatInputPlayers];   // online N1: ports whose pad the race feeds (PlatInputSetConnected)
+static volatile int gNeutral;                     // round N3F: every sample neutral (PlatInputSetNeutral)
 static int gRumblePort = 0;                         // online N1: the port whose rumble reaches player 1's device
 
 void PlatInputSetConnected(int player, int on)
@@ -568,11 +569,11 @@ int PlatInputSample(int player, float* values, int maxValues)
     }
     if (!connected)
         return 0;
-    if (gCapState != kCapIdle)          // round K2: a rebinding's capture: the press reaches no one
+    if (gCapState != kCapIdle || gNeutral)  // round K2: a rebinding's capture; round N3F: an online pre-race
         memset(&st, 0, sizeof st);
     StateToValues(&st, v);
     PlatAnyInputSample(player, v, kPlatInputValues, gCapState != kCapIdle);  // round T1: the title's any input
-    if (player == KeyboardPlayer())
+    if (player == KeyboardPlayer() && !gNeutral)
         PlatTextPadSample(v, kPlatInputValues);     // round K4: Esc on the game's keyboard is Previous (Triangle)
     n = maxValues < kPlatInputValues ? maxValues : kPlatInputValues;
     memcpy(values, v, n * sizeof *values);
@@ -588,6 +589,11 @@ void PlatInputSetActuator(int player, int actuator, float level)
     }
     if (player >= 0 && player < kPlatInputPlayers && actuator >= 0 && actuator < kPlatInputActuators)
         LiveActuator(player, actuator, level);
+}
+
+void PlatInputSetNeutral(int on)
+{
+    gNeutral = on != 0;
 }
 
 int PlatInputFrame(void)

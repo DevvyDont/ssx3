@@ -185,6 +185,14 @@ void PlatInputSetConnected(int player, int on);
  */
 void PlatInputRouteRumble(int port);
 
+/**
+ * Round N3F (pc/net/race.cpp): with @p on 1 every port's samples are neutral (every button released, the sticks
+ * centred, the ports still connected; the script's frames still count) until 0: an online race's load, pre-race and
+ * barrier, which no machine's own pad may reach (a press there cut that machine's pre-race short: a desync;
+ * notes/online/RACE.md section 3). Any thread.
+ */
+void PlatInputSetNeutral(int on);
+
 /** The pad frame of the last sample (-1 before the first): for logs and frame-dump correlation. */
 int PlatInputFrame(void);
 
