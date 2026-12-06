@@ -191,6 +191,8 @@ def check_collision(ir, errs):
             n = 1
         if "trigger" in r and (r["trigger"] is not True or meth != "box"):
             errs.append("%s: trigger (IR 1.7) is true on a box record only" % e)
+        if "hits" in r and (r["hits"] not in I.RECORD_HITS or meth != "mesh"):
+            errs.append("%s: hits (IR 1.9) is %s on a mesh record only" % (e, " / ".join(I.RECORD_HITS)))
         parts = r.get("parts")
         if isinstance(parts, list) and len(parts) > n:
             extra += 1              # retail keeps leftover surfaces (FORMAT.md 15.2); the game reads the first n
@@ -290,9 +292,9 @@ def check_instances(ir, errs, info, counts):
             errs.append("%s: collision record does not resolve" % e)
         if sec not in (0, 1) or flags & ~(I.IF_DEFORM | I.IF_HIDDEN) or not 1 <= modes <= 7 or p0 or p1:
             errs.append("%s: section / flags / modes / padding" % e)
-        if flags & I.IF_HIDDEN and (model < 0 or not 0 <= coll < nrec or
-                                    not ir.collision["records"][coll].get("trigger")):
-            errs.append("%s: a hidden instance (IR 1.7) needs a model and a trigger record" % e)
+        if flags & I.IF_HIDDEN and (model < 0 or not -1 <= coll < nrec or coll >= 0 and
+                                    ir.collision["records"][coll]["method"] not in ("box", "mesh", "none")):
+            errs.append("%s: a hidden instance (IR 1.7, 1.9) needs a model and a trigger, hit mesh or no record" % e)
         if sec == 1 and ir.sky.get("geometry") != "instances":
             errs.append("%s: a sky instance (section 1) needs sky geometry 'instances'" % e)
         if sec == 1 and coll >= 0:

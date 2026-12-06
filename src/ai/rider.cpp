@@ -4,6 +4,7 @@
 #include "eefpu.h"
 #include "vu0.h"
 #include "vu0prog.h"
+#include "pc_hook.h"
 #include "ai/controlcmd.h"
 #include "world/instancerecord.h"
 #include "world/patchrecord.h"
@@ -3330,6 +3331,7 @@ extern "C" void cRiderMetrix_update(void* metrix);
  */
 void cRider::updateSplit10()
 {
+    PC_HOOK(track_rider_collide, this);     // PC: Tricky's Cracked panes (pc/tracks/hits.cpp)
     tInstanceRecord* collideInst = CollideIntersectInfo.Inst;
     if (((char*)collideInst) != 0)
     {

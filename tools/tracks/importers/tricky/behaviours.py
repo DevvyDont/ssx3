@@ -127,14 +127,15 @@ def _lap(ins):
             "side": [_hex(side[0]), _hex(side[1])]}
 
 
-def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None):
+def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, cracked=None):
     """The behaviours chunk of world @p up (None when it has none): from the decoded SSF @p s, the PBD instances
     @p pinst and models @p models, the decoded race lines @p lines (race.decode_lines). Node types the port does not
     run go to @p unsupported with their counts; @p prov gets each behaviour's sources. @p scripted: {Tricky trigger:
     the animated targets of its hit chain} for the chains emitted as world scripts (scripts.build), whose nodes are
-    not counted here and whose doors take an `anim` toggle."""
+    not counted here and whose doors take an `anim` toggle. @p cracked: the Cracked behaviours of the emitted hit
+    chains (scripts.build; IR 1.9), added as they are."""
     scripted = scripted or {}
-    out, other = [], {}
+    out, other = list(cracked or []), {}
     toggles = {}
     for n, ins in enumerate(pinst):
         if s["instances"][n] < 0:

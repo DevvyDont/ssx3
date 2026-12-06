@@ -52,6 +52,9 @@ freeride_hud	host/drafts/cOVStateHUD1P_onUpdate.cpp:cOVStateHUD1P::onUpdate	a st
 freeride_start	src/main/gamestate.cpp:cGFGateState::gainFocus	a standalone free ride's run starts: the race music leaves its intro as at a gate drop (pc/tracks)	-
 freeride_overlay	src/fe/ovtemplatedialog.cpp:cOVStateManager_triggerFinishOverlay, cOVStateManager_gotoOverlay	a standalone free ride ends as the points challenge does: its finish overlay, then its one-rider results (pc/tracks)	-
 freeride_screen	src/fe/fepopupmisc.cpp:cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen, cOVState_PEAKCHAL_RESULTS::onCreateScreen	a standalone free ride's finish overlay and results: its time and points, Restart and Quit (pc/tracks)	-
+track_object_hits	src/seg/seg_1218.cpp:cRider::objectIntersect	the rider's static-object hits, all of them: Tricky's Cracked panes (pc/tracks/hits.cpp)	-
+track_rider_touchdown	src/ai/control/handplantcontrol.cpp:cAirMotion::resolve	a touchdown's surface: a landing on a Cracked pane's glass cover is the pane's contact (pc/tracks/hits.cpp)	-
+track_rider_collide	src/ai/rider.cpp:cRider::updateSplit10	the pane hits of the tick: Tricky's Cracked strength, the crack and break scripts (pc/tracks/hits.cpp)	-
 main_menu_online	src/fe/ovstates.cpp:cFEStateMainMenu::onPreRender2D	the main menu's Online row live (not greyed) behind the setting online (pc/hub)	online
 main_menu_select	src/fe/ovstates.cpp:cFEStateMainMenu::onWidgetEvent	Cross on the Online row opens the online hub (pc/hub/hubpages.cpp)	online
 char_setup_event	src/fe/festatecharsetup.cpp:cFEStateCharSetup::onWidgetEvent	Setup Character opened by the Riders menu (Customize): back and Continue return to it (pc/hub/hubriders.cpp)	online

@@ -45,7 +45,7 @@ import sdb as S  # noqa: E402
 import shape  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 13   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 14   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -56,7 +56,9 @@ COMPILER_VERSION = 13   # bumped when the output for the same IR changes (2: T2'
                         # marker), T5C; 11: a hint-free box record under a drawn instance is drawn (InitFlags
                         # 0x210000), R2A2A; 12: IR 1.7's world scripts in the type-16 file, hidden triggers, material
                         # flip tables, animated instances carry their own collision, R2A2B; 13: IR 1.8's patch
-                        # modes: a patch outside the world's modes is left out, the rest renumbered, R3)
+                        # modes: a patch outside the world's modes is left out, the rest renumbered, R3; 14: IR 1.9:
+                        # hit meshes (flag 2 / 0 surfaces), expire bindings, MakeDead on the drawn instance and its
+                        # carrier, the behaviour member's version 5 (Cracked panes), R2B)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -290,9 +292,9 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 4
-BEH_HEADER = struct.Struct("<4s10I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
-                                        # rider rules, lap marker (distance left, cm), triangles
+BEH_MAGIC, BEH_VERSION = b"PCTB", 5
+BEH_HEADER = struct.Struct("<4s11I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
+                                        # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5)
 BEH_RULE_NO_TAKEOFF_DAMPING = 1         # the rules word: no early take-off damping (hook takeoff_damping)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
@@ -339,16 +341,18 @@ def behaviour_member(ir, handles_of=None):
     1/s, u32 flags, f32 target height, snap cm; then 12 f32: LapBoost's bottom, centre x / y and side x / y, or
     TubeEndBoost's three exit directions and three speeds, else zeros), the toggle triggers (a box, u32 group), the
     toggle targets (u32 instance handle (index << 8 | section), u32 group, u32 actions), the triangles (9 f32 each,
-    world cm, in volume order). @p handles_of: IR instance index -> its compiled handles (the drawn instance and its
-    collision carrier)."""
+    world cm, in volume order), version 5: the Cracked panes (u32 the drawn instance's handle, u32 the handle of the
+    instance that takes its hits (its collision carrier), u32 the handle of its cover's collision (the solid instance
+    its break removes, whose landings reach it; 0xFFFFFFFF none), f32 the strength, km/h of impact; COMPILER.md 17).
+    @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
     rules = BEH_RULE_NO_TAKEOFF_DAMPING if ir.manifest.get("rider_rules", {}).get("early_takeoff_damping",
                                                                                   True) is False else 0
     if not vols and not beh and not rules:
         return None
-    forces, triggers, targets = b"", b"", b""
-    nf = nt = ng = 0
+    forces, triggers, targets, cracked = b"", b"", b"", b""
+    nf = nt = ng = nc = 0
     passes, lap, marker = 0, 0.0, 0.0
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
     group, group_of = 0, {}
@@ -383,6 +387,16 @@ def behaviour_member(ir, handles_of=None):
             for i in b["instances"]:
                 group_of[i] = group
             group += 1
+        elif b["kind"] == "cracked":
+            hs = (handles_of or {}).get(ids[b["instance"]], [])
+            if not hs:
+                continue        # not in this mode's world
+            if len(b.get("covers", [])) > 1:
+                raise CompileError("a Cracked pane with %d covers (the runtime keeps one)" % len(b["covers"]))
+            cs = [(handles_of or {}).get(ids[c], []) for c in b.get("covers", [])]
+            cover = cs[0][-1] if cs and cs[0] else 0xFFFFFFFF
+            cracked += struct.pack("<3II", hs[0], hs[-1], cover, int(b["strength"], 16))
+            nc += 1
         elif b["kind"] == "lap_gate":
             passes, lap = b["passes"], lap_length(ir.race)
             marker = I.hexf(b.get("marker_left", "00000000"))
@@ -397,8 +411,8 @@ def behaviour_member(ir, handles_of=None):
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
     out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
-                          rules, int(I.fhex(marker), 16) if passes else 0, ntri)
-    return out + resets + forces + triggers + targets + tris
+                          rules, int(I.fhex(marker), 16) if passes else 0, ntri, nc)
+    return out + resets + forces + triggers + targets + tris + cracked
 
 
 # ---- layout -------------------------------------------------------------------------------------------------------
@@ -720,7 +734,7 @@ def script_targets(ir):
     sc = ir.scripts or {}
     out = set()
     for b in sc.get("bindings", []):
-        for ev in ("focus", "collide"):
+        for ev in I.SCRIPT_EVENTS:
             if ev in b:
                 for func, args in sc["scripts"][b[ev]]["calls"]:
                     if func in ANIM_CALLS and "InstId" in args:
@@ -749,22 +763,28 @@ def world_scripts(ir, drawn_of, hit_of, stats):
             tgt = _target(args.get("InstId", "self"), owner)
             role = hit_of if func == "MakeDebounce" and event == "collide" and tgt == owner else drawn_of
             h = role.get(tgt)
+            if h is None and func == "MakeDead":
+                h = hit_of.get(tgt)         # an undrawn solid (Megaplex's glass surface): its carrier alone
             if h is None:
                 dropped += 1
                 continue
-            toks = [] if h == bound else ["InstId=0:%d" % h]
-            for f, v in sorted(args.items()):
-                if f == "InstId":
-                    continue
-                toks.append("%s=%s" % (f, W.fmt_f32(int(v, 16)) if fields[f] else "%d" % v))
-            lines.append("    call %s %s" % (func, " ".join(toks)))
+            hs = [h]
+            if func == "MakeDead" and hit_of.get(tgt, h) != h:
+                hs.append(hit_of[tgt])
+            for h in hs:
+                toks = [] if h == bound else ["InstId=0:%d" % h]
+                for f, v in sorted(args.items()):
+                    if f == "InstId":
+                        continue
+                    toks.append("%s=%s" % (f, W.fmt_f32(int(v, 16)) if fields[f] else "%d" % v))
+                lines.append("    call %s %s" % (func, " ".join(toks)))
         if not lines:
             return None
         return "\n".join(["func 0"] + lines + ["    retnil"])
 
     for b in sc["bindings"]:
         n = b["instance"]
-        for event, role in (("focus", drawn_of), ("collide", hit_of)):
+        for event, role in (("focus", drawn_of), ("collide", hit_of), ("expire", drawn_of)):
             if event not in b or n not in role:
                 continue
             h = role[n]
@@ -776,10 +796,10 @@ def world_scripts(ir, drawn_of, hit_of, stats):
     out = ["wscript 1  ; IR 1.7 scripts (compile.py world_scripts)"]
     binds = []
     for h, ev in sorted(per.items()):
-        key = (ev.get("focus"), ev.get("collide"))
+        key = tuple(ev.get(e) for e in I.SCRIPT_EVENTS)
         if key not in rows:
             rows[key] = len(rows)
-            out.append(("instance %d " % rows[key] + " ".join("%s=0:%d" % (e, ev[e]) for e in ("focus", "collide")
+            out.append(("instance %d " % rows[key] + " ".join("%s=0:%d" % (e, ev[e]) for e in I.SCRIPT_EVENTS
                                                               if e in ev)).rstrip())
         binds.append("bind-instance %d 0:%d" % (h, rows[key]))
     out += binds

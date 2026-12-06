@@ -126,10 +126,13 @@ enum {
     kMaxTriggers = 128,     ///< Megaplex 16
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
-    kBehVersion = 4,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces
+    kBehVersion = 5,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+                            ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp)
     kBehHeader2 = 32,
     kBehHeader3 = 36,
-    kBehHeader = 44,
+    kBehHeader4 = 44,
+    kBehHeader = 48,
+    kCrackedSize = 16,      ///< a Cracked pane: u32 drawn handle, u32 hit handle, u32 cover handle, f32 strength
     kRuleNoTakeoffDamping = 1,  ///< the rules word: no early take-off damping (hook takeoff_damping)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
@@ -305,15 +308,16 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         return;
     }
     static unsigned char buf[kBehHeader + kMaxVolumes * 60 + kMaxForces * 128 + kMaxTriggers * 52 + kMaxTargets * 12 +
-                             kMaxTris * 36];
+                             kMaxTris * 36 + kCrackedSize * 64];
     unsigned int ver = 0;
     if (len < 12 || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
         memcmp(buf, "PCTB", 4) != 0 || (ver = Le32(buf + 4)) < 1 || ver > kBehVersion ||
-        (ver == 2 && len < kBehHeader2) || (ver == 3 && len < kBehHeader3) || (ver == 4 && len < kBehHeader))
+        (ver == 2 && len < kBehHeader2) || (ver == 3 && len < kBehHeader3) || (ver == 4 && len < kBehHeader4) ||
+        (ver == 5 && len < kBehHeader))
         HostFatal("tracks", "%s: %s is not a version-1 to -%d behaviour member: recompile the track "
                   "(tools/tracks/compile.py)",
                   world, want, kBehVersion);
-    unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0, ntri = 0;
+    unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0, ntri = 0, ncr = 0;
     float lap = 0.0f, marker = 0.0f;
     const unsigned char* p = buf + 12;
     unsigned int vsize = 48, fsize = 80;
@@ -335,13 +339,18 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         ntri = Le32(buf + 40);
         vsize = 60;
         fsize = 128;
+        p = buf + kBehHeader4;
+    }
+    if (ver >= 5) {
+        ncr = Le32(buf + 44);
         p = buf + kBehHeader;
     }
     if (rules & ~(unsigned int)kRuleNoTakeoffDamping)
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
-        len != (unsigned int)(p - buf) + vsize * n + fsize * nf + 52 * nt + 12 * ng + 36 * ntri)
+        ncr > (unsigned int)PcTracksHitsMax() ||
+        len != (unsigned int)(p - buf) + vsize * n + fsize * nf + 52 * nt + 12 * ng + 36 * ntri + kCrackedSize * ncr)
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
                   "bytes", world, want, n, nf, nt, ng, passes, ntri, len);
     unsigned int tri = 0;
@@ -390,6 +399,8 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     for (unsigned int i = 0; i < ntri; i++, p += 36)
         for (int k = 0; k < 9; k++)
             sRace.tri[i][k] = LeF(p + 4 * k);
+    for (unsigned int i = 0; i < ncr; i++, p += kCrackedSize)
+        PcTracksHitsAdd(Le32(p), Le32(p + 4), Le32(p + 8), LeF(p + 12));
     sRace.count = (int)n;
     sRace.nForces = (int)nf;
     sRace.nTriggers = (int)nt;
@@ -408,6 +419,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
 /** Leaving the track (PcTracksLeave): no volumes until the next world is picked. */
 extern "C" void PcTracksRaceClear(void)
 {
+    PcTracksHitsClear();
     if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
         HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d LapBoost lift(s), %d finished rider(s) let "
                 "through, %d door instance(s) opened, %d lane(s) started in the air this visit", sRace.resets,
@@ -881,6 +893,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     if (!ai || !PcTracksActive())
         return;
     Toggles(game, ai);
+    PcTracksHitsTick(ai);       // Cracked panes (pc/tracks/hits.cpp): this tick's state from the last one
     LapTick* lap = sRace.nForces ? LapState(ai) : 0;
     if (lap && PcRollbackRingTicks() >= kLapRing)
         HostFatal("tracks", "rollback depth %d ticks: LapBoost's state keeps %d", PcRollbackRingTicks(), kLapRing);

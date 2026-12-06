@@ -270,9 +270,13 @@ def _inv_cm(seg):
 SHOWOFF_RAIL = re.compile(r"^Spline_RailMetal_?ShowOff_\d+$")    # the name fallback for a rail's modes
 
 
-def build(world, out, tex_base, unsupported, names=None, spline_names=None, triggers=()):
-    """The 1.1 chunks (IR.md 11) of @p world. @p triggers: Tricky instances kept as hidden triggers (IR 1.7: the
-    instance flag `hidden`, a trigger record; scripts.triggers)."""
+def build(world, out, tex_base, unsupported, names=None, spline_names=None, triggers=None, twins=()):
+    """The 1.1 chunks (IR.md 11) of @p world. @p triggers: {Tricky instance: kind} of the hit-only instances kept with
+    a record that takes hits (scripts.triggers): "box" a trigger record (IR 1.7), "report" / "contact" a mesh record
+    whose surfaces report hits to the collide script / to pc/tracks (IR 1.9: `hits` "script" / "behaviour"); an undrawn
+    one is a hidden instance (IR 1.7's flag `hidden`). @p twins: undrawn instances kept hidden with their models (the
+    MeshAnim shatter twins, IR 1.9)."""
+    triggers = triggers or {}
     import ir as irmod
     code, up = world.info["code"], world.name
     data, sky = world.member(".pbd"), world.member("_sky.pbd")
@@ -420,14 +424,21 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
                                     "T5 behaviours: %s" % ", ".join("%s x%d" % kv
                                                                      for kv in sorted(kinds_trigger.items()))})
 
-    # hidden triggers (IR 1.7): a copy of their SSF record as SSX 3's box trigger (scripts.py)
+    # hit-only instances (scripts.py): a copy of their SSF record as SSX 3's box trigger (IR 1.7), or as a mesh whose
+    # surfaces take hits and nothing else (IR 1.9: no wall, no ride surface, bounce 0)
     trig_rec = {}
-    for n in sorted(triggers):
+    hit_part = {"surface": -1, "bounce": _h(0.0), "grip": _h(0.0), "wall": False}
+    for n, how in sorted(triggers.items()):
         k = s["instances"][n]
-        if k not in trig_rec:
-            trig_rec[k] = len(records)
-            records.append({"method": "box", "model": -1, "trigger": True,
-                            "parts": [{"surface": -1, "bounce": _h(0.0), "grip": _h(0.0), "wall": False}]})
+        if (k, how) in trig_rec:
+            continue
+        trig_rec[(k, how)] = len(records)
+        if how == "box":
+            records.append({"method": "box", "model": -1, "trigger": True, "parts": [dict(hit_part)]})
+        else:
+            model = s["records"][k][6]
+            records.append({"method": "mesh", "model": model, "hits": "script" if how == "report" else "behaviour",
+                            "parts": [dict(hit_part) for _ in up_of[model]]})
 
     # instances: the SSF's mode events hide some per mode (section 9.4); the LTG's gem tail is Showoff only (TRICKY.md
     # section 19: the instances no sub-cell lists in its models part, only after it)
@@ -496,9 +507,11 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
         inst_modes.append(modes)
         drawn = bool(rec[3] & ssf.FLAG_DRAWN)
         col = s["instances"][n]
-        trigger = n in triggers and not drawn
-        if trigger:
-            col = trig_rec[col]
+        trigger = (n in triggers or n in twins) and not drawn
+        if n in triggers:
+            col = trig_rec[(col, triggers[n])]
+        elif trigger:
+            pass                    # a shatter twin: its model, no collision (its SSF record's none)
         elif not drawn and records[col]["method"] in ("none", "box"):
             skipped[kind(n)] += 1
             continue

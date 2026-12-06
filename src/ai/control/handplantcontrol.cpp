@@ -3,6 +3,7 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "pc_hook.h"
 #include "object/being.h"
 #include "be/beinterface.h"
 #include "be/beintnewrace.h"
@@ -950,6 +951,7 @@ void cAirMotion::resolve()
     }
     if (intParam >= 0.5f && vn < 0.0f) {
         float spd = Vec4Length(mVelocity);
+        PC_HOOK(track_rider_touchdown, static_cast<cRider*>(this), &hit);  // PC: Tricky's Cracked panes (pc/tracks)
         if (static_cast<cRider*>(this)->getControlState() == CS_Spin) {
             cRider_setControlState_9C88(((char*)static_cast<cRider*>(this)), CS_Void);
         }

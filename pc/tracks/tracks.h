@@ -62,6 +62,20 @@ void PcTracksRaceLoad(const char* world, const char* path);
 
 /** Leaving the track: no reset volumes until the next world is picked (PcTracksLeave). */
 void PcTracksRaceClear(void);
+
+/**
+ * Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; COMPILER.md 17, TRICKY.md 20): the behaviour member's
+ * version-5 entries. PcTracksHitsAdd: a pane by its drawn instance's handle, the handle of the instance that takes its
+ * hits (its collision carrier), its cover's (the solid instance over it whose landings reach it; 0xFFFFFFFF none) and
+ * its strength (km/h of impact); PcTracksHitsClear: none (a world picked or left);
+ * PcTracksHitsMax: how many it keeps; PcTracksHitsTick (hook tick_input, through PcTracksTickInput): this AI tick's
+ * state from the last one's (cooldowns), as a rollback re-simulation needs.
+ */
+void PcTracksHitsAdd(unsigned int drawn, unsigned int hit, unsigned int cover, float strength);
+void PcTracksHitsClear(void);
+int PcTracksHitsMax(void);
+struct cAI;
+void PcTracksHitsTick(struct cAI* ai);
 /**
  * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.

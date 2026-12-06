@@ -31,6 +31,8 @@ SCHEMA_16 = "1.6.0"         # written when a reset volume has triangles or a for
 SCHEMA_17 = "1.7.0"         # written when the scripts chunk, a hidden instance, a trigger record or a material flip
                             # is present (IR.md 18)
 SCHEMA_18 = "1.8.0"         # written when a patch has `modes` (IR.md 19); before 1.8 the word is 0 (= every mode)
+SCHEMA_19 = "1.9.0"         # written when a mesh record has `hits`, a hidden instance has no trigger record, a binding
+                            # has an `expire` script or a behaviour is `cracked` (IR.md 20)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -51,7 +53,11 @@ CVERTEX = struct.Struct("<3f")
 CFACE = struct.Struct("<3H")
 assert VERTEX.size == 32 and INSTANCE.size == 0x58
 IF_DEFORM = 1
-IF_HIDDEN = 2               # schema 1.7: a trigger, not drawn; its model gives the box test its boxes (IR.md 18)
+IF_HIDDEN = 2               # schema 1.7: a trigger, not drawn; its model gives the box test its boxes (IR.md 18);
+                            # 1.9: also a hit-only mesh or a shatter twin (its node draws it, IR.md 20)
+SCRIPT_EVENTS = ("focus", "collide", "expire")      # a binding's events (IR.md 18; expire: 1.9)
+RECORD_HITS = ("script", "behaviour")   # 1.9: a mesh record's surfaces report hits to the collide script, or to
+                                        # pc/tracks (its behaviour reads them; the record reports nothing itself)
 MODES_ALL = 7
 COLLIDE_METHODS = ("none", "mesh", "box", "spheres")
 
@@ -322,6 +328,15 @@ def _has_18(ir):
     return any(p[65] for p in ir.patches)
 
 
+def _has_19(ir):
+    """Whether the IR uses schema 1.9 (IR.md 20): hit-only meshes, shatter twins, expire scripts, Cracked."""
+    recs = ir.collision["records"]
+    beh = (ir.behaviours or {}).get("behaviours", [])
+    return any("hits" in r for r in recs) or any(b.get("kind") == "cracked" for b in beh) or \
+        any("expire" in b for b in (ir.scripts or {}).get("bindings", [])) or \
+        any(t[21] & IF_HIDDEN and (t[19] < 0 or not recs[t[19]].get("trigger")) for t in ir.instances)
+
+
 def patch_modes(p):
     """A patch's event modes (IR.md 19): its `modes`, or every mode for 0 (an IR before 1.8)."""
     return p[65] or MODES_ALL
@@ -332,7 +347,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_18 if _has_18(ir) else SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
+    m["schema"] = SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else SCHEMA_17 if _has_17(ir) else \
+        SCHEMA_16 if _has_16(ir) else \
         SCHEMA_15 if "clear_colour" in (ir.sky or {}) else SCHEMA_14 if "rider_rules" in m else \
         SCHEMA_13 if "behaviours.json" in files else \
         SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA

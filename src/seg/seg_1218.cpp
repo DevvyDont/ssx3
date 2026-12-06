@@ -3,6 +3,7 @@
 #include "minmax.h"
 #include "eefpu.h"
 #include "vu0.h"
+#include "pc_hook.h"
 #include "ai/riderhandler.h"
 #include "be/beinterface.h"
 #include "be/beintoption.h"
@@ -2983,6 +2984,7 @@ float cRider::objectIntersect(cWorldIntersectType* sc, tIntersectInfo* out)
     int nIds = 0;
     tIntersectInfoCtor hits[64];
     int n = cOverlapList_staticObjectIntersect_4E70(mOverlapList, sc, hits, 64, 0);
+    PC_HOOK(track_object_hits, this, hits, n);  // PC: Tricky's Cracked panes read every hit (pc/tracks/hits.cpp)
     if (n == 0)
         return -1.0f;
     if (hits[0].Inst)

@@ -38,7 +38,7 @@ import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 13           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 14           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -50,6 +50,8 @@ IMPORTER_VERSION = 13           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # chains as world scripts, hidden triggers, material flipbooks (IR 1.7, R2A2B)
                                 # 13: Tricky's per-mode objects (IR 1.8, R3): the LTG's gem tail Showoff only,
                                 # patch flag bit 31 as the patch's modes (Showoff only), rails in those boxes too
+                                # 14: hit effects (IR 1.9, R2B): MeshAnim, Counter, slot 4 as the expire script,
+                                # hit-only meshes and drawn boxes, the shatter twins hidden, Cracked for pc/tracks
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -277,7 +279,7 @@ def build(world):
     names = _map_names(world, "INTERNAL INSTANCES")
     sd = ssf.decode(world.member(".ssf"))
     out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"),
-                                                 scripts.triggers(sd))
+                                                 scripts.triggers(sd), scripts.twins(sd))
     # the race chunk (IR 1.2; TRICKY.md 10): the AI paths, the race lines, the reset objects; the starts' paths
     data = world.member(".pbd")
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))
@@ -292,14 +294,15 @@ def build(world):
     def model_info(n):
         mi = inst[ir_of[n]][17] if n in ir_of else -1
         if mi < 0:
-            return False, False, 0
+            return False, False, 0, 0
         m = models[mi]
-        return any(nd.get("anim") for nd in m["nodes"]), any("flip" in out.materials[x] for x in m["materials"]), \
-            len(m["materials"])
-    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance)
+        flips = [len(out.materials[x]["flip"]) for x in m["materials"] if "flip" in out.materials[x]]
+        return any(nd.get("anim") for nd in m["nodes"]), bool(flips), len(m["materials"]), flips[0] if flips else 0
+    cracked = []
+    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance, cracked)
     # the behaviours chunk (IR 1.3; TRICKY.md 13): the boost volumes, the doors and their triggers, the lap gate
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
-                                      unsupported, out.provenance, scripted)
+                                      unsupported, out.provenance, scripted, cracked)
     # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
     # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])

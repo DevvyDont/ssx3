@@ -476,6 +476,16 @@ def check_behaviours(ir, errs, info):
             if not isinstance(v.get("triggers"), list) or bool(v["triggers"]) == anim or \
                     any(not isinstance(t, dict) or not _box_ok(t) for t in v["triggers"]):
                 errs.append("%s: trigger boxes (none for anim)" % e)
+        elif kind == "cracked":
+            st = _hexes([v.get("strength")], 1)
+            i = ids.get(v.get("instance"))
+            cov = v.get("covers")
+            if st is None or st[0] <= 0 or i is None or not isinstance(v.get("source"), str) or \
+                    not isinstance(cov, list) or len(cov) > 1 or any(c not in ids for c in cov):
+                errs.append("%s: strength > 0, an instance and covers (at most 1) that resolve (provenance ids), "
+                            "source" % e)
+            elif ir.instances[i][19] < 0 or ir.collision["records"][ir.instances[i][19]].get("hits") != "behaviour":
+                errs.append("%s: its instance needs a mesh record with hits 'behaviour' (IR 1.9)" % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
@@ -503,7 +513,7 @@ def _script_value(v, typ, nin):
 def check_scripts(ir, errs, info):
     """IR 1.7's scripts chunk (IR.md 18): every call names a world-script function and its fields (wscript.CFUNCS)
     with values of their types; instance references resolve; bindings name an IR instance once, with script indices
-    in range; a bound instance's events: focus and collide."""
+    in range; a bound instance's events: focus, collide and (IR 1.9) expire."""
     sc = ir.scripts
     if sc is None:
         return
@@ -531,9 +541,10 @@ def check_scripts(ir, errs, info):
     seen = set()
     for b in sc["bindings"]:
         i = b.get("instance") if isinstance(b, dict) else None
-        if not isinstance(i, int) or not 0 <= i < nin or i in seen or set(b) - {"instance", "focus", "collide"} or \
+        if not isinstance(i, int) or not 0 <= i < nin or i in seen or set(b) - {"instance"} - set(I.SCRIPT_EVENTS) or \
                 not all(isinstance(b[x], int) and 0 <= b[x] < len(sc["scripts"]) for x in b if x != "instance"):
-            errs.append("scripts.json binding %r: an IR instance (once), focus / collide script indices" % (b,))
+            errs.append("scripts.json binding %r: an IR instance (once), focus / collide / expire script indices"
+                        % (b,))
             continue
         seen.add(i)
     hidden = sum(1 for t in ir.instances if t[21] & I.IF_HIDDEN)

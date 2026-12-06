@@ -29,19 +29,28 @@ import struct
 
 import ssf
 
-SLOT_START, SLOT_HIT = 0, 1
-N_DEBOUNCE, N_STATE, N_UVSCROLL, N_TEXFLIP = 2, 5, 10, 11
+SLOT_START, SLOT_HIT, SLOT_OUTPUT = 0, 1, 4
+N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 2, 5, 6, 10, 11, 14, 20
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_HIDE = 0, 2, 3, 4, 7, 8, 25
 DROPPED = {R_PARTICLE: "particle", R_SOUND: "sound"}
 ANIM_FUNC = {N_ANIM: "MakeAnimObject", N_DELTA: "MakeAnimDelta", N_COMBO: "MakeAnimCombo"}
 # Tricky's signal ids per node type -> SSX 3's (TRICKY.md 18.2: TexFlip 0x1433d8, AnimObject 0x199850, AnimDelta
 # 0x199eb0; SSX 3: cTexFlipModifier::signal, cAnimObjectNode::signal, cAnimDeltaNode::signal)
+# Counter 0x13b2f0: 1 once per level, 2 in order, 3 always (SSX 3's cCounterNode::signal 500 / 501 / 502)
 SIGNALS = {N_TEXFLIP: {1: 300, 2: 301, 3: 302}, N_ANIM: {1: 100, 4: 101}, N_DELTA: {1: 100, 2: 140, 4: 101},
-           N_COMBO: {1: 100, 4: 101}}
+           N_COMBO: {1: 100, 4: 101}, N_COUNTER: {1: 500, 2: 501, 3: 502}}
 STATE_DEAD = {2: 0, 4: 3, 0: 1}          # Tricky state argument -> SSX 3 MakeDead Type (Dead, Restore, ResetFlags)
 REVERSE = 4                             # AnimObject +40: plays backwards (TRICKY.md 17.2)
 TEXFLIP_MATERIALS = 8                   # SSX 3's cTexFlipModifier holds 8 material records (texflipmodifier.h)
+# MeshAnim (0x1466b8; TRICKY.md 20.3): Tricky's type -> SSX 3's MakeMeshAnim Type. Tricky 1 keeps the node and stops
+# drawing at the end of its life (0x147230), SSX 3's 1 does the same (expire leaves any type but 0 / 2); Tricky's other
+# types end with the base end (0x13a980: the flags restored, the node deleted: the twin hidden again), SSX 3's 0 makes
+# the twin dead (hidden, no collision; the twins have none)
+MESHANIM_TYPE = {0: 0, 1: 1}
+# Tricky's init (0x146f40) spins each mesh at (8 rand + 2) / 60 rad a frame: 2-10 rad/s, mean 6; SSX 3's init spins it
+# at AngVel x rand(0.5, 1) degrees a second, so AngVel 8 rad/s (458.37 deg/s) gives Tricky's mean spin
+MESHANIM_ANGVEL = 458.3662
 
 
 def _hex(x):
@@ -63,6 +72,9 @@ class Chain:
     def __init__(self):
         self.calls, self.fail, self.dropped, self.targets, self.anims = [], [], {}, set(), set()
         self.flips = set()
+        self.twins = set()      # MeshAnim targets: kept as hidden instances with their models
+        self.cracked = None     # (strength, lifetime s) when the chain makes a Cracked node on its own instance
+        self.counter = False    # the chain makes a Counter on its own instance (its slot 4 is the output)
 
 
 def translate(s, e, owner, models=None, start_node=None):
@@ -141,6 +153,47 @@ def translate(s, e, owner, models=None, start_node=None):
                     ch.calls.append((ANIM_FUNC[kind], a))
                     if t > 0:       # the record's +32 is a hit lockout, not a delay (TRICKY.md 18.2): waits only
                         ch.calls.append(("Signal", {"InstId": ref(obj), "Signal": 100, "Arg": _hex(t)}))
+                elif kind == N_MESHANIM:
+                    # 0x1466b8: +12 Type, +16 Drag, +20 Life (s), +24..+32 a start velocity in the instance's frame,
+                    # +36..+44 Disperse, +48 VelScale (TRICKY.md 20.3) -> MakeMeshAnim field for field
+                    if len(r) < 52:
+                        ch.fail.append("a short MeshAnim record")
+                        continue
+                    typ_ = _i(r, 12)
+                    if typ_ not in MESHANIM_TYPE or t > 0 or any(_f(r, o) != 0.0 for o in (24, 28, 32)):
+                        ch.fail.append("a MeshAnim of type %d, start velocity (%g, %g, %g), at %g s"
+                                       % (typ_, _f(r, 24), _f(r, 28), _f(r, 32), t))
+                        continue
+                    ch.twins.add(obj)
+                    ch.calls.append(("MakeMeshAnim", {
+                        "InstId": ref(obj), "Type": MESHANIM_TYPE[typ_], "Drag": _hex(_f(r, 16)),
+                        "Life": _hex(_f(r, 20)), "DisperseX": _hex(_f(r, 36)), "DisperseY": _hex(_f(r, 40)),
+                        "DisperseZ": _hex(_f(r, 44)), "VelScale": _hex(_f(r, 48)), "AngVel": _hex(MESHANIM_ANGVEL)}))
+                elif kind == N_COUNTER:
+                    # 0x13b0b8: +12 the count (u16), +16 a lifetime (s; 0 none) -> MakeCounter StartCount
+                    if t > 0 or obj != owner or _f(r, 16) != 0.0:
+                        ch.fail.append("a Counter with a lifetime, on another instance or at %g s" % t)
+                        continue
+                    ch.counter = True
+                    ch.calls.append(("MakeCounter", {"InstId": ref(obj), "StartCount": _i(r, 12) & 0xFFFF}))
+                elif kind == N_CRACKED:
+                    # 0x145458: +12 lifetime (s, -1 none), +16 strength: pc/tracks' Cracked behaviour; its look, the
+                    # embedded TexFlip at frame 1 (0x142c78: a flipbook of fewer than 3 frames shows frame 1, more
+                    # frames a random one), is MakeObject + AddTexFlip that does not run (Speed 0)
+                    life, strength = _f(r, 12), _f(r, 16)
+                    if t > 0 or obj != owner or life != -1.0 or strength <= 0.0:
+                        ch.fail.append("a Cracked node of lifetime %g, strength %g, on another instance or at %g s"
+                                       % (life, strength, t))
+                        continue
+                    if models is not None:
+                        m = models(obj)
+                        if not m[1] or len(m) < 4 or not 0 < m[3] < 3:
+                            ch.fail.append("a Cracked node on a model without a 2-frame flipbook")
+                    ch.cracked = (strength, life)
+                    ch.flips.add(obj)
+                    ch.calls.append(("MakeObject", {"InstId": ref(obj)}))
+                    ch.calls.append(("AddTexFlip", {"InstId": ref(obj), "Type": 0, "StartId": 1,
+                                                    "Speed": _hex(0.0)}))
                 elif kind == N_STATE:
                     arg = _i(r, 12)
                     if arg not in STATE_DEAD or t > 0:
@@ -205,26 +258,74 @@ def start_nodes(s):
     return out
 
 
-def triggers(s):
-    """The Tricky instances to keep as hidden triggers: hit-reporting, not drawn, a box (or no) collision, and a hit
-    chain that translates (the model checks aside)."""
-    st = start_nodes(s)
-    out = set()
-    for n in range(len(s["instances"])):
-        rec = s["records"][s["instances"][n]]
-        if rec[3] & ssf.FLAG_DRAWN or rec[5] != ssf.METHOD_BOX or not hit_reporting(rec):
+def output_effect(s, n):
+    """The effect of Tricky instance @p n's slot 4 (its output: the break a Cracked node runs at strength 0, 0x1455a0,
+    or a Counter's at 0, 0x13b178), or -1."""
+    return slot_effect(s, n, SLOT_OUTPUT)
+
+
+def chains(s, n, models=None, st=None):
+    """[(event, Chain)] of Tricky instance @p n: slot 0 as its focus chain, slot 1 as its collide chain (when its
+    record reports hits), and slot 4 as its expire chain when its own slot-1 chain makes a Cracked node or its slot-0
+    chain a Counter (the nodes that run slot 4)."""
+    rec = s["records"][s["instances"][n]]
+    out = []
+    for slot, event in ((SLOT_START, "focus"), (SLOT_HIT, "collide")):
+        if slot == SLOT_HIT and not hit_reporting(rec):
             continue
-        e = slot_effect(s, n, SLOT_HIT)
-        if e >= 0 and not translate(s, e, n, None, st.get).fail:
-            out.add(n)
+        e = slot_effect(s, n, slot)
+        if e >= 0 and s["effects"][e]:
+            out.append((event, translate(s, e, n, models, st)))
+    e = output_effect(s, n)
+    if e >= 0 and s["effects"][e] and any((c.cracked or c.counter) and not c.fail for _, c in out):
+        out.append(("expire", translate(s, e, n, models, st)))
     return out
 
 
-def build(up, s, ir_of, model_info, unsupported, prov):
+def triggers(s):
+    """{Tricky instance: kind} of the hit-only instances (hit-reporting, not solid) whose hit chain translates (the
+    model checks aside), kept with a record that takes hits: "box" (a box: SSX 3's box trigger; hidden when it is not
+    drawn), "report" (a mesh: its triangles report hits to its collide script, flag 2) or "contact" (a mesh whose hit
+    chain makes a Cracked node: its contacts go to pc/tracks, flag 0, TRICKY.md 20.2). A drawn instance keeps its
+    model and look; an undrawn one becomes a hidden instance."""
+    st = start_nodes(s)
+    out = {}
+    for n in range(len(s["instances"])):
+        rec = s["records"][s["instances"][n]]
+        if rec[3] & ssf.FLAG_SOLID or rec[5] not in (ssf.METHOD_BOX, ssf.METHOD_MESH) or not hit_reporting(rec):
+            continue
+        e = slot_effect(s, n, SLOT_HIT)
+        if e < 0:
+            continue
+        ch = translate(s, e, n, None, st.get)
+        if ch.fail:
+            continue
+        if rec[5] == ssf.METHOD_BOX:
+            out[n] = "box"
+        else:
+            out[n] = "contact" if ch.cracked else "report"
+    return out
+
+
+def twins(s):
+    """The Tricky instances that a translated chain's MeshAnim names (the shatter twins: *_Junk, *_Break): undrawn
+    and without collision in the SSF, they are kept as hidden instances with their models, which SSX 3's cMeshAnimNode
+    draws when it runs (TRICKY.md 20.3)."""
+    st = start_nodes(s)
+    out = set()
+    for n in range(len(s["instances"])):
+        for _, ch in chains(s, n, None, st.get):
+            if not ch.fail:
+                out |= ch.twins
+    return out
+
+
+def build(up, s, ir_of, model_info, unsupported, prov, cracked=None):
     """(the scripts chunk or None, {Tricky instance: the animated targets of its emitted hit chain}): @p ir_of:
     Tricky instance -> IR instance (None when not emitted); @p model_info: Tricky instance -> (animated, has a
     flipbook material, material count). Chains that cannot be emitted go to @p unsupported, counted by their first
-    reason; @p prov gets one entry per script."""
+    reason; @p prov gets one entry per script; @p cracked (a list) gets pc/tracks' Cracked behaviours (IR 1.9: the
+    instance, its strength), one per instance whose hit chain makes a Cracked node (TRICKY.md 20.2)."""
     st = start_nodes(s)
     scripts, index, binds, hits = [], {}, {}, {}
     skipped, dropped = {}, {}
@@ -249,14 +350,9 @@ def build(up, s, ir_of, model_info, unsupported, prov):
     for n in range(len(s["instances"])):
         if ir_of(n) is None:
             continue
-        rec = s["records"][s["instances"][n]]
-        for slot, event in ((SLOT_START, "focus"), (SLOT_HIT, "collide")):
-            if slot == SLOT_HIT and not hit_reporting(rec):
-                continue
+        for event, ch in chains(s, n, model_info, st.get):
+            slot = {"focus": SLOT_START, "collide": SLOT_HIT, "expire": SLOT_OUTPUT}[event]
             e = slot_effect(s, n, slot)
-            if e < 0 or not s["effects"][e]:
-                continue
-            ch = translate(s, e, n, model_info, st.get)
             if ch.fail:
                 why = ch.fail[0]
                 skipped[why] = skipped.get(why, 0) + 1
@@ -265,7 +361,7 @@ def build(up, s, ir_of, model_info, unsupported, prov):
             if body is None:
                 skipped["a target not emitted"] = skipped.get("a target not emitted", 0) + 1
                 continue
-            if not body:
+            if not body and not ch.counter:
                 continue
             for k, c in ch.dropped.items():
                 dropped[k] = dropped.get(k, 0) + c
@@ -278,6 +374,16 @@ def build(up, s, ir_of, model_info, unsupported, prov):
             binds.setdefault(ir_of(n), {})[event] = index[key]
             if slot == SLOT_HIT:
                 hits[n] = set(ch.anims)
+            if event == "expire" and cracked and cracked[-1]["instance"] == "tricky:%s.PBD:instance:%d" % (up, n):
+                # the solid instances its break removes (Megaplex: the glass surface 20 cm over the pane): SSX 3's
+                # sphere test never reaches the pane under them, so their landings stand for Tricky's contacts
+                cracked[-1]["covers"] = ["tricky:%s.PBD:instance:%d" % (up, a["InstId"]) for f, a in ch.calls
+                                         if f == "MakeDead" and a["InstId"] != n and ir_of(a["InstId"]) is not None
+                                         and s["records"][s["instances"][a["InstId"]]][3] & ssf.FLAG_SOLID]
+            if ch.cracked and cracked is not None:
+                cracked.append({"kind": "cracked", "instance": "tricky:%s.PBD:instance:%d" % (up, n), "covers": [],
+                                "strength": _hex(ch.cracked[0]),
+                                "source": "tricky:%s.SSF:effect:%d" % (up, e)})
     for why, c in sorted(skipped.items()):
         unsupported.append({"source": "tricky:%s.SSF:effects" % up,
                             "what": "%d slot effect chain(s) not emitted as scripts: %s (TRICKY.md 18)" % (c, why)})

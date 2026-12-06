@@ -646,6 +646,9 @@ def record_to_ir(r, model_index):
 
 INIT_DEFAULT = {"none": 0x10000, "mesh": 0x210000, "box": 0x200000, "spheres": 0x210000}     # [I] ARA1's commonest
 TRIGGER_SURFACE = 0xFFFF0002   # a box trigger's surface word: flags 2, type -1 (retail's triggers, WSCRIPT.md 3)
+CONTACT_SURFACE = 0xFFFF0000   # IR 1.9 hits "behaviour": flags 0 (no wall response, no report), type -1 (no ride): the
+                               # rider's static-object test still lists the hit (cRider::objectIntersect), pc/tracks
+                               # reads it (COMPILER.md 17)
 INIT_DRAWN = 0x10000            # InitFlags bit 16 -> the instance's m_iFlags bit 0: drawn (the world view lists an
                                 # instance only with m_iFlags bits 0 and 1 set; FrustumIntersector_AddAllInstances*)
 
@@ -660,7 +663,13 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False):
         # a rider's hit runs the instance's collide script and nothing blocks it
         return {"method": meth, "init": INIT_DEFAULT["box"] | (INIT_DRAWN if drawn else 0), "script": NONE,
                 "model": NONE, "surfaces": [[0, 0, TRIGGER_SURFACE]]}
-    if "surfaces" in nat:
+    if rec.get("hits"):
+        # IR 1.9: a hit-only mesh (Tricky's hit-reporting, not solid pieces): flag 2 reports a hit to the collide script
+        # (cRider::checkObjectCollisions caches it, cRider::updateSplit10 runs the script) as retail's box triggers do;
+        # "behaviour" leaves the report to pc/tracks. No wall bit (no rebound) and type -1 (no ride surface)
+        word = TRIGGER_SURFACE if rec["hits"] == "script" else CONTACT_SURFACE
+        surfs = [[0, 0, word]] * sum(per or [1] * len(rec["parts"]))
+    elif "surfaces" in nat:
         surfs = [list(s) for s in nat["surfaces"]]
     else:
         surfs = []

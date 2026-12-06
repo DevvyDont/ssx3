@@ -239,6 +239,15 @@ PC_HOOK_DECL_INT(pause_open, (struct cGame* game));
 PC_HOOK_DECL_INT(pause_live, (struct cGame* game));
 PC_HOOK_DECL(pause_menu, (int* options, int* count));
 PC_HOOK_DECL_INT(pause_quit, (int option));
+/* Tricky's Cracked panes (pc/tracks/hits.cpp, round R2B; notes/tracks/TRICKY.md 20). track_object_hits
+ * (cRider::objectIntersect, after the static-object test): the rider's @p n hits, all of them (the game keeps one);
+ * track_rider_touchdown (cAirMotion::resolve, a touchdown): the surface landed on (a pane's glass cover stands for the
+ * pane); track_rider_collide (cRider::updateSplit10, before the collide dispatch): the pane contacts kept for the rider
+ * this tick take strength off by Tricky's rule and run the panes' collide (crack) and expire (break) world scripts. */
+struct tIntersectInfo;
+PC_HOOK_DECL(track_object_hits, (struct cRider* rider, struct tIntersectInfo* hits, int n));
+PC_HOOK_DECL(track_rider_touchdown, (struct cRider* rider, struct tIntersectInfo* hit));
+PC_HOOK_DECL(track_rider_collide, (struct cRider* rider));
 
 #else /* the PS2 build */
 
