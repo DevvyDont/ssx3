@@ -379,15 +379,27 @@ def _animated(s, rec):
                for r in s["effects"][s["slots"][slot][0]])
 
 
-def _mesh_volume(up, n, pieces, m, reach):
-    """A mesh reset volume: the triangles of collision model @p pieces (its mesh pieces) through instance matrix @p m,
-    world space, and the broad-phase box on the matrix's axes (the triangles' extent grown by @p reach)."""
+def _world_tris(pieces, m):
+    """The triangles of collision model @p pieces (its mesh pieces) through instance matrix @p m, world space."""
     rows = [m[0:3], m[4:7], m[8:11]]
     world = lambda v: [m[12 + j] + sum(v[i] * rows[i][j] for i in range(3)) for j in range(3)]
     tris = []
     for mesh in pieces:
         vs = [world(v) for v in mesh["verts"]]
         tris += [vs[a] + vs[b] + vs[c] for a, b, c in mesh["faces"]]
+    return tris
+
+
+def mesh_tris(pieces, m):
+    """A mesh force's `tris` (behaviours.py, IR 1.14): _world_tris as 9 hex floats each."""
+    return [["%08x" % _bits(x) for x in t] for t in _world_tris(pieces, m)]
+
+
+def _mesh_volume(up, n, pieces, m, reach):
+    """A mesh reset volume: the triangles of collision model @p pieces (its mesh pieces) through instance matrix @p m,
+    world space, and the broad-phase box on the matrix's axes (the triangles' extent grown by @p reach)."""
+    rows = [m[0:3], m[4:7], m[8:11]]
+    tris = _world_tris(pieces, m)
     units = []
     for i in range(3):
         norm = math.sqrt(sum(x * x for x in rows[i])) or 1.0

@@ -474,6 +474,20 @@ def _box_ok(v):
         all(_hexes(a, 3) is not None for a in axes)
 
 
+FORCE_TESTS = ("sphere_box", "sphere_mesh", "bounds")     # IR 1.14 (IR.md 25)
+
+
+def _force_test_ok(v, lap):
+    """A force's Tricky test (IR 1.14): `test` one of FORCE_TESTS (`bounds` exactly for LapBoost), `world_box` 6
+    floats with min <= max, and `tris` (9 floats each, at least one) exactly for `sphere_mesh`."""
+    wb = _hexes(v.get("world_box"), 6)
+    tris = v.get("tris")
+    mesh = v.get("test") == "sphere_mesh"
+    return v.get("test") in FORCE_TESTS and (v["test"] == "bounds") == lap and wb is not None and \
+        all(wb[i] <= wb[i + 3] for i in range(3)) and (tris is not None) == mesh and \
+        (not mesh or (isinstance(tris, list) and tris and all(_hexes(t, 9) is not None for t in tris)))
+
+
 def check_behaviours(ir, errs, info):
     """IR 1.3's behaviours chunk (IR.md 13): force boxes (a unit direction, target >= 0, rate > 0, a ZBoost's target
     height and snap), toggles (actions, instances that resolve to IR instances, trigger boxes) and the lap gate (one,
@@ -501,6 +515,9 @@ def check_behaviours(ir, errs, info):
                     (zt is not None and _hexes([zt], 1) is None) or not isinstance(v.get("source"), str):
                 errs.append("%s: centre, axes, a unit dir, target >= 0, rate > 0, flat, lap (bottom, centre, a unit "
                             "side) or exits (3 unit dirs, speeds >= 0) or neither, z_target, snap >= 0, source" % e)
+            if "test" in v and not _force_test_ok(v, bool(v.get("lap"))):
+                errs.append("%s: test (sphere_box, sphere_mesh with tris, or bounds for LapBoost) and world_box (min "
+                            "<= max; IR 1.14)" % e)
         elif kind == "toggle":
             acts = v.get("actions")
             anim = acts == ["anim"]         # IR 1.7: a scripted door; its world script is the trigger

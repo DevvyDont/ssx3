@@ -6,11 +6,16 @@ type-0 records construct a node whose word +8 is its type, type-7 records apply 
 PBD's instances and models, the AIP's race lines. What each node does was read from the game's own code on the disc
 and is described (not transcribed) in TRICKY.md 13.
 
-- force: the boost nodes (Boost 7, LapBoost 15, ZBoost 18, TubeEndBoost 24). While a rider overlaps the object's box,
-  each 60 Hz frame its velocity gains dir * (target - v . dir) * rate / 60 when that gap is positive (cm/s; the
-  target is stored in m/s). ZBoost also stops the horizontal motion and, within `snap` cm below its target height,
-  moves the rider to it. LapBoost (`lap`: the box's bottom, its centre and the object's x axis) and TubeEndBoost
-  (`exits`: three directions and speeds) carry what their own rules read (round T5C; RECON_MEGAPLEX.md 1.2).
+- force: the boost nodes (Boost 7, LapBoost 15, ZBoost 18, TubeEndBoost 24; round R2E: TRICKY.md 13.2, 23). Each
+  frame its velocity gains dir * (target - v . dir) * rate / 60 when that gap is positive (cm/s; the target is stored
+  in m/s). Which riders a node acts on is Tricky's own test (`test`, IR 1.14): the game's sweep-and-prune pairs a
+  rider whose body box (its joint spheres) overlaps the object's world box (`world_box`, the PBD instance's: the
+  object's +204 / +216); LapBoost acts on those pairs alone (`bounds`), Boost, ZBoost and TubeEndBoost also need
+  the rider's sphere to reach the object's collision: its box (`sphere_box`: `centre` / `axes`, the collision box
+  through the instance matrix) or its mesh (`sphere_mesh`: `tris`, world space). ZBoost keeps a rider it caught
+  until it reaches its target height (z_target), zeroing the horizontal motion, and within `snap` cm below the target
+  moves it there. LapBoost (`lap`: the box's bottom, its centre and the object's x axis) and TubeEndBoost (`exits`:
+  three directions and speeds) carry what their own rules read (round T5C; RECON_MEGAPLEX.md 1.2).
 - toggle: a trigger object whose hit applies an AnimObject node (256) to a door ("door" in its editor name): the door
   is hidden and its collision is turned off (TRICKY.md 13.3). When the trigger's chain is a world script (IR 1.7,
   scripts.py) the door's own animation opens it and its collision follows the animated parts; the toggle then only
@@ -21,14 +26,16 @@ and is described (not transcribed) in TRICKY.md 13.
 - pickup (round T5F; notes/tracks/FREESTYLE.md 2): an object whose hit effect holds record 14, Tricky's trick-multiplier
   gem (0x11e660): `value` the multiplier (2, 3 or 5), `dead` when the chain then makes it dead (a State node of
   argument 2: hidden, no collision; the gems' chains: the pickup, two particle records, State 2), the box its hit
-  is tested in (FORCE_MARGIN added). In Showoff a rider in the air or on a rail (Tricky's states 1 / 3) raises the
-  current trick's multiplier to the value (0x155cd0: SSX 3's cRider::flagEventTrickMultiplier does the same).
+  is tested in (PICKUP_MARGIN added: the port's stand-in for the rider's sphere there). In Showoff a rider in the
+  air or on a rail (Tricky's states 1 / 3) raises the current trick's multiplier to the value (0x155cd0: SSX 3's
+  cRider::flagEventTrickMultiplier does the same).
 """
 
 import math
 import re
 import struct
 
+import race
 import ssf
 
 FORCE_NODES = {7: "Boost", 15: "LapBoost", 18: "ZBoost", 24: "TubeEndBoost"}
@@ -38,7 +45,8 @@ LAP_PASSES = 4              # the game's counter for a course with the lap marke
 PICKUP_RECORD = 14          # an effect record: a pickup, f32 +8 its multiplier (0x11e660; TRICKY.md 18.1)
 STATE_NODE, STATE_DEAD = 5, 2   # a State node (+12 its argument): 2 makes the object dead (scripts.STATE_DEAD)
 HIT_SLOT = 1                # a slot set's entry for a rider's hit
-FORCE_MARGIN = 150.0        # cm added to a force box: Tricky tests the rider's sphere, the port the rider's position
+PICKUP_MARGIN = 150.0       # cm added to a pickup's box: Tricky tests the rider's sphere, the port the rider's position
+FORCE_TESTS = {ssf.METHOD_MESH: "sphere_mesh", ssf.METHOD_BOX: "sphere_box"}   # by the object's collision method
 THIN = 150.0                # cm: the least half extent of a trigger (as race.THIN)
 
 
@@ -166,7 +174,7 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
         for e in _hit_effects(s, rec):
             pick = _pickup(s, e)
             if pick is not None and n not in scripted:
-                centre, axes = _box(s, rec, ins, models, FORCE_MARGIN, 0.0)
+                centre, axes = _box(s, rec, ins, models, PICKUP_MARGIN, 0.0)
                 out.append({"kind": "pickup", "value": _hex(pick[0]), "dead": pick[1], "centre": centre,
                             "axes": axes, "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid})
                 prov.setdefault("behaviours", []).append({"id": sid, "src": {
@@ -181,19 +189,24 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
                     d = _unit(d)
                     if d is None:
                         continue
-                    centre, axes = _box(s, rec, ins, models, FORCE_MARGIN, 0.0)
-                    if zt is not None:
-                        centre, axes = _column(centre, axes, zt, snap)
+                    test = "bounds" if kind == 15 else FORCE_TESTS.get(rec[5])
+                    if test is None:
+                        other[kind] = other.get(kind, 0) + 1    # a sphere body: no force object has one (0x257af8)
+                        continue
+                    centre, axes = _box(s, rec, ins, models, 0.0, 0.0)
                     b = {"kind": "force", "centre": centre, "axes": axes, "dir": [_hex(x) for x in d],
                          "target": _hex(target * 100.0), "rate": _hex(rate), "flat": flat,
                          "lap": _lap(ins) if kind == 15 else None, "exits": _exits(r) if kind == 24 else None,
-                         "z_target": _hex(zt) if zt is not None else None, "snap": _hex(snap),
+                         "z_target": _hex(zt) if zt is not None else None, "snap": _hex(snap), "test": test,
+                         "world_box": [_hex(x) for x in ins["box"][0:6]],
                          "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid}
+                    if test == "sphere_mesh":
+                        b["tris"] = race.mesh_tris(s["meshes"][rec[6]], ins["matrix"])
                     if kind == 24 and b["exits"] is None:
                         continue
                     out.append(b)
                     prov.setdefault("behaviours", []).append({"id": sid, "src": {
-                        "name": names.get(n, ""), "node": FORCE_NODES[kind], "effect": e}})
+                        "name": names.get(n, ""), "node": FORCE_NODES[kind], "effect": e, "test": test}})
                 else:
                     other[kind] = other.get(kind, 0) + 1
             for r in s["effects"][e]:
@@ -235,21 +248,3 @@ def _line_left(p):
     """A decoded race line's distance left at its start (cm): its first extra (as race.build reads it)."""
     return struct.unpack("<f", p["extras"][0][1])[0]
 
-
-def _column(centre, axes, z_target, snap):
-    """ZBoost's box extended up to its target height (world z): Tricky holds a rider it caught until it reaches the
-    target (0x141cd8's catch byte); the port keeps no per-rider state for that and pushes any rider in the column below
-    the target instead. Not when the snap reaches the box's bottom (Megaplex's tube: 4 km): every rider it catches is
-    put at the target on the frame of the catch, so the catch never outlives that frame and the box stays the box."""
-    h = lambda x: struct.unpack("<f", struct.pack("<I", int(x, 16)))[0]
-    c = [h(x) for x in centre]
-    ax = [[h(x) for x in a] for a in axes]
-    k = max(range(3), key=lambda i: abs(ax[i][2]))
-    u = ax[k] if ax[k][2] > 0 else [-x for x in ax[k]]
-    if u[2] <= 0 or c[2] + u[2] >= z_target or z_target - (c[2] - u[2]) <= snap:
-        return centre, axes
-    scale = (z_target - c[2] + u[2]) / (2 * u[2])
-    u2 = [x * scale for x in u]
-    c = [c[j] - u[j] + u2[j] for j in range(3)]
-    ax[k] = u2
-    return [_hex(x) for x in c], [[_hex(x) for x in a] for a in ax]

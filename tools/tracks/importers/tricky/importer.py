@@ -40,7 +40,7 @@ import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 18           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 19           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -61,6 +61,8 @@ IMPORTER_VERSION = 18           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 17: the ADL's ambient emitters, the crowd and swap banks, the crowds (IR 1.12,
                                 # R2D)
                                 # 18: Showoff's medal thresholds as race_freestyle's rules.medals (IR 1.13, T5F4)
+                                # 19: the forces as Tricky tests them (IR 1.14, R2E): the object's own box or mesh,
+                                # its world box, the test (sphere vs box / mesh, or the world boxes alone)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {

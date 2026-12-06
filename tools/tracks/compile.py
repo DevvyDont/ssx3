@@ -47,7 +47,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 18   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 19   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -67,6 +67,7 @@ COMPILER_VERSION = 18   # bumped when the output for the same IR changes (2: T2'
                         # 17: IR 1.12: the .snd's ambient emitters (version 2), the .cbk crowd bank, the .swp
                         # swap banks, the .crw crowds (R2D)
                         # 18: IR 1.13: the behaviour member's version 7, Showoff's medal thresholds (T5F4)
+                        # 19: IR 1.14: a force's Tricky test, world box and triangles (.beh version 8, R2E)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -300,7 +301,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 7
+BEH_MAGIC, BEH_VERSION = b"PCTB", 8
 BEH_HEADER = struct.Struct("<4s16I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -311,6 +312,9 @@ BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no ho
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
 BEH_HIDE, BEH_NO_COLLISION, BEH_ANIM = 1, 2, 4    # a toggle target's actions (anim: IR 1.7, a scripted door)
 BEH_NONE = 0xFFFFFFFF                   # a reset volume no toggle turns off
+BEH_TESTS = {None: 0, "sphere_box": 1, "sphere_mesh": 2, "bounds": 3}  # a force's test (v8): 0 the rider's position in
+                                        # the box (an IR before 1.14); Tricky's: sphere vs box, sphere vs mesh, the
+                                        # world boxes alone (COMPILER.md 22)
 
 
 def _box_words(v):
@@ -357,7 +361,9 @@ def behaviour_member(ir, handles_of=None):
     its break removes, whose landings reach it; 0xFFFFFFFF none), f32 the strength, km/h of impact; COMPILER.md 17),
     version 6: the pickups (a box, u32 the drawn instance's handle, f32 the multiplier, u32 flags BEH_PICKUP_DEAD)
     and the header's Showoff clock (the world view's `clock`: mode_view; COMPILER.md 18), version 7: the header's
-    Showoff medals, the least score of gold, silver and bronze (the world view's `medals`; COMPILER.md 21).
+    Showoff medals, the least score of gold, silver and bronze (the world view's `medals`; COMPILER.md 21), version 8:
+    a force adds f32 its world box (min, max), u32 its test (BEH_TESTS) and u32 its triangle count; a mesh force's
+    triangles follow the volumes' in the triangle block (COMPILER.md 22).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -367,8 +373,8 @@ def behaviour_member(ir, handles_of=None):
     medals = getattr(ir, "medals", None) or [0, 0, 0]
     if not vols and not beh and not rules and not clock and not medals[0]:
         return None
-    forces, triggers, targets, cracked, pickups = b"", b"", b"", b"", b""
-    nf = nt = ng = nc = npk = 0
+    forces, triggers, targets, cracked, pickups, force_tris = b"", b"", b"", b"", b"", b""
+    nf = nt = ng = nc = npk = nftri = 0
     passes, lap, marker = 0, 0.0, 0.0
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
     group, group_of = 0, {}
@@ -382,9 +388,14 @@ def behaviour_member(ir, handles_of=None):
                 extra[:5] = [int(x, 16) for x in [lp["bottom"]] + lp["centre"] + lp["side"]]
             elif b.get("exits"):
                 extra = [int(x, 16) for e in b["exits"] for x in e["dir"]] + [int(e["speed"], 16) for e in b["exits"]]
-            forces += struct.pack("<12I3I2II2I12I", *(_box_words(b) + [int(x, 16) for x in b["dir"]] +
-                                                    [int(b["target"], 16), int(b["rate"], 16), flags,
-                                                     int(b["z_target"] or "0", 16), int(b["snap"], 16)] + extra))
+            ft = b.get("tris", [])
+            wb = [int(x, 16) for x in b["world_box"]] if "world_box" in b else [0] * 6
+            forces += struct.pack("<12I3I2II2I12I6I2I", *(_box_words(b) + [int(x, 16) for x in b["dir"]] +
+                                                        [int(b["target"], 16), int(b["rate"], 16), flags,
+                                                         int(b["z_target"] or "0", 16), int(b["snap"], 16)] + extra +
+                                                        wb + [BEH_TESTS[b.get("test")], len(ft)]))
+            force_tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in ft)
+            nftri += len(ft)
             nf += 1
         elif b["kind"] == "toggle":
             acts = (BEH_HIDE if "hide" in b["actions"] else 0) | (BEH_NO_COLLISION if "no_collision" in b["actions"]
@@ -434,8 +445,8 @@ def behaviour_member(ir, handles_of=None):
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
     out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
-                          rules, int(I.fhex(marker), 16) if passes else 0, ntri, nc, npk, clock, *medals)
-    return out + resets + forces + triggers + targets + tris + cracked + pickups
+                          rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals)
+    return out + resets + forces + triggers + targets + tris + force_tris + cracked + pickups
 
 
 def mode_view(ir, modes):
