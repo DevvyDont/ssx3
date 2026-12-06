@@ -117,6 +117,8 @@ struct cPCHubPage : public cPCStateTabbedMenu {
 // ---- the pages (pc/hub/hubpages.cpp, hubriders.cpp) ----
 /** The online hub (S4): Play (Quick Match, Create Lobby, Join Lobby, Riders, Rejoin Race), Friends, Records. */
 cUIState* PcHubNewHub(cUIEngine* engine, int focus);
+/** Leaves @p from for @p next as the FE's own accept does (the wipe, "TransitionOut", the push); round UX3. */
+void PcHubGo(cUIState* from, cUIState* next);
 /** Quick Match (S5). */
 cUIState* PcHubNewQuickMatch(cUIEngine* engine);
 /** Searching (S6): the queue's riders; back cancels. */
@@ -136,5 +138,24 @@ cUIState* PcHubNewRiders(cUIEngine* engine, int from);
 int PcHubNewUi(void);
 /** The hub on pc/ui: the frame and the Play tab (@p focus 3: the Riders tab, as PcHubNewHub's). */
 cUIState* PcHubNewPlay(cUIEngine* engine, int focus);
+
+// ---- round UX3: the Riders tab's hand-offs to the game's own screens (pc/hub/hubriders.cpp) ----
+/** Where a Customize returns: H1's Riders menu (as PcHubNewRiders' @p from 0 / 1) or the hub's Riders tab. */
+enum { kPcHubFromRidersMenu = 0, kPcHubFromQuickMatch = 1, kPcHubFromRidersTab = 2 };
+/**
+ * Change rider: the game's character select ("08sel_char") for Riders rank @p rank, on its current rider; its pick
+ * and its back return to the hub's Riders tab (hooks char_select_*). @return the state to push
+ */
+cUIState* PcHubChangeRider(cUIEngine* engine, int rank);
+/**
+ * Customize: the game's Setup Character ("09set_char") for rank @p rank's rider as player 1 (on the pads of
+ * @p ctrlBits); its back and Continue return to @p from (kPcHubFrom*; hook char_setup_event). @return the state
+ */
+cUIState* PcHubCustomize(cUIEngine* engine, int rank, int from, unsigned char ctrlBits);
+/** The Riders tab's return from a hand-off: the rank to focus, the rank a swap moved (-1). @return 1 when one waits */
+int PcHubRidersReturn(int* rank, int* swapped);
+/** Puts character @p c at rank @p rank (one already in the list swaps with it; saved). @return the rank it swapped
+ *  with, -1 (a new rider), -2 (no change) */
+int PcHubRidersPut(int rank, int c);
 
 #endif /* PC_HUB_HUBPAGE_H */

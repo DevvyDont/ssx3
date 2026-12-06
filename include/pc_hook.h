@@ -79,6 +79,15 @@ PC_HOOK_DECL_INT(main_menu_select, (struct cFEStateMainMenu* state, struct cUITh
  * events: nonzero, handled); its equip screens stay the game's. */
 struct cFEStateCharSetup;
 PC_HOOK_DECL_INT(char_setup_event, (struct cFEStateCharSetup* state, struct cUIThing* widget, unsigned int event));
+/* Character select opened by the online hub's Riders tab (round UX3, Change rider; pc/hub/hubriders.cpp): its pick
+ * and its back return to the Riders tab, Options and Load game do nothing (char_select_event,
+ * cFEStateCharSelect::onWidgetEvent, before the PS2's events: nonzero, handled); the stats panel shows each rider's
+ * maximum, the online rule (char_select_stats, cFEStateCharSelect::updateWidget, after the seven reads: @p stats may
+ * be changed); pc/ui draws the pick panel and the prompt bar over the screen (char_select_render, onRender2D). */
+struct cFEStateCharSelect;
+PC_HOOK_DECL_INT(char_select_event, (struct cFEStateCharSelect* state, struct cUIThing* widget, unsigned int event));
+PC_HOOK_DECL(char_select_stats, (struct cFEStateCharSelect* state, int character, int* stats));
+PC_HOOK_DECL(char_select_render, (struct cFEStateCharSelect* state));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));

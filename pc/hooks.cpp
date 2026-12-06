@@ -27,7 +27,8 @@
 // (pc/tracks/sounds.cpp); freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return
 // (pc/fe/trackpacks.cpp); main_menu_online,
-// main_menu_select (pc/hub/hubpages.cpp); char_setup_event (pc/hub/hubriders.cpp).
+// main_menu_select (pc/hub/hubpages.cpp); char_setup_event, char_select_event,
+// char_select_stats, char_select_render (pc/hub/hubriders.cpp).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/race.h"
 #include "net/rollback.h"

@@ -310,6 +310,7 @@ void PcUiBegin(void)
     for (int i = 0; gPointer && i < gNumItems[last]; i++)
         if (gItems[last][i].layer == gTopLast && Inside(gItems[last][i].r, gPx, gPy))
             under = &gItems[last][i];
+    const unsigned int before = gFocus;
     if (under && (p.moved || p.pressed))
         gFocus = under->id;
     if (gPressed && under) {
@@ -323,7 +324,9 @@ void PcUiBegin(void)
                 PcUiPushAction(gHits[last][i].action);
     }
     for (int s = p.wheel; s != 0; s += s > 0 ? -1 : 1) {
-        const Item* f = LastItem(gFocus);
+        // the wheel flips the Flip item under the pointer, else the one focused before the pointer moved (a
+        // grabbed card that the pointer slid off), else it scrolls
+        const Item* f = under && (under->flags & kPcUiFlip) ? under : LastItem(before);
         if (f && (f->flags & kPcUiFlip))
             gFlipId = f->id, gFlip = s > 0 ? 1 : -1;
         else
@@ -357,8 +360,117 @@ void PcUiBegin(void)
     snprintf(gHelp, sizeof gHelp, "%s", f ? f->help : "");
 }
 
+namespace {
+
+char gToast[160];                       // the toast showing ("": none)
+int gToastTone;
+unsigned int gToastStart, gToastMs;     // its first frame's clock (0: not drawn yet) and its time
+float gToastBottom;                     // this frame's PcUiToastBottom (0: the default)
+
+/** The toast (PcUiToast) over the frame: it slides up and fades in, holds, then fades out. */
+void DrawToast()
+{
+    if (!gToast[0])
+        return;
+    unsigned int now = PcUiNowMs();
+    if (!gToastStart)
+        gToastStart = now ? now : 1;
+    unsigned int age = now - gToastStart;
+    if (age >= gToastMs) {
+        gToast[0] = 0;
+        return;
+    }
+    float in = age < 200 ? age / 200.0f : 1.0f, out = gToastMs - age < 300 ? (gToastMs - age) / 300.0f : 1.0f;
+    float a = in < out ? in : out;
+    const float size = 25.0f;
+    float w = PcUiTextWidth(size, gToast) + 56.0f, h = 58.0f;
+    float bottom = gToastBottom > 0.0f ? gToastBottom : (float)kGfxUiCanvasHeight - 132.0f;
+    gToastBottom = 0.0f;
+    PcUiRect r = {0.5f * (gWidth - w), bottom - h + (1.0f - in) * 16.0f, w, h};
+    PcUiShadow(r, PcUiAlpha(0x60000000u, a), 0.0f, 18.0f);
+    PcUiPanel(r, a);
+    if (gToastTone == kPcUiToneNet || gToastTone == kPcUiToneBad)
+        PcUiBox(r, 0, 0, false, -20.0f, PcUiAlpha(gToastTone == kPcUiToneNet ? 0xFFFF8CB1u : kPcUiRed, a), 3.0f);
+    PcUiText(r.x + 28.0f, r.y + 0.5f * h - 0.5f * size - 1.0f, size, PcUiAlpha(kPcUiWhite, a), gToast, kPcUiBold);
+}
+
+} // namespace
+
+void PcUiToast(const char* text, int tone)
+{
+    snprintf(gToast, sizeof gToast, "%s", text ? text : "");
+    gToastTone = tone;
+    gToastStart = 0;
+    gToastMs = tone == kPcUiToneNet ? 3200u : 2400u;
+}
+
+void PcUiToastBottom(float y)
+{
+    gToastBottom = y;
+}
+
+int PcUiDialog(const char* title, const char* body, const char* const* buttons, int n, int def, int tone)
+{
+    n = n < 1 ? 1 : n > 3 ? 3 : n;
+    float in = PcUiAppear("dialog", 220.0f);
+    float ease = 1.0f - (1.0f - in) * (1.0f - in) * (1.0f - in);
+    PcUiRect dim = {0.0f, 0.0f, gWidth, (float)kGfxUiCanvasHeight};
+    PcUiBox(dim, PcUiAlpha(0x8C0A0602u, in), PcUiAlpha(0x8C0A0602u, in), false, 0.0f, 0, 0.0f);
+    const int depth = gDepth;
+    gDepth = kMaxLayers - 1;    // a dialog is always the top layer, over any sheet open under it
+    PcUiRect safe = PcUiSafe();
+    float w = safe.w < 820.0f ? safe.w : 820.0f, pad = 34.0f;
+    float bodyH = body && *body ? PcUiTextHeight(w - 2.0f * pad, 24.0f, body) : 0.0f;
+    float h = 30.0f + 50.0f + (bodyH > 0.0f ? bodyH + 18.0f : 0.0f) + 24.0f + 64.0f + 32.0f;
+    PcUiRect r = {0.5f * (gWidth - w), 0.5f * ((float)kGfxUiCanvasHeight - 108.0f - h) + (1.0f - ease) * 30.0f, w, h};
+    PcUiShadow(r, PcUiAlpha(0x70000000u, in), 0.0f, 34.0f);
+    PcUiBox(r, PcUiAlpha(0xF8604610u, in), PcUiAlpha(0xFA30200Eu, in), true, -20.0f, PcUiAlpha(0x52F5D678u, in), 2.0f);
+    if (tone == kPcUiToneBad || tone == kPcUiToneNet) {
+        PcUiRect edge = {r.x, r.y, r.w, 6.0f};
+        unsigned int c = tone == kPcUiToneBad ? kPcUiRed : 0xFFFF8CB1u;
+        PcUiBox(edge, PcUiAlpha(c, in), PcUiAlpha(c, in), false, 0.0f, 0, 0.0f);
+    }
+    float y = r.y + 30.0f;
+    PcUiText(r.x + 0.5f * w, y, 40.0f, PcUiAlpha(kPcUiWhite, in), title, kPcUiAlignCentre);
+    y += 50.0f;
+    if (bodyH > 0.0f) {
+        PcUiTextWrap(r.x + 0.5f * w, y, w - 2.0f * pad, 24.0f, PcUiAlpha(kPcUiMuted, in), body, kPcUiAlignCentre);
+        y += bodyH + 18.0f;
+    }
+    y += 24.0f;
+    float bw[3], total = 0.0f;
+    for (int i = 0; i < n; i++) {
+        bw[i] = PcUiTextWidth(28.0f, buttons[i]) + 60.0f;
+        bw[i] = bw[i] < 220.0f ? 220.0f : bw[i];
+        total += bw[i] + (i ? 14.0f : 0.0f);
+    }
+    float x = r.x + 0.5f * (w - total);
+    int chosen = -1;
+    for (int i = 0; i < n; i++) {
+        char id[16];
+        snprintf(id, sizeof id, "dlg%d", i);
+        PcUiRect b = {x, y, bw[i], 64.0f};
+        PcUiItemState st = PcUiItem(id, b, i == def ? kPcUiDefault : 0, "");
+        PcUiRect shown = {b.x, b.y - 4.0f * st.focus, b.w, b.h};
+        bool primary = i == n - 1 && n > 1;
+        PcUiBox(shown, PcUiAlpha(0x10FFFFFFu, in), PcUiAlpha(0x10FFFFFFu, in), false, -16.0f,
+                PcUiAlpha(primary ? kPcUiOrange : 0x52F5D678u, in), primary ? 3.0f : 2.0f);
+        PcUiFocusBox(shown, st.focus * in, st.shine, false);
+        PcUiText(shown.x + 0.5f * shown.w, shown.y + 17.0f, 28.0f, PcUiAlpha(kPcUiWhite, in), buttons[i],
+                 kPcUiAlignCentre | kPcUiBold);
+        if (st.activated)
+            chosen = i;
+        x += bw[i] + 14.0f;
+    }
+    if (chosen < 0 && PcUiTake(kPcUiBack))
+        chosen = 0;
+    gDepth = depth;
+    return chosen;
+}
+
 void PcUiEnd(void)
 {
+    DrawToast();
     if (gOpacity < 1.0f)
         for (int i = 0; i < gNumQuads; i++) {
             gQuads[i].fill = PcUiAlpha(gQuads[i].fill, gOpacity);

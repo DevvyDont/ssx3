@@ -66,6 +66,9 @@ spu_reverb_area	src/ealib/seg_2B4578.c:SNDDRV_setupSpuReverb	the host's SPU2 RAM
 main_menu_online	src/fe/ovstates.cpp:cFEStateMainMenu::onPreRender2D	the main menu's Online row live (not greyed) behind the setting online (pc/hub)	online
 main_menu_select	src/fe/ovstates.cpp:cFEStateMainMenu::onWidgetEvent	Cross on the Online row opens the online hub (pc/hub/hubpages.cpp)	online
 char_setup_event	src/fe/festatecharsetup.cpp:cFEStateCharSetup::onWidgetEvent	Setup Character opened by the Riders menu (Customize): back and Continue return to it (pc/hub/hubriders.cpp)	online
+char_select_event	src/fe/festatecharselect.cpp:cFEStateCharSelect::onWidgetEvent	Character select opened by the Riders tab (Change rider): the pick and back return to it; Options and Load game do nothing (pc/hub/hubriders.cpp)	online
+char_select_stats	src/fe/festatecharselect.cpp:cFEStateCharSelect::updateWidget	the same, online: the stats panel shows each rider's maximum (pc/hub/hubriders.cpp)	online
+char_select_render	src/fe/festatecharselect.cpp:cFEStateCharSelect::onRender2D	the same: the pick panel and the online prompt bar over the screen (pc/ui; pc/hub/hubriders.cpp)	online
 pause_open	src/main/gameload.cpp:cGame::update	online: the pause menu opens over the running race (the race's pause flags, no sound pause; pc/net/pause.cpp)	-
 pause_live	src/main/gameload.cpp:cGame::update; src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the race simulates under the open pause menu, its sound plays on (pc/net/pause.cpp)	-
 pause_menu	src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the pause menu's rows are the 2003 network game's: Return, Options, Quit (pc/net/pause.cpp)	-

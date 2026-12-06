@@ -12,6 +12,7 @@
 //     is in use.
 // All of it lives in one RGBA8 page (host/gfx/uipass.h's atlas): the font from the top, the button page at (0, 512),
 // a pad family's icons at (512, 512).
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,7 @@
 #include "../../host/gfx/prompts.h"
 #include "../../host/gfx/texdecode.h"
 #include "../../host/gfx/uipass.h"
+#include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
 
@@ -275,17 +277,60 @@ const float kPageRect[6][4] = {{12, 123, 33, 143}, {34, 123, 55, 143}, {56, 123,
 
 } // namespace
 
+namespace {
+
+pthread_t gWarm;                // the warm-up thread (PcUiWarm)
+int gWarmState;                 // 0 none, 1 running (gWarm to join), 2 joined
+int gBuilt;                     // Build's result
+
+/** The atlas's font and button page from the disc (PcUiAssetsLoad's work, on the warm-up thread or the caller's). */
+int Build()
+{
+    unsigned long long t0 = HostMonotonicNs();
+    gPixels = (unsigned char*)calloc((size_t)kAtlas * kAtlas, 4);
+    if (!gPixels || !LoadFont())
+        return 0;
+    LoadShape("DATA/UI/FE_1.SSH", "help", "helpbutton_ps2", kPageX, kPageY);
+    HostLog("ui", "the atlas built in %.1f ms", (HostMonotonicNs() - t0) / 1e6);
+    return 1;
+}
+
+void* WarmMain(void*)
+{
+    gBuilt = Build();
+    GfxUiPrecompile();          // the D3D11 pass's shaders (Windows)
+    return 0;
+}
+
+} // namespace
+
+void PcUiWarm(void)
+{
+    if (gState || gWarmState)
+        return;
+    if (pthread_create(&gWarm, 0, WarmMain, 0) == 0) {
+        gWarmState = 1;
+        HostLog("ui", "warm-up: the atlas and the pass's shaders are built on a thread");
+    } else {
+        gWarmState = 2;         // no thread: the first screen builds them
+    }
+}
+
 int PcUiAssetsLoad(void)
 {
     if (gState)
         return gState > 0;
+    if (gWarmState == 1) {
+        unsigned long long t0 = HostMonotonicNs();
+        pthread_join(gWarm, 0);
+        gWarmState = 2;
+        HostLog("ui", "warm-up joined (waited %.1f ms)", (HostMonotonicNs() - t0) / 1e6);
+    } else {
+        gBuilt = Build();
+    }
     gState = -1;
-    gPixels = (unsigned char*)calloc((size_t)kAtlas * kAtlas, 4);
-    if (!gPixels)
+    if (!gBuilt)
         return 0;
-    if (!LoadFont())
-        return 0;
-    LoadShape("DATA/UI/FE_1.SSH", "help", "helpbutton_ps2", kPageX, kPageY);
     gState = 1;
     GfxUiSetAtlas(gPixels, ++gVersion);
     return 1;

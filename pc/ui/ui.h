@@ -171,6 +171,27 @@ void PcUiSpinner(float cx, float cy, float radius);
  * @p labels[i]) on the right, clickable (a click queues its action).
  */
 void PcUiPromptBar(const char* help, const int* actions, const char* const* labels, int n);
+/** PcUiToast's and PcUiDialog's tones. */
+enum PcUiTone {
+    kPcUiToneInfo = 0,          ///< the glass panel
+    kPcUiToneNet = 1,           ///< a violet edge: the connection (AUTO rides for you)
+    kPcUiToneBad = 2            ///< a red edge: an error
+};
+/**
+ * Shows @p text as a toast: one line over the prompt bar, about 2.4 s (3.2 s for kPcUiToneNet), on whichever pc/ui
+ * screen is up (it outlives a screen change). A new toast replaces the one showing.
+ */
+void PcUiToast(const char* text, int tone);
+/** This frame's toast sits with its bottom at @p y (default: over the prompt bar; a screen whose content is there
+ *  lifts it above that). */
+void PcUiToastBottom(float y);
+/**
+ * A dialog: a centred sheet over a dimmed screen with @p title, the wrapped @p body and @p n (1 .. 3) buttons in a
+ * row, the safe one first and the primary last; @p def is focused when it opens. Call it every frame while it is
+ * open (its own layer: the screen's items take no input). Back chooses button 0. @return the button chosen this
+ * frame, else -1
+ */
+int PcUiDialog(const char* title, const char* body, const char* const* buttons, int n, int def, int tone);
 /** A colour @p c with its alpha times @p a. */
 unsigned int PcUiAlpha(unsigned int c, float a);
 /** The mix of colours @p a and @p b by @p t. */
@@ -179,6 +200,11 @@ unsigned int PcUiMix(unsigned int a, unsigned int b, float t);
 // ---- assets (pc/ui/uiassets.cpp) ----
 /** Loads the game's font and button page from the disc and builds the atlas, once. @return 1 when ready */
 int PcUiAssetsLoad(void);
+/**
+ * Starts building the atlas (and the D3D11 pass's shaders) on a thread, once, so the first pc/ui screen does not
+ * wait for them (round UX3: the main menu calls it while online is on). PcUiAssetsLoad joins it.
+ */
+void PcUiWarm(void);
 
 /** One glyph of the menu font: its box from the pen (source pixels), advance, and atlas cell (0 .. 1). */
 struct PcUiGlyphInfo {

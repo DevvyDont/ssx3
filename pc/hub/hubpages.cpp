@@ -23,6 +23,7 @@
 #define HOST 1
 #include "pc_hook.h"
 #include "hubpage.h"
+#include "../ui/ui.h"
 
 #include "fe/fecustom.h"
 #include "fe/festatemainmenu.h"
@@ -979,6 +980,11 @@ void Go(cUIState* from, cUIState* next)
 
 } // namespace
 
+void PcHubGo(cUIState* from, cUIState* next)
+{
+    Go(from, next);
+}
+
 cUIState* PcHubNewHub(cUIEngine* engine, int focus)
 {
     if (PcHubNewUi())
@@ -1018,7 +1024,11 @@ cUIState* PcHubNewTrackPicker(cUIEngine* engine)
 extern "C" int PcHook_main_menu_online(struct cFEStateMainMenu* state)
 {
     (void)state;
-    return PcHubEnabled();
+    if (!PcHubEnabled())
+        return 0;
+    if (PcHubNewUi())
+        PcUiWarm();             // round UX3: the hub's atlas and shaders get ready while the main menu is up
+    return 1;
 }
 
 /** main_menu_select (cFEStateMainMenu::onWidgetEvent's kONNEXT): Cross on the Online row opens the hub. */

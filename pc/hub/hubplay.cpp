@@ -25,16 +25,18 @@
 #include "fe/fecustom.h"
 #include "fe/festate.h"
 #include "fe/festatetransition.h"
-#include "fe/keyboardpopup.h"
 #include "ui/uiengine.h"
 #include "ui/uiinput.h"
 #include "ui/uiscreen.h"
 #include "ui/uistatestack.h"
 #include "ui/uithing.h"
+#include "ui/virtualkey.h"
 #include "util/list.h"
 #include "../ui/ui.h"
+#include "../../host/gfx/prompts.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/settings.h"
+#include "../../host/plat/textinput.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
@@ -49,6 +51,11 @@ namespace {
 const int kPageId = 9;
 const char* const kTabs[] = {"Play", "Riders", "Profile"};
 enum { kTabPlay, kTabRiders, kTabProfile, kTabCount };
+/** The dialog up (PcUiDialog). */
+enum { kDlgNone, kDlgLeave, kDlgError };
+/** The code sheet's keys: no 0 O 1 I L (codes read aloud cleanly), then Del. */
+const char kCodeKeys[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const int kCodeKeyCount = (int)sizeof kCodeKeys - 1;
 const char* const kPools[] = {"Any track", "SSX 3 only", "Track Packs"};
 const char* const kPoolHelp[] = {"Any track all six riders have, SSX 3's and the Track Packs'.",
                                  "SSX 3's own tracks only.", "Track Packs tracks only (everyone needs the pack)."};
@@ -77,11 +84,13 @@ void Go(cUIState* from, cUIState* next)
 /** The online hub on pc/ui (see the file comment). */
 struct cPCHubPlay : public cFEState {
     cPCHubPlay(cUIEngine* engine, int focus)
-        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mSheet(false), mLeaving(false),
-          mLeaveFrame(0), mFrames(0), mCreateReq(0), mJoinReq(0), mStatusReq(0), mKeyboard(0)
+        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mSheet(false), mCodeSheet(false),
+          mLeaving(false), mLeaveFrame(0), mFrames(0), mCreateReq(0), mJoinReq(0), mStatusReq(0), mDialog(kDlgNone),
+          mGrab(-1), mFocused(0), mFocusRank(-1), mSwapRank(-1), mSwapFrame(0)
     {
         mHashName = kPageId;
-        mNote[0] = 0;
+        mCode[0] = 0;
+        mDlgTitle[0] = mDlgBody[0] = 0;
     }
 
     virtual void onCreateScreen()
@@ -90,6 +99,12 @@ struct cPCHubPlay : public cFEState {
         if (mpScreen)
             cUIScreen_playFrame(mpScreen, 0, 0);
         PcUiReset();
+        int rank, swapped;
+        if (PcHubRidersReturn(&rank, &swapped)) {       // back from Change rider or Customize: that pick focused
+            mTab = kTabRiders;
+            mFocusRank = mFocused = rank;
+            mSwapRank = swapped;
+        }
         PcHubFlush();
         const PcHubStatus& s = PcHubGetStatus();
         if (!s.known || s.error)
@@ -105,6 +120,19 @@ struct cPCHubPlay : public cFEState {
         mFrames++;
         if (mLeaving)
             return;
+        if (mCodeSheet && !mDialog) {                // the PC keyboard types into the code sheet (plat/textinput)
+            sPlatTextEntry entry;
+            memset(&entry, 0, sizeof entry);
+            entry.up = mpEngine->mStateStack.getTopState() == (void*)this;
+            for (const char* k = kCodeKeys; *k; k++) {
+                int c = *k, lower = c >= 'A' && c <= 'Z' ? c + 32 : c;
+                entry.allowed[c >> 5] |= 1u << (c & 31);
+                entry.allowed[lower >> 5] |= 1u << (lower & 31);
+            }
+            entry.length = entry.cursor = (int)strlen(mCode);
+            entry.maxChars = kPcHubCodeLen;
+            PlatTextEntryReport(&entry);
+        }
         PcHubUpdate();
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev))
@@ -116,6 +144,8 @@ struct cPCHubPlay : public cFEState {
     {
         if (!input || mLeaving)
             return true;
+        if (mCodeSheet && !mDialog && input->getKeyReady())
+            typed(input->getAsciiKey(), input->getVKey());
         if (input->isNext())
             PcUiPushAction(kPcUiConfirm);
         if (input->isPrevious())
@@ -137,23 +167,6 @@ struct cPCHubPlay : public cFEState {
         if (input->isRight())
             PcUiPushAction(kPcUiRight);
         return true;                                // the screen's widgets never see it
-    }
-
-    /** The game's keyboard (the lobby code until UX3's code sheet) reports here. */
-    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
-    {
-        if (event == cUIState::kONKEYBOARDEND || event == cUIState::kONKEYBOARDCANCEL) {
-            bool ok = mKeyboard && event == cUIState::kONKEYBOARDEND && mKeyboard->mbAcceptText;
-            char text[sizeof mKeyboard->mszEditString + 1];
-            text[0] = 0;
-            if (ok)
-                snprintf(text, sizeof text, "%s", mKeyboard->mszEditString);
-            mKeyboard = 0;
-            if (ok)
-                join(text);
-            return;
-        }
-        cFEState::onWidgetEvent(widget, event);
     }
 
     /**
@@ -201,32 +214,57 @@ struct cPCHubPlay : public cFEState {
         go(mpEngine->mpCustom->getPrevState(this, 0));
     }
 
-    void join(const char* text)
+    /** A key the PC keyboard typed into the code sheet: a code character, Backspace or Enter. */
+    void typed(int ascii, int vkey)
     {
-        char code[kPcHubCodeLen + 1];
-        int n = 0;
-        for (int i = 0; text[i] && n < kPcHubCodeLen; i++)
-            if (text[i] != ' ' && text[i] != '-')
-                code[n++] = text[i] >= 'a' && text[i] <= 'z' ? (char)(text[i] - 32) : text[i];
-        code[n] = 0;
-        if (n != kPcHubCodeLen) {
-            snprintf(mNote, sizeof mNote, "A lobby code has 6 letters and digits.");
-            return;
+        int n = (int)strlen(mCode);
+        if (ascii >= 'a' && ascii <= 'z')
+            ascii -= 32;
+        if (vkey == kVK_Back || vkey == kVK_Delete) {
+            codeKey(-1);
+        } else if (vkey == kVK_Return) {
+            if (n == kPcHubCodeLen)
+                join();
+        } else if (ascii > 0 && strchr(kCodeKeys, ascii)) {
+            codeKey(ascii);
         }
-        mJoinReq = PcHubLobbyJoin(code);
-        HostLog("hub", "ui: join lobby %s: request %d", code, mJoinReq);
     }
 
-    void openKeyboard()
+    /** The code sheet's key @p c (-1: Del). */
+    void codeKey(int c)
     {
-        if (mKeyboard)
+        int n = (int)strlen(mCode);
+        if (c < 0) {
+            if (n > 0)
+                mCode[n - 1] = 0;
+        } else if (n < kPcHubCodeLen) {
+            mCode[n] = (char)c, mCode[n + 1] = 0;
+            if (n + 1 == kPcHubCodeLen)
+                PcUiFocus("jn");                    // all six in: Join takes the focus
+        } else {
+            sound(cUISoundInterface::kMenuError);
             return;
-        cKeyboardPopup* kb = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(mpEngine, this, 0, mCtrlBits);
-        kb->setInputText("");
-        kb->setStatic2("Lobby code");
-        kb->setMaxCharacters(kPcHubCodeLen);
-        mKeyboard = kb;
-        mpEngine->mStateStack.pushPopup(kb);
+        }
+        sound(cUISoundInterface::kMenuNavHorizontal);
+    }
+
+    void join()
+    {
+        if ((int)strlen(mCode) != kPcHubCodeLen || mJoinReq)
+            return;
+        mJoinReq = PcHubLobbyJoin(mCode);
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: join lobby %s: request %d", mCode, mJoinReq);
+    }
+
+    /** Opens the error dialog. */
+    void error(const char* title, const char* body)
+    {
+        mDialog = kDlgError;
+        snprintf(mDlgTitle, sizeof mDlgTitle, "%s", title);
+        snprintf(mDlgBody, sizeof mDlgBody, "%s", body);
+        sound(cUISoundInterface::kMenuError);
+        HostLog("hub", "ui: dialog: %s: %s", title, body);
     }
 
     void onHubEvent(const PcHubEvent& ev)
@@ -243,13 +281,16 @@ struct cPCHubPlay : public cFEState {
         } else if (ev.request == mCreateReq || ev.request == mJoinReq) {
             bool joining = ev.request == mJoinReq;
             mCreateReq = mJoinReq = 0;
-            if (ev.error == kPcHubOk)
+            if (ev.error == kPcHubOk) {
+                mCode[0] = 0;
                 go(PcHubNewLobby(mpEngine, 0));
-            else
-                snprintf(mNote, sizeof mNote, "%s", joining && ev.error == kPcHubLobbyNotFound
-                                                        ? "No lobby has that code." : ev.text);
+            } else {
+                error(joining ? "Can't join" : "Can't create a lobby",
+                      joining && ev.error == kPcHubLobbyNotFound ? "No lobby has that code. Check it and try again."
+                                                                : ev.text);
+            }
         } else if (ev.kind == kPcHubReqQueue && ev.error) {
-            snprintf(mNote, sizeof mNote, "%s", ev.text);
+            error("Quick Match stopped", ev.text);
         }
     }
 
@@ -257,10 +298,10 @@ struct cPCHubPlay : public cFEState {
     {
         if (PcHubGetQueue().state == kPcHubQueueSearching) {
             PcHubQueueCancel();
+            PcUiToast("Search cancelled", kPcUiToneInfo);
             HostLog("hub", "ui: quick match cancelled");
         } else {
             PcHubQueueStart(PcHubGetQueueChoices());
-            mNote[0] = 0;
             HostLog("hub", "ui: quick match: searching (%s)", kPools[PcHubGetQueueChoices().pool % 3]);
         }
     }
@@ -325,7 +366,7 @@ struct cPCHubPlay : public cFEState {
 
     void setTab(int tab)
     {
-        if (tab == mTab)
+        if (tab == mTab || mGrab >= 0)
             return;
         mTab = (tab + kTabCount) % kTabCount;
         mSheet = false;
@@ -466,16 +507,18 @@ struct cPCHubPlay : public cFEState {
             sound(cUISoundInterface::kMenuError);
         y += h + 14.0f;
         h = tile("jl", x, y, w, 0, "Join lobby", 40.0f, "Enter a friend's code", busy ? kPcUiDisabled : 0,
-                 busy ? why : "Join with a 6-character code.", &st, in);
+                 busy ? why
+                 : mCode[0] ? "Join with a 6-character code (yours is kept)."
+                            : "Join with a 6-character code.",
+                 &st, in);
         if (st.activated) {
             sound(cUISoundInterface::kMenuSelect);
-            openKeyboard();
+            mCodeSheet = true;
+            HostLog("hub", "ui: join with a code");
         }
         if (st.refused)
             sound(cUISoundInterface::kMenuError);
         y += h + 14.0f;
-        if (mNote[0])
-            PcUiTextWrap(x, y, w, 23.0f, kPcUiAmber, mNote, kPcUiShadow);
         // Online now
         float sx = safe.x + safe.w - 400.0f + (1.0f - in) * 60.0f;
         float sideIn = mSheet ? in * (1.0f - PcUiAppear("sheet-over", 150.0f)) : in;
@@ -499,6 +542,8 @@ struct cPCHubPlay : public cFEState {
             ty += 30.0f;
         }
         PcUiTextWrap(sx + 26.0f, ty + 8.0f, 400.0f - 52.0f, 22.0f, PcUiAlpha(kPcUiMuted, in), news, 0);
+        if (mSheet || mCodeSheet || mDialog)
+            return;
         if (!down && PcUiTake(kPcUiAlt)) {          // Square anywhere on the tab: Quick Match (or its cancel)
             sound(cUISoundInterface::kMenuSelect);
             startOrCancel();
@@ -571,52 +616,291 @@ struct cPCHubPlay : public cFEState {
         PcUiPopLayer();
     }
 
-    /** A placeholder tab (Riders, Profile) until UX3. */
-    void later(const PcUiRect& safe, float in)
+    /** A card of the Riders tab's row: rank @p i's rider (the grabbed one lifted, a swap's in amber). */
+    void card(int i, const PcUiRect& r, const PcHubLook& look, float in)
     {
-        float x = safe.x, y = 186.0f, w = 600.0f;
-        PcUiRect r = {x, y, w, 0.0f};
-        if (mTab == kTabRiders) {
-            const PcHubRiders& rd = PcHubGetRiders();
-            r.h = 30.0f + 40.0f + 6.0f * 36.0f + 20.0f;
-            PcUiPanel(r, in);
-            PcUiText(x + 34.0f, y + 26.0f, 30.0f, kPcUiWhite, "Your six riders", 0);
-            for (int i = 0; i < kPcHubSlots; i++) {
-                char line[48];
-                snprintf(line, sizeof line, "%d   %s", i + 1, PcHubCharacterName(rd.rank[i].character));
-                PcUiText(x + 34.0f, y + 76.0f + i * 36.0f, 24.0f, kPcUiInk, line, 0);
+        char id[8], help[160];
+        snprintf(id, sizeof id, "r%d", i);
+        bool grabbed = mGrab == i;
+        int device = 0;
+        bool kb = PcPromptFamily(-1, &device) == kGfxPromptKeyboard;
+        if (grabbed)
+            snprintf(help, sizeof help, "Left / right moves it; Select drops it here. Back puts it back.");
+        else
+            snprintf(help, sizeof help, "Select picks it up to reorder. %s changes the rider, %s customizes.",
+                     kb ? "Space" : "Square / X", kb ? "F" : "Circle / B");
+        int flags = (i == (mFocusRank >= 0 ? mFocusRank : 0) ? kPcUiDefault : 0) | (grabbed ? kPcUiFlip : 0);
+        PcUiItemState st = PcUiItem(id, r, flags, help);
+        if (st.focused)
+            mFocused = i;
+        float rise = PcUiAppear(id, 260.0f + 40.0f * i);
+        rise = 1.0f - (1.0f - rise) * (1.0f - rise);
+        PcUiRect shown = {r.x, r.y - (grabbed ? 22.0f : 6.0f * st.focus) + (1.0f - rise) * 60.0f, r.w, r.h};
+        float a = in * rise;
+        PcUiPanel(shown, a);
+        PcUiFocusBox(shown, st.focus * a, st.shine, false);
+        bool swapped = i == mSwapRank && mFrames - mSwapFrame < 150;
+        if (grabbed || swapped)
+            PcUiBox(shown, 0, 0, false, -20.0f, PcUiAlpha(grabbed ? kPcUiWhite : kPcUiAmber, a), 4.0f);
+        char n[4];
+        snprintf(n, sizeof n, "%d", i + 1);
+        PcUiText(shown.x + 20.0f, shown.y + 10.0f, 66.0f, PcUiAlpha(kPcUiWhite, a), n, kPcUiBold | kPcUiShadow);
+        if (grabbed)
+            PcUiText(shown.x + shown.w - 18.0f, shown.y + 16.0f, 30.0f, PcUiAlpha(kPcUiWhite, a), "<  >",
+                     kPcUiAlignRight | kPcUiBold);
+        float ny = shown.y + shown.h - 18.0f - 24.0f - 6.0f - 34.0f;
+        PcUiText(shown.x + 20.0f, ny, 34.0f, PcUiAlpha(kPcUiWhite, a), PcHubCharacterName(look.character), 0);
+        bool custom = false;
+        for (int k = 0; k < kPcHubLookItems; k++)
+            custom = custom || look.items[k] != 0;
+        PcUiText(shown.x + 20.0f, ny + 40.0f, 22.0f, PcUiAlpha(PcUiMix(kPcUiMuted, 0xFFEAF3FFu, st.focus), a),
+                 custom ? "Custom gear" : "Default gear", 0);
+        if (st.activated && mGrab < 0) {             // pick it up
+            mGrab = i;
+            mWork = PcHubGetRiders();
+            mSwapRank = -1;
+            sound(cUISoundInterface::kMenuSelect);
+            HostLog("hub", "ui: riders: pick %d picked up", i + 1);
+        } else if (st.activated) {                  // drop it: here, or (the mouse) where the click was
+            for (int k = mGrab, d = i > mGrab ? 1 : -1; k != i; k += d) {
+                PcHubLook t = mWork.rank[k];
+                mWork.rank[k] = mWork.rank[k + d];
+                mWork.rank[k + d] = t;
             }
-            PcUiRect b = {x, y + r.h + 14.0f, w, 64.0f};
-            PcUiItemState st = PcUiItem("rl", b, kPcUiDefault, "The ranked list, its riders and their looks.");
-            PcUiRect shown = {b.x + 6.0f * st.focus, b.y, b.w, b.h};
-            PcUiPanel(shown, in);
+            mGrab = i;
+            drop();
+        } else if (grabbed && st.flip) {            // move it
+            int j = i + st.flip;
+            if (j >= 0 && j < kPcHubSlots) {
+                PcHubLook t = mWork.rank[i];
+                mWork.rank[i] = mWork.rank[j];
+                mWork.rank[j] = t;
+                mGrab = j;
+                snprintf(id, sizeof id, "r%d", j);
+                PcUiFocus(id);
+                sound(cUISoundInterface::kMenuNavHorizontal);
+            } else {
+                sound(cUISoundInterface::kMenuError);
+            }
+        }
+    }
+
+    /** Drops the grabbed card: the order is saved (pc/hub.txt) and sent. */
+    void drop()
+    {
+        bool changed = memcmp(&mWork, &PcHubGetRiders(), sizeof mWork) != 0;
+        HostLog("hub", "ui: riders: dropped at pick %d%s", mGrab + 1, changed ? ": order saved" : "");
+        mGrab = -1;
+        if (changed) {
+            PcHubSetRiders(mWork);
+            PcUiToast("Order saved", kPcUiToneInfo);
+        }
+        sound(cUISoundInterface::kMenuSelect);
+    }
+
+    /** The Riders tab: the rule in one line, the six picks as cards; pick up and move, Change rider, Customize. */
+    void riders(const PcUiRect& safe, float in)
+    {
+        const PcHubRiders& rd = mGrab >= 0 ? mWork : PcHubGetRiders();
+        float x = safe.x + (1.0f - in) * -60.0f, y = 186.0f;
+        float iw = safe.w < 980.0f ? safe.w : 980.0f;
+        const char* rule = "Your six riders, in order. Each online race gives you your highest pick that nobody "
+                           "ahead of you took: first ready, first pick. Online stats are maxed for everyone; the look "
+                           "is yours.";
+        float th = PcUiTextHeight(iw - 52.0f, 23.0f, rule);
+        PcUiRect info = {x, y, iw, th + 36.0f};
+        PcUiPanel(info, in);
+        PcUiTextWrap(info.x + 26.0f, info.y + 18.0f, iw - 52.0f, 23.0f, PcUiAlpha(kPcUiInk, in), rule, 0);
+        const float gap = 16.0f, ch = 168.0f;
+        float cw = (safe.w - 5.0f * gap) / kPcHubSlots;
+        PcUiToastBottom(1080.0f - 128.0f - ch - 40.0f);    // the toasts above the cards
+        for (int i = 0; i < kPcHubSlots; i++) {
+            PcUiRect r = {safe.x + i * (cw + gap), 1080.0f - 128.0f - ch, cw, ch};
+            card(i, r, rd.rank[i], in);
+        }
+        if (mGrab >= 0) {
+            char id[8];
+            snprintf(id, sizeof id, "r%d", mGrab);
+            PcUiFocus(id);                          // the grabbed card keeps the focus (the mouse included)
+            if (PcUiTake(kPcUiBack)) {
+                mGrab = -1;
+                sound(cUISoundInterface::kMenuCancel);
+                HostLog("hub", "ui: riders: put back");
+            }
+            return;
+        }
+        mFocusRank = -1;
+        bool alt = PcUiTake(kPcUiAlt), opt = !alt && PcUiTake(kPcUiOption);
+        if ((alt || opt) && PcHubGetQueue().state == kPcHubQueueSearching) {
+            sound(cUISoundInterface::kMenuError);
+            PcUiToast(alt ? "Cancel the search to change a rider." : "Cancel the search to customize.",
+                      kPcUiToneInfo);
+        } else if (alt) {
+            sound(cUISoundInterface::kMenuSelect);
+            go(PcHubChangeRider(mpEngine, mFocused));
+        } else if (opt) {
+            sound(cUISoundInterface::kMenuSelect);
+            go(PcHubCustomize(mpEngine, mFocused, kPcHubFromRidersTab, mCtrlBits));
+        }
+    }
+
+    /** The Profile tab: the rider name, the account (sign-in comes with UX5), the level slot, the region. */
+    void profile(const PcUiRect& safe, float in)
+    {
+        const PcHubMe& me = PcHubGetMe();
+        float x = safe.x + (1.0f - in) * -60.0f, y = 186.0f, w = safe.w < 720.0f ? safe.w : 720.0f;
+        const char* labels[5] = {"Rider name", "Account", "Online level", "Region", "Sign out"};
+        const char* values[5] = {me.known ? me.name : "-", "Not signed in", "Later", "Auto", ""};
+        const char* helps[5] = {"Your name on the name tags and in results. Changing it comes with sign-in.",
+                                "Sign-in (Discord or email) comes in a later update; this build uses the test "
+                                "service.",
+                                "A slot for your level and progress icon: online progression comes with online "
+                                "Conquer the Mountain.",
+                                "Left / right. Auto picks the lowest ping (one region for now).",
+                                "Nothing to sign out of yet."};
+        const char* ids[5] = {"pn", "pa", "pl", "pr", "ps"};
+        PcUiRect r = {x, y, w, 30.0f + 5.0f * 78.0f + 22.0f};
+        PcUiPanel(r, in);
+        float ry = y + 30.0f;
+        for (int i = 0; i < 5; i++) {
+            PcUiRect row = {x + 34.0f, ry, w - 68.0f, 70.0f};
+            int flags = (i == 0 ? kPcUiDefault : 0) | (i == 3 ? kPcUiFlip : 0) | (i == 4 ? kPcUiDisabled : 0);
+            PcUiItemState st = PcUiItem(ids[i], row, flags, helps[i]);
+            float a = in * (i == 4 ? 0.45f : 1.0f);
+            PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
+            PcUiBox(shown, PcUiAlpha(0x10FFFFFFu, a), PcUiAlpha(0x10FFFFFFu, a), false, -20.0f, 0, 0.0f);
+            PcUiFocusBox(shown, st.focus * in, st.shine, i == 4);
+            PcUiText(shown.x + 22.0f, shown.y + 22.0f, 26.0f, PcUiAlpha(kPcUiInk, a), labels[i], kPcUiBold);
+            float vx = shown.x + shown.w - 22.0f;
+            if (i == 3) {
+                PcUiText(vx, shown.y + 22.0f, 26.0f, PcUiAlpha(0xCCFFFFFFu, a), ">", kPcUiAlignRight);
+                vx -= 24.0f;
+            }
+            float vw = PcUiText(vx, shown.y + 22.0f, 26.0f, PcUiAlpha(kPcUiWhite, a), values[i],
+                                kPcUiAlignRight | kPcUiBold);
+            if (i == 3)
+                PcUiText(vx - vw - 10.0f, shown.y + 22.0f, 26.0f, PcUiAlpha(0xCCFFFFFFu, a), "<", kPcUiAlignRight);
+            if (i == 2)                             // the level / progress slot: empty until online progression
+                PcUiHexagon(vx - vw - 30.0f, shown.y + 35.0f, 17.0f, PcUiAlpha(0xFF7A4A12u, a),
+                            PcUiAlpha(0xFFF5D678u, a), 2.5f);
+            if (st.flip || (st.activated && i == 3)) {
+                sound(cUISoundInterface::kMenuError);
+                PcUiToast("One region for now: Auto.", kPcUiToneInfo);
+            } else if (st.activated && i == 0) {
+                sound(cUISoundInterface::kMenuError);
+                PcUiToast("Changing your name comes with sign-in.", kPcUiToneInfo);
+            } else if (st.activated && i == 1) {
+                sound(cUISoundInterface::kMenuError);
+                PcUiToast("Sign-in comes in a later update.", kPcUiToneInfo);
+            } else if (st.refused || (st.activated && i == 2)) {
+                sound(cUISoundInterface::kMenuError);
+            }
+            ry += 78.0f;
+        }
+    }
+
+    /** The code sheet (join by code): six cells, the 31-key pad and Del, Join; the PC keyboard types into it. */
+    void codeSheet(const PcUiRect& safe)
+    {
+        float in = PcUiAppear("code", 220.0f);
+        float ease = 1.0f - (1.0f - in) * (1.0f - in) * (1.0f - in);
+        float w = safe.w < 900.0f ? safe.w : 900.0f, pad = 34.0f;
+        float keyW = (w - 2.0f * pad - 7.0f * 8.0f) / 8.0f, keyH = 64.0f;
+        float h = 30.0f + 48.0f + 60.0f + 104.0f + 24.0f + 4.0f * (keyH + 8.0f) + 10.0f + 64.0f + 30.0f;
+        PcUiRect r = {0.5f * (PcUiWidth() - w), 0.5f * (1080.0f - 108.0f - h) + 10.0f + (1.0f - ease) * 30.0f, w, h};
+        PcUiPushLayer("code");
+        PcUiShadow(r, 0x60000000u, 0.0f, 30.0f);
+        PcUiBox(r, 0xF8604610u, 0xFA30200Eu, true, -20.0f, 0x52F5D678u, 2.0f);
+        float y = r.y + 30.0f;
+        PcUiText(r.x + pad, y, 40.0f, kPcUiWhite, "Join with a code", 0);
+        y += 48.0f;
+        PcUiTextWrap(r.x + pad, y, w - 2.0f * pad, 22.0f, kPcUiMuted,
+                     "Six characters. Codes skip look-alikes (the digits 0 and 1, the letters I, L and O).", 0);
+        y += 60.0f;
+        int n = (int)strlen(mCode);
+        float cellW = 84.0f, dash = 26.0f, gap = 10.0f;
+        float total = 6.0f * cellW + 6.0f * gap + dash;
+        float cx = r.x + 0.5f * (w - total);
+        for (int i = 0; i < kPcHubCodeLen; i++) {
+            if (i == 3) {
+                PcUiText(cx + 0.5f * dash, y + 30.0f, 44.0f, kPcUiMuted, "-", kPcUiAlignCentre);
+                cx += dash + gap;
+            }
+            PcUiRect c = {cx, y, cellW, 104.0f};
+            PcUiBox(c, 0x14FFFFFFu, 0x14FFFFFFu, false, 0.0f, i == n ? kPcUiOrange : 0x66F5D678u,
+                    i == n ? 3.0f : 2.0f);
+            if (i < n) {
+                char t[2] = {mCode[i], 0};
+                PcUiText(c.x + 0.5f * cellW, c.y + 18.0f, 64.0f, kPcUiWhite, t, kPcUiAlignCentre | kPcUiBold);
+            }
+            cx += cellW + gap;
+        }
+        y += 104.0f + 24.0f;
+        for (int k = 0; k <= kCodeKeyCount; k++) {
+            char id[8], t[4];
+            bool del = k == kCodeKeyCount;
+            snprintf(id, sizeof id, del ? "kdel" : "k%c", del ? 0 : kCodeKeys[k]);
+            snprintf(t, sizeof t, "%s", del ? "Del" : "");
+            if (!del)
+                t[0] = kCodeKeys[k], t[1] = 0;
+            PcUiRect kr = {r.x + pad + (k % 8) * (keyW + 8.0f), y + (k / 8) * (keyH + 8.0f), keyW, keyH};
+            PcUiItemState st = PcUiItem(id, kr, k == 0 && n < kPcHubCodeLen ? kPcUiDefault : 0,
+                                        del ? "Delete the last character." : "On a keyboard, type the code.");
+            PcUiRect shown = {kr.x, kr.y - 4.0f * st.focus, kr.w, kr.h};
+            PcUiBox(shown, 0x14FFFFFFu, 0x14FFFFFFu, false, -12.0f, 0, 0.0f);
             PcUiFocusBox(shown, st.focus, st.shine, false);
-            PcUiText(shown.x + 30.0f, shown.y + 17.0f, 28.0f, kPcUiWhite, "Change riders", 0);
-            if (st.activated) {
+            PcUiText(shown.x + 0.5f * keyW, shown.y + 0.5f * keyH - 16.0f, del ? 26.0f : 32.0f, kPcUiWhite, t,
+                     kPcUiAlignCentre | kPcUiBold);
+            if (st.activated)
+                codeKey(del ? -1 : kCodeKeys[k]);
+        }
+        y += 4.0f * (keyH + 8.0f) + 10.0f;
+        PcUiRect jr = {r.x + pad, y, w - 2.0f * pad, 64.0f};
+        bool ready = n == kPcHubCodeLen;
+        PcUiItemState st = PcUiItem("jn", jr, ready ? kPcUiDefault : kPcUiDisabled,
+                                    ready ? "Join this lobby." : "Enter all six characters.");
+        PcUiRect shown = {jr.x, jr.y - 4.0f * st.focus, jr.w, jr.h};
+        float a = ready ? 1.0f : 0.45f;
+        PcUiBox(shown, PcUiAlpha(0x10FFFFFFu, a), PcUiAlpha(0x10FFFFFFu, a), false, -20.0f, PcUiAlpha(kPcUiOrange, a),
+                3.0f);
+        PcUiFocusBox(shown, st.focus, st.shine, !ready);
+        PcUiText(shown.x + 0.5f * jr.w, shown.y + 17.0f, 28.0f, PcUiAlpha(kPcUiWhite, a),
+                 mJoinReq ? "Joining..." : "Join lobby", kPcUiAlignCentre | kPcUiBold);
+        if (st.activated)
+            join();
+        if (st.refused)
+            sound(cUISoundInterface::kMenuError);
+        if (!mDialog && PcUiTake(kPcUiAlt))
+            codeKey(-1);
+        if (!mDialog && PcUiTake(kPcUiBack)) {      // closes; the code typed so far is kept (UX1.md 2.1)
+            mCodeSheet = false;
+            sound(cUISoundInterface::kMenuCancel);
+        }
+        PcUiPopLayer();
+    }
+
+    /** The dialog up (mDialog): leave Online (Stay first), or an error. */
+    void dialog()
+    {
+        if (mDialog == kDlgLeave) {
+            static const char* const kButtons[2] = {"Stay", "Leave"};
+            bool searching = PcHubGetQueue().state == kPcHubQueueSearching;
+            int b = PcUiDialog("Leave Online?",
+                               searching ? "This cancels your search." : "Your riders and settings are kept.",
+                               kButtons, 2, 0, kPcUiToneInfo);
+            if (b == 0) {
+                mDialog = kDlgNone;
+                sound(cUISoundInterface::kMenuCancel);
+            } else if (b == 1) {
+                mDialog = kDlgNone;
                 sound(cUISoundInterface::kMenuSelect);
-                go(PcHubNewRiders(mpEngine, 0));
+                leave();
             }
-        } else {
-            const PcHubMe& me = PcHubGetMe();
-            const char* labels[3] = {"Rider name", "Online level", "Region"};
-            const char* values[3] = {me.known ? me.name : "-", "Later", "Auto"};
-            const char* helps[3] = {"Your name on the name tags and in results.",
-                                    "A slot for your level and progress icon: empty until online progression.",
-                                    "Auto picks the lowest ping."};
-            const char* ids[3] = {"pn", "pl", "pr"};
-            r.h = 34.0f + 3.0f * 78.0f + 26.0f;
-            PcUiPanel(r, in);
-            float ry = y + 30.0f;
-            for (int i = 0; i < 3; i++) {
-                PcUiRect row = {x + 34.0f, ry, w - 68.0f, 70.0f};
-                PcUiItemState st = PcUiItem(ids[i], row, i == 0 ? kPcUiDefault : 0, helps[i]);
-                PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
-                PcUiBox(shown, 0x10FFFFFFu, 0x10FFFFFFu, false, -20.0f, 0, 0.0f);
-                PcUiFocusBox(shown, st.focus, st.shine, false);
-                PcUiText(shown.x + 22.0f, shown.y + 22.0f, 26.0f, kPcUiInk, labels[i], kPcUiBold);
-                PcUiText(shown.x + shown.w - 22.0f, shown.y + 22.0f, 26.0f, kPcUiWhite, values[i],
-                         kPcUiAlignRight | kPcUiBold);
-                ry += 78.0f;
+        } else if (mDialog == kDlgError) {
+            static const char* const kOk[1] = {"OK"};
+            if (PcUiDialog(mDlgTitle, mDlgBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
+                mDialog = kDlgNone;
+                sound(cUISoundInterface::kMenuSelect);
             }
         }
     }
@@ -651,54 +935,88 @@ struct cPCHubPlay : public cFEState {
             float out = 1.0f - (mFrames - mLeaveFrame) / 12.0f;
             PcUiSetOpacity(out);
         }
+        if (mSwapRank >= 0 && !mSwapFrame)
+            mSwapFrame = mFrames;                   // a Change rider's swap shows in amber for a while
         if (PcUiFocusMoved())
             sound(cUISoundInterface::kMenuNavVertical);
         chrome(safe, in);
+        bool over = mSheet || mCodeSheet || mDialog;
         if (mTab == kTabPlay)
             play(safe, in);
+        else if (mTab == kTabRiders)
+            riders(safe, in), docked(safe);
         else
-            later(safe, in), docked(safe);
+            profile(safe, in), docked(safe);
         if (mSheet)
             sheet(safe);
-        if (!mSheet && PcUiTake(kPcUiTabPrev))
+        if (mCodeSheet)
+            codeSheet(safe);
+        if (mDialog)
+            dialog();
+        if (!over && PcUiTake(kPcUiTabPrev))
             setTab(mTab - 1);
-        if (!mSheet && PcUiTake(kPcUiTabNext))
+        if (!over && PcUiTake(kPcUiTabNext))
             setTab(mTab + 1);
-        if (!mSheet && PcUiTake(kPcUiBack)) {
-            sound(cUISoundInterface::kMenuCancel);
-            if (mTab != kTabPlay)
+        if (!over && mGrab < 0 && PcUiTake(kPcUiBack)) {
+            if (mTab != kTabPlay) {
+                sound(cUISoundInterface::kMenuCancel);
                 setTab(kTabPlay);
-            else
-                leave();
+            } else {
+                mDialog = kDlgLeave;                // Back from the hub asks first (UX1.md 2.1: Stay is the default)
+                sound(cUISoundInterface::kMenuSelect);
+            }
         }
         // the prompt bar: only what works here
         const PcHubQueue& q = PcHubGetQueue();
         bool searching = q.state == kPcHubQueueSearching;
-        int actions[4];
-        const char* labels[4];
+        int actions[5];
+        const char* labels[5];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
-        if (mSheet) {
+        if (mDialog) {
+            actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgLeave ? "Stay" : "OK";
+        } else if (mCodeSheet) {
+            actions[n] = kPcUiAlt, labels[n++] = "Delete";
+            actions[n] = kPcUiBack, labels[n++] = "Close";
+        } else if (mSheet) {
             actions[n] = kPcUiBack, labels[n++] = "Back";
         } else if (mTab == kTabPlay) {
             actions[n] = kPcUiAlt, labels[n++] = searching ? "Cancel search" : "Quick Match";
             actions[n] = kPcUiOption, labels[n++] = "Match options";
             actions[n] = kPcUiBack, labels[n++] = "Main menu";
+        } else if (mTab == kTabRiders && mGrab >= 0) {
+            labels[0] = "Drop";
+            actions[n] = kPcUiBack, labels[n++] = "Cancel";
+        } else if (mTab == kTabRiders) {
+            labels[0] = "Move";
+            actions[n] = kPcUiAlt, labels[n++] = "Change rider";
+            actions[n] = kPcUiOption, labels[n++] = "Customize";
+            actions[n] = kPcUiBack, labels[n++] = "Play";
         } else {
             actions[n] = kPcUiBack, labels[n++] = "Play";
         }
-        PcUiPromptBar(PcUiHelp(), actions, labels, n);
+        PcUiPromptBar(mDialog ? "" : mCodeSheet && !PcUiHelp()[0] ? "On a keyboard, type the code." : PcUiHelp(),
+                      actions, labels, n);
         PcUiEnd();
     }
 
     int mTab;
     bool mSheet;
+    bool mCodeSheet;                ///< the code sheet (join by code) is up
     bool mLeaving;
     int mLeaveFrame;
     int mFrames;
     int mCreateReq, mJoinReq, mStatusReq;
-    cKeyboardPopup* mKeyboard;
-    char mNote[kPcHubTextMax];
+    int mDialog;                    ///< kDlg*: the dialog up
+    char mDlgTitle[64];
+    char mDlgBody[kPcHubTextMax];
+    char mCode[kPcHubCodeLen + 1];  ///< the code typed so far (kept when the sheet closes)
+    int mGrab;                      ///< the Riders card picked up (-1: none)
+    PcHubRiders mWork;              ///< the order while a card is picked up (saved when it drops)
+    int mFocused;                   ///< the Riders card with the focus (Change rider and Customize act on it)
+    int mFocusRank;                 ///< the card focused when the tab opens (back from a hand-off), or -1
+    int mSwapRank;                  ///< the card a Change rider's swap moved (amber for a while), or -1
+    int mSwapFrame;
 };
 
 } // namespace

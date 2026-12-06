@@ -24,17 +24,25 @@
 #include "fe/fecustom.h"
 #include "fe/fereal.h"
 #include "fe/feridermanager.h"
+#include "fe/festatecharselect.h"
 #include "fe/festatecharsetup.h"
+#include "fe/ferider.h"
 #include "main/ssxapp.h"
 #include "ui/uiengine.h"
 #include "ui/uiinput.h"
 #include "ui/uistatestack.h"
+#include "ui/uiscreen.h"
 #include "ui/uithing.h"
+#include "util/list.h"
+#include "be/bedbprofile.h"
+#include "be/beinterface.h"
+#include "../ui/ui.h"
 
 #include "../../host/plat/hostlog.h"
 
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" void* cBE_getBE();
+extern "C" char* getenv(const char* name);
 struct cBEInterface;
 cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
 extern "C" void cBENewPlayerInterface_setPlayerCtrlID(void* iface, int rider, int idx);
@@ -43,6 +51,17 @@ int cBENewPlayerInterface_getPlayerCharID(void* self, int index) __asm__("cBENew
 extern "C" void cFERiderManager_setHumanCharacter(void* self, int idx, int a2, int a3);
 extern "C" void cFECustom_setPlayerCtrlMask(void* self, int rider, unsigned char mask);
 extern "C" unsigned char cFECustom_getPlayerCtrlMask(void* self, int a1);
+extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* iface, int rider);
+extern "C" signed char cBENewPlayerInterface_getPlayerCheatCharID(void* iface, int rider);
+extern "C" void cBENewPlayerInterface_setPlayerCheatCharID(void* iface, int rider, int id);
+extern "C" cFERider* cFERiderManager_getHuman1(void* self, int a1);
+extern "C" void cFERider_setVisible(void* self, int a1);
+extern "C" void cUIMenu_setSelectedByIndex(void* menu, unsigned char idx);
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+extern signed char cFEStateCharSelect_characterOrder[];
+extern tBEStatDefault cBELibrary_statDefault[];             // be/belibrary: each character's start and maximum levels
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
 
 namespace {
 
@@ -59,8 +78,47 @@ struct Customizing {
     int before;                 ///< player 1's character before (restored on the way back)
     unsigned char mask;         ///< player 1's controller mask before (restored)
 } gCustom;
-/** The rank a new Riders menu focuses (after a Customize), or -1. */
+/** The rank a new Riders menu or Riders tab focuses (after a hand-off), or -1. */
 int gFocusRank = -1;
+/** The rank a Change rider's swap moved (the Riders tab shows it), or -1. */
+int gSwapRank = -1;
+
+/** Player 1's choices in the back end and the front end, saved before a hand-off and put back after it. */
+struct Player1 {
+    int character, ctrl, cheat;
+    unsigned char mask;
+};
+
+void SavePlayer1(cUIEngine* engine, Player1* p)
+{
+    void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);     // the new-player interface, as character select
+    p->character = cBENewPlayerInterface_getPlayerCharID(iface, 0);
+    p->ctrl = cBENewPlayerInterface_getPlayerCtrlID(iface, 0);
+    p->cheat = cBENewPlayerInterface_getPlayerCheatCharID(iface, 0);
+    p->mask = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
+}
+
+/** Puts @p p back; @p submit: also into the player table (character select submitted each rider it showed). */
+void RestorePlayer1(cUIEngine* engine, const Player1& p, bool submit)
+{
+    cBEInterface* iface = cBE_getInterface_Fv(cBE_getBE(), 1);
+    cBENewPlayerInterface_setPlayerCtrlID(iface, 0, p.ctrl);
+    cBENewPlayerInterface_setPlayerCharID(iface, 0, p.character);
+    cBENewPlayerInterface_setPlayerCheatCharID(iface, 0, p.cheat);
+    if (submit)
+        iface->submit();
+    cFECustom_setPlayerCtrlMask(engine->mpCustom, 0, p.mask);
+}
+
+/** A Change rider in progress (character select is up for rank @p rank; the char_select_* hooks act while on). */
+struct Changing {
+    bool on;
+    cFEStateCharSelect* state;  ///< the character select it opened (its overlay fades out with it), or 0
+    int rank;
+    int highlight;              ///< the character focused in the names menu
+    int leaveFrame;             ///< pc/ui's clock when it left (-1: up)
+    Player1 before;
+} gChange = {false, 0, 0, 0, -1, {0, 0, 0, 0}};
 
 const char* const kOrdinal[kPcHubSlots] = {"1st", "2nd", "3rd", "4th", "5th", "6th"};
 
@@ -176,41 +234,13 @@ struct cPCHubRiders : public cPCHubPage {
         reopen(delta < 0 ? (mRank > 0 ? kActUp : kActDown) : (mRank < kPcHubSlots - 1 ? kActDown : kActUp));
     }
     /** Puts character @p c at the rank shown; a character already in the list swaps places with it. */
-    void pick(int c)
-    {
-        PcHubRiders r = list();
-        int other = rankOf(c);
-        if (other == mRank)
-            return;
-        if (other >= 0) {
-            PcHubLook t = r.rank[mRank];
-            r.rank[mRank] = r.rank[other];
-            r.rank[other] = t;
-        } else {
-            memset(&r.rank[mRank], 0, sizeof r.rank[mRank]);
-            r.rank[mRank].character = (signed char)c;
-        }
-        PcHubSetRiders(r);
-    }
+    void pick(int c) { PcHubRidersPut(mRank, c); }
+
     void customize()
     {
-        int c = list().rank[mRank].character;
-        void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);     // the new-player interface, as character select
-        gCustom.on = true;
-        gCustom.rank = mRank;
-        gCustom.from = mFrom;
-        gCustom.character = c;
-        gCustom.before = cBENewPlayerInterface_getPlayerCharID(iface, 0);
-        gCustom.mask = cFECustom_getPlayerCtrlMask(mpEngine->mpCustom, 0);
-        // Setup Character takes the pads of player 1's mask (character select's accept sets it): this page's
-        cFECustom_setPlayerCtrlMask(mpEngine->mpCustom, 0, mCtrlBits ? mCtrlBits : (unsigned char)1);
-        cBENewPlayerInterface_setPlayerCtrlID(iface, 0, 0);
-        cBENewPlayerInterface_setPlayerCharID(iface, 0, c);
-        cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, 0, c, 0);
-        log("customize %s (rank %d): Setup Character; player 1 rode %d", PcHubCharacterName(c), mRank + 1,
-            gCustom.before);
-        go(new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(mpEngine, 0));
+        go(PcHubCustomize(mpEngine, mRank, mFrom, mCtrlBits));
     }
+
     virtual void rowHelp(int, int row, char* buf, int size)
     {
         if (mStep == kStepList) {
@@ -286,10 +316,75 @@ cUIState* PcHubNewRiders(cUIEngine* engine, int from)
     return new ("cPCHubRiders", 0, 0) cPCHubRiders(engine, from);
 }
 
+cUIState* PcHubCustomize(cUIEngine* engine, int rank, int from, unsigned char ctrlBits)
+{
+    int c = PcHubGetRiders().rank[rank % kPcHubSlots].character;
+    void* iface = cBE_getInterface_Fv(cBE_getBE(), 1);         // the new-player interface, as character select
+    gCustom.on = true;
+    gCustom.rank = rank;
+    gCustom.from = from;
+    gCustom.character = c;
+    gCustom.before = cBENewPlayerInterface_getPlayerCharID(iface, 0);
+    gCustom.mask = cFECustom_getPlayerCtrlMask(engine->mpCustom, 0);
+    // Setup Character takes the pads of player 1's mask (character select's accept sets it): the opener's
+    cFECustom_setPlayerCtrlMask(engine->mpCustom, 0, ctrlBits ? ctrlBits : (unsigned char)1);
+    cBENewPlayerInterface_setPlayerCtrlID(iface, 0, 0);
+    cBENewPlayerInterface_setPlayerCharID(iface, 0, c);
+    cFERiderManager_setHumanCharacter(&SSXApp->RealFE->mRiderManager, 0, c, 0);
+    HostLog("hub", "riders: customize %s (rank %d): Setup Character; player 1 rode %d", PcHubCharacterName(c),
+            rank + 1, gCustom.before);
+    return new ("cFEStateCharSetup", 0, 0) cFEStateCharSetup(engine, 0);
+}
+
+int PcHubRidersPut(int rank, int c)
+{
+    PcHubRiders r = PcHubGetRiders();
+    int other = -1;
+    for (int i = 0; i < kPcHubSlots; i++)
+        if (r.rank[i].character == c)
+            other = i;
+    if (rank < 0 || rank >= kPcHubSlots || other == rank)
+        return -2;
+    if (other >= 0) {
+        PcHubLook t = r.rank[rank];
+        r.rank[rank] = r.rank[other];
+        r.rank[other] = t;
+    } else {
+        memset(&r.rank[rank], 0, sizeof r.rank[rank]);
+        r.rank[rank].character = (signed char)c;
+    }
+    PcHubSetRiders(r);
+    return other;
+}
+
+int PcHubRidersReturn(int* rank, int* swapped)
+{
+    gChange.state = 0;                  // the hub is up: no character select of ours is left on screen
+    *rank = gFocusRank, *swapped = gSwapRank;
+    gFocusRank = gSwapRank = -1;
+    return *rank >= 0;
+}
+
+cUIState* PcHubChangeRider(cUIEngine* engine, int rank)
+{
+    int c = PcHubGetRiders().rank[rank % kPcHubSlots].character;
+    gChange.on = true;
+    gChange.state = 0;
+    gChange.rank = rank % kPcHubSlots;
+    gChange.highlight = c;
+    gChange.leaveFrame = -1;
+    SavePlayer1(engine, &gChange.before);
+    // character select opens on player 1's character (its onGainFocus finds it in the names menu): this rank's
+    cBENewPlayerInterface_setPlayerCharID(cBE_getInterface_Fv(cBE_getBE(), 1), 0, c);
+    HostLog("hub", "riders: change rider for pick %d (%s): character select", rank + 1, PcHubCharacterName(c));
+    return new ("cFEStateCharSelect", 0, 0) cFEStateCharSelect(engine, 0);
+}
+
 /**
  * char_setup_event (cFEStateCharSetup::onWidgetEvent): while a Customize is up, back and Continue (misc data 0)
- * return to the Riders menu on the customized rank, with player 1's character restored; the equip screens stay the
- * game's (their back builds Setup Character again, which comes here too). @return 1 when handled
+ * return to the Riders menu or the hub's Riders tab on the customized rank, with player 1's character restored; the
+ * equip screens stay the game's (their back builds Setup Character again, which comes here too).
+ * @return 1 when handled
  */
 extern "C" int PcHook_char_setup_event(struct cFEStateCharSetup* state, struct cUIThing* widget, unsigned int event)
 {
@@ -300,8 +395,254 @@ extern "C" int PcHook_char_setup_event(struct cFEStateCharSetup* state, struct c
     cFECustom_setPlayerCtrlMask(state->mpEngine->mpCustom, 0, gCustom.mask);
     state->show3DCharacter(0);
     gFocusRank = gCustom.rank;
+    gSwapRank = -1;
     HostLog("hub", "riders: back from Setup Character (%s, rank %d)", PcHubCharacterName(gCustom.character),
             gCustom.rank + 1);
-    state->mpEngine->mStateStack.push(PcHubNewRiders(state->mpEngine, gCustom.from));
+    if (gCustom.from == kPcHubFromRidersTab)
+        state->mpEngine->mStateStack.push(PcHubNewHub(state->mpEngine, 3));
+    else
+        state->mpEngine->mStateStack.push(PcHubNewRiders(state->mpEngine, gCustom.from));
     return 1;
+}
+
+namespace {
+
+/**
+ * Character select's pick and back: player 1 put back, the rider hidden, the Riders tab on @p rank. @p wipe: called
+ * from pc/ui's frame (the mouse, the prompt bar), not the game's menu event, so the FE's wipe is started here too.
+ */
+void LeaveCharSelect(cFEStateCharSelect* state, int picked, bool wipe)
+{
+    gChange.on = false;
+    gChange.leaveFrame = (int)PcUiNowMs();
+    RestorePlayer1(state->mpEngine, gChange.before, true);
+    cFERider_setVisible(cFERiderManager_getHuman1(&SSXApp->RealFE->mRiderManager, state->mUserNum), 0);
+    state->mbDraw3D = 0;
+    gFocusRank = gChange.rank;
+    gSwapRank = -1;
+    if (picked >= 0) {
+        int before = PcHubGetRiders().rank[gChange.rank].character;
+        int other = PcHubRidersPut(gChange.rank, picked);
+        char line[96];
+        if (other == -2)
+            snprintf(line, sizeof line, "No change: %s stays your pick %d.", PcHubCharacterName(picked),
+                     gChange.rank + 1);
+        else if (other >= 0)
+            snprintf(line, sizeof line, "%s is your pick %d; %s moves to pick %d.", PcHubCharacterName(picked),
+                     gChange.rank + 1, PcHubCharacterName(before), other + 1);
+        else
+            snprintf(line, sizeof line, "%s is your pick %d.", PcHubCharacterName(picked), gChange.rank + 1);
+        gSwapRank = other >= 0 ? other : -1;
+        PcUiToast(line, kPcUiToneInfo);
+        HostLog("hub", "riders: change rider: %s", line);
+    } else {
+        HostLog("hub", "riders: change rider cancelled (pick %d stays %s)", gChange.rank + 1,
+                PcHubCharacterName(PcHubGetRiders().rank[gChange.rank].character));
+    }
+    if (wipe)
+        PcHubGo(state, PcHubNewHub(state->mpEngine, 3));
+    else
+        state->mpEngine->mStateStack.push(PcHubNewHub(state->mpEngine, 3));
+}
+
+/** Logs character select's top-level widgets once (their hashes and places: which ones the overlay hides). */
+void LogWidgets(cFEStateCharSelect* state)
+{
+    static bool done;
+    if (done || !state->mpScreen || !getenv("SSX3_UI_WIDGETS"))
+        return;
+    done = true;
+    cList& list = state->mpScreen->mRootGroup.mList;
+    for (cListNode* n = list.first(); n && !cListNode_isSentinel(n); n = n->mpNext) {
+        cUIThing* t = static_cast<cUIThing*>(n);
+        HostLog("hub", "charselect widget 0x%08X at %.0f, %.0f, visible %d", (unsigned)t->mHashName,
+                t->mPosition.x, t->mPosition.y, t->isVisible() ? 1 : 0);
+    }
+}
+
+void LeaveCharSelect(cFEStateCharSelect* state, int picked, bool wipe);
+void StepCharSelect(cFEStateCharSelect* state, int step);
+
+/**
+ * Change rider's pc/ui frame over character select (char_select_render): the pick panel and the prompt bar. @p rank
+ * the pick being changed, @p highlight the character focused, @p leftAt pc/ui's clock when it left (-1: up).
+ */
+void CharSelectFrame(cFEStateCharSelect* state, int rank, int highlight, int leftAt)
+{
+    LogWidgets(state);
+    PcUiBegin();
+    float out = leftAt < 0 ? 1.0f : 1.0f - (float)(PcUiNowMs() - (unsigned)leftAt) / 200.0f;
+    PcUiSetOpacity(out < 0.0f ? 0.0f : out);
+    PcUiRect safe = PcUiSafe();
+    float in = PcUiAppear("cs", 220.0f);
+    in = 1.0f - (1.0f - in) * (1.0f - in);
+    const PcHubRiders& list = PcHubGetRiders();
+    int at = -1;
+    for (int i = 0; i < kPcHubSlots; i++)
+        if (list.rank[i].character == highlight)
+            at = i;
+    int preview[kPcHubSlots];
+    for (int i = 0; i < kPcHubSlots; i++)
+        preview[i] = list.rank[i].character;
+    if (at >= 0) {
+        preview[at] = preview[rank];
+        preview[rank] = highlight;
+    } else {
+        preview[rank] = highlight;
+    }
+    char head[48], line[96], help[160];
+    snprintf(head, sizeof head, "Pick %d", rank + 1);
+    if (at == rank)
+        snprintf(line, sizeof line, "%s is your pick %d: no change.", PcHubCharacterName(highlight), rank + 1);
+    else if (at >= 0)
+        snprintf(line, sizeof line, "%s swaps with your pick %d.", PcHubCharacterName(highlight), at + 1);
+    else
+        snprintf(line, sizeof line, "%s replaces %s.", PcHubCharacterName(highlight),
+                 PcHubCharacterName(list.rank[rank].character));
+    snprintf(help, sizeof help, "%s The right stick turns the rider.", line);
+    // the game's bio line ("help text") and its button help ("btext" and its pictures) give way to the panel and the
+    // prompt bar (Options and Load game do nothing online)
+    static const int kHide[] = {0x03277174, 0x0069ACF4, 0x092566F3};
+    for (cListNode* n = state->mpScreen ? state->mpScreen->mRootGroup.mList.first() : 0;
+         n && !cListNode_isSentinel(n); n = n->mpNext) {
+        cUIThing* t = static_cast<cUIThing*>(n);
+        for (unsigned i = 0; i < sizeof kHide / sizeof kHide[0]; i++)
+            if (t->mHashName == kHide[i])
+                t->setVisible(0);
+    }
+    // the pick panel: bottom right, in the band the button help held, clear of the names row and the rider
+    float w = safe.w * 0.42f > 700.0f ? 700.0f : safe.w * 0.42f, h = 106.0f;
+    PcUiRect r = {safe.x + safe.w - w + (1.0f - in) * 60.0f, 1080.0f - 108.0f - 6.0f - h, w, h};
+    PcUiShadow(r, PcUiAlpha(0x40000000u, in), 0.0f, 14.0f);
+    PcUiPanel(r, in);
+    float x = r.x + 20.0f, y = r.y + 10.0f;
+    PcUiText(x, y, 30.0f, PcUiAlpha(kPcUiWhite, in), head, 0);
+    float hx = x + PcUiTextWidth(30.0f, head) + 16.0f;
+    float room = r.x + w - 20.0f - 2.0f * 46.0f - 10.0f - hx;
+    float ls = PcUiTextWidth(21.0f, line) > room ? 21.0f * room / PcUiTextWidth(21.0f, line) : 21.0f;
+    PcUiText(hx, y + 6.0f + 0.5f * (21.0f - ls), ls, PcUiAlpha(kPcUiMuted, in), line, 0);
+    // the selector (the mouse: its arrows and the wheel step through the riders; the pad's left / right are the
+    // game's); the prompt bar's Choose reaches it as Confirm
+    PcUiRect sel = {r.x + w - 20.0f - 2.0f * 46.0f - 6.0f, y, 2.0f * 46.0f + 6.0f, 34.0f};
+    PcUiItemState st = PcUiItem("cs-pick", sel, kPcUiFlip | kPcUiDefault, help);
+    PcUiRect prev = {sel.x, sel.y, 46.0f, sel.h}, next = {sel.x + 52.0f, sel.y, 46.0f, sel.h};
+    int clicked = PcUiClicked(prev) ? -1 : PcUiClicked(next) ? 1 : PcUiClicked(sel) ? 2 : 0;
+    for (int k = 0; k < 2; k++) {
+        PcUiRect b = k ? next : prev;
+        PcUiBox(b, PcUiAlpha(0x18FFFFFFu, in), PcUiAlpha(0x18FFFFFFu, in), false, -8.0f,
+                PcUiAlpha(0x52F5D678u, in), 2.0f);
+        PcUiText(b.x + 0.5f * b.w, b.y + 3.0f, 26.0f, PcUiAlpha(kPcUiWhite, in), k ? ">" : "<",
+                 kPcUiAlignCentre | kPcUiBold);
+    }
+    if (st.flip)
+        StepCharSelect(state, st.flip);
+    else if (st.activated && (clicked == -1 || clicked == 1))
+        StepCharSelect(state, clicked);
+    else if (st.activated && !clicked && leftAt < 0) {
+        LeaveCharSelect(state, highlight, true);    // Choose on the prompt bar
+        leftAt = (int)PcUiNowMs();
+    }
+    // the six picks as they would be: the new rider orange, a swap amber
+    y += 42.0f;
+    float cw = (w - 40.0f - 5.0f * 8.0f) / 6.0f;
+    float ns = 19.0f;
+    for (int i = 0; i < kPcHubSlots; i++) {
+        float nw = PcUiTextWidth(19.0f, PcHubCharacterName(preview[i]));
+        if (nw > cw - 14.0f && 19.0f * (cw - 14.0f) / nw < ns)
+            ns = 19.0f * (cw - 14.0f) / nw;         // one size for all six: the longest name fits
+    }
+    for (int i = 0; i < kPcHubSlots; i++) {
+        PcUiRect c = {x + i * (cw + 8.0f), y, cw, 46.0f};
+        bool isNew = i == rank, isSwap = at >= 0 && at != rank && i == at;
+        unsigned int edge = isNew ? kPcUiOrange : isSwap ? kPcUiAmber : 0x4DF5D678u;
+        unsigned int fill = isNew ? 0x50226AFFu : isSwap ? 0x383DC2FFu : 0x14FFFFFFu;
+        PcUiBox(c, PcUiAlpha(fill, in), PcUiAlpha(fill, in), false, -10.0f, PcUiAlpha(edge, in),
+                isNew || isSwap ? 3.0f : 2.0f);
+        char n[4];
+        snprintf(n, sizeof n, "%d", i + 1);
+        PcUiText(c.x + 7.0f, c.y + 3.0f, 17.0f, PcUiAlpha(kPcUiSmall, in), n, kPcUiBold);
+        PcUiText(c.x + 0.5f * cw, c.y + 46.0f - 8.0f - ns, ns, PcUiAlpha(kPcUiWhite, in),
+                 PcHubCharacterName(preview[i]), kPcUiAlignCentre | kPcUiBold);
+    }
+    if (leftAt < 0 && PcUiTake(kPcUiBack))
+        LeaveCharSelect(state, -1, true);
+    static const int kActions[2] = {kPcUiConfirm, kPcUiBack};
+    static const char* const kLabels[2] = {"Choose", "Back"};
+    PcUiPromptBar(PcUiHelp(), kActions, kLabels, 2);
+    PcUiEnd();
+}
+
+/** The highlighted name in character select's names menu moves by @p step (the overlay's arrows, the wheel). */
+void StepCharSelect(cFEStateCharSelect* state, int step)
+{
+    cUIThing* menu = cUIScreen_getObjectByHashName(state->mpScreen, GetHashValue32("Menu"));
+    int at = 0;
+    for (int i = 0; i < kPcHubCharacters; i++)
+        if (cFEStateCharSelect_characterOrder[i] == gChange.highlight)
+            at = i;
+    if (menu)
+        cUIMenu_setSelectedByIndex(menu, (unsigned char)((at + step + kPcHubCharacters) % kPcHubCharacters));
+}
+
+} // namespace
+
+/**
+ * char_select_event (cFEStateCharSelect::onWidgetEvent): while a Change rider is up, the pick (Cross on a name)
+ * and back return to the hub's Riders tab; Options (Square) and Load game (Circle) do nothing; a name taking the
+ * focus is noted for the pick panel, and the game shows it (its stats, the rider). @return 1 when handled
+ */
+extern "C" int PcHook_char_select_event(struct cFEStateCharSelect* state, struct cUIThing* widget, unsigned int event)
+{
+    if (!gChange.on)
+        return 0;
+    gChange.state = state;
+    int index = widget->mMiscData;
+    int c = index >= 0 && index < kPcHubCharacters ? cFEStateCharSelect_characterOrder[index] : -1;
+    switch (event) {
+    case cUIState::kONGAINFOCUS:
+        if (c >= 0)
+            gChange.highlight = c;
+        return 0;
+    case cUIState::kONNEXT:
+        if (c >= 0)
+            LeaveCharSelect(state, c, false);
+        return 1;
+    case cUIState::kONPREV:
+        LeaveCharSelect(state, -1, false);
+        return 1;
+    case cUIState::kONOPTION:
+    case cUIState::kONMISC:
+        return 1;
+    default:
+        return 0;
+    }
+}
+
+/**
+ * char_select_stats (cFEStateCharSelect::updateWidget): while a Change rider is up, the stats panel shows the online
+ * rule (HUB.md section 13): each attribute at the character's maximum (tBEStatDefault's levels, 5 points each).
+ */
+extern "C" void PcHook_char_select_stats(struct cFEStateCharSelect* state, int character, int* stats)
+{
+    (void)state;
+    if (!gChange.on || character < 0 || character >= kPcHubCharacters)
+        return;
+    const tBEStatDefault& m = cBELibrary_statDefault[character];
+    const signed char order[7] = {m.cMaxAccel, m.cMaxEdging, m.cMaxSpeed, m.cMaxSpin, m.cMaxStability,
+                                  m.cMaxToughness, m.cMaxTrick};    // updateWidget's: NumAttr0 .. 6
+    for (int i = 0; i < 7; i++)
+        stats[i] = order[i] * 5;
+}
+
+/**
+ * char_select_render (cFEStateCharSelect::onRender2D): Change rider's online frame over the game's screen: the
+ * pick panel (the pick being changed, the six picks with the new rider in orange and a swap in amber, the online
+ * stats rule) and the online prompt bar; the game's own help and description are hidden. Fades out as it leaves.
+ */
+extern "C" void PcHook_char_select_render(struct cFEStateCharSelect* state)
+{
+    if (!gChange.on && gChange.state != state)
+        return;
+    gChange.state = state;
+    CharSelectFrame(state, gChange.rank, gChange.highlight, gChange.on ? -1 : gChange.leaveFrame);
 }

@@ -390,20 +390,42 @@ struct sPass {
     int atlasVersion;
 } gPass;
 
-int Create(ID3D11Device* device)
+ID3DBlob* gCompiled[2];                 // GfxUiPrecompile's vertex and pixel shaders (0: not compiled)
+
+/** Compiles the pass's two shaders into gCompiled (d3dcompiler at run time). @return 1 when both compiled */
+int Compile()
 {
+    if (gCompiled[0] && gCompiled[1])
+        return 1;
     typedef HRESULT(WINAPI * tCompile)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR, LPCSTR,
                                        UINT, UINT, ID3DBlob**, ID3DBlob**);
     HMODULE dll = LoadLibraryA("d3dcompiler_47.dll");
     tCompile compile = dll ? (tCompile)(void*)GetProcAddress(dll, "D3DCompile") : 0;
     ID3DBlob *vs = 0, *ps = 0, *errors = 0;
     int ok = compile && SUCCEEDED(compile(kShader, sizeof kShader - 1, "ui", 0, 0, "vs", "vs_4_0", 0, 0, &vs, &errors))
-             && SUCCEEDED(compile(kShader, sizeof kShader - 1, "ui", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors))
-             && SUCCEEDED(device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), 0, &gPass.vs))
-             && SUCCEEDED(device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), 0, &gPass.ps));
+             && SUCCEEDED(compile(kShader, sizeof kShader - 1, "ui", 0, 0, "ps", "ps_4_0", 0, 0, &ps, &errors));
     if (errors)
         HostLog("gfx", "D3D11: ui pass shader: %.400s", (const char*)errors->GetBufferPointer());
-    Release(vs), Release(ps), Release(errors);
+    Release(errors);
+    if (!ok) {
+        Release(vs), Release(ps);
+        return 0;
+    }
+    gCompiled[0] = vs, gCompiled[1] = ps;
+    return 1;
+}
+
+int Create(ID3D11Device* device)
+{
+    unsigned long long t0 = HostMonotonicNs();
+    int compiled = gCompiled[0] && gCompiled[1];
+    int ok = Compile()
+             && SUCCEEDED(device->CreateVertexShader(gCompiled[0]->GetBufferPointer(), gCompiled[0]->GetBufferSize(), 0,
+                                                     &gPass.vs))
+             && SUCCEEDED(device->CreatePixelShader(gCompiled[1]->GetBufferPointer(), gCompiled[1]->GetBufferSize(), 0,
+                                                    &gPass.ps));
+    HostLog("gfx", "D3D11: ui pass: shaders %s (%.1f ms)",
+            compiled ? "compiled ahead (GfxUiPrecompile)" : "compiled now", (HostMonotonicNs() - t0) / 1e6);
     if (ok) {
         D3D11_BLEND_DESC bd;
         memset(&bd, 0, sizeof bd);
@@ -534,6 +556,11 @@ static void DrawPass(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11R
     saved.restore(context);
 }
 
+void GfxUiPrecompile()
+{
+    Compile();
+}
+
 void GfxUiDrawD3D11(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11RenderTargetView* target, int width,
                     int height, const int rect[4])
 {
@@ -541,5 +568,9 @@ void GfxUiDrawD3D11(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Re
     DrawPass(device, context, target, width, height, rect);
     if (GfxUiShown())
         Cost(t0);
+}
+#else
+void GfxUiPrecompile()
+{
 }
 #endif /* _WIN32 */

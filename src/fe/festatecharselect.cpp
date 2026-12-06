@@ -19,6 +19,7 @@
 #include "ui/uitext.h"
 #include "fe/festatecharselect.h"
 #include "main/ssxapp.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -185,6 +186,7 @@ INCLUDE_ASM("fe/festatecharselect", cFEStateCharSelect_onRender2D__FPv);
 void cFEStateCharSelect::onRender2D()
 {
     cUIState_onRender2D(this);
+    PC_HOOK(char_select_render, this); // PC: Change rider's online frame over it (pc/hub/hubriders.cpp)
 }
 #endif
 
@@ -394,6 +396,8 @@ void cFEStateCharSelect::onWidgetEvent(cUIThing* pWidget, unsigned int event)
     cUIThing* widget = pWidget;
     if (widget == 0)
         return;
+    if (PC_HOOK_HANDLED(char_select_event, this, widget, event))
+        return;                             // PC: Change rider, back to the online hub's Riders (pc/hub/hubriders.cpp)
     switch (event) {
     case cUIState::kONNEXT: {
         int on = 1;
@@ -547,6 +551,7 @@ void cFEStateCharSelect::updateWidget(signed char rider, signed char charID)
     stats[4] = cBEStatInterface_getHumanStability(iface, rider, charID);
     stats[5] = cBEStatInterface_getHumanToughness(iface, rider, charID);
     stats[6] = cBEStatInterface_getHumanTrick(iface, rider, charID);
+    PC_HOOK(char_select_stats, this, charID, stats); // PC: online, every rider's maximum (pc/hub/hubriders.cpp)
     int total = 0;
     for (int i = 0; i < 7; i++) {
         name.c[7] = '0' + i;

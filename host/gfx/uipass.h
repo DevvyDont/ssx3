@@ -63,6 +63,12 @@ void GfxUiSubmit(const sGfxUiQuad* quads, int count);
 /** The atlas: @p rgba (kGfxUiAtlasSize squared RGBA8, owned by the caller, kept alive), uploaded when @p version
  *  changes. */
 void GfxUiSetAtlas(const unsigned char* rgba, int version);
+/**
+ * Compiles the D3D11 pass's shaders ahead of its first frame (round UX3: pc/ui's warm-up thread, while the main menu
+ * is up, so the hub's first open does not wait for d3dcompiler). Any thread, before the pass first draws; a no-op off
+ * Windows and when they are compiled.
+ */
+void GfxUiPrecompile();
 
 /**
  * Where the last picture went in the window (D3D11; pixels): @p rect left, top, width, height, and the back buffer's
