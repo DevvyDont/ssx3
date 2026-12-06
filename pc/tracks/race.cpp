@@ -785,10 +785,16 @@ void Forces(cRider* r, LapRider& st)
         st.lifting = 0;
 }
 
-/** Whether the lap gate runs: an imported track's race with a gate. */
+/**
+ * Whether the lap gate runs: an imported track's race or standalone free ride (PcFreeRideStandalone), with a gate.
+ * Tricky runs its laps in free ride as in a race: the lap counter's start value tests the course alone (4 on
+ * Megaplex: 0x116fac .. 0x117008), and the race-line events (0x11a348: the marker, the finish at counter 0) step
+ * aside only for the tutorial (its object at the race manager's +52; FREERIDE.md 5).
+ */
 int LapsOn(void)
 {
-    return sRace.lapPasses > 1 && PcTracksActive() && cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE;
+    return sRace.lapPasses > 1 && PcTracksActive() &&
+           (cBENewRaceInterface_newRace.cGameMode == kGAMEMODE_RACE || PcFreeRideStandalone());
 }
 
 /**
