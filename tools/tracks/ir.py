@@ -53,6 +53,7 @@ SCHEMA_122 = "1.22.0"        # written when the manifest has catch_up (IR.md 31,
 SCHEMA_123 = "1.23.0"        # written when the manifest's rider_rules has rail_body_spheres (IR.md 32, round R4D)
 SCHEMA_124 = "1.24.0"        # written when a pickup's box is on an animated part (`part`, `part_box`, `spin_box`;
                              # IR.md 34, round T5F6)
+SCHEMA_129 = "1.29.0"        # written when the lens chunk is present (IR.md 37, round R2K)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -160,6 +161,9 @@ CHUNKS = {
     # schema 1.19
     "screens.json": ("screens", "render"),
     "screens.bin": ("blob", "render"),
+    # schema 1.29
+    "lens.json": ("lens", "render"),
+    "lens.bin": ("blob", "render"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -291,6 +295,8 @@ class IR:
         self.particle_images = None     # schema 1.15: particles.bin's bytes (the images' RGBA8, PS2 alpha)
         self.screens = None         # schema 1.19 (IR.md 29): screens.json's object (flags, movies, video), or None
         self.screen_frames = None   # schema 1.19: screens.bin's bytes (the video's frames, RGBA5551)
+        self.lens = None            # schema 1.29 (IR.md 37): lens.json's object (lights, sprites, image), or None
+        self.lens_image = None      # schema 1.29: lens.bin's bytes (the image's RGBA8, PS2 alpha)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -370,6 +376,9 @@ def encode_files(ir):
     if ir.screens is not None:
         files["screens.json"] = canonical_json(ir.screens)
         files["screens.bin"] = pack_chunk("blob", 1, bytes(ir.screen_frames or b""))
+    if ir.lens is not None:
+        files["lens.json"] = canonical_json(ir.lens)
+        files["lens.bin"] = pack_chunk("blob", 1, bytes(ir.lens_image or b""))
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -455,7 +464,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_124 if _has_124(ir) else \
+    m["schema"] = SCHEMA_129 if ir.lens is not None else \
+        SCHEMA_124 if _has_124(ir) else \
         SCHEMA_123 if "rail_body_spheres" in m.get("rider_rules", {}) else \
         SCHEMA_122 if "catch_up" in m else \
         SCHEMA_121 if _has_121(ir, m) else \
@@ -587,6 +597,11 @@ def read(d, check_canonical=False):
             raise IRError("screens.json without screens.bin")
         ir.screens = _load_json(listed["screens.json"], "screens.json")
         ir.screen_frames = unpack_chunk(listed["screens.bin"], "blob", 1)
+    if "lens.json" in listed:
+        if "lens.bin" not in listed:
+            raise IRError("lens.json without lens.bin")
+        ir.lens = _load_json(listed["lens.json"], "lens.json")
+        ir.lens_image = unpack_chunk(listed["lens.bin"], "blob", 1)
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

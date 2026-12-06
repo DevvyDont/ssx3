@@ -92,4 +92,5 @@ transition_alpha	src/visualfx/boardwakefx.cpp:cTransitionMan::render	online: the
 game_render_top	src/main/ssxapp.cpp:cGame::render	online: the intro skip's fade to black, the barrier's fade in and WAITING FOR PLAYERS (pc/net/prerace.cpp)	-
 game_render_views	src/main/ssxapp.cpp:cGame::render	online: the wait at the load barrier shows the countdown's camera behind the local rider (pc/net/prerace.cpp)	-
 track_particles_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky particle emitters, after SSX 3's own particles (pc/tracks/particles.cpp)	-
+track_lens_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky light lens effect (ring, glow, star), after SSX 3's light halos, per view (pc/tracks/lens.cpp)	-
 look_profile	src/be/belibrary.cpp:cBEBoltInterface::getCharProfile	the online hub's scene riders: profiles 8 and up are lobby members' looks, not saved profiles (pc/hub/hubscene.cpp)	-

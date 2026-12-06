@@ -705,6 +705,43 @@ def check_particles(ir, errs, info):
                 (len(ems), len(fires), len(carriers), len(p.get("instances", [])), len(p.get("images", []))))
 
 
+def check_lens(ir, errs, info):
+    """IR 1.29's lens chunk (IR.md 37): the image's RGBA8 in lens.bin, one entry per light type (0x10, 0x20, 0x40)
+    with a radius and a pull, sprites on a quarter of the image, a depth limit and per-view count, lights of those
+    types with finite positions and colours."""
+    c = ir.lens
+    if c is None:
+        return
+    fin = lambda h: isinstance(h, str) and len(h) == 8 and math.isfinite(struct.unpack(">f", bytes.fromhex(h))[0])
+    val = lambda h: struct.unpack(">f", bytes.fromhex(h))[0]
+    im = c.get("image", {})
+    w, h = im.get("width", 0), im.get("height", 0)
+    if w < 2 or h < 2 or len(ir.lens_image or b"") != 4 * w * h:
+        errs.append("lens.json: the image (%r x %r) and lens.bin (%d bytes)" % (w, h, len(ir.lens_image or b"")))
+    types = c.get("types", [])
+    flags = [t.get("flag") for t in types]
+    if sorted(flags) != sorted(set(flags)) or not set(flags) <= {0x10, 0x20, 0x40} or \
+            not all(fin(t.get("radius")) and fin(t.get("pull")) and val(t["radius"]) > 0 for t in types):
+        errs.append("lens.json: the types %r" % (flags,))
+    for sp in c.get("sprites", []):
+        if sp.get("quarter") not in ([0, 0], [1, 0], [0, 1], [1, 1]) or not all(fin(sp.get(k)) for k in
+                                                                                 ("alpha", "base", "gain")) or \
+                not isinstance(sp.get("spin"), bool):
+            errs.append("lens.json: sprite %r" % (sp,))
+            break
+    if not 1 <= len(c.get("sprites", [])) <= 4 or not fin(c.get("max_depth")) or val(c["max_depth"]) <= 0 or \
+            not 1 <= c.get("per_view", 0) <= 32 or len(c.get("sample", [])) != 2 or \
+            not all(isinstance(x, int) and 1 <= x <= 64 for x in c["sample"]):
+        errs.append("lens.json: the sprites' count, max_depth, per_view or sample")
+    for lt in c.get("lights", []):
+        if lt.get("type") not in flags or len(lt.get("pos", [])) != 3 or len(lt.get("colour", [])) != 3 or \
+                not all(fin(x) for x in lt["pos"] + lt["colour"]):
+            errs.append("lens.json: light %r" % (lt.get("source"),))
+            break
+    info.append("lens: %d lights, %d sprites, %d per view" % (len(c.get("lights", [])), len(c.get("sprites", [])),
+                                                               c.get("per_view", 0)))
+
+
 def check_screens(ir, errs, info):
     """IR 1.19's screens chunk (IR.md 29): flags with an 8 x 2 grid (rows, texture coordinates), a draw matrix and a
     colour on instances the IR has; movies on instances the IR has, with the video's frames in screens.bin."""
@@ -814,6 +851,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_crowds(ir, errs, info)
     check_particles(ir, errs, info)
     check_screens(ir, errs, info)
+    check_lens(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

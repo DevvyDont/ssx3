@@ -28,8 +28,8 @@
 // track_reset_begin, track_reset_path, track_path_switch (pc/tracks/aipath.cpp);
 // track_warp (pc/tracks/catchup.cpp);
 // track_music_location, track_music_peak (pc/tracks/music.cpp); track_world_sound, spu_reverb_area
-// (pc/tracks/sounds.cpp); track_particles_render (pc/tracks/particles.cpp); freeride_hud, freeride_start,
-// freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
+// (pc/tracks/sounds.cpp); track_particles_render (pc/tracks/particles.cpp); track_lens_render (pc/tracks/lens.cpp);
+// freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return
 // (pc/fe/trackpacks.cpp); main_menu_online,
 // main_menu_select (pc/hub/hubpages.cpp); char_setup_event, char_select_event,

@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 32   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 37   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -86,6 +86,7 @@ COMPILER_VERSION = 32   # bumped when the output for the same IR changes (2: T2'
                         # surfaces one per model node (COMPILER.md 31)
                         # 32: a hidden instance is never drawn: its record (or the none record it takes) has no
                         # InitFlags bit 16 (the shatter twins drew over their panes: T5F6B, COMPILER.md 32)
+                        # 37: IR 1.29's lens chunk as the .lfx member (Tricky's per-light LensFX: R2K, COMPILER.md 34)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -1185,6 +1186,13 @@ def main():
         return 1
     if scn:
         members.append(scn)
+    try:
+        lfx = PTC.lens_member(ir, low)      # the lights' lens effect (round R2K)
+    except PTC.PtcError as e:
+        print("compile: %s" % e, file=sys.stderr)
+        return 1
+    if lfx:
+        members.append(lfx)
     try:
         beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
     except CompileError as e:

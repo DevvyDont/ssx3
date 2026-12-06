@@ -114,3 +114,46 @@ def screens_member(ir, low, handles_of):
                          1 if v.get("loop") else 0)
     body = b"".join(b for _, b in sorted(flags)) + b"".join(struct.pack("<I", h) for h in movies)
     return ("data/worlds/%s.scn" % low, head + body + frames)
+
+
+# ---- the lens member (round R2K; COMPILER.md 34): data/worlds/<world>.lfx ----------------------------------------
+# Little-endian: "PCTL", u32 version 1, u32 the type count, u32 the sprite count, u32 the light count, u32 the
+# image's width, u32 its height, u32 the entries kept per view, u32 the depth sample's width, u32 its height, f32 the
+# view depth limit; then
+# - per type (12 bytes): u32 the flag (0x10, 0x20, 0x40), f32 the world radius, f32 the pull towards the camera;
+# - per sprite (24 bytes): u16 u, v, w, h (texels: the image's quarter), f32 the alpha scale, f32 the size base,
+#   f32 the size's k^4 gain, u32 1 when it turns with the screen x;
+# - per light (28 bytes): u32 its type's flag, f32[3] the position, f32[3] the colour normalised (zero stays zero);
+# - the image's pixels: RGBA8 row-major, PS2 alpha (0x80 opaque).
+# pc/tracks/lens.cpp reads it; it is render only (no part of the sim id).
+LFX_VERSION = 1
+LFX_HEAD = struct.Struct("<4s9If")
+LFX_TYPE = struct.Struct("<Iff")
+LFX_SPRITE = struct.Struct("<4HfffI")
+LFX_LIGHT = struct.Struct("<I6f")
+
+
+def lens_member(ir, low):
+    """("data/worlds/<low>.lfx", bytes) for IR @p ir's lens chunk, or None (no chunk or no lights)."""
+    c = ir.lens
+    if not c or not c.get("lights"):
+        return None
+    f32 = lambda h: struct.unpack("<f", struct.pack("<I", int(h, 16)))[0]
+    im = c["image"]
+    w, h = im["width"], im["height"]
+    px = bytes(ir.lens_image or b"")
+    if len(px) != 4 * w * h:
+        raise PtcError("lens: the image is %d bytes, not %d x %d x 4" % (len(px), w, h))
+    body = b"".join(LFX_TYPE.pack(t["flag"], f32(t["radius"]), f32(t["pull"])) for t in c["types"])
+    for sp in c["sprites"]:
+        qx, qy = sp["quarter"]
+        body += LFX_SPRITE.pack(qx * w // 2, qy * h // 2, w // 2, h // 2, f32(sp["alpha"]), f32(sp["base"]),
+                                f32(sp["gain"]), 1 if sp["spin"] else 0)
+    for lt in c["lights"]:
+        col = [f32(x) for x in lt["colour"]]
+        n = sum(x * x for x in col) ** 0.5
+        col = [x / n for x in col] if n else col
+        body += LFX_LIGHT.pack(lt["type"], *[f32(x) for x in lt["pos"]], *col)
+    head = LFX_HEAD.pack(b"PCTL", LFX_VERSION, len(c["types"]), len(c["sprites"]), len(c["lights"]), w, h,
+                         c["per_view"], c["sample"][0], c["sample"][1], f32(c["max_depth"]))
+    return ("data/worlds/%s.lfx" % low, head + body + px)

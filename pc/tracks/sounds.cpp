@@ -774,6 +774,7 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     PcTracksCrowdsLoad(world, path);
     PcTracksParticlesLoad(world, path);
     PcTracksScreensLoad(world, path);
+    PcTracksLensLoad(world, path);
     snprintf(want, sizeof want, "data/worlds/%s.snd", world);
     if (!Member(path, want, &off, &len))
         return;
@@ -923,6 +924,7 @@ extern "C" void PcTracksSoundsClear(void)
     PcTracksCrowdsClear();
     PcTracksParticlesClear();
     PcTracksScreensClear();
+    PcTracksLensClear();
     if (sSnd.loaded) {
         cSSXAudio* audio = cAudioInterface_bxAudio();
         if (audio) {

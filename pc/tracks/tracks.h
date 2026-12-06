@@ -153,6 +153,14 @@ void PcTracksScreensClear(void);
 void PcTracksScreensTick(struct cGame* game);
 
 /**
+ * Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; notes/tracks/TRICKY.md 38). PcTracksLensLoad: world
+ * @p world's .lfx member (from PcTracksSoundsLoad); PcTracksLensClear: none. Hook track_lens_render (cGame::render,
+ * per view) draws it. Presentation only.
+ */
+void PcTracksLensLoad(const char* world, const char* path);
+void PcTracksLensClear(void);
+
+/**
  * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.
  */

@@ -3600,6 +3600,7 @@ bool cGame::render()
         cGame_renderModels(this, world);
         cGame_renderFogVolumes(this, world);
         cGame_renderLightHalos(this, world, i);
+        PC_HOOK(track_lens_render, this, i);    // PC: an imported track's Tricky light lens effect (pc/tracks/lens.cpp)
         GrMan->m_pCurrentDrawState->m_bitGroups[2] = ((int)GrMan->m_pCurrentDrawState->m_bitGroups[2] & ~0x3E0) | 0x40;
         cGame_renderPatches(this, world);
     }

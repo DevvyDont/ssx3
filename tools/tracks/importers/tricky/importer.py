@@ -34,6 +34,7 @@ import ssh  # noqa: E402
 import race  # noqa: E402
 import behaviours  # noqa: E402
 import crowds  # noqa: E402
+import lensfx  # noqa: E402
 import particles  # noqa: E402
 import sounds  # noqa: E402
 import surfaces  # noqa: E402
@@ -42,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 35           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 37           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -89,6 +90,7 @@ IMPORTER_VERSION = 35           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 32: a material with flag 0x40000 is translucent (Tricky's depth-sorted list), 0x20000
                                 # cut-out (T5F6B: the glass's flicker)
                                 # 35: a UVScroll's mode 2 as AddUVScroll Type 2 (the jumbotrons' slats turn back; R2J)
+                                # 37: the lens chunk (IR 1.29, R2K): Tricky's per-light LensFX (lensfx.py)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -390,6 +392,8 @@ def build(world):
     # the screens chunk (IR 1.19; TRICKY.md 26): Tricky's waving flags and the jumbotron's video
     out.screens, out.screen_frames = screens.build(world, up, sd, data, pinst, iid_of, names, world_objects._bake,
                                                    unsupported, out.provenance)
+    # the lens chunk (IR 1.29; TRICKY.md 38): the ring, glow and star Tricky draws at its flagged lights
+    out.lens, out.lens_image = lensfx.build(world, up, code, data, pbd, unsupported, out.provenance)
     # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
     # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])

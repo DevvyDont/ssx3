@@ -352,6 +352,9 @@ PC_HOOK_DECL(game_render_views, (struct cGame* game));
 /* Tricky's particle emitters (pc/tracks/particles.cpp, round R2F; notes/tracks/TRICKY.md 24): track_particles_render
  * (cGame::render, after SSX 3's own particles) draws an imported track's live emitters. */
 PC_HOOK_DECL(track_particles_render, (struct cGame* game));
+/* Tricky's per-light lens effect (pc/tracks/lens.cpp, round R2K; notes/tracks/TRICKY.md 38): track_lens_render
+ * (cGame::render, after SSX 3's light halos, per view) draws an imported track's lights' ring, glow and star. */
+PC_HOOK_DECL(track_lens_render, (struct cGame* game, int view));
 /* The online hub's rider scene (round H4, pc/hub/hubscene.cpp; notes/online/HUB.md section 17): a profile index from
  * kPcHubLookProfile (8) up names a scene rider's look (a lobby member's character and gear), not a saved profile.
  * look_profile (cBEBoltInterface::getCharProfile) sets *record to that look's character record; for any other index
