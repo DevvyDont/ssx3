@@ -274,11 +274,19 @@ struct PcHubStanding {
     int slot;                   ///< the descriptor slot
 };
 
+/** Round H6: how a race ended (race.results' `outcome`; HUB.md section 18). */
+enum PcHubRaceOutcome {
+    kPcHubRaceFinished = 0,     ///< "finished" (or no outcome: before H6): the standings are the race's
+    kPcHubRaceCalledOff,        ///< "called_off": nobody joined before the server's load cap (no standings)
+    kPcHubRaceFailed,           ///< "failed": the race server did not start, or ended with no standings
+};
+
 /** race.results: the last race (HUB.md section 2.6). */
 struct PcHubLastRace {
     bool known;
     int raceId;
     bool fromLobby;
+    int outcome;                ///< round H6: PcHubRaceOutcome
     PcHubTrack track;
     int count;
     PcHubStanding riders[kPcHubSlots];  ///< by place
@@ -396,11 +404,35 @@ int PcHubLobbyStart(void);
 int PcHubRaceAgain(bool yes);
 /** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin). */
 int PcHubRejoin(void);
+/** Round H6: why a race hand-off ended (PcHubTakeRaceFailure). */
+enum PcHubRaceFailure {
+    kPcHubFailNone = 0,
+    kPcHubFailConnect,          ///< the race server did not answer, or pc/net refused (H3): AUTO rides on
+    kPcHubFailCalledOff,        ///< the service called the race off first (nobody joined in time)
+    kPcHubFailNotRun,           ///< the race's server never started
+    kPcHubFailOver,             ///< the race ended first (a late rejoin)
+};
+
 /**
- * Round H3: the newest race hand-off failure (the race server unreachable, a refusal), once: @return 1 with the
- * reason in @p why (the error popup), else 0.
+ * Round H3: the newest race hand-off failure, once: @return its PcHubRaceFailure with the reason in @p why (the error
+ * popup), else 0. Round H6: a race.results for the race being handed off ends the hand-off with its outcome.
  */
 int PcHubTakeRaceFailure(char* why, int size);
+/**
+ * Round H6: the error popup for a hand-off failure (PcHubTakeRaceFailure's @p kind and @p why): its title and body.
+ * A race the service ended first (called off, never started, over) has its own words; a connect failure is "Could not
+ * reach the race server", @p rejoin choosing the body's advice (the hub's Rejoin Race tile, or Rejoin Race on the hub).
+ */
+void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, int titleSize, char* body,
+                          int bodySize);
+/**
+ * Round H6: back from a race (hub_return): the Quick Match search that found it is over, so a queue still "found"
+ * goes back to idle (the service sends no queue.status after match.found; the hub's Quick Match tile read
+ * "Searching ... Starting..." after every quick match race).
+ */
+void PcHubSearchOver(void);
+/** Round H6: the last race's standings are worth showing (results in, with riders: not a called-off race). */
+bool PcHubLastRaceShown(void);
 
 // The model (the last state the service sent).
 const PcHubStatus& PcHubGetStatus(void);

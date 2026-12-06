@@ -94,6 +94,7 @@ struct cPCHubPlay : public cFEState {
         mDlgTitle[0] = mDlgBody[0] = 0;
         mShownStatus = kPcHubOk;
         mRejoinReq = 0;
+        mRejoinShown = 0;
     }
 
     virtual void onCreateScreen()
@@ -526,14 +527,18 @@ struct cPCHubPlay : public cFEState {
             }
         }
         char failWhy[200];
-        if (!mDialog && PcHubTakeRaceFailure(failWhy, sizeof failWhy)) {
-            char body2[320];        // round H3: a Rejoin's hand-off failed (the race server unreachable)
-            snprintf(body2, sizeof body2, "AUTO rides for you meanwhile. Try Rejoin Race again when your connection "
-                     "is back.\n(%s)", failWhy);
-            error("Could not reach the race server", body2);
+        int failKind;
+        if (!mDialog && (failKind = PcHubTakeRaceFailure(failWhy, sizeof failWhy)) != 0) {
+            char title2[48], body2[320];    // round H3: a Rejoin's hand-off failed (H6: or its race ended first)
+            PcHubRaceFailureText(failKind, failWhy, true, title2, sizeof title2, body2, sizeof body2);
+            error(title2, body2);
         }
         // round H3: Rejoin Race, while the service says this account is still in a race (S13)
         if (PcHubGetMe().activeRace > 0 && !PcHubRacing() && !down) {
+            if (mRejoinShown != PcHubGetMe().activeRace) {
+                mRejoinShown = PcHubGetMe().activeRace;     // round H6: once per race, for the tests' logs
+                HostLog("hub", "ui: Rejoin Race shown (race %d is still on)", mRejoinShown);
+            }
             snprintf(body, sizeof body, "Race %d is still on: AUTO rides for you", PcHubGetMe().activeRace);
             float rh = tile("rj", x, y, w, 0, "Rejoin race", 40.0f, body, kPcUiDefault,
                             "Back into your race: it loads, catches up, and you take over from AUTO.", &st, in);
@@ -1135,6 +1140,7 @@ struct cPCHubPlay : public cFEState {
     int mDialog;                    ///< kDlg*: the dialog up
     int mShownStatus;               ///< round H3: the status error whose popup was shown (statusPopup)
     int mRejoinReq;                 ///< round H3: the Rejoin Race request under way
+    int mRejoinShown;               ///< round H6: the race whose Rejoin Race tile was last logged as shown
     char mDlgTitle[64];
     char mDlgBody[kPcHubTextMax];
     char mCode[kPcHubCodeLen + 1];  ///< the code typed so far (kept when the sheet closes)

@@ -183,6 +183,11 @@ void cPCHubPage::onUpdate()
     PcHubEvent ev;
     while (!mLeaving && PcHubPoll(&ev))
         onHubEvent(ev);
+    if (!mLeaving && !PcHubRacing() && PcHubNeedsSignIn()) {
+        // round H6: H1's pages (online_ui = h1) go to the sign-in screen when the sign-in ends, as the pc/ui ones do
+        log("not signed in: the sign-in screen");
+        go(PcHubNewSignIn(mpEngine));
+    }
 }
 
 void cPCHubPage::layoutPanel()

@@ -11,7 +11,9 @@
 //      results, then the game module ends and the front end comes back: hook hub_return opens the hub (the lobby
 //      when this client is in one, else the hub's first page) in place of the title.
 // A session that fails before the load (the server unreachable, a refusal) ends with a log line; the player stays in
-// the hub (H3: the popups, Rejoin), and the server's bot rides the slot (AUTO).
+// the hub (H3: the popups, Rejoin), and the server's bot rides the slot (AUTO). Round H6: a race.results for the race
+// still being handed off (the service called it off, or its server never started) ends the hand-off with that
+// outcome's popup, and every return from a race asks the service for the account again (Rejoin Race after a leave).
 #include <stdio.h>
 #include <string.h>
 
@@ -50,6 +52,7 @@ int gReturn;                    ///< the next front end's start opens the hub (h
 int gRacesBack;                 ///< races this process came back from (SSX3_HUB_TEST's raced:N)
 char gFailWhy[200];             ///< round H3: the newest hand-off failure, for the error popup (PcHubTakeRaceFailure)
 bool gFailNew;
+int gFailKind;                  ///< round H6: PcHubTakeRaceFailure's kind (PcHubRaceFailure)
 unsigned int gReadyMs;          ///< when race.ready came (SSX3_HUB_TEST_HOLD)
 unsigned int gConnectMs;        ///< round H3: when the connect began, or the data hash was done if later
 const unsigned int kConnectWaitMs = 10000;
@@ -80,12 +83,16 @@ bool HoldConnect()
     return hold && atoi(hold) > 0 && PcHubNowMs() - gReadyMs < (unsigned int)atoi(hold);
 }
 
-/** The hand-off failed: back to idle, the reason in the log. */
-void Fail(const char* why)
+/** The hand-off failed: back to idle, the reason in the log (@p kind: PcHubRaceFailure). */
+void Fail(const char* why, int kind = kPcHubFailConnect)
 {
-    HostLog("hub", "race hand-off: %s; the race goes on without this client (AUTO), the hub stays up", why);
+    if (kind == kPcHubFailConnect)
+        HostLog("hub", "race hand-off: %s; the race goes on without this client (AUTO), the hub stays up", why);
+    else
+        HostLog("hub", "race hand-off: %s; the hand-off ends, the hub stays up", why);
     snprintf(gFailWhy, sizeof gFailWhy, "%s", why);
     gFailNew = true;
+    gFailKind = kind;
     PcNetHubReset();
     gStep = kStepIdle;
     memset(&gRace, 0, sizeof gRace);
@@ -106,6 +113,27 @@ void PcHubRaceReady(const PcHubRace& r)
     gRace = r;
     gStep = kStepReady;
     gReadyMs = PcHubNowMs();
+}
+
+/**
+ * Round H6: race.results (the client's sink, during a pump). Results for the race this client is still handing off
+ * (race.ready noted, or connecting) mean the service ended it before this client was in: called off at the server's
+ * load cap (no rider joined in time), or its server never started. The hand-off ends with the outcome's popup instead
+ * of the "no reply from the race server" that the late connect would give. A race already loading or running is left
+ * alone: its own end brings the front end back (hub_return).
+ */
+void PcHubRaceOver(const PcHubLastRace& r)
+{
+    if ((gStep != kStepReady && gStep != kStepConnecting) || r.raceId != gRace.raceId)
+        return;
+    char why[200];
+    snprintf(why, sizeof why, "race %d %s before this client joined", r.raceId,
+             r.outcome == kPcHubRaceCalledOff ? "was called off (nobody joined in time)"
+             : r.outcome == kPcHubRaceFailed  ? "did not start (no race server)"
+                                              : "is over");
+    Fail(why, r.outcome == kPcHubRaceCalledOff ? kPcHubFailCalledOff
+              : r.outcome == kPcHubRaceFailed  ? kPcHubFailNotRun
+                                               : kPcHubFailOver);
 }
 
 void PcHubRaceFrame(void)
@@ -167,7 +195,7 @@ int PcHubTakeRaceFailure(char* why, int size)
         return 0;
     gFailNew = false;
     snprintf(why, size, "%s", gFailWhy);
-    return 1;
+    return gFailKind;
 }
 
 /** The races this process came back from (hub_return's count; SSX3_HUB_TEST's raced:N). */
@@ -192,13 +220,17 @@ extern "C" int PcHook_hub_return(struct cUIEngine* ui)
     gRacesBack++;
     gStep = kStepIdle;
     PcNetHubReset();
+    // round H6: the account again: a race left before its end (a desync's leave, the pause menu's Quit) is still on
+    // for the service, with this account's slot on its bot: the hub then shows Rejoin Race (active_race)
+    int meReq = PcHubRequestMe();
+    PcHubSearchOver();      // and the Quick Match search that found the race is over (no stale "Searching")
     // the lobby screen: the lobby's post-race state, or (pc/ui's screens) a quick match's standings and its vote when
     // the results are in (the server reports at the race's end, so usually during this client's results screen)
     const PcHubLastRace& lr = PcHubGetLastRace();
     bool lobby = PcHubGetLobby().state != kPcHubLobbyNone;
-    bool quick = !lobby && PcHubNewUi() && lr.known && !lr.fromLobby && lr.raceId == gRace.raceId;
+    bool quick = !lobby && PcHubNewUi() && PcHubLastRaceShown() && !lr.fromLobby && lr.raceId == gRace.raceId;
     ui->mStateStack.push(lobby || quick ? PcHubNewLobby(ui, 0) : PcHubNewHub(ui, 0));
-    HostLog("hub", "back from race %d: the %s", gRace.raceId,
-            lobby ? "lobby" : quick ? "quick match's results and vote" : "hub (no results yet)");
+    HostLog("hub", "back from race %d: the %s; the account asked again (request %d)", gRace.raceId,
+            lobby ? "lobby" : quick ? "quick match's results and vote" : "hub (no results yet)", meReq);
     return 1;
 }

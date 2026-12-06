@@ -12,8 +12,8 @@
 //      (plat/textinput), the rules, the service's availability (asked 0.5 s after the typing stops), three suggestions
 //      (the service's for a taken name, else made from the #1 rider), Continue. Back asks first: the account stays
 //      signed in, and the name comes next time.
-// Signed in with a name: the hub (pc/hub/hubplay.cpp) with a toast. The hub and the lobby screens come here whenever
-// the sign-in ends (PcHubNeedsSignIn).
+// Signed in with a name: the hub (pc/hub/hubplay.cpp; round H6: H1's pages with online_ui = h1) with a toast. The hub
+// and the lobby screens (H1's pages too, since H6) come here whenever the sign-in ends (PcHubNeedsSignIn).
 #include <stdio.h>
 #include <string.h>
 #define HOST 1
@@ -109,7 +109,7 @@ struct cPCHubSignIn : public cFEState {
                      PcHubGetMe().name);
             PcUiToast(t, kPcUiToneInfo);
             HostLog("hub", "ui: signed in as %s: the hub", PcHubGetMe().name);
-            go(PcHubNewPlay(mpEngine, 0));
+            go(PcHubNewHub(mpEngine, 0));       // round H6: the hub online_ui picks (pc/ui, or H1's pages)
             return;
         }
         if (a.state == kPcHubAuthWaiting && !mOpened) {

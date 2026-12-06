@@ -988,8 +988,8 @@ void PcHubGo(cUIState* from, cUIState* next)
 
 cUIState* PcHubNewHub(cUIEngine* engine, int focus)
 {
-    if (PcHubNewUi() && PcHubNeedsSignIn())
-        return PcHubNewSignIn(engine);              // round H5: not signed in (nothing stored, or it ended)
+    if (PcHubNeedsSignIn())
+        return PcHubNewSignIn(engine);              // round H5: not signed in (H6: online_ui = h1 as well)
     if (PcHubNewUi())
         return PcHubNewPlay(engine, focus);         // round UX2: the hub on pc/ui (online_ui = new)
     return new ("cPCHubHome", 0, 0) cPCHubHome(engine, focus);
@@ -1033,8 +1033,7 @@ extern "C" int PcHook_main_menu_online(struct cFEStateMainMenu* state)
     (void)state;
     if (!PcHubEnabled())
         return 0;
-    if (PcHubNewUi())
-        PcUiWarm();             // round UX3: the hub's atlas and shaders get ready while the main menu is up
+    PcUiWarm();                 // round UX3: the hub's atlas and shaders (H6: the sign-in's with online_ui = h1 too)
     return 1;
 }
 

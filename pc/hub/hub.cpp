@@ -19,6 +19,7 @@
 
 extern signed char cFEStateCharSelect_characterOrder[];    // character select's order: index -> character id
 void PcHubRaceReady(const PcHubRace& r);                    // pc/hub/hubrace.cpp: a race.ready (the hand-off)
+void PcHubRaceOver(const PcHubLastRace& r);                 // and a race.results (round H6: ends a waiting hand-off)
 void PcHubRaceFrame(void);                                  // and its frame (after each pump)
 int PcHubRacesBack(void);                                   // and the races this process came back from
 
@@ -97,7 +98,14 @@ struct Client : public PcHubSink {
         }
         if (req.id == testReq)
             testReplied = true, testError = error;
+        bool over = req.kind == kPcHubReqRejoin && (error == kPcHubNotAllowed || error == kPcHubLobbyNotFound);
+        if (over && me_.activeRace == req.race) {
+            me_.activeRace = 0;         // round H6: the service refused the rejoin (the race is over): the tile goes
+            add(kPcHubMeChanged, 0, 0, 0, me_.name);
+        }
         add(kPcHubReply, req.id, req.kind, error, text && text[0] ? text : PcHubErrorText(error));
+        if (over)
+            PcHubRequestMe();           // and the account's own state again
     }
     virtual void status(const PcHubStatus& s)
     {
@@ -109,6 +117,11 @@ struct Client : public PcHubSink {
     {
         me_ = m;
         me_.known = true;
+        if (me_.activeRace > 0 && last_.known && last_.raceId == me_.activeRace) {
+            // round H6: an answer the service gave before the race's results (both cross on the way): it is over
+            HostLog("hub", "me: race %d is over (its results are in): no Rejoin", me_.activeRace);
+            me_.activeRace = 0;
+        }
         add(kPcHubMeChanged, 0, 0, 0, m.name);
     }
     virtual void queue(const PcHubQueue& q)
@@ -147,6 +160,14 @@ struct Client : public PcHubSink {
                     PcHubCharacterName(r.riders[i].character), r.riders[i].finished ? "" : " (did not finish)",
                     r.riders[i].autoRode ? " AUTO" : "");
         add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
+        if (r.outcome != kPcHubRaceFinished)
+            HostLog("hub", "race.results: race %d was %s", r.raceId,
+                    r.outcome == kPcHubRaceCalledOff ? "called off (nobody joined in time)" : "not run (no server)");
+        if (me_.activeRace > 0 && me_.activeRace == r.raceId) {
+            me_.activeRace = 0;         // round H6: the race this account could rejoin is over (Rejoin Race goes)
+            add(kPcHubMeChanged, 0, 0, 0, me_.name);
+        }
+        PcHubRaceOver(last_);           // round H6: a hand-off still waiting for this race ends (the popup's words)
     }
     virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount)
     {
@@ -623,6 +644,41 @@ const PcHubLobby& PcHubGetLobby(void) { return Get().lobby_; }
 const PcHubMatch& PcHubGetMatch(void) { return Get().match_; }
 const PcHubRace& PcHubGetRace(void) { return Get().race_; }
 const PcHubLastRace& PcHubGetLastRace(void) { return Get().last_; }
+
+void PcHubSearchOver(void)
+{
+    Client& c = Get();
+    if (c.queue_.state != kPcHubQueueFound)
+        return;
+    memset(&c.queue_, 0, sizeof c.queue_);
+    c.queue_.state = kPcHubQueueIdle;
+    c.add(kPcHubQueueChanged, 0, 0, 0, 0);
+}
+
+bool PcHubLastRaceShown(void)
+{
+    const PcHubLastRace& r = Get().last_;
+    return r.known && r.count > 0;
+}
+
+void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, int titleSize, char* body,
+                          int bodySize)
+{
+    if (kind == kPcHubFailCalledOff) {
+        snprintf(title, titleSize, "Race called off");
+        snprintf(body, bodySize, "The race was called off: nobody joined in time. No result counts.");
+    } else if (kind == kPcHubFailNotRun) {
+        snprintf(title, titleSize, "Race did not start");
+        snprintf(body, bodySize, "The race server did not start. No result counts. Try again.");
+    } else if (kind == kPcHubFailOver) {
+        snprintf(title, titleSize, "Race over");
+        snprintf(body, bodySize, "That race ended before you got back in.");
+    } else {
+        snprintf(title, titleSize, "Could not reach the race server");
+        snprintf(body, bodySize, "AUTO rides for you meanwhile. %s when your connection is back.\n(%s)",
+                 rejoin ? "Try Rejoin Race again" : "Choose Rejoin Race on the hub", why ? why : "");
+    }
+}
 const PcHubVote& PcHubGetVote(void) { return Get().vote_; }
 const PcHubAuth& PcHubGetAuth(void) { return Get().auth_; }
 

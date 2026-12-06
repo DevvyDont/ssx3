@@ -304,14 +304,14 @@ struct cPCHubUiScreen : public cFEState {
 
 // ======== Lobby ========
 
-enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone };
+enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail };
 
 struct cPCHubLobbyUi : public cPCHubUiScreen {
     explicit cPCHubLobbyUi(cUIEngine* engine)
         : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mDialog(kDlgNone), mKick(0),
-          mReadyReq(0), mStartReq(0)
+          mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0)
     {
-        mKickName[0] = mGoneBody[0] = 0;
+        mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
     }
 
   private:
@@ -344,7 +344,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 
     bool quickAfter() const
     {
-        return PcHubGetLobby().state == kPcHubLobbyNone && PcHubGetLastRace().known && !PcHubGetLastRace().fromLobby;
+        return PcHubGetLobby().state == kPcHubLobbyNone && PcHubLastRaceShown() && !PcHubGetLastRace().fromLobby;
     }
 
     void toggleReady()
@@ -382,6 +382,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 mReadyReq = 0;
             if (ev.request == mStartReq)
                 mStartReq = 0;
+            if (ev.request == mRejoinReq && mRejoinReq) {
+                mRejoinReq = 0;             // round H6: a refused rejoin (the race is over): its words
+                if (ev.error)
+                    PcUiToast(ev.text[0] ? ev.text : "That race is over.", kPcUiToneBad);
+            }
             break;
         default:
             break;
@@ -589,7 +594,22 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const PcHubMember* wait = firstWaiting();
         PcUiItemState st;
         memset(&st, 0, sizeof st);
-        if (quick) {
+        // round H6: a race this client left before its end (a desync's leave) is still on: Rejoin Race in the button
+        bool rejoin = !quick && PcHubGetMe().activeRace > 0 && !PcHubRacing() && l.state != kPcHubLobbyOpen;
+        if (rejoin) {
+            if (mRejoinShown != PcHubGetMe().activeRace) {
+                mRejoinShown = PcHubGetMe().activeRace;
+                HostLog("hub", "ui: lobby: Rejoin Race shown (race %d is still on)", mRejoinShown);
+            }
+            st = PcHubUiButton("cta", b, "Rejoin race", kPcUiDefault,
+                               "Your race is still on and AUTO rides for you: it loads, catches up, and you take "
+                               "over.", true, in);
+            if (st.activated && !mRejoinReq) {
+                mRejoinReq = PcHubRejoin();
+                sound(cUISoundInterface::kMenuSelect);
+                HostLog("hub", "ui: lobby: rejoin race %d: request %d", PcHubGetMe().activeRace, mRejoinReq);
+            }
+        } else if (quick) {
             const PcHubVote& v = PcHubGetVote();
             char clock[16];
             Clock(clock, sizeof clock, v.leftMs);
@@ -834,9 +854,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
-        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubGetLastRace().known ? 470.0f : 420.0f};
+        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubLastRaceShown() ? 470.0f : 420.0f};
         scene(safe, rosterW, card.y + card.h, in);
-        if (PcHubGetLastRace().known)
+        if (PcHubLastRaceShown())      // round H6: not a called-off race's (no standings)
             lastRace(card, in);
         else
             raceCard(card, in);
@@ -876,6 +896,19 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 mDialog = kDlgNone;
                 go(PcHubNewHub(mpEngine, 0));
             }
+        } else if (mDialog == kDlgFail) {
+            static const char* const kB[] = {"OK"};     // round H6: a rejoin's hand-off failed: the lobby stays
+            if (PcUiDialog(mGoneTitle, mGoneBody, kB, 1, 0, kPcUiToneBad) >= 0)
+                mDialog = kDlgNone;
+        }
+        char why[200];
+        int kind;
+        if (!mDialog && (kind = PcHubTakeRaceFailure(why, sizeof why)) != 0) {
+            PcHubRaceFailureText(kind, why, true, mGoneTitle, sizeof mGoneTitle, mGoneBody, sizeof mGoneBody);
+            mDialog = kDlgFail;
+            mSheet = kSheetClosed;
+            sound(cUISoundInterface::kMenuError);
+            HostLog("hub", "ui: dialog: %s: %s", mGoneTitle, mGoneBody);
         }
         // the screen's own actions
         if (!mDialog && !mSheet) {
@@ -928,9 +961,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     int mDialog;
     int mKick;
     char mKickName[kPcHubNameMax];
-    char mGoneTitle[32];
-    char mGoneBody[kPcHubTextMax];
+    char mGoneTitle[48];
+    char mGoneBody[320];            ///< the lobby gone (or round H6: a hand-off failure) popup
     int mReadyReq, mStartReq;
+    int mRejoinReq;                 ///< round H6: the Rejoin Race request under way
+    int mRejoinShown;               ///< round H6: the race whose Rejoin Race button was last logged as shown
 };
 
 // ======== Match found ========
@@ -938,7 +973,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 struct cPCHubFoundUi : public cPCHubUiScreen {
     explicit cPCHubFoundUi(cUIEngine* engine) : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false)
     {
-        mFailBody[0] = 0;
+        mFailBody[0] = mFailTitle[0] = 0;
     }
 
   private:
@@ -956,6 +991,23 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             HostLog("hub", "ui: race ready: race %d, slot %d, server %s (the hand-off to pc/net: round H2)",
                     PcHubGetRace().raceId, PcHubGetRace().slot, PcHubGetRace().server);
         }
+        const PcHubLastRace& lr = PcHubGetLastRace();
+        if (ev.type == kPcHubResultsChanged && !mReady && !mFail && lr.raceId == PcHubGetMatch().id
+            && lr.outcome != kPcHubRaceFinished) {
+            // round H6: the race ended before its race.ready (its server never started, or it was called off)
+            char why[96];
+            snprintf(why, sizeof why, "race %d ended before race.ready", lr.raceId);
+            fail(lr.outcome == kPcHubRaceCalledOff ? kPcHubFailCalledOff : kPcHubFailNotRun, why);
+        }
+    }
+
+    /** The failure popup (round H3; H6: the words by the failure's kind). */
+    void fail(int kind, const char* why)
+    {
+        mFail = true;
+        PcHubRaceFailureText(kind, why, false, mFailTitle, sizeof mFailTitle, mFailBody, sizeof mFailBody);
+        sound(cUISoundInterface::kMenuError);
+        HostLog("hub", "ui: dialog: %s: %s", mFailTitle, mFailBody);
     }
 
     cUIState* back()
@@ -964,7 +1016,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             return PcHubNewLobbyUi(mpEngine);
         // round H2: a quick match whose results are in (the Fake's race:S): the lobby screen's post-race view
         const PcHubLastRace& lr = PcHubGetLastRace();
-        if (lr.known && !lr.fromLobby && lr.raceId == PcHubGetRace().raceId)
+        if (PcHubLastRaceShown() && !lr.fromLobby && lr.raceId == PcHubGetRace().raceId)
             return PcHubNewLobbyUi(mpEngine);
         return PcHubNewHub(mpEngine, 0);
     }
@@ -1070,17 +1122,12 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
                      kPcUiAlignRight | kPcUiBold);
         }
         char why[200];
-        if (!mFail && PcHubTakeRaceFailure(why, sizeof why)) {
-            // round H3: the hand-off failed (the race server unreachable, a refusal): HUB.md 2.7's popup
-            mFail = true;
-            snprintf(mFailBody, sizeof mFailBody, "AUTO rides for you meanwhile. Choose Rejoin Race on the hub when "
-                     "your connection is back.\n(%s)", why);
-            sound(cUISoundInterface::kMenuError);
-            HostLog("hub", "ui: dialog: Could not reach the race server: %s", why);
-        }
+        int kind;
+        if (!mFail && (kind = PcHubTakeRaceFailure(why, sizeof why)) != 0)
+            fail(kind, why);    // round H3: the hand-off failed (HUB.md 2.7's popup); H6: or its race ended first
         if (mFail) {
             static const char* const kOk[] = {"OK"};
-            if (PcUiDialog("Could not reach the race server", mFailBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
+            if (PcUiDialog(mFailTitle, mFailBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
                 mFail = false;
                 go(back());
             }
@@ -1101,6 +1148,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
 
     bool mReady;
     bool mFail;                     ///< round H3: the hand-off's failure popup is up
+    char mFailTitle[48];
     char mFailBody[320];
 };
 
