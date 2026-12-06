@@ -26,6 +26,13 @@
 //    by the player's choice or after SSX3_RACE_RESULTS seconds (default 30; 0: at once, as before). Every process
 //    logs the race's standings at its end (the places and the final scores, simulation state), so the machines'
 //    results can be compared.
+//  - The results' replay (round G2, RACE.md section 12): the post-race replay re-simulates the race from its frames
+//    and the human's recorded commands, so it must draw what the race drew and read the attributes it read. The
+//    per-rider AIrand streams and the cast's stream go with each replay frame (hooks replay_frame_save and
+//    replay_frame_restore, next to the AIrandom state the frame keeps), and every tick from the race's end to the
+//    leave runs on the race's pinned profiles and attributes, the player's own being back between the ticks (for
+//    the results' overlays and saves). Without either, the replay left the race's path and a recorded command
+//    replayed in another control state read a grab id past kGrabDB: the second-race crash of rounds R2C2 / R2D.
 //  - The sound (round N3D): each machine has one view, so the split screen's side pan is off (hook snd_one_view) and
 //    another machine's human speaks as an AI rider does (snd_speaker); split screen is unchanged.
 #include <stdarg.h>
@@ -118,6 +125,16 @@ struct RollState {
     char pad[4096 - kPcRaceSlots * 6 * 4 - 8 - 6 * 4 - 4];
 } __attribute__((aligned(4096)));
 RollState sRoll;
+
+/** Round G2: the streams of sRoll at one replay frame's save (replay_frame_save), by the frame. */
+struct FrameStreams {
+    const struct cBxReplayFrame* frame;     // the replay frame (0: a free entry)
+    unsigned int rider[kPcRaceSlots][6];    // sRoll.rider at the save
+    unsigned int cast[6];                   // sRoll.cast at the save
+};
+const int kFrameStreams = 64;               // more than a cReplay's 16 frames plus the playback manager's own
+FrameStreams sFrameStreams[kFrameStreams];
+int sFrameStreamsNext;                      // the entry taken when none is free (round robin)
 
 /** The cast scope (script_cast): nesting depth, and BXrandom's state while the cast stream stands in for it. */
 struct CastScope {
@@ -220,6 +237,14 @@ unsigned char sOwnProfiles[kProfileBytes];
 enum { kStatBytes = 3 * 10 * sizeof(tBEStatDB) };
 unsigned char sOwnStats[kStatBytes];
 int sProfilesPinned;
+// Round G2: the race's profiles and attributes, kept from its end to the leave for the results' ticks (the post-race
+// replay re-simulates the race), and the player's own while a tick runs on them.
+unsigned char sRaceProfiles[kProfileBytes];
+unsigned char sRaceStats[kStatBytes];
+unsigned char sTickOwnProfiles[kProfileBytes];
+unsigned char sTickOwnStats[kStatBytes];
+int sResultsTables;                         // 1: the race's tables are kept (its end to the leave)
+int sResultsTablesIn;                       // 1: a results tick runs on them (tick_input to tick_end)
 
 /**
  * Round N3F: holds every pad of this machine neutral (PlatInputSetNeutral) from a descriptor race's load through its
@@ -248,6 +273,45 @@ void UnpinProfiles()
     memcpy(cBELibrary_profileLib, sOwnProfiles, sizeof sOwnProfiles);
     memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
     sProfilesPinned = 0;
+}
+
+/** Round G2: at the race's end, before UnpinProfiles: keeps the race's profiles and attributes for its results. */
+void KeepRaceTables()
+{
+    if (!sProfilesPinned)
+        return;
+    memcpy(sRaceProfiles, cBELibrary_profileLib, sizeof sRaceProfiles);
+    memcpy(sRaceStats, cBEStatInterface_currentStat, sizeof sRaceStats);
+    sResultsTables = 1;
+}
+
+/** Round G2 (tick_input): a results tick runs on the race's profiles and attributes, the player's own set aside. */
+void RaceTablesIn()
+{
+    if (!sResultsTables || sResultsTablesIn)
+        return;
+    memcpy(sTickOwnProfiles, cBELibrary_profileLib, sizeof sTickOwnProfiles);
+    memcpy(sTickOwnStats, cBEStatInterface_currentStat, sizeof sTickOwnStats);
+    memcpy(cBELibrary_profileLib, sRaceProfiles, sizeof sRaceProfiles);
+    memcpy(cBEStatInterface_currentStat, sRaceStats, sizeof sRaceStats);
+    sResultsTablesIn = 1;
+}
+
+/** Round G2 (tick_end, PcRaceTickPadsBack): the player's own profiles and attributes back after a results tick. */
+void RaceTablesOut()
+{
+    if (!sResultsTablesIn)
+        return;
+    memcpy(cBELibrary_profileLib, sTickOwnProfiles, sizeof sTickOwnProfiles);
+    memcpy(cBEStatInterface_currentStat, sTickOwnStats, sizeof sTickOwnStats);
+    sResultsTablesIn = 0;
+}
+
+/** Round G2: the race's tables are dropped (the leave, the next load). */
+void DropRaceTables()
+{
+    RaceTablesOut();
+    sResultsTables = 0;
 }
 
 /** Round N3F: character @p c's row @p to at its maximum levels (tBEStatDefault's cMax*, 5 points a level). */
@@ -820,6 +884,7 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     }
     if (!d || d->humans < 1 || d->humans > kHumans || localSlot < -1 || localSlot >= d->humans)
         return 0;
+    DropRaceTables();                                           // round G2: the previous race's results are over
     // the previous race's timeline, pads and cost go; the input files and the log stay for the process
     FileTrack keep[kPcRaceSlots];
     memcpy(keep, s.file, sizeof keep);
@@ -1048,6 +1113,7 @@ void LogStandings(const cGame* game)
  */
 void LeaveToMenus(struct cGame* game, const char* why)
 {
+    DropRaceTables();
     s.leaving = 1;
     if (s.results)
         HostLog("race", "back to the menus (%s, %.1f s after the results began)", why,
@@ -1200,6 +1266,8 @@ extern "C" void PcHook_race_seed(struct cGame* game)
             fclose(f);
         }
     }
+    memset(sFrameStreams, 0, sizeof sFrameStreams);    // round G2: no replay frame of an earlier race
+    sFrameStreamsNext = 0;
     if (s.phase != kLoading) {
         sRoll.on = 0;                   // an offline load after a descriptor race: the PS2's streams again
         sRoll.castOn = 0;
@@ -1255,6 +1323,51 @@ extern "C" void PcHook_script_cast(int on)
     if (++sCast.draws <= 20 && !PcRollbackResimulating())
         HostLog("race", "the scripts' cast ran on the race's stream (%u this race, race tick %d)", sCast.draws,
                 s.phase == kRunning ? s.curTick : -1);
+}
+
+/**
+ * replay_frame_save (cReplay::saveFrame, after AIrandom's state is written into the frame): in a descriptor race the
+ * per-rider streams and the cast's stream are kept with the frame (round G2), as the frame keeps AIrandom, the
+ * stream they stand in for. A frame saved again (its slot reused) replaces its entry.
+ * @param frame the replay frame being saved
+ */
+extern "C" void PcHook_replay_frame_save(struct cBxReplayFrame* frame)
+{
+    if (!sRoll.on && !sRoll.castOn)
+        return;
+    FrameStreams* e = 0;
+    for (int k = 0; k < kFrameStreams && !e; k++)
+        if (sFrameStreams[k].frame == frame)
+            e = &sFrameStreams[k];
+    for (int k = 0; k < kFrameStreams && !e; k++)
+        if (!sFrameStreams[k].frame)
+            e = &sFrameStreams[k];
+    if (!e) {
+        e = &sFrameStreams[sFrameStreamsNext];
+        sFrameStreamsNext = (sFrameStreamsNext + 1) % kFrameStreams;
+    }
+    e->frame = frame;
+    memcpy(e->rider, sRoll.rider, sizeof e->rider);
+    memcpy(e->cast, sRoll.cast, sizeof e->cast);
+}
+
+/**
+ * replay_frame_restore (cReplay::restoreFrame, after AIsetseed put the frame's AIrandom back): the frame's per-rider
+ * streams and cast stream back too (round G2), so the results' replay (and a replay's seek) draws what the race drew
+ * from that tick on. A frame this process did not save (none in an offline race) restores nothing more.
+ * @param frame the replay frame being restored
+ */
+extern "C" void PcHook_replay_frame_restore(struct cBxReplayFrame* frame)
+{
+    if (!sRoll.on && !sRoll.castOn)
+        return;
+    for (int k = 0; k < kFrameStreams; k++) {
+        if (sFrameStreams[k].frame == frame) {
+            memcpy(sRoll.rider, sFrameStreams[k].rider, sizeof sRoll.rider);
+            memcpy(sRoll.cast, sFrameStreams[k].cast, sizeof sRoll.cast);
+            return;
+        }
+    }
 }
 
 /** race_views (cGame::load's views): a descriptor race has one full-screen view. @return 1 for one view */
@@ -1419,6 +1532,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.atFinish = 1;
     if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
         s.finished = 1;                                         // the flow left the finish line (results, or a restart)
+        KeepRaceTables();                                       // round G2: the results' ticks ride on them
         UnpinProfiles();
         HostLog("race", "race %d over after race tick %d (game flow %d); %u casts on the race's stream%s; focus: %d "
                 "boxes, %d instances at most", s.races, s.curTick, game->mCurrentStateID, sCast.draws,
@@ -1484,6 +1598,7 @@ struct DevicePads {
 
 extern "C" void PcRaceTickPadsBack(void)
 {
+    RaceTablesOut();                                            // round G2: and a results tick's tables
     if (!sDevice.saved)
         return;
     sDevice.saved = 0;
@@ -1494,6 +1609,7 @@ extern "C" void PcRaceTickPadsBack(void)
 
 extern "C" void PcRaceTickInput(struct cGame* game)
 {
+    RaceTablesIn();                                             // round G2: a results tick (no-op otherwise)
     if (s.phase >= kLoading && !s.finished)
         ScrambleBx();
     if (s.phase >= kLoading && !s.countdown && game && game->AI

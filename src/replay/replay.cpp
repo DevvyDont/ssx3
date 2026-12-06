@@ -17,6 +17,7 @@
 #include "object/animcombonode.h"
 #include "object/animteeternode.h"
 #include "object/meshanimnode.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("replay/replay", cReplay_restoreFrame);
@@ -71,6 +72,7 @@ void cReplay::restoreFrame(cBxReplayFrame* stream)
     char buf[0x18];
     stream->read((char*)buf, 0x18);
     AIsetseed(buf);
+    PC_HOOK(replay_frame_restore, stream); // PC: the frame's per-rider AIrand streams back (pc/net/race.cpp)
     int savedValue;
     stream->read((char*)&savedValue, 4);
     cSortObjNode_ObjNodeSortIndex = savedValue;

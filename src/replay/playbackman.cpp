@@ -18,6 +18,7 @@
 #include "object/instancenode.h"
 #include "world/instancerecord.h"
 #include "bx/bigfile.h"
+#include "pc_hook.h"
 
 //100%
 INCLUDE_ASM("replay/playbackman", __12cPlaybackMani);
@@ -1272,6 +1273,7 @@ void cReplay::saveFrame(cBxReplayFrame* stream)
     cReplayFramePtr_writeRewind(out);
     AIgetseed(&timeStamp);
     out->write((const char*)&timeStamp, 0x18);
+    PC_HOOK(replay_frame_save, out); // PC: a descriptor race's per-rider AIrand streams kept (pc/net/race.cpp)
     id = cSortObjNode_ObjNodeSortIndex;
     out->write((const char*)&id, 4);
     id = cSortObjNode_ObjNodeNoSortIndex;

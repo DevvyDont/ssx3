@@ -44,6 +44,8 @@ track_music_location	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic, cS
 track_music_peak	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic	the mountain radio's peak ambience of the host event's location (pc/tracks)	-
 track_clear_colour	src/main/ssxapp.cpp:cGame::render; src/main/game.cpp:cGame_renderVideo	an imported track's frame clears to its source game's sky colour, not black (pc/tracks)	-
 script_cast	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine::GetScriptFromCategory	online: the cast (and OnStartScript's variations) from the race's own stream	-
+replay_frame_save	src/replay/playbackman.cpp:cReplay::saveFrame	online: a descriptor race's per-rider AIrand streams kept with each replay frame	-
+replay_frame_restore	src/replay/replay.cpp:cReplay::restoreFrame	online: the frame's per-rider AIrand streams back, so the results' replay follows the race	-
 net_results_menu	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: the results' menu is the original network game's (one choice, to the menus; pc/net)	-
 net_results_leave	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoNextOverlay	online: the results' choice 8 leaves the race for the menus, as the original network game's (pc/net)	-
 net_radar	src/fe/ovstatetrophy.cpp:cHUDRadar::renderTracker	online: the course-progress widget draws another human's icon and arrow in its player's colour (P1-P6, pc/net/colours.cpp)	-

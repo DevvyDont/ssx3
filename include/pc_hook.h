@@ -129,6 +129,12 @@ PC_HOOK_DECL(world_alloc, (struct cWorldCache* cache, int type, unsigned int key
  * draws, 0 after them. In a descriptor race they draw from a stream of the race's own (pc/net/race.cpp; notes/online/
  * RACE.md section 10): the cast poses the riders, and BXrand is the presentation's stream, drawn per view. */
 PC_HOOK_DECL(script_cast, (int on));
+/* cReplay::saveFrame, after the AI generator's state (AIgetseed) is written into a replay frame, and
+ * cReplay::restoreFrame, after it is read back (AIsetseed): a descriptor race's per-rider AIrand streams go with the
+ * frame (pc/net/race.cpp, round G2), so the results' replay re-simulates the race as it was ridden. */
+struct cBxReplayFrame;
+PC_HOOK_DECL(replay_frame_save, (struct cBxReplayFrame* frame));
+PC_HOOK_DECL(replay_frame_restore, (struct cBxReplayFrame* frame));
 /* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
  * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
 struct cWorldView;
