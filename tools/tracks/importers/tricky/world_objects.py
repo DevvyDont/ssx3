@@ -25,7 +25,10 @@ CHUNKS_V11 = {"models.json": ("models", "render"), "vertices.bin": ("vertices", 
               "instances.bin": ("instances", "sim"), "colors.bin": ("colors", "render"),
               "collision.json": ("collision", "sim"), "cvertices.bin": ("cvertices", "sim"),
               "cfaces.bin": ("cfaces", "sim"), "rails.json": ("rails", "sim")}
-MATERIAL_ALPHA = 0x60000        # PBD material flags: 0x20000 / 0x40000 on every texture with alpha (TRICKY.md 9.5)
+# PBD material flags (+64): Tricky files a mesh by them into its draw lists (0x1e2660; TRICKY.md 33): 0x40000 the
+# depth-sorted list 2 (translucent, the IR's "translucent"), else 0x20000 list 1 (the alpha-tested cut-out), else
+# list 0 (opaque); every texture with alpha has one of the two (TRICKY.md 9.5)
+MATERIAL_CUTOUT, MATERIAL_TRANSLUCENT = 0x20000, 0x40000
 NO_TEXTURE = 0xFFFF             # a PBD material's texture word when it has none (TRICKY.md 12)
 SKY_AMBIENT = round(1.992 * 128)  # the sky's vertex colour: Tricky's sky node lights it with an ambient of 1.992
                                  # (SLUS_203.26 0x1c7a78; x 128 by 0x1ce140), 255 on the 0x80 scale (TRICKY.md 15.2)
@@ -50,6 +53,13 @@ class ObjectsError(ValueError):
 
 def _mul(a, b):
     return [sum(a[4 * r + k] * b[4 * k + c] for k in range(4)) for r in range(4) for c in range(4)]
+
+
+def _blend(flags):
+    """A PBD material's IR blend from its flags, in the order Tricky's draw tests them (0x1e2660: 0x40000 first)."""
+    if flags & MATERIAL_TRANSLUCENT:
+        return "translucent"
+    return "cutout" if flags & MATERIAL_CUTOUT else "opaque"
 
 
 def _model_ir(m, mats_global, data, md, sid):
@@ -308,7 +318,7 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
                 unsupported.append({"source": sid, "what": "no texture (0xFFFF): texture -1, drawn untextured"})
             out.materials.append({"texture": -1 if untextured else tb + m["texture"], "texture2": -1,
                                   "clamp_u": False, "clamp_v": False,
-                                  "blend": "cutout" if m["flags"] & MATERIAL_ALPHA else "opaque", "reflect": False})
+                                  "blend": _blend(m["flags"]), "reflect": False})
             prov["materials"].append({"id": sid, "src": {"id": i, "flags": m["flags"], "texture_hi": m["texture_hi"],
                                                          "flipbook": m["flipbook"]}})
             # a flipbook (IR 1.7 `flip`): the images a TexFlip node steps through (TRICKY.md 18.3); frame 0 is the

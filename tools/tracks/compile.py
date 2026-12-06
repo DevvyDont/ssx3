@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 31   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 32   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -84,6 +84,8 @@ COMPILER_VERSION = 31   # bumped when the output for the same IR changes (2: T2'
                         # 31 (29 / 30 left unused): IR 1.24: a pickup's box on its animated part (the
                         # behaviour member's version 15: part, part box, spin box; T5F6); a box trigger's
                         # surfaces one per model node (COMPILER.md 31)
+                        # 32: a hidden instance is never drawn: its record (or the none record it takes) has no
+                        # InitFlags bit 16 (the shatter twins drew over their panes: T5F6B, COMPILER.md 32)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -722,15 +724,21 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     # a box record under a drawn instance is drawn (InitFlags bit 16: the instance's m_iFlags bit 0, without which the
     # world view never lists it; COMPILER.md 7): retail's box records are hidden triggers, an import's are props too
     drawn = {t[19] for t in instances if t[17] >= 0 and t[19] >= 0 and not t[21] & I.IF_HIDDEN}
+    # a none record only hidden instances with a model use (a shatter twin's) loses the drawn bit too, which the none
+    # default carries (IR.md 18 / 20: hidden is not drawn; Tricky draws a twin by its MeshAnim node alone, as
+    # cMeshAnimNode::render does whatever m_iFlags holds); a record with collision keeps its bits (its carrier)
+    undrawn = {t[19] for t in instances if t[17] >= 0 and t[19] >= 0} - drawn
+    undrawn = {k for k in undrawn if ir.collision["records"][k]["method"] == "none"}
     # a box record's surfaces are read per model node (objmap.record_from_ir): the most nodes of its instances' models
     bones = {}
     for t in instances:
         if t[17] >= 0 and t[19] >= 0:
             bones[t[19]] = max(bones.get(t[19], 1), len(ir.models[t[17]]["nodes"]))
     records = [OM.record_from_ir(r, rec_nat[k], r["model"] << 8 if r["model"] >= 0 else OM.NONE,
-                                 per[r["model"]] if r["model"] >= 0 else None, scripts, k in drawn, bones.get(k, 1))
+                                 per[r["model"]] if r["model"] >= 0 else None, scripts, k in drawn, bones.get(k, 1),
+                                 k in undrawn)
                for k, r in enumerate(ir.collision["records"])]
-    handles, none_rec = [], None
+    handles, none_rec, hidden_none_rec = [], None, None
     counts = [0, 0]
     imap = ([], [])
     # collision carriers (round T6A, COMPILER.md 10; objmap.carrier_model): an imported (hint-free) course instance
@@ -753,6 +761,15 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             records.append({"method": 0, "init": OM.INIT_DEFAULT["none"], "script": OM.NONE, "model": OM.NONE,
                             "surfaces": [[0x7149F2CA, 0, 0xFFFF0000]]})
         return none_rec
+
+    def hidden_none_handle():
+        """The none record without the drawn bit: a hidden instance's own (its collision carried elsewhere or none)."""
+        nonlocal hidden_none_rec
+        if hidden_none_rec is None:
+            hidden_none_rec = len(records)
+            records.append({"method": 0, "init": OM.INIT_DEFAULT["none"] & ~OM.INIT_DRAWN, "script": OM.NONE,
+                            "model": OM.NONE, "surfaces": [[0x7149F2CA, 0, 0xFFFF0000]]})
+        return hidden_none_rec
 
     animated = script_targets(ir)
     drawn_of, hit_of = {}, {}           # IR instance -> its compiled drawn instance, the one with its record
@@ -796,7 +813,10 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         i = OM.instance_from_ir(t, ir.colors, nat_k, m, vmaps, idx << 8 | sec, sec, sec, rid)
         out[sec].append((T_INST, idx, O.encode_instance(i, m)))
         if sec == 0:
-            handles.append(none_handle() if t[19] < 0 else t[19])
+            if t[19] >= 0:
+                handles.append(t[19])
+            else:
+                handles.append(hidden_none_handle() if t[17] >= 0 and t[21] & I.IF_HIDDEN else none_handle())
 
     for k, t in enumerate(instances):
         src = keep[k] if k < len(keep) else -1
