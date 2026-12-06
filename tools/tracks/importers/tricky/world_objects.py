@@ -269,7 +269,9 @@ def _inv_cm(seg):
 SHOWOFF_RAIL = re.compile(r"^Spline_RailMetal_?ShowOff_\d+$")    # the name fallback for a rail's modes
 
 
-def build(world, out, tex_base, unsupported, names=None, spline_names=None):
+def build(world, out, tex_base, unsupported, names=None, spline_names=None, triggers=()):
+    """The 1.1 chunks (IR.md 11) of @p world. @p triggers: Tricky instances kept as hidden triggers (IR 1.7: the
+    instance flag `hidden`, a trigger record; scripts.triggers)."""
     import ir as irmod
     code, up = world.info["code"], world.name
     data, sky = world.member(".pbd"), world.member("_sky.pbd")
@@ -282,6 +284,9 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
 
     # materials: the course's, then the sky's
     mat_base = {}
+    flipbooks = pbd.counted_lists(data, h["offsets"]["texture_flipbooks"], h["counts"]["texture_flipbooks"])[0] \
+        if h["counts"]["texture_flipbooks"] else []
+    n_flip = 0
     for tag, d, hh, tb, ntex in (("PBD", data, h, tex_base["%s.ssh" % code], n_img),
                                  ("SKY.PBD", sky, hs, tex_base["%s_sky.ssh" % code], n_sky)):
         mat_base[tag] = len(out.materials)
@@ -297,14 +302,21 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
                                   "blend": "cutout" if m["flags"] & MATERIAL_ALPHA else "opaque", "reflect": False})
             prov["materials"].append({"id": sid, "src": {"id": i, "flags": m["flags"], "texture_hi": m["texture_hi"],
                                                          "flipbook": m["flipbook"]}})
+            # a flipbook (IR 1.7 `flip`): the images a TexFlip node steps through (TRICKY.md 18.3); frame 0 is the
+            # material's own texture on every flipbook material on the disc
+            fb = m["flipbook"]
+            if tag == "PBD" and fb != -1 and 0 <= fb < len(flipbooks) and flipbooks[fb] and \
+                    all(0 <= x < ntex for x in flipbooks[fb]):
+                out.materials[-1]["flip"] = [tb + x for x in flipbooks[fb]]
+                n_flip += 1
             if m["texture_hi"] != 0xFFFF:
                 unsupported.append({"source": sid, "what": "a second texture (%d): not mapped (texture2 -1)"
                                     % m["texture_hi"]})
     flips = [m for m in pbd.materials(data, h) if m["flipbook"] != -1]
-    if flips:
+    if len(flips) > n_flip:
         unsupported.append({"source": "tricky:%s.PBD:table:texture_flipbooks" % up,
-                            "what": "%d texture flipbooks on %d materials: drawn with their first texture (T6)"
-                                    % (h["counts"]["texture_flipbooks"], len(flips))})
+                            "what": "%d of %d flipbook materials: not imported (an image outside the world's)"
+                                    % (len(flips) - n_flip, len(flips))})
 
     # models: the course's, then the sky's
     models_ir, verts, bake_n, nverts, model_vwm, model_base = [], [], [], [], [], []
@@ -407,6 +419,15 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
                                     "T5 behaviours: %s" % ", ".join("%s x%d" % kv
                                                                      for kv in sorted(kinds_trigger.items()))})
 
+    # hidden triggers (IR 1.7): a copy of their SSF record as SSX 3's box trigger (scripts.py)
+    trig_rec = {}
+    for n in sorted(triggers):
+        k = s["instances"][n]
+        if k not in trig_rec:
+            trig_rec[k] = len(records)
+            records.append({"method": "box", "model": -1, "trigger": True,
+                            "parts": [{"surface": -1, "bounce": _h(0.0), "grip": _h(0.0), "wall": False}]})
+
     # instances
     hidden = ssf.mode_hidden(s)
     inst_out, colors, skipped = [], bytearray(), Counter()
@@ -469,7 +490,10 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
         inst_modes.append(modes)
         drawn = bool(rec[3] & ssf.FLAG_DRAWN)
         col = s["instances"][n]
-        if not drawn and records[col]["method"] in ("none", "box"):
+        trigger = n in triggers and not drawn
+        if trigger:
+            col = trig_rec[col]
+        elif not drawn and records[col]["method"] in ("none", "box"):
             skipped[kind(n)] += 1
             continue
         if modes == 0:
@@ -488,11 +512,12 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None):
                 mat = rot
                 model, col = _scaled_variant(model, tuple(sc), col, n, sid)
                 scaled["baked"] += 1
-        if drawn:
+        if drawn or trigger:
             cidx = n_col
             colors += _bake(ins, bake_n[model])
             n_col += nverts[model]
-        inst_out.append((*mat, scale, model if drawn else -1, cidx, col, 0, 0, modes, 0, 0))
+        inst_out.append((*mat, scale, model if drawn or trigger else -1, cidx, col, 0,
+                         irmod.IF_HIDDEN if trigger else 0, modes, 0, 0))
         prov["instances"].append({"id": sid, "src": {"record": col, "flags": rec[3], "next": ins["next"],
                                                      "prev": ins["prev"]}})
         n_inst += 1

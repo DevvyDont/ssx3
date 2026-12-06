@@ -55,6 +55,8 @@
 #include "main/game.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
+#include "object/instancenode.h"
+#include "object/objnode.h"
 #include "world/instancerecord.h"
 #include "world/world.h"
 #include "world/worldcache.h"
@@ -113,7 +115,7 @@ struct Trigger {
 struct Target {
     unsigned int handle;    ///< index << 8 | section, as the world cache's tables are indexed
     unsigned int group;
-    unsigned int actions;   ///< kActHide, kActNoCollision
+    unsigned int actions;   ///< kActHide, kActNoCollision; or kActAnim alone
 };
 
 enum {
@@ -135,6 +137,7 @@ enum {
     kForceTubeEnd = 8,      ///< Tricky's TubeEndBoost (0x1418a8): the exit LapBoost picked
     kActHide = 1,
     kActNoCollision = 2,
+    kActAnim = 4,           ///< IR 1.7: a scripted door (no trigger boxes): open while its animation node runs
     kInstDrawn = 3,         ///< m_iFlags: both bits set = drawn (cSSXApp's visOk)
     kInstCollides = 0x60,   ///< m_iFlags: a static box (0x20) or an active node (0x40) (terrainIntersect)
     kLapTextTicks = 150,    ///< how long a lap text stays: Tricky's HUD message 13, 2.5 s (0x155ca0)
@@ -463,7 +466,21 @@ tInstanceRecord* InstanceOf(cGame* game, unsigned int handle)
     return (tInstanceRecord*)(unsigned long)(d.m_pDataTag[handle >> 8].m_bfuiMemLoc << 2);
 }
 
-/** Whether toggle group @p group is open: every target's action bits are clear (the instance records are the state). */
+/**
+ * Whether @p rec plays an animation its world script started (IR 1.7, COMPILER.md 15): its active node is an
+ * AnimObject, AnimDelta or AnimCombo (SSX 3's own nodes, in the rollback set) that has not completed.
+ */
+static int Animating(const tInstanceRecord* rec)
+{
+    cInstanceNode* n = rec ? rec->m_pActiveNode : 0;
+    return n && (n->isType(ATYPE_ANIMOBJECT) || n->isType(ATYPE_ANIMDELTA) || n->isType(ATYPE_ANIMCOMBO)) &&
+           !n->isComplete();
+}
+
+/**
+ * Whether toggle group @p group is open: every target's action bits are clear (the instance records are the state);
+ * a kActAnim target is open while it animates (Animating).
+ */
 int GroupOpen(cGame* game, unsigned int group)
 {
     int any = 0;
@@ -472,6 +489,12 @@ int GroupOpen(cGame* game, unsigned int group)
         if (g.group != group)
             continue;
         const tInstanceRecord* rec = InstanceOf(game, g.handle);
+        if (g.actions & kActAnim) {
+            if (!Animating(rec))
+                return 0;
+            any = 1;
+            continue;
+        }
         int mask = ((g.actions & kActHide) ? kInstDrawn : 0) | ((g.actions & kActNoCollision) ? kInstCollides : 0);
         if (rec && (rec->m_iFlags & mask))
             return 0;

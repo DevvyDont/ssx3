@@ -286,6 +286,16 @@ def check_materials(ir, errs):
             errs.append("%s: blend / clamp / reflect" % e)
         if m.get("reflect") and m.get("texture2", -1) < 0:
             errs.append("%s: reflect without texture2" % e)
+        if "flip" in m:         # schema 1.7 (IR.md 18.3): a texture-flip sequence, frame 0 first
+            fl = m["flip"]
+            if not isinstance(fl, list) or not 1 <= len(fl) <= FLIP_MAX or not all(isinstance(x, int) for x in fl):
+                errs.append("%s: flip: 1 to %d texture indices" % (e, FLIP_MAX))
+            else:
+                for x in fl:
+                    tex_ref(ir, x, "image", False, errs, e + " flip")
+
+
+FLIP_MAX = 64                   # a flip sequence's frames (Tricky's longest: 16)
 
 
 def check_sky(ir, errs):
@@ -441,14 +451,16 @@ def check_behaviours(ir, errs, info):
                             "side) or exits (3 unit dirs, speeds >= 0) or neither, z_target, snap >= 0, source" % e)
         elif kind == "toggle":
             acts = v.get("actions")
-            if not isinstance(acts, list) or not acts or any(a not in ("hide", "no_collision") for a in acts):
-                errs.append("%s: actions (hide, no_collision)" % e)
+            anim = acts == ["anim"]         # IR 1.7: a scripted door; its world script is the trigger
+            if not isinstance(acts, list) or not acts or not anim and \
+                    any(a not in ("hide", "no_collision") for a in acts):
+                errs.append("%s: actions (hide, no_collision; or anim alone)" % e)
             if not isinstance(v.get("instances"), list) or not v["instances"] or \
                     any(i not in ids for i in v["instances"]):
                 errs.append("%s: instances that resolve to IR instances (provenance ids)" % e)
-            if not isinstance(v.get("triggers"), list) or not v["triggers"] or \
+            if not isinstance(v.get("triggers"), list) or bool(v["triggers"]) == anim or \
                     any(not isinstance(t, dict) or not _box_ok(t) for t in v["triggers"]):
-                errs.append("%s: trigger boxes" % e)
+                errs.append("%s: trigger boxes (none for anim)" % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)
@@ -461,6 +473,57 @@ def check_behaviours(ir, errs, info):
     if count.get("lap_gate", 0) > 1:
         errs.append("behaviours.json: %d lap gates (at most 1)" % count["lap_gate"])
     info.append("behaviours: %s" % ", ".join("%d %s" % (n, k) for k, n in sorted(count.items(), key=str)))
+
+
+def _script_value(v, typ, nin):
+    """Whether @p v is a valid argument of field type @p typ ("i" int, "f" float, "id" an instance) (IR.md 18.1)."""
+    if typ == "id":
+        return v == "self" or v == -1 or (isinstance(v, dict) and set(v) == {"instance"} and
+                                          isinstance(v["instance"], int) and 0 <= v["instance"] < nin)
+    if typ == "f":
+        return _hexes([v], 1) is not None
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def check_scripts(ir, errs, info):
+    """IR 1.7's scripts chunk (IR.md 18): every call names a world-script function and its fields (wscript.CFUNCS)
+    with values of their types; instance references resolve; bindings name an IR instance once, with script indices
+    in range; a bound instance's events: focus and collide."""
+    sc = ir.scripts
+    if sc is None:
+        return
+    import wscript as W
+    if not isinstance(sc, dict) or not isinstance(sc.get("scripts"), list) or not isinstance(sc.get("bindings"), list):
+        errs.append("scripts.json: scripts and bindings lists")
+        return
+    nin, calls = len(ir.instances), 0
+    for k, s in enumerate(sc["scripts"]):
+        e = "scripts.json script %d" % k
+        if not isinstance(s, dict) or not isinstance(s.get("calls"), list) or not s["calls"] or \
+                not isinstance(s.get("source"), str):
+            errs.append("%s: calls (non-empty), source" % e)
+            continue
+        for c in s["calls"]:
+            calls += 1
+            if not (isinstance(c, list) and len(c) == 2 and c[0] in W.CFUNC_INDEX and isinstance(c[1], dict)):
+                errs.append("%s: a call is [function, {field: value}]: %r" % (e, c))
+                continue
+            fields = {name: "f" if isf else "i" for name, isf in W.FIELDS[W.CFUNC_INDEX[c[0]]].values()}
+            for f, v in c[1].items():
+                typ = "id" if f == "InstId" and f in fields else fields.get(f)
+                if typ is None or not _script_value(v, typ, nin):
+                    errs.append("%s: %s %s=%r" % (e, c[0], f, v))
+    seen = set()
+    for b in sc["bindings"]:
+        i = b.get("instance") if isinstance(b, dict) else None
+        if not isinstance(i, int) or not 0 <= i < nin or i in seen or set(b) - {"instance", "focus", "collide"} or \
+                not all(isinstance(b[x], int) and 0 <= b[x] < len(sc["scripts"]) for x in b if x != "instance"):
+            errs.append("scripts.json binding %r: an IR instance (once), focus / collide script indices" % (b,))
+            continue
+        seen.add(i)
+    hidden = sum(1 for t in ir.instances if t[21] & I.IF_HIDDEN)
+    info.append("scripts: %d scripts, %d calls, %d bound instances, %d hidden triggers"
+                % (len(sc["scripts"]), calls, len(seen), hidden))
 
 
 def validate_ir(ir, d, quiet=False, course=None, sky=None):
@@ -476,6 +539,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     validate_obj.check_objects(ir, errs, info)
     check_race(ir, errs, info)
     check_behaviours(ir, errs, info)
+    check_scripts(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

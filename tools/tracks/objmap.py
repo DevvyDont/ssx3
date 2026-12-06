@@ -645,6 +645,7 @@ def record_to_ir(r, model_index):
 
 
 INIT_DEFAULT = {"none": 0x10000, "mesh": 0x210000, "box": 0x200000, "spheres": 0x210000}     # [I] ARA1's commonest
+TRIGGER_SURFACE = 0xFFFF0002   # a box trigger's surface word: flags 2, type -1 (retail's triggers, WSCRIPT.md 3)
 INIT_DRAWN = 0x10000            # InitFlags bit 16 -> the instance's m_iFlags bit 0: drawn (the world view lists an
                                 # instance only with m_iFlags bits 0 and 1 set; FrustumIntersector_AddAllInstances*)
 
@@ -654,6 +655,11 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False):
     a drawn instance uses the record, so a hint-free box record gets the drawn bit (retail's are hidden triggers)."""
     nat = nat or {}
     meth = I.COLLIDE_METHODS.index(rec["method"])
+    if rec.get("trigger"):
+        # IR 1.7: SSX 3's box trigger (retail's form, WSCRIPT.md 3): method 2, one surface (0, 0, flags 2, type -1);
+        # a rider's hit runs the instance's collide script and nothing blocks it
+        return {"method": meth, "init": INIT_DEFAULT["box"] | (INIT_DRAWN if drawn else 0), "script": NONE,
+                "model": NONE, "surfaces": [[0, 0, TRIGGER_SURFACE]]}
     if "surfaces" in nat:
         surfs = [list(s) for s in nat["surfaces"]]
     else:

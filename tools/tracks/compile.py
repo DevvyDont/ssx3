@@ -42,8 +42,9 @@ import paths as P  # noqa: E402
 import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
+import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 11   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 12   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -52,7 +53,8 @@ COMPILER_VERSION = 11   # bumped when the output for the same IR changes (2: T2'
                         # rules word, T5B; 9: IR 1.5's sky clear colour in the sky member, R4; 10: IR 1.6: the
                         # behaviour member's version 4 (mesh reset volumes, LapBoost / TubeEndBoost data, the lap
                         # marker), T5C; 11: a hint-free box record under a drawn instance is drawn (InitFlags
-                        # 0x210000), R2A2A)
+                        # 0x210000), R2A2A; 12: IR 1.7's world scripts in the type-16 file, hidden triggers, material
+                        # flip tables, animated instances carry their own collision, R2A2B)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -213,6 +215,13 @@ def encode_material(m, nat, img_id):
     tex1 = img_id[m["texture2"]] if m["texture2"] >= 0 else -1
     if nat:
         return struct.pack("<hhIII", tex0, tex1, nat["word4"], nat["word8"], nat["flags"]) + bytes.fromhex(nat["tail"])
+    if m.get("flip"):
+        # IR 1.7: a texture-flip table follows the record (cChunkResolve::resolveMaterial points +0x10 at it when the
+        # word is not -1): the count, then one int per frame whose low half is the texture id (cTexFlipModifier's
+        # setupTexFlip / setupMaterialRecords)
+        fl = m["flip"]
+        return struct.pack("<hhIIIi", tex0, tex1, 0xFFFF, 0, material_flags(m), 0) + \
+            struct.pack("<i%di" % len(fl), len(fl), *[img_id[x] for x in fl])
     return struct.pack("<hhIIIi", tex0, tex1, 0xFFFF, 0, material_flags(m), -1)
 
 
@@ -285,7 +294,7 @@ BEH_HEADER = struct.Struct("<4s10I")    # magic, version, resets, forces, trigge
 BEH_RULE_NO_TAKEOFF_DAMPING = 1         # the rules word: no early take-off damping (hook takeoff_damping)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
-BEH_HIDE, BEH_NO_COLLISION = 1, 2       # a toggle target's actions
+BEH_HIDE, BEH_NO_COLLISION, BEH_ANIM = 1, 2, 4    # a toggle target's actions (anim: IR 1.7, a scripted door)
 BEH_NONE = 0xFFFFFFFF                   # a reset volume no toggle turns off
 
 
@@ -357,8 +366,10 @@ def behaviour_member(ir, handles_of=None):
             nf += 1
         elif b["kind"] == "toggle":
             acts = (BEH_HIDE if "hide" in b["actions"] else 0) | (BEH_NO_COLLISION if "no_collision" in b["actions"]
-                                                                  else 0)
+                                                                  else 0) | (BEH_ANIM if "anim" in b["actions"] else 0)
             hs = [h for i in b["instances"] for h in (handles_of or {}).get(ids[i], [])]
+            if acts == BEH_ANIM:
+                hs = hs[:1]     # the drawn instance plays the animation (its collision carrier, if any, does not)
             if not hs:
                 continue        # the door is not in this mode's world
             for t in b["triggers"]:
@@ -568,7 +579,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     scripts = ir.manifest.get("event_scripts") == "native"
     # a box record under a drawn instance is drawn (InitFlags bit 16: the instance's m_iFlags bit 0, without which the
     # world view never lists it; COMPILER.md 7): retail's box records are hidden triggers, an import's are props too
-    drawn = {t[19] for t in instances if t[17] >= 0 and t[19] >= 0}
+    drawn = {t[19] for t in instances if t[17] >= 0 and t[19] >= 0 and not t[21] & I.IF_HIDDEN}
     records = [OM.record_from_ir(r, rec_nat[k], r["model"] << 8 if r["model"] >= 0 else OM.NONE,
                                  per[r["model"]] if r["model"] >= 0 else None, scripts, k in drawn)
                for k, r in enumerate(ir.collision["records"])]
@@ -596,6 +607,30 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
                             "surfaces": [[0x7149F2CA, 0, 0xFFFF0000]]})
         return none_rec
 
+    animated = script_targets(ir)
+    drawn_of, hit_of = {}, {}           # IR instance -> its compiled drawn instance, the one with its record
+
+    def own_collision(t):
+        """An animated instance (a script's animation target) keeps its record when its model's mesh nodes pair with
+        its collide meshes (or trees) one to one and each node's box holds its part's box: the engine then tests each
+        part in its animated node's space (intersect_instanceIntersect), so the collision moves with the animation."""
+        rec = ir.collision["records"][t[19]]
+        mesh_nodes = [n for n in models[t[17]]["nodes"] if n["parts"]]
+        boxes = OM.carrier_boxes(coll_dec[rec["model"]], ir.collision["models"][rec["model"]])
+        if len(mesh_nodes) != len(boxes):
+            return False
+        vs = vert_src.get(t[17], verts)
+        tree = coll_dec[rec["model"]]["method"] == 3
+        for n, b in zip(mesh_nodes, boxes):
+            pts = [vs[p["first"] + k] for p in n["parts"] for k in range(sum(p["strips"]))]
+            for j in range(3):
+                lo, hi = min(v[j] for v in pts) - OWN_MARGIN, max(v[j] for v in pts) + OWN_MARGIN
+                if tree and not lo <= (b[j] + b[3 + j]) / 2 <= hi:     # a tree's box is its root sphere's: its centre
+                    return False
+                if not tree and (b[j] < lo or b[3 + j] > hi):
+                    return False
+        return True
+
     def emit(t, nat_k, src, carried):
         sec = t[20]
         if carried:
@@ -606,6 +641,11 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         idx = counts[sec]
         counts[sec] += 1
         imap[sec].append(src)
+        if sec == 0 and src >= 0:
+            if not carried or t[17] >= 0:
+                drawn_of.setdefault(src, idx)
+            if t[19] >= 0:
+                hit_of[src] = idx
         i = OM.instance_from_ir(t, ir.colors, nat_k, m, vmaps, idx << 8 | sec, sec, sec, rid)
         out[sec].append((T_INST, idx, O.encode_instance(i, m)))
         if sec == 0:
@@ -614,6 +654,9 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     for k, t in enumerate(instances):
         src = keep[k] if k < len(keep) else -1
         carry = carried(k, t)
+        if carry and t[17] >= 0 and src in animated and own_collision(t):
+            carry = False
+            stats["own_collision"] = stats.get("own_collision", 0) + 1
         if carry and t[17] >= 0:
             extra.append((t[:17] + (-1, -1) + t[19:], src))
             t = t[:19] + (-1,) + t[20:]
@@ -647,9 +690,94 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     head["cookie"], head["coldfusion"], head["scriptcookie"] = h12[0:4], h12[4:8], h12[8:12]
     for f in ("global", "inst", "mission", "process", "task", "headers"):
         head[f] = O.WS_HEAD
-    out[0].append((T_WSCRIPT, 0, O.encode_wscript({"head": head, "scripts": b"", "records": records,
-                                                   "handles": handles, "splines": sdata})))
+    ws = O.encode_wscript({"head": head, "scripts": b"", "records": records, "handles": handles, "splines": sdata})
+    text = world_scripts(ir, drawn_of, hit_of, stats)
+    if text is not None:
+        ws = W.asm_file(text, W.WFile.decode(ws)).encode()
+    out[0].append((T_WSCRIPT, 0, ws))
     return out
+
+
+OWN_MARGIN = 5.0        # cm: a collide part's box may pass its node's box by this much (own_collision)
+ANIM_CALLS = ("MakeAnimObject", "MakeAnimDelta", "MakeAnimCombo")
+
+
+def _target(v, owner):
+    return owner if v == "self" else v["instance"] if isinstance(v, dict) else None
+
+
+def script_targets(ir):
+    """The IR instances an animation call of a bound script names (IR 1.7)."""
+    sc = ir.scripts or {}
+    out = set()
+    for b in sc.get("bindings", []):
+        for ev in ("focus", "collide"):
+            if ev in b:
+                for func, args in sc["scripts"][b[ev]]["calls"]:
+                    if func in ANIM_CALLS and "InstId" in args:
+                        out.add(_target(args["InstId"], b["instance"]))
+    return out
+
+
+def world_scripts(ir, drawn_of, hit_of, stats):
+    """IR 1.7's scripts (IR.md 18) as tools/tracks/wscript.py text for section 0's type-16 file, or None: a focus
+    script is bound to an instance's drawn compiled instance, a collide script to the one with its record (its
+    collision carrier, COMPILER.md 10.1, when it has one). A call's InstId names the drawn instance of its target, or
+    for a MakeDebounce on a collide script's own instance the one that takes the hits; it is left out (the current
+    instance, -1) when that is the bound instance. Calls on an instance this world does not hold (another mode's) are
+    dropped with the Signals that follow them. Equal scripts and rows are shared."""
+    sc = ir.scripts
+    if not sc:
+        return None
+    texts, rows, per = {}, {}, {}
+    dropped = 0
+
+    def script_text(k, owner, event, bound):
+        nonlocal dropped
+        lines = []
+        for func, args in sc["scripts"][k]["calls"]:
+            fields = {name: isf for name, isf in W.FIELDS[W.CFUNC_INDEX[func]].values()}
+            tgt = _target(args.get("InstId", "self"), owner)
+            role = hit_of if func == "MakeDebounce" and event == "collide" and tgt == owner else drawn_of
+            h = role.get(tgt)
+            if h is None:
+                dropped += 1
+                continue
+            toks = [] if h == bound else ["InstId=0:%d" % h]
+            for f, v in sorted(args.items()):
+                if f == "InstId":
+                    continue
+                toks.append("%s=%s" % (f, W.fmt_f32(int(v, 16)) if fields[f] else "%d" % v))
+            lines.append("    call %s %s" % (func, " ".join(toks)))
+        if not lines:
+            return None
+        return "\n".join(["func 0"] + lines + ["    retnil"])
+
+    for b in sc["bindings"]:
+        n = b["instance"]
+        for event, role in (("focus", drawn_of), ("collide", hit_of)):
+            if event not in b or n not in role:
+                continue
+            h = role[n]
+            body = script_text(b[event], n, event, h)
+            if body is not None:
+                per.setdefault(h, {})[event] = texts.setdefault(body, len(texts))
+    if not per:
+        return None
+    out = ["wscript 1  ; IR 1.7 scripts (compile.py world_scripts)"]
+    binds = []
+    for h, ev in sorted(per.items()):
+        key = (ev.get("focus"), ev.get("collide"))
+        if key not in rows:
+            rows[key] = len(rows)
+            out.append(("instance %d " % rows[key] + " ".join("%s=0:%d" % (e, ev[e]) for e in ("focus", "collide")
+                                                              if e in ev)).rstrip())
+        binds.append("bind-instance %d 0:%d" % (h, rows[key]))
+    out += binds
+    for body, k in sorted(texts.items(), key=lambda kv: kv[1]):
+        out += ["script %d" % k, body, "end"]
+    stats["scripts"] = {"scripts": len(texts), "rows": len(rows), "bound": len(per), "dropped_calls": dropped}
+    return "\n".join(out) + "\n"
 
 
 def page_bytes(section_index, blocks):

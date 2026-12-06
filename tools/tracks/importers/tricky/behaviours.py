@@ -12,7 +12,9 @@ and is described (not transcribed) in TRICKY.md 13.
   moves the rider to it. LapBoost (`lap`: the box's bottom, its centre and the object's x axis) and TubeEndBoost
   (`exits`: three directions and speeds) carry what their own rules read (round T5C; RECON_MEGAPLEX.md 1.2).
 - toggle: a trigger object whose hit applies an AnimObject node (256) to a door ("door" in its editor name): the door
-  is hidden and its collision is turned off (the opening animation itself is not played: TRICKY.md 13.3).
+  is hidden and its collision is turned off (TRICKY.md 13.3). When the trigger's chain is a world script (IR 1.7,
+  scripts.py) the door's own animation opens it and its collision follows the animated parts; the toggle then only
+  keeps the door's reset volumes off while that animation runs (action `anim`, no trigger boxes; TRICKY.md 18.5).
 - lap_gate: a race line holding Tricky's lap code 12 (Megaplex): the finish line counts on the 4th pass only (the
   game's own counter for that course: the start section and three laps). `marker_left`: the lap marker's distance
   left on its line (cm; Megaplex 3,612, 36 m before the finish), where the counter drops and the lap texts show.
@@ -125,10 +127,13 @@ def _lap(ins):
             "side": [_hex(side[0]), _hex(side[1])]}
 
 
-def build(up, s, pinst, models, names, lines, unsupported, prov):
+def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None):
     """The behaviours chunk of world @p up (None when it has none): from the decoded SSF @p s, the PBD instances
     @p pinst and models @p models, the decoded race lines @p lines (race.decode_lines). Node types the port does not
-    run go to @p unsupported with their counts; @p prov gets each behaviour's sources."""
+    run go to @p unsupported with their counts; @p prov gets each behaviour's sources. @p scripted: {Tricky trigger:
+    the animated targets of its hit chain} for the chains emitted as world scripts (scripts.build), whose nodes are
+    not counted here and whose doors take an `anim` toggle."""
+    scripted = scripted or {}
     out, other = [], {}
     toggles = {}
     for n, ins in enumerate(pinst):
@@ -140,6 +145,8 @@ def build(up, s, pinst, models, names, lines, unsupported, prov):
         sid = "tricky:%s.PBD:instance:%d" % (up, n)
         for e in _hit_effects(s, rec):
             for kind, r in _nodes(s, e):
+                if n in scripted and kind not in FORCE_NODES:
+                    continue
                 if kind in FORCE_NODES:
                     d, target, rate, flat, zt, snap = _force(kind, r)
                     d = _unit(d)
@@ -167,13 +174,18 @@ def build(up, s, pinst, models, names, lines, unsupported, prov):
                 if not (0 <= te < len(s["effects"]) and 0 <= tgt < len(pinst)):
                     continue
                 if any(k == ANIM_OBJECT for k, _ in _nodes(s, te)) and re.search("door", names.get(tgt, ""), re.I):
+                    t = toggles.setdefault(tgt, {"triggers": [], "effect": te, "anim": False})
+                    if tgt in scripted.get(n, ()):
+                        t["anim"] = True        # the script plays the door; the toggle keeps its reset volumes
+                        continue
                     centre, axes = _box(s, rec, ins, models, 0.0, THIN)
-                    t = toggles.setdefault(tgt, {"triggers": [], "effect": te})
                     t["triggers"].append({"centre": centre, "axes": axes, "instance": sid})
     for tgt, t in sorted(toggles.items()):
         tid = "tricky:%s.PBD:instance:%d" % (up, tgt)
-        out.append({"kind": "toggle", "actions": ["hide", "no_collision"], "instances": [tid],
-                    "triggers": t["triggers"], "source": "tricky:%s.SSF:effect:%d" % (up, t["effect"])})
+        acts = ["anim"] if t["anim"] else ["hide", "no_collision"]
+        out.append({"kind": "toggle", "actions": acts, "instances": [tid],
+                    "triggers": [] if t["anim"] else t["triggers"],
+                    "source": "tricky:%s.SSF:effect:%d" % (up, t["effect"])})
         prov.setdefault("behaviours", []).append({"id": tid, "src": {"name": names.get(tgt, ""), "node": "AnimObject",
                                                                      "triggers": len(t["triggers"])}})
     marks = [_line_left(p) - struct.unpack("<f", struct.pack("<I", e[2]))[0] for p in lines for e in p["events"]

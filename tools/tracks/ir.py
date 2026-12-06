@@ -28,6 +28,8 @@ SCHEMA_14 = "1.4.0"         # written when the manifest has rider_rules (IR.md 1
 SCHEMA_15 = "1.5.0"         # written when sky.json has a clear_colour (IR.md 15)
 SCHEMA_16 = "1.6.0"         # written when a reset volume has triangles or a force LapBoost / TubeEndBoost data
                             # (IR.md 16)
+SCHEMA_17 = "1.7.0"         # written when the scripts chunk, a hidden instance, a trigger record or a material flip
+                            # is present (IR.md 18)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -48,6 +50,7 @@ CVERTEX = struct.Struct("<3f")
 CFACE = struct.Struct("<3H")
 assert VERTEX.size == 32 and INSTANCE.size == 0x58
 IF_DEFORM = 1
+IF_HIDDEN = 2               # schema 1.7: a trigger, not drawn; its model gives the box test its boxes (IR.md 18)
 MODES_ALL = 7
 COLLIDE_METHODS = ("none", "mesh", "box", "spheres")
 
@@ -103,6 +106,8 @@ CHUNKS = {
     "native/race.json": ("native_race", "sim"),
     # schema 1.3
     "behaviours.json": ("behaviours", "sim"),
+    # schema 1.7
+    "scripts.json": ("scripts", "sim"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -222,6 +227,7 @@ class IR:
         self.rails = []             # rails.json's list
         self.race = None            # schema 1.2 (IR.md 12): race.json's object, or None (no race data)
         self.behaviours = None      # schema 1.3 (IR.md 13): behaviours.json's object, or None (no behaviours)
+        self.scripts = None         # schema 1.7 (IR.md 18): scripts.json's object, or None (no world scripts)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -284,6 +290,8 @@ def encode_files(ir):
         files["native/race.json"] = canonical_json(nat["race"])
     if ir.behaviours is not None:
         files["behaviours.json"] = canonical_json(ir.behaviours)
+    if ir.scripts is not None:
+        files["scripts.json"] = canonical_json(ir.scripts)
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -302,13 +310,20 @@ def _has_16(ir):
     return any("tris" in v for v in vols) or any(b.get("lap") or b.get("exits") or "marker_left" in b for b in beh)
 
 
+def _has_17(ir):
+    """Whether the IR uses schema 1.7 (IR.md 18): scripts, a hidden instance, a trigger record or a material flip."""
+    return ir.scripts is not None or any(t[21] & IF_HIDDEN for t in ir.instances) or \
+        any(r.get("trigger") for r in ir.collision["records"]) or any("flip" in m for m in ir.materials)
+
+
 def write(ir, out):
     """Writes @p ir into directory @p out (created; files the IR does not have are not touched); returns the IR hash."""
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_16 if _has_16(ir) else SCHEMA_15 if "clear_colour" in (ir.sky or {}) else \
-        SCHEMA_14 if "rider_rules" in m else SCHEMA_13 if "behaviours.json" in files else \
+    m["schema"] = SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
+        SCHEMA_15 if "clear_colour" in (ir.sky or {}) else SCHEMA_14 if "rider_rules" in m else \
+        SCHEMA_13 if "behaviours.json" in files else \
         SCHEMA_12 if "race.json" in files else SCHEMA_11 if any(n in files for n in CHUNKS_11) else SCHEMA
     m["chunks"] = [{"name": n, "kind": CHUNKS[n][0], "class": CHUNKS[n][1], "sha256": sha256(b), "size": len(b)}
                    for n, b in sorted(files.items())]
@@ -404,6 +419,8 @@ def read(d, check_canonical=False):
         ir.native["race"] = _load_json(listed["native/race.json"], "native/race.json")
     if "behaviours.json" in listed:
         ir.behaviours = _load_json(listed["behaviours.json"], "behaviours.json")
+    if "scripts.json" in listed:
+        ir.scripts = _load_json(listed["scripts.json"], "scripts.json")
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

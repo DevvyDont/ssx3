@@ -33,10 +33,11 @@ import ssh  # noqa: E402
 import race  # noqa: E402
 import behaviours  # noqa: E402
 import surfaces  # noqa: E402
+import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 11           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 12           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -44,7 +45,8 @@ IMPORTER_VERSION = 11           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # no early damping and no vertical loss), dead-end AI paths extended past the finish
                                 # (T5B); 9: the sky's clear colour (IR 1.5) and light (255) from SLUS_203.26 (R4);
                                 # 10: mesh reset volumes, LapBoost / TubeEndBoost data, the lap marker (IR 1.6, T5C)
-                                # 11: the PBD's model animations as node anims (anim.py; R2A2A)
+                                # 11: the PBD's model animations as node anims (anim.py; R2A2A); 12: the effect
+                                # chains as world scripts, hidden triggers, material flipbooks (IR 1.7, R2A2B)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -262,15 +264,31 @@ def build(world):
     if not world.revision_known:
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
     names = _map_names(world, "INTERNAL INSTANCES")
-    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"))
+    sd = ssf.decode(world.member(".ssf"))
+    out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"),
+                                                 scripts.triggers(sd))
     # the race chunk (IR 1.2; TRICKY.md 10): the AI paths, the race lines, the reset objects; the starts' paths
     data = world.member(".pbd")
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))
-    sd = ssf.decode(world.member(".ssf"))
     out.race = race.build(up, a, sd, pinst, names, out.starts, unsupported, out.provenance)
+    # the scripts chunk (IR 1.7; TRICKY.md 18): the slot effects as SSX 3 world scripts
+    ir_of = {}
+    for k, p in enumerate(out.provenance["instances"]):
+        if p["id"].startswith("tricky:%s.PBD:instance:" % up):
+            ir_of[int(p["id"].rsplit(":", 1)[1])] = k
+    inst, models = out.v11["instances"], out.v11["models"]
+
+    def model_info(n):
+        mi = inst[ir_of[n]][17] if n in ir_of else -1
+        if mi < 0:
+            return False, False, 0
+        m = models[mi]
+        return any(nd.get("anim") for nd in m["nodes"]), any("flip" in out.materials[x] for x in m["materials"]), \
+            len(m["materials"])
+    out.scripts, scripted = scripts.build(up, sd, ir_of.get, model_info, unsupported, out.provenance)
     # the behaviours chunk (IR 1.3; TRICKY.md 13): the boost volumes, the doors and their triggers, the lap gate
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
-                                      unsupported, out.provenance)
+                                      unsupported, out.provenance, scripted)
     # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
     # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])
