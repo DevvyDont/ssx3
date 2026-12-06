@@ -49,13 +49,16 @@
 // - The world cache stores the static cStreamMan_NULLCHUNK (.bss) the same way (addBxStreamDataSubmit, compared on
 //   removal), so the executable's .data / .bss must lie below 64 MB too; MEMSYS_validaddress also wants game
 //   addresses below 0x08000000. LayoutCheck stops at startup if either range moves above (both hosts).
-// The PS2 has 32 MB, of which the game's arena gets about 26. The host's polymorphic objects are a little larger than
-// the EE's (clang's vptr placement), and a margin costs nothing, so the arena takes what lies between 16 MB and 64 MB.
-// The executable sits below it on both hosts: Linux's ends near 11 MB and the C library's brk heap starts right after
-// it (NoRandomize below); the Windows image's code and data (base 0x400000) end near 12 MB, and its .arena section
-// holds the arena's range (MemMapRam below).
-#define ARENA_SIZE (48u * 1024u * 1024u)
-#define ARENA_BASE 0x01000000u
+// The PS2 has 32 MB, of which the game's arena gets about 26; the host's polymorphic objects are a little larger than
+// the EE's (clang's vptr placement). The arena takes what lies between 20 MB and 64 MB: 44 MB (round B1; it was 48 MB
+// from 16 MB). The heaviest measured run used about 25 MB of it (the dedicated server of a six-human race), and an
+// online client about 21 MB of the 28 MB below its 16 MB presentation pool (notes/port/BOOT.md, "Memory layout").
+// The executable sits below it on both hosts, and its code and static data grow with the PC features: at fork
+// b4a5bd9a the -O0 images ended near 16 MB. Linux's C library brk heap starts right after the image and stops at the
+// arena (NoRandomize, ReserveArena below); the Windows image's .arena section holds the arena's range (MemMapRam
+// below). tools/port/layout_check.py (tools/full_check.sh) fails a build whose image ends less than 2 MB below it.
+#define ARENA_SIZE (44u * 1024u * 1024u)
+#define ARENA_BASE 0x01400000u
 #define GAME_LIMIT 0x04000000u      // the world cache's 24-bit (address >> 2): every game object below 64 MB
 #define PAGE 4096u
 
@@ -104,10 +107,11 @@ static void LayoutCheck(unsigned int dataLo, unsigned int dataHi, unsigned int s
 // the initial thread's stack, the process heap, the NLS tables, its worker threads' stacks and some section mappings
 // in the lowest free ranges, across 16-64 MB (WIN32.md, "Memory layout": in every measured run). The image is the one
 // thing mapped before all of them, so it holds the arena's range itself: an uninitialised section `.arena` (no bytes
-// in the file), which lld places right after .data. It starts below 16 MB (after code and data) and is long enough
-// to cover 0x01000000-0x04000000 from any start above the image base (0x400000, host_win32.IMAGE_BASE); the arena is
-// that range of it. Image pages cannot be aliased, so the arena's mirrors are emulated as .data / .bss's are: the game
-// made no arena mirror access at the title, in the FE or loading a race (hwmap.c counts them).
+// in the file), which lld places right after .data. It starts below ARENA_BASE (after code and data) and is long
+// enough to cover the arena's range up to 64 MB from any start above the image base (0x400000,
+// host_win32.IMAGE_BASE); the arena is that range of it. Image pages cannot be aliased, so the arena's mirrors are
+// emulated as .data / .bss's are: the game made no arena mirror access at the title, in the FE or loading a race
+// (hwmap.c counts them).
 #define ARENA_SPAN 0x03C00000u      // ARENA_BASE + ARENA_SIZE - the image base
 __asm__(".section .arena,\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x3C00000\n.text");
 typedef char ArenaSpanCheck[ARENA_SPAN == ARENA_BASE + ARENA_SIZE - 0x00400000u ? 1 : -1];
@@ -176,7 +180,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
     int i;
     if (sec > ARENA_BASE || sec + ARENA_SPAN < ARENA_BASE + ARENA_SIZE)
         HostFatal("mem", "layout: the image's .arena section %#x..%#x does not cover the game arena %#x..%#x (image "
-                  "base moved, or the code and data before it grew past 16 MB: WIN32.md, Memory layout)", sec,
+                  "base moved, or the code and data before it grew past the arena: WIN32.md, Memory layout)", sec,
                   sec + ARENA_SPAN, ARENA_BASE, ARENA_BASE + ARENA_SIZE);
     gArena = (char*)(unsigned long)ARENA_BASE;
     for (i = 0; i < 2; i++)
@@ -185,9 +189,10 @@ __attribute__((constructor(102))) static void MemMapRam(void)
     LayoutCheck(lo, hi, (unsigned int)(unsigned long)tib->StackBase);
     if (!VirtualQuery(tib->StackLimit, &stack, sizeof stack))
         stack.AllocationBase = tib->StackLimit;
-    HostLog("mem", "game arena %p (%u MB) in the image's .arena section; image %#x..%#x (.data / .bss %#x..%#x), main "
-            "stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena, ARENA_SIZE >> 20, imgLo, imgHi,
-            lo, hi, (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);
+    HostLog("mem", "game arena %p (%u MB) in the image's .arena section; image %#x..%#x (.data / .bss %#x..%#x, %u KB "
+            "below the arena), main stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena,
+            ARENA_SIZE >> 20, imgLo, imgHi, lo, hi, (ARENA_BASE - hi) >> 10,
+            (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);
     HeapShift();
     AddressSoak();
 }
@@ -252,8 +257,8 @@ static unsigned int gStartBrk;      // the C library's brk heap's end then
  * Holds the arena's place (address space only, no memory) before the libraries' and the game's constructors run, so
  * the C library's brk heap, which starts right after .bss, can never grow into it: the kernel refuses a brk that
  * reaches a mapping, and the C library's malloc then continues in mmap, far above 64 MB. Without it every constructor
- * before MemMapRam allocated from the brk heap, and once the image's end came within about 390 KB of the arena (round
- * R2E's -O0 build) that heap had reached 0x01000000 before MemMapRam could map the arena ("cannot map the game
+ * before MemMapRam allocated from the brk heap (about 400 KB), and once the image's end came within 390 KB of the
+ * arena (round R2E's -O0 build) that heap had reached it before MemMapRam could map the arena ("cannot map the game
  * arena"; notes/port/BOOT.md, Memory layout).
  */
 static void ReserveArena(void)

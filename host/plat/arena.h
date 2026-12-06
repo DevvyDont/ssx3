@@ -1,6 +1,6 @@
 // Host platform layer: the game arena as the rollback code sees it (mem.c; notes/online/ROLLBACK_HOST.md). The arena
 // is the EE main memory the game's own allocator manages (cMemMan / TheDynamicMemMan, dlmalloc in one block): a
-// fixed 48 MB at 0x01000000 on both hosts. Host builds only; the PS2 build never compiles this.
+// fixed 44 MB at 0x01400000 on both hosts (mem.c). Host builds only; the PS2 build never compiles this.
 #ifndef HOST_PLAT_ARENA_H
 #define HOST_PLAT_ARENA_H
 
