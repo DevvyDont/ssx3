@@ -220,6 +220,7 @@ int Send(PcHubRequest& r)
     Client& c = Get();
     r.id = ++c.nextId;
     r.riders = PcHubGetRiders();
+    PcHubLooksFill(&r.riders);          // round H4: each rider's career look goes with the list
     c.backend->send(r);
     return r.id;
 }
@@ -244,6 +245,8 @@ int Simple(int kind)
  * Round H5: signin / signin:email (the device flow, once signed out; the stub approves the code: --auto-approve or its
  * --ctl file), name:NAME (sets the rider name once one is wanted; a refusal is logged and the next step goes on),
  * signout, signedin (waits for it). Every other step waits until the client is signed in.
+ * Round H4: riders:C.C.C.C.C.C (the Riders list by character id), outfit:SEED (random gear on those riders in the
+ * test client's career profile; the looks go to the service).
  */
 struct TestDriver {
     char steps[256];
@@ -336,6 +339,26 @@ void TestStep()
                 done = true;
             }
         }
+    } else if (!strncmp(step, "riders:", 7)) {
+        // round H4: riders:C.C.C.C.C.C sets the Riders list (character ids by rank, dot-separated)
+        PcHubRiders r = PcHubGetRiders();
+        const char* q = step + 7;
+        for (int k = 0; k < kPcHubSlots && *q; k++) {
+            r.rank[k].character = (signed char)atoi(q);
+            while (*q && *q != '.')
+                q++;
+            if (*q == '.')
+                q++;
+        }
+        PcHubSetRiders(r);
+        done = true;
+    } else if (!strncmp(step, "outfit:", 7) || !strncmp(step, "rawoutfit:", 10)) {
+        // round H4: outfit:SEED shows random gear on the six riders in this (test) client's career profile, then
+        // sends the list with its looks; rawoutfit:SEED (H4B) also keeps gear whose texture files are missing
+        bool raw = step[0] == 'r';
+        HostLog("hub", "SSX3_HUB_TEST: %s: %d bolts changed", step, PcHubTestOutfit(atoi(step + (raw ? 10 : 7)), !raw));
+        PcHubSetRiders(PcHubGetRiders());
+        done = true;
     } else if (!strcmp(step, "rejoin")) {
         done = PcHubGetMe().known && PcHubGetMe().activeRace > 0 && PcHubRejoin() > 0;
     } else if (!strcmp(step, "again")) {
@@ -404,13 +427,14 @@ void Load()
         memcpy(line, p, len);
         line[len] = 0;
         p = nl ? nl + 1 : end;
-        int rank, ch, it[kPcHubLookItems], a, b, c;
+        int rank, ch, a, b, c, used = 0;
         char engine[16], title[40];
-        if (sscanf(line, "rider %d %d %d %d %d %d %d %d %d %d", &rank, &ch, &it[0], &it[1], &it[2], &it[3], &it[4],
-                   &it[5], &it[6], &it[7]) == 2 + kPcHubLookItems && rank >= 1 && rank <= kPcHubSlots) {
+        if (sscanf(line, "rider %d %d%n", &rank, &ch, &used) == 2 && rank >= 1 && rank <= kPcHubSlots) {
             r.rank[rank - 1].character = (signed char)ch;
-            for (int k = 0; k < kPcHubLookItems; k++)
-                r.rank[rank - 1].items[k] = (unsigned short)it[k];
+            memset(r.rank[rank - 1].items, 0, sizeof r.rank[rank - 1].items);
+            const char* q = line + used;    // the look's items (round H4: up to kPcHubLookItems; H1-H5 wrote 8)
+            for (int k = 0, it, m; k < kPcHubLookItems && sscanf(q, "%d%n", &it, &m) == 1; k++, q += m)
+                r.rank[rank - 1].items[k] = (unsigned short)it;
             ranks++;
         } else if (sscanf(line, "quick_match %d %d %d", &a, &b, &c) == 3) {
             gQueueChoices.mode = a, gQueueChoices.pool = b, gQueueChoices.region = c;
@@ -697,6 +721,12 @@ void PcHubSetRiders(const PcHubRiders& r)
             PcHubCharacterName(r.rank[3].character), PcHubCharacterName(r.rank[4].character),
             PcHubCharacterName(r.rank[5].character));
     Simple(kPcHubReqRiders);                // PUT /v1/me/riders (Send attaches the list)
+}
+
+void PcHubLooksFill(PcHubRiders* r)
+{
+    for (int i = 0; i < kPcHubSlots; i++)
+        PcHubLookOf(r->rank[i].character, r->rank[i].items);
 }
 
 void PcHubDefaultRiders(PcHubRiders* r)

@@ -22,6 +22,7 @@
 #include <string.h>
 #define HOST 1
 #include "hubpage.h"
+#include "hubui.h"
 #include "fe/fecustom.h"
 #include "fe/festate.h"
 #include "fe/festatetransition.h"
@@ -146,6 +147,12 @@ struct cPCHubPlay : public cFEState {
             HostLog("hub", "ui: the hub: not signed in: the sign-in screen");
             go(PcHubNewSignIn(mpEngine));
         }
+    }
+
+    virtual void onLoseFocus(cUIState* next)
+    {
+        PcHubSceneHide();                           // round H4: the next screen shows its own scene, or none
+        cFEState::onLoseFocus(next);
     }
 
     /** The game's input as pc/ui's actions (the FE's own mapping: Cross next, Triangle previous ...). */
@@ -311,6 +318,13 @@ struct cPCHubPlay : public cFEState {
             go(PcHubNewMatchFound(mpEngine));
             return;
         }
+        if (ev.type == kPcHubLobbyChanged && PcHubGetLobby().state == kPcHubLobbyOpen && !mCreateReq && !mJoinReq
+            && !mLeaving && !mDialog) {
+            // round H4: a lobby made or joined from elsewhere (SSX3_HUB_TEST's create / join:CODE) opens its screen
+            HostLog("hub", "ui: the lobby %s opened from elsewhere", PcHubGetLobby().code);
+            go(PcHubNewLobby(mpEngine, 0));
+            return;
+        }
         if (ev.type != kPcHubReply)
             return;
         if (ev.request == mRejoinReq && mRejoinReq) {
@@ -460,6 +474,24 @@ struct cPCHubPlay : public cFEState {
     }
 
     /** The Play tab. */
+    /** Round H4: the party's riders right of the Play column: today you, your first pick in your career gear. */
+    void scene(const PcUiRect& safe, float in)
+    {
+        const PcHubMe& me = PcHubGetMe();
+        const PcHubRiders& r = PcHubGetRiders();
+        PcHubSceneRider sr;
+        memset(&sr, 0, sizeof sr);
+        sr.character = r.rank[0].character;
+        sr.name = me.known && me.name[0] ? me.name : "You";
+        sr.sub = PcHubCharacterName(r.rank[0].character);
+        sr.level = me.level;
+        sr.slot = 0;
+        sr.you = true;
+        float left = safe.x + 640.0f;
+        PcUiRect stage = {left, 340.0f, safe.x + safe.w - left, 600.0f};
+        PcHubScene(&sr, 1, &stage, 1, in);
+    }
+
     void play(const PcUiRect& safe, float in)
     {
         const PcHubStatus& s = PcHubGetStatus();
@@ -1028,6 +1060,10 @@ struct cPCHubPlay : public cFEState {
             mSwapFrame = mFrames;                   // a Change rider's swap shows in amber for a while
         if (PcUiFocusMoved())
             sound(cUISoundInterface::kMenuNavVertical);
+        if (mTab == kTabPlay && !mLeaving)
+            scene(safe, in);                        // round H4: your rider on the backdrop (a party's, later)
+        else if (!mLeaving)
+            PcHubSceneHide();                       // (leaving: the next screen shows its own scene, or onLoseFocus)
         chrome(safe, in);
         bool over = mSheet || mCodeSheet || mDialog;
         if (mTab == kTabPlay)

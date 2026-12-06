@@ -141,6 +141,42 @@ int Pick(const PcHubMember& p)
     return 0;
 }
 
+/**
+ * Round H4: the scene riders of @p m (@p count members, assigned): each human's assigned rider in that rider's look,
+ * the tag's name and @p sub's line (the member's status); AI riders and open slots stand empty. @return how many
+ */
+int SceneRiders(const PcHubMember* m, int count, PcHubSceneRider* out, char (*sub)[48], bool lineUp)
+{
+    int n = 0;
+    for (int i = 0; i < count && i < kPcHubSlots; i++) {
+        const PcHubMember& p = m[i];
+        if (p.id <= 0 || p.assigned < 0)
+            continue;
+        PcHubSceneRider& r = out[n++];
+        memset(&r, 0, sizeof r);
+        r.character = p.assigned;
+        int k = Pick(p);
+        r.items = k > 0 ? p.riders.rank[k - 1].items : 0;
+        r.name = p.name;
+        if (lineUp)
+            snprintf(sub[i], sizeof sub[i], "%s", PcHubCharacterName(p.assigned));
+        else
+            snprintf(sub[i], sizeof sub[i], "%s  -  %s", PcHubCharacterName(p.assigned),
+                     p.ready ? "Ready" : "Not ready");
+        r.sub = sub[i];
+        r.level = p.level;
+        r.slot = i;
+        r.you = p.you;
+    }
+    for (int i = 1; i < n; i++)                 // you first: the front of the arc
+        if (out[i].you) {
+            PcHubSceneRider t = out[i];
+            memmove(&out[1], &out[0], sizeof out[0] * i);
+            out[0] = t;
+        }
+    return n;
+}
+
 /** A pc/ui screen of the online menus: the state's plumbing hubplay.cpp's hub has, for the screens below. */
 struct cPCHubUiScreen : public cFEState {
     cPCHubUiScreen(cUIEngine* engine, const char* logName)
@@ -175,6 +211,12 @@ struct cPCHubUiScreen : public cFEState {
             HostLog("hub", "ui: %s: signed out: the sign-in screen", mLog);   // round H5: expired or revoked
             go(PcHubNewSignIn(mpEngine));
         }
+    }
+
+    virtual void onLoseFocus(cUIState* next)
+    {
+        PcHubSceneHide();                       // round H4: the next screen shows its own scene, or none
+        cFEState::onLoseFocus(next);
     }
 
     virtual bool onInputBegin(cUIInput* input)
@@ -751,6 +793,36 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiPopLayer();
     }
 
+    /**
+     * Round H4: the lobby's riders below the race card (its bottom @p cardBottom), up to the roster. Their tags stay
+     * clear of the card (H4B): the stage starts a tag row below it (70 px), two when neighbours' tags alternate rows
+     * (PcHubScene lifts every other rank's 68 px), so the riders stand smaller under a taller card.
+     */
+    void scene(const PcUiRect& safe, float rosterW, float cardBottom, float in)
+    {
+        if (mLeaving)
+            return;
+        const PcHubLobby& l = PcHubGetLobby();
+        PcHubMember m[kPcHubSlots];
+        int count = l.count;
+        memcpy(m, l.members, sizeof m);
+        if (quickAfter()) {
+            const PcHubMatch& qm = PcHubGetMatch();
+            count = 0;
+            for (int i = 0; i < qm.count; i++)
+                if (qm.riders[i].id > 0)
+                    m[count++] = qm.riders[i];
+        }
+        PcHubAssign(m, count);
+        PcHubSceneRider sr[kPcHubSlots];
+        char sub[kPcHubSlots][48];
+        int n = SceneRiders(m, count, sr, sub, false);
+        float right = safe.x + safe.w - rosterW - 24.0f;
+        float top = cardBottom + (n > 1 ? 146.0f : 78.0f), bottom = 960.0f;
+        PcUiRect stage = {safe.x, top, right - safe.x, bottom - top};
+        PcHubScene(sr, n, &stage, 1, in);
+    }
+
     void build()
     {
         float in = age() / 300.0f;
@@ -762,11 +834,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
-        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, 420.0f};
-        if (PcHubGetLastRace().known) {
-            card.h = 470.0f;
+        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubGetLastRace().known ? 470.0f : 420.0f};
+        scene(safe, rosterW, card.y + card.h, in);
+        if (PcHubGetLastRace().known)
             lastRace(card, in);
-        } else
+        else
             raceCard(card, in);
         PcUiRect rost = {safe.x + safe.w - rosterW + (1.0f - in) * 60.0f, 150.0f, rosterW, 0.0f};
         roster(rost, in);
@@ -909,6 +981,18 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
         }
         PcHubUiPlate(m.fromLobby ? "Lobby" : "Quick Match", in);
         float pw = w < 1600.0f ? 900.0f : 1000.0f;
+        if (!mLeaving) {                        // round H4: the line-up's riders either side of the panel
+            PcHubMember lm[kPcHubSlots];
+            int count = m.count < kPcHubSlots ? m.count : kPcHubSlots;
+            memcpy(lm, m.riders, sizeof lm);
+            PcHubSceneRider sr[kPcHubSlots];
+            char sub[kPcHubSlots][48];
+            int n = SceneRiders(lm, count, sr, sub, true);
+            PcUiRect safe = PcUiSafe();
+            float side = 0.5f * (w - pw) - 24.0f - safe.x, tall = side * 1.5f < 560.0f ? side * 1.5f : 560.0f;
+            PcUiRect st[2] = {{safe.x, 930.0f - tall, side, tall}, {w - safe.x - side, 930.0f - tall, side, tall}};
+            PcHubScene(sr, n, st, 2, in);
+        }
         PcUiRect p = {0.5f * (w - pw), 170.0f + (1.0f - in) * 40.0f, pw, 760.0f};
         PcUiPanel(p, in);
         float x = p.x + 34.0f, y = p.y + 24.0f;

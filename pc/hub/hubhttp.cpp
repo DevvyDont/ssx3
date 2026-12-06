@@ -705,6 +705,15 @@ struct HttpBackend : public PcHubBackend {
             int c = d.at(r, k);
             m->riders.rank[k].character = (signed char)(c >= 0 ? (int)d.n[c].num : -1);
         }
+        int looks = d.get(o, "looks");     // round H4: each rank's look (bolt ids; PcHubLook keeps id + 1)
+        for (int k = 0; k < kPcHubSlots; k++) {
+            int j = 0;
+            for (int c = d.at(d.at(looks, k), 0); c >= 0 && j < kPcHubLookItems; c = d.n[c].next) {
+                int id = (int)d.n[c].num;
+                if (id >= 0 && id < 65535)
+                    m->riders.rank[k].items[j++] = (unsigned short)(id + 1);
+            }
+        }
         m->order = d.num(o, "order", 0);
         m->assigned = (signed char)d.num(o, "assigned", -1);
         m->host = d.flag(o, "host");
@@ -1122,10 +1131,20 @@ struct HttpBackend : public PcHubBackend {
         setAuth(authNow.state, authNow.why, authNow.text, true);
     }
 
+    /** The Riders list as the value of "riders", then round H4's "looks" (each rank's shown bolt ids). */
     void riders(const PcHubRiders& r, char* out, int size)
     {
-        snprintf(out, size, "[%d,%d,%d,%d,%d,%d]", r.rank[0].character, r.rank[1].character, r.rank[2].character,
-                 r.rank[3].character, r.rank[4].character, r.rank[5].character);
+        int n = snprintf(out, size, "[%d,%d,%d,%d,%d,%d],\"looks\":[", r.rank[0].character, r.rank[1].character,
+                         r.rank[2].character, r.rank[3].character, r.rank[4].character, r.rank[5].character);
+        for (int k = 0; k < kPcHubSlots && n < size; k++) {
+            n += snprintf(out + n, size - n, "%s[", k ? "," : "");
+            for (int j = 0; j < kPcHubLookItems && r.rank[k].items[j] && n < size; j++)
+                n += snprintf(out + n, size - n, "%s%d", j ? "," : "", r.rank[k].items[j] - 1);
+            if (n < size)
+                n += snprintf(out + n, size - n, "]");
+        }
+        if (n < size)
+            snprintf(out + n, size - n, "]");
     }
     void settings(const PcHubLobbySettings& s, char* out, int size)
     {
@@ -1148,7 +1167,7 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_unlock(&mu);
             return;
         }
-        char path[96], body[512], rid[40], set[256];
+        char path[96], body[3072], rid[2560], set[256];
         const char* method = "POST";
         bool hasBody = true;
         int lid, tk, race;

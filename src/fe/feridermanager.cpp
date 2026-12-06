@@ -1370,7 +1370,7 @@ cFERiderManager::cFERiderManager()
 {
     char* slot = (char*)this;
     int i;
-    for (i = 1; i != -1; i--, slot += 0xCE0) {
+    for (i = kMaxHumans - 1; i != -1; i--, slot += 0xCE0) {
         cFERider_cFERider(slot);
     }
 }
@@ -1405,7 +1405,7 @@ void cFERiderManager::init()
 {
     int i;
     cFERider* slot = ((cFERider*)this);
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < kMaxHumans; i++) {
         slot->mProfileIndex = i;
         slot++;
     }
@@ -1425,7 +1425,7 @@ extern "C" void cFERider_purge(cFERider* slot);
 void cFERiderManager::purge()
 {
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < kMaxHumans; i++) {
         mHumans[i].purge();
     }
 }
@@ -1532,7 +1532,7 @@ void cFERiderManager::render()
     *(int*)(riderBase + 0x24) = 46;
     *(int*)(riderBase + 0x84) = 47;
     *(int*)(riderBase + 0x10A8) = *(int*)(riderBase + 0x1008);
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < kMaxHumans; i++) {
         riderBase = (char*)&mHumans[i];
         if (*(int*)(riderBase + 0xCC8) != 0)
             ((cFERider*)riderBase)->render();
@@ -1542,7 +1542,7 @@ void cFERiderManager::render()
     gfx->m_SpecularTextureId[6] = 46;
     gfx->m_RimTextureId[6] = 47;
     gfx->mSpecTexID = gfx->_EffectTexMap[46];
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < kMaxHumans; i++) {
         cFERider* rider = &mHumans[i];
         if (rider->mVisible != 0)
             rider->render();
@@ -1562,7 +1562,7 @@ extern "C" void cFERider_update(cFERider* slot);
 void cFERiderManager::update()
 {
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < kMaxHumans; i++) {
         mHumans[i].update();
     }
 }

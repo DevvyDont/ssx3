@@ -7,6 +7,7 @@
 #include "be/beprofilelib.h"
 #include "be/beintplayer.h"
 #include "be/beintoption.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the game's tagged operator new (cMemMan_alloc) for the new-expressions below; the PS2 build calls the
 // constructors by their C names.
@@ -442,6 +443,12 @@ extern cBECharProfileDB cBELibrary_profileLib[][10];
  */
 void* cBEBoltInterface::getCharProfile(int profileIndex, int characterId)
 {
+#ifdef HOST
+    void* look = 0;
+    PC_HOOK(look_profile, profileIndex, characterId, &look);   // PC: the hub scene's looks (pc/hub/hubscene.cpp)
+    if (look != 0)
+        return look;
+#endif /* HOST */
     return (char*)&cBELibrary_profileLib[profileIndex][characterId];
 }
 #endif

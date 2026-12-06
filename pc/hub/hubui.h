@@ -55,4 +55,25 @@ float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsig
 PcUiItemState PcHubUiButton(const char* id, const PcUiRect& r, const char* text, int flags, const char* help,
                             bool primary, float a);
 
+// ---- round H4: the rider scene (pc/hub/hubscene.cpp; HUB.md section 17) ----
+/** One rider of the scene. */
+struct PcHubSceneRider {
+    int character;              ///< 0-9 (-1: none: an AI or open slot shows no rider)
+    const unsigned short* items;    ///< their look (PcHubLook::items); ignored for you (your career gear)
+    const char* name;           ///< the tag's name
+    const char* sub;            ///< the tag's second line (the character, the status), or 0
+    int level;                  ///< the tag's level slot (0: drawn empty, HUB.md section 11)
+    int slot;                   ///< the player colour (PcHubUiSlotColour)
+    bool you;
+};
+/**
+ * Shows @p n riders (you first) standing in the canvas rects @p stages (their feet on a rect's bottom edge, the front
+ * rider as tall as it; riders go to the stages in turn, each stage's in an arc, its first in front at the middle),
+ * their name tags at @p alpha. Call it every frame from the screen's build(), before the panels (they draw over the
+ * tags). A rider whose character or look changed reloads; the others stay.
+ */
+void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, int nStages, float alpha);
+/** Ends the scene: its riders hidden, FE rider 1 handed back to player 2. A screen without the scene calls it. */
+void PcHubSceneHide(void);
+
 #endif /* PC_HUB_HUBUI_H */

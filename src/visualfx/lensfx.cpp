@@ -305,7 +305,17 @@ void cBoltOnFXInterface::rebuild()
         }
     } else if (self->mpCharId != 0) {
         cUIState* st = (cUIState*)cUIStateStack_getCurrentState(&SSXApp->RealFE->mpUI->mStateStack);
+#ifdef HOST
+        // The host's FE riders 2-5 and the hub's scene (pc/hub/hubscene.cpp) wear looks the state's user does not
+        // name (its mUserNum is -1 on a page with no user): their own profile then, the cFERider's mProfileIndex
+        // after the mCharID that mpCharId points at. Retail's two riders keep the state's user.
+        int profile = st->mUserNum;
+        if (profile < 0 || self->mpCharId[1] >= 2)
+            profile = self->mpCharId[1];
+        tbl = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(lib, profile, *self->mpCharId);
+#else
         tbl = (cBECharProfileDB*)cBEBoltInterface_getCharProfile(lib, st->mUserNum, *self->mpCharId);
+#endif /* HOST */
         id = *self->mpCharId;
     }
     void* lib2 = cBEBoltInterface_getBoltDB_noarg();

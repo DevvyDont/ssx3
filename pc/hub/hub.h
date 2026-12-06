@@ -32,7 +32,8 @@ enum {
     kPcHubCharacters = 10,      ///< SSX 3's characters, by id: 0 Moby ... 9 Viggo (PcHubCharacterName)
     kPcHubNameMax = 13,         ///< a rider name: 3-12 characters and the NUL (the race descriptor's 12 bytes)
     kPcHubCodeLen = 6,          ///< a lobby code's characters
-    kPcHubLookItems = 8,        ///< a look's equipped bolt-on ids (H4: by slot type)
+    kPcHubLookItems = 64,       ///< a look's shown bolts (round H4: the career record's flag 0x10 items)
+    kPcHubLookProfile = 8,      ///< round H4: profile index of FE rider 0's look; rider i's is this + i (hubscene)
     kPcHubTextMax = 96,         ///< an event's text, a status message
     kPcHubTokenBytes = 308      ///< a connect token (notes/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
 };
@@ -125,7 +126,8 @@ enum PcHubSignOutWhy {
 /** A rider's look: the character and its gear (HUB.md section 5.2's look). */
 struct PcHubLook {
     signed char character;                  ///< 0-9 (PcHubCharacterName)
-    unsigned short items[kPcHubLookItems];  ///< equipped bolt-on ids; 0: the character's default (H4 fills them)
+    unsigned short items[kPcHubLookItems];  ///< the bolts shown, each its bolt id + 1; 0 ends the list (none: the
+                                            ///< character's default gear). The service sends the ids themselves.
 };
 
 /** The account's ranked riders: rank[0] is priority 1. Six distinct characters. */
@@ -435,6 +437,22 @@ int PcHubSignOut(void);
  * first). @return 1 when @p name keeps them, else 0 with the rule in @p why (@p size bytes; may be 0)
  */
 int PcHubNameValid(const char* name, char* why, int size);
+
+// ---- round H4: looks (pc/hub/hubscene.cpp) ----
+/**
+ * The look of @p character in the career profile (profile 0, the gear Customize edits): the bolts it shows, as
+ * PcHubLook::items (bolt id + 1, 0-terminated, at most kPcHubLookItems). @return how many
+ */
+int PcHubLookOf(int character, unsigned short* items);
+/** Fills every rank of @p r with its character's career look (PcHubLookOf): what the service is sent. */
+void PcHubLooksFill(PcHubRiders* r);
+/**
+ * Tests (SSX3_HUB_TEST outfit:SEED, rawoutfit:SEED): random gear on the Riders list's characters in profile 0, each
+ * item by the equip rule (cBEBoltInterface::trySetBoltVisible); with @p whole, a change whose texture file the disc
+ * does not have is undone (HUB.md 17.5). rawoutfit keeps those: a broken look for the receivers' checks.
+ * @return changes
+ */
+int PcHubTestOutfit(int seed, bool whole);
 
 // ---- the Riders list and the player's choices (pc/hub.txt) ----
 

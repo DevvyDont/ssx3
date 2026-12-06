@@ -1606,7 +1606,11 @@ INCLUDE_ASM("main/all_in_one_main", cFE_getBoltFileManager);
  * @return @p realFe + 0x1A70
  */
 extern "C" int cFE_getBoltFileManager(int realFe) {
+#ifdef HOST
+    return (int)((cFE*)realFe)->mBoltFileManager;     // the host's six FE riders move it (fe/feridermanager.h)
+#else
     return realFe + 6768;
+#endif /* HOST */
 }
 #endif
 
@@ -1620,7 +1624,11 @@ INCLUDE_ASM("main/all_in_one_main", cFE_getBoltFileManager1);
  * @return @p realFe + 0x1A70
  */
 extern "C" int cFE_getBoltFileManager1(int realFe) {
+#ifdef HOST
+    return (int)((cFE*)realFe)->mBoltFileManager;     // the host's six FE riders move it (fe/feridermanager.h)
+#else
     return realFe + 6768;
+#endif /* HOST */
 }
 #endif
 
@@ -1858,7 +1866,11 @@ INCLUDE_ASM("main/all_in_one_main", cRealFE_getConnMan);
  * @return @p realFe + 0xB5AB0
  */
 extern "C" int cRealFE_getConnMan(int realFe) {
+#ifdef HOST
+    return (int)&((cRealFE*)realFe)->mConnMan;    // the host's six FE riders move it (fe/feridermanager.h)
+#else
     return realFe + 0xB5AB0;
+#endif /* HOST */
 }
 #endif
 
@@ -1873,7 +1885,11 @@ INCLUDE_ASM("main/all_in_one_main", cRealFE_getGameConnMan);
  * @return @p realFe + 0xB5ABC
  */
 extern "C" int cRealFE_getGameConnMan(int realFe) {
+#ifdef HOST
+    return (int)&((cRealFE*)realFe)->mGameConnMan;    // the host's six FE riders move it (fe/feridermanager.h)
+#else
     return realFe + 0xB5ABC;
+#endif /* HOST */
 }
 #endif
 

@@ -30,7 +30,14 @@ struct cFERider;
 void operator_delete(int* p);
 
 struct cFERiderManager {
-    cFERider mHumans[2];            // 0x0000 [O] (On Tour [4]); [R] ctor / dtor build and destroy 2, 0xCE0 apart;
+    // The host has six (kMaxHumans): the online hub's rider scene shows a lobby's six riders (pc/hub/hubscene.cpp;
+    // notes/online/HUB.md section 17). Riders 0 and 1 stay the two local players'; the PS2 keeps retail's two.
+#ifdef HOST
+    enum { kMaxHumans = 6 };
+#else
+    enum { kMaxHumans = 2 };
+#endif /* HOST */
+    cFERider mHumans[kMaxHumans];   // 0x0000 [O] (On Tour [4]); [R] ctor / dtor build and destroy 2, 0xCE0 apart;
                                     //       [U] getHuman / getHuman1 return &mHumans[i]; init sets each
                                     //       mProfileIndex to i; setHumanCharacter / setHumanVisible forward to
                                     //       cFERider_setCharID / setVisible; isHumanVisible / render read mVisible;
@@ -53,6 +60,9 @@ struct cFERiderManager {
     static void operator delete(void* p) { operator_delete((int*)p); }
 };
 
+// The host's six riders (kMaxHumans) make it 0x4D40: a runtime-only object (never read from disc or a save, never
+// copied as raw bytes) inside cFE, whose members after it move on the host (cFE is polymorphic: no host checks).
+HOST_OWN_LAYOUT(cFERiderManager);
 CHECK_OFFSET(cFERiderManager, mHumans, 0x0000);
 CHECK_SIZE(cFERiderManager, 0x19C0);
 
