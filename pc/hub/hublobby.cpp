@@ -309,7 +309,7 @@ enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail };
 struct cPCHubLobbyUi : public cPCHubUiScreen {
     explicit cPCHubLobbyUi(cUIEngine* engine)
         : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mDialog(kDlgNone), mKick(0),
-          mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0)
+          mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0), mFocusRow(-1)
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
     }
@@ -536,6 +536,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiText(x + w, y + 6.0f, 21.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
         y += 46.0f;
         bool h = host();
+        mFocusRow = -1;
         for (int i = 0; i < kPcHubSlots; i++) {
             PcUiRect row = {x - 6.0f, y, w + 12.0f, rowH};
             char id[8];
@@ -545,6 +546,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 const char* help = p.you ? "You." : h ? "Select to remove them from the lobby."
                                                       : "Riders get their first free pick in the order they ready.";
                 PcUiItemState st = PcUiItem(id, row, 0, help);
+                if (st.focused)
+                    mFocusRow = i;                  // round H4C: the scene's camera frames this member's rider
                 PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
                 if (p.you)
                     PcUiBox(shown, PcUiAlpha(0x30226AFFu, in), PcUiAlpha(0x08226AFFu, in), false, 0.0f,
@@ -814,11 +817,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     }
 
     /**
-     * Round H4: the lobby's riders below the race card (its bottom @p cardBottom), up to the roster. Their tags stay
-     * clear of the card (H4B): the stage starts a tag row below it (70 px), two when neighbours' tags alternate rows
-     * (PcHubScene lifts every other rank's 68 px), so the riders stand smaller under a taller card.
+     * Round H4C: the lobby's riders, the hero shot: the focused rider (you, or the roster row in focus: the pad, the
+     * keys or the mouse) full body between the race card (@p cardW wide) and the roster (@p rosterW), the others
+     * around, behind the panels where they fall (HUB.md section 19).
      */
-    void scene(const PcUiRect& safe, float rosterW, float cardBottom, float in)
+    void scene(const PcUiRect& safe, float rosterW, float cardW, float in)
     {
         if (mLeaving)
             return;
@@ -837,10 +840,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcHubSceneRider sr[kPcHubSlots];
         char sub[kPcHubSlots][48];
         int n = SceneRiders(m, count, sr, sub, false);
-        float right = safe.x + safe.w - rosterW - 24.0f;
-        float top = cardBottom + (n > 1 ? 146.0f : 78.0f), bottom = 960.0f;
-        PcUiRect stage = {safe.x, top, right - safe.x, bottom - top};
-        PcHubScene(sr, n, &stage, 1, in);
+        PcUiRect frame = PcHubSceneHeroFrame(safe.x + cardW + 24.0f, safe.x + safe.w - rosterW - 24.0f);
+        PcHubSceneHero(sr, n, frame, mFocusRow, in);   // the row the roster had in focus last frame (it builds later)
     }
 
     void build()
@@ -848,14 +849,14 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         float in = age() / 300.0f;
         in = in > 1.0f ? 1.0f : in;
         bool quick = quickAfter();
-        PcHubUiPlate(quick ? "Quick Match" : "Lobby", in);
-        if (!quick)
-            codeChip(in);
         PcUiRect safe = PcUiSafe();
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
+        scene(safe, rosterW, cardW, in);   // first: the title plate and the code chip cover the tags behind them too
+        PcHubUiPlate(quick ? "Quick Match" : "Lobby", in);
+        if (!quick)
+            codeChip(in);
         PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, PcHubLastRaceShown() ? 470.0f : 420.0f};
-        scene(safe, rosterW, card.y + card.h, in);
         if (PcHubLastRaceShown())      // round H6: not a called-off race's (no standings)
             lastRace(card, in);
         else
@@ -966,6 +967,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     int mReadyReq, mStartReq;
     int mRejoinReq;                 ///< round H6: the Rejoin Race request under way
     int mRejoinShown;               ///< round H6: the race whose Rejoin Race button was last logged as shown
+    int mFocusRow;                  ///< round H4C: the roster row in focus (its member's slot), -1 for none
 };
 
 // ======== Match found ========

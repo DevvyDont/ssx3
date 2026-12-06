@@ -10,9 +10,15 @@
 //     member's look (their equipped bolt ids), so the bolt file cache, the file-index table and the bolt-on effects
 //     see a profile like any other;
 //   - FE rider 1 (player 2's) is handed back when the scene ends: purged, its profile 1 again.
-// A rider reloads only when its character or look changes. The camera is character select's; each screen gives the
-// canvas rects ("stages") its riders stand in, and the scene places them by unprojecting from the canvas, so they
-// keep to the free space at any aspect.
+// A rider reloads only when its character or look changes. Two stagings (HUB.md sections 17.3 and 19):
+//   - Match found (PcHubScene): character select's camera; the screen gives the canvas rects ("stages") its riders
+//     stand in, and the scene places them by unprojecting from the canvas, so they keep to the free space at any
+//     aspect;
+//   - the lobby and the hub's Play tab (PcHubSceneHero, round H4C): the hero shot. The riders stand in one formation
+//     in the world (you in front at the middle, the others behind and to the sides, alternating left and right),
+//     and the camera frames the focused rider full body in the screen's free space; the camera moves (truck and
+//     dolly, eased over half a second) when the focus changes, the riders never do. The others stand where the
+//     formation puts them, behind the panels where they fall.
 #include <stdio.h>
 #include <string.h>
 
@@ -68,6 +74,14 @@ enum {
 const int kFeOrder[kOrder] = {0, 2, 3, 4, 5, 1};
 const float kTall = 178.0f;     ///< a rider's height in world units, feet to the top of the head (measured, frames)
 const float kCamY = 200.0f;     ///< character select's camera: (0, 200, 0) looking at the origin, 25 degrees
+/// The hero shot's formation (round H4C), in world units: rank r of the others stands r * kSpreadX to the side and
+/// r * kSpreadY behind you. Riders a rank apart are kSpreadX apart across the view (wider than a rider, about 90), so
+/// none hides the one the camera frames; a rank deeper keeps the others smaller, as behind you.
+const float kSpreadX = 110.0f;
+const float kSpreadY = 90.0f;
+const float kTurn = 0.6f;       ///< the others turn this much of the way toward your camera
+const unsigned int kEaseMs = 500;   ///< the camera's move to a newly focused rider
+const float kTagLift = 6.0f;    ///< the tags' anchor above kTall (world units): clear of hats and hair (Moby's hat)
 
 /** A look profile's character record (one per FE rider; index 0 unused: you are on profile 0). */
 struct LookRecord {
@@ -91,9 +105,21 @@ struct Slot {
     float headX, headY, scale;  ///< canvas: the tag's anchor and the rider's px per world unit
 };
 Slot gSlot[kRiders];
-bool gActive;                   ///< the scene shows this frame (a screen called PcHubScene)
+bool gActive;                   ///< the scene shows this frame (a screen called PcHubScene or PcHubSceneHero)
+bool gHero;                     ///< the hero shot (PcHubSceneHero) is the staging on
 bool gRider1Taken;              ///< FE rider 1 wears a look profile
 int gShownCount;
+int gShownLogged;               ///< gShownCount when "N riders shown" was last logged
+
+/** The hero shot's camera (world): where it is, where its move started, the spot it frames. */
+struct HeroCamera {
+    float x, y, z;
+    float fromX, fromY, fromZ;
+    float back;                 ///< how far the move backs off at its middle (half its way across)
+    int focus;                  ///< the formation spot it frames (0: you)
+    unsigned int t0;            ///< when the move to it started (PcHubNowMs)
+};
+HeroCamera gCam;
 
 cFERiderManager* Manager()
 {
@@ -363,14 +389,160 @@ int CacheBytes()
     return fe ? ((cFEBoltFileManager*)fe->mBoltFileManager)->mMemUsed : 0;
 }
 
-void SetCamera()
+/** Character select's camera, moved to (@p x, @p y, @p z): it looks along -y, level (the hero shot only moves it). */
+void SetCameraAt(float x, float y, float z)
 {
     cFE* fe = SSXApp->RealFE;
     t4Vector pos, at;
-    pos.x = 0.0f, pos.y = kCamY, pos.z = 0.0f, pos.w = 1.0f;
-    at.x = 0.0f, at.y = 0.0f, at.z = 0.0f, at.w = 1.0f;
+    pos.x = x, pos.y = y, pos.z = z, pos.w = 1.0f;
+    at.x = x, at.y = y - kCamY, at.z = z, at.w = 1.0f;
     cSimpleCamera_setupCamWithPosAndTarget(&fe->mCamera, &pos, &at);
     fe->mCamera.View = 0.4363323450088501f;
+}
+
+void SetCamera()
+{
+    SetCameraAt(0.0f, kCamY, 0.0f);
+}
+
+/**
+ * Which FE rider each of the @p n scene riders uses (@p feOf; -1: none): you take rider 0, the others 2-5, then 1.
+ * FE riders no scene rider wants are released. @return how many scene riders have one
+ */
+int Assign(const PcHubSceneRider* riders, int n, int* feOf)
+{
+    cFERiderManager* m = Manager();
+    int used = 0, next = 1;
+    bool want[kRiders] = {false};
+    for (int i = 0; i < n && i < kPcHubSlots; i++) {
+        feOf[i] = -1;
+        if (riders[i].character < 0 || riders[i].character >= kPcHubCharacters)
+            continue;
+        if (riders[i].you && !want[0])
+            feOf[i] = 0;
+        else {
+            while (next < kOrder && want[kFeOrder[next]])
+                next++;
+            if (next >= kOrder)
+                continue;
+            feOf[i] = kFeOrder[next++];
+        }
+        want[feOf[i]] = true;
+        used++;
+    }
+    for (int fe = 0; fe < kRiders; fe++)
+        if (!want[fe] && (gSlot[fe].posed || m->mHumans[fe].mVisible))
+            Release(fe);
+    return used;
+}
+
+/** (Re)arms the riders whose character or look changed: you first, at most kMaxLoading loading at once (the others
+ * wait for a later frame). */
+void ArmChanged(const PcHubSceneRider* riders, int n, const int* feOf)
+{
+    cFERiderManager* m = Manager();
+    for (int pass = 0; pass < 2; pass++)
+        for (int i = 0; i < n && i < kPcHubSlots; i++) {
+            int fe = feOf[i];
+            if (fe < 0 || (fe == 0) != (pass == 0))
+                continue;
+            const PcHubSceneRider& sr = riders[i];
+            cFERider* r = &m->mHumans[fe];
+            Slot& s = gSlot[fe];
+            unsigned int hash = fe == 0 ? CareerHash(sr.character) : Hash(sr.items, sr.character);
+            int expectProfile = fe == 0 ? s.profile : kPcHubLookProfile + fe;
+            bool armed = r->mSafeRenderCount >= 0 || r->mCharID == sr.character;
+            if (armed && s.character == sr.character && s.lookHash == hash && r->mProfileIndex == expectProfile)
+                continue;
+            int others = 0;             // the riders loading besides this one (a re-arm frees this one's entries)
+            for (int k = 0; k < kRiders; k++)
+                others += k != fe && Loading(&m->mHumans[k]);
+            if (others < kMaxLoading)
+                Arm(fe, sr.character, fe == 0 ? 0 : sr.items, hash);
+        }
+}
+
+/** Poses FE rider @p fe where its slot stands once its model is there, and shows it once loaded. @return shown */
+bool Show(int fe, const PcHubSceneRider& sr)
+{
+    cFERider* r = &Manager()->mHumans[fe];
+    Slot& s = gSlot[fe];
+    bool ready = r->mDoneLoadingTextures && r->mCompiledModel && r->mDoneUpdatingModelParts
+                 && r->mSafeRenderCount < 0 && r->mCharID == sr.character;
+    if (r->mCompiledModel && r->mSafeRenderCount < 0 && r->mpAnimModel && r->mCharID == sr.character)
+        Pose(fe);                   // (a purge keeps mCompiledModel: the model must be there, this character's)
+    if (ready && s.posed && !s.shownLogged) {
+        bool shown = !r->mVisible;      // else a look change: the rider stayed on screen while it reloaded
+        r->setVisible(1);
+        s.shownLogged = true;
+        gShownCount += shown;
+        int frames = GrMan->getCurrentFrameCount() - s.armedFrame;
+        HostLog("hub", "scene: FE rider %d (%s) %s after %d frames, %u ms; bolt cache %d bytes, %d textures, %d "
+                "index nodes free", fe, PcHubCharacterName(sr.character), shown ? "shown" : "look changed", frames,
+                PcHubNowMs() - s.armedMs, CacheBytes(), r->mNumTextureRefs, FreeIndexNodes());
+    } else if (ready && s.posed && !r->mVisible) {
+        r->setVisible(1);
+    }
+    return r->mVisible != 0;
+}
+
+/** Logs "N riders shown" once all @p used are. */
+void LogShown(int used)
+{
+    if (gShownCount != gShownLogged && gShownCount >= used) {
+        gShownLogged = gShownCount;
+        HostLog("hub", "scene: %d riders shown; bolt cache %d of %d bytes", used, CacheBytes(), 9999999);
+    }
+}
+
+/** Formation spot @p spot of the hero shot (0: you; then rank 1 left, rank 1 right, rank 2 left ...): its floor
+ * position (@p x, @p y) in the world, your spot at (0, @p front). */
+void Spot(int spot, float front, float* x, float* y)
+{
+    int rank = (spot + 1) / 2;
+    float side = spot == 0 ? 0.0f : (spot % 2 ? 1.0f : -1.0f);    // +x: the screen's left as the camera looks
+    *x = side * rank * kSpreadX;
+    *y = front - rank * kSpreadY;
+}
+
+/**
+ * The hero shot's small name tag (MW3-style) with its bottom at (@p cx, @p bottom): the slot's colour bar, the level
+ * slot, the name, @p sr's line under it; your own in orange.
+ */
+void HeroTag(const PcHubSceneRider& sr, float cx, float bottom, float alpha)
+{
+    const char* name = sr.name ? sr.name : "";
+    float nameW = PcUiTextWidth(21.0f, name), subW = sr.sub ? PcUiTextWidth(15.0f, sr.sub) : 0.0f;
+    float w = (nameW > subW ? nameW : subW) + 50.0f, h = sr.sub ? 46.0f : 30.0f;
+    PcUiRect plate = {cx - 0.5f * w, bottom - h, w, h};
+    if (plate.x + plate.w < 0.0f || plate.x > PcUiWidth() || plate.y + plate.h < 0.0f)
+        return;
+    PcUiBox(plate, PcUiAlpha(0xC8402A10u, alpha), PcUiAlpha(0xC8281A08u, alpha), true, 5.0f,
+            PcUiAlpha(sr.you ? kPcUiOrange : 0x50FFFFFFu, alpha), 1.5f);
+    PcUiRect bar = {plate.x + 3.0f, plate.y + 6.0f, 3.0f, plate.h - 12.0f};
+    PcUiBox(bar, PcHubUiSlotColour(sr.slot, alpha), PcHubUiSlotColour(sr.slot, alpha), false, 0.0f, 0, 0.0f);
+    PcHubUiLevel(plate.x + 21.0f, plate.y + 0.5f * plate.h, 10.0f, sr.level, alpha);
+    PcUiText(plate.x + 38.0f, plate.y + 3.0f, 21.0f, PcUiAlpha(kPcUiWhite, alpha), name, kPcUiBold);
+    if (sr.sub)
+        PcUiText(plate.x + 38.0f, plate.y + 26.0f, 15.0f, PcUiAlpha(kPcUiSoft, alpha), sr.sub, 0);
+}
+
+/** The camera move's length: kEaseMs, or SSX3_HUB_SCENE_EASE_MS (tests: a slow move, to see it mid-way in frames). */
+unsigned int EaseMs()
+{
+    static int sMs = -1;
+    if (sMs < 0) {
+        const char* e = getenv("SSX3_HUB_SCENE_EASE_MS");
+        sMs = e && atof(e) >= 1.0 ? (int)atof(e) : (int)kEaseMs;
+    }
+    return (unsigned int)sMs;
+}
+
+/** Ease in and out (cubic) of @p t in 0 .. 1. */
+float Ease(float t)
+{
+    t = t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t;
+    return t < 0.5f ? 4.0f * t * t * t : 1.0f - 4.0f * (1.0f - t) * (1.0f - t) * (1.0f - t);
 }
 
 } // namespace
@@ -444,29 +616,10 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
     if (!gActive)
         HostLog("hub", "scene: on (%d riders, %d stages)", n, nStages);
     gActive = true;
+    gHero = false;
     SetCamera();
-    // which FE rider each scene rider uses: you take rider 0; the others 2-5, then 1
-    int feOf[kPcHubSlots], used = 0, next = 1;
-    bool want[kRiders] = {false};
-    for (int i = 0; i < n && i < kPcHubSlots; i++) {
-        feOf[i] = -1;
-        if (riders[i].character < 0 || riders[i].character >= kPcHubCharacters)
-            continue;
-        if (riders[i].you && !want[0])
-            feOf[i] = 0;
-        else {
-            while (next < kOrder && want[kFeOrder[next]])
-                next++;
-            if (next >= kOrder)
-                continue;
-            feOf[i] = kFeOrder[next++];
-        }
-        want[feOf[i]] = true;
-        used++;
-    }
-    for (int fe = 0; fe < kRiders; fe++)
-        if (!want[fe] && (gSlot[fe].posed || m->mHumans[fe].mVisible))
-            Release(fe);
+    int feOf[kPcHubSlots];
+    int used = Assign(riders, n, feOf);
     // per stage: its riders in an arc, the first in front at the middle
     int perStage[8] = {0}, place[kPcHubSlots], count = 0;
     for (int i = 0; i < n && i < kPcHubSlots; i++)
@@ -474,33 +627,12 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
             int st = count++ % nStages;
             place[i] = perStage[st]++ * 8 + st;
         }
-    // (re)arm the riders whose character or look changed: you first, at most kMaxLoading loading at once (the
-    // others wait for a later frame)
-    for (int pass = 0; pass < 2; pass++)
-        for (int i = 0; i < n && i < kPcHubSlots; i++) {
-            int fe = feOf[i];
-            if (fe < 0 || (fe == 0) != (pass == 0))
-                continue;
-            const PcHubSceneRider& sr = riders[i];
-            cFERider* r = &m->mHumans[fe];
-            Slot& s = gSlot[fe];
-            unsigned int hash = fe == 0 ? CareerHash(sr.character) : Hash(sr.items, sr.character);
-            int expectProfile = fe == 0 ? s.profile : kPcHubLookProfile + fe;
-            bool armed = r->mSafeRenderCount >= 0 || r->mCharID == sr.character;
-            if (armed && s.character == sr.character && s.lookHash == hash && r->mProfileIndex == expectProfile)
-                continue;
-            int others = 0;             // the riders loading besides this one (a re-arm frees this one's entries)
-            for (int k = 0; k < kRiders; k++)
-                others += k != fe && Loading(&m->mHumans[k]);
-            if (others < kMaxLoading)
-                Arm(fe, sr.character, fe == 0 ? 0 : sr.items, hash);
-        }
+    ArmChanged(riders, n, feOf);
     for (int i = 0; i < n && i < kPcHubSlots; i++) {
         int fe = feOf[i];
         if (fe < 0)
             continue;
         const PcHubSceneRider& sr = riders[i];
-        cFERider* r = &m->mHumans[fe];
         Slot& s = gSlot[fe];
         // the place: column c of the stage's riders (0 front middle, then right / left alternating behind)
         int st = place[i] % 8, col = place[i] / 8, cnt = perStage[st];
@@ -513,24 +645,8 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
         float sx = g.x + 0.5f * g.w + side * rank * spacing;
         float sy = g.y + g.h - 22.0f * rank;
         Place(fe, sx, sy, tall);
-        bool ready = r->mDoneLoadingTextures && r->mCompiledModel && r->mDoneUpdatingModelParts
-                     && r->mSafeRenderCount < 0 && r->mCharID == sr.character;
-        if (r->mCompiledModel && r->mSafeRenderCount < 0 && r->mpAnimModel && r->mCharID == sr.character)
-            Pose(fe);                   // (a purge keeps mCompiledModel: the model must be there, this character's)
-        if (ready && s.posed && !s.shownLogged) {
-            bool shown = !r->mVisible;      // else a look change: the rider stayed on screen while it reloaded
-            r->setVisible(1);
-            s.shownLogged = true;
-            gShownCount += shown;
-            int frames = GrMan->getCurrentFrameCount() - s.armedFrame;
-            HostLog("hub", "scene: FE rider %d (%s) %s after %d frames, %u ms; bolt cache %d bytes, %d textures, %d "
-                    "index nodes free", fe, PcHubCharacterName(sr.character), shown ? "shown" : "look changed", frames,
-                    PcHubNowMs() - s.armedMs, CacheBytes(), r->mNumTextureRefs, FreeIndexNodes());
-        } else if (ready && s.posed && !r->mVisible) {
-            r->setVisible(1);
-        }
         // the name tag: the level slot, the name, the line under it
-        if (!r->mVisible || alpha <= 0.0f)
+        if (!Show(fe, sr) || alpha <= 0.0f)
             continue;
         // neighbours closer than a tag's width: every other rank's tag one row up, so no two tags overlap
         float lift = spacing > 0.0f && spacing < 300.0f && rank % 2 ? 68.0f : 0.0f;
@@ -549,19 +665,102 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
         if (sr.sub)
             PcUiText(plate.x + 54.0f, plate.y + 36.0f, 19.0f, PcUiAlpha(kPcUiSoft, alpha), sr.sub, 0);
     }
-    static int sLogged;
-    if (gShownCount != sLogged && gShownCount >= used) {
-        sLogged = gShownCount;
-        HostLog("hub", "scene: %d riders shown; bolt cache %d of %d bytes", used, CacheBytes(), 9999999);
+    LogShown(used);
+}
+
+void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame, int focusSlot, float alpha)
+{
+    cFERiderManager* m = Manager();
+    if (!m || !GrMan || frame.h < 100.0f)
+        return;
+    bool snap = !gActive || !gHero;
+    if (snap)
+        HostLog("hub", "scene: on, the hero shot (%d riders)", n);
+    gActive = gHero = true;
+    int feOf[kPcHubSlots];
+    int used = Assign(riders, n, feOf);
+    ArmChanged(riders, n, feOf);
+    // the framing: the focused rider's head at the frame's top, its feet at the bottom, centred across it
+    float k = Focal(), w = PcUiWidth();
+    float dist = kTall * k / frame.h;                       // the camera's distance to the framed rider
+    float eye = (frame.y + frame.h - 540.0f) * dist / k;    // the eye's height above the floor (feet at -eye)
+    float shift = (frame.x + 0.5f * frame.w - 0.5f * w) * dist / k;
+    float front = kCamY - dist;                             // your spot: your camera is character select's
+    int spotOf[kPcHubSlots], spots = 0, focus = 0;
+    for (int i = 0; i < n && i < kPcHubSlots; i++) {
+        spotOf[i] = feOf[i] >= 0 ? spots++ : -1;
+        if (spotOf[i] >= 0 && focusSlot >= 0 && riders[i].slot == focusSlot)
+            focus = spotOf[i];
     }
+    // the camera: eased from where it is to the focused spot (a new focus mid-move starts from where it got to)
+    float fx, fy;
+    Spot(focus, front, &fx, &fy);
+    float tx = fx + shift, ty = fy + dist, tz = 0.0f;
+    unsigned int now = PcHubNowMs();
+    if (snap) {
+        gCam.fromX = tx, gCam.fromY = ty, gCam.fromZ = tz;
+        gCam.back = 0.0f;
+        gCam.focus = focus;
+        gCam.t0 = now - EaseMs();
+    } else if (focus != gCam.focus) {
+        gCam.fromX = gCam.x, gCam.fromY = gCam.y, gCam.fromZ = gCam.z;
+        // across the formation (one side to the other) a straight move would pass close in front of the riders
+        // between, filling the screen with them: the camera backs off on the way, by half its way across
+        gCam.back = 0.5f * (tx > gCam.x ? tx - gCam.x : gCam.x - tx);
+        gCam.focus = focus;
+        gCam.t0 = now;
+        int fe = -1;
+        for (int i = 0; i < n && i < kPcHubSlots; i++)
+            fe = spotOf[i] == focus ? feOf[i] : fe;
+        HostLog("hub", "scene: the camera moves to spot %d (FE rider %d), frame %d", focus, fe,
+                GrMan->getCurrentFrameCount());
+    }
+    float e = Ease((float)(now - gCam.t0) / (float)EaseMs());
+    gCam.x = gCam.fromX + (tx - gCam.fromX) * e;
+    gCam.y = gCam.fromY + (ty - gCam.fromY) * e + 4.0f * e * (1.0f - e) * gCam.back;
+    gCam.z = gCam.fromZ + (tz - gCam.fromZ) * e;
+    SetCameraAt(gCam.x, gCam.y, gCam.z);
+    // the riders on their spots, turned part of the way toward your camera; their heads on the canvas for the tags
+    int order[kPcHubSlots], shown = 0;
+    float depth[kPcHubSlots];
+    for (int i = 0; i < n && i < kPcHubSlots; i++) {
+        int fe = feOf[i];
+        if (fe < 0)
+            continue;
+        Slot& s = gSlot[fe];
+        Spot(spotOf[i], front, &s.x, &s.y);
+        s.z = -eye;
+        s.ang = 90.0f + atanf(s.x / (kCamY - s.y)) * 57.29578f * kTurn;
+        float d = gCam.y - s.y;
+        s.scale = d > 1.0f ? k / d : 0.0f;
+        s.headX = 0.5f * w - (s.x - gCam.x) * s.scale;
+        s.headY = 540.0f - (s.z + kTall + kTagLift - gCam.z) * s.scale;
+        if (Show(fe, riders[i]) && d > 0.25f * dist) {
+            depth[i] = d;
+            order[shown++] = i;
+        }
+    }
+    // the tags at the heads, the farthest first (a nearer rider's tag over it); drawn before the panels, so a panel
+    // in front covers a tag behind it
+    for (int a = 1; a < shown; a++)
+        for (int b = a; b > 0 && depth[order[b]] > depth[order[b - 1]]; b--) {
+            int t = order[b];
+            order[b] = order[b - 1], order[b - 1] = t;
+        }
+    for (int j = 0; j < shown && alpha > 0.0f; j++) {
+        const Slot& s = gSlot[feOf[order[j]]];
+        HeroTag(riders[order[j]], s.headX, s.headY - 14.0f, alpha);
+    }
+    LogShown(used);
 }
 
 void PcHubSceneHide(void)
 {
     if (!gActive)
         return;
-    gActive = false;
+    gActive = gHero = false;
     for (int fe = 0; fe < kRiders; fe++)
         Release(fe);
+    SetCamera();                        // character select's camera again, as the scene found it (H4)
     HostLog("hub", "scene: off");
 }

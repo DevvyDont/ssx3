@@ -11,6 +11,7 @@
 
 #include "hub.h"
 #include "hubstore.h"
+#include "../ui/ui.h"
 #include "../classic.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
@@ -267,7 +268,8 @@ int Simple(int kind)
  * --ctl file), name:NAME (sets the rider name once one is wanted; a refusal is logged and the next step goes on),
  * signout, signedin (waits for it). Every other step waits until the client is signed in.
  * Round H4: riders:C.C.C.C.C.C (the Riders list by character id), outfit:SEED (random gear on those riders in the
- * test client's career profile; the looks go to the service).
+ * test client's career profile; the looks go to the service). Round H4C: focus:ID (pc/ui's focus to item ID, as the
+ * pad or the mouse would move it: the lobby's roster rows are m0 .. m5, its Ready / Start button cta).
  */
 struct TestDriver {
     char steps[256];
@@ -379,6 +381,9 @@ void TestStep()
         bool raw = step[0] == 'r';
         HostLog("hub", "SSX3_HUB_TEST: %s: %d bolts changed", step, PcHubTestOutfit(atoi(step + (raw ? 10 : 7)), !raw));
         PcHubSetRiders(PcHubGetRiders());
+        done = true;
+    } else if (!strncmp(step, "focus:", 6)) {
+        PcUiFocus(step + 6);                        // round H4C: the scene's camera follows the roster's focus
         done = true;
     } else if (!strcmp(step, "rejoin")) {
         done = PcHubGetMe().known && PcHubGetMe().activeRace > 0 && PcHubRejoin() > 0;

@@ -67,12 +67,29 @@ struct PcHubSceneRider {
     bool you;
 };
 /**
- * Shows @p n riders (you first) standing in the canvas rects @p stages (their feet on a rect's bottom edge, the front
- * rider as tall as it; riders go to the stages in turn, each stage's in an arc, its first in front at the middle),
- * their name tags at @p alpha. Call it every frame from the screen's build(), before the panels (they draw over the
- * tags). A rider whose character or look changed reloads; the others stay.
+ * Match found's staging: shows @p n riders (you first) standing in the canvas rects @p stages (their feet on a rect's
+ * bottom edge, the front rider as tall as it; riders go to the stages in turn, each stage's in an arc, its first in
+ * front at the middle), their name tags at @p alpha. Call it every frame from the screen's build(), before the panels
+ * (they draw over the tags). A rider whose character or look changed reloads; the others stay.
  */
 void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, int nStages, float alpha);
+/**
+ * Round H4C: the hero shot (the lobby, the hub's Play tab; HUB.md section 19). Shows @p n riders (you first) in one
+ * formation in the world: you in front, the others behind and to the sides. The camera frames the focused rider full
+ * body in the canvas rect @p frame (centred across it, the head at its top, the feet at its bottom); the others stand
+ * around it, behind the panels where they fall. @p focusSlot is the PcHubSceneRider::slot to focus (-1, or a slot with
+ * no rider: you); when it changes the camera moves to that rider in about half a second, eased (the riders never
+ * move). Small name tags above the heads at @p alpha. Call it every frame from the screen's build(), before the
+ * panels (they cover the tags behind them).
+ */
+void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame, int focusSlot, float alpha);
+/** The hero shot's frame: the rider's head at y 185 and its feet at 905 (the idle pose stands a little lower: its
+ * soles about 935, clear of the prompt bar), between @p left and @p right on the canvas. */
+inline PcUiRect PcHubSceneHeroFrame(float left, float right)
+{
+    PcUiRect r = {left, 185.0f, right - left, 720.0f};
+    return r;
+}
 /** Ends the scene: its riders hidden, FE rider 1 handed back to player 2. A screen without the scene calls it. */
 void PcHubSceneHide(void);
 

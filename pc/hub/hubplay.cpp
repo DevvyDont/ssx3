@@ -475,7 +475,10 @@ struct cPCHubPlay : public cFEState {
     }
 
     /** The Play tab. */
-    /** Round H4: the party's riders right of the Play column: today you, your first pick in your career gear. */
+    /**
+     * Round H4: the party's riders right of the Play column: today you, your first pick in your career gear. Round
+     * H4C: the lobby's hero shot, you framed between the Play column and the Online now card.
+     */
     void scene(const PcUiRect& safe, float in)
     {
         const PcHubMe& me = PcHubGetMe();
@@ -488,9 +491,8 @@ struct cPCHubPlay : public cFEState {
         sr.level = me.level;
         sr.slot = 0;
         sr.you = true;
-        float left = safe.x + 640.0f;
-        PcUiRect stage = {left, 340.0f, safe.x + safe.w - left, 600.0f};
-        PcHubScene(&sr, 1, &stage, 1, in);
+        PcUiRect frame = PcHubSceneHeroFrame(safe.x + 640.0f + 24.0f, safe.x + safe.w - 400.0f - 24.0f);
+        PcHubSceneHero(&sr, 1, frame, -1, in);
     }
 
     void play(const PcUiRect& safe, float in)
