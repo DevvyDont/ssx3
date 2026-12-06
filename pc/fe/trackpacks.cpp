@@ -51,6 +51,11 @@ extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag)
 int cUIScreen_getFrameByLabel(cUIScreen* self, int hash) __asm__("cUIScreen_getFrameByLabel__FP9cUIScreeni");
 extern "C" void cUIState_showObjSafe(void* self, char* name);
 extern "C" void cUIState_hideObjSafe(void* self, char* name);
+extern "C" void* cBE_getBE();
+struct cBEInterface;
+cBEInterface* cBE_getInterface_Fv(void* be, int kind) __asm__("cBE_getInterface__Fv");
+extern "C" int cBENewPlayerInterface_getPlayerCtrlID(void* self, int player);
+extern "C" void cFECustom_setPlayerCtrlMask(void* self, int player, unsigned char mask);
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern unsigned int cUITemplate_MAP_mMapStyle;
 extern unsigned int cUITemplate_MAP_mMapState;
@@ -699,6 +704,12 @@ extern "C" void PcHook_track_packs_back(struct cUIState* state, void** next)
  * Track Packs free ride or Freestyle (round T5F) has ended (Quit from its results or pause menu), the browser opens on
  * that track's modes, that mode focused, in place of the title, so the next run is a Cross away; back leads on as from
  * the browser (step 1, then Select Peak). A race from Track Packs leaves to the title as retail's single events do.
+ *
+ * The front end is new after a game module: its player 1 controller mask (cFECustom +0x8) is 0 until the title's
+ * Press Start sets it (cFEState::setControllerMask), and every retail state copies that mask into its mCtrlBits when
+ * built, so My Rules (the next Freestyle's first retail screen) would take no input (round T5F3). The mask is set
+ * from the back end's player 1 controller as the lodge, the other start state after a game, does
+ * (cFEStateLodge::cFEStateLodge).
  * @param ui  the front end's UI engine
  * @return 1 when the browser was pushed (the title is not), else 0
  */
@@ -714,8 +725,11 @@ extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
             index = i;
     if (index < 0)
         return 0;
+    const int ctrl = cBENewPlayerInterface_getPlayerCtrlID(cBE_getInterface_Fv(cBE_getBE(), 1), 0);
+    if (ui->mpCustom)
+        cFECustom_setPlayerCtrlMask(ui->mpCustom, 0, (unsigned char)(1 << ctrl));
     ui->mStateStack.push(PcNewTrackPacks(ui, t->pack, index, mode));
-    HostLog("pc", "track packs: back to \"%s\"'s modes after its %s", t->title,
-            mode == kPcModeFreestyle ? "Freestyle" : "free ride");
+    HostLog("pc", "track packs: back to \"%s\"'s modes after its %s (player 1 on controller %d)", t->title,
+            mode == kPcModeFreestyle ? "Freestyle" : "free ride", ctrl);
     return 1;
 }
