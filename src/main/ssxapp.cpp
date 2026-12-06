@@ -1006,6 +1006,7 @@ extern "C" cDebugFE* cDebugFE_cDebugFE(void* p);
 void cSSXApp::startFELoad()
 {
     PC_HOOK(fe_start, this); // PC: location 22 restored when the game module ends (pc/tracks/location.cpp)
+    PC_HOOK(race_boot, this); // PC: the boot's profiles for online races, at the first start (pc/net/race.cpp)
     cFEPopupConfirm_mUsePreFE = 0;
 #ifdef HOST
     {   // the debug front end: SSX3_DEBUGFE, or a descriptor race (SSX3_RACE; a net client, SSX3_CONNECT: pc/net/)

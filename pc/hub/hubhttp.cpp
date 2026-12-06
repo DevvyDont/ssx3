@@ -1,0 +1,1047 @@
+// pc/hub/hubhttp.cpp: the online hub's Http back end (round H2; notes/online/HUB.md sections 5, 6 and 14). Host
+// build only.
+//
+// The client side of the service's /v1 API (today tools/online/hub_stub.py on loopback, plain HTTP) behind
+// PcHubBackend:
+//   - a worker thread runs the requests in order: REST + JSON (sign-in first: the stand-in POST /v1/auth/dev {name},
+//     H5 replaces it with the device flow); each reply's body may carry any of the model's objects (status, me,
+//     queue, lobby, match, vote), which update the model as events do;
+//   - an events thread holds GET /v1/events open (server-sent events, text/event-stream: `event:` and `data:` lines,
+//     a blank line ends one) and turns each event into model updates; it reconnects after a drop and asks for the
+//     status and you again (HUB.md section 5: state is fetched again, not replayed);
+//   - pump() (the main thread, once a frame) hands what both threads produced to the client's sink, in order.
+// The transport: WinHTTP on Windows (winhttp.dll, loaded at the first call: no link change; the functions and constants
+// as winhttp.h declares them), BSD sockets on Linux (loopback only). Every call sends X-SSX3-Build (the build id).
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <winhttp.h>
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
+#include <unistd.h>
+#endif
+
+#include "hub.h"
+#include "../../host/plat/hostlog.h"
+
+#ifndef SSX3_BUILD_REV
+#define SSX3_BUILD_REV "unknown"
+#endif
+
+namespace {
+
+/** A growing byte buffer (malloc: the host's C++ is gnu++98 without the standard library's containers). */
+struct Buf {
+    char* p;
+    int len, cap;
+    Buf() : p(0), len(0), cap(0) {}
+    ~Buf() { free(p); }
+    void add(const char* d, int n)
+    {
+        if (len + n + 1 > cap) {
+            int c = cap ? cap : 256;
+            while (c < len + n + 1)
+                c *= 2;
+            char* q = (char*)realloc(p, (size_t)c);
+            if (!q)
+                return;
+            p = q, cap = c;
+        }
+        memcpy(p + len, d, (size_t)n);
+        len += n;
+        p[len] = 0;
+    }
+    void add(const char* z) { add(z, (int)strlen(z)); }
+    void clear() { len = 0; if (p) p[0] = 0; }
+    const char* c_str() const { return p ? p : ""; }
+};
+
+// ======== JSON: a small reader (the service's replies and events) ========
+
+/** A parsed value: a node of Doc's pool; children by index (first, next). */
+struct Node {
+    enum Type { kNull, kBool, kNum, kStr, kArr, kObj } type;
+    double num;
+    const char* str;            ///< a string's text (in the document's arena)
+    const char* key;            ///< its key, as an object's member ("" otherwise)
+    int first, next;
+};
+
+/** A parsed document (node 0 is the root); strings unescaped into an arena as long as the text. */
+struct Doc {
+    Node* n;
+    int count, cap;
+    char* arena;
+    int used;
+    const char* p;
+
+    Doc() : n(0), count(0), cap(0), arena(0), used(0), p(0) {}
+    ~Doc() { free(n); free(arena); }
+
+    bool parse(const char* text)
+    {
+        count = used = 0;
+        free(arena);
+        arena = (char*)malloc(strlen(text) + 1);
+        p = text;
+        return arena && value() == 0 && (ws(), *p == 0);
+    }
+    void ws()
+    {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
+            p++;
+    }
+    int add(Node::Type type)
+    {
+        if (count == cap) {
+            int c = cap ? 2 * cap : 64;
+            Node* q = (Node*)realloc(n, sizeof(Node) * (size_t)c);
+            if (!q)
+                return -1;
+            n = q, cap = c;
+        }
+        Node& x = n[count];
+        x.type = type;
+        x.num = 0;
+        x.str = x.key = "";
+        x.first = x.next = -1;
+        return count++;
+    }
+    /** A string at p into the arena. @return it, or 0 */
+    const char* string()
+    {
+        if (*p != '"')
+            return 0;
+        char* out = arena + used;
+        int k = 0;
+        for (p++; *p && *p != '"'; p++) {
+            if (*p != '\\') {
+                out[k++] = *p;
+                continue;
+            }
+            p++;
+            switch (*p) {
+            case 'n': out[k++] = '\n'; break;
+            case 't': out[k++] = '\t'; break;
+            case 'r': out[k++] = '\r'; break;
+            case 'b': out[k++] = '\b'; break;
+            case 'f': out[k++] = '\f'; break;
+            case 'u': {         // ASCII only: a non-ASCII character becomes '?'
+                unsigned int c = 0;
+                if (sscanf(p + 1, "%4x", &c) != 1)
+                    return 0;
+                out[k++] = c < 0x80 ? (char)c : '?';
+                p += 4;
+                break;
+            }
+            case 0: return 0;
+            default: out[k++] = *p; break;
+            }
+        }
+        if (*p != '"')
+            return 0;
+        p++;
+        out[k] = 0;
+        used += k + 1;
+        return out;
+    }
+    /** Parses a value at p. @return its node, or -1 */
+    int value()
+    {
+        ws();
+        int me;
+        if (*p == '{' || *p == '[') {
+            bool obj = *p == '{';
+            if ((me = add(obj ? Node::kObj : Node::kArr)) < 0)
+                return -1;
+            p++;
+            int last = -1;
+            for (ws(); *p && *p != (obj ? '}' : ']');) {
+                const char* key = "";
+                if (obj) {
+                    if (!(key = string()))
+                        return -1;
+                    ws();
+                    if (*p++ != ':')
+                        return -1;
+                }
+                int c = value();
+                if (c < 0)
+                    return -1;
+                n[c].key = key;
+                if (last < 0)
+                    n[me].first = c;
+                else
+                    n[last].next = c;
+                last = c;
+                ws();
+                if (*p == ',')
+                    p++, ws();
+            }
+            if (!*p)
+                return -1;
+            p++;
+            return me;
+        }
+        if (*p == '"') {
+            const char* t = string();
+            if (!t || (me = add(Node::kStr)) < 0)
+                return -1;
+            n[me].str = t;
+            return me;
+        }
+        if (!strncmp(p, "true", 4) || !strncmp(p, "false", 5)) {
+            if ((me = add(Node::kBool)) < 0)
+                return -1;
+            n[me].num = *p == 't';
+            p += *p == 't' ? 4 : 5;
+            return me;
+        }
+        if (!strncmp(p, "null", 4)) {
+            p += 4;
+            return add(Node::kNull);
+        }
+        char* end;
+        double v = strtod(p, &end);
+        if (end == p || (me = add(Node::kNum)) < 0)
+            return -1;
+        p = end;
+        n[me].num = v;
+        return me;
+    }
+
+    // the accessors: an absent member reads as the fallback
+    int get(int obj, const char* key) const
+    {
+        if (obj < 0 || n[obj].type != Node::kObj)
+            return -1;
+        for (int c = n[obj].first; c >= 0; c = n[c].next)
+            if (!strcmp(n[c].key, key))
+                return c;
+        return -1;
+    }
+    int num(int obj, const char* key, int fallback) const
+    {
+        int c = get(obj, key);
+        return c >= 0 && (n[c].type == Node::kNum || n[c].type == Node::kBool) ? (int)n[c].num : fallback;
+    }
+    bool flag(int obj, const char* key) const { return num(obj, key, 0) != 0; }
+    void str(int obj, const char* key, char* out, int size) const
+    {
+        int c = get(obj, key);
+        snprintf(out, size, "%s", c >= 0 && n[c].type == Node::kStr ? n[c].str : "");
+    }
+    int at(int arr, int i) const
+    {
+        int c = arr >= 0 && n[arr].type == Node::kArr ? n[arr].first : -1;
+        for (; c >= 0 && i > 0; i--)
+            c = n[c].next;
+        return c;
+    }
+};
+
+// ======== the transport ========
+
+#ifdef _WIN32
+typedef HINTERNET(WINAPI* tOpen)(LPCWSTR, DWORD, LPCWSTR, LPCWSTR, DWORD);
+typedef HINTERNET(WINAPI* tConnect)(HINTERNET, LPCWSTR, INTERNET_PORT, DWORD);
+typedef HINTERNET(WINAPI* tOpenRequest)(HINTERNET, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR*, DWORD);
+typedef BOOL(WINAPI* tSendRequest)(HINTERNET, LPCWSTR, DWORD, LPVOID, DWORD, DWORD, DWORD_PTR);
+typedef BOOL(WINAPI* tReceiveResponse)(HINTERNET, LPVOID);
+typedef BOOL(WINAPI* tQueryHeaders)(HINTERNET, DWORD, LPCWSTR, LPVOID, LPDWORD, LPDWORD);
+typedef BOOL(WINAPI* tReadData)(HINTERNET, LPVOID, DWORD, LPDWORD);
+typedef BOOL(WINAPI* tQueryDataAvailable)(HINTERNET, LPDWORD);
+typedef BOOL(WINAPI* tSetTimeouts)(HINTERNET, int, int, int, int);
+typedef BOOL(WINAPI* tCloseHandle)(HINTERNET);
+
+/** winhttp.dll's functions (winhttp.h's prototypes), loaded once. */
+struct WinHttp {
+    bool tried, ok;
+    tOpen open;
+    tConnect connect;
+    tOpenRequest openRequest;
+    tSendRequest sendRequest;
+    tReceiveResponse receiveResponse;
+    tQueryHeaders queryHeaders;
+    tReadData readData;
+    tQueryDataAvailable queryDataAvailable;
+    tSetTimeouts setTimeouts;
+    tCloseHandle closeHandle;
+    HINTERNET session;
+} gWin;
+pthread_mutex_t gWinMu = PTHREAD_MUTEX_INITIALIZER;
+
+bool WinLoad()
+{
+    pthread_mutex_lock(&gWinMu);
+    if (!gWin.tried) {
+        gWin.tried = true;
+        HMODULE m = LoadLibraryA("winhttp.dll");
+        if (m) {
+            gWin.open = (tOpen)(void*)GetProcAddress(m, "WinHttpOpen");
+            gWin.connect = (tConnect)(void*)GetProcAddress(m, "WinHttpConnect");
+            gWin.openRequest = (tOpenRequest)(void*)GetProcAddress(m, "WinHttpOpenRequest");
+            gWin.sendRequest = (tSendRequest)(void*)GetProcAddress(m, "WinHttpSendRequest");
+            gWin.receiveResponse = (tReceiveResponse)(void*)GetProcAddress(m, "WinHttpReceiveResponse");
+            gWin.queryHeaders = (tQueryHeaders)(void*)GetProcAddress(m, "WinHttpQueryHeaders");
+            gWin.readData = (tReadData)(void*)GetProcAddress(m, "WinHttpReadData");
+            gWin.queryDataAvailable = (tQueryDataAvailable)(void*)GetProcAddress(m, "WinHttpQueryDataAvailable");
+            gWin.setTimeouts = (tSetTimeouts)(void*)GetProcAddress(m, "WinHttpSetTimeouts");
+            gWin.closeHandle = (tCloseHandle)(void*)GetProcAddress(m, "WinHttpCloseHandle");
+        }
+        gWin.ok = gWin.open && gWin.connect && gWin.openRequest && gWin.sendRequest && gWin.receiveResponse
+                  && gWin.queryHeaders && gWin.readData && gWin.queryDataAvailable && gWin.setTimeouts
+                  && gWin.closeHandle;
+        if (gWin.ok)
+            gWin.session = gWin.open(L"SSX3-PC", WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
+                                     WINHTTP_NO_PROXY_BYPASS, 0);
+        gWin.ok = gWin.ok && gWin.session;
+        HostLog("hub", "http: WinHTTP %s", gWin.ok ? "loaded" : "not available");
+    }
+    pthread_mutex_unlock(&gWinMu);
+    return gWin.ok;
+}
+
+/** @p s (ASCII) as UTF-16 into @p w (@p n wide characters). */
+const wchar_t* Wide(const char* s, wchar_t* w, int n)
+{
+    int i = 0;
+    for (; s[i] && i < n - 1; i++)
+        w[i] = (wchar_t)(unsigned char)s[i];
+    w[i] = 0;
+    return w;
+}
+#endif
+
+/** One HTTP exchange: open() sends the request and reads the status; read() the body as it comes. */
+struct Conn {
+#ifdef _WIN32
+    HINTERNET con, req;
+#else
+    int fd;
+    Buf pending;                ///< body bytes read with the headers
+    int pendingAt;
+#endif
+    int status;
+
+    Conn() : status(-1)
+    {
+#ifdef _WIN32
+        con = req = 0;
+#else
+        fd = -1;
+        pendingAt = 0;
+#endif
+    }
+    ~Conn() { close(); }
+
+    /**
+     * Sends @p method @p path to @p host:@p port with @p auth (a bearer, or "") and @p body (JSON, or 0).
+     * @p recvMs: the receive timeout (an event stream's keep-alive comes every 10 s). @return the HTTP status, or -1
+     */
+    int open(const char* host, int port, const char* method, const char* path, const char* auth, const char* body,
+             int recvMs)
+    {
+        char headers[512];
+        int blen = body ? (int)strlen(body) : 0;
+        snprintf(headers, sizeof headers, "X-SSX3-Build: %s\r\n%s%s%s%s", SSX3_BUILD_REV,
+                 auth[0] ? "Authorization: Bearer " : "", auth, auth[0] ? "\r\n" : "",
+                 body ? "Content-Type: application/json\r\n" : "");
+#ifdef _WIN32
+        if (!WinLoad())
+            return status = -1;
+        wchar_t wh[64], wm[16], wp[128], wx[512];
+        con = gWin.connect(gWin.session, Wide(host, wh, 64), (INTERNET_PORT)port, 0);
+        req = con ? gWin.openRequest(con, Wide(method, wm, 16), Wide(path, wp, 128), NULL, WINHTTP_NO_REFERER,
+                                     WINHTTP_DEFAULT_ACCEPT_TYPES, 0) : 0;
+        if (!req)
+            return status = -1;
+        gWin.setTimeouts(req, 2000, 2000, 5000, recvMs);
+        DWORD code = 0, size = sizeof code;
+        if (!gWin.sendRequest(req, Wide(headers, wx, 512), (DWORD)-1L, (LPVOID)body, (DWORD)blen, (DWORD)blen, 0)
+            || !gWin.receiveResponse(req, NULL)
+            || !gWin.queryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                                  WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX))
+            return status = -1;
+        return status = (int)code;
+#else
+        sockaddr_in a;
+        memset(&a, 0, sizeof a);
+        a.sin_family = AF_INET;
+        a.sin_port = htons((unsigned short)port);
+        if (inet_pton(AF_INET, host, &a.sin_addr) != 1 || (fd = socket(AF_INET, SOCK_STREAM, 0)) < 0)
+            return status = -1;
+        timeval tv = {recvMs / 1000, (recvMs % 1000) * 1000};
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
+        if (connect(fd, (sockaddr*)&a, sizeof a) < 0)
+            return status = -1;
+        Buf out;
+        char line[256];
+        snprintf(line, sizeof line, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\nContent-Length: %d\r\n", method,
+                 path, host, blen);
+        out.add(line);
+        out.add(headers);
+        out.add("\r\n");
+        if (body)
+            out.add(body);
+        for (int off = 0; off < out.len;) {
+            ssize_t k = ::send(fd, out.p + off, (size_t)(out.len - off), 0);
+            if (k <= 0)
+                return status = -1;
+            off += (int)k;
+        }
+        char buf[1024];                 // the status line and headers, up to the blank line
+        const char* end;
+        while (!(end = strstr(pending.c_str(), "\r\n\r\n"))) {
+            ssize_t k = recv(fd, buf, sizeof buf, 0);
+            if (k <= 0)
+                return status = -1;
+            pending.add(buf, (int)k);
+        }
+        int code = -1;
+        if (sscanf(pending.c_str(), "HTTP/%*s %d", &code) != 1)
+            return status = -1;
+        pendingAt = (int)(end + 4 - pending.p);
+        return status = code;
+#endif
+    }
+    /** Up to @p n body bytes. @return the count, 0 at the end, -1 on an error or a time-out */
+    int read(char* buf, int n)
+    {
+#ifdef _WIN32
+        // what has arrived, no more: a synchronous WinHttpReadData waits to fill its buffer (an event stream's
+        // short event would sit there); WinHttpQueryDataAvailable waits for some data, or the end (0)
+        DWORD avail = 0, got = 0;
+        if (!req || !gWin.queryDataAvailable(req, &avail))
+            return -1;
+        if (!avail)
+            return 0;
+        if (!gWin.readData(req, buf, avail < (DWORD)n ? avail : (DWORD)n, &got))
+            return -1;
+        return (int)got;
+#else
+        if (pendingAt < pending.len) {
+            int k = pending.len - pendingAt < n ? pending.len - pendingAt : n;
+            memcpy(buf, pending.p + pendingAt, (size_t)k);
+            pendingAt += k;
+            return k;
+        }
+        ssize_t k = fd >= 0 ? recv(fd, buf, (size_t)n, 0) : -1;
+        return k < 0 ? -1 : (int)k;
+#endif
+    }
+    void close()
+    {
+#ifdef _WIN32
+        if (req)
+            gWin.closeHandle(req);
+        if (con)
+            gWin.closeHandle(con);
+        req = con = 0;
+#else
+        if (fd >= 0)
+            ::close(fd);
+        fd = -1;
+#endif
+    }
+};
+
+// ======== the back end ========
+
+enum { kItemMax = 64, kRequestMax = 32 };
+
+/** What the threads hand to pump(): a reply, or one model update. */
+struct Item {
+    enum Kind { kReply = 1, kStatus, kMe, kQueue, kMatch, kRace, kLobby, kGone, kResults, kVote } kind;
+    PcHubRequest req;
+    int error;
+    char text[kPcHubTextMax];
+    union {
+        PcHubStatus status;
+        PcHubMe me;
+        PcHubQueue queue;
+        PcHubMatch match;
+        PcHubRace race;
+        PcHubLobby lobby;
+        PcHubLastRace results;
+        PcHubVote vote;
+        int goneType;
+    } u;
+    int yesIds[kPcHubSlots];        ///< kVote: the accounts voting yes
+    int yesCount;
+};
+
+/** The service's error words (the body's "error") as PcHubError. */
+int ErrorKind(int status, const char* word)
+{
+    static const struct {
+        const char* word;
+        int error;
+    } kWords[] = {
+        {"maintenance", kPcHubMaintenance}, {"signed_out", kPcHubSignedOut}, {"banned", kPcHubBanned},
+        {"old_build", kPcHubOldBuild},      {"data_mismatch", kPcHubDataMismatch}, {"full", kPcHubLobbyFull},
+        {"not_found", kPcHubLobbyNotFound}, {"not_allowed", kPcHubNotAllowed}, {"no_server", kPcHubNoServer},
+    };
+    for (unsigned i = 0; i < sizeof kWords / sizeof kWords[0]; i++)
+        if (!strcmp(word, kWords[i].word))
+            return kWords[i].error;
+    if (status < 0)
+        return kPcHubUnreachable;
+    return status == 401 ? kPcHubSignedOut : status == 403 ? kPcHubBanned : status == 426 ? kPcHubOldBuild
+           : status == 404 ? kPcHubLobbyNotFound : status == 503 ? kPcHubMaintenance : kPcHubNotAllowed;
+}
+
+struct HttpBackend : public PcHubBackend {
+    char host[64];
+    int port;
+    char name_[kPcHubNameMax];
+    pthread_mutex_t mu;
+    pthread_cond_t cv;
+    pthread_t worker, events;
+    bool threads;
+    PcHubRequest requests[kRequestMax];
+    int reqHead, reqCount;
+    Item* items;                    ///< a ring of kItemMax (heap: a few KB each)
+    int itemHead, itemCount;
+    // the worker's and the events thread's view of the session (under mu)
+    char access[80];
+    int myId;
+    int lobbyId, ticket, raceId;
+    int signIns;
+
+    HttpBackend(const char* address, const char* name)
+        : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), myId(0), lobbyId(0),
+          ticket(0), raceId(0), signIns(0)
+    {
+        snprintf(host, sizeof host, "127.0.0.1");
+        const char* colon = address ? strrchr(address, ':') : 0;
+        if (colon && colon != address)
+            snprintf(host, sizeof host, "%.*s", (int)(colon - address), address);
+        port = colon ? atoi(colon + 1) : 0;
+        if (port <= 0 || port > 65535)
+            port = 47800;
+        snprintf(name_, sizeof name_, "%s", name ? name : "");
+        access[0] = 0;
+        items = new Item[kItemMax];
+        pthread_mutex_init(&mu, NULL);
+        pthread_cond_init(&cv, NULL);
+    }
+
+    virtual const char* name() const { return "http"; }
+
+    // ---- the queues ----
+
+    /** A new item at the ring's end (the oldest dropped when full: the client polls every frame). Under mu. */
+    Item& push(int kind)
+    {
+        if (itemCount == kItemMax) {
+            HostLog("hub", "http: the event queue is full: the oldest dropped");
+            itemHead = (itemHead + 1) % kItemMax;
+            itemCount--;
+        }
+        Item& it = items[(itemHead + itemCount++) % kItemMax];
+        memset(&it, 0, sizeof it);
+        it.kind = (Item::Kind)kind;
+        return it;
+    }
+
+    virtual void send(const PcHubRequest& r)
+    {
+        pthread_mutex_lock(&mu);
+        if (!threads) {
+            threads = true;
+            pthread_create(&worker, NULL, WorkerMain, this);
+            pthread_create(&events, NULL, EventsMain, this);
+        }
+        if (reqCount == kRequestMax) {
+            Item& it = push(Item::kReply);
+            it.req = r;
+            it.error = kPcHubUnreachable;
+            snprintf(it.text, sizeof it.text, "Too many requests at once.");
+        } else {
+            requests[(reqHead + reqCount++) % kRequestMax] = r;
+            pthread_cond_signal(&cv);
+        }
+        pthread_mutex_unlock(&mu);
+    }
+
+    virtual void pump(unsigned int nowMs, PcHubSink& out)
+    {
+        (void)nowMs;
+        for (;;) {
+            Item it;
+            pthread_mutex_lock(&mu);
+            if (!itemCount) {
+                pthread_mutex_unlock(&mu);
+                return;
+            }
+            it = items[itemHead];
+            itemHead = (itemHead + 1) % kItemMax;
+            itemCount--;
+            pthread_mutex_unlock(&mu);
+            switch (it.kind) {
+            case Item::kReply: out.reply(it.req, it.error, it.text); break;
+            case Item::kStatus: out.status(it.u.status); break;
+            case Item::kMe: out.me(it.u.me); break;
+            case Item::kQueue: out.queue(it.u.queue); break;
+            case Item::kMatch: out.match(it.u.match); break;
+            case Item::kRace: out.race(it.u.race); memset(&it.u.race, 0, sizeof it.u.race); break;
+            case Item::kLobby: out.lobby(it.u.lobby); break;
+            case Item::kGone: out.lobbyGone(it.u.goneType, it.text); break;
+            case Item::kResults: out.results(it.u.results); break;
+            case Item::kVote: out.vote(it.u.vote, it.yesIds, it.yesCount); break;
+            }
+        }
+    }
+
+    // ---- JSON to the model (under mu: the ids the requests' paths need) ----
+
+    void track(const Doc& d, int o, PcHubTrack* t)
+    {
+        memset(t, 0, sizeof *t);
+        t->pack = d.num(o, "pack", -1);
+        t->location = d.num(o, "location", 0);
+        d.str(o, "engine", t->engine, sizeof t->engine);
+        d.str(o, "title", t->title, sizeof t->title);
+        t->mode = d.num(o, "mode", 0);
+    }
+    void member(const Doc& d, int o, PcHubMember* m)
+    {
+        memset(m, 0, sizeof *m);
+        m->id = d.num(o, "id", 0);
+        d.str(o, "name", m->name, sizeof m->name);
+        m->level = d.num(o, "level", 0);
+        m->progress = d.num(o, "progress", 0);
+        int r = d.get(o, "riders");
+        for (int k = 0; k < kPcHubSlots; k++) {
+            int c = d.at(r, k);
+            m->riders.rank[k].character = (signed char)(c >= 0 ? (int)d.n[c].num : -1);
+        }
+        m->order = d.num(o, "order", 0);
+        m->assigned = (signed char)d.num(o, "assigned", -1);
+        m->host = d.flag(o, "host");
+        m->ready = d.flag(o, "ready");
+        m->again = d.flag(o, "again");
+        m->you = m->id > 0 && m->id == myId;
+    }
+    int members(const Doc& d, int arr, PcHubMember* out)
+    {
+        int n = 0;
+        for (int c = d.at(arr, 0); c >= 0 && n < kPcHubSlots; c = d.n[c].next)
+            member(d, c, &out[n++]);
+        return n;
+    }
+    void status(const Doc& d, int o)
+    {
+        Item& it = push(Item::kStatus);
+        PcHubStatus& s = it.u.status;
+        s.known = true;
+        s.error = d.flag(o, "maintenance") ? kPcHubMaintenance : kPcHubOk;
+        d.str(o, "message", s.message, sizeof s.message);
+        d.str(o, "region", s.region, sizeof s.region);
+        s.pingMs = d.num(o, "ping_ms", 1);
+        int on = d.get(o, "online");
+        s.ridersOnline = d.num(on, "riders", 0);
+        s.racesRunning = d.num(on, "races", 0);
+        s.searching = d.num(on, "searching", 0);
+    }
+    void me(const Doc& d, int o)
+    {
+        Item& it = push(Item::kMe);
+        it.u.me.known = true;
+        it.u.me.id = myId = d.num(o, "id", myId);
+        d.str(o, "name", it.u.me.name, sizeof it.u.me.name);
+        it.u.me.level = d.num(o, "level", 0);
+        it.u.me.progress = d.num(o, "progress", 0);
+        snprintf(it.text, sizeof it.text, "%s", it.u.me.name);
+    }
+    void queue(const Doc& d, int o)
+    {
+        Item& it = push(Item::kQueue);
+        PcHubQueue& q = it.u.queue;
+        char st[16];
+        d.str(o, "state", st, sizeof st);
+        q.state = !strcmp(st, "searching") ? kPcHubQueueSearching : !strcmp(st, "found") ? kPcHubQueueFound
+                  : kPcHubQueueIdle;
+        q.ticket = ticket = q.state == kPcHubQueueIdle ? 0 : d.num(o, "ticket", ticket);
+        q.found = d.num(o, "found", 0);
+        q.needed = d.num(o, "needed", kPcHubSlots);
+        q.elapsedMs = d.num(o, "elapsed_ms", 0);
+        q.aiFillInMs = d.num(o, "ai_fill_in_ms", -1);
+        q.waitingServer = d.flag(o, "waiting_server");
+        q.count = members(d, d.get(o, "members"), q.members);
+    }
+    void lobby(const Doc& d, int o)
+    {
+        Item& it = push(Item::kLobby);
+        PcHubLobby& l = it.u.lobby;
+        char st[16];
+        d.str(o, "state", st, sizeof st);
+        l.state = !strcmp(st, "open") ? kPcHubLobbyOpen : !strcmp(st, "starting") ? kPcHubLobbyStarting
+                  : !strcmp(st, "racing") ? kPcHubLobbyRacing : kPcHubLobbyNone;
+        l.id = lobbyId = l.state == kPcHubLobbyNone ? 0 : d.num(o, "id", 0);
+        d.str(o, "code", l.code, sizeof l.code);
+        int s = d.get(o, "settings");
+        track(d, d.get(s, "track"), &l.settings.track);
+        l.settings.emptySlots = d.num(s, "empty_slots", 0);
+        l.settings.visibility = d.num(s, "visibility", 0);
+        l.settings.region = d.num(s, "region", 0);
+        l.count = members(d, d.get(o, "members"), l.members);
+        if (l.state == kPcHubLobbyNone)
+            it.kind = Item::kGone, it.u.goneType = kPcHubLobbyClosed;
+    }
+    void match(const Doc& d, int o)
+    {
+        Item& it = push(Item::kMatch);
+        PcHubMatch& m = it.u.match;
+        m.known = true;
+        m.id = d.num(o, "id", 0);
+        m.fromLobby = d.flag(o, "from_lobby");
+        track(d, d.get(o, "track"), &m.track);
+        d.str(o, "server", m.server, sizeof m.server);
+        m.pingMs = d.num(o, "ping_ms", 1);
+        m.startsInMs = d.num(o, "starts_in_ms", 5000);
+        m.count = members(d, d.get(o, "riders"), m.riders);
+    }
+    void race(const Doc& d, int o)
+    {
+        char hex[2 * kPcHubTokenBytes + 2];
+        Item& it = push(Item::kRace);
+        PcHubRace& r = it.u.race;
+        r.known = true;
+        r.raceId = raceId = d.num(o, "race_id", 0);
+        r.slot = d.num(o, "slot", 0);
+        d.str(o, "server", r.server, sizeof r.server);
+        r.expiresMs = d.num(o, "expires_ms", 0);
+        d.str(o, "token", hex, sizeof hex);
+        if ((int)strlen(hex) == 2 * kPcHubTokenBytes) {
+            for (int i = 0; i < kPcHubTokenBytes; i++) {
+                unsigned int b;
+                sscanf(hex + 2 * i, "%2x", &b);
+                r.token[i] = (unsigned char)b;
+            }
+            r.tokenBytes = kPcHubTokenBytes;
+        }
+        memset(hex, 0, sizeof hex);
+    }
+    void results(const Doc& d, int o)
+    {
+        Item& it = push(Item::kResults);
+        PcHubLastRace& r = it.u.results;
+        r.known = true;
+        r.raceId = raceId = d.num(o, "race_id", 0);
+        r.fromLobby = d.flag(o, "from_lobby");
+        track(d, d.get(o, "track"), &r.track);
+        int arr = d.get(o, "riders");
+        for (int c = d.at(arr, 0); c >= 0 && r.count < kPcHubSlots; c = d.n[c].next) {
+            PcHubStanding& s = r.riders[r.count++];
+            s.place = d.num(c, "place", r.count);
+            s.id = d.num(c, "id", -1);
+            d.str(c, "name", s.name, sizeof s.name);
+            s.character = (signed char)d.num(c, "character", -1);
+            s.you = s.id > 0 && s.id == myId;
+            s.autoRode = d.flag(c, "auto");
+            s.finished = d.flag(c, "finished");
+            s.timeMs = d.num(c, "time_ms", -1);
+            s.slot = d.num(c, "slot", -1);
+        }
+    }
+    void vote(const Doc& d, int o)
+    {
+        Item& it = push(Item::kVote);
+        PcHubVote& v = it.u.vote;
+        v.open = d.flag(o, "open");
+        v.yes = d.num(o, "yes", 0);
+        v.needed = d.num(o, "needed", 0);
+        v.voters = d.num(o, "voters", 0);
+        v.leftMs = d.num(o, "left_ms", 0);
+        int ids = d.get(o, "yes_ids");
+        it.yesCount = 0;
+        for (int c = d.at(ids, 0); c >= 0; c = d.n[c].next) {
+            v.mine = v.mine || (myId > 0 && (int)d.n[c].num == myId);
+            if (it.yesCount < kPcHubSlots)
+                it.yesIds[it.yesCount++] = (int)d.n[c].num;
+        }
+    }
+    /** A reply's or an event's objects into the model, in a fixed order. Under mu. */
+    void apply(const Doc& d, int root)
+    {
+        int o;
+        if ((o = d.get(root, "status")) >= 0)
+            status(d, o);
+        if ((o = d.get(root, "me")) >= 0)
+            me(d, o);
+        if ((o = d.get(root, "queue")) >= 0)
+            queue(d, o);
+        if ((o = d.get(root, "lobby")) >= 0)
+            lobby(d, o);
+        if ((o = d.get(root, "match")) >= 0)
+            match(d, o);
+        if ((o = d.get(root, "results")) >= 0)
+            results(d, o);
+        if ((o = d.get(root, "vote")) >= 0)
+            vote(d, o);
+        if ((o = d.get(root, "race")) >= 0)
+            race(d, o);
+    }
+
+    // ---- the worker ----
+
+    /** One call: @return the status (-1 unreachable); @p out the body. */
+    int call(const char* method, const char* path, const char* body, Buf* out)
+    {
+        char auth[80];
+        pthread_mutex_lock(&mu);
+        snprintf(auth, sizeof auth, "%s", access);
+        pthread_mutex_unlock(&mu);
+        Conn c;
+        int st = c.open(host, port, method, path, auth, body, 5000);
+        char buf[2048];
+        int k;
+        while (st >= 0 && (k = c.read(buf, sizeof buf)) > 0)
+            out->add(buf, k);
+        return st;
+    }
+
+    /** The stand-in sign-in (H5: the device flow): POST /v1/auth/dev {name} -> {access, me}. @return 1 when in */
+    bool signIn()
+    {
+        pthread_mutex_lock(&mu);
+        bool in = access[0] != 0;
+        pthread_mutex_unlock(&mu);
+        if (in)
+            return true;
+        char body[96];
+        Buf reply;
+        snprintf(body, sizeof body, "{\"name\":\"%s\"}", name_);
+        int st = call("POST", "/v1/auth/dev", body, &reply);
+        Doc d;
+        if (st != 200 || !d.parse(reply.c_str()))
+            return false;
+        pthread_mutex_lock(&mu);
+        d.str(0, "access", access, sizeof access);
+        apply(d, 0);
+        signIns++;
+        pthread_cond_broadcast(&cv);
+        pthread_mutex_unlock(&mu);
+        HostLog("hub", "http: signed in to %s:%d as %s (account %d)", host, port, name_[0] ? name_ : "(the service's "
+                "pick)", myId);
+        return access[0] != 0;
+    }
+
+    void riders(const PcHubRiders& r, char* out, int size)
+    {
+        snprintf(out, size, "[%d,%d,%d,%d,%d,%d]", r.rank[0].character, r.rank[1].character, r.rank[2].character,
+                 r.rank[3].character, r.rank[4].character, r.rank[5].character);
+    }
+    void settings(const PcHubLobbySettings& s, char* out, int size)
+    {
+        snprintf(out, size, "{\"track\":{\"pack\":%d,\"location\":%d,\"engine\":\"%s\",\"title\":\"%s\",\"mode\":%d},"
+                 "\"empty_slots\":%d,\"visibility\":%d,\"region\":%d}", s.track.pack, s.track.location,
+                 s.track.engine, s.track.title, s.track.mode, s.emptySlots, s.visibility, s.region);
+    }
+
+    void run(const PcHubRequest& r)
+    {
+        char path[96], body[512], rid[40], set[256];
+        const char* method = "POST";
+        bool hasBody = true;
+        int lid, tk, race;
+        pthread_mutex_lock(&mu);
+        lid = lobbyId, tk = ticket, race = raceId;
+        pthread_mutex_unlock(&mu);
+        riders(r.riders, rid, sizeof rid);
+        snprintf(body, sizeof body, "{}");
+        switch (r.kind) {
+        case kPcHubReqStatus: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/status"); break;
+        case kPcHubReqMe: method = "GET", hasBody = false; snprintf(path, sizeof path, "/v1/me"); break;
+        case kPcHubReqRiders:
+            method = "PUT";
+            snprintf(path, sizeof path, "/v1/me/riders");
+            snprintf(body, sizeof body, "{\"riders\":%s}", rid);
+            break;
+        case kPcHubReqQueue:
+            snprintf(path, sizeof path, "/v1/queue");
+            snprintf(body, sizeof body, "{\"mode\":%d,\"pool\":%d,\"region\":%d,\"riders\":%s}", r.queue.mode,
+                     r.queue.pool, r.queue.region, rid);
+            break;
+        case kPcHubReqQueueCancel:
+            method = "DELETE", hasBody = false;
+            snprintf(path, sizeof path, "/v1/queue/%d", tk);
+            break;
+        case kPcHubReqLobbyCreate:
+            settings(r.settings, set, sizeof set);
+            snprintf(path, sizeof path, "/v1/lobbies");
+            snprintf(body, sizeof body, "{\"settings\":%s,\"riders\":%s}", set, rid);
+            break;
+        case kPcHubReqLobbyJoin:
+            snprintf(path, sizeof path, "/v1/lobbies/%s/join", r.code);
+            snprintf(body, sizeof body, "{\"riders\":%s}", rid);
+            break;
+        case kPcHubReqLobbyLeave: snprintf(path, sizeof path, "/v1/lobbies/%d/leave", lid); break;
+        case kPcHubReqLobbyReady:
+            snprintf(path, sizeof path, "/v1/lobbies/%d/ready", lid);
+            snprintf(body, sizeof body, "{\"ready\":%s}", r.flag ? "true" : "false");
+            break;
+        case kPcHubReqLobbySettings:
+            method = "PATCH";
+            settings(r.settings, set, sizeof set);
+            snprintf(path, sizeof path, "/v1/lobbies/%d/settings", lid);
+            snprintf(body, sizeof body, "%s", set);
+            break;
+        case kPcHubReqLobbyKick:
+            snprintf(path, sizeof path, "/v1/lobbies/%d/kick", lid);
+            snprintf(body, sizeof body, "{\"member\":%d}", r.member);
+            break;
+        case kPcHubReqLobbyStart: snprintf(path, sizeof path, "/v1/lobbies/%d/start", lid); break;
+        case kPcHubReqVote:
+            snprintf(path, sizeof path, "/v1/races/%d/vote", race);
+            snprintf(body, sizeof body, "{\"again\":%s}", r.flag ? "true" : "false");
+            break;
+        default:
+            snprintf(path, sizeof path, "/v1/unknown");
+            break;
+        }
+        Buf reply;
+        int st = signIn() ? call(method, path, hasBody ? body : 0, &reply) : -1;
+        if (st == 401) {                    // the stub restarted: sign in again, once
+            pthread_mutex_lock(&mu);
+            access[0] = 0;
+            pthread_mutex_unlock(&mu);
+            reply.clear();
+            st = signIn() ? call(method, path, hasBody ? body : 0, &reply) : -1;
+        }
+        Doc d;
+        bool json = st >= 0 && d.parse(reply.c_str());
+        pthread_mutex_lock(&mu);
+        if (json && st >= 200 && st < 300)
+            apply(d, 0);
+        Item& it = push(Item::kReply);
+        it.req = r;
+        char word[32] = "";
+        if (json)
+            d.str(0, "error", word, sizeof word), d.str(0, "message", it.text, sizeof it.text);
+        it.error = st >= 200 && st < 300 ? kPcHubOk : ErrorKind(st, word);
+        if (r.kind == kPcHubReqStatus && st < 0) {   // the status row: unreachable
+            Item& s = push(Item::kStatus);
+            s.u.status.known = true;
+            s.u.status.error = kPcHubUnreachable;
+        }
+        pthread_mutex_unlock(&mu);
+    }
+
+    static void* WorkerMain(void* arg)
+    {
+        HttpBackend* b = (HttpBackend*)arg;
+        for (;;) {
+            pthread_mutex_lock(&b->mu);
+            while (!b->reqCount)
+                pthread_cond_wait(&b->cv, &b->mu);
+            PcHubRequest r = b->requests[b->reqHead];
+            b->reqHead = (b->reqHead + 1) % kRequestMax;
+            b->reqCount--;
+            pthread_mutex_unlock(&b->mu);
+            b->run(r);
+        }
+        return NULL;
+    }
+
+    // ---- the event stream ----
+
+    void dispatch(const char* type, const Buf& data)
+    {
+        Doc d;
+        if (!d.parse(data.c_str())) {
+            HostLog("hub", "http: event %s: not JSON", type);
+            return;
+        }
+        pthread_mutex_lock(&mu);
+        if (!strcmp(type, "lobby.closed") || !strcmp(type, "lobby.kicked")) {
+            Item& it = push(Item::kGone);
+            it.u.goneType = type[6] == 'k' ? kPcHubLobbyKicked : kPcHubLobbyClosed;
+            d.str(0, "reason", it.text, sizeof it.text);
+            lobbyId = 0;
+        } else {
+            apply(d, 0);                    // queue.status {queue}, match.found {match}, race.ready {race} ...
+        }
+        pthread_mutex_unlock(&mu);
+    }
+
+    static void* EventsMain(void* arg)
+    {
+        HttpBackend* b = (HttpBackend*)arg;
+        int drops = 0;
+        for (;;) {
+            pthread_mutex_lock(&b->mu);
+            while (!b->access[0])
+                pthread_cond_wait(&b->cv, &b->mu);
+            char auth[80];
+            snprintf(auth, sizeof auth, "%s", b->access);
+            pthread_mutex_unlock(&b->mu);
+            Conn c;
+            int st = c.open(b->host, b->port, "GET", "/v1/events", auth, 0, 30000);
+            if (st == 200) {
+                if (drops)
+                    HostLog("hub", "http: the event stream is back (drop %d): the status and you again", drops);
+                if (drops) {
+                    PcHubRequest r;
+                    memset(&r, 0, sizeof r);
+                    r.kind = kPcHubReqStatus;
+                    b->send(r);
+                    r.kind = kPcHubReqMe;
+                    b->send(r);
+                }
+                Buf line, data;
+                char type[32] = "message", buf[1024];
+                int k;
+                while ((k = c.read(buf, sizeof buf)) > 0) {
+                    for (int i = 0; i < k; i++) {
+                        if (buf[i] != '\n') {
+                            if (buf[i] != '\r')
+                                line.add(buf + i, 1);
+                            continue;
+                        }
+                        const char* l = line.c_str();
+                        if (!line.len) {            // the event's end
+                            if (data.len)
+                                b->dispatch(type, data);
+                            data.clear();
+                            snprintf(type, sizeof type, "message");
+                        } else if (!strncmp(l, "event:", 6)) {
+                            snprintf(type, sizeof type, "%s", l + 6 + (l[6] == ' '));
+                        } else if (!strncmp(l, "data:", 5)) {
+                            data.add(l + 5 + (l[5] == ' '));
+                        }                           // ":" comments: the keep-alive
+                        line.clear();
+                    }
+                }
+            } else if (st == 401) {
+                pthread_mutex_lock(&b->mu);
+                b->access[0] = 0;                   // the worker signs in again at the next request
+                pthread_mutex_unlock(&b->mu);
+            }
+            c.close();
+            drops++;
+#ifdef _WIN32
+            Sleep(1000);
+#else
+            usleep(1000000);
+#endif
+        }
+        return NULL;
+    }
+};
+
+} // namespace
+
+PcHubBackend* PcHubNewHttp(const char* address, const char* name)
+{
+    return new HttpBackend(address, name);
+}

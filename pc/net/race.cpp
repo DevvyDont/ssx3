@@ -561,6 +561,25 @@ int AbortDue(int race, int tick)
     return at > 0 && tick >= at;
 }
 
+/**
+ * The boot's profiles, copied once: at the first front end's start (hook race_boot, cSSXApp::startFELoad, round H2),
+ * else at the debug front end's first frame. The start comes before either front end runs, so the real front end
+ * (the online hub's races, round H2: a title, a save loaded) and the debug one (the server, the .bat clients) copy the
+ * same bytes; the log line's hash shows it.
+ */
+void PinBootProfiles(const char* where)
+{
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    memcpy(sBootProfiles, cBELibrary_profileLib, sizeof sBootProfiles);
+    unsigned int h = 2166136261u;
+    for (unsigned int i = 0; i < sizeof sBootProfiles; i++)
+        h = (h ^ sBootProfiles[i]) * 16777619u;
+    HostLog("race", "the boot's profiles copied at %s (fnv %08x)", where, h);
+}
+
 /** Reads SSX3_RACE once, at the first front-end frame. */
 void BootOnce()
 {
@@ -568,7 +587,7 @@ void BootOnce()
     if (done)
         return;
     done = 1;
-    memcpy(sBootProfiles, cBELibrary_profileLib, sizeof sBootProfiles);
+    PinBootProfiles("the debug front end's first frame");
     const char* list = getenv("SSX3_RACE");
     if (!list || !*list)
         return;
@@ -1163,21 +1182,15 @@ void ResultsFrame(struct cGame* game)
 
 // ---- the hooks ------------------------------------------------------------------------------------------------------
 
+namespace {
+
 /**
- * race_fe (cDebugMenuScreen::update): with a race asked for (SSX3_RACE at the first frame, or PcRaceLoad), writes its
- * descriptor into the back end (the race and the six rider records, as the menu's submit leaves them) and returns 1:
- * the menu starts the game as its Start does (a cPreGameLoadScreen).
- * @param menu the debug menu screen (unused)
- * @return 1 to start the game, 0 otherwise
+ * The descriptor of the race asked for (s.phase kRequested) into the back end (the race and the six rider records,
+ * as the debug menu's submit leaves them), the profiles pinned, the pre-race begun: the load can start (race_fe's
+ * body; round H2: also PcRaceFrontEndSubmit, the real front end's start of a hub race).
  */
-extern "C" int PcHook_race_fe(struct cDebugMenuScreen* menu)
+void Submit()
 {
-    (void)menu;
-    BootOnce();
-    if (sFrameHook)
-        sFrameHook(0);
-    if (s.phase != kRequested)
-        return 0;
     const PcRaceDesc& d = s.desc;
     cBERaceDB r;
     memset(&r, 0, sizeof r);
@@ -1249,8 +1262,51 @@ extern "C" int PcHook_race_fe(struct cDebugMenuScreen* menu)
     }
     if (s.log)
         fprintf(s.log, "# race %d\n", s.races);
+}
+
+} // namespace
+
+/**
+ * race_fe (cDebugMenuScreen::update): with a race asked for (SSX3_RACE at the first frame, or PcRaceLoad), writes its
+ * descriptor into the back end (the race and the six rider records, as the menu's submit leaves them) and returns 1:
+ * the menu starts the game as its Start does (a cPreGameLoadScreen).
+ * @param menu the debug menu screen (unused)
+ * @return 1 to start the game, 0 otherwise
+ */
+extern "C" int PcHook_race_fe(struct cDebugMenuScreen* menu)
+{
+    (void)menu;
+    BootOnce();
+    if (sFrameHook)
+        sFrameHook(0);
+    if (s.phase != kRequested)
+        return 0;
+    Submit();
     HostLog("race", "race %d: the back end holds the descriptor; loading", s.races);
     return 1;
+}
+
+/**
+ * Round H2 (pc/hub/hubrace.cpp): the real front end's start of a race asked for (PcRaceLoad: the online hub's
+ * hand-off). With a race requested, writes its descriptor into the back end as race_fe does; the caller then starts
+ * the game module as the front end's own Start does (a cPreGameLoadScreen).
+ * @return 1 when the descriptor was written (start the game now), 0 when no race is asked for
+ */
+extern "C" int PcRaceFrontEndSubmit(void)
+{
+    if (s.phase != kRequested)
+        return 0;
+    PinBootProfiles("the front end's start");  // (a no-op: race_boot copied them at boot)
+    Submit();
+    HostLog("race", "race %d: the back end holds the descriptor (the front end's start); loading", s.races);
+    return 1;
+}
+
+/** race_boot (cSSXApp::startFELoad, every front end's start; round H2): the boot's profiles, at the first. */
+extern "C" void PcHook_race_boot(struct cSSXApp* app)
+{
+    (void)app;
+    PinBootProfiles("the first front end's start");
 }
 
 /**

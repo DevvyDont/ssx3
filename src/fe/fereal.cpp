@@ -1973,6 +1973,8 @@ void cRealFE::loadStartState()
         gInLodge = 0;
         if (PC_HOOK_HANDLED(track_packs_return, mpUI)) // PC: after a Track Packs free ride, Track Packs (pc/fe)
             break;
+        if (PC_HOOK_HANDLED(hub_return, mpUI)) // PC: after an online hub race, the hub (pc/hub/hubrace.cpp)
+            break;
         void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), (char*)mpUI);
         cUIStateStack_push(&mpUI->mStateStack, st);
         break;

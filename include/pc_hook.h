@@ -67,6 +67,9 @@ PC_HOOK_DECL(track_packs_back, (struct cUIState* state, void** next));
  * (track_packs_return: nonzero, handled; @p ui the front end's UI engine; pc/fe/trackpacks.cpp, round FR1). */
 struct cUIEngine;
 PC_HOOK_DECL_INT(track_packs_return, (struct cUIEngine* ui));
+/* The same place, after an online hub race (round H2, pc/hub/hubrace.cpp): the hub's lobby or first page opens
+ * instead of the title (hub_return: nonzero, handled). */
+PC_HOOK_DECL_INT(hub_return, (struct cUIEngine* ui));
 /* The main menu's fifth row, "Online" (round H1, pc/hub/hubpages.cpp): live while the setting `online` is 1
  * (main_menu_online, cFEStateMainMenu::onPreRender2D: nonzero, the row is not greyed), and Cross on it opens the
  * online hub (main_menu_select, cFEStateMainMenu::onWidgetEvent's kONNEXT, before the PS2's paths: nonzero,
@@ -191,6 +194,9 @@ PC_HOOK_DECL(ai_rider, (struct cRider* rider));
 struct cSSXApp;
 PC_HOOK_DECL(game_start, (struct cSSXApp* app));
 PC_HOOK_DECL(fe_start, (struct cSSXApp* app));
+/* The same place: the boot's character profiles copied at the first front end's start, before the real or the debug
+ * front end runs, for every descriptor race of the process (round H2, pc/net/race.cpp). */
+PC_HOOK_DECL(race_boot, (struct cSSXApp* app));
 /* Each location-keyed retail save write that aliases or records location 22 (site: 0 rider bests, 1 top-5 tables,
  * 2 medal and rewards, 3 the visited bit, 4 a collect pool's bits): nonzero skips it while an imported track holds
  * location 22. */

@@ -7,6 +7,7 @@ track_packs_row	src/fe/uitemplatemap.cpp:cUITemplate_MAP::setupPeakInfo, setupLa
 track_packs_select	src/fe/festateload.cpp:cFEStateEventSelect::onWidgetEvent	the Track Packs row opens its browser (pc/fe/trackpacks.cpp)	-
 track_packs_back	src/fe/festateruleselect.cpp:cFEStateRuleSelect::onWidgetEvent; src/fe/festatebigradio.cpp:cFEStateBraggingRights::onWidgetEvent	after a Track Packs pick, back returns to the browser's mode select	-
 track_packs_return	src/fe/fereal.cpp:cRealFE::loadStartState	after a Track Packs free ride ends (Quit), the front end opens Track Packs' mode select of that track, not the title	-
+hub_return	src/fe/fereal.cpp:cRealFE::loadStartState	after an online hub race, the front end opens the hub's lobby or first page, not the title (pc/hub/hubrace.cpp)	online
 game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or lifted	ps2_30fps_lock
 locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save data, the title's prompt)	pc_text
 title_update	src/fe/ovstates.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input
@@ -31,6 +32,7 @@ race_hold	src/main/gameload.cpp:cGame::update	a descriptor race's load barrier a
 ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-
 game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks)	-
 fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
+race_boot	src/main/ssxapp.cpp:cSSXApp::startFELoad	the boot's character profiles copied at the first front end's start, for descriptor races (pc/net/race.cpp)	-
 track_save	src/be/beintscore.cpp:processEventRiderStats, processRiderRanking, processRiderBest; src/main/gamestate.cpp:cGFTrackStartState::loseFocus; src/wscript/wscriptman.cpp:cCollectPool::collect	an imported track's top-5 tables, medal and rewards, rider bests, visited bit and collect-pool bits stay out of the retail save	-
 track_finish	src/main/gamemode.cpp:cGameModeMan::raceFinish	an imported track's own records (pc/tracks.txt)	-
 track_anchor	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine_FillOrientationFromObjectOrientationInfo	the scripts' "current location" anchor section of an imported track	-

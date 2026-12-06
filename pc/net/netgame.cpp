@@ -47,6 +47,11 @@
 // slot=N|spectate,player=N,expire=S,out=FILE" a token (the backend's stand-in); either exits at once. Both sides hash
 // the simulation's disc data on a thread before connecting or listening (pc/net/datahash.cpp): the connect carries it
 // with the build id, and a mismatch is refused with both values on the client's screen and log.
+//
+// Round H2 (pc/net/nethub.h): with neither variable set, a process whose online hub talks to a service (online 1,
+// online_hub http) boots armed (the frame hook, the presentation pool) and the hub starts a client session at run
+// time with race.ready's token (PcNetHubConnect); its connect is pumped by the hub's frames (PcNetHubPoll) until the
+// accept asks for the race, which the front end then starts. A failure before the load ends the session (no exit).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +61,9 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/input.h"
 #include "../../host/plat/perf.h"
+#include "../../host/plat/settings.h"
+#include "../classic.h"
+#include "nethub.h"
 #include "procmem.h"
 #include "race.h"
 #include "rollback.h"
@@ -148,6 +156,13 @@ struct Net {
     pthread_t hashThread;
     uint64_t failNs;            ///< client: when the session failed (the refusal shows, then the process exits)
     char failText[160];
+    int armed;                  ///< round H2: booted armed for hub races (nethub.h)
+    int hub;                    ///< round H2: this session was started by the hub (PcNetHubConnect)
+    int hubFailed;              ///< and it failed before its race loaded (no exit: the hub goes on)
+    int hubTokenSet;            ///< hubToken holds the connect token for Open
+    int pumpStarted;            ///< the receive pump thread was started (joined before a hub session's reset)
+    uint8_t hubToken[kSecTokenBytes];
+    char hubAddr[32];
 } g;
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
@@ -408,9 +423,15 @@ int Open()
         uint8_t tok[kSecTokenBytes];
         static char addr[32];       // (g.addr points here)
         ReadPadScript();            // here, not in the constructor: the host's memory is set up by now
+        if (g.hubTokenSet) {        // round H2: the hub's race.ready token (in memory), in place of a file
+            memcpy(tok, g.hubToken, sizeof tok);
+            PcSecWipe(g.hubToken, sizeof g.hubToken);
+            g.hubTokenSet = 0;
+            tf = "(the hub's race.ready)";
+        }
         if (tf && *tf) {
             PcSecToken t;
-            if (!PcSecAvailable() || PcSecTokenLoad(tf, tok) < 0 || PcSecTokenParse(tok, &t) < 0) {
+            if (!PcSecAvailable() || (!g.hub && PcSecTokenLoad(tf, tok) < 0) || PcSecTokenParse(tok, &t) < 0) {
                 fprintf(stderr, "[net] client: SSX3_NET_TOKEN: %s\n", PcSecAvailable() ? "not a connect token"
                         : "this build has no crypto (tools/port/fetch_deps.sh: Monocypher)");
                 return g.mode = kOff, 0;
@@ -445,6 +466,7 @@ int Open()
     if (g.pump && pthread_create(&g.pumpThread, NULL, Pump, NULL) != 0) {
         g.pump = 0;
     }
+    g.pumpStarted = g.pump;
     return 1;
 }
 
@@ -711,6 +733,8 @@ void CatchUpRing(PcNetClient* c, int t, uint64_t now)
 void PauseFaults(uint64_t now);
 
 /** The client's part of a frame's entry: connect, load, ready, start; then the frames, the rollback and the inputs. */
+void Finish(const char* when);
+
 void ClientFrame(struct cGame* game, uint64_t now)
 {
     PcNetClient* c = g.cli;
@@ -738,6 +762,15 @@ void ClientFrame(struct cGame* game, uint64_t now)
             g.notice = -1;
             PlatPerfSetNotice(g.failText);
             fprintf(stderr, ended ? "[net] client: %s: leaving\n" : "[net] client: the session failed: %s\n", why);
+            if (g.hub && !g.loaded) {
+                // round H2: a hub session before its race's load: the hub's front end is up, so the session ends
+                // and the hub says why (no exit); the lines above stay for the log
+                g.hubFailed = 1;
+                PlatPerfSetNotice(NULL);
+                Finish("the hub race's failure");
+                g.mode = kOff;
+                return;
+            }
         }
         if (now - g.failNs < (uint64_t)kFailShowMs * 1000000ull && !getenv("SSX3_HIDDEN")) {
             return;
@@ -1047,6 +1080,8 @@ __attribute__((constructor)) void Boot()
     } else if ((cn && *cn) || (tk && *tk)) {
         g.mode = kClient;
         g.addr = cn && *cn ? cn : NULL;
+    } else if (PcNetHubWanted()) {
+        g.armed = 1;                // round H2: armed for hub races; no session until race.ready (PcNetHubConnect)
     } else {
         return;
     }
@@ -1055,7 +1090,7 @@ __attribute__((constructor)) void Boot()
     pthread_mutex_init(&g.mu, &a);
     g.logEvery = lg ? atoi(lg) : 0;
     ReadOptions();
-    if (g.mode == kClient && !getenv("SSX3_PRES_POOL")) {
+    if ((g.mode == kClient || g.armed) && !getenv("SSX3_PRES_POOL")) {
         // a client rolls back: the presentation pool (host/plat/rollset.c) must be on from the arena's set-up
 #ifdef _WIN32
         _putenv("SSX3_PRES_POOL=1");
@@ -1273,4 +1308,117 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         }
     }
     pthread_mutex_unlock(&g.mu);
+}
+
+// ---- round H2: hub races (pc/net/nethub.h) --------------------------------------------------------------------------
+
+namespace {
+
+/** A hub session's fresh state: the last session's fields cleared, the boot's options and the data hash kept. */
+void ResetForHub()
+{
+    if (g.pumpStarted) {
+        g.quit = 1;
+        pthread_join(g.pumpThread, NULL);   // (Finish set quit: it has left its loop, or leaves it now)
+    }
+    g.opened = g.loaded = g.announced = g.started = g.numSlots = 0;
+    g.startNs = 0;
+    g.lastClosed = g.lastBegun = -1;
+    g.unrollable = 0;
+    g.srv = NULL;
+    g.cli = NULL;
+    g.game = NULL;
+    memset(g.finished, 0, sizeof g.finished);
+    memset(g.loggedDesync, 0, sizeof g.loggedDesync);
+    g.resyncing = 0;
+    memset(g.pauseStep, 0, sizeof g.pauseStep);
+    g.netNs = 0;
+    g.netSent = g.netLost = g.netRecv = g.netResim = 0;
+    g.netAckIn = 0;
+    g.netDepth = 0;
+    memset(g.netLoss, 0, sizeof g.netLoss);
+    g.netLossAt = 0;
+    g.recon = g.frozen = g.reconShown = 0;
+    g.reconNs = 0;
+    g.frozenFrames = g.fastFrames = g.tooDeep = 0;
+    g.reconWhy = NULL;
+    memset(g.chainNs, 0, sizeof g.chainNs);
+    memset(g.chainMax, 0, sizeof g.chainMax);
+    memset(g.chainN, 0, sizeof g.chainN);
+    g.catchUpRing = g.maxReach = 0;
+    g.holdNs = 0;
+    g.holdSkips = 0;
+    g.notice = 0;
+    g.quit = 0;
+    g.failNs = 0;
+    g.failText[0] = 0;
+    g.hubFailed = 0;
+    g.pumpStarted = 0;
+}
+
+} // namespace
+
+extern "C" int PcNetHubWanted(void)
+{
+    const char* e;
+    if (((e = getenv("SSX3_SERVER")) && *e) || ((e = getenv("SSX3_CONNECT")) && *e)
+        || ((e = getenv("SSX3_NET_TOKEN")) && *e)) {
+        return 0;
+    }
+    return atoi(PcSettingOr("online", "0")) && !strcmp(PlatSetting("online_hub"), "http");
+}
+
+extern "C" int PcNetHubArmed(void)
+{
+    return g.armed;
+}
+
+extern "C" int PcNetHubConnect(const char* server, const unsigned char* token, int tokenBytes, int slot)
+{
+    if (!g.armed || g.mode != kOff || !server || !token || tokenBytes != kSecTokenBytes || slot < 0
+        || slot >= kNetMaxSlots || !PcSecAvailable()) {
+        fprintf(stderr, "[net] hub: no race session (%s)\n", !g.armed ? "not armed: online_hub is not http at boot"
+                : g.mode != kOff ? "a session runs" : !PcSecAvailable() ? "this build has no crypto" : "no token");
+        return 0;
+    }
+    pthread_mutex_lock(&g.mu);
+    ResetForHub();
+    memcpy(g.hubToken, token, sizeof g.hubToken);
+    g.hubTokenSet = 1;
+    snprintf(g.hubAddr, sizeof g.hubAddr, "%s", server);
+    g.addr = g.hubAddr;
+    g.wantSlot = slot;
+    g.hub = 1;
+    g.mode = kClient;
+    pthread_mutex_unlock(&g.mu);
+    fprintf(stderr, "[net] hub: a race session to %s, slot %d\n", server, slot);
+    return 1;
+}
+
+extern "C" int PcNetHubPoll(void)
+{
+    if (!g.hub) {
+        return kPcNetHubIdle;
+    }
+    if (!g.hubFailed && g.mode == kClient && !g.loaded) {
+        Frame(NULL);                // the hook's frame with no game: the data hash, the connect, the accept
+    }
+    if (g.hubFailed) {
+        return kPcNetHubFailed;
+    }
+    if (g.mode != kClient) {
+        return kPcNetHubIdle;
+    }
+    return g.started ? kPcNetHubRacing : g.loaded ? kPcNetHubLoad : kPcNetHubConnecting;
+}
+
+extern "C" const char* PcNetHubFailText(void)
+{
+    return g.failText[0] ? g.failText : "the race session failed";
+}
+
+extern "C" void PcNetHubReset(void)
+{
+    g.hubFailed = 0;
+    g.hub = 0;
 }

@@ -15,6 +15,9 @@
 //   fill_ai[:S]     quick match finds 2 riders, then AI riders fill the rest at S s (default 10)
 //   every:S         quick match finds a rider every S s (default 2)
 //   leaver          a lobby member leaves 12 s after joining
+//   race[:S]        round H2: S s after race.ready (default 20) made-up results (race.results); after a quick match
+//                   the Race Again vote opens: the fake riders vote yes at 2 s and 4 s; a majority gives match.found on
+//                   the next track, 20 s without one closes the vote (back to the hub). Off by default.
 //   error:KIND      KIND fails where the service would report it (HUB.md section 2.7): unreachable, maintenance,
 //                   old_build, signed_out, banned (status); data (queue, create, join); full, not_found (join);
 //                   not_allowed (settings, start); no_server (quick match waits 8 s for a server); kicked, closed
@@ -43,7 +46,10 @@ enum Act {
     kActMemberReady,    ///< a lobby member readies (arg: the account id)
     kActMemberLeave,    ///< a lobby member leaves (arg: the account id)
     kActHostStart,      ///< the fake host starts the race (a joined lobby)
-    kActGone            ///< kicked or closed (arg: the event type)
+    kActGone,           ///< kicked or closed (arg: the event type)
+    kActResults,        ///< round H2 (race:S): made-up results (arg 1: from a lobby)
+    kActVoteYes,        ///< a fake rider votes Race Again (arg: the account id)
+    kActVoteClose       ///< the vote's 20 s are up
 };
 
 struct Action {
@@ -77,6 +83,7 @@ struct FakeBackend : public PcHubBackend {
     // the script
     bool fillAi, leaver;
     int fillAiMs, everyMs;
+    int raceMs;                     ///< race:S (0: off)
     int error;                      ///< PcHubError to inject (0 none)
     int gone;                       ///< kPcHubLobbyKicked / kPcHubLobbyClosed to inject (0 none)
     // the state
@@ -92,15 +99,26 @@ struct FakeBackend : public PcHubBackend {
     int matchId, raceId, ticket, lobbyId;
     unsigned int codeSeed;
     bool pushQueue, pushLobby;      ///< the queue / the lobby changed: sent at the end of the pump
+    PcHubMatch lastMatch;           ///< round H2: the raced match (its results, the vote's riders)
+    PcHubVote voteState;
+    bool pushVote;                  ///< the vote changed: sent (or carried) at the end of the pump
+    unsigned int voteEnds;
+    int nextTrack;
 
     FakeBackend()
-        : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), error(0), gone(0), now(0), started(false),
+        : fillAi(false), leaver(false), fillAiMs(10000), everyMs(2000), raceMs(0), error(0), gone(0), now(0),
+          started(false),
           numActions(0), queueStart(0), readyCounter(0), matchId(0), raceId(0), ticket(0), lobbyId(0),
           codeSeed(0x5eed1234u), pushQueue(false), pushLobby(false)
     {
         memset(&queue, 0, sizeof queue);
         memset(&lobby, 0, sizeof lobby);
         memset(&match, 0, sizeof match);
+        memset(&lastMatch, 0, sizeof lastMatch);
+        memset(&voteState, 0, sizeof voteState);
+        voteEnds = 0;
+        nextTrack = 0;
+        pushVote = false;
     }
 
     virtual const char* name() const { return "fake"; }
@@ -131,6 +149,8 @@ struct FakeBackend : public PcHubBackend {
                     fillAiMs = atoi(arg) * 1000;
             } else if (!strcmp(tok, "every") && *arg) {
                 everyMs = atoi(arg) * 1000;
+            } else if (!strcmp(tok, "race")) {
+                raceMs = (*arg ? atoi(arg) : 20) * 1000;
             } else if (!strcmp(tok, "leaver")) {
                 leaver = true;
             } else if (!strcmp(tok, "error")) {
@@ -378,10 +398,86 @@ struct FakeBackend : public PcHubBackend {
             startLobbyRace();
             break;
         }
+        case kPcHubReqVote:
+            if (!voteState.open) {
+                at(100, kActReply, 0, &r, kPcHubNotAllowed);
+                break;
+            }
+            at(100, kActReply, 0, &r);
+            if (r.flag && !voteState.mine)
+                voteYes(kYouId);
+            break;
         default:
             at(100, kActReply, 0, &r, kPcHubNotAllowed);
             break;
         }
+    }
+
+    // ---- round H2: results and the Race Again vote (race:S) ----
+
+    /** Made-up standings of the raced match: its riders in a fixed shuffle, times 1:58 + 2.3 s a place. */
+    void sendResults(PcHubSink& out, bool fromLobby)
+    {
+        static const int kOrder[kPcHubSlots] = {2, 0, 4, 1, 5, 3};
+        PcHubLastRace r;
+        memset(&r, 0, sizeof r);
+        r.raceId = 500 + lastMatch.id;
+        r.fromLobby = fromLobby;
+        r.track = lastMatch.track;
+        for (int p = 0; p < lastMatch.count && p < kPcHubSlots; p++) {
+            int slot = kOrder[p] < lastMatch.count ? kOrder[p] : p;
+            const PcHubMember& m = lastMatch.riders[slot];
+            PcHubStanding& st = r.riders[r.count++];
+            st.place = p + 1;
+            st.id = m.id;
+            snprintf(st.name, sizeof st.name, "%s", m.id < 0 ? "AI rider" : m.name);
+            st.character = m.id > 0 ? m.assigned : (signed char)PcHubCharacterAt(kPcHubSlots + (p % 4));
+            st.you = m.you;
+            st.autoRode = m.id > 0 && p == 4;
+            st.finished = p < 5;
+            st.timeMs = st.finished ? 118000 + 2300 * p : -1;
+            st.slot = slot;
+        }
+        out.results(r);
+        if (fromLobby)
+            return;
+        memset(&voteState, 0, sizeof voteState);
+        voteState.open = true;
+        for (int i = 0; i < lastMatch.count; i++)
+            voteState.voters += lastMatch.riders[i].id > 0;
+        voteState.needed = voteState.voters / 2 + 1;
+        voteState.leftMs = 20000;
+        voteEnds = now + 20000;
+        for (int i = 0, n = 0; i < lastMatch.count && n < 2; i++)
+            if (lastMatch.riders[i].id > 0 && !lastMatch.riders[i].you)
+                at(2000 * ++n, kActVoteYes, lastMatch.riders[i].id);
+        at(20000, kActVoteClose, 0);
+        sendVote(out);
+    }
+
+    /** The vote to the client, with the yes voters (lastMatch's again flags). */
+    void sendVote(PcHubSink& out)
+    {
+        int ids[kPcHubSlots], n = 0;
+        for (int i = 0; i < lastMatch.count; i++)
+            if (lastMatch.riders[i].again)
+                ids[n++] = lastMatch.riders[i].id;
+        out.vote(voteState, ids, n);
+    }
+
+    /** Account @p id votes yes; a majority makes the next match on the next track. */
+    void voteYes(int id)
+    {
+        if (!voteState.open)
+            return;
+        for (int i = 0; i < lastMatch.count; i++)
+            if (lastMatch.riders[i].id == id && !lastMatch.riders[i].again) {
+                lastMatch.riders[i].again = true;
+                voteState.yes++;
+                voteState.mine = voteState.mine || lastMatch.riders[i].you;
+            }
+        voteState.leftMs = (int)(voteEnds - now);
+        pushVote = true;
     }
 
     void startLobbyRace()
@@ -461,6 +557,24 @@ struct FakeBackend : public PcHubBackend {
             out.queue(queue), pushQueue = false;
         if (pushLobby && lobby.state != kPcHubLobbyNone)
             out.lobby(lobby), pushLobby = false;
+        if (pushVote) {
+            pushVote = false;
+            if (voteState.open && voteState.yes >= voteState.needed) {
+                static const char* const kTracks[] = {"Snow Jam", "Metro City", "Ruthless Ridge", "Kick Doubt"};
+                voteState.open = false;
+                drop(kActVoteClose), drop(kActVoteYes);
+                sendVote(out);
+                match = lastMatch;
+                match.id = ++matchId;
+                nextTrack = (nextTrack + 1) % 4;
+                snprintf(match.track.title, sizeof match.track.title, "%s", kTracks[nextTrack]);
+                for (int i = 0; i < match.count; i++)
+                    match.riders[i].again = false;
+                at(500, kActMatch, 0);
+            } else {
+                sendVote(out);
+            }
+        }
     }
 
     void run(const Action& a, PcHubSink& out)
@@ -542,6 +656,9 @@ struct FakeBackend : public PcHubBackend {
             snprintf(r.server, sizeof r.server, "127.0.0.1:47000");
             r.expiresMs = 30000;
             out.race(r);
+            lastMatch = match;
+            if (raceMs)
+                at(raceMs, kActResults, a.arg);
             if (a.arg && lobby.state != kPcHubLobbyNone) {
                 // the race and its results run here from H3 on; the lobby opens again with nobody ready
                 lobby.state = kPcHubLobbyOpen;
@@ -555,6 +672,20 @@ struct FakeBackend : public PcHubBackend {
             }
             break;
         }
+        case kActResults:
+            sendResults(out, a.arg != 0);
+            break;
+        case kActVoteYes:
+            voteYes(a.arg);
+            break;
+        case kActVoteClose:
+            if (voteState.open) {
+                voteState.open = false;
+                voteState.leftMs = 0;
+                drop(kActVoteYes);
+                sendVote(out);
+            }
+            break;
         case kActMemberJoin:
             if (lobby.state == kPcHubLobbyOpen && lobby.count < kPcHubSlots && !lobbyMember(Member(a.arg).id)) {
                 lobby.members[lobby.count++] = Member(a.arg);

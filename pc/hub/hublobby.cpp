@@ -17,7 +17,7 @@
 //   - **After a race** (UX1.md 8.6): the game's own results screen comes first; the lobby then shows the last race's
 //     standings where the race card sits (place, name, rider, AUTO / AI, the winner's time and the gaps) and, after a
 //     quick match, the Race Again vote (Square or the button; a majority within 20 s starts Match found on a new
-//     track). PcHub's last-race model and vote are round H2's (PC_HUB_HAS_RESULTS until both have landed).
+//     track). PcHub's last-race model and vote are round H2's (PcHubGetLastRace, PcHubGetVote, PcHubRaceAgain).
 #include <stdio.h>
 #include <string.h>
 #define HOST 1
@@ -298,11 +298,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 
     bool quickAfter() const
     {
-#ifdef PC_HUB_HAS_RESULTS
         return PcHubGetLobby().state == kPcHubLobbyNone && PcHubGetLastRace().known && !PcHubGetLastRace().fromLobby;
-#else
-        return false;
-#endif
     }
 
     void toggleReady()
@@ -396,7 +392,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             sound(cUISoundInterface::kMenuError);
     }
 
-#ifdef PC_HUB_HAS_RESULTS
     /** The last race's standings where the race card sits (UX1.md 8.6). */
     void lastRace(const PcUiRect& r, float in)
     {
@@ -463,7 +458,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (st.activated)
             openSheet();
     }
-#endif
 
     /** The roster's rows and the button under it, at @p r (the panel). */
     void roster(const PcUiRect& r, float in)
@@ -473,6 +467,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcHubMember m[kPcHubSlots];
         int count = l.count;
         memcpy(m, l.members, sizeof m);
+        if (quick) {                                // round H2: after a quick match, its riders and their votes
+            const PcHubMatch& qm = PcHubGetMatch();
+            count = 0;
+            for (int i = 0; i < qm.count; i++)
+                if (qm.riders[i].id > 0)
+                    m[count++] = qm.riders[i];
+        }
         PcHubAssign(m, count);                      // the live assignment: who would ride whom right now
         float x = r.x + 20.0f, y = r.y + 16.0f, w = r.w - 40.0f;
         float rowH = 80.0f, panelH = 16.0f + 46.0f + kPcHubSlots * (rowH + 6.0f) + 10.0f;
@@ -506,9 +507,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 if (p.host)
                     PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
                 if (quick) {
-#ifdef PC_HUB_HAS_RESULTS
                     snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
-#endif
                 } else if (p.ready) {
                     snprintf(line, sizeof line, "Ready  -  %s, pick %d", PcHubCharacterName(p.assigned), Pick(p));
                 } else {
@@ -516,10 +515,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 }
                 PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
                 bool ok = p.ready;
-#ifdef PC_HUB_HAS_RESULTS
                 if (quick)
                     ok = p.again;
-#endif
                 const char* em = quick ? (ok ? "Again" : "Deciding") : ok ? "Ready" : "Waiting";
                 PcUiText(shown.x + shown.w - 16.0f, shown.y + 24.0f, 26.0f, PcUiAlpha(ok ? kPcUiLime : kPcUiSoft, in),
                          em, kPcUiAlignRight | kPcUiBold);
@@ -547,7 +544,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiItemState st;
         memset(&st, 0, sizeof st);
         if (quick) {
-#ifdef PC_HUB_HAS_RESULTS
             const PcHubVote& v = PcHubGetVote();
             char clock[16];
             Clock(clock, sizeof clock, v.leftMs);
@@ -557,7 +553,6 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                                in);
             if (st.activated)
                 PcHubRaceAgain(!v.mine);
-#endif
         } else if (you && !you->ready) {
             st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Ready locks your pick order: first ready, first pick.",
                                true, in);
@@ -764,12 +759,10 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         bool narrow = PcUiWidth() < 1600.0f;
         float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
         PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, 420.0f};
-#ifdef PC_HUB_HAS_RESULTS
         if (PcHubGetLastRace().known) {
             card.h = 470.0f;
             lastRace(card, in);
         } else
-#endif
             raceCard(card, in);
         PcUiRect rost = {safe.x + safe.w - rosterW + (1.0f - in) * 60.0f, 150.0f, rosterW, 0.0f};
         roster(rost, in);
@@ -811,11 +804,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         // the screen's own actions
         if (!mDialog && !mSheet) {
             if (PcUiTake(kPcUiAlt)) {
-#ifdef PC_HUB_HAS_RESULTS
                 if (quick)
                     PcHubRaceAgain(!PcHubGetVote().mine);
                 else
-#endif
                     toggleReady();
             }
             if (PcUiTake(kPcUiOption)) {
@@ -842,9 +833,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         if (mSheet) {
             actions[n] = kPcUiBack, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
         } else if (quick) {
-#ifdef PC_HUB_HAS_RESULTS
             actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Race again";
-#endif
             actions[n] = kPcUiBack, labels[n++] = "Hub";
         } else {
             actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
@@ -893,6 +882,10 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
     cUIState* back()
     {
         if (PcHubGetMatch().fromLobby && PcHubGetLobby().state != kPcHubLobbyNone)
+            return PcHubNewLobbyUi(mpEngine);
+        // round H2: a quick match whose results are in (the Fake's race:S): the lobby screen's post-race view
+        const PcHubLastRace& lr = PcHubGetLastRace();
+        if (lr.known && !lr.fromLobby && lr.raceId == PcHubGetRace().raceId)
             return PcHubNewLobbyUi(mpEngine);
         return PcHubNewHub(mpEngine, 0);
     }

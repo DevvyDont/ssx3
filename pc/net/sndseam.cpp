@@ -32,6 +32,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/seam.h"
+#include "nethub.h"
 #include "sndseam.h"
 
 // the seamed functions themselves (__real_; their types do not matter: only the addresses). Their --wrap stubs:
@@ -206,7 +207,8 @@ void Done(int id, const sPlatSeamResult* r)
 
 /**
  * True when this process rolls back: SSX3_ROLLBACK, the sync test, or an online client (SSX3_CONNECT without
- * SSX3_SERVER, as pc/net/netgame.cpp's Boot reads them; that constructor turns rollback on only at the session's
+ * SSX3_SERVER, or round H2's process armed for the hub's races, PcNetHubWanted, as pc/net/netgame.cpp's Boot reads
+ * them; that constructor turns rollback on only at the session's
  * start, and static initialisation runs in no set order between units, so the variables are read here).
  *
  * Round N1J: the online client was missing, so it rolled back without the seam. Its sound memory (the banks'
@@ -223,7 +225,7 @@ bool RollsBack()
         return true;
     const char* sv = getenv("SSX3_SERVER");
     const char* cn = getenv("SSX3_CONNECT");
-    return !(sv && *sv) && cn && *cn;
+    return (!(sv && *sv) && cn && *cn) || PcNetHubWanted();   // round H2: or armed for the hub's races
 }
 
 /** Installs the seam before the game runs, when this process rolls back (RollsBack; as host/plat/rollset.c's pool);

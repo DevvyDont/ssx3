@@ -118,12 +118,19 @@ static const sSettingDef kDefs[] = {
                                    "comparison during the switch-over, UX1.md section 4.4)"},
     {"online", "net_nametags", "1", "1: an online race shows the other players' names over their riders, in their "
                                     "colours (round N3H); 0: none"},
-    {"online", "online_hub", "fake", "the online hub's back end: fake (in process, scripted: no network; round H1)"},
+    {"online", "online_hub", "fake", "the online hub's back end: fake (in process, scripted: no network; round H1) "
+                                     "or http (the service at online_service; round H2; read at boot: an http "
+                                     "process can race online from the hub)"},
+    {"online", "online_service", "127.0.0.1:47800", "the online service's address for online_hub = http: today "
+                                                    "tools/online/hub_stub.py on this PC (loopback only)"},
+    {"online", "online_name", "", "the rider name the http back end signs in with (a stand-in until sign-in, H5); "
+                                  "empty: the service picks one"},
     {"online", "online_fake", "", "the fake back end's script, comma separated (pc/hub/hubfake.cpp): fill_ai[:S] "
                                   "(quick match finds 2 riders, then AI riders fill at S s), every:S (a rider found "
                                   "every S s), leaver (a lobby member leaves), error:KIND (unreachable, maintenance, "
                                   "old_build, signed_out, banned, data, full, not_found, not_allowed, no_server, "
-                                  "kicked, closed); empty: quick match finds 5 riders, 2 s apart"},
+                                  "kicked, closed), race[:S] (made-up results S s after race.ready, then Quick "
+                                  "Match's Race Again vote); empty: quick match finds 5 riders, 2 s apart"},
     {"input", "button_prompts", "auto", "the button pictures (help bars, hints, Controller Settings): auto (the "
                                         "controller or keyboard used last), xbox, ps4, ps5, switch, keyboard, or ps2 "
                                         "(the game's own; classic = 1 too)"},

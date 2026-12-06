@@ -1,7 +1,9 @@
 // pc/hub/hub.cpp: the online hub's client (round H1; pc/hub/hub.h). Host build only.
 //
-// One client per process: the back end the setting online_hub names (made at the first call), the model the events
-// update, a queue of events for the pages, the Riders list and the player's hub choices in <save folder>/pc/hub.txt.
+// One client per process: the back end the setting online_hub names (made at the first call: fake, or round H2's
+// http with online_service and online_name), the model the events update, a queue of events for the pages, the Riders
+// list and the player's hub choices in <save folder>/pc/hub.txt. Round H2: the last race's results and the Race Again
+// vote in the model; PcHubUpdate also drives the race hand-off (pc/hub/hubrace.cpp).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +16,8 @@
 #include "../../host/plat/settings.h"
 
 extern signed char cFEStateCharSelect_characterOrder[];    // character select's order: index -> character id
+void PcHubRaceReady(const PcHubRace& r);                    // pc/hub/hubrace.cpp: a race.ready (the hand-off)
+void PcHubRaceFrame(void);                                  // and its frame (after each pump)
 
 namespace {
 
@@ -50,6 +54,8 @@ struct Client : public PcHubSink {
     PcHubLobby lobby_;
     PcHubMatch match_;
     PcHubRace race_;
+    PcHubLastRace last_;
+    PcHubVote vote_;
 
     void add(int type, int request, int kind, int error, const char* text)
     {
@@ -105,9 +111,35 @@ struct Client : public PcHubSink {
     {
         race_ = r;
         race_.known = true;
-        HostLog("hub", "race.ready: race %d, slot %d, server %s (the hand-off to pc/net is round H3)", r.raceId, r.slot,
-                r.server);
+        HostLog("hub", "race.ready: race %d, slot %d, server %s, %s", r.raceId, r.slot, r.server,
+                r.tokenBytes ? "a connect token: the hand-off to pc/net" : "no connect token (the Fake): no race");
         add(kPcHubRaceReady, 0, 0, 0, r.server);
+        if (r.tokenBytes == kPcHubTokenBytes)
+            PcHubRaceReady(race_);
+    }
+    virtual void results(const PcHubLastRace& r)
+    {
+        last_ = r;
+        last_.known = true;
+        HostLog("hub", "race.results: race %d, %d riders", r.raceId, r.count);
+        for (int i = 0; i < r.count; i++)
+            HostLog("hub", "  %d %-12s %s%s%s", r.riders[i].place, r.riders[i].id < 0 ? "(AI)" : r.riders[i].name,
+                    PcHubCharacterName(r.riders[i].character), r.riders[i].finished ? "" : " (did not finish)",
+                    r.riders[i].autoRode ? " AUTO" : "");
+        add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
+    }
+    virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount)
+    {
+        vote_ = v;
+        for (int i = 0; i < match_.count; i++) {        // the riders' votes, for the post-race roster
+            match_.riders[i].again = false;
+            for (int k = 0; k < yesCount; k++)
+                match_.riders[i].again = match_.riders[i].again || (match_.riders[i].id > 0
+                                                                    && match_.riders[i].id == yesIds[k]);
+        }
+        HostLog("hub", "vote: %s, %d / %d yes of %d, %d ms left%s", v.open ? "open" : "closed", v.yes, v.needed,
+                v.voters, v.leftMs, v.mine ? ", yours yes" : "");
+        add(kPcHubVoteChanged, 0, 0, 0, 0);
     }
     virtual void lobby(const PcHubLobby& l)
     {
@@ -131,10 +163,16 @@ Client& Get()
         gMade = true;
         const char* kind = PlatSetting("online_hub");
         const char* script = PlatSetting("online_fake");
-        if (!kind || strcmp(kind, "fake") != 0)
-            HostLog("hub", "online_hub = \"%s\": only the fake back end exists (round H1); using it", kind ? kind : "");
-        gClient.backend = PcHubNewFake(script ? script : "");
-        HostLog("hub", "back end: %s (script \"%s\")", gClient.backend->name(), script ? script : "");
+        if (kind && !strcmp(kind, "http")) {
+            const char* at = PlatSetting("online_service");
+            gClient.backend = PcHubNewHttp(at, PlatSetting("online_name"));
+            HostLog("hub", "back end: %s (the service at %s)", gClient.backend->name(), at);
+        } else {
+            if (kind && strcmp(kind, "fake") != 0)
+                HostLog("hub", "online_hub = \"%s\": not a back end (fake, http); the fake", kind);
+            gClient.backend = PcHubNewFake(script ? script : "");
+            HostLog("hub", "back end: %s (script \"%s\")", gClient.backend->name(), script ? script : "");
+        }
     }
     return gClient;
 }
@@ -154,6 +192,79 @@ int Simple(int kind)
     memset(&r, 0, sizeof r);
     r.kind = kind;
     return Send(r);
+}
+
+// ---- round H2's test driver: SSX3_HUB_TEST ----
+
+/**
+ * SSX3_HUB_TEST (tests only: the hub's gates with hidden clients): comma-separated steps run in order by
+ * PcHubUpdate, each through the PcHub calls the pages make, once its condition holds: quick (Quick Match), create
+ * (a lobby), join:CODE (retried every 2 s until in a lobby), ready (in a lobby, not racing), start:N (the host: N
+ * members, all ready), again (Race Again, once the vote is open). The pages are not driven: they follow the events.
+ */
+struct TestDriver {
+    char steps[256];
+    char* at;
+    bool read;
+    unsigned int nextTry;
+};
+TestDriver gTest;
+
+void TestStep()
+{
+    if (!gTest.read) {
+        gTest.read = true;
+        const char* e = getenv("SSX3_HUB_TEST");
+        snprintf(gTest.steps, sizeof gTest.steps, "%s", e ? e : "");
+        gTest.at = gTest.steps[0] ? gTest.steps : 0;
+        if (gTest.at)
+            HostLog("hub", "SSX3_HUB_TEST: %s", gTest.steps);
+    }
+    if (!gTest.at || PcHubRacing() || PcHubNowMs() < gTest.nextTry)
+        return;
+    char step[48];
+    const char* comma = strchr(gTest.at, ',');
+    int len = comma ? (int)(comma - gTest.at) : (int)strlen(gTest.at);
+    snprintf(step, sizeof step, "%.*s", len, gTest.at);
+    const PcHubLobby& l = PcHubGetLobby();
+    const PcHubMember* you = PcHubLobbyYou();
+    bool done = false;
+    gTest.nextTry = PcHubNowMs() + 500;
+    if (!strcmp(step, "quick")) {
+        PcHubQueueStart(PcHubGetQueueChoices());
+        done = true;
+    } else if (!strcmp(step, "create")) {
+        PcHubLobbyCreate(PcHubGetLobbyChoices());
+        done = true;
+    } else if (!strncmp(step, "join:", 5)) {
+        done = l.state != kPcHubLobbyNone;
+        if (!done)
+            PcHubLobbyJoin(step + 5), gTest.nextTry = PcHubNowMs() + 2000;
+    } else if (!strcmp(step, "ready")) {
+        if (you && l.state == kPcHubLobbyOpen && !you->ready)
+            PcHubLobbyReady(true);
+        done = you && you->ready;
+    } else if (!strncmp(step, "start:", 6)) {
+        bool all = l.count >= atoi(step + 6);
+        for (int i = 0; i < l.count; i++)
+            all = all && l.members[i].ready;
+        if (you && you->host && all && l.state == kPcHubLobbyOpen) {
+            PcHubLobbyStart();
+            done = true;
+        }
+    } else if (!strcmp(step, "again")) {
+        if (PcHubGetVote().open) {
+            PcHubRaceAgain(true);
+            done = true;
+        }
+    } else {
+        HostLog("hub", "SSX3_HUB_TEST: unknown step \"%s\"", step);
+        done = true;
+    }
+    if (done) {
+        HostLog("hub", "SSX3_HUB_TEST: %s", step);
+        gTest.at = comma ? (char*)comma + 1 : 0;
+    }
 }
 
 // ---- the PC save: pc/hub.txt ----
@@ -281,6 +392,8 @@ void PcHubUpdate(void)
 {
     Client& c = Get();
     c.backend->pump(PcHubNowMs(), c);
+    PcHubRaceFrame();                       // round H2: the hand-off to pc/net, while one runs
+    TestStep();
 }
 
 int PcHubPoll(PcHubEvent* ev)
@@ -351,6 +464,15 @@ int PcHubLobbySetSettings(const PcHubLobbySettings& s)
     return Send(r);
 }
 
+int PcHubRaceAgain(bool yes)
+{
+    PcHubRequest r;
+    memset(&r, 0, sizeof r);
+    r.kind = kPcHubReqVote;
+    r.flag = yes ? 1 : 0;
+    return Send(r);
+}
+
 int PcHubLobbyKick(int member)
 {
     PcHubRequest r;
@@ -366,6 +488,8 @@ const PcHubQueue& PcHubGetQueue(void) { return Get().queue_; }
 const PcHubLobby& PcHubGetLobby(void) { return Get().lobby_; }
 const PcHubMatch& PcHubGetMatch(void) { return Get().match_; }
 const PcHubRace& PcHubGetRace(void) { return Get().race_; }
+const PcHubLastRace& PcHubGetLastRace(void) { return Get().last_; }
+const PcHubVote& PcHubGetVote(void) { return Get().vote_; }
 
 const PcHubMember* PcHubLobbyYou(void)
 {

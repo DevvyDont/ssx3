@@ -9,9 +9,12 @@
 //     updates the client's model (the status, you, the queue, the lobby, the match, the race), then waits in a queue
 //     the page drains with PcHubPoll(). Nothing blocks the game thread.
 // The back end behind it is chosen by the setting online_hub: "fake" (pc/hub/hubfake.cpp, in process, scripted by
-// online_fake; no network) in H1. H2's loopback stub and the real service add an Http back end behind the same
-// PcHubBackend interface: send() hands a request to its worker thread, pump() moves the finished replies and the
-// socket's events into the sink on the main thread.
+// online_fake; no network; round H1) or "http" (pc/hub/hubhttp.cpp, round H2: REST + server-sent events to the
+// service at online_service, today tools/online/hub_stub.py on loopback): send() hands a request to its worker
+// thread, pump() moves the finished replies and the stream's events into the sink on the main thread.
+// Round H2's hand-off (pc/hub/hubrace.cpp): a race.ready with a connect token starts pc/net's online race from the
+// front end (PcHubUpdate drives it, so any hub page does); after the race's results the front end reopens on the hub
+// (the lobby, or the hub's first page) instead of the title.
 //
 // The Riders list (the user's Riders menu, HUB.md section 11): six distinct characters ranked 1-6, each with its
 // look. It is kept in the PC-only save (<save folder>/pc/hub.txt, never the retail save) with the player's other hub
@@ -26,7 +29,8 @@ enum {
     kPcHubNameMax = 13,         ///< a rider name: 3-12 characters and the NUL (the race descriptor's 12 bytes)
     kPcHubCodeLen = 6,          ///< a lobby code's characters
     kPcHubLookItems = 8,        ///< a look's equipped bolt-on ids (H4: by slot type)
-    kPcHubTextMax = 96          ///< an event's text, a status message
+    kPcHubTextMax = 96,         ///< an event's text, a status message
+    kPcHubTokenBytes = 308      ///< a connect token (notes/online/TOKENS.md section 2; pc/net/secure.h kSecTokenBytes)
 };
 
 /** The kinds of error a request can end with (HUB.md section 2.7). */
@@ -55,7 +59,9 @@ enum PcHubEventType {
     kPcHubRaceReady,            ///< race.ready: PcHubGetRace(); the hand-off to pc/net (H3)
     kPcHubLobbyChanged,         ///< lobby.updated: PcHubGetLobby()
     kPcHubLobbyClosed,          ///< lobby.closed: the lobby is gone (text: why)
-    kPcHubLobbyKicked           ///< lobby.kicked: the host removed you
+    kPcHubLobbyKicked,          ///< lobby.kicked: the host removed you
+    kPcHubResultsChanged,       ///< race.results: the last race's standings, PcHubGetLastRace()
+    kPcHubVoteChanged           ///< vote.updated / vote.closed: the Race Again vote, PcHubGetVote()
 };
 
 /** The requests (PcHubRequest::kind). */
@@ -71,7 +77,8 @@ enum PcHubRequestKind {
     kPcHubReqLobbyReady,        ///< POST /v1/lobbies/{id}/ready {ready}
     kPcHubReqLobbySettings,     ///< PATCH /v1/lobbies/{id}/settings (host)
     kPcHubReqLobbyKick,         ///< POST /v1/lobbies/{id}/kick {member} (host)
-    kPcHubReqLobbyStart         ///< POST /v1/lobbies/{id}/start (host; every member ready)
+    kPcHubReqLobbyStart,        ///< POST /v1/lobbies/{id}/start (host; every member ready)
+    kPcHubReqVote               ///< POST /v1/races/{id}/vote {again} (flag 1 / 0): Quick Match's Race Again
 };
 
 /** A rider's look: the character and its gear (HUB.md section 5.2's look). */
@@ -106,6 +113,7 @@ struct PcHubMember {
     signed char assigned;       ///< the character the race gives them (PcHubAssign; -1: not yet)
     bool host;                  ///< the lobby's host
     bool ready;                 ///< ready in a lobby
+    bool again;                 ///< voted Race Again (after a quick match's race)
     bool you;                   ///< this client's account
 };
 
@@ -181,13 +189,48 @@ struct PcHubMatch {
     PcHubMember riders[kPcHubSlots];
 };
 
-/** race.ready: what pc/net needs to connect (H3 takes it from here). */
+/** race.ready: what pc/net needs to connect (the hand-off, pc/hub/hubrace.cpp). */
 struct PcHubRace {
     bool known;
     int raceId;
     int slot;                   ///< your slot in the race descriptor
     char server[32];            ///< "ip:port"
     int expiresMs;              ///< the connect token's life
+    int tokenBytes;             ///< kPcHubTokenBytes with a connect token (the Http back end); 0: none (the Fake)
+    unsigned char token[kPcHubTokenBytes];  ///< the connect token (secret: never logged)
+};
+
+/** One rider of the last race's standings (race.results; from the race server's report). */
+struct PcHubStanding {
+    int place;                  ///< 1-6
+    int id;                     ///< the account (-1: an AI rider)
+    char name[kPcHubNameMax];
+    signed char character;      ///< the character ridden (-1: not known)
+    bool you;
+    bool autoRode;              ///< the server's bot rode this rider for part of the race (AUTO)
+    bool finished;              ///< crossed the finish line
+    int timeMs;                 ///< the race time (-1: did not finish)
+    int slot;                   ///< the descriptor slot
+};
+
+/** race.results: the last race (HUB.md section 2.6). */
+struct PcHubLastRace {
+    bool known;
+    int raceId;
+    bool fromLobby;
+    PcHubTrack track;
+    int count;
+    PcHubStanding riders[kPcHubSlots];  ///< by place
+};
+
+/** vote.updated: Quick Match's Race Again vote (a majority: match.found on a new track; 20 s without one: closed). */
+struct PcHubVote {
+    bool open;
+    int yes;                    ///< riders who voted yes
+    int needed;                 ///< yes votes that carry it
+    int voters;                 ///< humans of the race who can vote
+    int leftMs;                 ///< time left (at the event)
+    bool mine;                  ///< you voted yes
 };
 
 /** An event (PcHubPoll). */
@@ -225,9 +268,13 @@ struct PcHubSink {
     virtual void lobby(const PcHubLobby& l) = 0;
     /** The lobby is gone for you: @p type kPcHubLobbyClosed or kPcHubLobbyKicked, @p why the words. */
     virtual void lobbyGone(int type, const char* why) = 0;
+    /** race.results (round H2). */
+    virtual void results(const PcHubLastRace& r) = 0;
+    /** vote.updated / vote.closed (round H2); @p yesIds the accounts voting yes (the quick match's riders' again). */
+    virtual void vote(const PcHubVote& v, const int* yesIds, int yesCount) = 0;
 };
 
-/** A back end: the Fake (in process) now, the Http one (H2) later. */
+/** A back end: the Fake (in process) or the Http one (round H2). */
 struct PcHubBackend {
     virtual ~PcHubBackend() {}
     /** Its name in the log and the settings ("fake"). */
@@ -240,6 +287,11 @@ struct PcHubBackend {
 
 /** The Fake back end (pc/hub/hubfake.cpp), scripted by @p script (the setting online_fake). */
 PcHubBackend* PcHubNewFake(const char* script);
+/**
+ * The Http back end (pc/hub/hubhttp.cpp): the service at @p address ("ip:port", plain HTTP: loopback only until the
+ * real service, N4), signed in as @p name (the rider name stand-in until H5's sign-in; "" lets the service pick).
+ */
+PcHubBackend* PcHubNewHttp(const char* address, const char* name);
 
 // ---- the client ----
 
@@ -266,6 +318,8 @@ int PcHubLobbyReady(bool ready);
 int PcHubLobbySetSettings(const PcHubLobbySettings& s);
 int PcHubLobbyKick(int member);
 int PcHubLobbyStart(void);
+/** Quick Match's Race Again vote: yes or no (kPcHubReqVote). */
+int PcHubRaceAgain(bool yes);
 
 // The model (the last state the service sent).
 const PcHubStatus& PcHubGetStatus(void);
@@ -274,6 +328,10 @@ const PcHubQueue& PcHubGetQueue(void);
 const PcHubLobby& PcHubGetLobby(void);
 const PcHubMatch& PcHubGetMatch(void);
 const PcHubRace& PcHubGetRace(void);
+const PcHubLastRace& PcHubGetLastRace(void);
+const PcHubVote& PcHubGetVote(void);
+/** 1 from a race.ready with a token until the front end is back from that race (pc/hub/hubrace.cpp), else 0. */
+int PcHubRacing(void);
 /** You in the lobby, or 0. */
 const PcHubMember* PcHubLobbyYou(void);
 
