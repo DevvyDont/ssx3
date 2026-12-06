@@ -63,6 +63,11 @@ MESHANIM_TYPE = {0: 0, 1: 1}
 # at AngVel x rand(0.5, 1) degrees a second, so AngVel 8 rad/s (458.37 deg/s) gives Tricky's mean spin
 MESHANIM_ANGVEL = 458.3662
 MESHANIM_VEL = "meshanim_vel"      # a MakeMeshAnim start velocity, turned by the target's matrix in build
+# a hit chain's steps after a wait (delayed()): the owner's Debounce Type, from the owner's MakeDead Type when the wait
+# ends: cDebounceNode::expire / loseFocus leave Type 0 a DeadNode, 3 a RestoreNode, others no node
+DEBOUNCE_END = {0: 0, 3: 3}
+DEBOUNCE_GONE = 1
+NOT_HIT = ", not in a hit chain"
 
 
 def _hex(x):
@@ -87,6 +92,9 @@ class Chain:
         self.twins = set()      # MeshAnim targets: kept as hidden instances with their models
         self.cracked = None     # (strength, lifetime s) when the chain makes a Cracked node on its own instance
         self.counter = False    # the chain makes a Counter on its own instance (its slot 4 is the output)
+        self.later = []         # (t, func, args): the steps after a wait that need SSX 3's timer (delayed())
+        self.expire = None      # delayed(): the calls the owner's Debounce runs when it expires (its expire script)
+        self.delayed = False    # an expire chain made of a hit chain's later steps (its source is slot 1)
 
 
 def translate(s, e, owner, models=None, start_node=None):
@@ -95,7 +103,15 @@ def translate(s, e, owner, models=None, start_node=None):
     node type its slot-0 effect makes (a signal's target outside the chain)."""
     ch = Chain()
     current = {}            # instance -> the node type the chain last made on it
+    made = {}               # instance -> (the animation node type, the time) the chain made on it
     seen = set()
+
+    def later(t, func, args):
+        """A step at @p t s: now, or after the wait (ch.later; delayed() maps it onto the owner's Debounce)."""
+        if t > 0:
+            ch.later.append((t, func, args))
+        else:
+            ch.calls.append((func, args))
 
     def ref(n):
         return n
@@ -166,6 +182,7 @@ def translate(s, e, owner, models=None, start_node=None):
                             a.update({"FromTime2": _hex(_f(r, 44)), "ToTime2": _hex(_f(r, 48)),
                                       "Speed2": _hex(_f(r, 52)), "Stop": _i(r, 56)})
                     ch.calls.append((ANIM_FUNC[kind], a))
+                    made[obj] = (kind, t)
                     if t > 0:       # the record's +32 is a hit lockout, not a delay (TRICKY.md 18.2): waits only
                         ch.calls.append(("Signal", {"InstId": ref(obj), "Signal": 100, "Arg": _hex(t)}))
                 elif kind == N_MESHANIM:
@@ -175,7 +192,7 @@ def translate(s, e, owner, models=None, start_node=None):
                         ch.fail.append("a short MeshAnim record")
                         continue
                     typ_ = _i(r, 12)
-                    if typ_ not in MESHANIM_TYPE or t > 0:
+                    if typ_ not in MESHANIM_TYPE:
                         ch.fail.append("a MeshAnim of type %d, start velocity (%g, %g, %g), at %g s"
                                        % (typ_, _f(r, 24), _f(r, 28), _f(r, 32), t))
                         continue
@@ -191,7 +208,7 @@ def translate(s, e, owner, models=None, start_node=None):
                         # the world vector goes in Vel and VelScale becomes 0 (resolved in build: MESHANIM_VEL)
                         a["Vel"] = (MESHANIM_VEL, obj, vel, _f(r, 48))
                         a["VelScale"] = _hex(0.0)
-                    ch.calls.append(("MakeMeshAnim", a))
+                    later(t, "MakeMeshAnim", a)
                 elif kind == N_COUNTER:
                     # 0x13b0b8: +12 the count (u16), +16 a lifetime (s; 0 none) -> MakeCounter StartCount
                     if t > 0 or obj != owner or _f(r, 16) != 0.0:
@@ -219,10 +236,10 @@ def translate(s, e, owner, models=None, start_node=None):
                                                     "Speed": _hex(0.0)}))
                 elif kind == N_STATE:
                     arg = _i(r, 12)
-                    if arg not in STATE_DEAD or t > 0:
+                    if arg not in STATE_DEAD:
                         ch.fail.append("a State node %d at %g s" % (arg, t))
                     else:
-                        ch.calls.append(("MakeDead", {"InstId": ref(obj), "Type": STATE_DEAD[arg]}))
+                        later(t, "MakeDead", {"InstId": ref(obj), "Type": STATE_DEAD[arg]})
                 elif kind in SCREEN_NODES:
                     # Flag / Movie: the screens chunk (screens.py; TRICKY.md 26) draws them, not a script
                     if t > 0 or obj != owner:
@@ -233,10 +250,14 @@ def translate(s, e, owner, models=None, start_node=None):
                 sig, arg = _i(r, 8), _f(r, 12)
                 node = current.get(obj, start_node(obj) if start_node else None)
                 to = SIGNALS.get(node, {}).get(sig)
-                if to is None or t > 0:
+                if to is None:
                     ch.fail.append("signal %d to node %s at %g s" % (sig, node, t))
-                else:
+                elif made.get(obj) == (node, t):
+                    # to the animation node this chain made at the same time: sent with the make, which waits out
+                    # its start (Signal 100) before it plays, as Tricky's node made then would
                     ch.calls.append(("Signal", {"InstId": ref(obj), "Signal": to, "Arg": _hex(arg)}))
+                else:
+                    later(t, "Signal", {"InstId": ref(obj), "Signal": to, "Arg": _hex(arg)})
             elif typ == R_WAIT and len(r) >= 12:
                 t += _f(r, 8)
             elif typ == R_APPLY and len(r) >= 16:
@@ -246,9 +267,7 @@ def translate(s, e, owner, models=None, start_node=None):
                 else:
                     run(te, tgt, t, depth + 1)
             elif typ == R_HIDE and len(r) >= 12:
-                if t > 0:
-                    ch.fail.append("a hide at %g s" % t)
-                ch.calls.append(("HideInstance", {"InstId": ref(_i(r, 8) if _i(r, 8) >= 0 else obj)}))
+                later(t, "HideInstance", {"InstId": ref(_i(r, 8) if _i(r, 8) >= 0 else obj)})
             elif typ == R_SOUND and len(r) >= 12:
                 sid = _i(r, 8)
                 if not 0 <= sid < 1 << SOUND_DELAY_SHIFT:
@@ -266,6 +285,48 @@ def translate(s, e, owner, models=None, start_node=None):
         return t
 
     run(e, owner, 0.0, 0)
+    if ch.later and not ch.fail:
+        t, func, _ = ch.later[0]
+        ch.fail.append("a %s at %g s%s" % (func, t, NOT_HIT))      # until delayed() maps it
+    return ch
+
+
+def delayed(s, ch, owner):
+    """Maps hit chain @p ch's steps after a wait (ch.later: a State, a MeshAnim, a hide, a signal) onto SSX 3's own
+    timer, a Debounce on the owner (WSCRIPT.md 3: SSX 3's scripts have no wait; a node's lifetime and its expire
+    script are its timed steps): the hit makes `MakeDebounce` Time = the wait, Type = the owner's state at the end;
+    when its life (Time x 60 ticks) runs out, cDebounceNode::expire runs the owner's expire script, the later steps
+    (ch.expire); a lose-focus first leaves the owner as Type says. One wait per chain; the owner keeps the Debounce
+    meanwhile, so it may not have another node then, nor a slot-4 output. A State on an undrawn, unsolid owner at 0 s
+    (a trigger turned off) is set when the wait ends: the Debounce, whose hits do nothing, stands for it until then.
+    Returns @p ch, with ch.fail set when it cannot be mapped."""
+    if not ch.later:
+        return ch
+    ch.fail = [f for f in ch.fail if not f.endswith(NOT_HIT)]
+    if ch.fail:
+        return ch
+    times = sorted({t for t, _, _ in ch.later})
+    own = [c for c in ch.calls if c[1].get("InstId") == owner]
+    state = [c for c in own if c[0] == "MakeDead"]
+    flags = s["records"][s["instances"][owner]][3]
+    if len(times) > 1:
+        ch.fail.append("steps after %d different waits (%s s)" % (len(times), ", ".join("%g" % x for x in times)))
+    elif ch.cracked or ch.counter:
+        ch.fail.append("a step after a wait with a Cracked node or a Counter (slot 4)")
+    elif any(f != "MakeDead" and f.startswith(("Make", "Add")) for f, _ in own):
+        ch.fail.append("a step after a wait, with a node on its own instance meanwhile")
+    elif state and flags & (ssf.FLAG_DRAWN | ssf.FLAG_SOLID):
+        ch.fail.append("a step after a wait, with a State on its own drawn or solid instance at 0 s")
+    if ch.fail:
+        return ch
+    later = [(f, a) for _, f, a in ch.later]
+    ch.calls = [c for c in ch.calls if not any(c is x for x in state)]
+    if state and not any(f == "MakeDead" and a["InstId"] == owner for f, a in later):
+        later = state[-1:] + later
+    end = [a["Type"] for f, a in later if f == "MakeDead" and a["InstId"] == owner]
+    ch.calls.append(("MakeDebounce", {"InstId": owner, "Time": _hex(times[0]),
+                                      "Type": DEBOUNCE_END.get(end[-1] if end else None, DEBOUNCE_GONE)}))
+    ch.expire = later
     return ch
 
 
@@ -311,10 +372,17 @@ def chains(s, n, models=None, st=None):
             continue
         e = slot_effect(s, n, slot)
         if e >= 0 and s["effects"][e]:
-            out.append((event, translate(s, e, n, models, st)))
+            ch = translate(s, e, n, models, st)
+            out.append((event, delayed(s, ch, n) if slot == SLOT_HIT else ch))
     e = output_effect(s, n)
     if e >= 0 and s["effects"][e] and any((c.cracked or c.counter) and not c.fail for _, c in out):
         out.append(("expire", translate(s, e, n, models, st)))
+    for event, c in list(out):
+        if c.expire is not None and not c.fail:
+            # the later steps of a hit chain (delayed()): the owner's expire script, from its slot-1 effect
+            x = Chain()
+            x.calls, x.twins, x.delayed = c.expire, c.twins, True
+            out.append(("expire", x))
     return out
 
 
@@ -333,13 +401,30 @@ def triggers(s):
         e = slot_effect(s, n, SLOT_HIT)
         if e < 0:
             continue
-        ch = translate(s, e, n, None, st.get)
+        ch = delayed(s, translate(s, e, n, None, st.get), n)
         if ch.fail:
             continue
         if rec[5] == ssf.METHOD_BOX:
             out[n] = "box"
         else:
             out[n] = "contact" if ch.cracked else "report"
+    return out
+
+
+def reporters(s):
+    """The solid Tricky instances whose hits run their slot-1 chain (a record with the solid and hit bits, a mesh, box
+    or body, whose chain translates): Tricky's rider test reports the hit and stops the rider at once (TRICKY.md 37),
+    so their records keep their walls and surfaces and report hits too (IR 1.30 `report`). Without it SSX 3 never runs
+    their collide scripts (only a surface with flag 2 does, cRider::checkObjectCollisions)."""
+    st = start_nodes(s)
+    out = set()
+    for n in range(len(s["instances"])):
+        rec = s["records"][s["instances"][n]]
+        if not rec[3] & ssf.FLAG_SOLID or rec[5] == ssf.METHOD_NONE or not hit_reporting(rec):
+            continue
+        e = slot_effect(s, n, SLOT_HIT)
+        if e >= 0 and s["effects"][e] and not delayed(s, translate(s, e, n, None, st.get), n).fail:
+            out.add(n)
     return out
 
 
@@ -410,6 +495,8 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None,
             continue
         for event, ch in chains(s, n, model_info, st.get):
             slot = {"focus": SLOT_START, "collide": SLOT_HIT, "expire": SLOT_OUTPUT}[event]
+            if ch.delayed:
+                slot = SLOT_HIT
             e = slot_effect(s, n, slot)
             if ch.fail:
                 why = ch.fail[0]
@@ -436,7 +523,7 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None,
             binds.setdefault(ir_of(n), {})[event] = index[key]
             if fires is not None:
                 fires.emitted.add((n, slot))
-            if slot == SLOT_HIT:
+            if slot == SLOT_HIT and not ch.delayed:
                 hits[n] = set(ch.anims)
             if event == "expire" and cracked and cracked[-1]["instance"] == "tricky:%s.PBD:instance:%d" % (up, n):
                 # the solid instances its break removes (Megaplex: the glass surface 20 cm over the pane): SSX 3's

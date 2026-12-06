@@ -43,7 +43,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 37           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 38           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -91,6 +91,8 @@ IMPORTER_VERSION = 37           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # cut-out (T5F6B: the glass's flicker)
                                 # 35: a UVScroll's mode 2 as AddUVScroll Type 2 (the jumbotrons' slats turn back; R2J)
                                 # 37: the lens chunk (IR 1.29, R2K): Tricky's per-light LensFX (lensfx.py)
+                                # 38: a hit chain's steps after a wait on the owner's Debounce and its expire script;
+                                # solid records whose hits run a chain `report` (IR 1.30; T5F9, TRICKY.md 37)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -353,7 +355,7 @@ def build(world):
     names = _map_names(world, "INTERNAL INSTANCES")
     sd = ssf.decode(world.member(".ssf"))
     out.v11, out.v11_stats = world_objects.build(world, out, tex_base, unsupported, names, _map_names(world, "SPLINES"),
-                                                 scripts.triggers(sd), scripts.twins(sd))
+                                                 scripts.triggers(sd), scripts.twins(sd), scripts.reporters(sd))
     # the race chunk (IR 1.2; TRICKY.md 10): the AI paths, the race lines, the reset objects; the starts' paths
     data = world.member(".pbd")
     pinst = pbd.table(data, "instances", pbd.decode_instance, pbd.INSTANCE.size, pbd.header(data))

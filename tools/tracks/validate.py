@@ -220,7 +220,7 @@ def check_race(ir, errs, info):
     modes = ir.manifest.get("event", {}).get("modes", [])
     r = ir.race
     if r is None:
-        if "race" in modes and getattr(ir, "manifest_raw", {}).get("schema", "").startswith("1.2"):
+        if "race" in modes and _schema(ir) >= (1, 2):
             errs.append("race.json: the event offers race but the IR has no race chunk")
         return
     for key in ("ai_paths", "track_paths", "checkpoints", "reset_volumes", "rules"):

@@ -193,6 +193,9 @@ def check_collision(ir, errs):
             errs.append("%s: trigger (IR 1.7) is true on a box record only" % e)
         if "hits" in r and (r["hits"] not in I.RECORD_HITS or meth != "mesh"):
             errs.append("%s: hits (IR 1.9) is %s on a mesh record only" % (e, " / ".join(I.RECORD_HITS)))
+        if "report" in r and (r["report"] is not True or meth not in ("mesh", "box", "spheres") or "hits" in r
+                              or "trigger" in r):
+            errs.append("%s: report (IR 1.30) is true on a mesh, box or spheres record without hits / trigger" % e)
         parts = r.get("parts")
         if isinstance(parts, list) and len(parts) > n:
             extra += 1              # retail keeps leftover surfaces (FORMAT.md 15.2); the game reads the first n

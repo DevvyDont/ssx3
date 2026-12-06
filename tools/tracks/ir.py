@@ -54,6 +54,8 @@ SCHEMA_123 = "1.23.0"        # written when the manifest's rider_rules has rail_
 SCHEMA_124 = "1.24.0"        # written when a pickup's box is on an animated part (`part`, `part_box`, `spin_box`;
                              # IR.md 34, round T5F6)
 SCHEMA_129 = "1.29.0"        # written when the lens chunk is present (IR.md 37, round R2K)
+SCHEMA_130 = "1.30.0"        # written when a collide record has `report` (a solid object whose hits run its collide
+                             # script; IR.md 38, rounds T5F9 / T5F10)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -464,7 +466,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_129 if ir.lens is not None else \
+    m["schema"] = SCHEMA_130 if any(r.get("report") for r in ir.collision["records"]) else \
+        SCHEMA_129 if ir.lens is not None else \
         SCHEMA_124 if _has_124(ir) else \
         SCHEMA_123 if "rail_body_spheres" in m.get("rider_rules", {}) else \
         SCHEMA_122 if "catch_up" in m else \

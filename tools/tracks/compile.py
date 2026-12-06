@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 37   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 38   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -87,6 +87,9 @@ COMPILER_VERSION = 37   # bumped when the output for the same IR changes (2: T2'
                         # 32: a hidden instance is never drawn: its record (or the none record it takes) has no
                         # InitFlags bit 16 (the shatter twins drew over their panes: T5F6B, COMPILER.md 32)
                         # 37: IR 1.29's lens chunk as the .lfx member (Tricky's per-light LensFX: R2K, COMPILER.md 34)
+                        # 38: a record's `report` adds surface flag 2 to its walls and ride surfaces (IR 1.30;
+                        # T5F9, COMPILER.md 35); an expire script after a collide MakeDebounce on the hit carrier;
+                        # a carrier's nodes at its drawn model's mesh nodes (Tricky's placement: T5F10, COMPILER.md 35)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -747,13 +750,16 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     carriers, extra = {}, []
     nmod = len(course_set) + (1 if (0, -1) in placed else 0)
 
-    def carrier(ci):
-        if ci not in carriers:
+    def carrier(ci, mats):
+        """The carrier of collide model @p ci with node matrices @p mats (OM.carrier_mats; None: identity nodes)."""
+        if (ci, mats) not in carriers:
             rid = (nmod + len(carriers)) << 8
-            m = OM.carrier_model(rid, OM.carrier_boxes(coll_dec[ci], ir.collision["models"][ci]))
-            carriers[ci] = (rid, m)
+            m = OM.carrier_model(rid, OM.carrier_boxes(coll_dec[ci], ir.collision["models"][ci]), mats)
+            carriers[(ci, mats)] = (rid, m)
             out[0].append((T_MODEL, rid >> 8, O.encode_model(m)))
-        return carriers[ci]
+            if mats is not None:
+                stats["carriers_placed"] = stats.get("carriers_placed", 0) + 1
+        return carriers[(ci, mats)]
 
     def none_handle():
         nonlocal none_rec
@@ -796,10 +802,10 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
                     return False
         return True
 
-    def emit(t, nat_k, src, carried):
+    def emit(t, nat_k, src, carried, mats=None):
         sec = t[20]
         if carried:
-            rid, m = carrier(ir.collision["records"][t[19]]["model"])
+            rid, m = carrier(ir.collision["records"][t[19]]["model"], mats)
             vmaps = []
         else:
             rid, m, vmaps = placed[(sec, t[17])]
@@ -826,11 +832,15 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
             carry = False
             stats["own_collision"] = stats.get("own_collision", 0) + 1
         if carry and t[17] >= 0:
-            extra.append((t[:17] + (-1, -1) + t[19:], src))
+            # the carrier's nodes sit where the drawn model's mesh nodes do (Tricky's placement: COMPILER.md 35.2)
+            ci = ir.collision["records"][t[19]]["model"]
+            mats = OM.carrier_mats(models[t[17]], len(OM.carrier_boxes(coll_dec[ci], ir.collision["models"][ci])))
+            stats["carried_placed"] = stats.get("carried_placed", 0) + (mats is not None)
+            extra.append((t[:17] + (-1, -1) + t[19:], src, mats))
             t = t[:19] + (-1,) + t[20:]
         emit(t, ninst[k], src, carry and t[17] < 0)
-    for t, src in extra:
-        emit(t, None, src, True)
+    for t, src, mats in extra:
+        emit(t, None, src, True, mats)
     stats["instances_ir"] = imap[0] + imap[1]
     stats["handles_ir"] = {}                    # IR instance -> its compiled handles (the behaviour member's toggles)
     for sec in (0, 1):
@@ -892,8 +902,10 @@ def world_scripts(ir, drawn_of, hit_of, stats):
     script is bound to an instance's drawn compiled instance, a collide script to the one with its record (its
     collision carrier, COMPILER.md 10.1, when it has one). A call's InstId names the drawn instance of its target, or
     for a MakeDebounce on a collide script's own instance the one that takes the hits; it is left out (the current
-    instance, -1) when that is the bound instance. Calls on an instance this world does not hold (another mode's) are
-    dropped with the Signals that follow them. Equal scripts and rows are shared."""
+    instance, -1) when that is the bound instance. An expire script is bound where the node that expires lives: the
+    drawn instance, or the one that takes the hits when the collide script makes a MakeDebounce on its own instance (a
+    hit chain's steps after a wait: TRICKY.md 37, COMPILER.md 35). Calls on an instance this world does not hold
+    (another mode's) are dropped with the Signals that follow them. Equal scripts and rows are shared."""
     sc = ir.scripts
     if not sc:
         return None
@@ -927,9 +939,16 @@ def world_scripts(ir, drawn_of, hit_of, stats):
             return None
         return "\n".join(["func 0"] + lines + ["    retnil"])
 
+    def debounced(b):
+        """Whether binding @p b's collide script makes a MakeDebounce on its own instance (its hit carrier's)."""
+        calls = sc["scripts"][b["collide"]]["calls"] if "collide" in b else []
+        return any(f == "MakeDebounce" and _target(a.get("InstId", "self"), b["instance"]) == b["instance"]
+                   for f, a in calls)
+
     for b in sc["bindings"]:
         n = b["instance"]
-        for event, role in (("focus", drawn_of), ("collide", hit_of), ("expire", drawn_of)):
+        expire_of = hit_of if debounced(b) else drawn_of
+        for event, role in (("focus", drawn_of), ("collide", hit_of), ("expire", expire_of)):
             if event not in b or n not in role:
                 continue
             h = role[n]

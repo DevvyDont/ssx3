@@ -230,18 +230,48 @@ def carrier_boxes(c, cm):
 CARRIER_MARGIN = 25.0       # cm added around each carrier box
 
 
-def carrier_model(rid, boxes):
+def carrier_model(rid, boxes, mats=None):
     """[verified: intersect_instanceIntersect, src/intersect/worldsphtree.cpp] A collision carrier (round T6A,
     COMPILER.md 10): the engine tests collide mesh (or tree) k of an instance's record in the space of the k-th node of
     its model that has a mesh, and only when the query is inside that node mesh's box; parts are named by node index.
-    So an imported instance's collision rides on a model of one identity node per collide mesh, each with an empty mesh
-    (no contexts: nothing drawn) whose box is the collide mesh's (+ CARRIER_MARGIN). Drawn models keep no record."""
+    So an imported instance's collision rides on a model of one root node per collide mesh, each with an empty mesh
+    (no contexts: nothing drawn) whose box is the collide mesh's (+ CARRIER_MARGIN). Drawn models keep no record.
+    @p mats: node k's matrix words (carrier_mats; None: identity), the drawn mesh node's place (COMPILER.md 35.2)."""
     nodes = []
-    for b in boxes:
+    for k, b in enumerate(boxes):
         box = [b[j] - CARRIER_MARGIN for j in range(3)] + [b[3 + j] + CARRIER_MARGIN for j in range(3)]
-        nodes.append({"parent": -1, "matrix": None, "mesh": {"box": [fw(f32(x)) for x in box], "flags": 0, "ctxs": []},
+        mat = list(mats[k]) if mats and mats[k] is not None else None
+        nodes.append({"parent": -1, "matrix": mat, "mesh": {"box": [fw(f32(x)) for x in box], "flags": 0, "ctxs": []},
                       "anim": None, "anim_none": 0})
     return {"rid": rid, "flags": 0, "anim_time": 0, "scale": [ONE] * 3, "materials": [], "nodes": nodes}
+
+
+def carrier_mats(irm, nparts):
+    """[verified: Tricky's per-object test 0x25bf48 (TRICKY.md 37.5); intersect_instanceIntersect] The matrix words of
+    each of a carrier's @p nparts nodes for an instance of IR model @p irm, or None when every one is the identity.
+    Tricky tests an object's collision part k in the frame of its model's k-th node with a mesh (LOD 0): the node's
+    matrix times its parents' times the instance's; SSX 3 tests collide mesh k in its model's k-th mesh node's frame.
+    So carrier node k takes the drawn model's k-th mesh node's matrix, its parents' composed in (row vectors: node x
+    parent). The importer splits only a single-node model's part (TRICKY.md 37.5: every Tricky model with mesh
+    collision has as many parts as mesh nodes), so one mesh node places every part; other counts keep the identity."""
+    ident = [[float(r == c) for c in range(4)] for r in range(4)]
+    words, world = [], []
+    for n in irm["nodes"]:
+        loc = [[wf(hw(n["matrix"][4 * r + c])) for c in range(4)] for r in range(4)] if n["matrix"] else None
+        par = world[n["parent"]] if n["parent"] >= 0 else (None, None)
+        if loc is None:
+            world.append(par)
+        elif par[0] is None:
+            world.append(([hw(x) for x in n["matrix"]], loc))          # the node's own words, unrounded
+        else:
+            m = mat_mul(loc, par[1])
+            world.append(([fw(f32(m[r][c])) for r in range(4) for c in range(4)], m))
+    mesh = [w[0] for n, w in zip(irm["nodes"], world) if n["parts"]]
+    if len(mesh) == 1:
+        mesh = mesh * nparts
+    if len(mesh) != nparts or all(w is None or [wf(x) for x in w] == [x for r in ident for x in r] for w in mesh):
+        return None
+    return tuple(None if w is None else tuple(w) for w in mesh)
 
 
 def empty_model(rid):
@@ -649,6 +679,7 @@ TRIGGER_SURFACE = 0xFFFF0002   # a box trigger's surface word: flags 2, type -1 
 CONTACT_SURFACE = 0xFFFF0000   # IR 1.9 hits "behaviour": flags 0 (no wall response, no report), type -1 (no ride): the
                                # rider's static-object test still lists the hit (cRider::objectIntersect), pc/tracks
                                # reads it (COMPILER.md 17)
+REPORT_FLAG = 0x2              # a surface word's flag 2: the hit runs the instance's collide script (TRIGGER_SURFACE's)
 INIT_DRAWN = 0x10000            # InitFlags bit 16 -> the instance's m_iFlags bit 0: drawn (the world view lists an
                                 # instance only with m_iFlags bits 0 and 1 set; FrustumIntersector_AddAllInstances*)
 
@@ -677,9 +708,13 @@ def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False, bones=1, un
     elif "surfaces" in nat:
         surfs = [list(s) for s in nat["surfaces"]]
     else:
+        # IR 1.30 `report`: a solid piece whose hits also run its collide script (flag 2 beside the wall bit, flag 1:
+        # cRider::checkObjectCollisions caches the contact for cRider::updateSplit10 and resolves the wall)
+        rep = REPORT_FLAG if rec.get("report") else 0
         surfs = []
         for p, n in zip(rec["parts"], per or [1] * len(rec["parts"])):
-            surfs += [[hw(p["bounce"]), hw(p["grip"]), (1 if p["wall"] else 0) | (p["surface"] & 0xFFFF) << 16]] * n
+            word = (1 if p["wall"] else 0) | rep | (p["surface"] & 0xFFFF) << 16
+            surfs += [[hw(p["bounce"]), hw(p["grip"]), word]] * n
     init = INIT_DEFAULT[rec["method"]] & ~(INIT_DRAWN if undrawn else 0) | (INIT_DRAWN if drawn else 0)
     return {"method": meth, "init": nat.get("init", init),
             "script": nat.get("script", NONE) if script_ok else NONE,
