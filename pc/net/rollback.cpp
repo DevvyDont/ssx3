@@ -1610,13 +1610,14 @@ bool Rollback(cGame* game, unsigned int g, unsigned int f)
         s.cost.updateNs += Now() - tu1;
         if (s.resimRender && next.renders != r.renders) {   // its first run rendered after the update: so does
             unsigned long long tr = Now();                  // this one, dropping the frame (notes/online/ROLLBACK.md
+            const int discarding = cNullGraphicsMan::discarding();  // (round N3E: the session's freeze stays)
             cNullGraphicsMan::setDiscard(1);                // §9; its sound calls replay as the update's)
             GfxSetLean(s.lean);
             s.inRender = 1;
             game->render();
             s.inRender = 0;
             GfxSetLean(0);
-            cNullGraphicsMan::setDiscard(0);
+            cNullGraphicsMan::setDiscard(discarding);
             s.renderBias++;
             s.cost.renderNs += Now() - tr;
             s.cost.renders++;

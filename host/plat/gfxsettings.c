@@ -94,7 +94,8 @@ static int NeedsDlss(const char* row, const char* value)
 enum { kNumFixedRows = sizeof kFixedRows / sizeof kFixedRows[0] };
 
 /** The performance overlay's items as rows perf_<item> (On / Off each: perf_overlay_items). */
-static const char* const kPerfItems[] = {"fps", "frametime", "cpu", "gpu", "latency"};
+static const char* const kPerfItems[] = {"fps", "frametime", "cpu", "gpu", "latency", "ping", "jitter", "loss",
+                                         "lead", "rollback", "servertick", "netstate"};
 enum { kNumPerfItems = sizeof kPerfItems / sizeof kPerfItems[0] };
 
 /** The display rows (PlatGfxIsDisplayRow) and the keys they are made of (the preview's snapshot). */

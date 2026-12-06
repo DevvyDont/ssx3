@@ -189,6 +189,12 @@ void PlatInputRouteRumble(int port);
 int PlatInputFrame(void);
 
 /**
+ * Round N3E (a test's press, pc/net's SSX3_NET_PAUSE): PS2 button word @p buttons is held on @p player's next
+ * @p frames pad samples as a script entry's would be (merged with the script and the live device). Any thread.
+ */
+void PlatInputTestPress(int player, unsigned int buttons, int frames);
+
+/**
  * Round P1 (plat/perf): the pad lines the game has taken from its pad cache so far (read by cSSXApp::preUpdate, or
  * dropped by the main loop's flushes): the lines cached (PlatInputFrame() + 1) minus those still unread; -1 before the
  * cache exists. Implemented in plat/cheats.cpp (it reads the game's cPadCache).

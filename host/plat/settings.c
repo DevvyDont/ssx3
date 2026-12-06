@@ -73,9 +73,12 @@ static const sSettingDef kDefs[] = {
                                          "painted heavy areas, split screen); classic: the PS2's 30 there"},
     {"display", "perf_overlay", "0", "1: the performance overlay at the top left (FPS, CPU / GPU time, input latency); "
                                      "the console's `perf on|off` too"},
-    {"display", "perf_overlay_items", "fps,frametime,cpu,tick,gpu,latency",
+    {"display", "perf_overlay_items", "fps,frametime,cpu,tick,gpu,latency,ping,jitter,loss,lead,rollback,servertick,"
+     "netstate",
      "the overlay's boxes, any of (drawn in this order): fps, frametime, cpu, tick (shown when fps is not native), "
-     "gpu, latency, tickrate, ping (online)"},
+     "gpu, latency, tickrate; and a second row in an online race only (round N3E): ping, jitter, loss (in / out), "
+     "lead (the inputs' earliness at the server), rollback (ticks re-simulated a second, the deepest), servertick, "
+     "netstate"},
     {"quality", "antialiasing", "", "off, fxaa, msaa2, msaa4, msaa8, taa (temporal; with render_resolution under "
                                     "100 it upscales) or dlaa (NVIDIA RTX); empty: msaa says"},
     {"quality", "upscaling", "off", "round D2: off, taa, dlss (NVIDIA RTX) or fsr1 (AMD FSR 1): the 3D at "

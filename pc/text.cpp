@@ -55,6 +55,9 @@ const sText kEnglish[] = {
     {"kT_MEMNoCardsPS2", 0, "Save data is not available."},
     // the title (the keyboard's form: kTitleKeyboard)
     {0, kTitlePrompt, "Press any button"},
+    // round N3E: an online race's recovery (pc/net/notice.cpp; the PC's own texts, no game string behind them)
+    {"kT_PCNetReconnecting", 0, "RECONNECTING..."},
+    {"kT_PCNetReconnected", 0, "RECONNECTED"},
 };
 const char kTitleKeyboard[] = "Press any key";
 

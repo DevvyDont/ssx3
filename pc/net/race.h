@@ -99,6 +99,9 @@ int PcRaceLoad(const PcRaceDesc* d, int localSlot);
  */
 void PcRaceAbort(void);
 
+/** Round N3E: leaves the running race for the menus at once (the online pause menu's Quit; @p why for the log). */
+void PcRaceLeave(const char* why);
+
 /** 1 while the race waits at its load barrier (loaded, in its pre-race, not simulating), else 0. */
 int PcRaceAtBarrier(void);
 

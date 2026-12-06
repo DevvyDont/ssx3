@@ -89,6 +89,34 @@ static int Grow(void** array, int* max, int need, int first, size_t size)
     return 1;
 }
 
+static sGfxDrawList* sFadeList;     ///< round N3E: the list the fade's first draw went to (0: none yet)
+static int sFadeFirst;              ///< and its index
+static float sFadeAlpha = 1.0f;     ///< the fade under way (1: none)
+
+void GfxUiFadeBegin(float alpha)
+{
+    sFadeAlpha = alpha < 0.0f ? 0.0f : alpha;
+    sFadeList = 0;
+}
+
+void GfxUiFadeEnd()
+{
+    if (sFadeList) {
+        for (int i = sFadeFirst; i < sFadeList->mNumDraws; i++) {
+            sGfxDraw* d = &sFadeList->mDraws[i];
+            if (!d->mState.mBlend) {        // opaque: blended as the UI's translucent draws are
+                d->mState.mBlend = 1;
+                d->mState.mBlendA = 0, d->mState.mBlendB = 1, d->mState.mBlendC = 0, d->mState.mBlendD = 1;
+            }
+            sGfxVertex* v = sFadeList->mVertices + d->mFirstVertex;
+            for (int k = 0; k < d->mNumVertices; k++)
+                v[k].mA = (unsigned char)(v[k].mA * sFadeAlpha + 0.5f);
+        }
+    }
+    sFadeList = 0;
+    sFadeAlpha = 1.0f;
+}
+
 sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int numVertices,
                            const unsigned int* sortState, int sortView)
 {
@@ -109,6 +137,10 @@ sGfxVertex* GfxDrawListAdd(sGfxDrawList* list, const sGfxRenderState& state, int
             return 0;
         list->mDraws = d;
         list->mMaxDraws = n;
+    }
+    if (sFadeAlpha < 1.0f && !sFadeList) {
+        sFadeList = list;           // round N3E: a UI fade's first draw
+        sFadeFirst = list->mNumDraws;
     }
     sGfxDraw* d = &list->mDraws[list->mNumDraws++];
     d->mState = state;

@@ -39,6 +39,8 @@
 #pragma clang diagnostic pop
 
 extern "C" void PcTracksHudRender(cUIState* state);    // pc/tracks/race.cpp: an imported track's lap texts
+extern "C" void PcNetHudRender(cUIState* state);       // pc/net/notice.cpp: an online race's RECONNECTING...
+extern "C" float PcNetUiFade(const void* state, unsigned int hash);  // pc/net/pause.cpp: the online pause's fade
 
 enum {
     kMaxUiTags = 1024,          ///< distinct (state, thing) pairs in one frame; later ones share the last
@@ -185,8 +187,14 @@ void cUIStateStack::render2D()
             if ((n->mAttrState >> 3) & 1) {
                 SetNow(n, (unsigned int)n->mHashName, l, 0, 0, 0);
                 sGroupDepth = 0;
+                const float fade = PcNetUiFade(n, (unsigned int)n->mHashName);  // 1 but under an online pause
+                if (fade < 1.0f)
+                    GfxUiFadeBegin(fade);
                 n->onRender2D();
+                if (fade < 1.0f)
+                    GfxUiFadeEnd();
                 PcTracksHudRender(n);                       // after the HUD, as its own draws (pc/tracks)
+                PcNetHudRender(n);                          // and an online race's notice (pc/net, round N3E)
                 SetNow(0, 0, 0, 0, 0, 0);
             }
             n = (cUIState*)n->mpNext;

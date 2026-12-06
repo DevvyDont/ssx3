@@ -84,6 +84,8 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     cOVState_onCreateScreen(self);
     // PC: an imported track's pause menu has no Transport or Map (pc/tracks)
     PC_HOOK(track_pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
+    // PC: online, the 2003 network game's rows: Return, Options, Quit (pc/net/pause.cpp)
+    PC_HOOK(pause_menu, self->mPauseMenuOptions, &self->mPauseMenuNumOptions);
     memset(name, 0, 2);
     for (int i = 0; i < 8; i++) {
         name[0] = '0' + i;
@@ -131,7 +133,8 @@ void cOVTemplate_PauseMenu::onCreateScreen()
     if (menu != 0) {
         cUIMenu_setSelectedByIndex(menu, cOVTemplate_PauseMenu_mSelectedMenuIndex);
     }
-    cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
+    if (!PC_HOOK_HANDLED(pause_live, SSXApp->Game)) // PC: online, the race's sound plays on (pc/net/pause.cpp)
+        cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
 }
 #endif
 
@@ -470,6 +473,8 @@ void cOVTemplate_PauseMenu::onWidgetEvent(cUIThing* pWidget, unsigned int event)
         }
         case 5:
         case 13:
+            if (PC_HOOK_HANDLED(pause_quit, pWidget->mMiscData)) // PC: online, leave as a drop (pc/net/pause.cpp)
+                break;
             cOVStateManager_triggerOverlay(0x18);
             break;
         case 6:

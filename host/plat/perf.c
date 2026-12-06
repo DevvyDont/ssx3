@@ -72,6 +72,8 @@ static int gInPresenter;
 static sWindow gWin;
 static sPlatPerfView gView;
 static float gPing = -1.0f;
+static sPlatPerfNet gNet;                                       // round N3E: PlatPerfSetNet (gLock)
+static unsigned int gNetSerial;
 static char gNotice[96];                                        // PlatPerfSetNotice (gLock)
 static unsigned int gNoticeSerial;
 static unsigned long long gNextLogNs;
@@ -85,6 +87,8 @@ static const struct {
 } kItems[] = {
     {"fps", kPlatPerfFps}, {"frametime", kPlatPerfFrameTime}, {"cpu", kPlatPerfCpu}, {"tick", kPlatPerfTick},
     {"gpu", kPlatPerfGpu}, {"latency", kPlatPerfLatency}, {"tickrate", kPlatPerfTickRate}, {"ping", kPlatPerfPing},
+    {"jitter", kPlatPerfJitter}, {"loss", kPlatPerfLoss}, {"lead", kPlatPerfLead}, {"rollback", kPlatPerfRollback},
+    {"servertick", kPlatPerfServerTick}, {"netstate", kPlatPerfNetState},
 };
 enum { kNumItems = sizeof kItems / sizeof kItems[0] };
 
@@ -130,9 +134,11 @@ static void Init(void)
     PlatSettingsOnChange("perf_overlay_items", SettingChanged, 0);
     gOverlay = PlatSettingInt("perf_overlay", 0) != 0;
     e = PlatSetting("perf_overlay_items");
-    if (!strcmp(e, "fps,cpu,tick,gpu,latency"))
-        e = "fps,frametime,cpu,tick,gpu,latency";   // round R2: round P1's default, untouched: the new default
-    gItems = ParseItems(e);
+    // rounds R2, N3E: an older default, untouched, is the new one (for this run: the menu's rows show it; the file
+    // takes it at the next change)
+    if (!strcmp(e, "fps,cpu,tick,gpu,latency") || !strcmp(e, "fps,frametime,cpu,tick,gpu,latency"))
+        PlatSettingApply("perf_overlay_items", PlatSettingDefault("perf_overlay_items"));
+    gItems = ParseItems(PlatSetting("perf_overlay_items"));
     e = getenv("SSX3_PERF_LOG");
     gLogEvery = e ? atoi(e) : 0;
     // SSX3_PERF_TIMES=file (round N0A2, a measurement option): a line "frame interval-us" a picture, for frame-time
@@ -446,6 +452,27 @@ void PlatPerfOverlayCost(unsigned long long ns)
 void PlatPerfSetPing(float ms)
 {
     gPing = ms;
+}
+
+void PlatPerfSetNet(const sPlatPerfNet* net)
+{
+    pthread_mutex_lock(&gLock);
+    if (net && net->on)
+        gNet = *net;
+    else
+        memset(&gNet, 0, sizeof gNet);
+    gNetSerial++;
+    pthread_mutex_unlock(&gLock);
+}
+
+unsigned int PlatPerfNetView(sPlatPerfNet* out)
+{
+    unsigned int serial;
+    pthread_mutex_lock(&gLock);
+    *out = gNet;
+    serial = gNetSerial;
+    pthread_mutex_unlock(&gLock);
+    return serial;
 }
 
 void PlatPerfSetNotice(const char* text)

@@ -415,6 +415,8 @@ static volatile int gCapFamily;     // ePlatBindFamily
 static volatile int gCapInput;      // the press: a scancode, or an ePlatPadInput
 static volatile int gLiveDown;      // the window thread's last update: a key, gamepad button or trigger is down
 static int gScriptDown;             // the script holds an input at this pad frame (EE thread)
+static volatile unsigned gTestButtons[kPlatInputPlayers];  // round N3E: PlatInputTestPress's buttons
+static volatile int gTestFrames[kPlatInputPlayers];         // and the samples still to hold them
 
 /** The SDL name of @p family's input @p input into @p buf (size @p size). @return 1, or 0 when it has none */
 static int InputName(int family, int input, char* buf, int size);
@@ -541,6 +543,10 @@ int PlatInputSample(int player, float* values, int maxValues)
             HostLog("input", "pad frame %d (vblank %llu)", gFrame, HostVblankCount());
     }
     ScriptState(player, gFrame < 0 ? 0 : gFrame, &st);
+    if (gTestFrames[player] > 0) {      // round N3E: a test's press (PlatInputTestPress)
+        st.buttons |= gTestButtons[player];
+        gTestFrames[player]--;
+    }
     if (player == 0)
         CaptureStep();
     if (gPadLog && memcmp(&st, &last[player], sizeof st) != 0) {
@@ -587,6 +593,14 @@ void PlatInputSetActuator(int player, int actuator, float level)
 int PlatInputFrame(void)
 {
     return gFrame;
+}
+
+void PlatInputTestPress(int player, unsigned int buttons, int frames)
+{
+    if (player < 0 || player >= kPlatInputPlayers)
+        return;
+    gTestButtons[player] = buttons;
+    gTestFrames[player] = frames;
 }
 
 /** The face labels by position (ePlatFace order), as SDL_GetGamepadButtonLabelForType gives them. */

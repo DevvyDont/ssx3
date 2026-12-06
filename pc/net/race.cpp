@@ -683,6 +683,20 @@ extern "C" void PcRaceAbort(void)
         s.abort = 1;
 }
 
+/**
+ * Round N3E (pc/net/pause.cpp): the player quits the running race (the online pause menu's Quit): back to the menus
+ * now, as the results' leave does. The online session has said its goodbye (a drop: the server's bot rides on).
+ */
+extern "C" void PcRaceLeave(const char* why)
+{
+    if (s.phase != kRunning || s.finished || s.leaving || !SSXApp || !SSXApp->Game)
+        return;
+    s.finished = 1;
+    UnpinProfiles();
+    HostLog("race", "race %d left after race tick %d", s.races, s.curTick);
+    LeaveToMenus(SSXApp->Game, why);
+}
+
 extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
 {
     if (s.phase != kIdle && !s.finished) {

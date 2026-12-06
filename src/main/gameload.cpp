@@ -1569,6 +1569,8 @@ static inline int updateState_2306B8(cGame* self)
         {
             ((cUIEngine*)self->UI)->mpInput->setPadNum(*(unsigned char*)&self->PauseOwner);
         }
+        if (PC_HOOK_HANDLED(pause_open, self)) // PC: online, the race runs on under the menu (pc/net/pause.cpp)
+            return 1;
         cSSXAudio_PauseAudio(cAudioInterface_bxAudio());
         cSSXAudio_PlayPauseSound(cAudioInterface_bxAudio());
         return 0;
@@ -1576,7 +1578,8 @@ static inline int updateState_2306B8(cGame* self)
     {
         int wasPaused = paused_2306B8();
         cUIEngine_update(((char*)self->UI));
-        if (cOVStateManager_pauseOverlayActive() == 0) {
+        // PC: online, the open pause menu does not stop the race (pc/net/pause.cpp)
+        if (cOVStateManager_pauseOverlayActive() == 0 || PC_HOOK_HANDLED(pause_live, self)) {
             cPlaybackMan_update(((char*)self->PlaybackMan));
             if (cMenuSys_isActive(((char*)self->MenuSys)) != 0) {
                 return 0;

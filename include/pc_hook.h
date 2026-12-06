@@ -228,6 +228,17 @@ PC_HOOK_DECL(freeride_start, (int mode));
 PC_HOOK_DECL(freeride_overlay, (int* mode, int* event));
 struct cUIState;
 PC_HOOK_DECL(freeride_screen, (struct cUIState* state));
+/* Round N3E (pc/net/pause.cpp; notes/online/SESSION.md section 14): the pause menu of an online race runs over the
+ * race. pause_open (cGame::update's overlays, the menu just triggered and its pause state pushed): nonzero, the pause
+ * state keeps the race's flags, the pause sound plays and the frame simulates (no sound pause); pause_live (cGame::
+ * update with the menu open, cOVTemplate_PauseMenu::onCreateScreen's sound pause): nonzero, the race runs on;
+ * pause_menu (cOVTemplate_PauseMenu::onCreateScreen, after track_pause_menu): the rows (online: Return, Options,
+ * Quit); pause_quit (cOVTemplate_PauseMenu::onWidgetEvent, Quit): nonzero, the race was left as a drop for the menus
+ * (no Quit dialog). Offline all four leave the PS2's pause. */
+PC_HOOK_DECL_INT(pause_open, (struct cGame* game));
+PC_HOOK_DECL_INT(pause_live, (struct cGame* game));
+PC_HOOK_DECL(pause_menu, (int* options, int* count));
+PC_HOOK_DECL_INT(pause_quit, (int option));
 
 #else /* the PS2 build */
 

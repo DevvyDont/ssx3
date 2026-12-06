@@ -1,0 +1,167 @@
+// pc/net/pause.cpp: the pause menu in an online race (round N3E; notes/online/SESSION.md section 14). Host build only;
+// inert offline (the classic gate and split screen pause as on the PS2).
+//
+// Online the race is shared: a machine that stopped its simulation for the pause menu stopped sending its inputs, the
+// server's bot took its slot after 0.5 s, and the client fast-forwarded on its return (SESSION.md section 8.3); a long
+// pause also filled the rollback ring with paused frames, so the next late correction lay outside it and the client
+// reloaded the race from tick 0 (the user's "replay at 10x speed", section 14.1). So online the pause menu opens over
+// the running race: the pause state keeps the race's flags (cPauseState_Flags), the frame simulates as any other, the
+// sound plays on, and the player's rider rides on with neutral input while the menu has the pad (and until the button
+// that closed it is released). The menu's rows are the 2003 network game's (gOnlinePauseMenu: Return, Options, Quit;
+// no Restart: it would run a race no other machine runs), and Quit leaves the race at once, as a drop: the session
+// says goodbye, the server's bot takes the slot, and the game goes back to the menus (pc/net/race.cpp's leave).
+//
+// The 2003 game's own network pause (cOVStateManager_triggerPauseMenu with bIsNetworkGame) opened kOVSTATE_PAUSE_ONLINE
+// and sent a pause command to the other machines (cGameComm_sendPauseCmd, a 60 s pause time-out and a 30 s overlay
+// time-out): a shared pause. Its pause state 2 had the offline flags (cPauseState_FlagsTable[2] = 0xFFFFFFDF: the
+// simulation stops). A dedicated server cannot stop the race for one of six players, so the PC's online pause stops
+// nothing.
+//
+// Everything here runs in re-simulated frames as in their first runs: the hooks answer from the session's mode alone,
+// and the menu itself (its UI state, the pause stack) is in the rollback set; the neutral input is decided on the
+// first run and kept in the race's input timeline.
+#define HOST 1
+#include "pc_hook.h"
+
+#include <stdio.h>
+#include <string.h>
+
+extern "C" int PcNetClientRacing(void);                         // pc/net/netgame.cpp
+extern "C" void PcNetClientQuit(const char* why);               // pc/net/netgame.cpp
+extern "C" void PcRaceLeave(const char* why);                   // pc/net/race.cpp
+
+extern "C" int cOVStateManager_pauseOverlayActive(void);
+extern void* cOVStateManager_mpPDATemplate;
+int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
+extern "C" void* cAudioInterface_bxAudio(void);
+extern "C" void cSSXAudio_PlayPauseSound(void* audio);
+extern int cPauseState_StackIdx;
+extern int cPauseState_Flags;
+extern int cPauseState_Stack[];
+extern int cPauseState_FlagsTable[];
+
+namespace {
+
+enum {
+    kOptReturn = 1,                 ///< str_H_J's option ids (cOVTemplate_PauseMenu::onWidgetEvent)
+    kOptOptions = 3,
+    kOptQuit = 5,
+    kOptQuitOnline = 13,
+    kReleaseTicks = 60              ///< after the menu, neutral until the pad is released (at most this long)
+};
+
+const float kBackdropAlpha = 0.45f; ///< the PDA template (the full-screen MComm backdrop) over the live race
+const float kMenuAlpha = 0.9f;      ///< the menu's own screens (the rows, Options)
+
+int sNeutral;                       ///< the menu had the pad: neutral until every button is released
+int sNeutralTicks;
+int sOpens;                         ///< menus opened this run (logged)
+
+} // namespace
+
+/**
+ * pause_open (cGame::update's overlays, the pause menu just triggered and its pause state pushed): online, the race
+ * runs on under the menu. The pause state keeps the flags of the state under it (the race's), the pause sound plays,
+ * the sound is not paused, and the frame simulates (the site returns 1, as a frame without the menu does).
+ * @param game the game module
+ * @return 1 online (handled), 0 offline: the PS2's pause
+ */
+extern "C" int PcHook_pause_open(struct cGame* game)
+{
+    (void)game;
+    if (!PcNetClientRacing())
+        return 0;
+    cPauseState_Flags = cPauseState_StackIdx > 0 ? cPauseState_FlagsTable[cPauseState_Stack[cPauseState_StackIdx - 1]]
+                                                 : 0;
+    cSSXAudio_PlayPauseSound(cAudioInterface_bxAudio());
+    if (sOpens++ < 50)
+        fprintf(stderr, "[net] pause menu %d: the race runs on under it (flags %#x)\n", sOpens,
+                (unsigned int)cPauseState_Flags);
+    return 1;
+}
+
+/**
+ * pause_live (cGame::update, the pause menu open; cOVTemplate_PauseMenu::onCreateScreen, its sound pause): online,
+ * nonzero: the frame simulates under the open menu, and the menu does not pause the sound.
+ * @param game the game module
+ */
+extern "C" int PcHook_pause_live(struct cGame* game)
+{
+    (void)game;
+    return PcNetClientRacing();
+}
+
+/**
+ * pause_menu (cOVTemplate_PauseMenu::onCreateScreen, after track_pause_menu): online, the 2003 network game's rows
+ * (gOnlinePauseMenu: Return, Options, Quit), Quit as the quick play menu's (5).
+ * @param options the menu's option ids (8)
+ * @param count   their number
+ */
+extern "C" void PcHook_pause_menu(int* options, int* count)
+{
+    if (!PcNetClientRacing() || !options || !count)
+        return;
+    options[0] = kOptReturn;
+    options[1] = kOptOptions;
+    options[2] = kOptQuit;
+    *count = 3;
+}
+
+/**
+ * pause_quit (cOVTemplate_PauseMenu::onWidgetEvent, Quit chosen): online, the race is left at once as a drop (the
+ * session's goodbye: the server's bot takes the slot) for the menus, with no Quit dialog (the 2003 network game's
+ * leave from its results did the same).
+ * @param option the option chosen (5 or 13)
+ * @return 1 when handled
+ */
+extern "C" int PcHook_pause_quit(int option)
+{
+    if (!PcNetClientRacing() || (option != kOptQuit && option != kOptQuitOnline))
+        return 0;
+    PcNetClientQuit("Quit from the pause menu");
+    PcRaceLeave("Quit from the pause menu");
+    return 1;
+}
+
+/**
+ * The local pad of a first-run tick while online (pc/net/netgame.cpp): 1 when it must be neutral, the pause menu
+ * having the pad, or the button that closed it still held (at most kReleaseTicks).
+ * @param v       the device's sample (the menu reads the same pad)
+ * @param n       its values
+ */
+extern "C" int PcNetPauseNeutral(const float* v, int n)
+{
+    if (cOVStateManager_pauseOverlayActive()) {
+        sNeutral = 1;
+        sNeutralTicks = 0;
+        return 1;
+    }
+    if (!sNeutral)
+        return 0;
+    int held = 0;
+    for (int k = 0; v && k < n; k++)
+        held |= v[k] > 0.2f || v[k] < -0.2f;
+    if (held && ++sNeutralTicks < kReleaseTicks)
+        return 1;
+    sNeutral = 0;
+    return 0;
+}
+
+/**
+ * The fade of a UI state's draws (host/gfx/uigroups.cpp, cUIStateStack::render2D): online, while the pause menu is
+ * open, the menu is drawn over the running race, which shows through: the PDA template's backdrop at kBackdropAlpha,
+ * the menu's screens at kMenuAlpha; the HUD as it is. 1 offline and with no menu.
+ * @param state the state about to draw
+ * @param hash  its hash name
+ */
+extern "C" float PcNetUiFade(const void* state, unsigned int hash)
+{
+    static unsigned int hud;
+    if (!PcNetClientRacing() || !cOVStateManager_pauseOverlayActive())
+        return 1.0f;
+    if (!hud)
+        hud = (unsigned int)GetHashValue32("hud");
+    if (hash == hud)
+        return 1.0f;
+    return state == cOVStateManager_mpPDATemplate ? kBackdropAlpha : kMenuAlpha;
+}

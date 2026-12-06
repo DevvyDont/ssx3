@@ -448,6 +448,14 @@ void GfxUiMarkParts(const unsigned int* hashes, int count);
 /** Round S12: the marked widget the traversal is inside now (GfxUiMarkParts), or 0. */
 unsigned int GfxUiCurrentPart();
 
+/**
+ * Round N3E: the draws added between GfxUiFadeBegin and GfxUiFadeEnd (one UI state's onRender2D) are faded to
+ * @p alpha (0..1): their vertices' alpha scaled, and an unblended draw blended (Cs - Cd) * As + Cd. An online race's
+ * pause menu over the running race (pc/net/pause.cpp PcNetUiFade). Presentation only.
+ */
+void GfxUiFadeBegin(float alpha);
+void GfxUiFadeEnd();
+
 enum {
     kGfxMaxWireVertices = 128   ///< GfxRecordWireframe's most vertices for one record
 };

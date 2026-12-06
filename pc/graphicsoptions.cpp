@@ -105,6 +105,13 @@ const sRow kInterfaceRows[] = {
     {"perf_cpu", "Overlay: CPU", "Show the CPU time in the overlay."},
     {"perf_gpu", "Overlay: GPU", "Show the GPU time in the overlay."},
     {"perf_latency", "Overlay: Latency", "Show the input latency in the overlay."},
+    {"perf_ping", "Overlay: Ping", "Online races: the round trip to the server."},
+    {"perf_jitter", "Overlay: Jitter", "Online races: how much the round trip varies."},
+    {"perf_loss", "Overlay: Packet loss", "Online races: packets lost from and to the server."},
+    {"perf_lead", "Overlay: Input lead", "Online races: how early your inputs reach the server."},
+    {"perf_rollback", "Overlay: Rollback", "Online races: ticks replayed a second, and the deepest replay."},
+    {"perf_servertick", "Overlay: Server tick", "Online races: the server's tick, and how far ahead you run."},
+    {"perf_netstate", "Overlay: Connection", "Online races: playing, catching up, watching or waiting."},
 };
 
 /** A tab: its name and rows. */

@@ -35,8 +35,8 @@
 // (the human slot a client asks for: the launcher's; else the server's next free one), and the test
 // faults: SSX3_NET_EXIT_AT=T (a client exits at race tick T without a goodbye: a crash), SSX3_NET_HITCH=T:MS[,T:MS]
 // (the client freezes MS ms at tick T), SSX3_NET_DESYNC=T[,T2] (the client moves its rider from tick T on until the
-// desync is seen), SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the
-// refusal's test).
+// desync is seen), SSX3_NET_PAUSE=T:MS[,T:MS] (round N3E: the player opens the pause menu at tick T for MS ms),
+// SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test).
 //
 // Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
@@ -54,6 +54,7 @@
 #include <unistd.h>
 
 #include "../../host/plat/eekernel.h"
+#include "../../host/plat/input.h"
 #include "../../host/plat/perf.h"
 #include "procmem.h"
 #include "race.h"
@@ -69,6 +70,7 @@ extern "C" int PcNetGlueRiderFinished(struct cGame* game, int rider);
 extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
 extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
+extern "C" int PcNetPauseNeutral(const float* v, int n);       // pc/net/pause.cpp
 
 namespace {
 
@@ -83,7 +85,8 @@ enum {
     kNoticeAfterMs = 300,       ///< a hold this long shows the notice (shorter ones are hitches)
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
     kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
-    kFailShowMs = 8000          ///< a refused client shows why this long, then exits
+    kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
+    kReconShowFrames = 30       ///< round N3E: frames drawn with RECONNECTING... before the picture is held
 };
 
 #ifndef SSX3_BUILD_REV
@@ -108,6 +111,20 @@ struct Net {
     int loggedDesync[kNetMaxSlots];
     int resyncing;              ///< client: a desync's reload is under way
     int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[2];
+    int pause[4][2], nPause, pauseStep[4];  ///< round N3E: SSX3_NET_PAUSE (tick, ms) and each one's step (0 .. 2)
+    uint64_t pauseNs[4];        ///< when each pause's Start went in
+    uint64_t netNs;             ///< round N3E: the last network telemetry window's start (0: none yet)
+    uint32_t netSent, netLost, netRecv, netResim;   ///< and the counters at it
+    uint16_t netAckIn;
+    int netDepth;               ///< the deepest rollback since it (ticks)
+    uint32_t netLoss[10][4];    ///< the last 10 windows' sent, lost out, received, expected in (loss over 5 s)
+    int netLossAt;
+    int recon;                  ///< round N3E: the notice: 0 none, 1 RECONNECTING..., 2 RECONNECTED
+    int frozen;                 ///< the game's pictures are dropped: the last one shown (with the notice) stays
+    int reconShown;             ///< frames drawn with the notice before the freeze
+    uint64_t reconNs;           ///< when the notice began (its pulse; RECONNECTED's pop-out)
+    unsigned int frozenFrames;  ///< frames not shown during the freeze under way
+    const char* reconWhy;
     unsigned int fastFrames;
     unsigned int tooDeep;       ///< client: pc/net/rollback's count of rollbacks past the ring, as last seen
     uint64_t chainNs[2][2];     ///< the checks' chains (round N3C): ns in the state hash [0] and the folds [1], for
@@ -479,6 +496,119 @@ void ServerFrame(struct cGame* game, uint64_t now)
     g.lastClosed = t;
 }
 
+/**
+ * Round N3E: the performance overlay's network row (plat/perf PlatPerfSetNet), every 0.5 s of an online race: the
+ * round trip (the mean of the last 16 clock samples, the server's hold time taken out) and its jitter (their mean
+ * change), the datagrams lost each way over the last 5 s (out: sent and never acknowledged; in: the server's sequence
+ * numbers that never came), the inputs' mean earliness at the server (FRAME's report), the ticks re-simulated a
+ * second and the deepest rollback, the server's tick as estimated now, and the control state.
+ * @param c the client
+ * @param now the clock
+ */
+void PublishNet(PcNetClient* c, uint64_t now)
+{
+    const PcNetPeer* p = c->peer >= 0 ? &c->tr.peer[c->peer] : NULL;
+    sPlatPerfNet n;
+    double dt = (double)(now - g.netNs) / 1e9, sum = 0.0, jit = 0.0;
+    int i, k = c->clockN < 16 ? c->clockN : 16;
+    if (g.netNs && now - g.netNs < 500000000ull) {
+        return;
+    }
+    memset(&n, 0, sizeof n);
+    n.on = 1;
+    for (i = 0; i < k; i++) {
+        int at = (c->clockN - k + i) % 16, prev = (c->clockN - k + i + 15) % 16;
+        sum += c->rttUs[at];
+        if (i) {
+            jit += c->rttUs[at] > c->rttUs[prev] ? c->rttUs[at] - c->rttUs[prev] : c->rttUs[prev] - c->rttUs[at];
+        }
+    }
+    n.pingMs = k ? (float)(sum / k / 1000.0) : -1.0f;
+    n.jitterMs = k > 1 ? (float)(jit / (k - 1) / 1000.0) : -1.0f;
+    n.lossInPct = n.lossOutPct = -1.0f;
+    n.resimPerS = -1.0f;
+    if (g.netNs && p && dt > 0.0) {
+        uint32_t* w = g.netLoss[g.netLossAt++ % 10];
+        uint32_t sum[4] = {0, 0, 0, 0};
+        w[0] = p->sent - g.netSent;
+        w[1] = p->lostOut - g.netLost;
+        w[2] = p->received - g.netRecv;
+        w[3] = (uint16_t)(p->ackIn - g.netAckIn);
+        for (i = 0; i < 10; i++) {
+            for (int f = 0; f < 4; f++) {
+                sum[f] += g.netLoss[i][f];
+            }
+        }
+        n.lossOutPct = sum[0] ? 100.0f * (float)sum[1] / (float)sum[0] : 0.0f;
+        n.lossInPct = sum[3] && sum[2] < sum[3] ? 100.0f * (float)(sum[3] - sum[2]) / (float)sum[3] : 0.0f;
+        n.resimPerS = (float)((c->st.rollbackTicks - g.netResim) / dt);
+    }
+    n.leadMs = c->earlySpread == 0x7FFF ? -1.0f : (float)(c->earlyMean / 256.0 * (kPeriodNs / 1e6));
+    n.rollbackMax = g.netDepth;
+    n.serverTick = (int)PcNetClientServerTick(c, now);
+    n.ahead = PcRaceTick() - n.serverTick;
+    snprintf(n.state, sizeof n.state, "%s", g.holdNs ? "HOLD" : c->ctrl == kNetCtrlPlayer ? "PLAYER"
+             : c->ctrl == kNetCtrlCatchUp ? "CATCH-UP" : "WATCH");
+    PlatPerfSetNet(&n);
+    g.netNs = now;
+    if (p) {
+        g.netSent = p->sent;
+        g.netLost = p->lostOut;
+        g.netRecv = p->received;
+        g.netAckIn = p->ackIn;
+    }
+    g.netResim = c->st.rollbackTicks;
+    g.netDepth = 0;
+}
+
+/**
+ * Round N3E: the recovery's presentation, at each client frame's entry. While the session recovers (a catch-up after a
+ * drop, a rejoin or a desync, the desync's reload and its loading, a watcher's catch-up, a hold with the link lost),
+ * the notice is RECONNECTING... (drawn by
+ * pc/net/notice.cpp over the dimmed picture); once kReconShowFrames pictures have shown it, the game's pictures are
+ * dropped (cNullGraphicsMan's discard: the window keeps the last one), so no fast-forward is seen. When the player has
+ * the rider again (the handover), or watches, the pictures come back and RECONNECTED pops out once.
+ * @param c the client
+ * @param now the clock
+ */
+void Reconnect(PcNetClient* c, uint64_t now)
+{
+    const int fast = c->state == kNetStarted && c->rate > 1.5;
+    const char* why = g.resyncing || PcNetClientResyncWanted(c) ? "a desync: the race is reloaded"
+                      : !g.started ? NULL
+                      : c->state == kNetStarted && c->ctrl == kNetCtrlCatchUp ? "the server's bot has our rider"
+                      : fast && c->ctrl == kNetCtrlWatch ? "catching up to watch"
+                      : g.notice == 2 ? "the link is lost" : NULL;
+    if (why && g.recon != 1) {
+        fprintf(stderr, "[net] client: RECONNECTING... (%s) at race tick %d\n", why, PcRaceTick());
+        g.recon = 1;
+        g.reconNs = now;
+        g.reconShown = 0;
+        g.frozenFrames = 0;
+        g.reconWhy = why;
+    } else if (!why && g.recon == 1 && g.started) {   // (a reload's loading keeps it)
+        fprintf(stderr, "[net] client: RECONNECTED at race tick %d after %.0f ms (%s; %u frames not shown)\n",
+                PcRaceTick(), (double)(now - g.reconNs) / 1e6, g.reconWhy, g.frozenFrames);
+        g.recon = 2;
+        g.reconNs = now;
+        if (g.frozen) {
+            g.frozen = 0;
+            PcNetGlueDiscard(0);
+        }
+    } else if (g.recon == 2 && now - g.reconNs > 1500000000ull) {
+        g.recon = 0;
+    }
+    if (g.recon == 1 && g.frozen) {
+        g.frozenFrames++;
+        PcNetGlueDiscard(1);
+    } else if (g.recon == 1 && g.reconShown++ >= kReconShowFrames) {
+        g.frozen = 1;
+        PcNetGlueDiscard(1);
+    } else if (g.recon == 1) {
+        PcNetGlueDiscard(0);
+    }
+}
+
 /** The on-screen notice of a hold (the performance overlay's notice line): @p kind 0 none, 1 waiting, 2 lost. */
 void Notice(int kind)
 {
@@ -578,6 +708,8 @@ void CatchUpRing(PcNetClient* c, int t, uint64_t now)
     c->holdDepth = reach <= 4 ? g.ring - 2 : reach < g.maxReach || reach - 1 > g.ring - 2 ? reach - 1 : g.ring - 2;
 }
 
+void PauseFaults(uint64_t now);
+
 /** The client's part of a frame's entry: connect, load, ready, start; then the frames, the rollback and the inputs. */
 void ClientFrame(struct cGame* game, uint64_t now)
 {
@@ -612,6 +744,10 @@ void ClientFrame(struct cGame* game, uint64_t now)
         }
         fprintf(stderr, "[net] client: exiting\n");
         exit(ended ? 0 : 3);        // nothing to race against (a later round: back to the front end)
+    }
+    if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && !g.frozen) {
+        PcRaceSkipFrame();          // round N3E: RECONNECTING... is shown before the reload (the picture stays on it)
+        return;
     }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing) {
         // a desync (DESIGN 4.6.3): the race again from its load, then the log fast-forwarded. A reload is a fresh
@@ -664,6 +800,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
     if (!game) {
         return;
     }
+    if (g.nPause) {
+        PauseFaults(now);
+    }
     t = PcRaceTick() + 1;
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
@@ -671,6 +810,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
         m = PcNetClientBeginTick(c, t, now);
+        if (m >= 0 && t - m > g.netDepth) {
+            g.netDepth = t - m;     // round N3E: the window's deepest rollback (the overlay's network row)
+        }
         if (m >= 0) {
             // the corrected inputs into the race's timeline, then the rollback to m at this frame's update
             for (u = m; u < t; u++) {
@@ -694,10 +836,15 @@ void ClientFrame(struct cGame* game, uint64_t now)
         memset(&p, 0, sizeof p);
         if (c->acc.slot < kNetMaxSlots) {
             if (PcNetGlueInputsLive(game)) {
+                float dev[kNetButtons];
+                PcNetGlueDevicePad(dev);
                 if (sPadEv) {
                     ScriptedPad(c->acc.slot, t, v);
                 } else {
-                    PcNetGlueDevicePad(v);
+                    memcpy(v, dev, sizeof v);
+                }
+                if (PcNetPauseNeutral(dev, kNetButtons)) {
+                    memset(v, 0, sizeof v);     // round N3E: the pause menu has the pad; the rider rides on
                 }
                 PcNetQuantise(v, &p);   // R4: the sample sent is the sample used
             }
@@ -738,6 +885,12 @@ void Frame(struct cGame* game)
             ClientDone();           // round N3D (a race-exit client has exited at its race's end)
         } else {
             ClientFrame(game, PlatNetNowNs());
+            if (g.mode == kClient && g.cli) {
+                Reconnect(g.cli, PlatNetNowNs());
+            }
+            if (g.mode == kClient && g.cli && g.started && game) {
+                PublishNet(g.cli, PlatNetNowNs());
+            }
         }
     }
     pthread_mutex_unlock(&g.mu);
@@ -783,6 +936,14 @@ void Finish(const char* when)
         g.cli = NULL;
     }
     memset(g.chainN, 0, sizeof g.chainN);
+    PlatPerfSetNet(NULL);           // round N3E: the overlay's network row goes with the session
+    g.netNs = 0;
+    memset(g.netLoss, 0, sizeof g.netLoss);
+    if (g.frozen) {
+        PcNetGlueDiscard(0);        // and a recovery's freeze (the race ended, or the player left, meanwhile)
+    }
+    g.frozen = 0;
+    g.recon = 0;
     PrintMemory(when);
 }
 
@@ -827,6 +988,36 @@ void ReadOptions()
     for (e = getenv("SSX3_NET_HITCH"); e && *e && g.nHitch < 4; e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
         if (sscanf(e, "%d:%d", &g.hitch[g.nHitch][0], &g.hitch[g.nHitch][1]) == 2) {
             g.nHitch++;
+        }
+    }
+    for (e = getenv("SSX3_NET_PAUSE"); e && *e && g.nPause < 4; e = strchr(e, ',') ? strchr(e, ',') + 1 : NULL) {
+        if (sscanf(e, "%d:%d", &g.pause[g.nPause][0], &g.pause[g.nPause][1]) == 2) {
+            g.nPause++;
+        }
+    }
+}
+
+/**
+ * Round N3E's test fault SSX3_NET_PAUSE=T:MS[,T:MS]: at the client's race tick T the player presses Start (the pause
+ * menu), and MS ms later Cross (its first row, Return), each held 8 pad samples on player 1's device (host/plat/input
+ * PlatInputTestPress): the user's pause, through the game's own input path. Wall-clock timed, so it works whether the
+ * pause stops the race or not. First-run frames only (the frame hook).
+ * @param now the clock
+ */
+void PauseFaults(uint64_t now)
+{
+    int i, t = PcRaceTick();
+    for (i = 0; i < g.nPause; i++) {
+        if (g.pauseStep[i] == 0 && t >= g.pause[i][0]) {
+            g.pauseStep[i] = 1;
+            g.pauseNs[i] = now;
+            PlatInputTestPress(0, 0x0008, 8);
+            fprintf(stderr, "[net] client: SSX3_NET_PAUSE: Start at race tick %d (the menu for %d ms)\n", t,
+                    g.pause[i][1]);
+        } else if (g.pauseStep[i] == 1 && now - g.pauseNs[i] >= (uint64_t)g.pause[i][1] * 1000000ull) {
+            g.pauseStep[i] = 2;
+            PlatInputTestPress(0, 0x4000, 8);
+            fprintf(stderr, "[net] client: SSX3_NET_PAUSE: Cross (Return) at race tick %d\n", t);
         }
     }
 }
@@ -968,6 +1159,49 @@ void TickHash(struct cGame* game, int t)
 } // namespace
 
 /**
+ * Round N3E (pc/net/pause.cpp): 1 while this machine is an online client in a running race (the pause menu then runs
+ * over the race). Constant through a race's frames, re-simulated ones included.
+ */
+/**
+ * Round N3E (pc/net/notice.cpp): the recovery's notice: 0 none, 1 RECONNECTING..., 2 RECONNECTED; @p age its seconds.
+ */
+extern "C" int PcNetReconnectNotice(float* age)
+{
+    if (g.mode != kClient || !g.recon) {
+        return 0;
+    }
+    if (age) {
+        *age = (float)((double)(PlatNetNowNs() - g.reconNs) / 1e9);
+    }
+    return g.recon;
+}
+
+extern "C" int PcNetClientRacing(void)
+{
+    return g.mode == kClient && g.cli && g.started && !g.resyncing;
+}
+
+/**
+ * Round N3E: the player quits the race (the pause menu's Quit): the statistics and the goodbye now, so the server's
+ * bot takes the slot at once (a drop), and the session is over for this process; pc/net/race.cpp then leaves for the
+ * menus.
+ * @param why for the log
+ */
+extern "C" void PcNetClientQuit(const char* why)
+{
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli) {
+        fprintf(stderr, "[net] client: %s: the session ends; the server's bot takes our slot\n", why);
+        HostSetVblankRate(1.0);
+        PcNetGlueDiscard(0);
+        Finish("the player's quit");
+        g.mode = kOff;
+        PcRollbackOff();
+    }
+    pthread_mutex_unlock(&g.mu);
+}
+
+/**
  * pc/hooks.cpp's tick_end, first: the state hash every kNetHashEvery ticks (the server sends it, a client keeps it for
  * the comparison, re-simulated ticks included); after a first-run tick a client sends its inputs, confirms the ticks
  * whose inputs are final to the results gate and sets its tick rate (the catch-up's fast-forward drops most pictures).
@@ -1010,7 +1244,9 @@ extern "C" void PcNetTickEnd(struct cGame* game)
         HostSetVblankRate(c->state == kNetStarted ? c->rate : 1.0);
         fast = c->state == kNetStarted && c->rate > 1.5;
         g.fastFrames += fast;
-        PcNetGlueDiscard(fast && t % kFastDrawEvery != 0);
+        // round N3E: frozen (a recovery: the last picture shown stays), else the notice's first pictures are drawn,
+        // else a hitch's catch-up draws one picture in kFastDrawEvery
+        PcNetGlueDiscard(g.frozen || (g.recon != 1 && fast && t % kFastDrawEvery != 0));
         if (conf >= 0 && PcRaceAiTick(conf) >= 0) {
             PcRollbackConfirm(PcRaceAiTick(conf));
         }

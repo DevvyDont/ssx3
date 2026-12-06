@@ -37,8 +37,30 @@ enum {
     kPlatPerfGpu = 1 << 4,
     kPlatPerfLatency = 1 << 5,
     kPlatPerfTickRate = 1 << 6,
-    kPlatPerfPing = 1 << 7          ///< reserved for the online mode: hidden while there is no value
+    // round N3E: the network boxes, a second row shown only in an online race (PlatPerfSetNet)
+    kPlatPerfPing = 1 << 7,         ///< the round trip to the server
+    kPlatPerfJitter = 1 << 8,       ///< the round trip's variation
+    kPlatPerfLoss = 1 << 9,         ///< packets lost, in / out
+    kPlatPerfLead = 1 << 10,        ///< how early the inputs reach the server
+    kPlatPerfRollback = 1 << 11,    ///< ticks re-simulated per second, the deepest rollback
+    kPlatPerfServerTick = 1 << 12,  ///< the server's tick (estimated) and this machine's lead over it
+    kPlatPerfNetState = 1 << 13,    ///< the session's state: PLAYER, CATCH-UP, WATCH, HOLD
+    kPlatPerfNetItems = 0x7F << 7   ///< all of them
 };
+
+/** Round N3E: an online race's network telemetry (pc/net publishes it twice a second; negative: not measured). */
+typedef struct sPlatPerfNet {
+    int on;                         ///< 1 in an online race: the network row shows (0: hidden)
+    float pingMs;                   ///< the round trip, the mean of the recent clock samples
+    float jitterMs;                 ///< the mean change between successive round trips
+    float lossInPct, lossOutPct;    ///< datagrams lost from / to the server over the window
+    float leadMs;                   ///< the inputs' mean earliness at the server (the input lead)
+    float resimPerS;                ///< ticks re-simulated per second (rollbacks' frames)
+    int rollbackMax;                ///< the deepest rollback in the window, in ticks
+    int serverTick;                 ///< the server's tick, estimated now
+    int ahead;                      ///< this machine's tick minus the server's
+    char state[16];                 ///< "PLAYER", "CATCH-UP", "WATCH", "HOLD"
+} sPlatPerfNet;
 
 /** One window's values (negative: not measured, the box shows "--" or is hidden). */
 typedef struct sPlatPerfView {
@@ -88,8 +110,12 @@ void PlatPerfInputApplied(void);
 void PlatPerfPadSample(int line, int scriptChange);
 /** What the overlay took to draw one picture (CPU). */
 void PlatPerfOverlayCost(unsigned long long ns);
-/** The PING box's value in ms (the online mode, later); < 0 hides it. */
+/** The PING box's value in ms; < 0 hides it (round N3E: PlatPerfSetNet sets it with the other network values). */
 void PlatPerfSetPing(float ms);
+/** Round N3E: the network row's values (null, or on = 0: an offline game, the row hidden). Any thread. */
+void PlatPerfSetNet(const sPlatPerfNet* net);
+/** Round N3E: copies the network values into @p out. @return their serial (changes with each PlatPerfSetNet) */
+unsigned int PlatPerfNetView(sPlatPerfNet* out);
 /** A short notice shown first in the overlay's row, also while the overlay is off (the online session's "connection
  *  lost", round N1F); null or "" removes it. Any thread. */
 void PlatPerfSetNotice(const char* text);

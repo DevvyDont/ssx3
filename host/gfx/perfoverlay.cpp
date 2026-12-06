@@ -32,7 +32,7 @@ const sRgba kValue = {242, 247, 255, 255};
 const sRgba kWarn = {255, 206, 110, 255};
 const sRgba kBad = {255, 118, 96, 255};
 
-enum { kMaxBoxes = 9, kText = 48 };
+enum { kMaxBoxes = 18, kText = 48 };
 
 /** One metric's box. */
 struct sBox {
@@ -41,6 +41,7 @@ struct sBox {
     const char* unit;               ///< e.g. " MS" or ""
     int cells;                      ///< the value's field, in digit cells
     sRgba colour;                   ///< the value's
+    int row;                        ///< 0 the performance row, 1 the network row (round N3E: online races only)
 };
 
 // ---- the font: coverage into a mask -------------------------------------------------------------------------------
@@ -323,6 +324,8 @@ sRgba Tint(float v, float warnAt, float badAt)
 
 /** The notice (PlatPerfSetNotice) as last read: shown first, also while the overlay is off. */
 char gNotice[kText];
+/** Round N3E: the SERVER TICK box's unit, this machine's lead over the server's tick. */
+char gAhead[16];
 
 /** Reads the notice. @return its serial */
 unsigned int ReadNotice()
@@ -337,8 +340,78 @@ int Shown()
     return PlatPerfOverlayOn() || gNotice[0];
 }
 
-/** The boxes for @p v and the items @p items, after the notice's when there is one. @return how many */
-int Boxes(const sPlatPerfView& v, unsigned int items, sBox* out)
+/** Round N3E: the network boxes (@p items' kPlatPerfNetItems) of an online race into @p out on row 1. @return how
+ *  many */
+int NetBoxes(const sPlatPerfNet& net, unsigned int items, sBox* out, int max)
+{
+    int n = 0;
+    for (unsigned int bit = kPlatPerfPing; bit <= kPlatPerfNetState && n < max; bit <<= 1) {
+        if (!(items & bit))
+            continue;
+        sBox& b = out[n];
+        b.unit = " MS";
+        b.cells = 4;
+        b.colour = kValue;
+        b.row = 1;
+        switch (bit) {
+        case kPlatPerfPing:
+            snprintf(b.label, kText, "PING:");
+            Ms(b.value, net.pingMs);
+            b.colour = Tint(net.pingMs, 80.0f, 150.0f);
+            break;
+        case kPlatPerfJitter:
+            snprintf(b.label, kText, "JITTER:");
+            Ms(b.value, net.jitterMs);
+            b.colour = Tint(net.jitterMs, 8.0f, 20.0f);
+            break;
+        case kPlatPerfLoss:
+            snprintf(b.label, kText, "LOSS IN/OUT:");
+            if (net.lossInPct < 0.0f || net.lossOutPct < 0.0f)
+                snprintf(b.value, kText, "--");
+            else
+                snprintf(b.value, kText, "%.1f/%.1f", net.lossInPct, net.lossOutPct);
+            b.unit = " %";
+            b.cells = 8;
+            b.colour = Tint(net.lossInPct > net.lossOutPct ? net.lossInPct : net.lossOutPct, 1.0f, 5.0f);
+            break;
+        case kPlatPerfLead:
+            snprintf(b.label, kText, "INPUT LEAD:");
+            Ms(b.value, net.leadMs);
+            break;
+        case kPlatPerfRollback:
+            snprintf(b.label, kText, "ROLLBACK:");
+            if (net.resimPerS < 0.0f)
+                snprintf(b.value, kText, "--");
+            else
+                snprintf(b.value, kText, "%.0f/S %d", net.resimPerS < 999.0f ? net.resimPerS : 999.0f,
+                         net.rollbackMax < 99 ? net.rollbackMax : 99);
+            b.unit = " T";
+            b.cells = 7;
+            b.colour = Tint(net.resimPerS, 60.0f, 240.0f);
+            break;
+        case kPlatPerfServerTick:
+            snprintf(b.label, kText, "SERVER TICK:");
+            snprintf(b.value, kText, "%d", net.serverTick);
+            snprintf(gAhead, sizeof gAhead, " (%+d)", net.ahead);
+            b.unit = gAhead;
+            b.cells = 6;
+            break;
+        case kPlatPerfNetState:
+            snprintf(b.label, kText, "NET:");
+            snprintf(b.value, kText, "%s", net.state);
+            b.unit = "";
+            b.cells = (TextWidth(b.value) + gFont.digitW - 1) / (gFont.digitW > 0 ? gFont.digitW : 1);
+            b.colour = !strcmp(net.state, "PLAYER") ? kValue : kWarn;
+            break;
+        }
+        n++;
+    }
+    return n;
+}
+
+/** The boxes for @p v and the items @p items, after the notice's when there is one; then round N3E's network row
+ *  (@p net, online only). @return how many */
+int Boxes(const sPlatPerfView& v, const sPlatPerfNet& net, unsigned int items, sBox* out)
 {
     static int sHadGpu;
     sHadGpu |= v.gpuMs >= 0.0f;
@@ -350,14 +423,16 @@ int Boxes(const sPlatPerfView& v, unsigned int items, sBox* out)
         b.unit = "";
         b.cells = (TextWidth(gNotice) + gFont.digitW - 1) / (gFont.digitW > 0 ? gFont.digitW : 1);
         b.colour = kWarn;
+        b.row = 0;
     }
-    for (unsigned int bit = 1; bit <= kPlatPerfPing && n < kMaxBoxes; bit <<= 1) {
+    for (unsigned int bit = 1; bit <= kPlatPerfTickRate && n < kMaxBoxes; bit <<= 1) {
         if (!(items & bit))
             continue;
         sBox& b = out[n];
         b.unit = " MS";
         b.cells = 4;
         b.colour = kValue;
+        b.row = 0;
         switch (bit) {
         case kPlatPerfFps:
             snprintf(b.label, kText, "FPS:");
@@ -399,16 +474,11 @@ int Boxes(const sPlatPerfView& v, unsigned int items, sBox* out)
             b.unit = " HZ";
             b.cells = 3;
             break;
-        case kPlatPerfPing:
-            if (v.pingMs < 0.0f)
-                continue;                   // reserved: the online mode sets it
-            snprintf(b.label, kText, "PING:");
-            snprintf(b.value, kText, "%.0f", v.pingMs < 9999.0f ? v.pingMs : 9999.0f);
-            b.colour = Tint(v.pingMs, 80.0f, 150.0f);
-            break;
         }
         n++;
     }
+    if (net.on && PlatPerfOverlayOn())
+        n += NetBoxes(net, items, out + n, kMaxBoxes - n);
     return n;
 }
 
@@ -422,10 +492,10 @@ void Fill(unsigned char* px, int w, int x0, int y0, int x1, int y1, sRgba c)
         }
 }
 
-/** Puts the mask's coverage over [x0, x1) of the row in colour @p c (straight alpha, over what is there). */
-void Ink(unsigned char* px, int w, int h, int x0, int x1, sRgba c)
+/** Puts the mask's coverage over [x0, x1) x [y0, y1) in colour @p c (straight alpha, over what is there). */
+void Ink(unsigned char* px, int w, int y0, int y1, int x0, int x1, sRgba c)
 {
-    for (int y = 0; y < h; y++)
+    for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             int a = Coverage(x, y) * c.a / 255;
             if (!a)
@@ -445,7 +515,7 @@ void Ink(unsigned char* px, int w, int h, int x0, int x1, sRgba c)
 struct sRow {
     unsigned char* px;              ///< w x h RGBA8 (straight alpha)
     int w, h, cap;
-    unsigned int serial, items, notice;
+    unsigned int serial, items, notice, net;
     int targetW, targetH;
     int valid;
 };
@@ -459,11 +529,14 @@ int Update(int width, int height)
     unsigned int serial = PlatPerfView(&v);
     unsigned int items = PlatPerfOverlayOn() ? PlatPerfItems() : 0;
     unsigned int notice = ReadNotice();
+    sPlatPerfNet net;
+    unsigned int netSerial = PlatPerfNetView(&net);
     if (gRow.valid && serial == gRow.serial && items == gRow.items && notice == gRow.notice && width == gRow.targetW
-        && height == gRow.targetH)
+        && height == gRow.targetH && netSerial == gRow.net)
         return 0;
     gRow.valid = 0;
     gRow.notice = notice;
+    gRow.net = netSerial;
     gRow.serial = serial;
     gRow.items = items;
     gRow.targetW = width;
@@ -474,12 +547,15 @@ int Update(int width, int height)
     int pad = (boxH + 1) / 3, gap = boxH >= 16 ? boxH / 8 : 2, edge = boxH >= 24 ? boxH / 12 : 1;
     int space = TextWidth(" ") > 0 ? TextWidth(" ") : boxH / 4;
     sBox boxes[kMaxBoxes];
-    int n = Boxes(v, items, boxes), widths[kMaxBoxes], total = 0;
+    int n = Boxes(v, net, items, boxes), widths[kMaxBoxes], total = 0, rowW[2] = {0, 0}, rows = 1;
     for (int i = 0; i < n; i++) {
         widths[i] = edge + pad + TextWidth(boxes[i].label) + space + boxes[i].cells * gFont.digitW
                     + TextWidth(boxes[i].unit) + pad;
-        total += widths[i] + (i ? gap : 0);
+        int r = boxes[i].row;
+        rowW[r] += widths[i] + (rowW[r] ? gap : 0);
+        rows = r + 1 > rows ? r + 1 : rows;
     }
+    total = rowW[0] > rowW[1] ? rowW[0] : rowW[1];
     if (total > width)
         total = width;
     if (n == 0 || total <= 0) {
@@ -487,9 +563,10 @@ int Update(int width, int height)
         gRow.valid = 1;
         return 1;
     }
-    if (total * boxH > gRow.cap) {
+    int rowH = boxH + gap, allH = rows * boxH + (rows - 1) * gap;    // round N3E: the network row under the first
+    if (total * allH > gRow.cap) {
         free(gRow.px);
-        gRow.cap = total * boxH;
+        gRow.cap = total * allH;
         gRow.px = (unsigned char*)malloc((size_t)gRow.cap * 4);
         if (!gRow.px) {
             gRow.cap = gRow.w = 0;
@@ -497,24 +574,27 @@ int Update(int width, int height)
         }
     }
     gRow.w = total;
-    gRow.h = boxH;
-    memset(gRow.px, 0, (size_t)total * boxH * 4);
-    if (!MaskBegin(total, boxH))
+    gRow.h = allH;
+    memset(gRow.px, 0, (size_t)total * allH * 4);
+    if (!MaskBegin(total, allH))
         return 0;
-    int capY = (boxH - gFont.capH + 1) / 2;
     struct {
-        int x0, x1;
+        int x0, x1, y0;
         sRgba c;
     } spans[kMaxBoxes * 3];
-    int numSpans = 0, x = 0;
-    for (int i = 0; i < n && x < total; x += widths[i] + gap, i++) {
+    int numSpans = 0, xs[2] = {0, 0};
+    for (int i = 0; i < n; i++) {
         const sBox& b = boxes[i];
+        int& x = xs[b.row];
+        int y0 = b.row * rowH, capY = y0 + (boxH - gFont.capH + 1) / 2;
+        if (x >= total)
+            continue;
         int x1 = x + widths[i] < total ? x + widths[i] : total;
-        Fill(gRow.px, total, x, 0, x1, boxH, kBox);
-        Fill(gRow.px, total, x, 0, x + edge < x1 ? x + edge : x1, boxH, kAccent);
+        Fill(gRow.px, total, x, y0, x1, y0 + boxH, kBox);
+        Fill(gRow.px, total, x, y0, x + edge < x1 ? x + edge : x1, y0 + boxH, kAccent);
         int tx = x + edge + pad, lw = TextWidth(b.label);
         MaskText(tx, capY, b.label);
-        spans[numSpans].x0 = tx, spans[numSpans].x1 = tx + lw, spans[numSpans++].c = kLabel;
+        spans[numSpans].x0 = tx, spans[numSpans].x1 = tx + lw, spans[numSpans].y0 = y0, spans[numSpans++].c = kLabel;
         int fieldEnd = tx + lw + space + b.cells * gFont.digitW, cx = fieldEnd;
         for (int k = (int)strlen(b.value) - 1; k >= 0; k--) {     // right-aligned; digits in fixed cells
             char ch[2] = {b.value[k], 0};
@@ -522,10 +602,12 @@ int Update(int width, int height)
             cx -= cw;
             MaskText(cx + (cw - TextWidth(ch)) / 2, capY, ch);
         }
-        spans[numSpans].x0 = cx, spans[numSpans].x1 = fieldEnd, spans[numSpans++].c = b.colour;
+        spans[numSpans].x0 = cx, spans[numSpans].x1 = fieldEnd, spans[numSpans].y0 = y0;
+        spans[numSpans++].c = b.colour;
         MaskText(fieldEnd, capY, b.unit);
-        spans[numSpans].x0 = fieldEnd, spans[numSpans].x1 = fieldEnd + TextWidth(b.unit);
+        spans[numSpans].x0 = fieldEnd, spans[numSpans].x1 = fieldEnd + TextWidth(b.unit), spans[numSpans].y0 = y0;
         spans[numSpans++].c = kLabel;
+        x += widths[i] + gap;
     }
 #ifdef _WIN32
     if (gFont.gdi)
@@ -533,7 +615,7 @@ int Update(int width, int height)
 #endif
     for (int i = 0; i < numSpans; i++) {
         int x0 = spans[i].x0 < 0 ? 0 : spans[i].x0, x1 = spans[i].x1 > total ? total : spans[i].x1;
-        Ink(gRow.px, total, boxH, x0, x1, spans[i].c);
+        Ink(gRow.px, total, spans[i].y0, spans[i].y0 + boxH, x0, x1, spans[i].c);
     }
     gRow.valid = 1;
     return 1;
