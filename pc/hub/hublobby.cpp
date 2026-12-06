@@ -1,0 +1,1014 @@
+// pc/hub/hublobby.cpp: the online lobby, its track sheet, Match found and the lobby after a race on pc/ui (round UX4;
+// notes/online/UX1.md sections 2.2, 8.6 and 11). Host build only.
+//
+// Each screen is a thin front-end state as the hub's (pc/hub/hubplay.cpp): the FE keeps its backdrop, transitions and
+// sounds; the state's own screen ("11my_rules") is loaded for the FE's plumbing and never drawn; onRender2D builds
+// the pc/ui frame from the client's model (PcHub) every frame. What they show, after the prototype:
+//   - **Lobby:** the title plate and the code chip; the race card on the left (the course picture, the track, the
+//     mode and pack, the open-slot rule, Change track for the host); the roster on the right (six rows: the level
+//     slot, the name, the host's crown, the live assignment "Ready - Zoe, pick 2" from PcHubAssign as members join
+//     and ready, Ready / Waiting) and its button: Ready (Square anywhere), or the host's Start once everyone is
+//     ready. The host's Cross on a member asks to kick them (a dialog, Stay first). Back asks to leave (Stay first).
+//   - **The track sheet** (the host's Circle or Change track): tabs SSX 3 and each Track Pack on L1 / R1, the tracks as
+//     tiles with their pictures (every member is assumed to have every track until round H6), then the mode (Race).
+//   - **Match found:** a panel over the backdrop with one orange wipe: the track, the server and ping, the line-up
+//     ("rides Zoe - pick 2", AI riders "picked at load"), why you did not get pick 1, the countdown ring, then Race
+//     ready (round H2 hands over to pc/net from there).
+//   - **After a race** (UX1.md 8.6): the game's own results screen comes first; the lobby then shows the last race's
+//     standings where the race card sits (place, name, rider, AUTO / AI, the winner's time and the gaps) and, after a
+//     quick match, the Race Again vote (Square or the button; a majority within 20 s starts Match found on a new
+//     track). PcHub's last-race model and vote are round H2's (PC_HUB_HAS_RESULTS until both have landed).
+#include <stdio.h>
+#include <string.h>
+#define HOST 1
+#include "hubpage.h"
+#include "hubui.h"
+#include "fe/fecustom.h"
+#include "fe/festate.h"
+#include "ui/uiengine.h"
+#include "ui/uiinput.h"
+#include "ui/uiscreen.h"
+#include "ui/uistatestack.h"
+#include "ui/uithing.h"
+#include "util/list.h"
+#include "../net/colours.h"
+#include "../tracks/packs.h"
+#include "../../host/plat/hostlog.h"
+
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
+extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
+extern "C" void* cUIEngine_addScreenByHashName(void* engine, void* owner, int hash, int a3);
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+
+// ---- shared drawing ----
+
+void PcHubUiPlate(const char* text, float in)
+{
+    const float top = 54.0f, h = 96.0f, slide = (1.0f - in) * -120.0f;
+    PcUiRect safe = PcUiSafe();
+    float tw = PcUiTextWidth(54.0f, text);
+    float plateR = safe.x + tw + 74.0f + slide;
+    PcUiRect plate = {slide - 40.0f, top, plateR - 50.0f + 40.0f - slide, h};
+    PcUiShadow(plate, 0x40000000u, 0.0f, 14.0f);
+    PcUiBox(plate, 0xFF3886FFu, 0xFF0F53E9u, true, 0.0f, 0, 0.0f);
+    PcUiRect tip = {plateR - 125.0f, top, 100.0f, h};
+    PcUiSlantBox(tip, 0xFF3886FFu, 0xFF0F53E9u, 50.0f / h);
+    PcUiText(safe.x + slide, top + 0.5f * h - 0.5f * 54.0f + 2.0f, 54.0f, kPcUiWhite, text, kPcUiShadow);
+}
+
+unsigned int PcHubUiSlotColour(int slot, float a)
+{
+    unsigned char rgb[3];
+    PcNetSlotColour(slot, rgb);
+    unsigned int alpha = (unsigned int)(a < 0.0f ? 0.0f : a > 1.0f ? 255.0f : a * 255.0f + 0.5f);
+    return (alpha << 24) | ((unsigned int)rgb[2] << 16) | ((unsigned int)rgb[1] << 8) | rgb[0];
+}
+
+void PcHubUiPortrait(const PcUiRect& r, int character, bool grey, float a)
+{
+    float uv[4];
+    if (character >= 0 && PcUiPortrait(character, uv)) {
+        PcUiImage(r, uv, PcUiAlpha(kPcUiWhite, a), 0.0f, grey);
+        return;
+    }
+    // no portrait (an AI rider, a guest, or none on the disc): an ice panel in the portraits' style
+    unsigned int top = grey ? 0xFF8A7A6Au : 0xFFE8C890u, bottom = grey ? 0xFF5A4A3Au : 0xFFB07840u;
+    PcUiBox(r, PcUiAlpha(top, a), PcUiAlpha(bottom, a), true, 0.0f, PcUiAlpha(0xFFFFFFFFu, a), 3.0f);
+    const char* label = character < 0 ? "AI" : PcHubCharacterName(character);
+    float s = r.h * (character < 0 ? 0.42f : 0.24f);
+    PcUiText(r.x + 0.5f * r.w, r.y + 0.5f * r.h - 0.55f * s, s, PcUiAlpha(0xFF50350Bu, a * 0.8f), label,
+             kPcUiAlignCentre | kPcUiBold);
+}
+
+void PcHubUiLevel(float cx, float cy, float radius, int level, float a)
+{
+    PcUiHexagon(cx, cy, radius, PcUiAlpha(0xFF7A4A12u, a), PcUiAlpha(0xFFF5D678u, a), 2.5f);
+    if (level > 0) {
+        char b[8];
+        snprintf(b, sizeof b, "%d", level);
+        PcUiText(cx, cy - 0.6f * radius, 1.2f * radius, PcUiAlpha(kPcUiWhite, a), b, kPcUiAlignCentre | kPcUiBold);
+    }
+}
+
+float PcHubUiBadge(float x, float cy, const char* text, unsigned int fill, unsigned int ink, float a)
+{
+    float w = PcUiTextWidth(16.0f, text) + 18.0f;
+    PcUiRect r = {x, cy - 13.0f, w, 26.0f};
+    PcUiBox(r, PcUiAlpha(fill, a), PcUiAlpha(fill, a), false, 4.0f, 0, 0.0f);
+    PcUiText(x + 9.0f, cy - 9.0f, 16.0f, PcUiAlpha(ink, a), text, kPcUiBold);
+    return w;
+}
+
+PcUiItemState PcHubUiButton(const char* id, const PcUiRect& r, const char* text, int flags, const char* help,
+                            bool primary, float a)
+{
+    PcUiItemState st = PcUiItem(id, r, flags, help);
+    bool dis = (flags & kPcUiDisabled) != 0;
+    float al = a * (dis ? 0.5f : 1.0f);
+    PcUiRect shown = {r.x + 6.0f * st.focus, r.y, r.w, r.h};
+    if (primary && !dis)
+        PcUiBox(shown, PcUiAlpha(0xFF3886FFu, al), PcUiAlpha(0xFF0F53E9u, al), true, -14.0f, 0, 0.0f);
+    else
+        PcUiPanel(shown, al);
+    PcUiFocusBox(shown, st.focus * a, st.shine, dis);
+    PcUiText(shown.x + 0.5f * r.w, shown.y + 0.5f * r.h - 15.0f, 28.0f, PcUiAlpha(kPcUiWhite, al), text,
+             kPcUiAlignCentre | kPcUiBold);
+    return st;
+}
+
+namespace {
+
+/** The page id: the PS2's online menu, as the hub's (cFECustom::getPrevState(9) builds the main menu). */
+const int kPageId = 9;
+/** SSX 3's race tracks for online races (eBELocationID 0 .. 4: the five peaks' race events). */
+const int kSsx3Races[] = {0, 1, 2, 3, 4};
+const int kSsx3RaceCount = (int)(sizeof kSsx3Races / sizeof kSsx3Races[0]);
+
+/** "m:ss" of @p ms. */
+void Clock(char* buf, int size, int ms)
+{
+    int s = ms < 0 ? 0 : (ms + 999) / 1000;
+    snprintf(buf, size, "%d:%02d", s / 60, s % 60);
+}
+
+/** The rank (1 .. 6) member @p p's assigned rider has in their list, or 0. */
+int Pick(const PcHubMember& p)
+{
+    for (int k = 0; k < kPcHubSlots; k++)
+        if (p.riders.rank[k].character == p.assigned)
+            return k + 1;
+    return 0;
+}
+
+/** A pc/ui screen of the online menus: the state's plumbing hubplay.cpp's hub has, for the screens below. */
+struct cPCHubUiScreen : public cFEState {
+    cPCHubUiScreen(cUIEngine* engine, const char* logName)
+        : cFEState(engine), mLog(logName), mLeaving(false), mFrames(0), mLeaveFrame(0), mOpenMs(0)
+    {
+        mHashName = kPageId;
+    }
+
+    virtual void onCreateScreen()
+    {
+        mpScreen = (cUIScreen*)cUIEngine_addScreenByHashName(mpEngine, this, GetHashValue32("11my_rules"), 0);
+        if (mpScreen)
+            cUIScreen_playFrame(mpScreen, 0, 0);
+        PcUiReset();
+        PcHubFlush();
+        mOpenMs = PcHubNowMs();
+        HostLog("hub", "ui: %s opens (pc/ui)", mLog);
+        opened();
+    }
+
+    virtual void onUpdate()
+    {
+        cFEState::onUpdate();
+        mFrames++;
+        if (mLeaving)
+            return;
+        PcHubUpdate();
+        PcHubEvent ev;
+        while (!mLeaving && PcHubPoll(&ev))
+            onHubEvent(ev);
+    }
+
+    virtual bool onInputBegin(cUIInput* input)
+    {
+        if (!input || mLeaving)
+            return true;
+        if (input->isNext())
+            PcUiPushAction(kPcUiConfirm);
+        if (input->isPrevious())
+            PcUiPushAction(kPcUiBack);
+        if (input->isOption())
+            PcUiPushAction(kPcUiAlt);
+        if (input->isMisc())
+            PcUiPushAction(kPcUiOption);
+        if (input->isLShift1())
+            PcUiPushAction(kPcUiTabPrev);
+        if (input->isRShift1())
+            PcUiPushAction(kPcUiTabNext);
+        if (input->isUp())
+            PcUiPushAction(kPcUiUp);
+        if (input->isDown())
+            PcUiPushAction(kPcUiDown);
+        if (input->isLeft())
+            PcUiPushAction(kPcUiLeft);
+        if (input->isRight())
+            PcUiPushAction(kPcUiRight);
+        return true;
+    }
+
+    virtual void onRender2D()
+    {
+        if (mpScreen) {
+            static const int kKeep[] = {0x00000687, 0x00006894, 0x08FD646E, 0x0832D0CE};  // bg, art, the ice art
+            for (cListNode* n = mpScreen->mRootGroup.mList.first(); n && !cListNode_isSentinel(n); n = n->mpNext) {
+                cUIThing* thing = static_cast<cUIThing*>(n);
+                bool keep = false;
+                for (unsigned i = 0; i < sizeof kKeep / sizeof kKeep[0]; i++)
+                    keep = keep || thing->mHashName == kKeep[i];
+                thing->setVisible(keep);
+            }
+            cFEState::onRender2D();
+        }
+        if (!PcUiAssetsLoad())
+            return;
+        PcUiBegin();
+        if (mLeaving) {
+            float t = (mFrames - mLeaveFrame) / 12.0f;
+            PcUiSetOpacity(t >= 1.0f ? 0.0f : 1.0f - t);
+        }
+        build();
+        if (PcUiFocusMoved())
+            sound(cUISoundInterface::kMenuNavVertical);
+        PcUiEnd();
+    }
+
+  protected:
+    virtual void opened() {}
+    virtual void build() = 0;
+    virtual void onHubEvent(const PcHubEvent& ev) = 0;
+
+    void sound(int which)
+    {
+        if (mpEngine->mpSound)
+            mpEngine->mpSound->playSound(which);
+    }
+
+    void go(cUIState* next)
+    {
+        if (!next || mLeaving)
+            return;
+        mLeaving = true;
+        mLeaveFrame = mFrames;
+        PcUiCostReport(mLog);
+        PcHubGo(this, next);
+    }
+
+    /** ms since the screen opened (the client's clock). */
+    int age() const { return (int)(PcHubNowMs() - mOpenMs); }
+
+    const char* mLog;
+    bool mLeaving;
+    int mFrames, mLeaveFrame;
+    unsigned int mOpenMs;
+};
+
+// ======== Lobby ========
+
+enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone };
+
+struct cPCHubLobbyUi : public cPCHubUiScreen {
+    explicit cPCHubLobbyUi(cUIEngine* engine)
+        : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mDialog(kDlgNone), mKick(0),
+          mReadyReq(0), mStartReq(0)
+    {
+        mKickName[0] = mGoneBody[0] = 0;
+    }
+
+  private:
+    enum { kSheetClosed = 0, kSheetTracks = 1, kSheetModes = 2 };
+
+    bool host() const
+    {
+        const PcHubMember* you = PcHubLobbyYou();
+        return you && you->host;
+    }
+
+    bool allReady() const
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        for (int i = 0; i < l.count; i++)
+            if (!l.members[i].ready)
+                return false;
+        return l.count > 0;
+    }
+
+    /** The first member not ready (for "waiting for ..."), or 0. */
+    const PcHubMember* firstWaiting() const
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        for (int i = 0; i < l.count; i++)
+            if (!l.members[i].ready)
+                return &l.members[i];
+        return 0;
+    }
+
+    bool quickAfter() const
+    {
+#ifdef PC_HUB_HAS_RESULTS
+        return PcHubGetLobby().state == kPcHubLobbyNone && PcHubGetLastRace().known && !PcHubGetLastRace().fromLobby;
+#else
+        return false;
+#endif
+    }
+
+    void toggleReady()
+    {
+        const PcHubMember* you = PcHubLobbyYou();
+        if (!you || PcHubGetLobby().state != kPcHubLobbyOpen)
+            return;
+        mReadyReq = PcHubLobbyReady(!you->ready);
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: lobby: %s", you->ready ? "unready" : "ready");
+    }
+
+    void onHubEvent(const PcHubEvent& ev)
+    {
+        switch (ev.type) {
+        case kPcHubLobbyClosed:
+        case kPcHubLobbyKicked:
+            mDialog = kDlgGone;
+            mSheet = kSheetClosed;
+            snprintf(mGoneBody, sizeof mGoneBody, "%s", ev.text[0] ? ev.text
+                     : ev.type == kPcHubLobbyKicked ? "The host removed you from the lobby." : "The lobby closed.");
+            snprintf(mGoneTitle, sizeof mGoneTitle, "%s", ev.type == kPcHubLobbyKicked ? "Removed" : "Lobby closed");
+            sound(cUISoundInterface::kMenuError);
+            HostLog("hub", "ui: lobby gone: %s", mGoneBody);
+            break;
+        case kPcHubMatchFound:
+            HostLog("hub", "ui: lobby: match found");
+            go(PcHubNewFoundUi(mpEngine));
+            break;
+        case kPcHubReply:
+            if (ev.error && (ev.request == mReadyReq || ev.request == mStartReq || ev.kind == kPcHubReqLobbySettings
+                             || ev.kind == kPcHubReqLobbyKick))
+                PcUiToast(ev.text[0] ? ev.text : PcHubErrorText(ev.error), kPcUiToneBad);
+            if (ev.request == mReadyReq)
+                mReadyReq = 0;
+            if (ev.request == mStartReq)
+                mStartReq = 0;
+            break;
+        default:
+            break;
+        }
+    }
+
+    /** The code chip beside the plate. */
+    void codeChip(float in)
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        if (!l.code[0])
+            return;
+        char code[16];
+        snprintf(code, sizeof code, "%.3s-%s", l.code, l.code + (strlen(l.code) > 3 ? 3 : strlen(l.code)));
+        float x = PcUiSafe().x + PcUiTextWidth(54.0f, "Lobby") + 74.0f + 24.0f;
+        float w = PcUiTextWidth(30.0f, code) + PcUiTextWidth(17.0f, "CODE") + 54.0f;
+        PcUiRect chip = {x, 74.0f, w, 56.0f};
+        PcUiPanel(chip, in);
+        PcUiText(chip.x + 18.0f, chip.y + 19.0f, 17.0f, PcUiAlpha(kPcUiSmall, in), "CODE", kPcUiBold);
+        PcUiText(chip.x + 30.0f + PcUiTextWidth(17.0f, "CODE"), chip.y + 11.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), code,
+                 kPcUiBold);
+    }
+
+    /** The race card (the next race) at @p r. */
+    void raceCard(const PcUiRect& r, float in)
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        const PcHubTrack& t = l.settings.track;
+        PcUiPanel(r, in);
+        float art = 236.0f, x = r.x + 22.0f, y = r.y + 22.0f, uv[4];
+        PcUiRect ar = {x, y, art, art};
+        if (t.pack < 0 && PcUiCoursePicture(t.location, uv))
+            PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+        else
+            PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
+                    PcUiAlpha(0xFFFEFBF4u, in), 3.0f);
+        float tx = x + art + 22.0f, tw = r.x + r.w - 22.0f - tx, ty = y;
+        PcUiText(tx, ty, 18.0f, PcUiAlpha(kPcUiSmall, in), "NEXT RACE", kPcUiBold);
+        ty += 30.0f;
+        ty += PcUiTextWrap(tx, ty, tw, 40.0f, PcUiAlpha(kPcUiWhite, in), t.title[0] ? t.title : "Snow Jam", 0) + 6.0f;
+        char line[96];
+        snprintf(line, sizeof line, "%s  -  %s", PcPacksModeName(t.mode), t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
+        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, 0) + 4.0f;
+        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in),
+                           l.settings.emptySlots ? "Open slots stay empty  -  maxed stats"
+                                                 : "AI riders fill open slots  -  maxed stats", 0);
+        bool h = host();
+        PcUiRect b = {tx, r.y + r.h - 22.0f - 54.0f, tw < 280.0f ? tw : 280.0f, 54.0f};
+        PcUiItemState st = PcHubUiButton("tk", b, "Change track", h ? 0 : kPcUiDisabled,
+                                         h ? "Pick the track, then the mode." : "The host picks the track.", false, in);
+        if (st.activated)
+            openSheet();
+        if (st.refused)
+            sound(cUISoundInterface::kMenuError);
+    }
+
+#ifdef PC_HUB_HAS_RESULTS
+    /** The last race's standings where the race card sits (UX1.md 8.6). */
+    void lastRace(const PcUiRect& r, float in)
+    {
+        const PcHubLastRace& lr = PcHubGetLastRace();
+        PcUiPanel(r, in);
+        float x = r.x + 22.0f, y = r.y + 18.0f, w = r.w - 44.0f;
+        PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last race", kPcUiBold);
+        char line[96];
+        snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcPacksModeName(lr.track.mode));
+        PcUiText(x + w, y + 6.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        y += 48.0f;
+        int win = -1;
+        for (int i = 0; i < lr.count; i++)
+            if (lr.riders[i].place == 1)
+                win = i;
+        for (int p = 1; p <= kPcHubSlots; p++)
+            for (int i = 0; i < lr.count; i++) {
+                const PcHubStanding& s = lr.riders[i];
+                if (s.place != p)
+                    continue;
+                PcUiRect row = {x - 8.0f, y, w + 16.0f, 40.0f};
+                if (s.you)
+                    PcUiBox(row, PcUiAlpha(0x40226AFFu, in), PcUiAlpha(0x10226AFFu, in), false, 0.0f,
+                            PcUiAlpha(kPcUiOrange, in), 2.0f);
+                char pl[8];
+                snprintf(pl, sizeof pl, "%d", s.place);
+                PcUiText(x + 14.0f, y + 4.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), pl, kPcUiAlignCentre | kPcUiBold);
+                PcUiRect bar = {x + 34.0f, y + 8.0f, 5.0f, 24.0f};
+                PcUiBox(bar, PcHubUiSlotColour(s.slot, in), PcHubUiSlotColour(s.slot, in), false, 0.0f, 0, 0.0f);
+                float nw = PcUiText(x + 50.0f, y + 7.0f, 23.0f, PcUiAlpha(kPcUiWhite, in),
+                                    s.id < 0 ? "AI rider" : s.name,
+                                    kPcUiBold);
+                PcUiText(x + 50.0f + nw + 10.0f, y + 10.0f, 18.0f, PcUiAlpha(kPcUiMuted, in),
+                         PcHubCharacterName(s.character), 0);
+                float bx = x + w - 120.0f;
+                if (s.autoRode)
+                    PcHubUiBadge(bx - 70.0f, y + 20.0f, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, in);
+                else if (s.id < 0)
+                    PcHubUiBadge(bx - 50.0f, y + 20.0f, "AI", 0xFFF2E6CFu, 0xFF50350Bu, in);
+                char tm[24];
+                if (!s.finished || s.timeMs < 0)
+                    snprintf(tm, sizeof tm, "DNF");
+                else if (i == win || win < 0)
+                    snprintf(tm, sizeof tm, "%d:%02d.%02d", s.timeMs / 60000, s.timeMs / 1000 % 60,
+                             s.timeMs / 10 % 100);
+                else {
+                    int gap = s.timeMs - lr.riders[win].timeMs;
+                    snprintf(tm, sizeof tm, "+%d.%02d", gap / 1000, gap / 10 % 100);
+                }
+                PcUiText(x + w, y + 7.0f, 23.0f, PcUiAlpha(kPcUiInk, in), tm, kPcUiAlignRight | kPcUiBold);
+                y += 44.0f;
+            }
+        if (quickAfter())
+            return;
+        const PcHubLobby& l = PcHubGetLobby();
+        y = r.y + r.h - 22.0f - 54.0f - 40.0f;
+        snprintf(line, sizeof line, "Next, the host's pick: %s", l.settings.track.title);
+        PcUiText(x, y, 21.0f, PcUiAlpha(0xFFCCE0FFu, in), line, 0);
+        bool h = host();
+        PcUiRect b = {x, r.y + r.h - 22.0f - 54.0f, 240.0f, 54.0f};
+        PcUiItemState st = PcHubUiButton("tk", b, "Change", h ? 0 : kPcUiDisabled,
+                                         h ? "Pick the next track, then the mode." : "The host picks the next track.",
+                                         false, in);
+        if (st.activated)
+            openSheet();
+    }
+#endif
+
+    /** The roster's rows and the button under it, at @p r (the panel). */
+    void roster(const PcUiRect& r, float in)
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        bool quick = quickAfter();
+        PcHubMember m[kPcHubSlots];
+        int count = l.count;
+        memcpy(m, l.members, sizeof m);
+        PcHubAssign(m, count);                      // the live assignment: who would ride whom right now
+        float x = r.x + 20.0f, y = r.y + 16.0f, w = r.w - 40.0f;
+        float rowH = 80.0f, panelH = 16.0f + 46.0f + kPcHubSlots * (rowH + 6.0f) + 10.0f;
+        PcUiRect pr = {r.x, r.y, r.w, panelH};
+        PcUiPanel(pr, in);
+        char line[96];
+        PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Riders", kPcUiBold);
+        snprintf(line, sizeof line, "%d of %d", count, kPcHubSlots);
+        PcUiText(x + w, y + 6.0f, 21.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
+        y += 46.0f;
+        bool h = host();
+        for (int i = 0; i < kPcHubSlots; i++) {
+            PcUiRect row = {x - 6.0f, y, w + 12.0f, rowH};
+            char id[8];
+            snprintf(id, sizeof id, "m%d", i);
+            if (i < count) {
+                const PcHubMember& p = m[i];
+                const char* help = p.you ? "You." : h ? "Select to remove them from the lobby."
+                                                      : "Riders get their first free pick in the order they ready.";
+                PcUiItemState st = PcUiItem(id, row, 0, help);
+                PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
+                if (p.you)
+                    PcUiBox(shown, PcUiAlpha(0x30226AFFu, in), PcUiAlpha(0x08226AFFu, in), false, 0.0f,
+                            PcUiAlpha(kPcUiOrange, in), 2.0f);
+                PcUiFocusBox(shown, st.focus * in, st.shine, false);
+                PcUiRect bar = {shown.x + 4.0f, shown.y + 12.0f, 5.0f, rowH - 24.0f};
+                PcUiBox(bar, PcHubUiSlotColour(i, in), PcHubUiSlotColour(i, in), false, 0.0f, 0, 0.0f);
+                PcHubUiLevel(shown.x + 36.0f, shown.y + 0.5f * rowH, 17.0f, p.level, in);
+                float nx = shown.x + 66.0f;
+                float nw = PcUiText(nx, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiWhite, in), p.name, kPcUiBold);
+                if (p.host)
+                    PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
+                if (quick) {
+#ifdef PC_HUB_HAS_RESULTS
+                    snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
+#endif
+                } else if (p.ready) {
+                    snprintf(line, sizeof line, "Ready  -  %s, pick %d", PcHubCharacterName(p.assigned), Pick(p));
+                } else {
+                    snprintf(line, sizeof line, "Not ready  -  %s for now", PcHubCharacterName(p.assigned));
+                }
+                PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+                bool ok = p.ready;
+#ifdef PC_HUB_HAS_RESULTS
+                if (quick)
+                    ok = p.again;
+#endif
+                const char* em = quick ? (ok ? "Again" : "Deciding") : ok ? "Ready" : "Waiting";
+                PcUiText(shown.x + shown.w - 16.0f, shown.y + 24.0f, 26.0f, PcUiAlpha(ok ? kPcUiLime : kPcUiSoft, in),
+                         em, kPcUiAlignRight | kPcUiBold);
+                if (st.activated && !p.you && h && !quick) {
+                    mDialog = kDlgKick;
+                    mKick = p.id;
+                    snprintf(mKickName, sizeof mKickName, "%s", p.name);
+                    sound(cUISoundInterface::kMenuSelect);
+                }
+            } else {
+                PcUiRect shown = row;
+                PcUiBox(shown, 0, 0, false, 0.0f, PcUiAlpha(0x30F5D678u, in), 2.0f);
+                PcUiText(shown.x + 36.0f, shown.y + 22.0f, 30.0f, PcUiAlpha(0x80F5D678u, in), "+",
+                         kPcUiAlignCentre | kPcUiBold);
+                PcUiText(shown.x + 66.0f, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiSoft, in), "Open slot", kPcUiBold);
+                PcUiText(shown.x + 66.0f, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in),
+                         l.settings.emptySlots ? "Stays empty" : "AI rider at the start", 0);
+            }
+            y += rowH + 6.0f;
+        }
+        // the button: Ready, the host's Start, or the vote
+        PcUiRect b = {r.x, r.y + panelH + 16.0f, r.w, 76.0f};
+        const PcHubMember* you = PcHubLobbyYou();
+        const PcHubMember* wait = firstWaiting();
+        PcUiItemState st;
+        memset(&st, 0, sizeof st);
+        if (quick) {
+#ifdef PC_HUB_HAS_RESULTS
+            const PcHubVote& v = PcHubGetVote();
+            char clock[16];
+            Clock(clock, sizeof clock, v.leftMs);
+            snprintf(line, sizeof line, "Race again  (%d of %d, needs %d, %s)", v.yes, v.voters, v.needed, clock);
+            st = PcHubUiButton("cta", b, line, kPcUiDefault | (v.open ? 0 : kPcUiDisabled),
+                               v.mine ? "Your vote is in. Select takes it back." : "Same riders, a new track.", !v.mine,
+                               in);
+            if (st.activated)
+                PcHubRaceAgain(!v.mine);
+#endif
+        } else if (you && !you->ready) {
+            st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Ready locks your pick order: first ready, first pick.",
+                               true, in);
+            if (st.activated)
+                toggleReady();
+        } else if (h) {
+            bool canStart = allReady() && l.state == kPcHubLobbyOpen;
+            if (wait)
+                snprintf(line, sizeof line, "Start race  (waiting for %s)", wait->name);
+            else
+                snprintf(line, sizeof line, "Start race");
+            st = PcHubUiButton("cta", b, line, kPcUiDefault | (canStart ? 0 : kPcUiDisabled),
+                               canStart ? "Everyone is ready." : "Start needs every rider ready.", canStart, in);
+            if (st.activated && !mStartReq) {
+                mStartReq = PcHubLobbyStart();
+                sound(cUISoundInterface::kMenuSelect);
+                HostLog("hub", "ui: lobby: start");
+            }
+            if (st.refused)
+                sound(cUISoundInterface::kMenuError);
+        } else {
+            if (l.state == kPcHubLobbyStarting)
+                snprintf(line, sizeof line, "Starting...");
+            else if (wait)
+                snprintf(line, sizeof line, "Unready  (waiting for %s)", wait->name);
+            else
+                snprintf(line, sizeof line, "Unready  (the host starts soon)");
+            st = PcHubUiButton("cta", b, line, kPcUiDefault, "Select again to unready.", false, in);
+            if (st.activated)
+                toggleReady();
+        }
+    }
+
+    void openSheet()
+    {
+        if (!host() || quickAfter())
+            return;
+        mSheet = kSheetTracks;
+        const PcHubTrack& t = PcHubGetLobby().settings.track;
+        mSheetTab = t.pack < 0 ? 0 : t.pack + 1;
+        PcPacksScan();
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: lobby: the track sheet");
+    }
+
+    int tabCount(int tab) const
+    {
+        return tab == 0 ? kSsx3RaceCount : PcPacksCount(tab - 1);
+    }
+
+    const char* tabName(int tab) const
+    {
+        return tab == 0 ? "SSX 3" : PcPacksName(tab - 1);
+    }
+
+    const char* trackTitle(int tab, int i) const
+    {
+        if (tab == 0)
+            return PcHubLocationName(kSsx3Races[i]);
+        const PcPackTrack* t = PcPacksTrack(tab - 1, i);
+        return t ? t->title : "";
+    }
+
+    bool trackRaces(int tab, int i) const
+    {
+        if (tab == 0)
+            return true;
+        const PcPackTrack* t = PcPacksTrack(tab - 1, i);
+        return t && (t->modes >> kPcModeRace & 1);
+    }
+
+    /** Applies track @p i of tab @p tab with mode @p mode. */
+    void pick(int tab, int i, int mode)
+    {
+        PcHubLobbySettings s = PcHubGetLobby().settings;
+        memset(&s.track, 0, sizeof s.track);
+        s.track.pack = tab - 1;
+        s.track.mode = mode;
+        snprintf(s.track.title, sizeof s.track.title, "%s", trackTitle(tab, i));
+        if (tab == 0)
+            s.track.location = kSsx3Races[i];
+        else
+            snprintf(s.track.engine, sizeof s.track.engine, "%s", PcPacksTrack(tab - 1, i)->engine);
+        PcHubLobbySetSettings(s);
+        PcHubSetLobbyChoices(s);
+        PcUiToast(s.track.title, kPcUiToneInfo);
+        HostLog("hub", "ui: lobby: track %s, %s", s.track.title, PcPacksModeName(mode));
+    }
+
+    /** The track sheet over the lobby (its own layer). */
+    void sheet(float in)
+    {
+        PcUiPushLayer("tracks");
+        float w = PcUiWidth(), sw = w < 1600.0f ? 1180.0f : 1400.0f;
+        PcUiRect dim = {0.0f, 0.0f, w, 1080.0f};
+        PcUiBox(dim, 0xD00A0703u, 0xD00A0703u, false, 0.0f, 0, 0.0f);
+        PcUiRect r = {0.5f * (w - sw), 150.0f + (1.0f - in) * 60.0f, sw, 760.0f};
+        PcUiPanel(r, in);
+        float x = r.x + 30.0f, y = r.y + 24.0f;
+        PcUiText(x, y, 36.0f, PcUiAlpha(kPcUiWhite, in), mSheet == kSheetTracks ? "Change track" : "Mode", 0);
+        // the tabs
+        int tabs = 1 + kPcPackCount;
+        float tx = x + 360.0f;
+        tx += PcUiGlyph(tx, y + 20.0f, 36.0f, kPcUiTabPrev, in) + 14.0f;
+        for (int t = 0; t < tabs; t++) {
+            float tw = PcUiTextWidth(26.0f, tabName(t));
+            PcUiRect hit = {tx - 6.0f, y - 4.0f, tw + 12.0f, 48.0f};
+            if (PcUiClicked(hit) && mSheet == kSheetTracks && t != mSheetTab)
+                mSheetTab = t, mSheetTrack = 0;
+            PcUiText(tx, y + 6.0f, 26.0f, PcUiAlpha(t == mSheetTab ? kPcUiWhite : kPcUiMuted, in), tabName(t),
+                     kPcUiBold);
+            if (t == mSheetTab) {
+                PcUiRect line = {tx, y + 40.0f, tw, 4.0f};
+                PcUiBox(line, kPcUiOrange, kPcUiOrange, false, 0.0f, 0, 0.0f);
+            }
+            tx += tw + 24.0f;
+        }
+        PcUiGlyph(tx - 8.0f, y + 20.0f, 36.0f, kPcUiTabNext, in);
+        y += 76.0f;
+        if (mSheet == kSheetTracks) {
+            int n = tabCount(mSheetTab);
+            if (n == 0)
+                PcUiText(x, y + 20.0f, 26.0f, PcUiAlpha(kPcUiMuted, in), "No tracks in this pack yet.", 0);
+            const float tile = 250.0f, gap = 20.0f;
+            int perRow = (int)((sw - 60.0f + gap) / (tile + gap));
+            const PcHubTrack& cur = PcHubGetLobby().settings.track;
+            for (int i = 0; i < n && i < 2 * perRow; i++) {
+                PcUiRect tr = {x + (i % perRow) * (tile + gap), y + (i / perRow) * (tile + 70.0f + gap), tile,
+                               tile + 70.0f};
+                char id[12];
+                snprintf(id, sizeof id, "t%d", i);
+                bool races = trackRaces(mSheetTab, i);
+                bool here = (mSheetTab == 0 && cur.pack < 0 && cur.location == kSsx3Races[i])
+                            || (mSheetTab > 0 && cur.pack == mSheetTab - 1
+                                && !strcmp(cur.engine, PcPacksTrack(mSheetTab - 1, i)->engine));
+                PcUiItemState st = PcUiItem(id, tr, (races ? 0 : kPcUiDisabled) | (here ? kPcUiDefault : 0),
+                                            races ? "Everyone has it (track checks come later)."
+                                                  : "This track has no race online yet.");
+                PcUiRect shown = {tr.x, tr.y - 6.0f * st.focus, tr.w, tr.h};
+                PcUiPanel(shown, in * (races ? 1.0f : 0.5f));
+                PcUiFocusBox(shown, st.focus * in, st.shine, !races);
+                PcUiRect pic = {shown.x + 10.0f, shown.y + 10.0f, tile - 20.0f, tile - 20.0f};
+                float uv[4];
+                if (mSheetTab == 0 && PcUiCoursePicture(kSsx3Races[i], uv))
+                    PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in * (races ? 1.0f : 0.5f)), 0.0f, false);
+                else
+                    PcUiBox(pic, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
+                            PcUiAlpha(0xFFFEFBF4u, in), 3.0f);
+                PcUiText(shown.x + 14.0f, shown.y + tile - 4.0f, 24.0f, PcUiAlpha(kPcUiWhite, in),
+                         trackTitle(mSheetTab, i), kPcUiBold);
+                PcUiText(shown.x + 14.0f, shown.y + tile + 28.0f, 18.0f,
+                         PcUiAlpha(races ? kPcUiLime : kPcUiRed, in), races ? (here ? "Now" : "Everyone has it")
+                                                                            : "No race", kPcUiBold);
+                if (st.activated) {
+                    mSheetTrack = i;
+                    mSheet = kSheetModes;
+                    sound(cUISoundInterface::kMenuSelect);
+                    PcUiFocus("md0");
+                }
+                if (st.refused)
+                    sound(cUISoundInterface::kMenuError);
+            }
+        } else {
+            PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), trackTitle(mSheetTab, mSheetTrack), kPcUiBold);
+            y += 54.0f;
+            static const int kModes[] = {kPcModeRace};
+            for (int k = 0; k < 1; k++) {
+                char id[8];
+                snprintf(id, sizeof id, "md%d", k);
+                PcUiRect b = {x, y + k * 74.0f, 420.0f, 64.0f};
+                PcUiItemState st = PcHubUiButton(id, b, PcPacksModeName(kModes[k]), kPcUiDefault,
+                                                 "Race: six riders, first to the bottom.", false, in);
+                if (st.activated) {
+                    pick(mSheetTab, mSheetTrack, kModes[k]);
+                    mSheet = kSheetClosed;
+                    sound(cUISoundInterface::kMenuSelect);
+                }
+            }
+            PcUiTextWrap(x, y + 90.0f, sw - 60.0f, 21.0f, PcUiAlpha(kPcUiMuted, in),
+                         "Online races only for now; other modes come later.", 0);
+        }
+        if (PcUiTake(kPcUiBack)) {
+            mSheet = mSheet == kSheetModes ? kSheetTracks : kSheetClosed;
+            sound(cUISoundInterface::kMenuCancel);
+        }
+        if (mSheet == kSheetTracks) {
+            if (PcUiTake(kPcUiTabPrev))
+                mSheetTab = (mSheetTab + 1 + kPcPackCount - 1) % (1 + kPcPackCount), mSheetTrack = 0;
+            if (PcUiTake(kPcUiTabNext))
+                mSheetTab = (mSheetTab + 1) % (1 + kPcPackCount), mSheetTrack = 0;
+        }
+        PcUiPopLayer();
+    }
+
+    void build()
+    {
+        float in = age() / 300.0f;
+        in = in > 1.0f ? 1.0f : in;
+        bool quick = quickAfter();
+        PcHubUiPlate(quick ? "Quick Match" : "Lobby", in);
+        if (!quick)
+            codeChip(in);
+        PcUiRect safe = PcUiSafe();
+        bool narrow = PcUiWidth() < 1600.0f;
+        float rosterW = narrow ? 560.0f : 600.0f, cardW = narrow ? 640.0f : 720.0f;
+        PcUiRect card = {safe.x + (1.0f - in) * -60.0f, 186.0f, cardW, 420.0f};
+#ifdef PC_HUB_HAS_RESULTS
+        if (PcHubGetLastRace().known) {
+            card.h = 470.0f;
+            lastRace(card, in);
+        } else
+#endif
+            raceCard(card, in);
+        PcUiRect rost = {safe.x + safe.w - rosterW + (1.0f - in) * 60.0f, 150.0f, rosterW, 0.0f};
+        roster(rost, in);
+        if (mSheet)
+            sheet(in);
+        // the dialogs
+        if (mDialog == kDlgLeave) {
+            static const char* const kB[] = {"Stay", "Leave"};
+            int c = PcUiDialog("Leave the lobby?", host() ? "You host it: the longest-present rider becomes the host."
+                                                         : "You can join again with the code.",
+                               kB, 2, 0, kPcUiToneInfo);
+            if (c == 1) {
+                PcHubLobbyLeave();
+                HostLog("hub", "ui: lobby: leave");
+                go(PcHubNewHub(mpEngine, 0));
+            }
+            if (c >= 0)
+                mDialog = kDlgNone;
+        } else if (mDialog == kDlgKick) {
+            static const char* const kB[] = {"Stay", "Remove"};
+            char body[96];
+            snprintf(body, sizeof body, "%s leaves the lobby and can join again with the code.", mKickName);
+            char title[48];
+            snprintf(title, sizeof title, "Remove %s?", mKickName);
+            int c = PcUiDialog(title, body, kB, 2, 0, kPcUiToneBad);
+            if (c == 1) {
+                PcHubLobbyKick(mKick);
+                HostLog("hub", "ui: lobby: kick %s", mKickName);
+            }
+            if (c >= 0)
+                mDialog = kDlgNone;
+        } else if (mDialog == kDlgGone) {
+            static const char* const kB[] = {"OK"};
+            if (PcUiDialog(mGoneTitle, mGoneBody, kB, 1, 0, kPcUiToneBad) >= 0) {
+                mDialog = kDlgNone;
+                go(PcHubNewHub(mpEngine, 0));
+            }
+        }
+        // the screen's own actions
+        if (!mDialog && !mSheet) {
+            if (PcUiTake(kPcUiAlt)) {
+#ifdef PC_HUB_HAS_RESULTS
+                if (quick)
+                    PcHubRaceAgain(!PcHubGetVote().mine);
+                else
+#endif
+                    toggleReady();
+            }
+            if (PcUiTake(kPcUiOption)) {
+                if (host() && !quick)
+                    openSheet();
+                else
+                    sound(cUISoundInterface::kMenuError);
+            }
+            if (PcUiTake(kPcUiBack)) {
+                if (quick) {
+                    go(PcHubNewHub(mpEngine, 0));
+                } else {
+                    mDialog = kDlgLeave;
+                    sound(cUISoundInterface::kMenuCancel);
+                }
+            }
+        }
+        // the prompt bar
+        const PcHubMember* you = PcHubLobbyYou();
+        int actions[4];
+        const char* labels[4];
+        int n = 0;
+        actions[n] = kPcUiConfirm, labels[n++] = "Select";
+        if (mSheet) {
+            actions[n] = kPcUiBack, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
+        } else if (quick) {
+#ifdef PC_HUB_HAS_RESULTS
+            actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Race again";
+#endif
+            actions[n] = kPcUiBack, labels[n++] = "Hub";
+        } else {
+            actions[n] = kPcUiAlt, labels[n++] = you && you->ready ? "Unready" : "Ready";
+            if (host())
+                actions[n] = kPcUiOption, labels[n++] = "Change track";
+            actions[n] = kPcUiBack, labels[n++] = "Leave lobby";
+        }
+        const char* help = PcUiHelp();
+        if (!help[0])
+            help = host() ? "You host this lobby. Start needs every rider ready."
+                          : "The host picks the track and starts the race.";
+        PcUiPromptBar(help, actions, labels, n);
+    }
+
+    int mSheet, mSheetTab, mSheetTrack;
+    int mDialog;
+    int mKick;
+    char mKickName[kPcHubNameMax];
+    char mGoneTitle[32];
+    char mGoneBody[kPcHubTextMax];
+    int mReadyReq, mStartReq;
+};
+
+// ======== Match found ========
+
+struct cPCHubFoundUi : public cPCHubUiScreen {
+    explicit cPCHubFoundUi(cUIEngine* engine) : cPCHubUiScreen(engine, "match found"), mReady(false) {}
+
+  private:
+    void opened()
+    {
+        const PcHubMatch& m = PcHubGetMatch();
+        HostLog("hub", "ui: match found: %s, %d riders, server %s", m.track.title, m.count, m.server);
+    }
+
+    void onHubEvent(const PcHubEvent& ev)
+    {
+        if (ev.type == kPcHubRaceReady) {
+            mReady = true;
+            sound(cUISoundInterface::kMenuSelect);
+            HostLog("hub", "ui: race ready: race %d, slot %d, server %s (the hand-off to pc/net: round H2)",
+                    PcHubGetRace().raceId, PcHubGetRace().slot, PcHubGetRace().server);
+        }
+    }
+
+    cUIState* back()
+    {
+        if (PcHubGetMatch().fromLobby && PcHubGetLobby().state != kPcHubLobbyNone)
+            return PcHubNewLobbyUi(mpEngine);
+        return PcHubNewHub(mpEngine, 0);
+    }
+
+    void build()
+    {
+        const PcHubMatch& m = PcHubGetMatch();
+        float t = age() / 1000.0f, in = t / 0.3f > 1.0f ? 1.0f : t / 0.3f, w = PcUiWidth();
+        // the orange wipe across the screen on arrival
+        if (t < 0.7f) {
+            float x = (t / 0.7f) * (w + 900.0f) - 700.0f;
+            PcUiRect wipe = {x, 0.0f, 700.0f, 1080.0f};
+            PcUiSlantBox(wipe, 0xE0226AFFu, 0xE00F53E9u, 0.35f);
+        }
+        PcHubUiPlate(m.fromLobby ? "Lobby" : "Quick Match", in);
+        float pw = w < 1600.0f ? 900.0f : 1000.0f;
+        PcUiRect p = {0.5f * (w - pw), 170.0f + (1.0f - in) * 40.0f, pw, 760.0f};
+        PcUiPanel(p, in);
+        float x = p.x + 34.0f, y = p.y + 24.0f;
+        PcUiText(x, y, 20.0f, PcUiAlpha(kPcUiSmall, in), m.fromLobby ? "PRIVATE LOBBY" : "QUICK MATCH", kPcUiBold);
+        PcUiText(x, y + 28.0f, 52.0f, PcUiAlpha(kPcUiWhite, in), "Match found", 0);
+        // the track
+        float uv[4], art = 150.0f;
+        PcUiRect ar = {p.x + p.w - 34.0f - art, y, art, art};
+        if (m.track.pack < 0 && PcUiCoursePicture(m.track.location, uv))
+            PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+        char line[96];
+        PcUiText(ar.x - 20.0f, y + 6.0f, 32.0f, PcUiAlpha(kPcUiWhite, in), m.track.title, kPcUiAlignRight | kPcUiBold);
+        const char* pack = m.track.pack < 0 ? "SSX 3" : PcPacksName(m.track.pack);
+        snprintf(line, sizeof line, "%s  -  %s", PcPacksModeName(m.track.mode), pack);
+        PcUiText(ar.x - 20.0f, y + 48.0f, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, kPcUiAlignRight);
+        snprintf(line, sizeof line, "%s server  -  %d ms", m.server[0] ? m.server : "Online", m.pingMs);
+        PcUiText(ar.x - 20.0f, y + 80.0f, 22.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
+        y += art + 24.0f;
+        // the line-up
+        const PcHubMember* me = 0;
+        for (int i = 0; i < m.count && i < kPcHubSlots; i++) {
+            const PcHubMember& r = m.riders[i];
+            float a = (t - 0.3f - 0.06f * i) / 0.25f;
+            a = (a < 0.0f ? 0.0f : a > 1.0f ? 1.0f : a) * in;
+            PcUiRect row = {x, y + i * 62.0f, p.w - 68.0f, 56.0f};
+            if (r.you) {
+                me = &r;
+                PcUiBox(row, PcUiAlpha(0x30226AFFu, a), PcUiAlpha(0x08226AFFu, a), false, 0.0f,
+                        PcUiAlpha(kPcUiOrange, a), 2.0f);
+            }
+            PcUiRect bar = {row.x + 4.0f, row.y + 10.0f, 5.0f, 36.0f};
+            PcUiBox(bar, PcHubUiSlotColour(i, a), PcHubUiSlotColour(i, a), false, 0.0f, 0, 0.0f);
+            PcUiRect pic = {row.x + 18.0f, row.y + 2.0f, 104.0f, 52.0f};
+            PcHubUiPortrait(pic, r.id > 0 ? r.assigned : -1, false, a);
+            PcHubUiLevel(row.x + 150.0f, row.y + 28.0f, 15.0f, r.level, a);
+            float nw = PcUiText(row.x + 178.0f, row.y + 12.0f, 27.0f, PcUiAlpha(kPcUiWhite, a),
+                                r.id > 0 ? r.name : "AI rider", kPcUiBold);
+            if (r.you)
+                PcHubUiBadge(row.x + 178.0f + nw + 12.0f, row.y + 28.0f, "YOU", kPcUiWhite, 0xFF0C41C2u, a);
+            if (r.id > 0)
+                snprintf(line, sizeof line, "rides %s  -  pick %d", PcHubCharacterName(r.assigned), Pick(r));
+            else
+                snprintf(line, sizeof line, "picked at load");
+            PcUiText(row.x + row.w - 14.0f, row.y + 15.0f, 22.0f, PcUiAlpha(kPcUiMuted, a), line, kPcUiAlignRight);
+        }
+        y += kPcHubSlots * 62.0f + 6.0f;
+        // why you did not get pick 1
+        if (me && Pick(*me) > 1) {
+            int first = me->riders.rank[0].character;
+            const char* who = "someone";
+            for (int i = 0; i < m.count; i++)
+                if (m.riders[i].id > 0 && !m.riders[i].you && m.riders[i].assigned == first)
+                    who = m.riders[i].name;
+            snprintf(line, sizeof line, "You ride %s, your pick %d: %s %s first and took %s.",
+                     PcHubCharacterName(me->assigned), Pick(*me), who, m.fromLobby ? "readied" : "queued",
+                     PcHubCharacterName(first));
+            PcUiTextWrap(x, y, p.w - 68.0f - 220.0f, 21.0f, PcUiAlpha(0xFFCCE0FFu, in), line, 0);
+        }
+        // the countdown ring, then Race ready
+        float cx = p.x + p.w - 34.0f - 40.0f, cy = p.y + p.h - 34.0f - 40.0f;
+        int left = m.startsInMs - age();
+        if (mReady) {
+            PcUiCircle(cx, cy, 40.0f, 0, PcUiAlpha(kPcUiLime, in), 6.0f);
+            const PcHubRace& r = PcHubGetRace();
+            snprintf(line, sizeof line, "Race ready  -  slot %d", r.slot + 1);
+            PcUiText(cx - 60.0f, cy - 34.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
+            PcUiText(cx - 60.0f, cy + 4.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), r.server, kPcUiAlignRight);
+        } else {
+            float q = m.startsInMs > 0 ? (float)(left < 0 ? 0 : left) / m.startsInMs : 0.0f;
+            PcUiCircle(cx, cy, 40.0f, 0, PcUiAlpha(0x33FFFFFFu, in), 6.0f);
+            PcUiCircle(cx, cy, 40.0f * (0.35f + 0.65f * q), 0, PcUiAlpha(kPcUiOrange, in), 6.0f);
+            snprintf(line, sizeof line, "%d", left > 0 ? (left + 999) / 1000 : 0);
+            PcUiText(cx, cy - 22.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiAlignCentre | kPcUiBold);
+            PcUiText(cx - 60.0f, cy - 16.0f, 28.0f, PcUiAlpha(kPcUiWhite, in), "Loading in",
+                     kPcUiAlignRight | kPcUiBold);
+        }
+        if (PcUiTake(kPcUiBack)) {
+            if (!mReady && !m.fromLobby && PcHubGetQueue().state != kPcHubQueueIdle)
+                PcHubQueueCancel();
+            sound(cUISoundInterface::kMenuCancel);
+            go(back());
+        }
+        int actions[1] = {kPcUiBack};
+        const char* labels[1] = {mReady ? (m.fromLobby ? "Lobby" : "Hub") : "Leave"};
+        PcUiPromptBar(mReady ? "Race ready: the race takes it from here."
+                             : "No accept step: the race loads by itself. AUTO rides for anyone not in after 20 s.",
+                      actions, labels, 1);
+    }
+
+    bool mReady;
+};
+
+} // namespace
+
+cUIState* PcHubNewLobbyUi(cUIEngine* engine)
+{
+    return new ("cPCHubLobbyUi", 0, 0) cPCHubLobbyUi(engine);
+}
+
+cUIState* PcHubNewFoundUi(cUIEngine* engine)
+{
+    return new ("cPCHubFoundUi", 0, 0) cPCHubFoundUi(engine);
+}

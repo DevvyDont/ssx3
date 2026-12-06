@@ -177,6 +177,12 @@ void PcRaceSkipFrame(void);
  */
 int PcRaceSlotName(int slot, char* buf, int size);
 
+/**
+ * Round UX4 (the online loading screen, pc/hub/hubload.cpp): a copy of the running race's descriptor in @p out (read
+ * only; nothing changes). @return 1 from PcRaceLoad until the race is over for this process (PcRaceActive), else 0
+ */
+int PcRaceGetDesc(PcRaceDesc* out);
+
 /** Round N3H: the number of the race loaded last (1 for the process's first; a reload keeps it), 0 before any. */
 int PcRaceNumber(void);
 

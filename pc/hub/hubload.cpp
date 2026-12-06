@@ -1,0 +1,424 @@
+// pc/hub/hubload.cpp: the loading screen of an online race on pc/ui (round UX4; notes/online/UX1.md section 8.1,
+// UX1C). Host build only.
+//
+// An online race (a descriptor race with a local rider: pc/net/race.h, from the hub's hand-off or ssx3_online.bat)
+// keeps the game's own load module, cGameLoadScreen: its gainFocus starts the load, it drives the load timer, the
+// loading music and the fade into the race. Only its 2D is replaced (UX1.md 8.3: the two-player 103MPStat screen
+// cannot show six riders):
+//   - hook game_load_pictures (loadTexture): its CharaPics / coursePics are not uploaded; pc/ui's warm-up starts;
+//   - hook game_load_2d (render, when the fade does not cover the screen): nonzero skips cUIEngine_render2D and pc/ui
+//     draws this screen in the same frame, at the fade's opacity.
+// What it shows (the prototype's Loading, version 3):
+//   - the riders down the left in start order, one landscape card each: the start number (orange for you, whose card
+//     has an orange edge), the player's colour (pc/net/colours) along its left edge, the rider's 2:1 portrait (grey
+//     while loading, colour with one shine when ready), the level slot, the name and a badge (YOU, AI, AUTO), the
+//     rider, the pick and the ping (when known), and the card's own load bar with its percentage or READY;
+//   - the event on the right: the course picture (COURSPIC's), the track, the mode, the riders (with the AI count) and
+//     the server; the local load as the game counts it ("41% Loading...", cAppMan::LoadTimer), then READY and who
+//     everyone waits for; one bar segment per rider (yours outlined) and "N of 6 ready"; a tip.
+// The other riders' progress needs the race protocol (UX1.md 8.4's kNetMsgLoading / kNetMsgLoadState, round H3):
+// until it feeds PcHubLoadSetSlot their cards say "loading". No simulation effect: nothing here reaches the race.
+#define SKIP_ASM 1
+#define HOST 1
+#include "pc_hook.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "be/beintnewrace.h"
+#include "main/loadscreens.h"
+#include "main/ssxapp.h"
+
+#include "hub.h"
+#include "hubpage.h"
+#include "hubui.h"
+#include "../classic.h"
+#include "../net/race.h"
+#include "../../host/plat/hostlog.h"
+
+extern tBELocationDB cBELibrary_locationDB[];
+
+namespace {
+
+/** Tips for the panel's foot (one a race). */
+const char* const kTips[] = {
+    "Online, every rider's stats are maxed: the line you pick is what counts.",
+    "Your riders list decides who you ride: the first free pick goes to whoever readied first.",
+    "Lose the connection mid-race and AUTO rides for you until you are back.",
+    "Boost is earned by tricks: a clean landing fills more of the bar.",
+};
+
+struct LoadOverlay {
+    int race;                   ///< PcRaceNumber() of the race shown (0: none yet)
+    PcRaceDesc desc;
+    int local;
+    unsigned int openMs;        ///< PcUiNowMs at its first frame
+    int state[kPcRaceSlots];    ///< PcHubLoadSetSlot's (kPcHubLoadUnknown until then)
+    int ping[kPcRaceSlots];
+    int deadlineMs;
+    unsigned int readyMs[kPcRaceSlots];     ///< when the card turned ready (its shine), 0: not yet
+    bool logged;
+} gLoad;
+
+bool On()
+{
+    if (PcClassic() || !PcHubNewUi() || !PcRaceActive() || PcRaceLocalSlot() < 0)
+        return false;
+    return true;
+}
+
+/** Starts the screen's state for the running race (once a race). */
+void Open()
+{
+    int n = PcRaceNumber();
+    if (gLoad.race == n && n)
+        return;
+    memset(&gLoad, 0, sizeof gLoad);
+    gLoad.race = n;
+    PcRaceGetDesc(&gLoad.desc);
+    gLoad.local = PcRaceLocalSlot();
+    gLoad.deadlineMs = -1;
+    for (int i = 0; i < kPcRaceSlots; i++) {
+        gLoad.state[i] = i < gLoad.desc.humans ? kPcHubLoadUnknown : kPcHubLoadEmpty;
+        gLoad.ping[i] = -1;
+    }
+}
+
+/** Slot @p i's load: 0 .. 100, kPcHubLoad*; the local slot's from the game's load timer. */
+int SlotState(int i, int localPercent)
+{
+    if (i == gLoad.local)
+        return localPercent >= 100 ? kPcHubLoadReady : localPercent;
+    return gLoad.state[i];
+}
+
+/** The player name of slot @p i ("Player n" when the descriptor has none). */
+void SlotName(int i, char* buf, int size)
+{
+    if (i >= gLoad.desc.humans) {
+        snprintf(buf, size, "AI rider");
+        return;
+    }
+    if (!PcRaceSlotName(i, buf, size) || !buf[0])
+        snprintf(buf, size, "Player %d", i + 1);
+}
+
+/** Slot @p i's member of the hub's match (its pick, level), or 0 when the hub did not make this race. */
+const PcHubMember* HubMember(int i)
+{
+    const PcHubMatch& m = PcHubGetMatch();
+    if (!m.known || !PcHubEnabled())
+        return 0;
+    char name[16];
+    SlotName(i, name, sizeof name);
+    for (int k = 0; k < m.count; k++)
+        if (m.riders[k].id > 0 && !strcmp(m.riders[k].name, name))
+            return &m.riders[k];
+    return 0;
+}
+
+/** The pick @p p's assigned rider is in their list (1 .. 6), or 0. */
+int Pick(const PcHubMember* p)
+{
+    for (int k = 0; p && k < kPcHubSlots; k++)
+        if (p->riders.rank[k].character == p->assigned)
+            return k + 1;
+    return 0;
+}
+
+/** One rider's card. */
+void Card(int i, const PcUiRect& r, float in, int localPercent, unsigned int now)
+{
+    const float ch = r.h, s = ch / 160.0f < 0.86f ? 0.86f : ch / 160.0f > 1.0f ? 1.0f : ch / 160.0f;
+    bool ai = i >= gLoad.desc.humans, you = i == gLoad.local;
+    int st = SlotState(i, localPercent);
+    bool ready = ai || st == kPcHubLoadReady, autoRide = st == kPcHubLoadAuto;
+    float a = in * (ai ? 0.88f : 1.0f);
+    if (ready && !gLoad.readyMs[i])
+        gLoad.readyMs[i] = now;
+    PcUiShadow(r, PcUiAlpha(0x60000000u, a), -16.0f, 12.0f);
+    PcUiBox(r, PcUiAlpha(0xF060460Eu, a), PcUiAlpha(0xF5302005u, a), false, -16.0f, 0, 0.0f);
+    unsigned int edge = you ? kPcUiOrange : autoRide ? 0xFFFF8CB1u : 0x4DF5D678u;
+    PcUiBox(r, 0, 0, false, -16.0f, PcUiAlpha(edge, a), you || autoRide ? 3.0f : 2.0f);
+    // the start number, the player's colour along the edge
+    PcUiRect strip = {r.x, r.y, 60.0f, ch};
+    if (you)
+        PcUiBox(strip, PcUiAlpha(0xFF3886FFu, a), PcUiAlpha(0xFF0F53E9u, a), true, 0.0f, 0, 0.0f);
+    else
+        PcUiBox(strip, PcUiAlpha(0x12FFFFFFu, a), PcUiAlpha(0x12FFFFFFu, a), true, 0.0f, 0, 0.0f);
+    PcUiRect bar = {r.x, r.y + 10.0f, 6.0f, ch - 20.0f};
+    PcUiBox(bar, PcHubUiSlotColour(i, a), PcHubUiSlotColour(i, a), false, 0.0f, 0, 0.0f);
+    char num[8];
+    snprintf(num, sizeof num, "%d", i + 1);
+    float ns = 44.0f * s;
+    unsigned int numInk = you ? PcUiAlpha(kPcUiWhite, a) : PcHubUiSlotColour(i, a);
+    PcUiText(r.x + 33.0f, r.y + 0.5f * ch - 0.5f * ns - 4.0f, ns, numInk,
+             num, kPcUiAlignCentre | kPcUiBold | kPcUiShadow);
+    // the portrait: grey while loading, colour with one shine when ready
+    PcUiRect pic = {r.x + 60.0f, r.y, 2.0f * ch, ch};
+    int character = ai ? -1 : gLoad.desc.slot[i].character;
+    float colour = 1.0f;
+    if (!ready)
+        colour = 0.0f;
+    else if (!ai && now - gLoad.readyMs[i] < 500u)
+        colour = (now - gLoad.readyMs[i]) / 500.0f;
+    if (colour < 1.0f)
+        PcHubUiPortrait(pic, character, true, a * (autoRide ? 0.8f : 0.72f));
+    if (colour > 0.0f)
+        PcHubUiPortrait(pic, character, false, a * colour);
+    if (ready && !ai && now - gLoad.readyMs[i] < 600u) {
+        float t = (now - gLoad.readyMs[i]) / 600.0f;
+        PcUiRect shine = {pic.x + (t * 1.6f - 0.3f) * pic.w, pic.y, 0.22f * pic.w, pic.h};
+        PcUiSlantBox(shine, PcUiAlpha(0x00FFFFFFu, a), PcUiAlpha(0xA0FFFFFFu, a * (1.0f - t)), -0.4f);
+    }
+    // the player's info
+    float x = pic.x + pic.w + 20.0f, right = r.x + r.w - 24.0f, y = r.y + 0.5f * ch;
+    float nameS = 28.0f * s, subS = 20.0f, emS = 30.0f * s;
+    float top = y - 0.5f * (nameS * 1.15f + subS * 1.3f + 14.0f + emS);
+    PcHubUiLevel(x + 15.0f, top + 0.5f * nameS * 1.15f, 15.0f * s, 0, a);
+    char name[24];
+    SlotName(i, name, sizeof name);
+    float nx = x + 42.0f * s;
+    float nw = PcUiText(nx, top, nameS, ai ? PcUiAlpha(kPcUiSoft, a) : PcUiAlpha(kPcUiWhite, a), name, kPcUiBold);
+    float bx = nx + nw + 12.0f, by = top + 0.5f * nameS * 1.1f;
+    if (you)
+        PcHubUiBadge(bx, by, "YOU", kPcUiWhite, 0xFF0C41C2u, a);
+    else if (ai)
+        PcHubUiBadge(bx, by, "AI", 0xFFF2E6CFu, 0xFF50350Bu, a);
+    else if (autoRide)
+        PcHubUiBadge(bx, by, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, a);
+    char sub[64];
+    const PcHubMember* m = ai ? 0 : HubMember(i);
+    int n = snprintf(sub, sizeof sub, "%s", ai ? "Picked by the game" : PcHubCharacterName(character));
+    if (Pick(m))
+        n += snprintf(sub + n, sizeof sub - n, "  -  pick %d", Pick(m));
+    if (!ai && gLoad.ping[i] >= 0)
+        snprintf(sub + n, sizeof sub - n, "  -  %d ms", gLoad.ping[i]);
+    PcUiText(x, top + nameS * 1.15f, subS, PcUiAlpha(autoRide ? 0xFFA3E0FFu : kPcUiMuted, a), sub, 0);
+    // the card's load bar and its number
+    float barY = top + nameS * 1.15f + subS * 1.3f + 14.0f;
+    float emW = 120.0f * s;
+    PcUiRect track = {x, barY + 0.5f * emS - 5.0f, right - emW - 14.0f - x, 10.0f};
+    PcUiSlantBox(track, PcUiAlpha(0x29FFFFFFu, a), PcUiAlpha(0x29FFFFFFu, a), -0.25f);
+    char em[16];
+    unsigned int fill = kPcUiInk, emC = kPcUiWhite;
+    float q = 0.0f;
+    if (ready) {
+        q = 1.0f, fill = kPcUiLime, emC = kPcUiLime;
+        snprintf(em, sizeof em, "READY");
+    } else if (autoRide) {
+        q = 1.0f, fill = 0xFFFF8CB1u, emC = 0xFFFF8CB1u;
+        snprintf(em, sizeof em, "AUTO");
+    } else if (st >= 0 && st <= 100) {
+        q = st / 100.0f;
+        snprintf(em, sizeof em, "%d%%", st);
+    } else {                                        // nothing heard: a moving segment
+        snprintf(em, sizeof em, "loading");
+        emS *= 0.75f;
+        float t = (float)((now - gLoad.openMs) % 1400u) / 1400.0f;
+        PcUiRect seg = {track.x + t * (track.w * 0.8f), track.y, track.w * 0.2f, track.h};
+        PcUiSlantBox(seg, PcUiAlpha(0x80FFF7EAu, a), PcUiAlpha(0x80FFF7EAu, a), -0.25f);
+    }
+    if (q > 0.0f) {
+        PcUiRect f = {track.x, track.y, track.w * q, track.h};
+        PcUiSlantBox(f, PcUiAlpha(fill, a), PcUiAlpha(fill, a), -0.25f);
+    }
+    PcUiText(right, barY + (st == kPcHubLoadUnknown && !ready ? 6.0f : 0.0f), emS, PcUiAlpha(emC, a), em,
+             kPcUiAlignRight | kPcUiBold | kPcUiShadow);
+}
+
+/** The event panel on the right. */
+void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
+{
+    const bool narrow = p.w < 600.0f;
+    const float pad = narrow ? 20.0f : 24.0f;
+    PcUiPanel(p, in);
+    const PcRaceDesc& d = gLoad.desc;
+    float x = p.x + pad, y = p.y + pad, art = narrow ? 196.0f : 292.0f;
+    float uv[4];
+    PcUiRect ar = {x, y, art, art};
+    if (d.location >= 0 && d.location <= 16 && PcUiCoursePicture(d.location, uv)) {
+        PcUiShadow(ar, PcUiAlpha(0x70000000u, in), 0.0f, 10.0f);
+        PcUiImage(ar, uv, PcUiAlpha(kPcUiWhite, in), 0.0f, false);
+    } else {
+        PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f, PcUiAlpha(0xFFFEFBF4u, in),
+                3.0f);
+    }
+    const PcHubMatch& m = PcHubGetMatch();
+    bool hub = m.known && PcHubEnabled();
+    const char* track = hub && m.track.title[0] ? m.track.title
+                        : d.location >= 0 && d.location <= 16 ? PcHubLocationName(d.location) : "Track";
+    float tx = x + art + (narrow ? 16.0f : 24.0f), tw = p.x + p.w - pad - tx, ty = y + 4.0f;
+    const char* pack = hub && m.track.pack >= 0 ? "Track Packs" : "SSX 3";
+    float cw = PcUiTextWidth(17.0f, pack) + 20.0f;
+    PcUiRect chip = {tx, ty, cw, 28.0f};
+    PcUiBox(chip, PcUiAlpha(0xD11E1404u, in), PcUiAlpha(0xD11E1404u, in), false, 0.0f, 0, 0.0f);
+    PcUiText(tx + 10.0f, ty + 4.0f, 17.0f, PcUiAlpha(kPcUiInk, in), pack, kPcUiBold);
+    ty += 40.0f;
+    ty += PcUiTextWrap(tx, ty, tw, narrow ? 34.0f : 40.0f, PcUiAlpha(kPcUiWhite, in), track, 0) + 4.0f;
+    PcUiText(tx, ty, narrow ? 20.0f : 23.0f, PcUiAlpha(0xFFF2E6CFu, in), "Race  -  stats maxed", 0);
+    // the facts: riders, the server
+    float fy = y + art + 16.0f, fw = (p.w - 2.0f * pad - 8.0f) * 0.5f;
+    char v[64];
+    int aiCount = d.riders - d.humans;
+    PcUiRect f1 = {x, fy, fw, 62.0f}, f2 = {x + fw + 8.0f, fy, fw, 62.0f};
+    PcUiBox(f1, PcUiAlpha(0x0FFFFFFFu, in), PcUiAlpha(0x0FFFFFFFu, in), false, 0.0f, 0, 0.0f);
+    PcUiBox(f2, PcUiAlpha(0x0FFFFFFFu, in), PcUiAlpha(0x0FFFFFFFu, in), false, 0.0f, 0, 0.0f);
+    PcUiText(f1.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "RIDERS", kPcUiBold);
+    snprintf(v, sizeof v, aiCount > 0 ? "%d  -  %d AI" : "%d", d.riders, aiCount);
+    PcUiText(f1.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
+    PcUiText(f2.x + 14.0f, fy + 6.0f, 15.0f, PcUiAlpha(kPcUiSmall, in), "SERVER", kPcUiBold);
+    if (hub && m.server[0])
+        snprintf(v, sizeof v, "%s  -  %d ms", m.server, m.pingMs);
+    else
+        snprintf(v, sizeof v, "Dedicated");
+    PcUiText(f2.x + 14.0f, fy + 28.0f, 23.0f, PcUiAlpha(kPcUiWhite, in), v, kPcUiBold);
+    // the foot, from the bottom up: the tip, "N of 6 ready", the segments, the local load
+    int tip = (gLoad.race > 0 ? gLoad.race - 1 : 0) % (int)(sizeof kTips / sizeof kTips[0]);
+    float th = PcUiTextHeight(p.w - 2.0f * pad, 20.0f, kTips[tip]);
+    float by = p.y + p.h - pad - th;
+    PcUiTextWrap(x, by, p.w - 2.0f * pad, 20.0f, PcUiAlpha(0xFFF6EACFu, in), kTips[tip], 0);
+    PcUiRect rule = {x, by - 12.0f, p.w - 2.0f * pad, 1.0f};
+    PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x40F5D678u, in), false, 0.0f, 0, 0.0f);
+    by -= 12.0f + 14.0f + 21.0f;
+    int ready = 0, waiting = 0, waitSlot = -1;
+    for (int i = 0; i < d.riders && i < kPcRaceSlots; i++) {
+        int st = i >= d.humans ? kPcHubLoadReady : SlotState(i, localPercent);
+        ready += st == kPcHubLoadReady || st == kPcHubLoadEmpty;
+        if (i < d.humans && i != gLoad.local && st != kPcHubLoadReady && st != kPcHubLoadAuto)
+            waiting++, waitSlot = i;
+    }
+    snprintf(v, sizeof v, "%d of %d ready", ready, d.riders);
+    PcUiText(x, by, 21.0f, PcUiAlpha(0xFFF2E6CFu, in), v, 0);
+    by -= 10.0f + 14.0f;
+    float segW = (p.w - 2.0f * pad - 8.0f * (d.riders - 1) - 8.0f) / (d.riders > 0 ? d.riders : 1);
+    for (int i = 0; i < d.riders && i < kPcRaceSlots; i++) {
+        PcUiRect sg = {x + 4.0f + i * (segW + 8.0f), by, segW, 14.0f};
+        PcUiSlantBox(sg, PcUiAlpha(0x29FFFFFFu, in), PcUiAlpha(0x29FFFFFFu, in), -0.25f);
+        int st = i >= d.humans ? kPcHubLoadReady : SlotState(i, localPercent);
+        float q = st == kPcHubLoadReady || st == kPcHubLoadAuto ? 1.0f : st >= 0 && st <= 100 ? st / 100.0f : 0.0f;
+        unsigned int c = st == kPcHubLoadReady ? kPcUiLime : st == kPcHubLoadAuto ? 0xFFFF8CB1u : kPcUiInk;
+        if (q > 0.0f) {
+            PcUiRect f = {sg.x, sg.y, sg.w * q, sg.h};
+            PcUiSlantBox(f, PcUiAlpha(c, in), PcUiAlpha(c, in), -0.25f);
+        }
+        if (i == gLoad.local) {
+            PcUiRect o = {sg.x - 3.0f, sg.y - 3.0f, sg.w + 6.0f, sg.h + 6.0f};
+            PcUiBox(o, 0, 0, false, 0.0f, PcUiAlpha(kPcUiOrange, in), 2.0f);
+        }
+    }
+    by -= 14.0f + 72.0f;
+    char big[16], line[96];
+    unsigned int bigC = kPcUiWhite, lineC = kPcUiWhite;
+    if (localPercent < 100) {
+        snprintf(big, sizeof big, "%d%%", localPercent);
+        snprintf(line, sizeof line, "Loading...");
+    } else {
+        snprintf(big, sizeof big, "READY");
+        bigC = kPcUiLime;
+        char who[24];
+        if (waiting == 1) {
+            SlotName(waitSlot, who, sizeof who);
+            snprintf(line, sizeof line, "Waiting for %s", who);
+        } else if (waiting > 1) {
+            snprintf(line, sizeof line, "Waiting for %d riders", waiting);
+        } else {
+            snprintf(line, sizeof line, "All riders ready  -  starting");
+        }
+        if (waiting && gLoad.deadlineMs >= 0) {
+            int sec = (gLoad.deadlineMs + 999) / 1000;
+            size_t n = strlen(line);
+            snprintf(line + n, sizeof line - n, "  -  AUTO in %d:%02d", sec / 60, sec % 60);
+            lineC = kPcUiAmber;
+        }
+    }
+    float bw = PcUiText(x, by, 72.0f, PcUiAlpha(bigC, in), big, kPcUiBold | kPcUiShadow);
+    PcUiTextWrap(x + bw + 18.0f, by + 30.0f, p.x + p.w - pad - (x + bw + 18.0f), 27.0f, PcUiAlpha(lineC, in), line,
+                 kPcUiBold);
+    (void)now;
+}
+
+/** The frame: the backdrop, the title plate, the cards, the panel. */
+void Draw(float opacity)
+{
+    PcUiBegin();
+    PcUiSetOpacity(opacity);
+    unsigned int now = PcUiNowMs();
+    if (!gLoad.openMs)
+        gLoad.openMs = now ? now : 1;
+    float t = (now - gLoad.openMs) / 1000.0f;
+    int localPercent = SSXApp ? (int)(SSXApp->LoadTimer.loadpercent + 0.5f) : 0;
+    localPercent = localPercent < 0 ? 0 : localPercent > 100 ? 100 : localPercent;
+    float w = PcUiWidth();
+    PcUiRect all = {0.0f, 0.0f, w, 1080.0f};
+    PcUiBox(all, 0xFF5A2E0Cu, 0xFF1E1404u, true, 0.0f, 0, 0.0f);    // the night sky behind the line-up
+    PcUiRect glow = {-0.1f * w, 700.0f, 1.2f * w, 600.0f};
+    PcUiShadow(glow, 0x30F5D678u, 300.0f, 220.0f);
+    PcHubUiPlate("Online  -  Race", t / 0.2f > 1.0f ? 1.0f : t / 0.2f);
+    PcUiRect safe = PcUiSafe();
+    bool narrow = w < 1600.0f;
+    float colW = narrow ? 760.0f : 940.0f, panelW = narrow ? 512.0f : 760.0f;
+    int n = gLoad.desc.riders < 1 ? 1 : gLoad.desc.riders > kPcRaceSlots ? kPcRaceSlots : gLoad.desc.riders;
+    float ch = (780.0f - 10.0f * (n - 1)) / n;
+    ch = ch > 160.0f ? 160.0f : (float)(int)ch;
+    float colTop = 172.0f, colBottom = 1080.0f - 128.0f;
+    float y = colTop + 0.5f * (colBottom - colTop - (n * ch + (n - 1) * 10.0f));
+    for (int i = 0; i < n; i++) {
+        float in = (t - 0.03f * i) / 0.2f;     // quick: a fast PC loads a track in under a second
+        in = in < 0.0f ? 0.0f : in > 1.0f ? 1.0f : in;
+        float ease = 1.0f - (1.0f - in) * (1.0f - in);
+        PcUiRect r = {safe.x - (1.0f - ease) * 120.0f, y + i * (ch + 10.0f), colW, ch};
+        Card(i, r, ease, localPercent, now);
+    }
+    float pin = t / 0.2f > 1.0f ? 1.0f : t / 0.2f;
+    PcUiRect p = {safe.x + safe.w - panelW + (1.0f - pin) * 80.0f, 54.0f, panelW, 1080.0f - 128.0f - 54.0f};
+    Panel(p, pin, localPercent, now);
+    PcUiEnd();
+}
+
+} // namespace
+
+const char* PcHubLocationName(int location)
+{
+    return location >= 0 && location <= 16 ? cBELibrary_locationDB[location].locationName : "";
+}
+
+void PcHubLoadSetSlot(int slot, int state, int pingMs)
+{
+    if (slot < 0 || slot >= kPcRaceSlots)
+        return;
+    gLoad.state[slot] = state;
+    gLoad.ping[slot] = pingMs;
+}
+
+void PcHubLoadSetDeadline(int msLeft)
+{
+    gLoad.deadlineMs = msLeft;
+}
+
+/** game_load_pictures (cGameLoadScreen::loadTexture): online, the screen's pictures are not uploaded. */
+extern "C" int PcHook_game_load_pictures(struct cGameLoadScreen* screen)
+{
+    (void)screen;
+    if (!On())
+        return 0;
+    Open();
+    PcUiWarm();                 // the atlas and the pass's shaders on a thread (the .bat's race never opened the hub)
+    return 1;
+}
+
+/** game_load_2d (cGameLoadScreen::render): online, pc/ui's loading screen instead of the screen's 2D. */
+extern "C" int PcHook_game_load_2d(struct cGameLoadScreen* screen)
+{
+    if (!On() || !PcUiAssetsLoad())
+        return 0;
+    Open();
+    if (!gLoad.logged) {
+        gLoad.logged = true;
+        HostLog("hub", "loading: pc/ui's loading screen, race %d, %d riders (%d humans), local slot %d", gLoad.race,
+                gLoad.desc.riders, gLoad.desc.humans, gLoad.local);
+    }
+    float fade = screen ? 1.0f - screen->FadeTimer / 0.2f : 1.0f;
+    Draw(fade < 0.0f ? 0.0f : fade > 1.0f ? 1.0f : fade);
+    return 1;
+}

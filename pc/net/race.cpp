@@ -971,6 +971,14 @@ extern "C" int PcRaceSlotName(int slot, char* buf, int size)
     return 1;
 }
 
+extern "C" int PcRaceGetDesc(PcRaceDesc* out)
+{
+    if (s.phase == kIdle || !out)
+        return 0;
+    *out = s.desc;
+    return 1;
+}
+
 extern "C" int PcRaceNumber(void)
 {
     return s.races;

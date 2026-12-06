@@ -48,16 +48,16 @@ inline float Channel(unsigned int c, int k)
 /** The atlas at (@p u, @p v) (0..1), bilinear, clamped to the page: RGBA in @p out (0..1). */
 void Sample(float u, float v, float out[4])
 {
-    const int n = kGfxUiAtlasSize;
+    const int n = kGfxUiAtlasSize, m = kGfxUiAtlasHeight;
     if (!gAtlas) {
         out[0] = out[1] = out[2] = out[3] = 0.0f;
         return;
     }
-    float x = u * n - 0.5f, y = v * n - 0.5f;
+    float x = u * n - 0.5f, y = v * m - 0.5f;
     int x0 = (int)floorf(x), y0 = (int)floorf(y);
     float fx = x - x0, fy = y - y0;
     int xs[2] = {x0 < 0 ? 0 : x0 >= n ? n - 1 : x0, x0 + 1 < 0 ? 0 : x0 + 1 >= n ? n - 1 : x0 + 1};
-    int ys[2] = {y0 < 0 ? 0 : y0 >= n ? n - 1 : y0, y0 + 1 < 0 ? 0 : y0 + 1 >= n ? n - 1 : y0 + 1};
+    int ys[2] = {y0 < 0 ? 0 : y0 >= m ? m - 1 : y0, y0 + 1 < 0 ? 0 : y0 + 1 >= m ? m - 1 : y0 + 1};
     for (int k = 0; k < 4; k++) {
         float a = gAtlas[((size_t)ys[0] * n + xs[0]) * 4 + k], b = gAtlas[((size_t)ys[0] * n + xs[1]) * 4 + k];
         float c = gAtlas[((size_t)ys[1] * n + xs[0]) * 4 + k], d = gAtlas[((size_t)ys[1] * n + xs[1]) * 4 + k];
@@ -144,6 +144,8 @@ void GfxUiShade(const sGfxUiQuad& q, float x, float y, float pixel, float out[4]
         float s = hx > 0.0f ? Clamp01((lx + hx) / (2.0f * hx)) : 0.0f;
         float t = hy > 0.0f ? Clamp01((ly + hy) / (2.0f * hy)) : 0.0f;
         Sample(q.u0 + (q.u1 - q.u0) * s, q.v0 + (q.v1 - q.v0) * t, tex);
+        if (q.shape & kGfxUiGrey)
+            tex[0] = tex[1] = tex[2] = 0.299f * tex[0] + 0.587f * tex[1] + 0.114f * tex[2];
     }
     if (kind == kGfxUiGlyph) {
         float g = (0.5f - tex[3]) * q.radius;               // the glyph's distance, canvas units
@@ -269,6 +271,8 @@ const char kShader[] =
     "    if (kind == 3 || kind == 4) {\n"
     "        float2 st = saturate((l + h) / (2.0 * max(h, 1e-5)));\n"
     "        tex = gAtlas.SampleLevel(gLinear, lerp(i.uv.xy, i.uv.zw, st), 0);\n"
+    "        if (i.col.w & 512)\n"
+    "            tex.rgb = dot(tex.rgb, float3(0.299, 0.587, 0.114));\n"
     "    }\n"
     "    if (kind == 3) {\n"
     "        float g = (0.5 - tex.a) * i.prm.x;\n"
@@ -467,7 +471,8 @@ int Create(ID3D11Device* device)
         cd.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
         D3D11_TEXTURE2D_DESC td;
         memset(&td, 0, sizeof td);
-        td.Width = td.Height = kGfxUiAtlasSize;
+        td.Width = kGfxUiAtlasSize;
+        td.Height = kGfxUiAtlasHeight;
         td.MipLevels = td.ArraySize = 1;
         td.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
         td.SampleDesc.Count = 1;

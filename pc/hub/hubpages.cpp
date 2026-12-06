@@ -23,6 +23,7 @@
 #define HOST 1
 #include "pc_hook.h"
 #include "hubpage.h"
+#include "hubui.h"
 #include "../ui/ui.h"
 
 #include "fe/fecustom.h"
@@ -1004,11 +1005,15 @@ cUIState* PcHubNewSearching(cUIEngine* engine)
 
 cUIState* PcHubNewMatchFound(cUIEngine* engine)
 {
+    if (PcHubNewUi())
+        return PcHubNewFoundUi(engine);             // round UX4: Match found on pc/ui (online_ui = new)
     return new ("cPCHubFound", 0, 0) cPCHubFound(engine);
 }
 
 cUIState* PcHubNewLobby(cUIEngine* engine, int tab)
 {
+    if (PcHubNewUi())
+        return PcHubNewLobbyUi(engine);             // round UX4: the lobby on pc/ui (online_ui = new)
     return new ("cPCHubLobby", 0, 0) cPCHubLobby(engine, tab);
 }
 

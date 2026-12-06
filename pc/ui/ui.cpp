@@ -625,6 +625,16 @@ void PcUiBox(const PcUiRect& r, unsigned int fill, unsigned int fill2, bool vert
     q->fill = fill, q->fill2 = fill2, q->line = line, q->radius = radius, q->stroke = stroke;
 }
 
+void PcUiImage(const PcUiRect& r, const float uv[4], unsigned int tint, float radius, bool grey)
+{
+    sGfxUiQuad* q = Quad(kGfxUiImage | (grey ? kGfxUiGrey : 0));
+    if (!q)
+        return;
+    SetBox(q, r);
+    q->u0 = uv[0], q->v0 = uv[1], q->u1 = uv[2], q->v1 = uv[3];
+    q->fill = q->fill2 = tint, q->radius = radius;
+}
+
 void PcUiSlantBox(const PcUiRect& r, unsigned int fill, unsigned int fill2, float skew)
 {
     sGfxUiQuad* q = Quad(kGfxUiBox | kGfxUiVertical);

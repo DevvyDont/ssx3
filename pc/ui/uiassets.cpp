@@ -10,12 +10,17 @@
 //     PlayStation prompts;
 //   - on Windows, the port's Xbox / Switch icon atlas (pc/assets/prompts, gfx/prompts), halved, when that family
 //     is in use.
-// All of it lives in one RGBA8 page (host/gfx/uipass.h's atlas): the font from the top, the button page at (0, 512),
-// a pad family's icons at (512, 512).
+//   - round UX4: the pictures the lobby, Match found and the loading screen show: the ten riders' portraits
+//     (CHARPIC.BIG's `<rider>_small_flat`, PAL8 256 x 128, the shape the game's Multi Play load screen uses) and the
+//     course pictures (COURSPIC.BIG's `<location code>.ssh`, PAL8 256 x 256), read when first asked for.
+// All of it lives in one RGBA8 page (host/gfx/uipass.h's atlas, 1024 x 2048): the font from the top, the button page at
+// (0, 512), a pad family's icons at (512, 512); the portraits from row 1024 (four a row), the course pictures in eight
+// 256 x 256 slots from row 1408 (the least recently used one makes room).
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "ui.h"
 #include "../../host/gfx/prompts.h"
@@ -29,6 +34,9 @@ namespace {
 
 enum {
     kAtlas = kGfxUiAtlasSize,
+    kAtlasH = kGfxUiAtlasHeight,
+    kPortraitY = 1024, kPortraitW = 256, kPortraitH = 128,  ///< the riders' portraits: four a row
+    kCourseY = 1408, kCourseSize = 256, kCourseSlots = 8,   ///< the course pictures' slots: four a row, two rows
     kFontPad = 3,               ///< source pixels of field around each glyph (kPcUiFontSpread / 2)
     kFontTop = 512,             ///< the font's part of the page (rows 0 .. kFontTop - 1)
     kPageX = 0, kPageY = 512,   ///< the button page
@@ -199,8 +207,8 @@ int LoadFont()
         gi.w = (float)(w + 2 * kFontPad), gi.h = (float)(h + 2 * kFontPad);
         gi.advance = (float)advance;
         gi.ink = w > 0 && h > 0 && code != ' ' && code != 0xA0;
-        gi.u0 = (float)x / kAtlas, gi.v0 = (float)y / kAtlas;
-        gi.u1 = (float)(x + cw) / kAtlas, gi.v1 = (float)(y + ch) / kAtlas;
+        gi.u0 = (float)x / kAtlas, gi.v0 = (float)y / kAtlasH;
+        gi.u1 = (float)(x + cw) / kAtlas, gi.v1 = (float)(y + ch) / kAtlasH;
         gHaveGlyph[code] = w > 0 && h > 0 ? 1 : 2;  // 2: a space (advance only)
         x += cw + 1, rowH = ch > rowH ? ch : rowH, made++;
     }
@@ -210,6 +218,35 @@ int LoadFont()
     free(d);
     HostLog("ui", "FEFONT.SFN: %d glyphs as a distance field (%d rows of the atlas)", made, y + rowH);
     return made > 0;
+}
+
+/**
+ * Decodes shape record @p rec (its header and the blocks after it) into the atlas at (@p ax, @p ay) when it is at most
+ * @p maxW x @p maxH; its size in @p w, @p h (may be 0). @return 1 when it was put there
+ */
+int PutShape(const unsigned char* rec, int maxW, int maxH, int ax, int ay, int* w, int* h)
+{
+    sGfxTexSource src;
+    if (!GfxShapeTexture(rec, &src) || src.mWidth > maxW || src.mHeight > maxH)
+        return 0;
+    unsigned char* rgba = (unsigned char*)malloc((size_t)src.mWidth * src.mHeight * 4);
+    int ok = 0;
+    if (rgba && GfxDecodeTexels(&src, 0, rgba, src.mWidth * 4)) {
+        for (int yy = 0; yy < src.mHeight; yy++)
+            for (int xx = 0; xx < src.mWidth; xx++) {
+                const unsigned char* s = rgba + ((size_t)yy * src.mWidth + xx) * 4;
+                unsigned char* p = gPixels + ((size_t)(ay + yy) * kAtlas + ax + xx) * 4;
+                p[0] = s[0], p[1] = s[1], p[2] = s[2];
+                p[3] = (unsigned char)(s[3] >= 0x80 ? 255 : s[3] * 2);     // the PS2's 0x80 = 1.0
+            }
+        ok = 1;
+        if (w)
+            *w = src.mWidth;
+        if (h)
+            *h = src.mHeight;
+    }
+    free(rgba);
+    return ok;
 }
 
 /** Shape @p name (its 4-letter id @p tag) of SHPS file @p path, decoded into the atlas at (@p ax, @p ay). */
@@ -249,21 +286,8 @@ int LoadShape(const char* path, const char* tag, const char* name, int ax, int a
                 break;
             b += next;
         }
-        sGfxTexSource src;
-        if (named && GfxShapeTexture(rec, &src) && src.mWidth <= 256 && src.mHeight <= 256) {
-            unsigned char* rgba = (unsigned char*)malloc((size_t)src.mWidth * src.mHeight * 4);
-            if (rgba && GfxDecodeTexels(&src, 0, rgba, src.mWidth * 4)) {
-                for (int yy = 0; yy < src.mHeight; yy++)
-                    for (int xx = 0; xx < src.mWidth; xx++) {
-                        const unsigned char* s = rgba + ((size_t)yy * src.mWidth + xx) * 4;
-                        unsigned char* p = gPixels + ((size_t)(ay + yy) * kAtlas + ax + xx) * 4;
-                        p[0] = s[0], p[1] = s[1], p[2] = s[2];
-                        p[3] = (unsigned char)(s[3] >= 0x80 ? 255 : s[3] * 2);     // the PS2's 0x80 = 1.0
-                    }
-                ok = 1;
-            }
-            free(rgba);
-        }
+        if (named)
+            ok = PutShape(rec, 256, 256, ax, ay, 0, 0);
         free(rec);
     }
     free(dir);
@@ -287,7 +311,7 @@ int gBuilt;                     // Build's result
 int Build()
 {
     unsigned long long t0 = HostMonotonicNs();
-    gPixels = (unsigned char*)calloc((size_t)kAtlas * kAtlas, 4);
+    gPixels = (unsigned char*)calloc((size_t)kAtlas * kAtlasH, 4);
     if (!gPixels || !LoadFont())
         return 0;
     LoadShape("DATA/UI/FE_1.SSH", "help", "helpbutton_ps2", kPageX, kPageY);
@@ -349,8 +373,8 @@ int PcUiPageGlyph(int action, float uv[4], float* w, float* h)
     if (gState <= 0 || action < 0 || action >= kPcUiActions || kElement[action] < 0)
         return 0;
     const float* r = kPageRect[(int)kElement[action]];
-    uv[0] = (kPageX + r[0]) / kAtlas, uv[1] = (kPageY + r[1]) / kAtlas;
-    uv[2] = (kPageX + r[2]) / kAtlas, uv[3] = (kPageY + r[3]) / kAtlas;
+    uv[0] = (kPageX + r[0]) / kAtlas, uv[1] = (kPageY + r[1]) / kAtlasH;
+    uv[2] = (kPageX + r[2]) / kAtlas, uv[3] = (kPageY + r[3]) / kAtlasH;
     *w = r[2] - r[0], *h = r[3] - r[1];
     return 1;
 }
@@ -390,7 +414,147 @@ int PcUiFamilyCell(int family, int cell, float uv[4])
         return 0;
     const int cellSize = kFamilySize / 4;
     uv[0] = (float)(kFamilyX + (cell % 4) * cellSize) / kAtlas;
-    uv[1] = (float)(kFamilyY + (cell / 4) * cellSize) / kAtlas;
-    uv[2] = uv[0] + (float)cellSize / kAtlas, uv[3] = uv[1] + (float)cellSize / kAtlas;
+    uv[1] = (float)(kFamilyY + (cell / 4) * cellSize) / kAtlasH;
+    uv[2] = uv[0] + (float)cellSize / kAtlas, uv[3] = uv[1] + (float)cellSize / kAtlasH;
+    return 1;
+}
+
+// ---- round UX4: the riders' portraits and the course pictures ----
+
+namespace {
+
+const char* const kRiderFiles[kPcUiRiders] = {"moby", "kaori", "allegra", "mac", "zoe",
+                                              "griff", "elise", "nate", "psymon", "viggo"};
+/** The location codes (eBELocationID, be/beintnewrace.h): COURSPIC.BIG's member names. */
+const char* const kCourseCodes[] = {"ARA1", "BRA2", "CRA3", "DRA4", "ERA5", "ASS1", "DSS2", "ESS3", "ABA1",
+                                    "CBA2", "EBA3", "BHP1", "CHP2", "EHP3", "ABC1", "DBC2", "EBC3"};
+const int kCourseCount = (int)(sizeof kCourseCodes / sizeof kCourseCodes[0]);
+
+int gPortrait[kPcUiRiders];     // 1 in the atlas, -1 missing
+int gPortraitsTried;
+struct CourseSlot {
+    int location;               // the location + 1 (0: empty)
+    unsigned int used;          // the clock at its last use
+    int w, h;
+} gCourse[kCourseSlots];
+unsigned int gCourseClock;
+unsigned int gCourseMissing;    // bit per location: tried, not on the disc
+
+unsigned int Be32(const unsigned char* p)
+{
+    return ((unsigned int)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3];
+}
+
+/** Member @p member (case ignored) of BIGF file @p big on the disc (malloc'd; free it), its size in @p size. */
+unsigned char* ReadBigMember(const char* big, const char* member, unsigned int* size)
+{
+    unsigned char head[16];
+    unsigned int total = 0;
+    if (PlatCdReadPath(big, 0, head, 16, &total) != 16 || memcmp(head, "BIGF", 4))
+        return 0;
+    unsigned int count = Be32(head + 8), dirEnd = Be32(head + 12);
+    if (count == 0 || count > 4096 || dirEnd <= 16 || dirEnd > total)
+        return 0;
+    unsigned char* dir = (unsigned char*)malloc(dirEnd);
+    unsigned char* out = 0;
+    if (dir && PlatCdReadPath(big, 0, dir, dirEnd, 0) == (long)dirEnd) {
+        unsigned int p = 16;
+        for (unsigned int i = 0; i < count && p + 9 <= dirEnd && !out; i++) {
+            unsigned int at = Be32(dir + p), n = Be32(dir + p + 4);
+            const char* name = (const char*)dir + p + 8;
+            unsigned int len = (unsigned int)strnlen(name, dirEnd - p - 8);
+            p += 8 + len + 1;
+            if (len != strlen(member) || strncasecmp(name, member, len) || n == 0 || at + n > total)
+                continue;
+            out = (unsigned char*)malloc(n);
+            if (out && PlatCdReadPath(big, at, out, n, 0) != (long)n) {
+                free(out);
+                out = 0;
+            }
+            if (out)
+                *size = n;
+        }
+    }
+    free(dir);
+    return out;
+}
+
+/** The first shape of SHPS file @p d (@p n bytes), into the atlas at (@p ax, @p ay). @return 1 when put there */
+int PutFirstShape(const unsigned char* d, unsigned int n, int maxW, int maxH, int ax, int ay, int* w, int* h)
+{
+    if (n < 24 || memcmp(d, "SHPS", 4) || Le32(d + 8) == 0)
+        return 0;
+    unsigned int at = Le32(d + 20);
+    return at + 16 < n ? PutShape(d + at, maxW, maxH, ax, ay, w, h) : 0;
+}
+
+void LoadPortraits()
+{
+    gPortraitsTried = 1;
+    unsigned long long t0 = HostMonotonicNs();
+    int made = 0;
+    for (int c = 0; c < kPcUiRiders; c++) {
+        char member[48];
+        snprintf(member, sizeof member, "%s_small_flat.ssh", kRiderFiles[c]);
+        unsigned int n = 0;
+        unsigned char* d = ReadBigMember("DATA/UI/CHARPIC.BIG", member, &n);
+        int ax = (c % 4) * kPortraitW, ay = kPortraitY + (c / 4) * kPortraitH;
+        gPortrait[c] = d && PutFirstShape(d, n, kPortraitW, kPortraitH, ax, ay, 0, 0) ? 1 : -1;
+        made += gPortrait[c] > 0;
+        free(d);
+    }
+    GfxUiSetAtlas(gPixels, ++gVersion);
+    HostLog("ui", "CHARPIC.BIG: %d of %d portraits (%.1f ms)", made, kPcUiRiders, (HostMonotonicNs() - t0) / 1e6);
+}
+
+} // namespace
+
+int PcUiPortrait(int character, float uv[4])
+{
+    if (gState <= 0 || character < 0 || character >= kPcUiRiders)
+        return 0;
+    if (!gPortraitsTried)
+        LoadPortraits();
+    if (gPortrait[character] <= 0)
+        return 0;
+    float x = (float)((character % 4) * kPortraitW), y = (float)(kPortraitY + (character / 4) * kPortraitH);
+    uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
+    uv[2] = (x + kPortraitW) / kAtlas, uv[3] = (y + kPortraitH) / kAtlasH;
+    return 1;
+}
+
+int PcUiCoursePicture(int location, float uv[4])
+{
+    if (gState <= 0 || location < 0 || location >= kCourseCount || (gCourseMissing >> location & 1))
+        return 0;
+    int slot = -1;
+    for (int i = 0; i < kCourseSlots && slot < 0; i++)
+        if (gCourse[i].location == location + 1)
+            slot = i;
+    if (slot < 0) {                                 // the empty or least recently used slot takes it
+        slot = 0;
+        for (int i = 1; i < kCourseSlots; i++)
+            if (gCourse[i].used < gCourse[slot].used)
+                slot = i;
+        char member[16];
+        snprintf(member, sizeof member, "%s.ssh", kCourseCodes[location]);
+        unsigned int n = 0;
+        unsigned char* d = ReadBigMember("DATA/UI/COURSPIC.BIG", member, &n);
+        int ax = (slot % 4) * kCourseSize, ay = kCourseY + (slot / 4) * kCourseSize, w = 0, h = 0;
+        int ok = d && PutFirstShape(d, n, kCourseSize, kCourseSize, ax, ay, &w, &h);
+        free(d);
+        HostLog("ui", "COURSPIC.BIG: %s %s", member, ok ? "loaded" : "not found");
+        if (!ok) {
+            gCourseMissing |= 1u << location;
+            return 0;
+        }
+        gCourse[slot].location = location + 1;      // 0: empty (the table starts zeroed)
+        gCourse[slot].w = w, gCourse[slot].h = h;
+        GfxUiSetAtlas(gPixels, ++gVersion);
+    }
+    gCourse[slot].used = ++gCourseClock;
+    float x = (float)((slot % 4) * kCourseSize), y = (float)(kCourseY + (slot / 4) * kCourseSize);
+    uv[0] = x / kAtlas, uv[1] = y / kAtlasH;
+    uv[2] = (x + gCourse[slot].w) / kAtlas, uv[3] = (y + gCourse[slot].h) / kAtlasH;
     return 1;
 }

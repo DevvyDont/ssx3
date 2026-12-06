@@ -10,14 +10,14 @@
 //   - Play: Quick Match (one press: Cross on it, or Square anywhere on the tab, starts the search with the saved
 //     options; the tile turns into the running search: the time, the riders found as pips, the AI fill countdown;
 //     again cancels), Match options (Circle: a sheet from the right: mode, track pool, region; applied and saved at
-//     once, Back closes it), Create lobby and Join lobby (H1's lobby pages until UX4; the code through the game's
-//     keyboard until UX3's code sheet), the Online now panel (the service's counts and news), the service's error
+//     once, Back closes it), Create lobby and Join lobby (round UX4's lobby; the code on UX3's code sheet), the
+//     Online now panel (the service's counts and news), the service's error
 //     as a banner with Try again;
 //   - Riders and Profile: placeholders until UX3 (Riders opens H1's Riders list); the search stays docked at the
 //     top right while browsing them (click: back to Play);
 //   - Back (Triangle / Y / Esc): closes the sheet, else Play from the other tabs, else the main menu (a search is
 //     cancelled; UX3's dialog will ask first).
-// Match found hands over to H1's Match Found page (UX4 replaces it).
+// Match found, Create lobby and Join lobby open round UX4's pc/ui screens (pc/hub/hublobby.cpp).
 #include <stdio.h>
 #include <string.h>
 #define HOST 1
@@ -270,7 +270,7 @@ struct cPCHubPlay : public cFEState {
     void onHubEvent(const PcHubEvent& ev)
     {
         if (ev.type == kPcHubMatchFound) {
-            HostLog("hub", "ui: match found: H1's Match Found page");
+            HostLog("hub", "ui: match found");
             go(PcHubNewMatchFound(mpEngine));
             return;
         }

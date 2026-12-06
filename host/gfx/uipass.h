@@ -11,8 +11,9 @@
 // canvas onto the picture (the window's picture rectangle, or the 640 x 448 frame at the display's aspect). Each
 // quad is a signed-distance shape (a box with rounded or chamfered corners, a circle, a hexagon), a glyph of the
 // atlas's distance-field font, or an image of the atlas, with an optional outline, gradient, softness and slant.
-// The atlas is one RGBA8 page of kGfxUiAtlasSize squared texels that pc/ui owns and fills (the game's menu font as
-// a distance field in alpha, the game's button and widget pages); the back ends upload it when its version changes.
+// The atlas is one RGBA8 page of kGfxUiAtlasSize x kGfxUiAtlasHeight texels that pc/ui owns and fills (the game's menu
+// font as a distance field in alpha, the game's button page; from round UX4 its lower half holds pictures: the riders'
+// portraits and the course pictures); the back ends upload it when its version changes.
 #ifndef HOST_GFX_UIPASS_H
 #define HOST_GFX_UIPASS_H
 
@@ -20,7 +21,8 @@ struct sGfxDrawList;
 
 enum {
     kGfxUiCanvasHeight = 1080,      ///< the canvas's height in units (its width follows the picture)
-    kGfxUiAtlasSize = 1024,         ///< the atlas page's side, texels
+    kGfxUiAtlasSize = 1024,         ///< the atlas page's width, texels
+    kGfxUiAtlasHeight = 2048,       ///< its height (round UX4: the lower 1024 rows hold pictures)
     kGfxUiMaxQuads = 4096           ///< quads a list holds (the rest are dropped)
 };
 
@@ -34,7 +36,8 @@ enum eGfxUiShape {
                                     ///< the field's alpha spans; stroke: an outline outside the glyph's edge
     kGfxUiImage = 4,                ///< an atlas image (uv), tinted by fill
     kGfxUiKindMask = 0xFF,
-    kGfxUiVertical = 0x100          ///< the gradient runs top (fill) to bottom (fill2); else left to right
+    kGfxUiVertical = 0x100,         ///< the gradient runs top (fill) to bottom (fill2); else left to right
+    kGfxUiGrey = 0x200              ///< an image's texels in grey (their luminance; round UX4: a rider still loading)
 };
 
 /** One quad of the list. Colours are 0xAABBGGRR (bytes R, G, B, A in memory), straight alpha. */
@@ -60,8 +63,8 @@ float GfxUiCanvasWidth();
  */
 void GfxUiSubmit(const sGfxUiQuad* quads, int count);
 
-/** The atlas: @p rgba (kGfxUiAtlasSize squared RGBA8, owned by the caller, kept alive), uploaded when @p version
- *  changes. */
+/** The atlas: @p rgba (kGfxUiAtlasSize x kGfxUiAtlasHeight RGBA8, owned by the caller, kept alive), uploaded when
+ *  @p version changes. */
 void GfxUiSetAtlas(const unsigned char* rgba, int version);
 /**
  * Compiles the D3D11 pass's shaders ahead of its first frame (round UX3: pc/ui's warm-up thread, while the main menu

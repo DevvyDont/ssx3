@@ -192,6 +192,11 @@ void PcUiToastBottom(float y);
  * frame, else -1
  */
 int PcUiDialog(const char* title, const char* body, const char* const* buttons, int n, int def, int tone);
+/**
+ * Round UX4: atlas picture @p uv (0 .. 1: PcUiPortrait, PcUiCoursePicture) drawn into @p r, tinted by @p tint (white:
+ * as it is), its corners as PcUiBox's @p radius; @p grey draws its texels in grey (a rider still loading).
+ */
+void PcUiImage(const PcUiRect& r, const float uv[4], unsigned int tint, float radius, bool grey);
 /** A colour @p c with its alpha times @p a. */
 unsigned int PcUiAlpha(unsigned int c, float a);
 /** The mix of colours @p a and @p b by @p t. */
@@ -205,6 +210,19 @@ int PcUiAssetsLoad(void);
  * wait for them (round UX3: the main menu calls it while online is on). PcUiAssetsLoad joins it.
  */
 void PcUiWarm(void);
+
+enum { kPcUiRiders = 10 };      ///< the riders with a portrait: character ids 0 Moby .. 9 Viggo (pc/hub's)
+/**
+ * Round UX4: the portrait of rider @p character (0 .. 9): CHARPIC.BIG's `<rider>_small_flat` (256 x 128: the head and
+ * shoulders over an ice-blue panel, its name strip and white frame baked in), all ten read from the disc at the first
+ * call. @return 1 with its atlas rect in @p uv, 0 when there is none (a guest, or the disc lacks it)
+ */
+int PcUiPortrait(int character, float uv[4]);
+/**
+ * Round UX4: the course picture of SSX 3 location @p location (eBELocationID 0 .. 16: COURSPIC.BIG's `<code>.ssh`,
+ * 256 x 256), read when first asked for into one of eight slots. @return 1 with its atlas rect in @p uv, else 0
+ */
+int PcUiCoursePicture(int location, float uv[4]);
 
 /** One glyph of the menu font: its box from the pen (source pixels), advance, and atlas cell (0 .. 1). */
 struct PcUiGlyphInfo {

@@ -88,6 +88,13 @@ struct cFEStateCharSelect;
 PC_HOOK_DECL_INT(char_select_event, (struct cFEStateCharSelect* state, struct cUIThing* widget, unsigned int event));
 PC_HOOK_DECL(char_select_stats, (struct cFEStateCharSelect* state, int character, int* stats));
 PC_HOOK_DECL(char_select_render, (struct cFEStateCharSelect* state));
+/* Round UX4: the game load screen (cGameLoadScreen, main/loadscreens_prestart) of an online (descriptor) race:
+ * game_load_2d (render) draws pc/ui's loading screen (the riders' cards, the event panel; pc/hub/hubload.cpp) and
+ * nonzero skips the screen's own 2D (cUIEngine_render2D); game_load_pictures (loadTexture) nonzero skips its two
+ * CharaPics / the coursePics upload, which only that 2D shows. Both 0 offline and in classic. */
+struct cGameLoadScreen;
+PC_HOOK_DECL_INT(game_load_2d, (struct cGameLoadScreen* screen));
+PC_HOOK_DECL_INT(game_load_pictures, (struct cGameLoadScreen* screen));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));

@@ -12,6 +12,7 @@
 #include "input/padcache.h"
 #include "fe/feinput.h"
 #include "util/locale.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed for the new-expressions below; the PS2 build calls the constructors by their
 // C names.
@@ -899,6 +900,8 @@ static inline int loadTex_3048(char* data, const char* name)
 void cGameLoadScreen::loadTexture()
 {
     char name[0x70];
+    if (PC_HOOK_HANDLED(game_load_pictures, this))  // PC: online, pc/ui's loading screen shows its own (pc/hub)
+        return;
     void* plr = cBE_getInterface_Fv(cBE_getBE(), 1);
     void* fe = cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) {
@@ -1025,7 +1028,8 @@ bool cGameLoadScreen::render()
         return false;
     }
     if (!drawFade()) {
-        cUIEngine_render2D(mpUI);
+        if (!PC_HOOK_HANDLED(game_load_2d, this))   // PC: online, pc/ui's loading screen instead (pc/hub/hubload.cpp)
+            cUIEngine_render2D(mpUI);
     }
     GrMan->DrawFrame();
     return true;
