@@ -203,9 +203,7 @@ struct State {
     int curTick;                    // PcRaceTick
     int loggedTick;                 // the input log's newest tick
     int races;                      // descriptor races started in this process
-    Tagged in[kPcRaceSlots][kRing];
     int padTick[kHumans][kPadRing];
-    cInputPad pads[kHumans][kPadRing];
     FileTrack file[kPcRaceSlots];   // SSX3_REMOTE_PAD / SSX3_LOCAL_PAD
     int localFromFile;
     FILE* log;                      // SSX3_RACE_INPUT_LOG
@@ -224,14 +222,25 @@ struct State {
 };
 State s;
 
+/**
+ * Round N5: State's two rings, on the heap (sRings, 404 KB: host buffers over 64 KB live there, notes/port/BOOT.md
+ * "Memory layout"), allocated at the first race's load. Only copies of their entries leave race.cpp.
+ */
+struct Rings {
+    Tagged in[kPcRaceSlots][kRing];     // the inputs' timeline (PcRaceSetInput / PcRaceGetInput)
+    cInputPad pads[kHumans][kPadRing];  // the rebuilt pad states by tick (padTick: which tick each holds)
+};
+Rings* sRings;
+
 // SSX3_RACE: a comma-separated list of descriptor files, run one after the other in this process
 char sRaceList[1024];
 // The character profiles (stats, gear, the riders' relations: cBEAggressionInterface) a descriptor race rides with:
 // the boot's on every machine, whatever careers or earlier races changed; the player's own are put back after it.
 // (Raw bytes: cBECharProfileDB has a destructor, which an array of copies would run at exit.)
+// Round N5: the four tables of kProfileBytes (116 KB each) are on the heap, each allocated at its first use (Table).
 enum { kProfileBytes = 3 * 10 * sizeof(cBECharProfileDB) };
-unsigned char sBootProfiles[kProfileBytes];
-unsigned char sOwnProfiles[kProfileBytes];
+unsigned char* sBootProfiles;
+unsigned char* sOwnProfiles;
 // Round H3: My Rules (cBERules_mRules: the AI's head start and the other race options a save keeps) are pinned with
 // the profiles: the boot's on every machine, the player's own put back after the race (HUB.md 14.7's open item).
 tBERuleOptionDB sBootRules, sOwnRules, sRaceRules, sTickOwnRules;
@@ -243,12 +252,24 @@ unsigned char sOwnStats[kStatBytes];
 int sProfilesPinned;
 // Round G2: the race's profiles and attributes, kept from its end to the leave for the results' ticks (the post-race
 // replay re-simulates the race), and the player's own while a tick runs on them.
-unsigned char sRaceProfiles[kProfileBytes];
+unsigned char* sRaceProfiles;
 unsigned char sRaceStats[kStatBytes];
-unsigned char sTickOwnProfiles[kProfileBytes];
+unsigned char* sTickOwnProfiles;
 unsigned char sTickOwnStats[kStatBytes];
 int sResultsTables;                         // 1: the race's tables are kept (its end to the leave)
 int sResultsTablesIn;                       // 1: a results tick runs on them (tick_input to tick_end)
+
+/**
+ * Round N5: profile table @p *t (kProfileBytes), allocated at its first use. The game never holds its address: its
+ * bytes are copied into and out of cBELibrary_profileLib.
+ * @return the table
+ */
+unsigned char* Table(unsigned char** t)
+{
+    if (!*t && !(*t = (unsigned char*)malloc(kProfileBytes)))
+        HostFatal("race", "no memory for a profile table (%u bytes)", (unsigned int)kProfileBytes);
+    return *t;
+}
 
 /**
  * Round N3F: holds every pad of this machine neutral (PlatInputSetNeutral) from a descriptor race's load through its
@@ -274,7 +295,7 @@ void UnpinProfiles()
     PcPreRaceEnd();
     if (!sProfilesPinned)
         return;
-    memcpy(cBELibrary_profileLib, sOwnProfiles, sizeof sOwnProfiles);
+    memcpy(cBELibrary_profileLib, Table(&sOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sOwnStats, sizeof sOwnStats);
     cBERules_mRules = sOwnRules;
     sProfilesPinned = 0;
@@ -285,7 +306,7 @@ void KeepRaceTables()
 {
     if (!sProfilesPinned)
         return;
-    memcpy(sRaceProfiles, cBELibrary_profileLib, sizeof sRaceProfiles);
+    memcpy(Table(&sRaceProfiles), cBELibrary_profileLib, kProfileBytes);
     memcpy(sRaceStats, cBEStatInterface_currentStat, sizeof sRaceStats);
     sRaceRules = cBERules_mRules;
     sResultsTables = 1;
@@ -296,9 +317,9 @@ void RaceTablesIn()
 {
     if (!sResultsTables || sResultsTablesIn)
         return;
-    memcpy(sTickOwnProfiles, cBELibrary_profileLib, sizeof sTickOwnProfiles);
+    memcpy(Table(&sTickOwnProfiles), cBELibrary_profileLib, kProfileBytes);
     memcpy(sTickOwnStats, cBEStatInterface_currentStat, sizeof sTickOwnStats);
-    memcpy(cBELibrary_profileLib, sRaceProfiles, sizeof sRaceProfiles);
+    memcpy(cBELibrary_profileLib, Table(&sRaceProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sRaceStats, sizeof sRaceStats);
     sTickOwnRules = cBERules_mRules;
     cBERules_mRules = sRaceRules;
@@ -310,7 +331,7 @@ void RaceTablesOut()
 {
     if (!sResultsTablesIn)
         return;
-    memcpy(cBELibrary_profileLib, sTickOwnProfiles, sizeof sTickOwnProfiles);
+    memcpy(cBELibrary_profileLib, Table(&sTickOwnProfiles), kProfileBytes);
     memcpy(cBEStatInterface_currentStat, sTickOwnStats, sizeof sTickOwnStats);
     cBERules_mRules = sTickOwnRules;
     sResultsTablesIn = 0;
@@ -582,10 +603,10 @@ void PinBootProfiles(const char* where)
     if (done)
         return;
     done = 1;
-    memcpy(sBootProfiles, cBELibrary_profileLib, sizeof sBootProfiles);
+    memcpy(Table(&sBootProfiles), cBELibrary_profileLib, kProfileBytes);
     sBootRules = cBERules_mRules;
     unsigned int h = 2166136261u, hr = 2166136261u;
-    for (unsigned int i = 0; i < sizeof sBootProfiles; i++)
+    for (unsigned int i = 0; i < kProfileBytes; i++)
         h = (h ^ sBootProfiles[i]) * 16777619u;
     for (unsigned int i = 0; i < sizeof sBootRules; i++)
         hr = (hr ^ ((const unsigned char*)&sBootRules)[i]) * 16777619u;
@@ -638,8 +659,8 @@ int TickOf(const cAI* ai)
 /** Slot @p slot's sample of tick @p tick in the timeline, or 0. */
 Tagged* At(int slot, int tick)
 {
-    Tagged* t = &s.in[slot][tick & (kRing - 1)];
-    return t->tick == tick ? t : 0;
+    Tagged* t = sRings ? &sRings->in[slot][tick & (kRing - 1)] : 0;
+    return t && t->tick == tick ? t : 0;
 }
 
 /** Slot @p slot's sample for tick @p tick: its own, else the file's, else the newest earlier one (the prediction). */
@@ -930,9 +951,12 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     s.races = races;
     s.tickNs = tickNs;
     s.capTicks = capTicks;
+    if (!sRings && !(sRings = (Rings*)malloc(sizeof *sRings)))
+        HostFatal("race", "no memory for the input rings (%u bytes)", (unsigned int)sizeof *sRings);
+    memset(sRings, 0, sizeof *sRings);
     for (int i = 0; i < kPcRaceSlots; i++)
         for (int t = 0; t < kRing; t++)
-            s.in[i][t].tick = -1;
+            sRings->in[i][t].tick = -1;
     for (int i = 0; i < kHumans; i++)
         for (int t = 0; t < kPadRing; t++)
             s.padTick[i][t] = -1;
@@ -984,6 +1008,11 @@ extern "C" int PcRaceFinished(void)
     return s.finished;
 }
 
+extern "C" int PcRaceAtFinishLine(void)
+{
+    return s.phase == kRunning && s.atFinish;
+}
+
 /**
  * Round N3H (pc/net/spectate.cpp's nametags): the player name of slot @p slot in the descriptor race (its strUserName:
  * up to 12 characters, NUL-terminated here), empty when the slot has none.
@@ -1017,9 +1046,9 @@ extern "C" int PcRaceNumber(void)
 
 extern "C" void PcRaceSetInput(int slot, int tick, const PcPadSample* smp)
 {
-    if (slot < 0 || slot >= kPcRaceSlots || tick < 0 || !smp)
+    if (slot < 0 || slot >= kPcRaceSlots || tick < 0 || !smp || !sRings)
         return;
-    Tagged* t = &s.in[slot][tick & (kRing - 1)];
+    Tagged* t = &sRings->in[slot][tick & (kRing - 1)];
     t->tick = tick;
     t->s = *smp;
 }
@@ -1245,12 +1274,12 @@ void Submit()
     cBELibrary_raceDB = r;
     cBENewRaceInterface_bIsBamLocation = d.bamLocation;
     if (!sProfilesPinned) {
-        memcpy(sOwnProfiles, cBELibrary_profileLib, sizeof sOwnProfiles);
+        memcpy(Table(&sOwnProfiles), cBELibrary_profileLib, kProfileBytes);
         memcpy(sOwnStats, cBEStatInterface_currentStat, sizeof sOwnStats);
         sOwnRules = cBERules_mRules;
         sProfilesPinned = 1;
     }
-    memcpy(cBELibrary_profileLib, sBootProfiles, sizeof sBootProfiles);
+    memcpy(cBELibrary_profileLib, Table(&sBootProfiles), kProfileBytes);
     cBERules_mRules = sBootRules;           // round H3: My Rules as the boot's (every machine alike)
     SetPadHold(d.intro);
     PcPreRaceBegin(d.intro && s.local >= 0);                    // round N3G: the intro's presentation online
@@ -1741,13 +1770,13 @@ extern "C" void PcRaceTickInput(struct cGame* game)
         cInputPad* pad = pl->Input->Pad;
         int prev = (tick - 1) & (kPadRing - 1), cur = tick & (kPadRing - 1);
         if (s.padTick[slot][prev] == tick - 1) {
-            *pad = s.pads[slot][prev];
+            *pad = sRings->pads[slot][prev];
         } else {
             memset(pad, 0, sizeof *pad);                        // the race's first tick: every button released
             pad->NumButtons = kPcPadValues;
         }
         pad->update(kPcPadValues, smp.v);
-        s.pads[slot][cur] = *pad;
+        sRings->pads[slot][cur] = *pad;
         s.padTick[slot][cur] = tick;
         if (s.log && tick > s.loggedTick)
             LogSample(tick, slot, &smp);
@@ -1805,7 +1834,7 @@ extern "C" int PcRaceSnapGet(int tick, void* buf, int size)
         int r = tick & (kPadRing - 1);
         if (s.padTick[slot][r] != tick)
             continue;                       // (a slot without a player: no pad rebuilt)
-        sp.pads[slot] = s.pads[slot][r];
+        sp.pads[slot] = sRings->pads[slot][r];
         sp.mask |= 1u << slot;
     }
     if (!sp.mask)
@@ -1824,7 +1853,7 @@ extern "C" void PcRaceSnapPut(int tick, const void* buf, int size)
         int r = tick & (kPadRing - 1);
         s.padTick[slot][r] = sp.mask >> slot & 1 ? tick : -1;
         if (sp.mask >> slot & 1)
-            s.pads[slot][r] = sp.pads[slot];
+            sRings->pads[slot][r] = sp.pads[slot];
     }
     const int wasAtFinish = s.atFinish;
     s.curTick = tick;

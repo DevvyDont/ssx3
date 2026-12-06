@@ -79,6 +79,7 @@ int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
     s->cfg = *cfg;
     s->lastClosed = -1;
     s->endTick = -1;
+    s->loadCapNs = cfg->loadCapMs > 0 ? PlatNetNowNs() + (uint64_t)cfg->loadCapMs * 1000000ull : 0;
     s->hashTick[0] = s->hashTick[1] = -1;
     if (cfg->numSlots < 1 || cfg->numSlots > kNetMaxSlots || PcNetTransportOpen(&s->tr, &cfg->bind, cfg->sim) < 0) {
         return -1;
@@ -713,7 +714,16 @@ int PcNetServerAllReady(const PcNetServer* s)
 
 int PcNetServerLoadDue(const PcNetServer* s, uint64_t nowNs)
 {
-    return s->loadDeadlineNs && nowNs >= s->loadDeadlineNs;
+    return (s->loadDeadlineNs && nowNs >= s->loadDeadlineNs) || (s->loadCapNs && nowNs >= s->loadCapNs);
+}
+
+int PcNetServerPresent(const PcNetServer* s)
+{
+    int i, n = 0;
+    for (i = 0; i < s->cfg.numSlots; i++) {
+        n += s->cl[i].used && !s->cl[i].absent;
+    }
+    return n;
 }
 
 void PcNetServerStart(PcNetServer* s, uint64_t startNs, uint32_t periodNs)
@@ -1416,7 +1426,14 @@ double PcNetClientServerTick(const PcNetClient* c, uint64_t nowNs)
 void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* why)
 {
     int g = (tick / kNetHashEvery) & 15;
-    if (c->resync || c->state != kNetStarted) {
+    if (c->resync || c->unchecked || c->state != kNetStarted) {
+        return;
+    }
+    if (Own(c) < 0 && c->finished) {
+        c->st.desyncs++;
+        c->desync.tick = tick;
+        fprintf(stderr, "[net] client: %s at tick %d: the spectator's race is past the finish line\n", why, tick);
+        PcNetClientWatchOn(c, "past the finish line");
         return;
     }
     if (Own(c) < 0) {
@@ -1447,6 +1464,25 @@ void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* w
     c->desyncAnswered = 0;
     c->desyncNs = 0;
     CliResends(c, nowNs);
+    if (c->finished) {
+        PcNetClientWatchOn(c, "our rider has finished and the game flow is at the finish line");
+    }
+}
+
+void PcNetClientFinished(PcNetClient* c)
+{
+    c->finished = 1;
+}
+
+void PcNetClientWatchOn(PcNetClient* c, const char* why)
+{
+    c->resync = 0;
+    c->unchecked = 1;
+    c->ctrl = kNetCtrlWatch;
+    c->ctrlFrom = kNever;
+    c->caughtUp = 1;                // (no catch-up to the watcher's lag: it shows the race on from where it is)
+    fprintf(stderr, "[net] client: the desync at tick %d is not recovered (%s): no reload; we watch on, unchecked, "
+            "to our race's end (the standings are the server's)\n", c->desync.tick, why);
 }
 
 namespace {
@@ -1454,6 +1490,9 @@ namespace {
 /** Compares the server's hashes of confirmed, settled ticks with the client's own, in tick order. */
 void CliCheckHashes(PcNetClient* c, uint64_t nowNs)
 {
+    if (c->unchecked) {
+        return;                     // round N5: a desync not recovered: the state is known to differ from here
+    }
     for (;;) {
         int h = c->hashNext, t = h * kNetHashEvery;
         if (t >= c->simTick || t > c->confirmed || (c->pendingRollback >= 0 && t >= c->pendingRollback)) {
@@ -1618,6 +1657,7 @@ void PcNetClientRestartAt(PcNetClient* c, int from)
     c->pendingRollback = -1;
     c->simTick = from - 1;
     c->resync = 0;
+    c->finished = 0;                // (round N5: the game says so again once its flow is at the finish line)
     c->caughtUp = 0;
     c->catchUpFrom = from;
     if (from > 0) {

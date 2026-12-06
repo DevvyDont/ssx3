@@ -139,6 +139,12 @@ int PcRaceActive(void);
 int PcRaceFinished(void);
 
 /**
+ * Round N5: 1 once the game flow has reached the finish line (Finishline: the local rider has finished, the results
+ * gate has let the flow in, and the rollback ring ends there), until the next race's load; else 0.
+ */
+int PcRaceAtFinishLine(void);
+
+/**
  * Sets slot @p slot's pad for race tick @p tick (a remote human's confirmed or predicted input; N1B fills it from
  * the server's frames). A tick with no sample repeats the slot's newest earlier one (the prediction).
  */

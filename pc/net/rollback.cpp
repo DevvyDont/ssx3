@@ -266,7 +266,7 @@ struct sRollback {
     unsigned int noteCap;
     int notes;
     unsigned int keepBytes;
-    sFrameRec rec[kRing];
+    sFrameRec* rec;                 // kRing frame records (round N5: on the heap, 216 KB; allocated by Init when on)
     char* shadow;                   // journal modes: the set's pages at the newest point
     sJournal jr[kRing];
     char* copies[kRing];            // copy mode
@@ -458,6 +458,8 @@ void Init()
     s.snapMax = (e = getenv("SSX3_NET_SNAPS")) && *e ? atoi(e) : 3;
     s.snapMax = s.snapMax < 0 ? 0 : s.snapMax > kMaxSnaps ? kMaxSnaps : s.snapMax;
     s.snapEvery = 60 * ((e = getenv("SSX3_NET_SNAP_EVERY")) && atoi(e) > 0 ? atoi(e) : 5);
+    if (!s.rec && !(s.rec = (sFrameRec*)calloc(kRing, sizeof *s.rec)))
+        HostFatal("rollback", "no memory for the frame records (%u bytes)", (unsigned int)(kRing * sizeof *s.rec));
 
     s.on = 1;
     static int atExitSet;                   // (again after PcRollbackOff: once)

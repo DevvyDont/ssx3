@@ -72,6 +72,39 @@ void TestQuantise(void)
     CHECK(bad == 0, "quantise / decode / pack: %d differences", bad);
 }
 
+/**
+ * Round N5: the load cap's due test and the count of present slots (a zeroed server: no socket); a desync not
+ * recovered (PcNetClientWatchOn): no resync, the hashes unchecked, watching, a later loss of sync ignored.
+ */
+void TestFinishAndCap(void)
+{
+    // (on the heap: the two structs are over 64 KB, and nettest.cpp links into the game too)
+    PcNetServer* sp = (PcNetServer*)calloc(1, sizeof *sp);
+    PcNetClient* cp = (PcNetClient*)calloc(1, sizeof *cp);
+    if (!sp || !cp) {
+        free(sp);
+        free(cp);
+        CHECK(0, "no memory for the finish / cap checks");
+        return;
+    }
+    sp->cfg.numSlots = 3;
+    CHECK(!PcNetServerLoadDue(sp, 5000), "no deadline, no cap: not due");
+    sp->loadCapNs = 4000;
+    CHECK(!PcNetServerLoadDue(sp, 3999) && PcNetServerLoadDue(sp, 4000), "the load cap falls at its time");
+    sp->cl[0].used = sp->cl[1].used = sp->cl[1].absent = 1;
+    CHECK(PcNetServerPresent(sp) == 1, "present slots: used and not absent (%d)", PcNetServerPresent(sp));
+    cp->state = kNetStarted;
+    cp->resync = 1;
+    cp->ctrl = kNetCtrlCatchUp;
+    PcNetClientWatchOn(cp, "the self-test");
+    CHECK(!PcNetClientResyncWanted(cp) && cp->unchecked && cp->ctrl == kNetCtrlWatch && cp->caughtUp,
+          "watch on: no resync, unchecked, watching");
+    PcNetClientLostSync(cp, 900, 0, "the self-test");
+    CHECK(!PcNetClientResyncWanted(cp) && cp->st.desyncs == 0, "watch on: a later loss of sync is ignored");
+    free(sp);
+    free(cp);
+}
+
 void TestCodecs(void)
 {
     static PcNetFrameMsg f, g;
@@ -779,6 +812,7 @@ int PcNetSelfTest(int ticks, const char* const* sims)
     gFails = 0;
     TestQuantise();
     TestCodecs();
+    TestFinishAndCap();
     TestConditioner();
     fprintf(stderr, "[selftest] unit tests: %s\n", gFails ? "FAILED" : "OK");
     gFails += PcSecSelfTest();

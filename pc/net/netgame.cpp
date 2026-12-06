@@ -96,7 +96,8 @@ enum {
     kSilentMs = 500,            ///< nothing received for this long: the notice says the connection is lost
     kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
     kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
-    kReconShowFrames = 30       ///< round N3E: frames drawn with RECONNECTING... before the picture is held
+    kReconShowFrames = 30,      ///< round N3E: frames drawn with RECONNECTING... before the picture is held
+    kExitCalledOff = 5          ///< round N5: the server's exit code when the load cap finds no player in the race
 };
 
 #ifndef SSX3_BUILD_REV
@@ -122,7 +123,10 @@ struct Net {
     int resyncing;              ///< client: a desync's reload is under way
     int spectate, ring, pump, exitAt, hitch[4][2], nHitch, desync[4];
     int desyncRel[4];           ///< round N4B: SSX3_NET_DESYNC's "f+N" (N; -1: an absolute tick)
+    int desyncDone;             ///< round N5: the SSX3_NET_DESYNC entries that fired (bit k; a hub's next race: off)
     int localFinish;            ///< client: the race tick its rider was first seen past the line (-1: not yet)
+    uint64_t loadNs;            ///< client: when its race's load began (round N5: SSX3_NET_READY_HOLD counts from it)
+    int readyHeldSaid;          ///< the hold's log line is out
     int pause[4][2], nPause, pauseStep[4];  ///< round N3E: SSX3_NET_PAUSE (tick, ms) and each one's step (0 .. 2)
     uint64_t pauseNs[4];        ///< when each pause's Start went in
     uint64_t netNs;             ///< round N3E: the last network telemetry window's start (0: none yet)
@@ -428,6 +432,10 @@ int Open()
             // waits for every slot (the .bat races and the tests)
             const char* w = getenv("SSX3_NET_LOAD_WAIT");
             cfg.loadWaitMs = w && atoi(w) > 0 ? atoi(w) : 0;
+            // round N5: SSX3_NET_LOAD_CAP=ms: no slot ready by then (from the open), the race starts on the bot, or
+            // is called off when no client is in it; unset: 3 times the load deadline (none without one)
+            w = getenv("SSX3_NET_LOAD_CAP");
+            cfg.loadCapMs = w && *w ? (atoi(w) > 0 ? atoi(w) : 0) : 3 * cfg.loadWaitMs;
         }
         g.srv = (PcNetServer*)calloc(1, sizeof(PcNetServer));
         if (!g.srv || PcNetServerOpen(g.srv, &cfg) < 0) {
@@ -499,10 +507,23 @@ void ServerFrame(struct cGame* game, uint64_t now)
     if (!g.started) {
         int all = PcNetServerAllReady(g.srv);
         if (game && !g.announced && PcRaceAtBarrier() && (all || PcNetServerLoadDue(g.srv, now))) {
+            if (!all && !g.srv->loadDeadlineNs && !PcNetServerPresent(g.srv)) {
+                // round N5: the load cap, and no player in the race (none connected, or all gone): nothing to race
+                // for. The service sees the exit without standings (SESSION.md section 20).
+                fprintf(stderr, "[net] server: the load cap (%d ms): no player is in the race: it is called off\n",
+                        g.srv->cfg.loadCapMs);
+                exit(kExitCalledOff);
+            }
+            if (!all && !g.srv->loadDeadlineNs) {
+                fprintf(stderr, "[net] server: the load cap (%d ms): no player is ready (%d connected): the race "
+                        "starts on the bot, each player joins when loaded\n", g.srv->cfg.loadCapMs,
+                        PcNetServerPresent(g.srv));
+            }
             g.announced = 1;
             g.startNs = now + (uint64_t)kStartLeadMs * 1000000ull;
             fprintf(stderr, "[net] server: %s: the race starts in %d ms\n", all ? "every player is ready"
-                    : "the load deadline (the late slots start on the bot)", kStartLeadMs);
+                    : g.srv->loadDeadlineNs ? "the load deadline (the late slots start on the bot)"
+                    : "the load cap (every slot starts on the bot)", kStartLeadMs);
             PcNetServerStart(g.srv, g.startNs, kPeriodNs);
         }
         if (!g.announced || now < g.startNs) {
@@ -827,6 +848,29 @@ void CatchUpRing(PcNetClient* c, int t, uint64_t now)
 
 void PauseFaults(uint64_t now);
 
+/**
+ * Round N5, a test: SSX3_NET_READY_HOLD=MS holds this client's READY until MS after its race's load began (a client
+ * stuck in its load: the load cap's AUTO start, then its late join).
+ * @param now the clock
+ * @return 1 while held
+ */
+int ReadyHeld(uint64_t now)
+{
+    static int sHoldMs = -1;
+    if (sHoldMs < 0) {
+        const char* e = getenv("SSX3_NET_READY_HOLD");
+        sHoldMs = e && atoi(e) > 0 ? atoi(e) : 0;
+    }
+    if (!sHoldMs || now - g.loadNs >= (uint64_t)sHoldMs * 1000000ull) {
+        return 0;
+    }
+    if (!g.readyHeldSaid) {
+        g.readyHeldSaid = 1;
+        fprintf(stderr, "[net] client: SSX3_NET_READY_HOLD: READY held until %d ms after the load began\n", sHoldMs);
+    }
+    return 1;
+}
+
 /** The client's part of a frame's entry: connect, load, ready, start; then the frames, the rollback and the inputs. */
 void Finish(const char* when);
 
@@ -880,6 +924,26 @@ void ClientFrame(struct cGame* game, uint64_t now)
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && SnapResync(c, game)) {
         return;                     // round N4: from a snapshot (the next frame goes on from its tick), or not yet
     }
+    if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && g.localFinish >= 0) {
+        // round N5: our rider has finished and no snapshot can be put back: a reload would run past the race's end
+        // (the server ends it meanwhile: SESSION.md 18.3, 20). The standings are the server's: we watch on.
+        PcNetClientWatchOn(c, "our rider has finished, and no snapshot can be put back");
+        return;
+    }
+    if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing && g.hub) {
+        // round N5: a hub race cannot be reloaded in place: the real front end starts a race only through the hub's
+        // hand-off, and its return takes the screen (the reload stalled there, and the race's end then closed the
+        // game). The session ends as the pause menu's Quit does (the goodbye: the server's bot rides on) and the
+        // race is left for the hub, whose Rejoin Race is the reload's way: the same slot, a catch-up from tick 0.
+        fprintf(stderr, "[net] client: no snapshot to resynchronise from in a hub race: we leave it for the hub "
+                "(Rejoin Race takes the slot back)\n");
+        HostSetVblankRate(1.0);
+        Finish("a desync in a hub race");
+        g.mode = kOff;
+        PcRollbackOff();
+        PcRaceAbort();              // back to the front end at this frame: the hub (pc/hub hub_return)
+        return;
+    }
     if (g.started && game && PcNetClientResyncWanted(c) && !g.resyncing) {
         // a desync (DESIGN 4.6.3): the race again from its load, then the log fast-forwarded. A reload is a fresh
         // load (race.cpp's race_seed resets the scripts' play counts, RACE.md section 3): no scrub race since N1E.
@@ -913,8 +977,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 WriteResume(c);
             }
             g.loaded = PcRaceLoad(&d, c->acc.slot < kNetMaxSlots ? c->acc.slot : -1);
+            g.loadNs = now;
         }
-        if (g.loaded && game && PcRaceAtBarrier()) {
+        if (g.loaded && game && PcRaceAtBarrier() && !ReadyHeld(now)) {
             PcNetClientReady(c);
         }
         if (!PcNetClientStartDue(c, now) || ((g.resyncing || c->late) && !(g.loaded && game && PcRaceAtBarrier()))) {
@@ -935,6 +1000,11 @@ void ClientFrame(struct cGame* game, uint64_t now)
         PauseFaults(now);
     }
     t = PcRaceTick() + 1;
+    if (!c->finished && PcRaceAtFinishLine()) {
+        PcNetClientFinished(c);     // round N5: a desync from here is not recovered (no ring, no snapshot)
+        fprintf(stderr, "[net] client: the game flow is at the finish line at race tick %d: a desync from here is "
+                "not recovered\n", t - 1);
+    }
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
         if (Hold(c, t, &now)) {
@@ -1374,6 +1444,7 @@ extern "C" void PcNetTickEnd(struct cGame* game)
             // a spectator (no slot) moves slot 0's rider: its resynchronisation's test (N1F)
             PcNetGluePerturb(game, g.cli->acc.slotRider[g.cli->acc.slot < kNetMaxSlots ? g.cli->acc.slot : 0]);
             if (!PcRollbackResimulating() && t == g.desync[k]) {
+                g.desyncDone |= 1 << k;
                 fprintf(stderr, "[net] client: SSX3_NET_DESYNC: our rider moved from race tick %d\n", t);
             }
         }
@@ -1442,6 +1513,12 @@ void ResetForHub()
     g.opened = g.loaded = g.announced = g.started = g.numSlots = 0;
     g.startNs = 0;
     g.lastClosed = g.lastBegun = -1;
+    g.localFinish = -1;             // round N5: per race (the reload's watch-on and SSX3_NET_DESYNC's f+N read it)
+    for (int k = 0; k < 4; k++) {
+        if (g.desyncDone >> k & 1) {
+            g.desync[k] = g.desyncRel[k] = -1;  // (a test's desync is its first race's: the next race runs clean)
+        }
+    }
     g.unrollable = 0;
     g.srv = NULL;
     g.cli = NULL;

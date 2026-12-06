@@ -55,6 +55,8 @@ struct PcNetServerCfg {
     const PcSecServer* sec;     ///< round N3A: connect tokens and sealed datagrams (null: plain, LAN / test mode)
     int loadWaitMs;             ///< round H3: the load deadline: the race starts this long after the first ready
                                 ///< player, the late ones on the bot (kNetLoadAuto); 0: wait for every slot
+    int loadCapMs;              ///< round N5: the load cap: no slot ready this long after the open, the race starts
+                                ///< on the bot (every slot late), or is called off with no client in it; 0: none
 };
 
 /** One connected client, as the server sees it (a human slot, or a spectator). */
@@ -114,6 +116,7 @@ struct PcNetServer {
     uint64_t sendNs;            ///< the time base of the clock block (the server's clock)
     uint64_t loadDeadlineNs;    ///< round H3: when the late slots are left to the bot (0: no deadline runs)
     uint64_t loadSentNs;        ///< the newest kNetMsgLoadState round
+    uint64_t loadCapNs;         ///< round N5: when the load cap falls (0: none; cfg.loadCapMs after the open)
 };
 
 /** Opens the server's socket. @return 0, or -1 */
@@ -125,8 +128,12 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs);
 /** True when every human slot has a client that reported ready (at the load barrier). */
 int PcNetServerAllReady(const PcNetServer* s);
 
-/** Round H3: true once the load deadline has passed (cfg.loadWaitMs after the first ready player). */
+/** Round H3: true once the load deadline has passed (cfg.loadWaitMs after the first ready player), or (round N5) the
+ *  load cap (cfg.loadCapMs after the open). */
 int PcNetServerLoadDue(const PcNetServer* s, uint64_t nowNs);
+
+/** Round N5: the human slots with a client in them now (connected, not gone: a goodbye, silence, a time-out). */
+int PcNetServerPresent(const PcNetServer* s);
 
 /** Announces the start: tick 0 is due at @p startNs (server clock), ticks every @p periodNs. A human slot that is not
  *  ready (the load deadline) starts on the bot (late; round H3). */
@@ -232,6 +239,8 @@ struct PcNetClient {
     uint64_t catchUpNs, lastCaughtNs, lastAckNs, serverTickNs;
     int catchUpFrom;            ///< the tick the newest catch-up started from
     int resync;                 ///< a desync: the caller must reload the race and fast-forward (PcNetClientRestart)
+    int finished;               ///< round N5: the local race is past the finish line's flow (PcNetClientFinished)
+    int unchecked;              ///< round N5: a desync not recovered: watching on, no hash compared (WatchOn)
     PcNetDesyncMsg desync;      ///< the newest desync report (resent until the server answers)
     int desyncSent, desyncAnswered;
     uint64_t desyncNs;
@@ -335,6 +344,20 @@ void PcNetClientLostSync(PcNetClient* c, int tick, uint64_t nowNs, const char* w
 
 /** 1 when a desync wants the race reloaded (then PcNetClientRestart once it is loaded again). */
 int PcNetClientResyncWanted(const PcNetClient* c);
+
+/**
+ * Round N5 (notes/online/SESSION.md section 20): the local race is past the finish line's flow (the game flow is at
+ * Finishline: the local rider has finished, the rollback ring has ended, no snapshot can be put back). A desync from
+ * here is reported as before (the server's bot takes the slot) but not recovered (PcNetClientWatchOn): the server's
+ * standings stand, the client shows the race as it has it to its end, then its results.
+ */
+void PcNetClientFinished(PcNetClient* c);
+
+/**
+ * Round N5: the desync under way is not recovered (no reload, no snapshot): the client watches on (no input sent),
+ * its hashes no longer compared, to its race's end. @p why says why, for the log.
+ */
+void PcNetClientWatchOn(PcNetClient* c, const char* why);
 
 /** The race was reloaded for a resync: forgets the simulated ticks, keeps the log and the connection. */
 void PcNetClientRestart(PcNetClient* c);
