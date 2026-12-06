@@ -31,6 +31,10 @@ SKY_AMBIENT = round(1.992 * 128)  # the sky's vertex colour: Tricky's sky node l
                                  # (SLUS_203.26 0x1c7a78; x 128 by 0x1ce140), 255 on the 0x80 scale (TRICKY.md 15.2)
 # Tricky's rail surfaces (the SSF spline words) -> the IR enum; provisional (TRICKY.md 9.5)
 RAIL_SURFACE = {13: 10, 12: 9, 5: 4, 1: 0}
+# Tricky's rails have no handplant flag; SSX 3's own grind rails carry it (spline m_iFlags bit 1, the handplant probe's
+# mask 2) by surface: metal 419 of 419, ice 16 of 16, wood 155 of 183, snow_packed 0 of 2 (sections ARA1, ASS1,
+# DRA4, ERA5). A grind rail takes it when its SSX 3 surface is one of these (round T5F5b; FREESTYLE.md 11.6)
+HANDPLANT_SURFACES = (10, 9, 4)    # metal, wood, ice
 MODE_BITS = {"FreerideMode": 1, "RaceMode": 2, "ShowoffMode": 4}     # IR: bit 0 freeride, 1 race, 2 freestyle
 RIDE_UP = 0.7                   # a face whose normal's z is at least this (45 degrees) faces up
 RIDE_SHARE = 0.5                # a collision piece with at least this share of its area facing up is ridden
@@ -591,7 +595,8 @@ def build(world, out, tex_base, unsupported, names=None, spline_names=None, trig
                               RAIL_SURFACE[surf]) for u in (i / 10 for i in range(11))]
             out_segs.append({"coef": [_h(x) for x in coef], "length": _h(sg["length"]),
                              "inv": None if inv is None else [_h(x) for x in inv]})
-        rails.append({"grind": grind, "handplant": False, "surface": RAIL_SURFACE.get(surf, -1) if grind else -1,
+        hand = grind and RAIL_SURFACE[surf] in HANDPLANT_SURFACES
+        rails.append({"grind": grind, "handplant": hand, "surface": RAIL_SURFACE.get(surf, -1) if grind else -1,
                       "active": True, "modes": modes, "segments": out_segs})
         prov["rails"].append({"id": sid, "src": {"words": [a, b], "surface": surf, "modes_from": source}})
 
