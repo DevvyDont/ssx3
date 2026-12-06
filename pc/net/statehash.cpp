@@ -269,6 +269,23 @@ void Init()
         HostLog("hash", "SSX3_EXIT_TICK: the run ends at race tick %d", sHash.exitTick);
 }
 
+/** Writes one hash line (@p prefix, then AI tick, race tick, AI state, the hash, the group hashes). */
+void WriteLine(const char* prefix, const cAI* ai, unsigned long long h, const unsigned int* g)
+{
+    char line[2 + 16 + 3 * 12 + kStateHashGroups * 9 + 8];
+    int n = snprintf(line, sizeof line, "%s%d %d %d %016llx", prefix, ai->AITick, ai->EventTimerTick,
+                     ai->CurrentAIState, h);
+    for (int i = 0; i < kStateHashGroups && n < (int)sizeof line; i++)
+        n += snprintf(line + n, sizeof line - n, g[i] ? " %08x" : " 0", g[i]);
+    if (sHash.file) {
+        fprintf(sHash.file, "%s\n", line);
+        if (++sHash.lines % 600 == 0)
+            fflush(sHash.file);
+    } else {
+        HostLog("hash", "%s", line);
+    }
+}
+
 } // namespace
 
 extern "C" unsigned long long PcStateHash(const struct cAI* ai, unsigned int* groups)
@@ -325,17 +342,7 @@ extern "C" void PcStateHashTickEnd(struct cGame* game)
     if (sHash.on) {
         unsigned int g[kStateHashGroups];
         unsigned long long h = PcStateHash(ai, g);
-        char line[16 + 3 * 12 + kStateHashGroups * 9 + 8];
-        int n = snprintf(line, sizeof line, "%d %d %d %016llx", ai->AITick, ai->EventTimerTick, ai->CurrentAIState, h);
-        for (int i = 0; i < kStateHashGroups && n < (int)sizeof line; i++)
-            n += snprintf(line + n, sizeof line - n, g[i] ? " %08x" : " 0", g[i]);
-        if (sHash.file) {
-            fprintf(sHash.file, "%s\n", line);
-            if (++sHash.lines % 600 == 0)
-                fflush(sHash.file);
-        } else {
-            HostLog("hash", "%s", line);
-        }
+        WriteLine("", ai, h, g);
     }
     if (sHash.exitTick >= 0 && ai->EventTimerTick >= sHash.exitTick) {
         HostLog("hash", "SSX3_EXIT_TICK: race tick %d (AI tick %d) reached: exiting", ai->EventTimerTick, ai->AITick);
@@ -344,4 +351,22 @@ extern "C" void PcStateHashTickEnd(struct cGame* game)
         sHash.file = 0;
         exit(0);
     }
+}
+
+/**
+ * A tick re-simulated by an online rollback (pc/net/rollback.cpp: the correction of a predicted tick): with
+ * SSX3_STATE_HASH=1, its line again, prefixed "c " (round N3I). The file's first-run line of that AI tick holds the
+ * prediction; the last "c" line of the tick, the state the confirmed inputs gave (what the server's own line holds).
+ * tools/online/compare_runs.py --corrected applies them; without it they are skipped.
+ * @param game the game module that has just re-simulated a tick
+ * @param h    the tick's hash (PcStateHash)
+ * @param g    its group hashes
+ */
+extern "C" void PcStateHashCorrected(struct cGame* game, unsigned long long h, const unsigned int* g)
+{
+    if (sHash.on < 0)
+        Init();
+    const cAI* ai = game ? game->AI : 0;
+    if (sHash.on && ai && ai->NumberOfRidersAllocated > 0)
+        WriteLine("c ", ai, h, g);
 }

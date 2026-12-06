@@ -26,6 +26,9 @@ unsigned long long PcStateHash(const struct cAI* ai, unsigned int* groups);
 struct cGame;
 void PcStateHashTickEnd(struct cGame* game);
 
+/** pc/net/rollback.cpp: an online correction's re-simulated tick, its hash line again marked "c " (round N3I). */
+void PcStateHashCorrected(struct cGame* game, unsigned long long h, const unsigned int* g);
+
 /** The name of group @p i (0 .. kStateHashGroups - 1), e.g. "r2.vel" or "rand.ai". */
 const char* PcStateHashGroupName(int i);
 

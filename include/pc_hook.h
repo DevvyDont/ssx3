@@ -313,6 +313,10 @@ PC_HOOK_DECL(spu_reverb_area, (short* start));
 struct cTransitionMan;
 PC_HOOK_DECL(transition_alpha, (struct cTransitionMan* tm, float* alpha));
 PC_HOOK_DECL(game_render_top, (struct cGame* game));
+/* Round N3I (pc/net/prerace.cpp; SESSION.md section 16.6): game_render_views (cGame::render, past its early returns,
+ * before the views are drawn): the online wait's camera behind the local rider stands in for the camera's own pose
+ * and lens for this render (game_render_top puts them back). Offline it does nothing. */
+PC_HOOK_DECL(game_render_views, (struct cGame* game));
 
 #else /* the PS2 build */
 

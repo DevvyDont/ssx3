@@ -3510,6 +3510,7 @@ bool cGame::render()
         cGame_renderVideo(this);
         return true;
     }
+    PC_HOOK(game_render_views, this); // PC: the online wait's camera behind the local rider (pc/net/prerace.cpp)
     cGarbageMan_Update();
     cPS2GraphicsMan* ps2GraphicsMan = GrMan;
     ps2GraphicsMan->mSpecTexID = ps2GraphicsMan->_EffectTexMap[ps2GraphicsMan->m_SpecularTextureId[6]];

@@ -10,10 +10,12 @@
 //
 // What is seen now (presentation only; nothing here reaches the simulation):
 //  - At the barrier the screen fades in on the start as the game holds it there (the views update on each held frame,
-//    each machine its own; the picture is the low shot along the gates the fly-by ends on, the local rider in view)
-//    with "WAITING FOR PLAYERS" in the HUD's big text, until the release; the countdown follows. The intro's held
-//    fade is not drawn from the barrier until it has run out after the release (hook transition_alpha); a black quad
-//    of our own fades out instead (hook game_render_top).
+//    each machine its own) with "WAITING FOR PLAYERS" in the HUD's big text, until the release; the countdown follows.
+//    Round N3I: the picture is the riding camera behind the local rider, the countdown's own, worked out on copies of
+//    the camera objects from the rider's pose (WaitCamera) and stood in for the intro's last shot only while a frame
+//    is drawn (hooks game_render_views / game_render_top); the countdown's camera then takes over in a 0.4 s blend.
+//    The intro's held fade is not drawn from the barrier until it has run out after the release (hook
+//    transition_alpha); a black quad of our own fades out instead (hook game_render_top).
 //  - The intro's skip: the player's Cross (read beside the neutral hold: PlatInputNeutralPresses) fades the intro to
 //    black over kFadeOutMs; then the rest of the pre-race runs unseen at up to 32 times real time (the vblank rate,
 //    cNullGraphicsMan's discard: the catch-up's way) and the barrier's fade-in follows. Every tick of the pre-race
@@ -21,10 +23,15 @@
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
+#include "placementnew.h"
 
 #include <stdio.h>
 #include <string.h>
 
+#include "camera/camera.h"
+#include "camera/cameraalgolist.h"
+#include "camera/race/directionchasealgo.h"
+#include "camera/race/racecontroller.h"
 #include "fe/ovstatehud.h"
 #include "main/game.h"
 #include "main/gamestate.h"
@@ -41,6 +48,9 @@
 #include "race.h"
 
 extern "C" void cGameViewMan_updateAll(void* p);
+extern "C" char* getenv(const char* name);  // not <stdlib.h> / <math.h>: their ulong clashes with common.h's
+extern "C" float sqrtf(float x);
+extern "C" unsigned int BXrandom[6];            // bx/bxrandom.cpp: the presentation's generator (cBxPseudoRng)
 extern "C" void PcNetDrawBigText(struct cOVStateHUD1P* h, const char* id, const char* fallback, float r, float g,
                                  float b, float a);           // pc/net/notice.cpp
 extern c2DRender* sPreG2D __asm__("G2D");
@@ -56,7 +66,8 @@ enum {
     kFadeOutMs = 350,               ///< the skip's fade to black
     kFadeInMs = 700,                ///< the barrier's fade in
     kTextInMs = 400,                ///< the waiting text's fade in, after the picture's
-    kAfterMs = 4000                 ///< after the release, the intro's fade stays undrawn this long (it has run out)
+    kAfterMs = 4000,                ///< after the release, the intro's fade stays undrawn this long (it has run out)
+    kBlendMs = 400                  ///< the wait's camera blends into the countdown's own over this long
 };
 const double kFastRate = 32.0;      ///< the skipped pre-race's tick rate (HostSetVblankRate's most)
 
@@ -115,6 +126,174 @@ void DrawBlack(float alpha)
     gm->m_pCurrentDrawState--;
 }
 
+/** The real camera's fields the wait's camera stands in for during a held frame's render (Swap / Unswap). */
+struct sCamFields {
+    cCameraController* controller;
+    tPose pose;
+    t4Matrix camMat;
+    t4Vector direction;
+    float view, nearZ, farZ;
+};
+
+// The wait's camera is worked out on copies (WaitCamera): the chase algorithm, its controller and list, and the
+// camera. Placement copies, never destroyed (their destructors would free what the originals own).
+unsigned char sAlgoBuf[sizeof(cDEFAULT_3ChaseAlgorithm)] __attribute__((aligned(16)));
+unsigned char sCtlBuf[sizeof(cChaseCameraController)] __attribute__((aligned(16)));
+unsigned char sListBuf[sizeof(cCameraAlgoList)] __attribute__((aligned(16)));
+unsigned char sCamBuf[sizeof(cCamera)] __attribute__((aligned(16)));
+cCameraAlgoListNode sNode;
+
+struct {
+    int on;                         ///< SSX3_WAIT_CAMERA (default 1; 0: the game's own picture, N3G's), -1 unread
+    int swapped;                    ///< the real camera holds the wait's camera (until Unswap)
+    cCamera* cam;
+    sCamFields saved;               ///< its own fields
+    sCamFields wait;                ///< the wait's camera, this frame
+    int frames;                     ///< frames drawn with the wait's camera; -1 after the blend (done this race)
+    unsigned long long takeoverNs;  ///< the countdown's camera took over (0: not yet): the blend's start
+} sView = {-1, 0, 0, {}, {}, 0, 0};
+
+void ReadFields(const cCamera* c, sCamFields* f)
+{
+    f->controller = c->Controller;
+    f->pose = c->Pose;
+    f->camMat = c->CamMat;
+    f->direction = c->Direction;
+    f->view = c->View;
+    f->nearZ = c->Near;
+    f->farZ = c->Far;
+}
+
+void WriteFields(cCamera* c, const sCamFields* f)
+{
+    c->Controller = f->controller;
+    c->Pose = f->pose;
+    c->CamMat = f->camMat;
+    c->Direction = f->direction;
+    c->View = f->view;
+    c->Near = f->nearZ;
+    c->Far = f->farZ;
+}
+
+/**
+ * The wait's camera: the countdown's riding camera, from the local rider's pose as the race camera works it out
+ * (within a few units of the countdown's first picture: Blend), on copies: the chase
+ * controller's riding algorithm (DEFAULT_3, the PS2's only riding camera: pc/fov.cpp) copied, snapped to its target
+ * (cLookAtChaseAlgorithm::snapCurrent, as cScriptObjCamera::OnEndObjectUse hands the view back to the chase camera)
+ * and updated once (updateAlgorithm, the countdown's first tick), then cCamera::updateCamMat on a copy of the camera
+ * whose controller is a copy holding only that algorithm (the pose, the ground test, the shake, the matrix and the
+ * lens). The real camera, controller, algorithm and BXrandom (the shake's draws) are untouched; the copies share the
+ * target (cRiderCameraTarget: getters only). cRenderStateMan's view state follows the copy's position, as each real
+ * camera update sets it (presentation; the countdown's own update sets it again).
+ * @return 1 with @p out filled, 0 when the camera is not the expected one (the game's own picture stays)
+ */
+int WaitCamera(cGame* game, sCamFields* out)
+{
+    cGameViewMan* vm = game->ViewMan;
+    cCamera* cam = vm && vm->m_uiNumView == 1 ? vm->PlayerCamera[0] : 0;
+    cChaseCameraController* chase = cam ? cam->ChaseController : 0;
+    if (!chase || !chase->Target || !chase->Target->Rider || !chase->AlgorithmList)
+        return 0;
+    cCameraAlgoListNode* head = chase->AlgorithmList->Head;
+    if (!head || head->Next || !head->Algorithm ||
+        head->Algorithm->AlgorithmType != CAMERA_ALGORITHM_CHASE_DEFAULT_3)
+        return 0;
+    unsigned int bx[6];
+    for (int i = 0; i < 6; i++)
+        bx[i] = BXrandom[i];
+    cDEFAULT_3ChaseAlgorithm* algo =
+        new (sAlgoBuf) cDEFAULT_3ChaseAlgorithm(*static_cast<cDEFAULT_3ChaseAlgorithm*>(head->Algorithm));
+    algo->snapCurrent();
+    algo->updateAlgorithm(0);
+    sNode = *head;
+    sNode.Algorithm = algo;
+    sNode.Weight = sNode.SmoothWeight = sNode.BlendRate = 1.0f;
+    sNode.Prev = sNode.Next = 0;
+    sNode.m_deleteAlgorithmOnDestruction = 0;
+    cCameraAlgoList* list = new (sListBuf) cCameraAlgoList(*chase->AlgorithmList);
+    list->Head = &sNode;
+    list->Length = 1;
+    cChaseCameraController* ctl = new (sCtlBuf) cChaseCameraController(*chase);
+    ctl->AlgorithmList = list;
+    cCamera* c = new (sCamBuf) cCamera(*cam);
+    c->Controller = ctl;
+    c->ChaseController = ctl;
+    c->snapResultAlgorithm();
+    c->updateCamMat();
+    ReadFields(c, out);
+    out->controller = cam->ChaseController;      // the riding camera's lens (pc/fov.cpp RidingWeight)
+    for (int i = 0; i < 6; i++)
+        BXrandom[i] = bx[i];
+    return 1;
+}
+
+/** Puts the real camera's own fields back after a held frame's render (or a frame that never rendered). */
+void Unswap()
+{
+    if (!sView.swapped)
+        return;
+    WriteFields(sView.cam, &sView.saved);
+    sView.swapped = 0;
+}
+
+/** A held frame: the real camera shows the wait's camera for its render (Unswap after it). */
+void Swap(cGame* game)
+{
+    Unswap();
+    if (!WaitCamera(game, &sView.wait))
+        return;
+    sView.cam = game->ViewMan->PlayerCamera[0];
+    ReadFields(sView.cam, &sView.saved);
+    WriteFields(sView.cam, &sView.wait);
+    sView.swapped = 1;
+    if (!sView.frames++)
+        HostLog("race", "waiting for players: the camera behind the local rider (the countdown's first)");
+}
+
+/**
+ * The countdown's first frames: the camera drawn goes from the wait's camera to the countdown's own (the game's, as
+ * this frame's update left it) over kBlendMs, eased (position lerped, rotation and lens blended), so the start has no
+ * cut where the two differ: the AI's restart at PreEvent's end (cAI::restart, every rider re-initialised) comes
+ * before the countdown's camera is built, so its first picture is a few units from the one worked out at the barrier.
+ */
+void Blend(cGame* game, float k)
+{
+    cCamera* cam = game->ViewMan->PlayerCamera[0];
+    if (!cam)
+        return;
+    k = k * k * (3.0f - 2.0f * k);
+    sCamFields now, mix;
+    ReadFields(cam, &now);
+    mix = now;
+    const tPose& a = sView.wait.pose;
+    mix.pose.P.x = a.P.x + (now.pose.P.x - a.P.x) * k;
+    mix.pose.P.y = a.P.y + (now.pose.P.y - a.P.y) * k;
+    mix.pose.P.z = a.P.z + (now.pose.P.z - a.P.z) * k;
+    float d = a.Q.x * now.pose.Q.x + a.Q.y * now.pose.Q.y + a.Q.z * now.pose.Q.z + a.Q.w * now.pose.Q.w;
+    float sgn = d < 0.0f ? -1.0f : 1.0f;    // the shorter way round
+    t4Vector q;
+    q.x = a.Q.x + (sgn * now.pose.Q.x - a.Q.x) * k;
+    q.y = a.Q.y + (sgn * now.pose.Q.y - a.Q.y) * k;
+    q.z = a.Q.z + (sgn * now.pose.Q.z - a.Q.z) * k;
+    q.w = a.Q.w + (sgn * now.pose.Q.w - a.Q.w) * k;
+    float n = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    if (n <= 0.0f)
+        return;
+    q.x /= n, q.y /= n, q.z /= n, q.w /= n;
+    mix.pose.Q = q;
+    mix.view = sView.wait.view + (now.view - sView.wait.view) * k;
+    cCamera* c = new (sCamBuf) cCamera(*cam);    // the matrix from the pose, as the game builds it
+    c->Pose = mix.pose;
+    c->cSimpleCamera::updateCamMat();
+    mix.camMat = c->CamMat;
+    mix.direction.x = c->CamMat.row[0].z, mix.direction.y = c->CamMat.row[1].z;
+    mix.direction.z = c->CamMat.row[2].z, mix.direction.w = 0.0f;
+    sView.cam = cam;
+    sView.saved = now;
+    WriteFields(cam, &mix);
+    sView.swapped = 1;
+}
+
 } // namespace
 
 /**
@@ -124,6 +303,9 @@ void DrawBlack(float alpha)
 extern "C" void PcPreRaceBegin(int on)
 {
     EndFast("a new load");
+    Unswap();
+    sView.frames = 0;
+    sView.takeoverNs = 0;
     memset(&s, 0, sizeof s);
     s.on = on;
     PlatInputNeutralPresses();      // a press before the race's load skips nothing
@@ -170,6 +352,7 @@ extern "C" void PcPreRaceHeldFrame(struct cGame* game)
         s.waitNs = HostMonotonicNs();
         HostLog("race", "waiting for players: the start shown");
     }
+    Unswap();
     if (game->ViewMan)
         cGameViewMan_updateAll(game->ViewMan);
 }
@@ -178,6 +361,7 @@ extern "C" void PcPreRaceHeldFrame(struct cGame* game)
 extern "C" void PcPreRaceRelease(void)
 {
     EndFast("released");
+    Unswap();
     if (!s.on || s.releaseNs)
         return;
     s.waiting = 0;
@@ -188,7 +372,47 @@ extern "C" void PcPreRaceRelease(void)
 extern "C" void PcPreRaceEnd(void)
 {
     EndFast("the race was left");
+    Unswap();
     s.on = 0;
+}
+
+/**
+ * game_render_views (cGame::render, before the views are drawn): from the barrier until the countdown's own camera
+ * takes over, the wait's camera stands in for the camera's for this render (WaitCamera, Swap; game_render_top puts
+ * the camera's own fields back). After the release the game stays in PreEvent for a frame with the intro's camera
+ * still current: that frame shows the wait's camera too, so the countdown's first picture follows it with no cut.
+ * @param game the game module
+ */
+extern "C" void PcHook_game_render_views(struct cGame* game)
+{
+    if (!s.on || !game || !game->ViewMan)
+        return;
+    if (sView.on < 0) {
+        const char* e = getenv("SSX3_WAIT_CAMERA");
+        sView.on = !(e && *e == '0');
+    }
+    cCamera* cam = game->ViewMan->PlayerCamera[0];
+    bool before = s.waiting || (s.releaseNs && game->mCurrentStateID == kGFSM_PreEvent && cam &&
+                                cam->Controller != cam->ChaseController);
+    if (sView.on && before && sView.frames >= 0 && !sView.takeoverNs) {
+        Swap(game);
+        return;
+    }
+    if (!s.releaseNs || sView.frames <= 0)
+        return;
+    if (!sView.takeoverNs) {
+        sView.takeoverNs = HostMonotonicNs();
+        const t4Vector& a = sView.wait.pose.P;
+        const t4Vector& b = cam ? cam->Pose.P : a;
+        HostLog("race", "the countdown's camera takes over from the wait's after %d frames (%.1f units apart): "
+                "blended over %d ms", sView.frames, sqrtf((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y) +
+                (b.z - a.z) * (b.z - a.z)), kBlendMs);
+    }
+    double t = MsSince(sView.takeoverNs) / kBlendMs;
+    if (t < 1.0)
+        Blend(game, (float)t);
+    else
+        sView.frames = -1;          // done for this race
 }
 
 /**
@@ -221,13 +445,14 @@ extern "C" void PcHook_game_render_top(struct cGame* game)
     if (s.waiting)
         black = 1.0f - (float)(MsSince(s.waitNs) / kFadeInMs);
     DrawBlack(black);
-    if (!s.waiting || !game->UI)
-        return;
-    static int hud;
-    if (!hud)
-        hud = GetHashValue32("hud");
-    cOVStateHUD1P* h = (cOVStateHUD1P*)game->UI->mStateStack.findState(hud);
-    float a = Clamp01((float)((MsSince(s.waitNs) - kFadeInMs * 0.5) / kTextInMs));
-    if (h && a > 0.0f)
-        PcNetDrawBigText(h, "kT_PCNetWaiting", "WAITING FOR PLAYERS", 1.0f, 1.0f, 1.0f, a);
+    if (s.waiting && game->UI) {
+        static int hud;
+        if (!hud)
+            hud = GetHashValue32("hud");
+        cOVStateHUD1P* h = (cOVStateHUD1P*)game->UI->mStateStack.findState(hud);
+        float a = Clamp01((float)((MsSince(s.waitNs) - kFadeInMs * 0.5) / kTextInMs));
+        if (h && a > 0.0f)
+            PcNetDrawBigText(h, "kT_PCNetWaiting", "WAITING FOR PLAYERS", 1.0f, 1.0f, 1.0f, a);
+    }
+    Unswap();                       // the frame is drawn: the camera's own fields back before the next update
 }

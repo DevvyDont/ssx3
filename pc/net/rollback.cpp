@@ -2139,6 +2139,8 @@ extern "C" int PcRollbackTickEnd(struct cGame* game)
         s.wrongFixed += !s.inOnline && h != r.hash;
         r.hash = h;
         memcpy(r.groups, g, sizeof g);
+        if (s.inOnline)
+            PcStateHashCorrected(game, h, g);   // the hash file's corrected line (round N3I)
         return 1;
     }
     char diff[400];

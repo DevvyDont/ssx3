@@ -81,3 +81,4 @@ pause_menu	src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	
 pause_quit	src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onWidgetEvent	online: Quit leaves the race as a drop for the menus, no Quit dialog (pc/net/pause.cpp)	-
 transition_alpha	src/visualfx/boardwakefx.cpp:cTransitionMan::render	online: the intro's held fade is not drawn while the start is shown at the load barrier (pc/net/prerace.cpp)	-
 game_render_top	src/main/ssxapp.cpp:cGame::render	online: the intro skip's fade to black, the barrier's fade in and WAITING FOR PLAYERS (pc/net/prerace.cpp)	-
+game_render_views	src/main/ssxapp.cpp:cGame::render	online: the wait at the load barrier shows the countdown's camera behind the local rider (pc/net/prerace.cpp)	-
