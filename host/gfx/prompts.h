@@ -53,6 +53,12 @@ int GfxPromptHasInput(int family, int device, int input);
  * bar draws the face buttons), the others the atlas cell at the swap's level and half-pixel move. @return 1 when drawn
  */
 int GfxPromptDrawInput(int family, int device, int input, const float box[4], float alpha, int layer);
+/**
+ * Round UX2 (pc/ui's prompt bar): family @p family's icon atlas (pc/assets/prompts/prompts_<family>.png, as the swap
+ * draws it: cells of width / 4 for the pads, 16 a row for the keyboard) as RGBA8, @p width x @p height; the caller
+ * deletes it (delete[]). @return 0 for family ps2 (the game's page) or when it cannot be read (the Linux host)
+ */
+unsigned char* GfxPromptLoadAtlas(int family, int* width, int* height);
 
 #ifdef __cplusplus
 extern "C" {

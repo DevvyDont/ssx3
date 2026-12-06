@@ -9,6 +9,7 @@
 #include "console.h"
 #include "framedump.h"
 #include "perfoverlay.h"
+#include "uipass.h"
 #include "../plat/perf.h"
 
 cGfxSoftwareBackend::cGfxSoftwareBackend(const char* dirVariable)
@@ -134,6 +135,7 @@ void cGfxSoftwareBackend::Draw(const sGfxDrawList& list)
 void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
 {
     PlatPerfPresented(list.mFrame, 0);      // round P1: the frame's end is this back end's picture
+    GfxUiFrame(list);                       // round UX2: the pc/ui list of this tick
     if (!mActive)
         return;
     if (list.mPresent[0] != 0x80 || list.mPresent[1] != 0x80 || list.mPresent[2] != 0x80) {
@@ -145,6 +147,7 @@ void cGfxSoftwareBackend::EndFrame(const sGfxDrawList& list)
             }
         }
     }
+    GfxUiDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // pc/ui (round UX2)
     GfxPerfOverlayDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // round P1
     GfxConsoleDrawRgba(mFrame, kGfxScreenWidth, kGfxScreenHeight, kGfxScreenWidth * 4);  // the dev console (C1)
     char path[1024];

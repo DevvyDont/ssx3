@@ -1,0 +1,201 @@
+// pc/ui/ui.h: the PC port's own menu layer (round UX2; notes/online/UX1.md sections 3 and 4). Host build only.
+//
+// A screen of the online menus is a thin cFEState of the game (the FE keeps its backdrop, transitions and sounds);
+// its 2D is drawn here instead of with the game's widgets. Immediate style: every frame the screen calls
+// PcUiBegin, builds its groups from the client's model (PcHub) with the calls below, and PcUiEnd hands the list to
+// the host's pass (host/gfx/uipass.h: D3D11 in one draw call; the software back end into its dumps).
+//   - **Canvas:** units of a 1080-high picture, as wide as the picture's shape (1440 at 4:3, 1920 at 16:9, 2520 at
+//     21:9). Groups anchor to the safe area's edges (64 units in; the setting ui_width caps its width), nothing
+//     stretches (memory native-ui-no-stretch).
+//   - **Ids:** every focusable item and every animated group has a stable name; a small table keeps its focus
+//     blend, age (slide / fade in) and shine.
+//   - **Focus:** items register their box each frame; the next frame's input moves the focus among them: spatial
+//     navigation (the gap to the next edge in the direction, nothing when they overlap across it, else twice the
+//     centre distance), hover focuses, click selects. Layers (a sheet over the screen): only the top one's items take
+//     input; the focus comes back to the item it left when a layer closes.
+//   - **Actions:** Confirm (Cross / A / Enter), Back (Triangle / Y / Esc: the game's convention), Alt (Square / X),
+//     Option (Circle / B), TabPrev / TabNext (L1 / R1), from the game's own input (the state's onInputBegin: pad and
+//     keyboard through cPCPadDevice) and the mouse (plat/pointer: hover, click, wheel = up / down). The prompt bar
+//     shows what works, by name, with the glyphs of the device in use: the game's button page (helpbutton_ps2) for
+//     PlayStation pads, the port's atlases for Xbox / Switch (pc/assets/prompts), key caps for the keyboard; its
+//     entries are clickable.
+//   - **Assets:** the game's own, read from the user's disc when the first screen opens (pc/ui/uiassets.cpp): the
+//     menu font FEFONT.SFN (made a distance field, so it scales and outlines cleanly) and the button page; nothing is
+//     added to the game's heaps or texture slots.
+// No simulation effect: pc/ui reads the model and the input, and never touches race state.
+#ifndef PC_UI_UI_H
+#define PC_UI_UI_H
+
+/** A box on the canvas. */
+struct PcUiRect {
+    float x, y, w, h;
+};
+
+/** The named actions (the prompt bar shows them by these). */
+enum PcUiAction {
+    kPcUiConfirm = 0,
+    kPcUiBack,
+    kPcUiAlt,
+    kPcUiOption,
+    kPcUiTabPrev,
+    kPcUiTabNext,
+    kPcUiUp,
+    kPcUiDown,
+    kPcUiLeft,
+    kPcUiRight,
+    kPcUiActions
+};
+
+/** PcUiItem's flags. */
+enum PcUiItemFlags {
+    kPcUiDisabled = 1,          ///< focusable, but Confirm only shakes it (the help line says why)
+    kPcUiDefault = 2,           ///< takes the focus when its layer opens
+    kPcUiFlip = 4               ///< left / right change its value (state.flip) instead of moving the focus
+};
+
+/** What PcUiItem reports for this frame. */
+struct PcUiItemState {
+    bool focused;
+    bool activated;             ///< Confirm or a click on it (not when disabled)
+    bool refused;               ///< Confirm on it while disabled
+    int flip;                   ///< -1 / +1: left / right on a kPcUiFlip item (a wheel step on it too)
+    float focus;                ///< 0 .. 1: the focus treatment's blend (120 ms)
+    float shine;                ///< 0 .. 1: the shine across it after it took the focus (500 ms), else 0
+};
+
+/** Text alignment and style (PcUiText's flags). */
+enum PcUiTextFlags {
+    kPcUiAlignLeft = 0,
+    kPcUiAlignCentre = 1,
+    kPcUiAlignRight = 2,
+    kPcUiShadow = 4,            ///< a soft dark shadow under it (on the backdrop)
+    kPcUiBold = 8               ///< heavier strokes (the field grown by a little)
+};
+
+/** Colours, 0xAABBGGRR. */
+const unsigned int kPcUiInk = 0xFFFFF7EAu;          ///< text (#eaf7ff)
+const unsigned int kPcUiMuted = 0xFFEAD6A9u;        ///< secondary text (#a9d6ea)
+const unsigned int kPcUiSoft = 0xFFF2E3BFu;         ///< tile body text (#bfe3f2)
+const unsigned int kPcUiSmall = 0xFFEAD39Fu;        ///< small captions (#9fd3ea)
+const unsigned int kPcUiOrange = 0xFF226AFFu;       ///< focus and primary (#ff6a22)
+const unsigned int kPcUiLime = 0xFF3CF0B8u;         ///< ready, ping, found (#b8f03c)
+const unsigned int kPcUiAmber = 0xFF3DC2FFu;        ///< waits, banners (#ffc23d)
+const unsigned int kPcUiRed = 0xFF4E4EFFu;          ///< errors
+const unsigned int kPcUiWhite = 0xFFFFFFFFu;
+
+// ---- frame ----
+/** Starts a frame: the canvas, the mouse, the queued actions moved onto last frame's items. */
+void PcUiBegin(void);
+/** Ends it: the list goes to the host's pass. */
+void PcUiEnd(void);
+/** Drops the focus and the layers' memory (a screen opens). */
+void PcUiReset(void);
+/**
+ * Logs the frames' cost since the last report (pc/ui's build, the host pass's CPU time, the quads; also at
+ * PcUiReset and every 3600 frames) as `[ui] cost (@p why)`: a screen leaving calls it.
+ */
+void PcUiCostReport(const char* why);
+/** The canvas's width (1080 high). */
+float PcUiWidth(void);
+/** The safe area: 64 units in from the canvas's edges, at most ui_width wide (centred). */
+PcUiRect PcUiSafe(void);
+/** The frame clock in ms (pc/ui's own frames at 59.94 Hz: deterministic for frame dumps). */
+unsigned int PcUiNowMs(void);
+/** The whole list's opacity (a screen fading out as it leaves). */
+void PcUiSetOpacity(float alpha);
+
+// ---- input ----
+/** Queues @p action (PcUiAction) for the next frame (the state's onInputBegin, the prompt bar's clicks). */
+void PcUiPushAction(int action);
+/** 1 when @p action came this frame and no item took it (Back, Alt, Option, the tabs); it is then taken. */
+int PcUiTake(int action);
+/** 1 when the mouse clicked inside @p r this frame (a non-focusable hit area: tabs, the docked search). */
+int PcUiClicked(const PcUiRect& r);
+
+// ---- items and layers ----
+/** Opens layer @p name over the screen (a sheet): its items take the input until PcUiPopLayer. */
+void PcUiPushLayer(const char* name);
+void PcUiPopLayer(void);
+/**
+ * Registers focusable item @p id with box @p r on the current layer; @p help is the line the prompt bar shows while
+ * it has the focus (may be 0). @return this frame's state
+ */
+PcUiItemState PcUiItem(const char* id, const PcUiRect& r, int flags, const char* help);
+/** The help line of the focused item ("" when none). */
+const char* PcUiHelp(void);
+/** 1 when the pad or the keys moved the focus this frame (the screen plays its navigation sound). */
+int PcUiFocusMoved(void);
+/** Moves the focus to item @p id (it takes it next frame). */
+void PcUiFocus(const char* id);
+/** 0 .. 1 over @p ms since @p id was first drawn (slide / fade in); restarts after it was gone a frame. */
+float PcUiAppear(const char* id, float ms);
+
+// ---- drawing (canvas units) ----
+/**
+ * A box: @p fill to @p fill2 (left to right, or top to bottom when @p vertical), corners rounded by @p radius
+ * (> 0) or the panels' chamfer (< 0: the top-right and bottom-left corners cut by -radius), an inner outline of
+ * @p stroke in @p line.
+ */
+void PcUiBox(const PcUiRect& r, unsigned int fill, unsigned int fill2, bool vertical, float radius, unsigned int line,
+             float stroke);
+/** A box slanted by @p skew (its top moves right by skew per unit above its middle), @p fill to @p fill2 top to
+ *  bottom: the title plate's end, the search's pips. */
+void PcUiSlantBox(const PcUiRect& r, unsigned int fill, unsigned int fill2, float skew);
+/** A soft shadow / glow of a box (blur @p soft). */
+void PcUiShadow(const PcUiRect& r, unsigned int colour, float radius, float soft);
+/** A circle (@p stroke > 0: a ring of that width in @p line inside its edge). */
+void PcUiCircle(float cx, float cy, float radius, unsigned int fill, unsigned int line, float stroke);
+/** A hexagon (points left and right): the level / progress slot. */
+void PcUiHexagon(float cx, float cy, float radius, unsigned int fill, unsigned int line, float stroke);
+/** The glass panel (dark teal, an inner ice line and the top light, chamfered) of the prototype. */
+void PcUiPanel(const PcUiRect& r, float alpha);
+/** The focus treatment: orange fill, white inner edge (@p t its blend 0 .. 1) and the shine (@p shine). */
+void PcUiFocusBox(const PcUiRect& r, float t, float shine, bool disabled);
+/**
+ * Text in the game's menu font at @p size units (a line's height; the capitals are about 0.7 of it), top-left at
+ * (@p x, @p y) (or its centre / right per @p flags). @return its width
+ */
+float PcUiText(float x, float y, float size, unsigned int colour, const char* text, int flags);
+/** The width of @p text at @p size. */
+float PcUiTextWidth(float size, const char* text);
+/** @p text wrapped into lines of at most @p width. @return the height drawn (lines x @p size x 1.15) */
+float PcUiTextWrap(float x, float y, float width, float size, unsigned int colour, const char* text, int flags);
+/** The height PcUiTextWrap would take. */
+float PcUiTextHeight(float width, float size, const char* text);
+/** The glyph of @p action (PcUiAction) for the device in use, @p h high, left edge at @p x. @return its width */
+float PcUiGlyph(float x, float cy, float h, int action, float alpha);
+/** A spinner (the search running). */
+void PcUiSpinner(float cx, float cy, float radius);
+/**
+ * The prompt bar at the canvas's bottom: the help line on the left, then each of @p n entries (@p actions[i] with
+ * @p labels[i]) on the right, clickable (a click queues its action).
+ */
+void PcUiPromptBar(const char* help, const int* actions, const char* const* labels, int n);
+/** A colour @p c with its alpha times @p a. */
+unsigned int PcUiAlpha(unsigned int c, float a);
+/** The mix of colours @p a and @p b by @p t. */
+unsigned int PcUiMix(unsigned int a, unsigned int b, float t);
+
+// ---- assets (pc/ui/uiassets.cpp) ----
+/** Loads the game's font and button page from the disc and builds the atlas, once. @return 1 when ready */
+int PcUiAssetsLoad(void);
+
+/** One glyph of the menu font: its box from the pen (source pixels), advance, and atlas cell (0 .. 1). */
+struct PcUiGlyphInfo {
+    float x, y, w, h;           ///< the cell's box from the pen and the line's top, source pixels (padding included)
+    float advance;
+    float u0, v0, u1, v1;
+    int ink;                    ///< 0: a space (an advance only)
+};
+/** The glyph of character @p code, or 0. */
+const PcUiGlyphInfo* PcUiFontGlyph(unsigned int code);
+enum {
+    kPcUiFontLine = 28,         ///< the menu font's line, source pixels (the baseline at 23)
+    kPcUiFontSpread = 6         ///< the distance field's alpha 0 .. 1 spans this many source pixels
+};
+/** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
+int PcUiPageGlyph(int action, float uv[4], float* w, float* h);
+/** The atlas rect of pad-atlas cell @p cell of family @p family (the port's Xbox / Switch icons). @return 0: none */
+int PcUiFamilyCell(int family, int cell, float uv[4]);
+
+#endif /* PC_UI_UI_H */

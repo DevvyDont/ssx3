@@ -411,6 +411,15 @@ void Fit(float aspect, float w, float h, const float unit[2], float* fw, float* 
 
 } // namespace
 
+unsigned char* GfxPromptLoadAtlas(int family, int* width, int* height)
+{
+    char name[64];
+    if (family <= kGfxPromptPS2 || family >= kGfxPromptFamilies)
+        return 0;
+    snprintf(name, sizeof name, "prompts_%s.png", kFamilyName[family]);
+    return LoadPng(name, width, height);
+}
+
 void GfxPromptNoteTexture(int id, const void* shape)
 {
     if (id < 0 || id >= kGfxMaxTextures)

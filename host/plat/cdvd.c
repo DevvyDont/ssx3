@@ -20,6 +20,7 @@
 #include "hostlog.h"
 #include "overlay.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <stdio.h>
 #include <fcntl.h>
@@ -162,6 +163,58 @@ static void TraceWalk(unsigned int lsn, unsigned int size, const char* dir, int 
         at += len;
     }
     free(buf);
+}
+
+long PlatCdReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size)
+{
+    unsigned char pvd[SECTOR];
+    unsigned int lsn, len;
+    const char* p = path;
+
+    if (ReadAt(pvd, SECTOR, 16ull * SECTOR) != SECTOR || pvd[0] != 1 || memcmp(pvd + 1, "CD001", 5))
+        return -1;
+    lsn = Le32(pvd + 156 + 2);
+    len = Le32(pvd + 156 + 10);
+    while (*p) {                        // one directory level a step: find the component in the directory's records
+        const char* end = strchr(p, '/');
+        size_t plen = end ? (size_t)(end - p) : strlen(p);
+        unsigned char* dir = malloc(len);
+        unsigned int off = 0, found = 0;
+        if (!dir || ReadAt(dir, len, (unsigned long long)lsn * SECTOR) != (long)len) {
+            free(dir);
+            return -1;
+        }
+        while (off < len && !found) {
+            unsigned char rl = dir[off], nl;
+            if (rl == 0) {              // records never cross a sector
+                off = (off / SECTOR + 1) * SECTOR;
+                continue;
+            }
+            nl = dir[off + 32];
+            size_t k = 0;
+            while (k < plen && k < nl && toupper(dir[off + 33 + k]) == toupper((unsigned char)p[k]))
+                k++;
+            if (k == plen && (nl == plen || dir[off + 33 + plen] == ';')) {
+                lsn = Le32(&dir[off + 2]);
+                len = Le32(&dir[off + 10]);
+                found = 1;
+            }
+            off += rl;
+        }
+        free(dir);
+        if (!found)
+            return -1;
+        p += plen;
+        while (*p == '/')
+            p++;
+    }
+    if (size)
+        *size = len;
+    if (at >= len || n == 0)
+        return 0;
+    if (n > len - at)
+        n = len - at;
+    return ReadAt(buf, n, (unsigned long long)lsn * SECTOR + at) == (long)n ? (long)n : -1;
 }
 
 static const char* TraceName(unsigned int lsn, unsigned int* offset)

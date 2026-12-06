@@ -131,4 +131,10 @@ cUIState* PcHubNewTrackPicker(cUIEngine* engine);
  *  hub (@p from 0) or Quick Match (1). */
 cUIState* PcHubNewRiders(cUIEngine* engine, int from);
 
+// ---- round UX2: the hub on pc/ui (pc/hub/hubplay.cpp) ----
+/** 1 when the setting online_ui picks the pc/ui screens (new, the default); 0: H1's pages (h1). */
+int PcHubNewUi(void);
+/** The hub on pc/ui: the frame and the Play tab (@p focus 3: the Riders tab, as PcHubNewHub's). */
+cUIState* PcHubNewPlay(cUIEngine* engine, int focus);
+
 #endif /* PC_HUB_HUBPAGE_H */

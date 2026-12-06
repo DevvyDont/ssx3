@@ -52,6 +52,13 @@ const char* PlatOverlayPathAt(int index, int* mount);
 /** The disc image's size in sectors (host/plat/cdvd.c); the overlay's extents start past it. */
 unsigned int PlatCdImageSectors(void);
 
+/**
+ * Round UX2 (pc/ui's assets): reads @p n bytes at byte @p at of the disc's file @p path ("DATA/UI/FE_1.SSH": the
+ * image's own file, not a mounted one) into @p buf; @p n 0 only finds it. @p size (may be 0) receives the file's size.
+ * @return the bytes read, or -1 when the file is missing or the read fails
+ */
+long PlatCdReadPath(const char* path, unsigned int at, void* buf, unsigned int n, unsigned int* size);
+
 /** 1 when SSX3_FILE_LOG names a file-access log. */
 int PlatFileLogOn(void);
 

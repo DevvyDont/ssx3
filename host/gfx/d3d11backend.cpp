@@ -30,6 +30,7 @@ cGfxBackend* GfxCreateD3D11Backend()
 #include "framepace.h"
 #include "fsr1.h"
 #include "perfoverlay.h"
+#include "uipass.h"
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
 #include "../plat/perf.h"
@@ -3747,6 +3748,8 @@ void cGfxD3D11Backend::present(const sGfxDrawList& list)
     int x = r[0] + (int)((float)r[2] * mActive[0] / mFrameW + 0.5f);
     int w = (int)((float)r[2] * mActive[2] / mFrameW + 0.5f);
     finalPass(mBackBufferView, x, r[1], w, r[3], w == mActive[2] && r[3] == mActive[3], list);
+    GfxUiFrame(list);                       // pc/ui over the picture (round UX2)
+    GfxUiDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight, r);
     GfxPerfOverlayDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // round P1
     GfxConsoleDrawD3D11(mDevice, mContext, mBackBufferView, mBackWidth, mBackHeight);  // the dev console (round C1)
     GfxPerfGpuEnd(mContext);
