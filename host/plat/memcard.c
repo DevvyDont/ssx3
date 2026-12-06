@@ -191,7 +191,7 @@ static int Split(const McCard* card, const char* path, int wild, McPath* out)
                 out->n--;
             continue;
         }
-        // a getdir pattern's last component only has to match: any bytes (the game passes one it never filled)
+        // a getdir pattern's last component is matched, never stored, so its wildcards (* ?) skip ValidName
         if (out->n == kMcMaxDepth || !(wild && *s == 0 ? 1 : ValidName(name)))
             return kMcResNoEntry;
         strcpy(out->part[out->n++], name);
