@@ -27,10 +27,10 @@ The port (TRICKY.md 24.3): each emitter becomes an SSX 3 tParticleData (SizeFina
 3's own static-emitter code and renderer (pc/tracks/particles.cpp). A fire is (an emitter, a delay, a place):
 - in a chain emitted as a world script (scripts.py), a PlayAudio call whose SoundId is MARK | the fire's index (the
   host's world-sound hook hands it to pc/tracks; SSX 3's scripts have no wait, so the delay is the fire's);
-- in a chain that is not a script, an `instances` row: `start` (fired when the world is entered), `pickup` (a gem:
-  pc/tracks/race.cpp's pickup fires it), `hit` (a rider's object hit on the instance) or `boost` (a speed or trick
-  boost's hit chain, records 17 / 18: the row carries the boost's box, and pc/tracks/particles.cpp runs Tricky's
-  static-object test on presented ticks; round R2H, TRICKY.md 26.3).
+- in a chain that is not a script, an `instances` row: `start` (fired when the world is entered), `pickup` (a gem or
+  a speed or trick boost, records 14 / 17 / 18: pc/tracks/race.cpp's pickup fires it when Tricky's static-object test
+  takes it in the tick; round R5, TRICKY.md 28) or `hit` (a rider's object hit on the instance). Round R2H's `boost`
+  rows (IR 1.19 / 1.20: the boost's box, tested again on presented ticks) are no longer written.
 """
 
 import struct
@@ -53,7 +53,7 @@ PRESET_ALPHA = {0: 0x2A, 1: 0x6A, 2: 0x89, 3: 0x44, 4: 0x46, 5: 0x48, 6: 0x81, 7
 ALPHA_BLEND = {0x48: "add", 0x44: "alpha", 0x46: "darken", 0x89: "modulate", 0x42: "subtract", 0x2A: "opaque",
                0x6A: "none", 0x81: "inverse", 0x49: "brighten"}
 MARK = 0x40000000                       # a PlayAudio SoundId with this bit is a particle fire (pc/tracks)
-EVENTS = ("start", "pickup", "hit", "boost")
+EVENTS = ("start", "pickup", "hit")
 SITES = {"dispatch": "elf:0x13d130", "emitter": "elf:0x147cf8", "setup": "elf:0x1d8490", "update": "elf:0x147e60",
          "draw": "elf:0x1d8bc8", "images": "elf:0x1caef8", "blend": "elf:0x1c03e8"}
 
@@ -106,7 +106,8 @@ class Fires:
 
 def walk(s, e, obj, t=0.0, depth=0, out=None):
     """Effect @p e run on Tricky instance @p obj -> [(target, effect, emitter record, t)] and whether it holds a
-    pickup (record 14): the waits add to t, an apply (7) runs its effect on its instance."""
+    pickup (record 14, the gem; 17 / 18, the speed and trick boosts: round R5): the waits add to t, an apply (7) runs
+    its effect on its instance."""
     out = [] if out is None else out
     pickup = False
     if not 0 <= e < len(s["effects"]) or depth > 8:
@@ -119,7 +120,7 @@ def walk(s, e, obj, t=0.0, depth=0, out=None):
             tgt, te = struct.unpack_from("<2i", r, 8)
             if 0 <= tgt < len(s["instances"]):
                 pickup |= walk(s, te, tgt, t, depth + 1, out)[1]
-        elif typ == R_PICKUP:
+        elif typ == R_PICKUP or typ in R_BOOSTS:
             pickup = True
         elif is_emitter(r):
             out.append((obj, e, r, t))
@@ -140,11 +141,11 @@ def _tables(world):
     return names, blend
 
 
-def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov, box_of=None):
+def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov):
     """The particles chunk (particles.json's object, particles.bin's bytes) or (None, None): @p fires holds the script
     carriers' fires (scripts.build ran), @p ir_id: Tricky instance -> its IR instance id or None, @p slot_effect: (s,
-    n, slot) -> effect, @p box_of: Tricky instance -> its collision box for Tricky's test ({centre, axes, world_box,
-    test}) or None (a boost row needs one: IR 1.19)."""
+    n, slot) -> effect. A hit chain holding a pickup (a gem or a boost) makes `pickup` rows: the pickup behaviour's
+    hit fires them (pc/tracks/race.cpp; round R5: a boost's too, so one test takes it)."""
     rows, lost = [], {}
     for n in range(len(s["instances"])):
         iid = ir_id(n)
@@ -162,21 +163,11 @@ def build(world, up, s, fires, ir_id, slot_effect, unsupported, prov, box_of=Non
                 lost[why] = lost.get(why, 0) + len(found)
                 continue
             ev = "pickup" if pickup and event == "hit" else event
-            box = None
-            if ev == "hit" and any(struct.unpack_from("<i", r, 0)[0] in R_BOOSTS for r in s["effects"][e]):
-                # a speed / trick boost (records 17 / 18; TRICKY.md 26.3): its hit is Tricky's static-object test, which
-                # the port's collision never reports for a trigger-only object; the row carries the box for it
-                box = box_of(n) if box_of else None
-                if box is None:
-                    why = "on a boost without a box object"
-                    lost[why] = lost.get(why, 0) + len(found)
-                    continue
-                ev = "boost"
             for obj, eff, rec, t in found:
                 tgt = ir_id(obj)
                 k = fires.fire(rec, eff, t, at=None if obj == n or tgt is not None else obj,
                                target=tgt if obj != n and tgt is not None else None)
-                rows.append(dict({"instance": iid, "event": ev, "fire": k}, **({"box": box} if box else {})))
+                rows.append({"instance": iid, "event": ev, "fire": k})
     for why, c in sorted(lost.items()):
         unsupported.append({"source": "tricky:%s.SSF:effects" % up,
                             "what": "particles: %d emitter record(s) %s (TRICKY.md 24)" % (c, why)})

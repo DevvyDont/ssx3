@@ -1,8 +1,9 @@
 """The compiled world's particle member (round R2F; notes/tracks/COMPILER.md 23): data/worlds/<world>.ptc.
 
-Little-endian: "PCTP", u32 version 2 (1: round R2F, no boxes), u32 the image count, u32 the emitter count, u32 the
-fire count, u32 the row count, u32 the script carrier's mark (PlayAudio SoundId bit: IR.md 26), u32 the box count;
-then
+Little-endian: "PCTP", u32 version 3 (1: round R2F; 2: round R2H, the boost rows' boxes; 3: round R5, no boxes: a
+boost's rows are `pickup` rows, fired by pc/tracks/race.cpp's one test), u32 the image count, u32 the emitter count,
+u32 the fire count, u32 the row count, u32 the script carrier's mark (PlayAudio SoundId bit: IR.md 26), u32 0 (version
+2's box count); then
 - per image (20 bytes): char[8] the name, u16 width, u16 height, u32 the offset into the pixels, u32 the size;
 - per emitter (0xD8 bytes): an SSX 3 tParticleData (include/render/particle.h): the IR's 0xCC parameter bytes, then
   SizeFinal = Size, NumFlipTextures 0, FlipTextureRate 0; its TextureId is the member's image index and its
@@ -10,17 +11,14 @@ then
 - per fire (76 bytes): u16 the emitter, u16 the delay (60 Hz frames), u32 the target's compiled handle (0xFFFFFFFF:
   the instance that fires it), u32 1 when a matrix follows the place (0: none), f32[16] the matrix (row vectors);
 - per row (8 bytes, sorted by handle): u32 a compiled handle (every handle of the IR instance), u16 the event (0
-  start, 1 pickup, 2 hit, 3 boost), u16 the fire;
-- per box (76 bytes, sorted by handle; one per handle with a boost row): u32 the handle, f32 the centre[3], f32 the
-  three half-extent vectors[9], f32 the world box[6] (min, max): Tricky's static-object test (round R2H);
+  start, 1 pickup, 2 hit), u16 the fire;
 - the images' pixels: RGBA8 row-major, PS2 alpha (0x80 opaque).
 pc/tracks/particles.cpp reads it; it is render only (no part of the sim id).
 """
 import struct
 
-PTC_VERSION = 2
+PTC_VERSION = 3
 HEAD = struct.Struct("<4s7I")
-BOX = struct.Struct("<I18f")
 IMAGE = struct.Struct("<8sHHII")
 FIRE = struct.Struct("<HHII16f")
 ROW = struct.Struct("<IHH")
@@ -28,7 +26,7 @@ ROW = struct.Struct("<IHH")
 # SSX 3's own BlendModes 0-3)
 BLEND = {"opaque": 1, "add": 7, "alpha": 5, "none": 3, "modulate": 4, "darken": 6, "inverse": 8, "subtract": 9,
          "brighten": 10}
-EVENT = {"start": 0, "pickup": 1, "hit": 2, "boost": 3}
+EVENT = {"start": 0, "pickup": 1, "hit": 2}
 SIZE_AT, TEX_AT, BLEND_AT = 0x10, 0xC4, 0xC8
 NO_HANDLE = 0xFFFFFFFF
 
@@ -61,13 +59,13 @@ def member(ir, low, handles_of, mark):
             raise PtcError("particles: fire target %s has no compiled handle" % f["target"])
         at = [f32(x) for x in f["at"]] if "at" in f else [0.0] * 16
         out.append(FIRE.pack(f["emitter"], f["delay"], tgt[0] if tgt else NO_HANDLE, 1 if "at" in f else 0, *at))
+    if any(r["event"] not in EVENT for r in p.get("instances", [])):
+        raise PtcError("particles: a `boost` row (IR 1.19 / 1.20, tested on presented ticks): reimport the track "
+                       "(IR 1.21: the boost is a pickup and its rows `pickup` rows)")
     rows = sorted((hd, EVENT[r["event"]], r["fire"]) for r in p.get("instances", []) for hd in hs(r["instance"]))
     out.extend(ROW.pack(*r) for r in rows)
-    boxes = sorted({hd: r["box"] for r in p.get("instances", []) if r.get("box") for hd in hs(r["instance"])}.items())
-    out.extend(BOX.pack(hd, *[f32(x) for x in b["centre"] + [c for a in b["axes"] for c in a] + b["world_box"]])
-               for hd, b in boxes)
     out[0] = HEAD.pack(b"PCTP", PTC_VERSION, len(p["images"]), len(p["emitters"]), len(p["fires"]), len(rows), mark,
-                       len(boxes))
+                       0)
     return ("data/worlds/%s.ptc" % low, b"".join(out) + bytes(ir.particle_images or b""))
 
 

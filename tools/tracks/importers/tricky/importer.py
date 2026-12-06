@@ -42,7 +42,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 25           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 26           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -74,6 +74,9 @@ IMPORTER_VERSION = 25           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 25: Tricky's jump word decoded (km/h from bit 2, two trick flags); its reset
                                 # placement and path switch ported as rider_rules reset_in_place / path_scoring
                                 # (IR 1.20, R4), held at SSX 3's rules (true) for now (R4B)
+                                # 26: the speed and trick boosts as pickups (IR 1.21, R5): `effect` speed_boost /
+                                # trick_boost, their particle rows `pickup` rows (no box); rider rule
+                                # powerup_keeps_top_speed false (Tricky's 0x1179a4)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -121,11 +124,12 @@ LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch
 # ELF this importer knows): its form of cRider::applyJumpPop returns after the take-off event, so neither of SSX 3's
 # later penalties exists in Tricky, on any course.
 RULE_SITE = {"early_takeoff_damping": "elf:0x1284e0", "vertical_takeoff_loss": "elf:0x1284e0",
-             "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830"}
+             "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830",
+             "powerup_keeps_top_speed": "elf:0x1179a4"}
 # reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): with
 # either one on, four computers grind Merqury's corridor paths 27-36 (TRICKY.md 27.6); false once that is understood
 RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False, "reset_in_place": True,
-               "path_scoring": True}
+               "path_scoring": True, "powerup_keeps_top_speed": False}
 RULE_EVIDENCE = {
     "early_takeoff_damping": "Tricky's take-off (0x1284e0) has no early take-off damping: SSX 3 scales the velocity "
                              "by 0.694 within 0.54 s of a landing off its superpipes (RECON_U.md 1.4.1)",
@@ -138,7 +142,11 @@ RULE_EVIDENCE = {
                       "inside one: SSX 3 resets at the rider's own path position + 50 cm (TRICKY.md 27)",
     "path_scoring": "Tricky's path switch (0x118830) picks the AI path by distance (the probe 800 cm ahead along the "
                     "velocity, the path's point 800 cm on) less a bonus for a computer by the path's weight (extra "
-                    "100), with no occupancy, difficulty or random term: SSX 3's cComputer::scorePath (TRICKY.md 27)"}
+                    "100), with no occupancy, difficulty or random term: SSX 3's cComputer::scorePath (TRICKY.md 27)",
+    "powerup_keeps_top_speed": "Tricky's rider update (0x1179a4) caps the ground speed at 3347.22 while the speed "
+                               "boost's timer (rider +308, record 17) runs, the cap of a boost with the meter above "
+                               "2/3: SSX 3's terminal velocity (cRider::updateTerminalVelocity) ignores its power-up "
+                               "timer (TRICKY.md 28)"}
 
 
 class ImportError_(Exception):
@@ -344,19 +352,9 @@ def build(world):
     # the crowds chunk (IR 1.12; TRICKY.md 22.6): CROWD.SSH's images, the crowd models' materials, the CrowdBoxes
     out.crowds = crowds.build(world, up, out, sd, data, pbd, scripts, unsupported)
     # the particles chunk (IR 1.15; TRICKY.md 24): the emitters, their fires, PARTICLE.SSH's images they draw
-    pmodels = pbd.models(data)[0]
-
-    def box_of(n):
-        """A box object's collision box and world box for Tricky's static-object test (the gems' test: IR 1.17)."""
-        rec = sd["records"][sd["instances"][n]]
-        if rec[5] != ssf.METHOD_BOX:
-            return None
-        centre, axes = behaviours._box(sd, rec, pinst[n], pmodels, 0.0, 0.0)
-        return {"centre": centre, "axes": axes, "test": "sphere_box",
-                "world_box": [behaviours._hex(x) for x in pinst[n]["box"][0:6]]}
     iid_of = lambda n: "tricky:%s.PBD:instance:%d" % (up, n) if n in ir_of else None
     out.particles, out.particle_images = particles.build(
-        world, up, sd, fires, iid_of, scripts.slot_effect, unsupported, out.provenance, box_of)
+        world, up, sd, fires, iid_of, scripts.slot_effect, unsupported, out.provenance)
     # the screens chunk (IR 1.19; TRICKY.md 26): Tricky's waving flags and the jumbotron's video
     out.screens, out.screen_frames = screens.build(world, up, sd, data, pinst, iid_of, names, world_objects._bake,
                                                    unsupported, out.provenance)

@@ -1,3 +1,4 @@
+#include "pc_hook.h"
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
@@ -2814,6 +2815,7 @@ void cRider::updateTerminalVelocity()
             }
         }
     }
+    PC_HOOK(track_powerup_speed, this, &boostFactor);   // PC: Tricky's speed boost's top speed (pc/tracks/race.cpp)
     const float crouchFactor = (motionState == 0) ? mSlewed[4].cur : 1.0f;
     float speeds[2];
     float newTerminalVelocity;

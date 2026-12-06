@@ -39,6 +39,8 @@
 //      the rider's AI path by its speed x 0.8 s, by Tricky's reset path choice and reset point (pc/tracks/aipath.cpp).
 //    - kRulePathWeights (manifest rider_rules.path_scoring false; round R4): the AI path switch scores by distance and
 //      the path's weight, Tricky's (pc/tracks/aipath.cpp).
+//    - kRulePowerUpTopSpeed (manifest rider_rules.powerup_keeps_top_speed false; round R5, TRICKY.md 28): hook
+//      track_powerup_speed: while a speed power-up runs, cRider::updateTerminalVelocity takes a full boost's row.
 //    - Fixed for the race: the member is read when the world is picked, so prediction and re-simulation agree.
 // 4. Start lanes in the air (round T5B): hook track_start, after cRider::initPath put a rider at its start lane
 //    (cRider::putAt drops it onto the ground below). A lane of an imported track whose stored start lies more than
@@ -151,8 +153,9 @@ struct Target {
 struct Pickup {
     Force where;            ///< where a rider takes it: `box`, `axisLen`, `world` and `test` (the force fields unused)
     unsigned int handle;    ///< the gem's drawn instance
-    float value;            ///< the multiplier: 2, 3 or 5
-    unsigned int flags;     ///< kPickupDead: its chain then makes it dead (hidden, no collision)
+    float value;            ///< the multiplier: 2, 3 or 5; a boost's time in s (kPickupSpeed, kPickupTrick)
+    unsigned int flags;     ///< kPickupDead: its chain then makes it dead (hidden, no collision); kPickupSpeed or
+                            ///< kPickupTrick (version 12, round R5): Tricky's speed or trick boost, not a gem
 };
 
 enum {
@@ -162,10 +165,12 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 11,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 12,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
-                            ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test
+                            ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
+                            ///< (R5): the speed and trick boosts as pickups (kPickupSpeed / kPickupTrick), the rules
+                            ///< word's kRulePowerUpTopSpeed
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
@@ -175,10 +180,15 @@ enum {
     kPickupSize = 60,       ///< a pickup: its box (12 f32), u32 drawn handle, f32 multiplier, u32 flags
     kPickupSize11 = 88,     ///< a version-11 pickup: version 6's 60 bytes, f32 world box[6], u32 test
     kPickupDead = 1,
+    kPickupSpeed = 2,       ///< version 12: Tricky's speed boost (record 17), the value its time in s
+    kPickupTrick = 4,       ///< version 12: Tricky's trick boost (record 18), the value its time in s
     kCrackedSize = 16,      ///< a Cracked pane: u32 drawn handle, u32 hit handle, u32 cover handle, f32 strength
     kRuleNoTakeoffDamping = 1,  ///< the rules word: no early take-off damping (hook takeoff_damping)
     kRuleResetAhead = 2,        ///< the rules word: Tricky's reset placement (hooks track_reset_begin / _path)
     kRulePathWeights = 4,       ///< the rules word: Tricky's path switch (hook track_path_switch)
+    kRulePowerUpTopSpeed = 8,   ///< the rules word: a speed power-up rides at a full boost's top speed (version 12;
+                                ///< hook track_powerup_speed)
+    kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
     kForceFlat = 1,
@@ -446,7 +456,8 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (ver >= 8)
         fsize = kForceSize8;
     const unsigned int psize = ver >= 11 ? kPickupSize11 : kPickupSize;
-    if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights))
+    if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed) ||
+        (ver < 12 && (rules & kRulePowerUpTopSpeed)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
@@ -537,6 +548,9 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         k.where.test = psize == kPickupSize11 ? Le32(p + 84) : (unsigned int)kTestPosition;
         if (k.where.test != kTestPosition && k.where.test != kTestSphereBox)
             HostFatal("tracks", "%s: %s: pickup %u: test %u", world, want, i, k.where.test);
+        const unsigned int known = ver >= 12 ? kPickupDead | kPickupSpeed | kPickupTrick : kPickupDead;
+        if ((k.flags & ~known) || (k.flags & kPickupSpeed && k.flags & kPickupTrick) || !(k.value > 0.0f))
+            HostFatal("tracks", "%s: %s: pickup %u: flags %#x, value %g", world, want, i, k.flags, (double)k.value);
     }
     sRace.nPickups = (int)npk;
     sRace.showoffClock = (int)clock;
@@ -928,19 +942,74 @@ int Live(const tInstanceRecord* rec)
 }
 
 /**
- * The pickups (round T5F; FREESTYLE.md 2): a rider that hits a live gem takes it, as Tricky's hit chain does
- * (0x11e660, then State 2): SSX 3's cRider::flagEventTrickMultiplier (Tricky's rule: in the air or on a rail, the
- * current trick's multiplier rises to the gem's; the HUD shows it, the multiplier sound plays), then the gem is dead
- * (hidden, no collision) for the rest of the run. The hit is Tricky's rider-versus-static-objects test (round R2G;
- * TRICKY.md 25.3: 0x125088 -> 0x25b878, the body as the forces' Acts): the rider's body box overlaps the gem's world
- * box and its sphere reaches the gem's box through a face. A gem's death is Tricky's State 2: the factory deletes the
- * object's node (its spin) and makes the dead node (0x13c5d0), which is SSX 3's cInstanceNode::makeThisDead (a
+ * Whether Tricky's rider-versus-static-objects test runs for @p r (round R5; TRICKY.md 28.4): Tricky calls it
+ * (0x125088) from the updates of its motion states 1, 2 and 3 only (0x108378, 0x10a0d8, 0x10b0d0: the air, the
+ * ground, a rail: SSX 3's MS_Air, MS_Ground, MS_Railslide), so a rider in a wipeout or a reset takes nothing; nor does
+ * one in SSX 3's own handplant (no Tricky state) or past the finish line (the port's rule since T5F).
+ */
+int TakesPickups(cRider* r)
+{
+    const int ms = r->getMotionState();
+    return (ms == MS_Ground || ms == MS_Air || ms == MS_Railslide) && r->mFinishTime < 0.0f;
+}
+
+/** @p r's speed (cm/s), for the log. */
+float Speed(cRider* r)
+{
+    const float x = r->mVelocity.x, y = r->mVelocity.y, z = r->mVelocity.z;
+    return __builtin_sqrtf(x * x + y * y + z * z);
+}
+
+/**
+ * Tricky's speed boost (effect record 17, 0x11e910) on @p r: its speed power-up timer (rider +308, counted down by
+ * 1/60 a frame at 0x117914) becomes max(itself, @p t) s. It is SSX 3's mPowerUpBoostTimer, which SSX 3 reads by
+ * Tricky's rules: the ground push of cGroundMotion::getBoostForce (Tricky's 0x109950: max(the boost, 5.5 x the path
+ * factor)), cRider::updateBoost's countdown, the boost trail; the top speed is the rider rule kRulePowerUpTopSpeed
+ * (hook track_powerup_speed). SSX 3's own event, cRider::flagEventSpeedBoost, adds the time and plays the icon sound
+ * and the announcer (Tricky: its HUD message, 0x2340b8); it is called with what Tricky's max adds, then the timer is
+ * stored as the max itself (an add can round).
+ */
+void SpeedBoost(cRider* r, float t)
+{
+    const float was = r->mPowerUpBoostTimer;
+    r->flagEventSpeedBoost(was < t ? t - was : 0.0f);
+    r->mPowerUpBoostTimer = was < t ? t : was;
+}
+
+/**
+ * Tricky's trick boost (effect record 18, 0x11e930) on @p r: its trick power-up timer (rider +312) becomes max(itself,
+ * @p t) s and its glow flag (+316) is set. It is SSX 3's mPowerUpTrickTimer (its glow, cTrickBoostFX, reads the timer
+ * itself): SSX 3's spin control turns faster while it runs (Tricky: x 1.6 on a jump's spin rates, 0x100598; SSX 3:
+ * x 2, cSpinControl::update), and a landing ends it (Tricky: leaving the air, 0x108368; SSX 3: a landing that earns
+ * boost, cRider::flagEventLand). SSX 3's event, cRider::flagEventTrickBoost, plays its sounds (Tricky: HUD message,
+ * 0x234308), as SpeedBoost.
+ */
+void TrickBoost(cRider* r, float t)
+{
+    const float was = r->mPowerUpTrickTimer;
+    r->flagEventTrickBoost(was < t ? t - was : 0.0f);
+    r->mPowerUpTrickTimer = was < t ? t : was;
+}
+
+/**
+ * The pickups (round T5F; FREESTYLE.md 2): a rider that hits a live pickup takes it, as Tricky's hit chain does.
+ *  - A gem (0x11e660, then State 2): SSX 3's cRider::flagEventTrickMultiplier (Tricky's rule: in the air or on a rail,
+ *    the current trick's multiplier rises to the gem's; the HUD shows it, the multiplier sound plays).
+ *  - A speed or trick boost (version 12, round R5; TRICKY.md 28: records 17 / 18, nine particle records, State 2):
+ *    SpeedBoost, TrickBoost.
+ * Then it is dead (hidden, no collision) for the rest of the run, and its particle rows fire (presentation; not in a
+ * re-simulation). The hit is Tricky's rider-versus-static-objects test (round R2G; TRICKY.md 25.3: 0x125088 ->
+ * 0x25b878, the body as the forces' Acts), for a rider TakesPickups allows: the rider's body box overlaps the
+ * pickup's world box and its sphere reaches the pickup's box through a face. The boosts' hit is the same test (R2H's
+ * second, presented-tick test in pc/tracks/particles.cpp is gone). A death is Tricky's State 2: the factory deletes the
+ * object's node (a gem's spin) and makes the dead node (0x13c5d0), which is SSX 3's cInstanceNode::makeThisDead (a
  * cDeadNode for the record); the drawn and collide bits are cleared as before. The instance records and nodes are the
- * state (game memory, in the rollback set); riders in the AI's order, one rider per gem.
+ * state (game memory, in the rollback set; cWorld::resetMap restores them on a restart), as are the riders' power-up
+ * timers; riders in the AI's order, one rider per pickup.
  */
 void Pickups(cGame* game, cAI* ai)
 {
-    if (sRace.nPickups && !sRace.pickupsChecked) {     // the log only: how many gems the world's tables hold
+    if (sRace.nPickups && !sRace.pickupsChecked) {     // the log only: how many pickups the world's tables hold
         int live = 0;
         for (int k = 0; k < sRace.nPickups; k++)
             live += Live(InstanceOf(game, sRace.pickup[k].handle));
@@ -955,7 +1024,7 @@ void Pickups(cGame* game, cAI* ai)
         cRider* who = 0;
         for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && !who; i++) {
             cRider* r = ai->Riders[i];
-            if (!r || r->getMotionState() == kRiderResetting || r->mFinishTime >= 0.0f)
+            if (!r || !TakesPickups(r))
                 continue;
             const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
             RiderBody b;
@@ -966,18 +1035,29 @@ void Pickups(cGame* game, cAI* ai)
         if (!who)
             continue;
         const int state = who->getMotionState();
-        who->flagEventTrickMultiplier(g.value);
+        if (g.flags & kPickupSpeed)
+            SpeedBoost(who, g.value);
+        else if (g.flags & kPickupTrick)
+            TrickBoost(who, g.value);
+        else
+            who->flagEventTrickMultiplier(g.value);
         if (g.flags & kPickupDead) {
             if (rec->m_pActiveNode)
-                rec->m_pActiveNode->makeThisDead();     // the spin's node goes, a cDeadNode takes the record
+                rec->m_pActiveNode->makeThisDead();     // a gem's spin node goes, a cDeadNode takes the record
             rec->m_iFlags &= ~(kInstDrawn | kInstCollides);
         }
         if (!PcRollbackResimulating()) {
-            PcTracksParticlesFire(g.handle, PCTRACKS_PARTICLE_PICKUP);    // the gem's burst (presentation only)
+            PcTracksParticlesFire(g.handle, PCTRACKS_PARTICLE_PICKUP);    // its burst (presentation only)
             sRace.taken++;
-            HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g",
-                    who->mAIIndex, k, (double)g.value, state, ai->AITick,
-                    who->mMetrix ? (double)who->mMetrix->CurTrickPointMult : 0.0);
+            if (g.flags & (kPickupSpeed | kPickupTrick))
+                HostLog("tracks", "rider %d took pickup %d (%s boost %g s) in motion state %d at AI tick %d: speed "
+                        "%g cm/s, timers %g / %g s", who->mAIIndex, k, g.flags & kPickupSpeed ? "speed" : "trick",
+                        (double)g.value, state, ai->AITick, (double)Speed(who), (double)who->mPowerUpBoostTimer,
+                        (double)who->mPowerUpTrickTimer);
+            else
+                HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g",
+                        who->mAIIndex, k, (double)g.value, state, ai->AITick,
+                        who->mMetrix ? (double)who->mMetrix->CurTrickPointMult : 0.0);
         }
     }
 }
@@ -1329,6 +1409,20 @@ extern "C" int PcHook_takeoff_damping(cRider* rider)
 {
     (void)rider;
     return PcTracksActive() && (sRace.rules & kRuleNoTakeoffDamping) != 0;
+}
+
+/**
+ * Hook track_powerup_speed (cRider::updateTerminalVelocity, the boost row of its top-speed table just picked from
+ * mBoostStrength): Tricky caps a rider on the ground at 3347.22 cm/s while its speed boost's timer runs (0x1179a4),
+ * the cap of a boost with the meter above 2/3, against 2788.84 unboosted; SSX 3's top speed ignores its power-up timer.
+ * A world whose rules word has kRulePowerUpTopSpeed (Tricky) takes SSX 3's row for that boost (3: mBoostStrength 1.0,
+ * the bar above 2/3) while the rider's mPowerUpBoostTimer runs. SSX 3's smoothing (0.9, 0.97 down), its air limit and
+ * its fakie rule stay.
+ */
+extern "C" void PcHook_track_powerup_speed(cRider* rider, int* boostRow)
+{
+    if (PcTracksActive() && (sRace.rules & kRulePowerUpTopSpeed) != 0 && rider->mPowerUpBoostTimer > 0.0f)
+        *boostRow = kFullBoostRow;
 }
 
 /** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */

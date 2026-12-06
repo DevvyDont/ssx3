@@ -248,6 +248,10 @@ PC_HOOK_DECL_INT(track_path_switch, (struct cRider* rider, int keep));
  * imported track's lane that starts in the air is put back at its own height (pc/tracks/race.cpp). */
 struct t4Vector;
 PC_HOOK_DECL(track_start, (struct cRider* rider, struct t4Vector* pos, struct t4Vector* dir));
+/* cRider::updateTerminalVelocity, the boost row of its top-speed table just picked from mBoostStrength (0-3): an
+ * imported track whose source game rides a speed power-up at a full boost's top speed (Tricky's 0x1179a4) takes row 3
+ * while the rider's mPowerUpBoostTimer runs (rider_rules, pc/tracks/race.cpp; round R5). */
+PC_HOOK_DECL(track_powerup_speed, (struct cRider* rider, int* boostRow));
 /* cSSXAudio::StartLocationMusic (the hub test) and cSSXAudio::GetSongCategory: the race's location id, which an
  * imported track's location 22 answers as its host event's location (pc/tracks/location.cpp); and the mountain
  * radio's peak ambience (@p type: the caller's ePeakBit, kPEAKBIT_FromLocation to take it from the location). */

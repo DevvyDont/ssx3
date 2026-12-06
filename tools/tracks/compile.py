@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 25   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 26   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -75,6 +75,8 @@ COMPILER_VERSION = 25   # bumped when the output for the same IR changes (2: T2'
                         # boxes, R2H)
                         # 25: IR 1.20: the rules word's BEH_RULE_RESET_AHEAD and BEH_RULE_PATH_WEIGHTS (rider_rules
                         # reset_in_place / path_scoring false), the AI paths' weights in their attributes, R4
+                        # 26: IR 1.21: the speed and trick boosts as pickups (.beh version 12: BEH_PICKUP_SPEED /
+                        # _TRICK, the rules word's BEH_RULE_POWERUP_TOP_SPEED), the .ptc's version 3 (no boxes), R5
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -310,15 +312,20 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 11
+BEH_MAGIC, BEH_VERSION = b"PCTB", 12
 BEH_HEADER = struct.Struct("<4s16I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
                                         # scores: gold, silver, bronze (points; 0 0 0 none) (v7)
 BEH_PICKUP_DEAD = 1                     # a pickup's flags: its hit makes it dead (hidden, no collision)
+BEH_PICKUP_SPEED, BEH_PICKUP_TRICK = 2, 4   # a pickup's flags (v12): its effect, Tricky's speed boost (record 17) or
+                                        # trick boost (18), the value its time in s; neither: the trick multiplier
+BEH_PICKUP_EFFECT = {"trick_multiplier": 0, "speed_boost": BEH_PICKUP_SPEED, "trick_boost": BEH_PICKUP_TRICK}
 BEH_RULE_NO_TAKEOFF_DAMPING = 1         # the rules word: no early take-off damping (hook takeoff_damping)
 BEH_RULE_RESET_AHEAD = 2                # the rules word: Tricky's reset placement (hooks track_reset_begin / _path)
 BEH_RULE_PATH_WEIGHTS = 4               # the rules word: Tricky's path switch by distance, weight (track_path_switch)
+BEH_RULE_POWERUP_TOP_SPEED = 8          # the rules word: a speed power-up's top speed is a full boost's (v12;
+                                        # track_powerup_speed)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
 BEH_HIDE, BEH_NO_COLLISION, BEH_ANIM = 1, 2, 4    # a toggle target's actions (anim: IR 1.7, a scripted door)
@@ -376,14 +383,17 @@ def behaviour_member(ir, handles_of=None):
     a force adds f32 its world box (min, max), u32 its test (BEH_TESTS) and u32 its triangle count; a mesh force's
     triangles follow the volumes' in the triangle block (COMPILER.md 22), version 11 (9 and 10 are round R4's): a
     pickup adds f32 its world box (min, max) and u32 its test (BEH_TESTS: 0 the rider's position in its box, an IR
-    before 1.17; 1 Tricky's sphere against its box; COMPILER.md 25).
+    before 1.17; 1 Tricky's sphere against its box; COMPILER.md 25), version 12: a pickup's flags carry its effect
+    (BEH_PICKUP_SPEED, BEH_PICKUP_TRICK: Tricky's speed and trick boosts, the value their time in s) and the rules
+    word BEH_RULE_POWERUP_TOP_SPEED (rider_rules powerup_keeps_top_speed false; COMPILER.md 27).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
     rr = ir.manifest.get("rider_rules", {})
     rules = (BEH_RULE_NO_TAKEOFF_DAMPING if rr.get("early_takeoff_damping", True) is False else 0) | \
         (BEH_RULE_RESET_AHEAD if rr.get("reset_in_place", True) is False else 0) | \
-        (BEH_RULE_PATH_WEIGHTS if rr.get("path_scoring", True) is False else 0)
+        (BEH_RULE_PATH_WEIGHTS if rr.get("path_scoring", True) is False else 0) | \
+        (BEH_RULE_POWERUP_TOP_SPEED if rr.get("powerup_keeps_top_speed", True) is False else 0)
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
     if not vols and not beh and not rules and not clock and not medals[0]:
@@ -445,7 +455,9 @@ def behaviour_member(ir, handles_of=None):
                 continue        # not in this mode's world (the gems: Showoff only)
             wb = [int(x, 16) for x in b["world_box"]] if "world_box" in b else [0] * 6
             pickups += struct.pack("<12I3I6II", *(_box_words(b) + [hs[0], int(b["value"], 16),
-                                                                   BEH_PICKUP_DEAD if b["dead"] else 0] + wb +
+                                                                   (BEH_PICKUP_DEAD if b["dead"] else 0) |
+                                                                   BEH_PICKUP_EFFECT[b.get("effect",
+                                                                                           "trick_multiplier")]] + wb +
                                                   [BEH_TESTS[b.get("test")]]))
             npk += 1
         elif b["kind"] == "lap_gate":

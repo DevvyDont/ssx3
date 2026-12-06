@@ -33,6 +33,10 @@ and is described (not transcribed) in TRICKY.md 13.
   stand-in for the sphere, tested against the rider's position) and is listed as unsupported. In Showoff a rider in
   the air or on a rail (Tricky's states 1 / 3) raises the current trick's multiplier to the value (0x155cd0: SSX 3's
   cRider::flagEventTrickMultiplier does the same).
+  Round R5 (IR 1.21; TRICKY.md 28): the speed and trick boosts are pickups too, `effect` speed_boost (record 17,
+  0x11e910: the rider's speed power-up timer +308 = max(itself, value)) and trick_boost (record 18, 0x11e930: the
+  trick power-up timer +312 = max(itself, value), +316 = 1); `value` is then the time in s (5 / 15, Aloha's 3 / 10).
+  Their chains: the record, nine particle records, State 2. A gem's `effect` is trick_multiplier (absent before 1.21).
 """
 
 import math
@@ -47,6 +51,8 @@ ANIM_OBJECT = 256           # the node an object's animation starts with (TRICKY
 LAP_CODE = 12               # the race-line event code of the lap marker (TRICKY.md 10.2, 13.4)
 LAP_PASSES = 4              # the game's counter for a course with the lap marker: the start section + 3 laps
 PICKUP_RECORD = 14          # an effect record: a pickup, f32 +8 its multiplier (0x11e660; TRICKY.md 18.1)
+PICKUP_EFFECTS = {PICKUP_RECORD: "trick_multiplier", 17: "speed_boost", 18: "trick_boost"}   # f32 +8 the value:
+                            # records 17 / 18 its time in s (0x11e910, 0x11e930; TRICKY.md 28)
 STATE_NODE, STATE_DEAD = 5, 2   # a State node (+12 its argument): 2 makes the object dead (scripts.STATE_DEAD)
 HIT_SLOT = 1                # a slot set's entry for a rider's hit
 PICKUP_MARGIN = 150.0       # cm added to the box of a pickup that is not a box object (none on the disc): tested
@@ -107,15 +113,16 @@ def _nodes(s, e):
 
 
 def _pickup(s, e):
-    """Effect @p e's pickup: (its multiplier, whether a State node then makes the object dead), or None."""
+    """Effect @p e's pickup: (its value, whether a State node then makes the object dead, its effect: PICKUP_EFFECTS),
+    or None. The first pickup record counts (no chain on the disc holds two)."""
     recs = s["effects"][e]
-    vals = [struct.unpack_from("<f", r, 8)[0] for r in recs
-            if struct.unpack_from("<i", r)[0] == PICKUP_RECORD and len(r) >= 12]
+    vals = [(struct.unpack_from("<f", r, 8)[0], PICKUP_EFFECTS[struct.unpack_from("<i", r)[0]]) for r in recs
+            if struct.unpack_from("<i", r)[0] in PICKUP_EFFECTS and len(r) >= 12]
     if not vals:
         return None
     dead = any(k == STATE_NODE and len(r) >= 16 and struct.unpack_from("<i", r, 12)[0] == STATE_DEAD
                for k, r in _nodes(s, e))
-    return vals[0], dead
+    return vals[0][0], dead, vals[0][1]
 
 
 def _unit(v):
@@ -183,6 +190,8 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
                 centre, axes = _box(s, rec, ins, models, 0.0 if box else PICKUP_MARGIN, 0.0)
                 p = {"kind": "pickup", "value": _hex(pick[0]), "dead": pick[1], "centre": centre, "axes": axes,
                      "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid}
+                if pick[2] != "trick_multiplier":
+                    p["effect"] = pick[2]       # IR 1.21: a speed or trick boost (a gem's stays implicit)
                 if box:     # Tricky's test (IR 1.17): the world boxes overlap, the sphere reaches the box's face
                     p.update({"test": FORCE_TESTS[rec[5]], "world_box": [_hex(x) for x in ins["box"][0:6]]})
                 else:
@@ -191,7 +200,8 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
                                                                                                 PICKUP_MARGIN)})
                 out.append(p)
                 prov.setdefault("behaviours", []).append({"id": sid, "src": {
-                    "name": names.get(n, ""), "node": "pickup", "effect": e}})
+                    "name": names.get(n, ""), "node": "pickup" if pick[2] == "trick_multiplier" else pick[2],
+                    "effect": e}})
             for kind, r in _nodes(s, e):
                 if n in scripted and kind not in FORCE_NODES:
                     continue

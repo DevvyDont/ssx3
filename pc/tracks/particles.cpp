@@ -12,11 +12,10 @@
 // The port runs SSX 3's own static-emitter code (tParticleEmitter init / setupEmitter / step / stepContinous) and
 // draws through the renderer's RenderParticleEmitter, as cStaticEmitter::render1 does, from hook
 // track_particles_render (cGame::render, after SSX 3's own particles). The fires come from the world scripts'
-// PlayAudio (SoundId mark | fire: hook track_world_sound, pc/tracks/sounds.cpp), a gem's pickup (pc/tracks/race.cpp),
-// a rider's object hit (hook track_object_hits, pc/tracks/hits.cpp), the world's start, and a speed or trick boost's
-// hit (round R2H): Tricky's static-object test (0x125088 -> 0x25b878, TRICKY.md 25.3: the rider's body box against the
-// boost's world box, then its sphere against the boost's box through a face), run here on presented ticks because the
-// port's collision never reports a trigger-only object; the boost's chain ends it (State 2), so it fires once.
+// PlayAudio (SoundId mark | fire: hook track_world_sound, pc/tracks/sounds.cpp), a pickup taken (a gem, or since round
+// R5 a speed or trick boost: pc/tracks/race.cpp's Pickups, Tricky's static-object test in the tick; round R2H's own
+// test of the boosts on presented ticks is gone), a rider's object hit (hook track_object_hits, pc/tracks/hits.cpp) and
+// the world's start.
 // Presentation only: the emitters live in host memory, their random seeds come from this file's generator (never
 // BXrand: cStaticEmitter::setupEmitter's randomize is not called), they advance on presented ticks only (nothing
 // happens in a rollback's re-simulation), and no game state is read back from them.
@@ -30,11 +29,7 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include "ai/ai.h"
 #include "ai/rider.h"
-#include "be/be.h"
-#include "be/beintcharacter.h"
-#include "be/beinterface.h"
 #include "bx/appman.h"
-#include "intersect/riderspheretree.h"
 #include "main/game.h"
 #include "render/graphicsman.h"
 #include "render/particle.h"
@@ -52,29 +47,18 @@
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern "C" void* malloc(unsigned long size);
 extern "C" void free(void* p);
-extern "C" float sqrtf(float x);
 
 namespace {
 
-const unsigned int kHeader = 32;        ///< "PCTP", version, counts, the mark, the box count (ptcmember.py HEAD)
-const unsigned int kImage = 20, kData = 0xD8, kFire = 76, kRow = 8, kBox = 76;
-const float kRiderSphere = 100.0f;      ///< Tricky's rider sphere (cm) x the character's scale (race.cpp's)
-const int kRiderResetting = 3;          ///< cRider motion state 3: the reset (race.cpp's)
+const unsigned int kHeader = 32;        ///< "PCTP", version, counts, the mark, 0 (ptcmember.py HEAD)
+const unsigned int kImage = 20, kData = 0xD8, kFire = 76, kRow = 8;
 const int kMaxLive = 512;               ///< emitters alive at once (Snowdream: ~90 endless ones on its props)
 const int kMaxPending = 256;            ///< delayed fires
 const int kMaxImages = 38;              ///< PARTICLE.SSH's table
 const unsigned int kNoHandle = 0xFFFFFFFFu;
 const unsigned int kMaxMember = 4u << 20;
 
-enum { kStart = 0, kPickup = 1, kHit = 2, kBoost = 3 };
-
-/** A boost's box (one per handle with boost rows): Tricky's static-object test against it. */
-struct Box {
-    unsigned int handle;
-    float c[3], axis[3][3], len[3];     ///< the centre, the half-extent vectors and their lengths
-    float world[6];                     ///< the world box (min, max)
-    int done;                           ///< fired: the boost's chain ended it (State 2)
-};
+enum { kStart = 0, kPickup = 1, kHit = 2 };
 
 struct Fire {
     int emitter, delay;
@@ -111,8 +95,7 @@ struct Pending {
 
 struct Particles {
     int loaded, made;
-    int nImages, nEmitters, nFires, nRows, nBoxes;
-    Box* box;
+    int nImages, nEmitters, nFires, nRows;
     unsigned int mark;
     unsigned char* member;
     Image image[kMaxImages];
@@ -300,73 +283,7 @@ void FireRows(unsigned int handle, int event)
     }
     if (fired && Log())
         HostLog("tracks", "particles: instance 0x%x fired its %s rows", handle,
-                event == kPickup ? "pickup" : event == kHit ? "hit" : event == kBoost ? "boost" : "start");
-}
-
-/**
- * Tricky's sphere against a box (0x23b6e8, in the box's frame; race.cpp's SphereBox): through a face only, the centre
- * within the box on the other two axes and within @p r of the face. @return 1 when it reaches box @p x
- */
-int SphereBox(const Box& x, const float* c, float r)
-{
-    const float d[3] = {c[0] - x.c[0], c[1] - x.c[1], c[2] - x.c[2]};
-    float s[3];
-    int out = -1;
-    for (int a = 0; a < 3; a++) {
-        if (!(x.len[a] > 0.0f))
-            return 0;
-        s[a] = d[0] * x.axis[a][0] + d[1] * x.axis[a][1] + d[2] * x.axis[a][2];
-        s[a] = (s[a] < 0.0f ? -s[a] : s[a]) / x.len[a];
-        if (s[a] > x.len[a]) {
-            if (out >= 0)
-                return 0;
-            out = a;
-        }
-    }
-    return out < 0 || s[out] < x.len[out] + r;
-}
-
-/**
- * The boosts' hits (0x125088 -> 0x25b878 -> 0x13bd40, as race.cpp's Pickups tests the gems): a rider not resetting
- * and not finished whose body box (its sphere tree, race.cpp's Body) overlaps a boost's world box and whose sphere
- * reaches the boost's box fires the boost's rows once. Reads the riders only.
- */
-void Boosts(cGame* game)
-{
-    cAI* ai = game ? game->AI : 0;
-    if (!ai || !sPt.nBoxes)
-        return;
-    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
-        cRider* r = ai->Riders[i];
-        const cRiderSphereTree* t = r ? r->mSphereTree : 0;
-        if (!t || r->getMotionState() == kRiderResetting || r->mFinishTime >= 0.0f)
-            continue;
-        float c[3] = {t->boundCen.x, t->boundCen.y, t->boundCen.z}, lo[3], hi[3];
-        for (int k = 0; k < 3; k++)
-            lo[k] = hi[k] = c[k];
-        for (int s = 0; s < t->listLen && s < 20; s++) {
-            const float q[3] = {t->sphList[s].cen.x, t->sphList[s].cen.y, t->sphList[s].cen.z};
-            for (int k = 0; k < 3; k++) {
-                lo[k] = q[k] - t->sphList[s].rad < lo[k] ? q[k] - t->sphList[s].rad : lo[k];
-                hi[k] = q[k] + t->sphList[s].rad > hi[k] ? q[k] + t->sphList[s].rad : hi[k];
-            }
-        }
-        cBECharacterInterface* ch = (cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character);
-        const float rad = kRiderSphere * ch->getScale(r->mAIIndex);
-        for (int b = 0; b < sPt.nBoxes; b++) {
-            Box& x = sPt.box[b];
-            int apart = x.done || !Instance(x.handle);
-            for (int k = 0; k < 3 && !apart; k++)
-                apart = hi[k] < x.world[k] || lo[k] > x.world[3 + k];
-            if (apart || !SphereBox(x, c, rad))
-                continue;
-            x.done = 1;
-            if (Log())
-                HostLog("tracks", "particles: rider %d hit boost 0x%x at presented tick %d", i, x.handle,
-                        sPt.presented);
-            FireRows(x.handle, kBoost);
-        }
-    }
+                event == kPickup ? "pickup" : event == kHit ? "hit" : "start");
 }
 
 /** The images as textures (on the first draw after the load; the graphics manager owns them until Clear). */
@@ -429,17 +346,15 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
         return;
     unsigned char* b = len >= kHeader && len <= kMaxMember ? (unsigned char*)malloc(len) : 0;
     if (!b || PlatOverlayReadPath(path, off, b, len, 0) != (long)len || memcmp(b, "PCTP", 4) != 0 ||
-        Le32(b + 4) != 2)
-        HostFatal("tracks", "%s: %s is not a version-2 particle member: recompile the track (tools/tracks/compile.py)",
+        Le32(b + 4) != 3 || Le32(b + 28) != 0)
+        HostFatal("tracks", "%s: %s is not a version-3 particle member: recompile the track (tools/tracks/compile.py)",
                   world, want);
     sPt.member = b;
     sPt.nImages = (int)Le32(b + 8), sPt.nEmitters = (int)Le32(b + 12), sPt.nFires = (int)Le32(b + 16);
-    sPt.nRows = (int)Le32(b + 20), sPt.mark = Le32(b + 24), sPt.nBoxes = (int)Le32(b + 28);
+    sPt.nRows = (int)Le32(b + 20), sPt.mark = Le32(b + 24);
     const unsigned long tables = kHeader + kImage * (unsigned long)sPt.nImages + kData * (unsigned long)sPt.nEmitters +
-                                 kFire * (unsigned long)sPt.nFires + kRow * (unsigned long)sPt.nRows +
-                                 kBox * (unsigned long)sPt.nBoxes;
+                                 kFire * (unsigned long)sPt.nFires + kRow * (unsigned long)sPt.nRows;
     if (sPt.nImages < 1 || sPt.nImages > kMaxImages || sPt.nEmitters < 1 || sPt.nFires < 1 || tables > len ||
-        sPt.nBoxes < 0 || sPt.nBoxes > sPt.nRows ||
         !sPt.mark)
         HostFatal("tracks", "%s: %s: bad counts", world, want);
     const unsigned char* p = b + kHeader;
@@ -457,8 +372,7 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     sPt.data = (tParticleData*)malloc(sizeof(tParticleData) * (unsigned long)sPt.nEmitters);
     sPt.fire = (Fire*)malloc(sizeof(Fire) * (unsigned long)sPt.nFires);
     sPt.row = (Row*)malloc(sizeof(Row) * (unsigned long)(sPt.nRows + 1));
-    sPt.box = (Box*)malloc(sizeof(Box) * (unsigned long)(sPt.nBoxes + 1));
-    if (!sPt.data || !sPt.fire || !sPt.row || !sPt.box)
+    if (!sPt.data || !sPt.fire || !sPt.row)
         HostFatal("tracks", "particles: out of memory");
     for (int i = 0; i < sPt.nEmitters; i++, p += kData)
         memcpy(&sPt.data[i], p, kData);         // little-endian words, as the host's
@@ -473,20 +387,8 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     for (int i = 0; i < sPt.nRows; i++, p += kRow) {
         Row& r = sPt.row[i];
         r.handle = Le32(p), r.event = Le16(p + 4), r.fire = Le16(p + 6), r.busy = 0, r.lit = 0;
-        if (r.fire >= sPt.nFires || r.event > kBoost || (i && r.handle < sPt.row[i - 1].handle))
+        if (r.fire >= sPt.nFires || r.event > kHit || (i && r.handle < sPt.row[i - 1].handle))
             HostFatal("tracks", "%s: %s: row %d", world, want, i);
-    }
-    for (int i = 0; i < sPt.nBoxes; i++, p += kBox) {
-        Box& x = sPt.box[i];
-        x.handle = Le32(p), x.done = 0;
-        for (int k = 0; k < 3; k++) {
-            x.c[k] = LeF(p + 4 + 4 * k);
-            for (int j = 0; j < 3; j++)
-                x.axis[k][j] = LeF(p + 16 + 12 * k + 4 * j);
-            x.len[k] = sqrtf(x.axis[k][0] * x.axis[k][0] + x.axis[k][1] * x.axis[k][1] + x.axis[k][2] * x.axis[k][2]);
-        }
-        for (int k = 0; k < 6; k++)
-            x.world[k] = LeF(p + 52 + 4 * k);
     }
     for (int i = 0; i < sPt.nEmitters; i++)
         if (sPt.data[i].TextureId < 0 || sPt.data[i].TextureId >= sPt.nImages)
@@ -494,8 +396,8 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     sPt.rng = 0x1F2E3D4Cu;              // a fixed seed: the same particles on every run (frames, logs)
     Pool();
     sPt.loaded = 1;
-    HostLog("tracks", "%s: particles: %d emitters, %d fires, %d instance rows, %d images, %d boosts", world,
-            sPt.nEmitters, sPt.nFires, sPt.nRows, sPt.nImages, sPt.nBoxes);
+    HostLog("tracks", "%s: particles: %d emitters, %d fires, %d instance rows, %d images", world,
+            sPt.nEmitters, sPt.nFires, sPt.nRows, sPt.nImages);
 }
 
 /** Forgets the particles (a world picked or left): the live emitters, the textures, the member. */
@@ -512,7 +414,6 @@ extern "C" void PcTracksParticlesClear(void)
     free(sPt.data);
     free(sPt.fire);
     free(sPt.row);
-    free(sPt.box);
     memset(&sPt, 0, sizeof sPt);
     for (int k = 0; sLive && k < kMaxLive; k++)
         sLive[k].used = 0;
@@ -574,7 +475,6 @@ extern "C" void PcTracksParticlesTick(struct cGame* game)
             Fire_(r.fire, i, r.handle);
         }
     }
-    Boosts(game);
     int j = 0;
     for (int i = 0; i < sPt.nPending; i++) {
         Pending d = sPt.pending[i];

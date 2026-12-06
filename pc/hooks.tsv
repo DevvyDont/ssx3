@@ -45,6 +45,7 @@ track_reset_begin	src/ai/ai.cpp:cResetControl::gainFocus	an imported track whose
 track_reset_path	src/ai/computer.cpp:cRider::switchToResetPath	such a track places the reset by its own reset path choice and reset point (rider_rules, pc/tracks)	-
 track_path_switch	src/ai/computer.cpp:cRider::checkAIPathSwitch	such a track switches AI paths by its own score: distance and the path's weight (rider_rules, pc/tracks)	-
 track_start	src/ai/computer.cpp:cRider::initPath	an imported track's lane that starts in the air keeps its height until the gate opens (pc/tracks)	-
+track_powerup_speed	src/ai/ridermetrix.cpp:cRider::updateTerminalVelocity	an imported track whose source game rides a speed power-up at a full boost's top speed (rider_rules, pc/tracks)	-
 track_music_location	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic, cSSXAudio::GetSongCategory	an imported track's location 22 picks music as its host event's location (pc/tracks)	-
 track_music_peak	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic	the mountain radio's peak ambience of the host event's location (pc/tracks)	-
 track_clear_colour	src/main/ssxapp.cpp:cGame::render; src/main/game.cpp:cGame_renderVideo	an imported track's frame clears to its source game's sky colour, not black (pc/tracks)	-

@@ -47,6 +47,8 @@ SCHEMA_119 = "1.19.0"        # written when the screens chunk is present or a pa
 SCHEMA_117 = "1.17.0"        # written when a pickup carries Tricky's test (`test`, `world_box`; IR.md 28, round R2G)
 SCHEMA_120 = "1.20.0"        # written when the manifest's rider_rules has reset_in_place or path_scoring (IR.md 27,
                              # round R4; 1.16 and 1.18 left unused)
+SCHEMA_121 = "1.21.0"        # written when a pickup has an `effect` (a speed or trick boost) or the manifest's
+                             # rider_rules has powerup_keeps_top_speed (IR.md 30, round R5)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -92,8 +94,11 @@ SCRIPTS = ("none", "native", "behaviours")
 # schema 1.4 (IR.md 14): the manifest's rider_rules, the source game's take-off rules where they differ from SSX 3's;
 # each is a bool, SSX 3's rule when absent (true); schema 1.20 (IR.md 27, round R4) adds reset_in_place (false: a reset
 # lands ahead along the rider's AI path) and path_scoring (false: the AI path switch scores by distance and the path's
-# weight instead of cComputer::scorePath), both by Tricky's rules
-RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring")
+# weight instead of cComputer::scorePath), both by Tricky's rules; schema 1.21 (IR.md 30, round R5) adds
+# powerup_keeps_top_speed (false: while a speed power-up runs the top speed is a full boost's, Tricky's 0x1179a4)
+RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring",
+               "powerup_keeps_top_speed")
+PICKUP_EFFECTS = ("trick_multiplier", "speed_boost", "trick_boost")     # a pickup's `effect` (1.21; absent: the first)
 
 # file -> (kind, class); "native/..." files take the class of the kind they annotate
 CHUNKS = {
@@ -414,6 +419,12 @@ def _has_119(ir):
     return ir.screens is not None or any(r.get("event") == "boost" for r in (ir.particles or {}).get("instances", []))
 
 
+def _has_121(ir, m):
+    """Whether the IR uses schema 1.21 (IR.md 30): a pickup with an `effect`, or rider rule powerup_keeps_top_speed."""
+    return "powerup_keeps_top_speed" in m.get("rider_rules", {}) or \
+        any(b.get("kind") == "pickup" and "effect" in b for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def _has_117(ir):
     """Whether the IR uses schema 1.17 (IR.md 28): a pickup with Tricky's test (`test`, `world_box`)."""
     return any(b.get("kind") == "pickup" and "test" in b for b in (ir.behaviours or {}).get("behaviours", []))
@@ -429,7 +440,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_120 if {"reset_in_place", "path_scoring"} & set(m.get("rider_rules", {})) else \
+    m["schema"] = SCHEMA_121 if _has_121(ir, m) else \
+        SCHEMA_120 if {"reset_in_place", "path_scoring"} & set(m.get("rider_rules", {})) else \
         SCHEMA_119 if _has_119(ir) else SCHEMA_117 if _has_117(ir) else \
         SCHEMA_115 if ir.particles is not None else \
         SCHEMA_114 if _has_114(ir) else \
