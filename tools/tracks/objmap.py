@@ -653,16 +653,20 @@ INIT_DRAWN = 0x10000            # InitFlags bit 16 -> the instance's m_iFlags bi
                                 # instance only with m_iFlags bits 0 and 1 set; FrustumIntersector_AddAllInstances*)
 
 
-def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False):
+def record_from_ir(rec, nat, model_rid, per, script_ok, drawn=False, bones=1):
     """The decoded collide record. @p per = how many SSX 3 meshes each IR part became (sphere bodies split). @p drawn:
-    a drawn instance uses the record, so a hint-free box record gets the drawn bit (retail's are hidden triggers)."""
+    a drawn instance uses the record, so a hint-free box record gets the drawn bit (retail's are hidden triggers).
+    @p bones: the most model nodes of an instance using the record (a box record's surfaces are read per node)."""
     nat = nat or {}
     meth = I.COLLIDE_METHODS.index(rec["method"])
     if rec.get("trigger"):
-        # IR 1.7: SSX 3's box trigger (retail's form, WSCRIPT.md 3): method 2, one surface (0, 0, flags 2, type -1);
-        # a rider's hit runs the instance's collide script and nothing blocks it
+        # IR 1.7: SSX 3's box trigger (retail's form, WSCRIPT.md 3): method 2, surfaces (0, 0, flags 2, type -1);
+        # a rider's hit runs the instance's collide script and nothing blocks it. intersect_instanceIntersect reads a
+        # box's surface by the node index (not the mesh count), so each node gets one (round T5F6, COMPILER.md 31): a
+        # 2-node model (a root and the pane) read past a single surface, took the pane for a ride surface and stopped
+        # the rider at Pipedream's cut-out panes
         return {"method": meth, "init": INIT_DEFAULT["box"] | (INIT_DRAWN if drawn else 0), "script": NONE,
-                "model": NONE, "surfaces": [[0, 0, TRIGGER_SURFACE]]}
+                "model": NONE, "surfaces": [[0, 0, TRIGGER_SURFACE]] * max(1, bones)}
     if rec.get("hits"):
         # IR 1.9: a hit-only mesh (Tricky's hit-reporting, not solid pieces): flag 2 reports a hit to the collide script
         # (cRider::checkObjectCollisions caches it, cRider::updateSplit10 runs the script) as retail's box triggers do;

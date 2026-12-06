@@ -51,6 +51,8 @@ SCHEMA_121 = "1.21.0"        # written when a pickup has an `effect` (a speed or
                              # rider_rules has powerup_keeps_top_speed (IR.md 30, round R5)
 SCHEMA_122 = "1.22.0"        # written when the manifest has catch_up (IR.md 31, round R4C)
 SCHEMA_123 = "1.23.0"        # written when the manifest's rider_rules has rail_body_spheres (IR.md 32, round R4D)
+SCHEMA_124 = "1.24.0"        # written when a pickup's box is on an animated part (`part`, `part_box`, `spin_box`;
+                             # IR.md 34, round T5F6)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -438,6 +440,11 @@ def _has_117(ir):
     return any(b.get("kind") == "pickup" and "test" in b for b in (ir.behaviours or {}).get("behaviours", []))
 
 
+def _has_124(ir):
+    """Whether the IR uses schema 1.24 (IR.md 34): a pickup whose box is on an animated part (`part`)."""
+    return any(b.get("kind") == "pickup" and "part" in b for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def patch_modes(p):
     """A patch's event modes (IR.md 19): its `modes`, or every mode for 0 (an IR before 1.8)."""
     return p[65] or MODES_ALL
@@ -448,7 +455,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_123 if "rail_body_spheres" in m.get("rider_rules", {}) else \
+    m["schema"] = SCHEMA_124 if _has_124(ir) else \
+        SCHEMA_123 if "rail_body_spheres" in m.get("rider_rules", {}) else \
         SCHEMA_122 if "catch_up" in m else \
         SCHEMA_121 if _has_121(ir, m) else \
         SCHEMA_120 if {"reset_in_place", "path_scoring"} & set(m.get("rider_rules", {})) else \

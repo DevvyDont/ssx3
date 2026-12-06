@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 28   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 31   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -81,6 +81,9 @@ COMPILER_VERSION = 28   # bumped when the output for the same IR changes (2: T2'
                         # member's version 13 (the course's early distance and offset), R4C
                         # 28: IR 1.23: rider_rules rail_body_spheres false: the rules word's
                         # BEH_RULE_RAIL_BOARD_SPHERES, the behaviour member's version 14, R4D
+                        # 31 (29 / 30 left unused): IR 1.24: a pickup's box on its animated part (the
+                        # behaviour member's version 15: part, part box, spin box; T5F6); a box trigger's
+                        # surfaces one per model node (COMPILER.md 31)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -316,7 +319,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 14
+BEH_MAGIC, BEH_VERSION = b"PCTB", 15
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -396,7 +399,9 @@ def behaviour_member(ir, handles_of=None):
     word BEH_RULE_POWERUP_TOP_SPEED (rider_rules powerup_keeps_top_speed false; COMPILER.md 27), version 13: the
     header's catch-up values, f32 the course's early distance and threshold offset (the manifest's catch_up, with the
     rules word's BEH_RULE_CATCHUP; COMPILER.md 28), version 14: the rules word's BEH_RULE_RAIL_BOARD_SPHERES
-    (rider_rules rail_body_spheres false; COMPILER.md 29).
+    (rider_rules rail_body_spheres false; COMPILER.md 29), version 15: a pickup adds i32 its animated part (the
+    model node whose live matrix carries its box, -1 none), f32 that part's box (min, max; the node's own frame) and
+    f32 the cube Tricky pairs riders with while the part turns (min, max; world; IR 1.24, COMPILER.md 31).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -473,6 +478,8 @@ def behaviour_member(ir, handles_of=None):
                                                                    BEH_PICKUP_EFFECT[b.get("effect",
                                                                                            "trick_multiplier")]] + wb +
                                                   [BEH_TESTS[b.get("test")]]))
+            part = [b["part"]] + [int(x, 16) for x in b["part_box"] + b["spin_box"]] if "part" in b else [-1] + [0] * 12
+            pickups += struct.pack("<i12I", *part)
             npk += 1
         elif b["kind"] == "lap_gate":
             passes, lap = b["passes"], lap_length(ir.race)
@@ -715,8 +722,13 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     # a box record under a drawn instance is drawn (InitFlags bit 16: the instance's m_iFlags bit 0, without which the
     # world view never lists it; COMPILER.md 7): retail's box records are hidden triggers, an import's are props too
     drawn = {t[19] for t in instances if t[17] >= 0 and t[19] >= 0 and not t[21] & I.IF_HIDDEN}
+    # a box record's surfaces are read per model node (objmap.record_from_ir): the most nodes of its instances' models
+    bones = {}
+    for t in instances:
+        if t[17] >= 0 and t[19] >= 0:
+            bones[t[19]] = max(bones.get(t[19], 1), len(ir.models[t[17]]["nodes"]))
     records = [OM.record_from_ir(r, rec_nat[k], r["model"] << 8 if r["model"] >= 0 else OM.NONE,
-                                 per[r["model"]] if r["model"] >= 0 else None, scripts, k in drawn)
+                                 per[r["model"]] if r["model"] >= 0 else None, scripts, k in drawn, bones.get(k, 1))
                for k, r in enumerate(ir.collision["records"])]
     handles, none_rec = [], None
     counts = [0, 0]

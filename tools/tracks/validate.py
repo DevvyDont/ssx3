@@ -562,6 +562,16 @@ def check_behaviours(ir, errs, info):
             wb = _hexes(v.get("world_box"), 6) if "test" in v else None
             if "test" in v and (v["test"] != "sphere_box" or wb is None or any(wb[i] > wb[i + 3] for i in range(3))):
                 errs.append("%s: test sphere_box and world_box (min <= max; IR 1.17)" % e)
+            if "part" in v:     # IR 1.24: the box on an animated part (a gem's spin)
+                i = ids.get(v.get("instance"))
+                model = ir.instances[i][17] if i is not None and i < len(ir.instances) else -1
+                nodes = ir.models[model]["nodes"] if 0 <= model < len(ir.models) else []
+                pb, sb = _hexes(v.get("part_box"), 6), _hexes(v.get("spin_box"), 6)
+                if "test" not in v or not isinstance(v["part"], int) or isinstance(v["part"], bool) or \
+                        not 0 <= v["part"] < len(nodes) or not nodes[v["part"]].get("anim") or pb is None or \
+                        sb is None or any(pb[k] > pb[k + 3] or sb[k] > sb[k + 3] for k in range(3)):
+                    errs.append("%s: part (an animated node of its instance's model), part_box and spin_box "
+                                "(min <= max) with a test (IR 1.24)" % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)

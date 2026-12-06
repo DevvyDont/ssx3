@@ -43,6 +43,7 @@ import math
 import re
 import struct
 
+import pbd
 import race
 import ssf
 
@@ -93,6 +94,27 @@ def _box(s, rec, ins, models, margin, least):
         half = max((hi[i] - lo[i]) / 2 * norm + margin, least)
         axes.append([_hex(rows[i][j] / norm * half) for j in range(3)])
     return [_hex(x) for x in centre], axes
+
+
+def _spin_part(ins, models):
+    """A box object's animated part (Tricky's per-object test 0x25bf48, round T5F6): the model object holding its
+    geometry, when it is the only one and its animation (object word +0x10) turns it. While the object's node is an
+    animation (node type bit 8: AnimObject 256), Tricky tests the rider's sphere against that object's LOD box in the
+    object's live matrix (the part matrices 0x1998d0) and pairs the rider with a cube around the instance's position
+    (0x25b878: the instance box's lowest and highest offsets on every axis), as the part may turn anywhere in it.
+    @return (object index, its LOD box lo + hi in its own frame, the cube lo + hi in world cm) or None"""
+    if not 0 <= ins["model"] < len(models):
+        return None
+    m = models[ins["model"]]
+    geo = [k for k, ob in enumerate(m["objects"]) if ob["lods"][0]]
+    if len(geo) != 1 or not m["objects"][geo[0]]["w_10"]:
+        return None
+    k = geo[0]
+    box = m["lods"][m["table"] + pbd.OBJECT.size * k + m["objects"][k]["lods"][0]]["box"]
+    t, b = ins["matrix"][12:15], ins["box"]
+    lo = min(b[i] - t[i] for i in range(3))
+    hi = max(b[3 + i] - t[i] for i in range(3))
+    return k, list(box[0:6]), [t[i] + lo for i in range(3)] + [t[i] + hi for i in range(3)]
 
 
 def _hit_effects(s, rec):
@@ -194,6 +216,10 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
                     p["effect"] = pick[2]       # IR 1.21: a speed or trick boost (a gem's stays implicit)
                 if box:     # Tricky's test (IR 1.17): the world boxes overlap, the sphere reaches the box's face
                     p.update({"test": FORCE_TESTS[rec[5]], "world_box": [_hex(x) for x in ins["box"][0:6]]})
+                    spin = _spin_part(ins, models)
+                    if spin is not None:    # IR 1.24: the box turns with its animated part (a gem's spin)
+                        p.update({"part": spin[0], "part_box": [_hex(x) for x in spin[1]],
+                                  "spin_box": [_hex(x) for x in spin[2]]})
                 else:
                     unsupported.append({"source": sid, "what": "a pickup of collision method %d: its box grown by "
                                         "%.0f cm against the rider's position (TRICKY.md 25.3)" % (rec[5],

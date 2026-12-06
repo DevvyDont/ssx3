@@ -41,11 +41,7 @@
 #include <execinfo.h>    // backtrace (the lockstep watchdog's report)
 #include <ucontext.h>
 #endif
-#ifdef _WIN32
-#include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>      // usleep (no windows.h here: it declares Win32 CreateThread / Sleep...)
-#endif
+#include <unistd.h>      // usleep: the SSX3_CTL thread (no windows.h here: it declares Win32 CreateThread / Sleep...)
 
 // ---- the kernel's parameter records (Sony's eekernel.h layout; the game fills them) ----------------------------
 
@@ -831,16 +827,10 @@ static void LockstepStartWatchdog(void)
         pthread_detach(th);
 }
 
-#ifndef _WIN32
-__attribute__((constructor(102))) static void InstallDumpSignal(void)
-{
-    signal(SIGUSR2, OnDumpSignal);
-}
-#else
-// Windows has no SIGUSR1 / SIGUSR2 / SIGTERM to send a running process: SSX3_CTL names a control file, polled twice a
-// second. "dump" prints the EE thread table and the trap counts (USR2 + USR1), "exit" exits through exit(), so the
-// atexit dumps run (TERM).
-// The file is deleted once read.
+// SSX3_CTL names a control file, polled twice a second, on both hosts (round T5F6: Linux too, so a run script stops a
+// game the same way on either): "dump" prints the EE thread table and the trap counts (as SIGUSR2 + SIGUSR1 on
+// Linux), "exit" exits through exit(), so the atexit dumps run (as SIGTERM's handler). Windows has no such signals to
+// send a running process. The file is deleted once read.
 static void* CtlThread(void* arg)
 {
     const char* path = arg;
@@ -866,14 +856,17 @@ static void* CtlThread(void* arg)
     return NULL;
 }
 
+/** SIGUSR2 (Linux) and the SSX3_CTL control-file thread (both hosts). */
 __attribute__((constructor(102))) static void InstallDumpSignal(void)
 {
     const char* ctl = getenv("SSX3_CTL");
     pthread_t th;
+#ifndef _WIN32
+    signal(SIGUSR2, OnDumpSignal);
+#endif
     if (ctl && *ctl && pthread_create(&th, NULL, CtlThread, (void*)ctl) == 0)
         pthread_detach(th);
 }
-#endif
 
 /**
  * Hands the baton to the thread that should run, and returns once the caller holds it again. The caller must be the

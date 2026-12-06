@@ -42,7 +42,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 30           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 31           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -84,6 +84,8 @@ IMPORTER_VERSION = 30           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 29: the crowd bank keeps CROWD.INF's cheer patches (the .eam programs; R2I)
                                 # 30: a grind rail takes handplants by its SSX 3 surface, as SSX 3's own rails
                                 # (metal, wood, ice; T5F5b)
+                                # 31: a box pickup on an animated part (a gem's spin) carries the part, its box
+                                # and Tricky's pairing cube (IR 1.24; T5F6)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {

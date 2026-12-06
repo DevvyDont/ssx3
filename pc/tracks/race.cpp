@@ -83,6 +83,7 @@
 #include "object/objnode.h"
 #include "world/instancerecord.h"
 #include "world/world.h"
+#include "world/worldrecords.h"
 #include "world/worldcache.h"
 #include "world/worldview.h"
 #include "fe/ovstatehud.h"
@@ -159,6 +160,9 @@ struct Target {
  */
 struct Pickup {
     Force where;            ///< where a rider takes it: `box`, `axisLen`, `world` and `test` (the force fields unused)
+    int part;               ///< version 15: the model node whose live matrix carries the box while it turns, or -1
+    float partBox[6];       ///< version 15: that node's box (min, max) in its own frame (cm)
+    float spinBox[6];       ///< version 15: the cube Tricky pairs riders with while the part turns (world min, max)
     unsigned int handle;    ///< the gem's drawn instance
     float value;            ///< the multiplier: 2, 3 or 5; a boost's time in s (kPickupSpeed, kPickupTrick)
     unsigned int flags;     ///< kPickupDead: its chain then makes it dead (hidden, no collision); kPickupSpeed or
@@ -172,14 +176,14 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 14,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 15,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
                             ///< (R5): the speed and trick boosts as pickups (kPickupSpeed / kPickupTrick), the rules
                             ///< word's kRulePowerUpTopSpeed; 13 (R4C): the catch-up's course values, the rules
                             ///< word's kRuleCatchup (pc/tracks/catchup.cpp); 14 (R4D): the rules word's
-                            ///< kRuleRailBoardSpheres
+                            ///< kRuleRailBoardSpheres; 15 (T5F6): a pickup's animated part (SpinBox)
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
@@ -189,6 +193,7 @@ enum {
     kBehHeader13 = 76,      ///< version 13: f32 the catch-up's early distance and offset (cm) after the medals
     kPickupSize = 60,       ///< a pickup: its box (12 f32), u32 drawn handle, f32 multiplier, u32 flags
     kPickupSize11 = 88,     ///< a version-11 pickup: version 6's 60 bytes, f32 world box[6], u32 test
+    kPickupSize15 = 140,    ///< a version-15 pickup: version 11's 88 bytes, i32 part, f32 part box[6], spin box[6]
     kPickupDead = 1,
     kPickupSpeed = 2,       ///< version 12: Tricky's speed boost (record 17), the value its time in s
     kPickupTrick = 4,       ///< version 12: Tricky's trick boost (record 18), the value its time in s
@@ -419,7 +424,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         return;
     }
     const unsigned int kBufSize = kBehHeader + kMaxVolumes * 60 + kMaxForces * kForceSize8 + kMaxTriggers * 52 +
-                                  kMaxTargets * 12 + kMaxTris * 36 + kCrackedSize * 64 + kPickupSize11 * kMaxPickups;
+                                  kMaxTargets * 12 + kMaxTris * 36 + kCrackedSize * 64 + kPickupSize15 * kMaxPickups;
     static unsigned char* buf;          // the member (over 64 KB): on the heap, at the first load
     Tables();
     if (!buf && !(buf = (unsigned char*)malloc(kBufSize)))
@@ -479,7 +484,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     if (ver >= 8)
         fsize = kForceSize8;
-    const unsigned int psize = ver >= 11 ? kPickupSize11 : kPickupSize;
+    const unsigned int psize = ver >= 15 ? kPickupSize15 : ver >= 11 ? kPickupSize11 : kPickupSize;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
@@ -570,8 +575,15 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         k.value = LeF(p + 52);
         k.flags = Le32(p + 56);
         for (int j = 0; j < 6; j++)
-            k.where.world[j] = psize == kPickupSize11 ? LeF(p + 60 + 4 * j) : 0.0f;
-        k.where.test = psize == kPickupSize11 ? Le32(p + 84) : (unsigned int)kTestPosition;
+            k.where.world[j] = psize >= kPickupSize11 ? LeF(p + 60 + 4 * j) : 0.0f;
+        k.where.test = psize >= kPickupSize11 ? Le32(p + 84) : (unsigned int)kTestPosition;
+        k.part = psize >= kPickupSize15 ? (int)Le32(p + 88) : -1;
+        for (int j = 0; j < 6; j++) {
+            k.partBox[j] = k.part >= 0 ? LeF(p + 92 + 4 * j) : 0.0f;
+            k.spinBox[j] = k.part >= 0 ? LeF(p + 116 + 4 * j) : 0.0f;
+        }
+        if (k.part < -1 || k.part >= 64 || (k.part >= 0 && k.where.test != kTestSphereBox))
+            HostFatal("tracks", "%s: %s: pickup %u: part %d with test %u", world, want, i, k.part, k.where.test);
         if (k.where.test != kTestPosition && k.where.test != kTestSphereBox)
             HostFatal("tracks", "%s: %s: pickup %u: test %u", world, want, i, k.where.test);
         const unsigned int known = ver >= 12 ? kPickupDead | kPickupSpeed | kPickupTrick : kPickupDead;
@@ -959,6 +971,45 @@ int Acts(const Force& f, const float* p, const RiderBody& b, int body)
 }
 
 /**
+ * Pickup @p g's box while its part turns (round T5F6; TRICKY.md 32). Tricky's per-object test (0x25bf48) moves the
+ * rider into each model object's matrix; while the object's node is an animation (node type bit 8: a gem's
+ * AnimObject spin) an animated object's matrix is its live part matrix (0x1998d0), so the box turns with the
+ * snowflake, and the pairing (0x25b878) then uses a cube around the instance's position instead of its rest box. In
+ * the port the spin is SSX 3's cAnimObjectNode, whose animation matrices (cAnimNode::getAnimMat: the part's world
+ * matrix at the node's time, as SSX 3 draws and collides it) give the part's frame. @p out gets the box and cube.
+ * @return 1 when the part turns (@p out set), 0 for the rest pose (g.where)
+ */
+int SpinWhere(const Pickup& g, tInstanceRecord* rec, Force* out)
+{
+    cInstanceNode* node = rec ? rec->m_pActiveNode : 0;
+    const tModelRecord* model = rec ? rec->m_Model : 0;
+    if (g.part < 0 || !node || !model || g.part >= model->m_iNumMeshes || !node->hasAnimMats())
+        return 0;
+    const t4Matrix* m = node->getAnimMat(g.part);
+    if (!m)
+        return 0;
+    *out = g.where;
+    float c[3], half[3];
+    for (int a = 0; a < 3; a++) {
+        c[a] = (g.partBox[a] + g.partBox[3 + a]) * 0.5f;
+        half[a] = (g.partBox[3 + a] - g.partBox[a]) * 0.5f;
+    }
+    const float* row[4] = {&m->row[0].x, &m->row[1].x, &m->row[2].x, &m->row[3].x};
+    for (int j = 0; j < 3; j++)
+        out->box.centre[j] = row[3][j] + c[0] * row[0][j] + c[1] * row[1][j] + c[2] * row[2][j];
+    for (int a = 0; a < 3; a++) {
+        for (int j = 0; j < 3; j++)
+            out->box.axis[a][j] = row[a][j] * half[a];
+        out->box.axisLen2[a] = out->box.axis[a][0] * out->box.axis[a][0] + out->box.axis[a][1] * out->box.axis[a][1] +
+                               out->box.axis[a][2] * out->box.axis[a][2];
+        out->axisLen[a] = __builtin_sqrtf(out->box.axisLen2[a]);
+    }
+    for (int j = 0; j < 6; j++)
+        out->world[j] = g.spinBox[j];
+    return 1;
+}
+
+/**
  * Whether gem record @p rec is not yet dead: drawn (m_iFlags bit 0) and either drawn by the world (bit 1) or by its
  * active node (bit 2), which is not a dead node. Tricky's static-object test (0x25b878) skips an object whose collide
  * flag its dead node cleared; a gem's spin (the AnimObject node its start entry makes, TRICKY.md 17) clears bit 1 and
@@ -1053,6 +1104,8 @@ void Pickups(cGame* game, cAI* ai)
         tInstanceRecord* rec = InstanceOf(game, g.handle);
         if (!Live(rec))
             continue;
+        Force spin;
+        const int spun = SpinWhere(g, rec, &spin);     // a gem's spin: its box turns with the snowflake
         cRider* who = 0;
         for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && !who; i++) {
             cRider* r = ai->Riders[i];
@@ -1061,7 +1114,7 @@ void Pickups(cGame* game, cAI* ai)
             const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
             RiderBody b;
             const int body = g.where.test != kTestPosition && Body(r, b);
-            if (Acts(g.where, p, b, body))
+            if (Acts(spun ? spin : g.where, p, b, body))
                 who = r;
         }
         if (!who)
@@ -1087,9 +1140,9 @@ void Pickups(cGame* game, cAI* ai)
                         (double)g.value, state, ai->AITick, (double)Speed(who), (double)who->mPowerUpBoostTimer,
                         (double)who->mPowerUpTrickTimer);
             else
-                HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g",
-                        who->mAIIndex, k, (double)g.value, state, ai->AITick,
-                        who->mMetrix ? (double)who->mMetrix->CurTrickPointMult : 0.0);
+                HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g"
+                        "%s", who->mAIIndex, k, (double)g.value, state, ai->AITick,
+                        who->mMetrix ? (double)who->mMetrix->CurTrickPointMult : 0.0, spun ? " (spinning box)" : "");
         }
     }
 }
