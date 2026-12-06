@@ -54,6 +54,7 @@
 
 extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
+extern "C" void* calloc(unsigned long n, unsigned long size);
 extern cWScriptMan* sHitsWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // the class static TheWScriptMan
 
 namespace {
@@ -115,7 +116,7 @@ const float kBoxReach = 40.0f;
 struct Hits {
     int count;
     Pane pane[kMaxPanes];
-    HitTick ring[kRing];
+    HitTick* ring;          ///< kRing ticks (over 64 KB): on the heap from the first pane (PcTracksHitsAdd; R2I)
     int cur;                ///< the ring entry of the tick being simulated, or -1
     tInstanceRecord* hitInst[kMaxPanes];    ///< the panes' hit instances this tick (resident ones; 0 otherwise)
     tInstanceRecord* coverInst[kMaxPanes];  ///< their covers' collision instances (0: none or not resident)
@@ -218,6 +219,8 @@ extern "C" void PcTracksHitsAdd(unsigned int drawn, unsigned int hit, unsigned i
 {
     if (sHits.count >= kMaxPanes)
         return;
+    if (!sHits.ring && !(sHits.ring = (HitTick*)calloc(kRing, sizeof(HitTick))))
+        HostFatal("tracks", "Cracked: no memory for the state ring");
     Pane& p = sHits.pane[sHits.count++];
     p.drawn = drawn;
     p.hit = hit;
@@ -234,7 +237,8 @@ extern "C" void PcTracksHitsClear(void)
     sBoxesFired = 0;
     sHits.count = sHits.cracks = sHits.breaks = 0;
     sHits.cur = -1;
-    memset(sHits.ring, 0, sizeof sHits.ring);
+    if (sHits.ring)
+        memset(sHits.ring, 0, sizeof(HitTick) * kRing);
     memset(sHits.nPending, 0, sizeof sHits.nPending);
 }
 

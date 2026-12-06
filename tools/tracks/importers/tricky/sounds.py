@@ -58,9 +58,13 @@ SCALE_AT = 0x22bfe0                                 # lui at, f32 hi: gain -> vo
 SWAP_NAME_SW, SWAP_NAME_TABLE, SWAP_NAME_FIRST, SWAP_NAME_N = 0x22c664, 0x3a1430, 79, 107   # 0x22c648's switch
 SWAP_BY_RIDER = 102                                 # 0x22c648's case 0x22c7cc: the name depends on the rider
 CROWD_IDS = (97, 99)                                # 0x22c638: addiu v0, a1, -97; sltiu v0, v0, 3: the crowd path
+CROWD_INF = "DATA/CONFIG/CROWD.INF"                 # the crowd system's cheers (cCrowdSys::Init 0x2209c8)
+CHEER_KEYS = ("TRICK", "FALL", "ANTICIPATE")        # 1..3 each: an EA MIDI (.eam) file of the GLOBAL section
+CHEER_BANK_AT = 0x21166c                            # li t0, 3: the cheer bank 0x2113b0 gives cCrowdSys::Init
 SITES = {"banks": "elf:0x2113b0", "world_sound": "elf:0x2165c8", "hit_sound": "elf:0x216c50",
          "id_switch": "elf:0x22d8a8", "volume_curve": "elf:0x20d928", "adl_load": "elf:0x22a5f0",
-         "emitters": "elf:0x22b370", "falloff": "elf:0x22bc40", "slots": "elf:0x22d260", "swap_names": "elf:0x22c648"}
+         "emitters": "elf:0x22b370", "falloff": "elf:0x22bc40", "slots": "elf:0x22d260", "swap_names": "elf:0x22c648",
+         "crowd_init": "elf:0x2209c8", "crowd_object": "elf:0x2212a0", "cheer": "elf:0x221068"}
 
 
 class SoundsError(Exception):
@@ -90,6 +94,28 @@ def course_key(inf, code, key):
         elif sec and sec.startswith(code) and s.split("=")[0].strip() == key:
             return s.split("=", 1)[1].strip().strip('"')
     return None
+
+
+def cheer_patches(inf, big, big_dir):
+    """The crowd bank's patches the cheers play: CROWD.INF's GLOBAL section names TRICK / FALL / ANTICIPATE 1..3, each
+    an EA MIDI file ("MIDx", u8 version, then events) in @p big whose first event is a program change (0xC0, p): the
+    cheer plays patch p of the crowd bank (cCrowdInstance::PlayTrickCheer, MIDI_Begin(mCrowdBank, sample)). On the
+    disc p is 16 (FALL), 17 (ANTICIPATE) or 18 (TRICK): the crowd bank's only patches past its three loops. -> set."""
+    sec, out = None, set()
+    for line in inf.decode("latin-1").replace("\r", "").split("\n"):
+        s = line.split("#", 1)[0].strip()
+        if s.startswith("[") and s.endswith("]"):
+            sec = s[1:-1]
+        elif sec == "GLOBAL" and "=" in s and s.split("=")[0].strip().rstrip("123") in CHEER_KEYS:
+            name = s.split("=", 1)[1].strip().strip('"').replace("\\", "/").split("/")[-1].lower()
+            at = big_dir.get(name)
+            if not at:
+                raise SoundsError("%s: %s names %s, not in %s" % (CROWD_INF, s.split("=")[0].strip(), name, BIG_PATH))
+            m = big[at[0]:at[0] + at[1]]
+            if len(m) < 7 or m[:4] != b"MIDx" or m[5] & 0xF0 != 0xC0 or m[6] >= 0x80:
+                raise SoundsError("%s: %s does not start with a program change" % (BIG_PATH, name))
+            out.add(m[6])
+    return out
 
 
 def course_bank(inf, code):
@@ -433,12 +459,17 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
         unsupported.append({"source": "tricky:%s.ADL" % up, "what": "sounds: %d emitters of types %s (0x22b370's cone "
                             "and plain volume): not imported" % (len(types), sorted(set(types)))})
     # the extra banks (sounds_banks.bin): the crowd bank's used patches, then each swap bank whole (one-patch loops)
-    extra, banks = b"", []
+    extra, banks, cheers = b"", [], set()
     if crowd_keep:
         cname = course_key(disc.read(INF_PATH), world.info["code"].upper(), "CROWD")
         at = big_dir.get((cname or "").lower())
         if not at:
             raise SoundsError("%s: no CROWD bank %s for %s" % (BIG_PATH, cname, up))
+        if elf.word(CHEER_BANK_AT) != 0x24080000 | BANK_CROWD:
+            raise SoundsError("%s: 0x%x is not li t0, %d (the cheer bank)" % (worldconf.ELF_PATH, CHEER_BANK_AT,
+                                                                             BANK_CROWD))
+        cheers = cheer_patches(disc.read(CROWD_INF), big, big_dir)      # round R2I: the cheers play this bank too
+        crowd_keep |= cheers
         cb, csz = subset(big[at[0]:at[0] + at[1]], crowd_keep)
         missing = sorted(p for p in crowd_keep if p not in csz)
         if missing:
@@ -457,7 +488,8 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
         if struct.unpack_from("<I", extra, b["offset"] + 12)[0] > SPU_LIMIT:
             raise SoundsError("%s: over the sound-memory bound" % b["name"])
     prov.setdefault("sounds", []).append({"id": "tricky:%s:%s" % (BIG_PATH, name), "src": {
-        "bank": name, "patches": sorted(sizes), "bytes": len(out), "sites": SITES}})
+        "bank": name, "patches": sorted(sizes), "bytes": len(out), "sites": SITES,
+        "cheers": sorted(cheers) if crowd_keep else []}})
     return {"bank": name, "patches": sorted(sizes),
             "world": {"radius": "%08x" % struct.unpack("<I", struct.pack("<f", radius))[0], "history": HISTORY},
             "hit": {"camera_range": "%08x" % struct.unpack("<I", struct.pack("<f", rng))[0], "history": HISTORY,

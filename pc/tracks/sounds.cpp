@@ -20,10 +20,19 @@
 //    0x22b370 tests every view's camera against them (a gain from one of six falloff curves, 0x22bc40) and 0x22d260
 //    keeps a 40-slot table: a slot not touched this frame stops its voice (a 0.25 s fade, 0x22c5a0), a new one
 //    starts a looped voice at the emitter at gain x 127, a playing one takes the new volume (0x22bf60). A source of
-//    the crowd bank (ids 97-99) feeds a voice per crowd patch (0x2210e8; here the loudest source's gain [I]); a swap
-//    sound loads its bank into the one swap slot first and waits while a slot of another swap id holds it (0x22dc38).
+//    the crowd bank (ids 97-99) is a crowd object of the crowd system (round R2I, below); a swap sound loads its
+//    bank into the one swap slot first and waits while a slot of another swap id holds it (0x22dc38).
 //    Members: the .snd's version-2 emitters, data/worlds/<world>.cbk (the crowd bank, slot 9) and .swp (the swap
 //    banks, one at a time in slot 27, the last of cSSXAudio's 28 after the script banks' 17-26).
+//  - The crowd (round R2I; TRICKY.md 31): Tricky's crowd system is SSX 3's cCrowdSys (sound/crowdsys.h: the same
+//    0x190-byte instances, CROWD.INF the same file, its cheers' .eam files the same bytes). A crowd source is a crowd
+//    object of its view's instance, as 0x22bf60 makes it: cCrowdSys::OpenObjectOpts, the volume gain x 127, the
+//    emitter's position, the view, cCrowdSys::AddObject(the patch) (0x2210e8 / 0x2212a0); a playing one takes
+//    SetObjectLoudness (0x221000), a freed one RemoveObject with the 0.25 s fade (0x22c5a0 -> 0x220f98). The instances
+//    play the ambient loops and the cheers (TRICK / FALL / ANTICIPATE, which SSX 3's own rider code asks for, by
+//    Tricky's thresholds: cSSXAudio::Land = 0x217d50) from their cheer bank: Tricky's crowd bank (0x2113b0 gives
+//    cCrowdSys::Init bank 3, CROWD), so while ours is attached the instances' mCrowdBank is slot 9 (CheerBank).
+//    Their current cheer is the crowds' reaction (PcTracksSoundsCheer; pc/tracks/crowds.cpp).
 // Presentation only: nothing here changes the simulation (the play history is this file's: InHistory).
 // A rollback's re-simulation plays nothing (its hits and scripts already played when first simulated), and the
 // delayed queue and the ambient table are not part of the rollback state. Every sound call here runs in the sound
@@ -137,16 +146,15 @@ struct Sounds {
     Recent recent[kMaxRecent];          ///< the play history (InHistory)
     int nQueue;
     int played, skipped;
-    Hit hits[kMaxHits];
+    Hit* hits;                          ///< kMaxHits (over 64 KB): on the heap from the first load (round R2I)
     Delayed queue[kMaxQueue];
     // ambient (round R2D)
     int nEm, slots;
     float fade, scale;                  ///< a stopping voice's fade (s); gain -> volume
-    Emitter em[kMaxEmitters];
+    Emitter* em;                        ///< kMaxEmitters (over 64 KB): on the heap from the first load
     Ambient amb[kAmbient];
-    int crowdVoice[kCrowdPatches];      ///< per crowd patch: -1 none, else the SND handle
-    t4Vector crowdPos[kCrowdPatches];
     unsigned int crowdSize;
+    int cheerBankWas;                   ///< the crowd instances' cheer bank before ours (-1: not changed; CheerBank)
     int nSwap, swapIn;                  ///< the swap banks; the one attached (-1 none)
     unsigned int swapOff[kSwapBanks], swapSize[kSwapBanks];
     char swapName[kSwapBanks][32];
@@ -559,12 +567,74 @@ int SwapIn(cSSXAudio* audio, int k)
     return AttachAt(audio, kSwapSlot, sSwapWork, sSwapData + sSnd.swapOff[k], sSnd.swapSize[k], sSnd.swapName[k]);
 }
 
+/**
+ * 0x22bf60's crowd path for slot @p a (round R2I): a crowd object of the crowd system (cCrowdSys, SSX 3's own),
+ * made as Tricky makes it (0x2210e8 OpenObjectOpts; the volume gain x 127, the slot's position, its view;
+ * 0x2212a0 AddObject(patch)) and kept at the slot's gain (0x221000 SetObjectLoudness). Its instance plays the
+ * crowd bank's loop and the cheers.
+ */
+void CrowdObject(cSSXAudio* audio, Ambient& a)
+{
+    cCrowdSys* cs = audio;
+    if (a.voice >= 0) {
+        cs->SetObjectLoudness(a.voice, Volume(a.gain));
+        return;
+    }
+    if (!AttachAt(audio, kCrowdSlot, sCrowdWork, sCrowdOrig, sSnd.crowdSize, "the crowd bank"))
+        return;
+    cs->OpenObjectOpts();
+    cBankManager& m = *audio;
+    cBankMonitor& o = m;
+    o.mBaseVol[m.mInst] = Volume(a.gain);
+    o.mCurrent[m.mInst].vol = o.mBaseVol[m.mInst];
+    cStreamSys& pp = *audio;
+    pp.mVolControl[pp.mInst] = (float*)cSSXAudio_GetCurrAppliedVolumePtr(audio, kSfxVolume, 0);
+    pp.mPosition[pp.mInst] = &a.pos;
+    pp.mExternalVol[pp.mInst] = 1;
+    pp.mCloseOnEnd[pp.mInst] = 0;
+    pp.mViewport[pp.mInst] = a.view;
+    a.voice = cs->AddObject(sSnd.em[a.em].patch);
+    sSnd.ambStarted++;
+    if (Log())
+        HostLog("tracks", "sounds: crowd object %d (patch %d, view %d) at (%.0f, %.0f, %.0f) gain %.3f: handle %d",
+                a.em, sSnd.em[a.em].patch, a.view, (double)a.pos.x, (double)a.pos.y, (double)a.pos.z,
+                (double)a.gain, a.voice);
+    if (a.voice < 0)
+        a.voice = -2;                           // the instance is full (15 objects) or absent: as Tricky, none
+}
+
+/**
+ * The crowd instances' cheer bank (cCrowdInstance::mCrowdBank, which cCrowdSys::Init sets to SSX 3's crowd bank 5):
+ * slot 9, Tricky's crowd bank, while it is attached; the bank found before is put back at the world's clear.
+ */
+void CheerBank(cSSXAudio* audio, int on)
+{
+    cCrowdSys* cs = audio;
+    cCrowdInstance* in = cs->mpCrowdInstances;
+    const int n = in ? cs->mNumInstances : 0;
+    for (int i = 0; i < n; i++) {
+        cCrowdInstance* c = &in[i];
+        if (on && c->mCrowdBank != kCrowdSlot) {
+            if (sSnd.cheerBankWas < 0)
+                sSnd.cheerBankWas = c->mCrowdBank;
+            c->mCrowdBank = kCrowdSlot;
+        } else if (!on && sSnd.cheerBankWas >= 0 && c->mCrowdBank == kCrowdSlot) {
+            c->StopCheer();                     // a cheer of our bank: stopped before the bank leaves
+            c->mCrowdBank = sSnd.cheerBankWas;
+        }
+    }
+}
+
 /** 0x22bf60 for slot @p a: starts its voice, or sets its volume. */
 void Update(cSSXAudio* audio, Ambient& a)
 {
     const Emitter& e = sSnd.em[a.em];
-    if (e.bank == 1 || a.voice == -2)
-        return;                                 // the crowd's voices (CrowdVoices); an ended voice
+    if (a.voice == -2)
+        return;                                 // an ended voice, or a crowd object the instance had no room for
+    if (e.bank == 1) {
+        CrowdObject(audio, a);
+        return;
+    }
     if (a.voice >= 0) {
         cBankMonitorInstance* v = Voice(audio, a.voice);
         if (v)
@@ -594,45 +664,6 @@ void Update(cSSXAudio* audio, Ambient& a)
                 a.voice);
     if (a.voice < 0)
         a.voice = -2;
-}
-
-/** The crowd bank's voices: one per patch, at its loudest source's gain and position [I]. */
-void CrowdVoices(cSSXAudio* audio)
-{
-    if (!sSnd.crowdSize)
-        return;
-    for (int p = 0; p < kCrowdPatches; p++) {
-        const Ambient* best = 0;
-        for (int i = 0; i < sSnd.slots; i++) {
-            const Ambient& a = sSnd.amb[i];
-            if (a.used && sSnd.em[a.em].bank == 1 && sSnd.em[a.em].patch == p && (!best || a.gain > best->gain))
-                best = &a;
-        }
-        int& h = sSnd.crowdVoice[p];
-        if (!best) {
-            if (h >= 0)
-                Stop(audio, h, sSnd.fade);
-            h = -1;
-            continue;
-        }
-        if (h >= 0) {
-            cBankMonitorInstance* v = Voice(audio, h);
-            if (v) {
-                v->mBaseVol = Volume(best->gain);
-                continue;
-            }
-        }
-        if (h == -2 || !AttachAt(audio, kCrowdSlot, sCrowdWork, sCrowdOrig, sSnd.crowdSize, "the crowd bank"))
-            continue;
-        sSnd.crowdPos[p] = best->pos;
-        h = PlayIn(audio, kCrowdSlot, p, &sSnd.crowdPos[p], Volume(best->gain), 0.0f, best->view);
-        sSnd.ambStarted++;
-        if (Log())
-            HostLog("tracks", "sounds: crowd patch %d at (%.0f, %.0f, %.0f) gain %.3f: voice %d", p,
-                    (double)best->pos.x, (double)best->pos.y, (double)best->pos.z, (double)best->gain, h);
-        if (h < 0)
-            h = -2;
-    }
 }
 
 /** One presented tick of the ambient emitters (0x116774 -> 0x22b370 per view, then 0x22d370). */
@@ -669,14 +700,20 @@ void AmbientTick(void)
             Update(audio, a);
             continue;
         }
-        if (a.voice >= 0) {                         // 0x22c5a0: faded out, the slot freed
+        if (a.voice >= 0 && sSnd.em[a.em].bank == 1) {  // 0x22c5a0: a crowd object leaves (0x220f98)
+            static_cast<cCrowdSys*>(audio)->RemoveObject(a.voice, sSnd.fade);
+            sSnd.ambStopped++;
+        } else if (a.voice >= 0) {                  // 0x22c5a0: faded out, the slot freed
             Stop(audio, a.voice, sSnd.fade);
             if (sSnd.em[a.em].bank == 2)
                 sSnd.swapFreeAt = sSnd.presented + (int)(sSnd.fade * 60.0f + 0.999f);
         }
         a.used = 0;
     }
-    CrowdVoices(audio);
+    if (sSnd.crowdSize) {
+        cBankInstance& b = static_cast<cBankManager&>(*audio).mBank[kCrowdSlot];
+        CheerBank(audio, b.mBankStatus == USED && b.mpMainMemData == (char*)sCrowdWork);
+    }
 }
 
 /** Reads world @p world's crowd bank (.cbk) and swap banks (.swp), if the big at @p path has them. */
@@ -740,10 +777,13 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     snprintf(want, sizeof want, "data/worlds/%s.snd", world);
     if (!Member(path, want, &off, &len))
         return;
-    static unsigned char buf[kHeader + kMaxHits * 8 + kMaxEmitters * kEmitterBytes];
+    const unsigned int kBuf = kHeader + kMaxHits * 8 + kMaxEmitters * kEmitterBytes;
+    static unsigned char* buf;          // the .snd member (over 64 KB): on the heap, at the first load (round R2I)
+    if (!buf && !(buf = (unsigned char*)malloc(kBuf)))
+        HostFatal("tracks", "sounds: out of memory");
     char bwant[48];
     snprintf(bwant, sizeof bwant, "data/worlds/%s.bnk", world);
-    if (len < kHeader || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
+    if (len < kHeader || len > kBuf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
         memcmp(buf, "PCTS", 4) != 0 || Le32(buf + 4) != 2 || Le32(buf + 8) > (unsigned int)kMaxHits ||
         Le32(buf + 60) > (unsigned int)kMaxEmitters || Le32(buf + 72) > (unsigned int)kAmbient ||
         len != kHeader + Le32(buf + 8) * 8 + Le32(buf + 60) * kEmitterBytes ||
@@ -754,6 +794,12 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
         sOrig = (unsigned char*)malloc(kMaxBank);
         sWork = (unsigned char*)malloc(kMaxBank);
         if (!sOrig || !sWork)
+            HostFatal("tracks", "sounds: out of memory");
+    }
+    if (!sSnd.hits) {
+        sSnd.hits = (Hit*)malloc(sizeof(Hit) * kMaxHits);
+        sSnd.em = (Emitter*)malloc(sizeof(Emitter) * kMaxEmitters);
+        if (!sSnd.hits || !sSnd.em)
             HostFatal("tracks", "sounds: out of memory");
     }
     if (PlatOverlayReadPath(path, boff, sOrig, blen, 0) != (long)blen || memcmp(sOrig, "BNKl", 4) != 0)
@@ -795,8 +841,7 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
         if (e.type > 1 || e.bank > 2 || e.cls > 5 || e.patch < 0 || (e.bank == 1 && e.patch >= kCrowdPatches))
             HostFatal("tracks", "%s: %s: emitter %d is malformed", world, want, i);
     }
-    for (int p = 0; p < kCrowdPatches; p++)
-        sSnd.crowdVoice[p] = -1;
+    sSnd.cheerBankWas = -1;
     sSnd.swapIn = -1;
     LoadBanks(world, path);
     for (int i = 0; i < sSnd.nEm; i++)
@@ -837,14 +882,14 @@ extern "C" void PcTracksSoundsPurge(void)
         return;
     Presentation scope;
     for (int i = 0; i < sSnd.slots; i++) {
-        if (sSnd.amb[i].used)
-            Stop(audio, sSnd.amb[i].voice, 0.0f);
+        const Ambient& a = sSnd.amb[i];
+        if (a.used && sSnd.em[a.em].bank == 1 && a.voice >= 0)
+            static_cast<cCrowdSys*>(audio)->RemoveObject(a.voice, 0.0f);  // a crowd object (round R2I)
+        else if (a.used)
+            Stop(audio, a.voice, 0.0f);
         sSnd.amb[i].used = 0;           // no handle outlives the game module (the front end reuses them)
     }
-    for (int p = 0; p < kCrowdPatches; p++) {
-        Stop(audio, sSnd.crowdVoice[p], 0.0f);
-        sSnd.crowdVoice[p] = -1;
-    }
+    CheerBank(audio, 0);                // the crowd instances' cheers back on their own bank before slot 9 goes
     int detached = 0;
     const int slots[3] = {kSlot, kCrowdSlot, kSwapSlot};
     const unsigned char* const works[3] = {sWork, sCrowdWork, sSwapWork};
@@ -858,6 +903,20 @@ extern "C" void PcTracksSoundsPurge(void)
     HostLog("tracks", "sounds: %d bank(s) detached before the game's audio purge", detached);
 }
 
+/**
+ * The crowds' reaction (round R2I; pc/tracks/crowds.cpp): the crowd system's current cheer on view @p view
+ * (cCrowdSys::GetCurrentCheer, as Tricky's CrowdBox update reads it: 0x2213f8 from 0x145da4): 0 none, intensity + 1
+ * for a trick or anticipation cheer, ~intensity for a fall's. Called in the presentation scope (never recorded).
+ */
+extern "C" int PcTracksSoundsCheer(int view)
+{
+    cSSXAudio* audio = cAudioInterface_bxAudio();
+    if (!audio || view < 0)
+        return 0;
+    Presentation scope;
+    return static_cast<cCrowdSys*>(audio)->GetCurrentCheer(view);
+}
+
 /** Forgets the sounds and the crowds (a world picked or left): detaches the banks that are still ours. */
 extern "C" void PcTracksSoundsClear(void)
 {
@@ -868,11 +927,14 @@ extern "C" void PcTracksSoundsClear(void)
         cSSXAudio* audio = cAudioInterface_bxAudio();
         if (audio) {
             Presentation scope;
-            for (int i = 0; i < sSnd.slots; i++)
-                if (sSnd.amb[i].used)
-                    Stop(audio, sSnd.amb[i].voice, 0.0f);
-            for (int p = 0; p < kCrowdPatches; p++)
-                Stop(audio, sSnd.crowdVoice[p], 0.0f);
+            for (int i = 0; i < sSnd.slots; i++) {
+                const Ambient& a = sSnd.amb[i];
+                if (a.used && sSnd.em[a.em].bank == 1 && a.voice >= 0)
+                    static_cast<cCrowdSys*>(audio)->RemoveObject(a.voice, 0.0f);
+                else if (a.used)
+                    Stop(audio, a.voice, 0.0f);
+            }
+            CheerBank(audio, 0);
             DetachAt(audio, kSlot, sWork);
             DetachAt(audio, kCrowdSlot, sCrowdWork);
             DetachAt(audio, kSwapSlot, sSwapWork);
@@ -883,8 +945,13 @@ extern "C" void PcTracksSoundsClear(void)
             HostLog("tracks", "sounds: ambient: %d voices started, %d stopped, %d swap waits, %d full-table drops",
                     sSnd.ambStarted, sSnd.ambStopped, sSnd.ambWaited, sSnd.ambFull);
     }
+    Hit* hits = sSnd.hits;              // the heap tables stay for the next world
+    Emitter* em = sSnd.em;
     memset(&sSnd, 0, sizeof sSnd);
+    sSnd.hits = hits;
+    sSnd.em = em;
     sSnd.resolvedTick = -1;
+    sSnd.cheerBankWas = -1;
 }
 
 /**

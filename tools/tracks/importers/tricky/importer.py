@@ -42,7 +42,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 28           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 29           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -81,6 +81,7 @@ IMPORTER_VERSION = 28           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # early distance and threshold offset
                                 # 28: rider_rules rail_body_spheres false (IR 1.23, R4D: Tricky's rail spheres); a
                                 # MeshAnim's start velocity (Merqury's sewer wall breaks: its trigger is emitted)
+                                # 29: the crowd bank keeps CROWD.INF's cheer patches (the .eam programs; R2I)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {

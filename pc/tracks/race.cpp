@@ -272,7 +272,7 @@ struct LapText {
 
 struct RaceState {
     int count;
-    ResetVolume vol[kMaxVolumes];
+    ResetVolume* vol;       ///< kMaxVolumes, on the heap (with the tables over 64 KB: R2I)
     int nTris;
     float (*tri)[9];        ///< kMaxTris triangles (world cm), on the heap (over 64 KB; Tables)
     int nForces, nTriggers, nTargets;
@@ -380,9 +380,11 @@ void ReadBox(const unsigned char* p, ResetVolume& v)
 
 namespace {
 
-/** The tables over 64 KB (the triangles, the pickups) on the heap, allocated at the first load. */
+/** The tables over 64 KB (the triangles, the pickups, the reset volumes) on the heap, allocated at the first load. */
 void Tables(void)
 {
+    if (!sRace.vol && !(sRace.vol = (ResetVolume*)malloc(sizeof(ResetVolume) * kMaxVolumes)))
+        HostFatal("tracks", "no memory for %d reset volumes", (int)kMaxVolumes);
     if (!sRace.tri && !(sRace.tri = (float (*)[9])malloc(sizeof(float[9]) * kMaxTris)))
         HostFatal("tracks", "no memory for %d triangles", (int)kMaxTris);
     if (!sRace.pickup && !(sRace.pickup = (Pickup*)malloc(sizeof(Pickup) * kMaxPickups)))

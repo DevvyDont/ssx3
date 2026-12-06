@@ -9,8 +9,13 @@
 // Tricky's rules (SLUS_203.26, read only; described, not transcribed):
 //  - Set-up (0x145c00): each cell a frame (0-15) and a variant (0-3), drawn at random.
 //  - Update (0x145c88), every `period` frames: the excitement is 0, or (the reaction + offset) & mask for each human
-//    rider within `range` of the instance (the last one wins). The reaction is the crowd system's cheer level for the
-//    rider (CROWD.INF, not ported: 0 here), so a human within range gives 4.
+//    rider within `range` of the instance (the last one wins). The reaction (round R2I) is the crowd system's current
+//    cheer on the rider's view (0x2213f8(gpCrowdSys, rider +56) = cCrowdSys::GetCurrentCheer: 0 none, 1..3 a trick
+//    or anticipation cheer, -1..-3 a fall's; CROWD.INF's cheers, which SSX 3's cCrowdSys plays here: sounds.cpp), so
+//    a quiet crowd near a human gives 4, a cheer 5-7, a fall's groan 3-1. Tricky's riders are the race's riders
+//    (+136 of them at +196) and a human is rider +1052 == 1 with view +56 (0x217d50 tests the same two before a
+//    cheer: SSX 3's cSSXAudio::Land tests mIsHuman, mIsLocal and takes mViewIndex). Not ported: 7 for every crowd
+//    while the race object's word +28 is 1 (0x145ce0): the state is not identified (TRICKY.md 31.2).
 //  - Apply (0x145e08): at excitement 0 nothing moves; else each cell's frame advances by one, and at each multiple of
 //    16 the cell takes a new variant and, below excitement 7, pauses when (rand & 0xFF) < pause[e] (its frame becomes
 //    -(rand & 63)). Cell k shows image frames[variant][(frame + k) & 15], or frames[variant][0] while paused.
@@ -79,6 +84,7 @@ struct Crowds {
     int presented;                      ///< presented ticks since the load: the update's clock
     unsigned int rng;
     int excited;                        ///< crowds that moved at the last update (the log)
+    int cheer[2];                       ///< the views' cheers at the last update (the log)
     int drawn;                          ///< crowd draws since the last presented tick (the log)
     Crowd* c;
     const tInstanceRecord* hashKey[kHash];
@@ -196,20 +202,23 @@ void Advance(Crowd& c, int e)
     }
 }
 
-/** The excitement at crowd @p c (0x145c88): (reaction + offset) & mask for the last human rider within range. */
-int Excitement(cAI* ai, const Crowd& c)
+/**
+ * The excitement at crowd @p c (0x145c88): (reaction + offset) & mask for the last human rider within range; the
+ * reaction is @p cheer[view] (the crowd system's current cheer of each view, read once an update).
+ */
+int Excitement(cAI* ai, const Crowd& c, const int* cheer)
 {
     int e = 0;
     if (!ai || !c.inst)
         return 0;
     const float* at = c.inst->m_fmTransform.m[3];
-    for (int i = 0; i < ai->NumberOfPlayersAllocated && i < 2; i++) {
-        cRider* r = static_cast<cRider*>(ai->Players[i]);
-        if (!r)
+    for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
+        cRider* r = ai->Riders[i];
+        if (!r || !r->mIsHuman || !r->mIsLocal)
             continue;
         const float dx = r->mPosition.x - at[0], dy = r->mPosition.y - at[1], dz = r->mPosition.z - at[2];
         if (__builtin_sqrtf(dx * dx + dy * dy + dz * dz) <= sCr.range)
-            e = (0 + sCr.offset) & sCr.mask;        // the reaction (CROWD.INF's cheer level): not ported, 0
+            e = (cheer[r->mViewIndex >= 0 && r->mViewIndex < 2 ? r->mViewIndex : 2] + sCr.offset) & sCr.mask;
     }
     return e;
 }
@@ -304,12 +313,17 @@ extern "C" void PcTracksCrowdsTick(struct cGame* game)
     if (!due)
         return;
     cAI* ai = game ? game->AI : 0;
+    const int cheer[3] = {PcTracksSoundsCheer(0), PcTracksSoundsCheer(1), 0};    // [2]: a rider without a view
+    if (Log() && (cheer[0] != sCr.cheer[0] || cheer[1] != sCr.cheer[1]))
+        HostLog("tracks", "crowds: tick %d: the cheer %d / %d", sCr.presented - 1, cheer[0], cheer[1]);
+    sCr.cheer[0] = cheer[0];
+    sCr.cheer[1] = cheer[1];
     int excited = 0;
     for (int i = 0; i < sCr.n; i++) {
         Crowd& c = sCr.c[i];
         if (!c.valid)
             continue;
-        const int e = Excitement(ai, c);
+        const int e = Excitement(ai, c, cheer);
         Advance(c, e);
         Show(c);
         excited += e != 0;

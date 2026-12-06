@@ -38,6 +38,7 @@ extern cBERaceDB cBELibrary_raceDB;
 int cBELibrary_getProfileIndex(int index);              // be/belibrary: a rider's profile (0, 1 humans; 2 computers)
 signed char cBELibrary_getCharacterID(int index);
 extern "C" void free(void* p);                         // not <stdlib.h> (common.h's ulong)
+extern "C" void* malloc(unsigned long size);
 
 enum { kMaxRecords = 512, kKeep = 5 };
 
@@ -108,14 +109,22 @@ static void Load(void)
 /** Writes every record (atomically: a crash keeps the old file). */
 static void Save(void)
 {
-    static char text[kMaxRecords * 160 + 128];
+    const int kText = kMaxRecords * 160 + 128;
+    static char* text;                  // over 64 KB: on the heap, at the first save (round R2I)
+    if (!text && !(text = (char*)malloc(kText))) {
+        HostLog("tracks", "records: no memory to save them");
+        return;
+    }
     char path[512], dir[512];
-    int n = snprintf(text, sizeof text, "# SSX 3 PC: imported-track records (pc/tracks/results.cpp)\nversion 1\n");
-    for (int i = 0; i < sNumRec && n < (int)sizeof text; i++) {
+    int n = snprintf(text, kText, "# SSX 3 PC: imported-track records (pc/tracks/results.cpp)\nversion 1\n");
+    for (int i = 0; i < sNumRec && n < kText; i++) {
         const Record& r = sRec[i];
-        n += snprintf(text + n, sizeof text - n, "record %s %d %u %d %d %d %u %s\n", r.slug, r.ruleset, r.simId,
+        n += snprintf(text + n, (unsigned long)(kText - n), "record %s %d %u %d %d %d %u %s\n", r.slug, r.ruleset,
+                      r.simId,
                       r.event, r.mode, r.character, r.score, r.name[0] ? r.name : "-");
     }
+    if (n > kText - 1)
+        n = kText - 1;                  // a truncated last line: write what the buffer holds
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
     FilePath(path, sizeof path);

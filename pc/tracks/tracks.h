@@ -105,6 +105,12 @@ void PcTracksSoundsTick(struct cGame* game);
 struct tIntersectInfo;
 void PcTracksSoundsHits(struct cRider* r, struct tIntersectInfo* hits, int n);
 
+/**
+ * The crowd system's current cheer on view @p view (sounds.cpp, round R2I): 0 none, intensity + 1 a trick or
+ * anticipation cheer, ~intensity a fall's; the crowds' reaction (crowds.cpp).
+ */
+int PcTracksSoundsCheer(int view);
+
 /** Member @p want of the BIGF big at overlay path @p path: its offset and size; 0 when absent (sounds.cpp). */
 int PcTracksBigMember(const char* path, const char* want, unsigned int* off, unsigned int* len);
 
