@@ -79,7 +79,10 @@ void GfxUiPrecompile();
  */
 int GfxUiPictureRect(int rect[4], int* backWidth, int* backHeight);
 
-/** A back end starts presenting @p list's picture: frame 0 of a tick takes the list submitted since the last one. */
+/**
+ * A back end starts presenting @p list's picture: the tick's first picture (whatever its mSubFrame: with the pacer
+ * none is 0) takes the list submitted since the last one. On the thread that draws (main, or the render thread).
+ */
 void GfxUiFrame(const sGfxDrawList& list);
 
 /** 1 while a list is shown (the back ends skip the pass otherwise). */

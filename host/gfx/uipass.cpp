@@ -2,6 +2,7 @@
 #include "uipass.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,6 +30,8 @@ int gCount;
 sGfxUiQuad* gNext;                      // the list submitted this tick
 int gNextCount;
 int gSubmitted;                         // a list came since the last tick's picture
+pthread_mutex_t gNextLock = PTHREAD_MUTEX_INITIALIZER;  // round H5B: gNext .. gSubmitted (main submits; the picture's
+                                                        // drawer takes them: the render thread with render_thread = 1)
 int gShown;
 const unsigned char* gAtlas;
 int gAtlasVersion;
@@ -75,11 +78,13 @@ float GfxUiCanvasWidth()
 
 void GfxUiSubmit(const sGfxUiQuad* quads, int count)
 {
+    pthread_mutex_lock(&gNextLock);
     if (!gList) {
         gList = static_cast<sGfxUiQuad*>(malloc(sizeof(sGfxUiQuad) * kGfxUiMaxQuads));
         gNext = static_cast<sGfxUiQuad*>(malloc(sizeof(sGfxUiQuad) * kGfxUiMaxQuads));
         if (!gList || !gNext) {
             free(gList), free(gNext), gList = gNext = 0;
+            pthread_mutex_unlock(&gNextLock);
             return;
         }
     }
@@ -87,6 +92,7 @@ void GfxUiSubmit(const sGfxUiQuad* quads, int count)
     if (gNextCount)
         memcpy(gNext, quads, sizeof(sGfxUiQuad) * gNextCount);
     gSubmitted = 1;
+    pthread_mutex_unlock(&gNextLock);
 }
 
 void GfxUiSetAtlas(const unsigned char* rgba, int version)
@@ -106,9 +112,13 @@ int GfxUiPictureRect(int rect[4], int* backWidth, int* backHeight)
 
 void GfxUiFrame(const sGfxDrawList& list)
 {
-    if (list.mSubFrame != 0 || list.mFrame == gFrameSeen)
-        return;                         // a paced picture between ticks, or the tick's second back end: the same list
+    // round H5B: the tick's first picture takes the list, whatever its number. With fps above the game's rate (the
+    // pacer) every picture is one between the ticks (mSubFrame 1, 2, ...) and none is the tick's own (0): taking the
+    // list only at 0 left pc/ui undrawn there (the hub opened on the bare backdrop)
+    if (list.mFrame == gFrameSeen)
+        return;                         // a later picture of the tick, or the tick's second back end: the same list
     gFrameSeen = list.mFrame;
+    pthread_mutex_lock(&gNextLock);
     gShown = gSubmitted && gNextCount > 0;
     if (gShown) {
         memcpy(gList, gNext, sizeof(sGfxUiQuad) * gNextCount);
@@ -117,6 +127,7 @@ void GfxUiFrame(const sGfxDrawList& list)
         gCount = 0;
     }
     gSubmitted = 0;
+    pthread_mutex_unlock(&gNextLock);
 }
 
 unsigned int GfxUiPassCost(unsigned long long* totalNs, unsigned long long* maxNs)
