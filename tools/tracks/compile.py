@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 26   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 27   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -77,6 +77,8 @@ COMPILER_VERSION = 26   # bumped when the output for the same IR changes (2: T2'
                         # reset_in_place / path_scoring false), the AI paths' weights in their attributes, R4
                         # 26: IR 1.21: the speed and trick boosts as pickups (.beh version 12: BEH_PICKUP_SPEED /
                         # _TRICK, the rules word's BEH_RULE_POWERUP_TOP_SPEED), the .ptc's version 3 (no boxes), R5
+                        # 27: IR 1.22: the manifest's catch_up: the rules word's BEH_RULE_CATCHUP and the behaviour
+                        # member's version 13 (the course's early distance and offset), R4C
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -312,11 +314,12 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 12
-BEH_HEADER = struct.Struct("<4s16I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
+BEH_MAGIC, BEH_VERSION = b"PCTB", 13
+BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
-                                        # scores: gold, silver, bronze (points; 0 0 0 none) (v7)
+                                        # scores: gold, silver, bronze (points; 0 0 0 none) (v7), the catch-up's
+                                        # early distance and offset (f32 cm; 0 0 none) (v13)
 BEH_PICKUP_DEAD = 1                     # a pickup's flags: its hit makes it dead (hidden, no collision)
 BEH_PICKUP_SPEED, BEH_PICKUP_TRICK = 2, 4   # a pickup's flags (v12): its effect, Tricky's speed boost (record 17) or
                                         # trick boost (18), the value its time in s; neither: the trick multiplier
@@ -326,6 +329,7 @@ BEH_RULE_RESET_AHEAD = 2                # the rules word: Tricky's reset placeme
 BEH_RULE_PATH_WEIGHTS = 4               # the rules word: Tricky's path switch by distance, weight (track_path_switch)
 BEH_RULE_POWERUP_TOP_SPEED = 8          # the rules word: a speed power-up's top speed is a full boost's (v12;
                                         # track_powerup_speed)
+BEH_RULE_CATCHUP = 16                   # the rules word: Tricky's catch-up (hook track_warp; manifest catch_up; v13)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
                                         # Tricky's LapBoost; Tricky's TubeEndBoost
 BEH_HIDE, BEH_NO_COLLISION, BEH_ANIM = 1, 2, 4    # a toggle target's actions (anim: IR 1.7, a scripted door)
@@ -385,7 +389,9 @@ def behaviour_member(ir, handles_of=None):
     pickup adds f32 its world box (min, max) and u32 its test (BEH_TESTS: 0 the rider's position in its box, an IR
     before 1.17; 1 Tricky's sphere against its box; COMPILER.md 25), version 12: a pickup's flags carry its effect
     (BEH_PICKUP_SPEED, BEH_PICKUP_TRICK: Tricky's speed and trick boosts, the value their time in s) and the rules
-    word BEH_RULE_POWERUP_TOP_SPEED (rider_rules powerup_keeps_top_speed false; COMPILER.md 27).
+    word BEH_RULE_POWERUP_TOP_SPEED (rider_rules powerup_keeps_top_speed false; COMPILER.md 27), version 13: the
+    header's catch-up values, f32 the course's early distance and threshold offset (the manifest's catch_up, with the
+    rules word's BEH_RULE_CATCHUP; COMPILER.md 28).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -393,7 +399,9 @@ def behaviour_member(ir, handles_of=None):
     rules = (BEH_RULE_NO_TAKEOFF_DAMPING if rr.get("early_takeoff_damping", True) is False else 0) | \
         (BEH_RULE_RESET_AHEAD if rr.get("reset_in_place", True) is False else 0) | \
         (BEH_RULE_PATH_WEIGHTS if rr.get("path_scoring", True) is False else 0) | \
-        (BEH_RULE_POWERUP_TOP_SPEED if rr.get("powerup_keeps_top_speed", True) is False else 0)
+        (BEH_RULE_POWERUP_TOP_SPEED if rr.get("powerup_keeps_top_speed", True) is False else 0) | \
+        (BEH_RULE_CATCHUP if ir.manifest.get("catch_up") else 0)
+    cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
     if not vols and not beh and not rules and not clock and not medals[0]:
@@ -474,7 +482,8 @@ def behaviour_member(ir, handles_of=None):
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
     out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
-                          rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals)
+                          rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals,
+                          int(cu["early"], 16), int(cu["offset"], 16))
     return out + resets + forces + triggers + targets + tris + force_tris + cracked + pickups
 
 

@@ -52,6 +52,15 @@ int PcTracksActive(void);
 int PcTracksResetAhead(void);
 int PcTracksPathWeights(void);
 void PcTracksResetClear(void);
+/** Tricky's catch-up (round R4C, pc/tracks/catchup.cpp): whether the picked world takes it (the rules word), its
+ * course values (the behaviour member's version 13), the rivals and thresholds every 6th tick (tick_input) and
+ * dropped when the race's behaviours are (PcTracksRaceClear). */
+int PcTracksCatchup(void);
+float PcTracksCatchupEarly(void);
+float PcTracksCatchupOffset(void);
+struct cAI;
+void PcTracksCatchupTick(struct cAI* ai);
+void PcTracksCatchupClear(void);
 
 /** The event's own location while a track holds location 22 (the host event it was entered from), else -1. */
 int PcTracksHostLocation(void);

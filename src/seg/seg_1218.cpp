@@ -5130,7 +5130,8 @@ extern "C" void cComputer_getBoardPressCmd(cComputer* self, tBoardPressCmd* cmd)
 void cComputer::getControlCmd(tControlCmd* _cmd)
 {
     MEM_fill(_cmd, 0, 8);
-    updateTimeWarp(cComputer_setupWarp((char*)this));
+    if (!PC_HOOK_HANDLED(track_warp, static_cast<cRider*>(this))) // PC: an imported track's own catch-up (pc/tracks)
+        updateTimeWarp(cComputer_setupWarp((char*)this));
     int state = cRider_getControlState_A768(static_cast<cRider*>(this));
     switch (state) {
     case CS_Cruise:

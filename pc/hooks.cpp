@@ -25,6 +25,7 @@
 // (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start, track_powerup_speed
 // (pc/tracks/race.cpp);
 // track_reset_begin, track_reset_path, track_path_switch (pc/tracks/aipath.cpp);
+// track_warp (pc/tracks/catchup.cpp);
 // track_music_location, track_music_peak (pc/tracks/music.cpp); track_world_sound, spu_reverb_area
 // (pc/tracks/sounds.cpp); track_particles_render (pc/tracks/particles.cpp); freeride_hud, freeride_start,
 // freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);

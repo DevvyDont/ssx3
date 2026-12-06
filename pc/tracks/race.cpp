@@ -41,6 +41,9 @@
 //      the path's weight, Tricky's (pc/tracks/aipath.cpp).
 //    - kRulePowerUpTopSpeed (manifest rider_rules.powerup_keeps_top_speed false; round R5, TRICKY.md 28): hook
 //      track_powerup_speed: while a speed power-up runs, cRider::updateTerminalVelocity takes a full boost's row.
+//    - kRuleCatchup (manifest catch_up; round R4C, TRICKY.md 29): the computers' time warp by Tricky's rivals,
+//      thresholds and warp instead of SSX 3's rubber band; version 13 adds the course's two values
+//      (pc/tracks/catchup.cpp).
 //    - Fixed for the race: the member is read when the world is picked, so prediction and re-simulation agree.
 // 4. Start lanes in the air (round T5B): hook track_start, after cRider::initPath put a rider at its start lane
 //    (cRider::putAt drops it onto the ground below). A lane of an imported track whose stored start lies more than
@@ -165,18 +168,20 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 12,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 13,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
                             ///< (R5): the speed and trick boosts as pickups (kPickupSpeed / kPickupTrick), the rules
-                            ///< word's kRulePowerUpTopSpeed
+                            ///< word's kRulePowerUpTopSpeed; 13 (R4C): the catch-up's course values, the rules
+                            ///< word's kRuleCatchup (pc/tracks/catchup.cpp)
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
     kBehHeader5 = 48,
     kBehHeader6 = 56,
     kBehHeader = 68,
+    kBehHeader13 = 76,      ///< version 13: f32 the catch-up's early distance and offset (cm) after the medals
     kPickupSize = 60,       ///< a pickup: its box (12 f32), u32 drawn handle, f32 multiplier, u32 flags
     kPickupSize11 = 88,     ///< a version-11 pickup: version 6's 60 bytes, f32 world box[6], u32 test
     kPickupDead = 1,
@@ -188,6 +193,7 @@ enum {
     kRulePathWeights = 4,       ///< the rules word: Tricky's path switch (hook track_path_switch)
     kRulePowerUpTopSpeed = 8,   ///< the rules word: a speed power-up rides at a full boost's top speed (version 12;
                                 ///< hook track_powerup_speed)
+    kRuleCatchup = 16,          ///< the rules word: Tricky's catch-up (hook track_warp; version 13's course values)
     kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
     kRiderResetting = 3,    ///< cRider motion state 3: the reset (cRider::checkForReset sets it)
@@ -274,6 +280,8 @@ struct RaceState {
     int lapPasses;          ///< 0: no lap gate
     float lapMarker;        ///< the lap marker's distance left on its line (cm; version 4), where the counter drops
     unsigned int rules;     ///< kRuleNoTakeoffDamping (version 3)
+    float catchEarly;       ///< kRuleCatchup: the course's early distance (cm; version 13)
+    float catchOffset;      ///< kRuleCatchup: the course's threshold offset (cm; version 13)
     int airStarts;          ///< the log only: lanes started in the air since the world was picked
     float lapLength;        ///< cm a lap adds to the distance left
     int resets;             ///< resets the volumes started since the world was picked (the log line)
@@ -410,13 +418,14 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (len < 12 || len > kBufSize || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
         memcmp(buf, "PCTB", 4) != 0 || (ver = Le32(buf + 4)) < 1 || ver > kBehVersion ||
         (ver == 2 && len < kBehHeader2) || (ver == 3 && len < kBehHeader3) || (ver == 4 && len < kBehHeader4) ||
-        (ver == 5 && len < kBehHeader5) || (ver == 6 && len < kBehHeader6) || (ver >= 7 && len < kBehHeader))
+        (ver == 5 && len < kBehHeader5) || (ver == 6 && len < kBehHeader6) || (ver >= 7 && len < kBehHeader) ||
+        (ver >= 13 && len < kBehHeader13))
         HostFatal("tracks", "%s: %s is not a version-1 to -%d behaviour member: recompile the track "
                   "(tools/tracks/compile.py)",
                   world, want, kBehVersion);
     unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0, ntri = 0, ncr = 0, npk = 0;
     unsigned int clock = 0, medals[3] = {0, 0, 0};
-    float lap = 0.0f, marker = 0.0f;
+    float lap = 0.0f, marker = 0.0f, early = 0.0f, offset = 0.0f;
     const unsigned char* p = buf + 12;
     unsigned int vsize = 48, fsize = 80;
     if (ver >= 2) {
@@ -453,11 +462,17 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
             medals[k] = Le32(buf + 56 + 4 * k);
         p = buf + kBehHeader;
     }
+    if (ver >= 13) {
+        early = LeF(buf + 68);
+        offset = LeF(buf + 72);
+        p = buf + kBehHeader13;
+    }
     if (ver >= 8)
         fsize = kForceSize8;
     const unsigned int psize = ver >= 11 ? kPickupSize11 : kPickupSize;
-    if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed) ||
-        (ver < 12 && (rules & kRulePowerUpTopSpeed)))
+    if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
+                                kRuleCatchup) ||
+        (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
@@ -564,6 +579,10 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     sRace.lapLength = lap;
     sRace.lapMarker = marker;
     sRace.rules = rules;
+    sRace.catchEarly = early;
+    sRace.catchOffset = offset;
+    if (rules & kRuleCatchup)
+        HostLog("tracks", "%s: Tricky's catch-up, early distance %.1f cm, offset %.1f cm", world, early, offset);
     HostLog("tracks", "%s: %d reset volume(s) (%d triangle(s)), %d force(s), %d toggle trigger(s) for %d instance(s), "
             "lap gate %d pass(es) of %.0f cm, marker %.0f cm, rider rules %#x", world, sRace.count, sRace.nTris,
             sRace.nForces, sRace.nTriggers, sRace.nTargets, sRace.lapPasses, sRace.lapLength, sRace.lapMarker,
@@ -582,6 +601,7 @@ extern "C" void PcTracksRaceClear(void)
     PcTracksHitsClear();
     PcTracksSoundsClear();
     PcTracksResetClear();
+    PcTracksCatchupClear();
     if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
         HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d wipeout(s) ended by ZBoost, %d LapBoost "
                 "lift(s), %d finished rider(s) let through, %d door instance(s) opened, %d lane(s) started in the air "
@@ -594,6 +614,7 @@ extern "C" void PcTracksRaceClear(void)
     memset(sRace.medals, 0, sizeof sRace.medals);
     sRace.lapLength = sRace.lapMarker = 0.0f;
     sRace.rules = 0;
+    sRace.catchEarly = sRace.catchOffset = 0.0f;
     sRace.resets = sRace.snaps = sRace.unwipes = sRace.opened = sRace.airStarts = sRace.lapLifts = sRace.lapSkips = 0;
     memset(sRace.lapRing, 0, sizeof sRace.lapRing);
     memset(sRace.lapText, 0, sizeof sRace.lapText);
@@ -1373,6 +1394,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
         return;
     Toggles(game, ai);
     Pickups(game, ai);
+    PcTracksCatchupTick(ai);    // Tricky's rivals and thresholds every 6th tick (pc/tracks/catchup.cpp)
     PcTracksHitsTick(ai);       // Cracked panes (pc/tracks/hits.cpp): this tick's state from the last one
     LapTick* lap = sRace.nForces ? LapState(ai) : 0;
     if (lap && PcRollbackRingTicks() >= kLapRing)
@@ -1435,6 +1457,24 @@ extern "C" int PcTracksResetAhead(void)
 extern "C" int PcTracksPathWeights(void)
 {
     return PcTracksActive() && (sRace.rules & kRulePathWeights) != 0;
+}
+
+/** Whether the picked world takes Tricky's catch-up (the rules word's kRuleCatchup; pc/tracks/catchup.cpp). */
+extern "C" int PcTracksCatchup(void)
+{
+    return PcTracksActive() && (sRace.rules & kRuleCatchup) != 0;
+}
+
+/** The catch-up's early distance (cm): the human's best progress under it changes the thresholds (0x115100). */
+extern "C" float PcTracksCatchupEarly(void)
+{
+    return sRace.catchEarly;
+}
+
+/** The catch-up's course offset (cm), added to the thresholds times a difficulty factor (0x115100). */
+extern "C" float PcTracksCatchupOffset(void)
+{
+    return sRace.catchOffset;
 }
 
 /**

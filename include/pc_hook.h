@@ -244,6 +244,10 @@ PC_HOOK_DECL_INT(takeoff_damping, (struct cRider* rider));
 PC_HOOK_DECL(track_reset_begin, (struct cRider* rider));
 PC_HOOK_DECL_INT(track_reset_path, (struct cRider* rider));
 PC_HOOK_DECL_INT(track_path_switch, (struct cRider* rider, int keep));
+/* cComputer::getControlCmd, before the rubber band (cRider::updateTimeWarp of cComputer::setupWarp's warp; nonzero:
+ * handled): an imported track whose source game has its own catch-up sets the computer's time scale by that rule
+ * (pc/tracks/catchup.cpp; round R4C). */
+PC_HOOK_DECL_INT(track_warp, (struct cRider* rider));
 /* cRider::initPath, the rider just put at its start lane (@p pos, @p dir; cRider::putAt dropped it to the ground): an
  * imported track's lane that starts in the air is put back at its own height (pc/tracks/race.cpp). */
 struct t4Vector;

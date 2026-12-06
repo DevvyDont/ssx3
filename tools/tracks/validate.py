@@ -70,6 +70,14 @@ def check_manifest(m, errs):
         rr = m["rider_rules"]
         need(isinstance(rr, dict) and all(k in I.RIDER_RULES and isinstance(v, bool) for k, v in rr.items()),
              "rider_rules: booleans among %s" % ", ".join(I.RIDER_RULES))
+    if "catch_up" in m:
+        cu = m["catch_up"]
+        ok = isinstance(cu, dict) and set(cu) == {"rule", "early", "offset"} and cu.get("rule") in I.CATCHUP_RULES
+        try:
+            ok = ok and I.hexf(cu["early"]) >= 0.0 and isinstance(I.hexf(cu["offset"]), float)
+        except (I.IRError, KeyError, TypeError):
+            ok = False
+        need(ok, "catch_up: {rule: %s, early: f32 hex >= 0, offset: f32 hex}" % " / ".join(I.CATCHUP_RULES))
 
 
 def check_textures(ir, errs):

@@ -49,6 +49,7 @@ SCHEMA_120 = "1.20.0"        # written when the manifest's rider_rules has reset
                              # round R4; 1.16 and 1.18 left unused)
 SCHEMA_121 = "1.21.0"        # written when a pickup has an `effect` (a speed or trick boost) or the manifest's
                              # rider_rules has powerup_keeps_top_speed (IR.md 30, round R5)
+SCHEMA_122 = "1.22.0"        # written when the manifest has catch_up (IR.md 31, round R4C)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -99,6 +100,10 @@ SCRIPTS = ("none", "native", "behaviours")
 RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring",
                "powerup_keeps_top_speed")
 PICKUP_EFFECTS = ("trick_multiplier", "speed_boost", "trick_boost")     # a pickup's `effect` (1.21; absent: the first)
+# schema 1.22 (IR.md 31, round R4C): the manifest's catch_up, the source game's own AI catch-up in place of SSX 3's
+# rubber band: {"rule": one of CATCHUP_RULES, "early": f32 hex, "offset": f32 hex} (the course's early distance and
+# threshold offset, cm); absent: SSX 3's rubber band
+CATCHUP_RULES = ("tricky",)
 
 # file -> (kind, class); "native/..." files take the class of the kind they annotate
 CHUNKS = {
@@ -440,7 +445,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_121 if _has_121(ir, m) else \
+    m["schema"] = SCHEMA_122 if "catch_up" in m else \
+        SCHEMA_121 if _has_121(ir, m) else \
         SCHEMA_120 if {"reset_in_place", "path_scoring"} & set(m.get("rider_rules", {})) else \
         SCHEMA_119 if _has_119(ir) else SCHEMA_117 if _has_117(ir) else \
         SCHEMA_115 if ir.particles is not None else \

@@ -42,7 +42,7 @@ import screens  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 26           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 27           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -77,6 +77,8 @@ IMPORTER_VERSION = 26           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # 26: the speed and trick boosts as pickups (IR 1.21, R5): `effect` speed_boost /
                                 # trick_boost, their particle rows `pickup` rows (no box); rider rule
                                 # powerup_keeps_top_speed false (Tricky's 0x1179a4)
+                                # 27: Tricky's AI catch-up as the manifest's catch_up (IR 1.22, R4C): the course's
+                                # early distance and threshold offset
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -114,6 +116,16 @@ WORLDS = {
     "UNTRACK": {"code": "untrack", "slug": "tricky-untracked", "engine": "TRK_UNTRACK", "title": "Untracked",
                 "peak": 0},
 }
+# Tricky's AI catch-up (TRICKY.md 29, round R4C): its race manager's rivals and thresholds (0x115100) add a course
+# value to the thresholds and change them while the human's best progress is under a course distance, both picked by
+# the course index (the course table 0x332f28: 0 Garibaldi .. 11 Alaska; COURSE below) through the jump table
+# 0x3650e0 (the cases 0x115624-0x115710): (early distance, offset) as f32 bits. Indices 6, 7, 9, 10 and any other: 0, 0.
+CATCHUP = {0: (0x4808b96e, 0x44bf8baf), 1: (0x47f44e8c, 0x4462eb01), 2: (0x481b5ae0, 0x43d2970c),
+           3: (0x4806ce23, 0xc3fc1dbc), 4: (0x480ab338, 0x43fbbc71), 5: (0x47fffad0, 0x423ac82b), 8: (0x471c4b72, 0),
+           11: (0x481c4922, 0)}
+CATCHUP_SITE = "elf:0x115100"
+COURSE = {"gari": 0, "snow": 1, "elysium": 2, "mesa": 3, "merquer": 4, "aloha": 5, "pipe": 6, "untrack": 7,
+          "megaple": 8, "trick": 10, "alaska": 11}     # the course table 0x332f28's indices by code
 LM_PAGE = 128           # light page size in texels (TRICKY.md 3.4)
 PATCH_FLAGS = 0x29      # the patch flag word's low bits: 0x29 on every patch of the 11 courses, meaning unknown
 PATCH_SHOWOFF = 1 << 31  # the patch flag word's bit 31: drawn and solid in Showoff only (TRICKY.md 19; SLUS_203.26's
@@ -126,8 +138,9 @@ LM_INSET = 0.5          # texels: Tricky bakes a tile's edge texels on the patch
 RULE_SITE = {"early_takeoff_damping": "elf:0x1284e0", "vertical_takeoff_loss": "elf:0x1284e0",
              "reset_in_place": "elf:0x118f10", "path_scoring": "elf:0x118830",
              "powerup_keeps_top_speed": "elf:0x1179a4"}
-# reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): with
-# either one on, four computers grind Merqury's corridor paths 27-36 (TRICKY.md 27.6); false once that is understood
+# reset_in_place / path_scoring: Tricky's rules are ported (pc/tracks/aipath.cpp) but held at SSX 3's (true): R4B's
+# passive Merqury (TRICKY.md 27.6) and R4C's racing-human gate (TRICKY.md 29.5: with both on, Elysium's human is held
+# in a railslide at a rail's low point; the human slower on four courses); false once the gate holds
 RIDER_RULES = {"early_takeoff_damping": False, "vertical_takeoff_loss": False, "reset_in_place": True,
                "path_scoring": True, "powerup_keeps_top_speed": False}
 RULE_EVIDENCE = {
@@ -312,9 +325,13 @@ def build(world):
         "peak": world.info["peak"],
         "unsupported": unsupported,
         "rider_rules": dict(RIDER_RULES),
+        "catch_up": {"rule": "tricky", "early": "%08x" % CATCHUP.get(COURSE[world.info["code"]], (0, 0))[0],
+                     "offset": "%08x" % CATCHUP.get(COURSE[world.info["code"]], (0, 0))[1]},
     }
     out.provenance["rider_rules"] = [{"id": "tricky:%s:%s" % (SERIAL, RULE_SITE[k]),
                                       "src": {"rule": k, "evidence": RULE_EVIDENCE[k]}} for k in sorted(RIDER_RULES)]
+    out.provenance["catch_up"] = [{"id": "tricky:%s:%s" % (SERIAL, CATCHUP_SITE),
+                                   "src": {"course": COURSE[world.info["code"]], "jump_table": "elf:0x3650e0"}}]
     if not world.revision_known:
         unsupported.append({"source": "tricky:%s" % world.path, "what": "an unknown disc revision (--any-revision)"})
     names = _map_names(world, "INTERNAL INSTANCES")
