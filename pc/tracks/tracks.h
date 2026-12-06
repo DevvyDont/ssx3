@@ -76,6 +76,18 @@ void PcTracksHitsClear(void);
 int PcTracksHitsMax(void);
 struct cAI;
 void PcTracksHitsTick(struct cAI* ai);
+
+/**
+ * Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; notes/tracks/TRICKY.md 22). PcTracksSoundsLoad: world
+ * @p world's .snd / .bnk members from the big at @p path (from PcTracksRaceLoad); PcTracksSoundsClear: none (the bank
+ * detached); PcTracksSoundsTick (hook tick_end): the delayed script sounds; PcTracksSoundsHits (hook
+ * track_object_hits, from hits.cpp): the hit sounds of rider @p r's @p n object hits.
+ */
+void PcTracksSoundsLoad(const char* world, const char* path);
+void PcTracksSoundsClear(void);
+void PcTracksSoundsTick(struct cGame* game);
+struct tIntersectInfo;
+void PcTracksSoundsHits(struct cRider* r, struct tIntersectInfo* hits, int n);
 /**
  * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.

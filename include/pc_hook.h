@@ -262,6 +262,16 @@ PC_HOOK_DECL(freestyle_timeout, (struct cRider* rider));
 PC_HOOK_DECL(freestyle_hud, (int* flags));
 PC_HOOK_DECL(freestyle_results, (int* count));
 PC_HOOK_DECL(freestyle_results_medal, (struct cUIState* state));
+/* Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; notes/tracks/TRICKY.md 22). track_world_sound
+ * (cSSXAudio::WorldSound, a world script's PlayAudio): nonzero on an imported track, whose sounds are Tricky's
+ * (its course bank in slot 8, Tricky's radius, the delayed ones queued); 0 elsewhere (SSX 3's world sound). */
+struct cSSXAudio;
+struct tInstanceRecord;
+PC_HOOK_DECL_INT(track_world_sound, (struct cSSXAudio* audio, struct tInstanceRecord* inst, int sound));
+/* Round R2C2: spu_reverb_area (SNDDRV_setupSpuReverb): the start of the SPU2 reverb work area (64-byte units), which
+ * the sound-RAM allocator stays below; the host moves it to the end of its raised SPU2 RAM (host/plat/audio.c), as its
+ * reverb runs in its own buffer (pc/tracks/sounds.cpp; notes/port/AUDIO.md). */
+PC_HOOK_DECL(spu_reverb_area, (short* start));
 
 #else /* the PS2 build */
 

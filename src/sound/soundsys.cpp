@@ -1,4 +1,5 @@
 #include "vtable.h"
+#include "pc_hook.h"
 #include "common.h"
 #include "minmax.h"
 #include "eefpu.h"
@@ -3441,7 +3442,8 @@ void cSSXAudio::WorldSound(tInstanceRecord* evt, int n)
 {
     // ORIGINAL-PTR: On Tour's DWARF declares cSSXAudio::PlayHistoryExists(int Ptr, int Hull): EA passed the
     // instance pointer as an int key.
-
+    // PC: an imported track's world sounds are its source game's (pc/tracks/sounds.cpp)
+    if (PC_HOOK_HANDLED(track_world_sound, this, evt, n)) return;
     if (n == 0) return;
     if (n == 102 && *cBENewRaceInterface_getLocation(cBE_getInterface_Fv(cBE_getBE(), 0)) == 0) return;
     if (mLoadingLoopHandle >= 0) return;

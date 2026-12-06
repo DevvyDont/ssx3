@@ -35,6 +35,7 @@ SCHEMA_19 = "1.9.0"         # written when a mesh record has `hits`, a hidden in
                             # has an `expire` script or a behaviour is `cracked` (IR.md 20)
 SCHEMA_110 = "1.10.0"        # written when race_freestyle.json (Showoff's paths and clock) or a pickup behaviour is
                             # present (IR.md 21, round T5F)
+SCHEMA_111 = "1.11.0"        # written when the sounds chunk is present (IR.md 22, rounds R2C / R2C2)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -119,6 +120,9 @@ CHUNKS = {
     "behaviours.json": ("behaviours", "sim"),
     # schema 1.7
     "scripts.json": ("scripts", "sim"),
+    # schema 1.11
+    "sounds.json": ("sounds", "audio"),
+    "sounds.bin": ("blob", "audio"),
 }
 CHUNKS_11 = ("models.json", "vertices.bin", "instances.bin", "colors.bin", "collision.json", "cvertices.bin",
              "cfaces.bin", "rails.json")
@@ -241,6 +245,8 @@ class IR:
                                     # its lane `starts`), or None (the freestyle world takes race.json)
         self.behaviours = None      # schema 1.3 (IR.md 13): behaviours.json's object, or None (no behaviours)
         self.scripts = None         # schema 1.7 (IR.md 18): scripts.json's object, or None (no world scripts)
+        self.sounds = None          # schema 1.11 (IR.md 22): sounds.json's object, or None (no sounds)
+        self.sound_bank = None      # schema 1.11: sounds.bin's bank (bytes: an EA BNKl version 5 bank)
 
     def has_objects(self):
         return bool(self.models or self.instances or self.collision["models"] or self.collision["records"] or
@@ -307,6 +313,9 @@ def encode_files(ir):
         files["behaviours.json"] = canonical_json(ir.behaviours)
     if ir.scripts is not None:
         files["scripts.json"] = canonical_json(ir.scripts)
+    if ir.sounds is not None:
+        files["sounds.json"] = canonical_json(ir.sounds)
+        files["sounds.bin"] = pack_chunk("blob", 1, bytes(ir.sound_bank or b""))
     for key, name in (("models", "models"), ("instances", "instances"), ("collision", "collision"),
                       ("rails", "rails"), ("wscript", "wscript")):
         if key in nat and name in NATIVE_11:
@@ -361,7 +370,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_110 if _has_110(ir) else SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else \
+    m["schema"] = SCHEMA_111 if ir.sounds is not None else SCHEMA_110 if _has_110(ir) else \
+        SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else \
         SCHEMA_17 if _has_17(ir) else SCHEMA_16 if _has_16(ir) else \
         SCHEMA_15 if "clear_colour" in (ir.sky or {}) else SCHEMA_14 if "rider_rules" in m else \
         SCHEMA_13 if "behaviours.json" in files else \
@@ -464,6 +474,11 @@ def read(d, check_canonical=False):
         ir.behaviours = _load_json(listed["behaviours.json"], "behaviours.json")
     if "scripts.json" in listed:
         ir.scripts = _load_json(listed["scripts.json"], "scripts.json")
+    if "sounds.json" in listed:
+        if "sounds.bin" not in listed:
+            raise IRError("sounds.json without sounds.bin")
+        ir.sounds = _load_json(listed["sounds.json"], "sounds.json")
+        ir.sound_bank = unpack_chunk(listed["sounds.bin"], "blob", 1)
     for name in NATIVE_11:
         n = "native/%s.json" % name
         if n in listed:

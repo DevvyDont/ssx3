@@ -13,6 +13,7 @@ import argparse
 import copy
 import math
 import re
+import struct
 import sys
 from pathlib import Path
 
@@ -550,6 +551,32 @@ def _script_value(v, typ, nin):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def check_sounds(ir, errs, info):
+    """IR 1.11's sounds chunk (IR.md 22): the bank is an EA BNKl version 5 bank holding every patch the chunk lists,
+    and every hit names an IR instance and a listed patch."""
+    so = ir.sounds
+    if so is None:
+        return
+    b = ir.sound_bank or b""
+    if b[:4] != b"BNKl" or len(b) < 0x14 or b[4] != 5:
+        errs.append("sounds.bin: not an EA BNKl version 5 bank")
+        return
+    n, hdr, spu, iop = struct.unpack_from("<HIII", b, 6)
+    if hdr + spu + iop != len(b) or len(b) < 0x14 + 4 * n:
+        errs.append("sounds.bin: the sizes do not add up to the bank (%d + %d + %d != %d)" % (hdr, spu, iop, len(b)))
+        return
+    have = {i for i in range(n) if struct.unpack_from("<I", b, 0x14 + 4 * i)[0]}
+    if sorted(have) != so.get("patches"):
+        errs.append("sounds.json: patches %s, the bank has %s" % (so.get("patches"), sorted(have)))
+    ids = {e["id"] for e in ir.provenance.get("instances", [])}
+    for h in so.get("hits", []):
+        if h.get("instance") not in ids or h.get("patch") not in have:
+            errs.append("sounds.json: hit %r names no instance or no patch of the bank" % (h,))
+            break
+    info.append("sounds: bank %s, %d patches, %d bytes, %d hit instances" % (so.get("bank"), len(have), len(b),
+                                                                            len(so.get("hits", []))))
+
+
 def check_scripts(ir, errs, info):
     """IR 1.7's scripts chunk (IR.md 18): every call names a world-script function and its fields (wscript.CFUNCS)
     with values of their types; instance references resolve; bindings name an IR instance once, with script indices
@@ -607,6 +634,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_race_freestyle(ir, errs, info)
     check_behaviours(ir, errs, info)
     check_scripts(ir, errs, info)
+    check_sounds(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

@@ -5,7 +5,9 @@
 // SSX 3 has no node with a strength, so the strength lives here; everything else is the world's own SSX 3 scripts and
 // nodes (the compiler binds them to the pane):
 //  - The pane's collide script is its crack look (MakeObject + AddTexFlip at frame 1, not running: Tricky's embedded
-//    TexFlip, 0x142c78). This file runs it, through cWScriptMan::doOnCollideScript, at the pane's first hit.
+//    TexFlip, 0x142c78) and its crack sound (PlayAudio 65). This file runs it, through cWScriptMan::doOnCollideScript,
+//    at the pane's first hit, on the pane's carrier (the instance the script is bound to), whichever of the pane's
+//    instances the rider touched.
 //  - The pane's expire script is Tricky's slot 4, the break (0x1455a0): MakeDead on the pane and on its solid surface
 //    (both drawn and collision instances), MakeMeshAnim on its shatter twin. This file runs it, through
 //    cWScriptMan::doOnExpireScript, when the strength reaches 0. The dead pane is SSX 3's cDeadNode: game memory, kept
@@ -42,12 +44,15 @@
 #include "world/instancerecord.h"
 #include "world/world.h"
 #include "world/worldcache.h"
+#include "world/worldrecords.h"
+#include "wscript/wscriptcache.h"
 #include "wscript/wscriptman.h"
 
 #include "../../host/plat/hostlog.h"
 #include "../net/rollback.h"
 #include "tracks.h"
 
+extern "C" int cWorld_getWScriptHeaderId(void* world, tInstanceRecord* inst, int flag);
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern cWScriptMan* sHitsWScriptMan __asm__("cWScriptMan_TheWScriptMan");   // the class static TheWScriptMan
 
@@ -92,6 +97,20 @@ struct Pending {
     tCollideInfo info;
     tIntersectInfo hit;
 };
+
+/**
+ * Tricky's hit-reporting boxes (round R2C2): the instances with a box collide record (CR_Box) and a collide script,
+ * Pipedream's 24 targets (`Mdl_Target_Glass`, 17 cm boxes lying flat in the Showoff area's floor; TRICKY.md 22.5).
+ * SSX 3's sphere tree stays above the riding surface and never reaches them; Tricky's rider sphere (rider +1136)
+ * does. They are found in the world's own data (the course section's compiled records and scripts) at each test, box
+ * first; nothing here is simulation state (a box fires while it has no active node, and its script gives it one: game
+ * memory, rolled back with the rest).
+ */
+int sBoxesFired;                        ///< the log line only
+const float kTick = 1.0f / 60.0f;       ///< s: one AI tick
+/// cm a rider's tick path may be off a box along its thin axis: a rider rides 0-30 cm off a surface in SSX 3
+/// (TRICKY.md 20.6), Tricky's sphere reaches into it [I]
+const float kBoxReach = 40.0f;
 
 struct Hits {
     int count;
@@ -210,6 +229,9 @@ extern "C" void PcTracksHitsClear(void)
 {
     if (sHits.count && (sHits.cracks || sHits.breaks))
         HostLog("tracks", "Cracked: %d pane(s) cracked, %d broken this visit", sHits.cracks, sHits.breaks);
+    if (sBoxesFired)
+        HostLog("tracks", "boxes: %d hit-reporting box hits this visit", sBoxesFired);
+    sBoxesFired = 0;
     sHits.count = sHits.cracks = sHits.breaks = 0;
     sHits.cur = -1;
     memset(sHits.ring, 0, sizeof sHits.ring);
@@ -282,6 +304,7 @@ void Keep(cRider* r, int p, const tIntersectInfo& h, int flatten)
  */
 extern "C" void PcHook_track_object_hits(cRider* r, tIntersectInfo* hits, int n)
 {
+    PcTracksSoundsHits(r, hits, n);     // Tricky's hit sounds (pc/tracks/sounds.cpp): presentation only
     if (sHits.cur < 0 || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
         return;
     for (int k = 0; k < n; k++) {
@@ -312,8 +335,79 @@ extern "C" void PcHook_track_rider_touchdown(cRider* r, tIntersectInfo* hit)
  * this tick, by Tricky's rule. A pane's first hit runs its collide script (the crack look) as SSX 3 would for a hit it
  * passed on; a hit outside the cooldown takes its loss off the strength; at 0 the pane's expire script breaks it.
  */
+/**
+ * Rider @p r against the course section's hit-reporting boxes: inside one's footprint, with the tick's path (its
+ * velocity over one tick back from its position) within kBoxReach of it along its thin axis, while it has no active
+ * node (not yet hit, dead or debounced), the box's collide script runs as
+ * SSX 3 runs one for a hit it passed on (cWScriptMan::doOnCollideScript), with the contact a landing on it would give.
+ */
+void TouchBoxes(cRider* r)
+{
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    cWorldCache* wc = game && game->World ? game->World->m_pWorldCache : 0;
+    cWorldCacheTable* t = wc && wc->m_pSectionCacheTable ? wc->m_pSectionCacheTable[0] : 0;
+    if (!t || !t->m_pCacheTable[kBxStreamData_Instance].m_pDataTag)
+        return;
+    const unsigned int count = t->m_pCacheTable[kBxStreamData_Instance].m_uiNumTag;
+    const t4Vector& p = r->mPosition;
+    static cWorldCacheTable* listed;
+    if (Log() && listed != t) {     // the log: the boxes, once per course section
+        listed = t;
+        int n = 0;
+        for (unsigned int i = 0; i < count; i++) {
+            tInstanceRecord* inst = Instance(i << 8);
+            if (inst && inst->m_pCollideRecord && inst->m_pCollideRecord->Method == CR_Box &&
+                cWorld_getWScriptHeaderId(game->World, inst, kInstScript_Collide) != -1 && n++ < 32)
+                HostLog("tracks", "boxes: box %#x (%.0f, %.0f, %.0f) .. (%.0f, %.0f, %.0f)", i << 8,
+                        (double)inst->m_fvMin.m[0], (double)inst->m_fvMin.m[1], (double)inst->m_fvMin.m[2],
+                        (double)inst->m_fvMax.m[0], (double)inst->m_fvMax.m[1], (double)inst->m_fvMax.m[2]);
+        }
+        HostLog("tracks", "boxes: %d hit-reporting boxes with a collide script", n);
+    }
+    for (unsigned int i = 0; i < count; i++) {
+        tInstanceRecord* inst = Instance(i << 8);
+        if (!inst)
+            continue;
+        const float* lo = inst->m_fvMin.m;
+        const float* hi = inst->m_fvMax.m;
+        const float q[3] = {p.x, p.y, p.z};
+        const float d[3] = {r->mVelocity.x * kTick, r->mVelocity.y * kTick, r->mVelocity.z * kTick};
+        int a = 0;                  // the thin axis: the box's normal (Pipedream's lie flat)
+        for (int k = 1; k < 3; k++)
+            if (hi[k] - lo[k] < hi[a] - lo[a])
+                a = k;
+        int in = 1;                 // along it, the tick's path (a fall passes 17 cm of glass in one tick)
+        for (int k = 0; k < 3; k++)
+            if (k == a ? (q[k] < q[k] - d[k] ? q[k] : q[k] - d[k]) > hi[k] + kBoxReach ||
+                         (q[k] > q[k] - d[k] ? q[k] : q[k] - d[k]) < lo[k] - kBoxReach
+                       : q[k] < lo[k] || q[k] > hi[k])
+                in = 0;
+        if (!in || inst->m_pActiveNode || !inst->m_pCollideRecord ||
+            inst->m_pCollideRecord->Method != CR_Box ||
+            cWorld_getWScriptHeaderId(game->World, inst, kInstScript_Collide) == -1)
+            continue;
+        tIntersectInfo h;
+        memset(&h, 0, sizeof h);
+        h.Inst = inst;
+        h.Ipos = p;
+        h.Inorm.z = 1.0f;
+        tCollideInfo info;
+        memset(&info, 0, sizeof info);
+        Contact(r, h, info, 0);
+        sHitsWScriptMan->doOnCollideScript(&info, &h, static_cast<cBeing*>(r));
+        if (!PcRollbackResimulating()) {
+            sBoxesFired++;
+            if (Log())
+                HostLog("tracks", "boxes: rider %d hit box %#x at (%.0f, %.0f, %.0f)", r->mAIIndex, i << 8,
+                        (double)p.x, (double)p.y, (double)p.z);
+        }
+    }
+}
+
 extern "C" void PcHook_track_rider_collide(cRider* r)
 {
+    if (r && PcTracksActive())
+        TouchBoxes(r);      // Tricky's hit-reporting boxes (Pipedream's floor targets)
     if (sHits.cur < 0 || !r || r->mAIIndex < 0 || r->mAIIndex >= kRiders)
         return;
     const int ri = r->mAIIndex;
@@ -330,7 +424,12 @@ extern "C" void PcHook_track_rider_collide(cRider* r)
             st.cracked = 1;
             if (!PcRollbackResimulating())
                 sHits.cracks++;
-            sHitsWScriptMan->doOnCollideScript(&e.info, &e.hit, static_cast<cBeing*>(r));
+            // the collide script is on the pane's carrier (compile.py binds it to the instance with the record); the
+            // rider's hit may name the pane's cover, the solid glass surface, which has none (round R2C2)
+            tIntersectInfo hit = e.hit;
+            if (tInstanceRecord* carrier = Instance(sHits.pane[e.pane].hit))
+                hit.Inst = carrier;
+            sHitsWScriptMan->doOnCollideScript(&e.info, &hit, static_cast<cBeing*>(r));
         }
         if (Log() && !PcRollbackResimulating())
             HostLog("tracks", "Cracked: tick %d rider %d pane %d (%#x): |dir . n| %.3f x %.0f cm/s -> %.2f km/h, "

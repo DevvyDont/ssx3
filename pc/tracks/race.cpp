@@ -323,6 +323,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     char want[48];
     unsigned int off = 0, len = 0;
     PcTracksRaceClear();
+    PcTracksSoundsLoad(world, path);    // Tricky's course sounds (pc/tracks/sounds.cpp): their own members
     snprintf(want, sizeof want, "data/worlds/%s.beh", world);
     if (!FindMember(path, want, &off, &len)) {
         HostLog("tracks", "%s: no behaviour member (no reset volumes)", world);
@@ -460,6 +461,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
 extern "C" void PcTracksRaceClear(void)
 {
     PcTracksHitsClear();
+    PcTracksSoundsClear();
     if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
         HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d LapBoost lift(s), %d finished rider(s) let "
                 "through, %d door instance(s) opened, %d lane(s) started in the air this visit", sRace.resets,

@@ -35,6 +35,8 @@ void AudioOutClose(void);
  * @return 1 when done; 0 when a hold could not be taken (a driver tick is out: try again at a later frame)
  */
 int PlatAudioHold(int hold);
+/** The allocator's end of the host's SPU2 RAM in 64-byte units (audio.c; hook spu_reverb_area). */
+unsigned int PlatAudioSpuEndUnit(void);
 
 /** The driver ticks postponed by holds so far (for the log). */
 unsigned int PlatAudioHeldTicks(void);

@@ -44,9 +44,10 @@ import paths as P  # noqa: E402
 import repack as R  # noqa: E402
 import sdb as S  # noqa: E402
 import shape  # noqa: E402
+import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 15   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 16   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -62,6 +63,7 @@ COMPILER_VERSION = 15   # bumped when the output for the same IR changes (2: T2'
                         # carrier, the behaviour member's version 5 (Cracked panes), R2B; 15: IR 1.10: a freestyle
                         # world takes race_freestyle (Showoff's paths, lanes, checkpoints, the lap marker), the
                         # behaviour member's version 6 (pickups, Showoff's clock), T5F)
+                        # 16: IR 1.11's sounds: the .snd and .bnk members, script PlayAudio, R2C / R2C2
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -1070,6 +1072,7 @@ def main():
     probs = budget_problems(rep)
     low = name.lower()
     members = [("data/worlds/%s.sdb" % low, sdb), ("data/worlds/%s.ssb" % low, ssb)]
+    members += SND.members(ir, low, lay["stats"].get("handles_ir"))     # the sounds (round R2C)
     try:
         beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
     except CompileError as e:

@@ -110,8 +110,14 @@ int RemoveIntcHandler(int cause, int id);
 int EnableIntc(int cause);
 int DisableIntc(int cause);
 
-/** SPU2 sound RAM is 2 MB; SNDPLATFORM_memalloc hands out kind-8 memory in 64-byte units below it. */
-#define SPU_RAM_SIZE 0x200000
+/**
+ * SPU2 sound RAM: the PS2's is 2 MB; the host's is raised to 4 MB (round R2C2, memory pc-raise-hardware-limits:
+ * an imported track's course bank needs more than a race leaves free). SNDPLATFORM_memalloc hands out kind-8 memory
+ * in 64-byte units counted in unsigned 16-bit fields (SNDDRV_state +0x1A98..+0x1A9E, the segment table), so the
+ * allocator's end is unit 0xFFFF, the last 64 bytes unused; a voice key carries 23 address bits (8 MB). The game's
+ * allocations are first fit from the bottom, so every one that fit in 2 MB keeps its address (AUDIO.md).
+ */
+#define SPU_RAM_SIZE 0x400000
 
 /**
  * The SPU2 RAM image: kind-8 sample data the banks upload (SNDPLATFORM_download). Heap, not .bss: the host image must
@@ -199,9 +205,9 @@ _Static_assert(offsetof(struct SndDrvState, scratchBuf) == 0x1B38, "SNDDRV_state
 _Static_assert(sizeof(struct VoiceBlock) == 672 && sizeof(struct IopReply) == 576, "voice block / reply");
 extern struct SndDrvState SNDDRV_state;
 
-/** The real init's SPU2 range, in 64-byte units: the first usable unit and the end of the 2 MB RAM. */
+/** The SPU2 range, in 64-byte units: the real init's first usable unit and the end of the RAM (u16: 0xFFFF at most). */
 #define SPU_FIRST_UNIT 321
-#define SPU_END_UNIT (SPU_RAM_SIZE >> 6)
+#define SPU_END_UNIT ((SPU_RAM_SIZE >> 6) > 0xFFFF ? 0xFFFF : (SPU_RAM_SIZE >> 6))
 
 #define SNDDRV_PRIORITY 6               // the real init's thread priority (above main 100, the CD reader 12)
 #define HSYNC_NS 63556ull               // an EE alarm tick (plat/eekernel.c)
@@ -371,6 +377,16 @@ int PlatAudioHold(int hold)
 unsigned int PlatAudioHeldTicks(void)
 {
     return gHeldTicks;
+}
+
+/**
+ * The allocator's end of SPU2 RAM, in 64-byte units (SPU_END_UNIT). The game's SNDDRV_setupSpuReverb puts the reverb
+ * work area at the top of the PS2's 2 MB and SNDDRV_clipFreeGap keeps every allocation below it; the host's reverb
+ * runs in its own buffer (spu2.c), so hook spu_reverb_area moves that start to this end and the raised RAM is usable.
+ */
+unsigned int PlatAudioSpuEndUnit(void)
+{
+    return SPU_END_UNIT;
 }
 
 /** Reads @p size bytes at byte @p offset of the disc image @p f; 0 on success. */

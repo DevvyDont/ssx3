@@ -8,6 +8,7 @@
 #include "ealib/mtdecf.h"
 #include "ealib/sfilter.h"
 #include "ealib/snd.h"
+#include "pc_hook.h"
 #define EALIB_SMIDI_NO_GLOBAL
 #include "ealib/smidi.h"
 //100%
@@ -13564,6 +13565,8 @@ void SNDDRV_setupSpuReverb(unsigned busType) {
         reverbMode = 7;
     }
     SNDDRV_state_3500.s = (0x200000 - SNDDRV_reverbWorkSizeTable_3500[reverbMode]) >> 6;
+    // PC: the host's reverb has its own buffer, so its sound RAM is usable to the raised end (host/plat/audio.c)
+    PC_HOOK(spu_reverb_area, &SNDDRV_state_3500.s);
     SNDDRV_state_3500.p[0x10] = reverbMode;
     SNDDRV_state_3500.p[0x11] = sndgs_3500.a;
     SNDDRV_state_3500.p[0x12] = sndgs_3500.b;

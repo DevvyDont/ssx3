@@ -18,7 +18,9 @@ functions (tools/tracks/wscript.py CFUNCS), so the compiled world plays them wit
   - a signal (3) -> Signal to the current node: TexFlip 1 / 2 / 3 -> 300 / 301 / 302, AnimObject 1 / 4 -> 100 / 101,
     AnimDelta 2 -> 140;
   - a wait (4) adds to t; an apply (7) runs another effect on another object at t; a hide (25) -> HideInstance;
-  - particles (2) and sounds (8) are left out (R2c) and counted.
+  - a sound (8) -> PlayAudio: the course bank's patch (sounds.py), plus the frames it waits (t x 60) << 8, which the
+    host plays that much later (pc/tracks/sounds.cpp: SSX 3's scripts have no wait); particles (2) are left out and
+    counted.
 - A chain with anything else (a reset, a pickup, a boost, a conditional wait, a timed node other than an animation, a
   node SSX 3 has no script for) is not emitted: it stays with pc/tracks' behaviours or in `unsupported`.
 - A hit-only trigger (drawn bit clear, a box record that reports hits) whose chain is emitted is kept as a hidden
@@ -33,7 +35,8 @@ SLOT_START, SLOT_HIT, SLOT_OUTPUT = 0, 1, 4
 N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 2, 5, 6, 10, 11, 14, 20
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_HIDE = 0, 2, 3, 4, 7, 8, 25
-DROPPED = {R_PARTICLE: "particle", R_SOUND: "sound"}
+DROPPED = {R_PARTICLE: "particle"}
+SOUND_DELAY_SHIFT = 8                   # PlayAudio SoundId: the patch | the delay in 60 Hz frames << 8 (COMPILER.md 19)
 ANIM_FUNC = {N_ANIM: "MakeAnimObject", N_DELTA: "MakeAnimDelta", N_COMBO: "MakeAnimCombo"}
 # Tricky's signal ids per node type -> SSX 3's (TRICKY.md 18.2: TexFlip 0x1433d8, AnimObject 0x199850, AnimDelta
 # 0x199eb0; SSX 3: cTexFlipModifier::signal, cAnimObjectNode::signal, cAnimDeltaNode::signal)
@@ -222,6 +225,13 @@ def translate(s, e, owner, models=None, start_node=None):
                 if t > 0:
                     ch.fail.append("a hide at %g s" % t)
                 ch.calls.append(("HideInstance", {"InstId": ref(_i(r, 8) if _i(r, 8) >= 0 else obj)}))
+            elif typ == R_SOUND and len(r) >= 12:
+                sid = _i(r, 8)
+                if not 0 <= sid < 1 << SOUND_DELAY_SHIFT:
+                    ch.fail.append("sound %d" % sid)
+                else:
+                    ch.calls.append(("PlayAudio", {"InstId": ref(obj),
+                                                   "SoundId": sid | int(round(t * 60)) << SOUND_DELAY_SHIFT}))
             elif typ in DROPPED:
                 ch.dropped[DROPPED[typ]] = ch.dropped.get(DROPPED[typ], 0) + 1
             else:

@@ -23,9 +23,10 @@
 // game_start, fe_start,
 // track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
 // (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start (pc/tracks/race.cpp);
-// track_music_location, track_music_peak (pc/tracks/music.cpp); freeride_hud, freeride_start, freeride_overlay,
-// freeride_screen (pc/tracks/freeride.cpp); world_alloc (pc/tracks/pools.cpp); track_packs_row,
-// track_packs_select, track_packs_back, track_packs_return (pc/fe/trackpacks.cpp); main_menu_online,
+// track_music_location, track_music_peak (pc/tracks/music.cpp); track_world_sound, spu_reverb_area
+// (pc/tracks/sounds.cpp); freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
+// world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return
+// (pc/fe/trackpacks.cpp); main_menu_online,
 // main_menu_select (pc/hub/hubpages.cpp); char_setup_event (pc/hub/hubriders.cpp).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/race.h"
@@ -35,6 +36,7 @@
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
 extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
 extern "C" void PcTracksTickInput(struct cGame* game);  // pc/tracks/race.cpp
+extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
 
 /**
  * tick_input (cGame::update, just before cAI::update): an imported track's tick (pc/tracks/race.cpp: the dev
@@ -63,6 +65,7 @@ extern "C" void PcHook_tick_input(struct cGame* game)
 extern "C" void PcHook_tick_end(struct cGame* game)
 {
     PcNetTickEnd(game);
+    PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only
     if (PcRollbackTickEnd(game)) {
         return;
     }
