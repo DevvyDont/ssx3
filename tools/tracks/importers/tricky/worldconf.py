@@ -47,6 +47,21 @@ CLOCK_EVIDENCE = ("SLUS_203.26: 0x113784 stores the world-name table's +12 (0x33
                   "at 0 runs the finish (0x11da40) for every rider; race-line code 12 (the file's 11) adds its "
                   "argument (0x11e6f8)")
 
+# Round T5F4 (notes/tracks/FREESTYLE.md 7.2): Showoff's medals by points. The medal routine 0x16baa8 (score, course)
+# -> 0 gold, 1 silver, 2 bronze, 3 none, run by 0x114024 in game modes 3 / 5 with the rider's score: for course 6
+# (Pipedream) three constants in its code (score > each: gold, silver, bronze), for the others the row of the table at
+# 0x335370 that 0x16ba60 finds by the course's index (8 rows of 4 words: course, gold, silver, bronze; the first column
+# the score reaches, score >= value). A course with no row gets the last row (Alaska's) from 0x16ba60's fallback; no
+# such course runs Showoff in the port (Untracked runs SSX 3's jam: FREESTYLE.md 7.3), so none is given one here.
+MEDALS, MEDAL_ROWS, MEDAL_ROW = 0x335370, 8, 16
+MEDAL_CODE_COURSE = (0x16baac, 6)       # the routine's `li v0, 6`: the course its constants are for
+MEDAL_CODE = ((0x16bac4, 0x16bac8), (0x16bad8, 0x16badc), (0x16bae8, 0x16baf8))  # lui / ori pairs: score > the word
+MEDAL_SITES = {"routine": "elf:0x16baa8", "table": "elf:0x335370", "lookup": "elf:0x16ba60", "caller": "elf:0x114024"}
+MEDAL_EVIDENCE = ("SLUS_203.26: 0x114024 runs the medal routine 0x16baa8 (score, course) in game modes 3 / 5 "
+                  "(Showoff); it gives gold, silver or bronze by the first threshold the score reaches: course 6's "
+                  "three constants in its code (score > each), the others' row of the table at 0x335370 (course, "
+                  "gold, silver, bronze; found by 0x16ba60)")
+
 
 class WorldConfError(ValueError):
     pass
@@ -204,4 +219,40 @@ def showoff_clocks(disc):
         if cs > 60000:
             raise WorldConfError("%s: world %s's Showoff clock %d (1/100 s) is out of range" % (ELF_PATH, code, cs))
         out[code] = cs
+    return out, digest
+
+
+def _lui_ori(elf, lui, ori):
+    """The 32-bit constant a `lui r, hi` at @p lui and an `ori r, r, lo` at @p ori build (WorldConfError otherwise)."""
+    a, b = elf.word(lui), elf.word(ori)
+    r = (a >> 16) & 31
+    if a >> 26 != 0x0F or b >> 26 != 0x0D or (b >> 21) & 31 != r or (b >> 16) & 31 != r:
+        raise WorldConfError("%s: 0x%x / 0x%x are not a lui / ori pair (%08x %08x)" % (ELF_PATH, lui, ori, a, b))
+    return (a & 0xFFFF) << 16 | (b & 0xFFFF)
+
+
+def showoff_medals(disc):
+    """-> ({world code: (gold, silver, bronze) points, the least score of each}, the executable's sha256) from the
+    disc's SLUS_203.26 (WorldConfError when it is not the known revision): MEDAL_EVIDENCE. Courses with neither a row
+    nor the code's constants are not in the result."""
+    data = disc.read(ELF_PATH)
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != ELF_SHA256:
+        raise WorldConfError("%s: sha256 %s is an unsupported revision" % (ELF_PATH, digest))
+    elf = Elf(data)
+    codes = [elf.cstr(elf.word(NAMES + k * NAME_STRIDE + NAME_CODE)) for k in range(RECORDS)]
+    out = {}
+    for r in range(MEDAL_ROWS):
+        course, gold, silver, bronze = (elf.word(MEDALS + r * MEDAL_ROW + 4 * i) for i in range(4))
+        if course >= RECORDS or not 0 < bronze <= silver <= gold <= 10000000:
+            raise WorldConfError("%s: medal row %d (course %d: %d / %d / %d) is out of range" % (
+                ELF_PATH, r, course, gold, silver, bronze))
+        out[codes[course]] = (gold, silver, bronze)
+    va, course = MEDAL_CODE_COURSE
+    if elf.word(va) != 0x24020000 | course:     # addiu v0, zero, 6
+        raise WorldConfError("%s: 0x%x is not the medal routine's course test (%08x)" % (ELF_PATH, va, elf.word(va)))
+    gold, silver, bronze = (_lui_ori(elf, lui, ori) + 1 for lui, ori in MEDAL_CODE)
+    if not 0 < bronze <= silver <= gold <= 10000000:
+        raise WorldConfError("%s: course %d's medal constants %d / %d / %d" % (ELF_PATH, course, gold, silver, bronze))
+    out[codes[course]] = (gold, silver, bronze)
     return out, digest

@@ -55,10 +55,12 @@ freeride_hud	host/drafts/cOVStateHUD1P_onUpdate.cpp:cOVStateHUD1P::onUpdate	a st
 freeride_start	src/main/gamestate.cpp:cGFGateState::gainFocus	a standalone free ride's run starts: the race music leaves its intro as at a gate drop (pc/tracks)	-
 freeride_overlay	src/fe/ovtemplatedialog.cpp:cOVStateManager_triggerFinishOverlay, cOVStateManager_gotoOverlay	a standalone free ride ends as the points challenge does: its finish overlay, then its one-rider results (pc/tracks)	-
 freestyle_rules	src/main/gamemode.cpp:cGMBigAirHandler::init	a standalone Freestyle (Track Packs) is solo: no computer, no simulated scores; its time limit is Showoff's clock of the track (pc/tracks/freestyle.cpp)	-
+freestyle_jam	src/main/gamemode.cpp:cGMRivalPointHandler::init	a Track Packs Freestyle on a course with no Showoff clock (Untracked) is SSX 3's Happiness Jam: its time limit is simDB row 14's (300 s) (pc/tracks/freestyle.cpp)	-
 freestyle_timeout	src/ai/rider.cpp:cRider::updateFinishTest	a standalone Freestyle's time limit ends the run as Tricky's clock does: a finish with its points, not did-not-finish (pc/tracks/freestyle.cpp)	-
 freestyle_hud	host/drafts/cOVStateHUD1P_onUpdate.cpp:cOVStateHUD1P::onUpdate	a standalone Freestyle's HUD has no standings panel (one rider)	-
 freestyle_results	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	a standalone Freestyle's results list its rider alone	-
-freestyle_results_medal	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	a standalone Freestyle's results show no medal and no medal text (solo; the user's decision pending)	-
+freestyle_results_medal	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	a standalone Freestyle's results show a solo course's medal by its points (Tricky's Showoff thresholds); the track's best medal and score go to pc/freestyle.txt (the jam's by its place)	-
+freestyle_preevent	src/fe/ovstatepause.cpp:cOVState_FREESTYLE_PREEVENT::onCreateScreen	a solo Freestyle's pre-event screen states its goal (the medals' least scores) and its clock; no standings rows; the record is the track's best	-
 freeride_screen	src/fe/fepopupmisc.cpp:cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen, cOVState_PEAKCHAL_RESULTS::onCreateScreen	a standalone free ride's finish overlay and results: its time and points, Restart and Quit (pc/tracks)	-
 track_object_hits	src/seg/seg_1218.cpp:cRider::objectIntersect	the rider's static-object hits, all of them: Tricky's Cracked panes (pc/tracks/hits.cpp)	-
 track_rider_touchdown	src/ai/control/handplantcontrol.cpp:cAirMotion::resolve	a touchdown's surface: a landing on a Cracked pane's glass cover is the pane's contact (pc/tracks/hits.cpp)	-

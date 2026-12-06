@@ -40,7 +40,7 @@ import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 17           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 18           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -60,6 +60,7 @@ IMPORTER_VERSION = 17           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # PlayAudio, the ADL's hit sounds
                                 # 17: the ADL's ambient emitters, the crowd and swap banks, the crowds (IR 1.12,
                                 # R2D)
+                                # 18: Showoff's medal thresholds as race_freestyle's rules.medals (IR 1.13, T5F4)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -329,8 +330,10 @@ def showoff_race(world, up, sd, pinst, names, unsupported, prov):
     loader reads <world>.sop in place of the AIP in game modes 3 / 5 (0x25F0B4, RECON_MODES.md 2), so the freestyle
     world takes its AI paths, race lines and six lanes (`starts`: the IR starts' form, hex floats, with their paths).
     Its time gates become checkpoints (race.time_gates), the clock is the executable's (`rules.time_limit`, 1/100 s, 0
-    none: worldconf.showoff_clocks) and a lap marker on its lines is `rules.lap_marker` (its distance left, as the lap
-    gate's `marker_left`). Provenance under freestyle_*; the .sop's unmapped event codes join @p unsupported."""
+    none: worldconf.showoff_clocks), its medals' least scores `rules.medals` ([gold, silver, bronze] points, when the
+    course has them: worldconf.showoff_medals; IR 1.13, round T5F4) and a lap marker on its lines is
+    `rules.lap_marker` (its distance left, as the lap gate's `marker_left`). Provenance under freestyle_*; the .sop's
+    unmapped event codes join @p unsupported."""
     so = aip.decode(world.member(".sop"))
     lanes = aip.lanes(so)
     if len(lanes) != 6:
@@ -352,6 +355,12 @@ def showoff_race(world, up, sd, pinst, names, unsupported, prov):
     except (worldconf.WorldConfError, discmod.DiscError) as e:
         r["rules"]["time_limit"] = 0
         unsupported.append({"source": "tricky:%s" % worldconf.ELF_PATH, "what": "Showoff's clock: %s (none)" % e})
+    try:
+        medals, _ = worldconf.showoff_medals(world.disc)
+        if world.info["code"] in medals:
+            r["rules"]["medals"] = list(medals[world.info["code"]])
+    except (worldconf.WorldConfError, discmod.DiscError) as e:
+        unsupported.append({"source": "tricky:%s" % worldconf.ELF_PATH, "what": "Showoff's medals: %s (none)" % e})
     marks = [race._line_left(p) - struct.unpack("<f", struct.pack("<I", e[2]))[0] for p in lines
              for e in p["events"] if e[0] == behaviours.LAP_CODE]
     if marks:
@@ -366,6 +375,10 @@ def showoff_race(world, up, sd, pinst, names, unsupported, prov):
                                 for _, path, _, _ in lanes]
     prov["freestyle_clock"] = [{"id": "tricky:%s:%s" % (SERIAL, worldconf.CLOCK_SITES["setup"]),
                                 "src": {"world": world.info["code"], "evidence": worldconf.CLOCK_EVIDENCE}}]
+    if "medals" in r["rules"]:
+        site = worldconf.MEDAL_SITES["routine" if world.info["code"] == "pipe" else "table"]
+        prov["freestyle_medals"] = [{"id": "tricky:%s:%s" % (SERIAL, site),
+                                     "src": {"world": world.info["code"], "evidence": worldconf.MEDAL_EVIDENCE}}]
     return r
 
 

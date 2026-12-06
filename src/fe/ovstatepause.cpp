@@ -34,6 +34,7 @@
 #include "main/gameviewman.h"
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
+#include "pc_hook.h"
 #if !RETAIL_VTABLES
 // Host build: the classes constructed and the game's tagged operator new (cMemMan_alloc) for the new-expressions
 // below; the PS2 build calls the constructors by their C names.
@@ -1677,6 +1678,7 @@ void cOVState_FREESTYLE_PREEVENT::onCreateScreen()
         sprintf(buf, str_pct_d_j, recordScore);
         cUIText_setAsciiString((cUIText*)textObj, buf);
     }
+    PC_HOOK(freestyle_preevent, this); // PC: a solo Freestyle's goal and clock (pc/tracks/freestyle.cpp)
 }
 #endif
 

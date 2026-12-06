@@ -341,25 +341,31 @@ extern "C" int PcPacksStart(const PcPackTrack* t, int mode)
     cBENewRaceInterface* race = (cBENewRaceInterface*)cBE::getBE()->getInterface(0);
     PcTrackLocation loc = t->loc;
     snprintf(loc.engine, sizeof loc.engine, "%s_%c", t->engine, kModes[mode].suffix);
-    // as the map's event accept (cUITemplate_MAP_onWidgetEvent, style 0): the location, BAM, the mode and event
-    cBENewRaceInterface_newRace.iLocationIdx = kHost;
-    cBENewRaceInterface_bIsBamLocation = 1;
-    if (!race->setGameMode(kModes[mode].gameMode))
-        HostLog("packs", "%s: game mode %d not allowed on game path %d; set directly", loc.engine,
-                kModes[mode].gameMode, cBENewRaceInterface_newRace.cGamePath),
-            cBENewRaceInterface_newRace.cGameMode = (signed char)kModes[mode].gameMode;
-    race->setGameEvent(kModes[mode].gameEvent);
-    race->submit();
     char path[64];
     snprintf(path, sizeof path, "/DATA/WORLDS/%s.BIG", loc.engine);
     PcTracksRaceLoad(loc.engine, path);
+    int gameMode = kModes[mode].gameMode, gameEvent = kModes[mode].gameEvent;
+    if (mode == kPcModeFreestyle && PcTracksShowoffClock() == 0) {
+        // a course with no Showoff clock (Untracked) runs SSX 3's Happiness Jam (round T5F4; FREESTYLE.md 3.2, 7.3)
+        gameMode = kGAMEMODE_PNTSCHALLENGE;
+        gameEvent = kGAMEEVENT_RIVALPOINTS;
+    }
+    // as the map's event accept (cUITemplate_MAP_onWidgetEvent, style 0): the location, BAM, the mode and event
+    cBENewRaceInterface_newRace.iLocationIdx = kHost;
+    cBENewRaceInterface_bIsBamLocation = 1;
+    if (!race->setGameMode(gameMode))
+        HostLog("packs", "%s: game mode %d not allowed on game path %d; set directly", loc.engine, gameMode,
+                cBENewRaceInterface_newRace.cGamePath),
+            cBENewRaceInterface_newRace.cGameMode = (signed char)gameMode;
+    race->setGameEvent(gameEvent);
+    race->submit();
     if (!PcTracksEnter(&loc, kHost))
         return HostLog("packs", "%s: location %d not entered", loc.engine, kPcTracksLocation), 0;
     s.picked = t;
     s.pickedMode = mode;
     s.ended = 0;
     HostLog("packs", "picked %s \"%s\": %s (game mode %d, event %d, game path %d) loads %s", PcPacksName(t->pack),
-            t->title, kModes[mode].key, kModes[mode].gameMode, kModes[mode].gameEvent,
+            t->title, kModes[mode].key, gameMode, gameEvent,
             cBENewRaceInterface_newRace.cGamePath, loc.engine);
     return 1;
 }

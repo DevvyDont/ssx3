@@ -138,14 +138,15 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 6,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 7,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
-                            ///< 6 (T5F): pickups, Showoff's clock
+                            ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
     kBehHeader5 = 48,
-    kBehHeader = 56,
+    kBehHeader6 = 56,
+    kBehHeader = 68,
     kPickupSize = 60,       ///< a pickup: its box (12 f32), u32 drawn handle, f32 multiplier, u32 flags
     kPickupDead = 1,
     kCrackedSize = 16,      ///< a Cracked pane: u32 drawn handle, u32 hit handle, u32 cover handle, f32 strength
@@ -214,6 +215,7 @@ struct RaceState {
     int nPickups;
     Pickup pickup[kMaxPickups];
     int showoffClock;       ///< Showoff's clock of the world (version 6): 1/100 s, 0 none (PcTracksShowoffClock)
+    unsigned int medals[3]; ///< Showoff's medals' least scores, gold, silver, bronze (version 7); 0 0 0 none
     int taken;              ///< the log only: pickups taken since the world was picked
     int pickupsChecked;     ///< the log only: the pickups' instances were counted (once a world)
     int lapPasses;          ///< 0: no lap gate
@@ -335,12 +337,12 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (len < 12 || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
         memcmp(buf, "PCTB", 4) != 0 || (ver = Le32(buf + 4)) < 1 || ver > kBehVersion ||
         (ver == 2 && len < kBehHeader2) || (ver == 3 && len < kBehHeader3) || (ver == 4 && len < kBehHeader4) ||
-        (ver == 5 && len < kBehHeader5) || (ver == 6 && len < kBehHeader))
+        (ver == 5 && len < kBehHeader5) || (ver == 6 && len < kBehHeader6) || (ver == 7 && len < kBehHeader))
         HostFatal("tracks", "%s: %s is not a version-1 to -%d behaviour member: recompile the track "
                   "(tools/tracks/compile.py)",
                   world, want, kBehVersion);
     unsigned int n = Le32(buf + 8), nf = 0, nt = 0, ng = 0, passes = 0, rules = 0, ntri = 0, ncr = 0, npk = 0;
-    unsigned int clock = 0;
+    unsigned int clock = 0, medals[3] = {0, 0, 0};
     float lap = 0.0f, marker = 0.0f;
     const unsigned char* p = buf + 12;
     unsigned int vsize = 48, fsize = 80;
@@ -371,6 +373,11 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (ver >= 6) {
         npk = Le32(buf + 48);
         clock = Le32(buf + 52);
+        p = buf + kBehHeader6;
+    }
+    if (ver >= 7) {
+        for (int k = 0; k < 3; k++)
+            medals[k] = Le32(buf + 56 + 4 * k);
         p = buf + kBehHeader;
     }
     if (rules & ~(unsigned int)kRuleNoTakeoffDamping)
@@ -378,6 +385,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
         ncr > (unsigned int)PcTracksHitsMax() || npk > kMaxPickups || clock > 360000 ||
+        (medals[0] && !(medals[2] > 0 && medals[2] <= medals[1] && medals[1] <= medals[0])) ||
         len != (unsigned int)(p - buf) + vsize * n + fsize * nf + 52 * nt + 12 * ng + 36 * ntri + kCrackedSize * ncr +
                    kPickupSize * npk)
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
@@ -439,6 +447,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     sRace.nPickups = (int)npk;
     sRace.showoffClock = (int)clock;
+    memcpy(sRace.medals, medals, sizeof sRace.medals);
     sRace.count = (int)n;
     sRace.nForces = (int)nf;
     sRace.nTriggers = (int)nt;
@@ -455,6 +464,9 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     if (sRace.nPickups || sRace.showoffClock)
         HostLog("tracks", "%s: %d pickup(s), Showoff's clock %d.%02d s", world, sRace.nPickups,
                 sRace.showoffClock / 100, sRace.showoffClock % 100);
+    if (sRace.medals[0])
+        HostLog("tracks", "%s: Showoff's medals at %u / %u / %u points", world, sRace.medals[0], sRace.medals[1],
+                sRace.medals[2]);
 }
 
 /** Leaving the track (PcTracksLeave): no volumes until the next world is picked. */
@@ -470,6 +482,7 @@ extern "C" void PcTracksRaceClear(void)
         HostLog("tracks", "pickups: %d of %d taken this visit", sRace.taken, sRace.nPickups);
     sRace.count = sRace.nForces = sRace.nTriggers = sRace.nTargets = sRace.lapPasses = sRace.nTris = 0;
     sRace.nPickups = sRace.showoffClock = sRace.taken = sRace.pickupsChecked = 0;
+    memset(sRace.medals, 0, sizeof sRace.medals);
     sRace.lapLength = sRace.lapMarker = 0.0f;
     sRace.rules = 0;
     sRace.resets = sRace.snaps = sRace.opened = sRace.airStarts = sRace.lapLifts = sRace.lapSkips = 0;
@@ -1150,4 +1163,12 @@ extern "C" void PcTracksHudRender(struct cUIState* state)
 extern "C" int PcTracksShowoffClock(void)
 {
     return sRace.showoffClock;
+}
+
+/** Showoff's medals of the picked world (round T5F4; its behaviour member, version 7). */
+extern "C" int PcTracksShowoffMedals(unsigned int least[3])
+{
+    for (int k = 0; k < 3; k++)
+        least[k] = sRace.medals[k];
+    return sRace.medals[0] != 0;
 }

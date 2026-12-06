@@ -47,7 +47,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 17   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 18   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -66,6 +66,7 @@ COMPILER_VERSION = 17   # bumped when the output for the same IR changes (2: T2'
                         # 16: IR 1.11's sounds: the .snd and .bnk members, script PlayAudio, R2C / R2C2
                         # 17: IR 1.12: the .snd's ambient emitters (version 2), the .cbk crowd bank, the .swp
                         # swap banks, the .crw crowds (R2D)
+                        # 18: IR 1.13: the behaviour member's version 7, Showoff's medal thresholds (T5F4)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -299,10 +300,11 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 6
-BEH_HEADER = struct.Struct("<4s13I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
+BEH_MAGIC, BEH_VERSION = b"PCTB", 7
+BEH_HEADER = struct.Struct("<4s16I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
-                                        # pickups, Showoff's clock (1/100 s, 0 none) (v6)
+                                        # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
+                                        # scores: gold, silver, bronze (points; 0 0 0 none) (v7)
 BEH_PICKUP_DEAD = 1                     # a pickup's flags: its hit makes it dead (hidden, no collision)
 BEH_RULE_NO_TAKEOFF_DAMPING = 1         # the rules word: no early take-off damping (hook takeoff_damping)
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
@@ -354,14 +356,16 @@ def behaviour_member(ir, handles_of=None):
     instance that takes its hits (its collision carrier), u32 the handle of its cover's collision (the solid instance
     its break removes, whose landings reach it; 0xFFFFFFFF none), f32 the strength, km/h of impact; COMPILER.md 17),
     version 6: the pickups (a box, u32 the drawn instance's handle, f32 the multiplier, u32 flags BEH_PICKUP_DEAD)
-    and the header's Showoff clock (the world view's `clock`: mode_view; COMPILER.md 18).
+    and the header's Showoff clock (the world view's `clock`: mode_view; COMPILER.md 18), version 7: the header's
+    Showoff medals, the least score of gold, silver and bronze (the world view's `medals`; COMPILER.md 21).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
     rules = BEH_RULE_NO_TAKEOFF_DAMPING if ir.manifest.get("rider_rules", {}).get("early_takeoff_damping",
                                                                                   True) is False else 0
     clock = getattr(ir, "clock", 0)
-    if not vols and not beh and not rules and not clock:
+    medals = getattr(ir, "medals", None) or [0, 0, 0]
+    if not vols and not beh and not rules and not clock and not medals[0]:
         return None
     forces, triggers, targets, cracked, pickups = b"", b"", b"", b"", b""
     nf = nt = ng = nc = npk = 0
@@ -430,14 +434,15 @@ def behaviour_member(ir, handles_of=None):
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
     out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
-                          rules, int(I.fhex(marker), 16) if passes else 0, ntri, nc, npk, clock)
+                          rules, int(I.fhex(marker), 16) if passes else 0, ntri, nc, npk, clock, *medals)
     return out + resets + forces + triggers + targets + tris + cracked + pickups
 
 
 def mode_view(ir, modes):
     """The IR as a world of event modes @p modes sees it (round T5F; COMPILER.md 18): a freestyle-only world of an IR
     with Showoff's race chunk (IR 1.10, race_freestyle) takes its paths, checkpoints and lanes (the IR's other starts
-    kept), its lap marker as the lap gate's, and its clock (`clock`, 1/100 s, the behaviour member's). On a lap
+    kept), its lap marker as the lap gate's, its clock (`clock`, 1/100 s) and its medals (`medals`, IR 1.13), the
+    behaviour member's. On a lap
     course each checkpoint repeats once a pass, a lap length apart (the distance left the runtime measures counts the
     laps still to ride: pc/tracks track_path_dist; Tricky's gate is an event on a line, met on every pass). Any other
     world: @p ir itself, with no clock."""
@@ -450,6 +455,7 @@ def mode_view(ir, modes):
     import validate     # the other starts (free ride's) take the SOP's paths: lane 0's
     v.starts = [validate._on_lane0(st, lanes) for st in ir.starts if st["kind"] != "lane"] + lanes
     v.clock = int(rf.get("rules", {}).get("time_limit", 0))
+    v.medals = rf.get("rules", {}).get("medals")
     beh = (ir.behaviours or {}).get("behaviours", [])
     gate = [b for b in beh if b["kind"] == "lap_gate"]
     if gate:

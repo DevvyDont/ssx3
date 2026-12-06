@@ -2640,6 +2640,7 @@ void cGMRivalPointHandler::init()
         cGameModeHandler_pManager->iCharacters[cBENewPlayerInterface_getHumanRider(player, 0) + 1] = cBENewRaceInterface_getRival(race);
         cGameModeHandler_pManager->iCheatCharacters[cBENewPlayerInterface_getHumanRider(player, 0) + 1] = 0;
     }
+    PC_HOOK(freestyle_jam, cGameModeHandler_pManager); // PC: Untracked's Freestyle, the jam's time limit (pc/tracks)
 }
 #endif
 

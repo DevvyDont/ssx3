@@ -293,7 +293,7 @@ def _on_lane0(st, lanes):
 
 def check_race_freestyle(ir, errs, info):
     """IR 1.10's Showoff race chunk (IR.md 21): race.json's checks (check_race) on its paths with its own six lanes
-    (`starts`), a clock (`rules.time_limit`, 1/100 s, >= 0) and a lap marker."""
+    (`starts`), a clock (`rules.time_limit`, 1/100 s, >= 0), a lap marker and the medals' thresholds (IR 1.13)."""
     rf = ir.race_freestyle
     if rf is None:
         return
@@ -306,6 +306,11 @@ def check_race_freestyle(ir, errs, info):
         errs.append("race_freestyle.json: rules.time_limit (1/100 s, an int >= 0)")
     if "lap_marker" in rules and _hexes([rules["lap_marker"]], 1) is None:
         errs.append("race_freestyle.json: rules.lap_marker")
+    md = rules.get("medals")
+    if md is not None and (not isinstance(md, list) or len(md) != 3 or any(not isinstance(x, int) for x in md) or
+                           not 0 < md[2] <= md[1] <= md[0]):
+        errs.append("race_freestyle.json: rules.medals ([gold, silver, bronze] points, ints, gold >= silver >= "
+                    "bronze > 0)")
     v = copy.copy(ir)
     v.race = {k: val for k, val in rf.items() if k != "starts"}
     v.starts = [_on_lane0(st, starts) for st in ir.starts if st["kind"] != "lane"] + starts

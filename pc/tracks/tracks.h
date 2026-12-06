@@ -167,8 +167,15 @@ void PcFreeRideTick(struct cGame* game);
 /* Freestyle (Tricky's Showoff) as a standalone single event (round T5F; pc/tracks/freestyle.cpp, FREESTYLE.md). */
 /** 1 while the race is a standalone Freestyle: kGAMEMODE_SLOPESTYLE off the career's path, from a Track Packs pick. */
 int PcFreestyleStandalone(void);
+/** 1 while the race is a Track Packs Freestyle run as SSX 3's Happiness Jam (a course with no Showoff clock). */
+int PcFreestyleJam(void);
 /** Showoff's clock of the picked world (its behaviour member, version 6): 1/100 s; 0 none (pc/tracks/race.cpp). */
 int PcTracksShowoffClock(void);
+/**
+ * Showoff's medals of the picked world (its behaviour member, version 7; round T5F4): @p least gets the least score
+ * of gold, silver and bronze (Tricky's points). @return 1, or 0 when the world has none (0 0 0)
+ */
+int PcTracksShowoffMedals(unsigned int least[3]);
 /** Each AI tick (hook tick_input): the log only, a standalone Freestyle's time limit changes (its checkpoints). */
 void PcFreestyleTick(struct cGame* game);
 

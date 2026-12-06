@@ -281,6 +281,9 @@ PC_HOOK_DECL(track_rider_collide, (struct cRider* rider));
  * and the rider marked did-not-finish, before its finish event): Tricky's clock ends the run as a finish, its points
  * kept. */
 PC_HOOK_DECL(freestyle_rules, (struct cGameModeMan* gm));
+/* Round T5F4: freestyle_jam (cGMRivalPointHandler::init, at its end): a Track Packs Freestyle on a course with no
+ * Showoff clock (Untracked) runs SSX 3's Happiness Jam (game mode 6, event 5); its time limit is simDB row 14's. */
+PC_HOOK_DECL(freestyle_jam, (struct cGameModeMan* gm));
 PC_HOOK_DECL(freestyle_timeout, (struct cRider* rider));
 /* freestyle_hud (cOVStateHUD1P::onUpdate, its flags just taken from the event's row): no standings panel (0x10) for
  * one rider. cOVState_FINAL_STANDINGS::onGainTransition: freestyle_results (the rider rows' count just chosen) lists
@@ -289,6 +292,10 @@ PC_HOOK_DECL(freestyle_timeout, (struct cRider* rider));
 PC_HOOK_DECL(freestyle_hud, (int* flags));
 PC_HOOK_DECL(freestyle_results, (int* count));
 PC_HOOK_DECL(freestyle_results_medal, (struct cUIState* state));
+/* Round T5F4: freestyle_results_medal shows a solo course's medal by its points (Tricky's Showoff thresholds) and
+ * keeps the track's bests; freestyle_preevent (cOVState_FREESTYLE_PREEVENT::onCreateScreen, at its end): a solo
+ * course's goal (the medals' least scores) and clock in place of the single event's standings. */
+PC_HOOK_DECL(freestyle_preevent, (struct cUIState* state));
 /* Tricky's course sounds (pc/tracks/sounds.cpp, round R2C; notes/tracks/TRICKY.md 22). track_world_sound
  * (cSSXAudio::WorldSound, a world script's PlayAudio): nonzero on an imported track, whose sounds are Tricky's
  * (its course bank in slot 8, Tricky's radius, the delayed ones queued); 0 elsewhere (SSX 3's world sound). */
