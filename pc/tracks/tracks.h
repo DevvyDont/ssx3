@@ -88,6 +88,21 @@ void PcTracksSoundsClear(void);
 void PcTracksSoundsTick(struct cGame* game);
 struct tIntersectInfo;
 void PcTracksSoundsHits(struct cRider* r, struct tIntersectInfo* hits, int n);
+
+/** Member @p want of the BIGF big at overlay path @p path: its offset and size; 0 when absent (sounds.cpp). */
+int PcTracksBigMember(const char* path, const char* want, unsigned int* off, unsigned int* len);
+
+/**
+ * Tricky's crowds (pc/tracks/crowds.cpp, round R2D; notes/tracks/TRICKY.md 22.6). PcTracksCrowdsLoad: world
+ * @p world's .crw member (from PcTracksSoundsLoad); PcTracksCrowdsClear: none; PcTracksCrowdsTick (from
+ * PcTracksSoundsTick, presented ticks only): the cells' animation; PcTracksCrowdMaterial (the renderer's RenderModel):
+ * the material block a crowd instance is drawn with.
+ */
+void PcTracksCrowdsLoad(const char* world, const char* path);
+void PcTracksCrowdsClear(void);
+void PcTracksCrowdsTick(struct cGame* game);
+const struct tMaterialBlockRecord* PcTracksCrowdMaterial(const struct tInstanceRecord* inst,
+                                                         const struct tMaterialBlockRecord* material);
 /**
  * The sky (pc/tracks/sky.cpp, round R4): world @p world's sky member (the source game's frame clear colour), read from
  * the big at overlay path @p path once the dev selector picks the world; hook track_clear_colour applies it.

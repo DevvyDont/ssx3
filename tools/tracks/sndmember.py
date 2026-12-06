@@ -9,10 +9,19 @@
   volumes[4] (0-127) of the hit volume curve; then per hit u32 the compiled instance handle (section | RID << 8),
   u32 the bank patch, sorted by handle. Every handle of an IR instance (its drawn instance and its collision carrier)
   is listed: the rider's object test names the one that carries the record.
+- Version 2 (round R2D; COMPILER.md 20) adds, after the version-1 header: u32 the emitter count, f32 a stopping
+  emitter's fade (s), f32 the gain -> volume scale, u32 the ambient slots; after the hits, per emitter (TRICKY.md
+  22.8): u32 the drawn instance's handle, u8 the type (0 a sphere, 1 an ellipsoid), u8 the bank (0 the course bank,
+  1 the crowd bank, 2 a swap bank), u8 the swap bank's index, u8 the falloff class (0-5), u32 the patch, u32 Tricky's
+  sound id (0x22dc38 compares it), f32[3] the offset (cm), f32[3] the radii (cm), f32[3] the ellipsoid's axis.
+- `.cbk`: the crowd bank (sounds_banks.bin's crowd entry: a BNKl version 5 subset, Tricky's numbering kept).
+- `.swp` (little-endian): "PCSW", u32 version 1, u32 the bank count, then per bank u32 the offset from the member's
+  start, u32 the size, char[32] the name; then the banks (whole one-patch BNKl version 5 banks).
 """
 import struct
 
-SND_VERSION = 1
+SND_VERSION = 2
+BANK_CODE = {"course": 0, "crowd": 1, "swap": 2}
 
 
 def members(ir, low, handles_of):
@@ -27,8 +36,59 @@ def members(ir, low, handles_of):
             hits[hd] = h["patch"]
     f = lambda x: struct.unpack("<f", struct.pack("<I", int(x, 16)))[0]
     w, t = so["world"], so["hit"]
+    ems = []
+    for e in so.get("emitters", []):
+        hs = (handles_of or {}).get(ids.get(e["instance"]), [])
+        if not hs:
+            continue            # an instance this mode's world leaves out
+        s = e["sound"]
+        ems.append(struct.pack("<I4BII9f", hs[0], e["type"], BANK_CODE[s["bank"]], s.get("swap", 0), e["class"],
+                               s["patch"], s["id"], *[f(x) for x in e["offset"] + e["radii"] + e["axis"]]))
+    amb = so.get("ambient", {"slots": 40, "fade": "3e800000", "scale": "42fe0000"})
     out = b"PCTS" + struct.pack("<II", SND_VERSION, len(hits))
     out += struct.pack("<fIfI", f(w["radius"]), w["history"], f(t["camera_range"]), t["history"])
     out += struct.pack("<4i4i", *(t["speeds"] + t["volumes"]))
+    out += struct.pack("<IffI", len(ems), f(amb["fade"]), f(amb["scale"]), amb["slots"])
     out += b"".join(struct.pack("<II", hd, p) for hd, p in sorted(hits.items()))
-    return [("data/worlds/%s.snd" % low, out), ("data/worlds/%s.bnk" % low, bytes(ir.sound_bank))]
+    out += b"".join(ems)
+    res = [("data/worlds/%s.snd" % low, out), ("data/worlds/%s.bnk" % low, bytes(ir.sound_bank))]
+    extra = bytes(ir.sound_banks or b"")
+    banks = so.get("banks", [])
+    crowd = [b for b in banks if b["role"] == "crowd"]
+    if crowd:
+        res.append(("data/worlds/%s.cbk" % low, extra[crowd[0]["offset"]:crowd[0]["offset"] + crowd[0]["size"]]))
+    swaps = [b for b in banks if b["role"] == "swap"]
+    if swaps:
+        head = b"PCSW" + struct.pack("<II", 1, len(swaps))
+        at, body = len(head) + 40 * len(swaps), b""
+        for b in swaps:
+            head += struct.pack("<II32s", at + len(body), b["size"], b["name"].encode("ascii")[:31])
+            body += extra[b["offset"]:b["offset"] + b["size"]] + bytes(-b["size"] % 16)
+        res.append(("data/worlds/%s.swp" % low, head + body))
+    return res
+
+
+CRW_VERSION = 1
+
+
+def crowd_member(ir, low, handles_of):
+    """data/worlds/<world>.crw for IR @p ir's crowds chunk (IR.md 23), or None (round R2D; COMPILER.md 20).
+    Little-endian: "PCTC", u32 version 1, u32 the instance count, u32 the update period (frames), f32 the
+    excitement range (cm), u32 the reaction offset, u32 the excitement mask, s32 pause[7], s16 the 16 crowd images'
+    texture ids (the compiled image index: cPS2ChunkResolve's bindId), u8 frames[4][16]; then per instance u32 a
+    compiled handle (every handle of the IR instance), u16 rows, u16 columns."""
+    c = ir.crowds
+    if not c or not c.get("instances"):
+        return None
+    images = [i for i, t in enumerate(ir.textures) if t["role"] == "image"]
+    img_id = {ti: k for k, ti in enumerate(images)}
+    ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
+    rows = []
+    for i in c["instances"]:
+        for hd in (handles_of or {}).get(ids.get(i["instance"]), []):
+            rows.append(struct.pack("<IHH", hd, i["rows"], i["cols"]))
+    f = lambda x: struct.unpack("<f", struct.pack("<I", int(x, 16)))[0]
+    out = b"PCTC" + struct.pack("<IIIfII", CRW_VERSION, len(rows), c["period"], f(c["range"]), c["offset"], c["mask"])
+    out += struct.pack("<7i", *c["pause"]) + struct.pack("<16h", *[img_id[t] for t in c["textures"]])
+    out += bytes(x for r in c["frames"] for x in r)
+    return ("data/worlds/%s.crw" % low, out + b"".join(rows))

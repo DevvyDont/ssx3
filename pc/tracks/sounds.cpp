@@ -16,9 +16,20 @@
 //  - A hit sound (0x216c50, from the rider's object tests): an object with one, hit by a rider while a camera is
 //    within 40 m of the rider and the object is not in the play history, plays its patch at the rider's position at
 //    the volume of curve 2 (0x20d928: piecewise linear over the rider's speed in cm/s), with the default radii.
+//  - The ambient emitters (round R2D; TRICKY.md 22.8): the ADL's spheres and ellipsoids around instances. Each frame
+//    0x22b370 tests every view's camera against them (a gain from one of six falloff curves, 0x22bc40) and 0x22d260
+//    keeps a 40-slot table: a slot not touched this frame stops its voice (a 0.25 s fade, 0x22c5a0), a new one
+//    starts a looped voice at the emitter at gain x 127, a playing one takes the new volume (0x22bf60). A source of
+//    the crowd bank (ids 97-99) feeds a voice per crowd patch (0x2210e8; here the loudest source's gain [I]); a swap
+//    sound loads its bank into the one swap slot first and waits while a slot of another swap id holds it (0x22dc38).
+//    Members: the .snd's version-2 emitters, data/worlds/<world>.cbk (the crowd bank, slot 9) and .swp (the swap
+//    banks, one at a time in slot 27, the last of cSSXAudio's 28 after the script banks' 17-26).
 // Presentation only: nothing here changes the simulation (the play history is this file's: InHistory).
 // A rollback's re-simulation plays nothing (its hits and scripts already played when first simulated), and the
-// delayed queue is not part of the rollback state. SSX3_TRACK_SOUND_LOG=1 logs each sound.
+// delayed queue and the ambient table are not part of the rollback state. Every sound call here runs in the sound
+// seam's presentation scope (pc/net/sndseam.cpp, PcSndSeamPresentation: not recorded with the frame, so a
+// re-simulation does not undo it) and on this file's copy of the presentation generator (BXrandom), so the game's own
+// draws are the same with and without rollback. SSX3_TRACK_SOUND_LOG=1 logs each sound.
 #include <stdio.h>
 #include <string.h>
 
@@ -42,6 +53,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
 #include "../net/rollback.h"
+#include "../net/sndseam.h"
 #include "pc_hook.h"
 #include "tracks.h"
 
@@ -52,6 +64,9 @@ extern "C" cSSXAudio* cAudioInterface_bxAudio(void);
 extern "C" void* cSSXAudio_GetCurrAppliedVolumePtr(void* self, int a1, int a2);
 extern "C" void cSndPlayOpts_OPTS_Radius(void* self, float a, float b);
 extern "C" int cSSXAudio_GetClosestCamera(void* self, t4Vector* pos);
+extern "C" int cSSXAudio_GetNumViews(void);
+extern "C" void* cSSXAudio_GetCameraPos(void* self, int view) __asm__("cSSXAudio_GetCameraPos__FPvi");
+extern "C" unsigned int BXrandom[6];    // bx/bxrandom.cpp: the presentation generator (cSoundSys_SndRand draws it)
 
 namespace {
 
@@ -61,7 +76,15 @@ const int kMaxHits = 16384;           ///< hit handles (Garibaldi 5,309, Elysium
 const int kMaxQueue = 64;
 const int kMaxRecent = 256;             ///< play-history entries (a race keeps a few dozen within 50 ticks)
 const unsigned int kMaxBank = 1u << 20;
-const unsigned int kHeader = 60;           ///< the .snd member's header (sndmember.py)
+const unsigned int kHeader = 76;           ///< the .snd member's version-2 header (sndmember.py)
+const int kCrowdSlot = 9;               ///< the crowd bank: SSX 3's second track bank slot (AttachAudioBank's 8 + 1)
+const int kSwapSlot = 27;               ///< the swap banks: the last of cSSXAudio's 28 (the script banks take 17-26)
+const int kMaxEmitters = 1024;          ///< ambient emitters (Megaplex 139)
+const unsigned int kEmitterBytes = 52;
+const int kAmbient = 40;                ///< 0x22d260's table; the member's count must not exceed it
+const int kCrowdPatches = 64;
+const unsigned int kMaxSwap = 8u << 20; ///< the .swp member (Garibaldi's 12 banks: 0.7 MB)
+const int kSwapBanks = 64;
 
 struct Hit {
     unsigned int handle;
@@ -79,6 +102,23 @@ struct Delayed {
     tInstanceRecord* inst;
     int patch;
     int frames;
+};
+
+/** An ambient emitter (TRICKY.md 22.8; sndmember.py's version-2 record). */
+struct Emitter {
+    unsigned int handle;
+    int type, bank, swap, cls, patch, id;   ///< bank: 0 the course bank, 1 the crowd bank, 2 a swap bank
+    float off[3], rad[3], axis[3];
+    tInstanceRecord* inst;              ///< resolved per presented tick
+};
+
+/** A slot of 0x22d260's table. */
+struct Ambient {
+    int used, em, touched, view;
+    int voice;                          ///< -1 not started, -2 its voice ended, else the SND handle
+    int swapHeld;                       ///< a swap sound that passed 0x22dc38 (its +64)
+    float gain;
+    t4Vector pos;                       ///< the voice's position (it reads it while it plays)
 };
 
 struct Sounds {
@@ -99,11 +139,41 @@ struct Sounds {
     int played, skipped;
     Hit hits[kMaxHits];
     Delayed queue[kMaxQueue];
+    // ambient (round R2D)
+    int nEm, slots;
+    float fade, scale;                  ///< a stopping voice's fade (s); gain -> volume
+    Emitter em[kMaxEmitters];
+    Ambient amb[kAmbient];
+    int crowdVoice[kCrowdPatches];      ///< per crowd patch: -1 none, else the SND handle
+    t4Vector crowdPos[kCrowdPatches];
+    unsigned int crowdSize;
+    int nSwap, swapIn;                  ///< the swap banks; the one attached (-1 none)
+    unsigned int swapOff[kSwapBanks], swapSize[kSwapBanks];
+    char swapName[kSwapBanks][32];
+    int swapFreeAt;                     ///< presented tick from which the swap slot may change (its fade done)
+    int ambStarted, ambStopped, ambWaited, ambFull;
+    unsigned int rng[6];                ///< this file's copy of the presentation generator
 };
 
 Sounds sSnd;
 unsigned char* sOrig;                   ///< the bank as read
 unsigned char* sWork;                   ///< the attached copy: SNDbankadd resolves its patches in place
+unsigned char* sCrowdOrig;
+unsigned char* sCrowdWork;
+unsigned char* sSwapData;               ///< the .swp member as read
+unsigned char* sSwapWork;
+
+/**
+ * The scope of every sound call this file makes (round R2D): the sound seam's presentation scope (the call is not
+ * recorded with the frame: a rollback's re-simulation neither replays nor undoes it) and this file's copy of the
+ * presentation generator in BXrandom (cSoundSys_SndRand's draws stay out of the game's sequence).
+ */
+struct Presentation {
+    unsigned int game[6];
+    int was;
+    Presentation();
+    ~Presentation();
+};
 
 unsigned int Le32(const unsigned char* p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned int)p[3] << 24; }
 unsigned int Be32(const unsigned char* p) { return (unsigned int)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
@@ -175,26 +245,65 @@ tInstanceRecord* Instance(unsigned int handle)
     return m ? (tInstanceRecord*)(unsigned long)(m << 2) : 0;
 }
 
-/** Whether bank slot 8 holds our bank; attaches a fresh copy when it does not. @return 1 when it is there. */
-int Attached(cSSXAudio* audio)
+int sScopes;                            ///< Presentation's nesting: the outermost one swaps
+
+Presentation::Presentation()
+{
+    was = PcSndSeamPresentation(1);
+    if (sScopes++ == 0) {
+        memcpy(game, BXrandom, sizeof game);
+        memcpy(BXrandom, sSnd.rng, sizeof sSnd.rng);
+    }
+}
+
+Presentation::~Presentation()
+{
+    if (--sScopes == 0) {
+        memcpy(sSnd.rng, BXrandom, sizeof sSnd.rng);
+        memcpy(BXrandom, game, sizeof game);
+    }
+    PcSndSeamPresentation(was);
+}
+
+/**
+ * Whether bank slot @p slot holds our bank @p work; attaches a fresh copy of @p orig (@p size bytes) when the slot is
+ * empty. @return 1 when it is there.
+ */
+int AttachAt(cSSXAudio* audio, int slot, unsigned char* work, const unsigned char* orig, unsigned int size,
+             const char* what)
 {
     cBankManager& bm = *audio;
-    cBankInstance& b = bm.mBank[kSlot];
-    if (b.mBankStatus == USED && b.mpMainMemData == (char*)sWork)
+    cBankInstance& b = bm.mBank[slot];
+    if (b.mBankStatus == USED && b.mpMainMemData == (char*)work)
         return 1;
     if (b.mBankStatus != EMPTY)
         return 0;               // someone else's bank (a retail world's): leave it
-    memcpy(sWork, sOrig, sSnd.bankSize);
+    memcpy(work, orig, size);
     int at = 0;
     const int largest = SNDSYS_getLargestUnusedMem((int)(long)&at);
-    bm.BANK_Attach(kSlot, sWork, (int)sSnd.bankSize);
+    bm.BANK_Attach(slot, work, (int)size);
     if (b.mBankStatus != USED || b.mBankHandle < 0) {
-        HostLog("tracks", "sounds: the bank did not attach (handle %d): no sound memory?", b.mBankHandle);
+        HostLog("tracks", "sounds: %s did not attach (handle %d): no sound memory?", what, b.mBankHandle);
         return 0;
     }
-    HostLog("tracks", "sounds: bank attached to slot %d (%u bytes, handle %d; the largest free sound memory was %d "
-            "bytes)", kSlot, sSnd.bankSize, b.mBankHandle, largest);
+    HostLog("tracks", "sounds: %s attached to slot %d (%u bytes, handle %d; the largest free sound memory was %d "
+            "bytes)", what, slot, size, b.mBankHandle, largest);
     return 1;
+}
+
+/** Detaches bank slot @p slot if it holds our bank @p work. */
+void DetachAt(cSSXAudio* audio, int slot, const unsigned char* work)
+{
+    cBankManager& bm = *audio;
+    cBankInstance& b = bm.mBank[slot];
+    if (work && b.mBankStatus == USED && b.mpMainMemData == (const char*)work)
+        bm.BANK_UnAttach(slot);
+}
+
+/** Whether bank slot 8 holds the course bank; attaches a fresh copy when it does not. @return 1 when it is there. */
+int Attached(cSSXAudio* audio)
+{
+    return AttachAt(audio, kSlot, sWork, sOrig, sSnd.bankSize, "the course bank");
 }
 
 /** The piecewise-linear volume curve (0x20d928) at speed @p x (cm/s). */
@@ -239,11 +348,12 @@ void AddHistory(const void* key, int ticks)
 }
 
 /**
- * Starts patch @p patch of the attached bank as a one-shot positional voice at @p pos, volume @p vol (0-127), keyed
- * by @p key in the play history for @p history ticks; @p radius > 0 sets both 3D radii (OPTS_Radius), 0 keeps the
- * defaults. The push follows cSSXAudio::WorldSound's, without its map to a maximum of 80 (Tricky has none).
+ * Starts patch @p patch of the bank in slot @p slot as a positional voice at @p pos (null: none), volume @p vol
+ * (0-127), on view @p viewport; @p radius > 0 sets both 3D radii (OPTS_Radius), 0 keeps the defaults. The push follows
+ * cSSXAudio::WorldSound's, without its map to a maximum of 80 (Tricky has none). Play: the course bank's, keyed by
+ * @p key in the play history for @p history ticks.
  */
-int Play(cSSXAudio* self, int patch, t4Vector* pos, int vol, void* key, float radius, int viewport, int history)
+int PlayIn(cSSXAudio* self, int slot, int patch, t4Vector* pos, int vol, float radius, int viewport)
 {
     cBankManager& m = *(cBankSys*)self;
     cBankMonitor& s = m;
@@ -266,7 +376,7 @@ int Play(cSSXAudio* self, int patch, t4Vector* pos, int vol, void* key, float ra
     s.mTwoPlayerSide[m.mInst] = 0;
     s.mMapToMaxVol[m.mInst] = 0x7F;
     s.mCloseOnEnd[m.mInst] = 1;
-    self->mBank[self->cBankSys::mInst] = kSlot;
+    self->mBank[self->cBankSys::mInst] = slot;
     self->mPatch[self->cBankSys::mInst] = patch;
     s.mBaseVol[m.mInst] = vol;
     s.mCurrent[m.mInst].vol = vol;
@@ -278,7 +388,13 @@ int Play(cSSXAudio* self, int patch, t4Vector* pos, int vol, void* key, float ra
         cSndPlayOpts_OPTS_Radius(static_cast<cBankMonitor*>(self), radius, -1.0f);
     cStreamSys* ss = static_cast<cStreamSys*>(self);
     ss->mViewport[ss->mInst] = viewport;
-    int h = ((cBankSys*)self)->SFX_End();
+    return ((cBankSys*)self)->SFX_End();
+}
+
+int Play(cSSXAudio* self, int patch, t4Vector* pos, int vol, void* key, float radius, int viewport, int history)
+{
+    Presentation scope;
+    int h = PlayIn(self, kSlot, patch, pos, vol, radius, viewport);
     AddHistory(key, history);
     sSnd.played++;
     return h;
@@ -287,6 +403,7 @@ int Play(cSSXAudio* self, int patch, t4Vector* pos, int vol, void* key, float ra
 /** A script sound now: @p patch at instance @p inst (cSSXAudio::WorldSound's position, the matrix's row 3). */
 void WorldSoundNow(cSSXAudio* audio, tInstanceRecord* inst, int patch)
 {
+    Presentation scope;
     if (!Attached(audio) || InHistory(inst)) {
         sSnd.skipped++;
         if (Log())
@@ -304,6 +421,308 @@ void WorldSoundNow(cSSXAudio* audio, tInstanceRecord* inst, int patch)
                 (double)p.y, (double)p.z, h);
 }
 
+/** 0x22bc40: falloff class @p cls at @p x (0 at the centre, 1 at the edge). */
+float Falloff(int cls, float x)
+{
+    switch (cls) {
+    case 0:
+        return 1.0f - x * x;
+    case 1:
+        return 1.0f - x / (1.5f - 0.5f * x);
+    case 2:
+        return 1.0f - x;
+    case 3: {
+        const float u = 1.0f - x;
+        return u / (1.5f - 0.5f * u);
+    }
+    case 4:
+        return (1.0f - x) * (1.0f - x);
+    default:
+        return x <= 0.7f ? 1.0f : (1.0f - x) / 0.3f;
+    }
+}
+
+/**
+ * 0x22b370's test of emitter @p e against camera @p cam: the gain (0: outside), its centre in @p at. A sphere: x = the
+ * distance over the radius. An ellipsoid: axes A (the record's), C = unit(Z x A), B = A x C with radii 0, 1, 2; x =
+ * the sum of (axis . d / radius)^2 (a zero radius adds nothing), inside below 1.
+ */
+float Gain(const Emitter& e, const t4Vector& cam, t4Vector* at)
+{
+    const float* m = e.inst->m_fmTransform.m[3];
+    at->x = m[0] + e.off[0];
+    at->y = m[1] + e.off[1];
+    at->z = m[2] + e.off[2];
+    at->w = 1.0f;
+    const float d[3] = {cam.x - at->x, cam.y - at->y, cam.z - at->z};
+    if (e.type == 0) {
+        const float r = e.rad[0], dist = __builtin_sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        return r > 0.0f && dist < r ? Falloff(e.cls, dist / r) : 0.0f;
+    }
+    const float* A = e.axis;
+    float C[3] = {-A[1], A[0], 0.0f};              // (0, 0, 1) x A
+    const float n = __builtin_sqrtf(C[0] * C[0] + C[1] * C[1]);
+    if (n > 0.0f) {
+        C[0] /= n;
+        C[1] /= n;
+    }
+    const float B[3] = {A[1] * C[2] - A[2] * C[1], A[2] * C[0] - A[0] * C[2], A[0] * C[1] - A[1] * C[0]};
+    const float* ax[3] = {A, C, B};
+    float x = 0.0f;
+    for (int k = 0; k < 3; k++) {
+        if (e.rad[k] == 0.0f)
+            continue;
+        const float p = (ax[k][0] * d[0] + ax[k][1] * d[1] + ax[k][2] * d[2]) / e.rad[k];
+        x += p * p;
+    }
+    return x < 1.0f ? Falloff(e.cls, x) : 0.0f;
+}
+
+/** 0x22d260: emitter @p em heard at gain @p g on view @p view; the louder view keeps the slot. */
+void Touch(int em, float g, int view, const t4Vector& at)
+{
+    int freeAt = -1;
+    for (int i = 0; i < sSnd.slots; i++) {
+        Ambient& a = sSnd.amb[i];
+        if (!a.used) {
+            if (freeAt < 0)
+                freeAt = i;
+            continue;
+        }
+        if (a.em != em)
+            continue;
+        if (!a.touched || g > a.gain) {
+            a.gain = g;
+            a.view = view;
+        }
+        a.touched = 1;
+        return;
+    }
+    if (freeAt < 0) {
+        sSnd.ambFull++;
+        return;
+    }
+    Ambient& a = sSnd.amb[freeAt];
+    memset(&a, 0, sizeof a);
+    a.used = a.touched = 1;
+    a.em = em;
+    a.gain = g;
+    a.view = view;
+    a.voice = -1;
+    a.pos = at;
+}
+
+int Volume(float g)
+{
+    const int v = (int)(g * sSnd.scale);
+    return v < 0 ? 0 : v > 127 ? 127 : v;
+}
+
+/** The voice @p h's monitor (its mBaseVol), or null when it ended. */
+cBankMonitorInstance* Voice(cSSXAudio* audio, int h)
+{
+    return h >= 0 ? static_cast<cBankMonitor*>(audio)->BANKMONITOR_GetHandle(h, 1) : 0;
+}
+
+void Stop(cSSXAudio* audio, int h, float fade)
+{
+    if (h >= 0) {
+        static_cast<cBankMonitor*>(audio)->BANKMONITOR_StopHandle(h, 1, fade);
+        sSnd.ambStopped++;
+    }
+}
+
+/** 0x22dc38: whether a slot of another swap sound holds the swap bank. */
+int SwapBusy(const Ambient& me)
+{
+    for (int i = 0; i < sSnd.slots; i++) {
+        const Ambient& a = sSnd.amb[i];
+        if (a.used && &a != &me && a.swapHeld && sSnd.em[a.em].id != sSnd.em[me.em].id)
+            return 1;
+    }
+    return 0;
+}
+
+/**
+ * Swap bank @p k in the swap slot: 0x21a548 loads it there, evicting the one before. The port swaps when the slot's
+ * last voice has faded (the load's own delay on the PS2). @return 1 when it is attached.
+ */
+int SwapIn(cSSXAudio* audio, int k)
+{
+    if (sSnd.swapIn == k)
+        return AttachAt(audio, kSwapSlot, sSwapWork, sSwapData + sSnd.swapOff[k], sSnd.swapSize[k],
+                        sSnd.swapName[k]);
+    if (sSnd.presented < sSnd.swapFreeAt)
+        return 0;
+    DetachAt(audio, kSwapSlot, sSwapWork);
+    sSnd.swapIn = k;
+    return AttachAt(audio, kSwapSlot, sSwapWork, sSwapData + sSnd.swapOff[k], sSnd.swapSize[k], sSnd.swapName[k]);
+}
+
+/** 0x22bf60 for slot @p a: starts its voice, or sets its volume. */
+void Update(cSSXAudio* audio, Ambient& a)
+{
+    const Emitter& e = sSnd.em[a.em];
+    if (e.bank == 1 || a.voice == -2)
+        return;                                 // the crowd's voices (CrowdVoices); an ended voice
+    if (a.voice >= 0) {
+        cBankMonitorInstance* v = Voice(audio, a.voice);
+        if (v)
+            v->mBaseVol = Volume(a.gain);
+        else
+            a.voice = -2;
+        return;
+    }
+    int slot = kSlot;
+    if (e.bank == 2) {
+        if (SwapBusy(a)) {
+            sSnd.ambWaited++;
+            return;
+        }
+        a.swapHeld = 1;
+        if (!SwapIn(audio, e.swap))
+            return;
+        slot = kSwapSlot;
+    } else if (!Attached(audio)) {
+        return;
+    }
+    a.voice = PlayIn(audio, slot, e.patch, &a.pos, Volume(a.gain), 0.0f, a.view);
+    sSnd.ambStarted++;
+    if (Log())
+        HostLog("tracks", "sounds: ambient %d (id %d, bank %d patch %d) at (%.0f, %.0f, %.0f) gain %.3f: voice %d",
+                a.em, e.id, e.bank, e.patch, (double)a.pos.x, (double)a.pos.y, (double)a.pos.z, (double)a.gain,
+                a.voice);
+    if (a.voice < 0)
+        a.voice = -2;
+}
+
+/** The crowd bank's voices: one per patch, at its loudest source's gain and position [I]. */
+void CrowdVoices(cSSXAudio* audio)
+{
+    if (!sSnd.crowdSize)
+        return;
+    for (int p = 0; p < kCrowdPatches; p++) {
+        const Ambient* best = 0;
+        for (int i = 0; i < sSnd.slots; i++) {
+            const Ambient& a = sSnd.amb[i];
+            if (a.used && sSnd.em[a.em].bank == 1 && sSnd.em[a.em].patch == p && (!best || a.gain > best->gain))
+                best = &a;
+        }
+        int& h = sSnd.crowdVoice[p];
+        if (!best) {
+            if (h >= 0)
+                Stop(audio, h, sSnd.fade);
+            h = -1;
+            continue;
+        }
+        if (h >= 0) {
+            cBankMonitorInstance* v = Voice(audio, h);
+            if (v) {
+                v->mBaseVol = Volume(best->gain);
+                continue;
+            }
+        }
+        if (h == -2 || !AttachAt(audio, kCrowdSlot, sCrowdWork, sCrowdOrig, sSnd.crowdSize, "the crowd bank"))
+            continue;
+        sSnd.crowdPos[p] = best->pos;
+        h = PlayIn(audio, kCrowdSlot, p, &sSnd.crowdPos[p], Volume(best->gain), 0.0f, best->view);
+        sSnd.ambStarted++;
+        if (Log())
+            HostLog("tracks", "sounds: crowd patch %d at (%.0f, %.0f, %.0f) gain %.3f: voice %d", p,
+                    (double)best->pos.x, (double)best->pos.y, (double)best->pos.z, (double)best->gain, h);
+        if (h < 0)
+            h = -2;
+    }
+}
+
+/** One presented tick of the ambient emitters (0x116774 -> 0x22b370 per view, then 0x22d370). */
+void AmbientTick(void)
+{
+    cSSXAudio* audio = cAudioInterface_bxAudio();
+    if (!sSnd.nEm || !audio)
+        return;
+    Presentation scope;
+    for (int i = 0; i < sSnd.slots; i++)
+        sSnd.amb[i].touched = 0;
+    const int views = cSSXAudio_GetNumViews();
+    for (int v = 0; v < views && v < 2; v++) {
+        const t4Vector* cam = (const t4Vector*)cSSXAudio_GetCameraPos(audio, v);
+        if (!cam)
+            continue;
+        for (int k = 0; k < sSnd.nEm; k++) {
+            Emitter& e = sSnd.em[k];
+            if (v == 0)
+                e.inst = Instance(e.handle);
+            if (!e.inst)
+                continue;
+            t4Vector at;
+            const float g = Gain(e, *cam, &at);
+            if (g > 0.0f)
+                Touch(k, g, v, at);
+        }
+    }
+    for (int i = 0; i < sSnd.slots; i++) {
+        Ambient& a = sSnd.amb[i];
+        if (!a.used)
+            continue;
+        if (a.touched) {
+            Update(audio, a);
+            continue;
+        }
+        if (a.voice >= 0) {                         // 0x22c5a0: faded out, the slot freed
+            Stop(audio, a.voice, sSnd.fade);
+            if (sSnd.em[a.em].bank == 2)
+                sSnd.swapFreeAt = sSnd.presented + (int)(sSnd.fade * 60.0f + 0.999f);
+        }
+        a.used = 0;
+    }
+    CrowdVoices(audio);
+}
+
+/** Reads world @p world's crowd bank (.cbk) and swap banks (.swp), if the big at @p path has them. */
+void LoadBanks(const char* world, const char* path)
+{
+    char want[48];
+    unsigned int off = 0, len = 0;
+    snprintf(want, sizeof want, "data/worlds/%s.cbk", world);
+    if (Member(path, want, &off, &len)) {
+        if (!sCrowdOrig) {
+            sCrowdOrig = (unsigned char*)malloc(kMaxBank);
+            sCrowdWork = (unsigned char*)malloc(kMaxBank);
+            if (!sCrowdOrig || !sCrowdWork)
+                HostFatal("tracks", "sounds: out of memory");
+        }
+        if (len < 0x14 || len > kMaxBank || PlatOverlayReadPath(path, off, sCrowdOrig, len, 0) != (long)len ||
+            memcmp(sCrowdOrig, "BNKl", 4) != 0)
+            HostFatal("tracks", "%s: %s is not an EA bank", world, want);
+        sSnd.crowdSize = len;
+    }
+    snprintf(want, sizeof want, "data/worlds/%s.swp", world);
+    if (!Member(path, want, &off, &len))
+        return;
+    if (!sSwapData) {
+        sSwapData = (unsigned char*)malloc(kMaxSwap);
+        sSwapWork = (unsigned char*)malloc(kMaxBank);
+        if (!sSwapData || !sSwapWork)
+            HostFatal("tracks", "sounds: out of memory");
+    }
+    if (len < 12 || len > kMaxSwap || PlatOverlayReadPath(path, off, sSwapData, len, 0) != (long)len ||
+        memcmp(sSwapData, "PCSW", 4) != 0 || Le32(sSwapData + 4) != 1 || Le32(sSwapData + 8) > (unsigned)kSwapBanks ||
+        len < 12 + 40 * Le32(sSwapData + 8))
+        HostFatal("tracks", "%s: %s is not a version-1 swap member: recompile the track", world, want);
+    sSnd.nSwap = (int)Le32(sSwapData + 8);
+    for (int k = 0; k < sSnd.nSwap; k++) {
+        const unsigned char* r = sSwapData + 12 + 40 * k;
+        sSnd.swapOff[k] = Le32(r);
+        sSnd.swapSize[k] = Le32(r + 4);
+        memcpy(sSnd.swapName[k], r + 8, 31);
+        sSnd.swapName[k][31] = 0;
+        if (sSnd.swapSize[k] < 0x14 || sSnd.swapSize[k] > kMaxBank || sSnd.swapOff[k] > len ||
+            sSnd.swapSize[k] > len - sSnd.swapOff[k] || memcmp(sSwapData + sSnd.swapOff[k], "BNKl", 4) != 0)
+            HostFatal("tracks", "%s: %s: swap bank %d is malformed", world, want, k);
+    }
+}
+
 }  // namespace
 
 /**
@@ -315,16 +734,19 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
     char want[48];
     unsigned int off = 0, len = 0, boff = 0, blen = 0;
     PcTracksSoundsClear();
+    PcTracksCrowdsLoad(world, path);
     snprintf(want, sizeof want, "data/worlds/%s.snd", world);
     if (!Member(path, want, &off, &len))
         return;
-    static unsigned char buf[kHeader + kMaxHits * 8];
+    static unsigned char buf[kHeader + kMaxHits * 8 + kMaxEmitters * kEmitterBytes];
     char bwant[48];
     snprintf(bwant, sizeof bwant, "data/worlds/%s.bnk", world);
     if (len < kHeader || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
-        memcmp(buf, "PCTS", 4) != 0 || Le32(buf + 4) != 1 || len != kHeader + Le32(buf + 8) * 8 ||
+        memcmp(buf, "PCTS", 4) != 0 || Le32(buf + 4) != 2 || Le32(buf + 8) > (unsigned int)kMaxHits ||
+        Le32(buf + 60) > (unsigned int)kMaxEmitters || Le32(buf + 72) > (unsigned int)kAmbient ||
+        len != kHeader + Le32(buf + 8) * 8 + Le32(buf + 60) * kEmitterBytes ||
         !Member(path, bwant, &boff, &blen) || blen < 0x14 || blen > kMaxBank)
-        HostFatal("tracks", "%s: %s / %s are not a version-1 sound member and a bank: recompile the track "
+        HostFatal("tracks", "%s: %s / %s are not a version-2 sound member and a bank: recompile the track "
                   "(tools/tracks/compile.py)", world, want, bwant);
     if (!sOrig) {
         sOrig = (unsigned char*)malloc(kMaxBank);
@@ -349,24 +771,72 @@ extern "C" void PcTracksSoundsLoad(const char* world, const char* path)
         sSnd.hits[i].patch = Le32(buf + kHeader + 8 * i + 4);
         sSnd.hits[i].inst = 0;
     }
+    sSnd.nEm = (int)Le32(buf + 60);
+    sSnd.fade = LeF(buf + 64);
+    sSnd.scale = LeF(buf + 68);
+    sSnd.slots = (int)Le32(buf + 72);
+    const unsigned char* er = buf + kHeader + 8 * sSnd.nHits;
+    for (int i = 0; i < sSnd.nEm; i++, er += kEmitterBytes) {
+        Emitter& e = sSnd.em[i];
+        e.handle = Le32(er);
+        e.type = er[4];
+        e.bank = er[5];
+        e.swap = er[6];
+        e.cls = er[7];
+        e.patch = (int)Le32(er + 8);
+        e.id = (int)Le32(er + 12);
+        for (int k = 0; k < 3; k++) {
+            e.off[k] = LeF(er + 16 + 4 * k);
+            e.rad[k] = LeF(er + 28 + 4 * k);
+            e.axis[k] = LeF(er + 40 + 4 * k);
+        }
+        if (e.type > 1 || e.bank > 2 || e.cls > 5 || e.patch < 0 || (e.bank == 1 && e.patch >= kCrowdPatches))
+            HostFatal("tracks", "%s: %s: emitter %d is malformed", world, want, i);
+    }
+    for (int p = 0; p < kCrowdPatches; p++)
+        sSnd.crowdVoice[p] = -1;
+    sSnd.swapIn = -1;
+    LoadBanks(world, path);
+    for (int i = 0; i < sSnd.nEm; i++)
+        if ((sSnd.em[i].bank == 1 && !sSnd.crowdSize) || (sSnd.em[i].bank == 2 && sSnd.em[i].swap >= sSnd.nSwap))
+            HostFatal("tracks", "%s: emitter %d names a bank the track does not carry", world, i);
+    static const unsigned int seed[6] = {0x5EED0001u, 0x5EED0002u, 0x5EED0003u, 0x5EED0004u, 0x5EED0005u,
+                                         0x5EED0006u};
+    memcpy(sSnd.rng, seed, sizeof seed);    // a fixed start: the same draws on every run
     sSnd.loaded = 1;
-    HostLog("tracks", "%s: sounds: %u-byte bank, %d hit instances, world radius %.0f m", world, blen, sSnd.nHits,
-            (double)sSnd.radius);
+    HostLog("tracks", "%s: sounds: %u-byte bank, %d hit instances, world radius %.0f m; %d ambient emitters, crowd "
+            "bank %u bytes, %d swap banks", world, blen, sSnd.nHits, (double)sSnd.radius, sSnd.nEm, sSnd.crowdSize,
+            sSnd.nSwap);
 }
 
-/** Forgets the sounds (a world picked or left): detaches the bank if it is still ours. */
+/** Member @p want of the BIGF big at overlay path @p path: its offset and size (pc/tracks/crowds.cpp). */
+extern "C" int PcTracksBigMember(const char* path, const char* want, unsigned int* off, unsigned int* len)
+{
+    return Member(path, want, off, len);
+}
+
+/** Forgets the sounds and the crowds (a world picked or left): detaches the banks that are still ours. */
 extern "C" void PcTracksSoundsClear(void)
 {
+    PcTracksCrowdsClear();
     if (sSnd.loaded) {
         cSSXAudio* audio = cAudioInterface_bxAudio();
         if (audio) {
-            cBankManager& bm = *audio;
-            cBankInstance& b = bm.mBank[kSlot];
-            if (b.mBankStatus == USED && b.mpMainMemData == (char*)sWork)
-                bm.BANK_UnAttach(kSlot);
+            Presentation scope;
+            for (int i = 0; i < sSnd.slots; i++)
+                if (sSnd.amb[i].used)
+                    Stop(audio, sSnd.amb[i].voice, 0.0f);
+            for (int p = 0; p < kCrowdPatches; p++)
+                Stop(audio, sSnd.crowdVoice[p], 0.0f);
+            DetachAt(audio, kSlot, sWork);
+            DetachAt(audio, kCrowdSlot, sCrowdWork);
+            DetachAt(audio, kSwapSlot, sSwapWork);
         }
         if (sSnd.played || sSnd.skipped)
             HostLog("tracks", "sounds: %d played, %d skipped this visit", sSnd.played, sSnd.skipped);
+        if (sSnd.ambStarted || sSnd.ambWaited || sSnd.ambFull)
+            HostLog("tracks", "sounds: ambient: %d voices started, %d stopped, %d swap waits, %d full-table drops",
+                    sSnd.ambStarted, sSnd.ambStopped, sSnd.ambWaited, sSnd.ambFull);
     }
     memset(&sSnd, 0, sizeof sSnd);
     sSnd.resolvedTick = -1;
@@ -413,12 +883,15 @@ extern "C" void PcHook_spu_reverb_area(short* start)
 /** Hook tick_end (pc/hooks.cpp): counts the delayed script sounds down one AI tick and plays those that are due. */
 extern "C" void PcTracksSoundsTick(struct cGame* game)
 {
-    (void)game;
     sSnd.ticks++;
     if (PcRollbackResimulating())
         return;
     sSnd.presented++;
-    if (!sSnd.loaded || !sSnd.nQueue)
+    PcTracksCrowdsTick(game);
+    if (!sSnd.loaded)
+        return;
+    AmbientTick();
+    if (!sSnd.nQueue)
         return;
     cSSXAudio* audio = cAudioInterface_bxAudio();
     int j = 0;
@@ -449,6 +922,7 @@ extern "C" void PcTracksSoundsHits(cRider* r, tIntersectInfo* hits, int n)
     cSSXAudio* audio = cAudioInterface_bxAudio();
     if (!audio)
         return;
+    Presentation scope;
     for (int k = 0; k < n; k++) {
         tInstanceRecord* inst = hits[k].Inst;
         int i = 0;

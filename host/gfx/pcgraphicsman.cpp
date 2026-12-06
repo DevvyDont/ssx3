@@ -38,6 +38,9 @@ extern int cRenderToggles_m_DisableMeshes;
 extern int cRenderToggles_m_DisablePlayerStrips;
 extern int cRenderToggles_m_DisableCharacterSpecular;
 extern "C" cIrradiance* getRealTimeLights(tInstanceRecord* litObject);
+extern "C" const tMaterialBlockRecord* PcTracksCrowdMaterial(const tInstanceRecord* inst,
+                                                             const tMaterialBlockRecord* material);
+
 extern sDrawState gPcDefaultDrawState __asm__("sDrawState_s_defaultDrawState");   // cGraphicsMan's ctor builds it
 
 // ---- the factory ------------------------------------------------------------------------------------------------
@@ -1454,6 +1457,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     t4Matrix reflView, refl;
     if (reflect)
         reflView = ReflectionView(*GetView(), instance);
+    material = PcTracksCrowdMaterial(instance, material);   // a crowd's animated cells (pc/tracks/crowds.cpp)
     sRmMaterial* const* matList = (sRmMaterial* const*)((const char*)material + 4);
     for (int i = 0; i < numMeshes; i++) {
         const tMeshRecord* m = hier[i].m_Mesh;

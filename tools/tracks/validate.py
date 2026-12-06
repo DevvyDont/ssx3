@@ -575,6 +575,67 @@ def check_sounds(ir, errs, info):
             break
     info.append("sounds: bank %s, %d patches, %d bytes, %d hit instances" % (so.get("bank"), len(have), len(b),
                                                                             len(so.get("hits", []))))
+    # IR 1.12 (round R2D): the extra banks (crowd, swap) in sounds_banks.bin and the ambient emitters
+    extra, roles = ir.sound_banks or b"", {}
+    for k, bk in enumerate(so.get("banks", [])):
+        o, sz = bk.get("offset", -1), bk.get("size", -1)
+        d = extra[o:o + sz] if 0 <= o and 0 < sz and o + sz <= len(extra) else b""
+        if d[:4] != b"BNKl" or len(d) < 0x14 or d[4] != 5 or sum(struct.unpack_from("<III", d, 8)) != sz:
+            errs.append("sounds.json: bank %d (%s) is not a BNKl version 5 bank in sounds_banks.bin"
+                        % (k, bk.get("name")))
+            return
+        nb = struct.unpack_from("<H", d, 6)[0]
+        pts = sorted(i for i in range(nb) if struct.unpack_from("<I", d, 0x14 + 4 * i)[0])
+        if pts != bk.get("patches"):
+            errs.append("sounds.json: bank %s lists patches %s, has %s" % (bk.get("name"), bk.get("patches"), pts))
+        roles.setdefault(bk.get("role"), []).append(set(pts))
+    if len(roles.get("crowd", [])) > 1:
+        errs.append("sounds.json: more than one crowd bank")
+    ems = so.get("emitters", [])
+    for e in ems:
+        s = e.get("sound", {})
+        bank = s.get("bank")
+        ok = e.get("instance") in ids and e.get("type") in (0, 1) and 0 <= e.get("class", -1) < 6 and \
+            len(e.get("offset", [])) == 3 and len(e.get("radii", [])) == 3 and len(e.get("axis", [])) == 3
+        if bank == "course":
+            ok = ok and s.get("patch") in have
+        elif bank == "crowd":
+            ok = ok and roles.get("crowd") and s.get("patch") in roles["crowd"][0]
+        elif bank == "swap":
+            sw = roles.get("swap", [])
+            ok = ok and 0 <= s.get("swap", -1) < len(sw) and s.get("patch") in sw[s["swap"]]
+        else:
+            ok = False
+        if not ok:
+            errs.append("sounds.json: emitter %r names no instance, bank or patch" % (e,))
+            break
+    if ems or so.get("banks"):
+        info.append("sounds: %d ambient emitters, %d extra banks (%s)" % (
+            len(ems), len(so.get("banks", [])), ", ".join(bk["name"] for bk in so.get("banks", []))))
+
+
+def check_crowds(ir, errs, info):
+    """IR 1.12's crowds chunk (IR.md 23): 16 image textures, the 4 x 16 frame table's images, the crowd materials,
+    and instances with rows x columns = 16 that the IR has."""
+    c = ir.crowds
+    if c is None:
+        return
+    tex = c.get("textures", [])
+    if len(tex) != 16 or not all(isinstance(i, int) and 0 <= i < len(ir.textures) and
+                                 ir.textures[i]["role"] == "image" for i in tex):
+        errs.append("crowds.json: textures must be 16 image textures")
+    if len(c.get("frames", [])) != 4 or not all(len(r) == 16 and all(0 <= x < 16 for x in r) for r in c["frames"]):
+        errs.append("crowds.json: frames must be 4 x 16 image indices")
+    if len(c.get("pause", [])) != 7 or c.get("period", 0) < 1:
+        errs.append("crowds.json: pause must have 7 entries and period be positive")
+    if not all(isinstance(m, int) and 0 <= m < len(ir.materials) for m in c.get("materials", [])):
+        errs.append("crowds.json: a material out of range")
+    ids = {e["id"] for e in ir.provenance.get("instances", [])}
+    for i in c.get("instances", []):
+        if i.get("instance") not in ids or i.get("rows", 0) * i.get("cols", 0) != 16:
+            errs.append("crowds.json: instance %r" % (i,))
+            break
+    info.append("crowds: %d instances, %d materials" % (len(c.get("instances", [])), len(c.get("materials", []))))
 
 
 def check_scripts(ir, errs, info):
@@ -635,6 +696,7 @@ def validate_ir(ir, d, quiet=False, course=None, sky=None):
     check_behaviours(ir, errs, info)
     check_scripts(ir, errs, info)
     check_sounds(ir, errs, info)
+    check_crowds(ir, errs, info)
     rep = check_budgets(ir, errs, info, course, sky) if not errs else None
     if not quiet:
         for u in ir.manifest.get("unsupported", []):

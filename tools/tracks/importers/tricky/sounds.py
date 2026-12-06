@@ -47,8 +47,20 @@ LUI_RANGE = 0x216c78                                # lui $1, f32 hi: the hit so
 SPU_LIMIT = 1536 * 1024     # the sound-memory section's bound: the host's raised SPU2 RAM (4 MB, round R2C2) leaves
                             # ~2.2 MB free in a race; every Tricky course bank is below 1 MB
 HISTORY = 50                                        # 0x216d30 / 0x2168c4: addiu a3, (+128), 50: the history's frames
+# the ambient emitters (round R2D): the grid 0x22a6d8 builds from the ADL, the update 0x22b370 (per camera, from
+# 0x116774), the falloff 0x22bc40, the slot table 0x22d260 / 0x22d370, a slot's voice 0x22bf60 and its stop 0x22c5a0
+EMITTER_SIZE = {0: 28, 1: 48, 2: 48, 3: 24}         # 0x22b370's walk over a record's emitters
+FALLOFF_SWITCH, FALLOFF_TABLE, FALLOFF_N = 0x22bc4c, 0x3a0950, 6    # sltiu v0, v1, 6; the classes' jump table
+FALLOFF_CASES = (0x22bc70, 0x22bc84, 0x22bcb4, 0x22bcc4, 0x22bcf4, 0x22bd0c)   # 1-t^2, 1-t/(1.5-t/2), 1-t, ...
+SLOTS_AT = 0x22d38c                                 # li s1, 39: the 40 ambient slots
+FADE_AT = 0x22c5e0                                  # lui at, f32 hi: a slot's stop fade (s)
+SCALE_AT = 0x22bfe0                                 # lui at, f32 hi: gain -> volume (127.0)
+SWAP_NAME_SW, SWAP_NAME_TABLE, SWAP_NAME_FIRST, SWAP_NAME_N = 0x22c664, 0x3a1430, 79, 107   # 0x22c648's switch
+SWAP_BY_RIDER = 102                                 # 0x22c648's case 0x22c7cc: the name depends on the rider
+CROWD_IDS = (97, 99)                                # 0x22c638: addiu v0, a1, -97; sltiu v0, v0, 3: the crowd path
 SITES = {"banks": "elf:0x2113b0", "world_sound": "elf:0x2165c8", "hit_sound": "elf:0x216c50",
-         "id_switch": "elf:0x22d8a8", "volume_curve": "elf:0x20d928", "adl_load": "elf:0x22a5f0"}
+         "id_switch": "elf:0x22d8a8", "volume_curve": "elf:0x20d928", "adl_load": "elf:0x22a5f0",
+         "emitters": "elf:0x22b370", "falloff": "elf:0x22bc40", "slots": "elf:0x22d260", "swap_names": "elf:0x22c648"}
 
 
 class SoundsError(Exception):
@@ -68,16 +80,21 @@ def _bigf(big):
     return out
 
 
-def course_bank(inf, code):
-    """The BANK file of BANKS.INF's section whose name starts with world @p code (upper case), or None."""
+def course_key(inf, code, key):
+    """The @p key file of BANKS.INF's section whose name starts with world @p code (upper case), or None."""
     sec = None
     for line in inf.decode("latin-1").replace("\r", "").split("\n"):
         s = line.strip()
         if s.startswith("[") and s.endswith("]"):
             sec = s[1:-1]
-        elif sec and sec.startswith(code) and s.split("=")[0].strip() == "BANK":
+        elif sec and sec.startswith(code) and s.split("=")[0].strip() == key:
             return s.split("=", 1)[1].strip().strip('"')
     return None
+
+
+def course_bank(inf, code):
+    """The BANK file of BANKS.INF's section whose name starts with world @p code (upper case), or None."""
+    return course_key(inf, code, "BANK")
 
 
 def parse_patch(d, p):
@@ -209,6 +226,60 @@ def _swap_ids(elf):
     return out | {w & 0xFFFF}
 
 
+def _swap_names(elf):
+    """{sound id: swap bank file name} of 0x22c648's switch (ids 79..185, table 0x3a1430): a case that loads
+    0x3a0000 + K into a register (`lui r, 0x3a; addiu r', r, K`) names the string there; others name none."""
+    w = elf.word(SWAP_NAME_SW)
+    if w != 0x2C620000 | SWAP_NAME_N:
+        raise SoundsError("%s: 0x%x is not the swap names' switch" % (worldconf.ELF_PATH, SWAP_NAME_SW))
+    out = {}
+    for k in range(SWAP_NAME_N):
+        pc = elf.word(SWAP_NAME_TABLE + 4 * k)
+        a, b = elf.word(pc), elf.word(pc + 4)
+        if a >> 16 in (0x3C02, 0x3C03) and a & 0xFFFF == 0x3A and b >> 26 == 9 and (b >> 21) & 31 == (a >> 16) & 31:
+            name = elf.cstr(0x3A0000 + (b & 0xFFFF)).replace("\\", "/").split("/")[-1]
+            out[SWAP_NAME_FIRST + k] = name
+    return out
+
+
+def _falloff(elf):
+    """Checks 0x22bc40's six falloff classes (the formulas are pc/tracks/sounds.cpp's Falloff); -> the class count."""
+    if elf.word(FALLOFF_SWITCH) != 0x2C620000 | FALLOFF_N or \
+            [elf.word(FALLOFF_TABLE + 4 * k) for k in range(FALLOFF_N)] != list(FALLOFF_CASES):
+        raise SoundsError("%s: the falloff switch at 0x%x does not decode" % (worldconf.ELF_PATH, FALLOFF_SWITCH))
+    if elf.word(SLOTS_AT) != 0x24110027:
+        raise SoundsError("%s: 0x%x is not li s1, 39" % (worldconf.ELF_PATH, SLOTS_AT))
+    return FALLOFF_N
+
+
+def adl_emitters(adl, hashes):
+    """([(instance index, emitter)], [unsupported types]) of the ADL member's records: after the hit word, u32 a
+    count, then emitters: u32 a type, u32 a sound id, f32[3] an offset (cm) from the instance; type 0 (a sphere):
+    f32 a radius, f32 a falloff class; type 1 (an ellipsoid): f32[3] radii, f32[3] an axis, f32 a class."""
+    n = struct.unpack_from("<I", adl, 8)[0]
+    out, other = [], []
+    for i in range(n):
+        h, o = struct.unpack_from("<II", adl, 12 + 8 * i)
+        if h not in hashes:
+            continue
+        cnt, p = struct.unpack_from("<I", adl, o + 4)[0], o + 8
+        for _ in range(cnt):
+            t, sid = struct.unpack_from("<II", adl, p)
+            if t not in EMITTER_SIZE:
+                raise SoundsError("ADL: an emitter of type %d at %d" % (t, p))
+            v = struct.unpack_from("<%df" % (EMITTER_SIZE[t] // 4 - 2), adl, p + 8)
+            if t == 0:
+                out.append((hashes[h], {"type": 0, "id": sid, "offset": v[0:3], "radii": (v[3], v[3], v[3]),
+                                        "axis": (0.0, 0.0, 0.0), "class": v[4]}))
+            elif t == 1:
+                out.append((hashes[h], {"type": 1, "id": sid, "offset": v[0:3], "radii": v[3:6], "axis": v[6:9],
+                                        "class": v[9]}))
+            else:
+                other.append(t)
+            p += EMITTER_SIZE[t]
+    return out, other
+
+
 def rules(elf):
     """-> (the id switch {id: (bank, patch)}, the hit curve (speeds, volumes), world radius, hit camera range) read
     from SLUS_203.26 (@p elf: worldconf.Elf)."""
@@ -276,12 +347,12 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
     if hashlib.sha256(elf_data).hexdigest() != worldconf.ELF_SHA256:
         unsupported.append({"source": "tricky:%s" % worldconf.ELF_PATH,
                             "what": "sounds: an unknown executable revision (the id switch and curves unread)"})
-        return None, None
+        return None, None, None
     sw, curve, radius, rng = rules(worldconf.Elf(elf_data))
     name = course_bank(disc.read(INF_PATH), world.info["code"].upper())
     if not name:
         unsupported.append({"source": "tricky:%s" % INF_PATH, "what": "sounds: no BANK for %s" % up})
-        return None, None
+        return None, None, None
     big = disc.read(BIG_PATH)
     at = _bigf(big).get(name.lower())
     if not at:
@@ -303,7 +374,42 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
             absent += 1         # an instance the IR leaves out (no model and no collision: nothing to hit)
         else:
             hits.append({"instance": iid, "patch": bp[1]})
-    keep = set(sids) | {h["patch"] for h in hits}
+    # the ambient emitters (round R2D): course-bank patches, the crowd bank's (ids 97-99) and the swap banks' loops
+    elf = worldconf.Elf(elf_data)
+    _falloff(elf)
+    names = _swap_names(elf)
+    ems_src, types = adl_emitters(world.member(".adl"), name_hashes(pbd_data, pbd_mod.header(pbd_data),
+                                                                     pbd_mod.table_spans))
+    emitters, em_other, crowd_keep, swaps = [], {}, set(), []
+    big_dir = _bigf(big)
+    for inst, em in ems_src:
+        bp, iid, sid = sw.get(em["id"]), "tricky:%s.PBD:instance:%d" % (up, inst), em["id"]
+        snd = None
+        if iid not in in_ir:
+            em_other["on an instance the IR leaves out"] = em_other.get("on an instance the IR leaves out", 0) + 1
+            continue
+        if bp and bp[0] == BANK_COURSE:
+            snd = {"bank": "course", "patch": bp[1], "id": sid}
+        elif bp and bp[0] == BANK_CROWD and CROWD_IDS[0] <= sid <= CROWD_IDS[1]:
+            snd = {"bank": "crowd", "patch": bp[1], "id": sid}
+        elif bp and bp[0] == SWAP_BANK and sid in names and names[sid].lower() in big_dir:
+            nm = names[sid]
+            if nm not in swaps:
+                swaps.append(nm)
+            snd = {"bank": "swap", "patch": bp[1], "swap": swaps.index(nm), "id": sid}
+        if snd is None:
+            why = "id %d (%s)" % (sid, "a swap id whose bank 0x22c648 picks by the rider" if sid == SWAP_BY_RIDER
+                                  else "a swap id 0x22c648 names no bank for" if bp and bp[0] == SWAP_BANK
+                                  else "no bank and patch")
+            em_other[why] = em_other.get(why, 0) + 1
+            continue
+        if snd["bank"] == "crowd":
+            crowd_keep.add(snd["patch"])
+        f = lambda xs: ["%08x" % struct.unpack("<I", struct.pack("<f", x))[0] for x in xs]
+        emitters.append({"instance": iid, "type": em["type"], "sound": snd, "offset": f(em["offset"]),
+                         "radii": f(em["radii"]), "axis": f(em["axis"]), "class": int(em["class"])})
+    keep = set(sids) | {h["patch"] for h in hits} | {e["sound"]["patch"] for e in emitters
+                                                     if e["sound"]["bank"] == "course"}
     out, sizes = subset(bank, keep)
     if struct.unpack_from("<I", out, 12)[0] > SPU_LIMIT:            # spusize
         raise SoundsError("%s: the course's sounds take %d KB of sound memory, over the %d KB the port leaves a "
@@ -320,8 +426,36 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
     if empty:
         unsupported.append({"source": "tricky:%s:%s" % (BIG_PATH, name), "what": "sounds: patches %s are empty in the "
                             "bank: Tricky plays nothing for them either" % ", ".join(str(p) for p in empty)})
-    unsupported.append({"source": "tricky:%s.ADL" % up, "what": "sounds: the ADL's ambient emitters (the records after "
-                        "the hit id) are not imported"})
+    for why, k in sorted(em_other.items()):
+        unsupported.append({"source": "tricky:%s.ADL" % up, "what": "sounds: %d ambient emitters %s: not imported"
+                            % (k, why)})
+    if types:
+        unsupported.append({"source": "tricky:%s.ADL" % up, "what": "sounds: %d emitters of types %s (0x22b370's cone "
+                            "and plain volume): not imported" % (len(types), sorted(set(types)))})
+    # the extra banks (sounds_banks.bin): the crowd bank's used patches, then each swap bank whole (one-patch loops)
+    extra, banks = b"", []
+    if crowd_keep:
+        cname = course_key(disc.read(INF_PATH), world.info["code"].upper(), "CROWD")
+        at = big_dir.get((cname or "").lower())
+        if not at:
+            raise SoundsError("%s: no CROWD bank %s for %s" % (BIG_PATH, cname, up))
+        cb, csz = subset(big[at[0]:at[0] + at[1]], crowd_keep)
+        missing = sorted(p for p in crowd_keep if p not in csz)
+        if missing:
+            raise SoundsError("%s: the crowd bank's patches %s are empty" % (cname, missing))
+        banks.append({"role": "crowd", "name": cname, "offset": len(extra), "size": len(cb), "patches": sorted(csz)})
+        extra += cb + bytes(-len(cb) % 16)
+    for nm in swaps:
+        at = big_dir[nm.lower()]
+        sb = big[at[0]:at[0] + at[1]]       # whole: one patch, its samples in the header section (main memory)
+        if sb[:4] != b"BNKl" or sb[4] != 5 or struct.unpack_from("<H", sb, 6)[0] != 1 or \
+                sum(struct.unpack_from("<III", sb, 8)) != len(sb) or not struct.unpack_from("<I", sb, 0x14)[0]:
+            raise SoundsError("%s: a swap bank is not a one-patch BNKl version 5 bank" % nm)
+        banks.append({"role": "swap", "name": nm, "offset": len(extra), "size": len(sb), "patches": [0]})
+        extra += sb + bytes(-len(sb) % 16)
+    for b in banks:
+        if struct.unpack_from("<I", extra, b["offset"] + 12)[0] > SPU_LIMIT:
+            raise SoundsError("%s: over the sound-memory bound" % b["name"])
     prov.setdefault("sounds", []).append({"id": "tricky:%s:%s" % (BIG_PATH, name), "src": {
         "bank": name, "patches": sorted(sizes), "bytes": len(out), "sites": SITES}})
     return {"bank": name, "patches": sorted(sizes),
@@ -329,4 +463,8 @@ def build(world, up, sd, pbd_data, pbd_mod, unsupported, prov):
             "hit": {"camera_range": "%08x" % struct.unpack("<I", struct.pack("<f", rng))[0], "history": HISTORY,
                     "speeds": curve[0], "volumes": curve[1]},
             "scripts": {str(k): v for k, v in sorted(sids.items())},
-            "hits": sorted(hits, key=lambda h: (int(h["instance"].rsplit(":", 1)[1]), h["patch"]))}, out
+            "hits": sorted(hits, key=lambda h: (int(h["instance"].rsplit(":", 1)[1]), h["patch"])),
+            "emitters": emitters, "banks": banks,
+            "ambient": {"slots": 40, "fade": "%08x" % struct.unpack("<I", struct.pack("<f", _lui_f32(elf, FADE_AT)))[0],
+                        "scale": "%08x" % struct.unpack("<I", struct.pack("<f", _lui_f32(elf, SCALE_AT)))[0]}}, \
+        out, extra

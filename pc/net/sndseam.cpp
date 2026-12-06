@@ -21,6 +21,8 @@
 //    one;
 //  - anywhere else (the front end, the render's cSSXAudio::Update, loading): run, only counted as "inside" for the
 //    pool.
+//  - in the presentation scope (PcSndSeamPresentation, round R2D: pc/tracks' sounds, made on presented ticks only):
+//    run inside, never recorded, so no re-simulation undoes them.
 // Calls from inside the subsystem, and from other threads, always run. SSX3_SNDSEAM=0 leaves the seam out (the
 // part 1 behaviour, for comparisons); SSX3_SNDSEAM_TEST=N treats every Nth matched call of a re-simulation as
 // mispredicted (its sounds stopped, the call run again): the reconciliation's test.
@@ -95,6 +97,8 @@ struct sSeam {
     sCall* outer;                   // the call in progress at depth 0 (its result and handles go there)
     unsigned int bxBefore[6];       // BXrandom at the outer call's entry
     unsigned int recorded, replayed, mismatched, undone, stopped, other, testCount;
+    int presentation;               // PcSndSeamPresentation
+    unsigned int presented;
 };
 
 sSeam s;
@@ -144,6 +148,10 @@ int Decide(int id, const unsigned int* args, int depth, sPlatSeamResult* replay)
     if (depth > 0)
         return kPlatSeamRun;
     s.outer = 0;
+    if (s.presentation) {                   // pc/tracks' presentation sounds: run inside, not recorded
+        s.presented++;
+        return kPlatSeamReport;
+    }
     if (s.resim && s.old) {
         sCall key;
         memset(&key, 0, sizeof key);
@@ -288,9 +296,16 @@ extern "C" void PcSndSeamResimEnd(void)
     s.old = 0;
 }
 
+extern "C" int PcSndSeamPresentation(int on)
+{
+    const int was = s.presentation;
+    s.presentation = on;
+    return was;
+}
+
 extern "C" void PcSndSeamStats(char* buf, int n)
 {
     snprintf(buf, n, "sound seam %s: %u calls recorded, %u replayed, %u run in a re-simulation (no match), %u undone "
-             "(%u sounds stopped), %u outside race frames", s.on ? "on" : "off", s.recorded, s.replayed,
-             s.mismatched, s.undone, s.stopped, s.other);
+             "(%u sounds stopped), %u outside race frames, %u presentation", s.on ? "on" : "off", s.recorded,
+             s.replayed, s.mismatched, s.undone, s.stopped, s.other, s.presented);
 }

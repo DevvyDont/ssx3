@@ -17,6 +17,12 @@ void PcSndSeamResimBegin(unsigned int frame);
  * stopped), and the frame's record becomes this run's. */
 void PcSndSeamResimEnd(void);
 /** One summary line of the seam's counts into @p buf (@p n bytes). */
+/**
+ * The presentation scope (round R2D): while @p on, the main thread's top-level seam calls run inside the presentation
+ * pool and are not recorded with the frame, so a re-simulation neither replays nor undoes them (pc/tracks' sounds,
+ * which run on presented ticks only). @return the previous setting, to restore.
+ */
+int PcSndSeamPresentation(int on);
 void PcSndSeamStats(char* buf, int n);
 #ifdef __cplusplus
 }

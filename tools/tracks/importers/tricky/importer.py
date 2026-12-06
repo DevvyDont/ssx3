@@ -33,13 +33,14 @@ import ssf  # noqa: E402
 import ssh  # noqa: E402
 import race  # noqa: E402
 import behaviours  # noqa: E402
+import crowds  # noqa: E402
 import sounds  # noqa: E402
 import surfaces  # noqa: E402
 import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 16           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 17           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -57,6 +58,8 @@ IMPORTER_VERSION = 16           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # and the clock as race_freestyle; the gems' pickups (behaviour `pickup`)
                                 # 16: the sounds chunk (IR 1.11, R2C): the course bank's subset, script sounds as
                                 # PlayAudio, the ADL's hit sounds
+                                # 17: the ADL's ambient emitters, the crowd and swap banks, the crowds (IR 1.12,
+                                # R2D)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {
@@ -311,7 +314,9 @@ def build(world):
     out.behaviours = behaviours.build(up, sd, pinst, pbd.models(data)[0], names, race.decode_lines(a["group_b"]),
                                       unsupported, out.provenance, scripted, cracked)
     # the sounds chunk (IR 1.11; TRICKY.md 22): the course bank's patches the scripts and the objects' hits play
-    out.sounds, out.sound_bank = sounds.build(world, up, sd, data, pbd, unsupported, out.provenance)
+    out.sounds, out.sound_bank, out.sound_banks = sounds.build(world, up, sd, data, pbd, unsupported, out.provenance)
+    # the crowds chunk (IR 1.12; TRICKY.md 22.6): CROWD.SSH's images, the crowd models' materials, the CrowdBoxes
+    out.crowds = crowds.build(world, up, out, sd, data, pbd, scripts, unsupported)
     # the event modes (round T6A): free ride and freestyle on every course (Showoff's objects where the SSF hides any
     # per mode; its events wait for T5), race where a race line reaches a finish (all 11 courses on the disc)
     fin = any(e[0] == "finish" for p in out.race["track_paths"] for e in p["events"])

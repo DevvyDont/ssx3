@@ -47,7 +47,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 16   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 17   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -64,6 +64,8 @@ COMPILER_VERSION = 16   # bumped when the output for the same IR changes (2: T2'
                         # world takes race_freestyle (Showoff's paths, lanes, checkpoints, the lap marker), the
                         # behaviour member's version 6 (pickups, Showoff's clock), T5F)
                         # 16: IR 1.11's sounds: the .snd and .bnk members, script PlayAudio, R2C / R2C2
+                        # 17: IR 1.12: the .snd's ambient emitters (version 2), the .cbk crowd bank, the .swp
+                        # swap banks, the .crw crowds (R2D)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -1073,6 +1075,9 @@ def main():
     low = name.lower()
     members = [("data/worlds/%s.sdb" % low, sdb), ("data/worlds/%s.ssb" % low, ssb)]
     members += SND.members(ir, low, lay["stats"].get("handles_ir"))     # the sounds (round R2C)
+    crw = SND.crowd_member(ir, low, lay["stats"].get("handles_ir"))     # the crowds (round R2D)
+    if crw:
+        members.append(crw)
     try:
         beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
     except CompileError as e:
