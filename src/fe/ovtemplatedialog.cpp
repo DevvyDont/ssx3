@@ -1,6 +1,7 @@
 #include "vtable.h"
 #include "pc_hook.h"
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "be/beintmission.h"
 #include "be/beintscore.h"
@@ -191,6 +192,7 @@ extern "C" void cOVStateManager_gotoOverlay(int mode)
         }
         break;
     case kGFSM_PostEvent:
+        PC_HOOK(freeride_overlay, &sub, &kind); // PC: a standalone free ride's results (pc/tracks/freeride.cpp)
         cBE_getInterface_Fv(SSXApp->BE, 7);
         if (sub == kGAMEMODE_FREERIDE) {
             cOVStateManager_mStatus = sub;
@@ -1581,6 +1583,7 @@ extern "C" void cOVStateManager_triggerFinishOverlay(void)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     int players = cBENewRaceInterface_newRace.cGamePath;
+    PC_HOOK(freeride_overlay, &mode, (int*)0); // PC: a standalone free ride's finish (pc/tracks/freeride.cpp)
     if (mode == kGAMEMODE_RACE || players == kGAMEPATH_MULTIPLAYER) {
         cOVStateManager_triggerOverlay(kOVSTATE_RACE_FINISHOV);
     } else if ((mode >= kGAMEMODE_SLOPESTYLE && mode <= kGAMEMODE_HALFPIPE) || mode == kGAMEMODE_PNTSCHALLENGE) {

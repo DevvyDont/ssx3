@@ -6,6 +6,7 @@ options_game_select	src/fe/festateoptions.cpp:cFEStateOptionsGame::onWidgetEvent
 track_packs_row	src/fe/uitemplatemap.cpp:cUITemplate_MAP::setupPeakInfo, setupLayout	Select Peak's 4th row, Track Packs (the spare Mountain row shown at style 0 offline)	-
 track_packs_select	src/fe/festateload.cpp:cFEStateEventSelect::onWidgetEvent	the Track Packs row opens its browser (pc/fe/trackpacks.cpp)	-
 track_packs_back	src/fe/festateruleselect.cpp:cFEStateRuleSelect::onWidgetEvent; src/fe/festatebigradio.cpp:cFEStateBraggingRights::onWidgetEvent	after a Track Packs pick, back returns to the browser's mode select	-
+track_packs_return	src/fe/fereal.cpp:cRealFE::loadStartState	after a Track Packs free ride ends (Quit), the front end opens Track Packs' mode select of that track, not the title	-
 game_lock30fps	src/main/gameload.cpp:cGame::update	the PS2 30 fps lock: kept or lifted	ps2_30fps_lock
 locale_text	src/util/locale.cpp:cFELocale::getStringByHash	the PC wording (save data, the title's prompt)	pc_text
 title_update	src/fe/ovstates.cpp:cFEStateTitle::onUpdate	any key, button or click continues the title	title_any_input
@@ -47,3 +48,7 @@ net_results_menu	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransiti
 net_results_leave	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoNextOverlay	online: the results' choice 8 leaves the race for the menus, as the original network game's (pc/net)	-
 snd_speaker	src/sound/ssxAudio.cpp:cSSXAudio::PlayPositional	online: another machine's human is heard as an AI rider (no two-player side pan; pc/net)	-
 snd_one_view	src/sound/ssxAudio.cpp:cSSXAudio::Calc3DPos	online: one view per machine, so no two-player side pan (pc/net)	-
+freeride_hud	host/drafts/cOVStateHUD1P_onUpdate.cpp:cOVStateHUD1P::onUpdate	a standalone free ride (Track Packs) shows the points challenge's HUD: points top right, the clock; no collectibles or money (pc/tracks)	-
+freeride_start	src/main/gamestate.cpp:cGFGateState::gainFocus	a standalone free ride's run starts: the race music leaves its intro as at a gate drop (pc/tracks)	-
+freeride_overlay	src/fe/ovtemplatedialog.cpp:cOVStateManager_triggerFinishOverlay, cOVStateManager_gotoOverlay	a standalone free ride ends as the points challenge does: its finish overlay, then its one-rider results (pc/tracks)	-
+freeride_screen	src/fe/fepopupmisc.cpp:cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen, cOVState_PEAKCHAL_RESULTS::onCreateScreen	a standalone free ride's finish overlay and results: its time and points, Restart and Quit (pc/tracks)	-

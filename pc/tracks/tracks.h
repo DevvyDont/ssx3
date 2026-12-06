@@ -108,6 +108,21 @@ void PcTracksPoolsReport(void);
 /** A retail save write (@p site, kPcTrackSave*) was skipped for the track in location 22 (counted; logged once). */
 void PcTracksNoteSkippedSave(int site);
 
+/* Free Ride as a standalone single event (round FR1; pc/tracks/freeride.cpp, notes/tracks/FREERIDE.md). */
+/** 1 while the race is a standalone free ride: kGAMEMODE_FREERIDE off the career's path, from a Track Packs pick. */
+int PcFreeRideStandalone(void);
+/**
+ * At cGameModeMan::raceFinish (hook track_finish): in a standalone free ride, rider @p rider's points become its final
+ * score (cGameModeMan::uiFinalScores, and @p score) and its place the first; the run's time is kept for the results.
+ * @return 1 when it did, else 0 (@p score untouched)
+ */
+int PcFreeRideFinish(int rider, unsigned int* score);
+/**
+ * Each AI tick (hook tick_input): while a Track Packs pick is in play (any mode), logs the music state when it changes
+ * (the log only: round FR1's music check compares a race's and a free ride's).
+ */
+void PcFreeRideTick(struct cGame* game);
+
 #ifdef __cplusplus
 }
 #endif

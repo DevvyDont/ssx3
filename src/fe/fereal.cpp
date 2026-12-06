@@ -1,4 +1,5 @@
 #include "common.h"
+#include "pc_hook.h"
 #include "be/beinterface.h"
 #include "movie/movieplayer.h"
 #include "bx/math3d.h"
@@ -1970,6 +1971,8 @@ void cRealFE::loadStartState()
     switch (cRealFE_mStartState) {
     case 0: {
         gInLodge = 0;
+        if (PC_HOOK_HANDLED(track_packs_return, mpUI)) // PC: after a Track Packs free ride, Track Packs (pc/fe)
+            break;
         void* st = cFEStateTitle_cFEStateTitle1(cMemMan_alloc(76, str_cFEStateTitle, 0, 0), (char*)mpUI);
         cUIStateStack_push(&mpUI->mStateStack, st);
         break;

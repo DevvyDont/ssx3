@@ -4,6 +4,7 @@
 #include "main/gameviewman.h"          /* host: cGameViewMan::m_uiNumView */
 #include "wscript/wscriptman.h"        /* host: cWScriptMan's local-mission state */
 #include "scripter/ssxscriptengine.h"  /* host: cSSXScriptEngine::mPlayingNISList */
+#include "pc_hook.h"
 // Host (round S0b): a copy of the allc draft that reads members. The draft viewed cAI (SSXApp->Game->AI), cRider,
 // cWScriptMan and cSSXScriptEngine at their retail offsets; all four are polymorphic and the host puts each vptr at 0
 // (include/layout.h), so the views read the wrong words (crash 13: a NULL rider from cAI::Riders, fault 0x790). The
@@ -168,9 +169,11 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
     int hasTargets = 0;
     cBE_getInterface_Fv(cBE_getBE(), 0);
     signed char* g = (signed char*)cBENewRaceInterface_newRace_raw;
-    self->flags = D_00478078[g[0x4A]] | (self->flags & 0x70000);
-    info = SSXApp->GameModeMan;
+    int hudEvent = g[0x4A];
     mode = g[0x48];
+    PC_HOOK(freeride_hud, &hudEvent, &mode); // PC: a standalone free ride's HUD (pc/tracks/freeride.cpp)
+    self->flags = D_00478078[hudEvent] | (self->flags & 0x70000);
+    info = SSXApp->GameModeMan;
     if (info->iHeatNum == 2) {
         hasTargets = inRange_A930(mode, 1, 3);
     }

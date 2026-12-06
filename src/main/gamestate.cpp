@@ -85,6 +85,7 @@ void cGFGateState::gainFocus(int)
     cBE_getInterface_Fv(cBE_getBE(), 0);
     int mode = cBENewRaceInterface_newRace.cGameMode;
     if (mode >= 4 && mode <= 6) {
+        PC_HOOK(freeride_start, mode); // PC: a standalone free ride's run starts (pc/tracks/freeride.cpp)
         cGameState_gotoNextState(this);
         return;
     }

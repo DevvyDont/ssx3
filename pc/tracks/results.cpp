@@ -135,6 +135,7 @@ static int Better(unsigned int a, unsigned int b, int timed)
  */
 extern "C" void PcHook_track_finish(int rider, unsigned int score)
 {
+    PcFreeRideFinish(rider, &score);    // a standalone free ride's points become its score (pc/tracks/freeride.cpp)
     if (!PcTracksActive() || cBELibrary_raceDB.iLocationIdx != kPcTracksLocation)
         return;
     if (PcRollbackResimulating())

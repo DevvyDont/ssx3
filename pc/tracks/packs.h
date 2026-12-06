@@ -79,6 +79,11 @@ int PcPacksStart(const PcPackTrack* t, int mode);
 /** The pick in play (after PcPacksStart, until PcPacksCancel or the next front end): its track, or 0. */
 const PcPackTrack* PcPacksPicked(int* mode);
 
+/**
+ * The pick whose game module has ended (a Quit from its event; not a pick dropped by PcPacksCancel), once: its track
+ * and @p mode, then forgotten. 0 when there is none (round FR1: the front end opens Track Packs again after it).
+ */
+const PcPackTrack* PcPacksEnded(int* mode);
 /** Drops the pick: leaves location 22 (the race back at the host event). */
 void PcPacksCancel(void);
 

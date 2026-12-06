@@ -72,6 +72,8 @@ struct {
     int packCount[kPcPackCount];
     const PcPackTrack* picked;
     int pickedMode;
+    const PcPackTrack* ended;   // a pick whose game module ended (PcPacksEnded), or 0
+    int endedMode;
 } s;
 
 // ---- a reader for the tracks' flat JSON objects ----
@@ -355,6 +357,7 @@ extern "C" int PcPacksStart(const PcPackTrack* t, int mode)
         return HostLog("packs", "%s: location %d not entered", loc.engine, kPcTracksLocation), 0;
     s.picked = t;
     s.pickedMode = mode;
+    s.ended = 0;
     HostLog("packs", "picked %s \"%s\": %s (game mode %d, event %d, game path %d) loads %s", PcPacksName(t->pack),
             t->title, kModes[mode].key, kModes[mode].gameMode, kModes[mode].gameEvent,
             cBENewRaceInterface_newRace.cGamePath, loc.engine);
@@ -363,11 +366,24 @@ extern "C" int PcPacksStart(const PcPackTrack* t, int mode)
 
 extern "C" const PcPackTrack* PcPacksPicked(int* mode)
 {
-    if (s.picked && !PcTracksActive())          // the game module ended (hook fe_start left location 22)
+    if (s.picked && !PcTracksActive()) {        // the game module ended (hook fe_start left location 22)
+        s.ended = s.picked;
+        s.endedMode = s.pickedMode;
         s.picked = 0;
+    }
     if (mode)
         *mode = s.pickedMode;
     return s.picked;
+}
+
+extern "C" const PcPackTrack* PcPacksEnded(int* mode)
+{
+    PcPacksPicked(0);
+    const PcPackTrack* t = s.ended;
+    if (mode)
+        *mode = s.endedMode;
+    s.ended = 0;
+    return t;
 }
 
 extern "C" void PcPacksCancel(void)

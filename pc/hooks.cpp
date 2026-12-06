@@ -22,8 +22,9 @@
 // snd_speaker, snd_one_view (pc/net/race.cpp); game_start, fe_start,
 // track_save, track_anchor, track_pause_menu, track_results_option (pc/tracks/location.cpp); track_finish
 // (pc/tracks/results.cpp); track_path_init, track_path_dist, takeoff_damping, track_start (pc/tracks/race.cpp);
-// track_music_location, track_music_peak (pc/tracks/music.cpp); world_alloc (pc/tracks/pools.cpp); track_packs_row,
-// track_packs_select, track_packs_back (pc/fe/trackpacks.cpp).
+// track_music_location, track_music_peak (pc/tracks/music.cpp); freeride_hud, freeride_start, freeride_overlay,
+// freeride_screen (pc/tracks/freeride.cpp); world_alloc (pc/tracks/pools.cpp); track_packs_row,
+// track_packs_select, track_packs_back, track_packs_return (pc/fe/trackpacks.cpp).
 // Hooks shared by several features dispatch here: tick_input and tick_end.
 #include "net/race.h"
 #include "net/rollback.h"

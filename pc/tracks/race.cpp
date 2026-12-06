@@ -41,7 +41,8 @@
 // 5. The development autopilot, SSX3_TRACK_AUTOPILOT=1 (a test switch, not a setting; COMPILER.md 8): the local human's
 //    pad comes from pc/net's input bot (PcNetGlueBot: the stick toward the AI path ahead, tuck, a jump when slow) in a
 //    descriptor race (SSX3_RACE: the bot's values become the device pad that pc/net/race.cpp samples). Off by default;
-//    it never runs in a retail path.
+//    it never runs in a retail path. It lets go of the pad once the rider has finished, the race is over or a replay
+//    plays (round FR1), so a pad script (or no input) drives the results and their replay.
 #include <stdio.h>
 #include <string.h>
 
@@ -55,6 +56,7 @@
 #include "main/game.h"
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
+#include "replay/replay.h"
 #include "object/instancenode.h"
 #include "object/objnode.h"
 #include "world/instancerecord.h"
@@ -203,6 +205,7 @@ struct RaceState {
     int lapLifts, lapSkips; ///< the log line: LapBoost lifts started, finished riders it let through
     int autopilot;          ///< SSX3_TRACK_AUTOPILOT, read once
     int autopilotRead;
+    int autopilotHeld;      ///< the log only: 1 while the autopilot holds the pad (its takes and let-gos are logged)
 } sRace;
 
 unsigned int Be32(const unsigned char* p)
@@ -431,7 +434,14 @@ int Inside(const ResetVolume& v, const float* p)
     return 1;
 }
 
-/** The autopilot: the local human's pad from the input bot, as the device pad (SSX3_TRACK_AUTOPILOT=1). */
+/**
+ * The autopilot: the local human's pad from the input bot, as the device pad (SSX3_TRACK_AUTOPILOT=1). It holds the
+ * pad only while the race is live: once the rider has finished (the bot releases it), the race is over (AIS_EndRace,
+ * cAI::isRaceFinished) or a replay plays or has played (cReplay::State 1-9, 13, 14: the results' background replay),
+ * it writes nothing, so the device pad (a pad script, or no input) drives the results (round FR1). The replay plays
+ * its recorded input either way (it leaves the race's path with or without the autopilot: notes/online/RACE.md,
+ * section 12).
+ */
 void Autopilot(cGame* game)
 {
     if (!sRace.autopilotRead) {
@@ -444,9 +454,20 @@ void Autopilot(cGame* game)
     cInputPad* dev = SSXApp ? SSXApp->InputPads[0] : 0;
     if (!sRace.autopilot || !dev || !game->AI || !game->AI->Players[0])
         return;
+    const int replay = game->Replay ? game->Replay->State : 0;
     float v[24];
-    if (!PcNetGlueBot(game, static_cast<cRider*>(game->AI->Players[0])->mAIIndex, v))
+    const bool replayed = (replay > 0 && replay < 10) || replay == 13 || replay == 14;
+    if (replayed || game->AI->CurrentAIState == AIS_EndRace || game->AI->isRaceFinished() ||
+        !PcNetGlueBot(game, static_cast<cRider*>(game->AI->Players[0])->mAIIndex, v)) {
+        if (sRace.autopilotHeld)
+            HostLog("tracks", "autopilot: lets go of the pad at AI tick %d (AI state %d, replay state %d)",
+                    game->AI->AITick, game->AI->CurrentAIState, replay);
+        sRace.autopilotHeld = 0;
         return;
+    }
+    if (!sRace.autopilotHeld)
+        HostLog("tracks", "autopilot: holds the pad from AI tick %d (replay state %d)", game->AI->AITick, replay);
+    sRace.autopilotHeld = 1;
     for (int k = 0; k < 24 && k < dev->NumButtons; k++)
         dev->Buttons[k].Value = v[k];
 }
@@ -848,6 +869,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
     if (!game)
         return;
     PcTracksStatsTick(game);
+    PcFreeRideTick(game);
     Autopilot(game);
     cAI* ai = game->AI;
     if (!ai || !PcTracksActive())

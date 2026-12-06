@@ -62,6 +62,11 @@ struct cUIState;
 PC_HOOK_DECL(track_packs_row, (struct cUITemplate_MAP* map));
 PC_HOOK_DECL_INT(track_packs_select, (struct cFEStateEventSelect* state, struct cUIThing* widget, unsigned int event));
 PC_HOOK_DECL(track_packs_back, (struct cUIState* state, void** next));
+/* cRealFE::loadStartState's title case (the front end after a game module): when a Track Packs free ride has ended
+ * (Quit from its results or its pause menu), the browser's mode select of that track opens instead of the title
+ * (track_packs_return: nonzero, handled; @p ui the front end's UI engine; pc/fe/trackpacks.cpp, round FR1). */
+struct cUIEngine;
+PC_HOOK_DECL_INT(track_packs_return, (struct cUIEngine* ui));
 /* cGame::update's 30 fps lock (cAppMan::mLock30Fps: split screen, or a painted area), kept or lifted by the setting
  * ps2_30fps_lock (pc/framerate.cpp); @p views is the number of views (2: split screen). */
 PC_HOOK_DECL(game_lock30fps, (int* lock, unsigned int views));
@@ -200,6 +205,17 @@ PC_HOOK_DECL(track_music_peak, (struct cSSXAudio* audio, int* peak, int type));
 /* cGame::render and cGame_renderVideo (a scripted scene's frame, after its black clear colour), just before DrawFrame:
  * an imported track's frame clears to its source game's colour (Tricky's open sky bands; pc/tracks/sky.cpp). */
 PC_HOOK_DECL(track_clear_colour, (struct cGame* game));
+/* Free Ride as a standalone single event (Track Packs' Free Ride; pc/tracks/freeride.cpp). cOVStateHUD1P::onUpdate: the
+ * event (its HUD flags row) and game mode the HUD shows. cGFGateState::gainFocus, the gate a free ride skips (@p mode:
+ * the race's game mode): the run's start. cOVStateManager_triggerFinishOverlay and cOVStateManager_gotoOverlay's
+ * post-event case: the game mode and event (null: not read there) the finish overlay and the results are chosen by.
+ * cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen and cOVState_PEAKCHAL_RESULTS::onCreateScreen, at their end: the
+ * finish overlay's and the results' texts. */
+PC_HOOK_DECL(freeride_hud, (int* event, int* mode));
+PC_HOOK_DECL(freeride_start, (int mode));
+PC_HOOK_DECL(freeride_overlay, (int* mode, int* event));
+struct cUIState;
+PC_HOOK_DECL(freeride_screen, (struct cUIState* state));
 
 #else /* the PS2 build */
 

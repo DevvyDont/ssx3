@@ -126,8 +126,9 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
      */
     cPCStateTrackPacks(cUIEngine* engine, int pack, int track, int mode)
         : cPCStateTabbedMenu(engine, kPageId, kRowLabel, "track packs", kTabs, kPcPackCount),
-          mStep(track >= 0 ? kStepModes : kStepTracks), mTrack(track), mStartPack(pack), mStartMode(mode), mName(0),
-          mDesc(0), mPic(0), mFrame(0), mSlot(-1), mPicFor(0), mPicSet(false), mBarLeft(0.0f), mBarSaved(false)
+          mStep(track >= 0 ? kStepModes : kStepTracks), mTrack(track), mStartPack(pack), mStartMode(mode),
+          mPendingFocus(-1), mName(0), mDesc(0), mPic(0), mFrame(0), mSlot(-1), mPicFor(0), mPicSet(false),
+          mBarLeft(0.0f), mBarSaved(false)
     {
         for (int k = 0; k < kPcModeCount; k++)
             mList[k] = 0;
@@ -176,6 +177,7 @@ struct cPCStateTrackPacks : public cPCStateTabbedMenu {
     int mStep;
     int mTrack;                     ///< step 2's track (index in the tab's pack)
     int mStartPack, mStartMode;
+    int mPendingFocus;              ///< step 2's start focus, applied once the menu takes it (-1: none; round FR1)
     cUIText* mName;                 ///< the panel's track name
     cUIText* mDesc;                 ///< its description: the first line (mDescLine the others)
     cUIText* mDescLine[kDescLines]; ///< the description's lines (0 is mDesc), wrapped here at the panel's width
@@ -344,6 +346,7 @@ void cPCStateTrackPacks::onCreateScreen()
             if (modes[i] == mStartMode)
                 focus = i;
         setStep(kStepModes, focus);
+        mPendingFocus = focus > 0 ? focus : -1;   // cUIMenu::setSelectedByIndex only stores it before the screen is up
     }
 }
 
@@ -606,6 +609,13 @@ void cPCStateTrackPacks::layoutPanel()
 
 void cPCStateTrackPacks::onPreRender2D()
 {
+    if (mPendingFocus >= 0 && mpScreen) {   // step 2's start focus, once the menu is focused and the state enabled
+        cUIMenu* m = (cUIMenu*)Find(mpScreen, "Menu");
+        if (m && m->mAttr.isFocused() && ((tAttrState*)&mAttrState)->mEnabled) {
+            reopen(mPendingFocus);
+            mPendingFocus = -1;
+        }
+    }
     cPCStateTabbedMenu::onPreRender2D();
     layoutPanel();
 }
@@ -682,4 +692,29 @@ extern "C" void PcHook_track_packs_back(struct cUIState* state, void** next)
         delete (cUIState*)*next;            // the map getPrevState built, never shown
     *next = PcNewTrackPacks(state->mpEngine, t->pack, index, mode);
     HostLog("pc", "track packs: back to \"%s\"'s modes", t->title);
+}
+
+/**
+ * Hook track_packs_return (cRealFE::loadStartState, the title's case: the front end after a game module): after a
+ * Track Packs free ride has ended (Quit from its results or pause menu), the browser opens on that track's modes, Free
+ * Ride focused, in place of the title, so the next run is a Cross away; back leads on as from the browser (step 1, then
+ * Select Peak). A race from Track Packs leaves to the title as retail's single events do.
+ * @param ui  the front end's UI engine
+ * @return 1 when the browser was pushed (the title is not), else 0
+ */
+extern "C" int PcHook_track_packs_return(struct cUIEngine* ui)
+{
+    int mode = -1;
+    const PcPackTrack* t = PcPacksEnded(&mode);
+    if (!t || mode != kPcModeFreeRide || !ui)
+        return 0;
+    int index = -1;
+    for (int i = 0; i < PcPacksCount(t->pack); i++)
+        if (PcPacksTrack(t->pack, i) == t)
+            index = i;
+    if (index < 0)
+        return 0;
+    ui->mStateStack.push(PcNewTrackPacks(ui, t->pack, index, mode));
+    HostLog("pc", "track packs: back to \"%s\"'s modes after its free ride", t->title);
+    return 1;
 }

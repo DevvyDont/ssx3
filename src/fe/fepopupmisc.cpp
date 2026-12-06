@@ -9402,6 +9402,7 @@ void cOVState_BASSSP_QUAL_FINISHOV::onCreateScreen()
         cUIState_hideObjSafe(this, str_screendata);
         cUIState_hideObjSafe(this, str_3D_Ov);
     }
+    PC_HOOK(freeride_screen, this); // PC: a standalone free ride's finish (pc/tracks/freeride.cpp)
     cSSXAudio_MenuSound(cAudioInterface_bxAudio(), 0xE);
 }
 #endif
@@ -9659,6 +9660,7 @@ done:
             }
         }
     }
+    PC_HOOK(freeride_screen, this); // PC: a standalone free ride's results (pc/tracks/freeride.cpp)
 }
 #endif
 

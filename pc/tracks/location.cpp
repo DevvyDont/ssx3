@@ -196,6 +196,9 @@ extern "C" int PcHook_track_save(int site, int location)
 
 /** The pause menu's options that move to another location of the world (cOVTemplate_PauseMenu: Map, Transport). */
 enum { kPauseMap = 10, kPauseTransport = 11 };
+/** The pause menus' option counts (cOVState_PAUSE_FREERIDE / _QUICKPLAY::onCreateScreen): 7 and 5. */
+enum { kFreeRidePauseCount = 7, kQuickPlayPauseCount = 5 };
+extern int gQuickPlayMenu[];    // the quick play pause menu's option ids (Resume, Restart, Audio, Options, Quit)
 /** The results overlays' options that do (cOVState_overlayOptionTextIDs: Go To Map, Next Event). */
 enum { kResultsGoToMap = 2, kResultsNextEvent = 3 };
 
@@ -210,6 +213,15 @@ extern "C" void PcHook_track_pause_menu(int* options, int* count)
 {
     if (!s.active)
         return;
+    if (PcFreeRideStandalone() && *count == kFreeRidePauseCount) {
+        // a standalone free ride (pc/tracks/freeride.cpp) pauses as a single event: the quick play menu (Resume,
+        // Restart, Audio, Options, Quit) in place of the career's free-ride menu
+        for (int i = 0; i < kQuickPlayPauseCount; i++)
+            options[i] = gQuickPlayMenu[i];
+        *count = kQuickPlayPauseCount;
+        HostLog("tracks", "pause menu: a standalone free ride's, the single events' (%d options)", *count);
+        return;
+    }
     int n = 0;
     for (int i = 0; i < *count; i++) {
         if (options[i] != kPauseMap && options[i] != kPauseTransport)
