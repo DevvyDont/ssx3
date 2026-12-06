@@ -736,7 +736,8 @@ static int EntryOrder(const void* a, const void* b)
 /** sceMcGetDir's work: the entries of a directory that match the last component of @p pattern. */
 static int GetDir(int port, int slot, const char* pattern, int maxEntries, McDirEntry* table)
 {
-    static DirCtx c;
+    static DirCtx* sCtx;                            // 68 KB: on the heap, not in .bss (round B2)
+    DirCtx* c;
     McCard* card = Card(port, slot);
     McPath p;
     SaveFsInfo dir;
@@ -752,18 +753,21 @@ static int GetDir(int port, int slot, const char* pattern, int maxEntries, McDir
     HostJoin(card, &p, p.n - 1, p.host);
     if (!SaveFsStat(p.host, &dir) || !dir.isDir)
         return kMcResNoEntry;
-    c.dir = p.host;
-    c.n = 0;
-    SaveFsList(p.host, DirEntry, &c);
-    qsort(c.e, c.n, sizeof c.e[0], EntryOrder);
-    for (i = -2; i < c.n && found < maxEntries; i++) {
+    if (!sCtx && !(sCtx = malloc(sizeof *sCtx)))
+        HostFatal("memcard", "sceMcGetDir: out of memory");
+    c = sCtx;
+    c->dir = p.host;
+    c->n = 0;
+    SaveFsList(p.host, DirEntry, c);
+    qsort(c->e, c->n, sizeof c->e[0], EntryOrder);
+    for (i = -2; i < c->n && found < maxEntries; i++) {
         SaveFsInfo e;
         McDirEntry* out = &table[found];
         if (i < 0) {
             e = dir;                                // "." and "..": directories, dated as this one
             strcpy(e.name, i == -2 ? "." : "..");
         } else {
-            e = c.e[i];
+            e = c->e[i];
         }
         if (!Match(last, e.name))
             continue;
@@ -776,7 +780,7 @@ static int GetDir(int port, int slot, const char* pattern, int maxEntries, McDir
             char sub[kSaveFsPathMax];
             if (i >= 0 && snprintf(sub, sizeof sub, "%s" SAVEFS_SEP "%s", p.host, e.name) < (int)sizeof sub)
                 SaveFsList(sub, CountEntry, &n);
-            out->size = i == -1 ? 0 : (unsigned int)(i == -2 ? c.n : n) + 2;
+            out->size = i == -1 ? 0 : (unsigned int)(i == -2 ? c->n : n) + 2;
         } else {
             out->size = e.size;
         }

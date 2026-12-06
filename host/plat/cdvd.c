@@ -119,7 +119,7 @@ struct TraceFile {
     char path[96];
 };
 
-static struct TraceFile gTraceFiles[MAX_TRACE_FILES];
+static struct TraceFile* gTraceFiles;      // MAX_TRACE_FILES entries (416 KB) on the heap, not in .bss (round B2)
 static int gTraceCount;
 
 static unsigned int Le32(const unsigned char* p)
@@ -227,7 +227,8 @@ static const char* TraceName(unsigned int lsn, unsigned int* offset)
     if (!walked) {
         unsigned char pvd[SECTOR];
         walked = 1;
-        if (ReadAt(pvd, SECTOR, 16ull * SECTOR) == SECTOR && memcmp(pvd + 1, "CD001", 5) == 0)
+        gTraceFiles = calloc(MAX_TRACE_FILES, sizeof *gTraceFiles);
+        if (gTraceFiles && ReadAt(pvd, SECTOR, 16ull * SECTOR) == SECTOR && memcmp(pvd + 1, "CD001", 5) == 0)
             TraceWalk(Le32(pvd + 156 + 2), Le32(pvd + 156 + 10), "", 0);
         HostLog("cdvd", "trace: %d files on the disc", gTraceCount);
     }

@@ -57,8 +57,11 @@
 // b4a5bd9a the -O0 images ended near 16 MB. Linux's C library brk heap starts right after the image and stops at the
 // arena (NoRandomize, ReserveArena below); the Windows image's .arena section holds the arena's range (MemMapRam
 // below). tools/port/layout_check.py (tools/full_check.sh) fails a build whose image ends less than 2 MB below it.
+// The executable starts at IMAGE_BASE on both hosts, the PS2 executable's own address (round B2: 3 MB more room than
+// the linkers' default 0x400000; tools/port/host_build.py's Linux link, host_win32.IMAGE_BASE).
 #define ARENA_SIZE (44u * 1024u * 1024u)
 #define ARENA_BASE 0x01400000u
+#define IMAGE_BASE 0x00100000u
 #define GAME_LIMIT 0x04000000u      // the world cache's 24-bit (address >> 2): every game object below 64 MB
 #define PAGE 4096u
 
@@ -70,6 +73,7 @@ static int gArenaWatched;            // the arena is a MEM_WRITE_WATCH allocatio
 #endif
 
 static void HeapShift(void);
+static void MapLog(void);
 #ifdef _WIN32
 static void AddressSoak(void);
 #endif
@@ -108,13 +112,13 @@ static void LayoutCheck(unsigned int dataLo, unsigned int dataHi, unsigned int s
 // in the lowest free ranges, across 16-64 MB (WIN32.md, "Memory layout": in every measured run). The image is the one
 // thing mapped before all of them, so it holds the arena's range itself: an uninitialised section `.arena` (no bytes
 // in the file), which lld places right after .data. It starts below ARENA_BASE (after code and data) and is long
-// enough to cover the arena's range up to 64 MB from any start above the image base (0x400000,
+// enough to cover the arena's range up to 64 MB from any start above the image base (IMAGE_BASE,
 // host_win32.IMAGE_BASE); the arena is that range of it. Image pages cannot be aliased, so the arena's mirrors are
 // emulated as .data / .bss's are: the game made no arena mirror access at the title, in the FE or loading a race
 // (hwmap.c counts them).
-#define ARENA_SPAN 0x03C00000u      // ARENA_BASE + ARENA_SIZE - the image base
-__asm__(".section .arena,\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x3C00000\n.text");
-typedef char ArenaSpanCheck[ARENA_SPAN == ARENA_BASE + ARENA_SIZE - 0x00400000u ? 1 : -1];
+#define ARENA_SPAN 0x03F00000u      // ARENA_BASE + ARENA_SIZE - the image base
+__asm__(".section .arena,\"bw\"\n.p2align 12\n.globl _gArenaImage\n_gArenaImage:\n.zero 0x3F00000\n.text");
+typedef char ArenaSpanCheck[ARENA_SPAN == ARENA_BASE + ARENA_SIZE - IMAGE_BASE ? 1 : -1];
 extern char gArenaImage[];
 
 /** Reserves the free parts of [lo, hi) as emulated mirror space (hwmap.c). */
@@ -193,6 +197,7 @@ __attribute__((constructor(102))) static void MemMapRam(void)
             "below the arena), main stack %#x..%#x: mirrors at +0x20000000 and +0x30000000 emulated", gArena,
             ARENA_SIZE >> 20, imgLo, imgHi, lo, hi, (ARENA_BASE - hi) >> 10,
             (unsigned int)(unsigned long)stack.AllocationBase, (unsigned int)(unsigned long)tib->StackBase);
+    MapLog();
     HeapShift();
     AddressSoak();
 }
@@ -368,10 +373,57 @@ __attribute__((constructor(102))) static void MemMapRam(void)
             "the image ends %u KB below the arena; brk heap end %#x at start-up, %#x now (then mmap)",
             gArena, ARENA_SIZE >> 20, data[0], data[1], (ARENA_BASE - data[1]) >> 10, gStartBrk,
             (unsigned int)(unsigned long)sbrk(0));
+    MapLog();
     HeapShift();
 }
 
 #endif /* _WIN32 */
+
+/**
+ * SSX3_MEM_MAP=1 (round B2): what occupies the address space below 0x10000000 when the arena is mapped, one "[mem]
+ * map" line per allocation (Windows: VirtualQuery's, among them the loader's early stacks, heaps and section views;
+ * Linux: /proc/self/maps), so a change of the image base or of the arena can be checked against everything else that
+ * lives low (notes/port/WIN32.md and BOOT.md, "Memory layout").
+ */
+static void MapLog(void)
+{
+#ifdef _WIN32
+    unsigned int at = 0x10000;
+    MEMORY_BASIC_INFORMATION mi;
+    if (!getenv("SSX3_MEM_MAP"))
+        return;
+    while (at < 0x10000000u && VirtualQuery((void*)(unsigned long)at, &mi, sizeof mi)) {
+        unsigned int base = (unsigned int)(unsigned long)mi.AllocationBase, end = at, committed = 0;
+        unsigned long type = mi.Type;
+        if (mi.State == MEM_FREE) {
+            at = (unsigned int)(unsigned long)mi.BaseAddress + (unsigned int)mi.RegionSize;
+            continue;
+        }
+        do {                            // the allocation's regions, merged
+            if (mi.State == MEM_COMMIT)
+                committed += (unsigned int)mi.RegionSize;
+            end = (unsigned int)(unsigned long)mi.BaseAddress + (unsigned int)mi.RegionSize;
+        } while (end < 0x10000000u && VirtualQuery((void*)(unsigned long)end, &mi, sizeof mi)
+                 && mi.State != MEM_FREE && (unsigned int)(unsigned long)mi.AllocationBase == base);
+        HostLog("mem", "map %08x..%08x %6u KB %-7s (%u KB committed)", base, end, (end - base) >> 10,
+                type == MEM_IMAGE ? "image" : type == MEM_MAPPED ? "mapped" : "private", committed >> 10);
+        if (end <= at)
+            break;
+        at = end;
+    }
+#else
+    FILE* maps;
+    char line[512];
+    if (!getenv("SSX3_MEM_MAP") || !(maps = fopen("/proc/self/maps", "r")))
+        return;
+    while (fgets(line, sizeof line, maps)) {
+        unsigned long lo;
+        if (sscanf(line, "%lx", &lo) == 1 && lo < 0x10000000ul)
+            HostLog("mem", "map %.*s", (int)strcspn(line, "\n"), line);
+    }
+    fclose(maps);
+#endif
+}
 
 /**
  * SSX3_HEAPSHIFT=KB (tools/port/arena_scan.py's differential scan, round N0E): moves the host's own memory before the

@@ -26,7 +26,7 @@ enum {
 // ---- the shared state (gLock) ---------------------------------------------------------------------------------------
 
 static volatile int gLock;
-static char gScroll[kScrollLines][kPlatConsoleCols];
+static char (*gScroll)[kPlatConsoleCols];  // the scrollback ring, kScrollLines lines: heap, by the first AddLine
 static int gScrollCount;                    // lines ever added (the ring holds the last kScrollLines)
 static int gScrolled;                       // PageUp / PageDown: lines back from the newest
 static char gInput[kInputMax + 1];
@@ -63,6 +63,10 @@ static void AddLine(const char* text, int len)
     line[len] = 0;
     HostLog("console", "%s", line);
     Lock();
+    if (!gScroll && !(gScroll = calloc(kScrollLines, sizeof *gScroll))) {
+        Unlock();
+        return;                             // no ring: the line is in the log only
+    }
     memcpy(gScroll[gScrollCount % kScrollLines], line, (size_t)len + 1);
     gScrollCount++;
     if (gScrolled)
