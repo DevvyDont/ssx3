@@ -25,9 +25,13 @@ and is described (not transcribed) in TRICKY.md 13.
   left on its line (cm; Megaplex 3,612, 36 m before the finish), where the counter drops and the lap texts show.
 - pickup (round T5F; notes/tracks/FREESTYLE.md 2): an object whose hit effect holds record 14, Tricky's trick-multiplier
   gem (0x11e660): `value` the multiplier (2, 3 or 5), `dead` when the chain then makes it dead (a State node of
-  argument 2: hidden, no collision; the gems' chains: the pickup, two particle records, State 2), the box its hit
-  is tested in (PICKUP_MARGIN added: the port's stand-in for the rider's sphere there). In Showoff a rider in the
-  air or on a rail (Tricky's states 1 / 3) raises the current trick's multiplier to the value (0x155cd0: SSX 3's
+  argument 2: hidden, no collision; the gems' chains: the pickup, two particle records, State 2). Its hit is
+  Tricky's rider-versus-static-objects test (0x125088 -> 0x25b878; round R2G, TRICKY.md 25.3): the rider's body box
+  overlaps the object's world box (`world_box`) and the rider's sphere reaches its collision box through a face
+  (`test` sphere_box: `centre` / `axes`, the collision box through the instance matrix), as a force's (IR 1.17).
+  Every gem on the disc is a box object; a pickup of another method keeps the box grown by PICKUP_MARGIN (the port's
+  stand-in for the sphere, tested against the rider's position) and is listed as unsupported. In Showoff a rider in
+  the air or on a rail (Tricky's states 1 / 3) raises the current trick's multiplier to the value (0x155cd0: SSX 3's
   cRider::flagEventTrickMultiplier does the same).
 """
 
@@ -45,7 +49,8 @@ LAP_PASSES = 4              # the game's counter for a course with the lap marke
 PICKUP_RECORD = 14          # an effect record: a pickup, f32 +8 its multiplier (0x11e660; TRICKY.md 18.1)
 STATE_NODE, STATE_DEAD = 5, 2   # a State node (+12 its argument): 2 makes the object dead (scripts.STATE_DEAD)
 HIT_SLOT = 1                # a slot set's entry for a rider's hit
-PICKUP_MARGIN = 150.0       # cm added to a pickup's box: Tricky tests the rider's sphere, the port the rider's position
+PICKUP_MARGIN = 150.0       # cm added to the box of a pickup that is not a box object (none on the disc): tested
+                            # against the rider's position, the stand-in for Tricky's sphere (IR before 1.17)
 FORCE_TESTS = {ssf.METHOD_MESH: "sphere_mesh", ssf.METHOD_BOX: "sphere_box"}   # by the object's collision method
 THIN = 150.0                # cm: the least half extent of a trigger (as race.THIN)
 
@@ -174,9 +179,17 @@ def build(up, s, pinst, models, names, lines, unsupported, prov, scripted=None, 
         for e in _hit_effects(s, rec):
             pick = _pickup(s, e)
             if pick is not None and n not in scripted:
-                centre, axes = _box(s, rec, ins, models, PICKUP_MARGIN, 0.0)
-                out.append({"kind": "pickup", "value": _hex(pick[0]), "dead": pick[1], "centre": centre,
-                            "axes": axes, "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid})
+                box = rec[5] == ssf.METHOD_BOX
+                centre, axes = _box(s, rec, ins, models, 0.0 if box else PICKUP_MARGIN, 0.0)
+                p = {"kind": "pickup", "value": _hex(pick[0]), "dead": pick[1], "centre": centre, "axes": axes,
+                     "source": "tricky:%s.SSF:effect:%d" % (up, e), "instance": sid}
+                if box:     # Tricky's test (IR 1.17): the world boxes overlap, the sphere reaches the box's face
+                    p.update({"test": FORCE_TESTS[rec[5]], "world_box": [_hex(x) for x in ins["box"][0:6]]})
+                else:
+                    unsupported.append({"source": sid, "what": "a pickup of collision method %d: its box grown by "
+                                        "%.0f cm against the rider's position (TRICKY.md 25.3)" % (rec[5],
+                                                                                                PICKUP_MARGIN)})
+                out.append(p)
                 prov.setdefault("behaviours", []).append({"id": sid, "src": {
                     "name": names.get(n, ""), "node": "pickup", "effect": e}})
             for kind, r in _nodes(s, e):

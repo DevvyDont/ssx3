@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 20   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 22   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -70,6 +70,7 @@ COMPILER_VERSION = 20   # bumped when the output for the same IR changes (2: T2'
                         # 18: IR 1.13: the behaviour member's version 7, Showoff's medal thresholds (T5F4)
                         # 19: IR 1.14: a force's Tricky test, world box and triangles (.beh version 8, R2E)
                         # 20: IR 1.15: the .ptc particle member, the scripts' PlayAudio fires (R2F)
+                        # 22: IR 1.17: a pickup's Tricky test and world box (.beh version 11, R2G)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -304,7 +305,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 8
+BEH_MAGIC, BEH_VERSION = b"PCTB", 11
 BEH_HEADER = struct.Struct("<4s16I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -366,7 +367,9 @@ def behaviour_member(ir, handles_of=None):
     and the header's Showoff clock (the world view's `clock`: mode_view; COMPILER.md 18), version 7: the header's
     Showoff medals, the least score of gold, silver and bronze (the world view's `medals`; COMPILER.md 21), version 8:
     a force adds f32 its world box (min, max), u32 its test (BEH_TESTS) and u32 its triangle count; a mesh force's
-    triangles follow the volumes' in the triangle block (COMPILER.md 22).
+    triangles follow the volumes' in the triangle block (COMPILER.md 22), version 11 (9 and 10 are round R4's): a
+    pickup adds f32 its world box (min, max) and u32 its test (BEH_TESTS: 0 the rider's position in its box, an IR
+    before 1.17; 1 Tricky's sphere against its box; COMPILER.md 25).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -431,8 +434,10 @@ def behaviour_member(ir, handles_of=None):
             hs = (handles_of or {}).get(ids[b["instance"]], [])
             if not hs:
                 continue        # not in this mode's world (the gems: Showoff only)
-            pickups += struct.pack("<12I3I", *(_box_words(b) + [hs[0], int(b["value"], 16),
-                                                                BEH_PICKUP_DEAD if b["dead"] else 0]))
+            wb = [int(x, 16) for x in b["world_box"]] if "world_box" in b else [0] * 6
+            pickups += struct.pack("<12I3I6II", *(_box_words(b) + [hs[0], int(b["value"], 16),
+                                                                   BEH_PICKUP_DEAD if b["dead"] else 0] + wb +
+                                                  [BEH_TESTS[b.get("test")]]))
             npk += 1
         elif b["kind"] == "lap_gate":
             passes, lap = b["passes"], lap_length(ir.race)

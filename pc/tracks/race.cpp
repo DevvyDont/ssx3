@@ -83,6 +83,7 @@
 #include "tracks.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
+extern "C" void* malloc(unsigned long size);
 extern "C" int PcNetGlueBot(struct cGame* game, int rider, float* v);   // pc/net/netglue.cpp
 int GetHashValue32(const char* s) __asm__("GetHashValue32__FPc");
 extern cGraphicsMan* sTrkGrMan __asm__("GrMan");
@@ -139,10 +140,12 @@ struct Target {
 };
 /**
  * A pickup (version 6, round T5F): Tricky's trick-multiplier gem (effect record 14, 0x11e660; FREESTYLE.md 2). Its
- * instance's drawn bits are its state (game memory): a drawn gem can be taken.
+ * instance record is its state (game memory): a gem not yet dead can be taken (Live). Version 11 (round R2G;
+ * TRICKY.md 25.3) carries Tricky's test, a force's sphere-against-box (Acts): the gem's own collision box and its world
+ * box; before it, the box grown by 150 cm and the rider's position in it (kTestPosition).
  */
 struct Pickup {
-    ResetVolume box;        ///< where a rider takes it (its box test, the force margin added)
+    Force where;            ///< where a rider takes it: `box`, `axisLen`, `world` and `test` (the force fields unused)
     unsigned int handle;    ///< the gem's drawn instance
     float value;            ///< the multiplier: 2, 3 or 5
     unsigned int flags;     ///< kPickupDead: its chain then makes it dead (hidden, no collision)
@@ -155,10 +158,10 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 8,        ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 11,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
-                            ///< forces' Tricky test
+                            ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
@@ -166,6 +169,7 @@ enum {
     kBehHeader6 = 56,
     kBehHeader = 68,
     kPickupSize = 60,       ///< a pickup: its box (12 f32), u32 drawn handle, f32 multiplier, u32 flags
+    kPickupSize11 = 88,     ///< a version-11 pickup: version 6's 60 bytes, f32 world box[6], u32 test
     kPickupDead = 1,
     kCrackedSize = 16,      ///< a Cracked pane: u32 drawn handle, u32 hit handle, u32 cover handle, f32 strength
     kRuleNoTakeoffDamping = 1,  ///< the rules word: no early take-off damping (hook takeoff_damping)
@@ -240,13 +244,13 @@ struct RaceState {
     int count;
     ResetVolume vol[kMaxVolumes];
     int nTris;
-    float tri[kMaxTris][9];
+    float (*tri)[9];        ///< kMaxTris triangles (world cm), on the heap (over 64 KB; Tables)
     int nForces, nTriggers, nTargets;
     Force force[kMaxForces];
     Trigger trigger[kMaxTriggers];
     Target target[kMaxTargets];
     int nPickups;
-    Pickup pickup[kMaxPickups];
+    Pickup* pickup;         ///< kMaxPickups, on the heap (over 64 KB; Tables)
     int showoffClock;       ///< Showoff's clock of the world (version 6): 1/100 s, 0 none (PcTracksShowoffClock)
     unsigned int medals[3]; ///< Showoff's medals' least scores, gold, silver, bronze (version 7); 0 0 0 none
     int taken;              ///< the log only: pickups taken since the world was picked
@@ -342,6 +346,19 @@ void ReadBox(const unsigned char* p, ResetVolume& v)
 
 } // namespace
 
+namespace {
+
+/** The tables over 64 KB (the triangles, the pickups) on the heap, allocated at the first load. */
+void Tables(void)
+{
+    if (!sRace.tri && !(sRace.tri = (float (*)[9])malloc(sizeof(float[9]) * kMaxTris)))
+        HostFatal("tracks", "no memory for %d triangles", (int)kMaxTris);
+    if (!sRace.pickup && !(sRace.pickup = (Pickup*)malloc(sizeof(Pickup) * kMaxPickups)))
+        HostFatal("tracks", "no memory for %d pickups", (int)kMaxPickups);
+}
+
+} // namespace
+
 /**
  * Reads world @p world's behaviour member from the big at overlay path @p path (PcTracksDevGameStart, once the world
  * is picked). A world without one has no volumes; a malformed one stops the game (HostFatal), as the selector does.
@@ -367,11 +384,14 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         HostLog("tracks", "%s: no behaviour member (no reset volumes)", world);
         return;
     }
-    static unsigned char buf[kBehHeader + kMaxVolumes * 60 + kMaxForces * kForceSize8 + kMaxTriggers * 52 +
-                             kMaxTargets * 12 +
-                             kMaxTris * 36 + kCrackedSize * 64 + kPickupSize * kMaxPickups];
+    const unsigned int kBufSize = kBehHeader + kMaxVolumes * 60 + kMaxForces * kForceSize8 + kMaxTriggers * 52 +
+                                  kMaxTargets * 12 + kMaxTris * 36 + kCrackedSize * 64 + kPickupSize11 * kMaxPickups;
+    static unsigned char* buf;          // the member (over 64 KB): on the heap, at the first load
+    Tables();
+    if (!buf && !(buf = (unsigned char*)malloc(kBufSize)))
+        HostFatal("tracks", "%s: no memory for the behaviour member", world);
     unsigned int ver = 0;
-    if (len < 12 || len > sizeof buf || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
+    if (len < 12 || len > kBufSize || PlatOverlayReadPath(path, off, buf, len, 0) != (long)len ||
         memcmp(buf, "PCTB", 4) != 0 || (ver = Le32(buf + 4)) < 1 || ver > kBehVersion ||
         (ver == 2 && len < kBehHeader2) || (ver == 3 && len < kBehHeader3) || (ver == 4 && len < kBehHeader4) ||
         (ver == 5 && len < kBehHeader5) || (ver == 6 && len < kBehHeader6) || (ver >= 7 && len < kBehHeader))
@@ -419,6 +439,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     if (ver >= 8)
         fsize = kForceSize8;
+    const unsigned int psize = ver >= 11 ? kPickupSize11 : kPickupSize;
     if (rules & ~(unsigned int)kRuleNoTakeoffDamping)
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
@@ -426,7 +447,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         ncr > (unsigned int)PcTracksHitsMax() || npk > kMaxPickups || clock > 360000 ||
         (medals[0] && !(medals[2] > 0 && medals[2] <= medals[1] && medals[1] <= medals[0])) ||
         len != (unsigned int)(p - buf) + vsize * n + fsize * nf + 52 * nt + 12 * ng + 36 * ntri + kCrackedSize * ncr +
-                   kPickupSize * npk)
+                   psize * npk)
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
                   "bytes", world, want, n, nf, nt, ng, passes, ntri, len);
     unsigned int tri = 0, catches = 0;
@@ -496,12 +517,20 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
             sRace.tri[i][k] = LeF(p + 4 * k);
     for (unsigned int i = 0; i < ncr; i++, p += kCrackedSize)
         PcTracksHitsAdd(Le32(p), Le32(p + 4), Le32(p + 8), LeF(p + 12));
-    for (unsigned int i = 0; i < npk; i++, p += kPickupSize) {
+    for (unsigned int i = 0; i < npk; i++, p += psize) {
         Pickup& k = sRace.pickup[i];
-        ReadBox(p, k.box);
+        memset(&k.where, 0, sizeof k.where);
+        ReadBox(p, k.where.box);
+        for (int a = 0; a < 3; a++)
+            k.where.axisLen[a] = __builtin_sqrtf(k.where.box.axisLen2[a]);
         k.handle = Le32(p + 48);
         k.value = LeF(p + 52);
         k.flags = Le32(p + 56);
+        for (int j = 0; j < 6; j++)
+            k.where.world[j] = psize == kPickupSize11 ? LeF(p + 60 + 4 * j) : 0.0f;
+        k.where.test = psize == kPickupSize11 ? Le32(p + 84) : (unsigned int)kTestPosition;
+        if (k.where.test != kTestPosition && k.where.test != kTestSphereBox)
+            HostFatal("tracks", "%s: %s: pickup %u: test %u", world, want, i, k.where.test);
     }
     sRace.nPickups = (int)npk;
     sRace.showoffClock = (int)clock;
@@ -712,51 +741,6 @@ void Toggles(cGame* game, cAI* ai)
     }
 }
 
-/**
- * The pickups (round T5F; FREESTYLE.md 2): a rider inside a drawn gem's box takes it, as Tricky's hit chain does
- * (0x11e660, then State 2): SSX 3's cRider::flagEventTrickMultiplier (Tricky's rule: in the air or on a rail, the
- * current trick's multiplier rises to the gem's; the HUD shows it, the multiplier sound plays), then the gem is dead
- * (hidden, no collision) for the rest of the run. The instance records are the state (game memory, in the rollback
- * set); riders in the AI's order, one rider per gem.
- */
-void Pickups(cGame* game, cAI* ai)
-{
-    if (sRace.nPickups && !sRace.pickupsChecked) {     // the log only: how many gems the world's tables hold
-        int drawn = 0;
-        for (int k = 0; k < sRace.nPickups; k++) {
-            const tInstanceRecord* rec = InstanceOf(game, sRace.pickup[k].handle);
-            drawn += rec && (rec->m_iFlags & kInstDrawn) == kInstDrawn;
-        }
-        sRace.pickupsChecked = 1;
-        HostLog("tracks", "pickups: %d of %d drawn at AI tick %d", drawn, sRace.nPickups, ai->AITick);
-    }
-    for (int k = 0; k < sRace.nPickups; k++) {
-        const Pickup& g = sRace.pickup[k];
-        tInstanceRecord* rec = InstanceOf(game, g.handle);
-        if (!rec || (rec->m_iFlags & kInstDrawn) != kInstDrawn)
-            continue;
-        cRider* who = 0;
-        for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && !who; i++) {
-            cRider* r = ai->Riders[i];
-            const float p[3] = {r ? r->mPosition.x : 0.0f, r ? r->mPosition.y : 0.0f, r ? r->mPosition.z : 0.0f};
-            if (r && r->getMotionState() != kRiderResetting && r->mFinishTime < 0.0f && Inside(g.box, p))
-                who = r;
-        }
-        if (!who)
-            continue;
-        const int state = who->getMotionState();
-        who->flagEventTrickMultiplier(g.value);
-        if (g.flags & kPickupDead)
-            rec->m_iFlags &= ~(kInstDrawn | kInstCollides);
-        if (!PcRollbackResimulating()) {
-            PcTracksParticlesFire(g.handle, PCTRACKS_PARTICLE_PICKUP);    // the gem's burst (presentation only)
-            sRace.taken++;
-            HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g",
-                    who->mAIIndex, k, (double)g.value, state, ai->AITick,
-                    who->mMetrix ? (double)who->mMetrix->CurTrickPointMult : 0.0);
-        }
-    }
-}
 
 int LapsOn(void);
 
@@ -919,6 +903,76 @@ int Acts(const Force& f, const float* p, const RiderBody& b, int body)
     if (f.test == kTestBounds)
         return 1;
     return f.test == kTestSphereBox ? SphereBox(f, b) : SphereMesh(f, b);
+}
+
+/**
+ * Whether gem record @p rec is not yet dead: drawn (m_iFlags bit 0) and either drawn by the world (bit 1) or by its
+ * active node (bit 2), which is not a dead node. Tricky's static-object test (0x25b878) skips an object whose collide
+ * flag its dead node cleared; a gem's spin (the AnimObject node its start entry makes, TRICKY.md 17) clears bit 1 and
+ * sets bit 2, as any SSX 3 node does, so the drawn bits alone (visOk's 3) would never let a spinning gem be taken.
+ */
+int Live(const tInstanceRecord* rec)
+{
+    if (!rec || !(rec->m_iFlags & 1))
+        return 0;
+    if (rec->m_iFlags & 2)
+        return 1;
+    return (rec->m_iFlags & 4) && rec->m_pActiveNode && !rec->m_pActiveNode->isType(ATYPE_DEAD);
+}
+
+/**
+ * The pickups (round T5F; FREESTYLE.md 2): a rider that hits a live gem takes it, as Tricky's hit chain does
+ * (0x11e660, then State 2): SSX 3's cRider::flagEventTrickMultiplier (Tricky's rule: in the air or on a rail, the
+ * current trick's multiplier rises to the gem's; the HUD shows it, the multiplier sound plays), then the gem is dead
+ * (hidden, no collision) for the rest of the run. The hit is Tricky's rider-versus-static-objects test (round R2G;
+ * TRICKY.md 25.3: 0x125088 -> 0x25b878, the body as the forces' Acts): the rider's body box overlaps the gem's world
+ * box and its sphere reaches the gem's box through a face. A gem's death is Tricky's State 2: the factory deletes the
+ * object's node (its spin) and makes the dead node (0x13c5d0), which is SSX 3's cInstanceNode::makeThisDead (a
+ * cDeadNode for the record); the drawn and collide bits are cleared as before. The instance records and nodes are the
+ * state (game memory, in the rollback set); riders in the AI's order, one rider per gem.
+ */
+void Pickups(cGame* game, cAI* ai)
+{
+    if (sRace.nPickups && !sRace.pickupsChecked) {     // the log only: how many gems the world's tables hold
+        int live = 0;
+        for (int k = 0; k < sRace.nPickups; k++)
+            live += Live(InstanceOf(game, sRace.pickup[k].handle));
+        sRace.pickupsChecked = 1;
+        HostLog("tracks", "pickups: %d of %d live at AI tick %d", live, sRace.nPickups, ai->AITick);
+    }
+    for (int k = 0; k < sRace.nPickups; k++) {
+        const Pickup& g = sRace.pickup[k];
+        tInstanceRecord* rec = InstanceOf(game, g.handle);
+        if (!Live(rec))
+            continue;
+        cRider* who = 0;
+        for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && !who; i++) {
+            cRider* r = ai->Riders[i];
+            if (!r || r->getMotionState() == kRiderResetting || r->mFinishTime >= 0.0f)
+                continue;
+            const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
+            RiderBody b;
+            const int body = g.where.test != kTestPosition && Body(r, b);
+            if (Acts(g.where, p, b, body))
+                who = r;
+        }
+        if (!who)
+            continue;
+        const int state = who->getMotionState();
+        who->flagEventTrickMultiplier(g.value);
+        if (g.flags & kPickupDead) {
+            if (rec->m_pActiveNode)
+                rec->m_pActiveNode->makeThisDead();     // the spin's node goes, a cDeadNode takes the record
+            rec->m_iFlags &= ~(kInstDrawn | kInstCollides);
+        }
+        if (!PcRollbackResimulating()) {
+            PcTracksParticlesFire(g.handle, PCTRACKS_PARTICLE_PICKUP);    // the gem's burst (presentation only)
+            sRace.taken++;
+            HostLog("tracks", "rider %d took pickup %d (x%g) in motion state %d at AI tick %d: trick multiplier %g",
+                    who->mAIIndex, k, (double)g.value, state, ai->AITick,
+                    who->mMetrix ? (double)who->mMetrix->CurTrickPointMult : 0.0);
+        }
+    }
 }
 
 /** LapBoost's state for this tick (@p cur, from the previous tick's entry) and where to store it (@p tick). */

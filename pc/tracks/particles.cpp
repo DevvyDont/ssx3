@@ -108,7 +108,19 @@ struct Particles {
 };
 
 Particles sPt;
-Live sLive[kMaxLive];                   ///< static: the type's 16-byte alignment holds
+Live* sLive;                            ///< kMaxLive, on the heap (over 64 KB; Pool), 16-byte aligned for the type
+
+/** Allocates the live-emitter pool at its first use (a world with particles), aligned to 16 bytes by hand. */
+void Pool(void)
+{
+    if (sLive)
+        return;
+    const __UINTPTR_TYPE__ raw = (__UINTPTR_TYPE__)malloc(kMaxLive * sizeof(Live) + 15);
+    if (!raw)
+        HostFatal("tracks", "particles: no memory for %d emitters", kMaxLive);
+    sLive = (Live*)((raw + 15) & ~(__UINTPTR_TYPE__)15);
+    memset(sLive, 0, kMaxLive * sizeof(Live));
+}
 
 unsigned int Le32(const unsigned char* p) { return p[0] | p[1] << 8 | p[2] << 16 | (unsigned int)p[3] << 24; }
 int Le16(const unsigned char* p) { return p[0] | p[1] << 8; }
@@ -380,6 +392,7 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
         if (sPt.data[i].TextureId < 0 || sPt.data[i].TextureId >= sPt.nImages)
             HostFatal("tracks", "%s: %s: emitter %d draws image %d", world, want, i, sPt.data[i].TextureId);
     sPt.rng = 0x1F2E3D4Cu;              // a fixed seed: the same particles on every run (frames, logs)
+    Pool();
     sPt.loaded = 1;
     HostLog("tracks", "%s: particles: %d emitters, %d fires, %d instance rows, %d images", world, sPt.nEmitters,
             sPt.nFires, sPt.nRows, sPt.nImages);
@@ -400,7 +413,7 @@ extern "C" void PcTracksParticlesClear(void)
     free(sPt.fire);
     free(sPt.row);
     memset(&sPt, 0, sizeof sPt);
-    for (int k = 0; k < kMaxLive; k++)
+    for (int k = 0; sLive && k < kMaxLive; k++)
         sLive[k].used = 0;
 }
 

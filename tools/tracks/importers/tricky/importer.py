@@ -41,7 +41,7 @@ import scripts  # noqa: E402
 import world_objects  # noqa: E402
 import worldconf  # noqa: E402
 
-IMPORTER_VERSION = 20           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
+IMPORTER_VERSION = 22           # 4: the race chunk (IR 1.2: AI paths, race lines, reset volumes; T3A); 5: jump
                                 # speeds converted, gaps as reset_zone_end (T4A); 6: every course world, untextured
                                 # materials, instance scales, faces oriented by their stored normals, ridden pieces'
                                 # surfaces, the event modes from the data (T6A); 7: the behaviours chunk (IR 1.3:
@@ -66,6 +66,8 @@ IMPORTER_VERSION = 20           # 4: the race chunk (IR 1.2: AI paths, race line
                                 # its world box, the test (sphere vs box / mesh, or the world boxes alone)
                                 # 20: Tricky's particle emitters (IR 1.15, R2F): the particles chunk, the scripts'
                                 # emitters as PlayAudio fires
+                                # 22: the pickups as Tricky tests them (IR 1.17, R2G): the gem's own box, its world
+                                # box, the test (sphere vs box)
 SERIAL, VER = "SLUS_203.26", "1.00"
 # sha256 of each disc member this importer reads, for the one revision it knows (SSX Tricky NTSC-U 1.00)
 KNOWN = {

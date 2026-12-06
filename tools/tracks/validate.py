@@ -549,6 +549,9 @@ def check_behaviours(ir, errs, info):
                     not isinstance(v.get("source"), str):
                 errs.append("%s: value > 0, dead, centre, axes (3 x 3), an instance that resolves, source (IR 1.10)"
                             % e)
+            wb = _hexes(v.get("world_box"), 6) if "test" in v else None
+            if "test" in v and (v["test"] != "sphere_box" or wb is None or any(wb[i] > wb[i + 3] for i in range(3))):
+                errs.append("%s: test sphere_box and world_box (min <= max; IR 1.17)" % e)
         elif kind == "lap_gate":
             if not isinstance(v.get("passes"), int) or isinstance(v.get("passes"), bool) or v["passes"] < 2:
                 errs.append("%s: passes >= 2" % e)

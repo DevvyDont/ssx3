@@ -42,6 +42,8 @@ SCHEMA_115 = "1.15.0"        # written when the particles chunk is present (IR.m
 SCHEMA_113 = "1.13.0"        # written when race_freestyle's rules have `medals` (Showoff's medal thresholds; IR.md 24,
                              # round T5F4)
 SCHEMA_114 = "1.14.0"        # written when a force carries Tricky's test (`test`, `world_box`; IR.md 25, round R2E)
+SCHEMA_117 = "1.17.0"        # written when a pickup carries Tricky's test (`test`, `world_box`; IR.md 28, round R2G;
+                             # 1.16 is round R4's)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -394,6 +396,11 @@ def _has_114(ir):
     return any(b.get("kind") == "force" and "test" in b for b in (ir.behaviours or {}).get("behaviours", []))
 
 
+def _has_117(ir):
+    """Whether the IR uses schema 1.17 (IR.md 28): a pickup with Tricky's test (`test`, `world_box`)."""
+    return any(b.get("kind") == "pickup" and "test" in b for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def patch_modes(p):
     """A patch's event modes (IR.md 19): its `modes`, or every mode for 0 (an IR before 1.8)."""
     return p[65] or MODES_ALL
@@ -404,7 +411,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_115 if ir.particles is not None else SCHEMA_114 if _has_114(ir) else \
+    m["schema"] = SCHEMA_117 if _has_117(ir) else SCHEMA_115 if ir.particles is not None else \
+        SCHEMA_114 if _has_114(ir) else \
         SCHEMA_113 if _has_113(ir) else SCHEMA_112 if ir.crowds is not None or ir.sound_banks else \
         SCHEMA_111 if ir.sounds is not None else SCHEMA_110 if _has_110(ir) else \
         SCHEMA_19 if _has_19(ir) else SCHEMA_18 if _has_18(ir) else \
