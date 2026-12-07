@@ -1,3 +1,4 @@
+#include "pc_hook.h"
 #include "common.h"
 #include "vu0.h"
 #include "be/beinterface.h"
@@ -5579,6 +5580,8 @@ extern "C" t3Vector SetGameModeFunc(int n, luno_cLunoCArg *params) {
         cSectionMan *w = SSXApp->Game->SectionMan;
         if (id < 8)
             mode = SetGameModeFunc_sectionModeTable_2048[id];
+        if (PC_HOOK_HANDLED(freeroam_game_mode, mode)) // PC: a multi-rider free ride's gates (pc/net/freeride.cpp)
+            return luno_gLunoNil_2048;
         if (secondValue == 0) {
             if (mode != kSMMode_Freeride)
                 cWScriptMan_failActiveLocalMission_2048(cWScriptMan_TheWScriptMan, id);
@@ -5683,6 +5686,8 @@ extern "C" t3Vector SectionFunc(int n, luno_cLunoCArg* params)
             name = SetGameModeFunc_sectionModeTable_2210[sel];
         }
         int hash = cBENewRaceInterface_getLocationIDFromScript_2210(iface, id);
+        if (PC_HOOK_HANDLED(freeroam_section, cur, action, hash)) // PC: per-rider locations (pc/net/freeride.cpp)
+            return luno_gLunoNil_2210;
         switch ((unsigned int)action) {
         case kSectionCmd_Load:
             cSectionMan_load_2210(ui, hash, name);

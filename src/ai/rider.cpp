@@ -1085,6 +1085,7 @@ void cRider_putAt_11DD98(void* self, t4Vector* a, t4Vector* b, float t, int n) _
 void cRider::putAtDropOffBC()
 {
     float* startPoint = (float*)cPathSys_getStartpoint(gPaths, 2, mAIIndex);
+    PC_HOOK(freeroam_spawn, this, (struct tPathStartpoint**)&startPoint); // PC: the free ride's start row
     t4Vector dir;
     t4Vector pos;
     dir.x = startPoint[5];
@@ -1124,6 +1125,7 @@ extern "C" void cRider_putAt(void* self, t4Vector* a, t4Vector* b, float t, int 
 void cRider::putAtStartpoint(int StartpointID, int StartpointType)
 {
     float* startPoint = (float*)cPathSys_getStartpoint(gPaths, StartpointType, StartpointID);
+    PC_HOOK(freeroam_spawn, this, (struct tPathStartpoint**)&startPoint); // PC: the free ride's start row
     t4Vector pos;
     t4Vector dir;
     float px = startPoint[2];

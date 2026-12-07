@@ -1,0 +1,71 @@
+/**
+ * @file freeride.h
+ * @brief Free Ride's world for 2-6 riders (round OF1; notes/online/MODES_ONLINE.md section 8): every rider's
+ *        surroundings resident (the union of the riders' locations), the section commits staged on the tick, six
+ *        spawns at the host's start point, the world's event triggers ignored, no collectibles or money, a session
+ *        timer, finish zones on or off and the host's end. Behind the descriptor's "freeride 1" (pc/net/race.cpp).
+ */
+#ifndef PC_NET_FREERIDE_H
+#define PC_NET_FREERIDE_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+struct cGame;
+
+/** A descriptor's Free Ride settings (the text form's "freeride", "start", "session", "finish" and "end" lines). */
+typedef struct PcFreeRideDesc {
+    int on;         ///< 1: the multi-rider free ride (game mode 4, event 12); 0: everything below is ignored
+    int start;      ///< the host's start point: a start point index of the descriptor's location (cPathSys type 1)
+    int session;    ///< the session's length in seconds (0: no timer, the host ends it)
+    int finish;     ///< 1: a finish zone ends that rider's run; 0: finish zones are ignored (exploration)
+    int end;        ///< the host's end at this race-start-relative AI tick (0: none; a test stand-in for the hub)
+} PcFreeRideDesc;
+
+/**
+ * The descriptor parser's hook for the keys it does not know (pc/net/race.cpp).
+ * @return 1 when @p key is one of Free Ride's and its value parsed, 0 when its value is bad, -1 when not ours
+ */
+int PcNetFreeRideParseKey(const char* key, const char* value, PcFreeRideDesc* fr);
+
+/** Appends @p fr's lines (none when off) to @p buf at @p n, as PcRaceFormat's other lines. @return the new length */
+int PcNetFreeRideFormat(const PcFreeRideDesc* fr, char* buf, int size, int n);
+
+/** A descriptor race is about to load (PcRaceLoad): takes its Free Ride settings and sizes the section pool. */
+void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int humans);
+
+/** True while the loaded descriptor race is a multi-rider free ride. */
+int PcNetFreeRideOn(void);
+
+/**
+ * tick_end (pc/hooks.cpp, every simulated tick, re-simulated ones too): the riders' locations, the section set's
+ * decisions, the finish and the session's end.
+ */
+void PcNetFreeRideTickEnd(struct cGame* game);
+
+/**
+ * race_hold (pc/net/race.cpp, cGame::update's entry: between two ticks): a pending section commit is made after tick
+ * D + 32, before the next tick, on every machine. (An online client's hold until that tick is confirmed is the next
+ * step: MODES_ONLINE.md 8.4.)
+ * @return 1 to skip the frame's simulation (drawn, not simulated); 0 today
+ */
+int PcNetFreeRideHold(struct cGame* game);
+
+/** update_begin (pc/net/rollback.cpp, each frame's entry): a watchdog that logs why no tick ran for 600 frames. */
+void PcNetFreeRideFrame(struct cGame* game);
+
+/** The simulation state the rollback keeps (pc/net/rollback.cpp's set): one page. */
+void PcNetFreeRideRollRange(unsigned int* lo, unsigned int* hi);
+
+/**
+ * True while a commit's sections are still loading or unloading: the rollback takes no point and restores none
+ * (pc/net/rollback.cpp: a section's data streams in outside the simulation, so no rollback may cross a commit).
+ */
+int PcNetFreeRideSettling(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* PC_NET_FREERIDE_H */

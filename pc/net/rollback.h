@@ -106,6 +106,14 @@ int PcRollbackSnapRestore(struct cGame* game, int* raceTick);
 /** Round N4: forgets the snapshots of race tick @p raceTick on (a resynchronisation from one desynchronised again). */
 void PcRollbackSnapDrop(int raceTick);
 
+/**
+ * Round OF1 (pc/net/freeride.cpp): no rollback may cross the current tick. The ring ends at the next frame's entry and
+ * starts again only once the free ride's sections have settled (PcNetFreeRideSettling): a section's data streams in
+ * outside the simulation, so a restore before its commit could not be re-simulated. Inert without a ring.
+ * @param why the log's reason
+ */
+void PcRollbackFence(const char* why);
+
 #ifdef __cplusplus
 }
 #endif

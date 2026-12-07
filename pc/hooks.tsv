@@ -103,3 +103,11 @@ track_particles_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tri
 track_lens_render	src/main/ssxapp.cpp:cGame::render	an imported track's Tricky light lens effect (ring, glow, star), after SSX 3's light halos, per view (pc/tracks/lens.cpp)	-
 look_profile	src/be/belibrary.cpp:cBEBoltInterface::getCharProfile	the online hub's scene riders: profiles 8 and up are lobby members' looks, not saved profiles (pc/hub/hubscene.cpp)	-
 bolt_db_keep	host/drafts/func_0014C7A0.cpp:func_0014C7A0	an online race's humans keep their shown gear in the load's cut of the bolt database, past players 0 and 1's characters (pc/net/race.cpp)	-
+freeroam_section	src/seg/seg_1FBE38.cpp:SectionFunc	a multi-rider free ride: a world script's Section Load / Activate becomes that rider's location (the world is every rider's); UserSelect ignored (pc/net/freeride.cpp)	freeride
+freeroam_game_mode	src/seg/seg_1FBE38.cpp:SetGameModeFunc	a multi-rider free ride: the event gates are ignored (pc/net/freeride.cpp)	freeride
+freeroam_cash	src/ai/ridermetrix.cpp:cRiderMetrix::evAddCash	a multi-rider free ride: no money (pc/net/freeride.cpp)	freeride
+freeroam_collectible	src/ai/computer.cpp:cRider::flagEventAddCollectible	a multi-rider free ride: no collectibles (pc/net/freeride.cpp)	freeride
+freeroam_spawn	src/ai/computer.cpp:cRider::initPath; src/ai/rider.cpp:cRider::putAtStartpoint, cRider::putAtDropOffBC	a multi-rider free ride: every rider starts at the host's start point, in a row (pc/net/freeride.cpp)	freeride
+freeroam_finish	src/ai/computer.cpp:cRider::flagEventPathEvent	a multi-rider free ride: never the game's finish; finish zones on records each rider's first finish line (pc/net/freeride.cpp)	freeride
+freeroam_mission	src/wscript/wscriptman.cpp:cWScriptMan::doMissionCmd; src/fe/fepopupmisc.cpp:requestMessageCenter	a multi-rider free ride: no missions and no message center (their menus pause every rider); every query answers 0 (pc/net/freeride.cpp)	freeride
+freeroam_paths	src/ai/ai.cpp:cAI::swaploadInjectedPathFile	a multi-rider free ride keeps its start location's path file (the path system is one per game; per-rider paths are the next step) (pc/net/freeride.cpp)	freeride

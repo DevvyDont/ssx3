@@ -15,6 +15,8 @@
 #ifndef PC_NET_RACE_H
 #define PC_NET_RACE_H
 
+#include "freeride.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -73,6 +75,7 @@ typedef struct PcRaceDesc {
      * descriptors without "look" lines). Text: "look <slot> <id> <id> ..." (the bolt ids themselves).
      */
     unsigned short look[kPcRaceSlots][kPcRaceLookItems];
+    PcFreeRideDesc fr;          ///< round OF1: the multi-rider free ride's settings (pc/net/freeride.h; off: all 0)
 } PcRaceDesc;
 
 /**

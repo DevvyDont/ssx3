@@ -1167,6 +1167,8 @@ extern "C" void cSSXAudio_BigChallengeFailed(void* p, int a1);
 int cWScriptMan::doMissionCmd(unsigned int id, unsigned int cmd, int ctx)
 {
     int force = 0;
+    if (PC_HOOK_HANDLED(freeroam_mission, (int)cmd)) // PC: no missions in a multi-rider free ride (pc/net)
+        return 0;
     if (cmd == kMissionCmd_IsCompleted || cmd == kMissionCmd_IsLast) {
         force = 1;
     }

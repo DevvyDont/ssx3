@@ -1440,6 +1440,7 @@ void cRider::flagEventPathEvent(tPathEventNode* pathEvent, int isPrev, int isCur
         || location == kLOCATION_BRA2
         || cBENewRaceInterface_newRace.cGamePath != 0)
         shouldTriggerFinishLine = 1;
+    PC_HOOK(freeroam_finish, this, pathEvent->Type, &shouldTriggerFinishLine); // PC: finish zones (pc/net)
     if (pathEvent->Type == PE_FinishLine && shouldTriggerFinishLine != 0)
     {
         int ok = mFinishTime >= 0.0f;
@@ -2073,6 +2074,8 @@ extern "C" void cBERewardInterface_awardUserCollectible(void*, int, int);
  */
 void cRider::flagEventAddCollectible(int peakID, int money)
 {
+    if (PC_HOOK_HANDLED(freeroam_collectible, this)) // PC: no collectibles in a multi-rider free ride (pc/net)
+        return;
     mMetrix->evAddCash(kRMCS_Collectible, money);
     cBERewardInterface_awardUserCollectible(cBE_getInterface_Fv(cBE_getBE(), 13), mAIIndex, peakID);
 }
@@ -3228,6 +3231,7 @@ t4Vector cPath_getPathPos_112180(void* path, int* inRange, float t) __asm__("cPa
 void cRider::initPath(int flag)
 {
     tPathStartpoint* startPoint = (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, mAIIndex);
+    PC_HOOK(freeroam_spawn, this, &startPoint); // PC: a multi-rider free ride's start row (pc/net/freeride.cpp)
     if (flag)
     {
         t4Vector dir;

@@ -112,6 +112,7 @@
 #include "../../host/plat/audioout.h"
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
+#include "freeride.h"
 #include "race.h"
 #include "rollback.h"
 #include "smooth.h"
@@ -351,6 +352,8 @@ struct sRollback {
     unsigned int wrongCount, wrongRollbacks, wrongTicks, wrongDiffer, wrongFixed, wrongSkipped;
     int onlineDepth;                // PcRollbackOnline: the ring's depth for an online client (0: not online)
     int request;                    // PcRollbackRequest: the AI tick to roll back to at the next frame (-1 none)
+    int fence;                      // round OF1 PcRollbackFence: the ring ends at the next frame's entry
+    unsigned int fences, fenceFrames;   // fences taken; first-run frames with no point while the sections settled
     int inOnline;                   // the current re-simulation is an online correction
     unsigned int onlineRollbacks, onlineFrames, onlineTooDeep;
     int catchUpUntil;               // PcRollbackCatchUp: no points for ticks a rollback from this tick cannot reach
@@ -487,6 +490,8 @@ void BuildRanges(cGame* game)
     AddRange(s.set, &s.nset, kMaxRanges, 0x11000000u, 0x11010000u, "VU memory");
     PcRaceRollRange(&lo, &hi);              // the per-rider AIrand streams of a descriptor race (pc/net/race.cpp)
     AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "race streams");
+    PcNetFreeRideRollRange(&lo, &hi);       // round OF1: the free ride's riders' locations and committed sections
+    AddRange(s.set, &s.nset, kMaxRanges, lo, hi, "free ride");
     s.setBytes = s.setPages = 0;
     for (i = 0; i < s.nset; i++) {
         s.tracked[i][0] = s.set[i].lo & ~(kPage - 1u);
@@ -1450,7 +1455,10 @@ bool Eligible(cGame* game)
 {
     const cAI* ai = game ? game->AI : 0;
     int replay = game && game->Replay ? game->Replay->State : kGameRecording;
-    return ai && ai->NumberOfRidersAllocated > 0 && ai->Riders[0] && ai->CurrentAIState >= s.from
+    // round OF1: a multi-rider free ride rides in AIS_Freeride from its first tick (no countdown)
+    const bool state = ai && (ai->CurrentAIState >= s.from
+                              || (ai->CurrentAIState == AIS_Freeride && PcNetFreeRideOn()));
+    return ai && ai->NumberOfRidersAllocated > 0 && ai->Riders[0] && state
            && SSXApp && SSXApp->InputPads[0] && SSXApp->InputPads[1] && game->World
            && (replay == kGameRecording || (replay >= kPreRace && replay <= kStartRace1))
            && game->mCurrentStateID >= kGFSM_Gate && game->mCurrentStateID <= kGFSM_Finishline;
@@ -1979,6 +1987,7 @@ void Summary(const char* when)
  */
 extern "C" void PcHook_update_begin(struct cGame* game)
 {
+    PcNetFreeRideFrame(game);                   // round OF1: the free ride's watchdog (inert otherwise)
     if (s.on < 0)
         Init();
     if (!s.on) {
@@ -2010,6 +2019,19 @@ extern "C" void PcHook_update_begin(struct cGame* game)
         HostLog("rollback", "the arena's high-water mark %#x passed the set's end %#x: the ring restarts",
                 PlatArenaHighWater(), s.set[0].hi);
         Deactivate();
+    }
+    if (s.fence || PcNetFreeRideSettling()) {   // round OF1: no rollback crosses a free ride's section commit
+        if (s.active) {
+            if (s.fences++ < 64)
+                HostLog("rollback", "fence at frame %u (AI tick %d): the ring ends; a new one once the sections have "
+                        "settled", s.frame, game->AI->AITick);
+            Deactivate();
+        }
+        s.fence = 0;
+        if (PcNetFreeRideSettling()) {
+            s.fenceFrames++;
+            return;                         // no point while a commit's sections stream in (outside the simulation)
+        }
     }
     unsigned long long t0 = Now();
     unsigned int f = s.frame++;
@@ -2154,6 +2176,13 @@ extern "C" void PcRollbackConfirm(int aiTick)
 {
     s.confirmed = aiTick;
     s.confirmedSet = 1;
+}
+
+extern "C" void PcRollbackFence(const char* why)
+{
+    (void)why;
+    if (s.on > 0 && s.active && !s.inResim)
+        s.fence = 1;
 }
 
 extern "C" int PcRollbackResimulating(void)

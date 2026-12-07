@@ -6149,6 +6149,8 @@ extern int cOVState_MESSAGECENTER_openRequest;
  */
 extern "C" void requestMessageCenter(void)
 {
+    if (PC_HOOK_HANDLED(freeroam_mission, -1)) // PC: no message center in a multi-rider free ride (pc/net)
+        return;
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if (cBENewRaceInterface_newRace.cGamePath == 0) {
         cOVState_MESSAGECENTER_openRequest = 0;

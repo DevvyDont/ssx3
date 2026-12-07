@@ -1048,6 +1048,8 @@ extern "C" void cRider_initPath(void* rider, int v);
 bool cAI::swaploadInjectedPathFile(int uiSectionID, int mode, int data)
 {
     int lvl = SSXApp->Game->SectionMan->getBESectionIDFromWorldSectionID(uiSectionID);
+    if (PC_HOOK_HANDLED(freeroam_paths, lvl)) // PC: a multi-rider free ride keeps its start's paths (pc/net)
+        return false;
     cBE_getInterface_Fv(cBE_getBE(), 0);
     if ((unsigned)(lvl - 17) < 5)
     {

@@ -1004,7 +1004,7 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
             n = Add(buf, size, n, " %u", d->look[i][k] - 1u);
         n = Add(buf, size, n, "\n");
     }
-    return n;
+    return PcNetFreeRideFormat(&d->fr, buf, size, n);    // round OF1
 }
 
 namespace {
@@ -1114,6 +1114,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
                 ok = ParseName(a + m, slotNames[i], (int)sizeof slotNames[i]);
         } else if (!strcmp(key, "look")) {
             ok = ParseLook(a, d);           // round N8
+        } else if ((ok = PcNetFreeRideParseKey(key, a, &d->fr)) >= 0) {
+            // round OF1: the free ride's keys (pc/net/freeride.cpp)
         } else {
             snprintf(err, errSize, "line %d: unknown key \"%s\"", line, key);
             return 0;
@@ -1135,6 +1137,11 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         || d->statsMax < 0 || d->statsMax > 1) {
         snprintf(err, errSize, "humans %d (1-%d), riders %d (<= %d), intro %d (0 or 1), stats_max %d (0 or 1)",
                  d->humans, kHumans, d->riders, kPcRaceSlots, d->intro, d->statsMax);
+        return 0;
+    }
+    if (d->fr.on && (d->gameMode != kGAMEMODE_FREERIDE || d->ai || d->mission)) {
+        snprintf(err, errSize, "freeride 1 needs mode %d and humans only (mode %d, ai %d, mission %d)",
+                 kGAMEMODE_FREERIDE, d->gameMode, d->ai, d->mission);
         return 0;
     }
     if (d->ai < 0 || d->mission < 0 || d->humans + d->mission + d->ai != d->riders) {
@@ -1193,6 +1200,7 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     if (!d || d->humans < 1 || d->humans > kHumans || localSlot < -1 || localSlot >= d->humans)
         return 0;
     DropRaceTables();                                           // round G2: the previous race's results are over
+    PcNetFreeRideLoad(&d->fr, d->location, d->humans);          // round OF1: the free ride's settings, its pool
     // the previous race's timeline, pads and cost go; the input files and the log stay for the process
     FileTrack keep[kPcRaceSlots];
     memcpy(keep, s.file, sizeof keep);
@@ -2236,6 +2244,10 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         ScrambleBx();
     if (s.skipFrame && s.phase == kRunning && !s.finished) {
         s.skippedFrames++;                                      // the session waits: drawn, not simulated
+        return 1;
+    }
+    if (s.phase == kRunning && !s.finished && PcNetFreeRideHold(game)) {
+        s.skippedFrames++;          // round OF1: a free ride's section commit waits for its tick's final inputs
         return 1;
     }
     if (s.phase == kLoading)

@@ -2111,6 +2111,8 @@ static inline int aiIndex_119EF8(cRiderMetrix* metrix)
 // Awards trick/score metrics of the given kind and plays the matching reward popups.
 float cRiderMetrix::evAddCash(unsigned int kind, int amount)
 {
+    if (PC_HOOK_HANDLED(freeroam_cash, (int)kind, amount)) // PC: no money in a multi-rider free ride (pc/net)
+        return 0.0f;
     if (amount != 0 && !IsBusy119EF8()) {
         void* iface = cBE_getInterface_Fv(cBE_getBE(), 13);
         queueEarningsMessages(aiIndex_119EF8(this), amount);

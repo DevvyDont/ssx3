@@ -324,6 +324,16 @@ PC_HOOK_DECL(freeride_start, (int mode));
 PC_HOOK_DECL(freeride_overlay, (int* mode, int* event));
 struct cUIState;
 PC_HOOK_DECL(freeride_screen, (struct cUIState* state));
+// Round OF1: the multi-rider free ride's world and rules (pc/net/freeride.cpp).
+struct tPathStartpoint;
+PC_HOOK_DECL_INT(freeroam_section, (int being, int cmd, int location));
+PC_HOOK_DECL_INT(freeroam_game_mode, (int mode));
+PC_HOOK_DECL_INT(freeroam_cash, (int kind, int amount));
+PC_HOOK_DECL_INT(freeroam_collectible, (struct cRider* rider));
+PC_HOOK_DECL(freeroam_spawn, (struct cRider* rider, struct tPathStartpoint** start));
+PC_HOOK_DECL(freeroam_finish, (struct cRider* rider, int type, int* finish));
+PC_HOOK_DECL_INT(freeroam_mission, (int cmd));
+PC_HOOK_DECL_INT(freeroam_paths, (int section));
 /* Round N3E (pc/net/pause.cpp; notes/online/SESSION.md section 14): the pause menu of an online race runs over the
  * race. pause_open (cGame::update's overlays, the menu just triggered and its pause state pushed): nonzero, the pause
  * state keeps the race's flags, the pause sound plays and the frame simulates (no sound pause); pause_live (cGame::
