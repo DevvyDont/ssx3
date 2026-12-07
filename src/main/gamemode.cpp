@@ -1394,6 +1394,8 @@ INCLUDE_ASM("main/gamemode", cGMMPSlopeHandler_riderCheckpointHit);
  */
 bool cGMMPSlopeHandler::riderCheckpointHit(int player, int secs)
 {
+    if (PC_HOOK_HANDLED(net_checkpoint, player, &secs)) // PC: online Jam's own clocks; 3-6 riders' counts (L2)
+        return secs != 0;                              // (pc/net/format.cpp: secs is its verdict)
     short* score = LastCheckpointHit;
     short* mine = &score[player];
     short newScore = ++*mine;

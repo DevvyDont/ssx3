@@ -383,6 +383,18 @@ PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
  * (cOVState_FINAL_STANDINGS::onGainTransition, the rows' count just chosen, before they are filled): a match over
  * heats puts its standings into the game's tables. net_contact_off (above) also ghosts every pair with `contact 0`. */
 PC_HOOK_DECL(net_results_rows, (int* count));
+/* Round OM1b (pc/net/format.cpp; notes/online/MODES_ONLINE.md section 11): online Jam, the 2-6 rider trick format.
+ * net_checkpoint (cGMMPSlopeHandler::riderCheckpointHit, a human's checkpoint): nonzero, handled, *secs (in: the
+ * checkpoint's bonus) the verdict: in a Jam each rider's own count and clock; with 3-6 riders and no format the game's
+ * rule over the whole field (L2: the handler holds two counts). net_rider_clock (cRider::updateFinishTest, the clock
+ * in whole seconds just read): a Jam rider's own clock (*secs). net_hud_clock (cOVStateHUD1P::onUpdate, the ticks
+ * left) and net_sound_clock (the countdown's seconds left): the local rider's own clock. rider_draw
+ * (cRider::renderBody, begin 1 before the rider's model and 0 after): a Jam's other riders drawn as ghosts. */
+PC_HOOK_DECL_INT(net_checkpoint, (int player, int* secs));
+PC_HOOK_DECL(net_rider_clock, (struct cRider* rider, int* secs));
+PC_HOOK_DECL(net_hud_clock, (int* ticksLeft));
+PC_HOOK_DECL(net_sound_clock, (int* secsLeft));
+PC_HOOK_DECL(rider_draw, (struct cRider* rider, int begin));
 /* Round OL1a (pc/net/pause.cpp): the private lobby's host's End match: pause_menu_text labels its pause row (after the
  * rows' labels), net_end_title retitles the game's Quit dialog it opens, net_end_yes takes its Yes (the request to the
  * server; the dialog closes back to the race). */

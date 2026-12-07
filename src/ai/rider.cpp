@@ -3997,7 +3997,9 @@ void cRider::renderBody()
         int* rs = (int*)graphicsMan->m_pCurrentDrawState;
         rs[1] = (rs[1] & ~0x7C) | 0x14;
         graphicsMan->SetViewportZBias(0.0f, mPosition);
+        PC_HOOK(rider_draw, this, 1); // PC: online Jam: the other riders drawn as ghosts (pc/net/format.cpp)
         cAnimModel_render(mAnimModel, mLOD, additiveBoard, additivePlayer);
+        PC_HOOK(rider_draw, this, 0);
         cPS2GraphicsMan* grManReset = GrMan;
         grManReset->SetViewportZBias(0.0f, t4vect_Zero_D660);
     }
@@ -6235,6 +6237,7 @@ bool cRider::updateFinishTest()
             if (gameModeMan->bIsTimedEvent != 0 && ((cBERules_mRules.MyRules.Flags >> 9) & 1) == 0) {
                 int eventTicks = app->Game->AI->EventTimerTick;
                 int secs = fptoui((float)gameModeMan->uiTimeLimit * 0.01666666753590107f);
+                PC_HOOK(net_rider_clock, this, &secs); // PC: online Jam: each rider's own clock (pc/net/format.cpp)
                 if (secs * 60 < eventTicks) {
                     mDidNotFinish = 1;
                     doFinishEvent();

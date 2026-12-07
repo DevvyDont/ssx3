@@ -52,6 +52,7 @@
 #include "../../host/plat/udp.h"
 
 #include "../../host/plat/hostlog.h"
+#include "format.h"
 #include "freeride.h"
 #include "pc_hook.h"
 #include "race.h"
@@ -624,6 +625,8 @@ extern "C" int PcHook_freeroam_collectible(struct cRider* rider)
  */
 extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoint** start)
 {
+    if (PcNetFormatJamSpawn(rider, start))         // round OM1b: a Jam's riders across the gate's two spots
+        return;
     if (!PcNetFreeRideOn() || !rider || !start)
         return;
     const int* list = (const int*)(void*)gPaths;      // the path system: the start point count, then the array

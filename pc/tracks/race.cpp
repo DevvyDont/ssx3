@@ -99,6 +99,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
+#include "../net/format.h"
 #include "../net/rollback.h"
 #include "tracks.h"
 
@@ -1335,6 +1336,48 @@ void TrickBoost(cRider* r, float t)
  * state (game memory, in the rollback set; cWorld::resetMap restores them on a restart), as are the riders' power-up
  * timers; riders in the AI's order, one rider per pickup.
  */
+/**
+ * Round OM1b: a Jam's pickups (notes/online/MODES_ONLINE.md section 11): each rider's own. A rider that hits a live
+ * pickup it has not taken in this heat takes it (Pickups' effects); the pickup stays live for the others (never dead
+ * here), and the rider's taken bit (pc/net/format.cpp, in the rollback set) stops it taking that one again. The burst
+ * fires for every take; the shown rider's taken pickups are not drawn (PcTracksPickupHidden: presentation only).
+ */
+void PickupsPerRider(cGame* game, cAI* ai)
+{
+    for (int k = 0; k < sRace.nPickups; k++) {
+        const Pickup& g = sRace.pickup[k];
+        tInstanceRecord* rec = InstanceOf(game, g.handle);
+        if (!Live(rec))
+            continue;
+        Force spin;
+        const int spun = SpinWhere(g, rec, &spin);
+        for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6; i++) {
+            cRider* r = ai->Riders[i];
+            if (!r || !TakesPickups(r) || PcNetFormatPickupTaken(r->mAIIndex, k))
+                continue;
+            const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
+            RiderBody b;
+            const int body = g.where.test != kTestPosition && Body(r, b);
+            if (!Acts(spun ? spin : g.where, p, b, body))
+                continue;
+            PcNetFormatPickupTake(r->mAIIndex, k);
+            if (g.flags & kPickupSpeed)
+                SpeedBoost(r, g.value);
+            else if (g.flags & kPickupTrick)
+                TrickBoost(r, g.value);
+            else
+                r->flagEventTrickMultiplier(g.value);
+            if (!PcRollbackResimulating()) {
+                PcTracksParticlesFire(g.handle, PCTRACKS_PARTICLE_PICKUP);
+                sRace.taken++;
+                HostLog("tracks", "rider %d took pickup %d (%s %g; its own: a Jam) at AI tick %d", r->mAIIndex, k,
+                        g.flags & kPickupSpeed ? "speed boost" : g.flags & kPickupTrick ? "trick boost" : "x",
+                        (double)g.value, ai->AITick);
+            }
+        }
+    }
+}
+
 void Pickups(cGame* game, cAI* ai)
 {
     if (sRace.nPickups && !sRace.pickupsChecked) {     // the log only: how many pickups the world's tables hold
@@ -1343,6 +1386,10 @@ void Pickups(cGame* game, cAI* ai)
             live += Live(InstanceOf(game, sRace.pickup[k].handle));
         sRace.pickupsChecked = 1;
         HostLog("tracks", "pickups: %d of %d live at AI tick %d", live, sRace.nPickups, ai->AITick);
+    }
+    if (PcNetFormatPickupsPerRider()) {             // round OM1b: a Jam: each rider's own pickups
+        PickupsPerRider(game, ai);
+        return;
     }
     for (int k = 0; k < sRace.nPickups; k++) {
         const Pickup& g = sRace.pickup[k];
@@ -1968,4 +2015,24 @@ extern "C" int PcTracksShowoffMedals(unsigned int least[3])
     for (int k = 0; k < 3; k++)
         least[k] = sRace.medals[k];
     return sRace.medals[0] != 0;
+}
+
+/**
+ * Round OM1b (host/gfx's RenderModel): whether @p inst is an imported course's pickup that the shown rider has taken
+ * in a Jam (each rider's own pickups: it stays live for the others, but not drawn for this one). Presentation only.
+ */
+extern "C" int PcTracksPickupHidden(const tInstanceRecord* inst)
+{
+    if (!sRace.nPickups || !inst || !PcNetFormatPickupsPerRider() || !SSXApp || !SSXApp->Game)
+        return 0;
+    for (int w = 0; w < 8 && 32 * w < sRace.nPickups; w++) {
+        unsigned int bits = (unsigned int)PcNetFormatPickupViewWord(w);
+        while (bits) {
+            const int k = 32 * w + __builtin_ctz(bits);
+            bits &= bits - 1;
+            if (k < sRace.nPickups && InstanceOf(SSXApp->Game, sRace.pickup[k].handle) == inst)
+                return 1;
+        }
+    }
+    return 0;
 }

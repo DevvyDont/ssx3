@@ -20,8 +20,26 @@
 //    the result (the winner first; a draw in slot order), the same on every machine whatever the host's qsort does
 //    with equal scores. The results screen gives both riders their place's medal (none for a did-not-finish; D4) and
 //    a one-line outcome; the race's end logs the result line the hub reads (tools/online/hub_stub.py).
-// The format's state (each slot's AUTO spell, frozen score and finish) is simulation state: one page in the rollback
-// set while a Showoff is loaded (PcNetFormatRollRange), none otherwise. Without a format line nothing here acts.
+// Jam (round OM1b; MODES_ONLINE section 11) is the 2-6 human trick format: the same handler (path 2's), the riders
+// ghosts of each other, each with its own clock, checkpoints, score and pickups:
+//  - Contact is always off (net_contact_off: every pair); the other riders are drawn transparent, fading near the
+//    camera (rider_draw -> PcNetFormatGhostAlpha, host/gfx's DrawCharModel; presentation only), the nametags kept.
+//  - Each rider's own clock (hooks net_checkpoint, net_rider_clock): a checkpoint adds its seconds to the rider who hit
+//    it (unless its own clock had run out), never to the others'; each rider times out on its own: the event's clock
+//    (cGameModeMan::uiTimeLimit, unchanged) plus its own checkpoints' seconds (sSim.ext). The HUD's clock and the
+//    countdown's beeps are the local rider's (net_hud_clock, net_sound_clock).
+//  - The places (net_trick_ranked, after the game's sortScores(2), which ranks riders 0 and 1 only: O1's L1): every
+//    rider by score (a did-not-finish scores 0, as the game's rule), a finisher before a did-not-finish on equal
+//    scores, then slot order; the top three get their place's medal (D4; none for a did-not-finish).
+//  - An imported course's pickups are each rider's own (pc/tracks/race.cpp asks PcNetFormatPickupsPerRider): a rider
+//    takes a pickup once, the others still can; the world's other objects stay shared (the user's choice).
+//  - A dropped rider: Showoff's freeze (AUTO) for any of the six slots (D6).
+// Without a format line, a path-2 trick event with 3-6 riders (O1's L1, L2) gets the game's own rules over the whole
+// field: the leader extends the one clock (net_checkpoint: each rider's count here, the handler holds two), and every
+// rider is ranked by score. With two riders nothing changes.
+// The format's state (each slot's AUTO spell, frozen score and finish, a Jam's clocks and pickups, the checkpoint
+// counts) is simulation state: one page in the rollback set while a Showoff, a Jam or a 3-6 rider trick event without
+// a format is loaded (PcNetFormatRollRange), none otherwise. Without a format line nothing here acts.
 #include <stdio.h>
 #include <string.h>
 
@@ -37,6 +55,7 @@
 #include "main/game.h"
 #include "main/gamemode.h"
 #include "main/gamemodehandler.h"
+#include "main/gamestate.h"
 #include "main/ssxapp.h"
 #include "be/beintnewrace.h"
 #include "ui/uiscreen.h"
@@ -50,6 +69,7 @@
 #include "pc_hook.h"
 #include "race.h"
 #include "rollback.h"
+#include "spectate.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's
 extern int cGameModeMan_iRanking[];         // main/gamemode: each rider's place (0-based)
@@ -68,7 +88,9 @@ extern char str_helptext_b[];               // the results' help line (the game'
 namespace {
 
 enum {
-    kSlots = 2,                 // Showoff's riders
+    kSlots = 6,                 // the riders a format holds (a Jam's six; Showoff's two)
+    kShowoffSlots = 2,          // Showoff's riders
+    kPickupWords = 8,           // a Jam rider's taken pickups: 256 bits (pc/tracks: kMaxPickups)
     kRing = 256,                // ticks of AUTO flags kept per slot (as pc/net/race.cpp's input timeline)
     kSpellsMax = 8,             // SSX3_SHOWOFF_AUTO's spells
     kMPSlopeHandler = 9,        // cGameModeMan_aHandler[9]: cGMMPSlopeHandler (path 2's trick events)
@@ -98,6 +120,13 @@ struct Cfg {
     int lastContact;                    // the AI tick of the newest contact logged
     int seen[3];                        // the pair's CollideTick, P1's and P2's PunchTick last seen (a change: a
                                         // contact)
+    int slots;                          // the format's riders (the descriptor's humans)
+    int wide;                           // a path-2 trick event with 3-6 riders and no format (L1, L2)
+    float ghostAlpha;                   // a Jam's ghosts: the opacity far from the camera (SSX3_JAM_GHOST
+    float ghostNear, ghostFar;          // "alpha,near,far"; the fade: ghostAlpha / 4 at ghostNear cm and closer)
+    int ghost;                          // rider_draw: 1 while a ghost's model is drawn
+    float ghostPos[3];                  // ... and its position
+    int ghostLogged;                    // the first ghost's alpha logged
 };
 Cfg sCfg;
 
@@ -115,6 +144,11 @@ struct Sim {
     int outcome;                        // kOutcomeNone until both are done
     int winner;                         // the winning slot (-1: a draw)
     int discarded[kSlots];              // points the bot's riding made while frozen, put back (diagnostics)
+    short hits[kSlots];                 // a Jam's (each rider's) or a 3-6 rider event's checkpoint counts
+    int ext[kSlots];                    // a Jam rider's own clock: seconds its checkpoints added
+    int place[kSlots];                  // a Jam's places (0-based) at the event's end
+    unsigned int taken[kSlots][kPickupWords];   // a Jam rider's taken pickups (an imported course's)
+    int clockHeat;                      // an imported course: the heat whose clock the track's data set
 } __attribute__((aligned(4096)));       // (one page: sizeof is 4096)
 Sim sSim;
 
@@ -165,7 +199,7 @@ int AutoAt(int slot, int tick)
 /** A frozen score held: each AUTO slot's points put back to the value at its spell's start. */
 void HoldFrozen(const cAI* ai)
 {
-    for (int k = 0; k < kSlots; k++) {
+    for (int k = 0; k < sCfg.slots && k < kSlots; k++) {
         cRiderMetrix* m = sSim.autoNow[k] ? Metrix(ai, k) : 0;
         if (!m)
             continue;
@@ -198,7 +232,7 @@ void LogTick(const cAI* ai, int tick)
         HostLog("showoff", "race tick %d (AI %d): the shared clock %u s, handler %d%s", tick, ai->AITick,
                 gm->uiTimeLimit / 60, gm->iCurrModeHandler, h ? " (the game's two-player trick rules)" : "");
     }
-    for (int k = 0; h && k < kSlots; k++) {
+    for (int k = 0; h && k < kShowoffSlots; k++) {
         if (h->LastCheckpointHit[k] == sCfg.lastHits[k] && !first)
             continue;
         if (!first) {
@@ -229,8 +263,8 @@ void LogTick(const cAI* ai, int tick)
             sCfg.lastContact = ai->AITick;
         }
         memcpy(sCfg.seen, now, sizeof now);
-        cRider* rs[kSlots] = {a, b};
-        for (int k = 0; k < kSlots; k++) {
+        cRider* rs[kShowoffSlots] = {a, b};
+        for (int k = 0; k < kShowoffSlots; k++) {
             int ms = rs[k]->getMotionState();
             if (ms == MS_Wipeout && sCfg.lastMotion[k] != MS_Wipeout)
                 HostLog("showoff", "race tick %d (AI %d): P%d wipes out%s", tick, ai->AITick, k + 1,
@@ -247,9 +281,9 @@ void LogTick(const cAI* ai, int tick)
  */
 void Decide(const cAI* ai, int rank)
 {
-    int r[kSlots], fin[kSlots];
-    unsigned int sc[kSlots];
-    for (int k = 0; k < kSlots; k++) {
+    int r[kShowoffSlots], fin[kShowoffSlots];
+    unsigned int sc[kShowoffSlots];
+    for (int k = 0; k < kShowoffSlots; k++) {
         const cRider* p = ai->Players[k];
         r[k] = p->mAIIndex;
         fin[k] = !cGameModeMan::bDidNotFinish[r[k]];
@@ -275,6 +309,92 @@ void Decide(const cAI* ai, int rank)
     cGameModeMan_iRanking[r[1 - first]] = 1;
     cGameModeMan_iCharRank[0] = r[first];
     cGameModeMan_iCharRank[1] = r[1 - first];
+}
+
+/** A Jam's places (or a 3-6 rider event's): every rider ranked (Rank's rule) into the game's tables. */
+void RankAll(const cAI* ai)
+{
+    const int n = ai->NumberOfPlayersAllocated < kSlots ? ai->NumberOfPlayersAllocated : kSlots;
+    int order[kSlots], sc[kSlots], fin[kSlots], r[kSlots];
+    for (int k = 0; k < n; k++) {
+        const cRider* p = ai->Players[k];
+        r[k] = p->mAIIndex;
+        fin[k] = !cGameModeMan::bDidNotFinish[r[k]];
+        sc[k] = fin[k] ? (int)cGameModeMan::uiFinalScores[r[k]] : 0;
+        int total, any;
+        if (PcNetMatchSlotTotal(k, &total, &any)) {             // round OL1a: a match over heats: its totals
+            fin[k] = any;
+            sc[k] = total;
+        }
+        sSim.score[k] = sc[k];
+        order[k] = k;
+    }
+    // the best score first; on equal scores a finisher before a did-not-finish, then slot order (a stable insertion
+    // sort: the same places on every host)
+    for (int i = 1; i < n; i++) {
+        const int k = order[i];
+        int j = i;
+        while (j > 0 && (sc[order[j - 1]] < sc[k] || (sc[order[j - 1]] == sc[k] && fin[order[j - 1]] < fin[k]))) {
+            order[j] = order[j - 1];
+            j--;
+        }
+        order[j] = k;
+    }
+    for (int i = 0; i < n; i++) {
+        sSim.place[order[i]] = i;
+        cGameModeMan_iRanking[r[order[i]]] = i;
+        cGameModeMan_iCharRank[i] = r[order[i]];
+    }
+    const int tie = n > 1 && sc[order[0]] == sc[order[1]] && fin[order[0]] == fin[order[1]];
+    sSim.winner = tie ? -1 : order[0];
+    sSim.outcome = tie ? kOutcomeDraw : kOutcomeWin;
+}
+
+extern "C" int PcTracksShowoffClock(void);     // pc/tracks: the imported course's own Showoff clock (1/100 s)
+
+/**
+ * An imported course (location 22) in a Showoff or a Jam: each heat's clock is the course's own (Tricky's Showoff
+ * clock, the track's data: as Track Packs' solo Freestyle, pc/tracks/freestyle.cpp), set at the heat's first simulated
+ * tick; the handler's getTimeLimit has no row for location 22 (a few seconds). Simulation state: every machine alike.
+ */
+void ImportedClock(cGameModeMan* gm, int tick)
+{
+    if (!gm || cBENewRaceInterface_newRace.iLocationIdx != 22)
+        return;
+    const int heat = PcNetMatchHeat() > 0 ? PcNetMatchHeat() : 1;
+    if (sSim.clockHeat == heat)
+        return;
+    sSim.clockHeat = heat;
+    const int cs = PcTracksShowoffClock();
+    const unsigned int was = gm->uiTimeLimit;
+    gm->uiTimeLimit = (unsigned int)(cs * 60 / 100);
+    gm->bIsTimedEvent = cs > 0;
+    if (!PcRollbackResimulating())
+        HostLog("jam", "an imported course, heat %d: the clock %u s (the track's own Showoff clock; the handler's "
+                "%u s) at race tick %d", heat, gm->uiTimeLimit / 60, was / 60, tick);
+}
+
+/** True while the loaded descriptor race is a Jam. */
+int Jam()
+{
+    return sCfg.format == kPcRaceFormatJam && sSim.on && PcRaceActive();
+}
+
+/** True while a Showoff or a Jam is loaded (the AUTO spells, the frozen scores). */
+int Formatted()
+{
+    return (sCfg.format == kPcRaceFormatShowoff || sCfg.format == kPcRaceFormatJam) && sSim.on && PcRaceActive();
+}
+
+/** The trick event's index for its locations: 0 Slopestyle, 1 Big Air, 2 Super Pipe; 3: not a trick event. */
+int TrickEvent(const PcRaceDesc* d)
+{
+    static const int kEvents[3][2] = {{kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE}, {2, kGAMEEVENT_BIGAIR},
+                                      {kGAMEMODE_HALFPIPE, kGAMEEVENT_SUPERPIPE}};
+    int e = 0;
+    while (e < 3 && !(d->gameMode == kEvents[e][0] && d->gameEvent == kEvents[e][1]))
+        e++;
+    return e;
 }
 
 } // namespace
@@ -303,28 +423,33 @@ extern "C" int PcNetFormatCheck(const PcRaceDesc* d, char* err, int errSize)
         err = dummy;
         errSize = sizeof dummy;
     }
-    if (d->format == kPcRaceFormatJam) {
-        snprintf(err, (size_t)errSize, "format jam is not available yet (online Jam comes with round OM1b)");
-        return 0;
-    }
-    if (d->format != kPcRaceFormatShowoff)
+    if (d->format != kPcRaceFormatShowoff && d->format != kPcRaceFormatJam)
         return 1;
-    // the trick events: (mode, event, first location); three locations each (eBELocationID)
-    static const int kEvents[3][3] = {{kGAMEMODE_SLOPESTYLE, kGAMEEVENT_SLOPESTYLE, 5}, {2, kGAMEEVENT_BIGAIR, 8},
-                                      {kGAMEMODE_HALFPIPE, kGAMEEVENT_SUPERPIPE, 11}};
-    int e = 0;
-    while (e < 3 && !(d->gameMode == kEvents[e][0] && d->gameEvent == kEvents[e][1]))
-        e++;
+    const char* name = PcNetFormatName(d->format);
+    const int e = TrickEvent(d), first = 5 + 3 * e;      // each trick event's three locations (eBELocationID)
     if (d->gamePath != 2 || e == 3) {
-        snprintf(err, (size_t)errSize, "format showoff is a trick event on path 2: Slopestyle (mode 1, event 1), Big "
-                 "Air (mode 2, event 3) or Super Pipe (mode 3, event 2), not path %d, mode %d, event %d", d->gamePath,
-                 d->gameMode, d->gameEvent);
+        snprintf(err, (size_t)errSize, "format %s is a trick event on path 2: Slopestyle (mode 1, event 1), Big "
+                 "Air (mode 2, event 3) or Super Pipe (mode 3, event 2), not path %d, mode %d, event %d", name,
+                 d->gamePath, d->gameMode, d->gameEvent);
         return 0;
     }
-    if (d->location != 22 && (d->location < kEvents[e][2] || d->location > kEvents[e][2] + 2)) {
-        snprintf(err, (size_t)errSize, "format showoff: location %d is not a %s course (%d-%d, or 22: an imported "
-                 "track)", d->location, EventName(d->gameEvent), kEvents[e][2], kEvents[e][2] + 2);
+    const int dev = d->location == 0 && getenv("SSX3_DEV_TRACK");  // the dev selector: Snow Jam's event at 22
+    if (d->location != 22 && !dev && (d->location < first || d->location > first + 2)) {
+        snprintf(err, (size_t)errSize, "format %s: location %d is not a %s course (%d-%d, or 22: an imported "
+                 "track; 0 with SSX3_DEV_TRACK)", name, d->location, EventName(d->gameEvent), first, first + 2);
         return 0;
+    }
+    if (d->format == kPcRaceFormatJam) {
+        if (d->humans < 2 || d->humans > kSlots || d->ai || d->mission || d->riders != d->humans || d->fr.on) {
+            snprintf(err, (size_t)errSize, "format jam takes 2-6 humans and no AI (humans %d, ai %d, mission %d, "
+                     "riders %d%s)", d->humans, d->ai, d->mission, d->riders, d->fr.on ? ", freeride 1" : "");
+            return 0;
+        }
+        if (d->match.contact == 1) {
+            snprintf(err, (size_t)errSize, "format jam: the riders are ghosts, contact is always off (contact 1)");
+            return 0;
+        }
+        return 1;
     }
     if (d->humans != 2 || d->ai || d->mission || d->riders != 2 || d->fr.on) {
         snprintf(err, (size_t)errSize, "format showoff is a 1v1: exactly 2 humans and no AI (humans %d, ai %d, "
@@ -352,21 +477,41 @@ extern "C" void PcNetFormatLoad(const PcRaceDesc* d)
     sCfg.lastContact = -1;
     memset(sCfg.seen, 0, sizeof sCfg.seen);
     sCfg.spells = 0;
+    sCfg.slots = d->humans < kSlots ? d->humans : kSlots;
+    sCfg.wide = d->format == kPcRaceFormatNone && d->gamePath == 2 && TrickEvent(d) < 3 && d->riders > kShowoffSlots;
+    sCfg.ghost = 0;
+    sCfg.ghostLogged = 0;
+    sCfg.ghostAlpha = 0.45f, sCfg.ghostNear = 300.0f, sCfg.ghostFar = 1200.0f;
+    if (const char* g = getenv("SSX3_JAM_GHOST"))           // tests: "alpha,near,far" (cm)
+        sscanf(g, "%f,%f,%f", &sCfg.ghostAlpha, &sCfg.ghostNear, &sCfg.ghostFar);
     sSim.winner = -1;
-    if (d->format != kPcRaceFormatShowoff)
+    if (sCfg.wide) {
+        sSim.on = 1;
+        HostLog("jam", "a %s with %d riders and no format: the game's two-player rules over the whole field (each "
+                "rider's checkpoint count, every rider ranked by score)", EventName(d->gameEvent), d->riders);
+        return;
+    }
+    if (d->format != kPcRaceFormatShowoff && d->format != kPcRaceFormatJam)
         return;
     sSim.on = 1;
     for (const char* p = getenv("SSX3_SHOWOFF_AUTO"); p && *p && sCfg.spells < kSpellsMax;) {
         int* e = sCfg.spell[sCfg.spells];
         int used = 0;
-        if (sscanf(p, "%d:%d:%d%n", &e[0], &e[1], &e[2], &used) != 3 || used <= 0 || e[0] < 0 || e[0] >= kSlots)
+        if (sscanf(p, "%d:%d:%d%n", &e[0], &e[1], &e[2], &used) != 3 || used <= 0 || e[0] < 0 || e[0] >= sCfg.slots)
             break;
         sCfg.spells++;
         p += used;
         p += *p == ',';
     }
-    HostLog("showoff", "Showoff (the 1v1): %s at location %d, two humans, contact on; the game's two-player rules%s",
-            EventName(d->gameEvent), d->location, sCfg.spells ? "; test AUTO spells (SSX3_SHOWOFF_AUTO)" : "");
+    if (d->format == kPcRaceFormatJam)
+        HostLog("jam", "Jam: %s at location %d, %d humans, ghosts (no contact; drawn at %.2f, fading from %.0f to "
+                "%.0f cm), each rider's own clock, checkpoints, score and pickups%s", EventName(d->gameEvent),
+                d->location, d->humans, (double)sCfg.ghostAlpha, (double)sCfg.ghostFar, (double)sCfg.ghostNear,
+                sCfg.spells ? "; test AUTO spells (SSX3_SHOWOFF_AUTO)" : "");
+    else
+        HostLog("showoff", "Showoff (the 1v1): %s at location %d, two humans, contact on; the game's two-player "
+                "rules%s", EventName(d->gameEvent), d->location, sCfg.spells ? "; test AUTO spells "
+                "(SSX3_SHOWOFF_AUTO)" : "");
 }
 
 extern "C" int PcNetFormatShowoff(void)
@@ -374,14 +519,20 @@ extern "C" int PcNetFormatShowoff(void)
     return sCfg.format == kPcRaceFormatShowoff && sSim.on && PcRaceActive();
 }
 
+extern "C" int PcNetFormatJam(void)
+{
+    return Jam();
+}
+
 extern "C" int PcNetFormatAutoMatters(void)
 {
-    return PcNetFormatShowoff();
+    return Formatted();
 }
 
 extern "C" void PcNetFormatSetAuto(int slot, int tick, int on)
 {
-    if (sCfg.format != kPcRaceFormatShowoff || slot < 0 || slot >= kSlots || tick < 0)
+    if ((sCfg.format != kPcRaceFormatShowoff && sCfg.format != kPcRaceFormatJam) || slot < 0 || slot >= kSlots
+        || tick < 0)
         return;
     AutoIn& a = sCfg.in[slot][tick & (kRing - 1)];
     a.tick = tick;
@@ -392,11 +543,13 @@ extern "C" void PcNetFormatSetAuto(int slot, int tick, int on)
 
 extern "C" void PcNetFormatTickBegin(struct cGame* game)
 {
-    if (!PcNetFormatShowoff() || !game || !game->AI)
+    if (!Formatted() || !game || !game->AI)
         return;
     const cAI* ai = game->AI;
     const int tick = PcRaceTick(), resim = PcRollbackResimulating();
-    for (int k = 0; k < kSlots; k++) {
+    const char* tag = sCfg.format == kPcRaceFormatJam ? "jam" : "showoff";
+    ImportedClock(SSXApp->GameModeMan, tick);   // round OM1b: an imported course's own clock
+    for (int k = 0; k < sCfg.slots; k++) {
         cRiderMetrix* m = Metrix(ai, k);
         if (!m)
             continue;
@@ -406,11 +559,11 @@ extern "C" void PcNetFormatTickBegin(struct cGame* game)
             sSim.frozen[k] = m->Totals.TotalPoints;
             sSim.autoFrom[k] = tick;
             sSim.spells[k]++;
-            HostLog("showoff", "race tick %d: P%d on AUTO: the score frozen at %d, no contact%s", tick, k + 1,
+            HostLog(tag, "race tick %d: P%d on AUTO: the score frozen at %d, no contact%s", tick, k + 1,
                     sSim.frozen[k], resim ? " (re-simulated)" : "");
         } else if (!on && sSim.autoNow[k]) {
             sSim.autoNow[k] = 0;
-            HostLog("showoff", "race tick %d: P%d back from AUTO (the bot rode %d ticks; %d points of its riding "
+            HostLog(tag, "race tick %d: P%d back from AUTO (the bot rode %d ticks; %d points of its riding "
                     "discarded): the score unfrozen at %d, contact back%s", tick, k + 1, tick - sSim.autoFrom[k],
                     sSim.discarded[k], sSim.frozen[k], resim ? " (re-simulated)" : "");
         }
@@ -421,24 +574,46 @@ extern "C" void PcNetFormatTickBegin(struct cGame* game)
 
 extern "C" void PcNetFormatTickEnd(struct cGame* game)
 {
-    if (!PcNetFormatShowoff() || !game || !game->AI)
+    if (!Formatted() || !game || !game->AI)
         return;
     HoldFrozen(game->AI);
-    if (!PcRollbackResimulating() && PcRaceTick() >= 0)
+    if (PcNetFormatShowoff() && !PcRollbackResimulating() && PcRaceTick() >= 0)
         LogTick(game->AI, PcRaceTick());
 }
 
 extern "C" void PcNetFormatRollRange(unsigned int* lo, unsigned int* hi)
 {
     *lo = (unsigned int)(size_t)&sSim;
-    *hi = sCfg.format == kPcRaceFormatShowoff ? *lo + (unsigned int)sizeof sSim : *lo;   // none outside a Showoff
+    *hi = sSim.on ? *lo + (unsigned int)sizeof sSim : *lo;  // none outside a Showoff, a Jam or a 3-6 rider event
 }
 
 extern "C" void PcNetFormatHeatRestart(int heat, int base)
 {
-    if (!PcNetFormatShowoff())
+    if (sSim.on) {                      // round OM1b: each heat its own clocks, checkpoints and pickups
+        memset(sSim.hits, 0, sizeof sSim.hits);
+        memset(sSim.ext, 0, sizeof sSim.ext);
+        memset(sSim.taken, 0, sizeof sSim.taken);
+        for (int k = 0; k < kSlots; k++)
+            sSim.place[k] = 0;
+    }
+    if (!Formatted())
         return;
-    for (int k = 0; k < kSlots; k++) {
+    if (Jam()) {
+        for (int k = 0; k < sCfg.slots; k++) {
+            if (sSim.autoNow[k]) {
+                sSim.frozen[k] = 0;
+                sSim.autoFrom[k] = base;
+            }
+            sSim.finished[k] = 0;
+            sSim.score[k] = 0;
+            sSim.endedAuto[k] = 0;
+        }
+        sSim.outcome = kOutcomeNone;
+        sSim.winner = -1;
+        HostLog("jam", "heat %d from race tick %d: each rider's clock, checkpoints and pickups anew", heat, base);
+        return;
+    }
+    for (int k = 0; k < kShowoffSlots; k++) {
         if (sSim.autoNow[k]) {
             sSim.frozen[k] = 0;         // the new heat's score starts at 0: held there while the bot rides
             sSim.autoFrom[k] = base;
@@ -457,7 +632,7 @@ extern "C" void PcNetFormatHeatRestart(int heat, int base)
 
 extern "C" int PcNetFormatSlotAuto(int slot)
 {
-    return PcNetFormatShowoff() && slot >= 0 && slot < kSlots && sSim.autoNow[slot];
+    return Formatted() && slot >= 0 && slot < kSlots && sSim.autoNow[slot];
 }
 
 /**
@@ -472,7 +647,7 @@ extern "C" int PcNetFormatSlotAuto(int slot)
 extern "C" int PcHook_net_trick_finish(int rider, int* points, int dnf)
 {
     cAI* ai = Ai();
-    if (!PcNetFormatShowoff() || !ai)
+    if (!Formatted() || !ai)
         return 0;
     const int k = SlotOfRider(ai, rider);
     if (k < 0)
@@ -485,7 +660,13 @@ extern "C" int PcHook_net_trick_finish(int rider, int* points, int dnf)
         dnf = 0;
     }
     sSim.finished[k] = dnf ? 2 : 1;
-    if (!PcRollbackResimulating())
+    if (!PcRollbackResimulating() && Jam())
+        HostLog("jam", "race tick %d: P%d %s, score %d%s (its clock %d s: %u + %d)", PcRaceTick(), k + 1,
+                dnf ? "did not finish (its own clock ran out)" : "finished", dnf ? 0 : *points,
+                sSim.endedAuto[k] ? " (AUTO: the frozen score)" : "",
+                (int)(SSXApp->GameModeMan->uiTimeLimit / 60) + sSim.ext[k], SSXApp->GameModeMan->uiTimeLimit / 60,
+                sSim.ext[k]);
+    else if (!PcRollbackResimulating())
         HostLog("showoff", "race tick %d: P%d %s, score %d%s (%d points of the bot's riding discarded)", PcRaceTick(),
                 k + 1, dnf ? "did not finish (the clock ran out)" : "finished", dnf ? 0 : *points,
                 sSim.endedAuto[k] ? " (AUTO: the frozen score; the bot rode it in)" : "", sSim.discarded[k]);
@@ -501,7 +682,21 @@ extern "C" void PcHook_net_trick_ranked(int rider)
 {
     (void)rider;
     cAI* ai = Ai();
-    if (!PcNetFormatShowoff() || !ai || ai->NumberOfPlayersAllocated < kSlots)
+    if (ai && sSim.on && PcRaceActive() && (Jam() || sCfg.wide)) {
+        RankAll(ai);                    // round OM1b: every rider by score (L1: the game ranks riders 0 and 1 only)
+        if (!PcRollbackResimulating()) {
+            char line[200];
+            int n = 0;
+            for (int i = 0; i < ai->NumberOfPlayersAllocated && i < kSlots && n < (int)sizeof line - 24; i++)
+                n += snprintf(line + n, sizeof line - (size_t)n, "%s%d. P%d %d%s", i ? ", " : "", i + 1,
+                              SlotOfRider(ai, cGameModeMan_iCharRank[i]) + 1,
+                              cGameModeMan::uiFinalScores[cGameModeMan_iCharRank[i]],
+                              cGameModeMan::bDidNotFinish[cGameModeMan_iCharRank[i]] ? " DNF" : "");
+            HostLog("jam", "race tick %d: the places (every rider by score): %s", PcRaceTick(), line);
+        }
+        return;
+    }
+    if (!PcNetFormatShowoff() || !ai || ai->NumberOfPlayersAllocated < kShowoffSlots)
         return;
     Decide(ai, 1);
     if (!PcRollbackResimulating()) {
@@ -522,6 +717,8 @@ extern "C" int PcHook_net_contact_off(struct cRider* a, struct cRider* b)
 {
     if (PcNetMatchContactOff())
         return 1;                       // round OL1a: `contact 0`: every pair ghosted, in races and trick events
+    if (Jam())
+        return 1;                       // round OM1b: a Jam's riders are ghosts (D7)
     if (!sSim.on || !PcNetFormatShowoff())
         return 0;
     const cAI* ai = Ai();
@@ -535,13 +732,29 @@ extern "C" int PcHook_net_contact_off(struct cRider* a, struct cRider* b)
 
 extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
 {
+    if (Jam() && game && game->AI) {
+        const cAI* ai = game->AI;
+        if (sSim.outcome == kOutcomeNone)
+            RankAll(ai);                                        // (the results without the game's end: a left race)
+        char line[700];
+        int n = 0;
+        for (int k = 0; k < sCfg.slots && k < ai->NumberOfPlayersAllocated && n < (int)sizeof line - 110; k++)
+            n += snprintf(line + n, sizeof line - (size_t)n, "; %d: score %d, dnf %d, auto %d, bot_ticks %d, "
+                          "spells %d, place %d, checkpoints %d, clock_ext %d", k, sSim.score[k],
+                          cGameModeMan::bDidNotFinish[ai->Players[k]->mAIIndex] != 0, sSim.endedAuto[k],
+                          sSim.botTicks[k], sSim.spells[k], sSim.place[k] + 1, sSim.hits[k], sSim.ext[k]);
+        HostLog("race", "race %d format jam: event %s, location %d, outcome %s, winner %d%s", race,
+                EventName(sCfg.event), sCfg.location, sSim.outcome == kOutcomeDraw ? "draw" : "win", sSim.winner,
+                line);
+        return;
+    }
     if (!PcNetFormatShowoff() || !game || !game->AI)
         return;
-    if (sSim.outcome == kOutcomeNone && game->AI->NumberOfPlayersAllocated >= kSlots)
+    if (sSim.outcome == kOutcomeNone && game->AI->NumberOfPlayersAllocated >= kShowoffSlots)
         Decide(game->AI, 0);                                    // (the results without the game's end: a left race)
     char line[400];
     int n = 0;
-    for (int k = 0; k < kSlots && n < (int)sizeof line - 100; k++)
+    for (int k = 0; k < kShowoffSlots && n < (int)sizeof line - 100; k++)
         n += snprintf(line + n, sizeof line - (size_t)n, "; %d: score %d, dnf %d, auto %d, bot_ticks %d, spells %d, "
                       "discarded %d", k, sSim.score[k], sSim.finished[k] == 2, sSim.endedAuto[k], sSim.botTicks[k],
                       sSim.spells[k], sSim.discarded[k]);
@@ -552,16 +765,19 @@ extern "C" void PcNetFormatLogResults(const struct cGame* game, int race)
 extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
 {
     cAI* ai = Ai();
-    if (!PcNetFormatShowoff() || !ai || !state || ai->NumberOfPlayersAllocated < kSlots)
+    const int jam = Jam();
+    if (!(PcNetFormatShowoff() || jam) || !ai || !state || ai->NumberOfPlayersAllocated < kShowoffSlots)
         return 0;
-    if (sSim.outcome == kOutcomeNone)
+    if (sSim.outcome == kOutcomeNone && jam)
+        RankAll(ai);
+    else if (sSim.outcome == kOutcomeNone)
         Decide(ai, 0);
     char* const icon[3] = {str_gold, str_silver, str_bronze};
     for (int m = 0; m < 3; m++)
         cUIState_hideObjSafe(state, icon[m]);
-    char shown[40] = "";
+    char shown[60] = "";
     int n = 0;
-    for (int k = 0; k < kSlots; k++) {
+    for (int k = 0; k < sCfg.slots && k < ai->NumberOfPlayersAllocated; k++) {
         const cRider* r = ai->Players[k];
         const int place = cGameModeMan_iRanking[r->mAIIndex];
         if (place < 0 || place > 2 || cGameModeMan::bDidNotFinish[r->mAIIndex])
@@ -574,7 +790,7 @@ extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
     char text[40], name[16];
     SlotName(sSim.winner, name, sizeof name);
     if (sSim.winner < 0)
-        snprintf(text, sizeof text, "Draw");
+        snprintf(text, sizeof text, jam ? "A tie for first" : "Draw");
     else
         snprintf(text, sizeof text, "%s wins", name);
     const cUIState* st = state;
@@ -584,15 +800,202 @@ extern "C" int PcNetFormatResultsScreen(struct cUIState* state)
         line->setAsciiString(text);
         help->setVisible(1);
     }
-    HostLog("showoff", "results: medals %s; the outcome line \"%s\"%s", n ? shown : "none", text,
+    HostLog(jam ? "jam" : "showoff", "results: medals %s; the outcome line \"%s\"%s", n ? shown : "none", text,
             help ? "" : " (no help line on this screen)");
     return 1;
 }
 
 extern "C" void PcNetFormatRowName(int rider, char* name, int size)
 {
-    const int k = PcNetFormatShowoff() ? SlotOfRider(Ai(), rider) : -1;
+    const int k = Formatted() ? SlotOfRider(Ai(), rider) : -1;
     const size_t len = strlen(name);
     if (k >= 0 && sSim.endedAuto[k] && len + 5 < (size_t)size)
         memcpy(name + len, " AUTO", 6);
+}
+
+// ---- Jam: each rider's own clock and checkpoints (round OM1b) --------------------------------------------------
+
+/**
+ * net_checkpoint (cGMMPSlopeHandler::riderCheckpointHit, a human's checkpoint; the handler counts two riders: O1's
+ * L2). In a Jam the rider's own count rises and the checkpoint's seconds go to its own clock (sSim.ext) unless that
+ * clock had already run out (the game's test, against the AI tick); the other riders' clocks never move. In a 3-6
+ * rider trick event without a format, the game's rule over the whole field: the rider extends the one clock when its
+ * count passes every other rider's. With two riders and no format (or in a Showoff) the game's own code runs.
+ * @param player the rider index (cRider::getAIIndex)
+ * @param secs   in: the checkpoint's seconds; out (when handled): 1 when the rider took the bonus (its HUD shows it)
+ * @return 1 when handled
+ */
+extern "C" int PcHook_net_checkpoint(int player, int* secs)
+{
+    cAI* ai = Ai();
+    cGameModeMan* gm = SSXApp ? SSXApp->GameModeMan : 0;
+    if (!ai || !gm || !sSim.on || !PcRaceActive() || !(Jam() || sCfg.wide))
+        return 0;
+    const int k = SlotOfRider(ai, player);
+    if (k < 0)
+        return 0;
+    const int slope = gm->iCurrentGameEvent == kGAMEEVENT_SLOPESTYLE;
+    const short count = ++sSim.hits[k];
+    int took = 1;
+    if (Jam()) {
+        const unsigned int limit = gm->uiTimeLimit + (unsigned int)sSim.ext[k] * 60u;
+        if (slope && limit < (unsigned int)ai->AITick)
+            took = 0;                                   // its own clock had run out (the game's test)
+        else if (slope)
+            sSim.ext[k] += *secs;
+        if (!PcRollbackResimulating())
+            HostLog("jam", "race tick %d (AI %d): P%d's checkpoint %d: its clock %u -> %u s%s", PcRaceTick(),
+                    ai->AITick, k + 1, count, limit / 60, gm->uiTimeLimit / 60 + (unsigned int)sSim.ext[k],
+                    took ? "" : " (no bonus: its clock had run out)");
+        *secs = took;
+        return 1;
+    }
+    for (int i = 0; i < sCfg.slots && i < kSlots; i++)
+        if (i != k && sSim.hits[i] >= count)
+            took = 0;                                   // not ahead of the whole field: no bonus
+    if (took && slope) {
+        if (gm->uiTimeLimit < (unsigned int)ai->AITick)
+            took = 0;
+        else
+            gm->uiTimeLimit += (unsigned int)*secs * 60u;
+    }
+    if (!PcRollbackResimulating())
+        HostLog("jam", "race tick %d (AI %d): P%d's checkpoint %d (no format, %d riders): %s; the clock %u s",
+                PcRaceTick(), ai->AITick, k + 1, count, sCfg.slots, took ? "the leader's bonus" : "no bonus",
+                gm->uiTimeLimit / 60);
+    *secs = took;
+    return 1;
+}
+
+/** net_rider_clock (cRider::updateFinishTest): a Jam rider's own clock, the event's plus its checkpoints' seconds. */
+extern "C" void PcHook_net_rider_clock(struct cRider* rider, int* secs)
+{
+    if (!Jam() || !rider)
+        return;
+    const cRider* r = rider;
+    const int k = SlotOfRider(Ai(), r->mAIIndex);
+    if (k >= 0)
+        *secs += sSim.ext[k];
+}
+
+/** The slot whose view this machine shows: the watched rider's (spectating), else the local slot; -1: none. */
+static int ViewSlot()
+{
+    const int w = PcNetSpectateWatched();
+    const int k = w >= 0 ? SlotOfRider(Ai(), w) : PcRaceLocalSlot();
+    return k >= 0 && k < kSlots ? k : -1;
+}
+
+/** net_hud_clock (cOVStateHUD1P::onUpdate, the clock's ticks left): the shown rider's own clock in a Jam. */
+extern "C" void PcHook_net_hud_clock(int* ticksLeft)
+{
+    const int k = Jam() ? ViewSlot() : -1;
+    if (k >= 0)
+        *ticksLeft += sSim.ext[k] * 60;
+}
+
+/** net_sound_clock (cSSXAudio::UpdateTimedEvent, the countdown's seconds left): the local rider's own clock. */
+extern "C" void PcHook_net_sound_clock(int* secsLeft)
+{
+    const int k = Jam() ? ViewSlot() : -1;
+    if (k >= 0)
+        *secsLeft += sSim.ext[k];
+}
+
+// ---- Jam: the ghosts (presentation only) -----------------------------------------------------------------------
+
+/**
+ * rider_draw (cRider::renderBody, around the model's draw): in a Jam, while the race is live (the pre-event to the
+ * finish line; the replays draw every rider solid, as the game does), every rider but the shown one is a ghost: its
+ * model's records are blended (host/gfx's DrawCharModel asks PcNetFormatGhostAlpha). Nothing here touches the game.
+ */
+extern "C" void PcHook_rider_draw(struct cRider* rider, int begin)
+{
+    sCfg.ghost = 0;
+    if (!begin || !rider || !Jam() || !SSXApp || !SSXApp->Game)
+        return;
+    const int state = SSXApp->Game->mCurrentStateID;
+    if (state < kGFSM_PreEvent || state > kGFSM_Finishline)
+        return;
+    const cRider* r = rider;
+    const int k = SlotOfRider(Ai(), r->mAIIndex), view = ViewSlot();
+    if (k < 0 || view < 0 || k == view)
+        return;
+    sCfg.ghost = 1;
+    sCfg.ghostPos[0] = r->mPosition.x, sCfg.ghostPos[1] = r->mPosition.y, sCfg.ghostPos[2] = r->mPosition.z;
+}
+
+/**
+ * The opacity of the character part being drawn (host/gfx's DrawCharModel, @p cam the camera's world position): 1
+ * for a solid rider; a ghost's sCfg.ghostAlpha from ghostFar cm away, fading linearly to a quarter of it at ghostNear
+ * and closer, so a ghost over the camera never hides the view.
+ */
+extern "C" float PcNetFormatGhostAlpha(const float cam[3])
+{
+    if (!sCfg.ghost)
+        return 1.0f;
+    const float dx = sCfg.ghostPos[0] - cam[0], dy = sCfg.ghostPos[1] - cam[1], dz = sCfg.ghostPos[2] - cam[2];
+    const float d = __builtin_sqrtf(dx * dx + dy * dy + dz * dz);
+    float f = sCfg.ghostFar > sCfg.ghostNear ? (d - sCfg.ghostNear) / (sCfg.ghostFar - sCfg.ghostNear) : 1.0f;
+    f = f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+    const float a = sCfg.ghostAlpha * (0.25f + 0.75f * f);
+    if (sCfg.ghostLogged < 8 && (sCfg.ghostLogged++ < 4 || d < sCfg.ghostNear)) {
+        HostLog("jam", "ghost at %.0f cm from the camera: opacity %.3f", (double)d, (double)a);
+    }
+    return a;
+}
+
+// ---- Jam: each rider's pickups (an imported course's; pc/tracks/race.cpp) ---------------------------------------
+
+extern "C" int PcNetFormatPickupsPerRider(void)
+{
+    return Jam();
+}
+
+extern "C" int PcNetFormatPickupTaken(int rider, int pickup)
+{
+    const int k = Jam() ? SlotOfRider(Ai(), rider) : -1;
+    if (k < 0 || pickup < 0 || pickup >= kPickupWords * 32)
+        return 0;
+    return (sSim.taken[k][pickup >> 5] >> (pickup & 31)) & 1;
+}
+
+extern "C" void PcNetFormatPickupTake(int rider, int pickup)
+{
+    const int k = Jam() ? SlotOfRider(Ai(), rider) : -1;
+    if (k >= 0 && pickup >= 0 && pickup < kPickupWords * 32)
+        sSim.taken[k][pickup >> 5] |= 1u << (pickup & 31);
+}
+
+extern "C" int PcNetFormatPickupViewWord(int word)
+{
+    const int k = Jam() ? ViewSlot() : -1;
+    return k >= 0 && word >= 0 && word < kPickupWords ? (int)sSim.taken[k][word] : 0;
+}
+
+// ---- Jam: the start (round OM1b) -------------------------------------------------------------------------------
+
+extern "C" void* cPathSys_getStartpoint(void* paths, int type, int index);
+extern char gPaths[];
+
+/**
+ * freeroam_spawn (cRider::initPath, putAtStartpoint: the rider's start point, pc/net/freeride.cpp dispatches here
+ * first): a trick course's gate has two spots (start points of type 1, indices 0 and 1). In a Jam the riders are
+ * split evenly across them: riders 0, 2 and 4 at the first, 1, 3 and 5 at the second (ghosts: riders on one spot
+ * overlap). Without this, riders 2-5 took the course's other type-1 points or the first one's place.
+ * @return 1 when *start was replaced
+ */
+extern "C" int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint** start)
+{
+    if (!Jam() || !rider || !start)
+        return 0;
+    const cRider* r = rider;
+    const int idx = r->mAIIndex;
+    if (idx < kShowoffSlots || idx >= kSlots)
+        return 0;                                   // riders 0 and 1: the gate's own two spots already
+    void* p = cPathSys_getStartpoint(gPaths, 1, idx & 1);
+    if (!p)
+        return 0;
+    *start = (struct tPathStartpoint*)p;
+    return 1;
 }

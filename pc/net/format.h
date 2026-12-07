@@ -5,7 +5,10 @@
  *        Big Air or Super Pipe, contact on, run by SSX 3's own two-player rules (cGMMPSlopeHandler: one shared clock,
  *        the leader extends it at a checkpoint, the pickups and the world shared); a dropped rider's score frozen at
  *        the drop (AUTO) while the server's bot rides it ghosted, unfrozen on a rejoin; the result a win or a draw.
- *        **Jam** (2-6 humans, ghosted) is reserved for round OM1b: refused until then. No format: nothing changes.
+ *        **Jam** (round OM1b, section 11): 2-6 humans on the same handler, ghosts of each other (no contact, drawn
+ *        transparent), each with its own clock, checkpoints, score and pickups; every rider ranked by score, the top
+ *        three medalled. No format: nothing changes (a trick event with 3-6 riders gets the game's own rules over
+ *        the whole field: O1's L1 and L2).
  */
 #ifndef PC_NET_FORMAT_H
 #define PC_NET_FORMAT_H
@@ -22,7 +25,7 @@ struct PcRaceDesc;
 enum PcRaceFormat {
     kPcRaceFormatNone = 0,      ///< no line: the event's own rules (races, offline-style trick events)
     kPcRaceFormatShowoff = 1,   ///< "format showoff": the 1v1 trick format
-    kPcRaceFormatJam = 2        ///< "format jam": reserved for round OM1b (the parser refuses it)
+    kPcRaceFormatJam = 2        ///< "format jam": the 2-6 human ghosted trick format (round OM1b)
 };
 
 /**
@@ -39,7 +42,8 @@ const char* PcNetFormatName(int format);
 /**
  * The format's rules on a parsed descriptor: Showoff takes a trick event on path 2 (Slopestyle 2 / 1 / 1, Big Air
  * 2 / 2 / 3, Super Pipe 2 / 3 / 2) at one of that event's locations (or the imported track's location 22), exactly
- * two humans, no AI, no mission riders and no free ride; Jam is refused (round OM1b).
+ * two humans, no AI, no mission riders and no free ride; Jam the same events and locations with 2-6 humans, no AI and
+ * contact off (`contact 1` refused).
  * @param err     receives the reason when refused (may be null)
  * @return 1 when the descriptor may run, 0 when refused
  */
@@ -50,6 +54,35 @@ void PcNetFormatLoad(const struct PcRaceDesc* d);
 
 /** True while the loaded descriptor race is a Showoff. */
 int PcNetFormatShowoff(void);
+
+/** True while the loaded descriptor race is a Jam (round OM1b). */
+int PcNetFormatJam(void);
+
+struct cRider;
+struct tPathStartpoint;
+/**
+ * Round OM1b (freeroam_spawn, pc/net/freeride.cpp): a Jam's riders split evenly across the gate's two spots (riders
+ * 0, 2, 4 and 1, 3, 5). @return 1 when *start was replaced
+ */
+int PcNetFormatJamSpawn(struct cRider* rider, struct tPathStartpoint** start);
+
+/**
+ * Round OM1b: the opacity of the character part host/gfx's DrawCharModel draws, @p cam the camera's world position:
+ * 1 for a solid rider; a Jam's ghost (rider_draw) fades from its opacity far away to a quarter of it near the camera.
+ */
+float PcNetFormatGhostAlpha(const float cam[3]);
+
+/** Round OM1b: 1 while an imported course's pickups are each rider's own (a Jam; pc/tracks/race.cpp's Pickups). */
+int PcNetFormatPickupsPerRider(void);
+
+/** Whether rider index @p rider has taken pickup @p pickup (0-255) in this heat (a Jam; simulation state). */
+int PcNetFormatPickupTaken(int rider, int pickup);
+
+/** Rider index @p rider takes pickup @p pickup (a Jam: the others still can). */
+void PcNetFormatPickupTake(int rider, int pickup);
+
+/** Word @p word (pickups 32 word .. 32 word + 31) of the shown rider's taken pickups (presentation: not drawn). */
+int PcNetFormatPickupViewWord(int word);
 
 /**
  * The net session's input for @p slot at race tick @p tick came from the server's bot (kNetSlotAuto) or not: the
@@ -65,8 +98,8 @@ void PcNetFormatSetAuto(int slot, int tick, int on);
 int PcNetFormatAutoMatters(void);
 
 /**
- * PcRaceTickInput (each simulated tick's start, re-simulated ones too): each slot's AUTO state for the tick; a new
- * AUTO spell freezes the rider's score, a handover unfreezes it; a frozen score is held.
+ * PcRaceTickInput (each simulated tick's start, re-simulated ones too; a Showoff or a Jam): each slot's AUTO state
+ * for the tick; a new AUTO spell freezes the rider's score, a handover unfreezes it; a frozen score is held.
  */
 void PcNetFormatTickBegin(struct cGame* game);
 

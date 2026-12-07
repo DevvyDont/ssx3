@@ -45,6 +45,11 @@ extern "C" const sGfxModelMesh* PcTracksFlagMesh(const tInstanceRecord* inst, co
 extern "C" const tMaterialBlockRecord* PcTracksCrowdMaterial(const tInstanceRecord* inst,
                                                              const tMaterialBlockRecord* material);
 extern "C" int PcTracksTranslucentState(int* aref, int* keep);
+extern "C" float PcNetFormatGhostAlpha(const float cam[3]);     // round OM1b: a Jam's ghosts (pc/net/format.cpp)
+extern "C" int PcTracksPickupHidden(const tInstanceRecord* inst); // round OM1b: a Jam's own pickups (pc/tracks)
+
+/** Round OM1b: the opacity of the character part DrawCharModel is drawing (1: solid; below: a Jam's ghost). */
+static float sCharGhost = 1.0f;
 
 /**
  * Round T5F13: 1 while RenderModel files an imported track's sorted translucent context in Tricky's state
@@ -1360,7 +1365,7 @@ void cPCGraphicsMan::RenderModel(const tInstanceRecord* instance, const tMateria
     GFX_SLOT("RenderModel", "%p, %g, 0x%x", (const void*)instance, opacity, flags);
     mStats.mModelCalls++;
     mFrameHas3D = 1;
-    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance) {
+    if (cRenderToggles_m_DisableMeshes != 0 || opacity == 0.0f || !instance || PcTracksPickupHidden(instance)) {
         mStats.mModelSkipped++;
         return;
     }
@@ -1791,6 +1796,21 @@ int cPCGraphicsMan::addCharRecord(const sGfxCharMesh* mesh, int chunk, int envPa
         st.mClampV = clamp == 3 || clamp == 1;
         st.mWriteMask |= kGfxWriteNoAlpha;      // round V2: FRAME_2 FBMSK 0xFF000000 (flipDisplayBuffers)
     }
+    if (sCharGhost < 1.0f) {
+        // round OM1b: a Jam's ghost (MODES_ONLINE section 11): the main pass blended by FIX, Cs x ghost + Cd x (1 -
+        // ghost) (GS ALPHA A Cs, B Cd, C FIX, D Cd); the environment pass's FIX scaled the same, or left out when its
+        // blend does not go through FIX. The depth test and write stay the chunk's.
+        const int fix = (int)(sCharGhost * 128.0f + 0.5f);
+        if (envPass) {
+            if (st.mBlendC != 2)
+                return 0;
+            st.mBlendFix = (unsigned char)(st.mBlendFix * fix / 128);
+        } else {
+            st.mBlend = 1;
+            st.mBlendA = 0, st.mBlendB = 1, st.mBlendC = 2, st.mBlendD = 1;
+            st.mBlendFix = (unsigned char)fix;
+        }
+    }
     st.mPerspective = 1;
     st.mMipmap = 1;
     const int* sc = mViewport.mScissor;
@@ -1920,6 +1940,14 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
     if (cRenderToggles_m_DisablePlayerStrips != 0 || !header || !data || !GfxCharsEnabled() || GfxLean())
         return;
     mRecordOwner = data;                // round F1: the character records' owner (one rider's model data)
+    {
+        const t4Matrix* view = GetView();   // round OM1b: the camera's world position (-(t R^T)), for the fade
+        float cam[3] = {0.0f, 0.0f, 0.0f};
+        for (int e = 0; view && e < 3; e++)
+            cam[e] = -(view->row[3].x * view->row[e].x + view->row[3].y * view->row[e].y
+                       + view->row[3].z * view->row[e].z);
+        sCharGhost = PcNetFormatGhostAlpha(cam);
+    }
     sDrawState* ds = m_pCurrentDrawState;
     ds[1] = ds[0];
     m_pCurrentDrawState = ++ds;
@@ -2035,6 +2063,7 @@ void cPCGraphicsMan::DrawCharModel(const tMdfModelHeader* header, const char* da
     m_pCurrentDrawState = ds - 1;
     SetField(&m_pCurrentDrawState->m_bitGroups[0], 6, 4, 0);
     SetField(&m_pCurrentDrawState->m_bitGroups[3], 0, 30, 0);
+    sCharGhost = 1.0f;
     if (mStatsEvery)
         mStats.mCharMs += GfxNowMs() - t0;
 }

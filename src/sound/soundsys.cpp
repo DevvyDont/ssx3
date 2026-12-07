@@ -5597,6 +5597,7 @@ void cSSXAudio::UpdateTimedEvent()
     }
     int elapsedSec = (int)((float)((cAI*)cAudioInterface_getAI())->EventTimerTick * 0.01666666753590107f);
     int secsLeft = (fptoui((float)gameModeMan->uiTimeLimit * 0.01666666753590107f) - elapsedSec) % 3600;
+    PC_HOOK(net_sound_clock, &secsLeft); // PC: online Jam: the local rider's own clock (pc/net/format.cpp)
     if (secsLeft <= 0) {
         return;
     }

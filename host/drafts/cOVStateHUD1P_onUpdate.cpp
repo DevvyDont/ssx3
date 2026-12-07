@@ -385,6 +385,7 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
             }
             if (warn) {
                 t = func_004139F8((float)SSXApp->GameModeMan->uiTimeLimit * 0.01666666753590107f) * 60 - t;
+                PC_HOOK(net_hud_clock, &t); // PC: online Jam: the local rider's own clock (pc/net/format.cpp)
             }
         } else {
             warn = ev->MissionTicksDir < 0;

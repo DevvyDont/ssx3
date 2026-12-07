@@ -109,7 +109,7 @@ freeroam_section	src/seg/seg_1FBE38.cpp:SectionFunc	a multi-rider free ride: a w
 freeroam_game_mode	src/seg/seg_1FBE38.cpp:SetGameModeFunc	a multi-rider free ride: the event gates are ignored (pc/net/freeride.cpp)	freeride
 freeroam_cash	src/ai/ridermetrix.cpp:cRiderMetrix::evAddCash	a multi-rider free ride: no money (pc/net/freeride.cpp)	freeride
 freeroam_collectible	src/ai/computer.cpp:cRider::flagEventAddCollectible	a multi-rider free ride: no collectibles (pc/net/freeride.cpp)	freeride
-freeroam_spawn	src/ai/computer.cpp:cRider::initPath; src/ai/rider.cpp:cRider::putAtStartpoint, cRider::putAtDropOffBC	a multi-rider free ride: every rider starts at the host's start point, in a row (pc/net/freeride.cpp)	freeride
+freeroam_spawn	src/ai/computer.cpp:cRider::initPath; src/ai/rider.cpp:cRider::putAtStartpoint, cRider::putAtDropOffBC	a multi-rider free ride: every rider starts at the host's start point, in a row (pc/net/freeride.cpp); a Jam: riders 2-5 across the gate's two spots (pc/net/format.cpp; round OM1b)	freeride
 freeroam_finish	src/ai/computer.cpp:cRider::flagEventPathEvent	a multi-rider free ride: never the game's finish; finish zones on records each rider's first finish line (pc/net/freeride.cpp)	freeride
 freeroam_mission	src/wscript/wscriptman.cpp:cWScriptMan::doMissionCmd; src/fe/fepopupmisc.cpp:requestMessageCenter	a multi-rider free ride: no missions and no message center (their menus pause every rider); every query answers 0 (pc/net/freeride.cpp)	freeride
 freeroam_paths	src/ai/ai.cpp:cAI::swaploadInjectedPathFile	a multi-rider free ride keeps its start location's path file (the path system is one per game; per-rider paths are the next step) (pc/net/freeride.cpp)	freeride
@@ -131,3 +131,8 @@ net_end_yes	src/fe/ovtemplatedialog.cpp:cOVTemplate_Dialog::onWidgetEvent	online
 quirk_preevent_title	src/fe/ovstatepause.cpp:cOVState_MULTI_PREEVENT::onCreateScreen	retail register leftover: "title2" "%s - %s" gets the event the PS2 passed in $a3 (pc/quirks.cpp; round QK1)	-
 quirk_bx_find_one_of	src/bx/bxstring.cpp:cBXString_findOneOf	retail register leftover: strpbrk gets the set the PS2 passed in $a1 (pc/quirks.cpp; round QK1)	-
 quirk_bx_find	src/bx/bxstring.cpp:cBXString::find1	retail register leftover: strstr gets the substring the PS2 passed in $a1 (pc/quirks.cpp; round QK1)	-
+net_checkpoint	src/main/gamemode.cpp:cGMMPSlopeHandler::riderCheckpointHit	online Jam: each rider's own checkpoint count and clock (a checkpoint extends that rider's clock only); 3-6 riders without a format: the game's leader rule over the whole field, no write past the handler's two counts (L2) (pc/net/format.cpp; round OM1b)	jam
+net_rider_clock	src/ai/rider.cpp:cRider::updateFinishTest	online Jam: a rider times out on its own clock (the event's plus its own checkpoints' seconds) (pc/net/format.cpp; round OM1b)	jam
+net_hud_clock	host/drafts/cOVStateHUD1P_onUpdate.cpp:cOVStateHUD1P::onUpdate	online Jam: the HUD's clock is the local rider's own (pc/net/format.cpp; round OM1b)	jam
+net_sound_clock	src/sound/soundsys.cpp:cSSXAudio::UpdateTimedEvent	online Jam: the countdown's beeps follow the local rider's own clock (pc/net/format.cpp; round OM1b)	jam
+rider_draw	src/ai/rider.cpp:cRider::renderBody	online Jam: the other riders are drawn as ghosts (transparent, fading near the camera; presentation only) (pc/net/format.cpp; round OM1b)	jam
