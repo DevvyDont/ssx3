@@ -150,7 +150,7 @@ struct Force {
     float zTarget;          ///< kForceSnap: the height it lifts to (world z, cm)
     float snap;             ///< kForceSnap: within this below zTarget the rider is moved to it (cm)
     /** kForceLap: the box's bottom (z), centre x / y, side axis x / y; kForceTubeEnd: three exit directions (9) and
-     *  speeds (3, cm/s) */
+     *  speeds (3, cm/s); kForceRandom: the second direction (3) */
     float extra[12];
 };
 
@@ -184,11 +184,11 @@ struct Pickup {
 enum {
     kMaxVolumes = 512,      ///< more than any Tricky world's reset objects (Elysium 256)
     kMaxForces = 128,       ///< Megaplex 42
-    kMaxTriggers = 128,     ///< Megaplex 16
-    kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
+    kMaxTriggers = 512,     ///< Megaplex 16; SSX 2000's Mesa 45 (its fences and breakables: T7D)
+    kMaxTargets = 512,      ///< Megaplex 12 (6 doors, each drawn + its collision carrier); SSX 2000's Mesa 90
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 16,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 17,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -196,7 +196,8 @@ enum {
                             ///< word's kRulePowerUpTopSpeed; 13 (R4C): the catch-up's course values, the rules
                             ///< word's kRuleCatchup (pc/tracks/catchup.cpp); 14 (R4D): the rules word's
                             ///< kRuleRailBoardSpheres; 15 (T5F6): a pickup's animated part (SpinBox); 16
-                            ///< (T5F15): a reset volume's Tricky test (TrickyTouches)
+                            ///< (T5F15): a reset volume's Tricky test (TrickyTouches); 17 (T7D): a force's
+                            ///< kForceRandom, the rules word's kRuleResetOwnPath
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
     kBehHeader2 = 32,
     kBehHeader3 = 36,
@@ -218,6 +219,8 @@ enum {
     kRulePowerUpTopSpeed = 8,   ///< the rules word: a speed power-up rides at a full boost's top speed (version 12;
                                 ///< hook track_powerup_speed)
     kRuleCatchup = 16,          ///< the rules word: Tricky's catch-up (hook track_warp; version 13's course values)
+    kRuleResetOwnPath = 1 << 18,        ///< the rules word: SSX 2000's reset placement, the rider's own AI path at
+                                        ///< its own position (version 17; hook track_reset_path, aipath.cpp)
     kRuleRailBoardSpheres = 1 << 17,    ///< the rules word: a railslide's object test with the board spheres (version
                                         ///< 14; hook track_rail_spheres)
     kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
@@ -228,6 +231,8 @@ enum {
     kForceSnap = 2,
     kForceLap = 4,          ///< Tricky's LapBoost (0x140b90; version 3's flag 4 was the port's stand-in, read as this)
     kForceTubeEnd = 8,      ///< Tricky's TubeEndBoost (0x1418a8): the exit LapBoost picked
+    kForceRandom = 16,      ///< version 17: SSX 2000's RandomBoost (0x127f80): a direction drawn between `dir` and
+                            ///< extra[0..2] at a rider's first contact
     kTestPosition = 0,      ///< a member before version 8: the rider's position inside the (grown) box
     kTestSphereBox = 1,     ///< the world boxes overlap and the rider's sphere reaches the object's box (0x23b6e8)
     kTestSphereMesh = 2,    ///< the world boxes overlap and the rider's sphere reaches one of its triangles
@@ -263,6 +268,9 @@ const float kAirStart = 100.0f;
  */
 const float kRiderSphere = 100.0f;
 
+/** SSX 2000's RandomBoost (0x127f80): an axis whose half difference is at most this is not drawn on (gp-29880). */
+const float kRandomFlat = 0.005f;
+
 /**
  * The forces' per-rider state: LapBoost's, Tricky's node +100[k] (lifting) and its exit table (0x31d338, read by
  * TubeEndBoost); each ZBoost's catch (its node +100[k], 0x141cd8), a bit per force.
@@ -270,7 +278,10 @@ const float kRiderSphere = 100.0f;
 struct LapRider {
     unsigned char lifting;
     unsigned char exit;
+    unsigned char randForce;    ///< 1 + the RandomBoost whose drawn direction randDir holds, 0 none (SSX 2000's node
+                                ///< keeps one per rider, +288[k]; one per rider here: a track has one RandomBoost)
     unsigned int caught;    ///< the ZBoosts holding the rider (Force::catchBit; at most 32 per world)
+    float randDir[3];
 };
 /**
  * The state of AI tick `tick` (after its forces): kept per tick so a rollback's re-simulation reads the state of the
@@ -504,9 +515,10 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         vsize = kVolumeSize16;
     const unsigned int psize = ver >= 15 ? kPickupSize15 : ver >= 11 ? kPickupSize11 : kPickupSize;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
-                                kRuleCatchup | kRuleRailBoardSpheres) ||
+                                kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
-        (ver < 14 && (rules & kRuleRailBoardSpheres)))
+        (ver < 14 && (rules & kRuleRailBoardSpheres)) || (ver < 17 && (rules & kRuleResetOwnPath)) ||
+        ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
@@ -569,8 +581,10 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
             f.world[j] = fsize >= kForceSize8 ? LeF(p + 128 + 4 * j) : 0.0f;
         f.test = fsize >= kForceSize8 ? Le32(p + 152) : (unsigned int)kTestPosition;
         unsigned int k = fsize >= kForceSize8 ? Le32(p + 156) : 0;
-        if (f.test > kTestBounds || (k != 0) != (f.test == kTestSphereMesh) || k > ntri - tri)
-            HostFatal("tracks", "%s: %s: force %u: test %u, %u triangles", world, want, i, f.test, k);
+        if (f.test > kTestBounds || (k != 0) != (f.test == kTestSphereMesh) || k > ntri - tri ||
+            ((f.flags & kForceRandom) && (ver < 17 || (f.flags & (kForceLap | kForceTubeEnd | kForceSnap)))))
+            HostFatal("tracks", "%s: %s: force %u: test %u, %u triangles, flags %#x", world, want, i, f.test, k,
+                      f.flags);
         f.box.tri0 = (int)tri;
         f.box.ntri = (int)k;
         tri += k;
@@ -1502,8 +1516,42 @@ int LapBoost(cRider* r, const Force& f, LapRider& st)
 }
 
 /**
- * The forces on rider @p r (not resetting), its state @p st: each force that acts on it (Acts) acts once a tick, in
- * the box order; a rider no LapBoost acts on is not lifting (0x141144).
+ * A uniform draw in [-1, 1) from AI tick @p tick, rider @p rider, force @p k and axis @p axis: the port's stand-in for
+ * SSX 2000's random 0x210a00 (its game generator), a pure function of game state so every peer and every rollback
+ * re-simulation draws the same (a 32-bit integer hash).
+ */
+float RandomUnit(int tick, int rider, int k, int axis)
+{
+    unsigned int h = (unsigned int)tick * 0x9E3779B1u ^ (unsigned int)(rider * 4 + axis) * 0x85EBCA77u ^
+                     (unsigned int)k * 0xC2B2AE3Du;
+    h ^= h >> 15;
+    h *= 0x2C1B3C6Du;
+    h ^= h >> 12;
+    h *= 0x297A2D39u;
+    h ^= h >> 15;
+    return (float)(h >> 8) * (2.0f / 16777216.0f) - 1.0f;
+}
+
+/**
+ * SSX 2000's RandomBoost's draw (0x127f80) for force @p f: the mid-point of its two directions plus, on each axis whose
+ * half difference is over 0.005 (gp-29880, kRandomFlat), a uniform term within it; normalised (vrsqrt).
+ */
+void RandomDir(const Force& f, int tick, int rider, int k, float* out)
+{
+    float n2 = 0.0f;
+    for (int a = 0; a < 3; a++) {
+        const float h = AbsF(f.dir[a] - f.extra[a]) * 0.5f;
+        out[a] = (f.dir[a] + f.extra[a]) * 0.5f + (h > kRandomFlat ? RandomUnit(tick, rider, k, a) * h : 0.0f);
+        n2 += out[a] * out[a];
+    }
+    const float inv = n2 > 0.0f ? 1.0f / __builtin_sqrtf(n2) : 0.0f;
+    for (int a = 0; a < 3; a++)
+        out[a] *= inv;
+}
+
+/**
+ * The forces on rider @p r (not resetting), its state @p st at AI tick @p tick: each force that acts on it (Acts)
+ * acts once a tick, in the box order; a rider no LapBoost acts on is not lifting (0x141144).
  * - ZBoost (0x141cd8): a rider it acts on is caught (its bit in @p st); a caught rider at or above the target height
  *   is let go; within `snap` below it, it is put at the target; else a rider in a wipeout is put back in the air
  *   (Unwipe), the boost applies (the gap from the whole velocity) and then the horizontal velocity is zeroed. The
@@ -1511,7 +1559,7 @@ int LapBoost(cRider* r, const Force& f, LapRider& st)
  *   it, below the target).
  * - LapBoost, TubeEndBoost and Boost act while it acts on the rider (Boost's update 0x140688, mode 1).
  */
-void Forces(cRider* r, LapRider& st)
+void Forces(cRider* r, LapRider& st, int tick)
 {
     const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
     RiderBody b;
@@ -1550,6 +1598,8 @@ void Forces(cRider* r, LapRider& st)
             if (f.test != kTestPosition && r->getMotionState() == MS_Wipeout)
                 Unwipe(r);                          // 0x141e60: Tricky's motion state 5
         } else if (!acts) {
+            if ((f.flags & kForceRandom) && st.randForce == k + 1)
+                st.randForce = 0;                   // 0x1281b8: a tick without contact forgets the draw
             continue;
         }
         if (f.flags & kForceLap) {
@@ -1572,6 +1622,15 @@ void Forces(cRider* r, LapRider& st)
             const int e = st.exit < kExits ? st.exit : 0;
             dir = f.extra + 3 * e;
             target = f.extra[9 + e];
+        } else if (f.flags & kForceRandom) {        // RandomBoost (0x127f80): drawn at the first contact, then held
+            if (st.randForce != k + 1) {
+                RandomDir(f, tick, r->mAIIndex, k, st.randDir);
+                st.randForce = (unsigned char)(k + 1);
+                if (!PcRollbackResimulating())
+                    HostLog("tracks", "rider %d: RandomBoost %d draws (%.3f, %.3f, %.3f)", r->mAIIndex, k,
+                            st.randDir[0], st.randDir[1], st.randDir[2]);
+            }
+            dir = st.randDir;
         }
         const int flat = (f.flags & kForceSnap) && (f.flags & kForceFlat);
         if (flat && f.test == kTestPosition) {      // a member before version 8: the horizontal motion stops first
@@ -1706,7 +1765,7 @@ extern "C" void PcTracksTickInput(struct cGame* game)
         if (!r || r->getMotionState() == kRiderResetting)
             continue;
         if (lap)
-            Forces(r, lap->rider[i]);
+            Forces(r, lap->rider[i], lap->tick);
         if (r->mFinishTime >= 0.0f)
             continue;
         const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
@@ -1767,6 +1826,12 @@ extern "C" void PcHook_track_rail_spheres(cRider* rider)
     cRiderSphereTree* tree = rider->mSphereTree;
     if (tree)
         tree->sphMask = kRailObjectMask;
+}
+
+/** Whether the picked world takes SSX 2000's reset placement (the rules word's kRuleResetOwnPath; aipath.cpp). */
+extern "C" int PcTracksResetOwnPath(void)
+{
+    return PcTracksActive() && (sRace.rules & kRuleResetOwnPath) != 0;
 }
 
 /** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */

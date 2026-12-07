@@ -50,6 +50,7 @@ int PcTracksActive(void);
 /** Tricky's AI path rules (round R4, pc/tracks/aipath.cpp): whether the picked world takes its reset placement and its
  * path switch (the rules word), and the reset leads dropped when the race's behaviours are (PcTracksRaceClear). */
 int PcTracksResetAhead(void);
+int PcTracksResetOwnPath(void);
 int PcTracksPathWeights(void);
 void PcTracksResetClear(void);
 /** Tricky's catch-up (round R4C, pc/tracks/catchup.cpp): whether the picked world takes it (the rules word), its

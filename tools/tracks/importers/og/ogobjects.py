@@ -411,7 +411,8 @@ def build(track, out, tex_base, n_tex, unsupported):
         unsupported.append({'source': 'og:%s.WDF:lights' % up,
                             'what': '%d lights: used through each instance\'s baked light matrices' % lights})
     unsupported.append({'source': 'og:%s.WFX:effects' % up,
-                        'what': '%d effects (%d bytes of records) and %d slot sets: behaviours (T7D)'
+                        'what': '%d effects (%d bytes of records) and %d slot sets: the hit chains in '
+                                'ogbehaviours.py; the start (entry 0) and other entries not run (OG.md 15)'
                                 % (len(fx['effect_index']), len(fx['stream']), len(fx['slots']))})
     return {'models': len(out.models), 'vertices': len(verts), 'instances': len(out.instances),
             'cmodels': len(cmodels), 'records': len(records), 'rails': len(rails), 'null_inv': null_inv,

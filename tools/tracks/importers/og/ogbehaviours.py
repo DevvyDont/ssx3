@@ -1,0 +1,308 @@
+"""SSX (2000)'s object behaviours -> the Track IR's behaviours chunk: forces, pickups and dead toggles (round T7D;
+notes/tracks/OG.md 15; IR.md 13, 16, 21, 25, 28, 30, 42). Standard library only.
+
+Sources, all on the user's disc, read only: the .wfx's slot sets and effect records (wfx.py), the instances (.wdf,
+ogobjects.py) and the .wdr models' mesh boxes. What each record does was read in SLUS_200.95's effect reader 0x123098
+(an 18-way jump table at 0x2a8d90) and described in OG.md 15, not transcribed:
+
+- An effect is a list of records (u16 type, u16 size, payload). Type 0 makes a node on the effect's owner (its i32
+  +4 the node type, the payload after it; 0x1234c8): the node classes are Tricky's (the allocator's names: Roller,
+  Debounce, Counter, Boost, Timer, Rail, UVScroll, TexFlip, Fence, Flag, Cracked, LapBoost, RandomBoost, CrowdBox,
+  ZBoost, UVScrollTexFlip, cMeshAnim, TrickTrigger, Particle, AnimObject, AnimCombo, AnimTexFlip; State 5 at
+  0x122488) and so are the type numbers; a node's fields are Tricky's (TRICKY.md 13.2) 4 bytes earlier.
+- A rider's hit runs entry 1 of the instance's slot set (0x10f6cc -> 0x122e10 -> 0x222970(.., 1)); the owner is the
+  instance, the rider the one that hit it. Type 6 runs effect (+12) on another instance (u16 cell +4, u16 index +8;
+  0x123304: the instance looked up in the world's table 0x299cc8, a new effect player on it with the same rider).
+- Forces (`force`; the port's Boost rule, pc/tracks/race.cpp Forces):
+  - Boost (7): i16 mode +8, f32 seconds +12, rate +16, target m/s +20, dir +24 (0x127240). Its update (0x127440)
+    adds dir * (target - v . dir) * rate / 60 to a rider in contact with the owner (0x1223c8 -> 0x21ed18, the
+    object's own collision test). Mode 1 lives while a rider is in contact or for its seconds; mode 0 never dies and
+    acts on every contact unless a signal 1 (record 2 / 8) has paused it for its seconds. Both act on contact only, so
+    both are the port's force (a pause started by another object's chain is not run: listed).
+  - LapBoost (15): rate +8, target +12, dir +16 (0x1276f8). Its update (0x127918) is Tricky's (TRICKY.md 13.2): the
+    pairs of the owner's world box alone (no contact test), a rider in a wipeout damped x 0.95, no lift beyond 10 m
+    from the box's vertical axis, the first lifted tick nudges it 20 cm in and 10 cm up, then x 0.92 and the boost;
+    a rider whose laps left were 0 at its arrival is let through (+88[k] < 0). OG has no exit table (no TubeEndBoost).
+  - ZBoost (18): rate +8, target +12, dir +16, f32 target height +28 (0x128270); **no snap field**: its update
+    (0x128450) snaps a caught rider within 40,000 cm below the target to it (gp-29868 = 0x2c1b44, ZBOOST_SNAP), else
+    unwipes it (state 5), boosts it and zeroes its horizontal velocity; it lets go at the target height. Tricky's
+    ZBoost with that snap.
+  - RandomBoost (16): a Boost (0x127e20 calls 0x127240) with a second direction +36 (`random`, IR 1.33): at a
+    rider's first contact (0x127f80) the direction is drawn per axis between the two (uniform, 0x210a00) and
+    normalised; it holds while the rider stays in contact (0x1281b8 forgets it after a tick without one).
+- Pickups (`pickup`; the port's rules, IR 1.10 / 1.17 / 1.21): record 13 (0x10ac10: in Showoff, modes 3 / 5, a rider
+  in the air or on a rail raises its trick multiplier to the value, 0x136ec8: Tricky's gem record 14), 16 (0x10ae78:
+  the speed power-up timer +172 = max(itself, value): Tricky's 17) and 17 (0x10ae98: the trick power-up timer +176 =
+  max, +180 = 1: Tricky's 18); a State node of argument 2 in the chain makes the object dead (DeadNode 0x1226c0:
+  live flags' hit, solid and shown bits cleared).
+- Dead toggles (`toggle` hide + no_collision): a hit chain that makes another instance dead (type 6 -> an effect
+  holding State 2), or its own drawn or solid instance dead (a breakable, a trigger that disappears). Only what a hit
+  runs at once counts: the records after a wait (3) or a speed test (4: Mesa's rolling pipes break at 75 km/h, 2 s
+  later) are listed, not run. OG's hit
+  runs the chain before the solid response (0x10f6d4 tests the solid bit after 0x122e10), so the trigger box is the
+  object's collision box grown by the rider's sphere (Tricky's and SSX 3's 100 cm, RIDER_SPHERE) [I: OG's sphere].
+Every other node and record goes to `unsupported` with its count (OG.md 15 has the table).
+"""
+import math
+import struct
+from collections import Counter
+
+import race as tricky_race          # importers/tricky: mesh_tris (a mesh's world triangles)
+
+NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8, RESET = 0, 2, 3, 4, 6, 8, 12
+GEM, SPEED, TRICK = 13, 16, 17
+PICKUPS = {GEM: 'trick_multiplier', SPEED: 'speed_boost', TRICK: 'trick_boost'}
+NODE_NAMES = {0: 'Roller', 2: 'Debounce', 5: 'State', 6: 'Counter', 7: 'Boost', 8: 'Timer', 9: 'Rail',
+              10: 'UVScroll', 11: 'TexFlip', 12: 'Fence', 13: 'Flag', 14: 'Cracked', 15: 'LapBoost',
+              16: 'RandomBoost', 17: 'CrowdBox', 18: 'ZBoost', 19: 'UVScrollTexFlip', 20: 'cMeshAnim',
+              21: 'TrickTrigger', 22: 'Particle', 256: 'AnimObject', 257: 'AnimDelta', 258: 'AnimCombo',
+              259: 'AnimTexFlip'}
+RECORD_NAMES = {0: 'node', 1: 'particle', 2: 'signal', 3: 'wait', 4: 'speed test', 5: 'time', 6: 'apply effect',
+                7: 'sound', 8: 'signal', 9: 'anim start / stop', 10: 'anim stop', 11: 'sound stop', 12: 'reset',
+                13: 'trick multiplier', 14: 'time', 15: 'time', 16: 'speed boost', 17: 'trick boost'}
+BOOST, LAPBOOST, RANDOMBOOST, ZBOOST = 7, 15, 16, 18
+FORCE_NODES = {BOOST: 'Boost', LAPBOOST: 'LapBoost', RANDOMBOOST: 'RandomBoost', ZBOOST: 'ZBoost'}
+STATE, STATE_DEAD = 5, 2
+ZBOOST_SNAP = 40000.0       # cm: 0x128450 compares the gap below the target with gp-29868 (0x2c1b44 = 40,000.0)
+RIDER_SPHERE = 100.0        # cm: the rider sphere the port's forces test (race.cpp kRiderSphere) [I: OG's own]
+HIT_SLOT = 1
+F_DRAWN, F_HITS, F_SOLID = 0x1, 0x20, 0x80
+M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
+SERIAL = 'SLUS_200.95'
+
+
+def _bits(x):
+    return struct.unpack('<I', struct.pack('<f', x))[0]
+
+
+def _h(x):
+    return '%08x' % _bits(x)
+
+
+def records(fx, e):
+    """Effect @p e's records: [(type, payload bytes after the 4-byte header)]."""
+    n, off = fx['effect_index'][e]
+    out, p = [], off
+    for _ in range(n):
+        t, size = struct.unpack_from('<HH', fx['stream'], p)
+        out.append((t, fx['stream'][p + 4:p + size]))
+        p += size
+    return out
+
+
+def _f(b, o):
+    return struct.unpack_from('<f', b, o - 4)[0]      # o: the offset in the record (header included)
+
+
+def _i(b, o):
+    return struct.unpack_from('<i', b, o - 4)[0]
+
+
+def nodes(recs):
+    """The node records of a record list: [(node type, payload)]."""
+    return [(_i(b, 4), b) for t, b in recs if t == NODE and len(b) >= 4]
+
+
+def _unit(v):
+    n = math.sqrt(sum(x * x for x in v))
+    return [x / n for x in v] if n > 0 else None
+
+
+def _force(kind, b):
+    """(dir, target m/s, rate 1/s, flat, z target or None, snap cm, second dir or None) of force node @p b."""
+    if kind == BOOST:
+        return [_f(b, 24), _f(b, 28), _f(b, 32)], _f(b, 20), _f(b, 16), False, None, 0.0, None
+    if kind == RANDOMBOOST:
+        return ([_f(b, 24), _f(b, 28), _f(b, 32)], _f(b, 20), _f(b, 16), False, None, 0.0,
+                [_f(b, 36), _f(b, 40), _f(b, 44)])
+    if kind == LAPBOOST:
+        return [_f(b, 16), _f(b, 20), _f(b, 24)], _f(b, 12), _f(b, 8), False, None, 0.0, None
+    return [_f(b, 16), _f(b, 20), _f(b, 24)], _f(b, 12), _f(b, 8), True, _f(b, 28), ZBOOST_SNAP, None
+
+
+def _rows(ins):
+    m = ins['matrix']
+    return m, [m[0:3], m[4:7], m[8:11]]
+
+
+def _obox(m, rows, lo, hi, margin):
+    """An oriented box (centre, axes as hex) of model-space box lo..hi through instance matrix rows, grown by
+    @p margin cm on every side."""
+    mid = [(lo[i] + hi[i]) / 2 for i in range(3)]
+    centre = [m[12 + j] + sum(mid[i] * rows[i][j] for i in range(3)) for j in range(3)]
+    axes = []
+    for i in range(3):
+        norm = math.sqrt(sum(x * x for x in rows[i])) or 1.0
+        half = (hi[i] - lo[i]) / 2 * norm + margin
+        axes.append([_h(rows[i][j] / norm * half) for j in range(3)])
+    return [_h(x) for x in centre], axes
+
+
+def _boxes(ins, fx, models):
+    """The object's collision boxes in model space: [(lo, hi)]: a mesh object's vertex box, a box object's .wdr mesh
+    boxes (0x21f3f4, OG.md 14.4), else []."""
+    if ins['method'] == M_MESH and 0 <= ins['cmodel'] < len(fx['cmodels']) and fx['cmodels'][ins['cmodel']]:
+        vs = [v[:3] for piece in fx['cmodels'][ins['cmodel']] for v in piece['verts']]
+        return [([min(v[i] for v in vs) for i in range(3)], [max(v[i] for v in vs) for i in range(3)])]
+    if ins['method'] == M_BOX and 0 <= ins['model'] < len(models):
+        return [(list(r['box'][0:3]), list(r['box'][3:6])) for r in models[ins['model']]['meshes']]
+    return []
+
+
+def _world_box(ins):
+    return [_h(x) for x in list(ins['min']) + list(ins['max'])]
+
+
+def _trigger_box(ins, fx, models):
+    """A toggle's trigger box: the object's collision box (one: the union of a box object's mesh boxes) grown by the
+    rider's sphere, or its world box grown so."""
+    m, rows = _rows(ins)
+    bx = _boxes(ins, fx, models)
+    if bx:
+        lo = [min(b[0][i] for b in bx) for i in range(3)]
+        hi = [max(b[1][i] for b in bx) for i in range(3)]
+        return _obox(m, rows, lo, hi, RIDER_SPHERE)
+    ident = (1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0.0, 0.0, 0.0, 1.0)
+    return _obox(ident, [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)], ins['min'], ins['max'], RIDER_SPHERE)
+
+
+def _test(ins, fx, models):
+    """The force / pickup test of the object (IR 1.14 / 1.17): ('sphere_mesh', tris) for a mesh object,
+    ('sphere_box', (centre, axes)) for a box object of one mesh box, else None."""
+    if ins['method'] == M_MESH and 0 <= ins['cmodel'] < len(fx['cmodels']) and fx['cmodels'][ins['cmodel']]:
+        return 'sphere_mesh', tricky_race.mesh_tris(fx['cmodels'][ins['cmodel']], list(ins['matrix']))
+    bx = _boxes(ins, fx, models)
+    if ins['method'] == M_BOX and len(bx) == 1:
+        m, rows = _rows(ins)
+        return 'sphere_box', _obox(m, rows, bx[0][0], bx[0][1], 0.0)
+    return None
+
+
+def build(up, fx, models, instances, names, ir_ids, unsupported, prov):
+    """The behaviours of track @p up: forces, pickups and dead toggles (see the module's note). @p fx: wfx.read;
+    @p models: wdr.read; @p instances: [(cell, index, decoded instance)]; @p ir_ids: the provenance ids of the IR's
+    instances (a toggle or pickup names only those). @return ([behaviour], Counter of what was mapped)"""
+    by_ck = {(cell, k): ins for cell, k, ins in instances}
+    sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
+    out, mapped, other, started = [], Counter(), Counter(), Counter()
+    toggles = {}                    # target (cell, k) -> [trigger boxes], in the instances' order
+
+    def ungated(recs):
+        """The records a hit runs at once: those before the first wait (record 3: the player sleeps) or speed test
+        (record 4: 0x12321c ends the effect when the rider's speed fails it)."""
+        for k, (t, b) in enumerate(recs):
+            if t in (WAIT, SPEED_TEST):
+                return recs[:k], True
+        return recs, False
+
+    def dead(e):
+        now, _ = ungated(records(fx, e))
+        return any(k == STATE and len(b) >= 8 and _i(b, 8) == STATE_DEAD for k, b in nodes(now))
+    for cell, k, ins in instances:
+        if not ins['flags'] & F_HITS or ins['method'] == M_NONE or not 0 <= ins['slots'] < len(fx['slots']):
+            continue                # no hit report or no collision: its hit effect never runs
+        e = fx['slots'][ins['slots']][HIT_SLOT]
+        if e < 0:
+            continue
+        recs, gated = ungated(records(fx, e))
+        if gated:
+            later = records(fx, e)[len(recs):]
+            for t, b in later:
+                what = 'node %d (%s)' % (_i(b, 4), NODE_NAMES.get(_i(b, 4), '?')) if t == NODE else \
+                    'record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))
+                other['%s after a wait or a speed test' % what] += 1
+        me = sid(cell, k)
+        src = 'og:%s.WFX:effect:%d' % (up, e)
+        nm = names.get((cell, k)) or ''
+        picks = [(t, _f(b, 4)) for t, b in recs if t in PICKUPS and len(b) >= 4]
+        is_dead = dead(e)
+        if picks and me in ir_ids:
+            t, value = picks[0]
+            test = _test(ins, fx, models)
+            if test is None or test[0] != 'sphere_box':
+                other['pickup of collision method %d' % ins['method']] += 1
+            else:
+                p = {'kind': 'pickup', 'value': _h(value), 'dead': is_dead, 'centre': test[1][0],
+                     'axes': test[1][1], 'source': src, 'instance': me, 'test': 'sphere_box',
+                     'world_box': _world_box(ins)}
+                if PICKUPS[t] != 'trick_multiplier':
+                    p['effect'] = PICKUPS[t]
+                out.append(p)
+                mapped[PICKUPS[t]] += 1
+                prov.setdefault('behaviours', []).append({'id': me, 'src': {'name': nm, 'node': PICKUPS[t],
+                                                                            'effect': e, 'record': t}})
+        for kind, b in nodes(recs):
+            if kind in FORCE_NODES:
+                d, target, rate, flat, zt, snap, d2 = _force(kind, b)
+                d = _unit(d)
+                if d is None or (d2 is not None and _unit(d2) is None):
+                    other['%s with a zero direction' % FORCE_NODES[kind]] += 1
+                    continue
+                test = ('bounds', None) if kind == LAPBOOST else _test(ins, fx, models)
+                if test is None:
+                    other['%s on collision method %d' % (FORCE_NODES[kind], ins['method'])] += 1
+                    continue
+                if test[0] == 'sphere_box':
+                    centre, axes = test[1]
+                else:
+                    ident = (1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0.0, 0.0, 0.0, 1.0)
+                    centre, axes = _obox(ident, [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)], ins['min'],
+                                         ins['max'], 0.0)
+                f = {'kind': 'force', 'centre': centre, 'axes': axes, 'dir': [_h(x) for x in d],
+                     'target': _h(target * 100.0), 'rate': _h(rate), 'flat': flat, 'lap': None, 'exits': None,
+                     'z_target': _h(zt) if zt is not None else None, 'snap': _h(snap), 'test': test[0],
+                     'world_box': _world_box(ins), 'source': src, 'instance': me}
+                if kind == LAPBOOST:
+                    m = ins['matrix']
+                    side = _unit([m[0], m[1], 0.0]) or [1.0, 0.0, 0.0]
+                    f['lap'] = {'bottom': _h(ins['min'][2]),
+                                'centre': [_h((ins['min'][0] + ins['max'][0]) / 2),
+                                           _h((ins['min'][1] + ins['max'][1]) / 2)],
+                                'side': [_h(side[0]), _h(side[1])]}
+                if test[0] == 'sphere_mesh':
+                    f['tris'] = test[1]
+                if d2 is not None:
+                    f['random'] = [_h(x) for x in _unit(d2)]
+                out.append(f)
+                mapped[FORCE_NODES[kind]] += 1
+                src_p = {'name': nm, 'node': FORCE_NODES[kind], 'effect': e, 'test': test[0]}
+                if kind == ZBOOST:
+                    src_p['snap'] = 'og:%s:elf:0x128450 gp-29868 (0x2c1b44)' % SERIAL
+                prov.setdefault('behaviours', []).append({'id': me, 'src': src_p})
+            elif not (kind == STATE and is_dead and (picks or me in ir_ids)):
+                other['node %d (%s)' % (kind, NODE_NAMES.get(kind, '?'))] += 1
+        if is_dead and not picks:
+            if me in ir_ids and ins['flags'] & (F_DRAWN | F_SOLID):
+                toggles.setdefault((cell, k), []).append((ins, src, me))
+            else:
+                other['a hit-only object that disappears'] += 1
+        for t, b in recs:
+            if t == APPLY and len(b) >= 12:
+                tc, ti = struct.unpack_from('<H', b, 0)[0], struct.unpack_from('<H', b, 4)[0]   # u16 +4, u16 +8
+                te = _i(b, 12)
+                tgt = by_ck.get((tc, ti))
+                if tgt is None or not 0 <= te < len(fx['effect_index']):
+                    other['an apply record to a missing instance or effect'] += 1
+                    continue
+                if dead(te) and sid(tc, ti) in ir_ids:
+                    toggles.setdefault((tc, ti), []).append((ins, src, me))
+                for kind, _ in nodes(records(fx, te)):
+                    if kind in FORCE_NODES:
+                        started['%s started on another object by a hit' % FORCE_NODES[kind]] += 1
+            elif t not in PICKUPS and t not in (NODE, RESET, APPLY):
+                other['record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))] += 1
+    for (tc, ti), trig in toggles.items():
+        boxes = []
+        for ins, src, who in trig:
+            centre, axes = _trigger_box(ins, fx, models)
+            boxes.append({'centre': centre, 'axes': axes, 'instance': who})
+        tid = sid(tc, ti)
+        out.append({'kind': 'toggle', 'actions': ['hide', 'no_collision'], 'instances': [tid], 'triggers': boxes,
+                    'source': trig[0][1]})
+        mapped['dead toggle'] += 1
+        prov.setdefault('behaviours', []).append({'id': tid, 'src': {
+            'name': names.get((tc, ti)) or '', 'node': 'State 2 (DeadNode)', 'triggers': len(boxes)}})
+    for what, n in sorted((other + started).items()):
+        unsupported.append({'source': 'og:%s.WFX:hit-effects' % up,
+                            'what': '%d hit effect item(s): %s: not run (OG.md 15)' % (n, what)})
+    return out, mapped

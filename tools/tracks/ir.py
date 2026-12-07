@@ -58,6 +58,8 @@ SCHEMA_130 = "1.30.0"        # written when a collide record has `report` (a sol
                              # script; IR.md 38, rounds T5F9 / T5F10)
 SCHEMA_132 = "1.32.0"        # written when a reset volume has a `test` (Tricky's sphere test of a mesh or box reset
                              # object; IR.md 41, round T5F15)
+SCHEMA_133 = "1.33.0"        # written when a force has `random` (SSX 2000's RandomBoost) or the manifest's rider_rules
+                             # has reset_nearest_path (IR.md 42, round T7D)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -107,8 +109,10 @@ SCRIPTS = ("none", "native", "behaviours")
 # powerup_keeps_top_speed (false: while a speed power-up runs the top speed is a full boost's, Tricky's 0x1179a4);
 # schema 1.23 (IR.md 32, round R4D) adds rail_body_spheres (false: a railsliding rider meets world objects with the
 # board spheres of its terrain test, sphere mask 3, Tricky's 0x10c000, not SSX 3's body spheres, mask 22)
+# schema 1.33 (IR.md 42, round T7D) adds reset_nearest_path (false: a reset keeps the rider's own AI path at its own
+# path position, past a jump zone or to a reset zone's end / start, SSX 2000's 0x1071f0, not SSX 3's nearest reset path)
 RIDER_RULES = ("early_takeoff_damping", "vertical_takeoff_loss", "reset_in_place", "path_scoring",
-               "powerup_keeps_top_speed", "rail_body_spheres")
+               "powerup_keeps_top_speed", "rail_body_spheres", "reset_nearest_path")
 PICKUP_EFFECTS = ("trick_multiplier", "speed_boost", "trick_boost")     # a pickup's `effect` (1.21; absent: the first)
 # schema 1.22 (IR.md 31, round R4C): the manifest's catch_up, the source game's own AI catch-up in place of SSX 3's
 # rubber band: {"rule": one of CATCHUP_RULES, "early": f32 hex, "offset": f32 hex} (the course's early distance and
@@ -458,6 +462,12 @@ def _has_124(ir):
     return any(b.get("kind") == "pickup" and "part" in b for b in (ir.behaviours or {}).get("behaviours", []))
 
 
+def _has_133(ir):
+    """Whether the IR uses schema 1.33 (IR.md 42): a force with `random` or rider rule reset_nearest_path."""
+    return "reset_nearest_path" in ir.manifest.get("rider_rules", {}) or any(
+        b.get("kind") == "force" and "random" in b for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def _has_132(ir):
     """Whether the IR uses schema 1.32 (IR.md 41): a reset volume with Tricky's sphere test (`test`)."""
     return any("test" in v for v in (ir.race or {}).get("reset_volumes", []))
@@ -473,7 +483,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_132 if _has_132(ir) else \
+    m["schema"] = SCHEMA_133 if _has_133(ir) else \
+        SCHEMA_132 if _has_132(ir) else \
         SCHEMA_130 if any(r.get("report") for r in ir.collision["records"]) else \
         SCHEMA_129 if ir.lens is not None else \
         SCHEMA_124 if _has_124(ir) else \

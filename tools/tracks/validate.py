@@ -539,6 +539,11 @@ def check_behaviours(ir, errs, info):
                     (zt is not None and _hexes([zt], 1) is None) or not isinstance(v.get("source"), str):
                 errs.append("%s: centre, axes, a unit dir, target >= 0, rate > 0, flat, lap (bottom, centre, a unit "
                             "side) or exits (3 unit dirs, speeds >= 0) or neither, z_target, snap >= 0, source" % e)
+            rd = v.get("random")
+            if rd is not None and (_hexes(rd, 3) is None or abs(math.sqrt(sum(x * x for x in _hexes(rd, 3))) - 1.0) >
+                                   1e-3 or v.get("lap") or v.get("exits") or v.get("z_target") is not None):
+                errs.append("%s: random (IR 1.33): a second unit direction, on a force with no lap, exits or "
+                            "z_target" % e)
             if "test" in v and not _force_test_ok(v, bool(v.get("lap"))):
                 errs.append("%s: test (sphere_box, sphere_mesh with tris, or bounds for LapBoost) and world_box (min "
                             "<= max; IR 1.14)" % e)

@@ -27,6 +27,7 @@ sys.path.append(str(HERE.parent / 'tricky'))        # the shared readers: refpac
 import bigf  # noqa: E402
 import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
+import ogbehaviours  # noqa: E402
 import ograce  # noqa: E402
 import ogobjects  # noqa: E402
 import ogsurfaces  # noqa: E402
@@ -38,16 +39,18 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 3            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 4            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
+                                # 4: the behaviours (round T7D): forces, pickups, dead toggles (ogbehaviours.py),
+                                # the rider rules reset_nearest_path and powerup_keeps_top_speed (IR 1.33; OG.md 15)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
 
-# BIG name: (member base, slug, engine name, title). Titles are SLUS_200.95's track table (0x2af6c0..), but
-# Warmup's, which that table lacks (OG.md 2).
+# BIG name: (member base, slug, engine name, title). Titles are SLUS_200.95's track table (0x2af6c0..); Warmup's is
+# the course table's entry 10, "Warm Up" (0x2c4648; OG.md 14.1).
 TRACKS = {
     'ALOHA': ('aloha_ice_jam', 'og-aloha-ice-jam', 'OG_ALOHA', 'Aloha Ice Jam'),
     'ELYSIUM': ('elysium_alps', 'og-elysium-alps', 'OG_ELYSIUM', 'Elysium Alps'),
@@ -57,7 +60,7 @@ TRACKS = {
     'PIPE': ('pipedream', 'og-pipedream', 'OG_PIPE', 'Pipe Dream'),
     'SNOW': ('snowdream', 'og-snowdream', 'OG_SNOW', 'Snow Dream'),
     'UNTRACK': ('untracked', 'og-untracked', 'OG_UNTRACK', 'Untracked'),
-    'WARMUP': ('warmup', 'og-warmup', 'OG_WARMUP', 'Warmup'),
+    'WARMUP': ('warmup', 'og-warmup', 'OG_WARMUP', 'Warm Up'),
 }
 # The course table's index (SLUS_200.95 0x27e140, 24 bytes an entry: the index, the title, ...): the lap rule tests
 # it (ograce.py). Warmup is entry 10, "Warm Up" (0x2c4648).
@@ -83,6 +86,21 @@ KNOWN = {
         '5050c8411557f264b87576272dae33ecac734db46a5199f38e9b43f8938d9c36',
     'DATA/MODELS/WARMUP.BIG':
         'd56e2902bfc082316457b5f4e18f4757c572fc31512c082aa3e7ce42555828ec',
+}
+
+
+# The rider rules (IR.md 14, 30, 42), each from SLUS_200.95's own code: only the rules where OG's code was read and
+# differs from SSX 3's are written false; the others stay SSX 3's (absent)
+RIDER_RULES = {'reset_nearest_path': False, 'powerup_keeps_top_speed': False}
+RULE_SITE = {'reset_nearest_path': 'elf:0x1071f0', 'powerup_keeps_top_speed': 'elf:0x105ebc'}
+RULE_EVIDENCE = {
+    'reset_nearest_path': "OG's reset placement (0x1071f0) keeps the rider's own AI path at its own path position "
+                          "(+692; no lead, no path search, no 50 cm), and 0x19c0b0 moves it to the end of a jump zone "
+                          "or to a code-15 zone's end / start over it (OG.md 14.3, 15.4); SSX 3 takes the nearest "
+                          "reset path, 50 cm on",
+    'powerup_keeps_top_speed': "OG's top speed (0x105ebc): while the speed power-up timer (+172, set by effect record "
+                               "16) runs, the top speed is 3,347.2 cm/s (gp-32536), the full boost's tier (+28 over "
+                               "0.666); else 2,930.6 or the boost tiers (OG.md 15.2)",
 }
 
 
@@ -207,8 +225,15 @@ def build(track):
                                         wdr.read(track.member('.wdr'), w['models']),
                                         list(ogobjects.instances(track.member('.wdf'), w)), track.names(), out.starts,
                                         unsupported, out.provenance)
+    ir_ids = {e['id'] for e in out.provenance['instances']}
+    beh, mapped = ogbehaviours.build(up, wfx.read(track.member('.wfx')), wdr.read(track.member('.wdr'), w['models']),
+                                     list(ogobjects.instances(track.member('.wdf'), w)), track.names(), ir_ids,
+                                     unsupported, out.provenance)
     if lap:
-        out.behaviours = {'behaviours': [lap]}
+        beh.append(lap)
+    if beh:
+        out.behaviours = {'behaviours': beh}
+    track.stats['behaviours'] = dict(mapped)
     track.stats['reset_objects'] = dict(kinds)
     if not track.revision_known:
         unsupported.append({'source': 'og:%s' % track.path, 'what': 'an unknown disc revision (--any-revision)'})
@@ -223,7 +248,10 @@ def build(track):
         'event_scripts': 'none',
         'peak': 0,
         'unsupported': unsupported,
+        'rider_rules': dict(RIDER_RULES),
     }
+    out.provenance['rider_rules'] = [{'id': 'og:%s:%s' % (SERIAL, RULE_SITE[k]),
+                                      'src': {'rule': k, 'evidence': RULE_EVIDENCE[k]}} for k in sorted(RIDER_RULES)]
     return out
 
 

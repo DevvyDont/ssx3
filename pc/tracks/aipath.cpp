@@ -18,6 +18,12 @@
 // SSX 3's code. The lead is kept per rider with the AI tick it was taken at, so a tick a rollback re-simulates reads
 // the lead its own reset took (a re-simulated reset start replaces the leads of the ticks after it).
 //
+// SSX (2000)'s placement (0x1071f0; notes/tracks/OG.md 14.3, 15.4) replaces it on a world whose rules word has
+// kRuleResetOwnPath (rider_rules.reset_nearest_path false): no lead and no path search, the rider stays on its own AI
+// path at its own path position, which 0x19c0b0 moves past a jump zone or to a reset zone's end / start by Tricky's
+// rule (TrickyResetPos). Not ported: OG's start speed along the path (833 cm/s, gp-32432): SSX 3's reset puts the
+// rider down from rest and gives its own boost (cResetControl::update).
+//
 // Tricky's path switch (0x118830) replaces SSX 3's on a world whose rules word has kRulePathWeights (rider_rules.
 // path_scoring false): hook track_path_switch (cRider::checkAIPathSwitch). SSX 3's computers score a candidate by
 // cComputer::scorePath (nearness, the difficulty bits, how few other computers use the path, a random term); Tricky's
@@ -186,16 +192,24 @@ extern "C" void PcHook_track_reset_begin(cRider* rider)
 /**
  * Hook track_reset_path (cRider::switchToResetPath): on a world with Tricky's reset rule, Tricky's switchToResetPath
  * (0x118c08) and its getResetPos (0x196758) place the rider: AIPath, PathParam, PathPos, PathDistXY, IntersectPos and
- * PrevPathParam as SSX 3's code leaves them for cResetControl::update's putAt.
+ * PrevPathParam as SSX 3's code leaves them for cResetControl::update's putAt. On a world with SSX 2000's rule
+ * (kRuleResetOwnPath) the rider keeps its AI path and path position, moved as getResetPos moves it (0x19c0b0).
  * @return 1 (placed: SSX 3's code skipped), 0 (SSX 3's rule)
  */
 extern "C" int PcHook_track_reset_path(cRider* r)
 {
-    if (!r || !PcTracksResetAhead())
+    if (!r || !(PcTracksResetAhead() || PcTracksResetOwnPath()))
         return 0;
     cAIPath* cur = r->AIPath;
     if (!cur)
         return 1;                               // as SSX 3's: no AI path, no placement
+    if (PcTracksResetOwnPath()) {
+        // SSX 2000's 0x1071f0: its own path at its own path position (+692), moved by 0x19c0b0; aimed 800 cm on
+        r->PrevPathParam = r->PathParam;
+        r->IntersectPos = PcTracksPathPos(cur, 0, r->PathParam + kAhead);
+        r->PathPos = TrickyResetPos(cur, &r->PathParam);
+        return 1;
+    }
     // the probe: the lead along the AI path from the rider's path position, on along the last segment past its end
     const float lead = LeadAt(r, AiTick()), len = cPath_getLength(cur), to = r->PathParam + lead;
     t4Vector probe;
