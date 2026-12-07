@@ -716,7 +716,8 @@ void cReplayCache_reset(void* self);
  */
 cReplayCache::cReplayCache()
 {
-    CmdFrame = (tControlCmd*)operator_new_tag(0x8000, str_CmdFrame, 0, 0);
+    if (!PC_HOOK_HANDLED(replay_cache_new, this))  // PC: online, a larger buffer (pc/net/race.cpp; round N11)
+        CmdFrame = (tControlCmd*)operator_new_tag(0x8000, str_CmdFrame, 0, 0);
     reset();
 }
 #endif
@@ -839,6 +840,8 @@ INCLUDE_ASM("replay/playbackman", cReplayCache_addCmdFrame);
 void cReplayCache::addCmdFrame(tControlCmd* chunkp)
 {
     cReplayCache* self = this;
+    if (PC_HOOK_HANDLED(replay_cache_add, self, chunkp))   // PC: online, a larger buffer's room (pc/net/race.cpp)
+        return;
     if (self->RecordCursor >= 0x1000) {
         cReplay* replay = SSXApp->Game->Replay;
         replay->ReplayError = 1;

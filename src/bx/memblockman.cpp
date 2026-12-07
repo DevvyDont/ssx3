@@ -1,4 +1,5 @@
 #include "common.h"
+#include "pc_hook.h"
 #include "eeasm.h"
 #include "plat/eesystem.h"
 #include "vtable.h"
@@ -112,6 +113,7 @@ extern "C" void cMemMan_internalFree(void* block)
 #endif /* HOST */
     if (block != 0)
     {
+        PC_HOOK(heap_guard_free, block); // PC: SSX3_HEAP_GUARD checks the block's canary (pc/heapguard.cpp)
         if (cMemBlockMan_isMemBlock(block) != 0)
         {
             cMemBlockMan_free(block);
@@ -147,6 +149,7 @@ extern "C" unsigned int cMemMan_internalBlockSize(void* self)
     if (size == 0) {
         size = cDynamicMemMan_dlmalloc_usable_size(TheDynamicMemMan, self);
     }
+    PC_HOOK(heap_guard_block_size, self, &size); // PC: a guarded block's size asked for (pc/heapguard.cpp)
     return size;
 }
 #endif

@@ -4845,9 +4845,11 @@ void cSSXAudio::UpdateBoostBar()
     if (cBENewRaceInterface_newRace.cGamePath == kGAMEPATH_MULTIPLAYER) n = 2;
     for (int i = 0; i < n; i++) {
         cRider* viewRider = ((cAI*)cAudioInterface_getAI())->Riders[i];
+        PC_HOOK(boost_bar_rider, i, &viewRider); // PC: online, the local human whatever its slot (pc/net/race.cpp)
         bool ok = viewRider->mIsHuman && viewRider->mIsLocal;
         if (!ok) continue;
         cRider* rider = ((cAI*)cAudioInterface_getAI())->Riders[i];
+        PC_HOOK(boost_bar_rider, i, &rider);
         sMon1B0_AB40* mon = ((sMon790_AB40*)rider->mMetrix)->HUDfx;
         sMon_AB40* mp = mon ? &mon->m : 0;
         int barTenths = (int)FloorF(mp->CurDecay / mp->MaxDecay * 10.0f);

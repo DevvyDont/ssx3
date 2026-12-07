@@ -39,6 +39,7 @@
 #else
 #include <sys/mman.h>
 #include <sys/syscall.h>
+#include <execinfo.h>
 #include <ucontext.h>
 #include <unistd.h>
 #endif
@@ -304,6 +305,22 @@ static void Chain(struct sigaction* old, int sig, siginfo_t* si, void* uc)
         raise(sig);
 }
 
+/**
+ * A fault the traps do not take (round N11): its address, the faulting instruction and a backtrace to stderr, so a
+ * Linux soak's crash names its code (addr2line -f -e ssx3_host EIP); the Windows build writes its crash report.
+ */
+static void FaultReport(int sig, unsigned int addr, unsigned int eip)
+{
+    char line[128];
+    void* frames[24];
+    int n = snprintf(line, sizeof line, "[crash] signal %d: address 0x%08x, instruction 0x%08x; backtrace:\n", sig,
+                     addr, eip);
+    if (n > 0 && write(2, line, (size_t)n) < 0)
+        return;
+    n = backtrace(frames, 24);
+    backtrace_symbols_fd(frames, n, 2);
+}
+
 static void OnSegv(int sig, siginfo_t* si, void* ucv)
 {
     ucontext_t* uc = ucv;
@@ -312,6 +329,7 @@ static void OnSegv(int sig, siginfo_t* si, void* ucv)
 
     if (!TrapFault(addr, write, (unsigned int)uc->uc_mcontext.gregs[REG_EIP])) {
         HwDumpCounts();
+        FaultReport(sig, addr, (unsigned int)uc->uc_mcontext.gregs[REG_EIP]);
         Chain(&gOldSegv, sig, si, ucv);
         return;
     }

@@ -123,6 +123,9 @@ extern const char str_ReplayCache[];    // the replay caches' memory tag
 // the game's tagged operator new (cMemMan_alloc), as cReplay::addCache allocates a cache
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 extern "C" unsigned int cMemMan_internalBlockSize(void* block);     // round N10: a heap block's usable size
+extern const char str_CmdFrame[];       // a replay cache's command buffer's memory tag
+// the game's operator new as cReplayCache::cReplayCache calls it (size, tag, flags, d; round N11)
+void* PcCacheNew(unsigned int size, const char* tag, int flags, int d) __asm__("operator_new__FUi");
 extern "C" void* cMemMan_internalResizeBlock(void* old, unsigned int size);
 extern "C" void MUTEX_lock(void* mutex);
 extern "C" void MUTEX_unlock(void* mutex);
@@ -561,6 +564,27 @@ void LogPoints(const struct cGame* game, const char* when)
     if (n >= (int)sizeof line)
         n = (int)sizeof line - 1;
     HostLog("race", "points / boost / start handicap (%s):%s", when, line);
+}
+
+/**
+ * Round N11: each human's replay cache at the race's end: its command runs (RecordCursor) of the buffer's 0x1000, and
+ * the replay's ReplayError (a full cache sets it: the replay stops recording key frames there, as on the PS2).
+ */
+void LogReplayCaches(const struct cGame* game)
+{
+    char line[256];
+    int n = 0;
+    const cAI* ai = game->AI;
+    for (int i = 0; i < ai->NumberOfPlayersAllocated && i < kHumans && n < (int)sizeof line - 24; i++) {
+        const cPlayer* pl = ai->Players[i];
+        const cReplayCache* c = pl ? pl->ReplayCache : 0;
+        n += snprintf(line + n, sizeof line - (size_t)n, " P%d %d", i + 1, c ? c->RecordCursor : -1);
+    }
+    if (n >= (int)sizeof line)
+        n = (int)sizeof line - 1;
+    const cReplay* replay = game->Replay;
+    HostLog("race", "replay caches (command runs of 4096):%s; replay error %d, recorded to tick %d", line,
+            replay ? replay->ReplayError : -1, replay ? replay->EndRecordTick : -1);
 }
 
 void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
@@ -1982,6 +2006,9 @@ namespace {
 enum {
     kPs2Humans = 2,                 ///< the humans the game's frame blocks were sized for
     kRaceFrameBlock = 0x28000,      ///< a block of a race with more humans: twice the PS2's 0x14000
+    kPs2CacheRuns = 0x1000,         ///< a replay input cache's command runs on the PS2 (0x8000 bytes)
+    kRaceCacheRuns = 0x4000,        ///< a descriptor race's: four times as many (0x20000 bytes a human)
+    kGrabCount = 15,                ///< kGrabDB's grabs (be/beintbagt.h: retail's table has 15)
 };
 
 /** Which of the replay's frames @p frame is (cReplay::Frames), or -1 (another frame pointer: not grown). */
@@ -2057,6 +2084,100 @@ extern "C" void PcHook_replay_frame_room(struct cReplayFramePtr* frame, int byte
     f->Block = block;
     HostLog("race", "replay: frame %d's block grown from %u to %u bytes (%u needed; race tick %d)", index, room, grown,
             need, s.phase == kRunning ? s.curTick : -1);
+}
+
+/**
+ * replay_cache_new (cReplayCache::cReplayCache, round N11; notes/online/SESSION.md section 26): in a descriptor race
+ * each human's replay input cache gets a buffer of kRaceCacheRuns command runs (the PS2's kPs2CacheRuns). A run is one
+ * command for up to 4,095 ticks: a pad's analog input changes it every few ticks, so the PS2's buffer can fill in a
+ * few minutes, and the first full cache of any human ends the whole replay's recording (ReplayError). The same on
+ * every machine of the race. Online races offer no replay save (cReplay_writeInput keeps 0x8000 bytes a cache).
+ * @param cache the cache being constructed
+ * @return 1 when the hook allocated the buffer
+ */
+extern "C" int PcHook_replay_cache_new(struct cReplayCache* cache)
+{
+    if (s.phase == kIdle)
+        return 0;
+    cReplayCache* c = cache;
+    c->CmdFrame = (tControlCmd*)PcCacheNew(kRaceCacheRuns * sizeof(tControlCmd), str_CmdFrame, 0, 0);
+    return 1;
+}
+
+/**
+ * replay_cache_add (cReplayCache::addCmdFrame, round N11): a cache whose buffer holds kRaceCacheRuns runs (its block's
+ * usable size; replay_cache_new's) appends the run up to that room; when full, the game's own error (the replay's
+ * ReplayError, ShowError 180 frames) as addCmdFrame sets it at the PS2's room. Other caches: the game's code.
+ * @param cache the cache recorded to
+ * @param cmd the command to append (its run count set to 1)
+ * @return 1 when the hook handled the append
+ */
+extern "C" int PcHook_replay_cache_add(struct cReplayCache* cache, union tControlCmd* cmd)
+{
+    cReplayCache* c = cache;
+    if (!c->CmdFrame)
+        return 0;
+    MUTEX_lock(cMemMan_m_mutex);
+    unsigned int room = cMemMan_internalBlockSize(c->CmdFrame) / sizeof(tControlCmd);
+    MUTEX_unlock(cMemMan_m_mutex);
+    if (room < kRaceCacheRuns)
+        return 0;
+    if (c->RecordCursor >= kRaceCacheRuns) {
+        cReplay* replay = SSXApp->Game->Replay;
+        if (!replay->ReplayError)
+            HostLog("race", "replay: a human's input cache is full (%d command runs; race tick %d)", kRaceCacheRuns,
+                    s.phase == kRunning ? s.curTick : -1);
+        replay->ReplayError = 1;
+        replay->ShowError = 180;
+        return 1;
+    }
+    c->CmdFrame[c->RecordCursor] = *cmd;
+    c->CmdFrame[c->RecordCursor].CruiseCmd.Count = 1;
+    c->RecordCursor++;
+    return 1;
+}
+
+/**
+ * grab_id (cSpinControl::update, round N11; notes/online/SESSION.md section 26): the command's GrabID indexes kGrabDB
+ * (kGrabCount grabs; -1 is none). A race's commands always hold a valid one; a results' replay whose rider has left
+ * the race's path (26.5) reads recorded commands in another state, and their other bits reached kGrabDB[-128 .. 127]:
+ * a garbage animation id, then a fault in cRiderAnimBase::play. Such a grab is none; logged once a process.
+ * @param rider the rider
+ * @param grab the grab read from the command
+ */
+extern "C" void PcHook_grab_id(struct cRider* rider, int* grab)
+{
+    static int logged;
+    if (*grab >= -1 && *grab < kGrabCount)
+        return;
+    const cRider* r = rider;
+    if (!logged++)
+        HostLog("race", "rider %d's command gave grab %d (kGrabDB has %d): no grab (a replay's misread command?)",
+                r ? r->mAIIndex : -1, *grab, (int)kGrabCount);
+    *grab = -1;
+}
+
+/**
+ * boost_bar_rider (cSSXAudio::UpdateBoostBar, round N11; notes/online/SESSION.md section 26): the boost meter's
+ * charge sound and the uber countdown's beeps loop over riders 0 and 1 (the split screen's humans) and play for those
+ * that are local humans. In a descriptor race the local human rides any slot: view 0 is given its rider, and view 1
+ * never is (another rider, not local: skipped). Before, a local human in slots 2-5 had neither sound.
+ * @param view  the loop's index (0 or 1)
+ * @param rider the rider the game took (Riders[view]); replaced here
+ */
+extern "C" void PcHook_boost_bar_rider(int view, struct cRider** rider)
+{
+    if (s.phase == kIdle || s.local < 0 || s.local >= kPcRaceSlots)
+        return;
+    cGame* game = SSXApp->Game;
+    cAI* ai = game ? game->AI : 0;
+    if (!ai)
+        return;
+    cRider* local = ai->Riders[s.local];
+    if (view == 0)
+        *rider = local;
+    else if (*rider == local)
+        *rider = ai->Riders[s.local == 0 ? 1 : 0];
 }
 
 /** race_views (cGame::load's views): a descriptor race has one full-screen view. @return 1 for one view */
@@ -2307,6 +2428,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         PcRaceCrashTest("end", s.curTick);                     // round N10: a test fault (SSX3_NET_SERVER_CRASH)
         LogStandings(game);
         LogPoints(game, "the race's end");
+        LogReplayCaches(game);
     }
     if (s.finished && s.phase == kRunning && !s.abort) {
         if (sRaceList[0] && RequestNextFromList()) {

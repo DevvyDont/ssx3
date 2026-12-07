@@ -7377,6 +7377,7 @@ void cSpinControl::update(tSpinCmd* input)
     float flip = input->FlipAdjust * 0.032258063554763794f;
     float spin = input->SpinAdjust * 0.032258063554763794f;
     int trick = input->GrabID;
+    PC_HOOK(grab_id, static_cast<cRider*>(this), &trick);  // PC: a grab past kGrabDB is none (pc/net/race.cpp)
     float flipAdj = input->AirAdjRotFB * 0.032258063554763794f;
     float spinAdj = input->AirAdjRotLR * 0.032258063554763794f;
 

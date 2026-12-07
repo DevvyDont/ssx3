@@ -163,6 +163,34 @@ PC_HOOK_DECL(replay_cache_remove, (struct cPlayer* player));
 struct cReplayFramePtr;
 PC_HOOK_DECL(replay_frame_blocks, (struct cReplay* replay));
 PC_HOOK_DECL(replay_frame_room, (struct cReplayFramePtr* frame, int bytes));
+/* SSX3_HEAP_GUARD (pc/heapguard.cpp, round N11; a test switch, off by default): cMemMan_alloc gives each block of the
+ * game heap's bottom and pools kRoom more bytes (heap_guard_size, before the allocation) and writes a canary and a
+ * trailer past the size asked for (heap_guard_alloc, after its fill); cMemMan_internalBlockSize answers the size asked
+ * for (heap_guard_block_size); cMemMan_internalFree checks the canary (heap_guard_free); each tick the heap is
+ * walked. */
+PC_HOOK_DECL(heap_guard_size, (int* size, int headersize));
+PC_HOOK_DECL(heap_guard_alloc, (void* block, int size, const char* name, int headersize));
+PC_HOOK_DECL(heap_guard_block_size, (void* block, unsigned int* size));
+PC_HOOK_DECL(heap_guard_free, (void* block));
+/* Each human's replay input cache (cReplayCache) holds 0x1000 command runs, the PS2's; dense analog input fills it in a
+ * few minutes, and a full cache ends the whole replay's recording (ReplayError), so six humans' races lose their
+ * replay six times as often. replay_cache_new (the cache's constructor) nonzero: the hook gave CmdFrame a larger buffer
+ * (a descriptor race); replay_cache_add (cReplayCache::addCmdFrame) nonzero: the hook appended the run to a larger
+ * buffer (pc/net/race.cpp; round N11). */
+struct cReplayCache;
+union tControlCmd;
+PC_HOOK_DECL_INT(replay_cache_new, (struct cReplayCache* cache));
+PC_HOOK_DECL_INT(replay_cache_add, (struct cReplayCache* cache, union tControlCmd* cmd));
+/* cSpinControl::update reads the command's GrabID (a signed byte) and indexes kGrabDB (15 grabs) with it. A results'
+ * replay whose rider has left the race's path reads its recorded commands in another state, so GrabID holds other
+ * bits: grab_id turns a value outside -1..14 into -1 (no grab) instead of reading past the table (the replay's crash
+ * in cRiderAnimBase::play; pc/net/race.cpp, round N11). */
+PC_HOOK_DECL(grab_id, (struct cRider* rider, int* grab));
+/* cSSXAudio::UpdateBoostBar's riders (the boost meter's charge and the uber countdown's beeps) are riders 0 and 1, the
+ * split screen's humans: in a descriptor race the local human may ride any slot, so view 0's rider is the local
+ * human's and view 1's is never it (boost_bar_rider, pc/net/race.cpp; round N11). */
+struct cRider;
+PC_HOOK_DECL(boost_bar_rider, (int view, struct cRider** rider));
 /* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
  * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
 struct cWorldView;

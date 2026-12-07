@@ -1,4 +1,5 @@
 #include "common.h"
+#include "pc_hook.h"
 
 extern unsigned int newmbdefault;
 extern const char str_default[];
@@ -87,12 +88,14 @@ extern "C" void* cMemMan_alloc(int size, const char* name, unsigned int type, in
         }
     }
 #endif /* HOST */
+    PC_HOOK(heap_guard_size, &size, headersize);   // PC: SSX3_HEAP_GUARD's canary room (pc/heapguard.cpp)
     MUTEX_lock(cMemMan_m_mutex);
     void* block = cMemMan_internalAlloc(size, align, type, headersize);
     MUTEX_unlock(cMemMan_m_mutex);
 #ifdef HOST
     PlatAllocFill(block, size, type);   // SSX3_ALLOC_FILL, a test option (host/plat/arena.h)
 #endif /* HOST */
+    PC_HOOK(heap_guard_alloc, block, size, name, headersize); // PC: the block's canary (pc/heapguard.cpp)
     return block;
 }
 #endif
