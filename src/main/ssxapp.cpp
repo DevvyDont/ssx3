@@ -2325,6 +2325,23 @@ struct sVisTbl_9FC8 {
     sVisRec_9FC8 rec[1];
 };
 
+#ifdef HOST
+// The host's FrustumIntersector has larger lists (gamerender.h, round GB1): this view keeps its fields at the host's
+// offsets (world, numinstancesinside .. lastinstance), which differ from the PS2's below.
+struct sVisOwner_9FC8 {
+    char pad0[__builtin_offsetof(FrustumIntersector, world)];
+    char **tblp;
+    char pad94[__builtin_offsetof(FrustumIntersector, numinstancesinside)
+               - __builtin_offsetof(FrustumIntersector, world) - sizeof(char**)];
+    int countA;
+    void *nodesA[kFrustumMaxInstancesInside];
+    int countB;
+    void *nodesB[kFrustumMaxInstancesCrossing];
+    void *last;
+};
+typedef char check_sVisOwner_9FC8_last[__builtin_offsetof(sVisOwner_9FC8, last) ==
+                                       __builtin_offsetof(FrustumIntersector, lastinstance) ? 1 : -1];
+#else
 struct sVisOwner_9FC8 {
     char pad0[0x90];
     char **tblp;                  // 0x90
@@ -2335,6 +2352,7 @@ struct sVisOwner_9FC8 {
     void *nodesB[0x400];          // 0x40A4
     void *last;                   // 0x50A4
 };
+#endif /* HOST */
 
 static inline int visOk_9FC8(sVisOwner_9FC8 *self, char *vvnode)
 {
@@ -2420,6 +2438,9 @@ extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, v
     case 0:
     case 3:
         if (self->last != 0) {
+#ifdef HOST
+            if (FRUSTUM_LIST_ROOM(kFrustumInstancesInside, intersector->instancesinside, self->countA))
+#endif /* HOST */
             self->nodesA[self->countA++] = self->last;
         }
         break;
@@ -2428,6 +2449,9 @@ extern "C" void FrustumIntersector_crossinginstance_impl(sVisOwner_9FC8 *self, v
         break;
     case 4:
         if (self->last != 0) {
+#ifdef HOST
+            if (FRUSTUM_LIST_ROOM(kFrustumInstancesCrossing, intersector->instancescrossing, self->countB))
+#endif /* HOST */
             self->nodesB[self->countB++] = self->last;
         }
         break;
@@ -2513,6 +2537,9 @@ void FrustumIntersector::crossingpatch(void *vnode, int frustum)
     case 0:
     case 3:
         if (lastpatch != 0) {
+#ifdef HOST
+            if (FRUSTUM_LIST_ROOM(kFrustumPatchesInside, patchesinside, numpatchesinside))
+#endif /* HOST */
             patchesinside[numpatchesinside++] = lastpatch;
         }
         break;
@@ -2521,6 +2548,9 @@ void FrustumIntersector::crossingpatch(void *vnode, int frustum)
         break;
     case 4:
         if (lastpatch != 0) {
+#ifdef HOST
+            if (FRUSTUM_LIST_ROOM(kFrustumPatchesCrossing, patchescrossing, numpatchescrossing))
+#endif /* HOST */
             patchescrossing[numpatchescrossing++] = lastpatch;
         }
         break;
@@ -2598,6 +2628,9 @@ void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, int fru
     case 0:
     case 3:
         if (lastfogvolume != 0) {
+#ifdef HOST
+            if (FRUSTUM_LIST_ROOM(kFrustumFogVolumesInside, fogvolumesinside, numfogvolumesinside))
+#endif /* HOST */
             fogvolumesinside[numfogvolumesinside++] = lastfogvolume;
         }
         break;
@@ -2606,6 +2639,9 @@ void FrustumIntersector::crossingfogvolume(tParticleInstanceRecord* obj, int fru
         break;
     case 4:
         if (lastfogvolume != 0) {
+#ifdef HOST
+            if (FRUSTUM_LIST_ROOM(kFrustumFogVolumesCrossing, fogvolumescrossing, numfogvolumescrossing))
+#endif /* HOST */
             fogvolumescrossing[numfogvolumescrossing++] = lastfogvolume;
         }
         break;
@@ -2700,6 +2736,9 @@ void FrustumIntersector::AddAllTypedCrossing(CellClipT* items, int n)
             if (object->type == kSNT_FogVol) {
                 FrustumIntersector_crossingfogvolume(this, object, ((int)items->uVisMask));
             } else if (object->type == kSNT_Halo) {
+#ifdef HOST
+                if (FRUSTUM_LIST_ROOM(kFrustumLightHalosInside, lighthalosinside, numlighthalosinside))
+#endif /* HOST */
                 lighthalosinside[numlighthalosinside++] = (tHaloRecord*)object;
             }
         }
@@ -2823,7 +2862,13 @@ void FrustumIntersector::AddAllInstancesInside(void* list_, int count)
                 int frustum = list->vuFrustum;
                 if (visUsable_A5A0(self, n)) {
                     if (frustum == 0 || visSphereTest_A5A0(&n->sphere, frustum) != kSphereTestOccluded) {
+#ifdef HOST
+                        // the host's lists are larger (gamerender.h): the members, not the view's retail offsets
+                        if (FRUSTUM_LIST_ROOM(kFrustumInstancesInside, instancesinside, numinstancesinside))
+                            instancesinside[numinstancesinside++] = (tInstanceRecord*)n;
+#else
                         self->nodes[self->count++] = n;
+#endif /* HOST */
                     }
                 }
                 n = n->next;
@@ -2891,6 +2936,9 @@ void FrustumIntersector::AddAllPatchesInside(void* list_, int count)
                 int frustum = ((int)list->uVisMask);
                 if (visOnPath_A698(world->m_pWorldCache, n)) {
                     if (frustum == 0 || visSphereTest_A698(&n->m_fvBSphere, frustum) != kSphereTestOccluded) {
+#ifdef HOST
+                        if (FRUSTUM_LIST_ROOM(kFrustumPatchesInside, patchesinside, numpatchesinside))
+#endif /* HOST */
                         patchesinside[numpatchesinside++] = n;
                     }
                 }
@@ -2944,9 +2992,15 @@ void FrustumIntersector::AddAllTypedInside(CellClipT* list, int count)
                 tParticleInstanceRecord* fog = (tParticleInstanceRecord*)n;
                 int frustum = ((int)list->uVisMask);
                 if (frustum == 0 || visSphereTest_A770(&fog->m_fvBSphere, frustum) != kSphereTestOccluded) {
+#ifdef HOST
+                    if (FRUSTUM_LIST_ROOM(kFrustumFogVolumesInside, fogvolumesinside, numfogvolumesinside))
+#endif /* HOST */
                     fogvolumesinside[numfogvolumesinside++] = fog;
                 }
             } else if (n->type == kSNT_Halo) {
+#ifdef HOST
+                if (FRUSTUM_LIST_ROOM(kFrustumLightHalosInside, lighthalosinside, numlighthalosinside))
+#endif /* HOST */
                 lighthalosinside[numlighthalosinside++] = (tHaloRecord*)n;
             }
             n = (cTypedSpaceNode*)n->next;
@@ -3114,6 +3168,11 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
     if (mask != 0 && sphereTest_A830(ctx->occlusionman, &mask, &sphere) == 0)
         return;
     if (cullResult == GM_CLIPCODE_INSIDE) {
+#ifdef HOST
+        FrustumIntersector* fi = ctx->intersector;
+        if (!FRUSTUM_LIST_ROOM(kFrustumCellsInside, fi->cellsinside, fi->numcellsinside))
+            return; // the bound (gamerender.h): this cell and its children are not filed
+#endif /* HOST */
         ctx->intersector->cellsinside[ctx->intersector->numcellsinside].pCell = node;
         ctx->intersector->cellsinside[ctx->intersector->numcellsinside].uVisMask = mask;
         ctx->intersector->numcellsinside++;
@@ -3145,6 +3204,11 @@ extern "C" void FrustumCallback_operatorCall(void* vctx, void* vnode, void* vcfg
             if (node->children[0][0][1]) FrustumCallback_operatorCall(&childCtx, node->children[0][0][1], &n);
         }
     } else if (cullResult == GM_CLIPCODE_CROSSING) {
+#ifdef HOST
+        FrustumIntersector* fi = ctx->intersector;
+        if (!FRUSTUM_LIST_ROOM(kFrustumCellsCrossing, fi->cellscrossing, fi->numcellscrossing))
+            return; // the bound (gamerender.h): this cell and its children are not filed
+#endif /* HOST */
         ctx->intersector->cellscrossing[ctx->intersector->numcellscrossing].pCell = node;
         ctx->intersector->cellscrossing[ctx->intersector->numcellscrossing].uVisMask = mask;
         ctx->intersector->numcellscrossing++;
@@ -3284,6 +3348,9 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
     AddAllPatchesCrossing(cellscrossing, numcellscrossing);
     AddAllInstancesCrossing(cellscrossing, numcellscrossing);
     AddAllTypedCrossing(cellscrossing, numcellscrossing);
+#ifdef HOST
+    GfxFrustumListsDone(this); // the lists' peaks under the test switch SSX3_FRUSTUM_STATS (gamerender.h)
+#endif /* HOST */
 }
 #endif
 
@@ -3356,7 +3423,11 @@ struct sVEView_22B008 {
 };
 
 struct sWorld_22B008 {
+#ifdef HOST
+    char data[sizeof(FrustumIntersector)]; // the host's is larger (gamerender.h, round GB1)
+#else
     char data[0x81D0];
+#endif /* HOST */
 } __attribute__((aligned(16)));
 
 

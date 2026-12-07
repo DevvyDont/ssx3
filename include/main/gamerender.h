@@ -50,6 +50,26 @@ CHECK_SIZE(CellClipT, 0x8);
 
 struct cBXNash;
 
+// The lists' capacities (names ours). The PS2's are retail's ([O] On Tour's arrays; [P] the preview's arraysize
+// asserts). Round GB1 (notes/port/LIMITS.md, RENDERER3D.md "GB1 results"): the host's are larger, for the PC's wider
+// views (21:9 and 32:9 pictures, a vertical field of view up to 101 degrees) and imported tracks: each list is 4 times
+// retail's (SSX 3's own tracks at the widest settings file up to 484 crossing cells of 512; the view as the band puts
+// 765 patches of OG's Pipe Dream across the view's edges). FrustumIntersector is a stack object of cGame_render, never
+// stored or sent, so the host lays it out its own way (HOST_OWN_LAYOUT below).
+#ifdef HOST
+enum {
+    kFrustumMaxCells = 2048, kFrustumMaxInstancesInside = 8192, kFrustumMaxInstancesCrossing = 4096,
+    kFrustumMaxPatchesInside = 8192, kFrustumMaxPatchesCrossing = 2048, kFrustumMaxFogVolumesInside = 512,
+    kFrustumMaxFogVolumesCrossing = 256, kFrustumMaxLightHalosInside = 1024, kFrustumMaxLightHalosCrossing = 512
+};
+#else
+enum {
+    kFrustumMaxCells = 512, kFrustumMaxInstancesInside = 2048, kFrustumMaxInstancesCrossing = 1024,
+    kFrustumMaxPatchesInside = 2048, kFrustumMaxPatchesCrossing = 512, kFrustumMaxFogVolumesInside = 128,
+    kFrustumMaxFogVolumesCrossing = 64, kFrustumMaxLightHalosInside = 256, kFrustumMaxLightHalosCrossing = 128
+};
+#endif /* HOST */
+
 struct FrustumIntersector {
     cOcclusionMan* occlusionman;    // 0x0000 [O] (a reference); [R] ctor argument 2; [U] cOcclusionMan_updateView
     const tBoundBox* camerabox;     // 0x0004 [O] (a reference); [R] ctor argument 3; [U] func_00229F80, the callback
@@ -61,29 +81,29 @@ struct FrustumIntersector {
     cWorld* world;                  // 0x0090 [O]; [R] ctor argument 4; [U] AddAllInstancesInside / AddAllPatchesInside /
                                     //        crossinginstance read its slot table (+0x20)
     int numcellsinside;             // 0x0094 [O]; [R] ctor 0; [U] FrustumCallback appends
-    CellClipT cellsinside[512];     // 0x0098 [O]; [U] the ctor passes it to the AddAll*Inside
+    CellClipT cellsinside[kFrustumMaxCells]; // 0x0098 [O]; [U] the ctor passes it to the AddAll*Inside
     int numcellscrossing;           // 0x1098 [O]; [R] ctor 0
-    CellClipT cellscrossing[512];   // 0x109C [O]; [U] the ctor passes it to the AddAll*Crossing
+    CellClipT cellscrossing[kFrustumMaxCells]; // 0x109C [O]; [U] the ctor passes it to the AddAll*Crossing
     int numinstancesinside;         // 0x209C [O] [P]; [R] ctor 0; [U] crossinginstance, AddAllInstancesInside
-    tInstanceRecord* instancesinside[2048]; // 0x20A0 [O] [P]
+    tInstanceRecord* instancesinside[kFrustumMaxInstancesInside]; // 0x20A0 [O] [P]
     int numinstancescrossing;       // 0x40A0 [O] [P]; [R] ctor 0; [U] crossinginstance
-    tInstanceRecord* instancescrossing[1024]; // 0x40A4 [O] [P]
+    tInstanceRecord* instancescrossing[kFrustumMaxInstancesCrossing]; // 0x40A4 [O] [P]
     tInstanceRecord* lastinstance;  // 0x50A4 [O]; [R] ctor 0; [U] the pending VU0 test (crossinginstance,
                                     //        AddAllInstancesCrossing)
     int numpatchesinside;           // 0x50A8 [O] [P]; [R] ctor 0; [U] crossingpatch, AddAllPatchesInside
-    tPatchRecord* patchesinside[2048]; // 0x50AC [O] [P]
+    tPatchRecord* patchesinside[kFrustumMaxPatchesInside]; // 0x50AC [O] [P]
     int numpatchescrossing;         // 0x70AC [O] [P]; [R] ctor 0; [U] crossingpatch
-    tPatchRecord* patchescrossing[512]; // 0x70B0 [O] [P]
+    tPatchRecord* patchescrossing[kFrustumMaxPatchesCrossing]; // 0x70B0 [O] [P]
     tPatchRecord* lastpatch;        // 0x78B0 [O]; [R] ctor 0; [U] crossingpatch, AddAllPatchesCrossing
     int numfogvolumesinside;        // 0x78B4 [O] [P]; [R] ctor 0; [U] crossingfogvolume, AddAllTypedInside
-    tParticleInstanceRecord* fogvolumesinside[128]; // 0x78B8 [O] [P]
+    tParticleInstanceRecord* fogvolumesinside[kFrustumMaxFogVolumesInside]; // 0x78B8 [O] [P]
     tParticleInstanceRecord* lastfogvolume; // 0x7AB8 [O]; [R] ctor 0; [U] crossingfogvolume, AddAllTypedCrossing
     int numfogvolumescrossing;      // 0x7ABC [O] [P]; [R] ctor 0; [U] crossingfogvolume
-    tParticleInstanceRecord* fogvolumescrossing[64]; // 0x7AC0 [O] [P]
+    tParticleInstanceRecord* fogvolumescrossing[kFrustumMaxFogVolumesCrossing]; // 0x7AC0 [O] [P]
     int numlighthalosinside;        // 0x7BC0 [O] [P]; [R] ctor 0; [U] AddAllTypedCrossing / AddAllTypedInside (type 8)
-    tHaloRecord* lighthalosinside[256]; // 0x7BC4 [O] [P]
+    tHaloRecord* lighthalosinside[kFrustumMaxLightHalosInside]; // 0x7BC4 [O] [P]
     int numlighthaloscrossing;      // 0x7FC4 [O] [P]; [R] ctor 0
-    tHaloRecord* lighthaloscrossing[128]; // 0x7FC8 [O] [P]
+    tHaloRecord* lighthaloscrossing[kFrustumMaxLightHalosCrossing]; // 0x7FC8 [O] [P]
 #if EE_INLINE_ASM
     char unk_81C8[0x8];             // 0x81C8 no access (tail padding to the 16-byte alignment)
 #else
@@ -113,6 +133,7 @@ struct FrustumIntersector {
         __asm__("__18FrustumIntersectorP7cBXNashP13cOcclusionManPC9tBoundBoxP6cWorld");
 };
 
+HOST_OWN_LAYOUT(FrustumIntersector); // runtime-only (cGame_render's stack object): the host's lists are larger
 CHECK_OFFSET(FrustumIntersector, occlusionman, 0x0000);
 CHECK_OFFSET(FrustumIntersector, camerabox, 0x0004);
 CHECK_OFFSET(FrustumIntersector, unk_0008, 0x0008);
@@ -166,5 +187,42 @@ CHECK_OFFSET(FrustumCallback, occlusionman, 0x4);
 CHECK_OFFSET(FrustumCallback, vismask_, 0x8);
 CHECK_OFFSET(FrustumCallback, insidefrustum_, 0xC);
 CHECK_SIZE(FrustumCallback, 0x10);
+
+#ifdef HOST
+/**
+ * The host's bound on FrustumIntersector's lists (round GB1, notes/port/RENDERER3D.md "GB1 results"). Retail appends
+ * to every list with no capacity check (the July 2003 preview asserted "numpatchescrossing < arraysize(...)"), so a
+ * view with more objects than a list holds writes over the members after it: an imported track's 553 patches
+ * crossing the view ran over patchescrossing[512] into the fog volumes (round T7B). On the host each append first asks
+ * FrustumListRoom: a full list files nothing more for that view (the object is not drawn), and
+ * host/gfx/frustumlists.cpp logs it once per list. It never triggers unless the list would overflow.
+ */
+enum FrustumListId {
+    kFrustumCellsInside, kFrustumCellsCrossing, kFrustumInstancesInside, kFrustumInstancesCrossing,
+    kFrustumPatchesInside, kFrustumPatchesCrossing, kFrustumFogVolumesInside, kFrustumFogVolumesCrossing,
+    kFrustumLightHalosInside, kFrustumLightHalosCrossing, kFrustumListCount
+};
+
+/** A list's capacity in entries (the array member @p array). */
+#define FRUSTUM_CAPACITY(array) ((int)(sizeof(array) / sizeof((array)[0])))
+
+/** Logs the full list @p list once and counts the object it drops (host/gfx/frustumlists.cpp); returns 0. */
+extern "C" int GfxFrustumListFull(int list, int capacity);
+
+/**
+ * Whether list @p list, holding @p count of its @p capacity entries, takes one more.
+ * @return nonzero while there is room; 0 for a full list (GfxFrustumListFull logs it)
+ */
+static inline int FrustumListRoom(int list, int count, int capacity)
+{
+    return count < capacity || GfxFrustumListFull(list, capacity);
+}
+
+/** FrustumListRoom for the array member @p array (its capacity) holding @p count entries. */
+#define FRUSTUM_LIST_ROOM(list, array, count) FrustumListRoom((list), (count), FRUSTUM_CAPACITY(array))
+
+/** The end of one view's query: the test switch SSX3_FRUSTUM_STATS logs the lists' peaks (frustumlists.cpp). */
+extern "C" void GfxFrustumListsDone(const FrustumIntersector* intersector);
+#endif /* HOST */
 
 #endif /* MAIN_GAMERENDER_H */
