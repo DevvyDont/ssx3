@@ -95,7 +95,8 @@ enum PcHubRequestKind {
     kPcHubReqSignInCancel,      ///< drops the waiting code (flag: PcHubSignOutWhy); no call
     kPcHubReqNameCheck,         ///< GET /v1/names/{name} (name): free and allowed?
     kPcHubReqSetName,           ///< PUT /v1/me/name {name}
-    kPcHubReqSignOut            ///< POST /v1/auth/logout {refresh}; the stored sign-in is forgotten
+    kPcHubReqSignOut,           ///< POST /v1/auth/logout {refresh}; the stored sign-in is forgotten
+    kPcHubReqLobbyEnd           ///< round OL1b: POST /v1/lobbies/{id}/end (host): the match ends, back to the lobby
 };
 
 /** Round H5: where the sign-in page signs in (POST /v1/auth/device's provider). */
@@ -200,7 +201,8 @@ enum PcHubQueueState { kPcHubQueueIdle = 0, kPcHubQueueSearching, kPcHubQueueFou
 
 /** The quick match request. */
 struct PcHubQueueRequest {
-    int mode;                   ///< PcPackMode (race)
+    int mode;                   ///< round OL1b: the event (PcHubEventKind; 0 race as PcPackMode's)
+    int format;                 ///< round OL1b: a trick event's format (PcHubFormat: Jam or Showoff; none for a race)
     int pool;                   ///< 0 every track all riders have, 1 SSX 3 only, 2 Track Packs only
     int region;                 ///< 0 Auto
 };
@@ -219,12 +221,49 @@ struct PcHubQueue {
 
 enum PcHubLobbyState { kPcHubLobbyNone = 0, kPcHubLobbyOpen, kPcHubLobbyStarting, kPcHubLobbyRacing };
 
+/**
+ * Round OL1b: the events (the course's: PcHubTrackEvent). 0-2 are PcPackMode's race, slopestyle and big air; Super
+ * Pipe and Free Ride are SSX 3's own (notes/online/MODES_ONLINE.md 1.1).
+ */
+enum PcHubEventKind {
+    kPcHubEventRace = 0,
+    kPcHubEventSlopestyle = 1,
+    kPcHubEventBigAir = 2,
+    kPcHubEventSuperPipe = 3,
+    kPcHubEventFreeRide = 4,
+    kPcHubEventCount = 5
+};
+/** Round OM1a / OL1b: the trick events' formats (PcHubRules::format; race.results' "format"). */
+enum PcHubFormat { kPcHubFormatNone = 0, kPcHubFormatShowoff = 1, kPcHubFormatJam = 2 };
+/** Round OL1b: how heats add up: a trick event's (PcHubRules::heatScore), a race's (PcHubRules::raceScore). */
+enum PcHubHeatScore { kPcHubHeatBest = 0, kPcHubHeatTotal = 1 };
+enum PcHubRaceScore { kPcHubRacePoints = 0, kPcHubRaceTime = 1 };
+enum {
+    kPcHubHeatsMax = 3,         ///< heats in a match (1-3)
+    kPcHubShowoffRiders = 2     ///< a Showoff is a 1v1: the lobby holds two
+};
+/**
+ * Round OL1b: a private lobby's rules (the host's rules sheet; notes/online/HUB.md section 25). The race descriptor
+ * gets them as `format`, `heats`, `heat_score`, `race_score`, `contact`, and for Free Ride `freeride 1`, `start`,
+ * `session` and `finish` (RACE.md section 2). Only the fields of the course's event apply (PcHubRulesFit).
+ */
+struct PcHubRules {
+    int format;                 ///< trick events: kPcHubFormatJam or kPcHubFormatShowoff; else kPcHubFormatNone
+    int heats;                  ///< races and trick events: 1-3
+    int heatScore;              ///< trick events over heats: PcHubHeatScore
+    int raceScore;              ///< races over heats: PcHubRaceScore
+    int contact;                ///< races and trick events: 1 the riders collide, 0 they ride through each other
+    int start;                  ///< Free Ride: the start point (-1: the location's first)
+    int session;                ///< Free Ride: the timer, seconds (0: no limit)
+    int finish;                 ///< Free Ride: 1 the finish zones end a rider's run, 0 they are ignored (explore)
+};
 /** A lobby's race settings (PATCH /v1/lobbies/{id}/settings). */
 struct PcHubLobbySettings {
     PcHubTrack track;
     int emptySlots;             ///< 0 AI riders, 1 left empty
     int visibility;             ///< 0 invite only (a code), 1 friends
     int region;                 ///< 0 Auto
+    PcHubRules rules;           ///< round OL1b: the host's rules (settings.rules)
 };
 
 /** lobby.updated. */
@@ -282,6 +321,7 @@ enum PcHubRaceOutcome {
     kPcHubRaceCalledOff,        ///< "called_off": nobody joined before the server's load cap (no standings)
     kPcHubRaceFailed,           ///< "failed": the race server did not start, or ended with no standings
     kPcHubRaceCrashed,          ///< round N10: "crashed": the race server crashed (no standings)
+    kPcHubRaceEnded,            ///< round OL1b: "ended": the host ended the match (the standings so far, if any)
 };
 
 /** race.results: the last race (HUB.md section 2.6). */
@@ -298,8 +338,7 @@ struct PcHubLastRace {
     int winnerSlot;             ///< round OM1a: the winner's descriptor slot (-1: a draw, or none)
 };
 
-/** Round OM1a: race.results' "format" and "match" (notes/online/MODES_ONLINE.md section 9). */
-enum PcHubFormat { kPcHubFormatNone = 0, kPcHubFormatShowoff = 1 };
+/** Round OM1a: race.results' "match" (notes/online/MODES_ONLINE.md section 9; the format: PcHubFormat). */
 enum PcHubMatchResult { kPcHubMatchNone = 0, kPcHubMatchWin = 1, kPcHubMatchDraw = 2 };
 
 /** vote.updated: Quick Match's Race Again vote (a majority: match.found on a new track; 20 s without one: closed). */
@@ -410,6 +449,8 @@ int PcHubLobbyReady(bool ready);
 int PcHubLobbySetSettings(const PcHubLobbySettings& s);
 int PcHubLobbyKick(int member);
 int PcHubLobbyStart(void);
+/** Round OL1b: the host ends the match under way: the race ends for everyone, back to the lobby (kPcHubReqLobbyEnd). */
+int PcHubLobbyEnd(void);
 /** Quick Match's Race Again vote: yes or no (kPcHubReqVote). */
 int PcHubRaceAgain(bool yes);
 /** Rejoin Race (round H3): the service sends the race's race.ready again; the hand-off follows (kPcHubReqRejoin). */
@@ -423,6 +464,7 @@ enum PcHubRaceFailure {
     kPcHubFailOver,             ///< the race ended first (a late rejoin)
     kPcHubFailLost,             ///< round N10: the race server went silent mid-race (or in its load): back to the hub
     kPcHubFailCrashed,          ///< round N10: the race server crashed (the service's race.results says so)
+    kPcHubFailEnded,            ///< round OL1b: the host ended the match: back in the lobby (a toast, no error)
 };
 
 /**
@@ -557,6 +599,44 @@ const char* PcHubCharacterName(int character);
 int PcHubCharacterAt(int index);
 /** An error kind's words for the player. */
 const char* PcHubErrorText(int error);
+
+// ---- round OL1b: the rules (pc/hub/hubrules.cpp; HUB.md section 25) ----
+
+/**
+ * The event of track @p t: an SSX 3 location's (0-4 a race, 5-7 Slopestyle, 8-10 Big Air, 11-13 Super Pipe, 14-21
+ * Free Ride), a Track Packs track's by its mode. @return PcHubEventKind
+ */
+int PcHubTrackEvent(const PcHubTrack& t);
+/** The event's name for the player: "Race", "Slopestyle", "Big Air", "Super Pipe", "Free Ride". */
+const char* PcHubEventName(int event);
+/** 1 for a trick event (Slopestyle, Big Air, Super Pipe: they have a format). */
+int PcHubEventTrick(int event);
+/** The format's name for the player ("Jam", "Showoff"; "" for none). */
+const char* PcHubFormatName(int format);
+/**
+ * Fills @p r with @p event's defaults in @p format (Quick Match's, and a new lobby's): a race 1 heat, points per
+ * place, contact on; Slopestyle 1 heat; Big Air and Super Pipe 2 heats, the best counts; Jam contact off, Showoff on;
+ * Free Ride the location's first start point, 10 minutes, finish zones on.
+ */
+void PcHubRulesDefault(PcHubRules* r, int event, int format);
+/** Keeps @p r within what @p event (at SSX 3 location @p location, for Free Ride's start points) takes. */
+void PcHubRulesFit(PcHubRules* r, int event, int location);
+/** How the heats add up, for the player ("Best heat", "Total of the heats"; "Points per place", "Total time"). */
+const char* PcHubScoreName(const PcHubRules& r, int event);
+/** The timer's words ("10 min", "No limit") in @p buf. @return buf */
+const char* PcHubTimerName(int seconds, char* buf, int size);
+/** The timer's choice @p step (-1 / +1) from @p seconds: 5, 10, 15, 30 min, no limit. @return seconds */
+int PcHubTimerStep(int seconds, int step);
+/** Free Ride's locations the host can pick (round OF1's: Peak 1's backcountry), by index. */
+int PcHubFreeRideCount(void);
+int PcHubFreeRideLocation(int i);
+/** Location @p location's start points (0: none known), and point @p point's name for the player. */
+int PcHubStartPoints(int location);
+const char* PcHubStartName(int location, int point);
+/** The race card's two lines of the rules ("2 heats  -  Best heat", "Jam: 2-6 riders  -  contact off"). @return 2 */
+int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, int size1, char* line2, int size2);
+/** The descriptor's lines of the rules, one line for the log ("format jam; heats 2; heat_score best; contact 0"). */
+int PcHubRulesLines(const PcHubRules& r, int event, char* buf, int size);
 
 /** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
 int PcHubCodeHidden(void);

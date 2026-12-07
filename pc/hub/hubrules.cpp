@@ -1,0 +1,217 @@
+// pc/hub/hubrules.cpp: a private lobby's rules, and Quick Match's defaults (round OL1b; notes/online/HUB.md section
+// 25, MODES_ONLINE.md sections 6.1-6.2 and 10.4). Host build only.
+//
+// The rules are the lobby settings' `rules` (PcHubRules): the host picks them on the lobby's rules sheet
+// (pc/hub/hublobby.cpp), the service keeps them with the lobby and writes them into every member's race descriptor
+// (tools/online/hub_stub.py: `format`, `heats`, `heat_score`, `race_score`, `contact`; Free Ride's `freeride 1`,
+// `start`, `session`, `finish`). The event is the course's (PcHubTrackEvent); only the rules of that event apply:
+//   - races: heats (1-3), how heats add up (points per place, or total time), contact;
+//   - Slopestyle, Big Air and Super Pipe: the format (Jam: 2-6 riders, ghosted; Showoff: the 1v1), heats (1-3), how
+//     heats add up (the best heat or the total), contact;
+//   - Free Ride (private lobbies only): the location, the start point, the timer, the finish zones.
+// Quick Match's defaults (the user's D2 and D7, main's choices): a race 1 heat with contact; Slopestyle 1 heat; Big
+// Air and Super Pipe 2 heats, the best counts; Jam without contact, Showoff with it. A new private lobby starts from
+// the same defaults.
+#include <stdio.h>
+#include <string.h>
+
+#include "hub.h"
+#include "../tracks/packs.h"
+
+namespace {
+
+/** Free Ride's start points the host can pick, per location (round OF1's list: MODES_ONLINE.md 8.1). */
+struct FreeRidePlace {
+    int location;               ///< eBELocationID
+    int points;                 ///< the location's start points, 0 .. points - 1 (the descriptor's `start`)
+    const char* const* names;   ///< each point's name for the player
+};
+
+/** Peak 1's backcountry (location 14): OF1's measured points: 0-2 at the top, 3-8 down the peak, 9 by the lodge. */
+const char* const kPeak1Points[] = {"The top, 1", "The top, 2", "The top, 3", "Down the peak, 1",
+                                    "Down the peak, 2", "Down the peak, 3", "Down the peak, 4", "Down the peak, 5",
+                                    "Down the peak, 6", "By the lodge"};
+
+const FreeRidePlace kFreeRide[] = {
+    {14, (int)(sizeof kPeak1Points / sizeof kPeak1Points[0]), kPeak1Points},
+};
+const int kFreeRideCount = (int)(sizeof kFreeRide / sizeof kFreeRide[0]);
+
+/** The timer's choices, seconds (0: no limit). */
+const int kTimers[] = {300, 600, 900, 1800, 0};
+const int kTimerCount = (int)(sizeof kTimers / sizeof kTimers[0]);
+
+const FreeRidePlace* Place(int location)
+{
+    for (int i = 0; i < kFreeRideCount; i++)
+        if (kFreeRide[i].location == location)
+            return &kFreeRide[i];
+    return 0;
+}
+
+bool Trick(int event)
+{
+    return event == kPcHubEventSlopestyle || event == kPcHubEventBigAir || event == kPcHubEventSuperPipe;
+}
+
+} // namespace
+
+int PcHubTrackEvent(const PcHubTrack& t)
+{
+    if (t.pack >= 0) {                      // a Track Packs track: its mode
+        return t.mode == kPcModeFreestyle ? kPcHubEventSlopestyle : t.mode == kPcModeBigAir ? kPcHubEventBigAir
+               : t.mode == kPcModeFreeRide ? kPcHubEventFreeRide : kPcHubEventRace;
+    }
+    int l = t.location;                     // SSX 3's locations (MODES_ONLINE.md 1.1)
+    return l >= 5 && l <= 7 ? kPcHubEventSlopestyle : l >= 8 && l <= 10 ? kPcHubEventBigAir
+           : l >= 11 && l <= 13 ? kPcHubEventSuperPipe : l >= 14 && l <= 21 ? kPcHubEventFreeRide : kPcHubEventRace;
+}
+
+const char* PcHubEventName(int event)
+{
+    static const char* const kNames[kPcHubEventCount] = {"Race", "Slopestyle", "Big Air", "Super Pipe", "Free Ride"};
+    return event >= 0 && event < kPcHubEventCount ? kNames[event] : "Race";
+}
+
+int PcHubEventTrick(int event)
+{
+    return Trick(event) ? 1 : 0;
+}
+
+const char* PcHubFormatName(int format)
+{
+    return format == kPcHubFormatJam ? "Jam" : format == kPcHubFormatShowoff ? "Showoff" : "";
+}
+
+void PcHubRulesDefault(PcHubRules* r, int event, int format)
+{
+    memset(r, 0, sizeof *r);
+    r->format = Trick(event) ? (format == kPcHubFormatShowoff ? kPcHubFormatShowoff : kPcHubFormatJam)
+                             : kPcHubFormatNone;
+    r->heats = event == kPcHubEventBigAir || event == kPcHubEventSuperPipe ? 2 : 1;
+    r->heatScore = kPcHubHeatBest;
+    r->raceScore = kPcHubRacePoints;
+    r->contact = r->format == kPcHubFormatJam ? 0 : 1;   // D7: races and Showoff on, Jam off
+    r->start = event == kPcHubEventFreeRide ? 0 : -1;
+    r->session = event == kPcHubEventFreeRide ? 600 : 0;  // MODES_ONLINE.md D3: 10 minutes by default
+    r->finish = 1;
+}
+
+void PcHubRulesFit(PcHubRules* r, int event, int location)
+{
+    if (!Trick(event))
+        r->format = kPcHubFormatNone;
+    else if (r->format != kPcHubFormatShowoff && r->format != kPcHubFormatJam)
+        r->format = kPcHubFormatJam;
+    if (event == kPcHubEventFreeRide) {
+        r->heats = 1;
+        r->contact = 1;
+        const FreeRidePlace* p = Place(location);
+        if (!p || r->start < -1 || r->start >= p->points)
+            r->start = p ? 0 : -1;
+        int k = 0;
+        while (k < kTimerCount && kTimers[k] != r->session)
+            k++;
+        if (k == kTimerCount)
+            r->session = 600;
+        r->finish = r->finish ? 1 : 0;
+    } else {
+        r->heats = r->heats < 1 ? 1 : r->heats > kPcHubHeatsMax ? kPcHubHeatsMax : r->heats;
+        r->contact = r->contact ? 1 : 0;
+        r->start = -1;
+        r->session = 0;
+        r->finish = 1;
+    }
+    r->heatScore = r->heatScore == kPcHubHeatTotal ? kPcHubHeatTotal : kPcHubHeatBest;
+    r->raceScore = r->raceScore == kPcHubRaceTime ? kPcHubRaceTime : kPcHubRacePoints;
+}
+
+const char* PcHubScoreName(const PcHubRules& r, int event)
+{
+    if (Trick(event))
+        return r.heatScore == kPcHubHeatTotal ? "Total of the heats" : "Best heat";
+    return r.raceScore == kPcHubRaceTime ? "Total time" : "Points per place";
+}
+
+const char* PcHubTimerName(int seconds, char* buf, int size)
+{
+    if (seconds <= 0)
+        snprintf(buf, size, "No limit");
+    else
+        snprintf(buf, size, "%d min", seconds / 60);
+    return buf;
+}
+
+int PcHubTimerStep(int seconds, int step)
+{
+    int k = 0;
+    while (k < kTimerCount && kTimers[k] != seconds)
+        k++;
+    k = k == kTimerCount ? 1 : (k + kTimerCount + step) % kTimerCount;
+    return kTimers[k];
+}
+
+int PcHubFreeRideCount(void)
+{
+    return kFreeRideCount;
+}
+
+int PcHubFreeRideLocation(int i)
+{
+    return i >= 0 && i < kFreeRideCount ? kFreeRide[i].location : -1;
+}
+
+int PcHubStartPoints(int location)
+{
+    const FreeRidePlace* p = Place(location);
+    return p ? p->points : 0;
+}
+
+const char* PcHubStartName(int location, int point)
+{
+    const FreeRidePlace* p = Place(location);
+    if (!p || point < 0 || point >= p->points)
+        return "The location's start";
+    return p->names[point];
+}
+
+int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, int size1, char* line2, int size2)
+{
+    char t[24];
+    line1[0] = line2[0] = 0;
+    if (event == kPcHubEventFreeRide) {
+        snprintf(line1, size1, "Start: %s", PcHubStartName(location, r.start));
+        snprintf(line2, size2, "Timer: %s  -  finish zones %s", PcHubTimerName(r.session, t, sizeof t),
+                 r.finish ? "on" : "off");
+        return 2;
+    }
+    const char* contact = r.contact ? "contact on" : "contact off";
+    if (r.heats > 1)
+        snprintf(line1, size1, "%d heats  -  %s", r.heats, PcHubScoreName(r, event));
+    else
+        snprintf(line1, size1, "1 heat");
+    if (Trick(event))
+        snprintf(line2, size2, "%s  -  %s", r.format == kPcHubFormatShowoff ? "A 1v1" : "2-6 riders", contact);
+    else
+        snprintf(line2, size2, "%s", r.contact ? "Contact on" : "Contact off");
+    return 2;
+}
+
+int PcHubRulesLines(const PcHubRules& r, int event, char* buf, int size)
+{
+    int n = 0;
+    buf[0] = 0;
+    if (event == kPcHubEventFreeRide) {
+        n += snprintf(buf + n, size - n, "freeride 1; start %d; session %d; finish %d", r.start, r.session, r.finish);
+    } else {
+        if (Trick(event))
+            n += snprintf(buf + n, size - n, "format %s; ", r.format == kPcHubFormatShowoff ? "showoff" : "jam");
+        n += snprintf(buf + n, size - n, "heats %d; ", r.heats);
+        if (Trick(event))
+            n += snprintf(buf + n, size - n, "heat_score %s; ", r.heatScore == kPcHubHeatTotal ? "total" : "best");
+        else
+            n += snprintf(buf + n, size - n, "race_score %s; ", r.raceScore == kPcHubRaceTime ? "time" : "points");
+        n += snprintf(buf + n, size - n, "contact %d", r.contact);
+    }
+    return n;
+}

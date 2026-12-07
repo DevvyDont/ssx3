@@ -47,6 +47,8 @@ unsigned int PcHubUiSlotColour(int slot, float a);
 void PcHubUiPortrait(const PcUiRect& r, int character, bool grey, float a);
 /** SSX 3 location @p location's name (the game's location table: "Snow Jam" ...; pc/hub/hubload.cpp), or "". */
 const char* PcHubLocationName(int location);
+/** Round OL1b: 1 once after the test step open:@p name (SSX3_HUB_TEST: the lobby opens that sheet), else 0. */
+int PcHubTestOpen(const char* name);
 /** The empty level / progress slot (HUB.md section 11) at (@p cx, @p cy). */
 void PcHubUiLevel(float cx, float cy, float radius, int level, float a);
 /** A small badge ("YOU", "AI", "AUTO", "HOST", "READY") at (@p x, @p cy) in @p fill with @p ink. @return its width */

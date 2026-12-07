@@ -539,7 +539,10 @@ struct cPCHubPlay : public cFEState {
         int qmFlags = kPcUiDefault | (down ? kPcUiDisabled : 0);
         const char* qmHelp = down ? "Not available right now."
                              : searching ? "Select cancels the search. You can keep browsing while it runs."
-                                         : "Find five riders. AI riders fill the empty spots after a minute.";
+                             : !PcHubEventTrick(choice.mode)
+                                 ? "Find five riders. AI riders fill the empty spots after a minute."
+                             : choice.format == kPcHubFormatShowoff ? "Find a rival for a 1v1 (no AI in trick events)."
+                                                                    : "Find 2-6 riders (no AI in trick events).";
         if (searching) {
             Clock(clock, sizeof clock, q.elapsedMs);
             snprintf(small, sizeof small, "      Searching %s", clock);
@@ -551,7 +554,11 @@ struct cPCHubPlay : public cFEState {
             } else
                 snprintf(body, sizeof body, "%d of %d found.", q.found, q.needed);
         } else {
-            snprintf(small, sizeof small, "Race  -  6 riders  -  maxed stats");
+            if (PcHubEventTrick(choice.mode))   // round OL1b: the event and its format ("Big Air  -  Jam")
+                snprintf(small, sizeof small, "%s  -  %s  -  %s", PcHubEventName(choice.mode),
+                         PcHubFormatName(choice.format), choice.format == kPcHubFormatShowoff ? "1v1" : "2-6 riders");
+            else
+                snprintf(small, sizeof small, "Race  -  6 riders  -  maxed stats");
             snprintf(body, sizeof body, "%s  -  Auto region", kPools[choice.pool % 3]);
         }
         float h = tile("qm", x, y, w, small, "Quick Match", 56.0f, body, qmFlags, qmHelp, &st, in, searching);
@@ -663,12 +670,27 @@ struct cPCHubPlay : public cFEState {
         PcUiTextWrap(x + 34.0f, r.y + 82.0f, w - 68.0f, 23.0f, kPcUiMuted,
                      "For Quick Match. Changes apply to your next search.", 0);
         PcHubQueueRequest q = PcHubGetQueueChoices();
-        const char* labels[3] = {"Mode", "Track pool", "Region"};
-        const char* values[3] = {"Race", kPools[q.pool % 3], "Auto"};
-        const char* helps[3] = {"Race first; more modes later.", kPoolHelp[q.pool % 3], "Auto picks the lowest ping."};
-        const char* ids[3] = {"om", "op", "or"};
+        // round OL1b: the event (a race or a trick event; Free Ride is private lobbies' only) and a trick event's
+        // format; Quick Match plays the defaults (PcHubRulesDefault: HUB.md section 25)
+        bool trick = PcHubEventTrick(q.mode) != 0;
+        char mode[48];
+        if (trick)
+            snprintf(mode, sizeof mode, "%s  -  %s", PcHubEventName(q.mode), PcHubFormatName(q.format));
+        else
+            snprintf(mode, sizeof mode, "%s", PcHubEventName(q.mode));
+        const char* labels[4] = {"Mode", "Format", "Track pool", "Region"};
+        const char* values[4] = {mode, PcHubFormatName(q.format), kPools[q.pool % 3], "Auto"};
+        const char* helps[4] = {trick ? (q.mode == kPcHubEventSlopestyle ? "Slopestyle: one heat, the best score wins."
+                                         : "Two heats; the best heat counts.")
+                                      : "A race: one heat, six riders, contact on.",
+                                q.format == kPcHubFormatShowoff ? "Showoff: a 1v1 with contact, one shared clock."
+                                                                : "Jam: 2-6 riders, ghosted, each their own clock.",
+                                kPoolHelp[q.pool % 3], "Auto picks the lowest ping."};
+        const char* ids[4] = {"om", "of", "op", "or"};
         float y = r.y + 140.0f;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
+            if (i == 1 && !trick)
+                continue;                       // hidden when it does not apply
             PcUiRect row = {x + 34.0f, y, w - 68.0f, 70.0f};
             PcUiItemState st = PcUiItem(ids[i], row, kPcUiFlip | (i == 0 ? kPcUiDefault : 0), helps[i]);
             PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
@@ -681,13 +703,23 @@ struct cPCHubPlay : public cFEState {
             float vw = PcUiText(vx, shown.y + 22.0f, 26.0f, kPcUiWhite, values[i], kPcUiAlignRight | kPcUiBold);
             PcUiText(vx - vw - 10.0f, shown.y + 22.0f, 26.0f, 0xCCFFFFFFu, "<", kPcUiAlignRight);
             int flip = st.flip ? st.flip : st.activated ? 1 : 0;
-            if (flip && i == 1) {
+            if (flip && i == 0) {
+                q.mode = (q.mode + 4 + flip) % 4;       // race, Slopestyle, Big Air, Super Pipe
+                PcHubSetQueueChoices(q);
+                sound(cUISoundInterface::kMenuNavHorizontal);
+                HostLog("hub", "ui: quick match mode %s", PcHubEventName(q.mode));
+            } else if (flip && i == 1) {
+                q.format = q.format == kPcHubFormatShowoff ? kPcHubFormatJam : kPcHubFormatShowoff;
+                PcHubSetQueueChoices(q);
+                sound(cUISoundInterface::kMenuNavHorizontal);
+                HostLog("hub", "ui: quick match format %s", PcHubFormatName(q.format));
+            } else if (flip && i == 2) {
                 q.pool = (q.pool + 3 + flip) % 3;
                 PcHubSetQueueChoices(q);
                 sound(cUISoundInterface::kMenuNavHorizontal);
                 HostLog("hub", "ui: track pool %s", kPools[q.pool]);
             } else if (flip) {
-                sound(cUISoundInterface::kMenuError);   // one mode and one region for now
+                sound(cUISoundInterface::kMenuError);   // one region for now
             }
             y += 78.0f;
         }

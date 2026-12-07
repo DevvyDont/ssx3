@@ -306,18 +306,20 @@ struct cPCHubUiScreen : public cFEState {
 
 // ======== Lobby ========
 
-enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail };
+enum { kDlgNone, kDlgLeave, kDlgKick, kDlgGone, kDlgFail, kDlgEnd };
 
 struct cPCHubLobbyUi : public cPCHubUiScreen {
     explicit cPCHubLobbyUi(cUIEngine* engine)
-        : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mDialog(kDlgNone), mKick(0),
+        : cPCHubUiScreen(engine, "the lobby"), mSheet(0), mSheetTab(0), mSheetTrack(0), mSheetEvent(0),
+          mDialog(kDlgNone), mKick(0),
           mReadyReq(0), mStartReq(0), mRejoinReq(0), mRejoinShown(0), mFocusRow(-1)
     {
         mKickName[0] = mGoneBody[0] = mGoneTitle[0] = 0;
+        memset(&mRules, 0, sizeof mRules);
     }
 
   private:
-    enum { kSheetClosed = 0, kSheetTracks = 1, kSheetModes = 2 };
+    enum { kSheetClosed = 0, kSheetTracks = 1, kSheetModes = 2, kSheetRules = 3 };
 
     bool host() const
     {
@@ -476,21 +478,54 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             PcUiBox(ar, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
                     PcUiAlpha(0xFFFEFBF4u, in), 3.0f);
         float tx = x + art + 22.0f, tw = r.x + r.w - 22.0f - tx, ty = y;
-        PcUiText(tx, ty, 18.0f, PcUiAlpha(kPcUiSmall, in), "NEXT RACE", kPcUiBold);
+        int event = PcHubTrackEvent(t);
+        const PcHubRules& ru = mSheet == kSheetRules ? mRules : l.settings.rules;   // the host's edit, as it goes
+        PcUiText(tx, ty, 18.0f, PcUiAlpha(kPcUiSmall, in), event == kPcHubEventRace ? "NEXT RACE" : "NEXT EVENT",
+                 kPcUiBold);
         ty += 30.0f;
         ty += PcUiTextWrap(tx, ty, tw, 40.0f, PcUiAlpha(kPcUiWhite, in), t.title[0] ? t.title : "Snow Jam", 0) + 6.0f;
-        char line[96];
-        snprintf(line, sizeof line, "%s  -  %s", PcPacksModeName(t.mode), t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
-        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, 0) + 4.0f;
-        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in),
-                           l.settings.emptySlots ? "Open slots stay empty  -  maxed stats"
-                                                 : "AI riders fill open slots  -  maxed stats", 0);
+        char line[96], r1[64], r2[64];
+        if (PcHubEventTrick(event))     // round OL1b: the event and its format ("Big Air  -  Jam")
+            snprintf(line, sizeof line, "%s  -  %s  -  %s", PcHubEventName(event), PcHubFormatName(ru.format),
+                     t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
+        else
+            snprintf(line, sizeof line, "%s  -  %s", PcHubEventName(event), t.pack < 0 ? "SSX 3" : PcPacksName(t.pack));
+        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), line, kPcUiBold) + 4.0f;
+        PcHubRulesText(ru, event, t.location, r1, sizeof r1, r2, sizeof r2);   // the rules, for everyone to read
+        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), r1, 0) + 4.0f;
+        ty += PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(0xFFF2E6CFu, in), r2, 0) + 4.0f;
+        const char* slots = event != kPcHubEventRace ? (ru.format == kPcHubFormatShowoff ? "A 1v1: two riders"
+                                                                                         : "Riders only, no AI")
+                            : l.settings.emptySlots ? "Open slots stay empty" : "AI riders fill open slots";
+        snprintf(line, sizeof line, "%s  -  maxed stats", slots);
+        PcUiTextWrap(tx, ty, tw, 22.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
+        // the host's buttons along the card's foot: Change track and Rules; while the match runs, End match
         bool h = host();
-        PcUiRect b = {tx, r.y + r.h - 22.0f - 54.0f, tw < 280.0f ? tw : 280.0f, 54.0f};
-        PcUiItemState st = PcHubUiButton("tk", b, "Change track", h ? 0 : kPcUiDisabled,
-                                         h ? "Pick the track, then the mode." : "The host picks the track.", false, in);
+        bool running = l.state == kPcHubLobbyStarting || l.state == kPcHubLobbyRacing;
+        float bw = (r.w - 44.0f - 12.0f) * 0.5f;
+        PcUiRect b = {x, r.y + r.h - 22.0f - 54.0f, bw, 54.0f};
+        PcUiItemState st = PcHubUiButton("tk", b, "Change track", h && !running ? 0 : kPcUiDisabled,
+                                         !h ? "The host picks the track." : running ? "The match is under way."
+                                                                                     : "Pick the event and the track.",
+                                         false, in);
         if (st.activated)
             openSheet();
+        if (st.refused)
+            sound(cUISoundInterface::kMenuError);
+        b.x += bw + 12.0f;
+        if (h && running) {
+            st = PcHubUiButton("end", b, "End match", 0, "End the match for everyone: back to the lobby.", false, in);
+            if (st.activated) {
+                mDialog = kDlgEnd;
+                sound(cUISoundInterface::kMenuSelect);
+            }
+        } else {
+            st = PcHubUiButton("rk", b, "Rules", h ? 0 : kPcUiDisabled,
+                               h ? "Set the rules: the format, heats, contact." : "The host sets the rules.", false,
+                               in);
+            if (st.activated)
+                openRules();
+        }
         if (st.refused)
             sound(cUISoundInterface::kMenuError);
     }
@@ -501,9 +536,16 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const PcHubLastRace& lr = PcHubGetLastRace();
         PcUiPanel(r, in);
         float x = r.x + 22.0f, y = r.y + 18.0f, w = r.w - 44.0f;
-        PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last race", kPcUiBold);
+        float hw = PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last race", kPcUiBold);
+        if (lr.outcome == kPcHubRaceEnded)      // round OL1b: the standings when the host ended it
+            PcUiText(x + hw + 14.0f, y + 6.0f, 20.0f, PcUiAlpha(kPcUiAmber, in), "Ended by the host", kPcUiBold);
         char line[96];
-        snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcPacksModeName(lr.track.mode));
+        int event = PcHubTrackEvent(lr.track);
+        if (lr.format == kPcHubFormatShowoff)   // round OM1a's result, shown (round OL1b)
+            snprintf(line, sizeof line, "%s  -  Showoff: %s", lr.track.title, lr.matchResult == kPcHubMatchDraw
+                     ? "a draw" : lr.winnerSlot >= 0 ? "a win" : "over");
+        else
+            snprintf(line, sizeof line, "%s  -  %s", lr.track.title, PcHubEventName(event));
         PcUiText(x + w, y + 6.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
         y += 48.0f;
         int win = -1;
@@ -535,7 +577,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 else if (s.id < 0)
                     PcHubUiBadge(bx - 50.0f, y + 20.0f, "AI", 0xFFF2E6CFu, 0xFF50350Bu, in);
                 char tm[24];
-                if (!s.finished || s.timeMs < 0)
+                if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone))
+                    snprintf(tm, sizeof tm, "%s%d pts", !s.finished ? "DNF  " : "", s.score);   // round OL1b
+                else if (!s.finished || s.timeMs < 0)
                     snprintf(tm, sizeof tm, "DNF");
                 else if (i == win || win < 0)
                     snprintf(tm, sizeof tm, "%d:%02d.%02d", s.timeMs / 60000, s.timeMs / 1000 % 60,
@@ -584,7 +628,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiPanel(pr, in);
         char line[96];
         PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Riders", kPcUiBold);
-        snprintf(line, sizeof line, "%d of %d", count, kPcHubSlots);
+        bool showoff = !quick && l.settings.rules.format == kPcHubFormatShowoff;   // round OL1b: a 1v1's two
+        snprintf(line, sizeof line, "%d of %d", count, showoff ? (int)kPcHubShowoffRiders : (int)kPcHubSlots);
         PcUiText(x + w, y + 6.0f, 21.0f, PcUiAlpha(kPcUiMuted, in), line, kPcUiAlignRight);
         y += 46.0f;
         bool h = host();
@@ -629,6 +674,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     snprintf(mKickName, sizeof mKickName, "%s", p.name);
                     sound(cUISoundInterface::kMenuSelect);
                 }
+            } else if (showoff && i >= kPcHubShowoffRiders) {
+                PcUiText(row.x + 66.0f, row.y + 24.0f, 22.0f, PcUiAlpha(0x60F5D678u, in),
+                         i == kPcHubShowoffRiders ? "Showoff is a 1v1" : "", 0);    // the slots a 1v1 does not use
             } else {
                 PcUiRect shown = row;
                 PcUiBox(shown, 0, 0, false, 0.0f, PcUiAlpha(0x30F5D678u, in), 2.0f);
@@ -636,7 +684,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                          kPcUiAlignCentre | kPcUiBold);
                 PcUiText(shown.x + 66.0f, shown.y + 10.0f, 27.0f, PcUiAlpha(kPcUiSoft, in), "Open slot", kPcUiBold);
                 PcUiText(shown.x + 66.0f, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in),
-                         l.settings.emptySlots ? "Stays empty" : "AI rider at the start", 0);
+                         l.settings.emptySlots || PcHubTrackEvent(l.settings.track) != kPcHubEventRace
+                             ? "Stays empty" : "AI rider at the start", 0);
             }
             y += rowH + 6.0f;
         }
@@ -677,13 +726,18 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (st.activated)
                 toggleReady();
         } else if (h) {
-            bool canStart = allReady() && l.state == kPcHubLobbyOpen;
-            if (wait)
+            bool pair = !showoff || l.count == kPcHubShowoffRiders;
+            bool canStart = allReady() && l.state == kPcHubLobbyOpen && pair;
+            if (!pair)
+                snprintf(line, sizeof line, "Start  (Showoff needs 2 riders)");
+            else if (wait)
                 snprintf(line, sizeof line, "Start race  (waiting for %s)", wait->name);
             else
                 snprintf(line, sizeof line, "Start race");
             st = PcHubUiButton("cta", b, line, kPcUiDefault | (canStart ? 0 : kPcUiDisabled),
-                               canStart ? "Everyone is ready." : "Start needs every rider ready.", canStart, in);
+                               canStart ? "Everyone is ready."
+                               : !pair  ? "Showoff is a 1v1: exactly two riders." : "Start needs every rider ready.",
+                               canStart, in);
             if (st.activated && !mStartReq) {
                 mStartReq = PcHubLobbyStart();
                 sound(cUISoundInterface::kMenuSelect);
@@ -711,6 +765,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         mSheet = kSheetTracks;
         const PcHubTrack& t = PcHubGetLobby().settings.track;
         mSheetTab = t.pack < 0 ? 0 : t.pack + 1;
+        mSheetEvent = t.pack < 0 ? PcHubTrackEvent(t) : kPcHubEventRace;   // round OL1b: the event's tracks
         PcPacksScan();
         sound(cUISoundInterface::kMenuSelect);
         HostLog("hub", "ui: lobby: the track sheet");
@@ -718,7 +773,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 
     int tabCount(int tab) const
     {
-        return tab == 0 ? kSsx3RaceCount : PcPacksCount(tab - 1);
+        return tab == 0 ? Ssx3Count(mSheetEvent) : PcPacksCount(tab - 1);
     }
 
     const char* tabName(int tab) const
@@ -729,7 +784,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     const char* trackTitle(int tab, int i) const
     {
         if (tab == 0)
-            return PcHubLocationName(kSsx3Races[i]);
+            return PcHubLocationName(Ssx3Location(mSheetEvent, i));
         const PcPackTrack* t = PcPacksTrack(tab - 1, i);
         return t ? t->title : "";
     }
@@ -742,22 +797,54 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         return t && (t->modes >> kPcModeRace & 1);
     }
 
-    /** Applies track @p i of tab @p tab with mode @p mode. */
+    /**
+     * Applies track @p i of tab @p tab with mode @p mode. Round OL1b: an SSX 3 track's event is its course's; a new
+     * event takes its own default rules (the format kept where it can: Showoff only with two riders or fewer).
+     */
     void pick(int tab, int i, int mode)
     {
         PcHubLobbySettings s = PcHubGetLobby().settings;
+        int before = PcHubTrackEvent(s.track);
         memset(&s.track, 0, sizeof s.track);
         s.track.pack = tab - 1;
         s.track.mode = mode;
         snprintf(s.track.title, sizeof s.track.title, "%s", trackTitle(tab, i));
         if (tab == 0)
-            s.track.location = kSsx3Races[i];
+            s.track.location = Ssx3Location(mSheetEvent, i);
         else
             snprintf(s.track.engine, sizeof s.track.engine, "%s", PcPacksTrack(tab - 1, i)->engine);
+        int event = PcHubTrackEvent(s.track);
+        if (event != before) {
+            int format = s.rules.format == kPcHubFormatShowoff && PcHubGetLobby().count <= kPcHubShowoffRiders
+                             ? kPcHubFormatShowoff : kPcHubFormatJam;
+            PcHubRulesDefault(&s.rules, event, format);
+        }
+        PcHubRulesFit(&s.rules, event, s.track.location);
         PcHubLobbySetSettings(s);
         PcHubSetLobbyChoices(s);
         PcUiToast(s.track.title, kPcUiToneInfo);
-        HostLog("hub", "ui: lobby: track %s, %s", s.track.title, PcPacksModeName(mode));
+        char lines[160];
+        PcHubRulesLines(s.rules, event, lines, sizeof lines);
+        HostLog("hub", "ui: lobby: track %s, %s; rules: %s", s.track.title, PcHubEventName(event), lines);
+    }
+
+    /** Round OL1b: SSX 3's tracks of event @p event (the race locations, the trick events', Free Ride's). */
+    static int Ssx3Count(int event)
+    {
+        return event == kPcHubEventRace ? kSsx3RaceCount : event == kPcHubEventFreeRide ? PcHubFreeRideCount() : 3;
+    }
+    static int Ssx3Location(int event, int i)
+    {
+        if (event == kPcHubEventFreeRide)
+            return PcHubFreeRideLocation(i);
+        return event == kPcHubEventRace ? kSsx3Races[i] : event == kPcHubEventSlopestyle ? 5 + i
+               : event == kPcHubEventBigAir ? 8 + i : 11 + i;
+    }
+    /** The pack mode an SSX 3 event's track carries (PcHubTrack::mode). */
+    static int Ssx3Mode(int event)
+    {
+        return event == kPcHubEventFreeRide ? kPcModeFreeRide : event == kPcHubEventBigAir ? kPcModeBigAir
+               : event == kPcHubEventRace ? kPcModeRace : kPcModeFreestyle;
     }
 
     /** The track sheet over the lobby (its own layer). */
@@ -790,11 +877,38 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
         PcUiGlyph(tx - 8.0f, y + 20.0f, 36.0f, kPcUiTabNext, in);
         y += 76.0f;
+        if (mSheet == kSheetTracks && mSheetTab == 0) {
+            // round OL1b: SSX 3's events, one chip each: the focused chip's tracks show below (the event is the
+            // course's: a trick event's format, the heats and the rest are the Rules sheet's)
+            float cx = x;
+            for (int e = 0; e < kPcHubEventCount; e++) {
+                char id[8];
+                snprintf(id, sizeof id, "ev%d", e);
+                float cw = PcUiTextWidth(24.0f, PcHubEventName(e)) + 40.0f;
+                PcUiRect chip = {cx, y, cw, 48.0f};
+                PcUiItemState st = PcUiItem(id, chip, e == mSheetEvent && PcHubTrackEvent(
+                                                PcHubGetLobby().settings.track) == e ? kPcUiDefault : 0,
+                                            e == kPcHubEventFreeRide ? "Free Ride: explore the mountain together."
+                                            : e == kPcHubEventRace   ? "Races: first to the bottom."
+                                                : "A trick event: Jam (2-6 riders) or Showoff (1v1).");
+                if (st.focused && e != mSheetEvent)
+                    mSheetEvent = e, mSheetTrack = 0;
+                bool on = e == mSheetEvent;
+                PcUiBox(chip, PcUiAlpha(on ? 0x40226AFFu : 0x10FFFFFFu, in),
+                        PcUiAlpha(on ? 0x20226AFFu : 0x10FFFFFFu, in), false, -12.0f,
+                        PcUiAlpha(on ? kPcUiOrange : 0x30F5D678u, in), 2.0f);
+                PcUiFocusBox(chip, st.focus * in, st.shine, false);
+                PcUiText(chip.x + 20.0f, chip.y + 11.0f, 24.0f, PcUiAlpha(on ? kPcUiWhite : kPcUiSoft, in),
+                         PcHubEventName(e), kPcUiBold);
+                cx += cw + 12.0f;
+            }
+            y += 66.0f;
+        }
         if (mSheet == kSheetTracks) {
             int n = tabCount(mSheetTab);
             if (n == 0)
                 PcUiText(x, y + 20.0f, 26.0f, PcUiAlpha(kPcUiMuted, in), "No tracks in this pack yet.", 0);
-            const float tile = 250.0f, gap = 20.0f;
+            const float tile = mSheetTab == 0 ? 200.0f : 250.0f, gap = 20.0f;
             int perRow = (int)((sw - 60.0f + gap) / (tile + gap));
             const PcHubTrack& cur = PcHubGetLobby().settings.track;
             for (int i = 0; i < n && i < 2 * perRow; i++) {
@@ -803,7 +917,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 char id[12];
                 snprintf(id, sizeof id, "t%d", i);
                 bool races = trackRaces(mSheetTab, i);
-                bool here = (mSheetTab == 0 && cur.pack < 0 && cur.location == kSsx3Races[i])
+                bool here = (mSheetTab == 0 && cur.pack < 0 && cur.location == Ssx3Location(mSheetEvent, i))
                             || (mSheetTab > 0 && cur.pack == mSheetTab - 1
                                 && !strcmp(cur.engine, PcPacksTrack(mSheetTab - 1, i)->engine));
                 PcUiItemState st = PcUiItem(id, tr, (races ? 0 : kPcUiDisabled) | (here ? kPcUiDefault : 0),
@@ -814,7 +928,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcUiFocusBox(shown, st.focus * in, st.shine, !races);
                 PcUiRect pic = {shown.x + 10.0f, shown.y + 10.0f, tile - 20.0f, tile - 20.0f};
                 float uv[4];
-                if (mSheetTab == 0 && PcUiCoursePicture(kSsx3Races[i], uv))
+                if (mSheetTab == 0 && PcUiCoursePicture(Ssx3Location(mSheetEvent, i), uv))
                     PcUiImage(pic, uv, PcUiAlpha(kPcUiWhite, in * (races ? 1.0f : 0.5f)), 0.0f, false);
                 else
                     PcUiBox(pic, PcUiAlpha(0xFFB0805Au, in), PcUiAlpha(0xFF50301Au, in), true, 0.0f,
@@ -824,7 +938,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 PcUiText(shown.x + 14.0f, shown.y + tile + 28.0f, 18.0f,
                          PcUiAlpha(races ? kPcUiLime : kPcUiRed, in), races ? (here ? "Now" : "Everyone has it")
                                                                             : "No race", kPcUiBold);
-                if (st.activated) {
+                if (st.activated && mSheetTab == 0) {     // round OL1b: SSX 3's event is the course's: no mode step
+                    pick(0, i, Ssx3Mode(mSheetEvent));
+                    mSheet = kSheetClosed;
+                    sound(cUISoundInterface::kMenuSelect);
+                } else if (st.activated) {
                     mSheetTrack = i;
                     mSheet = kSheetModes;
                     sound(cUISoundInterface::kMenuSelect);
@@ -861,6 +979,206 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 mSheetTab = (mSheetTab + 1 + kPcPackCount - 1) % (1 + kPcPackCount), mSheetTrack = 0;
             if (PcUiTake(kPcUiTabNext))
                 mSheetTab = (mSheetTab + 1) % (1 + kPcPackCount), mSheetTrack = 0;
+        }
+        PcUiPopLayer();
+    }
+
+    /** Round OL1b: opens the rules sheet on the lobby's rules (the host only; not after a quick match). */
+    void openRules()
+    {
+        if (!host() || quickAfter() || PcHubGetLobby().state != kPcHubLobbyOpen)
+            return;
+        const PcHubLobbySettings& s = PcHubGetLobby().settings;
+        mRules = s.rules;
+        PcHubRulesFit(&mRules, PcHubTrackEvent(s.track), s.track.location);
+        mSheet = kSheetRules;
+        sound(cUISoundInterface::kMenuSelect);
+        HostLog("hub", "ui: lobby: the rules sheet");
+    }
+
+    /** Round OL1b: sends the rules being edited (every member sees them at once: lobby.updated). */
+    void applyRules(const char* what)
+    {
+        PcHubLobbySettings s = PcHubGetLobby().settings;
+        int event = PcHubTrackEvent(s.track);
+        PcHubRulesFit(&mRules, event, s.track.location);
+        s.rules = mRules;
+        PcHubLobbySetSettings(s);
+        PcHubSetLobbyChoices(s);
+        char lines[160];
+        PcHubRulesLines(mRules, event, lines, sizeof lines);
+        HostLog("hub", "ui: lobby: rules: %s: %s", what, lines);
+    }
+
+    /**
+     * Round OL1b: the rules sheet (the host's; a layer from the right, as the hub's Match options): the game's option
+     * rows (the name on the left, the value between < and > on the right; left / right, Cross or a click change it),
+     * only the rows of the course's event: a race's heats, how they add up and contact; a trick event's format, heats,
+     * how they add up and contact; Free Ride's location, start point, timer and finish zones. Each change goes to the
+     * service at once (lobby.updated shows it on every member's race card). Showoff is refused while the lobby holds
+     * more than two riders.
+     */
+    void rulesSheet(const PcUiRect& safe)
+    {
+        const PcHubLobby& l = PcHubGetLobby();
+        const PcHubTrack& t = l.settings.track;
+        int event = PcHubTrackEvent(t);
+        float in = PcUiAppear("rules", 220.0f);
+        float ease = 1.0f - (1.0f - in) * (1.0f - in) * (1.0f - in);
+        float w = 660.0f, x = safe.x + safe.w - w + (1.0f - ease) * (w + 80.0f);
+        PcUiRect r = {x, 150.0f, w, (float)1080 - 128.0f - 150.0f};
+        PcUiPushLayer("rules");
+        PcUiShadow(r, 0x60000000u, 0.0f, 30.0f);
+        PcUiBox(r, 0xF8604610u, 0xFA30200Eu, true, -20.0f, 0x52F5D678u, 2.0f);
+        PcUiText(x + 34.0f, r.y + 30.0f, 40.0f, kPcUiWhite, "Rules", 0);
+        char sub[96];
+        snprintf(sub, sizeof sub, "%s  -  %s. Every rider sees these on the race card.", PcHubEventName(event),
+                 t.title[0] ? t.title : PcHubLocationName(t.location));
+        PcUiTextWrap(x + 34.0f, r.y + 82.0f, w - 68.0f, 23.0f, kPcUiMuted, sub, 0);
+        enum { kRowFormat, kRowHeats, kRowScore, kRowContact, kRowPlace, kRowStart, kRowTimer, kRowFinish };
+        int rows[6], n = 0;
+        if (event == kPcHubEventFreeRide) {
+            rows[n++] = kRowPlace, rows[n++] = kRowStart, rows[n++] = kRowTimer, rows[n++] = kRowFinish;
+        } else {
+            if (PcHubEventTrick(event))
+                rows[n++] = kRowFormat;
+            rows[n++] = kRowHeats;
+            if (mRules.heats > 1)       // hidden, not greyed, when it does not apply (main's rule)
+                rows[n++] = kRowScore;
+            rows[n++] = kRowContact;
+        }
+        float y = r.y + 140.0f;
+        char value[48];
+        for (int k = 0; k < n; k++) {
+            const char* label = "";
+            const char* help = "";
+            switch (rows[k]) {
+            case kRowFormat:
+                label = "Format";
+                snprintf(value, sizeof value, "%s", PcHubFormatName(mRules.format));
+                help = mRules.format == kPcHubFormatShowoff
+                           ? "Showoff: a 1v1, one shared clock, checkpoints and pickups; contact on."
+                           : "Jam: 2-6 riders, each with their own clock and pickups; ghosted riders.";
+                break;
+            case kRowHeats:
+                label = "Heats";
+                snprintf(value, sizeof value, "%d", mRules.heats);
+                help = "Runs of the course in the match, back to back (1-3).";
+                break;
+            case kRowScore:
+                label = "Heats count";
+                snprintf(value, sizeof value, "%s", PcHubScoreName(mRules, event));
+                help = PcHubEventTrick(event) ? "The best heat's score, or the heats' scores added up."
+                                              : "Points for each heat's place, or the heats' times added up.";
+                break;
+            case kRowContact:
+                label = "Contact";
+                snprintf(value, sizeof value, "%s", mRules.contact ? "On" : "Off");
+                help = mRules.contact ? "Riders collide and can knock each other down."
+                                      : "Riders ride through each other.";
+                break;
+            case kRowPlace:
+                label = "Location";
+                snprintf(value, sizeof value, "%s", PcHubLocationName(t.location));
+                help = "Change track picks Free Ride's location.";
+                break;
+            case kRowStart:
+                label = "Start point";
+                snprintf(value, sizeof value, "%s", PcHubStartName(t.location, mRules.start));
+                help = "Where every rider starts.";
+                break;
+            case kRowTimer:
+                label = "Timer";
+                PcHubTimerName(mRules.session, value, sizeof value);
+                help = "The session's length; with no limit the host ends it.";
+                break;
+            case kRowFinish:
+                label = "Finish zones";
+                snprintf(value, sizeof value, "%s", mRules.finish ? "On" : "Off");
+                help = mRules.finish ? "A finish line ends that rider's run; the session ends when all are in."
+                                     : "Finish lines are ignored: explore.";
+                break;
+            }
+            char id[8];
+            snprintf(id, sizeof id, "ru%d", rows[k]);
+            PcUiRect row = {x + 34.0f, y, w - 68.0f, 70.0f};
+            bool fixed = rows[k] == kRowPlace && PcHubFreeRideCount() < 2;
+            PcUiItemState st = PcUiItem(id, row, kPcUiFlip | (k == 0 ? kPcUiDefault : 0), help);
+            PcUiRect shown = {row.x + 6.0f * st.focus, row.y, row.w, row.h};
+            PcUiBox(shown, 0x10FFFFFFu, 0x10FFFFFFu, false, -20.0f, 0, 0.0f);
+            PcUiFocusBox(shown, st.focus, st.shine, false);
+            PcUiText(shown.x + 22.0f, shown.y + 22.0f, 26.0f, kPcUiInk, label, kPcUiBold);
+            float vx = shown.x + shown.w - 22.0f;
+            PcUiText(vx, shown.y + 22.0f, 26.0f, fixed ? 0x50FFFFFFu : 0xCCFFFFFFu, ">", kPcUiAlignRight);
+            vx -= 24.0f;
+            float vw = PcUiText(vx, shown.y + 22.0f, 26.0f, kPcUiWhite, value, kPcUiAlignRight | kPcUiBold);
+            PcUiText(vx - vw - 10.0f, shown.y + 22.0f, 26.0f, fixed ? 0x50FFFFFFu : 0xCCFFFFFFu, "<", kPcUiAlignRight);
+            int flip = st.flip ? st.flip : st.activated ? 1 : 0;
+            y += 78.0f;
+            if (!flip)
+                continue;
+            if (fixed) {
+                sound(cUISoundInterface::kMenuError);
+                continue;
+            }
+            const char* what = label;
+            switch (rows[k]) {
+            case kRowFormat:
+                if (mRules.format != kPcHubFormatShowoff && l.count > kPcHubShowoffRiders) {
+                    char why[80];
+                    snprintf(why, sizeof why, "Showoff is a 1v1: the lobby has %d riders.", l.count);
+                    PcUiToast(why, kPcUiToneBad);
+                    sound(cUISoundInterface::kMenuError);
+                    continue;
+                }
+                mRules.format = mRules.format == kPcHubFormatShowoff ? kPcHubFormatJam : kPcHubFormatShowoff;
+                mRules.contact = mRules.format == kPcHubFormatShowoff ? 1 : 0;   // the format's default (D7)
+                break;
+            case kRowHeats:
+                mRules.heats = (mRules.heats - 1 + kPcHubHeatsMax + flip) % kPcHubHeatsMax + 1;
+                break;
+            case kRowScore:
+                mRules.heatScore = !mRules.heatScore;
+                mRules.raceScore = !mRules.raceScore;
+                break;
+            case kRowContact:
+                mRules.contact = !mRules.contact;
+                break;
+            case kRowPlace: {
+                int i = 0;
+                while (i < PcHubFreeRideCount() && PcHubFreeRideLocation(i) != t.location)
+                    i++;
+                i = (i + PcHubFreeRideCount() + flip) % PcHubFreeRideCount();
+                mSheetEvent = kPcHubEventFreeRide;
+                pick(0, i, kPcModeFreeRide);
+                mRules.start = 0;
+                sound(cUISoundInterface::kMenuNavHorizontal);
+                continue;
+            }
+            case kRowStart: {
+                int count = PcHubStartPoints(t.location);
+                mRules.start = count > 0 ? (mRules.start + count + flip) % count : -1;
+                break;
+            }
+            case kRowTimer:
+                mRules.session = PcHubTimerStep(mRules.session, flip);
+                break;
+            case kRowFinish:
+                mRules.finish = !mRules.finish;
+                break;
+            }
+            sound(cUISoundInterface::kMenuNavHorizontal);
+            applyRules(what);
+        }
+        PcUiRect done = {x + 34.0f, y + 16.0f, w - 68.0f, 64.0f};
+        PcUiItemState st = PcUiItem("rd", done, 0, "Close the rules.");
+        PcUiRect shown = {done.x + 6.0f * st.focus, done.y, done.w, done.h};
+        PcUiBox(shown, 0x10FFFFFFu, 0x10FFFFFFu, false, -20.0f, kPcUiOrange, 3.0f);
+        PcUiFocusBox(shown, st.focus, st.shine, false);
+        PcUiText(shown.x + 22.0f, shown.y + 18.0f, 28.0f, kPcUiWhite, "Done", kPcUiBold);
+        if (st.activated || PcUiTake(kPcUiBack) || PcUiTake(kPcUiOption) || l.state != kPcHubLobbyOpen) {
+            mSheet = kSheetClosed;
+            sound(st.activated ? cUISoundInterface::kMenuSelect : cUISoundInterface::kMenuCancel);
         }
         PcUiPopLayer();
     }
@@ -912,8 +1230,15 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         else
             raceCard(card, in);
         PcUiRect rost = {safe.x + safe.w - rosterW + (1.0f - in) * 60.0f, 150.0f, rosterW, 0.0f};
-        roster(rost, in);
-        if (mSheet)
+        if (mSheet != kSheetRules)     // round OL1b: the rules sheet covers the roster (its rows would show through)
+            roster(rost, in);
+        if (!mDialog && !mSheet && PcHubTestOpen("rules"))     // round OL1b: SSX3_HUB_TEST's open:rules (frames)
+            openRules();
+        if (!mDialog && !mSheet && PcHubTestOpen("tracks"))
+            openSheet();
+        if (mSheet == kSheetRules)
+            rulesSheet(safe);
+        else if (mSheet)
             sheet(in);
         // the dialogs
         if (mDialog == kDlgLeave) {
@@ -947,14 +1272,27 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 mDialog = kDlgNone;
                 go(PcHubNewHub(mpEngine, 0));
             }
+        } else if (mDialog == kDlgEnd) {
+            static const char* const kB[] = {"Keep racing", "End match"};    // round OL1b: the host's End match
+            int c = PcUiDialog("End the match?", "Every rider comes back to the lobby. The results so far stand.",
+                               kB, 2, 0, kPcUiToneInfo);
+            if (c == 1) {
+                PcHubLobbyEnd();
+                HostLog("hub", "ui: lobby: end match");
+            }
+            if (c >= 0)
+                mDialog = kDlgNone;
         } else if (mDialog == kDlgFail) {
             static const char* const kB[] = {"OK"};     // round H6: a rejoin's hand-off failed: the lobby stays
             if (PcUiDialog(mGoneTitle, mGoneBody, kB, 1, 0, kPcUiToneBad) >= 0)
                 mDialog = kDlgNone;
         }
         char why[200];
-        int kind;
-        if (!mDialog && (kind = PcHubTakeRaceFailure(why, sizeof why)) != 0) {
+        int kind = 0;
+        if (!mDialog && (kind = PcHubTakeRaceFailure(why, sizeof why)) == kPcHubFailEnded) {
+            PcUiToast("The host ended the match.", kPcUiToneInfo);  // round OL1b: no error: back in the lobby
+            HostLog("hub", "ui: lobby: back after the host ended the match (%s)", why);
+        } else if (kind) {
             PcHubRaceFailureText(kind, why, true, mGoneTitle, sizeof mGoneTitle, mGoneBody, sizeof mGoneBody);
             mDialog = kDlgFail;
             mSheet = kSheetClosed;
@@ -990,7 +1328,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         const char* labels[4];
         int n = 0;
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
-        if (mSheet) {
+        if (mSheet == kSheetRules) {    // (left / right change a row: the d-pad has no prompt; Match options' way)
+            actions[n] = kPcUiBack, labels[n++] = "Done";
+        } else if (mSheet) {
             actions[n] = kPcUiBack, labels[n++] = mSheet == kSheetModes ? "Tracks" : "Close";
         } else if (quick) {
             actions[n] = kPcUiAlt, labels[n++] = PcHubGetVote().mine ? "Take back" : "Race again";
@@ -1009,6 +1349,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
     }
 
     int mSheet, mSheetTab, mSheetTrack;
+    int mSheetEvent;                ///< round OL1b: the track sheet's SSX 3 event (PcHubEventKind)
+    PcHubRules mRules;              ///< round OL1b: the rules sheet's rules (sent at each change)
     int mDialog;
     int mKick;
     char mKickName[kPcHubNameMax];
@@ -1023,7 +1365,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
 // ======== Match found ========
 
 struct cPCHubFoundUi : public cPCHubUiScreen {
-    explicit cPCHubFoundUi(cUIEngine* engine) : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false)
+    explicit cPCHubFoundUi(cUIEngine* engine)
+        : cPCHubUiScreen(engine, "match found"), mReady(false), mFail(false), mFailKind(0)
     {
         mFailBody[0] = mFailTitle[0] = 0;
     }
@@ -1049,7 +1392,8 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             // round H6: the race ended before its race.ready (its server never started, or it was called off)
             char why[96];
             snprintf(why, sizeof why, "race %d ended before race.ready", lr.raceId);
-            fail(lr.outcome == kPcHubRaceCalledOff ? kPcHubFailCalledOff : kPcHubFailNotRun, why);
+            fail(lr.outcome == kPcHubRaceCalledOff ? kPcHubFailCalledOff
+                 : lr.outcome == kPcHubRaceEnded ? kPcHubFailEnded : kPcHubFailNotRun, why);   // OL1b: the host's end
         }
     }
 
@@ -1057,6 +1401,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
     void fail(int kind, const char* why)
     {
         mFail = true;
+        mFailKind = kind;
         PcHubRaceFailureText(kind, why, false, mFailTitle, sizeof mFailTitle, mFailBody, sizeof mFailBody);
         sound(cUISoundInterface::kMenuError);
         HostLog("hub", "ui: dialog: %s: %s", mFailTitle, mFailBody);
@@ -1168,7 +1513,8 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             fail(kind, why);    // round H3: the hand-off failed (HUB.md 2.7's popup); H6: or its race ended first
         if (mFail) {
             static const char* const kOk[] = {"OK"};
-            if (PcUiDialog(mFailTitle, mFailBody, kOk, 1, 0, kPcUiToneBad) >= 0) {
+            if (PcUiDialog(mFailTitle, mFailBody, kOk, 1, 0, mFailKind == kPcHubFailEnded ? kPcUiToneInfo
+                                                                                          : kPcUiToneBad) >= 0) {
                 mFail = false;
                 go(back());
             }
@@ -1189,6 +1535,7 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
 
     bool mReady;
     bool mFail;                     ///< round H3: the hand-off's failure popup is up
+    int mFailKind;                  ///< round OL1b: its kind (the host's end: not an error's tone)
     char mFailTitle[48];
     char mFailBody[320];
 };

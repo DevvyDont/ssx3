@@ -11,6 +11,8 @@
 
 #include "hub.h"
 #include "hubstore.h"
+#include "hubui.h"
+#include "../tracks/packs.h"
 #include "../ui/ui.h"
 #include "../classic.h"
 #include "../../host/plat/hostlog.h"
@@ -167,6 +169,7 @@ struct Client : public PcHubSink {
             HostLog("hub", "race.results: race %d was %s", r.raceId,
                     r.outcome == kPcHubRaceCalledOff ? "called off (nobody joined in time)"
                     : r.outcome == kPcHubRaceCrashed ? "ended by its server's crash (no standings)"
+                    : r.outcome == kPcHubRaceEnded   ? "ended by the host"     // round OL1b
                                                      : "not run (no server)");
         if (me_.activeRace > 0 && me_.activeRace == r.raceId) {
             me_.activeRace = 0;         // round H6: the race this account could rejoin is over (Rejoin Race goes)
@@ -274,14 +277,70 @@ int Simple(int kind)
  * Round H4: riders:C.C.C.C.C.C (the Riders list by character id), outfit:SEED (random gear on those riders in the
  * test client's career profile; the looks go to the service). Round H4C: focus:ID (pc/ui's focus to item ID, as the
  * pad or the mouse would move it: the lobby's roster rows are m0 .. m5, its Ready / Start button cta).
+ * Round OL1b: rules:K=V/K=V... (the host, in an open lobby: the rules sheet's call, PcHubLobbySetSettings; keys
+ * loc (an SSX 3 location: the event follows), format (jam, showoff), heats (1-3), score (best, total, points, time),
+ * contact (0, 1), start (a start point), session (seconds), finish (0, 1); a refusal is logged and the next step goes
+ * on), end (the host's End match, once the lobby's race is under way: the lobby's button's call; the step also runs
+ * while this client races), open:rules / open:tracks (the lobby opens that sheet: frame dumps), quickmode:E.F (Quick
+ * Match's event and format: PcHubEventKind, PcHubFormat).
  */
 struct TestDriver {
-    char steps[256];
+    char steps[384];
     char* at;
     bool read;
     unsigned int nextTry;
 };
 TestDriver gTest;
+char gTestOpen[16];                 ///< round OL1b: open:NAME, for the lobby (PcHubTestOpen)
+
+} // namespace
+
+int PcHubTestOpen(const char* name)
+{
+    if (strcmp(gTestOpen, name) != 0)
+        return 0;
+    gTestOpen[0] = 0;
+    HostLog("hub", "SSX3_HUB_TEST: open:%s", name);
+    return 1;
+}
+
+namespace {
+
+/** Round OL1b: rules:K=V/K=V... into @p s (TestStep). */
+void TestRules(const char* text, PcHubLobbySettings* s)
+{
+    char key[16], val[16];
+    int used = 0;
+    for (const char* q = text; sscanf(q, "%15[^=]=%15[^/]%n", key, val, &used) == 2; q += used + (q[used] == '/')) {
+        int v = atoi(val);
+        if (!strcmp(key, "loc")) {
+            memset(&s->track, 0, sizeof s->track);
+            s->track.pack = -1;
+            s->track.location = v;
+            s->track.mode = PcHubTrackEvent(s->track) == kPcHubEventFreeRide ? kPcModeFreeRide
+                            : PcHubTrackEvent(s->track) == kPcHubEventBigAir  ? kPcModeBigAir
+                            : PcHubTrackEvent(s->track) == kPcHubEventRace    ? kPcModeRace : kPcModeFreestyle;
+            snprintf(s->track.title, sizeof s->track.title, "%s", PcHubLocationName(v));
+            PcHubRulesDefault(&s->rules, PcHubTrackEvent(s->track), s->rules.format);
+        } else if (!strcmp(key, "format")) {
+            s->rules.format = !strcmp(val, "showoff") ? kPcHubFormatShowoff : kPcHubFormatJam;
+        } else if (!strcmp(key, "heats")) {
+            s->rules.heats = v;
+        } else if (!strcmp(key, "score")) {
+            s->rules.heatScore = !strcmp(val, "total") ? kPcHubHeatTotal : kPcHubHeatBest;
+            s->rules.raceScore = !strcmp(val, "time") ? kPcHubRaceTime : kPcHubRacePoints;
+        } else if (!strcmp(key, "contact")) {
+            s->rules.contact = v;
+        } else if (!strcmp(key, "start")) {
+            s->rules.start = v;
+        } else if (!strcmp(key, "session")) {
+            s->rules.session = v;
+        } else if (!strcmp(key, "finish")) {
+            s->rules.finish = v;
+        }
+    }
+    PcHubRulesFit(&s->rules, PcHubTrackEvent(s->track), s->track.location);
+}
 
 void TestStep()
 {
@@ -293,9 +352,11 @@ void TestStep()
         if (gTest.at)
             HostLog("hub", "SSX3_HUB_TEST: %s", gTest.steps);
     }
-    if (!gTest.at || PcHubRacing() || PcHubNowMs() < gTest.nextTry)
+    if (!gTest.at || PcHubNowMs() < gTest.nextTry)
         return;
-    char step[48];
+    if (PcHubRacing() && strncmp(gTest.at, "end", 3) != 0)
+        return;                             // round OL1b: only End match runs during this client's race
+    char step[96];
     const char* comma = strchr(gTest.at, ',');
     int len = comma ? (int)(comma - gTest.at) : (int)strlen(gTest.at);
     snprintf(step, sizeof step, "%.*s", len, gTest.at);
@@ -354,6 +415,31 @@ void TestStep()
             PcHubLobbyStart();
             done = true;
         }
+    } else if (!strncmp(step, "rules:", 6)) {
+        if (c.testReq && c.testReplied) {
+            HostLog("hub", "SSX3_HUB_TEST: %s: %s", step, c.testError ? PcHubErrorText(c.testError) : "set");
+            c.testReq = 0;
+            done = true;
+        } else if (!c.testReq && you && you->host && l.state == kPcHubLobbyOpen) {
+            PcHubLobbySettings s = l.settings;
+            TestRules(step + 6, &s);
+            c.testReplied = false;
+            c.testReq = PcHubLobbySetSettings(s);
+        }
+    } else if (!strcmp(step, "end")) {
+        if (you && you->host && (l.state == kPcHubLobbyRacing || l.state == kPcHubLobbyStarting)) {
+            HostLog("hub", "SSX3_HUB_TEST: end: the host ends the match");
+            PcHubLobbyEnd();
+            done = true;
+        }
+    } else if (!strncmp(step, "open:", 5)) {
+        snprintf(gTestOpen, sizeof gTestOpen, "%s", step + 5);
+        done = true;
+    } else if (!strncmp(step, "quickmode:", 10)) {
+        PcHubQueueRequest q = PcHubGetQueueChoices();
+        if (sscanf(step + 10, "%d.%d", &q.mode, &q.format) >= 1)
+            PcHubSetQueueChoices(q);
+        done = true;
     } else if (!strncmp(step, "raced:", 6)) {
         done = PcHubRacesBack() >= atoi(step + 6);
     } else if (!strncmp(step, "sleep:", 6)) {
@@ -437,6 +523,9 @@ void Load()
     memset(&gQueueChoices, 0, sizeof gQueueChoices);
     memset(&gLobbyChoices, 0, sizeof gLobbyChoices);
     DefaultTrack(&gLobbyChoices.track);
+    gQueueChoices.format = kPcHubFormatJam;     // round OL1b: a trick event's format, Jam until the player picks
+    PcHubRulesDefault(&gLobbyChoices.rules, PcHubTrackEvent(gLobbyChoices.track), kPcHubFormatJam);
+    bool rules = false;
     char path[512];
     Path(path, sizeof path);
     unsigned char* data = 0;
@@ -459,6 +548,7 @@ void Load()
         line[len] = 0;
         p = nl ? nl + 1 : end;
         int rank, ch, a, b, c, used = 0;
+        PcHubRules ru;
         char engine[16], title[40];
         if (sscanf(line, "rider %d %d%n", &rank, &ch, &used) == 2 && rank >= 1 && rank <= kPcHubSlots) {
             r.rank[rank - 1].character = (signed char)ch;
@@ -469,6 +559,12 @@ void Load()
             ranks++;
         } else if (sscanf(line, "quick_match %d %d %d", &a, &b, &c) == 3) {
             gQueueChoices.mode = a, gQueueChoices.pool = b, gQueueChoices.region = c;
+        } else if (sscanf(line, "quick_format %d", &a) == 1) {     // round OL1b
+            gQueueChoices.format = a;
+        } else if (sscanf(line, "lobby_rules %d %d %d %d %d %d %d %d", &ru.format, &ru.heats, &ru.heatScore,
+                          &ru.raceScore, &ru.contact, &ru.start, &ru.session, &ru.finish) == 8) {
+            gLobbyChoices.rules = ru;               // round OL1b: the host's last rules (fitted to the track below)
+            rules = true;
         } else if (sscanf(line, "code_hidden %d", &a) == 1) {
             gCodeHidden = a != 0;
         } else if (sscanf(line, "lobby %d %d %d", &a, &b, &c) == 3) {
@@ -481,6 +577,14 @@ void Load()
         }
     }
     free(data);
+    int event = PcHubTrackEvent(gLobbyChoices.track);   // round OL1b: the rules fit the track (the defaults if none)
+    if (!rules)
+        PcHubRulesDefault(&gLobbyChoices.rules, event, kPcHubFormatJam);
+    PcHubRulesFit(&gLobbyChoices.rules, event, gLobbyChoices.track.location);
+    if (!PcHubEventTrick(gQueueChoices.mode) && gQueueChoices.mode != kPcHubEventRace)
+        gQueueChoices.mode = kPcHubEventRace;               // Quick Match: races and the trick events (not Free Ride)
+    if (gQueueChoices.format != kPcHubFormatShowoff)
+        gQueueChoices.format = kPcHubFormatJam;
     if (ranks == kPcHubSlots && PcHubRidersValid(r))
         gRiders = r;
     else
@@ -509,6 +613,10 @@ void Save()
     const PcHubTrack& t = gLobbyChoices.track;
     n += snprintf(text + n, sizeof text - n, "lobby_track %d %d %d %s %s\n", t.pack, t.location, t.mode,
                   t.engine[0] ? t.engine : "-", t.title);
+    const PcHubRules& ru = gLobbyChoices.rules;
+    n += snprintf(text + n, sizeof text - n, "quick_format %d\nlobby_rules %d %d %d %d %d %d %d %d\n",
+                  gQueueChoices.format, ru.format, ru.heats, ru.heatScore, ru.raceScore, ru.contact, ru.start,
+                  ru.session, ru.finish);
     n += snprintf(text + n, sizeof text - n, "code_hidden %d\n", gCodeHidden);
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
@@ -590,6 +698,8 @@ int PcHubRequestMe(void) { return Simple(kPcHubReqMe); }
 int PcHubQueueCancel(void) { return Simple(kPcHubReqQueueCancel); }
 int PcHubLobbyLeave(void) { return Simple(kPcHubReqLobbyLeave); }
 int PcHubLobbyStart(void) { return Simple(kPcHubReqLobbyStart); }
+
+int PcHubLobbyEnd(void) { return Simple(kPcHubReqLobbyEnd); }
 
 int PcHubQueueStart(const PcHubQueueRequest& q)
 {
@@ -702,6 +812,9 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
     } else if (kind == kPcHubFailCrashed) {
         snprintf(title, titleSize, "Race server crashed");
         snprintf(body, bodySize, "The race server crashed, so the race ended for everyone. No result counts.");
+    } else if (kind == kPcHubFailEnded) {     // round OL1b (the lobby shows a toast instead)
+        snprintf(title, titleSize, "Match ended");
+        snprintf(body, bodySize, "The host ended the match. The results so far stand.");
     } else if (kind == kPcHubFailLost) {
         snprintf(title, titleSize, "Lost the race server");
         snprintf(body, bodySize, "The race server stopped answering, so you are back in the hub. No result counts."

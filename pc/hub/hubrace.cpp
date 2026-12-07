@@ -31,6 +31,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "../net/nethub.h"
+#include "../net/race.h"
 
 extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes with common.h's (as pc/net/race.cpp)
 extern "C" int atoi(const char* s);
@@ -55,6 +56,7 @@ bool gFailNew;
 int gFailKind;                  ///< round H6: PcHubTakeRaceFailure's kind (PcHubRaceFailure)
 int gLostRace;                  ///< round N10: the race whose server this client lost (PcHubRaceLost), else 0
 int gCrashedRace;               ///< round N10: the newest race the service said crashed (race.results), else 0
+int gEndedRace;                 ///< round OL1b: the newest race the service said the host ended, else 0
 unsigned int gReadyMs;          ///< when race.ready came (SSX3_HUB_TEST_HOLD)
 unsigned int gConnectMs;        ///< round H3: when the connect began, or the data hash was done if later
 const unsigned int kConnectWaitMs = 10000;
@@ -126,6 +128,20 @@ void PcHubRaceReady(const PcHubRace& r)
  */
 void PcHubRaceOver(const PcHubLastRace& r)
 {
+    if (r.outcome == kPcHubRaceEnded) {
+        // round OL1b: the host ended the match. A client whose session then loses the server (a server that only
+        // exits) is back in the lobby with the host's words, not a lost server's; one back already is told now.
+        gEndedRace = r.raceId;
+        HostLog("hub", "race %d: the host ended the match (race.results)", r.raceId);
+        if (gLostRace == r.raceId && gFailNew) {
+            gFailKind = kPcHubFailEnded;
+        } else if ((gStep == kStepIdle || gStep == kStepRacing) && gLostRace != r.raceId) {
+            snprintf(gFailWhy, sizeof gFailWhy, "race %d: the host ended the match", r.raceId);
+            gFailNew = true;
+            gFailKind = kPcHubFailEnded;
+            gLostRace = r.raceId;
+        }
+    }
     if (r.outcome == kPcHubRaceCrashed) {
         // round N10: the race's server crashed. A client whose session lost it says so (its popup, still to be
         // shown, names the crash); one back from the race some other way (it finished, or left) or not in it (it
@@ -154,6 +170,36 @@ void PcHubRaceOver(const PcHubLastRace& r)
               : r.outcome == kPcHubRaceFailed  ? kPcHubFailNotRun
               : r.outcome == kPcHubRaceCrashed ? kPcHubFailCrashed
                                                : kPcHubFailOver);
+}
+
+/**
+ * Round OL1b: the rules of the race this client took (the server's descriptor, as parsed: PcRaceGetDesc), one log
+ * line: every key but the slots', the seed's and the fixed ones: the event's (location, path, mode, event, humans) and
+ * the rules' (format, heats, heat_score, race_score, contact, freeride, start, session, finish: whichever this build's
+ * parser takes). hub_check compares each member's line with the lobby's rules. (Not a list of the rules' keys: the
+ * service reads this exe's strings to see which keys its parser takes.)
+ */
+static void LogRules()
+{
+    static const char* const kSkip[] = {"ssx3race", "difficulty", "race_time", "bam", "mission", "ai", "riders",
+                                        "gates", "players", "seed", "intro", "rider_streams", "stats_max", "slot",
+                                        "name", "look"};
+    PcRaceDesc d;
+    char text[kPcRaceTextMax], out[256];
+    if (!PcRaceGetDesc(&d) || PcRaceFormat(&d, text, sizeof text) <= 0)
+        return;
+    int n = 0;
+    out[0] = 0;
+    for (const char* p = text; p && *p && n < (int)sizeof out - 1; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0) {
+        int len = strchr(p, '\n') ? (int)(strchr(p, '\n') - p) : (int)strlen(p);
+        int kl = (int)strcspn(p, " \n");
+        bool skip = kl == 0 || kl == len || *p == '#';     // (the text's comment line)
+        for (unsigned k = 0; k < sizeof kSkip / sizeof kSkip[0] && !skip; k++)
+            skip = (int)strlen(kSkip[k]) == kl && !strncmp(p, kSkip[k], kl);
+        if (!skip)
+            n += snprintf(out + n, sizeof out - n, "%s%.*s", n ? "; " : "", len, p);
+    }
+    HostLog("hub", "race hand-off: race %d: the descriptor's rules: %s", gRace.raceId, out);
 }
 
 void PcHubRaceFrame(void)
@@ -195,6 +241,7 @@ void PcHubRaceFrame(void)
             return;
         }
         HostLog("hub", "race hand-off: race %d accepted; the game module loads it", gRace.raceId);
+        LogRules();
         gStep = kStepRacing;
         gReturn = 1;
         break;
@@ -212,7 +259,8 @@ void PcHubRaceLost(const char* why, int over)
 {
     if (gStep != kStepRacing)
         return;
-    int kind = over ? kPcHubFailOver : gCrashedRace == gRace.raceId ? kPcHubFailCrashed : kPcHubFailLost;
+    int kind = gEndedRace == gRace.raceId ? kPcHubFailEnded : over ? kPcHubFailOver
+               : gCrashedRace == gRace.raceId ? kPcHubFailCrashed : kPcHubFailLost;
     HostLog("hub", "race hand-off: race %d: %s; back to the hub", gRace.raceId, why ? why : "the session failed");
     snprintf(gFailWhy, sizeof gFailWhy, "%s", why ? why : "the session failed");
     gFailNew = true;

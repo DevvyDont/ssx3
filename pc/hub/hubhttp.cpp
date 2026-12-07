@@ -786,9 +786,35 @@ struct HttpBackend : public PcHubBackend {
         l.settings.emptySlots = d.num(s, "empty_slots", 0);
         l.settings.visibility = d.num(s, "visibility", 0);
         l.settings.region = d.num(s, "region", 0);
+        rules(d, d.get(s, "rules"), &l.settings);       // round OL1b
         l.count = members(d, d.get(o, "members"), l.members);
         if (l.state == kPcHubLobbyNone)
             it.kind = Item::kGone, it.u.goneType = kPcHubLobbyClosed;
+    }
+    /**
+     * Round OL1b: settings.rules (HUB.md section 25): format ("jam", "showoff" or ""), heats, heat_score ("best",
+     * "total"), race_score ("points", "time"), contact, and Free Ride's start, session, finish; missing ones are the
+     * event's defaults, then fitted to the event.
+     */
+    void rules(const Doc& d, int o, PcHubLobbySettings* s)
+    {
+        int event = PcHubTrackEvent(s->track);
+        PcHubRules& r = s->rules;
+        char f[16] = "", hs[16] = "", rs[16] = "";
+        d.str(o, "format", f, sizeof f);
+        PcHubRulesDefault(&r, event, !strcmp(f, "showoff") ? kPcHubFormatShowoff : kPcHubFormatJam);
+        if (o < 0)
+            return;
+        d.str(o, "heat_score", hs, sizeof hs);
+        d.str(o, "race_score", rs, sizeof rs);
+        r.heats = d.num(o, "heats", r.heats);
+        r.heatScore = !strcmp(hs, "total") ? kPcHubHeatTotal : kPcHubHeatBest;
+        r.raceScore = !strcmp(rs, "time") ? kPcHubRaceTime : kPcHubRacePoints;
+        r.contact = d.num(o, "contact", r.contact);
+        r.start = d.num(o, "start", r.start);
+        r.session = d.num(o, "session", r.session);
+        r.finish = d.num(o, "finish", r.finish);
+        PcHubRulesFit(&r, event, s->track.location);
     }
     void match(const Doc& d, int o)
     {
@@ -836,6 +862,7 @@ struct HttpBackend : public PcHubBackend {
         r.outcome = !strcmp(outcome, "called_off") ? kPcHubRaceCalledOff
                     : !strcmp(outcome, "failed")   ? kPcHubRaceFailed
                     : !strcmp(outcome, "crashed")  ? kPcHubRaceCrashed
+                    : !strcmp(outcome, "ended")    ? kPcHubRaceEnded      // round OL1b: the host ended it
                                                    : kPcHubRaceFinished;
         track(d, d.get(o, "track"), &r.track);
         int arr = d.get(o, "riders");
@@ -1166,9 +1193,15 @@ struct HttpBackend : public PcHubBackend {
     }
     void settings(const PcHubLobbySettings& s, char* out, int size)
     {
+        const PcHubRules& r = s.rules;      // round OL1b: the rules (the service fits them to the event too)
         snprintf(out, size, "{\"track\":{\"pack\":%d,\"location\":%d,\"engine\":\"%s\",\"title\":\"%s\",\"mode\":%d},"
-                 "\"empty_slots\":%d,\"visibility\":%d,\"region\":%d}", s.track.pack, s.track.location,
-                 s.track.engine, s.track.title, s.track.mode, s.emptySlots, s.visibility, s.region);
+                 "\"empty_slots\":%d,\"visibility\":%d,\"region\":%d,\"rules\":{\"format\":\"%s\",\"heats\":%d,"
+                 "\"heat_score\":\"%s\",\"race_score\":\"%s\",\"contact\":%d,\"start\":%d,\"session\":%d,"
+                 "\"finish\":%d}}",
+                 s.track.pack, s.track.location, s.track.engine, s.track.title, s.track.mode, s.emptySlots,
+                 s.visibility, s.region, r.format == kPcHubFormatShowoff ? "showoff" : r.format ? "jam" : "",
+                 r.heats, r.heatScore == kPcHubHeatTotal ? "total" : "best",
+                 r.raceScore == kPcHubRaceTime ? "time" : "points", r.contact, r.start, r.session, r.finish);
     }
 
     void run(const PcHubRequest& r)
@@ -1185,7 +1218,7 @@ struct HttpBackend : public PcHubBackend {
             pthread_mutex_unlock(&mu);
             return;
         }
-        char path[96], body[3072], rid[2560], set[256];
+        char path[96], body[3072], rid[2560], set[512];
         const char* method = "POST";
         bool hasBody = true;
         int lid, tk, race;
@@ -1214,8 +1247,9 @@ struct HttpBackend : public PcHubBackend {
             break;
         case kPcHubReqQueue:
             snprintf(path, sizeof path, "/v1/queue");
-            snprintf(body, sizeof body, "{\"mode\":%d,\"pool\":%d,\"region\":%d,\"riders\":%s}", r.queue.mode,
-                     r.queue.pool, r.queue.region, rid);
+            snprintf(body, sizeof body, "{\"mode\":%d,\"format\":\"%s\",\"pool\":%d,\"region\":%d,\"riders\":%s}",
+                     r.queue.mode, !PcHubEventTrick(r.queue.mode) ? ""         // round OL1b: the event and format
+                     : r.queue.format == kPcHubFormatShowoff ? "showoff" : "jam", r.queue.pool, r.queue.region, rid);
             break;
         case kPcHubReqQueueCancel:
             method = "DELETE", hasBody = false;
@@ -1246,6 +1280,7 @@ struct HttpBackend : public PcHubBackend {
             snprintf(body, sizeof body, "{\"member\":%d}", r.member);
             break;
         case kPcHubReqLobbyStart: snprintf(path, sizeof path, "/v1/lobbies/%d/start", lid); break;
+        case kPcHubReqLobbyEnd: snprintf(path, sizeof path, "/v1/lobbies/%d/end", lid); break;     // round OL1b
         case kPcHubReqRejoin: snprintf(path, sizeof path, "/v1/races/%d/rejoin", r.race); break;
         case kPcHubReqNameCheck:            // round H5 (names keep to [A-Za-z0-9_-]: PcHubNameValid, nothing to escape)
             method = "GET", hasBody = false;

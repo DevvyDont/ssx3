@@ -372,11 +372,18 @@ struct FakeBackend : public PcHubBackend {
                 at(150, kActReply, 0, &r, kPcHubNotAllowed);
                 break;
             }
+            if (r.settings.rules.format == kPcHubFormatShowoff && lobby.count > kPcHubShowoffRiders) {
+                at(150, kActReply, 0, &r, kPcHubNotAllowed);    // round OL1b: Showoff is a 1v1
+                break;
+            }
             lobby.settings = r.settings;
             at(150, kActReply, 0, &r);
             pushLobby = true;
             break;
         }
+        case kPcHubReqLobbyEnd:                 // round OL1b: the Fake runs no races to end
+            at(150, kActReply, 0, &r, kPcHubNotAllowed);
+            break;
         case kPcHubReqLobbyKick: {
             PcHubMember* you = lobbyMember(kYouId);
             if (!you || !you->host || r.member == kYouId || !lobbyMember(r.member)) {
@@ -692,7 +699,8 @@ struct FakeBackend : public PcHubBackend {
             }
             break;
         case kActMemberJoin:
-            if (lobby.state == kPcHubLobbyOpen && lobby.count < kPcHubSlots && !lobbyMember(Member(a.arg).id)) {
+            if (lobby.state == kPcHubLobbyOpen && lobby.count < kPcHubSlots && !lobbyMember(Member(a.arg).id)
+                && !(lobby.settings.rules.format == kPcHubFormatShowoff && lobby.count >= kPcHubShowoffRiders)) {
                 lobby.members[lobby.count++] = Member(a.arg);
                 pushLobby = true;
             }
