@@ -147,6 +147,9 @@ enum {
     kAppInputs = 2,                 // cSSXApp::Inputs, InputPads, InputMaps (cPadDevice_construct's 2 ports)
     kStart = 1,                     // pad value 1: Start (host/plat/input.c StateToValues)
     kOVStatusGotoNext = 1,          // tOVManagerStatus: the overlay manager's "next overlay"
+    kSlowTickNs = 8000000,          // round DP: a tick at least this long is logged (the A3 gate's p99 bound, 8 ms)
+    kSlowTickLogs = 32,             // round DP: the most slow-tick lines a race logs
+    kPeriodNs = 16683333,           // round DP: the NTSC vblank, the deadline's period (pc/net/netgame.cpp)
 };
 
 enum Phase { kIdle, kRequested, kLoading, kBarrier, kRunning };
@@ -248,6 +251,7 @@ struct State {
     unsigned long long frameNs;
     unsigned int* tickNs;
     int nTicks, capTicks;
+    int slowLogged;                 // round DP: the slow-tick lines logged this race (kSlowTickLogs)
     unsigned long long heldFrames;
     unsigned long long barrierNs;   // round N3G: when the barrier was reached (the start's log: the wait)
     int focusMax, boxesMax;         // the most focus instances and boxes at a tick end (cFocusMan: 512 / kMaxBoxes)
@@ -913,7 +917,10 @@ int CompareU32(const void* a, const void* b)
     return x < y ? -1 : x > y;
 }
 
-/** The cost line: the simulation's time per tick (cGame::update's entry to the tick's end), mean, p99 and max. */
+/**
+ * The cost line: the simulation's time per tick (cGame::update's entry to the tick's end), mean, p99 and max, and
+ * (round DP) the ticks of 8 ms or more and of a whole vblank period or more.
+ */
 void LogCost()
 {
     if (!s.nTicks)
@@ -922,11 +929,16 @@ void LogCost()
     memcpy(v, s.tickNs, s.nTicks * sizeof *v);
     qsort(v, s.nTicks, sizeof *v, CompareU32);
     unsigned long long sum = 0;
-    for (int i = 0; i < s.nTicks; i++)
+    int slow = 0, overPeriod = 0;
+    for (int i = 0; i < s.nTicks; i++) {
         sum += v[i];
+        slow += v[i] >= (unsigned int)kSlowTickNs;
+        overPeriod += v[i] >= (unsigned int)kPeriodNs;
+    }
     HostLog("race", "cost: %d ticks, the update %.3f ms mean, p50 %.3f, p99 %.3f, max %.3f; %llu frames held at the "
-            "barrier, %llu drawn while the session waited", s.nTicks, sum / 1e6 / s.nTicks, v[s.nTicks / 2] / 1e6,
-            v[s.nTicks * 99 / 100] / 1e6, v[s.nTicks - 1] / 1e6, s.heldFrames, s.skippedFrames);
+            "barrier, %llu drawn while the session waited; %d ticks of 8 ms or more, %d of a vblank period or more",
+            s.nTicks, sum / 1e6 / s.nTicks, v[s.nTicks / 2] / 1e6, v[s.nTicks * 99 / 100] / 1e6, v[s.nTicks - 1] / 1e6,
+            s.heldFrames, s.skippedFrames, slow, overPeriod);
     free(v);
 }
 
@@ -2713,7 +2725,12 @@ extern "C" void PcRaceTickEnd(struct cGame* game)
             s.capTicks = s.capTicks ? s.capTicks * 2 : 32768;
             s.tickNs = (unsigned int*)realloc(s.tickNs, s.capTicks * sizeof *s.tickNs);
         }
-        s.tickNs[s.nTicks++] = (unsigned int)(HostMonotonicNs() - s.frameNs);
+        const unsigned int ns = (unsigned int)(HostMonotonicNs() - s.frameNs);
+        s.tickNs[s.nTicks++] = ns;
+        if (ns >= (unsigned int)kSlowTickNs && s.slowLogged < kSlowTickLogs) {
+            s.slowLogged++;     // round DP: where a race's slow ticks are (the alpha VPS's capacity, ALPHA.md 3.2)
+            HostLog("race", "slow tick: race tick %d took %.3f ms (the cost's tick %d)", s.curTick, ns / 1e6, s.nTicks);
+        }
     }
 }
 
