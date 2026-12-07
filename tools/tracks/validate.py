@@ -401,6 +401,29 @@ def check_sky(ir, errs):
                 isinstance(ent[0].get("id"), str) and isinstance(ent[0].get("src"), dict) and
                 isinstance(ent[0]["src"].get("evidence"), str) and ent[0]["src"]["evidence"]):
             errs.append("provenance: sky_clear needs one {id, src: {evidence}} for sky.clear_colour (IR.md 15)")
+    # schema 1.41 (IR.md 48): the camera's far plane, a float32 hex in cm (100 m to 10 km), with its evidence
+    if "draw_distance" in sky:
+        try:
+            far = I.hexf(sky["draw_distance"]) if isinstance(sky["draw_distance"], str) else None
+        except I.IRError:
+            far = None
+        if far is None or not 10000.0 <= far <= 1000000.0:
+            errs.append("sky: draw_distance must be a float32 hex, cm, 10,000 to 1,000,000 (IR.md 48)")
+        ent = ir.provenance.get("sky_draw")
+        if not (isinstance(ent, list) and len(ent) == 1 and isinstance(ent[0], dict) and
+                isinstance(ent[0].get("id"), str) and isinstance(ent[0].get("src"), dict) and
+                isinstance(ent[0]["src"].get("evidence"), str) and ent[0]["src"]["evidence"]):
+            errs.append("provenance: sky_draw needs one {id, src: {evidence}} for sky.draw_distance (IR.md 48)")
+    # schema 1.41 (IR.md 48): the patches drawn a view at most, whatever their LOD, with its evidence
+    if "patch_pool" in sky:
+        n = sky["patch_pool"]
+        if not (isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 65535):
+            errs.append("sky: patch_pool must be an int, 1 to 65,535 (IR.md 48)")
+        ent = ir.provenance.get("sky_pool")
+        if not (isinstance(ent, list) and len(ent) == 1 and isinstance(ent[0], dict) and
+                isinstance(ent[0].get("id"), str) and isinstance(ent[0].get("src"), dict) and
+                isinstance(ent[0]["src"].get("evidence"), str) and ent[0]["src"]["evidence"]):
+            errs.append("provenance: sky_pool needs one {id, src: {evidence}} for sky.patch_pool (IR.md 48)")
 
 
 def check_markers(ir, errs, lo, hi):

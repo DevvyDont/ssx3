@@ -351,6 +351,11 @@ PC_HOOK_DECL(track_clear_colour, (struct cGame* game));
  * frustum in): while an imported track holds location 22, the PS2's guard band, so the fixed crossing lists hold what
  * they hold on the PS2 (pc/tracks/frustum.cpp; notes/tracks/OG.md 13.1). @p m: 16 floats, row vectors. */
 PC_HOOK_DECL(track_guard_band, (float* m));
+/* cCamera::updateCamMat, at its end: an imported track's far plane is its source game's course draw distance (SSX
+ * 2000's: 400 m on Pipe Dream) in place of the painter's 300 m default and the view manager's MaxFar; the algorithms'
+ * own far still caps it (pc/tracks/sky.cpp; notes/tracks/OG.md 20.9). */
+struct cCamera;
+PC_HOOK_DECL(track_draw_distance, (struct cCamera* camera));
 /* Free Ride as a standalone single event (Track Packs' Free Ride; pc/tracks/freeride.cpp). cOVStateHUD1P::onUpdate: the
  * event (its HUD flags row) and game mode the HUD shows. cGFGateState::gainFocus, the gate a free ride skips (@p mode:
  * the race's game mode): the run's start. cOVStateManager_triggerFinishOverlay and cOVStateManager_gotoOverlay's

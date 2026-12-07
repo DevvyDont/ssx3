@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 50   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 51   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -114,6 +114,9 @@ COMPILER_VERSION = 50   # bumped when the output for the same IR changes (2: T2'
                         # with no AddRoller unchanged
                         # 50: the .ptc version 4's world fires (IR 1.38 `world` rows: SSX 2000's undrawn objects'
                         # start emitters; T7P 2, COMPILER.md 44; 49: T7I's)
+                        # 51: the sky member's version 2, the camera's draw distance and the patch pool (IR 1.41:
+                        # SSX 2000's course far, its world pass; T7N, COMPILER.md 45); worlds without them keep
+                        # version 1 or no member
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -397,19 +400,30 @@ def lap_length(race):
     return top - end
 
 
-SKY_MAGIC, SKY_VERSION = b"PCTS", 1
+SKY_MAGIC, SKY_VERSION, SKY_VERSION_FAR = b"PCTS", 1, 2
 SKY_MEMBER = struct.Struct("<4sII4B")   # magic, version, flags, the clear colour's r, g, b, 0 (pc/tracks/sky.cpp)
+SKY_V2 = struct.Struct("<fI")          # version 2: + the draw distance (cm; 0 none), the patch pool (0 none)
 SKY_CLEAR = 1                           # flags: the frame clears to the colour, not SSX 3's black (IR 1.5)
+SKY_DRAW = 2                            # flags (version 2): the camera's far plane is the draw distance (IR 1.41)
+SKY_POOL = 4                            # flags (version 2): a view draws up to the pool's patches, any LOD (IR 1.41)
 
 
 def sky_member(ir):
-    """The world's sky member, data/worlds/<name>.sky (pc/tracks/sky.cpp; COMPILER.md 14), or None when the IR's sky
-    has no clear colour (SSX 3's black stays). Little-endian SKY_MEMBER: "PCTS", version 1, flags (SKY_CLEAR), the
-    colour's r, g, b (0-255) and a zero byte."""
-    c = (ir.sky or {}).get("clear_colour")
-    if c is None:
+    """The world's sky member, data/worlds/<name>.sky (pc/tracks/sky.cpp; COMPILER.md 14, 45), or None when the IR's sky
+    has no clear colour (SSX 3's black stays), no draw distance (SSX 3's far plane stays) and no patch pool (SSX 3's
+    caps stay). Little-endian SKY_MEMBER: "PCTS", the version, flags (SKY_CLEAR, SKY_DRAW, SKY_POOL), the colour's r, g,
+    b (0-255; zeros without one) and a zero byte; version 2 (a draw distance or a pool) then SKY_V2: f32 the distance in
+    cm and u32 the pool (0 for one not set). With neither the member is version 1, byte for byte as before."""
+    sky = ir.sky or {}
+    c, far, pool = sky.get("clear_colour"), sky.get("draw_distance"), sky.get("patch_pool")
+    if c is None and far is None and pool is None:
         return None
-    return SKY_MEMBER.pack(SKY_MAGIC, SKY_VERSION, SKY_CLEAR, c[0], c[1], c[2], 0)
+    v2 = far is not None or pool is not None
+    flags = (SKY_CLEAR if c is not None else 0) | (SKY_DRAW if far is not None else 0) | \
+        (SKY_POOL if pool is not None else 0)
+    r, g, b = c if c is not None else (0, 0, 0)
+    head = SKY_MEMBER.pack(SKY_MAGIC, SKY_VERSION_FAR if v2 else SKY_VERSION, flags, r, g, b, 0)
+    return head + SKY_V2.pack(I.hexf(far) if far is not None else 0.0, pool or 0) if v2 else head
 
 
 def behaviour_member(ir, handles_of=None, scripts_of=None):

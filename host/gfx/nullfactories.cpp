@@ -147,10 +147,14 @@ void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods
         AddPatch(patch, edgeLods, textureIds, clip, 0);
 }
 
+extern "C" int PcTracksPatchPool(void);    // pc/tracks/sky.cpp
+
 /**
  * The 5-argument AddPatch (cPS2BezierMan's queues): four equal edge sizes go to that uniform list (4 x 4: 900,
  * 6 x 6: 220, 8 x 8: 50), anything else to the mixed list (75); a full list drops the patch. Each patch goes to the
- * patch hook with its list (-1: dropped).
+ * patch hook with its list (-1: dropped). An imported track whose source game draws a view's patches from one pool
+ * (PcTracksPatchPool: SSX 2000's 2048 records, notes/tracks/OG.md 20.9) drops a patch only once the view's four lists
+ * hold the pool together.
  */
 void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods, const int* textureIds, int clip,
                               tLightMats* lightMats)
@@ -175,7 +179,9 @@ void cNullBezierMan::AddPatch(tPatchRecord* patch, const unsigned char* edgeLods
     } else {
         list = 3;
     }
-    if (mNumQueued[list] < kCaps[list])
+    int pool = PcTracksPatchPool();
+    if (pool > 0 ? mNumQueued[0] + mNumQueued[1] + mNumQueued[2] + mNumQueued[3] < pool
+                 : mNumQueued[list] < kCaps[list])
         mNumQueued[list]++;
     else
         list = -1;

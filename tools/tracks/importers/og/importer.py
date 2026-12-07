@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 13           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 14           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -67,6 +67,9 @@ IMPORTER_VERSION = 13           # 1: the first slice (round T7A): terrain, light
                                 # start chains on every instance of their model
                                 # 13: the undrawn objects' start emitters as `world` rows (round T7P 2; OG.md 22.4;
                                 # 12: T7I's)
+                                # 14: the camera's draw distance (round T7N): the course record's far plane, never
+                                # under the race's 300 m, and the world pass's patch pool (DRAW_DISTANCE,
+                                # PATCH_POOL; IR 1.41 sky.json; OG.md 20.9)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -102,6 +105,29 @@ PORT_MODES = (('race', (2, 4)), ('freestyle', (3, 5)), ('freeride', (1, 6)))
 SHOWOFF_CLOCK = {'SNOW': 8845, 'MESA': 8345, 'PIPE': 15456, 'MEGAPLEX': 6000, 'ELYSIUM': 8345, 'ALOHA': 8345,
                  'MERQUERY': 14000, 'UNTRACK': 66000, 'WARMUP': 30000}
 CLOCK_SITE = 'elf:0x1024d0'
+# The camera's far plane (round T7N; OG.md 20.9). Each frame 0x1bf350 sets the views' far from the course's record
+# (the 11 records of 0x7C bytes that 0x21be10 fills, game +0x24 = record [course 0x27ba84]): while a race runs (the
+# race object's state 1..9, 0x1bf498-0x1bf4a8) the record's +0x60 but never under the frame's default (gp-23204,
+# loaded at 0x1bf484); outside a race the record's +0x60 (one view) or +0x64 (two). Nothing fades or fogs near it:
+# cells, sub-cells and patches are culled by the view frustum alone (0x223058, 0x1d5d98 through 0x1c5b08). Per
+# course: (the record's +0x60 store in 0x21be10, its instruction word, the .sdata word it stores, that word's va).
+DRAW_DISTANCE = {'SNOW': (0x21c0d4, 0xe7cd0060, 0x46e29245, 0x2c3de8),
+                 'MESA': (0x21c188, 0xe7c600dc, 0x46cb5d26, 0x2c3e0c),
+                 'PIPE': (0x21c26c, 0xe7ce01d4, 0x471c4000, 0x2c3e2c),
+                 'MEGAPLEX': (0x21c320, 0xe7d80250, 0x46ea6000, 0x2c3da8),
+                 'ELYSIUM': (0x21c3c8, 0xe7d802cc, 0x46ea6000, 0x2c3da8),
+                 'ALOHA': (0x21c438, 0xe7c30348, 0x46883b86, 0x2c3e8c),
+                 'MERQUERY': (0x21c4c4, 0xe7c10440, 0x46deb4d0, 0x2c3eb4),
+                 'UNTRACK': (0x21c5e0, 0xe7ce04bc, 0x471c4000, 0x2c3e2c),
+                 'WARMUP': (0x21c5b0, 0xe7ce0538, 0x471c4000, 0x2c3e2c)}
+DRAW_FLOOR = (0x1bf484, 0xc795a55c, 0x46ea6000, 0x2c354c)   # the frame's default far: lwc1 $f21,-23204(gp); 300 m
+DRAW_SITE = 'elf:0x1bf350'
+# The world pass's patch records (OG.md 20.9): 0x1d6918 allocates one pool of 0xC000 bytes, 0x1d5d98 files each visible
+# patch in it as a 24-byte record (its index's `< 2048` test is dead code), whatever its LOD, and 0x1d6998 empties it
+# for each view. So OG draws up to 2048 patches a view, with no per-LOD lists' caps (SSX 3's 900 / 220 / 50 / 75).
+PATCH_POOL = 0xC000 // 24
+POOL_WORDS = ((0x1d691c, 0x3405c000, 'li a1,0xc000'), (0x1d6068, 0x24030018, 'li v1,24'),
+              (0x1d6060, 0x2c820800, 'sltiu v0,a0,2048'))
 ELF_SHA256 = '899a586a'         # the executable these addresses belong to (its sha256's first digits, OG.md 1)
 
 
@@ -261,7 +287,15 @@ def build(track, keep_shown=frozenset()):
 
     n_sky = counts['_sky.ssh']
     out.sky = {'textures': list(range(tex_base['_sky.ssh'], tex_base['_sky.ssh'] + n_sky)), 'materials': [],
-               'geometry': 'none'}
+               'geometry': 'none', 'draw_distance': draw_distance(up), 'patch_pool': PATCH_POOL}
+    st, iw, fw, va = DRAW_DISTANCE[up]
+    out.provenance['sky_draw'] = [{'id': 'og:%s:%s' % (SERIAL, DRAW_SITE), 'src': {
+        'course': COURSE[up], 'record': 'elf:0x%x' % st, 'far': 'elf:0x%x' % va, 'floor': 'elf:0x%x' % DRAW_FLOOR[3],
+        'evidence': 'the camera far in a race: max(the course record +0x60, the frame default) (OG.md 20.9)'}}]
+    out.provenance['sky_pool'] = [{'id': 'og:%s:elf:0x1d6918' % SERIAL, 'src': {
+        'pool': 'elf:0x%x' % POOL_WORDS[0][0], 'record': 'elf:0x%x' % POOL_WORDS[1][0],
+        'evidence': 'the world pass files every visible patch in one 0xC000-byte pool of 24-byte records '
+                    '(OG.md 20.9)'}}]
     fx_, inst_ = wfx.read(track.member('.wfx')), list(ogobjects.instances(track.member('.wdf'), w))
     track.stats = ogobjects.build(track, out, tex_base, counts, unsupported, ogbehaviours.twins(fx_, inst_),
                                   ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)))
@@ -343,6 +377,14 @@ def showoff_race(up, out):
     return r
 
 
+def draw_distance(up):
+    """The camera's far plane OG uses on course @p up during a race, cm, as the IR's float32 hex: the course record's
+    +0x60, never under the frame's default (DRAW_DISTANCE, DRAW_FLOOR; OG.md 20.9)."""
+    as_f = lambda w: struct.unpack('<f', struct.pack('<I', w))[0]
+    far = max(as_f(DRAW_DISTANCE[up][2]), as_f(DRAW_FLOOR[2]))
+    return '%08x' % struct.unpack('<I', struct.pack('<f', far))[0]
+
+
 def elf_claims(disc, claim):
     """The executable's words behind LEFT_OUT and SHOWOFF_CLOCK, read on the disc (OG.md 18.1)."""
     try:
@@ -361,6 +403,13 @@ def elf_claims(disc, claim):
           'the track select screen\'s left-out masks (0x2aed90) are LEFT_OUT')
     claim(all(word(0x27e140 + 24 * COURSE[t] + 12) == c for t, c in SHOWOFF_CLOCK.items()),
           'the course table\'s Showoff clocks (0x27e140 + 12) are SHOWOFF_CLOCK')
+    claim(all(word(st) == iw and (iw >> 21 & 0x1f) == 30 and iw & 0xffff == 0x7c * COURSE[t] + 0x60 and word(va) == fw
+              for t, (st, iw, fw, va) in DRAW_DISTANCE.items()) and word(DRAW_FLOOR[0]) == DRAW_FLOOR[1] and
+          word(DRAW_FLOOR[3]) == DRAW_FLOOR[2],
+          'the course records\' far planes (0x21be10: +0x60 of record [course]) and the frame default (0x1bf484) are '
+          'DRAW_DISTANCE and DRAW_FLOOR')
+    claim(all(word(va) == w for va, w, _ in POOL_WORDS),
+          'the world pass\'s patch pool (0x1d691c, 0x1d6060, 0x1d6068) is %d records of 24 bytes' % PATCH_POOL)
 
 
 def check(track):

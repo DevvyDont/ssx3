@@ -57,6 +57,7 @@ track_music_location	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic, cS
 track_music_peak	src/sound/bankmanager.cpp:cSSXAudio::StartLocationMusic	the mountain radio's peak ambience of the host event's location (pc/tracks)	-
 track_clear_colour	src/main/ssxapp.cpp:cGame::render; src/main/game.cpp:cGame_renderVideo	an imported track's frame clears to its source game's sky colour, not black (pc/tracks)	-
 track_guard_band	src/main/ssxapp.cpp:FrustumIntersector::FrustumIntersector	an imported track's frustum lists by the PS2's guard band, not the view (the host's stand-in), so the 512-entry crossing list holds a closed course (pc/tracks/frustum.cpp)	-
+track_draw_distance	src/camera/camera.cpp:cCamera::updateCamMat	an imported track's far plane is its source game's course draw distance (SSX 2000's per-course camera far), not the painter's 300 m default (pc/tracks/sky.cpp)	-
 script_cast	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine::GetScriptFromCategory	online: the cast (and OnStartScript's variations) from the race's own stream	-
 replay_frame_save	src/replay/playbackman.cpp:cReplay::saveFrame	online: a descriptor race's per-rider AIrand streams kept with each replay frame; an imported track's Slopestyle keeps its time limit with the frame (pc/tracks)	-
 replay_frame_restore	src/replay/replay.cpp:cReplay::restoreFrame	online: the frame's per-rider AIrand streams back, so the results' replay follows the race; an imported track's Slopestyle gets the frame's time limit back (pc/tracks)	-

@@ -30,7 +30,7 @@
 // track_warp (pc/tracks/catchup.cpp);
 // track_music_location, track_music_peak (pc/tracks/music.cpp); track_world_sound, spu_reverb_area
 // (pc/tracks/sounds.cpp); track_particles_render (pc/tracks/particles.cpp); track_lens_render (pc/tracks/lens.cpp);
-// track_guard_band (pc/tracks/frustum.cpp);
+// track_guard_band (pc/tracks/frustum.cpp); track_clear_colour, track_draw_distance (pc/tracks/sky.cpp);
 // freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // freeroam_section, freeroam_game_mode, freeroam_cash, freeroam_collectible, freeroam_spawn, freeroam_finish,
 // freeroam_mission, freeroam_paths, freeroam_hud, freeroam_hud_clock (pc/net/freeride.cpp);

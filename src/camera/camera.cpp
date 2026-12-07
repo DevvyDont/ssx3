@@ -8,6 +8,7 @@
 #include "main/gameviewman.h"
 #include "world/worldcache.h"
 #include "camera/cameracontroller.h"
+#include "pc_hook.h"
 #include "camera/cameraalgolist.h"
 #include "ai/rider.h"
 #include "ai/ai.h"
@@ -705,6 +706,7 @@ void cCamera::updateCamMat()
     View = bracket_E668(0.0f, View, MaxView);
     Near = bracket_E668(MinNear, Near, MaxFar);
     Far = bracket_E668(MinNear, Far, MaxFar);
+    PC_HOOK(track_draw_distance, this);
 }
 #endif
 
