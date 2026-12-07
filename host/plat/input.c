@@ -528,6 +528,49 @@ void PlatInputRouteRumble(int port)
     gRumblePort = port < 0 ? -1 : port;
 }
 
+/** Round FP3: whether the script holds an input of @p player at pad frame @p frame (ScriptState, no side effects). */
+static int ScriptActive(int player, int frame)
+{
+    static const sPadState kRest;
+    int i;
+    for (i = 0; i < gScriptCount; i++) {
+        const sScriptEntry* e = &gScript[i];
+        if (e->player == player && frame >= e->from && frame <= e->to
+            && (memcmp(&e->state, &kRest, sizeof kRest) != 0 || e->numKeys || e->pads))
+            return 1;
+    }
+    return 0;
+}
+
+/**
+ * Round FP3, a test option for real-time scripted runs (the determinism kit's): SSX3_PAD_SCRIPT_HOLD=loads. While the
+ * game swaps modules (PlatAppLoading) the script's pad frames stand still, once no scripted input is under way. A
+ * module swap steps once per main-loop pass, so on a PC that draws 8 pictures a second the race's load lasts several
+ * times as many vblanks as at 60, and a press meant for after it (the kit's crosses at the pre-race intro) came during
+ * it. Held, the frames after a load meet the game as in lockstep, whatever the load's length. @return 1 to hold
+ */
+static int HoldForLoad(void)
+{
+    static int sOn = -1, sHeld, sFrom;
+    int hold;
+    if (sOn < 0) {
+        const char* v = getenv("SSX3_PAD_SCRIPT_HOLD");
+        sOn = v && strcmp(v, "loads") == 0;
+        if (sOn)
+            HostLog("input", "SSX3_PAD_SCRIPT_HOLD=loads: the script's frames stand still while a module loads");
+    }
+    if (!sOn || !gScriptCount)
+        return 0;
+    hold = gFrame >= 0 && PlatAppLoading() && !ScriptActive(0, gFrame);
+    if (hold && !sHeld++)
+        sFrom = gFrame;
+    if (!hold && sHeld) {
+        HostLog("input", "pad script: held at pad frame %d for %d vblanks while a module loaded", sFrom, sHeld);
+        sHeld = 0;
+    }
+    return hold;
+}
+
 int PlatInputSample(int player, float* values, int maxValues)
 {
     static sPadState last[kPlatInputPlayers];
@@ -540,7 +583,8 @@ int PlatInputSample(int player, float* values, int maxValues)
     if (!gScriptParsed)
         ParseScript();
     if (player == 0) {
-        gFrame++;
+        if (!HoldForLoad())             // round FP3: SSX3_PAD_SCRIPT_HOLD=loads
+            gFrame++;
         gScriptDown = 0;
         if (gPadLog && gFrame % 600 == 0)
             HostLog("input", "pad frame %d (vblank %llu)", gFrame, HostVblankCount());

@@ -45,6 +45,7 @@ int gGuard;                         ///< SSX3_PACE_GUARD=1: guard bytes after th
 // round FP2: a test switch, off by default (notes/port/FRAMERATE.md section 13)
 unsigned long long gSlowPictureNs;  ///< SSX3_TEST_PICTURE_MS=MS[:F]: every picture takes at least MS ms (SlowPicture)
 int gSlowPictureFrom;               ///< ... from pad frame F on, and never on a loading screen (SlowPicture)
+int gSlowPictureLoads;              ///< round FP3: SSX3_TEST_PICTURE_LOADS=1: on loading screens too
 
 /** Round R1: settings render_thread (SSX3_RENDER_THREAD), read once: pictures drawn by a host thread of its own. */
 int RenderThreadWanted()
@@ -64,10 +65,12 @@ int RenderThreadWanted()
  * (native) or the render thread. Main holds the EE baton meanwhile, as in a blocked Present: while every picture is
  * slower than a tick main never waits for one, and the lower priority EE threads (the loaders) do not run. So not
  * while the game swaps modules (PlatAppLoading: a loading screen, cheap on a real PC; else the load never ends).
+ * Round FP3: main now draws without the baton (HostGsWaitBegin), so the loaders run in a slow picture;
+ * SSX3_TEST_PICTURE_LOADS=1 slows the loading screens' pictures too (a PC slow on every screen).
  */
 void SlowPicture(unsigned long long startNs)
 {
-    if (!gSlowPictureNs || PlatInputFrame() < gSlowPictureFrom || PlatAppLoading())
+    if (!gSlowPictureNs || PlatInputFrame() < gSlowPictureFrom || (PlatAppLoading() && !gSlowPictureLoads))
         return;
     unsigned long long end = startNs + gSlowPictureNs, now = HostMonotonicNs();
     if (end > now)
@@ -553,13 +556,13 @@ public:
     virtual void CreateTexture(int id, int width, int height, const unsigned char* rgba, int levels, float lodK)
     {
         Lock l(this);
-        __atomic_store_n(&mOtherMs, (unsigned int)(HostMonotonicNs() >> 20), __ATOMIC_RELAXED);
+        noteOther();
         mReal->CreateTexture(id, width, height, rgba, levels, lodK);
     }
     virtual void DestroyTexture(int id)
     {
         Lock l(this);
-        __atomic_store_n(&mOtherMs, (unsigned int)(HostMonotonicNs() >> 20), __ATOMIC_RELAXED);
+        noteOther();
         mReal->DestroyTexture(id);
     }
     virtual void BeginFrame(const sGfxDrawList& list) { (void)list; }
@@ -575,14 +578,14 @@ public:
     virtual void CreateTarget(int id, int width, int height)
     {
         Lock l(this);
-        __atomic_store_n(&mOtherMs, (unsigned int)(HostMonotonicNs() >> 20), __ATOMIC_RELAXED);
+        noteOther();
         mReal->CreateTarget(id, width, height);
     }
     virtual int CreateReplacement(int id, const unsigned char* file, unsigned int size, int dds, int gsWidth,
                                   int gsHeight, float lodK)
     {
         Lock l(this);
-        __atomic_store_n(&mOtherMs, (unsigned int)(HostMonotonicNs() >> 20), __ATOMIC_RELAXED);
+        noteOther();
         return mReal->CreateReplacement(id, file, size, dds, gsWidth, gsHeight, lodK);
     }
 
@@ -625,6 +628,9 @@ private:
     };
 
     void restoreNewer();
+    void noteOther();
+    unsigned long long giveWay(unsigned long long startNs);
+    void drawOwn(float alpha);
     void match();
     void matchImmediate(const sGfxDrawList& a, sGfxDrawList& b, float maxStep);
     void matchPasses(const sGfxDrawList& a, const sGfxDrawList& b);
@@ -651,6 +657,8 @@ private:
     pthread_mutex_t mMutex;
     int mWaiting;                   ///< threads waiting for mMutex (Lock)
     unsigned int mOtherMs;          ///< when another thread last used the back end (HostMonotonicNs >> 20, ~1 ms)
+    unsigned int mEeOtherMs;        ///< round FP3: ... an EE thread other than main (a load's uploads), likewise
+    unsigned long long mPictureNs;  ///< round FP3: main's last picture's cost (giveWay)
     int mStripFrame, mStripCount;   ///< SSX3_PACE_STRIP=F:N
     sTick mTicks[3];                ///< round R1: three (main copies into the one the render thread cannot hold)
     int mNewer;                     ///< mTicks[mNewer] is the newer tick, mTicks[mOlder] the older
@@ -760,6 +768,8 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     mFenceNs = mFenceMaxNs = 0;
     mWaiting = 0;
     mOtherMs = 0;
+    mEeOtherMs = 0;
+    mPictureNs = 0;
     mStripFrame = -1;
     mStripCount = 0;
     const char* strip = getenv("SSX3_PACE_STRIP");
@@ -779,9 +789,11 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     const char* slow = getenv("SSX3_TEST_PICTURE_MS");     // round FP2
     gSlowPictureNs = slow && atof(slow) > 0.0 ? (unsigned long long)(atof(slow) * 1e6) : 0;
     gSlowPictureFrom = slow && strchr(slow, ':') ? atoi(strchr(slow, ':') + 1) : 0;
+    const char* loads = getenv("SSX3_TEST_PICTURE_LOADS");  // round FP3
+    gSlowPictureLoads = loads && *loads && *loads != '0';
     if (gSlowPictureNs)
-        HostLog("pace", "test switch SSX3_TEST_PICTURE_MS: every picture takes at least %.2f ms from pad frame %d",
-                (double)gSlowPictureNs / 1e6, gSlowPictureFrom);
+        HostLog("pace", "test switch SSX3_TEST_PICTURE_MS: every picture takes at least %.2f ms from pad frame %d%s",
+                (double)gSlowPictureNs / 1e6, gSlowPictureFrom, gSlowPictureLoads ? ", loading screens too" : "");
 }
 
 cGfxPaceBackend::~cGfxPaceBackend()
@@ -1571,11 +1583,17 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
             PlatWindowPump();               // no picture, but the window's events
             return;
         }
-        Lock lock(this);
-        mReal->BeginFrame(list);
-        mReal->Draw(list);
-        mReal->EndFrame(list);
-        SlowPicture(now);
+        int gs = HostGsWaitBegin();         // round FP3: the loaders run while main draws (the EE waits for the GS)
+        unsigned long long start = gs ? giveWay(now) : now;
+        {
+            Lock lock(this);
+            mReal->BeginFrame(list);
+            mReal->Draw(list);
+            mReal->EndFrame(list);
+            SlowPicture(start);
+        }
+        mPictureNs = HostMonotonicNs() - start;
+        HostGsWaitEnd(gs);                  // (the back end's lock released first: an EE thread may wait for it)
         mLastPresentNs = now;
         return;
     }
@@ -1632,7 +1650,7 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         // tick's own, at once
         mLastPresentNs = now;
         scheduleNext(now);
-        draw(1.0f);
+        drawOwn(1.0f);                      // round FP3: as the native picture, without the baton
         if (gGuard)                         // round FP1
             guardRender("main, after a picture");
         if (mTrace)
@@ -1740,13 +1758,58 @@ int cGfxPaceBackend::Present(unsigned long long untilNs, unsigned long long dead
     return 1;
 }
 
+/** Round FP3: a texture or target call: when another thread used the back end, and whether an EE thread but main. */
+void cGfxPaceBackend::noteOther()
+{
+    unsigned int ms = (unsigned int)(HostMonotonicNs() >> 20);
+    __atomic_store_n(&mOtherMs, ms, __ATOMIC_RELAXED);
+    if (HostEeThreadSelf() != 1)
+        __atomic_store_n(&mEeOtherMs, ms, __ATOMIC_RELAXED);
+}
+
+/**
+ * Round FP3: main is about to draw a picture without the baton (HostGsWaitBegin) at @p startNs. A picture holds the
+ * back end's lock throughout, its Present included, so while every picture is slower than a tick a load's thread got
+ * to upload one texture per picture (cheap pictures leave it the rest of each tick). When the last picture was slower
+ * than a tick, the EE threads' back-end calls go first: main waits, the lock free, while one waits for the lock or
+ * made a call in the last ~2 ms (the render thread's rule, kOtherQuiet), for at most half that picture's cost (at
+ * least a tick): a load's uploads then get about a third of the time, and a loading screen at 8 pictures a second
+ * shows 5 while they last. A PC that draws within a tick never waits here. @return when the picture starts
+ */
+unsigned long long cGfxPaceBackend::giveWay(unsigned long long startNs)
+{
+    unsigned long long now = startNs, tick = HostVblankPeriodNs();
+    if (mPictureNs <= tick)
+        return startNs;
+    unsigned long long limit = startNs + (mPictureNs / 2 > tick ? mPictureNs / 2 : tick);
+    while (now < limit
+           && (__atomic_load_n(&mWaiting, __ATOMIC_SEQ_CST) > 0
+               || (unsigned int)(now >> 20) - __atomic_load_n(&mEeOtherMs, __ATOMIC_RELAXED) < kOtherQuiet)) {
+        HostSleepNs(250000);
+        now = HostMonotonicNs();
+    }
+    return now;
+}
+
+/** Round FP3: main's own picture of the newer tick (paced, no render thread), drawn as the native one. */
+void cGfxPaceBackend::drawOwn(float alpha)
+{
+    unsigned long long now = HostMonotonicNs();
+    int gs = HostGsWaitBegin();
+    unsigned long long start = gs ? giveWay(now) : now;
+    draw(alpha);
+    mPictureNs = HostMonotonicNs() - start;
+    HostGsWaitEnd(gs);
+}
+
 void cGfxPaceBackend::Drop()
 {
     if (mThreadOn) {                // round R1: the render thread holds the ticks: it lets them go (synchronous)
         dropSync();
         return;
     }
-    if (mHave > 0)
+    Lock lock(this);                // round FP3: not under a picture main draws without the baton (another EE
+    if (mHave > 0)                  // thread frees what the picture may point into: ~cPCBezierMan)
         restoreNewer();
     mHave = 0;
     mLogDropped++;
@@ -1923,6 +1986,12 @@ void cGfxPaceBackend::publish(const sGfxDrawList& list, unsigned long long now)
     Stress();
     pthread_mutex_lock(&mHand);
     if (mTakenSeq != mPubSeq) {
+        // round FP3: main waits for the render thread's picture without the baton (the EE waiting for the GS), so
+        // the loaders run when every picture is slower than a tick; the fence's own lock is not held across the
+        // kernel's calls (the render thread takes it between pictures)
+        pthread_mutex_unlock(&mHand);
+        int gs = HostGsWaitBegin();
+        pthread_mutex_lock(&mHand);
         unsigned long long t0 = HostMonotonicNs();
         while (mTakenSeq != mPubSeq && !mStopped)
             pthread_cond_wait(&mHandCv, &mHand);
@@ -1930,6 +1999,11 @@ void cGfxPaceBackend::publish(const sGfxDrawList& list, unsigned long long now)
         mFenceWaits++;
         mFenceNs += waited;
         mFenceMaxNs = waited > mFenceMaxNs ? waited : mFenceMaxNs;
+        if (gs) {
+            pthread_mutex_unlock(&mHand);
+            HostGsWaitEnd(gs);          // (mTakenSeq only moves up to mPubSeq, which only main moves: still taken)
+            pthread_mutex_lock(&mHand);
+        }
     }
     int w = 0;
     while (w == mPubNewer || w == mPubOlder)

@@ -117,6 +117,19 @@ typedef struct {
     int (*tickSema)(void);
 } sHostPresenter;
 
+/**
+ * Round FP3 (notes/port/FRAMERATE.md section 14): main waits for the graphics. Main calls HostGsWaitBegin before it
+ * draws or presents a picture (or waits for the render thread to take its tick) and HostGsWaitEnd(token) after: as the
+ * PS2's EE waits for the GS, the lower priority EE threads (the loaders, the streaming) run meanwhile, so a PC slower
+ * than a tick per picture still loads. Nothing in lockstep, off main or nested (token 0). In between main must not
+ * call the kernel or touch game state that another EE thread may change, and must hold no lock an EE thread takes
+ * (the back end's) when it calls HostGsWaitEnd.
+ */
+int HostGsWaitBegin(void);
+void HostGsWaitEnd(int token);
+/** Round FP3: the pictures main drew without the baton, and its waits to take it back (in all, the longest). */
+void HostGsWaitStats(unsigned long long* yields, unsigned long long* reclaimNs, unsigned long long* reclaimMaxNs);
+
 /** Installs @p presenter (0: none; the kernel then waits as before). */
 void HostSetPresenter(const sHostPresenter* presenter);
 

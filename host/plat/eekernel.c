@@ -72,7 +72,8 @@ typedef struct SemaParam {
 // Thread states as ReferThreadStatus reports them (THS_*).
 enum { THS_RUN = 1, THS_READY = 2, THS_WAIT = 4, THS_SUSPEND = 8, THS_DORMANT = 0x10 };
 // What a waiting thread waits for (ThreadParam.waitType).
-enum { WAIT_NONE = 0, WAIT_SLEEP = 1, WAIT_SEMA = 2 };
+// WAIT_GS (round FP3): main waits for the graphics (HostGsWaitBegin .. HostGsWaitEnd), a host state the EE never sees
+enum { WAIT_NONE = 0, WAIT_SLEEP = 1, WAIT_SEMA = 2, WAIT_GS = 3 };
 
 #define MAX_THREADS 64
 #define MAX_SEMAS 256
@@ -126,6 +127,8 @@ static unsigned int gIntcMask = ~0u;       // INTC causes enabled (all until Dis
 static int gRunning;                       // the baton holder's id (0: not set up yet)
 static uint64_t gSeq, gHandlerOrder;
 static int gInHandler;                     // delivering interrupts
+static int gGsWait;                        // round FP3: main draws a picture without the baton (HostGsWaitBegin)
+static pthread_cond_t gIdleCv;             // round FP3: an idle wait while gGsWait (HostGsWaitEnd ends it)
 static int gMaskedByDi;                    // PlatDisableInterrupts ... PlatEnableInterrupts
 static uint64_t gNextVblank;
 static uint64_t gVblankCount;
@@ -327,8 +330,8 @@ static void PumpBeforeVblank(void)
         MainPumps();
         return;
     }
-    if (!m->used || m->state == THS_RUN)
-        return;                     // main runs (its frame end pumps)
+    if (!m->used || m->state == THS_RUN || gGsWait)
+        return;                     // main runs, or draws (round FP3): its frame end pumps
     t0 = HostNs();
     until = t0 + kPumpWaitNs;
     // round R2: main may be in the pacer's present (a picture that runs past this vblank with vsync, FRAMERATE.md 8,
@@ -406,6 +409,7 @@ static void KernelInit(void)
     pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);   // handlers call kernel functions with it held
     pthread_mutex_init(&gK, &a);
     pthread_cond_init(&gPumpCv, NULL);
+    pthread_cond_init(&gIdleCv, NULL);
 }
 
 /** Locks the kernel; the first call makes the calling host thread (main) EE thread 1. */
@@ -917,7 +921,9 @@ static void Reschedule(EeThread* self)
                 __atomic_add_fetch(&gLsProgress, 1u, __ATOMIC_RELAXED);
             } else if (due > now) {
                 uint64_t wait = (due - now) / HostClockSpeed();     // EE ns -> host ns
-                if (gPresenter && (self != &gThreads[1] || MainWaitsForTick()))
+                if (gGsWait)                 // round FP3: main draws: the lock released, and its end wakes this
+                    TimedWait(&gIdleCv, HostNs() + wait);
+                else if (gPresenter && (self != &gThreads[1] || MainWaitsForTick()))
                     IdleWait(wait);          // round F1: main presents meanwhile
                 else
                     SleepNs(wait);           // idle: every EE thread waits (the kernel lock stays held: no one runs)
@@ -925,7 +931,7 @@ static void Reschedule(EeThread* self)
             if (gMaskedByDi)
                 HostFatal("thread", "every EE thread waits with interrupts disabled (di)");
             Deliver();
-            if (!Pick() && !AnySource()) {
+            if (!Pick() && !AnySource() && !gGsWait) {
                 DumpThreads();
                 HostFatal("thread", "deadlock: every EE thread waits, and no alarm or vblank handler can wake one");
             }
@@ -1038,6 +1044,164 @@ static void KLeave(EeThread* self)
 {
     Reschedule(self);
     KUnlock();
+}
+
+// ---- round FP3: main waits for the graphics (notes/port/FRAMERATE.md section 14) -----------------------------------
+
+static int gGsWaitOn = -1;                  // SSX3_GS_WAIT (a test switch): 0 off; -1 not read yet
+static unsigned long long gGsYields, gGsReclaimNs, gGsReclaimMaxNs;
+#define IDLER MAX_THREADS                   // the idler's baton id: no EE thread (ThreadAt gives none for it)
+static int gIdlerUp;                        // the idler's host thread runs
+
+/** Hands the baton to ready thread @p next (the lock held), starting its host thread if it has none. */
+static void HandTo(EeThread* next)
+{
+    next->state = THS_RUN;
+    gRunning = (int)(next - gThreads);
+    if (!next->hasHost)
+        StartHost(next);
+    else
+        pthread_cond_signal(&next->cv);
+}
+
+/**
+ * Round FP3: the idler, a host thread that holds the baton while main draws without it and no EE thread is ready (as
+ * the idle wait of Reschedule, which runs on the thread that blocked): it waits for the next interrupt, the lock
+ * released, delivers it (the handlers run here, as on any baton holder) and hands the baton to a thread it made ready.
+ * So the vblanks (the timer thread's pad lines), the alarms (THREAD_yieldticks' sleeps, the sound driver's buffer
+ * requests) and the disc callbacks keep their time during a slow picture. HostGsWaitEnd takes the baton from it.
+ */
+static void* IdlerMain(void* arg)
+{
+    (void)arg;
+    FpTrapThreadInit();                     // the handlers' FP state: as on an EE thread (HostThreadMain)
+    pthread_mutex_lock(&gK);
+    tSelf = IDLER;
+    FpGuardCheck();
+    for (;;) {
+        EeThread* next;
+        uint64_t due, now;
+        if (gRunning != IDLER) {
+            pthread_cond_wait(&gIdleCv, &gK);
+            continue;
+        }
+        due = NextDue();
+        now = NowNs();
+        if (due > now)
+            TimedWait(&gIdleCv, HostNs() + (due - now) / HostClockSpeed());
+        if (gRunning != IDLER)
+            continue;                       // main took the baton back (HostGsWaitEnd)
+        Deliver();
+        next = Pick();
+        if (next)
+            HandTo(next);
+    }
+    return NULL;
+}
+
+/**
+ * Round FP3: main is about to draw or present a picture, or to wait for the render thread to take its tick: on the PS2
+ * the EE then waits for the GS (a DMA end, the vsync) and the lower priority threads (the loader, the streaming) run
+ * meanwhile. Here main held the baton through each picture, so while every picture was slower than a tick main never
+ * waited for one and those threads never ran: a slow PC stopped loading. A kernel entry (the interrupts due are
+ * delivered and a higher priority thread runs first, as on every kernel call), then main waits (WAIT_GS) and the
+ * best ready thread takes the baton, or, with none ready, the idler (IdlerMain); the scheduler goes on without main
+ * (an idle wait releases the lock: HostGsWaitEnd ends it). Nothing in lockstep (pictures cost no virtual time: the
+ * classic gate's scheduling is unchanged), off main, nested, inside a handler or with SSX3_GS_WAIT=0 (a test switch).
+ * Until HostGsWaitEnd main must not call the kernel nor touch what an EE thread may change: it draws from the draw
+ * list with the back end's lock.
+ *
+ * Faithful: the PS2's EE thread waits for the GS's picture in a kernel wait (a DMA end or vsync semaphore), and the
+ * scheduler runs the best ready thread meanwhile; a thread that outranks main and is readied by an interrupt runs at
+ * once. Here main's picture is drawn on its host thread while the baton goes on; when it is done main is ready again
+ * and outranks the loader, so it takes the baton back at the loader's next kernel entry, as every preemption here.
+ * @return a token for HostGsWaitEnd: 1 when the baton was handed on, 0 when main kept it (nothing changed)
+ */
+int HostGsWaitBegin(void)
+{
+    EeThread* self;
+    EeThread* next;
+    if (gGsWaitOn < 0) {
+        const char* v = getenv("SSX3_GS_WAIT");
+        gGsWaitOn = !(v && *v == '0');
+    }
+    if (!gGsWaitOn || tSelf != 1 || gRunning != 1 || gGsWait || HostLockstep() > 0)
+        return 0;
+    self = KEnter();
+    if (gInHandler || gMaskedByDi) {
+        KUnlock();
+        return 0;
+    }
+    Reschedule(self);                       // the threads the delivery made ready that outrank main run first
+    if (!gIdlerUp) {
+        pthread_t th;
+        if (pthread_create(&th, NULL, IdlerMain, NULL)) {
+            KUnlock();
+            return 0;                       // no idler: main draws with the baton, as before
+        }
+        pthread_detach(th);
+        gIdlerUp = 1;
+    }
+    self->state = THS_WAIT;
+    self->waitType = WAIT_GS;
+    self->waitId = 0;
+    gGsWait = 1;
+    gGsYields++;
+    next = Pick();
+    if (next) {
+        HandTo(next);
+    } else {                                // every other thread waits: the idler keeps their interrupts coming
+        gRunning = IDLER;
+        pthread_cond_broadcast(&gIdleCv);
+    }
+    KUnlock();
+    return 1;
+}
+
+/**
+ * Round FP3: main's picture is done (@p token: HostGsWaitBegin's). Main is ready again and takes the baton back at
+ * the running thread's next kernel entry (a preemption, as when a vblank readies a thread that outranks the one
+ * running), or at once from an idle wait; it pumps meanwhile when a vblank asks.
+ */
+void HostGsWaitEnd(int token)
+{
+    EeThread* self = &gThreads[1];
+    uint64_t t0;
+    if (!token)
+        return;
+    pthread_mutex_lock(&gK);
+    t0 = HostNs();
+    gGsWait = 0;
+    self->state = THS_READY;
+    self->waitType = WAIT_NONE;
+    if (gRunning == IDLER)
+        gRunning = 1;                       // the idler held it: at once
+    pthread_cond_broadcast(&gIdleCv);       // (an idle wait, the idler's or a thread's, ends)
+    while (gRunning != 1) {
+        if (gPumpWanted) {                  // round P1: a vblank waits for main's input pump
+            gPumpWanted = 0;
+            MainPumps();
+            gPumpSerial++;
+            pthread_cond_broadcast(&gPumpCv);
+            continue;
+        }
+        pthread_cond_wait(&self->cv, &gK);
+    }
+    self->state = THS_RUN;
+    t0 = HostNs() - t0;
+    gGsReclaimNs += t0;
+    if (t0 > gGsReclaimMaxNs)
+        gGsReclaimMaxNs = t0;
+    MainResumes(HostNs() - t0);             // HostMainWaitNs: the wait for the baton (the picture is main's work)
+    FpGuardCheck();                         // round N0E: the picture (a driver) may have changed the FP state
+    pthread_mutex_unlock(&gK);
+}
+
+void HostGsWaitStats(unsigned long long* yields, unsigned long long* reclaimNs, unsigned long long* reclaimMaxNs)
+{
+    *yields = gGsYields;
+    *reclaimNs = gGsReclaimNs;
+    *reclaimMaxNs = gGsReclaimMaxNs;
 }
 
 // ---- threads ---------------------------------------------------------------------------------------------------

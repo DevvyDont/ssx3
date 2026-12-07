@@ -42,6 +42,7 @@
 #include "be/beintplayer.h"
 #include "be/beintstat.h"
 #include "main/game.h"
+#include "main/sectionman.h"     // round FP3: SSX3_RATE_LOG (the stream)
 #include "main/ssxapp.h"
 #include "replay/replay.h"
 #include "bx/appman.h"
@@ -676,10 +677,26 @@ static void RateLogFrame()
     cGame* game = SSXApp ? SSXApp->Game : 0;
     int state = game ? game->mCurrentStateID : -1;
     sFrames++;
+    static int sPaused, sUnready;           // round FP3: frames with the game held for the stream, or it not ready
+    if (game && game->AI) {
+        sPaused += game->IsStreamPaused != 0;
+        sUnready += game->SectionMan && !game->SectionMan->m_bStreamReady;
+    }
+    static int sLoad = -1;                  // round FP3: a module load's start and end, in pad frames and wall time
+    static unsigned long long sLoadNs;
+    int load = *(volatile int*)&app->LoadState;
+    if (load != sLoad) {
+        if (sLoad >= 0)
+            HostLog("rate", "load state %d -> %d at pad frame %d: %.3f s after the last change", sLoad, load,
+                    PlatInputFrame(), (double)(now - sLoadNs) / 1e9);
+        sLoad = load;
+        sLoadNs = now;
+    }
     if (state != sState) {
         if (sState >= 0 || state >= 0)
-            HostLog("rate", "game state %d -> %d at tick %d: %.3f s and %d ticks after the last change", sState, state,
-                    app->Tick, sStateNs ? (double)(now - sStateNs) / 1e9 : 0.0, app->Tick - sStateTick);
+            HostLog("rate", "game state %d -> %d at tick %d (pad frame %d): %.3f s and %d ticks after the last change",
+                    sState, state, app->Tick, PlatInputFrame(), sStateNs ? (double)(now - sStateNs) / 1e9 : 0.0,
+                    app->Tick - sStateTick);
         sState = state;
         sStateNs = now;
         sStateTick = app->Tick;
@@ -691,20 +708,24 @@ static void RateLogFrame()
     if (now - sNs < 1000000000ull)
         return;
     double s = (double)(now - sNs) / 1e9;
-    char where[96];
+    char where[160];
     cFE* fe = SSXApp ? SSXApp->RealFE : 0;
     if (game && game->AI)
-        snprintf(where, sizeof where, "race: game state %d, AI state %d, race tick %d", state,
-                 game->AI->CurrentAIState, game->AI->EventTimerTick);
+        snprintf(where, sizeof where, "race: game state %d, AI state %d, race tick %d; stream paused %d, not ready %d",
+                 state, game->AI->CurrentAIState, game->AI->EventTimerTick, sPaused, sUnready);
     else if (fe && fe->mpUI)
         snprintf(where, sizeof where, "fe: top state %d", FirstStateId(&fe->mpUI->mStateStack.mStack));
     else
         snprintf(where, sizeof where, "load state %d", *(volatile int*)&app->LoadState);
-    unsigned long long late = HostVblankCaughtUp();
+    unsigned long long late = HostVblankCaughtUp(), yields, backNs, backMaxNs;
+    static unsigned long long sYields, sBackNs;
+    HostGsWaitStats(&yields, &backNs, &backMaxNs);   // round FP3: pictures main drew without the baton
     HostLog("rate", "%.2f ticks/s, %.2f vblanks/s, %.2f frames/s (%d ticks, %llu vblanks (%llu caught up), %d frames "
-            "in %.3f s); %s", (app->Tick - sTick) / s, (double)(vblank - sVblank) / s, sFrames / s, app->Tick - sTick,
-            vblank - sVblank, late - sLate, sFrames, s, where);
-    sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0, sLate = late;
+            "in %.3f s; %llu drawn without the baton, %.2f ms back); %s", (app->Tick - sTick) / s,
+            (double)(vblank - sVblank) / s, sFrames / s, app->Tick - sTick, vblank - sVblank, late - sLate, sFrames, s,
+            yields - sYields, (double)(backNs - sBackNs) / 1e6, where);
+    sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0, sLate = late, sYields = yields, sBackNs = backNs;
+    sPaused = sUnready = 0;
 }
 
 int PlatAppLoading(void)
