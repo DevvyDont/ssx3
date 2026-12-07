@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 48   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 49   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -110,6 +110,8 @@ COMPILER_VERSION = 48   # bumped when the output for the same IR changes (2: T2'
                         # 2000's rider speed test; T7H, COMPILER.md 43); other worlds' members unchanged
                         # 48: the .ptc member's version 4 (IR 1.38: SSX 2000's trigger boxes and snowfall; T7P,
                         # COMPILER.md 44); other worlds' members unchanged
+                        # 49: an AddRoller target keeps its own collision (ROLL_CALLS; T7I, COMPILER.md 45); worlds
+                        # with no AddRoller unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -838,6 +840,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         return hidden_none_rec
 
     animated = script_targets(ir)
+    rolled = script_targets(ir, ROLL_CALLS)
     drawn_of, hit_of = {}, {}           # IR instance -> its compiled drawn instance, the one with its record
 
     def own_collision(t):
@@ -924,9 +927,11 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     for k, t in enumerate(instances):
         src = keep[k] if k < len(keep) else -1
         carry = carried(k, t)
-        if carry and t[17] >= 0 and src in animated and own_collision(t):
+        if carry and t[17] >= 0 and (src in animated or src in rolled) and own_collision(t):
             carry = False
             stats["own_collision"] = stats.get("own_collision", 0) + 1
+            if src in rolled:
+                stats["rollers"] = stats.get("rollers", 0) + 1
             t = t[:19] + (node_record(t[19], t[17]),) + t[20:]
         if carry and t[17] >= 0:
             # the carrier's nodes sit where the drawn model's mesh nodes do (Tricky's placement: COMPILER.md 35.2)
@@ -976,6 +981,9 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
 OWN_MARGIN = 5.0        # cm: a collide part's box may pass its node's box by this much (own_collision)
 BARE_SURFACE = (0, 0, OM.CONTACT_SURFACE)    # a bare node's entry in node_record (no flags, no ride surface)
 ANIM_CALLS = ("MakeAnimObject", "MakeAnimDelta", "MakeAnimCombo")
+# compiler 49 (round T7I): a roller (SSX 3's cRollerModifier moves the instance as a rigid body from its sphere tree's
+# mass centre and inertia) keeps its own collision as an animated instance does (own_collision; COMPILER.md 45)
+ROLL_CALLS = ("AddRoller",)
 
 
 def _target(v, owner):
@@ -988,19 +996,20 @@ def toggle_scripts(ir):
                    if b.get("kind") == "toggle" and "script" in b})
 
 
-def script_targets(ir):
-    """The IR instances an animation call of a bound script, or of a toggle's start script, names (IR 1.7, 1.35)."""
+def script_targets(ir, calls=ANIM_CALLS):
+    """The IR instances a call in @p calls (default: an animation call) of a bound script, or of a toggle's start
+    script, names (IR 1.7, 1.35)."""
     sc = ir.scripts or {}
     out = set()
     for k in toggle_scripts(ir):
         for func, args in sc["scripts"][k]["calls"]:
-            if func in ANIM_CALLS and "InstId" in args:
+            if func in calls and "InstId" in args:
                 out.add(_target(args["InstId"], None))
     for b in sc.get("bindings", []):
         for ev in I.SCRIPT_EVENTS:
             if ev in b:
                 for func, args in sc["scripts"][b[ev]]["calls"]:
-                    if func in ANIM_CALLS and "InstId" in args:
+                    if func in calls and "InstId" in args:
                         out.add(_target(args["InstId"], b["instance"]))
     return out
 

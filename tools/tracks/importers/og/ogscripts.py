@@ -53,6 +53,8 @@ SOUND = 7                       # OG's record 7: a sound (ogsounds.py plays a hi
 STATE = 5                       # OG's State node (0x122488): a toggle's own action when a start script is made
 ANIM, DELTA, COMBO = 256, 257, 258
 MESHANIM = 20                   # OG's cMeshAnim node (0x12d4f8) = Tricky's N_MESHANIM
+ROLLER, UVSCROLL = 0, 10        # OG's Roller (0x1243d0) and UVScroll (0x128748): Tricky's records 4 bytes earlier
+HIT_SLOT = 1
 MESHANIM_VELSCALE = 0.8         # gp-29784 (0x2c1b98): OG's fixed scale of the contact term (0x12d6cc)
 BACKWARDS = 4                   # OG +10 / Tricky +40: plays backwards
 FROM_DEFAULT = 1.0              # 0x19cc94: a from frame below 0 starts at frame 1.0
@@ -82,11 +84,13 @@ def _anim(kind, b):
     return _rec(T_NODE, p)
 
 
-def adapt(fx, instances):
+def adapt(fx, instances, rollers=None, shared=None):
     """OG's slot sets and effects -> Tricky's decoded SSF form for scripts.translate / build: @p instances in the
-    instances' order (ogobjects.instances: (cell, index, decoded)); only slot 0 of each set is kept. The effects'
-    records are rewritten as the module's note says."""
+    instances' order (ogobjects.instances: (cell, index, decoded)); slot 0 of each set is kept, and slot 1 where it
+    is a Roller chain (@p rollers: ogbehaviours.rollers' effects). The effects' records are rewritten as the module's
+    note says. @p shared (a Counter, optional) gets what the UVScroll carriers' models give (model_scrolls)."""
     flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
+    roller_fx = set((rollers or {}).values())
     effects = []
     for e in range(len(fx['effect_index'])):
         n, off = fx['effect_index'][e]
@@ -98,6 +102,8 @@ def adapt(fx, instances):
             r = None
             if t == NODE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] in (ANIM, DELTA, COMBO):
                 r = _anim(struct.unpack_from('<i', b, 4)[0], b)
+            elif t == NODE and len(b) >= 32 and struct.unpack_from('<i', b, 4)[0] in (ROLLER, UVSCROLL):
+                r = _rec(T_NODE, b[4:32])       # the kind, then the fields as Tricky's (module note)
             elif t == NODE and len(b) >= 44 and struct.unpack_from('<i', b, 4)[0] == MESHANIM:
                 r = _rec(T_NODE, struct.pack('<i', MESHANIM) + b[8:44] + struct.pack('<f', MESHANIM_VELSCALE))
             elif t in (SIGNAL, SIGNAL8) and len(b) >= 12:
@@ -112,19 +118,58 @@ def adapt(fx, instances):
                 r = _rec(UNKNOWN_NODE + kind if kind >= 0 else UNKNOWN + t, b'')
             out.append(r)
         effects.append(out)
-    slots = [[s[0]] + [-1] * (len(s) - 1) for s in fx['slots']]
+    slots = [[s[0], s[HIT_SLOT] if s[HIT_SLOT] in roller_fx else -1] + [-1] * (len(s) - 2) for s in fx['slots']]
     records = [(0, 0, 0, i['flags'], 0, i['method'], 0, i['slots'] if 0 <= i['slots'] < len(slots) else 0xFFFF)
                for _, _, i in instances]
+    model_scrolls(instances, effects, slots, records, shared)
     return {'instances': list(range(len(instances))), 'records': records, 'slots': slots, 'effects': effects,
-            'event_records': [], 'events': []}
+            'event_records': [], 'events': [], 'roller': True}
 
 
-def build(up, fx, instances, out, unsupported, starts=()):
+def model_scrolls(instances, effects, slots, records, shared=None):
+    """A UVScroll scrolls its owner's model on every instance of that model (round T7I; OG.md 21.4): the node's draw
+    (0x128c10) writes its u / v offsets into the model's own GS packet, per material (+52), unless its box test
+    (0x1be110) has it draw its owner itself with them; so OG puts one carrier per model, often far off the course
+    (`eventturnsignalL_9999`, `jumboflake_9999`), and every placed instance of the model scrolls in step. SSX 3's
+    AddUVScroll is per instance (cMoveNode's texture matrix), so each instance of a carrier's model with no start
+    chain of its own takes the carrier's start effect (@p slots and @p records are changed in place); one with its
+    own (a spinning snowflake's AnimObject) keeps it and is counted in @p shared."""
+    carrier = {}                # model -> the carrier's slot-0 effect (the first carrier, in the instances' order)
+    for n, (_, _, ins) in enumerate(instances):
+        k = records[n][7]
+        e = slots[k][0] if k != 0xFFFF else -1
+        if e >= 0 and any(struct.unpack_from('<i', r, 0)[0] == T_NODE and len(r) >= 12 and
+                          struct.unpack_from('<i', r, 8)[0] == UVSCROLL for r in effects[e]):
+            carrier.setdefault(ins['model'], e)
+    sets = {}
+    for n, (_, _, ins) in enumerate(instances):
+        e = carrier.get(ins['model'])
+        k = records[n][7]
+        if e is None or (k != 0xFFFF and slots[k][0] == e):
+            continue
+        if k != 0xFFFF and slots[k][0] >= 0:
+            if shared is not None:
+                shared['a model\'s UVScroll on an instance with its own start chain'] += 1
+            continue
+        hit = slots[k][HIT_SLOT] if k != 0xFFFF else -1
+        if (e, hit) not in sets:
+            sets[(e, hit)] = len(slots)
+            slots.append([e, hit] + [-1] * 5)
+        records[n] = records[n][:7] + (sets[(e, hit)],)
+        if shared is not None:
+            shared['instances given their model\'s UVScroll'] += 1
+
+
+def build(up, fx, instances, out, unsupported, starts=(), rollers=None):
     """The scripts chunk of track @p up (or None) from its start chains: @p out: the IR so far (its provenance's
     instance ids, instances and models: ogobjects.build's). Chains not emitted go to @p unsupported. @p starts:
     ogbehaviours.build's (toggle, [((cell, index), effect)]): each toggle whose items start an animation or debris
-    gets its `script` (the module's note)."""
-    s = adapt(fx, instances)
+    gets its `script` (the module's note). @p rollers: ogbehaviours.rollers': their hit chains as collide scripts."""
+    from collections import Counter
+    shared = Counter()
+    s = adapt(fx, instances, rollers, shared)
+    for what, c in sorted(shared.items()):
+        unsupported.append({'source': 'og:%s.WFX:effects' % up, 'what': '%d %s (OG.md 21.4)' % (c, what)})
     sid = {'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k): n for n, (cell, k, _) in enumerate(instances)}
     ir_of = {}
     for i, p in enumerate(out.provenance['instances']):

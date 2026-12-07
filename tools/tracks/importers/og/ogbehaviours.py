@@ -70,6 +70,7 @@ RECORD_NAMES = {0: 'node', 1: 'particle', 2: 'signal', 3: 'wait', 4: 'speed test
 BOOST, LAPBOOST, RANDOMBOOST, ZBOOST = 7, 15, 16, 18
 FORCE_NODES = {BOOST: 'Boost', LAPBOOST: 'LapBoost', RANDOMBOOST: 'RandomBoost', ZBOOST: 'ZBoost'}
 STATE, STATE_DEAD = 5, 2
+ROLLER = 0                  # Roller (848 bytes, init 0x1243d0): a rigid body a rider knocks (OG.md 21.3)
 MESHANIM = 20               # cMeshAnim (0x12d4f8): the debris a breakable's hit applies to its hidden junk twin
 ZBOOST_SNAP = 40000.0       # cm: 0x128450 compares the gap below the target with gp-29868 (0x2c1b44 = 40,000.0)
 RIDER_SPHERE = 100.0        # cm: the rider sphere the port's forces test (race.cpp kRiderSphere) [I: OG's own]
@@ -126,6 +127,60 @@ def _force(kind, b):
     if kind == LAPBOOST:
         return [_f(b, 16), _f(b, 20), _f(b, 24)], _f(b, 12), _f(b, 8), False, None, 0.0, None
     return [_f(b, 16), _f(b, 20), _f(b, 24)], _f(b, 12), _f(b, 8), True, _f(b, 28), ZBOOST_SNAP, None
+
+
+def _dead_now(fx, e):
+    """Whether effect @p e makes its owner dead at once: a State 2 among the records before its first wait or speed
+    test (DeadNode 0x1226c0 clears the live flags' hit, solid and shown bits as it is made)."""
+    for t, b in records(fx, e):
+        if t in (WAIT, SPEED_TEST):
+            return False
+        if t == NODE and len(b) >= 8 and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD:
+            return True
+    return False
+
+
+def _hit_effect(fx, ins):
+    """The hit effect (slot entry 1) of an instance whose hits run it (it reports hits and collides), or -1."""
+    if not ins['flags'] & F_HITS or ins['method'] == M_NONE or not 0 <= ins['slots'] < len(fx['slots']):
+        return -1
+    return fx['slots'][ins['slots']][HIT_SLOT]
+
+
+def passes(fx, instances):
+    """{(cell, index)} of the solid objects a rider passes through (round T7I; OG.md 21.2): OG's rider-object test runs
+    the hit chain (0x10f6cc -> 0x122e10) before the solid response, which 0x10f6d4 gives only while the live word's
+    solid bit (0x80) is still set, so a chain that makes its own object dead at once (Snow Dream's SSX glass panels,
+    the breakables, Mesa's fences) never stops the rider: its walls are dropped (Tricky's importer 39 rule)."""
+    out = set()
+    for cell, k, ins in instances:
+        e = _hit_effect(fx, ins)
+        if e >= 0 and ins['flags'] & F_SOLID and _dead_now(fx, e):
+            out.add((cell, k))
+    return out
+
+
+def roller_record(fx, e):
+    """The Roller node record (payload) when effect @p e is one Roller node alone with no model of its own (+20..+28
+    zero: 0x124468's test; every Roller on the disc), else None (round T7I; OG.md 21.3)."""
+    if e < 0:
+        return None
+    recs = records(fx, e)
+    if len(recs) != 1 or recs[0][0] != NODE or len(recs[0][1]) < 28 or _i(recs[0][1], 4) != ROLLER:
+        return None
+    b = recs[0][1]
+    return b if all(_f(b, o) == 0.0 for o in (20, 24, 28)) and _f(b, 8) > 0.0 else None
+
+
+def rollers(fx, instances):
+    """{(cell, index): effect} of the objects whose hit runs a Roller alone (the pole guides, barrels, barricades,
+    ball markers, penguins): carried as SSX 3 collide scripts (MakeObject + AddRoller: ogscripts.py)."""
+    out = {}
+    for cell, k, ins in instances:
+        e = _hit_effect(fx, ins)
+        if roller_record(fx, e) is not None:
+            out[(cell, k)] = e
+    return out
 
 
 def _rows(ins):
@@ -375,6 +430,8 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 if kind == ZBOOST:
                     src_p['snap'] = 'og:%s:elf:0x128450 gp-29868 (0x2c1b44)' % SERIAL
                 prov.setdefault('behaviours', []).append({'id': me, 'src': src_p})
+            elif kind == ROLLER and roller_record(fx, e) is not None:
+                mapped['Roller (a collide script)'] += 1        # ogscripts.py: MakeObject + AddRoller
             elif not (kind == STATE and is_dead and (picks or me in ir_ids)):
                 other['node %d (%s)' % (kind, NODE_NAMES.get(kind, '?'))] += 1
         if (is_dead or any(t == APPLY for t, _ in recs)) and nm in keep_shown:

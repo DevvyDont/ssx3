@@ -36,7 +36,7 @@ import particles
 import ssf
 
 SLOT_START, SLOT_HIT, SLOT_OUTPUT = 0, 1, 4
-N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 2, 5, 6, 10, 11, 14, 20
+N_ROLLER, N_DEBOUNCE, N_STATE, N_COUNTER, N_UVSCROLL, N_TEXFLIP, N_CRACKED, N_MESHANIM = 0, 2, 5, 6, 10, 11, 14, 20
 N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 SCREEN_NODES = {13: "Flag", 23: "Movie"}     # carried by the screens chunk (IR 1.19, round R2H)
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_EVENT, R_HIDE = 0, 2, 3, 4, 7, 8, 21, 25
@@ -54,8 +54,10 @@ TEXFLIP_MATERIALS = 8                   # SSX 3's cTexFlipModifier holds 8 mater
 # UVScroll's mode (record +12; 0x1422e0, TRICKY.md 36.1) -> SSX 3's AddUVScroll Type (cUVScrollModifier::update):
 # Tricky's 2 turns the scroll round each time an on phase ends (the jumbotrons' slats swap ads and swap back), as SSX
 # 3's 2 does; Tricky's 0 scrolls one way, as every SSX 3 type but 2 / 6 does (AddUVScrollFunc's default 5 is kept).
-# Tricky's 1 (turning round with an ease) is on no course: left unsupported
-UVSCROLL_TYPE = {0: None, 2: 2}
+# Tricky's 1 turns round with an ease (SSX 3's 6, EasedPingPong); it is on no Tricky course, but SSX (2000)'s update
+# (0x1288c0) has the same branches (node +52: 1 and 2 turn round, 1 eases) and Aloha's water and Megaplex's arrows
+# use it (round T7I; OG.md 21.4)
+UVSCROLL_TYPE = {0: None, 1: 6, 2: 2}
 # MeshAnim (0x1466b8; TRICKY.md 20.3): Tricky's type -> SSX 3's MakeMeshAnim Type. Tricky 1 keeps the node and stops
 # drawing at the end of its life (0x147230), SSX 3's 1 does the same (expire leaves any type but 0 / 2); Tricky's other
 # types end with the base end (0x13a980: the flags restored, the node deleted: the twin hidden again), SSX 3's 0 makes
@@ -242,6 +244,18 @@ def translate(s, e, owner, models=None, start_node=None):
                         ch.fail.append("a State node %d at %g s" % (arg, t))
                     else:
                         later(t, "MakeDead", {"InstId": ref(obj), "Type": STATE_DEAD[arg]})
+                elif kind == N_ROLLER and s.get("roller"):
+                    # an adapted form's opt-in (SSX 2000's: importers/og/ogscripts.py; OG.md 21.3): its Roller (node
+                    # 0, OG's init 0x1243d0: +8 the mass, its inverse kept, +12 [I] the elasticity, +20..+28 zero
+                    # on the disc) -> MakeObject + AddRoller (SSX 3's cRollerModifier: Mass, Elast; the rider's
+                    # contact from the collide event); Tricky's own Rollers stay unmapped
+                    if len(r) < 36 or t > 0 or obj != owner or any(_f(r, o) != 0.0 for o in (24, 28, 32)) or \
+                            not _f(r, 12) > 0.0:
+                        ch.fail.append("a Roller with a model of its own, on another instance or at %g s" % t)
+                        continue
+                    ch.calls.append(("MakeObject", {"InstId": ref(obj)}))
+                    ch.calls.append(("AddRoller", {"InstId": ref(obj), "Mass": _hex(_f(r, 12)),
+                                                   "Elast": _hex(_f(r, 16))}))
                 elif kind in SCREEN_NODES:
                     # Flag / Movie: the screens chunk (screens.py; TRICKY.md 26) draws them, not a script
                     if t > 0 or obj != owner:

@@ -30,6 +30,8 @@ import world_objects as wo     # Tricky's: the vertex colour bake, face orientat
 
 INSTANCE = struct.Struct('<16f16f16f2H3i6f2HfHHHHfHH4i')
 F_DRAWN, F_HITS, F_SOLID = 0x1, 0x20, 0x80
+MODE_FREESTYLE = 4      # an instance's `modes` bit 2: freestyle (Slopestyle) only (IR.md 11.2)
+SERIAL_ELF = 'SLUS_200.95'
 MESHANIM_PIECES = 24    # SSX 3's cMeshAnimNode: Qrot / Axis / Angle[24], the constructor's local matrices[24]
 M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
 MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material flags (OG.md 13.5)
@@ -67,6 +69,25 @@ def instances(data, w):
             o = c['inst'] + wdf.INSTANCE * k
             out.append((cell, k, decode_instance(data[o:o + wdf.INSTANCE])))
     return out
+
+
+def showoff_tail(data, w):
+    """{(cell, index)} of the instances OG places in Showoff only (round T7I; OG.md 21.1). Each sub-cell (48 bytes;
+    wdf.py) lists its instances from list entry i16 +16 on: i16 +2 of them in every game mode, i16 +4 in Showoff
+    (modes 3 / 5). The world's start (0x222c40) sets the live word's bit 0x100 on the entries its mode counts, and the
+    collision walks (0x21e5b4, 0x21eb40) visit only those, so the rest (the trick multipliers, `jumboflake*` and
+    Aloha's `trickmult`) are neither drawn nor hit outside Showoff: Tricky's LTG gem tail (TRICKY.md 19.1). An
+    instance listed by both counts in some sub-cell is in every mode."""
+    every, tail = set(), set()
+    for cell, c in wdf.chunks(data, w):
+        for sub in range(w['sub'] * w['sub']):
+            o = c['sub'] + wdf.SUB * sub
+            n_all, n_showoff = struct.unpack_from('<2h', data, o + 2)
+            first = struct.unpack_from('<h', data, o + 16)[0]
+            for j in range(max(n_all, n_showoff)):
+                k = struct.unpack_from('<H', data, c['list'] + 4 * (first + j) + 2)[0]
+                (every if j < n_all else tail).add((cell, k))
+    return tail - every
 
 
 def segments(data, w):
@@ -179,10 +200,13 @@ def _model_ir(m, meshes, mat_of, sid, data=None, pieces=0):
     return {'materials': mats, 'nodes': nodes, 'anim_time': atime}, verts, normals
 
 
-def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
+def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=frozenset(), reports=frozenset()):
     """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
     each texture file's first shape; @p n_tex: their shape counts. @p twins: the (cell, index) of undrawn junk twins
-    kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). Returns the stats."""
+    kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). @p passes: the solid
+    objects a rider passes through (ogbehaviours.passes: no walls); @p reports: those whose hits run a collide script
+    (ogbehaviours.rollers: IR 1.30 `report`; round T7I). The Showoff tail (showoff_tail) is freestyle only. Returns
+    the stats."""
     import ir as irmod
     up = track.name
     w = wdx.read(track.member('.wdx'))
@@ -320,7 +344,9 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
 
     def kind(cell, k):
         return (names.get((cell, k)) or 'instance').rstrip('0123456789').rstrip('_') or 'instance'
+    tail = showoff_tail(data, w)
     for cell, k, ins in instances(data, w):
+        through = False
         sid = 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
         if not 0 <= ins['model'] < len(models):
             raise ObjectsError('%s: model %d of %d' % (sid, ins['model'], len(models)))
@@ -332,12 +358,13 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
                 raise ObjectsError('%s: collision model %d of %d' % (sid, ins['cmodel'], len(fx['cmodels'])))
             if ins['method'] == M_BODY and not 0 <= ins['body'] < len(fx['bodies']):
                 raise ObjectsError('%s: sphere body %d of %d' % (sid, ins['body'], len(fx['bodies'])))
+            through, report = (cell, k) in passes, (cell, k) in reports
             key = (ins['method'], {M_MESH: ins['cmodel'], M_BOX: ins['model']}.get(ins['method'], ins['body']),
                    _f32(ins['bounce']),
-                   _f32(ins['grip']))
+                   _f32(ins['grip'])) + ((through, report) if through or report else ())
             if key not in rec_of:
                 part = {'surface': -1, 'bounce': wo._h(ins['bounce']), 'grip': wo._h(ins['grip']),
-                        'wall': ins['bounce'] > 0}
+                        'wall': ins['bounce'] > 0 and not through}
                 if ins['method'] == M_MESH:
                     ms = cmodels[ins['cmodel']]['meshes']
                     if not ms:
@@ -360,6 +387,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
                         for u in box_ups[ins['model']]]})
                 else:
                     key = None
+                if key and report:
+                    records[rec_of[key]]['report'] = True    # its hits run its collide script (IR 1.30)
             rec = rec_of.get(key, -1) if key else -1
         twin = not drawn and (cell, k) in twins
         if not drawn and rec < 0 and not twin:
@@ -373,10 +402,16 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
                 col = len(colors) // 4
                 colors += wo._bake(ins, model_normals[mi]) if lit else \
                     bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[mi]))
+            showoff = (cell, k) in tail
             out.instances.append((*ins['matrix'], 1.0, mi, col, rec if g == 0 else -1, 0,
-                                  irmod.IF_HIDDEN if twin else 0, irmod.MODES_ALL, 0, 0))
+                                  irmod.IF_HIDDEN if twin else 0, MODE_FREESTYLE if showoff else irmod.MODES_ALL,
+                                  0, 0))
             src = {'model': ins['model'], 'flags': ins['flags'], 'method': ins['method'], 'slots': ins['slots'],
                    'name': names.get((cell, k))}
+            if showoff:
+                src['modes_from'] = 'wdf'      # the sub-cell's Showoff-only entries (showoff_tail)
+            if through:
+                src['passes'] = 'og:%s:elf:0x10f6d4' % SERIAL_ELF   # its hit chain clears the solid bit first
             if g:
                 src['group'] = g
             if twin:
@@ -447,4 +482,5 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset()):
     return {'models': len(out.models), 'vertices': len(verts), 'instances': len(out.instances),
             'cmodels': len(cmodels), 'records': len(records), 'rails': len(rails), 'null_inv': null_inv,
             'kept_winding_faces': kept_winding, 'anim_meshes': anim_meshes, 'triggers': sum(triggers.values()),
-            'dropped': sum(dropped.values()), 'ride_surfaces': dict(ride), 'empty_mesh_records': empty_body}
+            'dropped': sum(dropped.values()), 'ride_surfaces': dict(ride), 'empty_mesh_records': empty_body,
+            'showoff_only': len(tail), 'passed_through': len(passes), 'collide_reports': len(reports)}

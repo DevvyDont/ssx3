@@ -62,6 +62,15 @@ def main():
     check(len(got) == 1 and got[0][2]['surface'] == 17 and got[0][2]['coef'] == coef, '.wdf: the patch decodes',
           fails)
     check(wdf.roundtrip(data, w), '.wdf: the chunk re-encodes byte-identical (size rounded up by 8)', fails)
+    # the Showoff tail (OG.md 21.1): sub-cell 0 lists its 1 entry in Showoff only, then in every mode
+    import ogobjects
+    sub = wdf.chunks(data, w)[0][1]['sub']
+    tail = bytearray(data)
+    struct.pack_into('<2h', tail, sub + 2, 0, 1)
+    every = bytearray(data)
+    struct.pack_into('<2h', every, sub + 2, 1, 1)
+    check(ogobjects.showoff_tail(bytes(tail), w) == {(0, 0)} and not ogobjects.showoff_tail(bytes(every), w),
+          '.wdf: an entry past the every-mode count is Showoff only', fails)
     # .aip: one race line, one AI path, 8 lanes on AI path 0
     path = struct.pack('<III', 0, 1, 1) + struct.pack('<9f', *([0.0] * 9)) + struct.pack('<4f', 1.0, 0.0, 0.0, 100.0)
     path += struct.pack('<iiff', 9, 0, 50.0, 60.0)
