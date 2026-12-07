@@ -7,15 +7,47 @@ The main goal of this project is to decompile the game code to matching source c
 ## Roadmap
 
 - [ ] **1. Matching decompilation.** All game code as C that compiles back into a byte-identical `SLUS_207.72`. The full executable already rebuilds byte-identical, with the unmatched functions still in assembly ([progress](#progress)).
+  *Status (2026-12-07): 15,025 of 15,107 functions match (99.5 %, 92.7 % of the code bytes); the 82 left are the
+  hardest.*
 - [ ] **2. Readability pass.** Replace `void*` access and pointer arithmetic with real types and classes, give functions meaningful names, and move toward an object-oriented structure.
+  *Status: a mean of 4.77 of 5 points per function ([readability](#readability)).*
 - [ ] **3. Native PC port.** A DirectX renderer, keyboard and Xbox controller support, and modern graphics settings, with the whole game playable on PC.
+  *Status: playable on Windows: menus, races, the trick events and Conquer the Mountain, with sound, movies, saves and
+  a Graphics Options menu ([PC port](#pc-port)).*
 - [ ] **4. Online rework.** Dedicated servers and online races of up to 6 players.
+  *Status: races and trick events for up to 6 players on a dedicated server, with rollback netcode, a hub and
+  lobbies, work over the internet; a small private alpha with a few testers is being prepared.*
 
 Stretch goals:
 
 - [ ] **5. Track packs.** Import the tracks of SSX (2000), SSX Tricky and SSX On Tour from your own discs, with full online support.
+  *Status: SSX Tricky's 11 courses and SSX (2000)'s 9 import from your own discs and play from a Track Packs menu
+  (Race, Slopestyle, Free Ride) on the PC port. Not yet online; On Tour not started.*
 - [ ] **6. Co-op Conquer the Mountain.** Play the career mode online with a friend.
+  *Status: designed, not built yet.*
 - [ ] **7. Mod manager.** Tooling for modding the game (details to come).
+  *Status: not started.*
+
+## PC port
+
+The same source also builds SSX 3 as a native 32-bit Windows program, and as a Linux program that runs headless as
+the online race server. The PS2 build is unaffected and stays byte-identical: PC code lives in its own folders and
+is compiled only into the PC build.
+
+- `host/`: the platform layer in place of the PS2 hardware: a Direct3D 11 renderer, SDL3 input and audio (a
+  software sound chip behind the game's own sound driver), movies, saves in a folder memory card, settings.
+- `pc/`: PC-only features, each behind a setting or a mode, with the PS2's behaviour ("Classic") always available:
+  uncapped frame rates, graphics options, anti-aliasing, widescreen layouts, online play (`pc/net`, `pc/hub`) and
+  imported tracks (`pc/tracks`). [pc/README.md](pc/README.md) has the rules.
+- `tools/tracks/`: the track importers for SSX Tricky and SSX (2000).
+
+Like the PS2 build, the PC build needs your own disc: the game's data comes from your copy, and nothing from the game
+is in this repository. The scripts that build the PC version, and the online tools, are still in the maintainers'
+private workspace; they will move into this repository. Until then the PC version can't be built from here alone.
+
+The track import used two projects as references, read only, with no code copied:
+[GlitcherOG/SSX-Library](https://github.com/GlitcherOG/SSX-Library) (GPL-3.0) for where to look in the SSX (2000)
+and SSX Tricky file formats, and [npiriou/ssx3-decomp-more](https://github.com/npiriou/ssx3-decomp-more) (MIT).
 
 ## Setup
 
