@@ -27,14 +27,18 @@ sys.path.append(str(HERE.parent / 'tricky'))        # the shared readers: refpac
 import bigf  # noqa: E402
 import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
+import ogobjects  # noqa: E402
 import ogsurfaces  # noqa: E402
 import shps  # noqa: E402
 import wdf  # noqa: E402
+import wdr  # noqa: E402
 import wdx  # noqa: E402
+import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 1            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 2            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+                                # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -104,6 +108,13 @@ class Track:
         self.files = {n.split('/')[-1]: refpack.unpack(raw) for n, raw in bigf.members(self.big).items()}
         self.origin_members = [{'path': self.path, 'sha256': digest}]
 
+    def names(self):
+        """{(cell, index): name} of the instances, from the .map's MODELS section (its TGId / TGIndex)."""
+        import re
+        text = self.member('.map').decode('latin-1')
+        return {(int(c), int(i)): n for n, c, i in
+                re.findall(r'^(\S+)\s*\r?\nTGId:\s*(\d+)\s+TGIndex:\s*(\d+)', text, re.M)}
+
     def member(self, suffix):
         name = self.base + suffix
         if name not in self.files:
@@ -171,21 +182,13 @@ def build(track):
         unsupported.append({'source': 'og:%s.WDF:surface:0' % up,
                             'what': '%d patches of surface 0 (Tricky: Reset): imported as snow with no reset; OG\'s '
                                     'reset not yet read in SLUS_200.95' % reset_like})
-    for what, n in (('instances', 'n_inst'), ('lights', 'n_light'), ('spline segments', 'n_seg')):
-        total = sum(c[n] for _, c in wdf.chunks(data, w))
-        if total:
-            unsupported.append({'source': 'og:%s.WDF:%s' % (up, what.replace(' ', '_')),
-                                'what': '%d %s: not imported in the first slice (T7 objects)' % (total, what)})
-    for member in ('.wdr', '.wds', '.wfx', '.map', '_sky.mdr'):
-        unsupported.append({'source': 'og:%s%s' % (track.base, member.upper()),
-                            'what': 'not read in the first slice (%d bytes)' % len(track.member(member))})
-    unsupported.append({'source': 'og:%s.WDX:materials' % up,
-                        'what': '%d materials: patches use their texture only (flags, u2, colour in provenance)'
-                                % len(w['materials'])})
+    unsupported.append({'source': 'og:%s.WDS' % track.base.upper(),
+                        'what': 'not read (%d bytes)' % len(track.member('.wds'))})
 
     n_sky = counts['_sky.ssh']
     out.sky = {'textures': list(range(tex_base['_sky.ssh'], tex_base['_sky.ssh'] + n_sky)), 'materials': [],
                'geometry': 'none'}
+    track.stats = ogobjects.build(track, out, tex_base, counts, unsupported)
 
     a = ogaip.read(track.member('.aip'))
     lanes = ogaip.lanes(a)[:LANES_USED]
@@ -268,7 +271,69 @@ def check(track):
     claim(all(h is not None and h >= -60.0 for h in near),
           'no lane is under the terrain; heights above it (cm; some lanes stand on objects): %s'
           % ', '.join('-' if h is None else '%.0f' % h for h in near))
+    _check_objects(track, w, data, claim)
     return fails
+
+
+def _check_objects(track, w, data, claim):
+    """OG.md 13's "check" claims: the models, the sky model, the .wfx, the instances, the splines, the effects."""
+    import math
+    wr = track.member('.wdr')
+    models = wdr.read(wr, w['models'])
+    claim(all(wdr.reencoded(wr, m) == wr[m['at']:m['at'] + m['size']] for m in models),
+          '.wdr: %d models tile the file; every packet (%d) re-encodes byte-identical'
+          % (len(models), sum(len(m['meshes']) for m in models)))
+    claim(all(r['material'] < len(w['materials']) for m in models for r in m['meshes']),
+          '.wdr: every mesh names a .wdx material')
+    sd = track.member('_sky.mdr')
+    sky = wdr.read_sky(sd)
+    claim(wdr.reencoded(sd, sky) == sd[:sky['size']] and all(r['material'] < len(sky['materials'])
+                                                             for r in sky['meshes']),
+          '_sky.mdr: one model and its material table close the file; packets re-encode byte-identical')
+    fd = track.member('.wfx')
+    fx = wfx.read(fd)
+    claim(wfx.write(fx, len(fd)) == fd, '.wfx: re-encodes byte-identical (%d collision models, %d sphere bodies)'
+          % (len(fx['cmodels']), len(fx['bodies'])))
+    ins = ogobjects.instances(data, w)
+    ok = all(ogobjects.encode_instance(i) == data[c['inst'] + wdf.INSTANCE * k:c['inst'] + wdf.INSTANCE * (k + 1)]
+             for (cell, c), (k_cell, k, i) in _inst_chunks(data, w, ins))
+    claim(ok, 'instances: every 0x110 record re-encodes byte-identical (%d)' % len(ins))
+    claim(all(0 <= i['model'] < len(models) and (cell, k) == (i['cell'], i['index']) for cell, k, i in ins),
+          'instances: +0xC0 is the instance\'s own (cell, index); +0xCC names a model')
+    claim(all(abs(math.sqrt(sum(i['matrix'][4 * r + c] ** 2 for c in range(3))) - 1) < 1e-3 for _, _, i in ins
+              for r in range(3)), 'instances: the matrix rows are unit length (no scale)')
+    claim(all((i['method'] != ogobjects.M_MESH or i['cmodel'] < len(fx['cmodels'])) and
+              (i['method'] != ogobjects.M_BODY or i['body'] < len(fx['bodies'])) and
+              (i['slots'] == 0xFFFF or i['slots'] < len(fx['slots'])) for _, _, i in ins),
+          'instances: method 1 names a .wfx collision model, method 3 a sphere body, +0xFC a slot set')
+    segs = ogobjects.segments(data, w)
+    seen, gap, dist = set(), 0.0, 0.0
+    for k, sp in enumerate(ogobjects.splines(w)):
+        prev, acc = None, 0.0
+        for sg in ogobjects.spline_segments(sp, segs, k):
+            r = sg['rows']
+            p1 = [sum(r[q][c] for q in range(4)) for c in range(3)]
+            if prev:
+                gap = max(gap, max(abs(prev[c] - r[3][c]) for c in range(3)))
+            dist = max(dist, abs(sg['start'] - acc) / max(1.0, acc))
+            prev, acc = p1, acc + sg['length']
+            seen.add(id(sg))
+    claim(len(seen) == len(segs) and gap < 1.0 and dist < 1e-4,
+          'splines: their segments (%d) are reached through the links; consecutive ones meet within %.3f cm; '
+          'each start distance is the sum of the lengths before it' % (len(segs), gap))
+    s, ok = fx['stream'], True
+    for n, o in fx['effect_index']:
+        for _ in range(n):
+            t, sz = struct.unpack_from('<HH', s, o)
+            ok = ok and sz >= 4 and sz % 4 == 0 and o + sz <= len(s) and t < 18
+            o += sz
+    claim(ok, '.wfx effects: (u16 type < 18, u16 size) records tile each effect\'s span')
+
+
+def _inst_chunks(data, w, ins):
+    """[((cell, chunk layout), decoded instance tuple)] pairing each instance with its chunk."""
+    lay = dict(wdf.chunks(data, w))
+    return [((cell, lay[cell]), (cell, k, i)) for cell, k, i in ins]
 
 
 def _height(p, pos):
@@ -345,10 +410,12 @@ def main(argv=None):
             import ir as irmod
             ir_ = build(track)
             h = irmod.write(ir_, args.out)
-            print('IR written to %s, hash %s: %d patches, %d textures, %d starts'
-                  % (args.out, h, len(ir_.patches), len(ir_.textures), len(ir_.starts)))
+            print('IR written to %s, hash %s: %d patches, %d textures, %d starts; objects %s'
+                  % (args.out, h, len(ir_.patches), len(ir_.textures), len(ir_.starts),
+                     ', '.join('%s %s' % kv for kv in sorted(track.stats.items()))))
     except (ImportError_, discmod.DiscError, bigf.BigfError, wdx.WdxError, wdf.WdfError, ogaip.AipError,
-            shps.ShpsError, ssh.SshError, refpack.RefPackError, ogsurfaces.SurfaceError) as e:
+            shps.ShpsError, ssh.SshError, refpack.RefPackError, ogsurfaces.SurfaceError, wdr.WdrError,
+            wfx.WfxError, ogobjects.ObjectsError) as e:
         print('error: %s' % e, file=sys.stderr)
         return 1
     return 0

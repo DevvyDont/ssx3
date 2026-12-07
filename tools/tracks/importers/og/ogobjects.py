@@ -1,0 +1,376 @@
+"""SSX (2000)'s objects -> the Track IR's schema 1.1 chunks: materials, models, instances, collision, rails and the sky
+model (notes/tracks/OG.md 13; IR.md 11). Standard library only.
+
+The instance record (0x110, in the .wdf chunks; OG.md 13.3), read on the disc and in SLUS_200.95:
+
+    0x00 f32[16] the world matrix (row vectors, translation in row 3; rows unit length on every instance)
+    0x40 f32[16] the light directions (columns 0-2, model space), 0x80 f32[16] the light colours (rows 0-2) and the
+         ambient (row 3, alpha 128): Tricky's layout (TRICKY.md 9.1), baked per vertex as Tricky's are
+    0xC0 u16 cell, u16 index (the instance's own place: the .map's TGId / TGIndex), i32 next, i32 previous (a linked
+         chain, -1 = none), i32 the model (.wdx / .wdr)
+    0xD0 f32[3] min, f32[3] max (the box of the placed model)
+    0xE8 u16 the live flags (0 on the disc: 0x122230 copies the data flags here and sets bit 1), u16 the flags: bit 0
+         drawn, bit 5 reports hits, bit 7 solid (0x10f6d8 tests bit 7 of the live word)
+    0xEC f32 bounce (0x10fe9c: 0 = bump, else a rebound), 0xF0 u16 method (0 none, 1 mesh, 2 box, 3 sphere body),
+         u16 the collision model (.wfx), u16 the sphere body (.wfx), u16, 0xF8 f32 grip (0x10feb4), u16 the slot
+         set (.wfx), u16
+    0x100 i32 0, -1, -1, -1
+"""
+import math
+import struct
+from collections import Counter
+
+import ssh
+import wdf
+import wdr
+import wdx
+import wfx
+import world_objects as wo     # Tricky's: the vertex colour bake, face orientation, mesh split, ride surfaces
+
+INSTANCE = struct.Struct('<16f16f16f2H3i6f2HfHHHHfHH4i')
+F_DRAWN, F_HITS, F_SOLID = 0x1, 0x20, 0x80
+M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
+MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material flags (OG.md 13.5)
+RAIL_SURFACE = {13: 10, 12: 9, 1: 0}      # OG's rail surface words (13 metal, 12 wood, 1 snow: not grindable)
+SEGMENT = struct.Struct('<16f4f6H6fffi')   # rows r0..r3, inverse cubic (cm), links, box, length, start, -1
+assert INSTANCE.size == 0x110 and SEGMENT.size == 0x80
+SKY_GREY = 0x80                            # the sky model unlit (OG's sky light not read) [I]
+MODEL_VERTS = 4096   # an IR model's vertices at most: SSX 3's model resource must fit a 128 KB pool block (about
+                     # 23 bytes a vertex compiled; Megaplex's model 217 has 6,346): bigger models are split by mesh
+
+
+class ObjectsError(ValueError):
+    pass
+
+
+def decode_instance(raw):
+    v = INSTANCE.unpack(raw)
+    return {'matrix': v[0:16], 'light_dirs': v[16:32], 'light_colours': v[32:48], 'cell': v[48], 'index': v[49],
+            'next': v[50], 'prev': v[51], 'model': v[52], 'min': v[53:56], 'max': v[56:59], 'live': v[59],
+            'flags': v[60], 'bounce': v[61], 'method': v[62], 'cmodel': v[63], 'body': v[64], 'w_f6': v[65],
+            'grip': v[66], 'slots': v[67], 'w_fe': v[68], 'tail': v[69:73]}
+
+
+def encode_instance(i):
+    return INSTANCE.pack(*i['matrix'], *i['light_dirs'], *i['light_colours'], i['cell'], i['index'], i['next'],
+                         i['prev'], i['model'], *i['min'], *i['max'], i['live'], i['flags'], i['bounce'],
+                         i['method'], i['cmodel'], i['body'], i['w_f6'], i['grip'], i['slots'], i['w_fe'], *i['tail'])
+
+
+def instances(data, w):
+    """[(cell, index in the chunk, decoded instance)] in file order."""
+    out = []
+    for cell, c in wdf.chunks(data, w):
+        for k in range(c['n_inst']):
+            o = c['inst'] + wdf.INSTANCE * k
+            out.append((cell, k, decode_instance(data[o:o + wdf.INSTANCE])))
+    return out
+
+
+def segments(data, w):
+    """{(cell, index): decoded segment} of every chunk."""
+    out = {}
+    for cell, c in wdf.chunks(data, w):
+        for k in range(c['n_seg']):
+            v = SEGMENT.unpack_from(data, c['seg'] + wdf.SEGMENT * k)
+            out[(cell, k)] = {'rows': [v[4 * r:4 * r + 4] for r in range(4)], 'inv': v[16:20], 'prev': v[20:22],
+                              'next': v[22:24], 'spline': v[24], 'w5a': v[25], 'box': v[26:32],
+                              'length': v[32], 'start': v[33], 'tail': v[34]}
+    return out
+
+
+def splines(w):
+    """The .wdx splines (52 bytes): box, three zeros, (i16, i16) (1, 1) = grindable, i32 segments, (u16 cell, u16
+    first index in its chunk), i16 surface, u16 0xFFFF."""
+    out = []
+    for b in w['splines']:
+        v = struct.unpack('<6f3i2hi2HhH', b)
+        out.append({'box': v[0:6], 'zeros': v[6:9], 'words': v[9:11], 'count': v[11], 'first': v[12:14],
+                    'surface': v[14], 'tail': v[15]})
+    return out
+
+
+def spline_segments(sp, segs, k):
+    """Spline @p k's segments in order, through the segments' next links from (cell, first)."""
+    out, key = [], tuple(sp['first'])
+    for j in range(sp['count']):
+        if key not in segs or segs[key]['spline'] != k:
+            raise ObjectsError('spline %d: segment %d at %r' % (k, j, key))
+        out.append(segs[key])
+        key = tuple(segs[key]['next'])
+    return out
+
+
+def _blend(flags):
+    if flags & MAT_ALPHA and flags & MAT_TRANSLUCENT:
+        return 'translucent'
+    return 'cutout' if flags & MAT_ALPHA else 'opaque'
+
+
+def _f32(x):
+    return struct.unpack('<f', struct.pack('<f', x))[0]
+
+
+def _inv_ok(inv, length):
+    """OG's inverse arc-length cubic is in cm already; None when it misses the validator's E1 (the compiler fits)."""
+    inv = [_f32(x) for x in inv]
+    pts = [((inv[0] * d + inv[1]) * d + inv[2]) * d + inv[3] for d in (length * k / 16 for k in range(17))]
+    if abs(pts[0]) > 0.05 or abs(pts[-1] - 1) > 0.3 or any(b <= a for a, b in zip(pts, pts[1:])):
+        return None
+    return inv
+
+
+def _chunks(m):
+    """The model's meshes in groups of at most MODEL_VERTS vertices (one group unless the model is bigger)."""
+    out, cur, n = [], [], 0
+    for r in m['meshes']:
+        k = sum(b['n'] for b in r['dec']['batches'])
+        if cur and n + k > MODEL_VERTS:
+            out.append(cur)
+            cur, n = [], 0
+        cur.append(r)
+        n += k
+    return out + [cur]
+
+
+def _model_ir(m, meshes, mat_of, sid):
+    """Meshes @p meshes of one OG model -> (IR model, [(pos, uv, normal)], [model-space normal]): one root node, one
+    part per mesh."""
+    mats, parts, verts, normals = [], [], [], []
+    for r in meshes:
+        g = mat_of(r['material'])
+        if g not in mats:
+            mats.append(g)
+        strips, first = [], len(verts)
+        for st, vs in wdr.vertices(m, r):
+            if min(st) < 3:
+                raise ObjectsError('%s: a strip of %d vertices' % (sid, min(st)))
+            strips += st
+            for pos, uv, nm in vs:
+                ln = math.sqrt(sum(x * x for x in nm))
+                nm = tuple(x / ln for x in nm) if ln > 1e-6 else (0.0, 0.0, 0.0)
+                verts.append((pos, uv, nm))
+                normals.append(nm)
+        parts.append({'material': mats.index(g), 'first': first, 'strips': strips})
+    node = {'parent': -1, 'matrix': None, 'anim': None, 'parts': parts}
+    return {'materials': mats, 'nodes': [node], 'anim_time': wo._h(0.0)}, verts, normals
+
+
+def build(track, out, tex_base, n_tex, unsupported):
+    """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
+    each texture file's first shape; @p n_tex: their shape counts. Returns the stats."""
+    import ir as irmod
+    up = track.name
+    w = wdx.read(track.member('.wdx'))
+    data = track.member('.wdf')
+    wr = track.member('.wdr')
+    models = wdr.read(wr, w['models'])
+    sky = wdr.read_sky(track.member('_sky.mdr'))
+    fx = wfx.read(track.member('.wfx'))
+    prov = out.provenance
+    for k in ('models', 'instances', 'collision', 'rails'):
+        prov.setdefault(k, [])
+
+    # materials: the course's (.wdx), then the sky's (.mdr)
+    mat_base = {}
+    for tag, mats, tb, nt in (('WDX', w['materials'], tex_base['.ssh'], n_tex['.ssh']),
+                              ('SKY.MDR', sky['materials'], tex_base['_sky.ssh'], n_tex['_sky.ssh'])):
+        mat_base[tag] = len(out.materials)
+        for i, (fl, tex, u2, col) in enumerate(mats):
+            if not 0 <= tex < nt:
+                raise ObjectsError('og:%s.%s:material:%d: texture %d of %d' % (up, tag, i, tex, nt))
+            out.materials.append({'texture': tb + tex, 'texture2': -1, 'clamp_u': False, 'clamp_v': False,
+                                  'blend': _blend(fl), 'reflect': False})
+            prov['materials'].append({'id': 'og:%s.%s:material:%d' % (up, tag, i),
+                                      'src': {'id': i, 'flags': fl, 'u2': u2, 'colour': col}})
+
+    # models: the course's, then the sky's
+    verts, model_normals, anim_meshes, ir_models, split = [], [], 0, [], 0
+    for tag, ms, mb in (('WDR', models, mat_base['WDX']), ('SKY.MDR', [sky], mat_base['SKY.MDR'])):
+        for i, m in enumerate(ms):
+            sid = 'og:%s.%s:model:%d' % (up, tag, i)
+            nmat = len(w['materials']) if tag == 'WDR' else len(sky['materials'])
+
+            def mat_of(k, sid=sid, nmat=nmat, mb=mb):
+                if not 0 <= k < nmat:
+                    raise ObjectsError('%s: material %d of %d' % (sid, k, nmat))
+                return mb + k
+            groups = _chunks(m)
+            split += len(groups) > 1
+            ir_models.append([])
+            for g, meshes in enumerate(groups):
+                mir, vs, ns = _model_ir(m, meshes, mat_of, sid)
+                base = len(verts)
+                for p in mir['nodes'][0]['parts']:
+                    p['first'] += base
+                ir_models[-1].append(len(out.models))
+                out.models.append(mir)
+                verts += vs
+                model_normals.append(ns)
+                anim = sum(1 for r in meshes if r['anim'] != wdr.NONE)
+                anim_meshes += anim
+                src = {'meshes': len(meshes), 'anim_meshes': anim, 'anim_time': wo._h(m['anim_time']),
+                       'w1c': m['w1c'], 'w20': m['w20']}
+                if len(groups) > 1:
+                    src['group'] = g
+                prov['models'].append({'id': sid, 'src': src})
+    out.vertices = [(*p, *uv, *nm) for p, uv, nm in verts]
+    sky_model = ir_models[-1][0]
+    if split:
+        unsupported.append({'source': 'og:%s.WDR:models' % up,
+                            'what': '%d models over %d vertices: split by mesh into several IR models (one '
+                                    'instance each, the same matrix), to fit SSX 3\'s 128 KB model block'
+                                    % (split, MODEL_VERTS)})
+
+    # collision models: the .wfx meshes (index = the .wfx's), each split to <= 256 vertices; then the sphere bodies
+    cmodels, cverts, cfaces, up_of, kept_winding = [], [], [], [], 0
+    for k, cm in enumerate(fx['cmodels']):
+        meshes, ups = [], []
+        for part in cm:
+            pos = [v[:3] for v in part['verts']]
+            faces = [wo.oriented_face(f, pos, n) for f, n in zip(part['faces'], part['normals'])]
+            kept_winding += sum(1 for f, g in zip(part['faces'], faces) if tuple(f) == g)
+            for pv, pf in wo._split_cmesh(faces, pos):
+                meshes.append({'first': len(cverts), 'count': len(pv), 'faces': len(cfaces), 'nfaces': len(pf)})
+                cverts += [tuple(v) for v in pv]
+                cfaces += [tuple(f) for f in pf]
+                ups.append(wo.up_fraction(pf, pv))
+        cmodels.append({'kind': 'mesh', 'meshes': meshes})
+        up_of.append(ups)
+        prov['collision'].append({'id': 'og:%s.WFX:collision:%d' % (up, k), 'src': {'parts': len(cm)}})
+    body_base = len(cmodels)
+    for k, trees in enumerate(fx['bodies']):
+        cmodels.append({'kind': 'octree', 'trees': [{
+            'depth': t['depth'], 'compressed': t['compressed'], 'center': [wo._h(x) for x in t['center']],
+            'mass_center': [wo._h(x) for x in t['mass_center']], 'inertia': [wo._h(x) for x in t['inertia']],
+            'inv_inertia': [wo._h(x) for x in t['inv_inertia']],
+            'levels': [[wo._h(r), wo._h(o), i] for r, o, i in t['levels']], 'head': t['head'], 'size': t['size'],
+            'bits': t['bits'].hex()} for t in trees]})
+        prov['collision'].append({'id': 'og:%s.WFX:body:%d' % (up, k), 'src': {'trees': len(trees)}})
+
+    # instances and their collision records (one record per distinct (method, model, bounce, grip))
+    names = track.names()
+    records, rec_of = [], {}
+    colors = bytearray()
+    dropped, triggers, chains, empty_body, unlit = Counter(), Counter(), 0, 0, 0
+
+    def kind(cell, k):
+        return (names.get((cell, k)) or 'instance').rstrip('0123456789').rstrip('_') or 'instance'
+    for cell, k, ins in instances(data, w):
+        sid = 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
+        if not 0 <= ins['model'] < len(models):
+            raise ObjectsError('%s: model %d of %d' % (sid, ins['model'], len(models)))
+        drawn, solid = bool(ins['flags'] & F_DRAWN), bool(ins['flags'] & F_SOLID)
+        chains += ins['next'] != -1 or ins['prev'] != -1
+        rec = -1
+        if solid and ins['method'] in (M_MESH, M_BOX, M_BODY):
+            if ins['method'] == M_MESH and not 0 <= ins['cmodel'] < len(fx['cmodels']):
+                raise ObjectsError('%s: collision model %d of %d' % (sid, ins['cmodel'], len(fx['cmodels'])))
+            if ins['method'] == M_BODY and not 0 <= ins['body'] < len(fx['bodies']):
+                raise ObjectsError('%s: sphere body %d of %d' % (sid, ins['body'], len(fx['bodies'])))
+            key = (ins['method'], ins['cmodel'] if ins['method'] == M_MESH else ins['body'], _f32(ins['bounce']),
+                   _f32(ins['grip']))
+            if key not in rec_of:
+                part = {'surface': -1, 'bounce': wo._h(ins['bounce']), 'grip': wo._h(ins['grip']),
+                        'wall': ins['bounce'] > 0}
+                if ins['method'] == M_MESH:
+                    ms = cmodels[ins['cmodel']]['meshes']
+                    if not ms:
+                        empty_body += 1
+                        key = None
+                    else:
+                        parts = [dict(part, surface=wo.RIDE_PENDING if u >= wo.RIDE_SHARE else -1)
+                                 for u in up_of[ins['cmodel']]]
+                        rec_of[key] = len(records)
+                        records.append({'method': 'mesh', 'model': ins['cmodel'], 'parts': parts})
+                elif ins['method'] == M_BODY:
+                    n = len(cmodels[body_base + ins['body']]['trees'])
+                    rec_of[key] = len(records)
+                    records.append({'method': 'spheres', 'model': body_base + ins['body'],
+                                    'parts': [dict(part) for _ in range(max(1, n))]})
+                else:
+                    rec_of[key] = len(records)
+                    records.append({'method': 'box', 'model': -1, 'parts': [part]})
+            rec = rec_of.get(key, -1) if key else -1
+        if not drawn and rec < 0:
+            (triggers if ins['flags'] & F_HITS else dropped)[kind(cell, k)] += 1
+            continue
+        lit = all(math.isfinite(x) for x in ins['light_dirs'] + ins['light_colours'])
+        unlit += drawn and not lit
+        for g, mi in enumerate(ir_models[ins['model']] if drawn else [-1]):
+            col = -1
+            if mi >= 0:
+                col = len(colors) // 4
+                colors += wo._bake(ins, model_normals[mi]) if lit else \
+                    bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[mi]))
+            out.instances.append((*ins['matrix'], 1.0, mi, col, rec if g == 0 else -1, 0, 0,
+                                  irmod.MODES_ALL, 0, 0))
+            src = {'model': ins['model'], 'flags': ins['flags'], 'method': ins['method'], 'slots': ins['slots'],
+                   'name': names.get((cell, k))}
+            if g:
+                src['group'] = g
+            prov['instances'].append({'id': sid, 'src': src})
+    # the sky: one section-1 instance of the sky model
+    ident = [1.0 if r == c else 0.0 for r in range(4) for c in range(4)]
+    out.instances.append((*ident, 1.0, sky_model, len(colors) // 4, -1, 1, 0, irmod.MODES_ALL, 0, 0))  # section 1
+    colors += bytes([SKY_GREY, SKY_GREY, SKY_GREY, 0x80] * len(model_normals[sky_model]))
+    prov['instances'].append({'id': 'og:%s_SKY.MDR:model:0' % up, 'src': {'sky': 1}})
+    out.colors = bytes(colors)
+
+    # rails: every spline, its segments through the links
+    segs = segments(data, w)
+    rails, rail_pts, null_inv = [], [], 0
+    for k, sp in enumerate(splines(w)):
+        sid = 'og:%s.WDX:spline:%d' % (up, k)
+        grind = tuple(sp['words']) == (1, 1)
+        if grind and sp['surface'] not in RAIL_SURFACE:
+            raise ObjectsError('%s: rail surface %d not in the table' % (sid, sp['surface']))
+        surf = RAIL_SURFACE.get(sp['surface'], -1) if grind else -1
+        out_segs = []
+        for sg in spline_segments(sp, segs, k):
+            coef = [x for r in sg['rows'] for x in r[:3]]
+            inv = _inv_ok(sg['inv'], sg['length'])
+            null_inv += inv is None
+            if grind:
+                rail_pts += [([((coef[j] * u + coef[3 + j]) * u + coef[6 + j]) * u + coef[9 + j] for j in range(3)],
+                              surf) for u in (i / 10 for i in range(11))]
+            out_segs.append({'coef': [wo._h(x) for x in coef], 'length': wo._h(sg['length']),
+                             'inv': None if inv is None else [wo._h(x) for x in inv]})
+        rails.append({'grind': grind, 'handplant': grind and surf in wo.HANDPLANT_SURFACES, 'surface': surf,
+                      'active': True, 'modes': irmod.MODES_ALL, 'segments': out_segs})
+        prov['rails'].append({'id': sid, 'src': {'words': list(sp['words']), 'surface': sp['surface']}})
+    ride = Counter()
+    wo.ride_surfaces(records, cmodels, cverts, out.instances, rail_pts, ride)
+    out.collision = {'models': cmodels, 'records': records}
+    out.cvertices, out.cfaces, out.rails = cverts, cfaces, rails
+    out.sky['geometry'] = 'instances'
+    out.sky['materials'] = sorted(set(out.models[sky_model]['materials']))
+
+    if anim_meshes:
+        unsupported.append({'source': 'og:%s.WDR:animations' % up,
+                            'what': '%d animated meshes: drawn at rest (their animation blocks not read)'
+                                    % anim_meshes})
+    for what, c in (('triggers', triggers), ('dropped', dropped)):
+        if c:
+            unsupported.append({'source': 'og:%s.WDF:instances:%s' % (up, what), 'what': (
+                '%d hit-only instances, not drawn, not solid (reset zones, triggers: T7C / T7D): %s' if what ==
+                'triggers' else '%d instances neither drawn nor solid nor reporting hits: %s')
+                % (sum(c.values()), ', '.join('%s x%d' % kv for kv in sorted(c.items())))})
+    if unlit:
+        unsupported.append({'source': 'og:%s.WDF:instances:unlit' % up,
+                            'what': '%d drawn instances whose light words are not light matrices (non-finite): '
+                                    'drawn unlit (grey)' % unlit})
+    if chains:
+        unsupported.append({'source': 'og:%s.WDF:instances:chains' % up,
+                            'what': '%d instances in linked chains (+0xC4 / +0xC8): links not read' % chains})
+    lights = sum(c['n_light'] for _, c in wdf.chunks(data, w))
+    if lights:
+        unsupported.append({'source': 'og:%s.WDF:lights' % up,
+                            'what': '%d lights: used through each instance\'s baked light matrices' % lights})
+    unsupported.append({'source': 'og:%s.WFX:effects' % up,
+                        'what': '%d effects (%d bytes of records) and %d slot sets: behaviours (T7D)'
+                                % (len(fx['effect_index']), len(fx['stream']), len(fx['slots']))})
+    return {'models': len(out.models), 'vertices': len(verts), 'instances': len(out.instances),
+            'cmodels': len(cmodels), 'records': len(records), 'rails': len(rails), 'null_inv': null_inv,
+            'kept_winding_faces': kept_winding, 'anim_meshes': anim_meshes, 'triggers': sum(triggers.values()),
+            'dropped': sum(dropped.values()), 'ride_surfaces': dict(ride), 'empty_mesh_records': empty_body}

@@ -3254,6 +3254,7 @@ FrustumIntersector::FrustumIntersector(cBXNash* nash, cOcclusionMan* occlusionMa
         // slot). A host renderer clips in hardware and has no guard band: the frustum (the net matrix) stands in, so
         // the cells VU0 finds "crossing" are those crossing the view itself.
         t4Matrix guardBand = GrMan->GetNetMatrix();
+        PC_HOOK(track_guard_band, &guardBand.row[0].x); // PC: an imported track's PS2 band (pc/tracks/frustum.cpp)
         Mat4CopyVolatile(&GFIntersect, &guardBand);
     }
 #else
