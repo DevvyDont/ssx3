@@ -740,7 +740,27 @@ def check_particles(ir, errs, info):
                 ("at" in f and len(f["at"]) != 16) or ("target" in f and f["target"] not in ids):
             errs.append("particles.json: fire %r" % (f,))
             break
+    hexf = lambda h: isinstance(h, str) and len(h) == 8 and math.isfinite(struct.unpack(">f", bytes.fromhex(h))[0])
+    boxes, tests = p.get("boxes", []), p.get("tests", [])
+    for t in tests:         # IR 1.38: SSX 2000's record 4 (one draw per hit)
+        if t.get("kind") not in ("speed", "random") or t.get("flags") not in (0, 1) or not hexf(t.get("value")):
+            errs.append("particles.json: test %r" % (t,))
+            break
+    for b in boxes:         # IR 1.38 (IR.md 47): a trigger's box, a point inside when |d . a| <= a . a per axis
+        if not isinstance(b.get("owner"), str) or not isinstance(b.get("once"), bool) or \
+                len(b.get("centre", [])) != 3 or not all(hexf(h) for h in b["centre"]) or \
+                len(b.get("axes", [])) != 3 or not all(len(a) == 3 and all(hexf(h) for h in a) for a in b["axes"]):
+            errs.append("particles.json: box %r" % (b.get("owner"),))
+            break
     for r in p.get("instances", []):
+        if r.get("event") == "box":     # IR 1.38: a box row fires at a target or a matrix, never at the box
+            f = fires[r["fire"]] if isinstance(r.get("fire"), int) and 0 <= r["fire"] < len(fires) else {}
+            if not isinstance(r.get("box"), int) or not 0 <= r["box"] < len(boxes) or "instance" in r or \
+                    ("target" not in f and "at" not in f) or \
+                    ("test" in r and not (isinstance(r["test"], int) and 0 <= r["test"] < len(tests))):
+                errs.append("particles.json: box row %r" % (r,))
+                break
+            continue
         box = r.get("box")
         if r.get("instance") not in ids or r.get("event") not in ("start", "pickup", "hit", "boost") or \
                 not 0 <= r.get("fire", -1) < len(fires) or (r["event"] == "boost") != (box is not None) or \
@@ -748,12 +768,24 @@ def check_particles(ir, errs, info):
                                       len(box.get("world_box", [])) != 6 or box.get("test") != "sphere_box")):
             errs.append("particles.json: instance row %r" % (r,))
             break
+    sf = p.get("snowfall")
+    if sf is not None:      # IR 1.38 (IR.md 47): SSX 2000's snowfall
+        keys = ("chance", "per_cm3", "cell", "fall", "alpha")
+        pairs = ("density", "fade", "size_a", "size_b")
+        if not 0 <= sf.get("image", -1) < len(p.get("images", [])) or sf.get("blend") not in PARTICLE_BLENDS or \
+                not all(hexf(sf.get(k)) for k in keys) or \
+                not all(len(sf.get(k, [])) == 2 and all(hexf(h) for h in sf[k]) for k in pairs) or \
+                not isinstance(sf.get("cells"), int) or not 1 <= sf["cells"] <= 16 or \
+                not (struct.unpack(">f", bytes.fromhex(sf["cell"]))[0] > 0.0) or \
+                len(sf.get("colour", [])) != 3 or not all(isinstance(c, int) and 0 <= c <= 255 for c in sf["colour"]):
+            errs.append("particles.json: the snowfall")
     carriers = [c[1]["SoundId"] for s in (ir.scripts or {}).get("scripts", []) for c in s["calls"]
                 if c[0] == "PlayAudio" and isinstance(c[1].get("SoundId"), int) and c[1]["SoundId"] & PARTICLE_MARK]
     if any(not 0 <= (sid & ~PARTICLE_MARK) < len(fires) for sid in carriers):
         errs.append("scripts.json: a PlayAudio fire beyond particles.json's fires")
-    info.append("particles: %d emitters, %d fires (%d from scripts), %d instance rows, %d images" %
-                (len(ems), len(fires), len(carriers), len(p.get("instances", [])), len(p.get("images", []))))
+    info.append("particles: %d emitters, %d fires (%d from scripts), %d instance rows, %d images%s%s" %
+                (len(ems), len(fires), len(carriers), len(p.get("instances", [])), len(p.get("images", [])),
+                 ", %d boxes" % len(boxes) if boxes else "", ", a snowfall" if sf is not None else ""))
 
 
 def check_lens(ir, errs, info):

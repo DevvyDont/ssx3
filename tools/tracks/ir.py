@@ -67,6 +67,8 @@ SCHEMA_136 = "1.36.0"        # written when the sounds chunk has `box_hits` or a
                              # sounds; IR.md 45, round T7H)
 SCHEMA_137 = "1.37.0"        # written when a toggle trigger has `speed_min` or `speed_max` (SSX 2000's rider speed
                              # test, record 4; IR.md 46, round T7H)
+SCHEMA_138 = "1.38.0"        # written when the particles chunk has `boxes` or a `snowfall` (SSX 2000's triggers'
+                             # fires and snowfall; IR.md 47, round T7P)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -482,6 +484,12 @@ def _has_134(ir):
     return "reset_from_rest" in ir.manifest.get("rider_rules", {})
 
 
+def _has_138(ir):
+    """Whether the IR uses schema 1.38 (IR.md 47): particles.json with `boxes` or a `snowfall`."""
+    p = ir.particles or {}
+    return "boxes" in p or "snowfall" in p
+
+
 def _has_137(ir):
     """Whether the IR uses schema 1.37 (IR.md 46): a toggle trigger with `speed_min` or `speed_max`."""
     return any(b.get("kind") == "toggle" and any("speed_min" in t or "speed_max" in t for t in b.get("triggers", []))
@@ -515,7 +523,7 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_137 if _has_137(ir) else SCHEMA_136 if _has_136(ir) else \
+    m["schema"] = SCHEMA_138 if _has_138(ir) else SCHEMA_137 if _has_137(ir) else SCHEMA_136 if _has_136(ir) else \
         SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
         SCHEMA_133 if _has_133(ir) else \
         SCHEMA_132 if _has_132(ir) else \

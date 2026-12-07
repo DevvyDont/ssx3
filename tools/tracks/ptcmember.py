@@ -13,20 +13,37 @@ u32 the fire count, u32 the row count, u32 the script carrier's mark (PlayAudio 
 - per row (8 bytes, sorted by handle): u32 a compiled handle (every handle of the IR instance), u16 the event (0
   start, 1 pickup, 2 hit), u16 the fire;
 - the images' pixels: RGBA8 row-major, PS2 alpha (0x80 opaque).
-pc/tracks/particles.cpp reads it; it is render only (no part of the sim id).
+Version 4 (round T7P, IR 1.38: SSX 2000's triggers and snowfall; written only when the IR has `boxes` or a `snowfall`,
+so Tricky's members stay version 3): the header's last word is the box count, and after the rows come
+- per box (56 bytes): f32 the centre[3], f32 the axes[3][3] (a point is inside when |d . a| <= a . a per axis), u16
+  the first box fire, u16 the box fire count, u32 bit 0: once;
+- per box fire (4 bytes, the boxes' in box order): u16 the fire, u16 its test (0xFFFF: none);
+- u32 the test count, then per test (8 bytes; SSX 2000's record 4, one draw per hit): u8 the kind (0: the rider's
+  speed, 1: a random draw in 0..1), u8 the flags (0: it fails when the value < the draw; 1: when the draw < the value,
+  a speed's value in km/h), u16 0, f32 the value;
+- u32 1 when a snowfall follows (0: none), then SNOW (72 bytes): u32 the image, u32 the GS alpha mode (BLEND), f32
+  the chance, f32 the density base and range, f32 the flakes per cm^3, f32 the cell (cm), u32 the cells each way,
+  f32 the fade's start and end (cells), f32 the fall (cm/s, z), f32 size a's base and range, f32 size b's base and
+  range, f32 the alpha (1.0 = 0x80), u8[4] the colour (RGB, 0), u32 the rider count at which OG has none;
+then the pixels.
+pc/tracks/particles.cpp reads it (the snowfall: pc/tracks/snowfall.cpp); it is render only (no part of the sim id).
 """
 import struct
 
 PTC_VERSION = 3
+PTC_VERSION_BOXES = 4     # IR 1.38's boxes / snowfall (round T7P)
 HEAD = struct.Struct("<4s7I")
 IMAGE = struct.Struct("<8sHHII")
 FIRE = struct.Struct("<HHII16f")
 ROW = struct.Struct("<IHH")
+BOX = struct.Struct("<12fHHI")
+SNOW = struct.Struct("<2I3f2fI4f2f2f4BI")
 # the IR's blend names -> the host's GS alpha modes (SSX 3's draw-state enum; gBlendTable gives 7 / 5 / 9 / 0 for
 # SSX 3's own BlendModes 0-3)
 BLEND = {"opaque": 1, "add": 7, "alpha": 5, "none": 3, "modulate": 4, "darken": 6, "inverse": 8, "subtract": 9,
          "brighten": 10}
 EVENT = {"start": 0, "pickup": 1, "hit": 2}
+TEST_KIND = {"speed": 0, "random": 1}
 SIZE_AT, TEX_AT, BLEND_AT = 0x10, 0xC4, 0xC8
 NO_HANDLE = 0xFFFFFFFF
 
@@ -39,7 +56,7 @@ def member(ir, low, handles_of, mark):
     """("data/worlds/<low>.ptc", bytes) for IR @p ir's particles chunk, or None; @p handles_of: IR instance index ->
     its compiled handles; @p mark: the PlayAudio carrier bit."""
     p = ir.particles
-    if not p or not p.get("emitters"):
+    if not p or not (p.get("emitters") or p.get("snowfall")):
         return None
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
     hs = lambda iid: (handles_of or {}).get(ids.get(iid), [])
@@ -59,13 +76,37 @@ def member(ir, low, handles_of, mark):
             raise PtcError("particles: fire target %s has no compiled handle" % f["target"])
         at = [f32(x) for x in f["at"]] if "at" in f else [0.0] * 16
         out.append(FIRE.pack(f["emitter"], f["delay"], tgt[0] if tgt else NO_HANDLE, 1 if "at" in f else 0, *at))
-    if any(r["event"] not in EVENT for r in p.get("instances", [])):
+    if any(r["event"] not in EVENT and r["event"] != "box" for r in p.get("instances", [])):
         raise PtcError("particles: a `boost` row (IR 1.19 / 1.20, tested on presented ticks): reimport the track "
                        "(IR 1.21: the boost is a pickup and its rows `pickup` rows)")
-    rows = sorted((hd, EVENT[r["event"]], r["fire"]) for r in p.get("instances", []) for hd in hs(r["instance"]))
+    inst = [r for r in p.get("instances", []) if r["event"] != "box"]
+    rows = sorted((hd, EVENT[r["event"]], r["fire"]) for r in inst for hd in hs(r["instance"]))
     out.extend(ROW.pack(*r) for r in rows)
-    out[0] = HEAD.pack(b"PCTP", PTC_VERSION, len(p["images"]), len(p["emitters"]), len(p["fires"]), len(rows), mark,
-                       0)
+    v4 = "boxes" in p or "snowfall" in p
+    boxes = p.get("boxes", [])
+    if v4:
+        by_box = [sorted((r["fire"], r.get("test", 0xFFFF)) for r in p["instances"]
+                         if r["event"] == "box" and r["box"] == k) for k in range(len(boxes))]
+        first = 0
+        for b, fs in zip(boxes, by_box):
+            out.append(BOX.pack(*[f32(h) for h in b["centre"]], *[f32(h) for a in b["axes"] for h in a], first,
+                                len(fs), 1 if b["once"] else 0))
+            first += len(fs)
+        out.extend(struct.pack("<HH", *ft) for fs in by_box for ft in fs)
+        tests = p.get("tests", [])
+        out.append(struct.pack("<I", len(tests)))
+        out.extend(struct.pack("<BBHf", TEST_KIND[t["kind"]], t["flags"], 0, f32(t["value"])) for t in tests)
+        sf = p.get("snowfall")
+        out.append(struct.pack("<I", 1 if sf else 0))
+        if sf:
+            if sf["blend"] not in BLEND:
+                raise PtcError("particles: the snowfall's blend %r" % sf["blend"])
+            out.append(SNOW.pack(sf["image"], BLEND[sf["blend"]], f32(sf["chance"]), *[f32(h) for h in sf["density"]],
+                                 f32(sf["per_cm3"]), f32(sf["cell"]), sf["cells"], *[f32(h) for h in sf["fade"]],
+                                 f32(sf["fall"]), *[f32(h) for h in sf["size_a"]], *[f32(h) for h in sf["size_b"]],
+                                 f32(sf["alpha"]), *sf["colour"], 0, sf.get("min_riders_off", 0)))
+    out[0] = HEAD.pack(b"PCTP", PTC_VERSION_BOXES if v4 else PTC_VERSION, len(p["images"]), len(p["emitters"]),
+                       len(p["fires"]), len(rows), mark, len(boxes) if v4 else 0)
     return ("data/worlds/%s.ptc" % low, b"".join(out) + bytes(ir.particle_images or b""))
 
 
