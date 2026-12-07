@@ -198,9 +198,8 @@ float Contact(cRider* r, const tIntersectInfo& h, tCollideInfo& info, int flatte
     }
     const t4Vector& v = r->mVelocity;
     t4Vector rel = {v.x - h.Ivel.x, v.y - h.Ivel.y, v.z - h.Ivel.z, v.w - h.Ivel.w};
-    float k = -Dot4(n, rel);
-    if (!(k >= 0.0f))
-        k = 0.0f;
+    const float signedK = -Dot4(n, rel);  // the closing speed, signed: OG's / Tricky's contact +48
+    float k = signedK >= 0.0f ? signedK : 0.0f;     // SSX 3's tCollideInfo::Vel (>= 0), for the collide script
     float sp = __builtin_sqrtf(Dot4(v, v));
     float inv = sp > 0.0f ? 1.0f / sp : 0.0f;
     info.Pos = h.Ipos;
@@ -210,7 +209,10 @@ float Contact(cRider* r, const tIntersectInfo& h, tCollideInfo& info, int flatte
     info.Direct.w = v.w * inv;
     info.Reflect = n;
     info.Vel = k;
-    return Abs(Dot4(info.Direct, n) * k) * kKmh;
+    // the loss is |Direct . Normal x closing speed| with the speed signed (OG 0x12b7e4 / Tricky 0x145808: abs.s of the
+    // product), so a hit reported on a thin pane's far face (its normal along the motion: Elysium's dividerglass, a
+    // flat box) counts as the near one (round T7S, OG.md 25)
+    return Abs(Dot4(info.Direct, n) * signedK) * kKmh;
 }
 
 }  // namespace

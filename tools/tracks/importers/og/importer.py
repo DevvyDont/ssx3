@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 16           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 17           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -77,6 +77,8 @@ IMPORTER_VERSION = 16           # 1: the first slice (round T7A): terrain, light
                                 # Blanca's pipes), the SplinePaths as MakeObject + AddMultiSpline on their IR rail
                                 # (IR 1.42; Snow Dream's chair lift), the rider rule response_before_hit_script
                                 # false (round T7Q; OG.md 24.1-24.3)
+                                # 17: the solid objects that crack and break (round T7S; OG.md 25: Elysium's
+                                # dividerglass): OG's Cracked as pc/tracks' (IR 1.9), the break as the expire script
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -311,8 +313,9 @@ def build(track, keep_shown=frozenset()):
         'evidence': 'the world pass files every visible patch in one 0xC000-byte pool of 24-byte records '
                     '(OG.md 20.9)'}}]
     fx_, inst_ = wfx.read(track.member('.wfx')), list(ogobjects.instances(track.member('.wdf'), w))
+    crk = ogbehaviours.cracked(fx_, inst_)
     track.stats = ogobjects.build(track, out, tex_base, counts, unsupported, ogbehaviours.twins(fx_, inst_),
-                                  ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)))
+                                  ogbehaviours.passes(fx_, inst_), set(ogbehaviours.rollers(fx_, inst_)), set(crk))
 
     a = ogaip.read(track.member('.aip'))
     lanes = ogaip.lanes(a)[:LANES_USED]
@@ -345,7 +348,7 @@ def build(track, keep_shown=frozenset()):
         out.race_freestyle = showoff_race(up, out)
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
                                   list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported, starts,
-                                  ogbehaviours.rollers(fx_, inst_))
+                                  ogbehaviours.rollers(fx_, inst_), crk)
     if beh:
         out.behaviours = {'behaviours': beh}
     track.stats['behaviours'] = dict(mapped)

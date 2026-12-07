@@ -42,6 +42,9 @@ M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
 # the same way: typed parts are the ground (cOverlapList::terrainIntersect, mode 2), untyped ones the objects
 # (cRider::objectIntersect, mode 1).
 NO_SURFACE = 0xFFFF
+# A Cracked object's record (round T7S, OG.md 25): its hits go to pc/tracks' Cracked (IR 1.9 hits "behaviour": no wall,
+# no ride surface, Tricky's hit part) until its break makes it dead
+HIT_PART = {'surface': -1, 'bounce': wo._h(0.0), 'grip': wo._h(0.0), 'wall': False}
 MAT_ALPHA, MAT_CUTOUT, MAT_TRANSLUCENT = 0x1, 0x10, 0x20      # .wdx material flags (OG.md 13.5)
 RAIL_SURFACE = {13: 10, 12: 9, 1: 0}      # OG's rail surface words (13 metal, 12 wood, 1 snow: not grindable)
 SEGMENT = struct.Struct('<16f4f6H6fffi')   # rows r0..r3, inverse cubic (cm), links, box, length, start, -1
@@ -219,13 +222,15 @@ def _model_ir(m, meshes, mat_of, sid, data=None, pieces=0):
     return {'materials': mats, 'nodes': nodes, 'anim_time': atime}, verts, normals
 
 
-def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=frozenset(), reports=frozenset()):
+def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=frozenset(), reports=frozenset(),
+          cracked=frozenset()):
     """Fills @p out's 1.1 chunks from @p track's .wdx / .wdf / .wdr / .wfx / _sky.mdr. @p tex_base: the IR index of
     each texture file's first shape; @p n_tex: their shape counts. @p twins: the (cell, index) of undrawn junk twins
     kept as hidden instances with their models (the debris: ogbehaviours.twins, round T7G). @p passes: the solid
     objects a rider passes through (ogbehaviours.passes: no walls); @p reports: those whose hits run a collide script
-    (ogbehaviours.rollers: IR 1.30 `report`; round T7I). The Showoff tail (showoff_tail) is freestyle only. Returns
-    the stats."""
+    (ogbehaviours.rollers: IR 1.30 `report`; round T7I); @p cracked: the solid objects that crack and break
+    (ogbehaviours.cracked: a hit record, HIT_PART; round T7S). The Showoff tail (showoff_tail) is freestyle only.
+    Returns the stats."""
     import ir as irmod
     up = track.name
     w = wdx.read(track.member('.wdx'))
@@ -375,6 +380,17 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 raise ObjectsError('%s: sphere body %d of %d' % (sid, ins['body'], len(fx['bodies'])))
             through, report = (cell, k) in passes, (cell, k) in reports
             part = collision_part(ins, through, sid)
+        if solid and (cell, k) in cracked:
+            key = ('hits', ins['method'], ins['cmodel'] if ins['method'] == M_MESH else ins['model'])
+            if key not in rec_of:
+                cm = ins['cmodel'] if ins['method'] == M_MESH else box_model(ins['model'])
+                if cm >= 0 and cmodels[cm]['meshes']:
+                    ride['cracked'] += 1
+                    rec_of[key] = len(records)
+                    records.append({'method': 'mesh', 'model': cm, 'hits': 'behaviour',
+                                    'parts': [dict(HIT_PART) for _ in cmodels[cm]['meshes']]})
+            rec = rec_of.get(key, -1)
+        elif solid and ins['method'] in (M_MESH, M_BOX, M_BODY):
             key = (ins['method'], {M_MESH: ins['cmodel'], M_BOX: ins['model']}.get(ins['method'], ins['body']),
                    _f32(ins['bounce']),
                    _f32(ins['grip'])) + ((through, report) if through or report else ()) + \
@@ -425,6 +441,8 @@ def build(track, out, tex_base, n_tex, unsupported, twins=frozenset(), passes=fr
                 src['modes_from'] = 'wdf'      # the sub-cell's Showoff-only entries (showoff_tail)
             if through:
                 src['passes'] = 'og:%s:elf:0x10f6d4' % SERIAL_ELF   # its hit chain clears the solid bit first
+            if solid and (cell, k) in cracked:
+                src['cracked'] = 'og:%s:elf:0x12b3d0' % SERIAL_ELF  # Cracked: solid until its break (OG.md 25)
             if g:
                 src['group'] = g
             if twin:

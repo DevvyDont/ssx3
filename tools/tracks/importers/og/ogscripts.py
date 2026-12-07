@@ -58,6 +58,7 @@ import scripts as tricky_scripts    # importers/tricky
 NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8 = 0, 2, 3, 4, 6, 8
 SOUND = 7                       # OG's record 7: a sound (ogsounds.py plays a hit chain's)
 STATE = 5                       # OG's State node (0x122488): a toggle's own action when a start script is made
+STATE_DEAD = 2                  # its argument 2: DeadNode (0x1226c0), SSX 3's MakeDead Type 0 (Tricky's STATE_DEAD)
 ANIM, DELTA, COMBO = 256, 257, 258
 MESHANIM = 20                   # OG's cMeshAnim node (0x12d4f8) = Tricky's N_MESHANIM
 ROLLER, UVSCROLL = 0, 10        # OG's Roller (0x1243d0) and UVScroll (0x128748): Tricky's records 4 bytes earlier
@@ -198,11 +199,12 @@ def model_scrolls(instances, effects, slots, records, shared=None):
             shared['instances given their model\'s UVScroll'] += 1
 
 
-def build(up, fx, instances, out, unsupported, starts=(), rollers=None):
+def build(up, fx, instances, out, unsupported, starts=(), rollers=None, cracked=None):
     """The scripts chunk of track @p up (or None) from its start chains: @p out: the IR so far (its provenance's
     instance ids, instances and models: ogobjects.build's). Chains not emitted go to @p unsupported. @p starts:
     ogbehaviours.build's (toggle, [((cell, index), effect)]): each toggle whose items start an animation or debris
-    gets its `script` (the module's note). @p rollers: ogbehaviours.rollers': their hit chains as collide scripts."""
+    gets its `script` (the module's note). @p rollers: ogbehaviours.rollers': their hit chains as collide scripts.
+    @p cracked: ogbehaviours.cracked': each object's break as its expire script (round T7S)."""
     from collections import Counter
     shared = Counter()
     s = adapt(fx, instances, rollers, shared)
@@ -233,52 +235,63 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None):
             sc['source'] = sc['source'].replace('tricky:%s.SSF:' % up, 'og:%s.WFX:' % up)
     flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
     left = {}
+
+    def item_calls(ck, e, gated=False):
+        """The calls effect @p e starts at once on instance @p ck (its animation nodes, debris and signals before its
+        first wait; @p gated: the records after its speed test, a Roller among them: round T7Q), or None when it
+        starts none, @p ck is not emitted or the records do not translate."""
+        now, anim = [], False
+        recs = s['effects'][e]
+        if gated:               # the records after the speed test (its toggle's trigger tests the speed)
+            recs = recs[next(j for j, r in enumerate(recs) if struct.unpack_from('<i', r, 0)[0] ==
+                             UNKNOWN + SPEED_TEST) + 1:]
+        for r in recs:
+            typ = struct.unpack_from('<i', r, 0)[0]
+            if typ == T_WAIT or typ == UNKNOWN + SPEED_TEST:
+                break
+            kind = struct.unpack_from('<i', r, 8)[0] if typ == T_NODE else -1
+            if typ == T_NODE and (kind in (ANIM, DELTA, COMBO, MESHANIM) or (gated and kind == ROLLER)):
+                now.append(r)
+                anim = True
+            elif typ == T_SIGNAL:
+                now.append(r)
+            elif typ not in (UNKNOWN_NODE + STATE, UNKNOWN + SOUND):     # the toggle's own actions; a
+                # sound is played by its trigger's box hit (ogsounds.py, round T7H)
+                what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
+                    'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
+                left[what] = left.get(what, 0) + 1
+        if not anim or flat.get(ck) not in ir_of:
+            return None
+        s2 = dict(s, effects=s['effects'] + [now])
+        ch = tricky_scripts.translate(s2, len(s['effects']), flat[ck])
+        if ch.fail or ch.later:
+            why = 'a start script that does not translate (%s)' % (ch.fail or ['a later step'])[0]
+            left[why] = left.get(why, 0) + 1
+            return None
+        calls = []
+        for f, a in ch.calls:
+            b = {}
+            for k, v in a.items():
+                if k == 'InstId':
+                    b[k] = {'instance': ir_of[v]}
+                elif k == 'SplineId' and isinstance(v, tuple) and v[0] == 'rail':
+                    b[k] = {'rail': v[1]}       # IR 1.42: the IR rail (OG's .wdx spline of that index)
+                elif k == 'Vel' and isinstance(v, tuple) and v[0] == tricky_scripts.MESHANIM_VEL:
+                    for c, name in enumerate(('VelX', 'VelY', 'VelZ')):
+                        b[name] = tricky_scripts._hex(v[2][c])      # OG: as given, world space (module note)
+                else:
+                    b[k] = v
+            calls.append([f, b])
+        return calls
+
     for toggle, items in starts:
         calls, srcs, n = [], [], None
         for item in items:
             ck, e = item[:2]
-            gated = item[2:] == ('gated',)
-            now, anim = [], False
-            recs = s['effects'][e]
-            if gated:               # the records after the speed test (its toggle's trigger tests the speed)
-                recs = recs[next(j for j, r in enumerate(recs) if struct.unpack_from('<i', r, 0)[0] ==
-                                 UNKNOWN + SPEED_TEST) + 1:]
-            for r in recs:
-                typ = struct.unpack_from('<i', r, 0)[0]
-                if typ == T_WAIT or typ == UNKNOWN + SPEED_TEST:
-                    break
-                kind = struct.unpack_from('<i', r, 8)[0] if typ == T_NODE else -1
-                if typ == T_NODE and (kind in (ANIM, DELTA, COMBO, MESHANIM) or (gated and kind == ROLLER)):
-                    now.append(r)
-                    anim = True
-                elif typ == T_SIGNAL:
-                    now.append(r)
-                elif typ not in (UNKNOWN_NODE + STATE, UNKNOWN + SOUND):     # the toggle's own actions; a
-                    # sound is played by its trigger's box hit (ogsounds.py, round T7H)
-                    what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
-                        'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
-                    left[what] = left.get(what, 0) + 1
-            if not anim or flat.get(ck) not in ir_of:
+            c = item_calls(ck, e, item[2:] == ('gated',))
+            if c is None:
                 continue
-            s2 = dict(s, effects=s['effects'] + [now])
-            ch = tricky_scripts.translate(s2, len(s['effects']), flat[ck])
-            if ch.fail or ch.later:
-                why = 'a start script that does not translate (%s)' % (ch.fail or ['a later step'])[0]
-                left[why] = left.get(why, 0) + 1
-                continue
-            for f, a in ch.calls:
-                b = {}
-                for k, v in a.items():
-                    if k == 'InstId':
-                        b[k] = {'instance': ir_of[v]}
-                    elif k == 'SplineId' and isinstance(v, tuple) and v[0] == 'rail':
-                        b[k] = {'rail': v[1]}       # IR 1.42: the IR rail (OG's .wdx spline of that index)
-                    elif k == 'Vel' and isinstance(v, tuple) and v[0] == tricky_scripts.MESHANIM_VEL:
-                        for c, name in enumerate(('VelX', 'VelY', 'VelZ')):
-                            b[name] = tricky_scripts._hex(v[2][c])      # OG: as given, world space (module note)
-                    else:
-                        b[k] = v
-                calls.append([f, b])
+            calls += c
             srcs.append(e)
             n = flat[ck] if n is None else n
         if not calls:
@@ -298,4 +311,66 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None):
     for what, c in sorted(left.items()):
         unsupported.append({'source': 'og:%s.WFX:effects' % up,
                             'what': '%d %s in a toggle\'s applied effect: not run (OG.md 17.2)' % (c, what)})
+    # a Cracked object's break (round T7S, OG.md 25): its slot-4 effect as its expire script, which pc/tracks' Cracked
+    # runs at strength 0 (hits.cpp): State 2 on itself -> MakeDead, an apply -> what the applied effect starts on its
+    # target (the junk twin's MakeMeshAnim) and MakeDead where that effect holds a State 2
+    left = {}
+    for ck, (_, _, brk) in sorted((cracked or {}).items(), key=lambda kv: flat[kv[0]]):
+        n = flat[ck]
+        if n not in ir_of:
+            continue
+        calls = []
+        for t, b in _og_records(fx, brk):
+            if t == NODE and len(b) >= 12 and struct.unpack_from('<2i', b, 4) == (STATE, STATE_DEAD):
+                calls.append(['MakeDead', {'InstId': 'self', 'Type': tricky_scripts.STATE_DEAD[STATE_DEAD]}])
+            elif t == APPLY and len(b) >= 16:
+                tc, ti = struct.unpack_from('<H', b, 4)[0], struct.unpack_from('<H', b, 8)[0]
+                te = struct.unpack_from('<i', b, 12)[0]
+                c = item_calls((tc, ti), te) if 0 <= te < len(s['effects']) else None
+                calls += c or []
+                if flat.get((tc, ti)) in ir_of and any(
+                        tt == NODE and len(bb) >= 12 and struct.unpack_from('<2i', bb, 4) == (STATE, STATE_DEAD)
+                        for tt, bb in _og_records(fx, te)):
+                    calls.append(['MakeDead', {'InstId': {'instance': ir_of[flat[(tc, ti)]]},
+                                               'Type': tricky_scripts.STATE_DEAD[STATE_DEAD]}])
+            else:
+                what = 'record %d (a sound: not played)' % t if t == SOUND else 'record %d' % t
+                left[what] = left.get(what, 0) + 1
+        if not calls:
+            continue
+        if chunk is None:
+            chunk = {'scripts': [], 'bindings': []}
+        src = 'og:%s.WFX:effect:%d' % (up, brk)
+        for k, sc in enumerate(chunk['scripts']):
+            if sc['calls'] == calls:
+                break
+        else:
+            k = len(chunk['scripts'])
+            chunk['scripts'].append({'calls': calls, 'source': src})
+            out.provenance.setdefault('scripts', []).append({'id': src, 'src': {'event': 'expire', 'instance': n}})
+        bind = [bd for bd in chunk['bindings'] if bd['instance'] == ir_of[n]]
+        if bind and 'expire' in bind[0]:
+            left['a Cracked break on an instance with an expire script'] = \
+                left.get('a Cracked break on an instance with an expire script', 0) + 1
+        elif bind:
+            bind[0]['expire'] = k
+        else:
+            chunk['bindings'].append({'instance': ir_of[n], 'expire': k})
+            chunk['bindings'].sort(key=lambda bd: bd['instance'])
+    for what, c in sorted(left.items()):
+        unsupported.append({'source': 'og:%s.WFX:effects' % up,
+                            'what': '%d %s in a Cracked break (slot 4): not run (OG.md 25)' % (c, what)})
     return chunk
+
+
+def _og_records(fx, e):
+    """OG effect @p e's records up to its first wait or speed test: [(OG type, the record, header included)]."""
+    n, off = fx['effect_index'][e]
+    out, p = [], off
+    for _ in range(n):
+        t, size = struct.unpack_from('<HH', fx['stream'], p)
+        if t in (WAIT, SPEED_TEST):
+            break
+        out.append((t, fx['stream'][p:p + size]))
+        p += size
+    return out

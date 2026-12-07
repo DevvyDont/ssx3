@@ -75,6 +75,8 @@ MESHANIM = 20               # cMeshAnim (0x12d4f8): the debris a breakable's hit
 ZBOOST_SNAP = 40000.0       # cm: 0x128450 compares the gap below the target with gp-29868 (0x2c1b44 = 40,000.0)
 RIDER_SPHERE = 100.0        # cm: the rider sphere the port's forces test (race.cpp kRiderSphere) [I: OG's own]
 HIT_SLOT = 1
+CRACKED = 14                # Cracked (112 bytes, ctor 0x12b3d0): Tricky's (TRICKY.md 20.2), its fields 4 bytes earlier
+BREAK_SLOT = 4              # the slot its update runs at strength 0 (0x12b5a4: 0x222970(.., 4)), the break
 F_DRAWN, F_HITS, F_SOLID = 0x1, 0x20, 0x80
 M_NONE, M_MESH, M_BOX, M_BODY = 0, 1, 2, 3
 SERIAL = 'SLUS_200.95'
@@ -164,6 +166,34 @@ def _roller_ok(b):
     """Whether node payload @p b is a Roller with no model of its own (+20..+28 zero: 0x124468's test; every Roller on
     the disc) and a mass (+8) above 0."""
     return len(b) >= 28 and _i(b, 4) == ROLLER and all(_f(b, o) == 0.0 for o in (20, 24, 28)) and _f(b, 8) > 0.0
+
+
+def cracked(fx, instances):
+    """{(cell, index): (strength km/h, hit effect, break effect)} of the solid objects that crack and break (round T7S;
+    OG.md 25): a hit chain of one Cracked node (14) on its own instance, beside sounds only, with a break (slot 4).
+    OG's Cracked is Tricky's (0x12b3d0 / 0x12b788 / 0x12b520 = TRICKY.md 20.2's 0x145458 / 0x145808 / 0x1455a0): +8 the
+    lifetime x 60 (+52), +12 the strength (+60), a 30-frame cooldown; the node's first hit is the contact that made it;
+    a hit takes |Direct . Normal x Vel| x 0.036 off the strength (gp-29796); at strength <= 0 the update runs slot 4.
+    The rider-object test runs the hit chain before the solid response (0x10f6cc, 0x10f6d4), and the break makes the
+    object dead (State 2), so the object stops a rider only until a hit breaks it (Elysium's dividerglass: 2 km/h).
+    A lifetime <= 0 never counts down (0x12b53c `blez`); a positive one (none on the disc) is not mapped. Hit-only
+    panes (not solid: Megaplex's GlassPane under its GlassSurface) are not taken here (build lists them)."""
+    out = {}
+    for cell, k, ins in instances:
+        e = _hit_effect(fx, ins)
+        if e < 0 or not ins['flags'] & F_SOLID or ins['method'] not in (M_MESH, M_BOX):
+            continue
+        recs = records(fx, e)
+        ns = nodes(recs)
+        if len(ns) != 1 or ns[0][0] != CRACKED or len(ns[0][1]) < 12 or \
+                any(t not in (NODE, SOUND) for t, _ in recs):
+            continue
+        life, strength = _f(ns[0][1], 8), _f(ns[0][1], 12)
+        slots = fx['slots'][ins['slots']]
+        brk = slots[BREAK_SLOT] if len(slots) > BREAK_SLOT else -1
+        if life <= 0.0 and strength > 0.0 and brk >= 0:
+            out[(cell, k)] = (strength, e, brk)
+    return out
 
 
 def roller_record(fx, e):
@@ -264,7 +294,8 @@ def _debris(fx, recs, by_ck):
 
 def twins(fx, instances):
     """The junk twins (cell, index) of @p instances (ogobjects.instances) that a hit throws as debris: kept as hidden
-    instances (IR 1.7 `hidden`) for the hitting object's start script (MakeMeshAnim, ogscripts)."""
+    instances (IR 1.7 `hidden`) for the hitting object's start script (MakeMeshAnim, ogscripts), and those a Cracked
+    object's break throws (its expire script; round T7S)."""
     by_ck = {(cell, k): ins for cell, k, ins in instances}
     out = set()
     for cell, k, ins in instances:
@@ -279,7 +310,17 @@ def twins(fx, instances):
                 recs = recs[:n]
                 break
         out |= {ck for ck, _ in _debris(fx, recs, by_ck)}
+    for _, _, brk in cracked(fx, instances).values():      # a Cracked object's break (slot 4: round T7S)
+        out |= {ck for ck, _ in _debris(fx, _ungated(records(fx, brk)), by_ck)}
     return out
+
+
+def _ungated(recs):
+    """@p recs up to the first wait (record 3) or speed test (record 4)."""
+    for n, (t, _) in enumerate(recs):
+        if t in (WAIT, SPEED_TEST):
+            return recs[:n]
+    return recs
 
 
 def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_shown=frozenset(), starts=None):
@@ -294,6 +335,7 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
     speed test; Mesa's rolling pipes, round T7Q); run when the group starts (ogscripts.build).
     @return ([behaviour], Counter of what was mapped)"""
     by_ck = {(cell, k): ins for cell, k, ins in instances}
+    crk = cracked(fx, instances)
     sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
     out, mapped, other, started = [], Counter(), Counter(), Counter()
     toggles = {}                    # target (cell, k) -> [trigger boxes], in the instances' order
@@ -445,6 +487,16 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 prov.setdefault('behaviours', []).append({'id': me, 'src': src_p})
             elif kind == ROLLER and roller_record(fx, e) is not None:
                 mapped['Roller (a collide script)'] += 1        # ogscripts.py: MakeObject + AddRoller
+            elif kind == CRACKED and (cell, k) in crk and me in ir_ids:
+                strength, _, brk = crk[(cell, k)]
+                out.append({'kind': 'cracked', 'instance': me, 'covers': [], 'strength': _h(strength),
+                            'source': src})     # IR 1.9: pc/tracks/hits.cpp; the break: its expire script
+                mapped['Cracked (pc/tracks)'] += 1
+                prov.setdefault('behaviours', []).append({'id': me, 'src': {
+                    'name': nm, 'node': 'Cracked', 'effect': e, 'break': brk, 'rule': 'og:%s:elf:0x12b3d0, '
+                    '0x12b788, 0x12b520 (Tricky\'s 0x145458, 0x145808, 0x1455a0)' % SERIAL}})
+            elif kind == CRACKED and not ins['flags'] & F_SOLID:
+                other['node 14 (Cracked) on a hit-only pane under a ride surface (OG.md 25)'] += 1
             elif not (kind == STATE and is_dead and (picks or me in ir_ids)):
                 other['node %d (%s)' % (kind, NODE_NAMES.get(kind, '?'))] += 1
         if (is_dead or any(t == APPLY for t, _ in recs)) and nm in keep_shown:

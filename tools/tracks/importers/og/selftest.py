@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.append(str(HERE.parent / 'tricky'))
+sys.path.append(str(HERE.parents[1]))         # tools/tracks: ir (ogbehaviours -> tricky race)
 import bigf  # noqa: E402
 import ogaip  # noqa: E402
 import shps  # noqa: E402
@@ -63,6 +64,7 @@ def main():
           fails)
     check(wdf.roundtrip(data, w), '.wdf: the chunk re-encodes byte-identical (size rounded up by 8)', fails)
     # the Showoff tail (OG.md 21.1): sub-cell 0 lists its 1 entry in Showoff only, then in every mode
+    import ogbehaviours
     import ogobjects
     import ogsurfaces
     sub = wdf.chunks(data, w)[0][1]['sub']
@@ -78,6 +80,16 @@ def main():
     check(g['surface'] == ogsurfaces.GLASS and not g['wall'] and sol['surface'] == -1 and sol['wall'] and
           not ogobjects.collision_part(dict(ins, w_fe=0xFFFF), True, 't')['wall'],
           'objects: +0xFE 14 rides as glass, no wall; 0xFFFF is a wall unless passed through', fails)
+    # a solid object whose hit chain is a Cracked node (OG.md 25): mapped with its strength and break (slot 4); not when
+    # hit-only, nor with a lifetime that counts down
+    def crk(life):
+        return struct.pack('<HHi2f', 0, 16, 14, life, 2.0)
+    fx = {'stream': crk(0.0) + struct.pack('<HH2i', 0, 12, 5, 2) + crk(1.0), 'effect_index': [(1, 0), (1, 16), (1, 28)],
+          'slots': [[-1, 0, -1, -1, 1, -1, -1], [-1, 2, -1, -1, 1, -1, -1]]}
+    inst = [(0, 0, {'flags': 0xA1, 'method': 2, 'slots': 0}), (0, 1, {'flags': 0x21, 'method': 1, 'slots': 0}),
+            (0, 2, {'flags': 0xA1, 'method': 1, 'slots': 1})]
+    check(ogbehaviours.cracked(fx, inst) == {(0, 0): (2.0, 0, 1)},
+          'behaviours: a solid Cracked object (strength 2, break slot 4); not hit-only, not with a lifetime', fails)
     # .aip: one race line, one AI path, 8 lanes on AI path 0
     path = struct.pack('<III', 0, 1, 1) + struct.pack('<9f', *([0.0] * 9)) + struct.pack('<4f', 1.0, 0.0, 0.0, 100.0)
     path += struct.pack('<iiff', 9, 0, 50.0, 60.0)
