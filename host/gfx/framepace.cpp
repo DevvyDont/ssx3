@@ -38,6 +38,9 @@ int gGameplay = 1;                  ///< round O2: a race, not paused (GfxPaceSe
 unsigned int gGen = ~0u;            ///< the settings' generation last read
 int gRenderThread = -1;             ///< round R1: settings render_thread (read once; -1: not yet)
 int gRtCheck;                       ///< round R1: SSX3_RT_CHECK=1: the render thread's ownership rules checked
+// round FP1: test switches, off by default (notes/port/RENDERTHREAD.md section 14)
+int gStressUs;                      ///< SSX3_PACE_STRESS=US: random pauses of up to US us in the hand-over's windows
+int gGuard;                         ///< SSX3_PACE_GUARD=1: guard bytes after the pacer's arrays; 2: + heap walks
 
 /** Round R1: settings render_thread (SSX3_RENDER_THREAD), read once: pictures drawn by a host thread of its own. */
 int RenderThreadWanted()
@@ -118,18 +121,100 @@ void ReadMode()
     }
 }
 
-/** Grows @p *array to hold @p n items of @p size bytes. @return 0 on no memory */
+const int kGuardBytes = 32;         ///< round FP1, SSX3_PACE_GUARD: bytes after each array's last item
+const unsigned char kGuardByte = 0xA7;
+
+/**
+ * Grows @p *array to hold @p n items of @p size bytes (SSX3_PACE_GUARD: and kGuardBytes guard bytes after the last).
+ * @return 0 on no memory
+ */
 int Reserve(void** array, int* max, int n, int size)
 {
     if (n <= *max)
         return 1;
     int want = n + n / 2 + 16;
-    void* p = realloc(*array, (size_t)want * (size_t)size);
+    size_t bytes = (size_t)want * (size_t)size;
+    void* p = realloc(*array, bytes + (gGuard ? kGuardBytes : 0));
     if (!p)
         return 0;
+    if (gGuard)
+        memset((char*)p + bytes, kGuardByte, kGuardBytes);
     *array = p;
     *max = want;
     return 1;
+}
+
+/**
+ * Round FP1, SSX3_PACE_GUARD: @p array's guard bytes (after @p max items of @p size bytes) are intact, else fatal
+ * (@p what names the array, @p where the check).
+ */
+void GuardCheck(const void* array, int max, int size, const char* what, const char* where)
+{
+    if (!gGuard || !array || max <= 0)
+        return;
+    const unsigned char* g = (const unsigned char*)array + (size_t)max * (size_t)size;
+    for (int i = 0; i < kGuardBytes; i++)
+        if (g[i] != kGuardByte)
+            HostFatal("pace", "SSX3_PACE_GUARD: %s written past its end (%d items of %d bytes; byte %d after it is "
+                      "0x%02X) at %s", what, max, size, i, g[i], where);
+}
+
+#ifdef _WIN32
+extern "C" __declspec(dllimport) void* __stdcall GetProcessHeap(void);
+extern "C" __declspec(dllimport) int __stdcall HeapValidate(void* heap, unsigned long flags, const void* mem);
+#endif
+const char* gHeapGood = "start";    ///< round FP1, SSX3_PACE_GUARD=2: the last heap walk that passed
+
+/**
+ * Round FP1, SSX3_PACE_GUARD=2 (Windows): the process heap (malloc's, the UCRT's) walked (HeapValidate) at @p where;
+ * damage is fatal, naming the last walk that passed (on either thread): it was done in between. Only that heap: the
+ * process's others (the driver's) may be unserialized, and a walk while their owner uses them reports damage that is
+ * not there (or raises 0xC0000374 itself: 4 of round FP1's first 9 runs).
+ */
+void GuardHeaps(const char* where)
+{
+#ifdef _WIN32
+    if (gGuard < 2)
+        return;
+    if (!HeapValidate(GetProcessHeap(), 0, 0))
+        HostFatal("pace", "SSX3_PACE_GUARD=2: the process heap is damaged at %s (the last walk that passed: %s)", where,
+                  __atomic_load_n(&gHeapGood, __ATOMIC_ACQUIRE));
+    __atomic_store_n(&gHeapGood, where, __ATOMIC_RELEASE);
+#else
+    (void)where;
+#endif
+}
+
+/** Round FP1, SSX3_PACE_GUARD: the guard bytes of kept tick list @p d's arrays, at @p where. */
+void GuardList(const sGfxDrawList& d, const char* where)
+{
+    GuardCheck(d.mVertices, d.mMaxVertices, sizeof(sGfxVertex), "a tick's vertices", where);
+    GuardCheck(d.mDraws, d.mMaxDraws, sizeof(sGfxDraw), "a tick's draws", where);
+    GuardCheck(d.mRecords, d.mMaxRecords, sizeof(sGfxRecord), "a tick's records", where);
+    GuardCheck(d.mViews, d.mMaxViews, sizeof(sGfxView), "a tick's views", where);
+    GuardCheck(d.mPasses, d.mMaxPasses, sizeof(sGfxPass), "a tick's passes", where);
+    GuardCheck(d.mZSamples, d.mMaxZSamples, sizeof(sGfxZSample), "a tick's depth reads", where);
+    GuardCheck(d.mProjs, d.mMaxProjs, sizeof(sGfxProj), "a tick's projections", where);
+    GuardCheck(d.mFx, d.mMaxFx, sizeof(sGfxFx), "a tick's effects", where);
+    GuardCheck(d.mFxData, d.mMaxFxData, 1, "a tick's effect data", where);
+}
+
+/**
+ * Round FP1, SSX3_PACE_STRESS=US: a random pause of up to US microseconds (on about half the calls), so the two
+ * threads' steps around the hand-over interleave in more ways than they do at full speed.
+ */
+void Stress()
+{
+    if (gStressUs <= 0)
+        return;
+    static __thread unsigned int s;
+    if (!s)
+        s = (unsigned int)(HostMonotonicNs() ^ (unsigned long long)(size_t)&s) | 1u;
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    if (s & 1)
+        HostSleepNs((unsigned long long)((s >> 1) % (unsigned int)gStressUs) * 1000ull);
 }
 
 /** @p n items of @p size bytes from @p src into @p *array. @return 0 on no memory */
@@ -465,6 +550,7 @@ private:
     void checkRender(const char* what) const;
     void checkPicture();
     unsigned long long olderHash() const;
+    void guardRender(const char* where);
 
     cGfxBackend* mReal;
     pthread_mutex_t mMutex;
@@ -582,6 +668,12 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     const char* trace = getenv("SSX3_PACE_TRACE");
     if (trace && *trace && !(mTrace = fopen(trace, "w")))
         HostLog("pace", "SSX3_PACE_TRACE: cannot write %s", trace);
+    const char* stress = getenv("SSX3_PACE_STRESS");   // round FP1: the test switches (before any array grows)
+    gStressUs = stress ? atoi(stress) : 0;
+    const char* guard = getenv("SSX3_PACE_GUARD");
+    gGuard = guard ? atoi(guard) : 0;
+    if (gStressUs > 0 || gGuard > 0)
+        HostLog("pace", "test switches: SSX3_PACE_STRESS=%d us, SSX3_PACE_GUARD=%d", gStressUs, gGuard);
 }
 
 cGfxPaceBackend::~cGfxPaceBackend()
@@ -607,6 +699,8 @@ cGfxPaceBackend::~cGfxPaceBackend()
     if (mTrace)
         fclose(mTrace);
     delete mReal;
+    if (gPacer == this)
+        gPacer = 0;                 // round FP1: StopAtExit and GfxPaceDrop find no freed pacer
 }
 
 /** Puts the newer tick's records and views back as the game made them (before it becomes the older one). */
@@ -666,13 +760,8 @@ void cGfxPaceBackend::match()
     int size = 64;
     while (size < 2 * a.mNumRecords)
         size *= 2;
-    if (size > mHashSize) {
-        int* h = (int*)realloc(mHash, sizeof(int) * (size_t)size);
-        if (!h)
-            return;
-        mHash = h;
-        mHashSize = size;
-    }
+    if (!Reserve((void**)&mHash, &mHashSize, size, sizeof(int)))
+        return;
     if (!Reserve((void**)&mUsed, &mMaxUsed, a.mNumRecords, 1))
         return;
     memset(mHash, 0xFF, sizeof(int) * (size_t)size);
@@ -1129,6 +1218,7 @@ void cGfxPaceBackend::draw(float alpha)
         moveImmediate(b, alpha);
     if (mTrace)
         traceFx(b, alpha);
+    Stress();
     Lock lock(this);
     mReal->BeginFrame(b);
     mReal->Draw(b);
@@ -1178,6 +1268,8 @@ int cGfxPaceBackend::copyTick(sTick& t, const sGfxDrawList& list)
 
 void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
 {
+    if (__atomic_load_n(&mStop, __ATOMIC_ACQUIRE))
+        return;                             // round FP1: the render thread was stopped (the process exits: StopThread)
     unsigned long long now = HostMonotonicNs();
     ReadMode();                             // round O2: the settings, the game's state and the focus, live
     if (gMode == 1 && !gKeep) {
@@ -1213,8 +1305,15 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         restoreNewer();
     mOlder = mNewer;
     mNewer ^= 1;
+    if (gGuard && (mNewer < 0 || mNewer > 2))   // round FP1: the slot main copies into is one of mTicks
+        HostFatal("pace", "SSX3_PACE_GUARD: main would copy tick %d into mTicks[%d], past the array (render thread "
+                  "%s)", list.mFrame, mNewer, mThreadOn ? "on" : mStop ? "stopped" : "never started");
     sTick& t = mTicks[mNewer];
+    GuardList(t.mList, "main, before its copy");
+    GuardHeaps("main, before its copy");
     int ok = copyTick(t, list);
+    GuardList(t.mList, "main, after its copy");
+    GuardHeaps("main, after its copy");
     mLogCopyBytes += (double)list.mNumVertices * sizeof(sGfxVertex) + (double)list.mNumDraws * sizeof(sGfxDraw)
                      + (double)list.mNumRecords * sizeof(sGfxRecord);
     if (!ok) {
@@ -1249,6 +1348,8 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         mLastPresentNs = now;
         scheduleNext(now);
         draw(1.0f);
+        if (gGuard)                         // round FP1
+            guardRender("main, after a picture");
         if (mTrace)
             fprintf(mTrace, "P %llu %d %d 1.000\n", now, list.mFrame, mSubFrame);
     }
@@ -1344,6 +1445,8 @@ int cGfxPaceBackend::Present(unsigned long long untilNs, unsigned long long dead
     PlatPerfPresenterBegin();       // round P1: a picture in main's wait counts as main's work (CPU TIME)
     draw(alpha);
     PlatPerfPresenterEnd();
+    if (gGuard)                     // round FP1
+        guardRender("main, after a picture");
     unsigned long long cost = HostMonotonicNs() - now;
     cost = cost < kMaxCostNs ? cost : kMaxCostNs;
     mCostNs = cost > mCostNs ? (mCostNs + cost) / 2 : (mCostNs * 15 + cost) / 16;  // rises fast, falls slowly
@@ -1378,6 +1481,8 @@ void StopAtExit()
 {
     if (gPacer)
         gPacer->StopThread();
+    if (gStressUs > 0)          // round FP1, SSX3_PACE_STRESS: a main thread still drawing meets the stopped pacer
+        HostSleepNs(100000000ull);
 }
 
 /** SSX3_RT_CHECK: the render side's state is the render thread's alone once it runs. */
@@ -1422,6 +1527,29 @@ void cGfxPaceBackend::checkPicture()
             }
         }
     }
+}
+
+/** Round FP1, SSX3_PACE_GUARD: the guard bytes of the render side's pair and its own arrays, at @p where. */
+void cGfxPaceBackend::guardRender(const char* where)
+{
+    for (int k = 0; k < mHave; k++)
+        GuardList(mTicks[k ? mOlder : mNewer].mList, where);
+    GuardCheck(mRecords, mMaxRecords, sizeof(sRecordLerp), "the record lerps", where);
+    GuardCheck(mViews, mMaxViews, sizeof(sViewLerp), "the view lerps", where);
+    GuardCheck(mOut, mMaxOut, sizeof(sGfxModelVertex), "the characters' vertices", where);
+    GuardCheck(mProjLerps, mMaxProjLerps, sizeof(sProjLerp), "the projection lerps", where);
+    GuardCheck(mProjMap, mMaxProjMap, sizeof(int), "the projection map", where);
+    GuardCheck(mFxPair, mMaxFxPair, sizeof(int), "the effects' pairs", where);
+    GuardCheck(mFxDrawA, mMaxFxDrawA, sizeof(int), "the older effects' draws", where);
+    GuardCheck(mFxDrawB, mMaxFxDrawB, sizeof(int), "the newer effects' draws", where);
+    GuardCheck(mFxUsed, mMaxFxUsed, 1, "the strips' used marks", where);
+    GuardCheck(mInvA, mMaxInvA, sizeof(double[4][4]), "the older projections' inverses", where);
+    GuardCheck(mInvAOk, mMaxInvAOk, 1, "the inverses' marks", where);
+    GuardCheck(mPic, mMaxPic, sizeof(sGfxVertex), "the picture's vertices", where);
+    GuardCheck(mSaves, mMaxSaves, sizeof(sDrawSave), "the draw saves", where);
+    GuardCheck(mHash, mHashSize, sizeof(int), "the record hash", where);
+    GuardCheck(mUsed, mMaxUsed, 1, "the records' used marks", where);
+    GuardHeaps(where);
 }
 
 void cGfxPaceBackend::CheckFree(const char* what)
@@ -1477,11 +1605,12 @@ void cGfxPaceBackend::StopThread()
         return;
     int self = pthread_equal(pthread_self(), mThread);
     pthread_mutex_lock(&mHand);
-    mStop = 1;
+    int again = mStop;
+    __atomic_store_n(&mStop, 1, __ATOMIC_RELEASE);
     pthread_cond_broadcast(&mHandCv);
     pthread_mutex_unlock(&mHand);
-    if (self)
-        return;                             // (a fatal error on the render thread itself: no join)
+    if (self || again)
+        return;                             // (a fatal error on the render thread itself: no join; stopped already)
     unsigned long long until = HostMonotonicNs() + 500000000ull;
     while (!__atomic_load_n(&mStopped, __ATOMIC_ACQUIRE) && HostMonotonicNs() < until)
         HostSleepNs(1000000);
@@ -1489,9 +1618,14 @@ void cGfxPaceBackend::StopThread()
         pthread_join(mThread, 0);
     else
         HostLog("pace", "render thread: still drawing 0.5 s after the stop: exiting without it");
-    mThreadOn = 0;
+    // round FP1: mThreadOn stays 1. exit() may run on another thread (SSX3_CTL's "exit") while main still runs the
+    // game: main's EndFrame then returns at once (mStop). With mThreadOn 0 it took the single-threaded path, whose
+    // two slots (mNewer ^= 1) do not include the render thread's third: from slot 2 it copied the tick into
+    // mTicks[3], past the array, growing "arrays" read from the members after it (a realloc of a wild pointer: the
+    // heap reported a corruption, 0xC0000374, in copyTick; notes/port/RENDERTHREAD.md section 14).
     HostLog("pace", "render thread: stopped; main waited %u times for it to take a tick (%.2f ms in all, %.2f ms at "
-            "most) in %u ticks", mFenceWaits, mFenceNs / 1e6, mFenceMaxNs / 1e6, mPubSeq);
+            "most) in %u ticks; its newer tick in slot %d", mFenceWaits, mFenceNs / 1e6, mFenceMaxNs / 1e6, mPubSeq,
+            mNewer);
 }
 
 /**
@@ -1501,6 +1635,7 @@ void cGfxPaceBackend::StopThread()
  */
 void cGfxPaceBackend::publish(const sGfxDrawList& list, unsigned long long now)
 {
+    Stress();
     pthread_mutex_lock(&mHand);
     if (mTakenSeq != mPubSeq) {
         unsigned long long t0 = HostMonotonicNs();
@@ -1517,8 +1652,14 @@ void cGfxPaceBackend::publish(const sGfxDrawList& list, unsigned long long now)
     if (gRtCheck && mHave > 0 && (w == mNewer || (mHave == 2 && w == mOlder)))
         HostFatal("pace", "SSX3_RT_CHECK: main would write slot %d, which the render thread holds", w);
     pthread_mutex_unlock(&mHand);
+    Stress();
     sTick& t = mTicks[w];
+    GuardList(t.mList, "main, before its copy");
+    GuardHeaps("main, before its copy");
     int ok = copyTick(t, list);
+    GuardList(t.mList, "main, after its copy");
+    GuardHeaps("main, after its copy");
+    Stress();
     t.mSubmitNs = now;
     t.mVblank = HostVblankCount();
     t.mPeriodNs = HostVblankPeriodNs();
@@ -1559,6 +1700,7 @@ void cGfxPaceBackend::take()
     mHeldOlderSeq = mHave == 2 ? mTicks[mOlder].mSeq : mTicks[mNewer].mSeq;
     pthread_cond_broadcast(&mHandCv);       // (main may wait for this: the fence)
     pthread_mutex_unlock(&mHand);
+    Stress();
     sTick& t = mTicks[mNewer];
     log(t.mList, pictures);
     mLogCopyBytes += (double)t.mList.mNumVertices * sizeof(sGfxVertex) + (double)t.mList.mNumDraws * sizeof(sGfxDraw)
@@ -1624,9 +1766,12 @@ unsigned long long cGfxPaceBackend::picture()
         mLogMaxGapNs = now - mLastPresentNs;
     mLastPresentNs = now;
     scheduleNext(now);
+    Stress();
     PlatPerfPresenterBegin();               // the picture's CPU time counts as presenter time (CPU TIME)
     draw(alpha);
     PlatPerfPresenterEnd();
+    if (gGuard)                             // round FP1: the pair's arrays and the render thread's own
+        guardRender("the render thread, after a picture");
     mOwed = 0;
     unsigned long long cost = HostMonotonicNs() - now;
     cost = cost < kMaxCostNs ? cost : kMaxCostNs;
@@ -1674,6 +1819,7 @@ void cGfxPaceBackend::RenderLoop()
             continue;
         }
         pthread_mutex_unlock(&mHand);
+        Stress();
         unsigned long long wait = picture();
         if (wait)                           // a precise sleep, in steps of at most 1 ms (a new tick is taken soon)
             HostSleepNs(wait < 1000000ull ? wait : 1000000ull);
