@@ -41,7 +41,8 @@
 // SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test),
 // SSX3_NET_TEST_TABLES=HEX (round N6: the race tables' hash a client sends, as a save's career would make it),
 // SSX3_NET_LOAD_DELAY=MS (round OL3: a slow loader: its load screen and its "loaded" are held until MS after the load
-// began; PcNetLoadHold).
+// began; PcNetLoadHold), SSX3_NET_EXIT_HOLD=MS (round OL3b: the exit waits MS ms after the session's teardown, so the
+// game's thread runs frames past it, as a slow exit's would; AtExit).
 //
 // Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
@@ -1282,7 +1283,9 @@ void Frame(struct cGame* game)
         }
     }
     pthread_mutex_lock(&g.mu);
-    if (g.opened || Open()) {
+    // round OL3b: the mode again, under the lock: an exit on another thread (AtExit) may have ended the session while
+    // this frame waited for it
+    if (g.mode != kOff && (g.opened || Open())) {
         if (g.mode == kServer) {
             ServerFrame(game, PlatNetNowNs());
         } else if (g.started && PcRaceFinished()) {
@@ -1351,12 +1354,23 @@ void Finish(const char* when)
     PrintMemory(when);
 }
 
-/** At exit: the statistics and goodbye. */
+/**
+ * At exit: the statistics and goodbye; the session is off from here (as after every Finish). Round OL3b: exit() runs
+ * on the thread that called it (SSX3_CTL's "exit", a hub stub's stop), so the game's thread can still run a frame or
+ * more before the process ends: with the mode off, Frame (which looks again under the lock) leaves the torn-down
+ * server or client alone. SSX3_NET_EXIT_HOLD=MS (a test) widens that window.
+ */
 void AtExit()
 {
+    const char* e = getenv("SSX3_NET_EXIT_HOLD");
     pthread_mutex_lock(&g.mu);
     Finish("exit");
+    g.mode = kOff;
     pthread_mutex_unlock(&g.mu);
+    if (e && atoi(e) > 0) {
+        fprintf(stderr, "[net] SSX3_NET_EXIT_HOLD: the exit waits %d ms after the session's teardown\n", atoi(e));
+        PlatNetSleepUs((unsigned)atoi(e) * 1000u);
+    }
 }
 
 /**
