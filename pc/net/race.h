@@ -107,9 +107,18 @@ int PcRaceLoad(const PcRaceDesc* d, int localSlot);
 
 /**
  * Abandons the running race (online N1C, a client's resync after a desync): its next frame goes back to the front end,
- * where PcRaceLoad loads it again. Nothing happens without a running race.
+ * where PcRaceLoad loads it again. Round N10: a race still loading is left at its barrier (the load runs to its end
+ * first). Nothing happens without a race loading or running.
  */
 void PcRaceAbort(void);
+
+/**
+ * Round N10, a test fault (SESSION.md section 25): SSX3_NET_SERVER_CRASH=load|end|T makes the race's server (with
+ * SSX3_DEDICATED) crash, as a fault would, at point @p point: "load" (its barrier, with a player connected and
+ * loading), "end" (the race's end, before the standings: the players are in their results) or "tick" at race tick
+ * @p tick = T. A write to address 8: the platform's crash report (and on Windows its minidump), then the exit.
+ */
+void PcRaceCrashTest(const char* point, int tick);
 
 /** Round N3E: leaves the running race for the menus at once (the online pause menu's Quit; @p why for the log). */
 void PcRaceLeave(const char* why);

@@ -163,7 +163,9 @@ struct Client : public PcHubSink {
         add(kPcHubResultsChanged, 0, 0, 0, r.track.title);
         if (r.outcome != kPcHubRaceFinished)
             HostLog("hub", "race.results: race %d was %s", r.raceId,
-                    r.outcome == kPcHubRaceCalledOff ? "called off (nobody joined in time)" : "not run (no server)");
+                    r.outcome == kPcHubRaceCalledOff ? "called off (nobody joined in time)"
+                    : r.outcome == kPcHubRaceCrashed ? "ended by its server's crash (no standings)"
+                                                     : "not run (no server)");
         if (me_.activeRace > 0 && me_.activeRace == r.raceId) {
             me_.activeRace = 0;         // round H6: the race this account could rejoin is over (Rejoin Race goes)
             add(kPcHubMeChanged, 0, 0, 0, me_.name);
@@ -678,6 +680,13 @@ void PcHubRaceFailureText(int kind, const char* why, bool rejoin, char* title, i
     } else if (kind == kPcHubFailOver) {
         snprintf(title, titleSize, "Race over");
         snprintf(body, bodySize, "That race ended before you got back in.");
+    } else if (kind == kPcHubFailCrashed) {
+        snprintf(title, titleSize, "Race server crashed");
+        snprintf(body, bodySize, "The race server crashed, so the race ended for everyone. No result counts.");
+    } else if (kind == kPcHubFailLost) {
+        snprintf(title, titleSize, "Lost the race server");
+        snprintf(body, bodySize, "The race server stopped answering, so you are back in the hub. No result counts."
+                 "\n(%s)", why ? why : "");
     } else {
         snprintf(title, titleSize, "Could not reach the race server");
         snprintf(body, bodySize, "AUTO rides for you meanwhile. %s when your connection is back.\n(%s)",

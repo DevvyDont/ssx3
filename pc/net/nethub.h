@@ -74,6 +74,13 @@ void PcNetLoadProgress(int percent);
  * @return the slots (0: nothing heard yet, or no client session)
  */
 int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs);
+/**
+ * Round N10 (pc/hub/hubrace.cpp; SESSION.md section 25): the session of the hub race under way failed after its load
+ * (the race server silent, crashed or gone; @p over: the server had ended the race while this client was not racing).
+ * pc/net leaves the race (no exit) and the hub, back after it, shows why (PcHubTakeRaceFailure: kPcHubFailLost, or
+ * kPcHubFailCrashed when the service's race.results says the server crashed; kPcHubFailOver for @p over).
+ */
+void PcHubRaceLost(const char* why, int over);
 
 #ifdef __cplusplus
 }

@@ -122,6 +122,11 @@ extern char str_bronze[];
 extern const char str_ReplayCache[];    // the replay caches' memory tag
 // the game's tagged operator new (cMemMan_alloc), as cReplay::addCache allocates a cache
 void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
+extern "C" unsigned int cMemMan_internalBlockSize(void* block);     // round N10: a heap block's usable size
+extern "C" void* cMemMan_internalResizeBlock(void* old, unsigned int size);
+extern "C" void MUTEX_lock(void* mutex);
+extern "C" void MUTEX_unlock(void* mutex);
+extern void* cMemMan_m_mutex[16];
 
 namespace {
 
@@ -1146,10 +1151,23 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
  * Abandons the running race (online N1C, the client's resync): the next frame goes back to the front end, where
  * PcRaceLoad can load the race again. Nothing happens without a running race.
  */
+extern "C" void PcRaceCrashTest(const char* point, int tick)
+{
+    static const char* const want = getenv("SSX3_NET_SERVER_CRASH");
+    if (!want || !*want || !getenv("SSX3_DEDICATED"))
+        return;
+    int hit = !strcmp(point, "tick") ? (want[0] >= '0' && want[0] <= '9' && tick >= atoi(want)) : !strcmp(want, point);
+    if (!hit)
+        return;
+    HostLog("race", "SSX3_NET_SERVER_CRASH=%s: the server crashes now (%s, race tick %d)", want, point, tick);
+    fflush(stderr);
+    *(volatile int*)(size_t)8 = 0;  // the fault (a test): the crash handler's report, then the exit
+}
+
 extern "C" void PcRaceAbort(void)
 {
-    if (s.phase == kRunning && !s.finished)
-        s.abort = 1;
+    if ((s.phase == kRunning && !s.finished) || s.phase == kLoading || s.phase == kBarrier)
+        s.abort = 1;            // round N10: the load's and the barrier's too (left at the barrier: race_hold)
 }
 
 /**
@@ -1942,6 +1960,97 @@ extern "C" void PcHook_replay_cache_remove(struct cPlayer* player)
     }
 }
 
+namespace {
+
+/**
+ * Round N10 (SESSION.md section 25): the replay's key frames. cReplay::saveFrame writes the whole race's state (the
+ * BE, the game, the AI's riders, the scripts, the crowds, the particles, bucket 1's world objects, the dead bucket,
+ * the focus) into one of ten blocks of FrameBlockSize bytes every second, and cReplayFramePtr::write never checks the
+ * block's end. The PS2's two humans fit in 0x14000 bytes; six humans' frames measured 44-89 KB (the riders about
+ * 33 KB, the world objects 10-38 KB, growing with the riders' spread over the course), so a frame past 0x14000 wrote
+ * over the next block of the game's heap: on the race's server (no presentation pool, so the arena's layout differs
+ * from the clients') the cFlagManager after the last block, whose vtable it zeroed (cBucketMan::updateBucket's crash).
+ */
+enum {
+    kPs2Humans = 2,                 ///< the humans the game's frame blocks were sized for
+    kRaceFrameBlock = 0x28000,      ///< a block of a race with more humans: twice the PS2's 0x14000
+};
+
+/** Which of the replay's frames @p frame is (cReplay::Frames), or -1 (another frame pointer: not grown). */
+int ReplayFrameIndex(const cReplayFramePtr* frame)
+{
+    const cGame* game = SSXApp ? SSXApp->Game : 0;
+    const cReplay* r = game ? game->Replay : 0;
+    for (int i = 0; r && i < r->MaxFrames && i < 16; i++)
+        if ((const cReplayFramePtr*)&r->Frames[i] == frame)
+            return i;
+    return -1;
+}
+
+} // namespace
+
+/**
+ * replay_frame_blocks (cReplay::init, after the PS2's block size, before the blocks are allocated): a descriptor race
+ * with more than two humans gets blocks of kRaceFrameBlock bytes; MaxFrames stays the PS2's ten (the replay keeps as
+ * many seconds). The same on every machine of the race (its server and each client). SSX3_REPLAY_FRAME_BLOCK=N (a test
+ * option, N >= 4096) sets any descriptor race's blocks to N bytes: a small N makes replay_frame_room grow them.
+ * @param replay the replay being set up
+ */
+extern "C" void PcHook_replay_frame_blocks(struct cReplay* replay)
+{
+    cReplay* r = replay;
+    const char* test = getenv("SSX3_REPLAY_FRAME_BLOCK");     // a test option: blocks of N bytes (the growth's test)
+    if (s.phase != kIdle && test && atoi(test) >= 0x1000) {
+        r->FrameBlockSize = atoi(test);
+        HostLog("race", "replay: SSX3_REPLAY_FRAME_BLOCK: %d frame blocks of %d bytes", r->MaxFrames,
+                r->FrameBlockSize);
+        return;
+    }
+    if (s.phase == kIdle || s.desc.humans <= kPs2Humans || r->FrameBlockSize >= kRaceFrameBlock)
+        return;
+    r->FrameBlockSize = kRaceFrameBlock;
+    HostLog("race", "replay: %d frame blocks of %d bytes (%d humans; the PS2's 0x14000 holds two)", r->MaxFrames,
+            r->FrameBlockSize, s.desc.humans);
+}
+
+/**
+ * replay_frame_room (cReplayFramePtr::write, before the copy): when a write would pass the end of a replay frame's
+ * block (its usable size in the game's heap), the block grows to twice its size or more (cMemMan_internalResizeBlock,
+ * the game's own: a new block, the contents copied, the old one freed; in the arena, so a rollback restores it with
+ * the frame) and the frame's pointers move with it. Other frame pointers (the playback manager's save, a loaded
+ * replay's blocks) are left alone. Logged at each growth: with replay_frame_blocks' size it should not happen.
+ * @param frame the frame written to
+ * @param bytes the bytes about to be written
+ */
+extern "C" void PcHook_replay_frame_room(struct cReplayFramePtr* frame, int bytes)
+{
+    cReplayFramePtr* f = frame;
+    if (!f->Block || bytes <= 0)
+        return;
+    MUTEX_lock(cMemMan_m_mutex);
+    unsigned int room = cMemMan_internalBlockSize(f->Block);
+    MUTEX_unlock(cMemMan_m_mutex);
+    unsigned int need = (unsigned int)(f->WriteData - f->Block) + (unsigned int)bytes;
+    if (need <= room)
+        return;
+    int index = ReplayFrameIndex(f);
+    if (index < 0)
+        return;
+    unsigned int grown = room * 2;
+    while (grown < need)
+        grown *= 2;
+    MUTEX_lock(cMemMan_m_mutex);                    // (as the game's resizeBlock, src/mem/memstd.cpp)
+    char* block = (char*)cMemMan_internalResizeBlock(f->Block, (int)grown);
+    MUTEX_unlock(cMemMan_m_mutex);
+    if (!block)
+        HostFatal("race", "replay: frame %d's block cannot grow to %u bytes", index, grown);
+    f->ReadData = block + (f->ReadData - f->Block);
+    f->WriteData = block + (f->WriteData - f->Block);
+    f->Block = block;
+    HostLog("race", "replay: frame %d's block grown from %u to %u bytes (%u needed; race tick %d)", index, room, grown,
+            need, s.phase == kRunning ? s.curTick : -1);
+}
+
 /** race_views (cGame::load's views): a descriptor race has one full-screen view. @return 1 for one view */
 extern "C" int PcHook_race_views(struct cGame* game)
 {
@@ -2082,6 +2191,31 @@ extern "C" int PcHook_race_mp_rules(struct cGameModeMan* gm)
     return s.phase == kLoading;
 }
 
+namespace {
+
+/**
+ * PcRaceAbort's leave (race_hold): the race is over for this process, the game module ends (cGame_exit) and the front
+ * end comes back (a hub race: hook hub_return opens the hub), or SSX3_RACE's next race is asked for.
+ * @return 0 (the frame runs on into cGame_exit's end)
+ */
+int Abandon(struct cGame* game)
+{
+    s.finished = 1;
+    s.leaving = 1;
+    UnpinProfiles();
+    if (s.phase == kRunning)
+        HostLog("race", "race %d aborted after race tick %d: back to the front end", s.races, s.curTick);
+    else
+        HostLog("race", "race %d aborted at its barrier: back to the front end", s.races);
+    s.phase = kRunning;                                         // (the leave's state, as a running race's abort)
+    if (sRaceList[0] && RequestNextFromList())
+        HostLog("race", "back to the front end for the next race");
+    cGame_exit(game, 0);
+    return 0;
+}
+
+} // namespace
+
 /**
  * race_hold (cGame::update's entry): the load barrier and the intro's end. The barrier is the first frame that starts
  * in PreEvent: until PcRaceStart, every frame is skipped whole (no simulation, no game-flow step). With desc.intro 1
@@ -2113,6 +2247,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         ApplyStats(game, "the barrier");
         LogWorn(game);                                          // round N9: the parts the riders wear
     }
+    if (s.phase == kBarrier && s.abort)
+        return Abandon(game);       // round N10: PcRaceAbort during the load (a hub race's lost server): at the barrier
     if (s.phase == kBarrier) {
         if (!s.started && !s.autoStart) {
             s.heldFrames++;
@@ -2143,16 +2279,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
     }
     if (s.phase == kRunning && !s.abort && !s.finished && AbortDue(s.races, s.curTick))
         s.abort = 1;                                            // SSX3_RACE_ABORT (a test fault)
-    if (s.phase == kRunning && s.abort && !s.finished) {
-        s.finished = 1;                                         // PcRaceAbort: the online client's resync
-        s.leaving = 1;
-        UnpinProfiles();
-        HostLog("race", "race %d aborted after race tick %d: back to the front end", s.races, s.curTick);
-        if (sRaceList[0] && RequestNextFromList())
-            HostLog("race", "back to the front end for the next race");
-        cGame_exit(game, 0);
-        return 0;
-    }
+    if (s.phase == kRunning && s.abort && !s.finished)
+        return Abandon(game);                                   // PcRaceAbort: the online client's resync
     if (s.phase == kRunning && game->mCurrentStateID == kGFSM_Finishline)
         s.atFinish = 1;
     if (s.phase == kRunning && !s.finished && s.atFinish && game->mCurrentStateID != kGFSM_Finishline) {
@@ -2164,6 +2292,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
                 sCast.scramble ? ", BXrandom scrambled" : "", s.boxesMax, s.focusMax);
         if (s.log)
             fflush(s.log);
+        PcRaceCrashTest("end", s.curTick);                     // round N10: a test fault (SSX3_NET_SERVER_CRASH)
         LogStandings(game);
         LogPoints(game, "the race's end");
     }

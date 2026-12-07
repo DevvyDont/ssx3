@@ -17,6 +17,7 @@
 #include "camera/camera.h"
 #include "camera/race/racecontroller.h"
 #include "replay/bxreplayframe.h"
+#include "pc_hook.h"
 //100%
 INCLUDE_ASM("replay/frameptr", cReplayFramePtr_initBlock);
 #ifdef SKIP_ASM
@@ -133,6 +134,7 @@ extern "C" void MEM_copy(void* dst, const void* src, int size);
  */
 void cReplayFramePtr::write(const char* src, int n)
 {
+    PC_HOOK(replay_frame_room, this, n); // PC: a replay frame's block grows rather than overrun (pc/net/race.cpp)
     MEM_copy(WriteData, src, n);
     WriteData += n;
     Size += n;
@@ -633,6 +635,7 @@ void cReplay::init()
 {
     FrameBlockSize = 0x14000;
     MaxFrames = 0xC9800 / FrameBlockSize;
+    PC_HOOK(replay_frame_blocks, this); // PC: room for an online race's riders in each frame (pc/net/race.cpp)
     SaveFrameTicks = 0;
     int i = 0;
     do {

@@ -279,6 +279,7 @@ enum PcHubRaceOutcome {
     kPcHubRaceFinished = 0,     ///< "finished" (or no outcome: before H6): the standings are the race's
     kPcHubRaceCalledOff,        ///< "called_off": nobody joined before the server's load cap (no standings)
     kPcHubRaceFailed,           ///< "failed": the race server did not start, or ended with no standings
+    kPcHubRaceCrashed,          ///< round N10: "crashed": the race server crashed (no standings)
 };
 
 /** race.results: the last race (HUB.md section 2.6). */
@@ -411,6 +412,8 @@ enum PcHubRaceFailure {
     kPcHubFailCalledOff,        ///< the service called the race off first (nobody joined in time)
     kPcHubFailNotRun,           ///< the race's server never started
     kPcHubFailOver,             ///< the race ended first (a late rejoin)
+    kPcHubFailLost,             ///< round N10: the race server went silent mid-race (or in its load): back to the hub
+    kPcHubFailCrashed,          ///< round N10: the race server crashed (the service's race.results says so)
 };
 
 /**

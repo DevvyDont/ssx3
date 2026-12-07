@@ -154,6 +154,15 @@ struct cReplay;
 struct cPlayer;
 PC_HOOK_DECL(replay_caches_move, (struct cReplay* replay));
 PC_HOOK_DECL(replay_cache_remove, (struct cPlayer* player));
+/* Round N10 (pc/net/race.cpp; notes/online/SESSION.md section 25): the replay's key frames hold the whole race's
+ * state every second (cReplay::saveFrame), in blocks of a fixed size (cReplay::init: 0x14000 bytes, ten of them) that
+ * cReplayFramePtr::write never checks. Two humans fit (the PS2's); six humans' frames reach 0x14000 and wrote past
+ * their block (the race server's crash, a zeroed cFlagManager). replay_frame_blocks (cReplay::init, before the blocks
+ * are allocated) gives a descriptor race with more than two humans blocks of twice the size; replay_frame_room
+ * (cReplayFramePtr::write, before the copy) grows a replay frame's block when a write would pass its end. */
+struct cReplayFramePtr;
+PC_HOOK_DECL(replay_frame_blocks, (struct cReplay* replay));
+PC_HOOK_DECL(replay_frame_room, (struct cReplayFramePtr* frame, int bytes));
 /* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
  * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
 struct cWorldView;

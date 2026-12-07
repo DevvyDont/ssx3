@@ -831,10 +831,11 @@ struct HttpBackend : public PcHubBackend {
         r.known = true;
         r.raceId = raceId = d.num(o, "race_id", 0);
         r.fromLobby = d.flag(o, "from_lobby");
-        char outcome[16];           // round H6: how it ended ("finished"; "called_off", "failed": no standings)
-        d.str(o, "outcome", outcome, sizeof outcome);
+        char outcome[16];           // round H6: how it ended ("finished"; "called_off", "failed": no standings;
+        d.str(o, "outcome", outcome, sizeof outcome);   // round N10: "crashed", the server crashed)
         r.outcome = !strcmp(outcome, "called_off") ? kPcHubRaceCalledOff
                     : !strcmp(outcome, "failed")   ? kPcHubRaceFailed
+                    : !strcmp(outcome, "crashed")  ? kPcHubRaceCrashed
                                                    : kPcHubRaceFinished;
         track(d, d.get(o, "track"), &r.track);
         int arr = d.get(o, "riders");

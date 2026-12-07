@@ -53,6 +53,8 @@ int gRacesBack;                 ///< races this process came back from (SSX3_HUB
 char gFailWhy[200];             ///< round H3: the newest hand-off failure, for the error popup (PcHubTakeRaceFailure)
 bool gFailNew;
 int gFailKind;                  ///< round H6: PcHubTakeRaceFailure's kind (PcHubRaceFailure)
+int gLostRace;                  ///< round N10: the race whose server this client lost (PcHubRaceLost), else 0
+int gCrashedRace;               ///< round N10: the newest race the service said crashed (race.results), else 0
 unsigned int gReadyMs;          ///< when race.ready came (SSX3_HUB_TEST_HOLD)
 unsigned int gConnectMs;        ///< round H3: when the connect began, or the data hash was done if later
 const unsigned int kConnectWaitMs = 10000;
@@ -124,15 +126,33 @@ void PcHubRaceReady(const PcHubRace& r)
  */
 void PcHubRaceOver(const PcHubLastRace& r)
 {
+    if (r.outcome == kPcHubRaceCrashed) {
+        // round N10: the race's server crashed. A client whose session lost it says so (its popup, still to be
+        // shown, names the crash); one back from the race some other way (it finished, or left) or not in it (it
+        // watched from the hub) is told now (a race's results are read when the front end returns: hub_return);
+        // one still handing off ends its hand-off below.
+        gCrashedRace = r.raceId;
+        HostLog("hub", "race %d: its server crashed (race.results)", r.raceId);
+        if (gLostRace == r.raceId && gFailNew && gFailKind == kPcHubFailLost) {
+            gFailKind = kPcHubFailCrashed;
+        } else if ((gStep == kStepIdle || gStep == kStepRacing) && gLostRace != r.raceId) {
+            snprintf(gFailWhy, sizeof gFailWhy, "race %d's server crashed", r.raceId);
+            gFailNew = true;
+            gFailKind = kPcHubFailCrashed;
+            gLostRace = r.raceId;
+        }
+    }
     if ((gStep != kStepReady && gStep != kStepConnecting) || r.raceId != gRace.raceId)
         return;
     char why[200];
     snprintf(why, sizeof why, "race %d %s before this client joined", r.raceId,
              r.outcome == kPcHubRaceCalledOff ? "was called off (nobody joined in time)"
              : r.outcome == kPcHubRaceFailed  ? "did not start (no race server)"
+             : r.outcome == kPcHubRaceCrashed ? "ended: its server crashed"
                                               : "is over");
     Fail(why, r.outcome == kPcHubRaceCalledOff ? kPcHubFailCalledOff
               : r.outcome == kPcHubRaceFailed  ? kPcHubFailNotRun
+              : r.outcome == kPcHubRaceCrashed ? kPcHubFailCrashed
                                                : kPcHubFailOver);
 }
 
@@ -182,6 +202,22 @@ void PcHubRaceFrame(void)
     default:
         break;
     }
+}
+
+/**
+ * Round N10: pc/net's session of the race under way failed after the load (nethub.h): the hand-off stays in its racing
+ * step, so the front end's return opens the hub (hub_return), where the failure's popup says why.
+ */
+void PcHubRaceLost(const char* why, int over)
+{
+    if (gStep != kStepRacing)
+        return;
+    int kind = over ? kPcHubFailOver : gCrashedRace == gRace.raceId ? kPcHubFailCrashed : kPcHubFailLost;
+    HostLog("hub", "race hand-off: race %d: %s; back to the hub", gRace.raceId, why ? why : "the session failed");
+    snprintf(gFailWhy, sizeof gFailWhy, "%s", why ? why : "the session failed");
+    gFailNew = true;
+    gFailKind = kind;
+    gLostRace = gRace.raceId;
 }
 
 int PcHubRacing(void)

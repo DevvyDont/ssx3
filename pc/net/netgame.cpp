@@ -533,6 +533,9 @@ void ServerFrame(struct cGame* game, uint64_t now)
                     : "the load cap (every slot starts on the bot)", kStartLeadMs);
             PcNetServerStart(g.srv, g.startNs, kPeriodNs);
         }
+        if (game && PcRaceAtBarrier() && PcNetServerPresent(g.srv) > 0) {
+            PcRaceCrashTest("load", -1);    // round N10: a test fault (SSX3_NET_SERVER_CRASH=load)
+        }
         if (!g.announced || now < g.startNs) {
             return;
         }
@@ -546,6 +549,7 @@ void ServerFrame(struct cGame* game, uint64_t now)
     if (t <= g.lastClosed) {
         return;                     // the last frame simulated no tick (a pause): its frame stands
     }
+    PcRaceCrashTest("tick", t);     // round N10: a test fault (SSX3_NET_SERVER_CRASH=T)
     g.game = game;
     PcNetServerClose(g.srv, t, now, pads, !PcNetGlueInputsLive(game));
     for (i = 0; i < g.numSlots; i++) {
@@ -649,6 +653,16 @@ void PublishNet(PcNetClient* c, uint64_t now)
  */
 void Reconnect(PcNetClient* c, uint64_t now)
 {
+    if (g.failNs) {
+        // round N10: a failed session is not a recovery: the notice ends without RECONNECTED (the failure's line
+        // and the overlay's notice say why), and the pictures come back
+        if (g.frozen) {
+            g.frozen = 0;
+            PcNetGlueDiscard(0);
+        }
+        g.recon = 0;
+        return;
+    }
     const int fast = c->state == kNetStarted && c->rate > 1.5;
     const char* why = g.resyncing || PcNetClientResyncWanted(c) ? "a desync"
                       : !g.started ? NULL
@@ -915,6 +929,21 @@ void ClientFrame(struct cGame* game, uint64_t now)
                 PlatPerfSetNotice(NULL);
                 Finish("the hub race's failure");
                 g.mode = kOff;
+                return;
+            }
+            if (g.hub) {
+                // round N10 (SESSION.md 25): a hub race loading or under way whose server is gone (silent, crashed;
+                // or it ended the race while we were not racing): no exit (the user's "it closed the game"). The
+                // session ends, the race is left (at once; a load under way at its barrier) and the hub comes back
+                // with the reason (PcHubRaceLost: its popup; the service's race.results may name a crash).
+                fprintf(stderr, "[net] client: the hub race is left: back to the hub\n");
+                PlatPerfSetNotice(NULL);
+                PcHubRaceLost(why, ended);
+                HostSetVblankRate(1.0);
+                Finish("the hub race's lost server");
+                g.mode = kOff;
+                PcRollbackOff();
+                PcRaceAbort();
                 return;
             }
         }
