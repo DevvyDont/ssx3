@@ -189,7 +189,7 @@ struct PcHubAuth {
     char text[kPcHubTextMax];   ///< the service's words for the last change ("Your sign-in expired.")
     int provider;               ///< PcHubProvider of the code
     char userCode[16];          ///< the code to confirm ("BCDF-GHJK")
-    char verifyUrl[96];         ///< the page that confirms it (the code filled in)
+    char verifyUrl[160];        ///< the page that confirms it (the code filled in; round AH: a domain)
     int expiresInMs;            ///< the code's life (at the event)
     unsigned int expiresAt;     ///< the client's clock (PcHubNowMs) when it expires
     int intervalMs;             ///< the poll interval the service asks for

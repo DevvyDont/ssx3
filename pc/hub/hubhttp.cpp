@@ -18,6 +18,9 @@
 //   - pump() (the main thread, once a frame) hands what both threads produced to the client's sink, in order.
 // The transport: WinHTTP on Windows (winhttp.dll, loaded at the first call: no link change; the functions and constants
 // as winhttp.h declares them), BSD sockets on Linux (loopback only). Every call sends X-SSX3-Build (the build id).
+// Round AH (notes/online/ALPHA.md 3.6): online_service = https://host[:port] is the alpha hub behind Caddy: WinHTTP's
+// TLS (WINHTTP_FLAG_SECURE; the certificate checked against Windows' roots, a bad one refused); http://host:port and
+// host:port stay plain HTTP (loopback, the two-PC test). Linux has no TLS here: an https address is unreachable.
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -357,11 +360,12 @@ struct Conn {
     ~Conn() { close(); }
 
     /**
-     * Sends @p method @p path to @p host:@p port with @p auth (a bearer, or "") and @p body (JSON, or 0).
-     * @p recvMs: the receive timeout (an event stream's keep-alive comes every 10 s). @return the HTTP status, or -1
+     * Sends @p method @p path to @p host:@p port with @p auth (a bearer, or "") and @p body (JSON, or 0); over TLS
+     * when @p secure (round AH). @p recvMs: the receive timeout (an event stream's keep-alive comes every 10 s).
+     * @return the HTTP status, or -1
      */
-    int open(const char* host, int port, const char* method, const char* path, const char* auth, const char* body,
-             int recvMs)
+    int open(const char* host, int port, bool secure, const char* method, const char* path, const char* auth,
+             const char* body, int recvMs)
     {
         char headers[kPcHubTokenMax + 256], data[40] = "";
         int blen = body ? (int)strlen(body) : 0;
@@ -373,10 +377,10 @@ struct Conn {
 #ifdef _WIN32
         if (!WinLoad())
             return status = -1;
-        wchar_t wh[64], wm[16], wp[128], wx[kPcHubTokenMax + 256];
-        con = gWin.connect(gWin.session, Wide(host, wh, 64), (INTERNET_PORT)port, 0);
+        wchar_t wh[128], wm[16], wp[128], wx[kPcHubTokenMax + 256];
+        con = gWin.connect(gWin.session, Wide(host, wh, 128), (INTERNET_PORT)port, 0);
         req = con ? gWin.openRequest(con, Wide(method, wm, 16), Wide(path, wp, 128), NULL, WINHTTP_NO_REFERER,
-                                     WINHTTP_DEFAULT_ACCEPT_TYPES, 0) : 0;
+                                     WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0) : 0;
         if (!req)
             return status = -1;
         gWin.setTimeouts(req, 2000, 2000, 5000, recvMs);
@@ -389,6 +393,12 @@ struct Conn {
             return status = -1;
         return status = (int)code;
 #else
+        if (secure) {                   // round AH: no TLS on Linux (its hub calls are loopback tests)
+            static int told;
+            if (!__atomic_exchange_n(&told, 1, __ATOMIC_RELAXED))
+                HostLog("hub", "http: https is Windows-only (WinHTTP); use http://127.0.0.1:PORT on Linux");
+            return status = -1;
+        }
         sockaddr_in a;
         memset(&a, 0, sizeof a);
         a.sin_family = AF_INET;
@@ -519,8 +529,9 @@ int ErrorKind(int status, const char* word)
 }
 
 struct HttpBackend : public PcHubBackend {
-    char host[64];
+    char host[128];
     int port;
+    bool secure;                    ///< round AH: https (TLS through WinHTTP)
     char name_[kPcHubNameMax];
     pthread_mutex_t mu;
     pthread_cond_t cv;
@@ -534,7 +545,7 @@ struct HttpBackend : public PcHubBackend {
     char access[kPcHubTokenMax];
     char refresh[kPcHubTokenMax];   ///< round H5: the refresh token (the stored one; rotated by each renewal)
     char device[96];                ///< round H5: the device code being confirmed ("": none)
-    char service[80];               ///< "host:port": the stored token's service
+    char service[160];              ///< "host:port" (round AH: "https://host:port"): the stored token's service
     PcHubAuth authNow;              ///< round H5: the sign-in as last pushed
     bool dev;                       ///< online_name: the stand-in sign-in (POST /v1/auth/dev)
     bool nameSet;                   ///< the account has its rider name (the last me)
@@ -547,15 +558,23 @@ struct HttpBackend : public PcHubBackend {
         : port(0), threads(false), reqHead(0), reqCount(0), itemHead(0), itemCount(0), dev(false), nameSet(true),
           session(0), myId(0), lobbyId(0), ticket(0), raceId(0), signIns(0)
     {
+        // round AH: an optional scheme (https://: TLS, port 443 by default), host[:port], a trailing path ignored
+        const char* at = address ? address : "";
+        secure = !strncmp(at, "https://", 8);
+        at += secure ? 8 : !strncmp(at, "http://", 7) ? 7 : 0;
+        int len = (int)strcspn(at, "/");
+        const char* colon = 0;
+        for (int i = 0; i < len; i++)
+            if (at[i] == ':')
+                colon = at + i;
         snprintf(host, sizeof host, "127.0.0.1");
-        const char* colon = address ? strrchr(address, ':') : 0;
-        if (colon && colon != address)
-            snprintf(host, sizeof host, "%.*s", (int)(colon - address), address);
+        if ((colon ? (int)(colon - at) : len) > 0)
+            snprintf(host, sizeof host, "%.*s", colon ? (int)(colon - at) : len, at);
         port = colon ? atoi(colon + 1) : 0;
         if (port <= 0 || port > 65535)
-            port = 47800;
+            port = secure ? 443 : 47800;
         snprintf(name_, sizeof name_, "%s", name ? name : "");
-        snprintf(service, sizeof service, "%s:%d", host, port);
+        snprintf(service, sizeof service, "%s%s:%d", secure ? "https://" : "", host, port);
         access[0] = refresh[0] = device[0] = 0;
         memset(&authNow, 0, sizeof authNow);
         dev = name_[0] != 0;
@@ -940,7 +959,7 @@ struct HttpBackend : public PcHubBackend {
         snprintf(auth, sizeof auth, "%s", access);
         pthread_mutex_unlock(&mu);
         Conn c;
-        int st = c.open(host, port, method, path, auth, body, 5000);
+        int st = c.open(host, port, secure, method, path, auth, body, 5000);
         PcHubWipe(auth, sizeof auth);
         char buf[2048];
         int k;
@@ -1407,7 +1426,7 @@ struct HttpBackend : public PcHubBackend {
             int from = b->session;
             pthread_mutex_unlock(&b->mu);
             Conn c;
-            int st = c.open(b->host, b->port, "GET", "/v1/events", auth, 0, 30000);
+            int st = c.open(b->host, b->port, b->secure, "GET", "/v1/events", auth, 0, 30000);
             PcHubWipe(auth, sizeof auth);
             if (st == 200) {
                 if (drops)
