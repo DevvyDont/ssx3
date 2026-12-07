@@ -50,7 +50,8 @@ typedef char tGfxVertexIs28Bytes[sizeof(sGfxVertex) == 28 ? 1 : -1];
 static const char kShaderSource[] =
     "cbuffer cDraw : register(b0)\n"
     "{\n"
-    "    float4 gTfx;      // x: eGfxTexFunc, y: textured, z: perspective-correct UV\n"
+    "    float4 gTfx;      // x: eGfxTexFunc, y: textured, z: perspective-correct UV, w: 1 = UV at the pixel's own\n"
+    "                      // point (no attribute shift: round RF1, characters)\n"
     "    float4 gTest;     // x: alpha test, y: eGfxAlphaFunc, z: AREF, w: 1 = draw the pixels that fail\n"
     "    float4 gBlend;    // x: the Cs term's factor (SourceTerm), y: its sign, z: FIX / 128\n"
     "    float4 gLod;      // x: the texture's LOD bias (K / 16), y: its top mip level, z: 1 = mipmapped (3D)\n"
@@ -219,7 +220,8 @@ static const char kShaderSource[] =
     "    float4 c = floor(i.mColour + 0.001);\n"
     "    if (gTfx.y > 0.5) {\n"
     "        float2 uv = gTfx.z > 0.5 ? i.mUvPersp : i.mUvAffine;\n"
-    "        uv -= ddx(uv) * gSpaceC.x + ddy(uv) * gSpaceC.y;   // at the GS pixel's own sample point\n"
+    "        if (gTfx.w < 0.5)                                 // at the GS pixel's own sample point (round RF1:\n"
+    "            uv -= ddx(uv) * gSpaceC.x + ddy(uv) * gSpaceC.y;   // not for characters, see drawMesh)\n"
     "        float4 t;\n"
     "        if (gLod.z > 1.5)\n"
     "            t = SAMPLE_HW(uv);                           // the hardware's LOD (anisotropic)\n"
@@ -762,7 +764,7 @@ private:
     int createTargets();
     void resizeSwapChain(int width, int height);
     ID3D11BlendState* blendState(const sGfxRenderState& st, unsigned int writeMask, unsigned int motion = 0);
-    void drawRun(const sGfxDraw& draw, int first, int count, int indexed = 0, int baseVertex = 0);
+    void drawRun(const sGfxDraw& draw, int first, int count, int indexed = 0, int baseVertex = 0, int uvAtPixel = 0);
     int growBuffer(ID3D11Buffer** buffer, int* capacity, int need, int stride, const char* what);
     void buildWireframes(const sGfxDrawList& list);
     void buildTerrain(const sGfxDrawList& list);
@@ -898,6 +900,9 @@ private:
     int mMaxModelDraws;
     ID3D11Buffer* mModelConstants;              ///< cModel: the record's object x view matrix
     int mMeshDraws;                             ///< mesh records drawn since the last stats line
+    int mMeshUvShift;                           ///< round RF1: SSX3_GFX_UVSHIFT (drawMesh): 0 characters sample at
+                                                ///< their pixels (the default), 1 every draw shifted (S8), 2 every
+                                                ///< mesh record (world models too) at its pixels
     int mTexLevels[kGfxMaxTextures];            ///< per texture: mip levels
     float mTexLodK[kGfxMaxTextures];            ///< per texture: the GS LOD bias
     double mDrawMs, mDrawMax;                   ///< Draw's CPU time (SSX3_GFX_STATS)
@@ -1200,6 +1205,8 @@ cGfxD3D11Backend::cGfxD3D11Backend()
     mMaxModelDraws = 0;
     mModelConstants = 0;
     mMeshDraws = 0;
+    const char* uvShift = getenv("SSX3_GFX_UVSHIFT");    // round RF1 (drawMesh): 1 = S8 everywhere, meshes = none
+    mMeshUvShift = !uvShift ? 0 : !strcmp(uvShift, "meshes") ? 2 : atoi(uvShift) != 0;
     memset(mTexLevels, 0, sizeof mTexLevels);
     memset(mTexLodK, 0, sizeof mTexLodK);
     mDrawMs = mDrawMax = 0.0;
@@ -2634,8 +2641,12 @@ static void SourceTerm(const sGfxRenderState& st, int* kind, int* sign)
  * second time with the test inverted: FB_ONLY without the Z write, ZB_ONLY with only the Z write, RGB_ONLY with only
  * RGB (sw's shadePixel).
  */
-/** Draws @p count vertices from @p first of the bound buffer and topology with @p draw's state. */
-void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int indexed, int baseVertex)
+/**
+ * Draws @p count vertices from @p first of the bound buffer and topology with @p draw's state. @p uvAtPixel 1: the
+ * texture coordinates at each device pixel's own point, without the attribute shift to the GS pixel's (drawMesh).
+ */
+void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int indexed, int baseVertex,
+                               int uvAtPixel)
 {
     const sGfxRenderState& st = draw.mState;
     int x0 = st.mScissor[0] < 0 ? 0 : st.mScissor[0];
@@ -2695,7 +2706,7 @@ void cGfxD3D11Backend::drawRun(const sGfxDraw& draw, int first, int count, int i
         k->mTfx[0] = (float)st.mTexFunc;
         k->mTfx[1] = st.mTexture >= 0 ? 1.0f : 0.0f;
         k->mTfx[2] = st.mPerspective ? 1.0f : 0.0f;
-        k->mTfx[3] = 0.0f;
+        k->mTfx[3] = uvAtPixel ? 1.0f : 0.0f;
         k->mTest[0] = test ? 1.0f : 0.0f;
         k->mTest[1] = (float)st.mAlphaFunc;
         k->mTest[2] = (float)st.mAlphaRef;
@@ -2975,7 +2986,13 @@ void cGfxD3D11Backend::drawMesh(const sGfxDrawList& list, const sGfxDraw& draw, 
     mContext->Unmap(mModelConstants, 0);
     if (mMrt)
         motionConstants(mDrawPrev[d], 1, d);    // round A1: the record in the previous picture (buildMotion)
-    drawRun(draw, mModelFirst[2 * d + 1], rec.mNumMeshIndices, 1, mModelFirst[2 * d]);
+    // round RF1: a character samples its texture at each device pixel's own point. The attribute shift (S8: the
+    // GS's top-left sample point of the GS pixel, (N - 1) / 2 device pixels up and left) reaches outside the
+    // triangle at its edges; along a UV seam that is the texels across it (a head's far texture edge through
+    // REPEAT, the jacket beside the pants in the shared suit texture): thin lines across faces and clothes at
+    // high resolution. SSX3_GFX_UVSHIFT=1 keeps the shift (S8), =meshes drops it for world models too.
+    int uvAtPixel = mMeshUvShift == 2 || (mMeshUvShift == 0 && rec.mCharPass);
+    drawRun(draw, mModelFirst[2 * d + 1], rec.mNumMeshIndices, 1, mModelFirst[2 * d], uvAtPixel);
     mMeshDraws++;
 }
 
