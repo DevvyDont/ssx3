@@ -471,6 +471,7 @@ void Decode(const uint8_t* d, int n)
     static PcNetFrameMsg fr;
     static PcNetDesyncMsg ds;
     PcNetLoadStateMsg ls;
+    PcNetGoMsg go;                  // round OL3
     PcNetBuf b;
     memset(&ls, 0, sizeof ls);
     PcNetClock k;
@@ -492,6 +493,7 @@ void Decode(const uint8_t* d, int n)
     case kNetMsgDesync: PcNetReadDesync(&b, &ds); break;
     case kNetMsgLoading: PcNetReadLoading(&b, &r); break;
     case kNetMsgLoadState: PcNetReadLoadState(&b, &ls); break;
+    case kNetMsgGo: PcNetReadGo(&b, &go); break;
     default: break;
     }
 }
@@ -518,7 +520,7 @@ int PcSecSelfTest(void)
  */
 int PcSecFuzz(int seconds)
 {
-    enum { kSeeds = 16 };
+    enum { kSeeds = 17 };           // (round OL3: the GO's seed)
     static uint8_t seed[kSeeds][kNetWireMax];
     static int seedLen[kSeeds];
     PcSecServer sv;
@@ -589,6 +591,8 @@ int PcSecFuzz(int seconds)
         ls.numSlots = 6;
         ls.deadlineMs = 9000;
         SEED(PcNetWriteLoadState(&b, &k, &ls))
+        PcNetGoMsg gm = {123456789u, kNetGoAll};
+        SEED(PcNetWriteGo(&b, &k, &gm))
 #undef SEED
     }
     if (PcSecAvailable()) {

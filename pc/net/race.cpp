@@ -82,6 +82,7 @@
 
 extern "C" void PcPreRaceBegin(int on);                         // pc/net/prerace.cpp (round N3G)
 extern "C" void PcPreRaceLoadFrame(struct cGame* game, int preTicks);
+extern "C" unsigned long long PlatNetNowNs(void);   // host/plat/udp.h (round OL3: the intro's first tick, logged)
 extern "C" void PcPreRaceHeldFrame(struct cGame* game);
 extern "C" void PcPreRaceRelease(void);
 extern "C" void PcPreRaceEnd(void);
@@ -2616,8 +2617,9 @@ extern "C" void PcRaceTickInput(struct cGame* game)
     if (s.phase >= kLoading && !s.finished)
         ScrambleBx();
     if (s.phase >= kLoading && !s.countdown && game && game->AI
-        && (game->AI->CurrentAIState == AIS_Freeride || game->AI->CurrentAIState == AIS_PreRace))
-        s.preTicks++;                                           // the pre-race's ticks (the countdown's log)
+        && (game->AI->CurrentAIState == AIS_Freeride || game->AI->CurrentAIState == AIS_PreRace)
+        && ++s.preTicks == 1)                                   // the pre-race's ticks (the countdown's log)
+        HostLog("race", "intro: the pre-race's first tick (net clock %.3f s)", PlatNetNowNs() / 1e9);
     if (s.phase != kRunning || s.finished || !game || !game->AI || !InRace(game))
         return;
     cAI* ai = game->AI;

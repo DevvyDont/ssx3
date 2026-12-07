@@ -39,7 +39,9 @@
 // after the local rider's finish, its first run's), SSX3_NET_PAUSE=T:MS[,T:MS]
 // (round N3E: the player opens the pause menu at tick T for MS ms),
 // SSX3_NET_TEST_BUILD=HEX / SSX3_NET_TEST_DATA=HEX (the build id / data hash a client sends: the refusal's test),
-// SSX3_NET_TEST_TABLES=HEX (round N6: the race tables' hash a client sends, as a save's career would make it).
+// SSX3_NET_TEST_TABLES=HEX (round N6: the race tables' hash a client sends, as a save's career would make it),
+// SSX3_NET_LOAD_DELAY=MS (round OL3: a slow loader: its load screen and its "loaded" are held until MS after the load
+// began; PcNetLoadHold).
 //
 // Round N3A (pc/net/secure.h, notes/online/TOKENS.md): SSX3_NET_KEY_FILE=file (64 hex digits, the key the backend and
 // the servers share) makes the server accept connect tokens only and seal every packet; without it the server says
@@ -188,6 +190,9 @@ struct Net {
     int endDone;                ///< the host's end is handled (server: announced; client: taken)
     int endBye;                 ///< server: the host's end between heats was said (the goodbye)
     int endAsked;               ///< client: SSX3_NET_END_AT's request is sent (a test of End match)
+    int loadHold;               ///< round OL3: client: 1 while the loading screen is held for the go; 2 once left
+    uint64_t loadDoneNs;        ///< round OL3: client: when the load was done (the hold's first frame)
+    int loadDelaySaid;          ///< round OL3: SSX3_NET_LOAD_DELAY's log line is out
 } g;
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
@@ -652,15 +657,16 @@ void ServerFrame(struct cGame* game, uint64_t now)
     PcNetServerPoll(g.srv, now);
     if (!g.started) {
         int all = PcNetServerAllReady(g.srv);
-        if (game && !g.announced && PcRaceAtBarrier() && (all || PcNetServerLoadDue(g.srv, now))) {
-            if (!all && !g.srv->loadDeadlineNs && !PcNetServerPresent(g.srv)) {
+        int go = !all && PcNetServerGoReady(g.srv);    // round OL3: the go's riders are all at the start line
+        if (game && !g.announced && PcRaceAtBarrier() && (all || go || PcNetServerLoadDue(g.srv, now))) {
+            if (!all && !go && !g.srv->loadDeadlineNs && !PcNetServerPresent(g.srv)) {
                 // round N5: the load cap, and no player in the race (none connected, or all gone): nothing to race
                 // for. The service sees the exit without standings (SESSION.md section 20).
                 fprintf(stderr, "[net] server: the load cap (%d ms): no player is in the race: it is called off\n",
                         g.srv->cfg.loadCapMs);
                 exit(kExitCalledOff);
             }
-            if (!all && !g.srv->loadDeadlineNs) {
+            if (!all && !go && !g.srv->loadDeadlineNs) {
                 fprintf(stderr, "[net] server: the load cap (%d ms): no player is ready (%d connected): the race "
                         "starts on the bot, each player joins when loaded\n", g.srv->cfg.loadCapMs,
                         PcNetServerPresent(g.srv));
@@ -668,6 +674,7 @@ void ServerFrame(struct cGame* game, uint64_t now)
             g.announced = 1;
             g.startNs = now + (uint64_t)kStartLeadMs * 1000000ull;
             fprintf(stderr, "[net] server: %s: the race starts in %d ms\n", all ? "every player is ready"
+                    : go ? "every player loaded at the go is ready (the late slots start on the bot)"
                     : g.srv->loadDeadlineNs ? "the load deadline (the late slots start on the bot)"
                     : "the load cap (every slot starts on the bot)", kStartLeadMs);
             PcNetServerStart(g.srv, g.startNs, kPeriodNs);
@@ -1775,6 +1782,9 @@ void ResetForHub()
     g.failText[0] = 0;
     g.hubFailed = 0;
     g.pumpStarted = 0;
+    g.loadHold = 0;                 // round OL3: per race
+    g.loadDoneNs = 0;
+    g.loadDelaySaid = 0;
 }
 
 } // namespace
@@ -1865,8 +1875,9 @@ extern "C" int PcNetHubDataHash(unsigned int* hash)
 extern "C" void PcNetLoadProgress(int percent)
 {
     pthread_mutex_lock(&g.mu);
-    if (g.mode == kClient && g.cli && !g.started) {
-        g.cli->loadPct = percent < 0 ? 0 : percent > 100 ? 100 : percent;   // the pump sends it (every 250 ms)
+    if (g.mode == kClient && g.cli && !g.started && !g.cli->loaded) {
+        // the pump sends it (every 250 ms); round OL3: 99 at most until the load is done (PcNetLoadHold: 101)
+        g.cli->loadPct = percent < 0 ? 0 : percent > 99 ? 99 : percent;
     }
     pthread_mutex_unlock(&g.mu);
 }
@@ -1892,4 +1903,59 @@ extern "C" int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineM
     }
     pthread_mutex_unlock(&g.mu);
     return n;
+}
+
+/**
+ * Round OL3, a test: SSX3_NET_LOAD_DELAY=MS: this client's load counts as not done until MS after it began (a slow
+ * loader: its loading screen holds, its LOADING stays below 100). @return 1 while delayed
+ */
+static int LoadDelayed(uint64_t now)
+{
+    static int sDelayMs = -1;
+    if (sDelayMs < 0) {
+        const char* e = getenv("SSX3_NET_LOAD_DELAY");
+        sDelayMs = e && atoi(e) > 0 ? atoi(e) : 0;
+    }
+    if (!sDelayMs || now - g.loadNs >= (uint64_t)sDelayMs * 1000000ull) {
+        return 0;
+    }
+    if (!g.loadDelaySaid) {
+        g.loadDelaySaid = 1;
+        fprintf(stderr, "[net] client: SSX3_NET_LOAD_DELAY: the load counts as done %d ms after it began\n", sDelayMs);
+    }
+    return 1;
+}
+
+extern "C" int PcNetLoadHold(void)
+{
+    int hold = 0;
+    pthread_mutex_lock(&g.mu);
+    PcNetClient* c = g.cli;
+    if (g.mode == kClient && c && !g.started && !g.spectate && !g.resyncing && g.loaded && g.loadHold != 2
+        && c->state == kNetAccepted && c->acc.slot < kNetMaxSlots && !c->acc.started) {
+        uint64_t now = PlatNetNowNs();
+        PcNetClientPoll(c, now);    // (SSX3_NET_PUMP=0: no pump runs during the load)
+        if (c->state != kNetAccepted) {
+            hold = 0;               // failed, or the server ended the race: the session's own way out follows
+        } else if (LoadDelayed(now)) {
+            hold = 1;
+        } else {
+            if (!c->loaded) {
+                PcNetClientLoaded(c);
+                g.loadDoneNs = now;
+                g.loadHold = 1;
+            }
+            hold = !PcNetClientGoDue(c, now);
+            if (!hold) {
+                fprintf(stderr, "[net] client: the go: the loading screen is left %.0f ms after the load was done, "
+                        "%.1f ms after the go's time (net clock %.3f s)\n", (now - g.loadDoneNs) / 1e6,
+                        ((double)now - (double)c->goLocalNs) / 1e6, now / 1e9);
+            }
+        }
+    }
+    if (!hold && g.loadHold == 1) {
+        g.loadHold = 2;
+    }
+    pthread_mutex_unlock(&g.mu);
+    return hold;
 }

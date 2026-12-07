@@ -55,7 +55,9 @@ struct PcNetServerCfg {
     const PcNetSimCfg* sim;     ///< the conditioner (null: SSX3_NET_SIM)
     const PcSecServer* sec;     ///< round N3A: connect tokens and sealed datagrams (null: plain, LAN / test mode)
     int loadWaitMs;             ///< round H3: the load deadline: the race starts this long after the first ready
-                                ///< player, the late ones on the bot (kNetLoadAuto); 0: wait for every slot
+                                ///< player, the late ones on the bot (kNetLoadAuto); 0: wait for every slot.
+                                ///< Round OL3: also the go's deadline: the go (kNetMsgGo) this long after the
+                                ///< first loaded player at the latest, the slots not loaded then AUTO
     int loadCapMs;              ///< round N5: the load cap: no slot ready this long after the open, the race starts
                                 ///< on the bot (every slot late), or is called off with no client in it; 0: none
 };
@@ -92,6 +94,8 @@ struct PcNetServerClient {
     int late;                   ///< round H3: not ready at the start (the deadline): the bot's from tick 0
     int readyHeat;              ///< round OL1a: the newest heat whose barrier the client reported (READY's heat)
     int heatGo;                 ///< round OL1a: an input at or past the heat's first tick came (START is not resent)
+    int loaded;                 ///< round OL3: the client's load is done (LOADING 101): it waits for the go
+    uint64_t goSentNs;          ///< round OL3: the newest GO sent to it
 };
 
 /** The server. */
@@ -123,6 +127,9 @@ struct PcNetServer {
     int heat;                   ///< round OL1a: the heat started last (1: the first; START carries it)
     int heatFirst;              ///< round OL1a: its first race tick
     int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
+    uint64_t goDeadlineNs;      ///< round OL3: the go's deadline (cfg.loadWaitMs after the first loaded slot; 0: none)
+    uint64_t goNs;              ///< round OL3: when the loading screens are left, the server's clock (0: no go yet)
+    int goWhy;                  ///< round OL3: kNetGo*
 };
 
 /** Opens the server's socket. @return 0, or -1 */
@@ -142,6 +149,12 @@ int PcNetServerHeatReady(const PcNetServer* s, int heat);
 void PcNetServerHeatStart(PcNetServer* s, int heat, int firstTick, uint64_t startNs);
 /** Round OL1a: says goodbye to every client with @p reason (kNetByeHostEnd: the host ended the match). */
 void PcNetServerBye(PcNetServer* s, int reason);
+
+/**
+ * Round OL3: after the go, every human slot that was loaded at it (not late) is at the load barrier (READY), and
+ * there is one at least: the race may start (the late slots on the bot).
+ */
+int PcNetServerGoReady(const PcNetServer* s);
 
 /** Round H3: true once the load deadline has passed (cfg.loadWaitMs after the first ready player), or (round N5) the
  *  load cap (cfg.loadCapMs after the open). */
@@ -296,6 +309,10 @@ struct PcNetClient {
     uint64_t heatLocalNs;       ///< when its first tick is due locally (0: not computed yet)
     int byeReason;              ///< the server's goodbye's reason (kNetBye*; -1: none)
     int lockFrom;               ///< round OL1a: from this tick only confirmed ticks begin (-1: none; a heat's end)
+    int loaded;                 ///< round OL3: the load is done (PcNetClientLoaded): LOADING says 101
+    int haveGo;                 ///< round OL3: the server's go came (go)
+    PcNetGoMsg go;
+    uint64_t goLocalNs;         ///< round OL3: the go's time in this client's clock (0: not worked out yet)
 };
 
 /** Round OL1a: between heats: the client is at heat @p heat's barrier (0: still loading), kept present meanwhile. */
@@ -329,6 +346,15 @@ void PcNetClientResume(PcNetClient* c, int slot, uint32_t token);
 
 /** Before the first poll: connect as a spectator. */
 void PcNetClientSpectate(PcNetClient* c);
+
+/** Round OL3: the race's load is done: LOADING says so (101) from now on; the client waits for the go. */
+void PcNetClientLoaded(PcNetClient* c);
+
+/**
+ * Round OL3: true once the server's go is due (its time, in this client's clock, has come): the loading screen is
+ * left and the intro begins. A go that came late (a lost packet, a client loaded after it) is due at once.
+ */
+int PcNetClientGoDue(const PcNetClient* c, uint64_t nowNs);
 
 /** The race is loaded: report ready (repeated until the start arrives). */
 void PcNetClientReady(PcNetClient* c);

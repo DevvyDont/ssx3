@@ -177,7 +177,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgEndReq ? t : 0;         // round OL1a: up to the host's END
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgGo ? t : 0;      // round OL3: up to the GO
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -512,14 +512,14 @@ int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m)
 int PcNetWriteLoading(PcNetBuf* b, const PcNetClock* c, int percent)
 {
     WHead(b, kNetMsgLoading, c);
-    W8(b, (unsigned int)(percent < 0 ? 0 : percent > 100 ? 100 : percent));
+    W8(b, (unsigned int)(percent < 0 ? 0 : percent > kNetLoadReady ? kNetLoadReady : percent));
     return Done(b);
 }
 
 int PcNetReadLoading(PcNetBuf* b, int* percent)
 {
     *percent = (int)R8(b);
-    return b->ok && *percent <= 100;
+    return b->ok && *percent <= kNetLoadReady;  // round OL3: 101, loaded (at the loading screen until the go)
 }
 
 int PcNetWriteLoadState(PcNetBuf* b, const PcNetClock* c, const PcNetLoadStateMsg* m)
@@ -546,6 +546,21 @@ int PcNetReadLoadState(PcNetBuf* b, PcNetLoadStateMsg* m)
     }
     m->deadlineMs = (uint16_t)R16(b);
     return b->ok;
+}
+
+int PcNetWriteGo(PcNetBuf* b, const PcNetClock* c, const PcNetGoMsg* m)
+{
+    WHead(b, kNetMsgGo, c);
+    W32(b, m->goUs);
+    W8(b, m->why);
+    return Done(b);
+}
+
+int PcNetReadGo(PcNetBuf* b, PcNetGoMsg* m)
+{
+    m->goUs = R32(b);
+    m->why = (uint8_t)R8(b);
+    return b->ok && m->why <= kNetGoCap;
 }
 
 uint32_t PcNetFnv32(const void* data, int n, uint32_t seed)

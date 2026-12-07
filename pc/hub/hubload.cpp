@@ -20,6 +20,10 @@
 // kNetMsgLoadState): each frame sends this client's percentage (PcNetLoadProgress) and feeds the server's last word on
 // every slot and the AUTO deadline (PcNetLoadState) to PcHubLoadSetSlot / PcHubLoadSetDeadline. No simulation effect:
 // nothing here reaches the race.
+// Round OL3 (HUB.md section 30): a loaded client stays here (hook game_load_hold, the screen's loseFocus) until the
+// race server's go, which comes when every rider is loaded or at the load deadline (the late ones AUTO), so every
+// rider's intro starts together and the race starts with little wait at the gates. READY on a card means loaded; the
+// panel says who everyone waits for, the slowest named.
 #define SKIP_ASM 1
 #define HOST 1
 #include "pc_hook.h"
@@ -61,6 +65,7 @@ struct LoadOverlay {
     unsigned int readyMs[kPcRaceSlots];     ///< when the card turned ready (its shine), 0: not yet
     bool logged;
     bool fed;                   ///< the race server's load states have come (round H3)
+    bool localAuto;             ///< round OL3: the server's word on this client: AUTO (not loaded at the go)
 } gLoad;
 
 bool On()
@@ -260,12 +265,16 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     PcUiRect rule = {x, by - 12.0f, p.w - 2.0f * pad, 1.0f};
     PcUiBox(rule, PcUiAlpha(0x40F5D678u, in), PcUiAlpha(0x40F5D678u, in), false, 0.0f, 0, 0.0f);
     by -= 12.0f + 14.0f + 21.0f;
-    int ready = 0, waiting = 0, waitSlot = -1;
+    int ready = 0, waiting = 0, waitSlot = -1, waitPct = 101;
     for (int i = 0; i < d.riders && i < kPcRaceSlots; i++) {
         int st = i >= d.humans ? kPcHubLoadReady : SlotState(i, localPercent);
         ready += st == kPcHubLoadReady || st == kPcHubLoadEmpty;
-        if (i < d.humans && i != gLoad.local && st != kPcHubLoadReady && st != kPcHubLoadAuto)
-            waiting++, waitSlot = i;
+        if (i < d.humans && i != gLoad.local && st != kPcHubLoadReady && st != kPcHubLoadAuto) {
+            int pct = st >= 0 && st <= 100 ? st : -1;          // round OL3: the slowest is named (nothing heard first)
+            if (waitSlot < 0 || pct < waitPct)
+                waitSlot = i, waitPct = pct;
+            waiting++;
+        }
     }
     snprintf(v, sizeof v, "%d of %d ready", ready, d.riders);
     PcUiText(x, by, 21.0f, PcUiAlpha(0xFFF2E6CFu, in), v, 0);
@@ -292,8 +301,12 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
     if (localPercent < 100) {
         snprintf(big, sizeof big, "%d%%", localPercent);
         snprintf(line, sizeof line, "Loading...");
-        if (gLoad.deadlineMs >= 0) {
-            // round H3: a rider is ready and the server's deadline runs: this slow rider starts on AUTO at 0
+        if (gLoad.localAuto) {
+            // round OL3: not loaded at the go: the race is on, AUTO rides this slot until we are in
+            snprintf(line, sizeof line, "Loading...  -  AUTO rides until you join");
+            lineC = kPcUiAmber;
+        } else if (gLoad.deadlineMs >= 0) {
+            // round H3 / OL3: a rider is loaded and the server's deadline runs: this slow rider starts on AUTO at 0
             int sec = (gLoad.deadlineMs + 999) / 1000;
             snprintf(line, sizeof line, "Loading...  -  AUTO in %d:%02d", sec / 60, sec % 60);
             lineC = kPcUiAmber;
@@ -306,7 +319,11 @@ void Panel(const PcUiRect& p, float in, int localPercent, unsigned int now)
             SlotName(waitSlot, who, sizeof who);
             snprintf(line, sizeof line, "Waiting for %s", who);
         } else if (waiting > 1) {
-            snprintf(line, sizeof line, "Waiting for %d riders", waiting);
+            SlotName(waitSlot, who, sizeof who);
+            if (waitPct >= 0)
+                snprintf(line, sizeof line, "Waiting for %d riders  -  %s at %d%%", waiting, who, waitPct);
+            else
+                snprintf(line, sizeof line, "Waiting for %d riders  -  %s", waiting, who);
         } else {
             snprintf(line, sizeof line, "All riders ready  -  starting");
         }
@@ -393,7 +410,7 @@ void NetFeed()
     int n = PcNetLoadState(st, kPcRaceSlots, &deadline, &ping);
     for (int i = 0; i < n && i < gLoad.desc.humans; i++) {
         if (i == gLoad.local)
-            gLoad.ping[i] = ping;           // (its load is the game's own counter)
+            gLoad.ping[i] = ping, gLoad.localAuto = st[i] == 0xFE;  // (its load is the game's own counter)
         else
             PcHubLoadSetSlot(i, st[i] == 0xFF ? kPcHubLoadUnknown : st[i], -1);
     }
@@ -416,6 +433,20 @@ extern "C" int PcHook_game_load_pictures(struct cGameLoadScreen* screen)
     Open();
     PcUiWarm();                 // the atlas and the pass's shaders on a thread (the .bat's race never opened the hub)
     return 1;
+}
+
+/**
+ * game_load_hold (cGameLoadScreen::loseFocus, every frame once the game module has loaded): round OL3: an online
+ * race's client keeps this screen until the race server's go (pc/net PcNetLoadHold), with or without pc/ui's screen.
+ */
+extern "C" int PcHook_game_load_hold(struct cGameLoadScreen* screen)
+{
+    (void)screen;
+    if (PcClassic() || !PcRaceActive() || PcRaceLocalSlot() < 0)
+        return 0;
+    if (!SSXApp || SSXApp->LoadState != cAppMan::kLoadFinished)
+        return 0;               // (kLoadEnd: the game is closing; never held)
+    return PcNetLoadHold();
 }
 
 /** game_load_2d (cGameLoadScreen::render): online, pc/ui's loading screen instead of the screen's 2D. */

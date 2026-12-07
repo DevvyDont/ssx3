@@ -96,6 +96,7 @@ char_select_stats	src/fe/festatecharselect.cpp:cFEStateCharSelect::updateWidget	
 char_select_render	src/fe/festatecharselect.cpp:cFEStateCharSelect::onRender2D	the same: the pick panel and the online prompt bar over the screen (pc/ui; pc/hub/hubriders.cpp)	online
 game_load_2d	src/main/loadscreens_prestart.cpp:cGameLoadScreen::render	an online (descriptor) race's load: pc/ui's loading screen (the riders' cards, the event panel) instead of the screen's 2D (pc/hub/hubload.cpp)	online_ui
 game_load_pictures	src/main/loadscreens_prestart.cpp:cGameLoadScreen::loadTexture	the same: the screen's portraits / course picture are not uploaded (only its 2D showed them)	online_ui
+game_load_hold	src/main/loadscreens_prestart.cpp:cGameLoadScreen::loseFocus	an online race's loaded client keeps its loading screen until the race server's go, so every intro starts together (pc/net PcNetLoadHold; round OL3)	-
 pause_open	src/main/gameload.cpp:cGame::update	online: the pause menu opens over the running race (the race's pause flags, no sound pause; pc/net/pause.cpp)	-
 pause_live	src/main/gameload.cpp:cGame::update; src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the race simulates under the open pause menu, its sound plays on (pc/net/pause.cpp)	-
 pause_menu	src/fe/ovtemplatepausemenu.cpp:cOVTemplate_PauseMenu::onCreateScreen	online: the pause menu's rows are the 2003 network game's: Return, Options, Quit (pc/net/pause.cpp)	-

@@ -75,6 +75,14 @@ void PcNetLoadProgress(int percent);
  */
 int PcNetLoadState(unsigned char* state, int maxSlots, int* deadlineMs, int* pingMs);
 /**
+ * Round OL3 (SESSION.md section 32): the race's load is done and the game load screen would leave (pc/hub/hubload.cpp's
+ * game_load_hold, every frame from then): nonzero holds it there until the race server's go, so every client starts its
+ * intro together. The first call reports this client loaded. 0 (no hold) without a client session, for a spectator, a
+ * rejoin or a resynchronising load, once the go is due, or when the session has failed (its own way out follows).
+ * SSX3_NET_LOAD_DELAY=MS (a test: a slow loader) holds it, not yet reported loaded, until MS after the load began.
+ */
+int PcNetLoadHold(void);
+/**
  * Round N10 (pc/hub/hubrace.cpp; SESSION.md section 25): the session of the hub race under way failed after its load
  * (the race server silent, crashed or gone; @p over: the server had ended the race while this client was not racing).
  * pc/net leaves the race (no exit) and the hub, back after it, shows why (PcHubTakeRaceFailure: kPcHubFailLost, or

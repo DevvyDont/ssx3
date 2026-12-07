@@ -198,6 +198,19 @@ void TestCodecs(void)
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgLoadState && PcNetReadLoadState(&b, &ls2) && ls2.numSlots == 3
               && ls2.state[1] == 40 && ls2.state[2] == kNetLoadAuto && ls2.deadlineMs == 12345,
               "load state round trip");
+        PcNetGoMsg go, go2;
+        go.goUs = 0xFEDCBA98u;
+        go.why = kNetGoDeadline;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteGo(&b, &k, &go);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgGo && PcNetReadGo(&b, &go2) && go2.goUs == go.goUs
+              && go2.why == kNetGoDeadline, "go round trip (round OL3)");
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteLoading(&b, &k, kNetLoadReady);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgLoading && PcNetReadLoading(&b, &pct) && pct == kNetLoadReady,
+              "loading's loaded (101, round OL3)");
     }
     memset(&f, 0, sizeof f);
     f.inputAck = 10;

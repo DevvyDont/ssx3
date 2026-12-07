@@ -972,6 +972,8 @@ INCLUDE_ASM("main/loadscreens_prestart", cGameLoadScreen_loseFocus__FPv);
  */
 bool cGameLoadScreen::loseFocus()
 {
+    if (PC_HOOK_HANDLED(game_load_hold, this))  // PC: online, held until the race server's go (pc/hub/hubload.cpp)
+        return false;
     return (cLoadScreen_loseFocus(this) != 0);
 }
 #endif
