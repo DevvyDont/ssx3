@@ -203,6 +203,10 @@ unsigned int PlatInputNeutralPresses(void);
 /** The pad frame of the last sample (-1 before the first): for logs and frame-dump correlation. */
 int PlatInputFrame(void);
 
+/** Round FP2 (the test switch SSX3_TEST_PICTURE_MS): 1 while the game swaps modules (cAppMan::LoadState not idle: a
+ *  loading screen). */
+int PlatAppLoading(void);
+
 /**
  * Round N3E (a test's press, pc/net's SSX3_NET_PAUSE): PS2 button word @p buttons is held on @p player's next
  * @p frames pad samples as a script entry's would be (merged with the script and the live device). Any thread.

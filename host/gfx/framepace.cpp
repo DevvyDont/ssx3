@@ -12,6 +12,7 @@
 #include "xxh3.h"
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
+#include "../plat/input.h"
 #include "../plat/perf.h"
 #include "../plat/settings.h"
 #include "../plat/window.h"
@@ -41,6 +42,9 @@ int gRtCheck;                       ///< round R1: SSX3_RT_CHECK=1: the render t
 // round FP1: test switches, off by default (notes/port/RENDERTHREAD.md section 14)
 int gStressUs;                      ///< SSX3_PACE_STRESS=US: random pauses of up to US us in the hand-over's windows
 int gGuard;                         ///< SSX3_PACE_GUARD=1: guard bytes after the pacer's arrays; 2: + heap walks
+// round FP2: a test switch, off by default (notes/port/FRAMERATE.md section 13)
+unsigned long long gSlowPictureNs;  ///< SSX3_TEST_PICTURE_MS=MS[:F]: every picture takes at least MS ms (SlowPicture)
+int gSlowPictureFrom;               ///< ... from pad frame F on, and never on a loading screen (SlowPicture)
 
 /** Round R1: settings render_thread (SSX3_RENDER_THREAD), read once: pictures drawn by a host thread of its own. */
 int RenderThreadWanted()
@@ -51,6 +55,23 @@ int RenderThreadWanted()
         gRtCheck = check && *check && *check != '0';
     }
     return gRenderThread;
+}
+
+/**
+ * Round FP2, the test switch SSX3_TEST_PICTURE_MS=MS[:F]: from pad frame F on (default 0), the picture the real back
+ * end began drawing at @p startNs (HostMonotonicNs) ends no sooner than MS ms after it (a sleep after its EndFrame,
+ * under the back end's lock as a slow Present is): a PC that cannot draw 60 pictures a second, on any PC. Main
+ * (native) or the render thread. Main holds the EE baton meanwhile, as in a blocked Present: while every picture is
+ * slower than a tick main never waits for one, and the lower priority EE threads (the loaders) do not run. So not
+ * while the game swaps modules (PlatAppLoading: a loading screen, cheap on a real PC; else the load never ends).
+ */
+void SlowPicture(unsigned long long startNs)
+{
+    if (!gSlowPictureNs || PlatInputFrame() < gSlowPictureFrom || PlatAppLoading())
+        return;
+    unsigned long long end = startNs + gSlowPictureNs, now = HostMonotonicNs();
+    if (end > now)
+        HostSleepNs(end - now);
 }
 
 /**
@@ -755,6 +776,12 @@ cGfxPaceBackend::cGfxPaceBackend(cGfxBackend* real)
     gGuard = guard ? atoi(guard) : 0;
     if (gStressUs > 0 || gGuard > 0)
         HostLog("pace", "test switches: SSX3_PACE_STRESS=%d us, SSX3_PACE_GUARD=%d", gStressUs, gGuard);
+    const char* slow = getenv("SSX3_TEST_PICTURE_MS");     // round FP2
+    gSlowPictureNs = slow && atof(slow) > 0.0 ? (unsigned long long)(atof(slow) * 1e6) : 0;
+    gSlowPictureFrom = slow && strchr(slow, ':') ? atoi(strchr(slow, ':') + 1) : 0;
+    if (gSlowPictureNs)
+        HostLog("pace", "test switch SSX3_TEST_PICTURE_MS: every picture takes at least %.2f ms from pad frame %d",
+                (double)gSlowPictureNs / 1e6, gSlowPictureFrom);
 }
 
 cGfxPaceBackend::~cGfxPaceBackend()
@@ -1470,9 +1497,11 @@ void cGfxPaceBackend::draw(float alpha)
         traceFx(b, alpha);
     Stress();
     Lock lock(this);
+    unsigned long long startNs = gSlowPictureNs ? HostMonotonicNs() : 0;
     mReal->BeginFrame(b);
     mReal->Draw(b);
     mReal->EndFrame(b);
+    SlowPicture(startNs);
     if (b.mVertices != own)
         b.mNumVertices = mPicVertices;
     b.mVertices = own;
@@ -1546,6 +1575,7 @@ void cGfxPaceBackend::EndFrame(const sGfxDrawList& list)
         mReal->BeginFrame(list);
         mReal->Draw(list);
         mReal->EndFrame(list);
+        SlowPicture(now);
         mLastPresentNs = now;
         return;
     }

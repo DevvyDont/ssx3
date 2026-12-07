@@ -53,6 +53,7 @@
 #include "hostlog.h"            // round F1: SSX3_TICK_LOG (after the game headers: their typedefs come first)
 #include "arena.h"              // round N0E: SSX3_ARENA_DUMP, SSX3_WW_TRACE
 #include "input.h"
+#include "eekernel.h"           // round FP2: SSX3_RATE_LOG (HostMonotonicNs, HostVblankCount)
 extern "C" char* getenv(const char* name);
 extern void* PadCache;          // the game's cPadCache (input/padcache.h)
 
@@ -653,6 +654,64 @@ static void SyncLogFrame()
     sStates = states;
 }
 
+/**
+ * Round FP2, a test switch: SSX3_RATE_LOG=1 logs, once a wall second at a frame end, the game's speed in that second:
+ * its update ticks (cAppMan::Tick), the vblanks delivered (one per pad line, HostVblankCount) and the frames drawn (the
+ * game's renders: pictures at fps native), with where the game is (the FE's top state, or the race's game state, AI
+ * state and race tick); and a line at each game state change (the intro is kGFSM_PreEvent: its wall length and ticks).
+ * Game speed is 59.94 ticks a second whatever the picture rate (notes/port/FRAMERATE.md section 13).
+ */
+static void RateLogFrame()
+{
+    static int sOn = -1, sTick, sFrames, sState = -1, sStateTick;
+    static unsigned long long sNs, sVblank, sStateNs;
+    if (sOn < 0) {
+        const char* e = getenv("SSX3_RATE_LOG");
+        sOn = e && *e && *e != '0';
+    }
+    cAppMan* app = cAppMan_TheAppMan;
+    if (!sOn || !app)
+        return;
+    unsigned long long now = HostMonotonicNs(), vblank = HostVblankCount();
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    int state = game ? game->mCurrentStateID : -1;
+    sFrames++;
+    if (state != sState) {
+        if (sState >= 0 || state >= 0)
+            HostLog("rate", "game state %d -> %d at tick %d: %.3f s and %d ticks after the last change", sState, state,
+                    app->Tick, sStateNs ? (double)(now - sStateNs) / 1e9 : 0.0, app->Tick - sStateTick);
+        sState = state;
+        sStateNs = now;
+        sStateTick = app->Tick;
+    }
+    if (!sNs) {
+        sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0;
+        return;
+    }
+    if (now - sNs < 1000000000ull)
+        return;
+    double s = (double)(now - sNs) / 1e9;
+    char where[96];
+    cFE* fe = SSXApp ? SSXApp->RealFE : 0;
+    if (game && game->AI)
+        snprintf(where, sizeof where, "race: game state %d, AI state %d, race tick %d", state,
+                 game->AI->CurrentAIState, game->AI->EventTimerTick);
+    else if (fe && fe->mpUI)
+        snprintf(where, sizeof where, "fe: top state %d", FirstStateId(&fe->mpUI->mStateStack.mStack));
+    else
+        snprintf(where, sizeof where, "load state %d", *(volatile int*)&app->LoadState);
+    HostLog("rate", "%.2f ticks/s, %.2f vblanks/s, %.2f frames/s (%d ticks, %llu vblanks, %d frames in %.3f s); %s",
+            (app->Tick - sTick) / s, (double)(vblank - sVblank) / s, sFrames / s, app->Tick - sTick, vblank - sVblank,
+            sFrames, s, where);
+    sNs = now, sVblank = vblank, sTick = app->Tick, sFrames = 0;
+}
+
+int PlatAppLoading(void)
+{
+    cAppMan* app = cAppMan_TheAppMan;
+    return app && *(volatile int*)&app->LoadState != cAppMan::kLoadIdle;
+}
+
 int PlatInputLinesRead(void)
 {
     cPadCache* pads = (cPadCache*)PadCache;
@@ -696,6 +755,7 @@ void PlatCheatsFrame(void)
     SpectralFrame();
     TickLogFrame();
     SyncLogFrame();
+    RateLogFrame();
     ArenaFrame();
     FpGuardTestFrame();
 }
