@@ -47,14 +47,14 @@ static const sSettingDef kDefs[] = {
     {"display", "ui_images", "extend", "full-screen pictures and backdrops (menus, the MComm frame): centre = their "
                                        "own shape; extend = their own shape, their edge columns continued across the "
                                        "sides; stretch = across the picture"},
-    {"display", "ui_stretch", "title,snow,femenu", "ui=native: the 2D parts drawn across the whole picture (the "
-                                                   "user's picks; comma separated; empty or none: none). title: the "
-                                                   "title's backdrop stretched (title:cover: scaled to the width, the "
-                                                   "top cropped); snow: the front end's snowflakes fly across the "
-                                                   "whole picture; femenu: the menus' frame at the window's edges, "
-                                                   "their backdrop stretched; pause (off by default): the MComm frame "
-                                                   "(pause menu) at the window's edges, its page centred (pause:edges: "
-                                                   "the page at the left edge)"},
+    {"display", "ui_stretch", "title,snow,femenu,pause", "ui=native: the 2D parts drawn across the whole picture "
+                                                         "(the user's picks; comma separated; empty or none: none). "
+                                                         "title: the title's backdrop stretched (title:cover: scaled "
+                                                         "to the width, the top cropped); snow: the front end's "
+                                                         "snowflakes fly across the whole picture; femenu: the "
+                                                         "menus' frame at the window's edges, their backdrop "
+                                                         "stretched; pause: the MComm frame (pause menu) at the "
+                                                         "window's edges, its page at the left edge"},
     {"display", "vsync", "1", "1: at most one picture per display refresh, no tearing; 0: no wait, tearing allowed "
                               "(variable refresh: G-Sync, FreeSync). The game paces itself at 59.94 Hz either way"},
     {"display", "fps", "native", "native: one picture per game tick (59.94 Hz, as the PS2); uncapped: pictures "

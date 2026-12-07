@@ -31,8 +31,9 @@
  * Round S13, spot `pause` (pauseFrame): the MComm frame (the race's pause menu, its pages and the career MComm) at the
  * window's edges. Its bars are cut at seams in their plain columns: each side of a seam goes to its edge at its own
  * shape and the seam's one column is stretched across the gap (seamDraw); the readout and the ice mountain go to the
- * right edge whole; the snowflakes spread; the page (the menu and its panel, the description, the button help) stays
- * centred with its panel running to the left edge, or with `pause:edges` hangs from the window's left edge whole.
+ * right edge whole; the snowflakes spread; the page (the menu and its panel, the description, the button help) hangs
+ * from the window's left edge whole, a dialog stays centred. Round S13b: the user chose this layout (S13's centred
+ * page is gone) and the spot is on by default.
  */
 
 #include <stdio.h>
@@ -63,7 +64,7 @@ struct sSpotPart {
 /** A spot: a name for ui_stretch and its parts. */
 struct sSpot {
     const char* mName;
-    const char* mAlt;           ///< `NAME:ALT` (0: none): title's "cover" (its stretched parts cover), pause's "edges"
+    int mCover;                 ///< 1: `NAME:cover` turns its stretched parts into covering ones
     const char* mWhat;          ///< for the log
     sSpotPart mParts[5];        ///< ended by a part with mScreen 0 (none: the spot has rules of its own)
 };
@@ -97,7 +98,7 @@ const unsigned int kThingMCommReadout = 0x093E3FD4u;    ///< the readout's targe
 // the "MCOMM" watermark (0x03A64367, texture 1604)
 
 const sSpot kSpots[] = {
-    {"title", "cover", "the title's backdrop: the sky and both halves of the ice art",
+    {"title", 1, "the title's backdrop: the sky and both halves of the ice art",
      {{kScreenTitle, kThingBackground, kWayStretch, kWayStretch},
       {kScreenTitle, kThingIceLeft, kWayStretch, kWayStretch},
       {kScreenTitle, kThingIceRight, kWayStretch, kWayStretch}}},
@@ -106,9 +107,8 @@ const sSpot kSpots[] = {
       {kScreenTransition, 0, kWaySpread, kWayStretch}}},
     {"femenu", 0, "the menus' frame at the window's edges (the \"3\", the bars, the panel, the top line, the logo, "
      "the title) and their ice-mountain backdrop stretched", {{0, 0, 0, 0}}},
-    {"pause", "edges", "the MComm frame (pause, career MComm) at the window's edges: its bars, the readout and the "
-     "ice mountain; the page centred with its panel to the left edge (pause:edges: the page against the left edge)",
-     {{0, 0, 0, 0}}},
+    {"pause", 0, "the MComm frame (pause, career MComm) at the window's edges: its bars, the readout and the ice "
+     "mountain; the page against the left edge, a dialog centred", {{0, 0, 0, 0}}},
 };
 
 /** The widgets whose draws note their name at any depth (GfxUiMarkParts): the menu frame's and the backdrop's. */
@@ -160,12 +160,11 @@ void ReadSpots()
             int known = !*tok || !strcmp(tok, "none");
             for (int i = 0; i < kNumSpots; i++)
                 if (!strcmp(tok, kSpots[i].mName)) {
-                    on[i] = way && kSpots[i].mAlt && !strcmp(way, kSpots[i].mAlt) ? 2 : 1;
+                    on[i] = way && !strcmp(way, "cover") && kSpots[i].mCover ? 2 : 1;
                     known = 1;
                 }
             if (!known && sGen != sWarned)
-                HostLog("ui", "ui_stretch: no spot \"%s\" (spots: title, title:cover, snow, femenu, pause, "
-                        "pause:edges)", tok);
+                HostLog("ui", "ui_stretch: no spot \"%s\" (spots: title, title:cover, snow, femenu, pause)", tok);
             tok = next;
         }
         sWarned = sGen;
@@ -178,8 +177,7 @@ void ReadSpots()
     for (int i = 0; i < kNumSpots; i++) {
         sAny |= on[i] != 0;
         if (on[i])
-            HostLog("ui", "stretch spot %s%s%s: %s", kSpots[i].mName, on[i] == 2 ? ":" : "",
-                    on[i] == 2 ? kSpots[i].mAlt : "", kSpots[i].mWhat);
+            HostLog("ui", "stretch spot %s%s: %s", kSpots[i].mName, on[i] == 2 ? " (cover)" : "", kSpots[i].mWhat);
     }
     if (!sAny)
         HostLog("ui", "stretch spots: none (ui_stretch \"%s\"%s)", PlatSetting("ui_stretch"),
@@ -224,7 +222,7 @@ void cPCGraphicsMan::stretchSpots()
     if (sOn[kSpotFeMenu])
         menuFrame();
     if (sOn[kSpotPause])
-        pauseFrame(sOn[kSpotPause] == 2);
+        pauseFrame();
     const float w = (float)kGfxScreenWidth;
     for (int i = 0; i < mList.mNumDraws; i++) {
         sGfxDraw& d = mList.mDraws[i];
@@ -640,7 +638,7 @@ void SetKnots(sGfxDraw& d, float xa, unsigned char ea, float xb, unsigned char e
 
 /**
  * Round S13: 1 when a page under the MComm frame drawn within x @p x0 .. @p x1 is a dialog (Restart's, Quit's): a box
- * centred on the screen, clear of its sides. pause:edges keeps dialogs centred.
+ * centred on the screen, clear of its sides. A dialog stays centred.
  */
 int Dialog(float x0, float x1)
 {
@@ -739,28 +737,29 @@ void cPCGraphicsMan::seamDraw(int index, const float* seams, const unsigned char
  *   with its diagonal under the button help, to the right edge;
  * - the readout (kThingMCommReadout), the ice mountain and the "MCOMM" watermark (the frame's "bg" sprites) at the
  *   right edge whole; the gradient fill stays across the picture; the snowflakes (kScreenMCommSnow) spread;
- * - the page (every other screen drawn with it): centred, native; a tall fill reaching the screen's left edge (the
- *   pause menu's panel) is cut at a seam at x 1 and runs to the window's left edge; a widget with a low fill reaching
- *   it (a page's title: "Audio", "Options") goes to the left edge whole. With @p edges (pause:edges), a page with
- *   such a part hangs from the window's left edge whole, and the bottom bar's middle with it.
+ * - the page (every other screen drawn with it): against the window's left edge whole, at its own width (the
+ *   menu's panel, the description, the button help, a page's title), and the bottom bar's middle and the dark fill's
+ *   diagonal with it; a dialog (Restart's, Quit's: Dialog) stays centred, and the bottom bar's middle with it when no
+ *   other page is drawn (a page's edge is decided per frame from every page drawn, so the menu's first frames, the
+ *   help alone, already go left).
+ * Round S13b: the user's choice of S13's two layouts (this was `pause:edges`; the centred page, its panel running to
+ * the window's left edge, is gone).
  * At 4:3 nothing changes (the native layout, byte for byte).
  */
-void cPCGraphicsMan::pauseFrame(int edges)
+void cPCGraphicsMan::pauseFrame()
 {
     const float w = (float)kGfxScreenWidth;
     if (GfxDisplayAspect() < 4.0f / 3.0f + 1e-3f)
         return;
-    enum { kMaxThings = 32, kMaxPages = 8 };
-    const void* things[kMaxThings];             // the page's widgets (top level) and their boxes: a low one reaching
-    float thingBox[kMaxThings][4];              // the screen's left edge is a page's title
+    enum { kMaxPages = 8 };
     unsigned int pages[kMaxPages];              // the page screens drawn and their boxes
     float pageBox[kMaxPages][2];
-    int numThings = 0, numPages = 0, up = 0, numDraws = mList.mNumDraws;
-    unsigned char page = kGfxWarpCentre;        // pause:edges: where the page's parts under the frame go
+    int numPages = 0, up = 0, numDraws = mList.mNumDraws;
+    unsigned char page = kGfxWarpCentre;        // where the page's parts go: the left edge unless only dialogs
     for (int pass = 0; pass < 2; pass++) {
         if (pass == 1 && !up)
             return;
-        for (int k = 0; pass == 1 && edges && k < numPages; k++)
+        for (int k = 0; pass == 1 && k < numPages; k++)
             if (!Dialog(pageBox[k][0], pageBox[k][1]))
                 page = kGfxWarpLeft;
         for (int i = 0; i < numDraws; i++) {
@@ -768,33 +767,21 @@ void cPCGraphicsMan::pauseFrame(int edges)
             const sGfxUiTag* t = GfxUiTag(d.mUiTag);
             if (d.mOverlay == kGfxOverlayNone || !t || !t->mScreenHash || d.mNumVertices <= 0)
                 continue;
-            float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, u0 = 1e9f, u1 = -1e9f;
+            float x0 = 1e9f, x1 = -1e9f, y1 = -1e9f, u0 = 1e9f, u1 = -1e9f;
             for (int k = 0; k < d.mNumVertices; k++) {
                 const sGfxVertex& v = mList.mVertices[d.mFirstVertex + k];
                 float vw = v.mW > 1e-6f ? v.mW : 1e-6f;
                 float px = (v.mX / vw + 1.0f) * (w * 0.5f), py = (1.0f - v.mY / vw) * (kGfxScreenHeight * 0.5f);
-                x0 = px < x0 ? px : x0, x1 = px > x1 ? px : x1, y0 = py < y0 ? py : y0, y1 = py > y1 ? py : y1;
+                x0 = px < x0 ? px : x0, x1 = px > x1 ? px : x1, y1 = py > y1 ? py : y1;
                 u0 = v.mU < u0 ? v.mU : u0, u1 = v.mU > u1 ? v.mU : u1;
             }
             int tex = d.mState.mTexture;
             float texels = validTexture(tex) ? (u1 - u0) * mTextures[tex].mWidth : 0.0f;
             int fill = texels < kFillTexels && x1 - x0 >= kFillStretch * texels;
             int frame = t->mScreenHash == kScreenMComm || t->mScreenHash == kScreenMCommSnow;
-            int edgeFill = !frame && fill && x0 <= 1.0f && x1 - x0 >= kNarrow && x1 < w - 1.5f;  // at the left edge
-            if (pass == 0) {                    // is the frame up; the page's parts at the left edge; its box
+            if (pass == 0) {                    // is the frame up; the boxes of the pages drawn
                 up |= t->mScreenHash == kScreenMComm;
                 int k = 0;
-                while (!frame && k < numThings && things[k] != t->mThing)
-                    k++;
-                if (!frame && k == numThings && numThings < kMaxThings)
-                    things[numThings++] = t->mThing, thingBox[k][0] = x0, thingBox[k][1] = y0, thingBox[k][2] = x1,
-                    thingBox[k][3] = y1;
-                else if (!frame && k < numThings) {
-                    float* b = thingBox[k];
-                    b[0] = x0 < b[0] ? x0 : b[0], b[1] = y0 < b[1] ? y0 : b[1];
-                    b[2] = x1 > b[2] ? x1 : b[2], b[3] = y1 > b[3] ? y1 : b[3];
-                }
-                k = 0;
                 while (!frame && k < numPages && pages[k] != t->mScreenHash)
                     k++;
                 if (!frame && k == numPages && numPages < kMaxPages)
@@ -824,20 +811,8 @@ void cPCGraphicsMan::pauseFrame(int edges)
                     const unsigned char e[3] = {kGfxWarpLeft, page, kGfxWarpRight};
                     seamDraw(i, seams, e, 2);
                 }
-            } else {                            // the page
-                int title = 0;                  // a low widget reaching the screen's left edge (Audio's line)
-                for (int k = 0; k < numThings; k++)
-                    title |= things[k] == t->mThing && thingBox[k][0] <= 1.0f && thingBox[k][2] < w - 1.5f
-                             && thingBox[k][2] - thingBox[k][0] >= kNarrow && thingBox[k][3] - thingBox[k][1] < 100.0f;
-                if (title)
-                    SetEdge(d, kGfxWarpLeft);
-                else if (edgeFill) {            // the menu's panel: from the window's left edge
-                    const float seam = 0.0f;
-                    const unsigned char e[2] = {kGfxWarpLeft, here};
-                    seamDraw(i, &seam, e, 1);
-                } else if (here != kGfxWarpCentre)
-                    SetEdge(d, here);
-            }
+            } else if (here != kGfxWarpCentre)  // the page, whole
+                SetEdge(d, here);
         }
     }
     if (numDraws < mList.mNumDraws && !sPiecesFrom)

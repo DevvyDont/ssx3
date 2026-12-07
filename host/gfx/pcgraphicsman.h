@@ -143,7 +143,7 @@ protected:
     void menuFrame();
     void placePieces();
     void sliceDraw(int index, const float* cuts, const unsigned char* edges, int pieces);
-    void pauseFrame(int edges);
+    void pauseFrame();
     void seamDraw(int index, const float* seams, const unsigned char* edges, int numSeams);
     t4Matrix screenWorld() const;
     int viewIndex(const t4Matrix& screenWorld);
