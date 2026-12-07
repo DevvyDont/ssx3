@@ -26,6 +26,7 @@ enum {
 };
 const float kMaxStep = 600.0f;      ///< world units per tick the camera or a record may move and still be interpolated
 const float kMinCosTurn = 0.9f;     ///< the camera may turn up to ~25 degrees per tick and still be interpolated
+float sViewLeap = 0.0f;             ///< GfxPaceViewLeap: the frame being drawn's, until GfxPaceTakeViewLeap
 
 int gMode = -1;                     ///< -1: not read; 0: native (one picture per tick); 1: paced (this tick's cap)
 int gKeep;                          ///< round O2: the pacer has been paced this run (GfxPaceKeep: stays 1)
@@ -647,7 +648,8 @@ void cGfxPaceBackend::match()
             if (!memcmp(a.mViews[v].mClip, b.mViews[v].mClip, sizeof b.mViews[v].mClip))
                 continue;
             if (!ViewEye(a.mViews[v].mClip, ea, fa) || !ViewEye(b.mViews[v].mClip, eb, fb)
-                || Dist3(ea, eb) > maxStep || fa[0] * fb[0] + fa[1] * fb[1] + fa[2] * fb[2] < kMinCosTurn) {
+                || Dist3(ea, eb) > maxStep + b.mViewLeap    // round T5F14: a catch-up's leap is no cut
+                || fa[0] * fb[0] + fa[1] * fb[1] + fa[2] * fb[2] < kMinCosTurn) {
                 mLogSnapViews++;
                 continue;           // a cut
             }
@@ -1169,6 +1171,7 @@ int cGfxPaceBackend::copyTick(sTick& t, const sGfxDrawList& list)
     d.mFrame = list.mFrame;
     d.mWide = list.mWide;
     d.mOverlayState = list.mOverlayState;
+    d.mViewLeap = list.mViewLeap;
     d.mSubFrame = 0;
     return ok;
 }
@@ -1738,6 +1741,19 @@ int PresenterTickSema()
 const sHostPresenter kPresenter = {PresenterNext, PresenterPresent, PresenterTickSema};
 
 } // namespace
+
+void GfxPaceViewLeap(float units)
+{
+    if (units > sViewLeap)
+        sViewLeap = units;
+}
+
+float GfxPaceTakeViewLeap()
+{
+    const float units = sViewLeap;
+    sViewLeap = 0.0f;
+    return units;
+}
 
 int GfxPaceKeep()
 {

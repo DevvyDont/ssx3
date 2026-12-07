@@ -46,6 +46,7 @@
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "race.h"
+#include "../tracks/tracks.h"
 
 extern "C" void cGameViewMan_updateAll(void* p);
 extern "C" char* getenv(const char* name);  // not <stdlib.h> / <math.h>: their ulong clashes with common.h's
@@ -391,6 +392,7 @@ extern "C" void PcPreRaceEnd(void)
  */
 extern "C" void PcHook_game_render_views(struct cGame* game)
 {
+    PcTracksCameraRender(game);     // round T5F14: the eye's catch-up after a snap (pc/tracks/tubecam.cpp)
     if (!s.on || !game || !game->ViewMan)
         return;
     if (sView.on < 0) {
@@ -454,6 +456,7 @@ extern "C" float PcNetTransitionAlpha(void)
  */
 extern "C" void PcHook_game_render_top(struct cGame* game)
 {
+    PcTracksCameraRestore();        // round T5F14: the camera's own eye back (pc/tracks/tubecam.cpp)
     if (!s.on || !game)
         return;
     float black = 0.0f;

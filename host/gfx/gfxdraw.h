@@ -386,6 +386,12 @@ struct sGfxDrawList {
      * picture presented after it, interpolated between the ticks before (dumps add it to their file names).
      */
     int mSubFrame;
+    /**
+     * Round T5F14 (GfxPaceViewLeap): world units this frame's views moved beyond an ordinary camera's on purpose (a
+     * camera catching up after a snap: pc/tracks/tubecam.cpp); the pacer still interpolates a view that far from the
+     * tick before's (framepace.cpp kMaxStep + this). 0: none.
+     */
+    float mViewLeap;
 };
 
 /** sGfxDrawList::mOverlayState. */

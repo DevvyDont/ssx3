@@ -45,6 +45,7 @@ extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord
 extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
 extern "C" void PcTracksTickInput(struct cGame* game);  // pc/tracks/race.cpp
 extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
+extern "C" void PcTracksCameraTick(struct cGame* game); // pc/tracks/tubecam.cpp
 extern "C" void PlatCheatsTick(int resimulated);        // host/plat/cheats.cpp
 
 /**
@@ -81,6 +82,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcRaceTickPadsBack();
     PcNetTickEnd(game);
     PcTracksSoundsTick(game);   // Tricky's delayed script sounds (pc/tracks/sounds.cpp): presentation only
+    PcTracksCameraTick(game);   // the chase camera in a snap box (pc/tracks/tubecam.cpp): presentation only
     if (PcRollbackTickEnd(game)) {
         return;
     }

@@ -625,6 +625,7 @@ extern "C" void PcTracksRaceClear(void)
     PcTracksSoundsClear();
     PcTracksResetClear();
     PcTracksCatchupClear();
+    PcTracksTubeCamClear();
     if (sRace.count || sRace.resets || sRace.nForces || sRace.nTargets || sRace.rules || sRace.airStarts)
         HostLog("tracks", "behaviours: %d reset(s), %d ZBoost move(s), %d wipeout(s) ended by ZBoost, %d LapBoost "
                 "lift(s), %d finished rider(s) let through, %d door instance(s) opened, %d lane(s) started in the air "
@@ -1294,19 +1295,22 @@ void Forces(cRider* r, LapRider& st)
             if (!(acts || (st.caught & bit)))
                 continue;
             st.caught |= bit;
+            PcTracksTubeCamHold(r->mAIIndex);               // the chase camera's jump swoop ends (tubecam.cpp)
             if (r->mPosition.z >= f.zTarget) {
                 st.caught &= ~bit;                  // let go at the target height
                 continue;
             }
             if (f.zTarget - r->mPosition.z < f.snap) {
                 // ZBoost (0x141cd8): z alone is set to the target; x, y, the velocity and the motion state stay, and
-                // no camera is told (the chase camera's own follow catches up). In the air, cRider::applyBoost with no
-                // impulse relaunches the air predictor from the new position, as for any velocity change.
+                // no camera is told (Tricky's camera eases its eye after the rider: tubecam.cpp draws that). In the
+                // air, cRider::applyBoost with no impulse relaunches the air predictor from the new position, as for
+                // any velocity change.
                 r->mPosition.z = f.zTarget;
                 r->mMatrix.row[3].z = f.zTarget;
                 t4Vector none = {0.0f, 0.0f, 0.0f, 0.0f};
                 r->applyBoost(&none);
                 if (!PcRollbackResimulating()) {
+                    PcTracksTubeCamSnap(r->mAIIndex, f.zTarget - p[2]);
                     sRace.snaps++;
                     HostLog("tracks", "rider %d: force %d moves it from z %.0f to %.0f", r->mAIIndex, k, p[2],
                             f.zTarget);
@@ -1320,7 +1324,10 @@ void Forces(cRider* r, LapRider& st)
         }
         if (f.flags & kForceLap) {
             inLap = 1;
-            if (LapBoost(r, f, st))
+            const int moved = LapBoost(r, f, st);
+            if (st.lifting == 1)
+                PcTracksTubeCamHold(r->mAIIndex);
+            if (moved)
                 return;                             // its position changed: the other boxes act next tick
             continue;
         }
@@ -1331,6 +1338,7 @@ void Forces(cRider* r, LapRider& st)
         const float* dir = f.dir;
         float target = f.target;
         if (f.flags & kForceTubeEnd) {              // TubeEndBoost (0x1418a8): the exit LapBoost picked
+            PcTracksTubeCamHold(r->mAIIndex);
             const int e = st.exit < kExits ? st.exit : 0;
             dir = f.extra + 3 * e;
             target = f.extra[9 + e];

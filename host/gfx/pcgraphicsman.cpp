@@ -2464,6 +2464,7 @@ void cPCGraphicsMan::DrawFrame()
     queueShadows();                             // the rider shadows' targets and terrain projectors (shadows.cpp)
     queuePasses();                              // the full-screen passes at the layer splits (fullscreen.cpp)
     mList.mWide = mHorPlus != 1.0f;             // round S8: projected Hor+ (nullgraphicsman.h)
+    mList.mViewLeap = GfxPaceTakeViewLeap();    // round T5F14: a catch-up's leap (framepace.h)
     if (sDiscard) {
         mFrameHas3D = 0;                        // (its draws stay counted in the 3D statistics)
         GfxFrameArenaDiscard();

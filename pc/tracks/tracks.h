@@ -62,6 +62,17 @@ struct cAI;
 void PcTracksCatchupTick(struct cAI* ai);
 void PcTracksCatchupClear(void);
 
+/** The chase camera through a snap box (round T5F14, pc/tracks/tubecam.cpp; presentation only): race.cpp's Forces
+ * reports a snap's move (first runs only) and the ticks a tube force holds a rider; hook tick_end ends the held riders'
+ * jump swoops (PcTracksCameraTick); hooks game_render_views / game_render_top draw the eye's catch-up after a snap
+ * (PcTracksCameraRender, PcTracksCameraRestore); PcTracksRaceClear drops both. */
+void PcTracksTubeCamSnap(int rider, float dz);
+void PcTracksTubeCamHold(int rider);
+void PcTracksTubeCamClear(void);
+void PcTracksCameraTick(struct cGame* game);
+void PcTracksCameraRender(struct cGame* game);
+void PcTracksCameraRestore(void);
+
 /** The event's own location while a track holds location 22 (the host event it was entered from), else -1. */
 int PcTracksHostLocation(void);
 

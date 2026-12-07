@@ -25,6 +25,14 @@ int GfxPaceKeep();
  * tick keep to fps; otherwise (the front end, the pause menu, loading) to menu_fps as well.
  */
 void GfxPaceSetGameplay(int gameplay);
+/**
+ * Round T5F14: the frame being drawn moves its views up to @p units further than an ordinary camera does in a tick, on
+ * purpose (a catch-up, not a cut): the pictures before it still interpolate them (the largest call of the frame counts;
+ * taken at the frame's end: GfxPaceTakeViewLeap).
+ */
+void GfxPaceViewLeap(float units);
+/** Round T5F14: the frame's GfxPaceViewLeap (0 when none), cleared for the next frame. */
+float GfxPaceTakeViewLeap();
 /** Forgets the kept ticks (a cache they point into was freed whole); the pictures resume after two new ticks. */
 void GfxPaceDrop();
 
