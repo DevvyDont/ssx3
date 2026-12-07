@@ -18,6 +18,9 @@
 //    needs their room. Section data streams in outside the simulation, so no rollback may cross a commit: the
 //    rollback ends its ring at the commit and takes no point until the sections have settled (PcNetFreeRideSettling;
 //    an online client runs only confirmed ticks meanwhile).
+//  - The sections a commit loaded get their global world scripts once settled (round FS1: the game runs them only at a
+//    location's start; they make the sections' multi-particle systems and avalanches), before the frame's rollback
+//    point.
 //  - The state that decides (the riders' locations, the committed set) is simulation state: one page, sSim, in the
 //    rollback set (PcNetFreeRideRollRange), so a re-simulated tick decides as its first run did.
 //  - The section pool (cWorldMemoryMan_m_BlockMemType's 128 KB blocks) is raised for the union (memory
@@ -48,6 +51,8 @@
 #include "path/pathsys.h"
 #include "world/world.h"
 #include "world/worldcache.h"
+#include "wscript/wscriptcache.h"
+#include "wscript/wscriptman.h"
 #pragma clang diagnostic pop
 
 #include "../../host/plat/arena.h"
@@ -73,6 +78,7 @@ extern "C" int cOVStateManager_mStatus;
 extern "C" int cReplay_isPauseAI(void* replay);
 extern "C" int cPlaybackMan_isPauseAI(void* playback);
 extern char gPaths[];
+extern cWScriptMan* sFrWScriptMan __asm__("cWScriptMan_TheWScriptMan");
 
 namespace {
 
@@ -136,7 +142,8 @@ struct Sim {
     int ended;                  // the session's end was taken
     int commits;                // commits so far
     int unloads;                // unload commits among them (round OF2)
-    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 2 * 8 - 4 - kRiders * 4 - 3 * 4];
+    Mask scripts;               // round FS1: sections a commit loaded whose global world scripts have not run yet
+    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 3 * 8 - 4 - kRiders * 4 - 3 * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -310,12 +317,22 @@ int sLockUntil = -1;
 
 enum { kSettleLock = 8 };   ///< confirmed-only ticks after a commit has settled
 
+/**
+ * Round FS1: a commit's sections are on their way (set by Commit, cleared once they have settled). This machine's own
+ * (outside the simulation): the world view's states and the game's stream pause count as settling only then. Without
+ * a commit the stream pause is the local camera waiting for its streamed data (cGame's own, per machine: the race
+ * rollback copes with it), not a section change: counted, it ended the ring with no commit and no hold (the 6-human
+ * loopback's client 4 at AI ticks 46 and 3,539: MODES_ONLINE.md 12.7).
+ */
+int sInFlight;
+
 /** The session's first tick: every rider at the start location, the committed set what the game loaded for it. */
 void SetUp(cGame* game)
 {
     if (sSim.on)
         return;
     sLockUntil = -1;
+    sInFlight = 0;
     memset(&sSim, 0, sizeof sSim);
     sSim.on = 1;
     sSim.startTick = game->AI->AITick;
@@ -369,6 +386,7 @@ void Commit(cGame* game, int tick)
         if (add >> i & 1)
             sm->activateSection(i);
     sSim.unloads += drop != 0;
+    sSim.scripts |= add;            // their global world scripts, once loaded (RunSectionScripts)
     if (!Quiet() && sSim.commits != sCfg.lastLogged) {
         char a[160], d[160], w[160];
         HostLog("freeroam", "AI tick %d: commit %d (decided at %d): + %s, - %s; resident %s", tick, sSim.commits + 1,
@@ -380,6 +398,7 @@ void Commit(cGame* game, int tick)
     sSim.pendingTick = -1;
     sSim.commits++;
     PcRollbackFence("free ride: a section commit");
+    sInFlight = 1;
     if (!Quiet()) {
         sCfg.settling = 1;
         sCfg.settleNs = PlatNetNowNs();
@@ -405,6 +424,63 @@ void MeasureSettled(cGame* game)
             mem ? mem->m_BlockAllocator[2].m_uiTotalBlocks - mem->m_BlockAllocator[2].m_uiNumFreeBlocks : 0,
             mem ? mem->m_BlockAllocator[2].m_uiTotalBlocks : 0, MaskBlocks(game, sSim.committed),
             MaskText(sSim.committed, m, sizeof m), PlatArenaHighWater() / 1048576.0);
+}
+
+/**
+ * Round FS1: the global world scripts of the sections a commit loaded, once they have settled (before the frame's
+ * rollback point and its tick: every machine at the same AI tick, the commit's). The game runs a section's global
+ * scripts only at a location's start (cWScriptMan::runGlobalScripts from cGFTrackStartState::gainFocus, for the
+ * sections loaded then); they set the section up: its multi-particle systems (MultiParticle), avalanche nodes and
+ * emitters, its collectibles' pool. Without them a section loaded by a commit had none, and an instance's focus script
+ * that adds itself to its multi-particle system (MultiParticleInst -> cMultiParticleMan::addInst) read a null system
+ * (MODES_ONLINE.md 12.7: every machine crashed when rider 0 rode past ERA5's instances beside Peak 3's hub).
+ * As runGlobalScripts: no rider (Being -1) and no instance, process or collision context. The collectibles' pool is
+ * the game's one pool, emptied by runGlobalScripts before the location's scripts fill it (64 instances, unchecked;
+ * each location's scripts collect about 30 into pool 0): a free ride has no collectibles (D8), so the pool is set
+ * aside, emptied before each section's scripts (one location's own, as at its start) and put back. Emptied once for
+ * all (a commit of locations 0, 2, 3 and 4 together), 115 ids ran past it into cWScriptMan::GlobalTables and ERA5's
+ * fifth script crashed in cLunoTable's operator[] (the six-location run, fr6).
+ */
+void RunSectionScripts(cGame* game)
+{
+    cWScriptMan* wm = sFrWScriptMan;
+    if (!wm || !wm->World || !wm->World->m_pWScriptCache)
+        return;
+    const cCollectPool pool = wm->CollectPools[0];
+    const int being = wm->Being;
+    wm->Being = -1;
+    int sections = 0, scripts = 0;
+    for (int i = 0; i < kSections; i++) {
+        const int ws = cSectionMan_mSectionMap_fr[i].iWorldSectionID;
+        if (!(sSim.scripts >> i & 1) || ws < 0 || wm->World->m_pWScriptCache->mpCache[ws].mState != kWSCacheState_Ready)
+            continue;
+        int* script = (int*)(unsigned long)wm->World->getGlobalScripts(ws);  // (the member returns the address)
+        const int n = script ? wm->World->getNumGlobalScripts(ws) : 0;
+        wm->CollectPools[0].init();     // (each section's scripts from an empty pool)
+        for (int j = 0; j < n; j++, script++) {
+            wm->Inst = 0;
+            wm->CollideInfo = 0;
+            wm->IntersectInfo = 0;
+            wm->CurrentProcess = 0;
+            wm->CurrentTask = 0;
+            wm->runScript(script);
+        }
+        sections++;
+        scripts += n;
+    }
+    wm->Inst = 0;
+    wm->CollideInfo = 0;
+    wm->IntersectInfo = 0;
+    wm->CurrentProcess = 0;
+    wm->CurrentTask = 0;
+    wm->Being = being;
+    wm->CollectPools[0] = pool;
+    if (!Quiet()) {
+        char m[160];
+        HostLog("freeroam", "AI tick %d: the global world scripts of sections %s: %d scripts in %d sections",
+                game->AI->AITick, MaskText(sSim.scripts, m, sizeof m), scripts, sections);
+    }
+    sSim.scripts = 0;
 }
 
 /** SSX3_FREEROAM_PLACE ("tick:rider:location,..."): a test's location changes at race ticks (riders not moved). */
@@ -551,10 +627,12 @@ extern "C" int PcNetFreeRideSettling(void)
         if (st != kSectionMap_Empty && st != kSectionMap_Loaded && st != kSectionMap_Active)
             return 1;
     }
-    // The section map can call a section active before the world view has its data (its global page): the world
-    // view's own state for every committed section the map holds, and the game's stream pause, decide (a ring
-    // restarted on the map's word alone restored the world cache mid-load: the sync test held, but its run left the
-    // plain run's at AI 660).
+    // The section map can call a section active before the world view has its data (its global page): while a commit's
+    // sections are on their way, the world view's own state for every committed section the map holds, and the game's
+    // stream pause, decide (a ring restarted on the map's word alone restored the world cache mid-load: the sync test
+    // held, but its run left the plain run's at AI 660). Round FS1: only then (sInFlight).
+    if (!sInFlight)
+        return 0;
     const cGame* game = SSXApp ? SSXApp->Game : 0;
     const cWorldCache* wc = game && game->World ? game->World->m_pWorldCache : 0;
     if (!game || !wc || game->IsStreamPaused || !game->SectionMan->m_bStreamReady)
@@ -569,6 +647,7 @@ extern "C" int PcNetFreeRideSettling(void)
         if (st != kSection_Loaded && st != kSection_Active)
             return 1;
     }
+    sInFlight = 0;
     return 0;
 }
 
@@ -610,6 +689,8 @@ extern "C" void PcNetFreeRideFrame(struct cGame* game)
 {
     if (!PcNetFreeRideOn() || !game || !game->AI || !game->SectionMan || !sSim.on || sSim.ended)
         return;
+    if (sSim.scripts && !PcNetFreeRideSettling())   // round FS1: a commit's sections loaded: their global scripts
+        RunSectionScripts(game);
     const cGame* g = game;
     if (g->AI->AITick != sCfg.lastTick) {
         sCfg.lastTick = g->AI->AITick;

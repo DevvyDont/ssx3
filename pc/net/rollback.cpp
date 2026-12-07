@@ -145,8 +145,12 @@ extern "C" char SNDSYS_getopts_ret[], gFileSysOpts[];   // .data: SNDSYS_getopts
 // EA's system tasks (the timer's subscribers: the sound service runs from them) and the synchronous task tick.
 extern "C" char systemtasksubs[0x100];
 extern "C" int SYNCTASK_runTick;
-// The sound units' own flags in hostdata (src/sound/ssxSFX.cpp: the long-air whoosh's state).
-extern "C" int cSSXAudio_longAirFlag, cSSXAudio_prevLongAirFlag;
+// The sound units' small data in hostdata (the ELF's .sdata, src/sound: gSSXAudio, the mix scalings, the subsystems'
+// pointers, the long-air whoosh's flags, Pathfinder's hooks, the speech flags .. gMusicSys).
+extern "C" char gSSXAudio[], gMusicSys[];
+// Round FS1: the Pathfinder glue's tables (sound/bankmonitor's .bss, apart from the library's): pathxSND_players[24]
+// (tPathPlayer*, 0x60 bytes) and pathxSND_banks[24] (tPathBank, 0x28 bytes each) right after it.
+extern "C" char pathxSND_players[], pathxSND_banks[];
 // EA's speech driver's globals that hostdata places after the file layer's (outside [SNDSYS_getopts_ret, gFileSysOpts))
 extern "C" int SPCHI_initMagic, SPCHI_randomHistoryPos;
 // The file layer's state (ealib: the async file requests, the STREAM and HLA request counters, the CDVD driver with its
@@ -195,6 +199,11 @@ struct sFrameRec {
     unsigned char pads[2][kPadBytes];   // SSXApp->InputPads[0..1] as preUpdate left them
     int sims;                       // ticks the frame simulated (tick_end): 0 or 1
     int paused;                     // cGame::IsStreamPaused after it (a stream pause), set at the next frame's entry
+    int pausedEnd;                  // round FS1: IsStreamPaused at its update's end (update_end; -1 not reached): the
+                                    // update's own decision. The render's readiness check (cGame::render, IsReady) can
+                                    // set the flag after an update that ticked: read at the next entry, that frame was
+                                    // taken as paused and its re-simulation paused (the sync test: "the frame simulated
+                                    // 0 ticks; its first run 1" at a camera's real stream stall)
     unsigned long long hash;        // the state hash at its tick_end
     unsigned int groups[kStateHashGroups];
     int finishTick;                 // the results gate: the AI tick that asked for kGFSM_Finishline (-1 none), at entry
@@ -523,8 +532,13 @@ void BuildRanges(cGame* game)
              (unsigned int)(unsigned long)gFileSysOpts, "snd .data");
     AddObject(s.keepA, &s.nkeepA, systemtasksubs, sizeof systemtasksubs, "system tasks");
     AddObject(s.keepA, &s.nkeepA, &SYNCTASK_runTick, 4, "sync task tick");
-    AddObject(s.keepA, &s.nkeepA, &cSSXAudio_longAirFlag, 4, "sound flags");
-    AddObject(s.keepA, &s.nkeepA, &cSSXAudio_prevLongAirFlag, 4, "sound flags");
+    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)gSSXAudio,
+             (unsigned int)(unsigned long)(gMusicSys + 4), "snd .sdata");
+    // round FS1: the Pathfinder players' and banks' tables, which the music's stream players fill and empty in the
+    // render's audio update: restored, a voice the live PATH layer keeps (PATHI_players, in snd .bss) pointed at a
+    // player slot the restore had emptied (MODES_ONLINE.md 12.7: the music crash in cSongInstance::GetStreamHandle)
+    AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)pathxSND_players,
+             (unsigned int)(unsigned long)(pathxSND_banks + 24 * 0x28), "Pathfinder players");
     AddRange(s.keepA, &s.nkeepA, kMaxKeep, (unsigned int)(unsigned long)&SPCHI_initMagic,
              (unsigned int)(unsigned long)(&SPCHI_randomHistoryPos + 1), "speech .data");
     if (sndgs.mm && (unsigned int)(unsigned long)sndgs.mm < s.set[0].hi)
@@ -1485,6 +1499,7 @@ void Record(cGame* game, unsigned int f)
     const cAI* ai = game->AI;
     r.valid = 1;
     r.stale = 0;                            // (its point was just taken)
+    r.pausedEnd = -1;
     r.ai = ai;
     r.aiTick = ai->AITick;
     r.raceTick = ai->EventTimerTick;
@@ -2045,8 +2060,9 @@ extern "C" void PcHook_update_begin(struct cGame* game)
     if (!s.active) {
         Activate(game, f);
     } else {
-        s.rec[(f - 1) % kRing].paused = game->IsStreamPaused;  // the previous frame's stream pause decision
-        s.pausedFrames += game->IsStreamPaused != 0;
+        sFrameRec& prev = s.rec[(f - 1) % kRing];  // the previous frame's stream pause decision: its update's own
+        prev.paused = prev.pausedEnd >= 0 ? prev.pausedEnd : game->IsStreamPaused;
+        s.pausedFrames += prev.paused != 0;
         if (CatchingUp(game->AI->AITick)) {
             s.catchUpSkipped++;             // (a worker copy that ran anyway is not used)
             s.catchUpLast = game->AI->AITick;
@@ -2112,8 +2128,10 @@ extern "C" void PcHook_update_end(struct cGame* game)
         PcHeapGuardTick();                  // SSX3_HEAP_GUARD (a test switch; pc/heapguard.cpp, round N11)
     if ((s.on > 0 || s.gateOnly) && game && game->AI)
         GateEnd(game);
-    if (s.active && !s.inResim && game)
+    if (s.active && !s.inResim && game) {
         ReadReady(game, Rec(s.cur).readyUpdate);
+        Rec(s.cur).pausedEnd = game->IsStreamPaused;
+    }
     if (!s.inResim && !s.resimRender)       // (with the render re-run: at the main wait, MainWaits)
         PcSndSeamUpdateEnd();
     if (s.diffDir && s.active && s.inResim) {
