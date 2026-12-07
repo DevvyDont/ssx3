@@ -176,7 +176,7 @@ struct cPCHubHome : public cPCHubPage {
             log("create lobby: request %d", mCreateReq);
             break;
         case kRowJoin:
-            type("Lobby code", kPcHubCodeLen);
+            typeCode();
             break;
         case kRowRiders:
             go(PcHubNewRiders(mpEngine, 0));
@@ -284,19 +284,14 @@ struct cPCHubHome : public cPCHubPage {
         else if (id == kAskUpdate && yes)
             log("update: the download page opens with H3 (no browser in H1)");
         else if (id == kAskJoinAgain && yes)
-            type("Lobby code", kPcHubCodeLen);
+            typeCode();
     }
     virtual void onTyped(const char* text)
     {
         if (!text)
             return;
         char code[kPcHubCodeLen + 1];
-        int n = 0;
-        for (int i = 0; text[i] && n < kPcHubCodeLen; i++)
-            if (text[i] != ' ' && text[i] != '-')
-                code[n++] = text[i] >= 'a' && text[i] <= 'z' ? (char)(text[i] - 32) : text[i];
-        code[n] = 0;
-        if (n != kPcHubCodeLen) {
+        if (!PcHubCodeFrom(text, code)) {
             ask(kAskJoinAgain, "A lobby code has 6 letters and digits. Try again?");
             return;
         }
@@ -737,7 +732,7 @@ struct cPCHubLobby : public cPCHubPage {
             snprintf(buf, size, "%s", host() && !l.members[row].you ? "Cross: remove this rider." :
                                      "Ready riders are given their riders first.");
         else if (row < kPcHubSlots)
-            snprintf(buf, size, "An open slot: share the code %s.", l.code);
+            snprintf(buf, size, "An open slot: share the code %s.", PcHubCodeHidden() ? "******" : l.code);
         else if (row == kRowReady)
             snprintf(buf, size, "Cross: ready or not. The earlier you are ready, the higher your pick.");
         else if (row == kRowStart)
@@ -756,7 +751,7 @@ struct cPCHubLobby : public cPCHubPage {
             return n;
         }
         snprintf(lines[n++], kLineMax, "%s", PcPacksModeName(l.settings.track.mode));
-        snprintf(lines[n++], kLineMax, "Code: %s", l.code);
+        snprintf(lines[n++], kLineMax, "Code: %s", PcHubCodeHidden() ? "****** (hidden)" : l.code);   // round H7
         snprintf(lines[n++], kLineMax, "%s, region Auto", kVisibility[l.settings.visibility & 1]);
         snprintf(lines[n++], kLineMax, "Open slots: %s", kEmpty[l.settings.emptySlots & 1]);
         snprintf(lines[n++], kLineMax, "%s", l.state == kPcHubLobbyStarting ? "Starting..." : "");
@@ -1043,8 +1038,8 @@ extern "C" int PcHook_main_menu_select(struct cFEStateMainMenu* state, struct cU
     if (!widget || widget->mMiscData != kOnlineRow || !PcHubEnabled())
         return 0;
     cUIState* from = state; // a cFEState, so a cUIState by its class (no retail-layout view)
-    if (from->mpEngine->mpSound)
-        from->mpEngine->mpSound->playSound(cUISoundInterface::kMenuSelect);
+    // round H7 (HUB.md 22.2): no sound of its own: the main menu's cUIMenu plays the row's select sound after this
+    // event, as for every row (a second one here played it twice, louder than any other confirm)
     Go(from, PcHubNewHub(from->mpEngine, 0));
     HostLog("hub", "the Online row: the hub opens");
     return 1;

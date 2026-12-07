@@ -59,6 +59,13 @@ int GfxPromptDrawInput(int family, int device, int input, const float box[4], fl
  * deletes it (delete[]). @return 0 for family ps2 (the game's page) or when it cannot be read (the Linux host)
  */
 unsigned char* GfxPromptLoadAtlas(int family, int* width, int* height);
+/**
+ * Round H7 (pc/ui's prompts draw what the swap draws): the keyboard atlas's cell (prompts_keyboard.png, 16 a row) for
+ * pad value @p value (plat/input.h's 24): the cell of the first key bound to it, else the blank key's, as
+ * cPCGraphicsMan::promptStrip picks it. @p blank (may be 0): 1 when that is the blank key (the caller may write the
+ * key's name on it). @return the cell, or -1 when there is no key list (the Linux host)
+ */
+int GfxPromptKeyCell(int value, int* blank);
 
 #ifdef __cplusplus
 extern "C" {

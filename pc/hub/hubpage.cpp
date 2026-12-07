@@ -17,6 +17,7 @@
 #include "ui/uivector.h"
 
 #include "../../host/plat/hostlog.h"
+#include "../textentry.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 extern "C" void* cUIScreen_playFrame(void* self, unsigned short frame, int flag);
@@ -318,6 +319,12 @@ void cPCHubPage::type(const char* title, int max)
     log("keyboard: %s", title);
 }
 
+void cPCHubPage::typeCode()
+{
+    if (!mKeyboard)
+        mKeyboard = PcHubCodeKeyboard(this, "");
+}
+
 void cPCHubPage::go(cUIState* next)
 {
     if (!next)
@@ -344,4 +351,53 @@ void cPCHubPage::leaveBack(bool fromMenu)
     mLeaving = true;
     if (prev)
         mpEngine->mStateStack.push(prev);
+}
+
+// ---- round H7: a lobby code on the game's on-screen keyboard ----
+
+const char kPcHubCodeChars[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+extern signed char cKeyboardPopup_m_KeyValues[];    // each key's character (fe/fepopup.cpp; '@': none)
+
+cKeyboardPopup* PcHubCodeKeyboard(cUIState* parent, const char* text)
+{
+    cKeyboardPopup* kb = new ("cKeyboardPopup", 0x100, 0) cKeyboardPopup(parent->mpEngine, parent, 0,
+                                                                          parent->mCtrlBits);
+    static const int kKeep[] = {eKeyboard_BACKSPACE, eKeyboard_ENTER, eKeyboard_CLEAR, eKeyboard_LARROW,
+                                eKeyboard_RARROW, eKeyboard_UARROW, eKeyboard_DARROW};
+    for (int i = 0; i < eKeyboard_Count; i++) {
+        bool keep = false;
+        for (unsigned k = 0; k < sizeof kKeep / sizeof kKeep[0]; k++)
+            keep = keep || kKeep[k] == i;
+        if (keep)
+            continue;
+        int c = cKeyboardPopup_m_KeyValues[i];
+        bool code = c > 0 && (c == '-' || strchr(kPcHubCodeChars, c));
+        kb->setIncludeKey(i, code ? 1 : 0, eKeyStateType_Reg);
+        kb->setIncludeKey(i, 0, eKeyStateType_Alt);      // the small letters and symbols: never
+    }
+    kb->setInputText(text ? text : "");
+    kb->setStatic2("Lobby code");
+    kb->setMaxCharacters(kPcHubCodeLen + 1);    // the dash may be typed
+    kb->setMinCharacters(kPcHubCodeLen);
+    PcTextEntryRules(kb, 1, "01ILO", "Lobby code", "Codes have no 0, 1, I, L or O");
+    parent->mpEngine->mStateStack.pushPopup(kb);
+    HostLog("hub", "the lobby code's keyboard");
+    return kb;
+}
+
+int PcHubCodeFrom(const char* text, char* code)
+{
+    int n = 0;
+    code[0] = 0;
+    for (int i = 0; text && text[i]; i++) {
+        char c = text[i] >= 'a' && text[i] <= 'z' ? (char)(text[i] - 32) : text[i];
+        if (c == '-' || c == ' ')
+            continue;
+        if (n == kPcHubCodeLen || !strchr(kPcHubCodeChars, c))
+            return 0;
+        code[n++] = c;
+        code[n] = 0;
+    }
+    return n == kPcHubCodeLen;
 }

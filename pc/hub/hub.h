@@ -549,4 +549,9 @@ int PcHubCharacterAt(int index);
 /** An error kind's words for the player. */
 const char* PcHubErrorText(int error);
 
+/** Round H7: 1 when the lobby code is hidden (the lobby's Show / Hide; pc/hub.txt's code_hidden, every start). */
+int PcHubCodeHidden(void);
+/** Round H7: hides (1) or shows (0) the lobby code, saved at once. */
+void PcHubSetCodeHidden(int hidden);
+
 #endif /* PC_HUB_HUB_H */

@@ -801,44 +801,76 @@ float PcUiTextHeight(float width, float size, const char* text)
     return Wrap(0.0f, 0.0f, width, size, 0, text, 0, false);
 }
 
-float PcUiGlyph(float x, float cy, float h, int action, float alpha)
+namespace {
+
+/**
+ * PcUiGlyph's work: draws (when @p draw) the prompt of @p action at (@p x, centre @p cy), @p h high, as the game's own
+ * prompts draw it (round H7: cPCGraphicsMan::promptStrip's choice, so pc/ui and the game's screens agree): the family's
+ * icon cell for Xbox, PS4, PS5 and Switch, the bound key's cell for the keyboard (the blank key with the key's name
+ * when it has none), the game's button page for ps2; without an atlas (the Linux host) a key cap with the key's name,
+ * or the page. @return its width
+ */
+float Glyph(float x, float cy, float h, int action, float alpha, bool draw)
 {
-    int device = 0, family = PcPromptFamily(-1, &device);
-    float uv[4], pw = 0.0f, ph = 0.0f;
-    if (family == kGfxPromptKeyboard) {             // a key cap with the bound key's name
+    int device = 0, family = PcPromptFamily(-1, &device), blank = 0, cell = -1;
+    float uv[4], pw = 0.0f, ph = 0.0f, aspect = 1.0f;
+    if (family == kGfxPromptKeyboard)
+        cell = GfxPromptKeyCell(PadValue(action), &blank);
+    else if (family != kGfxPromptPS2)
+        cell = PadCell(action, device);
+    if (cell >= 0 && PcUiFamilyCell(family, cell, uv, &aspect)) {
+        float w = h * (aspect < 0.5f ? 0.5f : aspect > 3.0f ? 3.0f : aspect);
+        char buf[32];
+        const char* name = blank ? KeyName(action, buf, sizeof buf) : 0;
+        if (name && PcUiTextWidth(h * 0.42f, name) + h * 0.4f > w)
+            w = PcUiTextWidth(h * 0.42f, name) + h * 0.4f;      // the blank key stretched to its name
+        sGfxUiQuad* q = draw ? Quad(kGfxUiImage) : 0;
+        if (q) {
+            q->x0 = x, q->y0 = cy - 0.5f * h, q->x1 = x + w, q->y1 = cy + 0.5f * h;
+            q->u0 = uv[0], q->v0 = uv[1], q->u1 = uv[2], q->v1 = uv[3];
+            q->fill = q->fill2 = PcUiAlpha(kPcUiWhite, alpha);
+        }
+        if (name && draw)
+            PcUiText(x + 0.5f * w, cy - 0.27f * h, h * 0.42f, PcUiAlpha(kPcUiWhite, alpha), name,
+                     kPcUiAlignCentre | kPcUiBold);
+        return w;
+    }
+    if (family == kGfxPromptKeyboard) {             // no key atlas: a key cap with the bound key's name
         char buf[32];
         const char* name = KeyName(action, buf, sizeof buf);
         float ts = h * 0.5f, w = PcUiTextWidth(ts, name) + h * 0.5f;
         w = w < h * 1.1f ? h * 1.1f : w;
-        PcUiRect base = {x, cy - 0.5f * h, w, h}, cap = {x, cy - 0.5f * h, w, h - h * 0.1f};
-        PcUiBox(base, PcUiAlpha(0xFFD8C9A9u, alpha), PcUiAlpha(0xFFD8C9A9u, alpha), false, h * 0.18f, 0, 0.0f);
-        PcUiBox(cap, PcUiAlpha(0xFFFBF5E8u, alpha), PcUiAlpha(0xFFFBF5E8u, alpha), false, h * 0.18f, 0, 0.0f);
-        PcUiText(x + 0.5f * w, cy - 0.5f * ts - h * 0.08f, ts, PcUiAlpha(0xFF3A2A0Bu, alpha), name,
-                 kPcUiAlignCentre | kPcUiBold);
-        return w;
-    }
-    if (family == kGfxPromptXbox || family == kGfxPromptSwitch) {
-        int cell = PadCell(action, device);
-        if (cell >= 0 && PcUiFamilyCell(family, cell, uv)) {
-            sGfxUiQuad* q = Quad(kGfxUiImage);
-            if (q) {
-                q->x0 = x, q->y0 = cy - 0.5f * h, q->x1 = x + h, q->y1 = cy + 0.5f * h;
-                q->u0 = uv[0], q->v0 = uv[1], q->u1 = uv[2], q->v1 = uv[3];
-                q->fill = q->fill2 = PcUiAlpha(kPcUiWhite, alpha);
-            }
-            return h;
+        if (draw) {
+            PcUiRect base = {x, cy - 0.5f * h, w, h}, cap = {x, cy - 0.5f * h, w, h - h * 0.1f};
+            PcUiBox(base, PcUiAlpha(0xFFD8C9A9u, alpha), PcUiAlpha(0xFFD8C9A9u, alpha), false, h * 0.18f, 0, 0.0f);
+            PcUiBox(cap, PcUiAlpha(0xFFFBF5E8u, alpha), PcUiAlpha(0xFFFBF5E8u, alpha), false, h * 0.18f, 0, 0.0f);
+            PcUiText(x + 0.5f * w, cy - 0.5f * ts - h * 0.08f, ts, PcUiAlpha(0xFF3A2A0Bu, alpha), name,
+                     kPcUiAlignCentre | kPcUiBold);
         }
+        return w;
     }
     if (!PcUiPageGlyph(action, uv, &pw, &ph))       // the game's own button page
         return 0.0f;
     float gh = action == kPcUiTabPrev || action == kPcUiTabNext ? h * 0.7f : h, gw = gh * pw / ph;
-    sGfxUiQuad* q = Quad(kGfxUiImage);
+    sGfxUiQuad* q = draw ? Quad(kGfxUiImage) : 0;
     if (q) {
         q->x0 = x, q->y0 = cy - 0.5f * gh, q->x1 = x + gw, q->y1 = cy + 0.5f * gh;
         q->u0 = uv[0], q->v0 = uv[1], q->u1 = uv[2], q->v1 = uv[3];
         q->fill = q->fill2 = PcUiAlpha(kPcUiWhite, alpha);
     }
     return gw;
+}
+
+} // namespace
+
+float PcUiGlyph(float x, float cy, float h, int action, float alpha)
+{
+    return Glyph(x, cy, h, action, alpha, true);
+}
+
+float PcUiGlyphWidth(float h, int action)
+{
+    return Glyph(0.0f, 0.0f, h, action, 1.0f, false);
 }
 
 void PcUiSpinner(float cx, float cy, float radius)
@@ -863,18 +895,7 @@ void PcUiPromptBar(const char* help, const int* actions, const char* const* labe
     const float gh = 36.0f, ts = 27.0f, gap = 30.0f;
     float right = x;
     for (int i = n - 1; i >= 0; i--) {              // right to left
-        float tw = PcUiTextWidth(ts, labels[i]) + ts * 0.07f * 2.0f, gw = 0.0f;
-        int device = 0, family = PcPromptFamily(-1, &device);
-        if (family == kGfxPromptKeyboard) {
-            char buf[32];
-            gw = PcUiTextWidth(gh * 0.5f, KeyName(actions[i], buf, sizeof buf)) + gh * 0.5f;
-            gw = gw < gh * 1.1f ? gh * 1.1f : gw;
-        } else {
-            float uv[4], pw = 1.0f, ph = 1.0f;
-            int shoulder = actions[i] == kPcUiTabPrev || actions[i] == kPcUiTabNext;
-            gw = (family == kGfxPromptXbox || family == kGfxPromptSwitch) ? gh
-                 : PcUiPageGlyph(actions[i], uv, &pw, &ph) ? gh * (shoulder ? 0.7f : 1.0f) * pw / ph : gh;
-        }
+        float tw = PcUiTextWidth(ts, labels[i]) + ts * 0.07f * 2.0f, gw = PcUiGlyphWidth(gh, actions[i]);
         float w = gw + 10.0f + tw, x0 = right - w;
         PcUiGlyph(x0, mid, gh, actions[i], 1.0f);
         PcUiText(x0 + gw + 10.0f, mid - 0.5f * ts - 2.0f, ts, kPcUiWhite, labels[i], kPcUiBold);

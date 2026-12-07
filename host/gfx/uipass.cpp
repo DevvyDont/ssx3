@@ -10,6 +10,8 @@
 #include "../plat/eekernel.h"
 #include "../plat/hostlog.h"
 
+typedef char tGfxUiGlyphSpreadIs6[kGfxUiGlyphSpread == 6 ? 1 : -1];   // the pixel shader's "i.prm.x / 6.0"
+
 namespace {
 
 unsigned long long gCostNs, gCostMax;   ///< GfxUiPassCost's sums
@@ -161,6 +163,7 @@ void GfxUiShade(const sGfxUiQuad& q, float x, float y, float pixel, float out[4]
     if (kind == kGfxUiGlyph) {
         float g = (0.5f - tex[3]) * q.radius;               // the glyph's distance, canvas units
         d = g - q.stroke;
+        w = fmaxf(pixel, q.radius / kGfxUiGlyphSpread) + q.soft;  // at least a source texel (the game's bilinear)
         w = fminf(w, fmaxf(q.radius - 2.0f * q.stroke, 0.05f));    // the field's reach: no edge beyond it
         edge = q.stroke > 0.0f ? Clamp01(0.5f + g / pixel) : 0.0f;
         tex[0] = tex[1] = tex[2] = tex[3] = 1.0f;
@@ -288,6 +291,7 @@ const char kShader[] =
     "    if (kind == 3) {\n"
     "        float g = (0.5 - tex.a) * i.prm.x;\n"
     "        d = g - i.prm.y;\n"
+    "        w = max(pixel, i.prm.x / 6.0) + i.prm.z;\n"     // kGfxUiGlyphSpread: at least a source texel
     "        w = min(w, max(i.prm.x - 2.0 * i.prm.y, 0.05));\n"
     "        edge = i.prm.y > 0.0 ? saturate(0.5 + g / pixel) : 0.0;\n"
     "        tex = 1.0;\n"

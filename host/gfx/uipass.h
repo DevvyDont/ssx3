@@ -23,7 +23,8 @@ enum {
     kGfxUiCanvasHeight = 1080,      ///< the canvas's height in units (its width follows the picture)
     kGfxUiAtlasSize = 1024,         ///< the atlas page's width, texels
     kGfxUiAtlasHeight = 2048,       ///< its height (round UX4: the lower 1024 rows hold pictures)
-    kGfxUiMaxQuads = 4096           ///< quads a list holds (the rest are dropped)
+    kGfxUiMaxQuads = 4096,          ///< quads a list holds (the rest are dropped)
+    kGfxUiGlyphSpread = 6           ///< a glyph field's alpha 0 .. 1 spans this many source texels (pc/ui's font)
 };
 
 /** sGfxUiQuad::shape: the kind (low byte) and flags. */
@@ -33,7 +34,9 @@ enum eGfxUiShape {
     kGfxUiCircle = 1,               ///< the largest circle in the box; stroke: a ring inside its edge
     kGfxUiHexagon = 2,              ///< a hexagon (points left and right) in the box; stroke: an inner outline
     kGfxUiGlyph = 3,                ///< a distance-field glyph: uv its atlas cell, radius the canvas units one unit of
-                                    ///< the field's alpha spans; stroke: an outline outside the glyph's edge
+                                    ///< the field's alpha spans; stroke: an outline outside the glyph's edge. Round
+                                    ///< H7: the edge's ramp is at least one source texel (radius / kGfxUiGlyphSpread),
+                                    ///< so large text has the game's own soft edge (its fonts drawn bilinear)
     kGfxUiImage = 4,                ///< an atlas image (uv), tinted by fill
     kGfxUiKindMask = 0xFF,
     kGfxUiVertical = 0x100,         ///< the gradient runs top (fill) to bottom (fill2); else left to right

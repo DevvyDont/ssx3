@@ -80,9 +80,11 @@ void PcHubScene(const PcHubSceneRider* riders, int n, const PcUiRect* stages, in
  * around it, behind the panels where they fall. @p focusSlot is the PcHubSceneRider::slot to focus (-1, or a slot with
  * no rider: you); when it changes the camera moves to that rider in about half a second, eased (the riders never
  * move). Small name tags above the heads at @p alpha. Call it every frame from the screen's build(), before the
- * panels (they cover the tags behind them).
+ * panels (they cover the tags behind them). Round H7: no tag's top above @p tagTop (the lobby: below its header row,
+ * the code chip and its buttons; HUB.md 22.6).
  */
-void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame, int focusSlot, float alpha);
+void PcHubSceneHero(const PcHubSceneRider* riders, int n, const PcUiRect& frame, int focusSlot, float alpha,
+                    float tagTop = 0.0f);
 /** The hero shot's frame: the rider's head at y 185 and its feet at 905 (the idle pose stands a little lower: its
  * soles about 935, clear of the prompt bar), between @p left and @p right on the canvas. */
 inline PcUiRect PcHubSceneHeroFrame(float left, float right)

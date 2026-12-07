@@ -4,12 +4,16 @@
 //   - the menu font, DATA/FONTS/FEFONT.SFN (FNTS: a glyph table and a PAL4 glyph sheet, cFont::linkFont's layout;
 //     TEXTURES.md section 7: the game draws index i at alpha i / 15). Each glyph becomes a signed distance field at
 //     twice the sheet's resolution (the sheet's coverage bilinearly sampled at 4x, thresholded at one half, the
-//     8-neighbour sequential Euclidean distance transform both ways, averaged down to 2x), so text stays crisp at
-//     any size and can be emboldened or outlined. kPcUiFontSpread source pixels map onto the field's alpha.
+//     8-neighbour sequential Euclidean distance transform both ways, averaged down to 2x), so text scales to any
+//     size and can be emboldened or outlined. kPcUiFontSpread source pixels map onto the field's alpha. Round H7:
+//     within a source pixel of the edge the field is the coverage itself, and the pass ramps the edge over at least
+//     a source pixel (gfx/uipass), so large text has the soft edge of the game's own (the sheet drawn bilinear)
+//     instead of the sheet's pixel stairs drawn sharp.
 //   - the button page, shape "helpbutton_ps2" of DATA/UI/FE_1.SSH (PAL8 256 x 256; gfx/prompts' element rects), the
 //     PlayStation prompts;
-//   - on Windows, the port's Xbox / Switch icon atlas (pc/assets/prompts, gfx/prompts), halved, when that family
-//     is in use.
+//   - on Windows, the port's icon atlas of the family in use (pc/assets/prompts, gfx/prompts: Xbox, PS4, PS5, Switch;
+//     round H7: the keyboard's keys too, each halved into one of 16 slots when first asked for), halved: pc/ui
+//     draws the pictures the game's own prompts draw (cPCGraphicsMan::promptStrip).
 //   - round UX4: the pictures the lobby, Match found and the loading screen show: the ten riders' portraits
 //     (CHARPIC.BIG's `<rider>_small_flat`, PAL8 256 x 128, the shape the game's Multi Play load screen uses) and the
 //     course pictures (COURSPIC.BIG's `<location code>.ssh`, PAL8 256 x 256), read when first asked for.
@@ -29,6 +33,8 @@
 #include "../../host/plat/eekernel.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/overlay.h"
+
+typedef char tPcUiSpreadsAgree[kPcUiFontSpread == kGfxUiGlyphSpread ? 1 : -1];   // the field and the pass's ramp
 
 namespace {
 
@@ -125,6 +131,7 @@ void GlyphField(const float* cover, int sw, int sh, int gx, int gy, int gw, int 
     Cell* in = new Cell[w4 * h4];
     Cell* out = new Cell[w4 * h4];
     unsigned char* inside = new unsigned char[w4 * h4];
+    float* cov = new float[w4 * h4];
     for (int y = 0; y < h4; y++)
         for (int x = 0; x < w4; x++) {
             float sx = gx - kFontPad + (x + 0.5f) / 4.0f - 0.5f, sy = gy - kFontPad + (y + 0.5f) / 4.0f - 0.5f;
@@ -138,6 +145,7 @@ void GlyphField(const float* cover, int sw, int sh, int gx, int gy, int gw, int 
                 v += c * ((k & 1) ? fx : 1.0f - fx) * ((k >> 1) ? fy : 1.0f - fy);
             }
             int i = y * w4 + x;
+            cov[i] = v;
             inside[i] = v >= 0.5f;
             in[i] = inside[i] ? kSeed : kFar;       // to the nearest inside sample
             out[i] = inside[i] ? kFar : kSeed;      // to the nearest outside sample
@@ -150,7 +158,14 @@ void GlyphField(const float* cover, int sw, int sh, int gx, int gy, int gw, int 
             for (int k = 0; k < 4; k++) {
                 int i = (2 * y + (k >> 1)) * w4 + 2 * x + (k & 1);
                 float a = __builtin_sqrtf((float)Dist2(in[i])), b = __builtin_sqrtf((float)Dist2(out[i]));
-                d += inside[i] ? 0.5f - b : a - 0.5f;
+                float e = inside[i] ? 0.5f - b : a - 0.5f;  // to the half-coverage line, 4x texels
+                // round H7: within a source pixel of the edge the coverage itself (0.5 - v source pixels, the way the
+                // game's bilinear text fades) takes over from the transform's distance, which follows the sheet's
+                // pixel stairs: so a ramp one source pixel wide shows the game's own edge
+                float t = __builtin_fabsf(e) / 4.0f;
+                if (t < 1.0f && cov[i] > 0.0f && cov[i] < 1.0f)
+                    e = (4.0f * (0.5f - cov[i])) * (1.0f - t) + e * t;
+                d += e;
             }
             float src = d / 4.0f / 4.0f;            // the mean, in source pixels
             float alpha = 0.5f - src / kPcUiFontSpread;
@@ -162,6 +177,7 @@ void GlyphField(const float* cover, int sw, int sh, int gx, int gy, int gw, int 
     delete[] in;
     delete[] out;
     delete[] inside;
+    delete[] cov;
 }
 
 /** FEFONT.SFN into the atlas's top. @return 1 */
@@ -379,43 +395,94 @@ int PcUiPageGlyph(int action, float uv[4], float* w, float* h)
     return 1;
 }
 
-int PcUiFamilyCell(int family, int cell, float uv[4])
+namespace {
+
+float gCellBox[16][4];          // the family region's cells: each one's drawn part (alpha > 8), atlas texels
+int gKeySlot[16];               // the keyboard: the atlas cell each slot holds (-1: none)
+int gKeyNext;                   // the slot the next new key takes
+unsigned char* gKeyRgba;        // the keyboard's atlas, kept while that family is in use
+int gKeyW, gKeyH;
+
+/** Halves the @p cw x @p ch cell at (@p sx, @p sy) of @p rgba (@p w wide) into the family region's slot @p slot. */
+void PutCell(const unsigned char* rgba, int w, int sx, int sy, int cw, int ch, int slot)
 {
-    if (gState <= 0 || cell < 0 || cell >= 16)
+    const int size = kFamilySize / 4, ox = kFamilyX + (slot % 4) * size, oy = kFamilyY + (slot / 4) * size;
+    int x0 = size, y0 = size, x1 = -1, y1 = -1;
+    for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++) {
+            int c[4] = {0, 0, 0, 0};
+            for (int k = 0; k < 4 && 2 * x < cw && 2 * y < ch; k++) {      // 2 x 2 box, alpha-weighted colour
+                const unsigned char* q = rgba + ((size_t)(sy + 2 * y + (k >> 1)) * w + sx + 2 * x + (k & 1)) * 4;
+                for (int j = 0; j < 3; j++)
+                    c[j] += q[j] * q[3];
+                c[3] += q[3];
+            }
+            unsigned char* p = gPixels + ((size_t)(oy + y) * kAtlas + ox + x) * 4;
+            for (int j = 0; j < 3; j++)
+                p[j] = (unsigned char)(c[3] ? c[j] / c[3] : 0);
+            p[3] = (unsigned char)((c[3] + 2) / 4);
+            if (p[3] > 8)
+                x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1, y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+        }
+    float* b = gCellBox[slot];
+    if (x1 < 0)
+        x0 = y0 = 0, x1 = y1 = size - 1;
+    b[0] = (float)(ox + x0), b[1] = (float)(oy + y0), b[2] = (float)(ox + x1 + 1), b[3] = (float)(oy + y1 + 1);
+}
+
+} // namespace
+
+int PcUiFamilyCell(int family, int cell, float uv[4], float* aspect)
+{
+    if (gState <= 0 || cell < 0 || family <= kGfxPromptPS2 || family >= kGfxPromptFamilies)
         return 0;
+    const bool keys = family == kGfxPromptKeyboard;
     if (gFamilyLoaded != family) {
+        delete[] gKeyRgba;
+        gKeyRgba = 0;
         int w = 0, h = 0;
         unsigned char* rgba = GfxPromptLoadAtlas(family, &w, &h);
-        if (!rgba || w != 2 * kFamilySize || h != 2 * kFamilySize) {
+        bool ok = rgba && (keys ? w % 16 == 0 && w / 16 >= 2 && h >= w / 16 : w == 2 * kFamilySize && h == w);
+        gFamilyLoaded = family, gFamilyOk = ok;     // not there: the game's page stands in
+        for (int k = 0; k < 16; k++)
+            gKeySlot[k] = -1;
+        gKeyNext = 0;
+        if (!ok) {
             delete[] rgba;
-            gFamilyLoaded = family, gFamilyOk = 0;  // tried: the game's page stands in
             return 0;
         }
-        for (int y = 0; y < kFamilySize; y++)       // halved (2 x 2 box, alpha-weighted)
-            for (int x = 0; x < kFamilySize; x++) {
-                int c[4] = {0, 0, 0, 0};
-                for (int k = 0; k < 4; k++) {
-                    const unsigned char* s = rgba + ((size_t)(2 * y + (k >> 1)) * w + 2 * x + (k & 1)) * 4;
-                    for (int j = 0; j < 3; j++)
-                        c[j] += s[j] * s[3];
-                    c[3] += s[3];
-                }
-                unsigned char* p = gPixels + ((size_t)(kFamilyY + y) * kAtlas + kFamilyX + x) * 4;
-                for (int j = 0; j < 3; j++)
-                    p[j] = (unsigned char)(c[3] ? c[j] / c[3] : 0);
-                p[3] = (unsigned char)((c[3] + 2) / 4);
-            }
-        delete[] rgba;
-        gFamilyLoaded = family, gFamilyOk = 1;
-        GfxUiSetAtlas(gPixels, ++gVersion);
+        if (keys) {             // round H7: the keyboard's 128 cells are halved into the 16 slots as keys are asked for
+            gKeyRgba = rgba, gKeyW = w, gKeyH = h;
+        } else {                // a pad family: its 16 cells, halved
+            for (int c = 0; c < 16; c++)
+                PutCell(rgba, w, (c % 4) * (w / 4), (c / 4) * (w / 4), w / 4, w / 4, c);
+            delete[] rgba;
+            GfxUiSetAtlas(gPixels, ++gVersion);
+        }
         HostLog("ui", "prompt icons: family %d", family);
     }
     if (!gFamilyOk)
         return 0;
-    const int cellSize = kFamilySize / 4;
-    uv[0] = (float)(kFamilyX + (cell % 4) * cellSize) / kAtlas;
-    uv[1] = (float)(kFamilyY + (cell / 4) * cellSize) / kAtlasH;
-    uv[2] = uv[0] + (float)cellSize / kAtlas, uv[3] = uv[1] + (float)cellSize / kAtlasH;
+    int slot = cell;
+    if (keys) {
+        const int size = gKeyW / 16, cells = 16 * (gKeyH / size);
+        if (cell >= cells || !gKeyRgba)
+            return 0;
+        for (slot = 0; slot < 16 && gKeySlot[slot] != cell; slot++) {
+        }
+        if (slot == 16) {       // not in a slot yet: it takes the next one (the oldest key)
+            slot = gKeyNext, gKeyNext = (gKeyNext + 1) % 16;
+            gKeySlot[slot] = cell;
+            PutCell(gKeyRgba, gKeyW, (cell % 16) * size, (cell / 16) * size, size, size, slot);
+            GfxUiSetAtlas(gPixels, ++gVersion);
+        }
+    } else if (cell >= 16) {
+        return 0;
+    }
+    const float* b = gCellBox[slot];
+    uv[0] = b[0] / kAtlas, uv[1] = b[1] / kAtlasH, uv[2] = b[2] / kAtlas, uv[3] = b[3] / kAtlasH;
+    if (aspect)
+        *aspect = (b[2] - b[0]) / (b[3] - b[1]);
     return 1;
 }
 

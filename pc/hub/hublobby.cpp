@@ -6,14 +6,15 @@
 // the pc/ui frame from the client's model (PcHub) every frame. What they show, after the prototype:
 //   - **Lobby:** the title plate and the code chip; the race card on the left (the course picture, the track, the
 //     mode and pack, the open-slot rule, Change track for the host); the roster on the right (six rows: the level
-//     slot, the name, the host's crown, the live assignment "Ready - Zoe, pick 2" from PcHubAssign as members join
-//     and ready, Ready / Waiting) and its button: Ready (Square anywhere), or the host's Start once everyone is
-//     ready. The host's Cross on a member asks to kick them (a dialog, Stay first). Back asks to leave (Stay first).
+//     slot, the name, the host's crown, the rider assigned from PcHubAssign as members join and ready (its name
+//     alone: round H7 dropped the pick numbers), Ready / Waiting) and its button: Ready (Square anywhere), or the
+//     host's Start once everyone is ready. The host's Cross on a member asks to kick them (a dialog, Stay first).
+//     Back asks to leave (Stay first).
 //   - **The track sheet** (the host's Circle or Change track): tabs SSX 3 and each Track Pack on L1 / R1, the tracks as
 //     tiles with their pictures (every member is assumed to have every track until round H6), then the mode (Race).
 //   - **Match found:** a panel over the backdrop with one orange wipe: the track, the server and ping, the line-up
-//     ("rides Zoe - pick 2", AI riders "picked at load"), why you did not get pick 1, the countdown ring, then Race
-//     ready (round H2 hands over to pc/net from there).
+//     (each rider's name; AI riders "AI" until the load names them), the countdown ("Loading in 3", round H7: no ring),
+//     then Race ready (round H2 hands over to pc/net from there).
 //   - **After a race** (UX1.md 8.6): the game's own results screen comes first; the lobby then shows the last race's
 //     standings where the race card sits (place, name, rider, AUTO / AI, the winner's time and the gaps) and, after a
 //     quick match, the Race Again vote (Square or the button; a majority within 20 s starts Match found on a new
@@ -34,6 +35,7 @@
 #include "../net/colours.h"
 #include "../tracks/packs.h"
 #include "../../host/plat/hostlog.h"
+#include "../../host/plat/textinput.h"
 
 int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
 int cListNode_isSentinel(cListNode*) __asm__("cListNode_isSentinel__FP9cListNode");
@@ -393,7 +395,11 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         }
     }
 
-    /** The code chip beside the plate. */
+    /**
+     * The code chip beside the plate, and round H7's two buttons beside it (HUB.md 22.6): Copy (the code to the
+     * clipboard, shown or hidden; L1) and Show / Hide (a streamer's guard; the choice
+     * is saved in pc/hub.txt and holds for every lobby after, across restarts; R1). Hidden, the code is six dots.
+     */
     void codeChip(float in)
     {
         const PcHubLobby& l = PcHubGetLobby();
@@ -401,13 +407,59 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             return;
         char code[16];
         snprintf(code, sizeof code, "%.3s-%s", l.code, l.code + (strlen(l.code) > 3 ? 3 : strlen(l.code)));
+        bool hidden = PcHubCodeHidden() != 0;
+        const char* const kHidden = "***-***";
         float x = PcUiSafe().x + PcUiTextWidth(54.0f, "Lobby") + 74.0f + 24.0f;
-        float w = PcUiTextWidth(30.0f, code) + PcUiTextWidth(17.0f, "CODE") + 54.0f;
+        float cw = PcUiTextWidth(30.0f, code), hw = PcUiTextWidth(30.0f, kHidden);
+        float w = (cw > hw ? cw : hw) + PcUiTextWidth(17.0f, "CODE") + 54.0f;     // one width, shown or hidden
         PcUiRect chip = {x, 74.0f, w, 56.0f};
         PcUiPanel(chip, in);
         PcUiText(chip.x + 18.0f, chip.y + 19.0f, 17.0f, PcUiAlpha(kPcUiSmall, in), "CODE", kPcUiBold);
-        PcUiText(chip.x + 30.0f + PcUiTextWidth(17.0f, "CODE"), chip.y + 11.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), code,
+        float tx = chip.x + 30.0f + PcUiTextWidth(17.0f, "CODE");
+        if (!hidden) {
+            PcUiText(tx, chip.y + 11.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), code, kPcUiBold);
+        } else {                    // six dots and the dash, the code's width (the font has no dot of its own)
+            float step = hw / 7.0f;
+            for (int i = 0; i < 7; i++) {
+                float cx = tx + (i + 0.5f) * step;
+                if (i == 3)
+                    PcUiText(cx, chip.y + 11.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), "-", kPcUiAlignCentre | kPcUiBold);
+                else
+                    PcUiCircle(cx, chip.y + 29.0f, 5.5f, PcUiAlpha(kPcUiWhite, in), 0, 0.0f);
+            }
+        }
+        float bx = chip.x + chip.w + 12.0f;
+        bool free = !mDialog && !mSheet;
+        if (codeButton("ccopy", &bx, kPcUiTabPrev, "Copy", "Copy the code to the clipboard.", in)
+            || (free && PcUiTake(kPcUiTabPrev))) {
+            bool ok = PlatClipboardSet(code) != 0;
+            sound(ok ? cUISoundInterface::kMenuSelect : cUISoundInterface::kMenuError);
+            PcUiToast(ok ? "Code copied" : "The clipboard is not available here.", ok ? kPcUiToneInfo : kPcUiToneBad);
+            HostLog("hub", "ui: lobby: the code %s", ok ? "copied" : "not copied (no clipboard)");
+        }
+        if (codeButton("chide", &bx, kPcUiTabNext, hidden ? "Show" : "Hide",
+                       hidden ? "Show the code." : "Hide the code: it stays hidden in every lobby until shown.", in)
+            || (free && PcUiTake(kPcUiTabNext))) {
+            PcHubSetCodeHidden(!hidden);
+            sound(cUISoundInterface::kMenuSelect);
+            HostLog("hub", "ui: lobby: the code %s (saved)", hidden ? "shown" : "hidden");
+        }
+    }
+
+    /** One of the code chip's buttons at *@p x (moved past it): @p action's glyph and @p label. @return activated */
+    bool codeButton(const char* id, float* x, int action, const char* label, const char* help, float in)
+    {
+        const float h = 44.0f, gh = 28.0f, ts = 22.0f;
+        float gw = PcUiGlyphWidth(gh, action), w = 14.0f + gw + 8.0f + PcUiTextWidth(ts, label) + 16.0f;
+        PcUiRect r = {*x, 80.0f, w, h};
+        *x += w + 8.0f;
+        PcUiItemState st = PcUiItem(id, r, 0, help);
+        PcUiPanel(r, in);
+        PcUiFocusBox(r, st.focus * in, st.shine, false);
+        PcUiGlyph(r.x + 14.0f, r.y + 0.5f * h, gh, action, in);
+        PcUiText(r.x + 14.0f + gw + 8.0f, r.y + 0.5f * h - 0.5f * ts - 1.0f, ts, PcUiAlpha(kPcUiWhite, in), label,
                  kPcUiBold);
+        return st.activated;
     }
 
     /** The race card (the next race) at @p r. */
@@ -543,8 +595,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             snprintf(id, sizeof id, "m%d", i);
             if (i < count) {
                 const PcHubMember& p = m[i];
-                const char* help = p.you ? "You." : h ? "Select to remove them from the lobby."
-                                                      : "Riders get their first free pick in the order they ready.";
+                const char* help = p.you ? "You." : h ? "Select to remove them from the lobby." : "";
                 PcUiItemState st = PcUiItem(id, row, 0, help);
                 if (st.focused)
                     mFocusRow = i;                  // round H4C: the scene's camera frames this member's rider
@@ -562,10 +613,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                     PcHubUiBadge(nx + nw + 10.0f, shown.y + 10.0f + 15.0f, "HOST", 0xFF3DC2FFu, 0xFF14334Au, in);
                 if (quick) {
                     snprintf(line, sizeof line, "%s", p.again ? "Votes to race again" : "Deciding");
-                } else if (p.ready) {
-                    snprintf(line, sizeof line, "Ready  -  %s, pick %d", PcHubCharacterName(p.assigned), Pick(p));
-                } else {
-                    snprintf(line, sizeof line, "Not ready  -  %s for now", PcHubCharacterName(p.assigned));
+                } else {                            // round H7: the rider alone (Ready / Waiting is on the right)
+                    snprintf(line, sizeof line, "%s", PcHubCharacterName(p.assigned));
                 }
                 PcUiText(nx, shown.y + 44.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), line, 0);
                 bool ok = p.ready;
@@ -623,7 +672,7 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
             if (st.activated)
                 PcHubRaceAgain(!v.mine);
         } else if (you && !you->ready) {
-            st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Ready locks your pick order: first ready, first pick.",
+            st = PcHubUiButton("cta", b, "Ready", kPcUiDefault, "Tell the host you are set to race.",
                                true, in);
             if (st.activated)
                 toggleReady();
@@ -841,7 +890,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         char sub[kPcHubSlots][48];
         int n = SceneRiders(m, count, sr, sub, false);
         PcUiRect frame = PcHubSceneHeroFrame(safe.x + cardW + 24.0f, safe.x + safe.w - rosterW - 24.0f);
-        PcHubSceneHero(sr, n, frame, mFocusRow, in);   // the row the roster had in focus last frame (it builds later)
+        // the row the roster had in focus last frame (it builds later); the tags below the header row (round H7)
+        PcHubSceneHero(sr, n, frame, mFocusRow, in, 140.0f);
     }
 
     void build()
@@ -1086,26 +1136,11 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
                                 r.id > 0 ? r.name : "AI rider", kPcUiBold);
             if (r.you)
                 PcHubUiBadge(row.x + 178.0f + nw + 12.0f, row.y + 28.0f, "YOU", kPcUiWhite, 0xFF0C41C2u, a);
-            if (r.id > 0)
-                snprintf(line, sizeof line, "rides %s  -  pick %d", PcHubCharacterName(r.assigned), Pick(r));
-            else
-                snprintf(line, sizeof line, "picked at load");
+            snprintf(line, sizeof line, "%s", r.assigned >= 0 ? PcHubCharacterName(r.assigned) : "AI");
             PcUiText(row.x + row.w - 14.0f, row.y + 15.0f, 22.0f, PcUiAlpha(kPcUiMuted, a), line, kPcUiAlignRight);
         }
         y += kPcHubSlots * 62.0f + 6.0f;
-        // why you did not get pick 1
-        if (me && Pick(*me) > 1) {
-            int first = me->riders.rank[0].character;
-            const char* who = "someone";
-            for (int i = 0; i < m.count; i++)
-                if (m.riders[i].id > 0 && !m.riders[i].you && m.riders[i].assigned == first)
-                    who = m.riders[i].name;
-            snprintf(line, sizeof line, "You ride %s, your pick %d: %s %s first and took %s.",
-                     PcHubCharacterName(me->assigned), Pick(*me), who, m.fromLobby ? "readied" : "queued",
-                     PcHubCharacterName(first));
-            PcUiTextWrap(x, y, p.w - 68.0f - 220.0f, 21.0f, PcUiAlpha(0xFFCCE0FFu, in), line, 0);
-        }
-        // the countdown ring, then Race ready
+        // the countdown, then Race ready
         float cx = p.x + p.w - 34.0f - 40.0f, cy = p.y + p.h - 34.0f - 40.0f;
         int left = m.startsInMs - age();
         if (mReady) {
@@ -1115,13 +1150,17 @@ struct cPCHubFoundUi : public cPCHubUiScreen {
             PcUiText(cx - 60.0f, cy - 34.0f, 30.0f, PcUiAlpha(kPcUiLime, in), line, kPcUiAlignRight | kPcUiBold);
             PcUiText(cx - 60.0f, cy + 4.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), r.server, kPcUiAlignRight);
         } else {
+            // round H7 (HUB.md 22.8): "Loading in N" as one line in one font, right-aligned to the panel's edge,
+            // and a thin bar under it that drains with the time left (the ring shrank into the number)
             float q = m.startsInMs > 0 ? (float)(left < 0 ? 0 : left) / m.startsInMs : 0.0f;
-            PcUiCircle(cx, cy, 40.0f, 0, PcUiAlpha(0x33FFFFFFu, in), 6.0f);
-            PcUiCircle(cx, cy, 40.0f * (0.35f + 0.65f * q), 0, PcUiAlpha(kPcUiOrange, in), 6.0f);
-            snprintf(line, sizeof line, "%d", left > 0 ? (left + 999) / 1000 : 0);
-            PcUiText(cx, cy - 22.0f, 40.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiAlignCentre | kPcUiBold);
-            PcUiText(cx - 60.0f, cy - 16.0f, 28.0f, PcUiAlpha(kPcUiWhite, in), "Loading in",
-                     kPcUiAlignRight | kPcUiBold);
+            float right = cx + 40.0f;
+            snprintf(line, sizeof line, "Loading in %d", left > 0 ? (left + 999) / 1000 : 0);
+            float w = PcUiTextWidth(30.0f, line);
+            PcUiText(right, cy - 26.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), line, kPcUiAlignRight | kPcUiBold);
+            PcUiRect track = {right - w, cy + 16.0f, w, 6.0f}, fill = {right - w, cy + 16.0f, w * q, 6.0f};
+            PcUiBox(track, PcUiAlpha(0x33FFFFFFu, in), PcUiAlpha(0x33FFFFFFu, in), false, 3.0f, 0, 0.0f);
+            if (q > 0.0f)
+                PcUiBox(fill, PcUiAlpha(kPcUiOrange, in), PcUiAlpha(kPcUiOrange, in), false, 3.0f, 0, 0.0f);
         }
         char why[200];
         int kind;

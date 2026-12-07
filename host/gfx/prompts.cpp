@@ -170,26 +170,37 @@ unsigned char* LoadPng(const char* name, int* w, int* h)
     return rgba;
 }
 
-/** prompts_keyboard.txt: "<scancode> <cell>" lines. */
+/**
+ * prompts_keyboard.txt: "<scancode> <cell>" lines, read once (round H7: pc/ui's prompts ask too, from the EE main
+ * thread, GfxPromptKeyCell; the table is made aside and copied in whole, so a reader never sees it half made).
+ */
 void LoadKeyCells()
 {
+    static volatile int done;
+    if (done)
+        return;
     char path[1024];
     const char* base = SDL_GetBasePath();
     snprintf(path, sizeof path, "%sprompts\\prompts_keyboard.txt", base ? base : "");
-    memset(gKeyCell, 0xFF, sizeof gKeyCell);
+    short cells[512];
+    int blank = -1;
+    memset(cells, 0xFF, sizeof cells);
     FILE* f = fopen(path, "r");
-    if (!f)
-        return;
-    char line[128];
-    int code, cell;
-    while (fgets(line, sizeof line, f))
-        if (line[0] != '#' && sscanf(line, "%d %d", &code, &cell) == 2 && code >= 0 && code < 512) {
-            if (code == 0)
-                gBlankCell = cell;
-            else
-                gKeyCell[code] = (short)cell;
-        }
-    fclose(f);
+    if (f) {
+        char line[128];
+        int code, cell;
+        while (fgets(line, sizeof line, f))
+            if (line[0] != '#' && sscanf(line, "%d %d", &code, &cell) == 2 && code >= 0 && code < 512) {
+                if (code == 0)
+                    blank = cell;
+                else
+                    cells[code] = (short)cell;
+            }
+        fclose(f);
+    }
+    memcpy(gKeyCell, cells, sizeof gKeyCell);
+    gBlankCell = blank;
+    done = 1;
 }
 #else
 unsigned char* LoadPng(const char*, int*, int*)
@@ -410,6 +421,16 @@ void Fit(float aspect, float w, float h, const float unit[2], float* fw, float* 
 }
 
 } // namespace
+
+int GfxPromptKeyCell(int value, int* blank)
+{
+    LoadKeyCells();
+    int keys[1];
+    int cell = value >= 0 && PlatInputKeysFor(value, keys, 1) ? gKeyCell[keys[0] & 511] : -1;
+    if (blank)
+        *blank = cell < 0;
+    return cell >= 0 ? cell : gBlankCell;
+}
 
 unsigned char* GfxPromptLoadAtlas(int family, int* width, int* height)
 {

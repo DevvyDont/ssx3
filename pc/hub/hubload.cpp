@@ -46,7 +46,6 @@ namespace {
 /** Tips for the panel's foot (one a race). */
 const char* const kTips[] = {
     "Online, every rider's stats are maxed: the line you pick is what counts.",
-    "Your riders list decides who you ride: the first free pick goes to whoever readied first.",
     "Lose the connection mid-race and AUTO rides for you until you are back.",
     "Boost is earned by tricks: a clean landing fills more of the bar.",
 };
@@ -105,29 +104,6 @@ void SlotName(int i, char* buf, int size)
     }
     if (!PcRaceSlotName(i, buf, size) || !buf[0])
         snprintf(buf, size, "Player %d", i + 1);
-}
-
-/** Slot @p i's member of the hub's match (its pick, level), or 0 when the hub did not make this race. */
-const PcHubMember* HubMember(int i)
-{
-    const PcHubMatch& m = PcHubGetMatch();
-    if (!m.known || !PcHubEnabled())
-        return 0;
-    char name[16];
-    SlotName(i, name, sizeof name);
-    for (int k = 0; k < m.count; k++)
-        if (m.riders[k].id > 0 && !strcmp(m.riders[k].name, name))
-            return &m.riders[k];
-    return 0;
-}
-
-/** The pick @p p's assigned rider is in their list (1 .. 6), or 0. */
-int Pick(const PcHubMember* p)
-{
-    for (int k = 0; p && k < kPcHubSlots; k++)
-        if (p->riders.rank[k].character == p->assigned)
-            return k + 1;
-    return 0;
 }
 
 /** One rider's card. */
@@ -192,10 +168,9 @@ void Card(int i, const PcUiRect& r, float in, int localPercent, unsigned int now
     else if (autoRide)
         PcHubUiBadge(bx, by, "AUTO", 0xFFFF8CB1u, 0xFF330F1Au, a);
     char sub[64];
-    const PcHubMember* m = ai ? 0 : HubMember(i);
-    int n = snprintf(sub, sizeof sub, "%s", ai ? "Picked by the game" : PcHubCharacterName(character));
-    if (Pick(m))
-        n += snprintf(sub + n, sizeof sub - n, "  -  pick %d", Pick(m));
+    // round H7 (HUB.md 22.7): the rider's name alone, no pick number (an AI rider's once the race named it, else "AI")
+    int named = ai ? gLoad.desc.slot[i].character : character;
+    int n = snprintf(sub, sizeof sub, "%s", named >= 0 ? PcHubCharacterName(named) : "AI");
     if (!ai && gLoad.ping[i] >= 0)
         snprintf(sub + n, sizeof sub - n, "  -  %d ms", gLoad.ping[i]);
     PcUiText(x, top + nameS * 1.15f, subS, PcUiAlpha(autoRide ? 0xFFA3E0FFu : kPcUiMuted, a), sub, 0);

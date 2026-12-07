@@ -75,6 +75,8 @@ struct cPCHubPage : public cPCStateTabbedMenu {
     virtual void onAnswer(int id, bool yes) { (void)id, (void)yes; }
     /** The game's keyboard for up to @p max characters, titled @p title; onTyped follows. */
     void type(const char* title, int max);
+    /** Round H7: a lobby code on the game's keyboard (PcHubCodeKeyboard); onTyped gets it. */
+    void typeCode();
     /** The keyboard closed: @p text when accepted, else 0. */
     virtual void onTyped(const char* text) { (void)text; }
     /** Leaves for @p next with the screen's transition (as the map's accept does). */
@@ -113,6 +115,22 @@ struct cPCHubPage : public cPCStateTabbedMenu {
     cKeyboardPopup* mKeyboard;
     char mLabels[kMaxRows][kLineMax];
 };
+
+// ---- round H7: a lobby code on the game's on-screen keyboard (pc/hub/hubpage.cpp; HUB.md section 22.5) ----
+/** The characters a lobby code is made of: no 0, 1, I, L or O (codes read aloud cleanly). */
+extern const char kPcHubCodeChars[];
+/**
+ * Opens the game's on-screen keyboard (cKeyboardPopup, as Options' cheat codes) over @p parent for a lobby code: titled
+ * "Lobby code", holding @p text, its keys only the code's characters and the dash (6, or 7 with the dash; Accept from
+ * six), capitals only, a look-alike typed or pasted refused with the error sound and the reason (pc/textentry). Its end
+ * reaches @p parent's onWidgetEvent (kONKEYBOARDEND with mbAcceptText, or kONKEYBOARDCANCEL). @return the keyboard
+ */
+cKeyboardPopup* PcHubCodeKeyboard(cUIState* parent, const char* text);
+/**
+ * @p text as a lobby code into @p code (kPcHubCodeLen + 1): the dash and spaces dropped, capitals.
+ * @return 1: a code
+ */
+int PcHubCodeFrom(const char* text, char* code);
 
 // ---- the pages (pc/hub/hubpages.cpp, hubriders.cpp) ----
 /** The online hub (S4): Play (Quick Match, Create Lobby, Join Lobby, Riders, Rejoin Race), Friends, Records. */

@@ -22,7 +22,7 @@
  *
  * Test hook: SSX3_TEXT_SCRIPT="FRAME:TOKEN,TOKEN..;FRAME:.." (Windows) pushes SDL events at pad frame FRAME: t=TEXT
  * a text-input event, down=KEY / up=KEY a key press or release (SDL scancode names; grave: the console's key), KEY
- * both.
+ * both; round H7: ctrl+KEY / shift+KEY hold that modifier with it (ctrl+V pastes). SSX3_CLIPBOARD=TEXT: the clipboard.
  */
 #ifndef HOST_PLAT_TEXTINPUT_H
 #define HOST_PLAT_TEXTINPUT_H
@@ -45,6 +45,21 @@ void PlatTextEntryReport(const sPlatTextEntry* entry);
 
 /** 1 while the on-screen keyboard has the input and the PC keyboard types into it. */
 int PlatTextEntryActive(void);
+/**
+ * Round H7: types the clipboard's first line into the on-screen keyboard (Ctrl+V and Shift+Insert do it; pc/textentry's
+ * pad Paste too): each character the box takes, as if typed (a small letter as its capital in a box of capitals); the
+ * rest are refused (PlatTextTakeRefused). @return the characters offered (0: no entry up, or an empty clipboard)
+ */
+int PlatTextPaste(void);
+/** Round H7: the characters the box refused (typed or pasted) since the last call, at most @p max. @return how many */
+int PlatTextTakeRefused(char* out, int max);
+/**
+ * Round H7: the system clipboard's text (SDL3; the Linux host has none). The test hook SSX3_CLIPBOARD=TEXT stands in
+ * for it (set and get work on that copy, so a test never touches the player's clipboard). @return 1 when set
+ */
+int PlatClipboardSet(const char* text);
+/** Round H7: the clipboard's text into @p out (@p size bytes, cut). @return its length (0: none) */
+int PlatClipboardGet(char* out, int size);
 
 /**
  * Every SDL event, before plat/console's (plat/window). Keys are only looked at (plat/input still tracks them); a

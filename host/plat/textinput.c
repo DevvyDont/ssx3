@@ -157,13 +157,20 @@ static void PushRepeated(int usage, int count)
 }
 
 /** A typed character: the US key that types it, when the box takes it. */
+static char gRefused[16];                // round H7: characters the box refused, for PlatTextTakeRefused
+static int gRefusedCount;
+
 static void TypeChar(int c)
 {
     unsigned short code;
     int shift = 0;
+    if ((c | 0x20) >= 'a' && (c | 0x20) <= 'z' && !Allowed(c) && Allowed(c ^ 0x20))
+        c ^= 0x20;                  // round H7: a box of capitals only types a small letter as its capital
     if (c < 0x20 || c > 0x7E || !Allowed(c) || !(code = (unsigned short)UsageForChar(c, &shift))) {
         if (gVerbose)
             HostLog("textinput", "character 0x%02X: not in this box's set (dropped)", c);
+        if (c > 0x20 && c <= 0x7E && gRefusedCount < (int)sizeof gRefused)
+            gRefused[gRefusedCount++] = (char)c;
         return;
     }
     if (gEntry.clearOnFirst && !gClearSent) {
@@ -189,6 +196,85 @@ static void TypeText(const char* text)
         }
         TypeChar(c);
     }
+}
+
+int PlatTextTakeRefused(char* out, int max)
+{
+    int n = gRefusedCount < max ? gRefusedCount : max;
+    memcpy(out, gRefused, (size_t)(n > 0 ? n : 0));
+    gRefusedCount = 0;
+    return n;
+}
+
+static char gFakeClip[256];             // SSX3_CLIPBOARD (tests): the clipboard, never the system's
+static int gFakeClipRead;
+
+/** 1 when a test's SSX3_CLIPBOARD stands in for the system clipboard (its first use reads it). */
+static int FakeClipboard(void)
+{
+    const char* e = getenv("SSX3_CLIPBOARD");
+    if (!e)
+        return 0;
+    if (!gFakeClipRead) {
+        gFakeClipRead = 1;
+        snprintf(gFakeClip, sizeof gFakeClip, "%s", e);
+    }
+    return 1;
+}
+
+int PlatClipboardSet(const char* text)
+{
+    if (FakeClipboard()) {
+        snprintf(gFakeClip, sizeof gFakeClip, "%s", text ? text : "");
+        HostLog("textinput", "the clipboard (SSX3_CLIPBOARD): set, %d characters", (int)strlen(gFakeClip));
+        return 1;
+    }
+#ifdef _WIN32
+    return SDL_SetClipboardText(text ? text : "") ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+
+int PlatClipboardGet(char* out, int size)
+{
+    if (size <= 0)
+        return 0;
+    out[0] = 0;
+    if (FakeClipboard()) {
+        snprintf(out, (size_t)size, "%s", gFakeClip);
+        return (int)strlen(out);
+    }
+#ifdef _WIN32
+    char* t = SDL_GetClipboardText();
+    if (t) {
+        snprintf(out, (size_t)size, "%s", t);
+        SDL_free(t);
+    }
+#endif
+    return (int)strlen(out);
+}
+
+int PlatTextPaste(void)
+{
+    char text[256];
+    if (!Active() || PlatClipboardGet(text, sizeof text) <= 0)
+        return 0;
+    char* nl = strpbrk(text, "\r\n");     // the first line only; spaces around it go
+    if (nl)
+        *nl = 0;
+    char* p = text;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    int n = (int)strlen(p);
+    while (n > 0 && (p[n - 1] == ' ' || p[n - 1] == '\t'))
+        p[--n] = 0;
+    int room = gEntry.maxChars - (gEntry.clearOnFirst ? 0 : gEntry.length);
+    if (n > room && room >= 0)
+        p[n = room] = 0;            // what the box has room for (the keyboard drops the rest anyway)
+    HostLog("textinput", "paste: %d characters from the clipboard", n);
+    TypeText(p);
+    return n;
 }
 
 /** An editing key: Backspace, Enter, Left / Right, Home / End, Delete (round K4's set). */
@@ -389,6 +475,12 @@ int PlatTextSdlEvent(const void* sdlEvent)
         case SDL_SCANCODE_DELETE:
             EditKey('D');
             break;
+        case SDL_SCANCODE_V:        // round H7: Ctrl+V pastes the clipboard's first line (the box's characters)
+        case SDL_SCANCODE_INSERT:   // and Shift+Insert
+            if (!e->key.repeat && ((e->key.scancode == SDL_SCANCODE_V && (e->key.mod & SDL_KMOD_CTRL))
+                                   || (e->key.scancode == SDL_SCANCODE_INSERT && (e->key.mod & SDL_KMOD_SHIFT))))
+                PlatTextPaste();
+            break;
         case SDL_SCANCODE_HOME:
             if (!e->key.repeat)
                 EditKey('H');
@@ -465,7 +557,10 @@ static void ParseScript(void)
         HostLog("textinput", "SSX3_TEXT_SCRIPT: %d entries", gScriptCount);
 }
 
-/** Pushes one script token's events: t=TEXT, down=KEY, up=KEY or KEY (a press and a release). */
+/**
+ * Pushes one script token's events: t=TEXT, down=KEY, up=KEY or KEY (a press and a release); round H7: KEY may be
+ * ctrl+KEY or shift+KEY (that modifier held for it).
+ */
 static void PushToken(const char* token, SDL_Window* window)
 {
     static char texts[32][kScriptText];     // text events point at these (they outlive the pump)
@@ -487,6 +582,10 @@ static void PushToken(const char* token, SDL_Window* window)
         token += 5, up = 0;
     else if (!strncmp(token, "up=", 3))
         token += 3, down = 0;
+    if (!SDL_strncasecmp(token, "ctrl+", 5))        // round H7: a modifier held with the key (ctrl+V, shift+Insert)
+        token += 5, ev.key.mod = SDL_KMOD_LCTRL;
+    else if (!SDL_strncasecmp(token, "shift+", 6))
+        token += 6, ev.key.mod = SDL_KMOD_LSHIFT;
     sc = !SDL_strcasecmp(token, "grave") ? SDL_SCANCODE_GRAVE : SDL_GetScancodeFromName(token);
     if (sc == SDL_SCANCODE_UNKNOWN) {
         HostLog("textinput", "SSX3_TEXT_SCRIPT: unknown key '%s'", token);

@@ -26,6 +26,7 @@
 #include "fe/fecustom.h"
 #include "fe/festate.h"
 #include "fe/festatetransition.h"
+#include "fe/keyboardpopup.h"
 #include "ui/uiengine.h"
 #include "ui/uiinput.h"
 #include "ui/uiscreen.h"
@@ -54,9 +55,6 @@ const char* const kTabs[] = {"Play", "Riders", "Profile"};
 enum { kTabPlay, kTabRiders, kTabProfile, kTabCount };
 /** The dialog up (PcUiDialog). */
 enum { kDlgNone, kDlgLeave, kDlgError, kDlgSignOut };
-/** The code sheet's keys: no 0 O 1 I L (codes read aloud cleanly), then Del. */
-const char kCodeKeys[] = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const int kCodeKeyCount = (int)sizeof kCodeKeys - 1;
 const char* const kPools[] = {"Any track", "SSX 3 only", "Track Packs"};
 const char* const kPoolHelp[] = {"Any track all six riders have, SSX 3's and the Track Packs'.",
                                  "SSX 3's own tracks only.", "Track Packs tracks only (everyone needs the pack)."};
@@ -85,7 +83,7 @@ void Go(cUIState* from, cUIState* next)
 /** The online hub on pc/ui (see the file comment). */
 struct cPCHubPlay : public cFEState {
     cPCHubPlay(cUIEngine* engine, int focus)
-        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mSheet(false), mCodeSheet(false),
+        : cFEState(engine), mTab(focus == 3 ? kTabRiders : kTabPlay), mSheet(false), mKeyboard(0), mRefocus(false),
           mLeaving(false), mLeaveFrame(0), mFrames(0), mCreateReq(0), mJoinReq(0), mStatusReq(0), mDialog(kDlgNone),
           mGrab(-1), mFocused(0), mFocusRank(-1), mSwapRank(-1), mSwapFrame(0)
     {
@@ -126,19 +124,6 @@ struct cPCHubPlay : public cFEState {
             return;
         if (!mDialog && PcHubGetStatus().known)
             statusPopup();          // round H3: a status that changed before this page opened (once per change)
-        if (mCodeSheet && !mDialog) {                // the PC keyboard types into the code sheet (plat/textinput)
-            sPlatTextEntry entry;
-            memset(&entry, 0, sizeof entry);
-            entry.up = mpEngine->mStateStack.getTopState() == (void*)this;
-            for (const char* k = kCodeKeys; *k; k++) {
-                int c = *k, lower = c >= 'A' && c <= 'Z' ? c + 32 : c;
-                entry.allowed[c >> 5] |= 1u << (c & 31);
-                entry.allowed[lower >> 5] |= 1u << (lower & 31);
-            }
-            entry.length = entry.cursor = (int)strlen(mCode);
-            entry.maxChars = kPcHubCodeLen;
-            PlatTextEntryReport(&entry);
-        }
         PcHubUpdate();
         PcHubEvent ev;
         while (!mLeaving && PcHubPoll(&ev))
@@ -161,8 +146,6 @@ struct cPCHubPlay : public cFEState {
     {
         if (!input || mLeaving)
             return true;
-        if (mCodeSheet && !mDialog && input->getKeyReady())
-            typed(input->getAsciiKey(), input->getVKey());
         if (input->isNext())
             PcUiPushAction(kPcUiConfirm);
         if (input->isPrevious())
@@ -203,7 +186,43 @@ struct cPCHubPlay : public cFEState {
             }
             cFEState::onRender2D();
         }
-        build();
+        if (!mKeyboard) {
+            build();
+        } else {            // round H7: under the game's keyboard only the prompt bar (pc/ui draws on top)
+            PcUiBegin();
+            static const int kPaste[] = {kPcUiAlt};
+            static const char* const kPasteLabel[] = {"Paste"};
+            PcUiPromptBar("On a keyboard, Ctrl+V pastes a code.", kPaste, kPasteLabel, 1);
+            if (PcUiTake(kPcUiAlt))
+                PlatTextPaste();                    // the bar's Paste clicked (a pad's Square: pc/textentry)
+            PcUiEnd();
+        }
+    }
+
+    /** Round H7: the lobby code's keyboard closed (HUB.md 22.5): a code joins; another text, the reason. */
+    virtual void onWidgetEvent(cUIThing* widget, unsigned int event)
+    {
+        if (event != cUIState::kONKEYBOARDEND && event != cUIState::kONKEYBOARDCANCEL) {
+            cFEState::onWidgetEvent(widget, event);
+            return;
+        }
+        cKeyboardPopup* kb = mKeyboard;
+        mKeyboard = 0;
+        mRefocus = true;                            // back on Join lobby at the next build (pc/ui saw no items)
+        if (!kb || event != cUIState::kONKEYBOARDEND || !kb->mbAcceptText) {
+            HostLog("hub", "ui: the code's keyboard: cancelled");
+            return;
+        }
+        char code[kPcHubCodeLen + 1];
+        snprintf(mCode, sizeof mCode, "%s", kb->mszEditString);     // kept for the next try
+        if (!PcHubCodeFrom(mCode, code)) {
+            sound(cUISoundInterface::kMenuError);
+            PcUiToast("A lobby code has six letters and digits.", kPcUiToneBad);
+            HostLog("hub", "ui: the code's keyboard: not a code (%d characters)", (int)strlen(mCode));
+            return;
+        }
+        snprintf(mCode, sizeof mCode, "%s", code);
+        join();
     }
 
   private:
@@ -231,46 +250,11 @@ struct cPCHubPlay : public cFEState {
         go(mpEngine->mpCustom->getPrevState(this, 0));
     }
 
-    /** A key the PC keyboard typed into the code sheet: a code character, Backspace or Enter. */
-    void typed(int ascii, int vkey)
-    {
-        int n = (int)strlen(mCode);
-        if (ascii >= 'a' && ascii <= 'z')
-            ascii -= 32;
-        if (vkey == kVK_Back || vkey == kVK_Delete) {
-            codeKey(-1);
-        } else if (vkey == kVK_Return) {
-            if (n == kPcHubCodeLen)
-                join();
-        } else if (ascii > 0 && strchr(kCodeKeys, ascii)) {
-            codeKey(ascii);
-        }
-    }
-
-    /** The code sheet's key @p c (-1: Del). */
-    void codeKey(int c)
-    {
-        int n = (int)strlen(mCode);
-        if (c < 0) {
-            if (n > 0)
-                mCode[n - 1] = 0;
-        } else if (n < kPcHubCodeLen) {
-            mCode[n] = (char)c, mCode[n + 1] = 0;
-            if (n + 1 == kPcHubCodeLen)
-                PcUiFocus("jn");                    // all six in: Join takes the focus
-        } else {
-            sound(cUISoundInterface::kMenuError);
-            return;
-        }
-        sound(cUISoundInterface::kMenuNavHorizontal);
-    }
-
     void join()
     {
         if ((int)strlen(mCode) != kPcHubCodeLen || mJoinReq)
             return;
-        mJoinReq = PcHubLobbyJoin(mCode);
-        sound(cUISoundInterface::kMenuSelect);
+        mJoinReq = PcHubLobbyJoin(mCode);           // (the keyboard's Accept played its sound)
         HostLog("hub", "ui: join lobby %s: request %d", mCode, mJoinReq);
     }
 
@@ -617,7 +601,7 @@ struct cPCHubPlay : public cFEState {
                  &st, in);
         if (st.activated) {
             sound(cUISoundInterface::kMenuSelect);
-            mCodeSheet = true;
+            mKeyboard = PcHubCodeKeyboard(this, mCode);     // round H7: the game's keyboard (HUB.md 22.5)
             HostLog("hub", "ui: join with a code");
         }
         if (st.refused)
@@ -646,7 +630,7 @@ struct cPCHubPlay : public cFEState {
             ty += 30.0f;
         }
         PcUiTextWrap(sx + 26.0f, ty + 8.0f, 400.0f - 52.0f, 22.0f, PcUiAlpha(kPcUiMuted, in), news, 0);
-        if (mSheet || mCodeSheet || mDialog)
+        if (mSheet || mKeyboard || mDialog)
             return;
         if (!down && PcUiTake(kPcUiAlt)) {          // Square anywhere on the tab: Quick Match (or its cancel)
             sound(cUISoundInterface::kMenuSelect);
@@ -909,86 +893,6 @@ struct cPCHubPlay : public cFEState {
         }
     }
 
-    /** The code sheet (join by code): six cells, the 31-key pad and Del, Join; the PC keyboard types into it. */
-    void codeSheet(const PcUiRect& safe)
-    {
-        float in = PcUiAppear("code", 220.0f);
-        float ease = 1.0f - (1.0f - in) * (1.0f - in) * (1.0f - in);
-        float w = safe.w < 900.0f ? safe.w : 900.0f, pad = 34.0f;
-        float keyW = (w - 2.0f * pad - 7.0f * 8.0f) / 8.0f, keyH = 64.0f;
-        float h = 30.0f + 48.0f + 60.0f + 104.0f + 24.0f + 4.0f * (keyH + 8.0f) + 10.0f + 64.0f + 30.0f;
-        PcUiRect r = {0.5f * (PcUiWidth() - w), 0.5f * (1080.0f - 108.0f - h) + 10.0f + (1.0f - ease) * 30.0f, w, h};
-        PcUiPushLayer("code");
-        PcUiShadow(r, 0x60000000u, 0.0f, 30.0f);
-        PcUiBox(r, 0xF8604610u, 0xFA30200Eu, true, -20.0f, 0x52F5D678u, 2.0f);
-        float y = r.y + 30.0f;
-        PcUiText(r.x + pad, y, 40.0f, kPcUiWhite, "Join with a code", 0);
-        y += 48.0f;
-        PcUiTextWrap(r.x + pad, y, w - 2.0f * pad, 22.0f, kPcUiMuted,
-                     "Six characters. Codes skip look-alikes (the digits 0 and 1, the letters I, L and O).", 0);
-        y += 60.0f;
-        int n = (int)strlen(mCode);
-        float cellW = 84.0f, dash = 26.0f, gap = 10.0f;
-        float total = 6.0f * cellW + 6.0f * gap + dash;
-        float cx = r.x + 0.5f * (w - total);
-        for (int i = 0; i < kPcHubCodeLen; i++) {
-            if (i == 3) {
-                PcUiText(cx + 0.5f * dash, y + 30.0f, 44.0f, kPcUiMuted, "-", kPcUiAlignCentre);
-                cx += dash + gap;
-            }
-            PcUiRect c = {cx, y, cellW, 104.0f};
-            PcUiBox(c, 0x14FFFFFFu, 0x14FFFFFFu, false, 0.0f, i == n ? kPcUiOrange : 0x66F5D678u,
-                    i == n ? 3.0f : 2.0f);
-            if (i < n) {
-                char t[2] = {mCode[i], 0};
-                PcUiText(c.x + 0.5f * cellW, c.y + 18.0f, 64.0f, kPcUiWhite, t, kPcUiAlignCentre | kPcUiBold);
-            }
-            cx += cellW + gap;
-        }
-        y += 104.0f + 24.0f;
-        for (int k = 0; k <= kCodeKeyCount; k++) {
-            char id[8], t[4];
-            bool del = k == kCodeKeyCount;
-            snprintf(id, sizeof id, del ? "kdel" : "k%c", del ? 0 : kCodeKeys[k]);
-            snprintf(t, sizeof t, "%s", del ? "Del" : "");
-            if (!del)
-                t[0] = kCodeKeys[k], t[1] = 0;
-            PcUiRect kr = {r.x + pad + (k % 8) * (keyW + 8.0f), y + (k / 8) * (keyH + 8.0f), keyW, keyH};
-            PcUiItemState st = PcUiItem(id, kr, k == 0 && n < kPcHubCodeLen ? kPcUiDefault : 0,
-                                        del ? "Delete the last character." : "On a keyboard, type the code.");
-            PcUiRect shown = {kr.x, kr.y - 4.0f * st.focus, kr.w, kr.h};
-            PcUiBox(shown, 0x14FFFFFFu, 0x14FFFFFFu, false, -12.0f, 0, 0.0f);
-            PcUiFocusBox(shown, st.focus, st.shine, false);
-            PcUiText(shown.x + 0.5f * keyW, shown.y + 0.5f * keyH - 16.0f, del ? 26.0f : 32.0f, kPcUiWhite, t,
-                     kPcUiAlignCentre | kPcUiBold);
-            if (st.activated)
-                codeKey(del ? -1 : kCodeKeys[k]);
-        }
-        y += 4.0f * (keyH + 8.0f) + 10.0f;
-        PcUiRect jr = {r.x + pad, y, w - 2.0f * pad, 64.0f};
-        bool ready = n == kPcHubCodeLen;
-        PcUiItemState st = PcUiItem("jn", jr, ready ? kPcUiDefault : kPcUiDisabled,
-                                    ready ? "Join this lobby." : "Enter all six characters.");
-        PcUiRect shown = {jr.x, jr.y - 4.0f * st.focus, jr.w, jr.h};
-        float a = ready ? 1.0f : 0.45f;
-        PcUiBox(shown, PcUiAlpha(0x10FFFFFFu, a), PcUiAlpha(0x10FFFFFFu, a), false, -20.0f, PcUiAlpha(kPcUiOrange, a),
-                3.0f);
-        PcUiFocusBox(shown, st.focus, st.shine, !ready);
-        PcUiText(shown.x + 0.5f * jr.w, shown.y + 17.0f, 28.0f, PcUiAlpha(kPcUiWhite, a),
-                 mJoinReq ? "Joining..." : "Join lobby", kPcUiAlignCentre | kPcUiBold);
-        if (st.activated)
-            join();
-        if (st.refused)
-            sound(cUISoundInterface::kMenuError);
-        if (!mDialog && PcUiTake(kPcUiAlt))
-            codeKey(-1);
-        if (!mDialog && PcUiTake(kPcUiBack)) {      // closes; the code typed so far is kept (UX1.md 2.1)
-            mCodeSheet = false;
-            sound(cUISoundInterface::kMenuCancel);
-        }
-        PcUiPopLayer();
-    }
-
     /** The dialog up (mDialog): leave Online (Stay first), or an error. */
     void dialog()
     {
@@ -1056,6 +960,10 @@ struct cPCHubPlay : public cFEState {
     void build()
     {
         PcUiBegin();
+        if (mRefocus) {                             // round H7: after the code's keyboard, Join lobby keeps the focus
+            PcUiFocus("jl");
+            mRefocus = false;
+        }
         PcUiRect safe = PcUiSafe();
         float in = PcUiAppear("hub", 300.0f);
         in = 1.0f - (1.0f - in) * (1.0f - in);
@@ -1072,7 +980,7 @@ struct cPCHubPlay : public cFEState {
         else if (!mLeaving)
             PcHubSceneHide();                       // (leaving: the next screen shows its own scene, or onLoseFocus)
         chrome(safe, in);
-        bool over = mSheet || mCodeSheet || mDialog;
+        bool over = mSheet || mDialog;
         if (mTab == kTabPlay)
             play(safe, in);
         else if (mTab == kTabRiders)
@@ -1081,8 +989,6 @@ struct cPCHubPlay : public cFEState {
             profile(safe, in), docked(safe);
         if (mSheet)
             sheet(safe);
-        if (mCodeSheet)
-            codeSheet(safe);
         if (mDialog)
             dialog();
         if (!over && PcUiTake(kPcUiTabPrev))
@@ -1107,9 +1013,6 @@ struct cPCHubPlay : public cFEState {
         actions[n] = kPcUiConfirm, labels[n++] = "Select";
         if (mDialog) {
             actions[n] = kPcUiBack, labels[n++] = mDialog == kDlgLeave || mDialog == kDlgSignOut ? "Stay" : "OK";
-        } else if (mCodeSheet) {
-            actions[n] = kPcUiAlt, labels[n++] = "Delete";
-            actions[n] = kPcUiBack, labels[n++] = "Close";
         } else if (mSheet) {
             actions[n] = kPcUiBack, labels[n++] = "Back";
         } else if (mTab == kTabPlay) {
@@ -1127,14 +1030,14 @@ struct cPCHubPlay : public cFEState {
         } else {
             actions[n] = kPcUiBack, labels[n++] = "Play";
         }
-        PcUiPromptBar(mDialog ? "" : mCodeSheet && !PcUiHelp()[0] ? "On a keyboard, type the code." : PcUiHelp(),
-                      actions, labels, n);
+        PcUiPromptBar(mDialog ? "" : PcUiHelp(), actions, labels, n);
         PcUiEnd();
     }
 
     int mTab;
     bool mSheet;
-    bool mCodeSheet;                ///< the code sheet (join by code) is up
+    cKeyboardPopup* mKeyboard;      ///< round H7: the game's keyboard up for a lobby code (0: none)
+    bool mRefocus;                  ///< round H7: the keyboard closed: the next build focuses Join lobby
     bool mLeaving;
     int mLeaveFrame;
     int mFrames;
@@ -1145,7 +1048,7 @@ struct cPCHubPlay : public cFEState {
     int mRejoinShown;               ///< round H6: the race whose Rejoin Race tile was last logged as shown
     char mDlgTitle[64];
     char mDlgBody[kPcHubTextMax];
-    char mCode[kPcHubCodeLen + 1];  ///< the code typed so far (kept when the sheet closes)
+    char mCode[kPcHubCodeLen + 2];  ///< the code typed last (with its dash; kept for the next try)
     int mGrab;                      ///< the Riders card picked up (-1: none)
     PcHubRiders mWork;              ///< the order while a card is picked up (saved when it drops)
     int mFocused;                   ///< the Riders card with the focus (Change rider and Customize act on it)

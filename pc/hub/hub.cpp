@@ -410,6 +410,7 @@ bool gLoaded;
 PcHubRiders gRiders;
 PcHubQueueRequest gQueueChoices;
 PcHubLobbySettings gLobbyChoices;
+int gCodeHidden;                ///< round H7: the lobby code hidden (Show / Hide)
 
 void Path(char* path, unsigned int n)
 {
@@ -466,6 +467,8 @@ void Load()
             ranks++;
         } else if (sscanf(line, "quick_match %d %d %d", &a, &b, &c) == 3) {
             gQueueChoices.mode = a, gQueueChoices.pool = b, gQueueChoices.region = c;
+        } else if (sscanf(line, "code_hidden %d", &a) == 1) {
+            gCodeHidden = a != 0;
         } else if (sscanf(line, "lobby %d %d %d", &a, &b, &c) == 3) {
             gLobbyChoices.emptySlots = a, gLobbyChoices.visibility = b, gLobbyChoices.region = c;
         } else if (sscanf(line, "lobby_track %d %d %d %15s %39[^\n]", &a, &b, &c, engine, title) == 5) {
@@ -504,6 +507,7 @@ void Save()
     const PcHubTrack& t = gLobbyChoices.track;
     n += snprintf(text + n, sizeof text - n, "lobby_track %d %d %d %s %s\n", t.pack, t.location, t.mode,
                   t.engine[0] ? t.engine : "-", t.title);
+    n += snprintf(text + n, sizeof text - n, "code_hidden %d\n", gCodeHidden);
     snprintf(dir, sizeof dir, "%s/pc", SaveFsRoot());
     SaveFsMkdirs(dir);
     Path(path, sizeof path);
@@ -512,6 +516,19 @@ void Save()
 }
 
 } // namespace
+
+int PcHubCodeHidden(void)
+{
+    Load();
+    return gCodeHidden;
+}
+
+void PcHubSetCodeHidden(int hidden)
+{
+    Load();
+    gCodeHidden = hidden != 0;
+    Save();
+}
 
 int PcHubEnabled(void)
 {

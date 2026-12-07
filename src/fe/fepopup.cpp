@@ -5430,6 +5430,8 @@ static inline int isOnK1CDB98()
  */
 bool cKeyboardPopup::onInputBegin(cUIInput* ev)
 {
+    if (PC_HOOK_HANDLED(keyboard_input, this, ev))
+        return true;
     if (ev->isMisc())
         return true;
     {

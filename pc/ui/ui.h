@@ -162,8 +162,13 @@ float PcUiTextWidth(float size, const char* text);
 float PcUiTextWrap(float x, float y, float width, float size, unsigned int colour, const char* text, int flags);
 /** The height PcUiTextWrap would take. */
 float PcUiTextHeight(float width, float size, const char* text);
-/** The glyph of @p action (PcUiAction) for the device in use, @p h high, left edge at @p x. @return its width */
+/**
+ * The glyph of @p action (PcUiAction) for the device in use, @p h high, left edge at @p x: the picture the game's own
+ * prompts show for it (round H7: gfx/prompts' choice for every family). @return its width
+ */
 float PcUiGlyph(float x, float cy, float h, int action, float alpha);
+/** PcUiGlyph's width, nothing drawn. */
+float PcUiGlyphWidth(float h, int action);
 /** A spinner (the search running). */
 void PcUiSpinner(float cx, float cy, float radius);
 /**
@@ -235,11 +240,16 @@ struct PcUiGlyphInfo {
 const PcUiGlyphInfo* PcUiFontGlyph(unsigned int code);
 enum {
     kPcUiFontLine = 28,         ///< the menu font's line, source pixels (the baseline at 23)
-    kPcUiFontSpread = 6         ///< the distance field's alpha 0 .. 1 spans this many source pixels
+    kPcUiFontSpread = 6         ///< the distance field's alpha 0 .. 1 spans this many source pixels (the pass's
+                                ///< kGfxUiGlyphSpread: uiassets.cpp checks they agree)
 };
 /** The atlas rect (0 .. 1) of the game's button page element for @p action, and its texel size. @return 0: none */
 int PcUiPageGlyph(int action, float uv[4], float* w, float* h);
-/** The atlas rect of pad-atlas cell @p cell of family @p family (the port's Xbox / Switch icons). @return 0: none */
-int PcUiFamilyCell(int family, int cell, float uv[4]);
+/**
+ * The atlas rect of cell @p cell of family @p family's icon atlas (the port's Xbox, PS4, PS5 and Switch cells, the
+ * keyboard's keys: gfx/prompts), its drawn part only, and that part's width / height in @p aspect (may be 0).
+ * @return 0: none (family ps2, or no atlas: the Linux host)
+ */
+int PcUiFamilyCell(int family, int cell, float uv[4], float* aspect);
 
 #endif /* PC_UI_UI_H */

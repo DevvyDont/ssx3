@@ -8,16 +8,19 @@
 // pad, as without a USB keyboard on the PS2).
 #define HOST 1
 #include "pc_hook.h"
+#include "textentry.h"
 
 #include "classic.h"
 #include "fe/keyboardpopup.h"
 #include "ui/uiengine.h"
 #include "ui/uistate.h"
 #include "ui/uistatestack.h"
+#include "ui/uiinput.h"
 #include "../host/plat/hostlog.h"
 #include "../host/plat/settings.h"
 #include "../host/plat/textinput.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,6 +28,7 @@
 // alternate one (symbols, small letters); '*' marks a blank key, '@' in both a key with no character.
 extern signed char cKeyboardPopup_m_KeyValues[];
 extern signed char cKeyboardPopup_m_AltValues[];
+extern int cFEStateNet_fePath;          // 1: the PS2's online path, where the keyboard's Square opens its help
 
 namespace {
 
@@ -76,7 +80,62 @@ void AllowedSet(const cKeyboardPopup* kb, unsigned int allowed[4])
     }
 }
 
+/** Round H7: a keyboard's rules beyond its keys (PcTextEntryRules). */
+struct Rules {
+    const cKeyboardPopup* kb;   ///< 0: none
+    int capitals;
+    char refused[16];
+    char reason[64], title[64];
+    int shownFor;               ///< logic steps the reason stays in the title (0: the title is shown)
+};
+Rules sRules;
+
+/** The rules of @p kb, or 0. */
+Rules* RulesOf(const cKeyboardPopup* kb)
+{
+    return kb && sRules.kb == kb ? &sRules : 0;
+}
+
+/** Plays the game's UI sound @p which on @p kb's engine. */
+void Sound(cKeyboardPopup* kb, int which)
+{
+    if (kb->mpEngine && kb->mpEngine->mpSound)
+        kb->mpEngine->mpSound->playSound(which);
+}
+
 } // namespace
+
+void PcTextEntryRules(struct cKeyboardPopup* kb, int capitals, const char* refused, const char* title,
+                      const char* reason)
+{
+    memset(&sRules, 0, sizeof sRules);
+    sRules.kb = kb;
+    sRules.capitals = capitals;
+    snprintf(sRules.refused, sizeof sRules.refused, "%s", refused ? refused : "");
+    snprintf(sRules.title, sizeof sRules.title, "%s", title ? title : "");
+    snprintf(sRules.reason, sizeof sRules.reason, "%s", reason ? reason : "");
+}
+
+/**
+ * The hook in cKeyboardPopup::onInputBegin (include/pc_hook.h), before the keyboard looks at @p input. Round H7: a
+ * pad's Paste on the keyboard's free button (Square: the keyboard uses it only on the PS2's online path, for its help)
+ * types the clipboard into the box (plat/textinput); a keyboard of capitals only (PcTextEntryRules) ignores L1 / R1
+ * (Shift and Caps would show the small letters it refuses). Off with keyboard_typing (classic).
+ *
+ * @return 1 when the input was taken here (the keyboard does not see it)
+ */
+extern "C" int PcHook_keyboard_input(struct cKeyboardPopup* kb, struct cUIInput* input)
+{
+    if (!On() || !kb || !input)
+        return 0;
+    if (input->isOption() && cFEStateNet_fePath != 1) {
+        if (PlatTextPaste() <= 0)
+            Sound(kb, cUISoundInterface::kMenuError);       // nothing up, or nothing to paste
+        return 1;
+    }
+    const Rules* r = RulesOf(kb);
+    return r && r->capitals && (input->isLShift1() || input->isRShift1());
+}
 
 /**
  * The hook in cKeyboardPopup::onUpdate (include/pc_hook.h), every logic step the on-screen keyboard updates (it has
@@ -100,4 +159,25 @@ extern "C" void PcHook_keyboard_update(struct cKeyboardPopup* kb)
     entry.maxChars = kb->miMaxCharacters;
     entry.clearOnFirst = kb->mbClearOnFirst != 0;
     PlatTextEntryReport(&entry);
+    // round H7: a refused character (typed or pasted) the keyboard's rules name: the game's error sound, and the
+    // reason in the keyboard's title for two seconds
+    char got[16];
+    int n = PlatTextTakeRefused(got, sizeof got);
+    Rules* r = RulesOf(kb);
+    if (!r)
+        return;
+    if (r->capitals && (!kb->mbCapsOn || kb->mbShiftOn)) {
+        kb->mbCapsOn = 1;           // its first transition follows the PC keyboard's Caps Lock (cUsbKeyboard)
+        kb->mbShiftOn = false;
+        kb->redrawScreen();
+    }
+    for (int i = 0; i < n; i++)
+        if (r->refused[0] && strchr(r->refused, got[i] >= 'a' && got[i] <= 'z' ? got[i] - 32 : got[i])) {
+            Sound(kb, cUISoundInterface::kMenuError);
+            kb->setStatic2(r->reason);
+            r->shownFor = 120;
+            break;
+        }
+    if (r->shownFor > 0 && --r->shownFor == 0)
+        kb->setStatic2(r->title);
 }

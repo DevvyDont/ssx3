@@ -112,6 +112,10 @@ PC_HOOK_DECL(title_update, (struct cFEStateTitle* state));
  * (pc/textentry.cpp, host/plat/textinput.c; setting keyboard_typing). */
 struct cKeyboardPopup;
 PC_HOOK_DECL(keyboard_update, (struct cKeyboardPopup* kb));
+/* cKeyboardPopup::onInputBegin, before the keyboard looks at the input: nonzero takes it (round H7, pc/textentry.cpp:
+ * the pad's Paste on Square, L1 / R1 held back on a keyboard of capitals only; setting keyboard_typing). */
+struct cUIInput;
+PC_HOOK_DECL_INT(keyboard_input, (struct cKeyboardPopup* kb, struct cUIInput* input));
 /* cGame::update, once per simulation tick, just before cAI::update: the riders' pads hold this tick's input (after
  * cSSXApp::preUpdate's cInputPad::update and, online, cInputSync::aiupdate). Round N0d: the per-tick input recorder
  * (pc/record/inputrecord.cpp, setting input_record); later the online client's input seam (notes/online/DESIGN.md). */
