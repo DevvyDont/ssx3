@@ -18,6 +18,7 @@ from collections import Counter
 
 import ir as I
 import paths as P
+import pbd
 import ssf
 
 # Tricky AI path event code -> SSX 3 event (IR name), status, and the argument's conversion (None: as is). Evidence:
@@ -53,8 +54,13 @@ MAP_TRACK = {9: ("finish", "verified: at distance left 0 at the end of the main 
 TIME_GATE = 11
 GATE_SPAN = 500.0           # cm: gates of parallel race lines whose distances left lie this close are one gate
 RESET_EFFECT = 13           # the SSF effect record type every reset object carries (TRICKY.md 9.3, 10.3)
-SOLID_MARGIN = 100.0        # cm added to a solid reset object's half extents: contact, not inside
-THIN = 150.0                # cm: the least half extent of a trigger (a 40 x 40 m plane is crossed within a tick)
+SOLID_MARGIN = 100.0        # cm added to a solid reset object's half extents: contact, not inside (sphere bodies)
+THIN = 150.0                # cm: the least half extent of a trigger (sphere bodies); the start filter's reach
+# Round T5F15 (TRICKY.md 42): Tricky's own test for a reset object of method 1 (mesh) or 2 (box). Each rider update its
+# static-object query (0x125088 -> 0x25b878 -> 0x25bf48) tests the rider's body against the object's parts, each in
+# its model node's frame: a mesh part's triangles one- or two-sided by the node's LOD 0 word +28 bit 0 (0x25c4e4), a
+# box part as that LOD's box (lo +4, hi +16; 0x25c420). The rider-side rule (which spheres) is pc/tracks/race.cpp's.
+SIDED_TWO = 1               # LOD 0 +28: bit 0 set = the part's triangles are two-sided (vtable +48: 0x237d50)
 
 
 # Dead-end AI paths (round T5B; TRICKY.md 14.3): SSX 3's rules for a computer at its path's end. Within END_MARGIN of
@@ -110,11 +116,13 @@ def _events(evs, table, src, dropped):
     return out
 
 
-def build(up, a, s, pinst, names, starts, unsupported, prov, member="AIP"):
+def build(up, a, s, pinst, names, starts, unsupported, prov, member="AIP", models=None):
     """The race chunk for world @p up: from the decoded AIP @p a (aip.decode), SSF @p s, PBD instances @p pinst.
     Sets each start's ai_path / track_path (lanes: group A's start list; the track path whose start is nearest).
     Appends the unmapped event codes to @p unsupported; @p prov gets the provenance ids of the paths and volumes.
-    @p member: the path file's kind in the ids ("AIP", or "SOP" for Showoff's: round T5F)."""
+    @p member: the path file's kind in the ids ("AIP", or "SOP" for Showoff's: round T5F). @p models: the PBD's
+    models (pbd.models): reset objects of method 1 / 2 get Tricky's sphere tests (round T5F15); None: the position
+    test."""
     dropped = Counter()
     ai = []
     for k, p in enumerate(a["paths"]):
@@ -148,7 +156,7 @@ def build(up, a, s, pinst, names, starts, unsupported, prov, member="AIP"):
                 best = (d, k)
         st["track_path"] = best[1]
     extend_dead_ends(up, ai, track, prov, unsupported)
-    volumes = reset_volumes(up, s, pinst, names, prov, unsupported)
+    volumes = reset_volumes(up, s, pinst, names, prov, unsupported, models)
     # a reset volume holding a start position is not a fall-out zone: the riders start in it (Snowdream's
     # Mdl_Trigger_ResetStart around the gate reset every rider every 41 ticks until it left; round T6A)
     held = [k for k, v in enumerate(volumes) if any(_inside(v, st["pos"]) for st in starts)]
@@ -307,7 +315,15 @@ def extend_dead_ends(up, ai, track, prov, unsupported):
 
 def _inside(v, p):
     """Whether point @p p (cm) lies in the oriented box @p v (reset_volumes' form) and, for a mesh volume, within its
-    reach of one of its triangles (pc/tracks/race.cpp's test)."""
+    reach of one of its triangles (pc/tracks/race.cpp's test). A volume with Tricky's sphere test (round T5F15): the
+    point within THIN of one of its triangles, or in its `obox` grown by THIN (the start filter's reach, as before)."""
+    if v.get("test") == "sphere_mesh":
+        return any(_tri_dist2(p, [I.hexf(x) for x in t]) <= THIN * THIN for t in v["tris"])
+    if v.get("test") == "sphere_box":
+        ob = v["obox"]
+        d = [p[j] - I.hexf(ob["centre"][j]) for j in range(3)]
+        return all(abs(sum(d[j] * I.hexf(ax[j]) for j in range(3))) <= I.hexf(h) + THIN
+                   for ax, h in zip(ob["axes"], ob["half"]))
     c = [I.hexf(x) for x in v["centre"]]
     d = [p[j] - c[j] for j in range(3)]
     for ax in v["axes"]:
@@ -417,16 +433,92 @@ def _mesh_volume(up, n, pieces, m, reach):
             "source": "tricky:%s.PBD:instance:%d" % (up, n)}
 
 
-def reset_volumes(up, s, pinst, names, prov, unsupported=None):
-    """The objects whose slot set holds the reset effect, as oriented boxes (centre, three half-extent vectors, cm):
-    - a collision mesh (round T5C): its triangles in world space (`tris`, 9 floats each) and `reach`, the distance
-      within which a rider's position touches one (SOLID_MARGIN for a solid object, THIN for a trigger: the port's
-      stand-ins for the rider's sphere, as before); the box is the triangles' extent on the instance's axes grown by
-      the reach, the test's broad phase. Tricky's hit tests the rider against the mesh, not its box: Megaplex's
-      `Mdl_Resetzone_ABC_4000` is a ring with a 10-11 m hole over the lap tube's axis (RECON_MEGAPLEX.md 1.1);
-    - otherwise (a sphere body: the rivers): the instance's world box (the PBD's, axis-aligned).
-    A solid object resets on contact (half extents + SOLID_MARGIN); a trigger (no solid bit) when inside (a half
-    extent at least THIN: Garibaldi's ResetZones are 40 x 40 m planes).
+def _mul(a, b):
+    """4 x 4 row-major product a b (Tricky's row vectors: a point times a, then b)."""
+    return [sum(a[4 * r + k] * b[4 * k + c] for k in range(4)) for r in range(4) for c in range(4)]
+
+
+def node_frames(model, m):
+    """The world matrix of each object of PBD model @p model that has a LOD 0, in object order, with that LOD:
+    [(matrix, lod)]. An object's matrix is its own (identity when it has none) times its parent's, times the instance
+    matrix @p m: the frame Tricky's per-object test (0x25bf48) tests the object's next collision part in (TRICKY.md
+    37.5)."""
+    ident = [1.0 if r == c else 0.0 for r in range(4) for c in range(4)]
+    world, out = [], []
+    for k, ob in enumerate(model["objects"]):
+        at = None if ob["matrix"] == -1 else model["table"] + pbd.OBJECT.size * k + ob["matrix"]
+        local = list(model["matrices"][at]) if at is not None else ident
+        world.append(_mul(local, world[ob["parent"]]) if 0 <= ob["parent"] < k else local)
+        if ob["lods"][0]:
+            out.append((_mul(world[-1], list(m)), model["lods"][model["table"] + pbd.OBJECT.size * k + ob["lods"][0]]))
+    return out
+
+
+def _world_box(ins):
+    """The PBD instance's world box (Tricky's object +204 / +216, the pairing box of its static-object query) as
+    reset_volumes' centre and axis-aligned half-extent axes."""
+    lo, hi = ins["box"][0:3], ins["box"][3:6]
+    return (["%08x" % _bits((lo[i] + hi[i]) / 2) for i in range(3)],
+            [["%08x" % _bits((hi[i] - lo[i]) / 2 if j == i else 0.0) for j in range(3)] for i in range(3)])
+
+
+def _sphere_mesh_volume(up, n, pieces, frames, ins):
+    """A mesh reset object as Tricky tests it (round T5F15): each collision part k's triangles through node frame k
+    (node_frames), wound so that (b - a) x (c - a) is the part's stored normal through the frame (the side Tricky's
+    one-sided test 0x237480 takes as the front); `sided` 1 or 2 by the node's LOD 0 word +28 bit 0; the world box as
+    the pairing box. @return the volume, or None when the parts' sides differ (not on the disc)"""
+    tris, sides = [], set()
+    for piece, (fm, lod) in zip(pieces, frames):
+        sides.add(2 if lod["w_1c"] & SIDED_TWO else 1)
+        rows = [fm[0:3], fm[4:7], fm[8:11]]
+        world = lambda v: [fm[12 + j] + sum(v[i] * rows[i][j] for i in range(3)) for j in range(3)]
+        vs = [world(v) for v in piece["verts"]]
+        for (a, b, c), nm in zip(piece["faces"], piece["normals"]):
+            p, q, r = vs[a], vs[b], vs[c]
+            u, w = [q[j] - p[j] for j in range(3)], [r[j] - p[j] for j in range(3)]
+            x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+            nw = [sum(nm[i] * rows[i][j] for i in range(3)) for j in range(3)]     # the normal through the frame
+            tris.append(p + q + r if sum(x[j] * nw[j] for j in range(3)) >= 0 else p + r + q)
+    if len(sides) != 1:
+        return None
+    centre, axes = _world_box(ins)
+    return {"centre": centre, "axes": axes, "delay": "00000000", "test": "sphere_mesh", "sided": sides.pop(),
+            "tris": [["%08x" % _bits(x) for x in t] for t in tris], "source": "tricky:%s.PBD:instance:%d" % (up, n)}
+
+
+def _sphere_box_volumes(up, n, frames, ins):
+    """A box reset object as Tricky tests it (round T5F15): one volume per model object with a LOD 0, its LOD box
+    (lo, hi) in that object's frame (0x25c420: the box test 0x257ba8 -> 0x238640 -> 0x23b6e8), as `obox`: the centre,
+    the frame's unit axes and the half extents (a plane's may be 0); the world box as the pairing box."""
+    out = []
+    for fm, lod in frames:
+        lo, hi = lod["box"][0:3], lod["box"][3:6]
+        rows = [fm[0:3], fm[4:7], fm[8:11]]
+        mid = [(lo[i] + hi[i]) / 2 for i in range(3)]
+        cen = [fm[12 + j] + sum(mid[i] * rows[i][j] for i in range(3)) for j in range(3)]
+        norms = [math.sqrt(sum(x * x for x in r)) or 1.0 for r in rows]
+        centre, axes = _world_box(ins)
+        out.append({"centre": centre, "axes": axes, "delay": "00000000", "test": "sphere_box",
+                    "obox": {"centre": ["%08x" % _bits(x) for x in cen],
+                             "axes": [["%08x" % _bits(x / norms[i]) for x in rows[i]] for i in range(3)],
+                             "half": ["%08x" % _bits((hi[i] - lo[i]) / 2 * norms[i]) for i in range(3)]},
+                    "source": "tricky:%s.PBD:instance:%d" % (up, n)})
+    return out
+
+
+def reset_volumes(up, s, pinst, names, prov, unsupported=None, models=None):
+    """The objects whose slot set holds the reset effect, the reset volumes (centre, three half-extent vectors, cm).
+    With @p models (round T5F15, IR 1.32; TRICKY.md 42) a mesh or box object carries Tricky's own test, which
+    pc/tracks/race.cpp runs with Tricky's rider body (its bounding sphere and the motion state's joint spheres):
+    - a collision mesh: `test` sphere_mesh, its triangles in world space (`tris`, each part in its model node's frame,
+      wound front-facing) and `sided`; Megaplex's `Mdl_Resetzone_ABC_4000` keeps its 10-11 m hole over the lap tube's
+      axis (RECON_MEGAPLEX.md 1.1);
+    - a box object: `test` sphere_box, one volume per model node with geometry, its LOD box (`obox`);
+    - both: `centre` / `axes` are the PBD instance's world box, the pairing box of Tricky's query.
+    A sphere body (the rivers, Merqury's zones; its packed octree's spheres are not decoded) and every object without
+    @p models keep the position test: the instance's world box (the PBD's, axis-aligned), a solid object's half
+    extents + SOLID_MARGIN (contact), a trigger's at least THIN; before IR 1.32 a mesh was its triangles with a reach
+    (SOLID_MARGIN, THIN) around the rider's position (round T5C).
     A reset object animated from the start (a moving hazard: Megaplex's rotating pinball door) is left out, to
     @p unsupported: without its motion it is a fixed object that resets every rider who touches it, lap after lap."""
     out, moving = [], []
@@ -439,16 +531,30 @@ def reset_volumes(up, s, pinst, names, prov, unsupported=None):
             continue
         solid = bool(rec[3] & ssf.FLAG_SOLID)
         m = ins["matrix"]
+        frames = node_frames(models[ins["model"]], m) if models and 0 <= ins["model"] < len(models) else None
+        src = {"name": names.get(n, ""), "solid": solid}
+        if frames and rec[5] == ssf.METHOD_MESH and rec[6] < len(s["meshes"]) and \
+                len(frames) == len(s["meshes"][rec[6]]):
+            v = _sphere_mesh_volume(up, n, s["meshes"][rec[6]], frames, ins)
+            if v:
+                out.append(v)
+                prov.setdefault("race_reset_volumes", []).append({"id": v["source"], "src": dict(
+                    src, tris=len(v["tris"]), test="sphere_mesh", sided=v["sided"])})
+                continue
+        if frames and rec[5] == ssf.METHOD_BOX:
+            for v in _sphere_box_volumes(up, n, frames, ins):
+                out.append(v)
+                prov.setdefault("race_reset_volumes", []).append({"id": v["source"], "src": dict(src,
+                                                                                               test="sphere_box")})
+            continue
         if rec[5] == ssf.METHOD_MESH and rec[6] < len(s["meshes"]):
             out.append(_mesh_volume(up, n, s["meshes"][rec[6]], m, SOLID_MARGIN if solid else THIN))
             prov.setdefault("race_reset_volumes", []).append({"id": "tricky:%s.PBD:instance:%d" % (up, n),
-                                                              "src": {"name": names.get(n, ""), "solid": solid,
-                                                                      "tris": len(out[-1]["tris"])}})
+                                                              "src": dict(src, tris=len(out[-1]["tris"]))})
             continue
-        else:
-            lo, hi = list(ins["box"][0:3]), list(ins["box"][3:6])
-            rows = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
-            m = (1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0.0, 0.0, 0.0, 1.0)
+        lo, hi = list(ins["box"][0:3]), list(ins["box"][3:6])
+        rows = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)]
+        m = (1.0, 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 1.0, 0, 0.0, 0.0, 0.0, 1.0)
         mid = [(lo[i] + hi[i]) / 2 for i in range(3)]
         centre = [m[12 + j] + sum(mid[i] * rows[i][j] for i in range(3)) for j in range(3)]
         axes = []
@@ -459,8 +565,7 @@ def reset_volumes(up, s, pinst, names, prov, unsupported=None):
             axes.append(["%08x" % _bits(rows[i][j] / norm * half) for j in range(3)])
         out.append({"centre": ["%08x" % _bits(x) for x in centre], "axes": axes, "delay": "00000000",
                     "source": "tricky:%s.PBD:instance:%d" % (up, n)})
-        prov.setdefault("race_reset_volumes", []).append({"id": "tricky:%s.PBD:instance:%d" % (up, n),
-                                                          "src": {"name": names.get(n, ""), "solid": solid}})
+        prov.setdefault("race_reset_volumes", []).append({"id": "tricky:%s.PBD:instance:%d" % (up, n), "src": src})
     if moving and unsupported is not None:
         unsupported.append({"source": "tricky:%s.PBD:instances:%s" % (up, ",".join(str(n) for n in moving)),
                             "what": "reset objects animated from the start (%s): their motion is not played, their "

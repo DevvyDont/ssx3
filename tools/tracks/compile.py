@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 40   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 42   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -94,6 +94,8 @@ COMPILER_VERSION = 40   # bumped when the output for the same IR changes (2: T2'
                         # COMPILER.md 36)
                         # 40: an animated instance's own record in its model's node order, its box over its
                         # poses (the kickers you rode through: T5F12, COMPILER.md 37)
+                        # 42: the behaviour member 16, a reset volume's test, sides and object box (IR 1.32:
+                        # Tricky's sphere tests of its reset objects; T5F15, COMPILER.md 38)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -329,7 +331,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 15
+BEH_MAGIC, BEH_VERSION = b"PCTB", 16
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -411,7 +413,11 @@ def behaviour_member(ir, handles_of=None):
     rules word's BEH_RULE_CATCHUP; COMPILER.md 28), version 14: the rules word's BEH_RULE_RAIL_BOARD_SPHERES
     (rider_rules rail_body_spheres false; COMPILER.md 29), version 15: a pickup adds i32 its animated part (the
     model node whose live matrix carries its box, -1 none), f32 that part's box (min, max; the node's own frame) and
-    f32 the cube Tricky pairs riders with while the part turns (min, max; world; IR 1.24, COMPILER.md 31).
+    f32 the cube Tricky pairs riders with while the part turns (min, max; world; IR 1.24, COMPILER.md 31), version
+    16: a reset volume adds u32 its test (BEH_TESTS: 0 the rider's position, 1 Tricky's sphere against `obox`, 2
+    Tricky's spheres against its triangles; the box is then the world box Tricky pairs riders by), u32 its sides (1
+    or 2; 0 for a box) and f32 `obox` (centre, three unit axes, three half extents; zeros for a mesh; IR 1.32,
+    COMPILER.md 38).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -500,8 +506,13 @@ def behaviour_member(ir, handles_of=None):
         if I.hexf(v["delay"]) != 0.0:
             raise CompileError("reset volume %s: a delay is not implemented (pc/tracks)" % v["source"])
         vt = v.get("tris", [])
-        resets += struct.pack("<15I", *(_box_words(v) + [group_of.get(v["source"], BEH_NONE),
-                                                        int(v.get("reach", "00000000"), 16), len(vt)]))
+        ob = v.get("obox")
+        obox = [int(x, 16) for x in ob["centre"] + ob["axes"][0] + ob["axes"][1] + ob["axes"][2] + ob["half"]] \
+            if ob else [0] * 15
+        resets += struct.pack("<32I", *(_box_words(v) + [group_of.get(v["source"], BEH_NONE),
+                                                        int(v.get("reach", "00000000"), 16), len(vt),
+                                                        BEH_TESTS[v.get("test") if v.get("test") != "position" else
+                                                                  None], v.get("sided", 0)] + obox))
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
     out = BEH_HEADER.pack(BEH_MAGIC, BEH_VERSION, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,

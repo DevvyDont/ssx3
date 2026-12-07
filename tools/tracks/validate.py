@@ -268,9 +268,25 @@ def check_race(ir, errs, info):
             errs.append("race.json reset volume %d: centre, axes (3 x 3), delay, source" % k)
         elif I.hexf(v["delay"]) != 0.0:
             errs.append("race.json reset volume %d: delay %s (only 0: an immediate reset)" % (k, v["delay"]))
-        elif "tris" in v and (not isinstance(v["tris"], list) or not v["tris"] or
-                              any(_hexes(t, 9) is None for t in v["tris"]) or _hexes([v.get("reach")], 1) is None or
-                              not I.hexf(v["reach"]) > 0.0):
+        elif v.get("test", "position") not in ("position", "sphere_mesh", "sphere_box"):
+            errs.append("race.json reset volume %d: test %r (position, sphere_mesh or sphere_box; IR 1.32)" %
+                        (k, v.get("test")))
+        elif v.get("test") == "sphere_mesh" and (
+                not isinstance(v.get("tris"), list) or not v["tris"] or any(_hexes(t, 9) is None for t in v["tris"])
+                or v.get("sided") not in (1, 2) or "reach" in v):
+            errs.append("race.json reset volume %d: sphere_mesh: tris (9 floats each), sided 1 or 2, no reach (IR 1.32)"
+                        % k)
+        elif v.get("test") == "sphere_box" and (
+                not isinstance(v.get("obox"), dict) or _hexes(v["obox"].get("centre"), 3) is None or
+                not isinstance(v["obox"].get("axes"), list) or len(v["obox"]["axes"]) != 3 or
+                any(_hexes(a, 3) is None for a in v["obox"]["axes"]) or _hexes(v["obox"].get("half"), 3) is None or
+                any(x < 0.0 for x in _hexes(v["obox"]["half"], 3)) or "tris" in v or
+                any(abs(sum(x * x for x in _hexes(a, 3)) - 1.0) > 1e-3 for a in v["obox"]["axes"])):
+            errs.append("race.json reset volume %d: sphere_box: obox (centre, 3 unit axes, half >= 0), no tris "
+                        "(IR 1.32)" % k)
+        elif v.get("test", "position") == "position" and "tris" in v and (
+                not isinstance(v["tris"], list) or not v["tris"] or any(_hexes(t, 9) is None for t in v["tris"]) or
+                _hexes([v.get("reach")], 1) is None or not I.hexf(v["reach"]) > 0.0):
             errs.append("race.json reset volume %d: tris (a list of 9 floats each), reach > 0 (IR 1.6)" % k)
     for i, s in enumerate(ir.starts):
         for key, lst in (("ai_path", r["ai_paths"]), ("track_path", r["track_paths"])):

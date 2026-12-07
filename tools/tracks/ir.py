@@ -56,6 +56,8 @@ SCHEMA_124 = "1.24.0"        # written when a pickup's box is on an animated par
 SCHEMA_129 = "1.29.0"        # written when the lens chunk is present (IR.md 37, round R2K)
 SCHEMA_130 = "1.30.0"        # written when a collide record has `report` (a solid object whose hits run its collide
                              # script; IR.md 38, rounds T5F9 / T5F10)
+SCHEMA_132 = "1.32.0"        # written when a reset volume has a `test` (Tricky's sphere test of a mesh or box reset
+                             # object; IR.md 41, round T5F15)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -456,6 +458,11 @@ def _has_124(ir):
     return any(b.get("kind") == "pickup" and "part" in b for b in (ir.behaviours or {}).get("behaviours", []))
 
 
+def _has_132(ir):
+    """Whether the IR uses schema 1.32 (IR.md 41): a reset volume with Tricky's sphere test (`test`)."""
+    return any("test" in v for v in (ir.race or {}).get("reset_volumes", []))
+
+
 def patch_modes(p):
     """A patch's event modes (IR.md 19): its `modes`, or every mode for 0 (an IR before 1.8)."""
     return p[65] or MODES_ALL
@@ -466,7 +473,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_130 if any(r.get("report") for r in ir.collision["records"]) else \
+    m["schema"] = SCHEMA_132 if _has_132(ir) else \
+        SCHEMA_130 if any(r.get("report") for r in ir.collision["records"]) else \
         SCHEMA_129 if ir.lens is not None else \
         SCHEMA_124 if _has_124(ir) else \
         SCHEMA_123 if "rail_body_spheres" in m.get("rider_rules", {}) else \

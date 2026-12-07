@@ -8,6 +8,12 @@
 //    surface table has no reset surface (IsResetSurface is 0 in all its rows) for a collision object to use, and a
 //    trigger with no collision (Tricky's ResetZone planes) needs a world script. So Tricky's reset objects (the
 //    ResetZones, the rivers, the reset crowd stands: COMPILER.md 8) are volumes.
+//    - Version 16 (round T5F15; TRICKY.md 42, COMPILER.md 38): a mesh or box object's volume carries Tricky's own test
+//      (TrickyTouches): Tricky's rider body (TrickyBodyOf: its bounding sphere and 18 joint spheres in SSX 3's
+//      skeleton) against the object's triangles (one- or two-sided) or box, with the joints Tricky's update of the
+//      rider's motion state tests (TrickyJoints: all in the air and on the ground, the back and head on a rail, the
+//      wipeout's set). A rider grinding a crowd stand's rail is not reset; a sphere body (the rivers) keeps the
+//      position test.
 //    - It is part of the simulation. It keeps no state: every AI tick (hook tick_input, before cAI::update, also on
 //      a tick rollback re-simulates) it reads the riders' positions and motion states, and a rider already resetting
 //      (motion state 3) or past the finish line is left alone. The test is float32 dot products only.
@@ -117,6 +123,12 @@ struct ResetVolume {
     unsigned int group;     ///< a reset volume: the toggle group whose opening turns it off (a door's), or kNoGroup
     float reach2;           ///< a mesh volume (version 4): the squared reach of its triangles; 0: the box alone
     int tri0, ntri;         ///< a mesh volume: its triangles in sTri
+    int test;               ///< version 16: kTestPosition, or Tricky's kTestSphereBox / kTestSphereMesh (the box above
+                            ///< is then the object's world box, Tricky's pairing box)
+    int sided;              ///< kTestSphereMesh: 1 one-sided (the front: (b - a) x (c - a)), 2 two-sided
+    float obCentre[3];      ///< kTestSphereBox: the object's box, its centre,
+    float obAxis[3][3];     ///< its unit axes
+    float obHalf[3];        ///< and its half extents (cm; a plane's may be 0)
 };
 
 /**
@@ -176,14 +188,16 @@ enum {
     kMaxTargets = 64,       ///< Megaplex 12 (6 doors, each drawn + its collision carrier)
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
-    kBehVersion = 15,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 16,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
                             ///< (R5): the speed and trick boosts as pickups (kPickupSpeed / kPickupTrick), the rules
                             ///< word's kRulePowerUpTopSpeed; 13 (R4C): the catch-up's course values, the rules
                             ///< word's kRuleCatchup (pc/tracks/catchup.cpp); 14 (R4D): the rules word's
-                            ///< kRuleRailBoardSpheres; 15 (T5F6): a pickup's animated part (SpinBox)
+                            ///< kRuleRailBoardSpheres; 15 (T5F6): a pickup's animated part (SpinBox); 16
+                            ///< (T5F15): a reset volume's Tricky test (TrickyTouches)
+    kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
     kBehHeader2 = 32,
     kBehHeader3 = 36,
     kBehHeader4 = 44,
@@ -298,6 +312,7 @@ struct RaceState {
     int airStarts;          ///< the log only: lanes started in the air since the world was picked
     float lapLength;        ///< cm a lap adds to the distance left
     int resets;             ///< resets the volumes started since the world was picked (the log line)
+    int sphereVolumes;      ///< reset volumes with Tricky's test (version 16): the riders' bodies are built
     int snaps, unwipes, opened; ///< the log lines: ZBoost moves and wipeouts ended, door instances changed
     int lapShown[6];        ///< presentation only: Tricky's lap counter each rider was last logged at
     LapText lapText[6];     ///< presentation only: each rider's lap text (its HUD panel shows it)
@@ -423,8 +438,9 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         HostLog("tracks", "%s: no behaviour member (no reset volumes)", world);
         return;
     }
-    const unsigned int kBufSize = kBehHeader + kMaxVolumes * 60 + kMaxForces * kForceSize8 + kMaxTriggers * 52 +
-                                  kMaxTargets * 12 + kMaxTris * 36 + kCrackedSize * 64 + kPickupSize15 * kMaxPickups;
+    const unsigned int kBufSize = kBehHeader13 + kMaxVolumes * kVolumeSize16 + kMaxForces * kForceSize8 +
+                                  kMaxTriggers * 52 + kMaxTargets * 12 + kMaxTris * 36 + kCrackedSize * 64 +
+                                  kPickupSize15 * kMaxPickups;
     static unsigned char* buf;          // the member (over 64 KB): on the heap, at the first load
     Tables();
     if (!buf && !(buf = (unsigned char*)malloc(kBufSize)))
@@ -484,6 +500,8 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     if (ver >= 8)
         fsize = kForceSize8;
+    if (ver >= 16)
+        vsize = kVolumeSize16;
     const unsigned int psize = ver >= 15 ? kPickupSize15 : ver >= 11 ? kPickupSize11 : kPickupSize;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres) ||
@@ -505,9 +523,23 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         v.group = vsize >= 52 ? Le32(p + 48) : (unsigned int)kNoGroup;
         float reach = vsize >= 60 ? LeF(p + 52) : 0.0f;
         unsigned int k = vsize >= 60 ? Le32(p + 56) : 0;
-        if ((k != 0) != (reach > 0.0f) || k > ntri - tri)
-            HostFatal("tracks", "%s: %s: volume %u: %u triangles, reach %g", world, want, i, k, (double)reach);
+        v.test = vsize >= kVolumeSize16 ? (int)Le32(p + 60) : kTestPosition;
+        v.sided = vsize >= kVolumeSize16 ? (int)Le32(p + 64) : 0;
+        for (int a = 0; a < 3; a++) {
+            v.obCentre[a] = vsize >= kVolumeSize16 ? LeF(p + 68 + 4 * a) : 0.0f;
+            for (int c = 0; c < 3; c++)
+                v.obAxis[a][c] = vsize >= kVolumeSize16 ? LeF(p + 80 + 12 * a + 4 * c) : 0.0f;
+            v.obHalf[a] = vsize >= kVolumeSize16 ? LeF(p + 116 + 4 * a) : 0.0f;
+        }
+        const int mesh = v.test == kTestSphereMesh, box = v.test == kTestSphereBox;
+        if ((v.test == kTestPosition && (k != 0) != (reach > 0.0f)) || k > ntri - tri ||
+            (v.test != kTestPosition && !mesh && !box) || (mesh && (!k || reach != 0.0f || v.sided < 1 ||
+            v.sided > 2)) || (box && (k || reach != 0.0f || !(v.obHalf[0] >= 0.0f && v.obHalf[1] >= 0.0f &&
+            v.obHalf[2] >= 0.0f))))
+            HostFatal("tracks", "%s: %s: volume %u: test %d, %u triangles, reach %g", world, want, i, v.test, k,
+                      (double)reach);
         v.reach2 = reach * reach;
+        sRace.sphereVolumes += v.test != kTestPosition;
         v.tri0 = (int)tri;
         v.ntri = (int)k;
         tri += k;
@@ -634,6 +666,7 @@ extern "C" void PcTracksRaceClear(void)
     if (sRace.nPickups)
         HostLog("tracks", "pickups: %d of %d taken this visit", sRace.taken, sRace.nPickups);
     sRace.count = sRace.nForces = sRace.nTriggers = sRace.nTargets = sRace.lapPasses = sRace.nTris = 0;
+    sRace.sphereVolumes = 0;
     sRace.nPickups = sRace.showoffClock = sRace.taken = sRace.pickupsChecked = 0;
     memset(sRace.medals, 0, sizeof sRace.medals);
     sRace.lapLength = sRace.lapMarker = 0.0f;
@@ -877,6 +910,203 @@ int Touches(const ResetVolume& v, const float* p)
         return 1;
     for (int k = 0; k < v.ntri; k++)
         if (TriDist2(p, sRace.tri[v.tri0 + k]) <= v.reach2)
+            return 1;
+    return 0;
+}
+
+/**
+ * Tricky's rider body as its static-object query tests it (round T5F15; TRICKY.md 42): the bounding sphere and the 18
+ * joint spheres 0x236050 / 0x2361b0 build on rider +1136, in SSX 3's skeleton. The bounding sphere is centred midway
+ * between the thighs (joint spheres 8 and 9), radius kRiderSphere x the character's scale. The joints, by Tricky's
+ * index: 0 the upper back (25 cm), 1 the head (20), 2 / 3 the biceps, 4 / 5 the forearms (15), 6 / 7 the hands (10),
+ * 8 / 9 the thighs (25), 10 / 11 the calves (20), 12 / 13 the feet (30), 14-17 the board (20): the feet's midpoint
+ * +- 70 and +- 45 cm along the line between the feet. SSX 3's sphere tree (cRiderSphereTree, the same class) holds the
+ * spine, head, arms, thighs and shins with Tricky's radii (cRider::loadRider: lowerspine 25, head 20, the arms 15,
+ * the thighs 25, the shins 20); the hands and feet are the rider's own skeleton indices (LHandSkelIndex,
+ * RHandSkelIndex, the legs' FootSkelIndex) in the same bone poses.
+ */
+struct TrickyBody {
+    float c[3];             ///< the bounding sphere's centre (world cm)
+    float r;                ///< its radius (cm)
+    float s[18][4];         ///< the joint spheres: centre (world cm), radius
+    float lo[3], hi[3];     ///< the body box (0x236758): the centre grown by every joint sphere
+};
+
+enum {
+    kJointsAll = 0x3FFFF,   ///< Tricky's mask -1 (motion states 1 / 2, the air and the ground: 0x108378, 0x10a0d8)
+    kJointsRail = 0x3,      ///< mask 3 (motion state 3, a rail: 0x10c000): the upper back and the head
+    kJointsWipeout = 0xFC3, ///< mask 0x31d310 (motion state 5, a wipeout: 0x10c7d8): back, head, hands, thighs, calves
+};
+
+/** The sphere tree's sphere @p k (SSX 3's index) as Tricky's joint @p j of @p b, radius @p rad. */
+int TreeJoint(TrickyBody& b, int j, const cRiderSphereTree* t, int k, float rad)
+{
+    if (k >= t->listLen)
+        return 0;
+    const tSphereList& sp = t->sphList[k];
+    b.s[j][0] = sp.cen.x, b.s[j][1] = sp.cen.y, b.s[j][2] = sp.cen.z, b.s[j][3] = rad;
+    return 1;
+}
+
+/** The bone pose @p bone of tree @p t as Tricky's joint @p j of @p b, radius @p rad. */
+int BoneJoint(TrickyBody& b, int j, const cRiderSphereTree* t, int bone, float rad)
+{
+    if (bone < 0 || !t->bonePoses)
+        return 0;
+    const t4Vector& p = t->bonePoses[bone].P;
+    b.s[j][0] = p.x, b.s[j][1] = p.y, b.s[j][2] = p.z, b.s[j][3] = rad;
+    return 1;
+}
+
+/** Rider @p r's Tricky body @p b as it stands after its last update. @return 0 without a tree or its bones */
+int TrickyBodyOf(cRider* r, TrickyBody& b)
+{
+    const cRiderSphereTree* t = r->mSphereTree;
+    if (!t)
+        return 0;
+    // SSX 3's tree order (cRider::loadRider): lowerspine, head, bicepleft, forearmleft, bicepright, forearmright,
+    // thighleft, shinleft, thighright, shinright
+    if (!TreeJoint(b, 0, t, 0, 25.0f) || !TreeJoint(b, 1, t, 1, 20.0f) || !TreeJoint(b, 2, t, 2, 15.0f) ||
+        !TreeJoint(b, 3, t, 4, 15.0f) || !TreeJoint(b, 4, t, 3, 15.0f) || !TreeJoint(b, 5, t, 5, 15.0f) ||
+        !TreeJoint(b, 8, t, 6, 25.0f) || !TreeJoint(b, 9, t, 8, 25.0f) || !TreeJoint(b, 10, t, 7, 20.0f) ||
+        !TreeJoint(b, 11, t, 9, 20.0f) || !BoneJoint(b, 6, t, r->LHandSkelIndex, 10.0f) ||
+        !BoneJoint(b, 7, t, r->RHandSkelIndex, 10.0f) || !BoneJoint(b, 12, t, r->LeftLeg.FootSkelIndex, 30.0f) ||
+        !BoneJoint(b, 13, t, r->RightLeg.FootSkelIndex, 30.0f))
+        return 0;
+    float mid[3], d[3];
+    for (int k = 0; k < 3; k++) {
+        mid[k] = (b.s[12][k] + b.s[13][k]) * 0.5f;
+        d[k] = b.s[12][k] - b.s[13][k];
+    }
+    const float len = __builtin_sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    const float off[4] = {70.0f, -70.0f, 45.0f, -45.0f};
+    for (int j = 0; j < 4; j++) {
+        for (int k = 0; k < 3; k++)
+            b.s[14 + j][k] = mid[k] + (len > 0.0f ? d[k] / len : 0.0f) * off[j];
+        b.s[14 + j][3] = 20.0f;
+    }
+    cBECharacterInterface* ch = (cBECharacterInterface*)cBE::getBE()->getInterface(kInt_Character);
+    b.r = kRiderSphere * ch->getScale(r->mAIIndex);
+    for (int k = 0; k < 3; k++)
+        b.c[k] = b.lo[k] = b.hi[k] = (b.s[8][k] + b.s[9][k]) * 0.5f;
+    for (int j = 0; j < 18; j++)
+        for (int k = 0; k < 3; k++) {
+            if (b.s[j][k] - b.s[j][3] < b.lo[k])
+                b.lo[k] = b.s[j][k] - b.s[j][3];
+            if (b.s[j][k] + b.s[j][3] > b.hi[k])
+                b.hi[k] = b.s[j][k] + b.s[j][3];
+        }
+    return 1;
+}
+
+/** Tricky's joints for SSX 3 motion state @p ms (TRICKY.md 42): 0 for a state whose update makes no object test. */
+unsigned int TrickyJoints(int ms)
+{
+    switch (ms) {
+    case MS_Ground:
+    case MS_Air:
+        return kJointsAll;
+    case MS_Railslide:
+    case MS_Handplant:      // [I] no Tricky counterpart: SSX 3's handplant starts on a rail or a lip, as the rail's
+        return kJointsRail;
+    case MS_Wipeout:
+        return kJointsWipeout;
+    default:
+        return 0;           // MS_Static: the reset itself
+    }
+}
+
+/** Whether point @p q (on the plane of triangle @p t with normal @p n) lies inside the triangle (0x23b6b0). */
+int InTri(const float* q, const float* t, const float* n)
+{
+    for (int e = 0; e < 3; e++) {
+        const float* a = t + 3 * e;
+        const float* b = t + 3 * ((e + 1) % 3);
+        const float u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+        const float w[3] = {q[0] - a[0], q[1] - a[1], q[2] - a[2]};
+        const float x[3] = {u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]};
+        if (x[0] * n[0] + x[1] * n[1] + x[2] * n[2] < 0.0f)
+            return 0;
+    }
+    return 1;
+}
+
+/**
+ * Tricky's sphere-tree triangle test (one-sided 0x237480, two-sided 0x237d50) for body @p b with joints @p joints:
+ * the bounding sphere's centre lies in front of the plane (either side when @p sided is 2: the normal is then turned
+ * to it) within its radius, and the sphere reaches the triangle; then one of the joint spheres in the mask lies less
+ * than its radius in front of the plane (any depth behind it) and its projection is inside the triangle or the sphere
+ * reaches an edge or a corner.
+ */
+int TriHit(const TrickyBody& b, unsigned int joints, const float* t, int sided)
+{
+    const float u[3] = {t[3] - t[0], t[4] - t[1], t[5] - t[2]};
+    const float w[3] = {t[6] - t[0], t[7] - t[1], t[8] - t[2]};
+    float n[3] = {u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]};
+    const float len = __builtin_sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (!(len > 0.0f))
+        return 0;
+    for (int k = 0; k < 3; k++)
+        n[k] /= len;
+    float d = (b.c[0] - t[0]) * n[0] + (b.c[1] - t[1]) * n[1] + (b.c[2] - t[2]) * n[2];
+    if (sided == 2 && d < 0.0f) {
+        d = -d;
+        n[0] = -n[0], n[1] = -n[1], n[2] = -n[2];
+    }
+    if (d < 0.0f || d > b.r || TriDist2(b.c, t) > b.r * b.r)
+        return 0;
+    for (int j = 0; j < 18; j++) {
+        if (!(joints & (1u << j)))
+            continue;
+        const float* s = b.s[j];
+        const float dj = (s[0] - t[0]) * n[0] + (s[1] - t[1]) * n[1] + (s[2] - t[2]) * n[2];
+        if (!(dj < s[3]))
+            continue;
+        const float q[3] = {s[0] - n[0] * dj, s[1] - n[1] * dj, s[2] - n[2] * dj};
+        if (InTri(q, t, n) || TriDist2(s, t) < s[3] * s[3])
+            return 1;
+    }
+    return 0;
+}
+
+/**
+ * Tricky's box test for the static query (0x238640 -> 0x23b6e8): the bounding sphere alone (the joint loop repeats
+ * it), through a face of volume @p v's object box: inside the box on two axes (inclusive) and within the radius of
+ * the third's faces. A plane's zero half extent is a face like any other.
+ */
+int BoxHit(const ResetVolume& v, const TrickyBody& b)
+{
+    const float d[3] = {b.c[0] - v.obCentre[0], b.c[1] - v.obCentre[1], b.c[2] - v.obCentre[2]};
+    int out = -1;
+    float s[3];
+    for (int a = 0; a < 3; a++) {
+        s[a] = AbsF(d[0] * v.obAxis[a][0] + d[1] * v.obAxis[a][1] + d[2] * v.obAxis[a][2]);
+        if (s[a] > v.obHalf[a]) {
+            if (out >= 0)
+                return 0;   // beyond an edge or a corner: no pass hits
+            out = a;
+        }
+    }
+    return out < 0 || s[out] <= v.obHalf[out] + b.r;
+}
+
+/**
+ * Whether rider body @p b with joints @p joints reaches reset volume @p v by Tricky's static-object query (0x125088 ->
+ * 0x25b878 -> 0x25bf48): the body box overlaps the object's world box (strict), then its box or triangles.
+ */
+int TrickyTouches(const ResetVolume& v, const TrickyBody& b, unsigned int joints)
+{
+    if (!joints)
+        return 0;
+    for (int k = 0; k < 3; k++) {
+        const float half = AbsF(v.axis[k][k]);
+        if (!(b.hi[k] > v.centre[k] - half && b.lo[k] < v.centre[k] + half))
+            return 0;
+    }
+    if (v.test == kTestSphereBox)
+        return BoxHit(v, b);
+    for (int k = 0; k < v.ntri; k++)
+        if (TriHit(b, joints, sRace.tri[v.tri0 + k], v.sided))
             return 1;
     return 0;
 }
@@ -1480,14 +1710,18 @@ extern "C" void PcTracksTickInput(struct cGame* game)
         if (r->mFinishTime >= 0.0f)
             continue;
         const float p[3] = {r->mPosition.x, r->mPosition.y, r->mPosition.z};
+        const int ms = r->getMotionState();     // the state the test ran in (the log's; a reset changes it)
+        TrickyBody tb;
+        const unsigned int joints = sRace.sphereVolumes && TrickyBodyOf(r, tb) ? TrickyJoints(ms) : 0;
         for (int k = 0; k < sRace.count; k++) {
-            if (!Touches(sRace.vol[k], p) ||
+            const ResetVolume& v = sRace.vol[k];
+            if (!(v.test == kTestPosition ? Touches(v, p) : TrickyTouches(v, tb, joints)) ||
                 (sRace.vol[k].group != (unsigned int)kNoGroup && GroupOpen(game, sRace.vol[k].group)))
                 continue;           // an opened door's reset (Megaplex's pinball doors reset on contact) is off
             if (r->checkForReset(0, eAR_Scripted) && !PcRollbackResimulating()) {
                 sRace.resets++;     // the log only: a re-simulated tick resets again, silently
-                HostLog("tracks", "rider %d in reset volume %d at (%.0f, %.0f, %.0f): reset", r->mAIIndex, k, p[0],
-                        p[1], p[2]);
+                HostLog("tracks", "rider %d in reset volume %d at (%.0f, %.0f, %.0f): reset (motion state %d)",
+                        r->mAIIndex, k, p[0], p[1], p[2], ms);
             }
             break;
         }
