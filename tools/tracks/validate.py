@@ -688,6 +688,21 @@ def check_sounds(ir, errs, info):
     if ems or so.get("banks"):
         info.append("sounds: %d ambient emitters, %d extra banks (%s)" % (
             len(ems), len(so.get("banks", [])), ", ".join(bk["name"] for bk in so.get("banks", []))))
+    # IR 1.36 (round T7H): SSX 2000's hit chains' sounds: a trigger box, the position played at, a course patch, a gate
+    hx = lambda v: isinstance(v, str) and len(v) == 8 and all(c in "0123456789abcdef" for c in v)
+    for h in so.get("box_hits", []):
+        ok = h.get("patch") in have and isinstance(h.get("once"), bool) and \
+            isinstance(h.get("frames"), int) and 0 <= h["frames"] <= 36000 and not (h["once"] and h["frames"]) and \
+            all(len(h.get(k, [])) == 3 for k in ("pos", "centre", "axes")) and \
+            all(hx(v) for v in h["pos"] + h["centre"] + [x for a in h["axes"] for x in a]) and \
+            all(isinstance(a, list) and len(a) == 3 for a in h["axes"])
+        if not ok:
+            errs.append("sounds.json: box hit %r is malformed or names no patch of the bank" % (h,))
+            break
+    if "vanish" in so.get("world", {}) and not hx(so["world"]["vanish"]):
+        errs.append("sounds.json: world vanish is not a hex f32")
+    if so.get("box_hits"):
+        info.append("sounds: %d box hits (SSX 2000's hit chains)" % len(so["box_hits"]))
 
 
 PARTICLE_BLENDS = ("add", "alpha", "darken", "modulate", "subtract", "opaque", "none", "inverse", "brighten")

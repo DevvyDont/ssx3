@@ -14,6 +14,12 @@
   22.8): u32 the drawn instance's handle, u8 the type (0 a sphere, 1 an ellipsoid), u8 the bank (0 the course bank,
   1 the crowd bank, 2 a swap bank), u8 the swap bank's index, u8 the falloff class (0-5), u32 the patch, u32 Tricky's
   sound id (0x22dc38 compares it), f32[3] the offset (cm), f32[3] the radii (cm), f32[3] the ellipsoid's axis.
+- Version 3 (round T7H; COMPILER.md 42), written only for a sounds chunk with `box_hits` or a world `vanish` (SSX
+  2000's: IR 1.36; other worlds keep version 2 byte for byte): the version-2 header, then u32 the box-hit count and
+  f32 the world sounds' second distance (SSX 3's mVanish, m; 0: as version 2, both = the radius); after the emitters,
+  per box hit (OG.md 19): f32[3] the position it plays at (cm), f32[3] the trigger box's centre, f32[9] its three
+  half-axis vectors (a point is inside when |d . a| <= a . a for each), u32 the patch, u32 1 when it plays once, u32
+  the frames a Debounce holds it back after it plays (0: every hit, the play history alone).
 - `.cbk`: the crowd bank (sounds_banks.bin's crowd entry: a BNKl version 5 subset, Tricky's numbering kept).
 - `.swp` (little-endian): "PCSW", u32 version 1, u32 the bank count, then per bank u32 the offset from the member's
   start, u32 the size, char[32] the name; then the banks (whole one-patch BNKl version 5 banks).
@@ -21,6 +27,7 @@
 import struct
 
 SND_VERSION = 2
+SND_VERSION_BOX = 3             # with SSX 2000's box hits (IR 1.36)
 BANK_CODE = {"course": 0, "crowd": 1, "swap": 2}
 
 
@@ -45,12 +52,19 @@ def members(ir, low, handles_of):
         ems.append(struct.pack("<I4BII9f", hs[0], e["type"], BANK_CODE[s["bank"]], s.get("swap", 0), e["class"],
                                s["patch"], s["id"], *[f(x) for x in e["offset"] + e["radii"] + e["axis"]]))
     amb = so.get("ambient", {"slots": 40, "fade": "3e800000", "scale": "42fe0000"})
-    out = b"PCTS" + struct.pack("<II", SND_VERSION, len(hits))
+    boxes = so.get("box_hits", [])
+    v3 = bool(boxes) or "vanish" in w
+    out = b"PCTS" + struct.pack("<II", SND_VERSION_BOX if v3 else SND_VERSION, len(hits))
     out += struct.pack("<fIfI", f(w["radius"]), w["history"], f(t["camera_range"]), t["history"])
     out += struct.pack("<4i4i", *(t["speeds"] + t["volumes"]))
     out += struct.pack("<IffI", len(ems), f(amb["fade"]), f(amb["scale"]), amb["slots"])
+    if v3:
+        out += struct.pack("<If", len(boxes), f(w.get("vanish", "00000000")))
     out += b"".join(struct.pack("<II", hd, p) for hd, p in sorted(hits.items()))
     out += b"".join(ems)
+    for b in boxes:
+        out += struct.pack("<15f3I", *[f(x) for x in b["pos"] + b["centre"] + [y for a in b["axes"] for y in a]],
+                           b["patch"], 1 if b["once"] else 0, b["frames"])
     res = [("data/worlds/%s.snd" % low, out), ("data/worlds/%s.bnk" % low, bytes(ir.sound_bank))]
     extra = bytes(ir.sound_banks or b"")
     banks = so.get("banks", [])

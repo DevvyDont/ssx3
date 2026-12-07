@@ -52,6 +52,7 @@ from collections import Counter
 import race as tricky_race          # importers/tricky: mesh_tris (a mesh's world triangles)
 
 NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8, RESET = 0, 2, 3, 4, 6, 8, 12
+SOUND = 7                   # played by ogsounds.py's box hits (round T7H)
 GEM, SPEED, TRICK = 13, 16, 17
 PICKUPS = {GEM: 'trick_multiplier', SPEED: 'speed_boost', TRICK: 'trick_boost'}
 NODE_NAMES = {0: 'Roller', 2: 'Debounce', 5: 'State', 6: 'Counter', 7: 'Boost', 8: 'Timer', 9: 'Rail',
@@ -358,7 +359,7 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 for kind, _ in nodes(records(fx, te)):
                     if kind in FORCE_NODES:
                         started['%s started on another object by a hit' % FORCE_NODES[kind]] += 1
-            elif t not in PICKUPS and t not in (NODE, RESET, APPLY):
+            elif t not in PICKUPS and t not in (NODE, RESET, APPLY, SOUND):     # sounds: ogsounds.py (T7H)
                 other['record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))] += 1
     for (tc, ti, later), trig in toggles.items():
         boxes = []

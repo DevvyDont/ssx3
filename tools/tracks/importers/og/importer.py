@@ -29,6 +29,7 @@ import disc as discmod  # noqa: E402
 import ogaip  # noqa: E402
 import ogbehaviours  # noqa: E402
 import ogscripts  # noqa: E402
+import ogsounds  # noqa: E402
 import ograce  # noqa: E402
 import ogobjects  # noqa: E402
 import ogsurfaces  # noqa: E402
@@ -40,7 +41,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 8            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 9            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -53,6 +54,8 @@ IMPORTER_VERSION = 8            # 1: the first slice (round T7A): terrain, light
                                 # the courses OG offers Showoff on (OFFERS, SHOWOFF_CLOCK; OG.md 18.1)
                                 # 8: the debris (round T7G): the junk twins hidden, MakeMeshAnim in the breakable's
                                 # start script (ogbehaviours.twins, ogscripts; OG.md 18.2)
+                                # 9: the sounds (round T7H): the course bank (BNKl version 4) converted to a version-5
+                                # subset, the hit chains' sounds as box hits (ogsounds.py, IR 1.36; OG.md 19)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -269,6 +272,11 @@ def build(track, keep_shown=frozenset()):
                                      unsupported, out.provenance, keep_shown, starts)
     if lap:
         beh.append(lap)
+    # the sounds (IR 1.36; OG.md 19): the course bank's patches the hit chains play, and those chains' boxes
+    out.sounds, out.sound_bank = ogsounds.build(up, track.base, track.disc, wfx.read(track.member('.wfx')),
+                                                wdr.read(track.member('.wdr'), w['models']),
+                                                list(ogobjects.instances(track.member('.wdf'), w)), track.names(),
+                                                unsupported, out.provenance)
     if 'freestyle' in offers(up):
         out.race_freestyle = showoff_race(up, out)
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
@@ -537,7 +545,7 @@ def main(argv=None):
                      ', '.join('%s %s' % kv for kv in sorted(track.stats.items()))))
     except (ImportError_, discmod.DiscError, bigf.BigfError, wdx.WdxError, wdf.WdfError, ogaip.AipError,
             shps.ShpsError, ssh.SshError, refpack.RefPackError, ogsurfaces.SurfaceError, wdr.WdrError,
-            wfx.WfxError, ogobjects.ObjectsError) as e:
+            wfx.WfxError, ogobjects.ObjectsError, ogsounds.SoundsError) as e:
         print('error: %s' % e, file=sys.stderr)
         return 1
     return 0

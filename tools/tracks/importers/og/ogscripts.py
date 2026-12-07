@@ -49,6 +49,7 @@ import struct
 import scripts as tricky_scripts    # importers/tricky
 
 NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8 = 0, 2, 3, 4, 6, 8
+SOUND = 7                       # OG's record 7: a sound (ogsounds.py plays a hit chain's)
 STATE = 5                       # OG's State node (0x122488): a toggle's own action when a start script is made
 ANIM, DELTA, COMBO = 256, 257, 258
 MESHANIM = 20                   # OG's cMeshAnim node (0x12d4f8) = Tricky's N_MESHANIM
@@ -163,7 +164,8 @@ def build(up, fx, instances, out, unsupported, starts=()):
                     anim = True
                 elif typ == T_SIGNAL:
                     now.append(r)
-                elif typ != UNKNOWN_NODE + STATE:       # the State nodes are the toggle's own actions
+                elif typ not in (UNKNOWN_NODE + STATE, UNKNOWN + SOUND):     # the toggle's own actions; a
+                    # sound is played by its trigger's box hit (ogsounds.py, round T7H)
                     what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
                         'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
                     left[what] = left.get(what, 0) + 1

@@ -106,8 +106,50 @@ def main():
     m = oganim.matrix(a, 5.0)
     check(abs(m[0] - math.cos(0.5)) < 1e-6 and abs(m[1] + math.sin(0.5)) < 1e-6 and abs(m[12] - 15.0) < 1e-6,
           'anim: the frame matrix (Rz row 0 = (cos, -sin), translation in row 3)', fails)
+    sound_test(fails)
     print('%d failures' % len(fails))
     return 1 if fails else 0
+
+
+def sound_test(fails):
+    """ogsounds.convert on a hand-made BNKl version 4 bank (OG.md 19): patch 1 two PS-ADPCM timbres (one with OG's
+    azimuth 0x9c), patch 2 an EA-XA timbre (codec 10) beside a PS-ADPCM one, patch 3 EA-XA alone."""
+    import ogsounds
+
+    def tag(t, v, n):
+        return bytes([t, n]) + v.to_bytes(n, 'big')
+
+    def patch(tims):
+        return b'PT\x05\x00' + b'\xfe'.join(b''.join(tag(*x) for x in tm) for tm in tims) + b'\xff'
+    hdr = 0x100
+    ts = [[[(0x06, 90, 1), (0x80, 2, 1), (0x85, 28, 4), (0x88, hdr, 4), (0x9c, 255, 1)],
+           [(0x06, 90, 1), (0x85, 28, 4), (0x88, hdr + 16, 4)]],
+          [[(0xa0, 10, 1), (0xa1, 2, 1), (0x85, 28, 4), (0x88, hdr + 32, 4)], [(0x85, 28, 4), (0x88, hdr + 48, 4)]],
+          [[(0xa0, 10, 1), (0x85, 28, 4), (0x88, hdr + 32, 4)]]]
+    ps = [patch(t) for t in ts]
+    body, offs = b'', []
+    for p in ps:
+        offs.append(0x14 + 16 + len(body))
+        body += p + bytes(-len(p) % 4)
+    head = b'BNKl\x04\x00' + struct.pack('<HIII', 4, hdr, 64, 0xFFFFFFFF)
+    table = struct.pack('<I', 0) + b''.join(struct.pack('<I', o - (0x14 + 4 * (k + 1))) for k, o in enumerate(offs))
+    v4 = head + table + body
+    v4 = v4 + bytes(hdr - len(v4)) + bytes(range(64))
+    out, sizes, empty = ogsounds.convert(v4, {1, 2, 3, 5})
+    n, nh, spu, iop = struct.unpack_from('<HIII', out, 6)
+    pts = {i: 0x14 + 4 * i + struct.unpack_from('<I', out, 0x14 + 4 * i)[0] for i in range(n)
+           if struct.unpack_from('<I', out, 0x14 + 4 * i)[0]}
+    t1 = ogsounds.timbres(ogsounds.parse_tags(out, pts[1])[0])
+    t2 = ogsounds.timbres(ogsounds.parse_tags(out, pts[2])[0])
+    smp = lambda tm: [v for t, v, _, _ in tm if t == 0x88][0]
+    check(out[:6] == b'BNKl\x05\x00' and iop == 0 and nh + spu == len(out) and sorted(pts) == [1, 2] and
+          sorted(empty) == [3, 5], 'sounds: v4 -> v5 (iopcpusize 0), patches 1 / 2 kept, 3 (EA-XA) / 5 empty', fails)
+    check(len(t1) == 2 and all(t != 0x9c for tm in t1 for t, _, _, _ in tm) and len(t2) == 1 and
+          out[smp(t1[0]):smp(t1[0]) + 16] == bytes(range(16)) and out[smp(t1[1]):smp(t1[1]) + 16] ==
+          bytes(range(16, 32)) and out[smp(t2[0]):smp(t2[0]) + 16] == bytes(range(48, 64)) and spu == 48,
+          'sounds: OG\'s azimuth dropped, the EA-XA timbre left out, samples repacked and rebased', fails)
+    check(ogsounds.course_key(b'[WARM]\nBANK = "circuit1.bnk"\n[MESA]\n BANK = "m.bnk"\n', 'mesablanca', 'BANK') ==
+          'm.bnk', 'sounds: BANKS.INF\'s section by its name in the course file name', fails)
 
 
 if __name__ == '__main__':

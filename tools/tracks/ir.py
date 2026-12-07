@@ -63,6 +63,8 @@ SCHEMA_133 = "1.33.0"        # written when a force has `random` (SSX 2000's Ran
 SCHEMA_134 = "1.34.0"        # written when the manifest's rider_rules has reset_from_rest (IR.md 43, round T7E)
 SCHEMA_135 = "1.35.0"        # written when a toggle has a `delay` or a `script` (SSX 2000's waits before a State 2,
                              # the applied effect's animation; IR.md 44, round T7F)
+SCHEMA_136 = "1.36.0"        # written when the sounds chunk has `box_hits` or a world `vanish` (SSX 2000's hit chains'
+                             # sounds; IR.md 45, round T7H)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -478,6 +480,12 @@ def _has_134(ir):
     return "reset_from_rest" in ir.manifest.get("rider_rules", {})
 
 
+def _has_136(ir):
+    """Whether the IR uses schema 1.36 (IR.md 45): sounds.json with `box_hits` or a world `vanish`."""
+    so = ir.sounds or {}
+    return bool(so.get("box_hits")) or "vanish" in so.get("world", {})
+
+
 def _has_135(ir):
     """Whether the IR uses schema 1.35 (IR.md 44): a toggle with a `delay` or a `script`."""
     return any(b.get("kind") == "toggle" and ("delay" in b or "script" in b)
@@ -499,7 +507,7 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
+    m["schema"] = SCHEMA_136 if _has_136(ir) else SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
         SCHEMA_133 if _has_133(ir) else \
         SCHEMA_132 if _has_132(ir) else \
         SCHEMA_130 if any(r.get("report") for r in ir.collision["records"]) else \

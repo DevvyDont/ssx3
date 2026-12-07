@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 45   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 46   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -104,6 +104,8 @@ COMPILER_VERSION = 45   # bumped when the output for the same IR changes (2: T2'
                         # models come from the IR (importer 5), no compiler change for them
                         # 45: the behaviour member 18, a toggle target's f32 delay and start script (IR 1.35: SSX
                         # 2000's waits before a State 2, the applied effect's animation; T7F, COMPILER.md 41)
+                        # 46: the .snd member's version 3 (IR 1.36: SSX 2000's box hits and world vanish; T7H,
+                        # COMPILER.md 42); other worlds' members unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
