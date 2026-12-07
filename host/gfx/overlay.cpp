@@ -524,5 +524,21 @@ void cPCGraphicsMan::logOverlay(int numItems)
                         sItems[b].mDx0, sItems[b].mDy0, sItems[b].mDx1, sItems[b].mDy1,
                         mList.mDraws[sItems[b].mDraw].mState.mTexture, sItems[b].mFill ? " fill" : "",
                         mList.mDraws[sItems[b].mDraw].mUiPart, ClassName(mList.mDraws[sItems[b].mDraw].mOverlay));
+        if (GfxGetEnv("SSX3_UI_LOG_DRAWS") && GfxGetEnv("SSX3_UI_LOG_DRAWS")[0] == '2')    // round S13: vertices
+            for (int b = a; b < numItems; b++) {
+                const sGfxDraw& d = mList.mDraws[sItems[b].mDraw];
+                if (Root(b) != a || d.mNumVertices > 12)
+                    continue;
+                char line[400];
+                int n = 0;
+                for (int k = 0; k < d.mNumVertices && n < (int)sizeof line - 40; k++) {
+                    const sGfxVertex& v = mList.mVertices[d.mFirstVertex + k];
+                    float vw = v.mW > 1e-6f ? v.mW : 1e-6f;
+                    n += snprintf(line + n, sizeof line - n, " (%.1f,%.1f %.3f,%.3f)",
+                                  (v.mX / vw + 1.0f) * (kGfxScreenWidth * 0.5f),
+                                  (1.0f - v.mY / vw) * (kGfxScreenHeight * 0.5f), v.mU, v.mV);
+                }
+                HostLog("ui", "      verts %d:%s", sItems[b].mDraw, line);
+            }
     }
 }

@@ -23,6 +23,10 @@
  * Round S12: a draw also notes the innermost of a few marked widgets (GfxUiMarkParts) it is made in, at any depth
  * (sGfxDraw::mUiPart, beside the tag, so the grouping by tags is unchanged): the menu frame of spot femenu, which
  * some screens nest inside their art.
+ *
+ * Round S13: SSX3_UI_TREE=N logs the tree drawn every N frames (states, then each visible widget by depth: its hash
+ * name, its screen's, its position) and makes every widget a marked one, so the UI log names each draw's innermost
+ * widget (finding a screen's parts: the MComm frame's, stretchspots.cpp pauseFrame).
  */
 
 // The game's declarations, seen as the game's host units see them (host_compile.py: -DSKIP_ASM -DHOST).
@@ -37,6 +41,7 @@
 #include "ui/uigroup.h"
 #include "ui/uiscreen.h"
 #pragma clang diagnostic pop
+#include "../plat/hostlog.h"
 
 extern "C" void PcTracksHudRender(cUIState* state);    // pc/tracks/race.cpp: an imported track's lap texts
 extern "C" void PcNetHudRender(cUIState* state);       // pc/net/notice.cpp: an online race's RECONNECTING...
@@ -61,6 +66,9 @@ static sGfxUiTag sBeforeMotion; ///< the traversal's position GfxUiMotionEnd goe
 static unsigned int sMarked[16];    ///< round S12: the marked widgets' hash names (GfxUiMarkParts)
 static int sNumMarked;
 static unsigned int sPart;          ///< round S12: the innermost marked widget being drawn now (0: none)
+static int sTreeEvery = -1;         ///< round S13: SSX3_UI_TREE=N, the UI tree logged every N frames (0: never)
+static int sTreeFrame;              ///< round S13: frames since the first (GfxUiFrameReset)
+static int sTreeNow;                ///< round S13: 1 while this frame's tree is logged
 
 /** Notes a new traversal position: the next draw interns it. */
 /** Round S11: the hash name of the screen widget @p thing belongs to (its header's first word), or 0. */
@@ -156,6 +164,8 @@ unsigned int GfxUiCurrentPart()
 /** Round S12: @p hash when it names a marked widget (GfxUiMarkParts), else 0. */
 static unsigned int Marked(unsigned int hash)
 {
+    if (sTreeEvery > 0)                 // round S13: SSX3_UI_TREE: every widget names its draws (mUiPart)
+        return hash;
     for (int i = 0; i < sNumMarked; i++)
         if (sMarked[i] == hash)
             return hash;
@@ -169,6 +179,16 @@ const sGfxUiTag* GfxUiTag(int index)
 
 void GfxUiFrameReset()
 {
+    if (sTreeEvery < 0) {
+        const char* every = GfxGetEnv("SSX3_UI_TREE");
+        sTreeEvery = 0;
+        while (every && *every >= '0' && *every <= '9')
+            sTreeEvery = sTreeEvery * 10 + (*every++ - '0');
+    }
+    sTreeFrame++;
+    sTreeNow = sTreeEvery > 0 && sTreeFrame % sTreeEvery == 0;
+    if (sTreeNow)
+        HostLog("ui", "tree: frame %d", sTreeFrame);
     sNumTags = 0;
     sNumMotions = 0;
     sNowIndex = -1;
@@ -209,6 +229,8 @@ void cUIStateStack::render2D()
                 WorldMarks(n);                              // an online race's nametags, before the HUD's tag
                 SetNow(n, (unsigned int)n->mHashName, l, 0, 0, 0);
                 sGroupDepth = 0;
+                if (sTreeNow)
+                    HostLog("ui", "tree state %08x%s", (unsigned int)n->mHashName, l ? " (explicit)" : "");
                 const float fade = PcNetUiFade(n, (unsigned int)n->mHashName);  // 1 but under an online pause
                 if (fade < 1.0f)
                     GfxUiFadeBegin(fade);
@@ -245,6 +267,9 @@ void cUIGroup::render2D(float x, float y)
             if (outer)
                 SetNow(saved.mState, saved.mStateHash, saved.mExplicit, n, (unsigned int)n->mHashName, ScreenHash(n));
             unsigned int marked = Marked((unsigned int)n->mHashName);   // round S12: the innermost marked widget
+            if (sTreeNow)
+                HostLog("ui", "tree %*s%08x screen %08x at %.0f,%.0f", 2 * sGroupDepth, "",
+                        (unsigned int)n->mHashName, ScreenHash(n), mPosition.x + x, mPosition.y + y);
             sPart = marked ? marked : part;
             n->render2D(mPosition.x + x, mPosition.y + y);
         }
