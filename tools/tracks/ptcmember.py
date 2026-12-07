@@ -21,6 +21,8 @@ so Tricky's members stay version 3): the header's last word is the box count, an
 - u32 the test count, then per test (8 bytes; SSX 2000's record 4, one draw per hit): u8 the kind (0: the rider's
   speed, 1: a random draw in 0..1), u8 the flags (0: it fails when the value < the draw; 1: when the draw < the value,
   a speed's value in km/h), u16 0, f32 the value;
+- u32 the world fire count, then per world fire (4 bytes): u16 the fire, u16 0 (an undrawn object's start emitter,
+  fired once at the world's start at its own matrix);
 - u32 1 when a snowfall follows (0: none), then SNOW (72 bytes): u32 the image, u32 the GS alpha mode (BLEND), f32
   the chance, f32 the density base and range, f32 the flakes per cm^3, f32 the cell (cm), u32 the cells each way,
   f32 the fade's start and end (cells), f32 the fall (cm/s, z), f32 size a's base and range, f32 size b's base and
@@ -76,13 +78,14 @@ def member(ir, low, handles_of, mark):
             raise PtcError("particles: fire target %s has no compiled handle" % f["target"])
         at = [f32(x) for x in f["at"]] if "at" in f else [0.0] * 16
         out.append(FIRE.pack(f["emitter"], f["delay"], tgt[0] if tgt else NO_HANDLE, 1 if "at" in f else 0, *at))
-    if any(r["event"] not in EVENT and r["event"] != "box" for r in p.get("instances", [])):
+    if any(r["event"] not in EVENT and r["event"] not in ("box", "world") for r in p.get("instances", [])):
         raise PtcError("particles: a `boost` row (IR 1.19 / 1.20, tested on presented ticks): reimport the track "
                        "(IR 1.21: the boost is a pickup and its rows `pickup` rows)")
-    inst = [r for r in p.get("instances", []) if r["event"] != "box"]
+    inst = [r for r in p.get("instances", []) if r["event"] not in ("box", "world")]
     rows = sorted((hd, EVENT[r["event"]], r["fire"]) for r in inst for hd in hs(r["instance"]))
     out.extend(ROW.pack(*r) for r in rows)
-    v4 = "boxes" in p or "snowfall" in p
+    world = sorted(r["fire"] for r in p.get("instances", []) if r["event"] == "world")
+    v4 = "boxes" in p or "snowfall" in p or bool(world)
     boxes = p.get("boxes", [])
     if v4:
         by_box = [sorted((r["fire"], r.get("test", 0xFFFF)) for r in p["instances"]
@@ -96,6 +99,8 @@ def member(ir, low, handles_of, mark):
         tests = p.get("tests", [])
         out.append(struct.pack("<I", len(tests)))
         out.extend(struct.pack("<BBHf", TEST_KIND[t["kind"]], t["flags"], 0, f32(t["value"])) for t in tests)
+        out.append(struct.pack("<I", len(world)))
+        out.extend(struct.pack("<HH", f, 0) for f in world)
         sf = p.get("snowfall")
         out.append(struct.pack("<I", 1 if sf else 0))
         if sf:

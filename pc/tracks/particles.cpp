@@ -130,10 +130,12 @@ struct Particles {
     tParticleData* data;                ///< nEmitters
     Fire* fire;
     Row* row;
-    int nBoxes, nBoxFires, nTests;
+    int nBoxes, nBoxFires, nTests, nWorld;
+    int worldLit;                       ///< the world fires have fired (on the first presented tick)
     Box* box;
     BoxFire* boxFire;
     Test* test;
+    int* world;                         ///< the world fires: undrawn objects' start emitters (version 4)
     Pending pending[kMaxPending];
     int nPending;
     unsigned int rng;
@@ -371,7 +373,8 @@ void LoadBoxes(const char* world, const char* want, const unsigned char* p)
     sPt.box = (Box*)malloc(sizeof(Box) * (unsigned long)(sPt.nBoxes + 1));
     sPt.boxFire = (BoxFire*)malloc(sizeof(BoxFire) * (unsigned long)(sPt.nBoxFires + 1));
     sPt.test = (Test*)malloc(sizeof(Test) * (unsigned long)(sPt.nTests + 1));
-    if (!sPt.box || !sPt.boxFire || !sPt.test)
+    sPt.world = (int*)malloc(sizeof(int) * (unsigned long)(sPt.nWorld + 1));
+    if (!sPt.box || !sPt.boxFire || !sPt.test || !sPt.world)
         HostFatal("tracks", "particles: out of memory");
     int next = 0;
     for (int i = 0; i < sPt.nBoxes; i++, p += kBox) {
@@ -401,6 +404,12 @@ void LoadBoxes(const char* world, const char* want, const unsigned char* p)
         t.kind = p[0], t.flags = p[1], t.value = LeF(p + 4);
         if (t.kind > 1 || t.flags > 1)
             HostFatal("tracks", "%s: %s: test %d", world, want, i);
+    }
+    p += 4;
+    for (int i = 0; i < sPt.nWorld; i++, p += kBoxFire) {
+        sPt.world[i] = Le16(p);
+        if (sPt.world[i] >= sPt.nFires || !sPt.fire[sPt.world[i]].hasAt)
+            HostFatal("tracks", "%s: %s: world fire %d", world, want, i);
     }
 }
 
@@ -520,10 +529,13 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
         at += kBoxFire * (unsigned long)sPt.nBoxFires;
         sPt.nTests = at + 4 <= len ? (int)Le32(b + at) : -1;
         at += 4 + kTest * (unsigned long)(sPt.nTests < 0 || sPt.nTests > kMaxTests ? 0 : sPt.nTests);
+        sPt.nWorld = at + 4 <= len ? (int)Le32(b + at) : -1;
+        at += 4 + kBoxFire * (unsigned long)(sPt.nWorld < 0 || sPt.nWorld > kMaxLive ? 0 : sPt.nWorld);
         const unsigned int hasSnow = at + 4 <= len ? Le32(b + at) : 2;
         snow = hasSnow == 1 ? b + at + 4 : 0;
         tables = at + 4 + (hasSnow == 1 ? kSnow : 0);
-        if (sPt.nBoxes < 0 || sPt.nBoxes > kMaxBoxes || sPt.nTests < 0 || sPt.nTests > kMaxTests || hasSnow > 1)
+        if (sPt.nBoxes < 0 || sPt.nBoxes > kMaxBoxes || sPt.nTests < 0 || sPt.nTests > kMaxTests || sPt.nWorld < 0 ||
+            sPt.nWorld > kMaxLive || hasSnow > 1)
             HostFatal("tracks", "%s: %s: bad box counts", world, want);
     }
     if (sPt.nImages < 1 || sPt.nImages > kMaxImages || sPt.nEmitters < (version == 4 ? 0 : 1) ||
@@ -574,8 +586,8 @@ extern "C" void PcTracksParticlesLoad(const char* world, const char* path)
     Pool();
     sPt.loaded = 1;
     HostLog("tracks", "%s: particles: %d emitters, %d fires, %d instance rows, %d images, %d boxes (%d fires, %d "
-            "tests)", world, sPt.nEmitters, sPt.nFires, sPt.nRows, sPt.nImages, sPt.nBoxes, sPt.nBoxFires,
-            sPt.nTests);
+            "tests), %d world fires", world, sPt.nEmitters, sPt.nFires, sPt.nRows, sPt.nImages, sPt.nBoxes,
+            sPt.nBoxFires, sPt.nTests, sPt.nWorld);
 }
 
 /** Forgets the particles (a world picked or left): the live emitters, the textures, the member. */
@@ -592,6 +604,7 @@ extern "C" void PcTracksParticlesClear(void)
     free(sPt.box);
     free(sPt.boxFire);
     free(sPt.test);
+    free(sPt.world);
     free(sPt.member);
     free(sPt.data);
     free(sPt.fire);
@@ -666,6 +679,11 @@ extern "C" void PcTracksParticlesTick(struct cGame* game)
             Start(d.fire, d.row, Instance(d.handle), d.handle);
     }
     sPt.nPending = j;
+    if (!sPt.worldLit) {                // round T7P: undrawn objects' start emitters, once, at their own matrices
+        sPt.worldLit = 1;
+        for (int i = 0; i < sPt.nWorld; i++)
+            Fire_(sPt.world[i], -1, kNoHandle);
+    }
     BoxTick(game);
     const float dt = 1.0f / (float)cAppMan_TheAppMan->TimerHz;
     for (int k = 0; k < kMaxLive; k++) {

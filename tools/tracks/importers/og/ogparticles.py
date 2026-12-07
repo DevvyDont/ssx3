@@ -20,8 +20,10 @@ constants). What each piece does was read in SLUS_200.95 and is described here, 
   an effect such a chain applies to another instance (record 6, at once: 0x123304). A wait (record 3) delays what
   follows by SSX 2000's countdown (1/60 s a frame in f32, OG.md 17.1). A test (record 4, 0x12321c; OG.md 19.4) ends
   the effect when it fails: kind 0 the rider's speed (no rider: it passes), kind 1 a draw in 0..1 (the fireworks: each
-  beacon fires with its own chance). A box row keeps its test (`tests`, one draw per hit); a second test on one path
-  and the tests of start and pickup chains are counted, not run.
+  beacon fires with its own chance). The start chain of an object the IR leaves out (undrawn, no collision: Snow
+  Dream's `snowspray`) fires once at the world's start from its matrix (`world` rows). A box row keeps its test
+  (`tests`, one draw per hit); a second test on one path and the random tests of start and pickup chains are
+  counted, not run.
 - **The fireworks** (Snow Dream's `Ftrigger` boxes, Merquery's): a hit chain that applies emitters (and a sound) to
   `KickerBeacon` instances in a timed sequence. A hit-only trigger is not an IR instance, so its fires are `box`
   rows: the trigger box (the collision box grown by the rider's sphere, ogbehaviours._trigger_box), `once` when the
@@ -237,9 +239,7 @@ def build(up, disc, fx, models, instances, names, ir_ids, unsupported, prov):
                                                                if slot == ob.HIT_SLOT else ' (signals)')] += len(found)
                 continue
             pickup = slot == ob.HIT_SLOT and _holds_pickup(fx, e) and sid(owner) in ir_ids
-            if slot == 0 and sid(owner) not in ir_ids:
-                lost['start emitters on an instance the IR leaves out'] += len(found)
-                continue
+            world = slot == 0 and sid(owner) not in ir_ids     # an undrawn object's start chain: `world` rows
             if slot == ob.HIT_SLOT and not pickup:
                 centre, axes = ob._trigger_box(ins, fx, models)
                 boxes.append({'owner': sid(owner), 'centre': centre, 'axes': axes, 'once': _once(fx, e),
@@ -255,7 +255,10 @@ def build(up, disc, fx, models, instances, names, ir_ids, unsupported, prov):
                     else:
                         lost['emitter records behind a test in %s chains' % ('pickup' if pickup else 'start')] += 1
                         continue
-                if slot == 0 or pickup:
+                if world:
+                    f = fires.fire(payload, eff, frames, at=by_ck[obj]['matrix'])
+                    rows.append({'event': 'world', 'fire': f})
+                elif slot == 0 or pickup:
                     f = fires.fire(payload, eff, frames, at=None if obj == owner or tgt else by_ck[obj]['matrix'],
                                    target=tgt if obj != owner and tgt else None)
                     rows.append({'instance': sid(owner), 'event': 'pickup' if pickup else 'start', 'fire': f})

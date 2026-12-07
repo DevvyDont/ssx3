@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 12           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 13           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -65,6 +65,8 @@ IMPORTER_VERSION = 12           # 1: the first slice (round T7A): terrain, light
                                 # 12: the user's items (round T7I; OG.md 21): the Showoff tail freestyle only, the
                                 # glass a rider passes through, Rollers as collide scripts (AddRoller), UVScroll
                                 # start chains on every instance of their model
+                                # 13: the undrawn objects' start emitters as `world` rows (round T7P 2; OG.md 22.4;
+                                # 12: T7I's)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)

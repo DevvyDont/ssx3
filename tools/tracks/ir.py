@@ -485,9 +485,9 @@ def _has_134(ir):
 
 
 def _has_138(ir):
-    """Whether the IR uses schema 1.38 (IR.md 47): particles.json with `boxes` or a `snowfall`."""
+    """Whether the IR uses schema 1.38 (IR.md 47): particles.json with `boxes`, a `snowfall` or `world` rows."""
     p = ir.particles or {}
-    return "boxes" in p or "snowfall" in p
+    return "boxes" in p or "snowfall" in p or any(r.get("event") == "world" for r in p.get("instances", []))
 
 
 def _has_137(ir):

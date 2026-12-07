@@ -753,6 +753,12 @@ def check_particles(ir, errs, info):
             errs.append("particles.json: box %r" % (b.get("owner"),))
             break
     for r in p.get("instances", []):
+        if r.get("event") == "world":   # IR 1.38: an undrawn object's start emitter, at its own matrix
+            if set(r) != {"event", "fire"} or not isinstance(r["fire"], int) or not 0 <= r["fire"] < len(fires) or \
+                    "at" not in fires[r["fire"]]:
+                errs.append("particles.json: world row %r" % (r,))
+                break
+            continue
         if r.get("event") == "box":     # IR 1.38: a box row fires at a target or a matrix, never at the box
             f = fires[r["fire"]] if isinstance(r.get("fire"), int) and 0 <= r["fire"] < len(fires) else {}
             if not isinstance(r.get("box"), int) or not 0 <= r["box"] < len(boxes) or "instance" in r or \
