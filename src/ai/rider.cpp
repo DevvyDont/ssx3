@@ -6576,6 +6576,7 @@ __asm__("_$_15cDynamicSprayFX = cDynamicSprayFX__cDynamicSprayFX");
  */
 cPlayer::~cPlayer()
 {
+    PC_HOOK(replay_cache_remove, this); // PC: an online human's own cache (pc/net/race.cpp)
     cReplay_removeCache(SSXApp->Game->Replay, ReplayCache);
 }
 #endif

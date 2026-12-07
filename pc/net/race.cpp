@@ -61,6 +61,9 @@
 #include "main/gameviewman.h"
 #include "main/ssxapp.h"
 #include "replay/replay.h"
+#include "replay/replaycache.h"
+#include "ai/ridermetrix.h"
+#include "be/beintnetwork.h"
 #include "ui/uiengine.h"
 #include "ui/uitext.h"
 #include "scripter/ssxscriptengine.h"
@@ -105,6 +108,19 @@ unsigned int AIrand();
 extern "C" void cCamera_switchChaseControllerTargetRider(void* camera, void* rider);
 extern "C" void cGame_exit(void* game, int toFrontEnd);
 extern int cGameModeMan_iRanking[];                     // main/gamemode: each rider's place (0-based)
+extern "C" int cBERules_getMaxDelaySecs();             // be/beintoption: the largest head start of the rules
+extern "C" void cOVState_triggerTextFade(void* state, char* objName, char* animName);
+extern "C" void cUIState_hideObjSafe(void* state, char* name);
+extern "C" void cUIState_showObjSafe(void* state, char* name);
+extern char str_riderpct_d[];           // "rider%d": a results row's name (cOVState_FINAL_STANDINGS)
+extern char str_timePointspct_d[];      // "timePoints%d": its time or score
+extern char str_at_TextPulseWhiteOrange[];  // the rows' highlight: the human's row pulses white and orange
+extern char str_gold[];                 // the results' medal icons, one each, by the first three rows
+extern char str_silver[];
+extern char str_bronze[];
+extern const char str_ReplayCache[];    // the replay caches' memory tag
+// the game's tagged operator new (cMemMan_alloc), as cReplay::addCache allocates a cache
+void* operator new(unsigned int size, const char* tag, unsigned int flags, int d) __asm__("cMemMan_alloc");
 
 namespace {
 
@@ -418,6 +434,28 @@ void ApplyStats(struct cGame* game, const char* when)
     }
     HostLog("race", "stats %s (%s): level / maximum (speed accel trick edging spin toughness stability):%s",
             s.desc.statsMax ? "max" : "the profiles'", when, line);
+}
+
+/**
+ * Round N7: each rider's points (the HUD's score: its metrix's TotalPoints, from its start points), its boost meter
+ * (BoostPowerBar, 0 to 1) and start handicap (seconds) at @p when, simulation state the machines' logs compare: at the
+ * countdown every rider's are 0 (no bragging rights online; before N7 humans 2-5 read theirs past the table).
+ */
+void LogPoints(const struct cGame* game, const char* when)
+{
+    char line[512];
+    int n = 0;
+    for (int i = 0; i < game->AI->NumberOfRidersAllocated && i < kPcRaceSlots && n < (int)sizeof line - 40; i++) {
+        const cRider* r = game->AI->Riders[i];
+        if (!r)
+            continue;
+        const cRiderMetrix* m = r->mMetrix;
+        n += snprintf(line + n, sizeof line - (size_t)n, "%s r%d %d / %.2f / %d", n ? ";" : "", i,
+                      m ? m->Totals.TotalPoints : -1, r->BoostPowerBar, r->mStartHandicap);
+    }
+    if (n >= (int)sizeof line)
+        n = (int)sizeof line - 1;
+    HostLog("race", "points / boost / start handicap (%s):%s", when, line);
 }
 
 void (*sFrameHook)(struct cGame* game);     // PcRaceSetFrameHook
@@ -1181,6 +1219,86 @@ extern "C" void PcHook_net_results_name(struct cUIText* text, int rider)
 }
 
 /**
+ * net_results_highlight (cOVState_FINAL_STANDINGS::onGainFocus, before its rows' fades; round N7): the game pulses the
+ * rows of humans 1 and 2 (cBENewPlayerInterface::getHumanRider 0 and 1, the split screen's two players, both at the
+ * screen), so a descriptor race marked slots 0 and 1 whoever played here (the user's results: rows 4 and 5, two other
+ * players). In a descriptor race's results the local human's row pulses instead, the one human this machine has;
+ * where the game marks none (Multi Play's trick events) none is marked.
+ * @param state  the final standings overlay
+ * @param first  the game's "mark human 1": cleared when the local human was marked here
+ * @param second the game's "mark human 2": cleared likewise
+ */
+extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first, int* second)
+{
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!s.results || !ai || s.view < 0 || s.view >= kHumans || !ai->Players[s.view] || (!*first && !*second))
+        return;
+    int row = cGameModeMan_iRanking[ai->Players[s.view]->mAIIndex] + 1;
+    char buf[32];
+    snprintf(buf, sizeof buf, str_riderpct_d, row);
+    cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
+    snprintf(buf, sizeof buf, str_timePointspct_d, row);
+    cOVState_triggerTextFade(state, buf, str_at_TextPulseWhiteOrange);
+    *first = *second = 0;
+    HostLog("race", "results: the local human's row marked: P%d, row %d", s.view + 1, row);
+}
+
+/**
+ * net_results_medals (cOVState_FINAL_STANDINGS::onGainTransition, its medals just set; round N7): the screen has one
+ * gold, one silver and one bronze icon, by the first three rows, and the game shows the medal of each of its two
+ * humans (getHumanRider 0 and 1) placed in the first three, in a final heat (cGameModeMan::iHeatNum 3: a Multi Play
+ * race's) or a challenge; in Multi Play's trick events the better human's alone, none on a tie. A descriptor race
+ * holds up to six humans: the rule is applied to every human (an AI rider's place gets none). Outside the game's
+ * cases the medals stay as the game left them.
+ * @param state the final standings overlay
+ */
+extern "C" void PcHook_net_results_medals(struct cUIState* state)
+{
+    cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    if (!s.results || !ai)
+        return;
+    char* const icon[3] = {str_gold, str_silver, str_bronze};
+    int mode = cBENewRaceInterface_newRace.cGameMode, heat = SSXApp->GameModeMan->iHeatNum;
+    if (heat != 3 && mode != 5 && mode != 6) {
+        HostLog("race", "results: no medals (heat %d, event mode %d: the game's rule)", heat, mode);
+        return;
+    }
+    int trick = (mode >= 1 && mode <= 3) || mode == 5 || mode == 6;
+    int best = -1, tie = 0;
+    for (int k = 0; k < s.desc.humans && k < kHumans; k++) {
+        const cPlayer* pl = ai->Players[k];
+        if (!pl)
+            continue;
+        int r = pl->mAIIndex;
+        if (best < 0 || cGameModeMan_iRanking[r] < cGameModeMan_iRanking[best])
+            best = r;
+    }
+    for (int k = 0; k < s.desc.humans && k < kHumans; k++) {
+        const cPlayer* pl = ai->Players[k];
+        if (pl && best >= 0 && pl->mAIIndex != best
+            && cGameModeMan::uiFinalScores[pl->mAIIndex] == cGameModeMan::uiFinalScores[best])
+            tie = 1;
+    }
+    char shown[40] = "";
+    int n = 0;
+    for (int m = 0; m < 3; m++)
+        cUIState_hideObjSafe(state, icon[m]);
+    for (int k = 0; k < s.desc.humans && k < kHumans; k++) {
+        const cPlayer* pl = ai->Players[k];
+        if (!pl)
+            continue;
+        int place = cGameModeMan_iRanking[pl->mAIIndex];
+        if (place < 0 || place > 2 || (trick && (pl->mAIIndex != best || tie)))
+            continue;
+        cUIState_showObjSafe(state, icon[place]);
+        n += snprintf(shown + n, sizeof shown - (size_t)n, "%sP%d %s", n ? ", " : "", k + 1, icon[place]);
+        if (n >= (int)sizeof shown)
+            n = (int)sizeof shown - 1;
+    }
+    HostLog("race", "results: medals (every human's): %s", n ? shown : "none");
+}
+
+/**
  * net_results_leave (cOVStateManager_gotoNextOverlay, the final standings' choice 8): in a descriptor race's results,
  * back to the menus now (no Quit dialog), as the 2003 network game's leave did.
  * @param choice the choice (8)
@@ -1592,6 +1710,83 @@ extern "C" void PcHook_replay_frame_restore(struct cBxReplayFrame* frame)
     }
 }
 
+namespace {
+
+/** Round N7: the replay caches this layer gave the humans past cReplay::InputCache[2] (race_players), by slot. */
+struct ExtraCache {
+    cPlayer* player;                // the human (0: a free entry)
+    cReplayCache* cache;            // its cache, in the game's heap (rolled back with the arena, as the game's two)
+};
+ExtraCache sExtraCache[kHumans];
+
+/**
+ * Round N7 (race_players): every human of a descriptor race records its commands for the results' replay. The game
+ * gives each cPlayer a cache in its constructor (cReplay::addCache), two at most (cReplay::InputCache[2], the PS2's two
+ * humans): slots 2-5 had none, so the replay played them from their live pads, the local human's included (the
+ * user's "follows my rider and it seemingly has no inputs"). Such a human gets one here, as addCache makes it (the
+ * game's heap, tag "ReplayCache", the 0x8000-byte command buffer of its constructor); cPlayer::getControlCmd records
+ * into it and plays it back through cPlayer::ReplayCache as it does the game's two (cReplayCache::updateControlCmd),
+ * replay_caches_move moves it with them and replay_cache_remove frees it with its player. The same on every machine
+ * (the server's and each client's heaps).
+ */
+void AddReplayCaches(cAI* ai)
+{
+    int added = 0;
+    for (int k = 0; k < kHumans; k++) {
+        cPlayer* pl = ai->Players[k];
+        if (!pl || pl->ReplayCache)
+            continue;
+        ExtraCache* e = 0;
+        for (int j = 0; j < kHumans && !e; j++)
+            if (!sExtraCache[j].player)
+                e = &sExtraCache[j];
+        if (!e)
+            break;
+        e->player = pl;
+        e->cache = new (str_ReplayCache, 0, 0) cReplayCache;
+        pl->ReplayCache = e->cache;
+        added++;
+    }
+    if (added)
+        HostLog("race", "replay: %d human%s past the game's two input caches given caches of their own", added,
+                added == 1 ? "" : "s");
+}
+
+} // namespace
+
+/**
+ * replay_caches_move (cReplay::rewind, lastFrame, stepFrame, rewindFrame, after the game's two caches moved to
+ * PlaybackTick): the caches of race_players move there too, so a replay plays each human's commands from the frame's
+ * tick. Nothing offline (no such caches).
+ * @param replay the replay
+ */
+extern "C" void PcHook_replay_caches_move(struct cReplay* replay)
+{
+    for (int k = 0; k < kHumans; k++)
+        if (sExtraCache[k].player)
+            sExtraCache[k].cache->moveTo(replay->PlaybackTick);
+}
+
+/**
+ * replay_cache_remove (cPlayer::~cPlayer, before the game's cReplay::removeCache, which finds only its two): a cache of
+ * race_players is freed with its player (cReplayCache::~cReplayCache frees the command buffer), and the player's
+ * pointer cleared, so removeCache has nothing to look for.
+ * @param player the player being destroyed
+ */
+extern "C" void PcHook_replay_cache_remove(struct cPlayer* player)
+{
+    for (int k = 0; k < kHumans; k++) {
+        ExtraCache* e = &sExtraCache[k];
+        if (e->player != player)
+            continue;
+        if (player->ReplayCache == e->cache)
+            player->ReplayCache = 0;
+        delete e->cache;
+        e->player = 0;
+        e->cache = 0;
+    }
+}
+
 /** race_views (cGame::load's views): a descriptor race has one full-screen view. @return 1 for one view */
 extern "C" int PcHook_race_views(struct cGame* game)
 {
@@ -1636,6 +1831,7 @@ extern "C" void PcHook_race_players(struct cAI* ai)
             pl->mViewIndex = -2;
         }
     }
+    AddReplayCaches(ai);                // round N7: every human's commands for the results' replay
 }
 
 /**
@@ -1664,6 +1860,56 @@ extern "C" int PcHook_race_player_input(struct cPlayer* player, int slot, int ma
     player->Input = &si->in;
     player->Pad = 0;
     player->mViewIndex = kAppInputs - 1;        // view 1 until race_players (see above)
+    return 1;
+}
+
+/**
+ * race_player_rules (cAI::applyPlayerRulesCustom's entry, per human; round N7, notes/online/SESSION.md section 22):
+ * the custom rules' per-player records (cBERules::mRules.Bragging, the bragging rights' handicaps: flags, start points,
+ * head start) are two, the PS2's humans, and the game reads record @p human for human @p human. Humans 2-5 of a
+ * descriptor race read past the table, into My Rules and the characters' default attributes
+ * (cBELibrary::statDefault, the next global: each character's id, start levels and maxima): the user's slot 5 started
+ * with 84,215,045 points (0x05050505, four start levels of 5) and a full boost meter (StartFullBoost from a maximum of
+ * 11), slots 3 and 4 with 185,273,099 and 184,878,341 points at half rate, slot 2 with a start handicap of -84,215,040
+ * s. The same on every machine (the race was in sync), so each client showed it. Such a human gets the rules with a
+ * record of zeros: no handicap, as the race tables' records 0 and 1 (the boot's) are; the global rules apply as the
+ * game applies them. Humans 0 and 1 keep the game's code.
+ * @param ai     the race's AI (unused)
+ * @param player the human's cPlayer, its metrix just added
+ * @param human  its index (its slot)
+ * @return 1 when its rules were applied here (a human past the two records)
+ */
+extern "C" int PcHook_race_player_rules(struct cAI* ai, struct cPlayer* player, int human)
+{
+    (void)ai;
+    const int records = sizeof cBERules_mRules.Bragging / sizeof cBERules_mRules.Bragging[0];
+    if (human < records)
+        return 0;
+    const tBERuleOptionDB* rules = &cBERules_mRules;
+    int my = rules->MyRules.Flags;
+    cRider* rider = player;
+    int boostMode = kBOOST_Normal;          // the record's ExtraLeaky (bit 5) is clear
+    if ((my >> 3) & 1)
+        boostMode = kBOOST_Off;
+    else if (my & 1)
+        boostMode = kBOOST_Unlimited;
+    rider->mBoostMode = boostMode;
+    rider->initBoost();                     // StartFullBoost (bit 3) clear: mBoostMeterStart stays the ctor's
+    if ((my >> 4) & 1)
+        rider->mBoostSourceMask = 2;
+    if ((my >> 1) & 1)                      // NoUberTricks (bit 4) clear: the global rule alone
+        rider->setUbersAllowed(1);
+    rider->mStartHandicap = cBERules_getMaxDelaySecs();     // cBERules_getPlayerStartDelaySecs with a head start of 0
+    const tBENetworkDB* net = &cBENetworkInterface_networkOpt;
+    if (net->bIsNetworkGame != 0 && net->bIsRankedGame != 0)
+        rider->mStatsIndex = 8;             // (the record's Level1Character, bit 1, is clear)
+    rider->mMetrix->setInitialPointsTotal(0);               // HalfPoints (bit 2) clear: the multiplier stays 1
+    if (human == records)
+        HostLog("race", "rules: human %d and on, past the %d bragging-rights records, get none (records 0 and 1: flags "
+                "%#x %#x, points %d %d, head starts %d %d; My Rules %#x)", records, records,
+                rules->Bragging[0].Flags, rules->Bragging[1].Flags, rules->Bragging[0].StartingPoints,
+                rules->Bragging[1].StartingPoints, rules->Bragging[0].HeadStartSecs, rules->Bragging[1].HeadStartSecs,
+                my);
     return 1;
 }
 
@@ -1732,6 +1978,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.countdown = 1;                                        // the same on every machine (tools/online's check)
         HostLog("race", "countdown: after %d ticks of the pre-race", s.preTicks);
         ApplyStats(game, "the countdown");
+        LogPoints(game, "the countdown");
     }
     if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent) {
         cOVStateManager_mStatus = kOVStatusGotoNext;
@@ -1762,6 +2009,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         if (s.log)
             fflush(s.log);
         LogStandings(game);
+        LogPoints(game, "the race's end");
     }
     if (s.finished && s.phase == kRunning && !s.abort) {
         if (sRaceList[0] && RequestNextFromList()) {

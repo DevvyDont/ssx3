@@ -1880,6 +1880,8 @@ static inline int OptBit_12B498(sOptView_12B498* o, int b)
  */
 void cAI::applyPlayerRulesCustom(cPlayer* obj, int i)
 {
+    if (PC_HOOK_HANDLED(race_player_rules, this, obj, i)) // PC: humans past the two records (pc/net/race.cpp)
+        return;
     int boostMode = 1;
     if (OptBit_12B498(&cBERules_mRules_12B498, 3))
         boostMode = 3;

@@ -27,6 +27,7 @@ race_views	src/main/gameload.cpp:cGame::load	a descriptor race has one full-scre
 race_camera	src/main/gameload.cpp:cGame::load	the view follows the local slot's rider	-
 race_players	src/ai/ai.cpp:cAI::InitPlayers	other machines' humans are remote (mIsLocal 0, mViewIndex -2)	-
 race_player_input	src/ai/ai.cpp:cAI::InitPlayers	a descriptor race's humans past the app's two inputs (slots 2-5) get their own	-
+race_player_rules	src/ai/ai.cpp:cAI::applyPlayerRulesCustom	online: a descriptor race's humans past the two bragging-rights records (slots 2-5) get the rules with no handicap instead of reading past the table (round N7)	-
 race_mp_rules	src/main/gamemode.cpp:cGMMPRaceHandler::init	a descriptor race's AI count is the back end's (N humans + 6 - N AI), as a network game's	-
 race_hold	src/main/gameload.cpp:cGame::update	a descriptor race's load barrier and its intro's end	-
 ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand streams	-
@@ -56,9 +57,13 @@ track_clear_colour	src/main/ssxapp.cpp:cGame::render; src/main/game.cpp:cGame_re
 script_cast	src/scripter/ssxscriptengine.cpp:cSSXScriptEngine::GetScriptFromCategory	online: the cast (and OnStartScript's variations) from the race's own stream	-
 replay_frame_save	src/replay/playbackman.cpp:cReplay::saveFrame	online: a descriptor race's per-rider AIrand streams kept with each replay frame; an imported track's Slopestyle keeps its time limit with the frame (pc/tracks)	-
 replay_frame_restore	src/replay/replay.cpp:cReplay::restoreFrame	online: the frame's per-rider AIrand streams back, so the results' replay follows the race; an imported track's Slopestyle gets the frame's time limit back (pc/tracks)	-
+replay_caches_move	src/replay/replaycache.cpp:cReplay::rewind, lastFrame, stepFrame; src/replay/replay.cpp:cReplay::rewindFrame	online: the caches of the humans past the replay's two move with the game's, so the results' replay plays every human's commands (round N7)	-
+replay_cache_remove	src/ai/rider.cpp:cPlayer::~cPlayer	online: such a human's replay cache is freed with its player (round N7)	-
 net_results_menu	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: the results' menu is the original network game's (one choice, to the menus; pc/net)	-
 net_results_leave	src/fe/ovtemplatedialog.cpp:cOVStateManager_gotoNextOverlay	online: the results' choice 8 leaves the race for the menus, as the original network game's (pc/net)	-
 net_results_name	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: a human's row of the results reads its player's name (the race's; PLAYER n only without one; pc/net)	-
+net_results_highlight	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainFocus	online: the results mark the local human's row (the game: humans 1 and 2, the split screen's; round N7)	-
+net_results_medals	src/fe/fepopupmisc.cpp:cOVState_FINAL_STANDINGS::onGainTransition	online: every human in the first three gets its medal (the game: its two humans; round N7)	-
 net_radar	src/fe/ovstatetrophy.cpp:cHUDRadar::renderTracker	online: the course-progress widget draws another human's icon and arrow in its player's colour (P1-P6, pc/net/colours.cpp)	-
 snd_speaker	src/sound/ssxAudio.cpp:cSSXAudio::PlayPositional	online: another machine's human is heard as an AI rider (no two-player side pan; pc/net)	-
 snd_one_view	src/sound/ssxAudio.cpp:cSSXAudio::Calc3DPos	online: one view per machine, so no two-player side pan (pc/net)	-

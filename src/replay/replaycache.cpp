@@ -6,6 +6,7 @@
 #include "replay/frame.h"
 #include "ai/rider.h"
 #include "inseq/scriptplayerchannel.h"
+#include "pc_hook.h"
 #include "inseq/scriptheap.h"
 #include "replay/frameptr.h"
 #include "inseq/inseq.h"
@@ -254,6 +255,7 @@ void cReplay::rewind(void* frame)
             cReplayCache_moveTo(InputCache[i], PlaybackTick);
         }
     }
+    PC_HOOK(replay_caches_move, this); // PC: the online humans' own caches too (pc/net/race.cpp)
 }
 #endif
 
@@ -280,6 +282,7 @@ void cReplay::lastFrame()
             cReplayCache_moveTo(InputCache[i], PlaybackTick);
         }
     }
+    PC_HOOK(replay_caches_move, this); // PC: the online humans' own caches too (pc/net/race.cpp)
 }
 #endif
 
@@ -320,6 +323,7 @@ void cReplay::stepFrame(int reset)
                 cReplayCache_moveTo(InputCache[i], PlaybackTick);
             }
         }
+        PC_HOOK(replay_caches_move, this); // PC: the online humans' own caches too (pc/net/race.cpp)
         cReplay_restoreReplayFrame((this), PlaybackFrame);
         return;
     }

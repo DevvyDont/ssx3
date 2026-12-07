@@ -8723,6 +8723,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
                 }
             }
         }
+        PC_HOOK(net_results_medals, this); // PC: an online race's medals, every human's (pc/net/race.cpp)
         PC_HOOK(freestyle_results_medal, this); // PC: a solo Freestyle has no medal (pc/tracks/freestyle.cpp)
         int netIds[1] = { 8 };
         for (int i = 0; i < 5; i++) {
@@ -8848,6 +8849,7 @@ void cOVState_FINAL_STANDINGS::onGainFocus(cUIState*)
             second = 0;
         }
     }
+    PC_HOOK(net_results_highlight, this, &first, &second); // PC: an online race's local human (pc/net/race.cpp)
     if (first) {
         sprintf(buf, str_riderpct_d, cGameModeMan_iRanking[cBENewPlayerInterface_getHumanRider(player, 0)] + 1);
         cOVState_triggerTextFade(this, buf, str_at_TextPulseWhiteOrange);

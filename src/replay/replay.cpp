@@ -462,6 +462,7 @@ void cReplay::rewindFrame()
             cReplayCache_moveTo(self->InputCache[i], self->PlaybackTick);
         }
     }
+    PC_HOOK(replay_caches_move, self); // PC: the online humans' own caches too (pc/net/race.cpp)
 }
 #endif
 

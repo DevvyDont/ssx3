@@ -145,6 +145,15 @@ PC_HOOK_DECL(script_cast, (int on));
 struct cBxReplayFrame;
 PC_HOOK_DECL(replay_frame_save, (struct cBxReplayFrame* frame));
 PC_HOOK_DECL(replay_frame_restore, (struct cBxReplayFrame* frame));
+/* Round N7 (pc/net/race.cpp; notes/online/SESSION.md section 22): the humans past the replay's two input caches
+ * (cReplay::InputCache[2]; slots 2-5 of a descriptor race) get caches of their own at race_players, so the results'
+ * replay plays every human's commands. replay_caches_move (cReplay::rewind, lastFrame, stepFrame, rewindFrame, after
+ * the game moves its caches to PlaybackTick) moves those too; replay_cache_remove (cPlayer::~cPlayer, before the
+ * game's removeCache) frees a player's own. */
+struct cReplay;
+struct cPlayer;
+PC_HOOK_DECL(replay_caches_move, (struct cReplay* replay));
+PC_HOOK_DECL(replay_cache_remove, (struct cPlayer* player));
 /* cWorldView::update, after the sections' states: nonzero skips the stream foci's refresh (touchPage) in a
  * re-simulated tick (pc/net/rollback.cpp; RESIDENCY.md H3). */
 struct cWorldView;
@@ -177,6 +186,10 @@ PC_HOOK_DECL(race_players, (struct cAI* ai));
  * input of its own: the humans past the app's two inputs and pads (slots 2-5; online N2). */
 struct cPlayer;
 PC_HOOK_DECL_INT(race_player_input, (struct cPlayer* player, int slot, int map));
+/* Round N7 (cAI::applyPlayerRulesCustom's entry): nonzero when human @p human's custom rules were applied here: a
+ * human past the rules' two bragging-rights records (cBERules::mRules.Bragging[2]; slots 2-5 of a descriptor race)
+ * gets the rules with no handicap instead of reading past the table (its start points, a full boost meter). */
+PC_HOOK_DECL_INT(race_player_rules, (struct cAI* ai, struct cPlayer* player, int human));
 /* cGMMPRaceHandler::init (the multiplayer race's game mode): nonzero when the race takes the network game's AI count,
  * the back end's (newRace.iNumberAI), instead of the split screen's 4: a descriptor race (online N humans, 6 - N
  * AI). */
@@ -232,6 +245,14 @@ PC_HOOK_DECL_INT(net_results_leave, (int choice));
  * its player's name, every human's (the game names the first two humans only, the rest by character). */
 struct cUIText;
 PC_HOOK_DECL(net_results_name, (struct cUIText* text, int rider));
+/* Round N7 (pc/net/race.cpp; notes/online/SESSION.md section 22): an online race's results mark this machine's human
+ * and every human's medal. net_results_highlight (cOVState_FINAL_STANDINGS::onGainFocus, before the rows' fades): in a
+ * descriptor race the local human's row pulses (the game's: humans 1 and 2, the split screen's), and *first and
+ * *second are cleared; net_results_medals (onGainTransition, the medals just set): each human in the top three gets
+ * its medal (the game's rule for its two humans, for every human). */
+struct cUIState;
+PC_HOOK_DECL(net_results_highlight, (struct cUIState* state, int* first, int* second));
+PC_HOOK_DECL(net_results_medals, (struct cUIState* state));
 /* Round N3H (pc/net/colours.cpp; notes/online/RACE.md section 14): the course-progress widget's marks of another
  * human in its player's colour (cHUDRadar::renderTracker). @p phase 0: rider @p rider's arrow was drawn from @p verts
  * (drawn again, tinted); 1: its icon is chosen (*icon); 2: its icon was drawn from @p verts (its fill painted). */
