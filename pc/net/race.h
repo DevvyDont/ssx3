@@ -16,6 +16,7 @@
 #define PC_NET_RACE_H
 
 #include "freeride.h"
+#include "match.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -78,6 +79,8 @@ typedef struct PcRaceDesc {
     PcFreeRideDesc fr;          ///< round OF1: the multi-rider free ride's settings (pc/net/freeride.h; off: all 0)
     int format;                 ///< round OM1a: the trick events' format (pc/net/format.h PcRaceFormat; text: "format
                                 ///< showoff"; 0: none, the event's own rules)
+    PcMatchDesc match;          ///< round OL1a: a private lobby's match rules (pc/net/match.h: heats, heat_score,
+                                ///< race_score, contact, host; absent: one heat, the format's contact)
 } PcRaceDesc;
 
 /**

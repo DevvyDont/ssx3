@@ -69,6 +69,7 @@
 #include "nethub.h"
 #include "procmem.h"
 #include "format.h"
+#include "match.h"
 #include "race.h"
 #include "rollback.h"
 #include "session.h"
@@ -83,6 +84,7 @@ extern "C" void PcNetGluePerturb(struct cGame* game, int rider);
 extern "C" void PcNetGlueDiscard(int on);
 extern "C" uint32_t PcNetDataHash(unsigned long long* bytes);   // pc/net/datahash.cpp
 extern "C" int PcNetPauseNeutral(const float* v, int n);       // pc/net/pause.cpp
+extern "C" volatile int gHostCtlEnd;                            // host/plat/eekernel.c: SSX3_CTL's "end"
 
 namespace {
 
@@ -99,7 +101,8 @@ enum {
     kFastDrawEvery = 16,        ///< while fast-forwarding, one picture in this many is drawn
     kFailShowMs = 8000,         ///< a refused client shows why this long, then exits
     kReconShowFrames = 30,      ///< round N3E: frames drawn with RECONNECTING... before the picture is held
-    kExitCalledOff = 5          ///< round N5: the server's exit code when the load cap finds no player in the race
+    kExitCalledOff = 5,         ///< round N5: the server's exit code when the load cap finds no player in the race
+    kHeatWaitMs = 20000         ///< round OL1a: a later heat starts without a present player this late at its barrier
 };
 
 #ifndef SSX3_BUILD_REV
@@ -177,6 +180,13 @@ struct Net {
     int pumpStarted;            ///< the receive pump thread was started (joined before a hub session's reset)
     uint8_t hubToken[kSecTokenBytes];
     char hubAddr[32];
+    int heat;                   ///< round OL1a: the heat the session started last (1 after the race's start)
+    int heatAnnounced;          ///< server: the next heat's START is out
+    uint64_t heatStartNs;       ///< server: its first tick's due time
+    uint64_t heatBarrierNs;     ///< server: when its own race reached the next heat's barrier
+    int endDone;                ///< the host's end is handled (server: announced; client: taken)
+    int endBye;                 ///< server: the host's end between heats was said (the goodbye)
+    int endAsked;               ///< client: SSX3_NET_END_AT's request is sent (a test of End match)
 } g;
 
 /** The build id every connect is checked against: the fork revision the build was made from. */
@@ -506,6 +516,133 @@ int Open()
     return 1;
 }
 
+/**
+ * Round OL1a: the host's end on the server: SSX3_CTL's "end" (the hub's command) or the private lobby's host's END
+ * request (its pause menu's End match; another slot's is refused). In a heat: the match ends at the newest closed
+ * tick + kPcMatchCommitTicks on every machine (the frames carry the tick ahead of it); between heats or at a heat's
+ * barrier: at once, every client told by a goodbye (kNetByeHostEnd), the results so far logged, the race left.
+ * @param gap 1 between heats (no tick runs)
+ */
+void ServerHostEnd(int gap)
+{
+    PcNetServer* srv = g.srv;
+    const int slot = srv->endReqSlot;
+    if (g.endDone || (!gHostCtlEnd && slot < 0)) {
+        return;
+    }
+    if (!gHostCtlEnd && slot != PcNetMatchHostSlot()) {
+        fprintf(stderr, "[net] server: slot %d asked to end the match, but the host is slot %d: refused\n", slot,
+                PcNetMatchHostSlot());
+        srv->endReqSlot = -1;
+        return;
+    }
+    const char* who = gHostCtlEnd ? "the hub's command" : "the host's End match";
+    g.endDone = 1;
+    if (gap) {
+        fprintf(stderr, "[net] server: %s between heats: the match ends now\n", who);
+        PcNetMatchEndAt(-1, who);   // (ServerHeat: the goodbye, the results so far, the race left)
+        return;
+    }
+    const int end = g.lastClosed + kPcMatchCommitTicks;
+    fprintf(stderr, "[net] server: %s: the match ends at race tick %d\n", who, end);
+    PcNetServerEnd(srv, end);
+    PcNetMatchEndAt(end, who);
+}
+
+/**
+ * Round OL1a: the server between heats (the last heat's end to the next heat's start): nothing is closed; once its own
+ * race is at the next heat's barrier and every present player is too (or kHeatWaitMs has passed), the heat's START
+ * goes out for a server time kStartLeadMs ahead, its first tick the previous heat's end + 1.
+ * @return 1 when the frame closes no tick
+ */
+int ServerHeat(struct cGame* game, uint64_t now)
+{
+    const int next = PcNetMatchNextHeat();
+    const int gap = PcNetMatchBetweenHeats() || next > g.heat;
+    ServerHostEnd(gap);
+    if (!gap) {
+        return 0;
+    }
+    if (g.endDone && !g.endBye) {
+        g.endBye = 1;               // the host's end reached between heats: every client is told, the race is left
+        PcNetServerBye(g.srv, kNetByeHostEnd);
+        PcNetMatchEndAt(-1, "the host's end between heats");
+        return 1;
+    }
+    if (next <= g.heat) {
+        return 1;                   // the card: the heat is over, its restart not begun
+    }
+    if (!g.heatAnnounced && PcRaceAtBarrier()) {
+        if (!g.heatBarrierNs) {
+            g.heatBarrierNs = now;
+        }
+        int all = PcNetServerHeatReady(g.srv, next);
+        if (all || now - g.heatBarrierNs > (uint64_t)kHeatWaitMs * 1000000ull) {
+            g.heatAnnounced = 1;
+            g.heatStartNs = now + (uint64_t)kStartLeadMs * 1000000ull;
+            PcNetServerHeatStart(g.srv, next, PcNetMatchHeatBase(), g.heatStartNs);
+            fprintf(stderr, "[net] server: heat %d: %s: it starts in %d ms at race tick %d\n", next,
+                    all ? "every player is at its barrier" : "the wait is over (late players: the bot)",
+                    kStartLeadMs, PcNetMatchHeatBase());
+        }
+    }
+    (void)game;
+    if (!g.heatAnnounced || now < g.heatStartNs) {
+        return 1;
+    }
+    PcRaceStart();                  // this frame leaves the barrier; the heat's ticks close from the next
+    g.heat = next;
+    g.heatAnnounced = 0;
+    g.heatBarrierNs = 0;
+    return 1;
+}
+
+/**
+ * Round OL1a: a client between heats (the last heat's end to the next heat's start): it polls, keeps its slot present
+ * (READY 0 while it loads, READY heat at the barrier) and leaves the barrier at the heat's START; the host's end (a
+ * goodbye between heats, or the frames' end tick) ends the match here too. SSX3_NET_END_AT=T (a test) sends End
+ * match's request (the host's pause menu's Yes) at race tick T.
+ * @return 1 when the frame begins no tick
+ */
+int ClientHeat(PcNetClient* c, struct cGame* game, uint64_t now)
+{
+    static const char* const endAt = getenv("SSX3_NET_END_AT");    // a test: End match's Yes at this race tick
+    if (endAt && *endAt && !g.endAsked && PcRaceTick() >= atoi(endAt)) {
+        g.endAsked = 1;
+        fprintf(stderr, "[net] client: SSX3_NET_END_AT=%s: End match (the request) at race tick %d\n", endAt,
+                PcRaceTick());
+        PcNetClientEndReq(c, now);
+    }
+    if (!g.endDone && c->byeReason == kNetByeHostEnd) {
+        g.endDone = 1;
+        PcNetMatchEndAt(-1, "the host ended the match between heats");
+        return 1;
+    }
+    if (!g.endDone && c->endTick >= 0 && PcNetMatchEndTick() < 0) {
+        PcNetMatchEndAt(c->endTick, "the host's end (the server's)");
+    }
+    const int next = PcNetMatchNextHeat();
+    if (!PcNetMatchBetweenHeats() && next <= g.heat) {
+        return 0;
+    }
+    if (!g.endDone && c->endTick >= 0) {
+        g.endDone = 1;              // the host's end, due later: between heats it is now
+        PcNetMatchEndAt(-1, "the host's end (between heats)");
+        return 1;
+    }
+    PcNetClientPoll(c, now);
+    PcNetClientHeatWait(c, next > g.heat && PcRaceAtBarrier() ? next : 0);
+    const int first = PcNetClientHeatStartDue(c, now);
+    if (first >= 0 && next > g.heat) {
+        PcRaceStart();              // this frame leaves the barrier
+        g.heat = next;
+        c->pendingRollback = -1;    // (the previous heat's corrections: past its end, no state of this heat)
+        fprintf(stderr, "[net] client: heat %d starts at race tick %d\n", next, first);
+    }
+    (void)game;
+    return 1;
+}
+
 /** The server's part of a frame's entry: the start, then the coming tick's frame. */
 void ServerFrame(struct cGame* game, uint64_t now)
 {
@@ -542,9 +679,13 @@ void ServerFrame(struct cGame* game, uint64_t now)
         }
         PcRaceStart();              // this frame leaves the barrier: it simulates tick 0
         g.started = 1;
+        g.heat = 1;                 // round OL1a: the first heat
     }
     if (!game) {
         return;
+    }
+    if (ServerHeat(game, now)) {
+        return;                     // round OL1a: between heats, or at the next heat's barrier: no tick to close
     }
     t = PcRaceTick() + 1;
     if (t <= g.lastClosed) {
@@ -1026,6 +1167,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
         }
         PcRaceStart();
         g.started = 1;
+        g.heat = 1;                 // round OL1a: the first heat
         g.maxReach = 0;
         if (g.resyncing) {
             g.resyncing = 0;
@@ -1034,6 +1176,9 @@ void ClientFrame(struct cGame* game, uint64_t now)
     }
     if (!game) {
         return;
+    }
+    if (ClientHeat(c, game, now)) {
+        return;                     // round OL1a: between heats, or at the next heat's barrier
     }
     if (g.nPause) {
         PauseFaults(now);
@@ -1046,6 +1191,7 @@ void ClientFrame(struct cGame* game, uint64_t now)
     }
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
+        c->lockFrom = PcNetMatchLockFrom();     // round OL1a: a heat's last tick in lockstep
         if (Hold(c, t, &now)) {
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }
@@ -1428,6 +1574,35 @@ extern "C" int PcNetReconnectNotice(float* age)
         *age = (float)((double)(PlatNetNowNs() - g.reconNs) / 1e9);
     }
     return g.recon;
+}
+
+/** Round OL1a (pc/net/match.cpp): an online client's confirmed tick (every input up to it final); else INT_MAX. */
+extern "C" int PcNetConfirmedTick(void)
+{
+    return g.mode == kClient && g.cli && g.started ? PcNetClientConfirmed(g.cli) : 0x7FFFFFFF;
+}
+
+extern "C" int PcNetIsServer(void)
+{
+    return g.mode == kServer;
+}
+
+/**
+ * Round OL1a (pc/net/pause.cpp): the private lobby's host chose End match (and Yes): the request goes to the server,
+ * which ends the match for everyone at a shared tick (or at once between heats).
+ * @return 1 when sent (an online client), 0 otherwise
+ */
+extern "C" int PcNetRequestEnd(void)
+{
+    int sent = 0;
+    pthread_mutex_lock(&g.mu);
+    if (g.mode == kClient && g.cli && g.started) {
+        PcNetClientEndReq(g.cli, PlatNetNowNs());
+        fprintf(stderr, "[net] client: End match: the request is sent to the server\n");
+        sent = 1;
+    }
+    pthread_mutex_unlock(&g.mu);
+    return sent;
 }
 
 extern "C" int PcNetClientRacing(void)

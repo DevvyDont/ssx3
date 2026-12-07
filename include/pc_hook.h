@@ -379,6 +379,16 @@ PC_HOOK_DECL_INT(freeroam_paths, (int section));
 PC_HOOK_DECL_INT(net_trick_finish, (int rider, int* points, int dnf));
 PC_HOOK_DECL(net_trick_ranked, (int rider));
 PC_HOOK_DECL_INT(net_contact_off, (struct cRider* a, struct cRider* b));
+/* Round OL1a (pc/net/match.cpp; notes/online/MODES_ONLINE.md section 10): a private lobby's match. net_results_rows
+ * (cOVState_FINAL_STANDINGS::onGainTransition, the rows' count just chosen, before they are filled): a match over
+ * heats puts its standings into the game's tables. net_contact_off (above) also ghosts every pair with `contact 0`. */
+PC_HOOK_DECL(net_results_rows, (int* count));
+/* Round OL1a (pc/net/pause.cpp): the private lobby's host's End match: pause_menu_text labels its pause row (after the
+ * rows' labels), net_end_title retitles the game's Quit dialog it opens, net_end_yes takes its Yes (the request to the
+ * server; the dialog closes back to the race). */
+PC_HOOK_DECL(pause_menu_text, (void* screen, int* options, int count));
+PC_HOOK_DECL(net_end_title, (struct cUIText* title, int type));
+PC_HOOK_DECL_INT(net_end_yes, (int type));
 /* Round N3E (pc/net/pause.cpp; notes/online/SESSION.md section 14): the pause menu of an online race runs over the
  * race. pause_open (cGame::update's overlays, the menu just triggered and its pause state pushed): nonzero, the pause
  * state keeps the race's flags, the pause sound plays and the frame simulates (no sound pause); pause_live (cGame::

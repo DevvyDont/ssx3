@@ -8564,6 +8564,7 @@ bool cOVState_FINAL_STANDINGS::onGainTransition(int)
             count = 2;
         }
         PC_HOOK(freestyle_results, &count); // PC: a solo Freestyle lists its rider alone (pc/tracks/freestyle.cpp)
+        PC_HOOK(net_results_rows, &count); // PC: an online match's standings over its heats (pc/net/match.cpp)
         int pl0 = cBENewPlayerInterface_getHumanRider(player, 0);
         int pl1;
         int done = 0;

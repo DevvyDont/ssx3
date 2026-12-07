@@ -79,6 +79,8 @@ int PcNetServerOpen(PcNetServer* s, const PcNetServerCfg* cfg)
     s->cfg = *cfg;
     s->lastClosed = -1;
     s->endTick = -1;
+    s->heat = 1;
+    s->endReqSlot = -1;
     s->loadCapNs = cfg->loadCapMs > 0 ? PlatNetNowNs() + (uint64_t)cfg->loadCapMs * 1000000ull : 0;
     s->hashTick[0] = s->hashTick[1] = -1;
     if (cfg->numSlots < 1 || cfg->numSlots > kNetMaxSlots || PcNetTransportOpen(&s->tr, &cfg->bind, cfg->sim) < 0) {
@@ -352,6 +354,8 @@ void SrvSendStart(PcNetServer* s, PcNetServerClient* c, uint64_t nowNs)
     m.startUs = Us(s->startNs);
     m.periodNs = s->periodNs;
     m.late = (uint8_t)(c->late != 0);
+    m.heat = (uint8_t)s->heat;                  // round OL1a: the heat (a later one: its first tick)
+    m.firstTick = s->heat > 1 ? s->heatFirst : 0;
     PcNetBufInit(&b, buf, sizeof buf, 0);
     SrvSend(s, c, buf, PcNetWriteStart(&b, &k, &m), nowNs);
     c->lastStartNs = nowNs;
@@ -367,6 +371,9 @@ void SrvInput(PcNetServer* s, PcNetServerClient* c, int t, const PcNetPad* pad, 
     }
     if (t <= s->lastClosed - kNetRing / 2) {
         return;                     // too old to matter
+    }
+    if (s->heat > 1 && t >= s->heatFirst) {
+        c->heatGo = 1;              // round OL1a: the heat's START arrived (not resent)
     }
     if (c->inTick[i] == t) {
         c->nDup++;                  // a redundant copy
@@ -455,6 +462,7 @@ int SrvSendFrom(PcNetServer* s, PcNetServerClient* c, int first, uint64_t nowNs)
     LeadReport(c, &m.earlyMean, &m.earlySpread);
     m.numSlots = (uint8_t)s->cfg.numSlots;
     m.endFlag = s->endTick >= 0 && s->lastClosed >= s->endTick;
+    m.endTick = s->endTick;         // round OL1a: the host's end, known ahead of its tick
     m.ctrlFrom = CtrlFromOf(c);
     m.numHashes = 0;
     for (h = (first + kNetHashEvery - 1) / kNetHashEvery; h * kNetHashEvery < first + kNetMaxRun && m.numHashes < 2;
@@ -632,6 +640,17 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             c->echoAtNs = nowNs;
         }
         if (type == kNetMsgReady) {
+            int heat = 1;
+            PcNetReadReady(&b, &heat);
+            if (heat > c->readyHeat) {
+                c->readyHeat = heat;        // round OL1a: a later heat's barrier (0: a keep-alive between heats)
+                if (heat > 1) {
+                    fprintf(stderr, "[net] server: slot %d is at heat %d's barrier\n", SlotOf(s, c), heat);
+                }
+            }
+            if (heat > 1 || (heat == 0 && s->started)) {
+                continue;
+            }
             c->ready = 1;
             if (!s->started && s->cfg.loadWaitMs > 0 && !s->loadDeadlineNs && !c->spectator) {
                 s->loadDeadlineNs = nowNs + (uint64_t)s->cfg.loadWaitMs * 1000000ull;   // round H3: the first ready
@@ -674,6 +693,10 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
             if (PcNetReadDesync(&b, &m)) {
                 SrvDesync(s, c, &m, nowNs);
             }
+        } else if (type == kNetMsgEndReq) {
+            if (s->endReqSlot < 0 && !c->spectator) {
+                s->endReqSlot = SlotOf(s, c);   // round OL1a: the caller checks it is the private lobby's host
+            }
         } else if (type == kNetMsgBye) {
             fprintf(stderr, "[net] server: slot %d said goodbye\n", SlotOf(s, c));
             c->absent = 1;
@@ -687,6 +710,9 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs)
         }
         if (s->started && c->ready && !c->started && nowNs - c->lastStartNs > 50000000ull) {
             SrvSendStart(s, c, nowNs);
+        } else if (s->started && s->heat > 1 && c->readyHeat >= s->heat && !c->heatGo
+                   && nowNs - c->lastStartNs > 50000000ull) {
+            SrvSendStart(s, c, nowNs);      // round OL1a: a later heat's start, until its first inputs come
         }
         if (s->started && !c->absent && nowNs - c->lastInNs > (uint64_t)kNetAbsentMs * 1000000ull) {
             c->absent = 1;
@@ -721,6 +747,49 @@ int PcNetServerAllReady(const PcNetServer* s)
         }
     }
     return 1;
+}
+
+int PcNetServerHeatReady(const PcNetServer* s, int heat)
+{
+    int i;
+    for (i = 0; i < s->cfg.numSlots; i++) {
+        const PcNetServerClient* c = &s->cl[i];
+        if (c->used && !c->absent && !c->autoMode && c->readyHeat < heat) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void PcNetServerHeatStart(PcNetServer* s, int heat, int firstTick, uint64_t startNs)
+{
+    int i;
+    s->heat = heat;
+    s->heatFirst = firstTick;
+    s->startNs = startNs;
+    s->lastCloseNs = startNs - s->periodNs;    // the earliness' base: the gap's last tick as if closed just before
+    for (i = 0; i < kNetMaxClients; i++) {
+        s->cl[i].lastStartNs = 0;   // the next poll sends it
+        s->cl[i].heatGo = 0;
+    }
+}
+
+void PcNetServerBye(PcNetServer* s, int reason)
+{
+    unsigned char buf[64];
+    int i, r;
+    uint64_t now = PlatNetNowNs();
+    for (r = 0; r < 3; r++) {
+        for (i = 0; i < kNetMaxClients; i++) {
+            if (s->cl[i].used) {
+                PcNetBuf b;
+                PcNetClock k = SrvClock(&s->cl[i], now);
+                PcNetBufInit(&b, buf, sizeof buf, 0);
+                SrvSend(s, &s->cl[i], buf, PcNetWriteBye(&b, &k, reason), now);
+            }
+        }
+    }
+    PcNetFlush(&s->tr, ~0ull);
 }
 
 int PcNetServerLoadDue(const PcNetServer* s, uint64_t nowNs)
@@ -1002,6 +1071,9 @@ int PcNetClientOpen(PcNetClient* c, const char* hostPort, uint32_t buildId, uint
     c->hashGood = -1;
     c->serverTick = -1;
     c->endTick = -1;
+    c->heat = 1;
+    c->byeReason = -1;
+    c->lockFrom = -1;
     c->rate = 1.0;
     c->rttMs = -1.0;
     c->earlySpread = 0x7FFF;
@@ -1170,6 +1242,9 @@ void CliFrames(PcNetClient* c, const PcNetFrameMsg* m, uint64_t nowNs)
     }
     if (m->endFlag && c->endTick < 0) {
         c->endTick = m->serverTick;
+    }
+    if (m->endTick >= 0 && (c->endTick < 0 || m->endTick < c->endTick)) {
+        c->endTick = m->endTick;    // round OL1a: the host's end, ahead of its tick (the client holds past it)
     }
     for (i = 0; i < m->numHashes; i++) {
         int t = m->hashTick[i], h = t / kNetHashEvery;
@@ -1363,6 +1438,14 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                     fprintf(stderr, "[net] client: the race started without us (the load deadline): catching up\n");
                 }
             }
+        } else if (type == kNetMsgStart && c->state == kNetStarted) {
+            PcNetStartMsg m;        // round OL1a: a later heat's start
+            if (PcNetReadStart(&b, &m) && m.heat > c->heat && !c->heatPending) {
+                c->heatStart = m;
+                c->heatPending = 1;
+                c->heatLocalNs = 0;
+                fprintf(stderr, "[net] client: heat %d's start (its first tick %d)\n", m.heat, m.firstTick);
+            }
         } else if (type == kNetMsgLoadState) {
             PcNetLoadStateMsg m;
             if (PcNetReadLoadState(&b, &m)) {
@@ -1386,10 +1469,29 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
                         (unsigned long long)m.mask);
             }
         } else if (type == kNetMsgBye) {
-            fprintf(stderr, "[net] client: the server said goodbye\n");
+            int why = 0;
+            PcNetReadBye(&b, &why);
+            if (c->byeReason < 0 || why == kNetByeHostEnd) {
+                c->byeReason = why;         // (the host's end is kept over the shutdown's plain goodbye)
+            }
+            fprintf(stderr, "[net] client: the server said goodbye%s\n", why == kNetByeHostEnd
+                    ? " (the host ended the match)" : "");
             c->state = kNetEnded;
             return;
         }
+    }
+    if (c->heatPending && !c->heatLocalNs && c->offsetOk) {
+        // round OL1a: a later heat's first tick, locally: as the first start's, the lead taken off
+        uint32_t startLocalUs = c->heatStart.startUs - c->offsetUs;
+        int32_t inUs = (int32_t)(startLocalUs - Us(nowNs));
+        int64_t lead = (int64_t)(c->rttMs * 500.0) + 2 * (int64_t)c->heatStart.periodNs / 1000;
+        int64_t due = (int64_t)nowNs + ((int64_t)inUs - lead) * 1000;
+        c->heatLocalNs = due > 0 ? (uint64_t)due : 1;
+    }
+    if (c->heatWait && c->state == kNetStarted && nowNs - c->lastSendNs > 100000000ull) {
+        k = CliClock(nowNs);        // round OL1a: between heats: READY (0 while loading) keeps the slot present
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteReadyHeat(&b, &k, c->heatReady), nowNs);
     }
     if (c->state == kNetStarted && !c->localStartNs && c->offsetOk) {
         // tick 0 locally: the server's due time, in our clock, minus the lead (one-way trip + 2 ticks)
@@ -1452,6 +1554,41 @@ void PcNetClientPoll(PcNetClient* c, uint64_t nowNs)
     if (c->lastRecvNs ? nowNs - c->lastRecvNs > 10000000000ull : nowNs - c->openNs > 120000000000ull) {
         fprintf(stderr, "[net] client: the server is silent: giving up\n");
         c->state = kNetFailed;
+    }
+}
+
+void PcNetClientHeatWait(PcNetClient* c, int heat)
+{
+    if (!c->heatWait || heat != c->heatReady) {
+        c->lastSendNs = 0;          // at once
+    }
+    c->heatWait = 1;
+    c->heatReady = heat;
+}
+
+int PcNetClientHeatStartDue(PcNetClient* c, uint64_t nowNs)
+{
+    if (!c->heatPending || !c->heatLocalNs || nowNs < c->heatLocalNs || c->heatStart.heat != c->heatReady) {
+        return -1;
+    }
+    c->heatPending = 0;
+    c->heatWait = 0;
+    c->heat = c->heatStart.heat;
+    c->start = c->heatStart;
+    c->serverTick = c->heatStart.firstTick - 1;     // the clock's base: the server closes the first tick next
+    c->serverTickNs = nowNs;
+    return c->heatStart.firstTick;
+}
+
+void PcNetClientEndReq(PcNetClient* c, uint64_t nowNs)
+{
+    unsigned char out[64];
+    int r;
+    for (r = 0; r < 3 && c->peer >= 0; r++) {
+        PcNetBuf b;
+        PcNetClock k = CliClock(nowNs);
+        PcNetBufInit(&b, out, sizeof out, 0);
+        CliSend(c, out, PcNetWriteEndReq(&b, &k), nowNs);
     }
 }
 
@@ -1691,6 +1828,9 @@ int PcNetClientMustHold(PcNetClient* c, int tick, uint64_t nowNs)
     }
     CliCaughtUp(c, tick, nowNs);
     if (c->ctrl == kNetCtrlPlayer || (c->ctrl == kNetCtrlCatchUp && c->caughtUp)) {
+        if (c->lockFrom >= 0 && tick >= c->lockFrom && tick > c->confirmed) {
+            return 1;               // round OL1a: a heat's last tick: confirmed only (its frame takes every rollback)
+        }
         return c->confirmed >= 0 && tick - c->confirmed > c->holdDepth;   // the rollback ring's reach
     }
     return !Held(c, tick);          // catching up or watching: confirmed ticks only

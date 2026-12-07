@@ -56,7 +56,7 @@ const unsigned short* Text(cOVStateHUD1P* h, const char* id, const char* fallbac
  * picture first dimmed by @p dim (0: not). The draw state is set as onRender2D sets its own (its 640 x 480 view), as
  * pc/tracks' lap texts do.
  */
-void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float scale, float dim)
+void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float scale, float dim, float dy = 0.0f)
 {
     cGame* game = SSXApp ? SSXApp->Game : 0;
     if (!game || !game->ViewMan || !sNetGrMan || !h->mpHUDFont)
@@ -74,7 +74,9 @@ void BigText(cOVStateHUD1P* h, const unsigned short* text, tARGB colour, float s
     top->m_bitGroups[1] = (top->m_bitGroups[1] & ~(3u << 23 | 3u << 20 | 0xFFu << 12 | 0x1Fu << 2)) |
                           2u << 23 | 0x14u << 12 | 5u << 2;
     top->m_bitGroups[2] = (top->m_bitGroups[2] & ~0x3E0u) | (((unsigned int)defs[kElem].layer << 5) & 0x3E0u);
-    gm->SetView1(sNetIdentity);
+    t4Matrix view = sNetIdentity;
+    view.row[3].y += dy;                // round OL1a: a line of the between-heats card, moved down by dy (640 x 480)
+    gm->SetView1(view);
     gm->SetViewportWindow(0.0f, 0.0f, (float)gm->GetScreenWidth(), (float)gm->GetScreenHeight(), 1);
     gm->SetViewportOrthographic(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f, 1, 0);
     if (dim > 0.0f) {
@@ -113,6 +115,33 @@ extern "C" void PcNetDrawBigText(cOVStateHUD1P* h, const char* id, const char* f
     colour.B = b;
     colour.A *= a;
     BigText(h, Text(h, id, fallback, buf, 48), colour, 1.0f, 0.0f);
+}
+
+/**
+ * Round OL1a (pc/net/match.cpp: the between-heats card, drawn over the frozen picture): ASCII @p text in the HUD's big
+ * text at @p scale, in colour (@p r, @p g, @p b) at alpha @p a times the element's, moved @p dy down (the 640 x 480
+ * view), the picture first dimmed by @p dim (0: not).
+ */
+extern "C" void PcNetDrawCardText(cOVStateHUD1P* h, const char* text, float r, float g, float b, float a, float scale,
+                                  float dy, float dim)
+{
+    if (!h || !text)
+        return;
+    unsigned short buf[64];
+    int i = 0;
+    for (; text[i] && i < 63; i++)
+        buf[i] = (unsigned short)(unsigned char)text[i];
+    buf[i] = 0;
+    tARGB colour;
+    cGame* game = SSXApp ? SSXApp->Game : 0;
+    if (!game || !game->ViewMan)
+        return;
+    (game->ViewMan->m_uiNumView == 1 ? D_004768B0 : D_004773F0)[kElem].getColour(colour);
+    colour.R = r;
+    colour.G = g;
+    colour.B = b;
+    colour.A *= a;
+    BigText(h, buf, colour, scale, dim, dy);
 }
 
 /**

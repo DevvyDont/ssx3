@@ -584,6 +584,7 @@ int PcSecFuzz(int seconds)
         SEED(PcNetWriteFrame(&b, &k, &fr))
         SEED(PcNetWriteDesync(&b, &k, &ds))
         SEED(PcNetWriteReady(&b, &k))
+        SEED(PcNetWriteEndReq(&b, &k))
         SEED(PcNetWriteLoading(&b, &k, 50))
         ls.numSlots = 6;
         ls.deadlineMs = 9000;

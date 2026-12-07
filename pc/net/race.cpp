@@ -249,6 +249,7 @@ struct State {
     int results;                    // the results are on (from the race's end to the player's choice or time-out)
     unsigned long long resultsNs;   // when they began
     int resultsOverlay;             // the overlay on top at the last frame (each change is logged)
+    int heatBase;                   // round OL1a: the race tick the barrier's release starts (a later heat's: E + 1)
 };
 State s;
 
@@ -1031,6 +1032,9 @@ extern "C" int PcRaceFormat(const PcRaceDesc* d, char* buf, int size)
     }
     if (d->format)
         n = Add(buf, size, n, "format %s\n", PcNetFormatName(d->format));     // round OM1a
+    n = PcNetMatchFormat(&d->match, buf, size, n);       // round OL1a: heats, contact, the host
+    if (!d->fr.on && d->fr.end > 0)
+        n = Add(buf, size, n, "end %d\n", d->fr.end);      // round OL1a: the host's end (a test stand-in) in any event
     return PcNetFreeRideFormat(&d->fr, buf, size, n);    // round OF1
 }
 
@@ -1093,6 +1097,7 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
     d->intro = 1;
     d->riderStreams = 1;
     d->statsMax = 1;                    // round N3F: a descriptor without the key (older files) gets the default
+    PcNetMatchDescInit(&d->match);      // round OL1a: no match lines
     int line = 0, seen = 0;
     char slotNames[kPcRaceSlots][sizeof d->slot[0].name + 1] = {};   // round N3J: "name" lines, after the slots
     for (const char* p = text; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : 0) {
@@ -1143,6 +1148,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
             ok = ParseLook(a, d);           // round N8
         } else if (!strcmp(key, "format")) {
             ok = PcNetFormatParse(a, &d->format);   // round OM1a: showoff (jam: refused below until round OM1b)
+        } else if ((ok = PcNetMatchParseKey(key, a, &d->match)) >= 0) {
+            // round OL1a: the match's keys (pc/net/match.cpp)
         } else if ((ok = PcNetFreeRideParseKey(key, a, &d->fr)) >= 0) {
             // round OF1: the free ride's keys (pc/net/freeride.cpp)
         } else {
@@ -1179,6 +1186,8 @@ extern "C" int PcRaceParse(const char* text, PcRaceDesc* d, char* err, int errSi
         return 0;
     }
     if (!PcNetFormatCheck(d, err, errSize))     // round OM1a: the format's rules (Showoff: a 1v1 trick event)
+        return 0;
+    if (!PcNetMatchCheck(d, err, errSize))      // round OL1a: the match's rules
         return 0;
     return seen > 0;
 }
@@ -1222,6 +1231,38 @@ extern "C" void PcRaceLeave(const char* why)
     LeaveToMenus(SSXApp->Game, why);
 }
 
+/**
+ * Round OL1a (pc/net/match.cpp): heat @p heat of a match starts: the event restarts as the game's own restart does
+ * (cGame::restart: the partial restart without a reload, the mode handler's heat restart, every rider's boost bar
+ * emptied, the event's start), the race's streams seeded again from (seed, heat) first, and this machine's race goes
+ * back to its load: the barrier (PreEvent) holds it until the start, whose first race tick is @p base.
+ * @return 1
+ */
+namespace {
+void SeedStreams(unsigned int seed, const char* what);     // below (race_seed)
+} // namespace
+
+extern "C" int PcRaceHeatRestart(struct cGame* game, int heat, int base)
+{
+    s.phase = kLoading;
+    s.started = 0;
+    s.introEnded = 0;
+    s.countdown = 0;
+    s.preTicks = 0;
+    s.atFinish = 0;
+    s.resetSeen = 0;
+    s.resetTick = 0x7FFFFFFF;
+    s.heatBase = base;
+    s.heldFrames = 0;
+    SetPadHold(s.desc.intro);
+    PcPreRaceBegin(s.desc.intro && s.local >= 0);
+    HostLog("race", "heat %d: the event restarts (cGame::restart); its first race tick will be %d", heat, base);
+    SeedStreams(s.desc.seed ^ (0x85EBCA6Bu * (unsigned int)heat), "the heat's seeds");
+    PcRollbackFence("a match's next heat");                    // no rollback reaches back past the restart
+    game->restart();
+    return 1;
+}
+
 extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
 {
     if (s.phase != kIdle && !s.finished) {
@@ -1233,6 +1274,7 @@ extern "C" int PcRaceLoad(const PcRaceDesc* d, int localSlot)
     DropRaceTables();                                           // round G2: the previous race's results are over
     PcNetFreeRideLoad(&d->fr, d->location, d->humans);          // round OF1: the free ride's settings, its pool
     PcNetFormatLoad(d);                                         // round OM1a: the trick format (Showoff)
+    PcNetMatchLoad(d);                                          // round OL1a: heats, contact, the host's end
     // the previous race's timeline, pads and cost go; the input files and the log stay for the process
     FileTrack keep[kPcRaceSlots];
     memcpy(keep, s.file, sizeof keep);
@@ -1451,6 +1493,7 @@ extern "C" void PcHook_net_results_highlight(struct cUIState* state, int* first,
 extern "C" void PcHook_net_results_medals(struct cUIState* state)
 {
     cAI* ai = SSXApp && SSXApp->Game ? SSXApp->Game->AI : 0;
+    PcNetMatchResultsScreen(state);                             // round OL1a: a match's rows read its totals
     if (!s.results || !ai || PcNetFormatResultsScreen(state))  // round OM1a: a Showoff's medals and outcome line
         return;
     char* const icon[3] = {str_gold, str_silver, str_bronze};
@@ -1796,6 +1839,36 @@ extern "C" void PcHook_race_boot(struct cSSXApp* app)
     PinBootProfiles("the first front end's start");
 }
 
+namespace {
+
+/**
+ * The race's streams from @p seed (race_seed's, and round OL1a's next heat's: the race seed mixed with the heat), in
+ * the 2003 online game's order: AIsetseed(AIRandSeed), GMsrand(AIrand()); the per-rider streams from (seed, slot),
+ * BXsrand and the cast's stream.
+ */
+void SeedStreams(unsigned int seed, const char* what)
+{
+    unsigned int st[6];
+    cBxPseudoRng_Seed(st, seed);
+    sRoll.on = 0;
+    sRoll.cur = -1;
+    AIsetseed(st);
+    GMsrand(AIrand());
+    for (int k = 0; k < kPcRaceSlots; k++)
+        cBxPseudoRng_Seed(sRoll.rider[k], seed ^ (0x9E3779B9u * (unsigned int)(k + 1)));
+    sRoll.on = s.desc.riderStreams != 0;
+    BXsrand(seed ^ 0xB5297A4Du);           // reproducible presentation from the load on (the cast has its own)
+    cBxPseudoRng_Seed(sRoll.cast, seed ^ 0x6A09E667u);
+    sRoll.castOn = !sCast.off;
+    sCast.draws = 0;
+    ScrambleBx();
+    HostLog("race", "%s: AIRandSeed and BXsrand from 0x%08x, GMsrand(AIrand()), per-rider streams %s, the cast's "
+            "stream %s%s", what, seed, sRoll.on ? "on" : "off", sRoll.castOn ? "on" : "off (SSX3_RACE_CAST=0)",
+            sCast.scramble ? "; BXrandom scrambled (SSX3_RACE_BX_SCRAMBLE)" : "");
+}
+
+} // namespace
+
 /**
  * race_seed (cGame::load, after the offline GMsrand(BXrand())): a descriptor race's streams from its seed, in the
  * 2003 online game's order (cGameComm::syncGame: AIsetseed(AIRandSeed), GMsrand(AIrand())), AIRandSeed being the
@@ -1829,23 +1902,7 @@ extern "C" void PcHook_race_seed(struct cGame* game)
     e = getenv("SSX3_RACE_CAST");
     sCast.off = e && atoi(e) == 0;
     ResetScriptPlays();
-    unsigned int st[6];
-    cBxPseudoRng_Seed(st, s.desc.seed);
-    sRoll.on = 0;
-    sRoll.cur = -1;
-    AIsetseed(st);
-    GMsrand(AIrand());
-    for (int k = 0; k < kPcRaceSlots; k++)
-        cBxPseudoRng_Seed(sRoll.rider[k], s.desc.seed ^ (0x9E3779B9u * (unsigned int)(k + 1)));
-    sRoll.on = s.desc.riderStreams != 0;
-    BXsrand(s.desc.seed ^ 0xB5297A4Du);    // reproducible presentation from the load on (the cast has its own)
-    cBxPseudoRng_Seed(sRoll.cast, s.desc.seed ^ 0x6A09E667u);
-    sRoll.castOn = !sCast.off;
-    sCast.draws = 0;
-    ScrambleBx();
-    HostLog("race", "seeds: AIRandSeed and BXsrand from 0x%08x, GMsrand(AIrand()), per-rider streams %s, the cast's "
-            "stream %s%s", s.desc.seed, sRoll.on ? "on" : "off", sRoll.castOn ? "on" : "off (SSX3_RACE_CAST=0)",
-            sCast.scramble ? "; BXrandom scrambled (SSX3_RACE_BX_SCRAMBLE)" : "");
+    SeedStreams(s.desc.seed, "seeds");
 }
 
 /**
@@ -2381,6 +2438,10 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         s.skippedFrames++;          // round OF1: a free ride's section commit waits for its tick's final inputs
         return 1;
     }
+    if (s.phase == kRunning && !s.finished && PcNetMatchHold(game)) {
+        s.skippedFrames++;          // round OL1a: a heat is over: the card, then the next heat's restart
+        return 1;
+    }
     if (s.phase == kLoading)
         PcPreRaceLoadFrame(game, s.preTicks);                   // round N3G: the intro's skip
     if (s.phase == kLoading && game->mCurrentStateID == kGFSM_PreEvent && game->AI) {
@@ -2400,11 +2461,11 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         }
         s.started = 1;
         s.phase = kRunning;
-        s.offset = s.offsetPre = -game->AI->AITick;
+        s.offset = s.offsetPre = s.heatBase - game->AI->AITick;   // round OL1a: a later heat runs on from E + 1
         s.resetTick = 0x7FFFFFFF;
         s.lastAITick = game->AI->AITick;
-        HostLog("race", "start: race tick 0 = AI tick %d (%llu frames held, %.1f s at the barrier)", game->AI->AITick,
-                s.heldFrames, (HostMonotonicNs() - s.barrierNs) / 1e9);
+        HostLog("race", "start: race tick %d = AI tick %d (%llu frames held, %.1f s at the barrier)", s.heatBase,
+                game->AI->AITick, s.heldFrames, (HostMonotonicNs() - s.barrierNs) / 1e9);
         PcPreRaceRelease();
     }
     if (s.phase == kRunning && !s.finished && s.desc.intro)
@@ -2437,6 +2498,7 @@ extern "C" int PcHook_race_hold(struct cGame* game)
             fflush(s.log);
         PcRaceCrashTest("end", s.curTick);                     // round N10: a test fault (SSX3_NET_SERVER_CRASH)
         LogStandings(game);
+        PcNetMatchLogResults(s.races);                          // round OL1a: a match's heats and standings
         LogPoints(game, "the race's end");
         LogReplayCaches(game);
     }

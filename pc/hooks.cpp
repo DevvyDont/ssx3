@@ -49,6 +49,7 @@
 
 extern "C" void PcInputRecordTick(struct cGame* game);  // pc/record/inputrecord.cpp
 extern "C" void PcNetTickEnd(struct cGame* game);       // pc/net/netgame.cpp
+extern "C" void PcNetMatchTickEnd(struct cGame* game);  // pc/net/match.cpp
 extern "C" void PcTracksTickInput(struct cGame* game);  // pc/tracks/race.cpp
 extern "C" void PcTracksSoundsTick(struct cGame* game); // pc/tracks/sounds.cpp
 extern "C" void PcTracksCameraTick(struct cGame* game); // pc/tracks/tubecam.cpp
@@ -91,6 +92,7 @@ extern "C" void PcHook_tick_end(struct cGame* game)
     PcTracksCameraTick(game);   // the chase camera in a snap box (pc/tracks/tubecam.cpp): presentation only
     PcNetFreeRideTickEnd(game); // a multi-rider free ride's world and session (pc/net/freeride.cpp; re-simulated too)
     PcNetFormatTickEnd(game);   // a Showoff's frozen scores and its log (pc/net/format.cpp; re-simulated too)
+    PcNetMatchTickEnd(game);    // a match's heat ends, its standings, the host's end (pc/net/match.cpp; re-simulated)
     if (PcRollbackTickEnd(game)) {
         return;
     }

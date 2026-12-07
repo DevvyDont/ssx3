@@ -106,6 +106,8 @@ void cOVTemplate_PauseMenu::onCreateScreen()
             }
         }
     }
+    // PC: online, the private lobby's host's End match row (pc/net/pause.cpp)
+    PC_HOOK(pause_menu_text, self->mpPauseScreen, self->mPauseMenuOptions, self->mPauseMenuNumOptions);
     self->mMoveIcons = 1;
     self->mNewMailAlphaDiff = 0.05f;
     self->mNewMailAlpha = 0.0f;

@@ -177,7 +177,7 @@ int PcNetReadHead(PcNetBuf* b, PcNetClock* c)
     c->sendUs = R32(b);
     c->echoUs = R32(b);
     c->holdUs = R32(b);
-    return b->ok && t >= kNetMsgConnect && t <= kNetMsgLoadState ? t : 0;     // round H3: up to the load messages
+    return b->ok && t >= kNetMsgConnect && t <= kNetMsgEndReq ? t : 0;         // round OL1a: up to the host's END
 }
 
 /** The written length, or 0 when the message did not fit. */
@@ -292,7 +292,25 @@ int PcNetReadReject(PcNetBuf* b, PcNetRejectMsg* m)
 
 int PcNetWriteReady(PcNetBuf* b, const PcNetClock* c)
 {
+    return PcNetWriteReadyHeat(b, c, 1);
+}
+
+int PcNetWriteReadyHeat(PcNetBuf* b, const PcNetClock* c, int heat)
+{
     WHead(b, kNetMsgReady, c);
+    W8(b, (unsigned int)heat);
+    return Done(b);
+}
+
+int PcNetReadReady(PcNetBuf* b, int* heat)
+{
+    *heat = b->pos < b->len ? (int)R8(b) : 1;
+    return b->ok;
+}
+
+int PcNetWriteEndReq(PcNetBuf* b, const PcNetClock* c)
+{
+    WHead(b, kNetMsgEndReq, c);
     return Done(b);
 }
 
@@ -302,6 +320,8 @@ int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m)
     W32(b, m->startUs);
     W32(b, m->periodNs);
     W8(b, m->late);
+    W8(b, m->heat);
+    W32(b, (uint32_t)m->firstTick);
     return Done(b);
 }
 
@@ -310,7 +330,11 @@ int PcNetReadStart(PcNetBuf* b, PcNetStartMsg* m)
     m->startUs = R32(b);
     m->periodNs = R32(b);
     m->late = (uint8_t)R8(b);
-    return b->ok && m->periodNs >= 1000000u && m->periodNs <= 100000000u;
+    m->heat = (uint8_t)R8(b);
+    m->firstTick = (int32_t)R32(b);
+    if (!m->heat)
+        m->heat = 1;
+    return b->ok && m->periodNs >= 1000000u && m->periodNs <= 100000000u && m->firstTick >= 0;
 }
 
 int PcNetWriteBye(PcNetBuf* b, const PcNetClock* c, int reason)
@@ -379,6 +403,7 @@ int PcNetWriteFrame(PcNetBuf* b, const PcNetClock* c, PcNetFrameMsg* m)
     W16(b, (uint16_t)m->earlySpread);
     W8(b, m->numSlots);
     W8(b, m->endFlag);
+    W32(b, (uint32_t)m->endTick);
     W32(b, (uint32_t)m->ctrlFrom);
     W8(b, m->numHashes);
     for (i = 0; i < m->numHashes; i++) {
@@ -418,6 +443,7 @@ int PcNetReadFrame(PcNetBuf* b, PcNetFrameMsg* m)
     m->earlySpread = (int16_t)R16(b);
     m->numSlots = (uint8_t)R8(b);
     m->endFlag = (uint8_t)R8(b);
+    m->endTick = (int32_t)R32(b);
     m->ctrlFrom = (int32_t)R32(b);
     m->numHashes = (uint8_t)R8(b);
     if (!b->ok || m->numSlots < 1 || m->numSlots > kNetMaxSlots || m->numHashes > 4 || m->ctrlFrom < kNetCtrlSpectate) {

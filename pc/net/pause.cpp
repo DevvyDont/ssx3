@@ -37,6 +37,14 @@ extern "C" void PcRaceLeave(const char* why);                   // pc/net/race.c
 
 extern "C" int PcRollbackResimulating(void);                    // pc/net/rollback.cpp
 extern "C" int cOVStateManager_pauseOverlayActive(void);
+extern "C" int PcNetRequestEnd(void);                           // pc/net/netgame.cpp (round OL1a)
+extern "C" int PcNetMatchIsHost(int slot);                      // pc/net/match.cpp
+extern "C" int PcRaceLocalSlot(void);                           // pc/net/race.cpp
+struct cUIText;
+struct cUIThing;
+extern "C" cUIThing* cUIScreen_getObjectByHashName(void* self, int hash);
+int GetHashValue32(const char* str) __asm__("GetHashValue32__FPc");
+void cUIText_setAsciiString(cUIText* self, const char* str) __asm__("cUIText_setAsciiString__FP7cUITextPCc");
 int cInput_getState(void* input, int state) __asm__("cInput_getState__FPvi");
 extern void* cOVStateManager_mpPDATemplate;
 int GetHashValue32(const char* name) __asm__("GetHashValue32__FPc");
@@ -66,6 +74,14 @@ const float kMenuAlpha = 0.9f;      ///< the menu's own screens (the rows, Optio
 int sNeutral;                       ///< the menu had the pad: neutral until every button is released
 int sNeutralTicks;
 int sOpens;                         ///< menus opened this run (logged)
+int sEndRow;                        ///< round OL1a: this pause menu shows End match (the private lobby's host)
+int sEndAsk;                        ///< round OL1a: End match chose: the game's Quit dialog asks it
+
+/** Round OL1a: the private lobby's host's own online race (End match is its pause menu's). */
+int HostRacing()
+{
+    return PcNetClientRacing() && PcNetMatchIsHost(PcRaceLocalSlot());
+}
 
 /**
  * Round N3G: SSX3_PAUSE_LOG=1 logs each frame the open pause menu reads Up or Down (a move: online and offline),
@@ -163,6 +179,61 @@ extern "C" void PcHook_pause_menu(int* options, int* count)
     options[1] = kOptOptions;
     options[2] = kOptQuit;
     *count = 3;
+    sEndAsk = 0;
+    sEndRow = HostRacing();
+    if (sEndRow) {
+        options[2] = kOptQuitOnline;    // round OL1a: End match (its label: pause_menu_text), then Quit
+        options[3] = kOptQuit;
+        *count = 4;
+    }
+}
+
+/**
+ * Round OL1a: pause_menu_text (cOVTemplate_PauseMenu::onCreateScreen, after the rows' labels): the private lobby's
+ * host's End match row (option kOptQuitOnline, which no online menu shows otherwise) is labelled.
+ * @param screen  the pause screen (rows "0" .. "7")
+ * @param options the rows' option ids
+ * @param count   the rows
+ */
+extern "C" void PcHook_pause_menu_text(void* screen, int* options, int count)
+{
+    if (!sEndRow || !screen || !options)
+        return;
+    char name[2] = {0, 0};
+    for (int i = 0; i < count && i < 8; i++) {
+        name[0] = (char)('0' + i);
+        cUIThing* row = options[i] == kOptQuitOnline ? cUIScreen_getObjectByHashName(screen, GetHashValue32(name)) : 0;
+        if (row)
+            cUIText_setAsciiString((cUIText*)row, "END MATCH");
+    }
+}
+
+/**
+ * Round OL1a: net_end_title (cOVTemplate_Dialog::onCreateScreen, after the title's switch): the Quit dialog that
+ * End match opened asks about the match instead.
+ * @param title the dialog's title text
+ * @param type  the dialog's type (cOVTemplate_Dialog::kDialogQuit: 1)
+ */
+extern "C" void PcHook_net_end_title(cUIText* title, int type)
+{
+    if (sEndAsk && type == 1 && title)
+        cUIText_setAsciiString(title, "END THE MATCH FOR EVERYONE?");
+}
+
+/**
+ * Round OL1a: net_end_yes (cOVTemplate_Dialog::onWidgetEvent, Yes): End match's Yes: the request goes to the server
+ * (which ends the match for everyone at a shared tick), and the dialog closes back to the race; the game's quit is
+ * not run.
+ * @param type the dialog's type
+ * @return 1 when handled
+ */
+extern "C" int PcHook_net_end_yes(int type)
+{
+    if (!sEndAsk || type != 1)
+        return 0;
+    sEndAsk = 0;
+    PcNetRequestEnd();
+    return 1;
 }
 
 /**
@@ -176,6 +247,10 @@ extern "C" int PcHook_pause_quit(int option)
 {
     if (!PcNetClientRacing() || (option != kOptQuit && option != kOptQuitOnline))
         return 0;
+    if (option == kOptQuitOnline && sEndRow) {
+        sEndAsk = 1;                // round OL1a: End match: the game's yes / no dialog (net_end_title, net_end_yes)
+        return 0;
+    }
     PcNetClientQuit("Quit from the pause menu");
     PcRaceLeave("Quit from the pause menu");
     return 1;

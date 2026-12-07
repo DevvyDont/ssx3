@@ -830,7 +830,9 @@ static void LockstepStartWatchdog(void)
 // SSX3_CTL names a control file, polled twice a second, on both hosts (round T5F6: Linux too, so a run script stops a
 // game the same way on either): "dump" prints the EE thread table and the trap counts (as SIGUSR2 + SIGUSR1 on
 // Linux), "exit" exits through exit(), so the atexit dumps run (as SIGTERM's handler). Windows has no such signals to
-// send a running process. The file is deleted once read.
+// send a running process. "end" (round OL1a): an online server ends the match for everyone (the hub's host's command;
+// pc/net/netgame.cpp reads gHostCtlEnd). The file is deleted once read.
+volatile int gHostCtlEnd;
 static void* CtlThread(void* arg)
 {
     const char* path = arg;
@@ -848,6 +850,9 @@ static void* CtlThread(void* arg)
         if (strncmp(cmd, "dump", 4) == 0) {
             OnDumpSignal(0);
             HwDumpCounts();
+        } else if (strncmp(cmd, "end", 3) == 0) {
+            HostLog("thread", "SSX3_CTL: end (the host ends the match)");
+            gHostCtlEnd = 1;
         } else if (strncmp(cmd, "exit", 4) == 0) {
             HostLog("thread", "SSX3_CTL: exit");
             exit(0);                // the atexit dumps (trap counts, gfx slots) run

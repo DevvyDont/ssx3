@@ -11,13 +11,14 @@
 #include <stdint.h>
 
 enum {
-    kNetProtocolVersion = 9,    ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
+    kNetProtocolVersion = 10,   ///< bumped on any format change; a connect with another version is rejected (N3A: 3;
                                 ///< N3C: 4, the hashes are chained over every tick since the last check; H3: 5, the
                                 ///< load progress messages and START's late flag; N6: 6, the race tables' hash; N8:
                                 ///< 7, the accept's descriptor in parts: the riders' looks made it outgrow one; OF1:
                                 ///< 8, the descriptor's Free Ride lines: freeride, start, session, finish, end; OM1a:
                                 ///< 9, the descriptor's "format" line, and the frames' kNetSlotAuto is simulation input
-                                ///< in a Showoff)
+                                ///< in a Showoff; OL1a: 10, the match lines (heats, heat_score, race_score, contact,
+                                ///< host), START's and READY's heat, FRAME's end tick, the host's END request)
     kNetButtons = 24,           ///< a cInputPad sample's values (INPUT.md: 0-13 buttons, 14-15 triggers, 16-23 sticks)
     kNetMaxSlots = 6,           ///< human slots a frame can carry (a race has 6 riders)
     kNetMaxPacket = 1160,       ///< the largest message: with the 12-byte header and a secure transport's 25 bytes
@@ -46,7 +47,13 @@ enum PcNetMsg {
     kNetMsgCaughtUp = 9,           ///< client -> server: caught up after a drop or a resync (repeated until a ctrlFrom)
     kNetMsgDesync = 10,            ///< client -> server: a hash mismatch and its groups; server -> client: the groups
     kNetMsgLoading = 11,           ///< client -> server: the load's percentage (round H3; every 250 ms while loading)
-    kNetMsgLoadState = 12          ///< server -> client: every slot's load and the deadline (every 250 ms to the start)
+    kNetMsgLoadState = 12,         ///< server -> client: every slot's load and the deadline (every 250 ms to the start)
+    kNetMsgEndReq = 13             ///< round OL1a: client -> server: the private lobby's host's End match
+};
+/** kNetMsgBye's reasons (the byte after the type; 0 a plain goodbye). */
+enum {
+    kNetByeLeave = 0,           ///< the sender leaves (a client's Quit, a server's end)
+    kNetByeHostEnd = 1          ///< round OL1a: server -> client: the host ended the match (between heats)
 };
 
 /** kNetMsgLoadState's per-slot values besides 0 .. 100 (the percentage loaded). */
@@ -119,11 +126,14 @@ struct PcNetRejectMsg {
     uint32_t buildId, dataHash; ///< the server's
     uint32_t tablesHash;        ///< round N6: the server's race tables (PcRaceTablesHash)
 };
-/** kNetMsgStart: tick 0 of the race is due at server time startUs; ticks follow every periodNs. */
+/** kNetMsgStart: tick firstTick of the race (0, a later heat's E + 1) is due at server time startUs; ticks follow
+ *  every periodNs. */
 struct PcNetStartMsg {
     uint32_t startUs, periodNs;
     uint8_t late;               ///< round H3: 1: the race started without this client (the load deadline); its slot is
                                 ///< the bot's from tick 0, and the client catches up as a rejoin does
+    uint8_t heat;               ///< round OL1a: the heat this start begins (1: the race's first; 0 read as 1)
+    int32_t firstTick;          ///< round OL1a: its first race tick (0 for the first heat)
 };
 
 /** kNetMsgLoadState (round H3): each slot's load (0 .. 100, kNetLoad*), the ms left before the deadline. */
@@ -164,6 +174,7 @@ struct PcNetFrameMsg {
     int16_t earlyMean;          ///< the client's inputs' arrival: mean earliness of the last 15, 1/256 tick
     int16_t earlySpread;        ///< mean minus the 1st percentile over the last 2 s, 1/256 tick (0x7FFF: no data)
     uint8_t numSlots, endFlag;  ///< endFlag: 1 when the server has ended the race (at serverTick)
+    int32_t endTick;            ///< round OL1a: the host's end: the last race tick of the match (-1: none)
     int32_t ctrlFrom;           ///< the first tick the recipient's input drives its slot (or kNetCtrlBot, -Spectate)
     int32_t firstTick;
     uint8_t count;
@@ -213,6 +224,10 @@ int PcNetWriteConnect(PcNetBuf* b, const PcNetClock* c, const PcNetConnectMsg* m
 int PcNetWriteAccept(PcNetBuf* b, const PcNetClock* c, const PcNetAcceptMsg* m);
 int PcNetWriteReject(PcNetBuf* b, const PcNetClock* c, const PcNetRejectMsg* m);
 int PcNetWriteReady(PcNetBuf* b, const PcNetClock* c);
+/** Round OL1a: READY with the heat the sender is at the barrier of (0: none yet: a keep-alive between heats). */
+int PcNetWriteReadyHeat(PcNetBuf* b, const PcNetClock* c, int heat);
+/** Round OL1a: the host's END request (no body). */
+int PcNetWriteEndReq(PcNetBuf* b, const PcNetClock* c);
 int PcNetWriteStart(PcNetBuf* b, const PcNetClock* c, const PcNetStartMsg* m);
 int PcNetWriteBye(PcNetBuf* b, const PcNetClock* c, int reason);
 int PcNetWriteCaughtUp(PcNetBuf* b, const PcNetClock* c, int32_t simTick);
@@ -231,6 +246,8 @@ int PcNetReadConnect(PcNetBuf* b, PcNetConnectMsg* m);
 int PcNetReadAccept(PcNetBuf* b, PcNetAcceptMsg* m);
 int PcNetReadReject(PcNetBuf* b, PcNetRejectMsg* m);
 int PcNetReadStart(PcNetBuf* b, PcNetStartMsg* m);
+/** Round OL1a: READY's heat (1 when the body is empty). */
+int PcNetReadReady(PcNetBuf* b, int* heat);
 int PcNetReadBye(PcNetBuf* b, int* reason);
 int PcNetReadCaughtUp(PcNetBuf* b, int32_t* simTick);
 int PcNetReadDesync(PcNetBuf* b, PcNetDesyncMsg* m);

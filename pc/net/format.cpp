@@ -46,6 +46,7 @@
 
 #include "../../host/plat/hostlog.h"
 #include "format.h"
+#include "match.h"
 #include "pc_hook.h"
 #include "race.h"
 #include "rollback.h"
@@ -253,6 +254,11 @@ void Decide(const cAI* ai, int rank)
         r[k] = p->mAIIndex;
         fin[k] = !cGameModeMan::bDidNotFinish[r[k]];
         sc[k] = fin[k] ? cGameModeMan::uiFinalScores[r[k]] : 0u;
+        int total, any;
+        if (PcNetMatchSlotTotal(k, &total, &any)) {             // round OL1a: a match over heats: its totals
+            fin[k] = any;
+            sc[k] = (unsigned int)total;
+        }
         sSim.score[k] = (int)sc[k];
     }
     if (!fin[0] && !fin[1])
@@ -428,6 +434,27 @@ extern "C" void PcNetFormatRollRange(unsigned int* lo, unsigned int* hi)
     *hi = sCfg.format == kPcRaceFormatShowoff ? *lo + (unsigned int)sizeof sSim : *lo;   // none outside a Showoff
 }
 
+extern "C" void PcNetFormatHeatRestart(int heat, int base)
+{
+    if (!PcNetFormatShowoff())
+        return;
+    for (int k = 0; k < kSlots; k++) {
+        if (sSim.autoNow[k]) {
+            sSim.frozen[k] = 0;         // the new heat's score starts at 0: held there while the bot rides
+            sSim.autoFrom[k] = base;
+        }
+        sSim.finished[k] = 0;
+        sSim.score[k] = 0;
+        sSim.endedAuto[k] = 0;
+    }
+    sSim.outcome = kOutcomeNone;
+    sSim.winner = -1;
+    sCfg.loggedTick = base - 1;
+    sCfg.lastHits[0] = sCfg.lastHits[1] = 0;
+    HostLog("showoff", "heat %d from race tick %d: P1 %s, P2 %s", heat, base, sSim.autoNow[0] ? "on AUTO (frozen at 0)"
+            : "playing", sSim.autoNow[1] ? "on AUTO (frozen at 0)" : "playing");
+}
+
 extern "C" int PcNetFormatSlotAuto(int slot)
 {
     return PcNetFormatShowoff() && slot >= 0 && slot < kSlots && sSim.autoNow[slot];
@@ -493,6 +520,8 @@ extern "C" void PcHook_net_trick_ranked(int rider)
  */
 extern "C" int PcHook_net_contact_off(struct cRider* a, struct cRider* b)
 {
+    if (PcNetMatchContactOff())
+        return 1;                       // round OL1a: `contact 0`: every pair ghosted, in races and trick events
     if (!sSim.on || !PcNetFormatShowoff())
         return 0;
     const cAI* ai = Ai();

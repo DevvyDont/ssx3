@@ -76,6 +76,12 @@ void PcNetFormatTickEnd(struct cGame* game);
 /** The simulation state the rollback keeps (pc/net/rollback.cpp's set): one page in a Showoff, none otherwise. */
 void PcNetFormatRollRange(unsigned int* lo, unsigned int* hi);
 
+/**
+ * Round OL1a (pc/net/match.cpp): heat @p heat of a match restarts at race tick @p base. A slot still on AUTO stays
+ * frozen, at the new heat's starting score (0), and ghosted; each slot's finish and the result are the new heat's.
+ */
+void PcNetFormatHeatRestart(int heat, int base);
+
 /** True while @p slot's rider rides under the server's bot with its score frozen (the nametags' AUTO mark). */
 int PcNetFormatSlotAuto(int slot);
 

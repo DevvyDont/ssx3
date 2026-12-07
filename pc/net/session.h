@@ -90,6 +90,8 @@ struct PcNetServerClient {
     uint32_t nInputs, nLate, nMissing, nCarried, nAhead, nDup;   ///< statistics
     int loadPct;                ///< round H3: the newest kNetMsgLoading (0 .. 100)
     int late;                   ///< round H3: not ready at the start (the deadline): the bot's from tick 0
+    int readyHeat;              ///< round OL1a: the newest heat whose barrier the client reported (READY's heat)
+    int heatGo;                 ///< round OL1a: an input at or past the heat's first tick came (START is not resent)
 };
 
 /** The server. */
@@ -118,6 +120,9 @@ struct PcNetServer {
     uint64_t loadDeadlineNs;    ///< round H3: when the late slots are left to the bot (0: no deadline runs)
     uint64_t loadSentNs;        ///< the newest kNetMsgLoadState round
     uint64_t loadCapNs;         ///< round N5: when the load cap falls (0: none; cfg.loadCapMs after the open)
+    int heat;                   ///< round OL1a: the heat started last (1: the first; START carries it)
+    int heatFirst;              ///< round OL1a: its first race tick
+    int endReqSlot;             ///< round OL1a: the slot whose END request came (-1: none; the caller checks the host)
 };
 
 /** Opens the server's socket. @return 0, or -1 */
@@ -128,6 +133,15 @@ void PcNetServerPoll(PcNetServer* s, uint64_t nowNs);
 
 /** True when every human slot has a client that reported ready (at the load barrier). */
 int PcNetServerAllReady(const PcNetServer* s);
+/**
+ * Round OL1a: true when every human slot that a present player holds (not absent, not on the bot) has reported the
+ * barrier of heat @p heat (READY's heat). The bot's slots ride on without one.
+ */
+int PcNetServerHeatReady(const PcNetServer* s, int heat);
+/** Round OL1a: heat @p heat starts: its first race tick @p firstTick is due at @p startNs (START, resent). */
+void PcNetServerHeatStart(PcNetServer* s, int heat, int firstTick, uint64_t startNs);
+/** Round OL1a: says goodbye to every client with @p reason (kNetByeHostEnd: the host ended the match). */
+void PcNetServerBye(PcNetServer* s, int reason);
 
 /** Round H3: true once the load deadline has passed (cfg.loadWaitMs after the first ready player), or (round N5) the
  *  load cap (cfg.loadCapMs after the open). */
@@ -274,8 +288,22 @@ struct PcNetClient {
     PcNetLoadStateMsg load;     ///< the server's newest kNetMsgLoadState (numSlots 0: none yet)
     uint64_t loadNs;            ///< when it came
     int late;                   ///< the start said late: this slot is the bot's from tick 0 until the handover
+    int heat;                   ///< round OL1a: the heat started (1: the first)
+    int heatReady;              ///< round OL1a: the heat whose barrier this client is at (READY's; 0 while loading)
+    int heatWait;               ///< round OL1a: between heats: READY(heatReady) every 100 ms keeps the slot present
+    int heatPending;            ///< round OL1a: a later heat's START came (heatStart), not due yet
+    PcNetStartMsg heatStart;
+    uint64_t heatLocalNs;       ///< when its first tick is due locally (0: not computed yet)
+    int byeReason;              ///< the server's goodbye's reason (kNetBye*; -1: none)
+    int lockFrom;               ///< round OL1a: from this tick only confirmed ticks begin (-1: none; a heat's end)
 };
 
+/** Round OL1a: between heats: the client is at heat @p heat's barrier (0: still loading), kept present meanwhile. */
+void PcNetClientHeatWait(PcNetClient* c, int heat);
+/** Round OL1a: a later heat's start is due: the client's heat and clock move to it. @return its first tick, or -1 */
+int PcNetClientHeatStartDue(PcNetClient* c, uint64_t nowNs);
+/** Round OL1a: the private lobby's host asks the server to end the match (End match). */
+void PcNetClientEndReq(PcNetClient* c, uint64_t nowNs);
 /**
  * Opens the client's socket (any local port) and starts connecting to @p hostPort ("host:port").
  * @param wantSlot the human slot wanted, -1 for any

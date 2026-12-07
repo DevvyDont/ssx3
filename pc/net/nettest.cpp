@@ -156,6 +156,23 @@ void TestCodecs(void)
         CHECK(PcNetReadHead(&b, &k2) == kNetMsgAccept && !PcNetReadAccept(&b, &got),
               "accept part past the end refused");
     }
+    {   // round OL1a: protocol 10's heats: START's heat and first tick, READY's heat, the host's END request
+        PcNetStartMsg st = {5, 16683333, 0, 2, 4050}, st2;
+        int heat = -1;
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteStart(&b, &k, &st);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgStart && PcNetReadStart(&b, &st2) && st2.heat == 2
+              && st2.firstTick == 4050, "start's heat and first tick");
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteReadyHeat(&b, &k, 3);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgReady && PcNetReadReady(&b, &heat) && heat == 3, "ready's heat");
+        PcNetBufInit(&b, buf, sizeof buf, 0);
+        n = PcNetWriteEndReq(&b, &k);
+        PcNetBufInit(&b, buf, sizeof buf, n);
+        CHECK(PcNetReadHead(&b, &k2) == kNetMsgEndReq, "the host's end request's type");
+    }
     {   // round H3: protocol 5's load messages and START's late byte
         PcNetStartMsg st = {5, 16683333, 1}, st2;
         PcNetLoadStateMsg ls, ls2;

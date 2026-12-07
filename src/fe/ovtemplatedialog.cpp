@@ -1996,6 +1996,7 @@ void cOVTemplate_Dialog::onCreateScreen()
         text->setUnicodeStringByID(GetHashValue32(str_kT_OVRCMNQuitComp));
         break;
     }
+    PC_HOOK(net_end_title, text, mDialogType); // PC: online, End match asks about the match (pc/net/pause.cpp)
 }
 #endif
 
@@ -2134,6 +2135,10 @@ void cOVTemplate_Dialog::onWidgetEvent(cUIThing* w, unsigned int ev)
         switch (w->mMiscData) {
         case 0:
             mRemovePDA = 1;
+            if (PC_HOOK_HANDLED(net_end_yes, mDialogType)) { // PC: online, End match's Yes (pc/net/pause.cpp)
+                Pop_20D5A8();
+                break;
+            }
             switch (mDialogType) {
             case 0: {
                 int kind = cBENewRaceInterface_newRace.cGameEvent;
