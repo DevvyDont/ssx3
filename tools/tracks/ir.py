@@ -65,6 +65,8 @@ SCHEMA_135 = "1.35.0"        # written when a toggle has a `delay` or a `script`
                              # the applied effect's animation; IR.md 44, round T7F)
 SCHEMA_136 = "1.36.0"        # written when the sounds chunk has `box_hits` or a world `vanish` (SSX 2000's hit chains'
                              # sounds; IR.md 45, round T7H)
+SCHEMA_137 = "1.37.0"        # written when a toggle trigger has `speed_min` or `speed_max` (SSX 2000's rider speed
+                             # test, record 4; IR.md 46, round T7H)
 MAGIC = b"TIR1"
 CHUNK_HDR = struct.Struct("<4s12sHHIII")        # magic, kind, record version, 0, record size, count, 0
 
@@ -480,6 +482,12 @@ def _has_134(ir):
     return "reset_from_rest" in ir.manifest.get("rider_rules", {})
 
 
+def _has_137(ir):
+    """Whether the IR uses schema 1.37 (IR.md 46): a toggle trigger with `speed_min` or `speed_max`."""
+    return any(b.get("kind") == "toggle" and any("speed_min" in t or "speed_max" in t for t in b.get("triggers", []))
+               for b in (ir.behaviours or {}).get("behaviours", []))
+
+
 def _has_136(ir):
     """Whether the IR uses schema 1.36 (IR.md 45): sounds.json with `box_hits` or a world `vanish`."""
     so = ir.sounds or {}
@@ -507,7 +515,8 @@ def write(ir, out):
     out = Path(out)
     files = encode_files(ir)
     m = dict(ir.manifest)
-    m["schema"] = SCHEMA_136 if _has_136(ir) else SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
+    m["schema"] = SCHEMA_137 if _has_137(ir) else SCHEMA_136 if _has_136(ir) else \
+        SCHEMA_135 if _has_135(ir) else SCHEMA_134 if _has_134(ir) else \
         SCHEMA_133 if _has_133(ir) else \
         SCHEMA_132 if _has_132(ir) else \
         SCHEMA_130 if any(r.get("report") for r in ir.collision["records"]) else \

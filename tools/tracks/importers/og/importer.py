@@ -41,7 +41,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 9            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 10           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -56,6 +56,7 @@ IMPORTER_VERSION = 9            # 1: the first slice (round T7A): terrain, light
                                 # start script (ogbehaviours.twins, ogscripts; OG.md 18.2)
                                 # 9: the sounds (round T7H): the course bank (BNKl version 4) converted to a version-5
                                 # subset, the hit chains' sounds as box hits (ogsounds.py, IR 1.36; OG.md 19)
+                                # 10: the rider speed tests (record 4) on the toggles' trigger boxes (IR 1.37; OG.md 19.4)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)

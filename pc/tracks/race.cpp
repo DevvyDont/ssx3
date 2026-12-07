@@ -165,6 +165,8 @@ struct Trigger {
     ResetVolume box;
     unsigned int group;
     int slot;               ///< the group's entry in DelayTick::hit (a delayed group), or -1: its actions at once
+    float speedMin;         ///< version 19: the hitting rider's least |velocity| (cm/s; SSX 2000's speed test), or 0
+    float speedMax;         ///< version 19: its greatest |velocity| (cm/s), or 0: none
 };
 struct Target {
     unsigned int handle;    ///< index << 8 | section, as the world cache's tables are indexed
@@ -200,9 +202,9 @@ enum {
     kMaxTris = 4096,        ///< mesh reset volumes' triangles (COMPILER.md 13 lists each world's count)
     kMaxPickups = 256,      ///< the gems of one world (Garibaldi 79, Pipedream 62)
     kNoScript = -1,         ///< a target with no start script (version 18)
-    kMaxDelayed = 32,       ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris)
+    kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
     kDelayRing = 256,       ///< the delayed groups' per-tick state ring (ticks; deeper than any rollback, checked)
-    kBehVersion = 18,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 19,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -212,6 +214,8 @@ enum {
                             ///< kRuleRailBoardSpheres; 15 (T5F6): a pickup's animated part (SpinBox); 16
                             ///< (T5F15): a reset volume's Tricky test (TrickyTouches); 17 (T7D): a force's
                             ///< kForceRandom, the rules word's kRuleResetOwnPath; 18 (T7F): a toggle target's delay
+                            ///< and start script; 19 (T7H): a toggle trigger's speed test (kTriggerSize19)
+    kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
     kBehHeader2 = 32,
@@ -565,6 +569,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         vsize = kVolumeSize16;
     const unsigned int psize = ver >= 15 ? kPickupSize15 : ver >= 11 ? kPickupSize11 : kPickupSize;
     const unsigned int gsize = ver >= 18 ? kTargetSize18 : 12;
+    const unsigned int tsize = ver >= 19 ? kTriggerSize19 : 52;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
                                 kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
@@ -576,7 +581,7 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
         ntri > kMaxTris || (passes && !(lap > 0.0f)) ||
         ncr > (unsigned int)PcTracksHitsMax() || npk > kMaxPickups || clock > 360000 ||
         (medals[0] && !(medals[2] > 0 && medals[2] <= medals[1] && medals[1] <= medals[0])) ||
-        len != (unsigned int)(p - buf) + vsize * n + fsize * nf + 52 * nt + gsize * ng + 36 * ntri +
+        len != (unsigned int)(p - buf) + vsize * n + fsize * nf + tsize * nt + gsize * ng + 36 * ntri +
                    kCrackedSize * ncr + psize * npk)
         HostFatal("tracks", "%s: %s: %u volumes, %u forces, %u triggers, %u targets, %u passes, %u triangles in %u "
                   "bytes", world, want, n, nf, nt, ng, passes, ntri, len);
@@ -649,10 +654,16 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     }
     if (tri != ntri)
         HostFatal("tracks", "%s: %s: %u triangles, %u of them used", world, want, ntri, tri);
-    for (unsigned int i = 0; i < nt; i++, p += 52) {
-        ReadBox(p, sRace.trigger[i].box);
-        sRace.trigger[i].group = Le32(p + 48);
-        sRace.trigger[i].slot = -1;
+    for (unsigned int i = 0; i < nt; i++, p += tsize) {
+        Trigger& tr = sRace.trigger[i];
+        ReadBox(p, tr.box);
+        tr.group = Le32(p + 48);
+        tr.slot = -1;
+        tr.speedMin = tsize >= kTriggerSize19 ? LeF(p + 52) : 0.0f;
+        tr.speedMax = tsize >= kTriggerSize19 ? LeF(p + 56) : 0.0f;
+        if (!(tr.speedMin >= 0.0f && tr.speedMin < 1e5f) || !(tr.speedMax >= 0.0f && tr.speedMax < 1e5f))
+            HostFatal("tracks", "%s: %s: toggle trigger %u: speed test %g / %g cm/s", world, want, i,
+                      (double)tr.speedMin, (double)tr.speedMax);
     }
     int nDelayed = 0;
     unsigned int delayedGroup[kMaxDelayed];
@@ -1016,9 +1027,23 @@ DelayTick* DelayState(int tick)
 }
 
 /**
- * The toggles: a rider inside a trigger box applies its group's actions to the group's instance records. A delayed
- * group (version 18) only records the AI tick of its first hit; its actions apply on the tick its delay ends (SSX
- * 2000's effect player waking from its wait: DelayTicks after the hit), whoever is where then.
+ * Whether rider @p r passes trigger @p tr's speed test (version 19; SSX 2000's record 4, 0x12321c: the rider's +224,
+ * the length of its velocity +208, against the least / greatest speed; an untested trigger passes).
+ */
+int SpeedOk(const Trigger& tr, const cRider* r)
+{
+    if (tr.speedMin <= 0.0f && tr.speedMax <= 0.0f)
+        return 1;
+    const t4Vector& v = r->mVelocity;
+    const float sp = __builtin_sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
+    return !(tr.speedMin > 0.0f && sp < tr.speedMin) && !(tr.speedMax > 0.0f && tr.speedMax < sp);
+}
+
+/**
+ * The toggles: a rider inside a trigger box (and passing its speed test, version 19) applies its group's actions to
+ * the group's instance records. A delayed group (version 18) only records the AI tick of its first hit; its actions
+ * apply on the tick its delay ends (SSX 2000's effect player waking from its wait: DelayTicks after the hit), whoever
+ * is where then.
  */
 void Toggles(cGame* game, cAI* ai)
 {
@@ -1031,7 +1056,7 @@ void Toggles(cGame* game, cAI* ai)
         for (int i = 0; i < ai->NumberOfRidersAllocated && i < 6 && who < 0; i++) {
             const cRider* r = ai->Riders[i];
             const float p[3] = {r ? r->mPosition.x : 0.0f, r ? r->mPosition.y : 0.0f, r ? r->mPosition.z : 0.0f};
-            if (r && Inside(tr.box, p))
+            if (r && Inside(tr.box, p) && SpeedOk(tr, r))
                 who = i;
         }
         if (who < 0)

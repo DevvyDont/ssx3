@@ -38,9 +38,12 @@ ogobjects.py) and the .wdr models' mesh boxes. What each record does was read in
 - Dead toggles (`toggle` hide + no_collision): a hit chain that makes another instance dead (type 6 -> an effect
   holding State 2), or its own drawn or solid instance dead (a breakable, a trigger that disappears). A State 2 behind
   waits alone (record 3: the player sleeps, 0x12320c; its countdown 0x122f48 takes 1/60 s a frame) is a delayed
-  toggle (`delay`, the waits' sum in s; round T7F: Elysium's finish iris dies 2 s after its first trigger); one behind
-  a speed test (4: Mesa's rolling pipes break at 75 km/h, 2 s later) and every other record after a wait are listed,
-  not run. OG's hit
+  toggle (`delay`, the waits' sum in s; round T7F: Elysium's finish iris dies 2 s after its first trigger). A rider
+  speed test (record 4 of kind 0, 0x12321c: flags 1 ends the effect when the rider's speed +224, |velocity| in cm/s,
+  is below f32 +12 km/h x 27.7778 (gp-29980); flags 0 when it is above +12 as given) gates what follows it: the
+  trigger boxes of the toggles it makes carry `speed_min` / `speed_max` (cm/s; IR 1.37, round T7H: Mesa's rolling
+  pipes die 2 s after a hit at 75 km/h, Merquery's sewer wall trigger at 60 km/h). A random test (kind 1) and every
+  other record after a wait are listed, not run. OG's hit
   runs the chain before the solid response (0x10f6d4 tests the solid bit after 0x122e10), so the trigger box is the
   object's collision box grown by the rider's sphere (Tricky's and SSX 3's 100 cm, RIDER_SPHERE) [I: OG's sphere].
 Every other node and record goes to `unsupported` with its count (OG.md 15 has the table).
@@ -52,6 +55,7 @@ from collections import Counter
 import race as tricky_race          # importers/tricky: mesh_tris (a mesh's world triangles)
 
 NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8, RESET = 0, 2, 3, 4, 6, 8, 12
+KMH = 27.7778                       # gp-29980 (SLUS_200.95): km/h -> cm/s, the speed test's flags 1
 SOUND = 7                   # played by ogsounds.py's box hits (round T7H)
 GEM, SPEED, TRICK = 13, 16, 17
 PICKUPS = {GEM: 'trick_multiplier', SPEED: 'speed_boost', TRICK: 'trick_boost'}
@@ -245,12 +249,27 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         now, _ = ungated(records(fx, e))
         return any(k == STATE and len(b) >= 8 and _i(b, 8) == STATE_DEAD for k, b in nodes(now))
 
-    def dead_later(e):
-        """The seconds after which effect @p e makes its owner dead when only waits stand before its State 2 (record
-        3: the player sleeps f32 s, 0x12320c; no speed test, record 4, before it: 0x12321c ends the effect on a
-        failed test, which a delay cannot stand for), or None (dead at once, never, or behind a speed test)."""
+    def speed_gate(recs):
+        """A rider speed test standing first among @p recs' gated records (record 4 of kind 0, flags 0 or 1:
+        0x12321c), or None: (('speed_min' or 'speed_max', the cm/s bits), the records it runs at once (up to the next
+        wait or test), every record after it)."""
+        now, gated = ungated(recs)
+        if not gated or recs[len(now)][0] != SPEED_TEST:
+            return None
+        b = recs[len(now)][1]
+        if len(b) < 12 or _i(b, 4) != 0 or _i(b, 8) not in (0, 1):
+            return None
+        gate = ('speed_min', _h(_f(b, 12) * KMH)) if _i(b, 8) == 1 else ('speed_max', _h(_f(b, 12)))
+        after = recs[len(now) + 1:]
+        return gate, ungated(after)[0], after
+
+    def dead_later(e, recs=None):
+        """The seconds after which effect @p e (or the records @p recs) makes its owner dead when only waits stand
+        before its State 2 (record 3: the player sleeps f32 s, 0x12320c; no speed test, record 4, before it: 0x12321c
+        ends the effect on a failed test, which a delay cannot stand for), or None (dead at once, never, or behind a
+        speed test)."""
         t = 0.0
-        for k, (typ, b) in enumerate(records(fx, e)):
+        for k, (typ, b) in enumerate(records(fx, e) if recs is None else recs):
             if typ == SPEED_TEST:
                 return None
             if typ == WAIT and len(b) >= 4:
@@ -258,6 +277,22 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
             elif typ == NODE and len(b) >= 8 and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD:
                 return t if t > 0 else None
         return None
+
+    def apply_to(t, b, ins, src, me, gate):
+        """An apply record (6) @p b of @p ins's hit chain: the dead toggle it makes on its target (behind rider speed
+        test @p gate or None), the forces it would start listed."""
+        tc, ti = struct.unpack_from('<H', b, 0)[0], struct.unpack_from('<H', b, 4)[0]   # u16 +4, u16 +8
+        te = _i(b, 12)
+        tgt = by_ck.get((tc, ti))
+        if tgt is None or not 0 <= te < len(fx['effect_index']):
+            other['an apply record to a missing instance or effect'] += 1
+            return
+        later = None if dead(te) else dead_later(te)
+        if (dead(te) or later is not None) and sid(tc, ti) in ir_ids:
+            toggles.setdefault((tc, ti, later or 0.0, gate), []).append((ins, src, me, te))
+        for kind, _ in nodes(records(fx, te)):
+            if kind in FORCE_NODES:
+                started['%s started on another object by a hit' % FORCE_NODES[kind]] += 1
     for cell, k, ins in instances:
         if not ins['flags'] & F_HITS or ins['method'] == M_NONE or not 0 <= ins['slots'] < len(fx['slots']):
             continue                # no hit report or no collision: its hit effect never runs
@@ -266,11 +301,19 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
             continue
         recs, gated = ungated(records(fx, e))
         own_later = dead_later(e) if gated and not dead(e) else None
+        sg = speed_gate(records(fx, e))
+        sg_dead = sg is not None and any(k2 == STATE and len(b) >= 8 and _i(b, 8) == STATE_DEAD for k2, b in
+                                         nodes(sg[1]))
+        sg_later = None if sg is None or sg_dead else dead_later(e, sg[2])
         if gated:
             later = records(fx, e)[len(recs):]
-            for t, b in later:
+            for n2, (t, b) in enumerate(later):
                 if own_later is not None and t == NODE and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD:
                     continue        # a delayed dead toggle on its own instance (below)
+                if sg is not None and (n2 == 0 or (t == NODE and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD and
+                                                   (sg_dead or sg_later is not None)) or
+                                       (t == APPLY and n2 <= len(sg[1]))):
+                    continue        # the speed test and the dead toggles / applies it gates (below)
                 what = 'node %d (%s)' % (_i(b, 4), NODE_NAMES.get(_i(b, 4), '?')) if t == NODE else \
                     'record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))
                 other['%s after a wait or a speed test' % what] += 1
@@ -337,39 +380,42 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         if (is_dead or any(t == APPLY for t, _ in recs)) and nm in keep_shown:
             other['the dead toggles of %s (kept shown: --keep-shown)' % nm] += 1
             continue
-        if (is_dead or own_later is not None) and not picks:
-            if me in ir_ids and ins['flags'] & (F_DRAWN | F_SOLID):
-                toggles.setdefault((cell, k, own_later or 0.0), []).append((ins, src, me, None))
-                for ck, te in _debris(fx, recs, by_ck):
-                    if sid(*ck) in ir_ids and (ck, te) not in debris.get((cell, k, own_later or 0.0), []):
-                        debris.setdefault((cell, k, own_later or 0.0), []).append((ck, te))
-            else:
-                other['a hit-only object that disappears'] += 1
+        chains = [(recs, is_dead, own_later, None)]
+        if sg is not None:
+            chains.append((sg[1], sg_dead, sg_later, sg[0]))     # what the rider speed test gates
+        for now, own_dead, own_l, gate in chains:
+            if (own_dead or own_l is not None) and not picks:
+                key = (cell, k, own_l or 0.0, gate)
+                if me in ir_ids and ins['flags'] & (F_DRAWN | F_SOLID):
+                    toggles.setdefault(key, []).append((ins, src, me, None))
+                    for ck, te in _debris(fx, now, by_ck):
+                        if sid(*ck) in ir_ids and (ck, te) not in debris.get(key, []):
+                            debris.setdefault(key, []).append((ck, te))
+                else:
+                    other['a hit-only object that disappears'] += 1
+            if gate is not None:
+                for t, b in now:
+                    if t == APPLY and len(b) >= 12:
+                        apply_to(t, b, ins, src, me, gate)
         for t, b in recs:
             if t == APPLY and len(b) >= 12:
-                tc, ti = struct.unpack_from('<H', b, 0)[0], struct.unpack_from('<H', b, 4)[0]   # u16 +4, u16 +8
-                te = _i(b, 12)
-                tgt = by_ck.get((tc, ti))
-                if tgt is None or not 0 <= te < len(fx['effect_index']):
-                    other['an apply record to a missing instance or effect'] += 1
-                    continue
-                later = None if dead(te) else dead_later(te)
-                if (dead(te) or later is not None) and sid(tc, ti) in ir_ids:
-                    toggles.setdefault((tc, ti, later or 0.0), []).append((ins, src, me, te))
-                for kind, _ in nodes(records(fx, te)):
-                    if kind in FORCE_NODES:
-                        started['%s started on another object by a hit' % FORCE_NODES[kind]] += 1
+                apply_to(t, b, ins, src, me, None)
             elif t not in PICKUPS and t not in (NODE, RESET, APPLY, SOUND):     # sounds: ogsounds.py (T7H)
                 other['record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))] += 1
-    for (tc, ti, later), trig in toggles.items():
+    for (tc, ti, later, gate), trig in toggles.items():
         boxes = []
         for ins, src, who, _ in trig:
             centre, axes = _trigger_box(ins, fx, models)
             boxes.append({'centre': centre, 'axes': axes, 'instance': who})
+            if gate is not None:
+                boxes[-1][gate[0]] = gate[1]    # IR 1.37: the hitting rider's speed test (0x12321c)
         tid = sid(tc, ti)
         t = {'kind': 'toggle', 'actions': ['hide', 'no_collision'], 'instances': [tid], 'triggers': boxes,
              'source': trig[0][1]}
         src_p = {'name': names.get((tc, ti)) or '', 'node': 'State 2 (DeadNode)', 'triggers': len(boxes)}
+        if gate is not None:
+            src_p['speed_test'] = 'og:%s:elf:0x12321c (rider +224 vs f32 +12; flags 1: x gp-29980 27.7778)' % SERIAL
+            mapped['speed-tested dead toggle'] += 1
         if later:
             t['delay'] = _h(later)      # IR 1.35: the group's first hit, then the waits (OG.md 17.1)
             src_p['delay'] = 'og:%s:elf:0x12320c wait, 0x122f48 countdown (gp-29984, 1/60 s)' % SERIAL
@@ -380,7 +426,7 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         prov.setdefault('behaviours', []).append({'id': tid, 'src': src_p})
         applied = sorted({te for _, _, _, te in trig if te is not None})
         items = [((tc, ti), applied[0])] if applied else []
-        items += debris.get((tc, ti, later), [])
+        items += debris.get((tc, ti, later, gate), [])
         if starts is not None and items:
             starts.append((t, items))
             if len(applied) > 1:

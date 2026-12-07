@@ -559,6 +559,11 @@ def check_behaviours(ir, errs, info):
             if not isinstance(v.get("triggers"), list) or bool(v["triggers"]) == anim or \
                     any(not isinstance(t, dict) or not _box_ok(t) for t in v["triggers"]):
                 errs.append("%s: trigger boxes (none for anim)" % e)
+            for t in v.get("triggers") or []:   # IR 1.37: the hitting rider's speed test (cm/s)
+                sp = [t[k] for k in ("speed_min", "speed_max") if isinstance(t, dict) and k in t]
+                if sp and (anim or _hexes(sp, len(sp)) is None or any(not 0 < x < 1e5 for x in _hexes(sp, len(sp)))
+                           or _schema(ir) < (1, 37)):
+                    errs.append("%s: a trigger's speed_min / speed_max (IR 1.37): cm/s, 0 < speed < 100000" % e)
             if "delay" in v:            # IR 1.35: seconds from the group's first hit to its actions
                 d = _hexes([v["delay"]], 1)
                 if anim or d is None or not 0 < d[0] <= 600 or _schema(ir) < (1, 35):
