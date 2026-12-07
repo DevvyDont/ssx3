@@ -370,6 +370,11 @@ PC_HOOK_DECL(freeroam_spawn, (struct cRider* rider, struct tPathStartpoint** sta
 PC_HOOK_DECL(freeroam_finish, (struct cRider* rider, int type, int* finish));
 PC_HOOK_DECL_INT(freeroam_mission, (int cmd));
 PC_HOOK_DECL_INT(freeroam_paths, (int section));
+/* Round OF2: freeroam_hud (cOVStateHUD1P::onUpdate, before its clock): the HUD's widget flags and its clock kind; a
+ * multi-rider free ride shows no collectibles, money or two-rider points comparison, and the session's clock when the
+ * host set a timer. freeroam_hud_clock (the same, the clock's ticks just taken): the session's ticks left. */
+PC_HOOK_DECL(freeroam_hud, (int* flags, int* timer));
+PC_HOOK_DECL(freeroam_hud_clock, (int* ticks, int* warn));
 /* Round OM1a (pc/net/format.cpp; notes/online/MODES_ONLINE.md section 9): online Showoff, the 1v1 trick format.
  * net_trick_finish (cGMMPSlopeHandler::raceFinish, a rider's finish or time-out, before the score is stored): a rider
  * on AUTO (the server's bot) finishes with its frozen score (*points; nonzero: a finish, not a did-not-finish);

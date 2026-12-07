@@ -131,6 +131,13 @@ void PcRaceCrashTest(const char* point, int tick);
 /** Round N3E: leaves the running race for the menus at once (the online pause menu's Quit; @p why for the log). */
 void PcRaceLeave(const char* why);
 
+/**
+ * Round OF2 (pc/net/freeride.cpp): a session with no finish line is over on this machine (a free ride's timer or every
+ * rider's finish): the race ends as a finished one does (a dedicated server, or SSX3_RACE_EXIT, exits; else the
+ * results' time-out, then the menus).
+ */
+void PcRaceSessionOver(const char* why);
+
 /** 1 while the race waits at its load barrier (loaded, in its pre-race, not simulating), else 0. */
 int PcRaceAtBarrier(void);
 

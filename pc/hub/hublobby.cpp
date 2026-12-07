@@ -537,10 +537,13 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
         PcUiPanel(r, in);
         float x = r.x + 22.0f, y = r.y + 18.0f, w = r.w - 44.0f;
         float hw = PcUiText(x, y, 28.0f, PcUiAlpha(kPcUiWhite, in), "Last race", kPcUiBold);
+        int event = PcHubTrackEvent(lr.track);
+        const bool ride = event == kPcHubEventFreeRide;     // round OF2: no objective: who rode, no places
         if (lr.outcome == kPcHubRaceEnded)      // round OL1b: the standings when the host ended it
             PcUiText(x + hw + 14.0f, y + 6.0f, 20.0f, PcUiAlpha(kPcUiAmber, in), "Ended by the host", kPcUiBold);
+        else if (ride)
+            PcUiText(x + hw + 14.0f, y + 6.0f, 20.0f, PcUiAlpha(kPcUiMuted, in), "Session over", kPcUiBold);
         char line[96];
-        int event = PcHubTrackEvent(lr.track);
         if (lr.format == kPcHubFormatShowoff)   // round OM1a's result, shown (round OL1b)
             snprintf(line, sizeof line, "%s  -  Showoff: %s", lr.track.title, lr.matchResult == kPcHubMatchDraw
                      ? "a draw" : lr.winnerSlot >= 0 ? "a win" : "over");
@@ -563,6 +566,8 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                             PcUiAlpha(kPcUiOrange, in), 2.0f);
                 char pl[8];
                 snprintf(pl, sizeof pl, "%d", s.place);
+                if (ride)
+                    snprintf(pl, sizeof pl, "-");     // round OF2: no places
                 PcUiText(x + 14.0f, y + 4.0f, 30.0f, PcUiAlpha(kPcUiWhite, in), pl, kPcUiAlignCentre | kPcUiBold);
                 PcUiRect bar = {x + 34.0f, y + 8.0f, 5.0f, 24.0f};
                 PcUiBox(bar, PcHubUiSlotColour(s.slot, in), PcHubUiSlotColour(s.slot, in), false, 0.0f, 0, 0.0f);
@@ -577,7 +582,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 else if (s.id < 0)
                     PcHubUiBadge(bx - 50.0f, y + 20.0f, "AI", 0xFFF2E6CFu, 0xFF50350Bu, in);
                 char tm[24];
-                if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone))
+                if (ride)
+                    tm[0] = 0;                  // round OF2: a Free Ride rider has no score or time
+                else if (s.score >= 0 && (PcHubEventTrick(event) || lr.format != kPcHubFormatNone))
                     snprintf(tm, sizeof tm, "%s%d pts", !s.finished ? "DNF  " : "", s.score);   // round OL1b
                 else if (!s.finished || s.timeMs < 0)
                     snprintf(tm, sizeof tm, "DNF");
@@ -1155,11 +1162,9 @@ struct cPCHubLobbyUi : public cPCHubUiScreen {
                 sound(cUISoundInterface::kMenuNavHorizontal);
                 continue;
             }
-            case kRowStart: {
-                int count = PcHubStartPoints(t.location);
-                mRules.start = count > 0 ? (mRules.start + count + flip) % count : -1;
+            case kRowStart:
+                mRules.start = PcHubStartStep(t.location, mRules.start, flip);     // round OF2: top down
                 break;
-            }
             case kRowTimer:
                 mRules.session = PcHubTimerStep(mRules.session, flip);
                 break;

@@ -11,20 +11,22 @@
 //  - The world is the union of every rider's current and next locations (each location's list in
 //    cSectionMan_mLocationMap, its sky and transport sections). A change is decided at the tick it appears (D) and
 //    committed after tick D + kCommitDelay, before the next one, on every machine (cGame::update's entry, race_hold;
-//    an online client waits there until tick D + kCommitDelay is confirmed). The commit uses the game's own section
-//    requests: activateSection for the new sections (the game stops the simulation until they are loaded: the
-//    stream pause). Sections are only added (MODES_ONLINE.md 8.2: an unload under the stream pause never settled),
-//    within the section pool's estimate. Section data streams in outside the simulation, so no rollback may cross a
-//    commit: the rollback ends its ring at the commit and takes no point until the sections have settled
-//    (PcNetFreeRideSettling).
+//    an online client begins tick D + kCommitDelay only once it is confirmed: PcNetFreeRideLockFrom). The commit uses
+//    the game's own section requests: activateSection for the new sections (the game stops the simulation until they
+//    are loaded: the stream pause), unloadSection for evicted ones (round OF2). A commit loads or unloads, never both
+//    (MODES_ONLINE.md 8.2: an unload queued with a load never settled); sections no rider needs stay until the pool
+//    needs their room. Section data streams in outside the simulation, so no rollback may cross a commit: the
+//    rollback ends its ring at the commit and takes no point until the sections have settled (PcNetFreeRideSettling;
+//    an online client runs only confirmed ticks meanwhile).
 //  - The state that decides (the riders' locations, the committed set) is simulation state: one page, sSim, in the
 //    rollback set (PcNetFreeRideRollRange), so a re-simulated tick decides as its first run did.
 //  - The section pool (cWorldMemoryMan_m_BlockMemType's 128 KB blocks) is raised for the union (memory
 //    pc-raise-hardware-limits): kPoolBlocks, SSX3_FREEROAM_BLOCKS to measure.
 //  - Spawns (hook freeroam_spawn in cRider::initPath): every rider starts at the host's start point (the descriptor's
 //    "start": an entry of the path system's start points, -1 the game's), in a row across its direction.
-//  - No collectibles or money (hooks freeroam_cash, freeroam_collectible). The HUD shows the points and the clock
-//    (pc/tracks/freeride.cpp's freeride_hud, as the standalone free ride).
+//  - No collectibles or money (hooks freeroam_cash, freeroam_collectible). The HUD is the game's free-ride HUD without
+//    the collectibles, the money and the two-rider points comparison, plus the session's clock when the host set a
+//    timer (round OF2: hooks freeroam_hud, freeroam_hud_clock).
 //  - Finish zones (hook freeroam_finish in cRider::flagEventPathEvent): never the game's finish here; with "finish 1"
 //    a rider's first finish line is recorded, and once every rider has one the session ends. "finish 0" ignores them.
 //  - The session ends for everyone at one tick: the timer ("session" seconds), every rider finished, or the host's end
@@ -62,6 +64,7 @@ extern "C" char* getenv(const char* name);  // not <stdlib.h>: its ulong clashes
 extern "C" int atoi(const char* s);
 extern "C" void* cPathSys_getStartpoint(void* paths, int type, int id);
 extern "C" void PcNetClientQuit(const char* why);   // pc/net/netgame.cpp (a no-op off a client)
+extern "C" int PcNetIsServer(void);                 // pc/net/netgame.cpp
 extern "C" int cPauseState_Flags;               // the watchdog's view of what stops a tick
 extern "C" int cPauseState_Stack[];
 extern "C" int cPauseState_StackIdx;
@@ -91,7 +94,12 @@ enum {
     kCmdActivate = 2,
     kCmdUserSelectDJ = 3,
     kCmdUserSelect = 4,
-    kPlaceMax = 32              // SSX3_FREEROAM_PLACE entries
+    kPlaceMax = 32,             // SSX3_FREEROAM_PLACE entries
+    kHudClock = 0x4,            // cOVStateHUD1P's widget flags (notes/tracks/FREERIDE.md 1): the clock
+    kHudCollectibles = 0x80,    // the collectibles' count
+    kHudMoney = 0x100,          // the money
+    kHudOpponent = 0x8000000    // the two-rider points comparison ("OPPONENT"): reads Players[1 - rider], so a
+                                // rider in slot 2-5 read before the array (OF1's crash: mMetrix->Totals.TotalPoints)
 };
 
 /** One cSectionMan_mLocationMap row (On Tour tLocationMap; src/main/game.cpp's views). */
@@ -126,7 +134,8 @@ struct Sim {
     int finished[kRiders];      // the AI tick of the rider's first finish line, -1 none
     int ended;                  // the session's end was taken
     int commits;                // commits so far
-    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 2 * 8 - 4 - kRiders * 4 - 2 * 4];
+    int unloads;                // unload commits among them (round OF2)
+    char pad[4096 - 2 * 4 - 2 * kRiders * 4 - 2 * 8 - 4 - kRiders * 4 - 3 * 4];
 } __attribute__((aligned(4096)));
 Sim sSim;
 
@@ -145,6 +154,7 @@ struct Config {
     int places;                 // the rider moved)
     int lastTick;               // the watchdog: the last AI tick seen at a frame, and frames since it changed
     unsigned int stillFrames;
+    int spawnAt[kRiders];       // SSX3_FREEROAM_SPAWN (a test, round OF2): each slot's own start point, -1 the host's
 };
 Config sCfg;
 int sSavedBlocks = -1;          // the 128 KB pool's count before a free ride raised it; -1: not raised
@@ -201,31 +211,75 @@ int MaskBlocks(cGame* game, Mask m)
     return n;
 }
 
-/**
- * The union of every rider's locations, within the section pool: the riders' current locations first, by slot, then
- * their next ones; a location that would take the estimate past the pool is left out (its rider rides on the
- * resident world; the game's own out-of-bounds reset catches a fall). Deterministic: simulation state and the data.
- */
-Mask Wanted(cGame* game, int* capped)
+/** The section pool's 128 KB blocks (the estimate's budget), 0 when the world is not up. */
+int Budget(cGame* game)
 {
     const cWorldCache* wc = game->World ? game->World->m_pWorldCache : 0;
-    const int budget = wc && wc->m_pWorldMemMan ? (int)wc->m_pWorldMemMan->m_BlockAllocator[2].m_uiTotalBlocks : 0;
-    Mask m = sSim.committed;            // no unloads (8.4): what is resident stays, the riders' new locations are added
+    return wc && wc->m_pWorldMemMan ? (int)wc->m_pWorldMemMan->m_BlockAllocator[2].m_uiTotalBlocks : 0;
+}
+
+/** The sections the game never unloads (cSectionMan::load: 43 and the skies 44-48): never evicted here either. */
+Mask Kept(void)
+{
+    Mask m = 0;
+    for (int i = kSkyFirst; i <= kSkyLast; i++)
+        m |= 1ull << i;
+    return m;
+}
+
+/**
+ * The next section set (round OF2: with eviction). The need is the union of every rider's locations within the
+ * section pool: the riders' current locations first, by slot, then their next ones; a location that would take the
+ * estimate past the pool is left out (its rider rides on the resident world; the game's own out-of-bounds reset
+ * catches a fall). What is resident and no rider needs stays until the pool needs its room (lazy eviction: riders
+ * going back and forth across a boundary cost nothing). A commit is either loads or unloads, never both (OF1: an
+ * unload queued with a load stayed in UnLoading under the load's stream pause): when the needed sections do not fit
+ * beside the resident ones, the unloads come first, and the loads follow in the next commit. Never unloaded: a
+ * section of any rider's current or next location, even one the cap left out (an unload ends at a time the machine's
+ * streaming decides, while the simulation runs: a rider on an unloading section desynchronised a 6-rider loopback),
+ * and the sections the game itself keeps. Deterministic: simulation state and the disc's data only.
+ * @param capped  the first location left out (-1 none)
+ * @param needBlocks  the needed set's estimate (128 KB blocks)
+ * @return the set to commit (the committed set: no change)
+ */
+Mask Wanted(cGame* game, int* capped, int* needBlocks)
+{
+    const int budget = Budget(game);
+    Mask need = 0, held = Kept();
     *capped = -1;
     for (int pass = 0; pass < 2; pass++)
         for (int r = 0; r < kRiders; r++) {
             const int loc = pass ? sSim.next[r] : sSim.cur[r];
-            const Mask with = m | LocationMask(loc);
-            if (with == m)
+            const Mask with = need | LocationMask(loc);
+            held |= LocationMask(loc);
+            if (with == need)
                 continue;
             if (budget && MaskBlocks(game, with) > budget) {
                 if (*capped < 0)
                     *capped = loc;
                 continue;
             }
-            m = with;
+            need = with;
         }
-    return m;
+    *needBlocks = MaskBlocks(game, need);
+    const Mask add = need & ~sSim.committed;
+    if (!add)
+        return sSim.committed;          // everything needed is resident (unneeded sections stay: lazy)
+    if (!budget || MaskBlocks(game, sSim.committed | add) <= budget)
+        return sSim.committed | add;    // a load commit
+    const Mask drop = sSim.committed & ~held;
+    if (drop)
+        return sSim.committed & ~drop;  // an unload commit first (the loads next)
+    Mask fit = sSim.committed;          // no room can be made: the needed locations that fit beside the resident
+    for (int pass = 0; pass < 2; pass++)
+        for (int r = 0; r < kRiders; r++) {
+            const Mask with = fit | (LocationMask(pass ? sSim.next[r] : sSim.cur[r]) & need);
+            if (MaskBlocks(game, with) <= budget)
+                fit = with;
+            else if (*capped < 0)
+                *capped = pass ? sSim.next[r] : sSim.cur[r];
+        }
+    return fit;
 }
 
 /** "3,17,18" of @p m's sections into @p out. */
@@ -245,11 +299,22 @@ bool Quiet(void)
     return PcRollbackResimulating() != 0;
 }
 
+/**
+ * Round OF2: an online client's lockstep after a commit settled: the AI tick before which it still begins confirmed
+ * ticks only (the ring restarts at the first settled frame; a tick begun unconfirmed in the frames around it found no
+ * point to roll back to: the 6-human loopback's "AI tick 643 not in the ring"). The client's own, outside the
+ * simulation (not in sSim, so a rollback leaves it).
+ */
+int sLockUntil = -1;
+
+enum { kSettleLock = 8 };   ///< confirmed-only ticks after a commit has settled
+
 /** The session's first tick: every rider at the start location, the committed set what the game loaded for it. */
 void SetUp(cGame* game)
 {
     if (sSim.on)
         return;
+    sLockUntil = -1;
     memset(&sSim, 0, sizeof sSim);
     sSim.on = 1;
     sSim.startTick = game->AI->AITick;
@@ -283,11 +348,16 @@ void Commit(cGame* game, int tick)
     const Mask add = sSim.pending & ~sSim.committed;
     const Mask drop = sSim.committed & ~sSim.pending;
     cSectionMan* sm = game->SectionMan;
-    // No unloads (MODES_ONLINE.md 8.4: an unload under the stream pause never settles), so drop is empty: Wanted
-    // starts from the committed set.
+    // Loads or unloads, never both (Wanted): an unload runs with the simulation (no stream pause; the rollback takes
+    // no point until it has settled and an online client runs in lockstep meanwhile), a load under the game's stream
+    // pause.
+    for (int i = 0; i < kSections; i++)
+        if (drop >> i & 1)
+            sm->unloadSection(i);
     for (int i = 0; i < kSections; i++)
         if (add >> i & 1)
             sm->activateSection(i);
+    sSim.unloads += drop != 0;
     if (!Quiet() && sSim.commits != sCfg.lastLogged) {
         char a[160], d[160], w[160];
         HostLog("freeroam", "AI tick %d: commit %d (decided at %d): + %s, - %s; resident %s", tick, sSim.commits + 1,
@@ -333,6 +403,8 @@ void Place(int raceTick)
         const int r = sCfg.place[i][1];
         if (sCfg.place[i][0] != raceTick || r < 0 || r >= kRiders)
             continue;
+        if (sSim.cur[r] == sCfg.place[i][2])
+            continue;                   // (a tick's end can come twice: once is enough)
         sSim.cur[r] = sCfg.place[i][2];
         sSim.next[r] = -1;
         if (!Quiet())
@@ -341,7 +413,11 @@ void Place(int raceTick)
     }
 }
 
-/** The session's end for everyone (one tick on every machine): back to the menus (the hub's lobby, later). */
+/**
+ * The session's end for everyone (one tick on every machine). The server logs the session's line (the hub's
+ * results: tools/online/hub_stub.py) and exits as at a race's end; a client says its goodbye and goes back to the
+ * front end (a hub race: the lobby, hook hub_return).
+ */
 void End(cGame* game, const char* why)
 {
     sSim.ended = 1;
@@ -351,14 +427,27 @@ void End(cGame* game, const char* why)
     int n = 0;
     pts[0] = 0;
     for (int r = 0; r < sCfg.humans && r < kRiders; r++) {
-        cRider* rider = game->AI->Riders[r];
+        const cRider* rider = game->AI->Riders[r];
         n += snprintf(pts + n, sizeof pts - (size_t)n, "%s%d", r ? " / " : "",
                       rider && rider->mMetrix ? (int)rider->mMetrix->Totals.TotalPoints : 0);
     }
-    HostLog("freeroam", "AI tick %d: the session ends (%s); points %s; %d commits", game->AI->AITick, why, pts,
-            sSim.commits);
-    PcNetClientQuit(why);   // a client: the goodbye first, as the pause menu's Quit (else its UI still thinks it races)
-    PcRaceLeave(why);
+    HostLog("freeroam", "AI tick %d: the session ends (%s); points %s; %d commits (%d of them unloads)",
+            game->AI->AITick, why, pts, sSim.commits, sSim.unloads);
+    char fin[64];
+    n = 0;
+    fin[0] = 0;
+    for (int r = 0; r < sCfg.humans && r < kRiders; r++)
+        n += snprintf(fin + n, sizeof fin - (size_t)n, "%s%d", r ? " " : "", sSim.finished[r] >= 0 ? 1 : 0);
+    HostLog("race", "race %d free ride: %s at race tick %d; riders %d; finished %s", PcRaceNumber(), why,
+            PcRaceTick(), sCfg.humans, fin);
+    char what[64];
+    snprintf(what, sizeof what, "free ride: %s", why);
+    if (PcNetIsServer()) {
+        PcRaceSessionOver(what);        // the server: exits as at a race's end (its goodbye at exit)
+        return;
+    }
+    PcNetClientQuit(what);  // a client: the goodbye first, as the pause menu's Quit (else its UI still thinks it races)
+    PcRaceLeave(what);
 }
 
 } // namespace
@@ -378,9 +467,13 @@ extern "C" int PcNetFreeRideFormat(const PcFreeRideDesc* fr, char* buf, int size
     if (!fr->on)
         return n;
     int m = snprintf(n < size ? buf + n : 0, n < size ? (size_t)(size - n) : 0,
-                     "freeride %d\nstart %d\nsession %d\nfinish %d\nend %d\n", fr->on, fr->start, fr->session,
-                     fr->finish, fr->end);
-    return m > 0 ? n + m : n;
+                     "freeride %d\nstart %d\nsession %d\nfinish %d\n", fr->on, fr->start, fr->session, fr->finish);
+    n = m > 0 ? n + m : n;
+    if (fr->end > 0) {      // round OF2: the scripted end only when set (as in race.cpp: the hub's descriptor has none)
+        m = snprintf(n < size ? buf + n : 0, n < size ? (size_t)(size - n) : 0, "end %d\n", fr->end);
+        n = m > 0 ? n + m : n;
+    }
+    return n;
 }
 
 extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int humans)
@@ -401,6 +494,16 @@ extern "C" void PcNetFreeRideLoad(const PcFreeRideDesc* fr, int location, int hu
         sCfg.places++;
         p += used;
         p += *p == ',';
+    }
+    for (int r = 0; r < kRiders; r++)
+        sCfg.spawnAt[r] = -1;
+    const char* sp = getenv("SSX3_FREEROAM_SPAWN");   // "i0,i1,...": slot k at start point ik (riders apart)
+    for (int r = 0; sp && *sp && r < kRiders; r++) {
+        int used = 0;
+        if (sscanf(sp, "%d%n", &sCfg.spawnAt[r], &used) != 1 || used <= 0)
+            break;
+        sp += used;
+        sp += *sp == ',';
     }
     FrBlockMemType& pool = cWorldMemoryMan_m_BlockMemType_fr[2];
     if (!fr->on) {                      // a race: the pool as it was (untouched unless a free ride raised it)
@@ -466,13 +569,30 @@ extern "C" int PcNetFreeRideHold(struct cGame* game)
     const int last = next - 1;                      // the commit goes between ticks D + kCommitDelay and the next
     if (Quiet() || last - sSim.pendingTick < kCommitDelay)
         return 0;
-    // An online client should make it only once tick D + kCommitDelay is confirmed, holding its clock until then; but
-    // a held client neither receives nor sends (the net client runs at its ticks' ends: a loopback deadlocked, the
-    // server's bot took both riders). Until the net layer polls during held frames (MODES_ONLINE.md 8.4), every
-    // machine commits at once; a correction that reaches a tick before the commit is the ring's backstop (a rollback
-    // past the ring: the desync's recovery).
+    // Round OF2: an online client began tick C = D + kCommitDelay only once it was confirmed (PcNetFreeRideLockFrom:
+    // the net layer's own hold, which polls and sends while it waits, so nothing deadlocks), so C's state is final
+    // here and no correction can reach back past the commit. The server and offline runs commit at once.
     Commit(game, last);
     return 0;
+}
+
+extern "C" int PcNetFreeRideLockFrom(void)
+{
+    if (!PcNetFreeRideOn() || !sSim.on || sSim.ended || !SSXApp || !SSXApp->Game || !SSXApp->Game->AI)
+        return -1;
+    const int now = PcRaceTick();                   // the race tick of the AI tick just run
+    const int ai = SSXApp->Game->AI->AITick;
+    if (PcNetFreeRideSettling()) {
+        sLockUntil = ai + kSettleLock;
+        return now + 1;                             // no ring point while sections settle: confirmed ticks only
+    }
+    if (ai < sLockUntil)
+        return now + 1;                             // the ring's first ticks after the settle: still confirmed only
+    if (sSim.pendingTick < 0)
+        return -1;
+    const int commitAi = sSim.pendingTick + kCommitDelay;
+    const int ahead = commitAi - SSXApp->Game->AI->AITick;
+    return ahead > 0 ? now + ahead : -1;            // tick C until it has run (the commit follows it)
 }
 
 extern "C" void PcNetFreeRideFrame(struct cGame* game)
@@ -516,25 +636,24 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
     const int t = game->AI->AITick;
     if (sCfg.places)
         Place(t - sSim.startTick);
-    int capped;
-    const Mask want = Wanted(game, &capped);
+    int capped, needBlocks = 0;
+    const Mask want = Wanted(game, &capped, &needBlocks);
     if (sSim.pendingTick < 0 && want != sSim.committed) {
         sSim.pending = want;
         sSim.pendingTick = t;
         if (capped >= 0 && !Quiet())
-            HostLog("freeroam", "AI tick %d: location %d left out: the section pool is full (estimate %d of %d "
-                    "blocks)", t, capped, MaskBlocks(game, want), (int)game->World->m_pWorldCache->m_pWorldMemMan
-                    ->m_BlockAllocator[2].m_uiTotalBlocks);
+            HostLog("freeroam", "AI tick %d: location %d left out: the section pool is full (the riders' other "
+                    "locations need %d of its %d blocks)", t, capped, needBlocks, Budget(game));
     }
     // The commit itself runs at cGame::update's entry after tick D + kCommitDelay (PcNetFreeRideHold), once that
     // tick is final everywhere: an online client's own input for it is only sent when it runs.
     const int raceTicks = t - sSim.startTick;
     if (sCfg.fr.session > 0 && raceTicks >= sCfg.fr.session * kTicksPerSecond) {
-        End(game, "free ride: the timer");
+        End(game, "the timer");
         return;
     }
     if (sCfg.fr.end > 0 && raceTicks >= sCfg.fr.end) {
-        End(game, "free ride: the host's end");
+        End(game, "the host's end");
         return;
     }
     if (sCfg.fr.finish) {
@@ -542,7 +661,7 @@ extern "C" void PcNetFreeRideTickEnd(struct cGame* game)
         for (int r = 0; r < sCfg.humans && r < kRiders; r++)
             all &= sSim.finished[r] >= 0;
         if (all)
-            End(game, "free ride: every rider finished");
+            End(game, "every rider finished");
     }
 }
 
@@ -639,12 +758,14 @@ extern "C" void PcHook_freeroam_spawn(struct cRider* rider, struct tPathStartpoi
                     points[i].Type, points[i].Arg, points[i].Pos.x, points[i].Pos.y, points[i].Pos.z,
                     points[i].Dir.x, points[i].Dir.y);
     }
-    tPathStartpoint* base = sCfg.fr.start >= 0 && sCfg.fr.start < count
-                                ? &points[sCfg.fr.start]
-                                : (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 0);
     const cRider* const r = rider;
     const int idx = r->mAIIndex;
-    if (!base || idx < 0 || idx >= kRiders)
+    if (idx < 0 || idx >= kRiders)
+        return;
+    const int pick = sCfg.spawnAt[idx] >= 0 ? sCfg.spawnAt[idx] : sCfg.fr.start;   // SSX3_FREEROAM_SPAWN: a test
+    tPathStartpoint* base = pick >= 0 && pick < count ? &points[pick]
+                                                      : (tPathStartpoint*)cPathSys_getStartpoint(gPaths, 1, 0);
+    if (!base)
         return;
     static const int kRow[kRiders] = {0, 1, -1, 2, -2, 3};
     tPathStartpoint& sp = sCfg.spawn[idx];
@@ -709,4 +830,37 @@ extern "C" int PcHook_freeroam_paths(int section)
         HostLog("freeroam", "section %d's path files refused (the start's paths stay)", section);
     last = section;
     return 1;
+}
+
+/**
+ * Hook freeroam_hud (cOVStateHUD1P::onUpdate, its flags set, before the clock): a multi-rider free ride's HUD shows
+ * neither collectibles nor money (D8) nor the two-rider points comparison (OF1's crash in slots 2-5: the row reads
+ * Players[1 - rider]); with the host's timer, the session's clock.
+ * @param flags  the HUD's widget flags
+ * @param timer  the clock's kind (0 none, 1 the event's, 2 a mission's): 1 with a timer
+ */
+extern "C" void PcHook_freeroam_hud(int* flags, int* timer)
+{
+    if (!PcNetFreeRideOn() || !flags || !timer)
+        return;
+    *flags &= ~(kHudCollectibles | kHudMoney | kHudOpponent);
+    if (sCfg.fr.session > 0)
+        *timer = 1;                     // (onUpdate then sets kHudClock)
+}
+
+/**
+ * Hook freeroam_hud_clock (cOVStateHUD1P::onUpdate, the clock's ticks just taken): the session's time left, counted
+ * down (the game's last-ten-seconds warning included).
+ * @param ticks  the clock's ticks, replaced
+ * @param warn   a countdown (1), set
+ */
+extern "C" void PcHook_freeroam_hud_clock(int* ticks, int* warn)
+{
+    if (!PcNetFreeRideOn() || !sSim.on || sCfg.fr.session <= 0 || !ticks || !warn || !SSXApp || !SSXApp->Game
+        || !SSXApp->Game->AI)
+        return;
+    const cGame* g = SSXApp->Game;
+    const int left = sCfg.fr.session * kTicksPerSecond - (g->AI->AITick - sSim.startTick);
+    *ticks = left > 0 ? left : 0;
+    *warn = 1;
 }

@@ -46,11 +46,20 @@ void PcNetFreeRideTickEnd(struct cGame* game);
 
 /**
  * race_hold (pc/net/race.cpp, cGame::update's entry: between two ticks): a pending section commit is made after tick
- * D + 32, before the next tick, on every machine. (An online client's hold until that tick is confirmed is the next
- * step: MODES_ONLINE.md 8.4.)
+ * C = D + 32, before the next tick, on every machine. An online client begins tick C only once it is confirmed
+ * (PcNetFreeRideLockFrom), so the commit never follows a tick a correction can still change.
  * @return 1 to skip the frame's simulation (drawn, not simulated); 0 today
  */
 int PcNetFreeRideHold(struct cGame* game);
+
+/**
+ * Round OF2 (pc/net/netgame.cpp's client, each frame before it begins a tick): the race tick from which the client
+ * begins only confirmed ticks (PcNetClient lockFrom): a pending commit's tick C until it has run (its frame then takes
+ * every correction, so the commit after it is final), and the next tick while a commit's sections settle (no ring
+ * point is taken then, so nothing predicted could be rolled back) and for 8 AI ticks after (the new ring's first
+ * points). -1: none.
+ */
+int PcNetFreeRideLockFrom(void);
 
 /** update_begin (pc/net/rollback.cpp, each frame's entry): a watchdog that logs why no tick ran for 600 frames. */
 void PcNetFreeRideFrame(struct cGame* game);

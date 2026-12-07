@@ -371,6 +371,7 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
     }
 
     int found = 0;
+    PC_HOOK(freeroam_hud, &self->flags, &timer); // PC: a multi-rider free ride's HUD: the session clock (pc/net)
     if (timer != 0) {
         int t;
         int warn;
@@ -392,6 +393,7 @@ extern "C" void cOVStateHUD1P_onUpdate(void* vself)
             t = ev->MissionTicks;
             self->flags |= 8;
         }
+        PC_HOOK(freeroam_hud_clock, &t, &warn); // PC: a multi-rider free ride's session time left (pc/net)
         if (t <= 0) {
             self->hours = 0;
             self->mins = 0;

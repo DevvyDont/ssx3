@@ -69,6 +69,7 @@
 #include "nethub.h"
 #include "procmem.h"
 #include "format.h"
+#include "freeride.h"
 #include "match.h"
 #include "race.h"
 #include "rollback.h"
@@ -1192,6 +1193,12 @@ void ClientFrame(struct cGame* game, uint64_t now)
     if (t > g.lastBegun && c->state == kNetStarted) {
         CatchUpRing(c, t, now);
         c->lockFrom = PcNetMatchLockFrom();     // round OL1a: a heat's last tick in lockstep
+        {
+            const int fr = PcNetFreeRideLockFrom();     // round OF2: a free ride's commit tick, its settling
+            if (fr >= 0 && (c->lockFrom < 0 || fr < c->lockFrom)) {
+                c->lockFrom = fr;
+            }
+        }
         if (Hold(c, t, &now)) {
             return;                 // skipped: drawn, not simulated; the next frame tries again
         }

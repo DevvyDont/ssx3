@@ -33,7 +33,7 @@
 // track_guard_band (pc/tracks/frustum.cpp);
 // freeride_hud, freeride_start, freeride_overlay, freeride_screen (pc/tracks/freeride.cpp);
 // freeroam_section, freeroam_game_mode, freeroam_cash, freeroam_collectible, freeroam_spawn, freeroam_finish,
-// freeroam_mission, freeroam_paths (pc/net/freeride.cpp);
+// freeroam_mission, freeroam_paths, freeroam_hud, freeroam_hud_clock (pc/net/freeride.cpp);
 // net_trick_finish, net_trick_ranked, net_contact_off, net_checkpoint, net_rider_clock, net_hud_clock,
 // net_sound_clock, rider_draw (pc/net/format.cpp);
 // world_alloc (pc/tracks/pools.cpp); track_packs_row, track_packs_select, track_packs_back, track_packs_return

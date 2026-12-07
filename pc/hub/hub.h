@@ -633,6 +633,8 @@ int PcHubFreeRideLocation(int i);
 /** Location @p location's start points (0: none known), and point @p point's name for the player. */
 int PcHubStartPoints(int location);
 const char* PcHubStartName(int location, int point);
+/** Round OF2: the start point @p step (+1 / -1) from @p point in the sheet's order (top down); -1 when none. */
+int PcHubStartStep(int location, int point, int step);
 /** The race card's two lines of the rules ("2 heats  -  Best heat", "Jam: 2-6 riders  -  contact off"). @return 2 */
 int PcHubRulesText(const PcHubRules& r, int event, int location, char* line1, int size1, char* line2, int size2);
 /** The descriptor's lines of the rules, one line for the log ("format jam; heats 2; heat_score best; contact 0"). */

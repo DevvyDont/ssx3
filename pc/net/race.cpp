@@ -69,6 +69,7 @@
 #include "scripter/ssxscriptengine.h"
 
 #include "../../host/plat/eekernel.h"
+#include "freeride.h"
 #include "../../host/plat/hostlog.h"
 #include "../../host/plat/input.h"
 #include "../hub/hub.h"
@@ -1229,6 +1230,15 @@ extern "C" void PcRaceLeave(const char* why)
     UnpinProfiles();
     HostLog("race", "race %d left after race tick %d", s.races, s.curTick);
     LeaveToMenus(SSXApp->Game, why);
+}
+
+extern "C" void PcRaceSessionOver(const char* why)
+{
+    if (s.phase != kRunning || s.finished || s.leaving)
+        return;
+    s.finished = 1;
+    UnpinProfiles();
+    HostLog("race", "race %d over after race tick %d (%s)", s.races, s.curTick, why);
 }
 
 /**
@@ -2476,7 +2486,8 @@ extern "C" int PcHook_race_hold(struct cGame* game)
         ApplyStats(game, "the countdown");
         LogPoints(game, "the countdown");
     }
-    if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent) {
+    if (s.phase == kRunning && !s.introEnded && s.desc.intro && game->mCurrentStateID == kGFSM_PreEvent
+        && !PcNetFreeRideOn()) {    // round OF2: a free ride has no pre-event overlay (the next one read a null state)
         cOVStateManager_mStatus = kOVStatusGotoNext;
         s.introEnded = 1;
         HostLog("race", "intro skipped: the countdown is next (race tick %d)", s.curTick + 1);

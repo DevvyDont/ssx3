@@ -20,20 +20,31 @@
 
 namespace {
 
-/** Free Ride's start points the host can pick, per location (round OF1's list: MODES_ONLINE.md 8.1). */
+/** Free Ride's start points the host can pick, per location (round OF1's list: MODES_ONLINE.md 8.1; OF2's 12.1). */
 struct FreeRidePlace {
     int location;               ///< eBELocationID
     int points;                 ///< the location's start points, 0 .. points - 1 (the descriptor's `start`)
     const char* const* names;   ///< each point's name for the player
+    const int* order;           ///< the sheet's order of the points (top down), or null: by index
 };
 
 /** Peak 1's backcountry (location 14): OF1's measured points: 0-2 at the top, 3-8 down the peak, 9 by the lodge. */
 const char* const kPeak1Points[] = {"The top, 1", "The top, 2", "The top, 3", "Down the peak, 1",
                                     "Down the peak, 2", "Down the peak, 3", "Down the peak, 4", "Down the peak, 5",
                                     "Down the peak, 6", "By the lodge"};
+/** Peak 2's backcountry (location 15; OF2): 0, 2 and 8 at the top (height 278,000), 1 and 3-7 down the peak. */
+const char* const kPeak2Points[] = {"The top, 1", "Down the peak, 1", "The top, 2", "Down the peak, 2",
+                                    "Down the peak, 3", "Down the peak, 4", "Down the peak, 5", "Down the peak, 6",
+                                    "The top, 3"};
+const int kPeak2Order[] = {0, 2, 8, 1, 3, 4, 5, 6, 7};
+/** Peak 3's backcountry (location 16; OF2): 0-2 at the top (height 740,000), 3-6 down the peak. */
+const char* const kPeak3Points[] = {"The top, 1", "The top, 2", "The top, 3", "Down the peak, 1",
+                                    "Down the peak, 2", "Down the peak, 3", "Down the peak, 4"};
 
 const FreeRidePlace kFreeRide[] = {
-    {14, (int)(sizeof kPeak1Points / sizeof kPeak1Points[0]), kPeak1Points},
+    {14, (int)(sizeof kPeak1Points / sizeof kPeak1Points[0]), kPeak1Points, 0},
+    {15, (int)(sizeof kPeak2Points / sizeof kPeak2Points[0]), kPeak2Points, kPeak2Order},
+    {16, (int)(sizeof kPeak3Points / sizeof kPeak3Points[0]), kPeak3Points, 0},
 };
 const int kFreeRideCount = (int)(sizeof kFreeRide / sizeof kFreeRide[0]);
 
@@ -165,6 +176,18 @@ int PcHubStartPoints(int location)
 {
     const FreeRidePlace* p = Place(location);
     return p ? p->points : 0;
+}
+
+int PcHubStartStep(int location, int point, int step)
+{
+    const FreeRidePlace* p = Place(location);
+    if (!p || p->points <= 0)
+        return -1;
+    int k = 0;                          // the point's place in the sheet's order
+    while (k < p->points && (p->order ? p->order[k] : k) != point)
+        k++;
+    k = k == p->points ? 0 : (k + p->points + step) % p->points;
+    return p->order ? p->order[k] : k;
 }
 
 const char* PcHubStartName(int location, int point)
