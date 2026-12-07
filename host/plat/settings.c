@@ -265,7 +265,7 @@ static void WriteDefaults(void)
         HostLog("settings", "cannot write %s: %s", sPath, SaveFsError());
 }
 
-static void Load(void)
+static void LoadFile(void)
 {
     unsigned char* data = 0;
     unsigned int size = 0;
@@ -326,6 +326,32 @@ static void Load(void)
     }
     free(text);
     HostLog("settings", "read %s", sPath);
+}
+
+#ifdef SSX3_RELEASE_SERVICE
+/**
+ * Round DP2: a release's online settings (tools/port/release.sh --service, notes/online/ALPHA.md 5): the alpha's hub
+ * at SSX3_RELEASE_SERVICE (https://DOMAIN), whatever the settings file says. The file is shared with a developer's own
+ * builds, whose values point at a hub on this PC, and it is never written with these. SSX3_<KEY> still wins (tests).
+ */
+static const char* const kRelease[][2] = {
+    {"online", "1"}, {"online_hub", "http"}, {"online_service", SSX3_RELEASE_SERVICE}, {"online_name", ""},
+    {"online_ui", "new"},
+};
+#endif
+
+/** The settings file's values (or the defaults), then a release's fixed values. */
+static void Load(void)
+{
+    LoadFile();
+#ifdef SSX3_RELEASE_SERVICE
+    for (int i = 0; i < (int)(sizeof kRelease / sizeof kRelease[0]); i++) {
+        int k = FindKey(kRelease[i][0]);
+        if (k >= 0)
+            snprintf(sValues[k], kMaxValue, "%s", kRelease[i][1]);
+    }
+    HostLog("settings", "release: the online service is %s", SSX3_RELEASE_SERVICE);
+#endif
 }
 
 const char* PlatSetting(const char* key)
