@@ -9,7 +9,8 @@ constants). What each piece does was read in SLUS_200.95 and is described here, 
   payload +0 is the kind. 0: an **Emitter** node (400 bytes, 0x12e908) whose emitter 0x1dfb38 sets up from the
   instance's matrix and the 0xCC parameter bytes at payload +4 (record +8): Tricky's record (TRICKY.md 24.1) four
   bytes earlier, the same parameters (TextureId +0xC4, BlendMode +0xC8: SSX 3's tParticleData without SizeFinal and
-  the flipbook). 1: a **SplinePath** (176 bytes, 0x1e6b68: an object moved along a spline, Snow Dream's chair lift).
+  the flipbook). 1: a **SplinePath** (176 bytes, 0x1e6b68: copies of an object moved along a spline, Snow Dream's
+  chair lift: ogscripts.py carries it as SSX 3's AddMultiSpline, round T7Q).
   2: a **Script** that calls the owner's CrowdBox node (the crowd placers). Only kind 0 is a particle effect.
 - **The draw** (0x1e0298): the image is entry TextureId of the table the loader 0x1d7ce8 fills from
   data/textures/particle.ssh by the names at 0x296648 (34 x 12 bytes, the name at +0; Tricky's first 34 names in
@@ -188,7 +189,7 @@ def walk(fx, e, owner, frames=0, depth=0, out=None, lost=None, gate=None, tests=
             kind = struct.unpack_from('<i', b, 0)[0]
             if kind == EMITTER and len(b) >= DATA_AT + DATA_SIZE:
                 out.append((owner, e, b, frames, gate))
-            else:
+            elif kind != SPLINE_PATH:       # a SplinePath: ogscripts.py's (AddMultiSpline, round T7Q; OG.md 24.2)
                 lost['%s records' % KIND_NAMES.get(kind, 'particle kind %d' % kind)] += 1
     return out, lost
 

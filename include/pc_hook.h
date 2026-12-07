@@ -255,6 +255,17 @@ PC_HOOK_DECL(fe_start, (struct cSSXApp* app));
  * banks live in host memory, attached to bank slots 8 and 9; detached here, so cSSXAudio::InGamePurge's BANK_UnLoad
  * does not free them as game heap (a slot never allocated reads as keSoundMemLocation_Dynamic). */
 PC_HOOK_DECL(game_purge, (struct cGame* game));
+/* Round T7Q: instance_pool (cGame::load, after the instance manager is made with SSX 3's 64 records): on an imported
+ * track, pc/tracks/pools.cpp makes it again with kHostInstances (the records AddSpline / AddMultiSpline copies take:
+ * SSX 2000's SplinePaths, 80 on Snow Dream; cInstanceMan::allocInstance has no empty check). */
+PC_HOOK_DECL(instance_pool, (struct cGame* game));
+/* Round T7Q: object_hit (cRider_checkObjectCollisions, after the contact is kept as the rider's collide info, before
+ * the response): on a world with SSX 2000's rule (response_before_hit_script false), an object with no node runs its
+ * collide script now, and a contact its node takes softly (shouldRebound false: a Roller) reacts with a normal speed of
+ * 0, the soft rebound's (pc/tracks/race.cpp; OG.md 24.3). */
+struct tIntersectInfo;
+struct tCollideInfo;
+PC_HOOK_DECL(object_hit, (struct cRider* rider, struct tIntersectInfo* hit, struct tCollideInfo* info));
 /* The same place: the boot's character profiles copied at the first front end's start, before the real or the debug
  * front end runs, for every descriptor race of the process (round H2, pc/net/race.cpp). */
 PC_HOOK_DECL(race_boot, (struct cSSXApp* app));

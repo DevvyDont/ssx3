@@ -43,7 +43,14 @@ MakeMeshAnim on the twin (kept hidden: ogbehaviours.twins). OG uses a non-zero s
 (0x12d65c-0x12d708: no turn, no scale; each mesh moves velocity / 60 a frame, gp-29776), not turned by the matrix as
 Tricky's: VelX..Z are the record's, VelScale 0 (SSX 3 then adds no contact term, as OG). The script is the
 breakable's toggle's (`script`), run when it is hit, with the hitting rider's contact (pc/tracks StartGroup).
+
+**A Roller behind a speed test** (round T7Q; OG.md 24.1): Mesa's 138 `railPipesBottom` run a speed test (75 km/h), a
+Roller (mass 200, elasticity 0.001), a 2 s wait and their own State 2. The test is the toggle's trigger's
+(`speed_min`, T7H) and the State 2 its delayed action (T7F), so the Roller goes in the toggle's start script as T7I's
+rollers do in their collide scripts (MakeObject + AddRoller, Tricky's opt-in `roller`): run on the first fast hit,
+with the hitting rider's contact and the pipe's own sphere tree (pc/tracks StartGroup).
 """
+import math
 import struct
 
 import scripts as tricky_scripts    # importers/tricky
@@ -61,6 +68,13 @@ FROM_DEFAULT = 1.0              # 0x19cc94: a from frame below 0 starts at frame
 RATE_TICKS = 30.0               # OG rate 1 = 30 frames a second = SSX 3's Speed 30 (0x19cd58, cAnimObjectNode)
 UNKNOWN, UNKNOWN_NODE = 1000, 2000     # an unmapped OG record type T / node kind K: 1000 + T / 2000 + K
 T_NODE, T_SIGNAL, T_WAIT, T_APPLY = 0, 3, 4, 7      # Tricky's record types (importers/tricky/scripts.py)
+PARTICLE, SPLINE_PATH, T_PARTICLE = 1, 1, 2    # OG's record 1 of kind 1 (+4): a SplinePath (0x1e6b68); Tricky's
+DEBOUNCE = 2                    # OG's Debounce node (0x126a10): the SplinePath's keep-alive (below)
+# OG's SplinePath orientation (+16; 0x1e7370: 2 and 3 take no heading, 1 and 3 no pitch) -> SSX 3's AddMultiSpline
+# Orient (kSplineOrient_None 0, Pitch 1, Heading 2, HeadingPitch 3)
+SPLINE_ORIENT = {0: 3, 1: 2, 2: 1, 3: 0}
+SPLINE_WRAP = 1                 # OG's sequence (+12; 0x1e71c4): 0 ends, 1 wraps, 2 bounces, 3 stops; SSX 3's wraps
+KMH_PER_MS = 3.6                # OG's speed (+24) x 100 / 60 cm a frame (0x1e6c84) = m/s; SSX 3's Speed is km/h
 
 
 def _rec(typ, payload):
@@ -84,6 +98,22 @@ def _anim(kind, b):
     return _rec(T_NODE, p)
 
 
+def _spline_path(b):
+    """OG's SplinePath record @p b (record 1 of kind 1, header included; 0x1e6b68) -> the Tricky-form record of
+    importers/tricky/scripts.py's opt-in `splinepath` (AddMultiSpline's fields, SSX 3's units), or None (short, or a
+    sequence other than a wrap). OG: +10 u16 the spline (the .wdx's, the IR's rail of that index), +12 the sequence,
+    +16 the orientation, +20 the copies, +24 the speed (m/s), +28 a heading (rad) added to the yaw's pi / 2
+    (gp-22448; 0x1e73c4), +32 draw the spline, +36..+48 its colour (A, R, G, B: 0x218b58's, SSX 3's tARGB order)."""
+    if len(b) < 52:
+        return None
+    spline, seq, orient, n, speed, heading, draw = struct.unpack_from('<H2ii2fi', b, 10)
+    if seq != SPLINE_WRAP or orient not in SPLINE_ORIENT or n <= 0:
+        return None
+    return _rec(T_PARTICLE, struct.pack('<3i6f2i', SPLINE_PATH, spline, SPLINE_ORIENT[orient], speed * KMH_PER_MS,
+                                        90.0 + heading * 180.0 / math.pi, *struct.unpack_from('<4f', b, 36),
+                                        1 if draw else 0, n))
+
+
 def adapt(fx, instances, rollers=None, shared=None):
     """OG's slot sets and effects -> Tricky's decoded SSF form for scripts.translate / build: @p instances in the
     instances' order (ogobjects.instances: (cell, index, decoded)); slot 0 of each set is kept, and slot 1 where it
@@ -94,7 +124,7 @@ def adapt(fx, instances, rollers=None, shared=None):
     effects = []
     for e in range(len(fx['effect_index'])):
         n, off = fx['effect_index'][e]
-        out, p = [], off
+        out, p, keep_alive = [], off, []
         for _ in range(n):
             t, size = struct.unpack_from('<HH', fx['stream'], p)
             b = fx['stream'][p:p + size]
@@ -113,17 +143,25 @@ def adapt(fx, instances, rollers=None, shared=None):
             elif t == APPLY and len(b) >= 16:
                 cell, k = struct.unpack_from('<H', b, 4)[0], struct.unpack_from('<H', b, 8)[0]
                 r = _rec(T_APPLY, struct.pack('<ii', flat.get((cell, k), -1), struct.unpack_from('<i', b, 12)[0]))
+            elif t == PARTICLE and len(b) >= 8 and struct.unpack_from('<i', b, 4)[0] == SPLINE_PATH:
+                r = _spline_path(b)
+            elif t == NODE and len(b) >= 12 and struct.unpack_from('<if', b, 4) == (DEBOUNCE, -1.0):
+                keep_alive.append(len(out))
             if r is None:
                 kind = struct.unpack_from('<i', b, 4)[0] if t == NODE and len(b) >= 8 else -1
                 r = _rec(UNKNOWN_NODE + kind if kind >= 0 else UNKNOWN + t, b'')
             out.append(r)
+        if any(struct.unpack_from('<2i', r, 0) == (T_PARTICLE, 52) for r in out):
+            # a Debounce of -1 s beside a SplinePath is its keep-alive (0x1e7298: the path ends when its owner holds
+            # no node; a Debounce of 0 frames or fewer never ends, OG.md 19.2): SSX 3's MakeObject holds the path
+            out = [r for j, r in enumerate(out) if j not in keep_alive]
         effects.append(out)
     slots = [[s[0], s[HIT_SLOT] if s[HIT_SLOT] in roller_fx else -1] + [-1] * (len(s) - 2) for s in fx['slots']]
     records = [(0, 0, 0, i['flags'], 0, i['method'], 0, i['slots'] if 0 <= i['slots'] < len(slots) else 0xFFFF)
                for _, _, i in instances]
     model_scrolls(instances, effects, slots, records, shared)
     return {'instances': list(range(len(instances))), 'records': records, 'slots': slots, 'effects': effects,
-            'event_records': [], 'events': [], 'roller': True}
+            'event_records': [], 'events': [], 'roller': True, 'splinepath': True}
 
 
 def model_scrolls(instances, effects, slots, records, shared=None):
@@ -197,14 +235,20 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None):
     left = {}
     for toggle, items in starts:
         calls, srcs, n = [], [], None
-        for ck, e in items:
+        for item in items:
+            ck, e = item[:2]
+            gated = item[2:] == ('gated',)
             now, anim = [], False
-            for r in s['effects'][e]:
+            recs = s['effects'][e]
+            if gated:               # the records after the speed test (its toggle's trigger tests the speed)
+                recs = recs[next(j for j, r in enumerate(recs) if struct.unpack_from('<i', r, 0)[0] ==
+                                 UNKNOWN + SPEED_TEST) + 1:]
+            for r in recs:
                 typ = struct.unpack_from('<i', r, 0)[0]
                 if typ == T_WAIT or typ == UNKNOWN + SPEED_TEST:
                     break
                 kind = struct.unpack_from('<i', r, 8)[0] if typ == T_NODE else -1
-                if typ == T_NODE and kind in (ANIM, DELTA, COMBO, MESHANIM):
+                if typ == T_NODE and (kind in (ANIM, DELTA, COMBO, MESHANIM) or (gated and kind == ROLLER)):
                     now.append(r)
                     anim = True
                 elif typ == T_SIGNAL:
@@ -227,6 +271,8 @@ def build(up, fx, instances, out, unsupported, starts=(), rollers=None):
                 for k, v in a.items():
                     if k == 'InstId':
                         b[k] = {'instance': ir_of[v]}
+                    elif k == 'SplineId' and isinstance(v, tuple) and v[0] == 'rail':
+                        b[k] = {'rail': v[1]}       # IR 1.42: the IR rail (OG's .wdx spline of that index)
                     elif k == 'Vel' and isinstance(v, tuple) and v[0] == tricky_scripts.MESHANIM_VEL:
                         for c, name in enumerate(('VelX', 'VelY', 'VelZ')):
                             b[name] = tricky_scripts._hex(v[2][c])      # OG: as given, world space (module note)

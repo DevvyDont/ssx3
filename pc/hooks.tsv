@@ -35,6 +35,8 @@ ai_rider	src/ai/ai.cpp:cAI::update	the rider being updated: per-rider AIrand str
 game_start	src/main/ssxapp.cpp:cSSXApp::startGameLoad	a selected imported track enters location 22 (pc/tracks)	-
 fe_start	src/main/ssxapp.cpp:cSSXApp::startFELoad	location 22 restored when the game module ends (pc/tracks)	-
 game_purge	src/main/gameload.cpp:cGame::purge	the game module's teardown, before the in-game audio purge: an imported track's sound banks (host memory in slots 8 and 9) are detached, so the purge does not free them as game heap (pc/tracks)	-
+instance_pool	src/main/gameload.cpp:cGame::load	an imported track: the instance manager made again with the host's count (spline copies; pc/tracks/pools.cpp)	-
+object_hit	src/seg/seg_1218.cpp:cRider_checkObjectCollisions	SSX 2000's rule: an object's collide script before the response, a soft contact reacts to its rebound (pc/tracks/race.cpp)	-
 race_boot	src/main/ssxapp.cpp:cSSXApp::startFELoad	the boot's character profiles copied at the first front end's start, for descriptor races (pc/net/race.cpp)	-
 race_save_load	src/be/beintsavefile.cpp:cBESaveInterface::loadSaveGame, loadSaveProfile	the boot's character profiles and rules copied before a save's load (the boot's autoload comes before the first front end's start), for descriptor races (pc/net/race.cpp)	-
 track_save	src/be/beintscore.cpp:processEventRiderStats, processRiderRanking, processRiderBest; src/main/gamestate.cpp:cGFTrackStartState::loseFocus; src/wscript/wscriptman.cpp:cCollectPool::collect	an imported track's top-5 tables, medal and rewards, rider bests, visited bit and collect-pool bits stay out of the retail save	-

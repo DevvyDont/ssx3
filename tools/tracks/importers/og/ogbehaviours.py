@@ -54,7 +54,7 @@ from collections import Counter
 
 import race as tricky_race          # importers/tricky: mesh_tris (a mesh's world triangles)
 
-NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8, RESET = 0, 2, 3, 4, 6, 8, 12
+NODE, PARTICLE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8, RESET = 0, 1, 2, 3, 4, 6, 8, 12
 KMH = 27.7778                       # gp-29980 (SLUS_200.95): km/h -> cm/s, the speed test's flags 1
 SOUND = 7                   # played by ogsounds.py's box hits (round T7H)
 GEM, SPEED, TRICK = 13, 16, 17
@@ -160,16 +160,22 @@ def passes(fx, instances):
     return out
 
 
+def _roller_ok(b):
+    """Whether node payload @p b is a Roller with no model of its own (+20..+28 zero: 0x124468's test; every Roller on
+    the disc) and a mass (+8) above 0."""
+    return len(b) >= 28 and _i(b, 4) == ROLLER and all(_f(b, o) == 0.0 for o in (20, 24, 28)) and _f(b, 8) > 0.0
+
+
 def roller_record(fx, e):
     """The Roller node record (payload) when effect @p e is one Roller node alone with no model of its own (+20..+28
     zero: 0x124468's test; every Roller on the disc), else None (round T7I; OG.md 21.3)."""
     if e < 0:
         return None
     recs = records(fx, e)
-    if len(recs) != 1 or recs[0][0] != NODE or len(recs[0][1]) < 28 or _i(recs[0][1], 4) != ROLLER:
+    if len(recs) != 1 or recs[0][0] != NODE:
         return None
     b = recs[0][1]
-    return b if all(_f(b, o) == 0.0 for o in (20, 24, 28)) and _f(b, 8) > 0.0 else None
+    return b if _roller_ok(b) else None
 
 
 def rollers(fx, instances):
@@ -281,16 +287,18 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
     @p models: wdr.read; @p instances: [(cell, index, decoded instance)]; @p ir_ids: the provenance ids of the IR's
     instances (a toggle or pickup names only those). @p keep_shown: the instance names of triggers whose dead toggles
     are not emitted (the importer's --keep-shown: Aloha's `triggertopdissapear_00`, OG.md 16.4; empty: OG's way).
-    @p starts (a list, optional) gets (toggle, [((cell, index), effect)]) for each toggle with something to start:
-    the effect an apply record (6) gives its target (its records before its first wait: animation nodes and signals,
-    round T7F) and, on a breakable's own toggle, the debris its hit applies to its junk twins (round T7G); run when
-    the group starts (ogscripts.build).
+    @p starts (a list, optional) gets (toggle, [((cell, index), effect[, 'gated'])]) for each toggle with something
+    to start: the effect an apply record (6) gives its target (its records before its first wait: animation nodes and
+    signals, round T7F), on a breakable's own toggle the debris its hit applies to its junk twins (round T7G) and, on a
+    speed-tested toggle of its own instance, the Roller its test lets run (`'gated'`: the effect's records after its
+    speed test; Mesa's rolling pipes, round T7Q); run when the group starts (ogscripts.build).
     @return ([behaviour], Counter of what was mapped)"""
     by_ck = {(cell, k): ins for cell, k, ins in instances}
     sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
     out, mapped, other, started = [], Counter(), Counter(), Counter()
     toggles = {}                    # target (cell, k) -> [trigger boxes], in the instances' order
     debris = {}                     # a breakable's own toggle -> [(junk twin (cell, k), its cMeshAnim effect)]
+    rolls = {}                      # a speed-tested own toggle -> [((cell, k), its effect, 'gated')]: its Roller
 
     def ungated(recs):
         """The records a hit runs at once: those before the first wait (record 3: the player sleeps) or speed test
@@ -360,6 +368,12 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         sg_dead = sg is not None and any(k2 == STATE and len(b) >= 8 and _i(b, 8) == STATE_DEAD for k2, b in
                                          nodes(sg[1]))
         sg_later = None if sg is None or sg_dead else dead_later(e, sg[2])
+        me = sid(cell, k)
+        picks = [(t, _f(b, 4)) for t, b in recs if t in PICKUPS and len(b) >= 4]
+        # a Roller the speed test lets run, on an object the test's toggle makes dead (Mesa's `railPipesBottom`: test
+        # 75 km/h, Roller, wait 2 s, State 2; round T7Q): the toggle's start script runs it (MakeObject + AddRoller)
+        sg_roll = sg is not None and (sg_dead or sg_later is not None) and not picks and me in ir_ids and \
+            bool(ins['flags'] & (F_DRAWN | F_SOLID)) and any(k2 == ROLLER and _roller_ok(b) for k2, b in nodes(sg[1]))
         if gated:
             later = records(fx, e)[len(recs):]
             for n2, (t, b) in enumerate(later):
@@ -367,15 +381,14 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                     continue        # a delayed dead toggle on its own instance (below)
                 if sg is not None and (n2 == 0 or (t == NODE and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD and
                                                    (sg_dead or sg_later is not None)) or
-                                       (t == APPLY and n2 <= len(sg[1]))):
-                    continue        # the speed test and the dead toggles / applies it gates (below)
+                                       (t == APPLY and n2 <= len(sg[1])) or
+                                       (sg_roll and t == NODE and n2 <= len(sg[1]) and _roller_ok(b))):
+                    continue        # the speed test and the dead toggles / applies / Roller it gates (below)
                 what = 'node %d (%s)' % (_i(b, 4), NODE_NAMES.get(_i(b, 4), '?')) if t == NODE else \
                     'record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))
                 other['%s after a wait or a speed test' % what] += 1
-        me = sid(cell, k)
         src = 'og:%s.WFX:effect:%d' % (up, e)
         nm = names.get((cell, k)) or ''
-        picks = [(t, _f(b, 4)) for t, b in recs if t in PICKUPS and len(b) >= 4]
         is_dead = dead(e)
         if picks and me in ir_ids:
             t, value = picks[0]
@@ -448,6 +461,9 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                     for ck, te in _debris(fx, now, by_ck):
                         if sid(*ck) in ir_ids and (ck, te) not in debris.get(key, []):
                             debris.setdefault(key, []).append((ck, te))
+                    if gate is not None and sg_roll:
+                        rolls.setdefault(key, []).append(((cell, k), e, 'gated'))
+                        mapped['Roller behind a speed test (the toggle\'s start script)'] += 1
                 else:
                     other['a hit-only object that disappears'] += 1
             if gate is not None:
@@ -457,7 +473,8 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         for t, b in recs:
             if t == APPLY and len(b) >= 12:
                 apply_to(t, b, ins, src, me, None)
-            elif t not in PICKUPS and t not in (NODE, RESET, APPLY, SOUND):     # sounds: ogsounds.py (T7H)
+            elif t not in PICKUPS and t not in (NODE, RESET, APPLY, SOUND, PARTICLE):
+                # sounds: ogsounds.py (T7H); particles: ogparticles.py (T7P), which lists the ones it does not run
                 other['record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))] += 1
     for (tc, ti, later, gate), trig in toggles.items():
         boxes = []
@@ -484,6 +501,7 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         applied = sorted({te for _, _, _, te in trig if te is not None})
         items = [((tc, ti), applied[0])] if applied else []
         items += debris.get((tc, ti, later, gate), [])
+        items += rolls.get((tc, ti, later, gate), [])[:1]
         if starts is not None and items:
             starts.append((t, items))
             if len(applied) > 1:

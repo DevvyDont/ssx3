@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 51   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 52   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -115,9 +115,14 @@ COMPILER_VERSION = 51   # bumped when the output for the same IR changes (2: T2'
                         # 50: the .ptc version 4's world fires (IR 1.38 `world` rows: SSX 2000's undrawn objects'
                         # start emitters; T7P 2, COMPILER.md 44; 49: T7I's)
                         # 51: the sky member's version 2, the camera's draw distance and the patch pool (IR 1.41:
-                        # SSX 2000's course far, its world pass; T7N, COMPILER.md 45); worlds without them keep
+                        # SSX 2000's course far, its world pass; T7N, COMPILER.md 46); worlds without them keep
                         # version 1 or no member
+                        # 52: a script argument naming an IR rail becomes its compiled spline (IR 1.42: SSX 2000's
+                        # SplinePath as AddMultiSpline; T7Q, COMPILER.md 47); worlds without one unchanged
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
+HOST_INSTANCES = 256    # the instance records the host's pool holds on an imported track (pc/tracks/pools.cpp
+                        # kHostInstances; SSX 3's 64): an AddSpline takes 1, an AddMultiSpline NumModels
+                        # (COMPILER.md 47)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
 COURSE_OF = {"race": "ARA1", "slopestyle": "ASS1", "bigair": "ABA1", "halfpipe": "BHP1"}
@@ -352,7 +357,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 19
+BEH_MAGIC, BEH_VERSION = b"PCTB", 20
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -374,6 +379,9 @@ BEH_RULE_RESET_MOVING = 1 << 19         # the rules word: a reset rider resumes 
                                         # 2000's 0x1071f0, gp-32432; hook track_reset_end; reset_from_rest false; v17)
 BEH_RULE_RESET_OWN_PATH = 1 << 18       # the rules word: a reset keeps the rider's own AI path at its own position (SSX
                                         # 2000's 0x1071f0; hook track_reset_path; reset_nearest_path false; v17)
+BEH_RULE_HIT_SCRIPT_FIRST = 1 << 20     # the rules word: a rider's object contact runs the collide script before the
+                                        # response, a soft contact reacts to its rebound (SSX 2000's 0x10f6cc,
+                                        # 0x110cb0; hook object_hit; response_before_hit_script false; v20)
 BEH_RANDOM = 16                         # a force's flag (v17): SSX 2000's RandomBoost, its second direction in
                                         # extra[0..2]
 BEH_FLAT, BEH_SNAP, BEH_LAP, BEH_TUBE_END = 1, 2, 4, 8  # a force's flags: no horizontal motion; a target height;
@@ -461,7 +469,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
     18: a toggle target adds f32 its delay (s from its group's first hit to its actions; 0 at once) and u32 its
     group's start script (the compiled script id, index << 8 | section 0, or BEH_NONE; IR 1.35, COMPILER.md 41),
     version 19: a toggle trigger adds f32 the hitting rider's least and greatest speed (cm/s; 0: none; SSX 2000's speed
-    test, IR 1.37, COMPILER.md 43).
+    test, IR 1.37, COMPILER.md 43), version 20: version 19's layout with rule BEH_RULE_HIT_SCRIPT_FIRST (IR 1.42,
+    COMPILER.md 47).
     @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
@@ -474,7 +483,8 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         (BEH_RULE_CATCHUP if ir.manifest.get("catch_up") else 0) | \
         (BEH_RULE_RAIL_BOARD_SPHERES if rr.get("rail_body_spheres", True) is False else 0) | \
         (BEH_RULE_RESET_OWN_PATH if rr.get("reset_nearest_path", True) is False else 0) | \
-        (BEH_RULE_RESET_MOVING if rr.get("reset_from_rest", True) is False else 0)
+        (BEH_RULE_RESET_MOVING if rr.get("reset_from_rest", True) is False else 0) | \
+        (BEH_RULE_HIT_SCRIPT_FIRST if rr.get("response_before_hit_script", True) is False else 0)
     cu = ir.manifest.get("catch_up") or {"early": "00000000", "offset": "00000000"}
     clock = getattr(ir, "clock", 0)
     medals = getattr(ir, "medals", None) or [0, 0, 0]
@@ -570,11 +580,12 @@ def behaviour_member(ir, handles_of=None, scripts_of=None):
         ntri += len(vt)
     # version 17's, 18's and 19's features only where used: the other worlds' members stay version 16 / 17 / 18, byte
     # for byte
-    speeds = any(t[13] or t[14] for t in triggers)
+    first = bool(rules & BEH_RULE_HIT_SCRIPT_FIRST)     # version 20 (19's layout)
+    speeds = first or any(t[13] or t[14] for t in triggers)
     delays = speeds or any(t[3] or t[4] != BEH_NONE for t in targets)
-    ver = BEH_VERSION if speeds else BEH_VERSION - 1 if delays else \
-        BEH_VERSION - 2 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \
-        any(b["kind"] == "force" and b.get("random") for b in beh) else BEH_VERSION - 3
+    ver = BEH_VERSION if first else 19 if speeds else 18 if delays else \
+        17 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \
+        any(b["kind"] == "force" and b.get("random") for b in beh) else 16
     triggers = b"".join(struct.pack("<12I3I" if speeds else "<12II", *(t if speeds else t[:13])) for t in triggers)
     targets = b"".join(struct.pack("<5I" if delays else "<3I", *(t if delays else t[:3])) for t in targets)
     out = BEH_HEADER.pack(BEH_MAGIC, ver, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
@@ -971,10 +982,12 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
     rail_nat = nat.get("rails") or [None] * len(ir.rails)
     sdata, base, k = [], 0, 0
     stats["rails_out"] = stats["rails_inactive"] = 0
-    for r, nr in zip(ir.rails, rail_nat):
+    stats["rail_of"] = {}                       # IR rail -> its compiled spline index (IR 1.42's script SplineId)
+    for ri, (r, nr) in enumerate(zip(ir.rails, rail_nat)):
         if not r.get("modes", I.MODES_ALL) & want:
             stats["rails_out"] += 1
             continue
+        stats["rail_of"][ri] = k
         stats["rails_inactive"] += 0 if r.get("active", True) else 1
         sp, sd = OM.rail_from_ir(r, nr, k << 8, k, base)
         out[0].append((T_SPLINE, k, O.encode_spline(sp, k, base)))
@@ -988,6 +1001,7 @@ def emit_objects(ir, course_mats, sky_mats, stats, want):
         head[f] = O.WS_HEAD
     ws = O.encode_wscript({"head": head, "scripts": b"", "records": records, "handles": handles, "splines": sdata})
     text = world_scripts(ir, drawn_of, hit_of, stats)
+    stats.pop("rail_of")                        # the scripts' own (not a report entry)
     if text is not None:
         ws = W.asm_file(text, W.WFile.decode(ws)).encode()
     out[0].append((T_WSCRIPT, 0, ws))
@@ -1045,10 +1059,10 @@ def world_scripts(ir, drawn_of, hit_of, stats):
     if not sc:
         return None
     texts, rows, per = {}, {}, {}
-    dropped = 0
+    dropped = copies = 0
 
     def script_text(k, owner, event, bound):
-        nonlocal dropped
+        nonlocal dropped, copies
         lines = []
         for func, args in sc["scripts"][k]["calls"]:
             fields = {name: isf for name, isf in W.FIELDS[W.CFUNC_INDEX[func]].values()}
@@ -1063,13 +1077,21 @@ def world_scripts(ir, drawn_of, hit_of, stats):
             hs = [h]
             if func == "MakeDead" and hit_of.get(tgt, h) != h:
                 hs.append(hit_of[tgt])
+            rail = args.get("SplineId")
+            if isinstance(rail, dict) and rail["rail"] not in stats.get("rail_of", {}):
+                dropped += 1                # a rail this world leaves out (another mode's)
+                continue
             for h in hs:
                 toks = [] if h == bound else ["InstId=0:%d" % h]
                 for f, v in sorted(args.items()):
                     if f == "InstId":
                         continue
+                    if isinstance(v, dict):     # IR 1.42: an IR rail -> its compiled spline (section 0)
+                        toks.append("%s=0:%d" % (f, stats["rail_of"][v["rail"]]))
+                        continue
                     toks.append("%s=%s" % (f, W.fmt_f32(int(v, 16)) if fields[f] else "%d" % v))
                 lines.append("    call %s %s" % (func, " ".join(toks)))
+                copies += 1 if func == "AddSpline" else args.get("NumModels", 2) if func == "AddMultiSpline" else 0
         if not lines:
             return None
         return "\n".join(["func 0"] + lines + ["    retnil"])
@@ -1109,6 +1131,11 @@ def world_scripts(ir, drawn_of, hit_of, stats):
     for body, k in sorted(texts.items(), key=lambda kv: kv[1]):
         out += ["script %d" % k, body, "end"]
     stats["scripts"] = {"scripts": len(texts), "rows": len(rows), "bound": len(per), "dropped_calls": dropped}
+    if copies:
+        if copies > HOST_INSTANCES:
+            raise CompileError("the scripts' spline modifiers take %d instance records; the host's pool holds %d"
+                               % (copies, HOST_INSTANCES))
+        stats["scripts"]["spline_copies"] = copies
     return "\n".join(out) + "\n"
 
 

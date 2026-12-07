@@ -42,7 +42,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 15           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 16           # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -73,6 +73,10 @@ IMPORTER_VERSION = 15           # 1: the first slice (round T7A): terrain, light
                                 # 15: ride surfaces from OG's tag (round T7R; OG.md 23): an
                                 # instance's +0xFE, not an up-facing guess; surfaces 12 / 13 / 14 = wood / metal /
                                 # glass (the sound switch)
+                                # 16: a Roller behind a speed test runs from its toggle's start script (Mesa
+                                # Blanca's pipes), the SplinePaths as MakeObject + AddMultiSpline on their IR rail
+                                # (IR 1.42; Snow Dream's chair lift), the rider rule response_before_hit_script
+                                # false (round T7Q; OG.md 24.1-24.3)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -164,9 +168,10 @@ KNOWN = {
 
 # The rider rules (IR.md 14, 30, 42), each from SLUS_200.95's own code: only the rules where OG's code was read and
 # differs from SSX 3's are written false; the others stay SSX 3's (absent)
-RIDER_RULES = {'reset_nearest_path': False, 'powerup_keeps_top_speed': False, 'reset_from_rest': False}
+RIDER_RULES = {'reset_nearest_path': False, 'powerup_keeps_top_speed': False, 'reset_from_rest': False,
+               'response_before_hit_script': False}
 RULE_SITE = {'reset_nearest_path': 'elf:0x1071f0', 'powerup_keeps_top_speed': 'elf:0x105ebc',
-             'reset_from_rest': 'elf:0x1072d8'}
+             'reset_from_rest': 'elf:0x1072d8', 'response_before_hit_script': 'elf:0x10f6cc'}
 RULE_EVIDENCE = {
     'reset_nearest_path': "OG's reset placement (0x1071f0) keeps the rider's own AI path at its own path position "
                           "(+692; no lead, no path search, no 50 cm), and 0x19c0b0 moves it to the end of a jump zone "
@@ -178,6 +183,12 @@ RULE_EVIDENCE = {
     'reset_from_rest': "OG's reset placement (0x1071f0) gives the rider a velocity of 833.33 cm/s (30 km/h, "
                        "gp-32432) along its AI path's horizontal direction (0x19ba80; z 0) as it puts it down "
                        "(0x109448); SSX 3's reset starts it from rest (OG.md 16.3)",
+    'response_before_hit_script': "OG's rider-object test (0x10f6cc) runs the hit chain (0x122e10) before the solid "
+                                  "response (0x10fe48), so a Roller's first contact already meets its node: the soft "
+                                  "branch (0x10ffc4: no push-out, a rebound of about 0), and the reaction (0x110cb0) "
+                                  "is that rebound's (a wipeout past 833.33 x facing + 1,944.4 cm/s, gp-31916 / "
+                                  "gp-31908): a Roller never wipes the rider out; SSX 3 answers the first contact "
+                                  "before the collide script and reacts to the closing speed (OG.md 24.3)",
 }
 
 

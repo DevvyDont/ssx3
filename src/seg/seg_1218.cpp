@@ -3308,6 +3308,7 @@ extern "C" void cRider_checkObjectCollisions(cRider* self, t4Vector* norm)
             *(&self->CollideIntersectInfo) = contact;
             *(&self->CollideInfo) = info;
         }
+        PC_HOOK(object_hit, self, &contact, &info); // PC: SSX 2000's collide script before the response (pc/tracks)
         if (TriFlags_5398(contact.Inst, contact.Mesh) & 1)
             cRider_doObjectCollision_5398(((char*)self), contact.Inst, &info, &contact, overlap);
         if (!(contact.Inst->m_iFlags & 0x2000))

@@ -645,8 +645,11 @@ def check_behaviours(ir, errs, info):
     info.append("behaviours: %s" % ", ".join("%d %s" % (n, k) for k, n in sorted(count.items(), key=str)))
 
 
-def _script_value(v, typ, nin):
-    """Whether @p v is a valid argument of field type @p typ ("i" int, "f" float, "id" an instance) (IR.md 18.1)."""
+def _script_value(v, typ, nin, nrail=0):
+    """Whether @p v is a valid argument of field type @p typ ("i" int, "f" float, "id" an instance, "rail" one of the
+    @p nrail IR rails: IR 1.42's SplineId) (IR.md 18.1, 49)."""
+    if typ == "rail":
+        return set(v) == {"rail"} and isinstance(v["rail"], int) and 0 <= v["rail"] < nrail
     if typ == "id":
         return v == "self" or v == -1 or (isinstance(v, dict) and set(v) == {"instance"} and
                                           isinstance(v["instance"], int) and 0 <= v["instance"] < nin)
@@ -927,8 +930,9 @@ def check_scripts(ir, errs, info):
                 continue
             fields = {name: "f" if isf else "i" for name, isf in W.FIELDS[W.CFUNC_INDEX[c[0]]].values()}
             for f, v in c[1].items():
-                typ = "id" if f == "InstId" and f in fields else fields.get(f)
-                if typ is None or not _script_value(v, typ, nin):
+                typ = "id" if f == "InstId" and f in fields else "rail" if f == "SplineId" and f in fields and \
+                    isinstance(v, dict) else fields.get(f)
+                if typ is None or not _script_value(v, typ, nin, len(ir.rails or [])):
                     errs.append("%s: %s %s=%r" % (e, c[0], f, v))
     seen = set()
     for b in sc["bindings"]:

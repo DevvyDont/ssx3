@@ -41,6 +41,7 @@ N_ANIM, N_DELTA, N_COMBO = 256, 257, 258
 SCREEN_NODES = {13: "Flag", 23: "Movie"}     # carried by the screens chunk (IR 1.19, round R2H)
 R_NODE, R_PARTICLE, R_SIGNAL, R_WAIT, R_APPLY, R_SOUND, R_EVENT, R_HIDE = 0, 2, 3, 4, 7, 8, 21, 25
 DROPPED = {R_PARTICLE: "spline path"}     # record 2 of kind 1 (particles.SPLINE_PATH); emitters are fires
+SPLINE_PATH = particles.SPLINE_PATH      # record 2's kind at +8: a SplinePath (an adapted form's opt-in `splinepath`)
 SOUND_DELAY_SHIFT = 8                   # PlayAudio SoundId: the patch | the delay in 60 Hz frames << 8 (COMPILER.md 19)
 ANIM_FUNC = {N_ANIM: "MakeAnimObject", N_DELTA: "MakeAnimDelta", N_COMBO: "MakeAnimCombo"}
 # Tricky's signal ids per node type -> SSX 3's (TRICKY.md 18.2: TexFlip 0x1433d8, AnimObject 0x199850, AnimDelta
@@ -296,6 +297,20 @@ def translate(s, e, owner, models=None, start_node=None):
                                                    "SoundId": sid | int(round(t * 60)) << SOUND_DELAY_SHIFT}))
             elif particles.is_emitter(r):
                 ch.calls.append(("PlayAudio", {"InstId": ref(obj), "SoundId": ("particle", e, r, t)}))
+            elif typ == R_PARTICLE and len(r) >= 12 and _i(r, 8) == SPLINE_PATH and s.get("splinepath"):
+                # an adapted form's opt-in (SSX 2000's SplinePath, importers/og/ogscripts.py; OG.md 24.2): the
+                # record holds AddMultiSpline's fields from +12 (SPLINE_FIELDS) -> MakeObject + AddMultiSpline
+                # (SSX 3's cMultiSplineModifier: NumModels copies of the instance along a looping world spline);
+                # Tricky's own SplinePath records stay dropped
+                if len(r) < 52 or t > 0 or obj != owner:
+                    ch.fail.append("a SplinePath on another instance or at %g s" % t)
+                    continue
+                rail, orient, speed, heading, a, r_, g, b, draw, n = struct.unpack_from("<2i6f2i", r, 12)
+                ch.calls.append(("MakeObject", {"InstId": ref(obj)}))
+                ch.calls.append(("AddMultiSpline", {"InstId": ref(obj), "SplineId": ("rail", rail), "Orient": orient,
+                                                    "Speed": _hex(speed), "Heading": _hex(heading),
+                                                    "ColourA": _hex(a), "ColourR": _hex(r_), "ColourG": _hex(g),
+                                                    "ColourB": _hex(b), "DrawSpline": draw, "NumModels": n}))
             elif typ in DROPPED:
                 ch.dropped[DROPPED[typ]] = ch.dropped.get(DROPPED[typ], 0) + 1
             else:
@@ -520,6 +535,9 @@ def build(up, s, ir_of, model_info, unsupported, prov, cracked=None, fires=None,
                 continue
             a = {}
             for k, v in args.items():
+                if k == "SplineId" and isinstance(v, tuple) and v[0] == "rail":
+                    a[k] = {"rail": v[1]}       # IR 1.42: an IR rail (the `splinepath` opt-in's spline)
+                    continue
                 if k == "Vel" and isinstance(v, tuple) and v[0] == MESHANIM_VEL:
                     if matrices is None:
                         return None

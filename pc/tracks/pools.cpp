@@ -23,8 +23,11 @@
 #define HOST 1
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
+#include <new>
+
 #include "ai/ai.h"
 #include "main/game.h"
+#include "object/instanceman.h"
 #include "main/ssxapp.h"
 #include "world/worldcache.h"
 #pragma clang diagnostic pop
@@ -109,6 +112,28 @@ extern "C" void PcTracksPoolsReport(void)
 extern "C" void PcTracksPoolsReset(void)
 {
     Reset();
+}
+
+/**
+ * The instance pool's records on an imported track (SSX 3: 64, cGame::load's cInstanceMan(0x80, 0x40)). Only the
+ * spline modifiers take them: an AddSpline one, an AddMultiSpline NumModels (SSX 2000's SplinePaths: 80 on Snow
+ * Dream, OG.md 24.2). cInstanceMan::allocInstance has no empty check, so the compiler refuses a world whose scripts
+ * could take more (compile.py HOST_INSTANCES). 176 bytes each: 45 KB of the game heap, taken at the game's load.
+ */
+enum { kHostInstances = 256 };
+
+/**
+ * instance_pool (cGame::load, after the instance manager is made): on an imported track, the manager is made again in
+ * place with kHostInstances records (SSX 3's own tracks keep their 64 and their heap). In game memory as SSX 3's.
+ * @param game  the game being loaded
+ */
+extern "C" void PcHook_instance_pool(cGame* game)
+{
+    cInstanceMan* m = game->InstanceMan;
+    if (!PcTracksActive() || !m)
+        return;
+    m->~cInstanceMan();
+    new (m) cInstanceMan(0x80, kHostInstances);
 }
 
 extern "C" void PcTracksPoolsInit(void)

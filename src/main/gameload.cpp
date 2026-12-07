@@ -363,6 +363,7 @@ extern "C" void cGame_load(cGame* self)
 #else
     self->InstanceMan = new (str_InstancesMan, 0x20000000, 0) cInstanceMan(0x80, 0x40);
 #endif /* RETAIL_VTABLES */
+    PC_HOOK(instance_pool, self); // PC: an imported track's spline copies get a bigger pool (pc/tracks/pools.cpp)
     cIrradianceDataBase_Load(cIrradianceDataBase_TheDataBase);
 #if RETAIL_VTABLES
     self->LoadIndicator = (cBXLoadIndicator*)cBXLoadIndicator_cBXLoadIndicator(operator new(0x10, str_LoadIndicator, 0x20000000, 0));

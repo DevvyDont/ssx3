@@ -204,7 +204,7 @@ enum {
     kNoScript = -1,         ///< a target with no start script (version 18)
     kMaxDelayed = 256,      ///< delayed toggle groups (version 18): SSX 2000's Elysium 1 (its finish iris), Mesa 138
     kDelayRing = 256,       ///< the delayed groups' per-tick state ring (ticks; deeper than any rollback, checked)
-    kBehVersion = 19,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
+    kBehVersion = 20,       ///< 1 (T3A): reset volumes only; 2 (T5A): no rules word; 3 (T5B): box volumes, v2 forces;
                             ///< 4 (T5C): mesh volumes, LapBoost data; 5 (R2B): Cracked panes (pc/tracks/hits.cpp);
                             ///< 6 (T5F): pickups, Showoff's clock; 7 (T5F4): Showoff's medal thresholds; 8 (R2E): the
                             ///< forces' Tricky test; 9, 10: round R4's; 11 (R2G): the pickups' Tricky test; 12
@@ -214,7 +214,8 @@ enum {
                             ///< kRuleRailBoardSpheres; 15 (T5F6): a pickup's animated part (SpinBox); 16
                             ///< (T5F15): a reset volume's Tricky test (TrickyTouches); 17 (T7D): a force's
                             ///< kForceRandom, the rules word's kRuleResetOwnPath; 18 (T7F): a toggle target's delay
-                            ///< and start script; 19 (T7H): a toggle trigger's speed test (kTriggerSize19)
+                            ///< and start script; 19 (T7H): a toggle trigger's speed test (kTriggerSize19); 20
+                            ///< (T7Q): 19's layout, the rules word's kRuleHitScriptFirst
     kTriggerSize19 = 60,    ///< a version-19 toggle trigger: its box (12 f32), u32 group, f32 speed min, max (cm/s)
     kTargetSize18 = 20,     ///< a version-18 toggle target: u32 handle, group, actions, f32 delay (s), u32 script
     kVolumeSize16 = 128,    ///< a version-16 reset volume: version 4's 60 bytes, u32 test, u32 sides, f32 box[15]
@@ -244,6 +245,9 @@ enum {
                                         ///< (version 17, round T7E; hook track_reset_end, aipath.cpp)
     kRuleRailBoardSpheres = 1 << 17,    ///< the rules word: a railslide's object test with the board spheres (version
                                         ///< 14; hook track_rail_spheres)
+    kRuleHitScriptFirst = 1 << 20,      ///< the rules word: SSX 2000's object contact, the collide script before the
+                                        ///< response, a soft contact's reaction its rebound's (version 20; hook
+                                        ///< object_hit)
     kRailObjectMask = 3,        ///< Tricky's rail sphere mask for its object and terrain tests (0x10c000: rider +1172)
     kFullBoostRow = 3,          ///< cRider::updateTerminalVelocity's boost row for mBoostStrength >= 0.8 (a full bar)
     kNoGroup = -1,
@@ -571,10 +575,11 @@ extern "C" void PcTracksRaceLoad(const char* world, const char* path)
     const unsigned int gsize = ver >= 18 ? kTargetSize18 : 12;
     const unsigned int tsize = ver >= 19 ? kTriggerSize19 : 52;
     if (rules & ~(unsigned int)(kRuleNoTakeoffDamping | kRuleResetAhead | kRulePathWeights | kRulePowerUpTopSpeed |
-                                kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving) ||
+                                kRuleCatchup | kRuleRailBoardSpheres | kRuleResetOwnPath | kRuleResetMoving |
+                                kRuleHitScriptFirst) ||
         (ver < 12 && (rules & kRulePowerUpTopSpeed)) || (ver < 13 && (rules & kRuleCatchup)) ||
         (ver < 14 && (rules & kRuleRailBoardSpheres)) ||
-        (ver < 17 && (rules & (kRuleResetOwnPath | kRuleResetMoving))) ||
+        (ver < 17 && (rules & (kRuleResetOwnPath | kRuleResetMoving))) || (ver < 20 && (rules & kRuleHitScriptFirst)) ||
         ((rules & kRuleResetOwnPath) && (rules & kRuleResetAhead)))
         HostFatal("tracks", "%s: %s: unknown rider rules %#x", world, want, rules);
     if (n > kMaxVolumes || nf > kMaxForces || nt > kMaxTriggers || ng > kMaxTargets || passes > 16 ||
@@ -970,6 +975,13 @@ int ApplyGroup(cGame* game, unsigned int group, int t, int who)
  * 0.8 (0x12d68c). The trigger box gives no surface, so the contact is rider @p r's motion: its position, its
  * velocity's direction, the reflection back along it and its speed as the closing speed [I: a head-on contact].
  * The pointers are restored after the script (retail's point at the rider's own, which outlives the call).
+ *
+ * Its AddRoller (round T7Q: Mesa's rolling pipes, OG's Roller behind its speed test) reads the hit from
+ * cWScriptMan::IntersectInfo as well, as a collide script's does: the instance and the sphere tree of the mesh hit
+ * (cRollerModifier's constructor copies the tree, its centre of mass and inertia). The trigger names no mesh, so
+ * the intersect is mesh 0's tree of the instance's own collision (a sphere-tree record, method 3: the tree
+ * intersect_instanceIntersect would report), as cRollerModifier's replay constructor takes it; with no such record
+ * IntersectInfo stays the caller's (0), and the compiler gives every AddRoller target its own sphere trees.
  */
 void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r)
 {
@@ -997,8 +1009,23 @@ void StartGroup(cGame* game, unsigned int group, int t, int who, const cRider* r
             contact.Vel = sp;
             sRaceWScriptMan->CollideInfo = &contact;
         }
+        tIntersectInfo hit = {};
+        tIntersectInfo* savedHit = sRaceWScriptMan->IntersectInfo;
+        const tCollideRecord* cr = rec->m_pCollideRecord;
+        tSphTreeList* trees = cr && cr->Method == CR_SphereTree && game->World ?
+                              (tSphTreeList*)(unsigned long)game->World->getPolyModelInfo(rec) : 0;
+        if (trees && trees->NumMesh > 0) {
+            hit.Ipos = contact.Pos;
+            hit.Inorm = contact.Reflect;
+            hit.HitType = 1;
+            hit.SphTree = (bxSphereTree*)trees->getMeshTree(0);
+            hit.Stype = -1;
+            hit.Inst = rec;
+            sRaceWScriptMan->IntersectInfo = &hit;
+        }
         sRaceWScriptMan->runScript1(&id, rec);
         sRaceWScriptMan->CollideInfo = savedContact;
+        sRaceWScriptMan->IntersectInfo = savedHit;
         if (!PcRollbackResimulating())
             HostLog("tracks", "trigger %d (rider %d): toggle group %u starts: script %#x on instance %u/%u", t, who,
                     group, g.script, g.handle >> 8, g.handle & 0xFF);
@@ -2111,6 +2138,38 @@ extern "C" int PcTracksResetOwnPath(void)
 extern "C" int PcTracksResetMoving(void)
 {
     return PcTracksActive() && (sRace.rules & kRuleResetMoving) != 0;
+}
+
+/**
+ * object_hit (cRider_checkObjectCollisions, once the contact is kept as the rider's collide info and before the
+ * response, cRider::doObjectCollision): SSX 2000's order and reaction, on a world whose rules word has
+ * kRuleHitScriptFirst (response_before_hit_script false; OG.md 24.3). Every other world, SSX 3's own and Tricky's,
+ * takes SSX 3's path unchanged.
+ *  - OG's rider-object test (0x10f6cc) runs the hit chain (0x122e10) before the solid response (0x10fe48). Here: when
+ *    the contact is the one the rider keeps for its collide event (CollideIntersectInfo) and its object has no node
+ *    yet, the collide script runs now with the same arguments cRider::updateSplit10 gives it later in the tick; that
+ *    call then finds the node and sends it onCollide, as on any later contact (a Roller's kick sets its velocity: the
+ *    same kick twice). A Roller's first contact so meets its node, and SSX 3's soft branch (no push-out), as OG's does.
+ *  - OG's soft branch (0x10ffc4) gives the reaction (0x110cb0) its rebound sqrt(max(0, (vn k)^2 - (1 - grip) k)) -
+ *    vn k, never above 0, where SSX 3's cRider::reactToCollision takes the closing speed: a Roller hit at speed wiped
+ *    the rider out (OG's wipeout needs the rebound past 833.33 x facing + 1,944.4 cm/s). A contact with Bounce, a node
+ *    and shouldRebound false gets info->Vel = 0: reactToCollision then bumps (cRider_doBump). The node's kick reads
+ *    the rider's own copy of the collide info, taken before, with the closing speed.
+ * Game memory only (the script man, the node, the rider): rollback re-simulates it.
+ * @param rider  the rider
+ * @param hit    the contact (tIntersectInfo)
+ * @param info   the response's collide info (tCollideInfo), already copied into the rider's CollideInfo
+ */
+extern "C" void PcHook_object_hit(cRider* rider, tIntersectInfo* hit, tCollideInfo* info)
+{
+    if (!PcTracksActive() || !(sRace.rules & kRuleHitScriptFirst) || !hit->Inst || !sRaceWScriptMan)
+        return;
+    tInstanceRecord* inst = hit->Inst;
+    if (!inst->m_pActiveNode && rider->CollideIntersectInfo.Inst == inst)
+        sRaceWScriptMan->doOnCollideScript(&rider->CollideInfo, &rider->CollideIntersectInfo, rider);
+    const tCollideRecord* cr = inst->m_pCollideRecord;
+    if (inst->m_pActiveNode && cr && cr->Surfaces[hit->Mesh].Bounce != 0.0f && !inst->m_pActiveNode->shouldRebound())
+        info->Vel = 0.0f;
 }
 
 /** Whether the picked world takes Tricky's reset placement (the rules word's kRuleResetAhead; pc/tracks/aipath.cpp). */
