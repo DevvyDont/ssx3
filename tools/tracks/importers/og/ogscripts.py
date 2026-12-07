@@ -27,12 +27,20 @@ Every other record is passed as an unknown record (type 1000 + OG's type; a node
 kind), so a chain holding one is not emitted and is counted in `unsupported` ("record 10NN" / "record 20NN"). Only
 the start chains (slot 0, run when the world starts; SSX 3 runs a focus script when a rider nears the object, as for
 Tricky's) are given to Tricky's module: the hit chains stay with ogbehaviours.py (forces, pickups, dead toggles).
+
+**Start scripts of toggles** (round T7F, OG.md 17.2): a toggle a hit makes through an apply record (6) also runs the
+applied effect's animation records at once: its records before its first wait, the animation nodes and the signals
+(Elysium's iris: AnimDelta, signal 2 with 48 frames: it opens over 1.6 s, then its State 2 after the 2 s wait is the
+toggle's delay). They are translated as above into an unbound script, every call naming its instance, which pc/tracks
+runs once, when the toggle's group starts (the toggle's `script`, IR 1.35). The applied effect's State nodes are the
+toggle's own; any other record there (a sound, particles) is counted and left out.
 """
 import struct
 
 import scripts as tricky_scripts    # importers/tricky
 
-NODE, SIGNAL, WAIT, APPLY, SIGNAL8 = 0, 2, 3, 6, 8
+NODE, SIGNAL, WAIT, SPEED_TEST, APPLY, SIGNAL8 = 0, 2, 3, 4, 6, 8
+STATE = 5                       # OG's State node (0x122488): a toggle's own action when a start script is made
 ANIM, DELTA, COMBO = 256, 257, 258
 BACKWARDS = 4                   # OG +10 / Tricky +40: plays backwards
 FROM_DEFAULT = 1.0              # 0x19cc94: a from frame below 0 starts at frame 1.0
@@ -97,9 +105,11 @@ def adapt(fx, instances):
             'event_records': [], 'events': []}
 
 
-def build(up, fx, instances, out, unsupported):
+def build(up, fx, instances, out, unsupported, starts=()):
     """The scripts chunk of track @p up (or None) from its start chains: @p out: the IR so far (its provenance's
-    instance ids, instances and models: ogobjects.build's). Chains not emitted go to @p unsupported."""
+    instance ids, instances and models: ogobjects.build's). Chains not emitted go to @p unsupported. @p starts:
+    ogbehaviours.build's (toggle, (cell, index), effect): each toggle whose applied effect starts an animation gets
+    its `script` (the module's note)."""
     s = adapt(fx, instances)
     sid = {'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k): n for n, (cell, k, _) in enumerate(instances)}
     ir_of = {}
@@ -124,4 +134,47 @@ def build(up, fx, instances, out, unsupported):
     if chunk:
         for sc in chunk['scripts']:
             sc['source'] = sc['source'].replace('tricky:%s.SSF:' % up, 'og:%s.WFX:' % up)
+    flat = {(cell, k): n for n, (cell, k, _) in enumerate(instances)}
+    left = {}
+    for toggle, ck, e in starts:
+        n = flat.get(ck)
+        now, anim = [], False
+        for r in s['effects'][e]:
+            typ = struct.unpack_from('<i', r, 0)[0]
+            if typ == T_WAIT or typ == UNKNOWN + SPEED_TEST:
+                break
+            kind = struct.unpack_from('<i', r, 8)[0] if typ == T_NODE else -1
+            if typ == T_NODE and kind in (ANIM, DELTA, COMBO):
+                now.append(r)
+                anim = True
+            elif typ == T_SIGNAL:
+                now.append(r)
+            elif typ != UNKNOWN_NODE + STATE:       # the State nodes are the toggle's own actions
+                what = 'record %d' % (typ - UNKNOWN) if typ >= UNKNOWN and typ < UNKNOWN_NODE else \
+                    'node %d' % (typ - UNKNOWN_NODE) if typ >= UNKNOWN_NODE else 'record %d' % typ
+                left[what] = left.get(what, 0) + 1
+        if not anim or n is None or n not in ir_of:
+            continue
+        s2 = dict(s, effects=s['effects'] + [now])
+        ch = tricky_scripts.translate(s2, len(s['effects']), n)
+        if ch.fail or ch.later:
+            why = 'a start script that does not translate (%s)' % (ch.fail or ['a later step'])[0]
+            left[why] = left.get(why, 0) + 1
+            continue
+        calls = [[f, {k: ({'instance': ir_of[v]} if k == 'InstId' else v) for k, v in a.items()}] for f, a in ch.calls]
+        if chunk is None:
+            chunk = {'scripts': [], 'bindings': []}
+        src = 'og:%s.WFX:effect:%d' % (up, e)
+        for k, sc in enumerate(chunk['scripts']):
+            if sc['calls'] == calls:
+                toggle['script'] = k
+                break
+        else:
+            toggle['script'] = len(chunk['scripts'])
+            chunk['scripts'].append({'calls': calls, 'source': src})
+            out.provenance.setdefault('scripts', []).append({'id': src, 'src': {'event': 'toggle start',
+                                                                                 'instance': n}})
+    for what, c in sorted(left.items()):
+        unsupported.append({'source': 'og:%s.WFX:effects' % up,
+                            'what': '%d %s in a toggle\'s applied effect: not run (OG.md 17.2)' % (c, what)})
     return chunk

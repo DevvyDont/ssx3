@@ -559,6 +559,16 @@ def check_behaviours(ir, errs, info):
             if not isinstance(v.get("triggers"), list) or bool(v["triggers"]) == anim or \
                     any(not isinstance(t, dict) or not _box_ok(t) for t in v["triggers"]):
                 errs.append("%s: trigger boxes (none for anim)" % e)
+            if "delay" in v:            # IR 1.35: seconds from the group's first hit to its actions
+                d = _hexes([v["delay"]], 1)
+                if anim or d is None or not 0 < d[0] <= 600 or _schema(ir) < (1, 35):
+                    errs.append("%s: delay (IR 1.35): seconds, 0 < delay <= 600, not on an anim toggle" % e)
+            if "script" in v:           # IR 1.35: the script run once when the group starts
+                k = v["script"]
+                if anim or type(k) is not int or not 0 <= k < len((ir.scripts or {}).get("scripts", [])) or \
+                        _schema(ir) < (1, 35):
+                    errs.append("%s: script (IR 1.35): an index into scripts.json's scripts, not on an anim toggle"
+                                % e)
         elif kind == "cracked":
             st = _hexes([v.get("strength")], 1)
             i = ids.get(v.get("instance"))

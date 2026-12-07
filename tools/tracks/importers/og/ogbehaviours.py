@@ -36,9 +36,11 @@ ogobjects.py) and the .wdr models' mesh boxes. What each record does was read in
   max, +180 = 1: Tricky's 18); a State node of argument 2 in the chain makes the object dead (DeadNode 0x1226c0:
   live flags' hit, solid and shown bits cleared).
 - Dead toggles (`toggle` hide + no_collision): a hit chain that makes another instance dead (type 6 -> an effect
-  holding State 2), or its own drawn or solid instance dead (a breakable, a trigger that disappears). Only what a hit
-  runs at once counts: the records after a wait (3) or a speed test (4: Mesa's rolling pipes break at 75 km/h, 2 s
-  later) are listed, not run. OG's hit
+  holding State 2), or its own drawn or solid instance dead (a breakable, a trigger that disappears). A State 2 behind
+  waits alone (record 3: the player sleeps, 0x12320c; its countdown 0x122f48 takes 1/60 s a frame) is a delayed
+  toggle (`delay`, the waits' sum in s; round T7F: Elysium's finish iris dies 2 s after its first trigger); one behind
+  a speed test (4: Mesa's rolling pipes break at 75 km/h, 2 s later) and every other record after a wait are listed,
+  not run. OG's hit
   runs the chain before the solid response (0x10f6d4 tests the solid bit after 0x122e10), so the trigger box is the
   object's collision box grown by the rider's sphere (Tricky's and SSX 3's 100 cm, RIDER_SPHERE) [I: OG's sphere].
 Every other node and record goes to `unsupported` with its count (OG.md 15 has the table).
@@ -178,11 +180,14 @@ def _test(ins, fx, models):
     return None
 
 
-def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_shown=frozenset()):
+def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_shown=frozenset(), starts=None):
     """The behaviours of track @p up: forces, pickups and dead toggles (see the module's note). @p fx: wfx.read;
     @p models: wdr.read; @p instances: [(cell, index, decoded instance)]; @p ir_ids: the provenance ids of the IR's
     instances (a toggle or pickup names only those). @p keep_shown: the instance names of triggers whose dead toggles
     are not emitted (the importer's --keep-shown: Aloha's `triggertopdissapear_00`, OG.md 16.4; empty: OG's way).
+    @p starts (a list, optional) gets (toggle, (cell, index), effect) for each toggle a hit chain makes through an
+    apply record (6): the applied effect's records before its first wait, run when the group starts (its animation
+    nodes and signals: ogscripts.hit_scripts, round T7F).
     @return ([behaviour], Counter of what was mapped)"""
     by_ck = {(cell, k): ins for cell, k, ins in instances}
     sid = lambda cell, k: 'og:%s.WDF:cell:%d:instance:%d' % (up, cell, k)
@@ -200,6 +205,20 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
     def dead(e):
         now, _ = ungated(records(fx, e))
         return any(k == STATE and len(b) >= 8 and _i(b, 8) == STATE_DEAD for k, b in nodes(now))
+
+    def dead_later(e):
+        """The seconds after which effect @p e makes its owner dead when only waits stand before its State 2 (record
+        3: the player sleeps f32 s, 0x12320c; no speed test, record 4, before it: 0x12321c ends the effect on a
+        failed test, which a delay cannot stand for), or None (dead at once, never, or behind a speed test)."""
+        t = 0.0
+        for k, (typ, b) in enumerate(records(fx, e)):
+            if typ == SPEED_TEST:
+                return None
+            if typ == WAIT and len(b) >= 4:
+                t += _f(b, 4)
+            elif typ == NODE and len(b) >= 8 and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD:
+                return t if t > 0 else None
+        return None
     for cell, k, ins in instances:
         if not ins['flags'] & F_HITS or ins['method'] == M_NONE or not 0 <= ins['slots'] < len(fx['slots']):
             continue                # no hit report or no collision: its hit effect never runs
@@ -207,9 +226,12 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         if e < 0:
             continue
         recs, gated = ungated(records(fx, e))
+        own_later = dead_later(e) if gated and not dead(e) else None
         if gated:
             later = records(fx, e)[len(recs):]
             for t, b in later:
+                if own_later is not None and t == NODE and _i(b, 4) == STATE and _i(b, 8) == STATE_DEAD:
+                    continue        # a delayed dead toggle on its own instance (below)
                 what = 'node %d (%s)' % (_i(b, 4), NODE_NAMES.get(_i(b, 4), '?')) if t == NODE else \
                     'record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))
                 other['%s after a wait or a speed test' % what] += 1
@@ -276,9 +298,9 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
         if (is_dead or any(t == APPLY for t, _ in recs)) and nm in keep_shown:
             other['the dead toggles of %s (kept shown: --keep-shown)' % nm] += 1
             continue
-        if is_dead and not picks:
+        if (is_dead or own_later is not None) and not picks:
             if me in ir_ids and ins['flags'] & (F_DRAWN | F_SOLID):
-                toggles.setdefault((cell, k), []).append((ins, src, me))
+                toggles.setdefault((cell, k, own_later or 0.0), []).append((ins, src, me, None))
             else:
                 other['a hit-only object that disappears'] += 1
         for t, b in recs:
@@ -289,24 +311,36 @@ def build(up, fx, models, instances, names, ir_ids, unsupported, prov, keep_show
                 if tgt is None or not 0 <= te < len(fx['effect_index']):
                     other['an apply record to a missing instance or effect'] += 1
                     continue
-                if dead(te) and sid(tc, ti) in ir_ids:
-                    toggles.setdefault((tc, ti), []).append((ins, src, me))
+                later = None if dead(te) else dead_later(te)
+                if (dead(te) or later is not None) and sid(tc, ti) in ir_ids:
+                    toggles.setdefault((tc, ti, later or 0.0), []).append((ins, src, me, te))
                 for kind, _ in nodes(records(fx, te)):
                     if kind in FORCE_NODES:
                         started['%s started on another object by a hit' % FORCE_NODES[kind]] += 1
             elif t not in PICKUPS and t not in (NODE, RESET, APPLY):
                 other['record %d (%s)' % (t, RECORD_NAMES.get(t, '?'))] += 1
-    for (tc, ti), trig in toggles.items():
+    for (tc, ti, later), trig in toggles.items():
         boxes = []
-        for ins, src, who in trig:
+        for ins, src, who, _ in trig:
             centre, axes = _trigger_box(ins, fx, models)
             boxes.append({'centre': centre, 'axes': axes, 'instance': who})
         tid = sid(tc, ti)
-        out.append({'kind': 'toggle', 'actions': ['hide', 'no_collision'], 'instances': [tid], 'triggers': boxes,
-                    'source': trig[0][1]})
-        mapped['dead toggle'] += 1
-        prov.setdefault('behaviours', []).append({'id': tid, 'src': {
-            'name': names.get((tc, ti)) or '', 'node': 'State 2 (DeadNode)', 'triggers': len(boxes)}})
+        t = {'kind': 'toggle', 'actions': ['hide', 'no_collision'], 'instances': [tid], 'triggers': boxes,
+             'source': trig[0][1]}
+        src_p = {'name': names.get((tc, ti)) or '', 'node': 'State 2 (DeadNode)', 'triggers': len(boxes)}
+        if later:
+            t['delay'] = _h(later)      # IR 1.35: the group's first hit, then the waits (OG.md 17.1)
+            src_p['delay'] = 'og:%s:elf:0x12320c wait, 0x122f48 countdown (gp-29984, 1/60 s)' % SERIAL
+            mapped['delayed dead toggle'] += 1
+        else:
+            mapped['dead toggle'] += 1
+        out.append(t)
+        prov.setdefault('behaviours', []).append({'id': tid, 'src': src_p})
+        applied = sorted({te for _, _, _, te in trig if te is not None})
+        if starts is not None and applied:
+            starts.append((t, (tc, ti), applied[0]))
+            if len(applied) > 1:
+                other['a toggle whose triggers apply %d different effects (the first runs)' % len(applied)] += 1
     for what, n in sorted((other + started).items()):
         unsupported.append({'source': 'og:%s.WFX:hit-effects' % up,
                             'what': '%d hit effect item(s): %s: not run (OG.md 15)' % (n, what)})

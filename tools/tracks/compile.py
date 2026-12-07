@@ -48,7 +48,7 @@ import shape  # noqa: E402
 import sndmember as SND  # noqa: E402
 import wscript as W  # noqa: E402
 
-COMPILER_VERSION = 44   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
+COMPILER_VERSION = 45   # bumped when the output for the same IR changes (2: T2's objects, IR 1.1; 3: instances
                         # left out by mode; 4: IR 1.2's race chunk: paths, radar, camera, reset volumes; the reset
                         # patch flag 0x02; 5: an AI path of weight 0 takes no difficulty bit, T4A; 6: a
                         # collision carrier per collide model for imported instances, T6A; 7: IR 1.3's behaviours
@@ -102,6 +102,8 @@ COMPILER_VERSION = 44   # bumped when the output for the same IR changes (2: T2'
                         # 44: the rules word's BEH_RULE_RESET_MOVING (IR 1.34 rider_rules reset_from_rest false: SSX
                         # 2000's 30 km/h reset start; T7E, COMPILER.md 40); the per-mesh nodes of SSX 2000's animated
                         # models come from the IR (importer 5), no compiler change for them
+                        # 45: the behaviour member 18, a toggle target's f32 delay and start script (IR 1.35: SSX
+                        # 2000's waits before a State 2, the applied effect's animation; T7F, COMPILER.md 41)
 PTC_MARK = 0x40000000   # a script PlayAudio's SoundId bit naming a particle fire (IR.md 26)
 SIM_ABI = 1             # the runtime sim-ABI version the ids are made for (PLAN 6); the exe's constant comes with the
                         # track registry (T8); until then this number stands for the fork's engine + pc/tracks
@@ -337,7 +339,7 @@ def race_blocks(ir):
     return out
 
 
-BEH_MAGIC, BEH_VERSION = b"PCTB", 17
+BEH_MAGIC, BEH_VERSION = b"PCTB", 18
 BEH_HEADER = struct.Struct("<4s18I")    # magic, version, resets, forces, triggers, targets, lap passes, lap length,
                                         # rider rules, lap marker (distance left, cm), triangles, Cracked panes (v5),
                                         # pickups, Showoff's clock (1/100 s, 0 none) (v6), Showoff's medals' least
@@ -400,7 +402,7 @@ def sky_member(ir):
     return SKY_MEMBER.pack(SKY_MAGIC, SKY_VERSION, SKY_CLEAR, c[0], c[1], c[2], 0)
 
 
-def behaviour_member(ir, handles_of=None):
+def behaviour_member(ir, handles_of=None, scripts_of=None):
     """The world's behaviour member, data/worlds/<name>.beh (pc/tracks/race.cpp; COMPILER.md 8, 11-13), or None when
     the IR has no reset volumes and no behaviours. Little-endian, version 4: BEH_HEADER (the rider rules: BEH_RULE_*,
     COMPILER.md 12; the lap marker's distance left, 0 with no lap gate; the triangle count), then the reset volumes
@@ -431,7 +433,10 @@ def behaviour_member(ir, handles_of=None):
     or 2; 0 for a box) and f32 `obox` (centre, three unit axes, three half extents; zeros for a mesh; IR 1.32,
     COMPILER.md 38), version 17: a force's flag BEH_RANDOM (extra[0..2] its second direction: SSX 2000's
     RandomBoost) and the rules word's BEH_RULE_RESET_OWN_PATH (rider_rules reset_nearest_path false; IR 1.33,
-    COMPILER.md 39) and BEH_RULE_RESET_MOVING (rider_rules reset_from_rest false; IR 1.34, COMPILER.md 40).
+    COMPILER.md 39) and BEH_RULE_RESET_MOVING (rider_rules reset_from_rest false; IR 1.34, COMPILER.md 40), version
+    18: a toggle target adds f32 its delay (s from its group's first hit to its actions; 0 at once) and u32 its
+    group's start script (the compiled script id, index << 8 | section 0, or BEH_NONE; IR 1.35, COMPILER.md 41).
+    @p scripts_of: a toggle script's IR index -> its compiled index (world_scripts' stats["toggle_scripts"]).
     @p handles_of: IR instance index -> its compiled handles (the drawn instance and its collision carrier)."""
     vols = (ir.race or {}).get("reset_volumes", [])
     beh = (ir.behaviours or {}).get("behaviours", [])
@@ -449,7 +454,8 @@ def behaviour_member(ir, handles_of=None):
     medals = getattr(ir, "medals", None) or [0, 0, 0]
     if not vols and not beh and not rules and not clock and not medals[0]:
         return None
-    forces, triggers, targets, cracked, pickups, force_tris = b"", b"", b"", b"", b"", b""
+    forces, triggers, cracked, pickups, force_tris = b"", b"", b"", b"", b""
+    targets = []                        # (handle, group, actions, delay bits): packed once the version is known
     nf = nt = ng = nc = npk = nftri = 0
     passes, lap, marker = 0, 0.0, 0.0
     ids = {e["id"]: k for k, e in enumerate(ir.provenance.get("instances", []))}
@@ -487,8 +493,9 @@ def behaviour_member(ir, handles_of=None):
             for t in b["triggers"]:
                 triggers += struct.pack("<12II", *(_box_words(t) + [group]))
                 nt += 1
+            k = (scripts_of or {}).get(b["script"]) if "script" in b else None
             for h in hs:
-                targets += struct.pack("<3I", h, group, acts)
+                targets.append((h, group, acts, int(b.get("delay", "00000000"), 16), BEH_NONE if k is None else k << 8))
                 ng += 1
             for i in b["instances"]:
                 group_of[i] = group
@@ -534,9 +541,11 @@ def behaviour_member(ir, handles_of=None):
                                                                   None], v.get("sided", 0)] + obox))
         tris += b"".join(struct.pack("<9I", *[int(x, 16) for x in t]) for t in vt)
         ntri += len(vt)
-    # version 17's features only where used: the other worlds' members stay version 16, byte for byte
-    ver = BEH_VERSION if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or any(
-        b["kind"] == "force" and b.get("random") for b in beh) else BEH_VERSION - 1
+    # version 17's and 18's features only where used: the other worlds' members stay version 16 / 17, byte for byte
+    delays = any(t[3] or t[4] != BEH_NONE for t in targets)
+    ver = BEH_VERSION if delays else BEH_VERSION - 1 if rules & (BEH_RULE_RESET_OWN_PATH | BEH_RULE_RESET_MOVING) or \
+        any(b["kind"] == "force" and b.get("random") for b in beh) else BEH_VERSION - 2
+    targets = b"".join(struct.pack("<5I" if delays else "<3I", *(t if delays else t[:3])) for t in targets)
     out = BEH_HEADER.pack(BEH_MAGIC, ver, len(vols), nf, nt, ng, passes, int(I.fhex(lap), 16) if passes else 0,
                           rules, int(I.fhex(marker), 16) if passes else 0, ntri + nftri, nc, npk, clock, *medals,
                           int(cu["early"], 16), int(cu["offset"], 16))
@@ -960,10 +969,20 @@ def _target(v, owner):
     return owner if v == "self" else v["instance"] if isinstance(v, dict) else None
 
 
+def toggle_scripts(ir):
+    """The scripts the IR's toggles run when their groups start (IR 1.35 `script`), in order."""
+    return sorted({b["script"] for b in (ir.behaviours or {}).get("behaviours", [])
+                   if b.get("kind") == "toggle" and "script" in b})
+
+
 def script_targets(ir):
-    """The IR instances an animation call of a bound script names (IR 1.7)."""
+    """The IR instances an animation call of a bound script, or of a toggle's start script, names (IR 1.7, 1.35)."""
     sc = ir.scripts or {}
     out = set()
+    for k in toggle_scripts(ir):
+        for func, args in sc["scripts"][k]["calls"]:
+            if func in ANIM_CALLS and "InstId" in args:
+                out.add(_target(args["InstId"], None))
     for b in sc.get("bindings", []):
         for ev in I.SCRIPT_EVENTS:
             if ev in b:
@@ -981,7 +1000,9 @@ def world_scripts(ir, drawn_of, hit_of, stats):
     instance, -1) when that is the bound instance. An expire script is bound where the node that expires lives: the
     drawn instance, or the one that takes the hits when the collide script makes a MakeDebounce on its own instance (a
     hit chain's steps after a wait: TRICKY.md 37, COMPILER.md 35). Calls on an instance this world does not hold
-    (another mode's) are dropped with the Signals that follow them. Equal scripts and rows are shared."""
+    (another mode's) are dropped with the Signals that follow them. Equal scripts and rows are shared. A toggle's start
+    script (IR 1.35) is emitted unbound, each call naming its instance; stats["toggle_scripts"] maps its IR index to
+    its compiled one (the behaviour member's targets carry it: COMPILER.md 41)."""
     sc = ir.scripts
     if not sc:
         return None
@@ -1031,7 +1052,11 @@ def world_scripts(ir, drawn_of, hit_of, stats):
             body = script_text(b[event], n, event, h)
             if body is not None:
                 per.setdefault(h, {})[event] = texts.setdefault(body, len(texts))
-    if not per:
+    for k in toggle_scripts(ir):
+        body = script_text(k, None, "toggle", None)
+        if body is not None:
+            stats.setdefault("toggle_scripts", {})[k] = texts.setdefault(body, len(texts))
+    if not texts:
         return None
     out = ["wscript 1  ; IR 1.7 scripts (compile.py world_scripts)"]
     binds = []
@@ -1289,7 +1314,7 @@ def main():
     if lfx:
         members.append(lfx)
     try:
-        beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None))
+        beh = behaviour_member(ir, lay["stats"].pop("handles_ir", None), lay["stats"].get("toggle_scripts"))
     except CompileError as e:
         print("compile: %s" % e, file=sys.stderr)
         return 1

@@ -40,7 +40,7 @@ import wfx  # noqa: E402
 import refpack  # noqa: E402
 import ssh  # noqa: E402
 
-IMPORTER_VERSION = 5            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
+IMPORTER_VERSION = 6            # 1: the first slice (round T7A): terrain, light pages, sky images, the starts
                                 # 2: the objects (round T7B): materials, models, instances, collision, rails, sky
                                 # 3: the race (round T7C): the AI paths, race lines, checkpoints, reset volumes,
                                 # Megaplex's lap gate (ograce.py; OG.md 14)
@@ -48,6 +48,7 @@ IMPORTER_VERSION = 5            # 1: the first slice (round T7A): terrain, light
                                 # the rider rules reset_nearest_path and powerup_keeps_top_speed (IR 1.33; OG.md 15)
                                 # 5: the animated meshes (round T7E): a node per mesh with its rest matrix and its
                                 # animation (oganim.py), the start chains' animation nodes as scripts (ogscripts.py)
+                                # 6: delayed dead toggles (round T7F): a State 2 behind waits (IR 1.35 `delay`)
 SERIAL, VER = 'SLUS_200.95', '1.00'
 LM_PAGE, LM_INSET = 128, 0.5    # light pages are 128 x 128; the rectangle is inset by half a texel (OG.md 5.3)
 LANES_USED = 6                  # SSX 3 races 6 riders: lanes 0-5 of the start list's 8 (OG.md 6)
@@ -233,13 +234,14 @@ def build(track, keep_shown=frozenset()):
                                         list(ogobjects.instances(track.member('.wdf'), w)), track.names(), out.starts,
                                         unsupported, out.provenance)
     ir_ids = {e['id'] for e in out.provenance['instances']}
+    starts = []                 # (toggle, target, applied effect): the toggles' start scripts (ogscripts.build)
     beh, mapped = ogbehaviours.build(up, wfx.read(track.member('.wfx')), wdr.read(track.member('.wdr'), w['models']),
                                      list(ogobjects.instances(track.member('.wdf'), w)), track.names(), ir_ids,
-                                     unsupported, out.provenance, keep_shown)
+                                     unsupported, out.provenance, keep_shown, starts)
     if lap:
         beh.append(lap)
     out.scripts = ogscripts.build(up, wfx.read(track.member('.wfx')),
-                                  list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported)
+                                  list(ogobjects.instances(track.member('.wdf'), w)), out, unsupported, starts)
     if beh:
         out.behaviours = {'behaviours': beh}
     track.stats['behaviours'] = dict(mapped)
